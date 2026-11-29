@@ -432,6 +432,15 @@ export class TournamentRoom {
     return this.finished.some((record) => record.id === playerId);
   }
 
+  // Another flight may already have ranked this hand. Otherwise project the same
+  // simultaneous-bust order as onBust, before clearing seats or paying prizes.
+  knockoutPlace(id) {
+    const ranked = this.finished.find(record => record.id === id);
+    if (ranked) return ranked.place;
+    const index = this.pendingBusts().sort(compareBustOrder).findIndex(bust => bust.id === id);
+    return this.playersRemaining() - Math.max(0, index);
+  }
+
   /** Seated players not yet recorded out: the places still to be given. */
   playersRemaining() {
     let count = 0;

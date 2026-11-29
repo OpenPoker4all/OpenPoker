@@ -667,9 +667,10 @@ for (const tableName of ['tables', 'tournaments']) {
   if (!db.prepare(`PRAGMA table_info(${tableName})`).all().some((column) => column.name === 'chip_economy')) db.exec(`ALTER TABLE ${tableName} ADD COLUMN chip_economy INTEGER NOT NULL DEFAULT 0`);
 }
 const bounties = bountyLedger(db);
+bounties.initializeRuns();
 
 function payFundedBounty(t, userId, amount, source) {
-  const reference = `bounty:${t.id}:${source}:${userId}`;
+  const reference = `bounty:${t.id}@${t.start_at}:${source}:${userId}`;
   if (t.chip_economy) {
     organizerChips.moveInTransaction({ organizerId: t.owner_id, from: `event:${t.id}-bounty`,
       to: `wallet:${userId}`, amount, kind: 'bounty_award', reference });
@@ -1519,12 +1520,12 @@ function tournamentDescriptor(t) {
     bounty: legacy ? JSON.parse(existing.contract).bounty : bountyPart(t),
     ...(bountyMode(t) && !legacy ? {
       bountyOf: id => bounties.head(t,id),
-      mysteryPhase: () => {
+      mysteryPhase: victim => {
         const room = TOURNAMENT_ROOMS.get(t.id);
-        if (!room) return { closed: false };
+        if (!room) return undefined;
         return mysteryField({
           closed: bountyRegistrationClosed(t, room),
-          remaining: room.playersRemaining(),
+          remaining: room.knockoutPlace(victim),
           registrants: realRegistrants(t.id),
           places: room.payouts().length,
         });

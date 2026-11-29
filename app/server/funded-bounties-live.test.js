@@ -71,6 +71,9 @@ for (const mode of ['BOUNTY', 'MYSTERY']) {
         // MYSTERY: with one paid place no envelope opens before heads-up ends, so the champion takes the whole reserve.
         assert.deepEqual(bounty, mode==='BOUNTY' ? [25,75] : [100]);
         assert.equal(sum(bounty),100,'every bounty dollar collected is paid');
+        const run = db.prepare('SELECT start_at FROM tournaments WHERE id=?').get(id).start_at;
+        const refs = db.prepare("SELECT reference FROM transactions WHERE tournament_id=? AND kind IN ('mystery_bounty','bounty')").all(id);
+        assert.ok(refs.every(row=>row.reference.startsWith(`bounty:${id}@${run}:`)), 'wallet references identify this run');
         const prizes = ['tourney_win','tourney_payout'].flatMap(kind=>amounts.all(id,kind).map(x=>x.amount));
         assert.equal(sum(prizes),100,'every prize-pool dollar collected is paid');
       } finally { db.close(); }

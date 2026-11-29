@@ -66,6 +66,31 @@ export function bountyLedger(db) {
     return amounts;
   }
   return {
+    initializeRuns() {
+      atomic(() => {
+        // House events reuse the row. Retire its old ledger in the same write
+        // that advances the schedule, including empty and underfilled runs.
+        db.exec(`CREATE TRIGGER IF NOT EXISTS bounty_next_run AFTER UPDATE OF start_at ON tournaments
+          WHEN NEW.start_at IS NOT OLD.start_at AND NEW.status='registering'
+          BEGIN
+            DELETE FROM bounty_heads WHERE event=OLD.id;
+            DELETE FROM bounty_draws WHERE event=OLD.id;
+            DELETE FROM bounty_cash WHERE event=OLD.id;
+          END`);
+        // Pre-funded-ledger rooms have receipts but no heads. Rebuild only those
+        // rooms; an ordinary restart must preserve carried heads and spent draws.
+        for (const t of sql(`SELECT * FROM tournaments WHERE status='running' AND COALESCE(chip_economy,0)=0
+          AND mode IN ('BOUNTY','MYSTERY') AND NOT EXISTS
+          (SELECT 1 FROM bounty_heads WHERE event=tournaments.id)`).all()) {
+          const stake = bountyPart(t);
+          sql(`INSERT INTO bounty_heads(event,user,stake,head,busted)
+            SELECT a.tournament_id,a.user_id,?,CASE WHEN r.user_id IS NULL THEN 0 ELSE ? END,r.user_id IS NULL
+            FROM tourney_award_entries a LEFT JOIN tourney_regs r
+            ON r.tournament_id=a.tournament_id AND r.user_id=a.user_id
+            WHERE a.tournament_id=? AND a.entry_id IS NOT NULL`).run(stake,t.mode==='BOUNTY'?stake:0,t.id);
+        }
+      });
+    },
     head, remaining: t => envelopes(t,0),
     open: (t,places) => atomic(()=>envelopes(t,places)),
     enter(t,id) {

@@ -86,3 +86,14 @@ test('a restored mid-hand Mystery table reads the live draw phase instead of ski
   assert.equal(awards.length, 0);
   assert.deepEqual(phases, [{ closed: true, left: 2, places: 2 }]);
 });
+
+test('Mystery settles each knockout at its current finishing place after the bubble moves', () => {
+  const settled = [];
+  settle([[100,['Ah','Ad']], [100,['Qh','Qd']], [100,['Jh','Td']]],50,table => {
+    table.mystery = true;
+    table.mysteryPhase = { closed:false,left:10,places:8 };
+    table.tournament.mysteryPhase = victim => ({closed:true,left:victim === 2 ? 8 : 9,places:8});
+    table.tournament.settleBounty = (victim,_winners,phase) => { settled.push([victim,phase.closed,phase.left]); };
+  });
+  assert.deepEqual(settled,[[2,true,8],[3,true,9]]);
+});
