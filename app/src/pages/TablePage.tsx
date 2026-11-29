@@ -81,6 +81,8 @@ type PlayerState = {
 };
 
 type TableState = {
+  canDeal?: boolean; flipBurn?: { endsAt:number }; flipStage?: string;
+  icmDeal?: {id:string; status:string; amount:number; reserve:number; accepted:boolean; endsAt:number};
   id: string; tableEpoch?: string; tableVersion?: number; name: string; game: string; sb: number; bb: number; ante: number; seats: number;
   button: number; sbSeat?: number; bbSeat?: number; handNo: number; turnNo?: number; street: string; board: string[]; pot: number; currentBet: number;
   minRaise: number; actor: string | null; actionEndsAt: number; now: number; result: any;
@@ -1797,6 +1799,15 @@ export function TablePage({ tableId }: { tableId: string }) {
             </div>
           </div>
         )}
+        {state?.flipStage && <small>{state.flipStage} Stage · DanGG rules</small>}
+        {state?.flipBurn && <div role="group" aria-label="Burn one card">Burn one card: {me?.cards?.map((card,index) =>
+          <button key={index} onClick={() => send({type:'flip_burn',tableId,index,handNo:state.handNo})}>{card}</button>)}</div>}
+        {state?.canDeal && <button onClick={() => send({type:'deal_request',tableId})}>Propose ICM deal</button>}
+        {state?.icmDeal && <div role="status">ICM {state.icmDeal.status === 'made' ? 'deal made' : 'deal'}: {chip(state.icmDeal.amount)} for you · {chip(state.icmDeal.reserve)} for the title
+          {state.icmDeal.status === 'voting' && <>{' · '}{Math.max(0,Math.ceil((state.icmDeal.endsAt-serverNow)/1000))}s
+            {!state.icmDeal.accepted && <button onClick={() => send({type:'deal_vote',tableId,id:state.icmDeal!.id,accept:true})}>Accept</button>}
+            <button onClick={() => send({type:'deal_vote',tableId,id:state.icmDeal!.id,accept:false})}>Decline</button></>}
+        </div>}
         {runModel && (
           <div className="straddle-ask run-ask" role="dialog" aria-label="Run it">
             <div className="straddle-ask-head">

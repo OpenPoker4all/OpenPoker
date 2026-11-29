@@ -301,6 +301,10 @@ export class PokerTable {
     }
     seat.player = null;
     this.emit({ type: 'stand', seat: seat.index });
+    if (wasLive && this.flipBurn && this.activePlayers().length >= 2) {
+      if (this.activePlayers().every(s => s.player.flipBurnIndex != null)) this.finishFlipBurn();
+      return { ok: true, stack: p.stack };
+    }
     if (wasLive && this.runRound && this.leaveRunRound(p.id)) return { ok: true, stack: p.stack };
     if (this.straddleRound) {
       this.straddleRound.asked.delete(p.id);
@@ -578,6 +582,7 @@ export class PokerTable {
   }
 
   startHand(now = Date.now()) {
+    if (this.roomPaused?.()) return;
     if (this.tournament) {
       const { breakEndsAt } = breakState(this.tournament, now);
       const level = syncBlindClock(this.tournament, now);
@@ -797,7 +802,7 @@ export class PokerTable {
     const { postOrder, sbSeat, bbSeat, straddleSeat } = this.pendingDeal;
     this.pendingDeal = null;
     // deal
-    for (let round = 0; round < this.holeCount; round++) {
+    for (let round = 0; round < (this.flip ? 3 : this.holeCount); round++) {
       for (const s of postOrder) {
         if (s.player && s.player.inHand) s.player.cards.push(this.deck.pop());
       }
@@ -805,10 +810,16 @@ export class PokerTable {
 
     this.emit({ type: 'hand_start', handNo: this.handNo, button: this.button, sbSeat: sbSeat.index, bbSeat: bbSeat.index });
 
-    if (this.flip && this.handNo === 1) {
-      for (const s of postOrder) if (s.player && s.player.inHand) s.player.allIn = true;
+    if (this.flip) {
+      this.flipBurn = { endsAt: Date.now() + 8000 };
+      for (const {player:p} of postOrder) if (p?.inHand) {
+        p.flipBurnIndex = null;
+        this.commit(p, p.stack);
+        p.allIn = p.reveal = true;
+      }
+      this.street = 'showdown';
       this.setActor(null);
-      this.runout();
+      this.emit({ type: 'flip_burn' });
       return;
     }
 
@@ -1405,6 +1416,22 @@ export class PokerTable {
     return excess;
   }
 
+  burnFlipCard(id, index) {
+    const p = this.seatOf(id)?.player;
+    if (!this.flipBurn || Date.now() >= this.flipBurn.endsAt || !p?.inHand ||
+        p.flipBurnIndex != null || p.cards.length !== 3 || !Number.isInteger(index) || index < 0 || index > 2)
+      return { ok:false, error:'No card to burn' };
+    p.flipBurnIndex = index;
+    if (this.activePlayers().every(s => s.player.flipBurnIndex != null)) this.finishFlipBurn();
+    return { ok:true };
+  }
+
+  finishFlipBurn() {
+    this.flipBurn = null;
+    for (const {player:p} of this.activePlayers()) if (p.cards.length === 3) p.cards.splice(p.flipBurnIndex ?? 2,1);
+    this.runBoards(2);
+  }
+
   runout() {
     this.collectBets();
     this.street = 'showdown';
@@ -1670,6 +1697,7 @@ export class PokerTable {
   }
 
   finishByFold(winnerSeat) {
+    this.flipBurn = null;
     this.runRound = null; // a pending run-it choice dies with the hand: it must never settle again
     if (!this.handInProgress()) return;
     this.collectBets();
@@ -1961,6 +1989,10 @@ export class PokerTable {
 
   tick(now = Date.now()) {
     if (this.financialError) return;
+    if (this.flipBurn) {
+      if (now >= this.flipBurn.endsAt) this.finishFlipBurn();
+      return;
+    }
     this.expireReservations(now);
     if (this.runRound && now >= this.runRound.endsAt) this.closeRunRound();
     if (this.tournament) {
@@ -2265,6 +2297,8 @@ export class PokerTable {
       straddle: this.straddle,
       straddleAsk: this.straddleAskFor(viewerId),
       quickFold: this.rush && viewerId != null ? this.quickFoldState(viewerId) : null,
+      flipBurn: this.flipBurn && this.seatOf(viewerId)?.player.flipBurnIndex == null && this.seatOf(viewerId)?.player.cards.length === 3 ? this.flipBurn : null,
+      flipStage: this.tournament?.mode === 'FLIP' ? (this.flip ? 'Flip' : 'Go') : null,
       runAsk: this.runAskFor(viewerId),
       runRoundEndsAt: this.runRound?.endsAt ?? null,
       runItOffered: this.offersRunIt(),

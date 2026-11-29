@@ -825,13 +825,18 @@ export function refundTournamentEntries(t, memo = `Cancelled ${t.name}`, opts = 
       const bullets = currentBullets(userId, t.id, count);
       if (!bullets.length) continue;
       const runStart = bullets[bullets.length - 1].id;
-      if (cashed.get(userId, t.id, runStart)) continue;
-      due.push({userId, bullets, runStart});
+      // A positive ICM share settles all regular entry/reload refunds for this run.
+      due.push({userId, bullets, runStart, settled: !!cashed.get(userId, t.id, runStart)});
     }
     const bounty = due.length && opts.bounty ? opts.bounty(due.map(p => p.userId)) : new Map();
     let refunded = 0;
-    for (const { userId, bullets, runStart } of due) {
+    for (const { userId, bullets, runStart, settled } of due) {
       const owed = bounty.get(userId);
+      if (settled) {
+        // A prize or deal settles regular entries, but not the independent bounty reserve.
+        if (owed?.share) refunded += refund(userId, -owed.share, 'bounty-refund:' + bullets[0].entry_id);
+        continue;
+      }
       let stake = owed?.stake || 0, share = owed?.share || 0;
       for (const b of bullets) if (b.amount < 0) {
         const net = Math.min(stake, -b.amount);
