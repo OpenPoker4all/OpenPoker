@@ -222,8 +222,9 @@ test('satellite flights enter hand-for-hand one off the money and resume after t
       try {
         leaver.send({ type: 'leave_table', tableId: p.tableId });
         const { state } = await observer.next(m => m.type === 'state' && m.state.tournament?.playersLeft === left, 10000);
-        assert.equal(state.tournament.handForHand, left === 8);
-        if (left === 7) await observer.next(m => m.type === 'state' && m.state.handNo > state.handNo && !m.state.tournament.handForHand, 45000);
+        if (left === 8) assert.equal(state.tournament.handForHand, true);
+        // The forfeit bursts the bubble immediately; the current round must still finish.
+        else await observer.next(m => m.type === 'state' && m.state.handNo > state.handNo && !m.state.tournament.handForHand, 45000);
       } finally { await leaver.close(); }
     }
   } finally { await observer.close(); }
