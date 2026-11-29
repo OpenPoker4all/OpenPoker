@@ -1267,7 +1267,11 @@ export class PokerTable {
     const contenders = alive.filter((s) => !s.player.allIn);
     const owesAction = (s) => !s.player.acted || s.player.bet < this.currentBet;
     // A lone player with chips behind has nobody left to bet against once the bet is matched.
-    const loneAndMatched = contenders.length === 1 && contenders[0].player.bet >= this.currentBet;
+    // Everyone else is all-in, so matching their largest bet is enough: a big blind all-in
+    // for less than the small blind leaves the small blind nothing to call (the excess comes
+    // back as an uncalled bet), rather than a fold to the nominal big blind.
+    const highestAllIn = Math.max(0, ...alive.filter((s) => s.player.allIn).map((s) => s.player.bet));
+    const loneAndMatched = contenders.length === 1 && contenders[0].player.bet >= Math.min(this.currentBet, highestAllIn);
     const pending = loneAndMatched ? [] : contenders.filter(owesAction);
     if (pending.length === 0) {
       // All-in or Fold has no post-flop betting: once the shoves are settled the board runs out.
