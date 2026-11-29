@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { playMoney as money, playName } from '../../lib/tournamentMoney';
 import { cashChips } from '../../lib/organizer-chips-api';
-import { eventClock } from '../../lib/mobileLobby';
+import { eventClock, prizeShown } from '../../lib/mobileLobby';
 import { tournamentFilterCount, TOURNAMENT_SEARCH_MAX, type TournamentFilters } from '../../lib/tournamentFilters';
 import { TournamentCategoryRail } from '../TournamentFilterBar';
 import { MobileFilterSheet } from './MobileFilterSheet';
@@ -65,8 +65,14 @@ function bannerTone(t: any): string {
 /** Whole amounts read without cents, like the reference prize boxes ($100,000). */
 const wholeMoney = (cents: number) => money(cents).replace(/\.00$/, '');
 
-/** Satellites pay seats, not chips; everything else shows its guarantee. */
-const prizeLabel = (t: any) => t.chip_economy ? cashChips(t.prizePool ?? (t.entrants || 0) * (t.buyin || 0)) : (String(t.mode || '').toUpperCase() === 'SATELLITE' || !t.gtd ? 'Ticket' : wholeMoney(t.gtd));
+/** Satellites pay seats; Cash Chip events their chips; the rest their pool; a no-prize event a dash. */
+function prizeLabel(t: any): string {
+  const prize = prizeShown(t);
+  if (prize.kind === 'ticket') return 'Ticket';
+  if (prize.kind === 'chips') return cashChips(prize.amount);
+  if (prize.kind === 'money') return wholeMoney(prize.amount);
+  return '—';
+}
 
 const startLabel = (iso: string) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
 

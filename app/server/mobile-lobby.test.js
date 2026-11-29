@@ -57,3 +57,12 @@ test('a casino deep link opens that game and anything else opens the hub', () =>
   assert.equal(casinoTabFromRoute('/casino?game=slots'), 'lobby');
   assert.ok(CASINO_GAMES.every((g) => g.route === '/slots' || g.route === `/casino?game=${g.key}`));
 });
+
+test('the prize box shows the guarantee, the collected pool, a satellite ticket or a dash', async () => {
+  const { prizeShown } = await import('../src/lib/mobileLobby.ts');
+  assert.deepEqual(prizeShown({ gtd: 2_000_000, entrants: 10, buyin: 100, fee: 10 }), { kind: 'money', amount: 2_000_000 });
+  assert.deepEqual(prizeShown({ gtd: 0, entrants: 10, buyin: 100, fee: 10 }), { kind: 'money', amount: 1100 });
+  assert.deepEqual(prizeShown({ mode: 'SATELLITE', gtd: 0, entrants: 120, buyin: 1000 }), { kind: 'ticket' });
+  assert.deepEqual(prizeShown({ gtd: 0, entrants: 12, buyin: 0, fee: 0 }), { kind: 'none' }, 'a demo freeroll claims no ticket');
+  assert.deepEqual(prizeShown({ chip_economy: 1, prizePool: 500, entrants: 5, buyin: 100 }), { kind: 'chips', amount: 500 });
+});

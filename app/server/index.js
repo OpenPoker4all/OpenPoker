@@ -69,6 +69,7 @@ import { TournamentRoomOwner } from './tournament-room-owner.js';
 import { deleteRoomSnapshot, loadRoomSnapshot, saveRoomSnapshot } from './tournament-state.js';
 import { tournamentGame, tournamentLobby } from './tournament-lobby.js';
 import { SHOWCASE_FORMATS, SHOWCASE_RULES, isShowcaseId, planShowcase, showcaseRegistrants } from './showcase-tournaments.js';
+import { houseEventAction, isHouseEvent, nextDailyStart } from './tournament-recurrence.js';
 
 import { createAdminTransactionsRoute } from './admin-transactions.js';
 import { createAdminUsersListRoute } from './admin-users-list.js';
@@ -1621,10 +1622,44 @@ function startTournament(t) {
   const registrants = db.prepare(`SELECT u.id, u.nick, u.avatar FROM tourney_regs r JOIN users u ON u.id = r.user_id
     WHERE r.tournament_id = ? ORDER BY r.created_at, r.rowid`).all(t.id);
   const { seated, failed } = room.seatRegistrants(registrants, { stack: t.starting_stack });
+  // A house event that cannot fill one table deals its players in against bots,
+  // the way joining a running event does; a lone registrant must not sit at a dead table.
+  if (isHouseEvent(t) && seated.length > 0 && seated.length < room.seats) room.seedBots(room.seats - seated.length);
   scheduleTournamentRoomSave(room);
   for (const seat of seated) notifyTournamentStarted(t, seat.id, seat.tableId, seat.index);
   for (const miss of failed) console.error('tournament start seat', t.id, miss.id, miss.error);
   return true;
+}
+
+/** Real registrants of an event (seed rows carry display-only entrant counts). */
+function realRegistrants(id) {
+  return db.prepare('SELECT COUNT(*) n FROM tourney_regs WHERE tournament_id=?').get(id).n;
+}
+
+/** Move a house event to its next daily start, closing whatever empty room it had. */
+function rescheduleHouseEvent(t, now = Date.now()) {
+  disposeTournamentRoom(t.id, { force: true });
+  TOURNAMENT_ROOMS.delete(t.id);
+  deleteTournamentRoomState(t.id);
+  db.prepare("UPDATE tournaments SET status='registering', start_at=? WHERE id=? AND status IN ('registering','running')")
+    .run(nextDailyStart(t.start_at, now), t.id);
+}
+
+/** Registering house event: start it when due with players, otherwise repeat it tomorrow. */
+function applyHouseEvent(t, now = Date.now()) {
+  const action = houseEventAction(t, { now, registrants: realRegistrants(t.id), humansSeated: 0 });
+  if (action === 'start') startTournament(t);
+  else if (action === 'reschedule') rescheduleHouseEvent(t, now);
+}
+
+/** Running house events with nobody registered or seated (started empty) go back to the schedule. */
+function repairStuckHouseEvents(now = Date.now()) {
+  for (const t of db.prepare("SELECT * FROM tournaments WHERE status='running' AND enabled=1").all()) {
+    if (!isHouseEvent(t)) continue;
+    const humansSeated = TOURNAMENT_ROOMS.get(t.id)?.alivePlayers().filter((p) => !p.isBot).length || 0;
+    if (houseEventAction(t, { now, registrants: realRegistrants(t.id), humansSeated }) !== 'reschedule') continue;
+    try { rescheduleHouseEvent(t, now); } catch (err) { console.error('house event reschedule', t.id, err); }
+  }
 }
 
 /** A demo event's bot-only flight stays open while the event is still being played. */
@@ -4154,9 +4189,11 @@ setInterval(() => {
     const rows = db.prepare("SELECT * FROM tournaments WHERE status = 'registering' AND enabled = 1").all();
     for (const t of rows) {
       if (isShowcaseId(t.id)) continue; // only the showcase keeper starts these, with bots
+      if (isHouseEvent(t)) { applyHouseEvent(t); continue; }
       const start = Date.parse(t.start_at);
       if (Number.isFinite(start) && start <= Date.now() && Number(t.entrants) >= 2) startTournament(t);
     }
+    repairStuckHouseEvents();
     // A finished event whose tables are all gone no longer needs its room.
     for (const [id, room] of TOURNAMENT_ROOMS) {
       if (room.winner && !room.flights.length) TOURNAMENT_ROOMS.delete(id);
