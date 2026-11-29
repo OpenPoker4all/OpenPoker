@@ -109,14 +109,16 @@ test('a player whose entry is spent cannot register again', async () => {
   assert.match(again.data.error, /already/i);
 });
 
-test('ITM closes registration and drops the guarantee', async () => {
+test('a field still short of the money keeps late registration and the guarantee', async () => {
+  // Two entries pay one place, so two players left are not yet in the money.
   await createEvent('itm', new Date(Date.now() + 3600000).toISOString(), { gtd: 10000, reentry_max: 2 });
   for (const login of ['itm_a', 'itm_b']) assert.equal((await register('itm', await signup(login))).status, 200);
   srv.makeDue('itm');
   const lobby = await waitFor('itm', l => l.tournament.status === 'running');
   assert.equal(lobby.tournament.reentry_max, 2);
-  assert.equal(lobby.prizePool, 220);
-  assert.match((await register('itm', await signup('itm_late'))).data.error, /money/i);
+  assert.equal(lobby.prizePool, 10000);
+  const late = await register('itm', await signup('itm_late'));
+  assert.equal(late.status, 200, JSON.stringify(late.data));
 });
 
 test('late player buys one reload while waiting for the next hand', async () => {

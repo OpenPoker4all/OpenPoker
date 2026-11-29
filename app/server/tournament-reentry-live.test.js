@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import { sleep, startServer } from './test-helpers.js';
+import { payoutFor, payoutTable } from './tournament.js';
 
 // Resume a settled hand rather than hoping the test user loses a random all-in.
 test('a restored bust buys a second bullet, ranks once, and takes one add-on', async () => {
@@ -85,7 +86,8 @@ test('a restored bust buys a second bullet, ranks once, and takes one add-on', a
     srv = await startServer({dataDir});
     for (let i=0;i<60 && (await read()).tournament.status !== 'completed';i++) await sleep(100);
     assert.equal((await read()).tournament.status,'completed');
+    // The hero's second bullet finishes 2nd of 7 entries (3 paid) in an 820 pool.
     const awards = db.prepare("SELECT reference,amount FROM transactions WHERE tournament_id=? AND user_id=? AND kind='tourney_payout'").all(id,hero.id);
-    assert.deepEqual(awards.map(r => [r.reference,r.amount]),[['prize:'+secondEntry,246]]);
+    assert.deepEqual(awards.map(r => [r.reference,r.amount]),[['prize:'+secondEntry,payoutFor(payoutTable(7,820),2)]]);
   } finally { db?.close(); if (sock) await sock.close(); await srv.stop(); }
 });
