@@ -1,7 +1,8 @@
 // House tournaments (the public schedule nobody owns) repeat daily. An event that
 // reaches its start with nobody registered moves to the same time the next day
 // instead of starting empty, and one already stuck running with no players goes
-// back to registering. Pure functions; index.js applies them.
+// back to registering. One that ran and completed comes back registering at its
+// next daily start once its results room has closed. Pure functions; index.js applies them.
 
 import { isShowcaseId } from './showcase-tournaments.js';
 
@@ -39,6 +40,8 @@ export function canTopUpWithBots(t, prizePool) {
  *   daily start.
  * - 'complete': running, real players took part, and none is left in the live
  *   room (only bots remain): close it so it does not run on forever.
+ * - 'recur': completed, and its room (the results on show) has closed: back to
+ *   registering at the next daily start, a fresh event.
  * - null: leave it alone. A running event whose room is not loaded is never
  *   judged, since its players cannot be seen.
  *
@@ -52,6 +55,7 @@ export function houseEventAction(t, { now, registrants, humansSeated, hadHumans 
     if (!Number.isFinite(start) || start > now) return null;
     return registrants > 0 ? 'start' : 'reschedule';
   }
+  if (t.status === 'completed') return roomLoaded ? null : 'recur';
   if (t.status !== 'running' || registrants > 0 || humansSeated > 0) return null;
   if (!hadHumans) return 'reschedule';
   return roomLoaded ? 'complete' : null;

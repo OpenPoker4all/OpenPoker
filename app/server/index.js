@@ -13,7 +13,7 @@ import net from 'node:net';
 import { WebSocketServer } from 'ws';
 import { startHeartbeat } from './websocket-heartbeat.js';
 import {
-  db, DATA_DIR, hashPassword, checkPassword, addTransaction, addTransactionEx, settleWager, buyOceanItem, registerTournamentEntry, refundTournamentEntry, forfeitTournamentEntry, recordTournamentPrize, awardSatelliteTicket, createAccountWithSession, newSession, userByToken, sessionHash,
+  db, DATA_DIR, hashPassword, checkPassword, addTransaction, addTransactionEx, settleWager, buyOceanItem, registerTournamentEntry, refundTournamentEntry, refundTournamentEntries, refundUnderfilledTournament, forfeitTournamentEntry, recordTournamentPrize, awardSatelliteTicket, createAccountWithSession, newSession, userByToken, sessionHash,
   publicUser, getSetting, setSetting, refundOpenSessions, getClaim, claimReward, bumpMission, setMissionDone, missionPeriodKey,
 } from './db.js';
 import { createProductEvents, isBotOnlyHand } from './product-events.js';
@@ -980,7 +980,8 @@ function getLiveTable(id) {
       }
       try {
         const u = db.prepare('SELECT * FROM users WHERE id = ?').get(p.id);
-        if (u) recordTournamentPrize(u.id, table.cfg.tournamentId, 'tourney_payout', p.payout, `${table.cfg.name} — finished ${ordinal(p.place)}`);
+        if (u && p.ticket) awardSatelliteTicket(u.id, table.cfg.tournamentId, `Satellite ticket: ${table.tournament.ticket || table.cfg.name}`);
+        else if (u) recordTournamentPrize(u.id, table.cfg.tournamentId, 'tourney_payout', p.payout, `${table.cfg.name} — finished ${ordinal(p.place)}`);
         if (p.payout > 0) table.emit({ type: 'tourney_payout', ...p });
       } catch (e) { console.error('tourney payout', e); }
     },
@@ -1298,6 +1299,8 @@ function cashOutSeat(table, userId, reason, opts = {}) {
     if (!usesOrganizerChips(table)) closeSpinSession(userId, sessionId, reason);
     return;
   }
+  // A multi-table event ranks the leaver across the field before the seat goes, like a bust.
+  if (table.tournament?.managed) rankTournamentLeaver(table, seat.player);
   // stand() folds a live hand first, so the returned stack is what the player really keeps.
   const { stack } = table.stand(userId, opts);
   if (table.tournament) {
@@ -1340,6 +1343,18 @@ function queueTopUp(ws, table, player, rawAmount, idempotencyKey) {
   // A bust that queued chips no longer holds up the deal.
   table.clearRebuyHold(player.id);
   broadcastState(table);
+}
+
+/** Record a managed-event leaver's finishing place (and prize) before their entry is forfeited. */
+function rankTournamentLeaver(table, player) {
+  try {
+    TOURNAMENT_ROOMS.get(table.cfg.tournamentId)?.onLeave(table.cfg.id, player);
+  } catch (e) {
+    if (!usesOrganizerChips(table)) return console.error('tourney leave place', e);
+    table.financialError = 'Tournament payout reconciliation required';
+    pauseChipEvent(db, table.cfg.tournamentId, LIVE_TABLES);
+    throw e;
+  }
 }
 
 function consumeTournamentEntry(table, userId) {
@@ -1442,6 +1457,24 @@ function saveBreakSettings(id, body) {
   }
 }
 
+/**
+ * A satellite seat's value: the entry cost (buy-in + fee) of the target event
+ * named in `t.ticket` (by id or name, the next one to register first), or 0
+ * when no such house event exists or the satellite is user-hosted, which pays
+ * a single seat (tournament.js).
+ */
+function satelliteTicketValue(t) {
+  // Only house satellites pay multiple seats, and only a house target sets their value:
+  // a user-hosted event (owner_id/private) could otherwise copy the target's name with
+  // a 1-chip entry and hand every player a seat ticket.
+  if (t.mode !== 'SATELLITE' || !t.ticket || t.owner_id != null || Number(t.private) || Number(t.chip_economy)) return 0;
+  const target = db.prepare(`SELECT buyin + fee AS value FROM tournaments
+    WHERE (id = ? OR name = ?) AND id != ? AND COALESCE(mode, 'STANDARD') != 'SATELLITE'
+      AND owner_id IS NULL AND COALESCE(private, 0) = 0 AND COALESCE(chip_economy, 0) = 0
+    ORDER BY (status = 'registering') DESC, start_at LIMIT 1`).get(t.ticket, t.ticket, t.id);
+  return Number(target?.value) || 0;
+}
+
 /** The shared descriptor every flight of one tournament hands to its table. */
 function tournamentDescriptor(t) {
   return {
@@ -1452,6 +1485,7 @@ function tournamentDescriptor(t) {
     mode: t.mode || 'STANDARD',
     bounty: t.bounty || 0,
     ticket: t.ticket || '',
+    ticketValue: satelliteTicketValue(t),
     name: t.name,
     ...baseBlinds(t),
     ...breakSchedule(t),
@@ -1505,9 +1539,16 @@ function deleteTournamentRoomState(tournamentId) {
   deleteRoomSnapshot(db, tournamentId);
 }
 
+/** Seats per tournament flight. */
+const TOURNAMENT_SEATS = 6;
+/** Most players a tournament room can deal in at once (seats x flights); registration stops here. */
+const TOURNAMENT_SEAT_CAPACITY = TOURNAMENT_SEATS * MAX_FLIGHTS;
+/** Fewest real players an event without bots may start with; below it the event is cancelled and refunded. */
+const MIN_TOURNAMENT_FIELD = 2;
+
 /** Build a live multi-table room; TournamentRoomOwner caches and restores it. */
 function makeTournamentRoom(t) {
-  const seats = 6;
+  const seats = TOURNAMENT_SEATS;
   const room = new TournamentRoom({
     id: t.id,
     seats,
@@ -1529,14 +1570,15 @@ function makeTournamentRoom(t) {
           if (client.readyState === 1 && client.userId === Number(userId)) client.send(JSON.stringify(payload));
         }
       },
-      persistBust: ({ tableId, playerId, nick, place, payout }) => {
+      persistBust: ({ tableId, playerId, nick, place, payout, ticket }) => {
         PROP_BETS.recordBust(t.id, playerId, place);
         if (t.chip_economy && payout > 0) organizerChipEvents.award({ organizerId: t.owner_id, tournamentId: t.id, userId: playerId, amount: payout, payoutId: `place:${place}` });
         const table = LIVE_TABLES.get(tableId)?.table;
         if (table) table.finished.push({ id: playerId, nick, place, payout });
         scheduleTournamentRoomSave(TOURNAMENT_ROOMS.get(t.id));
         const u = db.prepare('SELECT * FROM users WHERE id = ?').get(playerId);
-        if (u && !t.chip_economy) recordTournamentPrize(u.id, t.id, 'tourney_payout', payout, `${t.name} — finished ${ordinal(place)}`);
+        if (u && !t.chip_economy && ticket) awardSatelliteTicket(u.id, t.id, `Satellite ticket: ${t.ticket || t.name}`);
+        else if (u && !t.chip_economy) recordTournamentPrize(u.id, t.id, 'tourney_payout', payout, `${t.name} — finished ${ordinal(place)}`);
         if (payout > 0 && table) table.emit({ type: 'tourney_payout', id: playerId, nick, place, payout });
       },
       persistWinner: ({ playerId, nick, prize, tableId }) => {
@@ -1613,6 +1655,7 @@ function disposeTournamentRoom(tournamentId, options = {}) { return ROOM_OWNER.d
  */
 function startTournament(t) {
   if (t.chip_economy && (!chipEconomyEnabled || Date.parse(t.start_at) > Date.now())) return false;
+  if (t.status === 'registering' && belowMinimumField(t)) { cancelUnderfilledTournament(t); return false; }
   let flipped;
   db.exec('BEGIN IMMEDIATE');
   try {
@@ -1627,7 +1670,8 @@ function startTournament(t) {
   const cached = TOURNAMENT_ROOMS.get(t.id);
   if (cached && t.chip_economy) cached.tournament.prizePool = tournamentPrizePool(t);
   const room = ensureTournamentRoom(t);
-  room.syncLevel();
+  // Level 1 runs from the real start, even for a room cached while registering.
+  room.startClock();
   const registrants = db.prepare(`SELECT u.id, u.nick, u.avatar FROM tourney_regs r JOIN users u ON u.id = r.user_id
     WHERE r.tournament_id = ? ORDER BY r.created_at, r.rowid`).all(t.id);
   const { seated, failed } = room.seatRegistrants(registrants, { stack: t.starting_stack });
@@ -1638,8 +1682,59 @@ function startTournament(t) {
   }
   scheduleTournamentRoomSave(room);
   for (const seat of seated) notifyTournamentStarted(t, seat.id, seat.tableId, seat.index);
-  for (const miss of failed) console.error('tournament start seat', t.id, miss.id, miss.error);
+  refundUnseatedEntries(t, room, failed, 'tournament start seat');
   return true;
+}
+
+/**
+ * An event that may not deal its players in against bots needs two real players to start.
+ * Demo events seat their own bots, and Cash Chip events refund through organizer tickets.
+ */
+function belowMinimumField(t) {
+  if (isShowcaseId(t.id) || t.chip_economy) return false;
+  if (realRegistrants(t.id) >= MIN_TOURNAMENT_FIELD) return false;
+  return !canTopUpWithBots(t, tournamentPrizePool(t));
+}
+
+/**
+ * Close an event below its minimum field and refund every entry. A house event repeats at
+ * its next daily start; any other event is cancelled. Only the caller that moves the event
+ * out of registration refunds, so the scheduler and /play cannot refund twice.
+ */
+function cancelUnderfilledTournament(t, now = Date.now()) {
+  const house = isHouseEvent(t);
+  let closed = false;
+  const close = () => {
+    const moved = house
+      ? db.prepare("UPDATE tournaments SET start_at=? WHERE id=? AND status='registering'").run(nextDailyStart(t.start_at, now), t.id)
+      : db.prepare("UPDATE tournaments SET status='cancelled' WHERE id=? AND status='registering'").run(t.id);
+    closed = moved.changes > 0;
+    return closed;
+  };
+  const refunded = refundUnderfilledTournament(t, close);
+  if (!closed) return;
+  disposeTournamentRoom(t.id, { force: true });
+  TOURNAMENT_ROOMS.delete(t.id);
+  deleteTournamentRoomState(t.id);
+  db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)')
+    .run('system', 'tournament_cancel', `${t.name}: fewer than ${MIN_TOURNAMENT_FIELD} players, ${refunded} entries refunded${house ? ', repeats tomorrow' : ''}`);
+}
+
+/**
+ * A registrant the room could not seat never keeps paying for the event: refund the entry,
+ * then take it back out of the live room's prize pool and entrant count, which pay the field.
+ */
+function refundUnseatedEntries(t, room, failed, context) {
+  if (!failed.length) return;
+  for (const miss of failed) {
+    console.error(context, t.id, miss.id, miss.error);
+    try { refundTournamentEntry(miss.id, t); } catch (error) { console.error('tournament unseated refund', t.id, miss.id, error); }
+  }
+  const current = db.prepare('SELECT * FROM tournaments WHERE id=?').get(t.id);
+  if (!current) return;
+  room.tournament.prizePool = tournamentPrizePool(current);
+  room.tournament.entrants = Number(current.entrants) || 0;
+  scheduleTournamentRoomSave(room);
 }
 
 /** True when the player already held an entry that is now spent (busted or left); refunds clear it. */
@@ -1654,14 +1749,15 @@ function hasSpentEntry(id, userId) {
  */
 function seatLateRegistrant(id, user) {
   const t = db.prepare('SELECT * FROM tournaments WHERE id=?').get(id);
-  if (!t || t.status !== 'running') return;
+  if (!t || t.status !== 'running') return true;
   const room = ensureTournamentRoom(t);
   room.tournament.prizePool = tournamentPrizePool(t);
   room.tournament.entrants = Number(t.entrants) || 0;
   const { seated, failed } = room.seatRegistrants([{ id: user.id, nick: user.nick, avatar: user.avatar }], { stack: t.starting_stack });
   scheduleTournamentRoomSave(room);
   for (const seat of seated) notifyTournamentStarted(t, seat.id, seat.tableId, seat.index);
-  for (const miss of failed) console.error('tournament late seat', t.id, miss.id, miss.error);
+  refundUnseatedEntries(t, room, failed, 'tournament late seat');
+  return failed.length === 0;
 }
 
 /** Real registrants of an event (seed rows carry display-only entrant counts). */
@@ -1702,11 +1798,37 @@ function completeHouseEvent(t) {
 }
 
 /**
+ * A completed house event comes back registering at its next daily start, as a
+ * fresh run: Last Longer bets on the finished run settle first, and its entries
+ * no longer count as spent or as "had players" for the new day.
+ */
+function recurHouseEvent(t, now = Date.now()) {
+  PROP_BETS.sweep();
+  const next = db.prepare("UPDATE tournaments SET status='registering', start_at=?, entrants=0 WHERE id=? AND status='completed'")
+    .run(nextDailyStart(t.start_at, now), t.id);
+  if (!next.changes) return;
+  db.prepare('DELETE FROM tourney_award_entries WHERE tournament_id=?').run(t.id);
+  deleteTournamentRoomState(t.id);
+}
+
+/**
+ * Cancelling a play-money event that has not finished (delete or disable) gives
+ * every unspent buy-in back once (refundTournamentEntries). Mid-event, the players
+ * still in are refunded in full and the room's stacks are void; prizes already paid
+ * stand. Cash Chip events cancel through their owner workflow instead.
+ */
+function refundCancelledTournament(t, memo) {
+  if (!t || t.chip_economy || !['registering', 'running'].includes(t.status)) return 0;
+  return refundTournamentEntries(t, memo);
+}
+
+/**
  * Running house events: one that started empty goes back to the schedule; one whose
  * real players have all busted or left is closed instead of being wiped back to registering.
+ * Completed house events repeat at their next daily start once their room has closed.
  */
 function repairStuckHouseEvents(now = Date.now()) {
-  for (const t of db.prepare("SELECT * FROM tournaments WHERE status='running' AND enabled=1").all()) {
+  for (const t of db.prepare("SELECT * FROM tournaments WHERE status IN ('running','completed') AND enabled=1").all()) {
     if (!isHouseEvent(t)) continue;
     const room = TOURNAMENT_ROOMS.get(t.id);
     const humansSeated = room?.alivePlayers().filter((p) => !p.isBot).length || 0;
@@ -1716,6 +1838,7 @@ function repairStuckHouseEvents(now = Date.now()) {
     try {
       if (action === 'reschedule') rescheduleHouseEvent(t, now);
       else if (action === 'complete') completeHouseEvent(t);
+      else if (action === 'recur') recurHouseEvent(t, now);
     } catch (err) { console.error('house event repair', t.id, action, err); }
   }
 }
@@ -2282,6 +2405,7 @@ const server = http.createServer(async (req, res) => {
       if (!t) return json(res, 404, { error: 'not found' });
       if (t.status !== 'registering') return json(res, 409, { error: 'Tournament has started' });
       if (t.chip_economy) organizerChipEvents.cancelEvent({ organizerId: u.id, tournamentId: id });
+      else refundCancelledTournament(t, `Cancelled ${t.name}`);
       disposeTournamentRoom(id, { force: true });
       db.prepare('DELETE FROM tournaments WHERE id = ?').run(id);
       db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(u.login, 'delete_host_tournament', id);
@@ -2356,7 +2480,7 @@ const server = http.createServer(async (req, res) => {
       if (!t) return json(res, 404, { error: 'not found' });
       if (t.private && !canViewTournament(id, userByToken(tokenFrom(req))?.id)) return json(res, 404, { error: 'not found' });
       const room = t.status === 'running' ? TOURNAMENT_ROOMS.get(id) : null;
-      const payouts = room ? room.payouts() : payoutTable(t.entrants, tournamentPrizePool(t), { mode: t.mode, ticket: t.ticket });
+      const payouts = room ? room.payouts() : payoutTable(t.entrants, tournamentPrizePool(t), { mode: t.mode, ticket: t.ticket, ticketValue: satelliteTicketValue(t) });
       const registrants = t.status === 'registering'
         ? [...db.prepare(`SELECT u.id, u.nick, u.country FROM tourney_regs r JOIN users u ON u.id = r.user_id
             WHERE r.tournament_id = ? ORDER BY r.created_at, r.rowid LIMIT ?`).all(id, LOBBY_PLAYER_LIMIT), ...showcaseRegistrants(t)]
@@ -2412,7 +2536,7 @@ const server = http.createServer(async (req, res) => {
       if (t.status === 'running' && !isShowcaseId(id) && hasSpentEntry(id, u.id)) return json(res, 400, { error: 'You already entered this tournament' });
       if (isShowcaseId(id) && TOURNAMENT_ROOMS.get(id)?.isFinished(u.id)) return json(res, 400, { error: 'You already played this demo tournament' });
       if (!t.enabled || !['registering', 'running'].includes(t.status)) return json(res, 400, { error: 'Registration is closed' });
-      if (t.entrants >= t.max_players) return json(res, 400, { error: 'Tournament is full' });
+      if (t.entrants >= t.max_players || realRegistrants(id) >= TOURNAMENT_SEAT_CAPACITY) return json(res, 400, { error: 'Tournament is full' });
       const startAt = Date.parse(t.start_at);
       if (Number.isFinite(startAt) && Date.now() > startAt + (Number(t.late_reg) || 0) * 60000) {
         return json(res, 400, { error: 'Late registration closed' });
@@ -2421,7 +2545,8 @@ const server = http.createServer(async (req, res) => {
       if (u.balance < total) return json(res, 400, { error: 'Insufficient balance' });
       registerTournamentEntry(u.id, t, randomUUID());
       setMissionDone(u.id, 'daily-tourney');
-      if (t.status === 'running') seatLateRegistrant(id, u);
+      // A late registrant the room cannot seat is refunded at once and told the event is full.
+      if (t.status === 'running' && !seatLateRegistrant(id, u)) return json(res, 400, { error: 'Tournament is full' });
       return json(res, 200, { ok: true });
     }
 
@@ -2454,6 +2579,10 @@ const server = http.createServer(async (req, res) => {
         if (own) return json(res, 200, { ok: true, tableId: own.cfg.id, tableIndex: room.flightIndexOf(own.cfg.id) });
       }
       if (t.chip_economy) return json(res, 409, { error: 'No active tournament seat. The event may require reconciliation.' });
+      // Below its minimum field the event was cancelled (or moved to tomorrow) and refunded.
+      if (db.prepare('SELECT status FROM tournaments WHERE id=?').get(id)?.status !== 'running') {
+        return json(res, 400, { error: 'This tournament did not reach its minimum field; your entry was refunded.' });
+      }
       // Flights are allocated by the seating engine: humans fill one table
       // before the next opens, and a bot steps aside when a human arrives.
       const result = room.seat({ id: u.id, nick: u.nick, avatar: u.avatar }, { stack: t.starting_stack, fillBots: canTopUpWithBots(t, tournamentPrizePool(t)) });
@@ -3665,6 +3794,7 @@ const server = http.createServer(async (req, res) => {
       const b = await readBody(req);
       if (db.prepare('SELECT 1 FROM tournaments WHERE id=? AND chip_economy=1').get(b.id || '')) return json(res, 409, { error: 'Manage Cash Chip events through their owner workflow.' });
       if (b.delete) {
+        refundCancelledTournament(db.prepare('SELECT * FROM tournaments WHERE id=?').get(b.id || ''), 'Tournament cancelled');
         disposeTournamentRoom(b.id, { force: true });
         db.prepare('DELETE FROM tournaments WHERE id = ?').run(b.id);
         return json(res, 200, { ok: true });
@@ -3675,15 +3805,23 @@ const server = http.createServer(async (req, res) => {
       db.prepare(`INSERT INTO tournaments (id,name,game,buyin,fee,gtd,start_at,status,max_players,entrants,starting_stack,blind_speed,late_reg,format,mode,bounty,ticket,enabled)
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT(id) DO UPDATE SET name=excluded.name, game=excluded.game, buyin=excluded.buyin, fee=excluded.fee, gtd=excluded.gtd,
-        start_at=excluded.start_at, status=excluded.status, max_players=excluded.max_players, entrants=excluded.entrants,
+        start_at=excluded.start_at, status=CASE WHEN tournaments.status='running' THEN 'running' ELSE excluded.status END,
+        max_players=excluded.max_players,
+        entrants=CASE WHEN tournaments.status NOT IN ('registering','running') AND excluded.status IN ('registering','running')
+          THEN (SELECT COUNT(*) FROM tourney_regs r WHERE r.tournament_id=tournaments.id) ELSE tournaments.entrants END,
         starting_stack=excluded.starting_stack, blind_speed=excluded.blind_speed, late_reg=excluded.late_reg,
         format=excluded.format, mode=excluded.mode, bounty=excluded.bounty, ticket=excluded.ticket, enabled=excluded.enabled`)
         .run(id, b.name || 'New Tournament', b.game || 'holdem', Number(b.buyin) || 0, Number(b.fee) || 0,
           Number(b.gtd) || 0, b.start_at || new Date().toISOString(), b.status || 'registering',
           Number(b.max_players) || 1000, Number(b.entrants) || 0, Number(b.starting_stack) || 10000,
-          Number(b.blind_speed) || 8, Number(b.late_reg) || 90, b.format || 'NLH', b.mode || 'STANDARD',
+          Number(b.blind_speed) || 8, Number(b.late_reg ?? 90) || 0, b.format || 'NLH', b.mode || 'STANDARD',
           Number(b.bounty) || 0, b.ticket || '', b.enabled === false ? 0 : 1);
       saveBreakSettings(id, b);
+      // An edit keeps the live entrant count and a running event's status (only the
+      // entry ledger moves those); reopening a finished event counts only its real
+      // registrations, never the old run's field. Disabling a registering event cancels it: refund its entries.
+      const saved = db.prepare('SELECT * FROM tournaments WHERE id=?').get(id);
+      if (!saved.enabled && saved.status === 'registering') refundCancelledTournament(saved, 'Tournament cancelled');
       return json(res, 200, { ok: true, id });
     }
 

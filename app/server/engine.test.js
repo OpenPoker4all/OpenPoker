@@ -108,24 +108,24 @@ test('uncontested pot is raked and awarded to the last player', () => {
   assert.equal(p1.stack + p2.stack + t.rake, 2000);
 });
 
-test('tournament winner receives half the prize pool exactly once and fires the hook once', () => {
+test('tournament winner receives the paid share of the prize pool exactly once and fires the hook once', () => {
   let paid = 0;
   let ends = 0;
   const p = player(1, 'Winner', 1000, 0, []);
-  const t = tableWith([p], { seats: 1, tournament: { prizePool: 3000, entrants: 3 } }); // 3+ field: DanGG 50% band
+  const t = tableWith([p], { seats: 1, tournament: { prizePool: 3000, entrants: 7 } }); // 7-9 entrants pay 3: 1st gets 6/11
   t.hooks = {
     onTournamentEnd: () => { ends++; paid++; },
     onHandComplete: () => { throw new Error('should not fire'); },
   };
   t.awardTournamentWinner();
-  assert.equal(t.tournament.winner.prize, 1500);
-  assert.equal(p.stack, 2500);
+  assert.equal(t.tournament.winner.prize, 1637);
+  assert.equal(p.stack, 2637);
   assert.equal(paid, 1);
   assert.equal(ends, 1);
 });
 
 
-test('places 2 and 3 are paid 30% and 20%, then the winner takes 50%', () => {
+test('a 3-player field pays only the winner: places 2 and 3 get nothing', () => {
   const p1 = player(1, 'Winner', 1000, 0, []);
   const p2 = player(2, 'Second', 0, 0, []);
   const p3 = player(3, 'Third', 0, 0, []);
@@ -139,8 +139,8 @@ test('places 2 and 3 are paid 30% and 20%, then the winner takes 50%', () => {
     onTournamentEnd: (_table, w) => { endPrize = w.prize; },
   };
   t.tick(2);
-  assert.deepEqual(payouts.map((p) => [p.place, p.payout]), [[2, 900], [3, 600]]);
-  assert.equal(endPrize, 1500);
+  assert.deepEqual(payouts.map((p) => [p.place, p.payout]), [[2, 0], [3, 0]]);
+  assert.equal(endPrize, 3000);
 });
 
 

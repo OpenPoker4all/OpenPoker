@@ -111,9 +111,12 @@ function makeDue(tournamentId) {
 
 async function prepareTournament(hero, players, tournamentId) {
   const entries = [];
+  // The whole field registers before the scheduled start, then the event starts and seats it.
   for (const player of [hero, ...players]) {
     await api(`/api/tournaments/${tournamentId}/register`, { token: player.token, method: 'POST', body: {} });
-    if (player === hero) makeDue(tournamentId);
+  }
+  makeDue(tournamentId);
+  for (const player of [hero, ...players]) {
     entries.push(await api(`/api/tournaments/${tournamentId}/play`, { token: player.token, method: 'POST', body: {} }));
   }
   const tableId = entries[0].tableId;
