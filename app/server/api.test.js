@@ -234,6 +234,7 @@ test('a tournament entry buys one stack: leaving consumes it', async () => {
   const freeroll = list.find((t) => t.buyin === 0);
   assert.equal((await srv.post(`/api/tournaments/${freeroll.id}/play`, { token: player })).status, 400, 'must register even for a freeroll');
   assert.equal((await srv.post(`/api/tournaments/${freeroll.id}/register`, { token: player })).status, 200);
+  srv.makeDue(freeroll.id);
   const play = await srv.post(`/api/tournaments/${freeroll.id}/play`, { token: player });
   assert.equal(play.status, 200);
 

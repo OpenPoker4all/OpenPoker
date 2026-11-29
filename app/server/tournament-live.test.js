@@ -47,6 +47,7 @@ test('eight entrants occupy two flights and keep the legacy table first', async 
     const { token } = await newPlayer(i);
     const reg = await srv.post(`/api/tournaments/${TOURNAMENT}/register`, { token });
     assert.equal(reg.status, 200, `register tournament ${i}: ${JSON.stringify(reg.data)}`);
+    if (i === 1) srv.makeDue(TOURNAMENT);
     const play = await srv.post(`/api/tournaments/${TOURNAMENT}/play`, { token });
     assert.equal(play.status, 200, `play ${i}: ${JSON.stringify(play.data)}`);
     seats.push(play.data);
