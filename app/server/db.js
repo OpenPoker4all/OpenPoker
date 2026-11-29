@@ -281,6 +281,12 @@ function init() {
   );
   `);
 
+  const tournamentColumns = new Set(db.prepare('PRAGMA table_info(tournaments)').all().map(c => c.name));
+  for (const key of ['reentry_max','rebuy_max','rebuy_until_level','addon_chips','addon_fee','reload_pool','itm_closed']) {
+    if (!tournamentColumns.has(key)) db.exec('ALTER TABLE tournaments ADD COLUMN ' + key + ' INTEGER NOT NULL DEFAULT 0');
+  }
+  if (!db.prepare('PRAGMA table_info(tourney_award_entries)').all().some(c => c.name === 'entry_count'))
+    db.exec('ALTER TABLE tourney_award_entries ADD COLUMN entry_count INTEGER NOT NULL DEFAULT 1');
   if (!db.prepare('PRAGMA table_info(tourney_regs)').all().some(c => c.name === 'entry_id'))
     db.exec('ALTER TABLE tourney_regs ADD COLUMN entry_id TEXT');
   db.exec('INSERT OR IGNORE INTO tourney_award_entries(tournament_id,user_id,entry_id) SELECT tournament_id,user_id,entry_id FROM tourney_regs WHERE entry_id IS NOT NULL');
@@ -716,17 +722,34 @@ export function settleWager(userId, kind, stake, payout, memo, opts = {}) {
   return addTransactionEx(userId, kind, payout - stake, memo, 'USD', { ...opts, requiredFunds: stake }).balance;
 }
 
-export function registerTournamentEntry(userId, t, entryId) {
+export function registerTournamentEntry(userId, t, entryId, afterEntry) {
   const total = t.buyin + t.fee;
   if (!Number.isSafeInteger(total) || total < 0) throw new Error('Invalid tournament entry price');
   walletWrite(() => {
     db.prepare('INSERT INTO tourney_regs(tournament_id,user_id,entry_id) VALUES(?,?,?)').run(t.id,userId,entryId);
     // Awards may arrive after seat cleanup has removed the registration.
-    db.prepare('INSERT INTO tourney_award_entries VALUES(?,?,?) ON CONFLICT(tournament_id,user_id) DO UPDATE SET entry_id=excluded.entry_id').run(t.id,userId,entryId);
+    db.prepare('INSERT INTO tourney_award_entries(tournament_id,user_id,entry_id) VALUES(?,?,?) ON CONFLICT(tournament_id,user_id) DO UPDATE SET entry_count=CASE WHEN entry_id IS NULL THEN 1 ELSE entry_count+1 END, entry_id=excluded.entry_id').run(t.id,userId,entryId);
     recordWalletEntry(userId, 'tourney_buyin', -total, `Registration ${t.name}`, 'USD', {
       sessionId: entryId, tournamentId: t.id, reference: 'entry:' + entryId, requiredFunds: total,
     });
     db.prepare('UPDATE tournaments SET entrants=entrants+1 WHERE id=?').run(t.id);
+    afterEntry?.();
+  });
+}
+
+// Commit the receipt, prize pool and recovered stack in the same SQLite transaction.
+export function buyTournamentReload(userId, t, kind, key, offer, apply) {
+  if (!Number.isSafeInteger(offer.price) || offer.price < 0 || !Number.isSafeInteger(offer.chips) || offer.chips <= 0)
+    throw new Error('Invalid tournament reload');
+  return walletWrite(() => {
+    const reference = JSON.stringify(['tournament', t.id, kind, key]);
+    const applied = recordWalletEntry(userId, 'tourney_' + kind, -offer.price, t.name, 'USD',
+      { tournamentId:t.id, reference, requiredFunds:offer.price, onDuplicate:'skip' }).applied;
+    if (applied) {
+      db.prepare('UPDATE tournaments SET reload_pool=reload_pool+? WHERE id=?').run(offer.price,t.id);
+      apply();
+    }
+    return applied;
   });
 }
 

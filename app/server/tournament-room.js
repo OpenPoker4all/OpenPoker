@@ -72,6 +72,7 @@ export class TournamentRoom {
       level: Number(this.tournament.level) || 1,
       levelStartedAt: Number(this.tournament.levelStartedAt) || null,
       entrants: this.tournament.entrants ?? null,
+      addonBreakUntil: this.tournament.addonBreakUntil || null,
       winner: this.winner,
       finished: this.finished.map((record) => ({ ...record })),
       flights: this.flightState().map((flight) => ({
@@ -93,6 +94,7 @@ export class TournamentRoom {
   restore(snapshot) {
     if (!snapshot || snapshot.version !== 1) return false;
     const level = Math.max(1, Number(snapshot.level) || 1);
+    this.tournament.addonBreakUntil = snapshot.addonBreakUntil || null;
     this.tournament.level = level;
     this.tournament.levelStartedAt = Number(snapshot.levelStartedAt) || Date.now();
     if (snapshot.entrants != null) this.tournament.entrants = snapshot.entrants;
@@ -332,14 +334,19 @@ export class TournamentRoom {
       const table = this.ops.table(flight.id);
       humansByIndex.set(flight.index, table ? table.humans().length : 0);
     }
-    const index = nextFlightIndex(humansByIndex, this.seats, this.maxTables);
+    const priorBust = this.finished.find(f => f.id === player.id);
+    const previous = priorBust?.tableId;
+    const alternate = previous && this.flights.find(f => f.id !== previous && humansByIndex.get(f.index) < this.seats);
+    const index = alternate?.index ?? nextFlightIndex(humansByIndex, this.seats, this.maxTables);
     if (index == null) return refuse('This tournament is full');
     const table = this.ensureFlight(index);
     if (!table) return refuse('No table available');
     if (table.occupiedSeats().length >= table.cfg.seats && !this.ops.evictBot(table)) {
       return refuse('No seat available at this table');
     }
-    const result = table.sit({ id: player.id, nick: player.nick, avatar: player.avatar || '' }, null, stack);
+    const newSeat = previous === table.cfg.id && priorBust.seat != null
+      ? table.offerableSeats?.().find(seat => seat !== priorBust.seat) : null;
+    const result = table.sit({ id: player.id, nick: player.nick, avatar: player.avatar || '' }, newSeat ?? null, stack);
     if (!result.ok) return { ok: false, response: result };
     return { ok: true, table, response: { ok: true, tableId: table.cfg.id, index, seat: result.seat } };
   }
@@ -359,7 +366,7 @@ export class TournamentRoom {
   onBust(tableId, player) {
     if (this.winner) return null;
     if (this.isFinished(player.id)) return null;
-    const pending = this.pendingBusts();
+    const pending = this.pendingBusts(tableId);
     if (!pending.some((bust) => bust.id === player.id)) {
       // Reported by a table the room cannot see as settled: rank it first (lowest).
       pending.unshift({ id: player.id, nick: player.nick, tableId, startStack: -1, seatOrder: Infinity, flightIndex: Infinity });
@@ -367,6 +374,7 @@ export class TournamentRoom {
     const ordered = [...pending].sort(compareBustOrder);
     const remaining = this.playersRemaining() + (this.tableOf(player.id) ? 0 : 1);
     const field = remaining + this.finished.length;
+    this.ops.beforeBustBatch?.(remaining - ordered.length);
     const records = ordered.map((bust, i) => this.recordBust(bust, remaining - i, field));
     return records.find((record) => record.id === player.id) || null;
   }
@@ -374,11 +382,24 @@ export class TournamentRoom {
   recordBust(bust, place, field) {
     const payout = payoutFor(this.payouts(field), place);
     const record = { id: bust.id, nick: bust.nick, place, payout, tableId: bust.tableId };
+    if (this.tournament.reentry_max) record.seat = this.ops.table(bust.tableId)?.seatOf(bust.id)?.index;
     this.ops.persistBust({
       tournamentId: this.id, tableId: bust.tableId, playerId: bust.id, nick: bust.nick, place, payout,
     });
     this.finished.push(record);
     return record;
+  }
+
+  // Only final bullets occupy places. A new active player shifts the players
+  // who busted after their previous elimination down one finishing position.
+  updatePlacesAfterEntry(id) {
+    const prior = this.finished.findIndex(record => record.id === id);
+    if (prior >= 0) this.finished.splice(prior,1);
+    for (let i = Math.max(0,prior); i < this.finished.length; i++) this.finished[i].place++;
+    for (const flight of this.flights) {
+      const table = this.ops.table(flight.id);
+      if (table) table.finished = this.finished.filter(record => record.tableId === flight.id).map(record => ({...record}));
+    }
   }
 
   isFinished(playerId) {
@@ -400,7 +421,7 @@ export class TournamentRoom {
    * Players with no chips at a flight whose hand is over, not yet ranked.
    * They are out; their table clears the seat on its next tick.
    */
-  pendingBusts() {
+  pendingBusts(reportingTable) {
     const pending = [];
     for (const flight of this.flights) {
       const table = this.ops.table(flight.id);
@@ -409,6 +430,8 @@ export class TournamentRoom {
       const button = Number.isInteger(table.button) ? table.button : -1;
       for (const seat of table.occupiedSeats()) {
         const p = seat.player;
+        // Another flight may still be deciding a busted player's rebuy.
+        if (flight.id !== reportingTable && table.hooks?.mayRebuy?.(table,p) && !p?.isBot) continue;
         if (!p || Number(p.stack) > 0 || this.isFinished(p.id)) continue;
         pending.push({
           id: p.id,

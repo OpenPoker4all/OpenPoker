@@ -33,7 +33,7 @@ export function lateRegistration(t, now = Date.now()) {
     minutes: lateMinutes,
     endsAt,
     closesAtLevel: Math.min(MAX_TOURNAMENT_LEVEL, Math.floor(lateMinutes / levelMinutes(t)) + 1),
-    open: endsAt != null && now <= endsAt && ['registering', 'running'].includes(t.status),
+    open: !t.itm_closed && !(t.max_players && t.entrants >= t.max_players) && endsAt != null && now <= endsAt && ['registering', 'running'].includes(t.status),
   };
 }
 

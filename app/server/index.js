@@ -13,7 +13,7 @@ import net from 'node:net';
 import { WebSocketServer } from 'ws';
 import { startHeartbeat } from './websocket-heartbeat.js';
 import {
-  db, DATA_DIR, hashPassword, checkPassword, addTransaction, addTransactionEx, settleWager, buyOceanItem, registerTournamentEntry, refundTournamentEntry, forfeitTournamentEntry, recordTournamentPrize, awardSatelliteTicket, createAccountWithSession, newSession, userByToken, sessionHash,
+  db, DATA_DIR, hashPassword, checkPassword, addTransaction, addTransactionEx, settleWager, buyOceanItem, buyTournamentReload, registerTournamentEntry, refundTournamentEntry, forfeitTournamentEntry, recordTournamentPrize, awardSatelliteTicket, createAccountWithSession, newSession, userByToken, sessionHash,
   publicUser, getSetting, setSetting, refundOpenSessions, getClaim, claimReward, bumpMission, setMissionDone, missionPeriodKey,
 } from './db.js';
 import { createProductEvents, isBotOnlyHand } from './product-events.js';
@@ -32,6 +32,7 @@ import {
   setPendingTopUp, settleBeforeDeal, noteTopUpApplied, topUpRequestError,
 } from './chip-moves.js';
 import { TournamentRoom, MAX_FLIGHTS } from './tournament-room.js';
+import { addonBreak, reloadOffer, reloadRules } from './tournament-reloads.js';
 import { bubblePlace, flightTableId, ordinal, payoutTable, prizePoolOf, tournamentTableIds } from './tournament.js';
 import * as waitlist from './waitlist.js';
 import { ensureWaitlistTable, loadWaitlist, saveWaitlist } from './waitlist-store.js';
@@ -900,7 +901,29 @@ function getLiveTable(id) {
     ...(row.game === 'spingold' && row.chip_economy ? { rakePercent: row.rake_percent ?? 5 } : {}),
   };
   const table = new PokerTable(cfg, {
-    canStartHand: (table) => serviceCanDeal(table, true),
+    canStartHand: (table) => {
+      const t = table.tournament;
+      if (t?.addon_chips && t.level > t.rebuy_until_level) {
+        const room = TOURNAMENT_ROOMS.get(table.cfg.tournamentId);
+        if (!t.addonBreakUntil) {
+          // All flights finish their current hand before the shared 60-second offer.
+          if (!room || room.anyHandInProgress()) { table.nextHandAt = Date.now() + 250; return false; }
+          t.addonBreakUntil = Date.now() + 60000;
+          scheduleTournamentRoomSave(room);
+        }
+        if (addonBreak(t)) {
+          table.nextHandAt = t.addonBreakUntil;
+          table.emit({type:'addon_offer', until:table.nextHandAt, chips:t.addon_chips, price:t.addon_fee});
+          return false;
+        }
+      }
+      return serviceCanDeal(table, true);
+    },
+    mayRebuy: (table,p) => {
+      const t = table.tournament;
+      return !!t?.rebuy_max && t.level <= t.rebuy_until_level &&
+        (t.rebuy_max === -1 || reloadsUsed(table.cfg.tournamentId,p.id,'rebuy') < t.rebuy_max);
+    },
     beforeSettlement: (table, summary) => {
       if (!usesOrganizerChips(table) || table.tournament || table.spin) return;
       organizerChips.settleHand({ organizerId: table.cfg.owner_id, tableId: table.cfg.id, handId: table.handId,
@@ -1302,6 +1325,8 @@ function cashOutSeat(table, userId, reason, opts = {}) {
   if (table.tournament) {
     // Leaving a tournament forfeits the entry; it cannot be re-used for a fresh stack.
     consumeTournamentEntry(table, userId);
+    const room = TOURNAMENT_ROOMS.get(table.cfg.tournamentId);
+    if (room) closeAtMoney(room, room.playersRemaining());
     if (!usesOrganizerChips(table) && table.cfg.tournamentId) {
       try { forfeitTournamentEntry(userId, table.cfg.tournamentId, `${table.cfg.name} — forfeited`); }
       catch (e) { console.error('tourney forfeit', e); }
@@ -1427,6 +1452,26 @@ function clearTable(id) {
 /** The tournament lobby lists at most this many players (the field can be thousands). */
 const LOBBY_PLAYER_LIMIT = 500;
 
+function configureReloads(id, rules) {
+  db.prepare('UPDATE tournaments SET reentry_max=?,rebuy_max=?,rebuy_until_level=?,addon_chips=?,addon_fee=? WHERE id=?')
+    .run(rules.reentry_max,rules.rebuy_max,rules.rebuy_until_level,rules.addon_chips,rules.addon_fee,id);
+}
+
+function closeAtMoney(room, remaining) {
+  if (!room || !room.flights.length || room.tournament.itm_closed || remaining > room.payouts().length) return;
+  const t = db.prepare('SELECT * FROM tournaments WHERE id=?').get(room.id);
+  if (!t || t.status !== 'running' || !t.late_reg || t.entrants >= t.max_players || t.chip_economy || isShowcaseId(t.id)
+      || Date.now() > Date.parse(t.start_at) + t.late_reg * 60000) return;
+  db.prepare('UPDATE tournaments SET itm_closed=1 WHERE id=?').run(t.id);
+  room.tournament.itm_closed = 1;
+  room.tournament.prizePool = tournamentPrizePool({...t,itm_closed:1});
+}
+
+function reloadsUsed(tid, uid, kind) {
+  return db.prepare('SELECT COUNT(*) n FROM transactions WHERE tournament_id=? AND user_id=? AND kind=?')
+    .get(tid,uid,'tourney_' + kind).n;
+}
+
 function tournamentPrizePool(t) {
   if (!t.chip_economy) return prizePoolOf(t);
   return db.prepare('SELECT prize_pool FROM organizer_chip_event_states WHERE tournament_id=?').get(t.id)?.prize_pool
@@ -1437,6 +1482,7 @@ function tournamentPrizePool(t) {
 function tournamentDescriptor(t) {
   const bb = Math.max(20, Math.round(Number(t.starting_stack || 10000) / 100));
   return {
+    ...reloadRules(t), itm_closed: t.itm_closed,
     prizePool: tournamentPrizePool(t),
     entrants: Number(t.entrants) || 0,
     level: 1,
@@ -1511,6 +1557,7 @@ function makeTournamentRoom(t) {
         CUSTOM_CFG.set(tableId, tournamentTableConfig(t, tournament, index, seats));
         return getLiveTable(tableId);
       },
+      beforeBustBatch: (remaining) => closeAtMoney(room, remaining),
       closeTable: (id) => clearTable(id),
       broadcast: (id) => {
         const table = LIVE_TABLES.get(id)?.table;
@@ -1523,16 +1570,27 @@ function makeTournamentRoom(t) {
         }
       },
       persistBust: ({ tableId, playerId, nick, place, payout }) => {
-        PROP_BETS.recordBust(t.id, playerId, place);
+        const provisional = !!(t.reentry_max || t.rebuy_max || t.addon_chips);
+        if (!provisional) PROP_BETS.recordBust(t.id, playerId, place);
         if (t.chip_economy && payout > 0) organizerChipEvents.award({ organizerId: t.owner_id, tournamentId: t.id, userId: playerId, amount: payout, payoutId: `place:${place}` });
         const table = LIVE_TABLES.get(tableId)?.table;
         if (table) table.finished.push({ id: playerId, nick, place, payout });
         scheduleTournamentRoomSave(TOURNAMENT_ROOMS.get(t.id));
         const u = db.prepare('SELECT * FROM users WHERE id = ?').get(playerId);
-        if (u && !t.chip_economy) recordTournamentPrize(u.id, t.id, 'tourney_payout', payout, `${t.name} — finished ${ordinal(place)}`);
-        if (payout > 0 && table) table.emit({ type: 'tourney_payout', id: playerId, nick, place, payout });
+        if (u && !provisional && !t.chip_economy) recordTournamentPrize(u.id, t.id, 'tourney_payout', payout, `${t.name} — finished ${ordinal(place)}`);
+        if (!provisional && payout > 0 && table) table.emit({ type: 'tourney_payout', id: playerId, nick, place, payout });
       },
       persistWinner: ({ playerId, nick, prize, tableId }) => {
+        if (t.reentry_max || t.rebuy_max || t.addon_chips) {
+          const final = room.payouts();
+          for (const finish of room.finished) {
+            finish.payout = final.find(row => row.place === finish.place)?.amount || 0;
+            if (typeof finish.id === 'number') {
+              recordTournamentPrize(finish.id,t.id,'tourney_payout',finish.payout,t.name + ' — finished ' + ordinal(finish.place));
+              PROP_BETS.recordBust(t.id,finish.id,finish.place);
+            }
+          }
+        }
         if (t.chip_economy) {
           db.exec('BEGIN IMMEDIATE');
           try {
@@ -1618,7 +1676,7 @@ function startTournament(t) {
   if (!flipped.changes) return false;
   // /play may have cached a registering room with an older prize pool.
   const cached = TOURNAMENT_ROOMS.get(t.id);
-  if (cached && t.chip_economy) cached.tournament.prizePool = tournamentPrizePool(t);
+  if (cached) Object.assign(cached.tournament, {prizePool:tournamentPrizePool(t), entrants:t.entrants});
   const room = ensureTournamentRoom(t);
   room.syncLevel();
   const registrants = db.prepare(`SELECT u.id, u.nick, u.avatar FROM tourney_regs r JOIN users u ON u.id = r.user_id
@@ -1629,6 +1687,7 @@ function startTournament(t) {
   if (seated.length > 0 && seated.length < room.seats && canTopUpWithBots(t, tournamentPrizePool(t))) {
     room.seedBots(room.seats - seated.length);
   }
+  if (seated.length) closeAtMoney(room, room.playersRemaining());
   scheduleTournamentRoomSave(room);
   for (const seat of seated) notifyTournamentStarted(t, seat.id, seat.tableId, seat.index);
   for (const miss of failed) console.error('tournament start seat', t.id, miss.id, miss.error);
@@ -1649,12 +1708,13 @@ function seatLateRegistrant(id, user) {
   const t = db.prepare('SELECT * FROM tournaments WHERE id=?').get(id);
   if (!t || t.status !== 'running') return;
   const room = ensureTournamentRoom(t);
-  room.tournament.prizePool = tournamentPrizePool(t);
-  room.tournament.entrants = Number(t.entrants) || 0;
   const { seated, failed } = room.seatRegistrants([{ id: user.id, nick: user.nick, avatar: user.avatar }], { stack: t.starting_stack });
-  scheduleTournamentRoomSave(room);
-  for (const seat of seated) notifyTournamentStarted(t, seat.id, seat.tableId, seat.index);
-  for (const miss of failed) console.error('tournament late seat', t.id, miss.id, miss.error);
+  if (failed.length || seated[0]?.reconnect) throw Object.assign(new Error(failed[0]?.error || 'Already seated'), {status:409});
+  Object.assign(room.tournament, {prizePool:tournamentPrizePool(t), entrants:t.entrants});
+  room.updatePlacesAfterEntry(user.id);
+  closeAtMoney(room, room.playersRemaining());
+  if (!ROOM_OWNER.save(room, {voidLiveHands:true}).ok) throw new Error('Could not save late seat');
+  return seated[0];
 }
 
 /** Real registrants of an event (seed rows carry display-only entrant counts). */
@@ -2286,6 +2346,9 @@ const server = http.createServer(async (req, res) => {
       const b = await readBody(req);
       if (b.economy !== undefined && !['play_money', 'organizer'].includes(b.economy)) return json(res, 400, { error: 'Invalid game economy.' });
       const playMoney = b.economy === 'play_money';
+      const rules = reloadRules(b);
+      if (!playMoney && chipEconomyEnabled && Object.values(rules).some(Boolean))
+        return json(res,400,{error:'Cash Chip tickets do not support tournament reloads'});
       const setup = playMoney ? playMoneySetup : (options) => organizerBilling.setup(options);
       if (!playMoney && !requireManagement(u, 'tournaments-manager', 'host_tournament_create', res)) return;
       const setupPayload = JSON.stringify(b);
@@ -2316,6 +2379,7 @@ const server = http.createServer(async (req, res) => {
       db.prepare(`INSERT INTO tournaments (id,name,game,buyin,fee,gtd,start_at,status,max_players,entrants,starting_stack,blind_speed,late_reg,format,mode,bounty,ticket,enabled,owner_id,private)
         VALUES (?,?,?,?,?,0,?, 'registering', ?, 0, ?, ?, ?, ?, ?, ?, ?, 1, ?, 1)`)
         .run(id, name, game, buyin, fee, start, maxPlayers, startingStack, blindSpeed, lateReg, format, mode, Math.max(0, Number(b.bounty) || 0), String(b.ticket || '').slice(0, 80), u.id);
+      configureReloads(id,rules);
       if (!playMoney && chipEconomyEnabled) db.prepare('UPDATE tournaments SET chip_economy=1 WHERE id=?').run(id);
         if (playMoney) db.prepare('UPDATE tournaments SET play_money=1 WHERE id=?').run(id);
         db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(u.login, 'host_tournament', id);
@@ -2355,6 +2419,8 @@ const server = http.createServer(async (req, res) => {
         : [];
       const countryOf = db.prepare('SELECT country FROM users WHERE id = ?');
       const lobby = tournamentLobby({ t, room, registrants, countryOf: (uid) => countryOf.get(uid)?.country || '' });
+      const counts = new Map(db.prepare('SELECT user_id,entry_count FROM tourney_award_entries WHERE tournament_id=? AND entry_id IS NOT NULL')
+        .all(id).map(r => [r.user_id,r.entry_count]));
       return json(res, 200, {
         tournament: t,
         prizePool: tournamentPrizePool(t),
@@ -2363,7 +2429,8 @@ const server = http.createServer(async (req, res) => {
         bubble: bubblePlace(payouts),
         playersLeft: room ? room.stats().playersLeft : null,
         ...lobby,
-        players: lobby.players.slice(0, LOBBY_PLAYER_LIMIT),
+        addonBreak: addonBreak(room?.tournament),
+        players: lobby.players.slice(0, LOBBY_PLAYER_LIMIT).map(p => ({...p, entryCount: counts.get(p.id) || 1})),
       });
     }
 
@@ -2386,7 +2453,7 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/api/tournaments/') && p.endsWith('/register') && req.method === 'POST') {
       const u = requireUser(req, res); if (!u) return;
       const id = p.split('/')[3];
-      const t = db.prepare('SELECT * FROM tournaments WHERE id = ?').get(id);
+      let t = db.prepare('SELECT * FROM tournaments WHERE id = ?').get(id);
       if (!t) return json(res, 404, { error: 'not found' });
       if (t.chip_economy) {
         if (!chipEconomyEnabled) return json(res, 409, { error: 'Cash Chips are disabled.' });
@@ -2398,22 +2465,46 @@ const server = http.createServer(async (req, res) => {
         const invite = (await readBody(req))?.invite;
         if (typeof invite !== 'string' || !db.prepare('SELECT 1 FROM tournament_invites WHERE tournament_id=? AND token=?').get(id, invite)) return json(res, 403, { error: 'A tournament invitation is required' });
       }
+      t = db.prepare('SELECT * FROM tournaments WHERE id=?').get(id);
+      if (!t) return json(res,404,{error:'not found'});
       const already = db.prepare('SELECT 1 FROM tourney_regs WHERE tournament_id = ? AND user_id = ?').get(id, u.id);
       if (already) return json(res, 400, { error: 'Already registered' });
-      // Freezeout: one entry per player. A spent entry (busted, left) cannot be bought again.
-      if (t.status === 'running' && !isShowcaseId(id) && hasSpentEntry(id, u.id)) return json(res, 400, { error: 'You already entered this tournament' });
+      const room = t.status === 'running' ? ensureTournamentRoom(t) : null;
+      if (room && !isShowcaseId(id) && hasSpentEntry(id, u.id)) {
+        const count = db.prepare('SELECT entry_count FROM tourney_award_entries WHERE tournament_id=? AND user_id=?').get(id,u.id).entry_count;
+        if (!room.isFinished(u.id) || room.tableOf(u.id) || (t.reentry_max !== -1 && count > t.reentry_max))
+          return json(res,400,{error:'You already entered this tournament'});
+      }
+      if (room) closeAtMoney(room, room.playersRemaining());
+      if (t.itm_closed || room?.tournament.itm_closed) return json(res,400,{error:'Registration closed: field in the money'});
       if (isShowcaseId(id) && TOURNAMENT_ROOMS.get(id)?.isFinished(u.id)) return json(res, 400, { error: 'You already played this demo tournament' });
       if (!t.enabled || !['registering', 'running'].includes(t.status)) return json(res, 400, { error: 'Registration is closed' });
       if (t.entrants >= t.max_players) return json(res, 400, { error: 'Tournament is full' });
       const startAt = Date.parse(t.start_at);
-      if (Number.isFinite(startAt) && Date.now() > startAt + (Number(t.late_reg) || 0) * 60000) {
+      if ((room && !t.late_reg) || (Number.isFinite(startAt) && Date.now() > startAt + (Number(t.late_reg) || 0) * 60000)) {
         return json(res, 400, { error: 'Late registration closed' });
       }
       const total = t.buyin + t.fee;
       if (u.balance < total) return json(res, 400, { error: 'Insufficient balance' });
-      registerTournamentEntry(u.id, t, randomUUID());
+      let seat, previous, descriptor;
+      try {
+        registerTournamentEntry(u.id, t, randomUUID(), room && (() => {
+          // SQLite rolls the receipt back on failure; keep a recovery point for
+          // the in-memory seat mutation too, using the same void-hand restart rule.
+          previous = room.snapshot({voidLiveHands:true});
+          descriptor = {...room.tournament};
+          seat = seatLateRegistrant(id, u);
+        }));
+      } catch (error) {
+        if (previous && room.tableOf(u.id)) {
+          room.dispose({force:true});
+          Object.assign(room.tournament, descriptor);
+          room.restore(previous);
+        }
+        throw error;
+      }
+      if (seat) notifyTournamentStarted(t, u.id, seat.tableId, seat.index);
       setMissionDone(u.id, 'daily-tourney');
-      if (t.status === 'running') seatLateRegistrant(id, u);
       return json(res, 200, { ok: true });
     }
 
@@ -3664,6 +3755,7 @@ const server = http.createServer(async (req, res) => {
       if (!requireManagement(a, 'tournaments-manager', 'admin_tournament_configure', res)) return;
       const id = b.id || `t${Date.now()}`;
       if (usageBilling && db.prepare('SELECT 1 FROM tournaments WHERE id=? AND private=1').get(id)) return json(res, 409, { error: 'Reschedule private events through the owner billing workflow.' });
+      const rules = reloadRules({...db.prepare('SELECT * FROM tournaments WHERE id=?').get(id), ...b});
       db.prepare(`INSERT INTO tournaments (id,name,game,buyin,fee,gtd,start_at,status,max_players,entrants,starting_stack,blind_speed,late_reg,format,mode,bounty,ticket,enabled)
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT(id) DO UPDATE SET name=excluded.name, game=excluded.game, buyin=excluded.buyin, fee=excluded.fee, gtd=excluded.gtd,
@@ -3673,8 +3765,9 @@ const server = http.createServer(async (req, res) => {
         .run(id, b.name || 'New Tournament', b.game || 'holdem', Number(b.buyin) || 0, Number(b.fee) || 0,
           Number(b.gtd) || 0, b.start_at || new Date().toISOString(), b.status || 'registering',
           Number(b.max_players) || 1000, Number(b.entrants) || 0, Number(b.starting_stack) || 10000,
-          Number(b.blind_speed) || 8, Number(b.late_reg) || 90, b.format || 'NLH', b.mode || 'STANDARD',
+          Number(b.blind_speed) || 8, Number(b.late_reg ?? 90), b.format || 'NLH', b.mode || 'STANDARD',
           Number(b.bounty) || 0, b.ticket || '', b.enabled === false ? 0 : 1);
+      configureReloads(id,rules);
       return json(res, 200, { ok: true, id });
     }
 
@@ -4081,12 +4174,40 @@ wss.on('connection', (ws, req) => {
       }
       return;
     }
-    if (msg.type === 'rebuy') {
+    if (msg.type === 'rebuy' || msg.type === 'addon') {
       const entry = LIVE_TABLES.get(msg.tableId);
       if (!entry) return;
       const table = entry.table;
       const seat = table.seatOf(ws.userId);
       if (!seat) return ws.send(JSON.stringify({ type: 'error', error: 'not seated' }));
+      if (table.tournament?.managed && !usesOrganizerChips(table)) {
+        const kind = msg.type;
+        const reject = error => ws.send(JSON.stringify({type:'error',error}));
+        const t = db.prepare("SELECT * FROM tournaments WHERE id=? AND status='running'").get(table.cfg.tournamentId);
+        const room = t && TOURNAMENT_ROOMS.get(t.id);
+        if (!room || room.winner || room.isFinished(ws.userId) || (table.handInProgress() && seat.player.inHand))
+          return reject('Tournament reload unavailable during a hand or after elimination');
+        if (typeof msg.idempotencyKey !== 'string' || !/^[a-zA-Z0-9:_-]{1,128}$/.test(msg.idempotencyKey))
+          return reject('Tournament reload requires an idempotency key');
+        const offer = reloadOffer(t,kind,room.syncLevel(),seat.player.stack,reloadsUsed(t.id,ws.userId,kind),addonBreak(room.tournament));
+        if (!offer) return reject('Tournament reload unavailable');
+        const stack = seat.player.stack;
+        let applied;
+        try {
+          applied = buyTournamentReload(ws.userId,t,kind,msg.idempotencyKey,offer,() => {
+            seat.player.stack += offer.chips;
+            if (!ROOM_OWNER.save(room,{voidLiveHands:true}).ok) throw new Error('Could not save reload');
+          });
+        } catch (err) { seat.player.stack = stack; return reject(err.message); }
+        if (applied) {
+          room.tournament.prizePool = tournamentPrizePool({...t,reload_pool:t.reload_pool + offer.price});
+          if (kind === 'rebuy' && stack === 0) table.clearRebuyHold(ws.userId);
+          broadcastState(table);
+        }
+        ws.send(JSON.stringify({type:'tourney_reload',kind,applied}));
+        return;
+      }
+      if (msg.type === 'addon') return ws.send(JSON.stringify({type:'error',error:'No add-on here'}));
       if (table.tournament || table.spin) return ws.send(JSON.stringify({ type: 'error', error: 'Rebuys are not available here' }));
       // Optimistic check (F14 version): the pending amount and the seat's top-up version the client
       // saw. The version never resets, so a request replayed after its top-up settled is refused.
