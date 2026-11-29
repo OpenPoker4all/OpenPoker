@@ -1,7 +1,7 @@
 // Phone My Page hub: every entry opens a real pane or page, and the VIP bar stays in range.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ACCOUNT_ROWS, PROMO_ROWS, QUICK_TILES, vipProgress } from '../src/lib/accountHub.ts';
+import { ACCOUNT_ROWS, PROMO_ROWS, QUICK_TILES, accountIdentity, vipProgress } from '../src/lib/accountHub.ts';
 
 // Panes MyPage.tsx renders, and routes App.tsx serves.
 const PANES = new Set(['overview', 'wallet', 'transactions', 'missions', 'messages', 'notes', 'friends', 'security']);
@@ -28,4 +28,17 @@ test('VIP progress survives missing or bad values', () => {
   assert.deepEqual(vipProgress(0, 0), { level: 1, pct: 0 });
   assert.deepEqual(vipProgress(-50, Number.NaN), { level: 1, pct: 0 });
   assert.deepEqual(vipProgress(1199, 1), { level: 1, pct: 100 });
+});
+
+test('a guest is labelled a guest and warned before leaving, a member is not', () => {
+  const guest = accountIdentity({ is_guest: true });
+  assert.equal(guest.badge, 'Guest');
+  assert.equal(guest.signOutLabel, 'Leave guest mode');
+  assert.match(guest.signOutWarning, /lost/);
+  assert.match(guest.upgradeCopy, /free account/);
+  const member = accountIdentity({ is_guest: false });
+  assert.equal(member.badge, 'DanGG Account');
+  assert.equal(member.signOutLabel, 'Sign out');
+  assert.equal(member.signOutWarning, null);
+  assert.equal(member.upgradeCopy, null);
 });
