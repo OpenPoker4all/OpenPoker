@@ -8,7 +8,9 @@
 
 export const MIN_TABLE_SIZE = 3;
 
-// Both the draw and escrow validation use the same whole-chip payout tiers.
+import { bountyMode, bountyPart } from './funded-bounties.js';
+
+// Payout tiers for organizer escrow contracts frozen before entry-funded bounties.
 export function mysteryBountyAmounts(base) {
   return [0.1, 0.25, 0.5, 1, 2, 5, 10].map(tier => Math.max(1, Math.round(base * tier)));
 }
@@ -253,7 +255,7 @@ export function paidPlaces(entrants) {
  * buy-in. Whole chips that sum exactly to the pool; the rounding remainder
  * goes to 1st, so amounts never increase down the table.
  */
-function harmonicSplit(pool, places) {
+export function harmonicSplit(pool, places) {
   const weights = Array.from({ length: places }, (_, index) => 1 / (index + 1));
   const total = weights.reduce((sum, weight) => sum + weight, 0);
   const amounts = weights.map((weight) => Math.floor((pool * weight) / total));
@@ -308,7 +310,8 @@ export function bubblePlace(table) {
 
 /** The prize pool of a tournament row: the guarantee or the collected buy-ins. */
 export function prizePoolOf(t) {
-  return Math.max(Number(t.gtd) || 0, (Number(t.entrants) || 0) * ((Number(t.buyin) || 0) + (Number(t.fee) || 0)));
+  const entry = bountyMode(t) ? t.buyin - bountyPart(t) : (Number(t.buyin) || 0) + (Number(t.fee) || 0);
+  return Math.max(Number(t.gtd) || 0, (Number(t.reload_pool) || 0) + (Number(t.entrants) || 0) * entry);
 }
 
 /** 1 → "1st", 2 → "2nd", 11 → "11th", 22 → "22nd". */
@@ -317,4 +320,33 @@ export function ordinal(n) {
   const teen = value % 100;
   if (teen >= 11 && teen <= 13) return `${value}th`;
   return `${value}${{ 1: 'st', 2: 'nd', 3: 'rd' }[value % 10] || 'th'}`;
+}
+
+// Malmuth–Harville: after assigning each rank, remove that stack and condition
+// the next rank on the chips still in play. Largest remainders conserve chips.
+export function icmSplit(stacks, prizes, pool = prizes.reduce((sum, prize) => sum + prize, 0)) {
+  if (!stacks.length || stacks.length > 8 || stacks.some(s => !Number.isSafeInteger(s) || s <= 0)
+      || prizes.length > stacks.length || prizes.some(p => !Number.isSafeInteger(p) || p < 0))
+    throw new RangeError('Invalid ICM field or prizes');
+  const equity = stacks.map(() => 0);
+  function rank(indices, depth, probability) {
+    if (depth >= prizes.length) return;
+    const total = indices.reduce((n,i) => n + stacks[i], 0);
+    for (const i of indices) {
+      const chance = probability * stacks[i] / total;
+      equity[i] += chance * prizes[depth];
+      rank(indices.filter(j => j !== i), depth+1, chance);
+    }
+  }
+  rank(stacks.map((_,i) => i), 0, 1);
+  const total = prizes.reduce((sum, prize) => sum + prize, 0);
+  if (!Number.isSafeInteger(pool) || pool < 0 || pool > total) throw new RangeError('Invalid ICM pool');
+  const scaled = equity.map(value => total ? value / total * pool : 0);
+  const chips = scaled.map(Math.floor);
+  let left = pool - chips.reduce((a,b)=>a+b,0);
+  for (const i of chips.map((_,i)=>i).sort((a,b)=>(scaled[b]-chips[b])-(scaled[a]-chips[a]))) {
+    if (left-- <= 0) break;
+    chips[i]++;
+  }
+  return chips;
 }

@@ -81,6 +81,8 @@ type PlayerState = {
 };
 
 type TableState = {
+  canDeal?: boolean; flipBurn?: { endsAt:number }; flipStage?: string;
+  icmDeal?: {id:string; status:string; amount:number; reserve:number; accepted:boolean; endsAt:number};
   id: string; tableEpoch?: string; tableVersion?: number; name: string; game: string; sb: number; bb: number; ante: number; seats: number;
   button: number; sbSeat?: number; bbSeat?: number; handNo: number; turnNo?: number; street: string; board: string[]; pot: number; currentBet: number;
   minRaise: number; actor: string | null; actionEndsAt: number; now: number; result: any;
@@ -102,7 +104,7 @@ type TableState = {
     finished?: { id: string | number; nick: string; place: number; payout: number }[];
     winner: any;
   } | null;
-  tournament?: { id?: string | null; name: string; prizePool: number; level: number; winner: any; mode?: string; bounty?: number; ticket?: string; nextBlindAt?: number | null; managed?: boolean; tableIndex?: number; tables?: number; playersLeft?: number | null; payouts?: PayoutRow[] } | null;
+  tournament?: { id?: string | null; name: string; prizePool: number; level: number; winner: any; mode?: string; bounty?: number; ticket?: string; nextBlindAt?: number | null; handForHand?: boolean; managed?: boolean; tableIndex?: number; tables?: number; playersLeft?: number | null; payouts?: PayoutRow[] } | null;
   straddle?: boolean;
   straddleAsk?: StraddleAsk | null;
   /** Set only for an all-in player being asked how many times to run it. */
@@ -1340,6 +1342,7 @@ export function TablePage({ tableId }: { tableId: string }) {
             {state.tournament.playersLeft != null ? ` · ${state.tournament.playersLeft} left` : ''}
           </span>
         )}
+        {state?.tournament?.handForHand && <span className="pill">Hand-for-hand</span>}
         {tableBubble && <span className="pill" style={{ color: '#ffd98a' }}>{tableBubble}</span>}
         {state?.bombPot && <span className="pill" style={{ color: '#ffd98a' }}>BOMB POT</span>}
         <span className={`pill`} style={{ color: connected ? '#7fe0a0' : '#ff9a9a' }}>{connected ? 'Connected' : 'Reconnecting…'}</span>
@@ -1797,6 +1800,15 @@ export function TablePage({ tableId }: { tableId: string }) {
             </div>
           </div>
         )}
+        {state?.flipStage && <small>{state.flipStage} Stage · DanGG rules</small>}
+        {state?.flipBurn && <div role="group" aria-label="Burn one card">Burn one card: {me?.cards?.map((card,index) =>
+          <button key={index} onClick={() => send({type:'flip_burn',tableId,index,handNo:state.handNo})}>{card}</button>)}</div>}
+        {state?.canDeal && <button onClick={() => send({type:'deal_request',tableId})}>Propose ICM deal</button>}
+        {state?.icmDeal && <div role="status">ICM {state.icmDeal.status === 'made' ? 'deal made' : 'deal'}: {chip(state.icmDeal.amount)} for you · {chip(state.icmDeal.reserve)} for the title
+          {state.icmDeal.status === 'voting' && <>{' · '}{Math.max(0,Math.ceil((state.icmDeal.endsAt-serverNow)/1000))}s
+            {!state.icmDeal.accepted && <button onClick={() => send({type:'deal_vote',tableId,id:state.icmDeal!.id,accept:true})}>Accept</button>}
+            <button onClick={() => send({type:'deal_vote',tableId,id:state.icmDeal!.id,accept:false})}>Decline</button></>}
+        </div>}
         {runModel && (
           <div className="straddle-ask run-ask" role="dialog" aria-label="Run it">
             <div className="straddle-ask-head">

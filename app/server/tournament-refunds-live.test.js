@@ -139,10 +139,33 @@ test('an admin edit of a registering event keeps the live entrant count', async 
 
 test('an admin reopening a finished event does not carry its old entrant count into the new prize pool', async () => {
   await upsert({ id: 'reopen', name: 'reopen', buyin: BUYIN, fee: FEE, gtd: 0, start_at: new Date(Date.now() + 3_600_000).toISOString(), status: 'completed', max_players: 100, entrants: 40, enabled: false });
+  query("UPDATE tournaments SET itm_closed=1,reload_pool=2000 WHERE id='reopen'");
   await upsert({ ...row('reopen'), name: 'Renamed result' });
   assert.equal(row('reopen').entrants, 40, 'a finished event keeps its result count');
   await upsert({ ...row('reopen'), status: 'registering' });
+  assert.deepEqual([row('reopen').itm_closed, row('reopen').reload_pool], [0, 0]);
   assert.equal(row('reopen').entrants, 0, 'the reopened run counts only its real registrations');
+});
+
+test('recurring a completed event resets the reload pool and registration lock', async () => {
+  const id = 'cycle-reset';
+  await paidEvent(id);
+  query("UPDATE tournaments SET status='completed',itm_closed=1,reload_pool=2000 WHERE id=?", id);
+  const next = await waitStatus(id, 'registering');
+  assert.deepEqual([next.status, next.itm_closed, next.reload_pool], ['registering', 0, 0]);
+});
+
+test('cancelling a reopened event refunds only the new registration', async () => {
+  const id = 'new-run-refund';
+  await paidEvent(id);
+  const returning = await player('returning', id);
+  await player('not_returning', id);
+  query('DELETE FROM tourney_regs WHERE tournament_id=?', id);
+  query("UPDATE tournaments SET enabled=0,status='completed' WHERE id=?", id);
+  await upsert({ ...row(id), enabled: true, status: 'registering' });
+  assert.equal((await srv.post('/api/tournaments/' + id + '/register', {token:returning.token})).status, 200);
+  await upsert({ ...row(id), enabled: false });
+  assert.deepEqual(refunds(id).map(r => r.amount), [BUYIN + FEE]);
 });
 
 test('a private registration still reading its invite cannot pay into an event the host just cancelled', async () => {
