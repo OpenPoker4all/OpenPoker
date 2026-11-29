@@ -14,10 +14,10 @@ export function roomHasHandInProgress(room, liveTables) {
  * admin endpoint can show; a mid-hand or finished room is skipped rather than
  * writing an inconsistent state.
  */
-export function saveRoomSnapshot(room, { liveTables, db, now = Date.now() } = {}) {
+export function saveRoomSnapshot(room, { liveTables, db, now = Date.now(), voidLiveHands = false } = {}) {
   if (!room || room.winner) return { ok: false, reason: 'finished' };
-  if (roomHasHandInProgress(room, liveTables)) return { ok: false, reason: 'hand in progress' };
-  const state = room.snapshot();
+  if (!voidLiveHands && roomHasHandInProgress(room, liveTables)) return { ok: false, reason: 'hand in progress' };
+  const state = voidLiveHands ? room.snapshot({ voidLiveHands: true }) : room.snapshot();
   state.savedAt = now;
   const json = JSON.stringify(state);
   db.prepare(`INSERT INTO tourney_state (tournament_id, state, updated_at) VALUES (?, ?, datetime('now'))

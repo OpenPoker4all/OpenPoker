@@ -60,8 +60,12 @@ export class TournamentRoom {
     return null;
   }
 
-  /** A serializable room snapshot for restart recovery (stacks at the last save). */
-  snapshot() {
+  /**
+   * A serializable room snapshot for restart recovery (stacks at the last save).
+   * `voidLiveHands` (shutdown) returns players in an unfinished hand to their stack at
+   * its start: the hand is voided, the usual rule when a server stops mid-hand.
+   */
+  snapshot({ voidLiveHands = false } = {}) {
     return {
       version: 1,
       savedAt: Date.now(),
@@ -74,7 +78,7 @@ export class TournamentRoom {
         index: flight.index,
         id: flight.id,
         players: flight.players.map((p) => ({
-          id: p.id, nick: p.nick, avatar: p.avatar, stack: p.stack,
+          id: p.id, nick: p.nick, avatar: p.avatar, stack: voidLiveHands && p.startStack != null ? p.startStack : p.stack,
           seat: p.seat, away: p.away, sittingOut: p.sittingOut, isBot: p.isBot,
         })),
       })),
@@ -143,6 +147,7 @@ export class TournamentRoom {
           nick: seat.player.nick,
           avatar: seat.player.avatar || '',
           stack: seat.player.stack,
+          startStack: handLive && Object.hasOwn(table.handStartStack || {}, seat.player.id) ? table.handStartStack[seat.player.id] : null,
           isBot: !!seat.player.isBot,
           inHand: !!seat.player.inHand,
           movable: isMovable(seat.player, handLive),

@@ -1572,12 +1572,14 @@ const ROOM_OWNER = new TournamentRoomOwner({
   rooms: TOURNAMENT_ROOMS,
   makeRoom: makeTournamentRoom,
   loadSnapshot: (id) => loadRoomSnapshot(db, id),
-  saveSnapshot: (room) => {
+  saveSnapshot: (room, opts = {}) => {
     if (db.prepare("SELECT 1 FROM tournaments WHERE id=? AND chip_economy=1 AND status='paused'").get(room.id)) return { ok: false, reason: 'financial reconciliation required' };
+    // Cash Chip events reconcile chips hand by hand, so they keep the settled-hand snapshot.
+    const voidLiveHands = !!opts.voidLiveHands && !db.prepare('SELECT chip_economy FROM tournaments WHERE id=?').get(room.id)?.chip_economy;
     const ownTransaction = !db.isTransaction;
     if (ownTransaction) db.exec('BEGIN IMMEDIATE');
     try {
-    const result = saveRoomSnapshot(room, { liveTables: LIVE_TABLES, db });
+    const result = saveRoomSnapshot(room, { liveTables: LIVE_TABLES, db, voidLiveHands });
     if (result.ok && db.prepare('SELECT chip_economy FROM tournaments WHERE id=?').get(room.id)?.chip_economy) {
       const state = loadRoomSnapshot(db, room.id);
       state.chipRevision = chipEventRevision(db, room.id);
@@ -4276,10 +4278,20 @@ function shutdown(signal) {
   if (shuttingDown) return;
   shuttingDown = true;
   stopHeartbeat();
-  // Snapshot tournament rooms before the live tables are closed underneath them.
-  try { ROOM_OWNER.flushAll(); } catch { /* best effort */ }
+  // Snapshot tournament rooms before the live tables are closed underneath them. A hand
+  // still running is voided in the snapshot, so every seated player returns after the restart.
+  try { ROOM_OWNER.flushAll({ voidLiveHands: true }); } catch { /* best effort */ }
   try {
-    for (const id of [...LIVE_TABLES.keys()]) closeLiveTable(id, 'Client closed');
+    for (const [id, entry] of [...LIVE_TABLES.entries()]) {
+      // A multi-table tournament seat is not cashed out: the room snapshot restores it,
+      // and cashing out would forfeit the entry the restored player still needs.
+      if (entry.table.cfg.tournamentId && TOURNAMENT_ROOMS.has(entry.table.cfg.tournamentId)) {
+        clearInterval(entry.timer);
+        LIVE_TABLES.delete(id);
+        continue;
+      }
+      closeLiveTable(id, 'Client closed');
+    }
   } catch (e) {
     console.error('shutdown cash-out failed', e);
   }
