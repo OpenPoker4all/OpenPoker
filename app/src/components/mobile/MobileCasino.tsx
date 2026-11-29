@@ -3,8 +3,7 @@ import { useApp } from '../../lib/store';
 import { loadWinners, type WinnerRow } from '../../lib/slotGames';
 import { WinnersTicker } from '../WinnersTicker';
 import { CASINO_GAMES } from './casinoGames';
-import { menuIconSrc } from '../../lib/menuIcons';
-import { PROMO_ART } from '../../lib/promoArt';
+import { CASINO_ART, PROMO_ART } from '../../lib/promoArt';
 
 const KIND_LABEL: Record<string, string> = { slots: 'Slots', roulette: 'Roulette', crash_win: 'Crash', blackjack: 'Blackjack' };
 
@@ -27,13 +26,13 @@ export function MobileCasino() {
       {CASINO_GAMES.map((g) => (
         <button key={g.key} type="button" className="mc-row" onClick={() => navigate(g.route)}>
           <span className="mc-art">
-            <img className="mc-icon" src={menuIconSrc(g.badge)} alt="" width={72} height={72} />
-            <i className="mc-pill">Play now</i>
+            <img src={CASINO_ART[g.key as keyof typeof CASINO_ART]} alt="" width={1200} height={800} loading="lazy" decoding="async" />
           </span>
           <span className="mc-copy">
             <b>{g.name}</b>
             <small>{g.desc}</small>
             <span className="mc-tags">{g.tags.map((tag) => <i key={tag}>{tag}</i>)}</span>
+            <i className="mc-pill">Play now</i>
           </span>
         </button>
       ))}

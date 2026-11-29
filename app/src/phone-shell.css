@@ -282,11 +282,13 @@
   .mc-hero small { color: var(--ph-gold); font-size: 11px; font-weight: 800; letter-spacing: 1.4px; text-transform: uppercase; }
   .mc-hero b { font-size: 34px; line-height: 1.02; font-weight: 900; color: #fff; text-shadow: 0 3px 12px #000; }
   .mc-hero em { color: #c9c9ce; font-size: 12px; font-style: normal; }
-  .mc-row { display: grid; grid-template-columns: 118px 1fr; gap: 16px; align-items: center; width: calc(100% - 2 * var(--ph-pad)); margin: 0 var(--ph-pad); padding: 18px 0; border-bottom: 1px solid var(--ph-line); }
-  .mc-art { display: grid; justify-items: center; gap: 8px; }
-  .mc-icon { width: 72px; height: 72px; object-fit: contain; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .55)); }
-  .mc-pill { display: inline-flex; align-items: center; height: 30px; padding: 0 16px; border-radius: 999px; border: 1.5px solid var(--ph-gold-dim); color: var(--ph-gold); font-size: 14px; font-style: normal; font-weight: 600; }
-  .mc-copy { display: grid; gap: 6px; min-width: 0; }
+  .mc-row { position: relative; display: block; width: calc(100% - 2 * var(--ph-pad)); min-height: 156px; margin: 12px var(--ph-pad) 0; padding: 0; overflow: hidden; border-radius: 16px; border: 1px solid rgba(242, 196, 92, .22); background: #120b1c; text-align: left; box-shadow: 0 10px 24px rgba(0, 0, 0, .45); }
+  .mc-row:active { transform: scale(.985); }
+  .mc-art { position: absolute; inset: 0; }
+  .mc-art img { width: 100%; height: 100%; object-fit: cover; object-position: 85% center; display: block; }
+  .mc-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(10, 6, 16, .92) 0%, rgba(10, 6, 16, .7) 38%, rgba(10, 6, 16, 0) 62%); }
+  .mc-pill { justify-self: start; display: inline-flex; align-items: center; height: 30px; margin-top: 4px; padding: 0 16px; border-radius: 999px; border: 1.5px solid var(--ph-gold-dim); background: rgba(0, 0, 0, .35); color: var(--ph-gold); font-size: 14px; font-style: normal; font-weight: 600; }
+  .mc-copy { position: relative; z-index: 1; display: grid; gap: 6px; min-width: 0; max-width: 58%; padding: 16px; }
   .mc-copy b { font-size: 27px; font-weight: 600; color: #fff; }
   .mc-copy small { color: #b7b7bc; font-size: 15px; }
   .mc-tags { display: flex; flex-wrap: wrap; gap: 6px; }
