@@ -4,7 +4,7 @@ import { PokerTable } from './table.js';
 const card = s => ({ r: s[0], s: s[1], v: '23456789TJQKA'.indexOf(s[0]) + 2 });
 function settle(entries, bounty = 5, configure = () => {}) {
   const table = new PokerTable({ id: 'bounty-test', name: 'Bounty', game: 'holdem', seats: entries.length, sb: 1, bb: 2,
-    tournament: { mode: 'BOUNTY', bounty, prizePool: 0 } });
+    tournament: { mode: 'BOUNTY', legacyBounties: true, bounty, prizePool: 0 } });
   table.button = 0;
   entries.forEach(([bet, cards], index) => {
     table.seats[index].player = { id: index + 1, nick: `P${index + 1}`, seat: index, stack: 0, totalBet: bet, bet: 0,
@@ -73,4 +73,27 @@ test('Cash Chip bounty notifications preserve the whole-chip amount and unit', (
     table => { table.cfg.chip_economy = 1; });
   const messages = events.filter(e => e.type === 'bounty');
   assert.deepEqual(messages.map(e => [e.chipEconomy, e.amount]), [[true, 7], [true, 6]]);
+});
+
+test('a restored mid-hand Mystery table reads the live draw phase instead of skipping the envelope', () => {
+  const phases = [];
+  const { awards } = settle([[100, ['Ah', 'Ad']], [100, ['Qh', 'Qd']]], 50, table => {
+    table.mystery = true;
+    table.mysteryPhase = undefined; // lost across snapshot/restore
+    table.tournament.mysteryPhase = () => ({ closed: true, left: 2, places: 2 });
+    table.tournament.settleBounty = (_id, _winners, phase) => { phases.push(phase); return []; };
+  });
+  assert.equal(awards.length, 0);
+  assert.deepEqual(phases, [{ closed: true, left: 2, places: 2 }]);
+});
+
+test('Mystery settles each knockout at its current finishing place after the bubble moves', () => {
+  const settled = [];
+  settle([[100,['Ah','Ad']], [100,['Qh','Qd']], [100,['Jh','Td']]],50,table => {
+    table.mystery = true;
+    table.mysteryPhase = { closed:false,left:10,places:8 };
+    table.tournament.mysteryPhase = victim => ({closed:true,left:victim === 2 ? 8 : 9,places:8});
+    table.tournament.settleBounty = (victim,_winners,phase) => { settled.push([victim,phase.closed,phase.left]); };
+  });
+  assert.deepEqual(settled,[[2,true,8],[3,true,9]]);
 });

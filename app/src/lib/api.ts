@@ -477,6 +477,8 @@ export const GAME_LABEL: Record<string, string> = {
 
 /** GET /api/tournaments/:id — the row plus its payout table (DanGG rule). */
 export interface TournamentDetail {
+  envelopesRemaining?: number;
+  highestRemaining?: number;
   tournament: any;
   prizePool: number;
   payouts: { place: number; amount: number; ticket?: string }[];
@@ -493,7 +495,7 @@ export interface TournamentDetail {
 }
 export interface Blinds { sb: number; bb: number; ante: number }
 export interface BlindLevel extends Blinds { level: number; minutes: number }
-export interface TournamentPlayer { rank: number; id: number; nick: string; stack: number; table: number | null; isBot: boolean; country: string }
+export interface TournamentPlayer { bounty?: number; rank: number; id: number; nick: string; stack: number; table: number | null; isBot: boolean; country: string }
 
 export type PropBetType = 'last_longer' | 'bankroll' | 'elo';
 export interface PropBetEntry { userId: number; nick: string; side: 'creator' | 'bettor'; stake: number; out: boolean }

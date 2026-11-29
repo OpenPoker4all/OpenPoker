@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { bountyPart } from './funded-bounties.js';
 import { randomUUID } from 'node:crypto';
 import { mysteryBountyAmounts } from './tournament.js';
 
@@ -109,15 +110,16 @@ export function createOrganizerChipEvents({ db, chips, now = Date.now }) {
     if (totals.entrants < 2) fail('At least two redeemed tickets are required.', 409, 'event_needs_players');
     const fee = totals.fee;
     if (fee) chips.moveInTransaction({ organizerId, from: `event:${event.id}`, to: 'burn', amount: fee, kind: 'event_fee', reference: `event:${event.id}:fees` });
-    const bounty = mode === 'BOUNTY' || mode === 'MYSTERY' ? integer(event.bounty, 'bounty') : 0;
-    const bountyPool = bounty ? totals.entrants * bounty * (mode === 'MYSTERY' ? 10 : 1) : 0;
+    const bounty = bountyPart(event);
+    const bountyPool = totals.entrants * bounty;
+    totals.prize_pool -= bountyPool;
     if (!Number.isSafeInteger(bountyPool) || bountyPool > 9_000_000_000) fail('Bounty reserve is too large.');
-    if (bountyPool) chips.moveInTransaction({ organizerId, from: `wallet:${organizerId}`, to: `event:${event.id}-bounty`, amount: bountyPool, kind: 'bounty_reserve', reference: `event:${event.id}:bounty-reserve` });
+    if (bountyPool) chips.moveInTransaction({ organizerId, from: `event:${event.id}`, to: `event:${event.id}-bounty`, amount: bountyPool, kind: 'bounty_reserve', reference: `event:${event.id}:bounty-reserve` });
     for (const unused of db.prepare("SELECT * FROM organizer_chip_tickets WHERE organizer_id=? AND tournament_id=? AND state='issued'").all(organizerId, event.id)) {
       chips.moveInTransaction({ organizerId, from: `ticket:${unused.id}`, to: `wallet:${unused.holder_id}`, amount: unused.price, kind: 'ticket_start_refund', reference: `ticket:${unused.id}:start-refund` });
       db.prepare("UPDATE organizer_chip_tickets SET state='refunded',updated_at=? WHERE id=?").run(stamp(), unused.id);
     }
-    const contract = JSON.stringify({ buyin: event.buyin, fee: event.fee, starting_stack: event.starting_stack, mode, bounty, entrants: totals.entrants, prize_pool: totals.prize_pool, bounty_pool: bountyPool });
+    const contract = JSON.stringify({ fundedBounties: true, buyin: event.buyin, fee: event.fee, starting_stack: event.starting_stack, mode, bounty, entrants: totals.entrants, prize_pool: totals.prize_pool, bounty_pool: bountyPool });
     db.prepare('INSERT INTO organizer_chip_event_states VALUES (?,?,?,?,?,?,?,?,0,NULL)').run(event.id, organizerId, mode, totals.entrants, totals.prize_pool, bountyPool, contract, stamp());
     return { tournament_id: event.id, entrants: totals.entrants, prize_pool: totals.prize_pool, bounty_pool: bountyPool, fee_burned: fee, replayed: false };
   });
@@ -151,7 +153,9 @@ export function createOrganizerChipEvents({ db, chips, now = Date.now }) {
     for (const id of [...ids, bustedUserId]) if (!db.prepare("SELECT 1 FROM organizer_chip_tickets WHERE organizer_id=? AND tournament_id=? AND holder_id=? AND state IN ('redeemed','consumed')").get(organizerId, tournamentId, id)) fail('Bounty participants did not enter this event.', 409, 'event_participant_required');
     const state = db.prepare('SELECT * FROM organizer_chip_event_states WHERE tournament_id=? AND organizer_id=?').get(short(tournamentId, 'tournamentId'), organizerId);
     if (!state || !['BOUNTY', 'MYSTERY'].includes(state.mode)) fail('Started bounty event required.', 409, 'bounty_not_available');
-    const base = JSON.parse(state.contract).bounty;
+    const contract = JSON.parse(state.contract);
+    if (contract.fundedBounties) fail('Funded payouts require a settled knockout.', 409, 'bounty_amount_mismatch');
+    const base = contract.bounty;
     if (!(state.mode === 'MYSTERY' ? mysteryBountyAmounts(base).includes(amount) : amount === base)) fail('Bounty amount does not match the event contract.', 409, 'bounty_amount_mismatch');
     const reference = `event:${state.tournament_id}:bounty:${bustedUserId}`;
     const payload = JSON.stringify({ amount, shares: plan });

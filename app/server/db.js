@@ -688,6 +688,7 @@ export function setSetting(key, value) {
 }
 
 function walletWrite(fn) {
+  if (db.isTransaction) return fn();
   db.exec('BEGIN IMMEDIATE');
   try {
     const result = fn();
@@ -766,12 +767,14 @@ export function buyTournamentReload(userId, t, kind, key, offer, apply) {
   });
 }
 
-export function refundTournamentEntry(userId, t) {
+export function refundTournamentEntry(userId, t, opts = {}) {
   walletWrite(() => {
     const receipt = db.prepare(`SELECT x.amount,r.entry_id FROM tourney_regs r JOIN transactions x
       ON x.user_id=r.user_id AND x.tournament_id=r.tournament_id AND x.reference='entry:' || r.entry_id
       WHERE r.tournament_id=? AND r.user_id=? AND x.kind='tourney_buyin' AND x.currency='USD' AND x.amount<=0`).get(t.id,userId);
     if (!receipt) throw Object.assign(new Error('Entry receipt unavailable; contact support for reconciliation.'), { status: 409 });
+    // The bounty part leaves the bounty reserve in the same transaction, or not at all.
+    opts.bounty?.(userId);
     recordWalletEntry(userId, 'tourney_refund', -receipt.amount, `Unregistration ${t.name}`, 'USD', {
       sessionId: receipt.entry_id, tournamentId: t.id, reference: 'withdraw:' + receipt.entry_id,
     });
@@ -805,7 +808,9 @@ export function reloadsUsed(tid, uid, kind) {
  * unregistering) and reloads under refund:<reference>, so a repeat call pays
  * nothing. The reload pool is emptied. Returns the number of refunds written.
  */
-export function refundTournamentEntries(t, memo = `Cancelled ${t.name}`) {
+// opts.bounty(users) -> Map(user -> {stake, share}) nets a bounty event's refund: the bounty
+// stake inside the buy-in is replaced by what the bounty ledger still owes that entrant.
+export function refundTournamentEntries(t, memo = `Cancelled ${t.name}`, opts = {}) {
   return walletWrite(() => {
     const players = db.prepare(`SELECT user_id, MAX(entry_count) entry_count FROM (
         SELECT user_id, 1 entry_count FROM tourney_regs WHERE tournament_id=? AND entry_id IS NOT NULL
@@ -817,13 +822,24 @@ export function refundTournamentEntries(t, memo = `Cancelled ${t.name}`) {
       AND kind IN ('tourney_rebuy','tourney_addon') AND currency='USD' AND amount<0`);
     const refund = (userId, amount, reference, sessionId = null) => recordWalletEntry(userId, 'tourney_refund', -amount, memo, 'USD',
       { sessionId, tournamentId: t.id, reference, onDuplicate: 'skip' }).applied ? 1 : 0;
-    let refunded = 0;
+    const due = [];
     for (const { user_id: userId, entry_count: count } of players) {
       const bullets = currentBullets(userId, t.id, count);
       if (!bullets.length) continue;
       const runStart = bullets[bullets.length - 1].id;
       if (cashed.get(userId, t.id, runStart)) continue;
-      for (const b of bullets) if (b.amount < 0) refunded += refund(userId, b.amount, 'withdraw:' + b.entry_id, b.entry_id);
+      due.push({userId, bullets, runStart});
+    }
+    const bounty = due.length && opts.bounty ? opts.bounty(due.map(p => p.userId)) : new Map();
+    let refunded = 0;
+    for (const { userId, bullets, runStart } of due) {
+      const owed = bounty.get(userId);
+      let stake = owed?.stake || 0, share = owed?.share || 0;
+      for (const b of bullets) if (b.amount < 0) {
+        const net = Math.min(stake, -b.amount);
+        refunded += refund(userId, b.amount + net - share, 'withdraw:' + b.entry_id, b.entry_id);
+        stake -= net; share = 0;
+      }
       for (const r of reloadsOf.all(userId, t.id, runStart)) refunded += refund(userId, r.amount, 'refund:' + r.reference);
     }
     db.prepare('UPDATE tourney_award_entries SET entry_id=NULL WHERE tournament_id=?').run(t.id);
