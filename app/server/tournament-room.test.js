@@ -1088,10 +1088,50 @@ test('restart replays only the unfinished bubble flight and preserves cross-flig
   a.tick(Date.now());
   assert.equal(a.handInProgress(), false);
   assert.ok(b.handInProgress());
+  assert.deepEqual([b.button, b.sbSeat, b.bbSeat], [slow.button, slow.sbSeat, slow.bbSeat]);
   while (b.handInProgress()) b.act(b.actor, 'fold');
   const second = b.occupiedSeats()[0].player;
   second.stack = 0;
   b.handStartStack[second.id] = 400;
   b.tick(b.nextHandAt + 1);
   assert.deepEqual(restarted.busts.map(p => [p.playerId, p.place]), [[second.id, 8], [first.id, 7]]);
+});
+
+test('both flights deal after simultaneous busts open the bubble', () => {
+  const { room, tables } = liveHarness({ prizePool: 10000 });
+  room.seatRegistrants(field(10), { stack: 1500 });
+  room.tournament.entrants = 47;
+  for (const t of tables.values()) {
+    while (t.handInProgress()) assert.ok(t.act(t.actor, 'fold').ok);
+    t.occupiedSeats()[0].player.stack = 0;
+  }
+  for (const t of tables.values()) t.tick(t.nextHandAt + 1);
+  assert.equal(room.finished.length, 2);
+  assert.deepEqual([...tables.values()].map(t => t.handNo), [2, 2]);
+  assert.equal(room.roundDue.size, 0);
+});
+
+test('a forfeit cannot split busts from one bubble round', () => {
+  const { room, tables, busts } = liveHarness({ prizePool: 10000 });
+  room.seatRegistrants(field(8), { stack: 1500 });
+  room.tournament.entrants = 47;
+  assert.ok(room.stats().handForHand);
+  const [fast, slow] = [...tables.values()];
+  const bust = (t, startStack) => {
+    while (t.handInProgress()) assert.ok(t.act(t.actor, 'fold').ok);
+    const p = t.occupiedSeats()[0].player;
+    p.stack = 0;
+    t.handStartStack[p.id] = startStack;
+    return p.id;
+  };
+  const larger = bust(fast, 5000);
+  fast.tick(fast.nextHandAt + 1);
+  const leaver = slow.occupiedSeats().find(s => s.player.id !== slow.actor).player;
+  room.onLeave(slow.cfg.id, leaver);
+  slow.stand(leaver.id);
+  fast.tick(fast.nextHandAt + 1);
+  assert.deepEqual(busts.map(b => b.playerId), [leaver.id]);
+  const smaller = bust(slow, 1000);
+  slow.tick(slow.nextHandAt + 1);
+  assert.deepEqual(busts.map(b => [b.playerId, b.place]), [[leaver.id, 8], [smaller, 7], [larger, 6]]);
 });

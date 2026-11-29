@@ -659,7 +659,8 @@ export class PokerTable {
     }
 
     let inHand = this.seats.filter((s) => s.player && s.player.inHand);
-    // move button
+    // A voided tournament hand replays from the same button rotation.
+    this.handStartButton = this.button;
     let idx = this.button;
     for (let i = 0; i < this.seats.length; i++) {
       idx = (idx + 1) % this.seats.length;

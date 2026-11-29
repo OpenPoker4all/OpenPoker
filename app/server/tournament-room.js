@@ -83,16 +83,19 @@ export class TournamentRoom {
       ticketValue: this.tournament.ticketValue ?? null,
       winner: this.winner,
       finished: this.finished.map((record) => ({ ...record })),
-      flights: this.flightState().map((flight) => ({
-        index: flight.index,
-        id: flight.id,
-        button: this.ops.table(flight.id)?.button,
-        handStartStack: this.ops.table(flight.id)?.handStartStack,
-        players: flight.players.map((p) => ({
-          id: p.id, nick: p.nick, avatar: p.avatar, stack: voidLiveHands && p.startStack != null ? p.startStack : p.stack,
-          seat: p.seat, away: p.away, sittingOut: p.sittingOut, isBot: p.isBot,
-        })),
-      })),
+      flights: this.flightState().map((flight) => {
+        const table = this.ops.table(flight.id);
+        return {
+          index: flight.index,
+          id: flight.id,
+          button: voidLiveHands && table?.handInProgress() ? table.handStartButton : table?.button,
+          handStartStack: table?.handStartStack,
+          players: flight.players.map((p) => ({
+            id: p.id, nick: p.nick, avatar: p.avatar, stack: voidLiveHands && p.startStack != null ? p.startStack : p.stack,
+            seat: p.seat, away: p.away, sittingOut: p.sittingOut, isBot: p.isBot,
+          })),
+        };
+      }),
     };
   }
 
@@ -206,7 +209,9 @@ export class TournamentRoom {
   refreshBubble() {
     const remaining = this.flights.length > 1 ? this.playersRemaining() : 0;
     const paid = remaining ? this.payouts(remaining + this.finished.length).filter(p => p.amount > 0 || p.ticket).length : 0;
-    const active = paid > 0 && remaining === paid + 1;
+    // A forfeit can burst the bubble while another flight still owes its result.
+    const active = (paid > 0 && remaining === paid + 1) ||
+      (this.roundDue !== null && (!this.roundFinished() || this.pendingBusts().length > 0));
     if (!active) this.roundDue = null;
     else this.roundDue ??= new Set(); // drain hands already in progress before the first round
     this.tournament.handForHand = active;
@@ -272,7 +277,8 @@ export class TournamentRoom {
     const table = this.ops.createTable({ tableId, index, tournament: this.tournament, room: this });
     if (!table) return null;
     table.canDealRound = () => this.canDeal(tableId);
-    table.canClearBusts = () => !this.refreshBubble() || this.roundFinished();
+    table.canClearBusts = () => !this.refreshBubble() || this.roundFinished() ||
+      table.occupiedSeats().every(s => s.player.stack > 0 || this.isFinished(s.player.id));
     this.flights.push({ index, id: tableId });
     this.flights.sort((a, b) => a.index - b.index);
     return table;
@@ -463,13 +469,18 @@ export class TournamentRoom {
   /**
    * A player who leaves the event (leave_table, a forfeit) is out exactly like a
    * bust, ranked across the whole field. Players already busted and waiting to
-   * be ranked went out first, so they are ranked below the leaver. Call it
+   * be ranked normally finish below the leaver. During an unfinished synchronized
+   * round, the forfeit is immediate and the round’s busts are ranked together later. Call it
    * while the leaver is still seated. The last player left in the field wins
    * instead. Returns the leaver's record (or the winner's finish), or null when
    * they were already ranked.
    */
   onLeave(tableId, player) {
     if (this.winner || this.isFinished(player.id)) return null;
+    if (this.refreshBubble() && !this.roundFinished() && this.playersRemaining() > 1) {
+      const remaining = this.playersRemaining();
+      return this.recordBust({ id: player.id, nick: player.nick, tableId }, remaining, remaining + this.finished.length);
+    }
     const [earlier] = this.pendingBusts().filter((bust) => bust.id !== player.id);
     if (earlier) this.onBust(earlier.tableId, earlier);
     if (this.isFinished(player.id)) return this.finished.find((record) => record.id === player.id);

@@ -12,8 +12,10 @@ one hand per round. A table may not deal ahead. A round's busts are ranked
 together: the larger stack at the start of the hand finishes higher. For
 equal stacks the seat closer clockwise after its button ranks higher;
 remaining ties use flight index and player ID. Places receive their ordinary
-payouts. Independent dealing resumes once the bubble bursts.
+payouts. A player who forfeits during an unfinished round takes the lowest
+open place immediately. The remaining flights finish that round and rank its
+busts together before independent dealing resumes.
 
 On restart, the normal room snapshot restores the drawn seats. If shutdown
-voided a live hand in a synchronized round, that flight deals again while
+voided a live hand in a synchronized round, that flight replays from its pre-deal button position while
 flights that finished wait; their completed results still count.
