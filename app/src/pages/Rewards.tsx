@@ -13,10 +13,11 @@ const WHEEL = [
   { label: '5K', amount: 5000 }, { label: '100K', amount: 100000 },
 ];
 
-export function Rewards({ initialTab = 'ggpass' }: { initialTab?: string } = {}) {
+export function Rewards({ initialTab }: { initialTab?: string } = {}) {
   const { user, refreshUser, toast, navigate } = useApp();
-  const [tab, setTab] = useState(initialTab);
-  const [section, setSection] = useState<'level' | 'store' | 'about'>('level');
+  const [tab, setTab] = useState(initialTab ?? 'ggpass');
+  // A Missions or DanGG Pass link asks for a tab, which lives in the GEM Store section.
+  const [section, setSection] = useState<'level' | 'store' | 'about'>(initialTab ? 'store' : 'level');
   const [missions, setMissions] = useState<any[]>([]);
   const [leaders, setLeaders] = useState<any[]>([]);
   const [spin, setSpin] = useState(0);
