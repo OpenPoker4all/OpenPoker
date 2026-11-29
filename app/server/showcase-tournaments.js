@@ -26,8 +26,9 @@ export const SHOWCASE_RULES = Object.freeze({
   blindMinutes: 5,
   lateRegMinutes: 30,
   registerLeadMinutes: 30,
-  gtd: 1_000, // a token $10 guarantee so the payout table is not empty
+  gtd: 0, // no prize money: a demo must not be a free source of chips
   maxRunningPerFormat: 2,
+  pruneAfterMinutes: 180, // finished demo rows are deleted this long after their start
 });
 
 export function isShowcaseId(id) {
@@ -78,11 +79,12 @@ export function showcaseRow(fmt, phase, now, seq) {
  * What the keeper must do now.
  * - create: rows to insert; `startNow` rows are started with bots right away.
  * - start: registering showcase events whose start time has come.
- * - retire: the oldest bot-only running events beyond the per-format cap.
+ * - retire: the oldest running events beyond the per-format cap that no human plays or watches.
  *
  * @param {Array<object>} rows every showcase tournament row that is not finished
  * @param {number} now
  * @param {{ nextSeq: (fmt: object) => number, hasHumans?: (id: string) => boolean }} deps
+ *   hasHumans: true while a human is registered, seated or watching the event.
  */
 export function planShowcase(rows, now, { nextSeq, hasHumans = () => false }) {
   const create = [];

@@ -313,7 +313,8 @@ export class PokerTable {
     return { ok: true, stack: p.stack };
   }
 
-  fillBots(count) {
+  /** Seat up to `count` bots; `names` (optional) gives their nicknames in order. */
+  fillBots(count, names = []) {
     if (this.cfg.chip_economy || (this.spin && this.cfg.private)) return 0;
     // Seat everyone first so the opening hand is dealt to the whole table, not just the first two.
     this.holdStart = true;
@@ -324,7 +325,7 @@ export class PokerTable {
       if (!s.player && !this.holds.has(i) && !this.reservations.has(i)) {
         this.sit({
           id: `bot-${this.cfg.id}-${i}-${handSeq++}`,
-          nick: botName(handSeq + i * 3),
+          nick: names[added] || botName(handSeq + i * 3),
           isBot: true,
         }, i);
         added++;

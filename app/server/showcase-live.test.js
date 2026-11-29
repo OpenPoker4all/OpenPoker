@@ -1,7 +1,7 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { sleep, startServer } from './test-helpers.js';
-import { SHOWCASE_FORMATS, SHOWCASE_RULES } from './showcase-tournaments.js';
+import { SHOWCASE_FORMATS, SHOWCASE_RULES, showcaseRegistrants } from './showcase-tournaments.js';
 
 // End-to-end: with the showcase keeper on, the lobby always offers a registering,
 // a late-registration and a running bot event for every tournament game, and a
@@ -71,4 +71,26 @@ test('a player late-registers into a bot flight and takes a bot seat', async () 
   const lobby = await srv.get(`/api/tournaments/${late.id}`);
   assert.equal(lobby.data.tables.length, 2, 'the human replaced a bot instead of opening a table');
   assert.equal(lobby.data.players.filter((p) => !p.isBot).length, 1);
+});
+
+test('a registered player cannot start a demo event early, and the listed bots are the ones seated', async () => {
+  const rows = await showcaseRows();
+  const registering = rows.find((t) => t.status === 'registering');
+  const signup = await srv.post('/api/auth/register', { body: { login: 'showcase_early', nick: 'Early', password: 'secret12' } });
+  const { token } = signup.data;
+  assert.equal((await srv.post(`/api/tournaments/${registering.id}/register`, { token })).status, 200);
+  const play = await srv.post(`/api/tournaments/${registering.id}/play`, { token });
+  assert.equal(play.status, 409, JSON.stringify(play.data));
+  const listed = (await srv.get(`/api/tournaments/${registering.id}`)).data.players.filter((p) => p.isBot).map((p) => p.nick);
+  assert.deepEqual(listed, showcaseRegistrants(registering).map((r) => r.nick));
+
+  // A started event seats exactly the bots its lobby listed.
+  const running = rows.find((t) => phaseOf(t, Date.now()) === 'running');
+  const seated = (await srv.get(`/api/tournaments/${running.id}`)).data.players.map((p) => p.nick).sort();
+  assert.deepEqual(seated, showcaseRegistrants(running).map((r) => r.nick).sort());
+});
+
+test('demo events pay no prize money', async () => {
+  const rows = await showcaseRows();
+  for (const t of rows) assert.equal(t.buyin + t.fee + t.gtd, 0, t.id);
 });

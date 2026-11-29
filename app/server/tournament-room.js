@@ -278,9 +278,10 @@ export class TournamentRoom {
   /**
    * Open as many flights as `count` bots need and fill them (demo events with no
    * registrants yet). Humans who join later take a bot's seat through `seat()`.
-   * Returns how many bots were seated.
+   * `names` (optional) are the bots' nicknames in seating order. Returns how many
+   * bots were seated.
    */
-  seedBots(count) {
+  seedBots(count, names = []) {
     if (this.winner) return 0;
     let remaining = Math.max(0, Math.floor(Number(count) || 0));
     let seeded = 0;
@@ -288,7 +289,7 @@ export class TournamentRoom {
       const table = this.ensureFlight(index);
       if (!table) break;
       const free = table.cfg.seats - table.occupiedSeats().length;
-      const added = free > 0 ? table.fillBots(Math.min(free, remaining)) : 0;
+      const added = free > 0 ? table.fillBots(Math.min(free, remaining), names.slice(seeded)) : 0;
       remaining -= added;
       seeded += added;
       table.maybeStart();
