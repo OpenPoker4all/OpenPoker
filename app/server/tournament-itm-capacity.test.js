@@ -56,10 +56,12 @@ test('a bust frees a seat: capacity counts seated players, not entries', async (
   const { srv, route } = await runningEvent({ id: 'cap-seats', field: 4, busted: 1,
     rules: { max_players: 4, reentry_max: 1 } });
   try {
+    assert.equal((await srv.get(route)).data.lateReg.open, true, 'a seat is available');
     const late = await srv.post(route + '/register', { token: await signUp(srv, 'cap_late') });
     assert.equal(late.status, 200, JSON.stringify(late.data));
     const lobby = (await srv.get(route)).data;
     assert.equal(lobby.tournament.entrants, 5);
+    assert.equal(lobby.lateReg.open, false);
     const full = await srv.post(route + '/register', { token: await signUp(srv, 'cap_full') });
     assert.equal(full.status, 400);
     assert.match(full.data.error, /full/i);
@@ -90,6 +92,50 @@ test('reaching the money drops an unmet guarantee to the entry total', async () 
     assert.equal(late.status, 400, JSON.stringify(late.data));
     assert.match(late.data.error, /in the money/i);
     assert.equal((await srv.get(route)).data.prizePool, 7 * 110);
+  } finally {
+    await srv.stop();
+  }
+});
+
+async function leaveTable(srv, nick, tableId) {
+  const sock = srv.socket(await srv.login(nick, PASSWORD));
+  await sock.opened;
+  sock.send({ type: 'join_table', tableId });
+  await sock.nextType('joined');
+  sock.send({ type: 'leave_table', tableId });
+  await sock.close();
+}
+
+async function waitFor(check, timeoutMs = 8000) {
+  const until = Date.now() + timeoutMs;
+  while (Date.now() < until) {
+    if (await check()) return true;
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  return false;
+}
+
+test('a provisional event keeps the prize of a player who leaves in the money', async () => {
+  // 9 entrants pay 3 places; 6 are out, so leaving now still finishes in the money.
+  const { srv, route } = await runningEvent({ id: 'itm-leave', field: 9, busted: 6, rules: { reentry_max: 1 } });
+  try {
+    await leaveTable(srv, 'itm-le_2', 'tourney-itm-leave');
+    await leaveTable(srv, 'itm-le_1', 'tourney-itm-leave');
+    const done = await waitFor(async () => (await srv.get(route)).data.tournament?.status === 'completed');
+    assert.ok(done, 'the event crowns the last player and completes');
+    const db = new DatabaseSync(join(srv.dataDir, 'ggpoker.db'));
+    try {
+      const prizes = db.prepare(`SELECT u.nick, t.kind, t.amount FROM transactions t JOIN users u ON u.id=t.user_id
+        WHERE t.tournament_id='itm-leave' AND t.kind IN ('tourney_payout','tourney_win')`).all();
+      for (const nick of ['itm-le_1', 'itm-le_2']) {
+        const rows = prizes.filter(row => row.nick === nick);
+        assert.equal(rows.length, 1, nick + ': ' + JSON.stringify(prizes));
+        assert.ok(rows[0].amount > 0, nick + ' keeps a paid place: ' + JSON.stringify(rows));
+      }
+      assert.ok(prizes.some(row => row.nick === 'itm-le_0' && row.kind === 'tourney_win' && row.amount > 0));
+    } finally {
+      db.close();
+    }
   } finally {
     await srv.stop();
   }

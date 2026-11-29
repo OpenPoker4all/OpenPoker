@@ -17,7 +17,7 @@ test('a restored bust buys a second bullet, ranks once, and takes one add-on', a
     const route = '/api/tournaments/'+id;
     const created = await srv.post('/api/admin/tournaments',{token:admin,body:{
       id,buyin:100,fee:10,start_at:new Date(Date.now()+3600000).toISOString(),starting_stack:1000,
-      reentry_max:1,rebuy_until_level:1,addon_chips:600,addon_fee:50,late_reg:60,
+      break_every_min:0,reentry_max:1,rebuy_until_level:1,addon_chips:600,addon_fee:50,late_reg:60,
     }});
     assert.equal(created.status,200,JSON.stringify(created.data));
     let token;
@@ -34,6 +34,8 @@ test('a restored bust buys a second bullet, ranks once, and takes one add-on', a
     const other = players.pop();
     await srv.stop();
     db = new DatabaseSync(join(dataDir,'ggpoker.db'));
+    // An add-on from a previous edition, before either of this run's bullets.
+    db.prepare("INSERT INTO transactions(id,user_id,tournament_id,kind,amount,balance_after) VALUES(-1,?,?,'tourney_addon',-50,0)").run(hero.id,id);
     db.prepare("UPDATE tournaments SET status='running', start_at=? WHERE id=?").run(new Date().toISOString(),id);
     db.prepare('DELETE FROM tourney_regs WHERE tournament_id=? AND user_id IN (?,?)').run(id,hero.id,other.id);
     const state = {version:1,level:2,levelStartedAt:Date.now(),entrants:6,

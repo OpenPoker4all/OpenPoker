@@ -956,6 +956,16 @@ function breakHarness() {
   return h;
 }
 
+test('restore preserves the remaining add-on time but never reopens a used offer', () => {
+  const { room } = breakHarness();
+  const savedAt = BREAK_ANCHOR;
+  for (const left of [60000, 0]) {
+    const until = savedAt + left;
+    room.restore({ version: 1, savedAt, addonBreakUntil: until }, savedAt + 120000);
+    assert.equal(room.tournament.addonBreakUntil, left ? until + 120000 : until);
+  }
+});
+
 test('a restore across a break keeps the level time already played', () => {
   const saved = breakHarness();
   saved.room.tournament.level = 6;
