@@ -16,7 +16,7 @@ export function PageShell({ activeTop, children, subnav }: {
   if (isPhone) {
     const [path] = route.split('?');
     const titles: Record<string, string> = {
-      '/cashier': 'Cashier', '/missions': 'Missions', '/leaderboard': 'Leaderboard',
+      '/cashier': 'Cashier', '/missions': 'Missions', '/dangg-pass': 'DanGG Pass', '/leaderboard': 'Leaderboard',
       '/tournaments': 'Tournaments', '/slots': 'Slots', '/settings': 'Settings', '/promotions': 'Promotions',
       '/organizers': 'Organizers',
       '/elo': 'ELO', '/support': 'Support', '/profile': 'Profile', '/hand-history': 'Hand history',
