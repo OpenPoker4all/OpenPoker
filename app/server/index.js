@@ -1582,6 +1582,7 @@ function makeTournamentRoom(t) {
       forfeitFlipLoser: (id) => {
         if (!t.chip_economy) forfeitTournamentEntry(id, t.id, t.name + ' — out in Flip');
       },
+      atomic: t.chip_economy ? organizerChipEvents.atomic : undefined,
       creditDeal: ({id,amount,reference}) => {
         if (t.chip_economy) organizerChipEvents.award({ organizerId:t.owner_id, tournamentId:t.id, userId:id, amount, payoutId:`deal:${room.deal.id}:${id}` });
         else recordTournamentPrize(id,t.id,'tourney_payout',amount,t.name + ' — ICM deal',reference);

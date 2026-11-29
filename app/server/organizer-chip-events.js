@@ -293,5 +293,5 @@ export function createOrganizerChipEvents({ db, chips, now = Date.now }) {
       AND (t.owner_id=? OR k.id IS NOT NULL OR EXISTS (SELECT 1 FROM organizer_chip_accounts a WHERE a.organizer_id=t.owner_id AND a.account_key=printf('wallet:%d',?) AND a.balance>0))
       AND (t.start_at>? OR k.id IS NOT NULL) ORDER BY t.start_at`).all(userId, userId, userId, stamp());
   };
-  return { resolveEvent, resolveBuyback, issueTicket, transferTicket, redeemTicket, unregisterTicket, startEvent, award, awardBounty, burnRemainder, cancelEvent, requestBuyback, acceptBuyback, reportBuyback, confirmBuyback, cancelBuyback: (args) => refundBuyback({ ...args, action: 'cancel' }), rejectBuyback: (args) => refundBuyback({ ...args, action: 'reject' }), list, eligibleTournaments };
+  return { atomic: (fn) => transaction(db, fn), resolveEvent, resolveBuyback, issueTicket, transferTicket, redeemTicket, unregisterTicket, startEvent, award, awardBounty, burnRemainder, cancelEvent, requestBuyback, acceptBuyback, reportBuyback, confirmBuyback, cancelBuyback: (args) => refundBuyback({ ...args, action: 'cancel' }), rejectBuyback: (args) => refundBuyback({ ...args, action: 'reject' }), list, eligibleTournaments };
 }

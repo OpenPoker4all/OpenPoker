@@ -261,12 +261,12 @@ export class TournamentRoom {
       prizes[0]?.amount > (prizes[1]?.amount ?? 0) && prizes.reduce((n,p)=>n+p.amount,0) > 1;
   }
 
-  changeDeal(next, resume = true) {
+  changeDeal(next, resume = true, save = () => this.ops.checkpoint?.()) {
     const old = this.deal;
     const previousCooldown = this.dealCooldownUntil;
     if (!next && old?.status === 'voting') this.dealCooldownUntil = Date.now() + 60_000;
     this.deal = next;
-    try { this.ops.checkpoint?.(); } catch (err) { this.deal = old; this.dealCooldownUntil = previousCooldown; throw err; }
+    try { save(); } catch (err) { this.deal = old; this.dealCooldownUntil = previousCooldown; throw err; }
     for (const f of this.flights) {
       const t = this.ops.table(f.id);
       if (resume && !this.dealPaused) t.maybeStart();
@@ -305,11 +305,14 @@ export class TournamentRoom {
   }
 
   settleDeal() {
-    // Durable intent precedes wallet writes. Retry the same references after a
-    // crash between credits or before the final snapshot.
-    for (const share of this.deal.shares) if (share.amount)
-      this.ops.creditDeal({...share,reference:`deal:${this.id}:${this.deal.id}:${share.id}`});
-    this.changeDeal({...this.deal,status:'made'});
+    const deal = this.deal;
+    const save = () => {
+      for (const share of deal.shares) if (share.amount)
+        this.ops.creditDeal({...share,reference:`deal:${this.id}:${deal.id}:${share.id}`});
+      this.ops.checkpoint?.();
+    };
+    // Commit the Cash Chip revision with its awards before resuming play.
+    this.changeDeal({...deal,status:'made'}, true, () => this.ops.atomic ? this.ops.atomic(save) : save());
   }
 
   /** Field-wide status for the table snapshot and the lobby. */
