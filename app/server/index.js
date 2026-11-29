@@ -1635,6 +1635,28 @@ function startTournament(t) {
   return true;
 }
 
+/** True when the player already held an entry that is now spent (busted or left); refunds clear it. */
+function hasSpentEntry(id, userId) {
+  return !!db.prepare('SELECT 1 FROM tourney_award_entries WHERE tournament_id=? AND user_id=? AND entry_id IS NOT NULL').get(id, userId);
+}
+
+/**
+ * A late registrant in a running event is dealt in at once, the way the field was
+ * at the start: away and sitting out until they open the table, with no bots added.
+ * Their buy-in joins the live room's prize pool and entrant count.
+ */
+function seatLateRegistrant(id, user) {
+  const t = db.prepare('SELECT * FROM tournaments WHERE id=?').get(id);
+  if (!t || t.status !== 'running') return;
+  const room = ensureTournamentRoom(t);
+  room.tournament.prizePool = tournamentPrizePool(t);
+  room.tournament.entrants = Number(t.entrants) || 0;
+  const { seated, failed } = room.seatRegistrants([{ id: user.id, nick: user.nick, avatar: user.avatar }], { stack: t.starting_stack });
+  scheduleTournamentRoomSave(room);
+  for (const seat of seated) notifyTournamentStarted(t, seat.id, seat.tableId, seat.index);
+  for (const miss of failed) console.error('tournament late seat', t.id, miss.id, miss.error);
+}
+
 /** Real registrants of an event (seed rows carry display-only entrant counts). */
 function realRegistrants(id) {
   return db.prepare('SELECT COUNT(*) n FROM tourney_regs WHERE tournament_id=?').get(id).n;
@@ -2378,6 +2400,8 @@ const server = http.createServer(async (req, res) => {
       }
       const already = db.prepare('SELECT 1 FROM tourney_regs WHERE tournament_id = ? AND user_id = ?').get(id, u.id);
       if (already) return json(res, 400, { error: 'Already registered' });
+      // Freezeout: one entry per player. A spent entry (busted, left) cannot be bought again.
+      if (t.status === 'running' && !isShowcaseId(id) && hasSpentEntry(id, u.id)) return json(res, 400, { error: 'You already entered this tournament' });
       if (isShowcaseId(id) && TOURNAMENT_ROOMS.get(id)?.isFinished(u.id)) return json(res, 400, { error: 'You already played this demo tournament' });
       if (!t.enabled || !['registering', 'running'].includes(t.status)) return json(res, 400, { error: 'Registration is closed' });
       if (t.entrants >= t.max_players) return json(res, 400, { error: 'Tournament is full' });
@@ -2389,6 +2413,7 @@ const server = http.createServer(async (req, res) => {
       if (u.balance < total) return json(res, 400, { error: 'Insufficient balance' });
       registerTournamentEntry(u.id, t, randomUUID());
       setMissionDone(u.id, 'daily-tourney');
+      if (t.status === 'running') seatLateRegistrant(id, u);
       return json(res, 200, { ok: true });
     }
 
@@ -2413,7 +2438,9 @@ const server = http.createServer(async (req, res) => {
       if (!reg && !seated) return json(res, 400, { error: 'Register first' });
       // A demo event starts on its schedule, when the keeper seats its bots.
       if (isShowcaseId(t.id) && t.status === 'registering') return json(res, 409, { error: 'This demo tournament starts at its scheduled time.' });
-      // Opening an event early starts it, and starting seats the whole field.
+      // An event starts at its scheduled time, never because one registrant opened it.
+      if (t.status === 'registering' && Date.parse(t.start_at) > Date.now()) return json(res, 409, { error: 'This tournament starts at its scheduled time.' });
+      // A due event that the scheduler has not flipped yet starts now and seats the whole field.
       if (startTournament(t)) {
         const own = room.tableOf(u.id);
         if (own) return json(res, 200, { ok: true, tableId: own.cfg.id, tableIndex: room.flightIndexOf(own.cfg.id) });
@@ -2421,7 +2448,7 @@ const server = http.createServer(async (req, res) => {
       if (t.chip_economy) return json(res, 409, { error: 'No active tournament seat. The event may require reconciliation.' });
       // Flights are allocated by the seating engine: humans fill one table
       // before the next opens, and a bot steps aside when a human arrives.
-      const result = room.seat({ id: u.id, nick: u.nick, avatar: u.avatar }, { stack: t.starting_stack });
+      const result = room.seat({ id: u.id, nick: u.nick, avatar: u.avatar }, { stack: t.starting_stack, fillBots: canTopUpWithBots(t, tournamentPrizePool(t)) });
       if (!result.ok) return json(res, 400, { error: result.error });
       const table = getLiveTable(result.tableId);
       if (!table) return json(res, 500, { error: 'cannot create table' });

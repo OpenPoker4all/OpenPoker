@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import puppeteer from 'puppeteer-core';
+import { DatabaseSync } from 'node:sqlite';
 import WebSocket from 'ws';
 import { startSandbox } from './contributor-sandbox.mjs';
 
@@ -102,10 +103,17 @@ async function seatCash(players, tableId, buyin, firstSeat = 0) {
   return clients;
 }
 
+/** Events start on schedule, never early: bring the fixture's start time to now. */
+function makeDue(tournamentId) {
+  const db = new DatabaseSync(path.join(sandbox.directory, 'data', 'ggpoker.db'));
+  try { db.prepare('UPDATE tournaments SET start_at=? WHERE id=?').run(new Date(Date.now() - 1000).toISOString(), tournamentId); } finally { db.close(); }
+}
+
 async function prepareTournament(hero, players, tournamentId) {
   const entries = [];
   for (const player of [hero, ...players]) {
     await api(`/api/tournaments/${tournamentId}/register`, { token: player.token, method: 'POST', body: {} });
+    if (player === hero) makeDue(tournamentId);
     entries.push(await api(`/api/tournaments/${tournamentId}/play`, { token: player.token, method: 'POST', body: {} }));
   }
   const tableId = entries[0].tableId;

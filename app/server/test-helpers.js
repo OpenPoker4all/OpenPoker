@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import WebSocket from 'ws';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -47,6 +48,11 @@ function makeClient(child, port, dataDir, exited) {
   return {
     child, port, base, dataDir, exited,
     get: (route, opts) => call('GET', route, opts),
+    /** Bring a tournament's scheduled start to now, so it may start (events never start early). */
+    makeDue: (id) => {
+      const db = new DatabaseSync(path.join(dataDir, 'ggpoker.db'));
+      try { db.prepare('UPDATE tournaments SET start_at=? WHERE id=?').run(new Date(Date.now() - 1000).toISOString(), id); } finally { db.close(); }
+    },
     post: (route, opts) => call('POST', route, opts),
     put: (route, opts) => call('PUT', route, opts),
     del: (route, opts) => call('DELETE', route, opts),

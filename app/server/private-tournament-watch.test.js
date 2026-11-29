@@ -23,6 +23,7 @@ test('only the owner and entrants can watch a private tournament flight', async 
     const path = '/api/tournaments/' + event.id;
     const { invite } = await post(path + '/invite', owner);
     await post(path + '/register', entrant, { invite });
+    srv.makeDue(event.id);
     const { tableId } = await post(path + '/play', entrant);
     const observe = async token => {
       const socket = srv.socket(token);
@@ -72,6 +73,7 @@ test('forfeiting a private tournament records a terminal zero payout and keeps w
     await post(base + '/register', owner, { invite });
     await post(base + '/register', staying.token, { invite });
     await post(base + '/register', entrant, { invite });
+    srv.makeDue(event.id);
     const { tableId } = await post(base + '/play', owner);
     for (const tok of [owner, staying.token]) {
       const sock = srv.socket(tok);

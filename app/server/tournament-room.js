@@ -223,16 +223,18 @@ export class TournamentRoom {
 
   /**
    * Seat a human. Humans fill a flight before another one is opened, even when
-   * that flight is already full of bots: a bot makes room. Returns the table id
+   * that flight is already full of bots: a bot makes room. `fillBots` (default
+   * true) tops the flight up with bots. Returns the table id
    * so the caller can send the client there.
    */
-  seat(player, { stack } = {}) {
+  seat(player, { stack, fillBots = true } = {}) {
     const placed = this.allocate(player, stack);
     if (!placed.ok || placed.reconnect) return placed.response;
     const { table } = placed;
-    // Keep the flight full the way the single-table tournament did.
+    // Keep a free event's flight full the way the single-table tournament did;
+    // an event with prize money never gets bots (`fillBots: false`).
     const free = table.cfg.seats - table.occupiedSeats().length;
-    if (free > 0) table.fillBots(free);
+    if (fillBots && free > 0) table.fillBots(free);
     table.maybeStart();
     this.ops.broadcast(table.cfg.id);
     return placed.response;

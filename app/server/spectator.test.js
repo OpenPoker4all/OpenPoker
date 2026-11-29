@@ -107,6 +107,7 @@ test('the tournament watch endpoint is unknown until the event is running', asyn
   for (let i = 1; i <= 8; i += 1) {
     const reg = await srv.post('/api/auth/register', { body: { login: `spect_player_${i}`, nick: `Spect ${i}`, password: 'secret12' } });
     await srv.post(`/api/tournaments/${id}/register`, { token: reg.data.token });
+    if (i === 1) srv.makeDue(id);
     await srv.post(`/api/tournaments/${id}/play`, { token: reg.data.token });
   }
   const watchInfo = await srv.get(`/api/tournaments/${id}/watch`, { token: watcher });
@@ -209,6 +210,7 @@ test('private live flights admit the owner and registrant, not a spectator with 
   const route = '/api/tournaments/' + created.data.id;
   const { invite } = (await srv.post(route + '/invite', { token: host, body: {} })).data;
   assert.equal((await srv.post(route + '/register', { token: admin, body: { invite } })).status, 200);
+  srv.makeDue(created.data.id);
   const play = await srv.post(route + '/play', { token: admin, body: {} });
   assert.equal(play.status, 200);
   for (const [token, allowed] of [[watcher, false], [host, true], [admin, true]]) {
