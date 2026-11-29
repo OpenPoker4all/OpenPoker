@@ -515,7 +515,7 @@ test('a consolidation waits for the breaking table to finish its hand and nobody
 });
 
 /** A room wired to real PokerTables that deal immediately, for blind-out play. */
-function liveHarness({ seats = 6, prizePool = 0, showdownDelay = 0, settleRoom = false } = {}) {
+function liveHarness({ seats = 6, prizePool = 0, showdownDelay = 0, settleRoom = false, mode = 'STANDARD' } = {}) {
   const tables = new Map();
   const busts = [];
   const winners = [];
@@ -529,7 +529,7 @@ function liveHarness({ seats = 6, prizePool = 0, showdownDelay = 0, settleRoom =
     id: 't1',
     seats,
     maxTables: 4,
-    tournament: { prizePool, mode: 'STANDARD', blindEvery: 5 },
+    tournament: { prizePool, mode, blindEvery: 5 },
     ops: {
       table: (id) => tables.get(id) || null,
       createTable: ({ tableId, index, tournament }) => {
@@ -942,4 +942,52 @@ test('a satellite snapshot keeps its seat value so a restart cannot change the s
   assert.equal(restored.room.restore(snapshot), true);
   assert.equal(restored.room.tournament.ticketValue, 10000);
   assert.equal(restored.room.payouts(6).filter((row) => row.ticket).length, 3);
+});
+
+test('Malmuth-Harville assigns each rank conditionally and conserves odd chips', async () => {
+  const { icmSplit } = await import('./tournament.js');
+  assert.deepEqual(icmSplit([2,1,1], [60,36,0]), [42,27,27]);
+  assert.deepEqual(icmSplit([1,1,1], [10]), [4,3,3]);
+  assert.deepEqual(icmSplit([3,1], [80,20]), [65,35]);
+});
+
+test('two Flip stages bank every flight winner and pay every Go qualifier', () => {
+  const {room,tables,busts,winners} = liveHarness({seats:2,prizePool:1200,mode:'FLIP',settleRoom:true});
+  room.tournament.flipStages = 2;
+  room.seatRegistrants(field(4), {stack:1500});
+  const first = tables.values().next().value;
+  assert.equal(first.occupiedSeats()[0].player.cards.length,3);
+  for (const seat of first.occupiedSeats()) assert.ok(first.burnFlipCard(seat.player.id, 1).ok);
+  assert.equal(first.lastResult.runItTwice,true);
+  let now = Date.now();
+  for(let i=0;i<30000 && !room.winner;i++) {
+    now += 1000;
+    for(const table of [...tables.values()]) table.tick(now);
+    room.sweep();
+  }
+  assert.ok(room.winner);
+  assert.equal(room.tableOf(room.winner.id).seatOf(room.winner.id).player.stack,12000);
+  assert.ok(room.goPlaces >= 2);
+  assert.equal(busts.filter(b=>b.payout>0).length,room.goPlaces-1);
+  assert.equal(busts.reduce((n,b)=>n+b.payout,winners[0].prize),1200);
+});
+
+test('real table pauses for ICM consent, restores votes and plays for the reserve', () => {
+  const {room,tables} = liveHarness({prizePool:1000});
+  const table = room.ensureFlight(1);
+  table.holdStart=true;
+  for(const p of field(2)) table.sit(p,null,1500);
+  assert.ok(room.requestDeal('p1').ok);
+  const id = room.deal.id;
+  assert.ok(room.voteDeal('p1',id,true).ok);
+  const restored = liveHarness({prizePool:1000});
+  const awards=[];
+  restored.room.ops.creditDeal = p => awards.push(p.amount);
+  restored.room.restore(room.snapshot());
+  assert.equal(restored.room.anyHandInProgress(),false);
+  assert.ok(restored.room.voteDeal('p2',id,true).ok);
+  assert.deepEqual(awards,[475,475]);
+  assert.equal(restored.room.voteDeal('p2',id,true).ok,false);
+  assert.equal(restored.room.payouts()[0].amount,50);
+  assert.ok(restored.room.anyHandInProgress());
 });

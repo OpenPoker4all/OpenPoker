@@ -10,6 +10,7 @@
 // transport code in index.js. Stacks live on the tables, never in the room.
 
 import {
+  harmonicSplit, icmSplit,
   balanceAll,
   flightTableId,
   nextFlightIndex,
@@ -47,6 +48,11 @@ export class TournamentRoom {
     this.flights = []; // [{ index, id }] ascending by index
     this.finished = []; // busted players, newest last: { id, nick, place, payout }
     this.winner = null;
+    this.deal = null;
+    this.flipRound = 1;
+    this.flipRoster = [];
+    this.flipBank = [];
+    this.goPlaces = 0;
   }
 
   /* ------------------------------ inventory ------------------------------ */
@@ -71,6 +77,7 @@ export class TournamentRoom {
   snapshot({ voidLiveHands = false } = {}) {
     return {
       version: 1,
+      deal: structuredClone(this.deal), flipRound: this.flipRound, flipRoster: this.flipRoster, flipBank: this.flipBank, goPlaces: this.goPlaces,
       savedAt: Date.now(),
       level: Number(this.tournament.level) || 1,
       levelStartedAt: Number(this.tournament.levelStartedAt) || null,
@@ -98,6 +105,7 @@ export class TournamentRoom {
    */
   restore(snapshot, now = Date.now()) {
     if (!snapshot || snapshot.version !== 1) return false;
+    Object.assign(this, {deal:snapshot.deal ?? null, flipRound:snapshot.flipRound || 1, flipRoster:snapshot.flipRoster || [], flipBank:snapshot.flipBank || [], goPlaces:snapshot.goPlaces || 0});
     const level = Math.max(1, Number(snapshot.level) || 1);
     this.tournament.level = level;
     this.tournament.levelStartedAt = resumedLevelStart(snapshot, now);
@@ -173,10 +181,117 @@ export class TournamentRoom {
    * `minField` covers a bust that is not recorded yet.
    */
   payouts(minField = 0) {
+    if (this.deal?.status === 'made') return [{place:1,amount:this.deal.reserve}];
+    if (this.tournament.mode === 'FLIP') return this.goPlaces ? harmonicSplit(this.tournament.prizePool, this.goPlaces) : [];
     const seen = this.alivePlayers().length + this.finished.length;
     const field = Math.max(Number(this.tournament.entrants) || 0, seen, minField);
     const { mode, ticket, ticketValue } = this.tournament;
     return payoutTable(field, this.tournament.prizePool, { mode, ticket, ticketValue });
+  }
+
+  get flipping() { return this.tournament.mode === 'FLIP' && !this.goPlaces; }
+
+  // DanGG rule: the client and web disagree at heads-up. Play to ONE winner
+  // per table. An event can bundle successive Flip rounds for its registered
+  // field; bank each won stack by account before reseating the next round.
+  advanceFlip() {
+    if (this.reseating || this.anyHandInProgress() || this.anyHandPending() || this.pendingBusts().length ||
+        (!this.anyHandDealt() && !this.flipBank.length && this.flipRoster.length < 2)) return false;
+    const alive = this.alivePlayers();
+    if (!alive.length || new Set(alive.map(p=>p.tableId)).size !== alive.length) return false;
+    for (const p of alive) {
+      const bank = this.flipBank.find(b=>b.id === p.id);
+      if (bank) bank.stack += p.stack;
+      else this.flipBank.push({...p});
+    }
+    const repeat = this.flipRound < (this.tournament.flipStages || 1);
+    if (repeat) this.flipRound++;
+    else this.goPlaces = this.flipBank.length;
+    this.reseating = true;
+    try {
+      for (const f of this.flights) {
+        const t = this.ops.table(f.id);
+        for (const {player} of t.occupiedSeats()) t.stand(player.id);
+        t.flip = repeat;
+      }
+      const field = repeat ? this.flipRoster : this.flipBank;
+      for (const [i,p] of field.entries()) {
+        const t = this.ensureFlight(repeat ? p.index : 1 + Math.floor(i/this.seats));
+        const result = t.sit(p,null,p.stack);
+        if (!result.ok) throw new Error(result.error);
+        if (!p.isBot) this.ops.notifyPlayer(p.id,{type:'table_move',tableId:t.cfg.id,reason:repeat?'flip':'go'});
+      }
+      for (const f of [...this.flights]) if (!this.ops.table(f.id).occupiedSeats().length) this.closeFlight(f.id);
+      if (!repeat) this.startClock();
+    } finally { this.reseating = false; }
+    this.ops.checkpoint?.();
+    for (const f of this.flights) this.ops.table(f.id).maybeStart();
+    return !repeat;
+  }
+
+  get dealPaused() { return ['voting','settling'].includes(this.deal?.status); }
+
+  canOfferDeal(id) {
+    if (this.winner || this.deal || this.flipping || ['SATELLITE','SPIN','BATTLE_ROYALE'].includes(this.tournament.mode)
+        || this.anyHandInProgress() || this.pendingBusts().length) return false;
+    const players = this.alivePlayers();
+    return players.length >= 2 && players.length <= (this.tournament.dealMaxPlayers ?? 4) &&
+      players.length <= 8 && players.every(p => !p.isBot) && players.some(p => p.id === id) &&
+      this.payouts().slice(0,players.length).reduce((n,p)=>n+p.amount,0) > 1;
+  }
+
+  changeDeal(next) {
+    const old = this.deal;
+    this.deal = next;
+    try { this.ops.checkpoint?.(); } catch (err) { this.deal = old; throw err; }
+    for (const f of this.flights) {
+      const t = this.ops.table(f.id);
+      if (!this.dealPaused) t.maybeStart();
+      this.ops.broadcast(f.id);
+    }
+  }
+
+  requestDeal(id) {
+    if (!this.canOfferDeal(id)) return {ok:false,error:'Deal unavailable'};
+    const players = this.alivePlayers();
+    const prizes = this.payouts().slice(0,players.length).map(p=>p.amount);
+    const pool = prizes.reduce((n,p)=>n+p,0);
+    const reserve = Math.min(pool-1,Math.max(1,Math.round(pool*(this.tournament.dealReservePercent ?? 5)/100)));
+    // Scale all remaining prizes proportionally before the ICM calculation.
+    let cumulative = 0, distributed = 0;
+    const amounts = icmSplit(players.map(p=>p.stack), prizes.map(p=>{
+      cumulative += p;
+      const target = Math.round(cumulative/pool*(pool-reserve));
+      const share = target-distributed; distributed=target; return share;
+    }));
+    this.changeDeal({id:crypto.randomUUID(),status:'voting',reserve,endsAt:Date.now()+(this.tournament.dealTimeoutMs ?? 30000),
+      shares:players.map((p,i)=>({id:p.id,amount:amounts[i]})), accepted:[]});
+    return {ok:true};
+  }
+
+  sameDealField() {
+    const field = this.alivePlayers();
+    return field.length === this.deal.shares.length && field.every(p=>!p.isBot && this.deal.shares.some(s=>s.id===p.id));
+  }
+
+  voteDeal(playerId,id,accept) {
+    const d = this.deal;
+    if (d?.status !== 'voting' || d.id !== id || !d.shares.some(s=>s.id===playerId) || typeof accept !== 'boolean')
+      return {ok:false,error:'No active vote'};
+    if (Date.now() >= d.endsAt || !this.sameDealField()) { this.changeDeal(null); return {ok:false,error:'Vote expired'}; }
+    if (!accept) { this.changeDeal(null); return {ok:true}; }
+    const accepted = [...new Set([...d.accepted,playerId])];
+    this.changeDeal({...d,accepted,status:accepted.length===d.shares.length?'settling':'voting'});
+    if (this.deal.status === 'settling') this.settleDeal();
+    return {ok:true};
+  }
+
+  settleDeal() {
+    // Durable intent precedes wallet writes. Retry the same references after a
+    // crash between credits or before the final snapshot.
+    for (const share of this.deal.shares) if (share.amount)
+      this.ops.creditDeal({...share,reference:`deal:${this.id}:${this.deal.id}:${share.id}`});
+    this.changeDeal({...this.deal,status:'made'});
   }
 
   /** Field-wide status for the table snapshot and the lobby. */
@@ -235,6 +350,8 @@ export class TournamentRoom {
     const tableId = flightTableId(this.id, index);
     const table = this.ops.createTable({ tableId, index, tournament: this.tournament, room: this });
     if (!table) return null;
+    table.roomPaused = () => this.dealPaused || this.reseating;
+    if (this.goPlaces) table.flip = false;
     this.flights.push({ index, id: tableId });
     this.flights.sort((a, b) => a.index - b.index);
     return table;
@@ -371,8 +488,11 @@ export class TournamentRoom {
     if (table.occupiedSeats().length >= table.cfg.seats && !this.ops.evictBot(table)) {
       return refuse('No seat available at this table');
     }
+    if (this.deal || this.goPlaces || this.flipping && this.flipRoster.some(p => p.id === player.id))
+      return refuse('Tournament entries are closed');
     const result = table.sit({ id: player.id, nick: player.nick, avatar: player.avatar || '' }, null, stack);
     if (!result.ok) return { ok: false, response: result };
+    if (this.flipping) this.flipRoster.push({id:player.id,nick:player.nick,avatar:player.avatar,stack:stack ?? table.cfg.max_buyin,index});
     return { ok: true, table, response: { ok: true, tableId: table.cfg.id, index, seat: result.seat } };
   }
 
@@ -389,7 +509,7 @@ export class TournamentRoom {
    * reports a player the room already ranked gets `null`.
    */
   onBust(tableId, player) {
-    if (this.winner) return null;
+    if (this.winner || this.flipping) return null;
     if (this.isFinished(player.id)) return null;
     const pending = this.pendingBusts();
     if (!pending.some((bust) => bust.id === player.id)) {
@@ -516,6 +636,7 @@ export class TournamentRoom {
    * and covers a field emptied by forfeits rather than by busts.
    */
   checkWinner() {
+    if (this.flipping) return null;
     if (this.winner) return this.winner;
     if (!this.finished.length && !this.anyHandDealt()) return null;
     // Chips leave the stack when they are bet, so wait for every table to be
@@ -573,6 +694,12 @@ export class TournamentRoom {
   sweep() {
     if (this.winner) return { moves: [], broken: [] };
     this.pruneClosedFlights();
+    if (this.dealPaused) {
+      if (this.deal.status === 'settling') this.settleDeal();
+      else if (Date.now() >= this.deal.endsAt || !this.sameDealField()) this.changeDeal(null);
+      return {moves:[],broken:[]};
+    }
+    if (this.flipping && !this.advanceFlip()) return {moves:[],broken:[]};
     this.checkWinner();
     if (this.winner) return { moves: [], broken: [] };
     const consolidated = this.consolidateTables();
