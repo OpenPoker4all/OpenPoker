@@ -414,7 +414,7 @@ test('14 registrants with nobody online are all seated across three flights at t
   assert.equal(seated.length, 14);
   assert.deepEqual(calls.created, ['tourney-t1', 'tourney-t1-1', 'tourney-t1-2']);
   // The field is dealt evenly across the flights it needs, never 6 + 6 + 2.
-  assert.deepEqual(seated.map((s) => s.index), [1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2]);
+  assert.equal(new Set(seated.map(s => s.id)).size, 14);
   assert.deepEqual([...tables.values()].map((t) => t.occupiedSeats().length), [5, 5, 4]);
   for (const table of tables.values()) {
     for (const { player: p } of table.occupiedSeats()) {
@@ -560,7 +560,7 @@ test('an absent player is dealt in, blinds down and is eliminated in the right p
   room.seatRegistrants([player(13)], { stack: 1500 });
   room.seatRegistrants([player(14)], { stack: 1500 });
   const short = tables.get('tourney-t1-2');
-  assert.deepEqual(short.occupiedSeats().map((s) => s.player.id), ['p13', 'p14']);
+  assert.deepEqual(short.occupiedSeats().map((s) => s.player.id).sort(), ['p13', 'p14']);
   assert.ok(short.handNo >= 1, 'the absent pair is dealt in at the start');
 
   // Only the third flight plays; the clock runs a minute per tick so the blinds climb.
@@ -775,17 +775,17 @@ test('failed prize persistence cannot put an unpaid finish into a restart snapsh
   assert.equal(room.finished.length, 0);
   const snapshot = room.snapshot();
   assert.equal(snapshot.finished.length, 0);
-  const restored = harness();
+  const restored = liveHarness({ prizePool: 10000 });
   assert.equal(restored.room.restore(snapshot), true);
-  restored.room.onBust('tourney-t1', player(2));
-  assert.equal(restored.calls.busts.length, 1, 'the failed award retries after restore');
+  restored.tables.get('tourney-t1').tick(Date.now());
+  assert.equal(restored.busts.length, 1, 'the failed award retries after restore');
   assert.equal(restored.room.finished[0].id, 'p2');
   restored.room.ops.persistWinner = () => { throw new Error('winner write failed'); };
   assert.throws(() => restored.room.checkWinner(), /winner write failed/);
   assert.equal(restored.room.winner, null, 'a failed winner payment remains retryable');
-  restored.room.ops.persistWinner = (record) => restored.calls.winners.push(record);
+  restored.room.ops.persistWinner = (record) => restored.winners.push(record);
   assert.equal(restored.room.checkWinner().id, 'p1');
-  assert.equal(restored.calls.winners.length, 1);
+  assert.equal(restored.winners.length, 1);
 });
 
 test('JSON snapshots retain bots across restart without treating human nicknames as bots', () => {
@@ -1163,7 +1163,8 @@ test('the title reserve cannot reduce a guaranteed min-cash', () => {
   room.payouts = () => [{amount:1000},{amount:500}];
   assert.ok(room.requestDeal('p1').ok);
   assert.equal(room.deal.reserve,75);
-  assert.deepEqual(room.deal.shares.map(p=>p.amount),[921,504]);
+  const share = id => room.deal.shares.find(p=>p.id===id).amount;
+  assert.deepEqual([share('p1'),share('p2')],[921,504]);
 });
 
 test('an ICM deal in a reload event preserves prizes deferred before the vote', () => {
@@ -1196,4 +1197,183 @@ test('no ICM deal opens while a busted player can still rebuy', () => {
   table.hooks.mayRebuy = () => false;
   busted.stack = 100;
   assert.equal(room.canOfferDeal('p1'), true, 'once the rebuy is decided a deal is allowed');
+});
+
+test('bubble requires multiple flights and exactly one more survivor than paid places', () => {
+  const { room } = harness();
+  room.seatRegistrants(field(9));
+  room.tournament.entrants = 47; // seven paid
+  assert.equal(room.stats().handForHand, false);
+  room.tableOf('p9').stand('p9');
+  assert.equal(room.stats().handForHand, true);
+  room.tableOf('p8').stand('p8');
+  assert.equal(room.stats().handForHand, false);
+});
+
+test('seat draw varies first registrant flight and seat, with evenly filled flights', () => {
+  const draws = new Set(), flights = new Set();
+  for (let i = 0; i < 40; i++) {
+    const { room } = liveHarness({ seats: 8 });
+    const { seated } = room.seatRegistrants(field(16));
+    assert.deepEqual(room.flightState().map(f => f.players.length), [8, 8]);
+    const first = seated.find(p => p.id === 'p1');
+    draws.add(first.seat);
+    flights.add(first.index);
+  }
+  assert.ok(draws.size > 1);
+  assert.equal(flights.size, 2);
+});
+
+test('live flights wait on the bubble and resume independent dealing in the money', () => {
+  const { room, tables } = liveHarness({ prizePool: 10000 });
+  room.seatRegistrants(field(8), { stack: 1500 });
+  room.tournament.entrants = 47;
+  const [fast, slow] = [...tables.values()];
+  const finish = t => { while (t.handInProgress()) assert.ok(t.act(t.actor, 'fold').ok); };
+  assert.equal(room.stats().handForHand, true);
+  finish(fast);
+  const hand = fast.handNo;
+  fast.tick(fast.nextHandAt + 1);
+  assert.equal(fast.handNo, hand);
+  finish(slow);
+  slow.tick(slow.nextHandAt + 1);
+  fast.tick(Date.now() + 60000);
+  assert.equal(fast.handNo, hand + 1);
+  finish(fast);
+  // Model a busted seat at showdown; the other flight has not finished yet.
+  const out = fast.occupiedSeats()[0].player;
+  out.stack = 0;
+  fast.tick(fast.nextHandAt + 1);
+  assert.equal(room.finished.length, 0);
+  finish(slow);
+  fast.tick(Date.now() + 60000);
+  assert.equal(room.finished[0].id, out.id);
+  assert.equal(room.stats().handForHand, false);
+  finish(fast);
+  fast.tick(fast.nextHandAt + 1);
+  assert.ok(fast.handNo >= hand + 3);
+});
+
+test('restart replays only the unfinished bubble flight and preserves cross-flight bust ordering', () => {
+  const { room, tables } = liveHarness({ prizePool: 10000 });
+  room.tournament.entrants = 47;
+  room.seatRegistrants(field(8), { stack: 1500 });
+  const [fast, slow] = [...tables.values()];
+  while (fast.handInProgress()) fast.act(fast.actor, 'fold');
+  const first = fast.occupiedSeats()[0].player;
+  first.stack = 0;
+  fast.handStartStack[first.id] = 600;
+  fast.tick(fast.nextHandAt + 1);
+  const restarted = liveHarness({ prizePool: 10000 });
+  restarted.room.restore(JSON.parse(JSON.stringify(room.snapshot({ voidLiveHands: true }))));
+  const a = restarted.tables.get(fast.cfg.id), b = restarted.tables.get(slow.cfg.id);
+  a.tick(Date.now());
+  assert.equal(a.handInProgress(), false);
+  assert.ok(b.handInProgress());
+  assert.deepEqual([b.button, b.sbSeat, b.bbSeat], [slow.button, slow.sbSeat, slow.bbSeat]);
+  while (b.handInProgress()) b.act(b.actor, 'fold');
+  const second = b.occupiedSeats()[0].player;
+  second.stack = 0;
+  b.handStartStack[second.id] = 400;
+  b.tick(b.nextHandAt + 1);
+  assert.deepEqual(restarted.busts.map(p => [p.playerId, p.place]), [[second.id, 8], [first.id, 7]]);
+});
+
+test('both flights deal after simultaneous busts open the bubble', () => {
+  const { room, tables } = liveHarness({ prizePool: 10000 });
+  room.seatRegistrants(field(10), { stack: 1500 });
+  room.tournament.entrants = 47;
+  for (const t of tables.values()) {
+    while (t.handInProgress()) assert.ok(t.act(t.actor, 'fold').ok);
+    t.occupiedSeats()[0].player.stack = 0;
+  }
+  for (const t of tables.values()) t.tick(t.nextHandAt + 1);
+  assert.equal(room.finished.length, 2);
+  assert.deepEqual([...tables.values()].map(t => t.handNo), [2, 2]);
+  assert.equal(room.roundDue.size, 0);
+});
+
+test('a forfeit cannot split busts from one bubble round', () => {
+  const { room, tables, busts } = liveHarness({ prizePool: 10000 });
+  room.seatRegistrants(field(8), { stack: 1500 });
+  room.tournament.entrants = 47;
+  assert.ok(room.stats().handForHand);
+  const [fast, slow] = [...tables.values()];
+  const bust = (t, startStack) => {
+    while (t.handInProgress()) assert.ok(t.act(t.actor, 'fold').ok);
+    const p = t.occupiedSeats()[0].player;
+    p.stack = 0;
+    t.handStartStack[p.id] = startStack;
+    return p.id;
+  };
+  const larger = bust(fast, 5000);
+  fast.tick(fast.nextHandAt + 1);
+  const leaver = slow.occupiedSeats().find(s => s.player.id !== slow.actor).player;
+  room.onLeave(slow.cfg.id, leaver);
+  slow.stand(leaver.id);
+  fast.tick(fast.nextHandAt + 1);
+  assert.deepEqual(busts.map(b => b.playerId), [leaver.id]);
+  const smaller = bust(slow, 1000);
+  slow.tick(slow.nextHandAt + 1);
+  assert.deepEqual(busts.map(b => [b.playerId, b.place]), [[leaver.id, 8], [smaller, 7], [larger, 6]]);
+});
+
+test('restore clears showdown busts saved before the bubble with one survivor on the flight', () => {
+  const { room, tables } = liveHarness({ prizePool: 10000, showdownDelay: 4200 });
+  room.tournament.entrants = 47;
+  room.seatRegistrants(field(10), { stack: 1500 });
+  const [flight] = tables.values();
+  while (flight.handInProgress()) assert.ok(flight.act(flight.actor, 'fold').ok);
+  const busted = flight.occupiedSeats().slice(1).map(s => s.player);
+  for (const p of busted) p.stack = 0;
+  const snapshot = JSON.parse(JSON.stringify(room.snapshot({ voidLiveHands: true })));
+  assert.equal(snapshot.roundDue, null);
+
+  const restarted = liveHarness({ prizePool: 10000 });
+  assert.ok(restarted.room.restore(snapshot));
+  restarted.tables.get(flight.cfg.id).tick(Date.now());
+  assert.deepEqual(restarted.room.pendingBusts(), []);
+  assert.deepEqual(restarted.busts.map(b => b.playerId).sort(), busted.map(p => p.id).sort());
+  assert.deepEqual(restarted.busts.map(b => b.place), [10, 9, 8, 7]);
+});
+
+test('a pending bubble bust who leaves is ranked with later busts from that round', () => {
+  const { room, tables, busts } = liveHarness({ prizePool: 10000 });
+  room.tournament.entrants = 47;
+  room.seatRegistrants(field(8), { stack: 1500 });
+  const [fast, slow] = tables.values();
+  const bust = (table, startStack) => {
+    while (table.handInProgress()) assert.ok(table.act(table.actor, 'fold').ok);
+    const p = table.occupiedSeats()[0].player;
+    p.stack = 0;
+    table.handStartStack[p.id] = startStack;
+    return p;
+  };
+  const larger = bust(fast, 5000);
+  fast.tick(fast.nextHandAt + 1);
+  const result = room.onLeave(fast.cfg.id, larger);
+  assert.deepEqual(busts, []);
+  assert.ok(result?.keepSeat);
+  const smaller = bust(slow, 1000);
+  slow.tick(slow.nextHandAt + 1);
+  fast.tick(fast.nextHandAt + 1);
+  assert.deepEqual(busts.map(b => [b.playerId, b.place]), [[smaller.id, 8], [larger.id, 7]]);
+  assert.equal(busts[0].payout, 0);
+  assert.ok(busts[1].payout > 0);
+  assert.ok(!fast.seatOf(larger.id));
+});
+
+test('a pending bubble bust is ranked at once when their table is closing', () => {
+  const { room, tables, busts } = liveHarness({ prizePool: 10000 });
+  room.tournament.entrants = 47;
+  room.seatRegistrants(field(8), { stack: 1500 });
+  const [fast] = tables.values();
+  while (fast.handInProgress()) assert.ok(fast.act(fast.actor, 'fold').ok);
+  const busted = fast.occupiedSeats()[0].player;
+  busted.stack = 0;
+  fast.tick(fast.nextHandAt + 1);
+  const result = room.onLeave(fast.cfg.id, busted, { holdSeat: false });
+  assert.ok(!result?.keepSeat, 'a closing table cannot hold the seat');
+  assert.equal(result?.id, busted.id);
+  assert.deepEqual(busts.map(b => b.playerId), [busted.id]);
 });
