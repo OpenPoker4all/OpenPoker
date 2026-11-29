@@ -35,10 +35,12 @@ try {
   const retry = await call('post', '/api/cashier/deposit', guest.token, { amount: 5000, method: 'free-play-money' }, 'cashier-smoke');
   assert.equal(retry.data.replayed, true);
   assert.equal(retry.data.balance, before + 5000);
-  assert.equal((await call('post', '/api/cashier/deposit', guest.token, { amount: 100001 }, 'over-limit')).status, 400);
-  assert.equal((await call('get', '/api/cashier', guest.token)).data.depositLimits.max, 100000);
+  const room = (await call('get', '/api/cashier', guest.token)).data.reload.room;
+  assert.equal(room, 1_000_000 - (before + 5000));
+  assert.equal((await call('post', '/api/cashier/deposit', guest.token, { amount: room + 1 }, 'over-limit')).status, 400);
+  assert.equal((await call('get', '/api/cashier', guest.token)).data.depositLimits.max, 1_000_000);
   assert.deepEqual((await call('get', '/api/marketplace/chips/me', guest.token)).data.balances, cashChipsBefore);
-  checks.push('Guest top-up succeeds once, replays safely, and enforces the 100,000 cap');
+  checks.push('Guest top-up succeeds once, replays safely, and stops reloads at 10,000 Play Money');
 
   web = await createServer({ root: appDir, configFile: path.join(appDir, 'vite.config.ts'), envDir: srv.dataDir, cacheDir: path.join(srv.dataDir, 'vite'),
     optimizeDeps: { noDiscovery: true, include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime'] },

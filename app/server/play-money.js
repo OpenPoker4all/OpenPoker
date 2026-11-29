@@ -2,11 +2,12 @@
  * Play-money ledger rules: deposit caps and the Add Chips idempotency reference.
  *
  * Deposits are free play money, so they are capped per request (`deposit_max`) and per
- * UTC day (`deposit_daily_max`) to stop unlimited minting. Amounts are in cents.
+ * UTC day (`deposit_daily_max`) to stop unlimited minting, and never lift a balance above the
+ * 10,000 reload ceiling (server/trophies.js). Amounts are in cents.
  */
 
-export const DEFAULT_DEPOSIT_MAX = 100000;
-export const DEFAULT_DEPOSIT_DAILY_MAX = 500000;
+export const DEFAULT_DEPOSIT_MAX = 1000000;
+export const DEFAULT_DEPOSIT_DAILY_MAX = 1000000;
 const IDEMPOTENCY_KEY = /^[A-Za-z0-9_.:-]{1,64}$/;
 
 /** Start of the UTC day holding `now`, in SQLite datetime() text form. */

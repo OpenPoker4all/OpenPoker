@@ -56,13 +56,10 @@ test('the server credits GEMs per hand and the store uses the vouchers and Ocean
   assert.match(src, /oceanTierFor\(u\.ocean_points/);
 });
 
-test('every rank screen shows the GEM multiplier and cashback', () => {
+test('the rank screens show the GEM multiplier and cashback', () => {
   const cards = fs.readFileSync(path.join(root, 'src/components/ocean/OceanTierCards.tsx'), 'utf8');
   assert.match(cards, /t\.gems/);
   assert.match(cards, /t\.cashback/);
   const level = fs.readFileSync(path.join(root, 'src/components/rewards/OceanLevel.tsx'), 'utf8');
   assert.match(level, /Cashback/);
-  const store = fs.readFileSync(path.join(root, 'src/components/ocean/GemStore.tsx'), 'utf8');
-  assert.match(store, /api\.ocean\(\)/);
-  assert.match(store, /api\.buyOcean\(/);
 });

@@ -13,7 +13,7 @@ import net from 'node:net';
 import { WebSocketServer } from 'ws';
 import { startHeartbeat } from './websocket-heartbeat.js';
 import {
-  db, DATA_DIR, hashPassword, checkPassword, addTransaction, addTransactionEx, settleWager, buyOceanItem, buyTournamentReload, reloadsUsed, registerTournamentEntry, refundTournamentEntry, refundTournamentEntries, refundUnderfilledTournament, forfeitTournamentEntry, recordTournamentPrize, awardSatelliteTicket, createAccountWithSession, newSession, userByToken, sessionHash,
+  db, DATA_DIR, hashPassword, checkPassword, addTransaction, addTransactionEx, settleWager, buyOceanItem, buyTrophy, forgeTrophy, trophyCase, buyTournamentReload, reloadsUsed, registerTournamentEntry, refundTournamentEntry, refundTournamentEntries, refundUnderfilledTournament, forfeitTournamentEntry, recordTournamentPrize, awardSatelliteTicket, createAccountWithSession, newSession, userByToken, sessionHash,
   publicUser, getSetting, setSetting, refundOpenSessions, getClaim, claimReward, bumpMission, setMissionDone, missionPeriodKey,
 } from './db.js';
 import { createProductEvents, isBotOnlyHand } from './product-events.js';
@@ -53,6 +53,7 @@ import { createPlayerNotes } from './player-notes.js';
 import { createPropBets, PropBetError, PROP_BET_RULES } from './prop-bets.js';
 import { lobbyOccupancy } from './lobby-occupancy.js';
 import { checkDeposit, depositedToday, depositLimits, rebuyReference } from './play-money.js';
+import { RELOAD_CEILING, TROPHIES, checkForge, checkReload, checkTrophyBuy, forgeRecipe, reloadRoom, trophyById, trophyFunds } from './trophies.js';
 import { loadTimeBank, saveTimeBank } from './time-bank-store.js';
 import { spinInfo } from './spin.js';
 import { createLeaderboard, parseMetric, LEADERBOARD_METRICS } from './leaderboard.js';
@@ -2850,7 +2851,8 @@ const server = http.createServer(async (req, res) => {
         { id: 'daily', title: 'Daily freebie', subtitle: 'Once per day', amount: 1000, claimed: claimed.has(`daily:${day}`) },
       ];
       const depositLimitInfo = { ...depositLimits(getSetting), today: depositedToday(db, u.id) };
-      return json(res, 200, { user: publicUser(u), transactions: tx, bonuses, depositLimits: depositLimitInfo });
+      const reload = { ceiling: RELOAD_CEILING, room: reloadRoom(u.balance) };
+      return json(res, 200, { user: publicUser(u), transactions: tx, bonuses, depositLimits: depositLimitInfo, reload });
     }
 
     if (p === '/api/cashier/bonus' && req.method === 'POST') {
@@ -2894,8 +2896,50 @@ const server = http.createServer(async (req, res) => {
       // Play money is free, so minting is capped per request and per UTC day.
       const limit = checkDeposit({ amount, ...depositLimits(getSetting), today: depositedToday(db, u.id) });
       if (!limit.ok) return json(res, limit.status, { error: limit.error });
+      // Free Play Money only reloads up to 10,000; anything above it must be won at the tables.
+      const reload = checkReload(amount, u.balance);
+      if (!reload.ok) return json(res, reload.status, { error: reload.error });
       const award = addTransactionEx(u.id, 'deposit', amount, 'Free Play Money top-up', 'USD', reference ? { reference, onDuplicate: 'skip' } : {});
       return json(res, 200, { ok: true, balance: award.balance, replayed: !award.applied });
+    }
+
+    // ---------- trophies: bought with Play Money above the 10,000 reload ceiling ----------
+    if (p === '/api/trophies') {
+      const u = requireUser(req, res); if (!u) return;
+      return json(res, 200, {
+        trophies: TROPHIES.map((t) => ({ ...t, recipe: forgeRecipe(t.id) })), ceiling: RELOAD_CEILING, funds: trophyFunds(u.balance),
+        points: u.trophy_points ?? 0, owned: trophyCase(u.id),
+      });
+    }
+
+    if (p === '/api/trophies/buy' && req.method === 'POST') {
+      const u = requireUser(req, res); if (!u) return;
+      const body = await readBody(req);
+      const trophy = trophyById(body.id);
+      const check = checkTrophyBuy(trophy, u.balance);
+      if (!check.ok) return json(res, check.status, { error: check.error });
+      try {
+        const result = buyTrophy(u.id, trophy, RELOAD_CEILING);
+        return json(res, 200, { ok: true, trophy, balance: result.balance, points: result.trophyPoints, owned: trophyCase(u.id) });
+      } catch (err) {
+        if (err?.status === 400) return json(res, 400, { error: 'Trophies are bought with Play Money above 10,000.' });
+        throw err;
+      }
+    }
+
+    if (p === '/api/trophies/forge' && req.method === 'POST') {
+      const u = requireUser(req, res); if (!u) return;
+      const body = await readBody(req);
+      const target = trophyById(body.id);
+      const check = checkForge(body.id, trophyCase(u.id));
+      if (!check.ok) return json(res, check.status, { error: check.error });
+      try {
+        const points = forgeTrophy(u.id, target, forgeRecipe(target.id));
+        return json(res, 200, { ok: true, trophy: target, points, owned: trophyCase(u.id) });
+      } catch (err) {
+        if (err?.status === 400) return json(res, 400, { error: err.message });
+        throw err;
+      }
     }
 
     if (p === '/api/cashier/withdraw' && req.method === 'POST') {

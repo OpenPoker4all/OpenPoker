@@ -6,7 +6,8 @@ import { PageShell, SubNav } from '../components/PageShell';
 import { OceanLevel } from '../components/rewards/OceanLevel';
 import { Avatar } from '../components/Avatar';
 import { OceanTierCards } from '../components/ocean/OceanTierCards';
-import { GemStore } from '../components/ocean/GemStore';
+import { TrophyStore } from '../components/ocean/TrophyStore';
+import { TrophyCup } from '../components/ocean/TrophyCup';
 import { oceanRank } from '../lib/oceanRank';
 import { LEADER_METRICS, formatMetricValue, metricInfo, metricValueLabel, type LeaderMetric, type LeaderboardResponse } from '../lib/leaderboard';
 
@@ -105,7 +106,7 @@ export function Rewards({ initialTab }: { initialTab?: string } = {}) {
         </div>
         <div className="mp-body">
           <aside className="mp-menu" aria-label="DanGG Rewards menu">
-            {([['level', 'My Ocean Level'], ['store', 'GEM Store'], ['about', 'About DanGG Rewards'], ['pass', 'Pass & Missions']] as const).map(([key, label]) => (
+            {([['level', 'My Ocean Level'], ['store', 'Trophy Store'], ['about', 'About DanGG Rewards'], ['pass', 'Pass & Missions']] as const).map(([key, label]) => (
               <button key={key} type="button" className={'mp-menu-item' + (section === key ? ' on' : '')} aria-current={section === key ? 'page' : undefined} onClick={() => setSection(key)}>{label}</button>
             ))}
           </aside>
@@ -127,7 +128,7 @@ export function Rewards({ initialTab }: { initialTab?: string } = {}) {
               </div>
             )}
 
-            {section === 'store' && <GemStore />}
+            {section === 'store' && <TrophyStore />}
 
             {section === 'pass' && (
               <>
@@ -318,7 +319,7 @@ export function Rewards({ initialTab }: { initialTab?: string } = {}) {
 
 export function Leaderboard() {
   const { user } = useApp();
-  const [metric, setMetric] = useState<LeaderMetric>('vip');
+  const [metric, setMetric] = useState<LeaderMetric>('trophies');
   const [board, setBoard] = useState<LeaderboardResponse | null>(null);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -350,23 +351,26 @@ export function Leaderboard() {
               <div style={{ fontSize: 28 }}>{['🥇', '🥈', '🥉'][i]}</div>
               <div style={{ margin: '8px auto', width: 54 }}><Avatar name={l.nick} src={l.avatar ?? undefined} size={54} /></div>
               <b style={{ color: '#fff' }}>{l.nick}</b>
+              {metric === 'trophies' && l.best && <div style={{ margin: '6px auto 0', width: 44 }}><TrophyCup id={l.best} size={44} /></div>}
               <div className="gold" style={{ fontWeight: 800 }}>{metricValueLabel(metric, l.value)}</div>
             </div>
           ))}
         </div>
         <div className="card" style={{ padding: 0 }}>
           <table className="admin-table">
-            <thead><tr><th>#</th><th>Player</th><th>VIP</th><th>{info.column}</th></tr></thead>
+            <thead><tr><th>#</th><th>Player</th>{metric === 'trophies' ? <th>Best trophy</th> : <th>VIP</th>}<th>{info.column}</th></tr></thead>
             <tbody>
               {leaders.map((l) => (
                 <tr key={l.nick} aria-current={l.nick === user?.nick ? 'true' : undefined} style={l.nick === user?.nick ? { background: '#2a2311' } : undefined}>
                   <td>{l.rank}</td>
                   <td><div className="row"><Avatar name={l.nick} src={l.avatar ?? undefined} size={22} />{l.nick}</div></td>
-                  <td>VIP {l.vip_level}</td>
+                  {metric === 'trophies'
+                    ? <td><div className="row">{l.best && <TrophyCup id={l.best} size={22} />}{l.trophies ?? 0} {l.trophies === 1 ? 'trophy' : 'trophies'}</div></td>
+                    : <td>VIP {l.vip_level}</td>}
                   <td className="gold">{formatMetricValue(l.value)}</td>
                 </tr>
               ))}
-              {board && !leaders.length && !error && <tr><td colSpan={4} className="empty-state">Leaderboard is empty.</td></tr>}
+              {board && !leaders.length && !error && <tr><td colSpan={4} className="empty-state">{metric === 'trophies' ? 'No trophies yet. Win Play Money above 10,000 and buy the first one in the Trophy Store.' : 'Leaderboard is empty.'}</td></tr>}
             </tbody>
           </table>
         </div>
