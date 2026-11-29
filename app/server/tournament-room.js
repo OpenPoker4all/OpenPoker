@@ -19,6 +19,7 @@ import {
   MIN_TABLE_SIZE,
   payoutFor,
   payoutTable,
+  ticketFor,
 } from './tournament.js';
 import { clampTournamentLevel } from './tournament-blinds.js';
 
@@ -74,6 +75,7 @@ export class TournamentRoom {
       level: Number(this.tournament.level) || 1,
       levelStartedAt: Number(this.tournament.levelStartedAt) || null,
       entrants: this.tournament.entrants ?? null,
+      ticketValue: this.tournament.ticketValue ?? null,
       winner: this.winner,
       finished: this.finished.map((record) => ({ ...record })),
       flights: this.flightState().map((flight) => ({
@@ -100,6 +102,8 @@ export class TournamentRoom {
     this.tournament.level = level;
     this.tournament.levelStartedAt = resumedLevelStart(snapshot, now);
     if (snapshot.entrants != null) this.tournament.entrants = snapshot.entrants;
+    // A satellite keeps the seat value it started with, even if the target event changed since.
+    if (snapshot.ticketValue != null) this.tournament.ticketValue = snapshot.ticketValue;
     this.finished = Array.isArray(snapshot.finished) ? snapshot.finished.map((record) => ({ ...record })) : [];
     this.winner = snapshot.winner || null;
     const tables = [];
@@ -171,7 +175,8 @@ export class TournamentRoom {
   payouts(minField = 0) {
     const seen = this.alivePlayers().length + this.finished.length;
     const field = Math.max(Number(this.tournament.entrants) || 0, seen, minField);
-    return payoutTable(field, this.tournament.prizePool, { mode: this.tournament.mode, ticket: this.tournament.ticket });
+    const { mode, ticket, ticketValue } = this.tournament;
+    return payoutTable(field, this.tournament.prizePool, { mode, ticket, ticketValue });
   }
 
   /** Field-wide status for the table snapshot and the lobby. */
@@ -421,10 +426,12 @@ export class TournamentRoom {
   }
 
   recordBust(bust, place, field) {
-    const payout = payoutFor(this.payouts(field), place);
+    const payouts = this.payouts(field);
+    const payout = payoutFor(payouts, place);
     const record = { id: bust.id, nick: bust.nick, place, payout, tableId: bust.tableId };
     this.ops.persistBust({
       tournamentId: this.id, tableId: bust.tableId, playerId: bust.id, nick: bust.nick, place, payout,
+      ticket: ticketFor(payouts, place), // a satellite seat below 1st
     });
     this.finished.push(record);
     return record;
