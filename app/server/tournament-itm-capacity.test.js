@@ -1,0 +1,96 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { join } from 'node:path';
+import { startServer } from './test-helpers.js';
+
+const PASSWORD = 'secret12';
+
+async function signUp(srv, nick) {
+  const response = await srv.post('/api/auth/register', { body: { login: nick, nick, password: PASSWORD } });
+  return response.data.token;
+}
+
+/**
+ * Create and fill a late-reg event, then restart it as running with the last
+ * `busted` registrants already out (most recent bust = best place).
+ */
+async function runningEvent({ id, field, busted, rules = {} }) {
+  let srv = await startServer();
+  const { dataDir } = srv;
+  const admin = await srv.login('admin', 'admin123');
+  const route = '/api/tournaments/' + id;
+  const created = await srv.post('/api/admin/tournaments', { token: admin, body: {
+    id, buyin: 100, fee: 10, start_at: new Date(Date.now() + 3600000).toISOString(),
+    starting_stack: 1000, late_reg: 60, ...rules,
+  } });
+  assert.equal(created.status, 200, JSON.stringify(created.data));
+  const players = [];
+  for (let i = 0; i < field; i++) {
+    const nick = id.slice(0, 6) + '_' + i;
+    const token = await signUp(srv, nick);
+    assert.equal((await srv.post(route + '/register', { token })).status, 200);
+    players.push({ id: (await srv.get('/api/me', { token })).data.user.id, nick, seat: i, stack: 1000 });
+  }
+  await srv.stop();
+  const tableId = 'tourney-' + id;
+  const out = players.slice(field - busted);
+  const alive = players.slice(0, field - busted);
+  const db = new DatabaseSync(join(dataDir, 'ggpoker.db'));
+  try {
+    db.prepare("UPDATE tournaments SET status='running', start_at=? WHERE id=?").run(new Date().toISOString(), id);
+    const drop = db.prepare('DELETE FROM tourney_regs WHERE tournament_id=? AND user_id=?');
+    for (const p of out) drop.run(id, p.id);
+    const finished = out.map((p, i) => ({ ...p, place: field - i, payout: 0, tableId }));
+    const state = { version: 1, level: 2, levelStartedAt: Date.now(), entrants: field, finished,
+      flights: [{ id: tableId, index: 1, players: alive }] };
+    db.prepare('INSERT INTO tourney_state(tournament_id,state) VALUES(?,?)').run(id, JSON.stringify(state));
+  } finally {
+    db.close();
+  }
+  srv = await startServer({ dataDir });
+  return { srv, route };
+}
+
+test('a bust frees a seat: capacity counts seated players, not entries', async () => {
+  const { srv, route } = await runningEvent({ id: 'cap-seats', field: 4, busted: 1,
+    rules: { max_players: 4, reentry_max: 1 } });
+  try {
+    const late = await srv.post(route + '/register', { token: await signUp(srv, 'cap_late') });
+    assert.equal(late.status, 200, JSON.stringify(late.data));
+    const lobby = (await srv.get(route)).data;
+    assert.equal(lobby.tournament.entrants, 5);
+    const full = await srv.post(route + '/register', { token: await signUp(srv, 'cap_full') });
+    assert.equal(full.status, 400);
+    assert.match(full.data.error, /full/i);
+  } finally {
+    await srv.stop();
+  }
+});
+
+test('late registration closes once the remaining field fits the paid places', async () => {
+  // 7 entrants pay 3 places; a satellite's payout table has a single seat,
+  // so only paidPlaces(entrants) catches that 3 left is already in the money.
+  const { srv, route } = await runningEvent({ id: 'itm-close', field: 7, busted: 4,
+    rules: { mode: 'SATELLITE' } });
+  try {
+    const late = await srv.post(route + '/register', { token: await signUp(srv, 'itm_late') });
+    assert.equal(late.status, 400, JSON.stringify(late.data));
+    assert.match(late.data.error, /in the money/i);
+  } finally {
+    await srv.stop();
+  }
+});
+
+test('reaching the money drops an unmet guarantee to the entry total', async () => {
+  const { srv, route } = await runningEvent({ id: 'itm-gtd', field: 7, busted: 4, rules: { gtd: 10000 } });
+  try {
+    assert.equal((await srv.get(route)).data.prizePool, 10000);
+    const late = await srv.post(route + '/register', { token: await signUp(srv, 'gtd_late') });
+    assert.equal(late.status, 400, JSON.stringify(late.data));
+    assert.match(late.data.error, /in the money/i);
+    assert.equal((await srv.get(route)).data.prizePool, 7 * 110);
+  } finally {
+    await srv.stop();
+  }
+});

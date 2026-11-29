@@ -1893,9 +1893,9 @@ export class PokerTable {
    * Returns true when a window was opened (and nextHandAt pushed out by it).
    */
   openRebuyWindow(now = Date.now()) {
-    if (this.tournament || this.spin) return false;
+    if ((this.tournament && !this.tournament.rebuy_max) || this.spin) return false;
     // Chips already pending for the next deal count as the reload.
-    const busted = this.humans().filter((p) => p.stack <= 0 && !p.rebuyPrompted && !(p.pendingTopUp > 0));
+    const busted = this.humans().filter((p) => p.stack <= 0 && !p.rebuyPrompted && !(p.pendingTopUp > 0) && (!this.tournament || this.hooks.mayRebuy?.(this,p)));
     if (!busted.length) return false;
     const until = now + REBUY_WINDOW_MS;
     this.rebuyHoldUntil = until;
