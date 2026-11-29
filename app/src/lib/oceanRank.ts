@@ -1,0 +1,42 @@
+// The DanGG Ocean ladder, Fish to Shark, ranked by Play Money bet in poker (like GGPoker's played-money points).
+
+export type OceanTier = { readonly name: string; readonly min: number; readonly rank: number };
+
+export const OCEAN_TIERS: readonly OceanTier[] = Object.freeze([
+  { name: 'Fish', min: 0, rank: 0 },
+  { name: 'Shrimp', min: 10_000, rank: 1 },
+  { name: 'Crab', min: 50_000, rank: 2 },
+  { name: 'Turtle', min: 200_000, rank: 3 },
+  { name: 'Octopus', min: 750_000, rank: 4 },
+  { name: 'Dolphin', min: 2_000_000, rank: 5 },
+  { name: 'Whale', min: 5_000_000, rank: 6 },
+  { name: 'Shark', min: 10_000_000, rank: 7 },
+].map((t) => Object.freeze(t)));
+
+export type OceanRank = {
+  readonly played: number;
+  readonly tier: OceanTier;
+  readonly next: OceanTier | null;
+  /** Progress from this rank to the next, 0–100 (100 at Shark). */
+  readonly pct: number;
+  /** Play Money still to bet before the next rank (0 at Shark). */
+  readonly left: number;
+};
+
+/** Where a player stands on the ladder for the Play Money they have bet in poker. */
+export function oceanRank(played: number | null | undefined): OceanRank {
+  const total = Number.isFinite(played) && (played as number) > 0 ? Math.floor(played as number) : 0;
+  const idx = OCEAN_TIERS.reduce((acc, t, i) => (total >= t.min ? i : acc), 0);
+  const tier = OCEAN_TIERS[idx];
+  const next = OCEAN_TIERS[idx + 1] ?? null;
+  if (!next) return { played: total, tier, next: null, pct: 100, left: 0 };
+  const pct = Math.min(100, Math.floor(((total - tier.min) / (next.min - tier.min)) * 100));
+  return { played: total, tier, next, pct, left: next.min - total };
+}
+
+/** Short Play Money amount for tier tables: 10K, 2.0M. */
+export function shortAmount(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1000) return `${Math.round(n / 1000)}K`;
+  return String(n);
+}

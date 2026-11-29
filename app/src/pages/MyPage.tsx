@@ -15,6 +15,8 @@ import { useIsPhone } from '../lib/useIsPhone';
 import { MobileAccountHub } from '../components/mobile/MobileAccountHub';
 import { MobileBackBar } from '../components/mobile/MobileGameList';
 import { PROMO_ART } from '../lib/promoArt';
+import { oceanRank } from '../lib/oceanRank';
+import { OceanRankStrip } from '../components/ocean/OceanRankStrip';
 
 const TABS = [
   { key: 'overview', label: 'Overview' },
@@ -129,10 +131,7 @@ export function MyPage() {
     } catch (e: any) { toast({ kind: 'error', title: 'Cannot claim', body: e.message }); }
   };
 
-  const xp = user?.xp ?? 0;
-  const level = user?.vip_level ?? 1;
-  const levelXp = level * level * 1200;
-  const pct = Math.min(100, Math.round(((xp % levelXp) / levelXp) * 100));
+  const rank = oceanRank(user?.pm_played);
 
   if (isPhone && hub) {
     return <PageShell activeTop="poker"><MobileAccountHub onOpen={openPane} /></PageShell>;
@@ -184,6 +183,7 @@ export function MyPage() {
             </div>
           </aside>
           <div className="mp-pane">
+            {tab === 'overview' && <OceanRankStrip rank={rank} onOpen={() => navigate('/rewards')} />}
         {tab === 'overview' && <ProfilePane />}
         {tab === 'wallet' && <WalletPane />}
 
