@@ -77,7 +77,8 @@ export function bountyLedger(db) {
             sql('UPDATE bounty_draws SET envelopes=? WHERE event=?').run(JSON.stringify(bag),t.id);
           }
         }
-        sql('UPDATE bounty_heads SET head=0,busted=1 WHERE event=? AND user=?').run(t.id,id);
+        // busted holds the bust order (1 = first out) so a bot champion can hand the reserve to the best-placed human.
+        sql('UPDATE bounty_heads SET head=0,busted=(SELECT COALESCE(MAX(busted),0)+1 FROM bounty_heads WHERE event=?) WHERE event=? AND user=?').run(t.id,t.id,id);
         if (!eligible.length) return;
         const weights = eligible.map(w=>w.amount);
         const shares = split(cash,weights), adds = split(carry,weights);
@@ -90,8 +91,9 @@ export function bountyLedger(db) {
     },
     finish(t,id,pay) {
       return atomic(()=>{
-        if (!entrant(t,id)) return;
-        credit(t,'champion',id,reserve(t),pay);
+        const payee = entrant(t,id) ? id : sql('SELECT user FROM bounty_heads WHERE event=? ORDER BY busted=0 DESC, busted DESC, user LIMIT 1').get(t.id)?.user;
+        if (payee === undefined) return;
+        credit(t,'champion',payee,reserve(t),pay);
         sql('UPDATE bounty_heads SET head=0 WHERE event=? AND head<>0').run(t.id);
         sql("UPDATE bounty_draws SET envelopes='[]' WHERE event=?").run(t.id);
       });

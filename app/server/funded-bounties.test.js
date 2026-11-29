@@ -49,9 +49,12 @@ test('a bot cannot fund or collect a knockout or champion credit', () => {
   const credit = (id,n) => paid.push([id,n]);
   ledger.knockout(t,'bot-1',[{id:2,amount:10}],{},credit);
   ledger.knockout(t,1,[{id:'bot-1',amount:10}],{},credit);
-  ledger.finish(t,'bot-1',credit);
   assert.deepEqual(paid,[]);
-  ledger.finish(t,2,credit);
-  assert.deepEqual(paid,[[2,606]]);
+  for (const id of [2,3,4,5,6]) ledger.knockout(t,id,[{id:'bot-1',amount:10}],{},credit);
+  ledger.finish(t,'bot-1',credit);
+  // A bot champion must not strand the reserve: the best-placed human collects it once.
+  assert.deepEqual(paid,[[6,606]]);
+  ledger.finish(t,'bot-1',credit); ledger.finish(t,6,credit);
+  assert.deepEqual(paid,[[6,606]]);
   db.close();
 });
