@@ -769,33 +769,41 @@ export function refundTournamentEntry(userId, t) {
 }
 
 /**
- * Cancel a tournament's money: every entry of the current run that is still
- * unspent gets its buy-in back, once. An entry is current while it is registered
- * or holds the player's award slot; it is unspent until it was refunded or paid a
- * prize, so mid-event every real player still in (or busted out of the money) is
- * made whole, and a player who already cashed keeps the prize instead. Refunds use
- * the same withdraw:<entry> reference as unregistering, so a repeat call pays nothing.
- * Returns the number of refunds written.
+ * Cancel a tournament's money. Every player of the current run (registered, or
+ * holding an award slot) who has not cashed gets back, once, each bullet they paid
+ * this run (re-entries included) and every rebuy and add-on they bought. A player
+ * who already cashed keeps the prize instead. The run is the player's last
+ * entry_count buy-ins, so spending from an earlier run of a reused tournament id
+ * is never refunded again. Bullets refund under withdraw:<entry> (the same as
+ * unregistering) and reloads under refund:<reference>, so a repeat call pays
+ * nothing. The reload pool is emptied. Returns the number of refunds written.
  */
 export function refundTournamentEntries(t, memo = `Cancelled ${t.name}`) {
   return walletWrite(() => {
-    const entries = db.prepare(`SELECT user_id, entry_id FROM tourney_regs WHERE tournament_id=? AND entry_id IS NOT NULL
-      UNION SELECT user_id, entry_id FROM tourney_award_entries WHERE tournament_id=? AND entry_id IS NOT NULL`).all(t.id, t.id);
-    const receiptOf = db.prepare(`SELECT amount FROM transactions WHERE user_id=? AND tournament_id=? AND reference=?
-      AND kind='tourney_buyin' AND currency='USD' AND amount<0`);
-    const settled = db.prepare(`SELECT 1 FROM transactions WHERE user_id=? AND (reference=? OR (reference=? AND amount>0))`);
+    const players = db.prepare(`SELECT user_id, MAX(entry_count) entry_count FROM (
+        SELECT user_id, 1 entry_count FROM tourney_regs WHERE tournament_id=? AND entry_id IS NOT NULL
+        UNION ALL SELECT user_id, entry_count FROM tourney_award_entries WHERE tournament_id=? AND entry_id IS NOT NULL)
+      GROUP BY user_id`).all(t.id, t.id);
+    const bulletsOf = db.prepare(`SELECT id, amount, session_id entry_id FROM transactions WHERE user_id=? AND tournament_id=?
+      AND kind='tourney_buyin' AND currency='USD' AND amount<0 AND reference LIKE 'entry:%' ORDER BY id DESC LIMIT ?`);
+    const cashed = db.prepare(`SELECT 1 FROM transactions WHERE user_id=? AND tournament_id=? AND id>=?
+      AND kind IN ('tourney_payout','tourney_win') AND amount>0`);
+    const reloadsOf = db.prepare(`SELECT amount, reference FROM transactions WHERE user_id=? AND tournament_id=? AND id>=?
+      AND kind IN ('tourney_rebuy','tourney_addon') AND currency='USD' AND amount<0`);
+    const refund = (userId, amount, reference, sessionId = null) => recordWalletEntry(userId, 'tourney_refund', -amount, memo, 'USD',
+      { sessionId, tournamentId: t.id, reference, onDuplicate: 'skip' }).applied ? 1 : 0;
     let refunded = 0;
-    for (const { user_id: userId, entry_id: entryId } of entries) {
-      const receipt = receiptOf.get(userId, t.id, 'entry:' + entryId);
-      if (!receipt || settled.get(userId, 'withdraw:' + entryId, 'prize:' + entryId)) continue;
-      const res = recordWalletEntry(userId, 'tourney_refund', -receipt.amount, memo, 'USD', {
-        sessionId: entryId, tournamentId: t.id, reference: 'withdraw:' + entryId, onDuplicate: 'skip',
-      });
-      if (res.applied) refunded += 1;
+    for (const { user_id: userId, entry_count: count } of players) {
+      const bullets = bulletsOf.all(userId, t.id, Math.max(1, count));
+      if (!bullets.length) continue;
+      const runStart = bullets[bullets.length - 1].id;
+      if (cashed.get(userId, t.id, runStart)) continue;
+      for (const b of bullets) refunded += refund(userId, b.amount, 'withdraw:' + b.entry_id, b.entry_id);
+      for (const r of reloadsOf.all(userId, t.id, runStart)) refunded += refund(userId, r.amount, 'refund:' + r.reference);
     }
     db.prepare('UPDATE tourney_award_entries SET entry_id=NULL WHERE tournament_id=?').run(t.id);
     db.prepare('DELETE FROM tourney_regs WHERE tournament_id=?').run(t.id);
-    db.prepare('UPDATE tournaments SET entrants=0 WHERE id=?').run(t.id);
+    db.prepare('UPDATE tournaments SET entrants=0, reload_pool=0 WHERE id=?').run(t.id);
     return refunded;
   });
 }
