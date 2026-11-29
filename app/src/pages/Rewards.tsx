@@ -107,7 +107,7 @@ export function Rewards({ initialTab }: { initialTab?: string } = {}) {
             ))}
           </aside>
           <div className="mp-pane ocean-pane">
-            {section === 'level' && <OceanLevel xp={user?.xp ?? 0} gems={user?.gems ?? 0} onAbout={() => setSection('about')} />}
+            {section === 'level' && <OceanLevel played={user?.pm_played ?? 0} gems={user?.gems ?? 0} onAbout={() => setSection('about')} />}
 
             {section === 'about' && (
               <div className="ocean-about">

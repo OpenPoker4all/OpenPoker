@@ -1,7 +1,9 @@
 import React from 'react';
 import { useApp } from '../../lib/store';
 import { Avatar } from '../Avatar';
-import { ACCOUNT_ROWS, PROMO_ROWS, QUICK_TILES, accountIdentity, vipProgress, type HubTarget } from '../../lib/accountHub';
+import { ACCOUNT_ROWS, PROMO_ROWS, QUICK_TILES, accountIdentity, type HubTarget } from '../../lib/accountHub';
+import { oceanRank } from '../../lib/oceanRank';
+import { OceanRankStrip } from '../ocean/OceanRankStrip';
 import { playMoneyUnits } from '../../lib/walletTotals';
 import { HubIcon } from './HubIcons';
 import { ProfileRoleGuide } from '../ProfileRoleGuide';
@@ -28,7 +30,7 @@ export function MobileAccountHub({ onOpen }: { onOpen: (tab: string) => void }) 
     );
   }
 
-  const vip = vipProgress(user.xp ?? 0, user.vip_level ?? 1);
+  const rank = oceanRank(user.pm_played);
   const identity = accountIdentity(user);
   const signOut = async () => {
     if (identity.signOutWarning && !window.confirm(identity.signOutWarning)) return;
@@ -45,13 +47,9 @@ export function MobileAccountHub({ onOpen }: { onOpen: (tab: string) => void }) 
         <div className="ma-who">
           <b>{user.nick}</b>
           <span className={identity.guest ? 'ma-chip ma-chip-guest' : 'ma-chip'}>{identity.badge}</span>
-          <div className="ma-vip" aria-label={`VIP level ${vip.level}, ${vip.pct}% to the next level`}>
-            <small>VIP {vip.level}</small>
-            <span className="ma-bar"><i style={{ width: `${vip.pct}%` }} /></span>
-            <small>{vip.pct}%</small>
-          </div>
         </div>
       </section>
+      <OceanRankStrip rank={rank} onOpen={() => navigate('/rewards')} />
 
       {identity.upgradeCopy && (
         <section className="ma-upgrade" aria-label="Create an account">
