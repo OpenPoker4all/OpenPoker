@@ -620,6 +620,7 @@ export class PokerTable {
     if (this.spinStarted()) this.applySpinBlinds();
 
     this.handNo++;
+    // Freeze Mystery eligibility at the deal, across every flight in the event.
     this.bountyPots = [];
     this.bountyAwards = new Map();
     this.handReturns = new Map();
@@ -2073,6 +2074,15 @@ export class PokerTable {
     if (!award) {
       const winners = pot.winners.filter(w => w.id !== busted.id && w.invested - (this.bbAnte?.id === w.id ? this.bbAnte.amount : 0) >= this.wager(busted));
       if (!winners.length) throw new Error('Bounty has no covering pot winner');
+      if (this.tournament.settleBounty) {
+        const shares = this.tournament.settleBounty(busted.id, winners,
+          (this.mystery && this.tournament.mysteryPhase?.(busted.id)) || {});
+        for (const share of shares || []) this.emit({ type:'bounty', seat, ...share, bustedNick:busted.nick,
+          mystery:this.mystery, chipEconomy:!!this.cfg.chip_economy });
+        return;
+      }
+      // Only honor fixed/tier payouts for already-started organizer escrow contracts.
+      if (!this.tournament.legacyBounties) return;
       const amounts = this.mystery ? mysteryBountyAmounts(this.bounty) : [this.bounty];
       const amount = this.mystery ? amounts[this.mysteryTier(amounts.length)] : this.bounty;
       award = { bustedId: busted.id, bustedNick: busted.nick, amount, mystery: this.mystery,
@@ -2210,6 +2220,7 @@ export class PokerTable {
           id: p.id,
           nick: p.nick,
           avatar: p.avatar,
+          ...(this.tournament?.mode === 'BOUNTY' && this.tournament.bountyOf ? {bounty:this.tournament.bountyOf(p.id)} : {}),
           stack: p.stack,
           bet: p.bet,
           totalBet: p.totalBet,

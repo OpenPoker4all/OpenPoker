@@ -636,8 +636,11 @@ test('simultaneous busts on two tables get unique places by starting stack', () 
   flight2.seatOf('p7').player.stack = 0;
 
   // Flight 2 ticks first, then flight 1; the order must not change the places.
+  assert.equal(room.knockoutPlace('p7'), 7);
+  assert.equal(room.knockoutPlace('p1'), 8);
   const p7 = room.onBust('tourney-t1-1', player(7));
   flight2.stand('p7');
+  assert.equal(room.knockoutPlace('p1'), 8, 'already ranked on the other flight');
   assert.equal(room.onBust('tourney-t1', player(1)), null, 'p1 was ranked in the same pass');
   flight1.stand('p1');
 

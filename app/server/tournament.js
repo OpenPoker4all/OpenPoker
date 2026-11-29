@@ -8,7 +8,9 @@
 
 export const MIN_TABLE_SIZE = 3;
 
-// Both the draw and escrow validation use the same whole-chip payout tiers.
+import { bountyMode, bountyPart } from './funded-bounties.js';
+
+// Payout tiers for organizer escrow contracts frozen before entry-funded bounties.
 export function mysteryBountyAmounts(base) {
   return [0.1, 0.25, 0.5, 1, 2, 5, 10].map(tier => Math.max(1, Math.round(base * tier)));
 }
@@ -308,7 +310,8 @@ export function bubblePlace(table) {
 
 /** The prize pool of a tournament row: the guarantee or the collected buy-ins. */
 export function prizePoolOf(t) {
-  return Math.max(Number(t.gtd) || 0, (Number(t.reload_pool) || 0) + (Number(t.entrants) || 0) * ((Number(t.buyin) || 0) + (Number(t.fee) || 0)));
+  const entry = bountyMode(t) ? t.buyin - bountyPart(t) : (Number(t.buyin) || 0) + (Number(t.fee) || 0);
+  return Math.max(Number(t.gtd) || 0, (Number(t.reload_pool) || 0) + (Number(t.entrants) || 0) * entry);
 }
 
 /** 1 → "1st", 2 → "2nd", 11 → "11th", 22 → "22nd". */
