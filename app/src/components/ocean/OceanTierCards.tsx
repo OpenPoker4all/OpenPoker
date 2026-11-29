@@ -37,6 +37,7 @@ export function OceanTierCards({ current = null, points }: { current?: OceanTier
                 <span className="otc-badge"><img src={rankArt(t)} alt="" loading="lazy" /></span>
                 <b className="otc-name">{t.name}</b>
                 <span className="otc-min">{t.min === 0 ? 'Starting rank' : <><strong>{n(t.min)}</strong> Ocean Points</>}</span>
+                <span className="otc-perks"><span><i className="otc-gem" aria-hidden="true" />x{t.gems}</span><span>~{t.cashback}% cashback</span></span>
               </button>
             </li>
           );
@@ -78,6 +79,8 @@ function RankDialog({ tier, points, onClose }: { tier: OceanTier; points?: numbe
         <dl className="otc-terms">
           <div><dt>To reach it</dt><dd>{tier.min === 0 ? 'Every player starts here' : <><b>{n(c.points)}</b> Ocean Points</>}</dd></div>
           {tier.min > 0 && <div><dt>That is</dt><dd><b>{n(c.rakePlayMoney)}</b> Play Money of rake paid</dd></div>}
+          <div><dt>GEM multiplier</dt><dd><b>x{tier.gems}</b>: every 1 Play Money of rake earns {n(100 * tier.gems)} GEMs at this rank</dd></div>
+          <div><dt>Cashback</dt><dd><b>~{tier.cashback}%</b> of your rake back, as GEMs for Play Money vouchers in the GEM Store</dd></div>
           <div><dt>You earn</dt><dd>100 Ocean Points for every 1 Play Money of rake you pay at Play Money cash tables</dd></div>
           <div><dt>Shared fairly</dt><dd>Each raked pot's rake is shared by the players who put chips in, by how much each put in</dd></div>
           <div><dt>Not counted</dt><dd>Hands that end before the flop, tournaments, Spins, organizer Cash Chip tables and casino games</dd></div>

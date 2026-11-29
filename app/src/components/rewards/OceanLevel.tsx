@@ -14,7 +14,7 @@ export function OceanLevel({ points, gems, onAbout }: { points: number; gems: nu
         <img className="ocean-fish" src={rankArt(tier)} alt={tier.name} />
         <div className="ocean-hero-copy">
           <h2>{tier.name}</h2>
-          <p>{total.toLocaleString()} Ocean Points</p>
+          <p>{total.toLocaleString()} Ocean Points · Cashback <b className="ocean-cashback">~{tier.cashback}%</b></p>
         </div>
         <div className="ocean-progress" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${tier.name} progress`}>
           <div className="ocean-progress-fill" style={{ width: `${pct}%` }} />

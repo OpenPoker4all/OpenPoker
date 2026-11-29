@@ -20,7 +20,7 @@ import { PropBetPage } from './pages/PropBet';
 import { PokerCraft } from './pages/PokerCraft';
 import { Admin } from './pages/Admin';
 import { MyPage } from './pages/MyPage';
-import { Ocean, GGCare } from './pages/Ocean';
+import { GGCare } from './pages/Ocean';
 import { Honeymoon } from './pages/Honeymoon';
 import { MobileNav } from './components/MobileNav';
 import { InstallApp } from './pages/InstallApp';
@@ -111,7 +111,7 @@ function AppContent() {
       case 'casino': return <Casino />;
       case 'profile': return <Profile />;
       case 'my-page': return <MyPage />;
-      case 'ocean': return <Ocean />;
+      case 'ocean': return <Rewards />;
       case 'ggcare': return <GGCare />;
       case 'honeymoon': return <Honeymoon />;
       case 'support': return <Support />;
