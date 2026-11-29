@@ -43,18 +43,13 @@ async function newPlayer(n) {
 
 test('eight entrants occupy two flights and keep the legacy table first', async () => {
   const seats = [];
-  const tokens = [];
   for (let i = 1; i <= 8; i += 1) {
     const { token } = await newPlayer(i);
     const reg = await srv.post(`/api/tournaments/${TOURNAMENT}/register`, { token });
     assert.equal(reg.status, 200, `register tournament ${i}: ${JSON.stringify(reg.data)}`);
-    tokens.push(token);
-  }
-  // Seat the field together; live balancing may move players between sequential late entries.
-  srv.makeDue(TOURNAMENT);
-  for (const token of tokens) {
+    if (i === 1) srv.makeDue(TOURNAMENT);
     const play = await srv.post(`/api/tournaments/${TOURNAMENT}/play`, { token });
-    assert.equal(play.status, 200, `play: ${JSON.stringify(play.data)}`);
+    assert.equal(play.status, 200, `play ${i}: ${JSON.stringify(play.data)}`);
     seats.push(play.data);
   }
 
