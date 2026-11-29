@@ -36,10 +36,10 @@ export function MobileTopBar({ title, showBrand = false }: { title?: string; sho
       </div>
       <div className="p-topbar-actions">
         <button type="button" className="p-wallet" aria-label="Open cashier" onClick={() => navigate(user ? '/cashier' : '/login')}>
-          {user ? <b>Play Money {Math.round(user.balance / 100).toLocaleString(undefined, { maximumFractionDigits: 0 })}</b> : <b>Log in</b>}
+          {user ? <b><span className="p-wallet-label">Play Money</span> {Math.round(user.balance / 100).toLocaleString(undefined, { maximumFractionDigits: 0 })}</b> : <b>Log in</b>}
         </button>
         <button type="button" className="p-avatar-btn" aria-label={user ? 'My Page' : 'Log in'} onClick={() => navigate(user ? '/my-page' : '/login')}>
-          <Avatar name={user?.nick || 'Guest'} src={user?.avatar} size={34} />
+          <Avatar name={user?.nick || 'Guest'} src={user?.avatar} size={36} />
           {dmUnread > 0 && <i className="p-dot" />}
         </button>
       </div>
