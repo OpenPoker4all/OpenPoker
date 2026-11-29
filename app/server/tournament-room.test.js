@@ -1180,3 +1180,18 @@ test('a pending bubble bust who leaves is ranked with later busts from that roun
   assert.ok(busts[1].payout > 0);
   assert.ok(!fast.seatOf(larger.id));
 });
+
+test('a pending bubble bust is ranked at once when their table is closing', () => {
+  const { room, tables, busts } = liveHarness({ prizePool: 10000 });
+  room.tournament.entrants = 47;
+  room.seatRegistrants(field(8), { stack: 1500 });
+  const [fast] = tables.values();
+  while (fast.handInProgress()) assert.ok(fast.act(fast.actor, 'fold').ok);
+  const busted = fast.occupiedSeats()[0].player;
+  busted.stack = 0;
+  fast.tick(fast.nextHandAt + 1);
+  const result = room.onLeave(fast.cfg.id, busted, { holdSeat: false });
+  assert.ok(!result?.keepSeat, 'a closing table cannot hold the seat');
+  assert.equal(result?.id, busted.id);
+  assert.deepEqual(busts.map(b => b.playerId), [busted.id]);
+});

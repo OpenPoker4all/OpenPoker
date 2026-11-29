@@ -475,11 +475,12 @@ export class TournamentRoom {
    * instead. Returns { keepSeat: true } for a pending round bust, the finish record, or null when
    * they were already ranked.
    */
-  onLeave(tableId, player) {
+  onLeave(tableId, player, { holdSeat = true } = {}) {
     if (this.winner || this.isFinished(player.id)) return null;
     if (this.refreshBubble() && !this.roundFinished() && this.playersRemaining() > 1) {
-      // A settled zero stack is already a bust; keep its seat for joint ranking.
-      if (player.stack === 0 && this.pendingBusts().some(b => b.id === player.id)) return { keepSeat: true };
+      // A settled zero stack is already a bust; keep its seat for joint ranking,
+      // unless the table is closing and the seat cannot be held.
+      if (holdSeat && player.stack === 0 && this.pendingBusts().some(b => b.id === player.id)) return { keepSeat: true };
       const remaining = this.playersRemaining();
       return this.recordBust({ id: player.id, nick: player.nick, tableId }, remaining, remaining + this.finished.length);
     }

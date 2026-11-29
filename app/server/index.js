@@ -1300,7 +1300,7 @@ function cashOutSeat(table, userId, reason, opts = {}) {
     return;
   }
   // A multi-table event ranks the leaver across the field before the seat goes, like a bust.
-  if (table.tournament?.managed && rankTournamentLeaver(table, seat.player)?.keepSeat) return;
+  if (table.tournament?.managed && rankTournamentLeaver(table, seat.player, { tableClosing: !!opts.tableClosing })?.keepSeat) return;
   // stand() folds a live hand first, so the returned stack is what the player really keeps.
   const { stack } = table.stand(userId, opts);
   if (table.tournament) {
@@ -1346,9 +1346,9 @@ function queueTopUp(ws, table, player, rawAmount, idempotencyKey) {
 }
 
 /** Record a managed-event leaver's finishing place (and prize) before their entry is forfeited. */
-function rankTournamentLeaver(table, player) {
+function rankTournamentLeaver(table, player, { tableClosing = false } = {}) {
   try {
-    return TOURNAMENT_ROOMS.get(table.cfg.tournamentId)?.onLeave(table.cfg.id, player);
+    return TOURNAMENT_ROOMS.get(table.cfg.tournamentId)?.onLeave(table.cfg.id, player, { holdSeat: !tableClosing });
   } catch (e) {
     if (!usesOrganizerChips(table)) return console.error('tourney leave place', e);
     table.financialError = 'Tournament payout reconciliation required';
@@ -1425,7 +1425,8 @@ function sweepDisconnected(entry) {
 function closeLiveTable(id, reason) {
   const entry = LIVE_TABLES.get(id);
   if (!entry) return;
-  for (const p of entry.table.humans()) cashOutSeat(entry.table, p.id, reason);
+  // The table is about to go, so a pending round bust cannot keep its seat: rank it now.
+  for (const p of entry.table.humans()) cashOutSeat(entry.table, p.id, reason, { tableClosing: true });
   clearInterval(entry.timer);
   LIVE_TABLES.delete(id);
 }
