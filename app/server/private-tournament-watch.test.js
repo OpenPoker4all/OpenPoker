@@ -52,7 +52,7 @@ test('only the owner and entrants can watch a private tournament flight', async 
   }
 });
 
-test('forfeiting a private tournament records a terminal zero payout and keeps watch access', async () => {
+test('leaving a private tournament records the finishing place as the terminal payout and keeps watch access', async () => {
   const srv = await startServer();
   const sockets = [];
   try {
@@ -93,15 +93,19 @@ test('forfeiting a private tournament records a terminal zero payout and keeps w
     seatSock.send({ type: 'leave_table', tableId });
     await new Promise((r) => setTimeout(r, 150));
 
-    // P1: verify a zero-value terminal tourney_payout with matching session_id and prize:<sid> reference was recorded.
+    // P1: leaving ranks the entrant like a bust: 3rd of 3, paid that place's prize (120 of a 600 pool)
+    // as the terminal tourney_payout with the entry's session_id and prize:<sid> reference.
     const db = new DatabaseSync(join(srv.dataDir, 'ggpoker.db'), { readOnly: true });
     try {
       const entrantId = db.prepare("SELECT id FROM users WHERE login = 'admin'").get().id;
       const txs = db.prepare('SELECT kind, amount, session_id, reference, memo FROM transactions WHERE tournament_id = ? AND user_id = ? ORDER BY id').all(event.id, entrantId);
       const buyinTx = txs.find((x) => x.kind === 'tourney_buyin' && x.amount === -200 && x.reference === 'entry:' + x.session_id);
-      const forfeitTx = txs.find((x) => x.kind === 'tourney_payout' && x.amount === 0 && x.session_id === buyinTx?.session_id && x.reference === 'prize:' + buyinTx?.session_id);
+      const payouts = txs.filter((x) => x.kind === 'tourney_payout');
+      const placeTx = payouts.find((x) => x.amount === 120 && x.session_id === buyinTx?.session_id && x.reference === 'prize:' + buyinTx?.session_id);
       assert.ok(buyinTx, 'expected tourney_buyin transaction');
-      assert.ok(forfeitTx, 'expected zero-value terminal tourney_payout matching forfeited entry session');
+      assert.ok(placeTx, 'expected the 3rd-place payout as the terminal tourney_payout of the left entry');
+      assert.match(placeTx.memo, /finished 3rd$/);
+      assert.equal(payouts.length, 1, 'one terminal payout, no extra forfeit row');
     } finally {
       db.close();
     }

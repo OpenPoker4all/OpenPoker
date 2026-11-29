@@ -88,13 +88,15 @@ export class TournamentRoom {
   /**
    * Rebuild a room from a snapshot taken after a hand. The interrupted hand is
    * not replayed: players return with the recorded stacks and the blind clock
-   * resumes where it was. Missing/older snapshots are ignored.
+   * resumes where it was: it is paused while the server is down, so the time
+   * since the snapshot was saved never counts towards a level. Missing/older
+   * snapshots are ignored.
    */
-  restore(snapshot) {
+  restore(snapshot, now = Date.now()) {
     if (!snapshot || snapshot.version !== 1) return false;
     const level = Math.max(1, Number(snapshot.level) || 1);
     this.tournament.level = level;
-    this.tournament.levelStartedAt = Number(snapshot.levelStartedAt) || Date.now();
+    this.tournament.levelStartedAt = resumedLevelStart(snapshot, now);
     if (snapshot.entrants != null) this.tournament.entrants = snapshot.entrants;
     this.finished = Array.isArray(snapshot.finished) ? snapshot.finished.map((record) => ({ ...record })) : [];
     this.winner = snapshot.winner || null;
@@ -199,6 +201,16 @@ export class TournamentRoom {
       this.tournament.levelStartedAt = startedAt + levels * interval;
     }
     return this.tournament.level || 1;
+  }
+
+  /**
+   * Start the blind clock at the event's real start: level 1 from `now`. A room
+   * cached before the start (an early /play, a lobby view) must not count the
+   * time it waited as blind levels.
+   */
+  startClock(now = Date.now()) {
+    this.tournament.level = 1;
+    this.tournament.levelStartedAt = now;
   }
 
   /** Create a flight table if it is not open yet. */
@@ -369,6 +381,21 @@ export class TournamentRoom {
     const field = remaining + this.finished.length;
     const records = ordered.map((bust, i) => this.recordBust(bust, remaining - i, field));
     return records.find((record) => record.id === player.id) || null;
+  }
+
+  /**
+   * A player who leaves the event (leave_table, a forfeit) is out exactly like a
+   * bust, ranked across the whole field. Players already busted and waiting to
+   * be ranked went out first, so they are ranked below the leaver. Call it
+   * while the leaver is still seated. Returns the leaver's record, or null when
+   * they were already ranked.
+   */
+  onLeave(tableId, player) {
+    if (this.winner || this.isFinished(player.id)) return null;
+    const [earlier] = this.pendingBusts().filter((bust) => bust.id !== player.id);
+    if (earlier) this.onBust(earlier.tableId, earlier);
+    if (this.isFinished(player.id)) return this.finished.find((record) => record.id === player.id);
+    return this.onBust(tableId, player);
   }
 
   recordBust(bust, place, field) {
@@ -665,6 +692,19 @@ export class TournamentRoom {
  */
 function isMovable(player, handLive) {
   return Number(player.stack) > 0 && !(handLive && player.inHand);
+}
+
+/**
+ * The blind level's start after a restore, shifted forward by the downtime (the
+ * time since the snapshot was saved). Snapshots without a save time keep their
+ * absolute clock.
+ */
+function resumedLevelStart(snapshot, now) {
+  const startedAt = Number(snapshot.levelStartedAt);
+  if (!startedAt) return now;
+  const savedAt = Number(snapshot.savedAt);
+  const downtime = savedAt ? Math.max(0, now - savedAt) : 0;
+  return startedAt + downtime;
 }
 
 /**

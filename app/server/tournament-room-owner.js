@@ -39,7 +39,7 @@ export class TournamentRoomOwner {
       saved = this.loadSnapshot(t.id);
       if (saved) {
         try {
-          if (room.restore(saved)) {
+          if (room.restore(saved, this.now())) {
             room.syncLevel?.();
             room.restoredAt = this.now();
           }

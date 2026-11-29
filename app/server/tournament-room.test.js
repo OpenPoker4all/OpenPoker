@@ -621,7 +621,8 @@ test('a room snapshot restores seats, stacks, level and finishes', () => {
   assert.equal(snapshot.flights[0].players.find((p) => p.id === 'p1').stack, 900);
 
   const restoredHarness = harness();
-  assert.equal(restoredHarness.room.restore(snapshot), true);
+  // Restored the moment it was saved: no downtime to take off the blind clock.
+  assert.equal(restoredHarness.room.restore(snapshot, snapshot.savedAt), true);
   const table = restoredHarness.tables.get('tourney-t1');
   assert.equal(table.seatOf('p1').player.stack, 900);
   assert.equal(table.seatOf('p2').player.stack, 800);
@@ -742,4 +743,66 @@ test('a snapshot that voids the running hand returns every player to their stack
   assert.deepEqual(live.flights[0].players.map((p) => p.stack), [400, 600], 'a normal snapshot keeps the live stacks');
   const voided = room.snapshot({ voidLiveHands: true });
   assert.deepEqual(voided.flights[0].players.map((p) => p.stack), [1000, 1000]);
+});
+
+test('a player who leaves is ranked field-wide like a bust, below no one still in', () => {
+  const { room, tables, calls } = harness();
+  for (let i = 1; i <= 8; i += 1) room.seat(player(i), { stack: 1000 });
+  const record = room.onLeave('tourney-t1', player(2));
+  assert.equal(record.place, 8, 'the first player out of eight finishes 8th');
+  assert.deepEqual(calls.busts.map((b) => [b.playerId, b.place]), [['p2', 8]]);
+  assert.equal(room.isFinished('p2'), true);
+  tables.get('tourney-t1').stand('p2');
+  assert.equal(room.onLeave('tourney-t1', player(2)), null, 'a leaver is ranked once');
+  assert.equal(room.onLeave('tourney-t1-1', player(7)).place, 7, 'the next one out takes the next place');
+});
+
+test('a leaver finishes above players who had already busted', () => {
+  const { room, tables } = harness();
+  for (let i = 1; i <= 4; i += 1) room.seat(player(i), { stack: 1000 });
+  const table = tables.get('tourney-t1');
+  table.handNo = 1;
+  // p4 lost every chip in the last hand; the table has not cleared the seat yet.
+  table.seatOf('p4').player.stack = 0;
+  const record = room.onLeave('tourney-t1', player(1));
+  assert.equal(record.place, 3);
+  assert.equal(room.finished.find((r) => r.id === 'p4').place, 4, 'the earlier bust keeps the lower place');
+});
+
+test('starting the clock puts a cached room at level 1 from the real start', () => {
+  const { room } = harness();
+  room.tournament.blindEvery = 10;
+  room.tournament.level = 1;
+  // Cached by an early /play or lobby view 35 minutes before the start.
+  room.tournament.levelStartedAt = 1_000_000;
+  const start = 1_000_000 + 35 * 60000;
+  room.startClock(start);
+  assert.equal(room.tournament.level, 1);
+  assert.equal(room.tournament.levelStartedAt, start);
+  assert.equal(room.syncLevel(start + 60000), 1, 'no level passed since the start');
+});
+
+test('a restored room does not count the server downtime on its blind clock', () => {
+  const { room } = harness();
+  room.tournament.blindEvery = 10;
+  room.tournament.level = 3;
+  const now = Date.now();
+  const savedAt = now - 45 * 60000;
+  // Two minutes into level 3 when the server stopped, 45 minutes ago.
+  room.seat(player(1), { stack: 900 });
+  room.tournament.levelStartedAt = savedAt - 2 * 60000;
+  const snapshot = { ...room.snapshot(), savedAt };
+
+  const restored = harness();
+  restored.room.tournament.blindEvery = 10;
+  assert.equal(restored.room.restore(snapshot, now), true);
+  assert.equal(restored.room.tournament.levelStartedAt, now - 2 * 60000);
+  assert.equal(restored.room.syncLevel(now), 3, 'the level resumes where it stopped');
+});
+
+test('a snapshot without a save time keeps its absolute blind clock', () => {
+  const { room } = harness();
+  const snapshot = { version: 1, level: 2, levelStartedAt: 1_700_000_000_000, flights: [] };
+  assert.equal(room.restore(snapshot, 1_700_000_900_000), true);
+  assert.equal(room.tournament.levelStartedAt, 1_700_000_000_000);
 });
