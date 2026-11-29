@@ -33,7 +33,7 @@ import {
 } from './chip-moves.js';
 import { TournamentRoom, MAX_FLIGHTS } from './tournament-room.js';
 import { addonBreak, reloadOffer, reloadRules } from './tournament-reloads.js';
-import { bubblePlace, flightTableId, ordinal, payoutTable, prizePoolOf, tournamentTableIds } from './tournament.js';
+import { bubblePlace, flightTableId, ordinal, paidPlaces, payoutTable, prizePoolOf, tournamentTableIds } from './tournament.js';
 import * as waitlist from './waitlist.js';
 import { ensureWaitlistTable, loadWaitlist, saveWaitlist } from './waitlist-store.js';
 import { botFillCount, evictableBotSeat, holdsLiveCards, releaseBotsForWaiting, waitingFor } from './bot-seats.js';
@@ -1472,11 +1472,18 @@ function configureReloads(id, rules) {
     .run(rules.reentry_max,rules.rebuy_max,rules.rebuy_until_level,rules.addon_chips,rules.addon_fee,id);
 }
 
+/**
+ * Close late registration once the remaining field already fits the paid places.
+ * Paid places follow the entry count, not the payout table: a satellite pays one
+ * seat row however many places its field reaches.
+ */
 function closeAtMoney(room, remaining) {
-  if (!room || !room.flights.length || room.tournament.itm_closed || remaining > room.payouts().length) return;
+  if (!room || !room.flights.length || room.tournament.itm_closed) return;
   const t = db.prepare('SELECT * FROM tournaments WHERE id=?').get(room.id);
-  if (!t || t.status !== 'running' || !t.late_reg || t.entrants >= t.max_players || t.chip_economy || isShowcaseId(t.id)
+  if (!t || t.status !== 'running' || !t.late_reg || t.chip_economy || isShowcaseId(t.id)
       || Date.now() > Date.parse(t.start_at) + t.late_reg * 60000) return;
+  const entries = Math.max(Number(t.entrants) || 0, Number(room.tournament.entrants) || 0);
+  if (remaining > paidPlaces(entries)) return;
   db.prepare('UPDATE tournaments SET itm_closed=1 WHERE id=?').run(t.id);
   room.tournament.itm_closed = 1;
   room.tournament.prizePool = tournamentPrizePool({...t,itm_closed:1});
@@ -1810,6 +1817,16 @@ function seatLateRegistrant(id, user) {
   closeAtMoney(room, room.playersRemaining());
   if (!ROOM_OWNER.save(room, {voidLiveHands:true}).ok) throw new Error('Could not save late seat');
   return seated[0];
+}
+
+/**
+ * A running event is full when its seated players fill the seats, so a bust frees
+ * a seat for a late entry or re-entry. Before the start every entry holds a seat.
+ */
+function tournamentIsFull(t, room) {
+  const seats = Math.min(Number(t.max_players) || 0, TOURNAMENT_SEAT_CAPACITY);
+  if (!room) return t.entrants >= t.max_players || realRegistrants(t.id) >= TOURNAMENT_SEAT_CAPACITY;
+  return Math.max(room.playersRemaining(), realRegistrants(t.id)) >= seats;
 }
 
 /** Real registrants of an event (seed rows carry display-only entrant counts). */
@@ -2603,7 +2620,7 @@ const server = http.createServer(async (req, res) => {
       if (t.itm_closed || room?.tournament.itm_closed) return json(res,400,{error:'Registration closed: field in the money'});
       if (isShowcaseId(id) && TOURNAMENT_ROOMS.get(id)?.isFinished(u.id)) return json(res, 400, { error: 'You already played this demo tournament' });
       if (!t.enabled || !['registering', 'running'].includes(t.status)) return json(res, 400, { error: 'Registration is closed' });
-      if (t.entrants >= t.max_players || realRegistrants(id) >= TOURNAMENT_SEAT_CAPACITY) return json(res, 400, { error: 'Tournament is full' });
+      if (tournamentIsFull(t, room)) return json(res, 400, { error: 'Tournament is full' });
       const startAt = Date.parse(t.start_at);
       if ((room && !t.late_reg) || (Number.isFinite(startAt) && Date.now() > startAt + (Number(t.late_reg) || 0) * 60000)) {
         return json(res, 400, { error: 'Late registration closed' });
