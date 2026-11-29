@@ -1,6 +1,6 @@
 /* Trophy Store: trophies bought with Play Money above 10,000, and the Trophy Forge. */
 .ts { display: grid; gap: 14px; }
-.ts-head { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ts-head { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .ts-stat { display: grid; gap: 2px; padding: 12px 16px; border-radius: 14px; background: linear-gradient(180deg, #1a1f2b, #11151d); border: 1px solid rgba(255, 224, 138, .18); }
 .ts-stat span { color: #9aa6b4; font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
 .ts-stat b { color: #ffe08a; font-size: 20px; font-weight: 900; }
@@ -19,6 +19,7 @@
 .ts-name { margin: 2px 0 0; color: #fff; font-size: 15px; font-weight: 800; text-align: center; }
 .ts-price { margin: 0; color: #ffe08a; font-size: 17px; font-weight: 900; }
 .ts-price small { color: #c9b682; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; }
+.ts-gem-price { margin: -2px 0 0; color: #9fd8ff; font-size: 12.5px; font-weight: 800; }
 .ts-recipe { margin: 0; min-height: 34px; color: #9aa6b4; font-size: 12px; line-height: 1.4; text-align: center; }
 .ts-actions, .ts-confirm { align-self: end; width: calc(100% + 24px); display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin-top: 8px; }
 .ts-actions button, .ts-confirm button { min-height: 48px; border: 0; font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
@@ -26,13 +27,21 @@
 .ts-forge { background: #2a2350; color: #e6dcff; }
 .ts-actions button:disabled { background: #1a1f29; color: #6c7684; cursor: not-allowed; }
 .ts-yes { background: linear-gradient(180deg, #f0c24a, #c08d16); color: #241800; }
+.ts-pay { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: 1fr 1fr; }
+.ts-pay .ts-no { grid-column: 1 / -1; min-height: 44px; }
+.ts-pay button { font-size: 13.5px; }
+.ts-gem { background: linear-gradient(180deg, #4aa8f0, #1d6fb8); color: #fff; }
+.ts-confirm button:disabled { background: #1a1f29; color: #6c7684; cursor: not-allowed; }
 .ts-no { background: #1a2130; color: #cfd8e2; }
 .ts-note { margin: 0; color: #8f9aa6; font-size: 12.5px; line-height: 1.5; }
 .ts-loading, .ts-error { padding: 40px 0; text-align: center; color: #8fa5ba; }
 .ts-error button { min-height: 44px; margin-left: 8px; }
 @media (max-width: 760px) {
   .ts-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .ts-head { gap: 8px; }
+  .ts-head { gap: 8px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ts-stat { padding: 10px; }
+  .ts-stat small { display: none; }
+  .ts-pay { grid-template-columns: 1fr; }
   .ts-stat b { font-size: 17px; }
 }
 @media (prefers-reduced-motion: reduce) { .ts-item { transition: none; } .ts-item:hover { transform: none; } }

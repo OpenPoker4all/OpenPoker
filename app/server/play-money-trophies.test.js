@@ -4,10 +4,14 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { startServer } from './test-helpers.js';
-import { RELOAD_CEILING, TROPHIES, checkForge, forgeRecipe, checkReload, checkTrophyBuy, reloadRoom, trophyById, trophyFunds } from './trophies.js';
+import { RELOAD_CEILING, TROPHIES, checkForge, checkTrophyGemBuy, forgeRecipe, checkReload, checkTrophyBuy, reloadRoom, trophyById, trophyFunds } from './trophies.js';
 import { parseMetric, rankTrophyHolders, LEADERBOARD_METRICS } from './leaderboard.js';
 
 const register = async (srv, login) => (await srv.post('/api/auth/register', { body: { login, nick: login, password: 'secret12' } })).data.token;
+const setGems = (srv, login, gems) => {
+  const db = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'));
+  try { db.prepare('UPDATE users SET gems = ? WHERE login = ?').run(gems, login); } finally { db.close(); }
+};
 const setBalance = (srv, login, cents) => {
   const db = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'));
   try { db.prepare('UPDATE users SET balance = ? WHERE login = ?').run(cents, login); } finally { db.close(); }
@@ -143,6 +147,47 @@ test('DanGG Rewards opens the Trophy Store where the GEM Store was, and the lead
   assert.doesNotMatch(rewards, /GemStore/);
   assert.match(rewards, /useState<LeaderMetric>\('trophies'\)/);
   const store = fs.readFileSync(path.join(root, 'src/components/ocean/TrophyStore.tsx'), 'utf8');
-  assert.match(store, /api\.buyTrophy\(/);
+  assert.match(store, /api\.buyTrophy\(t\.id, pay\)/);
+  assert.match(store, /GEMs/);
   assert.match(store, /api\.forgeTrophy\(/);
+});
+
+test('every trophy also has a GEM price equal to its Play Money price', () => {
+  for (const t of TROPHIES) assert.equal(t.gems, t.playMoney);
+  const classic = trophyById('classic');
+  assert.deepEqual(checkTrophyGemBuy(classic, 5_000), { ok: true });
+  const short = checkTrophyGemBuy(classic, 4_999);
+  assert.equal(short.status, 400);
+  assert.match(short.error, /5,000 GEMs/);
+  assert.equal(checkTrophyGemBuy(null, 1e9).status, 400);
+});
+
+test('GEMs buy trophies without touching Play Money, and those trophies rank and forge like any other', async () => {
+  const srv = await startServer();
+  try {
+    const token = await register(srv, 'gem_hunter');
+    const before = await srv.balance(token);
+    const none = await srv.post('/api/trophies/buy', { token, body: { id: 'classic', pay: 'gems' } });
+    assert.equal(none.status, 400);
+    assert.match(none.data.error, /GEMs/);
+
+    setGems(srv, 'gem_hunter', 20_000);
+    assert.equal((await srv.get('/api/trophies', { token })).data.gems, 20_000);
+    const first = await srv.post('/api/trophies/buy', { token, body: { id: 'special', pay: 'gems' } });
+    assert.equal(first.status, 200);
+    assert.equal(first.data.gems, 10_500);
+    assert.equal(first.data.points, 9_500);
+    assert.equal(await srv.balance(token), before, 'Play Money is untouched');
+    for (let i = 0; i < 2; i++) assert.equal((await srv.post('/api/trophies/buy', { token, body: { id: 'classic', pay: 'gems' } })).status, 200);
+    const broke = await srv.post('/api/trophies/buy', { token, body: { id: 'classic', pay: 'gems' } });
+    assert.equal(broke.status, 400, 'only 500 GEMs are left');
+    assert.equal((await srv.get('/api/trophies', { token })).data.gems, 500);
+
+    assert.equal((await srv.post('/api/trophies/forge', { token, body: { id: 'silver' } })).status, 200);
+    const board = await srv.get('/api/leaderboard?metric=trophies', { token });
+    assert.deepEqual(board.data.me, { rank: 1, value: 23_000 });
+
+    const bad = await srv.post('/api/trophies/buy', { token, body: { id: 'classic', pay: 'bitcoin' } });
+    assert.equal(bad.status, 400);
+  } finally { await srv.stop(); }
 });

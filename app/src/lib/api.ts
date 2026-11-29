@@ -331,7 +331,7 @@ export const api = {
   ocean: () => request<any>('/api/ocean'),
   buyOcean: (item: string) => request<any>('/api/ocean/buy', { method: 'POST', body: JSON.stringify({ item }) }),
   trophies: () => request<any>('/api/trophies'),
-  buyTrophy: (id: string) => request<any>('/api/trophies/buy', { method: 'POST', body: JSON.stringify({ id }) }),
+  buyTrophy: (id: string, pay: 'play-money' | 'gems' = 'play-money') => request<any>('/api/trophies/buy', { method: 'POST', body: JSON.stringify({ id, pay }) }),
   forgeTrophy: (id: string) => request<any>('/api/trophies/forge', { method: 'POST', body: JSON.stringify({ id }) }),
   sessions: () => request<{ sessions: any[] }>('/api/sessions'),
   revokeSession: (id: string) => request<any>(`/api/sessions/${id}`, { method: 'DELETE' }),
