@@ -23,7 +23,7 @@ export const SHOWCASE_RULES = Object.freeze({
   bots: 12, // two full six-seat flights
   maxPlayers: 60,
   startingStack: 10_000,
-  blindMinutes: 5,
+  blindMinutes: 10, // bots bust fast; ten-minute levels keep an event alive past late reg
   lateRegMinutes: 30,
   registerLeadMinutes: 30,
   gtd: 0, // no prize money: a demo must not be a free source of chips
