@@ -1639,7 +1639,7 @@ function startTournament(t) {
   }
   scheduleTournamentRoomSave(room);
   for (const seat of seated) notifyTournamentStarted(t, seat.id, seat.tableId, seat.index);
-  for (const miss of failed) refundUnseatedEntry(t, miss, 'tournament start seat');
+  refundUnseatedEntries(t, room, failed, 'tournament start seat');
   return true;
 }
 
@@ -1677,10 +1677,21 @@ function cancelUnderfilledTournament(t, now = Date.now()) {
     .run('system', 'tournament_cancel', `${t.name}: fewer than ${MIN_TOURNAMENT_FIELD} players, ${refunded} entries refunded${house ? ', repeats tomorrow' : ''}`);
 }
 
-/** A registrant the room could not seat never keeps paying for the event: refund the entry. */
-function refundUnseatedEntry(t, miss, context) {
-  console.error(context, t.id, miss.id, miss.error);
-  try { refundTournamentEntry(miss.id, t); } catch (error) { console.error('tournament unseated refund', t.id, miss.id, error); }
+/**
+ * A registrant the room could not seat never keeps paying for the event: refund the entry,
+ * then take it back out of the live room's prize pool and entrant count, which pay the field.
+ */
+function refundUnseatedEntries(t, room, failed, context) {
+  if (!failed.length) return;
+  for (const miss of failed) {
+    console.error(context, t.id, miss.id, miss.error);
+    try { refundTournamentEntry(miss.id, t); } catch (error) { console.error('tournament unseated refund', t.id, miss.id, error); }
+  }
+  const current = db.prepare('SELECT * FROM tournaments WHERE id=?').get(t.id);
+  if (!current) return;
+  room.tournament.prizePool = tournamentPrizePool(current);
+  room.tournament.entrants = Number(current.entrants) || 0;
+  scheduleTournamentRoomSave(room);
 }
 
 /** True when the player already held an entry that is now spent (busted or left); refunds clear it. */
@@ -1695,14 +1706,15 @@ function hasSpentEntry(id, userId) {
  */
 function seatLateRegistrant(id, user) {
   const t = db.prepare('SELECT * FROM tournaments WHERE id=?').get(id);
-  if (!t || t.status !== 'running') return;
+  if (!t || t.status !== 'running') return true;
   const room = ensureTournamentRoom(t);
   room.tournament.prizePool = tournamentPrizePool(t);
   room.tournament.entrants = Number(t.entrants) || 0;
   const { seated, failed } = room.seatRegistrants([{ id: user.id, nick: user.nick, avatar: user.avatar }], { stack: t.starting_stack });
   scheduleTournamentRoomSave(room);
   for (const seat of seated) notifyTournamentStarted(t, seat.id, seat.tableId, seat.index);
-  for (const miss of failed) refundUnseatedEntry(t, miss, 'tournament late seat');
+  refundUnseatedEntries(t, room, failed, 'tournament late seat');
+  return failed.length === 0;
 }
 
 /** Real registrants of an event (seed rows carry display-only entrant counts). */
@@ -2461,7 +2473,8 @@ const server = http.createServer(async (req, res) => {
       if (u.balance < total) return json(res, 400, { error: 'Insufficient balance' });
       registerTournamentEntry(u.id, t, randomUUID());
       setMissionDone(u.id, 'daily-tourney');
-      if (t.status === 'running') seatLateRegistrant(id, u);
+      // A late registrant the room cannot seat is refunded at once and told the event is full.
+      if (t.status === 'running' && !seatLateRegistrant(id, u)) return json(res, 400, { error: 'Tournament is full' });
       return json(res, 200, { ok: true });
     }
 

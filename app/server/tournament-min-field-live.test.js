@@ -136,4 +136,29 @@ test('a registrant the room cannot seat at the start is refunded', async () => {
   }
   assert.equal(balance, before, 'the unseated entry is refunded');
   assert.equal(refundsOf('cap-start').length, 1);
+  // The live room pays out of its own pool: a refunded entry must leave it too.
+  const live = (await srv.get('/api/admin/tournaments/live', { token: admin })).data.tournaments.items.find((r) => r.id === 'cap-start');
+  assert.equal(live.prizePool, 0, 'the refunded buy-in is not left in the prize pool');
+  assert.equal(live.entrants, 0, 'the refunded entry is not counted');
+});
+
+test('a late registrant the room cannot seat is told the event is full and keeps their money', async () => {
+  await createHouseEvent('cap-late', { buyin: 100, fee: 0 });
+  withDb((db) => {
+    const user = db.prepare("INSERT INTO users (login,nick,password) VALUES (?,?,'x')");
+    const reg = db.prepare('INSERT INTO tourney_regs (tournament_id,user_id) VALUES (?,?)');
+    for (let i = 0; i < 144; i += 1) reg.run('cap-late', Number(user.run(`late_${i}`, `late_${i}`).lastInsertRowid));
+  });
+  srv.makeDue('cap-late');
+  await waitFor('cap-late', (t) => t.tournament.status === 'running');
+  // A bust has consumed one entry, but the busted seat is still at the table.
+  withDb((db) => db.prepare("DELETE FROM tourney_regs WHERE rowid=(SELECT MIN(rowid) FROM tourney_regs WHERE tournament_id='cap-late')").run());
+  const token = await signup('cap_late_join');
+  const before = await srv.balance(token);
+  const res = await srv.post('/api/tournaments/cap-late/register', { token });
+  assert.equal(res.status, 400, JSON.stringify(res.data));
+  assert.equal(res.data.error, 'Tournament is full');
+  assert.equal(await srv.balance(token), before, 'the late entry is refunded');
+  const live = (await srv.get('/api/admin/tournaments/live', { token: admin })).data.tournaments.items.find((r) => r.id === 'cap-late');
+  assert.equal(live.prizePool, 0, 'the refunded late buy-in is not left in the prize pool');
 });
