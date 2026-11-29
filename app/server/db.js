@@ -755,18 +755,26 @@ export function refundTournamentEntry(userId, t) {
  * the same withdraw:<entry> reference as unregistering, so a repeat call pays nothing.
  * Returns the number of refunds written.
  */
-export function refundTournamentEntries(t, memo = `Cancelled ${t.name}`) {
+// opts.bounty(users) -> Map(user -> {stake, share}) nets a bounty event's refund: the bounty
+// stake inside the buy-in is replaced by what the bounty ledger still owes that entrant.
+export function refundTournamentEntries(t, memo = `Cancelled ${t.name}`, opts = {}) {
   return walletWrite(() => {
     const entries = db.prepare(`SELECT user_id, entry_id FROM tourney_regs WHERE tournament_id=? AND entry_id IS NOT NULL
       UNION SELECT user_id, entry_id FROM tourney_award_entries WHERE tournament_id=? AND entry_id IS NOT NULL`).all(t.id, t.id);
     const receiptOf = db.prepare(`SELECT amount FROM transactions WHERE user_id=? AND tournament_id=? AND reference=?
       AND kind='tourney_buyin' AND currency='USD' AND amount<0`);
     const settled = db.prepare(`SELECT 1 FROM transactions WHERE user_id=? AND (reference=? OR (reference=? AND amount>0))`);
+    const due = entries
+      .map(({ user_id: userId, entry_id: entryId }) => ({ userId, entryId, receipt: receiptOf.get(userId, t.id, 'entry:' + entryId) }))
+      .filter(e => e.receipt && !settled.get(e.userId, 'withdraw:' + e.entryId, 'prize:' + e.entryId));
+    const bounty = due.length && opts.bounty ? opts.bounty([...new Set(due.map(e => e.userId))]) : new Map();
+    const netted = new Set();
     let refunded = 0;
-    for (const { user_id: userId, entry_id: entryId } of entries) {
-      const receipt = receiptOf.get(userId, t.id, 'entry:' + entryId);
-      if (!receipt || settled.get(userId, 'withdraw:' + entryId, 'prize:' + entryId)) continue;
-      const res = recordWalletEntry(userId, 'tourney_refund', -receipt.amount, memo, 'USD', {
+    for (const { userId, entryId, receipt } of due) {
+      const owed = !netted.has(userId) && bounty.get(userId);
+      if (owed) netted.add(userId);
+      const amount = owed ? Math.max(0, -receipt.amount - owed.stake + owed.share) : -receipt.amount;
+      const res = recordWalletEntry(userId, 'tourney_refund', amount, memo, 'USD', {
         sessionId: entryId, tournamentId: t.id, reference: 'withdraw:' + entryId, onDuplicate: 'skip',
       });
       if (res.applied) refunded += 1;

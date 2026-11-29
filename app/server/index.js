@@ -1868,7 +1868,7 @@ function recurHouseEvent(t, now = Date.now()) {
  */
 function refundCancelledTournament(t, memo) {
   if (!t || t.chip_economy || !['registering', 'running'].includes(t.status)) return 0;
-  return refundTournamentEntries(t, memo);
+  return refundTournamentEntries(t, memo, bountyMode(t) ? { bounty: users => bounties.cancel(t, users) } : {});
 }
 
 /**

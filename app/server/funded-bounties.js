@@ -98,5 +98,27 @@ export function bountyLedger(db) {
         sql("UPDATE bounty_draws SET envelopes='[]' WHERE event=?").run(t.id);
       });
     },
+    // A cancelled event returns each listed entrant's stake netted against what the bounty
+    // ledger still owes them: their own head, plus an equal part of any unassigned reserve
+    // (Mystery envelopes not yet drawn), shared by survivors first. Bounty cash already
+    // paid stands, so refunds plus bounty cash equal the bounty money taken in.
+    cancel(t, users) {
+      return atomic(() => {
+        const rows = [...new Set(users)].sort((a,b)=>a-b).map(id=>entrant(t,id)).filter(Boolean);
+        const result = new Map(rows.map(r=>[r.user,{stake:r.stake,share:r.head}]));
+        const leftover = reserve(t) - rows.reduce((n,r)=>n+r.head,0);
+        const alive = rows.filter(r=>!r.busted);
+        const sharers = alive.length ? alive : rows;
+        if (leftover > 0 && sharers.length) {
+          split(leftover, sharers.map(()=>1)).forEach((n,i)=>{ result.get(sharers[i].user).share += n; });
+        }
+        for (const [user,{share}] of result) {
+          if (share) sql('INSERT OR IGNORE INTO bounty_cash VALUES(?,?,?,?)').run(t.id,'cancel',user,share);
+        }
+        sql('UPDATE bounty_heads SET head=0 WHERE event=? AND head<>0').run(t.id);
+        sql("UPDATE bounty_draws SET envelopes='[]' WHERE event=?").run(t.id);
+        return result;
+      });
+    },
   };
 }
