@@ -87,7 +87,7 @@ test('a guaranteed house event never deals a lone registrant in against bots', a
   assert.equal(after.players.filter((p) => p.isBot).length, 0, 'no bots in an event with prize money');
 });
 
-test('a house event whose only player leaves is closed, not wiped back to registering', async () => {
+test('a house event whose only player leaves is closed, then repeats at its next daily start', async () => {
   const token = await soloStart('house-left', 'house_left');
   const running = await waitFor('house-left', (t) => t.tournament.status === 'running' && t.players.length > 1);
   assert.equal(running.tournament.status, 'running');
@@ -100,8 +100,12 @@ test('a house event whose only player leaves is closed, not wiped back to regist
     await sock.nextType('joined');
     await sock.nextType('state');
     sock.send({ type: 'leave_table', tableId: play.data.tableId });
-    const done = await waitFor('house-left', (t) => t.tournament.status !== 'running');
-    assert.equal(done.tournament.status, 'completed');
-    assert.equal(done.tournament.start_at, running.tournament.start_at, 'not moved to tomorrow');
+    // Closed, never wiped back to today's start: it comes back registering tomorrow, fresh.
+    const next = await waitFor('house-left', (t) => t.tournament.status === 'registering');
+    assert.equal(next.tournament.status, 'registering');
+    assert.equal(Date.parse(next.tournament.start_at) - Date.parse(running.tournament.start_at), 24 * H, 'same time tomorrow');
+    assert.equal(next.tournament.entrants, 0);
+    const again = await srv.post('/api/tournaments/house-left/register', { token });
+    assert.equal(again.status, 200, 'yesterday\'s spent entry does not block today\'s: ' + JSON.stringify(again.data));
   } finally { await sock.close(); }
 });

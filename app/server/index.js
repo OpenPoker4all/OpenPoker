@@ -13,7 +13,7 @@ import net from 'node:net';
 import { WebSocketServer } from 'ws';
 import { startHeartbeat } from './websocket-heartbeat.js';
 import {
-  db, DATA_DIR, hashPassword, checkPassword, addTransaction, addTransactionEx, settleWager, buyOceanItem, registerTournamentEntry, refundTournamentEntry, forfeitTournamentEntry, recordTournamentPrize, awardSatelliteTicket, createAccountWithSession, newSession, userByToken, sessionHash,
+  db, DATA_DIR, hashPassword, checkPassword, addTransaction, addTransactionEx, settleWager, buyOceanItem, registerTournamentEntry, refundTournamentEntry, refundTournamentEntries, forfeitTournamentEntry, recordTournamentPrize, awardSatelliteTicket, createAccountWithSession, newSession, userByToken, sessionHash,
   publicUser, getSetting, setSetting, refundOpenSessions, getClaim, claimReward, bumpMission, setMissionDone, missionPeriodKey,
 } from './db.js';
 import { createProductEvents, isBotOnlyHand } from './product-events.js';
@@ -1695,11 +1695,37 @@ function completeHouseEvent(t) {
 }
 
 /**
+ * A completed house event comes back registering at its next daily start, as a
+ * fresh run: Last Longer bets on the finished run settle first, and its entries
+ * no longer count as spent or as "had players" for the new day.
+ */
+function recurHouseEvent(t, now = Date.now()) {
+  PROP_BETS.sweep();
+  const next = db.prepare("UPDATE tournaments SET status='registering', start_at=?, entrants=0 WHERE id=? AND status='completed'")
+    .run(nextDailyStart(t.start_at, now), t.id);
+  if (!next.changes) return;
+  db.prepare('DELETE FROM tourney_award_entries WHERE tournament_id=?').run(t.id);
+  deleteTournamentRoomState(t.id);
+}
+
+/**
+ * Cancelling a play-money event that has not finished (delete or disable) gives
+ * every unspent buy-in back once (refundTournamentEntries). Mid-event, the players
+ * still in are refunded in full and the room's stacks are void; prizes already paid
+ * stand. Cash Chip events cancel through their owner workflow instead.
+ */
+function refundCancelledTournament(t, memo) {
+  if (!t || t.chip_economy || !['registering', 'running'].includes(t.status)) return 0;
+  return refundTournamentEntries(t, memo);
+}
+
+/**
  * Running house events: one that started empty goes back to the schedule; one whose
  * real players have all busted or left is closed instead of being wiped back to registering.
+ * Completed house events repeat at their next daily start once their room has closed.
  */
 function repairStuckHouseEvents(now = Date.now()) {
-  for (const t of db.prepare("SELECT * FROM tournaments WHERE status='running' AND enabled=1").all()) {
+  for (const t of db.prepare("SELECT * FROM tournaments WHERE status IN ('running','completed') AND enabled=1").all()) {
     if (!isHouseEvent(t)) continue;
     const room = TOURNAMENT_ROOMS.get(t.id);
     const humansSeated = room?.alivePlayers().filter((p) => !p.isBot).length || 0;
@@ -1709,6 +1735,7 @@ function repairStuckHouseEvents(now = Date.now()) {
     try {
       if (action === 'reschedule') rescheduleHouseEvent(t, now);
       else if (action === 'complete') completeHouseEvent(t);
+      else if (action === 'recur') recurHouseEvent(t, now);
     } catch (err) { console.error('house event repair', t.id, action, err); }
   }
 }
@@ -2275,6 +2302,7 @@ const server = http.createServer(async (req, res) => {
       if (!t) return json(res, 404, { error: 'not found' });
       if (t.status !== 'registering') return json(res, 409, { error: 'Tournament has started' });
       if (t.chip_economy) organizerChipEvents.cancelEvent({ organizerId: u.id, tournamentId: id });
+      else refundCancelledTournament(t, `Cancelled ${t.name}`);
       disposeTournamentRoom(id, { force: true });
       db.prepare('DELETE FROM tournaments WHERE id = ?').run(id);
       db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(u.login, 'delete_host_tournament', id);
@@ -3657,6 +3685,7 @@ const server = http.createServer(async (req, res) => {
       const b = await readBody(req);
       if (db.prepare('SELECT 1 FROM tournaments WHERE id=? AND chip_economy=1').get(b.id || '')) return json(res, 409, { error: 'Manage Cash Chip events through their owner workflow.' });
       if (b.delete) {
+        refundCancelledTournament(db.prepare('SELECT * FROM tournaments WHERE id=?').get(b.id || ''), 'Tournament cancelled');
         disposeTournamentRoom(b.id, { force: true });
         db.prepare('DELETE FROM tournaments WHERE id = ?').run(b.id);
         return json(res, 200, { ok: true });
@@ -3667,14 +3696,19 @@ const server = http.createServer(async (req, res) => {
       db.prepare(`INSERT INTO tournaments (id,name,game,buyin,fee,gtd,start_at,status,max_players,entrants,starting_stack,blind_speed,late_reg,format,mode,bounty,ticket,enabled)
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT(id) DO UPDATE SET name=excluded.name, game=excluded.game, buyin=excluded.buyin, fee=excluded.fee, gtd=excluded.gtd,
-        start_at=excluded.start_at, status=excluded.status, max_players=excluded.max_players, entrants=excluded.entrants,
+        start_at=excluded.start_at, status=CASE WHEN tournaments.status='running' THEN 'running' ELSE excluded.status END,
+        max_players=excluded.max_players, entrants=tournaments.entrants,
         starting_stack=excluded.starting_stack, blind_speed=excluded.blind_speed, late_reg=excluded.late_reg,
         format=excluded.format, mode=excluded.mode, bounty=excluded.bounty, ticket=excluded.ticket, enabled=excluded.enabled`)
         .run(id, b.name || 'New Tournament', b.game || 'holdem', Number(b.buyin) || 0, Number(b.fee) || 0,
           Number(b.gtd) || 0, b.start_at || new Date().toISOString(), b.status || 'registering',
           Number(b.max_players) || 1000, Number(b.entrants) || 0, Number(b.starting_stack) || 10000,
-          Number(b.blind_speed) || 8, Number(b.late_reg) || 90, b.format || 'NLH', b.mode || 'STANDARD',
+          Number(b.blind_speed) || 8, Number(b.late_reg ?? 90) || 0, b.format || 'NLH', b.mode || 'STANDARD',
           Number(b.bounty) || 0, b.ticket || '', b.enabled === false ? 0 : 1);
+      // An edit keeps the live entrant count and a running event's status (only the
+      // entry ledger moves those). Disabling a registering event cancels it: refund its entries.
+      const saved = db.prepare('SELECT * FROM tournaments WHERE id=?').get(id);
+      if (!saved.enabled && saved.status === 'registering') refundCancelledTournament(saved, 'Tournament cancelled');
       return json(res, 200, { ok: true, id });
     }
 
