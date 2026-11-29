@@ -34,11 +34,25 @@ function playing(d, time) {
   return Math.floor(elapsed / p.cycle) * p.play + Math.min(elapsed % p.cycle, p.play);
 }
 
-export function levelDeadline(d, start, duration) {
+// Map elapsed playing time back to the wall time it is reached, after breaks.
+function wallAt(d, play) {
   const p = periods(d);
-  if (!p) return start + duration;
-  const target = playing(d, start) + duration;
-  return d.breakAnchor + target + Math.max(0, Math.ceil(target / p.play) - 1) * (p.cycle - p.play);
+  if (!p || play <= 0) return (d.breakAnchor || 0) + play;
+  return d.breakAnchor + play + Math.max(0, Math.ceil(play / p.play) - 1) * (p.cycle - p.play);
+}
+
+export function levelDeadline(d, start, duration) {
+  return periods(d) ? wallAt(d, playing(d, start) + duration) : start + duration;
+}
+
+// After a restart, start the level so the playing time it had at savedAt is kept.
+// Without breaks this is the plain downtime shift; with breaks the shift is in
+// playing time, so a break during the downtime is not counted twice.
+export function resumeLevelStart(d, startedAt, savedAt, now) {
+  if (!savedAt) return startedAt;
+  if (!periods(d)) return startedAt + Math.max(0, now - savedAt);
+  const played = Math.max(0, playing(d, Math.min(savedAt, now)) - playing(d, startedAt));
+  return wallAt(d, playing(d, now) - played);
 }
 
 export function levelsElapsed(d, start, end, interval) {
