@@ -13,10 +13,13 @@ import {
   balanceAll,
   flightTableId,
   nextFlightIndex,
+  spreadFlightIndex,
+  tableToConsolidate,
   tablesToBreak,
   MIN_TABLE_SIZE,
   payoutFor,
   payoutTable,
+  ticketFor,
 } from './tournament.js';
 import { clampTournamentLevel } from './tournament-blinds.js';
 
@@ -72,6 +75,7 @@ export class TournamentRoom {
       level: Number(this.tournament.level) || 1,
       levelStartedAt: Number(this.tournament.levelStartedAt) || null,
       entrants: this.tournament.entrants ?? null,
+      ticketValue: this.tournament.ticketValue ?? null,
       winner: this.winner,
       finished: this.finished.map((record) => ({ ...record })),
       flights: this.flightState().map((flight) => ({
@@ -88,14 +92,18 @@ export class TournamentRoom {
   /**
    * Rebuild a room from a snapshot taken after a hand. The interrupted hand is
    * not replayed: players return with the recorded stacks and the blind clock
-   * resumes where it was. Missing/older snapshots are ignored.
+   * resumes where it was: it is paused while the server is down, so the time
+   * since the snapshot was saved never counts towards a level. Missing/older
+   * snapshots are ignored.
    */
-  restore(snapshot) {
+  restore(snapshot, now = Date.now()) {
     if (!snapshot || snapshot.version !== 1) return false;
     const level = Math.max(1, Number(snapshot.level) || 1);
     this.tournament.level = level;
-    this.tournament.levelStartedAt = Number(snapshot.levelStartedAt) || Date.now();
+    this.tournament.levelStartedAt = resumedLevelStart(snapshot, now);
     if (snapshot.entrants != null) this.tournament.entrants = snapshot.entrants;
+    // A satellite keeps the seat value it started with, even if the target event changed since.
+    if (snapshot.ticketValue != null) this.tournament.ticketValue = snapshot.ticketValue;
     this.finished = Array.isArray(snapshot.finished) ? snapshot.finished.map((record) => ({ ...record })) : [];
     this.winner = snapshot.winner || null;
     const tables = [];
@@ -167,7 +175,8 @@ export class TournamentRoom {
   payouts(minField = 0) {
     const seen = this.alivePlayers().length + this.finished.length;
     const field = Math.max(Number(this.tournament.entrants) || 0, seen, minField);
-    return payoutTable(field, this.tournament.prizePool, { mode: this.tournament.mode, ticket: this.tournament.ticket });
+    const { mode, ticket, ticketValue } = this.tournament;
+    return payoutTable(field, this.tournament.prizePool, { mode, ticket, ticketValue });
   }
 
   /** Field-wide status for the table snapshot and the lobby. */
@@ -199,6 +208,16 @@ export class TournamentRoom {
       this.tournament.levelStartedAt = startedAt + levels * interval;
     }
     return this.tournament.level || 1;
+  }
+
+  /**
+   * Start the blind clock at the event's real start: level 1 from `now`. A room
+   * cached before the start (an early /play, a lobby view) must not count the
+   * time it waited as blind levels.
+   */
+  startClock(now = Date.now()) {
+    this.tournament.level = 1;
+    this.tournament.levelStartedAt = now;
   }
 
   /** Create a flight table if it is not open yet. */
@@ -242,8 +261,9 @@ export class TournamentRoom {
 
   /**
    * Seat the whole registered field at the scheduled start, online or not.
-   * Each registrant goes through the same flight allocation as `seat()`, but
-   * arrives away and sitting out: an elimination table still deals them in and
+   * The field is spread evenly over the flights it needs (8 players start
+   * 4 + 4, not 6 + 2); a late registrant joins the shortest open flight. Each
+   * registrant arrives away and sitting out: an elimination table still deals them in and
    * auto-folds or auto-checks for them until they open the table. No bots are
    * added; the sweep balances the real field across its flights.
    *
@@ -255,8 +275,9 @@ export class TournamentRoom {
     const seated = [];
     const failed = [];
     const touched = new Set();
+    const field = this.humanField(registrants || []);
     for (const registrant of registrants || []) {
-      const placed = this.allocate(registrant, stack);
+      const placed = this.allocate(registrant, stack, field);
       if (!placed.ok) {
         failed.push({ id: registrant.id, error: placed.response.error });
         continue;
@@ -280,6 +301,13 @@ export class TournamentRoom {
       this.ops.broadcast(tableId);
     }
     return { seated, failed };
+  }
+
+  /** Humans already seated plus the registrants who still need a seat. */
+  humanField(registrants) {
+    const seated = this.flights.reduce((sum, flight) => sum + (this.ops.table(flight.id)?.humans().length || 0), 0);
+    const newcomers = new Set(registrants.filter((r) => !this.tableOf(r.id)).map((r) => r.id));
+    return seated + newcomers.size;
   }
 
   /**
@@ -308,8 +336,10 @@ export class TournamentRoom {
   /**
    * Find (or open) the flight for one player and sit them there. An already
    * seated player gets their existing seat back with `reconnect: true`.
+   * With `field` (the humans the flights must hold) the player goes to the
+   * shortest of the flights that field needs; without it a flight fills first.
    */
-  allocate(player, stack) {
+  allocate(player, stack, field = null) {
     const refuse = (error) => ({ ok: false, response: { ok: false, error } });
     if (this.winner) return refuse('This tournament has finished');
     const seated = this.tableOf(player.id);
@@ -332,7 +362,9 @@ export class TournamentRoom {
       const table = this.ops.table(flight.id);
       humansByIndex.set(flight.index, table ? table.humans().length : 0);
     }
-    const index = nextFlightIndex(humansByIndex, this.seats, this.maxTables);
+    const index = field == null
+      ? nextFlightIndex(humansByIndex, this.seats, this.maxTables)
+      : spreadFlightIndex(humansByIndex, field, this.seats, this.maxTables);
     if (index == null) return refuse('This tournament is full');
     const table = this.ensureFlight(index);
     if (!table) return refuse('No table available');
@@ -371,11 +403,35 @@ export class TournamentRoom {
     return records.find((record) => record.id === player.id) || null;
   }
 
+  /**
+   * A player who leaves the event (leave_table, a forfeit) is out exactly like a
+   * bust, ranked across the whole field. Players already busted and waiting to
+   * be ranked went out first, so they are ranked below the leaver. Call it
+   * while the leaver is still seated. The last player left in the field wins
+   * instead. Returns the leaver's record (or the winner's finish), or null when
+   * they were already ranked.
+   */
+  onLeave(tableId, player) {
+    if (this.winner || this.isFinished(player.id)) return null;
+    const [earlier] = this.pendingBusts().filter((bust) => bust.id !== player.id);
+    if (earlier) this.onBust(earlier.tableId, earlier);
+    if (this.isFinished(player.id)) return this.finished.find((record) => record.id === player.id);
+    // Everyone else is out: the leaver cannot finish below anyone, so they win the event.
+    if (this.playersRemaining() === 1 && this.tableOf(player.id)) {
+      // A lone entrant leaving before any play forfeits; nobody won anything.
+      if (!this.finished.length && !this.anyHandDealt()) return null;
+      return this.crown({ id: player.id, nick: player.nick, tableId });
+    }
+    return this.onBust(tableId, player);
+  }
+
   recordBust(bust, place, field) {
-    const payout = payoutFor(this.payouts(field), place);
+    const payouts = this.payouts(field);
+    const payout = payoutFor(payouts, place);
     const record = { id: bust.id, nick: bust.nick, place, payout, tableId: bust.tableId };
     this.ops.persistBust({
       tournamentId: this.id, tableId: bust.tableId, playerId: bust.id, nick: bust.nick, place, payout,
+      ticket: ticketFor(payouts, place), // a satellite seat below 1st
     });
     this.finished.push(record);
     return record;
@@ -470,7 +526,11 @@ export class TournamentRoom {
     if (this.anyHandPending() || this.pendingBusts().length) return null;
     const alive = this.alivePlayers();
     if (alive.length !== 1) return null;
-    const winner = alive[0];
+    return this.crown(alive[0]);
+  }
+
+  /** Record `winner` ({ id, nick, tableId }) as 1st place and close the event. */
+  crown(winner) {
     const finish = {
       id: winner.id,
       nick: winner.nick,
@@ -506,17 +566,48 @@ export class TournamentRoom {
   /* ------------------------- balancing and breaks ------------------------- */
 
   /**
-   * Run one balance pass and break every short table that can be absorbed.
-   * Players in a running hand are never moved; the next sweep retries.
+   * Break the tables the field no longer needs, run one balance pass and break
+   * every short table that can be absorbed. Players in a running hand are never
+   * moved; the next sweep retries.
    */
   sweep() {
     if (this.winner) return { moves: [], broken: [] };
     this.pruneClosedFlights();
     this.checkWinner();
     if (this.winner) return { moves: [], broken: [] };
-    const moves = this.balance();
-    const broken = this.breakShortTables();
+    const consolidated = this.consolidateTables();
+    // A break still due waits for its table's hand: balancing now would only
+    // move players onto a table that is about to close.
+    const moves = this.consolidationTarget() ? [] : this.balance();
+    const broken = [...consolidated, ...this.breakShortTables()];
     return { moves, broken };
+  }
+
+  /**
+   * The flight to break because the players still in fit at one table fewer,
+   * or null. Busted seats waiting to be cleared do not count.
+   */
+  consolidationTarget() {
+    const alive = this.alivePlayers();
+    const field = this.flights.map((flight) => ({
+      id: flight.id,
+      players: alive.filter((p) => p.tableId === flight.id),
+    }));
+    return tableToConsolidate(field, this.seats);
+  }
+
+  /**
+   * Break the shortest flight, between hands, while the field fits at fewer
+   * tables, so the final table forms once `seats` players are left. A table
+   * in a running hand, or with a bust still to clear, is retried next sweep.
+   */
+  consolidateTables() {
+    const broken = [];
+    for (let id = this.consolidationTarget(); id; id = this.consolidationTarget()) {
+      if (this.ops.table(id)?.handInProgress() || !this.breakFlight(id)) break;
+      broken.push(id);
+    }
+    return broken;
   }
 
   /** Drop flights whose table was closed by something other than the room. */
@@ -665,6 +756,19 @@ export class TournamentRoom {
  */
 function isMovable(player, handLive) {
   return Number(player.stack) > 0 && !(handLive && player.inHand);
+}
+
+/**
+ * The blind level's start after a restore, shifted forward by the downtime (the
+ * time since the snapshot was saved). Snapshots without a save time keep their
+ * absolute clock.
+ */
+function resumedLevelStart(snapshot, now) {
+  const startedAt = Number(snapshot.levelStartedAt);
+  if (!startedAt) return now;
+  const savedAt = Number(snapshot.savedAt);
+  const downtime = savedAt ? Math.max(0, now - savedAt) : 0;
+  return startedAt + downtime;
 }
 
 /**

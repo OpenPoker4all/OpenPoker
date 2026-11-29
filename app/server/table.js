@@ -11,7 +11,7 @@ import {
 } from './poker.js';
 import { randomInt } from 'node:crypto';
 import { FOLD_WIN_BOT_MS, FOLD_WIN_MS, SHOWDOWN_CLEAR_MS, runPresentationMs } from './handPacing.js';
-import { mysteryBountyAmounts, payoutFor, payoutTable } from './tournament.js';
+import { mysteryBountyAmounts, payoutFor, payoutTable, ticketFor } from './tournament.js';
 import { organizerSpinOutcome } from './organizer-spin-prizes.js';
 import { SPIN_SEATS, SPIN_TICKET_TOTAL, isSpinStake, spinBlindLevel, spinOutcome } from './spin.js';
 import { ACTION_SECONDS, isRushGame, parseActionSeconds } from './validate.js';
@@ -572,7 +572,8 @@ export class PokerTable {
   tournamentPayouts(field = this.tournamentField()) {
     if (!this.tournament) return [];
     if (this.tournament.managed && Array.isArray(this.tournament.payouts)) return this.tournament.payouts;
-    return payoutTable(field, this.tournament.prizePool, { mode: this.tournament.mode, ticket: this.tournament.ticket });
+    const { mode, ticket, ticketValue } = this.tournament;
+    return payoutTable(field, this.tournament.prizePool, { mode, ticket, ticketValue });
   }
 
   startHand() {
@@ -1267,7 +1268,11 @@ export class PokerTable {
     const contenders = alive.filter((s) => !s.player.allIn);
     const owesAction = (s) => !s.player.acted || s.player.bet < this.currentBet;
     // A lone player with chips behind has nobody left to bet against once the bet is matched.
-    const loneAndMatched = contenders.length === 1 && contenders[0].player.bet >= this.currentBet;
+    // Everyone else is all-in, so matching their largest bet is enough: a big blind all-in
+    // for less than the small blind leaves the small blind nothing to call (the excess comes
+    // back as an uncalled bet), rather than a fold to the nominal big blind.
+    const highestAllIn = Math.max(0, ...alive.filter((s) => s.player.allIn).map((s) => s.player.bet));
+    const loneAndMatched = contenders.length === 1 && contenders[0].player.bet >= Math.min(this.currentBet, highestAllIn);
     const pending = loneAndMatched ? [] : contenders.filter(owesAction);
     if (pending.length === 0) {
       // All-in or Fold has no post-flop betting: once the shoves are settled the board runs out.
@@ -1975,9 +1980,10 @@ export class PokerTable {
                 const place = alive + 1 + batch;
                 finishPlace = place;
                 batch++;
-                const payout = payoutFor(this.tournamentPayouts(field), place);
+                const payouts = this.tournamentPayouts(field);
+                const payout = payoutFor(payouts, place);
                 this.finished.push({ nick: busted.nick, id: busted.id, place, payout });
-                if (this.hooks.onTournamentPayout) this.hooks.onTournamentPayout(this, { id: busted.id, nick: busted.nick, place, payout });
+                if (this.hooks.onTournamentPayout) this.hooks.onTournamentPayout(this, { id: busted.id, nick: busted.nick, place, payout, ticket: ticketFor(payouts, place) });
               } else if (this.spin) {
                 this.recordSpinFinish(busted, aliveCount + 1 + batch);
                 batch++;
