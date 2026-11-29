@@ -54,7 +54,8 @@ for (const mode of ['BOUNTY', 'MYSTERY']) {
       try {
         if (mode === 'MYSTERY') {
           const detail = (await srv.get(path)).data;
-          assert.equal(detail.envelopesRemaining,2);
+          // One envelope per paid place; a two-entrant field pays one place (about 15% of the field).
+          assert.equal(detail.envelopesRemaining,1);
           assert.equal(detail.envelopes.reduce((a,b)=>a+b,0),100);
         }
         const status = db.prepare('SELECT status FROM tournaments WHERE id=?');
@@ -65,10 +66,13 @@ for (const mode of ['BOUNTY', 'MYSTERY']) {
         assert.equal(status.get(id).status,'completed');
         const amounts = db.prepare('SELECT amount FROM transactions WHERE tournament_id=? AND kind=? ORDER BY id');
         const bounty = amounts.all(id,mode==='MYSTERY'?'mystery_bounty':'bounty').map(x=>x.amount);
-        assert.equal(bounty.length,2,'knockout and champion credits');
-        assert.equal(bounty[0]+bounty[1],100);
-        if (mode==='BOUNTY') assert.deepEqual(bounty,[25,75]);
-        assert.equal(amounts.all(id,'tourney_win')[0].amount+amounts.all(id,'tourney_payout')[0].amount,100);
+        const sum = rows => rows.reduce((a,b)=>a+b,0);
+        // PKO: knockout pays half the victim's head, the champion keeps the rest.
+        // MYSTERY: with one paid place no envelope opens before heads-up ends, so the champion takes the whole reserve.
+        assert.deepEqual(bounty, mode==='BOUNTY' ? [25,75] : [100]);
+        assert.equal(sum(bounty),100,'every bounty dollar collected is paid');
+        const prizes = ['tourney_win','tourney_payout'].flatMap(kind=>amounts.all(id,kind).map(x=>x.amount));
+        assert.equal(sum(prizes),100,'every prize-pool dollar collected is paid');
       } finally { db.close(); }
     } finally { await srv.stop(); rmSync(srv.dataDir,{recursive:true,force:true}); }
   });
