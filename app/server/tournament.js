@@ -168,6 +168,48 @@ export function nextFlightIndex(humansByIndex, seats, maxTables) {
   return null;
 }
 
+/**
+ * Pick the flight for the next human so a field spreads evenly.
+ *
+ * `field` is how many humans the flights must hold once this one sits. The
+ * lowest free indices are opened until there are as many flights as the field
+ * needs (`tableCount`), then the open flight with the fewest humans wins, the
+ * lowest index on ties. A whole field seated at the start is dealt out like
+ * cards (8 players: 4 + 4, never 6 + 2); a single late joiner lands at the
+ * shortest open flight. Returns null when the flight cap is reached.
+ */
+export function spreadFlightIndex(humansByIndex, field, seats, maxTables) {
+  if (seats <= 0) throw new Error('seats must be positive');
+  if (maxTables <= 0) throw new Error('maxTables must be positive');
+  const open = [...humansByIndex.keys()];
+  const needed = Math.min(maxTables, tableCount(field, seats));
+  const unopened = [];
+  for (let i = 1; i <= maxTables && open.length + unopened.length < needed; i += 1) {
+    if (!humansByIndex.has(i)) unopened.push(i);
+  }
+  const candidates = [
+    ...open.map((index) => [index, humansByIndex.get(index)]),
+    ...unopened.map((index) => [index, 0]),
+  ].filter(([, count]) => count < seats);
+  if (!candidates.length) return nextFlightIndex(humansByIndex, seats, maxTables);
+  return candidates.sort((a, b) => a[1] - b[1] || a[0] - b[0])[0][0];
+}
+
+/**
+ * The table to break so the field sits at as few tables as it needs.
+ *
+ * When the remaining players fit at one table fewer than are open, the
+ * shortest table goes (the later one on ties, so flight 1 survives): this is
+ * what forms the final table once `seatsPerTable` players are left. Returns
+ * the table id, or null when every open table is needed.
+ */
+export function tableToConsolidate(tables, seatsPerTable) {
+  if (tables.length < 2) return null;
+  const players = tables.reduce((sum, table) => sum + table.players.length, 0);
+  if (tableCount(players, seatsPerTable) >= tables.length) return null;
+  return tables.reduce((shortest, table) => (table.players.length <= shortest.players.length ? table : shortest)).id;
+}
+
 /** Table ids for a tournament's flights, oldest naming first for compatibility. */
 export function tournamentTableIds(tournamentId, maxTables = 12) {
   const ids = [`tourney-${tournamentId}`];

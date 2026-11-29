@@ -13,6 +13,8 @@ import {
   balanceAll,
   flightTableId,
   nextFlightIndex,
+  spreadFlightIndex,
+  tableToConsolidate,
   tablesToBreak,
   MIN_TABLE_SIZE,
   payoutFor,
@@ -242,8 +244,9 @@ export class TournamentRoom {
 
   /**
    * Seat the whole registered field at the scheduled start, online or not.
-   * Each registrant goes through the same flight allocation as `seat()`, but
-   * arrives away and sitting out: an elimination table still deals them in and
+   * The field is spread evenly over the flights it needs (8 players start
+   * 4 + 4, not 6 + 2); a late registrant joins the shortest open flight. Each
+   * registrant arrives away and sitting out: an elimination table still deals them in and
    * auto-folds or auto-checks for them until they open the table. No bots are
    * added; the sweep balances the real field across its flights.
    *
@@ -255,8 +258,9 @@ export class TournamentRoom {
     const seated = [];
     const failed = [];
     const touched = new Set();
+    const field = this.humanField(registrants || []);
     for (const registrant of registrants || []) {
-      const placed = this.allocate(registrant, stack);
+      const placed = this.allocate(registrant, stack, field);
       if (!placed.ok) {
         failed.push({ id: registrant.id, error: placed.response.error });
         continue;
@@ -280,6 +284,13 @@ export class TournamentRoom {
       this.ops.broadcast(tableId);
     }
     return { seated, failed };
+  }
+
+  /** Humans already seated plus the registrants who still need a seat. */
+  humanField(registrants) {
+    const seated = this.flights.reduce((sum, flight) => sum + (this.ops.table(flight.id)?.humans().length || 0), 0);
+    const newcomers = new Set(registrants.filter((r) => !this.tableOf(r.id)).map((r) => r.id));
+    return seated + newcomers.size;
   }
 
   /**
@@ -308,8 +319,10 @@ export class TournamentRoom {
   /**
    * Find (or open) the flight for one player and sit them there. An already
    * seated player gets their existing seat back with `reconnect: true`.
+   * With `field` (the humans the flights must hold) the player goes to the
+   * shortest of the flights that field needs; without it a flight fills first.
    */
-  allocate(player, stack) {
+  allocate(player, stack, field = null) {
     const refuse = (error) => ({ ok: false, response: { ok: false, error } });
     if (this.winner) return refuse('This tournament has finished');
     const seated = this.tableOf(player.id);
@@ -332,7 +345,9 @@ export class TournamentRoom {
       const table = this.ops.table(flight.id);
       humansByIndex.set(flight.index, table ? table.humans().length : 0);
     }
-    const index = nextFlightIndex(humansByIndex, this.seats, this.maxTables);
+    const index = field == null
+      ? nextFlightIndex(humansByIndex, this.seats, this.maxTables)
+      : spreadFlightIndex(humansByIndex, field, this.seats, this.maxTables);
     if (index == null) return refuse('This tournament is full');
     const table = this.ensureFlight(index);
     if (!table) return refuse('No table available');
@@ -506,17 +521,48 @@ export class TournamentRoom {
   /* ------------------------- balancing and breaks ------------------------- */
 
   /**
-   * Run one balance pass and break every short table that can be absorbed.
-   * Players in a running hand are never moved; the next sweep retries.
+   * Break the tables the field no longer needs, run one balance pass and break
+   * every short table that can be absorbed. Players in a running hand are never
+   * moved; the next sweep retries.
    */
   sweep() {
     if (this.winner) return { moves: [], broken: [] };
     this.pruneClosedFlights();
     this.checkWinner();
     if (this.winner) return { moves: [], broken: [] };
-    const moves = this.balance();
-    const broken = this.breakShortTables();
+    const consolidated = this.consolidateTables();
+    // A break still due waits for its table's hand: balancing now would only
+    // move players onto a table that is about to close.
+    const moves = this.consolidationTarget() ? [] : this.balance();
+    const broken = [...consolidated, ...this.breakShortTables()];
     return { moves, broken };
+  }
+
+  /**
+   * The flight to break because the players still in fit at one table fewer,
+   * or null. Busted seats waiting to be cleared do not count.
+   */
+  consolidationTarget() {
+    const alive = this.alivePlayers();
+    const field = this.flights.map((flight) => ({
+      id: flight.id,
+      players: alive.filter((p) => p.tableId === flight.id),
+    }));
+    return tableToConsolidate(field, this.seats);
+  }
+
+  /**
+   * Break the shortest flight, between hands, while the field fits at fewer
+   * tables, so the final table forms once `seats` players are left. A table
+   * in a running hand, or with a bust still to clear, is retried next sweep.
+   */
+  consolidateTables() {
+    const broken = [];
+    for (let id = this.consolidationTarget(); id; id = this.consolidationTarget()) {
+      if (this.ops.table(id)?.handInProgress() || !this.breakFlight(id)) break;
+      broken.push(id);
+    }
+    return broken;
   }
 
   /** Drop flights whose table was closed by something other than the room. */

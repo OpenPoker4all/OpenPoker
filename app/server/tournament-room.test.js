@@ -393,8 +393,9 @@ test('14 registrants with nobody online are all seated across three flights at t
   assert.deepEqual(failed, []);
   assert.equal(seated.length, 14);
   assert.deepEqual(calls.created, ['tourney-t1', 'tourney-t1-1', 'tourney-t1-2']);
-  assert.deepEqual(seated.map((s) => s.index), [1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 3, 3]);
-  assert.deepEqual([...tables.values()].map((t) => t.occupiedSeats().length), [6, 6, 2]);
+  // The field is dealt evenly across the flights it needs, never 6 + 6 + 2.
+  assert.deepEqual(seated.map((s) => s.index), [1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2]);
+  assert.deepEqual([...tables.values()].map((t) => t.occupiedSeats().length), [5, 5, 4]);
   for (const table of tables.values()) {
     for (const { player: p } of table.occupiedSeats()) {
       assert.equal(p.stack, 1500, `${p.id} gets the starting stack`);
@@ -418,6 +419,80 @@ test('seating the field twice keeps every existing seat', () => {
   assert.equal(flight.occupiedSeats().length, 4);
   assert.ok(!flight.seatOf('p3').player.away, 'a player already at the table is not marked away');
   assert.equal(room.seat(player(1), { stack: 1500 }).tableId, 'tourney-t1', '/play returns the existing seat');
+});
+
+test('eight registrants start on two flights of four, not six and two', () => {
+  const { room, tables } = harness();
+  const { seated } = room.seatRegistrants(field(8), { stack: 1500 });
+  assert.equal(seated.length, 8);
+  assert.deepEqual([...tables.values()].map((t) => t.occupiedSeats().length), [4, 4]);
+});
+
+test('late registrants after the start join the shortest open flight', () => {
+  const { room, tables } = harness();
+  room.seatRegistrants(field(9), { stack: 1500 });
+  assert.deepEqual([...tables.values()].map((t) => t.occupiedSeats().length), [5, 4]);
+  const late = room.seatRegistrants([player(10)], { stack: 1500 });
+  assert.equal(late.seated[0].index, 2);
+  assert.deepEqual([...tables.values()].map((t) => t.occupiedSeats().length), [5, 5]);
+});
+
+test('the final table forms as soon as the field fits at one table', () => {
+  const { room, tables, calls } = harness();
+  for (let i = 1; i <= 12; i += 1) room.seat(player(i), { stack: 1000 });
+  const flight1 = tables.get('tourney-t1');
+  const flight2 = tables.get('tourney-t1-1');
+  for (const id of ['p1', 'p2']) flight1.stand(id);
+  for (const id of ['p7', 'p8', 'p9', 'p10']) flight2.stand(id);
+  flight1.handNo = 1;
+  const away = flight2.seatOf('p11').player;
+  Object.assign(away, { away: true, sittingOut: true, timeBankCards: 2, stack: 1730 });
+  // 4 + 2 = 6 players: the short flight breaks into the final table.
+  const { broken } = room.sweep();
+  assert.deepEqual(broken, ['tourney-t1-1']);
+  assert.ok(calls.closed.includes('tourney-t1-1'));
+  assert.equal(room.flights.length, 1);
+  assert.equal(flight1.occupiedSeats().length, 6);
+  const moved = flight1.seatOf('p11').player;
+  assert.equal(moved.stack, 1730, 'the stack travels with the player');
+  assert.equal(moved.timeBankCards, 2, 'the Time Bank travels with the player');
+  assert.equal(moved.away, true, 'the away state travels with the player');
+  assert.equal(moved.sittingOut, true);
+  assert.equal(room.stats().playersLeft, 6);
+  assert.ok(calls.moves.some((m) => m.userId === 'p11' && m.reason === 'break' && m.tableId === 'tourney-t1'));
+});
+
+test('three flights consolidate into two once twelve players are left', () => {
+  const { room, tables } = harness();
+  for (let i = 1; i <= 18; i += 1) room.seat(player(i), { stack: 1000 });
+  // 4 + 4 + 4 = 12 players fit two tables of 6.
+  for (const [id, gone] of [['tourney-t1', [1, 2]], ['tourney-t1-1', [7, 8]], ['tourney-t1-2', [13, 14]]]) {
+    for (const n of gone) tables.get(id).stand(`p${n}`);
+  }
+  const { broken } = room.sweep();
+  assert.deepEqual(broken, ['tourney-t1-2']);
+  assert.deepEqual([...tables.values()].map((t) => t.occupiedSeats().length), [6, 6]);
+});
+
+test('a consolidation waits for the breaking table to finish its hand and nobody is balanced meanwhile', () => {
+  const { room, tables } = harness();
+  for (let i = 1; i <= 12; i += 1) room.seat(player(i), { stack: 1000 });
+  const flight1 = tables.get('tourney-t1');
+  const flight2 = tables.get('tourney-t1-1');
+  for (const id of ['p1', 'p2']) flight1.stand(id);
+  for (const id of ['p7', 'p8', 'p9', 'p10']) flight2.stand(id);
+  flight2.inHand = true;
+  for (const p of flight2.players) p.inHand = true;
+  const first = room.sweep();
+  assert.deepEqual(first, { moves: [], broken: [] });
+  assert.deepEqual([...tables.values()].map((t) => t.occupiedSeats().length), [4, 2]);
+  // Never at two tables at once: the mid-hand players stay where they are.
+  assert.equal(flight2.seatOf('p11').player.inHand, true);
+
+  flight2.inHand = false;
+  for (const p of flight2.players) p.inHand = false;
+  assert.deepEqual(room.sweep().broken, ['tourney-t1-1']);
+  assert.equal(flight1.occupiedSeats().length, 6);
 });
 
 /** A room wired to real PokerTables that deal immediately, for blind-out play. */
@@ -460,7 +535,10 @@ function liveHarness({ seats = 6, prizePool = 0, showdownDelay = 0, settleRoom =
 
 test('an absent player is dealt in, blinds down and is eliminated in the right place', () => {
   const { room, tables, busts } = liveHarness();
-  room.seatRegistrants(field(14), { stack: 1500 });
+  // Twelve start on two full flights; two late registrants open the third.
+  room.seatRegistrants(field(12), { stack: 1500 });
+  room.seatRegistrants([player(13)], { stack: 1500 });
+  room.seatRegistrants([player(14)], { stack: 1500 });
   const short = tables.get('tourney-t1-2');
   assert.deepEqual(short.occupiedSeats().map((s) => s.player.id), ['p13', 'p14']);
   assert.ok(short.handNo >= 1, 'the absent pair is dealt in at the start');

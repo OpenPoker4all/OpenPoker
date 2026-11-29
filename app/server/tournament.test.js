@@ -11,6 +11,8 @@ import {
   breakTables,
   nextTableIndex,
   nextFlightIndex,
+  spreadFlightIndex,
+  tableToConsolidate,
   tournamentTableIds,
   flightTableId,
   DANGG_PAYOUT_BANDS,
@@ -168,6 +170,43 @@ test('nextFlightIndex refuses to open more flights than the cap', () => {
   assert.equal(nextFlightIndex(new Map([[1, 6], [2, 6], [3, 6]]), 6, 3), null);
   assert.throws(() => nextFlightIndex(new Map(), 0, 3), /seats/);
   assert.throws(() => nextFlightIndex(new Map(), 6, 0), /maxTables/);
+});
+
+test('spreadFlightIndex opens the flights a field needs and fills the shortest', () => {
+  // 8 humans need two flights of 6: the second opens for the second player.
+  assert.equal(spreadFlightIndex(new Map(), 8, 6, 4), 1);
+  assert.equal(spreadFlightIndex(new Map([[1, 1]]), 8, 6, 4), 2);
+  assert.equal(spreadFlightIndex(new Map([[1, 1], [2, 1]]), 8, 6, 4), 1);
+  // A field that fits one flight stays on it.
+  assert.equal(spreadFlightIndex(new Map([[1, 3]]), 5, 6, 4), 1);
+  // A late joiner sits at the shortest open flight, lowest index on ties.
+  assert.equal(spreadFlightIndex(new Map([[1, 5], [2, 4]]), 10, 6, 4), 2);
+  assert.equal(spreadFlightIndex(new Map([[1, 4], [2, 4]]), 9, 6, 4), 1);
+  // Every open flight full: the lowest free index opens, a broken gap first.
+  assert.equal(spreadFlightIndex(new Map([[1, 6], [3, 6]]), 13, 6, 4), 2);
+  assert.equal(spreadFlightIndex(new Map([[1, 6], [2, 6]]), 13, 6, 2), null);
+});
+
+test('spreadFlightIndex deals a 14-player start out as 5 + 5 + 4', () => {
+  let counts = new Map();
+  for (let i = 0; i < 14; i += 1) {
+    const index = spreadFlightIndex(counts, 14, 6, 4);
+    counts = new Map([...counts, [index, (counts.get(index) || 0) + 1]]);
+  }
+  assert.deepEqual([...counts.entries()].sort((a, b) => a[0] - b[0]), [[1, 5], [2, 5], [3, 4]]);
+});
+
+test('tableToConsolidate breaks the shortest table once the field fits at one fewer', () => {
+  const tables = (...sizes) => sizes.map((n, i) => ({ id: `t${i + 1}`, players: field(n) }));
+  // 4 + 2 = 6 players fit one table of 6: the final table forms.
+  assert.equal(tableToConsolidate(tables(4, 2), 6), 't2');
+  assert.equal(tableToConsolidate(tables(3, 3), 6), 't2', 'ties break the later table, flight 1 stays');
+  assert.equal(tableToConsolidate(tables(4, 4, 4), 6), 't3');
+  assert.equal(tableToConsolidate(tables(5, 3, 4), 6), 't2');
+  // 7 players still need two tables; one table is never broken.
+  assert.equal(tableToConsolidate(tables(4, 3), 6), null);
+  assert.equal(tableToConsolidate(tables(5), 6), null);
+  assert.equal(tableToConsolidate([], 6), null);
 });
 
 test('balancing never moves a player the caller cannot move', () => {
