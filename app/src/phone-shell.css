@@ -365,7 +365,7 @@
    ========================================================================== */
 @media (max-width: 760px) {
   /* Desktop chrome must not survive on a phone. */
-  .quickmenu, .quick-menu, .lobby-side, .lobby-left { display: none !important; }
+  .quickmenu, .quick-menu, .quick-backdrop, .lobby-side, .lobby-left { display: none !important; }
 
   .pshell { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; background: #0b0b0c; width: 100%; }
   .pshell-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }

@@ -51,6 +51,14 @@ export function QuickMenu() {
     window.addEventListener('gg:quickmenu', onOpen);
     return () => window.removeEventListener('gg:quickmenu', onOpen);
   }, []);
+  // Navigating away or pressing Escape closes the menu, so its backdrop never outlives it.
+  useEffect(() => { setOpen(false); }, [route]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
   if (!open) return null;
   const go = (to: string) => { sound.play('click', { volume: .4 }); setOpen(false); navigate(to); };
   return (
