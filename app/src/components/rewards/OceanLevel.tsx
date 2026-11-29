@@ -1,5 +1,5 @@
 import React from 'react';
-import { OCEAN_TIERS, oceanRank, shortAmount } from '../../lib/oceanRank';
+import { OCEAN_TIERS, oceanRank, rankArt, shortAmount } from '../../lib/oceanRank';
 
 /** DanGG Rewards level (reference 048): fish hero, Play Money progress and the tier parchment. */
 export function OceanLevel({ played, gems, onAbout }: { played: number; gems: number; onAbout: () => void }) {
@@ -10,7 +10,7 @@ export function OceanLevel({ played, gems, onAbout }: { played: number; gems: nu
       <div className="ocean-hero">
         <div className="ocean-gems"><span className="ocean-gem" aria-hidden="true" />{gems.toLocaleString()}</div>
         <div className="ocean-bubble">Every journey<br />starts here</div>
-        <img className="ocean-fish" src={`/assets/ocean/Ocean_Rewards_Rank_${tier.rank}.png`} alt={tier.name} />
+        <img className="ocean-fish" src={rankArt(tier)} alt={tier.name} />
         <div className="ocean-hero-copy">
           <h2>{tier.name}</h2>
           <p>{total.toLocaleString()} Play Money bet in poker</p>
@@ -18,7 +18,7 @@ export function OceanLevel({ played, gems, onAbout }: { played: number; gems: nu
         <div className="ocean-progress" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${tier.name} progress`}>
           <div className="ocean-progress-fill" style={{ width: `${pct}%` }} />
           <span>{next ? `${total.toLocaleString()} / ${next.min.toLocaleString()} Play Money` : 'Top rank'}</span>
-          <img src="/assets/ocean/Ocean_Rewards_Rank_1.png" alt="" />
+          <img src={rankArt(next ?? tier)} alt="" />
         </div>
       </div>
 
@@ -39,7 +39,7 @@ export function OceanLevel({ played, gems, onAbout }: { played: number; gems: nu
           <span role="rowheader" />
           {OCEAN_TIERS.map((t) => (
             <span key={t.name} role="cell" className={t.name === tier.name ? 'on' : ''}>
-              <img src={`/assets/ocean/Ocean_Rewards_Rank_${t.rank}.png`} alt="" />
+              <img src={rankArt(t)} alt="" />
             </span>
           ))}
         </div>
