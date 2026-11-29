@@ -951,7 +951,7 @@ test('Malmuth-Harville assigns each rank conditionally and conserves odd chips',
   assert.deepEqual(icmSplit([3,1], [80,20]), [65,35]);
 });
 
-test('a deal excludes bots, rejects stale votes and releases the table on expiry or decline', () => {
+test('a deal excludes bots, rejects stale votes and releases the table on expiry or decline', (t) => {
   const {room} = harness({prizePool:1001});
   room.seatRegistrants(field(3), {stack:1000});
   const opponent = room.tableOf('p3').seatOf('p3').player;
@@ -965,12 +965,19 @@ test('a deal excludes bots, rejects stale votes and releases the table on expiry
   const oldId = room.deal.id;
   assert.ok(room.voteDeal('p2', oldId, false).ok);
   assert.equal(room.deal, null);
+  assert.equal(room.requestDeal('p3').ok, false, 'decline blocks a different proposer too');
+  const restored = harness().room;
+  restored.restore(room.snapshot());
+  assert.equal(restored.requestDeal('p1').ok,false);
+  const later = Date.now() + 60_001;
+  t.mock.method(Date,'now',() => later);
   assert.ok(room.requestDeal('p3').ok);
   assert.equal(room.voteDeal('p1', oldId, true).ok, false);
   room.deal.endsAt = Date.now() - 1;
   room.sweep();
   assert.equal(room.deal, null);
   assert.equal(room.tableOf('p1').roomPaused(), false);
+  assert.equal(room.requestDeal('p1').ok, false, 'expired votes also cool down');
 });
 
 test('two Flip stages bank every flight winner and pay every Go qualifier', () => {
@@ -1085,4 +1092,51 @@ test('the level does not advance during a break', () => {
   for (const minute of [55, 57, 59]) assert.equal(room.syncLevel(BREAK_ANCHOR + minute * MIN), 2, `minute ${minute}`);
   assert.equal(room.tournament.levelStartedAt, BREAK_ANCHOR + 55 * MIN);
   assert.equal(room.syncLevel(BREAK_ANCHOR + 70 * MIN), 3);
+});
+
+test('a late Flip entry cannot open a solo qualifying flight', () => {
+  const {room} = liveHarness({seats:2,mode:'FLIP'});
+  room.seatRegistrants(field(2), {stack:1500});
+  assert.ok(room.anyHandDealt());
+  assert.equal(room.seatRegistrants([field(3)[2]], {stack:1500}).failed.length,1);
+  assert.equal(room.flights.length,1);
+});
+
+test('Flip burns remain independent until the last decision', () => {
+  const {room} = liveHarness({seats:2,mode:'FLIP'});
+  room.seatRegistrants(field(2), {stack:1500});
+  const t = room.tableOf('p1');
+  const view = viewer => t.snapshotFor(viewer).players.find(p=>p.id==='p1').cards;
+  const dealt = view('p2');
+  assert.ok(t.burnFlipCard('p1',1).ok);
+  assert.deepEqual(view('p2'),dealt);
+  assert.deepEqual(view(null),dealt);
+  assert.equal(t.burnFlipCard('p1',0).ok,false);
+  assert.ok(t.burnFlipCard('p2',0).ok);
+  assert.deepEqual(view('p2'),[dealt[0],dealt[2]]);
+});
+
+test('Flip elimination settles only humans who missed every qualifying round', () => {
+  const {room,tables} = liveHarness({seats:2,mode:'FLIP',settleRoom:true});
+  const forfeits = [];
+  room.ops.forfeitFlipLoser = id => forfeits.push(id);
+  room.seatRegistrants(field(4), {stack:1500});
+  let now = Date.now();
+  for(let i=0;i<30000 && !room.goPlaces;i++) {
+    now += 1000;
+    for(const table of [...tables.values()]) table.tick(now);
+    room.sweep();
+  }
+  assert.equal(room.goPlaces,2);
+  assert.deepEqual(forfeits.sort(), field(4).map(p=>p.id).filter(id=>!room.flipBank.some(p=>p.id===id)).sort());
+});
+
+test('the title reserve cannot reduce a guaranteed min-cash', () => {
+  const {room} = harness();
+  room.seatRegistrants(field(2), {stack:1});
+  room.tableOf('p1').seatOf('p1').player.stack=99;
+  room.payouts = () => [{amount:1000},{amount:500}];
+  assert.ok(room.requestDeal('p1').ok);
+  assert.equal(room.deal.reserve,75);
+  assert.deepEqual(room.deal.shares.map(p=>p.amount),[921,504]);
 });

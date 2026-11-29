@@ -9,6 +9,7 @@ test('a socket deal survives restart and replay does not credit either wallet tw
   const {dataDir} = server;
   const id = 'icm-final', tableId = 'tourney-' + id;
   const db = new DatabaseSync(join(dataDir,'ggpoker.db'));
+  db.exec("PRAGMA busy_timeout=5000");
   const players = [];
   async function joinTable(player) {
     const sock = server.socket(player.token);
@@ -38,8 +39,14 @@ test('a socket deal survives restart and replay does not credit either wallet tw
       socket.send({type:'action',tableId,action:'fold',handNo:first.state.handNo,turnNo:first.state.turnNo});
       await socket.next(m=>m.state?.canDeal);
     }
+    // Exercise the owner checkpoint policy without funding a Cash Chip wallet.
+    db.prepare('UPDATE tournaments SET chip_economy=1 WHERE id=?').run(id);
     socket.send({type:'deal_request',tableId});
     const {state} = await socket.next(m=>m.state?.icmDeal?.status==='voting');
+    const checkpoint = JSON.parse(db.prepare('SELECT state FROM tourney_state WHERE tournament_id=?').get(id).state);
+    assert.equal(checkpoint.deal.status,'voting');
+    assert.equal(checkpoint.chipRevision,0);
+    db.prepare('UPDATE tournaments SET chip_economy=0 WHERE id=?').run(id);
     const vote = {type:'deal_vote',tableId,id:state.icmDeal.id,accept:true};
     socket.send(vote);
     await socket.next(m=>m.state?.icmDeal?.accepted);

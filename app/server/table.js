@@ -302,7 +302,7 @@ export class PokerTable {
     seat.player = null;
     this.emit({ type: 'stand', seat: seat.index });
     if (wasLive && this.flipBurn && this.activePlayers().length >= 2) {
-      if (this.activePlayers().every(s => s.player.cards.length === 2)) this.finishFlipBurn();
+      if (this.activePlayers().every(s => s.player.flipBurnIndex != null)) this.finishFlipBurn();
       return { ok: true, stack: p.stack };
     }
     if (wasLive && this.runRound && this.leaveRunRound(p.id)) return { ok: true, stack: p.stack };
@@ -802,6 +802,7 @@ export class PokerTable {
     if (this.flip) {
       this.flipBurn = { endsAt: Date.now() + 8000 };
       for (const {player:p} of postOrder) if (p?.inHand) {
+        p.flipBurnIndex = null;
         this.commit(p, p.stack);
         p.allIn = p.reveal = true;
       }
@@ -1407,16 +1408,16 @@ export class PokerTable {
   burnFlipCard(id, index) {
     const p = this.seatOf(id)?.player;
     if (!this.flipBurn || Date.now() >= this.flipBurn.endsAt || !p?.inHand ||
-        p.cards.length !== 3 || !Number.isInteger(index) || index < 0 || index > 2)
+        p.flipBurnIndex != null || p.cards.length !== 3 || !Number.isInteger(index) || index < 0 || index > 2)
       return { ok:false, error:'No card to burn' };
-    p.cards.splice(index,1);
-    if (this.activePlayers().every(s => s.player.cards.length === 2)) this.finishFlipBurn();
+    p.flipBurnIndex = index;
+    if (this.activePlayers().every(s => s.player.flipBurnIndex != null)) this.finishFlipBurn();
     return { ok:true };
   }
 
   finishFlipBurn() {
     this.flipBurn = null;
-    for (const {player:p} of this.activePlayers()) if (p.cards.length === 3) p.cards.pop();
+    for (const {player:p} of this.activePlayers()) if (p.cards.length === 3) p.cards.splice(p.flipBurnIndex ?? 2,1);
     this.runBoards(2);
   }
 
@@ -2275,7 +2276,7 @@ export class PokerTable {
       straddle: this.straddle,
       straddleAsk: this.straddleAskFor(viewerId),
       quickFold: this.rush && viewerId != null ? this.quickFoldState(viewerId) : null,
-      flipBurn: this.flipBurn && this.seatOf(viewerId)?.player.cards.length === 3 ? this.flipBurn : null,
+      flipBurn: this.flipBurn && this.seatOf(viewerId)?.player.flipBurnIndex == null && this.seatOf(viewerId)?.player.cards.length === 3 ? this.flipBurn : null,
       flipStage: this.tournament?.mode === 'FLIP' ? (this.flip ? 'Flip' : 'Go') : null,
       runAsk: this.runAskFor(viewerId),
       runRoundEndsAt: this.runRound?.endsAt ?? null,

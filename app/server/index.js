@@ -1576,8 +1576,11 @@ function makeTournamentRoom(t) {
         if (table) broadcastState(table);
       },
       checkpoint: () => {
-        const saved = saveRoomSnapshot(room, {liveTables:LIVE_TABLES, db});
+        const saved = ROOM_OWNER.saveSnapshot(room);
         if (!saved.ok) throw new Error('Cannot checkpoint tournament: ' + saved.reason);
+      },
+      forfeitFlipLoser: (id) => {
+        if (!t.chip_economy) forfeitTournamentEntry(id, t.id, t.name + ' — out in Flip');
       },
       creditDeal: ({id,amount,reference}) => {
         if (t.chip_economy) organizerChipEvents.award({ organizerId:t.owner_id, tournamentId:t.id, userId:id, amount, payoutId:`deal:${room.deal.id}:${id}` });

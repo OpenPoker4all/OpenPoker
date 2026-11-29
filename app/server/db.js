@@ -762,11 +762,12 @@ export function refundTournamentEntries(t, memo = `Cancelled ${t.name}`) {
       UNION SELECT user_id, entry_id FROM tourney_award_entries WHERE tournament_id=? AND entry_id IS NOT NULL`).all(t.id, t.id);
     const receiptOf = db.prepare(`SELECT amount FROM transactions WHERE user_id=? AND tournament_id=? AND reference=?
       AND kind='tourney_buyin' AND currency='USD' AND amount<0`);
-    const settled = db.prepare(`SELECT 1 FROM transactions WHERE user_id=? AND (reference=? OR (reference=? AND amount>0))`);
+    const settled = db.prepare(`SELECT 1 FROM transactions WHERE user_id=? AND (reference=? OR (amount>0 AND
+      (reference=? OR (session_id=? AND kind='tourney_payout' AND reference LIKE 'deal:%'))))`);
     let refunded = 0;
     for (const { user_id: userId, entry_id: entryId } of entries) {
       const receipt = receiptOf.get(userId, t.id, 'entry:' + entryId);
-      if (!receipt || settled.get(userId, 'withdraw:' + entryId, 'prize:' + entryId)) continue;
+      if (!receipt || settled.get(userId, 'withdraw:' + entryId, 'prize:' + entryId, entryId)) continue;
       const res = recordWalletEntry(userId, 'tourney_refund', -receipt.amount, memo, 'USD', {
         sessionId: entryId, tournamentId: t.id, reference: 'withdraw:' + entryId, onDuplicate: 'skip',
       });
