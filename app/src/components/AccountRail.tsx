@@ -30,7 +30,7 @@ export function AccountRail() {
       <button className="rail-btn tone-green" onClick={() => navigate('/missions')}><span className="ico">📋</span>Missions</button>
       <button className="rail-btn tone-gold" onClick={() => navigate('/leaderboard')}><span className="ico">🏆</span>Leaders</button>
       <div style={{ flex: 1 }} />
-      <button className="rail-btn gold tone-gold" onClick={() => navigate('/rewards')}><span className="ico">⭐</span>DanGG Pass</button>
+      <button className="rail-btn gold tone-gold" onClick={() => navigate('/dangg-pass')}><span className="ico">⭐</span>DanGG Pass</button>
     </div>
   );
 }

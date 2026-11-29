@@ -10,6 +10,7 @@ export type User = {
   tickets: number;
   gems: number;
   xp: number;
+  pm_played?: number;
   vip_level: number;
   vip_points: number;
   elo?: number;
