@@ -370,9 +370,12 @@ body.electron .app-window::before { display: none; }
 .quick-profile { display: flex; align-items: center; gap: 12px; padding: 8px 0 16px; border-bottom: 1px solid rgba(216,177,95,.14); }
 .quick-profile b { display: block; color: #f4efe2; font-size: 16px; }
 .quick-profile span { display: block; color: #8f9a92; font-size: 11px; margin-top: 3px; }
-.quick-balances { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin: 14px 0; }
+.quick-balances { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin: 14px 0; }
+.quick-balances span { display: block; margin-top: 3px; color: #829087; font-size: 9.5px; line-height: 1.25; }
+.quick-balances .qb-chips b { color: #f2c45c; }
+.quick-balances .qb-diamonds b { color: #9fdcff; }
 .quick-balances > div { padding: 8px 10px; border: 1px solid rgba(216,177,95,.14); border-radius: 8px; background: rgba(255,255,255,.03); }
-.quick-balances small { display: block; color: #829087; font-size: 9px; letter-spacing: 1.2px; }
+.quick-balances small { display: block; color: #829087; font-size: 9px; letter-spacing: .6px; text-transform: uppercase; white-space: nowrap; }
 .quick-balances b { display: block; color: #f1dcae; font-size: 14px; margin-top: 3px; font-variant-numeric: tabular-nums; }
 .quick-cashier { width: 100%; height: 42px; border-radius: 8px; background: linear-gradient(180deg, #d8b15f, #9c7422); color: #1a1204; font-weight: 800; letter-spacing: .5px; }
 .quick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin: 12px 0; }
