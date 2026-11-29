@@ -301,6 +301,10 @@ export class PokerTable {
     }
     seat.player = null;
     this.emit({ type: 'stand', seat: seat.index });
+    if (wasLive && this.flipBurn && this.activePlayers().length >= 2) {
+      if (this.activePlayers().every(s => s.player.flipBurnIndex != null)) this.finishFlipBurn();
+      return { ok: true, stack: p.stack };
+    }
     if (wasLive && this.runRound && this.leaveRunRound(p.id)) return { ok: true, stack: p.stack };
     if (this.straddleRound) {
       this.straddleRound.asked.delete(p.id);
@@ -344,7 +348,7 @@ export class PokerTable {
   /* ------------------------------ hand flow ------------------------------ */
 
   maybeStart() {
-    if (this.holdStart) return;
+    if (this.holdStart || (this.canClearBusts && this.nextHandAt)) return;
     if (this.street !== 'idle' && this.street !== 'ended') return;
     if (this.nextHandAt && Date.now() < this.nextHandAt) return;
     this.prepareDeal();
@@ -578,10 +582,21 @@ export class PokerTable {
   }
 
   startHand(now = Date.now()) {
+    if (this.roomPaused?.()) return;
     if (this.tournament) {
       const { breakEndsAt } = breakState(this.tournament, now);
-      if (breakEndsAt) { this.nextHandAt = breakEndsAt; return; }
-      syncBlindClock(this.tournament, now);
+      const level = syncBlindClock(this.tournament, now);
+      if (breakEndsAt) {
+        const t = this.tournament;
+        if (t.addon_chips && level > t.rebuy_until_level && !t.addonBreakUntil) {
+          t.addonBreakUntil = breakEndsAt;
+          this.hooks.onAddonBreak?.(this);
+        }
+        if (t.addon_chips && now < t.addonBreakUntil)
+          this.emit({ type: 'addon_offer', until: t.addonBreakUntil, chips: t.addon_chips, price: t.addon_fee });
+        this.nextHandAt = breakEndsAt;
+        return;
+      }
       this.applyTournamentLevel();
     }
     if (this.financialError) return;
@@ -609,7 +624,10 @@ export class PokerTable {
     }
     if (this.spinStarted()) this.applySpinBlinds();
 
+    if (this.canDealRound && !this.canDealRound()) { this.waitingForRound = true; return; }
+    this.waitingForRound = false;
     this.handNo++;
+    // Freeze Mystery eligibility at the deal, across every flight in the event.
     this.bountyPots = [];
     this.bountyAwards = new Map();
     this.handReturns = new Map();
@@ -657,7 +675,8 @@ export class PokerTable {
     }
 
     let inHand = this.seats.filter((s) => s.player && s.player.inHand);
-    // move button
+    // A voided tournament hand replays from the same button rotation.
+    this.handStartButton = this.button;
     let idx = this.button;
     for (let i = 0; i < this.seats.length; i++) {
       idx = (idx + 1) % this.seats.length;
@@ -786,7 +805,7 @@ export class PokerTable {
     const { postOrder, sbSeat, bbSeat, straddleSeat } = this.pendingDeal;
     this.pendingDeal = null;
     // deal
-    for (let round = 0; round < this.holeCount; round++) {
+    for (let round = 0; round < (this.flip ? 3 : this.holeCount); round++) {
       for (const s of postOrder) {
         if (s.player && s.player.inHand) s.player.cards.push(this.deck.pop());
       }
@@ -794,10 +813,16 @@ export class PokerTable {
 
     this.emit({ type: 'hand_start', handNo: this.handNo, button: this.button, sbSeat: sbSeat.index, bbSeat: bbSeat.index });
 
-    if (this.flip && this.handNo === 1) {
-      for (const s of postOrder) if (s.player && s.player.inHand) s.player.allIn = true;
+    if (this.flip) {
+      this.flipBurn = { endsAt: Date.now() + 8000 };
+      for (const {player:p} of postOrder) if (p?.inHand) {
+        p.flipBurnIndex = null;
+        this.commit(p, p.stack);
+        p.allIn = p.reveal = true;
+      }
+      this.street = 'showdown';
       this.setActor(null);
-      this.runout();
+      this.emit({ type: 'flip_burn' });
       return;
     }
 
@@ -1394,6 +1419,22 @@ export class PokerTable {
     return excess;
   }
 
+  burnFlipCard(id, index) {
+    const p = this.seatOf(id)?.player;
+    if (!this.flipBurn || Date.now() >= this.flipBurn.endsAt || !p?.inHand ||
+        p.flipBurnIndex != null || p.cards.length !== 3 || !Number.isInteger(index) || index < 0 || index > 2)
+      return { ok:false, error:'No card to burn' };
+    p.flipBurnIndex = index;
+    if (this.activePlayers().every(s => s.player.flipBurnIndex != null)) this.finishFlipBurn();
+    return { ok:true };
+  }
+
+  finishFlipBurn() {
+    this.flipBurn = null;
+    for (const {player:p} of this.activePlayers()) if (p.cards.length === 3) p.cards.splice(p.flipBurnIndex ?? 2,1);
+    this.runBoards(2);
+  }
+
   runout() {
     this.collectBets();
     this.street = 'showdown';
@@ -1659,6 +1700,7 @@ export class PokerTable {
   }
 
   finishByFold(winnerSeat) {
+    this.flipBurn = null;
     this.runRound = null; // a pending run-it choice dies with the hand: it must never settle again
     if (!this.handInProgress()) return;
     this.collectBets();
@@ -1893,9 +1935,9 @@ export class PokerTable {
    * Returns true when a window was opened (and nextHandAt pushed out by it).
    */
   openRebuyWindow(now = Date.now()) {
-    if (this.tournament || this.spin) return false;
+    if ((this.tournament && !this.tournament.rebuy_max) || this.spin) return false;
     // Chips already pending for the next deal count as the reload.
-    const busted = this.humans().filter((p) => p.stack <= 0 && !p.rebuyPrompted && !(p.pendingTopUp > 0));
+    const busted = this.humans().filter((p) => p.stack <= 0 && !p.rebuyPrompted && !(p.pendingTopUp > 0) && (!this.tournament || this.hooks.mayRebuy?.(this,p)));
     if (!busted.length) return false;
     const until = now + REBUY_WINDOW_MS;
     this.rebuyHoldUntil = until;
@@ -1950,6 +1992,10 @@ export class PokerTable {
 
   tick(now = Date.now()) {
     if (this.financialError) return;
+    if (this.flipBurn) {
+      if (now >= this.flipBurn.endsAt) this.finishFlipBurn();
+      return;
+    }
     this.expireReservations(now);
     if (this.runRound && now >= this.runRound.endsAt) this.closeRunRound();
     if (this.tournament) {
@@ -1960,6 +2006,7 @@ export class PokerTable {
     }
     if (this.street === 'ended' || this.street === 'idle') {
       if (this.nextHandAt && now >= this.nextHandAt) {
+        if (this.canClearBusts && this.occupiedSeats().some(s => s.player.stack <= 0) && !this.canClearBusts()) return;
         // Give a fresh bust a reload window before the next deal.
         if (this.openRebuyWindow(now)) return;
         // Settle all knockouts before changing the field; failed payouts retry the same draw.
@@ -2021,7 +2068,7 @@ export class PokerTable {
         if (this.readySeats().length >= 2) this.startHand(now);
         else if (this.tournament && alive.length === 1 && this.handNo > 0) this.awardTournamentWinner();
         else if (this.spin && alive.length === 1 && this.handNo > 0) this.awardSpinWinner();
-      }
+      } else if (this.waitingForRound && !this.nextHandAt) this.maybeStart();
       return;
     }
     if (this.straddleRound) {
@@ -2063,6 +2110,15 @@ export class PokerTable {
     if (!award) {
       const winners = pot.winners.filter(w => w.id !== busted.id && w.invested - (this.bbAnte?.id === w.id ? this.bbAnte.amount : 0) >= this.wager(busted));
       if (!winners.length) throw new Error('Bounty has no covering pot winner');
+      if (this.tournament.settleBounty) {
+        const shares = this.tournament.settleBounty(busted.id, winners,
+          (this.mystery && this.tournament.mysteryPhase?.(busted.id)) || {});
+        for (const share of shares || []) this.emit({ type:'bounty', seat, ...share, bustedNick:busted.nick,
+          mystery:this.mystery, chipEconomy:!!this.cfg.chip_economy });
+        return;
+      }
+      // Only honor fixed/tier payouts for already-started organizer escrow contracts.
+      if (!this.tournament.legacyBounties) return;
       const amounts = this.mystery ? mysteryBountyAmounts(this.bounty) : [this.bounty];
       const amount = this.mystery ? amounts[this.mysteryTier(amounts.length)] : this.bounty;
       award = { bustedId: busted.id, bustedNick: busted.nick, amount, mystery: this.mystery,
@@ -2200,6 +2256,7 @@ export class PokerTable {
           id: p.id,
           nick: p.nick,
           avatar: p.avatar,
+          ...(this.tournament?.mode === 'BOUNTY' && this.tournament.bountyOf ? {bounty:this.tournament.bountyOf(p.id)} : {}),
           stack: p.stack,
           bet: p.bet,
           totalBet: p.totalBet,
@@ -2244,6 +2301,8 @@ export class PokerTable {
       straddle: this.straddle,
       straddleAsk: this.straddleAskFor(viewerId),
       quickFold: this.rush && viewerId != null ? this.quickFoldState(viewerId) : null,
+      flipBurn: this.flipBurn && this.seatOf(viewerId)?.player.flipBurnIndex == null && this.seatOf(viewerId)?.player.cards.length === 3 ? this.flipBurn : null,
+      flipStage: this.tournament?.mode === 'FLIP' ? (this.flip ? 'Flip' : 'Go') : null,
       runAsk: this.runAskFor(viewerId),
       runRoundEndsAt: this.runRound?.endsAt ?? null,
       runItOffered: this.offersRunIt(),
@@ -2263,6 +2322,7 @@ export class PokerTable {
         managed: !!this.tournament.managed,
         tableIndex: Number(this.cfg.flightIndex) || 1,
         tables: Number(this.cfg.flightCount) || 1,
+        handForHand: !!this.tournament.handForHand,
         playersLeft: this.tournament.playersLeft ?? null,
         payouts: this.tournamentPayouts(),
       } : null,

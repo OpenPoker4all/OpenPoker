@@ -100,11 +100,34 @@ test('all flights stop dealing during a scheduled break and resume on the paused
   assert.ok(tournamentLevelBlinds(d, 21).bb > tournamentLevelBlinds(d, 20).bb);
 });
 
+test('the first scheduled break after rebuys is the add-on window for both flights', () => {
+  const start = Date.now() - 55 * 60000;
+  const d = descriptor({ breakAnchor: start, break_every_min: 60, break_len_min: 5, levelStartedAt: start,
+    blindEvery: 11, rebuy_until_level: 5, addon_chips: 100 });
+  for (const table of [tournamentTable(d), tournamentTable(d)]) {
+    table.startHand(start + 55 * 60000);
+    assert.equal(d.addonBreakUntil, start + 60 * 60000);
+    assert.equal(table.nextHandAt, d.addonBreakUntil);
+  }
+});
+
 test('covering the BB live wager suffices to win the bounty even if the BB paid the table ante', () => {
-  const table = tournamentTable(descriptor({ bounty: 80, mode: 'BOUNTY' }));
+  // Funded events settle through settleBounty; the fixed-award path is the legacy escrow contract.
+  const table = tournamentTable(descriptor({ bounty: 80, mode: 'BOUNTY', legacyBounties: true }));
   table.bbAnte = { id: 2, amount: 70 };
   table.bountyPots = [{ eligible: [1, 2], winners: [{ id: 1, nick: 'A', invested: 100 }] }];
   table.bountyAwards = new Map();
   table.payBounty({ id: 2, nick: 'B', totalBet: 170 }, 1);
   assert.equal(table.bountyAwards.get(2).shares[0].amount, 80);
+});
+
+test('a funded bounty passes the BB who covered the live wager to settleBounty', () => {
+  const settled = [];
+  const settleBounty = (bustedId, winners) => { settled.push({ bustedId, winners: winners.map(w => w.id) }); return []; };
+  const table = tournamentTable(descriptor({ bounty: 80, mode: 'BOUNTY', settleBounty }));
+  table.bbAnte = { id: 2, amount: 70 };
+  table.bountyPots = [{ eligible: [1, 2], winners: [{ id: 1, nick: 'A', invested: 100 }] }];
+  table.bountyAwards = new Map();
+  table.payBounty({ id: 2, nick: 'B', totalBet: 170 }, 1);
+  assert.deepEqual(settled, [{ bustedId: 2, winners: [1] }]);
 });

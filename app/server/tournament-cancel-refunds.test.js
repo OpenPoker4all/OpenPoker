@@ -30,5 +30,11 @@ test('a mid-event cancel refunds unspent entries once and never an entry that ca
     assert.equal(db.prepare('SELECT entrants FROM tournaments WHERE id=?').get(t.id).entrants, 0);
     assert.equal(db.prepare('SELECT COUNT(*) n FROM tourney_regs WHERE tournament_id=?').get(t.id).n, 0);
     assert.equal(db.prepare('SELECT COUNT(*) n FROM tourney_award_entries WHERE tournament_id=? AND entry_id IS NOT NULL').get(t.id).n, 0);
+    registerTournamentEntry(seated.id, t, 'second-run');
+    recordTournamentPrize(seated.id, t.id, 'tourney_payout', 90, 'ICM deal', 'deal:test:vote:' + seated.id);
+    assert.equal(refundTournamentEntries(t), 0, 'the deal credit settles this entry');
+    assert.equal(balance(seated), seated.balance - 200 + 90);
+    registerTournamentEntry(seated.id, t, 'third-run');
+    assert.equal(refundTournamentEntries(t), 1, 'the old deal does not settle a new entry');
   } finally { db.close(); rmSync(dir, { recursive: true, force: true }); }
 });
