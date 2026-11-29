@@ -12,8 +12,7 @@ export type LobbyTheme = 'standard' | 'bounty' | 'mystery' | 'satellite' | 'flip
 export type InfoRow = { label: string; value: string; explain?: Explainer };
 export type Explainer = { title: string; body: string };
 
-/** Mystery bounty multipliers, as table.js draws them. */
-export const MYSTERY_TIERS = [0.1, 0.25, 0.5, 1, 2, 5, 10];
+const startingBounty = (t: any) => t.bounty || Math.floor(t.buyin / 2);
 /** Ladder names as tournament-lobby.js picks them from the level length. */
 const ladderName = (minutes: number) => (minutes <= 3 ? 'Hyper' : minutes <= 6 ? 'Turbo' : 'Regular');
 
@@ -63,11 +62,11 @@ export function explainers(t: any, d: TournamentDetail | null): Record<string, E
   return {
     bounty: {
       title: 'Bounty',
-      body: `Every player carries a fixed ${financial(t, t.bounty || 0)} bounty. Knock a player out and the bounty is paid to your balance straight away, on top of any prize.`,
+      body: `Each player starts with a ${financial(t, startingBounty(t))} bounty from their buy-in. Knock someone out to collect half their bounty and add the rest to yours. The champion collects their own bounty.`,
     },
     mystery: {
       title: 'Mystery Bounty',
-      body: `Each knockout pays a random bounty of ${MYSTERY_TIERS.map((x) => `${x}×`).join(', ')} the ${financial(t, t.bounty || 0)} base — up to ${financial(t, (t.bounty || 0) * 10)}. It is paid to your balance as soon as the player is out.`,
+      body: `After registration closes and the field reaches the money, each knockout draws one of the remaining envelopes. The champion collects any unopened envelopes.`,
     },
     flip: {
       title: 'Quick Flip',
@@ -103,8 +102,8 @@ export function infoRows(t: any, d: TournamentDetail | null): InfoRow[] {
     { label: 'Buy-in', value: t.buyin === 0 && t.fee === 0 ? 'Freeroll' : `${financial(t, t.buyin)} + ${financial(t, t.fee)}` },
     { label: 'Starting Stack', value: `${Number(t.starting_stack).toLocaleString()} tournament chips${depth ? ` (${depth} BB)` : ''}` },
   ];
-  if (t.mode === 'BOUNTY') rows.push({ label: 'Bounty', value: financial(t, t.bounty || 0), explain: ex.bounty });
-  if (t.mode === 'MYSTERY') rows.push({ label: 'Mystery Bounty', value: `up to ${financial(t, (t.bounty || 0) * 10)}`, explain: ex.mystery });
+  if (t.mode === 'BOUNTY') rows.push({ label: 'Starting bounty', value: financial(t, startingBounty(t)), explain: ex.bounty });
+  if (t.mode === 'MYSTERY') rows.push({ label: 'Mystery envelopes', value: d?.envelopesRemaining ? `${d.envelopesRemaining} left · largest ${financial(t, d.highestRemaining ?? 0)}` : t.status === 'completed' ? 'None remaining' : 'Set after registration closes', explain: ex.mystery });
   if (t.mode === 'SATELLITE') rows.push({ label: 'Prize', value: `${t.ticket || 'Seat'} ticket`, explain: ex.satellite });
   if (t.mode === 'FLIP') rows.push({ label: 'First Hand', value: 'Everyone all-in', explain: ex.flip });
   rows.push({ label: 'Starting Time', value: timeOf(t.start_at) });

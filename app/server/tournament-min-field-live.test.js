@@ -162,3 +162,13 @@ test('a late registrant the room cannot seat is told the event is full and keeps
   const live = (await srv.get('/api/admin/tournaments/live', { token: admin })).data.tournaments.items.find((r) => r.id === 'cap-late');
   assert.equal(live.prizePool, 0, 'the refunded late buy-in is not left in the prize pool');
 });
+
+test('admin event config accepts only 6, 8 or 9 seats per flight and persists edits', async () => {
+  const id = 'configured-table-size';
+  const save = table_size => srv.post('/api/admin/tournaments', { token: admin, body: { id, table_size, start_at: new Date(Date.now() + H).toISOString() } });
+  assert.equal((await save(7)).status, 400);
+  for (const size of [6, 8, 9]) {
+    assert.equal((await save(size)).status, 200);
+    assert.equal(withDb(db => db.prepare('SELECT table_size FROM tournaments WHERE id=?').get(id)).table_size, size);
+  }
+});

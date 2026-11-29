@@ -25,7 +25,7 @@ export function blindStructure(t) {
 }
 
 /** When late registration closes, and the blind level running at that moment. */
-export function lateRegistration(t, now = Date.now()) {
+export function lateRegistration(t, now = Date.now(), full = Boolean(t.max_players && t.entrants >= t.max_players)) {
   const startAt = Date.parse(t.start_at);
   const lateMinutes = Math.max(0, Number(t.late_reg) || 0);
   const endsAt = Number.isFinite(startAt) ? startAt + lateMinutes * MINUTE : null;
@@ -33,7 +33,8 @@ export function lateRegistration(t, now = Date.now()) {
     minutes: lateMinutes,
     endsAt,
     closesAtLevel: endsAt == null ? null : Math.min(MAX_TOURNAMENT_LEVEL, levelsElapsed(breakSchedule(t), startAt, endsAt, levelMinutes(t) * MINUTE) + 1),
-    open: endsAt != null && now <= endsAt && ['registering', 'running'].includes(t.status),
+    full,
+    open: !t.itm_closed && !full && endsAt != null && now <= endsAt && ['registering', 'running'].includes(t.status),
   };
 }
 
@@ -78,13 +79,13 @@ function liveTables(room) {
 }
 
 /**
- * @param {{ t: object, room: object|null, registrants: {id:number,nick:string,country?:string}[], now?: number, countryOf?: (id:number)=>string }} input
+ * @param {{ t: object, room: object|null, full?: boolean, registrants: {id:number,nick:string,country?:string}[], now?: number, countryOf?: (id:number)=>string }} input
  */
-export function tournamentLobby({ t, room, registrants = [], now = Date.now(), countryOf = () => '' }) {
+export function tournamentLobby({ t, room, full, registrants = [], now = Date.now(), countryOf = () => '' }) {
   const starting = Number(t.starting_stack) || 0;
   const structure = blindStructure(t);
   const breaks = breakState(breakSchedule(t), Math.max(now, Date.parse(t.start_at)));
-  const lateReg = lateRegistration(t, now);
+  const lateReg = lateRegistration(t, now, full);
   if (room && t.status === 'running') {
     const players = livePlayers(room, countryOf);
     return { structure, breaks, lateReg, clock: blindClock(room, t), players, stacks: stackStats(players.map((p) => p.stack), starting), tables: liveTables(room) };

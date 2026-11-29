@@ -114,12 +114,12 @@ function ActionButton({ t, d, registered, busy, onRegister, onUnregister, onPlay
     );
   }
   const open = d ? d.lateReg.open : t.status === 'registering';
-  const full = Number(t.entrants) >= Number(t.max_players);
+  const full = d ? d.lateReg.full : Number(t.entrants) >= Number(t.max_players);
   return (
     <div className="tl-actions">
       {t.status === 'running' && <button type="button" className="tl-btn ghost" disabled={busy} onClick={() => onWatch()}>Watch</button>}
       <button type="button" className="tl-btn reg" disabled={busy || !open || full} onClick={onRegister}>
-        {!open ? 'Reg. Closed' : full ? 'Full' : `Register · ${t.buyin + t.fee ? (t.chip_economy ? cashChips(t.buyin + t.fee) : money(t.buyin + t.fee)) : 'Free'}`}
+        {full ? 'Full' : !open ? 'Reg. Closed' : `Register · ${t.buyin + t.fee ? (t.chip_economy ? cashChips(t.buyin + t.fee) : money(t.buyin + t.fee)) : 'Free'}`}
       </button>
     </div>
   );
