@@ -3,19 +3,19 @@
 // row and its TournamentRoom so the lobby shows exactly what the tables play.
 import { MAX_TOURNAMENT_LEVEL, tournamentLevelBlinds } from './tournament-blinds.js';
 
-/** Tables never move faster than this, whatever the row says (see tournamentDescriptor). */
-const MIN_LEVEL_MINUTES = 5;
-const DEFAULT_LEVEL_MINUTES = 10;
-const MINUTE = 60_000;
+import { breakSchedule, breakState, levelDeadline, levelsElapsed } from './tournament-clock.js';
 
+const MINUTE = 60_000;
 export function levelMinutes(t) {
-  return Math.max(MIN_LEVEL_MINUTES, Number(t.blind_speed) || DEFAULT_LEVEL_MINUTES);
+  return Math.max(1, Number(t.blind_speed) || 10);
 }
 
-/** Base blinds as the flight tables set them: the big blind is 1/50 of the starting stack. */
 export function baseBlinds(t) {
-  const sb = Math.max(20, Math.round(Number(t.starting_stack || 10000) / 100));
-  return { baseSb: sb, baseBb: sb * 2, baseAnte: 0 };
+  const minutes = levelMinutes(t);
+  const structure = minutes <= 3 ? 'Hyper' : minutes <= 6 ? 'Turbo' : 'Regular';
+  const depth = structure === 'Hyper' || String(t.id).startsWith('showcase-') ? 50 : structure === 'Turbo' ? 75 : 100;
+  const sb = Math.max(1, Math.round(Number(t.starting_stack || 10000) / (2 * depth)));
+  return { baseSb: sb, baseBb: sb * 2, anteMode: 'big-blind', structure };
 }
 
 export function blindStructure(t) {
@@ -32,7 +32,7 @@ export function lateRegistration(t, now = Date.now()) {
   return {
     minutes: lateMinutes,
     endsAt,
-    closesAtLevel: Math.min(MAX_TOURNAMENT_LEVEL, Math.floor(lateMinutes / levelMinutes(t)) + 1),
+    closesAtLevel: endsAt == null ? null : Math.min(MAX_TOURNAMENT_LEVEL, levelsElapsed(breakSchedule(t), startAt, endsAt, levelMinutes(t) * MINUTE) + 1),
     open: endsAt != null && now <= endsAt && ['registering', 'running'].includes(t.status),
   };
 }
@@ -43,13 +43,13 @@ function blindClock(room, t) {
   const d = room.tournament || {};
   const level = Math.max(1, Math.min(MAX_TOURNAMENT_LEVEL, Number(d.level) || 1));
   const base = d.baseBb ? d : baseBlinds(t);
-  const minutes = Math.max(MIN_LEVEL_MINUTES, Number(d.blindEvery) || levelMinutes(t));
+  const minutes = Math.max(1, Number(d.blindEvery) || levelMinutes(t));
   const startedAt = Number(d.levelStartedAt) || null;
   return {
     level,
     ...tournamentLevelBlinds(base, level),
     next: level < MAX_TOURNAMENT_LEVEL ? { level: level + 1, ...tournamentLevelBlinds(base, level + 1) } : null,
-    levelEndsAt: startedAt ? startedAt + minutes * MINUTE : null,
+    levelEndsAt: startedAt ? levelDeadline(d, startedAt, minutes * MINUTE) : null,
     minutes,
   };
 }
@@ -83,16 +83,17 @@ function liveTables(room) {
 export function tournamentLobby({ t, room, registrants = [], now = Date.now(), countryOf = () => '' }) {
   const starting = Number(t.starting_stack) || 0;
   const structure = blindStructure(t);
+  const breaks = breakState(breakSchedule(t), Math.max(now, Date.parse(t.start_at)));
   const lateReg = lateRegistration(t, now);
   if (room && t.status === 'running') {
     const players = livePlayers(room, countryOf);
-    return { structure, lateReg, clock: blindClock(room, t), players, stacks: stackStats(players.map((p) => p.stack), starting), tables: liveTables(room) };
+    return { structure, breaks, lateReg, clock: blindClock(room, t), players, stacks: stackStats(players.map((p) => p.stack), starting), tables: liveTables(room) };
   }
   if (t.status === 'registering') {
     const players = registrants.map((r, i) => ({ rank: i + 1, id: r.id, nick: r.nick, stack: starting, table: null, isBot: !!r.isBot, country: cleanCountry(r.country) }));
-    return { structure, lateReg, clock: null, players, stacks: stackStats([starting], starting), tables: [] };
+    return { structure, breaks, lateReg, clock: null, players, stacks: stackStats([starting], starting), tables: [] };
   }
-  return { structure, lateReg, clock: null, players: [], stacks: null, tables: [] };
+  return { structure, breaks, lateReg, clock: null, players: [], stacks: null, tables: [] };
 }
 
 const FORMAT_GAME = { NLH: 'holdem', PLO: 'omaha', 'Short Deck': 'shortdeck' };

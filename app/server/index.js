@@ -68,7 +68,8 @@ import { buildHealthSummary, buildPlatformReport } from './admin-platform.js';
 import { advanceRoomLevel } from './tournament-controls.js';
 import { TournamentRoomOwner } from './tournament-room-owner.js';
 import { deleteRoomSnapshot, loadRoomSnapshot, saveRoomSnapshot } from './tournament-state.js';
-import { tournamentGame, tournamentLobby } from './tournament-lobby.js';
+import { breakSchedule } from './tournament-clock.js';
+import { baseBlinds, levelMinutes, tournamentGame, tournamentLobby } from './tournament-lobby.js';
 import { SHOWCASE_FORMATS, SHOWCASE_RULES, isShowcaseId, planShowcase, showcaseRegistrants } from './showcase-tournaments.js';
 import { canTopUpWithBots, houseEventAction, isHouseEvent, nextDailyStart } from './tournament-recurrence.js';
 
@@ -1477,6 +1478,14 @@ function bountyRegistrationClosed(t,room) {
     || Date.now() > Date.parse(t.start_at) + Number(t.late_reg || 0) * 60000;
 }
 
+function saveBreakSettings(id, body) {
+  for (const field of ['break_every_min', 'break_len_min']) {
+    if (Number.isSafeInteger(body[field]) && body[field] >= 0 && body[field] <= 1440) {
+      db.prepare(`UPDATE tournaments SET ${field}=? WHERE id=?`).run(body[field], id);
+    }
+  }
+}
+
 /**
  * A satellite seat's value: the entry cost (buy-in + fee) of the target event
  * named in `t.ticket` (by id or name, the next one to register first), or 0
@@ -1500,12 +1509,11 @@ function tournamentDescriptor(t) {
   const existing = t.chip_economy && bountyMode(t)
     ? db.prepare('SELECT contract FROM organizer_chip_event_states WHERE tournament_id=?').get(t.id) : null;
   const legacy = existing && !JSON.parse(existing.contract).fundedBounties;
-  const bb = Math.max(20, Math.round(Number(t.starting_stack || 10000) / 100));
   return {
     prizePool: tournamentPrizePool(t),
     entrants: Number(t.entrants) || 0,
     level: 1,
-    blindEvery: Math.max(5, Number(t.blind_speed) || 10),
+    blindEvery: levelMinutes(t),
     mode: t.mode || 'STANDARD',
     legacyBounties: !!legacy,
     bounty: legacy ? JSON.parse(existing.contract).bounty : bountyPart(t),
@@ -1513,11 +1521,14 @@ function tournamentDescriptor(t) {
       bountyOf: id => bounties.head(t,id),
       mysteryPhase: () => {
         const room = TOURNAMENT_ROOMS.get(t.id);
-        return room ? {
-          // The first table can deal while the remaining paid entrants are being seated.
-          left: Math.max(room.playersRemaining(), realRegistrants(t.id)), places: room.payouts().length,
-          closed: bountyRegistrationClosed(t, room),
-        } : { closed: false };
+        if (!room) return { closed: false };
+        const closed = bountyRegistrationClosed(t, room);
+        // While entrants are still being seated, the registrant count bounds the field. Once
+        // registration closes, the seated field is authoritative: a bust settles before it is
+        // recorded, so the busted player still counts and left<=places means they finished paid.
+        const left = closed ? room.playersRemaining()
+          : Math.max(room.playersRemaining(), realRegistrants(t.id));
+        return { left, places: room.payouts().length, closed };
       },
       settleBounty: (victim, winners, phase) => bounties.knockout(t, victim, winners, phase,
         (id, amount, source) => payFundedBounty(t, id, amount, source)),
@@ -1525,8 +1536,8 @@ function tournamentDescriptor(t) {
     ticket: t.ticket || '',
     ticketValue: satelliteTicketValue(t),
     name: t.name,
-    baseSb: bb,
-    baseBb: bb * 2,
+    ...baseBlinds(t),
+    ...breakSchedule(t),
     levelStartedAt: Date.now(),
     playersLeft: null,
     managed: true,
@@ -1534,14 +1545,13 @@ function tournamentDescriptor(t) {
 }
 
 function tournamentTableConfig(t, tournament, index, seats) {
-  const bb = Math.max(20, Math.round(Number(t.starting_stack || 10000) / 100));
   return {
     id: flightTableId(t.id, index),
     name: t.name,
     game: tournamentGame(t),
     category: 'Tournament',
-    sb: bb,
-    bb: bb * 2,
+    sb: tournament.baseSb,
+    bb: tournament.baseBb,
     ante: 0,
     min_buyin: t.starting_stack,
     max_buyin: t.starting_stack,
@@ -2497,6 +2507,7 @@ const server = http.createServer(async (req, res) => {
       db.prepare(`INSERT INTO tournaments (id,name,game,buyin,fee,gtd,start_at,status,max_players,entrants,starting_stack,blind_speed,late_reg,format,mode,bounty,ticket,enabled,owner_id,private)
         VALUES (?,?,?,?,?,0,?, 'registering', ?, 0, ?, ?, ?, ?, ?, ?, ?, 1, ?, 1)`)
         .run(id, name, game, buyin, fee, start, maxPlayers, startingStack, blindSpeed, lateReg, format, mode, Math.max(0, Number(b.bounty) || 0), String(b.ticket || '').slice(0, 80), u.id);
+      saveBreakSettings(id, b);
       if (!playMoney && chipEconomyEnabled) db.prepare('UPDATE tournaments SET chip_economy=1 WHERE id=?').run(id);
         if (playMoney) db.prepare('UPDATE tournaments SET play_money=1 WHERE id=?').run(id);
         db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(u.login, 'host_tournament', id);
@@ -3883,6 +3894,7 @@ const server = http.createServer(async (req, res) => {
           Number(b.max_players) || 1000, Number(b.entrants) || 0, Number(b.starting_stack) || 10000,
           Number(b.blind_speed) || 8, Number(b.late_reg ?? 90) || 0, b.format || 'NLH', b.mode || 'STANDARD',
           Number(b.bounty) || 0, b.ticket || '', b.enabled === false ? 0 : 1);
+      saveBreakSettings(id, b);
       // An edit keeps the live entrant count and a running event's status (only the
       // entry ledger moves those); reopening a finished event counts only its real
       // registrations, never the old run's field. Disabling a registering event cancels it: refund its entries.

@@ -15,6 +15,7 @@ import { mysteryBountyAmounts, payoutFor, payoutTable, ticketFor } from './tourn
 import { organizerSpinOutcome } from './organizer-spin-prizes.js';
 import { SPIN_SEATS, SPIN_TICKET_TOTAL, isSpinStake, spinBlindLevel, spinOutcome } from './spin.js';
 import { ACTION_SECONDS, isRushGame, parseActionSeconds } from './validate.js';
+import { breakState, syncBlindClock, levelDeadline } from './tournament-clock.js';
 import { clampTournamentLevel, tournamentLevelBlinds } from './tournament-blinds.js';
 
 const BOT_NAMES = [
@@ -576,7 +577,13 @@ export class PokerTable {
     return payoutTable(field, this.tournament.prizePool, { mode, ticket, ticketValue });
   }
 
-  startHand() {
+  startHand(now = Date.now()) {
+    if (this.tournament) {
+      const { breakEndsAt } = breakState(this.tournament, now);
+      if (breakEndsAt) { this.nextHandAt = breakEndsAt; return; }
+      syncBlindClock(this.tournament, now);
+      this.applyTournamentLevel();
+    }
     if (this.financialError) return;
     if (this.hooks.canStartHand && !this.hooks.canStartHand(this)) return;
     this.prepareDeal();
@@ -687,7 +694,8 @@ export class PokerTable {
 
     // Antes are dead money: straight into the pot, not part of the live bet to call (native
     // posts the ante and resets bets before the blinds). totalBet keeps them for side pots.
-    if (this.ante > 0) {
+    this.bbAnte = null;
+    if (this.ante > 0 && this.tournament?.anteMode !== 'big-blind') {
       for (const s of inHand) {
         const amt = this.commit(s.player, this.ante);
         s.player.bet -= amt;
@@ -698,6 +706,14 @@ export class PokerTable {
     // Chips a short-stacked blind could not post. Preflop pot-limit sizing counts them as if
     // the full blinds were in (TDA 2026 rule 56); the pot that is paid out never does.
     this.blindShortfall = this.postBlind(sbSeat, this.sb, 'SB') + this.postBlind(bbSeat, this.bb, 'BB');
+    if (this.ante && this.tournament?.anteMode === 'big-blind') {
+      const p = bbSeat.player;
+      const amount = this.commit(p, this.ante);
+      p.bet -= amount;
+      this.pot += amount;
+      this.bbAnte = { id: p.id, amount };
+      if (!p.stack) p.allIn = true;
+    }
     this.sbSeat = sbSeat ? sbSeat.index : -1;
     this.markMissedBlinds(this.bbSeat, bbSeat ? bbSeat.index : -1);
     this.bbSeat = bbSeat ? bbSeat.index : -1;
@@ -1316,6 +1332,18 @@ export class PokerTable {
     }
   }
 
+  // A BB ante belongs to the whole table, even when the poster is all-in.
+  // Keep it in totalBet for hand history but outside matched betting layers.
+  wager(p) {
+    return p.totalBet - (this.bbAnte?.id === p.id ? this.bbAnte.amount : 0);
+  }
+
+  handPots(contributions) {
+    const result = buildPots(contributions);
+    if (this.bbAnte?.amount && result.pots.length) result.pots[0].amount += this.bbAnte.amount;
+    return result;
+  }
+
   /**
    * Pots for settlement from every contribution this hand, including departed seats.
    * A layer only one live player paid into is credited straight back to them; a departed
@@ -1324,10 +1352,10 @@ export class PokerTable {
   settlementPots() {
     const live = this.seats.filter((s) => s.player && s.player.totalBet > 0).map((s) => s.player);
     const contributions = [
-      ...live.map((p) => ({ key: p.id, amount: p.totalBet, folded: !!p.folded })),
-      ...this.ghosts.filter((g) => g.totalBet > 0).map((g) => ({ key: g, amount: g.totalBet, folded: true })),
+      ...live.map((p) => ({ key: p.id, amount: this.wager(p), folded: !!p.folded })),
+      ...this.ghosts.filter((g) => g.totalBet > 0).map((g) => ({ key: g, amount: this.wager(g), folded: true })),
     ];
-    const { pots, returns } = buildPots(contributions);
+    const { pots, returns } = this.handPots(contributions);
     this.handReturns = new Map();
     // Dead money rule: chips a player folded are never returned, whether the folder is still
     // seated (a Rush quick fold) or has left; their unmatched layer joins the top pot. Only a
@@ -1377,10 +1405,10 @@ export class PokerTable {
     for (const s of alive) s.player.reveal = true;
     const contributions = [
       ...this.seats.filter((s) => s.player?.inHand && s.player.totalBet > 0)
-        .map((s) => ({ key: s.player.id, amount: s.player.totalBet, folded: !!s.player.folded })),
-      ...this.ghosts.filter((g) => g.totalBet > 0).map((g) => ({ key: g, amount: g.totalBet, folded: true })),
+        .map((s) => ({ key: s.player.id, amount: this.wager(s.player), folded: !!s.player.folded })),
+      ...this.ghosts.filter((g) => g.totalBet > 0).map((g) => ({ key: g, amount: this.wager(g), folded: true })),
     ];
-    const pots = buildPots(contributions).pots;
+    const pots = this.handPots(contributions).pots;
     const equity = allInEquity(alive.map((s) => ({ id: s.player.id, seat: s.index, cards: s.player.cards })), this.board, {
       shortDeck: this.shortDeck, omaha: this.omaha, pots,
     });
@@ -1753,10 +1781,12 @@ export class PokerTable {
   /** Main and side pot piles collected so far this hand (public: amounts only). */
   livePots() {
     if (!['preflop', 'flop', 'turn', 'river', 'showdown'].includes(this.street)) return [];
-    return collectedPots([
-      ...this.seats.filter((s) => s.player?.inHand).map((s) => ({ key: s.player.id, totalBet: s.player.totalBet, bet: s.player.bet, folded: s.player.folded })),
-      ...this.ghosts.map((g) => ({ key: g, totalBet: g.totalBet, bet: g.bet, folded: true })),
+    const pots = collectedPots([
+      ...this.seats.filter((s) => s.player?.inHand).map((s) => ({ key: s.player.id, totalBet: this.wager(s.player), bet: s.player.bet, folded: s.player.folded })),
+      ...this.ghosts.map((g) => ({ key: g, totalBet: this.wager(g), bet: g.bet, folded: true })),
     ]);
+    if (this.bbAnte?.amount) pots[0] = (pots[0] || 0) + this.bbAnte.amount;
+    return pots;
   }
 
   /** Cash Hold'em/Omaha only: native excludes AoF and featured tables (HandHistory.getBadBeatJackpotSummaryVo). */
@@ -1907,17 +1937,13 @@ export class PokerTable {
     this.appliedLevel = level;
     this.setTournamentBlinds(level);
     this.levelStartedAt = Number(this.tournament.levelStartedAt) || this.levelStartedAt;
-    const nextBlindAt = this.levelStartedAt + Number(this.tournament.blindEvery || 0) * 60000;
+    const nextBlindAt = levelDeadline(this.tournament, this.levelStartedAt, Number(this.tournament.blindEvery || 0) * 60000);
     this.emit({ type: 'blinds_up', sb: this.sb, bb: this.bb, ante: this.ante, level, nextBlindAt });
   }
 
   /** Blinds and ante for a tournament level; the bomb-pot ante rule never applies to events. */
   setTournamentBlinds(level) {
-    const { sb, bb, ante } = tournamentLevelBlinds({
-      baseSb: Number(this.tournament.baseSb) || this.sb,
-      baseBb: Number(this.tournament.baseBb) || this.bb,
-      baseAnte: this.tournament.baseAnte,
-    }, level);
+    const { sb, bb, ante } = tournamentLevelBlinds(this.tournament, level);
     this.sb = sb;
     this.bb = bb;
     this.ante = ante;
@@ -1931,13 +1957,7 @@ export class PokerTable {
     if (this.tournament) {
       // Flights share one level clock; the first table to tick advances it and
       // each flight applies it between hands.
-      const interval = Number(this.tournament.blindEvery) * 60000;
-      const startedAt = Number(this.tournament.levelStartedAt) || this.levelStartedAt;
-      if (interval > 0 && now - startedAt >= interval) {
-        const levels = Math.floor((now - startedAt) / interval);
-        this.tournament.level = clampTournamentLevel((Number(this.tournament.level) || 1) + levels);
-        this.tournament.levelStartedAt = startedAt + levels * interval;
-      }
+      syncBlindClock(this.tournament, now);
       if (this.street === 'ended' || this.street === 'idle') this.applyTournamentLevel();
     }
     if (this.street === 'ended' || this.street === 'idle') {
@@ -2000,7 +2020,7 @@ export class PokerTable {
         this.prepareDeal();
         const alive = this.occupiedSeats().filter((s) => s.player && s.player.stack > 0);
         this.releaseWaitersIfShort();
-        if (this.readySeats().length >= 2) this.startHand();
+        if (this.readySeats().length >= 2) this.startHand(now);
         else if (this.tournament && alive.length === 1 && this.handNo > 0) this.awardTournamentWinner();
         else if (this.spin && alive.length === 1 && this.handNo > 0) this.awardSpinWinner();
       }
@@ -2043,7 +2063,7 @@ export class PokerTable {
     if (!pot) return;
     let award = this.bountyAwards.get(busted.id);
     if (!award) {
-      const winners = pot.winners.filter(w => w.id !== busted.id && w.invested >= busted.totalBet);
+      const winners = pot.winners.filter(w => w.id !== busted.id && w.invested - (this.bbAnte?.id === w.id ? this.bbAnte.amount : 0) >= this.wager(busted));
       if (!winners.length) throw new Error('Bounty has no covering pot winner');
       if (this.tournament.settleBounty) {
         const shares = this.tournament.settleBounty(busted.id, winners,
@@ -2249,7 +2269,9 @@ export class PokerTable {
         bounty: this.tournament.bounty || 0,
         ticket: this.tournament.ticket || '',
         winner: this.tournament.winner || null,
-        nextBlindAt: this.levelStartedAt ? this.levelStartedAt + Number(this.tournament.blindEvery || 10) * 60000 : null,
+        nextBlindAt: this.levelStartedAt ? levelDeadline(this.tournament, this.tournament.levelStartedAt, Number(this.tournament.blindEvery || 10) * 60000) : null,
+        ...breakState(this.tournament, Date.now()),
+        anteMode: this.tournament.anteMode,
         managed: !!this.tournament.managed,
         tableIndex: Number(this.cfg.flightIndex) || 1,
         tables: Number(this.cfg.flightCount) || 1,
