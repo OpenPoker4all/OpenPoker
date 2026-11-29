@@ -68,6 +68,7 @@ import { advanceRoomLevel } from './tournament-controls.js';
 import { TournamentRoomOwner } from './tournament-room-owner.js';
 import { deleteRoomSnapshot, loadRoomSnapshot, saveRoomSnapshot } from './tournament-state.js';
 import { tournamentGame, tournamentLobby } from './tournament-lobby.js';
+import { SHOWCASE_RULES, isShowcaseId, planShowcase, showcaseRegistrants } from './showcase-tournaments.js';
 
 import { createAdminTransactionsRoute } from './admin-transactions.js';
 import { createAdminUsersListRoute } from './admin-users-list.js';
@@ -248,6 +249,8 @@ function appVersionInfo() {
 
 // How long a seat is held for a player whose connection dropped before they are cashed out.
 const DISCONNECT_GRACE_MS = Number(process.env.GGPOKER_DISCONNECT_GRACE_MS || 60_000);
+// Always-on bot demo tournaments (see showcase-tournaments.js); production turns them on.
+const SHOWCASE_ENABLED = process.env.GGPOKER_SHOWCASE_TOURNAMENTS === '1';
 const TOURNAMENT_SCHEDULER_MS = Math.max(50, Number(process.env.GGPOKER_TOURNEY_SCHEDULER_MS || 15_000));
 // Seat-offer hold for wait-listed players (DanGG design: 30 s). Tests shorten it.
 const WAITLIST_HOLD_MS = Number(process.env.GGPOKER_WAITLIST_HOLD_MS || waitlist.HOLD_MS);
@@ -1115,7 +1118,7 @@ function getLiveTable(id) {
           if (!table.tournament) {
             if (canCloseIdleTable(table)) closeLiveTable(id, 'Table idle close');
           }
-          else if (!table.humans().length) clearTable(id);
+          else if (!table.humans().length && !keepsShowcaseFlight(table)) clearTable(id);
         }
       } else {
         entry.emptySince = null;
@@ -1622,6 +1625,70 @@ function startTournament(t) {
   for (const seat of seated) notifyTournamentStarted(t, seat.id, seat.tableId, seat.index);
   for (const miss of failed) console.error('tournament start seat', t.id, miss.id, miss.error);
   return true;
+}
+
+/** A demo event's bot-only flight stays open while the event is still being played. */
+function keepsShowcaseFlight(table) {
+  const id = table.cfg.tournamentId;
+  return SHOWCASE_ENABLED && isShowcaseId(id) && !TOURNAMENT_ROOMS.get(id)?.winner;
+}
+
+/** Start a demo event: seat any registered humans, then fill the flights with bots. */
+function startShowcaseTournament(t) {
+  const started = startTournament(t);
+  const current = db.prepare('SELECT * FROM tournaments WHERE id=?').get(t.id);
+  if (!started && current?.status !== 'running') return false;
+  const room = ensureTournamentRoom(current);
+  if (!room.alivePlayers().some((p) => p.isBot)) room.seedBots(SHOWCASE_RULES.bots);
+  scheduleTournamentRoomSave(room);
+  return true;
+}
+
+function showcaseHasHumans(id) {
+  if (db.prepare('SELECT 1 FROM tourney_regs WHERE tournament_id=? LIMIT 1').get(id)) return true;
+  return !!TOURNAMENT_ROOMS.get(id)?.alivePlayers().some((p) => !p.isBot);
+}
+
+/** Retire a bot-only demo event beyond the running cap. */
+function retireShowcaseTournament(id) {
+  disposeTournamentRoom(id, { force: true });
+  db.prepare("UPDATE tournaments SET status='completed' WHERE id=? AND status='running'").run(id);
+  deleteTournamentRoomState(id);
+}
+
+/**
+ * Keep one registering, one late-registration and one running bot event per game.
+ * Runs on the tournament scheduler tick; each step is isolated so one bad event
+ * cannot stop the others.
+ */
+function keepShowcaseTournaments(now = Date.now()) {
+  const rows = db.prepare("SELECT * FROM tournaments WHERE id LIKE 'showcase-%' AND status IN ('registering','running')").all();
+  const seqs = new Map();
+  for (const { id } of db.prepare("SELECT id FROM tournaments WHERE id LIKE 'showcase-%'").all()) {
+    const m = /^showcase-([a-z]+)-(\d+)$/.exec(id);
+    if (m) seqs.set(m[1], Math.max(seqs.get(m[1]) || 0, Number(m[2])));
+  }
+  const nextSeq = (fmt) => { const n = (seqs.get(fmt.key) || 0) + 1; seqs.set(fmt.key, n); return n; };
+  const plan = planShowcase(rows, now, { nextSeq, hasHumans: showcaseHasHumans });
+  const step = (label, fn) => { try { fn(); } catch (err) { console.error('showcase', label, err); } };
+  for (const id of plan.start) step(`start ${id}`, () => startShowcaseTournament(rows.find((t) => t.id === id)));
+  const insert = db.prepare(`INSERT INTO tournaments (id,name,game,buyin,fee,gtd,start_at,status,max_players,entrants,starting_stack,blind_speed,late_reg,format,mode)
+    VALUES (@id,@name,@game,@buyin,@fee,@gtd,@start_at,@status,@max_players,@entrants,@starting_stack,@blind_speed,@late_reg,@format,@mode)`);
+  for (const { row, startNow } of plan.create) {
+    step(`create ${row.id}`, () => {
+      insert.run(row);
+      if (startNow) startShowcaseTournament(db.prepare('SELECT * FROM tournaments WHERE id=?').get(row.id));
+    });
+  }
+  for (const id of plan.retire) step(`retire ${id}`, () => retireShowcaseTournament(id));
+  // A running demo event whose bots were lost (a restart without a snapshot) is reseeded.
+  for (const t of rows) {
+    if (t.status !== 'running' || plan.retire.includes(t.id)) continue;
+    step(`reseed ${t.id}`, () => {
+      const room = ensureTournamentRoom(t);
+      if (!room.winner && !room.alivePlayers().length) room.seedBots(SHOWCASE_RULES.bots);
+    });
+  }
 }
 
 /** Tell a registrant where their flight is (SSE; the client shows a "Go to table" toast). */
@@ -2145,8 +2212,8 @@ const server = http.createServer(async (req, res) => {
       const room = t.status === 'running' ? TOURNAMENT_ROOMS.get(id) : null;
       const payouts = room ? room.payouts() : payoutTable(t.entrants, tournamentPrizePool(t), { mode: t.mode, ticket: t.ticket });
       const registrants = t.status === 'registering'
-        ? db.prepare(`SELECT u.id, u.nick, u.country FROM tourney_regs r JOIN users u ON u.id = r.user_id
-            WHERE r.tournament_id = ? ORDER BY r.created_at, r.rowid LIMIT ?`).all(id, LOBBY_PLAYER_LIMIT)
+        ? [...db.prepare(`SELECT u.id, u.nick, u.country FROM tourney_regs r JOIN users u ON u.id = r.user_id
+            WHERE r.tournament_id = ? ORDER BY r.created_at, r.rowid LIMIT ?`).all(id, LOBBY_PLAYER_LIMIT), ...showcaseRegistrants(t)]
         : [];
       const countryOf = db.prepare('SELECT country FROM users WHERE id = ?');
       const lobby = tournamentLobby({ t, room, registrants, countryOf: (uid) => countryOf.get(uid)?.country || '' });
@@ -4027,8 +4094,10 @@ setInterval(flushRushQueue, 900).unref();
 // open their room, so every flight shares one blind clock from that moment.
 setInterval(() => {
   try {
+    if (SHOWCASE_ENABLED) keepShowcaseTournaments();
     const rows = db.prepare("SELECT * FROM tournaments WHERE status = 'registering' AND enabled = 1").all();
     for (const t of rows) {
+      if (SHOWCASE_ENABLED && isShowcaseId(t.id)) continue; // the showcase keeper starts these with bots
       const start = Date.parse(t.start_at);
       if (Number.isFinite(start) && start <= Date.now() && Number(t.entrants) >= 2) startTournament(t);
     }

@@ -704,3 +704,25 @@ test('JSON snapshots retain bots across restart without treating human nicknames
     assert.equal(flight.seatOf('bot-tourney-t1-1-123').player.stack,700);
   }
 });
+
+test('seedBots opens and fills flights for a bot-only demo event', () => {
+  const { room, tables } = harness({ seats: 6, maxTables: 4 });
+  const ops = room.ops;
+  const createTable = ops.createTable;
+  ops.createTable = (args) => { const table = createTable(args); table.autofill = true; return table; };
+  assert.equal(room.seedBots(12), 12);
+  assert.equal(room.flights.length, 2);
+  assert.equal(room.alivePlayers().length, 12);
+  assert.ok([...tables.values()].every((t) => t.players.every((p) => p.isBot)));
+  // A human joining a full bot flight takes a bot's seat instead of opening a third table.
+  const res = room.seat(player(1), { stack: 1000 });
+  assert.equal(res.ok, true);
+  assert.equal(room.flights.length, 2);
+  assert.equal(room.stats().humansLeft, 1);
+});
+
+test('seedBots does nothing once the event has a winner', () => {
+  const { room } = harness();
+  room.winner = { id: 'p1' };
+  assert.equal(room.seedBots(12), 0);
+});

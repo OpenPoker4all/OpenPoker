@@ -1,0 +1,92 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  SHOWCASE_FORMATS, SHOWCASE_RULES, isShowcaseId, planShowcase, showcasePhase, showcaseRegistrants, showcaseRow,
+} from './showcase-tournaments.js';
+
+const NOW = Date.parse('2026-11-29T12:00:00Z');
+const MIN = 60_000;
+const counter = () => { let n = 0; return () => ++n; };
+const nlh = SHOWCASE_FORMATS[0];
+
+test('an empty lobby gets one registering, one late-reg and one running event per game', () => {
+  const plan = planShowcase([], NOW, { nextSeq: counter() });
+  assert.equal(plan.create.length, SHOWCASE_FORMATS.length * 3);
+  for (const fmt of SHOWCASE_FORMATS) {
+    const mine = plan.create.filter((c) => c.row.format === fmt.format);
+    const phases = mine.map((c) => (c.startNow ? (c.row.late_reg ? 'late' : 'running') : 'registering'));
+    assert.deepEqual(phases.sort(), ['late', 'registering', 'running']);
+    for (const c of mine) assert.equal(c.row.game, fmt.game);
+  }
+  assert.deepEqual(plan.start, []);
+  assert.deepEqual(plan.retire, []);
+});
+
+test('rows created for each phase read as that phase in the lobby once started', () => {
+  const reg = showcaseRow(nlh, 'registering', NOW, 1);
+  assert.equal(showcasePhase(reg, NOW), 'registering');
+  assert.equal(Date.parse(reg.start_at), NOW + SHOWCASE_RULES.registerLeadMinutes * MIN);
+  const late = { ...showcaseRow(nlh, 'late', NOW, 2), status: 'running' };
+  assert.equal(showcasePhase(late, NOW + MIN), 'late');
+  const running = { ...showcaseRow(nlh, 'running', NOW, 3), status: 'running' };
+  assert.equal(showcasePhase(running, NOW), 'running');
+  assert.equal(reg.buyin + reg.fee, 0, 'demo events are freerolls');
+  assert.ok(isShowcaseId(reg.id) && reg.id.startsWith('showcase-nlh-'));
+});
+
+test('a complete set needs no new events', () => {
+  const rows = SHOWCASE_FORMATS.flatMap((fmt, i) => [
+    showcaseRow(fmt, 'registering', NOW, i * 10 + 1),
+    { ...showcaseRow(fmt, 'late', NOW - 5 * MIN, i * 10 + 2), status: 'running' },
+    { ...showcaseRow(fmt, 'running', NOW - 20 * MIN, i * 10 + 3), status: 'running' },
+  ]);
+  assert.deepEqual(planShowcase(rows, NOW, { nextSeq: counter() }), { create: [], start: [], retire: [] });
+});
+
+test('a due registering event starts and becomes the late-reg event; a new registering one replaces it', () => {
+  const due = showcaseRow(nlh, 'registering', NOW - 31 * MIN, 1); // start time just passed
+  const others = SHOWCASE_FORMATS.slice(1).flatMap((fmt, i) => [
+    showcaseRow(fmt, 'registering', NOW, i * 10 + 11),
+    { ...showcaseRow(fmt, 'late', NOW, i * 10 + 12), status: 'running' },
+    { ...showcaseRow(fmt, 'running', NOW, i * 10 + 13), status: 'running' },
+  ]);
+  const running = { ...showcaseRow(nlh, 'running', NOW - 40 * MIN, 2), status: 'running' };
+  const plan = planShowcase([due, running, ...others], NOW, { nextSeq: () => 99 });
+  assert.deepEqual(plan.start, [due.id]);
+  assert.equal(plan.create.length, 1);
+  assert.equal(plan.create[0].startNow, false);
+  assert.equal(plan.create[0].row.format, 'NLH');
+});
+
+test('when late registration closes the event counts as running, and a new late-reg event opens', () => {
+  const closed = { ...showcaseRow(nlh, 'late', NOW - 31 * MIN, 1), status: 'running' };
+  const reg = showcaseRow(nlh, 'registering', NOW, 2);
+  const plan = planShowcase([closed, reg], NOW, { nextSeq: counter() });
+  const nlhCreates = plan.create.filter((c) => c.row.format === 'NLH');
+  assert.equal(nlhCreates.length, 1);
+  assert.equal(nlhCreates[0].startNow, true);
+  assert.equal(nlhCreates[0].row.late_reg, SHOWCASE_RULES.lateRegMinutes);
+});
+
+test('running demo events beyond the cap are retired oldest first, never one with a human', () => {
+  const run = (seq, minsAgo) => ({ ...showcaseRow(nlh, 'running', NOW - minsAgo * MIN, seq), status: 'running' });
+  const rows = [run(1, 90), run(2, 60), run(3, 30), run(4, 10)];
+  const plan = planShowcase(rows, NOW, { nextSeq: counter(), hasHumans: (id) => id === rows[0].id });
+  assert.deepEqual(plan.retire, [rows[1].id, rows[2].id]);
+});
+
+test('ordinary tournaments are ignored', () => {
+  const plan = planShowcase([{ id: 't1', status: 'registering', start_at: new Date(NOW - MIN).toISOString(), late_reg: 90 }], NOW, { nextSeq: counter() });
+  assert.deepEqual(plan.start, []);
+  assert.equal(plan.create.length, SHOWCASE_FORMATS.length * 3);
+});
+
+test('demo registrants are stable, distinct bots, and only for demo events', () => {
+  const t = showcaseRow(nlh, 'registering', NOW, 7);
+  const a = showcaseRegistrants(t);
+  assert.equal(a.length, SHOWCASE_RULES.bots);
+  assert.deepEqual(showcaseRegistrants(t), a);
+  assert.equal(new Set(a.map((r) => r.nick)).size, a.length);
+  assert.ok(a.every((r) => r.isBot));
+  assert.deepEqual(showcaseRegistrants({ id: 't1' }), []);
+});

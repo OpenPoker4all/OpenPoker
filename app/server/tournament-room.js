@@ -276,6 +276,28 @@ export class TournamentRoom {
   }
 
   /**
+   * Open as many flights as `count` bots need and fill them (demo events with no
+   * registrants yet). Humans who join later take a bot's seat through `seat()`.
+   * Returns how many bots were seated.
+   */
+  seedBots(count) {
+    if (this.winner) return 0;
+    let remaining = Math.max(0, Math.floor(Number(count) || 0));
+    let seeded = 0;
+    for (let index = 1; remaining > 0 && index <= this.maxTables; index++) {
+      const table = this.ensureFlight(index);
+      if (!table) break;
+      const free = table.cfg.seats - table.occupiedSeats().length;
+      const added = free > 0 ? table.fillBots(Math.min(free, remaining)) : 0;
+      remaining -= added;
+      seeded += added;
+      table.maybeStart();
+      this.ops.broadcast(table.cfg.id);
+    }
+    return seeded;
+  }
+
+  /**
    * Find (or open) the flight for one player and sit them there. An already
    * seated player gets their existing seat back with `reconnect: true`.
    */
