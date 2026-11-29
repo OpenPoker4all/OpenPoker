@@ -308,7 +308,7 @@ export function bubblePlace(table) {
 
 /** The prize pool of a tournament row: the guarantee or the collected buy-ins. */
 export function prizePoolOf(t) {
-  return Math.max(Number(t.gtd) || 0, (Number(t.entrants) || 0) * ((Number(t.buyin) || 0) + (Number(t.fee) || 0)));
+  return Math.max(Number(t.gtd) || 0, (Number(t.reload_pool) || 0) + (Number(t.entrants) || 0) * ((Number(t.buyin) || 0) + (Number(t.fee) || 0)));
 }
 
 /** 1 → "1st", 2 → "2nd", 11 → "11th", 22 → "22nd". */

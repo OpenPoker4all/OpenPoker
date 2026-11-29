@@ -485,7 +485,7 @@ export interface TournamentDetail {
   playersLeft: number | null;
   breaks?: { onBreak: boolean; nextBreakAt: number | null; breakEndsAt: number | null };
   structure: BlindLevel[];
-  lateReg: { minutes: number; endsAt: number | null; closesAtLevel: number; open: boolean };
+  lateReg: { full: boolean; minutes: number; endsAt: number | null; closesAtLevel: number; open: boolean };
   clock: (Blinds & { level: number; next: (Blinds & { level: number }) | null; levelEndsAt: number | null; minutes: number }) | null;
   players: TournamentPlayer[];
   stacks: { starting: number; largest: number; average: number; smallest: number } | null;

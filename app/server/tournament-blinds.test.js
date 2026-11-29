@@ -100,6 +100,17 @@ test('all flights stop dealing during a scheduled break and resume on the paused
   assert.ok(tournamentLevelBlinds(d, 21).bb > tournamentLevelBlinds(d, 20).bb);
 });
 
+test('the first scheduled break after rebuys is the add-on window for both flights', () => {
+  const start = Date.now() - 55 * 60000;
+  const d = descriptor({ breakAnchor: start, break_every_min: 60, break_len_min: 5, levelStartedAt: start,
+    blindEvery: 11, rebuy_until_level: 5, addon_chips: 100 });
+  for (const table of [tournamentTable(d), tournamentTable(d)]) {
+    table.startHand(start + 55 * 60000);
+    assert.equal(d.addonBreakUntil, start + 60 * 60000);
+    assert.equal(table.nextHandAt, d.addonBreakUntil);
+  }
+});
+
 test('covering the BB live wager suffices to win the bounty even if the BB paid the table ante', () => {
   const table = tournamentTable(descriptor({ bounty: 80, mode: 'BOUNTY' }));
   table.bbAnte = { id: 2, amount: 70 };
