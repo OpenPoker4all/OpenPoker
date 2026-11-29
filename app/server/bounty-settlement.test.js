@@ -74,3 +74,15 @@ test('Cash Chip bounty notifications preserve the whole-chip amount and unit', (
   const messages = events.filter(e => e.type === 'bounty');
   assert.deepEqual(messages.map(e => [e.chipEconomy, e.amount]), [[true, 7], [true, 6]]);
 });
+
+test('a restored mid-hand Mystery table reads the live draw phase instead of skipping the envelope', () => {
+  const phases = [];
+  const { awards } = settle([[100, ['Ah', 'Ad']], [100, ['Qh', 'Qd']]], 50, table => {
+    table.mystery = true;
+    table.mysteryPhase = undefined; // lost across snapshot/restore
+    table.tournament.mysteryPhase = () => ({ closed: true, left: 2, places: 2 });
+    table.tournament.settleBounty = (_id, _winners, phase) => { phases.push(phase); return []; };
+  });
+  assert.equal(awards.length, 0);
+  assert.deepEqual(phases, [{ closed: true, left: 2, places: 2 }]);
+});

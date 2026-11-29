@@ -2040,7 +2040,8 @@ export class PokerTable {
       const winners = pot.winners.filter(w => w.id !== busted.id && w.invested >= busted.totalBet);
       if (!winners.length) throw new Error('Bounty has no covering pot winner');
       if (this.tournament.settleBounty) {
-        const shares = this.tournament.settleBounty(busted.id, winners, this.mysteryPhase || {});
+        const shares = this.tournament.settleBounty(busted.id, winners,
+          this.mysteryPhase || (this.mystery && this.tournament.mysteryPhase?.()) || {});
         for (const share of shares || []) this.emit({ type:'bounty', seat, ...share, bustedNick:busted.nick,
           mystery:this.mystery, chipEconomy:!!this.cfg.chip_economy });
         return;
