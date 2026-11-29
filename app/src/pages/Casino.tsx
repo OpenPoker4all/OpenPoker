@@ -11,7 +11,7 @@ import { useIsPhone } from '../lib/useIsPhone';
 import { AgeNotice } from '../components/AgeNotice';
 import { WinnersTicker } from '../components/WinnersTicker';
 import { loadWinners, type WinnerRow } from '../lib/slotGames';
-import { CASINO_ART, PROMO_ART } from '../lib/promoArt';
+import { CASINO_ART } from '../lib/promoArt';
 
 const CASINO_NAV = [
   { key: 'lobby', label: 'Lobby' }, { key: 'roulette', label: 'Roulette' }, { key: 'blackjack', label: 'Blackjack' },
@@ -358,7 +358,7 @@ export function Crash({ onTab }: { onTab?: (key: string) => void }) {
 }
 
 const HUB_GAMES = [
-  { key: 'slots', name: 'Slots', art: PROMO_ART.casino, desc: 'Six DanGG Originals', tags: ['slots'] },
+  { key: 'slots', name: 'Slots', art: CASINO_ART.slots, desc: 'Six DanGG Originals', tags: ['slots'] },
   { key: 'roulette', name: 'Roulette', art: CASINO_ART.roulette, desc: 'European wheel', tags: ['table'] },
   { key: 'blackjack', name: 'Blackjack', art: CASINO_ART.blackjack, desc: 'Classic 21', tags: ['table'] },
   { key: 'crash', name: 'Crash', art: CASINO_ART.crash, desc: 'Cash out before it crashes', tags: ['arcade'] },

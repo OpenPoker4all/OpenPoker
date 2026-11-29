@@ -1,3 +1,5 @@
+// SUPERSEDED 2026-11-29: the live tiles are now the ChatGPT art in docs/original-casino-art.md.
+// Running this script overwrites them with the old geometric tiles. Do not run it unless that is intended.
 // Generate the 7 clean-room original casino game hero tiles (1200×502 opaque WebP).
 // Wordless art matching DanGG's obsidian-emerald-gold aesthetic; labels stay live text in the UI.
 // Run from the repo root: node tools/original-assets/casino-tiles.mjs

@@ -239,3 +239,13 @@ test('all C5 brand, icon, poster, casino-tile, and table-UI assets are original 
   const i18nDigest = createHash('sha256').update(fs.readFileSync(path.join(APP_DIR, 'src', 'lib', 'i18n-dict.json'))).digest('hex');
   assert.notEqual(i18nDigest, LEGACY_EXTRACTED_I18N_HASH, 'i18n-dict.json must not match legacy extracted table');
 });
+
+test('casino tiles are the owner-generated original art with a provenance doc', () => {
+  assert.equal(fs.existsSync(path.join(REPO_ROOT, 'docs', 'original-casino-art.md')), true, 'missing docs/original-casino-art.md');
+  for (const game of ['roulette', 'blackjack', 'baccarat', 'sicbo', 'dragontiger', 'crash', 'slots', 'holdem']) {
+    const bytes = fs.readFileSync(path.join(APP_DIR, 'public', 'assets', 'ui', 'casino-games', `casino-${game}.webp`));
+    assert.equal(bytes.subarray(0, 4).toString('ascii'), 'RIFF', `${game} must be RIFF`);
+    assert.equal(bytes.subarray(8, 12).toString('ascii'), 'WEBP', `${game} must be WEBP`);
+    assert.ok(bytes.length > 10_000, `${game} tile unexpectedly small`);
+  }
+});
