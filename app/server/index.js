@@ -13,7 +13,7 @@ import net from 'node:net';
 import { WebSocketServer } from 'ws';
 import { startHeartbeat } from './websocket-heartbeat.js';
 import {
-  db, DATA_DIR, hashPassword, checkPassword, addTransaction, addTransactionEx, settleWager, buyOceanItem, registerTournamentEntry, refundTournamentEntry, forfeitTournamentEntry, recordTournamentPrize, awardSatelliteTicket, createAccountWithSession, newSession, userByToken, sessionHash,
+  db, DATA_DIR, hashPassword, checkPassword, addTransaction, addTransactionEx, settleWager, buyOceanItem, registerTournamentEntry, refundTournamentEntry, refundUnderfilledTournament, forfeitTournamentEntry, recordTournamentPrize, awardSatelliteTicket, createAccountWithSession, newSession, userByToken, sessionHash,
   publicUser, getSetting, setSetting, refundOpenSessions, getClaim, claimReward, bumpMission, setMissionDone, missionPeriodKey,
 } from './db.js';
 import { createProductEvents, isBotOnlyHand } from './product-events.js';
@@ -1498,9 +1498,16 @@ function deleteTournamentRoomState(tournamentId) {
   deleteRoomSnapshot(db, tournamentId);
 }
 
+/** Seats per tournament flight. */
+const TOURNAMENT_SEATS = 6;
+/** Most players a tournament room can deal in at once (seats x flights); registration stops here. */
+const TOURNAMENT_SEAT_CAPACITY = TOURNAMENT_SEATS * MAX_FLIGHTS;
+/** Fewest real players an event without bots may start with; below it the event is cancelled and refunded. */
+const MIN_TOURNAMENT_FIELD = 2;
+
 /** Build a live multi-table room; TournamentRoomOwner caches and restores it. */
 function makeTournamentRoom(t) {
-  const seats = 6;
+  const seats = TOURNAMENT_SEATS;
   const room = new TournamentRoom({
     id: t.id,
     seats,
@@ -1606,6 +1613,7 @@ function disposeTournamentRoom(tournamentId, options = {}) { return ROOM_OWNER.d
  */
 function startTournament(t) {
   if (t.chip_economy && (!chipEconomyEnabled || Date.parse(t.start_at) > Date.now())) return false;
+  if (t.status === 'registering' && belowMinimumField(t)) { cancelUnderfilledTournament(t); return false; }
   let flipped;
   db.exec('BEGIN IMMEDIATE');
   try {
@@ -1631,8 +1639,48 @@ function startTournament(t) {
   }
   scheduleTournamentRoomSave(room);
   for (const seat of seated) notifyTournamentStarted(t, seat.id, seat.tableId, seat.index);
-  for (const miss of failed) console.error('tournament start seat', t.id, miss.id, miss.error);
+  for (const miss of failed) refundUnseatedEntry(t, miss, 'tournament start seat');
   return true;
+}
+
+/**
+ * An event that may not deal its players in against bots needs two real players to start.
+ * Demo events seat their own bots, and Cash Chip events refund through organizer tickets.
+ */
+function belowMinimumField(t) {
+  if (isShowcaseId(t.id) || t.chip_economy) return false;
+  if (realRegistrants(t.id) >= MIN_TOURNAMENT_FIELD) return false;
+  return !canTopUpWithBots(t, tournamentPrizePool(t));
+}
+
+/**
+ * Close an event below its minimum field and refund every entry. A house event repeats at
+ * its next daily start; any other event is cancelled. Only the caller that moves the event
+ * out of registration refunds, so the scheduler and /play cannot refund twice.
+ */
+function cancelUnderfilledTournament(t, now = Date.now()) {
+  const house = isHouseEvent(t);
+  let closed = false;
+  const close = () => {
+    const moved = house
+      ? db.prepare("UPDATE tournaments SET start_at=? WHERE id=? AND status='registering'").run(nextDailyStart(t.start_at, now), t.id)
+      : db.prepare("UPDATE tournaments SET status='cancelled' WHERE id=? AND status='registering'").run(t.id);
+    closed = moved.changes > 0;
+    return closed;
+  };
+  const refunded = refundUnderfilledTournament(t, close);
+  if (!closed) return;
+  disposeTournamentRoom(t.id, { force: true });
+  TOURNAMENT_ROOMS.delete(t.id);
+  deleteTournamentRoomState(t.id);
+  db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)')
+    .run('system', 'tournament_cancel', `${t.name}: fewer than ${MIN_TOURNAMENT_FIELD} players, ${refunded} entries refunded${house ? ', repeats tomorrow' : ''}`);
+}
+
+/** A registrant the room could not seat never keeps paying for the event: refund the entry. */
+function refundUnseatedEntry(t, miss, context) {
+  console.error(context, t.id, miss.id, miss.error);
+  try { refundTournamentEntry(miss.id, t); } catch (error) { console.error('tournament unseated refund', t.id, miss.id, error); }
 }
 
 /** True when the player already held an entry that is now spent (busted or left); refunds clear it. */
@@ -1654,7 +1702,7 @@ function seatLateRegistrant(id, user) {
   const { seated, failed } = room.seatRegistrants([{ id: user.id, nick: user.nick, avatar: user.avatar }], { stack: t.starting_stack });
   scheduleTournamentRoomSave(room);
   for (const seat of seated) notifyTournamentStarted(t, seat.id, seat.tableId, seat.index);
-  for (const miss of failed) console.error('tournament late seat', t.id, miss.id, miss.error);
+  for (const miss of failed) refundUnseatedEntry(t, miss, 'tournament late seat');
 }
 
 /** Real registrants of an event (seed rows carry display-only entrant counts). */
@@ -2404,7 +2452,7 @@ const server = http.createServer(async (req, res) => {
       if (t.status === 'running' && !isShowcaseId(id) && hasSpentEntry(id, u.id)) return json(res, 400, { error: 'You already entered this tournament' });
       if (isShowcaseId(id) && TOURNAMENT_ROOMS.get(id)?.isFinished(u.id)) return json(res, 400, { error: 'You already played this demo tournament' });
       if (!t.enabled || !['registering', 'running'].includes(t.status)) return json(res, 400, { error: 'Registration is closed' });
-      if (t.entrants >= t.max_players) return json(res, 400, { error: 'Tournament is full' });
+      if (t.entrants >= t.max_players || realRegistrants(id) >= TOURNAMENT_SEAT_CAPACITY) return json(res, 400, { error: 'Tournament is full' });
       const startAt = Date.parse(t.start_at);
       if (Number.isFinite(startAt) && Date.now() > startAt + (Number(t.late_reg) || 0) * 60000) {
         return json(res, 400, { error: 'Late registration closed' });
@@ -2446,6 +2494,10 @@ const server = http.createServer(async (req, res) => {
         if (own) return json(res, 200, { ok: true, tableId: own.cfg.id, tableIndex: room.flightIndexOf(own.cfg.id) });
       }
       if (t.chip_economy) return json(res, 409, { error: 'No active tournament seat. The event may require reconciliation.' });
+      // Below its minimum field the event was cancelled (or moved to tomorrow) and refunded.
+      if (db.prepare('SELECT status FROM tournaments WHERE id=?').get(id)?.status !== 'running') {
+        return json(res, 400, { error: 'This tournament did not reach its minimum field; your entry was refunded.' });
+      }
       // Flights are allocated by the seating engine: humans fill one table
       // before the next opens, and a bot steps aside when a human arrives.
       const result = room.seat({ id: u.id, nick: u.nick, avatar: u.avatar }, { stack: t.starting_stack, fillBots: canTopUpWithBots(t, tournamentPrizePool(t)) });

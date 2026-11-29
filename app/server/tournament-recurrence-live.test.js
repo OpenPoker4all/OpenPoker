@@ -79,11 +79,15 @@ async function soloStart(id, login, opts) {
 }
 
 test('a guaranteed house event never deals a lone registrant in against bots', async () => {
+  // Below the two-player minimum field it neither runs (a dead table) nor adds bots:
+  // the entry is refunded and the event repeats at its next daily start.
+  const startAt = Date.now() + 2000;
   await soloStart('house-gtd', 'house_gtd', { gtd: 500 });
-  const lobby = await waitFor('house-gtd', (t) => t.tournament.status === 'running');
-  assert.equal(lobby.tournament.status, 'running');
+  const lobby = await waitFor('house-gtd', (t) => Date.parse(t.tournament.start_at) > startAt + H);
+  assert.equal(lobby.tournament.status, 'registering');
   await sleep(300);
   const after = (await srv.get('/api/tournaments/house-gtd')).data;
+  assert.equal(after.tournament.status, 'registering', 'never started');
   assert.equal(after.players.filter((p) => p.isBot).length, 0, 'no bots in an event with prize money');
 });
 

@@ -210,6 +210,7 @@ test('private live flights admit the owner and registrant, not a spectator with 
   const route = '/api/tournaments/' + created.data.id;
   const { invite } = (await srv.post(route + '/invite', { token: host, body: {} })).data;
   assert.equal((await srv.post(route + '/register', { token: admin, body: { invite } })).status, 200);
+  assert.equal((await srv.post(route + '/register', { token: host, body: {} })).status, 200, 'a paid event needs two real players to start');
   srv.makeDue(created.data.id);
   const play = await srv.post(route + '/play', { token: admin, body: {} });
   assert.equal(play.status, 200);

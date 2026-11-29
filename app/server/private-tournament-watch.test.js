@@ -23,6 +23,7 @@ test('only the owner and entrants can watch a private tournament flight', async 
     const path = '/api/tournaments/' + event.id;
     const { invite } = await post(path + '/invite', owner);
     await post(path + '/register', entrant, { invite });
+    await post(path + '/register', owner); // a paid event needs two real players to start
     srv.makeDue(event.id);
     const { tableId } = await post(path + '/play', entrant);
     const observe = async token => {

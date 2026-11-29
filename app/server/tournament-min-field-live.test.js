@@ -1,0 +1,139 @@
+import test, { after, before } from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { sleep, startServer } from './test-helpers.js';
+
+// End-to-end: an event that may not deal its players in against bots never starts
+// with fewer than two real players. A paid event below that minimum field is cancelled
+// (a house event repeats tomorrow instead) and every entry comes back as a wallet refund.
+// The field is also capped at the seats the room can deal: 6 seats x 24 flights.
+
+let srv;
+let admin;
+const H = 3_600_000;
+
+before(async () => {
+  srv = await startServer({ env: { GGPOKER_TOURNEY_SCHEDULER_MS: '100' } });
+  admin = await srv.login('admin', 'admin123');
+});
+
+after(async () => { await srv.stop(); });
+
+function withDb(fn) {
+  const db = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'));
+  try { return fn(db); } finally { db.close(); }
+}
+
+async function signup(login) {
+  const res = await srv.post('/api/auth/register', { body: { login, nick: login, password: 'secret12' } });
+  assert.equal(res.status, 200, JSON.stringify(res.data));
+  return res.data.token;
+}
+
+async function createHouseEvent(id, { buyin = 1000, fee = 100, gtd = 0, maxPlayers = 1000 } = {}) {
+  const res = await srv.post('/api/admin/tournaments', {
+    token: admin,
+    body: { id, name: id, buyin, fee, gtd, start_at: new Date(Date.now() + 10 * H).toISOString(), status: 'registering', max_players: maxPlayers, starting_stack: 10000, blind_speed: 10, late_reg: 60, entrants: 0 },
+  });
+  assert.equal(res.status, 200, JSON.stringify(res.data));
+}
+
+async function waitFor(id, pred) {
+  for (let i = 0; i < 60; i += 1) {
+    const t = (await srv.get(`/api/tournaments/${id}`)).data;
+    if (pred(t)) return t;
+    await sleep(100);
+  }
+  return (await srv.get(`/api/tournaments/${id}`)).data;
+}
+
+const refundsOf = (id) => withDb((db) => db.prepare("SELECT user_id, amount, reference FROM transactions WHERE tournament_id=? AND kind='tourney_refund'").all(id));
+
+test('a paid house event with one registrant is refunded and repeats tomorrow instead of stalling', async () => {
+  await createHouseEvent('solo-paid', { gtd: 500 });
+  const token = await signup('solo_paid');
+  const before = await srv.balance(token);
+  const reg = await srv.post('/api/tournaments/solo-paid/register', { token });
+  assert.equal(reg.status, 200, JSON.stringify(reg.data));
+  assert.equal(await srv.balance(token), before - 1100);
+  const startAt = new Date(Date.now() - 1000).toISOString();
+  srv.makeDue('solo-paid');
+
+  const lobby = await waitFor('solo-paid', (t) => Date.parse(t.tournament.start_at) > Date.now());
+  assert.equal(lobby.tournament.status, 'registering', 'the house event goes back on the schedule');
+  assert.ok(Date.parse(lobby.tournament.start_at) - Date.parse(startAt) <= 24 * H + 5000, 'next daily start');
+  assert.equal(lobby.players.length, 0, 'nobody was seated');
+  assert.equal(await srv.balance(token), before, 'the entry is refunded');
+  const refunds = refundsOf('solo-paid');
+  assert.equal(refunds.length, 1);
+  assert.equal(refunds[0].amount, 1100);
+  assert.match(refunds[0].reference, /^withdraw:/);
+  assert.equal(withDb((db) => db.prepare('SELECT COUNT(*) n FROM tourney_regs WHERE tournament_id=?').get('solo-paid').n), 0);
+
+  // The refund is not repeated on the next scheduler ticks.
+  await sleep(400);
+  assert.equal(refundsOf('solo-paid').length, 1);
+  assert.equal(await srv.balance(token), before);
+});
+
+test('a private event that its lone registrant opens is cancelled and refunded', async () => {
+  const token = await signup('solo_host');
+  const created = await srv.post('/api/tournaments/host', {
+    token,
+    body: { economy: 'play_money', name: 'Solo host', buyin: 500, fee: 50, start_at: new Date(Date.now() + H).toISOString(), late_reg: 30 },
+  });
+  assert.equal(created.status, 200, JSON.stringify(created.data));
+  const id = created.data.id;
+  const before = await srv.balance(token);
+  const reg = await srv.post(`/api/tournaments/${encodeURIComponent(id)}/register`, { token });
+  assert.equal(reg.status, 200, JSON.stringify(reg.data));
+  srv.makeDue(id);
+
+  const play = await srv.post(`/api/tournaments/${encodeURIComponent(id)}/play`, { token });
+  assert.equal(play.status, 400, JSON.stringify(play.data));
+  const row = withDb((db) => db.prepare('SELECT status FROM tournaments WHERE id=?').get(id));
+  assert.equal(row.status, 'cancelled');
+  assert.equal(await srv.balance(token), before, 'the entry is refunded');
+  assert.equal(refundsOf(id).length, 1);
+});
+
+test('registration stops at the seats the room can deal and never charges a refused player', async () => {
+  await createHouseEvent('cap-full', { buyin: 100, fee: 0 });
+  // 144 players already hold an entry: 6 seats x 24 flights.
+  withDb((db) => {
+    const user = db.prepare("INSERT INTO users (login,nick,password) VALUES (?,?,'x')");
+    const reg = db.prepare('INSERT INTO tourney_regs (tournament_id,user_id) VALUES (?,?)');
+    for (let i = 0; i < 144; i += 1) reg.run('cap-full', Number(user.run(`cap_${i}`, `cap_${i}`).lastInsertRowid));
+  });
+  const token = await signup('cap_late');
+  const before = await srv.balance(token);
+  const res = await srv.post('/api/tournaments/cap-full/register', { token });
+  assert.equal(res.status, 400, JSON.stringify(res.data));
+  assert.equal(res.data.error, 'Tournament is full');
+  assert.equal(await srv.balance(token), before, 'a refused entry takes no money');
+});
+
+test('a registrant the room cannot seat at the start is refunded', async () => {
+  await createHouseEvent('cap-start', { buyin: 100, fee: 0 });
+  const token = await signup('cap_start');
+  const before = await srv.balance(token);
+  const reg = await srv.post('/api/tournaments/cap-start/register', { token });
+  assert.equal(reg.status, 200, JSON.stringify(reg.data));
+  // Legacy data: 144 earlier entries fill every seat ahead of this player.
+  withDb((db) => {
+    const user = db.prepare("INSERT INTO users (login,nick,password) VALUES (?,?,'x')");
+    const reg = db.prepare("INSERT INTO tourney_regs (tournament_id,user_id,created_at) VALUES (?,?,'2000-01-01 00:00:00')");
+    for (let i = 0; i < 144; i += 1) reg.run('cap-start', Number(user.run(`early_${i}`, `early_${i}`).lastInsertRowid));
+  });
+  srv.makeDue('cap-start');
+  await waitFor('cap-start', (t) => t.tournament.status === 'running');
+  let balance = 0;
+  for (let i = 0; i < 40; i += 1) {
+    balance = await srv.balance(token);
+    if (balance === before) break;
+    await sleep(100);
+  }
+  assert.equal(balance, before, 'the unseated entry is refunded');
+  assert.equal(refundsOf('cap-start').length, 1);
+});
