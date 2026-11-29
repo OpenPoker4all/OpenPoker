@@ -1852,6 +1852,11 @@ function completeHouseEvent(t) {
   deleteTournamentRoomState(t.id);
   const done = db.prepare("UPDATE tournaments SET status='completed' WHERE id=? AND status='running'").run(t.id);
   if (!done.changes) return;
+  // Settle any unpaid bounty reserve before the next run's trigger clears this run's ledger.
+  if (bountyMode(t)) {
+    try { bounties.finish(t, null, (id, n, source) => payFundedBounty(t, id, n, source)); }
+    catch (error) { console.error('house bounty settle', t.id, error); }
+  }
   db.prepare('DELETE FROM tourney_regs WHERE tournament_id=?').run(t.id);
   db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run('system', 'tournament_end', `${t.name} closed: no players left`);
 }
