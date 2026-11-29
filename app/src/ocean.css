@@ -2,7 +2,7 @@
 .ocean { max-width: 980px; margin: 0 auto; }
 .ocean-hero {
   position: relative; border-radius: 8px; overflow: hidden; min-height: 360px;
-  background: url('/assets/ocean/Banner_Ocean_Whale.png') center/cover no-repeat, linear-gradient(#1a4a63, #0b2432);
+  background: url('/assets/ocean/dangg-rewards-banner.webp') center/cover no-repeat, linear-gradient(#1a4a63, #0b2432);
   border: 1px solid rgba(120, 200, 230, .25);
   display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
   padding: 14px 18px 18px;
@@ -82,9 +82,10 @@
 .ocean-about-grid > div { background: #232327; border: 1px solid #2f2f35; border-radius: 6px; padding: 12px; }
 .ocean-about-grid b { display: block; color: #f2c45c; font-size: 13px; margin-bottom: 6px; }
 .ocean-about-grid span { color: #b9b5ac; font-size: 12px; line-height: 1.5; }
+.ocean-about-note { color: #8f8b84 !important; font-size: 12.5px !important; }
 .ocean-back { height: 38px; padding: 0 16px; border-radius: 5px; border: 1px solid #3a3a40; background: #2a2a2f; color: #e8e4da; font-size: 12.5px; }
 .ocean-back:hover { background: #34343a; color: #fff; }
 @media (max-width: 760px) {
   .ocean-pane { padding: 10px 10px 18px; }
   .ocean-about-grid { grid-template-columns: 1fr; }
-}
+  }

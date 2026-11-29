@@ -5,6 +5,7 @@ import { sound } from '../lib/sound';
 import { PageShell, SubNav } from '../components/PageShell';
 import { OceanLevel } from '../components/rewards/OceanLevel';
 import { Avatar } from '../components/Avatar';
+import { OceanTierCards } from '../components/ocean/OceanTierCards';
 import { LEADER_METRICS, formatMetricValue, metricInfo, metricValueLabel, type LeaderMetric, type LeaderboardResponse } from '../lib/leaderboard';
 
 const WHEEL = [
@@ -112,7 +113,14 @@ export function Rewards({ initialTab }: { initialTab?: string } = {}) {
             {section === 'about' && (
               <div className="ocean-about">
                 <h2>About DanGG Rewards</h2>
-                <p>Your Ocean rank follows your account XP. The tier table shows the XP needed for each rank, from Fish to Shark.</p>
+                <p>Every player starts as a <b>Fish</b>. Play poker with Play Money and you grow through the ocean, rank by rank, until you become a <b>Shark</b>.</p>
+                <div className="ocean-about-grid">
+                  <div><b>What counts</b><span>Every Play Money chip you put into a pot at a Play Money cash table. Calling, betting and raising all count, whether you win the hand or not.</span></div>
+                  <div><b>What does not count</b><span>Tournament chips, organizer Cash Chip tables and casino games. Bots never rank.</span></div>
+                  <div><b>Your rank stays</b><span>Your total only grows, so a rank you reach is yours to keep. Progress updates after every hand.</span></div>
+                </div>
+                <OceanTierCards />
+                <p className="ocean-about-note">Play Money is for fun only. It has no cash value and cannot be bought back, sold or exchanged for real money.</p>
                 <button type="button" className="ocean-back" onClick={() => setSection('level')}>← Back to my ocean level</button>
               </div>
             )}

@@ -4,6 +4,10 @@ import { useApp } from '../lib/store';
 import { sound } from '../lib/sound';
 import { PageShell } from '../components/PageShell';
 import { PROMO_ART } from '../lib/promoArt';
+import { OCEAN_TIERS, REWARDS_BANNER, rankArt } from '../lib/oceanRank';
+
+/** Badge for a gem-level name such as "Clownfish": the DanGG rank whose creature it names. */
+const artFor = (name: string) => rankArt(OCEAN_TIERS.find((t) => name.toLowerCase().includes(t.name.toLowerCase())) ?? OCEAN_TIERS[0]);
 
 const RANKS = ['Clownfish', 'Shrimp', 'Crab', 'Octopus', 'Turtle', 'Dolphin', 'Shark', 'Whale'];
 
@@ -33,7 +37,7 @@ export function Ocean() {
     <PageShell activeTop="poker">
       <div className="page" style={{ paddingTop: 12 }}>
         <div className="ocean-hero">
-          <img className="ocean-bg" src="/assets/ocean/Banner_Ocean_Whale.png" alt="" />
+          <img className="ocean-bg" src={REWARDS_BANNER} alt="" />
           <div className="ocean-hero-overlay" />
           <div className="ocean-hero-content">
             <div className="th-kicker">DANGG REWARDS</div>
@@ -60,7 +64,7 @@ export function Ocean() {
           <div className="ocean-ranks">
             {RANKS.map((r, i) => (
               <div key={r} className={'ocean-rank' + (level && level.rank === i ? ' on' : '') + (level && level.rank > i ? ' done' : '')}>
-                <img src={`/assets/ocean/Ocean_Rewards_Rank_${i}.png`} alt="" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
+                <img src={artFor(r)} alt="" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
                 <span>{r}</span>
               </div>
             ))}
