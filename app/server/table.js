@@ -301,6 +301,10 @@ export class PokerTable {
     }
     seat.player = null;
     this.emit({ type: 'stand', seat: seat.index });
+    if (wasLive && this.flipBurn && this.activePlayers().length >= 2) {
+      if (this.activePlayers().every(s => s.player.cards.length === 2)) this.finishFlipBurn();
+      return { ok: true, stack: p.stack };
+    }
     if (wasLive && this.runRound && this.leaveRunRound(p.id)) return { ok: true, stack: p.stack };
     if (this.straddleRound) {
       this.straddleRound.asked.delete(p.id);

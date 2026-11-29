@@ -951,6 +951,28 @@ test('Malmuth-Harville assigns each rank conditionally and conserves odd chips',
   assert.deepEqual(icmSplit([3,1], [80,20]), [65,35]);
 });
 
+test('a deal excludes bots, rejects stale votes and releases the table on expiry or decline', () => {
+  const {room} = harness({prizePool:1001});
+  room.seatRegistrants(field(3), {stack:1000});
+  const opponent = room.tableOf('p3').seatOf('p3').player;
+  opponent.isBot = true;
+  assert.equal(room.requestDeal('p1').ok, false);
+  opponent.isBot = false;
+  room.tournament.dealMaxPlayers = 2;
+  assert.equal(room.requestDeal('p1').ok, false);
+  room.tournament.dealMaxPlayers = 3;
+  assert.ok(room.requestDeal('p1').ok);
+  const oldId = room.deal.id;
+  assert.ok(room.voteDeal('p2', oldId, false).ok);
+  assert.equal(room.deal, null);
+  assert.ok(room.requestDeal('p3').ok);
+  assert.equal(room.voteDeal('p1', oldId, true).ok, false);
+  room.deal.endsAt = Date.now() - 1;
+  room.sweep();
+  assert.equal(room.deal, null);
+  assert.equal(room.tableOf('p1').roomPaused(), false);
+});
+
 test('two Flip stages bank every flight winner and pay every Go qualifier', () => {
   const {room,tables,busts,winners} = liveHarness({seats:2,prizePool:1200,mode:'FLIP',settleRoom:true});
   room.tournament.flipStages = 2;

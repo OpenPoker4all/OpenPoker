@@ -1487,6 +1487,7 @@ function tournamentDescriptor(t) {
   return {
     prizePool: tournamentPrizePool(t),
     flipStages: Math.min(8, Math.max(1, Math.trunc(Number(process.env.FLIP_STAGES) || 1))),
+    dealTimeoutMs: Math.min(300000, Math.max(1000, Number(process.env.ICM_TIMEOUT_MS) || 30000)),
     dealMaxPlayers: Math.min(8, Math.max(2, Math.trunc(Number(process.env.ICM_MAX_PLAYERS) || 4))),
     dealReservePercent: Math.min(99, Math.max(1, Number(process.env.ICM_RESERVE_PERCENT) || 5)),
     entrants: Number(t.entrants) || 0,
@@ -1509,7 +1510,7 @@ function tournamentTableConfig(t, tournament, index, seats) {
   return {
     id: flightTableId(t.id, index),
     name: t.name,
-    game: tournamentGame(t),
+    game: t.mode === 'FLIP' ? 'holdem' : tournamentGame(t),
     category: 'Tournament',
     sb: tournament.baseSb,
     bb: tournament.baseBb,
@@ -1579,7 +1580,7 @@ function makeTournamentRoom(t) {
         if (!saved.ok) throw new Error('Cannot checkpoint tournament: ' + saved.reason);
       },
       creditDeal: ({id,amount,reference}) => {
-        if (t.chip_economy) organizerChipEvents.award({ organizerId:t.owner_id, tournamentId:t.id, userId:id, amount, payoutId:reference });
+        if (t.chip_economy) organizerChipEvents.award({ organizerId:t.owner_id, tournamentId:t.id, userId:id, amount, payoutId:`deal:${room.deal.id}:${id}` });
         else recordTournamentPrize(id,t.id,'tourney_payout',amount,t.name + ' — ICM deal',reference);
       },
       evictBot: (table) => evictTournamentBot(table),
@@ -1613,7 +1614,7 @@ function makeTournamentRoom(t) {
         if (table) {
           const seat = table.seatOf(playerId);
           if (seat?.player && !t.chip_economy) seat.player.stack += prize;
-          table.tournament.winner = { nick, id: playerId, prize };
+          table.tournament.winner = { nick, id: playerId, prize, ...(room.deal?.status === 'made' ? {dealMade:true} : {}) };
           table.street = 'ended';
           table.nextHandAt = 0;
           table.emit({ type: 'tourney_win', nick, id: playerId, prize, tableName: table.cfg.name });
@@ -1628,7 +1629,7 @@ function makeTournamentRoom(t) {
         db.prepare('DELETE FROM tourney_regs WHERE tournament_id = ?').run(t.id);
         deleteTournamentRoomState(t.id);
         db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run('system', 'tournament_end',
-          `${t.name} winner ${nick} ${prize || 0}`);
+          `${t.name} winner ${nick} ${prize || 0}${room.deal?.status === 'made' ? ' (ICM deal made)' : ''}`);
       },
     },
   });

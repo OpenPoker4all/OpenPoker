@@ -321,7 +321,7 @@ export function ordinal(n) {
 
 // Malmuth–Harville: after assigning each rank, remove that stack and condition
 // the next rank on the chips still in play. Largest remainders conserve chips.
-export function icmSplit(stacks, prizes) {
+export function icmSplit(stacks, prizes, pool = prizes.reduce((sum, prize) => sum + prize, 0)) {
   if (!stacks.length || stacks.length > 8 || stacks.some(s => !Number.isSafeInteger(s) || s <= 0)
       || prizes.length > stacks.length || prizes.some(p => !Number.isSafeInteger(p) || p < 0))
     throw new RangeError('Invalid ICM field or prizes');
@@ -336,9 +336,12 @@ export function icmSplit(stacks, prizes) {
     }
   }
   rank(stacks.map((_,i) => i), 0, 1);
-  const chips = equity.map(Math.floor);
-  let left = prizes.reduce((a,b)=>a+b,0) - chips.reduce((a,b)=>a+b,0);
-  for (const i of chips.map((_,i)=>i).sort((a,b)=>(equity[b]-chips[b])-(equity[a]-chips[a]))) {
+  const total = prizes.reduce((sum, prize) => sum + prize, 0);
+  if (!Number.isSafeInteger(pool) || pool < 0 || pool > total) throw new RangeError('Invalid ICM pool');
+  const scaled = equity.map(value => total ? value / total * pool : 0);
+  const chips = scaled.map(Math.floor);
+  let left = pool - chips.reduce((a,b)=>a+b,0);
+  for (const i of chips.map((_,i)=>i).sort((a,b)=>(scaled[b]-chips[b])-(scaled[a]-chips[a]))) {
     if (left-- <= 0) break;
     chips[i]++;
   }
