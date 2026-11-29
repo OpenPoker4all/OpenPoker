@@ -1777,7 +1777,7 @@ function refundUnseatedEntries(t, room, failed, context) {
   if (!failed.length) return;
   for (const miss of failed) {
     console.error(context, t.id, miss.id, miss.error);
-    try { refundTournamentEntry(miss.id, t); } catch (error) { console.error('tournament unseated refund', t.id, miss.id, error); }
+    try { refundTournamentEntry(miss.id, t, bountyMode(t) ? { bounty: id => bounties.withdraw(t, id) } : {}); } catch (error) { console.error('tournament unseated refund', t.id, miss.id, error); }
   }
   const current = db.prepare('SELECT * FROM tournaments WHERE id=?').get(t.id);
   if (!current) return;

@@ -98,6 +98,21 @@ export function bountyLedger(db) {
         sql("UPDATE bounty_draws SET envelopes='[]' WHERE event=?").run(t.id);
       });
     },
+    // An entrant refunded before play (never seated) takes their stake back out of the
+    // reserve, so the champion is not later paid that same money. Only an untouched stake
+    // can leave whole; anything that already moved bounty money must not be refunded.
+    withdraw(t, id) {
+      return atomic(() => {
+        const row = entrant(t,id);
+        if (!row) return 0;
+        const untouched = !row.busted && row.head === (t.mode === 'BOUNTY' ? row.stake : 0)
+          && !sql('SELECT 1 FROM bounty_cash WHERE event=? AND (user=? OR source=?)').get(t.id,id,String(id))
+          && !sql('SELECT 1 FROM bounty_draws WHERE event=?').get(t.id);
+        if (!untouched) throw new Error('Bounty stake already in play; cannot refund it whole');
+        sql('DELETE FROM bounty_heads WHERE event=? AND user=?').run(t.id,id);
+        return row.stake;
+      });
+    },
     // A cancelled event returns each listed entrant's stake netted against what the bounty
     // ledger still owes them: their own head, plus an equal part of any unassigned reserve
     // (Mystery envelopes not yet drawn), shared by survivors first. Bounty cash already

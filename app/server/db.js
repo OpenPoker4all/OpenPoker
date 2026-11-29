@@ -731,12 +731,14 @@ export function registerTournamentEntry(userId, t, entryId) {
   });
 }
 
-export function refundTournamentEntry(userId, t) {
+export function refundTournamentEntry(userId, t, opts = {}) {
   walletWrite(() => {
     const receipt = db.prepare(`SELECT x.amount,r.entry_id FROM tourney_regs r JOIN transactions x
       ON x.user_id=r.user_id AND x.tournament_id=r.tournament_id AND x.reference='entry:' || r.entry_id
       WHERE r.tournament_id=? AND r.user_id=? AND x.kind='tourney_buyin' AND x.currency='USD' AND x.amount<=0`).get(t.id,userId);
     if (!receipt) throw Object.assign(new Error('Entry receipt unavailable; contact support for reconciliation.'), { status: 409 });
+    // The bounty part leaves the bounty reserve in the same transaction, or not at all.
+    opts.bounty?.(userId);
     recordWalletEntry(userId, 'tourney_refund', -receipt.amount, `Unregistration ${t.name}`, 'USD', {
       sessionId: receipt.entry_id, tournamentId: t.id, reference: 'withdraw:' + receipt.entry_id,
     });
