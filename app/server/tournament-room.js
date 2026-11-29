@@ -100,7 +100,9 @@ export class TournamentRoom {
   restore(snapshot, now = Date.now()) {
     if (!snapshot || snapshot.version !== 1) return false;
     const level = Math.max(1, Number(snapshot.level) || 1);
-    this.tournament.addonBreakUntil = snapshot.addonBreakUntil || null;
+    const until = Number(snapshot.addonBreakUntil) || null;
+    this.tournament.addonBreakUntil = snapshot.savedAt && until > snapshot.savedAt
+      ? until + Math.max(0, now - snapshot.savedAt) : until;
     this.tournament.level = level;
     this.tournament.levelStartedAt = resumedLevelStart(this.tournament, snapshot, now);
     if (snapshot.entrants != null) this.tournament.entrants = snapshot.entrants;

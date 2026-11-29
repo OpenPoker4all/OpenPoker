@@ -103,7 +103,8 @@ async function leaveTable(srv, nick, tableId) {
   sock.send({ type: 'join_table', tableId });
   await sock.nextType('joined');
   sock.send({ type: 'leave_table', tableId });
-  await sock.close();
+  sock.ws.close();
+  await new Promise(resolve => sock.ws.once('close', resolve));
 }
 
 async function waitFor(check, timeoutMs = 8000) {
@@ -119,6 +120,7 @@ test('a provisional event keeps the prize of a player who leaves in the money', 
   // 9 entrants pay 3 places; 6 are out, so leaving now still finishes in the money.
   const { srv, route } = await runningEvent({ id: 'itm-leave', field: 9, busted: 6, rules: { reentry_max: 1 } });
   try {
+    const { payouts } = (await srv.get(route)).data;
     await leaveTable(srv, 'itm-le_2', 'tourney-itm-leave');
     await leaveTable(srv, 'itm-le_1', 'tourney-itm-leave');
     const done = await waitFor(async () => (await srv.get(route)).data.tournament?.status === 'completed');
@@ -127,12 +129,9 @@ test('a provisional event keeps the prize of a player who leaves in the money', 
     try {
       const prizes = db.prepare(`SELECT u.nick, t.kind, t.amount FROM transactions t JOIN users u ON u.id=t.user_id
         WHERE t.tournament_id='itm-leave' AND t.kind IN ('tourney_payout','tourney_win')`).all();
-      for (const nick of ['itm-le_1', 'itm-le_2']) {
-        const rows = prizes.filter(row => row.nick === nick);
-        assert.equal(rows.length, 1, nick + ': ' + JSON.stringify(prizes));
-        assert.ok(rows[0].amount > 0, nick + ' keeps a paid place: ' + JSON.stringify(rows));
-      }
-      assert.ok(prizes.some(row => row.nick === 'itm-le_0' && row.kind === 'tourney_win' && row.amount > 0));
+      assert.deepEqual(prizes.filter(row => row.amount > 0).sort((a, b) => b.amount - a.amount)
+        .map(row => [row.nick, row.kind, row.amount]), payouts.map(({ place, amount }) =>
+          ['itm-le_' + (place - 1), place === 1 ? 'tourney_win' : 'tourney_payout', amount]));
     } finally {
       db.close();
     }

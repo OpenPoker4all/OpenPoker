@@ -13,7 +13,7 @@ import net from 'node:net';
 import { WebSocketServer } from 'ws';
 import { startHeartbeat } from './websocket-heartbeat.js';
 import {
-  db, DATA_DIR, hashPassword, checkPassword, addTransaction, addTransactionEx, settleWager, buyOceanItem, buyTournamentReload, registerTournamentEntry, refundTournamentEntry, refundTournamentEntries, refundUnderfilledTournament, forfeitTournamentEntry, recordTournamentPrize, awardSatelliteTicket, createAccountWithSession, newSession, userByToken, sessionHash,
+  db, DATA_DIR, hashPassword, checkPassword, addTransaction, addTransactionEx, settleWager, buyOceanItem, buyTournamentReload, reloadsUsed, registerTournamentEntry, refundTournamentEntry, refundTournamentEntries, refundUnderfilledTournament, forfeitTournamentEntry, recordTournamentPrize, awardSatelliteTicket, createAccountWithSession, newSession, userByToken, sessionHash,
   publicUser, getSetting, setSetting, refundOpenSessions, getClaim, claimReward, bumpMission, setMissionDone, missionPeriodKey,
 } from './db.js';
 import { createProductEvents, isBotOnlyHand } from './product-events.js';
@@ -68,7 +68,7 @@ import { buildHealthSummary, buildPlatformReport } from './admin-platform.js';
 import { advanceRoomLevel } from './tournament-controls.js';
 import { TournamentRoomOwner } from './tournament-room-owner.js';
 import { deleteRoomSnapshot, loadRoomSnapshot, saveRoomSnapshot } from './tournament-state.js';
-import { breakSchedule } from './tournament-clock.js';
+import { breakSchedule, breakState } from './tournament-clock.js';
 import { baseBlinds, levelMinutes, tournamentGame, tournamentLobby } from './tournament-lobby.js';
 import { SHOWCASE_FORMATS, SHOWCASE_RULES, isShowcaseId, planShowcase, showcaseRegistrants } from './showcase-tournaments.js';
 import { canTopUpWithBots, houseEventAction, isHouseEvent, nextDailyStart } from './tournament-recurrence.js';
@@ -902,11 +902,12 @@ function getLiveTable(id) {
     ...(row.game === 'spingold' && row.chip_economy ? { rakePercent: row.rake_percent ?? 5 } : {}),
   };
   const table = new PokerTable(cfg, {
+    onAddonBreak: (table) => scheduleTournamentRoomSave(TOURNAMENT_ROOMS.get(table.cfg.tournamentId)),
     canStartHand: (table) => {
       const t = table.tournament;
       if (t?.addon_chips && t.level > t.rebuy_until_level) {
         const room = TOURNAMENT_ROOMS.get(table.cfg.tournamentId);
-        if (!t.addonBreakUntil) {
+        if (!t.addonBreakUntil && !breakState(t, Date.now()).nextBreakAt) {
           // All flights finish their current hand before the shared 60-second offer.
           if (!room || room.anyHandInProgress()) { table.nextHandAt = Date.now() + 250; return false; }
           t.addonBreakUntil = Date.now() + 60000;
@@ -1331,7 +1332,9 @@ function cashOutSeat(table, userId, reason, opts = {}) {
     consumeTournamentEntry(table, userId);
     const room = TOURNAMENT_ROOMS.get(table.cfg.tournamentId);
     if (room) closeAtMoney(room, room.playersRemaining());
-    if (!usesOrganizerChips(table) && table.cfg.tournamentId) {
+    // A managed leaver ranked in the money keeps that place; the final payout records it.
+    const ranked = table.tournament.managed && room?.isFinished(userId);
+    if (!usesOrganizerChips(table) && table.cfg.tournamentId && !ranked) {
       try { forfeitTournamentEntry(userId, table.cfg.tournamentId, `${table.cfg.name} — forfeited`); }
       catch (e) { console.error('tourney forfeit', e); }
     }
@@ -1488,11 +1491,6 @@ function closeAtMoney(room, remaining) {
   db.prepare('UPDATE tournaments SET itm_closed=1 WHERE id=?').run(t.id);
   room.tournament.itm_closed = 1;
   room.tournament.prizePool = tournamentPrizePool({...t,itm_closed:1});
-}
-
-function reloadsUsed(tid, uid, kind) {
-  return db.prepare('SELECT COUNT(*) n FROM transactions WHERE tournament_id=? AND user_id=? AND kind=?')
-    .get(tid,uid,'tourney_' + kind).n;
 }
 
 function tournamentPrizePool(t) {
@@ -1880,11 +1878,8 @@ function completeHouseEvent(t) {
  */
 function recurHouseEvent(t, now = Date.now()) {
   PROP_BETS.sweep();
-  const next = db.prepare("UPDATE tournaments SET status='registering', start_at=?, entrants=0 WHERE id=? AND status='completed'")
+  db.prepare("UPDATE tournaments SET status='registering', start_at=?, entrants=0 WHERE id=? AND status='completed'")
     .run(nextDailyStart(t.start_at, now), t.id);
-  if (!next.changes) return;
-  db.prepare('DELETE FROM tourney_award_entries WHERE tournament_id=?').run(t.id);
-  deleteTournamentRoomState(t.id);
 }
 
 /**
@@ -2567,7 +2562,7 @@ const server = http.createServer(async (req, res) => {
             WHERE r.tournament_id = ? ORDER BY r.created_at, r.rowid LIMIT ?`).all(id, LOBBY_PLAYER_LIMIT), ...showcaseRegistrants(t)]
         : [];
       const countryOf = db.prepare('SELECT country FROM users WHERE id = ?');
-      const lobby = tournamentLobby({ t, room, registrants, countryOf: (uid) => countryOf.get(uid)?.country || '' });
+      const lobby = tournamentLobby({ t, room, full: tournamentIsFull(t, room), registrants, countryOf: (uid) => countryOf.get(uid)?.country || '' });
       const counts = new Map(db.prepare('SELECT user_id,entry_count FROM tourney_award_entries WHERE tournament_id=? AND entry_id IS NOT NULL')
         .all(id).map(r => [r.user_id,r.entry_count]));
       return json(res, 200, {
@@ -3936,6 +3931,8 @@ const server = http.createServer(async (req, res) => {
       // entry ledger moves those); reopening a finished event counts only its real
       // registrations, never the old run's field. Disabling a registering event cancels it: refund its entries.
       const saved = db.prepare('SELECT * FROM tournaments WHERE id=?').get(id);
+      if (['completed', 'cancelled'].includes(prev?.status) && ['registering', 'running'].includes(saved.status))
+        disposeTournamentRoom(id, { force: true });
       if (!saved.enabled && saved.status === 'registering') refundCancelledTournament(saved, 'Tournament cancelled');
       return json(res, 200, { ok: true, id });
     }

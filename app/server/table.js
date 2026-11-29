@@ -580,8 +580,18 @@ export class PokerTable {
   startHand(now = Date.now()) {
     if (this.tournament) {
       const { breakEndsAt } = breakState(this.tournament, now);
-      if (breakEndsAt) { this.nextHandAt = breakEndsAt; return; }
-      syncBlindClock(this.tournament, now);
+      const level = syncBlindClock(this.tournament, now);
+      if (breakEndsAt) {
+        const t = this.tournament;
+        if (t.addon_chips && level > t.rebuy_until_level && !t.addonBreakUntil) {
+          t.addonBreakUntil = breakEndsAt;
+          this.hooks.onAddonBreak?.(this);
+        }
+        if (t.addon_chips && now < t.addonBreakUntil)
+          this.emit({ type: 'addon_offer', until: t.addonBreakUntil, chips: t.addon_chips, price: t.addon_fee });
+        this.nextHandAt = breakEndsAt;
+        return;
+      }
       this.applyTournamentLevel();
     }
     if (this.financialError) return;
