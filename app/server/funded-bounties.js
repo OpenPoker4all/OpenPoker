@@ -8,6 +8,15 @@ export function bountyPart(t) {
   return Math.min(t.buyin, Math.max(0, Math.floor(t.bounty || t.buyin / 2)));
 }
 
+// The Mystery phase a knockout is judged in. While entrants are still being seated, the
+// registrant count bounds the field. Once registration closes, the seated field is
+// authoritative: a bust settles before it is recorded, so the busted player still counts
+// and left<=places means they finished in a paid place.
+export function mysteryField({ closed, remaining, registrants, places }) {
+  const left = closed ? remaining : Math.max(remaining, registrants);
+  return { left, places, closed };
+}
+
 // Largest remainders, preserving the covering pot's odd-chip order on ties.
 function split(total, weights) {
   const sum = weights.reduce((n,w) => n + BigInt(w), 0n);

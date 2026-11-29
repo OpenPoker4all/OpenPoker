@@ -32,7 +32,7 @@ import {
   setPendingTopUp, settleBeforeDeal, noteTopUpApplied, topUpRequestError,
 } from './chip-moves.js';
 import { TournamentRoom, MAX_FLIGHTS } from './tournament-room.js';
-import { bountyMode, bountyPart, bountyLedger } from './funded-bounties.js';
+import { bountyMode, bountyPart, bountyLedger, mysteryField } from './funded-bounties.js';
 import { bubblePlace, flightTableId, ordinal, payoutTable, prizePoolOf, tournamentTableIds } from './tournament.js';
 import * as waitlist from './waitlist.js';
 import { ensureWaitlistTable, loadWaitlist, saveWaitlist } from './waitlist-store.js';
@@ -1522,13 +1522,12 @@ function tournamentDescriptor(t) {
       mysteryPhase: () => {
         const room = TOURNAMENT_ROOMS.get(t.id);
         if (!room) return { closed: false };
-        const closed = bountyRegistrationClosed(t, room);
-        // While entrants are still being seated, the registrant count bounds the field. Once
-        // registration closes, the seated field is authoritative: a bust settles before it is
-        // recorded, so the busted player still counts and left<=places means they finished paid.
-        const left = closed ? room.playersRemaining()
-          : Math.max(room.playersRemaining(), realRegistrants(t.id));
-        return { left, places: room.payouts().length, closed };
+        return mysteryField({
+          closed: bountyRegistrationClosed(t, room),
+          remaining: room.playersRemaining(),
+          registrants: realRegistrants(t.id),
+          places: room.payouts().length,
+        });
       },
       settleBounty: (victim, winners, phase) => bounties.knockout(t, victim, winners, phase,
         (id, amount, source) => payFundedBounty(t, id, amount, source)),

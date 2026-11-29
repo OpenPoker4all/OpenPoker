@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { bountyLedger, bountyPart } from './funded-bounties.js';
+import { bountyLedger, bountyPart, mysteryField } from './funded-bounties.js';
 
 function event(mode) {
   const db = new DatabaseSync(':memory:');
@@ -56,5 +56,33 @@ test('a bot cannot fund or collect a knockout or champion credit', () => {
   assert.deepEqual(paid,[[6,606]]);
   ledger.finish(t,'bot-1',credit); ledger.finish(t,6,credit);
   assert.deepEqual(paid,[[6,606]]);
+  db.close();
+});
+
+test('Mystery field: registrants bound it while open, the seated field decides once closed', () => {
+  // Open registration: six registered, four seated so far, nobody is in the money yet.
+  assert.deepEqual(mysteryField({closed:false,remaining:4,registrants:6,places:3}),{left:6,places:3,closed:false});
+  // Closed: the busted player still counts, so four left means the 4th-place bust is unpaid...
+  assert.deepEqual(mysteryField({closed:true,remaining:4,registrants:6,places:3}),{left:4,places:3,closed:true});
+  // ...and three left means the 3rd-place bust finished paid, which opens an envelope.
+  const { db, ledger, t } = event('MYSTERY');
+  let total = 0;
+  const credit = (_,n) => { total += n; };
+  ledger.knockout(t,1,[{id:6,amount:10}],mysteryField({closed:true,remaining:4,registrants:6,places:3}),credit);
+  assert.equal(total,0);
+  ledger.knockout(t,2,[{id:6,amount:10}],mysteryField({closed:true,remaining:3,registrants:6,places:3}),credit);
+  assert.ok(total>0);
+  db.close();
+});
+
+test('a seated leaver keeps their bounty stake in the reserve and the champion collects it', () => {
+  const { db, ledger, t } = event('BOUNTY');
+  const paid = [];
+  const credit = (id,n) => paid.push([id,n]);
+  // Player 3 walks away after being seated. Only unseated entrants are withdrawn, so the stake stays funded.
+  ledger.knockout(t,1,[{id:2,amount:1}],{},credit);
+  ledger.finish(t,2,credit);
+  assert.equal(paid.reduce((n,[,a])=>n+a,0),606,'every bounty stake, the leaver\'s included, is paid out');
+  assert.deepEqual(paid.at(-1),[2,555]);
   db.close();
 });
