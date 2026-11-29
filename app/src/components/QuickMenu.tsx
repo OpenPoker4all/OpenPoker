@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../lib/store';
-import { money } from '../lib/api';
+import { organizerChipsApi } from '../lib/organizer-chips-api';
+import { loadDiamondAccount } from './Diamonds';
+import { playMoneyUnits, totalBalance } from '../lib/walletTotals';
 import { Avatar } from './Avatar';
 import { sound } from '../lib/sound';
 
@@ -23,9 +25,27 @@ const WORKSPACES = [
   { icon: '♠', label: 'Organiser', to: '/organiser' },
 ];
 
+/** Cash Chips and Diamonds live per organizer; the menu shows each total, or null while unknown. */
+function useWalletTotals(open: boolean, signedIn: boolean) {
+  const [totals, setTotals] = useState<{ cashChips: number | null; diamonds: number | null }>({ cashChips: null, diamonds: null });
+  useEffect(() => {
+    if (!open) return;
+    if (!signedIn) { setTotals({ cashChips: 0, diamonds: 0 }); return; }
+    let live = true;
+    const settle = (key: 'cashChips' | 'diamonds') => (value: number | null) => { if (live) setTotals((now) => ({ ...now, [key]: value })); };
+    organizerChipsApi.mine().then((account) => totalBalance(account.balances)).catch(() => null).then(settle('cashChips'));
+    loadDiamondAccount().then((account) => totalBalance(account.balances)).catch(() => null).then(settle('diamonds'));
+    return () => { live = false; };
+  }, [open, signedIn]);
+  return totals;
+}
+
+const shown = (value: number | null) => value === null ? '—' : value.toLocaleString();
+
 export function QuickMenu() {
   const { user, navigate, route } = useApp();
   const [open, setOpen] = useState(false);
+  const wallet = useWalletTotals(open, Boolean(user && !user.is_guest));
   useEffect(() => {
     const onOpen = () => setOpen(true);
     window.addEventListener('gg:quickmenu', onOpen);
@@ -48,10 +68,9 @@ export function QuickMenu() {
           </div>
         </div>
         <div className="quick-balances">
-          <div><small>USD</small><b>{money(user?.balance ?? 0)}</b></div>
-          <div><small>P$</small><b>{(user?.play_chips ?? 0).toLocaleString()}</b></div>
-          <div><small>T$</small><b>T${(user?.tickets ?? 0).toLocaleString()}</b></div>
-          <div><small>XP</small><b>{((user?.xp ?? 0) / 1000).toFixed(1)}K</b></div>
+          <div className="qb-play"><small>Play Money</small><b>{playMoneyUnits(user?.balance).toLocaleString()}</b><span>Free · test anywhere</span></div>
+          <div className="qb-chips"><small>Cash Chips</small><b>{shown(wallet.cashChips)}</b><span>Bought from organizers</span></div>
+          <div className="qb-diamonds"><small>Diamonds</small><b>{shown(wallet.diamonds)}</b><span>Trade in Marketplace</span></div>
         </div>
         <button className="quick-cashier" onClick={() => go('/cashier')}>Cashier</button>
         {user && !user.is_guest && (

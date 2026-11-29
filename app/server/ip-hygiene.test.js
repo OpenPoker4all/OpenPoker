@@ -84,6 +84,17 @@ test('all 20 preset avatars are valid original JPEGs distinct from legacy crops'
   }
 });
 
+test('the 12 DanGG Stars avatars are WebP files with a provenance record', () => {
+  assert.equal(fs.existsSync(path.join(REPO_ROOT, 'docs', 'original-avatars.md')), true, 'missing docs/original-avatars.md');
+  for (let i = 1; i <= 12; i += 1) {
+    const file = path.join(APP_DIR, 'public', 'assets', 'avatars', `dg-${String(i).padStart(2, '0')}.webp`);
+    const bytes = fs.readFileSync(file);
+    assert.ok(bytes.length > 10000, `avatar ${file} unexpectedly small`);
+    assert.equal(bytes.subarray(0, 4).toString('latin1'), 'RIFF', `${file} must be RIFF`);
+    assert.equal(bytes.subarray(8, 12).toString('latin1'), 'WEBP', `${file} must be WebP`);
+  }
+});
+
 const SUPPORTED_LANGS = [
   'en', 'ro', 'de', 'fr', 'es', 'pt-br', 'ru', 'zh-cn', 'ja', 'ko',
   'tr', 'pl', 'zh-tw', 'vi', 'id', 'th', 'sv', 'et', 'lv', 'da',
