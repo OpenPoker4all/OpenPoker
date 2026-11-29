@@ -29,7 +29,7 @@ export function OceanLevel({ points, gems, onAbout }: { points: number; gems: nu
           : <>You reached the top of the reef — <b>Shark</b>.</>}
       </p>
 
-      <OceanTierCards current={tier} />
+      <OceanTierCards current={tier} points={total} />
 
       <div className="ocean-more">
         <button type="button" onClick={onAbout}>More about DanGG Rewards ↗</button>

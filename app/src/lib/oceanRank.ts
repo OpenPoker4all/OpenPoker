@@ -44,6 +44,31 @@ export function rankArt(tier: OceanTier): string {
 /** DanGG Rewards hero banner. */
 export const REWARDS_BANNER = '/assets/ocean/dangg-rewards-banner.webp';
 
+/** Ocean Points earned per 1 Play Money of rake paid (GGPoker: 100 Tide Points per $1). */
+export const POINTS_PER_PLAY_MONEY = 100;
+
+export type RankConditions = {
+  /** reached: a rank below the player's; current: the player's rank; ahead: still to reach; unknown: no player. */
+  readonly status: 'reached' | 'current' | 'ahead' | 'unknown';
+  readonly points: number;
+  readonly rakePlayMoney: number;
+  readonly toGo: number;
+  /** Progress toward this rank from zero, 0-100. */
+  readonly pct: number;
+};
+
+/** What it takes to reach `tier`, and where a player with `points` stands against it. */
+export function rankConditions(tier: OceanTier, points: number | null | undefined): RankConditions {
+  const base = { points: tier.min, rakePlayMoney: tier.min / POINTS_PER_PLAY_MONEY };
+  if (!Number.isFinite(points)) return { ...base, status: 'unknown', toGo: tier.min, pct: 0 };
+  const mine = oceanRank(points).tier.rank;
+  const have = Math.max(0, Math.floor(points as number));
+  const status = tier.rank < mine ? 'reached' : tier.rank === mine ? 'current' : 'ahead';
+  const toGo = Math.max(0, tier.min - have);
+  const pct = tier.min === 0 ? 100 : Math.min(100, Math.floor((have / tier.min) * 100));
+  return { ...base, status, toGo, pct };
+}
+
 /** Short Play Money amount for tier tables: 10K, 2.0M. */
 export function shortAmount(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
