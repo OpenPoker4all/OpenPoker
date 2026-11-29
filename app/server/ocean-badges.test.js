@@ -33,6 +33,6 @@ test('About DanGG Rewards explains the Play Money ladder, not XP', () => {
   const src = fs.readFileSync(path.join(root, 'src/pages/Rewards.tsx'), 'utf8');
   const about = src.slice(src.indexOf("section === 'about'"), src.indexOf("section === 'store'"));
   assert.match(about, /Play Money/);
-  assert.match(about, /OCEAN_TIERS/);
+  assert.match(about, /<OceanTierCards \/>/);
   assert.doesNotMatch(about, /\bXP\b/);
 });

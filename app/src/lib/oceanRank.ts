@@ -1,16 +1,17 @@
 // The DanGG Ocean ladder, Fish to Shark, ranked by Play Money bet in poker (like GGPoker's played-money points).
 
-export type OceanTier = { readonly name: string; readonly min: number; readonly rank: number };
+/** `metal` is the badge rim colour, used for the card glow. */
+export type OceanTier = { readonly name: string; readonly min: number; readonly rank: number; readonly metal: string };
 
 export const OCEAN_TIERS: readonly OceanTier[] = Object.freeze([
-  { name: 'Fish', min: 0, rank: 0 },
-  { name: 'Shrimp', min: 10_000, rank: 1 },
-  { name: 'Crab', min: 50_000, rank: 2 },
-  { name: 'Turtle', min: 200_000, rank: 3 },
-  { name: 'Octopus', min: 750_000, rank: 4 },
-  { name: 'Dolphin', min: 2_000_000, rank: 5 },
-  { name: 'Whale', min: 5_000_000, rank: 6 },
-  { name: 'Shark', min: 10_000_000, rank: 7 },
+  { name: 'Fish', min: 0, rank: 0, metal: '#c08a54' },
+  { name: 'Shrimp', min: 10_000, rank: 1, metal: '#e0875e' },
+  { name: 'Crab', min: 50_000, rank: 2, metal: '#c9d0d8' },
+  { name: 'Turtle', min: 200_000, rank: 3, metal: '#3fb67f' },
+  { name: 'Octopus', min: 750_000, rank: 4, metal: '#e6b54e' },
+  { name: 'Dolphin', min: 2_000_000, rank: 5, metal: '#4f93ec' },
+  { name: 'Whale', min: 5_000_000, rank: 6, metal: '#f2c45c' },
+  { name: 'Shark', min: 10_000_000, rank: 7, metal: '#ff5a6a' },
 ].map((t) => Object.freeze(t)));
 
 export type OceanRank = {
