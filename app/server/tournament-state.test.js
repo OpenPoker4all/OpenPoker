@@ -63,3 +63,13 @@ test('load and delete tolerate missing rows and malformed JSON', () => {
   deleteRoomSnapshot(db, 'ok');
   assert.match(db.calls.run[0].sql, /DELETE FROM tourney_state/);
 });
+
+test('a shutdown flush saves even mid-hand, voiding the interrupted hand', () => {
+  const db = fakeDb();
+  const liveTables = new Map([['trn-1-1', { table: { handInProgress: () => true } }]]);
+  let asked = null;
+  const room = { ...fakeRoom(), snapshot: (opts) => { asked = opts; return { version: 1, flights: [] }; } };
+  assert.equal(saveRoomSnapshot(room, { liveTables, db, voidLiveHands: true }).ok, true);
+  assert.deepEqual(asked, { voidLiveHands: true });
+  assert.equal(db.calls.run.length, 1);
+});

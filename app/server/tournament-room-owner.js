@@ -60,10 +60,10 @@ export class TournamentRoomOwner {
     this.deleteSnapshot?.(id);
   }
 
-  save(room) {
+  save(room, opts = {}) {
     if (!room || room.winner) return { ok: false, reason: 'finished' };
     try {
-      return this.saveSnapshot(room);
+      return this.saveSnapshot(room, opts);
     } catch {
       return { ok: false, reason: 'snapshot failed' };
     }
@@ -91,8 +91,9 @@ export class TournamentRoomOwner {
     return { saved: results.filter((result) => result.ok).length, skipped: results.filter((result) => !result.ok).length, rooms: results };
   }
 
-  flushAll() {
-    for (const room of this.rooms.values()) this.save(room);
+  /** Save every room; `{ voidLiveHands: true }` at shutdown so a mid-hand room is saved too. */
+  flushAll(opts = {}) {
+    for (const room of this.rooms.values()) this.save(room, opts);
   }
 
   restoreRunning(rows) {

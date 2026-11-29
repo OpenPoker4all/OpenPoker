@@ -726,3 +726,20 @@ test('seedBots does nothing once the event has a winner', () => {
   room.winner = { id: 'p1' };
   assert.equal(room.seedBots(12), 0);
 });
+
+test('a snapshot that voids the running hand returns every player to their stack at the start of the hand', () => {
+  const { room, tables } = harness();
+  room.seat(player(1), { stack: 1000 });
+  room.seat(player(2), { stack: 1000 });
+  const table = tables.get('tourney-t1');
+  // Mid-hand: p1 has 600 in the pot, p2 has 400.
+  table.inHand = true;
+  table.handStartStack = { p1: 1000, p2: 1000 };
+  table.seatOf('p1').player.stack = 400;
+  table.seatOf('p2').player.stack = 600;
+
+  const live = room.snapshot();
+  assert.deepEqual(live.flights[0].players.map((p) => p.stack), [400, 600], 'a normal snapshot keeps the live stacks');
+  const voided = room.snapshot({ voidLiveHands: true });
+  assert.deepEqual(voided.flights[0].players.map((p) => p.stack), [1000, 1000]);
+});
