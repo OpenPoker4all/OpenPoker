@@ -1490,7 +1490,6 @@ function closeAtMoney(room, remaining) {
   if (remaining > paidPlaces(entries)) return;
   db.prepare('UPDATE tournaments SET itm_closed=1 WHERE id=?').run(t.id);
   room.tournament.itm_closed = 1;
-  room.tournament.prizePool = tournamentPrizePool({...t,itm_closed:1});
 }
 
 function tournamentPrizePool(t) {
@@ -1597,6 +1596,18 @@ const TOURNAMENT_SEAT_CAPACITY = TOURNAMENT_SEATS * MAX_FLIGHTS;
 /** Fewest real players an event without bots may start with; below it the event is cancelled and refunded. */
 const MIN_TOURNAMENT_FIELD = 2;
 
+function settleDeferredPrizes(t, room) {
+  if (!(t.reentry_max || t.rebuy_max || t.addon_chips)) return;
+  const payouts = room.payouts();
+  for (const finish of room.finished) {
+    finish.payout = payouts.find(row => row.place === finish.place)?.amount || 0;
+    if (typeof finish.id === 'number') {
+      recordTournamentPrize(finish.id, t.id, 'tourney_payout', finish.payout, t.name + ' — finished ' + ordinal(finish.place));
+      PROP_BETS.recordBust(t.id, finish.id, finish.place);
+    }
+  }
+}
+
 /** Build a live multi-table room; TournamentRoomOwner caches and restores it. */
 function makeTournamentRoom(t) {
   const seats = TOURNAMENT_SEATS;
@@ -1635,16 +1646,7 @@ function makeTournamentRoom(t) {
         if (!provisional && payout > 0 && table) table.emit({ type: 'tourney_payout', id: playerId, nick, place, payout });
       },
       persistWinner: ({ playerId, nick, prize, tableId }) => {
-        if (t.reentry_max || t.rebuy_max || t.addon_chips) {
-          const final = room.payouts();
-          for (const finish of room.finished) {
-            finish.payout = final.find(row => row.place === finish.place)?.amount || 0;
-            if (typeof finish.id === 'number') {
-              recordTournamentPrize(finish.id,t.id,'tourney_payout',finish.payout,t.name + ' — finished ' + ordinal(finish.place));
-              PROP_BETS.recordBust(t.id,finish.id,finish.place);
-            }
-          }
-        }
+        settleDeferredPrizes(t, room);
         if (t.chip_economy) {
           db.exec('BEGIN IMMEDIATE');
           try {
@@ -1862,6 +1864,7 @@ function houseEventHadHumans(id) {
 
 /** Close a running house event whose real players are all out; only bots were left playing. */
 function completeHouseEvent(t) {
+  settleDeferredPrizes(t, TOURNAMENT_ROOMS.get(t.id));
   disposeTournamentRoom(t.id, { force: true });
   TOURNAMENT_ROOMS.delete(t.id);
   deleteTournamentRoomState(t.id);

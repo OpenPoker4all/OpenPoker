@@ -21,7 +21,7 @@ import {
   payoutTable,
   ticketFor,
 } from './tournament.js';
-import { resumeLevelStart, syncBlindClock } from './tournament-clock.js';
+import { breakState, resumeLevelStart, syncBlindClock } from './tournament-clock.js';
 
 export const MAX_FLIGHTS = 24;
 
@@ -102,6 +102,7 @@ export class TournamentRoom {
     const level = Math.max(1, Number(snapshot.level) || 1);
     const until = Number(snapshot.addonBreakUntil) || null;
     this.tournament.addonBreakUntil = snapshot.savedAt && until > snapshot.savedAt
+      && breakState(this.tournament, snapshot.savedAt).breakEndsAt !== until
       ? until + Math.max(0, now - snapshot.savedAt) : until;
     this.tournament.level = level;
     this.tournament.levelStartedAt = resumedLevelStart(this.tournament, snapshot, now);

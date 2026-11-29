@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
+import { payoutTable } from './tournament.js';
 import { startServer } from './test-helpers.js';
 
 const PASSWORD = 'secret12';
@@ -15,7 +16,7 @@ async function signUp(srv, nick) {
  * Create and fill a late-reg event, then restart it as running with the last
  * `busted` registrants already out (most recent bust = best place).
  */
-async function runningEvent({ id, field, busted, rules = {} }) {
+async function runningEvent({ id, field, busted, bots = 0, reloadPool = 0, rules = {} }) {
   let srv = await startServer();
   const { dataDir } = srv;
   const admin = await srv.login('admin', 'admin123');
@@ -25,8 +26,8 @@ async function runningEvent({ id, field, busted, rules = {} }) {
     starting_stack: 1000, late_reg: 60, ...rules,
   } });
   assert.equal(created.status, 200, JSON.stringify(created.data));
-  const players = [];
-  for (let i = 0; i < field; i++) {
+  const players = Array.from({ length: bots }, (_, i) => ({ id: 'bot-' + i, nick: 'Bot ' + i, isBot: true, seat: i, stack: 1000 }));
+  for (let i = bots; i < field; i++) {
     const nick = id.slice(0, 6) + '_' + i;
     const token = await signUp(srv, nick);
     assert.equal((await srv.post(route + '/register', { token })).status, 200);
@@ -38,7 +39,7 @@ async function runningEvent({ id, field, busted, rules = {} }) {
   const alive = players.slice(0, field - busted);
   const db = new DatabaseSync(join(dataDir, 'ggpoker.db'));
   try {
-    db.prepare("UPDATE tournaments SET status='running', start_at=? WHERE id=?").run(new Date().toISOString(), id);
+    db.prepare("UPDATE tournaments SET status='running', start_at=?, reload_pool=? WHERE id=?").run(new Date().toISOString(), reloadPool, id);
     const drop = db.prepare('DELETE FROM tourney_regs WHERE tournament_id=? AND user_id=?');
     for (const p of out) drop.run(id, p.id);
     const finished = out.map((p, i) => ({ ...p, place: field - i, payout: 0, tableId }));
@@ -48,7 +49,7 @@ async function runningEvent({ id, field, busted, rules = {} }) {
   } finally {
     db.close();
   }
-  srv = await startServer({ dataDir });
+  srv = await startServer({ dataDir, env: bots ? { GGPOKER_TOURNEY_SCHEDULER_MS: '100' } : {} });
   return { srv, route };
 }
 
@@ -84,14 +85,14 @@ test('late registration closes once the remaining field fits the paid places', a
   }
 });
 
-test('reaching the money drops an unmet guarantee to the entry total', async () => {
+test('reaching the money closes registration and preserves the guarantee', async () => {
   const { srv, route } = await runningEvent({ id: 'itm-gtd', field: 7, busted: 4, rules: { gtd: 10000 } });
   try {
     assert.equal((await srv.get(route)).data.prizePool, 10000);
     const late = await srv.post(route + '/register', { token: await signUp(srv, 'gtd_late') });
     assert.equal(late.status, 400, JSON.stringify(late.data));
     assert.match(late.data.error, /in the money/i);
-    assert.equal((await srv.get(route)).data.prizePool, 7 * 110);
+    assert.equal((await srv.get(route)).data.prizePool, 10000);
   } finally {
     await srv.stop();
   }
@@ -138,4 +139,19 @@ test('a provisional event keeps the prize of a player who leaves in the money', 
   } finally {
     await srv.stop();
   }
+});
+
+test('closing a reload house event pays ranked humans when only bots remain', async () => {
+  const id = 'house-reload';
+  const { srv, route } = await runningEvent({ id, field: 7, bots: 2, busted: 5, reloadPool: 1000,
+    rules: { buyin: 0, fee: 0, addon_chips: 1000, addon_fee: 100, rebuy_until_level: 1 } });
+  try {
+    assert.ok(await waitFor(async () => (await srv.get(route)).data.tournament.status !== 'running'));
+    const db = new DatabaseSync(join(srv.dataDir, 'ggpoker.db'));
+    try {
+      const prizes = db.prepare(`SELECT u.nick, t.amount FROM transactions t JOIN users u ON u.id=t.user_id
+        WHERE t.tournament_id=? AND t.kind IN ('tourney_payout','tourney_win') AND t.amount>0`).all(id);
+      assert.deepEqual(prizes.map(p => [p.nick, p.amount]), [['house-_6', payoutTable(7, 1000)[2].amount]]);
+    } finally { db.close(); }
+  } finally { await srv.stop(); }
 });

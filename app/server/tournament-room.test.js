@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TournamentRoom, MAX_FLIGHTS } from './tournament-room.js';
 import { payoutFor, payoutTable } from './tournament.js';
+import { addonBreak } from './tournament-reloads.js';
 import { PokerTable } from './table.js';
 
 // A fake PokerTable with just the surface the room uses. Bots are only added
@@ -1025,4 +1026,15 @@ test('the level does not advance during a break', () => {
   for (const minute of [55, 57, 59]) assert.equal(room.syncLevel(BREAK_ANCHOR + minute * MIN), 2, `minute ${minute}`);
   assert.equal(room.tournament.levelStartedAt, BREAK_ANCHOR + 55 * MIN);
   assert.equal(room.syncLevel(BREAK_ANCHOR + 70 * MIN), 3);
+});
+
+test('restore keeps a scheduled add-on break on its wall clock', () => {
+  const until = BREAK_ANCHOR + 60 * MIN;
+  for (const minute of [58, 64]) {
+    const { room } = breakHarness();
+    room.tournament.addon_chips = 1000;
+    room.restore({ version: 1, savedAt: BREAK_ANCHOR + 56 * MIN, addonBreakUntil: until }, BREAK_ANCHOR + minute * MIN);
+    assert.equal(room.tournament.addonBreakUntil, until);
+    assert.equal(addonBreak(room.tournament, until), false);
+  }
 });
