@@ -2490,6 +2490,7 @@ const server = http.createServer(async (req, res) => {
       const maxPlayers = b.max_players ?? 1000;
       if (!Number.isSafeInteger(maxPlayers) || maxPlayers < 2 || maxPlayers > 1000) return json(res, 400, { error: 'Maximum players must be a whole number from 2 to 1000.' });
       const mode = ['STANDARD', 'BOUNTY', 'MYSTERY', 'SATELLITE', 'FLIP'].includes(b.mode) ? b.mode : 'STANDARD';
+      if (mode === 'SATELLITE' && Object.values(rules).some(Boolean)) return json(res, 400, { error: 'Satellites do not support re-entry, rebuys or add-ons.' });
       if (playMoney && ![buyin, fee, startingStack, Number(b.bounty || 0)].every((n) => Number.isSafeInteger(n) && n >= 0 && n <= 9_000_000_000)) return json(res, 400, { error: 'Use bounded whole Play Money chips.' });
       if (!playMoney && chipEconomyEnabled && (mode === 'SATELLITE' || buyin < 1 || ![buyin, fee, startingStack, Number(b.bounty || 0)].every((n) => Number.isSafeInteger(n) && n >= 0 && n <= 9_000_000_000))) return json(res, 400, { error: 'Use whole Cash Chips, a positive buy-in, and a supported tournament mode.' });
       if (!playMoney && chipEconomyEnabled && ['BOUNTY', 'MYSTERY'].includes(mode) && Number(b.bounty || 0) < 1) return json(res, 400, { error: 'Configure a positive Cash Chip bounty.' });
@@ -2594,7 +2595,7 @@ const server = http.createServer(async (req, res) => {
       if (already) return json(res, 400, { error: 'Already registered' });
       const room = t.status === 'running' ? ensureTournamentRoom(t) : null;
       if (room && !isShowcaseId(id) && hasSpentEntry(id, u.id)) {
-        const count = db.prepare('SELECT entry_count FROM tourney_award_entries WHERE tournament_id=? AND user_id=?').get(id,u.id).entry_count;
+        const count = db.prepare('SELECT entry_count FROM tourney_award_entries WHERE tournament_id=? AND user_id=?').get(id,u.id)?.entry_count ?? 0;
         if (!room.isFinished(u.id) || room.tableOf(u.id) || (t.reentry_max !== -1 && count > t.reentry_max))
           return json(res,400,{error:'You already entered this tournament'});
       }
@@ -3883,7 +3884,13 @@ const server = http.createServer(async (req, res) => {
       if (!requireManagement(a, 'tournaments-manager', 'admin_tournament_configure', res)) return;
       const id = b.id || `t${Date.now()}`;
       if (usageBilling && db.prepare('SELECT 1 FROM tournaments WHERE id=? AND private=1').get(id)) return json(res, 409, { error: 'Reschedule private events through the owner billing workflow.' });
-      const rules = reloadRules({...db.prepare('SELECT * FROM tournaments WHERE id=?').get(id), ...b});
+      const prev = db.prepare('SELECT * FROM tournaments WHERE id=?').get(id);
+      const rules = reloadRules({...prev, ...b});
+      const hasReloads = Object.values(rules).some(Boolean);
+      if (hasReloads && (b.mode ?? prev?.mode) === 'SATELLITE')
+        return json(res, 400, { error: 'Satellites do not support re-entry, rebuys or add-ons.' });
+      if (prev && prev.status !== 'registering' && Object.keys(rules).some((k) => (prev[k] ?? 0) !== rules[k]))
+        return json(res, 400, { error: 'Reload rules are locked once registration closes.' });
       db.prepare(`INSERT INTO tournaments (id,name,game,buyin,fee,gtd,start_at,status,max_players,entrants,starting_stack,blind_speed,late_reg,format,mode,bounty,ticket,enabled)
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT(id) DO UPDATE SET name=excluded.name, game=excluded.game, buyin=excluded.buyin, fee=excluded.fee, gtd=excluded.gtd,
