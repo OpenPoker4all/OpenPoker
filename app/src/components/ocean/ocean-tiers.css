@@ -26,6 +26,9 @@
 .otc-name { color: #fff; font: 800 17px/1.1 var(--head-font, system-ui), sans-serif; letter-spacing: .01em; }
 .otc-min { color: #9fb3c6; font-size: 12.5px; }
 .otc-min strong { color: #f2c45c; font-weight: 800; }
+.otc-perks { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 2px; }
+.otc-perks > span { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; background: rgba(0, 0, 0, .3); border: 1px solid rgba(255, 255, 255, .08); color: #dfe8f0; font-size: 12px; font-weight: 800; }
+.otc-gem { display: inline-block; width: 13px; height: 11px; clip-path: polygon(25% 0, 75% 0, 100% 35%, 50% 100%, 0 35%); background: linear-gradient(160deg, #e6fbff, #6fd3ff 40%, #1f8fd6); }
 
 /* the player's rank */
 .otc-card.is-current {

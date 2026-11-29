@@ -1,18 +1,24 @@
 // The DanGG Ocean ladder, Fish to Shark, ranked by Ocean Points: GGPoker's Tide Points with Play Money
 // (100 points per 1 Play Money of rake paid, so Shark's 10,000,000 points is 100,000 Play Money of rake).
 
-/** `metal` is the badge rim colour, used for the card glow. */
-export type OceanTier = { readonly name: string; readonly min: number; readonly rank: number; readonly metal: string };
+/**
+ * `metal` is the badge rim colour (card glow); `gems` the GEM multiplier; `cashback` the approximate %
+ * of rake returned as GEMs at store prices. Same values as server/ocean-tiers.js (GGPoker Ocean Rewards).
+ */
+export type OceanTier = {
+  readonly name: string; readonly min: number; readonly rank: number; readonly metal: string;
+  readonly gems: number; readonly cashback: number;
+};
 
 export const OCEAN_TIERS: readonly OceanTier[] = Object.freeze([
-  { name: 'Fish', min: 0, rank: 0, metal: '#c08a54' },
-  { name: 'Shrimp', min: 10_000, rank: 1, metal: '#e0875e' },
-  { name: 'Crab', min: 50_000, rank: 2, metal: '#c9d0d8' },
-  { name: 'Turtle', min: 200_000, rank: 3, metal: '#3fb67f' },
-  { name: 'Octopus', min: 750_000, rank: 4, metal: '#e6b54e' },
-  { name: 'Dolphin', min: 2_000_000, rank: 5, metal: '#4f93ec' },
-  { name: 'Whale', min: 5_000_000, rank: 6, metal: '#f2c45c' },
-  { name: 'Shark', min: 10_000_000, rank: 7, metal: '#ff5a6a' },
+  { name: 'Fish', min: 0, rank: 0, metal: '#c08a54', gems: 1.5, cashback: 16 },
+  { name: 'Shrimp', min: 10_000, rank: 1, metal: '#e0875e', gems: 2, cashback: 25 },
+  { name: 'Crab', min: 50_000, rank: 2, metal: '#c9d0d8', gems: 2.5, cashback: 30 },
+  { name: 'Turtle', min: 200_000, rank: 3, metal: '#3fb67f', gems: 3, cashback: 40 },
+  { name: 'Octopus', min: 750_000, rank: 4, metal: '#e6b54e', gems: 3.5, cashback: 50 },
+  { name: 'Dolphin', min: 2_000_000, rank: 5, metal: '#4f93ec', gems: 4, cashback: 60 },
+  { name: 'Whale', min: 5_000_000, rank: 6, metal: '#f2c45c', gems: 4.5, cashback: 70 },
+  { name: 'Shark', min: 10_000_000, rank: 7, metal: '#ff5a6a', gems: 5, cashback: 80 },
 ].map((t) => Object.freeze(t)));
 
 export type OceanRank = {

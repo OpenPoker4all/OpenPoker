@@ -116,7 +116,8 @@ import { CASHDROP_SETTING_KEYS, createCashDropLedger, createRushPool, readCashDr
 import { JACKPOT_SEED, jackpotAccrual } from './badBeat.js';
 import { countOnline, createPresence, displayOnline } from './online-count.js';
 import { parseByteRange } from './byte-range.js';
-import { playMoneyBet, oceanPoints } from './ocean-progress.js';
+import { playMoneyBet, oceanPoints, oceanGems } from './ocean-progress.js';
+import { OCEAN_LADDER, oceanTierFor, GEM_VOUCHERS } from './ocean-tiers.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 5198);
@@ -1985,7 +1986,9 @@ function rewardHandPlayed(table, summary) {
     if (p.isBot) continue;
     const points = raked && p.totalBet > 0 ? 1 : 0;
     const ocean = oceanPoints(table, p, summary?.rake, participants);
-    db.prepare('UPDATE users SET xp = xp + 1, vip_points = vip_points + ?, pm_played = pm_played + ?, ocean_points = ocean_points + ? WHERE id = ?').run(points, playMoneyBet(table, p), ocean, p.id);
+    const before = ocean ? db.prepare('SELECT ocean_points FROM users WHERE id = ?').get(p.id)?.ocean_points : 0;
+    const gems = oceanGems(ocean, before);
+    db.prepare('UPDATE users SET xp = xp + 1, vip_points = vip_points + ?, pm_played = pm_played + ?, ocean_points = ocean_points + ?, gems = gems + ? WHERE id = ?').run(points, playMoneyBet(table, p), ocean, gems, p.id);
     if (points) bumpMission(p.id, 'weekly-vip', points);
   }
   // Daily Leaderboard: the same raked, chips-in hands earn one point at this stake.
@@ -3230,36 +3233,21 @@ const server = http.createServer(async (req, res) => {
     }
 
     // ---------- DanGG rewards ----------
-    const OCEAN_LEVELS = [
-      { name: 'Clownfish', min: 0, rank: 0 }, { name: 'Shrimp', min: 500, rank: 1 },
-      { name: 'Crab', min: 1500, rank: 2 }, { name: 'Octopus', min: 3000, rank: 3 },
-      { name: 'Turtle', min: 6000, rank: 4 }, { name: 'Dolphin', min: 12000, rank: 5 },
-      { name: 'Shark', min: 25000, rank: 6 }, { name: 'Whale', min: 50000, rank: 7 },
-    ];
-    const OCEAN_ITEMS = [
-      { id: 'ticket5', name: 'T$5 Tournament Ticket', cost: 500, kind: 'TICKET', amount: 5, desc: 'One tournament ticket' },
-      { id: 'play100k', name: '100,000 Play Chips', cost: 800, kind: 'PLAY', amount: 100000, desc: 'Top up your P$ balance' },
-      { id: 'bonus25', name: '$25 Play Bonus', cost: 2000, kind: 'USD', amount: 2500, desc: 'Credited to your play balance' },
-      { id: 'ticket25', name: 'T$25 Ticket Pack', cost: 2200, kind: 'TICKET', amount: 25, desc: 'Five T$5 tickets' },
-      { id: 'bonus50', name: '$50 Play Bonus', cost: 3500, kind: 'USD', amount: 5000, desc: 'Credited to your play balance' },
-    ];
     if (p === '/api/ocean' && req.method === 'GET') {
       const u = requireUser(req, res); if (!u) return;
-      let lvl = OCEAN_LEVELS[0];
-      for (const l of OCEAN_LEVELS) if (u.gems >= l.min) lvl = l;
-      const idx = OCEAN_LEVELS.indexOf(lvl);
-      const next = OCEAN_LEVELS[idx + 1] || null;
+      const lvl = oceanTierFor(u.ocean_points);
+      const next = OCEAN_LADDER[OCEAN_LADDER.indexOf(lvl) + 1] || null;
       const hist = db.prepare("SELECT * FROM transactions WHERE user_id = ? AND kind = 'ocean' ORDER BY id DESC LIMIT 20").all(u.id);
       return json(res, 200, {
-        gems: u.gems, level: lvl, next,
-        progress: next ? Math.round(((u.gems - lvl.min) / (next.min - lvl.min)) * 100) : 100,
-        items: OCEAN_ITEMS, history: hist,
+        gems: u.gems, points: u.ocean_points ?? 0, level: { ...lvl, rank: OCEAN_LADDER.indexOf(lvl) }, next,
+        progress: next ? Math.floor((((u.ocean_points ?? 0) - lvl.min) / (next.min - lvl.min)) * 100) : 100,
+        items: GEM_VOUCHERS, history: hist,
       });
     }
     if (p === '/api/ocean/buy' && req.method === 'POST') {
       const u = requireUser(req, res); if (!u) return;
       const b = await readBody(req);
-      const item = OCEAN_ITEMS.find((i) => i.id === b.item);
+      const item = GEM_VOUCHERS.find((i) => i.id === b.item);
       if (!item) return json(res, 400, { error: 'unknown item' });
       if (u.gems < item.cost) return json(res, 400, { error: 'Not enough gems' });
       buyOceanItem(u.id, item);

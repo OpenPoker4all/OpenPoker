@@ -1,3 +1,5 @@
+import { oceanTierFor } from './ocean-tiers.js';
+
 // Ocean ladder progress: the Play Money a player bet in one poker hand.
 
 /**
@@ -23,4 +25,11 @@ export function oceanPoints(table, participant, rake, participants) {
   const total = (participants || []).reduce((sum, p) => sum + chipsIn(p), 0);
   const mine = chipsIn(participant);
   return total > 0 && mine > 0 ? Math.floor((Number(rake) * mine) / total) : 0;
+}
+
+/** GEMs for a hand: its Ocean Points times the GEM multiplier of the rank the player held before it. */
+export function oceanGems(points, pointsBefore) {
+  const p = Number(points);
+  if (!(p > 0)) return 0;
+  return Math.floor(p * oceanTierFor(pointsBefore).gems);
 }

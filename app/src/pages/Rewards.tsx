@@ -6,6 +6,7 @@ import { PageShell, SubNav } from '../components/PageShell';
 import { OceanLevel } from '../components/rewards/OceanLevel';
 import { Avatar } from '../components/Avatar';
 import { OceanTierCards } from '../components/ocean/OceanTierCards';
+import { GemStore } from '../components/ocean/GemStore';
 import { oceanRank } from '../lib/oceanRank';
 import { LEADER_METRICS, formatMetricValue, metricInfo, metricValueLabel, type LeaderMetric, type LeaderboardResponse } from '../lib/leaderboard';
 
@@ -18,8 +19,8 @@ const WHEEL = [
 export function Rewards({ initialTab }: { initialTab?: string } = {}) {
   const { user, refreshUser, toast, navigate } = useApp();
   const [tab, setTab] = useState(initialTab ?? 'ggpass');
-  // A Missions or DanGG Pass link asks for a tab, which lives in the GEM Store section.
-  const [section, setSection] = useState<'level' | 'store' | 'about'>(initialTab ? 'store' : 'level');
+  // A Missions or DanGG Pass link asks for a tab, which lives in the Pass & Missions section.
+  const [section, setSection] = useState<'level' | 'store' | 'about' | 'pass'>(initialTab ? 'pass' : 'level');
   const [missions, setMissions] = useState<any[]>([]);
   const [leaders, setLeaders] = useState<any[]>([]);
   const [spin, setSpin] = useState(0);
@@ -104,7 +105,7 @@ export function Rewards({ initialTab }: { initialTab?: string } = {}) {
         </div>
         <div className="mp-body">
           <aside className="mp-menu" aria-label="DanGG Rewards menu">
-            {([['level', 'My Ocean Level'], ['store', 'GEM Store'], ['about', 'About DanGG Rewards']] as const).map(([key, label]) => (
+            {([['level', 'My Ocean Level'], ['store', 'GEM Store'], ['about', 'About DanGG Rewards'], ['pass', 'Pass & Missions']] as const).map(([key, label]) => (
               <button key={key} type="button" className={'mp-menu-item' + (section === key ? ' on' : '')} aria-current={section === key ? 'page' : undefined} onClick={() => setSection(key)}>{label}</button>
             ))}
           </aside>
@@ -126,9 +127,11 @@ export function Rewards({ initialTab }: { initialTab?: string } = {}) {
               </div>
             )}
 
-            {section === 'store' && (
+            {section === 'store' && <GemStore />}
+
+            {section === 'pass' && (
               <>
-                <h2 className="ocean-store-title">GEM Store</h2>
+                <h2 className="ocean-store-title">Pass & Missions</h2>
                 <SubNav items={[{ key: 'ggpass', label: 'DanGG Pass' }, { key: 'missions', label: 'Daily missions' }, { key: 'wheel', label: 'Prize Wheel' }, { key: 'ranks', label: 'Fish ranks' }, { key: 'fishhistory', label: 'Fish history' }, { key: 'leaders', label: 'Leaderboard' }]} active={tab} onChange={setTab} />
 
         {tab === 'ggpass' && (

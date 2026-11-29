@@ -16,7 +16,7 @@ test('the app routes /missions and /dangg-pass to their Rewards tabs', () => {
 
 test('Rewards opens the tab section when a tab is asked for, and Ocean Level otherwise', () => {
   const src = read('src/pages/Rewards.tsx');
-  assert.match(src, /useState<'level' \| 'store' \| 'about'>\(initialTab \? 'store' : 'level'\)/);
+  assert.match(src, /useState<'level' \| 'store' \| 'about' \| 'pass'>\(initialTab \? 'pass' : 'level'\)/);
   assert.match(src, /export function Rewards\(\{ initialTab \}: \{ initialTab\?: string \} = \{\}\)/);
   assert.match(src, /useState\(initialTab \?\? 'ggpass'\)/);
 });
