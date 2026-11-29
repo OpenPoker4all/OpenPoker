@@ -32,6 +32,7 @@ import {
   setPendingTopUp, settleBeforeDeal, noteTopUpApplied, topUpRequestError,
 } from './chip-moves.js';
 import { TournamentRoom, MAX_FLIGHTS } from './tournament-room.js';
+import { bountyMode, bountyPart, bountyLedger } from './funded-bounties.js';
 import { bubblePlace, flightTableId, ordinal, payoutTable, prizePoolOf, tournamentTableIds } from './tournament.js';
 import * as waitlist from './waitlist.js';
 import { ensureWaitlistTable, loadWaitlist, saveWaitlist } from './waitlist-store.js';
@@ -664,6 +665,19 @@ for (const tableName of ['tables', 'tournaments']) {
   if (!db.prepare(`PRAGMA table_info(${tableName})`).all().some((column) => column.name === 'play_money')) db.exec(`ALTER TABLE ${tableName} ADD COLUMN play_money INTEGER NOT NULL DEFAULT 0`);
   if (!db.prepare(`PRAGMA table_info(${tableName})`).all().some((column) => column.name === 'chip_economy')) db.exec(`ALTER TABLE ${tableName} ADD COLUMN chip_economy INTEGER NOT NULL DEFAULT 0`);
 }
+const bounties = bountyLedger(db);
+
+function payFundedBounty(t, userId, amount, source) {
+  const reference = `bounty:${t.id}:${source}:${userId}`;
+  if (t.chip_economy) {
+    organizerChips.moveInTransaction({ organizerId: t.owner_id, from: `event:${t.id}-bounty`,
+      to: `wallet:${userId}`, amount, kind: 'bounty_award', reference });
+  } else {
+    recordTournamentPrize(userId, t.id, t.mode === 'MYSTERY' ? 'mystery_bounty' : 'bounty',
+      amount, `Bounty: ${t.name}`, reference);
+  }
+}
+
 const organizerChips = createOrganizerChips({ db });
 const organizerClubs = createOrganizerClubs({ db });
 const diamonds = createDiamonds({ db, chips: organizerChips, clubs: organizerClubs, enabled: chipEconomyEnabled,
@@ -1428,13 +1442,31 @@ function clearTable(id) {
 const LOBBY_PLAYER_LIMIT = 500;
 
 function tournamentPrizePool(t) {
-  if (!t.chip_economy) return prizePoolOf(t);
+  if (!t.chip_economy) {
+    if (!bountyMode(t)) return prizePoolOf(t);
+    const entrants = db.prepare('SELECT COUNT(*) n FROM tourney_award_entries WHERE tournament_id=? AND entry_id IS NOT NULL').get(t.id).n;
+    return prizePoolOf({ ...t, entrants });
+  }
   return db.prepare('SELECT prize_pool FROM organizer_chip_event_states WHERE tournament_id=?').get(t.id)?.prize_pool
-    ?? db.prepare("SELECT COALESCE(SUM(buyin),0) n FROM organizer_chip_tickets WHERE tournament_id=? AND state='redeemed'").get(t.id).n;
+    ?? db.prepare("SELECT COALESCE(SUM(buyin - ?),0) n FROM organizer_chip_tickets WHERE tournament_id=? AND state='redeemed'").get(bountyPart(t),t.id).n;
+}
+
+function mysteryLobby(t,room,places) {
+  const envelopes = room && bountyRegistrationClosed(t,room) ? bounties.open(t,places) : bounties.remaining(t);
+  return { envelopesRemaining: envelopes.length, highestRemaining: envelopes.reduce((a,b)=>Math.max(a,b),0),
+    envelopes: [...envelopes].sort((a,b)=>b-a) };
+}
+
+function bountyRegistrationClosed(t,room) {
+  return !!t.chip_economy || room.tournament.entrants >= t.max_players
+    || Date.now() > Date.parse(t.start_at) + Number(t.late_reg || 0) * 60000;
 }
 
 /** The shared descriptor every flight of one tournament hands to its table. */
 function tournamentDescriptor(t) {
+  const existing = t.chip_economy && bountyMode(t)
+    ? db.prepare('SELECT contract FROM organizer_chip_event_states WHERE tournament_id=?').get(t.id) : null;
+  const legacy = existing && !JSON.parse(existing.contract).fundedBounties;
   const bb = Math.max(20, Math.round(Number(t.starting_stack || 10000) / 100));
   return {
     prizePool: tournamentPrizePool(t),
@@ -1442,7 +1474,21 @@ function tournamentDescriptor(t) {
     level: 1,
     blindEvery: Math.max(5, Number(t.blind_speed) || 10),
     mode: t.mode || 'STANDARD',
-    bounty: t.bounty || 0,
+    legacyBounties: !!legacy,
+    bounty: legacy ? JSON.parse(existing.contract).bounty : bountyPart(t),
+    ...(bountyMode(t) && !legacy ? {
+      bountyOf: id => bounties.head(t,id),
+      mysteryPhase: () => {
+        const room = TOURNAMENT_ROOMS.get(t.id);
+        return room ? {
+          // The first table can deal while the remaining paid entrants are being seated.
+          left: Math.max(room.playersRemaining(), realRegistrants(t.id)), places: room.payouts().length,
+          closed: bountyRegistrationClosed(t, room),
+        } : { closed: false };
+      },
+      settleBounty: (victim, winners, phase) => bounties.knockout(t, victim, winners, phase,
+        (id, amount, source) => payFundedBounty(t, id, amount, source)),
+    } : {}),
     ticket: t.ticket || '',
     name: t.name,
     baseSb: bb,
@@ -1533,9 +1579,14 @@ function makeTournamentRoom(t) {
         if (payout > 0 && table) table.emit({ type: 'tourney_payout', id: playerId, nick, place, payout });
       },
       persistWinner: ({ playerId, nick, prize, tableId }) => {
+        const payChampion = () => {
+          if (bountyMode(t)) bounties.finish(t,playerId,(id,n,source)=>payFundedBounty(t,id,n,source));
+        };
+        if (!t.chip_economy) payChampion();
         if (t.chip_economy) {
           db.exec('BEGIN IMMEDIATE');
           try {
+            payChampion();
             if (prize > 0) organizerChipEvents.award({ organizerId: t.owner_id, tournamentId: t.id, userId: playerId, amount: prize, payoutId: 'place:1' });
             organizerChipEvents.burnRemainder({ organizerId: t.owner_id, tournamentId: t.id });
             db.prepare("UPDATE tournaments SET status='completed' WHERE id=?").run(t.id);
@@ -1612,13 +1663,18 @@ function startTournament(t) {
     const current = db.prepare('SELECT * FROM tournaments WHERE id=?').get(t.id);
     if (current?.status !== 'registering') { db.exec('ROLLBACK'); return false; }
     if (t.chip_economy) organizerChipEvents.startEvent({ organizerId: t.owner_id, tournamentId: t.id });
+    if (bountyMode(current)) {
+      const entrants = db.prepare(`SELECT user_id FROM tourney_regs WHERE tournament_id=?
+        AND (entry_id IS NOT NULL OR ?=1)`).all(t.id, t.chip_economy || 0);
+      for (const p of entrants) bounties.enter(current,p.user_id);
+    }
     flipped = db.prepare("UPDATE tournaments SET status = 'running' WHERE id = ? AND status = 'registering'").run(t.id);
     db.exec('COMMIT');
   } catch (error) { db.exec('ROLLBACK'); throw error; }
   if (!flipped.changes) return false;
   // /play may have cached a registering room with an older prize pool.
   const cached = TOURNAMENT_ROOMS.get(t.id);
-  if (cached && t.chip_economy) cached.tournament.prizePool = tournamentPrizePool(t);
+  if (cached) Object.assign(cached.tournament, {prizePool:tournamentPrizePool(t), entrants:t.entrants});
   const room = ensureTournamentRoom(t);
   room.syncLevel();
   const registrants = db.prepare(`SELECT u.id, u.nick, u.avatar FROM tourney_regs r JOIN users u ON u.id = r.user_id
@@ -2306,7 +2362,8 @@ const server = http.createServer(async (req, res) => {
       const mode = ['STANDARD', 'BOUNTY', 'MYSTERY', 'SATELLITE', 'FLIP'].includes(b.mode) ? b.mode : 'STANDARD';
       if (playMoney && ![buyin, fee, startingStack, Number(b.bounty || 0)].every((n) => Number.isSafeInteger(n) && n >= 0 && n <= 9_000_000_000)) return json(res, 400, { error: 'Use bounded whole Play Money chips.' });
       if (!playMoney && chipEconomyEnabled && (mode === 'SATELLITE' || buyin < 1 || ![buyin, fee, startingStack, Number(b.bounty || 0)].every((n) => Number.isSafeInteger(n) && n >= 0 && n <= 9_000_000_000))) return json(res, 400, { error: 'Use whole Cash Chips, a positive buy-in, and a supported tournament mode.' });
-      if (!playMoney && chipEconomyEnabled && ['BOUNTY', 'MYSTERY'].includes(mode) && Number(b.bounty || 0) < 1) return json(res, 400, { error: 'Configure a positive Cash Chip bounty.' });
+      if (bountyMode({mode}) && (!Number.isSafeInteger(Number(b.bounty || 0)) || Number(b.bounty || 0) < 0 || Number(b.bounty || 0) > buyin))
+        return json(res, 400, { error: 'Bounty must be a whole amount within the buy-in.' });
       const startMs = b.start_at ? Date.parse(b.start_at) : Date.now() + 3600000;
       if (!Number.isFinite(startMs) || startMs <= Date.now()) return json(res, 400, { error: 'Choose a future tournament start time.' });
       const start = new Date(startMs).toISOString();
@@ -2363,7 +2420,9 @@ const server = http.createServer(async (req, res) => {
         bubble: bubblePlace(payouts),
         playersLeft: room ? room.stats().playersLeft : null,
         ...lobby,
-        players: lobby.players.slice(0, LOBBY_PLAYER_LIMIT),
+        players: lobby.players.slice(0, LOBBY_PLAYER_LIMIT).map(p => t.mode === 'BOUNTY'
+          ? {...p,bounty:p.isBot ? 0 : room ? bounties.head(t,p.id) : bountyPart(t)} : p),
+        ...(t.mode === 'MYSTERY' ? mysteryLobby(t,room,payouts.length) : {}),
       });
     }
 
@@ -2411,7 +2470,12 @@ const server = http.createServer(async (req, res) => {
       }
       const total = t.buyin + t.fee;
       if (u.balance < total) return json(res, 400, { error: 'Insufficient balance' });
-      registerTournamentEntry(u.id, t, randomUUID());
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        registerTournamentEntry(u.id, t, randomUUID());
+        if (t.status === 'running' && bountyMode(t)) bounties.enter(t,u.id);
+        db.exec('COMMIT');
+      } catch (error) { db.exec('ROLLBACK'); throw error; }
       setMissionDone(u.id, 'daily-tourney');
       if (t.status === 'running') seatLateRegistrant(id, u);
       return json(res, 200, { ok: true });
@@ -3664,6 +3728,17 @@ const server = http.createServer(async (req, res) => {
       if (!requireManagement(a, 'tournaments-manager', 'admin_tournament_configure', res)) return;
       const id = b.id || `t${Date.now()}`;
       if (usageBilling && db.prepare('SELECT 1 FROM tournaments WHERE id=? AND private=1').get(id)) return json(res, 409, { error: 'Reschedule private events through the owner billing workflow.' });
+      const prior = db.prepare('SELECT * FROM tournaments WHERE id=?').get(id);
+      if (bountyMode(b) && ![b.buyin, b.fee ?? 0, b.bounty ?? 0].every(n =>
+        Number.isSafeInteger(Number(n)) && Number(n) >= 0 && Number(n) <= 9_000_000_000)
+        || bountyMode(b) && Number(b.bounty || 0) > Number(b.buyin)) {
+        return json(res, 400, { error: 'Use whole entry amounts and a bounty within the buy-in.' });
+      }
+      if ((bountyMode(prior) || bountyMode(b)) && prior && houseEventHadHumans(id)
+        && (prior.mode !== b.mode || prior.buyin !== Number(b.buyin) || prior.fee !== Number(b.fee || 0)
+          || prior.bounty !== Number(b.bounty || 0) || prior.status !== (b.status || 'registering'))) {
+        return json(res, 409, { error: 'Funded bounty event terms cannot change after entry.' });
+      }
       db.prepare(`INSERT INTO tournaments (id,name,game,buyin,fee,gtd,start_at,status,max_players,entrants,starting_stack,blind_speed,late_reg,format,mode,bounty,ticket,enabled)
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT(id) DO UPDATE SET name=excluded.name, game=excluded.game, buyin=excluded.buyin, fee=excluded.fee, gtd=excluded.gtd,

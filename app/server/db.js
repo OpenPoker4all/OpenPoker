@@ -669,6 +669,7 @@ export function setSetting(key, value) {
 }
 
 function walletWrite(fn) {
+  if (db.isTransaction) return fn();
   db.exec('BEGIN IMMEDIATE');
   try {
     const result = fn();

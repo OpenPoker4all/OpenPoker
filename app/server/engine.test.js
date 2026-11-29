@@ -238,7 +238,7 @@ test('Bounty and satellite tournament modes are wired', () => {
   const p1 = player(1, 'Winner', 5000, 100, ['Ah', 'Ad'].map(C));
   const p2 = player(2, 'Busted', 0, 100, ['Qh', 'Jd'].map(C));
   const p3 = player(3, 'Third', 0, 100, ['Th', '8d'].map(C));
-  const t = tableWith([p1, p2, p3], { seats: 3, tournament: { prizePool: 10000, mode: 'BOUNTY', bounty: 500 } });
+  const t = tableWith([p1, p2, p3], { seats: 3, tournament: { prizePool: 10000, mode: 'BOUNTY', legacyBounties: true, bounty: 500 } });
   t.board = ['2s', '3d', '7h', '9c', 'Kd'].map(C);
   t.doShowdown();
   t.nextHandAt = 1;
@@ -699,7 +699,7 @@ test('Mystery draws whole-chip tiers including a one-chip minimum', () => {
   for (const [base, amounts] of [[50, [5, 13, 25, 50, 100, 250, 500]], [1, [1, 1, 1, 1, 2, 5, 10]]]) {
     amounts.forEach((amount, index) => {
       const table = tableWith([player(1, 'Winner', 5000, 100, ['Ah', 'Ad'].map(C)), player(2, 'Busted', 0, 100, ['Qh', 'Jd'].map(C))],
-        { seats: 2, tournament: { prizePool: 10000, mode: 'MYSTERY', bounty: base } });
+        { seats: 2, tournament: { prizePool: 10000, mode: 'MYSTERY', legacyBounties: true, bounty: base } });
       table.board = ['2s', '3d', '7h', '9c', 'Kd'].map(C);
       table.doShowdown(); table.nextHandAt = 1;
       const paid = [];

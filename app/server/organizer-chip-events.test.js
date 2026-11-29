@@ -114,6 +114,35 @@ test('manual buyback locks chips and only recipient confirmation transfers escro
   assert.equal(f.chips.balance(1, 1) + f.chips.balance(1, 2), 10000);
 });
 
+// Recreate the escrow and frozen contract of an event started before entry-funded bounties.
+function startLegacyBounty(f) {
+  const t = f.db.prepare("SELECT * FROM tournaments WHERE id='t1'").get();
+  const result = f.events.startEvent({organizerId:1,tournamentId:'t1'});
+  const reserve = result.bounty_pool * (t.mode === 'MYSTERY' ? 10 : 1);
+  f.db.prepare("UPDATE organizer_chip_accounts SET balance=balance+? WHERE account_key='event:t1'").run(result.bounty_pool);
+  f.db.prepare("UPDATE organizer_chip_accounts SET balance=? WHERE account_key='event:t1-bounty'").run(reserve);
+  f.db.prepare("UPDATE organizer_chip_accounts SET balance=balance-? WHERE account_key='wallet:1'").run(reserve);
+  f.db.prepare("UPDATE organizer_chip_event_states SET bounty_pool=?,contract=? WHERE tournament_id='t1'")
+    .run(reserve,JSON.stringify({bounty:t.bounty}));
+  return {bounty_pool:reserve};
+}
+
+test('a new bounty event splits redeemed entry funds without organizer subsidy', () => {
+  const f = fixture();
+  try {
+    f.db.prepare("UPDATE tournaments SET mode='BOUNTY'").run();
+    for (const id of [2,3]) {
+      const ticket = f.events.issueTicket({userId:2,tournamentId:'t1',idempotencyKey:'entry'+id});
+      if (id!==2) f.events.transferTicket({userId:2,ticketId:ticket.id,toUserId:id,idempotencyKey:'gift'});
+      f.events.redeemTicket({userId:id,ticketId:ticket.id});
+    }
+    const result = f.events.startEvent({organizerId:1,tournamentId:'t1'});
+    assert.equal(result.prize_pool,1000);
+    assert.equal(result.bounty_pool,1000);
+    assert.equal(f.chips.balance(1,1),0);
+  } finally { f.db.close(); }
+});
+
 test('bounty modes require organizer prefunding, pay by busted user once, and return unused reserve', () => {
   const f = fixture();
   f.db.prepare('UPDATE organizer_chip_accounts SET balance=1000 WHERE organizer_id=1 AND account_key=?').run('wallet:1');
@@ -122,7 +151,7 @@ test('bounty modes require organizer prefunding, pay by busted user once, and re
   const two = f.events.issueTicket({ userId: 2, tournamentId: 't1', idempotencyKey: 'bo2' });
   f.events.transferTicket({ userId: 2, ticketId: two.id, toUserId: 3, idempotencyKey: 'bo-x' });
   f.events.redeemTicket({ userId: 2, ticketId: one.id }); f.events.redeemTicket({ userId: 3, ticketId: two.id });
-  assert.equal(f.events.startEvent({ organizerId: 1, tournamentId: 't1' }).bounty_pool, 100);
+  assert.equal(startLegacyBounty(f).bounty_pool, 100);
   assert.throws(() => f.events.awardBounty({ organizerId: 1, tournamentId: 't1', userId: 2, bustedUserId: 2, amount: 50 }), (error) => error.code === 'bounty_self_award');
   assert.equal(f.events.awardBounty({ organizerId: 1, tournamentId: 't1', userId: 2, bustedUserId: 3, amount: 50 }).applied, true);
   f.db.prepare("DELETE FROM organizer_chip_ticket_operations WHERE kind='bounty_award'").run();
@@ -250,7 +279,7 @@ test('mystery bounty tiers settle once and reconcile their prefunded reserve', (
         f.events.transferTicket({ userId: 2, ticketId: two.id, toUserId: 3, idempotencyKey: 'mx' });
         f.events.redeemTicket({ userId: 2, ticketId: one.id });
         f.events.redeemTicket({ userId: 3, ticketId: two.id });
-        const reserve = f.events.startEvent({ organizerId: 1, tournamentId: 't1' }).bounty_pool;
+        const reserve = startLegacyBounty(f).bounty_pool;
         assert.equal(reserve, base * 20);
         const payout = { organizerId: 1, tournamentId: 't1', userId: 2, bustedUserId: 3, amount };
         assert.throws(() => f.events.awardBounty({ ...payout, amount: base * 10 + 1 }), error => error.code === 'bounty_amount_mismatch');
@@ -279,7 +308,7 @@ test('split bounty is atomic, immutable, replay-safe and conserves its single dr
       f.events.redeemTicket({ userId: id, ticketId: t.id });
     }
     f.db.prepare("UPDATE organizer_chip_accounts SET balance=2000 WHERE account_key='wallet:1'").run();
-    f.events.startEvent({ organizerId: 1, tournamentId: 't1' });
+    startLegacyBounty(f);
     const before = f.db.prepare('SELECT SUM(balance) total FROM organizer_chip_accounts').get().total;
     const award = { organizerId: 1, tournamentId: 't1', bustedUserId: 4, amount: 13,
       shares: [{ userId: 3, amount: 7 }, { userId: 2, amount: 6 }] };

@@ -4,7 +4,7 @@ import { PokerTable } from './table.js';
 const card = s => ({ r: s[0], s: s[1], v: '23456789TJQKA'.indexOf(s[0]) + 2 });
 function settle(entries, bounty = 5, configure = () => {}) {
   const table = new PokerTable({ id: 'bounty-test', name: 'Bounty', game: 'holdem', seats: entries.length, sb: 1, bb: 2,
-    tournament: { mode: 'BOUNTY', bounty, prizePool: 0 } });
+    tournament: { mode: 'BOUNTY', legacyBounties: true, bounty, prizePool: 0 } });
   table.button = 0;
   entries.forEach(([bet, cards], index) => {
     table.seats[index].player = { id: index + 1, nick: `P${index + 1}`, seat: index, stack: 0, totalBet: bet, bet: 0,
