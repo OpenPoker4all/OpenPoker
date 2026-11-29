@@ -256,9 +256,18 @@ export class TournamentRoom {
 
   get dealPaused() { return ['voting','settling'].includes(this.deal?.status); }
 
+  /** A busted human who may still rebuy keeps the field open: no deal can freeze it out. */
+  rebuyUndecided() {
+    return this.flights.some((f) => {
+      const table = this.ops.table(f.id);
+      return table?.occupiedSeats().some(({ player: p }) =>
+        p && !p.isBot && Number(p.stack) <= 0 && !this.isFinished(p.id) && table.hooks?.mayRebuy?.(table, p));
+    });
+  }
+
   canOfferDeal(id) {
     if (this.winner || this.deal || Date.now() < this.dealCooldownUntil || this.flipping || ['SATELLITE','SPIN','BATTLE_ROYALE'].includes(this.tournament.mode)
-        || this.anyHandInProgress() || this.pendingBusts().length) return false;
+        || this.anyHandInProgress() || this.pendingBusts().length || this.rebuyUndecided()) return false;
     const players = this.alivePlayers();
     const prizes = this.payouts().slice(0,players.length);
     return players.length >= 2 && players.length <= (this.tournament.dealMaxPlayers ?? 4) &&

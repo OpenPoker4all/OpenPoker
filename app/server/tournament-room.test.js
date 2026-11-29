@@ -1182,3 +1182,18 @@ test('an ICM deal in a reload event preserves prizes deferred before the vote', 
   assert.deepEqual(room.payouts().slice(1),earlierPlaces);
   assert.equal([...awards,...room.payouts().map(p=>p.amount)].reduce((a,b)=>a+b,0),1000);
 });
+
+test('no ICM deal opens while a busted player can still rebuy', () => {
+  const {room, tables} = harness({prizePool:1000});
+  room.seatRegistrants(field(3), {stack:100});
+  Object.assign(room.tournament,{entrants:20,rebuy_max:1});
+  const [table] = tables.values();
+  const busted = table.players.find(p => p.id === 'p3');
+  busted.stack = 0;
+  table.hooks = { ...(table.hooks || {}), mayRebuy: (_, p) => p.id === 'p3' && p.stack <= 0 };
+  assert.equal(room.canOfferDeal('p1'), false, 'p3 may still rebuy, so the field is not settled');
+  assert.equal(room.requestDeal('p1').ok, false);
+  table.hooks.mayRebuy = () => false;
+  busted.stack = 100;
+  assert.equal(room.canOfferDeal('p1'), true, 'once the rebuy is decided a deal is allowed');
+});
