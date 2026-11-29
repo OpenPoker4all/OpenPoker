@@ -1,7 +1,7 @@
 import { roomHasHandInProgress } from './tournament-state.js';
 import { MAX_TOURNAMENT_LEVEL, tournamentLevelBlinds } from './tournament-blinds.js';
 
-/** Blinds at a tournament level, matching Table.applyTournamentLevel (1.5x curve, capped). */
+/** Blinds at a tournament level, matching Table.applyTournamentLevel. */
 export function tournamentBlinds(tournament = {}, level = 1) {
   const { sb, bb } = tournamentLevelBlinds(tournament, level);
   return { sb, bb };

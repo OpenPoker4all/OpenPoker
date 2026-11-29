@@ -991,3 +991,76 @@ test('real table pauses for ICM consent, restores votes and plays for the reserv
   assert.equal(restored.room.payouts()[0].amount,50);
   assert.ok(restored.room.anyHandInProgress());
 });
+
+const MIN = 60_000;
+const BREAK_ANCHOR = 1_700_000_000_000;
+
+// An event that plays 55 minutes, then breaks for 5, from BREAK_ANCHOR.
+function breakHarness() {
+  const h = harness();
+  Object.assign(h.room.tournament, {
+    breakAnchor: BREAK_ANCHOR, break_every_min: 60, break_len_min: 5, blindEvery: 10, level: 1,
+  });
+  return h;
+}
+
+test('a restore across a break keeps the level time already played', () => {
+  const saved = breakHarness();
+  saved.room.tournament.level = 6;
+  saved.room.tournament.levelStartedAt = BREAK_ANCHOR + 50 * MIN;
+  const snapshot = { ...saved.room.snapshot(), savedAt: BREAK_ANCHOR + 54 * MIN };
+
+  const { room } = breakHarness();
+  // Restored at minute 57, inside the 55-60 break: 4 minutes were played.
+  room.restore(snapshot, BREAK_ANCHOR + 57 * MIN);
+  // The break runs to minute 60, then 6 more playing minutes finish the level.
+  assert.equal(room.tournament.levelStartedAt, BREAK_ANCHOR + 51 * MIN);
+  assert.equal(room.syncLevel(BREAK_ANCHOR + 66 * MIN - 1), 6);
+  assert.equal(room.syncLevel(BREAK_ANCHOR + 66 * MIN), 7);
+});
+
+test('a restore after a break keeps the level time already played', () => {
+  const saved = breakHarness();
+  saved.room.tournament.level = 6;
+  saved.room.tournament.levelStartedAt = BREAK_ANCHOR + 50 * MIN;
+  const snapshot = { ...saved.room.snapshot(), savedAt: BREAK_ANCHOR + 54 * MIN };
+
+  const { room } = breakHarness();
+  // Down from minute 54 to 62, across the break: 4 played, 6 to go from 62.
+  room.restore(snapshot, BREAK_ANCHOR + 62 * MIN);
+  assert.equal(room.syncLevel(BREAK_ANCHOR + 68 * MIN - 1), 6);
+  assert.equal(room.syncLevel(BREAK_ANCHOR + 68 * MIN), 7);
+});
+
+test('a restore without breaks shifts the level start by the downtime', () => {
+  const saved = harness();
+  saved.room.tournament.levelStartedAt = BREAK_ANCHOR;
+  const snapshot = { ...saved.room.snapshot(), savedAt: BREAK_ANCHOR + 4 * MIN };
+
+  const { room } = harness();
+  room.restore(snapshot, BREAK_ANCHOR + 30 * MIN);
+  assert.equal(room.tournament.levelStartedAt, BREAK_ANCHOR + 26 * MIN);
+});
+
+test('a restore without a save time keeps the saved level start', () => {
+  const { room } = breakHarness();
+  room.restore({ version: 1, level: 2, levelStartedAt: BREAK_ANCHOR + 50 * MIN, flights: [] }, BREAK_ANCHOR + 57 * MIN);
+  assert.equal(room.tournament.levelStartedAt, BREAK_ANCHOR + 50 * MIN);
+});
+
+test('a clock started before a break gives a level deadline that skips the break', () => {
+  const { room } = breakHarness();
+  room.startClock(BREAK_ANCHOR + 50 * MIN);
+  // 5 playing minutes before the break, 5 after it ends at minute 60.
+  assert.equal(room.syncLevel(BREAK_ANCHOR + 65 * MIN - 1), 1);
+  assert.equal(room.syncLevel(BREAK_ANCHOR + 65 * MIN), 2);
+  assert.equal(room.tournament.levelStartedAt, BREAK_ANCHOR + 65 * MIN);
+});
+
+test('the level does not advance during a break', () => {
+  const { room } = breakHarness();
+  room.startClock(BREAK_ANCHOR + 45 * MIN);
+  for (const minute of [55, 57, 59]) assert.equal(room.syncLevel(BREAK_ANCHOR + minute * MIN), 2, `minute ${minute}`);
+  assert.equal(room.tournament.levelStartedAt, BREAK_ANCHOR + 55 * MIN);
+  assert.equal(room.syncLevel(BREAK_ANCHOR + 70 * MIN), 3);
+});

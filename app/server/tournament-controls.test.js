@@ -23,7 +23,7 @@ function harness({ hand = false, winner = null, level = 2 } = {}) {
 test('advancing a level updates the clock, blinds and every flight', () => {
   const { room, tables, applied, broadcasts } = harness({ level: 2 });
   const result = advanceRoomLevel(room, { delta: 2, liveTables: tables, now: 5000 });
-  assert.deepEqual(result, { ok: true, level: 4, blinds: { sb: 338, bb: 675 } });
+  assert.deepEqual(result, { ok: true, level: 4, blinds: { sb: 190, bb: 380 } });
   assert.equal(room.tournament.level, 4);
   assert.equal(room.tournament.levelStartedAt, 5000);
   assert.deepEqual(applied, ['trn-1-1', 'trn-1-2']);
@@ -39,10 +39,10 @@ test('a hand in progress or a finished room refuses the advance', () => {
   assert.deepEqual(advanceRoomLevel(null, {}), { ok: false, reason: 'room not running' });
 });
 
-test('the level is clamped and the blinds follow the 1.5x curve', () => {
+test('the level is clamped and the blinds follow the regular structure', () => {
   const { room, tables } = harness({ level: MAX_TOURNAMENT_LEVEL - 1 });
   const result = advanceRoomLevel(room, { delta: 20, liveTables: tables });
   assert.equal(result.level, MAX_TOURNAMENT_LEVEL);
   assert.deepEqual(tournamentBlinds({ baseSb: 100, baseBb: 200 }, 1), { sb: 100, bb: 200 });
-  assert.deepEqual(tournamentBlinds({ baseSb: 100, baseBb: 200 }, 3), { sb: 225, bb: 450 });
+  assert.deepEqual(tournamentBlinds({ baseSb: 100, baseBb: 200 }, 3), { sb: 150, bb: 300 });
 });

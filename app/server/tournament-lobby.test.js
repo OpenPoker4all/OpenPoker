@@ -23,23 +23,23 @@ function fakeRoom({ level = 3, levelStartedAt = START + 16 * 60000 } = {}) {
   };
 }
 
-test('blind structure follows the server curve: 50 big blinds deep, x1.5 per level, no ante', () => {
+test('blind structure follows the server curve: 100 big blinds deep with a level-two BB ante', () => {
   const levels = blindStructure(base);
   assert.equal(levels.length, MAX_TOURNAMENT_LEVEL);
-  assert.deepEqual(levels[0], { level: 1, sb: 100, bb: 200, ante: 0, minutes: 8 });
-  assert.deepEqual(levels[1], { level: 2, sb: 150, bb: 300, ante: 0, minutes: 8 });
-  assert.equal(levels[2].bb, 450);
+  assert.deepEqual(levels[0], { level: 1, sb: 50, bb: 100, ante: 0, minutes: 8 });
+  assert.deepEqual(levels[1], { level: 2, sb: 65, bb: 125, ante: 125, minutes: 8 });
+  assert.equal(levels[2].bb, 150);
 });
 
-test('blind levels never run faster than the five-minute floor the tables use', () => {
-  assert.equal(blindStructure({ ...base, blind_speed: 2 })[0].minutes, 5);
+test('hyper events honor short numeric level durations', () => {
+  assert.equal(blindStructure({ ...base, blind_speed: 2 })[0].minutes, 2);
   assert.equal(blindStructure({ ...base, blind_speed: 0 })[0].minutes, 10);
 });
 
 test('late registration closes late_reg minutes after the start, during the matching level', () => {
   const late = lateRegistration(base, START + 60_000);
   assert.equal(late.endsAt, START + 90 * 60000);
-  assert.equal(late.closesAtLevel, 12); // 90 min / 8 min per level = 11 full levels, closes in level 12
+  assert.equal(late.closesAtLevel, 11); // 85 playing minutes after the break
   assert.equal(late.open, true);
   assert.equal(lateRegistration(base, START + 91 * 60000).open, false);
 });
@@ -68,8 +68,8 @@ test('a running event ranks live players by chips and reports the blind clock', 
   assert.equal(lobby.players[0].country, 'DE');
   assert.deepEqual(lobby.stacks, { starting: 10000, largest: 30000, average: 15667, smallest: 5000 });
   assert.deepEqual(lobby.clock, {
-    level: 3, sb: 225, bb: 450, ante: 0,
-    next: { level: 4, sb: 338, bb: 675, ante: 0 },
+    level: 3, sb: 150, bb: 300, ante: 0,
+    next: { level: 4, sb: 190, bb: 380, ante: 0 },
     levelEndsAt: START + 24 * 60000, minutes: 8,
   });
   assert.deepEqual(lobby.tables, [
@@ -98,17 +98,22 @@ test('GET /api/tournaments/:id returns the lobby view with registrants', async (
     const created = await srv.post('/api/admin/tournaments', {
       token: admin,
       body: { id: 'lobby-view', name: 'Lobby view', buyin: 0, fee: 0, gtd: 0, start_at: new Date(Date.now() + 3600_000).toISOString(),
-        status: 'registering', max_players: 100, starting_stack: 10000, blind_speed: 8, late_reg: 90 },
+        status: 'registering', max_players: 100, starting_stack: 10000, blind_speed: 8, late_reg: 90, break_every_min: 30, break_len_min: 4 },
     });
     assert.equal(created.status, 200);
     const reg = await srv.post('/api/auth/register', { body: { login: 'lobby_viewer', nick: 'Lobby Viewer', password: 'secret12' } });
     assert.equal((await srv.post('/api/tournaments/lobby-view/register', { token: reg.data.token })).status, 200);
     const r = await srv.get('/api/tournaments/lobby-view');
     assert.equal(r.status, 200);
-    assert.equal(r.data.structure[0].bb, 200);
-    assert.equal(r.data.lateReg.closesAtLevel, 12);
+    assert.equal(r.data.structure[0].bb, 100);
+    assert.equal(r.data.lateReg.closesAtLevel, 10);
     assert.deepEqual(r.data.players.map((p) => [p.rank, p.nick, p.stack]), [[1, 'Lobby Viewer', 10000]]);
     assert.equal(r.data.clock, null);
+    srv.makeDue('lobby-view');
+    assert.equal((await srv.post('/api/tournaments/lobby-view/play', { token: reg.data.token })).status, 200);
+    const live = (await srv.get('/api/tournaments/lobby-view')).data;
+    assert.equal(live.structure[1].ante, live.structure[1].bb);
+    assert.ok(Math.abs(live.breaks.nextBreakAt - Date.now() - 26 * 60000) < 10000);
   } finally { await srv.stop(); }
 });
 
@@ -119,4 +124,13 @@ test('tournament tables deal the advertised format, not always Hold\'em', async 
   assert.equal(tournamentGame({ format: 'NLH', game: 'holdem' }), 'holdem');
   assert.equal(tournamentGame({ format: '', game: 'omaha' }), 'omaha');
   assert.equal(tournamentGame({}), 'holdem');
+});
+
+test('Regular, Turbo and Hyper preserve the event stack with distinct depths and ladders', () => {
+  const structures = [10, 5, 2].map(blind_speed => blindStructure({ ...base, starting_stack: 30000, blind_speed }));
+  assert.deepEqual(structures.map(s => 30000 / s[0].bb), [100, 75, 50]);
+  for (const rows of structures) {
+    assert.ok(rows.every((r, i) => i === 0 || (r.bb > rows[i-1].bb && r.ante === r.bb)));
+    assert.ok(rows.every(r => r.sb % 5 === 0 && r.bb % 5 === 0));
+  }
 });
