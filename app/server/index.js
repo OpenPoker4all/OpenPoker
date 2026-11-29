@@ -1347,7 +1347,7 @@ function cashOutSeat(table, userId, reason, opts = {}) {
     return;
   }
   // A multi-table event ranks the leaver across the field before the seat goes, like a bust.
-  if (table.tournament?.managed) rankTournamentLeaver(table, seat.player);
+  if (table.tournament?.managed && rankTournamentLeaver(table, seat.player, { tableClosing: !!opts.tableClosing })?.keepSeat) return;
   // stand() folds a live hand first, so the returned stack is what the player really keeps.
   const { stack } = table.stand(userId, opts);
   if (table.tournament) {
@@ -1397,9 +1397,9 @@ function queueTopUp(ws, table, player, rawAmount, idempotencyKey) {
 }
 
 /** Record a managed-event leaver's finishing place (and prize) before their entry is forfeited. */
-function rankTournamentLeaver(table, player) {
+function rankTournamentLeaver(table, player, { tableClosing = false } = {}) {
   try {
-    TOURNAMENT_ROOMS.get(table.cfg.tournamentId)?.onLeave(table.cfg.id, player);
+    return TOURNAMENT_ROOMS.get(table.cfg.tournamentId)?.onLeave(table.cfg.id, player, { holdSeat: !tableClosing });
   } catch (e) {
     if (!usesOrganizerChips(table)) return console.error('tourney leave place', e);
     table.financialError = 'Tournament payout reconciliation required';
@@ -1476,7 +1476,8 @@ function sweepDisconnected(entry) {
 function closeLiveTable(id, reason) {
   const entry = LIVE_TABLES.get(id);
   if (!entry) return;
-  for (const p of entry.table.humans()) cashOutSeat(entry.table, p.id, reason);
+  // The table is about to go, so a pending round bust cannot keep its seat: rank it now.
+  for (const p of entry.table.humans()) cashOutSeat(entry.table, p.id, reason, { tableClosing: true });
   clearInterval(entry.timer);
   LIVE_TABLES.delete(id);
 }
@@ -1671,10 +1672,11 @@ function settleDeferredPrizes(t, room) {
 
 /** Build a live multi-table room; TournamentRoomOwner caches and restores it. */
 function makeTournamentRoom(t) {
-  const seats = TOURNAMENT_SEATS;
+  const seats = t.table_size ?? TOURNAMENT_SEATS;
   const room = new TournamentRoom({
     id: t.id,
     seats,
+    maxTables: Math.floor(TOURNAMENT_SEAT_CAPACITY / seats),
     tournament: tournamentDescriptor(t),
     ops: {
       table: (id) => LIVE_TABLES.get(id)?.table || null,
@@ -2598,6 +2600,7 @@ const server = http.createServer(async (req, res) => {
       const startingStack = Math.max(100, Math.round(Number(b.starting_stack) || 10000));
       const blindSpeed = Math.max(1, Math.min(120, Math.round(Number(b.blind_speed) || 8)));
       const lateReg = !playMoney && chipEconomyEnabled ? 0 : Math.max(0, Math.min(600, Math.round(Number(b.late_reg ?? 90)) || 0));
+      if (b.table_size !== undefined && ![6, 8, 9].includes(b.table_size)) return json(res, 400, { error: 'Use 6, 8 or 9 seats per table.' });
       const maxPlayers = b.max_players ?? 1000;
       if (!Number.isSafeInteger(maxPlayers) || maxPlayers < 2 || maxPlayers > 1000) return json(res, 400, { error: 'Maximum players must be a whole number from 2 to 1000.' });
       const mode = ['STANDARD', 'BOUNTY', 'MYSTERY', 'SATELLITE', 'FLIP'].includes(b.mode) ? b.mode : 'STANDARD';
@@ -2615,6 +2618,7 @@ const server = http.createServer(async (req, res) => {
       db.prepare(`INSERT INTO tournaments (id,name,game,buyin,fee,gtd,start_at,status,max_players,entrants,starting_stack,blind_speed,late_reg,format,mode,bounty,ticket,enabled,owner_id,private)
         VALUES (?,?,?,?,?,0,?, 'registering', ?, 0, ?, ?, ?, ?, ?, ?, ?, 1, ?, 1)`)
         .run(id, name, game, buyin, fee, start, maxPlayers, startingStack, blindSpeed, lateReg, format, mode, Math.max(0, Number(b.bounty) || 0), String(b.ticket || '').slice(0, 80), u.id);
+      if (b.table_size !== undefined) db.prepare('UPDATE tournaments SET table_size=? WHERE id=?').run(b.table_size, id);
       saveBreakSettings(id, b);
       configureReloads(id,rules);
       if (!playMoney && chipEconomyEnabled) db.prepare('UPDATE tournaments SET chip_economy=1 WHERE id=?').run(id);
@@ -4001,7 +4005,15 @@ const server = http.createServer(async (req, res) => {
         return json(res, 200, { ok: true });
       }
       if (!requireManagement(a, 'tournaments-manager', 'admin_tournament_configure', res)) return;
+      if (b.table_size !== undefined && ![6, 8, 9].includes(b.table_size)) return json(res, 400, { error: 'Use 6, 8 or 9 seats per table.' });
       const id = b.id || `t${Date.now()}`;
+      if (b.table_size !== undefined) {
+        const current = db.prepare('SELECT table_size,status FROM tournaments WHERE id=?').get(id);
+        if (current && current.table_size !== b.table_size) {
+          if (current.status === 'running') return json(res, 409, { error: 'Cannot resize a running tournament.' });
+          if (current.status === 'registering') disposeTournamentRoom(id);
+        }
+      }
       if (usageBilling && db.prepare('SELECT 1 FROM tournaments WHERE id=? AND private=1').get(id)) return json(res, 409, { error: 'Reschedule private events through the owner billing workflow.' });
       const prev = db.prepare('SELECT * FROM tournaments WHERE id=?').get(id);
       const rules = reloadRules({...prev, ...b});
@@ -4034,6 +4046,7 @@ const server = http.createServer(async (req, res) => {
           Number(b.max_players) || 1000, Number(b.entrants) || 0, Number(b.starting_stack) || 10000,
           Number(b.blind_speed) || 8, Number(b.late_reg ?? 90) || 0, b.format || 'NLH', b.mode || 'STANDARD',
           Number(b.bounty) || 0, b.ticket || '', b.enabled === false ? 0 : 1);
+      if (b.table_size !== undefined) db.prepare('UPDATE tournaments SET table_size=? WHERE id=?').run(b.table_size, id);
       saveBreakSettings(id, b);
       configureReloads(id,rules);
       // An edit keeps the live entrant count and a running event's status (only the

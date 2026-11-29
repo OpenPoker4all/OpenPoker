@@ -104,7 +104,7 @@ type TableState = {
     finished?: { id: string | number; nick: string; place: number; payout: number }[];
     winner: any;
   } | null;
-  tournament?: { id?: string | null; name: string; prizePool: number; level: number; winner: any; mode?: string; bounty?: number; ticket?: string; nextBlindAt?: number | null; managed?: boolean; tableIndex?: number; tables?: number; playersLeft?: number | null; payouts?: PayoutRow[] } | null;
+  tournament?: { id?: string | null; name: string; prizePool: number; level: number; winner: any; mode?: string; bounty?: number; ticket?: string; nextBlindAt?: number | null; handForHand?: boolean; managed?: boolean; tableIndex?: number; tables?: number; playersLeft?: number | null; payouts?: PayoutRow[] } | null;
   straddle?: boolean;
   straddleAsk?: StraddleAsk | null;
   /** Set only for an all-in player being asked how many times to run it. */
@@ -1342,6 +1342,7 @@ export function TablePage({ tableId }: { tableId: string }) {
             {state.tournament.playersLeft != null ? ` · ${state.tournament.playersLeft} left` : ''}
           </span>
         )}
+        {state?.tournament?.handForHand && <span className="pill">Hand-for-hand</span>}
         {tableBubble && <span className="pill" style={{ color: '#ffd98a' }}>{tableBubble}</span>}
         {state?.bombPot && <span className="pill" style={{ color: '#ffd98a' }}>BOMB POT</span>}
         <span className={`pill`} style={{ color: connected ? '#7fe0a0' : '#ff9a9a' }}>{connected ? 'Connected' : 'Reconnecting…'}</span>

@@ -69,7 +69,7 @@ const player = (n) => ({ id: `p${n}`, nick: `P${n}`, avatar: '' });
 
 test('a managed table hands its busts to the room and pays nobody itself', () => {
   const { room, tables, calls } = wire();
-  for (let i = 1; i <= 4; i += 1) room.seat(player(i), { stack: 1000 });
+  for (let i = 1; i <= 4; i += 1) room.seat(player(i), { stack: 1000, fillBots: false });
   assert.equal(room.flights.length, 2);
 
   bust(tables.get('tourney-t1'), 'p2');
@@ -82,8 +82,8 @@ test('a managed table hands its busts to the room and pays nobody itself', () =>
 
 test('the last standing player wins across flights and the event closes', () => {
   const { room, tables, calls } = wire();
-  room.seat(player(1), { stack: 1000 });
-  room.seat(player(2), { stack: 1000 });
+  room.seat(player(1), { stack: 1000, fillBots: false });
+  room.seat(player(2), { stack: 1000, fillBots: false });
   const table = tables.get('tourney-t1');
   table.handNo = 1;
   bust(table, 'p2');
@@ -97,7 +97,7 @@ test('the last standing player wins across flights and the event closes', () => 
 
 test('a balancing move carries the stack to the real target table', () => {
   const { room, tables, calls } = wire({ seats: 3 });
-  for (let i = 1; i <= 6; i += 1) room.seat(player(i), { stack: 1000 });
+  for (let i = 1; i <= 6; i += 1) room.seat(player(i), { stack: 1000, fillBots: false });
   const flight1 = tables.get('tourney-t1'); // p1, p2, p3
   const flight2 = tables.get('tourney-t1-1'); // p4, p5, p6
   assert.equal(flight1.occupiedSeats().length, 3);
