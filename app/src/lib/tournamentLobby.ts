@@ -14,8 +14,14 @@ export type Explainer = { title: string; body: string };
 
 /** Mystery bounty multipliers, as table.js draws them. */
 export const MYSTERY_TIERS = [0.1, 0.25, 0.5, 1, 2, 5, 10];
-const BLIND_GROWTH = 1.5;
-const STARTING_BIG_BLINDS = 50;
+/** Ladder names as tournament-lobby.js picks them from the level length. */
+const ladderName = (minutes: number) => (minutes <= 3 ? 'Hyper' : minutes <= 6 ? 'Turbo' : 'Regular');
+
+/** Starting depth in big blinds at level 1, or null before the structure is known. */
+function startingDepth(t: any, d: TournamentDetail | null): number | null {
+  const bb = d?.structure[0]?.bb;
+  return bb ? Math.round(Number(t.starting_stack) / bb) : null;
+}
 
 export function lobbyTheme(t: any): LobbyTheme {
   if (t.mode === 'MYSTERY') return 'mystery';
@@ -36,9 +42,24 @@ export const modeName = (t: any) => MODE_NAME[t.mode] || 'Freezeout';
 export const timeOf = (ms: number | string) =>
   new Date(ms).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
+/** Mirrors breakSchedule() in tournament-clock.js: a cycle ends with its break. */
+function breakCopy(t: any): string {
+  const len = Number(t.break_len_min ?? 5);
+  const play = Number(t.break_every_min ?? 60) - len;
+  return `All tables take a ${len}-minute break after every ${play} minutes of play; the blind clock pauses during the break.`;
+}
+
 export function explainers(t: any, d: TournamentDetail | null): Record<string, Explainer> {
   const minutes = d?.structure[0]?.minutes ?? t.blind_speed;
-  const lastLevel = d?.structure.length ?? 20;
+  const lastLevel = d?.structure.length ?? 100;
+  const depth = startingDepth(t, d);
+  const hasBreaks = d?.breaks?.nextBreakAt != null || d?.breaks?.onBreak === true;
+  const blindsBody = [
+    depth ? `Play starts ${depth} big blinds deep.` : '',
+    `Blinds follow the ${ladderName(minutes)} ladder, rising every ${minutes} minutes up to level ${lastLevel}.`,
+    'From level 2 the big blind also posts a big-blind ante (up to 1 BB) into the main pot.',
+    hasBreaks ? breakCopy(t) : '',
+  ].filter(Boolean).join(' ');
   return {
     bounty: {
       title: 'Bounty',
@@ -64,7 +85,7 @@ export function explainers(t: any, d: TournamentDetail | null): Record<string, E
     },
     blinds: {
       title: 'Blind Levels',
-      body: `Play starts ${STARTING_BIG_BLINDS} big blinds deep. Blinds rise ×${BLIND_GROWTH} every ${minutes} minutes and stop rising at level ${lastLevel}.`,
+      body: blindsBody,
     },
     bubble: {
       title: 'Bubble',
@@ -76,10 +97,11 @@ export function explainers(t: any, d: TournamentDetail | null): Record<string, E
 /** The centre "Info" table. */
 export function infoRows(t: any, d: TournamentDetail | null): InfoRow[] {
   const ex = explainers(t, d);
+  const depth = startingDepth(t, d);
   const rows: InfoRow[] = [
     { label: 'Game Type', value: `${gameName(t)} · ${modeName(t)}` },
     { label: 'Buy-in', value: t.buyin === 0 && t.fee === 0 ? 'Freeroll' : `${financial(t, t.buyin)} + ${financial(t, t.fee)}` },
-    { label: 'Starting Stack', value: `${Number(t.starting_stack).toLocaleString()} tournament chips (${STARTING_BIG_BLINDS} BB)` },
+    { label: 'Starting Stack', value: `${Number(t.starting_stack).toLocaleString()} tournament chips${depth ? ` (${depth} BB)` : ''}` },
   ];
   if (t.mode === 'BOUNTY') rows.push({ label: 'Bounty', value: financial(t, t.bounty || 0), explain: ex.bounty });
   if (t.mode === 'MYSTERY') rows.push({ label: 'Mystery Bounty', value: `up to ${financial(t, (t.bounty || 0) * 10)}`, explain: ex.mystery });
