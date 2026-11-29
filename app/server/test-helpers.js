@@ -8,7 +8,20 @@ import WebSocket from 'ws';
 
 const root = path.resolve(import.meta.dirname, '..');
 
-export function startServer({ dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dangro-test-')), env = {} } = {}) {
+// Throwaway data directories this process created. They are removed when the test
+// process exits (not on stop()), so a test can restart a server on the same data.
+const createdDataDirs = new Set();
+process.once('exit', () => {
+  for (const dir of createdDataDirs) fs.rmSync(dir, { recursive: true, force: true });
+});
+
+function newDataDir() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dangro-test-'));
+  createdDataDirs.add(dir);
+  return dir;
+}
+
+export function startServer({ dataDir = newDataDir(), env = {} } = {}) {
   const child = spawn(process.execPath, ['server/index.js'], {
     cwd: root,
     env: { ...process.env, PORT: '0', GGPOKER_DATA: dataDir, ...env },

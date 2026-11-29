@@ -768,6 +768,68 @@ export function refundTournamentEntry(userId, t) {
   });
 }
 
+/**
+ * Cancel a tournament's money: every entry of the current run that is still
+ * unspent gets its buy-in back, once. An entry is current while it is registered
+ * or holds the player's award slot; it is unspent until it was refunded or paid a
+ * prize, so mid-event every real player still in (or busted out of the money) is
+ * made whole, and a player who already cashed keeps the prize instead. Refunds use
+ * the same withdraw:<entry> reference as unregistering, so a repeat call pays nothing.
+ * Returns the number of refunds written.
+ */
+export function refundTournamentEntries(t, memo = `Cancelled ${t.name}`) {
+  return walletWrite(() => {
+    const entries = db.prepare(`SELECT user_id, entry_id FROM tourney_regs WHERE tournament_id=? AND entry_id IS NOT NULL
+      UNION SELECT user_id, entry_id FROM tourney_award_entries WHERE tournament_id=? AND entry_id IS NOT NULL`).all(t.id, t.id);
+    const receiptOf = db.prepare(`SELECT amount FROM transactions WHERE user_id=? AND tournament_id=? AND reference=?
+      AND kind='tourney_buyin' AND currency='USD' AND amount<0`);
+    const settled = db.prepare(`SELECT 1 FROM transactions WHERE user_id=? AND (reference=? OR (reference=? AND amount>0))`);
+    let refunded = 0;
+    for (const { user_id: userId, entry_id: entryId } of entries) {
+      const receipt = receiptOf.get(userId, t.id, 'entry:' + entryId);
+      if (!receipt || settled.get(userId, 'withdraw:' + entryId, 'prize:' + entryId)) continue;
+      const res = recordWalletEntry(userId, 'tourney_refund', -receipt.amount, memo, 'USD', {
+        sessionId: entryId, tournamentId: t.id, reference: 'withdraw:' + entryId, onDuplicate: 'skip',
+      });
+      if (res.applied) refunded += 1;
+    }
+    db.prepare('UPDATE tourney_award_entries SET entry_id=NULL WHERE tournament_id=?').run(t.id);
+    db.prepare('DELETE FROM tourney_regs WHERE tournament_id=?').run(t.id);
+    db.prepare('UPDATE tournaments SET entrants=0 WHERE id=?').run(t.id);
+    return refunded;
+  });
+}
+
+/**
+ * Refund every open entry of an event that did not reach its minimum field, in one wallet
+ * write. `close` runs first in the same transaction and returns true only when it moved
+ * the event out of registration, so a racing or repeated call refunds nothing. Each refund
+ * is a 'tourney_refund' wallet entry keyed 'withdraw:<entry>'; a registration without a
+ * buy-in receipt (nothing was charged) is simply removed. Returns the entries refunded.
+ */
+export function refundUnderfilledTournament(t, close) {
+  return walletWrite(() => {
+    if (!close()) return 0;
+    const regs = db.prepare(`SELECT r.user_id,r.entry_id,x.amount FROM tourney_regs r LEFT JOIN transactions x
+      ON x.user_id=r.user_id AND x.tournament_id=r.tournament_id AND x.reference='entry:' || r.entry_id
+      AND x.kind='tourney_buyin' AND x.currency='USD' AND x.amount<=0
+      WHERE r.tournament_id=?`).all(t.id);
+    let refunded = 0;
+    for (const reg of regs) {
+      if (reg.amount != null) {
+        recordWalletEntry(reg.user_id, 'tourney_refund', -reg.amount, `Cancelled ${t.name}: minimum field not reached`, 'USD', {
+          sessionId: reg.entry_id, tournamentId: t.id, reference: 'withdraw:' + reg.entry_id, onDuplicate: 'skip',
+        });
+        db.prepare('UPDATE tourney_award_entries SET entry_id=NULL WHERE tournament_id=? AND user_id=? AND entry_id=?').run(t.id, reg.user_id, reg.entry_id);
+        refunded += 1;
+      }
+      db.prepare('DELETE FROM tourney_regs WHERE tournament_id=? AND user_id=?').run(t.id, reg.user_id);
+      db.prepare('UPDATE tournaments SET entrants=MAX(0,entrants-1) WHERE id=?').run(t.id);
+    }
+    return refunded;
+  });
+}
+
 function tournamentAwardSession(userId, tournamentId) {
   if (tournamentId) {
     const current = db.prepare('SELECT entry_id FROM tourney_award_entries WHERE tournament_id=? AND user_id=?').get(tournamentId,userId);

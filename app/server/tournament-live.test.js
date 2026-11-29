@@ -180,9 +180,8 @@ test('the scheduler seats every registrant at the start and a late opener lands 
       assert.equal(again.status, 200, JSON.stringify(again.data));
       flights.push(again.data.tableIndex);
     }
-    // The 2 s sweep may already have balanced 6 + 2 into 4 + 4; either way the
-    // whole field sits on the event's two flights.
+    // The field starts spread over the event's two flights, four at each.
     assert.deepEqual([...new Set(flights)].sort(), [1, 2]);
-    assert.ok(flights.filter((index) => index === 2).length >= 2);
+    assert.equal(flights.filter((index) => index === 2).length, 4);
   } finally { await quick.stop(); }
 });

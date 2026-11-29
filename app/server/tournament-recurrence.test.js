@@ -58,3 +58,10 @@ test('bots top up only free house events with nothing at stake', () => {
   assert.equal(canTopUpWithBots(row({ bounty: 50 }), 0), false, 'bounties');
   assert.equal(canTopUpWithBots(row({ owner_id: 4 }), 0), false, 'hosted event');
 });
+
+test('a completed event repeats once its results room has closed', () => {
+  const done = row({ status: 'completed', start_at: new Date(NOW - 5 * H).toISOString() });
+  assert.equal(houseEventAction(done, { now: NOW, registrants: 0, humansSeated: 0, roomLoaded: false }), 'recur');
+  assert.equal(houseEventAction(done, { now: NOW, registrants: 0, humansSeated: 0, roomLoaded: true }), null, 'results still on show');
+  assert.equal(houseEventAction({ ...done, owner_id: 3 }, { now: NOW, registrants: 0, humansSeated: 0 }), null, 'hosted events never recur');
+});
