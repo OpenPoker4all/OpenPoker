@@ -1297,6 +1297,8 @@ function cashOutSeat(table, userId, reason, opts = {}) {
     if (!usesOrganizerChips(table)) closeSpinSession(userId, sessionId, reason);
     return;
   }
+  // A multi-table event ranks the leaver across the field before the seat goes, like a bust.
+  if (table.tournament?.managed) rankTournamentLeaver(table, seat.player);
   // stand() folds a live hand first, so the returned stack is what the player really keeps.
   const { stack } = table.stand(userId, opts);
   if (table.tournament) {
@@ -1339,6 +1341,18 @@ function queueTopUp(ws, table, player, rawAmount, idempotencyKey) {
   // A bust that queued chips no longer holds up the deal.
   table.clearRebuyHold(player.id);
   broadcastState(table);
+}
+
+/** Record a managed-event leaver's finishing place (and prize) before their entry is forfeited. */
+function rankTournamentLeaver(table, player) {
+  try {
+    TOURNAMENT_ROOMS.get(table.cfg.tournamentId)?.onLeave(table.cfg.id, player);
+  } catch (e) {
+    if (!usesOrganizerChips(table)) return console.error('tourney leave place', e);
+    table.financialError = 'Tournament payout reconciliation required';
+    pauseChipEvent(db, table.cfg.tournamentId, LIVE_TABLES);
+    throw e;
+  }
 }
 
 function consumeTournamentEntry(table, userId) {
@@ -1620,7 +1634,8 @@ function startTournament(t) {
   const cached = TOURNAMENT_ROOMS.get(t.id);
   if (cached && t.chip_economy) cached.tournament.prizePool = tournamentPrizePool(t);
   const room = ensureTournamentRoom(t);
-  room.syncLevel();
+  // Level 1 runs from the real start, even for a room cached while registering.
+  room.startClock();
   const registrants = db.prepare(`SELECT u.id, u.nick, u.avatar FROM tourney_regs r JOIN users u ON u.id = r.user_id
     WHERE r.tournament_id = ? ORDER BY r.created_at, r.rowid`).all(t.id);
   const { seated, failed } = room.seatRegistrants(registrants, { stack: t.starting_stack });
