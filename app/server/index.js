@@ -979,7 +979,8 @@ function getLiveTable(id) {
       }
       try {
         const u = db.prepare('SELECT * FROM users WHERE id = ?').get(p.id);
-        if (u) recordTournamentPrize(u.id, table.cfg.tournamentId, 'tourney_payout', p.payout, `${table.cfg.name} — finished ${ordinal(p.place)}`);
+        if (u && p.ticket) awardSatelliteTicket(u.id, table.cfg.tournamentId, `Satellite ticket: ${table.tournament.ticket || table.cfg.name}`);
+        else if (u) recordTournamentPrize(u.id, table.cfg.tournamentId, 'tourney_payout', p.payout, `${table.cfg.name} — finished ${ordinal(p.place)}`);
         if (p.payout > 0) table.emit({ type: 'tourney_payout', ...p });
       } catch (e) { console.error('tourney payout', e); }
     },
@@ -1433,6 +1434,19 @@ function tournamentPrizePool(t) {
     ?? db.prepare("SELECT COALESCE(SUM(buyin),0) n FROM organizer_chip_tickets WHERE tournament_id=? AND state='redeemed'").get(t.id).n;
 }
 
+/**
+ * A satellite seat's value: the entry cost (buy-in + fee) of the target event
+ * named in `t.ticket` (by id or name, the next one to register first), or 0
+ * when no such event exists, which pays a single seat (tournament.js).
+ */
+function satelliteTicketValue(t) {
+  if (t.mode !== 'SATELLITE' || !t.ticket) return 0;
+  const target = db.prepare(`SELECT buyin + fee AS value FROM tournaments
+    WHERE (id = ? OR name = ?) AND id != ? AND COALESCE(mode, 'STANDARD') != 'SATELLITE'
+    ORDER BY (status = 'registering') DESC, start_at LIMIT 1`).get(t.ticket, t.ticket, t.id);
+  return Number(target?.value) || 0;
+}
+
 /** The shared descriptor every flight of one tournament hands to its table. */
 function tournamentDescriptor(t) {
   const bb = Math.max(20, Math.round(Number(t.starting_stack || 10000) / 100));
@@ -1444,6 +1458,7 @@ function tournamentDescriptor(t) {
     mode: t.mode || 'STANDARD',
     bounty: t.bounty || 0,
     ticket: t.ticket || '',
+    ticketValue: satelliteTicketValue(t),
     name: t.name,
     baseSb: bb,
     baseBb: bb * 2,
@@ -1522,14 +1537,15 @@ function makeTournamentRoom(t) {
           if (client.readyState === 1 && client.userId === Number(userId)) client.send(JSON.stringify(payload));
         }
       },
-      persistBust: ({ tableId, playerId, nick, place, payout }) => {
+      persistBust: ({ tableId, playerId, nick, place, payout, ticket }) => {
         PROP_BETS.recordBust(t.id, playerId, place);
         if (t.chip_economy && payout > 0) organizerChipEvents.award({ organizerId: t.owner_id, tournamentId: t.id, userId: playerId, amount: payout, payoutId: `place:${place}` });
         const table = LIVE_TABLES.get(tableId)?.table;
         if (table) table.finished.push({ id: playerId, nick, place, payout });
         scheduleTournamentRoomSave(TOURNAMENT_ROOMS.get(t.id));
         const u = db.prepare('SELECT * FROM users WHERE id = ?').get(playerId);
-        if (u && !t.chip_economy) recordTournamentPrize(u.id, t.id, 'tourney_payout', payout, `${t.name} — finished ${ordinal(place)}`);
+        if (u && !t.chip_economy && ticket) awardSatelliteTicket(u.id, t.id, `Satellite ticket: ${t.ticket || t.name}`);
+        else if (u && !t.chip_economy) recordTournamentPrize(u.id, t.id, 'tourney_payout', payout, `${t.name} — finished ${ordinal(place)}`);
         if (payout > 0 && table) table.emit({ type: 'tourney_payout', id: playerId, nick, place, payout });
       },
       persistWinner: ({ playerId, nick, prize, tableId }) => {
@@ -2348,7 +2364,7 @@ const server = http.createServer(async (req, res) => {
       if (!t) return json(res, 404, { error: 'not found' });
       if (t.private && !canViewTournament(id, userByToken(tokenFrom(req))?.id)) return json(res, 404, { error: 'not found' });
       const room = t.status === 'running' ? TOURNAMENT_ROOMS.get(id) : null;
-      const payouts = room ? room.payouts() : payoutTable(t.entrants, tournamentPrizePool(t), { mode: t.mode, ticket: t.ticket });
+      const payouts = room ? room.payouts() : payoutTable(t.entrants, tournamentPrizePool(t), { mode: t.mode, ticket: t.ticket, ticketValue: satelliteTicketValue(t) });
       const registrants = t.status === 'registering'
         ? [...db.prepare(`SELECT u.id, u.nick, u.country FROM tourney_regs r JOIN users u ON u.id = r.user_id
             WHERE r.tournament_id = ? ORDER BY r.created_at, r.rowid LIMIT ?`).all(id, LOBBY_PLAYER_LIMIT), ...showcaseRegistrants(t)]

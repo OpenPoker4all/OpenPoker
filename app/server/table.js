@@ -11,7 +11,7 @@ import {
 } from './poker.js';
 import { randomInt } from 'node:crypto';
 import { FOLD_WIN_BOT_MS, FOLD_WIN_MS, SHOWDOWN_CLEAR_MS, runPresentationMs } from './handPacing.js';
-import { mysteryBountyAmounts, payoutFor, payoutTable } from './tournament.js';
+import { mysteryBountyAmounts, payoutFor, payoutTable, ticketFor } from './tournament.js';
 import { organizerSpinOutcome } from './organizer-spin-prizes.js';
 import { SPIN_SEATS, SPIN_TICKET_TOTAL, isSpinStake, spinBlindLevel, spinOutcome } from './spin.js';
 import { ACTION_SECONDS, isRushGame, parseActionSeconds } from './validate.js';
@@ -572,7 +572,8 @@ export class PokerTable {
   tournamentPayouts(field = this.tournamentField()) {
     if (!this.tournament) return [];
     if (this.tournament.managed && Array.isArray(this.tournament.payouts)) return this.tournament.payouts;
-    return payoutTable(field, this.tournament.prizePool, { mode: this.tournament.mode, ticket: this.tournament.ticket });
+    const { mode, ticket, ticketValue } = this.tournament;
+    return payoutTable(field, this.tournament.prizePool, { mode, ticket, ticketValue });
   }
 
   startHand() {
@@ -1975,9 +1976,10 @@ export class PokerTable {
                 const place = alive + 1 + batch;
                 finishPlace = place;
                 batch++;
-                const payout = payoutFor(this.tournamentPayouts(field), place);
+                const payouts = this.tournamentPayouts(field);
+                const payout = payoutFor(payouts, place);
                 this.finished.push({ nick: busted.nick, id: busted.id, place, payout });
-                if (this.hooks.onTournamentPayout) this.hooks.onTournamentPayout(this, { id: busted.id, nick: busted.nick, place, payout });
+                if (this.hooks.onTournamentPayout) this.hooks.onTournamentPayout(this, { id: busted.id, nick: busted.nick, place, payout, ticket: ticketFor(payouts, place) });
               } else if (this.spin) {
                 this.recordSpinFinish(busted, aliveCount + 1 + batch);
                 batch++;

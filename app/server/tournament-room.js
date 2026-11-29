@@ -17,6 +17,7 @@ import {
   MIN_TABLE_SIZE,
   payoutFor,
   payoutTable,
+  ticketFor,
 } from './tournament.js';
 import { clampTournamentLevel } from './tournament-blinds.js';
 
@@ -167,7 +168,8 @@ export class TournamentRoom {
   payouts(minField = 0) {
     const seen = this.alivePlayers().length + this.finished.length;
     const field = Math.max(Number(this.tournament.entrants) || 0, seen, minField);
-    return payoutTable(field, this.tournament.prizePool, { mode: this.tournament.mode, ticket: this.tournament.ticket });
+    const { mode, ticket, ticketValue } = this.tournament;
+    return payoutTable(field, this.tournament.prizePool, { mode, ticket, ticketValue });
   }
 
   /** Field-wide status for the table snapshot and the lobby. */
@@ -372,10 +374,12 @@ export class TournamentRoom {
   }
 
   recordBust(bust, place, field) {
-    const payout = payoutFor(this.payouts(field), place);
+    const payouts = this.payouts(field);
+    const payout = payoutFor(payouts, place);
     const record = { id: bust.id, nick: bust.nick, place, payout, tableId: bust.tableId };
     this.ops.persistBust({
       tournamentId: this.id, tableId: bust.tableId, playerId: bust.id, nick: bust.nick, place, payout,
+      ticket: ticketFor(payouts, place), // a satellite seat below 1st
     });
     this.finished.push(record);
     return record;
