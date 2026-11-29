@@ -91,3 +91,17 @@
   }
 
 .ocean-cashback { color: #ffe08a; }
+
+/* Phone: the account shell hides side menus, so DanGG Rewards shows its sections as a scrolling chip row. */
+.pshell .ocean-window .mp-menu {
+  display: flex; flex-direction: row; gap: 8px; overflow-x: auto; padding: 10px 10px 0; border: 0; background: none;
+  scrollbar-width: none;
+}
+.pshell .ocean-window .mp-menu::-webkit-scrollbar { display: none; }
+.pshell .ocean-window .mp-menu-item {
+  flex: 0 0 auto; min-height: 40px; padding: 0 16px; border: 1px solid #3a3326; border-radius: 999px; background: #17171b;
+  color: #cfcbc2; font-size: 13.5px; white-space: nowrap; box-shadow: none;
+}
+.pshell .ocean-window .mp-menu-item:hover { padding-left: 16px; }
+.pshell .ocean-window .mp-menu-item.on { background: #302a1e; color: #f4dfb1; border-color: #e6c785; box-shadow: none; }
+.pshell .ocean-window .mp-body { flex-direction: column; }

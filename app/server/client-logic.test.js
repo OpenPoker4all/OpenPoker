@@ -764,12 +764,12 @@ test('rush leaderboard rows: rank, flag, nick, chips won, and the viewer marked'
 
 import { LEADER_METRICS, metricInfo, formatMetricValue, metricValueLabel } from '../src/lib/leaderboard.ts';
 
-test('leaderboard metrics: tab order, labels, VIP fallback for unknown metrics', () => {
+test('leaderboard metrics: tab order, labels, trophies fallback for unknown metrics', () => {
   assert.deepEqual(LEADER_METRICS.map((m) => [m.key, m.tab, m.column]), [
-    ['vip', 'VIP points', 'VIP points'], ['elo', 'Elo', 'Elo'], ['xp', 'XP', 'XP'],
+    ['trophies', 'Play Money trophies', 'Trophy value'], ['vip', 'VIP points', 'VIP points'], ['elo', 'Elo', 'Elo'], ['xp', 'XP', 'XP'],
   ]);
   assert.match(metricInfo('elo').subtitle, /Elo/);
-  assert.equal(metricInfo('chips').key, 'vip');
+  assert.equal(metricInfo('chips').key, 'trophies');
   assert.ok(Object.isFrozen(LEADER_METRICS));
 });
 

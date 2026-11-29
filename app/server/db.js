@@ -360,6 +360,17 @@ function init() {
   try { db.exec('ALTER TABLE users ADD COLUMN pm_played INTEGER NOT NULL DEFAULT 0'); } catch { /* already exists */ }
   // Ocean Points (GGPoker's Tide Points with Play Money): 1 per cent of rake paid at Play Money cash tables.
   try { db.exec('ALTER TABLE users ADD COLUMN ocean_points INTEGER NOT NULL DEFAULT 0'); } catch { /* already exists */ }
+  // Trophies: bought with Play Money above the 10,000 reload ceiling; their points rank the Play Money leaderboard.
+  try { db.exec('ALTER TABLE users ADD COLUMN trophy_points INTEGER NOT NULL DEFAULT 0'); } catch { /* already exists */ }
+  db.exec(`CREATE TABLE IF NOT EXISTS trophies (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    kind TEXT NOT NULL,
+    cost INTEGER NOT NULL,
+    points INTEGER NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS trophies_user ON trophies(user_id);`);
   migrateIdentity(db);
   // Existing negative wallets may recover incrementally, but cannot go further into debt.
   db.exec(`
@@ -884,6 +895,42 @@ export function buyOceanItem(userId, item) {
   });
 }
 
+/**
+ * Buy a trophy with Play Money above `ceiling`: the debit, the trophy and its points land together,
+ * and the balance check runs inside the same write so two quick buys cannot dip below the ceiling.
+ */
+export function buyTrophy(userId, trophy, ceiling) {
+  return walletWrite(() => {
+    const { balance } = recordWalletEntry(userId, 'trophy', -trophy.cost, `Trophy: ${trophy.name}`, 'USD', { requiredFunds: ceiling + trophy.cost });
+    db.prepare('INSERT INTO trophies (user_id,kind,cost,points) VALUES (?,?,?,?)').run(userId, trophy.id, trophy.cost, trophy.points);
+    db.prepare('UPDATE users SET trophy_points = trophy_points + ? WHERE id = ?').run(trophy.points, userId);
+    return { balance, trophyPoints: db.prepare('SELECT trophy_points v FROM users WHERE id = ?').get(userId).v };
+  });
+}
+
+/**
+ * Forge `target` from its recipe: the ingredient trophies (oldest first) are removed and the new one
+ * added in one write, and the leaderboard points move with them. Throws 400 when a trophy is missing.
+ */
+export function forgeTrophy(userId, target, recipe) {
+  return walletWrite(() => {
+    let spent = 0;
+    for (const { kind, count } of recipe) {
+      const rows = db.prepare('SELECT id, points FROM trophies WHERE user_id = ? AND kind = ? ORDER BY id LIMIT ?').all(userId, kind, count);
+      if (rows.length < count) throw Object.assign(new Error('Missing trophies for this forge'), { status: 400 });
+      for (const row of rows) { db.prepare('DELETE FROM trophies WHERE id = ?').run(row.id); spent += row.points; }
+    }
+    db.prepare('INSERT INTO trophies (user_id,kind,cost,points) VALUES (?,?,0,?)').run(userId, target.id, target.points);
+    db.prepare('UPDATE users SET trophy_points = trophy_points - ? + ? WHERE id = ?').run(spent, target.points, userId);
+    return db.prepare('SELECT trophy_points v FROM users WHERE id = ?').get(userId).v;
+  });
+}
+
+export function trophyCase(userId) {
+  return db.prepare('SELECT kind, COUNT(*) AS count FROM trophies WHERE user_id = ? GROUP BY kind').all(userId)
+    .map((r) => ({ kind: r.kind, count: Number(r.count) }));
+}
+
 export function addTransaction(userId, kind, amount, memo, currency = 'USD', opts = {}) {
   return addTransactionEx(userId, kind, amount, memo, currency, opts).balance;
 }
@@ -1007,7 +1054,7 @@ export function publicUser(u) {
     id: u.id, login: u.login, nick: u.nick, email: u.email, avatar: u.avatar,
     is_guest: /^guest_[0-9a-f]{8}-[0-9a-f]{3}$/.test(u.login),
     balance: u.balance, play_chips: u.play_chips, tickets: u.tickets, gems: u.gems,
-    xp: u.xp, pm_played: u.pm_played ?? 0, ocean_points: u.ocean_points ?? 0, vip_level: u.vip_level, vip_points: u.vip_points, elo: u.elo ?? 1000, is_admin: !!u.is_admin,
+    xp: u.xp, pm_played: u.pm_played ?? 0, ocean_points: u.ocean_points ?? 0, trophy_points: u.trophy_points ?? 0, vip_level: u.vip_level, vip_points: u.vip_points, elo: u.elo ?? 1000, is_admin: !!u.is_admin,
     banned: !!u.banned, chat_muted: !!u.chat_muted, country: u.country, created_at: u.created_at,
   };
 }

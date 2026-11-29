@@ -46,8 +46,9 @@ test('server binds an ephemeral port and serves the API', async () => {
     assert.equal(badOrigin.status, 403);
     const login = await fetch(`http://127.0.0.1:${port}/api/auth/login`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ login: 'DansiDanutz', password: 'ggpoker' }),
+      body: JSON.stringify({ login: 'guest', password: 'guest' }),
     }).then((r) => r.json());
+    // The guest holds 5,000 Play Money, below the 10,000 reload ceiling, so it can still top up.
     const signedInLobby = await fetch(`http://127.0.0.1:${port}/api/lobby`, { headers: { authorization: `Bearer ${login.token}` } }).then(r => r.json());
     assert.ok(signedInLobby.online >= 100001);
 
@@ -463,8 +464,7 @@ test('leaderboard: vip/elo/xp ordering, nick tie-break, default vip, banned/dele
     assert.ok(vip.data.leaders.length <= 50);
 
     const byDefault = await srv.get('/api/leaderboard');
-    assert.equal(byDefault.data.metric, 'vip', 'vip is the default metric');
-    assert.deepEqual(top3(byDefault.data), top3(vip.data));
+    assert.equal(byDefault.data.metric, 'trophies', 'Play Money trophies are the default metric');
     assert.equal(byDefault.data.me, null, 'anonymous callers get no me');
 
     const elo = await srv.get('/api/leaderboard?metric=elo', { token: users.lb_a.token });

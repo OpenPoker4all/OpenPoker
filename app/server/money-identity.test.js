@@ -35,20 +35,20 @@ test('deposits are capped per request and per UTC day, keeping idempotent replay
   const srv = await startServer({ env: {} });
   try {
     const token = await register(srv, 'capped_depositor');
-    const tooBig = await srv.post('/api/cashier/deposit', { token, body: { amount: 100001 } });
+    const tooBig = await srv.post('/api/cashier/deposit', { token, body: { amount: 1000001 } });
     assert.equal(tooBig.status, 400);
-    for (let i = 0; i < 5; i++) {
-      const ok = await srv.post('/api/cashier/deposit', { token, body: { amount: 100000 }, headers: { 'idempotency-key': `dep-${i}` } });
-      assert.equal(ok.status, 200, `deposit ${i}`);
-    }
-    const replay = await srv.post('/api/cashier/deposit', { token, body: { amount: 100000 }, headers: { 'idempotency-key': 'dep-4' } });
+    // A new player starts with 6,000 Play Money, so 4,000 is left to reload up to 10,000.
+    const ok = await srv.post('/api/cashier/deposit', { token, body: { amount: 400000 }, headers: { 'idempotency-key': 'dep-1' } });
+    assert.equal(ok.status, 200);
+    const replay = await srv.post('/api/cashier/deposit', { token, body: { amount: 400000 }, headers: { 'idempotency-key': 'dep-1' } });
     assert.equal(replay.status, 200, 'a replay of an applied deposit is not a new deposit');
     assert.equal(replay.data.replayed, true);
-    const over = await srv.post('/api/cashier/deposit', { token, body: { amount: 1 }, headers: { 'idempotency-key': 'dep-5' } });
-    assert.equal(over.status, 429);
-    assert.match(over.data.error, /Daily play-money deposit limit/);
+    const over = await srv.post('/api/cashier/deposit', { token, body: { amount: 1 }, headers: { 'idempotency-key': 'dep-2' } });
+    assert.equal(over.status, 409);
+    assert.match(over.data.error, /up to 10,000 Play Money/);
     const cashier = await srv.get('/api/cashier', { token });
-    assert.deepEqual(cashier.data.depositLimits, { max: 100000, dailyMax: 500000, today: 500000 });
+    assert.deepEqual(cashier.data.depositLimits, { max: 1000000, dailyMax: 1000000, today: 400000 });
+    assert.deepEqual(cashier.data.reload, { ceiling: 1000000, room: 0 });
   } finally { await srv.stop(); }
 });
 
