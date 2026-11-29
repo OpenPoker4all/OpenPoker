@@ -382,16 +382,16 @@
   }
   .p-avatar-btn { border: 0; background: transparent; }
   .p-topbar-spacer { flex: 0 0 44px; }
-  .p-dot { position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: #e0303c; box-shadow: 0 0 0 2px #0b0b0c; }
+  .p-dot { position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: #e0303c; box-shadow: 0 0 0 2px #0b0b0c; }
   .p-topbar-mid { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; min-width: 0; }
   .p-topbar-mid.is-brand { justify-content: flex-start; padding-left: 2px; }
-  .p-topbar-home { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; display: flex; align-items: center; min-height: 44px; padding: 0 8px 0 0; background: none; border: 0; cursor: pointer; }
+  .p-topbar-home { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; min-height: 44px; padding: 0 8px 0 0; background: none; border: 0; cursor: pointer; }
   .p-topbar-home:active { opacity: .7; }
   .p-online { display: inline-flex; align-items: center; gap: 5px; margin-left: 1px; font-size: 11px; font-weight: 700; line-height: 1; color: #9be3b0; letter-spacing: .02em; white-space: nowrap; }
   .p-online i { width: 7px; height: 7px; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 6px #3ddc84; animation: p-online-pulse 2.2s ease-in-out infinite; }
   @keyframes p-online-pulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { .p-online i { animation: none; } }
-  .p-topbar-logo { height: 22px; width: auto; display: block; }
+  .p-topbar-logo { height: 26px; width: auto; display: block; }
   .p-topbar-title { color: #f3efe6; font-size: 16px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .p-wallet {
     flex: 0 0 auto; display: flex; align-items: center; gap: 6px;
@@ -400,11 +400,12 @@
   }
   .p-wallet b { font-size: 13.5px; font-weight: 800; white-space: nowrap; }
   .p-wallet svg { color: #b9b4a8; }
-  .p-topbar-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 4px; }
+  .p-wallet-label { color: #a8a49b; font-weight: 700; }
+  .p-topbar-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; }
 
   @media (max-width: 390px) {
     .p-topbar { gap: 4px; padding-inline: 6px; }
-    .p-wallet { padding-inline: 8px; }
+    .p-wallet b { padding-inline: 10px; }
     .p-wallet b { font-size: 12.5px; }
   }
 
@@ -578,8 +579,8 @@
 
   /* 44px targets: wallet and header actions. */
   .p-topbar { height: calc(56px + env(safe-area-inset-top, 0px)); }
-  .p-wallet { min-height: 44px; padding: 0 13px; }
-  .p-wallet b { font-size: 14px; }
+  .p-wallet { min-height: 44px; padding: 0; background: none; border: 0; }
+  .p-wallet b { display: flex; align-items: center; gap: 5px; min-height: 36px; padding: 0 14px; border-radius: 999px; background: #1a1a1e; border: 1px solid rgba(242, 196, 92, .28); font-size: 14px; }
   .p-head button { min-height: 44px; padding: 0 4px; font-size: 13.5px; }
 
   /* Banner dots keep a 6px look inside a 44px hit area. */
