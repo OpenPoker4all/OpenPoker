@@ -143,7 +143,7 @@ export class TournamentRoom {
         .map((record) => ({ id: record.id, nick: record.nick, place: record.place, payout: record.payout }));
       table.button = flight.button ?? table.button;
       table.handStartStack = flight.handStartStack || {};
-      if (snapshot.roundDue && table.occupiedSeats().some(s => s.player.stack === 0)) table.nextHandAt = 1;
+      if (table.occupiedSeats().some(s => s.player.stack === 0)) table.nextHandAt = 1;
       tables.push(table);
     }
     this.roundDue = Array.isArray(snapshot.roundDue) ? new Set(snapshot.roundDue) : null;
@@ -472,12 +472,14 @@ export class TournamentRoom {
    * be ranked normally finish below the leaver. During an unfinished synchronized
    * round, the forfeit is immediate and the round’s busts are ranked together later. Call it
    * while the leaver is still seated. The last player left in the field wins
-   * instead. Returns the leaver's record (or the winner's finish), or null when
+   * instead. Returns { keepSeat: true } for a pending round bust, the finish record, or null when
    * they were already ranked.
    */
   onLeave(tableId, player) {
     if (this.winner || this.isFinished(player.id)) return null;
     if (this.refreshBubble() && !this.roundFinished() && this.playersRemaining() > 1) {
+      // A settled zero stack is already a bust; keep its seat for joint ranking.
+      if (player.stack === 0 && this.pendingBusts().some(b => b.id === player.id)) return { keepSeat: true };
       const remaining = this.playersRemaining();
       return this.recordBust({ id: player.id, nick: player.nick, tableId }, remaining, remaining + this.finished.length);
     }

@@ -14,7 +14,8 @@ equal stacks the seat closer clockwise after its button ranks higher;
 remaining ties use flight index and player ID. Places receive their ordinary
 payouts. A player who forfeits during an unfinished round takes the lowest
 open place immediately. The remaining flights finish that round and rank its
-busts together before independent dealing resumes.
+busts together before independent dealing resumes. Leaving after busting does
+not count as a forfeit: the player keeps their place in the round’s bust order.
 
 On restart, the normal room snapshot restores the drawn seats. If shutdown
 voided a live hand in a synchronized round, that flight replays from its pre-deal button position while

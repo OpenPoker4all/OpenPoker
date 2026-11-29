@@ -1300,7 +1300,7 @@ function cashOutSeat(table, userId, reason, opts = {}) {
     return;
   }
   // A multi-table event ranks the leaver across the field before the seat goes, like a bust.
-  if (table.tournament?.managed) rankTournamentLeaver(table, seat.player);
+  if (table.tournament?.managed && rankTournamentLeaver(table, seat.player)?.keepSeat) return;
   // stand() folds a live hand first, so the returned stack is what the player really keeps.
   const { stack } = table.stand(userId, opts);
   if (table.tournament) {
@@ -1348,7 +1348,7 @@ function queueTopUp(ws, table, player, rawAmount, idempotencyKey) {
 /** Record a managed-event leaver's finishing place (and prize) before their entry is forfeited. */
 function rankTournamentLeaver(table, player) {
   try {
-    TOURNAMENT_ROOMS.get(table.cfg.tournamentId)?.onLeave(table.cfg.id, player);
+    return TOURNAMENT_ROOMS.get(table.cfg.tournamentId)?.onLeave(table.cfg.id, player);
   } catch (e) {
     if (!usesOrganizerChips(table)) return console.error('tourney leave place', e);
     table.financialError = 'Tournament payout reconciliation required';
