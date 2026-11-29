@@ -10,3 +10,17 @@ export function playMoneyBet(table, participant) {
   const bet = Number(participant.totalBet);
   return Number.isFinite(bet) && bet > 0 ? Math.round(bet) : 0;
 }
+
+const isRankedTable = (table) => !(table?.cfg?.chip_economy || table?.tournament || table?.spin);
+const chipsIn = (p) => Math.max(0, Number(p?.totalBet) || 0);
+
+/**
+ * Ocean Points a seated human earns from one hand: 1 per cent of rake (100 per 1 Play Money),
+ * shared by how much of the pot each player put in. Only Play Money cash tables count.
+ */
+export function oceanPoints(table, participant, rake, participants) {
+  if (!participant || participant.isBot || !(Number(rake) > 0) || !isRankedTable(table)) return 0;
+  const total = (participants || []).reduce((sum, p) => sum + chipsIn(p), 0);
+  const mine = chipsIn(participant);
+  return total > 0 && mine > 0 ? Math.floor((Number(rake) * mine) / total) : 0;
+}

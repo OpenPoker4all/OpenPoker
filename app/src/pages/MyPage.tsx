@@ -131,7 +131,7 @@ export function MyPage() {
     } catch (e: any) { toast({ kind: 'error', title: 'Cannot claim', body: e.message }); }
   };
 
-  const rank = oceanRank(user?.pm_played);
+  const rank = oceanRank(user?.ocean_points);
 
   if (isPhone && hub) {
     return <PageShell activeTop="poker"><MobileAccountHub onOpen={openPane} /></PageShell>;

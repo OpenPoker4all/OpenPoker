@@ -1,4 +1,5 @@
-// The DanGG Ocean ladder, Fish to Shark, ranked by Play Money bet in poker (like GGPoker's played-money points).
+// The DanGG Ocean ladder, Fish to Shark, ranked by Ocean Points: GGPoker's Tide Points with Play Money
+// (100 points per 1 Play Money of rake paid, so Shark's 10,000,000 points is 100,000 Play Money of rake).
 
 /** `metal` is the badge rim colour, used for the card glow. */
 export type OceanTier = { readonly name: string; readonly min: number; readonly rank: number; readonly metal: string };
@@ -20,11 +21,11 @@ export type OceanRank = {
   readonly next: OceanTier | null;
   /** Progress from this rank to the next, 0–100 (100 at Shark). */
   readonly pct: number;
-  /** Play Money still to bet before the next rank (0 at Shark). */
+  /** Ocean Points still needed for the next rank (0 at Shark). */
   readonly left: number;
 };
 
-/** Where a player stands on the ladder for the Play Money they have bet in poker. */
+/** Where a player stands on the ladder for their Ocean Points. */
 export function oceanRank(played: number | null | undefined): OceanRank {
   const total = Number.isFinite(played) && (played as number) > 0 ? Math.floor(played as number) : 0;
   const idx = OCEAN_TIERS.reduce((acc, t, i) => (total >= t.min ? i : acc), 0);
@@ -42,6 +43,31 @@ export function rankArt(tier: OceanTier): string {
 
 /** DanGG Rewards hero banner. */
 export const REWARDS_BANNER = '/assets/ocean/dangg-rewards-banner.webp';
+
+/** Ocean Points earned per 1 Play Money of rake paid (GGPoker: 100 Tide Points per $1). */
+export const POINTS_PER_PLAY_MONEY = 100;
+
+export type RankConditions = {
+  /** reached: a rank below the player's; current: the player's rank; ahead: still to reach; unknown: no player. */
+  readonly status: 'reached' | 'current' | 'ahead' | 'unknown';
+  readonly points: number;
+  readonly rakePlayMoney: number;
+  readonly toGo: number;
+  /** Progress toward this rank from zero, 0-100. */
+  readonly pct: number;
+};
+
+/** What it takes to reach `tier`, and where a player with `points` stands against it. */
+export function rankConditions(tier: OceanTier, points: number | null | undefined): RankConditions {
+  const base = { points: tier.min, rakePlayMoney: tier.min / POINTS_PER_PLAY_MONEY };
+  if (!Number.isFinite(points)) return { ...base, status: 'unknown', toGo: tier.min, pct: 0 };
+  const mine = oceanRank(points).tier.rank;
+  const have = Math.max(0, Math.floor(points as number));
+  const status = tier.rank < mine ? 'reached' : tier.rank === mine ? 'current' : 'ahead';
+  const toGo = Math.max(0, tier.min - have);
+  const pct = tier.min === 0 ? 100 : Math.min(100, Math.floor((have / tier.min) * 100));
+  return { ...base, status, toGo, pct };
+}
 
 /** Short Play Money amount for tier tables: 10K, 2.0M. */
 export function shortAmount(n: number): string {

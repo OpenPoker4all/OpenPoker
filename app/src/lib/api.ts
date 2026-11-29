@@ -11,6 +11,7 @@ export type User = {
   gems: number;
   xp: number;
   pm_played?: number;
+  ocean_points?: number;
   vip_level: number;
   vip_points: number;
   elo?: number;
