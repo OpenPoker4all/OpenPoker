@@ -87,7 +87,9 @@ function ClockRing({ t, d }: { t: any; d: TournamentDetail | null }) {
         <small>{d?.lateReg.open ? 'Late Reg.' : 'Level'}</small>
         <b>{clock.level}</b>
         <span>{clock.sb.toLocaleString()}/{clock.bb.toLocaleString()}</span>
-        {clock.levelEndsAt && <em>Next <Countdown to={new Date(clock.levelEndsAt).toISOString()} /></em>}
+        {d?.breaks?.nextBreakAt && <em>{d.breaks.onBreak ? 'Break ends' : 'Break in'} <Countdown to={new Date(d.breaks.breakEndsAt ?? d.breaks.nextBreakAt).toISOString()} /></em>}
+        {clock.ante > 0 && <small>BB ante {clock.ante.toLocaleString()}</small>}
+        {!d?.breaks?.onBreak && clock.levelEndsAt && <em>Next <Countdown to={new Date(clock.levelEndsAt).toISOString()} /></em>}
       </div>
     );
   }
@@ -95,6 +97,7 @@ function ClockRing({ t, d }: { t: any; d: TournamentDetail | null }) {
     <div className="tl-ring idle">
       <small>{t.status === 'completed' ? 'Finished' : 'Starts in'}</small>
       {t.status !== 'completed' && <b className="tl-ring-time"><Countdown to={t.start_at} /></b>}
+      {t.status === 'registering' && d?.breaks?.nextBreakAt && <em>First break in <Countdown to={new Date(d.breaks.nextBreakAt).toISOString()} /></em>}
       {d && <span>Level 1 · {d.structure[0].sb}/{d.structure[0].bb}</span>}
     </div>
   );

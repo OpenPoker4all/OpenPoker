@@ -18,7 +18,7 @@ import {
   payoutFor,
   payoutTable,
 } from './tournament.js';
-import { clampTournamentLevel } from './tournament-blinds.js';
+import { syncBlindClock } from './tournament-clock.js';
 
 export const MAX_FLIGHTS = 24;
 
@@ -189,16 +189,7 @@ export class TournamentRoom {
    * scheduled start. Every flight shares the descriptor, so one clock rules all.
    */
   syncLevel(now = Date.now()) {
-    const interval = Number(this.tournament.blindEvery) * 60000;
-    const startedAt = Number(this.tournament.levelStartedAt);
-    if (!interval || !startedAt) return this.tournament.level || 1;
-    const elapsed = now - startedAt;
-    if (elapsed >= interval) {
-      const levels = Math.floor(elapsed / interval);
-      this.tournament.level = clampTournamentLevel((Number(this.tournament.level) || 1) + levels);
-      this.tournament.levelStartedAt = startedAt + levels * interval;
-    }
-    return this.tournament.level || 1;
+    return syncBlindClock(this.tournament, now);
   }
 
   /** Create a flight table if it is not open yet. */

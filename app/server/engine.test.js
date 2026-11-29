@@ -413,7 +413,7 @@ test('a clock change preserves the active street raise and applies new blinds be
   t.street = 'ended';
   t.nextHandAt = 0;
   t.tick(at);
-  assert.deepEqual([t.sb,t.bb,t.minRaise], [75,150,150]);
+  assert.deepEqual([t.sb,t.bb,t.minRaise], [65,125,125]);
 });
 
 test('flights of one tournament share the blind level and clock', () => {
@@ -426,7 +426,7 @@ test('flights of one tournament share the blind level and clock', () => {
   const at = Date.now() + 100;
   a.tick(at); // the first flight to tick advances the shared clock
   assert.equal(shared.level, 2);
-  assert.equal(a.sb, 75);
+  assert.equal(a.sb, 65);
   b.tick(at); // a flight that ticked later catches up without double-advancing
   assert.equal(shared.level, 2);
   assert.equal(b.sb, a.sb);

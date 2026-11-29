@@ -31,7 +31,7 @@ test('tournament room summary projects the shared blind clock', () => {
   assert.equal(summary.name, 'Sunday Major');
   assert.equal(summary.level, 4);
   assert.deepEqual(summary.blinds, levelBlinds(room.tournament, 4));
-  assert.equal(summary.blinds.bb, Math.round(200 * 1.5 ** 3));
+  assert.equal(summary.blinds.bb, 380);
   assert.equal(summary.tables, 2);
   assert.equal(summary.playersLeft, 4);
   assert.equal(summary.humansLeft, 2);

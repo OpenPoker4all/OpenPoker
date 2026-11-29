@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import os from 'node:os';
+import { levelDeadline } from './tournament-clock.js';
 import { tournamentLevelBlinds } from './tournament-blinds.js';
 
 /** Blinds at a tournament level, matching Table.applyTournamentLevel. */
@@ -38,7 +39,7 @@ export function tournamentRoomSummary(room, now = Date.now(), snapshot = null) {
   const tournament = room.tournament || {};
   const intervalMs = Number(tournament.blindEvery) * 60000;
   const nextLevelAt = intervalMs && Number(tournament.levelStartedAt)
-    ? Number(tournament.levelStartedAt) + intervalMs
+    ? levelDeadline(tournament, Number(tournament.levelStartedAt), intervalMs)
     : null;
   let flights = [];
   try { flights = typeof room.flightState === 'function' ? room.flightState() : []; } catch { /* closed room */ }
