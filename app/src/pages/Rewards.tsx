@@ -5,7 +5,7 @@ import { sound } from '../lib/sound';
 import { PageShell, SubNav } from '../components/PageShell';
 import { OceanLevel } from '../components/rewards/OceanLevel';
 import { Avatar } from '../components/Avatar';
-import { OCEAN_TIERS, rankArt } from '../lib/oceanRank';
+import { OceanTierCards } from '../components/ocean/OceanTierCards';
 import { LEADER_METRICS, formatMetricValue, metricInfo, metricValueLabel, type LeaderMetric, type LeaderboardResponse } from '../lib/leaderboard';
 
 const WHEEL = [
@@ -119,15 +119,7 @@ export function Rewards({ initialTab }: { initialTab?: string } = {}) {
                   <div><b>What does not count</b><span>Tournament chips, organizer Cash Chip tables and casino games. Bots never rank.</span></div>
                   <div><b>Your rank stays</b><span>Your total only grows, so a rank you reach is yours to keep. Progress updates after every hand.</span></div>
                 </div>
-                <div className="ocean-about-ladder" role="list" aria-label="Ocean ranks">
-                  {OCEAN_TIERS.map((t) => (
-                    <div key={t.name} role="listitem">
-                      <img src={rankArt(t)} alt="" />
-                      <b>{t.name}</b>
-                      <span>{t.min === 0 ? 'Start' : `${t.min.toLocaleString()} Play Money`}</span>
-                    </div>
-                  ))}
-                </div>
+                <OceanTierCards />
                 <p className="ocean-about-note">Play Money is for fun only. It has no cash value and cannot be bought back, sold or exchanged for real money.</p>
                 <button type="button" className="ocean-back" onClick={() => setSection('level')}>← Back to my ocean level</button>
               </div>

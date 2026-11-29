@@ -1,5 +1,6 @@
 import React from 'react';
-import { OCEAN_TIERS, oceanRank, rankArt, shortAmount } from '../../lib/oceanRank';
+import { oceanRank, rankArt } from '../../lib/oceanRank';
+import { OceanTierCards } from '../ocean/OceanTierCards';
 
 /** DanGG Rewards level (reference 048): fish hero, Play Money progress and the tier parchment. */
 export function OceanLevel({ played, gems, onAbout }: { played: number; gems: number; onAbout: () => void }) {
@@ -28,27 +29,7 @@ export function OceanLevel({ played, gems, onAbout }: { played: number; gems: nu
           : <>You reached the top of the reef — <b>Shark</b>.</>}
       </p>
 
-      <div className="ocean-tiers" role="table" aria-label="Ocean reward tiers">
-        <div className="ocean-tier-row head" role="row">
-          <span role="columnheader">Tier</span>
-          {OCEAN_TIERS.map((t) => (
-            <span key={t.name} role="columnheader" className={t.name === tier.name ? 'on' : ''}>{t.name}</span>
-          ))}
-        </div>
-        <div className="ocean-tier-row icons" role="row">
-          <span role="rowheader" />
-          {OCEAN_TIERS.map((t) => (
-            <span key={t.name} role="cell" className={t.name === tier.name ? 'on' : ''}>
-              <img src={rankArt(t)} alt="" />
-            </span>
-          ))}
-        </div>
-        <div className="ocean-tier-row" role="row">
-          <span role="rowheader">Play Money<br />bet</span>
-          {OCEAN_TIERS.map((t) => <span key={t.name} role="cell" className={t.name === tier.name ? 'on' : ''}>{shortAmount(t.min)}</span>)}
-        </div>
-
-      </div>
+      <OceanTierCards current={tier} />
 
       <div className="ocean-more">
         <button type="button" onClick={onAbout}>More about DanGG Rewards ↗</button>
