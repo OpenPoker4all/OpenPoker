@@ -762,3 +762,14 @@ test('a snapshot that voids the running hand returns every player to their stack
   const voided = room.snapshot({ voidLiveHands: true });
   assert.deepEqual(voided.flights[0].players.map((p) => p.stack), [1000, 1000]);
 });
+
+test('a satellite snapshot keeps its seat value so a restart cannot change the seats mid-event', () => {
+  const { room } = harness({ mode: 'SATELLITE', prizePool: 35000, ticketValue: 10000 });
+  const snapshot = room.snapshot();
+  assert.equal(snapshot.ticketValue, 10000);
+  // The target event changed (or vanished) while the satellite ran: the restored room keeps the original seats.
+  const restored = harness({ mode: 'SATELLITE', prizePool: 35000, ticketValue: 0 });
+  assert.equal(restored.room.restore(snapshot), true);
+  assert.equal(restored.room.tournament.ticketValue, 10000);
+  assert.equal(restored.room.payouts(6).filter((row) => row.ticket).length, 3);
+});

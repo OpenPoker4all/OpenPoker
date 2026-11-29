@@ -1437,12 +1437,17 @@ function tournamentPrizePool(t) {
 /**
  * A satellite seat's value: the entry cost (buy-in + fee) of the target event
  * named in `t.ticket` (by id or name, the next one to register first), or 0
- * when no such event exists, which pays a single seat (tournament.js).
+ * when no such house event exists or the satellite is user-hosted, which pays
+ * a single seat (tournament.js).
  */
 function satelliteTicketValue(t) {
-  if (t.mode !== 'SATELLITE' || !t.ticket) return 0;
+  // Only house satellites pay multiple seats, and only a house target sets their value:
+  // a user-hosted event (owner_id/private) could otherwise copy the target's name with
+  // a 1-chip entry and hand every player a seat ticket.
+  if (t.mode !== 'SATELLITE' || !t.ticket || t.owner_id != null || Number(t.private) || Number(t.chip_economy)) return 0;
   const target = db.prepare(`SELECT buyin + fee AS value FROM tournaments
     WHERE (id = ? OR name = ?) AND id != ? AND COALESCE(mode, 'STANDARD') != 'SATELLITE'
+      AND owner_id IS NULL AND COALESCE(private, 0) = 0 AND COALESCE(chip_economy, 0) = 0
     ORDER BY (status = 'registering') DESC, start_at LIMIT 1`).get(t.ticket, t.ticket, t.id);
   return Number(target?.value) || 0;
 }

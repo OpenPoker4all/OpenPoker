@@ -73,6 +73,7 @@ export class TournamentRoom {
       level: Number(this.tournament.level) || 1,
       levelStartedAt: Number(this.tournament.levelStartedAt) || null,
       entrants: this.tournament.entrants ?? null,
+      ticketValue: this.tournament.ticketValue ?? null,
       winner: this.winner,
       finished: this.finished.map((record) => ({ ...record })),
       flights: this.flightState().map((flight) => ({
@@ -97,6 +98,8 @@ export class TournamentRoom {
     this.tournament.level = level;
     this.tournament.levelStartedAt = Number(snapshot.levelStartedAt) || Date.now();
     if (snapshot.entrants != null) this.tournament.entrants = snapshot.entrants;
+    // A satellite keeps the seat value it started with, even if the target event changed since.
+    if (snapshot.ticketValue != null) this.tournament.ticketValue = snapshot.ticketValue;
     this.finished = Array.isArray(snapshot.finished) ? snapshot.finished.map((record) => ({ ...record })) : [];
     this.winner = snapshot.winner || null;
     const tables = [];
