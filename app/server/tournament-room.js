@@ -386,7 +386,8 @@ export class TournamentRoom {
   canDeal(id) {
     if (!this.refreshBubble()) return true;
     if (this.roundFinished()) {
-      if (this.pendingBusts().length) return false;
+      // A rebuy window still open is an undecided bust: rank or refill it before the next round.
+      if (this.pendingBusts().length || this.rebuyUndecided()) return false;
       // Give the normal room sweep a boundary at which every seat can move.
       const counts = this.flights.map(f => this.ops.table(f.id)?.occupiedSeats().length || 0);
       if (this.consolidationTarget() || Math.max(...counts) - Math.min(...counts) >= 2) return false;

@@ -1377,3 +1377,48 @@ test('a pending bubble bust is ranked at once when their table is closing', () =
   assert.equal(result?.id, busted.id);
   assert.deepEqual(busts.map(b => b.playerId), [busted.id]);
 });
+
+test('hand-for-hand waits for an open rebuy window before dealing the next round', () => {
+  const tables = new Map();
+  const busts = [];
+  let room;
+  const hooks = {
+    onEvent: () => {},
+    onTournamentBust: (table, p) => room.onBust(table.cfg.id, p),
+    onFlightSettled: () => {},
+    mayRebuy: (table, p) => !p.isBot && p.stack <= 0,
+  };
+  room = new TournamentRoom({
+    id: 't1', seats: 6, maxTables: 4,
+    tournament: { prizePool: 10000, mode: 'STANDARD', blindEvery: 5, rebuy_max: 1, rebuy_until_level: 99 },
+    ops: {
+      table: (id) => tables.get(id) || null,
+      createTable: ({ tableId, index, tournament }) => {
+        const table = new PokerTable({ id: tableId, name: 'Flight', game: 'holdem', sb: 50, bb: 100, seats: 6,
+          min_buyin: 1500, max_buyin: 1500, flightIndex: index, tournament }, hooks);
+        table.showdownDelay = 0;
+        tables.set(tableId, table);
+        return table;
+      },
+      closeTable: (id) => tables.delete(id), broadcast: () => {}, evictBot: () => false, notifyPlayer: () => {},
+      persistBust: (record) => busts.push(record), persistWinner: () => {},
+    },
+  });
+  room.tournament.entrants = 47;
+  room.seatRegistrants(field(8), { stack: 1500 });
+  const [fast, slow] = [...tables.values()];
+  assert.equal(room.stats().handForHand, true);
+  while (fast.handInProgress()) fast.act(fast.actor, 'fold');
+  const out = fast.occupiedSeats()[0].player;
+  out.stack = 0;
+  while (slow.handInProgress()) slow.act(slow.actor, 'fold');
+  let now = Date.now();
+  fast.tick(Math.max(now, fast.nextHandAt) + 1);
+  assert.ok(fast.rebuyHoldUntil > 0, 'the busted player is offered a rebuy');
+  slow.tick(Math.max(now, slow.nextHandAt) + 1);
+  assert.equal(slow.handNo, 1, 'the next round waits while a rebuy is undecided');
+  for (let i = 0; i < 50; i++) { now += 60000; fast.tick(now); slow.tick(now); }
+  assert.ok(!fast.seatOf(out.id), 'the lapsed rebuy is ranked out');
+  assert.deepEqual(busts.map(b => b.playerId), [out.id]);
+  assert.ok(fast.handNo > 1 && slow.handNo > 1, 'both flights deal again');
+});
