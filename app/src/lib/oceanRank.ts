@@ -34,6 +34,14 @@ export function oceanRank(played: number | null | undefined): OceanRank {
   return { played: total, tier, next, pct, left: next.min - total };
 }
 
+/** The DanGG badge for a rank (original art, docs/original-ocean-art.md). */
+export function rankArt(tier: OceanTier): string {
+  return `/assets/ocean/dangg-rank-${tier.name.toLowerCase()}.webp`;
+}
+
+/** DanGG Rewards hero banner. */
+export const REWARDS_BANNER = '/assets/ocean/dangg-rewards-banner.webp';
+
 /** Short Play Money amount for tier tables: 10K, 2.0M. */
 export function shortAmount(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
