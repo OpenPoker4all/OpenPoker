@@ -5,9 +5,17 @@ import { sound } from '../../lib/sound';
 import { fileToAvatar } from '../../lib/avatar';
 import { ProfileRoleGuide } from '../ProfileRoleGuide';
 
-type Preset = { id: string; name: string; src: string; category: 'poker' | 'ocean' | 'lucky' };
+type Preset = { id: string; name: string; src: string; category: 'stars' | 'poker' | 'ocean' | 'lucky' };
+
+/** Original DanGG 3D portraits; shown first. */
+const STAR_NAMES = ['The Gambler', 'Neon Queen', 'The Silver Fox', 'The Viking', 'Lady Luck', 'The Owl Dealer', 'Royal Lion', 'Cyber Ace', 'The Cowboy', 'The Fox Hustler', 'Grandma Bluff', 'The Samurai'];
+const STARS: Preset[] = STAR_NAMES.map((name, index) => {
+  const id = `dg-${String(index + 1).padStart(2, '0')}`;
+  return { id, name, src: `/assets/avatars/${id}.webp`, category: 'stars' };
+});
 
 const PRESETS: Preset[] = [
+  ...STARS,
   { id: 'gg-01', name: 'Andrew', src: '/assets/avatars/gg-01.jpg', category: 'poker' },
   { id: 'gg-02', name: 'Barry', src: '/assets/avatars/gg-02.jpg', category: 'poker' },
   { id: 'gg-03', name: 'Billy', src: '/assets/avatars/gg-03.jpg', category: 'poker' },
@@ -32,6 +40,7 @@ const PRESETS: Preset[] = [
 
 const CATEGORIES = [
   { key: 'all', label: 'All' },
+  { key: 'stars', label: 'DanGG Stars' },
   { key: 'custom', label: 'Custom' },
   { key: 'poker', label: 'Poker Players' },
   { key: 'ocean', label: 'Ocean Characters' },

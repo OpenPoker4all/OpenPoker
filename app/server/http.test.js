@@ -652,10 +652,19 @@ test('preset avatar paths are stored as-is and arbitrary paths are rejected', as
     const me = await fetch(`http://127.0.0.1:${port}/api/me`, { headers: { authorization: `Bearer ${login.token}` } }).then((r) => r.json());
     assert.equal(me.user.avatar, '/assets/avatars/gg-03.jpg');
 
-    const hostile = await fetch(`http://127.0.0.1:${port}/api/me/avatar`, {
-      method: 'POST', headers: auth, body: JSON.stringify({ avatar: '/etc/passwd' }),
+    const star = await fetch(`http://127.0.0.1:${port}/api/me/avatar`, {
+      method: 'POST', headers: auth, body: JSON.stringify({ avatar: '/assets/avatars/dg-07.webp' }),
     });
-    assert.equal(hostile.status, 400);
+    assert.equal(star.status, 200);
+    const meStar = await fetch(`http://127.0.0.1:${port}/api/me`, { headers: { authorization: `Bearer ${login.token}` } }).then((r) => r.json());
+    assert.equal(meStar.user.avatar, '/assets/avatars/dg-07.webp');
+
+    for (const avatar of ['/etc/passwd', '/assets/avatars/dg-07.webp?x=1', '/assets/avatars/../dg-07.webp', '/assets/avatars/dg-7.webp']) {
+      const hostile = await fetch(`http://127.0.0.1:${port}/api/me/avatar`, {
+        method: 'POST', headers: auth, body: JSON.stringify({ avatar }),
+      });
+      assert.equal(hostile.status, 400, avatar);
+    }
   } finally {
     child.kill();
     fs.rmSync(data, { recursive: true, force: true });
