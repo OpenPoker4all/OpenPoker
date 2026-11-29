@@ -806,3 +806,32 @@ test('a snapshot without a save time keeps its absolute blind clock', () => {
   assert.equal(room.restore(snapshot, 1_700_000_900_000), true);
   assert.equal(room.tournament.levelStartedAt, 1_700_000_000_000);
 });
+
+test('the last player in the field who leaves wins the event instead of busting in 1st', () => {
+  const prizePool = 10000;
+  const { room, tables, calls } = harness({ prizePool });
+  room.seat(player(1), { stack: 1000 });
+  room.seat(player(2), { stack: 1000 });
+  const table = tables.get('tourney-t1');
+  table.handNo = 1;
+  // p1 just busted p2; p1 leaves during the showdown delay, before the sweep crowns them.
+  table.nextHandAt = Date.now() + 4000;
+  table.seatOf('p2').player.stack = 0;
+  room.onLeave('tourney-t1', player(1));
+  assert.deepEqual(calls.busts.map((b) => [b.playerId, b.place]), [['p2', 2]]);
+  assert.equal(room.winner?.id, 'p1', 'the leaver is the winner');
+  assert.equal(calls.winners.length, 1);
+  assert.equal(calls.winners[0].place, 1);
+  const paid = calls.busts.reduce((sum, b) => sum + b.payout, 0) + calls.winners[0].prize;
+  assert.equal(paid, prizePool, 'every place is paid once and the payouts equal the pool');
+  assert.equal(room.onLeave('tourney-t1', player(1)), null, 'nothing is recorded twice');
+});
+
+test('a lone entrant who leaves before any play forfeits without a place or prize', () => {
+  const { room, calls } = harness();
+  room.seat(player(1), { stack: 1000 });
+  assert.equal(room.onLeave('tourney-t1', player(1)), null);
+  assert.equal(calls.busts.length, 0);
+  assert.equal(calls.winners.length, 0);
+  assert.equal(room.winner, null);
+});

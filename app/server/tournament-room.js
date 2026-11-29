@@ -387,7 +387,8 @@ export class TournamentRoom {
    * A player who leaves the event (leave_table, a forfeit) is out exactly like a
    * bust, ranked across the whole field. Players already busted and waiting to
    * be ranked went out first, so they are ranked below the leaver. Call it
-   * while the leaver is still seated. Returns the leaver's record, or null when
+   * while the leaver is still seated. The last player left in the field wins
+   * instead. Returns the leaver's record (or the winner's finish), or null when
    * they were already ranked.
    */
   onLeave(tableId, player) {
@@ -395,6 +396,12 @@ export class TournamentRoom {
     const [earlier] = this.pendingBusts().filter((bust) => bust.id !== player.id);
     if (earlier) this.onBust(earlier.tableId, earlier);
     if (this.isFinished(player.id)) return this.finished.find((record) => record.id === player.id);
+    // Everyone else is out: the leaver cannot finish below anyone, so they win the event.
+    if (this.playersRemaining() === 1 && this.tableOf(player.id)) {
+      // A lone entrant leaving before any play forfeits; nobody won anything.
+      if (!this.finished.length && !this.anyHandDealt()) return null;
+      return this.crown({ id: player.id, nick: player.nick, tableId });
+    }
     return this.onBust(tableId, player);
   }
 
@@ -497,7 +504,11 @@ export class TournamentRoom {
     if (this.anyHandPending() || this.pendingBusts().length) return null;
     const alive = this.alivePlayers();
     if (alive.length !== 1) return null;
-    const winner = alive[0];
+    return this.crown(alive[0]);
+  }
+
+  /** Record `winner` ({ id, nick, tableId }) as 1st place and close the event. */
+  crown(winner) {
     const finish = {
       id: winner.id,
       nick: winner.nick,
