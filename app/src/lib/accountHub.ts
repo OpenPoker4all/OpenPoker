@@ -46,3 +46,29 @@ export function vipProgress(xp: number, vipLevel: number): { level: number; pct:
   const into = Math.max(0, Number(xp) || 0) % span;
   return { level, pct: Math.min(100, Math.round((into / span) * 100)) };
 }
+
+export type AccountIdentity = {
+  readonly guest: boolean;
+  readonly badge: string;
+  readonly signOutLabel: string;
+  /** Shown before a guest signs out: their throwaway account cannot be reopened. */
+  readonly signOutWarning: string | null;
+  readonly upgradeCopy: string | null;
+};
+
+/**
+ * How the profile card names the account. A guest plays on a throwaway account that
+ * signing out abandons, so the page says so and offers a free account instead.
+ */
+export function accountIdentity(user: { readonly is_guest?: boolean } | null | undefined): AccountIdentity {
+  if (user?.is_guest) {
+    return {
+      guest: true,
+      badge: 'Guest',
+      signOutLabel: 'Leave guest mode',
+      signOutWarning: 'Leave guest mode? Your guest chips, tickets and progress will be lost.',
+      upgradeCopy: 'Guest progress stays on this device. Create a free account to keep chips, missions and hand history on every device.',
+    };
+  }
+  return { guest: false, badge: 'DanGG Account', signOutLabel: 'Sign out', signOutWarning: null, upgradeCopy: null };
+}

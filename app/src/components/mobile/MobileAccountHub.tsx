@@ -1,8 +1,8 @@
 import React from 'react';
-import { money } from '../../lib/api';
 import { useApp } from '../../lib/store';
 import { Avatar } from '../Avatar';
-import { ACCOUNT_ROWS, PROMO_ROWS, QUICK_TILES, vipProgress, type HubTarget } from '../../lib/accountHub';
+import { ACCOUNT_ROWS, PROMO_ROWS, QUICK_TILES, accountIdentity, vipProgress, type HubTarget } from '../../lib/accountHub';
+import { playMoneyUnits } from '../../lib/walletTotals';
 import { HubIcon } from './HubIcons';
 import { ProfileRoleGuide } from '../ProfileRoleGuide';
 
@@ -29,6 +29,12 @@ export function MobileAccountHub({ onOpen }: { onOpen: (tab: string) => void }) 
   }
 
   const vip = vipProgress(user.xp ?? 0, user.vip_level ?? 1);
+  const identity = accountIdentity(user);
+  const signOut = async () => {
+    if (identity.signOutWarning && !window.confirm(identity.signOutWarning)) return;
+    await logout();
+    navigate('/login');
+  };
   return (
     <div className="ma">
       <section className="ma-profile">
@@ -38,7 +44,7 @@ export function MobileAccountHub({ onOpen }: { onOpen: (tab: string) => void }) 
         </button>
         <div className="ma-who">
           <b>{user.nick}</b>
-          <span className="ma-chip">DanGG Account</span>
+          <span className={identity.guest ? 'ma-chip ma-chip-guest' : 'ma-chip'}>{identity.badge}</span>
           <div className="ma-vip" aria-label={`VIP level ${vip.level}, ${vip.pct}% to the next level`}>
             <small>VIP {vip.level}</small>
             <span className="ma-bar"><i style={{ width: `${vip.pct}%` }} /></span>
@@ -47,18 +53,24 @@ export function MobileAccountHub({ onOpen }: { onOpen: (tab: string) => void }) 
         </div>
       </section>
 
-      <ProfileRoleGuide />
+      {identity.upgradeCopy && (
+        <section className="ma-upgrade" aria-label="Create an account">
+          <p>{identity.upgradeCopy}</p>
+          <button type="button" className="ma-cta" onClick={() => navigate('/login')}>Create free account</button>
+        </section>
+      )}
+
       <section className="ma-wallet" aria-label="My Wallet">
         <div className="ma-wallet-top">
           <span>My Wallet</span>
           <button type="button" onClick={() => onOpen('wallet')}>Details ›</button>
         </div>
         <div className="ma-balance">
-          <b>{money(user.balance)}</b>
-          <small>Play-money balance</small>
+          <b>{playMoneyUnits(user.balance).toLocaleString()}</b>
+          <small>Play Money · free chips, no cash value</small>
         </div>
         <div className="ma-wallet-row">
-          <span><small>Poker $</small>{(user.play_chips ?? 0).toLocaleString()}</span>
+          <span><small>Poker Dollars</small>P${(user.play_chips ?? 0).toLocaleString()}</span>
           <span><small>Tickets</small>{(user.tickets ?? 0).toLocaleString()}</span>
           <span><small>Gems</small>{(user.gems ?? 0).toLocaleString()}</span>
         </div>
@@ -97,11 +109,12 @@ export function MobileAccountHub({ onOpen }: { onOpen: (tab: string) => void }) 
               <i aria-hidden="true">›</i>
             </button>
           ))}
-          <button type="button" className="ma-row ma-signout" onClick={async () => { await logout(); navigate('/login'); }}>
-            <span className="ma-row-copy"><b>Sign out</b></span>
+          <button type="button" className="ma-row ma-signout" onClick={() => void signOut()}>
+            <span className="ma-row-copy"><b>{identity.signOutLabel}</b></span>
           </button>
         </div>
       </section>
+      <ProfileRoleGuide />
       <p className="p-legal">18+ · Demo and organizer balances stay separate</p>
     </div>
   );
