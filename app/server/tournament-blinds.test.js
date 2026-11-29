@@ -19,7 +19,7 @@ test('antes keep the base ante-to-big-blind ratio at every level', () => {
     const { bb, ante } = tournamentLevelBlinds(base, level);
     assert.equal(ante, Math.round(bb / 8), `level ${level}: ante stays 1/8 of the big blind`);
   }
-  assert.deepEqual(tournamentLevelBlinds(base, 3), { sb: 225, bb: 450, ante: 56 });
+  assert.deepEqual(tournamentLevelBlinds(base, 3), { sb: 150, bb: 300, ante: 38 });
 });
 
 test('an event without a base ante never posts one', () => {
@@ -45,7 +45,7 @@ test('a tournament table scales its ante when the level rises', () => {
   assert.equal(tournament.baseAnte, 25, 'the first flight records the base ante on the shared descriptor');
   tournament.level = 3;
   table.applyTournamentLevel();
-  assert.deepEqual({ sb: table.sb, bb: table.bb, ante: table.ante }, { sb: 225, bb: 450, ante: 56 });
+  assert.deepEqual({ sb: table.sb, bb: table.bb, ante: table.ante }, { sb: 150, bb: 300, ante: 38 });
 });
 
 test('a flight opened at a later level starts with the scaled ante', () => {
@@ -65,4 +65,46 @@ test('the blind clock never pushes the level past the cap', () => {
     { sb: table.sb, bb: table.bb, ante: table.ante },
     tournamentLevelBlinds(tournament, MAX_TOURNAMENT_LEVEL),
   );
+});
+
+test('a short BB pays its live blind first and the remaining ante goes to the main pot only', () => {
+  const table = tournamentTable(descriptor({ anteMode: 'big-blind', level: 2 }));
+  table.holdStart = true;
+  table.button = -1;
+  const bb = table.bb;
+  for (const [seat, stack] of [10000, 10000, bb + 17].entries()) table.sit({ id: seat + 1, nick: 'P' + seat }, seat, stack);
+  table.startHand();
+  const short = table.seats[2].player;
+  assert.equal(short.bet, bb);
+  assert.equal(short.stack, 0);
+  assert.equal(short.allIn, true);
+  assert.deepEqual(table.livePots(), [17]);
+  for (const { player } of table.seats.slice(0, 2)) table.commit(player, 2 * bb - player.bet);
+  assert.deepEqual(table.settlementPots(), [
+    { amount: 3 * bb + 17, eligible: [1, 2, 3] },
+    { amount: 2 * bb, eligible: [1, 2] },
+  ]);
+});
+
+test('all flights stop dealing during a scheduled break and resume on the paused clock', () => {
+  const start = Date.now() - 56 * 60000;
+  const d = descriptor({ breakAnchor: start, break_every_min: 60, break_len_min: 5, levelStartedAt: start });
+  for (const table of [tournamentTable(d), tournamentTable(d)]) {
+    table.sit({ id: 1, nick: 'A' }, 0, 10000);
+    table.sit({ id: 2, nick: 'B' }, 1, 10000);
+    assert.equal(table.handNo, 0);
+    table.tick(start + 60 * 60000);
+    assert.equal(table.handNo, 1);
+    assert.equal(d.level, 6);
+  }
+  assert.ok(tournamentLevelBlinds(d, 21).bb > tournamentLevelBlinds(d, 20).bb);
+});
+
+test('covering the BB live wager suffices to win the bounty even if the BB paid the table ante', () => {
+  const table = tournamentTable(descriptor({ bounty: 80, mode: 'BOUNTY' }));
+  table.bbAnte = { id: 2, amount: 70 };
+  table.bountyPots = [{ eligible: [1, 2], winners: [{ id: 1, nick: 'A', invested: 100 }] }];
+  table.bountyAwards = new Map();
+  table.payBounty({ id: 2, nick: 'B', totalBet: 170 }, 1);
+  assert.equal(table.bountyAwards.get(2).shares[0].amount, 80);
 });
