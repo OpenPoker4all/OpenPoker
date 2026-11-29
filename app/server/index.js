@@ -3697,7 +3697,9 @@ const server = http.createServer(async (req, res) => {
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT(id) DO UPDATE SET name=excluded.name, game=excluded.game, buyin=excluded.buyin, fee=excluded.fee, gtd=excluded.gtd,
         start_at=excluded.start_at, status=CASE WHEN tournaments.status='running' THEN 'running' ELSE excluded.status END,
-        max_players=excluded.max_players, entrants=tournaments.entrants,
+        max_players=excluded.max_players,
+        entrants=CASE WHEN tournaments.status NOT IN ('registering','running') AND excluded.status IN ('registering','running')
+          THEN (SELECT COUNT(*) FROM tourney_regs r WHERE r.tournament_id=tournaments.id) ELSE tournaments.entrants END,
         starting_stack=excluded.starting_stack, blind_speed=excluded.blind_speed, late_reg=excluded.late_reg,
         format=excluded.format, mode=excluded.mode, bounty=excluded.bounty, ticket=excluded.ticket, enabled=excluded.enabled`)
         .run(id, b.name || 'New Tournament', b.game || 'holdem', Number(b.buyin) || 0, Number(b.fee) || 0,
@@ -3706,7 +3708,8 @@ const server = http.createServer(async (req, res) => {
           Number(b.blind_speed) || 8, Number(b.late_reg ?? 90) || 0, b.format || 'NLH', b.mode || 'STANDARD',
           Number(b.bounty) || 0, b.ticket || '', b.enabled === false ? 0 : 1);
       // An edit keeps the live entrant count and a running event's status (only the
-      // entry ledger moves those). Disabling a registering event cancels it: refund its entries.
+      // entry ledger moves those); reopening a finished event counts only its real
+      // registrations, never the old run's field. Disabling a registering event cancels it: refund its entries.
       const saved = db.prepare('SELECT * FROM tournaments WHERE id=?').get(id);
       if (!saved.enabled && saved.status === 'registering') refundCancelledTournament(saved, 'Tournament cancelled');
       return json(res, 200, { ok: true, id });

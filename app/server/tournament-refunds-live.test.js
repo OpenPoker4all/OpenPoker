@@ -1,6 +1,7 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -134,4 +135,50 @@ test('an admin edit of a registering event keeps the live entrant count', async 
   const edited = row('edit-reg');
   assert.equal(edited.entrants, 1);
   assert.equal(edited.late_reg, 0, 'late registration 0 is kept, not turned into 90');
+});
+
+test('an admin reopening a finished event does not carry its old entrant count into the new prize pool', async () => {
+  await upsert({ id: 'reopen', name: 'reopen', buyin: BUYIN, fee: FEE, gtd: 0, start_at: new Date(Date.now() + 3_600_000).toISOString(), status: 'completed', max_players: 100, entrants: 40, enabled: false });
+  await upsert({ ...row('reopen'), name: 'Renamed result' });
+  assert.equal(row('reopen').entrants, 40, 'a finished event keeps its result count');
+  await upsert({ ...row('reopen'), status: 'registering' });
+  assert.equal(row('reopen').entrants, 0, 'the reopened run counts only its real registrations');
+});
+
+test('a private registration still reading its invite cannot pay into an event the host just cancelled', async () => {
+  const host = await srv.post('/api/auth/register', { body: { login: 'race_host', nick: 'race_host', password: 'secret12' } });
+  const hostToken = host.data.token;
+  const made = await srv.post('/api/tournaments/host', {
+    token: hostToken,
+    body: { economy: 'play_money', name: 'Race game', buyin: BUYIN, fee: FEE, start_at: new Date(Date.now() + 3_600_000).toISOString() },
+  });
+  assert.equal(made.status, 200, JSON.stringify(made.data));
+  const id = made.data.id;
+  const invite = (await srv.post(`/api/tournaments/${id}/invite`, { token: hostToken })).data.invite;
+  const guest = await srv.post('/api/auth/register', { body: { login: 'race_guest', nick: 'race_guest', password: 'secret12' } });
+  const token = guest.data.token;
+  const start = await srv.balance(token);
+  const body = JSON.stringify({ invite });
+  const half = Math.floor(body.length / 2);
+  // The guest's request is in flight (body half sent) when the host cancels.
+  const reply = new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port: srv.port, method: 'POST', path: `/api/tournaments/${encodeURIComponent(id)}/register`,
+      headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body), authorization: `Bearer ${token}` } }, (res) => {
+      let text = '';
+      res.on('data', (c) => { text += c; });
+      res.on('end', () => resolve({ status: res.statusCode, text }));
+    });
+    req.on('error', reject);
+    req.write(body.slice(0, half));
+    setTimeout(async () => {
+      try {
+        const del = await srv.del(`/api/tournaments/host/${encodeURIComponent(id)}`, { token: hostToken });
+        assert.equal(del.status, 200, JSON.stringify(del.data));
+        req.end(body.slice(half));
+      } catch (err) { reject(err); }
+    }, 150);
+  });
+  const res = await reply;
+  assert.notEqual(res.status, 200, 'registration refused: ' + res.text);
+  assert.equal(await srv.balance(token), start, 'no buy-in charged into a deleted event');
 });
