@@ -20,10 +20,6 @@
   .ma-who { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
   .ma-who > b { font-size: 22px; font-weight: 800; letter-spacing: -.2px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ma-chip { padding: 3px 10px; border-radius: 999px; background: rgba(242, 196, 92, .12); border: 1px solid rgba(242, 196, 92, .45); color: #f2c45c; font-size: 11.5px; font-weight: 700; letter-spacing: .02em; }
-  .ma-vip { display: flex; align-items: center; gap: 8px; width: 100%; }
-  .ma-vip small { color: #b8b3aa; font-size: 11.5px; font-weight: 700; }
-  .ma-bar { flex: 1 1 auto; height: 6px; border-radius: 3px; background: #2a2a2e; overflow: hidden; }
-  .ma-bar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #c9333f, #f2c45c); }
 
   /* wallet */
   .ma-wallet {

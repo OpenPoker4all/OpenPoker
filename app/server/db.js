@@ -371,6 +371,8 @@ function init() {
   db.exec('CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id)');
   // Lobby AvgPot/VPIP/H-hr read the newest hands per table (table-stats.js).
   db.exec('CREATE INDEX IF NOT EXISTS idx_hands_table ON hands(table_id, id)');
+  // Ocean ladder (Fish to Shark): Play Money bet in poker at cash tables.
+  try { db.exec('ALTER TABLE users ADD COLUMN pm_played INTEGER NOT NULL DEFAULT 0'); } catch { /* already exists */ }
   migrateIdentity(db);
   // Existing negative wallets may recover incrementally, but cannot go further into debt.
   db.exec(`
@@ -1071,7 +1073,7 @@ export function publicUser(u) {
     id: u.id, login: u.login, nick: u.nick, email: u.email, avatar: u.avatar,
     is_guest: /^guest_[0-9a-f]{8}-[0-9a-f]{3}$/.test(u.login),
     balance: u.balance, play_chips: u.play_chips, tickets: u.tickets, gems: u.gems,
-    xp: u.xp, vip_level: u.vip_level, vip_points: u.vip_points, elo: u.elo ?? 1000, is_admin: !!u.is_admin,
+    xp: u.xp, pm_played: u.pm_played ?? 0, vip_level: u.vip_level, vip_points: u.vip_points, elo: u.elo ?? 1000, is_admin: !!u.is_admin,
     banned: !!u.banned, chat_muted: !!u.chat_muted, country: u.country, created_at: u.created_at,
   };
 }
