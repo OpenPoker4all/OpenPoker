@@ -94,17 +94,17 @@ test('leaving a private tournament records the finishing place as the terminal p
     seatSock.send({ type: 'leave_table', tableId });
     await new Promise((r) => setTimeout(r, 150));
 
-    // P1: leaving ranks the entrant like a bust: 3rd of 3, paid that place's prize (120 of a 600 pool)
-    // as the terminal tourney_payout with the entry's session_id and prize:<sid> reference.
+    // P1: leaving ranks the entrant like a bust: 3rd of 3. Three entrants pay 1st only, so the
+    // terminal tourney_payout is 0, with the entry's session_id and prize:<sid> reference.
     const db = new DatabaseSync(join(srv.dataDir, 'ggpoker.db'), { readOnly: true });
     try {
       const entrantId = db.prepare("SELECT id FROM users WHERE login = 'admin'").get().id;
       const txs = db.prepare('SELECT kind, amount, session_id, reference, memo FROM transactions WHERE tournament_id = ? AND user_id = ? ORDER BY id').all(event.id, entrantId);
       const buyinTx = txs.find((x) => x.kind === 'tourney_buyin' && x.amount === -200 && x.reference === 'entry:' + x.session_id);
       const payouts = txs.filter((x) => x.kind === 'tourney_payout');
-      const placeTx = payouts.find((x) => x.amount === 120 && x.session_id === buyinTx?.session_id && x.reference === 'prize:' + buyinTx?.session_id);
+      const placeTx = payouts.find((x) => x.amount === 0 && x.session_id === buyinTx?.session_id && x.reference === 'prize:' + buyinTx?.session_id);
       assert.ok(buyinTx, 'expected tourney_buyin transaction');
-      assert.ok(placeTx, 'expected the 3rd-place payout as the terminal tourney_payout of the left entry');
+      assert.ok(placeTx, 'expected a zero terminal tourney_payout for the left entry (3rd of 3 is out of the money)');
       assert.match(placeTx.memo, /finished 3rd$/);
       assert.equal(payouts.length, 1, 'one terminal payout, no extra forfeit row');
     } finally {
