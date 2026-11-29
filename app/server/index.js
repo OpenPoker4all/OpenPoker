@@ -116,6 +116,7 @@ import { CASHDROP_SETTING_KEYS, createCashDropLedger, createRushPool, readCashDr
 import { JACKPOT_SEED, jackpotAccrual } from './badBeat.js';
 import { countOnline, createPresence, displayOnline } from './online-count.js';
 import { parseByteRange } from './byte-range.js';
+import { playMoneyBet } from './ocean-progress.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 5198);
@@ -1982,7 +1983,7 @@ function rewardHandPlayed(table, summary) {
   for (const p of table.handParticipants()) {
     if (p.isBot) continue;
     const points = raked && p.totalBet > 0 ? 1 : 0;
-    db.prepare('UPDATE users SET xp = xp + 1, vip_points = vip_points + ? WHERE id = ?').run(points, p.id);
+    db.prepare('UPDATE users SET xp = xp + 1, vip_points = vip_points + ?, pm_played = pm_played + ? WHERE id = ?').run(points, playMoneyBet(table, p), p.id);
     if (points) bumpMission(p.id, 'weekly-vip', points);
   }
   // Daily Leaderboard: the same raked, chips-in hands earn one point at this stake.
