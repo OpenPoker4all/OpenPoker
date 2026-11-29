@@ -344,7 +344,7 @@ export class PokerTable {
   /* ------------------------------ hand flow ------------------------------ */
 
   maybeStart() {
-    if (this.holdStart) return;
+    if (this.holdStart || (this.canClearBusts && this.nextHandAt)) return;
     if (this.street !== 'idle' && this.street !== 'ended') return;
     if (this.nextHandAt && Date.now() < this.nextHandAt) return;
     this.prepareDeal();
@@ -609,6 +609,8 @@ export class PokerTable {
     }
     if (this.spinStarted()) this.applySpinBlinds();
 
+    if (this.canDealRound && !this.canDealRound()) { this.waitingForRound = true; return; }
+    this.waitingForRound = false;
     this.handNo++;
     this.bountyPots = [];
     this.bountyAwards = new Map();
@@ -1960,6 +1962,7 @@ export class PokerTable {
     }
     if (this.street === 'ended' || this.street === 'idle') {
       if (this.nextHandAt && now >= this.nextHandAt) {
+        if (this.canClearBusts && this.occupiedSeats().some(s => s.player.stack <= 0) && !this.canClearBusts()) return;
         // Give a fresh bust a reload window before the next deal.
         if (this.openRebuyWindow(now)) return;
         // Settle all knockouts before changing the field; failed payouts retry the same draw.
@@ -2021,7 +2024,7 @@ export class PokerTable {
         if (this.readySeats().length >= 2) this.startHand(now);
         else if (this.tournament && alive.length === 1 && this.handNo > 0) this.awardTournamentWinner();
         else if (this.spin && alive.length === 1 && this.handNo > 0) this.awardSpinWinner();
-      }
+      } else if (this.waitingForRound && !this.nextHandAt) this.maybeStart();
       return;
     }
     if (this.straddleRound) {
@@ -2263,6 +2266,7 @@ export class PokerTable {
         managed: !!this.tournament.managed,
         tableIndex: Number(this.cfg.flightIndex) || 1,
         tables: Number(this.cfg.flightCount) || 1,
+        handForHand: !!this.tournament.handForHand,
         playersLeft: this.tournament.playersLeft ?? null,
         payouts: this.tournamentPayouts(),
       } : null,

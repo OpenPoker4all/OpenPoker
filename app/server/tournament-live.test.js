@@ -139,21 +139,20 @@ test('the scheduler seats every registrant at the start and a late opener lands 
     const started = nextSseEvent(quick.base, tokens[0], (e) => e.type === 'tournament_started' && e.id === id, 10000);
     await sleep(Math.max(0, startAt - Date.now()) + 800);
     const live = await started;
-    assert.equal(live.tableId, `tourney-${id}`);
-    assert.equal(live.index, 1);
+    assert.ok([1, 2].includes(live.index));
+    assert.equal(live.tableId, live.index === 1 ? `tourney-${id}` : `tourney-${id}-1`);
 
     const detail = await quick.get(`/api/tournaments/${id}`, { token: tokens[0] });
     assert.equal(detail.data.tournament.status, 'running');
 
     // Player 8 never opened the app before the start. Their seat is already on
-    // flight 2; the notification stream and /play both send them there.
+    // their drawn flight; the notification stream and /play both send them there.
     const late = await nextSseEvent(quick.base, tokens[7], (e) => e.type === 'tournament_started' && e.id === id);
-    assert.equal(late.tableId, `tourney-${id}-1`);
-    assert.equal(late.index, 2);
+    assert.ok([1, 2].includes(late.index));
     const play = await quick.post(`/api/tournaments/${id}/play`, { token: tokens[7] });
     assert.equal(play.status, 200, JSON.stringify(play.data));
-    assert.equal(play.data.tableId, `tourney-${id}-1`);
-    assert.equal(play.data.tableIndex, 2);
+    assert.equal(play.data.tableId, late.tableId);
+    assert.equal(play.data.tableIndex, late.index);
 
     // Opening the table finds the seat and sits the absent player back in.
     const socket = quick.socket(tokens[7]);
@@ -179,4 +178,53 @@ test('the scheduler seats every registrant at the start and a late opener lands 
     assert.deepEqual([...new Set(flights)].sort(), [1, 2]);
     assert.equal(flights.filter((index) => index === 2).length, 4);
   } finally { await quick.stop(); }
+});
+
+test('satellite flights enter hand-for-hand one off the money and resume after the bubble', async () => {
+  const id = 'live-bubble';
+  const start_at = new Date(Date.now() + 3600000).toISOString();
+  for (const event of [
+    { id: 'ticket-target', buyin: 100 },
+    { id, mode: 'SATELLITE', ticket: 'ticket-target', gtd: 700 },
+  ]) {
+    const created = await srv.post('/api/admin/tournaments', { token: admin, body: { ...event, start_at } });
+    assert.equal(created.status, 200);
+  }
+  const players = [];
+  for (let i = 0; i < 9; i++) {
+    const { token } = await newPlayer(100 + i);
+    assert.equal((await srv.post(`/api/tournaments/${id}/register`, { token })).status, 200);
+    players.push({ token });
+  }
+  srv.makeDue(id);
+  for (const p of players) {
+    const play = await srv.post(`/api/tournaments/${id}/play`, { token: p.token });
+    assert.equal(play.status, 200);
+    p.tableId = play.data.tableId;
+  }
+  const join = async p => {
+    const sock = srv.socket(p.token);
+    await sock.opened;
+    sock.send({ type: 'join_table', tableId: p.tableId });
+    await sock.nextType('joined');
+    return sock;
+  };
+  const observer = srv.socket(admin);
+  await observer.opened;
+  observer.send({ type: 'join_table', tableId: players[0].tableId, observe: true });
+  await observer.nextType('joined');
+  try {
+    assert.equal((await observer.nextType('state')).state.tournament.handForHand, false);
+    const largest = players.find(p => players.filter(q => q.tableId === p.tableId).length === 5);
+    const other = players.find(p => p.tableId !== largest.tableId);
+    for (const [p, left] of [[largest, 8], [other, 7]]) {
+      const leaver = await join(p);
+      try {
+        leaver.send({ type: 'leave_table', tableId: p.tableId });
+        const { state } = await observer.next(m => m.type === 'state' && m.state.tournament?.playersLeft === left, 10000);
+        assert.equal(state.tournament.handForHand, left === 8);
+        if (left === 7) await observer.next(m => m.type === 'state' && m.state.handNo > state.handNo && !m.state.tournament.handForHand, 45000);
+      } finally { await leaver.close(); }
+    }
+  } finally { await observer.close(); }
 });

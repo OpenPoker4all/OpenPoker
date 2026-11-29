@@ -9,6 +9,7 @@
 // tables (see tournament-room.test.js) and the server keeps all database and
 // transport code in index.js. Stacks live on the tables, never in the room.
 
+import { randomInt } from 'node:crypto';
 import {
   balanceAll,
   flightTableId,
@@ -47,6 +48,7 @@ export class TournamentRoom {
     this.flights = []; // [{ index, id }] ascending by index
     this.finished = []; // busted players, newest last: { id, nick, place, payout }
     this.winner = null;
+    this.roundDue = null; // null outside the bubble; otherwise flights still owed a deal
   }
 
   /* ------------------------------ inventory ------------------------------ */
@@ -71,6 +73,9 @@ export class TournamentRoom {
   snapshot({ voidLiveHands = false } = {}) {
     return {
       version: 1,
+      // A shutdown voids a live hand: only its flight must replay this round.
+      roundDue: this.roundDue && [...new Set([...this.roundDue, ...this.flights
+        .filter(f => this.ops.table(f.id)?.handInProgress()).map(f => f.id)])],
       savedAt: Date.now(),
       level: Number(this.tournament.level) || 1,
       levelStartedAt: Number(this.tournament.levelStartedAt) || null,
@@ -81,6 +86,8 @@ export class TournamentRoom {
       flights: this.flightState().map((flight) => ({
         index: flight.index,
         id: flight.id,
+        button: this.ops.table(flight.id)?.button,
+        handStartStack: this.ops.table(flight.id)?.handStartStack,
         players: flight.players.map((p) => ({
           id: p.id, nick: p.nick, avatar: p.avatar, stack: voidLiveHands && p.startStack != null ? p.startStack : p.stack,
           seat: p.seat, away: p.away, sittingOut: p.sittingOut, isBot: p.isBot,
@@ -131,8 +138,12 @@ export class TournamentRoom {
       table.finished = this.finished
         .filter((record) => record.tableId === flight.id)
         .map((record) => ({ id: record.id, nick: record.nick, place: record.place, payout: record.payout }));
+      table.button = flight.button ?? table.button;
+      table.handStartStack = flight.handStartStack || {};
+      if (snapshot.roundDue && table.occupiedSeats().some(s => s.player.stack === 0)) table.nextHandAt = 1;
       tables.push(table);
     }
+    this.roundDue = Array.isArray(snapshot.roundDue) ? new Set(snapshot.roundDue) : null;
     for (const table of tables) {
       table.holdStart = false;
       table.maybeStart?.();
@@ -183,12 +194,46 @@ export class TournamentRoom {
   stats() {
     const alive = this.alivePlayers();
     return {
+      handForHand: this.refreshBubble(),
       tables: this.flights.length,
       playersLeft: alive.length,
       humansLeft: alive.filter((p) => !p.isBot).length,
       finished: this.finished.length,
       winner: this.winner,
     };
+  }
+
+  refreshBubble() {
+    const remaining = this.flights.length > 1 ? this.playersRemaining() : 0;
+    const paid = remaining ? this.payouts(remaining + this.finished.length).filter(p => p.amount > 0 || p.ticket).length : 0;
+    const active = paid > 0 && remaining === paid + 1;
+    if (!active) this.roundDue = null;
+    else this.roundDue ??= new Set(); // drain hands already in progress before the first round
+    this.tournament.handForHand = active;
+    return active;
+  }
+
+  roundTables() {
+    return this.flights.filter(f => {
+      const table = this.ops.table(f.id);
+      return table && (table.handInProgress() || table.occupiedSeats().filter(s => s.player.stack > 0).length >= 2);
+    }).map(f => f.id);
+  }
+
+  roundFinished() {
+    return !this.anyHandInProgress() && !this.roundTables().some(id => this.roundDue?.has(id));
+  }
+
+  canDeal(id) {
+    if (!this.refreshBubble()) return true;
+    if (this.roundFinished()) {
+      if (this.pendingBusts().length) return false;
+      // Give the normal room sweep a boundary at which every seat can move.
+      const counts = this.flights.map(f => this.ops.table(f.id)?.occupiedSeats().length || 0);
+      if (this.consolidationTarget() || Math.max(...counts) - Math.min(...counts) >= 2) return false;
+      this.roundDue = new Set(this.roundTables());
+    }
+    return this.roundDue.delete(id);
   }
 
   /* -------------------------------- seating -------------------------------- */
@@ -226,6 +271,8 @@ export class TournamentRoom {
     const tableId = flightTableId(this.id, index);
     const table = this.ops.createTable({ tableId, index, tournament: this.tournament, room: this });
     if (!table) return null;
+    table.canDealRound = () => this.canDeal(tableId);
+    table.canClearBusts = () => !this.refreshBubble() || this.roundFinished();
     this.flights.push({ index, id: tableId });
     this.flights.sort((a, b) => a.index - b.index);
     return table;
@@ -238,7 +285,7 @@ export class TournamentRoom {
    * so the caller can send the client there.
    */
   seat(player, { stack, fillBots = true } = {}) {
-    const placed = this.allocate(player, stack);
+    const placed = this.allocate(player, stack, fillBots ? null : this.humanField([player]));
     if (!placed.ok || placed.reconnect) return placed.response;
     const { table } = placed;
     // Keep a free event's flight full the way the single-table tournament did;
@@ -267,8 +314,20 @@ export class TournamentRoom {
     const failed = [];
     const touched = new Set();
     const field = this.humanField(registrants || []);
-    for (const registrant of registrants || []) {
-      const placed = this.allocate(registrant, stack, field);
+    // Preserve registration priority for legacy fields above today's event cap:
+    // draw seats for admitted entries, never draw which entries get refunded.
+    let available = this.maxTables * this.seats - this.humanField([]);
+    const draw = (registrants || []).filter(r => {
+      if (this.tableOf(r.id) || available-- > 0) return true;
+      failed.push({ id: r.id, error: 'This tournament is full' });
+      return false;
+    });
+    for (let i = draw.length - 1; i > 0; i--) {
+      const j = randomInt(i + 1);
+      [draw[i], draw[j]] = [draw[j], draw[i]];
+    }
+    for (const registrant of draw) {
+      const placed = this.allocate(registrant, stack, field, true);
       if (!placed.ok) {
         failed.push({ id: registrant.id, error: placed.response.error });
         continue;
@@ -291,6 +350,8 @@ export class TournamentRoom {
       this.ops.table(tableId)?.maybeStart();
       this.ops.broadcast(tableId);
     }
+    const order = new Map((registrants || []).map((r, i) => [r.id, i]));
+    seated.sort((a, b) => order.get(a.id) - order.get(b.id));
     return { seated, failed };
   }
 
@@ -330,7 +391,7 @@ export class TournamentRoom {
    * With `field` (the humans the flights must hold) the player goes to the
    * shortest of the flights that field needs; without it a flight fills first.
    */
-  allocate(player, stack, field = null) {
+  allocate(player, stack, field = null, batch = false) {
     const refuse = (error) => ({ ok: false, response: { ok: false, error } });
     if (this.winner) return refuse('This tournament has finished');
     const seated = this.tableOf(player.id);
@@ -362,7 +423,12 @@ export class TournamentRoom {
     if (table.occupiedSeats().length >= table.cfg.seats && !this.ops.evictBot(table)) {
       return refuse('No seat available at this table');
     }
-    const result = table.sit({ id: player.id, nick: player.nick, avatar: player.avatar || '' }, null, stack);
+    const hold = table.holdStart;
+    if (batch) table.holdStart = true;
+    let result;
+    try {
+      result = table.sit({ id: player.id, nick: player.nick, avatar: player.avatar || '' }, drawSeat(table), stack);
+    } finally { table.holdStart = hold; }
     if (!result.ok) return { ok: false, response: result };
     return { ok: true, table, response: { ok: true, tableId: table.cfg.id, index, seat: result.seat } };
   }
@@ -566,6 +632,7 @@ export class TournamentRoom {
     this.pruneClosedFlights();
     this.checkWinner();
     if (this.winner) return { moves: [], broken: [] };
+    if (this.refreshBubble() && (!this.roundFinished() || this.pendingBusts().length)) return { moves: [], broken: [] };
     const consolidated = this.consolidateTables();
     // A break still due waits for its table's hand: balancing now would only
     // move players onto a table that is about to close.
@@ -689,7 +756,8 @@ export class TournamentRoom {
       awayChoice: player.awayChoice,
     };
     source.stand(player.id);
-    const result = target.sit(profile, null, stack);
+    const result = target.sit(profile, drawSeat(target, reason === 'balance' && source.bbSeat >= 0 && target.bbSeat >= 0
+      ? (seat.index - source.bbSeat + this.seats) % this.seats : null), stack);
     if (!result.ok) {
       // Put the player back where they came from; nothing changed.
       source.sit(profile, seat.index, stack);
@@ -739,6 +807,17 @@ export class TournamentRoom {
     }
     this.flights = [];
   }
+}
+
+function drawSeat(table, blindDistance = null) {
+  const occupied = new Set(table.occupiedSeats().map(s => s.index));
+  let free = table.offerableSeats?.() ?? Array.from({ length: table.cfg.seats }, (_, i) => i).filter(i => !occupied.has(i));
+  if (blindDistance != null && free.length) {
+    const distance = i => Math.abs((i - table.bbSeat + table.cfg.seats) % table.cfg.seats - blindDistance);
+    const best = Math.min(...free.map(distance));
+    free = free.filter(i => distance(i) === best);
+  }
+  return free.length ? free[randomInt(free.length)] : null;
 }
 
 /**
