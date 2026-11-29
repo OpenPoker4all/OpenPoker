@@ -982,6 +982,16 @@ export function buyTrophy(userId, trophy, ceiling) {
   });
 }
 
+/** Buy a trophy with GEMs: the GEM debit, the trophy and its points land in one write. */
+export function buyTrophyWithGems(userId, trophy) {
+  return walletWrite(() => {
+    const { balance: gems } = recordWalletEntry(userId, 'trophy', -trophy.gems, `Trophy: ${trophy.name}`, 'GEM', { requiredFunds: trophy.gems });
+    db.prepare('INSERT INTO trophies (user_id,kind,cost,points) VALUES (?,?,0,?)').run(userId, trophy.id, trophy.points);
+    db.prepare('UPDATE users SET trophy_points = trophy_points + ? WHERE id = ?').run(trophy.points, userId);
+    return { gems, trophyPoints: db.prepare('SELECT trophy_points v FROM users WHERE id = ?').get(userId).v };
+  });
+}
+
 /**
  * Forge `target` from its recipe: the ingredient trophies (oldest first) are removed and the new one
  * added in one write, and the leaderboard points move with them. Throws 400 when a trophy is missing.

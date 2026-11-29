@@ -31,8 +31,11 @@ const LADDER = [
   ['grand', 'DanGG Grand Trophy', 62_000_000],
 ];
 
+/** GEMs a trophy costs per Play Money of its price: a 5,000 Play Money trophy costs 5,000 GEMs. */
+export const GEMS_PER_PLAY_MONEY = 1;
+
 export const TROPHIES = Object.freeze(LADDER.map(([id, name, playMoney], rank) =>
-  Object.freeze({ id, name, rank, playMoney, cost: playMoney * 100, points: playMoney })));
+  Object.freeze({ id, name, rank, playMoney, cost: playMoney * 100, gems: playMoney * GEMS_PER_PLAY_MONEY, points: playMoney })));
 
 const cents = (v) => (Number.isFinite(Number(v)) ? Math.trunc(Number(v)) : 0);
 
@@ -64,6 +67,16 @@ export function checkTrophyBuy(trophy, balance) {
   const funds = trophyFunds(balance);
   if (funds < trophy.cost) {
     return { ok: false, status: 400, error: `Trophies are bought with Play Money above 10,000. You have ${(funds / 100).toLocaleString('en-US')} Play Money of profit.` };
+  }
+  return { ok: true };
+}
+
+/** @returns {{ ok: true } | { ok: false, status: number, error: string }} for a GEM purchase. */
+export function checkTrophyGemBuy(trophy, gems) {
+  if (!trophy) return { ok: false, status: 400, error: 'Unknown trophy' };
+  const have = Math.max(0, cents(gems));
+  if (have < trophy.gems) {
+    return { ok: false, status: 400, error: `${trophy.name} costs ${trophy.gems.toLocaleString('en-US')} GEMs. You have ${have.toLocaleString('en-US')} GEMs.` };
   }
   return { ok: true };
 }

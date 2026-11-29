@@ -13,7 +13,7 @@ import net from 'node:net';
 import { WebSocketServer } from 'ws';
 import { startHeartbeat } from './websocket-heartbeat.js';
 import {
-  db, DATA_DIR, hashPassword, checkPassword, addTransaction, addTransactionEx, settleWager, buyOceanItem, buyTrophy, forgeTrophy, trophyCase, buyTournamentReload, reloadsUsed, registerTournamentEntry, refundTournamentEntry, refundTournamentEntries, refundUnderfilledTournament, forfeitTournamentEntry, recordTournamentPrize, awardSatelliteTicket, createAccountWithSession, newSession, userByToken, sessionHash,
+  db, DATA_DIR, hashPassword, checkPassword, addTransaction, addTransactionEx, settleWager, buyOceanItem, buyTrophy, buyTrophyWithGems, forgeTrophy, trophyCase, buyTournamentReload, reloadsUsed, registerTournamentEntry, refundTournamentEntry, refundTournamentEntries, refundUnderfilledTournament, forfeitTournamentEntry, recordTournamentPrize, awardSatelliteTicket, createAccountWithSession, newSession, userByToken, sessionHash,
   publicUser, getSetting, setSetting, refundOpenSessions, getClaim, claimReward, bumpMission, setMissionDone, missionPeriodKey,
 } from './db.js';
 import { createProductEvents, isBotOnlyHand } from './product-events.js';
@@ -53,7 +53,7 @@ import { createPlayerNotes } from './player-notes.js';
 import { createPropBets, PropBetError, PROP_BET_RULES } from './prop-bets.js';
 import { lobbyOccupancy } from './lobby-occupancy.js';
 import { checkDeposit, depositedToday, depositLimits, rebuyReference } from './play-money.js';
-import { RELOAD_CEILING, TROPHIES, checkForge, checkReload, checkTrophyBuy, forgeRecipe, reloadRoom, trophyById, trophyFunds } from './trophies.js';
+import { RELOAD_CEILING, TROPHIES, checkForge, checkReload, checkTrophyBuy, checkTrophyGemBuy, forgeRecipe, reloadRoom, trophyById, trophyFunds } from './trophies.js';
 import { loadTimeBank, saveTimeBank } from './time-bank-store.js';
 import { spinInfo } from './spin.js';
 import { createLeaderboard, parseMetric, LEADERBOARD_METRICS } from './leaderboard.js';
@@ -2903,12 +2903,12 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { ok: true, balance: award.balance, replayed: !award.applied });
     }
 
-    // ---------- trophies: bought with Play Money above the 10,000 reload ceiling ----------
+    // ---------- trophies: bought with Play Money above the 10,000 reload ceiling, or with GEMs ----------
     if (p === '/api/trophies') {
       const u = requireUser(req, res); if (!u) return;
       return json(res, 200, {
         trophies: TROPHIES.map((t) => ({ ...t, recipe: forgeRecipe(t.id) })), ceiling: RELOAD_CEILING, funds: trophyFunds(u.balance),
-        points: u.trophy_points ?? 0, owned: trophyCase(u.id),
+        gems: u.gems ?? 0, points: u.trophy_points ?? 0, owned: trophyCase(u.id),
       });
     }
 
@@ -2916,6 +2916,19 @@ const server = http.createServer(async (req, res) => {
       const u = requireUser(req, res); if (!u) return;
       const body = await readBody(req);
       const trophy = trophyById(body.id);
+      const pay = body.pay ?? 'play-money';
+      if (pay !== 'play-money' && pay !== 'gems') return json(res, 400, { error: 'Pay with Play Money or GEMs' });
+      if (pay === 'gems') {
+        const gemCheck = checkTrophyGemBuy(trophy, u.gems);
+        if (!gemCheck.ok) return json(res, gemCheck.status, { error: gemCheck.error });
+        try {
+          const result = buyTrophyWithGems(u.id, trophy);
+          return json(res, 200, { ok: true, trophy, gems: result.gems, points: result.trophyPoints, owned: trophyCase(u.id) });
+        } catch (err) {
+          if (err?.status === 400) return json(res, 400, { error: `Not enough GEMs for the ${trophy.name}.` });
+          throw err;
+        }
+      }
       const check = checkTrophyBuy(trophy, u.balance);
       if (!check.ok) return json(res, check.status, { error: check.error });
       try {
