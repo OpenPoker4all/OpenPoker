@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DAY_MS, houseEventAction, isHouseEvent, nextDailyStart } from './tournament-recurrence.js';
+import { DAY_MS, canTopUpWithBots, houseEventAction, isHouseEvent, nextDailyStart } from './tournament-recurrence.js';
 
 const NOW = Date.parse('2026-11-29T12:00:00Z');
 const H = 3_600_000;
@@ -29,9 +29,10 @@ test('a due event with registrants starts; with none it moves to tomorrow', () =
   assert.equal(houseEventAction(row({ start_at: new Date(NOW + H).toISOString() }), { now: NOW, registrants: 0, humansSeated: 0 }), null);
 });
 
-test('a running event with nobody registered or seated goes back to registering', () => {
+test('a running event that never had a player goes back to registering', () => {
   const running = row({ status: 'running' });
   assert.equal(houseEventAction(running, { now: NOW, registrants: 0, humansSeated: 0 }), 'reschedule');
+  assert.equal(houseEventAction(running, { now: NOW, registrants: 0, humansSeated: 0, hadHumans: false, roomLoaded: true }), 'reschedule');
   assert.equal(houseEventAction(running, { now: NOW, registrants: 1, humansSeated: 1 }), null);
   assert.equal(houseEventAction(running, { now: NOW, registrants: 0, humansSeated: 1 }), null);
 });
@@ -40,4 +41,20 @@ test('hosted, private, Cash Chip and demo events are never touched', () => {
   for (const over of [{ owner_id: 3 }, { private: 1 }, { chip_economy: 1 }, { id: 'showcase-plo-2' }]) {
     assert.equal(houseEventAction(row(over), { now: NOW, registrants: 0, humansSeated: 0 }), null);
   }
+});
+
+test('a running event whose real players are all out is closed, never rescheduled', () => {
+  const running = row({ status: 'running' });
+  assert.equal(houseEventAction(running, { now: NOW, registrants: 0, humansSeated: 0, hadHumans: true, roomLoaded: true }), 'complete');
+  assert.equal(houseEventAction(running, { now: NOW, registrants: 0, humansSeated: 0, hadHumans: true, roomLoaded: false }), null, 'unloaded room is not judged');
+  assert.equal(houseEventAction(running, { now: NOW, registrants: 0, humansSeated: 1, hadHumans: true, roomLoaded: true }), null);
+});
+
+test('bots top up only free house events with nothing at stake', () => {
+  assert.equal(canTopUpWithBots(row(), 0), true);
+  assert.equal(canTopUpWithBots(row({ gtd: 500 }), 500), false, 'guarantee');
+  assert.equal(canTopUpWithBots(row(), 300), false, 'buy-in pool');
+  assert.equal(canTopUpWithBots(row({ mode: 'SATELLITE' }), 0), false, 'satellite seat');
+  assert.equal(canTopUpWithBots(row({ bounty: 50 }), 0), false, 'bounties');
+  assert.equal(canTopUpWithBots(row({ owner_id: 4 }), 0), false, 'hosted event');
 });

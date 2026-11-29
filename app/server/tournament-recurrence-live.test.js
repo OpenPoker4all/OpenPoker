@@ -16,10 +16,10 @@ before(async () => {
 
 after(async () => { await srv.stop(); });
 
-async function createEvent(id, startAt) {
+async function createEvent(id, startAt, { gtd = 0 } = {}) {
   const res = await srv.post('/api/admin/tournaments', {
     token: admin,
-    body: { id, name: id, buyin: 0, fee: 0, gtd: 0, start_at: startAt, status: 'registering', max_players: 100, starting_stack: 10000, blind_speed: 10, late_reg: 60, entrants: 30 },
+    body: { id, name: id, buyin: 0, fee: 0, gtd, start_at: startAt, status: 'registering', max_players: 100, starting_stack: 10000, blind_speed: 10, late_reg: 60, entrants: 30 },
   });
   assert.equal(res.status, 200, JSON.stringify(res.data));
 }
@@ -67,4 +67,41 @@ test('a house event stuck running with nobody in it goes back to registering', a
   const next = Date.parse(lobby.tournament.start_at);
   assert.ok(next > Date.now() && next - Date.now() <= 24 * H, 'next start is within a day');
   assert.equal((next - Date.parse(startAt)) % (24 * H), 0, 'same time of day');
+});
+
+async function soloStart(id, login, opts) {
+  await createEvent(id, new Date(Date.now() + 2000).toISOString(), opts);
+  const signup = await srv.post('/api/auth/register', { body: { login, nick: login, password: 'secret12' } });
+  assert.equal(signup.status, 200, JSON.stringify(signup.data));
+  const reg = await srv.post(`/api/tournaments/${id}/register`, { token: signup.data.token });
+  assert.equal(reg.status, 200, JSON.stringify(reg.data));
+  return signup.data.token;
+}
+
+test('a guaranteed house event never deals a lone registrant in against bots', async () => {
+  await soloStart('house-gtd', 'house_gtd', { gtd: 500 });
+  const lobby = await waitFor('house-gtd', (t) => t.tournament.status === 'running');
+  assert.equal(lobby.tournament.status, 'running');
+  await sleep(300);
+  const after = (await srv.get('/api/tournaments/house-gtd')).data;
+  assert.equal(after.players.filter((p) => p.isBot).length, 0, 'no bots in an event with prize money');
+});
+
+test('a house event whose only player leaves is closed, not wiped back to registering', async () => {
+  const token = await soloStart('house-left', 'house_left');
+  const running = await waitFor('house-left', (t) => t.tournament.status === 'running' && t.players.length > 1);
+  assert.equal(running.tournament.status, 'running');
+  const play = await srv.post('/api/tournaments/house-left/play', { token });
+  assert.equal(play.status, 200, JSON.stringify(play.data));
+  const sock = srv.socket(token);
+  try {
+    await sock.opened;
+    sock.send({ type: 'join_table', tableId: play.data.tableId });
+    await sock.nextType('joined');
+    await sock.nextType('state');
+    sock.send({ type: 'leave_table', tableId: play.data.tableId });
+    const done = await waitFor('house-left', (t) => t.tournament.status !== 'running');
+    assert.equal(done.tournament.status, 'completed');
+    assert.equal(done.tournament.start_at, running.tournament.start_at, 'not moved to tomorrow');
+  } finally { await sock.close(); }
 });
