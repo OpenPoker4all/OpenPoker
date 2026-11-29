@@ -105,7 +105,7 @@ export function QuickMenu() {
           ))}
           {user?.is_admin && <button onClick={() => go('/admin')}><span>⚙</span>Admin DanGG</button>}
         </div>
-        <button className="quick-ggpass" onClick={() => go('/rewards')}>★ DanGG Pass</button>
+        <button className="quick-ggpass" onClick={() => go('/dangg-pass')}>★ DanGG Pass</button>
       </aside>
     </div>
   );
