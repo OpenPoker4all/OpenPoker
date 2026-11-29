@@ -939,7 +939,7 @@ function getLiveTable(id) {
     },
     mayRebuy: (table,p) => {
       const t = table.tournament;
-      return !!t?.rebuy_max && t.level <= t.rebuy_until_level &&
+      return !!t?.rebuy_max && !TOURNAMENT_ROOMS.get(table.cfg.tournamentId)?.deal && t.level <= t.rebuy_until_level &&
         (t.rebuy_max === -1 || reloadsUsed(table.cfg.tournamentId,p.id,'rebuy') < t.rebuy_max);
     },
     beforeSettlement: (table, summary) => {
@@ -1223,6 +1223,13 @@ function broadcastState(table) {
     try {
       if (table.financialError) { client.send(JSON.stringify({ type: 'error', error: 'This table is paused for chip reconciliation.' })); continue; }
       const state = table.snapshotFor(client.userId);
+      const room = table.tournament?.managed && TOURNAMENT_ROOMS.get(table.cfg.tournamentId);
+      if (room) {
+        state.canDeal = room.canOfferDeal(client.userId);
+        const share = room.deal?.shares.find(s => s.id === client.userId);
+        if (share) state.icmDeal = { id:room.deal.id, status:room.deal.status, amount:share.amount,
+          reserve:room.deal.reserve, accepted:room.deal.accepted.includes(client.userId), endsAt:room.deal.endsAt };
+      }
       if (usesOrganizerChips(table)) { state.organizerBalance = chipWalletBalance(table, client.userId); state.spinTicketValue = table.spin ? organizerSpinTickets.available(client.userId, table.cfg.id)?.price || 0 : 0; }
       client.send(JSON.stringify({ type: 'state', state }));
     } catch { /* noop */ }
@@ -1563,6 +1570,10 @@ function tournamentDescriptor(t) {
   return {
     ...reloadRules(t), itm_closed: t.itm_closed,
     prizePool: tournamentPrizePool(t),
+    flipStages: Math.min(8, Math.max(1, Math.trunc(Number(process.env.FLIP_STAGES) || 1))),
+    dealTimeoutMs: Math.min(300000, Math.max(1000, Number(process.env.ICM_TIMEOUT_MS) || 30000)),
+    dealMaxPlayers: Math.min(8, Math.max(2, Math.trunc(Number(process.env.ICM_MAX_PLAYERS) || 4))),
+    dealReservePercent: Math.min(99, Math.max(1, Number(process.env.ICM_RESERVE_PERCENT) || 5)),
     entrants: Number(t.entrants) || 0,
     level: 1,
     blindEvery: levelMinutes(t),
@@ -1599,7 +1610,7 @@ function tournamentTableConfig(t, tournament, index, seats) {
   return {
     id: flightTableId(t.id, index),
     name: t.name,
-    game: tournamentGame(t),
+    game: t.mode === 'FLIP' ? 'holdem' : tournamentGame(t),
     category: 'Tournament',
     sb: tournament.baseSb,
     bb: tournament.baseBb,
@@ -1677,6 +1688,18 @@ function makeTournamentRoom(t) {
         const table = LIVE_TABLES.get(id)?.table;
         if (table) broadcastState(table);
       },
+      checkpoint: () => {
+        const saved = ROOM_OWNER.saveSnapshot(room);
+        if (!saved.ok) throw new Error('Cannot checkpoint tournament: ' + saved.reason);
+      },
+      forfeitFlipLoser: (id) => {
+        if (!t.chip_economy) forfeitTournamentEntry(id, t.id, t.name + ' — out in Flip');
+      },
+      atomic: t.chip_economy ? organizerChipEvents.atomic : undefined,
+      creditDeal: ({id,amount,reference}) => {
+        if (t.chip_economy) organizerChipEvents.award({ organizerId:t.owner_id, tournamentId:t.id, userId:id, amount, payoutId:`deal:${room.deal.id}:${id}` });
+        else recordTournamentPrize(id,t.id,'tourney_payout',amount,t.name + ' — ICM deal',reference);
+      },
       evictBot: (table) => evictTournamentBot(table),
       notifyPlayer: (userId, payload) => {
         for (const client of wss.clients) {
@@ -1715,7 +1738,7 @@ function makeTournamentRoom(t) {
         if (table) {
           const seat = table.seatOf(playerId);
           if (seat?.player && !t.chip_economy) seat.player.stack += prize;
-          table.tournament.winner = { nick, id: playerId, prize };
+          table.tournament.winner = { nick, id: playerId, prize, ...(room.deal?.status === 'made' ? {dealMade:true} : {}) };
           table.street = 'ended';
           table.nextHandAt = 0;
           table.emit({ type: 'tourney_win', nick, id: playerId, prize, tableName: table.cfg.name });
@@ -1730,7 +1753,7 @@ function makeTournamentRoom(t) {
         db.prepare('DELETE FROM tourney_regs WHERE tournament_id = ?').run(t.id);
         deleteTournamentRoomState(t.id);
         db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run('system', 'tournament_end',
-          `${t.name} winner ${nick} ${prize || 0}`);
+          `${t.name} winner ${nick} ${prize || 0}${room.deal?.status === 'made' ? ' (ICM deal made)' : ''}`);
       },
     },
   });
@@ -4437,7 +4460,7 @@ wss.on('connection', (ws, req) => {
         const reject = error => ws.send(JSON.stringify({type:'error',error}));
         const t = db.prepare("SELECT * FROM tournaments WHERE id=? AND status='running'").get(table.cfg.tournamentId);
         const room = t && TOURNAMENT_ROOMS.get(t.id);
-        if (!room || room.winner || room.isFinished(ws.userId) || (table.handInProgress() && seat.player.inHand))
+        if (!room || room.deal || room.winner || room.isFinished(ws.userId) || (table.handInProgress() && seat.player.inHand))
           return reject('Tournament reload unavailable during a hand or after elimination');
         if (typeof msg.idempotencyKey !== 'string' || !/^[a-zA-Z0-9:_-]{1,128}$/.test(msg.idempotencyKey))
           return reject('Tournament reload requires an idempotency key');
@@ -4568,6 +4591,21 @@ wss.on('connection', (ws, req) => {
       for (const client of entry.clients) {
         const cards = client.readyState === 1 ? entry.table.rabbitCardsFor(client.userId) : null;
         if (cards) client.send(JSON.stringify({ type: 'event', event: { type: 'rabbit', cards, at: Date.now() } }));
+      }
+      return;
+    }
+    if (['flip_burn','deal_request','deal_vote'].includes(msg.type)) {
+      const table = LIVE_TABLES.get(msg.tableId)?.table;
+      if (!ws.userId || !table?.seatOf(ws.userId)) return;
+      const room = TOURNAMENT_ROOMS.get(table.cfg.tournamentId);
+      try {
+        const result = msg.type === 'flip_burn' ? (msg.handNo === table.handNo && table.burnFlipCard(ws.userId,msg.index))
+          : msg.type === 'deal_request' ? room?.requestDeal(ws.userId) : room?.voteDeal(ws.userId,msg.id,msg.accept);
+        if (!result?.ok) return ws.send(JSON.stringify({type:'error',error:result?.error || 'Choice unavailable'}));
+        broadcastState(table);
+      } catch (err) {
+        console.error('tournament decision',err);
+        ws.send(JSON.stringify({type:'error',error:'Could not settle tournament decision'}));
       }
       return;
     }

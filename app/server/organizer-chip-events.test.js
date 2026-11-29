@@ -5,6 +5,9 @@ import { DatabaseSync } from 'node:sqlite';
 import { createOrganizerChips } from './organizer-chips.js';
 import { createOrganizerChipEvents } from './organizer-chip-events.js';
 
+import { TournamentRoom } from './tournament-room.js';
+import { canRestoreChipEvent, chipEventRevision } from './organizer-chip-checkpoint.js';
+
 function fixture() {
   const db = new DatabaseSync(':memory:');
   db.exec(`
@@ -366,4 +369,47 @@ test('only an operator can refund an accepted unreported buyback, once, with evi
   assert.equal(audit[0].actor, '1');
   assert.equal(JSON.parse(audit[0].detail).reason, refund.reason);
   assert.throws(() => f.events.acceptBuyback({ userId: 1, buybackId: id }));
+});
+
+test('a failed Cash Chip deal checkpoint rolls back every award and remains replayable', (t) => {
+  const { db, chips, events } = fixture();
+  t.after(() => db.close());
+  for (const userId of [2, 3]) {
+    const ticket = events.issueTicket({ userId: 2, tournamentId: 't1', idempotencyKey: 'issue-' + userId });
+    if (userId !== 2) events.transferTicket({ userId: 2, ticketId: ticket.id, toUserId: userId, idempotencyKey: 'transfer' });
+    events.redeemTicket({ userId, ticketId: ticket.id });
+  }
+  events.startEvent({ organizerId: 1, tournamentId: 't1' });
+  const settling = { id: 'split', status: 'settling', shares: [{ id: 2, amount: 900 }, { id: 3, amount: 1000 }] };
+  db.exec('CREATE TABLE checkpoint(state TEXT)');
+  db.prepare('INSERT INTO checkpoint VALUES (?)').run(JSON.stringify({
+    version: 1, flights: [{ index: 1 }], deal: settling, chipRevision: chipEventRevision(db, 't1'),
+  }));
+  const read = () => JSON.parse(db.prepare('SELECT state FROM checkpoint').get().state);
+  const awards = () => db.prepare("SELECT count(*) n FROM organizer_chip_journals WHERE reference LIKE 'event:t1:award:deal:%'").get().n;
+  function recover(failSave) {
+    const snapshot = read();
+    assert.ok(canRestoreChipEvent(db, 't1', snapshot));
+    const room = new TournamentRoom({ id: 't1', seats: 2, tournament: { chip_economy: 1 }, ops: {
+      atomic: events.atomic,
+      creditDeal: ({ id, amount, reference }) => events.award({ organizerId: 1, tournamentId: 't1', userId: id, amount, payoutId: reference }),
+      checkpoint: () => {
+        db.prepare('UPDATE checkpoint SET state=?').run(JSON.stringify({ ...snapshot, deal: room.deal, chipRevision: chipEventRevision(db, 't1') }));
+        if (failSave) throw new Error('failed made checkpoint');
+      },
+    } });
+    room.deal = snapshot.deal;
+    return room;
+  }
+  const room = recover(true);
+  assert.throws(() => room.settleDeal(), /failed made checkpoint/);
+  assert.equal(room.deal.status, 'settling');
+  assert.equal(awards(), 0);
+  assert.deepEqual(read().deal, settling);
+  const before = [chips.balance(1, 2), chips.balance(1, 3)];
+  recover(false).settleDeal();
+  assert.equal(read().deal.status, 'made');
+  assert.ok(canRestoreChipEvent(db, 't1', read()));
+  assert.equal(awards(), 2);
+  assert.deepEqual([chips.balance(1, 2), chips.balance(1, 3)], [before[0] + 900, before[1] + 1000]);
 });
