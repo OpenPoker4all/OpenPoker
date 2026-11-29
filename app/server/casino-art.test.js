@@ -6,7 +6,7 @@ import path from 'node:path';
 import { CASINO_ART } from '../src/lib/promoArt.ts';
 
 const root = path.resolve(import.meta.dirname, '..');
-const GAMES = ['roulette', 'blackjack', 'crash', 'baccarat', 'dragontiger', 'sicbo', 'holdem'];
+const GAMES = ['roulette', 'blackjack', 'crash', 'baccarat', 'dragontiger', 'sicbo', 'holdem', 'slots'];
 
 test('every casino tile art path points at a file that exists', () => {
   assert.ok(Object.isFrozen(CASINO_ART));
