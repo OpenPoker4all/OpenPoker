@@ -170,6 +170,48 @@ export function nextFlightIndex(humansByIndex, seats, maxTables) {
   return null;
 }
 
+/**
+ * Pick the flight for the next human so a field spreads evenly.
+ *
+ * `field` is how many humans the flights must hold once this one sits. The
+ * lowest free indices are opened until there are as many flights as the field
+ * needs (`tableCount`), then the open flight with the fewest humans wins, the
+ * lowest index on ties. A whole field seated at the start is dealt out like
+ * cards (8 players: 4 + 4, never 6 + 2); a single late joiner lands at the
+ * shortest open flight. Returns null when the flight cap is reached.
+ */
+export function spreadFlightIndex(humansByIndex, field, seats, maxTables) {
+  if (seats <= 0) throw new Error('seats must be positive');
+  if (maxTables <= 0) throw new Error('maxTables must be positive');
+  const open = [...humansByIndex.keys()];
+  const needed = Math.min(maxTables, tableCount(field, seats));
+  const unopened = [];
+  for (let i = 1; i <= maxTables && open.length + unopened.length < needed; i += 1) {
+    if (!humansByIndex.has(i)) unopened.push(i);
+  }
+  const candidates = [
+    ...open.map((index) => [index, humansByIndex.get(index)]),
+    ...unopened.map((index) => [index, 0]),
+  ].filter(([, count]) => count < seats);
+  if (!candidates.length) return nextFlightIndex(humansByIndex, seats, maxTables);
+  return candidates.sort((a, b) => a[1] - b[1] || a[0] - b[0])[0][0];
+}
+
+/**
+ * The table to break so the field sits at as few tables as it needs.
+ *
+ * When the remaining players fit at one table fewer than are open, the
+ * shortest table goes (the later one on ties, so flight 1 survives): this is
+ * what forms the final table once `seatsPerTable` players are left. Returns
+ * the table id, or null when every open table is needed.
+ */
+export function tableToConsolidate(tables, seatsPerTable) {
+  if (tables.length < 2) return null;
+  const players = tables.reduce((sum, table) => sum + table.players.length, 0);
+  if (tableCount(players, seatsPerTable) >= tables.length) return null;
+  return tables.reduce((shortest, table) => (table.players.length <= shortest.players.length ? table : shortest)).id;
+}
+
 /** Table ids for a tournament's flights, oldest naming first for compatibility. */
 export function tournamentTableIds(tournamentId, maxTables = 12) {
   const ids = [`tourney-${tournamentId}`];
@@ -189,45 +231,71 @@ export function flightTableId(tournamentId, index) {
 /* -------------------------------- payouts -------------------------------- */
 
 /**
- * DanGG rule — tournament payout bands by field size.
- *
- * The native GGPoker payout bands are not captured yet (plan slice T0), so this
- * keeps DanGG's long-standing 50/30/20 split and expresses it as a field-size
- * band table. When T0 lands, only this table changes. Shares are in basis
- * points (1/100 of a percent) so each band sums to exactly 10000.
- *
- * - 2 entrants: the 50/30 split for the two places, renormalised (62.5/37.5).
- * - 3+ entrants: 50/30/20 for the top three.
+ * DanGG rule — how many places a field pays, GGPoker style: about 15% of the
+ * field, with at least one place. Small fields step up by hand so a 3-player
+ * event is not 100% paid: 2-3 entrants pay 1, 4-6 pay 2, 7+ pay 3, and from
+ * 27 entrants on 15% of the field (rounded down) is more than 3.
  */
-export const DANGG_PAYOUT_BANDS = Object.freeze([
-  Object.freeze({ minEntrants: 2, maxEntrants: 2, sharesBp: Object.freeze([6250, 3750]) }),
-  Object.freeze({ minEntrants: 3, maxEntrants: Infinity, sharesBp: Object.freeze([5000, 3000, 2000]) }),
+export const PAID_FIELD_PERCENT = 15;
+const SMALL_FIELD_PLACES = Object.freeze([
+  Object.freeze({ minEntrants: 7, places: 3 }),
+  Object.freeze({ minEntrants: 4, places: 2 }),
 ]);
 
-const BASIS_POINTS = 10000;
-
-/** The DanGG band that covers a field of `entrants`, or null below two players. */
-export function payoutBand(entrants) {
+export function paidPlaces(entrants) {
   const field = Math.floor(Number(entrants) || 0);
-  return DANGG_PAYOUT_BANDS.find((band) => field >= band.minEntrants && field <= band.maxEntrants) || null;
+  const small = SMALL_FIELD_PLACES.find((step) => field >= step.minEntrants)?.places || 1;
+  return Math.max(small, Math.floor((field * PAID_FIELD_PERCENT) / 100));
+}
+
+/**
+ * Split `pool` over `places` on a harmonic curve (place n weighs 1/n), so the
+ * prize falls steadily down the table: 3 paid is about 55/27/18, and 1st takes
+ * about 18% of a 1000-player pool while every min cash still beats the
+ * buy-in. Whole chips that sum exactly to the pool; the rounding remainder
+ * goes to 1st, so amounts never increase down the table.
+ */
+function harmonicSplit(pool, places) {
+  const weights = Array.from({ length: places }, (_, index) => 1 / (index + 1));
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  const amounts = weights.map((weight) => Math.floor((pool * weight) / total));
+  const remainder = pool - amounts.reduce((sum, amount) => sum + amount, 0);
+  return amounts.map((amount, index) => ({ place: index + 1, amount: index === 0 ? amount + remainder : amount }));
+}
+
+/**
+ * A satellite's paid places: one seat (ticket) per target buy-in collected,
+ * at least one and never more than the field, then the cash left over to the
+ * next place. Without a known seat value (`ticketValue`) only 1st gets a seat.
+ */
+function satelliteTable(entrants, pool, ticket, ticketValue) {
+  const name = ticket || 'Satellite ticket';
+  const value = Math.floor(Number(ticketValue) || 0);
+  if (value <= 0) return [{ place: 1, amount: 0, ticket: name }];
+  const field = Math.max(1, Math.floor(Number(entrants) || 0));
+  const seats = Math.min(field, Math.max(1, Math.floor(pool / value)));
+  const rows = Array.from({ length: seats }, (_, index) => ({ place: index + 1, amount: 0, ticket: name }));
+  const cash = pool - seats * value;
+  return cash > 0 && seats < field ? [...rows, { place: seats + 1, amount: cash }] : rows;
 }
 
 /**
  * Every paid place for a field: [{ place, amount, ticket? }], 1st first.
  *
- * Amounts are whole chips that sum exactly to the prize pool (the rounding
- * remainder goes to 1st) and never increase down the table. A satellite pays a
- * single seat — 1st wins the ticket — and no chips. A field under two players
- * pays the whole pool to 1st.
+ * Amounts are whole chips that sum exactly to the prize pool and never
+ * increase down the table (see paidPlaces and harmonicSplit). A satellite pays
+ * seats instead (see satelliteTable); `ticketValue` is the target event's
+ * entry cost.
  */
-export function payoutTable(entrants, prizePool, { mode = 'STANDARD', ticket = '' } = {}) {
-  if (mode === 'SATELLITE') return [{ place: 1, amount: 0, ticket: ticket || 'Satellite ticket' }];
+export function payoutTable(entrants, prizePool, { mode = 'STANDARD', ticket = '', ticketValue = 0 } = {}) {
   const pool = Math.max(0, Math.floor(Number(prizePool) || 0));
-  const band = payoutBand(entrants);
-  if (!band) return [{ place: 1, amount: pool }];
-  const amounts = band.sharesBp.map((bp) => Math.floor((pool * bp) / BASIS_POINTS));
-  const remainder = pool - amounts.reduce((sum, amount) => sum + amount, 0);
-  return amounts.map((amount, index) => ({ place: index + 1, amount: index === 0 ? amount + remainder : amount }));
+  if (mode === 'SATELLITE') return satelliteTable(entrants, pool, ticket, ticketValue);
+  return harmonicSplit(pool, paidPlaces(entrants));
+}
+
+/** The seat ticket a place earns from a payout table ('' when none). */
+export function ticketFor(table, place) {
+  return table.find((row) => row.place === place)?.ticket || '';
 }
 
 /** The chip amount a place earns from a payout table (0 when unpaid). */

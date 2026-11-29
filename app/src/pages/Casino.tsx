@@ -1,4 +1,7 @@
 import { GamingoFreePlay } from '../components/GamingoFreePlay';
+import { CasinoAccessBanner } from '../components/CasinoAccessBanner';
+import { casinoAccess } from '../lib/casinoAccess';
+import { accountIdentity } from '../lib/accountHub';
 import React, { useEffect, useRef, useState } from 'react';
 import { api, getToken, money } from '../lib/api';
 import { useApp } from '../lib/store';
@@ -408,7 +411,8 @@ export function Casino() {
   if (tab === 'baccarat') return <Baccarat onTab={setTab} />;
   if (tab === 'dragontiger') return <DragonTiger onTab={setTab} />;
   if (tab === 'sicbo') return <SicBo onTab={setTab} />;
-  if (isPhone) return <MobileShell showBrand>{user && <GamingoFreePlay key={user.id} />}<MobileCasino /></MobileShell>;
+  const access = casinoAccess(user, accountIdentity(user));
+  if (isPhone) return <MobileShell showBrand><CasinoAccessBanner />{access.showGamingo && user && <GamingoFreePlay key={user.id} />}<MobileCasino /></MobileShell>;
 
   const shown = category === 'all' ? HUB_GAMES : HUB_GAMES.filter((g) => g.tags.includes(category));
   const go = (target?: string, nextTab?: string) => {
@@ -419,7 +423,8 @@ export function Casino() {
   return (
     <PageShell activeTop="casino">
       <div className="page">
-        {user && <GamingoFreePlay key={user.id} />}
+        <CasinoAccessBanner />
+        {access.showGamingo && user && <GamingoFreePlay key={user.id} />}
         <div className="casino-hero" aria-roledescription="carousel" aria-label="Casino highlights">
           {HUB_SLIDES.map((s, i) => (
             <div key={s.key} className={'casino-hero-slide' + (i === slide ? ' on' : '')} style={{ ['--accent' as any]: s.accent }} aria-hidden={i !== slide}>
