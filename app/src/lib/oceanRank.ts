@@ -1,4 +1,5 @@
-// The DanGG Ocean ladder, Fish to Shark, ranked by Play Money bet in poker (like GGPoker's played-money points).
+// The DanGG Ocean ladder, Fish to Shark, ranked by Ocean Points: GGPoker's Tide Points with Play Money
+// (100 points per 1 Play Money of rake paid, so Shark's 10,000,000 points is 100,000 Play Money of rake).
 
 /** `metal` is the badge rim colour, used for the card glow. */
 export type OceanTier = { readonly name: string; readonly min: number; readonly rank: number; readonly metal: string };
@@ -20,11 +21,11 @@ export type OceanRank = {
   readonly next: OceanTier | null;
   /** Progress from this rank to the next, 0–100 (100 at Shark). */
   readonly pct: number;
-  /** Play Money still to bet before the next rank (0 at Shark). */
+  /** Ocean Points still needed for the next rank (0 at Shark). */
   readonly left: number;
 };
 
-/** Where a player stands on the ladder for the Play Money they have bet in poker. */
+/** Where a player stands on the ladder for their Ocean Points. */
 export function oceanRank(played: number | null | undefined): OceanRank {
   const total = Number.isFinite(played) && (played as number) > 0 ? Math.floor(played as number) : 0;
   const idx = OCEAN_TIERS.reduce((acc, t, i) => (total >= t.min ? i : acc), 0);

@@ -30,7 +30,7 @@ export function MobileAccountHub({ onOpen }: { onOpen: (tab: string) => void }) 
     );
   }
 
-  const rank = oceanRank(user.pm_played);
+  const rank = oceanRank(user.ocean_points);
   const identity = accountIdentity(user);
   const signOut = async () => {
     if (identity.signOutWarning && !window.confirm(identity.signOutWarning)) return;

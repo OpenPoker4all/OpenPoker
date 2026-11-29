@@ -108,16 +108,16 @@ export function Rewards({ initialTab }: { initialTab?: string } = {}) {
             ))}
           </aside>
           <div className="mp-pane ocean-pane">
-            {section === 'level' && <OceanLevel played={user?.pm_played ?? 0} gems={user?.gems ?? 0} onAbout={() => setSection('about')} />}
+            {section === 'level' && <OceanLevel points={user?.ocean_points ?? 0} gems={user?.gems ?? 0} onAbout={() => setSection('about')} />}
 
             {section === 'about' && (
               <div className="ocean-about">
                 <h2>About DanGG Rewards</h2>
-                <p>Every player starts as a <b>Fish</b>. Play poker with Play Money and you grow through the ocean, rank by rank, until you become a <b>Shark</b>.</p>
+                <p>Every player starts as a <b>Fish</b>. Play poker at Play Money cash tables and you earn <b>100 Ocean Points for every 1 Play Money of rake</b> you pay. Points take you through the ocean, rank by rank, until you become a <b>Shark</b>.</p>
                 <div className="ocean-about-grid">
-                  <div><b>What counts</b><span>Every Play Money chip you put into a pot at a Play Money cash table. Calling, betting and raising all count, whether you win the hand or not.</span></div>
-                  <div><b>What does not count</b><span>Tournament chips, organizer Cash Chip tables and casino games. Bots never rank.</span></div>
-                  <div><b>Your rank stays</b><span>Your total only grows, so a rank you reach is yours to keep. Progress updates after every hand.</span></div>
+                  <div><b>How points are shared</b><span>A raked pot's rake is shared between the players who put chips in it, by how much each put in. Win or lose, you earn your share.</span></div>
+                  <div><b>What does not count</b><span>Hands that end before the flop (no rake), tournaments, Spins, organizer Cash Chip tables and casino games. Bots never rank.</span></div>
+                  <div><b>Your rank stays</b><span>Your points only grow, so a rank you reach is yours to keep. Progress updates after every hand.</span></div>
                 </div>
                 <OceanTierCards />
                 <p className="ocean-about-note">Play Money is for fun only. It has no cash value and cannot be bought back, sold or exchanged for real money.</p>

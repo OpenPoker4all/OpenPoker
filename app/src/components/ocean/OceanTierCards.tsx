@@ -23,7 +23,7 @@ export function OceanTierCards({ current = null }: { current?: OceanTier | null 
             {state === 'done' && <span className="otc-tick" aria-label="Reached">✓</span>}
             <span className="otc-badge"><img src={rankArt(t)} alt="" loading="lazy" /></span>
             <b className="otc-name">{t.name}</b>
-            <span className="otc-min">{t.min === 0 ? 'Starting rank' : <><strong>{t.min.toLocaleString()}</strong> Play Money</>}</span>
+            <span className="otc-min">{t.min === 0 ? 'Starting rank' : <><strong>{t.min.toLocaleString()}</strong> Ocean Points</>}</span>
           </li>
         );
       })}
