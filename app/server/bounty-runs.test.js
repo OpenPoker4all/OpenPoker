@@ -50,3 +50,19 @@ test('startup funds running play-money events from current paid receipts only, j
     ledger.finish(t,alive,(_,n)=>{ cash += n; });
     assert.equal(cash,100);
   }));
+
+for (const reopen of ['registering', 'running']) {
+  test(`reopening a cancelled bounty event to ${reopen} with the same start retires the old ledger`, () =>
+    fixture((db,t,ledger) => {
+      t.buyin = 100; t.bounty = 50;
+      db.prepare('UPDATE tournaments SET buyin=100,bounty=50 WHERE id=?').run(t.id);
+      ledger.enter(t,1);
+      ledger.cancel(t,[1]);
+      db.prepare("UPDATE tournaments SET status='cancelled' WHERE id=?").run(t.id);
+      db.prepare('UPDATE tournaments SET status=? WHERE id=?').run(reopen,t.id);
+      assert.equal(db.prepare('SELECT COUNT(*) n FROM bounty_heads WHERE event=?').get(t.id).n,0);
+      assert.equal(db.prepare('SELECT COUNT(*) n FROM bounty_cash WHERE event=?').get(t.id).n,0);
+      ledger.enter(t,1);
+      assert.equal(ledger.head(t,1),50,'the new run takes a fresh stake');
+    }));
+}

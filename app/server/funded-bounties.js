@@ -77,6 +77,15 @@ export function bountyLedger(db) {
             DELETE FROM bounty_draws WHERE event=OLD.id;
             DELETE FROM bounty_cash WHERE event=OLD.id;
           END`);
+        // A finished or cancelled event reopened by status alone (same start, or
+        // straight to running) is also a new run, matching tournament_new_run.
+        db.exec(`CREATE TRIGGER IF NOT EXISTS bounty_reopen_run AFTER UPDATE OF status ON tournaments
+          WHEN OLD.status IN ('completed','cancelled') AND NEW.status IN ('registering','running')
+          BEGIN
+            DELETE FROM bounty_heads WHERE event=OLD.id;
+            DELETE FROM bounty_draws WHERE event=OLD.id;
+            DELETE FROM bounty_cash WHERE event=OLD.id;
+          END`);
         // Pre-funded-ledger rooms have receipts but no heads. Rebuild only those
         // rooms; an ordinary restart must preserve carried heads and spent draws.
         for (const t of sql(`SELECT * FROM tournaments WHERE status='running' AND COALESCE(chip_economy,0)=0
