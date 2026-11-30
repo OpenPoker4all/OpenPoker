@@ -116,7 +116,7 @@ export function Rewards({ initialTab }: { initialTab?: string } = {}) {
             {section === 'about' && (
               <div className="ocean-about">
                 <h2>About DanGG Rewards</h2>
-                <p>Every player starts as a <b>Fish</b>. Play poker at Play Money cash tables and you earn <b>100 Ocean Points for every 1 Play Money of rake</b> you pay. Points take you through the ocean, rank by rank, until you become a <b>Shark</b>.</p>
+                <p>Every player starts as a <b>Fish</b>. Play poker at Play Money cash tables and you earn <b>100 Water Points for every 1 Play Money of rake</b> you pay. Points take you through the ocean, rank by rank, until you become a <b>Shark</b>.</p>
                 <div className="ocean-about-grid">
                   <div><b>How points are shared</b><span>A raked pot's rake is shared between the players who put chips in it, by how much each put in. Win or lose, you earn your share.</span></div>
                   <div><b>What does not count</b><span>Hands that end before the flop (no rake), tournaments, Spins, organizer Cash Chip tables and casino games. Bots never rank.</span></div>

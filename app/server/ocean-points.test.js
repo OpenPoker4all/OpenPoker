@@ -1,4 +1,4 @@
-// Ocean Points: GGPoker's Tide Points with Play Money. 100 points per 1 Play Money of rake paid (1 per cent),
+// Water Points: GGPoker's Tide Points with Play Money. 100 points per 1 Play Money of rake paid (1 per cent),
 // split between the players who put chips in the pot by their share of it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -39,15 +39,15 @@ test('the server credits ocean_points per hand and sends them with the user', ()
   assert.equal(publicUser({ id: 1, login: 'a' }).ocean_points, 0);
 });
 
-test('every rank screen ranks by Ocean Points and says how they are earned', () => {
+test('every rank screen ranks by Water Points and says how they are earned', () => {
   for (const rel of ['src/pages/MyPage.tsx', 'src/components/mobile/MobileAccountHub.tsx', 'src/pages/Rewards.tsx']) {
     assert.match(fs.readFileSync(path.join(root, rel), 'utf8'), /ocean_points/, rel);
   }
   for (const rel of ['src/components/ocean/OceanRankStrip.tsx', 'src/components/rewards/OceanLevel.tsx', 'src/components/ocean/OceanTierCards.tsx']) {
     const src = fs.readFileSync(path.join(root, rel), 'utf8');
-    assert.match(src, /Ocean Points/, rel);
+    assert.match(src, /Water Points/, rel);
     assert.doesNotMatch(src, /Play Money bet/, rel);
   }
   const rewards = fs.readFileSync(path.join(root, 'src/pages/Rewards.tsx'), 'utf8');
-  assert.match(rewards, /100 Ocean Points for every 1 Play Money of rake/);
+  assert.match(rewards, /100 Water Points for every 1 Play Money of rake/);
 });

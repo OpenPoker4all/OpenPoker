@@ -2,7 +2,7 @@ import React from 'react';
 import { oceanRank, rankArt } from '../../lib/oceanRank';
 import { OceanTierCards } from '../ocean/OceanTierCards';
 
-/** DanGG Rewards level (reference 048): fish hero, Ocean Points progress and the tier parchment. */
+/** DanGG Rewards level (reference 048): fish hero, Water Points progress and the tier parchment. */
 export function OceanLevel({ points, gems, onAbout }: { points: number; gems: number; onAbout: () => void }) {
   const { tier, next, pct, left, played: total } = oceanRank(points);
 
@@ -14,18 +14,18 @@ export function OceanLevel({ points, gems, onAbout }: { points: number; gems: nu
         <img className="ocean-fish" src={rankArt(tier)} alt={tier.name} />
         <div className="ocean-hero-copy">
           <h2>{tier.name}</h2>
-          <p>{total.toLocaleString()} Ocean Points · Cashback <b className="ocean-cashback">~{tier.cashback}%</b></p>
+          <p>{total.toLocaleString()} Water Points · Cashback <b className="ocean-cashback">~{tier.cashback}%</b></p>
         </div>
         <div className="ocean-progress" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${tier.name} progress`}>
           <div className="ocean-progress-fill" style={{ width: `${pct}%` }} />
-          <span>{next ? `${total.toLocaleString()} / ${next.min.toLocaleString()} Ocean Points` : 'Top rank'}</span>
+          <span>{next ? `${total.toLocaleString()} / ${next.min.toLocaleString()} Water Points` : 'Top rank'}</span>
           <img src={rankArt(next ?? tier)} alt="" />
         </div>
       </div>
 
       <p className="ocean-caption">
         {next
-          ? <>Rank up to <b>{next.name}</b> with <b>{left.toLocaleString()} more Ocean Points</b>: 100 for every 1 Play Money of rake you pay.</>
+          ? <>Rank up to <b>{next.name}</b> with <b>{left.toLocaleString()} more Water Points</b>: 100 for every 1 Play Money of rake you pay.</>
           : <>You reached the top of the reef — <b>Shark</b>.</>}
       </p>
 

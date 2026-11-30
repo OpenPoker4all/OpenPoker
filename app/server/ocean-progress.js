@@ -17,7 +17,7 @@ const isRankedTable = (table) => !(table?.cfg?.chip_economy || table?.tournament
 const chipsIn = (p) => Math.max(0, Number(p?.totalBet) || 0);
 
 /**
- * Ocean Points a seated human earns from one hand: 1 per cent of rake (100 per 1 Play Money),
+ * Water Points a seated human earns from one hand: 1 per cent of rake (100 per 1 Play Money),
  * shared by how much of the pot each player put in. Only Play Money cash tables count.
  */
 export function oceanPoints(table, participant, rake, participants) {
@@ -27,7 +27,7 @@ export function oceanPoints(table, participant, rake, participants) {
   return total > 0 && mine > 0 ? Math.floor((Number(rake) * mine) / total) : 0;
 }
 
-/** GEMs for a hand: its Ocean Points times the GEM multiplier of the rank the player held before it. */
+/** GEMs for a hand: its Water Points times the GEM multiplier of the rank the player held before it. */
 export function oceanGems(points, pointsBefore) {
   const p = Number(points);
   if (!(p > 0)) return 0;
