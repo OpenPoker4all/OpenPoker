@@ -93,9 +93,9 @@ export function InstallApp({ onClose }: InstallAppProps = {}) {
     <div className="install-screen">
       <div className="install-glow" aria-hidden="true" />
       <div className="install-card">
-        <img className="install-logo" src={brand.logo} alt="DanGG" />
+        <img className="install-logo" src={brand.logo} alt="OpenPlayers" />
         <p className="install-kicker">{onClose ? 'PLAY ON YOUR PHONE' : 'ONE LAST STEP'}</p>
-        <h1 className="install-title">Get the DanGG app</h1>
+        <h1 className="install-title">Get the OpenPlayers app</h1>
         <p className="install-sub">
           {user ? `${user.nick}, install` : 'Install'} the app on your phone to play full-screen:
           home-screen icon, one-tap launch and faster loading than the browser tab.
@@ -110,7 +110,7 @@ export function InstallApp({ onClose }: InstallAppProps = {}) {
         {installed ? (
           <div className="install-done" role="status">
             <b>App installed</b>
-            <span>Open DanGG from your home screen — see you at the tables.</span>
+            <span>Open OpenPlayers from your home screen — see you at the tables.</span>
             <button className="btn btn-red btn-block install-primary" onClick={finishInstall}>Continue</button>
           </div>
         ) : (
@@ -136,7 +136,7 @@ export function InstallApp({ onClose }: InstallAppProps = {}) {
               Tap the <ShareGlyph /> <b>Share</b> button in your browser's toolbar.
             </li>
             <li>Scroll the share sheet and tap <b>Add to Home Screen</b>.</li>
-            <li>Tap <b>Add</b> — the DanGG icon appears on your Home Screen.</li>
+            <li>Tap <b>Add</b> — the OpenPlayers icon appears on your Home Screen.</li>
           </ol>
         )}
 
@@ -145,7 +145,7 @@ export function InstallApp({ onClose }: InstallAppProps = {}) {
             {isAndroid && <li>Open the <b>⋮</b> menu in Chrome.</li>}
             {!isAndroid && <li>Open your browser menu.</li>}
             <li>Tap <b>Install app</b> or <b>Add to Home screen</b>.</li>
-            <li>Confirm — DanGG opens in its own full-screen window.</li>
+            <li>Confirm — OpenPlayers opens in its own full-screen window.</li>
           </ol>
         )}
 

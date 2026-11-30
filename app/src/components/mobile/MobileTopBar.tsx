@@ -28,7 +28,7 @@ export function MobileTopBar({ title, showBrand = false }: { title?: string; sho
       ) : (showBrand && !title ? null : <span className="p-topbar-spacer" aria-hidden="true" />)}
       <div className={'p-topbar-mid' + (showBrand && !title ? ' is-brand' : '')}>
         {title ? <b className="p-topbar-title">{title}</b> : showBrand ? (
-          <button type="button" className="p-topbar-home" aria-label="DanGG home" onClick={() => navigate(landingRoute(true))}>
+          <button type="button" className="p-topbar-home" aria-label="OpenPlayers home" onClick={() => navigate(landingRoute(true))}>
             <img src={brand.logo} alt="" className="p-topbar-logo" />
             {online > 0 && <span className="p-online"><i aria-hidden="true" />{online.toLocaleString()} online</span>}
           </button>

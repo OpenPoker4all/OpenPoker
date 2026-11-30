@@ -9,7 +9,7 @@ import { ReactionArt, ReactionPicker } from './ReactionPicker';
 type Props = {
   store: TableChatStore;
   selfId: number | null;
-  /** Observers read chat but cannot write (DanGG default until capture C0). */
+  /** Observers read chat but cannot write (OpenPlayers default until capture C0). */
   readOnly: boolean;
   bettingActive: boolean;
   onBetPresets: () => void;

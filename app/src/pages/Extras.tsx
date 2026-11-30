@@ -117,7 +117,7 @@ export function Profile() {
             <div className="kv"><span>XP</span><b>{(user?.xp ?? 0).toLocaleString()}</b></div>
             <div className="kv"><span>VIP points</span><b>{(user?.vip_points ?? 0).toLocaleString()}</b></div>
             <div className="progress" style={{ marginTop: 10 }}><i style={{ width: `${Math.min(100, ((user?.xp ?? 0) % 6000) / 60)}%` }} /></div>
-            <p className="muted small">Earn XP by playing raked hands. Every 1,000 XP unlocks new DanGG Pass rewards.</p>
+            <p className="muted small">Earn XP by playing raked hands. Every 1,000 XP unlocks new OpenPlayers Pass rewards.</p>
           </div>
         </div>
       </div>

@@ -20,7 +20,7 @@ export function PageShell({ activeTop, children, subnav }: {
       '/tournaments': 'Tournaments', '/slots': 'Slots', '/settings': 'Settings', '/promotions': 'Promotions',
       '/organizers': 'Organizers',
       '/elo': 'ELO', '/support': 'Support', '/profile': 'Profile', '/hand-history': 'Hand history',
-      '/propbet': 'Prop bet', '/ocean': 'DanGG Rewards', '/ggcare': 'Player Care', '/honeymoon': 'Honeymoon', '/admin': 'Admin',
+      '/propbet': 'Prop bet', '/ocean': 'OpenPlayers Rewards', '/ggcare': 'Player Care', '/honeymoon': 'Honeymoon', '/admin': 'Admin',
     };
     const title = path.startsWith('/slots/') ? 'Slots' : titles[path];
     return <MobileShell title={title} showBrand={!title}>{subnav}{children}</MobileShell>;

@@ -152,7 +152,7 @@ export function Login() {
       <h1 className="login2-sr">The table is waiting. Play money poker.</h1>
 
       <header className="login2-top">
-        <img className="login2-logo" src={brand.logo} alt="DanGG" />
+        <img className="login2-logo" src={brand.logo} alt="OpenPlayers" />
         <div className="login2-top-actions">
           <button type="button" onClick={openHelp}><HelpIcon />Help</button>
           <div className="login2-lang-wrap">
@@ -176,7 +176,7 @@ export function Login() {
       {splash ? (<>
         <LoginHero variant="splash" />
         <div className="login2-splash-body">
-          <img className="login2-splash-logo" src={brand.logo} alt="DanGG" />
+          <img className="login2-splash-logo" src={brand.logo} alt="OpenPlayers" />
           <p className="login2-splash-tag">Play-money poker room</p>
           <div className="login2-splash-actions">
             <button type="button" className="login2-splash-join" onClick={() => openPhoneForm('register')}>Join</button>
@@ -215,7 +215,7 @@ export function Login() {
               <label htmlFor="login-id">Account ID or nickname</label>
               <div className="login2-input">
                 <UserIcon />
-                <input id="login-id" value={loginId} onChange={(e) => setLoginId(e.target.value)} autoFocus autoComplete="username" placeholder="Your DanGG.Live ID" required />
+                <input id="login-id" value={loginId} onChange={(e) => setLoginId(e.target.value)} autoFocus autoComplete="username" placeholder="Your OpenPlayers.Live ID" required />
               </div>
             </div>
 
@@ -302,7 +302,7 @@ export function Login() {
         <div className="login2-modal" role="dialog" aria-modal="true" aria-label="Help" onClick={() => setHelpOpen(false)}>
           <div className="login2-modal-card" onClick={(e) => e.stopPropagation()}>
             <h3>Need a hand?</h3>
-            <p>DanGG is a play-money poker room. If you are locked out or need a password reset, contact support and include your account ID or nickname.</p>
+            <p>OpenPlayers is a play-money poker room. If you are locked out or need a password reset, contact support and include your account ID or nickname.</p>
             <p className="login2-modal-note">support@dangg.live</p>
             <button type="button" className="login2-modal-close" onClick={() => setHelpOpen(false)}>Close</button>
           </div>

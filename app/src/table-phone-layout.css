@@ -1,7 +1,7 @@
 /* Phone table laid out for the mobile layout (David's Samsung capture, 15 Nov 2026): the oval fills
    the screen, the hero sits in the bottom-left corner with the cards over the portrait, one row of
    dark buttons runs along the bottom and the raise presets stack on the right above Raise. Only the
-   layout follows GG; the art, colours and marks stay DanGG's own. Loaded last, so it wins over the
+   layout follows GG; the art, colours and marks stay OpenPlayers's own. Loaded last, so it wins over the
    older phone rules (table-phone.css, table-phone-look.css and the short-phone variants). */
 /* Outside phones the preset chips keep showing only their size. */
 .table-screen .action-bar .quick-bets .qb-amt { display: none; }
@@ -15,7 +15,7 @@
   .table-screen .table-topbar .table-gear { font-size: 20px; }
   /* ---- Table: drawn in 3D perspective like GG mobile (narrow far end, wide rounded near end, thick
      dark rail whose side shows at the bottom), stretched to the stage TablePage sizes
-     (tableStage.ts portraitBox) on every room. Original DanGG drawing. ---- */
+     (tableStage.ts portraitBox) on every room. Original OpenPlayers drawing. ---- */
   .table-screen[class] .table-stage.stage-portrait::before {
     left: 0; top: 0; width: 100%; height: 100%; aspect-ratio: auto; transform: none;
     background: url('/assets/tables/skins/portrait/phone-table-3d.svg') center / 100% 100% no-repeat;

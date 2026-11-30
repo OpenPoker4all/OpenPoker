@@ -1,5 +1,5 @@
 // Pure display helpers for tournament prizes. The payout table itself is
-// computed on the server (DanGG rule, server/tournament.js); the client only
+// computed on the server (OpenPlayers rule, server/tournament.js); the client only
 // formats what the server sends, so the numbers can never drift.
 
 export interface PayoutRow {

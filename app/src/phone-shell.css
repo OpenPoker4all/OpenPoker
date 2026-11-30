@@ -1,5 +1,5 @@
 /* Phone shell (≤760px): Home, Poker game list, Events, Casino, login splash and the icon tab bar.
-   Layout and metrics follow the measured mobile reference; art and wording are DanGG's own. */
+   Layout and metrics follow the measured mobile reference; art and wording are OpenPlayers's own. */
 
 @media (max-width: 760px) {
   :root {

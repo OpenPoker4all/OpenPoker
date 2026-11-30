@@ -27,7 +27,7 @@ export function Promotions() {
     { title: 'Daily Chip Flipout', sub: '#ThanksDanGG · every day', img: PROMO_ART.flipout, tag: 'All-in' },
     { title: 'Prize Wheel', sub: 'View the play-chip prize wheel', img: PROMO_ART.wheel, tag: 'Rewards', link: '/rewards' },
     { title: 'Player Care', sub: 'Daily play-chip bonus and bad beat jackpot rules', img: PROMO_ART.care, tag: 'Play chips', link: '/ggcare' },
-    { title: 'DanGG Rewards', sub: 'Collect gems, climb the reef', img: PROMO_ART.ocean, tag: 'Rewards', link: '/ocean' },
+    { title: 'OpenPlayers Rewards', sub: 'Collect gems, climb the reef', img: PROMO_ART.ocean, tag: 'Rewards', link: '/ocean' },
     { title: 'Battle Royale', sub: 'Bounty tournaments with hidden prizes', img: PROMO_ART.battle, tag: 'Tournament' },
     { title: 'Welcome Bonus', sub: 'New player welcome package', img: PROMO_ART.welcome, tag: 'Bonus' },
     { title: 'Daily Freebie', sub: 'A free gift every day', img: PROMO_ART.freebie, tag: 'Gift' },
@@ -173,7 +173,7 @@ export function Settings() {
         <div className="mp-wintabs" role="tablist" aria-label="Account windows">
           <button type="button" role="tab" onClick={() => navigate('/my-page')}>My Page</button>
           <button type="button" role="tab" onClick={() => navigate('/propbet')}>Prop Bet</button>
-          <button type="button" role="tab" onClick={() => navigate('/rewards')}>DanGG Rewards</button>
+          <button type="button" role="tab" onClick={() => navigate('/rewards')}>OpenPlayers Rewards</button>
           <button type="button" role="tab" onClick={() => navigate('/promotions')}>My Promo</button>
           <button type="button" role="tab" aria-selected="true" className="on">Game Settings</button>
           <button type="button" className="mp-close" aria-label="Close settings" onClick={() => navigate('/')}>✕</button>
