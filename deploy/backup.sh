@@ -4,7 +4,7 @@
 #
 # Snapshots are encrypted with OpenSSL CMS (RSA-OAEP + AES-256-GCM) to backup-recipient.pem.
 # The matching private key lives only on the operator's Mac (macOS Keychain item
-# "OpenPlayers backup private key" and ~/.config/dangg/backup-key.pem); decrypt with
+# "DanGG backup private key" and ~/.config/dangg/backup-key.pem); decrypt with
 # tools/backup-decrypt.sh. Neither droplet can read the backups it stores.
 set -euo pipefail
 cd "$(dirname "$0")"

@@ -4,7 +4,7 @@
 #   tools/backup-decrypt.sh <backup.db.cms> [<out.db>]
 #
 # The private key comes from ~/.config/dangg/backup-key.pem, or from the macOS Keychain item
-# "OpenPlayers backup private key" when the file is absent. The key is never written elsewhere.
+# "DanGG backup private key" when the file is absent. The key is never written elsewhere.
 #
 # Plaintext is written to a private (0600) temporary file next to <out.db> and moved into place
 # only after decryption (including the GCM tag) and PRAGMA integrity_check succeed, so a damaged
@@ -31,7 +31,7 @@ key="$KEY_FILE"
 if [[ ! -r "$KEY_FILE" ]]; then
   # Feed the Keychain copy through a private temp file that is removed on exit.
   tmp_key="$(mktemp)"
-  security find-generic-password -a dangg-backup -s "OpenPlayers backup private key" -w | base64 -d > "$tmp_key"
+  security find-generic-password -a dangg-backup -s "DanGG backup private key" -w | base64 -d > "$tmp_key"
   key="$tmp_key"
 fi
 

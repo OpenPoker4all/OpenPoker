@@ -158,7 +158,7 @@ retention.
 
 Snapshots are encrypted (`backup-<stamp>.db.cms`, OpenSSL CMS, RSA-OAEP + AES-256-GCM)
 to `deploy/backup-recipient.pem`. The private key exists only on the Mac (Keychain item
-"OpenPlayers backup private key", plus `~/.config/dangg/backup-key.pem`), so neither droplet
+"DanGG backup private key", plus `~/.config/dangg/backup-key.pem`), so neither droplet
 can read the backups it holds. **Losing that key makes every backup unreadable**: keep the
 Keychain synced or exported to a second safe place.
 
