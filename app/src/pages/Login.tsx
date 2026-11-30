@@ -152,7 +152,7 @@ export function Login() {
       <h1 className="login2-sr">The table is waiting. Play money poker.</h1>
 
       <header className="login2-top">
-        <img className="login2-logo" src={brand.logo} alt="DanGG" />
+        <img className="login2-logo" src={brand.logo} alt="OpenPlayers" />
         <div className="login2-top-actions">
           <button type="button" onClick={openHelp}><HelpIcon />Help</button>
           <div className="login2-lang-wrap">
@@ -176,7 +176,7 @@ export function Login() {
       {splash ? (<>
         <LoginHero variant="splash" />
         <div className="login2-splash-body">
-          <img className="login2-splash-logo" src={brand.logo} alt="DanGG" />
+          <img className="login2-splash-logo" src={brand.logo} alt="OpenPlayers" />
           <p className="login2-splash-tag">Play-money poker room</p>
           <div className="login2-splash-actions">
             <button type="button" className="login2-splash-join" onClick={() => openPhoneForm('register')}>Join</button>

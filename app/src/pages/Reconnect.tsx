@@ -13,7 +13,7 @@ export function Reconnect() {
   return (
     <div className="reconnect-screen">
       <div className="reconnect-card">
-        <img className="reconnect-logo" src={brand.logo} alt="DanGG" />
+        <img className="reconnect-logo" src={brand.logo} alt="OpenPlayers" />
         <p className="install-kicker">NO CONNECTION</p>
         <h1 className="reconnect-title">Can&apos;t reach DanGG</h1>
         <p className="reconnect-sub">

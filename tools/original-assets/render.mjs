@@ -61,6 +61,16 @@ export async function renderWebp(relPath, html, width, height, { quality = 92, o
   }
 }
 
+/** Run `fn(...args)` inside a blank Chrome page (e.g. canvas pixel work) and return its serialisable result. */
+export async function evaluateInPage(fn, ...args) {
+  const page = await (await browser()).newPage();
+  try {
+    return await page.evaluate(fn, ...args);
+  } finally {
+    await page.close();
+  }
+}
+
 export async function closeRenderer() {
   if (browserPromise) await (await browserPromise).close();
   browserPromise = null;

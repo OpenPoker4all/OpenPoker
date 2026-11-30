@@ -25,7 +25,7 @@ type TournamentStarted = { type: 'tournament_started'; id: string; name?: string
 
 const TOAST_MS = 4200;
 /** Dan's animated DanGG wordmark (a light sheen across it, 4 s loop); an admin brand upload still overrides it. */
-const BRAND_LOGO = '/assets/brand/logo-animated.gif';
+const BRAND_LOGO = '/assets/brand/openplayers-logo.png';
 const LINK_TOAST_MS = 15000;
 
 function isTournamentStarted(detail: unknown): detail is TournamentStarted {
