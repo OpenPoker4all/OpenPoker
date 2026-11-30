@@ -329,7 +329,7 @@ test('the last player standing wins the whole prize pool once play has started',
   room.onBust('tourney-t1', player(2));
   room.sweep();
   assert.equal(room.winner.id, 'p1');
-  // Two entrants pay one place (DanGG rule, paidPlaces): the winner takes it all.
+  // Two entrants pay one place (OpenPlayers rule, paidPlaces): the winner takes it all.
   assert.equal(room.winner.prize, 10000);
   assert.equal(calls.winners.length, 1);
   assert.equal(calls.winners[0].playerId, 'p1');

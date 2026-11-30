@@ -1,4 +1,4 @@
-// Small drawing kit shared by the original DanGG table effects (pure functions, SVG strings out).
+// Small drawing kit shared by the original OpenPlayers table effects (pure functions, SVG strings out).
 import { PALETTE as P } from './render.mjs';
 
 /** Deterministic PRNG (mulberry32) so every render is byte-for-byte reproducible. */

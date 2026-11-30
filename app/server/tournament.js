@@ -231,7 +231,7 @@ export function flightTableId(tournamentId, index) {
 /* -------------------------------- payouts -------------------------------- */
 
 /**
- * DanGG rule — how many places a field pays, GGPoker style: about 15% of the
+ * OpenPlayers rule — how many places a field pays, GGPoker style: about 15% of the
  * field, with at least one place. Small fields step up by hand so a 3-player
  * event is not 100% paid: 2-3 entrants pay 1, 4-6 pay 2, 7+ pay 3, and from
  * 27 entrants on 15% of the field (rounded down) is more than 3.

@@ -1,4 +1,4 @@
-/* DanGG Marketplace — scoped public surface, sharing the app's black/gold identity. */
+/* OpenPlayers Marketplace — scoped public surface, sharing the app's black/gold identity. */
 .app-window:has(> .marketplace) { width: 100%; height: 100%; border-radius: 0; box-shadow: none; }
 .marketplace { --mp-gold: #f2cb77; --mp-gold-bright: #ffe4a5; --mp-text: #f4f1ea; --mp-muted: #a5a6aa; --mp-line: rgba(223, 190, 123, .16); position: relative; z-index: 1; width: 100%; height: 100%; flex: 1; min-height: 0; overflow: auto; overflow-x: hidden; color: var(--mp-text); background: #090a0c; font-family: var(--head-font, 'Roboto', sans-serif); font-size: 14px; line-height: 1.6; user-select: text; scroll-behavior: smooth; }
 .marketplace *, .marketplace *::before, .marketplace *::after { box-sizing: border-box; }

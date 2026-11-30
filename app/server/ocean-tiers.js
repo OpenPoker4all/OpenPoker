@@ -1,4 +1,4 @@
-// DanGG Ocean Rewards: GGPoker's Ocean Rewards with Play Money (as shown in the GGPoker app, 2026).
+// OpenPlayers Ocean Rewards: GGPoker's Ocean Rewards with Play Money (as shown in the GGPoker app, 2026).
 // Water Points (GGPoker's TP) and GEMs: 100 each per 1 Play Money of rake, i.e. 1 per cent.
 // Kept identical to src/lib/oceanRank.ts by server/ocean-gems.test.js (the runtime image ships server/ only).
 

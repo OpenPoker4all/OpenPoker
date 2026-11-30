@@ -37,7 +37,7 @@
 .tchat-self { color: var(--tchat-self); }
 .tchat-other { color: var(--tchat-other); }
 .tchat-reaction .tchat-text { color: var(--tchat-muted); }
-/* C4 dealer log (DanGG extra): muted system lines and the Chat / Dealer tabs. */
+/* C4 dealer log (OpenPlayers extra): muted system lines and the Chat / Dealer tabs. */
 .tchat-tabs { display: inline-flex; gap: 2px; }
 .tchat-tab { padding: 2px 8px; border-radius: 4px; color: var(--tchat-muted); font: inherit; text-transform: inherit; letter-spacing: inherit; }
 .tchat-tab:hover { color: #fff; }

@@ -361,7 +361,7 @@ export function Crash({ onTab }: { onTab?: (key: string) => void }) {
 }
 
 const HUB_GAMES = [
-  { key: 'slots', name: 'Slots', art: CASINO_ART.slots, desc: 'Six DanGG Originals', tags: ['slots'] },
+  { key: 'slots', name: 'Slots', art: CASINO_ART.slots, desc: 'Six OpenPlayers Originals', tags: ['slots'] },
   { key: 'roulette', name: 'Roulette', art: CASINO_ART.roulette, desc: 'European wheel', tags: ['table'] },
   { key: 'blackjack', name: 'Blackjack', art: CASINO_ART.blackjack, desc: 'Classic 21', tags: ['table'] },
   { key: 'crash', name: 'Crash', art: CASINO_ART.crash, desc: 'Cash out before it crashes', tags: ['arcade'] },
@@ -381,7 +381,7 @@ const HUB_SECTIONS = [
   { key: 'poker', label: 'Poker', keys: ['holdem'] },
 ];
 const HUB_SLIDES = [
-  { key: 'slots', accent: '#f2c45c', art: '/assets/slots/wild-jungle.svg', kicker: 'Only on DanGG', title: 'Six slots. One floor.', sub: 'Wilds, wheels and clover cash — every one a real playable game.', cta: 'Browse slots', to: '/slots' },
+  { key: 'slots', accent: '#f2c45c', art: '/assets/slots/wild-jungle.svg', kicker: 'Only on OpenPlayers', title: 'Six slots. One floor.', sub: 'Wilds, wheels and clover cash — every one a real playable game.', cta: 'Browse slots', to: '/slots' },
   { key: 'crash', accent: '#48c8e0', art: '/assets/slots/robo-rush.svg', kicker: 'Crash', title: 'Cash out before it pops.', sub: 'The multiplier climbs until it does not. You decide when to leave.', cta: 'Play Crash', tab: 'crash' },
   { key: 'freebie', accent: '#c05cff', art: '/assets/slots/disco-cat.svg', kicker: 'Every day', title: 'Free play chips.', sub: 'Claim the daily freebie and take it straight to the reels.', cta: 'Claim now', to: '/rewards' },
 ];
@@ -473,7 +473,7 @@ export function Casino() {
           );
         }) : (
           <>
-            <div className="casino-hub-head"><h2>Only on DanGG</h2><span className="muted small">{shown.length} games</span></div>
+            <div className="casino-hub-head"><h2>Only on OpenPlayers</h2><span className="muted small">{shown.length} games</span></div>
             <div className="grid g3">
               {shown.map((g) => (
                 <div key={g.key} className="casino-card" onClick={() => go(g.key === 'slots' ? '/slots' : undefined, g.key)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(g.key === 'slots' ? '/slots' : undefined, g.key); } }}>

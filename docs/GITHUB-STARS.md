@@ -12,7 +12,7 @@ The private `DansiDanutz/DanGG` repository is never the star target.
 
 Register a **GitHub App**, not a classic OAuth App:
 
-- Name: `DanGG OpenPoker Stars` (choose an available equivalent if needed).
+- Name: `OpenPlayers OpenPoker Stars` (choose an available equivalent if needed).
 - Homepage: `https://dangg.live`.
 - Callback: `https://dangg.live/api/github-star/callback`.
 - User permission: **Starring — Read and write**.

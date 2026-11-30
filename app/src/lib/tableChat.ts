@@ -23,7 +23,7 @@ export function reactionById(id: unknown): Reaction | null {
   return REACTIONS.find((r) => r.id === id) || null;
 }
 
-/** `dealer` lines are the C4 dealer log — a DanGG extra, not native parity. */
+/** `dealer` lines are the C4 dealer log — a OpenPlayers extra, not native parity. */
 export type ChatKind = 'chat' | 'reaction' | 'dealer';
 /** Panel filter: Players shows only what players wrote; All adds the dealer log (bets and wins). */
 export type ChatView = 'players' | 'all';

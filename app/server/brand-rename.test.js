@@ -1,4 +1,4 @@
-// DanGG rebrand: stored GGPoker display names are renamed on boot, and a second pass changes nothing.
+// OpenPlayers rebrand: stored GGPoker display names are renamed on boot, and a second pass changes nothing.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -48,14 +48,33 @@ test('brand rename migration renames old GGPoker display names and is idempotent
     assert.equal(booted.spin, 'Jackpot SNG 5,000 01');
     assert.deepEqual(booted.flip, { name: 'Quick Flip $5K', mode: 'FLIP' }, 'renamed before the FLIP mode backfill');
     assert.equal(booted.wsop, 'Live Series $10K');
-    assert.deepEqual(booted.banner, { title: 'LIVE SERIES', subtitle: '#ThanksDanGG · DanGG Cheers' });
-    assert.equal(booted.site, 'DanGG');
+    assert.deepEqual(booted.banner, { title: 'LIVE SERIES', subtitle: '#ThanksOpenPlayers · OpenPlayers Cheers' });
+    assert.equal(booted.site, 'OpenPlayers');
     assert.equal(booted.again, 0, 'a second pass changes no rows');
 
     const rebooted = runOnDb(dataDir, `${READ_ROWS}
       process.stdout.write(JSON.stringify({ table, spin, flip, wsop, banner, site }));`);
     const { again: _again, ...expected } = booted;
     assert.deepEqual(rebooted, expected, 'another boot leaves the renamed rows unchanged');
+  } finally {
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('brand rename migrates DanGG-era names and site name to OpenPlayers', () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'openplayers-brand-rename-'));
+  try {
+    runOnDb(dataDir, `
+      db.prepare("INSERT INTO banners (slot,title,subtitle,image,link,sort) VALUES ('home','DanGG Rewards','#ThanksDanGG · DanGG Cheers','/x.png','/legacy-dangg',9)").run();
+      db.prepare("UPDATE settings SET value = ? WHERE key = 'site_name'").run(JSON.stringify('DanGG'));
+      process.stdout.write('{}');`);
+    const out = runOnDb(dataDir, `
+      const banner = db.prepare("SELECT title, subtitle FROM banners WHERE link = '/legacy-dangg'").get();
+      const again = m.renameBrandNames();
+      process.stdout.write(JSON.stringify({ banner, site: m.getSetting('site_name'), again }));`);
+    assert.deepEqual(out.banner, { title: 'OpenPlayers Rewards', subtitle: '#ThanksOpenPlayers · OpenPlayers Cheers' });
+    assert.equal(out.site, 'OpenPlayers');
+    assert.equal(out.again, 0, 'a second pass changes no rows');
   } finally {
     fs.rmSync(dataDir, { recursive: true, force: true });
   }

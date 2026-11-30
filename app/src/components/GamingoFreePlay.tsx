@@ -42,7 +42,7 @@ export function GamingoFreePlay({manage=false}:{manage?:boolean}) {
   return <section className="gg-lobby" aria-label="Gamingo Play Money">
     <header className="gg-hero">
       <img className="gg-hero-art" src="/assets/gamingo/emerald-orbit.webp" alt="" fetchPriority="high" />
-      <div className="gg-hero-copy"><small>DanGG Casino · Play Money</small><h2>Gamingo</h2><p>Free games. No deposits or cash prizes.</p>
+      <div className="gg-hero-copy"><small>OpenPlayers Casino · Play Money</small><h2>Gamingo</h2><p>Free games. No deposits or cash prizes.</p>
       {feature&&<button onClick={()=>launch(feature.id,feature.title)}>▶ Play {feature.title}</button>}</div>
     </header>
     <h3 className="gg-heading">All games <span>{data.games.length}</span></h3>

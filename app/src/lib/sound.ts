@@ -1,4 +1,4 @@
-// Sound engine for the original DanGG sound set (tools/original-assets) and Dan's lobby music loop.
+// Sound engine for the original OpenPlayers sound set (tools/original-assets) and Dan's lobby music loop.
 import { savedVolume, VOLUME_KEY } from './volume';
 import { CHANNEL_VOLUMES_KEY, DEFAULT_CHANNEL_VOLUMES, mixedVolume, parseChannelVolumes, withChannelVolume, type Channel, type ChannelVolumes } from './soundMix';
 import { subscribePrefs } from './prefsSync';

@@ -1,7 +1,7 @@
 // Native cash-game Time Bank Cards (string_table TimeBankCardCashGamesInfo: "{0} Time Bank
 // Card will be added every {1} hands. Up to {2} Time Bank Cards can be held at once.";
 // TimeBankCardInfo1/2: one card grants {0} seconds, up to {0} cards per action). The numbers
-// are server data the client never holds, so these values are DanGG rules.
+// are server data the client never holds, so these values are OpenPlayers rules.
 
 export const TB_CARD_SECONDS = 15;
 export const TB_START_CARDS = 3;

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Deterministic screenshot harness for DanGG.
+ * Deterministic screenshot harness for OpenPlayers.
  *
  * Logs in through the real API, seeds the session token into localStorage, then
  * captures the SPA at exact CSS widths so desktop and mobile can be reviewed

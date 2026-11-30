@@ -1,4 +1,4 @@
-// Missions and DanGG Pass buttons must open their own tab, not the Ocean Level overview.
+// Missions and OpenPlayers Pass buttons must open their own tab, not the Ocean Level overview.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -22,12 +22,12 @@ test('Rewards opens the tab section when a tab is asked for, and Ocean Level oth
   assert.match(read('src/components/rewards/PassMissions.tsx'), /: 'ggpass'\);/);
 });
 
-test('every DanGG Pass button goes to /dangg-pass and every Missions button to /missions', () => {
+test('every OpenPlayers Pass button goes to /dangg-pass and every Missions button to /missions', () => {
   for (const rel of ['src/components/AccountRail.tsx', 'src/components/QuickMenu.tsx']) {
     const src = read(rel);
-    assert.doesNotMatch(src, /\/rewards'\)\}>[^<]*DanGG Pass|navigate\('\/rewards'\)\}><span className="ico">⭐/, `${rel} still sends DanGG Pass to /rewards`);
-    assert.match(src, /\/dangg-pass/, `${rel} links DanGG Pass`);
+    assert.doesNotMatch(src, /\/rewards'\)\}>[^<]*OpenPlayers Pass|navigate\('\/rewards'\)\}><span className="ico">⭐/, `${rel} still sends OpenPlayers Pass to /rewards`);
+    assert.match(src, /\/dangg-pass/, `${rel} links OpenPlayers Pass`);
     assert.match(src, /\/missions/, `${rel} links Missions`);
   }
-  assert.match(read('src/components/PageShell.tsx'), /'\/dangg-pass': 'DanGG Pass'/);
+  assert.match(read('src/components/PageShell.tsx'), /'\/dangg-pass': 'OpenPlayers Pass'/);
 });

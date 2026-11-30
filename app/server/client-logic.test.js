@@ -286,7 +286,7 @@ test('Table Size chip: green 6-Max up to six seats, yellow 9-Max above', () => {
 
 test('Battle Royale tab: honest empty-state copy and no joinable rows', () => {
   assert.deepEqual(UNAVAILABLE_TABS.battle, {
-    title: 'Battle Royale is not available in DanGG yet',
+    title: 'Battle Royale is not available in OpenPlayers yet',
     detail: 'Native rules and payout format have not been captured; no format is invented here.',
   });
   const rows = [lt({ id: 'br', game: 'battleroyale' }), lt({ id: 'h', game: 'holdem' })];
@@ -783,7 +783,7 @@ test('leaderboard metrics: values formatted with separators and unit', () => {
   assert.equal(metricValueLabel('xp', 900), '900 XP');
 });
 
-// ---- C4 dealer log (DanGG extra) ----
+// ---- C4 dealer log (OpenPlayers extra) ----
 
 test('dealer frames parse as dealer lines with the Dealer nick', () => {
   const line = chatLineFrom({ id: 9, kind: 'dealer', nick: 'spoof', userId: 4, message: 'Hand #3 started', at: 5 });

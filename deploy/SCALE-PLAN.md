@@ -1,4 +1,4 @@
-# DanGG.ro production architecture and scale plan
+# OpenPlayers.ro production architecture and scale plan
 
 This is the bridge from the current local Electron build to a 100–1,000
 concurrent-player operation.

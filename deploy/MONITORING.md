@@ -47,7 +47,7 @@ curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\n' http://dangg.live/heal
 ## Incident rules
 
 - Do not restart Dexter's peer services (Grafana, Prometheus, Nomad, Postgres/Redis,
-  Traefik) as part of a DanGG incident.
+  Traefik) as part of a OpenPlayers incident.
 - If the game container is unhealthy, capture `docker compose logs` before restarting.
 - If the watchdog is in its 5-minute cooldown, a repeated restart will not help — read
   the logs and the database state first.

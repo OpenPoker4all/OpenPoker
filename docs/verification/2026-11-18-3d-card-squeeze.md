@@ -13,7 +13,7 @@ separation reveals 4-hearts. Earlier PNG outline/glyph animation did not deform
 the printed face with the card. That renderer remains the compatibility fallback.
 
 Hold'em inspection now uses the same lazily loaded Three.js renderer in the
-shared cash/tournament squeeze panel. Original DanGG green/gold backs and face
+shared cash/tournament squeeze panel. Original OpenPlayers green/gold backs and face
 art are retained. The 3D module is loaded on inspection, not at initial login.
 Omaha continues using its existing renderer. No settlement, rake, payout or
 service-credit logic is changed.

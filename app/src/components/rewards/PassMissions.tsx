@@ -9,7 +9,7 @@ type Mission = { id: string; title: string; description: string; goal: number; p
 type Tx = { id: number; kind: string; amount: number; memo: string; created_at: string };
 type Tab = 'ggpass' | 'missions' | 'wheel' | 'history';
 
-const TABS: ReadonlyArray<readonly [Tab, string]> = [['ggpass', 'DanGG Pass'], ['missions', 'Daily missions'], ['wheel', 'Prize Wheel'], ['history', 'History']];
+const TABS: ReadonlyArray<readonly [Tab, string]> = [['ggpass', 'OpenPlayers Pass'], ['missions', 'Daily missions'], ['wheel', 'Prize Wheel'], ['history', 'History']];
 const WHEEL = [500, 2500, 1000, 10000, 0, 25000, 5000, 100000] as const;
 const WHEEL_LABEL = (v: number) => (v >= 1000 ? `${v / 1000}K` : String(v));
 const HISTORY_KINDS = ['fishbuffet', 'claim', 'daily', 'mission'];
@@ -23,7 +23,7 @@ const trackReward = (i: number) => (i % 3 === 0 ? 'Tournament ticket' : i % 3 ==
 const authHeader = () => ({ authorization: `Bearer ${localStorage.getItem('ggpoker.token')}` });
 const asTab = (t?: string): Tab => (TABS.some(([k]) => k === t) ? (t as Tab) : 'ggpass');
 
-/** Pass & Missions: DanGG Pass level, daily freebie, missions, the Prize Wheel and their history, all in Play Money. */
+/** Pass & Missions: OpenPlayers Pass level, daily freebie, missions, the Prize Wheel and their history, all in Play Money. */
 export function PassMissions({ initialTab }: { initialTab?: string }) {
   const { user, refreshUser, toast, navigate } = useApp();
   const [tab, setTab] = useState<Tab>(asTab(initialTab));
@@ -88,7 +88,7 @@ export function PassMissions({ initialTab }: { initialTab?: string }) {
     <div className="pmx">
       <h2 className="ocean-store-title">Pass & Missions</h2>
       <div className="pmx-head">
-        <div className="pmx-stat"><span>DanGG Pass</span><b>Level {level}</b><small>{n(levelXp - (xp % levelXp))} XP to the next level</small></div>
+        <div className="pmx-stat"><span>OpenPlayers Pass</span><b>Level {level}</b><small>{n(levelXp - (xp % levelXp))} XP to the next level</small></div>
         <div className="pmx-stat"><span>VIP points</span><b>{n(user?.vip_points ?? 0)}</b><small>Earned at the tables</small></div>
         <div className="pmx-stat"><span>Daily freebie</span><b>{daily.claimed ? pm(daily.amount) : 'Ready'}</b><small>{daily.claimed ? 'Claimed today' : '5 to 52.50 Play Money a day'}</small></div>
       </div>

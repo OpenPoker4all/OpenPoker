@@ -25,12 +25,12 @@ belongs to the lifted surface, not to an extra layer below a detached flap.
 The later [3D squeeze verification](2026-11-18-3d-card-squeeze.md) supersedes the
 Hold’em PNG path below on WebGL devices; the 61-frame art remains the fallback.
 
-- Rebuild the original DanGG Hold'em squeeze geometry as an inclined, overlapping
+- Rebuild the original OpenPlayers Hold'em squeeze geometry as an inclined, overlapping
   pair with a curved, perspective-projected reveal, retaining the existing 61-frame renderer.
   Both backs are drawn before their lifted faces; face masks hide the lower rank
   until the pair separates, and prevent glyphs drawing over the upper face.
   The generated face masks display the player's actual rank and suit; the art
-  keeps DanGG's green/gold backs. The Open control sits above the near corner.
+  keeps OpenPlayers's green/gold backs. The Open control sits above the near corner.
 - Use the same inspection component at cash and tournament tables. Touch release
   returns a partial peek to closed; mouse hover remains a desktop interaction.
 - Keep Chat and Emoticons in a bottom drawer. Opening raises the play surface and
@@ -88,7 +88,7 @@ Omaha art and its existing renderer are retained.
   and broader device coverage remain pending (see the linked 3D evidence).
 - A physical three-board result was not captured. Three-board presentation is
   tested with engine-generated results, following the user's explicit direction.
-- This is a behavioral/visual adaptation with original DanGG art, not a claim of
+- This is a behavioral/visual adaptation with original OpenPlayers art, not a claim of
   pixel-identical proprietary rendering.
 - Public merge and production release require separate approval. This promotion
   contains reviewed shared changes; operator branding and private history are excluded.

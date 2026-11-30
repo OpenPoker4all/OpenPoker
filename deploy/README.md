@@ -32,7 +32,7 @@ Related runbooks:
 - [`monitoring/README.md`](monitoring/README.md) — Prometheus scrape jobs, alert rules and the Grafana dashboard.
 
 > Dexter also runs peer services (Grafana, Prometheus, Nomad, Postgres/Redis,
-> Traefik). Never restart or reconfigure those as part of a DanGG deploy; the
+> Traefik). Never restart or reconfigure those as part of a OpenPlayers deploy; the
 > disk is the main shared constraint (~18–22 GB free).
 
 ## How the host is laid out
@@ -66,7 +66,7 @@ The script:
 2. uploads the committed archive to a private, per-run staging directory on the host;
    unchanged files can share disk blocks with the existing release via rsync hard links;
 3. takes the host maintenance lock before tagging the rollback image or changing live
-   files. It checks the installed watchdog against the operator's committed DanGG
+   files. It checks the installed watchdog against the operator's committed OpenPlayers
    version, and keeps that watchdog, lock file, backups and host configuration in place;
 4. mirrors the release, builds it, and recreates the game service under the same lock;
 5. from the rollout host, polls the configured public health URL until it reports the
@@ -153,7 +153,7 @@ The signed desktop app can use the live server instead of starting a local one:
 
 ```bash
 GGPOKER_SERVER_URL=https://dangg.live \
-  "$HOME/Applications/DanGG.app/Contents/MacOS/GGPokerClone"
+  "$HOME/Applications/OpenPlayers.app/Contents/MacOS/GGPokerClone"
 ```
 
 In remote mode the Electron shell does not spawn a local server and its CSP is limited

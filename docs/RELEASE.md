@@ -7,7 +7,7 @@ Play-money only. Server-authoritative. No real-money flows.
 | Artifact | Where |
 |---|---|
 | Web client + API/WS | `app/dist` served by `app/server/index.js` on `:5198` |
-| Desktop app | `~/Applications/DanGG.app` (built/signed by `./package_app.sh`) |
+| Desktop app | `~/Applications/OpenPlayers.app` (built/signed by `./package_app.sh`) |
 | Phone app | Installable PWA from the same client (`manifest.webmanifest` + `sw.js`) |
 | Production stack | `deploy/` (Docker Compose + Traefik), live at https://dangg.live |
 
@@ -22,7 +22,7 @@ pnpm smoke                # read-only API smoke against a running server
 ./package_app.sh          # build, sign, relaunch the desktop app (from repo root)
 ```
 
-Desktop distribution requires the DanGG Developer ID signature. The default packaging command verifies the expected team and certificate type before relaunch. The explicit `--local-adhoc` mode is for local development only. Signature verification alone does not establish notarization.
+Desktop distribution requires the OpenPlayers Developer ID signature. The default packaging command verifies the expected team and certificate type before relaunch. The explicit `--local-adhoc` mode is for local development only. Signature verification alone does not establish notarization.
 
 ## Accounts
 

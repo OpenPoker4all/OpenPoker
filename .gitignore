@@ -10,7 +10,7 @@ research/fonts/
 research/screens/
 research/*.png
 research/strings_en.json
-# app/public/assets holds original DanGG art and sounds (tools/original-assets) and is committed.
+# app/public/assets holds original OpenPlayers art and sounds (tools/original-assets) and is committed.
 
 # local reverse-engineering toolchains
 tools/jdk-*/

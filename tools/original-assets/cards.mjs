@@ -1,4 +1,4 @@
-// Generates the original DanGG card faces (six 13×4 sprite sheets) and card backs.
+// Generates the original OpenPlayers card faces (six 13×4 sprite sheets) and card backs.
 // Usage (repo root): node tools/original-assets/cards.mjs
 //
 // Sprite grid (app/src/components/Card.tsx:4-5, app/src/responsive.css:559-565):

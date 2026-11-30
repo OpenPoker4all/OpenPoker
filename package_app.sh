@@ -8,7 +8,7 @@ case "${1:-}" in
 esac
 [[ $# -le 1 ]] || exit 2
 ROOT="$(cd "$(dirname "$0")" && pwd)"
-APP="$HOME/Applications/DanGG.app"
+APP="$HOME/Applications/OpenPlayers.app"
 cd "$ROOT/app"
 # Vite copies public/ wholesale, including ignored files. Check before building.
 if ! git diff --quiet HEAD -- . ../LICENSE ../LICENSES ../THIRD-PARTY-NOTICES.txt ../research/brand/AppIcon.icns ../package_app.sh || [[ -n "$(git ls-files --others -- public src)" ]]; then
@@ -51,8 +51,8 @@ else
   mv "$APP/Contents/MacOS/Electron" "$APP/Contents/MacOS/GGPokerClone"
   PB=/usr/libexec/PlistBuddy
   $PB -c "Set :CFBundleExecutable GGPokerClone" "$APP/Contents/Info.plist"
-  $PB -c "Set :CFBundleName DanGG" "$APP/Contents/Info.plist"
-  $PB -c "Set :CFBundleDisplayName DanGG" "$APP/Contents/Info.plist"
+  $PB -c "Set :CFBundleName OpenPlayers" "$APP/Contents/Info.plist"
+  $PB -c "Set :CFBundleDisplayName OpenPlayers" "$APP/Contents/Info.plist"
   $PB -c "Set :CFBundleIdentifier com.danslab.dangro" "$APP/Contents/Info.plist"
   $PB -c "Set :CFBundleShortVersionString 1.0.0" "$APP/Contents/Info.plist"
   $PB -c "Set :CFBundleIconFile AppIcon.icns" "$APP/Contents/Info.plist"
@@ -92,19 +92,19 @@ d=json.load(open(p)); d['main']='electron/main.cjs'; d['name']='dangg'
 json.dump(d,open(p,'w'),indent=2)
 PY
 cd "$HOME/Applications"
-xattr -cr "DanGG.app"
-find "DanGG.app" -name ".DS_Store" -delete
-xattr -cr "DanGG.app"
+xattr -cr "OpenPlayers.app"
+find "OpenPlayers.app" -name ".DS_Store" -delete
+xattr -cr "OpenPlayers.app"
 if [[ $local_only == 1 ]]; then
-  codesign --force --deep --sign - "DanGG.app"
-  codesign --verify --deep --strict "DanGG.app"
+  codesign --force --deep --sign - "OpenPlayers.app"
+  codesign --verify --deep --strict "OpenPlayers.app"
   echo "Local ad-hoc signature verified; do not distribute."
 else
-  codesign --force --deep --sign "Developer ID Application: Dan Semenescu (3RUJZ24Y76)" "DanGG.app"
-  codesign --verify --deep --strict "DanGG.app"
-  codesign --verify -R='anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = "3RUJZ24Y76"' "DanGG.app"
-  echo "DanGG Developer ID signature verified."
+  codesign --force --deep --sign "Developer ID Application: Dan Semenescu (3RUJZ24Y76)" "OpenPlayers.app"
+  codesign --verify --deep --strict "OpenPlayers.app"
+  codesign --verify -R='anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = "3RUJZ24Y76"' "OpenPlayers.app"
+  echo "OpenPlayers Developer ID signature verified."
 fi
-env -u ELECTRON_RUN_AS_NODE -u NODE_OPTIONS open -n "DanGG.app"
+env -u ELECTRON_RUN_AS_NODE -u NODE_OPTIONS open -n "OpenPlayers.app"
 sleep 6
 echo "Launched: $(pgrep -lx GGPokerClone | head -1)"

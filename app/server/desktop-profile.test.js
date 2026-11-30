@@ -9,12 +9,12 @@ const { profilePath } = createRequire(import.meta.url)('../electron/profile.cjs'
 test('desktop branding preserves legacy profile data and explicit isolation', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'openpoker-profile-'));
   try {
-    assert.equal(profilePath(root), path.join(root, 'DanGG'));
+    assert.equal(profilePath(root), path.join(root, 'OpenPlayers'));
     const legacy = path.join(root, 'GGPoker Clone');
     fs.mkdirSync(legacy);
     fs.writeFileSync(path.join(legacy, 'desktop.json'), '{"mode":"live"}');
     assert.equal(profilePath(root), legacy);
-    fs.mkdirSync(path.join(root, 'DanGG'));
+    fs.mkdirSync(path.join(root, 'OpenPlayers'));
     assert.equal(profilePath(root), legacy, 'an existing legacy profile is never silently abandoned');
     assert.equal(profilePath(root, '/explicit/test-profile'), '/explicit/test-profile');
     assert.equal(fs.readFileSync(path.join(legacy, 'desktop.json'), 'utf8'), '{"mode":"live"}');

@@ -1,3 +1,7 @@
+## OpenPlayers rename
+
+The platform and desktop app are now called OpenPlayers (previously DanGG). Existing promo banners and a site name still set to DanGG are renamed on the next start. The site stays at dangg.live until openplayers.live is connected.
+
 ## Gamingo sandbox catalog
 
 An assigned, active organizer can view the sandbox game catalog. Game launches, wallet callbacks and checkout remain disabled.

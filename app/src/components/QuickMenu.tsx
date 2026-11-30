@@ -103,9 +103,9 @@ export function QuickMenu() {
           {LINKS.map((l) => (
             <button key={l.to} onClick={() => go(l.to)}><span>{l.icon}</span>{l.label}</button>
           ))}
-          {user?.is_admin && <button onClick={() => go('/admin')}><span>⚙</span>Admin DanGG</button>}
+          {user?.is_admin && <button onClick={() => go('/admin')}><span>⚙</span>Admin OpenPlayers</button>}
         </div>
-        <button className="quick-ggpass" onClick={() => go('/dangg-pass')}>★ DanGG Pass</button>
+        <button className="quick-ggpass" onClick={() => go('/dangg-pass')}>★ OpenPlayers Pass</button>
       </aside>
     </div>
   );

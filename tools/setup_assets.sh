@@ -1,5 +1,5 @@
 #!/bin/bash
-# Regenerate app/public/assets from the original DanGG generators in tools/original-assets.
+# Regenerate app/public/assets from the original OpenPlayers generators in tools/original-assets.
 # Generated categories are drawn or synthesised locally (headless Chrome, ffmpeg, cwebp; voice lines are recorded takes in Dan's cloned voice);
 # No third-party client extraction is performed. Supplied art and voice inputs are retained;
 # rendered output can vary with installed fonts/tools. Assets are committed.

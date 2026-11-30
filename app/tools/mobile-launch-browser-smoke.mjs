@@ -113,14 +113,14 @@ try {
   checks.push('Disposable registered user logged in through the browser UI.');
 
   const manifest = await json(sandbox.url, '/manifest.webmanifest');
-  assert.equal(manifest.name, 'DanGG');
-  assert.equal(manifest.short_name, 'DanGG');
+  assert.equal(manifest.name, 'OpenPlayers');
+  assert.equal(manifest.short_name, 'OpenPlayers');
   const appleTitle = await page.evaluate(async (url) => {
     const html = await (await fetch(url)).text();
     return new DOMParser().parseFromString(html, 'text/html').querySelector('meta[name="apple-mobile-web-app-title"]')?.content;
   }, sandbox.url + '/');
-  assert.equal(appleTitle, 'DanGG');
-  checks.push('PWA manifest and Apple web-app title identify DanGG.');
+  assert.equal(appleTitle, 'OpenPlayers');
+  checks.push('PWA manifest and Apple web-app title identify OpenPlayers.');
 
   const directory = await json(sandbox.api, '/api/marketplace/contributors');
   assert.deepEqual(directory, { contributors: [] });

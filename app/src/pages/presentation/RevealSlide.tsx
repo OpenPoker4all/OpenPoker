@@ -26,7 +26,7 @@ export function RevealSlide({ active, reducedMotion }: { readonly active: boolea
       <div className="pres-ambient" style={{ backgroundImage: `url(${POSTER})` }} aria-hidden="true" />
       <div className="pres-phone">
       <img className={`pres-poster${ended || !videoOk ? '' : ' pres-poster--hidden'}`} src={POSTER} width={852} height={1846}
-        alt="Hi, I’m Dan. Let me introduce you to OpenPoker, the open-source project behind DanGG. Built by DansiDanutz." />
+        alt="Hi, I’m Dan. Let me introduce you to OpenPoker, the open-source project behind OpenPlayers. Built by DansiDanutz." />
       {videoOk && <video ref={clip} className="pres-video" src={VIDEO} muted playsInline preload="auto" aria-hidden="true"
         onEnded={() => setEnded(true)} onError={() => { setVideoOk(false); setEnded(true); }} />}
       </div>

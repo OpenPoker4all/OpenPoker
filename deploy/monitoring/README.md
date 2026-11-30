@@ -21,7 +21,7 @@ drift, disk guard).
 |---|---|
 | `prometheus.yml` | scrape jobs + `rule_files` mount |
 | `rules.yml` | alert rules (group `dangro`) |
-| `dangro-dashboard.json` | provisioned Grafana dashboard `DanGG — production` (`dangro-prod`) |
+| `dangro-dashboard.json` | provisioned Grafana dashboard `OpenPlayers — production` (`dangro-prod`) |
 
 ## Apply
 
@@ -54,7 +54,7 @@ Verify:
 ```bash
 curl -sS http://127.0.0.1:9090/api/v1/targets | grep -o '"health":"up"' | wc -l
 curl -sS http://127.0.0.1:9090/api/v1/rules   | head -c 200
-curl -sS -u "admin:$GRAFANA_ADMIN_PASSWORD" 'http://127.0.0.1:3003/api/search?query=DanGG'
+curl -sS -u "admin:$GRAFANA_ADMIN_PASSWORD" 'http://127.0.0.1:3003/api/search?query=OpenPlayers'
 ```
 
 All monitoring ports are bound to `127.0.0.1` — Docker publishes bypass UFW, so never

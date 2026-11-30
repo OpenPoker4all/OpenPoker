@@ -24,7 +24,7 @@ type Toast = {
 type TournamentStarted = { type: 'tournament_started'; id: string; name?: string; tableId: string; index?: number };
 
 const TOAST_MS = 4200;
-/** Dan's animated DanGG wordmark (a light sheen across it, 4 s loop); an admin brand upload still overrides it. */
+/** Dan's animated OpenPlayers wordmark (a light sheen across it, 4 s loop); an admin brand upload still overrides it. */
 const BRAND_LOGO = '/assets/brand/logo-animated.gif';
 const LINK_TOAST_MS = 15000;
 

@@ -16,11 +16,11 @@ export function PageShell({ activeTop, children, subnav }: {
   if (isPhone) {
     const [path] = route.split('?');
     const titles: Record<string, string> = {
-      '/cashier': 'Cashier', '/missions': 'Missions', '/dangg-pass': 'DanGG Pass', '/leaderboard': 'Leaderboard',
+      '/cashier': 'Cashier', '/missions': 'Missions', '/dangg-pass': 'OpenPlayers Pass', '/leaderboard': 'Leaderboard',
       '/tournaments': 'Tournaments', '/slots': 'Slots', '/settings': 'Settings', '/promotions': 'Promotions',
       '/organizers': 'Organizers',
       '/elo': 'ELO', '/support': 'Support', '/profile': 'Profile', '/hand-history': 'Hand history',
-      '/propbet': 'Prop bet', '/ocean': 'DanGG Rewards', '/ggcare': 'Player Care', '/honeymoon': 'Honeymoon', '/admin': 'Admin',
+      '/propbet': 'Prop bet', '/ocean': 'OpenPlayers Rewards', '/ggcare': 'Player Care', '/honeymoon': 'Honeymoon', '/admin': 'Admin',
     };
     const title = path.startsWith('/slots/') ? 'Slots' : titles[path];
     return <MobileShell title={title} showBrand={!title}>{subnav}{children}</MobileShell>;

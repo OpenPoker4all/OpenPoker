@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 720" preserveAspectRatio="none">
-  <!-- DanGG phone table, drawn in perspective: the far (top) end narrower, the near (bottom) end wide
+  <!-- OpenPlayers phone table, drawn in perspective: the far (top) end narrower, the near (bottom) end wide
        and rounded, a thick dark rail with its side showing at the bottom, green felt lit from above. -->
   <defs>
     <path id="outer" d="M200 18 C300 18 353 80 370 200 L407 520 C424 630 330 702 200 702 C70 702 -24 630 -7 520 L30 200 C47 80 100 18 200 18 Z"/>

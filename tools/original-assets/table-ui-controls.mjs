@@ -1,4 +1,4 @@
-// Clean-room original DanGG table UI controls, pills, plates, switches, sliders, timers and FX.
+// Clean-room original OpenPlayers table UI controls, pills, plates, switches, sliders, timers and FX.
 // Respects exact pixel dimensions and CSS border-image 9-slice insets from app/src/table-art.css.
 import { PALETTE as P } from './render.mjs';
 import { goldGradient, svg } from './table-kit.mjs';

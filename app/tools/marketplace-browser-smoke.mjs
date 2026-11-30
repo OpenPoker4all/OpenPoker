@@ -298,7 +298,7 @@ async function run() {
   const productName = 'CI Marketplace Offer';
   await clickText(owner, '.ma-toolbar button', '＋ Adaugă produs');
   await fillField(owner, 'Numele produsului', productName);
-  await fillField(owner, 'Descriere scurtă', 'Isolated browser fixture for the DanGG organizer catalog.');
+  await fillField(owner, 'Descriere scurtă', 'Isolated browser fixture for the OpenPlayers organizer catalog.');
   await fillField(owner, 'Descriere completă', 'This fixture exists only in a temporary local database during CI.');
   await selectField(owner, 'Categorie', 'tools');
   await clickSelector(owner, '.ma-editor button[type="submit"]');

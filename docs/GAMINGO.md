@@ -24,7 +24,7 @@ paid club. Removing the plugin or losing membership blocks new sessions.
 
 Each launch checks the assigned sandbox games and maintenance flags, signs a
 fun-mode request in provider-held G, and accepts only a fun/G launch on the
-Gamingo games origin. Demo credits never enter DanGG balances. No launch token
+Gamingo games origin. Demo credits never enter OpenPlayers balances. No launch token
 is persisted by the integration. There are no real-money launches or wallet
 callbacks.
 
@@ -35,6 +35,6 @@ An explicit admin setting overrides the deployment default. Either publication
 requires the assigned organizer's active membership and sandbox jurisdiction.
 This does not grant administrator rights or record consent on the organizer's behalf.
 
-The lobby serves original game illustrations and the Emerald Orbit banner from DanGG.
+The lobby serves original game illustrations and the Emerald Orbit banner from OpenPlayers.
 Each illustrated game has its own WebP keyed by catalog ID. The launch dialog fills the viewport;
 browsers that support native fullscreen are asked to enter it on the player's tap.

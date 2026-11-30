@@ -183,7 +183,7 @@ export function Lobby() {
     const list = filterTables(data.tables, { ...filters, tab: gameTab, favs });
     return sortTables(list, gameTab, sortKey, sortDir);
   }, [data, gameTab, sortKey, sortDir, filterPrefs, favs]);
-  // Watched tables behind the DanGG.TV row: busiest public tables, best first.
+  // Watched tables behind the OpenPlayers.TV row: busiest public tables, best first.
   const liveStreams = useMemo(() => [...tables].filter((t) => !t.private).sort((a, b) => b.players - a.players).slice(0, 4), [tables]);
 
   useEffect(() => {

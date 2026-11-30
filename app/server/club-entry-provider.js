@@ -64,10 +64,10 @@ export function createClubEntryProvider({ token, merchantId, fetchImpl = fetch, 
         if (valid(found)) return found.id;
         fail('The configured entry payment link needs operator review.', 503);
       }
-      const itemName = `DanGG Club Entry USD ${price(feeCents)}`;
+      const itemName = `OpenPlayers Club Entry USD ${price(feeCents)}`;
       const existing = (await request('/payment-links')).items?.find(link => link.itemName === itemName && valid(link));
       const link = existing || (await request('/payment-links', {
-        linkType: 'embed', itemName, displayTitle: 'DanGG · Club Entry',
+        linkType: 'embed', itemName, displayTitle: 'OpenPlayers · Club Entry',
         description: 'One-time club admission. Access opens after server verification. This payment does not buy player chips. Network fees are separate.',
         prices: [{ network: 'bnb', currencyToken: 'USDC', amount: price(feeCents), pricingMode: 'fixed' }, { network: 'polygon', currencyToken: 'USDC', amount: price(feeCents), pricingMode: 'fixed' }],
         theme: 'dark', accentColor: '#e8c46c', backgroundColor: '#160b1e', showBranding: true, showMerchantChip: true, showExactAmountBox: true,

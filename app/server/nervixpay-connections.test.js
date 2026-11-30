@@ -18,7 +18,7 @@ function fixture(handler, key=randomBytes(32).toString('base64')) {
 }
 const device=()=>Response.json({deviceCode,userCode:'ABCD-EFGH',verificationUri:'https://nervixpay.live/integrations',verificationHint:'Open Integrations while signed in and approve the displayed code.',expiresAt:'2026-11-19T12:10:00.000Z',expiresIn:600,interval:5,mode:'live',scopes});
 const issued=()=>Response.json({accessToken:token,tokenType:'Bearer',expiresAt:'2026-11-26T12:00:00.000Z',expiresIn:604800,credentialId,mode:'live',scopes});
-const verified=(patch={})=>Response.json({ok:true,merchant:{id:merchantId,name:'Merchant',onboardingCompleted:true,blocked:false},credential:{id:credentialId,clientName:'DanGG / OpenPoker',mode:'live',scopes,expiresAt:'2026-11-26T12:00:00.000Z'},...patch});
+const verified=(patch={})=>Response.json({ok:true,merchant:{id:merchantId,name:'Merchant',onboardingCompleted:true,blocked:false},credential:{id:credentialId,clientName:'OpenPlayers / OpenPoker',mode:'live',scopes,expiresAt:'2026-11-26T12:00:00.000Z'},...patch});
 
 test('missing key disables setup and user isolation blocks banned or different users', async()=>{
   const f=fixture(async()=>device(),'bad-key');
@@ -38,7 +38,7 @@ test('start persists only encrypted device material and returns safe approval me
   const unavailable=createNervixPayConnections({db:f.db,encryptionKey:'bad-key',fetchImpl:async()=>{throw new Error('unused')}}).status(1);
   assert.equal(unavailable.enabled,false); assert.equal(unavailable.status,'error');
   const body=JSON.parse(f.calls[0].init.body);
-  assert.deepEqual(body,{merchantId,clientName:'DanGG / OpenPoker',scopes:['payment_links:write','payments:read','integrations:verify'],mode:'live',metadata:{platform:'server'}});
+  assert.deepEqual(body,{merchantId,clientName:'OpenPlayers / OpenPoker',scopes:['payment_links:write','payments:read','integrations:verify'],mode:'live',metadata:{platform:'server'}});
 });
 
 test('poll enforces five seconds and duplicate polling makes one token request', async()=>{

@@ -1,6 +1,6 @@
-# DanGG Stars preset avatars
+# OpenPlayers Stars preset avatars
 
-`app/public/assets/avatars/dg-01.webp` … `dg-12.webp` are original character portraits made for DanGG on 2026-11-29 with ChatGPT image generation on the project owner's subscription. No existing avatar, screenshot or real person was used as an input. Every prompt asked for a fully original character and excluded real or famous people, text and logos.
+`app/public/assets/avatars/dg-01.webp` … `dg-12.webp` are original character portraits made for OpenPlayers on 2026-11-29 with ChatGPT image generation on the project owner's subscription. No existing avatar, screenshot or real person was used as an input. Every prompt asked for a fully original character and excluded real or famous people, text and logos.
 
 Shared style prompt: premium 3D character render, head-and-shoulders bust, deep royal purple background with a golden glow, thick polished gold ring frame.
 

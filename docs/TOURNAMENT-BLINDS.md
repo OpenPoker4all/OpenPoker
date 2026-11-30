@@ -1,6 +1,6 @@
 # Tournament blind structures
 
-The numeric `blind_speed` field still specifies minutes per level. DanGG uses
+The numeric `blind_speed` field still specifies minutes per level. OpenPlayers uses
 the following defaults; these are local structures, not official GGPoker rows.
 
 | Minutes | Structure | Approximate starting depth |

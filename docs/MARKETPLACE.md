@@ -1,4 +1,4 @@
-# DanGG Marketplace and administration
+# OpenPlayers Marketplace and administration
 
 The public catalog is at `/marketplace`; it is readable without creating an account or
 entering the poker lobby. Hash navigation (`/#/marketplace`) is also supported.

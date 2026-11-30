@@ -37,7 +37,7 @@ Never remove or replace the lock file: the kernel releases the lock on exit.
 
 ### First upgrade from the old watchdog
 
-Run the block below in **Bash on the operator Mac**, from the reviewed DanGG checkout
+Run the block below in **Bash on the operator Mac**, from the reviewed OpenPlayers checkout
 you will use for rollout. Use the same Dexter deploy account that owns the watchdog
 cron entry. Schedule a quiet window: no deploys, manual watchdog runs, or crontab
 edits until the upgrade finishes. This procedure installs the watchdog only; it
@@ -158,7 +158,7 @@ retention.
 
 Snapshots are encrypted (`backup-<stamp>.db.cms`, OpenSSL CMS, RSA-OAEP + AES-256-GCM)
 to `deploy/backup-recipient.pem`. The private key exists only on the Mac (Keychain item
-"DanGG backup private key", plus `~/.config/dangg/backup-key.pem`), so neither droplet
+"OpenPlayers backup private key", plus `~/.config/dangg/backup-key.pem`), so neither droplet
 can read the backups it holds. **Losing that key makes every backup unreadable**: keep the
 Keychain synced or exported to a second safe place.
 

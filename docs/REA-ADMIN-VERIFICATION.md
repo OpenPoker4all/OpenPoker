@@ -19,7 +19,7 @@ after the room-owner, recovery, snapshot and level-control changes, not source s
 
 | Operation | Evidence | Result |
 |---|---|---|
-| `list_browser_targets` | `ev_9fbe9044…` | one page target, title `DanGG`, URL `…/#/admin` |
+| `list_browser_targets` | `ev_9fbe9044…` | one page target, title `OpenPlayers`, URL `…/#/admin` |
 | `inspect_web_page` | `ev_a0af0030…` | 589 DOM nodes, accessibility tree, attach-window network/console metadata |
 | `capture_web_screenshot` | `ev_0c342def…` | 756×469 PNG, SHA-256 `2904d1a6…` |
 

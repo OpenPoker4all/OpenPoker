@@ -1,6 +1,6 @@
 // Phone table laid out like GGPoker mobile (Samsung capture, 15 Nov): a full-height oval, the hero in
 // the bottom-left corner, one row of dark buttons along the bottom and the raise presets stacked on
-// the right. Original DanGG art only: this copies the layout, not GG's look.
+// the right. Original OpenPlayers art only: this copies the layout, not GG's look.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

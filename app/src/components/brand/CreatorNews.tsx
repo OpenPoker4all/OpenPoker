@@ -7,7 +7,7 @@ interface CreatorNewsProps {
 }
 
 /**
- * News card from the creator: DanGG is going open source. Closes on the button, backdrop or Escape.
+ * News card from the creator: OpenPlayers is going open source. Closes on the button, backdrop or Escape.
  * Rendered into <body> so no page layer (the login footer) can sit over the card and swallow taps.
  */
 export function CreatorNews({ onClose }: CreatorNewsProps) {
@@ -61,8 +61,8 @@ export function CreatorNews({ onClose }: CreatorNewsProps) {
           <div className="cn-star-emblem" aria-hidden="true">★</div>
           <h2 id="cn-title">Give OpenPoker a star?</h2>
           <div className="cn-body">
-            <p>Your star helps others discover the open-source platform behind DanGG.</p>
-            <p>Choose your GitHub account and authorize DanGG to add one star to <strong>OpenPoker4all/OpenPoker</strong>. This is optional and free.</p>
+            <p>Your star helps others discover the open-source platform behind OpenPlayers.</p>
+            <p>Choose your GitHub account and authorize OpenPlayers to add one star to <strong>OpenPoker4all/OpenPoker</strong>. This is optional and free.</p>
             {error && <p role="alert">{error} <a href={sourceRepository(__APP_SOURCE_URL__)} target="_blank" rel="noopener noreferrer">Open GitHub</a></p>}
           </div>
           <button type="button" className="cn-star-yes" disabled={busy} onClick={authorizeStar}>{busy ? 'Opening GitHub…' : 'Yes, authorize GitHub'}</button>

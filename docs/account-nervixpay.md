@@ -4,7 +4,7 @@ Any permanent signed-in OpenPoker user may connect one NervixPay merchant accoun
 
 ## Device approval
 
-The server requests the documented NervixPay device flow with a merchant ID, an explicit `test` or `live` choice, the fixed client name `DanGG / OpenPoker`, and only these scopes:
+The server requests the documented NervixPay device flow with a merchant ID, an explicit `test` or `live` choice, the fixed client name `OpenPlayers / OpenPoker`, and only these scopes:
 
 - `payment_links:write` (NervixPay adds `payment_links:read`)
 - `payments:read`

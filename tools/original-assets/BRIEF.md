@@ -1,7 +1,7 @@
-# Original DanGG asset set — shared brief
+# Original OpenPlayers asset set — shared brief
 
 dangg.live currently serves art, fonts and sounds extracted from the GGPoker client. Every
-such file must be replaced with an ORIGINAL DanGG asset at the SAME relative path and the
+such file must be replaced with an ORIGINAL OpenPlayers asset at the SAME relative path and the
 SAME pixel size (images) so no app code changes are needed (except where a brief says so).
 
 Rules
@@ -12,7 +12,7 @@ Rules
   "Spin & Gold", "Rush & Cash", "Flip & Go", "Mystery Battle Royale", "Fish Buffet",
   "Honeymoon", "Ocean Rewards", "GGcare", "AoF" logos, etc. Use neutral words
   (e.g. "Weekly Freeroll", "Leaderboard", "Fast Fold", "Jackpot Sit & Go", "Rewards") or
-  no text. The DanGG name/wordmark may be used.
+  no text. The OpenPlayers name/wordmark may be used.
 - Look: one premium product. Palette in tools/original-assets/render.mjs (PALETTE): deep
   green-black felt, gold (#d8b15f / #f5dda2) accents, red #b32635, text #e9e5db.
   Fonts: system fonts only (Helvetica Neue, Avenir Next, Georgia, Menlo) — no web fonts.

@@ -2,7 +2,7 @@ import React from 'react';
 import { oceanRank, rankArt } from '../../lib/oceanRank';
 import { OceanTierCards } from '../ocean/OceanTierCards';
 
-/** DanGG Rewards level (reference 048): fish hero, Water Points progress and the tier parchment. */
+/** OpenPlayers Rewards level (reference 048): fish hero, Water Points progress and the tier parchment. */
 export function OceanLevel({ points, gems, onAbout }: { points: number; gems: number; onAbout: () => void }) {
   const { tier, next, pct, left, played: total } = oceanRank(points);
 
@@ -32,7 +32,7 @@ export function OceanLevel({ points, gems, onAbout }: { points: number; gems: nu
       <OceanTierCards current={tier} points={total} />
 
       <div className="ocean-more">
-        <button type="button" onClick={onAbout}>More about DanGG Rewards ↗</button>
+        <button type="button" onClick={onAbout}>More about OpenPlayers Rewards ↗</button>
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 // Native seat reservation (REA take-seat-flow / own-reservation-prompt: ReserveSeat succeeds,
 // CheckTakeSeatCommand opens the buy-in popup, PlayerTakeSeat3D shows a disabled "R" on the
-// seat). How long the native server keeps the seat is unknown; DanGG holds it 30 seconds.
+// seat). How long the native server keeps the seat is unknown; OpenPlayers holds it 30 seconds.
 
 export const RESERVE_MS = 30000;
 
