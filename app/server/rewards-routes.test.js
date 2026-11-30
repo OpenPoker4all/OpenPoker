@@ -18,7 +18,8 @@ test('Rewards opens the tab section when a tab is asked for, and Ocean Level oth
   const src = read('src/pages/Rewards.tsx');
   assert.match(src, /useState<'level' \| 'store' \| 'about' \| 'pass'>\(initialTab \? 'pass' : 'level'\)/);
   assert.match(src, /export function Rewards\(\{ initialTab \}: \{ initialTab\?: string \} = \{\}\)/);
-  assert.match(src, /useState\(initialTab \?\? 'ggpass'\)/);
+  assert.match(src, /<PassMissions initialTab=\{initialTab\} \/>/);
+  assert.match(read('src/components/rewards/PassMissions.tsx'), /: 'ggpass'\);/);
 });
 
 test('every DanGG Pass button goes to /dangg-pass and every Missions button to /missions', () => {
