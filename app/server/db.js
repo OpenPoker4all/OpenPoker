@@ -374,7 +374,7 @@ function init() {
   db.exec('CREATE INDEX IF NOT EXISTS idx_hands_table ON hands(table_id, id)');
   // Ocean ladder (Fish to Shark): Play Money bet in poker at cash tables.
   try { db.exec('ALTER TABLE users ADD COLUMN pm_played INTEGER NOT NULL DEFAULT 0'); } catch { /* already exists */ }
-  // Ocean Points (GGPoker's Tide Points with Play Money): 1 per cent of rake paid at Play Money cash tables.
+  // Water Points (GGPoker's Tide Points with Play Money): 1 per cent of rake paid at Play Money cash tables.
   try { db.exec('ALTER TABLE users ADD COLUMN ocean_points INTEGER NOT NULL DEFAULT 0'); } catch { /* already exists */ }
   // Trophies: bought with Play Money above the 10,000 reload ceiling; their points rank the Play Money leaderboard.
   try { db.exec('ALTER TABLE users ADD COLUMN trophy_points INTEGER NOT NULL DEFAULT 0'); } catch { /* already exists */ }

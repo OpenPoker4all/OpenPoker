@@ -1,4 +1,4 @@
-// The DanGG Ocean ladder, Fish to Shark, ranked by Ocean Points: GGPoker's Tide Points with Play Money
+// The DanGG Ocean ladder, Fish to Shark, ranked by Water Points: GGPoker's Tide Points with Play Money
 // (100 points per 1 Play Money of rake paid, so Shark's 10,000,000 points is 100,000 Play Money of rake).
 
 /**
@@ -27,11 +27,11 @@ export type OceanRank = {
   readonly next: OceanTier | null;
   /** Progress from this rank to the next, 0–100 (100 at Shark). */
   readonly pct: number;
-  /** Ocean Points still needed for the next rank (0 at Shark). */
+  /** Water Points still needed for the next rank (0 at Shark). */
   readonly left: number;
 };
 
-/** Where a player stands on the ladder for their Ocean Points. */
+/** Where a player stands on the ladder for their Water Points. */
 export function oceanRank(played: number | null | undefined): OceanRank {
   const total = Number.isFinite(played) && (played as number) > 0 ? Math.floor(played as number) : 0;
   const idx = OCEAN_TIERS.reduce((acc, t, i) => (total >= t.min ? i : acc), 0);
@@ -50,7 +50,7 @@ export function rankArt(tier: OceanTier): string {
 /** DanGG Rewards hero banner. */
 export const REWARDS_BANNER = '/assets/ocean/dangg-rewards-banner.webp';
 
-/** Ocean Points earned per 1 Play Money of rake paid (GGPoker: 100 Tide Points per $1). */
+/** Water Points earned per 1 Play Money of rake paid (GGPoker: 100 Tide Points per $1). */
 export const POINTS_PER_PLAY_MONEY = 100;
 
 export type RankConditions = {

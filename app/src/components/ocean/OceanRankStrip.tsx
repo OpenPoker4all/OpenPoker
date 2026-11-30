@@ -2,11 +2,11 @@ import React from 'react';
 import { rankArt, type OceanRank } from '../../lib/oceanRank';
 import './ocean-rank.css';
 
-/** My Page rank line: current sea creature, Ocean Points bar to the next rank, and what is left. */
+/** My Page rank line: current sea creature, Water Points bar to the next rank, and what is left. */
 export function OceanRankStrip({ rank, onOpen }: { rank: OceanRank; onOpen: () => void }) {
   const { tier, next, pct, played, left } = rank;
   const label = next
-    ? `${tier.name}, ${pct}% to ${next.name}: ${left.toLocaleString()} Ocean Points to go`
+    ? `${tier.name}, ${pct}% to ${next.name}: ${left.toLocaleString()} Water Points to go`
     : `${tier.name}, top rank`;
   return (
     <button type="button" className="orank" onClick={onOpen} aria-label={label}>
@@ -14,10 +14,10 @@ export function OceanRankStrip({ rank, onOpen }: { rank: OceanRank; onOpen: () =
       <span className="orank-body">
         <span className="orank-top">
           <b>{tier.name}</b>
-          <small>{next ? `${played.toLocaleString()} / ${next.min.toLocaleString()} Ocean Points` : `${played.toLocaleString()} Ocean Points`}</small>
+          <small>{next ? `${played.toLocaleString()} / ${next.min.toLocaleString()} Water Points` : `${played.toLocaleString()} Water Points`}</small>
         </span>
         <span className="orank-bar"><i style={{ width: `${pct}%` }} /></span>
-        <small className="orank-next">{next ? `Earn ${left.toLocaleString()} more Ocean Points to become a ${next.name}` : 'You are a Shark: the top of the ocean'}</small>
+        <small className="orank-next">{next ? `Earn ${left.toLocaleString()} more Water Points to become a ${next.name}` : 'You are a Shark: the top of the ocean'}</small>
       </span>
       {next && <img className="orank-goal" src={rankArt(next)} alt="" />}
     </button>
