@@ -1,3 +1,4 @@
+import { buyInBalance } from '../lib/buyIn';
 import { canInsureSpin, spinChips, spinEntryIntent } from '../lib/spinEntry';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { api, chips, GAME_LABEL, LobbyTable, money, User } from '../lib/api';
@@ -302,7 +303,7 @@ export function Lobby() {
     if (!buyinTable) return;
     if (!user) { navigate('/login'); return; }
     const insured = canInsureSpin(buyinTable) && insuredSpin;
-    if (user.balance < buyin * (insured ? 2 : 1)) {
+    if (buyInBalance(buyinTable, user.balance) < buyin * (insured ? 2 : 1)) {
       toast({ kind: 'error', title: 'Not enough balance', body: 'Visit the cashier to top up your play balance.' });
       return;
     }

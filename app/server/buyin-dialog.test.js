@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buyInError, buyInLimits, parseBuyInText } from '../src/lib/buyIn.ts';
+import { buyInBalance, buyInError, buyInLimits, parseBuyInText } from '../src/lib/buyIn.ts';
 
 const fmt = (v) => `$${(v / 100).toFixed(2)}`;
 
@@ -31,4 +31,11 @@ test('typed text converts from the display unit to chips', () => {
   assert.equal(parseBuyInText(' 1,250 ', 1), 1250);
   assert.ok(Number.isNaN(parseBuyInText('', 100)));
   assert.ok(Number.isNaN(parseBuyInText('abc', 100)));
+});
+
+test('joining uses the selected organizer wallet instead of unrelated Play Money', () => {
+  assert.equal(buyInBalance({chip_economy: 1, organizer_balance: 10000}, 0), 10000);
+  assert.equal(buyInBalance({chip_economy: 1, organizer_balance: 0}, 10000), 0);
+  assert.equal(buyInBalance({chip_economy: 1}, 10000), 0);
+  assert.equal(buyInBalance({chip_economy: 0, organizer_balance: 10000}, 5000), 5000);
 });
