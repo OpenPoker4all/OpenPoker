@@ -1,5 +1,5 @@
 import { EMERALD_RAIL_RATIO } from '../game/tableStage';
-import { consumeSpinIntent } from '../lib/spinEntry';
+import { consumeSpinIntent, spinChips, spinTableChips } from '../lib/spinEntry';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { seatFlag } from '../lib/seatFlag';
 import { useApp } from '../lib/store';
@@ -1109,7 +1109,7 @@ export function TablePage({ tableId }: { tableId: string }) {
     return layout[rel % layout.length] || [50, 50];
   };
 
-  const chip = (v: number | undefined | null) => state?.tournament || organizerChips ? Math.round(v || 0).toLocaleString('en-US') : money(v || 0);
+  const chip = (v: number | undefined | null) => state?.tournament || organizerChips ? Math.round(v || 0).toLocaleString('en-US') : state?.spin ? spinTableChips(v) : money(v || 0);
   // Chips/BB display applies to stacks, bets, pots and the bet controls; amounts sent stay in chips.
   const amountOpts = { mode: stackMode, bb: state?.bb || 0, tournament: !!state?.tournament };
   const amt = (v: number | undefined | null) => amountLabel(Number(v || 0), { ...amountOpts, formatChips: chip });
@@ -1350,7 +1350,7 @@ export function TablePage({ tableId }: { tableId: string }) {
         <span className="pill">Blinds {state ? (state.tournament ? `${state.sb}/${state.bb}` : `${money(state.sb)}/${money(state.bb)}`) : ''}</span>
         <span className="pill">Hand #{state?.handNo ?? '-'}</span>
         {state?.rakePercent != null && state.rakeCap != null && <span className="pill">Rake {state.rakePercent}% · Cap {cashChips(state.rakeCap)}/hand</span>}
-        {state?.spin && (state.spin.payoutModel === 'pooled' ? <span className="pill" style={{ color: '#ffd98a' }}>Pooled prize {cashChips(state.spin.prize || (state.spin.entryTotal || 0) - (state.spin.rakeAmount || 0))} · Rake {state.spin.rakePercent}%</span> : state.spin.multiplier ? <span className="pill" style={{ color: '#ffd98a' }}>Spin {state.spin.multiplier}x · {money(state.spin.prize)}</span> : null)}
+        {state?.spin && (state.spin.payoutModel === 'pooled' ? <span className="pill" style={{ color: '#ffd98a' }}>Pooled prize {cashChips(state.spin.prize || (state.spin.entryTotal || 0) - (state.spin.rakeAmount || 0))} · Rake {state.spin.rakePercent}%</span> : state.spin.multiplier ? <span className="pill" style={{ color: '#ffd98a' }}>Spin {state.spin.multiplier}x · {spinChips(state.spin.prize)}</span> : null)}
         {state?.tournament && <span className="pill" style={{ color: '#ffd98a' }}>Level {state.tournament.level}{state.tournament.nextBlindAt ? ` · ${Math.max(0, Math.floor((state.tournament.nextBlindAt - now) / 1000 / 60))}m ${Math.max(0, Math.floor((state.tournament.nextBlindAt - now) / 1000) % 60).toString().padStart(2, '0')}s` : ''} · Prize {money(state.tournament.prizePool)}</span>}
         {state?.tournament && (state.tournament.tables || 1) > 1 && (
           <span className="pill" style={{ color: '#ffd98a' }}>
@@ -2026,12 +2026,12 @@ export function TablePage({ tableId }: { tableId: string }) {
             ))}
             <div className="spin-center">{state.spin.multiplier}x</div>
           </div>}
-          <div className="spin-prize">Prize pool <b>{organizerChips ? cashChips(state.spin.prize || (state.spin.entryTotal || 0) - (state.spin.rakeAmount || 0)) : money(state.spin.prize)}</b></div>
+          <div className="spin-prize">Prize pool <b>{organizerChips ? cashChips(state.spin.prize || (state.spin.entryTotal || 0) - (state.spin.rakeAmount || 0)) : spinChips(state.spin.prize)}</b></div>
           <div className="spin-sub">
             {state.spin.payoutModel === 'pooled'
               ? `${cashChips(state.spin.entryTotal || 0)} entries · ${cashChips(state.spin.rakeAmount || 0)} rake · winner takes all`
               : state.spin.payouts?.some((p, i) => i > 0 && p > 0)
-              ? state.spin.payouts.filter((p) => p > 0).map((p, i) => `${ordinal(i + 1)} ${organizerChips ? cashChips(p) : money(p)}`).join(' · ')
+              ? state.spin.payouts.filter((p) => p > 0).map((p, i) => `${ordinal(i + 1)} ${organizerChips ? cashChips(p) : spinChips(p)}`).join(' · ')
               : `Good luck — ${state.seats}-handed winner takes all`}
           </div>
         </div>
@@ -2053,7 +2053,7 @@ export function TablePage({ tableId }: { tableId: string }) {
         <div className="spin-overlay win">
           <div className="spin-title">WINNER</div>
           <div className="spin-center" style={{ width: 150, height: 150, fontSize: 38 }}>{organizerChips || spinWin.payoutModel === 'pooled' ? '🏆' : `${spinWin.multiplier}x`}</div>
-          <div className="spin-prize">{spinWin.nick} wins <b>{organizerChips ? cashChips(spinWin.prize) : money(spinWin.prize)}</b></div>
+          <div className="spin-prize">{spinWin.nick} wins <b>{organizerChips ? cashChips(spinWin.prize) : spinChips(spinWin.prize)}</b></div>
           <button className="btn btn-gold" style={{ marginTop: 18 }} onClick={() => navigate('/')}>Back to lobby</button>
         </div>
       )}

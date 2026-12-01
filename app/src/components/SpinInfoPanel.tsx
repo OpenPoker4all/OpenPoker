@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { money, type LobbyTable } from '../lib/api';
+import { type LobbyTable } from '../lib/api';
+import { spinChips } from '../lib/spinEntry';
 import { cashChips } from '../lib/organizer-chips-api';
 
 type SpinPayout = { multiplier: number; prizePool: number; prizes: number[]; oneIn: number; blindUp: string };
@@ -12,7 +13,7 @@ type Props = { table: LobbyTable | null };
 export function SpinInfoPanel({ table }: Props) {
   const buyIn = table?.min_buyin ?? null;
   const paid = Boolean(table?.chip_economy);
-  const formatChips = paid ? cashChips : money;
+  const formatChips = paid ? cashChips : spinChips;
   const [tab, setTab] = useState<Tab>('info');
   const [info, setInfo] = useState<SpinInfo | null>(null);
   const [failed, setFailed] = useState(false);
