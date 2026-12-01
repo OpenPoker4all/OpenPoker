@@ -55,7 +55,8 @@
     linear-gradient(135deg, rgba(227, 197, 119, .12) 0 1px, transparent 1px 9px),
     linear-gradient(45deg, rgba(30, 104, 72, .22) 0 1px, transparent 1px 9px),
     radial-gradient(circle at 50% 42%, #1c513a, #10271e 64%, #09140f);
-  background-size: 9px 9px, 9px 9px, 100% 100%;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
   background-position: center;
   box-shadow:
     0 7px 18px rgba(0, 0, 0, .55),
