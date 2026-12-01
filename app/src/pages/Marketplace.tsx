@@ -272,7 +272,7 @@ export function Marketplace() {
       <a className="mp-skip-link" href="#" onClick={(event) => { event.preventDefault(); scrollToSection('marketplace-catalog'); }}>Skip to catalog</a>
       <header className="mp-header">
         <div className="mp-container mp-header-inner">
-          <button className="mp-brand" type="button" onClick={() => navigate(user ? '/' : '/login')} aria-label="Open DanGG"><img src={brand.logo} alt="DanGG" /><span>MARKETPLACE</span></button>
+          <button className="mp-brand" type="button" onClick={() => navigate(user ? '/' : '/login')} aria-label="Open OpenPlayers"><img src={brand.logo} alt="OpenPlayers" /><span>MARKETPLACE</span></button>
           <nav className="mp-navigation" aria-label="Marketplace navigation">
             <button type="button" onClick={() => scrollToSection('marketplace-catalog')}>Catalog</button>
             <button type="button" onClick={() => scrollToSection('marketplace-ecosystem')}>Founding Plugins</button>
@@ -380,7 +380,7 @@ export function Marketplace() {
         </section>
       </main>
 
-      <footer className="mp-footer"><div className="mp-container"><div><img src={brand.logo} alt="DanGG" /><p>Social poker. Open source. Your community.</p></div><nav aria-label="Legal information"><a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">Source code<Icon name="external" /></a><a href="/legal/LICENSE" target="_blank" rel="noopener noreferrer">AGPLv3 license</a><a href={`${SOURCE_FILE_ROOT}/TRADEMARKS.md`} target="_blank" rel="noopener noreferrer">DanGG brand</a><button type="button" onClick={() => navigate('/support')}>Support</button></nav><span>DanGG · Demo &amp; organizer services · 18+</span></div></footer>
+      <footer className="mp-footer"><div className="mp-container"><div><img src={brand.logo} alt="OpenPlayers" /><p>Social poker. Open source. Your community.</p></div><nav aria-label="Legal information"><a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">Source code<Icon name="external" /></a><a href="/legal/LICENSE" target="_blank" rel="noopener noreferrer">AGPLv3 license</a><a href={`${SOURCE_FILE_ROOT}/TRADEMARKS.md`} target="_blank" rel="noopener noreferrer">DanGG brand</a><button type="button" onClick={() => navigate('/support')}>Support</button></nav><span>DanGG · Demo &amp; organizer services · 18+</span></div></footer>
 
       {selected && <div className="mp-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) closeProduct(); }}>
         <section ref={dialogRef} className="mp-modal" role="dialog" aria-modal="true" aria-labelledby={dialogTitle}>

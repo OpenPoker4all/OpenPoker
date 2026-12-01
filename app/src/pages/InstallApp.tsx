@@ -93,7 +93,7 @@ export function InstallApp({ onClose }: InstallAppProps = {}) {
     <div className="install-screen">
       <div className="install-glow" aria-hidden="true" />
       <div className="install-card">
-        <img className="install-logo" src={brand.logo} alt="DanGG" />
+        <img className="install-logo" src={brand.logo} alt="OpenPlayers" />
         <p className="install-kicker">{onClose ? 'PLAY ON YOUR PHONE' : 'ONE LAST STEP'}</p>
         <h1 className="install-title">Get the DanGG app</h1>
         <p className="install-sub">
