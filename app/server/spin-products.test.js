@@ -61,6 +61,35 @@ test('draw assigns all three stacks before cards and blinds; unobserved stacks c
   assert.equal(insured, 1, 'no insurance settlement before a validated stack');
 });
 
+test('unsupported native draws stay fixed across reconnect/retry until every entrant cancels', () => {
+  for (const unsupportedTicket of [0,5]) {
+    const table = nativeTable();
+    let samples = 0;
+    table.spinTicket = () => ++samples === 1 ? unsupportedTicket : lastTicket;
+    for (let retry = 0; retry < 3; retry++) {
+      assert.throws(() => table.maybeStart(), /unobserved.*stack/i);
+      assert.equal(table.handNo, 0);
+      assert.equal(table.spinStarted(), false);
+    }
+    assert.equal(samples, 1, 'repeated joins must not reroll toward a supported multiplier');
+    table.stand(3);
+    assert.equal(table.resetSpinIfIdle(), false, 'one cancellation does not discard the shared draw');
+    table.holdStart = true;
+    table.sit({id:3,nick:'Replacement',isBot:true},2,1);
+    table.holdStart = false;
+    assert.throws(() => table.maybeStart(), /unobserved.*stack/i);
+    assert.equal(samples, 1, 'a replacement entrant does not reroll the round');
+    for (const id of [1,2,3]) table.stand(id);
+    assert.equal(table.resetSpinIfIdle(), true, 'all entries cancelled explicitly ends the blocked round');
+    table.holdStart = true;
+    for (let i = 0; i < 3; i++) table.sit({id:i+1,nick:`Bot${i}`,isBot:true},i,1);
+    table.holdStart = false;
+    table.maybeStart();
+    assert.equal(samples, 2);
+    assert.equal(table.spinMultiplier, 2);
+  }
+});
+
 test('the native x2 table plays with bots to its final hand without minting chips', () => {
   const hands = [];
   const saved = [];

@@ -101,6 +101,7 @@ export class PokerTable {
     this.spin = cfg.game === 'spingold';
     this.spinProduct = publicSpinProduct(cfg);
     this.spinStartingChips = null;
+    this.spinDrawTicket = null;
     if (this.spinProduct?.actionSeconds) this.actionTimeMs = this.spinProduct.actionSeconds * 1000;
     this.spinMultiplier = null;
     this.spinPrize = 0;
@@ -446,7 +447,7 @@ export class PokerTable {
   /** Commit the paid pool or draw the Play Money prize before the first hand. */
   drawSpin() {
     const outcome = this.pendingSpinOutcome || (this.spinProduct
-      ? spinProductOutcome(this.spinProduct, this.spinTicket())
+      ? spinProductOutcome(this.spinProduct, this.spinDrawTicket ??= this.spinTicket())
       : this.hooks.spinOutcome?.(this) || spinOutcome(Number(this.cfg.min_buyin), this.spinTicket()));
     if (this.spinProduct && (this.handNo !== 0 || this.occupiedSeats().length !== SPIN_SEATS)) {
       throw new Error('Native Spin stack assignment requires three waiting entrants');
@@ -503,12 +504,17 @@ export class PokerTable {
 
   /** A finished or human-less Spin goes back to a fresh, undrawn table between hands. */
   resetSpinIfIdle() {
+    if (this.spinProduct && this.spinDrawTicket != null && !this.spinStarted() && !this.occupiedSeats().length) {
+      this.spinDrawTicket = null;
+      this.pendingSpinOutcome = null;
+      return true;
+    }
     if (!this.spinStarted() || this.handInProgress()) return false;
     if (!this.spinWinner && this.humans().length) return false;
     for (const seat of this.seats) seat.player = null;
     Object.assign(this, {
       handNo: 0, spinOutcome: null, spinMultiplier: null, spinPrize: 0, spinPayouts: null, spinWinner: null, finished: [],
-      spinStartedAt: 0, spinCompletedHands: 0, spinLevel: 0, spinStartingChips: null,
+      spinStartedAt: 0, spinCompletedHands: 0, spinLevel: 0, spinStartingChips: null, spinDrawTicket: null,
       sb: this.cfg.sb, bb: this.cfg.bb, minRaise: this.cfg.bb, street: 'idle', nextHandAt: 0,
     });
     return true;
