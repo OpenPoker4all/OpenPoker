@@ -72,6 +72,7 @@ import { TournamentRoomOwner } from './tournament-room-owner.js';
 import { deleteRoomSnapshot, loadRoomSnapshot, saveRoomSnapshot } from './tournament-state.js';
 import { breakSchedule, breakState } from './tournament-clock.js';
 import { baseBlinds, levelMinutes, tournamentGame, tournamentLobby } from './tournament-lobby.js';
+import { ecosystemSnapshot } from './ecosystem-plugins.js';
 import { SHOWCASE_FORMATS, SHOWCASE_RULES, isShowcaseId, planShowcase, showcaseRegistrants } from './showcase-tournaments.js';
 import { canTopUpWithBots, houseEventAction, isHouseEvent, nextDailyStart } from './tournament-recurrence.js';
 
@@ -793,7 +794,14 @@ function serviceCanDeal(table, markStarted = false) {
   if (table.financialError || (usesOrganizerChips(table) && !chipEconomyEnabled)) return false;
   if (usesOrganizerChips(table) && table.tournament && db.prepare('SELECT status FROM tournaments WHERE id=?').get(table.cfg.tournamentId)?.status !== 'running') return false;
   if (!table.cfg.private || !table.cfg.owner_id || table.tournament) return true;
-  if (table.cfg.game !== 'spingold') return (table.cfg.play_money && !usesOrganizerChips(table)) || !usageBilling || organizerBilling.canDeal(table.cfg.id);
+  if (table.cfg.game !== 'spingold') {
+    if ((table.cfg.play_money && !usesOrganizerChips(table)) || !usageBilling) return true;
+    if (organizerBilling.canDeal(table.cfg.id)) return true;
+    if (markStarted && process.env.GGPOKER_AUTO_CASH_FIRST_DEAL === 'on' && !organizerBilling.cashSession(table.cfg.owner_id, table.cfg.id)) {
+      return organizerBilling.startCashOnFirstDeal({ userId: table.cfg.owner_id, tableId: table.cfg.id }).ok;
+    }
+    return false;
+  }
   const schedule = db.prepare('SELECT * FROM organizer_spin_schedule WHERE table_id=?').get(table.cfg.id);
   if (!schedule) return true; // Legacy Spin tables retain their existing lifecycle.
   if (Date.parse(schedule.start_at) > Date.now()) return false;
@@ -1814,6 +1822,9 @@ function startTournament(t) {
         AND (entry_id IS NOT NULL OR ?=1)`).all(t.id, t.chip_economy || 0);
       for (const p of entrants) bounties.enter(current,p.user_id);
     }
+    if (process.env.GGPOKER_TOURNAMENT_PLAYER_METERING === 'on' && usageBilling && current.private && current.owner_id && !current.play_money && Number(current.entrants) > 0) {
+      organizerBilling.chargeTournamentEntrants({ userId: current.owner_id, tournamentId: current.id, entrants: Number(current.entrants) });
+    }
     flipped = db.prepare("UPDATE tournaments SET status = 'running' WHERE id = ? AND status = 'registering'").run(t.id);
     db.exec('COMMIT');
   } catch (error) { db.exec('ROLLBACK'); throw error; }
@@ -2237,6 +2248,7 @@ const server = http.createServer(async (req, res) => {
       if (req.method !== 'POST') return json(res,405,{error:'Method not allowed.'});
       const body = await readBody(req);
       if (p === '/api/organizers/me/profile') return json(res,200,organizerClubs.updateProfile({ownerId:actor.id,actorId:actor.id,name:body.name,description:body.description,entryFeeCents:body.entryFeeCents}));
+      if (p === '/api/organizers/me/chip-unit') return json(res,200,organizerClubs.setChipUnit({ownerId:actor.id,actorId:actor.id,chipUnit:body.chipUnit,chipUnitNote:body.chipUnitNote}));
       const reply = p.match(/^\/api\/organizers\/me\/requests\/(\d+)\/respond$/);
       if (reply) return json(res,200,organizerClubs.respond({organizerId:actor.id,actorId:actor.id,userId:Number(reply[1]),decision:({approved:'approve',rejected:'reject'})[body.decision]}));
       if (match?.[2] === 'vote') return json(res,200,organizerClubs.vote({organizerId:Number(match[1]),userId:actor.id,stars:body.stars}));
@@ -2277,6 +2289,10 @@ const server = http.createServer(async (req, res) => {
     if (await handleManagementRoute(req, res, url)) return;
     if (await handleGamingoRoute(req, res, url)) return;
     if (await handleContributorRoute(req, res, url)) return;
+    if (p === '/api/marketplace/ecosystem') {
+      if (req.method !== 'GET') return json(res, 405, { error: 'Method not allowed.' });
+      return json(res, 200, ecosystemSnapshot({ commerce: marketplaceCommerce }));
+    }
     if (await handleMarketplaceRoute(req, res, url)) return;
     if (p === '/healthz') {
       return json(res, 200, buildHealthSummary({

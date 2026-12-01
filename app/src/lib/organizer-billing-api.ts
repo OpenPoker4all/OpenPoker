@@ -17,8 +17,8 @@ export type BillingLedgerEntry = {
   metadata: string; created_at: string;
 };
 export type BillingTable = {
-  id: string; name: string; game: string;
-  min_buyin: number; seats: number; occupied: number; spinRound?: { id: string; state: string; max_reserve?: number; outcome: string | null } | null;
+  id: string; name: string; game: string; sb?: number; bb?: number;
+  min_buyin: number; max_buyin?: number; seats: number; occupied: number; spinRound?: { id: string; state: string; max_reserve?: number; outcome: string | null } | null;
   chip_economy: number; rakePercent: number; rakeCap: number;
   session?: { active: number | boolean; paid_until: string } | null;
   schedule?: { start_at: string; started_at: string | null } | null;
@@ -27,6 +27,7 @@ export type BillingTournament = { id: string; name: string; start_at: string; st
 export type OrganizerBillingAccount = {
   mode: BillingMode; balance_cents: number; fee_credit_cents: number;
   cash_usage: { paid_hours: number; next_hour: number; next_hour_cents: number };
+  cash_tier?: { paid_hours: number; next_hour: number; next_hour_cents: number; floor_cents: number; at_floor: boolean; hours_until_next_discount: number | null; next_discount_cents: number | null };
   memberships: { organizer: BillingMembership; contributor: BillingMembership };
   ledger: BillingLedgerEntry[]; tables: BillingTable[]; tournaments: BillingTournament[];
 };
@@ -53,6 +54,8 @@ export const organizerBillingApi = {
   subscribe: (role: 'organizer' | 'contributor', idempotencyKey: string) => request('/subscribe', { role, idempotencyKey }),
   startCash: (id: string, idempotencyKey: string) => request(`/cash/${encodeURIComponent(id)}/start`, { idempotencyKey }),
   stopCash: (id: string) => request(`/cash/${encodeURIComponent(id)}/stop`, {}),
+  editCashTable: (id: string, body: { name?: string; sb?: number; bb?: number; min_buyin?: number; max_buyin?: number; seats?: number; rakePercent?: number; rakeCap?: number; bombPot?: boolean; idempotencyKey: string }) =>
+    request<{ ok: true; oldTableId: string; id: string; table: BillingTable }>(`/cash/${encodeURIComponent(id)}/edit`, body),
   setCashRake: (id: string, rakePercent: number, rakeCap: number) => request(`/cash/${encodeURIComponent(id)}/rake`, { rakePercent, rakeCap }),
   setSpinRake: (id: string, rakePercent: number) => request(`/spin/${encodeURIComponent(id)}/rake`, { rakePercent }),
   reschedule: (kind: 'spin' | 'tournament', id: string, startAt: string, idempotencyKey: string) => request(`/${kind}/${encodeURIComponent(id)}/reschedule`, { startAt, idempotencyKey }),

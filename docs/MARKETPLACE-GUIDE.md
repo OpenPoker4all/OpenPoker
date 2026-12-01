@@ -1,0 +1,68 @@
+# OpenPlayers.live — Marketplace, Founding Creators & Launch Plugins Guide
+
+The **OpenPlayers.live Marketplace** (`/marketplace` · API `GET /api/marketplace/ecosystem`) is the commercial heart connecting **OpenPoker** open-source contributors, **Founding Ecosystem Partners**, and **Club Organizers**.
+
+Every plugin merged into `OpenPoker` can be tested **100% free in Play Money** before any Organizer pays a cent.
+
+---
+
+## Founding Creators
+
+### 1. `DansiDanutz` — Founder & Core Engine Creator
+- **Kind:** Individual · Verified Founding Creator
+- **Owns:** `Cash Table Manager`, `Tournaments Manager`, `Spin & Go Manager`, `3D Card Squeeze`, `Club Entry`
+- **Role:** Architect of the core OpenPoker engine and first-party club management suite.
+
+### 2. `NervixPay` — Official Non-Custodial Commerce Creator
+- **Kind:** Ecosystem Partner · Verified Founding Creator
+- **Owns:** **`nervixpay-commerce`** (*NervixPay Direct P2P Commerce Plugin*)
+- **Role:** Powers direct wallet-to-wallet crypto payments (Polygon USDC, BNB Chain USDT/USDC) across **both OpenPlayers.live and Nervix World**. Never custodies funds; operates on a `0.2%` (max `$2`) prepaid merchant fee-credit model.
+
+### 3. `Nervix World` — Official 3D City & Salon Creator
+- **Kind:** Ecosystem Partner · Verified Founding Creator
+- **Owns:** **`nervix-world-bridge`** (*Nervix World 3D Salon & Bridge Plugin*)
+- **Role:** Connects OpenPlayers.live Organizer Cards to 3D business salons in Fountain Square (`bld_dangg` / OpenPoker Salon), enabling unified Club Subscription Passes, cross-app quests, Founding 25 merchant showcases, and Fountain Square badges.
+
+---
+
+## First Launch Plugins & Assets Catalog
+
+| Plugin / Asset | Creator | Play Money Trial | Layer 1: Creator Earnings | Layer 2: Platform Runtime Meter (100% OpenPlayers.live) |
+| :--- | :--- | :---: | :--- | :--- |
+| **Cash Table Manager** (`cash-games-manager`) | `DansiDanutz` | Free | `$10` table setup | First-Card-Dealt hourly (`$5→$1/hr`) + `$2` Table Edit (New Table ID) |
+| **Tournaments Manager** (`tournaments-manager`) | `DansiDanutz` | Free | `$5` fixed per tournament | `$0.35` per registered player (`$0.25` at `100+` players) |
+| **Spin & Go Manager** (`spin-and-go-manager`) | `DansiDanutz` | Free | `$3` per Spin lobby | `$0.50` per Spin table launched |
+| **NervixPay Direct P2P Commerce** (`nervixpay-commerce`) | `NervixPay` | Free Sandbox | Direct P2P checkout (`0.2%` max `$2` fee credits) | `20%` Marketplace royalty on paid plugin sales via Creator credits |
+| **Nervix World 3D Salon Bridge** (`nervix-world-bridge`) | `Nervix World` | Free Preview | Official ecosystem bridge & salon upgrades | Included with Organizer membership; `20%` royalty on paid salon add-ons |
+| **Cash Chips Assets** (`cash-chips-pack`) | `OpenPlayers.live` | Organizer Asset | Platform Asset (100% Platform) | `$1` per `10,000 Cash Chips` (`100,000` included monthly; burned by table rake) |
+| **3D Card Squeeze** (`squeeze-3d`) | `DansiDanutz` | Free | `$1/month` or `$10` lifetime | Paid in Platform Credits |
+| **Rake Lab** (`rake-lab`) | `OpenPoker Community` | Free | Free open-source reference plugin (PR #224) | `$0` — open-source contributor template |
+| **3rd-Party Creator Slots / Games** | Approved Creators | Free | Creator sets price — **minus `20%` Platform Royalty** from Creator Credits | `$0.75` per `1,000` slot spins (or hourly table meter) |
+
+---
+
+## How Marketplace Automation Works (Like a Machine)
+
+1. **Creator Merges PR → Play Money Live:** Every merged OpenPoker plugin immediately appears for free Play Money preview.
+2. **Creator Funds Royalty Credits:** Creator connects NervixPay and tops up prepaid **Royalty Credits**.
+3. **Organizer Buys Plugin:**
+   - Server verifies Creator has `available_credits >= 20% commission`.
+   - Server atomically reserves the `20%` commission hold.
+   - Organizer pays the Creator **directly via NervixPay**.
+   - On verified payment confirmation, the server debits the reserved `20%` royalty from the Creator's credits and grants the Organizer active plugin entitlement.
+4. **Auto-Pause & Auto-Resume:**
+   - Whenever a Creator's remaining `available_credits` drop below the commission needed for the next sale, the listing automatically transitions to **`paused_low_credits`** (`marketplace_offer_availability`), blocking new orders while preserving active licenses for already-paid Organizers.
+   - The moment the Creator tops up credits, all paused listings automatically return to **`active`**.
+
+---
+
+## Key Marketplace API Endpoints
+
+| Endpoint | Access | Purpose |
+| :--- | :--- | :--- |
+| `GET /api/marketplace/ecosystem` | Public | Founding Creators (`DansiDanutz`, `NervixPay`, `Nervix World`), Launch Plugins, live credit-pause status, and 2-layer tariffs |
+| `GET /api/marketplace` | Public | Published catalog products and settings |
+| `GET /api/marketplace/contributors` | Public | Approved database publisher directory and published works |
+| `GET /api/marketplace/billing` | Public | Active Organizer tariffs, ecosystem tariffs, and billing mode |
+| `POST /api/marketplace/billing/cash/:id/edit` | Organizer | Paid Cash Table edit (`$2`) → mints a **new immutable Table ID** and retires the old ID |
+| `POST /api/organizers/me/chip-unit` | Organizer | Sets custom Cash Chip display unit (`PTS`, `USD`, `EUR`, `RON`, etc.) |

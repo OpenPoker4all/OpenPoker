@@ -15,6 +15,7 @@ import { Diamonds } from '../components/Diamonds';
 import { SqueezePlugin } from '../components/SqueezePlugin';
 import { PlayMoneyPlugins } from '../components/PlayMoneyPlugins';
 import { ContributorDirectory, marketplaceProductLabel, type PublicContributor } from '../components/ContributorDirectory';
+import { EcosystemShowcase } from '../components/EcosystemShowcase';
 import { ProfileWorkspaceTabs } from '../components/ProfileWorkspaceTabs';
 import { Avatar } from '../components/Avatar';
 
@@ -274,6 +275,7 @@ export function Marketplace() {
           <button className="mp-brand" type="button" onClick={() => navigate(user ? '/' : '/login')} aria-label="Open OpenPlayers"><img src={brand.logo} alt="OpenPlayers" /><span>MARKETPLACE</span></button>
           <nav className="mp-navigation" aria-label="Marketplace navigation">
             <button type="button" onClick={() => scrollToSection('marketplace-catalog')}>Catalog</button>
+            <button type="button" onClick={() => scrollToSection('marketplace-ecosystem')}>Founding Plugins</button>
             <button type="button" onClick={() => scrollToSection('marketplace-contributors')}>Contributors</button>
             <button type="button" onClick={() => scrollToSection('marketplace-management')}>Organizers</button>
             <button type="button" onClick={() => scrollToSection('marketplace-how')}>How it works</button>
@@ -291,9 +293,9 @@ export function Marketplace() {
         <div className="mp-container mp-workspace-navigation"><ProfileWorkspaceTabs active="marketplace" /></div>
         <section className="mp-section mp-container mp-role-intro" aria-labelledby="marketplace-title">
           <div className="mp-hero-copy">
-            <span className="mp-eyebrow"><span className="mp-gold-dot" />DANGG MARKETPLACE</span>
-            <h1 id="marketplace-title">{catalog?.settings.title || 'Build your Friday poker club'}</h1>
-            <p>Meet the host, the people who make the tools, and the place to find them.</p>
+            <span className="mp-eyebrow"><span className="mp-gold-dot" />OPENPLAYERS.LIVE MARKETPLACE</span>
+            <h1 id="marketplace-title">{catalog?.settings.title || 'Build your club on OpenPlayers.live'}</h1>
+            <p>Play everything free in Play Money. Creators ship plugins to OpenPoker and earn directly via NervixPay. Organizers build their entire club inside their Organizer Card.</p>
           </div>
           <div className="mp-explanation-grid">
             <article><img className="mp-role-flow" src="/assets/marketplace/roles/organizer.svg" width="360" height="112" alt="Invite players, welcome them to the club, then host the game." /><h3>Organizer</h3><p>You host the game. You set up the club, invite players and run the tables. You decide whether players join for free or pay a club entry fee.</p><button type="button" className="mp-text-link" onClick={() => navigate(user && !user.is_guest ? '/organiser' : '/login')}>{user && !user.is_guest ? 'Open Organizer workspace' : 'Sign in to host games'}<Icon name="arrow" /></button></article>
@@ -319,6 +321,15 @@ export function Marketplace() {
                 : <div className="mp-empty"><Icon name={products.length ? 'search' : 'layers'} /><h3>{products.length ? 'No products match this search' : 'The catalog is being prepared'}</h3><p>{products.length ? 'Try another term or explore every category.' : 'Products published by the OpenPlayers team will appear here with details and availability.'}</p>{products.length > 0 && <button type="button" className="mp-button mp-button-secondary" onClick={() => { setQuery(''); setCategory('all'); }}>Reset filters</button>}</div>}
           <div className="mp-catalog-note"><Icon name="shield" /><p>{catalog?.settings.contact_note || 'Requests are reviewed by the OpenPlayers team. This page does not process payments; price and delivery are confirmed before activation.'}</p></div>
         </section>
+
+        <EcosystemShowcase
+          onNavigate={(path) => navigate(path)}
+          onSelectProduct={(productId) => {
+            const match = products.find((p) => p.id === productId);
+            if (match) openProduct(match);
+            else scrollToSection('marketplace-catalog');
+          }}
+        />
 
         <ContributorDirectory onContributors={receiveContributors} onProductSelect={showContributorProduct} />
 

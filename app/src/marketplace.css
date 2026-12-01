@@ -293,3 +293,141 @@
   .mp-workspace-navigation { padding-top: 14px; }
   .mp-contributor-policy, .mp-contributor-grid { grid-template-columns: 1fr; }
 }
+
+/* OpenPlayers.live Founding Creators & Launch Plugins Showcase */
+.mp-ecosystem-creators {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+.mp-creator-spotlight {
+  border: 1px solid rgba(232, 196, 108, 0.28);
+  border-radius: 14px;
+  padding: 1.15rem;
+  background: linear-gradient(155deg, rgba(24, 18, 34, 0.92), rgba(14, 11, 22, 0.96));
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+.mp-creator-spotlight-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.mp-creator-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #16101f;
+  background: #e8c46c;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+}
+.mp-creator-kind {
+  font-size: 0.76rem;
+  color: rgba(255, 255, 255, 0.74);
+}
+.mp-creator-role {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #e8c46c;
+  margin: 0;
+}
+.mp-creator-plugins {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: auto;
+  padding-top: 0.4rem;
+}
+.mp-pill-btn {
+  border: 1px solid rgba(232, 196, 108, 0.35);
+  background: rgba(232, 196, 108, 0.1);
+  color: #f7ebd0;
+  font-size: 0.78rem;
+  padding: 0.32rem 0.65rem;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.mp-pill-btn:hover,
+.mp-pill-btn:focus-visible {
+  background: rgba(232, 196, 108, 0.24);
+  outline: 2px solid #e8c46c;
+  outline-offset: 2px;
+}
+.mp-ecosystem-plugins {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1rem;
+}
+.mp-eco-card {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  padding: 1.15rem;
+  background: rgba(18, 14, 28, 0.9);
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+.mp-eco-card-paused {
+  border-color: rgba(239, 68, 68, 0.45);
+}
+.mp-eco-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.mp-eco-status {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+}
+.mp-eco-live {
+  background: rgba(34, 197, 94, 0.18);
+  color: #86efac;
+}
+.mp-eco-paused {
+  background: rgba(239, 68, 68, 0.2);
+  color: #fca5a5;
+}
+.mp-eco-rates {
+  margin: 0;
+  padding: 0.65rem 0.75rem;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  display: grid;
+  gap: 0.45rem;
+}
+.mp-eco-rates dt {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: rgba(255, 255, 255, 0.65);
+}
+.mp-eco-rates dd {
+  margin: 0.1rem 0 0;
+  font-size: 0.86rem;
+  color: #f8fafc;
+}
+.mp-eco-highlights {
+  margin: 0;
+  padding-left: 1.1rem;
+  font-size: 0.84rem;
+  color: rgba(255, 255, 255, 0.82);
+  display: grid;
+  gap: 0.3rem;
+}
+.mp-eco-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-top: auto;
+  padding-top: 0.35rem;
+}

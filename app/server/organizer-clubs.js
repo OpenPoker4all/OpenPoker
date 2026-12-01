@@ -34,6 +34,12 @@ export function createOrganizerClubs({ db, now = Date.now }) {
       organizer_id INTEGER NOT NULL, user_id INTEGER NOT NULL, stars INTEGER NOT NULL CHECK(stars BETWEEN 1 AND 5),
       PRIMARY KEY(organizer_id,user_id), FOREIGN KEY(organizer_id,user_id) REFERENCES organizer_club_members(organizer_id,user_id)
     );
+    CREATE TABLE IF NOT EXISTS organizer_club_chip_settings (
+      owner_id INTEGER PRIMARY KEY REFERENCES users(id),
+      chip_unit TEXT NOT NULL DEFAULT 'PTS',
+      chip_unit_note TEXT NOT NULL DEFAULT '',
+      updated_at TEXT NOT NULL
+    );
     CREATE INDEX IF NOT EXISTS organizer_club_members_status ON organizer_club_members(organizer_id,status,updated_at);
     CREATE INDEX IF NOT EXISTS organizer_club_hands_activity ON hands(table_id,created_at);
     CREATE INDEX IF NOT EXISTS organizer_club_tables_owner ON tables(owner_id,private,play_money);
@@ -50,8 +56,9 @@ export function createOrganizerClubs({ db, now = Date.now }) {
     return user;
   };
   const profileRow = (ownerId) => db.prepare('SELECT * FROM organizer_club_profiles WHERE owner_id=?').get(ownerId);
+  const chipUnitRow = (ownerId) => db.prepare('SELECT chip_unit,chip_unit_note FROM organizer_club_chip_settings WHERE owner_id=?').get(ownerId);
   const publicInfo = (ownerId) => {
-    const user = activeOrganizer(ownerId), profile = profileRow(ownerId);
+    const user = activeOrganizer(ownerId), profile = profileRow(ownerId), chipSettings = chipUnitRow(ownerId);
     const memberCount = db.prepare(`SELECT COUNT(*) n FROM organizer_club_members m JOIN users u ON u.id=m.user_id
       WHERE m.organizer_id=? AND m.status='approved' AND m.user_id<>? AND u.banned=0 AND u.deleted_at IS NULL AND ${NON_GUEST.replaceAll('login', 'u.login')}`).get(ownerId, ownerId).n;
     const { hands30d, tables30d } = db.prepare(`SELECT COUNT(*) hands30d, COUNT(DISTINCT t.id) tables30d FROM hands h JOIN tables t ON t.id=h.table_id
@@ -68,7 +75,7 @@ export function createOrganizerClubs({ db, now = Date.now }) {
       JOIN organizer_club_members m USING(organizer_id,user_id) JOIN users u ON u.id=v.user_id
       WHERE v.organizer_id=? AND m.status='approved' AND u.banned=0 AND u.deleted_at IS NULL`).get(ownerId);
     const score = (reputation.stars || 0) + 1 + memberCount + 10 * pluginsUsed + 5 * tables30d + 5 * tourneys.events + hands30d / 100 + tourneys.entrants + tourneys.maximum + rake30d / 1000;
-    return { ownerId, membershipActive: true, nick: user.nick, avatar: user.avatar || '', country: user.country || '', name: profile?.name || `${user.nick} Club`, description: profile?.description || '', entryFeeCents: profile?.entry_fee_cents ?? 100, memberCount, hands30d, tournamentEntrants30d: tourneys.entrants, maxTournamentEntrants: tourneys.maximum, cashChipRake30d: rake30d, score, reputation, pluginsUsed, breakdown };
+    return { ownerId, membershipActive: true, nick: user.nick, avatar: user.avatar || '', country: user.country || '', name: profile?.name || `${user.nick} Club`, description: profile?.description || '', entryFeeCents: profile?.entry_fee_cents ?? 100, chipUnit: chipSettings?.chip_unit || 'PTS', chipUnitNote: chipSettings?.chip_unit_note || '', memberCount, hands30d, tournamentEntrants30d: tourneys.entrants, maxTournamentEntrants: tourneys.maximum, cashChipRake30d: rake30d, score, reputation, pluginsUsed, breakdown };
   };
   function directory({ limit = 20, offset = 0, search = '', rank = true } = {}) {
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100 || !Number.isSafeInteger(offset) || offset < 0) fail('Invalid pagination.');
@@ -140,5 +147,17 @@ export function createOrganizerClubs({ db, now = Date.now }) {
     db.prepare('INSERT INTO organizer_club_votes VALUES(?,?,?) ON CONFLICT(organizer_id,user_id) DO UPDATE SET stars=excluded.stars').run(organizerId,userId,stars);
     return {stars};
   }
-  return { vote, directory, profile, updateProfile, requestJoin, respond, approvePaid, leave, members, canEnter };
+  function setChipUnit({ ownerId, actorId, chipUnit, chipUnitNote = '' }) {
+    ownerId = id(ownerId, 'ownerId'); actorId = id(actorId, 'actorId');
+    if (actorId !== ownerId) fail('Only the club owner can update chip display settings.', 403, 'owner_required');
+    activeOrganizer(ownerId);
+    const unit = text(chipUnit, 'chipUnit', 8).toUpperCase();
+    if (!/^[A-Z0-9]{1,8}$/.test(unit)) fail('Chip unit must be 1–8 letters or digits (for example PTS, EUR, USD, RON).');
+    const note = text(chipUnitNote, 'chipUnitNote', 160, { optional: true });
+    db.prepare(`INSERT INTO organizer_club_chip_settings(owner_id,chip_unit,chip_unit_note,updated_at) VALUES(?,?,?,?)
+      ON CONFLICT(owner_id) DO UPDATE SET chip_unit=excluded.chip_unit,chip_unit_note=excluded.chip_unit_note,updated_at=excluded.updated_at`)
+      .run(ownerId, unit, note, stamp());
+    return { ownerId, chipUnit: unit, chipUnitNote: note };
+  }
+  return { vote, directory, profile, updateProfile, setChipUnit, requestJoin, respond, approvePaid, leave, members, canEnter };
 }
