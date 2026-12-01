@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Tournament restart soak: create a running event with two players, SIGKILL the
+ * Tournament restart soak: create a running event with two humans and any bot competitors, SIGKILL the
  * server while a snapshot exists, restart on the same data dir and prove the
  * room comes back with its players, stacks/level and the same table id.
  *
@@ -134,7 +134,9 @@ async function cycle(index, rooms = ROOMS) {
         (state.flights || []).some((flight) => (flight.players || []).length >= 2));
       assert.ok(snapshot, `settled snapshot with both players room ${r}`);
       const before = snapshot.flights.flatMap((flight) => flight.players).map((p) => ({ nick: p.nick, stack: p.stack }));
-      assert.equal(before.length, 2, `two players snapshotted room ${r}`);
+      assert.ok(before.some((p) => p.nick === `soaka${tag}`), `first human snapshotted room ${r}`);
+      assert.ok(before.some((p) => p.nick === `soakb${tag}`), `second human snapshotted room ${r}`);
+      assert.ok(before.length >= 2, `the full human and bot field is snapshotted room ${r}`);
       checks.push({ id, tableId, token: a, before });
     }
 
@@ -148,7 +150,8 @@ async function cycle(index, rooms = ROOMS) {
     for (const check of checks) {
       const room = live.tournaments.items.find((r) => r.id === check.id);
       assert.ok(room, `room ${check.id} restored after the crash`);
-      assert.equal(room.playersLeft, 2, `both players restored in ${check.id}`);
+      assert.equal(room.playersLeft, check.before.length, `every human and bot competitor restored in ${check.id}`);
+      assert.equal(room.humansLeft, 2, `both registered humans restored in ${check.id}`);
       assert.ok(room.restoredAt, `restoredAt marker set in ${check.id}`);
       assert.ok(room.snapshot, `recovery snapshot reported in ${check.id}`);
       const reconnect = await join(second.base, check.token, check.id);
