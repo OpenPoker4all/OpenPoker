@@ -257,7 +257,8 @@ export class PokerTable {
       leaveAfterHand: false,
       sitOutNextBigBlind: false,
       sitOutAll: false,
-      insurance: false,
+      insurance: player.insurance === true,
+      insurancePremium: player.insurance === true ? player.insurancePremium : 0,
       sessionId,
       // Joining a running cash table owes a big blind (posted on the next deal, or waited for with
       // Wait for BB): no free hand. Automatic moves (Rush, balancing) and the first hand owe nothing.
@@ -444,6 +445,7 @@ export class PokerTable {
     this.pendingSpinOutcome = outcome;
     try { this.hooks.beforeSpinDraw?.(this, outcome); }
     catch (error) { if (this.cfg.chip_economy) this.financialError = 'Spin funding reconciliation required'; throw error; }
+    this.hooks.onSpinInsurance?.(this, outcome);
     this.pendingSpinOutcome = null;
     this.spinOutcome = outcome;
     this.spinMultiplier = outcome.multiplier;
@@ -1049,24 +1051,8 @@ export class PokerTable {
     return { ok: true };
   }
 
-  setInsurance(userId, value) {
-    if (this.cfg.chip_economy) return { ok: false, error: 'Insurance is unavailable in organizer chip games' };
-    if (!this.spin) return { ok: false, error: 'insurance is Jackpot SNG only' };
-    // Native Spin insurance settlement is unobserved; do not invent premiums/payouts.
-    return { ok: false, error: 'Insurance is not available in OpenPlayers' };
-    if (this.street !== 'idle' && this.street !== 'ended') return { ok: false, error: 'between hands only' };
-    const seat = this.seatOf(userId);
-    if (!seat?.player) return { ok: false, error: 'not seated' };
-    const p = seat.player;
-    if (value && !p.insurance) {
-      const premium = Math.round(this.cfg.min_buyin * 0.05);
-      if (p.stack <= premium) return { ok: false, error: 'not enough stack for insurance' };
-      p.stack -= premium;
-      p.insurance = true;
-      p.insurancePremium = premium;
-      this.emit({ type: 'insurance_bought', seat: seat.index, premium });
-    }
-    return { ok: true };
+  setInsurance() {
+    return { ok: false, error: 'Choose insurance when buying the seat, before the draw' };
   }
 
   /** Per-player: whether to be offered running it more than once when all-in. Off means "once". */

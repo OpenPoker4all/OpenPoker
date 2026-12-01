@@ -747,6 +747,14 @@ function recordWalletEntry(userId, kind, amount, memo, currency = 'USD', opts = 
   return { applied: true, balance: after };
 }
 
+export function buyInsuredSpinSeat(userId, stake, sessionId, name) {
+  if (![5000,10000].includes(stake)) throw Error('Invalid insured Spin stake');
+  return walletWrite(() => {
+    recordWalletEntry(userId,'buyin',-stake,name,'USD',{sessionId,reference:'in:'+sessionId+':1',requiredFunds:2*stake});
+    return recordWalletEntry(userId,'insurance_premium',-stake,name,'USD',{sessionId,reference:'insurance:'+sessionId});
+  });
+}
+
 export function addTransactionEx(...args) {
   return walletWrite(() => recordWalletEntry(...args));
 }
@@ -1016,13 +1024,22 @@ export function addTransaction(userId, kind, amount, memo, currency = 'USD', opt
 }
 
 export function openSessions() {
-  return db.prepare(`SELECT t.user_id, t.session_id,
-      -SUM(CASE WHEN t.kind IN ('buyin','rebuy','chips_refund','remove_chips') THEN t.amount ELSE 0 END) AS chips_in
+  return db.prepare(`SELECT user_id, session_id,
+      CASE WHEN insurance_cost > 0 AND insurance_credit >= 2 * insurance_cost THEN 0
+        ELSE table_chips + CASE WHEN insurance_settled = 0 THEN MAX(0, insurance_cost - insurance_credit) ELSE 0 END
+      END AS chips_in
+    FROM (SELECT t.user_id, t.session_id,
+      -SUM(CASE WHEN t.kind IN ('buyin','rebuy','chips_refund','remove_chips') THEN t.amount ELSE 0 END) AS table_chips,
+      -SUM(CASE WHEN t.kind = 'insurance_premium' THEN t.amount ELSE 0 END) AS insurance_cost,
+      SUM(CASE WHEN t.kind = 'insurance_refund' THEN t.amount ELSE 0 END) AS insurance_credit,
+      SUM(CASE WHEN t.kind = 'insurance_settled' THEN 1 ELSE 0 END) AS insurance_settled,
+      SUM(CASE WHEN t.reference LIKE 'out:%' OR t.reference LIKE 'refund:%' THEN 1 ELSE 0 END) AS closed
     FROM transactions t
     WHERE t.session_id IS NOT NULL
-    GROUP BY t.user_id, t.session_id
-    HAVING SUM(CASE WHEN t.reference LIKE 'out:%' OR t.reference LIKE 'refund:%' THEN 1 ELSE 0 END) = 0
-       AND -SUM(CASE WHEN t.kind IN ('buyin','rebuy','chips_refund','remove_chips') THEN t.amount ELSE 0 END) > 0`).all();
+    GROUP BY t.user_id, t.session_id)
+    WHERE closed = 0 AND CASE WHEN insurance_cost > 0 AND insurance_credit >= 2 * insurance_cost THEN 0
+      ELSE table_chips + CASE WHEN insurance_settled = 0 THEN MAX(0, insurance_cost - insurance_credit) ELSE 0 END
+    END > 0`).all();
 }
 
 export function refundOpenSessions(options = {}) {

@@ -13,7 +13,7 @@ import net from 'node:net';
 import { WebSocketServer } from 'ws';
 import { startHeartbeat } from './websocket-heartbeat.js';
 import {
-  db, DATA_DIR, hashPassword, checkPassword, addTransaction, addTransactionEx, settleWager, buyOceanItem, buyTrophy, forgeTrophy, trophyCase, buyTournamentReload, reloadsUsed, registerTournamentEntry, refundTournamentEntry, refundTournamentEntries, refundUnderfilledTournament, forfeitTournamentEntry, recordTournamentPrize, awardSatelliteTicket, createAccountWithSession, newSession, userByToken, sessionHash,
+  db, DATA_DIR, hashPassword, checkPassword, addTransaction, addTransactionEx, buyInsuredSpinSeat, settleWager, buyOceanItem, buyTrophy, forgeTrophy, trophyCase, buyTournamentReload, reloadsUsed, registerTournamentEntry, refundTournamentEntry, refundTournamentEntries, refundUnderfilledTournament, forfeitTournamentEntry, recordTournamentPrize, awardSatelliteTicket, createAccountWithSession, newSession, userByToken, sessionHash,
   publicUser, getSetting, setSetting, refundOpenSessions, getClaim, claimReward, bumpMission, setMissionDone, missionPeriodKey,
 } from './db.js';
 import { createProductEvents, isBotOnlyHand } from './product-events.js';
@@ -26,7 +26,7 @@ import {
 import { toInt, cleanNick, cleanGrantReason, GRANT_REASON, parseTableConfig, parseTableId, parseGroupKey, isRushGame, ACTION_SECONDS } from './validate.js';
 import { createHandHistoryStore } from './hand-history-store.js';
 import { spinSlots, slotGame, slotCatalog } from './slots.js';
-import { closeSpinSession, settleSpinPayout } from './spin-ledger.js';
+import { closeSpinSession, settleSpinPayout, settleSpinInsurance, refundSpinInsurance } from './spin-ledger.js';
 import {
   addChipsLimits, cancelPendingTopUp, refundPendingTopUp, topUpWaitsForDeal, removeChips, setAutoReduce,
   setPendingTopUp, settleBeforeDeal, noteTopUpApplied, topUpRequestError,
@@ -55,7 +55,7 @@ import { lobbyOccupancy } from './lobby-occupancy.js';
 import { checkDeposit, depositedToday, depositLimits, rebuyReference } from './play-money.js';
 import { RELOAD_CEILING, TROPHIES, checkForge, checkReload, checkTrophyBuy, forgeRecipe, reloadRoom, trophyById, trophyFunds } from './trophies.js';
 import { loadTimeBank, saveTimeBank } from './time-bank-store.js';
-import { spinInfo } from './spin.js';
+import { spinInfo, isSpinStake } from './spin.js';
 import { createLeaderboard, parseMetric, LEADERBOARD_METRICS } from './leaderboard.js';
 import { createWaitlistRoutes, queueTarget } from './waitlist-http.js';
 import { createChatService, createChatStore, dealerActionText, dealerBoardTexts, dealerResultText, dealerStartText } from './chat.js';
@@ -1059,6 +1059,7 @@ function getLiveTable(id) {
       } catch (e) { console.error('tourney payout', e); }
     },
     spinOutcome: (table) => usesOrganizerChips(table) ? organizerChipSpin.outcomeForTable(table.cfg.id) : undefined,
+    onSpinInsurance: (table, outcome) => settleSpinInsurance(table, outcome),
     beforeSpinDraw: (table, outcome) => {
       if (!usesOrganizerChips(table)) return;
       const round = organizerChipSpin.currentRound(table.cfg.id);
@@ -1269,7 +1270,7 @@ function broadcastState(table) {
   }
 }
 
-function seatHuman(table, user, buyin, seatIndex = null, waitForBlinds = false) {
+function seatHuman(table, user, buyin, seatIndex = null, waitForBlinds = false, spinInsurance = false) {
   if (usesOrganizerChips(table) && !chipEconomyEnabled) return { ok: false, error: 'Organizer Cash Chips are currently disabled.' };
   const existing = table.seatOf(user.id);
   if (existing) return { ok: true, seat: existing.index };
@@ -1282,23 +1283,29 @@ function seatHuman(table, user, buyin, seatIndex = null, waitForBlinds = false) 
   }
   const stack = toInt(buyin) ?? table.cfg.min_buyin;
   if (stack < table.cfg.min_buyin || stack > table.cfg.max_buyin) return { ok: false, error: 'invalid buy-in' };
-  if (!(table.spin && usesOrganizerChips(table) && organizerSpinTickets.available(user.id, table.cfg.id)) && (usesOrganizerChips(table) ? chipWalletBalance(table, user.id) : user.balance) < stack) return { ok: false, error: usesOrganizerChips(table) ? 'Not enough chips for this organizer' : 'not enough balance' };
+  const insurancePremium = spinInsurance && table.spin && !usesOrganizerChips(table) ? stack : 0;
+  if (spinInsurance && (!table.spin || usesOrganizerChips(table) || table.cfg.seats !== 3 || stack !== table.cfg.max_buyin || !isSpinStake(stack) || stack !== table.cfg.min_buyin)) return { ok: false, error: 'Insurance is available only for 5,000 and 10,000 Spins' };
+  if (!(table.spin && usesOrganizerChips(table) && organizerSpinTickets.available(user.id, table.cfg.id)) && (usesOrganizerChips(table) ? chipWalletBalance(table, user.id) : user.balance) < stack + insurancePremium) return { ok: false, error: usesOrganizerChips(table) ? 'Not enough chips for this organizer' : 'not enough balance' };
   const wantedSeat = toInt(seatIndex, { min: 0, max: table.cfg.seats - 1 });
   if (wantedSeat != null && table.isHeldFor(wantedSeat, user.id)) return { ok: false, error: 'seat held' };
   if (!makeRoomForHuman(table, wantedSeat, user.id)) return { ok: false, error: 'table full' };
   const sessionId = `${table.cfg.id}:${randomUUID()}`;
   if (usesOrganizerChips(table)) (table.spin ? organizerSpinTickets : organizerChips).openSeat({ organizerId: table.cfg.owner_id, userId: user.id, tableId: table.cfg.id, sessionId, amount: stack });
+  else if (insurancePremium) buyInsuredSpinSeat(user.id,stack,sessionId,table.cfg.name);
   else addTransactionEx(user.id, 'buyin', -stack, `Buy-in ${table.cfg.name}`, 'USD', {
     sessionId, reference: `in:${sessionId}:1`, onDuplicate: 'skip',
   });
   const res = table.sit({
     id: user.id, nick: user.nick, avatar: user.avatar, country: user.country, ...loadTimeBank(table, user),
-    waitForBlinds: waitForBlinds === true,
+    waitForBlinds: waitForBlinds === true, insurance: insurancePremium > 0, insurancePremium,
   }, wantedSeat, stack, sessionId);
   if (!res.ok) {
     if (usesOrganizerChips(table)) organizerChips.closeSeat({ organizerId: table.cfg.owner_id, userId: user.id, tableId: table.cfg.id, sessionId });
     else addTransactionEx(user.id, 'refund', stack, 'Buy-in refund', 'USD', {
       sessionId, reference: `refund:${sessionId}`, onDuplicate: 'skip',
+    });
+    if (insurancePremium) addTransactionEx(user.id, 'insurance_refund', insurancePremium, 'Spin insurance refund', 'USD', {
+      sessionId, reference: `insurance-refund:${sessionId}`, onDuplicate: 'skip',
     });
     return res;
   }
@@ -1381,6 +1388,9 @@ function cashOutSeat(table, userId, reason, opts = {}) {
   }
   // A multi-table event ranks the leaver across the field before the seat goes, like a bust.
   if (table.tournament?.managed && rankTournamentLeaver(table, seat.player, { tableClosing: !!opts.tableClosing })?.keepSeat) return;
+  if (table.spin && !usesOrganizerChips(table) && seat.player.insurance) {
+    refundSpinInsurance(userId, sessionId, seat.player.insurancePremium, `${table.cfg.name} — insurance cancelled`);
+  }
   // stand() folds a live hand first, so the returned stack is what the player really keeps.
   const { stack } = table.stand(userId, opts);
   if (table.tournament) {
@@ -4508,8 +4518,8 @@ wss.on('connection', (ws, req) => {
           return;
         }
         const buyin = toInt(msg.buyin) || table.cfg.min_buyin;
-        let res = seatHuman(table, u, buyin, held ? held.seat : msg.seat, msg.waitForBlinds === true);
-        if (!res.ok && msg.seat != null && !held) res = seatHuman(table, u, buyin, null, msg.waitForBlinds === true);
+        let res = seatHuman(table, u, buyin, held ? held.seat : msg.seat, msg.waitForBlinds === true, msg.spinInsurance === true);
+        if (!res.ok && msg.seat != null && !held) res = seatHuman(table, u, buyin, null, msg.waitForBlinds === true, msg.spinInsurance === true);
         if (!res.ok) return ws.send(JSON.stringify({ type: 'error', error: res.error }));
         // Taking the held seat consumes the offer; any other seat just leaves the queue.
         if (held) setWaitlist(held.state);
