@@ -2920,9 +2920,9 @@ const server = http.createServer(async (req, res) => {
       if (db.prepare('SELECT status FROM tournaments WHERE id=?').get(id)?.status !== 'running') {
         return json(res, 400, { error: 'This tournament did not reach its minimum field; your entry was refunded.' });
       }
-      // Flights are allocated by the seating engine: humans fill one table
-      // before the next opens, and a bot steps aside when a human arrives.
-      const result = room.seat({ id: u.id, nick: u.nick, avatar: u.avatar }, { stack: t.starting_stack, fillBots: canTopUpWithBots(t, tournamentPrizePool(t)) });
+      // A paid registrant gets an additional seat; existing bot competitors keep
+      // their accumulated stacks, just like every other tournament entrant.
+      const result = room.seat({ id: u.id, nick: u.nick, avatar: u.avatar }, { stack: t.starting_stack, fillBots: false, preserveBots: true });
       if (!result.ok) return json(res, 400, { error: result.error });
       const table = getLiveTable(result.tableId);
       if (!table) return json(res, 500, { error: 'cannot create table' });

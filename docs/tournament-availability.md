@@ -31,3 +31,18 @@ That freeroll had zero guarantee, so its zero payout was expected.
 These are configured standard Play Money games. This availability change does
 not certify full PLAYGG parity, publish private experimental formats, or alter
 Flip & Go, Mystery Battle Royale or target-stack rules.
+
+## Late-entry chip conservation
+
+A public guest run (`showcase-sd-162`) exposed a separate seating defect: the
+legacy allocator counted humans but ignored bot competitors, and replaced a bot
+carrying 34,000 chips with the guest's fresh 10,000. The final stack was 96,000
+instead of the 130,000 chips admitted by thirteen entries. The original failed
+run remains available for audit.
+
+Registered entrants now count every seated competitor for capacity and flight
+selection. They open an additional flight when needed, and admission at capacity
+fails without evicting any existing stack. The registered-seat recovery path uses
+the same preservation rule. Regression checks cover the accumulated 34,000-chip
+bot, a thirteen-player 130,000-chip late entry, capacity refusal, recovery seating,
+and pre-start human registration alongside the twelve promised bot entrants.

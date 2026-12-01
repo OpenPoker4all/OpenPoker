@@ -135,6 +135,44 @@ test('a human takes a bot seat instead of scattering to a new flight', () => {
   assert.deepEqual(humans, ['p1', 'p2']);
 });
 
+test('a late registrant preserves all bot competitors and their accumulated chips', () => {
+  const {room,tables}=harness({seats:6,maxTables:3});
+  for(let index=1;index<=2;index++){
+    const table=room.ensureFlight(index);table.autofill=true;table.fillBots(6);
+    for(const {player} of table.occupiedSeats())player.stack=10000;
+    table.handNo=1;table.inHand=true;
+  }
+  const first=tables.get('tourney-t1');
+  first.players[0].stack=34000;first.players[1].stack=1000;
+  first.players[2].stack=1000;first.players[3].stack=4000;
+  const bots=room.alivePlayers().map(p=>({id:p.id,stack:p.stack}));
+  const result=room.seatRegistrants([player(1)],{stack:10000});
+  assert.equal(result.failed.length,0);
+  for(const bot of bots)assert.equal(room.tableOf(bot.id)?.seatOf(bot.id)?.player.stack,bot.stack,'no bot stack may be removed to admit a registrant');
+  assert.equal(room.alivePlayers().length,13);
+  assert.equal(room.alivePlayers().reduce((sum,p)=>sum+p.stack,0),130000);
+  assert.equal(room.flights.length,3);
+});
+
+test('a full tournament refuses admission without evicting any bot chips',()=>{
+  const {room}=harness({seats:2,maxTables:1});
+  const table=room.ensureFlight(1);table.autofill=true;table.fillBots(2);
+  table.players[0].stack=1700;table.players[1].stack=300;table.handNo=1;table.inHand=true;
+  const result=room.seatRegistrants([player(1)],{stack:1000});
+  assert.equal(result.seated.length,0);assert.equal(result.failed.length,1);
+  assert.deepEqual(room.alivePlayers().map(p=>p.stack),[1700,300]);
+});
+
+test('recovered registered seating preserves bot chips and opens another flight',()=>{
+  const {room}=harness({seats:2,maxTables:2});
+  const table=room.ensureFlight(1);table.autofill=true;table.fillBots(2);
+  table.players[0].stack=1700;table.players[1].stack=300;
+  const result=room.seat(player(1),{stack:1000,fillBots:false,preserveBots:true});
+  assert.equal(result.ok,true);assert.equal(result.index,2);
+  assert.deepEqual(table.players.map(p=>p.stack),[1700,300]);
+  assert.equal(room.alivePlayers().reduce((sum,p)=>sum+p.stack,0),3000);
+});
+
 test('re-seating a player returns their table instead of a second seat', () => {
   const { room } = harness();
   room.seat(player(1), { stack: 1000 });

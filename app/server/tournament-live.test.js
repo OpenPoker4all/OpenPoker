@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import { nextSseEvent, sleep, startServer } from './test-helpers.js';
 
 // End-to-end proof that the seating engine is wired into the live server:
-// eight humans join one event and land on two flights, six seats then two.
+// eight registered humans start one event on two balanced flights.
 
 let srv;
 let admin;
 const TOURNAMENT = 'multi-flight-e2e';
+const seats = [];
 
 before(async () => {
   srv = await startServer();
@@ -41,46 +42,43 @@ async function newPlayer(n) {
   return register.data;
 }
 
-test('eight entrants occupy two flights and keep the legacy table first', async () => {
-  const seats = [];
-  for (let i = 1; i <= 8; i += 1) {
-    const { token } = await newPlayer(i);
-    const reg = await srv.post(`/api/tournaments/${TOURNAMENT}/register`, { token });
-    assert.equal(reg.status, 200, `register tournament ${i}: ${JSON.stringify(reg.data)}`);
-    if (i === 1) srv.makeDue(TOURNAMENT);
-    const play = await srv.post(`/api/tournaments/${TOURNAMENT}/play`, { token });
-    assert.equal(play.status, 200, `play ${i}: ${JSON.stringify(play.data)}`);
-    seats.push(play.data);
+test('eight registered entrants start on two balanced flights including the legacy table', async () => {
+  const tokens=[];
+  for(let i=1;i<=8;i++){
+    const {token}=await newPlayer(i);tokens.push(token);
+    const reg=await srv.post(`/api/tournaments/${TOURNAMENT}/register`,{token});
+    assert.equal(reg.status,200,JSON.stringify(reg.data));
   }
-
-  assert.deepEqual(seats.map((s) => s.tableId).slice(0, 6), Array(6).fill(`tourney-${TOURNAMENT}`));
-  assert.deepEqual(seats.map((s) => s.tableId).slice(6), [
-    `tourney-${TOURNAMENT}-1`,
-    `tourney-${TOURNAMENT}-1`,
-  ]);
-  assert.deepEqual(seats.map((s) => s.tableIndex), [1, 1, 1, 1, 1, 1, 2, 2]);
+  srv.makeDue(TOURNAMENT);
+  for(const token of tokens){
+    const play=await srv.post(`/api/tournaments/${TOURNAMENT}/play`,{token});
+    assert.equal(play.status,200,JSON.stringify(play.data));seats.push(play.data);
+  }
+  for(const [tableId,index] of [[`tourney-${TOURNAMENT}`,1],[`tourney-${TOURNAMENT}-1`,2]]){
+    const flight=seats.filter(s=>s.tableId===tableId);
+    assert.equal(flight.length,4);assert.ok(flight.every(s=>s.tableIndex===index));
+  }
 });
 
 test('a seated player is recognised on their flight when they reopen the event', async () => {
-  // Player 8 is on flight 2; asking again must return the same table, not a
-  // second seat or the legacy table.
+  // Reopening returns the seat drawn at the start, never a second seat.
   const login = await srv.post('/api/auth/login', { body: { login: 'flight_player_8', password: 'secret12' } });
   assert.equal(login.status, 200);
   const play = await srv.post(`/api/tournaments/${TOURNAMENT}/play`, { token: login.data.token });
   assert.equal(play.status, 200);
-  assert.equal(play.data.tableId, `tourney-${TOURNAMENT}-1`);
-  assert.equal(play.data.tableIndex, 2);
+  assert.equal(play.data.tableId, seats[7].tableId);
+  assert.equal(play.data.tableIndex, seats[7].tableIndex);
 });
 
 test('the table snapshot tells a player which flight they are on', async () => {
   const login = await srv.post('/api/auth/login', { body: { login: 'flight_player_7', password: 'secret12' } });
   const socket = srv.socket(login.data.token);
   await socket.opened;
-  socket.send({ type: 'join_table', tableId: `tourney-${TOURNAMENT}-1` });
+  socket.send({ type: 'join_table', tableId: seats[6].tableId });
   const joined = await socket.nextType('joined');
   assert.notEqual(joined.seat, null, 'the player is seated on their flight');
   const state = await socket.nextType('state');
-  assert.equal(state.state.tournament.tableIndex, 2);
+  assert.equal(state.state.tournament.tableIndex, seats[6].tableIndex);
   assert.equal(state.state.tournament.tables, 2);
   assert.ok(state.state.tournament.playersLeft >= 8, 'the field counter covers every flight');
   await socket.close();
@@ -90,12 +88,13 @@ test('a stale flight link redirects a moved player to their real table', async (
   const login = await srv.post('/api/auth/login', { body: { login: 'flight_player_7', password: 'secret12' } });
   const socket = srv.socket(login.data.token);
   await socket.opened;
-  // The legacy table is the wrong flight for this player.
-  socket.send({ type: 'join_table', tableId: `tourney-${TOURNAMENT}` });
+  // Joining the other flight redirects to the player's drawn seat.
+  const wrong=seats[6].tableIndex===1?`tourney-${TOURNAMENT}-1`:`tourney-${TOURNAMENT}`;
+  socket.send({ type: 'join_table', tableId: wrong });
   const move = await socket.nextType('table_move');
-  assert.equal(move.tableId, `tourney-${TOURNAMENT}-1`);
+  assert.equal(move.tableId, seats[6].tableId);
   assert.equal(move.reason, 'redirect');
-  assert.equal(move.index, 2);
+  assert.equal(move.index, seats[6].tableIndex);
   await socket.close();
 });
 
