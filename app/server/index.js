@@ -821,7 +821,8 @@ function serviceCanDeal(table, markStarted = false) {
   if (table.cfg.game !== 'spingold') {
     if ((table.cfg.play_money && !usesOrganizerChips(table)) || !usageBilling) return true;
     if (organizerBilling.canDeal(table.cfg.id)) return true;
-    if (markStarted && process.env.GGPOKER_AUTO_CASH_FIRST_DEAL === 'on' && !organizerBilling.cashSession(table.cfg.owner_id, table.cfg.id)) {
+    if (process.env.GGPOKER_AUTO_CASH_FIRST_DEAL === 'on' && !organizerBilling.cashSession(table.cfg.owner_id, table.cfg.id)) {
+      if (!markStarted) return organizerBilling.canStartCashOnFirstDeal({ userId: table.cfg.owner_id, tableId: table.cfg.id });
       return organizerBilling.startCashOnFirstDeal({ userId: table.cfg.owner_id, tableId: table.cfg.id }).ok;
     }
     return false;
