@@ -79,13 +79,19 @@ const startLabel = (iso: string) => new Date(iso).toLocaleString('en-US', { mont
 function EventRow({ t, now, onOpen }: { t: any; now: number; onOpen: (card: HTMLElement) => void }) {
   const clock = eventClock(t, now);
   const tone = bannerTone(t);
+  const completed = t.status === 'completed';
   return (
     <button type="button" className={'me-row tone-' + clock.tone} onClick={(event) => onOpen(event.currentTarget)}>
-      <span className="me-clock">
+      <span className={'me-clock' + (completed ? ' me-clock-completed' : '')}>
+        {completed ? <>
+          <img src="/assets/ui/emblems/emblem-trophy.webp" alt="" />
+          <b>Completed</b>
+        </> : <>
         <b>{clock.label}</b>
         {clock.value
           ? <><small>{clock.caption}</small><strong className={clock.value.includes('min') ? 'long' : ''}>{clock.value}</strong></>
           : <strong className="me-clock-idle">{clock.tone === 'run' ? 'Live' : '—'}</strong>}
+        </>}
       </span>
       <span className={'me-title' + (tone ? ' banner banner-' + tone : '')}>{playName(t.name)}</span>
       <span className="me-info">
