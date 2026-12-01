@@ -328,6 +328,13 @@ async function capture(kind, width, height, clients, tableId) {
     assert.equal(await page.$eval('.tchat-dock', n=>getComputedStyle(n).visibility), 'hidden', 'Betting replaces the table tools during our turn');
     await page.waitForFunction(()=>Math.abs(parseFloat(getComputedStyle(document.querySelector('.action-bar')).bottom))<1);
   }
+  const seatLayers=await page.$$eval('.table-stage .seat:not(.seat-take)',seats=>seats.flatMap(seat=>{
+    const cards=seat.querySelector(':scope > .cards'),avatar=seat.querySelector(':scope > .avatar-wrap'),plate=seat.querySelector(':scope > .plate');
+    if(!cards||!avatar||!plate)return [];
+    return [{hero:seat.classList.contains('me'),cards:Number(getComputedStyle(cards).zIndex),avatar:Number(getComputedStyle(avatar).zIndex),plate:Number(getComputedStyle(plate).zIndex)}];
+  }));
+  assert.ok(seatLayers.length>0,'Dealt seats must be checked for card layering');
+  assert.ok(seatLayers.every(s=>s.cards<s.avatar&&s.cards<s.plate),`Cards must stay behind player avatars and plates: ${JSON.stringify(seatLayers)}`);
   await page.screenshot({ path: path.join(artifacts, `${kind}-${width}x${height}.png`) });
   if (desktop) {
     await page.click('[aria-label="Emoticons"]');

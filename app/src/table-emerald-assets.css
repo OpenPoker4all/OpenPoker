@@ -121,3 +121,17 @@
 
 .table-screen[class] .table-stage[class] .seat.me[class] .cards:is([data-count="4"],[data-count="5"],[data-count="6"]) .rank { left: 0; font-size: 14px; }
 .table-screen[class] .table-stage[class] .seat.me[class] .cards:is([data-count="4"],[data-count="5"],[data-count="6"]) .suit { left: 0; font-size: 14px; }
+
+/* Hole cards tuck behind player identity on every table layout. Keep the
+   existing fan offsets so exposed rank/suit corners remain readable. */
+.table-screen[class] .table-stage[class] .seat[class] > .cards { z-index: 1; }
+.table-screen[class] .table-stage[class] .seat[class] > .avatar-wrap { position: relative; z-index: 4; }
+.table-screen[class] .table-stage[class] .seat[class] > .plate { position: relative; z-index: 5; }
+/* Expose the hero's rank/suit strip while the lower edge stays behind the
+   avatar. Preserve opponent placement so nine-seat identities do not overlap. */
+.table-screen[class] .table-stage.stage-wide[class] .seat.me[class] > .cards { top: -42px; }
+.table-screen[class] .table-stage.stage-portrait[class] .seat.me[class] > .cards:is([data-count="4"],[data-count="5"],[data-count="6"]) { margin-bottom: -12px; }
+.table-screen[class] .table-stage.stage-portrait[class] .seat:not(.me)[class] > .cards:is([data-count="4"],[data-count="5"],[data-count="6"]) { margin-bottom: -8px; }
+/* Three stacked runouts need clearance from the exposed hero hand, including
+   the 12px downward offset used for unfocused community cards. */
+.table-screen[class] .table-stage.stage-wide[class] .table-center.multi-board-center:has(.multi-boards[aria-label="3 boards"]) { top: calc(47% - 16px); }
