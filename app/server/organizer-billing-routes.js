@@ -90,6 +90,13 @@ export function createOrganizerBillingRoutes({ db, billing, json, requireUser, r
       : operation === 'rake' ? (kind === 'spin' ? ['rakePercent'] : ['rakePercent', 'rakeCap'])
         : operation === 'reschedule' ? ['startAt', 'idempotencyKey']
           : operation === 'start' ? ['idempotencyKey'] : []);
+    if (kind === 'cash' && operation === 'edit' && b.idempotencyKey) {
+      const replayedEdit = billing.replayTableEdit({ userId: user.id, oldTableId: id, idempotencyKey: b.idempotencyKey });
+      if (replayedEdit) {
+        const fresh = db.prepare('SELECT id,name,game,sb,bb,min_buyin,max_buyin,seats,rake_percent,rake_cap,chip_economy,bomb_pot FROM tables WHERE id=?').get(replayedEdit.id);
+        json(res, 200, { ok: true, oldTableId: id, id: replayedEdit.id, table: fresh, replayed: true }); return true;
+      }
+    }
     const row = kind === 'tournament'
       ? db.prepare('SELECT * FROM tournaments WHERE id=? AND owner_id=? AND private=1').get(id, user.id)
       : db.prepare('SELECT * FROM tables WHERE id=? AND owner_id=? AND private=1').get(id, user.id);
