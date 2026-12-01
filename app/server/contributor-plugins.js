@@ -3,6 +3,8 @@
 // Registration ships with source; it never imports code supplied through the submission API.
 export const CONTRIBUTOR_PLUGINS = Object.freeze([
   { id: 'rake-lab', name: 'Rake Lab', summary: 'Explore percentage rake, caps and no-flop/no-rake with a free virtual-chip calculator.', version: '1.0.0', prNumber: 224, playPath: '/rake-lab' },
+  { id: 'nervixpay-commerce', name: 'NervixPay Direct P2P Commerce', summary: 'Official non-custodial wallet-to-wallet checkout plugin for OpenPlayers.live and Nervix World.', version: '1.0.0', prNumber: 311, playPath: '/cashier?tab=nervixpay' },
+  { id: 'nervix-world-bridge', name: 'Nervix World 3D Salon Bridge', summary: 'Link your Organizer Card to a 3D Fountain Square salon, unified Club Subscriptions and badges.', version: '1.0.0', prNumber: 312, playPath: '/marketplace?plugin=nervix-world-bridge' },
 ]);
 
 export function validatePluginRegistration(plugin) {

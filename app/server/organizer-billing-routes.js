@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { randomBytes } from 'node:crypto';
 import { isPaymentUuid } from './club-entry-provider.js';
 import { organizerSpinOutcome } from './organizer-spin-prizes.js';
-import { ORGANIZER_TARIFFS } from './organizer-billing.js';
+import { ECOSYSTEM_TARIFFS, ORGANIZER_TARIFFS } from './organizer-billing.js';
 import { cashRakeConfig, validateCashRake } from './cash-rake.js';
 
 function manualFundingConfig(mode, env) {
@@ -27,7 +28,7 @@ export function createOrganizerBillingRoutes({ db, billing, json, requireUser, r
     table_id TEXT PRIMARY KEY REFERENCES tables(id), start_at TEXT NOT NULL, started_at TEXT
   )`);
   const resources = (userId) => ({
-    tables: db.prepare('SELECT id,name,game,private,owner_id,chip_economy,rake_percent,rake_cap,min_buyin,seats FROM tables WHERE private=1 AND play_money=0 AND owner_id=?').all(userId).map((row) => ({
+    tables: db.prepare('SELECT id,name,game,sb,bb,private,owner_id,chip_economy,rake_percent,rake_cap,min_buyin,max_buyin,seats FROM tables WHERE private=1 AND play_money=0 AND owner_id=?').all(userId).map((row) => ({
       ...row, session: row.game === 'spingold' ? null : billing.cashSession(userId, row.id),
       ...cashRakeConfig(row, getSetting),
       ...(row.game === 'spingold' && row.chip_economy ? { rakePercent: row.rake_percent ?? 5 } : {}),
@@ -43,7 +44,7 @@ export function createOrganizerBillingRoutes({ db, billing, json, requireUser, r
     if (p === '/api/marketplace/billing' && req.method === 'GET') {
       const manualFunding = manualFundingConfig(billing.mode, process.env);
       json(res, 200, {
-        mode: billing.mode, chip_mode: process.env.GGPOKER_ORGANIZER_CHIPS === 'enforce' ? 'enforce' : 'off', tariffs: ORGANIZER_TARIFFS, checkout_enabled: false,
+        mode: billing.mode, chip_mode: process.env.GGPOKER_ORGANIZER_CHIPS === 'enforce' ? 'enforce' : 'off', tariffs: ORGANIZER_TARIFFS, ecosystem_tariffs: ECOSYSTEM_TARIFFS, checkout_enabled: false,
         manual_funding: manualFunding,
       }); return true;
     }
@@ -80,16 +81,55 @@ export function createOrganizerBillingRoutes({ db, billing, json, requireUser, r
       const b = fields(await readBody(req), ['role', 'idempotencyKey']);
       json(res, 200, billing.subscribe({ ...b, userId: user.id })); return true;
     }
-    const action = p.match(/^\/api\/marketplace\/billing\/(cash|spin|tournament)\/([^/]+)\/(start|stop|reschedule|rake)$/);
+    const action = p.match(/^\/api\/marketplace\/billing\/(cash|spin|tournament)\/([^/]+)\/(start|stop|reschedule|rake|edit)$/);
     if (!action) fail('Billing route not found.', 404);
     const [, kind, encodedId, operation] = action;
     const id = decodeURIComponent(encodedId);
-    const b = fields(await readBody(req), operation === 'rake' ? (kind === 'spin' ? ['rakePercent'] : ['rakePercent', 'rakeCap']) : operation === 'reschedule' ? ['startAt', 'idempotencyKey'] : operation === 'start' ? ['idempotencyKey'] : []);
+    const b = fields(await readBody(req), operation === 'edit'
+      ? ['name', 'sb', 'bb', 'min_buyin', 'max_buyin', 'seats', 'rakePercent', 'rakeCap', 'bombPot', 'idempotencyKey']
+      : operation === 'rake' ? (kind === 'spin' ? ['rakePercent'] : ['rakePercent', 'rakeCap'])
+        : operation === 'reschedule' ? ['startAt', 'idempotencyKey']
+          : operation === 'start' ? ['idempotencyKey'] : []);
     const row = kind === 'tournament'
       ? db.prepare('SELECT * FROM tournaments WHERE id=? AND owner_id=? AND private=1').get(id, user.id)
       : db.prepare('SELECT * FROM tables WHERE id=? AND owner_id=? AND private=1').get(id, user.id);
     if (!row || (kind === 'spin' && row.game !== 'spingold') || (kind === 'cash' && row.game === 'spingold')) fail('Resource not found.', 404);
     if (row.play_money) fail('Play Money resources do not use service-credit billing.', 409);
+    if (kind === 'cash' && operation === 'edit') {
+      const live = liveTables.get(id)?.table;
+      if (live?.occupiedSeats().length || live?.handInProgress() || live?.reservations?.size || live?.financialError
+        || db.prepare("SELECT 1 FROM organizer_chip_sessions WHERE table_id=? AND status='open'").get(id)) {
+        fail('Finish active hands and clear all seats before editing table settings (editing mints a new Table ID).', 409);
+      }
+      const sb = b.sb !== undefined ? Math.max(1, Math.round(Number(b.sb))) : row.sb;
+      const bb = b.bb !== undefined ? Math.max(sb, Math.round(Number(b.bb))) : Math.max(sb, row.bb);
+      const minBuyin = b.min_buyin !== undefined ? Math.max(bb, Math.round(Number(b.min_buyin))) : Math.max(bb, row.min_buyin);
+      const maxBuyin = b.max_buyin !== undefined ? Math.max(minBuyin, Math.round(Number(b.max_buyin))) : Math.max(minBuyin, row.max_buyin);
+      if (![sb, bb, minBuyin, maxBuyin].every((n) => Number.isSafeInteger(n) && n > 0 && n <= 9_000_000_000)) {
+        fail('Use bounded whole Cash Chips for stakes and buy-ins.');
+      }
+      const seats = b.seats !== undefined ? Math.max(2, Math.min(9, Math.round(Number(b.seats)))) : row.seats;
+      const rakePercent = b.rakePercent !== undefined ? b.rakePercent : (row.rake_percent ?? 5);
+      const rakeCap = b.rakeCap !== undefined ? b.rakeCap : (row.rake_cap ?? 300);
+      const rake = row.chip_economy ? validateCashRake({ rakePercent, rakeCap }) : { rakePercent, rakeCap };
+      const name = b.name !== undefined ? (String(b.name).trim().slice(0, 40) || row.name) : row.name;
+      const bombPot = b.bombPot !== undefined ? (b.bombPot ? 1 : 0) : (row.bomb_pot ? 1 : 0);
+      const newId = `home-${user.id}-${randomBytes(16).toString('base64url')}`;
+      const editPayload = JSON.stringify({ name, sb, bb, minBuyin, maxBuyin, seats, rake, bombPot });
+      const edited = billing.editCashTable({
+        userId: user.id, oldTableId: id, idempotencyKey: b.idempotencyKey, payload: editPayload,
+        edit: () => {
+          db.prepare(`INSERT INTO tables (id,name,game,category,sb,bb,ante,min_buyin,max_buyin,seats,speed,featured,enabled,sort,owner_id,private,bomb_pot,chip_economy,rake_percent,rake_cap,play_money)
+            VALUES (?,?,?,?,?,?,0,?,?,?,?,0,1,0,?,1,?,?,?,?,0)`)
+            .run(newId, name, row.game, row.category || 'Private', sb, bb, minBuyin, maxBuyin, seats, row.speed || 'Normal', user.id, bombPot, row.chip_economy ? 1 : 0, rake.rakePercent, rake.rakeCap);
+          db.prepare('DELETE FROM tables WHERE id=? AND owner_id=? AND private=1').run(id, user.id);
+          liveTables.delete(id);
+          return { id: newId };
+        },
+      });
+      const fresh = db.prepare('SELECT id,name,game,sb,bb,min_buyin,max_buyin,seats,rake_percent,rake_cap,chip_economy,bomb_pot FROM tables WHERE id=?').get(edited.id);
+      json(res, 200, { ok: true, oldTableId: id, id: edited.id, table: fresh }); return true;
+    }
     if (operation === 'rake') {
       if (!['cash', 'spin'].includes(kind) || !row.chip_economy) fail('Organizer Cash Chip table required.', 404);
       billing.requireMembership(user.id, 'organizer');

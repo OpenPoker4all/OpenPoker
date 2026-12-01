@@ -73,6 +73,61 @@ export type PublicContributor = {
   products: Pick<MarketplaceProduct, 'id' | 'name' | 'slug'>[];
 };
 
+export type FoundingCreator = {
+  id: string;
+  handle: string;
+  display_name: string;
+  kind: 'individual' | 'company';
+  role: string;
+  verified: boolean;
+  summary: string;
+  plugins: string[];
+};
+
+export type EcosystemPlugin = {
+  id: string;
+  slug: string;
+  name: string;
+  category: string;
+  tier: string;
+  creator_id: string;
+  creator_name: string;
+  status: string;
+  play_money_free: boolean;
+  play_path: string;
+  summary: string;
+  creator_fee: string;
+  platform_meter: string;
+  highlights: string[];
+  availability_state: 'active' | 'paused_low_credits';
+  paused_low_credits: boolean;
+};
+
+export type EcosystemSnapshot = {
+  platform: { name: string; open_source_repo: string; license: string; play_money_default: boolean };
+  tariffs: {
+    currency: string;
+    creator_royalty_bps: number;
+    organizer_membership_cents: number;
+    contributor_membership_cents: number;
+    cash_table_setup_cents: number;
+    table_edit_cents: number;
+    tournament_creator_fixed_cents: number;
+    tournament_player_cents: number;
+    tournament_player_volume_threshold: number;
+    tournament_player_volume_cents: number;
+    spin_setup_cents: number;
+    spin_launch_cents: number;
+    slot_thousand_spins_cents: number;
+    cash_chips_pack_chips: number;
+    cash_chips_pack_cents: number;
+    nervixpay_fee_bps: number;
+    nervixpay_fee_cap_cents: number;
+  };
+  founding_creators: FoundingCreator[];
+  plugins: EcosystemPlugin[];
+};
+
 export type MarketplaceAccount = {
   requests: MarketplaceRequest[];
   entitlements: MarketplaceEntitlement[];
@@ -106,7 +161,15 @@ export type ManagementCatalog = {
   plugins: ManagementPlugin[];
 };
 export type ManagementAccount = ManagementCatalog & { access: ManagementAccess[] };
-export type PublisherAccount = { publisher: MarketplacePublisher | null; balance: PublisherBalance | null; submission_enabled: false; checkout_enabled: false };
+export type PublisherOfferHealth = {
+  product_id: string;
+  publisher_id: string;
+  availability_state: 'active' | 'paused_low_credits';
+  paused_low_credits: boolean;
+  required_commission_cents: number;
+  available_cents: number;
+};
+export type PublisherAccount = { publisher: MarketplacePublisher | null; balance: PublisherBalance | null; offers?: PublisherOfferHealth[]; submission_enabled: boolean; checkout_enabled: false };
 
 async function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   const token = getToken();
@@ -131,6 +194,7 @@ export const marketplaceApi = {
   playGamingo: (gameId:string) => request<{embedUrl:string}>('/api/marketplace/gamingo/free-play/launch','POST',{gameId}),
   gamingoCatalog: () => request<{ games: { id: string; title: string; available: boolean }[] }>('/api/marketplace/gamingo/catalog'),
   contributors: () => request<{ contributors: PublicContributor[] }>('/api/marketplace/contributors'),
+  ecosystem: () => request<EcosystemSnapshot>('/api/marketplace/ecosystem'),
   catalog: () => request<MarketplaceCatalog>('/api/marketplace'),
   mine: () => request<MarketplaceAccount>('/api/marketplace/me'),
   management: () => request<ManagementCatalog>('/api/marketplace/management'),

@@ -1,16 +1,23 @@
-# OpenPoker
+# OpenPoker & OpenPlayers.live
 
-**Open source poker software with free Play Money and scoped organiser Cash Chips — first official implementation at [DanGG.live](https://dangg.live).**
+**Open-source poker, slots, and club software (`AGPL-3.0-only`) with 100% free Play Money, Founding Marketplace Plugins (`DansiDanutz`, `NervixPay`, `Nervix World`), and isolated Organizer Cash Chips — official hosted platform at [OpenPlayers.live](https://openplayers.live) (rebranded from DanGG.live).**
 
-OpenPoker is the public upstream software project developed from DanGG. DanGG.live
-is its first official implementation, with its own service name and visual identity.
+- **Anyone can clone `OpenPoker`** and test every poker format, slot game, casino engine, and newly merged plugin in **Play Money mode** with zero real money.
+- **Creators** build plugins, slots, themes, and integrations, test them in Play Money, get merged to `OpenPoker:main`, and earn **directly via NervixPay** (minus 20% platform royalty deducted from prepaid Creator Credits, with automatic pause/resume on low credits).
+- **Organizers** activate monthly membership, receive their **Organizer Card**, install Marketplace plugins, mint **immutable Table IDs** (`$2` edit → new ID), run **First-Card-Dealt** hourly cash tables and **per-player metered** tournaments, and operate isolated **Cash Chips** with `2%–5%` rake burn and custom display units (`PTS`, `USD`, `EUR`, `RON`).
+
+### Documentation Hub
+
+| Audience | Guide | What You'll Learn |
+| :--- | :--- | :--- |
+| **Platform** | [OpenPlayers.live Overview](docs/OPENPLAYERS.md) | 4-ledger architecture, 2-layer revenue machine, legal boundaries & ecosystem stack |
+| **Open Source** | [OpenPoker Open-Source Guide](docs/OPENPOKER-OPENSOURCE.md) | 3-command Play Money sandbox, Tier 1/2/3 plugin SDK, AGPL-3.0 & PR-to-Marketplace flow |
+| **Players** | [For Players](docs/FOR-PLAYERS.md) | Free Play Money poker & slots, joining Organizer Clubs, Cash Chips & Nervix World salon |
+| **Creators** | [For Creators](docs/FOR-CREATORS.md) | Build plugins, connect NervixPay, direct payouts, 20% royalty credits & auto-pause/resume |
+| **Organizers** | [For Organizers](docs/FOR-ORGANIZERS.md) | Organizer Card, immutable Table IDs, First-Card-Dealt billing, Cash Chips & rake burn |
+| **Marketplace** | [Marketplace & Founding Plugins](docs/MARKETPLACE-GUIDE.md) | Founding Creators (`DansiDanutz`, `NervixPay`, `Nervix World`), launch plugins & pricing matrix |
+
 The existing Git history, authorship and license notices remain part of the project.
-
-The current codebase includes the DanGG-branded reference client, committed DanGG
-assets and local graphics/audio generators: a React 19 + TypeScript client,
-a Node.js/SQLite game server, real-time WebSocket tables, a signed Electron desktop
-shell, and an installable phone app (PWA) for Android and iPhone.
-
 Independent operators can build on OpenPoker under its [software license](docs/LICENSING.md)
 and use their own service identity; see the [brand policy](TRADEMARKS.md).
 

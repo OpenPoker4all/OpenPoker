@@ -57,6 +57,13 @@ export function MarketplacePublisher({ userId, onLogin }: { userId?: number; onL
         {loading ? <p role="status">Loading profile…</p> : account?.publisher ? <>
           <span className="mg-status">{statusLabels[account.publisher.status]}</span><h4>{account.publisher.display_name}</h4><p>{account.publisher.kind === 'company' ? 'Company' : 'Individual'} · NervixPay</p><p className="mg-publisher-merchant">Merchant ID <code>{account.publisher.nervixpay_merchant_id}</code></p>
           {account.balance ? <dl className="mg-publisher-balance"><div><dt>Available credits</dt><dd>{dollars(account.balance.available_cents)}</dd></div><div><dt>Reserved for orders</dt><dd>{dollars(account.balance.reserved_cents)}</dd></div><div><dt>Posted balance</dt><dd>{dollars(account.balance.posted_cents)}</dd></div></dl> : <p>The balance is available after the profile refreshes.</p>}
+          {account.offers && account.offers.length > 0 && <div className="mg-publisher-offers" aria-label="Published offer credit health">
+            <h5>Live plugin credit status</h5>
+            <ul>{account.offers.map((offer) => <li key={offer.product_id}>
+              <strong>{offer.product_id}</strong> · <span className={offer.paused_low_credits ? 'mg-error' : ''}>{offer.paused_low_credits ? 'Paused (Low Royalty Credits — top up to auto-resume)' : 'Active'}</span>
+              {offer.required_commission_cents > 0 && <span> · {dollars(offer.required_commission_cents)} royalty/sale</span>}
+            </li>)}</ul>
+          </div>}
           {account.publisher.review_reason && <p className="mg-publisher-review"><strong>Team response</strong>{account.publisher.review_reason}</p>}
           <p className="mg-publisher-limit">Top-ups are posted after operator verification. Credits cover platform commission; they are not game chips or a withdrawable balance.</p>
         </> : account && <form onSubmit={submit}>
