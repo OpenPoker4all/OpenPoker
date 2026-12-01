@@ -36,13 +36,13 @@ services:
     labels:
       - traefik.enable=true
       - traefik.docker.network=crawdbot-worker_default
-      - traefik.http.routers.dangro.rule=(Host(`dangg.live`) || Host(`www.dangg.live`)) && !PathPrefix(`/api/admin`)
+      - traefik.http.routers.dangro.rule=(Host(`dangg.live`) || Host(`www.dangg.live`) || Host(`openplayers.live`) || Host(`www.openplayers.live`)) && !PathPrefix(`/api/admin`)
       - traefik.http.routers.dangro.entrypoints=websecure
       - traefik.http.routers.dangro.tls.certresolver=letsencrypt
       # One year; includeSubDomains deliberately left off until every subdomain is HTTPS-only.
       - traefik.http.routers.dangro.middlewares=dangro-hsts
       - traefik.http.middlewares.dangro-hsts.headers.stsSeconds=31536000
-      - traefik.http.routers.dangro-http.rule=(Host(`dangg.live`) || Host(`www.dangg.live`)) && !PathPrefix(`/api/admin`)
+      - traefik.http.routers.dangro-http.rule=(Host(`dangg.live`) || Host(`www.dangg.live`) || Host(`openplayers.live`) || Host(`www.openplayers.live`)) && !PathPrefix(`/api/admin`)
       - traefik.http.routers.dangro-http.entrypoints=web
       - traefik.http.routers.dangro-http.middlewares=dangro-redirect
       - traefik.http.middlewares.dangro-redirect.redirectscheme.scheme=https
