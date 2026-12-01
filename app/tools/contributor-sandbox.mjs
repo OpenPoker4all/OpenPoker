@@ -6,7 +6,6 @@ import { randomBytes } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import net from 'node:net';
 import { createServer as createHttpServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
@@ -22,7 +21,7 @@ export function sandboxEnvironment(dataDir, password) {
   };
 }
 
-export async function startSandbox() {
+export async function startSandbox({ onBrowserReserved } = {}) {
   const directory = await mkdtemp(path.join(tmpdir(), 'openpoker-contributor-'));
   const password = randomBytes(18).toString('base64url');
   let child, web, browser, closing;
@@ -39,11 +38,22 @@ export async function startSandbox() {
     await rm(directory, { recursive: true, force: true });
   })();
   try {
-    const webPort = await new Promise((resolve, reject) => {
-      const probe = net.createServer(); probe.once('error', reject);
-      probe.listen(0, '127.0.0.1', () => { const port = probe.address().port; probe.close(() => resolve(port)); });
+    // Hold the browser origin continuously: probing then reopening the port lets the backend
+    // or another local process claim it between allocation and Vite startup.
+    browser = createHttpServer((req, res) => {
+      // Vite serves live source; retained production dist metadata must not trigger reloads.
+      if (req.method === 'GET' && req.url?.split('?')[0] === '/api/version') {
+        res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+        res.end(JSON.stringify({ version: 'dev', build: 'dev' }));
+        return;
+      }
+      if (web) web.middlewares(req, res);
+      else { res.writeHead(503, { 'content-type': 'text/plain', 'cache-control': 'no-store' }); res.end('Sandbox starting'); }
     });
+    await new Promise((resolve, reject) => { browser.once('error', reject); browser.listen(0, '127.0.0.1', resolve); });
+    const webPort = browser.address().port;
     const url = `http://127.0.0.1:${webPort}`;
+    await onBrowserReserved?.({ port: webPort, url });
     child = spawn(process.execPath, ['server/index.js'], { cwd: app, env: { ...sandboxEnvironment(path.join(directory, 'data'), password), GGPOKER_PUBLIC_ORIGIN: url }, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
     const port = await new Promise((resolve, reject) => {
       let output = '';
@@ -59,19 +69,9 @@ export async function startSandbox() {
     });
     const api = `http://127.0.0.1:${port}`;
     // Own HTTP and signals: Vite's standalone SIGTERM handler exits before our cleanup.
-    browser = createHttpServer((req, res) => {
-      // Vite serves live source; retained production dist metadata must not trigger reloads.
-      if (req.method === 'GET' && req.url?.split('?')[0] === '/api/version') {
-        res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-        res.end(JSON.stringify({ version: 'dev', build: 'dev' }));
-        return;
-      }
-      web.middlewares(req, res);
-    });
     web = await createServer({ root: app, configFile: path.join(app, 'vite.config.ts'), envDir: directory, cacheDir: path.join(directory, 'vite'),
       optimizeDeps: { noDiscovery: true, include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime'] },
       server: { middlewareMode: { server: browser }, hmr: { server: browser }, host: '127.0.0.1', port: webPort, strictPort: true, open: false, proxy: { '/api': { target: api, changeOrigin: true }, '/ws': { target: api.replace('http:', 'ws:'), ws: true, changeOrigin: true } } } });
-    await new Promise((resolve, reject) => { browser.once('error', reject); browser.listen(webPort, '127.0.0.1', resolve); });
     return { url, api, directory, password, close, child };
   } catch (error) { await close(); throw error; }
 }

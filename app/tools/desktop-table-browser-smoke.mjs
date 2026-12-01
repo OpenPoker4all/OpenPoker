@@ -110,7 +110,12 @@ try {
     state.players=waiting.players.map(p=>({...p,cards:p.isMe?['As','Kh','Qd','Jc','Ts','9h'].slice(0,count):Array(count).fill('??')}));
     await page.evaluate(state=>{window.fixtureActive=true;window.injectTable({type:'joined',tableId:state.id,seat:0,observe:false});window.injectTable({type:'state',state});},state);
     await page.waitForSelector('.table-stage.stage-'+(desktop?'wide':'portrait'));
-    await new Promise(r=>setTimeout(r,900));
+    // React may commit after injection returns; measure the settled hand, not an entry frame.
+    await page.waitForFunction(count => document.querySelectorAll('.seat.me .cards .pcard').length === count
+      && [...document.querySelectorAll('.seat.me .cards, .seat.me .cards .card-slot, .seat.me .cards .pcard')]
+        .every(node => node.getAnimations().every(animation => animation.playState === 'finished' || animation.playState === 'idle')),
+    { timeout: 5000 }, count);
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     const hand=await page.$$eval('.seat.me .cards .pcard',nodes=>nodes.map(n=>{
       const r=n.getBoundingClientRect();const rank=n.querySelector('.rank');const k=rank.getBoundingClientRect();
       const hit=document.elementFromPoint(k.left+k.width/2,k.top+k.height/2);
@@ -121,7 +126,8 @@ try {
     const allCardsFit=await page.$$eval('.seat .cards .pcard',nodes=>nodes.every(n=>{const r=n.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth;}));
     assert.ok(allCardsFit,'Opponent hands also stay inside the viewport');
     assert.equal(hand.length,count);
-    assert.ok(hand.slice(1).every((c,i)=>Math.abs((c.left-hand[i].left)/(hand[i].right-hand[i].left)-.35)<.02), "Omaha cards overlap while keeping each index visible");
+    assert.ok(hand.slice(1).every((c,i)=>Math.abs((c.left-hand[i].left)/(hand[i].right-hand[i].left)-.35)<.02),
+      `Omaha cards overlap while keeping each index visible: ${JSON.stringify({count,desktop,width,height:800,hand})}`);
     assert.ok(hand.every(c=>c.left>=0&&c.right<=width&&c.top>=0&&c.bottom<=800&&c.rankVisible),`All ${count} Omaha indices visible at ${width}: ${JSON.stringify(hand)}`);
     if (!desktop && width === 390) {
       await page.evaluate(state=>window.injectTable({type:'state',state:{...state,handNo:100+state.players[0].cards.length,street:'preflop',board:[]}}),state);
