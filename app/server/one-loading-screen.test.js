@@ -14,20 +14,11 @@ test("Android's splash uses the loading screen's colour, not a green-black", () 
   assert.match(read('index.html'), /<meta name="theme-color" content="#070507" \/>/);
 });
 
-test('the boot page, version check and reveal video open on the coin reveal first frame', () => {
-  assert.ok(fs.existsSync(path.join(root, 'public/assets/brand/dangg-intro-first.webp')));
-  for (const file of ['index.html', 'src/components/VersionGate.tsx', 'src/components/splash/LoadingScreen.tsx']) {
-    assert.match(read(file), /\/assets\/brand\/dangg-intro-first\.webp/);
+test('startup surfaces use the supplied OpenPlayers artwork', () => {
+  for (const [file, asset] of [['index.html','openplayers-monogram.png'], ['src/components/VersionGate.tsx','openplayers-monogram.png'], ['src/components/splash/LoadingScreen.tsx','openplayers-wordmark.png']]) {
+    assert.ok(read(file).includes('/assets/brand/' + asset));
+    assert.ok(fs.existsSync(path.join(root, 'public/assets/brand', asset)));
   }
-  for (const file of ['index.html', 'src/components/VersionGate.tsx']) {
-    assert.doesNotMatch(read(file), /<img[^>]+openpoker-intro\.png/, `${file} must not show the OpenPoker poster before the reveal`);
-  }
-  assert.match(read('src/components/splash/LoadingScreen.tsx'), /poster=\{INTRO_FIRST_FRAME\}/);
-});
-
-test('the OpenPoker poster follows the reveal in the React loader', () => {
-  assert.match(read('src/components/splash/LoadingScreen.tsx'), /\/assets\/brand\/openpoker-intro\.png/);
-  assert.match(read('index.html'), /object-fit:contain/);
 });
 
 test('the boot placeholder is static and does not hold startup on a timer', () => {
