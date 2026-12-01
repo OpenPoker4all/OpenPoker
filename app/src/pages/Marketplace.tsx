@@ -334,15 +334,6 @@ export function Marketplace() {
         <PlayMoneyPlugins />
         <section className="mp-section mp-container"><OrganizerChips key={`chips-${user?.id ?? 'guest'}`} userId={user?.id} /></section>
 
-        <EcosystemShowcase
-          onNavigate={(path) => navigate(path)}
-          onSelectProduct={(productId) => {
-            const match = products.find((p) => p.id === productId);
-            if (match) openProduct(match);
-            else scrollToSection('marketplace-catalog');
-          }}
-        />
-
         <section id="marketplace-how" className="mp-explanation-band" aria-labelledby="marketplace-how-title"><div className="mp-container mp-section">
           <div className="mp-section-heading"><div><span className="mp-eyebrow">FREEDOM FOR THE COMMUNITY. OPTIONS FOR ORGANIZERS.</span><h2 id="marketplace-how-title">One open project.<br />More ways to use it.</h2></div><p>The code license and access to a service are separate. Choose the option that fits you.</p></div>
           <div className="mp-explanation-grid">
@@ -367,6 +358,15 @@ export function Marketplace() {
         </section>}
 
         <div className="mp-section mp-container" id="marketplace-publisher"><MarketplacePublisher userId={user?.id} onLogin={() => navigate('/login?returnTo=marketplace')} /></div>
+
+        <EcosystemShowcase
+          onNavigate={(path) => navigate(path)}
+          onSelectProduct={(productId) => {
+            const match = products.find((p) => p.id === productId);
+            if (match) openProduct(match);
+            else scrollToSection('marketplace-catalog');
+          }}
+        />
 
         <section className="mp-section mp-container mp-faq" aria-labelledby="marketplace-faq-title">
           <div><span className="mp-eyebrow">CLEAR ANSWERS</span><h2 id="marketplace-faq-title">Before you choose.</h2><p>What the open-source code includes and what marketplace services mean.</p><a className="mp-text-link" href={`${SOURCE_FILE_ROOT}/docs/LICENSING.md`} target="_blank" rel="noopener noreferrer">Licensing guide<Icon name="external" /></a></div>
