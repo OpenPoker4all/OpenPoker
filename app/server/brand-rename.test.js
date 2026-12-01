@@ -1,4 +1,4 @@
-// DanGG rebrand: stored GGPoker display names are renamed on boot, and a second pass changes nothing.
+// OpenPlayers rebrand: stored GGPoker display names are renamed on boot, and a second pass changes nothing.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -48,8 +48,8 @@ test('brand rename migration renames old GGPoker display names and is idempotent
     assert.equal(booted.spin, 'Jackpot SNG 5,000 01');
     assert.deepEqual(booted.flip, { name: 'Quick Flip $5K', mode: 'FLIP' }, 'renamed before the FLIP mode backfill');
     assert.equal(booted.wsop, 'Live Series $10K');
-    assert.deepEqual(booted.banner, { title: 'LIVE SERIES', subtitle: '#ThanksDanGG · DanGG Cheers' });
-    assert.equal(booted.site, 'DanGG');
+    assert.deepEqual(booted.banner, { title: 'LIVE SERIES', subtitle: '#ThanksOpenPlayers · OpenPlayers Cheers' });
+    assert.equal(booted.site, 'OpenPlayers');
     assert.equal(booted.again, 0, 'a second pass changes no rows');
 
     const rebooted = runOnDb(dataDir, `${READ_ROWS}

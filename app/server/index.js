@@ -2437,7 +2437,7 @@ const server = http.createServer(async (req, res) => {
           const demo = db.prepare('SELECT password FROM users WHERE login = ?').get('DansiDanutz');
           return demoAvailable(demo?.password);
         })(),
-        settings: { site_name: getSetting('site_name', 'DanGG'), maintenance: getSetting('maintenance', false) },
+        settings: { site_name: getSetting('site_name', 'OpenPlayers'), maintenance: getSetting('maintenance', false) },
       });
     }
 

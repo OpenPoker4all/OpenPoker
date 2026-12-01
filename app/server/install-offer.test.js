@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { appOfferCaption } from '../src/lib/install.ts';
 
 test('the caption names the phone the player is on', () => {
-  assert.equal(appOfferCaption('ios', false), 'Add DanGG to your iPhone Home Screen');
-  assert.equal(appOfferCaption('android', false), 'Install DanGG on your Android phone');
+  assert.equal(appOfferCaption('ios', false), 'Add OpenPlayers to your iPhone Home Screen');
+  assert.equal(appOfferCaption('android', false), 'Install OpenPlayers on your Android phone');
   assert.equal(appOfferCaption('other', false), 'For iPhone and Android');
 });
 
