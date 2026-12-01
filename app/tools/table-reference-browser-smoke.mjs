@@ -147,6 +147,59 @@ async function drag(x1, y1, x2, y2) {
   }
 }
 
+async function verifyCardMaterialCascade() {
+  const skins = ['red-pattern', 'blue-pattern', 'green-pattern', 'black-pattern', 'orange-pattern', 'pink-pattern', 'gray-pattern', 'gg-gray', 'red-plain'];
+  const result = await page.evaluate((ids) => {
+    const fixture = document.createElement('div');
+    fixture.id = 'card-material-cascade-fixture';
+    fixture.className = 'four-color';
+    fixture.style.cssText = 'position:fixed;left:-10000px;top:0;';
+    try {
+      const backs = ids.map((id) => {
+        const wrapper = document.createElement('div');
+        wrapper.className = `back-skin-${id}`;
+        const card = document.createElement('div');
+        card.className = 'pcard back';
+        wrapper.append(card);
+        fixture.append(wrapper);
+        return { id };
+      });
+      for (const suit of ['d', 'c']) {
+        const card = document.createElement('div');
+        card.className = `pcard s-${suit}`;
+        card.innerHTML = '<span class="rank">A</span><span class="suit">♦</span>';
+        fixture.append(card);
+      }
+      document.body.append(fixture);
+      // Re-read after attachment so the result proves the loaded page cascade.
+      for (const back of backs) {
+        const card = fixture.querySelector(`.back-skin-${back.id} .pcard.back`);
+        const style = getComputedStyle(card);
+        Object.assign(back, { image: style.backgroundImage, size: style.backgroundSize, repeat: style.backgroundRepeat });
+      }
+      const colors = {};
+      for (const [selector, key] of [['.pcard.s-d', 'diamond'], ['.pcard.s-c', 'club']]) {
+        const card = fixture.querySelector(selector);
+        colors[key] = {
+          rank: getComputedStyle(card.querySelector('.rank')).color,
+          suit: getComputedStyle(card.querySelector('.suit')).color,
+        };
+      }
+      return { backs, colors };
+    } finally {
+      fixture.remove();
+    }
+  }, skins);
+  for (const back of result.backs) {
+    assert.ok(back.image.includes(`/assets/cards/backs/${back.id}.png`), `${back.id} selected back image was replaced: ${back.image}`);
+    assert.equal(back.size, '100% 100%', `${back.id} must fill the whole card instead of tiling`);
+    assert.equal(back.repeat, 'no-repeat', `${back.id} must not tile`);
+  }
+  assert.deepEqual(result.colors.diamond, { rank: 'rgb(47, 122, 208)', suit: 'rgb(47, 122, 208)' });
+  assert.deepEqual(result.colors.club, { rank: 'rgb(47, 154, 82)', suit: 'rgb(47, 154, 82)' });
+  checks.push('All nine selected card backs fill without tiling; four-colour ranks and suits retain blue/green ink.');
+}
+
 async function driveBrowserHeroToFlop(clients, tableId, untilReveal = false, checkFlop = false) {
   const acted = new Set();
   const handlers = clients.map((client) => (raw) => {
@@ -412,6 +465,7 @@ try {
   await page.goto(`${sandbox.url}/#/table/${encodeURIComponent(cash.id)}?buyin=5000&seat=0`, { waitUntil: 'domcontentloaded' });
   if (phone) viewports = [await page.evaluate(() => [innerWidth, innerHeight])];
   await page.waitForSelector('.seat.me', { visible: true });
+  await verifyCardMaterialCascade();
   await page.waitForSelector('.ls-content:not([inert])');
   await driveBrowserHeroToFlop(cashClients, cash.id);
   for (const [width, height] of viewports) {
