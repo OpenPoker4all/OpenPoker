@@ -1,12 +1,17 @@
 // Fish → Shark ladder: ranked by Play Money bet in poker (cash tables), not XP.
-import test from 'node:test';
+import test, {after} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { OCEAN_TIERS, oceanRank } from '../src/lib/oceanRank.ts';
 import { playMoneyBet } from './ocean-progress.js';
-import { publicUser } from './db.js';
+// Import the wallet mapper against isolated data, never the checkout's ignored DB.
+const dataDir=fs.mkdtempSync(path.join(os.tmpdir(),'openplayers-ocean-test-'));
+process.env.GGPOKER_DATA=dataDir;
+const {db,publicUser}=await import('./db.js');
+after(()=>{db.close();fs.rmSync(dataDir,{recursive:true,force:true});});
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 

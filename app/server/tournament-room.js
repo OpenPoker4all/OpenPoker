@@ -445,16 +445,18 @@ export class TournamentRoom {
    * Seat a human. Humans fill a flight before another one is opened, even when
    * that flight is already full of bots: a bot makes room. `fillBots` (default
    * true) tops the flight up with bots. Returns the table id
-   * so the caller can send the client there.
+   * so the caller can send the client there. With `preserveBots`, every existing
+   * competitor keeps its seat and chips; an additional flight opens when needed.
    */
-  seat(player, { stack, fillBots = true } = {}) {
-    const placed = this.allocate(player, stack, fillBots ? null : this.humanField([player]));
+  seat(player, { stack, fillBots = true, preserveBots = false } = {}) {
+    const field = preserveBots ? this.entrantField([player]) : fillBots ? null : this.humanField([player]);
+    const placed = this.allocate(player, stack, field, false, preserveBots);
     if (!placed.ok || placed.reconnect) return placed.response;
     const { table } = placed;
     // Keep a free event's flight full the way the single-table tournament did;
     // an event with prize money never gets bots (`fillBots: false`).
     const free = table.cfg.seats - table.occupiedSeats().length;
-    if (fillBots && free > 0) {
+    if (fillBots && !preserveBots && free > 0) {
       table.fillBots(free);
       this.rememberFlipBots(table);
     }
@@ -479,10 +481,10 @@ export class TournamentRoom {
     const seated = [];
     const failed = [];
     const touched = new Set();
-    const field = this.humanField(registrants || []);
+    const field = this.entrantField(registrants || []);
     // Preserve registration priority for legacy fields above today's event cap:
     // draw seats for admitted entries, never draw which entries get refunded.
-    let available = this.maxTables * this.seats - this.humanField([]);
+    let available = this.maxTables * this.seats - this.entrantField([]);
     const draw = (registrants || []).filter(r => {
       if (this.tableOf(r.id) || available-- > 0) return true;
       failed.push({ id: r.id, error: 'This tournament is full' });
@@ -495,7 +497,7 @@ export class TournamentRoom {
     if (this.flipping) this.reseating = true;
     try {
       for (const registrant of draw) {
-        const placed = this.allocate(registrant, stack, field, true);
+        const placed = this.allocate(registrant, stack, field, true, true);
         if (!placed.ok) {
           failed.push({ id: registrant.id, error: placed.response.error });
           continue;
@@ -528,6 +530,13 @@ export class TournamentRoom {
   humanField(registrants) {
     const seated = this.flights.reduce((sum, flight) => sum + (this.ops.table(flight.id)?.humans().length || 0), 0);
     const newcomers = new Set(registrants.filter((r) => !this.tableOf(r.id)).map((r) => r.id));
+    return seated + newcomers.size;
+  }
+
+  /** Every seated competitor retains its chips when a registered entrant joins. */
+  entrantField(registrants) {
+    const seated = this.flights.reduce((sum, flight) => sum + (this.ops.table(flight.id)?.occupiedSeats().length || 0), 0);
+    const newcomers = new Set(registrants.filter(p => !this.tableOf(p.id)).map(p => p.id));
     return seated + newcomers.size;
   }
 
@@ -568,8 +577,9 @@ export class TournamentRoom {
    * seated player gets their existing seat back with `reconnect: true`.
    * With `field` (the humans the flights must hold) the player goes to the
    * shortest of the flights that field needs; without it a flight fills first.
+   * `preserveBots` counts bot competitors as occupied seats and prevents eviction.
    */
-  allocate(player, stack, field = null, batch = false) {
+  allocate(player, stack, field = null, batch = false, preserveBots = false) {
     const refuse = (error) => ({ ok: false, response: { ok: false, error } });
     if (this.winner) return refuse('This tournament has finished');
     const seated = this.tableOf(player.id);
@@ -592,7 +602,7 @@ export class TournamentRoom {
     const humansByIndex = new Map();
     for (const flight of this.flights) {
       const table = this.ops.table(flight.id);
-      humansByIndex.set(flight.index, table ? table.humans().length : 0);
+      humansByIndex.set(flight.index, table ? (preserveBots ? table.occupiedSeats().length : table.humans().length) : 0);
     }
     const priorBust = this.finished.find(f => f.id === player.id);
     const previous = priorBust?.tableId;
@@ -610,6 +620,7 @@ export class TournamentRoom {
     const table = this.ensureFlight(index);
     if (!table) return refuse('No table available');
     if (table.occupiedSeats().length >= table.cfg.seats) {
+      if (preserveBots) return refuse('No seat available at this table');
       const bots = this.flipping ? table.occupiedSeats().filter(s => s.player.isBot).map(s => s.player.id) : [];
       if (!this.ops.evictBot(table)) return refuse('No seat available at this table');
       this.flipRoster = this.flipRoster.filter(p => !bots.includes(p.id) || table.seatOf(p.id));
