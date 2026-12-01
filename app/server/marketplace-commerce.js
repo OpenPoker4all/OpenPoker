@@ -186,6 +186,15 @@ export function ensureMarketplaceCommerceSchema(db) {
       detail TEXT NOT NULL,
       created_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS marketplace_offer_availability (
+      product_id TEXT PRIMARY KEY REFERENCES marketplace_products(id),
+      publisher_id TEXT NOT NULL REFERENCES marketplace_publishers(id),
+      availability_state TEXT NOT NULL CHECK(availability_state IN ('active','paused_low_credits')),
+      required_commission_cents INTEGER NOT NULL DEFAULT 0,
+      available_cents INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS marketplace_offer_availability_publisher ON marketplace_offer_availability(publisher_id,availability_state);
   `);
 }
 
@@ -236,7 +245,36 @@ export function createMarketplaceCommerce({ db, now = Date.now }) {
   const expirePublisherOrders = (publisherId) => {
     const rows = db.prepare("SELECT * FROM marketplace_orders WHERE publisher_id = ? AND status = 'awaiting_payment' AND expires_at <= ?").all(publisherId, at());
     for (const order of rows) release(order, 'expired', 'marketplace-expiry', 'Reservation expired');
+    if (rows.length) syncPublisherOffers(publisherId, 'marketplace-expiry');
     return rows.length;
+  };
+  const syncPublisherOffers = (publisherId, actor = 'marketplace-credits') => {
+    const current = balance(publisherId);
+    const stamp = at();
+    const offers = db.prepare(`SELECT o.product_id, p.status, p.pricing, p.price_cents, p.currency
+      FROM marketplace_commerce_offers o JOIN marketplace_products p ON p.id = o.product_id
+      WHERE o.publisher_id = ?`).all(publisherId);
+    const updated = [];
+    for (const offer of offers) {
+      const priced = offer.status === 'available' && offer.currency === 'USD'
+        && ['one_time', 'monthly', 'yearly'].includes(offer.pricing)
+        && Number.isSafeInteger(offer.price_cents) && offer.price_cents > 0;
+      const required = priced ? marketplaceCommissionCents(offer.price_cents) : 0;
+      const nextState = priced && current.available_cents < required ? 'paused_low_credits' : 'active';
+      const prev = db.prepare('SELECT availability_state FROM marketplace_offer_availability WHERE product_id = ?').get(offer.product_id);
+      db.prepare(`INSERT INTO marketplace_offer_availability(product_id,publisher_id,availability_state,required_commission_cents,available_cents,updated_at)
+        VALUES (?,?,?,?,?,?) ON CONFLICT(product_id) DO UPDATE SET publisher_id=excluded.publisher_id,
+        availability_state=excluded.availability_state,required_commission_cents=excluded.required_commission_cents,
+        available_cents=excluded.available_cents,updated_at=excluded.updated_at`)
+        .run(offer.product_id, publisherId, nextState, required, current.available_cents, stamp);
+      if (prev?.availability_state !== nextState) {
+        audit(actor, nextState === 'paused_low_credits' ? 'offer_paused_low_credits' : 'offer_resumed_credits', {
+          publisher_id: publisherId, product_id: offer.product_id, required_commission_cents: required, available_cents: current.available_cents,
+        });
+      }
+      updated.push({ product_id: offer.product_id, publisher_id: publisherId, availability_state: nextState, paused_low_credits: nextState === 'paused_low_credits', required_commission_cents: required, available_cents: current.available_cents });
+    }
+    return updated;
   };
 
   function registerPublisher({ ownerUserId, displayName, kind, nervixpayMerchantId, actor = `user:${ownerUserId}` }) {
@@ -283,6 +321,7 @@ export function createMarketplaceCommerce({ db, now = Date.now }) {
       const stamp = at();
       db.prepare('INSERT OR IGNORE INTO marketplace_commerce_offers(product_id,publisher_id,created_at,updated_at) VALUES (?,?,?,?)').run(product, publisherId, stamp, stamp);
       audit(who, 'offer_bound', { product_id: product, publisher_id: publisherId });
+      syncPublisherOffers(publisherId, who);
       return { ...db.prepare('SELECT * FROM marketplace_commerce_offers WHERE product_id = ?').get(product) };
     });
   }
@@ -302,6 +341,7 @@ export function createMarketplaceCommerce({ db, now = Date.now }) {
       if (current.available_cents + amountCents < 0 || current.posted_cents + amountCents > MAX_CENTS) fail('Adjustment would consume reserved credits or exceed the balance limit.', 409);
       entry({ publisherId, kind, posted: amountCents, reference: ref, actor: who });
       audit(who, 'publisher_funded', { publisher_id: publisherId, kind, amount_cents: amountCents, reference });
+      syncPublisherOffers(publisherId, who);
       return { ...balance(publisherId), replayed: false };
     });
   }
@@ -335,6 +375,7 @@ export function createMarketplaceCommerce({ db, now = Date.now }) {
           MARKETPLACE_COMMISSION_BPS, fee, iso(now() + holdSeconds * 1000), stamp, stamp);
       entry({ publisherId: publisher.id, orderId: id, kind: 'reserve', reserved: fee, reference: `reserve:${id}`, actor: `user:${buyerUserId}` });
       audit(`user:${buyerUserId}`, 'order_reserved', { order_id: id, product_id: product, price_cents: offer.price_cents, commission_cents: fee });
+      syncPublisherOffers(publisher.id, `user:${buyerUserId}`);
       return { ...getOrder(id), replayed: false };
     });
   }
@@ -408,6 +449,7 @@ export function createMarketplaceCommerce({ db, now = Date.now }) {
         VALUES (?,?,?,'active',?,?,?,?)`).run(order.id, order.buyer_user_id, order.product_id, start, expiry, stamp, stamp);
       db.prepare("UPDATE marketplace_orders SET status = 'paid',updated_at = ? WHERE id = ?").run(stamp, order.id);
       audit(who, 'order_paid', { order_id: order.id, payment_id: evidence.payment_id, commission_cents: order.commission_cents });
+      syncPublisherOffers(order.publisher_id, who);
       return { order: getOrder(order.id), access: { ...db.prepare('SELECT * FROM marketplace_paid_access WHERE order_id = ?').get(order.id) }, replayed: false };
     });
   }
@@ -419,6 +461,7 @@ export function createMarketplaceCommerce({ db, now = Date.now }) {
       if (['expired', 'cancelled'].includes(order.status)) return { ...order, replayed: true };
       if (order.status !== 'awaiting_payment') fail('Only an unpaid reservation can be released.', 409);
       release(order, order.expires_at <= at() ? 'expired' : 'cancelled', who, why);
+      syncPublisherOffers(order.publisher_id, who);
       return { ...getOrder(orderId), replayed: false };
     });
   }
@@ -443,6 +486,7 @@ export function createMarketplaceCommerce({ db, now = Date.now }) {
       db.prepare("UPDATE marketplace_paid_access SET status = 'revoked',updated_at = ? WHERE order_id = ?").run(stamp, orderId);
       db.prepare("UPDATE marketplace_orders SET status = 'refunded',updated_at = ? WHERE id = ?").run(stamp, orderId);
       audit(who, 'order_refunded', { order_id: orderId, refund_reference: reference, commission_refund_cents: fee });
+      syncPublisherOffers(order.publisher_id, who);
       return { order: getOrder(orderId), refund: { ...db.prepare('SELECT * FROM marketplace_commerce_refunds WHERE order_id = ?').get(orderId) }, replayed: false };
     });
   }
@@ -467,6 +511,16 @@ export function createMarketplaceCommerce({ db, now = Date.now }) {
     getPaymentBinding: (orderId) => { getOrder(orderId); const row = db.prepare('SELECT * FROM marketplace_payment_bindings WHERE order_id = ?').get(orderId); return row ? { ...row } : null; },
     getPayment: (orderId) => { getOrder(orderId); const row = db.prepare('SELECT * FROM marketplace_payments WHERE order_id = ?').get(orderId); return row ? { ...row } : null; },
     listOffers: () => db.prepare('SELECT * FROM marketplace_commerce_offers ORDER BY created_at DESC LIMIT 500').all().map((row) => ({ ...row })),
+    listOfferAvailability: () => db.prepare('SELECT * FROM marketplace_offer_availability ORDER BY product_id LIMIT 500').all().map((row) => ({ ...row, paused_low_credits: row.availability_state === 'paused_low_credits' })),
+    publisherOfferHealth: (publisherId) => transaction(db, () => {
+      getPublisher(publisherId);
+      const offers = syncPublisherOffers(publisherId, 'health-check');
+      return { publisher_id: publisherId, balance: balance(publisherId), offers };
+    }),
+    syncPublisherOffers: (publisherId, actor = 'marketplace-credits') => transaction(db, () => {
+      getPublisher(publisherId);
+      return syncPublisherOffers(publisherId, text(actor, 'actor'));
+    }),
     expireReservations: (publisherId) => transaction(db, () => { getPublisher(publisherId); return expirePublisherOrders(publisherId); }),
     publisherForUser: (id) => { userId(id); const row = db.prepare('SELECT * FROM marketplace_publishers WHERE owner_user_id = ?').get(id); return row ? { ...row } : null; },
     listPublishers: () => db.prepare('SELECT * FROM marketplace_publishers ORDER BY created_at DESC LIMIT 500').all().map((row) => ({ ...row })),
