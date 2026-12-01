@@ -1053,6 +1053,7 @@ body.electron .app-window { transform: none !important; border-radius: 11px; }
 .welcome-close:hover { color: #f1dfb4; background: rgba(255, 255, 255, .05); }
 .welcome-logo,
 .reconnect-logo { width: 150px; height: auto; margin-top: 2px; }
+.welcome-logo--sweep { width: min(260px, 70vw); border-radius: 10px; }
 .welcome-title,
 .reconnect-title {
   margin: 2px 0 0;
@@ -1107,6 +1108,7 @@ body.electron .app-window { transform: none !important; border-radius: 11px; }
 
 @media (max-width: 420px) {
   .welcome-logo, .reconnect-logo { width: 128px; }
+  .welcome-logo--sweep { width: min(230px, 70vw); }
   .welcome-title, .reconnect-title { font-size: 22px; }
   .welcome-card, .reconnect-card { padding: 20px 15px 16px; }
 }

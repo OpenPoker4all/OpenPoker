@@ -1,14 +1,14 @@
-// Render the clean-room OpenPoker / OpenPlayers brand icon (from app/src/assets/brand/openpoker-brand.svg),
+// Render the OpenPlayers header logo and brand icon (from the owner artwork via openplayers-brand.mjs),
 // all web/PWA/macOS ICNS variants, and the 852×1846 intro splash poster.
 // Run from the repo root: node tools/original-assets/brand-art.mjs
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { renderOpenPlayersIcon, renderOpenPlayersLogo } from './openplayers-brand.mjs';
 import { PALETTE as P, closeRenderer, renderPng } from './render.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
-const BRAND_SVG = fs.readFileSync(path.join(ROOT, 'app/src/assets/brand/openpoker-brand.svg'), 'utf8');
 const MASTER_PNG = path.join(ROOT, 'research/brand/AppIcon.png');
 
 const ICONSET = Object.freeze([
@@ -104,7 +104,8 @@ function buildIcns(png) {
 }
 
 try {
-  await renderPng(MASTER_PNG, BRAND_SVG, 1024, 1024, { opaque: true });
+  await renderOpenPlayersLogo();
+  await renderOpenPlayersIcon(MASTER_PNG);
   const outputs = [
     ['app/public/assets/brand/favicon.png', 64],
     ['app/public/pwa/apple-touch-icon.png', 180],
@@ -121,7 +122,7 @@ try {
   }
   buildIcns(MASTER_PNG);
   await renderPng(path.join(ROOT, 'app/public/assets/brand/openpoker-intro.png'), introPosterSvg(), 852, 1846, { opaque: true });
-  console.log('Generated luxury clean-room brand icons, macOS ICNS, and intro poster.');
+  console.log('Generated OpenPlayers logo, brand icons, macOS ICNS, and intro poster.');
 } finally {
   await closeRenderer();
 }
