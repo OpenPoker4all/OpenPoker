@@ -9,6 +9,14 @@ const MIN = 60_000;
 const counter = () => { let n = 0; return () => ++n; };
 const nlh = SHOWCASE_FORMATS[0];
 
+test('calendar starts stay on half-hour boundaries after arbitrary keeper ticks',()=>{
+  for(const minutes of [1,14,29,30,31,59]){
+    const now=NOW+minutes*MIN+1234;
+    const row=showcaseRow(nlh,'registering',now,1);
+    assert.equal(Date.parse(row.start_at),(Math.floor(now/(30*MIN))+1)*30*MIN);
+  }
+});
+
 test('an empty lobby gets one registering, one late-reg and one running event per game', () => {
   const plan = planShowcase([], NOW, { nextSeq: counter() });
   assert.equal(plan.create.length, SHOWCASE_FORMATS.length * 3);
@@ -25,7 +33,8 @@ test('an empty lobby gets one registering, one late-reg and one running event pe
 test('rows created for each phase read as that phase in the lobby once started', () => {
   const reg = showcaseRow(nlh, 'registering', NOW, 1);
   assert.equal(showcasePhase(reg, NOW), 'registering');
-  assert.equal(Date.parse(reg.start_at), NOW + SHOWCASE_RULES.registerLeadMinutes * MIN);
+  assert.equal(Date.parse(reg.start_at) % (30 * MIN), 0);
+  assert.ok(Date.parse(reg.start_at) > NOW);
   const late = { ...showcaseRow(nlh, 'late', NOW, 2), status: 'running' };
   assert.equal(showcasePhase(late, NOW + MIN), 'late');
   const running = { ...showcaseRow(nlh, 'running', NOW, 3), status: 'running' };
@@ -68,11 +77,23 @@ test('when late registration closes the event counts as running, and a new late-
   assert.equal(nlhCreates[0].row.late_reg, SHOWCASE_RULES.lateRegMinutes);
 });
 
-test('running demo events beyond the cap are retired oldest first, never one with a human', () => {
+test('an old empty running row remains history but cannot occupy live coverage forever', () => {
+  const orphan = { ...showcaseRow(nlh, 'running', NOW - 24 * 60 * MIN, 1), status: 'running' };
+  const registering = showcaseRow(nlh, 'registering', NOW, 2);
+  const plan = planShowcase([orphan, registering], NOW, {
+    nextSeq: () => 3,
+    isActive: row => row.id !== orphan.id,
+  });
+  const replacement = plan.create.find(c => c.row.format === nlh.format && c.startNow && c.row.late_reg === 0);
+  assert.ok(replacement, 'current running coverage is replaced');
+  assert.ok(!plan.retire.includes(orphan.id), 'history row is neither deleted nor falsely completed');
+});
+
+test('running events continue to their final hand even when more than two overlap', () => {
   const run = (seq, minsAgo) => ({ ...showcaseRow(nlh, 'running', NOW - minsAgo * MIN, seq), status: 'running' });
   const rows = [run(1, 90), run(2, 60), run(3, 30), run(4, 10)];
   const plan = planShowcase(rows, NOW, { nextSeq: counter(), hasHumans: (id) => id === rows[0].id });
-  assert.deepEqual(plan.retire, [rows[1].id, rows[2].id]);
+  assert.deepEqual(plan.retire, [], 'coverage must not manufacture completed results for active bot games');
 });
 
 test('ordinary tournaments are ignored', () => {

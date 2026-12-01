@@ -9,6 +9,7 @@
 import { botName } from './table.js';
 
 const MINUTE = 60_000;
+const HALF_HOUR = 30 * MINUTE;
 
 export const SHOWCASE_PREFIX = 'showcase-';
 
@@ -27,8 +28,7 @@ export const SHOWCASE_RULES = Object.freeze({
   lateRegMinutes: 30,
   registerLeadMinutes: 30,
   gtd: 0, // no prize money: a demo must not be a free source of chips
-  maxRunningPerFormat: 2,
-  pruneAfterMinutes: 180, // finished demo rows are deleted this long after their start
+  coverageMaxAgeMinutes: 90, // an empty old row is history, not active coverage
 });
 
 export function isShowcaseId(id) {
@@ -55,10 +55,10 @@ function formatOf(t) {
  */
 export function showcaseRow(fmt, phase, now, seq) {
   const rules = SHOWCASE_RULES;
-  const startAt = phase === 'registering' ? now + rules.registerLeadMinutes * MINUTE : now;
+  const startAt = phase === 'registering' ? (Math.floor(now / HALF_HOUR) + 1) * HALF_HOUR : now;
   return {
     id: `${SHOWCASE_PREFIX}${fmt.key}-${seq}`,
-    name: `Demo ${fmt.label} Freeroll #${seq}`,
+    name: `${fmt.label} · Play Money #${seq}`,
     game: fmt.game,
     format: fmt.format,
     buyin: 0,
@@ -79,14 +79,14 @@ export function showcaseRow(fmt, phase, now, seq) {
  * What the keeper must do now.
  * - create: rows to insert; `startNow` rows are started with bots right away.
  * - start: registering showcase events whose start time has come.
- * - retire: the oldest running events beyond the per-format cap that no human plays or watches.
+ * - retire: always empty; active events finish through the normal game lifecycle.
  *
  * @param {Array<object>} rows every showcase tournament row that is not finished
  * @param {number} now
- * @param {{ nextSeq: (fmt: object) => number, hasHumans?: (id: string) => boolean }} deps
+ * @param {{ nextSeq: (fmt: object) => number, hasHumans?: (id: string) => boolean, isActive?: (row: object) => boolean }} deps
  *   hasHumans: true while a human is registered, seated or watching the event.
  */
-export function planShowcase(rows, now, { nextSeq, hasHumans = () => false }) {
+export function planShowcase(rows, now, { nextSeq, hasHumans = () => false, isActive = () => true }) {
   const create = [];
   const start = [];
   const retire = [];
@@ -95,16 +95,13 @@ export function planShowcase(rows, now, { nextSeq, hasHumans = () => false }) {
     const due = mine.filter((t) => t.status === 'registering' && Date.parse(t.start_at) <= now);
     start.push(...due.map((t) => t.id));
     // A registering event that is due becomes this format's late-reg event this tick.
-    const phases = mine.map((t) => (due.includes(t) ? 'late' : showcasePhase(t, now)));
+    const phases = mine.map((t) => (due.includes(t) ? 'late'
+      : t.status === 'running' && !isActive(t) ? 'done' : showcasePhase(t, now)));
     for (const phase of ['registering', 'late', 'running']) {
       if (phases.includes(phase)) continue;
       create.push({ row: showcaseRow(fmt, phase, now, nextSeq(fmt)), startNow: phase !== 'registering' });
     }
-    const running = mine
-      .filter((t, i) => phases[i] === 'running' && !hasHumans(t.id))
-      .sort((a, b) => Date.parse(a.start_at) - Date.parse(b.start_at));
-    const extra = phases.filter((p) => p === 'running').length - SHOWCASE_RULES.maxRunningPerFormat;
-    if (extra > 0) retire.push(...running.slice(0, extra).map((t) => t.id));
+
   }
   return { create, start, retire };
 }
