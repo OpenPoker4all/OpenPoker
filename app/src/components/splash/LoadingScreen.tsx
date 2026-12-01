@@ -2,8 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import '../../loading-screen.css';
 
 export const INTRO_READ_MS = 4500;
-const INTRO_IMAGE = '/assets/brand/openpoker-intro.png?v=site-portrait-1';
-const INTRO_VIDEO = '/assets/brand/dangg-intro.mp4?v=2';
+const INTRO_IMAGE = '/assets/brand/openpoker-intro.png?v=openplayers-1';
+const INTRO_VIDEO = '/assets/brand/dangg-intro.mp4?v=3';
 /** First frame of the coin reveal: the boot shell and version check show it, so the reveal is the first thing on screen. */
 const INTRO_FIRST_FRAME = '/assets/brand/dangg-intro-first.webp?v=1';
 /** Safety net if the video never reaches its end (autoplay blocked, stalled decode). */
