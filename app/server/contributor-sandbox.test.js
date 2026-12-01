@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { access } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { createServer as createNetServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { sandboxEnvironment, startSandbox } from '../tools/contributor-sandbox.mjs';
 
@@ -33,6 +34,44 @@ test('sandbox starts the real browser/server app on loopback and removes only it
     assert.equal(otherOrigin.status, 403);
   } finally { await sandbox.close(); }
   await assert.rejects(access(sandbox.directory));
+});
+
+test('sandbox reserves its browser port continuously before backend and Vite startup', async () => {
+  let reservationObserved = false;
+  const sandbox = await startSandbox({ onBrowserReserved: async ({ port }) => {
+    const competitor = createNetServer();
+    try {
+      await assert.rejects(new Promise((resolve, reject) => {
+        competitor.once('error', reject);
+        competitor.listen(port, '127.0.0.1', resolve);
+      }), (error) => error?.code === 'EADDRINUSE');
+    } finally {
+      if (competitor.listening) await new Promise(resolve => competitor.close(resolve));
+    }
+    reservationObserved = true;
+  } });
+  try {
+    assert.equal(reservationObserved, true);
+    assert.equal((await fetch(sandbox.url)).status, 200);
+  } finally { await sandbox.close(); }
+});
+
+test('sandbox releases its reserved browser port if startup fails before the backend', async () => {
+  let reservedPort;
+  const failure = new Error('Intentional startup failure');
+  await assert.rejects(startSandbox({ onBrowserReserved: ({ port }) => {
+    reservedPort = port;
+    throw failure;
+  } }), error => error === failure);
+  const replacement = createNetServer();
+  try {
+    await new Promise((resolve, reject) => {
+      replacement.once('error', reject);
+      replacement.listen(reservedPort, '127.0.0.1', resolve);
+    });
+  } finally {
+    if (replacement.listening) await new Promise(resolve => replacement.close(resolve));
+  }
 });
 
 for (const signal of ['SIGINT', 'SIGTERM']) test(`sandbox command cleans up on terminal ${signal}`, { timeout: 40000 }, async () => {
