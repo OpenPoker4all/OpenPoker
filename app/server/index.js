@@ -73,6 +73,10 @@ import { deleteRoomSnapshot, loadRoomSnapshot, saveRoomSnapshot } from './tourna
 import { breakSchedule, breakState } from './tournament-clock.js';
 import { baseBlinds, levelMinutes, tournamentGame, tournamentLobby } from './tournament-lobby.js';
 import { ecosystemSnapshot } from './ecosystem-plugins.js';
+import { createMarketplaceAutomation } from './marketplace-automation.js';
+import { getSlotPlugin, listSlotPlugins, spinSlotPlugin } from './slot-plugin-sdk.js';
+import { createWorldBridge } from './world-bridge.js';
+import { createClubSubscriptions } from './club-subscriptions.js';
 import { SHOWCASE_FORMATS, SHOWCASE_RULES, isShowcaseId, planShowcase, showcaseRegistrants } from './showcase-tournaments.js';
 import { canTopUpWithBots, houseEventAction, isHouseEvent, nextDailyStart } from './tournament-recurrence.js';
 
@@ -287,6 +291,17 @@ function json(res, code, obj) {
   const body = JSON.stringify(obj);
   res.writeHead(code, { ...SECURITY_HEADERS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
   res.end(body);
+}
+
+async function readRawBody(req, maxBytes = 1_048_576) {
+  const chunks = [];
+  let size = 0;
+  for await (const c of req) {
+    size += c.length;
+    if (size > maxBytes) throw Object.assign(new Error('Body too large'), { status: 413 });
+    chunks.push(c);
+  }
+  return Buffer.concat(chunks).toString('utf8');
 }
 
 async function readBody(req) {
@@ -750,6 +765,14 @@ const handleOrganizerBillingRoute = createOrganizerBillingRoutes({ db, billing: 
 const handleSqueeze3dRoute = createSqueeze3dRoutes({ db, billing: organizerBilling, liveTables: LIVE_TABLES, json, requireUser, readBody });
 const nervixPayConnections = createNervixPayConnections({ db });
 const handleNervixPayConnectionRoute = createNervixPayConnectionRoutes({ connections: nervixPayConnections, requireUser, readBody, json, isGuestUser: user => /^guest_[0-9a-f]{8}-[0-9a-f]{3}$/.test(user.login) });
+const marketplaceAutomation = createMarketplaceAutomation({
+  db,
+  commerce: marketplaceCommerce,
+  billing: organizerBilling,
+  resolvePublisherConnection: (uid) => nervixPayConnections.status(uid).hasRecord ? nervixPayConnections.connectionFor(uid) : null,
+});
+const worldBridge = createWorldBridge({ db });
+const clubSubscriptions = createClubSubscriptions({ db, clubs: organizerClubs });
 const organizerFunding = createOrganizerFunding({ db, chips: organizerChips });
 const organizerFundingProviders = createOrganizerFundingProviders({ connections: process.env.ORGANIZER_NERVIXPAY_CONNECTIONS || '{}',
   resolveConnection: (id, legacy) => nervixPayConnections.status(Number(id)).hasRecord ? nervixPayConnections.connectionFor(Number(id)) : legacy });
@@ -2240,6 +2263,11 @@ const server = http.createServer(async (req, res) => {
           plugins.set('gamingo-fun',{id:'gamingo-fun',name:'Gamingo Slots',summary:'Open Slots for free Play Money demos.',category:'Play Money'});
         return json(res,200,{plugins:[...plugins.values()]});
       }
+      const clubTiersMatch = p.match(/^\/api\/organizers\/(\d+)\/tiers$/);
+      if (clubTiersMatch) {
+        if (req.method !== 'GET') return json(res, 405, { error: 'Method not allowed.' });
+        return json(res, 200, { tiers: clubSubscriptions.listTiers(Number(clubTiersMatch[1])) });
+      }
       const match = p.match(/^\/api\/organizers\/(\d+)(?:\/(knock|leave|entry|vote))?$/);
       if (match && !match[2] && req.method === 'GET') {
         const viewer = userByToken(tokenFrom(req))?.id;
@@ -2254,6 +2282,7 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       if (p === '/api/organizers/me/profile') return json(res,200,organizerClubs.updateProfile({ownerId:actor.id,actorId:actor.id,name:body.name,description:body.description,entryFeeCents:body.entryFeeCents}));
       if (p === '/api/organizers/me/chip-unit') return json(res,200,organizerClubs.setChipUnit({ownerId:actor.id,actorId:actor.id,chipUnit:body.chipUnit,chipUnitNote:body.chipUnitNote}));
+      if (p === '/api/organizers/me/tiers') return json(res,200,{tier:clubSubscriptions.upsertTier({organizerId:actor.id,actorId:actor.id,...body})});
       const reply = p.match(/^\/api\/organizers\/me\/requests\/(\d+)\/respond$/);
       if (reply) return json(res,200,organizerClubs.respond({organizerId:actor.id,actorId:actor.id,userId:Number(reply[1]),decision:({approved:'approve',rejected:'reject'})[body.decision]}));
       if (match?.[2] === 'vote') return json(res,200,organizerClubs.vote({organizerId:Number(match[1]),userId:actor.id,stars:body.stars}));
@@ -2297,6 +2326,71 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/marketplace/ecosystem') {
       if (req.method !== 'GET') return json(res, 405, { error: 'Method not allowed.' });
       return json(res, 200, ecosystemSnapshot({ commerce: marketplaceCommerce }));
+    }
+    if (p === '/api/marketplace/checkout') {
+      if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed.' });
+      const actor = requireUser(req, res); if (!actor) return;
+      const body = await readBody(req);
+      const checkout = await marketplaceAutomation.createOrderCheckout({
+        buyerUserId: actor.id,
+        productId: body.productId,
+        idempotencyKey: body.idempotencyKey,
+        network: body.network,
+        token: body.token,
+      });
+      return json(res, 200, checkout);
+    }
+    if (p === '/api/webhooks/nervixpay/marketplace') {
+      if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed.' });
+      const rawBody = await readRawBody(req);
+      const timestamp = req.headers['x-nervixpay-timestamp'] || req.headers['x-webhook-timestamp'] || '';
+      const signature = req.headers['x-nervixpay-signature'] || req.headers['x-webhook-signature'] || '';
+      return json(res, 200, marketplaceAutomation.handleSignedWebhook({ rawBody, timestamp: String(timestamp), signature: String(signature) }));
+    }
+    if (p === '/api/plugins/slots') {
+      if (req.method !== 'GET') return json(res, 405, { error: 'Method not allowed.' });
+      return json(res, 200, { plugins: listSlotPlugins() });
+    }
+    const slotSpinMatch = p.match(/^\/api\/plugins\/slots\/([a-z0-9-]+)\/spin$/);
+    if (slotSpinMatch) {
+      if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed.' });
+      const actor = requireUser(req, res); if (!actor) return;
+      const manifest = getSlotPlugin(slotSpinMatch[1]);
+      if (!manifest) return json(res, 404, { error: 'Slot plugin not found.' });
+      const body = await readBody(req);
+      const bet = Math.round(Number(body.bet));
+      const fresh = db.prepare('SELECT balance FROM users WHERE id=?').get(actor.id);
+      if (!fresh || fresh.balance < bet) return json(res, 400, { error: 'Insufficient Play Money balance.' });
+      const outcome = spinSlotPlugin(manifest, { bet });
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const cur = db.prepare('SELECT balance FROM users WHERE id=?').get(actor.id);
+        if (!cur || cur.balance < outcome.bet) { db.exec('ROLLBACK'); return json(res, 400, { error: 'Insufficient Play Money balance.' }); }
+        const nextBalance = cur.balance + outcome.net;
+        db.prepare('UPDATE users SET balance=? WHERE id=?').run(nextBalance, actor.id);
+        db.exec('COMMIT');
+        return json(res, 200, { ...outcome, balance: nextBalance, play_money: true });
+      } catch (err) {
+        db.exec('ROLLBACK');
+        throw err;
+      }
+    }
+    if (p === '/api/world/status') {
+      if (req.method !== 'GET') return json(res, 405, { error: 'Method not allowed.' });
+      const actor = userByToken(tokenFrom(req));
+      return json(res, 200, worldBridge.status(actor?.id || null));
+    }
+    if (p === '/api/world/claim') {
+      if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed.' });
+      const actor = requireUser(req, res); if (!actor) return;
+      const body = await readBody(req);
+      return json(res, 200, worldBridge.createClaim({ userId: actor.id, kind: body.kind, sourceId: body.sourceId }));
+    }
+    const worldViewMatch = p.match(/^\/api\/world\/claim\/([a-f0-9-]{36})\/view$/);
+    if (worldViewMatch) {
+      if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed.' });
+      const actor = requireUser(req, res); if (!actor) return;
+      return json(res, 200, worldBridge.markViewed({ userId: actor.id, claimId: worldViewMatch[1] }));
     }
     if (await handleMarketplaceRoute(req, res, url)) return;
     if (p === '/healthz') {

@@ -9,6 +9,11 @@ export type OrganizerClub = {
 };
 export type ClubRequest = { userId: number; nick: string; avatar: string; country: string; status: string; message: string; createdAt: string; updatedAt: string };
 export type ClubOrder = { id: string; status: string; amountCents: number; expiresAt?: string; checkoutUrl: string | null };
+export type ClubSubscriptionTier = {
+  id: string; organizer_id: number; slug: string; name: string; description: string;
+  period: 'weekly' | 'monthly'; price_cents: number; included_club_chips: number;
+  includes_world_salon: boolean; active: boolean; disclaimer: string;
+};
 
 async function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   const token = getToken();
@@ -33,6 +38,9 @@ export const organizersApi = {
   profile: (id: number) => request<OrganizerClub>(`/api/organizers/${id}`),
   saveProfile: (body: { name: string; description: string; entryFeeCents: number }) => request<OrganizerClub>('/api/organizers/me/profile', 'POST', body),
   setChipUnit: (body: { chipUnit: string; chipUnitNote?: string }) => request<{ ownerId: number; chipUnit: string; chipUnitNote: string }>('/api/organizers/me/chip-unit', 'POST', body),
+  tiers: (id: number) => request<{ tiers: ClubSubscriptionTier[] }>(`/api/organizers/${id}/tiers`),
+  upsertTier: (body: { slug: string; name: string; description?: string; period: 'weekly' | 'monthly'; priceCents: number; includedClubChips?: number; includesWorldSalon?: boolean }) =>
+    request<{ tier: ClubSubscriptionTier }>('/api/organizers/me/tiers', 'POST', body),
   vote: (id: number, stars: number) => request<{stars:number}>(`/api/organizers/${id}/vote`, 'POST', {stars}),
   knock: (id: number, message: string) => request<{ status: string }>(`/api/organizers/${id}/knock`, 'POST', { message }),
   requests: () => request<{ requests: ClubRequest[] }>('/api/organizers/me/requests'),
