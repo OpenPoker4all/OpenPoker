@@ -28,7 +28,6 @@ export const SHOWCASE_RULES = Object.freeze({
   lateRegMinutes: 30,
   registerLeadMinutes: 30,
   gtd: 0, // no prize money: a demo must not be a free source of chips
-  maxRunningPerFormat: 2,
   coverageMaxAgeMinutes: 90, // an empty old row is history, not active coverage
 });
 
@@ -80,7 +79,7 @@ export function showcaseRow(fmt, phase, now, seq) {
  * What the keeper must do now.
  * - create: rows to insert; `startNow` rows are started with bots right away.
  * - start: registering showcase events whose start time has come.
- * - retire: the oldest running events beyond the per-format cap that no human plays or watches.
+ * - retire: always empty; active events finish through the normal game lifecycle.
  *
  * @param {Array<object>} rows every showcase tournament row that is not finished
  * @param {number} now
@@ -102,11 +101,7 @@ export function planShowcase(rows, now, { nextSeq, hasHumans = () => false, isAc
       if (phases.includes(phase)) continue;
       create.push({ row: showcaseRow(fmt, phase, now, nextSeq(fmt)), startNow: phase !== 'registering' });
     }
-    const running = mine
-      .filter((t, i) => phases[i] === 'running' && !hasHumans(t.id))
-      .sort((a, b) => Date.parse(a.start_at) - Date.parse(b.start_at));
-    const extra = phases.filter((p) => p === 'running').length - SHOWCASE_RULES.maxRunningPerFormat;
-    if (extra > 0) retire.push(...running.slice(0, extra).map((t) => t.id));
+
   }
   return { create, start, retire };
 }

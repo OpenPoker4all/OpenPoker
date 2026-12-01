@@ -89,11 +89,11 @@ test('an old empty running row remains history but cannot occupy live coverage f
   assert.ok(!plan.retire.includes(orphan.id), 'history row is neither deleted nor falsely completed');
 });
 
-test('running demo events beyond the cap are retired oldest first, never one with a human', () => {
+test('running events continue to their final hand even when more than two overlap', () => {
   const run = (seq, minsAgo) => ({ ...showcaseRow(nlh, 'running', NOW - minsAgo * MIN, seq), status: 'running' });
   const rows = [run(1, 90), run(2, 60), run(3, 30), run(4, 10)];
   const plan = planShowcase(rows, NOW, { nextSeq: counter(), hasHumans: (id) => id === rows[0].id });
-  assert.deepEqual(plan.retire, [rows[1].id, rows[2].id]);
+  assert.deepEqual(plan.retire, [], 'coverage must not manufacture completed results for active bot games');
 });
 
 test('ordinary tournaments are ignored', () => {

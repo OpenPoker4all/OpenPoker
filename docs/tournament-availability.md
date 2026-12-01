@@ -11,7 +11,9 @@ returning, including before the periodic scheduler's next tick. Old empty rows
 older than 90 minutes do not count as active coverage or appear as Live cards.
 They retain their actual status and detail records: no final result is invented.
 Closed in-memory rooms can be released, but completed tournament, entry, award
-and saved-hand records are no longer deleted after three hours.
+and saved-hand records are no longer deleted after three hours. Overlapping
+bot games are never force-completed to satisfy an active-game count limit;
+each keeps playing through its actual final hand.
 
 Verification includes arbitrary-tick half-hour alignment, replacement of old
 empty rows, immediate coverage with a deliberately delayed scheduler, renewed
