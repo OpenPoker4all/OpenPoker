@@ -53,6 +53,7 @@ import './phone-landscape.css';
 import './table-desktop.css';
 import './table-emerald-assets.css';
 import './account-premium.css';
+import './card-polish.css';
 
 // Remove credentials retained by older clients, even for already signed-in users.
 try { localStorage.removeItem('ggpoker.rememberPassword'); } catch { /* storage unavailable */ }
