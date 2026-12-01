@@ -46,6 +46,16 @@ services:
       - traefik.http.routers.dangro-http.entrypoints=web
       - traefik.http.routers.dangro-http.middlewares=dangro-redirect
       - traefik.http.middlewares.dangro-redirect.redirectscheme.scheme=https
+      # Redirect browser navigation while keeping API clients and health probes on their original host.
+      - traefik.http.routers.openplayers-legacy.rule=(Host(`dangg.live`) || Host(`www.dangg.live`) || Host(`www.openplayers.live`)) && Method(`GET`) && HeaderRegexp(`Accept`, `text/html`) && !PathPrefix(`/api`) && !PathPrefix(`/healthz`)
+      - traefik.http.routers.openplayers-legacy.priority=200
+      - traefik.http.routers.openplayers-legacy.entrypoints=websecure
+      - traefik.http.routers.openplayers-legacy.tls.certresolver=letsencrypt
+      - traefik.http.routers.openplayers-legacy.middlewares=openplayers-canonical
+      - traefik.http.routers.openplayers-legacy.service=dangro
+      - 'traefik.http.middlewares.openplayers-canonical.redirectregex.regex=^https://[^/]+/(.*)'
+      - 'traefik.http.middlewares.openplayers-canonical.redirectregex.replacement=https://openplayers.live/$${1}'
+      - traefik.http.middlewares.openplayers-canonical.redirectregex.permanent=true
       - traefik.http.services.dangro.loadbalancer.server.port=5198
     expose:
       - "5198"
