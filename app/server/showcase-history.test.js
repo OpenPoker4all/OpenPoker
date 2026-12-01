@@ -20,7 +20,14 @@ test('a lobby request supplies running coverage before a delayed scheduler tick'
   assert.equal(detail.data.lateReg.open,true);
   assert.ok(detail.data.players.length>0,'the event has real bot seats');
   const db=new DatabaseSync(srv.dataDir+'/ggpoker.db');
-  try{db.exec("UPDATE tournaments SET late_reg=0 WHERE id LIKE 'showcase-%' AND status='running'");}finally{db.close();}
+  try{
+   db.exec("UPDATE tournaments SET late_reg=0 WHERE id LIKE 'showcase-plo-%' AND status='running'");
+   const partial=await srv.get('/api/tournaments');
+   const plo=partial.data.tournaments.find(t=>t.id.startsWith('showcase-plo-')&&t.status==='running'&&t.late_reg>0);
+   assert.ok(plo,'repair one missing format even when other games still have late registration');
+   assert.equal((await srv.get('/api/tournaments/'+plo.id)).data.lateReg.open,true);
+   db.exec("UPDATE tournaments SET late_reg=0 WHERE id LIKE 'showcase-%' AND status='running'");
+  }finally{db.close();}
   const refreshed=await srv.get('/api/tournaments');
   assert.ok(refreshed.data.tournaments.some(t=>t.status==='running'&&t.late_reg>0),'replace closed late registration even when another event still runs');
  }finally{await srv.stop();}

@@ -2582,8 +2582,11 @@ const server = http.createServer(async (req, res) => {
         OR EXISTS (SELECT 1 FROM organizer_chip_tickets k WHERE k.tournament_id=tournaments.id AND k.holder_id=? AND k.state IN ('redeemed','consumed'))) ORDER BY start_at`).all(uid, uid, uid, uid);
       let rows=readRows();
       const covered=rows.filter(t=>isShowcaseId(t.id)&&t.status==='running'&&showcaseCoversActivePhase(t,Date.now()));
-      const lateOpen=covered.some(t=>Date.parse(t.start_at)+t.late_reg*60_000>Date.now());
-      if(SHOWCASE_ENABLED&&(!covered.length||!lateOpen)){
+      const needsCoverage=SHOWCASE_FORMATS.some(fmt=>{
+        const live=covered.filter(t=>t.id.startsWith(`showcase-${fmt.key}-`));
+        return !live.length||!live.some(t=>Date.parse(t.start_at)+t.late_reg*60_000>Date.now());
+      });
+      if(SHOWCASE_ENABLED&&needsCoverage){
         keepShowcaseTournaments();
         rows=readRows();
       }
