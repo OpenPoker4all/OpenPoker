@@ -24,10 +24,10 @@ export function amountLabel(
 }
 
 /** Units the bet input works in: whole BB in BB mode, dollars for cash, raw chips in tournaments. */
-export function betInputUnit(opts: { mode: AmountMode; bb: number; tournament: boolean }): { divisor: number; suffix: string } {
+export function betInputUnit(opts: { mode: AmountMode; bb: number; tournament: boolean; chipUnit?: 1 | 100 }): { divisor: number; suffix: string } {
   if (opts.tournament) return { divisor: 1, suffix: '' };
   if (opts.mode === 'bb' && opts.bb > 0) return { divisor: opts.bb, suffix: 'BB' };
-  return { divisor: 100, suffix: '' };
+  return { divisor: opts.chipUnit || 100, suffix: '' };
 }
 
 const INPUT_DECIMALS = 100;
