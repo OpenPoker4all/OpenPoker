@@ -19,7 +19,7 @@ export const TAB_GAMES: Readonly<Record<string, readonly string[]>> = {
  */
 export const UNAVAILABLE_TABS: Readonly<Record<string, { readonly title: string; readonly detail: string }>> = {
   battle: {
-    title: 'Battle Royale is not available in DanGG yet',
+    title: 'Battle Royale is not available in OpenPlayers yet',
     detail: 'Native rules and payout format have not been captured; no format is invented here.',
   },
 };
@@ -80,7 +80,7 @@ const HOLDEM_COLUMNS: readonly ColumnId[] = ['promotion', 'tableSize', 'stakes',
 
 /**
  * Native column sets. Hold'em and Rush are observed (N1, N3). PLO adds the Games chip the
- * PLO capture shows (N4) ahead of Table Size. AoF is unobserved: DanGG uses the Rush pool
+ * PLO capture shows (N4) ahead of Table Size. AoF is unobserved: OpenPlayers uses the Rush pool
  * set without Pros and Hands/hr, which AoF has no data for.
  */
 export const TAB_COLUMNS: Readonly<Record<string, readonly ColumnId[]>> = {
@@ -101,7 +101,7 @@ export function tableSizeChip(seats: number): TableSizeChip {
   return { label: `${seats}-Max`, tone: seats > 6 ? '9max' : '6max' };
 }
 
-/** DanGG has no per-table promotions yet; the Promotion pill shows the stake tier (or Featured). */
+/** OpenPlayers has no per-table promotions yet; the Promotion pill shows the stake tier (or Featured). */
 export function promotionOf(table: Pick<LobbyTable, 'featured' | 'category'>): string {
   return table.featured ? 'Featured' : table.category;
 }

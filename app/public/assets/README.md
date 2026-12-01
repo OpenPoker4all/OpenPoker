@@ -1,6 +1,6 @@
 # Client assets
 
-This folder contains committed DanGG assets. The generators in `tools/original-assets/`
+This folder contains committed OpenPlayers assets. The generators in `tools/original-assets/`
 draw or synthesize the categories below using committed inputs. Supplied artwork is
 also present; this inventory is not an independent proof of provenance for every file.
 See [`docs/LICENSING.md`](../../../docs/LICENSING.md) for scope and retained notices.

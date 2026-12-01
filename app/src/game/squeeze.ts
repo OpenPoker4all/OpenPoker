@@ -1,4 +1,4 @@
-// Render the original DanGG card art with a gesture-driven corner peel.
+// Render the original OpenPlayers card art with a gesture-driven corner peel.
 
 export type SqueezeTransform = { visible: boolean; x: number; y: number; scaleX: number; scaleY?: number; skewX: number; skewY: number };
 export type SqueezeSlot = {

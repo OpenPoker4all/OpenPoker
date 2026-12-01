@@ -260,7 +260,7 @@ const DISCONNECT_GRACE_MS = Number(process.env.GGPOKER_DISCONNECT_GRACE_MS || 60
 // Always-on bot demo tournaments (see showcase-tournaments.js); production turns them on.
 const SHOWCASE_ENABLED = process.env.GGPOKER_SHOWCASE_TOURNAMENTS === '1';
 const TOURNAMENT_SCHEDULER_MS = Math.max(50, Number(process.env.GGPOKER_TOURNEY_SCHEDULER_MS || 15_000));
-// Seat-offer hold for wait-listed players (DanGG design: 30 s). Tests shorten it.
+// Seat-offer hold for wait-listed players (OpenPlayers design: 30 s). Tests shorten it.
 const WAITLIST_HOLD_MS = Number(process.env.GGPOKER_WAITLIST_HOLD_MS || waitlist.HOLD_MS);
 const WAITLIST_SWEEP_MS = 1000;
 const HAND_HISTORY_LIMIT = 60;
@@ -276,7 +276,7 @@ const loginLimiter = createRateLimiter({ limit: 10, windowMs: 10 * 60_000 });
 const registerLimiter = createRateLimiter({ limit: positiveIntEnv('GGPOKER_REGISTER_LIMIT_PER_HOUR', 5), windowMs: 60 * 60_000 });
 const loginIpLimiter = createRateLimiter({ limit: positiveIntEnv('GGPOKER_LOGIN_IP_LIMIT', 30), windowMs: 15 * 60_000 });
 const chatLimiter = createRateLimiter({ limit: 6, windowMs: 5_000 });
-// Wait-list joins and leaves per player (DanGG choice: generous for clicks, blocks scripted spam).
+// Wait-list joins and leaves per player (OpenPlayers choice: generous for clicks, blocks scripted spam).
 const waitlistLimiter = createRateLimiter({ limit: 10, windowMs: 10_000 });
 
 /* ------------------------------------------------------------------ */
@@ -894,7 +894,7 @@ const RUSH_POOL = createRushPool({
 
 const CUSTOM_CFG = new Map(); // tournament tables not stored in the cash-game table list
 
-// C4 dealer log (DanGG extra). Only tables someone is watching get lines, so
+// C4 dealer log (OpenPlayers extra). Only tables someone is watching get lines, so
 // unattended bot tables do not grow chat_messages on every hand.
 function postDealerLine(tableId, text, key) {
   if (!LIVE_TABLES.get(tableId)?.clients?.size) return;
@@ -960,7 +960,7 @@ function getLiveTable(id) {
     },
     onEvent: (t, evt) => {
       broadcastTable(t, evt);
-      // C4 dealer log (DanGG extra): one line per hand start.
+      // C4 dealer log (OpenPlayers extra): one line per hand start.
       if (evt.type === 'hand_start') {
         postDealerLine(t.cfg.id, dealerStartText(evt.handNo), `start:${t.handId || evt.handNo}`);
       }
@@ -2458,7 +2458,7 @@ const server = http.createServer(async (req, res) => {
           const demo = db.prepare('SELECT password FROM users WHERE login = ?').get('DansiDanutz');
           return demoAvailable(demo?.password);
         })(),
-        settings: { site_name: getSetting('site_name', 'DanGG'), maintenance: getSetting('maintenance', false) },
+        settings: { site_name: getSetting('site_name', 'OpenPlayers'), maintenance: getSetting('maintenance', false) },
       });
     }
 
@@ -3512,7 +3512,7 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { ok: true });
     }
 
-    // ---------- DanGG rewards ----------
+    // ---------- OpenPlayers rewards ----------
     if (p === '/api/ocean' && req.method === 'GET') {
       const u = requireUser(req, res); if (!u) return;
       const lvl = oceanTierFor(u.ocean_points);

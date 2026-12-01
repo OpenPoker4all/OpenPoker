@@ -1,4 +1,4 @@
-// Generates the original DanGG card-squeeze set: 61 frames per format, inner face sheets,
+// Generates the original OpenPlayers card-squeeze set: 61 frames per format, inner face sheets,
 // felt, Open buttons and the four JSON manifests read by app/src/game/squeeze.ts.
 // Usage (repo root): node tools/original-assets/squeeze.mjs
 //

@@ -37,7 +37,7 @@ Never remove or replace the lock file: the kernel releases the lock on exit.
 
 ### First upgrade from the old watchdog
 
-Run the block below in **Bash on the operator Mac**, from the reviewed DanGG checkout
+Run the block below in **Bash on the operator Mac**, from the reviewed OpenPlayers checkout
 you will use for rollout. Use the same Dexter deploy account that owns the watchdog
 cron entry. Schedule a quiet window: no deploys, manual watchdog runs, or crontab
 edits until the upgrade finishes. This procedure installs the watchdog only; it

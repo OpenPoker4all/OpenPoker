@@ -84,7 +84,7 @@ test('all 20 preset avatars are valid original JPEGs distinct from legacy crops'
   }
 });
 
-test('the 12 DanGG Stars avatars are WebP files with a provenance record', () => {
+test('the 12 OpenPlayers Stars avatars are WebP files with a provenance record', () => {
   assert.equal(fs.existsSync(path.join(REPO_ROOT, 'docs', 'original-avatars.md')), true, 'missing docs/original-avatars.md');
   for (let i = 1; i <= 12; i += 1) {
     const file = path.join(APP_DIR, 'public', 'assets', 'avatars', `dg-${String(i).padStart(2, '0')}.webp`);

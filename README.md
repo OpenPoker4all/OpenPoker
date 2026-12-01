@@ -1,6 +1,6 @@
 # OpenPoker & OpenPlayers.live
 
-**Open-source poker, slots, and club software (`AGPL-3.0-only`) with 100% free Play Money, Founding Marketplace Plugins (`DansiDanutz`, `NervixPay`, `Nervix World`), and isolated Organizer Cash Chips — official hosted platform at [OpenPlayers.live](https://openplayers.live) (rebranded from DanGG.live).**
+**Open-source poker, slots, and club software (`AGPL-3.0-only`) with 100% free Play Money, Founding Marketplace Plugins (`DansiDanutz`, `NervixPay`, `Nervix World`), and isolated Organizer Cash Chips — official hosted platform at [OpenPlayers.live](https://dangg.live) (rebranded from DanGG.live).**
 
 - **Anyone can clone `OpenPoker`** and test every poker format, slot game, casino engine, and newly merged plugin in **Play Money mode** with zero real money.
 - **Creators** build plugins, slots, themes, and integrations, test them in Play Money, get merged to `OpenPoker:main`, and earn **directly via NervixPay** (minus 20% platform royalty deducted from prepaid Creator Credits, with automatic pause/resume on low credits).
@@ -56,7 +56,7 @@ publisher approval and commercial setup. See [how development and approval work]
 
 ## Live service
 
-This section documents the existing DanGG.live deployment of OpenPoker. Its domain,
+This section documents the existing OpenPlayers.live deployment of OpenPoker. Its domain,
 branding, desktop app name and operational identifiers belong to that implementation.
 
 | | |
@@ -74,7 +74,7 @@ Operational detail lives in [`deploy/README.md`](deploy/README.md),
 [`deploy/ALWAYS-ON.md`](deploy/ALWAYS-ON.md), [`deploy/DNS.md`](deploy/DNS.md) and
 [`deploy/MONITORING.md`](deploy/MONITORING.md).
 
-The public repository ships source, committed DanGG assets and generation tools.
+The public repository ships source, committed OpenPlayers assets and generation tools.
 `tools/setup_assets.sh` regenerates supported asset categories; supplied artwork and
 voice takes are committed inputs. Proprietary client extraction is not required.
 
@@ -117,12 +117,12 @@ pnpm smoke          # read-only smoke test against a running server
 ### Desktop app (Electron)
 
 ```bash
-./package_app.sh    # quit the desktop app first; build, package, sign and relaunch ~/Applications/DanGG.app
+./package_app.sh    # quit the desktop app first; build, package, sign and relaunch ~/Applications/OpenPlayers.app
 ```
 
 The app starts its own local server on `127.0.0.1:5198` and opens a frameless,
 resizable window (default 1200×961, minimum 360×640) with the same client. It is
-signed with the DanGG Developer ID. Packaging stops if signing or verification fails. For local development without the signing identity, run `./package_app.sh --local-adhoc`; do not distribute that build.
+signed with the OpenPlayers Developer ID. Packaging stops if signing or verification fails. For local development without the signing identity, run `./package_app.sh --local-adhoc`; do not distribute that build.
 
 `GGPOKER_SERVER_URL=https://dangg.live` makes the desktop shell load the live server
 instead of starting a local one; admin access stays on the private tunnel.
@@ -319,7 +319,7 @@ Other players ────────────┘                           
   cash value.
 - **Desktop** — `app/electron/main.cjs` supervises the local server, enforces a single
   instance and applies a strict CSP; `preload.cjs` bridges window controls. The packaged
-  app is `~/Applications/DanGG.app`.
+  app is `~/Applications/OpenPlayers.app`.
 - **Phone** — a PWA shell (manifest + service worker + safe-area handling) that installs
   from the same client. Navigation is network-first, hashed assets cache-first, API and
   WebSocket traffic never cached.
@@ -472,7 +472,7 @@ The installed client is an **Adobe AIR/Flash application**:
 
 The evidence trail, file inventory and commands are in
 [`research/REVERSE_ENGINEERING.md`](research/REVERSE_ENGINEERING.md). Generate current
-DanGG assets with `bash tools/setup_assets.sh`; this does not extract the old client.
+OpenPlayers assets with `bash tools/setup_assets.sh`; this does not extract the old client.
 
 ---
 
@@ -502,7 +502,7 @@ DanGG assets with `bash tools/setup_assets.sh`; this does not extract the old cl
 
 ## Scope and limitations
 
-- Independent play-money implementation with DanGG assets; historical client research
+- Independent play-money implementation with OpenPlayers assets; historical client research
   informed interaction design. Server-driven content (player
   counts, promotion copy, schedules) is seeded and editable in the admin console.
 - Bots are intentionally imperfect and play for play chips only.

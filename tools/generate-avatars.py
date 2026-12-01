@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate 20 original 256x256 JPEG preset avatars for OpenPoker / DanGG.
+"""Generate 20 original 256x256 JPEG preset avatars for OpenPoker / OpenPlayers.
 
 100% procedural original artwork (zero third-party sprites or reference crops).
 Categories match app/src/components/mypage/ProfilePane.tsx:

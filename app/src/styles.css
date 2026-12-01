@@ -786,7 +786,7 @@ body.electron .app-window { transform: none !important; border-radius: 11px; }
 .seat-pick { width: 42px; height: 34px; border-radius: 4px; background: #1d1d1d; border: 1px solid #383838; color: #bbb; font-size: 12px; }
 .seat-pick.on { background: linear-gradient(#c92433, #94121d); border-color: #e04b57; color: #fff; }
 
-/* DanGG rewards */
+/* OpenPlayers rewards */
 .ocean-hero { position: relative; height: 190px; border-radius: 9px; overflow: hidden; border: 1px solid #2a4a5a; }
 .ocean-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .85; }
 .ocean-hero-overlay { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(4,14,22,.92), rgba(4,14,22,.35)); }
@@ -1190,7 +1190,7 @@ body.electron .app-window { transform: none !important; border-radius: 11px; }
 }
 
 /* Welcome / login — uses the lounge welcome art, card and chrome from the
-   approved DanGG Poker Lounge concept. */
+   approved OpenPlayers Poker Lounge concept. */
 .login2 { flex: 1 1 auto; min-height: 0; position: relative; display: flex; overflow: hidden; background: radial-gradient(1200px 800px at 72% 18%, #1b1416 0%, #0f0b0c 55%, #070606 100%); }
 .login2-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .login2-hero { position: relative; flex: 1 1 56%; min-width: 0; }

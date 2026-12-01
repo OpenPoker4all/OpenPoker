@@ -37,7 +37,7 @@ export function NervixPayConnection() {
     <p>Create your own NervixPay account, complete its setup, then link it here. Every registered player can connect; an organizer subscription is not required.</p>
     <p>Free Play Money needs no payment account. Connecting NervixPay does not deposit money, add chips, buy membership or send a withdrawal.</p>
     <div className="ow-actions"><a className="mp-button mp-button-secondary" href="https://nervixpay.live/dashboard" target="_blank" rel="noopener noreferrer">Create or manage NervixPay account</a></div>
-    {!registered ? <><p>Sign in to a permanent DanGG account to save your connection.</p><button className="mp-button mp-button-primary" onClick={() => navigate('/login')}>Sign in to connect</button></> : <>
+    {!registered ? <><p>Sign in to a permanent OpenPlayers account to save your connection.</p><button className="mp-button mp-button-primary" onClick={() => navigate('/login')}>Sign in to connect</button></> : <>
       {error && <p role="alert">{error}</p>}
       {data && <p role="status"><strong>{labels[data.status]}</strong>{data.mode && ` · ${data.mode === 'live' ? 'Live' : 'Test'}`}</p>}
       {data?.merchantId && <p className="nervixpay-account-id">Merchant: {data.merchantId}</p>}

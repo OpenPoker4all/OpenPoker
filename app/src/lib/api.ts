@@ -479,7 +479,7 @@ export const GAME_LABEL: Record<string, string> = {
   flipandgo: 'Quick Flip',
 };
 
-/** GET /api/tournaments/:id — the row plus its payout table (DanGG rule). */
+/** GET /api/tournaments/:id — the row plus its payout table (OpenPlayers rule). */
 export interface TournamentDetail {
   envelopesRemaining?: number;
   highestRemaining?: number;

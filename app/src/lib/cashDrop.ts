@@ -1,7 +1,7 @@
 // Fast Fold Drop display + admin-form helpers (P0 slice R4). The rule itself lives in
 // server/rush-pool.js; this mirrors its keys, defaults and limits for the client.
 
-export const CASHDROP_RULE_LABEL = 'DanGG rule';
+export const CASHDROP_RULE_LABEL = 'OpenPlayers rule';
 export const CASHDROP_RATE_KEY = 'rush_cashdrop_rate';
 export const CASHDROP_AMOUNT_BB_KEY = 'rush_cashdrop_amount_bb';
 export const CASHDROP_KEYS: readonly string[] = [CASHDROP_RATE_KEY, CASHDROP_AMOUNT_BB_KEY];

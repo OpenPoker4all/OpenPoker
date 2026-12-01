@@ -134,7 +134,7 @@ test('buying trophies spends only profit, keeps 10,000 and puts the player on th
   } finally { await srv.stop(); }
 });
 
-test('DanGG Rewards opens the Trophy Store where the GEM Store was, and the leaderboard starts on trophies', async () => {
+test('OpenPlayers Rewards opens the Trophy Store where the GEM Store was, and the leaderboard starts on trophies', async () => {
   const fs = await import('node:fs');
   const root = path.resolve(import.meta.dirname, '..');
   const rewards = fs.readFileSync(path.join(root, 'src/pages/Rewards.tsx'), 'utf8');

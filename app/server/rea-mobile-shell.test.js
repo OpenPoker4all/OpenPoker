@@ -5,7 +5,7 @@ import path from 'node:path';
 
 const read = (file) => fs.readFileSync(path.resolve(import.meta.dirname, '..', file), 'utf8');
 
-test('phone navigation includes the organizer directory and keeps the DanGG Home control', () => {
+test('phone navigation includes the organizer directory and keeps the OpenPlayers Home control', () => {
   const nav = read('src/lib/phoneNav.ts');
   const labels = [...nav.matchAll(/label: '([^']+)'/g)].map((match) => match[1]);
   assert.deepEqual(labels, ['Poker', 'Tournaments', 'Home', 'Casino', 'Organizers']);

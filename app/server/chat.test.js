@@ -159,7 +159,7 @@ test('service maps reactions and legacy emotes, rejecting non-integer IDs', () =
   assert.equal(other.sent.at(-1).event.label, 'Laughing');
 });
 
-// ---- C4 dealer log (DanGG extra) ----
+// ---- C4 dealer log (OpenPlayers extra) ----
 
 test('dealer text formats hand start and sums split winners per player', () => {
   assert.equal(dealerStartText(42), 'Hand #42 started');

@@ -4,9 +4,9 @@ import { compareScores } from './poker.js';
 // recipients EBadBeatJackpotType Winner / Opponent / TableShare, shown as
 // "Bad Beat Winner", "Bad Beat Opponent", "Rest of Players"). The trigger hand,
 // the split and the accrual are server data the client never holds, so the
-// values below are DanGG rules.
+// values below are OpenPlayers rules.
 
-/** Pool before any accrual (the counter DanGG has always shown). */
+/** Pool before any accrual (the counter OpenPlayers has always shown). */
 export const JACKPOT_SEED = 199026635;
 /** Lowest losing hand that triggers: Hold'em quad 8s, Omaha a straight flush. */
 export const BBJ_TRIGGER = { holdem: [7, 8], omaha: [8, 5] };

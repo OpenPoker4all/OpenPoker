@@ -3,7 +3,7 @@
  *
  * State in → new state out. No I/O, no globals, no clocks: callers pass `now`.
  *
- * DanGG design decisions (not native GGPoker rules — see docs/designs/p0-design-plan.md):
+ * OpenPlayers design decisions (not native GGPoker rules — see docs/designs/p0-design-plan.md):
  *   - FIFO order;
  *   - 30 s seat hold;
  *   - at most 10 players per table queue and 25 per group queue;

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Provision the isolated DanGG.ro production droplet once doctl is authenticated.
+# Provision the isolated OpenPlayers.ro production droplet once doctl is authenticated.
 # Usage:
 #   DO_SSH_KEY=<fingerprint> ./deploy/provision-digitalocean.sh [size]
 # Default size: s-8vcpu-16gb (8 vCPU / 16 GB) in fra1.

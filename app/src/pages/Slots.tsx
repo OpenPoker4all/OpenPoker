@@ -190,7 +190,7 @@ export function Slots() {
         <AgeNotice />
         {user && <GamingoFreePlay key={user.id} />}
         {user && <p className="page-sub">Cash Chips play is unavailable. <a href="#/cashier?tab=clubs">View club balances</a></p>}
-        <h2>DanGG Originals</h2>
+        <h2>OpenPlayers Originals</h2>
         <p className="page-sub">{games.length ? `${games.length} games · Play Money` : 'Play Money'}</p>
         <nav className="slots-chips" aria-label="Slot categories">
           {SLOT_CATEGORIES.map((c) => (
@@ -226,7 +226,7 @@ export function Slots() {
         <WinnersTicker winners={winners} labelFor={(w) => gameNameFromMemo(w.memo, games)} />
 
         <div className="slots-grid-head">
-          <h2>DanGG Originals</h2>
+          <h2>OpenPlayers Originals</h2>
           <span>{shown.length} game{shown.length === 1 ? '' : 's'}</span>
         </div>
 

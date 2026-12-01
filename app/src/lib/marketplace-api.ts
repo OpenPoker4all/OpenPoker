@@ -226,7 +226,7 @@ export const MARKETPLACE_CATEGORY_LABELS: Record<MarketplaceCategory, string> = 
 };
 
 export const MARKETPLACE_DELIVERY_LABELS: Record<MarketplaceDelivery, string> = {
-  hosted_service: 'DanGG service', open_source_extension: 'Open-source extension', commercial_module: 'Commercial module',
+  hosted_service: 'OpenPlayers service', open_source_extension: 'Open-source extension', commercial_module: 'Commercial module',
 };
 
 export function marketplacePrice(product: Pick<MarketplaceProduct, 'pricing' | 'price_cents' | 'currency'>): string {

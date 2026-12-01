@@ -88,7 +88,7 @@ export function createOrganizerFundingProviders({ connections = process.env.ORGA
         }
         const existing = (await request('/payment-links', undefined, connection)).items?.find(valid);
         const link = existing || (await request('/payment-links', {
-          linkType:'embed', itemName, displayTitle:settlement ? `DanGG · ${row.amount.toLocaleString('en-US')} Cash Chips · Session settlement` : `DanGG · ${row.amount.toLocaleString('en-US')} Cash Chips`,
+          linkType:'embed', itemName, displayTitle:settlement ? `OpenPlayers · ${row.amount.toLocaleString('en-US')} Cash Chips · Session settlement` : `OpenPlayers · ${row.amount.toLocaleString('en-US')} Cash Chips`,
           description:settlement ? 'Settlement for used or lost organizer Cash Chips. This payment does not grant additional chips and is not service credits or club entry. Network fees are separate.' : 'Organizer Cash Chips for this funding request only; not service credits or club entry. Network fees are separate.',
           prices:[
             { network:'bnb', currencyToken:'USDC', amount:price(row.feeCents), pricingMode:'fixed' },

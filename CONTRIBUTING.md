@@ -1,6 +1,6 @@
 # Contributing to OpenPoker
 
-Contributions here target the shared OpenPoker software. DanGG.live is the first
+Contributions here target the shared OpenPoker software. OpenPlayers.live is the first
 official implementation; preserve the distinction between the upstream project and
 an operator's service branding and deployment configuration.
 
@@ -17,7 +17,7 @@ commercial setup; approval alone does not activate automatic royalties.
 
 OpenPoker maintainers approve public PRs. Independent operators choose when to
 update their installations. See the [development and approval workflow](docs/DEVELOPMENT-WORKFLOW.md)
-for DanGG integration, public promotion, attribution and earning terms.
+for OpenPlayers integration, public promotion, attribution and earning terms.
 
 ## Setup and verification
 

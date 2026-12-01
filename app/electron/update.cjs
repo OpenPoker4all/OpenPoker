@@ -1,4 +1,4 @@
-// Desktop update helpers: the built-in copy of DanGG compares its build with dangg.live, and
+// Desktop update helpers: the built-in copy of OpenPlayers compares its build with dangg.live, and
 // once the player chooses to update, the app loads dangg.live from then on.
 const fs = require('node:fs');
 const path = require('node:path');

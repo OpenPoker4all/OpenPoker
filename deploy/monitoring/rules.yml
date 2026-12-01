@@ -1,7 +1,7 @@
 groups:
   - name: dangro
     rules:
-      - alert: DanGGProbeFailing
+      - alert: OpenPlayersProbeFailing
         expr: probe_success{instance="https://dangg.live/healthz"} == 0
         for: 2m
         labels:
@@ -11,7 +11,7 @@ groups:
           summary: "dangg.live/healthz is failing"
           description: "Blackbox probe has failed for 2 minutes; the game container or edge is down."
 
-      - alert: DanGGTlsExpiringSoon
+      - alert: OpenPlayersTlsExpiringSoon
         expr: (probe_ssl_earliest_cert_expiry{instance="https://dangg.live"} - time()) < 14 * 24 * 3600
         for: 10m
         labels:

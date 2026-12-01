@@ -1,4 +1,4 @@
-/* DanGG design v2 — noir emerald, brass light, restrained motion. */
+/* OpenPlayers design v2 — noir emerald, brass light, restrained motion. */
 
 :root {
   --bg: #070a09;
@@ -687,7 +687,7 @@ body { background: #050706; }
 /* Home is a feed: the table preview and join panel belong to the game tabs. */
 .lobby-content.is-home .lobby-side { display: none; }
 
-/* ---------- DanGG.TV row ---------- */
+/* ---------- OpenPlayers.TV row ---------- */
 .home-tv { padding: 16px 2px 2px; }
 .home-tv-row {
   display: grid; grid-auto-flow: column; grid-auto-columns: minmax(214px, 1fr);
@@ -750,7 +750,7 @@ body { background: #050706; }
 .cashier-btn { font-size: 12px; }
 .rail-wallet .currency-row { font-size: 11px; }
 
-/* DanGG.TV cards follow the reference thumbnail-then-caption shape. */
+/* OpenPlayers.TV cards follow the reference thumbnail-then-caption shape. */
 .tv-card { display: flex; flex-direction: column; min-height: 0; background: #0d0d0f; }
 .tv-card img { position: relative; inset: auto; width: 100%; height: 118px; opacity: 1; object-fit: cover; }
 .tv-card::after { display: none; }

@@ -153,7 +153,7 @@ export function PokerCraft() {
 
           <footer className="pc-foot">
             <span>Times shown in local time.</span>
-            <span>© 2026 DanGG Hand History</span>
+            <span>© 2026 OpenPlayers Hand History</span>
           </footer>
         </section>
       </div>

@@ -20,27 +20,27 @@ const timestamp = () => new Date().toISOString();
 
 const LEGACY_SETTINGS = {
   title: 'Mai mult pentru comunitatea ta.',
-  subtitle: 'Descoperă serviciile DanGG pentru organizatori și direcțiile în care construim marketplace-ul. Comunitatea open-source rămâne instalabilă independent.',
-  contact_note: 'Trimite o cerere de interes. Echipa DanGG îți răspunde înainte de orice activare. Cererile nu inițiază plăți și nu cumpără jetoane de joc.',
+  subtitle: 'Descoperă serviciile OpenPlayers pentru organizatori și direcțiile în care construim marketplace-ul. Comunitatea open-source rămâne instalabilă independent.',
+  contact_note: 'Trimite o cerere de interes. Echipa OpenPlayers îți răspunde înainte de orice activare. Cererile nu inițiază plăți și nu cumpără jetoane de joc.',
 };
 const DEFAULT_SETTINGS = {
   title: 'More for your community.',
-  subtitle: 'Discover DanGG services for organizers and the directions in which we are building the marketplace. The open-source Community edition remains independently installable.',
-  contact_note: 'Send an expression of interest. The DanGG team will respond before any activation. Requests do not initiate payments or purchase game chips.',
+  subtitle: 'Discover OpenPlayers services for organizers and the directions in which we are building the marketplace. The open-source Community edition remains independently installable.',
+  contact_note: 'Send an expression of interest. The OpenPlayers team will respond before any activation. Requests do not initiate payments or purchase game chips.',
   requests_enabled: true,
 };
 
 const LEGACY_SEEDS = [
   { id: 'club-hosting', slug: 'club-hosting', name: 'Găzduire pentru club', summary: 'Un spațiu administrat pentru comunitatea ta de poker social.', category: 'hosting', delivery: 'hosted_service', featured: true,
-    description: 'Serviciu în pregătire pentru organizatorii care vor să își găzduiască activitatea în rețeaua oficială DanGG. Capacitatea, suportul și condițiile de operare se stabilesc individual. Cererea exprimă interesul și nu activează automat un serviciu.',
+    description: 'Serviciu în pregătire pentru organizatorii care vor să își găzduiască activitatea în rețeaua oficială OpenPlayers. Capacitatea, suportul și condițiile de operare se stabilesc individual. Cererea exprimă interesul și nu activează automat un serviciu.',
     features: ['Configurare asistată', 'Capacitate de găzduire convenită', 'Suport pentru organizator'] },
   { id: 'organizer-tools', slug: 'organizer-tools', name: 'Instrumente pentru organizatori', summary: 'Planificare și rapoarte pentru comunități care cresc.', category: 'tools', delivery: 'hosted_service', featured: true,
     description: 'Pachet planificat de instrumente pentru gestionarea evenimentelor și urmărirea activității unui club. Funcțiile și disponibilitatea vor fi confirmate înainte de activare. Nu include premii în bani sau jetoane cumpărabile.',
-    features: ['Planificarea evenimentelor', 'Rapoarte pentru club', 'Configurare împreună cu echipa DanGG'] },
-  { id: 'club-branding', slug: 'club-branding', name: 'Personalizare pentru club', summary: 'Identitatea comunității tale, într-o experiență DanGG coerentă.', category: 'customization', delivery: 'hosted_service', featured: false,
+    features: ['Planificarea evenimentelor', 'Rapoarte pentru club', 'Configurare împreună cu echipa OpenPlayers'] },
+  { id: 'club-branding', slug: 'club-branding', name: 'Personalizare pentru club', summary: 'Identitatea comunității tale, într-o experiență OpenPlayers coerentă.', category: 'customization', delivery: 'hosted_service', featured: false,
     description: 'Serviciu planificat pentru personalizarea identității unui club și asistență la configurare. Domeniul, elementele vizuale și lucrările necesare se stabilesc în ofertă. Disponibilitatea se confirmă individual.',
     features: ['Identitate vizuală pentru club', 'Asistență pentru domeniu propriu', 'Configurare și integrare asistate'] },
-  { id: 'community-extensions', slug: 'community-extensions', name: 'Extensii comunitare', summary: 'Un loc pentru idei, extensii și contribuții compatibile cu DanGG.', category: 'extensions', delivery: 'open_source_extension', featured: false,
+  { id: 'community-extensions', slug: 'community-extensions', name: 'Extensii comunitare', summary: 'Un loc pentru idei, extensii și contribuții compatibile cu OpenPlayers.', category: 'extensions', delivery: 'open_source_extension', featured: false,
     description: 'Catalog în pregătire pentru extensii ale comunității. Licența și compatibilitatea fiecărei extensii vor fi precizate înainte de distribuție. Oferta se referă la evaluare, integrare sau suport; drepturile asupra codului rămân cele acordate de licența sa.',
     features: ['Propuneri de extensii', 'Evaluarea compatibilității', 'Integrare și suport la cerere'] },
 ];
@@ -52,15 +52,15 @@ const SEEDS = [
     description: 'Choose an organizer club and its published entry terms. Organizers may offer free entry or set a fee from $0 to $1,000; the default is $1. Paid access activates only after server-side payment verification. For each verified $1 entry, the organizer receives 64 cents of nontransferable organizer hosting fee credit. The creator allocation is 20 cents gross; after the 20% platform commission on that allocation, the creator receives 16 cents net. The platform receives 20 cents in royalties (16 cents from the organizer share and 4 cents from the creator share) before payment-provider fees. Organizers do not receive USD withdrawals.',
     features: ['Free Knock Knock option or organizer-set fee', 'Access only after server-side payment verification', '64 cents of nontransferable organizer hosting fee credit per verified $1 entry'] },
   { id: 'club-hosting', slug: 'club-hosting', name: 'Club hosting', summary: 'A managed space for your social poker community.', category: 'hosting', delivery: 'hosted_service', featured: true,
-    description: 'A service in preparation for organizers who want to host their activity on the official DanGG network. Capacity, support, and operating terms are agreed individually. A request expresses interest and does not automatically activate a service.',
+    description: 'A service in preparation for organizers who want to host their activity on the official OpenPlayers network. Capacity, support, and operating terms are agreed individually. A request expresses interest and does not automatically activate a service.',
     features: ['Assisted configuration', 'Agreed hosting capacity', 'Organizer support'] },
   { id: 'organizer-tools', slug: 'organizer-tools', name: 'Organizer tools', summary: 'Planning and reporting for growing communities.', category: 'tools', delivery: 'hosted_service', featured: true,
     description: 'A planned toolkit for managing events and tracking club activity. Features and availability will be confirmed before activation. It does not include cash prizes or purchasable game chips.',
-    features: ['Event planning', 'Club reports', 'Configuration with the DanGG team'] },
-  { id: 'club-branding', slug: 'club-branding', name: 'Club customization', summary: 'Your community identity in a consistent DanGG experience.', category: 'customization', delivery: 'hosted_service', featured: false,
+    features: ['Event planning', 'Club reports', 'Configuration with the OpenPlayers team'] },
+  { id: 'club-branding', slug: 'club-branding', name: 'Club customization', summary: 'Your community identity in a consistent OpenPlayers experience.', category: 'customization', delivery: 'hosted_service', featured: false,
     description: 'A planned service for customizing a club identity and assisting with configuration. The domain, visual elements, and required work are agreed in the offer. Availability is confirmed individually.',
     features: ['Club visual identity', 'Custom domain assistance', 'Assisted configuration and integration'] },
-  { id: 'community-extensions', slug: 'community-extensions', name: 'Community extensions', summary: 'A place for ideas, extensions, and DanGG-compatible contributions.', category: 'extensions', delivery: 'open_source_extension', featured: false,
+  { id: 'community-extensions', slug: 'community-extensions', name: 'Community extensions', summary: 'A place for ideas, extensions, and OpenPlayers-compatible contributions.', category: 'extensions', delivery: 'open_source_extension', featured: false,
     description: 'A catalog in preparation for community extensions. Each extension\'s license and compatibility will be stated before distribution. The offer covers evaluation, integration, or support; rights to the code remain those granted by its license.',
     features: ['Extension proposals', 'Compatibility review', 'Integration and support on request'] },
 ];

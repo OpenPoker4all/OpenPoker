@@ -570,7 +570,7 @@ export class PokerTable {
   }
 
   /**
-   * Paid places for this event (DanGG rule, tournament.js). A multi-table room
+   * Paid places for this event (OpenPlayers rule, tournament.js). A multi-table room
    * publishes the field-wide table on `tournament.payouts`; a single table
    * derives it from its own field.
    */
@@ -939,7 +939,7 @@ export class PokerTable {
   }
 
   /**
-   * Mark hole cards during a live hand to show them when it ends (DanGG: the eye on the card).
+   * Mark hole cards during a live hand to show them when it ends (OpenPlayers: the eye on the card).
    * The list replaces the last one, so an empty list takes every mark back.
    */
   markShowAtEnd(playerId, indices) {
@@ -1053,7 +1053,7 @@ export class PokerTable {
     if (this.cfg.chip_economy) return { ok: false, error: 'Insurance is unavailable in organizer chip games' };
     if (!this.spin) return { ok: false, error: 'insurance is Jackpot SNG only' };
     // Native Spin insurance settlement is unobserved; do not invent premiums/payouts.
-    return { ok: false, error: 'Insurance is not available in DanGG' };
+    return { ok: false, error: 'Insurance is not available in OpenPlayers' };
     if (this.street !== 'idle' && this.street !== 'ended') return { ok: false, error: 'between hands only' };
     const seat = this.seatOf(userId);
     if (!seat?.player) return { ok: false, error: 'not seated' };

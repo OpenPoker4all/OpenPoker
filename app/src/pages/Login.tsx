@@ -215,7 +215,7 @@ export function Login() {
               <label htmlFor="login-id">Account ID or nickname</label>
               <div className="login2-input">
                 <UserIcon />
-                <input id="login-id" value={loginId} onChange={(e) => setLoginId(e.target.value)} autoFocus autoComplete="username" placeholder="Your DanGG.Live ID" required />
+                <input id="login-id" value={loginId} onChange={(e) => setLoginId(e.target.value)} autoFocus autoComplete="username" placeholder="Your OpenPlayers ID" required />
               </div>
             </div>
 
@@ -302,7 +302,7 @@ export function Login() {
         <div className="login2-modal" role="dialog" aria-modal="true" aria-label="Help" onClick={() => setHelpOpen(false)}>
           <div className="login2-modal-card" onClick={(e) => e.stopPropagation()}>
             <h3>Need a hand?</h3>
-            <p>DanGG is a play-money poker room. If you are locked out or need a password reset, contact support and include your account ID or nickname.</p>
+            <p>OpenPlayers is a play-money poker room. If you are locked out or need a password reset, contact support and include your account ID or nickname.</p>
             <p className="login2-modal-note">support@dangg.live</p>
             <button type="button" className="login2-modal-close" onClick={() => setHelpOpen(false)}>Close</button>
           </div>

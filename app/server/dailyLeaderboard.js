@@ -1,6 +1,6 @@
 // Native Daily Leaderboard at the table (string_table DailyLeaderBoard "{0} Daily Leaderboard",
 // MobileTotalPrize "Total Prize", MyPoints "My Points", MobileLeaderboardRank). How native
-// awards points and splits prizes is server data; these values are DanGG rules: one point per
+// awards points and splits prizes is server data; these values are OpenPlayers rules: one point per
 // raked hand you put chips into, per stake and UTC day, and a prize of TOTAL_PRIZE_BB big blinds
 // paid to the top ten when the day is over.
 

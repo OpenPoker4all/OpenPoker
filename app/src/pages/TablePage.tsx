@@ -1449,7 +1449,7 @@ export function TablePage({ tableId }: { tableId: string }) {
           {state?.straddle && <button disabled={!me} title="Post a straddle automatically whenever you are asked" onClick={() => send({ type: 'option', tableId, autoStraddle: !me?.autoStraddle })}>{me?.autoStraddle ? '✓ ' : ''}Auto-straddle</button>}
           <button disabled={!me} title={me ? '' : 'Take a seat first'} onClick={() => { const v = !autoMuck; setAutoMuck(v); localStorage.setItem('ggpoker.automuck', v ? '1' : '0'); send({ type: 'option', tableId, autoMuck: v }); }}>{autoMuck ? '✓ ' : ''}Auto-muck losing hand</button>
           {!!state?.runItOffered && <button disabled={!me} title={me ? '' : 'Take a seat first'} onClick={() => send({ type: 'option', tableId, runItAsk: !(me?.runItAsk ?? true) })}>{(me?.runItAsk ?? true) ? '✓ ' : ''}Offer to run it more than once</button>}
-          {state?.spin && <button disabled title="Insurance is not available in DanGG yet">Insurance — not available</button>}
+          {state?.spin && <button disabled title="Insurance is not available in OpenPlayers yet">Insurance — not available</button>}
           <button onClick={() => { const v = !fourColor; setFourColor(v); localStorage.setItem('ggpoker.fourcolor', v ? '1' : '0'); }}>{fourColor ? '✓ ' : ''}Four-colour deck</button>
           <button onClick={() => { const v = !animOff; setAnimOff(v); localStorage.setItem('ggpoker.animations', v ? '0' : '1'); }}>{animOff ? 'Enable animations' : 'Disable animations'}</button>
           <button onClick={() => navigate('/hand-history')}>Hand history</button>
@@ -1506,7 +1506,7 @@ export function TablePage({ tableId }: { tableId: string }) {
       <div ref={stageRef} className={`table-stage stage-${stage.mode}${stage.short ? ' stage-short' : ''}`} style={{ left: stage.left, top: stage.top, width: stage.width, height: stage.height }}>
       <div className="felt" />
       {stage.mode === 'portrait' && state?.tournament && <TournamentHud tournament={state.tournament} sb={state.sb} bb={state.bb} ante={state.ante} />}
-      <div className="table-watermark stage-mark" aria-hidden="true"><b>DanGG</b><span>{state?.name || ''}</span></div>
+      <div className="table-watermark stage-mark" aria-hidden="true"><b>OpenPlayers</b><span>{state?.name || ''}</span></div>
       <div className={`table-center${(state?.boards?.length ?? 0) > 1 ? ' multi-board-center' : ''}`}>
         <div className="pot-stack">
           {chipShuffle ? (
@@ -1800,7 +1800,7 @@ export function TablePage({ tableId }: { tableId: string }) {
             </div>
           </div>
         )}
-        {state?.flipStage && <small>{state.flipStage} Stage · DanGG rules</small>}
+        {state?.flipStage && <small>{state.flipStage} Stage · OpenPlayers rules</small>}
         {state?.flipBurn && <div role="group" aria-label="Burn one card">Burn one card: {me?.cards?.map((card,index) =>
           <button key={index} onClick={() => send({type:'flip_burn',tableId,index,handNo:state.handNo})}>{card}</button>)}</div>}
         {state?.canDeal && <button onClick={() => send({type:'deal_request',tableId})}>Propose ICM deal</button>}

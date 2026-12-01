@@ -1,4 +1,4 @@
-// Tiny deterministic synthesis kit for the original DanGG sound set.
+// Tiny deterministic synthesis kit for the original OpenPlayers sound set.
 // Every primitive returns a NEW Float32Array (mono, 44.1 kHz); `mix` places layers on a timeline.
 export const SR = 44100;
 

@@ -1,10 +1,10 @@
 # Product names and compatibility
 
-OpenPoker names the shared software. DanGG names the reference client and private integration.
-The current client deliberately retains DanGG logos and icons; a public repository name is not
+OpenPoker names the shared software. OpenPlayers names the reference client and private integration.
+The current client deliberately retains OpenPlayers logos and icons; a public repository name is not
 an instruction to replace that service identity.
 
-The server startup label now says OpenPoker. Fresh desktop profiles use `DanGG`; existing
+The server startup label now says OpenPoker. Fresh desktop profiles use `OpenPlayers`; existing
 `GGPoker Clone` profiles are reused in place so an update cannot silently abandon databases,
 sessions or desktop mode. An explicit `GGPOKER_USER_DATA` path continues to take precedence.
 Current layout/engine comments describe behavior rather than calling this a GGPoker clone.

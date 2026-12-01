@@ -18,7 +18,7 @@ export function FirstLaunch() {
           <img className="welcome-logo welcome-logo--sweep" src="/assets/brand/openplayers-lockup-sweep.gif" width={1536} height={384} alt="OpenPlayers" />
         </picture>
         <p className="install-kicker">YOU&apos;RE IN</p>
-        <h1 className="welcome-title">{user ? `Welcome, ${user.nick}` : 'Welcome to DanGG'}</h1>
+        <h1 className="welcome-title">{user ? `Welcome, ${user.nick}` : 'Welcome to OpenPlayers'}</h1>
         <p className="welcome-sub">The app is ready. Three things worth knowing:</p>
         <ul className="welcome-tips">
           <li>

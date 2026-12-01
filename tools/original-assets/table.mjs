@@ -1,4 +1,4 @@
-// In-game table art for the original DanGG asset set: tables/*, table/*, chips/*, reserved/*.
+// In-game table art for the original OpenPlayers asset set: tables/*, table/*, chips/*, reserved/*.
 // Usage (repo root): node tools/original-assets/table.mjs
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';

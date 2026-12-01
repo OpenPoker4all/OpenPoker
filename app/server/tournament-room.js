@@ -205,7 +205,7 @@ export class TournamentRoom {
   }
 
   /**
-   * The paid places for this field (DanGG rule, see tournament.js). The field
+   * The paid places for this field (OpenPlayers rule, see tournament.js). The field
    * is the registered entrants, or everyone seated or busted so far if more;
    * `minField` covers a bust that is not recorded yet.
    */
@@ -225,7 +225,7 @@ export class TournamentRoom {
 
   get flipping() { return this.tournament.mode === 'FLIP' && !this.goPlaces; }
 
-  // DanGG rule: the client and web disagree at heads-up. Play to ONE winner
+  // OpenPlayers rule: the client and web disagree at heads-up. Play to ONE winner
   // per table. An event can bundle successive Flip rounds for its registered
   // field; bank each won stack by account before reseating the next round.
   advanceFlip() {

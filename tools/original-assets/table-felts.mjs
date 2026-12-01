@@ -118,7 +118,7 @@ function table(v, { dim = 1 } = {}) {
     <path d="${rail}" fill="none" stroke="url(#leather)" stroke-width="${RAIL_W - 4}"/>
     <path d="${rail}" transform="translate(0 -7)" fill="none" stroke="#fff" stroke-opacity="${0.08 * dim}" stroke-width="8"/>
     <path d="${rail}" fill="none" stroke="#fff" stroke-opacity="${0.06 * dim}" stroke-width="2" stroke-dasharray="3 9"/>
-    <text x="512" y="${CENTER[1] + 92}" text-anchor="middle" font-family="Georgia, serif" font-size="44" font-weight="700" letter-spacing="10" fill="${t1}" opacity="${0.12 * dim}">DanGG</text>`;
+    <text x="512" y="${CENTER[1] + 92}" text-anchor="middle" font-family="Georgia, serif" font-size="44" font-weight="700" letter-spacing="10" fill="${t1}" opacity="${0.12 * dim}">OpenPlayers</text>`;
 }
 
 /** Mask that cuts the felt area out of the room so a translucent felt shows the app beneath. */

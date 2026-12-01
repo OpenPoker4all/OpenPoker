@@ -13,7 +13,7 @@ import { LEADER_METRICS, formatMetricValue, metricInfo, metricValueLabel, type L
 
 export function Rewards({ initialTab }: { initialTab?: string } = {}) {
   const { user, navigate } = useApp();
-  // A Missions or DanGG Pass link asks for a tab, which lives in the Pass & Missions section.
+  // A Missions or OpenPlayers Pass link asks for a tab, which lives in the Pass & Missions section.
   const [section, setSection] = useState<'level' | 'store' | 'about' | 'pass'>(initialTab ? 'pass' : 'level');
 
   return (
@@ -22,14 +22,14 @@ export function Rewards({ initialTab }: { initialTab?: string } = {}) {
         <div className="mp-wintabs ocean-wintabs" role="tablist" aria-label="Account windows">
           <button type="button" role="tab" onClick={() => navigate('/my-page')}>My Page</button>
           <button type="button" role="tab" onClick={() => navigate('/propbet')}>Prop Bet</button>
-          <button type="button" role="tab" aria-selected="true" className="on" onClick={() => setSection('level')}>DanGG Rewards</button>
+          <button type="button" role="tab" aria-selected="true" className="on" onClick={() => setSection('level')}>OpenPlayers Rewards</button>
           <button type="button" role="tab" onClick={() => navigate('/promotions')}>My Promo</button>
           <button type="button" role="tab" onClick={() => navigate('/settings')}>Game Settings</button>
-          <button type="button" className="mp-close" aria-label="Close DanGG Rewards" onClick={() => navigate('/')}>✕</button>
+          <button type="button" className="mp-close" aria-label="Close OpenPlayers Rewards" onClick={() => navigate('/')}>✕</button>
         </div>
         <div className="mp-body">
-          <aside className="mp-menu" aria-label="DanGG Rewards menu">
-            {([['level', 'My Ocean Level'], ['store', 'Trophy Store'], ['about', 'About DanGG Rewards'], ['pass', 'Pass & Missions']] as const).map(([key, label]) => (
+          <aside className="mp-menu" aria-label="OpenPlayers Rewards menu">
+            {([['level', 'My Ocean Level'], ['store', 'Trophy Store'], ['about', 'About OpenPlayers Rewards'], ['pass', 'Pass & Missions']] as const).map(([key, label]) => (
               <button key={key} type="button" className={'mp-menu-item' + (section === key ? ' on' : '')} aria-current={section === key ? 'page' : undefined} onClick={() => setSection(key)}>{label}</button>
             ))}
           </aside>
@@ -38,7 +38,7 @@ export function Rewards({ initialTab }: { initialTab?: string } = {}) {
 
             {section === 'about' && (
               <div className="ocean-about">
-                <h2>About DanGG Rewards</h2>
+                <h2>About OpenPlayers Rewards</h2>
                 <p>Every player starts as a <b>Fish</b>. Play poker at Play Money cash tables and you earn <b>100 Water Points for every 1 Play Money of rake</b> you pay. Points take you through the ocean, rank by rank, until you become a <b>Shark</b>.</p>
                 <div className="ocean-about-grid">
                   <div><b>How points are shared</b><span>A raked pot's rake is shared between the players who put chips in it, by how much each put in. Win or lose, you earn your share.</span></div>

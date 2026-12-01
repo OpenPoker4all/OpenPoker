@@ -40,7 +40,7 @@ export function MobileCasino() {
       <button type="button" className="mc-feature" onClick={() => navigate('/slots')}>
         <img src="/assets/slots/wild-jungle.svg" alt="" />
         <span>
-          <small>Only on DanGG</small>
+          <small>Only on OpenPlayers</small>
           <b>Six slots. One floor.</b>
           <em>Wilds, wheels and clover cash — all playable now.</em>
           <i>Browse slots →</i>

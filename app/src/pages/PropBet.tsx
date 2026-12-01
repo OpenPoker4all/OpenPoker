@@ -113,7 +113,7 @@ export function PropBetPage() {
         <div className="mp-wintabs" role="tablist" aria-label="Account windows">
           <button type="button" role="tab" onClick={() => navigate('/my-page')}>My Page</button>
           <button type="button" role="tab" aria-selected="true" className="on">Prop Bet</button>
-          <button type="button" role="tab" onClick={() => navigate('/ocean')}>DanGG Rewards</button>
+          <button type="button" role="tab" onClick={() => navigate('/ocean')}>OpenPlayers Rewards</button>
           <button type="button" role="tab" onClick={() => navigate('/promotions')}>My Promo</button>
           <button type="button" role="tab" onClick={() => navigate('/settings')}>Game Settings</button>
           <button type="button" className="mp-close" aria-label="Close Prop Bet" onClick={() => navigate('/')}>✕</button>

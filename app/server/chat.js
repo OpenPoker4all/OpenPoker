@@ -5,7 +5,7 @@
 export const CHAT_MAX_CHARS = 280;
 export const CHAT_HISTORY_LIMIT = 50;
 export const CHAT_SENDER_INTERVAL_MS = 1000;
-/** C4 dealer log (DanGG extra, not native parity): system lines share the chat buffer. */
+/** C4 dealer log (OpenPlayers extra, not native parity): system lines share the chat buffer. */
 export const DEALER_NICK = 'Dealer';
 export const DEALER_KEYS_LIMIT = 500;
 
@@ -209,7 +209,7 @@ export function createChatService({ db, getEntry, store = createChatStore(db), l
   // Dealer keys already written; bounded so a long-running table cannot grow it forever.
   let dealerKeys = [];
   /**
-   * Append a dealer line (C4, DanGG extra). Never touches the sender limiter, and a
+   * Append a dealer line (C4, OpenPlayers extra). Never touches the sender limiter, and a
    * repeated `key` (hand id + phase) for the same table is a no-op.
    * @returns the stored line, or null when skipped (duplicate or empty text).
    */
