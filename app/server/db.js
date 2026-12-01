@@ -17,6 +17,10 @@ fs.mkdirSync(DATA_DIR, { recursive: true });
 const RESTORE_RESULT = applyPendingRestore({ dataDir: DATA_DIR });
 
 export const db = new DatabaseSync(path.join(DATA_DIR, 'ggpoker.db'));
+// Several processes (the server, backups, the parallel test runner) open this file; wait for a
+// writer instead of failing at once with "database is locked".
+const BUSY_TIMEOUT_MS = 5000;
+db.exec(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS};`);
 db.exec('PRAGMA journal_mode = WAL;');
 
 export function hashPassword(password, salt = randomBytes(16).toString('hex')) {
