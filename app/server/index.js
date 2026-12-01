@@ -4111,7 +4111,7 @@ const server = http.createServer(async (req, res) => {
           Number(b.gtd) || 0, b.start_at || new Date().toISOString(), b.status || 'registering',
           Number(b.max_players) || 1000, Number(b.entrants) || 0, Number(b.starting_stack) || 10000,
           Number(b.blind_speed) || 8, Number(b.late_reg ?? 90) || 0, b.format || 'NLH', b.mode || 'STANDARD',
-          Number(b.bounty) || 0, b.ticket || '', b.enabled === false ? 0 : 1);
+          Number(b.bounty) || 0, b.ticket || '', b.enabled === false || b.enabled === 0 ? 0 : 1);
       if (b.table_size !== undefined) db.prepare('UPDATE tournaments SET table_size=? WHERE id=?').run(b.table_size, id);
       saveBreakSettings(id, b);
       configureReloads(id,rules);
