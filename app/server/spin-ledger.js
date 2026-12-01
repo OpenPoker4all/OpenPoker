@@ -4,6 +4,7 @@
 // later cash-out, bust close or repeated hook call for the same session is skipped.
 import { addTransactionEx } from './db.js';
 import { ordinal } from './tournament.js';
+import { publicSpinProduct } from './spin-products.js';
 
 const outReference = (sessionId) => `out:${sessionId}`;
 
@@ -36,8 +37,9 @@ export function refundSpinInsurance(userId, sessionId, amount, reason = 'Spin in
 /** Settle opt-in insurance once at draw. The 2x outcome returns both premium and buy-in. */
 export function settleSpinInsurance(table, outcome) {
   if (table.cfg.chip_economy) return [];
+  const entryRaw = publicSpinProduct(table.cfg)?.entryRaw ?? Number(table.cfg.min_buyin);
   return table.humans().filter((p) => p.insurance && p.sessionId).map((p) => outcome.multiplier === 2
-    ? addTransactionEx(p.id, 'insurance_refund', Number(table.cfg.min_buyin) * 2,
+    ? addTransactionEx(p.id, 'insurance_refund', entryRaw * 2,
       `${table.cfg.name} — Spin insurance 2x refund`, 'USD',
       { sessionId: p.sessionId, reference: `insurance-refund:${p.sessionId}`, onDuplicate: 'skip' })
     : addTransactionEx(p.id, 'insurance_settled', 0,

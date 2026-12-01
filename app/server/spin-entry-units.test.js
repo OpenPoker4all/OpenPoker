@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { canInsureSpin, spinChips, spinTableChips } from '../src/lib/spinEntry.ts';
 import { playMoneyUnits } from '../src/lib/walletTotals.ts';
+import { betInputUnit, fromInputValue, toInputValue } from '../src/lib/chipDisplay.ts';
 
 test('Spin entry labels use the same Play Money units as wallet deltas', () => {
   assert.equal(spinChips(5000), '50 Play Money');
@@ -30,4 +31,16 @@ test('Spin chip labels preserve legacy fractional amounts without currency symbo
   assert.equal(spinTableChips(5050), '50.5');
   assert.equal(spinTableChips(1), '0.01');
   assert.equal(spinTableChips(null), '0');
+});
+
+test('native table chips and bet input keep their units separate from the Play Money entry', () => {
+  assert.equal(spinChips(500000), '5,000 Play Money');
+  assert.equal(spinTableChips(300, 1), '300');
+  assert.equal(spinTableChips(20, 1), '20');
+  const chips = betInputUnit({ mode: 'chips', bb: 20, tournament: false, chipUnit: 1 });
+  assert.equal(chips.divisor, 1);
+  assert.equal(toInputValue(40, chips.divisor), 40);
+  assert.equal(fromInputValue(40, chips.divisor), 40);
+  assert.equal(betInputUnit({ mode: 'bb', bb: 20, tournament: false, chipUnit: 1 }).divisor, 20);
+  assert.equal(betInputUnit({ mode: 'chips', bb: 20, tournament: false }).divisor, 100);
 });

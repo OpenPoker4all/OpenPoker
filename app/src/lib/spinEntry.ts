@@ -1,7 +1,7 @@
 type SpinTable = {game:string; seats:number; min_buyin:number; max_buyin:number; chip_economy?:boolean | number};
 export const canInsureSpin = (t:SpinTable | null) => !!t && t.game === 'spingold' && !t.chip_economy &&
   t.seats === 3 && t.min_buyin === t.max_buyin && [5000,10000].includes(t.min_buyin);
-export const spinTableChips = (n:number | null | undefined) => ((n || 0) / 100).toLocaleString('en-US', {maximumFractionDigits:2});
+export const spinTableChips = (n:number | null | undefined, chipUnit:1 | 100 = 100) => ((n || 0) / chipUnit).toLocaleString('en-US', {maximumFractionDigits:2});
 export const spinChips = (n:number, compact = false) => `${compact ? (n / 100).toLocaleString('en-US', {notation:'compact', maximumFractionDigits:1}) : spinTableChips(n)} Play Money`;
 
 // A copied table URL cannot opt another account or browser into a premium.

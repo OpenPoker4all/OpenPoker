@@ -1,4 +1,5 @@
-// Jackpot SNG verified play-money table (P0 § 5, slice S1a: the table only).
+// Legacy Jackpot SNG wheel: 5000/10000 raw wallet units display as 50/100 Play Money.
+// Native 5,000/10,000 products separate entry and table chips in spin-products.js.
 //
 // Port of the Codex replica `engine/spin.mjs` (+ `prizeAmounts` from `engine/prizes.mjs`),
 // itself built from the native 3-Max play-money dialogs captured in

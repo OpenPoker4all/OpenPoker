@@ -10,6 +10,7 @@ export const DATA_DIR = process.env.GGPOKER_DATA || path.join(__dirname, 'data')
 import fs from 'node:fs';
 import { applyPendingRestore } from './admin-restore.js';
 import { SPIN_SEATS, SPIN_STAKES, spinSmallBlinds } from './spin.js';
+import { publicSpinProduct } from './spin-products.js';
 import { disableBattleRoyaleTables } from './battleroyale.js';
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
@@ -309,6 +310,7 @@ function init() {
   try { db.exec('ALTER TABLE tables ADD COLUMN bomb_pot INTEGER DEFAULT 0'); } catch { /* already exists */ }
   // Owner-set seconds per decision (null = default 15 s).
   try { db.exec('ALTER TABLE tables ADD COLUMN action_seconds INTEGER'); } catch { /* already exists */ }
+  try { db.exec('ALTER TABLE tables ADD COLUMN spin_product TEXT'); } catch { /* already exists */ }
   try { db.exec('ALTER TABLE tables ADD COLUMN rake_percent INTEGER CHECK(rake_percent IN (2,3,4,5))'); } catch { /* already exists */ }
   try { db.exec('ALTER TABLE tables ADD COLUMN rake_cap INTEGER CHECK(rake_cap BETWEEN 1 AND 9000000000)'); } catch { /* already exists */ }
   try { db.exec('ALTER TABLE reports ADD COLUMN hand_id TEXT'); } catch { /* already exists */ }
@@ -747,12 +749,22 @@ function recordWalletEntry(userId, kind, amount, memo, currency = 'USD', opts = 
   return { applied: true, balance: after };
 }
 
-export function buyInsuredSpinSeat(userId, stake, sessionId, name) {
-  if (![5000,10000].includes(stake)) throw Error('Invalid insured Spin stake');
+export function buyInsuredSpinSeat(userId, stake, sessionId, name, cfg = null) {
+  const product = cfg == null ? null : publicSpinProduct(cfg);
+  if (product ? product.entryRaw !== stake : ![5000,10000].includes(stake)) throw Error('Invalid insured Spin stake');
   return walletWrite(() => {
     recordWalletEntry(userId,'buyin',-stake,name,'USD',{sessionId,reference:'in:'+sessionId+':1',requiredFunds:2*stake});
     return recordWalletEntry(userId,'insurance_premium',-stake,name,'USD',{sessionId,reference:'insurance:'+sessionId});
   });
+}
+
+/** Raw wallet entry recorded for one live Spin session; table-chip stacks are not receipts. */
+export function spinEntryAmount(userId, sessionId) {
+  const row = db.prepare("SELECT amount FROM transactions WHERE user_id=? AND session_id=? AND kind='buyin' AND reference=?")
+    .get(userId, sessionId, `in:${sessionId}:1`);
+  const amount = row ? -Number(row.amount) : 0;
+  if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error('Missing Spin entry receipt');
+  return amount;
 }
 
 export function addTransactionEx(...args) {
