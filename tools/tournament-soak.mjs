@@ -108,6 +108,29 @@ async function waitForSnapshot(dataDir, id, predicate, timeoutMs = 15_000) {
   return null;
 }
 
+function observedField(base, token, tableId) {
+  return new Promise((resolve, reject) => {
+    const socket = new WebSocket(base.replace('http:', 'ws:') + '/ws', ['dangg.v1', `auth.${token}`]);
+    const finish = (error, value) => { clearTimeout(timer); socket.close(); error ? reject(error) : resolve(value); };
+    const timer = setTimeout(() => finish(new Error(`restored table state timeout: ${tableId}`)), 5000);
+    socket.onopen = () => socket.send(JSON.stringify({ type: 'join_table', tableId, observe: true }));
+    socket.onerror = () => finish(new Error(`restored table connection failed: ${tableId}`));
+    socket.onmessage = ({ data }) => {
+      const message = JSON.parse(data);
+      if (message.type === 'error') return finish(new Error(message.error));
+      if (message.type !== 'state' || message.state?.id !== tableId) return;
+      const live = !['idle', 'ended'].includes(message.state.street);
+      finish(null, message.state.players.filter((p) => !p.empty).map((p) => ({
+        id: String(p.id), nick: p.nick, tableId,
+        // A restored table can already have posted blinds or acted; committed bets
+        // still belong to that player's starting stack until the hand settles.
+        stack: p.stack + (live ? p.totalBet : 0),
+      })));
+    };
+  });
+}
+const byIdentity = (players) => players.sort((a, b) => a.id.localeCompare(b.id));
+
 async function cycle(index, rooms = ROOMS) {
   const dataDir = mkdtempSync(path.join(tmpdir(), `dangg-soak-${process.pid}-${index}-`));
   let first = null;
@@ -131,9 +154,9 @@ async function cycle(index, rooms = ROOMS) {
       assert.ok(tableId, `table id returned room ${r}`);
 
       const snapshot = await waitForSnapshot(dataDir, id, (state) =>
-        (state.flights || []).some((flight) => (flight.players || []).length >= 2));
+        [`soaka${tag}`, `soakb${tag}`].every((nick) => (state.flights || []).some((flight) => (flight.players || []).some((p) => p.nick === nick))));
       assert.ok(snapshot, `settled snapshot with both players room ${r}`);
-      const before = snapshot.flights.flatMap((flight) => flight.players).map((p) => ({ nick: p.nick, stack: p.stack }));
+      const before = byIdentity(snapshot.flights.flatMap((flight) => flight.players.map((p) => ({ id: String(p.id), nick: p.nick, stack: p.stack, tableId: flight.id }))));
       assert.ok(before.some((p) => p.nick === `soaka${tag}`), `first human snapshotted room ${r}`);
       assert.ok(before.some((p) => p.nick === `soakb${tag}`), `second human snapshotted room ${r}`);
       assert.ok(before.length >= 2, `the full human and bot field is snapshotted room ${r}`);
@@ -154,6 +177,8 @@ async function cycle(index, rooms = ROOMS) {
       assert.equal(room.humansLeft, 2, `both registered humans restored in ${check.id}`);
       assert.ok(room.restoredAt, `restoredAt marker set in ${check.id}`);
       assert.ok(room.snapshot, `recovery snapshot reported in ${check.id}`);
+      const restored = (await Promise.all([...new Set(check.before.map((p) => p.tableId))].map((id) => observedField(second.base, check.token, id)))).flat();
+      assert.deepEqual(byIdentity(restored), check.before, `every identity, stack and table restored in ${check.id}`);
       const reconnect = await join(second.base, check.token, check.id);
       assert.equal(reconnect.status, 200, `player can reconnect to ${check.id}`);
       assert.equal(reconnect.body.tableId, check.tableId, `reconnect returns the original table for ${check.id}`);
