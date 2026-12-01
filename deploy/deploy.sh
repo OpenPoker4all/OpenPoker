@@ -10,7 +10,7 @@ set -euo pipefail
 
 HOST="${DANGG_DEPLOY_HOST:-dexter}"
 REMOTE_ROOT="${DANGG_REMOTE_ROOT:-~/dangro}"
-HEALTH_URL="${DANGG_HEALTH_URL:-https://dangg.live/healthz}"
+HEALTH_URL="${DANGG_HEALTH_URL:-https://openplayers.live/healthz}"
 CI_WORKFLOW="ci.yml"
 HEALTH_TIMEOUT_SEC=180
 

@@ -61,8 +61,8 @@ branding, desktop app name and operational identifiers belong to that implementa
 
 | | |
 |---|---|
-| **Site** | https://dangg.live (and https://www.dangg.live) |
-| **Health** | `GET https://dangg.live/healthz` → `{"ok":true,…}` |
+| **Site** | https://openplayers.live (and https://www.openplayers.live; dangg.live redirects here) |
+| **Health** | `GET https://openplayers.live/healthz` → `{"ok":true,…}` |
 | **Host** | DigitalOcean droplet **Dexter**, 2 vCPU / 8 GB, Frankfurt |
 | **Runtime** | Docker Compose project `dangro` → `dangro-game-1`, bound to `127.0.0.1:5198` |
 | **TLS / edge** | Shared Traefik v3 on the host, Let's Encrypt certificates, HTTP→HTTPS redirect |
@@ -124,7 +124,7 @@ The app starts its own local server on `127.0.0.1:5198` and opens a frameless,
 resizable window (default 1200×961, minimum 360×640) with the same client. It is
 signed with the OpenPlayers Developer ID. Packaging stops if signing or verification fails. For local development without the signing identity, run `./package_app.sh --local-adhoc`; do not distribute that build.
 
-`GGPOKER_SERVER_URL=https://dangg.live` makes the desktop shell load the live server
+`GGPOKER_SERVER_URL=https://openplayers.live` makes the desktop shell load the live server
 instead of starting a local one; admin access stays on the private tunnel.
 
 ### Phone app (installable PWA)
@@ -323,7 +323,7 @@ Other players ────────────┘                           
 - **Phone** — a PWA shell (manifest + service worker + safe-area handling) that installs
   from the same client. Navigation is network-first, hashed assets cache-first, API and
   WebSocket traffic never cached.
-- **Edge** — Traefik terminates TLS and routes `dangg.live`/`www.dangg.live` to the
+- **Edge** — Traefik terminates TLS and routes `openplayers.live`/`www.openplayers.live` to the
   loopback-bound container. A watchdog restarts a hung container; backups run nightly on
   the host and are pulled to a second droplet.
 
@@ -416,7 +416,7 @@ Production is the Docker Compose stack in [`deploy/`](deploy/):
 cp .env.example .env       # DOMAIN, GGPOKER_PUBLIC_ORIGIN, admin allowlist/password
 docker compose build game
 docker compose up -d game
-curl -fsS https://dangg.live/healthz
+curl -fsS https://openplayers.live/healthz
 ```
 
 - `game` runs the production image (Node 26, pnpm build → `dist`, server + SQLite) bound

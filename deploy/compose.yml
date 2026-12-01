@@ -36,16 +36,29 @@ services:
     labels:
       - traefik.enable=true
       - traefik.docker.network=crawdbot-worker_default
-      - traefik.http.routers.dangro.rule=(Host(`dangg.live`) || Host(`www.dangg.live`)) && !PathPrefix(`/api/admin`)
+      - traefik.http.routers.dangro.rule=(Host(`openplayers.live`) || Host(`www.openplayers.live`) || ((Host(`dangg.live`) || Host(`www.dangg.live`)) && HeaderRegexp(`User-Agent`, `Electron`))) && !PathPrefix(`/api/admin`)
       - traefik.http.routers.dangro.entrypoints=websecure
       - traefik.http.routers.dangro.tls.certresolver=letsencrypt
       # One year; includeSubDomains deliberately left off until every subdomain is HTTPS-only.
       - traefik.http.routers.dangro.middlewares=dangro-hsts
       - traefik.http.middlewares.dangro-hsts.headers.stsSeconds=31536000
-      - traefik.http.routers.dangro-http.rule=(Host(`dangg.live`) || Host(`www.dangg.live`)) && !PathPrefix(`/api/admin`)
+      - traefik.http.routers.dangro-http.rule=(Host(`openplayers.live`) || Host(`www.openplayers.live`)) && !PathPrefix(`/api/admin`)
       - traefik.http.routers.dangro-http.entrypoints=web
       - traefik.http.routers.dangro-http.middlewares=dangro-redirect
       - traefik.http.middlewares.dangro-redirect.redirectscheme.scheme=https
+      # Old name: dangg.live and www.dangg.live answer with a permanent redirect to openplayers.live,
+      # keeping the path. Desktop apps released before the rename still load dangg.live directly
+      # (the router above), because their origin guard would refuse the redirect.
+      - traefik.http.routers.dangro-legacy.rule=(Host(`dangg.live`) || Host(`www.dangg.live`)) && !PathPrefix(`/api/admin`)
+      - traefik.http.routers.dangro-legacy.entrypoints=websecure
+      - traefik.http.routers.dangro-legacy.tls.certresolver=letsencrypt
+      - traefik.http.routers.dangro-legacy.middlewares=dangro-to-openplayers
+      - traefik.http.routers.dangro-legacy-http.rule=(Host(`dangg.live`) || Host(`www.dangg.live`)) && !PathPrefix(`/api/admin`)
+      - traefik.http.routers.dangro-legacy-http.entrypoints=web
+      - traefik.http.routers.dangro-legacy-http.middlewares=dangro-to-openplayers
+      - traefik.http.middlewares.dangro-to-openplayers.redirectregex.regex=^https?://(www\.)?dangg\.live(.*)
+      - traefik.http.middlewares.dangro-to-openplayers.redirectregex.replacement=https://openplayers.live$${2}
+      - traefik.http.middlewares.dangro-to-openplayers.redirectregex.permanent=true
       - traefik.http.services.dangro.loadbalancer.server.port=5198
     expose:
       - "5198"

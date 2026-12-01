@@ -18,7 +18,7 @@ scrape_configs:
       - targets:
         - https://api.nervix.ai/health
         - https://nervix.ai
-        - https://dangg.live/healthz
+        - https://openplayers.live/healthz
         - https://danslab.vercel.app/OpenPoker-roadmap
     relabel_configs:
       - source_labels: [__address__]
@@ -34,7 +34,7 @@ scrape_configs:
       module: [http_2xx]
     static_configs:
       - targets:
-        - https://dangg.live
+        - https://openplayers.live
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target

@@ -8,21 +8,21 @@ const require = createRequire(import.meta.url);
 const { isAllowedAppUrl, buildAppCsp, guardRedirects } = require("../electron/origin.cjs");
 
 test("Electron navigation guard enforces exact origin and blocks prefix spoofing", () => {
-  assert.equal(isAllowedAppUrl("https://dangg.live/", "https://dangg.live"), true);
-  assert.equal(isAllowedAppUrl("https://dangg.live/#/table/holdem-1", "https://dangg.live"), true);
+  assert.equal(isAllowedAppUrl("https://openplayers.live/", "https://openplayers.live"), true);
+  assert.equal(isAllowedAppUrl("https://openplayers.live/#/table/holdem-1", "https://openplayers.live"), true);
   assert.equal(isAllowedAppUrl("http://127.0.0.1:5198/index.html", "http://127.0.0.1:5198"), true);
 
   // Prefix spoofing attacks that previously bypassed url.startsWith(URL)
-  assert.equal(isAllowedAppUrl("https://dangg.live.evil.com/", "https://dangg.live"), false);
+  assert.equal(isAllowedAppUrl("https://openplayers.live.evil.com/", "https://openplayers.live"), false);
   assert.equal(isAllowedAppUrl("http://127.0.0.1:51980/", "http://127.0.0.1:5198"), false);
-  assert.equal(isAllowedAppUrl("http://dangg.live/", "https://dangg.live"), false);
-  assert.equal(isAllowedAppUrl("javascript:alert(1)", "https://dangg.live"), false);
+  assert.equal(isAllowedAppUrl("http://openplayers.live/", "https://openplayers.live"), false);
+  assert.equal(isAllowedAppUrl("javascript:alert(1)", "https://openplayers.live"), false);
   assert.equal(isAllowedAppUrl("file:///etc/passwd", "http://127.0.0.1:5198"), false);
-  assert.equal(isAllowedAppUrl("not-a-url", "https://dangg.live"), false);
+  assert.equal(isAllowedAppUrl("not-a-url", "https://openplayers.live"), false);
 });
 
 test("Electron CSP includes object-src, base-uri and frame-ancestors hardening", () => {
-  const csp = buildAppCsp("https://dangg.live", true);
+  const csp = buildAppCsp("https://openplayers.live", true);
   assert.match(csp, /object-src 'none'/);
   assert.match(csp, /base-uri 'self'/);
   assert.match(csp, /frame-ancestors 'none'/);

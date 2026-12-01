@@ -2,23 +2,23 @@ groups:
   - name: dangro
     rules:
       - alert: OpenPlayersProbeFailing
-        expr: probe_success{instance="https://dangg.live/healthz"} == 0
+        expr: probe_success{instance="https://openplayers.live/healthz"} == 0
         for: 2m
         labels:
           severity: critical
           service: dangro
         annotations:
-          summary: "dangg.live/healthz is failing"
+          summary: "openplayers.live/healthz is failing"
           description: "Blackbox probe has failed for 2 minutes; the game container or edge is down."
 
       - alert: OpenPlayersTlsExpiringSoon
-        expr: (probe_ssl_earliest_cert_expiry{instance="https://dangg.live"} - time()) < 14 * 24 * 3600
+        expr: (probe_ssl_earliest_cert_expiry{instance="https://openplayers.live"} - time()) < 14 * 24 * 3600
         for: 10m
         labels:
           severity: warning
           service: dangro
         annotations:
-          summary: "dangg.live TLS certificate expires within 14 days"
+          summary: "openplayers.live TLS certificate expires within 14 days"
           description: "Let's Encrypt renewal may be failing; check Traefik logs."
 
       - alert: RoadmapProbeFailing
