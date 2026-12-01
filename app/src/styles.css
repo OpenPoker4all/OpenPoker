@@ -1398,7 +1398,7 @@ body.electron .app-window { transform: none !important; border-radius: 11px; }
 .channel-volume .muted { width: 38px; text-align: right; }
 .hotkey-group-title.switch-row { padding: 0; }
 
-/* Desktop app: "Update" when this copy's build differs from dangg.live (DesktopUpdateButton). */
+/* Desktop app: "Update" when this copy's build differs from openplayers.live (DesktopUpdateButton). */
 .title-update {
   -webkit-app-region: no-drag; display: inline-flex; align-items: center; gap: 7px; height: 26px; margin-left: 14px; padding: 0 13px;
   border: 1px solid rgba(255, 214, 120, .65); border-radius: 13px; cursor: pointer;

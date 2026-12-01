@@ -27,7 +27,7 @@ app.on('second-instance', () => {
 });
 
 const DEV = process.env.GGPOKER_DEV === '1';
-// Once the player presses Update, the app plays on dangg.live instead of its built-in copy.
+// Once the player presses Update, the app plays on openplayers.live instead of its built-in copy.
 const MODE_FILE = path.join(app.getPath('userData'), 'desktop.json');
 const ON_LIVE = !DEV && !process.env.GGPOKER_SERVER_URL && readMode(MODE_FILE) === 'live';
 const REMOTE_SERVER = String(process.env.GGPOKER_SERVER_URL || (ON_LIVE ? LIVE_URL : '')).replace(/\/$/, '');
@@ -161,7 +161,7 @@ ipcMain.handle('win:maximize', (event) => {
   if (target.isMaximized()) target.unmaximize();
   else target.maximize();
 });
-// Update: the built-in copy offers an update when dangg.live runs a different build.
+// Update: the built-in copy offers an update when openplayers.live runs a different build.
 async function desktopUpdateStatus() {
   if (DEV || REMOTE) return { outdated: false };
   const local = readLocalVersion(path.join(ROOT, 'dist', 'version.json'));

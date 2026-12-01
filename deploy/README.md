@@ -1,14 +1,14 @@
 # Production deployment (Dexter)
 
 This directory contains the production stack for the play-money room at
-**https://dangg.live** and **https://openplayers.live**, each retaining its own address. It is separate from the Mac-local desktop shell; the same
+**https://openplayers.live**. It is separate from the Mac-local desktop shell; the same
 repository builds both.
 
 ## Current live deployment
 
 | | |
 |---|---|
-| Site | https://dangg.live, https://www.dangg.live, https://openplayers.live, https://www.openplayers.live |
+| Site | https://openplayers.live and https://www.openplayers.live (dangg.live and www.dangg.live answer 301 to openplayers.live) |
 | Host | Dexter — DigitalOcean FRA1, 2 vCPU / 8 GB, 96 GB disk |
 | SSH alias | `dexter` (key-based; see `~/.ssh/config` on the Mac) |
 | App path | `/home/Dexter1981/dangro` |
@@ -79,7 +79,7 @@ Dry runs do not take the lock or create host staging directories.
 Check what is running at any time:
 
 ```bash
-curl -fsS https://dangg.live/healthz   # → {"commit":"<sha>", ...}
+curl -fsS https://openplayers.live/healthz   # → {"commit":"<sha>", ...}
 ```
 
 Deployment takes seconds of downtime after a successful build. The service worker
@@ -130,9 +130,9 @@ Rehearse locally before rollout: ordinary game traffic should still work. Public
 
 | Key | Purpose |
 |---|---|
-| `DOMAIN` | Public domain used by the edge (`dangg.live`) |
-| `GGPOKER_PUBLIC_ORIGIN` | Allowed public origin (`https://dangg.live`) |
-| `GGPOKER_ALLOWED_HOSTS` | Additional host allowlist entries; Compose always includes `www.dangg.live`, `openplayers.live`, and `www.openplayers.live`. Both brands serve the same app while retaining their own address. |
+| `DOMAIN` | Public domain used by the edge (`openplayers.live`) |
+| `GGPOKER_PUBLIC_ORIGIN` | Allowed public origin (`https://openplayers.live`) |
+| `GGPOKER_ALLOWED_HOSTS` | Additional host allowlist entries |
 | `GGPOKER_TRUST_PROXY` | Set to 1 to enable forwarding from the exact peers listed below. |
 | `GGPOKER_TRUSTED_PROXY_IPS` | Comma-separated literal proxy peer IPs; default empty. Pin the immediate Traefik peer and any trusted intermediate proxies before rollout. Each must append its observed peer or replace the header with a verified client address. Missing trust groups public rate limits under the socket peer and blocks forwarded admin requests. |
 | `GGPOKER_REGISTER_LIMIT_PER_HOUR` | Accounts one client IP may create per hour (default 5) |
@@ -152,7 +152,7 @@ any provisioning work.
 The signed desktop app can use the live server instead of starting a local one:
 
 ```bash
-GGPOKER_SERVER_URL=https://dangg.live \
+GGPOKER_SERVER_URL=https://openplayers.live \
   "$HOME/Applications/OpenPlayers.app/Contents/MacOS/GGPokerClone"
 ```
 

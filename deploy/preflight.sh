@@ -13,14 +13,14 @@ else
   fail=1
 fi
 
-step "dangg.live DNS"
-A="$(dig @1.1.1.1 dangg.live A +short | head -1)"
+step "openplayers.live DNS"
+A="$(dig @1.1.1.1 openplayers.live A +short | head -1)"
 echo "A = ${A:-<none>}"
 if [ "$A" = "162.255.119.244" ] || [ -z "$A" ]; then
   echo "FAIL: domain still points at the Namecheap parking page (or has no A record)"
   fail=1
 fi
-if [ -z "$(dig @1.1.1.1 dangg.live NS +short)" ]; then
+if [ -z "$(dig @1.1.1.1 openplayers.live NS +short)" ]; then
   echo "FAIL: no NS records"
   fail=1
 fi
@@ -37,7 +37,7 @@ else
   echo "WARN: deploy/.env not created yet"
 fi
 if command -v docker >/dev/null 2>&1; then
-  (cd deploy && DOMAIN=dangg.live docker compose -f compose.yml config >/dev/null 2>&1) && echo "OK: compose config" || { echo "FAIL: compose config"; fail=1; }
+  (cd deploy && DOMAIN=openplayers.live docker compose -f compose.yml config >/dev/null 2>&1) && echo "OK: compose config" || { echo "FAIL: compose config"; fail=1; }
 else
   echo "WARN: docker not installed on this host"
 fi
