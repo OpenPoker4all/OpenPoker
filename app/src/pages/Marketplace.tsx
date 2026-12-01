@@ -322,15 +322,6 @@ export function Marketplace() {
           <div className="mp-catalog-note"><Icon name="shield" /><p>{catalog?.settings.contact_note || 'Requests are reviewed by the OpenPlayers team. This page does not process payments; price and delivery are confirmed before activation.'}</p></div>
         </section>
 
-        <EcosystemShowcase
-          onNavigate={(path) => navigate(path)}
-          onSelectProduct={(productId) => {
-            const match = products.find((p) => p.id === productId);
-            if (match) openProduct(match);
-            else scrollToSection('marketplace-catalog');
-          }}
-        />
-
         <ContributorDirectory onContributors={receiveContributors} onProductSelect={showContributorProduct} />
 
         <section id="marketplace-management" className="mp-section mp-container" aria-label="Plugin management">
@@ -367,6 +358,15 @@ export function Marketplace() {
         </section>}
 
         <div className="mp-section mp-container" id="marketplace-publisher"><MarketplacePublisher userId={user?.id} onLogin={() => navigate('/login?returnTo=marketplace')} /></div>
+
+        <EcosystemShowcase
+          onNavigate={(path) => navigate(path)}
+          onSelectProduct={(productId) => {
+            const match = products.find((p) => p.id === productId);
+            if (match) openProduct(match);
+            else scrollToSection('marketplace-catalog');
+          }}
+        />
 
         <section className="mp-section mp-container mp-faq" aria-labelledby="marketplace-faq-title">
           <div><span className="mp-eyebrow">CLEAR ANSWERS</span><h2 id="marketplace-faq-title">Before you choose.</h2><p>What the open-source code includes and what marketplace services mean.</p><a className="mp-text-link" href={`${SOURCE_FILE_ROOT}/docs/LICENSING.md`} target="_blank" rel="noopener noreferrer">Licensing guide<Icon name="external" /></a></div>

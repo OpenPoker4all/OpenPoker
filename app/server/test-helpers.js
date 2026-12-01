@@ -64,7 +64,10 @@ function makeClient(child, port, dataDir, exited) {
     /** Bring a tournament's scheduled start to now, so it may start (events never start early). */
     makeDue: (id) => {
       const db = new DatabaseSync(path.join(dataDir, 'ggpoker.db'));
-      try { db.prepare('UPDATE tournaments SET start_at=? WHERE id=?').run(new Date(Date.now() - 1000).toISOString(), id); } finally { db.close(); }
+      try {
+        db.exec('PRAGMA busy_timeout = 5000');
+        db.prepare('UPDATE tournaments SET start_at=? WHERE id=?').run(new Date(Date.now() - 1000).toISOString(), id);
+      } finally { db.close(); }
     },
     post: (route, opts) => call('POST', route, opts),
     put: (route, opts) => call('PUT', route, opts),

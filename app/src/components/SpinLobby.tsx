@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { money, type LobbyTable } from '../lib/api';
+import { type LobbyTable } from '../lib/api';
+import { spinChips } from '../lib/spinEntry';
 import { cashChips } from '../lib/organizer-chips-api';
 
 type Info = { buyIn: number; seats: number; payouts: { multiplier: number; prizePool: number; oneIn?: number }[] };
@@ -41,7 +42,7 @@ export function SpinLobby({ tables, onJoin }: { tables: readonly LobbyTable[]; o
     return buyin * mult;
   };
   const players = (list: LobbyTable[]) => list.reduce((n, t) => n + (t.players || 0), 0);
-  const prize = (cents: number) => { const n = cents / 100; return n >= 1_000_000 ? `$${(n / 1_000_000).toFixed(n % 1_000_000 ? 1 : 0)}M` : n >= 1000 ? `$${Math.round(n / 1000)}K` : `$${n.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`; };
+  const prize = (cents: number) => spinChips(cents, true);
 
   return (
     <div className="spin-lobby">
@@ -73,7 +74,7 @@ export function SpinLobby({ tables, onJoin }: { tables: readonly LobbyTable[]; o
               <span className="spin-stone">
                 {paid && <span className="spin-seats">{list[0].name}</span>}
                 <span className="spin-seats">{seats}-Max</span>
-                <span className="spin-buy">Buy-in {paid ? cashChips(buyin) : money(buyin)}</span>
+                <span className="spin-buy">Buy-in {paid ? cashChips(buyin) : spinChips(buyin)}</span>
                 <span className="spin-win">{paid ? 'Winner takes' : 'Win up to'}</span>
                 <span className="spin-prize">{paid ? cashChips(buyin * 3 * (100 - rakePercent) / 100) : prize(top(buyin))}</span>
                 <span className="spin-players">♟ {players(list)}</span>
@@ -104,7 +105,7 @@ export function SpinLobby({ tables, onJoin }: { tables: readonly LobbyTable[]; o
         <div className="spin-controls-info">
           <small>Number of games</small>
           <b>1</b>
-          <small>Selected {selected.length ? selected[0].chip_economy ? cashChips(selected[0].min_buyin) : money(selected[0].min_buyin) : '—'} · {players(selected)} players</small>
+          <small>Selected {selected.length ? selected[0].chip_economy ? cashChips(selected[0].min_buyin) : spinChips(selected[0].min_buyin) : '—'} · {players(selected)} players</small>
         </div>
         <button type="button" className="spin-play" disabled={!selected.length} onClick={() => selected[0] && onJoin(selected[0])}>Play Now</button>
       </div>

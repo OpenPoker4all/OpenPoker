@@ -25,6 +25,7 @@ services:
       GGPOKER_ADMIN_TLS_DIR: /run/operator-tls
       GGPOKER_ADMIN_TLS_PORT: "5197"
       GGPOKER_ADMIN_ORIGIN: https://localhost:5197
+      GGPOKER_ALLOWED_HOSTS: www.dangg.live,openplayers.live,www.openplayers.live,${GGPOKER_ALLOWED_HOSTS:-}
       # Keep registering, late-reg and running bot demo tournaments for every game.
       GGPOKER_SHOWCASE_TOURNAMENTS: "1"
     volumes:

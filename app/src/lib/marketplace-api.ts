@@ -188,6 +188,41 @@ async function request<T>(path: string, method = 'GET', body?: unknown): Promise
 
 const ADMIN = '/api/admin/marketplace';
 
+export type SlotPluginSummary = {
+  id: string;
+  name: string;
+  creator: string;
+  tier: string;
+  play_money_free: boolean;
+  reels: number;
+  rows: number;
+  min_bet: number;
+  max_bet: number;
+  declared_rtp_pct: number;
+  verified_rtp_pct: number;
+  summary: string;
+};
+
+export type SlotSpinResult = {
+  plugin_id: string;
+  bet: number;
+  stops: number[];
+  grid: string[][];
+  wins: { line: number; symbol: string; count: number; payout: number }[];
+  payout: number;
+  net: number;
+  balance: number;
+  play_money: true;
+};
+
+export type WorldBridgeStatus = {
+  enabled: boolean;
+  door: string;
+  worldOrigin: string | null;
+  portal_url: string | null;
+  claimsCount: number;
+};
+
 export const marketplaceApi = {
   freeGamingo: () => request<{ installed: boolean; organizerInstalled: boolean; platformPublished: boolean; canManage: boolean; games: {id:string;title:string;cover?:string}[] }>('/api/marketplace/gamingo/free-play'),
   installGamingo: (installed:boolean) => request('/api/marketplace/gamingo/free-play','PUT',{installed}),
@@ -195,6 +230,10 @@ export const marketplaceApi = {
   gamingoCatalog: () => request<{ games: { id: string; title: string; available: boolean }[] }>('/api/marketplace/gamingo/catalog'),
   contributors: () => request<{ contributors: PublicContributor[] }>('/api/marketplace/contributors'),
   ecosystem: () => request<EcosystemSnapshot>('/api/marketplace/ecosystem'),
+  slotPlugins: () => request<{ plugins: SlotPluginSummary[] }>('/api/plugins/slots'),
+  spinSlotPlugin: (pluginId: string, bet: number) => request<SlotSpinResult>(`/api/plugins/slots/${encodeURIComponent(pluginId)}/spin`, 'POST', { bet }),
+  worldStatus: () => request<WorldBridgeStatus>('/api/world/status'),
+  createWorldClaim: (kind: string, sourceId: string) => request<{ claimId: string; url: string; door: string }>('/api/world/claim', 'POST', { kind, sourceId }),
   catalog: () => request<MarketplaceCatalog>('/api/marketplace'),
   mine: () => request<MarketplaceAccount>('/api/marketplace/me'),
   management: () => request<ManagementCatalog>('/api/marketplace/management'),

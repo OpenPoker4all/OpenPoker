@@ -1,5 +1,7 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
+import path from 'node:path';
+import {DatabaseSync} from 'node:sqlite';
 import { sleep, startServer } from './test-helpers.js';
 import { SHOWCASE_FORMATS, SHOWCASE_RULES, showcaseRegistrants } from './showcase-tournaments.js';
 
@@ -58,7 +60,7 @@ test('running events show their bot field and registering events show bot regist
   assert.ok(lobby.data.players.every((p) => p.isBot));
 });
 
-test('a player late-registers into a bot flight and takes a bot seat', async () => {
+test('a late player adds one stack without replacing a bot competitor', async () => {
   const rows = await showcaseRows();
   const late = rows.find((t) => phaseOf(t, Date.now()) === 'late');
   const signup = await srv.post('/api/auth/register', { body: { login: 'showcase_player', nick: 'Showcase', password: 'secret12' } });
@@ -69,7 +71,12 @@ test('a player late-registers into a bot flight and takes a bot seat', async () 
   const play = await srv.post(`/api/tournaments/${late.id}/play`, { token });
   assert.equal(play.status, 200, JSON.stringify(play.data));
   const lobby = await srv.get(`/api/tournaments/${late.id}`);
-  assert.equal(lobby.data.tables.length, 2, 'the human replaced a bot instead of opening a table');
+  assert.equal(lobby.data.tables.length, 3, 'thirteen entrants need a third six-seat flight');
+  assert.equal(lobby.data.players.filter(p=>p.isBot).length,12);
+  const db=new DatabaseSync(path.join(srv.dataDir,'ggpoker.db'));
+  try {const state=JSON.parse(db.prepare('SELECT state FROM tourney_state WHERE tournament_id=?').get(late.id).state);
+    assert.equal(state.flights.flatMap(f=>f.players).reduce((sum,p)=>sum+p.stack,0),130000);
+  } finally {db.close();}
   assert.equal(lobby.data.players.filter((p) => !p.isBot).length, 1);
 });
 
@@ -88,6 +95,17 @@ test('a registered player cannot start a demo event early, and the listed bots a
   const running = rows.find((t) => phaseOf(t, Date.now()) === 'running');
   const seated = (await srv.get(`/api/tournaments/${running.id}`)).data.players.map((p) => p.nick).sort();
   assert.deepEqual(seated, showcaseRegistrants(running).map((r) => r.nick).sort());
+  srv.makeDue(registering.id);
+  let started;
+  for(let i=0;i<50;i++){
+    started=await srv.get(`/api/tournaments/${registering.id}`);
+    if(started.data.tournament.status==='running')break;
+    await sleep(100);
+  }
+  assert.equal(started.data.tournament.status,'running');
+  assert.equal(started.data.players.filter(p=>p.isBot).length,12,'a pre-registered human must not reduce the promised twelve-bot field');
+  assert.equal(started.data.players.filter(p=>!p.isBot).length,1);
+
 });
 
 test('demo events pay no prize money', async () => {

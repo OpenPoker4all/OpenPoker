@@ -85,7 +85,9 @@ test('first-card-dealt billing charges Hour 1 on deal, Table Edit mints new immu
   billing.credit({ userId: 2, amountCents: 5000, reference: 'org-seed', actor: 1 });
   billing.subscribe({ userId: 2, role: 'organizer', idempotencyKey: 'sub-1' }); // -900 -> 4100
 
-  // First-card-dealt charges Hour 1 ($5 = 500c) once, then is free inside the 60m window
+  // Pre-deal seating check passes without charging while funded, then first-card-dealt charges Hour 1 ($5 = 500c) once
+  assert.equal(billing.canStartCashOnFirstDeal({ userId: 2, tableId: 'tbl-1' }), true);
+  assert.equal(billing.account(2).balance_cents, 4100);
   const firstDeal = billing.startCashOnFirstDeal({ userId: 2, tableId: 'tbl-1' });
   assert.equal(firstDeal.ok, true);
   assert.equal(firstDeal.charged, true);
@@ -107,8 +109,10 @@ test('first-card-dealt billing charges Hour 1 on deal, Table Edit mints new immu
   assert.deepEqual(billing.editCashTable({ userId: 2, oldTableId: 'tbl-1', idempotencyKey: 'edit-1', payload: 'blinds-2-4', edit: () => ({ id: 'tbl-should-not-run' }) }), edited);
   assert.equal(billing.account(2).balance_cents, 3400);
 
-  // Tournament per-registered-player platform fee: 40 entrants * $0.35 = $14.00 (1400c)
+  // Tournament per-registered-player platform fee participates atomically inside an outer BEGIN IMMEDIATE transaction
+  f.db.exec('BEGIN IMMEDIATE');
   const metered = billing.chargeTournamentEntrants({ userId: 2, tournamentId: 'mtt-1', entrants: 40 });
+  f.db.exec('COMMIT');
   assert.equal(metered.charged, true);
   assert.equal(metered.fee_cents, 1400);
   assert.equal(billing.account(2).balance_cents, 2000);

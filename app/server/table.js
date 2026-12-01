@@ -14,6 +14,7 @@ import { FOLD_WIN_BOT_MS, FOLD_WIN_MS, SHOWDOWN_CLEAR_MS, runPresentationMs } fr
 import { mysteryBountyAmounts, payoutFor, payoutTable, ticketFor } from './tournament.js';
 import { organizerSpinOutcome } from './organizer-spin-prizes.js';
 import { SPIN_SEATS, SPIN_TICKET_TOTAL, isSpinStake, spinBlindLevel, spinOutcome } from './spin.js';
+import { publicSpinProduct, spinProductOutcome } from './spin-products.js';
 import { ACTION_SECONDS, isRushGame, parseActionSeconds } from './validate.js';
 import { breakState, syncBlindClock, levelDeadline } from './tournament-clock.js';
 import { clampTournamentLevel, tournamentLevelBlinds } from './tournament-blinds.js';
@@ -98,6 +99,10 @@ export class PokerTable {
     this.straddleRound = null;
     this.pendingDeal = null;
     this.spin = cfg.game === 'spingold';
+    this.spinProduct = publicSpinProduct(cfg);
+    this.spinStartingChips = null;
+    this.spinDrawTicket = null;
+    if (this.spinProduct?.actionSeconds) this.actionTimeMs = this.spinProduct.actionSeconds * 1000;
     this.spinMultiplier = null;
     this.spinPrize = 0;
     this.spinPayouts = null;
@@ -257,7 +262,8 @@ export class PokerTable {
       leaveAfterHand: false,
       sitOutNextBigBlind: false,
       sitOutAll: false,
-      insurance: false,
+      insurance: player.insurance === true,
+      insurancePremium: player.insurance === true ? player.insurancePremium : 0,
       sessionId,
       // Joining a running cash table owes a big blind (posted on the next deal, or waited for with
       // Wait for BB): no free hand. Automatic moves (Rush, balancing) and the first hand owe nothing.
@@ -430,7 +436,7 @@ export class PokerTable {
 
   /** Jackpot SNG runs only at an observed play-money stake (5,000 / 10,000, fixed buy-in). */
   spinStakeValid() {
-    return this.spin && isSpinStake(Number(this.cfg.min_buyin), Number(this.cfg.max_buyin));
+    return this.spin && (!!this.spinProduct || isSpinStake(Number(this.cfg.min_buyin), Number(this.cfg.max_buyin)));
   }
 
   /** A Spin has started once its prize is drawn; nobody may join it after that. */
@@ -440,10 +446,20 @@ export class PokerTable {
 
   /** Commit the paid pool or draw the Play Money prize before the first hand. */
   drawSpin() {
-    const outcome = this.pendingSpinOutcome || this.hooks.spinOutcome?.(this) || spinOutcome(Number(this.cfg.min_buyin), this.spinTicket());
+    const outcome = this.pendingSpinOutcome || (this.spinProduct
+      ? spinProductOutcome(this.spinProduct, this.spinDrawTicket ??= this.spinTicket())
+      : this.hooks.spinOutcome?.(this) || spinOutcome(Number(this.cfg.min_buyin), this.spinTicket()));
+    if (this.spinProduct && (this.handNo !== 0 || this.occupiedSeats().length !== SPIN_SEATS)) {
+      throw new Error('Native Spin stack assignment requires three waiting entrants');
+    }
     this.pendingSpinOutcome = outcome;
     try { this.hooks.beforeSpinDraw?.(this, outcome); }
     catch (error) { if (this.cfg.chip_economy) this.financialError = 'Spin funding reconciliation required'; throw error; }
+    this.hooks.onSpinInsurance?.(this, outcome);
+    if (this.spinProduct) {
+      this.spinStartingChips = outcome.startingChips;
+      for (const seat of this.occupiedSeats()) seat.player.stack = outcome.startingChips;
+    }
     this.pendingSpinOutcome = null;
     this.spinOutcome = outcome;
     this.spinMultiplier = outcome.multiplier;
@@ -488,12 +504,17 @@ export class PokerTable {
 
   /** A finished or human-less Spin goes back to a fresh, undrawn table between hands. */
   resetSpinIfIdle() {
+    if (this.spinProduct && this.spinDrawTicket != null && !this.spinStarted() && !this.occupiedSeats().length) {
+      this.spinDrawTicket = null;
+      this.pendingSpinOutcome = null;
+      return true;
+    }
     if (!this.spinStarted() || this.handInProgress()) return false;
     if (!this.spinWinner && this.humans().length) return false;
     for (const seat of this.seats) seat.player = null;
     Object.assign(this, {
       handNo: 0, spinOutcome: null, spinMultiplier: null, spinPrize: 0, spinPayouts: null, spinWinner: null, finished: [],
-      spinStartedAt: 0, spinCompletedHands: 0, spinLevel: 0,
+      spinStartedAt: 0, spinCompletedHands: 0, spinLevel: 0, spinStartingChips: null, spinDrawTicket: null,
       sb: this.cfg.sb, bb: this.cfg.bb, minRaise: this.cfg.bb, street: 'idle', nextHandAt: 0,
     });
     return true;
@@ -1049,24 +1070,8 @@ export class PokerTable {
     return { ok: true };
   }
 
-  setInsurance(userId, value) {
-    if (this.cfg.chip_economy) return { ok: false, error: 'Insurance is unavailable in organizer chip games' };
-    if (!this.spin) return { ok: false, error: 'insurance is Jackpot SNG only' };
-    // Native Spin insurance settlement is unobserved; do not invent premiums/payouts.
-    return { ok: false, error: 'Insurance is not available in OpenPlayers' };
-    if (this.street !== 'idle' && this.street !== 'ended') return { ok: false, error: 'between hands only' };
-    const seat = this.seatOf(userId);
-    if (!seat?.player) return { ok: false, error: 'not seated' };
-    const p = seat.player;
-    if (value && !p.insurance) {
-      const premium = Math.round(this.cfg.min_buyin * 0.05);
-      if (p.stack <= premium) return { ok: false, error: 'not enough stack for insurance' };
-      p.stack -= premium;
-      p.insurance = true;
-      p.insurancePremium = premium;
-      this.emit({ type: 'insurance_bought', seat: seat.index, premium });
-    }
-    return { ok: true };
+  setInsurance() {
+    return { ok: false, error: 'Choose insurance when buying the seat, before the draw' };
   }
 
   /** Per-player: whether to be offered running it more than once when all-in. Off means "once". */
@@ -1923,7 +1928,10 @@ export class PokerTable {
         players, board: this.board.map(cardStr), pot: summary.pot, result: summary,
         heroCards: hero ? hero.cards.map(cardStr).join(' ') : '',
         actions: this.log || [],
-        meta: { button: this.button, blinds: this.handBlinds || null },
+        meta: { button: this.button, blinds: this.handBlinds || null,
+          ...(this.spinProduct ? { spin: { productKey: this.spinProduct.key, entryRaw: this.spinProduct.entryRaw,
+            startingChips: this.spinStartingChips, multiplier: this.spinMultiplier,
+            prizePool: this.spinPrize, prizes: this.spinPayouts } } : {}) },
       });
     }
   }
@@ -2293,6 +2301,8 @@ export class PokerTable {
       spin: this.spin ? {
         ...(spinTerms ? { payoutModel: spinTerms.payoutModel, rakePercent: spinTerms.rakePercent, rakeAmount: spinTerms.rakeAmount, entryTotal: spinTerms.entryTotal } : {}),
         multiplier: this.spinMultiplier, prize: this.spinPrize, buyIn: Number(this.cfg.min_buyin),
+        startingChips: this.spinStartingChips,
+        chipUnit: this.spinProduct ? 1 : 100,
         payouts: this.spinPayouts, finished: this.finished, winner: this.spinWinner,
         blindLevel: this.spinLevel || null,
         smallBlind: this.spinLevel ? this.sb : null,

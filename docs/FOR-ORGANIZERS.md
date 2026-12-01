@@ -78,7 +78,15 @@ Your club's **Cash Chips** economy is strictly isolated to your Organizer ID:
 
 ---
 
-## 6. Organizer Responsibilities
+## 6. Tiered Club Subscription Passes & Nervix World 3D Salon
+
+Inside **My Casino**, Organizers can publish up to **4 recurring Club Subscription Passes** (`POST /api/organizers/me/tiers` · public `GET /api/organizers/:id/tiers`):
+- Choose **Weekly** or **Monthly** duration, USD price, and optional fixed **virtual Club Chip allowance** per renewal.
+- Toggle **`includesWorldSalon`** to bundle access to your **Nervix World 3D Salon** (`bld_dangg` in Fountain Square via `/api/world/claim`), unifying your poker/casino club and 3D social lounge under one clean **NervixPay** club pass.
+
+---
+
+## 7. Organizer Responsibilities
 
 - Keep your Organizer Service Credits funded so active cash tables and scheduled tournaments run smoothly without interruption.
 - You are solely responsible for complying with all local laws and age requirements (`18+`/`21+`) in your jurisdiction. OpenPlayers.live provides B2B social-club hosting software only and never processes or mediates player real-money cashouts.

@@ -49,6 +49,7 @@ OpenPlayers.live turns open-source game development into a direct, self-running 
    }
    ```
    Include automated unit tests for input validation, chip conservation, RTP bounds (for slots), disconnect/rejoin, and restart recovery.
+   - **Tier-2 Declarative Slot Plugin SDK (`app/server/slot-plugin-sdk.js`):** Define a 5-reel manifest (symbols, weights, paylines, paytable) and verify it with `verifySlotPluginRtp(manifest, { spins: 100000 })`. Every published slot plugin must simulate strictly inside `88%–97%` RTP over 100,000 spins and conserve chips atomically. See **`emerald-orbit-slots`** as the first flagship reference slot plugin.
 
 3. **Open a Pull Request on `OpenPoker4all/OpenPoker`**
    - Sign off every commit with DCO (`git commit -s`), confirming 100% original code/art or compatible open licenses.
