@@ -1,3 +1,5 @@
+import { buyInBalance } from '../lib/buyIn';
+import { canInsureSpin, spinChips, spinEntryIntent } from '../lib/spinEntry';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { api, chips, GAME_LABEL, LobbyTable, money, User } from '../lib/api';
 import { useApp } from '../lib/store';
@@ -80,7 +82,7 @@ function fmtStakes(t: LobbyTable) {
 }
 
 function tableAmount(t: LobbyTable, amount: number) {
-  return t.chip_economy ? cashChips(amount) : money(amount);
+  return t.chip_economy ? cashChips(amount) : canInsureSpin(t) ? spinChips(amount) : money(amount);
 }
 
 /** `?game=<tab>` picks a lobby tab; plain `?play=1` means Hold'em (the phone shows its game list first). */
@@ -97,6 +99,7 @@ export function Lobby() {
   const [data, setData] = useState<any>(null);
   const [gameTab, setGameTab] = useState(playRouteTab(route) ?? 'holdem');
   const [selected, setSelected] = useState<string | null>(null);
+  const [insuredSpin, setInsuredSpin] = useState(false);
   const [buyinTable, setBuyinTable] = useState<LobbyTable | null>(null);
   const [buyin, setBuyin] = useState(0);
   const [seat, setSeat] = useState<number | null>(null);
@@ -279,13 +282,14 @@ export function Lobby() {
 
   const openJoin = (t: LobbyTable) => {
     sound.play('click', { volume: .6 });
+    setInsuredSpin(false);
     setBuyinTable(t);
     const pct = Math.max(0, Math.min(100, Number(localStorage.getItem('ggpoker.buyinPct') || 0)));
     const preferred = pct > 0 ? Math.round((t.max_buyin * pct) / 100 / 100) * 100 : t.min_buyin;
     const amount = Math.max(t.min_buyin, Math.min(t.max_buyin, preferred));
     setBuyin(amount);
     setSeat(null);
-    if (localStorage.getItem('ggpoker.autoBuyin') === '1' && user && user.balance >= amount) {
+    if (!canInsureSpin(t) && localStorage.getItem('ggpoker.autoBuyin') === '1' && user && user.balance >= amount) {
       if (localStorage.getItem('ggpoker.newWindowTables') === '1') {
         window.open(`${location.origin}/#/table/${t.id}?buyin=${amount}`, '_blank', 'width=1200,height=961');
       } else {
@@ -295,23 +299,19 @@ export function Lobby() {
     }
   };
 
-  const confirmJoin = async () => {
+  const confirmJoin = (newWindow = localStorage.getItem('ggpoker.newWindowTables') === '1') => {
     if (!buyinTable) return;
     if (!user) { navigate('/login'); return; }
-    if (user.balance < buyin) {
+    const insured = canInsureSpin(buyinTable) && insuredSpin;
+    if (buyInBalance(buyinTable, user.balance) < buyin * (insured ? 2 : 1)) {
       toast({ kind: 'error', title: 'Not enough balance', body: 'Visit the cashier to top up your play balance.' });
       return;
     }
-    const url = `${location.origin}/#/table/${buyinTable.id}?buyin=${buyin}${seat != null ? `&seat=${seat}` : ''}`;
-    if (localStorage.getItem('ggpoker.newWindowTables') === '1') {
-      window.open(url, '_blank', 'width=1200,height=961');
-      setBuyinTable(null);
-      setOpeningTable(null);
-    } else {
-      setOpeningTable(buyinTable.id);
-      setBuyinTable(null);
-      navigate(`/table/${buyinTable.id}?buyin=${buyin}${seat != null ? `&seat=${seat}` : ''}`);
-    }
+    const intent = insured ? spinEntryIntent(buyinTable.id,user.id,buyin) : null;
+    const path = `/table/${buyinTable.id}?buyin=${buyin}${seat != null ? `&seat=${seat}` : ''}${intent ? `&spinEntry=${intent}` : ''}`;
+    if (newWindow) window.open(`${location.origin}/#${path}`, '_blank', 'width=1200,height=961');
+    else { setOpeningTable(buyinTable.id); navigate(path); }
+    setBuyinTable(null);
   };
 
   const createHost = async () => {
@@ -661,7 +661,11 @@ export function Lobby() {
                   ))}
                 </div>
               </div>
-              <div className="field">
+              {canInsureSpin(buyinTable) ? <div className="field">
+                <p>Spin entry: <b>{spinChips(buyin)}</b></p>
+                <label><input type="checkbox" checked={insuredSpin} onChange={e => setInsuredSpin(e.target.checked)} /> Add Spin insurance · {spinChips(buyin)}</label>
+                <p>On ×2, your entry and insurance cost are returned immediately. You still play for the prize. Other multipliers pay no insurance refund.</p>
+              </div> : <>              <div className="field">
                 <label>Buy-in amount</label>
                 <input
                   type="range"
@@ -688,17 +692,12 @@ export function Lobby() {
                     {Math.round(f * 100)}%
                   </button>
                 ))}
-              </div>
+              </div></>}
             </div>
             <div className="modal-foot">
               <button className="btn btn-dark" onClick={() => setBuyinTable(null)}>Cancel</button>
-              <button className="btn btn-dark buyin-newwin" onClick={() => {
-                if (!buyinTable) return;
-                const url = `${location.origin}/#/table/${buyinTable.id}?buyin=${buyin}${seat != null ? `&seat=${seat}` : ''}`;
-                window.open(url, '_blank', 'width=1200,height=961');
-                setBuyinTable(null);
-              }}>New window</button>
-              <button className="btn btn-red" onClick={confirmJoin}>Take a seat · {tableAmount(buyinTable, buyin)}</button>
+              <button className="btn btn-dark buyin-newwin" onClick={() => confirmJoin(true)}>New window</button>
+              <button className="btn btn-red" onClick={() => confirmJoin()}>Take a seat · {tableAmount(buyinTable, buyin * (canInsureSpin(buyinTable) && insuredSpin ? 2 : 1))}</button>
             </div>
           </div>
         </div>

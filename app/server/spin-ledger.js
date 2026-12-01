@@ -25,3 +25,22 @@ export function closeSpinSession(userId, sessionId, reason) {
     sessionId, reference: outReference(sessionId), onDuplicate: 'skip',
   });
 }
+
+export function refundSpinInsurance(userId, sessionId, amount, reason = 'Spin insurance refund') {
+  if (!sessionId || !amount) return { applied: false };
+  return addTransactionEx(userId, 'insurance_refund', Number(amount), reason, 'USD', {
+    sessionId, reference: `insurance-refund:${sessionId}`, onDuplicate: 'skip',
+  });
+}
+
+/** Settle opt-in insurance once at draw. The 2x outcome returns both premium and buy-in. */
+export function settleSpinInsurance(table, outcome) {
+  if (table.cfg.chip_economy) return [];
+  return table.humans().filter((p) => p.insurance && p.sessionId).map((p) => outcome.multiplier === 2
+    ? addTransactionEx(p.id, 'insurance_refund', Number(table.cfg.min_buyin) * 2,
+      `${table.cfg.name} — Spin insurance 2x refund`, 'USD',
+      { sessionId: p.sessionId, reference: `insurance-refund:${p.sessionId}`, onDuplicate: 'skip' })
+    : addTransactionEx(p.id, 'insurance_settled', 0,
+      `${table.cfg.name} — Spin insurance settled at ${outcome.multiplier}x`, 'USD',
+      { sessionId: p.sessionId, reference: `insurance-settled:${p.sessionId}`, onDuplicate: 'skip' }));
+}

@@ -1,4 +1,5 @@
 import { EMERALD_RAIL_RATIO } from '../game/tableStage';
+import { consumeSpinIntent } from '../lib/spinEntry';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { seatFlag } from '../lib/seatFlag';
 import { useApp } from '../lib/store';
@@ -418,7 +419,22 @@ export function TablePage({ tableId }: { tableId: string }) {
     ws.onopen = () => {
       if (wsRef.current !== ws) return;
       setConnected(true);
-      ws.send(JSON.stringify({ type: 'join_table', tableId, buyin, observe, rejoin: everJoined.current || wasSeatedHere(tableId), seat: seatParam != null ? Number(seatParam) : null, waitForBlinds: joinWaitRef.current }));
+      const rejoin = everJoined.current || wasSeatedHere(tableId);
+      const url = new URL(window.location.href);
+      const [route, search] = url.hash.split('?');
+      const params = new URLSearchParams(search);
+      const intent = params.get('spinEntry');
+      let spinInsurance = false;
+      if (intent) {
+        params.delete('spinEntry');
+        history.replaceState(history.state,'',route+'?'+params);
+        spinInsurance = consumeSpinIntent(intent,tableId,Number(userKey),buyin);
+        if (!spinInsurance && !rejoin && !observe) {
+          toast({kind:'error',title:'Spin entry expired',body:'Choose your entry again in the lobby.'});
+          ws.close(); navigate('/lobby?game=spin'); return;
+        }
+      }
+      ws.send(JSON.stringify({ type: 'join_table', tableId, buyin, observe, rejoin, ...(spinInsurance && !observe ? {spinInsurance:true} : {}), seat: seatParam != null ? Number(seatParam) : null, waitForBlinds: joinWaitRef.current }));
     };
     ws.onmessage = (ev) => {
       if (wsRef.current !== ws) return;
@@ -1449,7 +1465,7 @@ export function TablePage({ tableId }: { tableId: string }) {
           {state?.straddle && <button disabled={!me} title="Post a straddle automatically whenever you are asked" onClick={() => send({ type: 'option', tableId, autoStraddle: !me?.autoStraddle })}>{me?.autoStraddle ? '✓ ' : ''}Auto-straddle</button>}
           <button disabled={!me} title={me ? '' : 'Take a seat first'} onClick={() => { const v = !autoMuck; setAutoMuck(v); localStorage.setItem('ggpoker.automuck', v ? '1' : '0'); send({ type: 'option', tableId, autoMuck: v }); }}>{autoMuck ? '✓ ' : ''}Auto-muck losing hand</button>
           {!!state?.runItOffered && <button disabled={!me} title={me ? '' : 'Take a seat first'} onClick={() => send({ type: 'option', tableId, runItAsk: !(me?.runItAsk ?? true) })}>{(me?.runItAsk ?? true) ? '✓ ' : ''}Offer to run it more than once</button>}
-          {state?.spin && <button disabled title="Insurance is not available in OpenPlayers yet">Insurance — not available</button>}
+          {state?.spin && <button disabled title="Insurance is chosen with the buy-in, before the prize draw">Insurance — choose before joining</button>}
           <button onClick={() => { const v = !fourColor; setFourColor(v); localStorage.setItem('ggpoker.fourcolor', v ? '1' : '0'); }}>{fourColor ? '✓ ' : ''}Four-colour deck</button>
           <button onClick={() => { const v = !animOff; setAnimOff(v); localStorage.setItem('ggpoker.animations', v ? '0' : '1'); }}>{animOff ? 'Enable animations' : 'Disable animations'}</button>
           <button onClick={() => navigate('/hand-history')}>Hand history</button>
