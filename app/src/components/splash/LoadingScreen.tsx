@@ -2,8 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import '../../loading-screen.css';
 
 export const INTRO_READ_MS = 4500;
-const INTRO_IMAGE = '/assets/brand/openpoker-intro.png?v=site-portrait-1';
-const INTRO_VIDEO = '/assets/brand/dangg-intro.mp4?v=2';
+const INTRO_IMAGE = '/assets/brand/openpoker-intro.png?v=openplayers-1';
+const INTRO_VIDEO = '/assets/brand/dangg-intro.mp4?v=3';
 /** First frame of the coin reveal: the boot shell and version check show it, so the reveal is the first thing on screen. */
 const INTRO_FIRST_FRAME = '/assets/brand/dangg-intro-first.webp?v=1';
 /** Safety net if the video never reaches its end (autoplay blocked, stalled decode). */
@@ -102,13 +102,13 @@ export function LoadingScreen({ ready, bypass = false, children }: { readonly re
 
   return <>
     <div className="ls-content" inert={!done && !bypass} aria-hidden={!done && !bypass ? true : undefined}>{children}</div>
-    {!done && !bypass && <div className={`ls${leaving ? ' ls--leaving' : ''}`} role="status" aria-label="Introducing OpenPoker, the project behind DanGG">
+    {!done && !bypass && <div className={`ls${leaving ? ' ls--leaving' : ''}`} role="status" aria-label="Introducing OpenPoker, the project behind OpenPlayers">
       <div className="ls-ambient" style={{ backgroundImage: `url(${INTRO_IMAGE})` }} aria-hidden="true" />
-      <img ref={poster} className={`ls-poster${played ? '' : ' ls-poster--hidden'}`} src={INTRO_IMAGE} alt="Hi, I’m Dan. Let me introduce you to OpenPoker, the open-source project behind DanGG. OpenPoker4all / OpenPoker on GitHub. Built by DansiDanutz." onLoad={() => setLoaded(true)} onError={() => setFailed(true)} />
+      <img ref={poster} className={`ls-poster${played ? '' : ' ls-poster--hidden'}`} src={INTRO_IMAGE} alt="Hi, I’m Dan. Let me introduce you to OpenPoker, the open-source project behind OpenPlayers. OpenPoker4all / OpenPoker on GitHub. Built by DansiDanutz." onLoad={() => setLoaded(true)} onError={() => setFailed(true)} />
       {videoOk && <video ref={clip} className="ls-video" src={INTRO_VIDEO} poster={INTRO_FIRST_FRAME} muted playsInline preload="auto" aria-hidden="true" onEnded={() => setPlayed(true)} onError={() => { setVideoOk(false); setPlayed(true); }} />}
-      {failed && <p className="ls-fallback">OpenPoker · The project behind DanGG<br />Built by DansiDanutz</p>}
+      {failed && <p className="ls-fallback">OpenPoker · The project behind OpenPlayers<br />Built by DansiDanutz</p>}
       <canvas ref={canvas} className="ls-particles" aria-hidden="true" />
-      {read && !ready && <div className="ls-progress"><progress aria-label="Connecting to DanGG" /><span>Connecting to DanGG…</span></div>}
+      {read && !ready && <div className="ls-progress"><progress aria-label="Connecting to OpenPlayers" /><span>Connecting to OpenPlayers…</span></div>}
     </div>}
   </>;
 }
