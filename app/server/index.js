@@ -2087,17 +2087,18 @@ function showcaseSequence() {
   };
 }
 
-/** Finished demo rows and rooms are housekeeping, not history. */
-function pruneShowcaseTournaments(now) {
-  const cutoff = new Date(now - SHOWCASE_RULES.pruneAfterMinutes * 60_000).toISOString();
-  const stale = db.prepare("SELECT id FROM tournaments WHERE id LIKE 'showcase-%' AND status='completed' AND start_at < ?").all(cutoff);
-  for (const { id } of stale) {
-    if (TOURNAMENT_ROOMS.has(id)) continue;
-    db.prepare('DELETE FROM tourney_regs WHERE tournament_id=?').run(id);
-    db.prepare('DELETE FROM tourney_award_entries WHERE tournament_id=?').run(id);
-    deleteTournamentRoomState(id);
-    db.prepare('DELETE FROM tournaments WHERE id=?').run(id);
-  }
+/** An old empty row is retained as history but no longer counts as live coverage. */
+function showcaseCoversActivePhase(t, now) {
+  const room = TOURNAMENT_ROOMS.get(t.id);
+  if (room?.winner) return false;
+  if (room?.alivePlayers().length || showcaseHasHumans(t.id)) return true;
+  const started = Date.parse(t.start_at);
+  return Number.isFinite(started)
+    && started >= now - SHOWCASE_RULES.coverageMaxAgeMinutes * 60_000;
+}
+
+/** Release closed in-memory rooms; tournament rows and evidence are history. */
+function pruneShowcaseTournaments() {
   // A won demo room goes once its tables have closed (nobody is watching the result any more).
   for (const [id, room] of TOURNAMENT_ROOMS) {
     if (isShowcaseId(id) && room.winner && !room.flights.some((f) => LIVE_TABLES.has(f.id))) TOURNAMENT_ROOMS.delete(id);
@@ -2112,7 +2113,10 @@ function pruneShowcaseTournaments(now) {
 function keepShowcaseTournaments(now = Date.now()) {
   const rows = db.prepare("SELECT * FROM tournaments WHERE id LIKE 'showcase-%' AND status IN ('registering','running')").all();
   const seq = showcaseSequence();
-  const plan = planShowcase(rows, now, { nextSeq: seq.next, hasHumans: showcaseHasHumans });
+  const active = new Map(rows.map(t => [t.id, showcaseCoversActivePhase(t, now)]));
+  const plan = planShowcase(rows, now, {
+    nextSeq: seq.next, hasHumans: showcaseHasHumans, isActive: t => active.get(t.id),
+  });
   const step = (label, fn) => { try { fn(); } catch (err) { console.error('showcase', label, err); } };
   for (const id of plan.start) step(`start ${id}`, () => startShowcaseTournament(rows.find((t) => t.id === id)));
   const insert = db.prepare(`INSERT INTO tournaments (id,name,game,buyin,fee,gtd,start_at,status,max_players,entrants,starting_stack,blind_speed,late_reg,format,mode)
@@ -2126,15 +2130,16 @@ function keepShowcaseTournaments(now = Date.now()) {
   }
   for (const id of plan.retire) step(`retire ${id}`, () => closeShowcaseTournament(id));
   // A running demo event that lost its bots before anyone finished (a restart without
-  // a snapshot, an event opened by hand) gets its field back.
+  // a snapshot, an event opened by hand) gets its field back only while it is
+  // still current coverage. Old empty rows remain untouched history.
   for (const t of rows) {
-    if (t.status !== 'running' || plan.retire.includes(t.id)) continue;
+    if (t.status !== 'running' || plan.retire.includes(t.id) || !active.get(t.id)) continue;
     step(`reseed ${t.id}`, () => {
       const room = ensureTournamentRoom(t);
       if (seedShowcaseBots(room, t)) scheduleTournamentRoomSave(room);
     });
   }
-  step('prune', () => pruneShowcaseTournaments(now));
+  step('prune', () => pruneShowcaseTournaments());
 }
 
 /** Tell a registrant where their flight is (SSE; the client shows a "Go to table" toast). */
@@ -2571,12 +2576,20 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/tournaments') {
       const u = userByToken(tokenFrom(req));
       const uid = u?.id || null;
-      const rows = db.prepare(`SELECT * FROM tournaments WHERE enabled=1 AND NOT (id LIKE 'showcase-%' AND status='completed') AND (COALESCE(private,0)=0 OR owner_id=?
+      const readRows = () => db.prepare(`SELECT * FROM tournaments WHERE enabled=1 AND NOT (id LIKE 'showcase-%' AND status='completed') AND (COALESCE(private,0)=0 OR owner_id=?
         OR EXISTS (SELECT 1 FROM tourney_regs r WHERE r.tournament_id=tournaments.id AND r.user_id=?)
         OR EXISTS (SELECT 1 FROM tourney_award_entries a WHERE a.tournament_id=tournaments.id AND a.user_id=? AND a.entry_id IS NOT NULL)
         OR EXISTS (SELECT 1 FROM organizer_chip_tickets k WHERE k.tournament_id=tournaments.id AND k.holder_id=? AND k.state IN ('redeemed','consumed'))) ORDER BY start_at`).all(uid, uid, uid, uid);
+      let rows=readRows();
+      const covered=rows.filter(t=>isShowcaseId(t.id)&&t.status==='running'&&showcaseCoversActivePhase(t,Date.now()));
+      const lateOpen=covered.some(t=>Date.parse(t.start_at)+t.late_reg*60_000>Date.now());
+      if(SHOWCASE_ENABLED&&(!covered.length||!lateOpen)){
+        keepShowcaseTournaments();
+        rows=readRows();
+      }
       const regs = u ? db.prepare('SELECT tournament_id FROM tourney_regs WHERE user_id = ?').all(u.id).map((r) => r.tournament_id) : [];
-      return json(res, 200, { tournaments: rows, registered: regs });
+      const visible=rows.filter(t=>!(isShowcaseId(t.id)&&t.status==='running'&&!showcaseCoversActivePhase(t,Date.now())));
+      return json(res, 200, { tournaments: visible, registered: regs });
     }
 
     if (p === '/api/tournaments/host' && req.method === 'GET') {
