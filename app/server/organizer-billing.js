@@ -30,6 +30,7 @@ function nextMonth(ms) {
   return date.toISOString();
 }
 function transaction(db, fn) {
+  if (db.isTransaction) return fn();
   db.exec('BEGIN IMMEDIATE');
   try { const result = fn(); db.exec('COMMIT'); return result; }
   catch (error) { db.exec('ROLLBACK'); throw error; }
@@ -327,6 +328,13 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     if (!result?.id) fail('Reschedule failed.');
     return record(userId, k, 'reschedule', payload, { id: result.id });
   });
+  function canStartCashOnFirstDeal({ userId, tableId }) {
+    if (mode !== 'enforce') return true;
+    if (!activeUser(userId) || !access(userId, 'organizer').active) return false;
+    const existing = cashSession(userId, tableId);
+    if (existing && Date.parse(existing.paid_until) > now()) return true;
+    return balance(userId) + feeCredit(userId) >= cashUsage(userId).next_hour_cents;
+  }
   const startCashOnFirstDeal = ({ userId, tableId }) => {
     if (mode !== 'enforce') return { ok: true, charged: false, session: null };
     return transaction(db, () => {
@@ -350,6 +358,16 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
       return { ok: true, charged: true, session: cashSession(userId, tableId) };
     });
   };
+  function replayTableEdit({ userId, oldTableId, idempotencyKey: k }) {
+    if (mode !== 'enforce' || !k) return null;
+    user(userId); key(k);
+    const old = db.prepare('SELECT * FROM organizer_billing_operations WHERE user_id=? AND idempotency_key=?').get(userId, k);
+    if (!old) return null;
+    if (old.kind !== 'table_edit') fail('Idempotency key already used with different details.', 409, 'idempotency_conflict');
+    const parsed = JSON.parse(old.payload || '{}');
+    if (parsed.oldTableId !== oldTableId) fail('Idempotency key already used with different details.', 409, 'idempotency_conflict');
+    return JSON.parse(old.result_id);
+  }
   const editCashTable = ({ userId, oldTableId, idempotencyKey: k, payload = '', edit }) => {
     if (mode !== 'enforce') return edit();
     return transaction(db, () => {
@@ -391,5 +409,5 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     user(id);
     return db.prepare('SELECT * FROM organizer_billing_ledger WHERE user_id=? ORDER BY id DESC LIMIT 100').all(id);
   }
-  return { grantEntryFeeCredit, mode, tariffs: ORGANIZER_TARIFFS, ecosystemTariffs: ECOSYSTEM_TARIFFS, account, credit, reserveCreditRefund, markCreditRefundPaid, cancelCreditRefund, getCreditRefund, listCreditRefunds, subscribe, squeeze3dAccount, purchaseSqueeze3d, requireMembership, setup, replay, cashSession, startCash, startCashOnFirstDeal, editCashTable, chargeTournamentEntrants, stopCash, tickCash, canDeal, reschedule, history };
+  return { grantEntryFeeCredit, mode, tariffs: ORGANIZER_TARIFFS, ecosystemTariffs: ECOSYSTEM_TARIFFS, account, credit, reserveCreditRefund, markCreditRefundPaid, cancelCreditRefund, getCreditRefund, listCreditRefunds, subscribe, squeeze3dAccount, purchaseSqueeze3d, requireMembership, setup, replay, replayTableEdit, cashSession, startCash, canStartCashOnFirstDeal, startCashOnFirstDeal, editCashTable, chargeTournamentEntrants, stopCash, tickCash, canDeal, reschedule, history };
 }

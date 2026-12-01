@@ -64,6 +64,16 @@ test('ecosystem HTTP endpoints serve Founding Creators, paid Cash Table Edit (Ne
   assert.equal(me.data.tables.some((row) => row.id === oldId), false);
   assert.equal(me.data.tables.some((row) => row.id === edited.data.id), true);
 
+  // Retrying the same Cash Table Edit idempotencyKey after oldId is retired recovers the new Table ID without double-charging
+  const editRetry = await srv.post(`/api/marketplace/billing/cash/${encodeURIComponent(oldId)}/edit`, {
+    token: host.token,
+    body: { name: 'Alpha Cash v2', sb: 100, bb: 200, min_buyin: 4000, max_buyin: 20000, rakePercent: 4, rakeCap: 300, idempotencyKey: 'eco-edit-1' },
+  });
+  assert.equal(editRetry.status, 200, JSON.stringify(editRetry.data));
+  assert.equal(editRetry.data.replayed, true);
+  assert.equal(editRetry.data.id, edited.data.id);
+  assert.equal((await srv.get('/api/marketplace/billing/me', { token: host.token })).data.balance_cents, 900);
+
   // 3. Set custom Organizer Cash Chip display unit (EUR) and verify on public club card
   const savedProfile = await srv.post('/api/organizers/me/profile', {
     token: host.token,
