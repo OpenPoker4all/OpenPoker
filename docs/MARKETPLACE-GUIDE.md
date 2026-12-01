@@ -36,6 +36,7 @@ Every plugin merged into `OpenPoker` can be tested **100% free in Play Money** b
 | **Nervix World 3D Salon Bridge** (`nervix-world-bridge`) | `Nervix World` | Free Preview | Official ecosystem bridge & salon upgrades | Included with Organizer membership; `20%` royalty on paid salon add-ons |
 | **Cash Chips Assets** (`cash-chips-pack`) | `OpenPlayers.live` | Organizer Asset | Platform Asset (100% Platform) | `$1` per `10,000 Cash Chips` (`100,000` included monthly; burned by table rake) |
 | **3D Card Squeeze** (`squeeze-3d`) | `DansiDanutz` | Free | `$1/month` or `$10` lifetime | Paid in Platform Credits |
+| **Emerald Orbit** (`emerald-orbit-slots`) | `DansiDanutz` | Free (100k-spin verified RTP) | `$15/month` (`20%` Platform Royalty) | `$0.75` per `1,000` club spins (Play Money free) |
 | **Rake Lab** (`rake-lab`) | `OpenPoker Community` | Free | Free open-source reference plugin (PR #224) | `$0` — open-source contributor template |
 | **3rd-Party Creator Slots / Games** | Approved Creators | Free | Creator sets price — **minus `20%` Platform Royalty** from Creator Credits | `$0.75` per `1,000` slot spins (or hourly table meter) |
 
@@ -65,4 +66,9 @@ Every plugin merged into `OpenPoker` can be tested **100% free in Play Money** b
 | `GET /api/marketplace/contributors` | Public | Approved database publisher directory and published works |
 | `GET /api/marketplace/billing` | Public | Active Organizer tariffs, ecosystem tariffs, and billing mode |
 | `POST /api/marketplace/billing/cash/:id/edit` | Organizer | Paid Cash Table edit (`$2`) → mints a **new immutable Table ID** and retires the old ID |
+| `POST /api/marketplace/checkout` | Signed-in buyer | Opt-in (`OPENPLAYERS_MARKETPLACE_AUTO_CHECKOUT=on`) automated direct-to-creator NervixPay checkout with atomic 20% credit reserve |
+| `POST /api/webhooks/nervixpay/marketplace` | Signed HMAC-SHA256 | Automated settlement for `marketplace.order.paid`, `credits.creator.topup` (auto-resumes paused offers), and `credits.organizer.topup` |
+| `GET /api/plugins/slots` · `POST /api/plugins/slots/:id/spin` | Public / Signed-in | Verified Tier-2 Slot Plugin SDK catalog (`emerald-orbit-slots`) and Play Money spin runtime |
+| `GET /api/world/status` · `POST /api/world/claim` | Public / Signed-in | Official **Nervix World** 3D Salon bridge (`bld_dangg` Fountain Square portal & idempotent claims) |
+| `GET /api/organizers/:id/tiers` · `POST /api/organizers/me/tiers` | Public / Organizer | Tiered **Club Subscription Passes** bundling OpenPlayers Club access + Nervix World 3D Salon + fixed virtual Club Chip allowance |
 | `POST /api/organizers/me/chip-unit` | Organizer | Sets custom Cash Chip display unit (`PTS`, `USD`, `EUR`, `RON`, etc.) |

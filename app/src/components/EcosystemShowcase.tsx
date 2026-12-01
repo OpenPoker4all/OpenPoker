@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { marketplaceApi, type EcosystemSnapshot } from '../lib/marketplace-api';
+import { marketplaceApi, type EcosystemSnapshot, type SlotSpinResult, type WorldBridgeStatus } from '../lib/marketplace-api';
 
 const PLUGIN_FALLBACK_LABELS: Record<string, string> = {
   'club-entry': 'Club Entry',
@@ -10,6 +10,10 @@ export function EcosystemShowcase({ onNavigate, onSelectProduct }: {
   onSelectProduct: (productId: string) => void;
 }) {
   const [data, setData] = useState<EcosystemSnapshot | null>(null);
+  const [world, setWorld] = useState<WorldBridgeStatus | null>(null);
+  const [spinResult, setSpinResult] = useState<SlotSpinResult | null>(null);
+  const [actionNote, setActionNote] = useState('');
+  const [busyId, setBusyId] = useState('');
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -17,8 +21,44 @@ export function EcosystemShowcase({ onNavigate, onSelectProduct }: {
     marketplaceApi.ecosystem()
       .then((snapshot) => { if (active) setData(snapshot); })
       .catch((err: unknown) => { if (active) setError(err instanceof Error ? err.message : 'Ecosystem catalog unavailable.'); });
+    marketplaceApi.worldStatus()
+      .then((status) => { if (active) setWorld(status); })
+      .catch(() => { /* optional world bridge */ });
     return () => { active = false; };
   }, []);
+
+  async function trySlotSpin(pluginId: string) {
+    setBusyId(pluginId);
+    setActionNote('');
+    try {
+      const res = await marketplaceApi.spinSlotPlugin(pluginId, 100);
+      setSpinResult(res);
+      setActionNote(`Emerald Orbit Play Money spin: bet 100, won ${res.payout} (Play Money balance: ${res.balance}).`);
+    } catch (err) {
+      setActionNote(err instanceof Error ? err.message : 'Sign in to spin Play Money slot plugins.');
+    } finally {
+      setBusyId('');
+    }
+  }
+
+  async function openWorldSalon() {
+    if (!world?.enabled) {
+      onSelectProduct('nervix-world-bridge');
+      return;
+    }
+    setBusyId('nervix-world-bridge');
+    setActionNote('');
+    try {
+      const claim = await marketplaceApi.createWorldClaim('club_salon', 'openplayers-marketplace');
+      window.open(claim.url, '_blank', 'noopener,noreferrer');
+      setActionNote('Opened Nervix World 3D Salon (bld_dangg).');
+    } catch {
+      if (world.portal_url) window.open(world.portal_url, '_blank', 'noopener,noreferrer');
+      else setActionNote('Sign in to claim your Nervix World 3D Salon pass.');
+    } finally {
+      setBusyId('');
+    }
+  }
 
   if (error) {
     return <section className="mp-section mp-container" aria-label="OpenPlayers Ecosystem">
@@ -36,6 +76,12 @@ export function EcosystemShowcase({ onNavigate, onSelectProduct }: {
         </div>
         <p>Clone OpenPoker, test everything free in Play Money, get merged to main, and earn directly via NervixPay while OpenPlayers powers the runtime meter.</p>
       </div>
+      {actionNote && <div className="mp-notice" role="status">{actionNote}</div>}
+      {spinResult && (
+        <div className="mp-notice" role="status" aria-label="Emerald Orbit Spin Result">
+          <strong>{spinResult.plugin_id}</strong> · Center row: {spinResult.grid.map((col) => col[1]).join(' | ')} · Payout: {spinResult.payout} Play Chips
+        </div>
+      )}
 
       <div className="mp-ecosystem-creators" aria-label="Founding Creators">
         {data.founding_creators.map((creator) => (
@@ -77,9 +123,19 @@ export function EcosystemShowcase({ onNavigate, onSelectProduct }: {
               {plugin.highlights.map((item) => <li key={item}>{item}</li>)}
             </ul>
             <div className="mp-eco-actions">
-              <button type="button" className="mp-button mp-button-primary" onClick={() => onNavigate(plugin.play_path)}>
-                {plugin.play_money_free ? 'Try in Play Money' : 'Open Organizer Transfers'}
-              </button>
+              {plugin.id === 'emerald-orbit-slots' ? (
+                <button type="button" className="mp-button mp-button-primary" disabled={busyId === plugin.id} onClick={() => void trySlotSpin(plugin.id)}>
+                  {busyId === plugin.id ? 'Spinning...' : 'Spin 100 Play Chips'}
+                </button>
+              ) : plugin.id === 'nervix-world-bridge' && world?.enabled ? (
+                <button type="button" className="mp-button mp-button-primary" disabled={busyId === plugin.id} onClick={() => void openWorldSalon()}>
+                  {busyId === plugin.id ? 'Opening...' : 'Enter 3D Salon'}
+                </button>
+              ) : (
+                <button type="button" className="mp-button mp-button-primary" onClick={() => onNavigate(plugin.play_path)}>
+                  {plugin.play_money_free ? 'Try in Play Money' : 'Open Organizer Transfers'}
+                </button>
+              )}
               <button type="button" className="mp-button mp-button-secondary" onClick={() => onSelectProduct(plugin.id)}>
                 View terms
               </button>
