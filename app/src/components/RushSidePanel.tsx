@@ -40,7 +40,7 @@ export function RushSidePanel({ leaderboard, myId, onShowInfo }: Props) {
   );
 }
 
-/** Fast Fold Information: quick fold, a new table each hand, and the DanGG Cash Drop rule. */
+/** Fast Fold Information: quick fold, a new table each hand, and the OpenPlayers Cash Drop rule. */
 export function RushInfoDialog({ cashDrop, onClose }: { cashDrop: CashDropConfig | undefined; onClose: () => void }) {
   const amountBb = cashDrop?.amountBb ?? CASHDROP_DEFAULT_AMOUNT_BB;
   return (
@@ -59,7 +59,7 @@ export function RushInfoDialog({ cashDrop, onClose }: { cashDrop: CashDropConfig
           <p>
             After a Rush hand, there is a {cashDropRateLabel(cashDrop?.rate)} chance that a Cash Drop of {amountBb} big blinds
             goes to one random real (non-bot) player in that hand. It is a flat amount at that stake, not a share of the pot.
-            This is a DanGG house rule.
+            This is a OpenPlayers house rule.
           </p>
         </div>
         <div className="modal-foot"><button type="button" className="btn btn-dark" onClick={onClose}>Close</button></div>

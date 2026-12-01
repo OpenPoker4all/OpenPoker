@@ -31,7 +31,7 @@ function useReducedMotion(): boolean {
   return reduced;
 }
 
-/** Public, swipeable presentation of DanGG. Native scroll-snap does the swiping. */
+/** Public, swipeable presentation of OpenPlayers. Native scroll-snap does the swiping. */
 export function Presentation() {
   const track = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
@@ -51,7 +51,7 @@ export function Presentation() {
     return () => observer.disconnect();
   }, []);
 
-  useEffect(() => { document.title = 'DanGG · Presentation'; }, []);
+  useEffect(() => { document.title = 'OpenPlayers · Presentation'; }, []);
 
   const goTo = useCallback((next: number) => {
     const node = track.current;
@@ -75,7 +75,7 @@ export function Presentation() {
   const labels = useMemo(() => SLIDES.map((slide) => slide.label), []);
 
   return (
-    <main className={'pres' + (index < 2 ? ' pres--fullscreen' : '')} data-slide={index} aria-roledescription="carousel" aria-label="DanGG presentation">
+    <main className={'pres' + (index < 2 ? ' pres--fullscreen' : '')} data-slide={index} aria-roledescription="carousel" aria-label="OpenPlayers presentation">
       <div ref={track} className="pres-track">
         {SLIDES.map((slide, position) => (
           <section key={slide.id} className="pres-slide" aria-roledescription="slide" aria-label={`${position + 1} of ${count}: ${slide.label}`}>

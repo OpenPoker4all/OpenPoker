@@ -28,7 +28,7 @@
 @keyframes pres-glow { 0%, 100% { opacity: .3; } 50% { opacity: 1; } }
 @keyframes pres-sheen { 0%, 45% { transform: translate3d(-130%, 0, 0) skewX(-18deg); } 100% { transform: translate3d(440%, 0, 0) skewX(-18deg); } }
 
-/* The line under DanGG in the pill alternates with a prompt to slide the avatar. */
+/* The line under OpenPlayers in the pill alternates with a prompt to slide the avatar. */
 .pres-swap { display: grid; }
 .pres-swap > em { grid-area: 1 / 1; font-style: normal; white-space: nowrap; }
 .pres-swap-credit { animation: pres-swap-credit 6s ease-in-out infinite; }

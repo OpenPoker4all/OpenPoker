@@ -56,7 +56,7 @@ function ScaleStage({ children }: { children: React.ReactNode }) {
       {rotatePhone && !desktop && <div className="phone-rotate" role="status" aria-live="polite">
         <svg viewBox="0 0 64 64" width="64" height="64" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="22" y="10" width="22" height="42" rx="4"/><path d="M29 46h8M13 38a22 22 0 0 1 2-23m-7 2 7-2 2 7M51 26a22 22 0 0 1-2 23m7-2-7 2-2-7"/></svg>
         <h1>Rotate your phone to portrait</h1>
-        <p>DanGG works in portrait on mobile.</p>
+        <p>OpenPlayers works in portrait on mobile.</p>
         <small>Your game stays connected. Action timers continue.</small>
       </div>}
     </div>

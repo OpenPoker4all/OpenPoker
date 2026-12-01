@@ -406,7 +406,7 @@ function init() {
   ensureSeries();
 }
 
-// DanGG display names replace the GGPoker product names stored by older seeds. Pairs run in
+// OpenPlayers display names replace the GGPoker product names stored by older seeds. Pairs run in
 // order (the exact uppercase/series forms before the bare words); no new name contains an
 // old one, so a second boot changes nothing. Ids, game keys and modes are not touched.
 export const BRAND_RENAMES = Object.freeze([
@@ -416,9 +416,12 @@ export const BRAND_RENAMES = Object.freeze([
   ['Flip & Go', 'Quick Flip'],
   ['Fish Buffet', 'Prize Wheel'],
   ['GG Care', 'Player Care'],
-  ['Ocean Rewards', 'DanGG Rewards'],
-  ['#ThanksGG', '#ThanksDanGG'],
-  ['GGCheers', 'DanGG Cheers'],
+  ['DanGG Rewards', 'OpenPlayers Rewards'],
+  ['#ThanksDanGG', '#ThanksOpenPlayers'],
+  ['DanGG Cheers', 'OpenPlayers Cheers'],
+  ['Ocean Rewards', 'OpenPlayers Rewards'],
+  ['#ThanksGG', '#ThanksOpenPlayers'],
+  ['GGCheers', 'OpenPlayers Cheers'],
   ['GGMasters', 'Masters'],
   ['Daily $100,000 Flipout', 'Daily Chip Flipout'],
   ['WSOP Express', 'Live Series'],
@@ -431,15 +434,15 @@ const BRAND_RENAME_COLUMNS = Object.freeze([
   ['tables', 'name'], ['tournaments', 'name'], ['banners', 'title'], ['banners', 'subtitle'],
 ]);
 
-/** Renames stored GGPoker display names to DanGG ones; returns the number of changed rows. */
+/** Renames stored GGPoker display names to OpenPlayers ones; returns the number of changed rows. */
 export function renameBrandNames() {
   let changed = 0;
   for (const [table, column] of BRAND_RENAME_COLUMNS) {
     const update = db.prepare(`UPDATE ${table} SET ${column} = replace(${column}, ?, ?) WHERE instr(${column}, ?) > 0`);
     for (const [from, to] of BRAND_RENAMES) changed += Number(update.run(from, to, from).changes);
   }
-  const siteName = db.prepare(`UPDATE settings SET value = ? WHERE key = 'site_name' AND value IN (?, ?)`)
-    .run(JSON.stringify('DanGG'), JSON.stringify('GGPoker'), JSON.stringify('GG Poker'));
+  const siteName = db.prepare(`UPDATE settings SET value = ? WHERE key = 'site_name' AND value IN (?, ?, ?)`)
+    .run(JSON.stringify('OpenPlayers'), JSON.stringify('GGPoker'), JSON.stringify('GG Poker'), JSON.stringify('DanGG'));
   return changed + Number(siteName.changes);
 }
 
@@ -660,14 +663,14 @@ function seed() {
     ('weekly-vip','Earn 500 VIP points','Play raked hands to earn points',500,120,50000,'USD',0,1,5)`).run();
 
   db.prepare(`INSERT INTO banners (slot,title,subtitle,image,link,sort) VALUES
-    ('home','DAILY $100,000 FLIPOUT','#ThanksDanGG · DanGG Cheers','/assets/chrome/promo.png','/promotions',1),
+    ('home','DAILY $100,000 FLIPOUT','#ThanksOpenPlayers · OpenPlayers Cheers','/assets/chrome/promo.png','/promotions',1),
     ('home','After The Fold','$40,000 Daily','/assets/chrome/tab_aof.png','/game/aof',2),
     ('tournaments','LIVE SERIES','Win your seat to the Main Event','/assets/chrome/promo.png','/tournaments',1),
     ('slots','GATES OF OLYMPUS','1000x max win','/assets/chrome/spin.png','/slots',1),
     ('casino','LIVE CASINO','Roulette · Blackjack · Baccarat','/assets/chrome/jackpot.png','/casino',1)`).run();
 
   const settings = {
-    site_name: 'DanGG',
+    site_name: 'OpenPlayers',
     jackpot: 199026635,
     rake_percent: 5,
     rake_cap: 300,

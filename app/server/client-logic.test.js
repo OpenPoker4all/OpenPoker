@@ -286,7 +286,7 @@ test('Table Size chip: green 6-Max up to six seats, yellow 9-Max above', () => {
 
 test('Battle Royale tab: honest empty-state copy and no joinable rows', () => {
   assert.deepEqual(UNAVAILABLE_TABS.battle, {
-    title: 'Battle Royale is not available in DanGG yet',
+    title: 'Battle Royale is not available in OpenPlayers yet',
     detail: 'Native rules and payout format have not been captured; no format is invented here.',
   });
   const rows = [lt({ id: 'br', game: 'battleroyale' }), lt({ id: 'h', game: 'holdem' })];

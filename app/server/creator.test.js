@@ -9,7 +9,7 @@ const root = path.resolve(import.meta.dirname, '..');
 test('credit names the creator and identifies the free Play Money experience', () => {
   assert.equal(creatorCredit('Dan'), 'Play Money is free · Built by Dan');
   assert.equal(creatorCredit('  '), 'Play Money is free · Built by DansiDanutz');
-  assert.equal(PROJECT_NAME, 'DanGG');
+  assert.equal(PROJECT_NAME, 'OpenPlayers');
   assert.match(CREATOR_NEWS.paragraphs.join(' '), /OpenPoker/);
   assert.match(CREATOR_NEWS.paragraphs.join(' '), /paid/);
 });

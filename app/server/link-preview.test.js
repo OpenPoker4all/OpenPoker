@@ -7,12 +7,12 @@ import path from 'node:path';
 const root = path.resolve(import.meta.dirname, '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const meta = (attr, key) => html.match(new RegExp(`<meta ${attr}="${key}" content="([^"]+)"`))?.[1];
-const IMAGE = 'https://dangg.live/assets/brand/og-card.jpg';
+const IMAGE = 'https://openplayers.live/assets/brand/og-card.jpg';
 
 test('Open Graph tags describe the site with an absolute 1200x630 image', () => {
   assert.equal(meta('property', 'og:type'), 'website');
-  assert.equal(meta('property', 'og:url'), 'https://dangg.live/');
-  assert.equal(meta('property', 'og:site_name'), 'DanGG');
+  assert.equal(meta('property', 'og:url'), 'https://openplayers.live/');
+  assert.equal(meta('property', 'og:site_name'), 'OpenPlayers');
   assert.ok(meta('property', 'og:title'));
   assert.ok(meta('property', 'og:description'));
   assert.equal(meta('property', 'og:image'), IMAGE);

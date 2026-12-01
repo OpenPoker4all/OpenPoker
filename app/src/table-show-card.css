@@ -1,4 +1,4 @@
-/* Show at the end (DanGG): during the hand you tap your own card and the gold eye marks it; when
+/* Show at the end (OpenPlayers): during the hand you tap your own card and the gold eye marks it; when
    the hand ends the card is turned up for the table and fades up. */
 .table-screen .card-slot.markable { cursor: pointer; }
 .table-screen .card-slot .show-mark {

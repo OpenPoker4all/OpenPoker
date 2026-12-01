@@ -1,4 +1,4 @@
-// Sound engine for the original DanGG sound set (tools/original-assets) and Dan's lobby music loop.
+// Sound engine for the original OpenPlayers sound set (tools/original-assets) and Dan's lobby music loop.
 import { savedVolume, VOLUME_KEY } from './volume';
 import { CHANNEL_VOLUMES_KEY, DEFAULT_CHANNEL_VOLUMES, mixedVolume, parseChannelVolumes, withChannelVolume, type Channel, type ChannelVolumes } from './soundMix';
 import { subscribePrefs } from './prefsSync';
@@ -46,7 +46,7 @@ const FILES = {
   voiceCall: 'VoiceCall.mp3',
   voiceBet: 'VoiceBet.mp3',
   // Not in /assets/sounds: resolved by lobbyMusicSrc() (Ogg, or AAC on Safari).
-  bgm: 'DanGG-Lobby-Loop',
+  bgm: 'OpenPlayers-Lobby-Loop',
 };
 
 const DEFAULT_CHANNELS: Record<Channel, boolean> = { sfx: true, voice: true, alerts: true, music: true, ambience: true };

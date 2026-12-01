@@ -63,8 +63,8 @@ export function detectPlatform(): Platform {
 }
 
 const OFFER_CAPTION: Readonly<Record<Platform, string>> = {
-  ios: 'Add DanGG to your iPhone Home Screen',
-  android: 'Install DanGG on your Android phone',
+  ios: 'Add OpenPlayers to your iPhone Home Screen',
+  android: 'Install OpenPlayers on your Android phone',
   other: 'For iPhone and Android',
 };
 

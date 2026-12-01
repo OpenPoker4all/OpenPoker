@@ -60,7 +60,7 @@ export function Honeymoon() {
           </div>
           <div className="card">
             <div className="panel-title">3 · Starter missions</div>
-            <p className="muted small">Complete the weekly mission path to unlock extra rewards and DanGG Pass points.</p>
+            <p className="muted small">Complete the weekly mission path to unlock extra rewards and OpenPlayers Pass points.</p>
             <div className="kv"><span>Player</span><b>{user?.nick}</b></div>
             <button className="btn btn-ghost btn-block" onClick={() => navigate('/rewards')}>Open missions</button>
           </div>

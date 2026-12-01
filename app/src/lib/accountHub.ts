@@ -70,5 +70,5 @@ export function accountIdentity(user: { readonly is_guest?: boolean } | null | u
       upgradeCopy: 'Guest progress stays on this device. Create a free account to keep chips, missions and hand history on every device.',
     };
   }
-  return { guest: false, badge: 'DanGG Account', signOutLabel: 'Sign out', signOutWarning: null, upgradeCopy: null };
+  return { guest: false, badge: 'OpenPlayers Account', signOutLabel: 'Sign out', signOutWarning: null, upgradeCopy: null };
 }

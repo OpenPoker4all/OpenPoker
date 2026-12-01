@@ -69,7 +69,7 @@ export function LoginSlide({ active, reducedMotion }: { readonly active: boolean
       <div className="pres-phone"><div ref={stage} className="pres-stage">
         <LoginHero variant="splash" />
         <img className="pres-stage-img" src={IMAGE.src} width={IMAGE.width} height={IMAGE.height} decoding="async"
-          alt="The DanGG login screen: Join, Log in, Play as guest and Get the app, under the Play-money poker room logo." />
+          alt="The OpenPlayers login screen: Join, Log in, Play as guest and Get the app, under the Play-money poker room logo." />
         <div className="pres-app-fx" aria-hidden="true"
           style={{ left: `${(app.x / CAPTURE.width) * 100}%`, top: `${(app.y / CAPTURE.height) * 100}%`, width: app.w, height: app.h }}>
           <span className="pres-app-glow" />

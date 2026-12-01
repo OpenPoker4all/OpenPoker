@@ -9,10 +9,10 @@ const source = fs.readFileSync(path.join(root, 'src/components/splash/LoadingScr
 const store = fs.readFileSync(path.join(root, 'src/lib/store.tsx'), 'utf8');
 
 test('startup shows the supplied OpenPoker poster and real connection progress', () => {
-  assert.ok(fs.existsSync(path.join(root, 'public/assets/brand/openpoker-intro.png')));
-  assert.match(source, /\/assets\/brand\/openpoker-intro\.png/);
+  assert.ok(fs.existsSync(path.join(root, 'public/assets/brand/openplayers-wordmark.png')));
+  assert.match(source, /\/assets\/brand\/openplayers-wordmark\.png/);
   assert.match(source, /DansiDanutz/);
-  assert.match(source, /<progress[^>]+aria-label="Connecting to DanGG"/);
+  assert.match(source, /<progress[^>]+aria-label="Connecting to OpenPlayers"/);
   assert.match(source, /INTRO_READ_MS = 4500/);
   assert.match(source, /cancelAnimationFrame/);
 });
