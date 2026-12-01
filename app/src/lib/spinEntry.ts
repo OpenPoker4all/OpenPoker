@@ -1,7 +1,7 @@
 type SpinTable = {game:string; seats:number; min_buyin:number; max_buyin:number; chip_economy?:boolean | number};
 export const canInsureSpin = (t:SpinTable | null) => !!t && t.game === 'spingold' && !t.chip_economy &&
   t.seats === 3 && t.min_buyin === t.max_buyin && [5000,10000].includes(t.min_buyin);
-export const spinChips = (n:number) => `${n.toLocaleString()} chips`;
+export const spinChips = (n:number) => `${Math.round(n / 100).toLocaleString()} Play Money`;
 
 // A copied table URL cannot opt another account or browser into a premium.
 export function spinEntryIntent(table:string, user:number, stake:number) {
