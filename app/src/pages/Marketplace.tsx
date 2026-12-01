@@ -322,15 +322,6 @@ export function Marketplace() {
           <div className="mp-catalog-note"><Icon name="shield" /><p>{catalog?.settings.contact_note || 'Requests are reviewed by the DanGG team. This page does not process payments; price and delivery are confirmed before activation.'}</p></div>
         </section>
 
-        <EcosystemShowcase
-          onNavigate={(path) => navigate(path)}
-          onSelectProduct={(productId) => {
-            const match = products.find((p) => p.id === productId);
-            if (match) openProduct(match);
-            else scrollToSection('marketplace-catalog');
-          }}
-        />
-
         <ContributorDirectory onContributors={receiveContributors} onProductSelect={showContributorProduct} />
 
         <section id="marketplace-management" className="mp-section mp-container" aria-label="Plugin management">
@@ -342,6 +333,15 @@ export function Marketplace() {
         <SqueezePlugin key={`squeeze-${user?.id ?? 'guest'}`} />
         <PlayMoneyPlugins />
         <section className="mp-section mp-container"><OrganizerChips key={`chips-${user?.id ?? 'guest'}`} userId={user?.id} /></section>
+
+        <EcosystemShowcase
+          onNavigate={(path) => navigate(path)}
+          onSelectProduct={(productId) => {
+            const match = products.find((p) => p.id === productId);
+            if (match) openProduct(match);
+            else scrollToSection('marketplace-catalog');
+          }}
+        />
 
         <section id="marketplace-how" className="mp-explanation-band" aria-labelledby="marketplace-how-title"><div className="mp-container mp-section">
           <div className="mp-section-heading"><div><span className="mp-eyebrow">FREEDOM FOR THE COMMUNITY. OPTIONS FOR ORGANIZERS.</span><h2 id="marketplace-how-title">One open project.<br />More ways to use it.</h2></div><p>The code license and access to a service are separate. Choose the option that fits you.</p></div>
