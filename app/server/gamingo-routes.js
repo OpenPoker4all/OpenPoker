@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { gamingoOriginAllowed } from './gamingo-provider.js';
+
 const ROOT = '/api/marketplace/gamingo';
 
 const illustratedGames = new Set([
@@ -39,7 +41,12 @@ export function createGamingoRoutes({ gamingo, catalogOwner, catalogProvider, pl
         if (path.endsWith('/launch') && req.method === 'POST' && installed) {
           const body = await readBody(req);
           if (!body || Object.keys(body).length !== 1 || typeof body.gameId !== 'string') { json(res,400,{error:'Expected a gameId only.'}); return true; }
-          json(res,200,await funProvider().play(body.gameId, 'play-' + user.id, funJurisdiction)); return true;
+          const launch = await funProvider().play(body.gameId, 'play-' + user.id, funJurisdiction);
+          // Gamingo only lets the sites it lists frame a game. From any other address (a new
+          // domain it has not been told about yet) the player gets the top-level link instead,
+          // never a frame the browser would leave blank.
+          json(res,200,gamingoOriginAllowed(launch.embedOrigins, req.headers?.origin)
+            ? { embedUrl: launch.embedUrl } : { launchUrl: launch.launchUrl }); return true;
         }
         if (path.endsWith('/free-play') && req.method === 'PUT' && mine && ready) {
           const body = await readBody(req);
