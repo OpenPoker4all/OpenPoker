@@ -1851,6 +1851,10 @@ function disposeTournamentRoom(tournamentId, options = {}) { return ROOM_OWNER.d
  * is blinded out until they open it. Returns false when another caller won the
  * race to start the event.
  */
+function hasPaidFlipField(t) {
+  return isFlipGo(t) && process.env.GGPOKER_FLIP_LIVE_ENABLED === '1' && db.prepare("SELECT 1 FROM flip_play_entries WHERE tournament_id=? AND status='paid' LIMIT 1").get(t.id);
+}
+
 function startTournament(t) {
   if (t.chip_economy && (!chipEconomyEnabled || Date.parse(t.start_at) > Date.now())) return false;
   if (t.status === 'registering' && belowMinimumField(t)) { cancelUnderfilledTournament(t); return false; }
@@ -1872,7 +1876,7 @@ function startTournament(t) {
     db.exec('COMMIT');
   } catch (error) { db.exec('ROLLBACK'); throw error; }
   if (!flipped.changes) return false;
-  if (isFlipGo(t) && process.env.GGPOKER_FLIP_LIVE_ENABLED === '1' && db.prepare("SELECT 1 FROM flip_play_entries WHERE tournament_id=? AND status='paid' LIMIT 1").get(t.id)) {
+  if (hasPaidFlipField(t)) {
     flipEvents.start(t);
     return true;
   }
@@ -1902,7 +1906,7 @@ function startTournament(t) {
  * Demo events seat their own bots, and Cash Chip events refund through organizer tickets.
  */
 function belowMinimumField(t) {
-  if (isShowcaseId(t.id) || t.chip_economy) return false;
+  if (isShowcaseId(t.id) || t.chip_economy || hasPaidFlipField(t)) return false;
   if (realRegistrants(t.id) >= MIN_TOURNAMENT_FIELD) return false;
   return !canTopUpWithBots(t, tournamentPrizePool(t));
 }
@@ -4939,12 +4943,12 @@ setInterval(() => {
       if (isShowcaseId(t.id)) continue; // only the showcase keeper starts these, with bots
       if (isHouseEvent(t)) { applyHouseEvent(t); continue; }
       const start = Date.parse(t.start_at);
-      const paidFlip = process.env.GGPOKER_FLIP_LIVE_ENABLED === '1' && isFlipGo(t) && db.prepare("SELECT 1 FROM flip_play_entries WHERE tournament_id=? AND status='paid' LIMIT 1").get(t.id);
-      if (Number.isFinite(start) && start <= Date.now() && (paidFlip ? process.env.GGPOKER_FLIP_LIVE_ENABLED === '1' : Number(t.entrants) >= 2)) startTournament(t);
+      if (Number.isFinite(start) && start <= Date.now() && (hasPaidFlipField(t) || Number(t.entrants) >= 2)) startTournament(t);
     }
     for (const t of db.prepare("SELECT * FROM tournaments WHERE status='running' AND ruleset='play_flip_go' AND enabled=1 AND EXISTS (SELECT 1 FROM flip_event_state WHERE event=tournaments.id)").all())
       flipEvents.tick(t,(event,field,options)=>{
         const room=ensureTournamentRoom(event);
+        Object.assign(room.tournament,{prizePool:tournamentPrizePool(event),entrants:event.entrants});
         room.startClock();
         seatQualifiedGoField(db,room,field,{
           ...options,isScheduledBot:uid=>flipRotation?.isBot(uid)??false,

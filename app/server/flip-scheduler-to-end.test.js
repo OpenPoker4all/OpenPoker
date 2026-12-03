@@ -119,3 +119,30 @@ test('scheduled paid Flip resumes, seats its qualified guests and pays the final
     await srv.stop();
   }
 });
+
+test('one later-flight buyer survives opening; a second guest after restart funds the final prize', {timeout:30000}, async()=>{
+  const env={GGPOKER_FLIP_LIVE_ENABLED:'1',GGPOKER_TOURNEY_SCHEDULER_MS:'100',NODE_OPTIONS:'--require='+JSON.stringify(fileURLToPath(new URL('./fixtures/flip-integration-clock.cjs',import.meta.url)))};
+  let srv=await startServer({env});
+  const db=new DatabaseSync(srv.dataDir+'/ggpoker.db'),id='late-H-'+process.pid;
+  try {
+    const guests=[];
+    for(let i=0;i<2;i++)guests.push((await srv.post('/api/auth/guest',{body:{}})).data);
+    const created=await srv.post('/api/admin/tournaments',{token:await srv.login('admin','admin123'),body:{id,preset:'play_flip_go',name:'Late H',buyin:100,fee:10,start_at:new Date(Date.now()+3600000).toISOString(),max_players:12}});
+    assert.equal(created.status,200,JSON.stringify(created.data));
+    const book=(guest,stacks)=>srv.post('/api/tournaments/'+id+'/register',{token:guest.token,body:{flight:8,stacks}});
+    assert.equal((await book(guests[0],1)).status,200);
+    srv.makeDue(id);
+    const status=()=>db.prepare('SELECT status FROM tournaments WHERE id=?').get(id).status;
+    for(let i=0;i<60&&status()==='registering';i++)await sleep(50);
+    assert.equal(status(),'running');
+    await srv.stop();srv=await startServer({dataDir:srv.dataDir,env});
+    const late=await book(guests[1],2);
+    assert.equal(late.status,200,JSON.stringify(late.data));
+    db.prepare('UPDATE tournaments SET start_at=? WHERE id=?').run(new Date(Date.now()-70*60000).toISOString(),id);
+    for(let i=0;i<240&&status()==='running';i++)await sleep(50);
+    assert.equal(status(),'completed');
+    const awards=db.prepare("SELECT user_id,amount,currency FROM transactions WHERE tournament_id=? AND kind='tourney_win'").all(id);
+    const winner=db.prepare("SELECT p.user_id FROM flip_players p JOIN flip_event_tables t ON t.session=p.session_id WHERE t.event=? AND p.state='qualified'").get(id);
+    assert.deepEqual(awards.map(r=>[r.user_id,r.amount,r.currency]),[[winner.user_id,300,'PLAY']]);
+  } finally {db.close();await srv.stop();}
+});

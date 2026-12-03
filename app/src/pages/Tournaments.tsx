@@ -82,6 +82,7 @@ export function Tournaments() {
       navigate(offer?.id === t.id && invite ? '/login?' + new URLSearchParams({ returnTo: 'tournaments', id: t.id, invite }) : '/login');
       return;
     }
+    if (t.ruleset === 'play_flip_go' && !entry) { setFlipEntry(t); return; }
     setBusy(t.id);
     try {
       const chipEvent = chipAccount?.tournaments.find((row) => row.id === t.id);
@@ -223,7 +224,7 @@ export function Tournaments() {
           balance={detailBalance}
           meId={user?.id}
           onClose={closeDetail}
-          onRegister={() => (liveDetail?.ruleset || detail?.ruleset) === 'play_flip_go' ? setFlipEntry({ ...detail, ...liveDetail }) : register(detail)}
+          onRegister={() => register({ ...detail, ...liveDetail })}
           onUnregister={() => unregister(detail)}
           onPlay={() => play(detail)}
           onWatch={(tableId) => watchLive(detail, tableId)}
