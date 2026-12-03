@@ -14,5 +14,10 @@ export function seatQualifiedGoField(db, room, field, {skippedFlip=false,exact=n
     : exact?.payouts ?? flipGoPrizes(room.tournament.prizePool,field.length)).map(row=>row.amount);
   const result = room.seatRegistrants(registrants);
   if (result.failed.length) throw Error('Could not seat Go field');
+  if (field.length === 1) {
+    // All Flip tables have settled. No opponent remains to deal a Go hand.
+    room.goPlaces = 1;
+    room.checkWinner();
+  }
   return result;
 }

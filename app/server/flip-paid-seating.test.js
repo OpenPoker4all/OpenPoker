@@ -55,3 +55,19 @@ test('paid stacks reach the same players at the Flip table and two flight winner
     assert.deepEqual(players.map(uid=>db.prepare('SELECT balance FROM users WHERE id=?').get(uid).balance),[189000,178000,167000,156000,145000]);
   } finally {db.close();fs.rmSync(process.env.GGPOKER_DATA,{recursive:true,force:true});}
 });
+
+test('the only paid qualifier receives the pool once without a fictitious Go hand',()=>{
+  const awards=[], tables=new Map();
+  const room=new TournamentRoom({id:'sole',seats:8,tournament:{mode:'STANDARD',prizePool:300},ops:{
+    table:id=>tables.get(id),broadcast:()=>{},persistWinner:award=>awards.push(award),
+    createTable:({tableId,tournament})=>{
+      const table=new PokerTable({id:tableId,name:'Sole qualifier',tournamentId:'sole',game:'holdem',sb:50,bb:100,seats:8,min_buyin:1000,max_buyin:1000,tournament},{onEvent:()=>{}});
+      tables.set(tableId,table);return table;
+    }
+  }});
+  const identity={prepare:()=>({get:id=>({id,nick:'Qualifier'})})};
+  seatQualifiedGoField(identity,room,[{userId:42,stack:3000}]);
+  room.checkWinner();
+  assert.deepEqual(awards.map(a=>[a.playerId,a.place,a.prize]),[[42,1,300]]);
+  assert.equal(room.anyHandDealt(),false);
+});
