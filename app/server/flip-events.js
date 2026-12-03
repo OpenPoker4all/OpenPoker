@@ -83,10 +83,17 @@ export function createFlipEvents(db,opts){
         if(now<flipFlightClosesAt(t,flight)||db.prepare('SELECT 1 FROM flip_event_flights WHERE event=? AND flight=?').get(t.id,flight)||db.prepare('SELECT 1 FROM flip_event_tables WHERE event=? AND flight=?').get(t.id,flight))continue;
         const entrants=rows.filter(p=>p.flight===flight);
         const tableCount=Math.ceil(entrants.length/8);
-        for(let tableNo=1;tableNo<=tableCount;tableNo++){
-          const table=entrants.filter((_,index)=>index%tableCount===tableNo-1);
-          const session=sessions.create(table);
-          db.prepare('INSERT INTO flip_event_tables(event,flight,table_no,session) VALUES(?,?,?,?)').run(t.id,flight,tableNo,session);
+        db.exec('SAVEPOINT flip_open_flight');
+        try {
+          for(let tableNo=1;tableNo<=tableCount;tableNo++){
+            const table=entrants.filter((_,index)=>index%tableCount===tableNo-1);
+            const session=sessions.create(table);
+            db.prepare('INSERT INTO flip_event_tables(event,flight,table_no,session) VALUES(?,?,?,?)').run(t.id,flight,tableNo,session);
+          }
+          db.exec('RELEASE flip_open_flight');
+        } catch(error) {
+          db.exec('ROLLBACK TO flip_open_flight; RELEASE flip_open_flight');
+          throw error;
         }
       }
     }

@@ -38,12 +38,12 @@ export function createFlipSessionStore(db, { clock = Date.now, discardMs = 30_00
     // uncertified initial choice unpredictable and injectable in tests.
     const button=initialButton===undefined?dealt[randomInt(dealt.length)].seat:initialButton;
     const posting=field.length===1?null:flipPosting(dealt.map(p=>({...p,stack:p.stack+flipBonus(p.hand,p.stack)})),{button,level:1});
-    db.exec('BEGIN IMMEDIATE');
+    db.exec('SAVEPOINT flip_create_session');
     try {
       db.prepare('INSERT INTO flip_sessions(id,state,deadline,created_at,updated_at,boards,hand_metadata,discard_opens_at) VALUES(?,?,?,?,?,?,?,?)').run(id, field.length===1?'finalized':'discard', deadline, now, now, JSON.stringify(boards),posting===null?null:JSON.stringify(posting),field.length===1?null:now);
       dealt.forEach(({userId,seat,hand}) => db.prepare('INSERT INTO flip_players(session_id,user_id,seat,hand,stack,purchased_stack,state) VALUES(?,?,?,?,?,?,?)').run(id, userId, seat, JSON.stringify(hand), stacks[seat], stacks[seat], field.length===1?'qualified':'active'));
-      db.exec('COMMIT'); return id;
-    } catch (e) { db.exec('ROLLBACK'); throw e; }
+      db.exec('RELEASE flip_create_session'); return id;
+    } catch (e) { db.exec('ROLLBACK TO flip_create_session; RELEASE flip_create_session'); throw e; }
   }
   function discard(sessionId,userId,index){
     const s=read(sessionId),p=players(sessionId).find(p=>p.user_id===userId && p.state==='active');

@@ -24,6 +24,10 @@ test('multi-entry flight allocates three balanced tables at seventeen entrants a
   const events = createFlipEvents(db, { clock: () => now, discardMs: 1, showdownMs:0 });
   const tournament = db.prepare('SELECT * FROM tournaments WHERE id=?').get('flip-multi');
   assert.equal(events.start(tournament), true);
+  db.exec("CREATE TRIGGER fail_second BEFORE INSERT ON flip_event_tables WHEN NEW.table_no=2 BEGIN SELECT RAISE(ABORT,'second table unavailable'); END");
+  assert.throws(()=>events.tick(tournament,()=>{}),/second table unavailable/);
+  for(const name of ['flip_event_tables','flip_sessions','flip_players'])assert.equal(db.prepare('SELECT COUNT(*) n FROM '+name).get().n,0);
+  db.exec('DROP TRIGGER fail_second');
   events.tick(tournament, (_t, field) => go.push(field));
   const tables = db.prepare('SELECT flight,table_no,session FROM flip_event_tables WHERE event=? ORDER BY table_no').all('flip-multi');
   assert.deepEqual(tables.map((row) => row.table_no), [1, 2, 3]);
