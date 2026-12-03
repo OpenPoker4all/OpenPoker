@@ -1867,7 +1867,7 @@ function startTournament(t) {
     db.exec('COMMIT');
   } catch (error) { db.exec('ROLLBACK'); throw error; }
   if (!flipped.changes) return false;
-  if (isFlipGo(t) && db.prepare("SELECT 1 FROM flip_play_entries WHERE tournament_id=? AND status='paid' LIMIT 1").get(t.id)) {
+  if (isFlipGo(t) && process.env.GGPOKER_FLIP_LIVE_ENABLED === '1' && db.prepare("SELECT 1 FROM flip_play_entries WHERE tournament_id=? AND status='paid' LIMIT 1").get(t.id)) {
     flipEvents.start(t);
     return true;
   }
@@ -4853,7 +4853,7 @@ setInterval(() => {
       if (isShowcaseId(t.id)) continue; // only the showcase keeper starts these, with bots
       if (isHouseEvent(t)) { applyHouseEvent(t); continue; }
       const start = Date.parse(t.start_at);
-      const paidFlip = isFlipGo(t) && db.prepare("SELECT 1 FROM flip_play_entries WHERE tournament_id=? AND status='paid' LIMIT 1").get(t.id);
+      const paidFlip = process.env.GGPOKER_FLIP_LIVE_ENABLED === '1' && isFlipGo(t) && db.prepare("SELECT 1 FROM flip_play_entries WHERE tournament_id=? AND status='paid' LIMIT 1").get(t.id);
       if (Number.isFinite(start) && start <= Date.now() && (paidFlip || Number(t.entrants) >= 2)) startTournament(t);
     }
     for (const t of db.prepare("SELECT * FROM tournaments WHERE status='running' AND ruleset='play_flip_go' AND enabled=1 AND EXISTS (SELECT 1 FROM flip_event_state WHERE event=tournaments.id)").all())
