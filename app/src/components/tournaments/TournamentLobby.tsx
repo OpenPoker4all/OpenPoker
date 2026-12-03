@@ -116,7 +116,7 @@ function ActionButton({ t, d, meId, registered, busy, onRegister, onUnregister, 
   },[flip,meId,t.id,t.entrants,registered,busy]);
   if(flip)return <div className="tl-actions">
     {registered && t.status==='registering' && <button className="tl-btn ghost" disabled={busy} onClick={onUnregister}>Unregister</button>}
-    {registered && <button className="tl-btn go" disabled={busy} onClick={onPlay}>Open Table</button>}
+    {registered && <button className="tl-btn go" disabled={busy} onClick={onPlay}>{t.status==='running'?'Go to Table':'Open Table'}</button>}
     {!registered && t.status==='running' && <button className="tl-btn ghost" disabled={busy} onClick={()=>onWatch()}>Watch</button>}
     <button className="tl-btn reg" disabled={busy||(!!meId&&!bookable)} onClick={onRegister}>{!meId?'Sign in to register':bookable?(registered?'Enter another flight':'Register · Choose flights'):'No available flights'}</button>
   </div>;
