@@ -65,16 +65,24 @@ test('scheduled paid Flip resumes, seats its qualified guests and pays the final
     assert.equal(tables, 2);
     assert.equal(db.prepare('SELECT COUNT(*) n FROM flip_players p JOIN flip_sessions s ON s.id=p.session_id JOIN flip_event_tables t ON t.session=s.id WHERE t.event=?').get(id).n, 9);
     await srv.stop('SIGTERM');
-    srv = await startServer({ dataDir: srv.dataDir, env: { NODE_OPTIONS:'--require='+JSON.stringify(fileURLToPath(new URL('./fixtures/flip-integration-clock.cjs',import.meta.url))), GGPOKER_FLIP_LIVE_ENABLED: '1', GGPOKER_TOURNEY_SCHEDULER_MS: '100' } });
+    const resumeEnv={ NODE_OPTIONS:'--require='+JSON.stringify(fileURLToPath(new URL('./fixtures/flip-integration-clock.cjs',import.meta.url))), GGPOKER_FLIP_LIVE_ENABLED: '1', GGPOKER_TOURNEY_SCHEDULER_MS: '100' };
+    srv=await startServer({dataDir:srv.dataDir,env:resumeEnv});
     await sleep(350);
     assert.equal(db.prepare('SELECT COUNT(*) n FROM flip_event_tables WHERE event=?').get(id).n, 2);
     assert.equal(db.prepare('SELECT COUNT(*) n FROM flip_event_state WHERE event=?').get(id).n, 1);
     for(let i=0;i<400 && db.prepare('select stage from flip_event_state where event=?').get(id)?.stage!=='go';i++)await sleep(50);
     const qualifiers=db.prepare("select p.user_id from flip_players p join flip_event_tables t on p.session_id=t.session where t.event=? and p.state='qualified'").all(id).map(r=>r.user_id);
     assert.equal(qualifiers.length,2);
+    await srv.stop('SIGKILL'); // No shutdown hook can rescue the opening Go stacks.
+    const expected=db.prepare("select p.user_id as id,sum(p.stack) as stack from flip_players p join flip_event_tables t on p.session_id=t.session where t.event=? and p.state='qualified' group by p.user_id order by p.user_id").all(id);
+    const saved=JSON.parse(db.prepare('select state from tourney_state where tournament_id=?').get(id)?.state??'null');
+    assert.ok(saved,'Go opening stacks persisted before a hard stop');
+    assert.deepEqual(saved.flights.flatMap(f=>f.players.map(p=>[p.id,p.stack])).sort((a,b)=>a[0]-b[0]),expected.map(p=>[p.id,p.stack]));
+    srv=await startServer({dataDir:srv.dataDir,env:resumeEnv});
     for(const uid of qualifiers){
       const token=tokens.get(uid), play=await srv.post('/api/tournaments/'+id+'/play',{token});
       assert.equal(play.status,200,JSON.stringify(play.data));
+      assert.equal(play.data.tableId,"tourney-"+id,JSON.stringify(play.data));
       const socket=srv.socket(token);sockets.push(socket);await socket.opened;
       const acted=new Set();
       socket.ws.on('message',raw=>{
@@ -83,7 +91,9 @@ test('scheduled paid Flip resumes, seats its qualified guests and pays the final
         const key=[s.id,s.handNo,s.turnNo].join(':');if(acted.has(key))return;acted.add(key);
         socket.send({type:'action',action:'allin',tableId:s.id,turnNo:s.turnNo,handNo:s.handNo});
       });
+      const joined=socket.next(m=>m.type==='joined'||m.type==='error');
       socket.send({type:'join_table',tableId:play.data.tableId});
+      assert.equal((await joined).type,'joined');
     }
     for(let i=0;i<1200;i++){
       if(db.prepare('select status from tournaments where id=?').get(id).status==='completed')break;

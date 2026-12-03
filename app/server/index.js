@@ -4943,7 +4943,17 @@ setInterval(() => {
       if (Number.isFinite(start) && start <= Date.now() && (paidFlip ? process.env.GGPOKER_FLIP_LIVE_ENABLED === '1' : Number(t.entrants) >= 2)) startTournament(t);
     }
     for (const t of db.prepare("SELECT * FROM tournaments WHERE status='running' AND ruleset='play_flip_go' AND enabled=1 AND EXISTS (SELECT 1 FROM flip_event_state WHERE event=tournaments.id)").all())
-      flipEvents.tick(t,(event,field,options)=>{ const room=ensureTournamentRoom(event); seatQualifiedGoField(db,room,field,{...options,isScheduledBot:uid=>flipRotation?.isBot(uid)??false,exact:options.skippedFlip?null:goPrizeTables.select(event.id,room.tournament.prizePool,field.length)}); room.startClock(); });
+      flipEvents.tick(t,(event,field,options)=>{
+        const room=ensureTournamentRoom(event);
+        room.startClock();
+        seatQualifiedGoField(db,room,field,{
+          ...options,isScheduledBot:uid=>flipRotation?.isBot(uid)??false,
+          exact:options.skippedFlip?null:goPrizeTables.select(event.id,room.tournament.prizePool,field.length)
+        });
+        // Seating can deal immediately. Save the pre-blind stacks before marking Go ready.
+        if(!room.winner && !ROOM_OWNER.save(room,{voidLiveHands:true}).ok)
+          throw Error('Could not persist the opening Go field');
+      });
     repairStuckHouseEvents();
     // A finished event whose tables are all gone no longer needs its room.
     for (const [id, room] of TOURNAMENT_ROOMS) {

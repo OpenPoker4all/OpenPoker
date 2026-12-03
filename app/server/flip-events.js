@@ -30,11 +30,13 @@ export function createFlipEvents(db,opts){
       const paid=db.prepare('SELECT 1 FROM tourney_regs WHERE tournament_id=? AND user_id=?').get(id,uid);
       return {stage:paid?'go':'waiting'};
     }
+    // Once Go is committed, reconnects follow the durable qualification even
+    // if a restored clock still falls inside the last Flip showdown animation.
     const choices=flights(id).flatMap(({session})=>{
       const v=sessions.view(session,uid),p=v.players.find(p=>p.userId===uid);
       if(!p)return [];
       const names=new Map(db.prepare('SELECT p.user_id,u.nick FROM flip_players p JOIN users u ON u.id=p.user_id WHERE p.session_id=?').all(session).map(p=>[p.user_id,p.nick]));
-      const stage=v.state==='showdown'?'showdown':p.state==='eliminated'?'eliminated':p.state==='qualified'?(st==='go'?'go':'qualified'):'discard';
+      const stage=st==='go'&&p.state==='qualified'?'go':v.state==='showdown'?'showdown':p.state==='eliminated'?'eliminated':p.state==='qualified'?(st==='go'?'go':'qualified'):'discard';
       const last=db.prepare('SELECT r.round_no,r.results,s.updated_at AS settledAt,s.discard_opens_at AS endsAt FROM flip_rounds r JOIN flip_sessions s ON s.id=r.session_id WHERE r.session_id=? ORDER BY r.round_no DESC LIMIT 1').get(session);
       let showdown,scene;
       if(last){
@@ -50,6 +52,7 @@ export function createFlipEvents(db,opts){
       return [{stage,showdown,scene,posting:v.posting,seat:p.seat,nick:names.get(uid),bonus:p.bonus,stack:p.stack,sessionId:session,round:round(session),deadline:v.deadline,submitted:p.discarded!==null,discardIndex:stage==='discard' && p.discarded!=null ? Number(p.discarded) : undefined,hand:stage==='discard'?p.hand:undefined,
         opponents:stage==='discard'?v.players.filter(other=>other.userId!==uid && other.hand).map(({userId,seat,hand,stack,bonus})=>({seat,nick:names.get(userId),hand,stack,bonus})):undefined}];
     });
+    if(st==='go'&&choices.some(c=>c.stage==='go'))return choices.find(c=>c.stage==='go');
     return choices.find(c=>c.stage==='discard'&&!c.submitted) || choices.find(c=>c.stage==='discard') || choices.find(c=>c.stage==='showdown') ||
       choices.find(c=>c.stage==='go'||c.stage==='qualified') || choices[0] || {stage:'waiting'};
   }
