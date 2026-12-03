@@ -17,7 +17,7 @@ export function flipSpectator(db,event,selected){
  if(last){const r=JSON.parse(last.results);showdown={settledAt:session.updated_at,endsAt:session.discard_opens_at,round:last.round_no,posting:r.posting?{button:r.posting.button}:undefined,...flipPotSummary(r),hands:(r.seats||[]).map(p=>({id:p.id,cards:p.hole.map(c=>c.r+c.s)})),boards:r.boards.map((cards,i)=>({cards:cards.map(c=>c.r+c.s),awards:r.gains.filter(g=>g.board===i).map(g=>({id:g.id,amount:g.amount}))})),returns:r.returns.map(r=>({id:r.key,amount:r.amount}))};}
  const {hand_metadata,discard_opens_at,updated_at,...publicSession}=session;
  const posting=session.state==='discard' && hand_metadata?JSON.parse(hand_metadata):undefined;
- return {tables,table:{...table,...publicSession,posting,players,showdown}};
+ return {tables,table:{...table,...publicSession,discardOpensAt:session.state==='discard'?discard_opens_at:undefined,posting,players,showdown}};
 }
 
 export function flipLobbyTables(db,event){

@@ -12,3 +12,10 @@ test('only a timed one-board hold clears after awards and before the next deal',
  assert.equal(progress(17000,1,{}).clear,false);
  assert.equal(progress(5,1,{...timing,endsAt:new Date(100).toISOString()}).clear,false);
 });
+test('deal follows the saved clock and skips staging on a short decision clock',async()=>{
+ const {flipDealtCards}=await import('../src/lib/flipRunout.ts');
+ assert.deepEqual([0,850,1050,1250,22000].map(t=>flipDealtCards(t,30000-t,false)),[0,1,2,3,3]);
+ assert.equal(flipDealtCards(0,2000,false),3);
+ assert.equal(flipDealtCards(0,30000,true),3);
+ assert.equal(flipDealtCards(NaN,30000,false),3);
+});

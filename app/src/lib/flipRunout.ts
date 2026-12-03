@@ -15,3 +15,9 @@ export function flipRunoutProgress(timing:FlipRunoutTiming,boards:number,now:num
  const clear=boards===1 && awards && elapsed>=end-start-Math.min(2250,(end-start)/8);
  return {cards,awards,clear};
 }
+
+// Use the original deal time so reconnecting never restarts the reveal.
+export function flipDealtCards(elapsed:number,remaining:number,reducedMotion:boolean){
+ if(!Number.isFinite(elapsed)||!Number.isFinite(remaining)||remaining<=3500||reducedMotion)return 3;
+ return elapsed>=1250?3:elapsed>=1050?2:elapsed>=850?1:0;
+}

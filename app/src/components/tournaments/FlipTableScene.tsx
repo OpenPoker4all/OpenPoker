@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import {flipRunoutProgress,type FlipRunoutTiming} from '../../lib/flipRunout';
+import {flipDealtCards,flipRunoutProgress,type FlipRunoutTiming} from '../../lib/flipRunout';
 import {PlayingCard} from '../Card';
 import './flip-table-scene.css';
 type Card={r:string;s:string};
@@ -14,6 +14,7 @@ export function FlipTableScene({table}:{table:{state:string;players:Player[];sho
  const progress=flipRunoutProgress(settled||{},settled?.boards.length||0,now);
  // Anchor the reveal to the saved deal, including when a player reconnects.
  const elapsed=table.discardOpensAt ? now-Date.parse(table.discardOpensAt) : Infinity;
+ const visibleCards=flipDealtCards(elapsed,Date.parse(table.deadline||'')-now,window.matchMedia('(prefers-reduced-motion: reduce)').matches);
  const clearing=table.state==='showdown'&&progress.clear;
  const awards=new Map<number,number>();
  if(settled)for(const board of settled.boards)for(const award of board.awards)awards.set(award.id,(awards.get(award.id)||0)+award.amount);
@@ -30,7 +31,7 @@ export function FlipTableScene({table}:{table:{state:string;players:Player[];sho
    const showingAwards=!!settled&&!clearing&&progress.awards;
    const participated=!!settled?.hands.some(h=>h.id===p.id);
    const state=participated&&!progress.awards?'all-in':p.state;
-   const cards=clearing?[]:table.state==='discard'?p.cards.map(c=>c.r+c.s):settled?.hands.find(h=>h.id===p.id)?.cards||[];
+   const cards=clearing?[]:table.state==='discard'?p.cards.slice(0,visibleCards).map(c=>c.r+c.s):settled?.hands.find(h=>h.id===p.id)?.cards||[];
    return <div key={seat} className={'flip-scene-seat place-'+seat+' '+state+(showingAwards&&won>0?' winner':'')} aria-label={'Seat '+(seat+1)+' · '+p.nick}>
     {!settled&&p.bonus>0&&elapsed>=1000&&elapsed<3500&&<strong className="flip-scene-bonus">Bonus +{p.bonus.toLocaleString()}</strong>}
     {posting&&p.state==='active'&&<small className="flip-scene-position" aria-label={'Seat '+(seat+1)+' position'}>{posting.button===seat?'D · ':''}{posting.smallBlindSeat===seat?'SB':posting.bigBlindSeat===seat?'BB':''}</small>}
