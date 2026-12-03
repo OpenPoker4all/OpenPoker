@@ -15,12 +15,22 @@ try {
   browser=await puppeteer.launch({headless:true,executablePath:process.env.CHROME_PATH||['/usr/bin/google-chrome','/usr/bin/chromium','/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(p=>fs.existsSync(p)),args:['--no-sandbox']});
   const fresh=await browser.newPage();
   await fresh.setViewport({width:390,height:844,isMobile:true});
+  let releaseFlights;
+  const delayedFlights=new Promise(resolve=>{releaseFlights=resolve;});
+  await fresh.setRequestInterception(true);
+  fresh.on('request',async request=>{
+    if(new URL(request.url()).pathname.endsWith('/flip-flights'))await delayedFlights;
+    await request.continue();
+  });
   await fresh.goto(srv.base+'/#/tournaments?id='+id);
   await fresh.waitForSelector('.login2-splash-guest',{visible:true});
   await fresh.$eval('.login2-splash-guest',button=>button.click());
   await fresh.waitForFunction(()=>[...document.querySelectorAll('.tl-info tr')].some(row=>row.querySelector('th')?.textContent==='Buy-in' && row.querySelector('td')?.textContent==='100 + 10'));
   assert.match(await fresh.$eval('.tl-rules',n=>n.textContent),/In every Flip hand/);
   assert.match(await fresh.$eval('.tl-info',n=>n.textContent),/Every hand all-in/);
+  await fresh.waitForFunction(()=>[...document.querySelectorAll('.tl-btn.reg')].some(b=>b.disabled && b.textContent==='Checking available flights…'));
+  releaseFlights();
+  await fresh.waitForSelector('[aria-label="About Blind Levels"]',{visible:true});
   await fresh.$eval('[aria-label="About Blind Levels"]',button=>button.click());
   assert.match(await fresh.$eval('[role="tooltip"]',n=>n.textContent),/each player posts the ante/);
   await fresh.$eval('[role="tooltip"] [aria-label="Close"]',button=>button.click());
