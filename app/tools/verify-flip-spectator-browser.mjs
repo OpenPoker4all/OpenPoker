@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {DatabaseSync} from 'node:sqlite';
+import puppeteer from 'puppeteer-core';
+import {startServer,sleep} from '../server/test-helpers.js';
+const srv=await startServer({env:{DANGG_PLAY_ROTATION:'1',GGPOKER_FLIP_LIVE_ENABLED:'1',GGPOKER_TOURNEY_SCHEDULER_MS:'100'}});
+const db=new DatabaseSync(srv.dataDir+'/ggpoker.db');let browser;
+try {
+  const guest=(await srv.post('/api/auth/guest',{body:{}})).data;
+  for(let n=0;n<50&&!db.prepare('select id from play_rotation_slots limit 1').get();n++)await sleep(100);
+  const {id}=db.prepare('select id from play_rotation_slots order by start_at limit 1 offset 2').get();
+  browser=await puppeteer.launch({headless:true,executablePath:process.env.CHROME_PATH||['/usr/bin/google-chrome','/usr/bin/chromium','/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(p=>fs.existsSync(p)),args:['--no-sandbox']});
+  const page=await browser.newPage();await page.setViewport({width:390,height:844,isMobile:true});
+  await page.evaluateOnNewDocument(token=>{localStorage.setItem('ggpoker.token',token);localStorage.setItem('ggpoker.welcomeSeen','1');sessionStorage.setItem('ggpoker.entered','1');},guest.token);
+  db.exec('BEGIN IMMEDIATE');
+  const due=new Date().toISOString();
+  for(const name of ['tournaments','play_rotation_slots'])db.prepare('update '+name+' set start_at=? where id=?').run(due,id);
+  db.exec('COMMIT');
+  for(let n=0;n<100&&!db.prepare('select session from flip_event_tables where event=?').get(id);n++)await sleep(100);
+  await page.goto(srv.base+'/#/tournaments?id='+id);
+  const watch=await page.waitForFunction(()=>[...document.querySelectorAll('.tl-btn')].find(e=>e.textContent.trim()==='Watch'));
+  await watch.asElement().scrollIntoView();
+  await page.waitForFunction(e=>{const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));},{},watch);
+  await watch.asElement().click();
+  await page.waitForSelector('[aria-label="Watch Flip Stage"] .flip-table-scene',{visible:true});
+  assert.equal(await page.$$eval('[aria-label="Watch Flip Stage"] button',bs=>bs.filter(b=>b.textContent.includes('Discard')).length),0);
+  assert.match(await page.$eval('[aria-label="Watch Flip Stage"]',e=>e.textContent),/Tournament Bot/);
+  if(process.env.FLIP_SPECTATOR_CAPTURE)await page.screenshot({path:process.env.FLIP_SPECTATOR_CAPTURE});
+  console.log('390px mobile guest watched a funded Flip table without player controls.');
+} finally {await browser?.close();db.close();await srv.stop();}
