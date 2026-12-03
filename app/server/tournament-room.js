@@ -80,6 +80,7 @@ export class TournamentRoom {
   snapshot({ voidLiveHands = false } = {}) {
     return {
       version: 1,
+      ...(this.tournament.goFieldSize ? {goFieldSize:this.tournament.goFieldSize,goFinalTable:!!this.goFinalTable} : {}),
       deal: structuredClone(this.deal), dealCooldownUntil: this.dealCooldownUntil,
       flipRound: this.flipRound, flipStages: this.tournament.flipStages,
       ...(this.tournament.flipGoLevels ? {flipGoLevels:true} : {}),
@@ -126,6 +127,8 @@ export class TournamentRoom {
     this.flipRound = snapshot.flipRound || 1;
     this.flipRoster = structuredClone(snapshot.flipRoster || []);
     this.flipBank = structuredClone(snapshot.flipBank || []);
+    if(snapshot.goFieldSize)this.tournament.goFieldSize=snapshot.goFieldSize;
+    if(snapshot.goFinalTable){this.goFinalTable=true;this.seats=9;}
     this.goPlaces = snapshot.goPlaces || 0;
     if(snapshot.flipGoLevels)Object.assign(this.tournament,{flipGoLevels:true,blindEvery:5});
     if(snapshot.goAwards)this.tournament.goAwards=[...snapshot.goAwards];
@@ -390,6 +393,7 @@ export class TournamentRoom {
   }
 
   canDeal(id) {
+    if(this.needsGoFinal())return false;
     if (!this.refreshBubble()) return true;
     if (this.roundFinished()) {
       // A rebuy window still open is an undecided bust: rank or refill it before the next round.
@@ -423,7 +427,7 @@ export class TournamentRoom {
   }
 
   /** Create a flight table if it is not open yet. */
-  ensureFlight(index) {
+  ensureFlight(index, final = this.goFinalTable) {
     const existing = this.flights.find((f) => f.index === index);
     if (existing) {
       const open = this.ops.table(existing.id);
@@ -432,10 +436,10 @@ export class TournamentRoom {
       // forget the stale flight and open a fresh table at the same index.
       this.flights = this.flights.filter((f) => f.index !== index);
     }
-    if (index > this.maxTables) return null;
+    if (index > this.maxTables && !final) return null;
     this.syncLevel();
     const tableId = flightTableId(this.id, index);
-    const table = this.ops.createTable({ tableId, index, tournament: this.tournament, room: this });
+    const table = this.ops.createTable({ tableId, index, seats:final?9:this.seats, tournament: this.tournament, room: this });
     if (!table) return null;
     table.roomPaused = () => this.dealPaused || !!this.reseating;
     if (this.goPlaces) table.flip = false;
@@ -891,6 +895,7 @@ export class TournamentRoom {
     this.checkWinner();
     if (this.winner) return { moves: [], broken: [] };
     if (this.refreshBubble() && (!this.roundFinished() || this.pendingBusts().length)) return { moves: [], broken: [] };
+    if(this.needsGoFinal()){this.formGoFinal();return {moves:[],broken:[]};}
     const consolidated = this.consolidateTables();
     // A break still due waits for its table's hand: balancing now would only
     // move players onto a table that is about to close.
@@ -903,6 +908,29 @@ export class TournamentRoom {
    * The flight to break because the players still in fit at one table fewer,
    * or null. Busted seats waiting to be cleared do not count.
    */
+  needsGoFinal() {
+    return this.tournament.goFieldSize>9 && !this.goFinalTable && this.alivePlayers().length<=9;
+  }
+
+  formGoFinal() {
+    const sources=this.flights.map(f=>this.ops.table(f.id)).filter(Boolean);
+    if(!sources.length || sources.some(t=>t.handInProgress() || t.nextHandAt>0 ||
+      t.occupiedSeats().some(s=>!isMovable(s.player,false) || s.player.stack<=0)))return;
+    const final=this.ensureFlight(Math.max(...this.flights.map(f=>f.index))+1,true);
+    final.holdStart=true;
+    for(const source of sources){
+      for(const {player} of [...source.occupiedSeats()]){
+        if(!this.movePlayer({playerId:player.id,from:source.cfg.id,to:final.cfg.id},'final'))
+          throw Error('Could not seat Go finalist');
+      }
+      this.ops.closeTable(source.cfg.id);
+    }
+    this.flights=this.flights.filter(f=>f.id===final.cfg.id);
+    this.goFinalTable=true;this.seats=9;
+    this.ops.checkpoint?.();
+    final.holdStart=false;final.maybeStart();this.ops.broadcast(final.cfg.id);
+  }
+
   consolidationTarget() {
     const alive = this.alivePlayers();
     const field = this.flights.map((flight) => ({
@@ -1002,7 +1030,7 @@ export class TournamentRoom {
     if (target.occupiedSeats().length >= target.cfg.seats) return null;
     const profile = {
       id: player.id, nick: player.nick, avatar: player.avatar, isBot: !!player.isBot,
-      timeBankCards: player.timeBankCards, timeBankHands: player.timeBankHands,
+      scheduleBot: !!player.scheduleBot, timeBankCards: player.timeBankCards, timeBankHands: player.timeBankHands,
     };
     const stack = player.stack;
     const flags = {

@@ -1929,7 +1929,7 @@ export class PokerTable {
         players, board: this.board.map(cardStr), pot: summary.pot, result: summary,
         heroCards: hero ? hero.cards.map(cardStr).join(' ') : '',
         actions: this.log || [],
-        meta: { button: this.button, blinds: this.handBlinds || null,
+        meta: { button: this.button, tableSeats: this.cfg.seats, blinds: this.handBlinds || null,
           ...(this.handBlinds?.ante>0 ? {anteMode:this.tournament?.anteMode || 'per-player', ...(this.bbAnte ? {bbAnte:{...this.bbAnte}} : {})} : {}),
           ...(this.spinProduct ? { spin: { productKey: this.spinProduct.key, entryRaw: this.spinProduct.entryRaw,
             startingChips: this.spinStartingChips, multiplier: this.spinMultiplier,
