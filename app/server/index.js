@@ -2855,7 +2855,13 @@ const server = http.createServer(async (req, res) => {
         lobby.lateReg={minutes:(endsAt-Date.parse(t.start_at))/60000,endsAt,closesAtLevel:null,
           full:!open.length && flights.some(f=>f.phase==='registering'),open:open.length>0};
       }
-      if(t.status==='completed' && isFlipGo(t) && !t.chip_economy) lobby.players=flipFinishedLobby(db,id,uid=>!!flipRotation?.isBot(uid));
+      if(t.status==='completed' && isFlipGo(t) && !t.chip_economy){
+        lobby.players=flipFinishedLobby(db,id,uid=>!!flipRotation?.isBot(uid));
+        lobby.settledAwards=lobby.players.filter(p=>p.payout>0).map(p=>({id:p.id,nick:p.nick,place:p.rank,amount:p.payout}));
+        payouts=lobby.settledAwards.filter(p=>p.place!=null).map(({place,amount})=>({place,amount}));
+        lobby.placesPaid=lobby.settledAwards.length;
+        lobby.bubble=null;
+      }
       const counts = new Map(db.prepare('SELECT user_id,entry_count FROM tourney_award_entries WHERE tournament_id=? AND entry_id IS NOT NULL')
         .all(id).map(r => [r.user_id,r.entry_count]));
       return json(res, 200, {

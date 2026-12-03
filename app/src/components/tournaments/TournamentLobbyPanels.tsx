@@ -57,6 +57,10 @@ export function StructurePanel({ d }: { d: TournamentDetail | null }) {
 
 export function PrizePanel({ d, chipEconomy = false }: { d: TournamentDetail | null; chipEconomy?: boolean }) {
   if (!d) return <p className="tl-empty">Loading prizes…</p>;
+  if(d.settledAwards) return <><div className="tl-prize-head"><span>Prize Pool</span><b>{eventPlayMoney(d.tournament,d.prizePool)}</b><small>Final payouts</small></div>
+    <table className="tl-grid"><thead><tr><th>Place</th><th>Player</th><th>Paid</th></tr></thead><tbody>
+      {d.settledAwards.map(p=><tr key={p.id}><td>{p.place==null?'—':ordinal(p.place)}</td><td>{p.nick}</td><td className="gold">{eventPlayMoney(d.tournament,p.amount)}</td></tr>)}
+    </tbody></table></>;
   return (
     <>
       <div className="tl-prize-head"><span>Prize Pool</span><b>{chipEconomy ? cashChips(d.prizePool) : eventPlayMoney(d.tournament,d.prizePool)}</b><small>{d.placesPaid} {d.placesPaid === 1 ? 'place' : 'places'} paid</small></div>

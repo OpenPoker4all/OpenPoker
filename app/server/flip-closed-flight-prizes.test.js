@@ -19,5 +19,14 @@ test('closed flights preview Go payouts by distinct qualifier, including a repea
   const detail=(await srv.get('/api/tournaments/'+id)).data;
   assert.equal(detail.prizePool,1400);assert.equal(detail.placesPaid,2);
   assert.deepEqual(detail.payouts,[{place:1,amount:790},{place:2,amount:610}]);
+  db.prepare("UPDATE tournaments SET status='completed' WHERE id=?").run(id);
+  const credit=db.prepare("INSERT INTO transactions(user_id,kind,currency,amount,balance_after,memo,tournament_id) VALUES(?,?,'PLAY',?,10000,?,?)");
+  credit.run(a.user.id,'tourney_win',700,'winner',id);
+  credit.run(a.user.id,'tourney_deal',50,'deal',id);
+  credit.run(b.user.id,'tourney_payout',650,'finished 2nd',id);
+  const settled=(await srv.get('/api/tournaments/'+id)).data;
+  assert.deepEqual(settled.payouts,[{place:1,amount:750},{place:2,amount:650}]);
+  assert.deepEqual(settled.settledAwards.map(p=>[p.id,p.amount]),[[a.user.id,750],[b.user.id,650]]);
+  assert.equal(settled.placesPaid,2);assert.equal(settled.bubble,null);
  }finally{db.close();await srv.stop();}
 });
