@@ -54,7 +54,9 @@ export function explainers(t: any, d: TournamentDetail | null): Record<string, E
   const lastLevel = d?.structure.length ?? 100;
   const depth = startingDepth(t, d);
   const hasBreaks = d?.breaks?.nextBreakAt != null || d?.breaks?.onBreak === true;
-  const blindsBody = [
+  const blindsBody = t.ruleset === 'play_flip_go' && !t.chip_economy
+    ? 'In the Go stage, each player posts the ante shown for the level. The small blind and big blind post their blinds in addition to their own antes.'
+    : [
     depth ? `Play starts ${depth} big blinds deep.` : '',
     `Blinds follow the ${ladderName(minutes)} ladder, rising every ${minutes} minutes up to level ${lastLevel}.`,
     'From level 2 the big blind also posts a big-blind ante (up to 1 BB) into the main pot.',
