@@ -128,3 +128,10 @@ export function refundFlipPlayEntries(db, tournamentId, userId, flight = null) {
     db.exec('COMMIT'); return { refunded: rows.length, amount, balance: balanceAfter };
   } catch(e) { try { db.exec('ROLLBACK'); } catch {} throw e; }
 }
+
+// No stack receipts means a legacy event: its caller retains the original terms.
+export function paidFlipPrizePool(db, t) {
+  if (!isFlipPlay(t)) return null;
+  const {n}=db.prepare("SELECT COUNT(*) n FROM flip_play_entries WHERE tournament_id=? AND status IN ('paid','consumed')").get(t.id);
+  return n ? Math.max(Number(t.gtd)||0,n*t.buyin) : null;
+}

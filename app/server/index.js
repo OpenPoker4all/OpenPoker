@@ -1,3 +1,4 @@
+import {paidFlipPrizePool} from './flip-play-money.js';
 import {saveTableHand} from './save-table-hand.js';
 import { deckSeatLimit } from './runItMulti.js';
 import { blackjackTotal, baccaratTotal, finishBaccarat } from './casino-scores.js';
@@ -1565,6 +1566,8 @@ function closeAtMoney(room, remaining) {
 }
 
 function tournamentPrizePool(t) {
+  const flipPool=paidFlipPrizePool(db,t);
+  if (flipPool!==null) return flipPool;
   if (!t.chip_economy) {
     if (!bountyMode(t)) return prizePoolOf(t);
     const entrants = db.prepare('SELECT COALESCE(SUM(entry_count),0) n FROM tourney_award_entries WHERE tournament_id=? AND entry_id IS NOT NULL').get(t.id).n;

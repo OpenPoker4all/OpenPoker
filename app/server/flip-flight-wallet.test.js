@@ -20,6 +20,11 @@ assert.equal(db.prepare('select balance from users where id=?').get(uid).balance
 assert.equal(db.prepare('select entrants from tournaments where id=?').get(id).entrants,2);
 assert.equal(db.prepare("select count(*) n from flip_play_entries where tournament_id=? and status='paid'").get(id).n,3);
 assert.equal(db.prepare("select count(*) n from flip_play_entries where currency='PLAY'").get().n,5);
+const event=db.prepare('select * from tournaments where id=?').get(id);
+assert.equal(m.paidFlipPrizePool(db,event),300,'three active buy-ins fund the pool, two refunded stacks and fees do not');
+db.prepare("update flip_play_entries set status='consumed' where tournament_id=? and status='paid'").run(id);
+assert.equal(m.paidFlipPrizePool(db,event),300);
+assert.equal(m.paidFlipPrizePool(db,{...event,gtd:500}),500);
 db.close();
 } finally {fs.rmSync(process.env.GGPOKER_DATA,{recursive:true,force:true});}
 });
