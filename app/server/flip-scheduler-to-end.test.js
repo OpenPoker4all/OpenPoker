@@ -66,14 +66,16 @@ test('scheduled paid Flip resumes, seats its qualified guests and pays the final
     assert.equal(db.prepare('SELECT COUNT(*) n FROM flip_players p JOIN flip_sessions s ON s.id=p.session_id JOIN flip_event_tables t ON t.session=s.id WHERE t.event=?').get(id).n, 9);
     await srv.stop('SIGTERM');
     const resumeEnv={ NODE_OPTIONS:'--require='+JSON.stringify(fileURLToPath(new URL('./fixtures/flip-integration-clock.cjs',import.meta.url))), GGPOKER_FLIP_LIVE_ENABLED: '1', GGPOKER_TOURNEY_SCHEDULER_MS: '100' };
-    srv=await startServer({dataDir:srv.dataDir,env:resumeEnv});
-    await sleep(350);
-    assert.equal(db.prepare('SELECT COUNT(*) n FROM flip_event_tables WHERE event=?').get(id).n, 2);
-    assert.equal(db.prepare('SELECT COUNT(*) n FROM flip_event_state WHERE event=?').get(id).n, 1);
-    for(let i=0;i<400 && db.prepare('select stage from flip_event_state where event=?').get(id)?.stage!=='go';i++)await sleep(50);
+    const crashFixture=fileURLToPath(new URL('./fixtures/flip-go-hard-stop.cjs',import.meta.url));
+    srv=await startServer({dataDir:srv.dataDir,env:{...resumeEnv,TEST_CRASH_AT_GO:id,NODE_OPTIONS:resumeEnv.NODE_OPTIONS+' --require='+JSON.stringify(crashFixture)}});
+    for(let i=0;i<400 && srv.child.signalCode!=='SIGKILL';i++)await sleep(50);
+    assert.equal(db.prepare('SELECT COUNT(*) n FROM flip_event_tables WHERE event=?').get(id).n,2);
+    assert.equal(db.prepare('SELECT COUNT(*) n FROM flip_event_state WHERE event=?').get(id).n,1);
+    assert.equal(srv.child.signalCode,'SIGKILL','test process crashed immediately after committing Go');
+    assert.equal(db.prepare('select stage from flip_event_state where event=?').get(id)?.stage,'go');
+    assert.equal(db.prepare('select count(*) n from hands where tournament_id=? and table_id=?').get(id,'tourney-'+id).n,0,'opening Go hand was never settled');
     const qualifiers=db.prepare("select p.user_id from flip_players p join flip_event_tables t on p.session_id=t.session where t.event=? and p.state='qualified'").all(id).map(r=>r.user_id);
     assert.equal(qualifiers.length,2);
-    await srv.stop('SIGKILL'); // No shutdown hook can rescue the opening Go stacks.
     const expected=db.prepare("select p.user_id as id,sum(p.stack) as stack from flip_players p join flip_event_tables t on p.session_id=t.session where t.event=? and p.state='qualified' group by p.user_id order by p.user_id").all(id);
     const saved=JSON.parse(db.prepare('select state from tourney_state where tournament_id=?').get(id)?.state??'null');
     assert.ok(saved,'Go opening stacks persisted before a hard stop');
