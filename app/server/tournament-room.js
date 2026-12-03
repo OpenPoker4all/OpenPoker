@@ -104,7 +104,7 @@ export class TournamentRoom {
           handStartStack: table?.handStartStack,
           players: flight.players.map((p) => ({
             id: p.id, nick: p.nick, avatar: p.avatar, stack: voidLiveHands && p.startStack != null ? p.startStack : p.stack,
-            seat: p.seat, away: p.away, sittingOut: p.sittingOut, isBot: p.isBot,
+            seat: p.seat, away: p.away, sittingOut: p.sittingOut, isBot: p.isBot, scheduleBot: !!p.scheduleBot,
           })),
         };
       }),
@@ -150,7 +150,7 @@ export class TournamentRoom {
         const stack = Number(p.stack) >= 0 ? Number(p.stack) : 0;
         // Older snapshots omitted the flag. Only generated bot IDs have this form; user IDs are numeric.
         const isBot = p.isBot === true || (p.isBot == null && typeof p.id === 'string' && /^bot-.+-\d+-\d+$/.test(p.id));
-        const identity = { id: p.id, nick: p.nick, avatar: p.avatar || '', isBot };
+        const identity = { id: p.id, nick: p.nick, avatar: p.avatar || '', isBot, scheduleBot: p.scheduleBot ?? (isBot && Number.isSafeInteger(p.id)) };
         let result = table.sit(identity, Number.isInteger(p.seat) ? p.seat : null, stack);
         if (!result.ok) {
           console.error('tournament restore seat', this.id, table.cfg.id, p.nick, result.error);
@@ -159,7 +159,8 @@ export class TournamentRoom {
         const seated = table.seatOf(p.id)?.player;
         if (seated) {
           seated.away = !!p.away;
-          seated.sittingOut = !!(p.sittingOut || p.away);
+          seated.scheduleBot = !!identity.scheduleBot;
+          seated.sittingOut = identity.scheduleBot ? false : !!(p.sittingOut || p.away);
         }
       }
       table.finished = this.finished
