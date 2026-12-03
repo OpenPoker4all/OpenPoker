@@ -89,7 +89,9 @@ jobs:
 
       - name: Verify mobile spectators follow Flip flights into Go
         timeout-minutes: 5
-        run: node tools/verify-flip-spectator-browser.mjs
+        run: |
+          node tools/verify-flip-nine-seat.mjs
+          node tools/verify-flip-spectator-browser.mjs
 
       - name: Verify marketplace in Chrome
         timeout-minutes: 5
