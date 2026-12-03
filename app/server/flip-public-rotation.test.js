@@ -41,5 +41,13 @@ test('48 half-hour Flip starts reserve the paid guest before funding the remaini
     assert.deepEqual(awards.map(r=>r.amount),[734,566],JSON.stringify({awards,players:JSON.parse(last.players).map(p=>[p.id,p.isBot,p.inHand]),qualifiers:db.prepare("select user_id,stack from flip_players p join flip_event_tables t on t.session=p.session_id where t.event=? and p.state='qualified'").all(id)}));
     assert.deepEqual(JSON.parse(last.result).winners.map(w=>w.id),[awards[0].user_id]);
     assert.ok(awards.every(r=>r.currency==='PLAY'));
+    const detail=await srv.get('/api/tournaments/'+id);
+    assert.equal(detail.status,200);
+    const finished=detail.data.players;
+    assert.deepEqual(finished.map(p=>p.id).sort((a,b)=>a-b),[guest.user.id,...bots.map(b=>b.user_id)].sort((a,b)=>a-b));
+    assert.deepEqual(finished.slice(0,2).map(p=>[p.rank,p.id,p.payout]),awards.map((a,i)=>[i+1,a.user_id,a.amount]));
+    assert.ok(finished.every(p=>p.finished));
+    assert.ok(finished.slice(2).every(p=>p.payout===0));
+    assert.equal(finished.filter(p=>p.isBot).length,11);
   }finally{db.close();await srv.stop();}
 });
