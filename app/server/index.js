@@ -81,6 +81,7 @@ import {flipGoOpeningLevel} from './flip-go-blinds.js';
 import { seatQualifiedGoField } from './flip-go-seating.js';
 import { deleteRoomSnapshot, loadRoomSnapshot, saveRoomSnapshot } from './tournament-state.js';
 import { breakSchedule, breakState } from './tournament-clock.js';
+import {flipRunningLobby} from './flip-running-lobby.js';
 import { flipFinishedLobby } from './flip-finished-lobby.js';
 import { baseBlinds, levelMinutes, tournamentGame, tournamentLobby } from './tournament-lobby.js';
 import { ecosystemSnapshot } from './ecosystem-plugins.js';
@@ -2846,6 +2847,10 @@ const server = http.createServer(async (req, res) => {
       const lobby = tournamentLobby({ t, room, full: tournamentIsFull(t, room), registrants, countryOf: (uid) => countryOf.get(uid)?.country || '' });
       if(isFlipGo(t) && !t.chip_economy && ['registering','running'].includes(t.status)){
         const flights=flipFlights(db,id,null);
+        if(!room && t.status==='running'){
+          lobby.players=flipRunningLobby(db,id,uid=>!!flipRotation?.isBot(uid));
+          lobby.playersLeft=lobby.players.filter(p=>p.flipStatus!=='Eliminated').length;
+        }
         const open=flights.filter(f=>f.open);
         // Once every paid flight is settled, the field is fixed even before the Go room opens.
         const paidFlights=flights.filter(f=>f.summary.players>0);
