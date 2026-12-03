@@ -8,7 +8,7 @@ import {tournamentLevelBlinds} from './tournament-blinds.js';
 // Initial dealer selection and the displayed raise-to/raise-by meaning are not inferred.
 function nativeTable(){
  const event={id:'native-go',ruleset:'play_flip_go',chip_economy:0,starting_stack:28400,blind_speed:5};
- const descriptor={...baseBlinds(event),managed:true,flipGoLevels:true,level:6,blindEvery:5};
+ const descriptor={...baseBlinds(event),managed:true,flipGoLevels:true,goAwards:[790,610],level:6,blindEvery:5};
  const saved=[];
  const table=new PokerTable({id:'native-go',game:'holdem',...tournamentLevelBlinds(descriptor,6),seats:5,min_buyin:1,max_buyin:100000,tournament:descriptor},{onHandSave:h=>saved.push(h)});
  table.holdStart=true;
@@ -33,6 +33,8 @@ test('the native opening fold settles1600 and the history identifies per-player 
   assert.deepEqual(table.seats.map(s=>s.player.stack),[32920,47920,21320,15920,18920]);
   assert.equal(saved.length,1);assert.equal(saved[0].meta.anteMode,'per-player');
   assert.equal(saved[0].meta.bbAnte,undefined);
+  table.tournament.goAwards[0]=1;
+  assert.deepEqual(saved[0].meta.goAwards,[790,610],'history retains the prize ladder at settlement');
  }
 });
 test('ordinary and organizer chip tournaments retain their big-blind ante policy',()=>{
