@@ -71,6 +71,8 @@ import { createAdminTableDuplicateRoute } from './admin-table-duplicate.js';
 import { buildHealthSummary, buildPlatformReport } from './admin-platform.js';
 import { advanceRoomLevel } from './tournament-controls.js';
 import { TournamentRoomOwner } from './tournament-room-owner.js';
+import { createFlipEvents, isFlipGo } from './flip-events.js';
+import { seatQualifiedGoField } from './flip-go-seating.js';
 import { deleteRoomSnapshot, loadRoomSnapshot, saveRoomSnapshot } from './tournament-state.js';
 import { breakSchedule, breakState } from './tournament-clock.js';
 import { baseBlinds, levelMinutes, tournamentGame, tournamentLobby } from './tournament-lobby.js';
@@ -1865,6 +1867,10 @@ function startTournament(t) {
     db.exec('COMMIT');
   } catch (error) { db.exec('ROLLBACK'); throw error; }
   if (!flipped.changes) return false;
+  if (isFlipGo(t) && db.prepare("SELECT 1 FROM flip_play_entries WHERE tournament_id=? AND status='paid' LIMIT 1").get(t.id)) {
+    flipEvents.start(t);
+    return true;
+  }
   // /play may have cached a registering room with an older prize pool.
   const cached = TOURNAMENT_ROOMS.get(t.id);
   if (cached) Object.assign(cached.tournament, {prizePool:tournamentPrizePool(t), entrants:t.entrants});
@@ -2220,6 +2226,7 @@ function rewardHandPlayed(table, summary) {
 /* ------------------------------------------------------------------ */
 
 const productEvents = createProductEvents(db);
+const flipEvents = createFlipEvents(db);
 const demoAvailable = demoAvailability(checkPassword);
 
 const server = http.createServer(async (req, res) => {
@@ -4846,8 +4853,11 @@ setInterval(() => {
       if (isShowcaseId(t.id)) continue; // only the showcase keeper starts these, with bots
       if (isHouseEvent(t)) { applyHouseEvent(t); continue; }
       const start = Date.parse(t.start_at);
-      if (Number.isFinite(start) && start <= Date.now() && Number(t.entrants) >= 2) startTournament(t);
+      const paidFlip = isFlipGo(t) && db.prepare("SELECT 1 FROM flip_play_entries WHERE tournament_id=? AND status='paid' LIMIT 1").get(t.id);
+      if (Number.isFinite(start) && start <= Date.now() && (paidFlip || Number(t.entrants) >= 2)) startTournament(t);
     }
+    for (const t of db.prepare("SELECT * FROM tournaments WHERE status='running' AND ruleset='play_flip_go' AND enabled=1 AND EXISTS (SELECT 1 FROM flip_event_state WHERE event=tournaments.id)").all())
+      flipEvents.tick(t,(event,field)=>{ const room=ensureTournamentRoom(event); seatQualifiedGoField(db,room,field); room.startClock(); });
     repairStuckHouseEvents();
     // A finished event whose tables are all gone no longer needs its room.
     for (const [id, room] of TOURNAMENT_ROOMS) {
