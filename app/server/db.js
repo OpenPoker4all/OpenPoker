@@ -191,6 +191,15 @@ function init() {
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     PRIMARY KEY (tournament_id, user_id)
   );
+  -- Dormant A–H Flip entry receipts. No public route activates this table yet.
+  CREATE TABLE IF NOT EXISTS flip_play_entries (
+    id TEXT PRIMARY KEY, tournament_id TEXT NOT NULL, user_id INTEGER NOT NULL,
+    flight INTEGER NOT NULL CHECK (flight BETWEEN 1 AND 8), stack_no INTEGER NOT NULL CHECK (stack_no BETWEEN 1 AND 5),
+    amount INTEGER NOT NULL CHECK (amount > 0), status TEXT NOT NULL DEFAULT 'paid' CHECK (status IN ('paid','refunded','consumed')),
+    reference TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS flip_active_stack ON flip_play_entries(tournament_id,user_id,flight,stack_no) WHERE status<>'refunded';
+  CREATE INDEX IF NOT EXISTS idx_flip_play_entries_player ON flip_play_entries(tournament_id,user_id,flight,status);
   CREATE TABLE IF NOT EXISTS tourney_state (
     tournament_id TEXT PRIMARY KEY,
     state TEXT NOT NULL,
