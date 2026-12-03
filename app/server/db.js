@@ -1004,7 +1004,8 @@ export function recordTournamentPrize(userId, tournamentId, kind, amount, memo, 
         return false;
       }
     }
-    recordWalletEntry(userId, kind, amount, memo, 'USD', { tournamentId, sessionId, reference });
+    const receipt=sessionId && db.prepare("SELECT currency FROM transactions WHERE user_id=? AND reference=? AND kind='tourney_buyin'").get(userId,'entry:'+sessionId);
+    recordWalletEntry(userId, kind, amount, memo, receipt?.currency || 'USD', { tournamentId, sessionId, reference });
     return true;
   });
 }
