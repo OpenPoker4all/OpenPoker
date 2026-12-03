@@ -79,6 +79,10 @@ jobs:
       - name: Verify build source and distributed notices
         run: node tools/verify-source-build.mjs
 
+      - name: Verify paid Flip discard and reload on mobile
+        timeout-minutes: 5
+        run: node tools/verify-flip-participant-browser.mjs
+
       - name: Verify marketplace in Chrome
         timeout-minutes: 5
         run: node tools/marketplace-browser-smoke.mjs
