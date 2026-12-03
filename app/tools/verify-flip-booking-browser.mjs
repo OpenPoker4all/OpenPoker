@@ -13,6 +13,16 @@ try {
   assert.equal((await srv.post('/api/admin/tournaments',{token:admin,body:{id,preset:'play_flip_go',name,buyin:100,fee:10,start_at:new Date(Date.now()+3600000).toISOString()}})).status,200);
   const guest=(await srv.post('/api/auth/guest',{body:{}})).data;
   browser=await puppeteer.launch({headless:true,executablePath:process.env.CHROME_PATH||['/usr/bin/google-chrome','/usr/bin/chromium','/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(p=>fs.existsSync(p)),args:['--no-sandbox']});
+  const fresh=await browser.newPage();
+  await fresh.setViewport({width:390,height:844,isMobile:true});
+  await fresh.goto(srv.base+'/#/tournaments?id='+id);
+  await fresh.waitForSelector('.login2-splash-guest',{visible:true});
+  await fresh.$eval('.login2-splash-guest',button=>button.click());
+  const register=await fresh.waitForFunction(()=>[...document.querySelectorAll('button')].find(b=>b.innerText.includes('Choose flights')&&!b.disabled));
+  await register.evaluate(button=>button.click());
+  await fresh.waitForSelector('[aria-label="Choose Flip flights"]',{visible:true});
+  assert.equal(new URL(fresh.url()).hash,'#/tournaments?id='+id);
+  await fresh.close();
   const page=await browser.newPage();
   await page.emulateMediaFeatures([{name:"prefers-reduced-motion",value:"reduce"}]);
   await page.setViewport({width:1440,height:960});
