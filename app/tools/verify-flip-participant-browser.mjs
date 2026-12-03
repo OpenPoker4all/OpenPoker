@@ -38,16 +38,16 @@ try{
   db.prepare('UPDATE flip_sessions SET hand_metadata=?,discard_opens_at=? WHERE id=?').run(JSON.stringify(posting),new Date(dealOpened).toISOString(),session);
   const page=await browser.newPage();page.on('pageerror',e=>errors.push(e.message));await page.setViewport({width,height:844});
   await page.evaluateOnNewDocument((token,origin)=>{if(location.origin!==origin)return;localStorage.setItem('ggpoker.token',token);localStorage.setItem('ggpoker.welcomeSeen','1');sessionStorage.setItem('ggpoker.entered','1');},hero.token,srv.base);
-  const open=async()=>{
+  const open=async(beforeEnter)=>{
    console.log(width,'opening player table');
    const url=srv.base+'/#/tournaments?id='+id;
    // A hash-only navigation can preserve the previous dialog's React state.
    await page.goto('about:blank');await page.goto(url);
-   await page.waitForSelector('.tl-window');
+   await page.waitForFunction(()=>!!document.querySelector('.tl-window'));
    const play=await page.waitForFunction(()=>[...document.querySelectorAll('.tl-btn')].find(e=>e.textContent.trim()==='Go to Table'));
    await play.asElement().scrollIntoView();
    await page.waitForFunction(()=>{const b=[...document.querySelectorAll('.tl-btn')].find(e=>e.textContent.trim()==='Go to Table'),r=b?.getBoundingClientRect();return r&&b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));});
-   await play.asElement().click();await page.waitForSelector('[aria-label="Flip Stage"] .flip-table-scene');
+   beforeEnter?.();await play.asElement().click();await page.waitForSelector('[aria-label="Flip Stage"] .flip-table-scene');
   };
   await open();
   assert.equal((await page.$$('.flip-table-scene .pcard')).length,24);
@@ -79,11 +79,18 @@ try{
   assert.ok((await page.$eval('.flip-scene-seat.place-6',e=>e.textContent)).includes('SB'));
   assert.ok((await page.$eval('.flip-scene-seat.place-7',e=>e.textContent)).includes('BB'));
   console.log(width,'table assertions passed');
+  let cutoff;
+  await open(()=>{
+   const now=Date.now();cutoff=now+3400;
+   db.prepare('UPDATE flip_sessions SET discard_opens_at=?,deadline=? WHERE id=?').run(new Date(now).toISOString(),new Date(cutoff).toISOString(),session);
+  });
+  assert.equal((await page.$$('.flip-table-scene .pcard')).length,24,'all cards visible on late entry to table');
   const discard=await page.$('[aria-label="Discard 4h"]');await discard.scrollIntoView();
   await page.waitForFunction(()=>{const b=document.querySelector('[aria-label="Discard 4h"]'),r=b?.getBoundingClientRect();return r&&b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));});
   const [submitted]=await Promise.all([page.waitForResponse(r=>r.url().endsWith('/flip-stage')&&r.request().method()==='POST'),discard.click()]);
   assert.equal(submitted.status(),200);await page.waitForFunction(()=>document.querySelector('[aria-label="Discard 4h"]')?.disabled);
-  console.log(width,'discard submitted');
+  console.log(width,'late reconnect discard accepted; milliseconds remaining at response:',cutoff-Date.now());
+  db.prepare('UPDATE flip_sessions SET deadline=? WHERE id=?').run(deadline,session);
   assert.equal(db.prepare('SELECT discarded FROM flip_players WHERE session_id=? AND user_id=?').get(session,hero.user.id).discarded,'1');
   await open();assert.ok(await page.$eval('[aria-label="Discard 4h"]',e=>e.disabled&&e.dataset.discarded==='true'));
   assert.equal(db.prepare('SELECT balance / 100 AS play_chips FROM users WHERE id=?').get(hero.user.id).play_chips,wallet);
