@@ -15,6 +15,13 @@ try {
   browser=await puppeteer.launch({headless:true,executablePath:process.env.CHROME_PATH||['/usr/bin/google-chrome','/usr/bin/chromium','/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(p=>fs.existsSync(p)),args:['--no-sandbox']});
   const fresh=await browser.newPage();
   await fresh.setViewport({width:390,height:844,isMobile:true});
+  let releaseFlights;
+  const delayedFlights=new Promise(resolve=>{releaseFlights=resolve;});
+  await fresh.setRequestInterception(true);
+  fresh.on('request',async request=>{
+    if(new URL(request.url()).pathname.endsWith('/flip-flights'))await delayedFlights;
+    await request.continue();
+  });
   await fresh.goto(srv.base+'/#/tournaments?id='+id);
   await fresh.waitForSelector('.login2-splash-guest',{visible:true});
   await fresh.$eval('.login2-splash-guest',button=>button.click());
@@ -27,6 +34,8 @@ try {
   const cutoff=await fresh.$$eval('.tl-info tr',rows=>rows.find(r=>r.querySelector('th')?.textContent?.startsWith('Late Reg.'))?.querySelector('td')?.textContent);
   assert.match(cutoff,/^Until /);
   assert.doesNotMatch(cutoff,/null|undefined|Level/i);
+  await fresh.waitForFunction(()=>[...document.querySelectorAll('.tl-btn.reg')].some(b=>b.disabled && b.textContent==='Checking available flights…'));
+  releaseFlights();
   const register=await fresh.waitForFunction(()=>[...document.querySelectorAll('button')].find(b=>b.innerText.includes('Choose flights')&&!b.disabled));
   await register.evaluate(button=>button.click());
   await fresh.waitForSelector('[aria-label="Choose Flip flights"]',{visible:true});
