@@ -314,6 +314,9 @@ function init() {
     END`);
   if (!db.prepare('PRAGMA table_info(tourney_regs)').all().some(c => c.name === 'entry_id'))
     db.exec('ALTER TABLE tourney_regs ADD COLUMN entry_id TEXT');
+  if (!db.prepare('PRAGMA table_info(hands)').all().some(c => c.name === 'tournament_id'))
+    db.exec('ALTER TABLE hands ADD COLUMN tournament_id TEXT');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_hands_tournament ON hands(tournament_id, id)');
   if (!db.prepare('PRAGMA table_info(tournaments)').all().some(c => c.name === 'ruleset'))
     db.exec('ALTER TABLE tournaments ADD COLUMN ruleset TEXT');
   db.exec('INSERT OR IGNORE INTO tourney_award_entries(tournament_id,user_id,entry_id) SELECT tournament_id,user_id,entry_id FROM tourney_regs WHERE entry_id IS NOT NULL');
