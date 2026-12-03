@@ -2840,6 +2840,13 @@ const server = http.createServer(async (req, res) => {
         : [];
       const countryOf = db.prepare('SELECT country FROM users WHERE id = ?');
       const lobby = tournamentLobby({ t, room, full: tournamentIsFull(t, room), registrants, countryOf: (uid) => countryOf.get(uid)?.country || '' });
+      if(isFlipGo(t) && !t.chip_economy && ['registering','running'].includes(t.status)){
+        const flights=flipFlights(db,id,null);
+        const open=flights.filter(f=>f.open);
+        const endsAt=(open.at(-1)??flights.at(-1)).closesAt;
+        lobby.lateReg={minutes:(endsAt-Date.parse(t.start_at))/60000,endsAt,closesAtLevel:null,
+          full:!open.length && flights.some(f=>f.phase==='registering'),open:open.length>0};
+      }
       if(t.status==='completed' && isFlipGo(t) && !t.chip_economy) lobby.players=flipFinishedLobby(db,id,uid=>!!flipRotation?.isBot(uid));
       const counts = new Map(db.prepare('SELECT user_id,entry_count FROM tourney_award_entries WHERE tournament_id=? AND entry_id IS NOT NULL')
         .all(id).map(r => [r.user_id,r.entry_count]));

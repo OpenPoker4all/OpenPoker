@@ -26,3 +26,18 @@ test('SuperAdmin bot fill keeps the paid guest and charges eleven bots for the o
   assert.ok(rows.every(r=>r.amount===-100));
  }finally{db.close();await srv.stop();}
 });
+
+test('running Flip lobby reports later bookable flights and the final cutoff',async()=>{
+ const srv=await startServer({env:{GGPOKER_FLIP_LIVE_ENABLED:'1',GGPOKER_TOURNEY_SCHEDULER_MS:'600000'}});
+ const db=new DatabaseSync(srv.dataDir+'/ggpoker.db');
+ try{
+  const id='flight-clock',token=await srv.login('admin','admin123');
+  assert.equal((await srv.post('/api/admin/tournaments',{token,body:{id,preset:'play_flip_go'}})).status,200);
+  const setStart=ms=>db.prepare("UPDATE tournaments SET status='running',start_at=? WHERE id=?").run(new Date(ms).toISOString(),id);
+  const start=Date.now()-60000;setStart(start);
+  const late=(await srv.get('/api/tournaments/'+id)).data.lateReg;
+  assert.equal(late.open,true);assert.equal(late.endsAt,start+55*60000);
+  setStart(Date.now()-56*60000);
+  assert.equal((await srv.get('/api/tournaments/'+id)).data.lateReg.open,false);
+ }finally{db.close();await srv.stop();}
+});
