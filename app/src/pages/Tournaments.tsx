@@ -2,7 +2,8 @@ import {FlipParticipantTable} from '../components/tournaments/FlipParticipantTab
 import {FlipTableScene} from '../components/tournaments/FlipTableScene';
 import './flip-stage.css';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api, money } from '../lib/api';
+import { api } from '../lib/api';
+import { eventPlayMoney } from '../lib/tournamentMoney';
 import { useApp } from '../lib/store';
 import { sound } from '../lib/sound';
 import { Countdown, PageShell } from '../components/PageShell';
@@ -103,7 +104,7 @@ export function Tournaments() {
       }
       if (offer?.id === t.id) { setOffer(null); setDetail((await api.tournament(t.id)).tournament); }
       sound.play('coin');
-      toast({ kind: 'success', title: 'Registered', body: `${t.name} · ${chipEvent ? cashChips(chipEvent.buyin + chipEvent.fee) : money(t.buyin + t.fee)}` });
+      toast({ kind: 'success', title: 'Registered', body: `${t.name} · ${chipEvent ? cashChips(chipEvent.buyin + chipEvent.fee) : eventPlayMoney(t,(t.buyin+t.fee)*(entry?.stacks??1)*(entry?.flights?.length??1))}` });
       await load();
       await refreshUser();
     } catch (e: any) {
@@ -186,7 +187,7 @@ export function Tournaments() {
 
   return (
     <>
-    {offer && <section aria-label="Tournament invitation"><strong>{offer.name}</strong><p>Entry: {offer.chip_economy ? cashChips(offer.buyin + offer.fee) : money(offer.buyin + offer.fee)}</p><button disabled={!!busy} onClick={() => void register(offer)}>Register</button></section>}
+    {offer && <section aria-label="Tournament invitation"><strong>{offer.name}</strong><p>Entry: {offer.chip_economy ? cashChips(offer.buyin + offer.fee) : eventPlayMoney(offer,offer.buyin+offer.fee)}</p><button disabled={!!busy} onClick={() => void register(offer)}>Register</button></section>}
     {isPhone ? (
       <MobileShell showBrand><MobileEvents
         list={list}
@@ -244,7 +245,7 @@ export function Tournaments() {
         {flipStage.showdown.boards.map((board:{cards:string[];awards:{seat:number;amount:number}[]},i:number)=><div key={i}><strong>Board {i+1}</strong>: {board.cards.map(card=>card[0]+(({'s':'♠','h':'♥','d':'♦','c':'♣'} as Record<string,string>)[card[1]]??card[1])).join(' · ')}<p>{board.awards.map(a=>'Seat '+a.seat+' won '+a.amount.toLocaleString()).join('; ')}</p></div>)}
         {flipStage.showdown.returns.map((r:{seat:number;amount:number})=><p key={r.seat}>Seat {r.seat}: {r.amount.toLocaleString()} uncalled chips returned</p>)}
       </details>}{flipStage.stage === 'go' && <button className="btn btn-primary" onClick={() => { const t = (data?.tournaments || []).find((x: any) => x.id === flipStage.tournamentId); setFlipStage(null); if (t) void play(t); }}>Continue to Go Stage</button>}{flipStage.stage === 'qualified' && <section className="flip-qualified-result" role="status" aria-label="Flip flight result"><div className="flip-qualified-trophy" aria-hidden="true">🏆</div><p className="flip-qualified-banner">Flip flight completed</p><h3>You qualified for the Go Stage</h3><strong className="flip-qualified-stack">{flipStage.stack.toLocaleString()}</strong><p>Tournament chips carried forward from this table</p><p>Your qualifying stacks from other flights are combined when the Go Stage begins.</p></section>}{flipStage.stage === 'eliminated' && <p>You did not qualify in this flight. You can enter another open flight.</p>}<button className="btn btn-ghost" onClick={() => {flipOpen.current=null;if(flipTimer.current)window.clearTimeout(flipTimer.current);setFlipStage(null);}}>Close</button></section></div>}
-      {flipEntry && <FlipEntryDialog event={flipEntry} balance={user?.balance ?? 0} busy={!!busy} onBuy={(flight, stacks) => { setFlipEntry(null); void register(flipEntry, Array.isArray(flight) ? { flights: flight, stacks } : { flight, stacks }); }} onClose={() => setFlipEntry(null)} />}
+      {flipEntry && <FlipEntryDialog event={flipEntry} balance={(user?.balance ?? 0)/100} busy={!!busy} onBuy={(flight, stacks) => { setFlipEntry(null); void register(flipEntry, Array.isArray(flight) ? { flights: flight, stacks } : { flight, stacks }); }} onClose={() => setFlipEntry(null)} />}
     </>
   );
 }

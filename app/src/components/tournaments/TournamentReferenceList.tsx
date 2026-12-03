@@ -1,11 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { playMoney as money, playName } from '../../lib/tournamentMoney';
+import { eventPlayMoney, playMoney as money, playName } from '../../lib/tournamentMoney';
 import { Countdown } from '../PageShell';
 import { phaseOf, PHASE_LABEL, type TournamentFilters } from '../../lib/tournamentFilters';
 import { cashChips } from '../../lib/organizer-chips-api';
 import { setRevealOrigin } from '../../lib/revealOrigin';
 
-const eventMoney = (t: any, amount: number) => t.chip_economy ? cashChips(amount) : money(amount);
+const eventMoney = (t: any, amount: number) => t.chip_economy ? cashChips(amount) : eventPlayMoney(t,amount);
 
 const EMBLEM = '/assets/ui/emblems';
 
@@ -69,7 +69,7 @@ export function TournamentReferenceList({ list, registered, busy, filters, onCha
   const now = Date.now();
   const selected = useMemo(() => list.find((t) => t.id === selectedId) || list[0] || null, [list, selectedId]);
   const isReg = selected ? registered.includes(selected.id) : false;
-  const totalGtd = list.filter((t) => !t.chip_economy).reduce((n, t) => n + (t.gtd || 0), 0);
+  const totalGtd = list.filter((t) => !t.chip_economy).reduce((n, t) => n + (t.gtd || 0)*(t.ruleset==='play_flip_go'?100:1), 0);
 
   return (
     <div className="tref">
@@ -145,7 +145,7 @@ export function TournamentReferenceList({ list, registered, busy, filters, onCha
                   </div>
                   <div className="tref-buyin">{t.buyin === 0 ? 'Freeroll' : eventMoney(t, t.buyin + t.fee)}</div>
                   <div className="tref-players">{(t.entrants || 0).toLocaleString()}</div>
-                  <div className="tref-prize">{t.chip_economy ? cashChips(t.prizePool ?? (t.entrants || 0) * (t.buyin || 0)) : money(t.gtd || 0, true)}</div>
+                  <div className="tref-prize">{t.chip_economy ? cashChips(t.prizePool ?? (t.entrants || 0) * (t.buyin || 0)) : eventPlayMoney(t,t.gtd || 0,true)}</div>
                 </div>
               );
             })}
@@ -201,9 +201,9 @@ export function TournamentReferenceList({ list, registered, busy, filters, onCha
                 <div className="tref-detail-status">{statusText(selected, now)} · starts {new Date(selected.start_at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</div>
                 <div className="tref-side-card">
                   <div className="tref-kv"><span>Buy-in</span><b>{selected.buyin === 0 ? 'Freeroll' : eventMoney(selected, selected.buyin + selected.fee)}</b></div>
-                  {!selected.chip_economy && <div className="tref-kv"><span>Guarantee</span><b className="gold">{money(selected.gtd || 0, true)}</b></div>}
+                  {!selected.chip_economy && <div className="tref-kv"><span>Guarantee</span><b className="gold">{eventPlayMoney(selected,selected.gtd || 0,true)}</b></div>}
                   <div className="tref-kv"><span>Prize pool</span><b>{eventMoney(selected, selected.prizePool ?? (selected.entrants || 0) * (selected.buyin || 0))}</b></div>
-                  {!selected.chip_economy && <div className="tref-kv"><span>Overlay</span><b>{money(Math.max(0, (selected.gtd || 0) - (selected.entrants || 0) * (selected.buyin || 0)), true)}</b></div>}
+                  {!selected.chip_economy && <div className="tref-kv"><span>Overlay</span><b>{eventPlayMoney(selected,Math.max(0, (selected.gtd || 0) - (selected.entrants || 0) * (selected.buyin || 0)), true)}</b></div>}
                   <div className="tref-kv"><span>Players</span><b>{(selected.entrants || 0).toLocaleString()}</b></div>
                   <div className="tref-kv"><span>Starting stack</span><b>{(selected.starting_stack || 0).toLocaleString()} tournament chips</b></div>
                   <div className="tref-kv"><span>Blind interval</span><b>{selected.blind_speed || 0} min</b></div>

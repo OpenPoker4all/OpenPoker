@@ -1469,6 +1469,8 @@ test('ten qualifiers consolidate to a new nine-seat Go final with all surviving 
   assert.equal(tables.size,2);
   assert.ok([...tables.values()].every(t=>t.cfg.seats===8));
   const sources=[...tables.keys()];
+  const close=room.ops.closeTable;
+  room.ops.closeTable=id=>{assert.equal(tables.get(id).events.at(-1)?.type,'table_break','notify observers before closing their table');close(id);};
   room.tableOf('p10').stand('p10');
   const live=room.tableOf('p2');live.inHand=true;
   room.sweep();assert.equal(tables.size,2,'a running hand must finish before moving seats');

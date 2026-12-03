@@ -9,3 +9,10 @@ export function playMoney(cents: number | null | undefined, compact = false): st
 export function playName(name: unknown): string {
   return String(name ?? '').replace(/\$/g, '').replace(/Battle Royale/g, 'Battle').replace(/Quick Flip/g, 'Speed Flip');
 }
+
+/** Paid Flip event prices and awards are whole PLAY; legacy event amounts are cents. */
+export function eventPlayMoney(t: {ruleset?:string;chip_economy?:unknown}, amount: number, compact=false) {
+  return t.ruleset==='play_flip_go' && !t.chip_economy
+    ? (compact ? playMoney(amount*100,true) : amount.toLocaleString('en-US'))
+    : playMoney(amount,compact);
+}

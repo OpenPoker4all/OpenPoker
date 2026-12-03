@@ -919,10 +919,12 @@ export class TournamentRoom {
     const final=this.ensureFlight(Math.max(...this.flights.map(f=>f.index))+1,true);
     final.holdStart=true;
     for(const source of sources){
-      for(const {player} of [...source.occupiedSeats()]){
+      const occupants=source.occupiedSeats().map(({player})=>({id:player.id,nick:player.nick}));
+      for(const player of occupants){
         if(!this.movePlayer({playerId:player.id,from:source.cfg.id,to:final.cfg.id},'final'))
           throw Error('Could not seat Go finalist');
       }
+      source.emit({type:'table_break',tableId:source.cfg.id,moved:occupants});
       this.ops.closeTable(source.cfg.id);
     }
     this.flights=this.flights.filter(f=>f.id===final.cfg.id);
