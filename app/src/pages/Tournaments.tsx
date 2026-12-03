@@ -150,6 +150,7 @@ export function Tournaments() {
 
   // Watch the busiest live flight; an event only has tables once it is running.
   const watchLive = async (t: any, tableId?: string) => {
+    if (!user) { navigate('/login?' + new URLSearchParams({ returnTo: 'tournaments', id: t.id })); return; }
     if (tableId) { navigate(`/table/${tableId}?observe=1`); return; }
     setBusy(t.id);
     try {
