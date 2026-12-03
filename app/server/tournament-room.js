@@ -150,7 +150,7 @@ export class TournamentRoom {
         const stack = Number(p.stack) >= 0 ? Number(p.stack) : 0;
         // Older snapshots omitted the flag. Only generated bot IDs have this form; user IDs are numeric.
         const isBot = p.isBot === true || (p.isBot == null && typeof p.id === 'string' && /^bot-.+-\d+-\d+$/.test(p.id));
-        const identity = { id: p.id, nick: p.nick, avatar: p.avatar || '', isBot, scheduleBot: p.scheduleBot ?? (isBot && Number.isSafeInteger(p.id)) };
+        const identity = { id: p.id, nick: p.nick, avatar: p.avatar || '', isBot, scheduleBot: p.scheduleBot === true && isBot };
         let result = table.sit(identity, Number.isInteger(p.seat) ? p.seat : null, stack);
         if (!result.ok) {
           console.error('tournament restore seat', this.id, table.cfg.id, p.nick, result.error);
@@ -196,7 +196,7 @@ export class TournamentRoom {
           avatar: seat.player.avatar || '',
           stack: seat.player.stack,
           startStack: handLive && Object.hasOwn(table.handStartStack || {}, seat.player.id) ? table.handStartStack[seat.player.id] : null,
-          isBot: !!seat.player.isBot,
+          isBot: !!seat.player.isBot, scheduleBot: !!seat.player.scheduleBot,
           inHand: !!seat.player.inHand,
           movable: isMovable(seat.player, handLive),
           seat: seat.index,
@@ -509,7 +509,7 @@ export class TournamentRoom {
         const { response, table } = placed;
         if (!response.reconnect) {
           const sat = table.seatOf(registrant.id)?.player;
-          if (sat) Object.assign(sat, { away: true, sittingOut: true });
+          if (sat && !registrant.scheduleBot) Object.assign(sat, { away: true, sittingOut: true });
         }
         touched.add(table.cfg.id);
         seated.push({
@@ -635,7 +635,7 @@ export class TournamentRoom {
     try {
       // A re-entry at the same table takes a different seat when one is free.
       const avoid = previous === table.cfg.id ? priorBust.seat : null;
-      result = table.sit({ id: player.id, nick: player.nick, avatar: player.avatar || '' }, drawSeat(table, null, avoid), stack);
+      result = table.sit({ id: player.id, nick: player.nick, avatar: player.avatar || '', isBot:!!player.scheduleBot, scheduleBot:!!player.scheduleBot }, drawSeat(table, null, avoid), stack);
     } finally { table.holdStart = hold; }
     if (!result.ok) return { ok: false, response: result };
     if (this.flipping) this.flipRoster.push({id:player.id,nick:player.nick,avatar:player.avatar,stack:stack ?? table.cfg.max_buyin,index});

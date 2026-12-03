@@ -1,5 +1,6 @@
+import {createPlayRotation} from './play-rotation.js';
 import {createGoPrizeTables} from './flip-go-prize-tables.js';
-import {paidFlipPrizePool,flipFlights,registerFlipPlayFlights,refundFlipPlayEntries} from './flip-play-money.js';
+import {paidFlipPrizePool,flipFlights,registerFlipPlayStacks,registerFlipPlayFlights,refundFlipPlayEntries} from './flip-play-money.js';
 import {saveTableHand} from './save-table-hand.js';
 import { deckSeatLimit } from './runItMulti.js';
 import { blackjackTotal, baccaratTotal, finishBaccarat } from './casino-scores.js';
@@ -1630,7 +1631,7 @@ function tournamentDescriptor(t) {
     entrants: Number(t.entrants) || 0,
     level: 1,
     blindEvery: levelMinutes(t),
-    mode: t.mode || 'STANDARD',
+    mode: isFlipGo(t) ? 'STANDARD' : t.mode || 'STANDARD',
     legacyBounties: !!legacy,
     bounty: legacy ? JSON.parse(existing.contract).bounty : bountyPart(t),
     ...(bountyMode(t) && !legacy ? {
@@ -1791,7 +1792,7 @@ function makeTournamentRoom(t) {
         const table = LIVE_TABLES.get(tableId)?.table;
         if (table) {
           const seat = table.seatOf(playerId);
-          if (seat?.player && !t.chip_economy) seat.player.stack += prize;
+          if (seat?.player && !t.chip_economy && !isFlipGo(t)) seat.player.stack += prize;
           table.tournament.winner = { nick, id: playerId, prize, ...(room.deal?.status === 'made' ? {dealMade:true} : {}) };
           table.street = 'ended';
           table.nextHandAt = 0;
@@ -2070,7 +2071,7 @@ function repairStuckHouseEvents(now = Date.now()) {
 /** A demo event's bot-only flight stays open while the event is still being played. */
 function keepsShowcaseFlight(table) {
   const id = table.cfg.tournamentId;
-  return SHOWCASE_ENABLED && isShowcaseId(id) && !TOURNAMENT_ROOMS.get(id)?.winner;
+  return ((SHOWCASE_ENABLED && isShowcaseId(id)) || (flipRotation && id?.startsWith('play-rotation-'))) && !TOURNAMENT_ROOMS.get(id)?.winner;
 }
 
 /** Start a demo event: seat any registered humans, then fill the flights with bots. */
@@ -2230,6 +2231,18 @@ function rewardHandPlayed(table, summary) {
 /* ------------------------------------------------------------------ */
 
 const productEvents = createProductEvents(db);
+// Only verified public formats can be selected here. Private Battle and
+// satellite configurations are not public release approvals.
+const flipRotation=process.env.GGPOKER_FLIP_LIVE_ENABLED==='1' && process.env.DANGG_PLAY_ROTATION==='1'
+  ? createPlayRotation(db,{releasedFormats:['flip'],
+      createBot:k=>Number(db.prepare("INSERT INTO users(login,nick,password,balance,play_chips) VALUES(?,?,?,0,0)").run('rotation_'+randomUUID(),'Tournament Bot '+(k+1),hashPassword(randomUUID())).lastInsertRowid),
+      registerBot:(uid,t)=>{
+        const rows=db.prepare("SELECT flight,COUNT(DISTINCT user_id) n FROM flip_play_entries WHERE tournament_id=? AND status='paid' GROUP BY flight").all(t.id);
+        const count=f=>rows.find(r=>r.flight===f)?.n||0;
+        const flight=[1,2,3,4,5,6,7,8].filter(f=>count(f)<9).sort((a,b)=>(a<=2?0:1)-(b<=2?0:1)||count(a)-count(b))[0];
+        return registerFlipPlayStacks(db,t.id,uid,flight,1,true);
+      }}) : null;
+let publishedHalfHour=-1;
 const flipEvents = createFlipEvents(db);
 const goPrizeTables=createGoPrizeTables(db);
 const demoAvailable = demoAvailability(checkPassword);
@@ -4912,10 +4925,17 @@ setInterval(flushRushQueue, 900).unref();
 // open their room, so every flight shares one blind clock from that moment.
 setInterval(() => {
   try {
+    const now=Date.now(),halfHour=Math.floor(now/1800000);
+    if(flipRotation && halfHour!==publishedHalfHour){flipRotation.publish(now);publishedHalfHour=halfHour;}
     if (SHOWCASE_ENABLED) keepShowcaseTournaments();
     else closeShowcaseTournaments();
     const rows = db.prepare("SELECT * FROM tournaments WHERE status = 'registering' AND enabled = 1").all();
     for (const t of rows) {
+      if(t.id.startsWith('play-rotation-')){
+        if(!flipRotation || Date.parse(t.start_at)>now)continue;
+        flipRotation.fillDue(t,now);
+        startTournament(db.prepare('SELECT * FROM tournaments WHERE id=?').get(t.id));continue;
+      }
       if (isShowcaseId(t.id)) continue; // only the showcase keeper starts these, with bots
       if (isHouseEvent(t)) { applyHouseEvent(t); continue; }
       const start = Date.parse(t.start_at);
@@ -4923,7 +4943,7 @@ setInterval(() => {
       if (Number.isFinite(start) && start <= Date.now() && (paidFlip ? process.env.GGPOKER_FLIP_LIVE_ENABLED === '1' : Number(t.entrants) >= 2)) startTournament(t);
     }
     for (const t of db.prepare("SELECT * FROM tournaments WHERE status='running' AND ruleset='play_flip_go' AND enabled=1 AND EXISTS (SELECT 1 FROM flip_event_state WHERE event=tournaments.id)").all())
-      flipEvents.tick(t,(event,field,options)=>{ const room=ensureTournamentRoom(event); seatQualifiedGoField(db,room,field,{...options,exact:options.skippedFlip?null:goPrizeTables.select(event.id,room.tournament.prizePool,field.length)}); room.startClock(); });
+      flipEvents.tick(t,(event,field,options)=>{ const room=ensureTournamentRoom(event); seatQualifiedGoField(db,room,field,{...options,isScheduledBot:uid=>flipRotation?.isBot(uid)??false,exact:options.skippedFlip?null:goPrizeTables.select(event.id,room.tournament.prizePool,field.length)}); room.startClock(); });
     repairStuckHouseEvents();
     // A finished event whose tables are all gone no longer needs its room.
     for (const [id, room] of TOURNAMENT_ROOMS) {

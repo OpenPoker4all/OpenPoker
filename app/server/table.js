@@ -232,7 +232,7 @@ export class PokerTable {
       avatar: player.avatar || '',
       country: /^[A-Za-z]{2}$/.test(String(player.country || '')) ? String(player.country).toUpperCase() : '',
       stack,
-      isBot: !!player.isBot,
+      isBot: !!player.isBot, scheduleBot: !!player.scheduleBot,
       sittingOut: false,
       disconnected: false,
       inHand: false,
