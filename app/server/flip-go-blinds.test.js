@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {flipGoOpeningLevel,flipGoLevels} from './flip-go-blinds.js';
+import {tournamentLevelBlinds} from './tournament-blinds.js';
+import {PokerTable} from './table.js';
+test('03:05 RO Go opens at the posted eighth level and advances to the ninth',()=>{
+ const level=flipGoOpeningLevel(44500);
+ assert.equal(level,8);
+ assert.deepEqual(tournamentLevelBlinds({flipGoLevels:true},level),{sb:500,bb:1000,ante:125});
+ assert.deepEqual(tournamentLevelBlinds({flipGoLevels:true},level+1),{sb:600,bb:1200,ante:150});
+ assert.equal(flipGoLevels.length,62);
+ assert.deepEqual(tournamentLevelBlinds({flipGoLevels:true},62),{sb:50000000,bb:100000000,ante:12500000});
+});
+test('five remaining from five qualifiers at eight minutes: 32,800 average, level eight',()=>{
+  const first=flipGoOpeningLevel(32800);
+  assert.equal(first,7);
+  assert.deepEqual(tournamentLevelBlinds({flipGoLevels:true},first+1),{sb:500,bb:1000,ante:125});
+});
+test('TM6732959977 opening posts 1,300 chips to the observed five-player roles',()=>{
+  // Normalize the observed clockwise dealer/SB/BB/UTG/CO roles, not native seat indices.
+  const stacks=[33000,47000,22000,16000,19000];
+  // Native lobby average spans ten qualifiers at two tables; these five stacks are table one only.
+  const level=flipGoOpeningLevel(28400);
+  assert.equal(level,6);
+  assert.deepEqual(tournamentLevelBlinds({flipGoLevels:true},level),{sb:300,bb:600,ante:80});
+
+  const table=new PokerTable({
+    id:'native-go-opening-reference',name:'Native Go opening reference',game:'holdem',
+    sb:100,bb:200,ante:0,seats:5,min_buyin:1,max_buyin:100000,
+    tournament:{managed:true,flipGoLevels:true,level,blindEvery:5},
+  });
+  table.holdStart=true;
+  stacks.forEach((stack,seat)=>assert.equal(table.sit({id:`p${seat}`,nick:`P${seat}`},seat,stack).ok,true));
+  table.button=4; // Fix engine positions only; the native initial-dealer policy remains unproven.
+  table.holdStart=false;
+  table.startHand();
+
+  assert.deepEqual({button:table.button,sbSeat:table.sbSeat,bbSeat:table.bbSeat},{button:0,sbSeat:1,bbSeat:2});
+  assert.equal(table.pot,5*80,'per-player antes are dead money, outside the live bets');
+  assert.deepEqual(table.seats.map(({player})=>player.bet),[0,300,600,0,0]);
+  assert.deepEqual(table.seats.map(({player})=>player.stack),[32920,46620,21320,15920,18920],
+    'the observed dealer, small blind, big blind, UTG and cutoff pay their own forced chips');
+  assert.deepEqual(table.seats.map(({player})=>player.totalBet-player.bet),[80,80,80,80,80]);
+  assert.equal(table.pot+table.totalBets(),5*80+300+600);
+  assert.equal(table.seats.reduce((sum,{player})=>sum+player.stack+player.bet,table.pot),137000);
+});

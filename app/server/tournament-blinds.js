@@ -1,3 +1,4 @@
+import {flipGoLevels} from './flip-go-blinds.js';
 // BB sizes per 100 starting blind chips. Repeat the ladder at the next
 // denomination; the final row of each decade transitions into 1000.
 const ladders = {
@@ -6,13 +7,15 @@ const ladders = {
   Hyper: [100, 125, 155, 195, 245, 305, 380, 475, 595, 745],
 };
 export const MAX_TOURNAMENT_LEVEL = 100;
-export function clampTournamentLevel(level) {
+export function clampTournamentLevel(level, tournament) {
   const n = Math.floor(Number(level));
-  return Number.isFinite(n) ? Math.max(1, Math.min(MAX_TOURNAMENT_LEVEL, n)) : 1;
+  const maximum = tournament?.flipGoLevels ? flipGoLevels.length : MAX_TOURNAMENT_LEVEL;
+  return Number.isFinite(n) ? Math.max(1, Math.min(maximum, n)) : 1;
 }
 
 export function tournamentLevelBlinds(tournament = {}, level = 1) {
-  const i = clampTournamentLevel(level) - 1;
+  if (tournament.flipGoLevels) return flipGoLevels[clampTournamentLevel(level, tournament) - 1];
+  const i = clampTournamentLevel(level, tournament) - 1;
   const rows = ladders[tournament.structure] || ladders.Regular;
   const factor = rows[i % rows.length] / 100 * 10 ** Math.floor(i / rows.length);
   const chips = n => Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.round(n) || 0));
