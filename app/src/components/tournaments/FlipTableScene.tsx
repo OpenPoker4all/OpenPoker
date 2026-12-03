@@ -14,6 +14,7 @@ export function FlipTableScene({table}:{table:{state:string;players:Player[];sho
  const progress=flipRunoutProgress(settled||{},settled?.boards.length||0,now);
  // Anchor the reveal to the saved deal, including when a player reconnects.
  const elapsed=table.discardOpensAt ? now-Date.parse(table.discardOpensAt) : Infinity;
+ const clearing=table.state==='showdown'&&progress.clear;
  const awards=new Map<number,number>();
  if(settled)for(const board of settled.boards)for(const award of board.awards)awards.set(award.id,(awards.get(award.id)||0)+award.amount);
  const seats=table.players.some(p=>p.seat===8)?9:8;
@@ -26,18 +27,18 @@ export function FlipTableScene({table}:{table:{state:string;players:Player[];sho
    const post=posting?.players.find(post=>post.seat===seat);
    const won=awards.get(p.id)||0;
    const returned=settled?.returns?.filter(r=>r.id===p.id).reduce((n,r)=>n+r.amount,0)||0;
-   const showingAwards=!!settled&&progress.awards;
+   const showingAwards=!!settled&&!clearing&&progress.awards;
    const participated=!!settled?.hands.some(h=>h.id===p.id);
    const state=participated&&!progress.awards?'all-in':p.state;
-   const cards=table.state==='discard'?p.cards.map(c=>c.r+c.s):settled?.hands.find(h=>h.id===p.id)?.cards||[];
+   const cards=clearing?[]:table.state==='discard'?p.cards.map(c=>c.r+c.s):settled?.hands.find(h=>h.id===p.id)?.cards||[];
    return <div key={seat} className={'flip-scene-seat place-'+seat+' '+state+(showingAwards&&won>0?' winner':'')} aria-label={'Seat '+(seat+1)+' · '+p.nick}>
     {!settled&&p.bonus>0&&elapsed>=1000&&elapsed<3500&&<strong className="flip-scene-bonus">Bonus +{p.bonus.toLocaleString()}</strong>}
     {posting&&p.state==='active'&&<small className="flip-scene-position" aria-label={'Seat '+(seat+1)+' position'}>{posting.button===seat?'D · ':''}{posting.smallBlindSeat===seat?'SB':posting.bigBlindSeat===seat?'BB':''}</small>}
-    {settled?.posting?.button===seat&&<small className="flip-scene-position" aria-label={'Seat '+(seat+1)+' position'}>D</small>}
+    {!clearing&&settled?.posting?.button===seat&&<small className="flip-scene-position" aria-label={'Seat '+(seat+1)+' position'}>D</small>}
     <div className="flip-scene-cards">{cards.map((c,i)=><span key={i} className="flip-scene-card"><PlayingCard card={c} size="mini"/></span>)}</div>
     <div className="flip-scene-plate"><strong title={p.nick}>{p.nick}</strong><span>{(settled&&!progress.awards?returned:Math.max(0,(post?.behind??p.stack)-(table.state==='discard'&&elapsed<3500?p.bonus:0))).toLocaleString()}</span>{post&&<small className="flip-scene-posted">Posted {post.posted.toLocaleString()}</small>}{participated&&!progress.awards&&<small>ALL-IN</small>}{showingAwards&&won>0&&<small className="flip-scene-win" aria-label={p.nick+' won '+won.toLocaleString()}>WIN +{won.toLocaleString()}</small>}{showingAwards&&returned>0&&<small>Returned {returned.toLocaleString()}</small>}{p.state==='qualified'&&(!settled||progress.awards)&&<small>QUALIFIED</small>}</div>
    </div>;
   })}</div>
-  <div className="flip-scene-center">{settled?<><div className="flip-scene-pot">{progress.awards?'Settled pot':'All-in pot'}<strong>{settled.pot.toLocaleString()}</strong></div>{settled.boards.map((b,i)=><div className="flip-scene-board" key={i} aria-label={'Settled board '+(i+1)}><small>Board {i+1}</small><div>{b.cards.map((c,j)=><PlayingCard key={j} card={j<progress.cards[i]?c:'??'} size="mini"/>)}</div></div>)}<p className="flip-scene-runout-status" role="status">{progress.awards?'Hand settled':'Running the boards…'}</p></>:<div>{posting&&<><div className="flip-scene-pot" aria-label="Posted Flip pot">Pot<strong>{posting.postedPot.toLocaleString()}</strong></div><small className="flip-scene-blinds">Level {posting.level}<br/>{posting.sb.toLocaleString()} / {posting.bb.toLocaleString()}<br/>Ante {posting.ante.toLocaleString()}</small></>}<p className="flip-scene-phase">Three cards.<br/>One discard.<span>{table.deadline?`${Math.max(0,Math.ceil((Date.parse(table.deadline)-now)/1000))}s to discard`:'Waiting for showdown'}</span></p></div>}</div>
+  <div className="flip-scene-center">{clearing?<p className="flip-scene-phase" role="status">Next hand</p>:settled?<><div className="flip-scene-pot">{progress.awards?'Settled pot':'All-in pot'}<strong>{settled.pot.toLocaleString()}</strong></div>{settled.boards.map((b,i)=><div className="flip-scene-board" key={i} aria-label={'Settled board '+(i+1)}><small>Board {i+1}</small><div>{b.cards.map((c,j)=><PlayingCard key={j} card={j<progress.cards[i]?c:'??'} size="mini"/>)}</div></div>)}<p className="flip-scene-runout-status" role="status">{progress.awards?'Hand settled':'Running the boards…'}</p></>:<div>{posting&&<><div className="flip-scene-pot" aria-label="Posted Flip pot">Pot<strong>{posting.postedPot.toLocaleString()}</strong></div><small className="flip-scene-blinds">Level {posting.level}<br/>{posting.sb.toLocaleString()} / {posting.bb.toLocaleString()}<br/>Ante {posting.ante.toLocaleString()}</small></>}<p className="flip-scene-phase">Three cards.<br/>One discard.<span>{table.deadline?`${Math.max(0,Math.ceil((Date.parse(table.deadline)-now)/1000))}s to discard`:'Waiting for showdown'}</span></p></div>}</div>
  </section>;
 }
