@@ -78,15 +78,15 @@ export function PlayersPanel({ t, d, meId, query }: { t: any; d: TournamentDetai
   const bounty = t.mode === 'BOUNTY';
   return (
     <table className="tl-grid tl-players">
-      <thead><tr><th>Rank</th><th aria-label="Country" /><th>Players</th>{bounty && <th>Bounty</th>}<th>Chips (BB)</th></tr></thead>
+      <thead><tr><th>Rank</th><th aria-label="Country" /><th>Players</th>{bounty && <th>Bounty</th>}<th>{d.players.some(p=>p.finished) ? 'Payout' : 'Chips (BB)'}</th></tr></thead>
       <tbody>
         {rows.map((p) => (
           <tr key={`${p.id}-${p.rank}`} className={p.id === meId ? 'me' : ''}>
-            <td>{p.rank}</td>
+            <td>{p.rank ?? '—'}</td>
             <td className="tl-flag" aria-hidden="true">{seatFlag(p.nick, p.country)}</td>
             <td>{p.nick}{p.table != null && <small> · T{p.table}</small>}</td>
             {bounty && <td className="gold">{t.chip_economy ? cashChips(p.bounty ?? 0) : money(p.bounty ?? 0)}</td>}
-            <td>{p.stack.toLocaleString()} <small>({bigBlinds(p.stack, d)})</small></td>
+            <td>{p.finished ? (p.payout ?? 0).toLocaleString()+' PLAY' : <>{p.stack.toLocaleString()} <small>({bigBlinds(p.stack, d)})</small></>}</td>
           </tr>
         ))}
       </tbody>

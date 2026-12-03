@@ -79,6 +79,7 @@ import {flipGoOpeningLevel} from './flip-go-blinds.js';
 import { seatQualifiedGoField } from './flip-go-seating.js';
 import { deleteRoomSnapshot, loadRoomSnapshot, saveRoomSnapshot } from './tournament-state.js';
 import { breakSchedule, breakState } from './tournament-clock.js';
+import { flipFinishedLobby } from './flip-finished-lobby.js';
 import { baseBlinds, levelMinutes, tournamentGame, tournamentLobby } from './tournament-lobby.js';
 import { ecosystemSnapshot } from './ecosystem-plugins.js';
 import { createMarketplaceAutomation } from './marketplace-automation.js';
@@ -2835,6 +2836,7 @@ const server = http.createServer(async (req, res) => {
         : [];
       const countryOf = db.prepare('SELECT country FROM users WHERE id = ?');
       const lobby = tournamentLobby({ t, room, full: tournamentIsFull(t, room), registrants, countryOf: (uid) => countryOf.get(uid)?.country || '' });
+      if(t.status==='completed' && isFlipGo(t) && !t.chip_economy) lobby.players=flipFinishedLobby(db,id,uid=>!!flipRotation?.isBot(uid));
       const counts = new Map(db.prepare('SELECT user_id,entry_count FROM tourney_award_entries WHERE tournament_id=? AND entry_id IS NOT NULL')
         .all(id).map(r => [r.user_id,r.entry_count]));
       return json(res, 200, {
