@@ -12,6 +12,8 @@ export function seatQualifiedGoField(db, room, field, {skippedFlip=false,exact=n
   });
   room.tournament.goAwards ??= (skippedFlip ? skippedFlipPrizes(room.tournament.prizePool)
     : exact?.payouts ?? flipGoPrizes(room.tournament.prizePool,field.length)).map(row=>row.amount);
+  room.tournament.goFieldSize=field.length;
+  if(field.length<=9){room.goFinalTable=true;room.seats=9;}
   const result = room.seatRegistrants(registrants);
   if (result.failed.length) throw Error('Could not seat Go field');
   if (field.length === 1) {

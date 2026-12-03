@@ -32,7 +32,9 @@ try {
   };
   await page.goto(srv.base+'/#/tournaments');
   await click('.tref-row',name);
+  assert.equal(await page.$eval('.tref-row.on .tref-buyin',e=>e.textContent),'110');
   await click('.tref-btn.primary','Register');
+  await page.waitForFunction(b=>document.querySelector('[aria-label="Choose Flip flights"]')?.textContent.includes('balance '+b),{},(guest.user.balance/100).toLocaleString('en-US'));
   await buy('A');
   db.prepare("UPDATE tournaments SET status='running',start_at=? WHERE id=?").run(new Date(Date.now()-60000).toISOString(),id);
   await page.setViewport({width:390,height:844});

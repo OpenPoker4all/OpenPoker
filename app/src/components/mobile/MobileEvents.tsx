@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { playMoney as money, playName } from '../../lib/tournamentMoney';
+import { eventPlayMoney, playName } from '../../lib/tournamentMoney';
 import { cashChips } from '../../lib/organizer-chips-api';
 import { eventClock, prizeShown } from '../../lib/mobileLobby';
 import { tournamentFilterCount, TOURNAMENT_SEARCH_MAX, type TournamentFilters } from '../../lib/tournamentFilters';
@@ -62,15 +62,12 @@ function bannerTone(t: any): string {
   return '';
 }
 
-/** Whole amounts read without cents, like the reference prize boxes ($100,000). */
-const wholeMoney = (cents: number) => money(cents).replace(/\.00$/, '');
-
 /** Satellites pay seats; Cash Chip events their chips; the rest their pool; a no-prize event a dash. */
 function prizeLabel(t: any): string {
   const prize = prizeShown(t);
   if (prize.kind === 'ticket') return 'Ticket';
   if (prize.kind === 'chips') return cashChips(prize.amount);
-  if (prize.kind === 'money') return wholeMoney(prize.amount);
+  if (prize.kind === 'money') return eventPlayMoney(t,prize.amount).replace(/\.00$/, '');
   return '—';
 }
 
@@ -96,7 +93,7 @@ function EventRow({ t, now, onOpen }: { t: any; now: number; onOpen: (card: HTML
       <span className={'me-title' + (tone ? ' banner banner-' + tone : '')}>{playName(t.name)}</span>
       <span className="me-info">
         <span className="me-meta">Starts: {startLabel(t.start_at)}</span>
-        <span className="me-meta">Buy-in: {t.buyin === 0 ? 'Freeroll' : (t.chip_economy ? cashChips(t.buyin + t.fee) : wholeMoney(t.buyin + t.fee))}</span>
+        <span className="me-meta">Buy-in: {t.buyin === 0 ? 'Freeroll' : (t.chip_economy ? cashChips(t.buyin + t.fee) : eventPlayMoney(t,t.buyin+t.fee).replace(/\.00$/, ''))}</span>
         <span className="me-entrants"><NavGlyph name="people" size={16} />{(t.entrants || 0).toLocaleString()}</span>
       </span>
       <span className="me-prize"><small>Prize</small><b>{prizeLabel(t)}</b></span>

@@ -76,8 +76,8 @@ function harness({ seats = 6, maxTables = 4, prizePool = 10000, mode = 'STANDARD
   const calls = { busts: [], winners: [], moves: [], closed: [], broadcasts: [], created: [] };
   const ops = {
     table: (id) => tables.get(id) || null,
-    createTable: ({ tableId }) => {
-      const table = new FakeTable(tableId, seats);
+    createTable: ({ tableId, seats: capacity }) => {
+      const table = new FakeTable(tableId, capacity ?? seats);
       tables.set(tableId, table);
       calls.created.push(tableId);
       return table;
@@ -556,11 +556,12 @@ test('a consolidation waits for the breaking table to finish its hand and nobody
 /** A room wired to real PokerTables that deal immediately, for blind-out play. */
 function liveHarness({ seats = 6, prizePool = 0, showdownDelay = 0, settleRoom = false, mode = 'STANDARD' } = {}) {
   const tables = new Map();
+  const hands = [];
   const busts = [];
   const winners = [];
   let room;
   const hooks = {
-    onEvent: () => {},
+    onEvent: () => {}, onHandSave:h=>hands.push(h),
     onTournamentBust: (table, p) => room.onBust(table.cfg.id, p),
     onFlightSettled: () => { if (settleRoom) room.onFlightSettled(); },
   };
@@ -571,9 +572,9 @@ function liveHarness({ seats = 6, prizePool = 0, showdownDelay = 0, settleRoom =
     tournament: { prizePool, mode, blindEvery: 5 },
     ops: {
       table: (id) => tables.get(id) || null,
-      createTable: ({ tableId, index, tournament }) => {
+      createTable: ({ tableId, index, tournament, seats:capacity }) => {
         const table = new PokerTable({
-          id: tableId, name: 'Flight', game: 'holdem', sb: 50, bb: 100, seats,
+          id: tableId, name: 'Flight', game: 'holdem', sb: 50, bb: 100, seats:capacity ?? seats,
           min_buyin: 1500, max_buyin: 1500, flightIndex: index, tournament,
         }, hooks);
         table.showdownDelay = showdownDelay;
@@ -588,7 +589,7 @@ function liveHarness({ seats = 6, prizePool = 0, showdownDelay = 0, settleRoom =
       persistWinner: (record) => winners.push(record),
     },
   });
-  return { room, tables, busts, winners };
+  return { room, tables, busts, winners, hands };
 }
 
 test('an absent player is dealt in, blinds down and is eliminated in the right place', () => {
@@ -1459,4 +1460,54 @@ test('hand-for-hand waits for an open rebuy window before dealing the next round
   assert.ok(!fast.seatOf(out.id), 'the lapsed rebuy is ranked out');
   assert.deepEqual(busts.map(b => b.playerId), [out.id]);
   assert.ok(fast.handNo > 1 && slow.handNo > 1, 'both flights deal again');
+});
+
+test('ten qualifiers consolidate to a new nine-seat Go final with all surviving stacks on restart',()=>{
+  const {room,tables}=harness({seats:8,maxTables:2});
+  room.tournament.goFieldSize=10;
+  room.seatRegistrants(Array.from({length:10},(_,i)=>({...player(i+1),goStack:1000+i})));
+  assert.equal(tables.size,2);
+  assert.ok([...tables.values()].every(t=>t.cfg.seats===8));
+  const sources=[...tables.keys()];
+  const close=room.ops.closeTable;
+  room.ops.closeTable=id=>{assert.equal(tables.get(id).events.at(-1)?.type,'table_break','notify observers before closing their table');close(id);};
+  room.tableOf('p10').stand('p10');
+  const live=room.tableOf('p2');live.inHand=true;
+  room.sweep();assert.equal(tables.size,2,'a running hand must finish before moving seats');
+  live.inHand=false;room.sweep();
+  const final=room.tableOf('p1');
+  assert.equal(tables.size,1);assert.equal(final.cfg.seats,9);
+  assert.ok(!sources.includes(final.cfg.id));
+  const restored=harness({seats:8,maxTables:2}).room;
+  restored.restore(room.snapshot());
+  for(let i=1;i<=9;i++){
+    const t=restored.tableOf('p'+i);assert.equal(t.cfg.id,final.cfg.id);
+    assert.equal(t.cfg.seats,9);assert.equal(t.seatOf('p'+i).player.stack,999+i);
+  }
+});
+
+test('ten Go bots finish on a fresh nine-seat table and every prize follows its place',()=>{
+  const {room,tables,hands,busts,winners}=liveHarness({seats:8});
+  const awards=[500,250,150,100];
+  Object.assign(room.tournament,{goFieldSize:10,goAwards:awards,flipGoLevels:true});
+  room.seatRegistrants(field(10).map(p=>({...p,goStack:3000,scheduleBot:true})));
+  const old=new Set(tables.keys());
+  for(let turn=0;turn<20000&&!room.winner;turn++){
+    for(const table of [...tables.values()]){
+      if(table.actor!=null){
+        const playing=table.occupiedSeats().filter(s=>s.player.inHand&&!s.player.folded);
+        assert.ok(table.act(table.actor,playing.length>2?'fold':'allin').ok);
+      }else table.tick(Math.max(Date.now(),table.nextHandAt+1));
+    }
+    room.sweep();
+  }
+  assert.ok(room.winner);
+  const last=hands.at(-1);
+  assert.equal(last.meta.tableSeats,9);assert.ok(!old.has(last.tableId));
+  assert.deepEqual(last.result.winners.map(w=>w.id),[room.winner.id]);
+  assert.equal(last.players.find(p=>p.id===room.winner.id).stack,30000);
+  assert.ok(hands.every(h=>h.players.filter(p=>p.inHand).every(p=>p.isBot)));
+  assert.equal(winners.length,1);assert.equal(winners[0].prize,awards[0]);
+  assert.equal(busts.length,9);assert.equal(new Set(busts.map(p=>p.playerId)).size,9);
+  for(const p of busts)assert.equal(p.payout,awards[p.place-1]??0);
 });

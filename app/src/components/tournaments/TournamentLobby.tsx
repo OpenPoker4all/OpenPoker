@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { api, type TournamentDetail } from '../../lib/api';
-import { playMoney as money, playName } from '../../lib/tournamentMoney';
+import { eventPlayMoney, playMoney as money, playName } from '../../lib/tournamentMoney';
 import { Countdown } from '../PageShell';
 import { explainers, gameName, lobbyTheme, modeName, statusLabel } from '../../lib/tournamentLobby';
 import { cashChips } from '../../lib/organizer-chips-api';
@@ -181,7 +181,7 @@ export function TournamentLobby(props: Props) {
   const modeTip = t.mode === 'BOUNTY' ? ex.bounty : t.mode === 'MYSTERY' ? ex.mystery : t.mode === 'FLIP' ? ex.flip : t.mode === 'SATELLITE' ? ex.satellite : null;
   const live = d?.tournament ?? t;
   const chipEvent = Boolean(live.chip_economy || t.chip_economy);
-  const financial = (amount: number) => chipEvent ? cashChips(amount) : money(amount);
+  const financial = (amount: number) => chipEvent ? cashChips(amount) : eventPlayMoney(live,amount);
   const left_ = live.status === 'running' && d?.playersLeft ? `${d.playersLeft.toLocaleString()} / ${Number(live.entrants).toLocaleString()}` : Number(live.entrants).toLocaleString();
 
   // Portalled to <body> so it sits above the desktop page shell and the phone shell alike.
@@ -201,7 +201,7 @@ export function TournamentLobby(props: Props) {
             <b>{live.mode === 'SATELLITE' ? `${live.ticket || 'Seat'} ticket` : financial(d?.prizePool ?? (chipEvent ? Number(live.entrants || 0) * Number(live.buyin || 0) : Math.max(live.gtd || 0, 0)))}</b>
             <dl>
               <div><dt>Buy-in</dt><dd>{live.buyin + live.fee ? financial(live.buyin + live.fee) : 'Freeroll'}</dd></div>
-              {!chipEvent && <div><dt>Guaranteed</dt><dd>{live.gtd ? money(live.gtd) : '—'}</dd></div>}
+              {!chipEvent && <div><dt>Guaranteed</dt><dd>{live.gtd ? financial(live.gtd) : '—'}</dd></div>}
             </dl>
           </div>
           <ClockRing t={live} d={d} />
@@ -240,7 +240,7 @@ export function TournamentLobby(props: Props) {
             </div>
           </section>
         </div>
-        <footer className="tl-foot"><span>Balance: <b>{financial(props.balance)}</b></span><span>{chipEvent ? 'Organizer-scoped Cash Chips' : 'Play money only · no cash value'}</span></footer>
+        <footer className="tl-foot"><span>Balance: <b>{(chipEvent ? cashChips(props.balance) : money(props.balance))}</b></span><span>{chipEvent ? 'Organizer-scoped Cash Chips' : 'Play money only · no cash value'}</span></footer>
       </div>
     </div>,
     document.body,

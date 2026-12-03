@@ -1726,7 +1726,7 @@ function settleDeferredPrizes(t, room) {
 
 /** Build a live multi-table room; TournamentRoomOwner caches and restores it. */
 function makeTournamentRoom(t) {
-  const seats = t.table_size ?? TOURNAMENT_SEATS;
+  const seats = isFlipGo(t) ? 8 : t.table_size ?? TOURNAMENT_SEATS;
   const room = new TournamentRoom({
     id: t.id,
     seats,
@@ -1734,8 +1734,8 @@ function makeTournamentRoom(t) {
     tournament: tournamentDescriptor(t),
     ops: {
       table: (id) => LIVE_TABLES.get(id)?.table || null,
-      createTable: ({ tableId, index, tournament }) => {
-        CUSTOM_CFG.set(tableId, tournamentTableConfig(t, tournament, index, seats));
+      createTable: ({ tableId, index, tournament, seats: capacity }) => {
+        CUSTOM_CFG.set(tableId, tournamentTableConfig(t, tournament, index, capacity ?? seats));
         return getLiveTable(tableId);
       },
       beforeBustBatch: (remaining) => closeAtMoney(room, remaining),

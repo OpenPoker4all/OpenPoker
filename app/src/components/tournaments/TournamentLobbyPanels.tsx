@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { type TournamentDetail } from '../../lib/api';
-import { playMoney as money } from '../../lib/tournamentMoney';
+import { eventPlayMoney, playMoney as money } from '../../lib/tournamentMoney';
 import { ordinal, prizeText } from '../../lib/tournamentPrizes';
 import { cashChips } from '../../lib/organizer-chips-api';
 import { seatFlag } from '../../lib/seatFlag';
@@ -59,11 +59,11 @@ export function PrizePanel({ d, chipEconomy = false }: { d: TournamentDetail | n
   if (!d) return <p className="tl-empty">Loading prizes…</p>;
   return (
     <>
-      <div className="tl-prize-head"><span>Prize Pool</span><b>{chipEconomy ? cashChips(d.prizePool) : money(d.prizePool)}</b><small>{d.placesPaid} {d.placesPaid === 1 ? 'place' : 'places'} paid</small></div>
+      <div className="tl-prize-head"><span>Prize Pool</span><b>{chipEconomy ? cashChips(d.prizePool) : eventPlayMoney(d.tournament,d.prizePool)}</b><small>{d.placesPaid} {d.placesPaid === 1 ? 'place' : 'places'} paid</small></div>
       <table className="tl-grid">
         <thead><tr><th>Place</th><th>Prize</th></tr></thead>
         <tbody>
-          {d.payouts.map((p) => <tr key={p.place}><td>{ordinal(p.place)}</td><td className="gold">{prizeText(p, (n) => chipEconomy ? cashChips(n) : money(n))}</td></tr>)}
+          {d.payouts.map((p) => <tr key={p.place}><td>{ordinal(p.place)}</td><td className="gold">{prizeText(p, (n) => chipEconomy ? cashChips(n) : eventPlayMoney(d.tournament,n))}</td></tr>)}
         </tbody>
       </table>
     </>
