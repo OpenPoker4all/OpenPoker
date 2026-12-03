@@ -1,7 +1,7 @@
 import {createPlayRotation} from './play-rotation.js';
 import {flipGoPrizes} from './flip-go-prizes.js';
 import {createGoPrizeTables} from './flip-go-prize-tables.js';
-import {paidFlipPrizePool,flipFlights,registerFlipPlayStacks,registerFlipPlayFlights,refundFlipPlayEntries} from './flip-play-money.js';
+import {withPaidFlipPools,paidFlipPrizePool,flipFlights,registerFlipPlayStacks,registerFlipPlayFlights,refundFlipPlayEntries} from './flip-play-money.js';
 import {saveTableHand} from './save-table-hand.js';
 import { deckSeatLimit } from './runItMulti.js';
 import { blackjackTotal, baccaratTotal, finishBaccarat } from './casino-scores.js';
@@ -2735,7 +2735,7 @@ const server = http.createServer(async (req, res) => {
       }
       const regs = u ? db.prepare('SELECT tournament_id FROM tourney_regs WHERE user_id = ?').all(u.id).map((r) => r.tournament_id) : [];
       const visible=rows.filter(t=>!(isShowcaseId(t.id)&&t.status==='running'&&!showcaseCoversActivePhase(t,Date.now())));
-      return json(res, 200, { tournaments: visible, registered: regs });
+      return json(res, 200, { tournaments: withPaidFlipPools(db,visible), registered: regs });
     }
 
     if (p === '/api/tournaments/host' && req.method === 'GET') {

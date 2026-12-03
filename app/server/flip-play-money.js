@@ -133,5 +133,19 @@ export function refundFlipPlayEntries(db, tournamentId, userId, flight = null) {
 export function paidFlipPrizePool(db, t) {
   if (!isFlipPlay(t)) return null;
   const {n}=db.prepare("SELECT COUNT(*) n FROM flip_play_entries WHERE tournament_id=? AND status IN ('paid','consumed')").get(t.id);
+  return poolFromPaidStacks(t,n);
+}
+
+function poolFromPaidStacks(t,n) {
   return n ? Math.max(Number(t.gtd)||0,n*t.buyin) : null;
+}
+
+export function withPaidFlipPools(db, rows) {
+  const ids=rows.filter(isFlipPlay).map(t=>t.id);
+  if (!ids.length) return rows;
+  const counts=new Map(db.prepare(`SELECT tournament_id, COUNT(*) n FROM flip_play_entries
+    WHERE tournament_id IN (SELECT value FROM json_each(?)) AND status IN ('paid','consumed')
+    GROUP BY tournament_id`).all(JSON.stringify(ids)).map(r=>[r.tournament_id,r.n]));
+  return rows.map(t=>isFlipPlay(t) && counts.has(t.id)
+    ? {...t,prizePool:poolFromPaidStacks(t,counts.get(t.id))} : t);
 }
