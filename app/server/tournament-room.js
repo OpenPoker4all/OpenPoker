@@ -497,7 +497,7 @@ export class TournamentRoom {
     if (this.flipping) this.reseating = true;
     try {
       for (const registrant of draw) {
-        const placed = this.allocate(registrant, stack, field, true, true);
+        const placed = this.allocate(registrant, registrant.goStack ?? stack, field, true, true);
         if (!placed.ok) {
           failed.push({ id: registrant.id, error: placed.response.error });
           continue;
