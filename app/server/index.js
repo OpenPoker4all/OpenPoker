@@ -1,4 +1,4 @@
-import {paidFlipPrizePool} from './flip-play-money.js';
+import {paidFlipPrizePool,flipFlights,registerFlipPlayFlights,refundFlipPlayEntries} from './flip-play-money.js';
 import {saveTableHand} from './save-table-hand.js';
 import { deckSeatLimit } from './runItMulti.js';
 import { blackjackTotal, baccaratTotal, finishBaccarat } from './casino-scores.js';
@@ -2802,7 +2802,7 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    if (p.startsWith('/api/tournaments/') && !p.includes('/register') && !p.includes('/play') && !p.includes('/unregister') && !p.endsWith('/watch') && req.method === 'GET') {
+    if (/^\/api\/tournaments\/[^/]+$/.test(p) && req.method==='GET') {
       const id = decodeURIComponent(p.slice('/api/tournaments/'.length));
       const t = db.prepare('SELECT * FROM tournaments WHERE id = ? AND enabled = 1').get(id);
       if (!t) return json(res, 404, { error: 'not found' });
@@ -2848,6 +2848,20 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { invite: db.prepare('SELECT token FROM tournament_invites WHERE tournament_id=?').get(id).token });
     }
 
+    if (/^\/api\/tournaments\/[^/]+\/flip-flights$/.test(p) && req.method==='GET'){
+      const u=requireUser(req,res);if(!u)return;
+      const id=p.split('/')[3],t=db.prepare('SELECT * FROM tournaments WHERE id=? AND enabled=1').get(id);
+      if(process.env.GGPOKER_FLIP_LIVE_ENABLED!=='1'||!isFlipGo(t)||!canViewTournament(id,u.id))return json(res,404,{error:'Tournament not found'});
+      return json(res,200,{flights:flipFlights(db,id,u.id)});
+    }
+    if(p.startsWith('/api/tournaments/')&&p.endsWith('/flip-stage')){
+      const u=requireUser(req,res);if(!u)return;
+      const id=p.split('/')[3];
+      if(!db.prepare('SELECT 1 FROM tourney_regs WHERE tournament_id=? AND user_id=?').get(id,u.id))return json(res,403,{error:'Not registered'});
+      if(req.method==='GET')return json(res,200,flipEvents.view(id,u.id));
+      if(req.method==='POST'){try{return json(res,200,flipEvents.discard(id,u.id,await readBody(req)))}catch(e){return json(res,409,{error:e.message})}}
+      return json(res,405,{error:'Method not allowed'});
+    }
     if (p.startsWith('/api/tournaments/') && p.endsWith('/register') && req.method === 'POST') {
       const u = requireUser(req, res); if (!u) return;
       const id = p.split('/')[3];
@@ -2859,9 +2873,16 @@ const server = http.createServer(async (req, res) => {
         if (!ticket) return json(res, 409, { error: 'Buy or receive a ticket for this tournament first.' });
         return json(res, 200, { ok: true, ...organizerChipEvents.redeemTicket({ userId: u.id, ticketId: ticket.id }) });
       }
+      const body=(isFlipGo(t)||t.private)?await readBody(req):{};
       if (t.private && t.owner_id !== u.id) {
-        const invite = (await readBody(req))?.invite;
+        const invite = body?.invite;
         if (typeof invite !== 'string' || !db.prepare('SELECT 1 FROM tournament_invites WHERE tournament_id=? AND token=?').get(id, invite)) return json(res, 403, { error: 'A tournament invitation is required' });
+      }
+      if(isFlipGo(t)){
+        if(process.env.GGPOKER_FLIP_LIVE_ENABLED!=='1')return json(res,409,{error:'Flight registration is unavailable'});
+        if(body?.flight!==undefined && body?.flights!==undefined)return json(res,400,{error:'Select one flight or multiple flights'});
+        try{return json(res,200,registerFlipPlayFlights(db,id,u.id,body?.flights??[body?.flight],body?.stacks));}
+        catch(e){return json(res,e.status||400,{error:e.message});}
       }
       t = db.prepare('SELECT * FROM tournaments WHERE id=?').get(id);
       if (!t) return json(res,404,{error:'not found'});
@@ -2917,6 +2938,12 @@ const server = http.createServer(async (req, res) => {
       if (!t) return json(res, 404, { error: 'not found' });
       if (t.chip_economy && t.status === 'registering' && Date.parse(t.start_at) > Date.now()) return json(res, 409, { error: 'This Cash Chip tournament starts at its scheduled time.' });
       const reg = db.prepare('SELECT 1 FROM tourney_regs WHERE tournament_id = ? AND user_id = ?').get(id, u.id);
+      if(isFlipGo(t)){
+        if(!reg)return json(res,403,{error:'Register before the Flip starts'});
+        if(t.status==='registering')return json(res,409,{error:'Waiting for the scheduled Flip Stage'});
+        if(t.status==='completed')return json(res,409,{error:'This event has finished'});
+        if(flipEvents.view(id,u.id).stage!=='go')return json(res,200,{flipStage:true});
+      }
       const room = ensureTournamentRoom(t);
       const seated = room.tableOf(u.id);
       if (t.status === 'completed' && !seated) {
@@ -2963,6 +2990,12 @@ const server = http.createServer(async (req, res) => {
       const already = db.prepare('SELECT 1 FROM tourney_regs WHERE tournament_id = ? AND user_id = ?').get(id, u.id);
       if (!already || !t) return json(res, 400, { error: 'Not registered' });
       if (t.status !== 'registering') return json(res, 400, { error: 'Unregistration is closed' });
+      if(isFlipGo(t)){
+        const body=await readBody(req);
+        if(body?.flight!=null && (!Number.isInteger(body.flight)||body.flight<1||body.flight>8))return json(res,400,{error:'Invalid flight'});
+        try{return json(res,200,refundFlipPlayEntries(db,id,u.id,body?.flight??null));}
+        catch(e){return json(res,e.status||409,{error:e.message});}
+      }
       if (t.chip_economy) {
         const ticket = db.prepare("SELECT id FROM organizer_chip_tickets WHERE tournament_id=? AND holder_id=? AND state='redeemed'").get(id, u.id);
         if (!ticket) return json(res, 409, { error: 'Matching tournament ticket required.' });

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { startServer, sleep } from './test-helpers.js';
-import { registerFlipPlayFlights } from './flip-play-money.js';
+
 
 test('scheduled paid Flip resumes, seats its qualified guests and pays the final Go hand', { timeout: 85000 }, async () => {
   let srv = await startServer({ env: { GGPOKER_FLIP_LIVE_ENABLED: '1', GGPOKER_TOURNEY_SCHEDULER_MS: '100' } });
@@ -11,12 +11,12 @@ test('scheduled paid Flip resumes, seats its qualified guests and pays the final
   const db = new DatabaseSync(`${srv.dataDir}/ggpoker.db`);
   try {
     db.exec('PRAGMA busy_timeout=5000');
-    const users = [],tokens=new Map();
+    const users = [],tokens=new Map(),initialBalances=new Map();
     for (let i = 0; i < 9; i++) {
       const guest = await srv.post('/api/auth/guest', { body: {} });
       assert.equal(guest.status, 200);
       users.push(guest.data.user.id);tokens.set(guest.data.user.id,guest.data.token);
-      db.prepare('UPDATE users SET balance=100000 WHERE id=?').run(guest.data.user.id);
+      initialBalances.set(guest.data.user.id,guest.data.user.balance);
     }
     const id = `flip-live-${process.pid}`;
     const future = new Date(Date.now() + 60 * 60_000).toISOString();
@@ -24,7 +24,25 @@ test('scheduled paid Flip resumes, seats its qualified guests and pays the final
     db.prepare(`INSERT INTO tournaments
       (id,name,game,buyin,fee,start_at,status,max_players,entrants,starting_stack,blind_speed,late_reg,format,mode,ruleset,chip_economy,enabled)
       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(id, 'Live Flip acceptance', 'holdem', 100, 10, future, 'registering', 12, 0, 1000, 5, 90, 'NLH', 'STANDARD', 'play_flip_go', 0, 1);
-    for (const userId of users) registerFlipPlayFlights(db, id, userId, [1], 1);
+    const route='/api/tournaments/'+id;
+    const available=await srv.get(route+'/flip-flights',{token:tokens.get(users[0])});
+    assert.equal(available.status,200);assert.equal(available.data.flights.length,8);
+    const owner={token:tokens.get(users[0])};
+    const selected=await srv.post(route+'/register',{...owner,body:{flights:[2,8],stacks:5}});
+    assert.equal(selected.status,200,JSON.stringify(selected.data));
+    for(const flight of [2,8]){
+      const cancel=await srv.post(route+'/unregister',{...owner,body:{flight}});
+      assert.equal(cancel.status,200,JSON.stringify(cancel.data));
+      assert.equal(cancel.data.amount,550);
+    }
+    assert.equal((await srv.get('/api/me',owner)).data.user.balance,initialBalances.get(users[0]));
+    for(const userId of users){
+      const response=await srv.post(route+'/register',{token:tokens.get(userId),body:{flight:1,stacks:1}});
+      assert.equal(response.status,200,JSON.stringify(response.data));
+    }
+    const early=await srv.post(route+'/play',{token:tokens.get(users[0])});
+    assert.equal(early.status,409);
+
     db.prepare('UPDATE tournaments SET start_at=? WHERE id=?').run(past, id);
     let running;
     for (let i = 0; i < 100; i++) {
@@ -79,7 +97,7 @@ test('scheduled paid Flip resumes, seats its qualified guests and pays the final
     assert.deepEqual(playersInHand.toSorted(),qualifiers.toSorted());
     for(const uid of users){
       const award=receipts.find(r=>r.user_id===uid)?.amount||0;
-      assert.equal(db.prepare('select balance from users where id=?').get(uid).balance,(1000-110+award)*100);
+      assert.equal(db.prepare('select balance from users where id=?').get(uid).balance,initialBalances.get(uid)+(award-110)*100);
     }
   } finally {
     for(const s of sockets)s.ws.close();
