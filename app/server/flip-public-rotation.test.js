@@ -40,6 +40,8 @@ test('48 half-hour Flip starts reserve the paid guest before funding the remaini
     const awards=db.prepare("select user_id,amount,currency,memo from transactions where tournament_id=? and kind in ('tourney_win','tourney_payout') order by amount desc").all(id);
     assert.deepEqual(awards.map(r=>r.amount),[734,566],JSON.stringify({awards,players:JSON.parse(last.players).map(p=>[p.id,p.isBot,p.inHand]),qualifiers:db.prepare("select user_id,stack from flip_players p join flip_event_tables t on t.session=p.session_id where t.event=? and p.state='qualified'").all(id)}));
     assert.deepEqual(JSON.parse(last.result).winners.map(w=>w.id),[awards[0].user_id]);
+    const finalists=JSON.parse(last.players).filter(p=>p.inHand).map(p=>p.id);
+    assert.deepEqual(finalists.sort((a,b)=>a-b),awards.map(r=>r.user_id).sort((a,b)=>a-b),'both payout recipients played the final hand');
     assert.ok(awards.every(r=>r.currency==='PLAY'));
   }finally{db.close();await srv.stop();}
 });
