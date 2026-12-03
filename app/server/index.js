@@ -2075,9 +2075,13 @@ function repairStuckHouseEvents(now = Date.now()) {
 }
 
 /** A demo event's bot-only flight stays open while the event is still being played. */
+function isFundedFlipSlot(id) {
+  return !!(id && flipRotation && db.prepare('SELECT 1 FROM play_rotation_slots WHERE id=?').get(id));
+}
+
 function keepsShowcaseFlight(table) {
   const id = table.cfg.tournamentId;
-  return ((SHOWCASE_ENABLED && isShowcaseId(id)) || (flipRotation && id?.startsWith('play-rotation-'))) && !TOURNAMENT_ROOMS.get(id)?.winner;
+  return ((SHOWCASE_ENABLED && isShowcaseId(id)) || isFundedFlipSlot(id)) && !TOURNAMENT_ROOMS.get(id)?.winner;
 }
 
 /** Start a demo event: seat any registered humans, then fill the flights with bots. */
@@ -4254,6 +4258,9 @@ const server = http.createServer(async (req, res) => {
         const id = b.id || `play-flip-go-${Date.now()}`;
         const capacity=b.max_players ?? 18;
         if(!Number.isSafeInteger(capacity)||capacity<2||capacity>5000)return json(res,400,{error:'Choose 2 to 5,000 seats per Flip flight.'});
+        const withBots=b.fill_with_bots===true;
+        if(withBots && (!flipRotation || capacity<12 || buyin!==100 || fee!==0))
+          return json(res,400,{error:'Bot starts require the Play Money rotation, at least 12 seats, a 100 PLAY buy-in and zero fee.'});
         const guarantee=b.gtd ?? 0;
         if(!Number.isSafeInteger(guarantee)||guarantee<0||guarantee>1_000_000_000)return json(res,400,{error:'Guarantee must be 0 to 1,000,000,000 whole Play Money chips.'});
         if(goPrizeTables.hasHistory(id)||db.prepare('SELECT 1 FROM tournaments WHERE id=?').get(id))return json(res,409,{error:'Tournament ID is already in use.'});
@@ -4266,6 +4273,7 @@ const server = http.createServer(async (req, res) => {
           id, String(b.name || 'Flip & Go · Play Money').slice(0, 60), 'holdem', buyin, fee, guarantee, new Date(start).toISOString(), 'registering', capacity, 0, 1000, 8, 0, 'NLH', 'STANDARD', 0, '',
         );
         db.prepare('INSERT INTO audit_log(actor,action,detail) VALUES (?,?,?)').run(a.login, 'save_play_flip_go', id);
+        if(withBots)db.prepare('INSERT INTO play_rotation_slots(id,start_at,format) VALUES(?,?,?)').run(id,new Date(start).toISOString(),'flip');
         if(b.go_prize_tables !== undefined) goPrizeTables.write({id,spec:b.go_prize_tables,actor:a.login,transactionOwned:true});
         db.exec('COMMIT');
         } catch(error) {
@@ -4938,7 +4946,7 @@ setInterval(() => {
     else closeShowcaseTournaments();
     const rows = db.prepare("SELECT * FROM tournaments WHERE status = 'registering' AND enabled = 1").all();
     for (const t of rows) {
-      if(t.id.startsWith('play-rotation-')){
+      if(t.id.startsWith('play-rotation-') || (isFlipGo(t) && isFundedFlipSlot(t.id))){
         if(!flipRotation || Date.parse(t.start_at)>now)continue;
         flipRotation.fillDue(t,now);
         startTournament(db.prepare('SELECT * FROM tournaments WHERE id=?').get(t.id));continue;
