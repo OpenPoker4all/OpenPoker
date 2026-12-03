@@ -4857,7 +4857,7 @@ setInterval(() => {
       if (isHouseEvent(t)) { applyHouseEvent(t); continue; }
       const start = Date.parse(t.start_at);
       const paidFlip = process.env.GGPOKER_FLIP_LIVE_ENABLED === '1' && isFlipGo(t) && db.prepare("SELECT 1 FROM flip_play_entries WHERE tournament_id=? AND status='paid' LIMIT 1").get(t.id);
-      if (Number.isFinite(start) && start <= Date.now() && (paidFlip || Number(t.entrants) >= 2)) startTournament(t);
+      if (Number.isFinite(start) && start <= Date.now() && (paidFlip ? process.env.GGPOKER_FLIP_LIVE_ENABLED === '1' : Number(t.entrants) >= 2)) startTournament(t);
     }
     for (const t of db.prepare("SELECT * FROM tournaments WHERE status='running' AND ruleset='play_flip_go' AND enabled=1 AND EXISTS (SELECT 1 FROM flip_event_state WHERE event=tournaments.id)").all())
       flipEvents.tick(t,(event,field)=>{ const room=ensureTournamentRoom(event); seatQualifiedGoField(db,room,field); room.startClock(); });
