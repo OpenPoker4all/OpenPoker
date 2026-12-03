@@ -26,11 +26,22 @@ await page.screenshot({ path: `${evidence}/mobile-flip-entry-dialog.png`, fullPa
 const dialog = await page.$('[aria-label="Choose Flip flights"]');
 if (!dialog) throw new Error('Flip entry dialog did not open');
 await page.evaluate(() => { const button = [...document.querySelectorAll('[aria-label="Choose Flip flights"] button')].find(item => item.innerText.startsWith('A')); button?.click(); const select = document.querySelector('[aria-label="Choose Flip flights"] select'); if (select) { select.value = '2'; select.dispatchEvent(new Event('change', { bubbles: true })); } });
+// Cross Flight A's cutoff while the guest still has the dialog open.
+const clockDb = new DatabaseSync(server.dataDir+'/ggpoker.db');
+clockDb.prepare('UPDATE tournaments SET start_at=? WHERE id=?').run(new Date(Date.now()-60000).toISOString(),id);
+clockDb.close();
+await page.waitForFunction(() => {
+  const buttons = [...document.querySelectorAll('[aria-label="Choose Flip flights"] button')];
+  return buttons.find(b=>b.innerText.startsWith('A'))?.disabled &&
+    buttons.find(b=>b.innerText.includes('Buy selected'))?.disabled;
+}, {timeout:15000});
+assert.equal(dbFor(server.dataDir,id,guest.data.user.id).length,0);
+await page.evaluate(() => [...document.querySelectorAll('[aria-label="Choose Flip flights"] button')].find(b=>b.innerText.startsWith('B')).click());
 await page.evaluate(() => [...document.querySelectorAll('[aria-label="Choose Flip flights"] button')].find(button => button.innerText.includes('Buy selected'))?.click());
 await new Promise(resolve => setTimeout(resolve, 800));
 const result = { balance: (await server.get('/api/me', { token: guest.data.token })).data.user.balance, receipts: dbFor(server.dataDir, id, guest.data.user.id) };
 assert.equal(result.balance,guest.data.user.balance-22000);
-assert.deepEqual(result.receipts.map(row=>({...row})),[{flight:1,stacks:2,amount:220}]);
+assert.deepEqual(result.receipts.map(row=>({...row})),[{flight:2,stacks:2,amount:220}]);
 console.log(JSON.stringify(result));
 await page.screenshot({ path: `${evidence}/mobile-flip-entry-purchased.png`, fullPage: true });
 await browser.close(); await server.stop();
