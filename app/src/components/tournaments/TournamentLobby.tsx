@@ -117,7 +117,7 @@ function ActionButton({ t, d, meId, registered, busy, onRegister, onUnregister, 
   if(flip)return <div className="tl-actions">
     {registered && t.status==='registering' && <button className="tl-btn ghost" disabled={busy} onClick={onUnregister}>Unregister</button>}
     {registered && <button className="tl-btn go" disabled={busy} onClick={onPlay}>{t.status==='running'?'Go to Table':'Open Table'}</button>}
-    {!registered && t.status==='running' && <button className="tl-btn ghost" disabled={busy} onClick={()=>onWatch()}>Watch</button>}
+    {!registered && t.status==='running' && <button className="tl-btn ghost" disabled={busy} onClick={()=>onWatch()}>{meId ? 'Watch' : 'Sign in to watch'}</button>}
     <button className="tl-btn reg" disabled={busy||(!!meId&&!bookable)} onClick={onRegister}>{!meId?'Sign in to register':bookable?(registered?'Enter another flight':'Register · Choose flights'):'No available flights'}</button>
   </div>;
   if (t.status === 'completed') return <button type="button" className="tl-btn" disabled>Finished</button>;
@@ -133,7 +133,7 @@ function ActionButton({ t, d, meId, registered, busy, onRegister, onUnregister, 
   const full = d ? d.lateReg.full : Number(t.entrants) >= Number(t.max_players);
   return (
     <div className="tl-actions">
-      {t.status === 'running' && <button type="button" className="tl-btn ghost" disabled={busy} onClick={() => onWatch()}>Watch</button>}
+      {t.status === 'running' && <button type="button" className="tl-btn ghost" disabled={busy} onClick={() => onWatch()}>{meId ? 'Watch' : 'Sign in to watch'}</button>}
       <button type="button" className="tl-btn reg" disabled={busy || !open || full} onClick={onRegister}>
         {full ? 'Full' : !open ? 'Reg. Closed' : `Register · ${t.buyin + t.fee ? (t.chip_economy ? cashChips(t.buyin + t.fee) : money(t.buyin + t.fee)) : 'Free'}`}
       </button>

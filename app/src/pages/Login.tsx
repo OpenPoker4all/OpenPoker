@@ -58,7 +58,7 @@ export function Login() {
   // Phones open on a splash (logo, Join, Log in); the form shows after a choice.
   const isPhone = useIsPhone();
   const playAsGuest = async () => {
-    const target = route.startsWith('/tournaments?') ? marketplaceAuthDestination(route) : null;
+    const target = marketplaceAuthDestination(route);
     await enterGuest();
     navigate(target ?? landingRoute(isPhone));
   };
