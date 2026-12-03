@@ -82,6 +82,7 @@ export class TournamentRoom {
       version: 1,
       deal: structuredClone(this.deal), dealCooldownUntil: this.dealCooldownUntil,
       flipRound: this.flipRound, flipStages: this.tournament.flipStages,
+      ...(this.tournament.goAwards ? {goAwards:[...this.tournament.goAwards]} : {}),
       flipRoster: structuredClone(this.flipRoster), flipBank: structuredClone(this.flipBank), goPlaces: this.goPlaces,
       // A shutdown voids a live hand: only its flight must replay this round.
       roundDue: this.roundDue && [...new Set([...this.roundDue, ...this.flights
@@ -125,6 +126,7 @@ export class TournamentRoom {
     this.flipRoster = structuredClone(snapshot.flipRoster || []);
     this.flipBank = structuredClone(snapshot.flipBank || []);
     this.goPlaces = snapshot.goPlaces || 0;
+    if(snapshot.goAwards)this.tournament.goAwards=[...snapshot.goAwards];
     if (snapshot.flipStages) this.tournament.flipStages = snapshot.flipStages;
     const level = Math.max(1, Number(snapshot.level) || 1);
     const until = Number(snapshot.addonBreakUntil) || null;
@@ -211,6 +213,7 @@ export class TournamentRoom {
    */
   payouts(minField = 0) {
     if (this.deal?.status === 'made') return [{place:1,amount:this.deal.reserve}, ...(this.deal.deferredPlaces || [])];
+    if (this.tournament.goAwards) return this.tournament.goAwards.map((amount,i)=>({place:i+1,amount}));
     if (this.flipping) return [];
     if (this.goPlaces) {
       const pool = Math.floor(this.tournament.prizePool);

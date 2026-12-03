@@ -4860,7 +4860,7 @@ setInterval(() => {
       if (Number.isFinite(start) && start <= Date.now() && (paidFlip ? process.env.GGPOKER_FLIP_LIVE_ENABLED === '1' : Number(t.entrants) >= 2)) startTournament(t);
     }
     for (const t of db.prepare("SELECT * FROM tournaments WHERE status='running' AND ruleset='play_flip_go' AND enabled=1 AND EXISTS (SELECT 1 FROM flip_event_state WHERE event=tournaments.id)").all())
-      flipEvents.tick(t,(event,field)=>{ const room=ensureTournamentRoom(event); seatQualifiedGoField(db,room,field); room.startClock(); });
+      flipEvents.tick(t,(event,field,options)=>{ const room=ensureTournamentRoom(event); seatQualifiedGoField(db,room,field,options); room.startClock(); });
     repairStuckHouseEvents();
     // A finished event whose tables are all gone no longer needs its room.
     for (const [id, room] of TOURNAMENT_ROOMS) {

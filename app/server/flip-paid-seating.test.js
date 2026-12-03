@@ -36,6 +36,8 @@ test('paid stacks reach the same players at the Flip table and two flight winner
     for(let i=0;i<200&&!seated.length;i++){now+=60000;ev.tick(t,go);}
     assert.equal(seated.length,1);
     assert.equal(seated[0].length,2);
+    assert.deepEqual(room.payouts(),[{place:1,amount:339},{place:2,amount:261}]);
+    assert.deepEqual(room.snapshot({voidLiveHands:true}).goAwards,[339,261]);
     const finalTable=[...tables.values()][0];
     assert.equal(finalTable.handNo,1);
     for(const [i,group] of [players.slice(0,3),players.slice(3)].entries()){
