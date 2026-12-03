@@ -26,5 +26,20 @@ try {
   assert.equal(await page.$$eval('[aria-label="Watch Flip Stage"] button',bs=>bs.filter(b=>b.textContent.includes('Discard')).length),0);
   assert.match(await page.$eval('[aria-label="Watch Flip Stage"]',e=>e.textContent),/Tournament Bot/);
   if(process.env.FLIP_SPECTATOR_CAPTURE)await page.screenshot({path:process.env.FLIP_SPECTATOR_CAPTURE});
+  const selected=()=>page.$eval('[aria-label="Flip table"]',s=>s.selectedOptions[0]?.textContent);
+  assert.match(await selected(),/Flight A/);
+  const a=db.prepare('select session from flip_event_tables where event=? and flight=1').get(id).session;
+  // Advance discard deadlines only in this throwaway event; the scheduler still deals and settles.
+  const expire=db.prepare("update flip_sessions set deadline=?,discard_opens_at=? where id=? and state='discard'");
+  for(let n=0;n<100;n++){
+    if(db.prepare('select state from flip_sessions where id=?').get(a).state==='finalized')break;
+    const past=new Date(Date.now()-1000).toISOString();expire.run(past,past,a);await sleep(150);
+  }
+  await page.waitForFunction(()=>document.querySelector('[aria-label="Watch Flip Stage"]')?.textContent.includes('Between flights'));
+  assert.ok(db.prepare("select count(*) n from hands where tournament_id=? and table_id=?").get(id,'flip:'+a).n>0);
+  db.prepare('update tournaments set start_at=? where id=?').run(new Date(Date.now()-600001).toISOString(),id);
+  await page.waitForFunction(()=>document.querySelector('[aria-label="Flip table"]')?.selectedOptions[0]?.textContent.includes('Flight B'));
+  assert.match(await page.$eval('[aria-label="Watch Flip Stage"]',e=>e.textContent),/Choosing discards/);
+  console.log('Same spectator dialog showed the between-flights wait, then followed funded Flight B.');
   console.log('390px mobile guest watched a funded Flip table without player controls.');
 } finally {await browser?.close();db.close();await srv.stop();}
