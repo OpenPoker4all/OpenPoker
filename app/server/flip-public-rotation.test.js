@@ -38,18 +38,21 @@ test('48 half-hour Flip starts reserve the paid guest before funding the remaini
     assert.ok(JSON.parse(last.players).some(p=>p.inHand&&p.isBot),'a real funded bot plays Go');
     assert.equal(db.prepare('select status from tournaments where id=?').get(id).status,'completed');
     const awards=db.prepare("select user_id,amount,currency,memo from transactions where tournament_id=? and kind in ('tourney_win','tourney_payout') order by amount desc").all(id);
-    assert.deepEqual(awards.map(r=>r.amount),[734,566],JSON.stringify({awards,players:JSON.parse(last.players).map(p=>[p.id,p.isBot,p.inHand]),qualifiers:db.prepare("select user_id,stack from flip_players p join flip_event_tables t on t.session=p.session_id where t.event=? and p.state='qualified'").all(id)}));
+    const qualifiers=db.prepare("select t.flight,p.user_id from flip_players p join flip_event_tables t on t.session=p.session_id where t.event=? and p.state='qualified' order by t.flight").all(id);
+    assert.deepEqual(qualifiers.map(q=>q.flight),[1,2,3,5,7,8]);
+    assert.deepEqual(awards.map(r=>r.amount),[375,309,247,185,123,61]);
+    assert.deepEqual(awards.map(r=>r.user_id).sort((a,b)=>a-b),qualifiers.map(q=>q.user_id).sort((a,b)=>a-b));
     assert.deepEqual(JSON.parse(last.result).winners.map(w=>w.id),[awards[0].user_id]);
     const finalists=JSON.parse(last.players).filter(p=>p.inHand).map(p=>p.id);
-    assert.deepEqual(finalists.sort((a,b)=>a-b),awards.map(r=>r.user_id).sort((a,b)=>a-b),'both payout recipients played the final hand');
+    assert.deepEqual(finalists.sort((a,b)=>a-b),awards.slice(0,2).map(r=>r.user_id).sort((a,b)=>a-b),'top two recipients played the final hand');
     assert.ok(awards.every(r=>r.currency==='PLAY'));
     const detail=await srv.get('/api/tournaments/'+id);
     assert.equal(detail.status,200);
     const finished=detail.data.players;
     assert.deepEqual(finished.map(p=>p.id).sort((a,b)=>a-b),[guest.user.id,...bots.map(b=>b.user_id)].sort((a,b)=>a-b));
-    assert.deepEqual(finished.slice(0,2).map(p=>[p.rank,p.id,p.payout]),awards.map((a,i)=>[i+1,a.user_id,a.amount]));
+    assert.deepEqual(finished.slice(0,6).map(p=>[p.rank,p.id,p.payout]),awards.map((a,i)=>[i+1,a.user_id,a.amount]));
     assert.ok(finished.every(p=>p.finished));
-    assert.ok(finished.slice(2).every(p=>p.payout===0));
+    assert.ok(finished.slice(6).every(p=>p.payout===0));
     assert.equal(finished.filter(p=>p.isBot).length,11);
   }finally{db.close();await srv.stop();}
 });
