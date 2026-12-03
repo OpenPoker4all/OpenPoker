@@ -14,7 +14,7 @@ export function FlipTableScene({table}:{table:{state:string;players:Player[];sho
  const progress=flipRunoutProgress(settled||{},settled?.boards.length||0,now);
  // Anchor the reveal to the saved deal, including when a player reconnects.
  const elapsed=table.discardOpensAt ? now-Date.parse(table.discardOpensAt) : Infinity;
- const visibleCards=flipDealtCards(elapsed,Date.parse(table.deadline||'')-now,window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+ const visibleCards=flipDealtCards(elapsed,Date.parse(table.deadline||'')-now,globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
  const clearing=table.state==='showdown'&&progress.clear;
  const awards=new Map<number,number>();
  if(settled)for(const board of settled.boards)for(const award of board.awards)awards.set(award.id,(awards.get(award.id)||0)+award.amount);
