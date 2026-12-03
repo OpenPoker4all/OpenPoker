@@ -105,12 +105,12 @@ function ClockRing({ t, d }: { t: any; d: TournamentDetail | null }) {
 
 function ActionButton({ t, d, meId, registered, busy, onRegister, onUnregister, onPlay, onWatch }: Pick<Props, 'meId' | 'registered' | 'busy' | 'onRegister' | 'onUnregister' | 'onPlay' | 'onWatch'> & { t: any; d: TournamentDetail | null }) {
   const flip=t.ruleset==='play_flip_go' && (t.status==='running'||t.status==='registering');
-  const [bookable,setBookable]=useState(false);
+  const [bookable,setBookable]=useState<boolean | "loading" | "error">("loading");
   useEffect(()=>{
     if(!flip||!meId)return;
     let active=true;
-    const load=()=>api.flipFlights(t.id).then(r=>{if(active)setBookable(r.flights.some(f=>f.open&&!f.stacks));}).catch(()=>{if(active)setBookable(false);});
-    setBookable(false);void load();
+    const load=()=>api.flipFlights(t.id).then(r=>{if(active)setBookable(r.flights.some(f=>f.open&&!f.stacks));}).catch(()=>{if(active)setBookable("error");});
+    setBookable("loading");void load();
     const timer=window.setInterval(load,REFRESH_MS);
     return ()=>{active=false;window.clearInterval(timer);};
   },[flip,meId,t.id,t.entrants,registered,busy]);
@@ -118,7 +118,7 @@ function ActionButton({ t, d, meId, registered, busy, onRegister, onUnregister, 
     {registered && t.status==='registering' && <button className="tl-btn ghost" disabled={busy} onClick={onUnregister}>Unregister</button>}
     {registered && <button className="tl-btn go" disabled={busy} onClick={onPlay}>{t.status==='running'?'Go to Table':'Open Table'}</button>}
     {!registered && t.status==='running' && <button className="tl-btn ghost" disabled={busy} onClick={()=>onWatch()}>{meId ? 'Watch' : 'Sign in to watch'}</button>}
-    <button className="tl-btn reg" disabled={busy||(!!meId&&!bookable)} onClick={onRegister}>{!meId?'Sign in to register':bookable?(registered?'Enter another flight':'Register · Choose flights'):'No available flights'}</button>
+    <button className="tl-btn reg" disabled={busy||(!!meId&&bookable!==true)} onClick={onRegister}>{!meId?'Sign in to register':bookable==='loading'?'Checking available flights…':bookable==='error'?'Could not load flights':bookable?(registered?'Enter another flight':'Register · Choose flights'):'No available flights'}</button>
   </div>;
   if (t.status === 'completed') return <button type="button" className="tl-btn" disabled>Finished</button>;
   if (registered) {
