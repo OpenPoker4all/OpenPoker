@@ -3643,7 +3643,7 @@ const server = http.createServer(async (req, res) => {
       if (u.gems < item.cost) return json(res, 400, { error: 'Not enough gems' });
       buyOceanItem(u.id, item);
       const fresh = db.prepare('SELECT * FROM users WHERE id = ?').get(u.id);
-      return json(res, 200, { ok: true, gems: fresh.gems, balance: fresh.balance, play_chips: fresh.play_chips, tickets: fresh.tickets });
+      return json(res, 200, { ok: true, gems: fresh.gems, balance: fresh.balance, play_chips: fresh.balance / 100, tickets: fresh.tickets });
     }
 
     // ---------- honeymoon ----------
@@ -3933,7 +3933,7 @@ const server = http.createServer(async (req, res) => {
       const toCsv = (rows, cols) => [cols.join(','), ...rows.map((r) => cols.map((c) => csvField(r[c])).join(','))].join('\n');
       let csv = '';
       if (kind === 'users') {
-        const rows = db.prepare('SELECT id, login, nick, email, balance, play_chips, tickets, gems, vip_level, is_admin, created_at FROM users ORDER BY id').all();
+        const rows = db.prepare('SELECT id, login, nick, email, balance, balance / 100.0 AS play_chips, tickets, gems, vip_level, is_admin, created_at FROM users ORDER BY id').all();
         csv = toCsv(rows, ['id', 'login', 'nick', 'email', 'balance', 'play_chips', 'tickets', 'gems', 'vip_level', 'is_admin', 'created_at']);
       } else if (kind === 'transactions') {
         const rows = db.prepare('SELECT t.id, t.user_id, u.login, t.kind, t.amount, t.currency, t.memo, t.created_at FROM transactions t LEFT JOIN users u ON u.id = t.user_id ORDER BY t.id DESC LIMIT 5000').all();
@@ -4077,7 +4077,9 @@ const server = http.createServer(async (req, res) => {
           if (body[field] == null) continue;
           const next = toInt(body[field], { min: 0, max: 1e13 });
           if (next === null) return json(res, 400, { error: `Invalid value for ${field}` });
-          const delta = next - Number(target[field] || 0);
+          const current = cur === 'PLAY' ? target.balance / 100 : Number(target[field] || 0);
+          if (field === 'play_chips' && body.balance != null) continue;
+          const delta = next - current;
           if (delta !== 0) addTransaction(id, 'admin_set', delta, `Admin set ${field} by ${a.login}`, cur);
         }
         for (const field of ['xp', 'vip_level', 'vip_points']) {

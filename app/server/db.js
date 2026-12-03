@@ -3,6 +3,7 @@ import { randomUUID, createHash, scryptSync, randomBytes, timingSafeEqual } from
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { migrateIdentity } from './identity-migrations.js';
+import { migratePlayWallet } from './play-wallet.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const DATA_DIR = process.env.GGPOKER_DATA || path.join(__dirname, 'data');
@@ -692,6 +693,7 @@ function seed() {
 }
 
 init();
+migratePlayWallet(db);
 
 if (RESTORE_RESULT.applied) {
   db.prepare(`INSERT INTO audit_log (actor,action,detail) VALUES ('system','restore_applied',?)`)
@@ -724,29 +726,34 @@ function walletWrite(fn) {
 
 function recordWalletEntry(userId, kind, amount, memo, currency = 'USD', opts = {}) {
   const { sessionId = null, reference = null, onDuplicate = 'throw', tournamentId = null } = opts;
-  const col = currency === 'PLAY' ? 'play_chips' : currency === 'TICKET' ? 'tickets' : currency === 'GEM' ? 'gems' : 'balance';
+  const scale = currency === 'PLAY' ? 100 : 1;
+  const col = currency === 'TICKET' ? 'tickets' : currency === 'GEM' ? 'gems' : 'balance';
+  const delta = amount * scale;
+  if (!Number.isSafeInteger(delta)) throw new Error('Invalid wallet amount');
   const row = db.prepare(`SELECT ${col} v FROM users WHERE id = ?`).get(userId);
   if (!row) throw new Error('user not found');
-  if (opts.requiredFunds != null && row.v < opts.requiredFunds) {
+  if (opts.requiredFunds != null && row.v < opts.requiredFunds * scale) {
     throw Object.assign(new Error(currency === 'GEM' ? 'Not enough gems' : 'Insufficient balance'), { status: 400 });
   }
   if (reference) {
-    const predicted = row.v + amount;
+    const predicted = row.v + delta;
+    if (!Number.isSafeInteger(predicted) || (currency === 'PLAY' && predicted < 0)) throw Object.assign(new Error('Insufficient Play Money'), { status: 400 });
     const sql = onDuplicate === 'skip'
       ? `INSERT INTO transactions (user_id,kind,currency,amount,balance_after,memo,session_id,reference,tournament_id,created_at) VALUES (?,?,?,?,?,?,?,?,?,strftime('%Y-%m-%d %H:%M:%f','now')) ON CONFLICT(user_id,reference) DO NOTHING`
        : `INSERT INTO transactions (user_id,kind,currency,amount,balance_after,memo,session_id,reference,tournament_id,created_at) VALUES (?,?,?,?,?,?,?,?,?,strftime('%Y-%m-%d %H:%M:%f','now'))`;
-    const info = db.prepare(sql).run(userId, kind, currency, amount, predicted, memo || '', sessionId, reference, tournamentId);
+    const info = db.prepare(sql).run(userId, kind, currency, amount, predicted / scale, memo || '', sessionId, reference, tournamentId);
     if (info.changes === 0) {
-      return { applied: false, balance: row.v };
+      return { applied: false, balance: row.v / scale };
     }
     db.prepare(`UPDATE users SET ${col} = ? WHERE id = ?`).run(predicted, userId);
-    return { applied: true, balance: predicted };
+    return { applied: true, balance: predicted / scale };
   }
-  db.prepare(`UPDATE users SET ${col} = ${col} + ? WHERE id = ?`).run(amount, userId);
+  if (!Number.isSafeInteger(row.v + delta) || (currency === 'PLAY' && row.v + delta < 0)) throw Object.assign(new Error('Insufficient Play Money'), { status: 400 });
+  db.prepare(`UPDATE users SET ${col} = ${col} + ? WHERE id = ?`).run(delta, userId);
   const after = db.prepare(`SELECT ${col} v FROM users WHERE id = ?`).get(userId).v;
   db.prepare("INSERT INTO transactions (user_id,kind,currency,amount,balance_after,memo,session_id,tournament_id,created_at) VALUES (?,?,?,?,?,?,?,?,strftime('%Y-%m-%d %H:%M:%f','now'))")
-    .run(userId, kind, currency, amount, after, memo || '', sessionId, tournamentId);
-  return { applied: true, balance: after };
+    .run(userId, kind, currency, amount, after / scale, memo || '', sessionId, tournamentId);
+  return { applied: true, balance: after / scale };
 }
 
 export function buyInsuredSpinSeat(userId, stake, sessionId, name, cfg = null) {
@@ -1162,7 +1169,7 @@ export function publicUser(u) {
   return {
     id: u.id, login: u.login, nick: u.nick, email: u.email, avatar: u.avatar,
     is_guest: /^guest_[0-9a-f]{8}-[0-9a-f]{3}$/.test(u.login),
-    balance: u.balance, play_chips: u.play_chips, tickets: u.tickets, gems: u.gems,
+    balance: u.balance, play_chips: u.balance / 100, tickets: u.tickets, gems: u.gems,
     xp: u.xp, pm_played: u.pm_played ?? 0, ocean_points: u.ocean_points ?? 0, trophy_points: u.trophy_points ?? 0, vip_level: u.vip_level, vip_points: u.vip_points, elo: u.elo ?? 1000, is_admin: !!u.is_admin,
     banned: !!u.banned, chat_muted: !!u.chat_muted, country: u.country, created_at: u.created_at,
   };
