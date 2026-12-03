@@ -5,7 +5,7 @@ import { ordinal, prizeText } from '../../lib/tournamentPrizes';
 import { cashChips } from '../../lib/organizer-chips-api';
 import { seatFlag } from '../../lib/seatFlag';
 import { gameRules } from '../../lib/gameRules';
-import { bigBlinds, infoRows, timeOf, type Explainer } from '../../lib/tournamentLobby';
+import { bigBlinds, flightRules, infoRows, timeOf, type Explainer } from '../../lib/tournamentLobby';
 
 /** ⓘ button that opens a short explainer pop-up. */
 export function InfoTip({ explain }: { explain: Explainer }) {
@@ -114,6 +114,11 @@ export function TablesPanel({ d, onWatch }: { d: TournamentDetail | null; onWatc
 
 export function RulesPanel({ t }: { t: any }) {
   const game = t.format === 'PLO' ? 'omaha' : t.format === 'Short Deck' ? 'shortdeck' : 'holdem';
+  if (t.ruleset === 'play_flip_go') return <div className="tl-rules">
+    <h4>Flip stage</h4><p>{flightRules.body}</p>
+    <h4>Go stage</h4><p>Win a Flip table to qualify. Chips you qualify with across flights are combined for the Go stage, where regular Hold’em betting begins.</p>
+    <p>Buy-ins and prizes use Play Money. Your tournament stack is separate from your wallet.</p>
+  </div>;
   const rules = gameRules(game);
   return (
     <div className="tl-rules">
