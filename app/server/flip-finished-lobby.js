@@ -10,5 +10,14 @@ export function flipFinishedLobby(db,id,isBot){
     if(r.kind==='tourney_win')p.rank=1;
     else if(r.kind==='tourney_payout'){const m=/finished (\d+)(?:st|nd|rd|th)$/.exec(r.memo);if(m)p.rank=Number(m[1]);}
   }
+  const exits=db.prepare(`SELECT json_extract(p.value,'$.id') uid, json_extract(h.meta,'$.flight') flight,h.hand_no hand
+    FROM hands h,json_each(h.players) p WHERE h.tournament_id=? AND h.table_id LIKE 'flip:%'
+    AND json_extract(p.value,'$.inHand')=1 AND json_extract(p.value,'$.stack')=0
+    ORDER BY flight,h.hand_no`).all(id);
+  for(const {uid,flight,hand} of exits){
+    const player=map.get(uid);
+    if(player && !player.payout && Number.isInteger(flight) && flight>=1 && flight<=8)
+      (player.flightExits??=[]).push({flight,hand});
+  }
   return [...map.values()].sort((a,b)=>(a.rank??Infinity)-(b.rank??Infinity));
 }

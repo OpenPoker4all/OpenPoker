@@ -84,7 +84,7 @@ export function PlayersPanel({ t, d, meId, query }: { t: any; d: TournamentDetai
           <tr key={`${p.id}-${p.rank}`} className={p.id === meId ? 'me' : ''}>
             <td>{p.rank ?? '—'}</td>
             <td className="tl-flag" aria-hidden="true">{seatFlag(p.nick, p.country)}</td>
-            <td>{p.nick}{p.table != null && <small> · T{p.table}</small>}</td>
+            <td>{p.nick}{p.flightExits?.map(e=><small key={e.flight}> · Out in Flight {String.fromCharCode(64+e.flight)}, hand {e.hand}</small>)}{p.table != null && <small> · T{p.table}</small>}</td>
             {bounty && <td className="gold">{t.chip_economy ? cashChips(p.bounty ?? 0) : money(p.bounty ?? 0)}</td>}
             <td>{p.finished ? (p.payout ?? 0).toLocaleString()+' PLAY' : <>{p.stack.toLocaleString()} <small>({bigBlinds(p.stack, d)})</small></>}</td>
           </tr>
