@@ -1,0 +1,14 @@
+import { useEffect, useState } from 'react';
+import { api } from '../../lib/api';
+
+export function FlipEntryDialog({ event, balance, busy, onBuy, onClose }: { event: any; balance: number; busy: boolean; onBuy: (flight: number | number[], stacks: number) => void; onClose: () => void }) {
+  const [flights, setFlights] = useState<any[]>([]); const [selected, setSelected] = useState<number[]>([]); const [stacks, setStacks] = useState(1);
+  useEffect(() => { api.flipFlights(event.id).then(r => setFlights(r.flights)).catch(() => setFlights([])); }, [event.id]);
+  const unit = Number(event.buyin) + Number(event.fee); const total = unit * stacks * selected.length;
+  return <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Choose Flip flights"><section className="modal-card">
+    <h2>Choose your Flip flights</h2><p>{unit.toLocaleString()} Play Money per stack · balance {Number(balance).toLocaleString()}</p>
+    <div role="group" aria-label="Flip flights">{flights.map(f => <button key={f.flight} type="button" disabled={!f.open || f.stacks > 0} aria-pressed={selected.includes(f.flight)} onClick={() => setSelected(s => s.includes(f.flight) ? s.filter(x => x !== f.flight) : [...s, f.flight])}>{String.fromCharCode(64 + f.flight)}{f.open ? ` · ${f.summary?.players ?? 0}/${event.max_players}` : ' · Closed'}</button>)}</div>
+    <label>Stacks <select value={stacks} onChange={e => setStacks(Number(e.target.value))}>{[1,2,3,4,5].map(n => <option key={n}>{n}</option>)}</select></label><p>Total: {total.toLocaleString()} Play Money</p>
+    <button type="button" disabled={busy || !selected.length || total > balance} onClick={() => onBuy(selected.length === 1 ? selected[0] : selected, stacks)}>Buy selected</button><button type="button" onClick={onClose}>Cancel</button>
+  </section></div>;
+}

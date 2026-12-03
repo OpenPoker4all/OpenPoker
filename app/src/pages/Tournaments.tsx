@@ -14,6 +14,7 @@ import {
 } from '../lib/tournamentFilters';
 import { PROMO_ART } from '../lib/promoArt';
 import { cashChips, organizerChipsApi, type ChipAccount } from '../lib/organizer-chips-api';
+import { FlipEntryDialog } from '../components/tournaments/FlipEntryDialog';
 
 const SERIES_ART: Record<string, string> = {
   wsop: '/assets/ui/discover/Bg_Discover_WSOPExpress_Promo1_EN.png',
@@ -30,6 +31,7 @@ export function Tournaments() {
   const [detail, setDetail] = useState<any>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [chipAccount, setChipAccount] = useState<ChipAccount | null>(null);
+  const [flipEntry, setFlipEntry] = useState<any>(null);
   const ticketKeys = useRef(new Map<string, string>());
 
   const load = async () => {
@@ -69,7 +71,7 @@ export function Tournaments() {
     setFilters(next);
   };
 
-  const register = async (t: any) => {
+  const register = async (t: any, entry?: { flight?: number; flights?: number[]; stacks?: number }) => {
     if (!user) {
       const invite = new URLSearchParams(location.hash.split('?')[1]).get('invite');
       navigate(offer?.id === t.id && invite ? '/login?' + new URLSearchParams({ returnTo: 'tournaments', id: t.id, invite }) : '/login');
@@ -91,7 +93,7 @@ export function Tournaments() {
         await organizerChipsApi.redeemTicket(ticket.id);
       } else {
         const params = new URLSearchParams(location.hash.split('?')[1]);
-        await api.registerTourney(t.id, params.get('id') === t.id ? params.get('invite') || undefined : undefined);
+        await api.registerTourney(t.id, params.get('id') === t.id ? params.get('invite') || undefined : undefined, entry);
       }
       if (offer?.id === t.id) { setOffer(null); setDetail((await api.tournament(t.id)).tournament); }
       sound.play('coin');
@@ -194,7 +196,7 @@ export function Tournaments() {
           balance={detailBalance}
           meId={user?.id}
           onClose={closeDetail}
-          onRegister={() => register(detail)}
+          onRegister={() => liveDetail?.ruleset === 'play_flip_go' ? setFlipEntry(liveDetail) : register(detail)}
           onUnregister={() => unregister(detail)}
           onPlay={() => play(detail)}
           onWatch={(tableId) => watchLive(detail, tableId)}
@@ -203,6 +205,7 @@ export function Tournaments() {
           onError={lobbyError}
         />
       )}
+      {flipEntry && <FlipEntryDialog event={flipEntry} balance={user?.balance ?? 0} busy={!!busy} onBuy={(flight, stacks) => { setFlipEntry(null); void register(flipEntry, Array.isArray(flight) ? { flights: flight, stacks } : { flight, stacks }); }} onClose={() => setFlipEntry(null)} />}
     </>
   );
 }
