@@ -79,7 +79,7 @@ export function explainers(t: any, d: TournamentDetail | null): Record<string, E
     lateReg: {
       title: 'Late Registration',
       body: d?.lateReg.endsAt
-        ? `You can still register until ${timeOf(d.lateReg.endsAt)}, during level ${d.lateReg.closesAtLevel}. Late entrants get the full starting stack.`
+        ? `You can still register until ${timeOf(d.lateReg.endsAt)}${d.lateReg.closesAtLevel == null ? '' : `, during level ${d.lateReg.closesAtLevel}`}. Late entrants get the full starting stack.`
         : 'Late entrants get the full starting stack.',
     },
     blinds: {
@@ -107,7 +107,7 @@ export function infoRows(t: any, d: TournamentDetail | null): InfoRow[] {
   if (t.mode === 'SATELLITE') rows.push({ label: 'Prize', value: `${t.ticket || 'Seat'} ticket`, explain: ex.satellite });
   if (t.mode === 'FLIP') rows.push({ label: 'First Hand', value: 'Everyone all-in', explain: ex.flip });
   rows.push({ label: 'Starting Time', value: timeOf(t.start_at) });
-  if (d) rows.push({ label: 'Late Reg.', value: d.lateReg.endsAt ? `Until ${timeOf(d.lateReg.endsAt)} (Level ${d.lateReg.closesAtLevel})` : 'None', explain: ex.lateReg });
+  if (d) rows.push({ label: 'Late Reg.', value: d.lateReg.endsAt ? `Until ${timeOf(d.lateReg.endsAt)}${d.lateReg.closesAtLevel == null ? '' : ` (Level ${d.lateReg.closesAtLevel})`}` : 'None', explain: ex.lateReg });
   if (d) rows.push({ label: 'Blind Interval', value: `${d.structure[0]?.minutes ?? t.blind_speed} minutes`, explain: ex.blinds });
   const seats = d?.tables[0]?.seats;
   if (seats) rows.push({ label: 'Table Type', value: `${seats}-max` });
