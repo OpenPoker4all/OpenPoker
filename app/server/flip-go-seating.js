@@ -1,6 +1,6 @@
 // The field is produced by the paid Flip sessions, never by a client request.
 import {flipGoPrizes,skippedFlipPrizes} from './flip-go-prizes.js';
-export function seatQualifiedGoField(db, room, field, {skippedFlip=false}={}) {
+export function seatQualifiedGoField(db, room, field, {skippedFlip=false,exact=null}={}) {
   if (!Array.isArray(field) || !field.length || new Set(field.map(p => p.userId)).size !== field.length)
     throw Error('Expected one combined Go stack per qualifier');
   const user = db.prepare('SELECT id,nick,avatar,country FROM users WHERE id=?');
@@ -10,7 +10,7 @@ export function seatQualifiedGoField(db, room, field, {skippedFlip=false}={}) {
     return {...identity,goStack:stack};
   });
   room.tournament.goAwards ??= (skippedFlip ? skippedFlipPrizes(room.tournament.prizePool)
-    : flipGoPrizes(room.tournament.prizePool,field.length)).map(row=>row.amount);
+    : exact?.payouts ?? flipGoPrizes(room.tournament.prizePool,field.length)).map(row=>row.amount);
   const result = room.seatRegistrants(registrants);
   if (result.failed.length) throw Error('Could not seat Go field');
   return result;

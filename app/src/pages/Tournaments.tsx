@@ -223,7 +223,7 @@ export function Tournaments() {
           balance={detailBalance}
           meId={user?.id}
           onClose={closeDetail}
-          onRegister={() => liveDetail?.ruleset === 'play_flip_go' ? setFlipEntry(liveDetail) : register(detail)}
+          onRegister={() => (liveDetail?.ruleset || detail?.ruleset) === 'play_flip_go' ? setFlipEntry({ ...detail, ...liveDetail }) : register(detail)}
           onUnregister={() => unregister(detail)}
           onPlay={() => play(detail)}
           onWatch={(tableId) => watchLive(detail, tableId)}

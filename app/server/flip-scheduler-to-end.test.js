@@ -21,9 +21,13 @@ test('scheduled paid Flip resumes, seats its qualified guests and pays the final
     const id = `flip-live-${process.pid}`;
     const future = new Date(Date.now() + 60 * 60_000).toISOString();
     const past = new Date(Date.now() - 70 * 60_000).toISOString();
-    db.prepare(`INSERT INTO tournaments
-      (id,name,game,buyin,fee,start_at,status,max_players,entrants,starting_stack,blind_speed,late_reg,format,mode,ruleset,chip_economy,enabled)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(id, 'Live Flip acceptance', 'holdem', 100, 10, future, 'registering', 12, 0, 1000, 5, 90, 'NLH', 'STANDARD', 'play_flip_go', 0, 1);
+    const admin=await srv.login('admin','admin123');
+    const config={id,preset:'play_flip_go',name:'Live Flip acceptance',buyin:100,fee:10,start_at:future,max_players:12,
+      go_prize_tables:{version:1,tables:[{pool:900,qualifiers:2,bands:[{from:1,to:1,amount:550},{from:2,to:2,amount:350}]}]}};
+    const denied=await srv.post('/api/admin/tournaments',{token:tokens.get(users[0]),body:config});
+    assert.ok([401,403].includes(denied.status));
+    const created=await srv.post('/api/admin/tournaments',{token:admin,body:config});
+    assert.equal(created.status,200,JSON.stringify(created.data));
     const route='/api/tournaments/'+id;
     const available=await srv.get(route+'/flip-flights',{token:tokens.get(users[0])});
     assert.equal(available.status,200);assert.equal(available.data.flights.length,8);
@@ -86,7 +90,7 @@ test('scheduled paid Flip resumes, seats its qualified guests and pays the final
       await sleep(50);
     }
     const receipts=db.prepare("select kind,user_id,amount,currency from transactions where tournament_id=? and kind in ('tourney_win','tourney_payout') order by amount desc").all(id);
-    assert.deepEqual(receipts.map(r=>[r.amount,r.currency]),[[508,'PLAY'],[392,'PLAY']]);
+    assert.deepEqual(receipts.map(r=>[r.amount,r.currency]),[[550,'PLAY'],[350,'PLAY']]);
     assert.equal(db.prepare('select status from tournaments where id=?').get(id).status,'completed');
     const last=db.prepare("select hand_id,result,players from hands where tournament_id=? and table_id=? order by id desc limit 1").get(id,'tourney-'+id);
     assert.ok(last?.hand_id);
