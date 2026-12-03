@@ -8,6 +8,14 @@ export const rotationFormats=[
  {key:'target',name:'Target Stack Satellite',ruleset:'play_target_satellite',mode:'SATELLITE',field:6,capacity:60,stack:1000,late:10}
 ];
 const formatByKey=new Map(rotationFormats.map(format=>[format.key,format]));
+// These six native flights occupy different five-minute offsets when half-hour events overlap.
+export function scheduledFlipFlight(rows){
+ const seats=f=>rows.find(r=>r.flight===f)?.n||0;
+ if(seats(1)<2)return 1; // Start the advertised flight before filling later guest tables.
+ const order=[1,2,3,5,7,8,4,6];
+ return order.find(f=>seats(f)===1) ?? order.find(f=>seats(f)===0)
+   ?? [...order].sort((a,b)=>seats(a)-seats(b))[0];
+}
 export function releasedRotationFormats(releasedFormats=rotationFormats.map(format=>format.key)){
  const keys=typeof releasedFormats==='string'?releasedFormats.split(',').map(key=>key.trim()).filter(Boolean):releasedFormats;
  if(!Array.isArray(keys)||!keys.length)throw Error('At least one released rotation format is required');

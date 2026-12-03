@@ -1,5 +1,5 @@
 import {flipSpectator,flipLobbyTables} from './flip-spectator.js';
-import {createPlayRotation} from './play-rotation.js';
+import {createPlayRotation,scheduledFlipFlight} from './play-rotation.js';
 import {flipGoPrizes} from './flip-go-prizes.js';
 import {createGoPrizeTables} from './flip-go-prize-tables.js';
 import {withPaidFlipPools,paidFlipPrizePool,flipFlights,registerFlipPlayStacks,registerFlipPlayFlights,refundFlipPlayEntries} from './flip-play-money.js';
@@ -2251,7 +2251,7 @@ const flipRotation=process.env.GGPOKER_FLIP_LIVE_ENABLED==='1' && process.env.DA
       registerBot:(uid,t)=>{
         const rows=db.prepare("SELECT flight,COUNT(DISTINCT user_id) n FROM flip_play_entries WHERE tournament_id=? AND status='paid' GROUP BY flight").all(t.id);
         const count=f=>rows.find(r=>r.flight===f)?.n||0;
-        const flight=[1,2,3,4,5,6,7,8].filter(f=>count(f)<9).sort((a,b)=>(a<=2?0:1)-(b<=2?0:1)||count(a)-count(b))[0];
+        const flight=/^play-rotation-[0-9]+$/.test(t.id)?scheduledFlipFlight(rows):[1,2,3,4,5,6,7,8].filter(f=>count(f)<9).sort((a,b)=>(a<=2?0:1)-(b<=2?0:1)||count(a)-count(b))[0];
         return registerFlipPlayStacks(db,t.id,uid,flight,1,true);
       }}) : null;
 let publishedHalfHour=-1;
