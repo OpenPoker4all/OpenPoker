@@ -25,7 +25,7 @@ export function createFlipSessionStore(db, { clock = Date.now, discardMs = 30_00
     const state=holding?'showdown':s.state;
     const atTable = state === 'discard' && field.some(p => p.user_id === userId && p.state === 'active');
     const ps = field.map((p) => ({ userId: p.user_id, seat: p.seat, stack: p.stack, bonus: atTable && p.state === 'active' ? flipBonus(JSON.parse(p.hand),p.purchased_stack) : undefined, state: p.state, discarded: p.user_id === userId ? p.discarded : !!p.discarded, hand: atTable && p.state === 'active' ? JSON.parse(p.hand) : undefined }));
-    return { id, state, deadline: s.deadline, players: ps, ...(holding||s.hand_metadata===null?{}:{posting:JSON.parse(s.hand_metadata)}) };
+    return { id, state, deadline: s.deadline, discardOpensAt: holding ? undefined : s.discard_opens_at, players: ps, ...(holding||s.hand_metadata===null?{}:{posting:JSON.parse(s.hand_metadata)}) };
   };
   function create(field, initialStack = 1000) {
     const userIds = field.map(p => p.userId ?? p);
