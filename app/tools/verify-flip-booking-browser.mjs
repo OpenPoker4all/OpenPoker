@@ -28,14 +28,15 @@ try {
   await fresh.waitForFunction(()=>[...document.querySelectorAll('.tl-info tr')].some(row=>row.querySelector('th')?.textContent==='Buy-in' && row.querySelector('td')?.textContent==='100 + 10'));
   assert.match(await fresh.$eval('.tl-rules',n=>n.textContent),/In every Flip hand/);
   assert.match(await fresh.$eval('.tl-info',n=>n.textContent),/Every hand all-in/);
+  await fresh.waitForFunction(()=>[...document.querySelectorAll('.tl-btn.reg')].some(b=>b.disabled && b.textContent==='Checking available flights…'));
+  releaseFlights();
+  await fresh.waitForSelector('[aria-label="About Blind Levels"]',{visible:true});
   await fresh.$eval('[aria-label="About Blind Levels"]',button=>button.click());
   assert.match(await fresh.$eval('[role="tooltip"]',n=>n.textContent),/each player posts the ante/);
   await fresh.$eval('[role="tooltip"] [aria-label="Close"]',button=>button.click());
   const cutoff=await fresh.$$eval('.tl-info tr',rows=>rows.find(r=>r.querySelector('th')?.textContent?.startsWith('Late Reg.'))?.querySelector('td')?.textContent);
   assert.match(cutoff,/^Until /);
   assert.doesNotMatch(cutoff,/null|undefined|Level/i);
-  await fresh.waitForFunction(()=>[...document.querySelectorAll('.tl-btn.reg')].some(b=>b.disabled && b.textContent==='Checking available flights…'));
-  releaseFlights();
   const register=await fresh.waitForFunction(()=>[...document.querySelectorAll('button')].find(b=>b.innerText.includes('Choose flights')&&!b.disabled));
   await register.evaluate(button=>button.click());
   await fresh.waitForSelector('[aria-label="Choose Flip flights"]',{visible:true});
