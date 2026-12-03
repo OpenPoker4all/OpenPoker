@@ -2074,9 +2074,13 @@ function repairStuckHouseEvents(now = Date.now()) {
 }
 
 /** A demo event's bot-only flight stays open while the event is still being played. */
+function isFundedFlipSlot(id) {
+  return !!(id && flipRotation && db.prepare('SELECT 1 FROM play_rotation_slots WHERE id=?').get(id));
+}
+
 function keepsShowcaseFlight(table) {
   const id = table.cfg.tournamentId;
-  return ((SHOWCASE_ENABLED && isShowcaseId(id)) || (flipRotation && id?.startsWith('play-rotation-'))) && !TOURNAMENT_ROOMS.get(id)?.winner;
+  return ((SHOWCASE_ENABLED && isShowcaseId(id)) || isFundedFlipSlot(id)) && !TOURNAMENT_ROOMS.get(id)?.winner;
 }
 
 /** Start a demo event: seat any registered humans, then fill the flights with bots. */
@@ -4940,7 +4944,7 @@ setInterval(() => {
     else closeShowcaseTournaments();
     const rows = db.prepare("SELECT * FROM tournaments WHERE status = 'registering' AND enabled = 1").all();
     for (const t of rows) {
-      if(t.id.startsWith('play-rotation-') || (flipRotation && isFlipGo(t) && db.prepare('SELECT 1 FROM play_rotation_slots WHERE id=?').get(t.id))){
+      if(t.id.startsWith('play-rotation-') || (isFlipGo(t) && isFundedFlipSlot(t.id))){
         if(!flipRotation || Date.parse(t.start_at)>now)continue;
         flipRotation.fillDue(t,now);
         startTournament(db.prepare('SELECT * FROM tournaments WHERE id=?').get(t.id));continue;
