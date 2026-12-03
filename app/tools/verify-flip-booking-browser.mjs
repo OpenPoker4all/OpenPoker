@@ -18,6 +18,7 @@ try {
   await fresh.goto(srv.base+'/#/tournaments?id='+id);
   await fresh.waitForSelector('.login2-splash-guest',{visible:true});
   await fresh.$eval('.login2-splash-guest',button=>button.click());
+  await fresh.waitForFunction(()=>[...document.querySelectorAll('.tl-info tr')].some(row=>row.querySelector('th')?.textContent==='Buy-in' && row.querySelector('td')?.textContent==='100 + 10'));
   const register=await fresh.waitForFunction(()=>[...document.querySelectorAll('button')].find(b=>b.innerText.includes('Choose flights')&&!b.disabled));
   await register.evaluate(button=>button.click());
   await fresh.waitForSelector('[aria-label="Choose Flip flights"]',{visible:true});

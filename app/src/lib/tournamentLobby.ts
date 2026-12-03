@@ -2,10 +2,10 @@
 // what the server implements: tournament-lobby.js (structure, late reg, clock),
 // table.js (bounty, mystery tiers, Quick Flip first hand) and tournament.js (payouts).
 import { type TournamentDetail } from './api';
-import { playMoney as money } from './tournamentMoney';
+import { eventPlayMoney } from './tournamentMoney';
 import { cashChips } from './organizer-chips-api';
 
-const financial = (t: any, amount: number) => t.chip_economy ? cashChips(amount) : money(amount);
+const financial = (t: any, amount: number) => t.chip_economy ? cashChips(amount) : eventPlayMoney(t, amount);
 import { ordinal } from './tournamentPrizes';
 
 export type LobbyTheme = 'standard' | 'bounty' | 'mystery' | 'satellite' | 'flip' | 'shortdeck' | 'plo';
