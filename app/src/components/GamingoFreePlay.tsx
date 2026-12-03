@@ -7,7 +7,8 @@ export function GamingoFreePlay({manage=false}:{manage?:boolean}) {
   const [data,setData]=useState<Awaited<ReturnType<typeof api.freeGamingo>>>();
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
-  const [game,setGame]=useState({title:'',src:''});
+  // `src` frames the game here; `link` opens it on Gamingo's own page when this site may not frame it.
+  const [game,setGame]=useState({title:'',src:'',link:''});
   const dialog=useRef<HTMLDialogElement>(null);
   const attempt=useRef(0);
   useEffect(()=>{let active=true; api.freeGamingo().then(d=>{if(active)setData(d)}).catch(()=>{if(active)setError('Could not load Play Money games.')});return ()=>{active=false;attempt.current++}},[manage]);
@@ -15,20 +16,22 @@ export function GamingoFreePlay({manage=false}:{manage?:boolean}) {
     attempt.current++;
     if(document.fullscreenElement===document.documentElement)void document.exitFullscreen().catch(()=>{});
     dialog.current?.close();
-    setGame({title:'',src:''});
+    setGame({title:'',src:'',link:''});
   }
   async function launch(id:string,title:string){
     const player=dialog.current;
     if(!player||player.open)return;
     const current=++attempt.current;
-    setGame({title,src:''});setError('');
+    setGame({title,src:'',link:''});setError('');
     // Enter fullscreen on the tap, then put the modal above it in the browser's top layer.
     if(document.fullscreenEnabled){try{await document.documentElement.requestFullscreen()}catch{/* Use the viewport-sized dialog. */}}
     if(current!==attempt.current || !player.isConnected)return;
     player.showModal();
     try{
-      const {embedUrl}=await api.playGamingo(id);
-      if(current===attempt.current)setGame({title,src:embedUrl});
+      const {embedUrl,launchUrl}=await api.playGamingo(id);
+      if(current!==attempt.current)return;
+      if(!embedUrl&&!launchUrl)throw new Error('Game unavailable.');
+      setGame({title,src:embedUrl??'',link:embedUrl?'':launchUrl??''});
     }catch(e){if(current===attempt.current){close();setError(e instanceof Error?e.message:'Game unavailable.');}}
   }
   async function install(){
@@ -52,7 +55,10 @@ export function GamingoFreePlay({manage=false}:{manage?:boolean}) {
     </button></li>)}</ul>{!data.games.length&&<p>No demo games available right now.</p>}
     <dialog className="gg-player" ref={dialog} aria-label={game.title||'Gamingo player'} onCancel={e=>{e.preventDefault();close()}}>
       <header><strong>{game.title}</strong><button onClick={close} aria-label="Close game">✕ Close</button></header>
-      {game.src?<iframe src={game.src} title={game.title} allow="fullscreen; autoplay" allowFullScreen referrerPolicy="origin"/>:<p role="status">Opening game…</p>}
+      {game.src?<iframe src={game.src} title={game.title} allow="fullscreen; autoplay" allowFullScreen referrerPolicy="origin"/>
+        :game.link?<p className="gg-newtab"><a className="gg-open" href={game.link} target="_blank" rel="noopener noreferrer" onClick={close}>▶ Play {game.title} in a new tab</a>
+          <small>This game opens on Gamingo’s own page. The link works once, for two minutes.</small></p>
+        :<p role="status">Opening game…</p>}
     </dialog>
   </section>;
 }
