@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {registerFlipPlayFlights} from './flip-play-money.js';
 import {TournamentRoom} from './tournament-room.js';
+import {saveTableHand} from './save-table-hand.js';
 import {PokerTable} from './table.js';
 import {seatQualifiedGoField} from './flip-go-seating.js';
 import {createFlipEvents} from './flip-events.js';
@@ -25,7 +26,7 @@ test('paid stacks reach the same players at the Flip table and two flight winner
     const room=new TournamentRoom({id,seats:9,tournament:{mode:'STANDARD',prizePool:600},ops:{
       table:key=>tables.get(key),broadcast:()=>{},
       createTable:({tableId,tournament})=>{
-        const table=new PokerTable({id:tableId,name:'Go final',game:'holdem',sb:50,bb:100,seats:9,min_buyin:1000,max_buyin:1000,tournament},{onEvent:()=>{}});
+        const table=new PokerTable({id:tableId,name:'Go final',tournamentId:id,game:'holdem',sb:50,bb:100,seats:9,min_buyin:1000,max_buyin:1000,tournament},{onEvent:()=>{},onHandSave:h=>saveTableHand(db,h)});
         tables.set(tableId,table);return table;
       }
     }});
@@ -42,6 +43,12 @@ test('paid stacks reach the same players at the Flip table and two flight winner
       assert.ok(qualified.stack >= [6000,9000][i]);
       assert.equal(finalTable.handStartStack[qualified.userId],qualified.stack);
     }
+    const actor=finalTable.actor;
+    assert.equal(finalTable.act(actor,'fold').ok,true);
+    const history=db.prepare('SELECT tournament_id,players,result FROM hands WHERE hand_id=?').get(finalTable.handId);
+    assert.equal(history.tournament_id,id);
+    assert.deepEqual(JSON.parse(history.players).filter(p=>p.inHand).map(p=>p.id).sort(),seated[0].map(p=>p.userId).sort());
+    assert.ok(JSON.parse(history.result).winners.some(p=>p.id===seated[0].find(p=>p.userId!==actor).userId));
     assert.ok(db.prepare('SELECT count(*) n FROM hands WHERE tournament_id=?').get(id).n>0);
     assert.deepEqual(players.map(uid=>db.prepare('SELECT balance FROM users WHERE id=?').get(uid).balance),[189000,178000,167000,156000,145000]);
   } finally {db.close();fs.rmSync(process.env.GGPOKER_DATA,{recursive:true,force:true});}

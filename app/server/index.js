@@ -1,3 +1,4 @@
+import {saveTableHand} from './save-table-hand.js';
 import { deckSeatLimit } from './runItMulti.js';
 import { blackjackTotal, baccaratTotal, finishBaccarat } from './casino-scores.js';
 import http from 'node:http';
@@ -997,12 +998,7 @@ function getLiveTable(id) {
     },
     onHandSave: (h) => {
       try {
-        db.prepare(`INSERT INTO hands (hand_id,hand_no,table_id,table_name,game,players,board,pot,result,hero_cards,actions,meta)
-          VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).run(
-          h.handId || null, h.handNo, h.tableId, h.tableName, h.game, JSON.stringify(h.players),
-          h.board.join(' '), h.pot, JSON.stringify(h.result), h.heroCards || '', JSON.stringify(h.actions || []),
-          JSON.stringify(h.meta || {})
-        );
+        saveTableHand(db,h);
         TABLE_STATS.invalidate(h.tableId);
         productEvents.record('hand_completed', {
           isBot: isBotOnlyHand(h.players),
