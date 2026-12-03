@@ -141,8 +141,15 @@ test('one later-flight buyer survives opening; a second guest after restart fund
     const late=await book(guests[1],2);
     assert.equal(late.status,200,JSON.stringify(late.data));
     db.prepare('UPDATE tournaments SET start_at=? WHERE id=?').run(new Date(Date.now()-70*60000).toISOString(),id);
-    for(let i=0;i<240&&status()==='running';i++)await sleep(50);
-    assert.equal(status(),'completed');
+    // Both guests are offline. Exercise the normal timeout discard on every
+    // dealt round rather than assuming a random heads-up flight ends in 12s.
+    const expire=db.prepare("UPDATE flip_sessions SET deadline=?,discard_opens_at=? WHERE state='discard' AND id IN (SELECT session FROM flip_event_tables WHERE event=?)");
+    for(let i=0;i<400&&status()==='running';i++){
+      const past=new Date(Date.now()-1000).toISOString();
+      expire.run(past,past,id);
+      await sleep(50);
+    }
+    assert.equal(status(),'completed',JSON.stringify(db.prepare("SELECT t.flight,s.state FROM flip_sessions s JOIN flip_event_tables t ON t.session=s.id WHERE t.event=?").all(id)));
     const awards=db.prepare("SELECT user_id,amount,currency FROM transactions WHERE tournament_id=? AND kind='tourney_win'").all(id);
     const winner=db.prepare("SELECT p.user_id FROM flip_players p JOIN flip_event_tables t ON t.session=p.session_id WHERE t.event=? AND p.state='qualified'").get(id);
     assert.deepEqual(awards.map(r=>[r.user_id,r.amount,r.currency]),[[winner.user_id,300,'PLAY']]);

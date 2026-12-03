@@ -16,10 +16,11 @@ export function FlipTableScene({table}:{table:{state:string;players:Player[];sho
  const elapsed=table.discardOpensAt ? now-Date.parse(table.discardOpensAt) : Infinity;
  const awards=new Map<number,number>();
  if(settled)for(const board of settled.boards)for(const award of board.awards)awards.set(award.id,(awards.get(award.id)||0)+award.amount);
- return <section className="flip-table-scene" aria-label="Flip table view">
+ const seats=table.players.some(p=>p.seat===8)?9:8;
+ return <section data-seats={seats} className="flip-table-scene" aria-label="Flip table view">
   <div className="flip-scene-felt" aria-hidden="true"/>
   <div className="flip-scene-brand" aria-hidden="true">OpenPlayers<span>FLIP STAGE</span></div>
-  <div aria-label="Flip seats">{Array.from({length:8},(_,seat)=>{
+  <div aria-label="Flip seats">{Array.from({length:seats},(_,seat)=>{
    const p=table.players.find(p=>p.seat===seat);
    if(!p)return <div key={seat} className={'flip-scene-seat vacant place-'+seat} aria-label={'Empty seat '+(seat+1)}><span>{seat+1}</span></div>;
    const post=posting?.players.find(post=>post.seat===seat);

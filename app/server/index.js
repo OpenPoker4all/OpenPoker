@@ -1,3 +1,4 @@
+import {flipSpectator,flipLobbyTables} from './flip-spectator.js';
 import {createPlayRotation,scheduledFlipFlight} from './play-rotation.js';
 import {flipGoPrizes} from './flip-go-prizes.js';
 import {createGoPrizeTables} from './flip-go-prize-tables.js';
@@ -2814,6 +2815,8 @@ const server = http.createServer(async (req, res) => {
       const u = requireUser(req, res); if (!u) return;
       const id = decodeURIComponent(p.slice('/api/tournaments/'.length, -'/watch'.length));
       if (!canViewTournament(id, u.id)) return json(res, 404, { error: 'not found' });
+      const flip=flipSpectator(db,id,url.searchParams.get('session'));
+      if(flip)return json(res,200,{flip});
       const room = TOURNAMENT_ROOMS.get(id);
       const flights = room ? room.flightState().filter((flight) => flight.players.length) : [];
       if (!flights.length) return json(res, 404, { error: 'This tournament has no live table' });
@@ -2872,6 +2875,7 @@ const server = http.createServer(async (req, res) => {
         bubble: bubblePlace(payouts),
         playersLeft: room ? room.stats().playersLeft : null,
         ...lobby,
+        ...(t.status==='running' && isFlipGo(t) && !room ? {tables:flipLobbyTables(db,id) ?? lobby.tables} : {}),
         addonBreak: addonBreak(room?.tournament),
         players: lobby.players.slice(0, LOBBY_PLAYER_LIMIT).map(p => ({...p, entryCount: counts.get(p.id) || 1,
           ...(t.mode === 'BOUNTY' ? {bounty:p.isBot ? 0 : room ? bounties.head(t,p.id) : bountyPart(t)} : {})})),
