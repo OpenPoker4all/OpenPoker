@@ -44,3 +44,14 @@ test('TM6732959977 opening posts 1,300 chips to the observed five-player roles',
   assert.equal(table.pot+table.totalBets(),5*80+300+600);
   assert.equal(table.seats.reduce((sum,{player})=>sum+player.stack+player.bet,table.pot),137000);
 });
+test('Go level 59 collects a 6M ante from each seat separately from live blinds',()=>{
+  const table=new PokerTable({id:'go-59',name:'Go',game:'holdem',sb:100,bb:200,ante:0,
+    seats:3,min_buyin:1,max_buyin:500_000_000,tournament:{managed:true,flipGoLevels:true,level:59,blindEvery:5}});
+  table.holdStart=true;
+  for(let i=0;i<3;i++) assert.ok(table.sit({id:String(i),nick:'Seat '+i},i,200_000_000).ok);
+  table.button=2;
+  table.holdStart=false;
+  table.startHand();
+  assert.equal(table.pot,18_000_000);
+  assert.deepEqual(table.seats.map(s=>s.player.stack),[194_000_000,169_000_000,144_000_000]);
+});
