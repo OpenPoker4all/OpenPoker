@@ -53,6 +53,11 @@ try{
   assert.equal((await page.$$('.flip-table-scene .pcard')).length,24);
   assert.equal((await page.$$('.flip-table-scene .flip-scene-seat:not(.vacant)')).length,8);
   // Drive the display clock only. The real API supplies the persisted deal time.
+  for(const [ms,count] of [[500,0],[900,8],[1100,16],[1300,24]]){
+   await page.evaluate(t=>{Date.now=()=>t;},dealOpened+ms);
+   await page.waitForFunction(n=>document.querySelector('[aria-label="Posted Flip pot"] strong')?.textContent==='500'&&document.querySelectorAll('.flip-table-scene .pcard').length===n,{timeout:5000},count);
+  }
+  console.log(width,'posted pot visible before 0/1/2/3 cards per seat');
   const checkStack=async(amount,badge)=>page.waitForFunction((amount,badge)=>{
    const seat=document.querySelector('.flip-scene-seat.place-5');
    return seat?.querySelector('.flip-scene-plate span')?.textContent===amount&&!!seat.querySelector('.flip-scene-bonus')===badge;
