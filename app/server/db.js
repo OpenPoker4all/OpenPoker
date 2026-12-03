@@ -193,6 +193,11 @@ function init() {
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     PRIMARY KEY (tournament_id, user_id)
   );
+  CREATE TABLE IF NOT EXISTS tourney_state (
+    tournament_id TEXT PRIMARY KEY,
+    state TEXT NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
   CREATE TABLE IF NOT EXISTS transactions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL,
@@ -309,11 +314,8 @@ function init() {
     END`);
   if (!db.prepare('PRAGMA table_info(tourney_regs)').all().some(c => c.name === 'entry_id'))
     db.exec('ALTER TABLE tourney_regs ADD COLUMN entry_id TEXT');
-  try { db.exec('ALTER TABLE transactions ADD COLUMN reference TEXT'); } catch {}
-  try { db.exec('ALTER TABLE transactions ADD COLUMN tournament_id TEXT'); } catch {}
-  try { db.exec('ALTER TABLE transactions ADD COLUMN session_id TEXT'); } catch {}
-  try { db.exec('ALTER TABLE tournaments ADD COLUMN ruleset TEXT'); } catch {}
-  try { db.exec('ALTER TABLE tournaments ADD COLUMN chip_economy INTEGER NOT NULL DEFAULT 0'); } catch {}
+  if (!db.prepare('PRAGMA table_info(tournaments)').all().some(c => c.name === 'ruleset'))
+    db.exec('ALTER TABLE tournaments ADD COLUMN ruleset TEXT');
   db.exec('INSERT OR IGNORE INTO tourney_award_entries(tournament_id,user_id,entry_id) SELECT tournament_id,user_id,entry_id FROM tourney_regs WHERE entry_id IS NOT NULL');
   try { db.exec('ALTER TABLE hands ADD COLUMN actions TEXT'); } catch { /* already exists */ }
   try { db.exec('ALTER TABLE tables ADD COLUMN owner_id INTEGER'); } catch { /* already exists */ }
