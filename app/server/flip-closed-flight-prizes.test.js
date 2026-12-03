@@ -17,8 +17,15 @@ test('closed flights preview Go payouts by distinct qualifier, including a repea
   }
   db.prepare("UPDATE tournaments SET status='running',start_at=?,entrants=13 WHERE id=?").run(new Date(Date.now()-56*60000).toISOString(),id);
   const detail=(await srv.get('/api/tournaments/'+id)).data;
+  assert.deepEqual(detail.players.map(p=>[p.id,p.stack,p.flipStatus]),[[a.user.id,9000,'Qualified'],[b.user.id,5000,'Qualified']]);
+  assert.equal(detail.playersLeft,2);
   assert.equal(detail.prizePool,1400);assert.equal(detail.placesPaid,2);
   assert.deepEqual(detail.payouts,[{place:1,amount:790},{place:2,amount:610}]);
+  db.prepare("UPDATE flip_players SET state='eliminated',stack=0 WHERE user_id=?").run(b.user.id);
+  const afterBust=(await srv.get('/api/tournaments/'+id)).data;
+  assert.equal(afterBust.playersLeft,1);
+  assert.deepEqual(afterBust.players.map(p=>[p.id,p.stack,p.flipStatus]),[[a.user.id,9000,'Qualified'],[b.user.id,0,'Eliminated']]);
+  db.prepare("UPDATE flip_players SET state='qualified',stack=5000 WHERE user_id=?").run(b.user.id);
   db.prepare("UPDATE tournaments SET status='completed' WHERE id=?").run(id);
   const credit=db.prepare("INSERT INTO transactions(user_id,kind,currency,amount,balance_after,memo,tournament_id) VALUES(?,?,'PLAY',?,10000,?,?)");
   credit.run(a.user.id,'tourney_win',700,'winner',id);
