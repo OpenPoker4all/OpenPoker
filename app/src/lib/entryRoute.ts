@@ -17,6 +17,7 @@ export function marketplaceAuthDestination(route: string): string | null {
   const params = new URLSearchParams(query);
   const destination = params.get('returnTo');
   const id = params.get('id'), invite = params.get('invite');
+  if (path === '/tournaments' && id && !invite) return '/tournaments?' + new URLSearchParams({ id });
   if (id && invite && (path === '/tournaments' || (path === '/login' && destination === 'tournaments'))) {
     return '/tournaments?' + new URLSearchParams({ id, invite });
   }

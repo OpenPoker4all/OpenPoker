@@ -35,3 +35,7 @@ test('the public presentation URL survives a direct visit or refresh', () => {
   assert.equal(resolveEntryRoute('', '/presentation/', '', '/'), '/presentation');
   assert.equal(resolveEntryRoute('#/login', '/presentation', '', '/'), '/login');
 });
+
+test('guest entry from a shared public tournament returns to the selected event', () => {
+  assert.equal(marketplaceAuthDestination('/tournaments?id=play-rotation-997956'), '/tournaments?id=play-rotation-997956');
+});

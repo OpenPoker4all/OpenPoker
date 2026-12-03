@@ -6,6 +6,7 @@ import { APP_BUILD, APP_VERSION, buildLabel } from '../lib/version';
 import { ensureCurrentVersion } from '../lib/versionCheck';
 import { useIsPhone } from '../lib/useIsPhone';
 import { LoginHero } from '../components/login/LoginHero';
+import { marketplaceAuthDestination } from '../lib/entryRoute';
 import { landingRoute } from '../lib/phoneNav';
 import { appOfferCaption, detectPlatform, isStandalone } from '../lib/install';
 import { InstallApp } from './InstallApp';
@@ -51,11 +52,16 @@ const GlobeIcon = () => (
 );
 
 export function Login() {
-  const { login, register, navigate, toast, brand, demoAccount, enterGuest } = useApp();
+  const { login, register, navigate, toast, brand, demoAccount, enterGuest, route } = useApp();
   const { lang, setLang, languages } = useI18n();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   // Phones open on a splash (logo, Join, Log in); the form shows after a choice.
   const isPhone = useIsPhone();
+  const playAsGuest = async () => {
+    const target = route.startsWith('/tournaments?') ? marketplaceAuthDestination(route) : null;
+    await enterGuest();
+    navigate(target ?? landingRoute(isPhone));
+  };
   const [phoneForm, setPhoneForm] = useState(false);
   // "Get the app" opens the install screen over the splash; hidden when already running as the app.
   const [showInstall, setShowInstall] = useState(false);
@@ -181,7 +187,7 @@ export function Login() {
           <div className="login2-splash-actions">
             <button type="button" className="login2-splash-join" onClick={() => openPhoneForm('register')}>Join</button>
             <button type="button" className="login2-splash-login" onClick={() => openPhoneForm('login')}>Log in</button>
-            <button type="button" className="login2-splash-guest" onClick={async () => { await enterGuest(); navigate(landingRoute(isPhone)); }}>Play as guest</button>
+            <button type="button" className="login2-splash-guest" onClick={playAsGuest}>Play as guest</button>
           </div>
           {appCaption && (
             <button type="button" className="login2-splash-app" onClick={() => setShowInstall(true)}>
@@ -276,7 +282,7 @@ export function Login() {
 
           <div className="login2-sep"><span>or</span></div>
 
-          <button type="button" className="login2-guest" onClick={async () => { await enterGuest(); navigate(landingRoute(isPhone)); }}>Play as guest</button>
+          <button type="button" className="login2-guest" onClick={playAsGuest}>Play as guest</button>
 
           {demoAccount && (
             <button type="button" className="login2-demo" onClick={seed}>Use demo account (DansiDanutz)</button>
