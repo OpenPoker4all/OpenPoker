@@ -14,3 +14,9 @@ test('twelve scheduled bots create contestable flights at all six five-minute of
 test('a guest alone in a booked flight gets an opponent before filling additional flights',()=>{
  assert.equal(scheduledFlipFlight([{flight:4,n:1},{flight:1,n:2}]),4);
 });
+test('later guest bookings do not consume the opening pair of bots',()=>{
+ const rows=[2,3,4,5,6,7,8].map(flight=>({flight,n:1}));
+ assert.equal(scheduledFlipFlight(rows),1);
+ rows.push({flight:1,n:1});
+ assert.equal(scheduledFlipFlight(rows),1);
+});

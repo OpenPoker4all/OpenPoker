@@ -11,6 +11,7 @@ const formatByKey=new Map(rotationFormats.map(format=>[format.key,format]));
 // These six native flights occupy different five-minute offsets when half-hour events overlap.
 export function scheduledFlipFlight(rows){
  const seats=f=>rows.find(r=>r.flight===f)?.n||0;
+ if(seats(1)<2)return 1; // Start the advertised flight before filling later guest tables.
  const order=[1,2,3,5,7,8,4,6];
  return order.find(f=>seats(f)===1) ?? order.find(f=>seats(f)===0)
    ?? [...order].sort((a,b)=>seats(a)-seats(b))[0];
