@@ -41,5 +41,19 @@ try {
   await page.waitForFunction(()=>document.querySelector('[aria-label="Flip table"]')?.selectedOptions[0]?.textContent.includes('Flight B'));
   assert.match(await page.$eval('[aria-label="Watch Flip Stage"]',e=>e.textContent),/Choosing discards/);
   console.log('Same spectator dialog showed the between-flights wait, then followed funded Flight B.');
+  const b=db.prepare('select session from flip_event_tables where event=? and flight=2').get(id).session;
+  db.prepare('update tournaments set start_at=? where id=?').run(new Date(Date.now()-3600001).toISOString(),id);
+  for(let n=0;n<100;n++){
+    if(db.prepare('select stage from flip_event_state where event=?').get(id).stage==='go')break;
+    const past=new Date(Date.now()-1000).toISOString();expire.run(past,past,b);await sleep(150);
+  }
+  const go=await page.waitForFunction(()=>[...document.querySelectorAll('[aria-label="Watch Flip Stage"] button')].find(e=>e.textContent==='Watch Go Stage'));
+  await go.asElement().scrollIntoView();await go.asElement().click();
+  await page.waitForFunction(id=>location.hash.includes('/table/tourney-'+id)&&location.hash.includes('observe=1'),{},id);
+  await page.waitForFunction(()=>document.body.innerText.includes('Tournament Bot'));
+  const viewerId=guest.user.id;
+  assert.equal(db.prepare('select count(*) n from tourney_regs where tournament_id=? and user_id=?').get(id,viewerId).n,0);
+  assert.equal(db.prepare('select count(*) n from transactions where tournament_id=? and user_id=?').get(id,viewerId).n,0);
+  console.log('Go rendered in observer mode without registration or wallet transactions.');
   console.log('390px mobile guest watched a funded Flip table without player controls.');
 } finally {await browser?.close();db.close();await srv.stop();}
