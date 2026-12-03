@@ -34,7 +34,8 @@ try{
   const deals=['AsKd2c','AhQd3c','AcJd4c','AdTd5c','Ks9d6c','3h4h5h','Kh8d7c','Kc7d8c'];
   field.forEach((g,seat)=>db.prepare("INSERT INTO flip_players(session_id,user_id,seat,stack,purchased_stack,state,hand) VALUES(?,?,?,1000,1000,'active',?)").run(session,g.user.id,seat,JSON.stringify(cards(deals[seat]))));
   const posting=flipPosting(field.map((g,seat)=>({userId:g.user.id,seat,stack:seat===5?5000:1000})),{button:5,level:1});
-  db.prepare('UPDATE flip_sessions SET hand_metadata=? WHERE id=?').run(JSON.stringify(posting),session);
+  const dealOpened=Date.now()-60000;
+  db.prepare('UPDATE flip_sessions SET hand_metadata=?,discard_opens_at=? WHERE id=?').run(JSON.stringify(posting),new Date(dealOpened).toISOString(),session);
   const page=await browser.newPage();page.on('pageerror',e=>errors.push(e.message));await page.setViewport({width,height:844});
   await page.evaluateOnNewDocument((token,origin)=>{if(location.origin!==origin)return;localStorage.setItem('ggpoker.token',token);localStorage.setItem('ggpoker.welcomeSeen','1');sessionStorage.setItem('ggpoker.entered','1');},hero.token,srv.base);
   const open=async()=>{
@@ -51,6 +52,17 @@ try{
   await open();
   assert.equal((await page.$$('.flip-table-scene .pcard')).length,24);
   assert.equal((await page.$$('.flip-table-scene .flip-scene-seat:not(.vacant)')).length,8);
+  // Drive the display clock only. The real API supplies the persisted deal time.
+  const checkStack=async(amount,badge)=>page.waitForFunction((amount,badge)=>{
+   const seat=document.querySelector('.flip-scene-seat.place-5');
+   return seat?.querySelector('.flip-scene-plate span')?.textContent===amount&&!!seat.querySelector('.flip-scene-bonus')===badge;
+  },{timeout:5000},amount,badge);
+  await page.evaluate(t=>{Date.now=()=>t;},dealOpened+1500);
+  await checkStack('975',true);
+  await page.evaluate(t=>{Date.now=()=>t;},dealOpened+3750);
+  await checkStack('4,975',false);
+  await open(); // A new document restores the real clock, beyond the bonus window.
+  await checkStack('4,975',false);
   const heroPlate=await page.$eval('.flip-scene-seat.place-5',e=>e.textContent);
   assert.ok(heroPlate.includes('You · '+hero.user.nick)&&heroPlate.includes('4,975'));
   for(let seat=0;seat<8;seat++)assert.ok((await page.$eval('.flip-scene-seat.place-'+seat,e=>e.textContent)).includes(field[seat].user.nick));
