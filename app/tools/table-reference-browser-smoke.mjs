@@ -331,10 +331,17 @@ async function capture(kind, width, height, clients, tableId) {
   const seatLayers=await page.$$eval('.table-stage .seat:not(.seat-take)',seats=>seats.flatMap(seat=>{
     const cards=seat.querySelector(':scope > .cards'),avatar=seat.querySelector(':scope > .avatar-wrap'),plate=seat.querySelector(':scope > .plate');
     if(!cards||!avatar||!plate)return [];
-    return [{hero:seat.classList.contains('me'),cards:Number(getComputedStyle(cards).zIndex),avatar:Number(getComputedStyle(avatar).zIndex),plate:Number(getComputedStyle(plate).zIndex)}];
+    return [{hero:seat.classList.contains('me'),faceUp:!!cards.querySelector('.pcard:not(.back)'),cards:Number(getComputedStyle(cards).zIndex),avatar:Number(getComputedStyle(avatar).zIndex),plate:Number(getComputedStyle(plate).zIndex)}];
   }));
   assert.ok(seatLayers.length>0,'Dealt seats must be checked for card layering');
-  assert.ok(seatLayers.every(s=>s.cards<s.avatar&&s.cards<s.plate),`Cards must stay behind player avatars and plates: ${JSON.stringify(seatLayers)}`);
+  assert.ok(seatLayers.some(s=>s.faceUp),'The hero hand must be among the checked seats');
+  assert.ok(seatLayers.every(s=>s.faceUp?s.cards>s.avatar&&s.cards>s.plate:s.cards<s.avatar&&s.cards<s.plate),`Face-down cards tuck behind avatars and plates; face-up cards stay in front: ${JSON.stringify(seatLayers)}`);
+  // Every face-up hole card must be the top element at its own center, or the player cannot read it.
+  const hiddenFaces=await page.$$eval('.table-stage .seat > .cards .pcard:not(.back)',faces=>faces.filter(card=>{
+    const r=card.getBoundingClientRect(),top=document.elementFromPoint(r.left+r.width/2,r.top+Math.min(14,r.height/2));
+    return !top||!card.contains(top)&&top!==card;
+  }).map(card=>card.getAttribute('aria-label')));
+  assert.deepEqual(hiddenFaces,[],'Face-up hole cards must not be covered');
   await page.screenshot({ path: path.join(artifacts, `${kind}-${width}x${height}.png`) });
   if (desktop) {
     await page.click('[aria-label="Emoticons"]');

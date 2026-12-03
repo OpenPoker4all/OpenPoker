@@ -127,6 +127,11 @@
 .table-screen[class] .table-stage[class] .seat[class] > .cards { z-index: 1; }
 .table-screen[class] .table-stage[class] .seat[class] > .avatar-wrap { position: relative; z-index: 4; }
 .table-screen[class] .table-stage[class] .seat[class] > .plate { position: relative; z-index: 5; }
+/* Only face-down cards tuck behind the identity. A face-up hand (the hero's, or an opponent's at
+   showdown) is in front of the avatar and nameplate, or nobody can read it. */
+.table-screen[class] .table-stage[class] .seat[class] > .cards:has(.pcard:not(.back)) { z-index: 6; }
+/* On the phone an opponent's shown hand lifts over the portrait so the nameplate stays readable. */
+.table-screen[class] .table-stage.stage-portrait[class] .seat:not(.me)[class] > .cards:has(.pcard:not(.back)) { translate: 0 -20px; }
 /* Expose the hero's rank/suit strip while the lower edge stays behind the
    avatar. Preserve opponent placement so nine-seat identities do not overlap. */
 .table-screen[class] .table-stage.stage-wide[class] .seat.me[class] > .cards { top: -42px; }
