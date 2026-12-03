@@ -487,6 +487,7 @@ export interface TournamentDetail {
   tournament: any;
   prizePool: number;
   payouts: { place: number; amount: number; ticket?: string }[];
+  settledAwards?: {id:number;nick:string;place:number|null;amount:number}[];
   placesPaid: number;
   bubble: number;
   playersLeft: number | null;

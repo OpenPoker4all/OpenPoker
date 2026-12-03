@@ -1930,6 +1930,7 @@ export class PokerTable {
         heroCards: hero ? hero.cards.map(cardStr).join(' ') : '',
         actions: this.log || [],
         meta: { button: this.button, tableSeats: this.cfg.seats, blinds: this.handBlinds || null,
+          ...(this.tournament?.goAwards ? {goAwards:[...this.tournament.goAwards]} : {}),
           ...(this.handBlinds?.ante>0 ? {anteMode:this.tournament?.anteMode || 'per-player', ...(this.bbAnte ? {bbAnte:{...this.bbAnte}} : {})} : {}),
           ...(this.spinProduct ? { spin: { productKey: this.spinProduct.key, entryRaw: this.spinProduct.entryRaw,
             startingChips: this.spinStartingChips, multiplier: this.spinMultiplier,

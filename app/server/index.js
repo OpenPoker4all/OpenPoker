@@ -1,4 +1,5 @@
 import {createPlayRotation} from './play-rotation.js';
+import {flipGoPrizes} from './flip-go-prizes.js';
 import {createGoPrizeTables} from './flip-go-prize-tables.js';
 import {paidFlipPrizePool,flipFlights,registerFlipPlayStacks,registerFlipPlayFlights,refundFlipPlayEntries} from './flip-play-money.js';
 import {saveTableHand} from './save-table-hand.js';
@@ -2833,7 +2834,7 @@ const server = http.createServer(async (req, res) => {
       if (!t) return json(res, 404, { error: 'not found' });
       if (t.private && !canViewTournament(id, userByToken(tokenFrom(req))?.id)) return json(res, 404, { error: 'not found' });
       const room = t.status === 'running' ? TOURNAMENT_ROOMS.get(id) : null;
-      const payouts = room ? room.payouts() : payoutTable(t.entrants, tournamentPrizePool(t), { mode: t.mode, ticket: t.ticket, ticketValue: satelliteTicketValue(t) });
+      let payouts = room ? room.payouts() : payoutTable(t.entrants, tournamentPrizePool(t), { mode: t.mode, ticket: t.ticket, ticketValue: satelliteTicketValue(t) });
       const registrants = t.status === 'registering'
         ? [...db.prepare(`SELECT u.id, u.nick, u.country FROM tourney_regs r JOIN users u ON u.id = r.user_id
             WHERE r.tournament_id = ? ORDER BY r.created_at, r.rowid LIMIT ?`).all(id, LOBBY_PLAYER_LIMIT), ...showcaseRegistrants(t)]
@@ -2843,11 +2844,24 @@ const server = http.createServer(async (req, res) => {
       if(isFlipGo(t) && !t.chip_economy && ['registering','running'].includes(t.status)){
         const flights=flipFlights(db,id,null);
         const open=flights.filter(f=>f.open);
+        // Once every paid flight is settled, the field is fixed even before the Go room opens.
+        const paidFlights=flights.filter(f=>f.summary.players>0);
+        if(!room && t.status==='running' && !open.length && paidFlights.length && paidFlights.every(f=>f.phase==='completed' && f.qualifiedPlayers.length)){
+          const field=new Set(paidFlights.flatMap(f=>f.qualifiedPlayers.map(p=>p.id))).size;
+          const pool=tournamentPrizePool(t);
+          payouts=goPrizeTables.select(id,pool,field)?.payouts ?? flipGoPrizes(pool,field);
+        }
         const endsAt=(open.at(-1)??flights.at(-1)).closesAt;
         lobby.lateReg={minutes:(endsAt-Date.parse(t.start_at))/60000,endsAt,closesAtLevel:null,
           full:!open.length && flights.some(f=>f.phase==='registering'),open:open.length>0};
       }
-      if(t.status==='completed' && isFlipGo(t) && !t.chip_economy) lobby.players=flipFinishedLobby(db,id,uid=>!!flipRotation?.isBot(uid));
+      if(t.status==='completed' && isFlipGo(t) && !t.chip_economy){
+        lobby.players=flipFinishedLobby(db,id,uid=>!!flipRotation?.isBot(uid));
+        lobby.settledAwards=lobby.players.filter(p=>p.payout>0).map(p=>({id:p.id,nick:p.nick,place:p.rank,amount:p.payout}));
+        payouts=lobby.settledAwards.filter(p=>p.place!=null).map(({place,amount})=>({place,amount}));
+        lobby.placesPaid=lobby.settledAwards.length;
+        lobby.bubble=null;
+      }
       const counts = new Map(db.prepare('SELECT user_id,entry_count FROM tourney_award_entries WHERE tournament_id=? AND entry_id IS NOT NULL')
         .all(id).map(r => [r.user_id,r.entry_count]));
       return json(res, 200, {
