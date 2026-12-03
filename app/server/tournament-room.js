@@ -82,6 +82,7 @@ export class TournamentRoom {
       version: 1,
       deal: structuredClone(this.deal), dealCooldownUntil: this.dealCooldownUntil,
       flipRound: this.flipRound, flipStages: this.tournament.flipStages,
+      ...(this.tournament.goAwards ? {goAwards:[...this.tournament.goAwards]} : {}),
       flipRoster: structuredClone(this.flipRoster), flipBank: structuredClone(this.flipBank), goPlaces: this.goPlaces,
       // A shutdown voids a live hand: only its flight must replay this round.
       roundDue: this.roundDue && [...new Set([...this.roundDue, ...this.flights
@@ -103,7 +104,7 @@ export class TournamentRoom {
           handStartStack: table?.handStartStack,
           players: flight.players.map((p) => ({
             id: p.id, nick: p.nick, avatar: p.avatar, stack: voidLiveHands && p.startStack != null ? p.startStack : p.stack,
-            seat: p.seat, away: p.away, sittingOut: p.sittingOut, isBot: p.isBot,
+            seat: p.seat, away: p.away, sittingOut: p.sittingOut, isBot: p.isBot, scheduleBot: !!p.scheduleBot,
           })),
         };
       }),
@@ -125,6 +126,7 @@ export class TournamentRoom {
     this.flipRoster = structuredClone(snapshot.flipRoster || []);
     this.flipBank = structuredClone(snapshot.flipBank || []);
     this.goPlaces = snapshot.goPlaces || 0;
+    if(snapshot.goAwards)this.tournament.goAwards=[...snapshot.goAwards];
     if (snapshot.flipStages) this.tournament.flipStages = snapshot.flipStages;
     const level = Math.max(1, Number(snapshot.level) || 1);
     const until = Number(snapshot.addonBreakUntil) || null;
@@ -148,7 +150,7 @@ export class TournamentRoom {
         const stack = Number(p.stack) >= 0 ? Number(p.stack) : 0;
         // Older snapshots omitted the flag. Only generated bot IDs have this form; user IDs are numeric.
         const isBot = p.isBot === true || (p.isBot == null && typeof p.id === 'string' && /^bot-.+-\d+-\d+$/.test(p.id));
-        const identity = { id: p.id, nick: p.nick, avatar: p.avatar || '', isBot };
+        const identity = { id: p.id, nick: p.nick, avatar: p.avatar || '', isBot, scheduleBot: p.scheduleBot === true && isBot };
         let result = table.sit(identity, Number.isInteger(p.seat) ? p.seat : null, stack);
         if (!result.ok) {
           console.error('tournament restore seat', this.id, table.cfg.id, p.nick, result.error);
@@ -157,7 +159,8 @@ export class TournamentRoom {
         const seated = table.seatOf(p.id)?.player;
         if (seated) {
           seated.away = !!p.away;
-          seated.sittingOut = !!(p.sittingOut || p.away);
+          seated.scheduleBot = !!identity.scheduleBot;
+          seated.sittingOut = identity.scheduleBot ? false : !!(p.sittingOut || p.away);
         }
       }
       table.finished = this.finished
@@ -193,7 +196,7 @@ export class TournamentRoom {
           avatar: seat.player.avatar || '',
           stack: seat.player.stack,
           startStack: handLive && Object.hasOwn(table.handStartStack || {}, seat.player.id) ? table.handStartStack[seat.player.id] : null,
-          isBot: !!seat.player.isBot,
+          isBot: !!seat.player.isBot, scheduleBot: !!seat.player.scheduleBot,
           inHand: !!seat.player.inHand,
           movable: isMovable(seat.player, handLive),
           seat: seat.index,
@@ -211,6 +214,7 @@ export class TournamentRoom {
    */
   payouts(minField = 0) {
     if (this.deal?.status === 'made') return [{place:1,amount:this.deal.reserve}, ...(this.deal.deferredPlaces || [])];
+    if (this.tournament.goAwards) return this.tournament.goAwards.map((amount,i)=>({place:i+1,amount}));
     if (this.flipping) return [];
     if (this.goPlaces) {
       const pool = Math.floor(this.tournament.prizePool);
@@ -497,7 +501,7 @@ export class TournamentRoom {
     if (this.flipping) this.reseating = true;
     try {
       for (const registrant of draw) {
-        const placed = this.allocate(registrant, stack, field, true, true);
+        const placed = this.allocate(registrant, registrant.goStack ?? stack, field, true, true);
         if (!placed.ok) {
           failed.push({ id: registrant.id, error: placed.response.error });
           continue;
@@ -505,7 +509,7 @@ export class TournamentRoom {
         const { response, table } = placed;
         if (!response.reconnect) {
           const sat = table.seatOf(registrant.id)?.player;
-          if (sat) Object.assign(sat, { away: true, sittingOut: true });
+          if (sat && !registrant.scheduleBot) Object.assign(sat, { away: true, sittingOut: true });
         }
         touched.add(table.cfg.id);
         seated.push({
@@ -631,7 +635,7 @@ export class TournamentRoom {
     try {
       // A re-entry at the same table takes a different seat when one is free.
       const avoid = previous === table.cfg.id ? priorBust.seat : null;
-      result = table.sit({ id: player.id, nick: player.nick, avatar: player.avatar || '' }, drawSeat(table, null, avoid), stack);
+      result = table.sit({ id: player.id, nick: player.nick, avatar: player.avatar || '', isBot:!!player.scheduleBot, scheduleBot:!!player.scheduleBot }, drawSeat(table, null, avoid), stack);
     } finally { table.holdStart = hold; }
     if (!result.ok) return { ok: false, response: result };
     if (this.flipping) this.flipRoster.push({id:player.id,nick:player.nick,avatar:player.avatar,stack:stack ?? table.cfg.max_buyin,index});

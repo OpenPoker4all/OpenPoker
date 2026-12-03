@@ -305,8 +305,9 @@ export const api = {
     const { invite } = await request<{ invite: string }>(`/api/tournaments/${id}/invite`, { method: 'POST' });
     return `${location.origin}/#/tournaments?${new URLSearchParams({ id, invite })}`;
   },
-  registerTourney: (id: string, invite?: string) => request(`/api/tournaments/${id}/register`, { method: 'POST', body: JSON.stringify({ invite }) }),
-  unregisterTourney: (id: string) => request(`/api/tournaments/${id}/unregister`, { method: 'POST' }),
+  flipFlights: (id: string) => request<{ flights: any[] }>(`/api/tournaments/${id}/flip-flights`),
+  registerTourney: (id: string, invite?: string, entry?: { flight?: number; flights?: number[]; stacks?: number }) => request(`/api/tournaments/${id}/register`, { method: 'POST', body: JSON.stringify({ invite, ...entry }) }),
+  unregisterTourney: (id: string, flight?: number) => request(`/api/tournaments/${id}/unregister`, { method: 'POST', body: JSON.stringify(flight == null ? {} : { flight }) }),
   cashier: () => request<any>('/api/cashier'),
   notifications: (all = false) => request<{ items: any[]; unread: number }>(`/api/notifications${all ? '?all=1' : ''}`),
   mysteryFeed: () => request<{ total: number; items: any[] }>('/api/mystery/feed'),

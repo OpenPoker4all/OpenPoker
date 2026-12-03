@@ -1,3 +1,7 @@
+import {createPlayRotation} from './play-rotation.js';
+import {createGoPrizeTables} from './flip-go-prize-tables.js';
+import {paidFlipPrizePool,flipFlights,registerFlipPlayStacks,registerFlipPlayFlights,refundFlipPlayEntries} from './flip-play-money.js';
+import {saveTableHand} from './save-table-hand.js';
 import { deckSeatLimit } from './runItMulti.js';
 import { blackjackTotal, baccaratTotal, finishBaccarat } from './casino-scores.js';
 import http from 'node:http';
@@ -70,6 +74,8 @@ import { createAdminTableDuplicateRoute } from './admin-table-duplicate.js';
 import { buildHealthSummary, buildPlatformReport } from './admin-platform.js';
 import { advanceRoomLevel } from './tournament-controls.js';
 import { TournamentRoomOwner } from './tournament-room-owner.js';
+import { createFlipEvents, isFlipGo } from './flip-events.js';
+import { seatQualifiedGoField } from './flip-go-seating.js';
 import { deleteRoomSnapshot, loadRoomSnapshot, saveRoomSnapshot } from './tournament-state.js';
 import { breakSchedule, breakState } from './tournament-clock.js';
 import { baseBlinds, levelMinutes, tournamentGame, tournamentLobby } from './tournament-lobby.js';
@@ -997,12 +1003,7 @@ function getLiveTable(id) {
     },
     onHandSave: (h) => {
       try {
-        db.prepare(`INSERT INTO hands (hand_id,hand_no,table_id,table_name,game,players,board,pot,result,hero_cards,actions,meta)
-          VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).run(
-          h.handId || null, h.handNo, h.tableId, h.tableName, h.game, JSON.stringify(h.players),
-          h.board.join(' '), h.pot, JSON.stringify(h.result), h.heroCards || '', JSON.stringify(h.actions || []),
-          JSON.stringify(h.meta || {})
-        );
+        saveTableHand(db,h);
         TABLE_STATS.invalidate(h.tableId);
         productEvents.record('hand_completed', {
           isBot: isBotOnlyHand(h.players),
@@ -1567,6 +1568,8 @@ function closeAtMoney(room, remaining) {
 }
 
 function tournamentPrizePool(t) {
+  const flipPool=paidFlipPrizePool(db,t);
+  if (flipPool!==null) return flipPool;
   if (!t.chip_economy) {
     if (!bountyMode(t)) return prizePoolOf(t);
     const entrants = db.prepare('SELECT COALESCE(SUM(entry_count),0) n FROM tourney_award_entries WHERE tournament_id=? AND entry_id IS NOT NULL').get(t.id).n;
@@ -1628,7 +1631,7 @@ function tournamentDescriptor(t) {
     entrants: Number(t.entrants) || 0,
     level: 1,
     blindEvery: levelMinutes(t),
-    mode: t.mode || 'STANDARD',
+    mode: isFlipGo(t) ? 'STANDARD' : t.mode || 'STANDARD',
     legacyBounties: !!legacy,
     bounty: legacy ? JSON.parse(existing.contract).bounty : bountyPart(t),
     ...(bountyMode(t) && !legacy ? {
@@ -1789,7 +1792,7 @@ function makeTournamentRoom(t) {
         const table = LIVE_TABLES.get(tableId)?.table;
         if (table) {
           const seat = table.seatOf(playerId);
-          if (seat?.player && !t.chip_economy) seat.player.stack += prize;
+          if (seat?.player && !t.chip_economy && !isFlipGo(t)) seat.player.stack += prize;
           table.tournament.winner = { nick, id: playerId, prize, ...(room.deal?.status === 'made' ? {dealMade:true} : {}) };
           table.street = 'ended';
           table.nextHandAt = 0;
@@ -1848,6 +1851,10 @@ function disposeTournamentRoom(tournamentId, options = {}) { return ROOM_OWNER.d
  * is blinded out until they open it. Returns false when another caller won the
  * race to start the event.
  */
+function hasPaidFlipField(t) {
+  return isFlipGo(t) && process.env.GGPOKER_FLIP_LIVE_ENABLED === '1' && db.prepare("SELECT 1 FROM flip_play_entries WHERE tournament_id=? AND status='paid' LIMIT 1").get(t.id);
+}
+
 function startTournament(t) {
   if (t.chip_economy && (!chipEconomyEnabled || Date.parse(t.start_at) > Date.now())) return false;
   if (t.status === 'registering' && belowMinimumField(t)) { cancelUnderfilledTournament(t); return false; }
@@ -1869,6 +1876,10 @@ function startTournament(t) {
     db.exec('COMMIT');
   } catch (error) { db.exec('ROLLBACK'); throw error; }
   if (!flipped.changes) return false;
+  if (hasPaidFlipField(t)) {
+    flipEvents.start(t);
+    return true;
+  }
   // /play may have cached a registering room with an older prize pool.
   const cached = TOURNAMENT_ROOMS.get(t.id);
   if (cached) Object.assign(cached.tournament, {prizePool:tournamentPrizePool(t), entrants:t.entrants});
@@ -1895,7 +1906,7 @@ function startTournament(t) {
  * Demo events seat their own bots, and Cash Chip events refund through organizer tickets.
  */
 function belowMinimumField(t) {
-  if (isShowcaseId(t.id) || t.chip_economy) return false;
+  if (isShowcaseId(t.id) || t.chip_economy || hasPaidFlipField(t)) return false;
   if (realRegistrants(t.id) >= MIN_TOURNAMENT_FIELD) return false;
   return !canTopUpWithBots(t, tournamentPrizePool(t));
 }
@@ -2064,7 +2075,7 @@ function repairStuckHouseEvents(now = Date.now()) {
 /** A demo event's bot-only flight stays open while the event is still being played. */
 function keepsShowcaseFlight(table) {
   const id = table.cfg.tournamentId;
-  return SHOWCASE_ENABLED && isShowcaseId(id) && !TOURNAMENT_ROOMS.get(id)?.winner;
+  return ((SHOWCASE_ENABLED && isShowcaseId(id)) || (flipRotation && id?.startsWith('play-rotation-'))) && !TOURNAMENT_ROOMS.get(id)?.winner;
 }
 
 /** Start a demo event: seat any registered humans, then fill the flights with bots. */
@@ -2224,6 +2235,20 @@ function rewardHandPlayed(table, summary) {
 /* ------------------------------------------------------------------ */
 
 const productEvents = createProductEvents(db);
+// Only verified public formats can be selected here. Private Battle and
+// satellite configurations are not public release approvals.
+const flipRotation=process.env.GGPOKER_FLIP_LIVE_ENABLED==='1' && process.env.DANGG_PLAY_ROTATION==='1'
+  ? createPlayRotation(db,{releasedFormats:['flip'],
+      createBot:k=>Number(db.prepare("INSERT INTO users(login,nick,password,balance,play_chips) VALUES(?,?,?,0,0)").run('rotation_'+randomUUID(),'Tournament Bot '+(k+1),hashPassword(randomUUID())).lastInsertRowid),
+      registerBot:(uid,t)=>{
+        const rows=db.prepare("SELECT flight,COUNT(DISTINCT user_id) n FROM flip_play_entries WHERE tournament_id=? AND status='paid' GROUP BY flight").all(t.id);
+        const count=f=>rows.find(r=>r.flight===f)?.n||0;
+        const flight=[1,2,3,4,5,6,7,8].filter(f=>count(f)<9).sort((a,b)=>(a<=2?0:1)-(b<=2?0:1)||count(a)-count(b))[0];
+        return registerFlipPlayStacks(db,t.id,uid,flight,1,true);
+      }}) : null;
+let publishedHalfHour=-1;
+const flipEvents = createFlipEvents(db);
+const goPrizeTables=createGoPrizeTables(db);
 const demoAvailable = demoAvailability(checkPassword);
 
 const server = http.createServer(async (req, res) => {
@@ -2796,7 +2821,7 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    if (p.startsWith('/api/tournaments/') && !p.includes('/register') && !p.includes('/play') && !p.includes('/unregister') && !p.endsWith('/watch') && req.method === 'GET') {
+    if (/^\/api\/tournaments\/[^/]+$/.test(p) && req.method==='GET') {
       const id = decodeURIComponent(p.slice('/api/tournaments/'.length));
       const t = db.prepare('SELECT * FROM tournaments WHERE id = ? AND enabled = 1').get(id);
       if (!t) return json(res, 404, { error: 'not found' });
@@ -2842,6 +2867,20 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { invite: db.prepare('SELECT token FROM tournament_invites WHERE tournament_id=?').get(id).token });
     }
 
+    if (/^\/api\/tournaments\/[^/]+\/flip-flights$/.test(p) && req.method==='GET'){
+      const u=requireUser(req,res);if(!u)return;
+      const id=p.split('/')[3],t=db.prepare('SELECT * FROM tournaments WHERE id=? AND enabled=1').get(id);
+      if(process.env.GGPOKER_FLIP_LIVE_ENABLED!=='1'||!isFlipGo(t)||!canViewTournament(id,u.id))return json(res,404,{error:'Tournament not found'});
+      return json(res,200,{flights:flipFlights(db,id,u.id)});
+    }
+    if(p.startsWith('/api/tournaments/')&&p.endsWith('/flip-stage')){
+      const u=requireUser(req,res);if(!u)return;
+      const id=p.split('/')[3];
+      if(!db.prepare('SELECT 1 FROM tourney_regs WHERE tournament_id=? AND user_id=?').get(id,u.id))return json(res,403,{error:'Not registered'});
+      if(req.method==='GET')return json(res,200,flipEvents.view(id,u.id));
+      if(req.method==='POST'){try{return json(res,200,flipEvents.discard(id,u.id,await readBody(req)))}catch(e){return json(res,409,{error:e.message})}}
+      return json(res,405,{error:'Method not allowed'});
+    }
     if (p.startsWith('/api/tournaments/') && p.endsWith('/register') && req.method === 'POST') {
       const u = requireUser(req, res); if (!u) return;
       const id = p.split('/')[3];
@@ -2853,9 +2892,16 @@ const server = http.createServer(async (req, res) => {
         if (!ticket) return json(res, 409, { error: 'Buy or receive a ticket for this tournament first.' });
         return json(res, 200, { ok: true, ...organizerChipEvents.redeemTicket({ userId: u.id, ticketId: ticket.id }) });
       }
+      const body=(isFlipGo(t)||t.private)?await readBody(req):{};
       if (t.private && t.owner_id !== u.id) {
-        const invite = (await readBody(req))?.invite;
+        const invite = body?.invite;
         if (typeof invite !== 'string' || !db.prepare('SELECT 1 FROM tournament_invites WHERE tournament_id=? AND token=?').get(id, invite)) return json(res, 403, { error: 'A tournament invitation is required' });
+      }
+      if(isFlipGo(t)){
+        if(process.env.GGPOKER_FLIP_LIVE_ENABLED!=='1')return json(res,409,{error:'Flight registration is unavailable'});
+        if(body?.flight!==undefined && body?.flights!==undefined)return json(res,400,{error:'Select one flight or multiple flights'});
+        try{return json(res,200,registerFlipPlayFlights(db,id,u.id,body?.flights??[body?.flight],body?.stacks));}
+        catch(e){return json(res,e.status||400,{error:e.message});}
       }
       t = db.prepare('SELECT * FROM tournaments WHERE id=?').get(id);
       if (!t) return json(res,404,{error:'not found'});
@@ -2911,6 +2957,12 @@ const server = http.createServer(async (req, res) => {
       if (!t) return json(res, 404, { error: 'not found' });
       if (t.chip_economy && t.status === 'registering' && Date.parse(t.start_at) > Date.now()) return json(res, 409, { error: 'This Cash Chip tournament starts at its scheduled time.' });
       const reg = db.prepare('SELECT 1 FROM tourney_regs WHERE tournament_id = ? AND user_id = ?').get(id, u.id);
+      if(isFlipGo(t)){
+        if(!reg)return json(res,403,{error:'Register before the Flip starts'});
+        if(t.status==='registering')return json(res,409,{error:'Waiting for the scheduled Flip Stage'});
+        if(t.status==='completed')return json(res,409,{error:'This event has finished'});
+        if(flipEvents.view(id,u.id).stage!=='go')return json(res,200,{flipStage:true});
+      }
       const room = ensureTournamentRoom(t);
       const seated = room.tableOf(u.id);
       if (t.status === 'completed' && !seated) {
@@ -2957,6 +3009,12 @@ const server = http.createServer(async (req, res) => {
       const already = db.prepare('SELECT 1 FROM tourney_regs WHERE tournament_id = ? AND user_id = ?').get(id, u.id);
       if (!already || !t) return json(res, 400, { error: 'Not registered' });
       if (t.status !== 'registering') return json(res, 400, { error: 'Unregistration is closed' });
+      if(isFlipGo(t)){
+        const body=await readBody(req);
+        if(body?.flight!=null && (!Number.isInteger(body.flight)||body.flight<1||body.flight>8))return json(res,400,{error:'Invalid flight'});
+        try{return json(res,200,refundFlipPlayEntries(db,id,u.id,body?.flight??null));}
+        catch(e){return json(res,e.status||409,{error:e.message});}
+      }
       if (t.chip_economy) {
         const ticket = db.prepare("SELECT id FROM organizer_chip_tickets WHERE tournament_id=? AND holder_id=? AND state='redeemed'").get(id, u.id);
         if (!ticket) return json(res, 409, { error: 'Matching tournament ticket required.' });
@@ -4185,6 +4243,34 @@ const server = http.createServer(async (req, res) => {
       }
       if (!requireManagement(a, 'tournaments-manager', 'admin_tournament_configure', res)) return;
       if (b.table_size !== undefined && ![6, 8, 9].includes(b.table_size)) return json(res, 400, { error: 'Use 6, 8 or 9 seats per table.' });
+      if (b.preset === 'play_flip_go') {
+        if(process.env.GGPOKER_FLIP_LIVE_ENABLED!=='1')return json(res,409,{error:'Play Money Flip events are not enabled'});
+        const buyin=b.buyin ?? 100,fee=b.fee ?? 0;
+        if(!Number.isSafeInteger(buyin)||buyin<1||buyin>1_000_000_000)return json(res,400,{error:'Prize contribution must be 1 to 1,000,000,000 whole Play Money per stack.'});
+        if(!Number.isSafeInteger(fee)||fee<0||fee>1_000_000_000)return json(res,400,{error:'Fee must be 0 to 1,000,000,000 whole Play Money per stack.'});
+        const id = b.id || `play-flip-go-${Date.now()}`;
+        const capacity=b.max_players ?? 18;
+        if(!Number.isSafeInteger(capacity)||capacity<2||capacity>5000)return json(res,400,{error:'Choose 2 to 5,000 seats per Flip flight.'});
+        const guarantee=b.gtd ?? 0;
+        if(!Number.isSafeInteger(guarantee)||guarantee<0||guarantee>1_000_000_000)return json(res,400,{error:'Guarantee must be 0 to 1,000,000,000 whole Play Money chips.'});
+        if(goPrizeTables.hasHistory(id)||db.prepare('SELECT 1 FROM tournaments WHERE id=?').get(id))return json(res,409,{error:'Tournament ID is already in use.'});
+        const start = b.start_at || new Date(Date.now() + 3600000).toISOString();
+        if (!Number.isFinite(Date.parse(start)) || Date.parse(start) <= Date.now()) return json(res, 400, { error: 'Choose a future tournament start time.' });
+        db.exec('BEGIN IMMEDIATE');
+        try {
+        db.prepare(`INSERT INTO tournaments (id,name,game,buyin,fee,gtd,start_at,status,max_players,entrants,starting_stack,blind_speed,late_reg,format,mode,bounty,ticket,enabled,ruleset,play_money)
+          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,'play_flip_go',1)`).run(
+          id, String(b.name || 'Flip & Go · Play Money').slice(0, 60), 'holdem', buyin, fee, guarantee, new Date(start).toISOString(), 'registering', capacity, 0, 1000, 8, 0, 'NLH', 'STANDARD', 0, '',
+        );
+        db.prepare('INSERT INTO audit_log(actor,action,detail) VALUES (?,?,?)').run(a.login, 'save_play_flip_go', id);
+        if(b.go_prize_tables !== undefined) goPrizeTables.write({id,spec:b.go_prize_tables,actor:a.login,transactionOwned:true});
+        db.exec('COMMIT');
+        } catch(error) {
+          db.exec('ROLLBACK');
+          return json(res,error.status || 400,{error:error.message,code:error.code || 'go_prize_tables_invalid'});
+        }
+        return json(res, 200, { ok: true, id, preset: 'play_flip_go' });
+      }
       const id = b.id || `t${Date.now()}`;
       if (b.table_size !== undefined) {
         const current = db.prepare('SELECT table_size,status FROM tournaments WHERE id=?').get(id);
@@ -4240,7 +4326,7 @@ const server = http.createServer(async (req, res) => {
 
     if (p === '/api/admin/tournaments') {
       const a = requireAdmin(req, res); if (!a) return;
-      return json(res, 200, { tournaments: db.prepare('SELECT * FROM tournaments ORDER BY start_at').all() });
+      return json(res, 200, { tournaments: db.prepare('SELECT * FROM tournaments ORDER BY start_at').all(), paidFlipEnabled:process.env.GGPOKER_FLIP_LIVE_ENABLED==='1' });
     }
 
     if (p === '/api/admin/banners' && req.method === 'POST') {
@@ -4843,15 +4929,35 @@ setInterval(flushRushQueue, 900).unref();
 // open their room, so every flight shares one blind clock from that moment.
 setInterval(() => {
   try {
+    const now=Date.now(),halfHour=Math.floor(now/1800000);
+    if(flipRotation && halfHour!==publishedHalfHour){flipRotation.publish(now);publishedHalfHour=halfHour;}
     if (SHOWCASE_ENABLED) keepShowcaseTournaments();
     else closeShowcaseTournaments();
     const rows = db.prepare("SELECT * FROM tournaments WHERE status = 'registering' AND enabled = 1").all();
     for (const t of rows) {
+      if(t.id.startsWith('play-rotation-')){
+        if(!flipRotation || Date.parse(t.start_at)>now)continue;
+        flipRotation.fillDue(t,now);
+        startTournament(db.prepare('SELECT * FROM tournaments WHERE id=?').get(t.id));continue;
+      }
       if (isShowcaseId(t.id)) continue; // only the showcase keeper starts these, with bots
       if (isHouseEvent(t)) { applyHouseEvent(t); continue; }
       const start = Date.parse(t.start_at);
-      if (Number.isFinite(start) && start <= Date.now() && Number(t.entrants) >= 2) startTournament(t);
+      if (Number.isFinite(start) && start <= Date.now() && (hasPaidFlipField(t) || Number(t.entrants) >= 2)) startTournament(t);
     }
+    for (const t of db.prepare("SELECT * FROM tournaments WHERE status='running' AND ruleset='play_flip_go' AND enabled=1 AND EXISTS (SELECT 1 FROM flip_event_state WHERE event=tournaments.id)").all())
+      flipEvents.tick(t,(event,field,options)=>{
+        const room=ensureTournamentRoom(event);
+        Object.assign(room.tournament,{prizePool:tournamentPrizePool(event),entrants:event.entrants});
+        room.startClock();
+        seatQualifiedGoField(db,room,field,{
+          ...options,isScheduledBot:uid=>flipRotation?.isBot(uid)??false,
+          exact:options.skippedFlip?null:goPrizeTables.select(event.id,room.tournament.prizePool,field.length)
+        });
+        // Seating can deal immediately. Save the pre-blind stacks before marking Go ready.
+        if(!room.winner && !ROOM_OWNER.save(room,{voidLiveHands:true}).ok)
+          throw Error('Could not persist the opening Go field');
+      });
     repairStuckHouseEvents();
     // A finished event whose tables are all gone no longer needs its room.
     for (const [id, room] of TOURNAMENT_ROOMS) {

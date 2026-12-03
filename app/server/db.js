@@ -172,6 +172,8 @@ function init() {
     late_reg INTEGER NOT NULL DEFAULT 90,
     format TEXT DEFAULT 'NLH',
     mode TEXT DEFAULT 'STANDARD',
+    ruleset TEXT,
+    chip_economy INTEGER NOT NULL DEFAULT 0,
     bounty INTEGER DEFAULT 0,
     ticket TEXT DEFAULT '',
     banner TEXT DEFAULT '',
@@ -206,6 +208,14 @@ function init() {
     memo TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
+  CREATE TABLE IF NOT EXISTS flip_play_entries (
+    id TEXT PRIMARY KEY, tournament_id TEXT NOT NULL, user_id INTEGER NOT NULL,
+    flight INTEGER NOT NULL CHECK (flight BETWEEN 1 AND 8), stack_no INTEGER NOT NULL CHECK (stack_no BETWEEN 1 AND 5),
+    amount INTEGER NOT NULL CHECK (amount > 0), currency TEXT NOT NULL DEFAULT 'PLAY' CHECK (currency='PLAY'),
+    status TEXT NOT NULL DEFAULT 'paid' CHECK (status IN ('paid','refunded','consumed')),
+    reference TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS flip_active_stack ON flip_play_entries(tournament_id,user_id,flight,stack_no) WHERE status<>'refunded';
   CREATE TABLE IF NOT EXISTS missions (
     id TEXT PRIMARY KEY,
     title TEXT NOT NULL,
@@ -304,6 +314,11 @@ function init() {
     END`);
   if (!db.prepare('PRAGMA table_info(tourney_regs)').all().some(c => c.name === 'entry_id'))
     db.exec('ALTER TABLE tourney_regs ADD COLUMN entry_id TEXT');
+  if (!db.prepare('PRAGMA table_info(hands)').all().some(c => c.name === 'tournament_id'))
+    db.exec('ALTER TABLE hands ADD COLUMN tournament_id TEXT');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_hands_tournament ON hands(tournament_id, id)');
+  if (!db.prepare('PRAGMA table_info(tournaments)').all().some(c => c.name === 'ruleset'))
+    db.exec('ALTER TABLE tournaments ADD COLUMN ruleset TEXT');
   db.exec('INSERT OR IGNORE INTO tourney_award_entries(tournament_id,user_id,entry_id) SELECT tournament_id,user_id,entry_id FROM tourney_regs WHERE entry_id IS NOT NULL');
   try { db.exec('ALTER TABLE hands ADD COLUMN actions TEXT'); } catch { /* already exists */ }
   try { db.exec('ALTER TABLE tables ADD COLUMN owner_id INTEGER'); } catch { /* already exists */ }
@@ -989,7 +1004,8 @@ export function recordTournamentPrize(userId, tournamentId, kind, amount, memo, 
         return false;
       }
     }
-    recordWalletEntry(userId, kind, amount, memo, 'USD', { tournamentId, sessionId, reference });
+    const receipt=sessionId && db.prepare("SELECT currency FROM transactions WHERE user_id=? AND reference=? AND kind='tourney_buyin'").get(userId,'entry:'+sessionId);
+    recordWalletEntry(userId, kind, amount, memo, receipt?.currency || 'USD', { tournamentId, sessionId, reference });
     return true;
   });
 }
