@@ -82,6 +82,7 @@ export class TournamentRoom {
       version: 1,
       deal: structuredClone(this.deal), dealCooldownUntil: this.dealCooldownUntil,
       flipRound: this.flipRound, flipStages: this.tournament.flipStages,
+      ...(this.tournament.flipGoLevels ? {flipGoLevels:true} : {}),
       ...(this.tournament.goAwards ? {goAwards:[...this.tournament.goAwards]} : {}),
       flipRoster: structuredClone(this.flipRoster), flipBank: structuredClone(this.flipBank), goPlaces: this.goPlaces,
       // A shutdown voids a live hand: only its flight must replay this round.
@@ -126,6 +127,7 @@ export class TournamentRoom {
     this.flipRoster = structuredClone(snapshot.flipRoster || []);
     this.flipBank = structuredClone(snapshot.flipBank || []);
     this.goPlaces = snapshot.goPlaces || 0;
+    if(snapshot.flipGoLevels)Object.assign(this.tournament,{flipGoLevels:true,blindEvery:5});
     if(snapshot.goAwards)this.tournament.goAwards=[...snapshot.goAwards];
     if (snapshot.flipStages) this.tournament.flipStages = snapshot.flipStages;
     const level = Math.max(1, Number(snapshot.level) || 1);

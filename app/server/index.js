@@ -75,6 +75,7 @@ import { buildHealthSummary, buildPlatformReport } from './admin-platform.js';
 import { advanceRoomLevel } from './tournament-controls.js';
 import { TournamentRoomOwner } from './tournament-room-owner.js';
 import { createFlipEvents, isFlipGo } from './flip-events.js';
+import {flipGoOpeningLevel} from './flip-go-blinds.js';
 import { seatQualifiedGoField } from './flip-go-seating.js';
 import { deleteRoomSnapshot, loadRoomSnapshot, saveRoomSnapshot } from './tournament-state.js';
 import { breakSchedule, breakState } from './tournament-clock.js';
@@ -4949,7 +4950,7 @@ setInterval(() => {
       flipEvents.tick(t,(event,field,options)=>{
         const room=ensureTournamentRoom(event);
         Object.assign(room.tournament,{prizePool:tournamentPrizePool(event),entrants:event.entrants});
-        room.startClock();
+        Object.assign(room.tournament,{flipGoLevels:true,blindEvery:5,level:flipGoOpeningLevel(field.reduce((sum,p)=>sum+p.stack,0)/field.length),levelStartedAt:Date.now()});
         seatQualifiedGoField(db,room,field,{
           ...options,isScheduledBot:uid=>flipRotation?.isBot(uid)??false,
           exact:options.skippedFlip?null:goPrizeTables.select(event.id,room.tournament.prizePool,field.length)

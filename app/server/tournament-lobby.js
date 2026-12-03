@@ -1,6 +1,7 @@
 // The tournament lobby's live view (reference section 16): blind structure, blind
 // clock, ranked players, stack stats and tables. Pure functions over the tournament
 // row and its TournamentRoom so the lobby shows exactly what the tables play.
+import {flipGoLevels} from './flip-go-blinds.js';
 import { MAX_TOURNAMENT_LEVEL, tournamentLevelBlinds } from './tournament-blinds.js';
 
 import { breakSchedule, breakState, levelDeadline, levelsElapsed } from './tournament-clock.js';
@@ -15,10 +16,11 @@ export function baseBlinds(t) {
   const structure = minutes <= 3 ? 'Hyper' : minutes <= 6 ? 'Turbo' : 'Regular';
   const depth = structure === 'Hyper' || String(t.id).startsWith('showcase-') ? 50 : structure === 'Turbo' ? 75 : 100;
   const sb = Math.max(1, Math.round(Number(t.starting_stack || 10000) / (2 * depth)));
-  return { baseSb: sb, baseBb: sb * 2, anteMode: 'big-blind', structure };
+  return { baseSb: sb, baseBb: sb * 2, anteMode: !t.chip_economy && t.ruleset==='play_flip_go' ? 'per-player' : 'big-blind', structure };
 }
 
 export function blindStructure(t) {
+  if(!t.chip_economy && t.ruleset==='play_flip_go')return flipGoLevels.map((row,i)=>({level:i+1,...row,minutes:5}));
   const base = baseBlinds(t);
   const minutes = levelMinutes(t);
   return Array.from({ length: MAX_TOURNAMENT_LEVEL }, (_, i) => ({ level: i + 1, ...tournamentLevelBlinds(base, i + 1), minutes }));
@@ -42,14 +44,15 @@ const cleanCountry = (c) => (/^[A-Za-z]{2}$/.test(String(c || '')) ? String(c).t
 
 function blindClock(room, t) {
   const d = room.tournament || {};
-  const level = Math.max(1, Math.min(MAX_TOURNAMENT_LEVEL, Number(d.level) || 1));
-  const base = d.baseBb ? d : baseBlinds(t);
+  const maxLevel = d.flipGoLevels ? flipGoLevels.length : MAX_TOURNAMENT_LEVEL;
+  const level = Math.max(1, Math.min(maxLevel, Number(d.level) || 1));
+  const base = d.flipGoLevels || d.baseBb ? d : baseBlinds(t);
   const minutes = Math.max(1, Number(d.blindEvery) || levelMinutes(t));
   const startedAt = Number(d.levelStartedAt) || null;
   return {
     level,
     ...tournamentLevelBlinds(base, level),
-    next: level < MAX_TOURNAMENT_LEVEL ? { level: level + 1, ...tournamentLevelBlinds(base, level + 1) } : null,
+    next: level < maxLevel ? { level: level + 1, ...tournamentLevelBlinds(base, level + 1) } : null,
     levelEndsAt: startedAt ? levelDeadline(d, startedAt, minutes * MINUTE) : null,
     minutes,
   };

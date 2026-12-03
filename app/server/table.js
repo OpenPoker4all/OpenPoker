@@ -120,7 +120,7 @@ export class PokerTable {
     if (this.tournament) {
       // Every flight of a multi-table event shares one tournament descriptor,
       // so blinds and the level clock stay in step across tables.
-      this.tournament.level = clampTournamentLevel(this.tournament.level);
+      this.tournament.level = clampTournamentLevel(this.tournament.level,this.tournament);
       this.tournament.baseSb = Number(this.tournament.baseSb) || Number(cfg.sb);
       this.tournament.baseBb = Number(this.tournament.baseBb) || Number(cfg.bb);
       // The first flight records the base ante; antes then rise with the blinds.
@@ -1930,6 +1930,7 @@ export class PokerTable {
         heroCards: hero ? hero.cards.map(cardStr).join(' ') : '',
         actions: this.log || [],
         meta: { button: this.button, blinds: this.handBlinds || null,
+          ...(this.handBlinds?.ante>0 ? {anteMode:this.tournament?.anteMode || 'per-player', ...(this.bbAnte ? {bbAnte:{...this.bbAnte}} : {})} : {}),
           ...(this.spinProduct ? { spin: { productKey: this.spinProduct.key, entryRaw: this.spinProduct.entryRaw,
             startingChips: this.spinStartingChips, multiplier: this.spinMultiplier,
             prizePool: this.spinPrize, prizes: this.spinPayouts } } : {}) },
@@ -1981,7 +1982,7 @@ export class PokerTable {
   /** Recompute this flight's blinds when the shared tournament level moved. */
   applyTournamentLevel() {
     if (!this.tournament) return;
-    const level = clampTournamentLevel(this.tournament.level);
+    const level = clampTournamentLevel(this.tournament.level,this.tournament);
     if (this.appliedLevel === level) return;
     this.appliedLevel = level;
     this.setTournamentBlinds(level);

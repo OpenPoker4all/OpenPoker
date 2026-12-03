@@ -64,7 +64,7 @@ export function syncBlindClock(d, now) {
   const start = Number(d.levelStartedAt);
   const levels = interval > 0 && start ? levelsElapsed(d, start, now, interval) : 0;
   if (levels > 0) {
-    d.level = clampTournamentLevel((Number(d.level) || 1) + levels);
+    d.level = clampTournamentLevel((Number(d.level) || 1) + levels, d);
     d.levelStartedAt = levelDeadline(d, start, levels * interval);
   }
   return d.level || 1;
