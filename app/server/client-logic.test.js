@@ -448,6 +448,12 @@ test('tournament status separates registering, late reg and running', () => {
   assert.equal(filterTournaments(TOURNEYS, tq({ status: 'registering' })).length, 4);
 });
 
+test('late-registration filter follows the last bookable Flip flight', () => {
+  const flip = tourney({id:'flip',status:'running',start_at:new Date(T_NOW-60000).toISOString(),late_reg:0,entry_closes_at:T_NOW+1000});
+  assert.deepEqual(ids(filterTournaments([flip],tq({status:'late'}))),['flip']);
+  assert.equal(phaseOf(flip,T_NOW+1000),'running');
+});
+
 test('tournament speed comes from blind levels with a name override', () => {
   assert.equal(speedOf(tourney({ blind_speed: 8 })), 'regular');
   assert.equal(speedOf(tourney({ blind_speed: 5 })), 'turbo');
