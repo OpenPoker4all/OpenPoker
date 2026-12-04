@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { startServer, sleep } from './test-helpers.js';
 
 test('SuperAdmin regular Holdem PKO: one funded human and two scheduled bots reach settlement', { timeout: 130000 }, async () => {
-  const srv = await startServer({ env: { DANGG_PLAY_ROTATION: '1', DANGG_PLAY_ROTATION_FORMATS: 'pko', GGPOKER_TOURNEY_SCHEDULER_MS: '50', NODE_OPTIONS: '--require=' + new URL('./fixtures/flip-integration-clock.cjs', import.meta.url).pathname } });
+  const srv = await startServer({ env: { DANGG_PLAY_ROTATION: '1', GGPOKER_FLIP_LIVE_ENABLED:'1', DANGG_PLAY_ROTATION_FORMATS: 'pko', GGPOKER_TOURNEY_SCHEDULER_MS: '50', NODE_OPTIONS: '--require=' + new URL('./fixtures/flip-integration-clock.cjs', import.meta.url).pathname } });
   const db = new DatabaseSync(join(srv.dataDir, 'ggpoker.db'));
   try {
     const admin = await srv.login('admin', 'admin123');

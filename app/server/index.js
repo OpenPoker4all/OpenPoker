@@ -1893,6 +1893,7 @@ function startTournament(t) {
   room.startClock();
   const registrants = db.prepare(`SELECT u.id, u.nick, u.avatar FROM tourney_regs r JOIN users u ON u.id = r.user_id
     WHERE r.tournament_id = ? ORDER BY r.created_at, r.rowid`).all(t.id);
+  if(t.ruleset==='play_holdem_pko')for(const p of registrants)p.scheduleBot=flipRotation?.isBot(p.id)??false;
   const { seated, failed } = room.seatRegistrants(registrants, { stack: t.starting_stack });
   // A free house event that cannot fill one table deals its players in against bots,
   // so a lone registrant does not sit at a dead table. Events with prize money never do.
@@ -2247,9 +2248,10 @@ const productEvents = createProductEvents(db);
 // Only verified public formats can be selected here. Private Battle and
 // satellite configurations are not public release approvals.
 const flipRotation=process.env.GGPOKER_FLIP_LIVE_ENABLED==='1' && process.env.DANGG_PLAY_ROTATION==='1'
-  ? createPlayRotation(db,{releasedFormats:['flip'],
+  ? createPlayRotation(db,{releasedFormats:(process.env.DANGG_PLAY_ROTATION_FORMATS||'flip').split(',').map(k=>{k=k.trim();if(k!=='flip'&&k!=='pko')throw Error('Unreleased public rotation format: '+k);return k;}),
       createBot:k=>Number(db.prepare("INSERT INTO users(login,nick,password,balance,play_chips) VALUES(?,?,?,0,0)").run('rotation_'+randomUUID(),'Tournament Bot '+(k+1),hashPassword(randomUUID())).lastInsertRowid),
       registerBot:(uid,t)=>{
+        if(t.ruleset==='play_holdem_pko')return registerTournamentEntry(uid,t,randomUUID(),null,true);
         const rows=db.prepare("SELECT flight,COUNT(DISTINCT user_id) n FROM flip_play_entries WHERE tournament_id=? AND status='paid' GROUP BY flight").all(t.id);
         const count=f=>rows.find(r=>r.flight===f)?.n||0;
         const flight=/^play-rotation-[0-9]+$/.test(t.id)?scheduledFlipFlight(rows):[1,2,3,4,5,6,7,8].filter(f=>count(f)<9).sort((a,b)=>(a<=2?0:1)-(b<=2?0:1)||count(a)-count(b))[0];
@@ -4280,6 +4282,22 @@ const server = http.createServer(async (req, res) => {
       }
       if (!requireManagement(a, 'tournaments-manager', 'admin_tournament_configure', res)) return;
       if (b.table_size !== undefined && ![6, 8, 9].includes(b.table_size)) return json(res, 400, { error: 'Use 6, 8 or 9 seats per table.' });
+      if (b.preset === 'play_holdem_pko') {
+        if (!flipRotation || b.fill_with_bots !== true) return json(res, 400, { error: 'Enable Play Money rotation and bot fill to schedule this preset.' });
+        const id = b.id || `play-rotation-pko-${Date.now()}`;
+        const start = b.start_at || new Date(Date.now() + 3600000).toISOString();
+        if (!Number.isFinite(Date.parse(start)) || Date.parse(start) <= Date.now()) return json(res, 400, { error: 'Choose a future tournament start time.' });
+        if (db.prepare('SELECT 1 FROM tournaments WHERE id=?').get(id)) return json(res, 409, { error: 'Tournament ID is already in use.' });
+        db.exec('BEGIN IMMEDIATE');
+        try {
+          db.prepare(`INSERT INTO tournaments (id,name,game,buyin,fee,gtd,start_at,status,max_players,entrants,starting_stack,blind_speed,late_reg,format,mode,bounty,ticket,enabled,ruleset,play_money)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,'play_holdem_pko',1)`).run(id, String(b.name || 'Hold’em PKO · Play Money').slice(0, 60), 'holdem', 100, 0, 0, new Date(start).toISOString(), 'registering', 9, 0, 1000, 1, 0, 'NLH', 'BOUNTY', 50, '');
+          db.prepare('INSERT INTO play_rotation_slots(id,start_at,format) VALUES(?,?,?)').run(id, new Date(start).toISOString(), 'pko');
+          db.prepare('INSERT INTO audit_log(actor,action,detail) VALUES (?,?,?)').run(a.login, 'save_play_holdem_pko', id);
+          db.exec('COMMIT');
+        } catch (error) { db.exec('ROLLBACK'); return json(res, error.status || 400, { error: error.message }); }
+        return json(res, 200, { ok: true, id, preset: 'play_holdem_pko', bots: 'scheduler-filled' });
+      }
       if (b.preset === 'play_flip_go') {
         if(process.env.GGPOKER_FLIP_LIVE_ENABLED!=='1')return json(res,409,{error:'Play Money Flip events are not enabled'});
         const buyin=b.buyin ?? 100,fee=b.fee ?? 0;
@@ -4976,7 +4994,7 @@ setInterval(() => {
     else closeShowcaseTournaments();
     const rows = db.prepare("SELECT * FROM tournaments WHERE status = 'registering' AND enabled = 1").all();
     for (const t of rows) {
-      if(t.id.startsWith('play-rotation-') || (isFlipGo(t) && isFundedFlipSlot(t.id))){
+      if(t.id.startsWith('play-rotation-') || t.ruleset==='play_holdem_pko' || (isFlipGo(t) && isFundedFlipSlot(t.id))){
         if(!flipRotation || Date.parse(t.start_at)>now)continue;
         flipRotation.fillDue(t,now);
         startTournament(db.prepare('SELECT * FROM tournaments WHERE id=?').get(t.id));continue;
