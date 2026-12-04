@@ -41,6 +41,21 @@ try {
   await register.evaluate(button=>button.click());
   await fresh.waitForSelector('[aria-label="Choose Flip flights"]',{visible:true});
   assert.equal(new URL(fresh.url()).hash,'#/tournaments?id='+id);
+  // Supply two qualified stacks for the same player, keeping the real booking flow above.
+  fresh.removeAllListeners('request');
+  fresh.on('request',req=>{
+    if(new URL(req.url()).pathname.endsWith('/flip-flights'))return req.respond({contentType:'application/json',body:JSON.stringify({flights:[1,2].map((flight,i)=>({flight,open:false,stacks:0,qualifiedPlayers:[{id:73,nick:'Repeat qualifier',chips:i?2000:4000},...Array.from({length:40},(_,n)=>({id:100+n,nick:'Qualifier '+n,chips:1000}))]}))})});
+    return req.continue();
+  });
+  const field='table[aria-label="Combined qualifying stacks"]';
+  await fresh.waitForSelector(field);
+  await fresh.$eval(field,t=>{t.closest('details').open=true;});
+  for(const width of [320,390]){
+    await fresh.setViewport({width,height:844,isMobile:true});
+    assert.deepEqual(await fresh.$$eval(field+' tbody tr',rows=>rows.filter(r=>r.cells[0].textContent==='Repeat qualifier').map(r=>[...r.cells].map(c=>c.textContent))),[['Repeat qualifier','6,000']]);
+    assert.ok(await fresh.$eval(field,t=>{const card=t.closest('.modal-card');return card.scrollHeight>card.clientHeight && card.getBoundingClientRect().bottom<=innerHeight && getComputedStyle(card).overflowY==='auto';}), 'long qualifier field must scroll inside the viewport');
+    assert.ok(await fresh.$eval(field,t=>{const r=t.getBoundingClientRect();return r.width>0 && r.left>=0 && r.right<=innerWidth;}));
+  }
   await fresh.close();
   const page=await browser.newPage();
   await page.emulateMediaFeatures([{name:"prefers-reduced-motion",value:"reduce"}]);
