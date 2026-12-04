@@ -17,6 +17,15 @@ test('Flip spectators select only event tables and never receive predealt boards
  db.prepare('UPDATE flip_sessions SET hand_metadata=?').run(JSON.stringify({button:7}));
  assert.deepEqual(flipSpectator(db,'e').table.showdown.posting,{button:0});
  assert.equal(flipSpectator(db,'e').table.posting,undefined);
+ db.exec("UPDATE flip_sessions SET state='finalized'; UPDATE flip_players SET state='qualified'");
+ assert.equal(flipSpectator(db,'e').table?.state,'showdown');
+ assert.deepEqual(flipLobbyTables(db,'e').map(t=>t.flipSession),['s']);
+ db.prepare('UPDATE flip_sessions SET discard_opens_at=?').run(new Date(Date.now()-1000).toISOString());
+ assert.equal(flipSpectator(db,'e').table,null);assert.deepEqual(flipLobbyTables(db,'e'),[]);
+ db.exec("UPDATE flip_sessions SET state='finalized',discard_opens_at=NULL; UPDATE flip_players SET state='qualified'");
+ assert.deepEqual(flipLobbyTables(db,'e'),[]);
+ assert.equal(flipSpectator(db,'e').table,null);
+ assert.ok(flipSpectator(db,'e','s').table.showdown);
  db.exec("UPDATE flip_event_state SET stage='go'");assert.equal(flipSpectator(db,'e'),null);db.close();
 });
 
@@ -25,10 +34,10 @@ test('large Flip lobby summaries use a bounded number of queries',()=>{
  db.exec(`CREATE TABLE flip_event_state(event,stage);CREATE TABLE flip_event_tables(event,flight,table_no,session);CREATE TABLE flip_event_flights(event,flight,session);CREATE TABLE flip_sessions(id,state,deadline,boards,hand_metadata,discard_opens_at,updated_at);CREATE TABLE flip_players(session_id,user_id,seat,stack,state,hand,purchased_stack);CREATE TABLE users(id,nick);CREATE TABLE flip_rounds(session_id,round_no,results);INSERT INTO flip_event_state VALUES('large','multi');`);
  for(let i=0;i<125;i++){
   db.prepare('INSERT INTO flip_event_tables VALUES(?,?,?,?)').run('large',1,i+1,'s'+i);
-  db.prepare('INSERT INTO flip_sessions(id,state,deadline,boards) VALUES(?,?,?,?)').run('s'+i,'finalized','','[]');
+  db.prepare('INSERT INTO flip_sessions(id,state,deadline,boards) VALUES(?,?,?,?)').run('s'+i,i===0?'finalized':'discard','','[]');
   db.prepare('INSERT INTO users VALUES(?,?)').run(i,'Bot '+i);
-  db.prepare('INSERT INTO flip_players VALUES(?,?,?,?,?,?,?)').run('s'+i,i,0,1000+i,'qualified','[]',1000);
+  db.prepare('INSERT INTO flip_players VALUES(?,?,?,?,?,?,?)').run('s'+i,i,0,1000+i,i===0?'qualified':'active','[]',1000);
  }
  let queries=0;const counted={prepare(sql){queries++;return db.prepare(sql);}};
- const tables=flipLobbyTables(counted,'large');assert.equal(tables.length,125);assert.equal(tables[124].largest,1124);assert.equal(tables[124].players,0);assert.equal(tables[124].flipSession,'s124');assert.ok(queries<=3,`expected bounded queries, got ${queries}`);db.close();
+ const tables=flipLobbyTables(counted,'large');assert.equal(tables.length,124);assert.equal(tables[123].largest,1124);assert.equal(tables[123].players,1);assert.equal(tables[123].flipSession,'s124');assert.ok(queries<=3,`expected bounded queries, got ${queries}`);db.close();
 });
