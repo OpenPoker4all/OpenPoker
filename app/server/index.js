@@ -2879,12 +2879,16 @@ const server = http.createServer(async (req, res) => {
       if(t.status==='completed' && !t.chip_economy && (isFlipGo(t) || t.ruleset==='play_holdem_pko')){
         if(isFlipGo(t)) lobby.players=flipFinishedLobby(db,id,uid=>!!flipRotation?.isBot(uid));
         else {
-          const rows=db.prepare(`SELECT x.user_id AS id,u.nick,u.country,x.kind,x.memo,x.amount AS payout,
+          const rows=db.prepare(`SELECT x.user_id AS id,u.nick,u.country,x.kind,x.memo,x.reference,x.amount AS payout,
               (SELECT COALESCE(SUM(b.amount),0) FROM transactions b WHERE b.tournament_id=x.tournament_id
                AND b.user_id=x.user_id AND b.currency='PLAY' AND b.kind='bounty') AS bounty
             FROM transactions x JOIN users u ON u.id=x.user_id WHERE x.tournament_id=? AND x.currency='PLAY'
             AND x.kind IN ('tourney_win','tourney_payout')`).all(id);
-          const ranked=rows.map(r=>({id:r.id,nick:r.nick,country:r.country,payout:r.payout,bounty:r.bounty,
+          const dealPrefix='deal:'+id+':';
+          const isDeal=r=>r.kind==='tourney_payout' && r.reference?.startsWith(dealPrefix);
+          const dealPaid=new Map();
+          for(const r of rows.filter(isDeal)) dealPaid.set(r.id,(dealPaid.get(r.id)??0)+r.payout);
+          const ranked=rows.filter(r=>!isDeal(r)).map(r=>({id:r.id,nick:r.nick,country:r.country,payout:r.payout+(dealPaid.get(r.id)??0),bounty:r.bounty,
             rank:r.kind==='tourney_win'?1:Number(/finished (\d+)(?:st|nd|rd|th)$/.exec(r.memo)?.[1]),
             finished:true,stack:0,isBot:!!flipRotation?.isBot(r.id)})).sort((a,b)=>a.rank-b.rank);
           if(ranked.length===t.entrants && new Set(ranked.map(p=>p.id)).size===ranked.length &&

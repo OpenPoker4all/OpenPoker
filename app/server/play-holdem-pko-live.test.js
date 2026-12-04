@@ -107,6 +107,17 @@ test('SuperAdmin regular Holdem PKO: one funded human and two scheduled bots rea
       assert.equal(p.payout,prizes.filter(x=>x.user_id===p.id).reduce((n,x)=>n+x.amount,0));
       assert.equal(p.bounty,bounties.filter(x=>x.user_id===p.id).reduce((n,x)=>n+x.amount,0));
     }
+    // Replay the ledger shape of a two-way deal: the deal credits precede the terminal awards.
+    const runner=detail.players[1].id;
+    db.prepare("UPDATE transactions SET amount=30 WHERE tournament_id=? AND kind='tourney_win'").run(id);
+    for(const [uid,amount] of [[champion,70],[runner,50]]){
+      db.prepare("INSERT INTO transactions(user_id,tournament_id,kind,currency,amount,balance_after,memo,reference) VALUES(?,?,'tourney_payout','PLAY',?,0,'Event — ICM deal',?)")
+        .run(uid,id,amount,'deal:'+id+':test:'+uid);
+    }
+    const dealt=(await srv.get('/api/tournaments/'+id,{token:human})).data;
+    assert.deepEqual(dealt.players.map(p=>[p.id,p.rank,p.payout,p.bounty]),
+      detail.players.map((p,i)=>[p.id,i+1,[100,50,0][i],p.bounty]));
+    assert.deepEqual(dealt.settledAwards.map(p=>p.amount),[100,50]);
     if(process.env.PKO_AUDIT_PATH)writeFileSync(process.env.PKO_AUDIT_PATH,JSON.stringify({id,names,normalPlayer:humanUser.id,bots,kills,champion,head,tx,hands},null,2));
   } finally { db.close(); await srv.stop(); rmSync(srv.dataDir, { recursive: true, force: true }); }
 });
