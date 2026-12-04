@@ -11,6 +11,7 @@ export type TournamentLike = {
   readonly format?: string | null;
   readonly mode?: string | null;
   readonly blind_speed?: number | null;
+  readonly entry_closes_at?: number | null;
   readonly late_reg?: number | null;
 };
 

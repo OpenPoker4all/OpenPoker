@@ -86,7 +86,7 @@ function EventRow({ t, now, onOpen }: { t: any; now: number; onOpen: (card: HTML
         </> : <>
         <b>{clock.label}</b>
         {clock.value
-          ? <><small>{clock.caption}</small><strong className={clock.value.includes('min') ? 'long' : ''}>{clock.value}</strong></>
+          ? <>{clock.caption && <small>{clock.caption}</small>}<strong className={clock.value.includes('min') ? 'long' : ''}>{clock.value}</strong></>
           : <strong className="me-clock-idle">{clock.tone === 'run' ? 'Live' : '—'}</strong>}
         </>}
       </span>
