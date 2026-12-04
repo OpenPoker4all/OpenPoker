@@ -7,7 +7,7 @@ export function flipSpectator(db,event,selected){
  const refs=db.prepare(`SELECT flight,table_no,session FROM flip_event_tables WHERE event=?
  UNION ALL SELECT flight+1 AS flight,1 AS table_no,session FROM flip_event_flights WHERE event=? ORDER BY flight,table_no`).all(event,event);
  const tables=refs.map(t=>({...t,players:db.prepare("SELECT count(*) n FROM flip_players WHERE session_id=? AND state='active'").get(t.session).n}));
- const table=selected?tables.find(t=>t.session===selected):tables.find(t=>t.players>1)||tables.at(-1);
+ const table=selected?tables.find(t=>t.session===selected):tables.find(t=>t.players>1)||tables.find(t=>t.players>0);
  if(!table)return {tables:[],table:null};
  const session=db.prepare('SELECT state,deadline,hand_metadata,discard_opens_at,updated_at FROM flip_sessions WHERE id=?').get(table.session);
  if(session.discard_opens_at&&Date.now()<Date.parse(session.discard_opens_at))session.state='showdown';
@@ -28,7 +28,7 @@ export function flipLobbyTables(db,event){
   SELECT flight,table_no,session FROM flip_event_tables WHERE event=?
   UNION ALL SELECT flight+1,1,session FROM flip_event_flights WHERE event=?
  ) SELECT r.*,s.state AS session_state,p.user_id,p.stack,p.state,p.hand,p.purchased_stack
- FROM refs r LEFT JOIN flip_sessions s ON s.id=r.session
+ FROM refs r JOIN flip_sessions s ON s.id=r.session AND s.state!='finalized'
  LEFT JOIN flip_players p ON p.session_id=r.session ORDER BY r.flight,r.table_no,p.seat`).all(event,event);
  const tables=new Map();
  for(const p of rows){
