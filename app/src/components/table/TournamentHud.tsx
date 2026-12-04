@@ -9,7 +9,7 @@ type T = {
 };
 
 /** Tournament HUD on the felt: level, blinds, next level, field and prize pool (reference 04). */
-export function TournamentHud({ tournament, sb, bb, ante }: { tournament: T; sb: number; bb: number; ante: number }) {
+export function TournamentHud({ tournament, sb, bb, ante, walletKind }: { walletKind?: string; tournament: T; sb: number; bb: number; ante: number }) {
   const blinds = tournament.clockBlinds ?? { sb, bb, ante };
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -32,7 +32,7 @@ export function TournamentHud({ tournament, sb, bb, ante }: { tournament: T; sb:
         {tournament.nextBreakAt && <div><span>{tournament.breakEndsAt ? 'Break ends' : 'Break in'}</span><b>{Math.max(0, Math.ceil(((tournament.breakEndsAt ?? tournament.nextBreakAt) - now) / 60000))}m</b></div>}
         <div><span>Next level</span><b>{left != null ? `${mm}:${String(ss).padStart(2, '0')}` : '—'}</b></div>
         <div><span>Players left</span><b>{tournament.playersLeft != null ? tournament.playersLeft.toLocaleString() : '—'}</b></div>
-        <div><span>Prize pool</span><b className="gold">{money(tournament.prizePool || 0)}</b></div>
+        <div><span>Prize pool</span><b className="gold">{walletKind === 'play_money' ? (tournament.prizePool || 0).toLocaleString('en-US') + ' chips' : money(tournament.prizePool || 0)}</b></div>
         {(tournament.bounty || 0) > 0 && <div><span>Bounty</span><b className="gold">{money(tournament.bounty || 0)}</b></div>}
       </div>
     </div>
