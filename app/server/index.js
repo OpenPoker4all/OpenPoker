@@ -1689,6 +1689,7 @@ function tournamentTableConfig(t, tournament, index, seats) {
     speed: 'Normal',
     tournamentId: t.id,
     flipGoHistory: isFlipGo(t),
+    ruleset: t.ruleset,
     chip_economy: t.chip_economy || 0, owner_id: t.owner_id || null, private: t.private || 0,
     flightIndex: index,
     flightCount: 1,

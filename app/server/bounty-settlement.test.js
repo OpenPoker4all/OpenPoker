@@ -97,3 +97,11 @@ test('Mystery settles each knockout at its current finishing place after the bub
   });
   assert.deepEqual(settled,[[2,true,8],[3,true,9]]);
 });
+
+test('funded PKO knockout carries the PLAY unit to the table notification', () => {
+  const {events}=settle([[100,['Ah','Ad']],[100,['Qh','Qd']]],50,table=>{
+    table.cfg.ruleset='play_holdem_pko';
+    table.tournament.settleBounty=()=>[{winnerId:1,amount:25}];
+  });
+  assert.deepEqual(events.filter(e=>e.type==='bounty').map(e=>[e.amount,e.playChips]),[[25,true]]);
+});
