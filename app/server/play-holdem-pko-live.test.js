@@ -100,6 +100,13 @@ test('SuperAdmin regular Holdem PKO: one funded human and two scheduled bots rea
     assert.deepEqual(actual.sort(),expected.sort());
     assert.deepEqual(prizes.filter(x=>x.amount>0).map(x=>[x.user_id,x.amount]),[[champion,150]]);
     assert.ok(hands.some(h=>JSON.parse(h.actions).some(a=>a.nick===humanUser.nick && ['call','check'].includes(a.action))));
+    const detail=(await srv.get('/api/tournaments/'+id,{token:human})).data;
+    assert.deepEqual(detail.players.map(p=>p.rank),[1,2,3]);
+    assert.equal(detail.players[0].id,champion);
+    for(const p of detail.players){
+      assert.equal(p.payout,prizes.filter(x=>x.user_id===p.id).reduce((n,x)=>n+x.amount,0));
+      assert.equal(p.bounty,bounties.filter(x=>x.user_id===p.id).reduce((n,x)=>n+x.amount,0));
+    }
     if(process.env.PKO_AUDIT_PATH)writeFileSync(process.env.PKO_AUDIT_PATH,JSON.stringify({id,names,normalPlayer:humanUser.id,bots,kills,champion,head,tx,hands},null,2));
   } finally { db.close(); await srv.stop(); rmSync(srv.dataDir, { recursive: true, force: true }); }
 });
