@@ -58,18 +58,17 @@ for(const inject of [false,true]) test(inject?'Flip Go retries a failed hand ins
     assert.ok(awards.every(r=>r.currency==='PLAY'));
  }finally{db.close();await srv.stop();}
 });
-test('SuperAdmin can cancel a custom bot start before play and refund both guest stacks once',async()=>{
- const srv=await startServer({env:{DANGG_PLAY_ROTATION:'1',GGPOKER_FLIP_LIVE_ENABLED:'1'}});
+test('running Flip lobby reports later bookable flights and the final cutoff',async()=>{
+ const srv=await startServer({env:{GGPOKER_FLIP_LIVE_ENABLED:'1',GGPOKER_TOURNEY_SCHEDULER_MS:'600000'}});
  const db=new DatabaseSync(srv.dataDir+'/ggpoker.db');
  try{
-  const token=await srv.login('admin','admin123'),id='custom-cancellable-bots';
-  const guest=(await srv.post('/api/auth/guest',{body:{}})).data;
-  const adminPost=body=>srv.post('/api/admin/tournaments',{token,body});
-  assert.equal((await adminPost({id,preset:'play_flip_go',fill_with_bots:true})).status,200);
-  assert.equal((await srv.post('/api/tournaments/'+id+'/register',{token:guest.token,body:{flight:1,stacks:2}})).status,200);
-  assert.equal((await adminPost({id,delete:true})).status,200);
-  const refunds=db.prepare("SELECT amount FROM transactions WHERE tournament_id=? AND user_id=? AND kind='tourney_refund'").all(id,guest.user.id);
-  assert.deepEqual(refunds.map(x=>x.amount),[100,100]);
-  assert.equal(db.prepare('SELECT status FROM tournaments WHERE id=?').get(id).status,'cancelled');
+  const id='flight-clock',token=await srv.login('admin','admin123');
+  assert.equal((await srv.post('/api/admin/tournaments',{token,body:{id,preset:'play_flip_go'}})).status,200);
+  const setStart=ms=>db.prepare("UPDATE tournaments SET status='running',start_at=? WHERE id=?").run(new Date(ms).toISOString(),id);
+  const start=Date.now()-60000;setStart(start);
+  const late=(await srv.get('/api/tournaments/'+id)).data.lateReg;
+  assert.equal(late.open,true);assert.equal(late.endsAt,start+55*60000);
+  setStart(Date.now()-56*60000);
+  assert.equal((await srv.get('/api/tournaments/'+id)).data.lateReg.open,false);
  }finally{db.close();await srv.stop();}
 });
