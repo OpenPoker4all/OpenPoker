@@ -129,3 +129,21 @@ test('coverage creation rolls its slot back when the tournament row cannot be st
  assert.equal(db.prepare("SELECT COUNT(*) n FROM play_rotation_slots WHERE id LIKE 'play-rotation-cover-%'").get().n,0);
  db.close();
 });
+
+test('PKO opt-in alternates every half hour and restores old slot economics on rollback',()=>{
+ const db=new DatabaseSync(':memory:');
+ try{
+  db.exec("CREATE TABLE users(id INTEGER PRIMARY KEY); CREATE TABLE tourney_regs(tournament_id,user_id); CREATE TABLE tournaments(id PRIMARY KEY,name,game,format,mode,ruleset,ticket,start_at,late_reg,max_players,starting_stack,blind_speed,buyin,fee,gtd,play_money,enabled,status DEFAULT 'registering',bounty DEFAULT 0,payout_curve DEFAULT '')");
+  const now=Date.UTC(2026,11,4,0,1);
+  assert.ok(rotationRows(now).every(r=>r.key!=='pko'));
+  const opts={releasedFormats:['flip','pko'],createBot:()=>1,registerBot:()=>{}};
+  createPlayRotation(db,opts).publish(now);
+  const rows=db.prepare('SELECT * FROM tournaments ORDER BY start_at').all();
+  assert.equal(rows.length,48);
+  const pko=rows.filter(r=>r.mode==='BOUNTY');
+  assert.equal(pko.length,24);
+  for(const r of pko)assert.deepEqual([r.bounty,r.buyin,r.payout_curve,r.play_money],[50,100,'gg',1]);
+  createPlayRotation(db,{...opts,releasedFormats:['flip']}).publish(now);
+  assert.equal(db.prepare("SELECT count(*) n FROM tournaments WHERE bounty!=0 OR payout_curve!=''").get().n,0);
+ }finally{db.close();}
+});
