@@ -55,3 +55,20 @@ test('Go level 59 collects a 6M ante from each seat separately from live blinds'
   assert.equal(table.pot,18_000_000);
   assert.deepEqual(table.seats.map(s=>s.player.stack),[194_000_000,169_000_000,144_000_000]);
 });
+
+test('Go clock displays level 14 while level 13 bets remain live', () => {
+  const now = Date.UTC(2026, 11, 4, 0, 39);
+  const table = new PokerTable({id:'go-clock',name:'Go',game:'holdem',sb:1500,bb:3000,
+    seats:6,min_buyin:1,max_buyin:100000,
+    tournament:{managed:true,flipGoLevels:true,level:13,blindEvery:5,levelStartedAt:now-299999}});
+  table.holdStart = true;
+  for(let i=0;i<6;i++) assert.ok(table.sit({id:'p'+i,nick:'P'+i},i,40000).ok);
+  table.holdStart = false;
+  table.startHand(now);
+  table.tick(now + 2);
+  const state = table.snapshotFor();
+  assert.equal(state.tournament.level,14);
+  assert.deepEqual(state.tournament.clockBlinds,{sb:2000,bb:4000,ante:500});
+  assert.deepEqual([state.sb,state.bb,state.ante],[1500,3000,350]);
+  assert.equal(table.pot + table.totalBets(),6600);
+});

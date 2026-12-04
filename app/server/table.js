@@ -2325,6 +2325,7 @@ export class PokerTable {
         name: this.cfg.name,
         prizePool: this.tournament.prizePool,
         level: this.tournament.level || 1,
+        clockBlinds: this.tournament.flipGoLevels ? tournamentLevelBlinds(this.tournament, this.tournament.level) : undefined,
         mode: this.tournament.mode || 'STANDARD',
         bounty: this.tournament.bounty || 0,
         ticket: this.tournament.ticket || '',

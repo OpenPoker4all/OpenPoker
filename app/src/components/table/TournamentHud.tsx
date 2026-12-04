@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { money } from '../../lib/api';
 
 type T = {
+  clockBlinds?: { sb: number; bb: number; ante: number };
   anteMode?: string; nextBreakAt?: number | null; breakEndsAt?: number | null;
   name?: string; prizePool?: number; level?: number; mode?: string; bounty?: number;
   playersLeft?: number | null; tables?: number; nextBlindAt?: number | null;
@@ -9,6 +10,7 @@ type T = {
 
 /** Tournament HUD on the felt: level, blinds, next level, field and prize pool (reference 04). */
 export function TournamentHud({ tournament, sb, bb, ante }: { tournament: T; sb: number; bb: number; ante: number }) {
+  const blinds = tournament.clockBlinds ?? { sb, bb, ante };
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -26,7 +28,7 @@ export function TournamentHud({ tournament, sb, bb, ante }: { tournament: T; sb:
       </div>
       <div className="tt-hud-grid">
         <div><span>Level</span><b>{tournament.level ?? 1}</b></div>
-        <div><span>Blinds</span><b>{sb.toLocaleString()}/{bb.toLocaleString()}{ante ? ` (${tournament.anteMode === 'big-blind' ? 'BB ante ' : 'ante '}${ante.toLocaleString()})` : ''}</b></div>
+        <div><span>Blinds</span><b>{blinds.sb.toLocaleString()}/{blinds.bb.toLocaleString()}{blinds.ante ? ` (${tournament.anteMode === 'big-blind' ? 'BB ante ' : 'ante '}${blinds.ante.toLocaleString()})` : ''}</b></div>
         {tournament.nextBreakAt && <div><span>{tournament.breakEndsAt ? 'Break ends' : 'Break in'}</span><b>{Math.max(0, Math.ceil(((tournament.breakEndsAt ?? tournament.nextBreakAt) - now) / 60000))}m</b></div>}
         <div><span>Next level</span><b>{left != null ? `${mm}:${String(ss).padStart(2, '0')}` : '—'}</b></div>
         <div><span>Players left</span><b>{tournament.playersLeft != null ? tournament.playersLeft.toLocaleString() : '—'}</b></div>
