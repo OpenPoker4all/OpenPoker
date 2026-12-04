@@ -7,7 +7,7 @@ export const rotationFormats=[
  {key:'battle',name:'Mystery Battle Royale',ruleset:'play_mystery_battle',mode:'MYSTERY',field:18,capacity:18,stack:1000,late:0},
  {key:'target',name:'Target Stack Satellite',ruleset:'play_target_satellite',mode:'SATELLITE',field:6,capacity:60,stack:1000,late:10}
 ];
-const pkoFormat={key:"pko",name:"Progressive Knockout",ruleset:"",mode:"BOUNTY",field:3,capacity:9,stack:1000,late:0};
+const pkoFormat={key:"pko",name:"Progressive Knockout",ruleset:"play_holdem_pko",mode:"BOUNTY",field:3,capacity:9,stack:1000,late:0};
 const formatByKey=new Map([...rotationFormats,pkoFormat].map(format=>[format.key,format]));
 export function releasedRotationFormats(releasedFormats=rotationFormats.map(format=>format.key)){
  const keys=typeof releasedFormats==='string'?releasedFormats.split(',').map(key=>key.trim()).filter(Boolean):releasedFormats;
