@@ -126,6 +126,7 @@ test('one later-flight buyer survives opening; a second guest after restart fund
   const env={GGPOKER_FLIP_LIVE_ENABLED:'1',GGPOKER_TOURNEY_SCHEDULER_MS:'100',NODE_OPTIONS:'--require='+JSON.stringify(fileURLToPath(new URL('./fixtures/flip-integration-clock.cjs',import.meta.url)))};
   let srv=await startServer({env});
   const db=new DatabaseSync(srv.dataDir+'/ggpoker.db'),id='late-H-'+process.pid;
+  db.exec('PRAGMA busy_timeout=5000');
   try {
     const guests=[];
     for(let i=0;i<2;i++)guests.push((await srv.post('/api/auth/guest',{body:{}})).data);
