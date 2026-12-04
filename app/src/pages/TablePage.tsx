@@ -1400,7 +1400,7 @@ export function TablePage({ tableId }: { tableId: string }) {
         <DailyLeaderboardRibbon tableId={tableId} stake={`${money(state.sb)}/${money(state.bb)}`} refreshKey={vpipHand} />
       )}
 
-      {stage.mode !== 'portrait' && state?.tournament && <TournamentHud tournament={state.tournament} sb={state.sb} bb={state.bb} ante={state.ante} />}
+      {stage.mode !== 'portrait' && state?.tournament && <TournamentHud walletKind={state.walletKind} tournament={state.tournament} sb={state.sb} bb={state.bb} ante={state.ante} />}
 
       {!organizerChips && cashDrop && <CashDropBanner drop={cashDrop} />}
 
@@ -1523,7 +1523,7 @@ export function TablePage({ tableId }: { tableId: string }) {
       <div className="room-floor" />
       <div ref={stageRef} className={`table-stage stage-${stage.mode}${stage.short ? ' stage-short' : ''}`} style={{ left: stage.left, top: stage.top, width: stage.width, height: stage.height }}>
       <div className="felt" />
-      {stage.mode === 'portrait' && state?.tournament && <TournamentHud tournament={state.tournament} sb={state.sb} bb={state.bb} ante={state.ante} />}
+      {stage.mode === 'portrait' && state?.tournament && <TournamentHud walletKind={state.walletKind} tournament={state.tournament} sb={state.sb} bb={state.bb} ante={state.ante} />}
       <div className="table-watermark stage-mark" aria-hidden="true"><b>OpenPlayers</b><span>{state?.name || ''}</span></div>
       <div className={`table-center${(state?.boards?.length ?? 0) > 1 ? ' multi-board-center' : ''}`}>
         <div className="pot-stack">

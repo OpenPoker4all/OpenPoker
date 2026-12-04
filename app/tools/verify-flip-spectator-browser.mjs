@@ -10,7 +10,7 @@ try {
   for(let n=0;n<50&&!db.prepare('select id from play_rotation_slots limit 1').get();n++)await sleep(100);
   const {id}=db.prepare('select id from play_rotation_slots order by start_at limit 1 offset 2').get();
   browser=await puppeteer.launch({headless:true,executablePath:process.env.CHROME_PATH||['/usr/bin/google-chrome','/usr/bin/chromium','/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(p=>fs.existsSync(p)),args:['--no-sandbox']});
-  const page=await browser.newPage();await page.setViewport({width:390,height:844,isMobile:true});
+  const page=await browser.newPage();await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
   await page.evaluateOnNewDocument(token=>{localStorage.setItem('ggpoker.token',token);localStorage.setItem('ggpoker.welcomeSeen','1');sessionStorage.setItem('ggpoker.entered','1');},guest.token);
   db.exec('BEGIN IMMEDIATE');
   const due=new Date().toISOString();
@@ -52,6 +52,14 @@ try {
   await go.asElement().scrollIntoView();await go.asElement().click();
   await page.waitForFunction(id=>location.hash.includes('/table/tourney-'+id)&&location.hash.includes('observe=1'),{},id);
   await page.waitForFunction(()=>document.body.innerText.includes('Tournament Bot'));
+  await page.waitForSelector('.stage-portrait .tt-hud', {visible:true});
+  const hud = await page.$eval('.stage-portrait .tt-hud', e => ({text:e.innerText, top:e.getBoundingClientRect().top, bottom:e.getBoundingClientRect().bottom, height:innerHeight}));
+  assert.match(hud.text,/Blinds/i);
+  assert.match(hud.text,/1,200 chips/);
+  assert.doesNotMatch(hud.text,/\$/);
+  assert.ok(hud.top >= 0 && hud.bottom <= hud.height, JSON.stringify(hud));
+  if(process.env.GO_CLOCK_CAPTURE) await page.screenshot({path:process.env.GO_CLOCK_CAPTURE});
+  console.log('Mobile Go HUD:', hud);
   const viewerId=guest.user.id;
   assert.equal(db.prepare('select count(*) n from tourney_regs where tournament_id=? and user_id=?').get(id,viewerId).n,0);
   assert.equal(db.prepare('select count(*) n from transactions where tournament_id=? and user_id=?').get(id,viewerId).n,0);
