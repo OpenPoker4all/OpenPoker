@@ -1007,8 +1007,13 @@ function getLiveTable(id) {
       }
     },
     onHandSave: (h) => {
+      const goFinal = table.cfg.flipGoHistory === true;
+      let historyStored = false;
       try {
+        if (goFinal) db.exec('SAVEPOINT go_hand_history');
         saveTableHand(db,h);
+        if (goFinal) db.exec('RELEASE go_hand_history');
+        historyStored = true;
         TABLE_STATS.invalidate(h.tableId);
         productEvents.record('hand_completed', {
           isBot: isBotOnlyHand(h.players),
@@ -1041,7 +1046,11 @@ function getLiveTable(id) {
           db.prepare('INSERT INTO elo_history (user_id,hand_id,delta,before,after,game) VALUES (?,?,?,?,?,?)').run(u.id, h.handId || null, next - before, before, next, game);
         }
         RUSH_POOL.settleHand(h, table);
-      } catch (e) { console.error('hand save', e); }
+      } catch (e) {
+        if (goFinal && !historyStored && db.isTransaction) db.exec('ROLLBACK TO go_hand_history; RELEASE go_hand_history');
+        console.error('hand save', e);
+        if (goFinal && !historyStored) return false;
+      }
       // Run it 2-3 times: one line per board, each when the table reaches that board's result.
       const boardTexts = dealerBoardTexts(h.result, table);
       if (boardTexts.length) {
@@ -1090,7 +1099,7 @@ function getLiveTable(id) {
         if (table.tournament?.managed) {
           TOURNAMENT_ROOMS.get(table.cfg.tournamentId)?.onBust(table.cfg.id, p);
         }
-      } catch (e) { if (usesOrganizerChips(table)) { table.financialError = 'Tournament payout reconciliation required'; pauseChipEvent(db, table.cfg.tournamentId, LIVE_TABLES); throw e; } console.error('tourney bust', e); }
+      } catch (e) { if (table.cfg.flipGoHistory) { table.nextHandAt = Date.now() + 1000; throw e; } if (usesOrganizerChips(table)) { table.financialError = 'Tournament payout reconciliation required'; pauseChipEvent(db, table.cfg.tournamentId, LIVE_TABLES); throw e; } console.error('tourney bust', e); }
     },
     onFlightSettled: (table, winner) => {
       try {
@@ -1679,6 +1688,7 @@ function tournamentTableConfig(t, tournament, index, seats) {
     seats,
     speed: 'Normal',
     tournamentId: t.id,
+    flipGoHistory: isFlipGo(t),
     chip_economy: t.chip_economy || 0, owner_id: t.owner_id || null, private: t.private || 0,
     flightIndex: index,
     flightCount: 1,
@@ -1771,11 +1781,11 @@ function makeTournamentRoom(t) {
         if (!provisional) PROP_BETS.recordBust(t.id, playerId, place);
         if (t.chip_economy && payout > 0) organizerChipEvents.award({ organizerId: t.owner_id, tournamentId: t.id, userId: playerId, amount: payout, payoutId: `place:${place}` });
         const table = LIVE_TABLES.get(tableId)?.table;
-        if (table) table.finished.push({ id: playerId, nick, place, payout });
-        scheduleTournamentRoomSave(TOURNAMENT_ROOMS.get(t.id));
         const u = db.prepare('SELECT * FROM users WHERE id = ?').get(playerId);
         if (u && !provisional && !t.chip_economy && ticket) awardSatelliteTicket(u.id, t.id, `Satellite ticket: ${t.ticket || t.name}`);
         else if (u && !provisional && !t.chip_economy) recordTournamentPrize(u.id, t.id, 'tourney_payout', payout, `${t.name} — finished ${ordinal(place)}`);
+        if (table) table.finished.push({ id: playerId, nick, place, payout });
+        scheduleTournamentRoomSave(TOURNAMENT_ROOMS.get(t.id));
         if (!provisional && payout > 0 && table) table.emit({ type: 'tourney_payout', id: playerId, nick, place, payout });
       },
       persistWinner: ({ playerId, nick, prize, tableId }) => {

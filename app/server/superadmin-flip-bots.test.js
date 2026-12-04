@@ -35,7 +35,8 @@ for(const inject of [false,true]) test(inject?'Flip Go retries a failed hand ins
     if(inject)srv.child.stderr.on('data',chunk=>{
       for(const name of ['hand_fault','runner_fault'])if(!seen.has(name)&&String(chunk).includes(name)){
         seen.add(name);
-        db.exec('DROP TRIGGER '+name);
+        const repair=new DatabaseSync(srv.dataDir+'/ggpoker.db');
+        try { repair.exec('PRAGMA busy_timeout=5000'); repair.exec('DROP TRIGGER '+name); } finally { repair.close(); }
       }
     });
     for(let i=0;i<1400;i++){
@@ -43,6 +44,8 @@ for(const inject of [false,true]) test(inject?'Flip Go retries a failed hand ins
       await sleep(50);
     }
     if(inject)assert.deepEqual([...seen],['hand_fault','runner_fault']);
+    const history=db.prepare('SELECT hand_no FROM hands WHERE tournament_id=? AND table_id=? ORDER BY id').all(id,'tourney-'+id);
+    assert.deepEqual(history.map(h=>h.hand_no),history.map((_,i)=>i+1),'every Go hand persisted once in sequence');
     const last=db.prepare('select players,result from hands where tournament_id=? and table_id=? order by id desc limit 1').get(id,'tourney-'+id);
     assert.ok(last,'scheduler bots reach Go');
     assert.ok(JSON.parse(last.players).some(p=>p.inHand&&p.isBot),'a real funded bot plays Go');
