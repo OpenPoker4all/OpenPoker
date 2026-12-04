@@ -1906,6 +1906,7 @@ export class PokerTable {
   }
 
   saveHand(summary) {
+    if (this.pendingHandSave) summary = this.pendingHandSave;
     const players = this.seats.filter((s) => s.player).map((s) => ({
       id: s.player.id, nick: s.player.nick, stack: s.player.stack,
       cards: s.player.cards.map(cardStr), folded: s.player.folded, inHand: s.player.inHand,
@@ -1923,7 +1924,7 @@ export class PokerTable {
     }
     const hero = this.humans()[0];
     if (this.hooks.onHandSave) {
-      this.hooks.onHandSave({
+      const saved = this.hooks.onHandSave({
         tournamentId: this.cfg.tournamentId ?? null,
         handId: this.handId, handNo: this.handNo, tableId: this.cfg.id, tableName: this.cfg.name, game: this.cfg.game,
         players, board: this.board.map(cardStr), pot: summary.pot, result: summary,
@@ -1936,7 +1937,10 @@ export class PokerTable {
             startingChips: this.spinStartingChips, multiplier: this.spinMultiplier,
             prizePool: this.spinPrize, prizes: this.spinPayouts } } : {}) },
       });
+      if (saved === false) { this.pendingHandSave = summary; return false; }
+      this.pendingHandSave = null;
     }
+    return true;
   }
 
   /* ------------------------------ tick / bots ------------------------------ */
@@ -2017,6 +2021,7 @@ export class PokerTable {
     }
     if (this.street === 'ended' || this.street === 'idle') {
       if (this.nextHandAt && now >= this.nextHandAt) {
+        if (this.pendingHandSave && this.saveHand(this.pendingHandSave) === false) return;
         if (this.canClearBusts && this.occupiedSeats().some(s => s.player.stack <= 0) && !this.canClearBusts()) return;
         // Give a fresh bust a reload window before the next deal.
         if (this.openRebuyWindow(now)) return;
