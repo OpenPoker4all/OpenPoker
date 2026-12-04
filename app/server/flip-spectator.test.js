@@ -17,6 +17,11 @@ test('Flip spectators select only event tables and never receive predealt boards
  db.prepare('UPDATE flip_sessions SET hand_metadata=?').run(JSON.stringify({button:7}));
  assert.deepEqual(flipSpectator(db,'e').table.showdown.posting,{button:0});
  assert.equal(flipSpectator(db,'e').table.posting,undefined);
+ db.exec("UPDATE flip_sessions SET state='finalized'; UPDATE flip_players SET state='qualified'");
+ assert.equal(flipSpectator(db,'e').table?.state,'showdown');
+ assert.deepEqual(flipLobbyTables(db,'e').map(t=>t.flipSession),['s']);
+ db.prepare('UPDATE flip_sessions SET discard_opens_at=?').run(new Date(Date.now()-1000).toISOString());
+ assert.equal(flipSpectator(db,'e').table,null);assert.deepEqual(flipLobbyTables(db,'e'),[]);
  db.exec("UPDATE flip_sessions SET state='finalized',discard_opens_at=NULL; UPDATE flip_players SET state='qualified'");
  assert.deepEqual(flipLobbyTables(db,'e'),[]);
  assert.equal(flipSpectator(db,'e').table,null);
