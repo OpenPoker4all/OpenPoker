@@ -1689,6 +1689,7 @@ function tournamentTableConfig(t, tournament, index, seats) {
     speed: 'Normal',
     tournamentId: t.id,
     flipGoHistory: isFlipGo(t),
+    ruleset: t.ruleset,
     chip_economy: t.chip_economy || 0, owner_id: t.owner_id || null, private: t.private || 0,
     flightIndex: index,
     flightCount: 1,
@@ -2875,8 +2876,24 @@ const server = http.createServer(async (req, res) => {
         lobby.lateReg={minutes:(endsAt-Date.parse(t.start_at))/60000,endsAt,closesAtLevel:null,
           full:!open.length && flights.some(f=>f.phase==='registering'),open:open.length>0};
       }
-      if(t.status==='completed' && isFlipGo(t) && !t.chip_economy){
-        lobby.players=flipFinishedLobby(db,id,uid=>!!flipRotation?.isBot(uid));
+      if(t.status==='completed' && !t.chip_economy && (isFlipGo(t) || t.ruleset==='play_holdem_pko')){
+        if(isFlipGo(t)) lobby.players=flipFinishedLobby(db,id,uid=>!!flipRotation?.isBot(uid));
+        else {
+          const rows=db.prepare(`SELECT x.user_id AS id,u.nick,u.country,x.kind,x.memo,x.reference,x.amount AS payout,
+              (SELECT COALESCE(SUM(b.amount),0) FROM transactions b WHERE b.tournament_id=x.tournament_id
+               AND b.user_id=x.user_id AND b.currency='PLAY' AND b.kind='bounty') AS bounty
+            FROM transactions x JOIN users u ON u.id=x.user_id WHERE x.tournament_id=? AND x.currency='PLAY'
+            AND x.kind IN ('tourney_win','tourney_payout')`).all(id);
+          const dealPrefix='deal:'+id+':';
+          const isDeal=r=>r.kind==='tourney_payout' && r.reference?.startsWith(dealPrefix);
+          const dealPaid=new Map();
+          for(const r of rows.filter(isDeal)) dealPaid.set(r.id,(dealPaid.get(r.id)??0)+r.payout);
+          const ranked=rows.filter(r=>!isDeal(r)).map(r=>({id:r.id,nick:r.nick,country:r.country,payout:r.payout+(dealPaid.get(r.id)??0),bounty:r.bounty,
+            rank:r.kind==='tourney_win'?1:Number(/finished (\d+)(?:st|nd|rd|th)$/.exec(r.memo)?.[1]),
+            finished:true,stack:0,isBot:!!flipRotation?.isBot(r.id)})).sort((a,b)=>a.rank-b.rank);
+          if(ranked.length===t.entrants && new Set(ranked.map(p=>p.id)).size===ranked.length &&
+             ranked.every((p,i)=>p.rank===i+1)) lobby.players=ranked;
+        }
         lobby.settledAwards=lobby.players.filter(p=>p.payout>0).map(p=>({id:p.id,nick:p.nick,place:p.rank,amount:p.payout}));
         payouts=lobby.settledAwards.filter(p=>p.place!=null).map(({place,amount})=>({place,amount}));
         lobby.placesPaid=lobby.settledAwards.length;
@@ -2895,7 +2912,7 @@ const server = http.createServer(async (req, res) => {
         ...(t.status==='running' && isFlipGo(t) && !room ? {tables:flipLobbyTables(db,id) ?? lobby.tables} : {}),
         addonBreak: addonBreak(room?.tournament),
         players: lobby.players.slice(0, LOBBY_PLAYER_LIMIT).map(p => ({...p, entryCount: counts.get(p.id) || 1,
-          ...(t.mode === 'BOUNTY' ? {bounty:p.isBot ? 0 : room ? bounties.head(t,p.id) : bountyPart(t)} : {})})),
+          ...(t.mode === 'BOUNTY' ? {bounty:p.finished && t.ruleset==='play_holdem_pko' ? p.bounty : p.isBot ? 0 : room ? bounties.head(t,p.id) : bountyPart(t)} : {})})),
         ...(t.mode === 'MYSTERY' ? mysteryLobby(t,room,payouts.length) : {}),
       });
     }

@@ -135,7 +135,7 @@ function ActionButton({ t, d, meId, registered, busy, onRegister, onUnregister, 
     <div className="tl-actions">
       {t.status === 'running' && <button type="button" className="tl-btn ghost" disabled={busy} onClick={() => onWatch()}>{meId ? 'Watch' : 'Sign in to watch'}</button>}
       <button type="button" className="tl-btn reg" disabled={busy || !open || full} onClick={onRegister}>
-        {full ? 'Full' : !open ? 'Reg. Closed' : `Register · ${t.buyin + t.fee ? (t.chip_economy ? cashChips(t.buyin + t.fee) : money(t.buyin + t.fee)) : 'Free'}`}
+        {full ? 'Full' : !open ? 'Reg. Closed' : `Register · ${t.buyin + t.fee ? (t.chip_economy ? cashChips(t.buyin + t.fee) : eventPlayMoney(t,t.buyin + t.fee)) : 'Free'}`}
       </button>
     </div>
   );

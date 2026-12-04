@@ -2130,7 +2130,7 @@ export class PokerTable {
         const shares = this.tournament.settleBounty(busted.id, winners,
           (this.mystery && this.tournament.mysteryPhase?.(busted.id)) || {});
         for (const share of shares || []) this.emit({ type:'bounty', seat, ...share, bustedNick:busted.nick,
-          mystery:this.mystery, chipEconomy:!!this.cfg.chip_economy });
+          mystery:this.mystery, chipEconomy:!!this.cfg.chip_economy, ...(this.cfg.ruleset==='play_holdem_pko' ? {playChips:true} : {}) });
         return;
       }
       // Only honor fixed/tier payouts for already-started organizer escrow contracts.
