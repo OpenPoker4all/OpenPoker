@@ -1,7 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { eventPlayMoney, playName } from '../../lib/tournamentMoney';
 import { cashChips } from '../../lib/organizer-chips-api';
-import { eventClock, prizeShown } from '../../lib/mobileLobby';
+import { eventClock, mobileEventOrder, prizeShown } from '../../lib/mobileLobby';
 import { tournamentFilterCount, TOURNAMENT_SEARCH_MAX, type TournamentFilters } from '../../lib/tournamentFilters';
 import { TournamentCategoryRail } from '../TournamentFilterBar';
 import { MobileFilterSheet } from './MobileFilterSheet';
@@ -104,6 +104,7 @@ function EventRow({ t, now, onOpen }: { t: any; now: number; onOpen: (card: HTML
 /** Phone Events tab: hero, format tiles, search + filter toggles, category rail and countdown rows. */
 export function MobileEvents({ list, featured, heroArt, filters, onFilters, onReset, onOpen, emptyText }: Props) {
   const now = useNow();
+  const orderedEvents = useMemo(() => mobileEventOrder(list), [list]);
   const [searchOpen, setSearchOpen] = useState(filters.search !== '');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const activeFilters = tournamentFilterCount(filters);
@@ -202,7 +203,7 @@ export function MobileEvents({ list, featured, heroArt, filters, onFilters, onRe
       <TournamentCategoryRail active={filters.category} only={PHONE_CHIPS} onChange={(category) => onFilters({ category })} />
 
       <div className="me-list">
-        {list.map((t) => <EventRow key={t.id} t={t} now={now} onOpen={(card) => { setRevealOrigin(card); onOpen(t); }} />)}
+        {orderedEvents.map((t) => <EventRow key={t.id} t={t} now={now} onOpen={(card) => { setRevealOrigin(card); onOpen(t); }} />)}
         {!list.length && <p className="me-empty">{emptyText}</p>}
       </div>
     </div>
