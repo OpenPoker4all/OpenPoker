@@ -1,13 +1,13 @@
 // Times use epoch half-hours: one event on :00 and one on :30 across DST.
 // Only Play Money events are permitted. Registration is public before launch;
-// fixed-field modes close at the deal. Target satellites also accept late seats.
+// fixed-field modes close at the deal. Target satellites and PKOs accept late seats.
 const HALF=30*60_000;
 export const rotationFormats=[
  {key:'flip',name:'Flip & Go',ruleset:'play_flip_go',mode:'STANDARD',field:12,capacity:18,stack:1000,late:0},
  {key:'battle',name:'Mystery Battle Royale',ruleset:'play_mystery_battle',mode:'MYSTERY',field:18,capacity:18,stack:1000,late:0},
  {key:'target',name:'Target Stack Satellite',ruleset:'play_target_satellite',mode:'SATELLITE',field:6,capacity:60,stack:1000,late:10}
 ];
-const pkoFormat={key:'pko',name:'Progressive Knockout',ruleset:'play_holdem_pko',mode:'BOUNTY',field:3,capacity:9,stack:1000,late:0};
+export const pkoFormat={key:'pko',name:'Progressive Knockout',ruleset:'play_holdem_pko',mode:'BOUNTY',field:3,capacity:9,stack:1000,late:10};
 const formatByKey=new Map([...rotationFormats,pkoFormat].map(format=>[format.key,format]));
 // These six native flights occupy different five-minute offsets when half-hour events overlap.
 export function scheduledFlipFlight(rows){
