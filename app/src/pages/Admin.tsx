@@ -634,6 +634,7 @@ export function Admin() {
               <div className="between" style={{ marginBottom: 10 }}>
                 <h2 className="admin-title" style={{ margin: 0 }}>Tournaments</h2>
                 {paidFlipEnabled && <button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'tourney', preset: 'play_flip_go' }); setLocal({ preset: 'play_flip_go', buyin: 100, fee: 0, gtd: 0, max_players: 18, name: 'Flip & Go · Play Money', start_at: new Date(Date.now()+3600000-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16) }); }}>+ Play Money Flip &amp; Go</button>}
+                {paidFlipEnabled && <button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'tourney', preset: 'play_holdem_pko' }); setLocal({ preset: 'play_holdem_pko', fill_with_bots: true, name: 'Progressive Knockout · Play Money', start_at: new Date(Date.now()+3600000-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16) }); }}>+ Play Money PKO</button>}
                 <button className="btn btn-red btn-sm" onClick={() => { setEditing({ kind: 'tourney' }); setLocal({ name: 'New Tournament', game: 'holdem', buyin: 1000, fee: 100, gtd: 10000, starting_stack: 10000, blind_speed: 8, late_reg: 90, mode: 'STANDARD', bounty: 0, ticket: '', entrants: 0, status: 'registering', format: 'NLH', start_at: new Date(Date.now() + 3600000).toISOString().slice(0, 16) }); }}>+ New tournament</button>
               </div>
               <div className="admin-card" style={{ padding: 0 }}>
@@ -965,12 +966,13 @@ export function Admin() {
               {editing.kind === 'tourney' && (
                 <div className="admin-form">
                   <Field label="Name"><input className="admin-input" value={local.name ?? ''} onChange={(e) => setLocal({ ...local, name: e.target.value })} /></Field>
-                  {(local.preset==='play_flip_go'?['buyin','fee','gtd','max_players']:['buyin', 'fee', 'gtd', 'entrants', 'starting_stack', 'blind_speed', 'late_reg', 'bounty']).map((f) => (
+                  {(local.preset==='play_flip_go'?['buyin','fee','gtd','max_players']:local.preset==='play_holdem_pko'?[]:['buyin', 'fee', 'gtd', 'entrants', 'starting_stack', 'blind_speed', 'late_reg', 'bounty']).map((f) => (
                     <Field key={f} label={f.replace(/_/g, ' ')}><input className="admin-input" type="number" value={local[f] ?? 0} onChange={(e) => setLocal({ ...local, [f]: Number(e.target.value) })} /></Field>
                   ))}
                   <Field label="Start (local time)"><input className="admin-input" type="datetime-local" value={local.start_at ?? ''} onChange={(e) => setLocal({ ...local, start_at: e.target.value })} /></Field>
                   {local.preset==='play_flip_go'&&<label><input type="checkbox" checked={local.fill_with_bots===true} onChange={e=>setLocal({...local,fill_with_bots:e.target.checked})}/> Fill to 12 entrants with Play Money bots at start (100 PLAY, no fee)</label>}
-                  {local.preset==='play_flip_go'?<FlipGoPrizeTablesEditor value={local.go_prize_tables} onChange={go_prize_tables=>setLocal({...local,go_prize_tables})}/>:<>
+                  {local.preset==='play_holdem_pko' && <p>100 PLAY entry: 50 to prizes and 50 to bounties. Players start with 1,000 chips. Bots fill vacant seats at start until three players are registered.</p>}
+                  {local.preset==='play_flip_go'?<FlipGoPrizeTablesEditor value={local.go_prize_tables} onChange={go_prize_tables=>setLocal({...local,go_prize_tables})}/>:local.preset==='play_holdem_pko'?null:<>
 <Field label="Status"><select className="admin-select" value={local.status} onChange={(e) => setLocal({ ...local, status: e.target.value })}><option>registering</option><option>running</option><option>completed</option></select></Field>
                   <Field label="Format"><select className="admin-select" value={local.format} onChange={(e) => setLocal({ ...local, format: e.target.value })}><option>NLH</option><option>PLO</option><option>Short Deck</option></select></Field>
                   <Field label="Game"><select className="admin-select" value={local.game || 'holdem'} onChange={(e) => setLocal({ ...local, game: e.target.value })}><option value="holdem">Hold'em</option><option value="omaha">PLO</option><option value="shortdeck">Short Deck</option></select></Field>

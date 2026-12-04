@@ -798,14 +798,20 @@ export function settleWager(userId, kind, stake, payout, memo, opts = {}) {
   return addTransactionEx(userId, kind, payout - stake, memo, 'USD', { ...opts, requiredFunds: stake }).balance;
 }
 
-export function registerTournamentEntry(userId, t, entryId, afterEntry) {
+export function registerTournamentEntry(userId, t, entryId, afterEntry, sponsorBot=false) {
   const total = t.buyin + t.fee;
   if (!Number.isSafeInteger(total) || total < 0) throw new Error('Invalid tournament entry price');
+  const playPko=t.ruleset==='play_holdem_pko' && !!t.play_money;
   walletWrite(() => {
+    if(sponsorBot){
+      if(!playPko || !db.prepare('SELECT 1 FROM play_rotation_bots WHERE user_id=?').get(userId))throw Error('Invalid PKO bot');
+      const available=Math.floor(db.prepare('SELECT balance FROM users WHERE id=?').get(userId).balance/100);
+      if(available<total)recordWalletEntry(userId,'bot_entry_grant',total-available,t.name,'PLAY',{tournamentId:t.id,reference:'bot-grant:'+t.id});
+    }
     db.prepare('INSERT INTO tourney_regs(tournament_id,user_id,entry_id) VALUES(?,?,?)').run(t.id,userId,entryId);
     // Awards may arrive after seat cleanup has removed the registration.
     db.prepare('INSERT INTO tourney_award_entries(tournament_id,user_id,entry_id) VALUES(?,?,?) ON CONFLICT(tournament_id,user_id) DO UPDATE SET entry_count=CASE WHEN entry_id IS NULL THEN 1 ELSE entry_count+1 END, entry_id=excluded.entry_id').run(t.id,userId,entryId);
-    recordWalletEntry(userId, 'tourney_buyin', -total, `Registration ${t.name}`, 'USD', {
+    recordWalletEntry(userId, 'tourney_buyin', -total, `Registration ${t.name}`, playPko?'PLAY':'USD', {
       sessionId: entryId, tournamentId: t.id, reference: 'entry:' + entryId, requiredFunds: total,
     });
     db.prepare('UPDATE tournaments SET entrants=entrants+1 WHERE id=?').run(t.id);
@@ -831,13 +837,13 @@ export function buyTournamentReload(userId, t, kind, key, offer, apply) {
 
 export function refundTournamentEntry(userId, t, opts = {}) {
   walletWrite(() => {
-    const receipt = db.prepare(`SELECT x.amount,r.entry_id FROM tourney_regs r JOIN transactions x
+    const receipt = db.prepare(`SELECT x.amount,x.currency,r.entry_id FROM tourney_regs r JOIN transactions x
       ON x.user_id=r.user_id AND x.tournament_id=r.tournament_id AND x.reference='entry:' || r.entry_id
-      WHERE r.tournament_id=? AND r.user_id=? AND x.kind='tourney_buyin' AND x.currency='USD' AND x.amount<=0`).get(t.id,userId);
+      WHERE r.tournament_id=? AND r.user_id=? AND x.kind='tourney_buyin' AND x.currency=? AND x.amount<=0`).get(t.id,userId,t.ruleset==='play_holdem_pko'?'PLAY':'USD');
     if (!receipt) throw Object.assign(new Error('Entry receipt unavailable; contact support for reconciliation.'), { status: 409 });
     // The bounty part leaves the bounty reserve in the same transaction, or not at all.
     opts.bounty?.(userId);
-    recordWalletEntry(userId, 'tourney_refund', -receipt.amount, `Unregistration ${t.name}`, 'USD', {
+    recordWalletEntry(userId, 'tourney_refund', -receipt.amount, `Unregistration ${t.name}`, receipt.currency, {
       sessionId: receipt.entry_id, tournamentId: t.id, reference: 'withdraw:' + receipt.entry_id,
     });
     db.prepare('UPDATE tourney_award_entries SET entry_id=NULL WHERE tournament_id=? AND user_id=? AND entry_id=?').run(t.id,userId,receipt.entry_id);
@@ -1005,6 +1011,8 @@ export function recordTournamentPrize(userId, tournamentId, kind, amount, memo, 
       }
     }
     const receipt=sessionId && db.prepare("SELECT currency FROM transactions WHERE user_id=? AND reference=? AND kind='tourney_buyin'").get(userId,'entry:'+sessionId);
+    if (tournamentId && !receipt && db.prepare('SELECT ruleset FROM tournaments WHERE id=?').get(tournamentId)?.ruleset==='play_holdem_pko')
+      throw Error('Missing PKO entry receipt; reconcile before paying.');
     recordWalletEntry(userId, kind, amount, memo, receipt?.currency || 'USD', { tournamentId, sessionId, reference });
     return true;
   });

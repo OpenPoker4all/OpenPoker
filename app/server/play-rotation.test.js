@@ -10,6 +10,15 @@ test('waiting multi Flip with no active room or session does not count as playab
  assert.equal(rotationGameplayActive({ruleset:'play_mystery_battle',roomAlive:true,sessionStates:[]}),true);
  assert.equal(rotationGameplayActive({ruleset:'play_mystery_battle',roomAlive:false,sessionStates:[]}),false);
 });
+test('explicit PKO rotation creates a three-player 100/50 Play Money slot',()=>{
+ const db=new DatabaseSync(':memory:');
+ db.exec("CREATE TABLE users(id INTEGER PRIMARY KEY);CREATE TABLE tourney_regs(tournament_id TEXT,user_id INTEGER,PRIMARY KEY(tournament_id,user_id));CREATE TABLE tournaments(id TEXT PRIMARY KEY,name,game,format,mode,ruleset,ticket,start_at,late_reg,max_players,starting_stack,blind_speed,buyin,fee,gtd,play_money,enabled,status DEFAULT 'registering',bounty INTEGER DEFAULT 0)");
+ const now=Date.UTC(2026,11,2,12), rotation=createPlayRotation(db,{releasedFormats:['pko'],createBot:()=>1,registerBot:()=>{}});
+ rotation.publish(now);
+ const row=db.prepare("SELECT t.*,s.format FROM tournaments t JOIN play_rotation_slots s ON s.id=t.id WHERE s.format='pko'").get();
+ assert.deepEqual({format:row.format,ruleset:row.ruleset,mode:row.mode,field:row.max_players,stack:row.starting_stack,buyin:row.buyin,bounty:row.bounty},{format:'pko',ruleset:'play_holdem_pko',mode:'BOUNTY',field:9,stack:1000,buyin:100,bounty:50});
+ db.close();
+});
 test('released format configuration fills one format or alternates two formats across UTC days',()=>{
  const noon=Date.UTC(2026,10,30,12);
  const one=rotationRows(noon,{releasedFormats:['battle']});

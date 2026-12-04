@@ -7,7 +7,8 @@ export const rotationFormats=[
  {key:'battle',name:'Mystery Battle Royale',ruleset:'play_mystery_battle',mode:'MYSTERY',field:18,capacity:18,stack:1000,late:0},
  {key:'target',name:'Target Stack Satellite',ruleset:'play_target_satellite',mode:'SATELLITE',field:6,capacity:60,stack:1000,late:10}
 ];
-const formatByKey=new Map(rotationFormats.map(format=>[format.key,format]));
+const pkoFormat={key:'pko',name:'Progressive Knockout',ruleset:'play_holdem_pko',mode:'BOUNTY',field:3,capacity:9,stack:1000,late:0};
+const formatByKey=new Map([...rotationFormats,pkoFormat].map(format=>[format.key,format]));
 // These six native flights occupy different five-minute offsets when half-hour events overlap.
 export function scheduledFlipFlight(rows){
  const seats=f=>rows.find(r=>r.flight===f)?.n||0;
@@ -47,12 +48,14 @@ export function createPlayRotation(db,{createBot,registerBot,releasedFormats=rot
  const put=db.prepare("INSERT INTO tournaments(id,name,game,format,mode,ruleset,ticket,start_at,late_reg,max_players,starting_stack,blind_speed,buyin,fee,gtd,play_money,enabled) VALUES(?,?,'holdem','NLH',?,?,?,?,?,?,?,1,?,?,0,1,1)");
  function insert(f,name=f.name+' · Play Money'){
    db.prepare('INSERT INTO play_rotation_slots VALUES(?,?,?)').run(f.id,f.start_at,f.key);
-   put.run(f.id,name,f.mode,f.ruleset,f.key==='target'?'target_stack:1800':'',f.start_at,f.late,f.capacity,f.stack,f.key==='battle'?92:100,f.key==='battle'?8:0);
+   put.run(f.id,name,f.mode,f.ruleset,f.key==='target'?'target_stack:1800':'',f.start_at,f.late,f.capacity,f.stack,f.key==='battle'?92:f.key==='pko'?100:100,f.key==='battle'?8:0);
+   if(f.key==='pko') db.prepare("UPDATE tournaments SET bounty=50 WHERE id=?").run(f.id);
  }
- function rewrite(id,f){
+ function rewrite(id,f,previousFormat){
    db.prepare('UPDATE play_rotation_slots SET start_at=?,format=? WHERE id=?').run(f.start_at,f.key,id);
    db.prepare("UPDATE tournaments SET name=?,mode=?,ruleset=?,ticket=?,start_at=?,late_reg=?,max_players=?,starting_stack=?,buyin=?,fee=? WHERE id=?")
-     .run(f.name+' · Play Money',f.mode,f.ruleset,f.key==='target'?'target_stack:1800':'',f.start_at,f.late,f.capacity,f.stack,f.key==='battle'?92:100,f.key==='battle'?8:0,id);
+     .run(f.name+' · Play Money',f.mode,f.ruleset,f.key==='target'?'target_stack:1800':'',f.start_at,f.late,f.capacity,f.stack,f.key==='battle'?92:f.key==='pko'?100:100,f.key==='battle'?8:0,id);
+   if(f.key==='pko') db.prepare("UPDATE tournaments SET bounty=50 WHERE id=?").run(id); else if(previousFormat==='pko') db.prepare("UPDATE tournaments SET bounty=0 WHERE id=?").run(id);
  }
  function publish(now){
    const desired=rotationRows(now,{releasedFormats:released.map(format=>format.key)});
@@ -68,7 +71,7 @@ export function createPlayRotation(db,{createBot,registerBot,releasedFormats=rot
      for(const f of desired){
        const old=db.prepare('SELECT s.format,s.start_at,t.status,t.enabled FROM play_rotation_slots s JOIN tournaments t ON t.id=s.id WHERE s.id=?').get(f.id);
        if(!old){insert(f);continue;}
-       if(old.format!==f.key&&old.status==='registering'&&old.enabled===1&&Date.parse(old.start_at)>now)rewrite(f.id,f);
+       if(old.format!==f.key&&old.status==='registering'&&old.enabled===1&&Date.parse(old.start_at)>now)rewrite(f.id,f,old.format);
      }
      db.exec('COMMIT');
    }catch(e){db.exec('ROLLBACK');throw e;}
