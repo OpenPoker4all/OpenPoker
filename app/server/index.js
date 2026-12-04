@@ -1,5 +1,5 @@
 import {flipSpectator,flipLobbyTables} from './flip-spectator.js';
-import {createPlayRotation,scheduledFlipFlight} from './play-rotation.js';
+import {createPlayRotation,pkoFormat,scheduledFlipFlight} from './play-rotation.js';
 import {flipGoPrizes} from './flip-go-prizes.js';
 import {createGoPrizeTables} from './flip-go-prize-tables.js';
 import {withPaidFlipPools,paidFlipPrizePool,flipFlights,registerFlipPlayStacks,registerFlipPlayFlights,refundFlipPlayEntries} from './flip-play-money.js';
@@ -4318,7 +4318,7 @@ const server = http.createServer(async (req, res) => {
         db.exec('BEGIN IMMEDIATE');
         try {
           db.prepare(`INSERT INTO tournaments (id,name,game,buyin,fee,gtd,start_at,status,max_players,entrants,starting_stack,blind_speed,late_reg,format,mode,bounty,ticket,enabled,ruleset,play_money)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,'play_holdem_pko',1)`).run(id, String(b.name || 'Hold’em PKO · Play Money').slice(0, 60), 'holdem', 100, 0, 0, new Date(start).toISOString(), 'registering', 9, 0, 1000, 1, 0, 'NLH', 'BOUNTY', 50, '');
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,'play_holdem_pko',1)`).run(id, String(b.name || 'Hold’em PKO · Play Money').slice(0, 60), 'holdem', 100, 0, 0, new Date(start).toISOString(), 'registering', 9, 0, 1000, 1, pkoFormat.late, 'NLH', 'BOUNTY', 50, '');
           db.prepare('INSERT INTO play_rotation_slots(id,start_at,format) VALUES(?,?,?)').run(id, new Date(start).toISOString(), 'pko');
           db.prepare('INSERT INTO audit_log(actor,action,detail) VALUES (?,?,?)').run(a.login, 'save_play_holdem_pko', id);
           db.exec('COMMIT');

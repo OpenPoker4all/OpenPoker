@@ -6,7 +6,7 @@ import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { startServer, sleep } from './test-helpers.js';
 
-test('SuperAdmin regular Holdem PKO: one funded human and two scheduled bots reach settlement', { timeout: 130000 }, async () => {
+for (const late of [false,true]) test('SuperAdmin PKO: funded player reaches settlement after '+(late?'late entry':'pre-registration'), { timeout: 130000 }, async () => {
   const srv = await startServer({ env: { DANGG_PLAY_ROTATION: '1', GGPOKER_FLIP_LIVE_ENABLED:'1', DANGG_PLAY_ROTATION_FORMATS: 'pko', GGPOKER_TOURNEY_SCHEDULER_MS: '50', NODE_OPTIONS: '--require=' + new URL('./fixtures/flip-integration-clock.cjs', import.meta.url).pathname } });
   const db = new DatabaseSync(join(srv.dataDir, 'ggpoker.db'));
   try {
@@ -18,14 +18,23 @@ test('SuperAdmin regular Holdem PKO: one funded human and two scheduled bots rea
     const id = 'play-rotation-pko-live-audit';
     const made = await srv.post('/api/admin/tournaments', { token: admin, body: { id, preset: 'play_holdem_pko', fill_with_bots: true, start_at: new Date(Date.now() + 3600000).toISOString() } });
     assert.equal(made.status, 200, JSON.stringify(made.data));
-    const registered = await srv.post(`/api/tournaments/${id}/register`, { token: human });
-    assert.equal(registered.status, 200, JSON.stringify(registered.data));
+    const register=()=>srv.post('/api/tournaments/'+id+'/register',{token:human});
+    if (!late) assert.equal((await register()).status,200);
     const due = new Date(Date.now() - 60000).toISOString();
     db.prepare('UPDATE tournaments SET start_at=? WHERE id=?').run(due, id);
     db.prepare('UPDATE play_rotation_slots SET start_at=? WHERE id=?').run(due, id);
     const status = () => db.prepare('SELECT status FROM tournaments WHERE id=?').get(id)?.status;
     let sock;
     for (let i = 0; i < 200 && status() !== 'running'; i++) await sleep(50);
+    if (late) {
+      db.prepare('UPDATE users SET balance=0 WHERE id=?').run(humanUser.id);
+      assert.match((await register()).data.error,/balance/i);
+      db.prepare('UPDATE users SET balance=10000 WHERE id=?').run(humanUser.id);
+      assert.equal((await register()).status,200);
+      assert.equal((await register()).status,400);
+      assert.equal(db.prepare('SELECT head FROM bounty_heads WHERE event=? AND user=?').get(id,humanUser.id).head,50);
+    }
+    const field=late?4:3, pool=field*50;
     const play = await srv.post(`/api/tournaments/${id}/play`, { token: human });
     assert.equal(play.status, 200, JSON.stringify({ response: play.data, status: status(), regs: db.prepare('SELECT * FROM tourney_regs WHERE tournament_id=?').all(id), tx: db.prepare('SELECT kind,amount,user_id FROM transactions WHERE tournament_id=?').all(id) }));
     sock = srv.socket(human);
@@ -56,21 +65,23 @@ test('SuperAdmin regular Holdem PKO: one funded human and two scheduled bots rea
     const prizes = tx.filter(row => ['tourney_win', 'tourney_payout'].includes(row.kind));
     assert.ok(acted.size>0,'normal account submitted actions over its socket');
     assert.ok(hands.length > 0, 'saved hands exist');
-    assert.equal(bots.length, 2);
-    assert.equal(tx.filter(row => row.kind === 'tourney_buyin' && bots.includes(row.user_id)).length, 2);
-    assert.equal(bounties.reduce((n, row) => n + row.amount, 0), 150);
-    assert.equal(prizes.reduce((n, row) => n + row.amount, 0), 150);
+    assert.equal(bots.length, field-1);
+    assert.equal(tx.filter(row => row.kind === 'tourney_buyin' && bots.includes(row.user_id)).length, field-1);
+    assert.equal(bounties.reduce((n, row) => n + row.amount, 0), pool);
+    assert.equal(prizes.reduce((n, row) => n + row.amount, 0), pool);
     const entrants=tx.filter(x=>x.kind==='tourney_buyin');
-    assert.equal(entrants.length,3);
+    assert.equal(entrants.length,field);
     assert.ok(entrants.every(x=>x.amount===-100));
     assert.ok(tx.every(x=>x.currency==='PLAY'));
     const heads=new Map(entrants.map(x=>[x.user_id,50]));
     const kills=[], expected=[],names={};
+    let humanSeated=!late;
     for(const [i,h] of hands.entries()){
       assert.equal(h.hand_no,i+1);
       const players=JSON.parse(h.players), result=JSON.parse(h.result);
       players.forEach(p=>{names[p.id]=p.nick});
-      assert.equal(players.reduce((n,p)=>n+p.stack,0),3000);
+      humanSeated ||= players.some(p=>p.id===humanUser.id);
+      assert.equal(players.reduce((n,p)=>n+p.stack,0),(humanSeated?field:3)*1000);
       const pots=buildPots(players.map(p=>({key:p.id,amount:p.totalBet,folded:p.folded}))).pots;
       for(const p of players.filter(p=>p.inHand&&p.stack===0&&heads.has(p.id))){
         const ix=pots.findLastIndex(pot=>pot.eligible.includes(p.id));
@@ -94,30 +105,34 @@ test('SuperAdmin regular Holdem PKO: one funded human and two scheduled bots rea
     }
     assert.equal(heads.size,1);
     const [[champion,head]]=heads;
-    assert.equal(JSON.parse(hands.at(-1).players).find(p=>p.id===champion).stack,3000);
+    assert.equal(JSON.parse(hands.at(-1).players).find(p=>p.id===champion).stack,field*1000);
     expected.push(['champion',champion,head]);
     const actual=bounties.map(x=>[x.reference.split(':').at(-2),x.user_id,x.amount]);
     assert.deepEqual(actual.sort(),expected.sort());
-    assert.deepEqual(prizes.filter(x=>x.amount>0).map(x=>[x.user_id,x.amount]),[[champion,150]]);
+    const runnerId=entrants.find(e=>e.user_id!==champion && names[e.user_id]===kills.at(-1).victim)?.user_id;
+    const expectedPrizes=late?[[champion,134],[runnerId,66]]:[[champion,150]];
+    assert.deepEqual(prizes.filter(x=>x.amount>0).map(x=>[x.user_id,x.amount]).sort(),expectedPrizes.sort());
     assert.ok(hands.some(h=>JSON.parse(h.actions).some(a=>a.nick===humanUser.nick && ['call','check'].includes(a.action))));
     const detail=(await srv.get('/api/tournaments/'+id,{token:human})).data;
-    assert.deepEqual(detail.players.map(p=>p.rank),[1,2,3]);
+    assert.deepEqual(detail.players.map(p=>p.rank),Array.from({length:field},(_,i)=>i+1));
     assert.equal(detail.players[0].id,champion);
     for(const p of detail.players){
       assert.equal(p.payout,prizes.filter(x=>x.user_id===p.id).reduce((n,x)=>n+x.amount,0));
       assert.equal(p.bounty,bounties.filter(x=>x.user_id===p.id).reduce((n,x)=>n+x.amount,0));
     }
+    if(late?process.env.PKO_LATE_AUDIT_PATH:process.env.PKO_AUDIT_PATH)writeFileSync((late?process.env.PKO_LATE_AUDIT_PATH:process.env.PKO_AUDIT_PATH),JSON.stringify({id,names,normalPlayer:humanUser.id,bots,kills,champion,head,tx,hands},null,2));
+    if(late)return;
     // Replay the ledger shape of a two-way deal: the deal credits precede the terminal awards.
     const runner=detail.players[1].id;
-    db.prepare("UPDATE transactions SET amount=30 WHERE tournament_id=? AND kind='tourney_win'").run(id);
+    db.prepare("UPDATE transactions SET amount=? WHERE tournament_id=? AND kind='tourney_win'").run(pool-120,id);
     for(const [uid,amount] of [[champion,70],[runner,50]]){
       db.prepare("INSERT INTO transactions(user_id,tournament_id,kind,currency,amount,balance_after,memo,reference) VALUES(?,?,'tourney_payout','PLAY',?,0,'Event — ICM deal',?)")
         .run(uid,id,amount,'deal:'+id+':test:'+uid);
     }
     const dealt=(await srv.get('/api/tournaments/'+id,{token:human})).data;
     assert.deepEqual(dealt.players.map(p=>[p.id,p.rank,p.payout,p.bounty]),
-      detail.players.map((p,i)=>[p.id,i+1,[100,50,0][i],p.bounty]));
-    assert.deepEqual(dealt.settledAwards.map(p=>p.amount),[100,50]);
-    if(process.env.PKO_AUDIT_PATH)writeFileSync(process.env.PKO_AUDIT_PATH,JSON.stringify({id,names,normalPlayer:humanUser.id,bots,kills,champion,head,tx,hands},null,2));
+      detail.players.map((p,i)=>[p.id,i+1,(i===0?pool-50:i===1?50:0),p.bounty]));
+    assert.deepEqual(dealt.settledAwards.map(p=>p.amount),[pool-50,50]);
+
   } finally { db.close(); await srv.stop(); rmSync(srv.dataDir, { recursive: true, force: true }); }
 });

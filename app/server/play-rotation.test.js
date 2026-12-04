@@ -17,6 +17,7 @@ test('explicit PKO rotation creates a three-player 100/50 Play Money slot',()=>{
  rotation.publish(now);
  const row=db.prepare("SELECT t.*,s.format FROM tournaments t JOIN play_rotation_slots s ON s.id=t.id WHERE s.format='pko'").get();
  assert.deepEqual({format:row.format,ruleset:row.ruleset,mode:row.mode,field:row.max_players,stack:row.starting_stack,buyin:row.buyin,bounty:row.bounty},{format:'pko',ruleset:'play_holdem_pko',mode:'BOUNTY',field:9,stack:1000,buyin:100,bounty:50});
+ assert.equal(row.late_reg,10);
  db.close();
 });
 test('released format configuration fills one format or alternates two formats across UTC days',()=>{
