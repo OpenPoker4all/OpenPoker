@@ -1,9 +1,18 @@
+import {createPublicProfileStats} from './public-profile.js';
+import {completedTournamentResults,completedTargetStackResults} from './completed-tournament-results.js';
+import {flipHistoryPot} from './flip.js';
+import {flipFlightClosesAt,flipGoStartsAt} from './flip-flight-clock.js';
 import {flipSpectator,flipLobbyTables} from './flip-spectator.js';
-import {createPlayRotation,scheduledFlipFlight} from './play-rotation.js';
-import {flipGoPrizes} from './flip-go-prizes.js';
-import {createGoPrizeTables} from './flip-go-prize-tables.js';
-import {withPaidFlipPools,paidFlipPrizePool,flipFlights,registerFlipPlayStacks,registerFlipPlayFlights,refundFlipPlayEntries} from './flip-play-money.js';
-import {saveTableHand} from './save-table-hand.js';
+import { holdForGoBreak } from './flip-go-break.js';
+import {GoDeal} from './flip-go-deal.js';
+import {attachGoBustGroups,saveGoBustGroup} from './flip-go-bust-history.js';
+import {flipGoOpeningLevel} from './flip-go-blinds.js';
+import {createPlayRotation,rotationGameplayActive} from './play-rotation.js';
+import {isFlipGo,createFlipEvents} from './flip-events.js';
+import { isShortDeckBounty, entry as playEntry, changeEntry, entryCounts, playPool, bubbleRefund, protectedPlaces, registrationEnd } from './short-deck-bounty.js';
+import { settleTargetStack } from './target-stack.js';
+import { bindManagedSatelliteTarget } from './satellite-target-admin.js';
+import { withFlipFlightFinishes, completedGoResults, settledGoLadder } from './flip-go-results.js';
 import { deckSeatLimit } from './runItMulti.js';
 import { blackjackTotal, baccaratTotal, finishBaccarat } from './casino-scores.js';
 import http from 'node:http';
@@ -14,14 +23,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { demoAvailability } from './demo-availability.js';
 import { crashPoint, crashAt } from './crash-round.js';
-import { randomUUID, randomInt, randomBytes } from 'node:crypto';
+import { randomUUID, randomInt, randomBytes, createHash } from 'node:crypto';
 import net from 'node:net';
 import { WebSocketServer } from 'ws';
 import { startHeartbeat } from './websocket-heartbeat.js';
 import {
-  db, DATA_DIR, hashPassword, checkPassword, addTransaction, addTransactionEx, buyInsuredSpinSeat, spinEntryAmount, settleWager, buyOceanItem, buyTrophy, forgeTrophy, trophyCase, buyTournamentReload, reloadsUsed, registerTournamentEntry, refundTournamentEntry, refundTournamentEntries, refundUnderfilledTournament, forfeitTournamentEntry, recordTournamentPrize, awardSatelliteTicket, createAccountWithSession, newSession, userByToken, sessionHash,
+  db, DATA_DIR, hashPassword, checkPassword, addTransaction, addTransactionEx, buyInsuredSpinSeat, spinEntryAmount, settleWager, buyOceanItem, usesFormatPlayWallet, settleGoDeal, payBattleEnvelope, buyTrophy, forgeTrophy, trophyCase, buyTournamentReload, reloadsUsed, registerTournamentEntry, refundTournamentEntry, refundTournamentEntries, refundUnderfilledTournament, forfeitTournamentEntry, recordTournamentPrize, awardSatelliteTicket, createAccountWithSession, newSession, userByToken, sessionHash,
   publicUser, getSetting, setSetting, refundOpenSessions, getClaim, claimReward, bumpMission, setMissionDone, missionPeriodKey,
 } from './db.js';
+const PUBLIC_PROFILE_STATS=createPublicProfileStats(db);
 import { createProductEvents, isBotOnlyHand } from './product-events.js';
 import { PokerTable, botName } from './table.js';
 import { normalizeAvatar } from './avatar.js';
@@ -39,8 +49,9 @@ import {
   setPendingTopUp, settleBeforeDeal, noteTopUpApplied, topUpRequestError,
 } from './chip-moves.js';
 import { TournamentRoom, MAX_FLIGHTS } from './tournament-room.js';
-import { bountyMode, bountyPart, bountyLedger, mysteryField } from './funded-bounties.js';
-import { addonBreak, reloadOffer, reloadRules } from './tournament-reloads.js';
+import { bountyMode as genericBountyMode, bountyPart, bountyLedger, mysteryField } from './funded-bounties.js';
+import { addonBreak, addonPurchasable, commitReload, reloadOffer, reloadRules, usesGgReloadControls, usesLegacyAddonBreak } from './tournament-reloads.js';
+import { mttDealAward } from './mtt-deal.js';
 import { bubblePlace, flightTableId, ordinal, paidPlaces, payoutTable, prizePoolOf, tournamentTableIds } from './tournament.js';
 import * as waitlist from './waitlist.js';
 import { ensureWaitlistTable, loadWaitlist, saveWaitlist } from './waitlist-store.js';
@@ -74,16 +85,41 @@ import { createAdminRestoreRoute } from './admin-restore.js';
 import { createAdminSnapshotRoutes, isValidRetention, RETENTION_SETTING } from './admin-snapshots.js';
 import { createAdminTableDuplicateRoute } from './admin-table-duplicate.js';
 import { buildHealthSummary, buildPlatformReport } from './admin-platform.js';
+import { normalizeStartupGrace, startupDeadline, startupHoldConfigured, startupHoldReleased } from './startup-grace.js';
 import { advanceRoomLevel } from './tournament-controls.js';
 import { TournamentRoomOwner } from './tournament-room-owner.js';
-import { createFlipEvents, isFlipGo } from './flip-events.js';
-import {flipGoOpeningLevel} from './flip-go-blinds.js';
-import { seatQualifiedGoField } from './flip-go-seating.js';
-import { deleteRoomSnapshot, loadRoomSnapshot, saveRoomSnapshot } from './tournament-state.js';
+import { commitMysteryDraw, deleteRoomSnapshot, loadRoomSnapshot, oneStep, saveRoomSnapshot } from './tournament-state.js';
 import { breakSchedule, breakState } from './tournament-clock.js';
-import {flipRunningLobby} from './flip-running-lobby.js';
-import { flipFinishedLobby } from './flip-finished-lobby.js';
 import { baseBlinds, levelMinutes, tournamentGame, tournamentLobby } from './tournament-lobby.js';
+import {
+  ggTournamentDescriptorPatch,
+  getReentryRecord,
+  upsertReentryRecord,
+  parseStartStacks,
+  countUserLiveTournamentSeats,
+  recordPhaseQualifier,
+  loadResolvedPhaseQualifiers,
+  recordPhaseFunding,
+  phaseFundingTotal,
+  phaseRunKey,
+  claimPhaseEntries,
+  releasePhaseEntries,
+  rollIntoPoolOnce,
+  recordRunReceipt,
+  runReceiptAmount,
+} from './gg-tournament-catalog.js';
+import {
+  MAX_CONCURRENT_TOURNAMENT_TABLES,
+  fieldCanStart,
+  outstandingBounty,
+  canUnregisterEntry,
+  computeCancellationRefunds,
+  ggEarlyBirdBonusChips,
+  ggBubbleProtectedPlaces,
+  ggPayoutTable,
+  ggPrizePool,
+} from './gg-tournament-rules.js';
+import { commitCancellation, legacyDealSettlement, runningCancellationRefunds } from './tournament-cancel.js';
 import { ecosystemSnapshot } from './ecosystem-plugins.js';
 import { createMarketplaceAutomation } from './marketplace-automation.js';
 import { getSlotPlugin, listSlotPlugins, spinSlotPlugin } from './slot-plugin-sdk.js';
@@ -91,6 +127,8 @@ import { createWorldBridge } from './world-bridge.js';
 import { createClubSubscriptions } from './club-subscriptions.js';
 import { SHOWCASE_FORMATS, SHOWCASE_RULES, isShowcaseId, planShowcase, showcaseRegistrants } from './showcase-tournaments.js';
 import { canTopUpWithBots, houseEventAction, isHouseEvent, nextDailyStart } from './tournament-recurrence.js';
+import { isMysteryBattle, mysteryBattleDescriptor, tagMysteryBattleHand, mysteryBattleBountyActive, settledBattleBounty, MYSTERY_BATTLE_ENVELOPES, MYSTERY_BATTLE_RULES } from './mystery-battle-runtime.js';
+import { mysteryBattleAwards } from './mystery-battle-settlement.js';
 
 import { createAdminTransactionsRoute } from './admin-transactions.js';
 import { createAdminUsersListRoute } from './admin-users-list.js';
@@ -128,6 +166,9 @@ import { organizerSpinOutcome } from './organizer-spin-prizes.js';
 import { createOrganizerChipSpin } from './organizer-chip-spin.js';
 import { createOrganizerSpinTickets } from './organizer-spin-tickets.js';
 import { createOrganizerChipRoutes } from './organizer-chip-routes.js';
+import {flipGoPrizes,skippedFlipPrizes} from './flip-go-prizes.js';
+import {createGoPrizeTables} from './flip-go-prize-tables.js';
+import { flipEntrySummary, flipFlights, registerFlipPlayStacks, registerFlipPlayFlights, refundFlipPlayEntries } from './flip-play-money.js';
 import { chipEventRevision, canRestoreChipEvent, pauseChipEvent } from './organizer-chip-checkpoint.js';
 import * as adminWaitlist from './admin-waitlist.js';
 import { setAdminRole } from './admin-roles.js';
@@ -276,6 +317,20 @@ const DISCONNECT_GRACE_MS = Number(process.env.GGPOKER_DISCONNECT_GRACE_MS || 60
 // Always-on bot demo tournaments (see showcase-tournaments.js); production turns them on.
 const SHOWCASE_ENABLED = process.env.GGPOKER_SHOWCASE_TOURNAMENTS === '1';
 const TOURNAMENT_SCHEDULER_MS = Math.max(50, Number(process.env.GGPOKER_TOURNEY_SCHEDULER_MS || 15_000));
+const STARTUP_GRACE_MS = normalizeStartupGrace(process.env.GGPOKER_TOURNEY_STARTUP_GRACE_MS);
+const STARTUP_READY_AT = startupDeadline(Date.now(), process.env.GGPOKER_TOURNEY_STARTUP_GRACE_MS);
+const STARTUP_HOLD_FILE = process.env.GGPOKER_TOURNEY_STARTUP_HOLD_FILE || '';
+let startupReleaseLatched = !startupHoldConfigured(STARTUP_HOLD_FILE);
+// Coverage must wait until the startup hold and room restoration both finish.
+let startupTournamentRoomsRestored = false;
+const refreshStartupRelease = () => {
+  startupReleaseLatched = startupHoldReleased({ now: Date.now(), deadline: STARTUP_READY_AT,
+    holdConfigured: startupHoldConfigured(STARTUP_HOLD_FILE),
+    fileExists: !!STARTUP_HOLD_FILE && fs.existsSync(STARTUP_HOLD_FILE), released: startupReleaseLatched });
+  return startupReleaseLatched;
+};
+export const startupMaintenance = () => !refreshStartupRelease() || Date.now() < STARTUP_READY_AT;
+export const startupAwaitingRelease = () => startupHoldConfigured(STARTUP_HOLD_FILE) && !refreshStartupRelease();
 // Seat-offer hold for wait-listed players (OpenPlayers design: 30 s). Tests shorten it.
 const WAITLIST_HOLD_MS = Number(process.env.GGPOKER_WAITLIST_HOLD_MS || waitlist.HOLD_MS);
 const WAITLIST_SWEEP_MS = 1000;
@@ -644,6 +699,23 @@ function sweepWaitlists(now = Date.now()) {
 }
 setInterval(sweepWaitlists, WAITLIST_SWEEP_MS).unref();
 
+const rotationEnabled=process.env.DANGG_PLAY_ROTATION==='1';
+const configuredRotationFormats=Object.prototype.hasOwnProperty.call(process.env,'DANGG_PLAY_ROTATION_FORMATS')
+  ? process.env.DANGG_PLAY_ROTATION_FORMATS : undefined;
+function hasLegacyFlipEntries(id){return !!db.prepare("SELECT 1 FROM tourney_regs WHERE tournament_id=? AND entry_id NOT LIKE 'flip:%'").get(id);}
+const rotation=createPlayRotation(db,{releasedFormats:configuredRotationFormats,
+  createBot:k=>Number(db.prepare('INSERT INTO users(login,nick,password,balance,play_chips) VALUES(?,?,?,0,0)').run('rotation_'+randomUUID(),'Tournament Bot '+(k+1),hashPassword(randomUUID())).lastInsertRowid),
+  registerBot:(id,t)=>{
+    if(!isFlipGo(t)||hasLegacyFlipEntries(t.id))return registerTournamentEntry(id,t,randomUUID(),true);
+    const counts=db.prepare("SELECT flight,COUNT(DISTINCT user_id) n FROM flip_play_entries WHERE tournament_id=? AND status='paid' GROUP BY flight").all(t.id);
+    const count=f=>counts.find(r=>r.flight===f)?.n||0;
+    const flight=[1,2,3,4,5,6,7,8].filter(f=>count(f)<9).sort((a,b)=>(a<=2?0:1)-(b<=2?0:1)||count(a)-count(b))[0];
+    return registerFlipPlayStacks(db,t.id,id,flight,1,true);
+  }
+});
+let rotationPublishedAt=-1;
+const flipEvents=createFlipEvents(db);
+const goPrizeTables=createGoPrizeTables(db);
 const handleWaitlistRoute = createWaitlistRoutes({
   json, requireUser, limiter: waitlistLimiter, db, liveTables: LIVE_TABLES,
   getState: () => waitState, commit: setWaitlist, leaveQueue: waitlistLeaveQueue,
@@ -698,8 +770,12 @@ for (const tableName of ['tables', 'tournaments']) {
   if (!db.prepare(`PRAGMA table_info(${tableName})`).all().some((column) => column.name === 'play_money')) db.exec(`ALTER TABLE ${tableName} ADD COLUMN play_money INTEGER NOT NULL DEFAULT 0`);
   if (!db.prepare(`PRAGMA table_info(${tableName})`).all().some((column) => column.name === 'chip_economy')) db.exec(`ALTER TABLE ${tableName} ADD COLUMN chip_economy INTEGER NOT NULL DEFAULT 0`);
 }
+// GG-curve bounty events settle each knockout and the champion's own head directly, as the Play
+// Money catalog does. They never also fund the durable bounty ledger: that paid Mystery and Ocean
+// KO draws, and a PKO champion's head, a second time when the ledger was closed at completion.
+const bountyMode = t => (t?.ruleset === "play_holdem_pko" && !!t.play_money && t.mode === "BOUNTY") || !!t && !usesFormatPlayWallet(t) && !isShortDeckBounty(t) && t.payout_curve !== 'gg' && genericBountyMode(t);
 const bounties = bountyLedger(db);
-bounties.initializeRuns();
+bounties.initializeRuns(bountyMode);
 
 function payFundedBounty(t, userId, amount, source) {
   const reference = `bounty:${t.id}@${t.start_at}:${source}:${userId}`;
@@ -763,11 +839,10 @@ const managementPolicy = usageBilling ? {
 const handleManagementRoute = createManagementRoutes({ db, commerce: marketplaceCommerce, policy: managementPolicy, billing: organizerBilling, json, requireUser, requireAdmin, readBody });
 const gamingo = createGamingo({ db, billing: organizerBilling, commerce: marketplaceCommerce,
   connections: process.env.GGPOKER_GAMINGO_CONNECTIONS || '{}' });
-const funProvider = () => createGamingoFunProvider({ operatorId: process.env.GAMINGO_OPERATOR_ID, keyId: process.env.GAMINGO_KEY_ID,
-  secret: process.env.GAMINGO_KEY_SECRET, aggregatorId: process.env.GAMINGO_AGGREGATOR_ID });
 const handleGamingoRoute = createGamingoRoutes({ gamingo, requireUser, readBody, json,
   catalogOwner: process.env.GAMINGO_CATALOG_ORGANIZER_ID,
-  platformDemoOwner: process.env.GAMINGO_PLATFORM_DEMO_OWNER, funJurisdiction: process.env.GAMINGO_FUN_JURISDICTION, getSetting, setSetting, funProvider,
+  platformDemoOwner: process.env.GAMINGO_PLATFORM_DEMO_OWNER, funJurisdiction: process.env.GAMINGO_FUN_JURISDICTION, getSetting, setSetting,
+  funProvider: () => createGamingoFunProvider({ operatorId: process.env.GAMINGO_OPERATOR_ID, keyId: process.env.GAMINGO_KEY_ID, secret: process.env.GAMINGO_KEY_SECRET, aggregatorId: process.env.GAMINGO_AGGREGATOR_ID }),
   catalogProvider: () => createGamingoSandboxProvider({ operatorId: process.env.GAMINGO_OPERATOR_ID,
     keyId: process.env.GAMINGO_KEY_ID, secret: process.env.GAMINGO_KEY_SECRET, aggregatorId: process.env.GAMINGO_AGGREGATOR_ID }),
 });
@@ -826,6 +901,24 @@ const requireManagement = (actor, productId, action, res) => {
 };
 setInterval(() => { if (usageBilling) { try { organizerChips.releaseDueGrants(); organizerBilling.tickCash(); } catch (error) { console.error('organizer billing renewal failed', error); } } }, 1000).unref();
 function serviceCanDeal(table, markStarted = false) {
+  if(table.tournament?.flipGoFinal){
+    const room=TOURNAMENT_ROOMS.get(table.cfg.tournamentId);
+    if(room && holdForGoBreak(room, table, Date.now(), markStarted)) return false;
+    if(room?.finalTable && room.goDeal?.interested.size){
+      const players=room.alivePlayers();
+      const existing=room.goDeal.offer;
+      if(room.goDeal.beforeHand(players,room.payouts().slice(0,players.length).map(p=>p.amount),Date.now())){
+        if(!existing){
+          const offer=room.goDeal.offer;
+          setTimeout(()=>{if(room.goDeal.offer===offer || !room.goDeal.offer)table.maybeStart();},Math.max(0,offer.expiresAt-Date.now())+1).unref();
+        }
+        return false;
+      }
+    }
+  }
+  // GG-curve events take every room barrier (synchronized break, ICM deal vote, FFT seat pick,
+  // hand-for-hand). Legacy managed events keep their own break clock and are not paused here.
+  if ((table.tournament?.payoutCurve==='gg'||table.progressiveBounty||table.tournament?.mysteryBattle||table.tournament?.flipGoFinal) && TOURNAMENT_ROOMS.get(table.cfg.tournamentId)?.canStartHand(table) === false) return false;
   if (table.financialError || (usesOrganizerChips(table) && !chipEconomyEnabled)) return false;
   if (usesOrganizerChips(table) && table.tournament && db.prepare('SELECT status FROM tournaments WHERE id=?').get(table.cfg.tournamentId)?.status !== 'running') return false;
   if (!table.cfg.private || !table.cfg.owner_id || table.tournament) return true;
@@ -848,6 +941,7 @@ function serviceCanDeal(table, markStarted = false) {
 const handleAdminBackupRoute = createAdminBackupRoute({
   db, json, requireAdmin, dataDir: DATA_DIR, tempRoot: process.env.GGPOKER_BACKUP_TMP || undefined,
 });
+
 // Restore uploads are validated in the temp dir and staged as DATA_DIR/restore-pending.db;
 // db.js applies them on the next start. The live DB is never swapped while running.
 const handleAdminRestoreRoute = createAdminRestoreRoute({
@@ -967,7 +1061,7 @@ function getLiveTable(id) {
     onAddonBreak: (table) => scheduleTournamentRoomSave(TOURNAMENT_ROOMS.get(table.cfg.tournamentId)),
     canStartHand: (table) => {
       const t = table.tournament;
-      if (t?.addon_chips && t.level > t.rebuy_until_level) {
+      if (usesLegacyAddonBreak(t)) {
         const room = TOURNAMENT_ROOMS.get(table.cfg.tournamentId);
         if (!t.addonBreakUntil && !breakState(t, Date.now()).nextBreakAt) {
           // All flights finish their current hand before the shared 60-second offer.
@@ -1008,8 +1102,31 @@ function getLiveTable(id) {
     },
     onHandSave: (h) => {
       try {
-        saveTableHand(db,h);
+        h = tagMysteryBattleHand(h, table);
+        const paidDeal=TOURNAMENT_ROOMS.get(table.cfg.tournamentId)?.goDeal?.completed;
+        if(paidDeal)h.meta={...h.meta,goDealId:paidDeal.id};
+        db.prepare(`INSERT INTO hands (hand_id,tournament_id,hand_no,table_id,table_name,game,players,board,pot,result,hero_cards,actions,meta)
+          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+          h.handId || null, table.cfg.tournamentId || null, h.handNo, h.tableId, h.tableName, h.game, JSON.stringify(h.players),
+          h.board.join(' '), h.pot, JSON.stringify(h.result), h.heroCards || '', JSON.stringify(h.actions || []),
+          JSON.stringify(h.meta || {})
+        );
+        if(table.tournament?.flipGoFinal)attachGoBustGroups(db,table.cfg.tournamentId,h.handId,h.players);
         TABLE_STATS.invalidate(h.tableId);
+        const target = Number(table.tournament?.targetStack || 0);
+        if (target > 0 && table.tournament?.mode === 'SATELLITE') {
+          const participants=h.players.slice().sort((a,b)=>
+            (a.seat-table.button-1+table.seats.length)%table.seats.length-(b.seat-table.button-1+table.seats.length)%table.seats.length);
+          const settled=settleTargetStack(participants,target);
+          if(settled.awards.length){
+            for(const id of settled.awards) if(!table.seatOf(id)?.player?.isBot||rotation.isBot(id))
+              awardSatelliteTicket(id,table.cfg.tournamentId,'Target-stack qualification: '+table.cfg.name);
+            const qualification={target,awards:settled.awards,transfers:settled.transfers,unassigned:settled.unassigned,removed:settled.removed};
+            db.prepare('UPDATE hands SET meta=? WHERE tournament_id=? AND hand_id=?').run(JSON.stringify({...h.meta,qualification}),table.cfg.tournamentId,h.handId);
+            for(const p of settled.players){const seat=table.seatOf(p.id);if(seat)seat.player.stack=p.stack;}
+            table.emit({type:'target_stack_qualified',...qualification});
+          }
+        }
         productEvents.record('hand_completed', {
           isBot: isBotOnlyHand(h.players),
           properties: { table_id: h.tableId, pot: h.pot, rake: h.result?.rake || 0 },
@@ -1040,7 +1157,8 @@ function getLiveTable(id) {
           db.prepare('UPDATE users SET elo = ? WHERE id = ?').run(overall, u.id);
           db.prepare('INSERT INTO elo_history (user_id,hand_id,delta,before,after,game) VALUES (?,?,?,?,?,?)').run(u.id, h.handId || null, next - before, before, next, game);
         }
-        RUSH_POOL.settleHand(h, table);
+        // Mystery Battle Rush is an in-event fast-fold flight, never the cash Rush pool.
+        if (!isMysteryBattle(table.tournament)) RUSH_POOL.settleHand(h, table);
       } catch (e) { console.error('hand save', e); }
       // Run it 2-3 times: one line per board, each when the table reaches that board's result.
       const boardTexts = dealerBoardTexts(h.result, table);
@@ -1084,13 +1202,20 @@ function getLiveTable(id) {
     },
     onTournamentBust: (table, p) => {
       try {
-        consumeTournamentEntry(table, p.id);
+        if (table.tournament?.targetStack) {
+          consumeTournamentEntry(table,p.id);
+          return; // Target tickets were already settled with the saved hand.
+        }
+        if (!table.progressiveBounty) consumeTournamentEntry(table, p.id);
         if (table.cfg.tournamentId && !table.tournament?.managed) PROP_BETS.recordBust(table.cfg.tournamentId, p.id, p.place);
         // Multi-table events rank the whole field, not the seat's own table.
         if (table.tournament?.managed) {
           TOURNAMENT_ROOMS.get(table.cfg.tournamentId)?.onBust(table.cfg.id, p);
+
+          if (table.progressiveBounty) consumeTournamentEntry(table, p.id);
         }
-      } catch (e) { if (usesOrganizerChips(table)) { table.financialError = 'Tournament payout reconciliation required'; pauseChipEvent(db, table.cfg.tournamentId, LIVE_TABLES); throw e; } console.error('tourney bust', e); }
+      } catch (e) { if (table.progressiveBounty) { table.nextHandAt = Date.now() + 1000; throw e; }
+        if (usesOrganizerChips(table)) { table.financialError = 'Tournament payout reconciliation required'; pauseChipEvent(db, table.cfg.tournamentId, LIVE_TABLES); throw e; } console.error('tourney bust', e); }
     },
     onFlightSettled: (table, winner) => {
       try {
@@ -1106,7 +1231,7 @@ function getLiveTable(id) {
           db.prepare('DELETE FROM tourney_regs WHERE tournament_id = ?').run(tid);
         }
         const u = db.prepare('SELECT * FROM users WHERE id = ?').get(winner.id);
-        if (u && table.tournament?.mode === 'SATELLITE') {
+        if (u && table.tournament?.mode === 'SATELLITE' && !table.tournament?.targetStack) {
           awardSatelliteTicket(u.id, tid, `Satellite ticket: ${table.tournament.ticket || table.cfg.name}`);
         } else if (u && winner.prize > 0) {
           recordTournamentPrize(u.id, tid, 'tourney_win', winner.prize, `Tournament win: ${table.cfg.name}`);
@@ -1119,23 +1244,82 @@ function getLiveTable(id) {
       const key = kind === 'bot' ? 'mint_bot_total' : 'mint_spin_total';
       setSetting(key, (Number(getSetting(key, 0)) || 0) + Number(amount || 0));
     },
+    // The total an Ocean KO was drawn at when it was first paid, or null: saved with that payment.
+    drawnBountyTotal: (table, { bustedId }) => {
+      if (!table.cfg.tournamentId) return null;
+      const event = db.prepare('SELECT * FROM tournaments WHERE id=?').get(table.cfg.tournamentId) || null;
+      return runReceiptAmount(db, { tournamentId: table.cfg.tournamentId, run: event?.start_at, kind: 'ocean:' + pkoReference(table.cfg.tournamentId, bustedId, null, event) });
+    },
+    onUnattributedBounty: (table, { bustedId, head }) => {
+      // A knockout whose pots were lost in a restart. Its cash half may already be in the
+      // ledger; whatever of the busted player's head is not goes to the eventual champion.
+      const room = TOURNAMENT_ROOMS.get(table.cfg.tournamentId);
+      if (!room || !(head > 0)) return;
+      const event = db.prepare('SELECT * FROM tournaments WHERE id=?').get(table.cfg.tournamentId) || null;
+      const reference = pkoReference(table.cfg.tournamentId, bustedId, null, event);
+      const paid = db.prepare("SELECT COALESCE(SUM(amount),0) n FROM transactions WHERE tournament_id=? AND kind='bounty' AND reference=?")
+        .get(table.cfg.tournamentId, reference).n;
+      // An Ocean KO is worth the bounty times its drawn multiplier; the total was saved with the
+      // cash payment, and what is still owed is worked out from it, not from the bounty.
+      const drawnTotal = runReceiptAmount(db, { tournamentId: table.cfg.tournamentId, run: event?.start_at, kind: 'ocean:' + reference });
+      room.tournament.unclaimedBounty = (Number(room.tournament.unclaimedBounty) || 0) + outstandingBounty({ head, paid, drawnTotal });
+      scheduleTournamentRoomSave(room);
+    },
     onBounty: (table, info) => {
+      if(table.tournament?.mysteryBattle){
+        if(table.tournament.mysteryBattleStage==='final'){
+          const event=table.cfg.tournamentId;
+          payBattleEnvelope(event,table.handId,info.bustedId,info.shares,MYSTERY_BATTLE_ENVELOPES,randomInt);
+          const receipts=db.prepare("SELECT user_id,amount FROM transactions WHERE tournament_id=? AND reference=? AND currency='PLAY' AND kind='mystery_bounty'").all(event,'mbr:'+event+':'+info.bustedId);
+          Object.assign(info,settledBattleBounty(info,receipts));
+        }else info.shares=[];
+        return;
+      }
+      // Mystery Battle opens envelopes only after its nine-seat final table.
+      if (isMysteryBattle(table.tournament) && !mysteryBattleBountyActive(table)) return;
       if (usesOrganizerChips(table)) return organizerChipEvents.awardBounty({ organizerId: table.cfg.owner_id,
         tournamentId: table.cfg.tournamentId, bustedUserId: info.bustedId, amount: info.amount,
         shares: info.shares.map(share => ({ userId: share.winnerId, amount: share.amount })) });
-      for (const share of info.shares) {
-        if (!share.amount) continue;
-        const winner = db.prepare('SELECT * FROM users WHERE id = ?').get(share.winnerId);
-        if (winner) {
-          const applied = recordTournamentPrize(winner.id, table.cfg.tournamentId || null,
-            info.mystery ? 'mystery_bounty' : 'bounty', share.amount,
-            `${info.mystery ? 'Mystery bounty' : 'Bounty'}: ${info.bustedNick}`,
-            `bounty:${table.cfg.tournamentId || table.cfg.id}:${table.cfg.id}:${table.handNo}:${info.bustedId}`);
-          if (!applied) continue;
+      const creditShares = () => {
+        for (const share of info.shares) {
+          if (!share.amount) continue;
+          const winner = db.prepare('SELECT * FROM users WHERE id = ?').get(share.winnerId);
+          if (winner) {
+            // A knockout is paid in the unit the entry was charged in: whole Play Money for the
+            // format wallet and Short Deck, balance cents for any other event.
+            const bountyEvent = db.prepare('SELECT * FROM tournaments WHERE id=?').get(table.cfg.tournamentId) || null;
+            const bountyCurrency = !bountyEvent || usesFormatPlayWallet(bountyEvent) || isShortDeckBounty(bountyEvent) ? 'PLAY' : 'USD';
+            const applied = info.progressive
+              ? addTransactionEx(winner.id,'bounty',share.amount,table.cfg.name,bountyCurrency,{tournamentId:table.cfg.tournamentId,
+                reference:pkoReference(table.cfg.tournamentId, info.bustedId, info.entryNumber, bountyEvent),onDuplicate:'skip'}).applied
+              : recordTournamentPrize(winner.id, table.cfg.tournamentId || null,
+              info.mystery ? 'mystery_bounty' : 'bounty', share.amount,
+              `${info.mystery ? 'Mystery bounty' : 'Bounty'}: ${info.bustedNick}`,
+              `bounty:${table.cfg.tournamentId || table.cfg.id}:${table.cfg.id}:${table.handNo}:${info.bustedId}${ggRunKey(bountyEvent)}`);
+            if (!applied) continue;
+          }
+          db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run('system', 'bounty',
+            `${table.cfg.name} ${share.winnerNick} ${share.amount} (${info.bustedNick})`);
         }
-        db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run('system', 'bounty',
-          `${table.cfg.name} ${share.winnerNick} ${share.amount} (${info.bustedNick})`);
+      };
+      // An Ocean KO's drawn total is saved in the same step as its cash payment, so a restart
+      // that loses the table's pots can still tell what the knockout was worth.
+      if (info.oceanKo && table.cfg.tournamentId) {
+        const oceanEvent = db.prepare('SELECT * FROM tournaments WHERE id=?').get(table.cfg.tournamentId) || null;
+        return oneStep(db, () => {
+          recordRunReceipt(db, { tournamentId: table.cfg.tournamentId, run: oceanEvent?.start_at,
+            kind: 'ocean:' + pkoReference(table.cfg.tournamentId, info.bustedId, info.entryNumber, oceanEvent), amount: info.amount });
+          creditShares();
+        });
       }
+      // A funded Mystery envelope has just left the pool. Its payout and the room saved without
+      // it are one step; saved apart, a stop in between restored the envelope and paid it again.
+      const mysteryRoom = info.mysterySummary ? TOURNAMENT_ROOMS.get(table.cfg.tournamentId) : null;
+      if (!mysteryRoom) return creditShares();
+      commitMysteryDraw(db, {
+        credit: creditShares,
+        save: () => { const saved = ROOM_OWNER.save(mysteryRoom, { voidLiveHands: true }); return saved.ok || saved.reason === 'finished'; },
+      });
     },
     beforeDeal: (table) => settleChipMoves(table),
     onSeatBusted: (table, player) => {
@@ -1168,7 +1352,8 @@ function getLiveTable(id) {
       }
       rewardHandPlayed(table, summary);
       // mission progress for humans who were dealt in
-      moveRushPlayers(table);
+      // Tournament Rush seats move only within their TournamentRoom.
+      if (!isMysteryBattle(table.tournament)) moveRushPlayers(table);
       for (const s of table.seats) {
         if (!s.player || s.player.isBot) continue;
         saveTimeBank(db, table, s.player);
@@ -1187,6 +1372,7 @@ function getLiveTable(id) {
   entry.emptySince = null;
   entry.timer = setInterval(() => {
     try {
+      if (startupMaintenance()) return;
       // A lapsed Take Seat reservation frees its seat for the wait list.
       if (table.expireReservations()) notifyWaitlist(id);
       releaseSeatsToWaitlist(table);
@@ -1344,9 +1530,11 @@ function evictBot(table) {
 
 // Tournament flights keep their earlier rule: a seat is always made for a registered entrant,
 // taking an idle bot first and otherwise any bot (tournament bots hold no wallet chips).
-function evictTournamentBot(table) {
-  if (evictBot(table)) return true;
-  const bot = table.occupiedSeats().find((s) => s.player.isBot);
+function evictTournamentBot(table, { disposableOnly = false } = {}) {
+  const canEvict = (seat) => seat.player?.isBot && (!disposableOnly || !seat.player.scheduleBot);
+  const idle = table.occupiedSeats().find((s) => canEvict(s) && !holdsLiveCards(table, s));
+  if (idle) { table.stand(idle.player.id); return true; }
+  const bot = table.occupiedSeats().find(canEvict);
   if (!bot) return false;
   table.stand(bot.player.id);
   return true;
@@ -1566,6 +1754,7 @@ function closeAtMoney(room, remaining) {
   const t = db.prepare('SELECT * FROM tournaments WHERE id=?').get(room.id);
   if (!t || t.status !== 'running' || !t.late_reg || t.chip_economy || isShowcaseId(t.id)
       || Date.now() > Date.parse(t.start_at) + t.late_reg * 60000) return;
+  if (usesFormatPlayWallet(t) || isShortDeckBounty(t) || (!t.ticket && tournamentPrizePool(t) <= 0)) return;
   const entries = Math.max(Number(t.entrants) || 0, Number(room.tournament.entrants) || 0);
   if (remaining > paidPlaces(entries)) return;
   db.prepare('UPDATE tournaments SET itm_closed=1 WHERE id=?').run(t.id);
@@ -1573,9 +1762,13 @@ function closeAtMoney(room, remaining) {
 }
 
 function tournamentPrizePool(t) {
-  const flipPool=paidFlipPrizePool(db,t);
-  if (flipPool!==null) return flipPool;
+  if (isShortDeckBounty(t)) return playPool(t);
+  if(isFlipGo(t)){
+    const n=db.prepare("SELECT COUNT(*) n FROM flip_play_entries WHERE tournament_id=? AND status IN ('paid','consumed')").get(t.id).n;
+    if(n)return Math.max(Number(t.gtd)||0,n*t.buyin);
+  }
   if (!t.chip_economy) {
+    if (t.payout_curve === 'gg') return ggPrizePool(t);
     if (!bountyMode(t)) return prizePoolOf(t);
     const entrants = db.prepare('SELECT COALESCE(SUM(entry_count),0) n FROM tourney_award_entries WHERE tournament_id=? AND entry_id IS NOT NULL').get(t.id).n;
     return prizePoolOf({ ...t, entrants });
@@ -1627,6 +1820,10 @@ function tournamentDescriptor(t) {
     ? db.prepare('SELECT contract FROM organizer_chip_event_states WHERE tournament_id=?').get(t.id) : null;
   const legacy = existing && !JSON.parse(existing.contract).fundedBounties;
   return {
+
+    ...(t.mode === 'SATELLITE' && /^target_stack:\d+$/.test(String(t.ticket || '')) ? { targetStack: Number(String(t.ticket).slice('target_stack:'.length)) } : {}),
+    ...(isFlipGo(t) ? {finalTableSeats:9,registrationClosesAt:Date.parse(t.start_at)} : {}),
+    ...(isShortDeckBounty(t) ? { progressiveBounty: true, finalTableSeats: 7, registrationClosesAt: registrationEnd(t) } : {}),
     ...reloadRules(t), itm_closed: t.itm_closed,
     prizePool: tournamentPrizePool(t),
     flipStages: Math.min(8, Math.max(1, Math.trunc(Number(process.env.FLIP_STAGES) || 1))),
@@ -1636,9 +1833,11 @@ function tournamentDescriptor(t) {
     entrants: Number(t.entrants) || 0,
     level: 1,
     blindEvery: levelMinutes(t),
-    mode: isFlipGo(t) ? 'STANDARD' : t.mode || 'STANDARD',
-    legacyBounties: !!legacy,
-    bounty: legacy ? JSON.parse(existing.contract).bounty : bountyPart(t),
+    mode: isFlipGo(t)?'STANDARD':t.mode || 'STANDARD',
+    flipGoFinal:isFlipGo(t) && (t.goQualifiers != null || t.entrants!==9),
+    goQualifiers:t.goQualifiers,
+    legacyBounties: !!legacy || isShortDeckBounty(t),
+    bounty: isShortDeckBounty(t) ? t.bounty : legacy ? JSON.parse(existing.contract).bounty : bountyPart(t),
     ...(bountyMode(t) && !legacy ? {
       bountyOf: id => bounties.head(t,id),
       mysteryPhase: victim => {
@@ -1662,6 +1861,8 @@ function tournamentDescriptor(t) {
     levelStartedAt: Date.now(),
     playersLeft: null,
     managed: true,
+    ...ggTournamentDescriptorPatch(t),
+    ...(isMysteryBattle(t) ? mysteryBattleDescriptor(t) : {}),
   };
 }
 
@@ -1669,7 +1870,7 @@ function tournamentTableConfig(t, tournament, index, seats) {
   return {
     id: flightTableId(t.id, index),
     name: t.name,
-    game: t.mode === 'FLIP' ? 'holdem' : tournamentGame(t),
+    game: isMysteryBattle(t) ? 'rush' : t.mode === 'FLIP' ? 'holdem' : tournamentGame(t),
     category: 'Tournament',
     sb: tournament.baseSb,
     bb: tournament.baseBb,
@@ -1679,7 +1880,7 @@ function tournamentTableConfig(t, tournament, index, seats) {
     seats,
     speed: 'Normal',
     tournamentId: t.id,
-    chip_economy: t.chip_economy || 0, owner_id: t.owner_id || null, private: t.private || 0,
+    play_money: t.play_money || 0, chip_economy: t.chip_economy || 0, owner_id: t.owner_id || null, private: t.private || 0,
     flightIndex: index,
     flightCount: 1,
     tournament,
@@ -1687,9 +1888,9 @@ function tournamentTableConfig(t, tournament, index, seats) {
 }
 
 /** Persist a running room's seats, stacks, level and finishes for restart recovery. */
-function saveTournamentRoom(room) {
+function saveTournamentRoom(room, opts = {}) {
   try {
-    return ROOM_OWNER.save(room);
+    return ROOM_OWNER.save(room, opts);
   } catch (err) {
     console.error('tournament snapshot', room?.id, err);
     return { ok: false, reason: 'snapshot failed' };
@@ -1699,6 +1900,64 @@ function saveTournamentRoom(room) {
 /** Debounce writes so a busy hand does not serialize the room on every stack change. */
 function scheduleTournamentRoomSave(room) {
   ROOM_OWNER.schedule(room);
+}
+
+/**
+ * A GG house event repeats daily under one ID, and entry numbers start again each run. Its
+ * bounty receipts carry the run's start so the same knockout on another day is still paid.
+ */
+const ggRunKey = t => t?.payout_curve === 'gg' ? ':' + t.start_at : '';
+
+/** The ledger reference of one progressive knockout: event, busted player, their entry and, for GG events, the run. */
+function pkoReference(tournamentId, bustedId, entryNumber, event) {
+  const entry = playEntry(db, { id: tournamentId }, bustedId)?.entries
+    ?? getReentryRecord(db, tournamentId, bustedId)?.entries
+    ?? entryNumber
+    ?? 1;
+  return `pko:${tournamentId}:${bustedId}:${entry}${ggRunKey(event)}`;
+}
+
+/**
+ * GG Bubble Protection, as the lobby advertises it: a player who registered before the start and
+ * busts in a protected place just outside the money gets the entry (buy-in and fee) back. One
+ * place is protected from 10 entries, two from 100, and so on (ggBubbleProtectedPlaces). It
+ * applies once registration is closed, when places are final. Promotional money, not pool money.
+ */
+function payGgBubbleProtection(t, room, { playerId, place, payout, ticket }) {
+  if (t.payout_curve !== 'gg' || !t.bubble_protection || t.chip_economy || typeof playerId !== 'number') return;
+  if (payout > 0 || ticket || room.isLateRegOpen()) return;
+  const entrants = Number(db.prepare('SELECT entrants FROM tournaments WHERE id=?').get(t.id)?.entrants) || 0;
+  const paid = room.payouts().filter(row => row.amount > 0 || row.ticket).length;
+  const protectedPlaces = ggBubbleProtectedPlaces(entrants);
+  if (!(protectedPlaces > 0) || place <= paid || place > paid + protectedPlaces) return;
+  if (!getReentryRecord(db, t.id, playerId)?.early_bird) return;
+  addTransaction(playerId, 'bubble_protection', Number(t.buyin) + Number(t.fee), `${t.name} — bubble protection`, usesFormatPlayWallet(t) ? 'PLAY' : 'USD',
+    { tournamentId: t.id, reference: `bubble:${t.id}:${playerId}${ggRunKey(t)}`, onDuplicate: 'skip' });
+}
+
+/** Funded mystery bounty money that no knockout has drawn yet. */
+function undrawnMysteryBounty(d) {
+  if (!d?.mysteryFunded) return 0;
+  if (d.mysteryPool) return (d.mysteryPool.envelopes || []).reduce((sum, amount) => sum + amount, 0);
+  return Math.max(0, Number(d.mysteryBountyPool) || (Number(d.entrants) || 0) * (Number(d.bounty) || 0));
+}
+
+/**
+ * Run the post-hand tick of every flight that has finished its hand, without dealing another.
+ * A knockout is ranked and its bounty paid in that tick; a room saved or closed before it
+ * would lose them, because the pots that decide a bounty exist only in memory.
+ */
+function settleFinishedHands(room, now = Date.now()) {
+  room.reseating = true; // no new hand from here on
+  for (const flight of room.flights) {
+    const table = LIVE_TABLES.get(flight.id)?.table;
+    if (table && !table.handInProgress() && table.nextHandAt > 0) { table.nextHandAt = now; table.tick(now); }
+  }
+}
+
+/** A paid reload is saved with its debit, not on the save timer: a restart must never keep the charge and lose the chips. */
+function saveTournamentRoomNow(room) {
+  if (!ROOM_OWNER.save(room, { voidLiveHands: true }).ok) scheduleTournamentRoomSave(room);
 }
 
 function loadTournamentRoomState(tournamentId) {
@@ -1720,9 +1979,12 @@ function settleDeferredPrizes(t, room) {
   if (!(t.reentry_max || t.rebuy_max || t.addon_chips)) return;
   const payouts = room.payouts();
   for (const finish of room.finished) {
-    finish.payout = payouts.find(row => row.place === finish.place)?.amount || 0;
+    const row = payouts.find(row => row.place === finish.place);
+    finish.payout = mttDealAward(room.mttDeal, finish.id) ?? (row?.amount || 0);
     if (typeof finish.id === 'number') {
-      recordTournamentPrize(finish.id, t.id, 'tourney_payout', finish.payout, t.name + ' — finished ' + ordinal(finish.place));
+      // A satellite seat below first place is a ticket, not cash.
+      if (row?.ticket && !t.chip_economy) awardSatelliteTicket(finish.id, t.id, `Satellite ticket: ${t.ticket || t.name}`);
+      else recordTournamentPrize(finish.id, t.id, 'tourney_payout', finish.payout, t.name + ' — finished ' + ordinal(finish.place));
       PROP_BETS.recordBust(t.id, finish.id, finish.place);
     }
   }
@@ -1730,16 +1992,83 @@ function settleDeferredPrizes(t, room) {
 
 /** Build a live multi-table room; TournamentRoomOwner caches and restores it. */
 function makeTournamentRoom(t) {
-  const seats = isFlipGo(t) ? 8 : t.table_size ?? TOURNAMENT_SEATS;
+  const seats = isMysteryBattle(t) ? 5 : isFlipGo(t) ? 8 : (Number(t.seats_per_table) > 1 ? Number(t.seats_per_table) : (t.table_size ?? TOURNAMENT_SEATS));
   const room = new TournamentRoom({
     id: t.id,
     seats,
     maxTables: Math.floor(TOURNAMENT_SEAT_CAPACITY / seats),
     tournament: tournamentDescriptor(t),
     ops: {
+      ...(isMysteryBattle(t) ? { onFinalTable: (table) => {
+        table.cfg.game = 'holdem'; table.game = 'holdem'; table.shortDeck = false; table.rush = false;
+        table.tournament.mysteryBattleStage = 'final';table.tournament.mode='BOUNTY';table.mystery=false;table.bounty=1;
+      } } : {}),
+      closeTargetSatellite: () => {
+        db.prepare('DELETE FROM tourney_regs WHERE tournament_id=?').run(t.id);
+        db.prepare("UPDATE tournaments SET status='completed' WHERE id=? AND status='running'").run(t.id);
+        deleteTournamentRoomState(t.id);
+      },
+      persistSatelliteWinners: ({ tournamentId, winners }) => {
+        // Busted places of a re-entry satellite were recorded provisionally; pay their seats and
+        // the leftover cash now, as an event that plays to a single winner does.
+        settleDeferredPrizes(t, room);
+        for (const w of winners) {
+          if (typeof w.id === 'number' && w.id > 0) {
+            awardSatelliteTicket(w.id, tournamentId, `Satellite ticket: ${w.ticket || t.ticket || t.name}`);
+          }
+        }
+        db.prepare('DELETE FROM tourney_regs WHERE tournament_id=?').run(tournamentId);
+        db.prepare("UPDATE tournaments SET status='completed' WHERE id=? AND status='running'").run(tournamentId);
+        deleteTournamentRoomState(tournamentId);
+      },
+      // Once per run: a room restored from before the cutoff takes the cutoff again, and must
+      // find the eliminated players' bounties already in the pool.
+      addToPrizePool: (_r, amount, { places } = {}) => rollIntoPoolOnce(db, {
+        tournamentId: t.id, run: t.start_at, kind: 'survival-rollover', amount, places,
+        poolOf: () => tournamentPrizePool(db.prepare('SELECT * FROM tournaments WHERE id = ?').get(t.id)),
+      }),
+      onLateRegClosed: (_r, { now }) => {
+        db.prepare('UPDATE tournaments SET registration_closed_at=? WHERE id=? AND COALESCE(registration_closed_at,0)=0').run(now, t.id);
+      },
+      // An early registrant who busted in a protected place while late registration was open
+      // could not be refunded then (places were not final). The refund is keyed per player and
+      // run, so looking at every final finish again pays each of them at most once.
+      onPlacesFinal: (_r, { finished }) => {
+        for (const finish of finished) payGgBubbleProtection(t, room, { playerId: finish.id, place: finish.place, payout: 0, ticket: null });
+      },
+      onReleasePendingBounty: (_r, { playerId, amount }) => {
+        if (typeof playerId === 'number' && playerId > 0 && amount > 0) {
+          addTransaction(playerId, 'tourney_bounty', amount, `ITM Bounty: ${t.name}`, usesFormatPlayWallet(t) ? 'PLAY' : 'USD', { tournamentId: t.id });
+        }
+      },
+      onDay1Conclude: ({ tournamentId, phaseGroup, qualifiers }) => {
+        // The flight's collected prize money plays out in the Final Phase, not here.
+        const flight = db.prepare('SELECT * FROM tournaments WHERE id=?').get(tournamentId);
+        if (flight && phaseGroup) recordPhaseFunding(db, { phaseGroup, sourceTournamentId: tournamentId, sourceRun: flight.start_at,
+          amount: ggPrizePool(flight, { dropGuarantee: true }) });
+        for (const q of qualifiers || []) {
+          if (typeof q.id === 'number' && q.id > 0 && phaseGroup) {
+            recordPhaseQualifier(db, {
+              phaseGroup,
+              sourceTournamentId: tournamentId,
+              sourceRun: flight?.start_at || '',
+              userId: q.id,
+              nick: q.nick || '',
+              stack: q.stack,
+              bounty: q.bounty || 0,
+            });
+          }
+        }
+        db.prepare('DELETE FROM tourney_regs WHERE tournament_id=?').run(tournamentId);
+        db.prepare("UPDATE tournaments SET status='completed' WHERE id=? AND status='running'").run(tournamentId);
+        deleteTournamentRoomState(tournamentId);
+      },
+      ...(isShortDeckBounty(t)
+        ? { entryNumber: (id) => playEntry(db, t, id)?.entries || 1 }
+        : (t.reentry_max ? { entryNumber: (id) => getReentryRecord(db, t.id, id)?.entries || 1 } : {})),
       table: (id) => LIVE_TABLES.get(id)?.table || null,
-      createTable: ({ tableId, index, tournament, seats: capacity }) => {
-        CUSTOM_CFG.set(tableId, tournamentTableConfig(t, tournament, index, capacity ?? seats));
+      createTable: ({ tableId, index, tournament, seats: capacity = seats }) => {
+        CUSTOM_CFG.set(tableId, tournamentTableConfig(t, tournament, index, capacity));
         return getLiveTable(tableId);
       },
       beforeBustBatch: (remaining) => closeAtMoney(room, remaining),
@@ -1760,13 +2089,32 @@ function makeTournamentRoom(t) {
         if (t.chip_economy) organizerChipEvents.award({ organizerId:t.owner_id, tournamentId:t.id, userId:id, amount, payoutId:`deal:${room.deal.id}:${id}` });
         else recordTournamentPrize(id,t.id,'tourney_payout',amount,t.name + ' — ICM deal',reference);
       },
-      evictBot: (table) => evictTournamentBot(table),
+      evictBot: (table, options) => evictTournamentBot(table, options),
       notifyPlayer: (userId, payload) => {
         for (const client of wss.clients) {
           if (client.readyState === 1 && client.userId === Number(userId)) client.send(JSON.stringify(payload));
         }
       },
+      onBustGroup: (pending, group) => {
+        if (!room.tournament.flipGoFinal) return;
+        saveGoBustGroup(db,t.id,pending,group);
+      },
       persistBust: ({ tableId, playerId, nick, place, payout, ticket }) => {
+        if (isShortDeckBounty(t)) {
+          const row = db.prepare('SELECT * FROM tournaments WHERE id=?').get(t.id);
+          const record = playEntry(db,t,playerId);
+          const paid = room.payouts().length;
+          // Freeze the field before a protected finish or a prize can be claimed.
+          if (place <= paid + protectedPlaces(row.entrants) && Date.now() < registrationEnd(row)) {
+            row.registration_closed_at = Date.now();
+            db.prepare('UPDATE tournaments SET registration_closed_at=? WHERE id=?').run(row.registration_closed_at,t.id);
+            room.tournament.registrationClosesAt = row.registration_closed_at;
+          }
+          const refund = bubbleRefund(row,record,place,paid);
+          if (refund) addTransaction(playerId,'bubble_protection',refund,t.name,'PLAY',
+            { tournamentId:t.id, reference:`bubble:${t.id}:${record.entries}`, onDuplicate:'skip' });
+        }
+        payGgBubbleProtection(t, room, { playerId, place, payout, ticket });
         const provisional = !!(t.reentry_max || t.rebuy_max || t.addon_chips);
         if (!provisional) PROP_BETS.recordBust(t.id, playerId, place);
         if (t.chip_economy && payout > 0) organizerChipEvents.award({ organizerId: t.owner_id, tournamentId: t.id, userId: playerId, amount: payout, payoutId: `place:${place}` });
@@ -1774,9 +2122,11 @@ function makeTournamentRoom(t) {
         if (table) table.finished.push({ id: playerId, nick, place, payout });
         scheduleTournamentRoomSave(TOURNAMENT_ROOMS.get(t.id));
         const u = db.prepare('SELECT * FROM users WHERE id = ?').get(playerId);
-        if (u && !provisional && !t.chip_economy && ticket) awardSatelliteTicket(u.id, t.id, `Satellite ticket: ${t.ticket || t.name}`);
-        else if (u && !provisional && !t.chip_economy) recordTournamentPrize(u.id, t.id, 'tourney_payout', payout, `${t.name} — finished ${ordinal(place)}`);
-        if (!provisional && payout > 0 && table) table.emit({ type: 'tourney_payout', id: playerId, nick, place, payout });
+        if (u && isShortDeckBounty(t) && payout > 0) addTransaction(u.id,'tourney_payout',payout,t.name,'PLAY',
+          {tournamentId:t.id, reference:`place:${t.id}:${playEntry(db,t,playerId)?.entries}`, onDuplicate:'skip'});
+        else if (u && !provisional && !t.chip_economy && ticket) awardSatelliteTicket(u.id,t.id,`Satellite ticket: ${t.ticket || t.name}`);
+        else if (u && !provisional && !room.goDeal?.completed && !t.chip_economy && !isShortDeckBounty(t)) recordTournamentPrize(u.id, t.id, 'tourney_payout', payout, `${t.name} — finished ${ordinal(place)}`);
+        if (!provisional && payout > 0 && table) table.emit({ type: 'tourney_payout', id: playerId, nick, place, payout, playChips: isShortDeckBounty(t) || usesFormatPlayWallet(t) });
       },
       persistWinner: ({ playerId, nick, prize, tableId }) => {
         settleDeferredPrizes(t, room);
@@ -1794,29 +2144,59 @@ function makeTournamentRoom(t) {
             db.exec('COMMIT');
           } catch (error) { db.exec('ROLLBACK'); pauseChipEvent(db, t.id, LIVE_TABLES); throw error; }
         }
+        // Funded Mystery: when the field reaches one player before the money opens the envelopes
+        // (a two- or three-entry event, or one hand that busts everyone else), nothing was drawn.
+        // The champion won that final knockout, so the undrawn bounty money is theirs.
+        const mysteryLeft = t.chip_economy || typeof playerId !== 'number' ? 0 : undrawnMysteryBounty(room.tournament);
+        if (mysteryLeft > 0) {
+          addTransaction(playerId, 'mystery_bounty', mysteryLeft, `${t.name} — undrawn mystery bounties`, usesFormatPlayWallet(t) ? 'PLAY' : 'USD',
+            { tournamentId: t.id, reference: `mystery-remainder:${t.id}:${t.start_at}`, onDuplicate: 'skip' });
+          room.tournament.mysteryPool = { envelopes: [], drawn: [...(room.tournament.mysteryPool?.drawn || []), mysteryLeft] };
+        }
+        // Bounties of knockouts that a restart left without their pots (see onUnattributedBounty).
+        const unclaimedBounty = t.chip_economy || typeof playerId !== 'number' ? 0 : Math.max(0, Math.floor(Number(room.tournament.unclaimedBounty) || 0));
+        if (unclaimedBounty > 0) {
+          addTransaction(playerId, 'bounty', unclaimedBounty, `${t.name} — bounties of knockouts interrupted by a restart`, usesFormatPlayWallet(t) ? 'PLAY' : 'USD',
+            { tournamentId: t.id, reference: `unclaimed-bounty:${t.id}${ggRunKey(t)}`, onDuplicate: 'skip' });
+          room.tournament.unclaimedBounty = 0;
+        }
         const table = LIVE_TABLES.get(tableId)?.table;
         if (table) {
           const seat = table.seatOf(playerId);
-          if (seat?.player && !t.chip_economy && !isFlipGo(t)) seat.player.stack += prize;
+          if (seat?.player && (isShortDeckBounty(t) || room.tournament.progressiveBounty) && seat.player.bounty > 0) {
+            addTransaction(playerId,'pko_winner_bounty',seat.player.bounty,t.name, (isShortDeckBounty(t) || usesFormatPlayWallet(t)) ? 'PLAY' : 'USD',
+              { tournamentId:t.id,reference:`winner-head:${t.id}${ggRunKey(t)}`,onDuplicate:'skip' });
+          }
+          if (seat?.player && !t.chip_economy && !usesFormatPlayWallet(t) && !isShortDeckBounty(t)) seat.player.stack += prize;
           table.tournament.winner = { nick, id: playerId, prize, ...(room.deal?.status === 'made' ? {dealMade:true} : {}) };
           table.street = 'ended';
           table.nextHandAt = 0;
-          table.emit({ type: 'tourney_win', nick, id: playerId, prize, tableName: table.cfg.name });
+          table.emit({ type: 'tourney_win', nick, id: playerId, prize, tableName: table.cfg.name, playChips: isShortDeckBounty(t) || usesFormatPlayWallet(t) });
         }
         const u = db.prepare('SELECT * FROM users WHERE id = ?').get(playerId);
-        if (u && !t.chip_economy && t.mode === 'SATELLITE') {
+        if (u && !t.chip_economy && t.mode === 'SATELLITE' && !room.tournament.targetStack) {
           awardSatelliteTicket(u.id, t.id, `Satellite ticket: ${t.ticket || t.name}`);
         } else if (u && !t.chip_economy && prize > 0) {
-          recordTournamentPrize(u.id, t.id, 'tourney_win', prize, `Tournament win: ${t.name}`);
+          if (isShortDeckBounty(t)) addTransaction(u.id,'tourney_win',prize,t.name,'PLAY',
+            {tournamentId:t.id,reference:`win:${t.id}`,onDuplicate:'skip'});
+          else if(!room.goDeal?.completed) recordTournamentPrize(u.id, t.id, 'tourney_win', prize, `Tournament win: ${t.name}`);
         }
         db.prepare("UPDATE tournaments SET status = 'completed' WHERE id = ?").run(t.id);
         db.prepare('DELETE FROM tourney_regs WHERE tournament_id = ?').run(t.id);
+        // Only what this final took when it started: a flight that concluded while it ran keeps
+        // its qualifiers and its money for the next final.
+        if (t.phase_type === 'final' && t.phase_group) releasePhaseEntries(db, t.phase_group, phaseRunKey(t));
         deleteTournamentRoomState(t.id);
         db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run('system', 'tournament_end',
           `${t.name} winner ${nick} ${prize || 0}${room.deal?.status === 'made' ? ' (ICM deal made)' : ''}`);
       },
     },
   });
+  if(isFlipGo(t) && !t.chip_economy){
+    room.goDeal=new GoDeal();
+    const saved=db.prepare('SELECT receipt FROM go_deals WHERE event=?').get(t.id);
+    if(saved)room.goDeal.completed=JSON.parse(saved.receipt);
+  }
   return room;
 }
 
@@ -1856,13 +2236,24 @@ function disposeTournamentRoom(tournamentId, options = {}) { return ROOM_OWNER.d
  * is blinded out until they open it. Returns false when another caller won the
  * race to start the event.
  */
-function hasPaidFlipField(t) {
-  return isFlipGo(t) && process.env.GGPOKER_FLIP_LIVE_ENABLED === '1' && db.prepare("SELECT 1 FROM flip_play_entries WHERE tournament_id=? AND status='paid' LIMIT 1").get(t.id);
-}
-
 function startTournament(t) {
+  if(isMysteryBattle(t) && (Date.now()<Date.parse(t.start_at)||realRegistrants(t.id)!==18||t.buyin+t.fee!==100))return false;
+  if(isFlipGo(t))return Date.now()>=Date.parse(t.start_at)&&flipEvents.start(t);
+  if (isShortDeckBounty(t) && (Date.now()<Date.parse(t.start_at) || t.entrants<3)) return false;
   if (t.chip_economy && (!chipEconomyEnabled || Date.parse(t.start_at) > Date.now())) return false;
-  if (t.status === 'registering' && belowMinimumField(t)) { cancelUnderfilledTournament(t); return false; }
+  let phaseQualifiers = null;
+  if (t.phase_type === 'final' && t.phase_group) {
+    phaseQualifiers = loadResolvedPhaseQualifiers(db, t.phase_group, t.day1_carry_mode || 'best');
+    if (!phaseQualifiers.length) return false;
+    // The final pays what its Day 1 flights collected; its guarantee is the floor, not the whole pool.
+    const funded = phaseFundingTotal(db, t.phase_group);
+    db.prepare("UPDATE tournaments SET extra_prize_pool=? WHERE id=? AND status='registering'").run(funded, t.id);
+    t = { ...t, extra_prize_pool: funded };
+  }
+  // Players at the four-table limit will not be seated, so they do not count toward the field:
+  // with them counted, an event could start with a single player at a table that never deals.
+  const overLimitIds = phaseQualifiers ? new Set() : overTableLimitIds(t);
+  if (!phaseQualifiers && t.status === 'registering' && belowMinimumField(t, overLimitIds.size)) { cancelUnderfilledTournament(t); return false; }
   let flipped;
   db.exec('BEGIN IMMEDIATE');
   try {
@@ -1878,22 +2269,40 @@ function startTournament(t) {
       organizerBilling.chargeTournamentEntrants({ userId: current.owner_id, tournamentId: current.id, entrants: Number(current.entrants) });
     }
     flipped = db.prepare("UPDATE tournaments SET status = 'running' WHERE id = ? AND status = 'registering'").run(t.id);
+    // The final that starts takes the qualifiers and funding waiting for it, in the same step
+    // as it starts. What Day 1 flights record from now on belongs to the next final.
+    if (flipped.changes && t.phase_type === 'final' && t.phase_group) claimPhaseEntries(db, t.phase_group, phaseRunKey(t));
     db.exec('COMMIT');
   } catch (error) { db.exec('ROLLBACK'); throw error; }
   if (!flipped.changes) return false;
-  if (hasPaidFlipField(t)) {
-    flipEvents.start(t);
-    return true;
-  }
   // /play may have cached a registering room with an older prize pool.
   const cached = TOURNAMENT_ROOMS.get(t.id);
   if (cached) Object.assign(cached.tournament, {prizePool:tournamentPrizePool(t), entrants:t.entrants});
   const room = ensureTournamentRoom(t);
   // Level 1 runs from the real start, even for a room cached while registering.
   room.startClock();
-  const registrants = db.prepare(`SELECT u.id, u.nick, u.avatar FROM tourney_regs r JOIN users u ON u.id = r.user_id
-    WHERE r.tournament_id = ? ORDER BY r.created_at, r.rowid`).all(t.id);
-  const { seated, failed } = room.seatRegistrants(registrants, { stack: t.starting_stack });
+  const registrants = phaseQualifiers
+    ? phaseQualifiers.map((q) => {
+      const u = db.prepare('SELECT id, nick, avatar FROM users WHERE id=?').get(q.userId);
+      return {
+        id: q.userId,
+        nick: u?.nick || q.nick || `Player ${q.userId}`,
+        avatar: u?.avatar || '',
+        goStack: q.stack,
+        bounty: q.bounty,
+        scheduleBot: false,
+      };
+    })
+    : withChosenStacks(t, withEarlyBirdChips(t, db.prepare(`SELECT u.id, u.nick, u.avatar, EXISTS(SELECT 1 FROM play_rotation_bots b WHERE b.user_id=u.id) AS scheduleBot FROM tourney_regs r JOIN users u ON u.id = r.user_id
+    WHERE r.tournament_id = ? ORDER BY r.created_at, r.rowid`).all(t.id)));
+  // G28: four tournament tables at once is the limit. Registering for a fifth event before any
+  // of them starts passes the check at registration, so it is enforced again here: the player
+  // is not seated at a fifth table and the entry is refunded. A qualifier's Final Phase seat and
+  // a satellite winner's reserved seat are never taken away.
+  const overLimit = registrants.filter(r => overLimitIds.has(r.id));
+  const seating = room.seatRegistrants(registrants.filter(r => !overLimitIds.has(r.id)), { stack: t.starting_stack });
+  const seated = seating.seated;
+  const failed = [...seating.failed, ...overLimit.map(r => ({ id: r.id, error: `Already playing ${MAX_CONCURRENT_TOURNAMENT_TABLES} tournament tables; entry refunded` }))];
   // A free house event that cannot fill one table deals its players in against bots,
   // so a lone registrant does not sit at a dead table. Events with prize money never do.
   if (seated.length > 0 && seated.length < room.seats && canTopUpWithBots(t, tournamentPrizePool(t))) {
@@ -1906,14 +2315,41 @@ function startTournament(t) {
   return true;
 }
 
+/** N-Stack: each registrant starts with the number of stacks they chose when they registered. */
+function withChosenStacks(t, registrants) {
+  if (!((Number(t.n_stacks) || 1) > 1)) return registrants;
+  const chosen = new Map(db.prepare('SELECT user_id, start_stacks FROM tournament_reentries WHERE tournament_id=?').all(t.id).map(row => [row.user_id, row.start_stacks]));
+  return registrants.map(r => (chosen.get(r.id) > 1 ? { ...r, startStacks: chosen.get(r.id) } : r));
+}
+
+/** Players who registered before the start of an early-bird event begin with the advertised bonus chips. */
+function withEarlyBirdChips(t, registrants) {
+  const bonus = Number(t.early_bird_pct) > 0 ? ggEarlyBirdBonusChips(t.starting_stack, t.early_bird_pct) : 0;
+  if (!(bonus > 0)) return registrants;
+  const early = new Set(db.prepare('SELECT user_id FROM tournament_reentries WHERE tournament_id=? AND early_bird=1').all(t.id).map(row => row.user_id));
+  return registrants.map(r => early.has(r.id) ? { ...r, goStack: Number(t.starting_stack) + bonus } : r);
+}
+
 /**
  * An event that may not deal its players in against bots needs two real players to start.
  * Demo events seat their own bots, and Cash Chip events refund through organizer tickets.
  */
-function belowMinimumField(t) {
-  if (isShowcaseId(t.id) || t.chip_economy || hasPaidFlipField(t)) return false;
-  if (realRegistrants(t.id) >= MIN_TOURNAMENT_FIELD) return false;
-  return !canTopUpWithBots(t, tournamentPrizePool(t));
+function belowMinimumField(t, notSeated = 0) {
+  if (isShowcaseId(t.id) || t.chip_economy) return false;
+  return !fieldCanStart({ registrants: realRegistrants(t.id), notSeated, minimum: MIN_TOURNAMENT_FIELD,
+    botsMayFill: canTopUpWithBots(t, tournamentPrizePool(t)) });
+}
+
+/**
+ * G28: registrants who already sit at four tournament tables. They are not seated at a fifth
+ * and their entry is refunded. A satellite winner's reserved seat is never taken away.
+ */
+function overTableLimitIds(t) {
+  if (t.payout_curve !== 'gg') return new Set();
+  const regs = db.prepare(`SELECT r.user_id AS id, r.entry_id, EXISTS(SELECT 1 FROM play_rotation_bots b WHERE b.user_id=r.user_id) AS scheduleBot
+    FROM tourney_regs r WHERE r.tournament_id=?`).all(t.id);
+  return new Set(regs.filter(r => !r.scheduleBot && !String(r.entry_id || '').startsWith('satellite:')
+    && countUserLiveTournamentSeats(TOURNAMENT_ROOMS, LIVE_TABLES, r.id) >= MAX_CONCURRENT_TOURNAMENT_TABLES).map(r => r.id));
 }
 
 /**
@@ -1967,11 +2403,11 @@ function hasSpentEntry(id, userId) {
  * at the start: away and sitting out until they open the table, with no bots added.
  * Their buy-in joins the live room's prize pool and entrant count.
  */
-function seatLateRegistrant(id, user) {
+function seatLateRegistrant(id, user, { startStacks = 1 } = {}) {
   const t = db.prepare('SELECT * FROM tournaments WHERE id=?').get(id);
   if (!t || t.status !== 'running') return true;
   const room = ensureTournamentRoom(t);
-  const { seated, failed } = room.seatRegistrants([{ id: user.id, nick: user.nick, avatar: user.avatar }], { stack: t.starting_stack });
+  const { seated, failed } = room.seatRegistrants([{ id: user.id, nick: user.nick, avatar: user.avatar, startStacks }], { stack: t.starting_stack });
   if (failed.length || seated[0]?.reconnect) throw Object.assign(new Error(failed[0]?.error || 'Already seated'), {status:409});
   Object.assign(room.tournament, {prizePool:tournamentPrizePool(t), entrants:t.entrants});
   room.updatePlacesAfterEntry(user.id);
@@ -2006,7 +2442,10 @@ function rescheduleHouseEvent(t, now = Date.now()) {
 
 /** Registering house event: start it when due with players, otherwise repeat it tomorrow. */
 function applyHouseEvent(t, now = Date.now()) {
-  const action = houseEventAction(t, { now, registrants: realRegistrants(t.id), humansSeated: 0 });
+  const registrants = t.phase_type === 'final' && t.phase_group
+    ? loadResolvedPhaseQualifiers(db, t.phase_group, t.day1_carry_mode || 'best').length
+    : realRegistrants(t.id);
+  const action = houseEventAction(t, { now, registrants, humansSeated: 0 });
   if (action === 'start') startTournament(t);
   else if (action === 'reschedule') rescheduleHouseEvent(t, now);
 }
@@ -2061,6 +2500,7 @@ function refundCancelledTournament(t, memo) {
  * real players have all busted or left is closed instead of being wiped back to registering.
  * Completed house events repeat at their next daily start once their room has closed.
  */
+function fundedCustomFlip(id){return !!(rotationEnabled && id && db.prepare("SELECT 1 FROM play_rotation_slots WHERE id=? AND format='flip'").get(id));}
 function repairStuckHouseEvents(now = Date.now()) {
   for (const t of db.prepare("SELECT * FROM tournaments WHERE status IN ('running','completed') AND enabled=1").all()) {
     if (!isHouseEvent(t)) continue;
@@ -2078,13 +2518,9 @@ function repairStuckHouseEvents(now = Date.now()) {
 }
 
 /** A demo event's bot-only flight stays open while the event is still being played. */
-function isFundedFlipSlot(id) {
-  return !!(id && flipRotation && db.prepare('SELECT 1 FROM play_rotation_slots WHERE id=?').get(id));
-}
-
 function keepsShowcaseFlight(table) {
   const id = table.cfg.tournamentId;
-  return ((SHOWCASE_ENABLED && isShowcaseId(id)) || isFundedFlipSlot(id)) && !TOURNAMENT_ROOMS.get(id)?.winner;
+  return ((SHOWCASE_ENABLED && isShowcaseId(id)) || (id?.startsWith('play-rotation-') || fundedCustomFlip(id))) && !TOURNAMENT_ROOMS.get(id)?.winner;
 }
 
 /** Start a demo event: seat any registered humans, then fill the flights with bots. */
@@ -2244,20 +2680,7 @@ function rewardHandPlayed(table, summary) {
 /* ------------------------------------------------------------------ */
 
 const productEvents = createProductEvents(db);
-// Only verified public formats can be selected here. Private Battle and
-// satellite configurations are not public release approvals.
-const flipRotation=process.env.GGPOKER_FLIP_LIVE_ENABLED==='1' && process.env.DANGG_PLAY_ROTATION==='1'
-  ? createPlayRotation(db,{releasedFormats:['flip'],
-      createBot:k=>Number(db.prepare("INSERT INTO users(login,nick,password,balance,play_chips) VALUES(?,?,?,0,0)").run('rotation_'+randomUUID(),'Tournament Bot '+(k+1),hashPassword(randomUUID())).lastInsertRowid),
-      registerBot:(uid,t)=>{
-        const rows=db.prepare("SELECT flight,COUNT(DISTINCT user_id) n FROM flip_play_entries WHERE tournament_id=? AND status='paid' GROUP BY flight").all(t.id);
-        const count=f=>rows.find(r=>r.flight===f)?.n||0;
-        const flight=/^play-rotation-[0-9]+$/.test(t.id)?scheduledFlipFlight(rows):[1,2,3,4,5,6,7,8].filter(f=>count(f)<9).sort((a,b)=>(a<=2?0:1)-(b<=2?0:1)||count(a)-count(b))[0];
-        return registerFlipPlayStacks(db,t.id,uid,flight,1,true);
-      }}) : null;
-let publishedHalfHour=-1;
-const flipEvents = createFlipEvents(db);
-const goPrizeTables=createGoPrizeTables(db);
+
 const demoAvailable = demoAvailability(checkPassword);
 
 const server = http.createServer(async (req, res) => {
@@ -2286,6 +2709,10 @@ const server = http.createServer(async (req, res) => {
       }
     }
     if (!originAllowed(req)) return json(res, 403, { error: 'bad origin' });
+    if (startupMaintenance() && req.method !== 'GET' && req.method !== 'HEAD') {
+      res.setHeader('retry-after', String(Math.max(1, Math.ceil((STARTUP_READY_AT - Date.now()) / 1000))));
+      return json(res, 503, { error: 'Server is starting; retry shortly.' });
+    }
     if (await handleGitHubStarRoute(req, res, url)) return;
     if (p.startsWith('/api/admin') && !adminNetworkAllowed(req)) return json(res, 403, { error: 'Admin access is restricted' });
     if (p === '/api/plugins/rake-lab') {
@@ -2444,15 +2871,16 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, worldBridge.markViewed({ userId: actor.id, claimId: worldViewMatch[1] }));
     }
     if (await handleMarketplaceRoute(req, res, url)) return;
+
     if (p === '/healthz') {
-      return json(res, 200, buildHealthSummary({
+      return json(res, 200, { ...buildHealthSummary({
         versionInfo: appVersionInfo(),
         wss,
         liveTables: LIVE_TABLES,
         tournamentRooms: TOURNAMENT_ROOMS,
         db,
         dbPath: path.join(DATA_DIR, 'ggpoker.db'),
-      }));
+      }), startupReadyAt: new Date(STARTUP_READY_AT).toISOString(), maintenance: startupMaintenance(), startupAwaitingRelease: startupAwaitingRelease() });
     }
 
     // ---------- auth ----------
@@ -2587,7 +3015,7 @@ const server = http.createServer(async (req, res) => {
         rushPools: lobbyRushPools(tables),
         rushLeaderboard: RUSH_LOBBY.leaderboard(),
         banners,
-        online: displayOnline(countOnline(wss.clients, PRESENCE.recent())),
+        online: countOnline(wss.clients, PRESENCE.recent()),
         jackpot: getSetting('jackpot', JACKPOT_SEED),
         rushCashDrop: readCashDropConfig(getSetting),
         recentWinners: Array.from({ length: 5 }, (_, i) => ({
@@ -2721,7 +3149,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/tournaments') {
       const u = userByToken(tokenFrom(req));
       const uid = u?.id || null;
-      const readRows = () => db.prepare(`SELECT * FROM tournaments WHERE enabled=1 AND NOT (id LIKE 'showcase-%' AND status='completed') AND (COALESCE(private,0)=0 OR owner_id=?
+      const readRows = () => db.prepare(`SELECT * FROM tournaments WHERE enabled=1 AND (COALESCE(private,0)=0 OR owner_id=?
         OR EXISTS (SELECT 1 FROM tourney_regs r WHERE r.tournament_id=tournaments.id AND r.user_id=?)
         OR EXISTS (SELECT 1 FROM tourney_award_entries a WHERE a.tournament_id=tournaments.id AND a.user_id=? AND a.entry_id IS NOT NULL)
         OR EXISTS (SELECT 1 FROM organizer_chip_tickets k WHERE k.tournament_id=tournaments.id AND k.holder_id=? AND k.state IN ('redeemed','consumed'))) ORDER BY start_at`).all(uid, uid, uid, uid);
@@ -2729,7 +3157,10 @@ const server = http.createServer(async (req, res) => {
       const covered=rows.filter(t=>isShowcaseId(t.id)&&t.status==='running'&&showcaseCoversActivePhase(t,Date.now()));
       const needsCoverage=SHOWCASE_FORMATS.some(fmt=>{
         const live=covered.filter(t=>t.id.startsWith(`showcase-${fmt.key}-`));
-        return !live.length||!live.some(t=>Date.parse(t.start_at)+t.late_reg*60_000>Date.now());
+        const now=Date.now();
+        const late=live.some(t=>t.late_reg>0&&Date.parse(t.start_at)+t.late_reg*60_000>now);
+        const running=live.some(t=>Date.parse(t.start_at)+t.late_reg*60_000<=now);
+        return !late||!running;
       });
       if(SHOWCASE_ENABLED&&needsCoverage){
         keepShowcaseTournaments();
@@ -2737,7 +3168,7 @@ const server = http.createServer(async (req, res) => {
       }
       const regs = u ? db.prepare('SELECT tournament_id FROM tourney_regs WHERE user_id = ?').all(u.id).map((r) => r.tournament_id) : [];
       const visible=rows.filter(t=>!(isShowcaseId(t.id)&&t.status==='running'&&!showcaseCoversActivePhase(t,Date.now())));
-      return json(res, 200, { tournaments: withPaidFlipPools(db,visible), registered: regs });
+      return json(res, 200, { tournaments: visible.map(t => isFlipGo(t) || isShortDeckBounty(t) ? {...t,prizePool:tournamentPrizePool(t),...(isFlipGo(t)?{flipEntries:flipEntrySummary(db,t),entry_closes_at:flipFlightClosesAt(t,8)}:{})} : t), registered: regs });
     }
 
     if (p === '/api/tournaments/host' && req.method === 'GET') {
@@ -2752,10 +3183,13 @@ const server = http.createServer(async (req, res) => {
       const t = db.prepare('SELECT * FROM tournaments WHERE id = ? AND owner_id = ? AND private = 1').get(id, u.id);
       if (!t) return json(res, 404, { error: 'not found' });
       if (t.status !== 'registering') return json(res, 409, { error: 'Tournament has started' });
+      if (isShortDeckBounty(t) && t.entrants) return json(res,409,{error:'Registered players must unregister before cancellation'});
       if (t.chip_economy) organizerChipEvents.cancelEvent({ organizerId: u.id, tournamentId: id });
       else refundCancelledTournament(t, `Cancelled ${t.name}`);
       disposeTournamentRoom(id, { force: true });
-      db.prepare('DELETE FROM tournaments WHERE id = ?').run(id);
+      if (usesFormatPlayWallet(t) || isShortDeckBounty(t))
+        db.prepare("UPDATE tournaments SET enabled=0,status=CASE WHEN status IN ('registering','running') THEN 'cancelled' ELSE status END WHERE id=?").run(id);
+      else db.prepare('DELETE FROM tournaments WHERE id = ?').run(id);
       db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(u.login, 'delete_host_tournament', id);
       return json(res, 200, { ok: true });
     }
@@ -2784,9 +3218,12 @@ const server = http.createServer(async (req, res) => {
       const blindSpeed = Math.max(1, Math.min(120, Math.round(Number(b.blind_speed) || 8)));
       const lateReg = !playMoney && chipEconomyEnabled ? 0 : Math.max(0, Math.min(600, Math.round(Number(b.late_reg ?? 90)) || 0));
       if (b.table_size !== undefined && ![6, 8, 9].includes(b.table_size)) return json(res, 400, { error: 'Use 6, 8 or 9 seats per table.' });
-      const maxPlayers = b.max_players ?? 1000;
+      const pko = playMoney && game === 'shortdeck' && b.mode === 'BOUNTY';
+      const maxPlayers = b.max_players ?? (pko ? 144 : 1000);
       if (!Number.isSafeInteger(maxPlayers) || maxPlayers < 2 || maxPlayers > 1000) return json(res, 400, { error: 'Maximum players must be a whole number from 2 to 1000.' });
       const mode = ['STANDARD', 'BOUNTY', 'MYSTERY', 'SATELLITE', 'FLIP'].includes(b.mode) ? b.mode : 'STANDARD';
+      if (pko && maxPlayers > 144) return json(res,400,{error:'Short Deck Bounty supports up to 144 simultaneous seats.'});
+      if (pko && (!(Number(b.bounty)>0) || Number(b.bounty)>buyin || maxPlayers<3)) return json(res,400,{error:'Configure at least three seats and a positive bounty included in the buy-in.'});
       if (mode === 'SATELLITE' && Object.values(rules).some(Boolean)) return json(res, 400, { error: 'Satellites do not support re-entry, rebuys or add-ons.' });
       if (playMoney && ![buyin, fee, startingStack, Number(b.bounty || 0)].every((n) => Number.isSafeInteger(n) && n >= 0 && n <= 9_000_000_000)) return json(res, 400, { error: 'Use bounded whole Play Money chips.' });
       if (!playMoney && chipEconomyEnabled && (mode === 'SATELLITE' || buyin < 1 || ![buyin, fee, startingStack, Number(b.bounty || 0)].every((n) => Number.isSafeInteger(n) && n >= 0 && n <= 9_000_000_000))) return json(res, 400, { error: 'Use whole Cash Chips, a positive buy-in, and a supported tournament mode.' });
@@ -2805,7 +3242,7 @@ const server = http.createServer(async (req, res) => {
       saveBreakSettings(id, b);
       configureReloads(id,rules);
       if (!playMoney && chipEconomyEnabled) db.prepare('UPDATE tournaments SET chip_economy=1 WHERE id=?').run(id);
-        if (playMoney) db.prepare('UPDATE tournaments SET play_money=1 WHERE id=?').run(id);
+        if (playMoney) db.prepare('UPDATE tournaments SET play_money=1,ruleset=?,max_players=? WHERE id=?').run(pko ? 'play_short_deck_pko' : '',maxPlayers,id);
         db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(u.login, 'host_tournament', id);
       return { id }; } });
       return json(res, 200, { ok: true, ...created });
@@ -2816,7 +3253,7 @@ const server = http.createServer(async (req, res) => {
       const u = requireUser(req, res); if (!u) return;
       const id = decodeURIComponent(p.slice('/api/tournaments/'.length, -'/watch'.length));
       if (!canViewTournament(id, u.id)) return json(res, 404, { error: 'not found' });
-      const flip=flipSpectator(db,id,url.searchParams.get('session'));
+      const flip=flipSpectator(db,id,new URL(req.url,'http://localhost').searchParams.get('session'));
       if(flip)return json(res,200,{flip});
       const room = TOURNAMENT_ROOMS.get(id);
       const flights = room ? room.flightState().filter((flight) => flight.players.length) : [];
@@ -2832,68 +3269,90 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    if (/^\/api\/tournaments\/[^/]+$/.test(p) && req.method==='GET') {
+    if (/^\/api\/tournaments\/[^/]+\/flip-flights$/.test(p) && req.method==='GET') {
+      const u=requireUser(req,res);if(!u)return;
+      const id=p.split('/')[3],t=db.prepare('SELECT * FROM tournaments WHERE id=? AND enabled=1').get(id);
+      if(!isFlipGo(t) || (t.private&&!canViewTournament(id,u.id) && !db.prepare('SELECT 1 FROM tournament_invites WHERE tournament_id=? AND token=?').get(id,req.headers['x-tournament-invite']||'')))return json(res,404,{error:'Tournament not found'});
+      return json(res,200,{flights:flipFlights(db,id,u.id)});
+    }
+    if (req.method === 'GET' && /^\/api\/tournaments\/[^/]+$/.test(p)) {
       const id = decodeURIComponent(p.slice('/api/tournaments/'.length));
       const t = db.prepare('SELECT * FROM tournaments WHERE id = ? AND enabled = 1').get(id);
       if (!t) return json(res, 404, { error: 'not found' });
       if (t.private && !canViewTournament(id, userByToken(tokenFrom(req))?.id)) return json(res, 404, { error: 'not found' });
       const room = t.status === 'running' ? TOURNAMENT_ROOMS.get(id) : null;
-      let payouts = room ? room.payouts() : payoutTable(t.entrants, tournamentPrizePool(t), { mode: t.mode, ticket: t.ticket, ticketValue: satelliteTicketValue(t) });
+      // Final Go hands persist the locked prize ladder. Flight purchases are not
+      // the Go field, and a completed room may already have been retired.
+      const savedGo=isFlipGo(t)&&t.status==='completed'
+        ? db.prepare("SELECT meta FROM hands WHERE tournament_id=? AND table_id LIKE 'tourney-%' ORDER BY id DESC LIMIT 1").get(id) : null;
+      const savedGoMeta=savedGo ? JSON.parse(savedGo.meta||'{}') : null;
+      const goAwards=savedGoMeta?.goAwards;
+      const flipEntries=isFlipGo(t)?flipEntrySummary(db,t):null;
+      const formingFlip=flipEntries && flipEntries.goQualifiers==null;
+      const settledLegacy=isFlipGo(t) && t.status==='completed' && !goAwards?.length ? settledGoLadder(db,id,tournamentPrizePool(t)) : null;
+      const payouts = settledLegacy ?? (formingFlip
+        ? flipEntries.qualifiedPlayers>0 ? (goPrizeTables.select(t.id,tournamentPrizePool(t),flipEntries.qualifiedPlayers)?.payouts ?? flipGoPrizes(tournamentPrizePool(t),flipEntries.qualifiedPlayers)) : []
+        : Array.isArray(goAwards) && goAwards.length
+        ? goAwards.map((amount,i)=>({place:i+1,amount}))
+        : room ? room.payouts()
+        : t.payout_curve === 'gg'
+        ? ggPayoutTable(t.entrants, tournamentPrizePool(t), { mode: t.mode, ticket: t.ticket, targetBuyin: t.target_buyin || 0 })
+        : payoutTable(t.entrants, tournamentPrizePool(t), { mode: t.mode, ticket: t.ticket, ticketValue: satelliteTicketValue(t) }));
       const registrants = t.status === 'registering'
         ? [...db.prepare(`SELECT u.id, u.nick, u.country FROM tourney_regs r JOIN users u ON u.id = r.user_id
-            WHERE r.tournament_id = ? ORDER BY r.created_at, r.rowid LIMIT ?`).all(id, LOBBY_PLAYER_LIMIT), ...showcaseRegistrants(t)]
+            WHERE r.tournament_id = ? ORDER BY r.created_at, r.rowid`).all(id), ...showcaseRegistrants(t)]
         : [];
       const countryOf = db.prepare('SELECT country FROM users WHERE id = ?');
+      const counts = new Map(db.prepare('SELECT user_id,entry_count FROM tourney_award_entries WHERE tournament_id=? AND entry_id IS NOT NULL')
+        .all(id).map(r => [r.user_id,r.entry_count]));
       const lobby = tournamentLobby({ t, room, full: tournamentIsFull(t, room), registrants, countryOf: (uid) => countryOf.get(uid)?.country || '' });
-      if(isFlipGo(t) && !t.chip_economy && ['registering','running'].includes(t.status)){
+      if(isFlipGo(t) && !t.chip_economy && ['registering','running'].includes(t.status) && !hasLegacyFlipEntries(t.id)){
         const flights=flipFlights(db,id,null);
-        if(!room && t.status==='running'){
-          lobby.players=flipRunningLobby(db,id,uid=>!!flipRotation?.isBot(uid));
-          lobby.playersLeft=lobby.players.filter(p=>p.flipStatus!=='Eliminated').length;
-        }
         const open=flights.filter(f=>f.open);
-        // Once every paid flight is settled, the field is fixed even before the Go room opens.
-        const paidFlights=flights.filter(f=>f.summary.players>0);
-        if(!room && t.status==='running' && !open.length && paidFlights.length && paidFlights.every(f=>f.phase==='completed' && f.qualifiedPlayers.length)){
-          const field=new Set(paidFlights.flatMap(f=>f.qualifiedPlayers.map(p=>p.id))).size;
-          const pool=tournamentPrizePool(t);
-          payouts=goPrizeTables.select(id,pool,field)?.payouts ?? flipGoPrizes(pool,field);
-        }
         const endsAt=(open.at(-1)??flights.at(-1)).closesAt;
         lobby.lateReg={minutes:(endsAt-Date.parse(t.start_at))/60000,endsAt,closesAtLevel:null,
           full:!open.length && flights.some(f=>f.phase==='registering'),open:open.length>0};
       }
-      if(t.status==='completed' && isFlipGo(t) && !t.chip_economy){
-        lobby.players=flipFinishedLobby(db,id,uid=>!!flipRotation?.isBot(uid));
-        lobby.settledAwards=lobby.players.filter(p=>p.payout>0).map(p=>({id:p.id,nick:p.nick,place:p.rank,amount:p.payout}));
-        payouts=lobby.settledAwards.filter(p=>p.place!=null).map(({place,amount})=>({place,amount}));
-        lobby.placesPaid=lobby.settledAwards.length;
-        lobby.bubble=null;
-      }
-      const counts = new Map(db.prepare('SELECT user_id,entry_count FROM tourney_award_entries WHERE tournament_id=? AND entry_id IS NOT NULL')
-        .all(id).map(r => [r.user_id,r.entry_count]));
+      const finishedGo = isFlipGo(t) && t.status==='completed'
+        ? completedGoResults(db,id,flipEntries?.goQualifiers ?? goAwards?.length,{skipped:db.prepare('SELECT stage FROM flip_event_state WHERE event=?').get(id)?.stage==='go_skipped'}) : null;
+      const targetStackResults=t.status==='completed' && /^target_stack:\d+$/.test(String(t.ticket||'')) ? completedTargetStackResults(db,t) : null;
+      const finished = (finishedGo ? withFlipFlightFinishes(db,id,finishedGo) : null) ?? targetStackResults ?? (t.status==='completed' ? completedTournamentResults(db,t) : null);
+      const lobbyPlayers = (finished ? finished.map(p=>({...p,country:countryOf.get(p.id)?.country || '',
+        ...(p.ticket && t.target_tournament_id ? {targetTournamentId:t.target_tournament_id} : {})})) : lobby.players).map(p=>({...p,entryCount:counts.get(p.id)||1,
+        ...(bountyMode(t) && t.mode==='BOUNTY' ? {bounty:p.isBot?0:room?bounties.head(t,p.id):bountyPart(t)} : {})}));
+      const boundedInt=(value,fallback,min,max)=>Number.isSafeInteger(Number(value)) && value!=null
+        ? Math.max(min,Math.min(max,Number(value))) : fallback;
+      const offset=boundedInt(url.searchParams.get('playersOffset'),0,0,Number.MAX_SAFE_INTEGER);
+      const limit=boundedInt(url.searchParams.get('playersLimit'),LOBBY_PLAYER_LIMIT,1,LOBBY_PLAYER_LIMIT);
+      const search=(url.searchParams.get('playersSearch')||'').trim().toLowerCase().slice(0,128);
+      const matched=search ? lobbyPlayers.filter(p=>p.nick.toLowerCase().includes(search)) : lobbyPlayers;
       return json(res, 200, {
-        tournament: t,
+        tournament: isShortDeckBounty(t) ? {...t,...entryCounts(db,t), activeEntries:db.prepare('SELECT COUNT(*) n FROM tourney_regs WHERE tournament_id=?').get(id).n,
+          myEntries:playEntry(db,t,userByToken(tokenFrom(req))?.id || 0)?.entries || 0} : isFlipGo(t)?{...t,flipEntries,go_starts_at:flipEntries?.directGo?flipFlightClosesAt(t,8):flipGoStartsAt(t),entry_closes_at:flipFlightClosesAt(t,8)}:t,
         prizePool: tournamentPrizePool(t),
         payouts,
         placesPaid: payouts.length,
-        bubble: bubblePlace(payouts),
+        bubble: settledLegacy || formingFlip || (Array.isArray(goAwards) && goAwards.length>0) || (flipEntries?.goQualifiers && payouts.length>=flipEntries.goQualifiers) ? null : bubblePlace(payouts),
+        finalBlinds: savedGoMeta?.blinds ?? null,
         playersLeft: room ? room.stats().playersLeft : null,
         ...lobby,
-        ...(t.status==='running' && isFlipGo(t) && !room ? {tables:flipLobbyTables(db,id) ?? lobby.tables} : {}),
         addonBreak: addonBreak(room?.tournament),
-        players: lobby.players.slice(0, LOBBY_PLAYER_LIMIT).map(p => ({...p, entryCount: counts.get(p.id) || 1,
-          ...(t.mode === 'BOUNTY' ? {bounty:p.isBot ? 0 : room ? bounties.head(t,p.id) : bountyPart(t)} : {})})),
-        ...(t.mode === 'MYSTERY' ? mysteryLobby(t,room,payouts.length) : {}),
+        ...(t.status==='running' && isFlipGo(t) && !room ? {tables:flipLobbyTables(db,id) ?? lobby.tables} : {}),
+        players: matched.slice(offset, offset+limit),
+        playersPage:{total:lobbyPlayers.length,matched:matched.length,offset,limit,hasMore:offset+limit<matched.length,
+          snapshot:createHash('sha256').update(JSON.stringify(lobbyPlayers)).digest('hex')},
+        ...(bountyMode(t) && t.mode==='MYSTERY' ? mysteryLobby(t,room,payouts.length) : {}),
       });
     }
 
     if (/^\/api\/tournaments\/[^/]+\/invitation$/.test(p) && req.method === 'POST') {
       const id = p.split('/')[3];
       const invite = (await readBody(req))?.invite;
-      const offer = typeof invite === 'string' && db.prepare(`SELECT t.id,t.name,t.buyin,t.fee,t.chip_economy FROM tournaments t
+      const offer = typeof invite === 'string' && db.prepare(`SELECT t.id,t.name,t.buyin,t.fee,t.chip_economy,t.ruleset FROM tournaments t
         JOIN tournament_invites i ON i.tournament_id=t.id WHERE t.enabled=1 AND t.private=1 AND t.id=? AND i.token=?`).get(id, invite);
-      return offer ? json(res, 200, offer) : json(res, 404, { error: 'Invitation not found' });
+      if (!offer) return json(res, 404, { error: 'Invitation not found' });
+      const {ruleset, ...terms} = offer;
+      return json(res, 200, ruleset==='play_flip_go' && !terms.chip_economy ? offer : terms);
     }
 
     if (/^\/api\/tournaments\/[^/]+\/invite$/.test(p) && req.method === 'POST') {
@@ -2904,20 +3363,6 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { invite: db.prepare('SELECT token FROM tournament_invites WHERE tournament_id=?').get(id).token });
     }
 
-    if (/^\/api\/tournaments\/[^/]+\/flip-flights$/.test(p) && req.method==='GET'){
-      const u=requireUser(req,res);if(!u)return;
-      const id=p.split('/')[3],t=db.prepare('SELECT * FROM tournaments WHERE id=? AND enabled=1').get(id);
-      if(process.env.GGPOKER_FLIP_LIVE_ENABLED!=='1'||!isFlipGo(t)||!canViewTournament(id,u.id))return json(res,404,{error:'Tournament not found'});
-      return json(res,200,{flights:flipFlights(db,id,u.id)});
-    }
-    if(p.startsWith('/api/tournaments/')&&p.endsWith('/flip-stage')){
-      const u=requireUser(req,res);if(!u)return;
-      const id=p.split('/')[3];
-      if(!db.prepare('SELECT 1 FROM tourney_regs WHERE tournament_id=? AND user_id=?').get(id,u.id))return json(res,403,{error:'Not registered'});
-      if(req.method==='GET')return json(res,200,flipEvents.view(id,u.id));
-      if(req.method==='POST'){try{return json(res,200,flipEvents.discard(id,u.id,await readBody(req)))}catch(e){return json(res,409,{error:e.message})}}
-      return json(res,405,{error:'Method not allowed'});
-    }
     if (p.startsWith('/api/tournaments/') && p.endsWith('/register') && req.method === 'POST') {
       const u = requireUser(req, res); if (!u) return;
       const id = p.split('/')[3];
@@ -2929,38 +3374,87 @@ const server = http.createServer(async (req, res) => {
         if (!ticket) return json(res, 409, { error: 'Buy or receive a ticket for this tournament first.' });
         return json(res, 200, { ok: true, ...organizerChipEvents.redeemTicket({ userId: u.id, ticketId: ticket.id }) });
       }
-      const body=(isFlipGo(t)||t.private)?await readBody(req):{};
+      const nStacks = Number(t.n_stacks) || 1;
+      const body=(isFlipGo(t)||t.private||nStacks>1)?await readBody(req):{};
+      // N-Stack: the player may start with more than one of their stacks in play.
+      const startStacks = parseStartStacks(nStacks > 1 ? body?.startStacks : undefined, nStacks);
+      if (startStacks === null) return json(res, 400, { error: `Choose 1 to ${nStacks} stacks to start with` });
       if (t.private && t.owner_id !== u.id) {
         const invite = body?.invite;
         if (typeof invite !== 'string' || !db.prepare('SELECT 1 FROM tournament_invites WHERE tournament_id=? AND token=?').get(id, invite)) return json(res, 403, { error: 'A tournament invitation is required' });
       }
+      if(isMysteryBattle(t)&&(t.status!=='registering'||t.entrants>=18))return json(res,409,{error:'Mystery Battle field closed'});
       if(isFlipGo(t)){
-        if(process.env.GGPOKER_FLIP_LIVE_ENABLED!=='1')return json(res,409,{error:'Flight registration is unavailable'});
-        if(body?.flight!==undefined && body?.flights!==undefined)return json(res,400,{error:'Select one flight or multiple flights'});
-        try{return json(res,200,registerFlipPlayFlights(db,id,u.id,body?.flights??[body?.flight],body?.stacks));}
-        catch(e){return json(res,e.status||400,{error:e.message});}
+        const legacy=hasLegacyFlipEntries(id);
+        if(!legacy){
+          if(body.flights!==undefined){
+            if(body.flight!==undefined)return json(res,400,{error:'Select one flight or multiple flights'});
+            try{return json(res,200,registerFlipPlayFlights(db,id,u.id,body.flights,body.stacks));}
+            catch(e){return json(res,e.status||400,{error:e.message});}
+          }
+          const explicit=body.flight!==undefined||body.stacks!==undefined;
+          const auto=explicit?null:flipFlights(db,id,u.id).find(f=>f.open);
+          try{return json(res,200,registerFlipPlayStacks(db,id,u.id,explicit?body.flight:auto?.flight,explicit?body.stacks:1));}
+          catch(e){return json(res,e.status||400,{error:e.message});}
+        }
+        if(body.flight!==undefined||body.flights!==undefined||body.stacks!==undefined)return json(res,409,{error:'This previously booked event uses single-stack registration'});
       }
-      t = db.prepare('SELECT * FROM tournaments WHERE id=?').get(id);
-      if (!t) return json(res,404,{error:'not found'});
-      const already = db.prepare('SELECT 1 FROM tourney_regs WHERE tournament_id = ? AND user_id = ?').get(id, u.id);
-      if (already) return json(res, 400, { error: 'Already registered' });
+      if(isFlipGo(t) && (t.status!=='registering'||t.entrants>=18))return json(res,409,{error:'Flip Stage registration closed'});
+      if (isShortDeckBounty(t)) {
+        try { changeEntry(db,t,u.id); } catch(e) { return json(res,400,{error:e.message}); }
+        const updated = {...t, entrants:t.entrants + 1};
+        const room = t.status === 'running' ? ensureTournamentRoom(updated) : TOURNAMENT_ROOMS.get(id);
+        if (room) Object.assign(room.tournament, {entrants:updated.entrants, prizePool:playPool(updated)});
+        if (t.status==='running') {
+          const result = room.seatRegistrants([u],{stack:t.starting_stack});
+          scheduleTournamentRoomSave(room);
+          if (result.failed.length) return json(res,202,{ok:true,seatPending:true});
+        }
+        return json(res,200,{ok:true});
+      }
+      const already = db.prepare('SELECT entry_id FROM tourney_regs WHERE tournament_id = ? AND user_id = ?').get(id, u.id);
+      if (t.phase_type === 'final') {
+        return json(res, 403, { error: 'Final Phase entry requires qualifying from a Day 1 flight' });
+      }
       const room = t.status === 'running' ? ensureTournamentRoom(t) : null;
+      const liveRoom = room || TOURNAMENT_ROOMS.get(id);
+      const seatedNow = !!liveRoom?.tableOf(u.id);
+      const reentryMax = Number(t.reentry_max) || 0;
+      const priorReentry = reentryMax !== 0 ? getReentryRecord(db, id, u.id) : null;
+      const canReenter = reentryMax !== 0 && !seatedNow && t.status === 'running'
+        && (reentryMax < 0 || (priorReentry?.entries || 0) < reentryMax + 1);
+      if (already && !canReenter) return json(res, 400, { error: 'Already registered' });
       if (room && !isShowcaseId(id) && hasSpentEntry(id, u.id)) {
         const count = db.prepare('SELECT entry_count FROM tourney_award_entries WHERE tournament_id=? AND user_id=?').get(id,u.id)?.entry_count ?? 0;
         if (!room.isFinished(u.id) || room.tableOf(u.id) || (t.reentry_max !== -1 && count > t.reentry_max))
           return json(res,400,{error:'You already entered this tournament'});
       }
       if (room) closeAtMoney(room, room.playersRemaining());
+      // A GG event closes late registration when the field reaches the money. Evaluate that
+      // now: waiting for the two-second sweep let a paid entry in after the bubble had burst.
+      if (room && t.payout_curve === 'gg') room.syncLifecycle();
+      const registrationClosedAt = room
+        ? Number(db.prepare('SELECT registration_closed_at FROM tournaments WHERE id = ?').get(id)?.registration_closed_at) || 0
+        : Number(t.registration_closed_at) || 0;
       if (t.itm_closed || room?.tournament.itm_closed) return json(res,400,{error:'Registration closed: field in the money'});
-      if (isShowcaseId(id) && TOURNAMENT_ROOMS.get(id)?.isFinished(u.id)) return json(res, 400, { error: 'You already played this demo tournament' });
+      if (isShowcaseId(id) && liveRoom?.isFinished(u.id)) return json(res, 400, { error: 'You already played this demo tournament' });
       if (!t.enabled || !['registering', 'running'].includes(t.status)) return json(res, 400, { error: 'Registration is closed' });
       if (tournamentIsFull(t, room)) return json(res, 400, { error: 'Tournament is full' });
       const startAt = Date.parse(t.start_at);
-      if ((room && !t.late_reg) || (Number.isFinite(startAt) && Date.now() > startAt + (Number(t.late_reg) || 0) * 60000)) {
+      const lateEnd = registrationClosedAt || (Number.isFinite(startAt) ? startAt + (Number(t.late_reg) || 0) * 60000 : null);
+      if ((room && !t.late_reg) || (lateEnd != null && Date.now() > lateEnd)) {
         return json(res, 400, { error: 'Late registration closed' });
       }
+      if (t.payout_curve === 'gg' && countUserLiveTournamentSeats(TOURNAMENT_ROOMS, LIVE_TABLES, u.id) >= MAX_CONCURRENT_TOURNAMENT_TABLES) {
+        return json(res, 409, { error: `You cannot play more than ${MAX_CONCURRENT_TOURNAMENT_TABLES} tournament tables simultaneously` });
+      }
       const total = t.buyin + t.fee;
-      if (u.balance < total) return json(res, 400, { error: 'Insufficient balance' });
+      if (u.balance < total * (usesFormatPlayWallet(t)?100:1)) return json(res, 400, { error: 'Insufficient balance' });
+      if (already && canReenter) {
+        // Re-entry: clear spent tourney_regs row so registerTournamentEntry records a fresh entry cleanly.
+        db.prepare('DELETE FROM tourney_regs WHERE tournament_id = ? AND user_id = ?').run(id, u.id);
+      }
+      const earlyBird = t.status === 'registering' && Number.isFinite(startAt) && Date.now() < startAt;
       let seat, previous, descriptor;
       try {
         registerTournamentEntry(u.id, t, randomUUID(), room && (() => {
@@ -2972,7 +3466,7 @@ const server = http.createServer(async (req, res) => {
             const slot = db.prepare('SELECT entry_count FROM tourney_award_entries WHERE tournament_id=? AND user_id=?').get(id,u.id);
             bounties.enter(t,u.id,slot.entry_count);
           }
-          seat = seatLateRegistrant(id, u);
+          seat = seatLateRegistrant(id, u, { startStacks });
         }));
       } catch (error) {
         if (previous && room.tableOf(u.id)) {
@@ -2982,11 +3476,295 @@ const server = http.createServer(async (req, res) => {
         }
         throw error;
       }
+      if (t.payout_curve === 'gg' || reentryMax !== 0 || t.bubble_protection || t.early_bird_pct) {
+        upsertReentryRecord(db, id, u.id, { earlyBird, startStacks });
+      }
+      if (liveRoom) {
+        const refreshed = db.prepare('SELECT * FROM tournaments WHERE id = ?').get(id);
+        if (refreshed) {
+          liveRoom.tournament.entrants = Number(refreshed.entrants) || liveRoom.tournament.entrants;
+          liveRoom.tournament.prizePool = tournamentPrizePool(refreshed);
+        }
+      }
       if (seat) notifyTournamentStarted(t, u.id, seat.tableId, seat.index);
       setMissionDone(u.id, 'daily-tourney');
-      return json(res, 200, { ok: true });
+      return json(res, 200, { ok: true, reentry: !!canReenter });
     }
 
+    if (p.startsWith('/api/tournaments/') && p.endsWith('/deal') && (req.method === 'GET' || req.method === 'POST')) {
+      const u = requireUser(req, res); if (!u) return;
+      const id = p.split('/')[3];
+      // The proposal names the finalists, their stacks and their shares: a private event shows
+      // it to the same people as its other details.
+      if (!canViewTournament(id, u.id)) return json(res, 404, { error: 'not found' });
+      const room = TOURNAMENT_ROOMS.get(id);
+      if (!room || room.winner) return json(res, 409, { error: 'Tournament room unavailable' });
+      if (req.method === 'GET') {
+        return json(res, 200, { ok: true, deal: room.tournament.dealState || null });
+      }
+      const body = await readBody(req);
+      let result;
+      if (body?.action === 'request' || body?.action === 'withdraw') {
+        result = room.toggleDealOptIn(u.id, body.action === 'request');
+      } else if (body?.action === 'accept' || body?.action === 'reject') {
+        result = room.respondDeal(u.id, body.action === 'accept');
+      } else {
+        return json(res, 400, { error: 'Unknown deal action' });
+      }
+      if (!result.ok) return json(res, 409, { error: result.error });
+      scheduleTournamentRoomSave(room);
+      return json(res, 200, result);
+    }
+
+    if (p.startsWith('/api/tournaments/') && p.endsWith('/rebuy') && req.method === 'POST') {
+      const u = requireUser(req, res); if (!u) return;
+      const id = p.split('/')[3];
+      const t = db.prepare('SELECT * FROM tournaments WHERE id = ?').get(id);
+      const room = TOURNAMENT_ROOMS.get(id);
+      if (!t || !room || room.winner) return json(res, 404, { error: 'Tournament not running' });
+      if (!t.rebuy_max || !usesGgReloadControls(t)) return json(res, 400, { error: 'Rebuys are not enabled for this tournament' });
+      const table = room.tableOf(u.id);
+      const seat = table?.seatOf(u.id);
+      if (!table || !seat?.player) return json(res, 400, { error: 'You must be seated to rebuy' });
+      if (room.dealLocksPool()) return json(res, 409, { error: 'Rebuys are closed while a deal is proposed or agreed' });
+      // Read the blind level now: the room's rebuyOpen flag is refreshed only by the two-second
+      // sweep, which sold a rebuy just after the period had closed.
+      if (room.syncLevel() > (Number(t.rebuy_until_level) || 6)) {
+        return json(res, 409, { error: 'Rebuy period has closed' });
+      }
+      if ((Number(seat.player.stack) || 0) + (Number(seat.player.pendingChips) || 0) > Number(t.starting_stack || 10_000)) {
+        return json(res, 409, { error: 'Stack must be at or below the starting stack to rebuy' });
+      }
+      if (t.rebuy_max > 0 && (seat.player.rebuysUsed || 0) >= t.rebuy_max) {
+        return json(res, 409, { error: `Maximum of ${t.rebuy_max} rebuys reached` });
+      }
+      const cost = Number(t.rebuy_cost) || Number(t.buyin) || 0;
+      const chips = Number(t.rebuy_chips) || Number(t.starting_stack) || 10_000;
+      const cur = usesFormatPlayWallet(t) ? 'PLAY' : 'USD';
+      if (u.balance < cost * (cur === 'PLAY' ? 100 : 1)) return json(res, 400, { error: 'Insufficient balance' });
+      const bustedBeforeRebuy = (Number(seat.player.stack) || 0) === 0;
+      // The chips, the charge, the pool and the saved room are one unit: a stop in between left
+      // a player charged for chips the restored room did not hold.
+      let applied;
+      try {
+        applied = commitReload(db, {
+          player: seat.player, room,
+          apply: () => table.applyTournamentRebuy(u.id, chips),
+          charge: () => {
+            if (cost > 0) addTransaction(u.id, 'tourney_rebuy', -cost, `Rebuy: ${t.name}`, cur, { tournamentId: id });
+            db.prepare('UPDATE tournaments SET extra_prize_pool = COALESCE(extra_prize_pool, 0) + ? WHERE id = ?').run(cost, id);
+            const refreshed = db.prepare('SELECT * FROM tournaments WHERE id = ?').get(id);
+            room.tournament.prizePool = refreshed ? tournamentPrizePool(refreshed) : (Number(room.tournament.prizePool) || 0) + cost;
+            db.prepare('UPDATE tournament_reentries SET rebuys = rebuys + 1 WHERE tournament_id = ? AND user_id = ?').run(id, u.id);
+          },
+          save: () => ROOM_OWNER.save(room, { voidLiveHands: true }).ok,
+        });
+      } catch (error) {
+        broadcastState(table);
+        return json(res, error.status || 500, { error: error.status ? error.message : 'The rebuy could not be completed. Nothing was charged.' });
+      }
+      if (!applied.ok) return json(res, 409, { error: applied.error });
+      if (bustedBeforeRebuy) table.clearRebuyHold(u.id);
+      broadcastState(table);
+      return json(res, 200, { ok: true, ...applied, prizePool: room.tournament.prizePool });
+    }
+
+    if (p.startsWith('/api/tournaments/') && p.endsWith('/addon') && req.method === 'POST') {
+      const u = requireUser(req, res); if (!u) return;
+      const id = p.split('/')[3];
+      const t = db.prepare('SELECT * FROM tournaments WHERE id = ?').get(id);
+      const room = TOURNAMENT_ROOMS.get(id);
+      if (!t || !room || room.winner) return json(res, 404, { error: 'Tournament not running' });
+      if (!(Number(t.addon_chips) > 0) || !usesGgReloadControls(t)) return json(res, 400, { error: 'Add-on is not enabled for this tournament' });
+      if (!addonPurchasable(room.tournament)) return json(res, 409, { error: 'Add-on is only available during the add-on break' });
+      const table = room.tableOf(u.id);
+      const addonSeat = table?.seatOf(u.id);
+      if (!addonSeat?.player) return json(res, 400, { error: 'You must be seated to take the add-on' });
+      if (room.dealLocksPool()) return json(res, 409, { error: 'The add-on is closed while a deal is proposed or agreed' });
+      // The add-on is for players still in the event. A seat that lost its last chips in the hand
+      // just finished is out; it only waits for the post-hand tick.
+      if ((Number(addonSeat.player.stack) || 0) + (Number(addonSeat.player.pendingChips) || 0) <= 0) {
+        return json(res, 409, { error: 'The add-on is for players who still have chips' });
+      }
+      const cost = (Number(t.addon_cost) || 0) + (Number(t.addon_fee) || 0);
+      const cur = usesFormatPlayWallet(t) ? 'PLAY' : 'USD';
+      if (u.balance < cost * (cur === 'PLAY' ? 100 : 1)) return json(res, 400, { error: 'Insufficient balance' });
+      const addonPool = Number(t.addon_cost) || 0;
+      // One unit, as for a rebuy: no charge without the chips in the saved room, and no chips
+      // (or a second add-on after a restart) without the charge.
+      let applied;
+      try {
+        applied = commitReload(db, {
+          player: addonSeat.player, room,
+          apply: () => table.applyTournamentAddon(u.id, Number(t.addon_chips)),
+          charge: () => {
+            if (cost > 0) addTransaction(u.id, 'tourney_addon', -cost, `Add-on: ${t.name}`, cur, { tournamentId: id });
+            db.prepare('UPDATE tournaments SET extra_prize_pool = COALESCE(extra_prize_pool, 0) + ? WHERE id = ?').run(addonPool, id);
+            const refreshed = db.prepare('SELECT * FROM tournaments WHERE id = ?').get(id);
+            room.tournament.prizePool = refreshed ? tournamentPrizePool(refreshed) : (Number(room.tournament.prizePool) || 0) + addonPool;
+            db.prepare('UPDATE tournament_reentries SET addon = 1 WHERE tournament_id = ? AND user_id = ?').run(id, u.id);
+          },
+          save: () => ROOM_OWNER.save(room, { voidLiveHands: true }).ok,
+        });
+      } catch (error) {
+        broadcastState(table);
+        return json(res, error.status || 500, { error: error.status ? error.message : 'The add-on could not be completed. Nothing was charged.' });
+      }
+      if (!applied.ok) return json(res, 409, { error: applied.error });
+      broadcastState(table);
+      return json(res, 200, { ok: true, ...applied, prizePool: room.tournament.prizePool });
+    }
+
+    if (p.startsWith('/api/tournaments/') && p.endsWith('/add-stack') && req.method === 'POST') {
+      const u = requireUser(req, res); if (!u) return;
+      const id = p.split('/')[3];
+      const t = db.prepare('SELECT * FROM tournaments WHERE id = ?').get(id);
+      const room = TOURNAMENT_ROOMS.get(id);
+      if (!t || !room || room.winner) return json(res, 404, { error: 'Tournament not running' });
+      const table = room.tableOf(u.id);
+      if (!table?.seatOf(u.id)) return json(res, 400, { error: 'You must be seated to add a reserve stack' });
+      const body = await readBody(req);
+      const count = Math.max(1, Math.floor(Number(body?.count) || 1));
+      const applied = table.applyReserveStack(u.id, Number(t.starting_stack) || 10_000, count);
+      if (!applied.ok) return json(res, 409, { error: applied.error });
+      broadcastState(table);
+      scheduleTournamentRoomSave(room);
+      return json(res, 200, applied);
+    }
+
+    if (p.startsWith('/api/tournaments/') && p.endsWith('/pick-seat') && req.method === 'POST') {
+      const u = requireUser(req, res); if (!u) return;
+      const id = p.split('/')[3];
+      const room = TOURNAMENT_ROOMS.get(id);
+      if (!room || room.winner) return json(res, 404, { error: 'Tournament not running' });
+      const body = await readBody(req);
+      const seatIndex = Number(body?.seat);
+      if (!Number.isInteger(seatIndex) || seatIndex < 0) return json(res, 400, { error: 'Invalid seat index' });
+      const resPick = room.pickFinalTableSeat(u.id, seatIndex);
+      if (!resPick.ok) return json(res, 409, { error: resPick.error });
+      scheduleTournamentRoomSave(room);
+      return json(res, 200, resPick);
+    }
+
+    if (p.startsWith('/api/admin/tournaments/') && p.endsWith('/cancel') && req.method === 'POST') {
+      const admin = requireAdmin(req, res); if (!admin) return;
+      const id = decodeURIComponent(p.slice('/api/admin/tournaments/'.length, -'/cancel'.length));
+      const t = db.prepare('SELECT * FROM tournaments WHERE id = ?').get(id);
+      if (!t) return json(res, 404, { error: 'not found' });
+      if (t.status === 'completed') return json(res, 409, { error: 'Tournament already completed' });
+      // Cash Chip events are backed by organizer tickets; refunding them through the wallet
+      // would leave the tickets locked and create an unrelated credit.
+      if (t.chip_economy) return json(res, 409, { error: 'Cancel a Cash Chip event through its organizer workflow' });
+      const cur = usesFormatPlayWallet(t) ? 'PLAY' : 'USD';
+      const room = TOURNAMENT_ROOMS.get(id);
+      const running = t.status !== 'registering' && !!room;
+      let refunds = [];
+      let ownRefunds = 0;
+      let dealAwards = [];
+      if (running) {
+        // No new hand from here on. A flight that has finished its hand runs its post-hand tick
+        // now, so a knockout is ranked and its bounty paid instead of vanishing with the room.
+        // A hand still in play is void: its players are refunded on their stacks at its start.
+        settleFinishedHands(room);
+        // That tick can end the event: the last hand's knockout leaves a champion, who is paid in
+        // full. There is then nothing left to cancel or refund.
+        if (room.winner || db.prepare('SELECT status FROM tournaments WHERE id = ?').get(id)?.status === 'completed') {
+          return json(res, 409, { error: 'The tournament finished while its last hand settled; nothing was cancelled' });
+        }
+        // Re-entry, rebuy and add-on events record an in-the-money finish without paying it until
+        // the end. Pay those finishers now, so the refund below subtracts money really paid.
+        settleDeferredPrizes(t, room);
+        // A deal by table vote that every finalist accepted is paid before the refund is worked
+        // out; one still being voted on is dropped.
+        if (room.deal?.status === 'settling') room.settleDeal();
+        if (room.deal?.status === 'voting') room.changeDeal(null, false);
+      }
+      const survivors = () => room.alivePlayers().filter((pl) => typeof pl.id === 'number' && pl.id > 0).map((pl) => {
+        const table = LIVE_TABLES.get(pl.tableId)?.table;
+        const atHandStart = table?.handInProgress() ? Number(table.handStartStack?.[pl.id]) : NaN;
+        return Number.isFinite(atHandStart) ? { ...pl, stack: atHandStart } : pl;
+      }).filter((pl) => pl.stack > 0);
+      if (t.payout_curve !== 'gg') {
+        // An older format keeps its own cancellation, the one deleting the event uses: every
+        // unspent buy-in and reload goes back and the bounty ledger is settled. The GG refund
+        // schedule reads neither the reload pool nor that ledger, so it left paid rebuys and
+        // bounty balances out of the refunds.
+        if (running) {
+          // What a final-table deal fixed is settled first: the reserve of a deal by table vote,
+          // or the awards agreed through the tournament controls, paid as prizes so the entry
+          // refund below does not also hand those finalists their buy-in back.
+          const settlement = legacyDealSettlement({ survivors: survivors(), tableDeal: room.deal, mttDeal: room.mttDeal });
+          for (const prize of settlement.prizes) {
+            recordTournamentPrize(prize.id, id, 'tourney_payout', prize.amount, `${t.name} — ICM deal`, `deal-cancel:${id}:${prize.id}`);
+          }
+          refunds = settlement.refunds;
+          dealAwards = settlement.prizes;
+        }
+        ownRefunds = refundCancelledTournament(db.prepare('SELECT * FROM tournaments WHERE id = ?').get(id), `Cancelled: ${t.name}`);
+      } else if (!running) {
+        const regs = db.prepare('SELECT r.user_id AS id, u.nick FROM tourney_regs r JOIN users u ON u.id = r.user_id WHERE r.tournament_id = ?').all(id);
+        refunds = computeCancellationRefunds({ phase: 'before_start', survivors: regs, buyinPerPlayer: t.buyin, feePerPlayer: t.fee });
+      } else {
+        refunds = runningCancellationRefunds({
+          survivors: survivors(), payouts: room.payouts(), finished: room.finished || [], fee: t.fee,
+          poolFor: (inTheMoney) => ggPrizePool(t, { dropGuarantee: !inTheMoney }),
+          tableDeal: room.deal, mttDeal: room.mttDeal,
+        });
+        // Funded Mystery: the survivors share the envelope money nobody has drawn. It is held
+        // apart from the prize pool and no seat carries a bounty of its own to refund.
+        const mysteryLeft = undrawnMysteryBounty(room.tournament);
+        if (mysteryLeft > 0 && refunds.length) {
+          const each = Math.floor(mysteryLeft / refunds.length);
+          refunds = refunds.map((r, i) => {
+            const share = each + (i < mysteryLeft % refunds.length ? 1 : 0);
+            return { ...r, bountyRefund: (Number(r.bountyRefund) || 0) + share, totalRefund: r.totalRefund + share };
+          });
+        }
+      }
+      // The refunds, the registrations, the phase entries and the event's status change together
+      // or not at all, and each refund is keyed to this run: a cancellation that failed part-way
+      // and is tried again pays nobody twice.
+      commitCancellation(db, {
+        tournamentId: id, run: t.start_at || '', refunds,
+        credit: (r, reference) => addTransactionEx(r.id, 'tourney_cancel_refund', r.totalRefund, `Cancelled: ${t.name}`, cur,
+          { tournamentId: id, reference, onDuplicate: 'skip' }),
+        finish: () => {
+          db.prepare('DELETE FROM tourney_regs WHERE tournament_id = ?').run(id);
+          // A cancelled final has settled with its qualifiers; what it took is not left for the next.
+          if (running && t.phase_type === 'final' && t.phase_group) releasePhaseEntries(db, t.phase_group, phaseRunKey(t));
+          db.prepare("UPDATE tournaments SET status='completed', enabled=0 WHERE id=?").run(id);
+        },
+      });
+      // Only now is the room let go: until the cancellation is written, a retry still finds it.
+      if (room) disposeTournamentRoom(id, { force: true });
+      return json(res, 200, { ok: true, refunded: refunds.length + ownRefunds, refunds, ...(dealAwards.length ? { dealAwards } : {}) });
+    }
+
+    if(p.startsWith('/api/tournaments/')&&p.endsWith('/go-deal')){
+      const u=requireUser(req,res);if(!u)return;
+      const id=p.split('/')[3], body=req.method==='POST'?await readBody(req):null;
+      const room=TOURNAMENT_ROOMS.get(id),deal=room?.goDeal;
+      if(!deal || !room.finalTable || !room.tournament.flipGoFinal || room.winner)return json(res,409,{error:'Go final table unavailable'});
+      const players=room.alivePlayers(),ids=players.map(p=>p.id);
+      if(!ids.includes(u.id))return json(res,403,{error:'Only remaining finalists may negotiate'});
+      try{
+        if(req.method==='POST'){
+          if(body.action==='request'||body.action==='withdraw')deal.interest(u.id,body.action==='request',ids);
+          else if(body.action==='accept'||body.action==='reject')deal.vote(u.id,body.offerId,body.action==='accept',players,Date.now(),o=>settleGoDeal(id,o));
+          else return json(res,400,{error:'Unknown deal action'});
+          if((body.action==='accept'||body.action==='reject') && !deal.offer)room.tableOf(u.id)?.maybeStart();
+        }else if(req.method!=='GET')return json(res,405,{error:'Method not allowed'});
+        return json(res,200,{interested:deal.interested.has(u.id),accepted:deal.accepted.has(u.id),offer:deal.offer,completed:deal.completed});
+      }catch(e){return json(res,409,{error:e.message})}
+    }
+    if(p.startsWith('/api/tournaments/')&&p.endsWith('/flip-stage')){
+      const u=requireUser(req,res);if(!u)return;
+      const id=p.split('/')[3];
+      if(!db.prepare('SELECT 1 FROM tourney_regs WHERE tournament_id=? AND user_id=?').get(id,u.id))return json(res,403,{error:'Not registered'});
+      if(req.method==='GET')return json(res,200,flipEvents.view(id,u.id));
+      if(req.method==='POST'){try{return json(res,200,flipEvents.discard(id,u.id,await readBody(req)))}catch(e){return json(res,409,{error:e.message})}}
+      return json(res,405,{error:'Method not allowed'});
+    }
     if (p.startsWith('/api/tournaments/') && p.endsWith('/play') && req.method === 'POST') {
       const u = requireUser(req, res); if (!u) return;
       const id = p.split('/')[3];
@@ -2994,6 +3772,8 @@ const server = http.createServer(async (req, res) => {
       if (!t) return json(res, 404, { error: 'not found' });
       if (t.chip_economy && t.status === 'registering' && Date.parse(t.start_at) > Date.now()) return json(res, 409, { error: 'This Cash Chip tournament starts at its scheduled time.' });
       const reg = db.prepare('SELECT 1 FROM tourney_regs WHERE tournament_id = ? AND user_id = ?').get(id, u.id);
+      if(t.id.startsWith('play-rotation-') && t.status==='registering')return json(res,409,{error:'This event starts at its scheduled time'});
+      if(isMysteryBattle(t)&&t.status==='registering')return json(res,409,{error:'Waiting for 18 players'});
       if(isFlipGo(t)){
         if(!reg)return json(res,403,{error:'Register before the Flip starts'});
         if(t.status==='registering')return json(res,409,{error:'Waiting for the scheduled Flip Stage'});
@@ -3006,12 +3786,24 @@ const server = http.createServer(async (req, res) => {
         disposeTournamentRoom(id, { force: true });
         return json(res, 400, { error: 'This tournament has finished' });
       }
+      if (isShortDeckBounty(t) && t.status==='registering' && (Date.now()<Date.parse(t.start_at) || t.entrants<3)) return json(res,409,{error:'Starts at the scheduled time with at least three entries'});
       // Already in the event (including the winner back on their table).
       if (seated) {
         return json(res, 200, { ok: true, tableId: seated.cfg.id, tableIndex: room.flightIndexOf(seated.cfg.id) });
       }
       // One registration buys exactly one stack; it is consumed when the player busts, leaves or wins.
-      if (!reg && !seated) return json(res, 400, { error: 'Register first' });
+      let qualifiedPhaseEntry = null;
+      if (t.phase_type === 'final' && t.phase_group) {
+        if (room.isFinished(u.id)) {
+          return json(res, 400, { error: 'Your Final Phase entry has already finished' });
+        }
+        const qualifiers = loadResolvedPhaseQualifiers(db, t.phase_group, t.day1_carry_mode || 'best', t.status === 'running' ? phaseRunKey(t) : null);
+        qualifiedPhaseEntry = qualifiers.find((q) => q.userId === u.id) || null;
+        if (!qualifiedPhaseEntry && !seated) {
+          return json(res, 403, { error: 'You must qualify from a Day 1 flight to play the Final Phase' });
+        }
+      }
+      if (!reg && !seated && !qualifiedPhaseEntry) return json(res, 400, { error: 'Register first' });
       // A demo event starts on its schedule, when the keeper seats its bots.
       if (isShowcaseId(t.id) && t.status === 'registering') return json(res, 409, { error: 'This demo tournament starts at its scheduled time.' });
       // An event starts at its scheduled time, never because one registrant opened it.
@@ -3020,6 +3812,14 @@ const server = http.createServer(async (req, res) => {
       if (startTournament(t)) {
         const own = room.tableOf(u.id);
         if (own) return json(res, 200, { ok: true, tableId: own.cfg.id, tableIndex: room.flightIndexOf(own.cfg.id) });
+        // The start seats every registrant. One it could not seat (the field was full, or the
+        // player is already at four tables) had the entry refunded and holds no seat to claim.
+        if (!qualifiedPhaseEntry) {
+          const atLimit = countUserLiveTournamentSeats(TOURNAMENT_ROOMS, LIVE_TABLES, u.id) >= MAX_CONCURRENT_TOURNAMENT_TABLES;
+          return json(res, 409, { error: atLimit
+            ? `You are already playing ${MAX_CONCURRENT_TOURNAMENT_TABLES} tournament tables; your entry was refunded.`
+            : 'No seat was available at the start; your entry was refunded.' });
+        }
       }
       if (t.chip_economy) return json(res, 409, { error: 'No active tournament seat. The event may require reconciliation.' });
       // Below its minimum field the event was cancelled (or moved to tomorrow) and refunded.
@@ -3028,7 +3828,13 @@ const server = http.createServer(async (req, res) => {
       }
       // A paid registrant gets an additional seat; existing bot competitors keep
       // their accumulated stacks, just like every other tournament entrant.
-      const result = room.seat({ id: u.id, nick: u.nick, avatar: u.avatar }, { stack: t.starting_stack, fillBots: false, preserveBots: true });
+      const playStack = qualifiedPhaseEntry ? qualifiedPhaseEntry.stack : t.starting_stack;
+      const result = isShortDeckBounty(t)
+        ? room.allocate(u, playStack, { preserveBots: true }).response
+        : room.seat(
+          { id: u.id, nick: u.nick, avatar: u.avatar, ...(qualifiedPhaseEntry ? { bounty: qualifiedPhaseEntry.bounty } : {}) },
+          { stack: playStack, fillBots: false, preserveBots: true },
+        );
       if (!result.ok) return json(res, 400, { error: result.error });
       const table = getLiveTable(result.tableId);
       if (!table) return json(res, 500, { error: 'cannot create table' });
@@ -3043,19 +3849,25 @@ const server = http.createServer(async (req, res) => {
       const u = requireUser(req, res); if (!u) return;
       const id = p.split('/')[3];
       const t = db.prepare('SELECT * FROM tournaments WHERE id = ?').get(id);
-      const already = db.prepare('SELECT 1 FROM tourney_regs WHERE tournament_id = ? AND user_id = ?').get(id, u.id);
+      const already = db.prepare('SELECT entry_id FROM tourney_regs WHERE tournament_id = ? AND user_id = ?').get(id, u.id);
       if (!already || !t) return json(res, 400, { error: 'Not registered' });
       if (t.status !== 'registering') return json(res, 400, { error: 'Unregistration is closed' });
-      if(isFlipGo(t)){
-        const body=await readBody(req);
-        if(body?.flight!=null && (!Number.isInteger(body.flight)||body.flight<1||body.flight>8))return json(res,400,{error:'Invalid flight'});
-        try{return json(res,200,refundFlipPlayEntries(db,id,u.id,body?.flight??null));}
-        catch(e){return json(res,e.status||409,{error:e.message});}
-      }
+      if(String(already.entry_id||'').startsWith('satellite:'))return json(res,409,{error:'Satellite qualification is a reserved target seat and cannot be exchanged for chips or cancelled.'});
+      const reentryMeta = getReentryRecord(db, id, u.id);
+      const unregCheck = canUnregisterEntry({ tournament: t, entry: { locked: !!reentryMeta?.locked } });
+      if (!unregCheck.ok) return json(res, 409, { error: unregCheck.error });
       if (t.chip_economy) {
         const ticket = db.prepare("SELECT id FROM organizer_chip_tickets WHERE tournament_id=? AND holder_id=? AND state='redeemed'").get(id, u.id);
         if (!ticket) return json(res, 409, { error: 'Matching tournament ticket required.' });
         return json(res, 200, { ok: true, ...organizerChipEvents.unregisterTicket({ userId: u.id, ticketId: ticket.id }) });
+      }
+      if(isFlipGo(t) && db.prepare("SELECT 1 FROM flip_play_entries WHERE tournament_id=? AND user_id=? AND status='paid'").get(id,u.id)){
+        try{return json(res,200,refundFlipPlayEntries(db,id,u.id));}catch(e){return json(res,e.status||400,{error:e.message});}
+      }
+      if(isFlipGo(t) && t.status!=='registering')return json(res,409,{error:'Flip Stage already started'});
+      if (isShortDeckBounty(t)) {
+        try { changeEntry(db,t,u.id,{cancel:true}); } catch(e) { return json(res,400,{error:e.message}); }
+        return json(res,200,{ok:true});
       }
       // A seated player is in the event on every flight, not just the legacy table.
       const seatedOnFlight = TOURNAMENT_ROOMS.get(id)?.tableOf(u.id);
@@ -3063,6 +3875,8 @@ const server = http.createServer(async (req, res) => {
         return json(res, 400, { error: 'You are already playing this tournament' });
       }
       refundTournamentEntry(u.id, t);
+      // The refunded entry no longer counts toward the re-entry cap or the early-bird bonus.
+      db.prepare('DELETE FROM tournament_reentries WHERE tournament_id = ? AND user_id = ?').run(id, u.id);
       return json(res, 200, { ok: true });
     }
 
@@ -3653,6 +4467,7 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, {
         user: { id: target.id, nick: target.nick, avatar: target.avatar, vip_level: target.vip_level, country: target.country, created_at: target.created_at },
         stats: { played, won, biggest },
+        ...(PUBLIC_PROFILE_STATS.read(id)||{}),
         friend: !!friend, pending: !!pending,
         online: [...LIVE_TABLES.values()].some((e) => e.table.seatOf(id)),
       });
@@ -4094,6 +4909,28 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, result);
     }
 
+    const auditMatch = p.match(/^\/api\/admin\/tournaments\/([^/]+)\/audit$/);
+    if (auditMatch && req.method === 'GET') {
+      const a = requireAdmin(req, res); if (!a) return;
+      const tournamentId = decodeURIComponent(auditMatch[1]);
+      const tournament = db.prepare('SELECT id,name,game,format,mode,status,owner_id FROM tournaments WHERE id=?').get(tournamentId);
+      if (!tournament) return json(res, 404, { error: 'Tournament not found' });
+      const limitRaw = Number(url.searchParams.get('limit') || 50), offsetRaw = Number(url.searchParams.get('offset') || 0);
+      const walletLimitRaw = Number(url.searchParams.get('walletLimit') || 50), walletOffsetRaw = Number(url.searchParams.get('walletOffset') || 0);
+      const limit = Number.isSafeInteger(limitRaw) && limitRaw > 0 ? Math.min(limitRaw, 200) : 50;
+      const offset = Number.isSafeInteger(offsetRaw) && offsetRaw >= 0 ? offsetRaw : 0;
+      const walletLimit = Number.isSafeInteger(walletLimitRaw) && walletLimitRaw > 0 ? Math.min(walletLimitRaw, 200) : 50;
+      const walletOffset = Number.isSafeInteger(walletOffsetRaw) && walletOffsetRaw >= 0 ? walletOffsetRaw : 0;
+      const total = db.prepare('SELECT COUNT(*) n FROM hands WHERE tournament_id=?').get(tournamentId).n;
+      const walletTotal = db.prepare('SELECT COUNT(*) n FROM transactions WHERE tournament_id=?').get(tournamentId).n;
+      const rows = db.prepare('SELECT hand_id,hand_no,table_id,table_name,game,players,board,pot,result,actions,meta,created_at FROM hands WHERE tournament_id=? ORDER BY id DESC LIMIT ? OFFSET ?').all(tournamentId, limit, offset);
+      const clean = (value) => { if (!value || typeof value !== 'object') return value; if (Array.isArray(value)) return value.map(clean); const out = {}; for (const [k,v] of Object.entries(value)) if (!['cards','heroCards','hero_cards','holeCards','hole_cards'].includes(k)) out[k] = clean(v); return out; };
+      const hands = rows.map((row) => ({ ...row, pot: flipHistoryPot(row.pot, JSON.parse(row.result || '{}'), JSON.parse(row.meta || '{}')), players: clean(JSON.parse(row.players || '[]')), result: clean(JSON.parse(row.result || '{}')), actions: clean(JSON.parse(row.actions || '[]')), meta: clean(JSON.parse(row.meta || '{}')) }));
+      const walletEntries = db.prepare('SELECT id,user_id,kind,currency,amount,balance_after,memo,reference,created_at FROM transactions WHERE tournament_id=? ORDER BY id DESC LIMIT ? OFFSET ?').all(tournamentId, walletLimit, walletOffset);
+      const dealRow=db.prepare('SELECT receipt FROM go_deals WHERE event=?').get(tournamentId);
+      return json(res, 200, { tournament, hands, walletEntries, goDeal:dealRow?JSON.parse(dealRow.receipt):null, paging: { limit, offset, total }, walletPaging: { limit: walletLimit, offset: walletOffset, total: walletTotal } });
+    }
+
     if (p === '/api/admin/stats') {
       const a = requireAdmin(req, res); if (!a) return;
       const users = db.prepare('SELECT COUNT(*) c FROM users WHERE deleted_at IS NULL').get().c;
@@ -4170,12 +5007,11 @@ const server = http.createServer(async (req, res) => {
         const currency = { balance: 'USD', play_chips: 'PLAY', tickets: 'TICKET', gems: 'GEM' };
         for (const [field, cur] of Object.entries(currency)) {
           if (body[field] == null) continue;
+          if (field === 'play_chips' && body.balance != null) continue; // Old clients submit both aliases; balance is canonical.
           const next = toInt(body[field], { min: 0, max: 1e13 });
           if (next === null) return json(res, 400, { error: `Invalid value for ${field}` });
-          const current = cur === 'PLAY' ? target.balance / 100 : Number(target[field] || 0);
-          if (field === 'play_chips' && body.balance != null) continue;
-          const delta = next - current;
-          if (delta !== 0) addTransaction(id, 'admin_set', delta, `Admin set ${field} by ${a.login}`, cur);
+          const delta = field === 'play_chips' ? next * 100 - target.balance : next - Number(target[field] || 0);
+          if (delta !== 0) addTransaction(id, 'admin_set', delta, `Admin set ${field} by ${a.login}`, field === 'play_chips' ? 'USD' : cur);
         }
         for (const field of ['xp', 'vip_level', 'vip_points']) {
           if (body[field] == null) continue;
@@ -4268,29 +5104,110 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { tables: db.prepare('SELECT * FROM tables ORDER BY sort').all() });
     }
 
+    if (/^\/api\/admin\/tournaments\/[^/]+\/satellite-target$/.test(p) && req.method === 'POST') {
+      const a = requireAdmin(req, res); if (!a) return;
+      if (!requireManagement(a, 'tournaments-manager', 'admin_satellite_target_bind', res)) return;
+      const id = decodeURIComponent(p.split('/')[4]);
+      const body = await readBody(req);
+      try {
+        return json(res, 200, bindManagedSatelliteTarget(db, { sourceId: id, targetId: body?.target_tournament_id, actor: a.login }));
+      } catch (error) {
+        return json(res, error.status || 400, { error: error.message, code: error.code || 'satellite_target_invalid' });
+      }
+    }
+
+    if (/^\/api\/admin\/tournaments\/[^/]+\/go-prize-tables$/.test(p) && ['GET','PUT'].includes(req.method)) {
+      const a = requireAdmin(req, res); if (!a) return;
+      if (req.method === 'PUT' && !requireManagement(a, 'tournaments-manager', 'admin_go_prize_tables', res)) return;
+      const id = decodeURIComponent(p.split('/')[4]);
+      try {
+        const result = req.method === 'GET' ? goPrizeTables.read(id)
+          : goPrizeTables.write({id, spec:(await readBody(req)).go_prize_tables, actor:a.login});
+        return json(res,200,result);
+      } catch(error) {
+        return json(res,error.status || 400,{error:error.message,code:error.code || 'go_prize_tables_invalid'});
+      }
+    }
+
     if (p === '/api/admin/tournaments' && req.method === 'POST') {
       const a = requireAdmin(req, res); if (!a) return;
       const b = await readBody(req);
+      const cancelCustomFlip = b.delete && b.id && db.prepare(`SELECT 1 FROM tournaments t
+        WHERE t.id=? AND t.status='registering' AND t.ruleset='play_flip_go'
+        AND EXISTS(SELECT 1 FROM audit_log WHERE action='save_play_flip_go' AND detail=t.id)`).get(b.id);
+      if (!cancelCustomFlip && b.id && db.prepare('SELECT 1 FROM play_rotation_slots WHERE id=?').get(b.id))
+        return json(res,409,{error:'This managed Play Money rotation event is immutable.'});
       if (db.prepare('SELECT 1 FROM tournaments WHERE id=? AND chip_economy=1').get(b.id || '')) return json(res, 409, { error: 'Manage Cash Chip events through their owner workflow.' });
+      if (isShortDeckBounty(db.prepare('SELECT * FROM tournaments WHERE id=?').get(b.id || '')))
+        return json(res,409,{error:'This Play Money event has a fixed entry and settlement schedule.'});
+      if (isMysteryBattle(db.prepare('SELECT * FROM tournaments WHERE id=?').get(b.id || '')))
+        return json(res,409,{error:'This Mystery Battle event has fixed Play Money rules and settlement.'});
+      if (db.prepare("SELECT 1 FROM tourney_regs WHERE tournament_id=? AND entry_id LIKE 'satellite:%'").get(b.id||''))return json(res,409,{error:'This event has reserved satellite seats; its terms and target must be preserved.'});
       if (b.delete) {
-        refundCancelledTournament(db.prepare('SELECT * FROM tournaments WHERE id=?').get(b.id || ''), 'Tournament cancelled');
+        const event=db.prepare('SELECT * FROM tournaments WHERE id=?').get(b.id || '');
+        refundCancelledTournament(event, 'Tournament cancelled');
         disposeTournamentRoom(b.id, { force: true });
-        db.prepare('DELETE FROM tournaments WHERE id = ?').run(b.id);
+        if (event && (usesFormatPlayWallet(event) || isShortDeckBounty(event)))
+          db.prepare("UPDATE tournaments SET enabled=0,status=CASE WHEN status IN ('registering','running') THEN 'cancelled' ELSE status END WHERE id=?").run(b.id);
+        else db.prepare('DELETE FROM tournaments WHERE id = ?').run(b.id);
         return json(res, 200, { ok: true });
       }
       if (!requireManagement(a, 'tournaments-manager', 'admin_tournament_configure', res)) return;
-      if (b.table_size !== undefined && ![6, 8, 9].includes(b.table_size)) return json(res, 400, { error: 'Use 6, 8 or 9 seats per table.' });
+      if (goPrizeTables.has(b.id || '')) return json(res,409,{error:'This event has exact prize tables. Create a new event to change its terms.'});
+      if (b.go_prize_tables !== undefined && b.preset !== 'play_flip_go') return json(res,400,{error:'Exact Go prize tables require the Play Money Flip & Go preset.'});
+      if (b.preset === 'play_short_deck_pko') {
+        if (b.id && isShortDeckBounty(db.prepare('SELECT * FROM tournaments WHERE id=?').get(b.id))) return json(res, 409, { error: 'This Play Money event has a fixed entry and settlement schedule.' });
+        const id = b.id || `play-short-deck-bounty-${Date.now()}`;
+        const start = b.start_at || new Date(Date.now() + 3600000).toISOString();
+        if (!Number.isFinite(Date.parse(start)) || Date.parse(start) <= Date.now()) return json(res, 400, { error: 'Choose a future tournament start time.' });
+        db.prepare(`INSERT INTO tournaments (id,name,game,buyin,fee,gtd,start_at,status,max_players,entrants,starting_stack,blind_speed,late_reg,format,mode,bounty,ticket,enabled,ruleset,play_money)
+          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,'play_short_deck_pko',1)
+          ON CONFLICT(id) DO UPDATE SET name=excluded.name,start_at=excluded.start_at,enabled=excluded.enabled`).run(
+          id, String(b.name || 'Short Deck Bounty · Play Money').slice(0, 60), 'shortdeck', 994, 86, 80000, new Date(start).toISOString(), 'registering', 144, 0, 10000, 8, 100, 'Short Deck', 'BOUNTY', 500, '',
+        );
+        db.prepare('INSERT INTO audit_log(actor,action,detail) VALUES (?,?,?)').run(a.login, 'save_play_short_deck_pko', id);
+        return json(res, 200, { ok: true, id, preset: 'play_short_deck_pko' });
+      }
+      if (b.preset === 'play_holdem_pko') {
+        if (!rotationEnabled || b.fill_with_bots !== true) return json(res, 400, { error: 'Enable Play Money rotation and bot fill to schedule this preset.' });
+        const id = b.id || `play-rotation-pko-${Date.now()}`;
+        const start = b.start_at || new Date(Date.now() + 3600000).toISOString();
+        if (!Number.isFinite(Date.parse(start)) || Date.parse(start) <= Date.now()) return json(res, 400, { error: 'Choose a future tournament start time.' });
+        if (db.prepare('SELECT 1 FROM tournaments WHERE id=?').get(id)) return json(res, 409, { error: 'Tournament ID is already in use.' });
+        db.exec('BEGIN IMMEDIATE');
+        try {
+          db.prepare(`INSERT INTO tournaments (id,name,game,buyin,fee,gtd,start_at,status,max_players,entrants,starting_stack,blind_speed,late_reg,format,mode,bounty,ticket,enabled,ruleset,play_money,payout_curve)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,'play_holdem_pko',1,'gg')`).run(id, String(b.name || 'Hold’em PKO · Play Money').slice(0, 60), 'holdem', 100, 0, 0, new Date(start).toISOString(), 'registering', 9, 0, 1000, 1, 0, 'NLH', 'BOUNTY', 50, '');
+          db.prepare('INSERT INTO play_rotation_slots(id,start_at,format) VALUES(?,?,?)').run(id, new Date(start).toISOString(), 'pko');
+          db.prepare('INSERT INTO audit_log(actor,action,detail) VALUES (?,?,?)').run(a.login, 'save_play_holdem_pko', id);
+          db.exec('COMMIT');
+        } catch (error) { db.exec('ROLLBACK'); return json(res, error.status || 400, { error: error.message }); }
+        return json(res, 200, { ok: true, id, preset: 'play_holdem_pko', bots: 'scheduler-filled' });
+      }
+      if (b.preset === 'play_mystery_battle') {
+        const id = b.id || `${MYSTERY_BATTLE_RULES.idPrefix}-${Date.now()}`;
+        if (db.prepare('SELECT 1 FROM tournaments WHERE id=?').get(id)) return json(res,409,{error:'Tournament ID is already in use.'});
+        const start = b.start_at || new Date(Date.now() + 3600000).toISOString();
+        if (!Number.isFinite(Date.parse(start)) || Date.parse(start) <= Date.now()) return json(res,400,{error:'Choose a future tournament start time.'});
+        db.prepare(`INSERT INTO tournaments (id,name,game,buyin,fee,gtd,start_at,status,max_players,entrants,starting_stack,blind_speed,late_reg,format,mode,bounty,ticket,enabled,ruleset,play_money)
+          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,'play_mystery_battle',1)`).run(
+          id, String(b.name || 'Mystery Battle Royale · Play Money').slice(0,60), 'rush', 92, 8,
+          MYSTERY_BATTLE_RULES.prizePool, new Date(start).toISOString(), 'registering',
+          MYSTERY_BATTLE_RULES.entrants, 0, 1000, 1, 0, 'NLH', 'MYSTERY', 0, '',
+        );
+        db.prepare('INSERT INTO audit_log(actor,action,detail) VALUES (?,?,?)').run(a.login,'save_play_mystery_battle',id);
+        return json(res,200,{ok:true,id,preset:'play_mystery_battle'});
+      }
       if (b.preset === 'play_flip_go') {
-        if(process.env.GGPOKER_FLIP_LIVE_ENABLED!=='1')return json(res,409,{error:'Play Money Flip events are not enabled'});
         const buyin=b.buyin ?? 100,fee=b.fee ?? 0;
         if(!Number.isSafeInteger(buyin)||buyin<1||buyin>1_000_000_000)return json(res,400,{error:'Prize contribution must be 1 to 1,000,000,000 whole Play Money per stack.'});
         if(!Number.isSafeInteger(fee)||fee<0||fee>1_000_000_000)return json(res,400,{error:'Fee must be 0 to 1,000,000,000 whole Play Money per stack.'});
         const id = b.id || `play-flip-go-${Date.now()}`;
         const capacity=b.max_players ?? 18;
-        if(!Number.isSafeInteger(capacity)||capacity<2||capacity>5000)return json(res,400,{error:'Choose 2 to 5,000 seats per Flip flight.'});
         const withBots=b.fill_with_bots===true;
-        if(withBots && (!flipRotation || capacity<12 || buyin!==100 || fee!==0))
+        if(withBots && (!rotationEnabled || capacity<12 || buyin!==100 || fee!==0))
           return json(res,400,{error:'Bot starts require the Play Money rotation, at least 12 seats, a 100 PLAY buy-in and zero fee.'});
+        if(!Number.isSafeInteger(capacity)||capacity<2||capacity>5000)return json(res,400,{error:'Choose 2 to 5,000 seats per Flip flight.'});
         const guarantee=b.gtd ?? 0;
         if(!Number.isSafeInteger(guarantee)||guarantee<0||guarantee>1_000_000_000)return json(res,400,{error:'Guarantee must be 0 to 1,000,000,000 whole Play Money chips.'});
         if(goPrizeTables.hasHistory(id)||db.prepare('SELECT 1 FROM tournaments WHERE id=?').get(id))return json(res,409,{error:'Tournament ID is already in use.'});
@@ -4302,8 +5219,8 @@ const server = http.createServer(async (req, res) => {
           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,'play_flip_go',1)`).run(
           id, String(b.name || 'Flip & Go · Play Money').slice(0, 60), 'holdem', buyin, fee, guarantee, new Date(start).toISOString(), 'registering', capacity, 0, 1000, 8, 0, 'NLH', 'STANDARD', 0, '',
         );
-        db.prepare('INSERT INTO audit_log(actor,action,detail) VALUES (?,?,?)').run(a.login, 'save_play_flip_go', id);
         if(withBots)db.prepare('INSERT INTO play_rotation_slots(id,start_at,format) VALUES(?,?,?)').run(id,new Date(start).toISOString(),'flip');
+        db.prepare('INSERT INTO audit_log(actor,action,detail) VALUES (?,?,?)').run(a.login, 'save_play_flip_go', id);
         if(b.go_prize_tables !== undefined) goPrizeTables.write({id,spec:b.go_prize_tables,actor:a.login,transactionOwned:true});
         db.exec('COMMIT');
         } catch(error) {
@@ -4313,6 +5230,16 @@ const server = http.createServer(async (req, res) => {
         return json(res, 200, { ok: true, id, preset: 'play_flip_go' });
       }
       const id = b.id || `t${Date.now()}`;
+      const targetId=String(b.target_tournament_id || '').trim();
+      const source=db.prepare('SELECT * FROM tournaments WHERE id=?').get(id);
+      if(source && source.target_tournament_id && source.target_tournament_id!==targetId && (source.status!=='registering'||source.entrants>0))return json(res,409,{error:'Ticket targets are fixed once registration has entrants.'});
+      if(targetId){
+        if(source && source.target_tournament_id!==targetId && (source.status!=='registering'||source.entrants>0))return json(res,409,{error:'Ticket targets are fixed once registration has entrants.'});
+        const target=db.prepare('SELECT * FROM tournaments WHERE id=?').get(targetId);
+        if(b.mode!=='SATELLITE'||targetId===id||!target||!target.enabled||!target.play_money||target.chip_economy||target.private||target.ruleset||target.status!=='registering'||Date.parse(target.start_at)<=Date.now()||Date.parse(target.start_at)<=Date.parse(b.start_at))
+          return json(res,400,{error:'Choose an enabled future standard Play Money target that starts after the satellite.'});
+      }
+      if (b.table_size !== undefined && ![6, 8, 9].includes(b.table_size)) return json(res, 400, { error: 'Use 6, 8 or 9 seats per table.' });
       if (b.table_size !== undefined) {
         const current = db.prepare('SELECT table_size,status FROM tournaments WHERE id=?').get(id);
         if (current && current.table_size !== b.table_size) {
@@ -4322,6 +5249,9 @@ const server = http.createServer(async (req, res) => {
       }
       if (usageBilling && db.prepare('SELECT 1 FROM tournaments WHERE id=? AND private=1').get(id)) return json(res, 409, { error: 'Reschedule private events through the owner billing workflow.' });
       const prev = db.prepare('SELECT * FROM tournaments WHERE id=?').get(id);
+      if (prev && (usesFormatPlayWallet(prev) || isShortDeckBounty(prev))
+        && ['completed','cancelled'].includes(prev.status) && ['registering','running'].includes(b.status || 'registering'))
+        return json(res,409,{error:'Create a new tournament ID for a finished format event.'});
       const rules = reloadRules({...prev, ...b});
       const hasReloads = Object.values(rules).some(Boolean);
       if (hasReloads && (b.mode ?? prev?.mode) === 'SATELLITE')
@@ -4362,12 +5292,15 @@ const server = http.createServer(async (req, res) => {
       if (['completed', 'cancelled'].includes(prev?.status) && ['registering', 'running'].includes(saved.status))
         disposeTournamentRoom(id, { force: true });
       if (!saved.enabled && saved.status === 'registering') refundCancelledTournament(saved, 'Tournament cancelled');
+      db.prepare('UPDATE tournaments SET target_tournament_id=?,play_money=? WHERE id=?').run(targetId||null,b.play_money||targetId?1:0,id);
       return json(res, 200, { ok: true, id });
     }
 
     if (p === '/api/admin/tournaments') {
       const a = requireAdmin(req, res); if (!a) return;
-      return json(res, 200, { tournaments: db.prepare('SELECT * FROM tournaments ORDER BY start_at').all(), paidFlipEnabled:process.env.GGPOKER_FLIP_LIVE_ENABLED==='1' });
+      const tournaments = db.prepare(`SELECT t.*, s.format AS managed_rotation_format
+        FROM tournaments t LEFT JOIN play_rotation_slots s ON s.id=t.id ORDER BY t.start_at`).all();
+      return json(res, 200, { tournaments });
     }
 
     if (p === '/api/admin/banners' && req.method === 'POST') {
@@ -4548,6 +5481,7 @@ wss.on('connection', (ws, req) => {
         return;
       }
     }
+    if (startupMaintenance()) return ws.send(JSON.stringify({ type: 'error', error: 'Server is starting; reconnect shortly.' }));
     const financialTable = LIVE_TABLES.get(msg.tableId)?.table;
     if (financialTable?.financialError) return ws.send(JSON.stringify({ type: 'error', error: 'This table is paused for chip reconciliation.' }));
     if (msg.type === 'reserve_seat' || msg.type === 'cancel_reservation') {
@@ -4731,7 +5665,10 @@ wss.on('connection', (ws, req) => {
         const hadSeat = !!table.seatOf(ws.userId);
         // Another window of the same player may still be showing this table.
         if (hadSeat && !hasLiveSocket(entry, ws.userId)) {
-          cashOutSeat(table, ws.userId, `Cash-out ${table.cfg.name}`);
+          if (table.progressiveBounty && !table.tournament.winner) {
+            const player = table.seatOf(ws.userId).player;
+            Object.assign(player,awayChanges(player,{live:table.handInProgress()}));
+          } else cashOutSeat(table, ws.userId, `Cash-out ${table.cfg.name}`);
           notifyWaitlist(msg.tableId);
         } else if (!hadSeat) {
           waitlistLeave(msg.tableId, ws.userId);
@@ -4759,9 +5696,15 @@ wss.on('connection', (ws, req) => {
       if (stale) return ws.send(JSON.stringify({ type: 'error', error: stale, stale: true, handNo: table.handNo }));
       // `quickfold` (Rush Fast Fold) is the one action valid before the player's turn.
       const isQuickFold = msg.action === 'quickfold';
+      if(table.tournament?.mysteryBattle && TOURNAMENT_ROOMS.get(table.cfg.tournamentId)?.shootoutTable===table.cfg.id && !TOURNAMENT_ROOMS.get(table.cfg.tournamentId)?.finalTable)
+        return;
       const res = isQuickFold ? table.quickFold(ws.userId) : table.act(ws.userId, msg.action, msg.amount);
       if (!res.ok) ws.send(JSON.stringify({ type: 'error', error: res.error }));
-      else if (table.rush && (isQuickFold || msg.action === 'fold')) {
+      else if(table.rush && table.tournament?.mysteryBattle && (isQuickFold||msg.action==='fold')){
+        const room=TOURNAMENT_ROOMS.get(table.cfg.tournamentId);
+        room?.battleRushMove(table.cfg.id,ws.userId);broadcastState(table);
+      }
+      else if (table.rush && !table.tournament && (isQuickFold || msg.action === 'fold')) {
         // Instant re-seat: leave the running hand now for a new table of the pool.
         if (RUSH_POOL.foldOut(table, ws.userId) === 'leave') leaveAfterHandNow(table, ws.userId, { forfeit: true });
         broadcastState(table);
@@ -4779,6 +5722,7 @@ wss.on('connection', (ws, req) => {
         const reject = error => ws.send(JSON.stringify({type:'error',error}));
         const t = db.prepare("SELECT * FROM tournaments WHERE id=? AND status='running'").get(table.cfg.tournamentId);
         const room = t && TOURNAMENT_ROOMS.get(t.id);
+        if (usesGgReloadControls(t)) return reject('Use the tournament rebuy and add-on controls for this event');
         if (!room || room.deal || room.winner || room.isFinished(ws.userId) || (table.handInProgress() && seat.player.inHand))
           return reject('Tournament reload unavailable during a hand or after elimination');
         if (typeof msg.idempotencyKey !== 'string' || !/^[a-zA-Z0-9:_-]{1,128}$/.test(msg.idempotencyKey))
@@ -4970,35 +5914,70 @@ setInterval(flushRushQueue, 900).unref();
 // open their room, so every flight shares one blind clock from that moment.
 setInterval(() => {
   try {
-    const now=Date.now(),halfHour=Math.floor(now/1800000);
-    if(flipRotation && halfHour!==publishedHalfHour){flipRotation.publish(now);publishedHalfHour=halfHour;}
+    if (startupMaintenance() || !startupTournamentRoomsRestored) return;
+    const now=Date.now(),slot=Math.floor(now/1800000);
+    if(rotationEnabled && slot!==rotationPublishedAt){
+      try { rotation.publish(now); rotationPublishedAt=slot; }
+      catch(error){ console.warn(`Play rotation publish deferred: ${error.message}`); rotationPublishedAt=slot; }
+    }
     if (SHOWCASE_ENABLED) keepShowcaseTournaments();
     else closeShowcaseTournaments();
     const rows = db.prepare("SELECT * FROM tournaments WHERE status = 'registering' AND enabled = 1").all();
     for (const t of rows) {
-      if(t.id.startsWith('play-rotation-') || (isFlipGo(t) && isFundedFlipSlot(t.id))){
-        if(!flipRotation || Date.parse(t.start_at)>now)continue;
-        flipRotation.fillDue(t,now);
+      if(t.id.startsWith('play-rotation-') || t.ruleset==='play_holdem_pko' || (isFlipGo(t) && fundedCustomFlip(t.id))){
+        if(!rotationEnabled || Date.parse(t.start_at)>now)continue;
+        rotation.fillDue(t,now);
         startTournament(db.prepare('SELECT * FROM tournaments WHERE id=?').get(t.id));continue;
       }
       if (isShowcaseId(t.id)) continue; // only the showcase keeper starts these, with bots
       if (isHouseEvent(t)) { applyHouseEvent(t); continue; }
       const start = Date.parse(t.start_at);
-      if (Number.isFinite(start) && start <= Date.now() && (hasPaidFlipField(t) || Number(t.entrants) >= 2)) startTournament(t);
+      if (Number.isFinite(start) && start <= Date.now() && (Number(t.entrants) >= 2 || (isFlipGo(t) && Number(t.entrants)===1))) startTournament(t);
     }
-    for (const t of db.prepare("SELECT * FROM tournaments WHERE status='running' AND ruleset='play_flip_go' AND enabled=1 AND EXISTS (SELECT 1 FROM flip_event_state WHERE event=tournaments.id)").all())
-      flipEvents.tick(t,(event,field,options)=>{
-        const room=ensureTournamentRoom(event);
-        Object.assign(room.tournament,{prizePool:tournamentPrizePool(event),entrants:event.entrants});
-        Object.assign(room.tournament,{flipGoLevels:true,blindEvery:5,level:flipGoOpeningLevel(field.reduce((sum,p)=>sum+p.stack,0)/field.length),levelStartedAt:Date.now()});
-        seatQualifiedGoField(db,room,field,{
-          ...options,isScheduledBot:uid=>flipRotation?.isBot(uid)??false,
-          exact:options.skippedFlip?null:goPrizeTables.select(event.id,room.tournament.prizePool,field.length)
-        });
-        // Seating can deal immediately. Save the pre-blind stacks before marking Go ready.
-        if(!room.winner && !ROOM_OWNER.save(room,{voidLiveHands:true}).ok)
-          throw Error('Could not persist the opening Go field');
+    if(rotationEnabled){
+      const coverage=rotation.ensureCoverage(now,t=>{
+        const room=TOURNAMENT_ROOMS.get(t.id);
+        const roomAlive=!!(room&&!room.winner&&room.alivePlayers().length);
+        const sessionStates=!roomAlive&&isFlipGo(t)?db.prepare(`
+          SELECT s.state FROM flip_sessions s
+          WHERE s.id IN (
+            SELECT session FROM flip_event_flights WHERE event=?
+            UNION ALL
+            SELECT session FROM flip_event_tables WHERE event=?
+          )`).all(t.id,t.id).map(({state})=>state):[];
+        return rotationGameplayActive({ruleset:t.ruleset,roomAlive,sessionStates});
       });
+      if(coverage.created||coverage.reason==='pending'){
+        const t=db.prepare('SELECT * FROM tournaments WHERE id=?').get(coverage.id);
+        rotation.fillDue(t,now);
+        startTournament(db.prepare('SELECT * FROM tournaments WHERE id=?').get(t.id));
+      }
+    }
+    for(const t of db.prepare("SELECT * FROM tournaments WHERE status='running' AND ruleset='play_flip_go' AND chip_economy=0").all()){
+      flipEvents.tick(t,(event,field,{skippedFlip})=>{
+        // The paid Go field is the unique players after combining every
+        // qualifying stack; payout calculation must use that count.
+        event.goQualifiers = field.length;
+        const room=ensureTournamentRoom(event);
+        const level=flipGoOpeningLevel(field.reduce((n,p)=>n+p.stack,0)/field.length);
+        Object.assign(room.tournament,{flipGoLevels:true,blindEvery:5,level,levelStartedAt:Date.now()});
+        Object.assign(room.tournament,{goQualifiers:field.length,flipGoFinal:!skippedFlip,prizePool:tournamentPrizePool(event)});
+        if(!room.tournament.goAwards){
+          const exact=skippedFlip?null:goPrizeTables.select(event.id,tournamentPrizePool(event),field.length);
+          room.tournament.goAwards=(skippedFlip?skippedFlipPrizes(tournamentPrizePool(event)):(exact?.payouts ?? room.payouts())).map(p=>p.amount);
+          if(exact)room.tournament.goPrizeTableRevision=exact.revision;
+        }
+        if(field.length<=room.finalTableSeats)room.finalTable=true;
+        const regs=field.map(p=>({...db.prepare('SELECT id,nick,avatar,country FROM users WHERE id=?').get(p.userId),goStack:p.stack,scheduleBot:rotation.isBot(p.userId)}));
+        const seated=room.seatRegistrants(regs,{stack:event.starting_stack});
+        if(seated.failed.length)throw Error('Could not seat Go field');
+        if(field.length===1)room.checkWinner();
+        // Go bots can deal immediately on seating. Persist their opening
+        // stacks, not a transient hand, so a crash before showdown cannot
+        // lose the qualified stacks.
+        saveTournamentRoom(room,{voidLiveHands:true});
+      });
+    }
     repairStuckHouseEvents();
     // A finished event whose tables are all gone no longer needs its room.
     for (const [id, room] of TOURNAMENT_ROOMS) {
@@ -5009,12 +5988,12 @@ setInterval(() => {
 
 // Multi-table tournaments rebalance and break short tables between hands.
 setInterval(() => {
-  try { ROOM_OWNER.sweepAll(); } catch (err) { console.error('tournament sweep', err); }
+  try { if (!startupMaintenance()) ROOM_OWNER.sweepAll(); } catch (err) { console.error('tournament sweep', err); }
 }, 2000).unref();
 
 // Stacks change every hand; this also captures a blind level that changed between hands.
 setInterval(() => {
-  try { ROOM_OWNER.scheduleAll(); } catch (err) { console.error('tournament snapshot schedule', err); }
+  try { if (!startupMaintenance()) ROOM_OWNER.scheduleAll(); } catch (err) { console.error('tournament snapshot schedule', err); }
 }, 15000).unref();
 
 const GUEST_NICK_ATTEMPTS = 20;
@@ -5057,6 +6036,10 @@ function shutdown(signal) {
   stopHeartbeat();
   // Snapshot tournament rooms before the live tables are closed underneath them. A hand
   // still running is voided in the snapshot, so every seated player returns after the restart.
+  // Settle what the last finished hands decided first (a deploy must not lose a knockout's bounty).
+  for (const room of TOURNAMENT_ROOMS.values()) {
+    try { if (!room.winner) settleFinishedHands(room); } catch (e) { console.error('shutdown settle', room.id, e); }
+  }
   try { ROOM_OWNER.flushAll({ voidLiveHands: true }); } catch { /* best effort */ }
   try {
     for (const [id, entry] of [...LIVE_TABLES.entries()]) {
@@ -5091,6 +6074,7 @@ function restoreRunningTournamentRooms() {
       return false;
     });
     const restored = ROOM_OWNER.restoreRunning(safeRows);
+    startupTournamentRoomsRestored = true;
     if (restored) console.log(`tournament rooms restored: ${restored}`);
   } catch (err) { console.error('tournament boot restore', err); }
 }
@@ -5113,7 +6097,12 @@ for (const stake of db.prepare(`SELECT s.user_id,s.session_id,s.amount FROM tran
 }
 const refunded = refundOpenSessions();
 if (refunded) console.log(`refunded ${refunded} open table session(s)`);
-restoreRunningTournamentRooms();
+function waitForStartupRelease() {
+  if (!startupMaintenance()) return restoreRunningTournamentRooms();
+  setTimeout(waitForStartupRelease, 250).unref();
+}
+if (STARTUP_GRACE_MS > 0 || startupHoldConfigured(STARTUP_HOLD_FILE)) waitForStartupRelease();
+else restoreRunningTournamentRooms();
 if (operatorTlsDir) {
   const read = name => fs.readFileSync(path.join(operatorTlsDir, name));
   const origin = new URL(process.env.GGPOKER_ADMIN_ORIGIN);
