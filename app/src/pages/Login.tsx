@@ -59,8 +59,15 @@ export function Login() {
   const isPhone = useIsPhone();
   const playAsGuest = async () => {
     const target = marketplaceAuthDestination(route);
-    await enterGuest();
-    navigate(target ?? landingRoute(isPhone));
+    if (busy) return;
+    setBusy(true);
+    setErr('');
+    try {
+      await enterGuest();
+      navigate(target ?? landingRoute(isPhone));
+    } catch (error) {
+      setErr(error instanceof Error ? error.message : 'Guest sign-in unavailable. Please try again.');
+    } finally { setBusy(false); }
   };
   const [phoneForm, setPhoneForm] = useState(false);
   // "Get the app" opens the install screen over the splash; hidden when already running as the app.
@@ -187,7 +194,8 @@ export function Login() {
           <div className="login2-splash-actions">
             <button type="button" className="login2-splash-join" onClick={() => openPhoneForm('register')}>Join</button>
             <button type="button" className="login2-splash-login" onClick={() => openPhoneForm('login')}>Log in</button>
-            <button type="button" className="login2-splash-guest" onClick={playAsGuest}>Play as guest</button>
+            {err && <div className="login2-error" role="alert">{err}</div>}
+            <button type="button" className="login2-splash-guest" disabled={busy} onClick={playAsGuest}>Play as guest</button>
           </div>
           {appCaption && (
             <button type="button" className="login2-splash-app" onClick={() => setShowInstall(true)}>
@@ -282,7 +290,7 @@ export function Login() {
 
           <div className="login2-sep"><span>or</span></div>
 
-          <button type="button" className="login2-guest" onClick={playAsGuest}>Play as guest</button>
+          <button type="button" className="login2-guest" disabled={busy} onClick={playAsGuest}>Play as guest</button>
 
           {demoAccount && (
             <button type="button" className="login2-demo" onClick={seed}>Use demo account (DansiDanutz)</button>
