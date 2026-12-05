@@ -293,20 +293,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const enterGuest = useCallback(async () => {
+    const res = await api.guest();
     markEntered();
-    try {
-      // A throwaway play-money account, so a guest can sit down like everyone else.
-      const res = await api.guest();
-      setToken(res.token);
-      localStorage.removeItem('ggpoker.guest');
-      setGuest(false);
-      setUser(res.user);
-    } catch (error) {
-      // Server refused (rate limit or offline): browse the lobby read-only instead.
-      console.warn('Guest account unavailable, browsing only', error);
-      localStorage.setItem('ggpoker.guest', '1');
-      setGuest(true);
-    }
+    setToken(res.token);
+    localStorage.removeItem('ggpoker.guest');
+    setGuest(false);
+    setUser(res.user);
   }, []);
 
   const finishInstall = useCallback(() => {

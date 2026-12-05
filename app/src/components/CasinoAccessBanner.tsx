@@ -6,7 +6,7 @@ import './casino-access.css';
 
 /** Top of the Casino tab: guest play for visitors, an upgrade for guest accounts, nothing for players. */
 export function CasinoAccessBanner() {
-  const { user, enterGuest, navigate } = useApp();
+  const { user, enterGuest, navigate, toast } = useApp();
   const [busy, setBusy] = useState(false);
   const access = casinoAccess(user, accountIdentity(user));
   if (!access.showBanner) return null;
@@ -14,7 +14,7 @@ export function CasinoAccessBanner() {
   const run = async (key: CasinoActionKey) => {
     if (key !== 'guest') { navigate('/login'); return; }
     setBusy(true);
-    try { await enterGuest(); } finally { setBusy(false); }
+    try { await enterGuest(); } catch (error) { toast({ kind: 'error', title: 'Guest sign-in unavailable', body: error instanceof Error ? error.message : 'Please try again.' }); } finally { setBusy(false); }
   };
 
   return (
