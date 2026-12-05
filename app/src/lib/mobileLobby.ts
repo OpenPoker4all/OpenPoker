@@ -89,3 +89,9 @@ export function prizeShown(t: PrizeSource): PrizeShown {
   const pool = Math.max(Number(t.gtd) || 0, entrants * ((Number(t.buyin) || 0) + (Number(t.fee) || 0)));
   return pool > 0 ? { kind: 'money', amount: pool } : { kind: 'none' };
 }
+
+/** Preserve the schedule order within each section of the phone lobby. */
+export function mobileEventOrder<T extends {status: string}>(rows: readonly T[]): T[] {
+  return [...rows.filter(t => t.status === 'running'), ...rows.filter(t => t.status === 'registering'),
+    ...rows.filter(t => t.status !== 'running' && t.status !== 'registering')];
+}
