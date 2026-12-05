@@ -1,0 +1,456 @@
+{
+  "event": "play-rotation-997763",
+  "commit": "8a2987bce9d7bf3c600dfc35a7960cf149b9b2cc",
+  "guestId": 4,
+  "hands": [
+    {
+      "id": "tourney-play-rotation-997763-1-1795968999938-1",
+      "pot": 2000,
+      "players": [
+        {
+          "id": 4,
+          "inHand": true,
+          "stack": 1000,
+          "totalBet": 1000,
+          "win": 1000
+        },
+        {
+          "id": 10,
+          "inHand": true,
+          "stack": 1000,
+          "totalBet": 1000,
+          "win": 1000
+        },
+        {
+          "id": 9,
+          "inHand": false,
+          "stack": 1000,
+          "totalBet": 0,
+          "win": 0
+        }
+      ],
+      "qualification": null
+    },
+    {
+      "id": "tourney-play-rotation-997763-1795968997818-1",
+      "pot": 2000,
+      "players": [
+        {
+          "id": 5,
+          "inHand": true,
+          "stack": 0,
+          "totalBet": 1000,
+          "win": 0
+        },
+        {
+          "id": 6,
+          "inHand": true,
+          "stack": 2000,
+          "totalBet": 1000,
+          "win": 2000
+        },
+        {
+          "id": 7,
+          "inHand": false,
+          "stack": 1000,
+          "totalBet": 0,
+          "win": 0
+        },
+        {
+          "id": 8,
+          "inHand": false,
+          "stack": 1000,
+          "totalBet": 0,
+          "win": 0
+        }
+      ],
+      "qualification": {
+        "target": 1800,
+        "awards": [
+          6
+        ],
+        "transfers": [],
+        "unassigned": 200,
+        "removed": 1800
+      }
+    },
+    {
+      "id": "tourney-play-rotation-997763-1-1795969015098-2",
+      "pot": 2000,
+      "players": [
+        {
+          "id": 4,
+          "inHand": true,
+          "stack": 0,
+          "totalBet": 1000,
+          "win": 0
+        },
+        {
+          "id": 10,
+          "inHand": true,
+          "stack": 1000,
+          "totalBet": 0,
+          "win": 0
+        },
+        {
+          "id": 9,
+          "inHand": true,
+          "stack": 2000,
+          "totalBet": 1000,
+          "win": 2000
+        }
+      ],
+      "qualification": {
+        "target": 1800,
+        "awards": [
+          9
+        ],
+        "transfers": [
+          {
+            "id": 10,
+            "amount": 200
+          }
+        ],
+        "unassigned": 0,
+        "removed": 1800
+      }
+    },
+    {
+      "id": "tourney-play-rotation-997763-1795969024978-2",
+      "pot": 80,
+      "players": [
+        {
+          "id": 7,
+          "inHand": true,
+          "stack": 960,
+          "totalBet": 40,
+          "win": 0
+        },
+        {
+          "id": 8,
+          "inHand": true,
+          "stack": 1040,
+          "totalBet": 40,
+          "win": 80
+        }
+      ],
+      "qualification": null
+    },
+    {
+      "id": "tourney-play-rotation-997763-1-1795969030778-3",
+      "pot": 80,
+      "players": [
+        {
+          "id": 7,
+          "inHand": true,
+          "stack": 920,
+          "totalBet": 40,
+          "win": 0
+        },
+        {
+          "id": 10,
+          "inHand": true,
+          "stack": 1240,
+          "totalBet": 40,
+          "win": 80
+        },
+        {
+          "id": 8,
+          "inHand": false,
+          "stack": 1040,
+          "totalBet": 0,
+          "win": 0
+        }
+      ],
+      "qualification": null
+    },
+    {
+      "id": "tourney-play-rotation-997763-1-1795969049458-4",
+      "pot": 120,
+      "players": [
+        {
+          "id": 7,
+          "inHand": true,
+          "stack": 1000,
+          "totalBet": 40,
+          "win": 120
+        },
+        {
+          "id": 10,
+          "inHand": true,
+          "stack": 1200,
+          "totalBet": 40,
+          "win": 0
+        },
+        {
+          "id": 8,
+          "inHand": true,
+          "stack": 1000,
+          "totalBet": 40,
+          "win": 0
+        }
+      ],
+      "qualification": null
+    },
+    {
+      "id": "tourney-play-rotation-997763-1-1795969064018-5",
+      "pot": 80,
+      "players": [
+        {
+          "id": 7,
+          "inHand": true,
+          "stack": 1040,
+          "totalBet": 40,
+          "win": 80
+        },
+        {
+          "id": 10,
+          "inHand": true,
+          "stack": 1160,
+          "totalBet": 40,
+          "win": 0
+        },
+        {
+          "id": 8,
+          "inHand": true,
+          "stack": 1000,
+          "totalBet": 0,
+          "win": 0
+        }
+      ],
+      "qualification": null
+    },
+    {
+      "id": "tourney-play-rotation-997763-1-1795969075218-6",
+      "pot": 80,
+      "players": [
+        {
+          "id": 7,
+          "inHand": true,
+          "stack": 1040,
+          "totalBet": 0,
+          "win": 0
+        },
+        {
+          "id": 10,
+          "inHand": true,
+          "stack": 1200,
+          "totalBet": 40,
+          "win": 80
+        },
+        {
+          "id": 8,
+          "inHand": true,
+          "stack": 960,
+          "totalBet": 40,
+          "win": 0
+        }
+      ],
+      "qualification": null
+    },
+    {
+      "id": "tourney-play-rotation-997763-1-1795969084778-7",
+      "pot": 480,
+      "players": [
+        {
+          "id": 7,
+          "inHand": true,
+          "stack": 1280,
+          "totalBet": 240,
+          "win": 480
+        },
+        {
+          "id": 10,
+          "inHand": true,
+          "stack": 1200,
+          "totalBet": 0,
+          "win": 0
+        },
+        {
+          "id": 8,
+          "inHand": true,
+          "stack": 720,
+          "totalBet": 240,
+          "win": 0
+        }
+      ],
+      "qualification": null
+    },
+    {
+      "id": "tourney-play-rotation-997763-1-1795969107298-8",
+      "pot": 2400,
+      "players": [
+        {
+          "id": 7,
+          "inHand": true,
+          "stack": 2480,
+          "totalBet": 1200,
+          "win": 2400
+        },
+        {
+          "id": 10,
+          "inHand": true,
+          "stack": 0,
+          "totalBet": 1200,
+          "win": 0
+        },
+        {
+          "id": 8,
+          "inHand": true,
+          "stack": 720,
+          "totalBet": 0,
+          "win": 0
+        }
+      ],
+      "qualification": {
+        "target": 1800,
+        "awards": [
+          7
+        ],
+        "transfers": [
+          {
+            "id": 8,
+            "amount": 680
+          }
+        ],
+        "unassigned": 0,
+        "removed": 1800
+      }
+    }
+  ],
+  "ledger": [
+    {
+      "user_id": 5,
+      "kind": "bot_entry_grant",
+      "amount": 100,
+      "currency": "PLAY",
+      "balance_after": 100
+    },
+    {
+      "user_id": 5,
+      "kind": "tourney_buyin",
+      "amount": -100,
+      "currency": "PLAY",
+      "balance_after": 0
+    },
+    {
+      "user_id": 6,
+      "kind": "bot_entry_grant",
+      "amount": 100,
+      "currency": "PLAY",
+      "balance_after": 100
+    },
+    {
+      "user_id": 6,
+      "kind": "tourney_buyin",
+      "amount": -100,
+      "currency": "PLAY",
+      "balance_after": 0
+    },
+    {
+      "user_id": 7,
+      "kind": "bot_entry_grant",
+      "amount": 100,
+      "currency": "PLAY",
+      "balance_after": 100
+    },
+    {
+      "user_id": 7,
+      "kind": "tourney_buyin",
+      "amount": -100,
+      "currency": "PLAY",
+      "balance_after": 0
+    },
+    {
+      "user_id": 8,
+      "kind": "bot_entry_grant",
+      "amount": 100,
+      "currency": "PLAY",
+      "balance_after": 100
+    },
+    {
+      "user_id": 8,
+      "kind": "tourney_buyin",
+      "amount": -100,
+      "currency": "PLAY",
+      "balance_after": 0
+    },
+    {
+      "user_id": 9,
+      "kind": "bot_entry_grant",
+      "amount": 100,
+      "currency": "PLAY",
+      "balance_after": 100
+    },
+    {
+      "user_id": 9,
+      "kind": "tourney_buyin",
+      "amount": -100,
+      "currency": "PLAY",
+      "balance_after": 0
+    },
+    {
+      "user_id": 10,
+      "kind": "bot_entry_grant",
+      "amount": 100,
+      "currency": "PLAY",
+      "balance_after": 100
+    },
+    {
+      "user_id": 10,
+      "kind": "tourney_buyin",
+      "amount": -100,
+      "currency": "PLAY",
+      "balance_after": 0
+    },
+    {
+      "user_id": 4,
+      "kind": "tourney_buyin",
+      "amount": -100,
+      "currency": "PLAY",
+      "balance_after": 0
+    },
+    {
+      "user_id": 6,
+      "kind": "tourney_win",
+      "amount": 0,
+      "currency": "USD",
+      "balance_after": 0
+    },
+    {
+      "user_id": 6,
+      "kind": "satellite_win",
+      "amount": 1,
+      "currency": "TICKET",
+      "balance_after": 1
+    },
+    {
+      "user_id": 9,
+      "kind": "tourney_win",
+      "amount": 0,
+      "currency": "USD",
+      "balance_after": 0
+    },
+    {
+      "user_id": 9,
+      "kind": "satellite_win",
+      "amount": 1,
+      "currency": "TICKET",
+      "balance_after": 1
+    },
+    {
+      "user_id": 7,
+      "kind": "tourney_win",
+      "amount": 0,
+      "currency": "USD",
+      "balance_after": 0
+    },
+    {
+      "user_id": 7,
+      "kind": "satellite_win",
+      "amount": 1,
+      "currency": "TICKET",
+      "balance_after": 1
+    }
+  ]
+}

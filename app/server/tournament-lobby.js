@@ -3,6 +3,8 @@
 // row and its TournamentRoom so the lobby shows exactly what the tables play.
 import {flipGoLevels} from './flip-go-blinds.js';
 import { MAX_TOURNAMENT_LEVEL, tournamentLevelBlinds } from './tournament-blinds.js';
+import { ggBlindLevels, minimumField, mysteryPoolSummary, nextBreakWindow } from './gg-tournament-rules.js';
+import { mttDealSnapshot } from './mtt-deal.js';
 
 import { breakSchedule, breakState, levelDeadline, levelsElapsed } from './tournament-clock.js';
 
@@ -16,11 +18,19 @@ export function baseBlinds(t) {
   const structure = minutes <= 3 ? 'Hyper' : minutes <= 6 ? 'Turbo' : 'Regular';
   const depth = structure === 'Hyper' || String(t.id).startsWith('showcase-') ? 50 : structure === 'Turbo' ? 75 : 100;
   const sb = Math.max(1, Math.round(Number(t.starting_stack || 10000) / (2 * depth)));
-  return { baseSb: sb, baseBb: sb * 2, anteMode: !t.chip_economy && t.ruleset==='play_flip_go' ? 'per-player' : 'big-blind', structure };
+  const anteMode = !t.chip_economy && t.ruleset === 'play_flip_go' ? 'per-player' : 'big-blind';
+  return { baseSb: sb, baseBb: sb * 2, anteMode, structure };
 }
 
 export function blindStructure(t) {
-  if(!t.chip_economy && t.ruleset==='play_flip_go')return flipGoLevels.map((row,i)=>({level:i+1,...row,minutes:5}));
+  if(t.ruleset==='play_flip_go' && !t.chip_economy)return flipGoLevels.map((row,i)=>({level:i+1,...row,minutes:5}));
+  if (t.structure_type) {
+    const levels = ggBlindLevels(t.structure_type, {
+      startingStack: Number(t.starting_stack) || 10_000,
+      levelMinutes: Number(t.blind_speed) || undefined,
+    });
+    if (levels?.length) return levels;
+  }
   const base = baseBlinds(t);
   const minutes = levelMinutes(t);
   return Array.from({ length: MAX_TOURNAMENT_LEVEL }, (_, i) => ({ level: i + 1, ...tournamentLevelBlinds(base, i + 1), minutes }));
@@ -30,13 +40,15 @@ export function blindStructure(t) {
 export function lateRegistration(t, now = Date.now(), full = Boolean(t.max_players && t.entrants >= t.max_players)) {
   const startAt = Date.parse(t.start_at);
   const lateMinutes = Math.max(0, Number(t.late_reg) || 0);
-  const endsAt = Number.isFinite(startAt) ? startAt + lateMinutes * MINUTE : null;
+  const endsAt = t.registration_closed_at || (Number.isFinite(startAt) ? startAt + lateMinutes * MINUTE : null);
+  const levels = blindStructure(t);
+  const levelMin = levels[0]?.minutes || levelMinutes(t);
   return {
     minutes: lateMinutes,
     endsAt,
-    closesAtLevel: endsAt == null ? null : Math.min(MAX_TOURNAMENT_LEVEL, levelsElapsed(breakSchedule(t), startAt, endsAt, levelMinutes(t) * MINUTE) + 1),
+    closesAtLevel: endsAt == null ? null : Math.min(t.ruleset === 'play_flip_go' && !t.chip_economy ? flipGoLevels.length : (levels.length || MAX_TOURNAMENT_LEVEL), levelsElapsed(breakSchedule(t), startAt, endsAt, levelMin * MINUTE) + 1),
     full,
-    open: !t.itm_closed && !full && endsAt != null && now <= endsAt && ['registering', 'running'].includes(t.status),
+    open: !t.itm_closed && !full && endsAt != null && (t.ruleset ? now < endsAt : now <= endsAt) && ['registering', 'running'].includes(t.status),
   };
 }
 
@@ -44,10 +56,11 @@ const cleanCountry = (c) => (/^[A-Za-z]{2}$/.test(String(c || '')) ? String(c).t
 
 function blindClock(room, t) {
   const d = room.tournament || {};
-  const maxLevel = d.flipGoLevels ? flipGoLevels.length : MAX_TOURNAMENT_LEVEL;
+  const ggLevels = d.ggStructure ? ggBlindLevels(d.ggStructure, { startingStack: d.startingStack || t.starting_stack, levelMinutes: d.blindEvery || t.blind_speed }) : null;
+  const maxLevel = d.flipGoLevels ? flipGoLevels.length : (ggLevels?.length || MAX_TOURNAMENT_LEVEL);
   const level = Math.max(1, Math.min(maxLevel, Number(d.level) || 1));
-  const base = d.flipGoLevels || d.baseBb ? d : baseBlinds(t);
-  const minutes = Math.max(1, Number(d.blindEvery) || levelMinutes(t));
+  const base = d.flipGoLevels || d.ggStructure || d.baseBb ? d : baseBlinds(t);
+  const minutes = d.ggStructure ? Math.max(1, Number(d.blindEvery) || ggLevels?.[0]?.minutes || levelMinutes(t)) : Math.max(1, Number(d.blindEvery) || levelMinutes(t));
   const startedAt = Number(d.levelStartedAt) || null;
   return {
     level,
@@ -64,9 +77,15 @@ function stackStats(stacks, starting) {
   return { starting, largest: Math.max(...stacks), average: Math.round(total / stacks.length), smallest: Math.min(...stacks) };
 }
 
+/** PKO: the largest bounty on a remaining player, and all bounty still on their heads. */
+function bountyStats(alive) {
+  const heads = alive.map((p) => Math.max(0, Math.floor(Number(p.bounty) || 0)));
+  return { highest: heads.length ? Math.max(...heads) : 0, inPlay: heads.reduce((a, b) => a + b, 0) };
+}
+
 function livePlayers(room, countryOf) {
   return room.alivePlayers()
-    .map((p) => ({ id: p.id, nick: p.nick, stack: Number(p.stack) || 0, table: p.index, isBot: !!p.isBot, country: p.isBot ? '' : cleanCountry(countryOf(p.id)) }))
+    .map((p) => ({ id: p.id, nick: p.nick, stack: Number(p.stack) || 0, table: p.index, ...(room.tournament?.progressiveBounty ? {bounty:room.tableOf(p.id)?.seatOf(p.id)?.player?.bounty} : {}), isBot: !!p.isBot, country: p.isBot ? '' : cleanCountry(countryOf(p.id)) }))
     .sort((a, b) => b.stack - a.stack || String(a.nick).localeCompare(String(b.nick)))
     .map((p, i) => ({ rank: i + 1, ...p }));
 }
@@ -75,7 +94,7 @@ function liveTables(room) {
   return room.flightState().map((f) => {
     const stacks = f.players.map((p) => Number(p.stack) || 0);
     return {
-      index: f.index, id: f.id, players: f.players.length, seats: room.seats,
+      index: f.index, id: f.id, players: f.players.length, seats: room.finalTable ? room.finalSeats() : room.seats,
       largest: stacks.length ? Math.max(...stacks) : 0, smallest: stacks.length ? Math.min(...stacks) : 0,
     };
   });
@@ -89,15 +108,29 @@ export function tournamentLobby({ t, room, full, registrants = [], now = Date.no
   const structure = blindStructure(t);
   const breaks = breakState(breakSchedule(t), Math.max(now, Date.parse(t.start_at)));
   const lateReg = lateRegistration(t, now, full);
+  const nextBreak = nextBreakWindow(t, now);
+  const extra = { minPlayers: minimumField(t) };
+  if (nextBreak) extra.nextBreak = nextBreak;
+  if (room?.tournament?.mysteryPool) extra.mysteryPool = mysteryPoolSummary(room.tournament.mysteryPool);
+  if (room?.handForHand) extra.handForHand = true;
+  if (room?.mttDeal?.allowed) extra.deal = mttDealSnapshot(room.mttDeal, room.alivePlayers?.() || []);
+  if (room?.tournament?.shootoutRound) extra.shootoutRound = room.tournament.shootoutRound;
+  if (room?.tournament?.fft) extra.fft = room.tournament.fft;
   if (room && t.status === 'running') {
-    const players = livePlayers(room, countryOf);
-    return { structure, breaks, lateReg, clock: blindClock(room, t), players, stacks: stackStats(players.map((p) => p.stack), starting), tables: liveTables(room) };
+    const alive = livePlayers(room, countryOf);
+    const finished = t.ruleset === 'play_flip_go' && !t.chip_economy
+      ? (room.finished || []).map(p=>({id:p.id,nick:p.nick,rank:p.place,stack:0,table:null,
+        finished:true,payout:p.payout,isBot:false,country:cleanCountry(countryOf(p.id))}))
+        .sort((a,b)=>a.rank-b.rank)
+      : [];
+    if (room.tournament?.progressiveBounty) extra.bounties = bountyStats(alive);
+    return { structure, breaks, lateReg, clock: blindClock(room, t), players:[...alive,...finished], stacks: stackStats(alive.map((p) => p.stack), starting), tables: liveTables(room), ...extra };
   }
   if (t.status === 'registering') {
     const players = registrants.map((r, i) => ({ rank: i + 1, id: r.id, nick: r.nick, stack: starting, table: null, isBot: !!r.isBot, country: cleanCountry(r.country) }));
-    return { structure, breaks, lateReg, clock: null, players, stacks: stackStats([starting], starting), tables: [] };
+    return { structure, breaks, lateReg, clock: null, players, stacks: stackStats([starting], starting), tables: [], ...extra };
   }
-  return { structure, breaks, lateReg, clock: null, players: [], stacks: null, tables: [] };
+  return { structure, breaks, lateReg, clock: null, players: [], stacks: null, tables: [], ...extra };
 }
 
 const FORMAT_GAME = { NLH: 'holdem', PLO: 'omaha', 'Short Deck': 'shortdeck' };

@@ -1,0 +1,851 @@
+{
+  "scope": "Disposable synthetic 18-entry timeout run; not PLAYGG source data",
+  "event": "play_mystery_battle-timeout-1796063983147",
+  "hands": [
+    {
+      "hand_id": "tourney-play_mystery_battle-timeout-1796063983147-4-1796063985147-1",
+      "table_id": "tourney-play_mystery_battle-timeout-1796063983147-4",
+      "players": [
+        {
+          "id": 12,
+          "nick": "MBR Live 8",
+          "stack": 0,
+          "cards": [
+            "8d",
+            "7d"
+          ],
+          "folded": false,
+          "inHand": true,
+          "win": 0,
+          "totalBet": 1000,
+          "shownIndices": [
+            0,
+            1
+          ],
+          "seat": 0,
+          "isBot": false,
+          "showed": true
+        },
+        {
+          "id": 13,
+          "nick": "MBR Live 9",
+          "stack": 10000,
+          "cards": [
+            "Qs",
+            "Kh"
+          ],
+          "folded": false,
+          "inHand": true,
+          "win": 10000,
+          "totalBet": 1000,
+          "shownIndices": [
+            0,
+            1
+          ],
+          "seat": 1,
+          "isBot": false,
+          "showed": true
+        },
+        {
+          "id": 14,
+          "nick": "MBR Live 10",
+          "stack": 0,
+          "cards": [
+            "Jd",
+            "6c"
+          ],
+          "folded": false,
+          "inHand": true,
+          "win": 0,
+          "totalBet": 1000,
+          "shownIndices": [
+            0,
+            1
+          ],
+          "seat": 2,
+          "isBot": false,
+          "showed": true
+        },
+        {
+          "id": 15,
+          "nick": "MBR Live 11",
+          "stack": 0,
+          "cards": [
+            "5s",
+            "6h"
+          ],
+          "folded": false,
+          "inHand": true,
+          "win": 0,
+          "totalBet": 1000,
+          "shownIndices": [
+            0,
+            1
+          ],
+          "seat": 3,
+          "isBot": false,
+          "showed": true
+        },
+        {
+          "id": 16,
+          "nick": "MBR Live 12",
+          "stack": 0,
+          "cards": [
+            "Qd",
+            "5d"
+          ],
+          "folded": false,
+          "inHand": true,
+          "win": 0,
+          "totalBet": 1000,
+          "shownIndices": [
+            0,
+            1
+          ],
+          "seat": 4,
+          "isBot": false,
+          "showed": true
+        },
+        {
+          "id": 17,
+          "nick": "MBR Live 13",
+          "stack": 0,
+          "cards": [
+            "5h",
+            "5c"
+          ],
+          "folded": false,
+          "inHand": true,
+          "win": 0,
+          "totalBet": 1000,
+          "shownIndices": [
+            0,
+            1
+          ],
+          "seat": 5,
+          "isBot": false,
+          "showed": true
+        },
+        {
+          "id": 18,
+          "nick": "MBR Live 14",
+          "stack": 0,
+          "cards": [
+            "Js",
+            "Ts"
+          ],
+          "folded": false,
+          "inHand": true,
+          "win": 0,
+          "totalBet": 1000,
+          "shownIndices": [
+            0,
+            1
+          ],
+          "seat": 6,
+          "isBot": false,
+          "showed": true
+        },
+        {
+          "id": 19,
+          "nick": "MBR Live 15",
+          "stack": 0,
+          "cards": [
+            "4c",
+            "2h"
+          ],
+          "folded": false,
+          "inHand": true,
+          "win": 0,
+          "totalBet": 1000,
+          "shownIndices": [
+            0,
+            1
+          ],
+          "seat": 7,
+          "isBot": false,
+          "showed": true
+        },
+        {
+          "id": 20,
+          "nick": "MBR Live 16",
+          "stack": 0,
+          "cards": [
+            "8s",
+            "7s"
+          ],
+          "folded": false,
+          "inHand": true,
+          "win": 0,
+          "totalBet": 1000,
+          "shownIndices": [
+            0,
+            1
+          ],
+          "seat": 8,
+          "isBot": false,
+          "showed": true
+        },
+        {
+          "id": 21,
+          "nick": "MBR Live 17",
+          "stack": 0,
+          "cards": [
+            "Ad",
+            "9c"
+          ],
+          "folded": false,
+          "inHand": true,
+          "win": 0,
+          "totalBet": 1000,
+          "shownIndices": [
+            0,
+            1
+          ],
+          "seat": 9,
+          "isBot": false,
+          "showed": true
+        }
+      ],
+      "result": {
+        "pot": 10000,
+        "rake": 0,
+        "board": [
+          "Kd",
+          "Ks",
+          "7c",
+          "7h",
+          "6s"
+        ],
+        "winners": [
+          {
+            "id": 13,
+            "nick": "MBR Live 9",
+            "seat": 1,
+            "amount": 10000,
+            "hand": "Full House",
+            "cards": [
+              "Kh",
+              "Kd",
+              "Ks",
+              "7c",
+              "7h"
+            ],
+            "pot": 10000,
+            "potIndex": 0,
+            "contested": true,
+            "invested": 1000
+          }
+        ],
+        "hands": [
+          {
+            "seat": 0,
+            "nick": "MBR Live 8",
+            "cards": [
+              "8d",
+              "7d"
+            ],
+            "hand": "Full House"
+          },
+          {
+            "seat": 1,
+            "nick": "MBR Live 9",
+            "cards": [
+              "Qs",
+              "Kh"
+            ],
+            "hand": "Full House"
+          },
+          {
+            "seat": 2,
+            "nick": "MBR Live 10",
+            "cards": [
+              "Jd",
+              "6c"
+            ],
+            "hand": "Two Pair"
+          },
+          {
+            "seat": 3,
+            "nick": "MBR Live 11",
+            "cards": [
+              "5s",
+              "6h"
+            ],
+            "hand": "Two Pair"
+          },
+          {
+            "seat": 4,
+            "nick": "MBR Live 12",
+            "cards": [
+              "Qd",
+              "5d"
+            ],
+            "hand": "Two Pair"
+          },
+          {
+            "seat": 5,
+            "nick": "MBR Live 13",
+            "cards": [
+              "5h",
+              "5c"
+            ],
+            "hand": "Two Pair"
+          },
+          {
+            "seat": 6,
+            "nick": "MBR Live 14",
+            "cards": [
+              "Js",
+              "Ts"
+            ],
+            "hand": "Two Pair"
+          },
+          {
+            "seat": 7,
+            "nick": "MBR Live 15",
+            "cards": [
+              "4c",
+              "2h"
+            ],
+            "hand": "Two Pair"
+          },
+          {
+            "seat": 8,
+            "nick": "MBR Live 16",
+            "cards": [
+              "8s",
+              "7s"
+            ],
+            "hand": "Full House"
+          },
+          {
+            "seat": 9,
+            "nick": "MBR Live 17",
+            "cards": [
+              "Ad",
+              "9c"
+            ],
+            "hand": "Two Pair"
+          }
+        ],
+        "reason": "showdown",
+        "showFirst": 3
+      },
+      "meta": {
+        "button": 0,
+        "blinds": {
+          "sb": 20,
+          "bb": 40,
+          "ante": 0
+        },
+        "mysteryBattle": {
+          "tournamentId": "play_mystery_battle-timeout-1796063983147",
+          "stage": "shootout"
+        }
+      },
+      "pot": 10000
+    },
+    {
+      "hand_id": "tourney-play_mystery_battle-timeout-1796063983147-1796064011889-1",
+      "table_id": "tourney-play_mystery_battle-timeout-1796063983147",
+      "players": [
+        {
+          "id": 4,
+          "nick": "MBR Live 0",
+          "stack": 0,
+          "cards": [
+            "Qs",
+            "Ad"
+          ],
+          "folded": false,
+          "inHand": true,
+          "win": 0,
+          "totalBet": 1000,
+          "shownIndices": [
+            0,
+            1
+          ],
+          "seat": 0,
+          "isBot": false,
+          "showed": true
+        },
+        {
+          "id": 5,
+          "nick": "MBR Live 1",
+          "stack": 0,
+          "cards": [
+            "Td",
+            "Jd"
+          ],
+          "folded": false,
+          "inHand": true,
+          "win": 0,
+          "totalBet": 1000,
+          "shownIndices": [
+            0,
+            1
+          ],
+          "seat": 1,
+          "isBot": false,
+          "showed": true
+        },
+        {
+          "id": 6,
+          "nick": "MBR Live 2",
+          "stack": 0,
+          "cards": [
+            "7d",
+            "3s"
+          ],
+          "folded": false,
+          "inHand": true,
+          "win": 0,
+          "totalBet": 1000,
+          "shownIndices": [
+            0,
+            1
+          ],
+          "seat": 2,
+          "isBot": false,
+          "showed": true
+        },
+        {
+          "id": 7,
+          "nick": "MBR Live 3",
+          "stack": 9000,
+          "cards": [
+            "Ts",
+            "9c"
+          ],
+          "folded": false,
+          "inHand": true,
+          "win": 9000,
+          "totalBet": 1000,
+          "shownIndices": [
+            0,
+            1
+          ],
+          "seat": 3,
+          "isBot": false,
+          "showed": true
+        },
+        {
+          "id": 8,
+          "nick": "MBR Live 4",
+          "stack": 0,
+          "cards": [
+            "As",
+            "8d"
+          ],
+          "folded": false,
+          "inHand": true,
+          "win": 0,
+          "totalBet": 1000,
+          "shownIndices": [
+            0,
+            1
+          ],
+          "seat": 4,
+          "isBot": false,
+          "showed": true
+        },
+        {
+          "id": 9,
+          "nick": "MBR Live 5",
+          "stack": 0,
+          "cards": [
+            "2d",
+            "7c"
+          ],
+          "folded": false,
+          "inHand": true,
+          "win": 0,
+          "totalBet": 1000,
+          "shownIndices": [
+            0,
+            1
+          ],
+          "seat": 5,
+          "isBot": false,
+          "showed": true
+        },
+        {
+          "id": 10,
+          "nick": "MBR Live 6",
+          "stack": 0,
+          "cards": [
+            "2s",
+            "Jh"
+          ],
+          "folded": false,
+          "inHand": true,
+          "win": 0,
+          "totalBet": 1000,
+          "shownIndices": [
+            0,
+            1
+          ],
+          "seat": 6,
+          "isBot": false,
+          "showed": true
+        },
+        {
+          "id": 11,
+          "nick": "MBR Live 7",
+          "stack": 0,
+          "cards": [
+            "2c",
+            "Qc"
+          ],
+          "folded": false,
+          "inHand": true,
+          "win": 0,
+          "totalBet": 1000,
+          "shownIndices": [
+            0,
+            1
+          ],
+          "seat": 7,
+          "isBot": false,
+          "showed": true
+        },
+        {
+          "id": 13,
+          "nick": "MBR Live 9",
+          "stack": 9000,
+          "cards": [
+            "Tc",
+            "Th"
+          ],
+          "folded": false,
+          "inHand": true,
+          "win": 0,
+          "totalBet": 1000,
+          "shownIndices": [
+            0,
+            1
+          ],
+          "seat": 8,
+          "isBot": false,
+          "showed": true
+        }
+      ],
+      "result": {
+        "pot": 9000,
+        "rake": 0,
+        "board": [
+          "Kh",
+          "9h",
+          "8c",
+          "6s",
+          "9s"
+        ],
+        "winners": [
+          {
+            "id": 7,
+            "nick": "MBR Live 3",
+            "seat": 3,
+            "amount": 9000,
+            "hand": "Three of a Kind",
+            "cards": [
+              "Ts",
+              "9c",
+              "Kh",
+              "9h",
+              "9s"
+            ],
+            "pot": 9000,
+            "potIndex": 0,
+            "contested": true,
+            "invested": 1000
+          }
+        ],
+        "hands": [
+          {
+            "seat": 0,
+            "nick": "MBR Live 0",
+            "cards": [
+              "Qs",
+              "Ad"
+            ],
+            "hand": "One Pair"
+          },
+          {
+            "seat": 1,
+            "nick": "MBR Live 1",
+            "cards": [
+              "Td",
+              "Jd"
+            ],
+            "hand": "One Pair"
+          },
+          {
+            "seat": 2,
+            "nick": "MBR Live 2",
+            "cards": [
+              "7d",
+              "3s"
+            ],
+            "hand": "One Pair"
+          },
+          {
+            "seat": 3,
+            "nick": "MBR Live 3",
+            "cards": [
+              "Ts",
+              "9c"
+            ],
+            "hand": "Three of a Kind"
+          },
+          {
+            "seat": 4,
+            "nick": "MBR Live 4",
+            "cards": [
+              "As",
+              "8d"
+            ],
+            "hand": "Two Pair"
+          },
+          {
+            "seat": 5,
+            "nick": "MBR Live 5",
+            "cards": [
+              "2d",
+              "7c"
+            ],
+            "hand": "One Pair"
+          },
+          {
+            "seat": 6,
+            "nick": "MBR Live 6",
+            "cards": [
+              "2s",
+              "Jh"
+            ],
+            "hand": "One Pair"
+          },
+          {
+            "seat": 7,
+            "nick": "MBR Live 7",
+            "cards": [
+              "2c",
+              "Qc"
+            ],
+            "hand": "One Pair"
+          },
+          {
+            "seat": 8,
+            "nick": "MBR Live 9",
+            "cards": [
+              "Tc",
+              "Th"
+            ],
+            "hand": "Two Pair"
+          }
+        ],
+        "reason": "showdown",
+        "showFirst": 8
+      },
+      "meta": {
+        "button": 0,
+        "blinds": {
+          "sb": 20,
+          "bb": 40,
+          "ante": 0
+        },
+        "mysteryBattle": {
+          "tournamentId": "play_mystery_battle-timeout-1796063983147",
+          "stage": "final"
+        }
+      },
+      "pot": 9000
+    },
+    {
+      "hand_id": "tourney-play_mystery_battle-timeout-1796063983147-1796064019558-2",
+      "table_id": "tourney-play_mystery_battle-timeout-1796063983147",
+      "players": [
+        {
+          "id": 7,
+          "nick": "MBR Live 3",
+          "stack": 0,
+          "cards": [
+            "Qs",
+            "9d"
+          ],
+          "folded": false,
+          "inHand": true,
+          "win": 0,
+          "totalBet": 9000,
+          "shownIndices": [
+            0,
+            1
+          ],
+          "seat": 3,
+          "isBot": false,
+          "showed": true
+        },
+        {
+          "id": 13,
+          "nick": "MBR Live 9",
+          "stack": 18000,
+          "cards": [
+            "3c",
+            "6h"
+          ],
+          "folded": false,
+          "inHand": true,
+          "win": 18000,
+          "totalBet": 9000,
+          "shownIndices": [
+            0,
+            1
+          ],
+          "seat": 8,
+          "isBot": false,
+          "showed": true
+        }
+      ],
+      "result": {
+        "pot": 18000,
+        "rake": 0,
+        "board": [
+          "Jc",
+          "7h",
+          "6c",
+          "Ac",
+          "7d"
+        ],
+        "winners": [
+          {
+            "id": 13,
+            "nick": "MBR Live 9",
+            "seat": 8,
+            "amount": 18000,
+            "hand": "Two Pair",
+            "cards": [
+              "6h",
+              "7h",
+              "6c",
+              "Ac",
+              "7d"
+            ],
+            "pot": 18000,
+            "potIndex": 0,
+            "contested": true,
+            "invested": 9000
+          }
+        ],
+        "hands": [
+          {
+            "seat": 3,
+            "nick": "MBR Live 3",
+            "cards": [
+              "Qs",
+              "9d"
+            ],
+            "hand": "One Pair"
+          },
+          {
+            "seat": 8,
+            "nick": "MBR Live 9",
+            "cards": [
+              "3c",
+              "6h"
+            ],
+            "hand": "Two Pair"
+          }
+        ],
+        "reason": "showdown",
+        "showFirst": 3
+      },
+      "meta": {
+        "button": 3,
+        "blinds": {
+          "sb": 20,
+          "bb": 40,
+          "ante": 0
+        },
+        "mysteryBattle": {
+          "tournamentId": "play_mystery_battle-timeout-1796063983147",
+          "stage": "final"
+        }
+      },
+      "pot": 18000
+    }
+  ],
+  "openingStacks": [
+    [
+      4,
+      1000
+    ],
+    [
+      5,
+      1000
+    ],
+    [
+      6,
+      1000
+    ],
+    [
+      7,
+      1000
+    ],
+    [
+      8,
+      1000
+    ],
+    [
+      9,
+      1000
+    ],
+    [
+      10,
+      1000
+    ],
+    [
+      11,
+      1000
+    ],
+    [
+      12,
+      1000
+    ],
+    [
+      13,
+      1000
+    ],
+    [
+      14,
+      1000
+    ],
+    [
+      15,
+      1000
+    ],
+    [
+      16,
+      1000
+    ],
+    [
+      17,
+      1000
+    ],
+    [
+      18,
+      1000
+    ],
+    [
+      19,
+      1000
+    ],
+    [
+      20,
+      1000
+    ],
+    [
+      21,
+      1000
+    ]
+  ]
+}

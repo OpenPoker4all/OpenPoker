@@ -1,4 +1,5 @@
-import {FlipGoPrizeTablesEditor,validateFlipGoPrizeTables} from '../components/admin/FlipGoPrizeTablesEditor';
+import { localDateTime } from '../lib/localDateTime';
+import { tournamentMoney } from '../lib/tournamentMoney';
 import React, { useEffect, useRef, useState } from 'react';
 import { api, money, User, AdminUserStatus } from '../lib/api';
 import { useApp } from '../lib/store';
@@ -15,6 +16,7 @@ import { AdminRestore } from '../components/AdminRestore';
 import { AdminSnapshots } from '../components/AdminSnapshots';
 import { AdminGrantDialog } from '../components/AdminGrantDialog';
 import { AdminMarketplace } from '../components/AdminMarketplace';
+import { FlipGoPrizeTablesEditor, validateFlipGoPrizeTables } from '../components/admin/FlipGoPrizeTablesEditor';
 import '../admin-overview.css';
 import {
   CASHDROP_AMOUNT_BB_KEY, CASHDROP_DEFAULT_AMOUNT_BB, CASHDROP_DEFAULT_RATE, CASHDROP_KEYS, CASHDROP_RATE_KEY,
@@ -274,12 +276,19 @@ export function Admin() {
   };
   const saveTourney = async () => {
     try {
-      const tables=local.go_prize_tables??[];
-      const errors=validateFlipGoPrizeTables(tables);if(errors.length)throw Error(errors[0]);
-      const {go_prize_tables:ignored,...fields}=local;
-      const body=local.preset==='play_flip_go'?{...fields,start_at:new Date(local.start_at).toISOString(),...(tables.length?{go_prize_tables:{version:1,tables}}:{})}:local;
-      await api.admin.saveTournament(body); setEditing(null); setLocal({}); await loadAll(); toast({ kind: 'success', title: 'Tournament saved' }); }
+      const tables = local.preset === 'play_flip_go' ? (local.go_prize_tables || []) : [];
+      const errors = validateFlipGoPrizeTables(tables);
+      if (errors.length) { toast({ kind: 'error', title: 'Invalid prize tables', body: errors[0] }); return; }
+      const { go_prize_tables: _draftPrizeTables, ...fields } = local;
+      const body = { ...fields, start_at: new Date(local.start_at).toISOString(), ...(tables.length ? { go_prize_tables: { version: 1, tables } } : {}) };
+      await api.admin.saveTournament(body); setEditing(null); setLocal({}); await loadAll(); toast({ kind: 'success', title: 'Tournament saved' });
+    }
     catch (e: any) { toast({ kind: 'error', title: 'Failed', body: e.message }); }
+  };
+  const bindSatelliteTarget = async () => {
+    const target = local.target_tournament_id || null;
+    try { await api.admin.bindSatelliteTarget(local.source_id, target); setEditing(null); setLocal({}); await loadAll(); toast({ kind: 'success', title: target ? 'Satellite target bound' : 'Satellite target cleared' }); }
+    catch (e: any) { toast({ kind: 'error', title: 'Target binding failed', body: e.message }); }
   };
   const saveBanner = async () => {
     try { await api.admin.saveBanner(local); setEditing(null); setLocal({}); await loadAll(); toast({ kind: 'success', title: 'Promotion saved' }); }
@@ -557,7 +566,7 @@ export function Admin() {
               </div>
               <div className="admin-card" style={{ padding: 0 }}>
                 <table className="admin-table admin-users-table">
-                  <thead><tr><th>ID</th><th>Player</th><th>Login</th><th>Balance</th><th>Play chips</th><th>Tickets</th><th>VIP</th><th>Status</th><th>Actions</th></tr></thead>
+                  <thead><tr><th>ID</th><th>Player</th><th>Login</th><th>Balance</th><th>Play Money (whole)</th><th>Tickets</th><th>VIP</th><th>Status</th><th>Actions</th></tr></thead>
                   <tbody>
                     {users.length === 0 && <tr><td colSpan={9} className="muted" style={{ textAlign: 'center', padding: 16 }}>No users match these filters.</td></tr>}
                     {users.map((u) => (
@@ -633,26 +642,25 @@ export function Admin() {
             <>
               <div className="between" style={{ marginBottom: 10 }}>
                 <h2 className="admin-title" style={{ margin: 0 }}>Tournaments</h2>
-                {paidFlipEnabled && <button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'tourney', preset: 'play_flip_go' }); setLocal({ preset: 'play_flip_go', buyin: 100, fee: 0, gtd: 0, max_players: 18, name: 'Flip & Go · Play Money', start_at: new Date(Date.now()+3600000-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16) }); }}>+ Play Money Flip &amp; Go</button>}
-                {paidFlipEnabled && <button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'tourney', preset: 'play_holdem_pko' }); setLocal({ preset: 'play_holdem_pko', fill_with_bots: true, name: 'Progressive Knockout · Play Money', start_at: new Date(Date.now()+3600000-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16) }); }}>+ Play Money PKO</button>}
-                <button className="btn btn-red btn-sm" onClick={() => { setEditing({ kind: 'tourney' }); setLocal({ name: 'New Tournament', game: 'holdem', buyin: 1000, fee: 100, gtd: 10000, starting_stack: 10000, blind_speed: 8, late_reg: 90, mode: 'STANDARD', bounty: 0, ticket: '', entrants: 0, status: 'registering', format: 'NLH', start_at: new Date(Date.now() + 3600000).toISOString().slice(0, 16) }); }}>+ New tournament</button>
+                <div className="row"><button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'tourney', preset: 'play_flip_go' }); setLocal({ preset: 'play_flip_go', buyin: 100, fee: 0, gtd: 0, max_players: 18, name: 'Flip & Go · Play Money', start_at: localDateTime(Date.now() + 3600000) }); }}>+ Play Money Flip &amp; Go</button><button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'tourney', preset: 'play_mystery_battle' }); setLocal({ preset: 'play_mystery_battle', name: 'Mystery Battle Royale · Play Money', start_at: localDateTime(Date.now() + 3600000) }); }}>+ Play Money Mystery Battle</button><button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'tourney', preset: 'play_short_deck_pko' }); setLocal({ preset: 'play_short_deck_pko', name: 'Short Deck Bounty · Play Money', start_at: localDateTime(Date.now() + 3600000) }); }}>+ Play Money Short Deck Bounty</button>{paidFlipEnabled && <button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'tourney', preset: 'play_holdem_pko' }); setLocal({ preset: 'play_holdem_pko', fill_with_bots: true, name: 'Progressive Knockout · Play Money', start_at: localDateTime(Date.now() + 3600000) }); }}>+ Play Money PKO</button>}<button className="btn btn-red btn-sm" onClick={() => { setEditing({ kind: 'tourney' }); setLocal({ name: 'New Tournament', game: 'holdem', buyin: 1000, fee: 100, gtd: 10000, starting_stack: 10000, blind_speed: 8, late_reg: 90, mode: 'STANDARD', bounty: 0, ticket: '', entrants: 0, status: 'registering', format: 'NLH', start_at: localDateTime(Date.now() + 3600000) }); }}>+ New tournament</button></div>
               </div>
               <div className="admin-card" style={{ padding: 0 }}>
                 <table className="admin-table">
                   <thead><tr><th>Name</th><th>Buy-in</th><th>GTD</th><th>Entrants</th><th>Start</th><th>Status</th><th>Actions</th></tr></thead>
                   <tbody>
                     {tourneys.map((t) => (
-                      <tr key={t.id}>
+                      <tr key={t.id} data-tournament-id={t.id}>
                         <td>{t.name}</td>
-                        <td className="gold">{money(t.buyin + t.fee)}</td>
-                        <td>{money(t.gtd, true)}</td>
+                        <td className="gold">{t.play_money ? tournamentMoney(t, t.buyin + t.fee) : money(t.buyin + t.fee)}</td>
+                        <td>{t.play_money ? tournamentMoney(t, t.gtd, true) : money(t.gtd, true)}</td>
                         <td>{t.entrants}</td>
                         <td className="muted">{new Date(t.start_at).toLocaleString('en-GB')}</td>
                         <td><span className={'tag ' + (t.status === 'running' ? 'live' : 'reg')}>{t.status}</span></td>
                         <td>
                           <div className="row" style={{ gap: 3 }}>
-                            <button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'tourney' }); setLocal({ ...t, start_at: new Date(t.start_at).toISOString().slice(0, 16) }); }}>Edit</button>
-                            <button className="btn btn-ghost btn-sm" onClick={async () => { if (confirm('Delete ' + t.name + '?')) { await api.admin.saveTournament({ delete: true, id: t.id }); loadAll(); } }}>Delete</button>
+                            <button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'tourney' }); setLocal({ ...t, start_at: localDateTime(t.start_at) }); }}>Edit</button>
+                            {t.managed_rotation_format === 'target' && <button className="btn btn-ghost btn-sm" title={t.status !== 'registering' || Number(t.entrants) !== 0 || Date.parse(t.start_at) <= Date.now() ? 'Locked after booking or start' : 'Bind an eligible future Play Money target'} disabled={t.status !== 'registering' || Number(t.entrants) !== 0 || Date.parse(t.start_at) <= Date.now()} onClick={() => { setEditing({ kind: 'satelliteTarget', source: t }); setLocal({ source_id: t.id, source_name: t.name, target_tournament_id: t.target_tournament_id || '' }); }}>{t.target_tournament_id ? 'Change target' : 'Set target'}</button>}
+                            <button className="btn btn-ghost btn-sm" onClick={async () => { try { const audit = await api.admin.tournamentAudit(t.id); setEditing({ kind: 'tourneyAudit', data: audit }); } catch (e: any) { toast({ kind: 'error', title: 'Audit failed', body: e.message }); } }}>Audit</button><button className="btn btn-ghost btn-sm" onClick={async () => { if (confirm('Delete ' + t.name + '?')) { await api.admin.saveTournament({ delete: true, id: t.id }); loadAll(); } }}>Delete</button>
                           </div>
                         </td>
                       </tr>
@@ -936,15 +944,15 @@ export function Admin() {
       )}
 
       {editing && (
-        <div className="modal-backdrop" onClick={() => setEditing(null)}>
-          <div className="modal wide" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-head"><h3>Edit {editing.kind}</h3><button className="title-icon" onClick={() => setEditing(null)}>✕</button></div>
+        <div className={"modal-backdrop" + (editing.preset === 'play_flip_go' ? ' flip-go-create-backdrop' : '')} onClick={() => setEditing(null)}>
+          <div className={"modal wide" + (editing.kind === 'satelliteTarget' ? ' satellite-target-modal' : '') + (editing.preset === 'play_flip_go' ? ' flip-go-create-modal' : '')} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-head"><h3>{editing.kind === 'satelliteTarget' ? 'Satellite destination' : `Edit ${editing.kind}`}</h3><button className="title-icon" onClick={() => setEditing(null)}>✕</button></div>
             <div className="modal-body">
               {editing.kind === 'user' && (
                 <div className="admin-form">
                   <Field label="Nickname"><input className="admin-input" value={local.data?.nick || ''} onChange={(e) => setLocal({ ...local, data: { ...local.data, nick: e.target.value } })} /></Field>
                   <Field label="Balance (cents)"><input className="admin-input" type="number" value={local.data?.balance ?? 0} onChange={(e) => setLocal({ ...local, data: { ...local.data, balance: Number(e.target.value) } })} /></Field>
-                  <Field label="Play chips"><input className="admin-input" type="number" value={local.data?.play_chips ?? 0} onChange={(e) => setLocal({ ...local, data: { ...local.data, play_chips: Number(e.target.value) } })} /></Field>
+
                   <Field label="Tickets"><input className="admin-input" type="number" value={local.data?.tickets ?? 0} onChange={(e) => setLocal({ ...local, data: { ...local.data, tickets: Number(e.target.value) } })} /></Field>
                   <Field label="VIP level"><input className="admin-input" type="number" value={local.data?.vip_level ?? 1} onChange={(e) => setLocal({ ...local, data: { ...local.data, vip_level: Number(e.target.value) } })} /></Field>
                   <Field label="New password"><input className="admin-input" placeholder="leave blank to keep" onChange={(e) => setLocal({ ...local, password: e.target.value })} /></Field>
@@ -952,11 +960,12 @@ export function Admin() {
               )}
               {editing.kind === 'table' && (
                 <div className="admin-form">
-                  {['name', 'game', 'category', 'speed'].map((f) => (
+                  {['name', 'category', 'speed'].map((f) => (
                     <Field key={f} label={f}><input className="admin-input" value={local[f] ?? ''} onChange={(e) => setLocal({ ...local, [f]: e.target.value })} /></Field>
                   ))}
+                  <Field label="game"><select className="admin-select" value={local.game ?? ''} onChange={(e) => setLocal({ ...local, game: e.target.value })}>{!['holdem', 'omaha', 'omaha5', 'shortdeck', 'rush', 'rushplo', 'aof'].includes(local.game) && local.game && <option value={local.game}>{local.game} (existing)</option>}<option value="holdem">Hold'em</option><option value="omaha">PLO 4</option><option value="omaha5">PLO 5</option><option value="shortdeck">Short Deck</option><option value="rush">Rush</option><option value="rushplo">Rush PLO</option><option value="aof">All-in or Fold</option></select></Field>
                   {['sb', 'bb', 'ante', 'min_buyin', 'max_buyin', 'seats'].map((f) => (
-                    <Field key={f} label={`${f} (cents where money)`}><input className="admin-input" type="number" value={local[f] ?? 0} onChange={(e) => setLocal({ ...local, [f]: Number(e.target.value) })} /></Field>
+                    <Field key={f} label={`${f} (cents where money)`}><input className="admin-input" type="number" min={editing.preset==='play_flip_go'?(f==='buyin'?1:f==='max_players'?2:0):undefined} step={1} value={local[f] ?? 0} onChange={(e) => setLocal({ ...local, [f]: Number(e.target.value) })} /></Field>
                   ))}
                   <Field label="Action time (s, 5-300; blank = 15)"><input className="admin-input" type="number" min={5} max={300} value={local.action_seconds ?? ''} onChange={(e) => setLocal({ ...local, action_seconds: e.target.value === '' ? null : Number(e.target.value) })} /></Field>
                   <Field label="Featured"><input type="checkbox" checked={!!local.featured} onChange={(e) => setLocal({ ...local, featured: e.target.checked })} /></Field>
@@ -965,21 +974,44 @@ export function Admin() {
               )}
               {editing.kind === 'tourney' && (
                 <div className="admin-form">
+                  {editing.preset==='play_flip_go'&&<label><input type="checkbox" checked={local.fill_with_bots===true} onChange={e=>setLocal({...local,fill_with_bots:e.target.checked})}/> Fill to 12 entrants with Play Money bots at start (100 PLAY, no fee)</label>}
+                  {editing.preset === 'play_flip_go' && <div className="admin-note">Set the Play Money prize contribution and fee per stack. Each stack gives 1,000 tournament chips. Fees stay outside the prize pool; a zero guarantee pays out the entry pool. Flip &amp; Go uses Hold’em with eight qualifying flights.</div>}
+                  {editing.preset === 'play_mystery_battle' && <div className="admin-note">Fixed preset: 92 prize contribution + 8 fee, 18 players, 1,000 starting chips. Eight final-table envelopes total 756 PLAY; places pay 400 / 300 / 200 PLAY.</div>}
+                  {editing.preset === 'play_short_deck_pko' && <div className="admin-note">Fixed preset: 994 entry + 86 fee, 500 bounty, 144 seats. Settlement uses Play Money Short Deck PKO rules.</div>}
                   <Field label="Name"><input className="admin-input" value={local.name ?? ''} onChange={(e) => setLocal({ ...local, name: e.target.value })} /></Field>
-                  {(local.preset==='play_flip_go'?['buyin','fee','gtd','max_players']:local.preset==='play_holdem_pko'?[]:['buyin', 'fee', 'gtd', 'entrants', 'starting_stack', 'blind_speed', 'late_reg', 'bounty']).map((f) => (
-                    <Field key={f} label={f.replace(/_/g, ' ')}><input className="admin-input" type="number" value={local[f] ?? 0} onChange={(e) => setLocal({ ...local, [f]: Number(e.target.value) })} /></Field>
+                  {(editing.preset === 'play_mystery_battle' || editing.preset === 'play_holdem_pko' ? [] : editing.preset === 'play_flip_go' ? ['buyin','fee','gtd','max_players'] : ['buyin', 'fee', 'gtd', 'entrants', 'starting_stack', 'blind_speed', 'late_reg', 'bounty']).map((f) => (
+                    <Field key={f} label={f==='buyin'&&editing.preset==='play_flip_go'?'Prize contribution per stack':f==='fee'&&editing.preset==='play_flip_go'?'Fee per stack':f==='gtd'?'Guaranteed prize pool':f==='max_players'?'Seats per flight':f.replace(/_/g, ' ')}><input className="admin-input" type="number" min={editing.preset==='play_flip_go'?(f==='buyin'?1:f==='max_players'?2:0):undefined} step={1} value={local[f] ?? 0} onChange={(e) => setLocal({ ...local, [f]: Number(e.target.value) })} /></Field>
                   ))}
                   <Field label="Start (local time)"><input className="admin-input" type="datetime-local" value={local.start_at ?? ''} onChange={(e) => setLocal({ ...local, start_at: e.target.value })} /></Field>
-                  {local.preset==='play_flip_go'&&<label><input type="checkbox" checked={local.fill_with_bots===true} onChange={e=>setLocal({...local,fill_with_bots:e.target.checked})}/> Fill to 12 entrants with Play Money bots at start (100 PLAY, no fee)</label>}
-                  {local.preset==='play_holdem_pko' && <p>100 PLAY entry: 50 to prizes and 50 to bounties. Players start with 1,000 chips. Bots fill vacant seats at start until three players are registered.</p>}
-                  {local.preset==='play_flip_go'?<FlipGoPrizeTablesEditor value={local.go_prize_tables} onChange={go_prize_tables=>setLocal({...local,go_prize_tables})}/>:local.preset==='play_holdem_pko'?null:<>
-<Field label="Status"><select className="admin-select" value={local.status} onChange={(e) => setLocal({ ...local, status: e.target.value })}><option>registering</option><option>running</option><option>completed</option></select></Field>
+                  {editing.preset === 'play_flip_go' && <FlipGoPrizeTablesEditor value={local.go_prize_tables} onChange={(go_prize_tables) => setLocal({ ...local, go_prize_tables })} />}
+                  {editing.preset === 'play_holdem_pko' && <p>100 PLAY entry: 50 to prizes and 50 to bounties. Players start with 1,000 chips. Bots fill vacant seats at start until three players are registered.</p>}
+                  {editing.preset !== 'play_flip_go' && editing.preset !== 'play_mystery_battle' && editing.preset !== 'play_holdem_pko' && <>
+                  <Field label="Status"><select className="admin-select" value={local.status} onChange={(e) => setLocal({ ...local, status: e.target.value })}><option>registering</option><option>running</option><option>completed</option></select></Field>
                   <Field label="Format"><select className="admin-select" value={local.format} onChange={(e) => setLocal({ ...local, format: e.target.value })}><option>NLH</option><option>PLO</option><option>Short Deck</option></select></Field>
                   <Field label="Game"><select className="admin-select" value={local.game || 'holdem'} onChange={(e) => setLocal({ ...local, game: e.target.value })}><option value="holdem">Hold'em</option><option value="omaha">PLO</option><option value="shortdeck">Short Deck</option></select></Field>
                   <Field label="Mode"><select className="admin-select" value={local.mode || 'STANDARD'} onChange={(e) => setLocal({ ...local, mode: e.target.value })}><option>STANDARD</option><option>BOUNTY</option><option>MYSTERY</option><option>SATELLITE</option><option>FLIP</option></select></Field>
-                  <Field label="Ticket / target"><input className="admin-input" value={local.ticket ?? ''} onChange={(e) => setLocal({ ...local, ticket: e.target.value })} placeholder="Satellite target" /></Field></>}
+                  <Field label="Play Money"><input type="checkbox" checked={!!local.play_money} onChange={e=>setLocal({...local,play_money:e.target.checked?1:0})}/></Field>
+                  <Field label="Ticket / target"><input className="admin-input" value={local.ticket ?? ''} onChange={(e) => setLocal({ ...local, ticket: e.target.value })} placeholder="Satellite target" /></Field>
+                  {local.mode==='SATELLITE'&&<Field label="Target tournament"><select className="admin-select" value={local.target_tournament_id||''} onChange={e=>setLocal({...local,target_tournament_id:e.target.value})}><option value="">Unbound ticket</option>{tourneys.filter((t:any)=>t.id!==local.id&&t.status==='registering'&&t.play_money&&!t.ruleset&&!t.chip_economy&&!t.private).map((t:any)=><option key={t.id} value={t.id}>{t.name}</option>)}</select></Field>}
+                  </>}
                 </div>
               )}
+              {editing.kind === 'satelliteTarget' && (() => {
+                const eligible = tourneys.filter((candidate: any) => candidate.id !== local.source_id && candidate.status === 'registering'
+                  && candidate.enabled && candidate.play_money && !candidate.ruleset && !candidate.chip_economy && !candidate.private
+                  && candidate.mode !== 'SATELLITE' && Date.parse(candidate.start_at) > Date.now()
+                  && Date.parse(candidate.start_at) > Date.parse(editing.source.start_at));
+                return <div className="admin-form">
+                  <div className="admin-note">Winners will be registered in the selected tournament. You can change this destination until someone registers. Target-stack rules stay the same.</div>
+                  <Field label="Satellite"><div>{editing.source.name}</div></Field>
+                  <Field label="Target tournament"><select aria-label="Target tournament" className="admin-select" value={local.target_tournament_id || ''} onChange={(e) => setLocal({ ...local, target_tournament_id: e.target.value })}>
+                    <option value="">Unbound ticket</option>
+                    {eligible.map((candidate: any) => <option key={candidate.id} value={candidate.id}>{candidate.name} · {new Date(candidate.start_at).toLocaleString('en-GB')}</option>)}
+                  </select></Field>
+                  {!eligible.length && <div className="muted small">No eligible future standard Play Money targets are available yet.</div>}
+                </div>;
+              })()}
+              {editing.kind === 'tourneyAudit' && <div className="admin-card"><h3 style={{ marginTop: 0 }}>{editing.data.tournament.name} · Audit</h3><p className="muted">{editing.data.paging.total} hands · {editing.data.walletPaging.total} wallet entries</p>{editing.data.goDeal && <section aria-label="Paid final-table deal"><h4>Paid final-table deal</h4><p>Receipt: {editing.data.goDeal.id}</p><table className="admin-table"><thead><tr><th>Player ID</th><th>Stack at agreement</th><th>PLAY paid</th></tr></thead><tbody>{editing.data.goDeal.players.map((p:{id:number;stack:number})=><tr key={p.id}><td>{p.id}</td><td>{p.stack.toLocaleString()}</td><td>{editing.data.goDeal.awards.find((a:{id:number})=>a.id===p.id)?.amount.toLocaleString()}</td></tr>)}</tbody></table></section>}<div className="row"><button className="btn btn-ghost btn-sm" disabled={editing.data.paging.offset === 0} onClick={async () => setEditing({ kind: 'tourneyAudit', data: await api.admin.tournamentAudit(editing.data.tournament.id, { offset: Math.max(0, editing.data.paging.offset - editing.data.paging.limit), walletOffset: editing.data.walletPaging.offset }) })}>‹ Previous hands</button><button className="btn btn-ghost btn-sm" disabled={editing.data.paging.offset + editing.data.paging.limit >= editing.data.paging.total} onClick={async () => setEditing({ kind: 'tourneyAudit', data: await api.admin.tournamentAudit(editing.data.tournament.id, { offset: editing.data.paging.offset + editing.data.paging.limit, walletOffset: editing.data.walletPaging.offset }) })}>Next hands ›</button><button className="btn btn-ghost btn-sm" disabled={editing.data.walletPaging.offset === 0} onClick={async () => setEditing({ kind: 'tourneyAudit', data: await api.admin.tournamentAudit(editing.data.tournament.id, { offset: editing.data.paging.offset, walletOffset: Math.max(0, editing.data.walletPaging.offset - editing.data.walletPaging.limit) }) })}>‹ Previous wallet</button><button className="btn btn-ghost btn-sm" disabled={editing.data.walletPaging.offset + editing.data.walletPaging.limit >= editing.data.walletPaging.total} onClick={async () => setEditing({ kind: 'tourneyAudit', data: await api.admin.tournamentAudit(editing.data.tournament.id, { offset: editing.data.paging.offset, walletOffset: editing.data.walletPaging.offset + editing.data.walletPaging.limit }) })}>Next wallet ›</button></div>{editing.data.hands.map((h: any) => <details key={h.hand_id || h.hand_no}><summary>Hand {h.hand_no} · {h.table_name} · Pot {h.pot}</summary><pre style={{ whiteSpace: 'pre-wrap', maxHeight: 260, overflow: 'auto' }}>{JSON.stringify({ board: h.board, actions: h.actions, result: h.result, players: h.players, dealReceipt: h.meta?.goDealId, forcedBets: h.meta?.posting }, null, 2)}</pre></details>)}<h4>Player wallet entries</h4><pre style={{ whiteSpace: 'pre-wrap', maxHeight: 260, overflow: 'auto' }}>{JSON.stringify(editing.data.walletEntries, null, 2)}</pre></div>}
               {editing.kind === 'banner' && (
                 <div className="admin-form">
                   <Field label="Slot"><select className="admin-select" value={local.slot} onChange={(e) => setLocal({ ...local, slot: e.target.value })}><option>home</option><option>tournaments</option><option>slots</option><option>casino</option><option>cashier</option></select></Field>
@@ -1007,11 +1039,12 @@ export function Admin() {
                 className="btn btn-red"
                 onClick={() => {
                   if (editing.kind === 'user') {
-                    userAction(local.data.id, { action: 'set', balance: local.data.balance, play_chips: local.data.play_chips, tickets: local.data.tickets, vip_level: local.data.vip_level })
+                    userAction(local.data.id, { action: 'set', balance: local.data.balance, tickets: local.data.tickets, vip_level: local.data.vip_level })
                       .then(() => { if (local.password) return api.admin.userAction(local.data.id, { action: 'resetpw', password: local.password }); })
                       .then(() => { setEditing(null); setLocal({}); });
                   } else if (editing.kind === 'table') saveTable();
                   else if (editing.kind === 'tourney') saveTourney();
+                  else if (editing.kind === 'satelliteTarget') bindSatelliteTarget();
                   else if (editing.kind === 'banner') saveBanner();
                   else if (editing.kind === 'mission') saveMission();
                 }}

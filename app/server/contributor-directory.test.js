@@ -9,6 +9,7 @@ test('public contributors expose approved identities and published products, nev
   const server = await startServer();
   t.after(() => server.stop());
   const db = new DatabaseSync(path.join(server.dataDir, 'ggpoker.db'));
+  db.exec('PRAGMA busy_timeout = 5000');
   t.after(() => db.close());
   const users = db.prepare('SELECT id FROM users LIMIT 2').all();
   const at = new Date().toISOString();
@@ -41,6 +42,7 @@ test('published submissions appear without a paid offer, revoked submissions do 
   const server = await startServer();
   t.after(() => server.stop());
   const db = new DatabaseSync(path.join(server.dataDir, 'ggpoker.db'));
+  db.exec('PRAGMA busy_timeout = 5000');
   t.after(() => db.close());
   const user = db.prepare('SELECT id FROM users LIMIT 1').get();
   const at = new Date().toISOString();

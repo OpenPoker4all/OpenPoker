@@ -44,9 +44,9 @@ try{
    // A hash-only navigation can preserve the previous dialog's React state.
    await page.goto('about:blank');await page.goto(url);
    await page.waitForFunction(()=>!!document.querySelector('.tl-window'));
-   const play=await page.waitForFunction(()=>[...document.querySelectorAll('.tl-btn')].find(e=>e.textContent.trim()==='Go to Table'));
+   const play=await page.waitForFunction(()=>[...document.querySelectorAll('.tl-btn')].find(e=>e.textContent.trim()==='Play'));
    await play.asElement().scrollIntoView();
-   await page.waitForFunction(()=>{const b=[...document.querySelectorAll('.tl-btn')].find(e=>e.textContent.trim()==='Go to Table'),r=b?.getBoundingClientRect();return r&&b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));});
+   await page.waitForFunction(()=>{const b=[...document.querySelectorAll('.tl-btn')].find(e=>e.textContent.trim()==='Play'),r=b?.getBoundingClientRect();return r&&b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));});
    beforeEnter?.();await play.asElement().click();await page.waitForSelector('[aria-label="Flip Stage"] .flip-table-scene');
   };
   await open();

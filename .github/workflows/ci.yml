@@ -48,6 +48,116 @@ jobs:
       - name: Run server tests
         run: node --test server/*.test.js
 
+      - name: Verify paid guest late registration through satellite settlement
+        timeout-minutes: 5
+        run: node ../research/tournament-audit/scheduled-satellite-live.mjs "$RUNNER_TEMP/satellite-paid-guest.json"
+
+      - name: Verify independent Holdem reference cases
+        run: python3 -B -m unittest discover -s ../research/tournament-audit -p test_holdem_hand_reference.py -v
+
+      - name: Verify bound satellite tickets and target registrations
+        timeout-minutes: 5
+        run: node ../research/tournament-audit/scheduled-satellite-live.mjs "$RUNNER_TEMP/satellite-bound.json" --bound-target
+
+      - name: Save bound satellite hands and ticket evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: satellite-bound-guest-replay
+          path: ${{ runner.temp }}/satellite-bound.json*
+          if-no-files-found: warn
+
+      - name: Save seven-player satellite hands and wallet evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: satellite-paid-guest-replay
+          path: ${{ runner.temp }}/satellite-paid-guest.json*
+          if-no-files-found: warn
+
+      - name: Validate the isolated payout replay clock
+        run: node --test ../research/tournament-audit/audit-clock.test.mjs
+
+      - name: Verify multi-flight purchases through final Go payouts
+        timeout-minutes: 5
+        run: node ../research/tournament-audit/flip-multiflight-live.mjs "$RUNNER_TEMP/flip-multiflight-batch.json" --batch
+
+      - name: Verify SuperAdmin Flip & Go from paid registration through final payouts
+        timeout-minutes: 5
+        run: |
+          node ../research/tournament-audit/flip-payout-reference.mjs
+          node ../research/tournament-audit/flip-live.mjs
+          node ../research/tournament-audit/flip-live.mjs "$RUNNER_TEMP/flip-nine-finalists.json" --nine --guarantee
+
+      - name: Play nine paid entrants through regular settlement without a Flip hand
+        timeout-minutes: 6
+        run: |
+          node --test ../research/tournament-audit/nine-paid-replay.test.mjs
+          node ../research/tournament-audit/flip-nine-paid.mjs "$RUNNER_TEMP/flip-nine-paid.json"
+
+      - name: Save nine-entrant hands and wallet evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: flip-nine-paid-replay
+          path: ${{ runner.temp }}/flip-nine-paid.json
+          if-no-files-found: error
+
+      - name: Reconcile the five-qualifier PLAYGG prize table against final wallets
+        timeout-minutes: 3
+        run: node ../research/tournament-audit/flip-live.mjs "$RUNNER_TEMP/flip-five-finalists.json" --five
+
+      - name: Verify a paid final-table deal survives a server restart
+        timeout-minutes: 4
+        run: |
+          node ../research/tournament-audit/flip-live.mjs "$RUNNER_TEMP/flip-deal-restart.json" --deal --restart
+          node ../research/tournament-audit/flip-live.mjs "$RUNNER_TEMP/flip-three-way-deal.json" --three --deal
+
+      - name: Reconcile configured exact Go prizes and restart receipts
+        timeout-minutes: 4
+        run: |
+          node ../research/tournament-audit/flip-live.mjs "$RUNNER_TEMP/flip-configured.json" --configured-prizes
+          node ../research/tournament-audit/flip-live.mjs "$RUNNER_TEMP/flip-configured-restart.json" --configured-prizes --deal --restart
+
+      - name: Verify fifteen paid qualifiers against the observed mobile ladder
+        timeout-minutes: 5
+        run: |
+          node ../research/tournament-audit/flip-live.mjs "$RUNNER_TEMP/flip-field15.json" --field15
+          node ../research/tournament-audit/flip-live.mjs "$RUNNER_TEMP/flip-field15-101745.json" --field15-101745
+
+      - name: Reconcile multi-table Flip & Go eliminations with every wallet
+        timeout-minutes: 8
+        run: |
+          node ../research/tournament-audit/flip-live.mjs "$RUNNER_TEMP/flip-field24.json" --field24
+          node ../research/tournament-audit/flip-live.mjs "$RUNNER_TEMP/flip-field44.json" --field44
+
+      - name: Verify the native forty-four-qualifier 5720-PLAY pool
+        timeout-minutes: 8
+        run: node ../research/tournament-audit/flip-live.mjs "$RUNNER_TEMP/flip-field44-5720.json" --field44-5720
+
+      - name: Verify the observed forty-six-qualifier Go prize bands
+        timeout-minutes: 6
+        run: node ../research/tournament-audit/flip-live.mjs "$RUNNER_TEMP/flip-field46.json" --field46
+
+      - name: Verify the native preview fourteen-qualifier five-thousand-PLAY ladder
+        timeout-minutes: 8
+        run: node ../research/tournament-audit/flip-live.mjs "$RUNNER_TEMP/flip-field14-5000.json" --field14-5000
+
+      - name: Verify all sixty-eight observed Go awards against final wallets
+        timeout-minutes: 7
+        run: node ../research/tournament-audit/flip-live.mjs "$RUNNER_TEMP/flip-field68.json" --field68
+
+      - name: Verify all seventy-six observed Go awards against final wallets
+        timeout-minutes: 8
+        run: node ../research/tournament-audit/flip-live.mjs "$RUNNER_TEMP/flip-field76.json" --field76
+
+      - name: Save large-field hand histories and wallet evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: flip-go-large-field-replays
+          path: ${{ runner.temp }}/flip-field*.json
+          if-no-files-found: warn
+
   build:
     name: Typecheck and build
     runs-on: ubuntu-latest
@@ -56,6 +166,14 @@ jobs:
         working-directory: app
     steps:
       - uses: actions/checkout@v4
+
+      - name: Test private-preview bundle and admission boundaries
+        if: github.repository == 'DansiDanutz/DanGG'
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          python3 -m unittest discover -s ../research/private-preview -p 'test_*.py'
+          python3 -m unittest discover -s ../deploy -p '*_test.py'
 
       - uses: pnpm/action-setup@v4
         with:
@@ -79,6 +197,21 @@ jobs:
       - name: Verify build source and distributed notices
         run: node tools/verify-source-build.mjs
 
+      - name: Verify bound satellite rules and ticket links in Chrome
+        timeout-minutes: 5
+        run: |
+          node ../research/tournament-audit/scheduled-satellite-live.mjs "$RUNNER_TEMP/satellite-bound-browser.json" --bound-target
+          node tools/verify-bound-satellite-browser.mjs "$RUNNER_TEMP/satellite-bound-browser.json.db" "$RUNNER_TEMP/bound-satellite-browser"
+
+      - name: Save bound satellite phone screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bound-satellite-phone-${{ github.run_id }}
+          path: ${{ runner.temp }}/bound-satellite-browser
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Verify desktop and mobile Flip bookings
         timeout-minutes: 3
         run: node tools/verify-flip-booking-browser.mjs
@@ -93,6 +226,14 @@ jobs:
           node tools/verify-flip-nine-seat.mjs
           node tools/verify-flip-spectator-browser.mjs
 
+      - name: Upload tournament card review captures
+        uses: actions/upload-artifact@v4
+        with:
+          name: tournament-card-review-${{ github.run_id }}
+          path: app/artifacts/flip-entry/*-event-*.png
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Verify marketplace in Chrome
         timeout-minutes: 5
         run: node tools/marketplace-browser-smoke.mjs
@@ -104,6 +245,28 @@ jobs:
       - name: Verify Organizer workspace in Chrome
         timeout-minutes: 3
         run: node tools/organizer-workspace-browser-smoke.mjs
+      - name: Verify multi-flight Flip purchase, statistics and guest late entry in Chrome
+        timeout-minutes: 3
+        run: node tools/flip-entry-browser-smoke.mjs
+
+      - name: Verify tournament standings and winner public profiles in Chrome
+        timeout-minutes: 3
+        run: node tools/verify-tournament-results-browser.mjs
+
+      - name: Verify bounty reveal and reduced motion in Chrome
+        timeout-minutes: 3
+        env:
+          BOUNTY_SCREENSHOTS: artifacts/bounty-reveal
+        run: node tools/verify-bounty-reveal-browser.mjs
+
+      - name: Verify completed Flip standings in Chrome
+        timeout-minutes: 3
+        run: node tools/flip-results-browser-smoke.mjs
+
+      - name: Verify large tournament roster paging and search in Chrome
+        timeout-minutes: 3
+        run: node tools/tournament-roster-browser-smoke.mjs
+
       - name: Organizer player funding browser smoke
         timeout-minutes: 3
         working-directory: app
@@ -158,6 +321,8 @@ jobs:
           name: marketplace-browser-${{ github.run_id }}
           path: |
             app/artifacts/marketplace-browser/
+            app/artifacts/flip-entry/
+            app/artifacts/tournament-roster/
             app/artifacts/startup-star/
             app/artifacts/run-it-awards/
             app/artifacts/squeeze-plugin/
@@ -172,3 +337,29 @@ jobs:
             app/artifacts/organizer-funding/
           if-no-files-found: ignore
           retention-days: 7
+
+      - name: Pack and validate the private-preview runtime
+        if: github.repository == 'DansiDanutz/DanGG'
+        working-directory: .
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          python3 research/private-preview/runtime_bundle.py pack \
+            --repo-root . \
+            --commit "$GITHUB_SHA" \
+            --repository "https://github.com/$GITHUB_REPOSITORY" \
+            --output "$RUNNER_TEMP/runtime-bundle.tar.gz"
+          python3 research/private-preview/runtime_bundle.py validate \
+            --bundle "$RUNNER_TEMP/runtime-bundle.tar.gz" \
+            --expected-commit "$GITHUB_SHA" \
+            --expected-repository "https://github.com/$GITHUB_REPOSITORY"
+
+      - name: Upload private-preview runtime
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'DansiDanutz/DanGG'
+        uses: actions/upload-artifact@v4
+        with:
+          name: private-preview-runtime-${{ github.sha }}
+          path: ${{ runner.temp }}/runtime-bundle.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true

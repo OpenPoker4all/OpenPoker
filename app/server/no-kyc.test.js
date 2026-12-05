@@ -42,6 +42,7 @@ test("KYC verification endpoints are removed and fresh DB has no verifications t
     await assertRemovedRoutes(srv, token, adminToken, 1);
 
     const db = new DatabaseSync(path.join(srv.dataDir, "ggpoker.db"), { readOnly: true });
+    db.exec('PRAGMA busy_timeout = 5000');
     try {
       const table = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'verifications'").get();
       assert.equal(table, undefined);

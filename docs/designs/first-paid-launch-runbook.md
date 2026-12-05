@@ -6,9 +6,7 @@ Prepared 16 November 2026. This is a rollout procedure, not evidence that paid p
 
 - Merchant: `37b595c2-ae97-4ca0-9dcd-71452c8f4c3c`, signed-in Seme account shared with Fake or Real. The customer-facing merchant name is **Fake or Real**; OpenPoker checkout titles identify the product. Do not rename the shared merchant or change its receiving wallets.
 - NervixPay Settings showed five receiving networks locked and four verified wallets. Cashier showed $4.92 funded fee credits, $0 unpaid fees, and available payment-link capacity.
-- Saved reusable service-credit links:
-  - $9: `https://nervixpay.live/l/b0afce77-773a-48a0-9a73-72274791313d`
-  - $10: `https://nervixpay.live/l/9aae5873-9e81-4ac0-be07-3b189ffded2f`
+- Keep the two verified reusable link IDs in private deployment configuration. Before upgrading, independently verify the owner, fixed amount, assets and display names for each link.
 - Each accepts **USDC on Polygon** or **USDT on BNB Chain**, with a fixed nominal token amount equal to the credit package. Follow the exact checkout amount, including any provider matching suffix; network gas is separate.
 - Descriptions explicitly say manual operator verification, separate membership activation, no automatic renewal and no player deposit.
 - The merchant already has an active webhook for another project. Do not replace it. No OpenPoker API credential, webhook or automatic external payout is needed for this manual release.
@@ -30,6 +28,10 @@ Recheck these facts immediately before activation. Do not convert global demo ba
    ```dotenv
    GGPOKER_USAGE_BILLING=enforce
    GGPOKER_ORGANIZER_CHIPS=enforce
+   GGPOKER_FUNDING_LINK_900=<verified-$9-link-UUID>
+   GGPOKER_FUNDING_LINK_1000=<verified-$10-link-UUID>
+   GGPOKER_FUNDING_MERCHANT=<customer-facing merchant name>
+   GGPOKER_FUNDING_ACCOUNT=<customer-facing settlement account name>
    GGPOKER_NERVIXPAY_MANUAL_FUNDING=on
    ```
 
@@ -68,3 +70,25 @@ Before any paid state exists, rollback can use the recorded prior image and flag
 ## Launch limits
 
 No automatic customer payouts, merchant-wide webhook replacement, API token provisioning, Diamonds or third-party automatic checkout are included. Cash Chip satellites stay disabled. Spin requires its full configured maximum payout reserve. Interrupted paid tournaments or partially settled Spins can require the documented audited recovery APIs.
+
+### Accepted buyback with no payment report (H3)
+
+Assign an operator to the case. Record the buyback ID, amount, currency,
+payment method, and next review time in the private reconciliation record.
+An absent organizer, elapsed time, or a missing receipt does not establish
+nonpayment. Leave the chips in escrow while payment is uncertain; tell the
+requester who owns the case and when they will receive an update.
+
+Refund only after reconciling the specific buyback: for a transfer, verify
+that the only agreed payment was definitively cancelled or reversed and no
+replacement was sent. For cash, obtain matching accounts from both parties
+that no payment changed hands. If the organizer cannot be reached and the
+evidence is inconclusive, keep the case open. If evidence indicates payment,
+investigate through the payment-report/dispute process; do not issue a refund.
+
+For a confirmed refund, use the private admin buyback resolution with
+`resolution: refund` and a reason referencing the private case. Keep bank
+details out of the audit reason. Verify the requester received the reserved
+chips once and the case has one resolution journal entry. If the response is
+lost, check that same buyback before retrying; never create a compensating
+wallet credit by hand.

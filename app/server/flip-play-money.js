@@ -17,7 +17,7 @@ export function flipEntrySummary(db,t) {
   const stage=db.prepare('SELECT stage FROM flip_event_state WHERE event=?').get(t.id)?.stage;
   const qualifiedPlayers=stage==='go_skipped' ? row.players : db.prepare("SELECT COUNT(DISTINCT p.user_id) n FROM (SELECT session FROM flip_event_tables WHERE event=? UNION SELECT session FROM flip_event_flights WHERE event=?) f JOIN flip_players p ON p.session_id=f.session WHERE p.state='qualified'").get(t.id,t.id).n;
   const goQualifiers=['go','go_skipped'].includes(stage) ? qualifiedPlayers||null : null;
-  return {...row,qualifiedPlayers,goQualifiers};
+  return {...row,qualifiedPlayers,goQualifiers,...(stage==='go_skipped'?{directGo:true}:{})};
 }
 
 export function flipFlights(db, tournamentId, userId) {
@@ -81,7 +81,7 @@ export function registerFlipPlayFlights(db, tournamentId, userId, flights, stack
       const bal=db.prepare('SELECT balance FROM users WHERE id=?').get(userId).balance/100;
       if(bal<total){
         movePlayBalance(db,userId,Math.ceil(total-bal));
-        db.prepare("INSERT INTO transactions(user_id,kind,currency,amount,balance_after,memo,reference,tournament_id) VALUES(?,'bot_entry_grant','PLAY',?,?,?,?,?)").run(userId,Math.ceil(total-bal),bal+Math.ceil(total-bal),t.name,'bot-grant:'+t.id,t.id);
+        db.prepare("INSERT INTO transactions(user_id,kind,currency,amount,balance_after,memo,reference,tournament_id) VALUES(?,'bot_entry_grant','PLAY',?,?,?,?,?)").run(userId,Math.ceil(total-bal),bal+Math.ceil(total-bal),t.name,'flip-bot-grant:'+t.id+':'+flight,t.id);
       }
     }
     const balanceAfter = movePlayBalance(db,userId,-total);

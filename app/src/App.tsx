@@ -1,3 +1,4 @@
+import {PublicMemberProfile} from './pages/PublicMemberProfile';
 import { PageShell } from './components/PageShell';
 import React, { useEffect, useMemo, useState } from 'react';
 import { needsPortrait } from './lib/phoneOrientation';
@@ -110,6 +111,7 @@ function AppContent() {
       case 'slots': return <Slots />;
       case 'casino': return <Casino />;
       case 'profile': return <Profile />;
+      case 'member': return <PublicMemberProfile memberId={Number(parts[1])} />;
       case 'my-page': return <MyPage />;
       case 'ocean': return <Rewards />;
       case 'ggcare': return <GGCare />;

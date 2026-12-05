@@ -31,11 +31,22 @@ Unused issued tickets are refunded to their current holders. Bounty and Mystery
 events additionally reserve the configured bounty per entrant from the organiser;
 the event cannot start without that reserve. Organisers should fund it beforehand.
 
-The existing blind curve starts approximately 50 big blinds deep and increases
-blinds by 1.5 per level (20-level cap). Standard prizes use 50/30/20 for three or
-more entrants and 62.5/37.5 for two; whole-chip rounding goes to first place. The
-tournament lobby displays the server's exact prize table. Custom blind schedules
-and custom payout percentages are not introduced by this release.
+## Rules: organizer events follow GGPoker
+
+Organizer events use the same rules as the GGPoker-style catalog events: the GG
+payout curve (`payout_curve: 'gg'`, `ggPayoutTable` in
+`app/server/gg-tournament-rules.js`) and the GG blind structure for the chosen
+speed (`structure_type`, `GG_STRUCTURES`). The ante and blind behaviour is in
+[TOURNAMENT-BLINDS.md](TOURNAMENT-BLINDS.md). Satellites award whole target seats
+(the pool divided by the target's buy-in plus fee) and pay any remainder to the
+next place. The tournament lobby displays the server's exact prize table.
+
+This is a product decision, made on 4 December 2026. GGPoker is the reference for
+organizer tournament rules, and ClubGG only for the create form's layout. Do not
+replace these rules with a house curve. The older 50 BB, 1.5× per level and
+50/30/20 (62.5/37.5 heads-up) curve remains only for events created before the GG
+rules, and must not be extended to organizer events. Custom blind schedules and
+custom payout percentages are not offered.
 
 ## Management and recovery
 
@@ -94,3 +105,15 @@ FROM tourney_regs GROUP BY tournament_id;
 If any remain, schedule the upgrade after those entries have settled or been withdrawn under the old release. Recheck at the write freeze. The upgrade preserves registrations but leaves their entry IDs empty: the old ledger recorded paid entries by name, and free entries could have no ledger row. The new withdrawal path refuses an unverified refund. Do not reconstruct the paid amount from today's tournament price or match receipts by name alone.
 
 After upgrading an offline copy, repeat the count with `WHERE entry_id IS NULL` before `GROUP BY`. An unexpected nonzero result needs operator reconciliation before enabling withdrawals for those entries.
+
+### Play Money Flip & Go creation
+
+In SuperAdmin → Tournaments → Play Money Flip & Go, set the prize contribution and fee **per purchased stack**, the guaranteed prize pool, seats per flight and start time. Contributions default to 100 whole Play Money and fees to 0. The contribution must be a whole amount from 1 to 1,000,000,000; the fee and guarantee allow 0 to 1,000,000,000. Fees never fund placement prizes. Each purchased stack still gives 1,000 tournament chips, with the standard eight-flight Hold’em structure; the preset hides generic game/mode controls that do not apply.
+
+A player choosing three stacks in each of two flights pays six contributions plus six fees. Winning stacks combine into one Go seat. Registration receipts and the event audit retain each stack purchase separately. Creating a preset with an existing event ID fails instead of replacing its booked terms. Payout scaling uses integer arithmetic, including large configured pools; unseen reference payout ladders remain a separate parity requirement.
+
+The lobby separates unique players, purchased stacks and flight entries. Go qualifiers are combined by player, including wins in multiple flights. Before Go starts, the prize preview follows the players qualified so far; no paid-place count is invented before the first qualification. All qualified Go players are paid, while the nine-player skip uses its regular tournament payout and bubble. Completed Flip events show the final saved hand’s blinds without inventing a remaining countdown. Historical entries without stack receipts retain their original display counts.
+
+Completed Play Money Flip & Go player lists survive live-room retirement. Finishing positions come from saved Go hands and elimination groups, including button-relative simultaneous busts and the nine-player skipped-Flip case. The prize column shows actual Play Money win, finishing-payout and deal credits for that player; payout size does not determine rank. A sole qualifier may win without a Go hand and is identified by the saved Flip qualification, independently of the wallet recipient. Incomplete legacy histories do not receive invented ranks. Browser verification uses explicitly synthetic, disposable fixtures; live bot audits separately compare the API ranks and credits with independently derived hand results.
+
+The46-qualifier Go ladder includes all directly observed posted places from the Romanian09:05 event on30November2026 (64.91 reference pool). The original-pool regression matches every posted amount; the complete46-qualifier bot audit verifies whole-chip scaling, hand-derived finishing ranks, actual wallet recipients and completed player results. This observation does not establish PLAYGG rounding at unobserved pool sizes or the final hand of the reference event.

@@ -6,7 +6,7 @@ export type User = {
   email: string;
   avatar: string;
   balance: number;
-  play_chips: number;
+  play_chips: number; // Compatibility units: balance / 100, the same public Play Money wallet.
   tickets: number;
   gems: number;
   xp: number;
@@ -277,9 +277,12 @@ export const api = {
     request<{ ok: true; left: boolean }>(`/api/lobby/groups/${encodeURIComponent(groupKey)}/waitlist`, { method: 'DELETE' }),
   myWaitlists: () => request<MyWaitlists>('/api/waitlists/me'),
   hostTournament: (data: Record<string, unknown> & { idempotencyKey?: string }) => request<{ id: string }>('/api/tournaments/host', { method: 'POST', body: JSON.stringify(data) }),
-  hostTournaments: () => request<{ tournaments: any[] }>('/api/tournaments/host'),
+  hostTournaments: () => request<{ tournaments: any[]; coreTypes?: Record<string, Record<string, { supported: boolean; reason: string }>> }>('/api/tournaments/host'),
   deleteHostTournament: (id: string) => request<any>(`/api/tournaments/host/${encodeURIComponent(id)}`, { method: 'DELETE' }),
-  tournament: (id: string) => request<TournamentDetail>(`/api/tournaments/${encodeURIComponent(id)}`),
+  tournament: (id: string, players?: { offset: number; limit: number; search: string }) => {
+    const query=players ? '?'+new URLSearchParams({playersOffset:String(players.offset),playersLimit:String(players.limit),playersSearch:players.search}) : '';
+    return request<TournamentDetail>(`/api/tournaments/${encodeURIComponent(id)}${query}`);
+  },
   deleteHostTable: (id: string) => request<any>(`/api/tables/host/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   hostMutes: (id: string) => request<{ muted: any[] }>(`/api/tables/host/${encodeURIComponent(id)}/mutes`),
   muteHostPlayer: (id: string, userId: number, muted: boolean) => request<any>(`/api/tables/host/${encodeURIComponent(id)}/mutes`, { method: 'POST', body: JSON.stringify({ userId, muted }) }),
@@ -300,14 +303,25 @@ export const api = {
   lobby: () => request<any>('/api/lobby'),
   brand: () => request<{ logo?: string; promo?: string }>('/api/brand'),
   tournaments: () => request<{ tournaments: any[]; registered: string[] }>('/api/tournaments'),
-  invitationTerms: (id: string, invite: string) => request<{ id: string; name: string; buyin: number; fee: number; chip_economy: number }>(`/api/tournaments/${id}/invitation`, { method: 'POST', body: JSON.stringify({ invite }) }),
+  invitationTerms: (id: string, invite: string) => request<{ id: string; name: string; buyin: number; fee: number; chip_economy: number; n_stacks: number; starting_stack: number }>(`/api/tournaments/${id}/invitation`, { method: 'POST', body: JSON.stringify({ invite }) }),
   tournamentInviteLink: async (id: string) => {
     const { invite } = await request<{ invite: string }>(`/api/tournaments/${id}/invite`, { method: 'POST' });
     return `${location.origin}/#/tournaments?${new URLSearchParams({ id, invite })}`;
   },
-  flipFlights: (id: string) => request<{ flights: any[] }>(`/api/tournaments/${id}/flip-flights`),
-  registerTourney: (id: string, invite?: string, entry?: { flight?: number; flights?: number[]; stacks?: number }) => request(`/api/tournaments/${id}/register`, { method: 'POST', body: JSON.stringify({ invite, ...entry }) }),
+  flipFlights: (id: string,invite?:string) => request<{ flights: { flight: number; open: boolean; stacks: number; closesAt:number; phase:'registering'|'running'|'completed'|'closed'; qualifiedPlayers:{rank:number;id:number;nick:string;country:string;chips:number}[]; summary:{players:number;stackPurchases:number;playersLeft:number;qualifiers:number;qualifyingChips:number;stacks:{largest:number;smallest:number;average:number;total:number}|null} }[] }>(`/api/tournaments/${id}/flip-flights`,{headers:invite?{'x-tournament-invite':invite}:{}}),
+  registerTourney: (id: string, invite?: string, entry?: {flight?:number;flights?:number[];stacks?:number}, startStacks?: number) => request(`/api/tournaments/${id}/register`, { method: 'POST', body: JSON.stringify({ invite, ...entry, ...(startStacks ? { startStacks } : {}) }) }),
   unregisterTourney: (id: string, flight?: number) => request(`/api/tournaments/${id}/unregister`, { method: 'POST', body: JSON.stringify(flight == null ? {} : { flight }) }),
+  mttDeal: (id: string, action: 'request' | 'withdraw' | 'accept' | 'reject') =>
+    request<{ ok: boolean; deal: any; accepted?: boolean; declined?: boolean }>(`/api/tournaments/${encodeURIComponent(id)}/deal`, { method: 'POST', body: JSON.stringify({ action }) }),
+  /** One key per purchase decision: a retry or a second tab with the same key is charged once. */
+  tournamentRebuy: (id: string, idempotencyKey: string) =>
+    request<{ ok: boolean; stack: number; rebuysUsed: number; prizePool: number; duplicate?: boolean }>(`/api/tournaments/${encodeURIComponent(id)}/rebuy`, { method: 'POST', body: JSON.stringify({ idempotencyKey }) }),
+  tournamentAddon: (id: string, idempotencyKey: string) =>
+    request<{ ok: boolean; stack?: number; prizePool: number; duplicate?: boolean }>(`/api/tournaments/${encodeURIComponent(id)}/addon`, { method: 'POST', body: JSON.stringify({ idempotencyKey }) }),
+  tournamentAddStack: (id: string, count = 1) =>
+    request<{ ok: boolean; stack: number; reserveStacks: number }>(`/api/tournaments/${encodeURIComponent(id)}/add-stack`, { method: 'POST', body: JSON.stringify({ count }) }),
+  tournamentPickSeat: (id: string, seat: number) =>
+    request<{ ok: boolean; seatIndex: number; remaining: number }>(`/api/tournaments/${encodeURIComponent(id)}/pick-seat`, { method: 'POST', body: JSON.stringify({ seat }) }),
   cashier: () => request<any>('/api/cashier'),
   notifications: (all = false) => request<{ items: any[]; unread: number }>(`/api/notifications${all ? '?all=1' : ''}`),
   mysteryFeed: () => request<{ total: number; items: any[] }>('/api/mystery/feed'),
@@ -355,6 +369,7 @@ export const api = {
     snapshotTournament: (id: string) => request<any>(`/api/admin/tournaments/${encodeURIComponent(id)}/snapshot`, { method: 'POST' }),
     snapshotAllTournaments: () => request<any>('/api/admin/tournaments/snapshot-all', { method: 'POST' }),
     advanceTournamentLevel: (id: string, delta = 1) => request<any>(`/api/admin/tournaments/${encodeURIComponent(id)}/level`, { method: 'POST', body: JSON.stringify({ delta }) }),
+    tournamentAudit: (id: string, filters: { limit?: number; offset?: number; walletLimit?: number; walletOffset?: number } = {}) => request<any>(`/api/admin/tournaments/${encodeURIComponent(id)}/audit?limit=${filters.limit || 50}&offset=${filters.offset || 0}&walletLimit=${filters.walletLimit || 50}&walletOffset=${filters.walletOffset || 0}`),
     users: (filters: Partial<AdminUserFilters> = {}) => {
       const query = usersQuery(filters);
       return request<AdminUserPage>(`/api/admin/users${query ? `?${query}` : ''}`);
@@ -364,6 +379,7 @@ export const api = {
     saveTable: (body: any) => request('/api/admin/tables', { method: 'POST', body: JSON.stringify(body) }),
     tournaments: () => request<{ tournaments: any[] }>('/api/admin/tournaments'),
     saveTournament: (body: any) => request('/api/admin/tournaments', { method: 'POST', body: JSON.stringify(body) }),
+    bindSatelliteTarget: (id: string, target_tournament_id: string | null) => request(`/api/admin/tournaments/${encodeURIComponent(id)}/satellite-target`, { method: 'POST', body: JSON.stringify({ target_tournament_id }) }),
     banners: () => request<{ banners: any[] }>('/api/admin/banners'),
     saveBanner: (body: any) => request('/api/admin/banners', { method: 'POST', body: JSON.stringify(body) }),
     missions: () => request<{ missions: any[] }>('/api/admin/missions'),
@@ -489,18 +505,31 @@ export interface TournamentDetail {
   payouts: { place: number; amount: number; ticket?: string }[];
   settledAwards?: {id:number;nick:string;place:number|null;amount:number}[];
   placesPaid: number;
-  bubble: number;
+  bubble: number | null;
+  finalBlinds?: Blinds | null;
   playersLeft: number | null;
   breaks?: { onBreak: boolean; nextBreakAt: number | null; breakEndsAt: number | null };
   structure: BlindLevel[];
   lateReg: { full: boolean; minutes: number; endsAt: number | null; closesAtLevel: number | null; open: boolean };
   clock: (Blinds & { level: number; next: (Blinds & { level: number }) | null; levelEndsAt: number | null; minutes: number }) | null;
   players: TournamentPlayer[];
+  playersPage?: {total:number;matched:number;offset:number;limit:number;hasMore:boolean;snapshot:string};
   stacks: { starting: number; largest: number; average: number; smallest: number } | null;
-  tables: { index: number; id: string; players: number; seats: number; largest: number; smallest: number }[];
+  tables: { index: number; id: string; flipSession?: string; players: number; seats: number; largest: number; smallest: number }[];
+  nextBreak?: { startAt: number; endAt: number; durationMs: number; active: boolean } | null;
+  mysteryPool?: { remainingCount: number; drawnCount: number; totalCount: number; remainingPool: number; highestRemaining: number; topEnvelopes: number[]; tiers?: { value: number; left: number; total: number }[] } | null;
+  handForHand?: boolean;
+  /** Progressive knockout events: the largest bounty on a remaining player, and all bounty in play. */
+  /** Fewest entries the event needs to start (an organizer satellite needs enough to fund a seat). */
+  minPlayers?: number;
+  bounties?: { highest: number; inPlay: number };
+  handForHandReason?: 'bubble' | 'final_table' | null;
+  deal?: { allowed: boolean; eligible: boolean; phase: string; optIns: number[]; accepts: number[]; needed: number; splits: { id: number; nick: string; stack: number; amount: number }[] | null; dealMade: boolean; acceptedAt: number | null } | null;
+  shootoutRound?: number | null;
+  fft?: { active: boolean; blindAdjustment?: { level: number; adjusted: boolean; direction: string; avgBb: number } | null; levelEveryHands?: number; chessClockMs?: number; seatPickActive?: boolean; pickQueue?: { id: number; nick: string; stack: number }[] } | null;
 }
-export interface Blinds { sb: number; bb: number; ante: number }
-export interface BlindLevel extends Blinds { level: number; minutes: number }
+export interface Blinds { sb: number; bb: number; ante: number; anteMode?: string }
+export interface BlindLevel extends Blinds { level: number; minutes: number; hands?: number }
 export interface TournamentPlayer { flipStatus?: string; flightExits?: {flight:number;hand:number}[]; finished?: boolean; payout?: number; bounty?: number; rank: number | null; id: number; nick: string; stack: number; table: number | null; isBot: boolean; country: string }
 
 export type PropBetType = 'last_longer' | 'bankroll' | 'elo';

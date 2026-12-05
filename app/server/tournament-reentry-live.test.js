@@ -34,6 +34,7 @@ test('a restored bust buys a second bullet, ranks once, and takes one add-on', a
     const other = players.pop();
     await srv.stop();
     db = new DatabaseSync(join(dataDir,'ggpoker.db'));
+    db.exec('PRAGMA busy_timeout = 5000');
     // An add-on from a previous edition, before either of this run's bullets.
     db.prepare("INSERT INTO transactions(id,user_id,tournament_id,kind,amount,balance_after) VALUES(-1,?,?,'tourney_addon',-50,0)").run(hero.id,id);
     db.prepare("UPDATE tournaments SET status='running', start_at=? WHERE id=?").run(new Date().toISOString(),id);

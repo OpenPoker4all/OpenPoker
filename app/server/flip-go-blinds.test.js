@@ -84,3 +84,37 @@ test('Go clock displays level 14 while level 13 bets remain live, then collects 
   assert.equal(table.pot + table.totalBets(),9000);
   assert.equal(table.seats.reduce((total,s)=>total+s.player.stack,9000),240000);
 });
+
+test('seven-handed Go level 13 rotates the button and preserves the 6,950 opening pot', () => {
+  // PLAYGG mobile, Dec 4: same seven seats across two deals. Starting button
+  // is fixed to compare relative positions; the initial draw was not observed.
+  const table = new PokerTable({
+    id: 'go-seven', name: 'Go', game: 'holdem', sb: 1500, bb: 3000,
+    seats: 7, min_buyin: 1, max_buyin: 100000,
+    tournament: { managed: true, flipGoLevels: true, level: 13, blindEvery: 5 },
+  });
+  table.holdStart = true;
+  for (let i = 0; i < 7; i++) assert.ok(table.sit({id: 'p'+i, nick: 'P'+i}, i, 40000).ok);
+  table.button = 6;
+  table.holdStart = false;
+  table.startHand();
+
+  function checkOpening(hand, dealer, small, big) {
+    assert.equal(table.handNo, hand);
+    assert.deepEqual([table.button, table.sbSeat, table.bbSeat], [dealer, small, big]);
+    const players = table.seats.map(s => s.player);
+    players.forEach((p, i) => {
+      assert.equal(p.bet, i === small ? 1500 : i === big ? 3000 : 0);
+      assert.equal(p.totalBet - p.bet, 350);
+    });
+    const pot = table.pot + table.totalBets();
+    assert.equal(pot, 6950);
+    assert.equal(players.reduce((total, p) => total + p.stack, pot), 280000);
+  }
+
+  checkOpening(1, 0, 1, 2);
+  // Synthetic folds settle the deal without a bust; the next button is engine-selected.
+  for (let i = 0; i < 6; i++) assert.ok(table.act(table.actor, 'fold').ok);
+  table.tick(table.nextHandAt + 1);
+  checkOpening(2, 1, 2, 3);
+});

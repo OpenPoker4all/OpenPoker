@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { type TournamentDetail } from '../../lib/api';
-import { eventPlayMoney, playMoney as money } from '../../lib/tournamentMoney';
+import { eventPlayMoney, tournamentMoney, playMoney as money } from '../../lib/tournamentMoney';
 import { ordinal, prizeText } from '../../lib/tournamentPrizes';
 import { cashChips } from '../../lib/organizer-chips-api';
 import { seatFlag } from '../../lib/seatFlag';
 import { gameRules } from '../../lib/gameRules';
+import { bountyEntryRule } from '../../lib/pkoLobby';
 import { bigBlinds, flightRules, infoRows, timeOf, type Explainer } from '../../lib/tournamentLobby';
 
 /** ⓘ button that opens a short explainer pop-up. */
@@ -38,18 +39,39 @@ export function InfoPanel({ t, d }: { t: any; d: TournamentDetail | null }) {
 export function StructurePanel({ d }: { d: TournamentDetail | null }) {
   if (!d) return <p className="tl-empty">Loading structure…</p>;
   const current = d.clock?.level;
+  const t = d.tournament || {};
+  const rebuyEnd = Number(t.rebuy_until_level) || 0;
+  const breakEvery = Number(t.break_every_min) || 0;
+  const breakLen = Number(t.break_len_min) || 0;
+  let elapsedMin = 0;
   return (
     <table className="tl-grid">
       <thead><tr><th>Level</th><th>Blinds</th><th>Ante</th><th>Duration</th></tr></thead>
       <tbody>
-        {d.structure.map((l) => (
-          <tr key={l.level} className={l.level === current ? 'on' : l.level === d.lateReg.closesAtLevel ? 'late' : ''}>
-            <td>{l.level}{l.level === d.lateReg.closesAtLevel && <small> late reg ends</small>}</td>
-            <td>{l.sb.toLocaleString()} / {l.bb.toLocaleString()}</td>
-            <td>{l.ante ? l.ante.toLocaleString() : '—'}</td>
-            <td>{l.minutes} min</td>
-          </tr>
-        ))}
+        {d.structure.map((l) => {
+          elapsedMin += l.minutes || 0;
+          const showBreakAfter = breakEvery > 0 && breakLen > 0 && elapsedMin >= breakEvery;
+          if (showBreakAfter) elapsedMin = 0;
+          return (
+            <Fragment key={l.level}>
+              <tr className={l.level === current ? 'on' : l.level === d.lateReg.closesAtLevel ? 'late' : ''}>
+                <td>
+                  {l.level}
+                  {l.level === d.lateReg.closesAtLevel && <small> late reg ends</small>}
+                  {rebuyEnd > 0 && l.level === rebuyEnd && <small> rebuy ends</small>}
+                </td>
+                <td>{l.sb.toLocaleString()} / {l.bb.toLocaleString()}</td>
+                <td>{l.ante ? <>{l.ante.toLocaleString()}{l.anteMode === 'bb' && <small> BB</small>}</> : '—'}</td>
+                <td>{l.hands ? `${l.hands} hand` : `${l.minutes} min`}</td>
+              </tr>
+              {showBreakAfter && (
+                <tr className="tl-break-row">
+                  <td colSpan={4}>☕ {breakLen}-minute synchronized break{rebuyEnd > 0 && l.level >= rebuyEnd && Number(t.addon_chips) > 0 && l.level < rebuyEnd + 2 ? ' · Add-On available' : ''}</td>
+                </tr>
+              )}
+            </Fragment>
+          );
+        })}
       </tbody>
     </table>
   );
@@ -57,17 +79,46 @@ export function StructurePanel({ d }: { d: TournamentDetail | null }) {
 
 export function PrizePanel({ d, chipEconomy = false }: { d: TournamentDetail | null; chipEconomy?: boolean }) {
   if (!d) return <p className="tl-empty">Loading prizes…</p>;
-  if(d.settledAwards) return <><div className="tl-prize-head"><span>Prize Pool</span><b>{eventPlayMoney(d.tournament,d.prizePool)}</b><small>Final payouts</small></div>
+  const preview=d.tournament.flipEntries && d.tournament.flipEntries.goQualifiers==null;
+  const fmt = (n: number) => chipEconomy ? cashChips(n) : eventPlayMoney(d.tournament, n);
+  if(d.settledAwards) return <><div className="tl-prize-head"><span>Prize Pool</span><b>{fmt(d.prizePool)}</b><small>Final payouts</small></div>
     <table className="tl-grid"><thead><tr><th>Place</th><th>Player</th><th>Paid</th></tr></thead><tbody>
-      {d.settledAwards.map(p=><tr key={p.id}><td>{p.place==null?'—':ordinal(p.place)}</td><td>{p.nick}</td><td className="gold">{eventPlayMoney(d.tournament,p.amount)}</td></tr>)}
+      {d.settledAwards.map(p=><tr key={p.id}><td>{p.place==null?'—':ordinal(p.place)}</td><td>{p.nick}</td><td className="gold">{fmt(p.amount)}</td></tr>)}
     </tbody></table></>;
   return (
     <>
-      <div className="tl-prize-head"><span>Prize Pool</span><b>{chipEconomy ? cashChips(d.prizePool) : eventPlayMoney(d.tournament,d.prizePool)}</b><small>{d.placesPaid} {d.placesPaid === 1 ? 'place' : 'places'} paid</small></div>
+      {preview && <p className="tl-note">{d.tournament.flipEntries.qualifiedPlayers ? 'Go prize preview. Final prizes depend on the qualifying field.' : 'Prizes will be shown as players qualify for Go.'}</p>}
+      {d.deal?.dealMade && <p className="tl-note tl-deal-badge">🤝 Final table ICM deal agreed — payouts locked while play continues for rank.</p>}
+      <div className="tl-prize-head"><span>Prize Pool</span><b>{fmt(d.prizePool)}</b><small>{d.placesPaid} {d.placesPaid === 1 ? 'place' : 'places'} paid</small></div>
+      {d.mysteryPool && (
+        <div className="tl-mystery-box" aria-label="Mystery Bounty envelope pool">
+          <div className="tl-mystery-head">
+            <b>Mystery Bounty Envelopes</b>
+            <span>{d.mysteryPool.remainingCount} / {d.mysteryPool.totalCount} left</span>
+          </div>
+          <div className="tl-mystery-stats">
+            <div><small>Top Remaining</small><b className="gold">{fmt(d.mysteryPool.highestRemaining)}</b></div>
+            <div><small>Bounty Pool Left</small><b>{fmt(d.mysteryPool.remainingPool)}</b></div>
+          </div>
+          {d.mysteryPool.tiers?.length ? (
+            <ul className="tl-mystery-tiers" aria-label="Envelopes by value">
+              {d.mysteryPool.tiers.map((tier) => (
+                <li key={tier.value} className={tier.left ? undefined : 'gone'}><b className="gold">{fmt(tier.value)}</b><span>{tier.left} / {tier.total}</span></li>
+              ))}
+            </ul>
+          ) : d.mysteryPool.topEnvelopes.length > 0 && (
+            <div className="tl-mystery-pills">
+              {d.mysteryPool.topEnvelopes.map((amt, idx) => (
+                <span key={idx} className="tl-mystery-pill">{fmt(amt)}</span>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
       <table className="tl-grid">
         <thead><tr><th>Place</th><th>Prize</th></tr></thead>
         <tbody>
-          {d.payouts.map((p) => <tr key={p.place}><td>{ordinal(p.place)}</td><td className="gold">{prizeText(p, (n) => chipEconomy ? cashChips(n) : eventPlayMoney(d.tournament,n))}</td></tr>)}
+          {d.payouts.map((p) => <tr key={p.place}><td>{ordinal(p.place)}</td><td className="gold">{prizeText(p, fmt)}</td></tr>)}
         </tbody>
       </table>
     </>
@@ -80,17 +131,23 @@ export function PlayersPanel({ t, d, meId, query }: { t: any; d: TournamentDetai
   const rows = d.players.filter((p) => !q || p.nick.toLowerCase().includes(q));
   if (!d.players.length) return <p className="tl-empty">{t.status === 'completed' ? 'This tournament has finished.' : t.status === 'running' ? 'No one is seated right now.' : 'Registered accounts appear here.'}</p>;
   const bounty = t.mode === 'BOUNTY';
+  const flip = t.ruleset === 'play_flip_go' && !t.chip_economy;
+  const results = t.status === 'completed';
+  const chips = !results;
   return (
     <table className="tl-grid tl-players">
-      <thead><tr><th>Rank</th><th aria-label="Country" /><th>Players</th>{bounty && <th>Bounty</th>}<th>{d.players.some(p=>p.finished) ? 'Payout' : 'Chips (BB)'}</th></tr></thead>
+      <thead><tr><th>Rank</th><th aria-label="Country" /><th>Players</th>{bounty && <th>Bounty</th>}{chips && <th>Chips (BB)</th>}{(flip || results) && <th>Prize</th>}</tr></thead>
       <tbody>
         {rows.map((p) => (
           <tr key={`${p.id}-${p.rank}`} className={p.id === meId ? 'me' : ''}>
-            <td>{p.rank ?? '—'}</td>
+            <td>{(p as any).finish || p.rank || '—'}</td>
             <td className="tl-flag" aria-hidden="true">{seatFlag(p.nick, p.country)}</td>
-            <td>{p.nick}{p.flipStatus && <small> · {p.flipStatus}</small>}{p.flightExits?.map(e=><small key={e.flight}> · Out in Flight {String.fromCharCode(64+e.flight)}, hand {e.hand}</small>)}{p.table != null && <small> · T{p.table}</small>}</td>
-            {bounty && <td className="gold">{t.chip_economy ? cashChips(p.bounty ?? 0) : eventPlayMoney(t,p.bounty ?? 0)}</td>}
-            <td>{p.finished ? (p.payout ?? 0).toLocaleString()+' PLAY' : <>{p.stack.toLocaleString()} <small>({bigBlinds(p.stack, d)})</small></>}</td>
+            <td>{p.finished&&p.rank===1&&t.mode!=='SATELLITE'&&<a className="tl-result-trophy" href={'#/member/'+p.id} aria-label={'View '+p.nick+' public profile'}><img src="/assets/ui/emblems/emblem-trophy.webp" alt="Winner trophy"/></a>}<a className="tl-member-name" href={'#/member/'+p.id}>{p.nick}</a>{p.flipStatus && <small> · {p.flipStatus}</small>}{p.flightExits?.map(e=><small key={e.flight}> · Out in Flight {String.fromCharCode(64+e.flight)}, hand {e.hand}</small>)}{p.table != null && <small> · T{p.table}</small>}</td>
+            {bounty && <td className="gold">{t.chip_economy ? cashChips(p.bounty ?? t.bounty ?? 0) : eventPlayMoney(t, p.bounty ?? t.bounty ?? 0)}</td>}
+            {chips && <td>{p.finished ? '—' : <>{p.stack.toLocaleString()} <small>({bigBlinds(p.stack, d)})</small></>}</td>}
+            {(flip || results) && <td className={p.finished ? 'gold' : undefined}>{p.finished
+              ? (p as any).ticket && (p as any).targetTournamentId ? <a href={'#/tournaments?id='+encodeURIComponent((p as any).targetTournamentId)} className="tl-result-ticket" aria-label={'Open ticket target for '+p.nick}>🎟 {(p as any).ticket}</a> : prizeText({ place: p.rank ?? 0, amount: p.payout ?? 0, ticket: (p as any).ticket || d.payouts.find(row => row.place === p.rank)?.ticket }, n => t.chip_economy ? cashChips(n) : eventPlayMoney(t, n))
+              : '—'}</td>}
           </tr>
         ))}
       </tbody>
@@ -98,22 +155,32 @@ export function PlayersPanel({ t, d, meId, query }: { t: any; d: TournamentDetai
   );
 }
 
-export function TablesPanel({ d, onWatch }: { d: TournamentDetail | null; onWatch: (tableId: string) => void }) {
+export function TablesPanel({ d, onWatch }: { d: TournamentDetail | null; onWatch: (tableId: string, flipSession?: string) => void }) {
   if (!d) return <p className="tl-empty">Loading tables…</p>;
-  if (!d.tables.length) return <p className="tl-empty">Tables open when the tournament starts.</p>;
-  return (
+  const goTime = d.tournament.go_starts_at;
+  const showGoTime = Number.isFinite(goTime) && ['registering', 'running'].includes(d.tournament.status);
+  const schedule = showGoTime && <p>Go Stage scheduled for <time dateTime={new Date(goTime).toISOString()}>{new Date(goTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', timeZoneName: 'short' })}</time>. {d.tournament.flipEntries?.goQualifiers == null && 'If exactly nine players enter only Flight H, Go starts when that flight closes.'}</p>;
+  if (!d.tables.length) return <>{schedule}<p className="tl-empty">{d.tournament.status === 'running' ? 'No table is available to watch right now.' : 'Tables open when the tournament starts.'}</p></>;
+  return (<>{schedule}
     <table className="tl-grid">
       <thead><tr><th>Table</th><th>Players</th><th>Largest</th><th>Smallest</th><th aria-label="Watch" /></tr></thead>
       <tbody>
         {d.tables.map((x) => (
           <tr key={x.id}>
             <td>#{x.index}</td><td>{x.players}/{x.seats}</td><td>{x.largest.toLocaleString()}</td><td>{x.smallest.toLocaleString()}</td>
-            <td><button type="button" className="tl-watch" disabled={!x.players} onClick={() => onWatch(x.id)}>Watch</button></td>
+            <td><button type="button" className="tl-watch" disabled={!x.players&&!x.flipSession} onClick={() => onWatch(x.id,x.flipSession)}>Watch</button></td>
           </tr>
         ))}
       </tbody>
-    </table>
+    </table></>
   );
+}
+
+function playTargetStack(t: any): number | null {
+  if (t.mode !== 'SATELLITE' || t.chip_economy || !t.play_money) return null;
+  const match = /^target_stack:(\d+)$/.exec(String(t.ticket || ''));
+  const stack = match ? Number(match[1]) : 0;
+  return Number.isSafeInteger(stack) && stack > 0 ? stack : null;
 }
 
 export function RulesPanel({ t }: { t: any }) {
@@ -124,27 +191,65 @@ export function RulesPanel({ t }: { t: any }) {
     <p>Buy-ins and prizes use Play Money. Your tournament stack is separate from your wallet.</p>
   </div>;
   const rules = gameRules(game);
+  const targetStack = playTargetStack(t);
   return (
     <div className="tl-rules">
       <h4>{rules.rulesTitle}</h4>
       {rules.rulesText.map((p) => <p key={p.slice(0, 24)}>{p}</p>)}
       <h4>Tournament rules</h4>
-      <p>Everyone starts with the same stack. Blinds rise on a clock, and a player who runs out of chips is out. Prizes go to the last players standing, in the order shown on the Prize Pool tab.</p>
-      <p>Registered players are seated when the tournament starts. If you are not at your table, your hands are folded and your blinds are posted until you open it.</p>
-      <p>{t.chip_economy ? 'Buy-ins and prizes use Cash Chips scoped to this organizer. Tournament stack chips are not a wallet balance.' : 'Play money only: buy-ins and prizes are play chips with no cash value.'}</p>
+      {t.ruleset === 'play_short_deck_pko' && <p>Six players per table, seven at the final table. Each entry costs {tournamentMoney(t, t.buyin + t.fee)} in Play Chips: {tournamentMoney(t, t.buyin - t.bounty)} goes to prizes, {tournamentMoney(t, t.bounty)} to your bounty, and {tournamentMoney(t, t.fee)} is the fee.</p>}
+      {t.ruleset === 'play_short_deck_pko' && <>
+        <p>After a knockout, half the bounty pays immediately and the rest increases the eliminator’s bounty. The champion also collects their remaining bounty.</p>
+        <p>Re-enter after elimination while registration is open. Register before the start for Early Bird protection, which carries over on re-entry. With at least ten entries, protected places just outside the prizes refund the full entry in play chips. Registration closes when time expires or the field reaches a protected or paid place.</p>
+      </>}
+      {t.ruleset === 'play_flip_go' ? <>
+        <p>Buy 1–5 starting stacks for each open Flip flight. You can enter other flights, including after elimination. Each flight closes registration when it starts.</p>
+        <p>Discard one of your three cards before the deadline; if you do not choose, a card is discarded automatically. Hands run automatically until each table has one qualifier. Qualifying stacks from your flights combine for the Go Stage.</p>
+        <p>In the Go Stage, play regular Hold’em with five-minute blind levels. Your qualifying chips are tournament chips; final prizes are credited to your Play Money balance.</p>
+      </> : targetStack !== null ? <>
+        <p>Reach {targetStack.toLocaleString()} tournament chips at the end of a hand to qualify. You receive a satellite ticket and leave the tournament; the qualifying stack is removed from play.</p>
+        <p>Chips above the target are shared among the remaining players from that hand. Odd chips start with the first eligible player clockwise after the dealer. Paid late entrants receive the same starting tournament stack as every other entry.</p>
+        <p>A linked ticket enters its target tournament automatically while that target is available. If it cannot be entered, the ticket stays in your ticket wallet.</p>
+      </> : <>
+        <p>Everyone starts with the same stack. Blinds rise on a clock, and a player who runs out of chips is out. Prizes go to the last players standing, in the order shown on the Prize Pool tab.</p>
+        <p>Registered players are seated when the tournament starts. If you are not at your table, your hands are folded and your blinds are posted until you open it.</p>
+      </>}
+      {(() => { const line = bountyEntryRule(t, (amount) => tournamentMoney(t, amount)); return line && <p>{line}</p>; })()}
+      {t.bounty_variant === 'ocean_ko' && <p>Ocean KO: every knockout spins a multiplier from 0.4× to 400× on the busted player’s bounty. Half pays immediately to your balance and half increases your own bounty.</p>}
+      {t.bounty_variant === 'pko' && <p>Progressive KO: half of every eliminated player’s bounty pays immediately and half is added to the eliminator’s own head. The winner also collects their remaining bounty.</p>}
+      {t.mode === 'MYSTERY' && t.payout_curve === 'gg' && <p>Mystery Bounty (ITM): the bounty part of every buy-in funds a fixed envelope pool. Knockouts unlock random draws without replacement once In The Money is reached.</p>}
+      {Number(t.rebuy_max) !== 0 && <p>Rebuy &amp; Add-On: rebuy anytime your stack is at or below the starting stack through Level {t.rebuy_until_level || 6}.{Number(t.addon_chips) > 0 ? ` One add-on of ${Number(t.addon_chips).toLocaleString()} chips is available at the add-on break.` : ''}</p>}
+      {Number(t.n_stacks) > 1 && <p>N-Stack: you receive {t.n_stacks} stacks and choose how many to start with when you register. Add reserve stacks anytime during late registration. If you lose your stack, your next reserve is put in play automatically; remaining reserves deploy when late reg closes.</p>}
+      {t.mode === 'SHOOTOUT' && <p>Shootout: tables are never balanced. Each table plays to one winner; winners advance to the next round with reset stacks and blinds.</p>}
+      {t.mode === 'FLIPOUT' && <p>Flipout: every seated player is automatically all-in on every hand until one champion remains.</p>}
+      {t.featured_final_table ? <p>Featured Final Table: blinds adjust to keep average stacks at least 40 BB, seats are selected smallest-stack first, levels advance by hand count, and a tournament chess clock activates.</p> : null}
+      {t.time_limit_min > 0 && <p>Time-Limited Survival: after {t.time_limit_min} minutes, players outside the top {t.survival_top_n || 9} are eliminated and their bounties roll into the prize pool.</p>}
+      <p>{t.chip_economy ? 'Buy-ins and prizes use Cash Chips scoped to this organizer. Tournament stack chips are not a wallet balance.' : targetStack !== null ? 'The buy-in comes from your Play Money wallet. Chips at the table are tournament stack chips, not wallet funds, and qualifying awards a ticket rather than Play Money. Play Money has no cash value.' : 'Play money only: buy-ins and prizes are play chips with no cash value.'}</p>
     </div>
   );
 }
 
 export function SatellitesPanel({ t, all, onOpen }: { t: any; all: readonly any[]; onOpen: (s: any) => void }) {
   const name = String(t.name || '').toLowerCase();
-  const feeders = all.filter((s) => s.mode === 'SATELLITE' && s.id !== t.id && s.ticket && name.includes(String(s.ticket).toLowerCase()));
-  if (t.mode === 'SATELLITE') return <p className="tl-empty">This is a satellite: the winner gets a {t.ticket || 'seat'} ticket.</p>;
+  const boundFeeders = all.filter((s) => s.mode === 'SATELLITE' && s.id !== t.id && s.target_tournament_id === t.id);
+  const legacyFeeders = all.filter((s) => s.mode === 'SATELLITE' && s.id !== t.id && !s.target_tournament_id && s.ticket && name.includes(String(s.ticket).toLowerCase()));
+  const feeders = [...boundFeeders, ...legacyFeeders];
+  if (t.mode === 'SATELLITE') {
+    const targetStack = playTargetStack(t);
+    const target = t.target_tournament_id ? all.find((s) => s.id === t.target_tournament_id) : null;
+    if (targetStack !== null) return (
+      <div className="tl-empty">
+        <p>Reach {targetStack.toLocaleString()} tournament chips to earn a satellite ticket.</p>
+        {target ? <button type="button" className="tl-go" onClick={() => onOpen(target)}>Open target: {target.name}</button> : t.target_tournament_id && !String(t.target_tournament_id).startsWith('target_stack:') ? <a className="tl-go" href={'#/tournaments?id=' + encodeURIComponent(t.target_tournament_id)}>Open target tournament</a> : <p>No target tournament is linked yet.</p>}
+      </div>
+    );
+    return <p className="tl-empty">This is a satellite: the winner gets a {t.ticket || 'seat'} ticket.</p>;
+  }
   if (!feeders.length) return <p className="tl-empty">No satellites feed into this tournament.</p>;
   return (
     <ul className="tl-list">
       {feeders.map((s) => (
-        <li key={s.id}><button type="button" onClick={() => onOpen(s)}><b>{s.name}</b><span>{timeOf(s.start_at)} · {s.buyin + s.fee ? (s.chip_economy ? cashChips(s.buyin + s.fee) : money(s.buyin + s.fee)) : 'Free'}</span></button></li>
+        <li key={s.id}><button type="button" onClick={() => onOpen(s)}><b>{s.name}</b><span>{timeOf(s.start_at)} · {s.buyin + s.fee ? (s.chip_economy ? cashChips(s.buyin + s.fee) : tournamentMoney(s, s.buyin + s.fee)) : 'Free'}</span></button></li>
       ))}
     </ul>
   );

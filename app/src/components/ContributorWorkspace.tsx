@@ -37,14 +37,14 @@ export function ContributorWorkspace({ admin = false }: { admin?: boolean }) {
     <h2>{admin ? 'Contributor review queue' : 'Build and test in Play Money'}</h2>
     {!admin && <>
       <p>Develop browser features, server rules and new games in your own clone. Local development and Play Money testing are free. Official marketplace submission requires an active $9/month Contributor membership and an approved publisher profile.</p>
-      <ol><li>Clone OpenPoker, install its dependencies and run <code>cd app && pnpm sandbox</code>.</li><li>Implement your feature, add tests and a free Play Money entry point.</li><li>Open a GitHub PR. After CI passes, submit its link below.</li><li>OpenPoker reviews the source, merges accepted work, and activates the released plugin for your contributor account.</li></ol>
+      <ol><li>Clone OpenPlayers, install its dependencies and run <code>cd app && pnpm sandbox</code>.</li><li>Implement your feature, add tests and a free Play Money entry point.</li><li>Open a GitHub PR. After CI passes, submit its link below.</li><li>OpenPlayers reviews the source, merges accepted work, and activates the released plugin for your contributor account.</li></ol>
       <p><a href={`${REPO}/blob/main/docs/CONTRIBUTOR_SANDBOX.md`} target="_blank" rel="noreferrer">Contributor guide</a> · <a href={`${REPO}/compare`} target="_blank" rel="noreferrer">Open a pull request</a></p>
       <p>Local testing never grants official marketplace approval. Publishing a listing is separate from merging source code. These records belong to this installation.</p>
       <form onSubmit={(event) => { event.preventDefault(); void action(() => contributorApi.submit(form), 'Commit submitted for review.'); }}>
         <fieldset disabled={busy}>
           <legend>Submit a tested contribution</legend>
           <label>Plugin ID<input required pattern="[a-z][a-z0-9-]{2,60}" maxLength={61} value={form.pluginId} onChange={(e) => setForm({ ...form, pluginId: e.target.value })} /></label>
-          <label>OpenPoker pull request URL<input required type="url" maxLength={160} placeholder={`${REPO}/pull/123`} value={form.prUrl} onChange={(e) => setForm({ ...form, prUrl: e.target.value })} /></label>
+          <label>OpenPlayers pull request URL<input required type="url" maxLength={160} placeholder={`${REPO}/pull/123`} value={form.prUrl} onChange={(e) => setForm({ ...form, prUrl: e.target.value })} /></label>
           <label>Testing instructions and results<textarea required maxLength={4000} rows={4} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></label>
           <button className="mp-button mp-button-primary" type="submit">Submit for approval</button>
         </fieldset>

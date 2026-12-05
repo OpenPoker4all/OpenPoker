@@ -42,14 +42,17 @@ async function newPlayer(n) {
   return register.data;
 }
 
-test('eight registered entrants start on two balanced flights including the legacy table', async () => {
-  const tokens=[];
-  for(let i=1;i<=8;i++){
-    const {token}=await newPlayer(i);tokens.push(token);
-    const reg=await srv.post(`/api/tournaments/${TOURNAMENT}/register`,{token});
-    assert.equal(reg.status,200,JSON.stringify(reg.data));
+test('eight preregistered entrants occupy two flights and keep the legacy table first', async () => {
+  const tokens = [];
+  for (let i = 1; i <= 8; i += 1) {
+    const { token } = await newPlayer(i);
+    const reg = await srv.post(`/api/tournaments/${TOURNAMENT}/register`, { token });
+    assert.equal(reg.status, 200, `register tournament ${i}: ${JSON.stringify(reg.data)}`);
+    tokens.push(token);
   }
-  srv.makeDue(TOURNAMENT);
+  const event=(await srv.get(`/api/tournaments/${TOURNAMENT}`)).data.tournament;
+  const due=await srv.post('/api/admin/tournaments',{token:admin,body:{...event,start_at:new Date(Date.now()-1000).toISOString()}});
+  assert.equal(due.status,200,JSON.stringify(due.data));
   for(const token of tokens){
     const play=await srv.post(`/api/tournaments/${TOURNAMENT}/play`,{token});
     assert.equal(play.status,200,JSON.stringify(play.data));seats.push(play.data);

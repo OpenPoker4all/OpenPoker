@@ -1,6 +1,7 @@
+import {playMoney as money} from '../lib/tournamentMoney';
 import { GamingoFreePlay } from '../components/GamingoFreePlay';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { getToken, money } from '../lib/api';
+import { getToken } from '../lib/api';
 import { useApp } from '../lib/store';
 import { sound } from '../lib/sound';
 import { PageShell } from '../components/PageShell';

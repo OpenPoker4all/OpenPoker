@@ -1,6 +1,12 @@
+> **DanGG private development repository.** Shared platform changes are developed
+> and tested here, then submitted as selected commits to public OpenPoker.
+> [Development and approval workflow](docs/DEVELOPMENT-WORKFLOW.md).
+> Production releases come from approved OpenPoker main commits; this repository
+> does not automatically deploy to DanGG.live.
+
 # OpenPoker & OpenPlayers.live
 
-**Open-source poker, slots, and club software (`AGPL-3.0-only`) with 100% free Play Money, Founding Marketplace Plugins (`DansiDanutz`, `NervixPay`, `Nervix World`), and isolated Organizer Cash Chips — official hosted platform at [OpenPlayers.live](https://dangg.live) (rebranded from DanGG.live).**
+**Open-source poker, slots, and club software (`AGPL-3.0-only`) with 100% free Play Money, Founding Marketplace Plugins (`DansiDanutz`, `NervixPay`, `Nervix World`), and isolated Organizer Cash Chips — official hosted platform at [OpenPlayers.live](https://openplayers.live) (rebranded from DanGG.live).**
 
 - **Anyone can clone `OpenPoker`** and test every poker format, slot game, casino engine, and newly merged plugin in **Play Money mode** with zero real money.
 - **Creators** build plugins, slots, themes, and integrations, test them in Play Money, get merged to `OpenPoker:main`, and earn **directly via NervixPay** (minus 20% platform royalty deducted from prepaid Creator Credits, with automatic pause/resume on low credits).

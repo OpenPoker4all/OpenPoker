@@ -46,7 +46,7 @@ const FILES = {
   voiceCall: 'VoiceCall.mp3',
   voiceBet: 'VoiceBet.mp3',
   // Not in /assets/sounds: resolved by lobbyMusicSrc() (Ogg, or AAC on Safari).
-  bgm: 'DanGG-Lobby-Loop',
+  bgm: 'OpenPlayers-Lobby-Loop',
 };
 
 const DEFAULT_CHANNELS: Record<Channel, boolean> = { sfx: true, voice: true, alerts: true, music: true, ambience: true };

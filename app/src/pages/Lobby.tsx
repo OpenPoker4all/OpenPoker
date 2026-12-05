@@ -40,6 +40,8 @@ import { marketplaceApi, type ManagementAccount } from '../lib/marketplace-api';
 import { ManagementAccessNotice } from '../components/ManagementPlugins';
 import { organizerBillingApi, type OrganizerBillingConfig } from '../lib/organizer-billing-api';
 import { cashChips } from '../lib/organizer-chips-api';
+import { CoreTournamentBuilder } from '../components/CoreTournamentBuilder';
+import { corePayload, defaultCoreForm, type CoreForm } from '../lib/coreTournament';
 
 const PREVIEW_SEATS = [
   { x: 50, y: 8 }, { x: 10, y: 30 }, { x: 90, y: 30 },
@@ -124,7 +126,10 @@ export function Lobby() {
   const [hostAccessRetry, setHostAccessRetry] = useState(0);
   const [hostListError, setHostListError] = useState('');
   const hostDialogRef = useRef<HTMLDivElement>(null);
-  const [hostTourneyForm, setHostTourneyForm] = useState({ name: '', format: 'NLH', buyin: 1000, fee: 100, gtd: 0, starting_stack: 10000, max_players: 1000, blind_speed: 8, late_reg: 0, mode: 'STANDARD', bounty: 0, ticket: '', start_at: (() => { const date = new Date(Date.now() + 3600000); return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16); })() });
+  const [hostTourneyForm, setHostTourneyForm] = useState({ name: '', format: 'NLH', buyin: 1000, fee: 100, gtd: 0, starting_stack: 10000, max_players: 1000, blind_speed: 8, late_reg: 0, mode: 'STANDARD', bounty: 0, ticket: '', target_tournament_id: '', start_at: (() => { const date = new Date(Date.now() + 3600000); return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16); })() });
+  const [coreForm, setCoreForm] = useState<CoreForm>(() => defaultCoreForm(hostTourneyForm.start_at));
+  const [coreSupport, setCoreSupport] = useState<Record<string, Record<string, { supported: boolean; reason: string }>> | null>(null);
+  const [classicBuilder, setClassicBuilder] = useState(false);
   const [viewMode, setViewMode] = useState<'table' | 'group'>('table');
   const [promoIdx, setPromoIdx] = useState(0);
   const [promoPaused, setPromoPaused] = useState(false);
@@ -247,7 +252,7 @@ export function Lobby() {
     Promise.allSettled([api.hostTables(), api.hostTournaments()]).then(([tablesResult, eventsResult]) => {
       if (cancelled) return;
       if (tablesResult.status === 'fulfilled') setMyHosts(tablesResult.value.tables || []);
-      if (eventsResult.status === 'fulfilled') setMyTourneys(eventsResult.value.tournaments || []);
+      if (eventsResult.status === 'fulfilled') { setMyTourneys(eventsResult.value.tournaments || []); setCoreSupport(eventsResult.value.coreTypes || null); }
       if (tablesResult.status === 'rejected' || eventsResult.status === 'rejected') setHostListError('Some of your existing games could not be loaded. Try again to refresh the list.');
     });
     return () => { cancelled = true; };
@@ -332,9 +337,32 @@ export function Lobby() {
     } finally { setHostBusy(false); }
   };
 
+  const createCoreTournament = async () => {
+    const startMs = Date.parse(coreForm.start_at);
+    if (!Number.isFinite(startMs)) { toast({ kind: 'error', title: 'Choose a valid tournament start time' }); return; }
+    if (coreForm.type === 'satellite' && !coreForm.target_tournament_id) { toast({ kind: 'error', title: 'Choose the event this satellite awards seats to' }); return; }
+    if (coreForm.multi_day && coreForm.type !== 'satellite') {
+      const finalMs = Date.parse(coreForm.final_start_at);
+      if (!Number.isFinite(finalMs) || finalMs <= startMs) { toast({ kind: 'error', title: 'The Final Day must start after Day 1' }); return; }
+    }
+    const payload = corePayload(coreForm, new Date(startMs).toISOString());
+    const replay = requestKey(payload);
+    setHostBusy(true);
+    try {
+      const r = await api.hostTournament({ ...payload, idempotencyKey: replay.key });
+      hostKeys.current.delete(replay.identity);
+      toast({ kind: 'success', title: 'Private tournament created', body: 'Copy the invite link or open the event.' });
+      setHostOpen(false);
+      navigate(`/tournaments?id=${r.id}`);
+    } catch (e: any) {
+      toast({ kind: 'error', title: 'Could not host tournament', body: e.message });
+    } finally { setHostBusy(false); }
+  };
+
   const createHostTournament = async () => {
     if (hostBusy || !hostCanManage) return;
-    if (!hostPlayMoney && hostBilling?.mode === 'enforce' && hostTourneyForm.mode === 'SATELLITE') { toast({ kind: 'error', title: 'Cash Chip satellites are not available', body: 'A satellite must first be bound to a target tournament.' }); return; }
+    if (hostPlayMoney && !classicBuilder) { await createCoreTournament(); return; }
+    if (!hostPlayMoney && hostUsesChips && hostTourneyForm.mode === 'SATELLITE' && !hostTourneyForm.target_tournament_id) { toast({ kind: 'error', title: 'Choose the target tournament', body: 'Select one of your future Cash Chip standard tournaments.' }); return; }
     if (!Number.isFinite(Date.parse(hostTourneyForm.start_at))) { toast({ kind: 'error', title: 'Choose a valid tournament start time' }); return; }
     const payload = { economy: hostEconomy, ...hostTourneyForm, start_at: new Date(hostTourneyForm.start_at).toISOString() };
     if (!hostPlayMoney && hostBilling?.mode === 'enforce' && !window.confirm(`Create tournament “${payload.name || `${user?.nick || 'My'} tournament`}” and debit $${(hostBilling.tariffs.tournament_setup / 100).toFixed(2)} setup credits?`)) return;
@@ -751,7 +779,7 @@ export function Lobby() {
               </>)}
 
               {hostKind === 'tournament' && (<>
-                <p className="muted small" style={{ marginTop: 0 }}>Private freezeout. Registrants need the invite link. {hostUsesChips ? 'Tickets use this organiser’s Cash Chips; registration closes at the scheduled start. No re-entry or add-ons. There is no hourly tournament charge.' : 'Play Money testing uses virtual balances and costs no service credits.'}</p>
+                <p className="muted small" style={{ marginTop: 0 }}>{hostPlayMoney && !classicBuilder ? 'Private tournament.' : 'Private freezeout.'} Registrants need the invite link. {hostUsesChips ? 'Tickets use this organiser’s Cash Chips; registration closes at the scheduled start. No re-entry or add-ons. There is no hourly tournament charge.' : 'Play Money testing uses virtual balances and costs no service credits.'}</p>
                 {myTourneys.length > 0 && (
                   <div className="host-list">
                     <div className="panel-title" style={{ marginBottom: 4 }}>Your private tournaments</div>
@@ -765,11 +793,17 @@ export function Lobby() {
                     <div style={{ height: 10 }} />
                   </div>
                 )}
+                {hostPlayMoney && <div className="ctb-mode" role="tablist" aria-label="Builder">
+                  <button type="button" role="tab" aria-selected={!classicBuilder} className={`btn btn-sm ${classicBuilder ? 'btn-ghost' : 'btn-gold'}`} onClick={() => setClassicBuilder(false)}>Tournament types</button>
+                  <button type="button" role="tab" aria-selected={classicBuilder} className={`btn btn-sm ${classicBuilder ? 'btn-gold' : 'btn-ghost'}`} onClick={() => setClassicBuilder(true)}>Classic</button>
+                </div>}
+                {hostPlayMoney && !classicBuilder && <CoreTournamentBuilder form={coreForm} onChange={setCoreForm} support={coreSupport?.play_money} events={myTourneys} playMoney={hostPlayMoney} />}
+                {(!hostPlayMoney || classicBuilder) && <>
                 <label className="admin-label">Tournament name</label>
                 <input className="admin-input" style={{ width: '100%' }} placeholder={`${user?.nick || 'My'} tournament`} value={hostTourneyForm.name} onChange={(e) => setHostTourneyForm({ ...hostTourneyForm, name: e.target.value })} maxLength={60} />
                 <div className="grid g2" style={{ marginTop: 10 }}>
                   <div><label className="admin-label">Format</label><select className="admin-select" style={{ width: '100%' }} value={hostTourneyForm.format} onChange={(e) => setHostTourneyForm({ ...hostTourneyForm, format: e.target.value })}><option value="NLH">No-limit Hold'em</option><option value="PLO">Pot-limit Omaha</option><option value="Short Deck">Short Deck</option></select></div>
-                  <div><label className="admin-label">Mode</label><select className="admin-select" style={{ width: '100%' }} value={hostTourneyForm.mode} onChange={(e) => setHostTourneyForm({ ...hostTourneyForm, mode: e.target.value })}><option>STANDARD</option><option>BOUNTY</option><option>MYSTERY</option>{!hostUsesChips && <option>SATELLITE</option>}<option>FLIP</option></select></div>
+                  <div><label className="admin-label">Mode</label><select className="admin-select" style={{ width: '100%' }} value={hostTourneyForm.mode} onChange={(e) => setHostTourneyForm({ ...hostTourneyForm, mode: e.target.value, target_tournament_id: '' })}><option>STANDARD</option><option>BOUNTY</option><option>MYSTERY</option><option>SATELLITE</option><option>FLIP</option></select></div>
                   <div><label className="admin-label">Buy-in ({hostUsesChips ? 'Cash Chips' : 'play-money cents'})</label><input className="admin-input" type="number" min={0} step={1} value={hostTourneyForm.buyin} onChange={(e) => setHostTourneyForm({ ...hostTourneyForm, buyin: Number(e.target.value) })} /></div>
                   <div><label className="admin-label">Fee ({hostUsesChips ? 'Cash Chips' : 'play-money cents'})</label><input className="admin-input" type="number" min={0} step={1} value={hostTourneyForm.fee} onChange={(e) => setHostTourneyForm({ ...hostTourneyForm, fee: Number(e.target.value) })} /></div>
                   <div><label className="admin-label">Starting stack</label><input className="admin-input" type="number" min={100} value={hostTourneyForm.starting_stack} onChange={(e) => setHostTourneyForm({ ...hostTourneyForm, starting_stack: Number(e.target.value) })} /></div>
@@ -778,9 +812,22 @@ export function Lobby() {
                   <div><label className="admin-label">Late registration (min)</label><input className="admin-input" type="number" min={0} max={600} disabled={hostUsesChips} value={hostUsesChips ? 0 : hostTourneyForm.late_reg} onChange={(e) => setHostTourneyForm({ ...hostTourneyForm, late_reg: Number(e.target.value) })} /></div>
                   <div><label className="admin-label">Bounty ({hostUsesChips ? 'Cash Chips' : 'play-money cents'})</label><input className="admin-input" type="number" min={0} step={1} value={hostTourneyForm.bounty} onChange={(e) => setHostTourneyForm({ ...hostTourneyForm, bounty: Number(e.target.value) })} /></div>
                   <div><label className="admin-label">Start</label><input className="admin-input" type="datetime-local" value={hostTourneyForm.start_at} onChange={(e) => setHostTourneyForm({ ...hostTourneyForm, start_at: e.target.value })} /></div>
-                  {!hostUsesChips ? <div><label className="admin-label">Satellite ticket</label><input className="admin-input" value={hostTourneyForm.ticket} onChange={(e) => setHostTourneyForm({ ...hostTourneyForm, ticket: e.target.value })} placeholder="Target event" /></div> : <div className="muted small">Cash Chip satellites need a bound target event and are not available yet.</div>}
+                  {hostTourneyForm.mode === 'SATELLITE' && hostUsesChips && (
+                    <div>
+                      <label className="admin-label">Target event</label>
+                      <select aria-label="Satellite target" className="admin-select" style={{ width: '100%' }} value={hostTourneyForm.target_tournament_id} onChange={(e) => setHostTourneyForm({ ...hostTourneyForm, target_tournament_id: e.target.value })}>
+                        <option value="">Select a future Cash Chip event</option>
+                        {myTourneys.filter((t) => t.mode === 'STANDARD' && t.status === 'registering' && t.chip_economy === 1 && t.phase_type !== 'final' && Date.parse(t.start_at) > Date.parse(hostTourneyForm.start_at)).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                      </select>
+                    </div>
+                  )}
+                  {hostTourneyForm.mode === 'SATELLITE' && (
+                    <div><label className="admin-label">{hostUsesChips ? 'Ticket label (optional)' : 'Satellite ticket'}</label><input className="admin-input" value={hostTourneyForm.ticket} onChange={(e) => setHostTourneyForm({ ...hostTourneyForm, ticket: e.target.value })} placeholder="Target event" /></div>
+                  )}
+                  {hostUsesChips && hostTourneyForm.mode === 'SATELLITE' && <div className="muted small">Awards whole target seats (pool ÷ target buy-in + fee) as locked tickets and pays any remainder in Cash Chips to the next place. If a seat cannot be placed, its Cash Chip value is paid to the winner.</div>}
                 </div>
                 <p className="muted small">At least two entrants are required at the scheduled start. Blinds begin at approximately 50 big blinds per starting stack and rise 1.5× per level. Entry fee is separate from the prize pool. Standard payouts: 50% / 30% / 20% with three or more entrants; 62.5% / 37.5% with two. Bounty reserves are additional organiser funds.</p>
+                </>}
               </>)}
 
               {hostKind === 'spin' && <>

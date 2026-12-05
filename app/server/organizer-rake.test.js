@@ -64,6 +64,7 @@ test('organizer rake is validated before charging, owner-only, paused/empty-only
     await post(route, owner.token, { rakePercent: 2, rakeCap: 7 });
     await post(route, owner.token, { rakePercent: 2, rakeCap: 7 });
     db = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'));
+    db.exec('PRAGMA busy_timeout = 5000');
     assert.deepEqual({ ...db.prepare('SELECT rake_percent,rake_cap FROM tables WHERE id=?').get(cash.id) }, { rake_percent: 2, rake_cap: 7 });
     assert.equal(db.prepare("SELECT COUNT(*) n FROM audit_log WHERE action='organizer_cash_rake'").get().n, 5, 'retry creates no duplicate audit');
     db.prepare("INSERT INTO organizer_chip_sessions VALUES (?, 'recovered-seat', ?, ?, 0, 'open', datetime('now'), NULL)").run(owner.user.id, owner.user.id, cash.id);

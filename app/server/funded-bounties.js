@@ -66,7 +66,7 @@ export function bountyLedger(db) {
     return amounts;
   }
   return {
-    initializeRuns() {
+    initializeRuns(eligible = () => true) {
       atomic(() => {
         // House events reuse the row. Retire its old ledger in the same write
         // that advances the schedule, including empty and underfilled runs.
@@ -91,6 +91,7 @@ export function bountyLedger(db) {
         for (const t of sql(`SELECT * FROM tournaments WHERE status='running' AND COALESCE(chip_economy,0)=0
           AND mode IN ('BOUNTY','MYSTERY') AND NOT EXISTS
           (SELECT 1 FROM bounty_heads WHERE event=tournaments.id)`).all()) {
+          if (!eligible(t)) continue;
           const stake = bountyPart(t);
           sql(`INSERT INTO bounty_heads(event,user,stake,head,busted)
             SELECT a.tournament_id,a.user_id,? * a.entry_count,CASE WHEN r.user_id IS NULL THEN 0 ELSE ? END,r.user_id IS NULL

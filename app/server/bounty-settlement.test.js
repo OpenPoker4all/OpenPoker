@@ -4,7 +4,7 @@ import { PokerTable } from './table.js';
 const card = s => ({ r: s[0], s: s[1], v: '23456789TJQKA'.indexOf(s[0]) + 2 });
 function settle(entries, bounty = 5, configure = () => {}) {
   const table = new PokerTable({ id: 'bounty-test', name: 'Bounty', game: 'holdem', seats: entries.length, sb: 1, bb: 2,
-    tournament: { mode: 'BOUNTY', legacyBounties: true, bounty, prizePool: 0 } });
+    tournament: { mode: 'BOUNTY', legacyBounties: true, bounty, prizePool: 0, progressiveBounty: configure.progressiveBounty === true } });
   table.button = 0;
   entries.forEach(([bet, cards], index) => {
     table.seats[index].player = { id: index + 1, nick: `P${index + 1}`, seat: index, stack: 0, totalBet: bet, bet: 0,
@@ -73,6 +73,26 @@ test('Cash Chip bounty notifications preserve the whole-chip amount and unit', (
     table => { table.cfg.chip_economy = 1; });
   const messages = events.filter(e => e.type === 'bounty');
   assert.deepEqual(messages.map(e => [e.chipEconomy, e.amount]), [[true, 7], [true, 6]]);
+});
+
+test('progressive bounty pays half and carries the other half onto the winner', () => {
+  const { table, awards, events } = settle([[100, ['Ah', 'Qd']], [100, ['As', 'Qc']], [100, ['Jh', 'Td']]], 13,
+    Object.assign(() => {}, { progressiveBounty: true }));
+  assert.equal(awards[0].progressive, true);
+  assert.equal(awards[0].amount, 13);
+  assert.equal(awards[0].cashAmount, 6);
+  assert.equal(awards[0].carryAmount, 7);
+  assert.equal(events.filter(e => e.type === 'bounty').reduce((sum, e) => sum + e.amount, 0), 6);
+  assert.equal(table.seatOf(2).player.bounty, 4);
+});
+
+test('settled Mystery Battle receipts determine emitted whole-chip bounty notices',()=>{
+ const {events}=settle([[100,['Ah','Qd']],[100,['As','Qc']],[100,['Jh','Td']]],1,table=>{
+  delete table.tournament.legacyBounties;
+  table.tournament.mysteryBattle=true;
+  table.hooks.onBounty=(_table,award)=>Object.assign(award,{amount:100,mystery:true,playChips:true,shares:award.shares.map(s=>({...s,amount:50}))});
+ });
+ assert.deepEqual(events.filter(e=>e.type==='bounty').map(e=>[e.amount,e.mystery,e.playChips]),[[50,true,true],[50,true,true]]);
 });
 
 test('a restored mid-hand Mystery table reads the live draw phase instead of skipping the envelope', () => {

@@ -167,7 +167,7 @@ export function estimateEquity(hole, board, opponents, shortDeck = false, iterat
 
 // Public showdown equity once every remaining player is all in. Exact with at most two
 // cards to come; earlier streets use a deterministic sample that never reads the live deck.
-export function allInEquity(players, board, { shortDeck = false, omaha = false, pots = [] } = {}) {
+export function allInEquity(players, board, { shortDeck = false, omaha = false, pots = [], decimalPlaces = 1 } = {}) {
   if (!Array.isArray(players) || players.length < 2 || !Array.isArray(board) || board.length > 5) return null;
   const known = new Set([...board, ...players.flatMap((p) => p.cards)].map(cardStr));
   const deck = makeDeck(shortDeck).filter((c) => !known.has(cardStr(c)));
@@ -204,10 +204,15 @@ export function allInEquity(players, board, { shortDeck = false, omaha = false, 
   }
 
   const raw = players.map((p) => ({ seat: p.seat, percent: awards.get(p.id) * 100 / (runouts.length * total) }));
-  const rounded = raw.map((p) => ({ seat: p.seat, percent: Math.round(p.percent * 10) / 10 }));
-  const adjustment = Math.round((100 - rounded.reduce((sum, p) => sum + p.percent, 0)) * 10) / 10;
-  if (adjustment) rounded[raw.reduce((best, p, i) => p.percent > raw[best].percent ? i : best, 0)].percent += adjustment;
-  return { estimated: !exact, samples: runouts.length, players: rounded };
+  const precision = decimalPlaces === 2 ? 2 : 1;
+  const scale = 10 ** precision;
+  const rounded = raw.map((p) => ({ seat: p.seat, percent: Math.round(p.percent * scale) / scale }));
+  const adjustment = Math.round((100 - rounded.reduce((sum, p) => sum + p.percent, 0)) * scale) / scale;
+  if (adjustment) {
+    const winner = raw.reduce((best, p, i) => p.percent > raw[best].percent ? i : best, 0);
+    rounded[winner].percent = Math.round((rounded[winner].percent + adjustment) * scale) / scale;
+  }
+  return { estimated: !exact, samples: runouts.length, players: rounded, ...(precision === 2 ? {decimalPlaces: 2} : {}) };
 }
 
 // Deterministic RNG for reproducible simulation inside a single decision.

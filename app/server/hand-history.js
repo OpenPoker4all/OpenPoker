@@ -1,3 +1,4 @@
+import {flipHistoryPot} from './flip.js';
 // Per-viewer projection of a stored hand: a player only ever sees cards they were entitled to see.
 
 function parseJson(text, fallback) {
@@ -98,7 +99,7 @@ export function handForViewer(row, viewerId) {
   const positions = seatPositions(players, button);
   return {
     id: row.id, handNo: row.hand_no, tableId: row.table_id, tableName: row.table_name, game: row.game,
-    board: row.board, pot: row.pot, result: projectResult(result, visibleSeats),
+    board: row.board, pot: flipHistoryPot(row.pot, result, parseJson(row.meta, {})), result: projectResult(result, visibleSeats),
     button, blinds,
     players: players.map((p, i) => ({
       ...p,

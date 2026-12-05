@@ -47,7 +47,7 @@ export function NervixPayConnection() {
         <p>{data.mode === 'live' ? 'Your approved live connection is available for supported payment features. Each payment still needs its own request and confirmation.' : 'Test connection only. It cannot collect live payments.'}</p>
         {data.credentialExpiresAt && <p>Approval expires {new Date(data.credentialExpiresAt).toLocaleString()}. Reconnect when it expires.</p>}
       </>}
-      {data?.userCode && <div className="nervixpay-approval"><p>In NervixPay, review the request from OpenPoker and enter this approval code:</p><strong>{data.userCode}</strong>
+      {data?.userCode && <div className="nervixpay-approval"><p>In NervixPay, review the request from OpenPlayers and enter this approval code:</p><strong>{data.userCode}</strong>
         {data.verificationUri === 'https://nervixpay.live/integrations' && <a className="mp-button mp-button-primary" href={data.verificationUri} target="_blank" rel="noopener noreferrer">Review and approve in NervixPay</a>}
         {data.expiresAt && <p>Complete approval before {new Date(data.expiresAt).toLocaleTimeString()}.</p>}
       </div>}
@@ -56,7 +56,7 @@ export function NervixPayConnection() {
         <label>Your NervixPay merchant ID<input className="admin-input" required autoCapitalize="none" spellCheck={false} maxLength={36} pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" value={merchantId} onChange={e => setMerchantId(e.target.value)} /></label>
         <p>Copy the merchant ID from your own NervixPay dashboard. Do not enter a password, API token or wallet recovery phrase.</p>
         <label>Connection mode<select className="admin-input" value={mode} onChange={e => { setMode(e.target.value as 'test' | 'live'); setConsent(false); }}><option value="test">Test — no live payments</option><option value="live">Live — real payment links</option></select></label>
-        <label className="nervixpay-consent"><input type="checkbox" required checked={consent} onChange={e => setConsent(e.target.checked)} />I want OpenPoker to verify this account, create payment links and read payment status in {mode} mode. I will approve access myself in NervixPay.</label>
+        <label className="nervixpay-consent"><input type="checkbox" required checked={consent} onChange={e => setConsent(e.target.checked)} />I want OpenPlayers to verify this account, create payment links and read payment status in {mode} mode. I will approve access myself in NervixPay.</label>
         <button className="mp-button mp-button-primary" disabled={busy || !consent}>Start secure connection</button>
         <p>Ordinary approvals last seven days. Credentials stay encrypted on the server; you can disconnect here or revoke access in NervixPay.</p>
       </form>}

@@ -1,9 +1,10 @@
+import {playMoney as money} from '../lib/tournamentMoney';
 import { GamingoFreePlay } from '../components/GamingoFreePlay';
 import { CasinoAccessBanner } from '../components/CasinoAccessBanner';
 import { casinoAccess } from '../lib/casinoAccess';
 import { accountIdentity } from '../lib/accountHub';
 import React, { useEffect, useRef, useState } from 'react';
-import { api, getToken, money } from '../lib/api';
+import { api, getToken } from '../lib/api';
 import { useApp } from '../lib/store';
 import { sound } from '../lib/sound';
 import { PageShell, SubNav } from '../components/PageShell';

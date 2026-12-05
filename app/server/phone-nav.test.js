@@ -36,3 +36,12 @@ test('after login a phone lands on the Poker game menu and a desktop on Home', (
   assert.equal(activeNavKey(landingRoute(true)), 'poker');
   assert.equal(landingRoute(false), '/');
 });
+
+test('guest entry preserves a tournament deep link on phone and desktop', () => {
+  const route='/tournaments?id=scheduled-flip&tab=players';
+  assert.equal(landingRoute(true,route),route);
+  assert.equal(landingRoute(false,route),route);
+  assert.equal(landingRoute(true,'/tournaments'),'/tournaments');
+  assert.equal(landingRoute(true,'/tournaments-other'), '/?play=1');
+  assert.equal(landingRoute(false,'https://example.com/tournaments'), '/');
+});

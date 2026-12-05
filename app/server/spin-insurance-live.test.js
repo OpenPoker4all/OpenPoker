@@ -19,6 +19,7 @@ test('SuperAdmin-created Spins charge and cancel insurance exactly at both confi
       // Keep the admin-created configuration, but isolate this cancellation fixture from
       // public-table bot filling before any live table instance is constructed.
       const fixtureDb = new DatabaseSync(path.join(server.dataDir, 'ggpoker.db'));
+      fixtureDb.exec('PRAGMA busy_timeout = 5000');
       fixtureDb.prepare('UPDATE tables SET private=1, play_money=1 WHERE id=?').run(tableId);
       fixtureDb.close();
       const reg = await server.post('/api/auth/register', { body: {
@@ -27,6 +28,7 @@ test('SuperAdmin-created Spins charge and cancel insurance exactly at both confi
       assert.equal(reg.status, 200, JSON.stringify(reg.data));
       const { token, user } = reg.data;
       const walletDb = new DatabaseSync(path.join(server.dataDir, 'ggpoker.db'));
+      walletDb.exec('PRAGMA busy_timeout = 5000');
       walletDb.prepare('UPDATE users SET play_chips=? WHERE id=?').run(123456, user.id);
       walletDb.close();
       const socket = server.socket(token); sockets.push(socket); await socket.opened;
@@ -39,6 +41,7 @@ test('SuperAdmin-created Spins charge and cancel insurance exactly at both confi
       for (let i = 0; i < 20 && await server.balance(token) !== before; i += 1) await sleep(25);
       assert.equal(await server.balance(token), before, 'pre-draw cancellation returns stack and premium');
       const db = new DatabaseSync(path.join(server.dataDir, 'ggpoker.db'));
+      db.exec('PRAGMA busy_timeout = 5000');
       const rows = db.prepare("SELECT kind, currency, amount, reference, balance_after FROM transactions WHERE user_id=? ORDER BY id").all(user.id);
       const wallets = db.prepare('SELECT balance,play_chips FROM users WHERE id=?').get(user.id);
       const organizerAccounts = db.prepare('SELECT count(*) n FROM organizer_chip_accounts').get().n;

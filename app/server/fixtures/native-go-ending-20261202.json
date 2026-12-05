@@ -1,0 +1,102 @@
+{
+  "source": "PLAYGG Romanian mobile 07:05 Go Stage, completed 2 December 2026 08:37; 44 qualifiers and 1805000 chips",
+  "fieldTotal": 1805000,
+  "actors": "A=event winner, B=runner-up, C=third place; native display names omitted",
+  "sourceSHA256": [
+    "041d798246e7cc1b31599bec938f5e314561e4a3992a071d61080280c11d2da8",
+    "fca68ee03038d76404aafb52e21cc996cbc3e8df290d8b0f0e564a82050ae06b",
+    "5dec54a1251884d7600a087b5fcb069bc4bd77e699d646651c0afbca73c9cf2b",
+    "7ef73e27f85dabbe57dd5f126f231442bda4b65518886de1e1c71ff45825fc77",
+    "347883df8586587590d9d436d45c75cb0d5b22d849004af66809cfee6b360321",
+    "e73c4053037fde77798cf01036426ce37b7c4d3adbde3b61368c4c6a330ea268",
+    "3987bf2bc239d33af7be6f4337bf4df4713b343cba09e8b8f28301ee149dffae"
+  ],
+  "limits": [
+    "Relative clockwise seats are normalized, not native absolute seat indices or initial dealer policy.",
+    "Third-place hand B folded cards are unknown; the test uses an explicit synthetic pair that cannot affect the observed fold.",
+    "Final native hand ID was not observed; its cards, actions and award are preserved by the closing spectator recording.",
+    "Opening and closing stacks are derived from shown behind plus recorded commitments/awards."
+  ],
+  "thirdPlace": {
+    "handId": "TM6734901863",
+    "opening": {
+      "A": 455506,
+      "B": 1001562,
+      "C": 347932
+    },
+    "closing": {
+      "A": 820938,
+      "B": 984062,
+      "C": 0
+    },
+    "cards": {
+      "A": [
+        "Ac",
+        "9d"
+      ],
+      "B": null,
+      "C": [
+        "Kc",
+        "Jc"
+      ]
+    },
+    "board": [
+      "Tc",
+      "8d",
+      "3c",
+      "8h",
+      "8s"
+    ],
+    "blinds": {
+      "sb": 14000,
+      "bb": 28000,
+      "ante": 3500
+    },
+    "forcedPot": 52500,
+    "preflopPot": 241500,
+    "pot": 713364,
+    "winner": "A"
+  },
+  "final": {
+    "handId": null,
+    "opening": {
+      "A": 1536876,
+      "B": 268124
+    },
+    "closing": {
+      "A": 1805000,
+      "B": 0
+    },
+    "cards": {
+      "A": [
+        "Tc",
+        "9c"
+      ],
+      "B": [
+        "8c",
+        "6d"
+      ]
+    },
+    "board": [
+      "3h",
+      "Ac",
+      "7c",
+      "5c",
+      "4d"
+    ],
+    "blinds": {
+      "sb": 14000,
+      "bb": 28000,
+      "ante": 3500
+    },
+    "forcedPot": 49000,
+    "preflopPot": 63000,
+    "turnBet": 63000,
+    "turnRaiseTo": 204750,
+    "turnAllInTo": 236624,
+    "lastCall": 31874,
+    "pot": 536248,
+    "winner": "A"
+  },
+  "closingRecordingSHA256": "66ce5c7a11e11cad8cec1a63a879c7ad70fc7291bf6008534e465bb7c89c1a1b"
+}

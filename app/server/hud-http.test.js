@@ -11,6 +11,7 @@ test('GET /api/tables/:id/hud returns room stats and hides unshown cards', async
     const reg = await srv.post('/api/auth/register', { body: { login: 'hud_a', nick: 'Hud A', password: 'secret12' } });
     const token = reg.data.token;
     const db = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'));
+    db.exec('PRAGMA busy_timeout = 5000');
     let tableId;
     try {
       tableId = db.prepare("SELECT id FROM tables WHERE enabled = 1 ORDER BY sort LIMIT 1").get().id;
@@ -36,6 +37,7 @@ test('private club statistics honor current membership, including removal', asyn
     const create = async login => (await srv.post('/api/auth/register', {body:{login,nick:login,password:'secret123'}})).data;
     const owner = await create('clubowner'), member = await create('clubreader');
     const db = new DatabaseSync(path.join(srv.dataDir,'ggpoker.db'));
+    db.exec('PRAGMA busy_timeout = 5000');
     try {
       const {id} = db.prepare('SELECT id FROM tables WHERE enabled=1 ORDER BY sort LIMIT 1').get();
       db.prepare('UPDATE tables SET private=1, play_money=0, owner_id=? WHERE id=?').run(owner.user.id,id);

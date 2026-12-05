@@ -27,6 +27,7 @@ async function register(login, nick, email = '') {
 // Flags and bulk rows written straight into the server's database so every filter has a known answer.
 function seedUsers(dataDir) {
   const db = new DatabaseSync(path.join(dataDir, 'ggpoker.db'));
+  db.exec('PRAGMA busy_timeout = 5000');
   try {
     db.exec('PRAGMA busy_timeout = 5000');
     db.exec('BEGIN IMMEDIATE');

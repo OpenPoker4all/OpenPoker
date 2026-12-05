@@ -26,6 +26,10 @@ after(async () => { await srv.stop(); });
 
 function query(sql, ...args) {
   const db = new DatabaseSync(path.join(dataDir, 'ggpoker.db'));
+  db.exec('PRAGMA busy_timeout = 5000');
+  // The live scheduler shares this disposable database; use the bounded wait
+  // already applied by startServer rather than failing on its short write lock.
+  db.exec('PRAGMA busy_timeout = 5000');
   try { return db.prepare(sql).all(...args); } finally { db.close(); }
 }
 

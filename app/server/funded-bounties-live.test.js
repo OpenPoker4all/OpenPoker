@@ -51,6 +51,7 @@ for (const mode of ['BOUNTY', 'MYSTERY']) {
       srv.makeDue(id);
       await post(path+'/play',admin);
       const db = new DatabaseSync(join(srv.dataDir,'ggpoker.db'), {readOnly:true});
+      db.exec('PRAGMA busy_timeout = 5000');
       try {
         if (mode === 'MYSTERY') {
           const detail = (await srv.get(path)).data;

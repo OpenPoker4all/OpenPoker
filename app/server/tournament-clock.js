@@ -11,6 +11,9 @@ export function breakSchedule(t) {
 }
 
 function periods(d) {
+  // GG-curve events break on the synchronized schedule held by their room (nextBreakWindow).
+  // Running this start-relative schedule as well gave them a second, unadvertised break.
+  if (d.payoutCurve === 'gg') return null;
   const cycle = d.break_every_min * 60000;
   const rest = d.break_len_min * 60000;
   return Number.isFinite(d.breakAnchor) && rest > 0 && cycle > rest ? { cycle, play: cycle - rest } : null;
@@ -60,6 +63,7 @@ export function levelsElapsed(d, start, end, interval) {
 }
 
 export function syncBlindClock(d, now) {
+  if (Number(d.levelEveryHands) > 0) return d.level || 1;
   const interval = Number(d.blindEvery) * 60000;
   const start = Number(d.levelStartedAt);
   const levels = interval > 0 && start ? levelsElapsed(d, start, now, interval) : 0;

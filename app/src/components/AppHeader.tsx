@@ -40,7 +40,9 @@ export function AppHeader({ online, jackpot, user, activeTop = 'poker' }: { onli
   );
   return (
     <div className="app-header">
-      <img className="brand-logo" src={brand.logo} alt="OpenPlayers" onClick={() => go('/')} />
+      <button type="button" className="brand-logo-btn" aria-label="OpenPlayers home" onClick={() => go('/')}>
+        <img className="brand-logo" src={brand.logo} alt="OpenPlayers" />
+      </button>
       <nav className="topnav">
         {tab('poker', 'Poker', '/')}
         <span className="sep" />
@@ -52,12 +54,12 @@ export function AppHeader({ online, jackpot, user, activeTop = 'poker' }: { onli
         <span className="sep" />
         {tab('casino', 'Casino', '/casino')}
       </nav>
-      <div className="jackpot-banner" onClick={() => go('/tournaments')} title="Bad Beat Jackpot">
+      <button type="button" className="jackpot-banner" onClick={() => go('/tournaments')} title="Bad Beat Jackpot" aria-label="Bad Beat Jackpot">
         <div className="jackpot-label"><b>BAD BEAT</b><span>JACKPOT</span></div>
         <div className="jackpot-amount">{money(Math.round(jackpotShown))}</div>
-      </div>
+      </button>
       {user && <WaitlistChip />}
-      <div className="account-block" onClick={() => { sound.play('click', { volume: .4 }); window.dispatchEvent(new Event('gg:quickmenu')); }} title="Account">
+      <button type="button" className="account-block" onClick={() => { sound.play('click', { volume: .4 }); window.dispatchEvent(new Event('gg:quickmenu')); }} title="Account" aria-label="Account menu">
         <div className="avatar-ring">
           <div className="inner">
             <Avatar name={user?.nick || 'Guest'} src={user?.avatar} size={54} />
@@ -65,7 +67,7 @@ export function AppHeader({ online, jackpot, user, activeTop = 'poker' }: { onli
           <span className="vip-badge">{user?.vip_level ?? 1}</span>
         </div>
         <div className="account-name">{user?.nick || 'Guest'}</div>
-      </div>
+      </button>
     </div>
   );
 }

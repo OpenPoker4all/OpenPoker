@@ -40,6 +40,7 @@ test('quick fold over the socket: instant move, and the folded hand stays in his
       assert.notEqual(moved.tableId, RUSH_TABLE);
       assert.ok(moved.stack > 0 && moved.stack <= 20_000, 'the stack moves, minus what was bet; pending chips do not');
       const db = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'));
+      db.exec('PRAGMA busy_timeout = 5000');
       const kinds = db.prepare('SELECT kind, amount FROM transactions WHERE user_id = ? AND kind IN (?, ?) ORDER BY id')
         .all(id, 'rebuy', 'chips_refund').map((r) => [r.kind, r.amount]);
       db.close();

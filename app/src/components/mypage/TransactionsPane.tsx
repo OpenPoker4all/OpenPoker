@@ -1,11 +1,12 @@
+import {playMoney} from '../../lib/tournamentMoney';
 import React, { useEffect, useMemo, useState } from 'react';
-import { api, money } from '../../lib/api';
+import { api } from '../../lib/api';
 import { useApp } from '../../lib/store';
 
 const CURRENCIES = [
-  { key: 'USD', label: 'Balance' },
-  { key: 'PLAY', label: 'P$' },
-  { key: 'TICKET', label: 'T$' },
+  { key: 'USD', label: 'Play Money' },
+  { key: 'PLAY', label: 'Tournament Play Money' },
+  { key: 'TICKET', label: 'Tickets' },
   { key: 'GEM', label: 'Gems' },
 ] as const;
 
@@ -45,9 +46,9 @@ export function TransactionsPane() {
   const slice = filtered.slice((current - 1) * PAGE, current * PAGE);
 
   const format = (t: any, v: number) => {
-    if (currency === 'USD') return money(v);
-    if (currency === 'TICKET') return `T$${Math.abs(v).toLocaleString()}`;
-    if (currency === 'PLAY') return `P$${Math.abs(v).toLocaleString()}`;
+    if (currency === 'USD') return playMoney(v);
+    if (currency === 'TICKET') return `${Math.abs(v).toLocaleString()} tickets`;
+    if (currency === 'PLAY') return Math.abs(v).toLocaleString();
     return Math.abs(v).toLocaleString();
   };
 

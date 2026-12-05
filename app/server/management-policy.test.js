@@ -66,6 +66,7 @@ test('observe mode permits an unpaid organizer action and records the missing en
     const created = await server.post('/api/tables/host', { token: owner.token, body: { name: 'Observed hosting', game: 'holdem' } });
     assert.equal(created.status, 200, JSON.stringify(created.data));
     const db = new DatabaseSync(path.join(server.dataDir, 'ggpoker.db'), { readOnly: true });
+    db.exec('PRAGMA busy_timeout = 5000');
     try {
       const audit = db.prepare("SELECT actor,action,detail FROM audit_log WHERE action = 'plugin_access_observed' AND actor = ?").all('policy_observe_owner');
       assert.equal(audit.length, 1);
@@ -92,6 +93,7 @@ test('WebSocket host-rule changes recheck expiry and refund while ordinary playe
     const adminToken = await server.login('admin', 'admin123');
     const admin = (await server.get('/api/me', { token: adminToken })).data.user;
     db = new DatabaseSync(path.join(server.dataDir, 'ggpoker.db'));
+    db.exec('PRAGMA busy_timeout = 5000');
     const commerce = createMarketplaceCommerce({ db });
     const publisher = commerce.registerPublisher({ ownerUserId: admin.id, displayName: 'Policy fixture publisher', kind: 'company', nervixpayMerchantId: 'policy-merchant' });
     commerce.reviewPublisher({ publisherId: publisher.id, status: 'approved', actor: 'policy-test', reason: 'Verified fixture merchant.' });
@@ -190,6 +192,7 @@ test('production commerce endpoints reject a forwarded public caller even with a
     }
     assert.equal((await server.get('/api/marketplace/management', { headers })).status, 200, 'public catalog remains public');
     const db = new DatabaseSync(path.join(server.dataDir,'ggpoker.db'), {readOnly:true});
+    db.exec('PRAGMA busy_timeout = 5000');
     try {
       for (const table of ['marketplace_publishers','marketplace_orders']) {
         assert.equal(db.prepare('SELECT COUNT(*) AS n FROM '+table).get().n,0);

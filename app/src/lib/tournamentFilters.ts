@@ -11,13 +11,23 @@ export type TournamentLike = {
   readonly format?: string | null;
   readonly mode?: string | null;
   readonly blind_speed?: number | null;
+  readonly registration_closed_at?: number | null;
+  readonly entry_closes_at?: number | null;
   readonly late_reg?: number | null;
+  readonly ruleset?: string | null;
+  readonly structure_type?: string | null;
+  readonly rebuy_max?: number | null;
+  readonly reentry_max?: number | null;
+  readonly n_stacks?: number | null;
+  readonly phase_type?: string | null;
+  readonly bounty_variant?: string | null;
+  readonly brand_series?: string | null;
 };
 
-export type GameFilter = 'all' | 'nlh' | 'plo';
+export type GameFilter = 'all' | 'nlh' | 'plo' | 'shortdeck';
 export type BuyinBand = 'all' | 'free' | 'micro' | 'low' | 'mid' | 'high';
 export type StatusFilter = 'all' | 'registering' | 'late' | 'running';
-export type SpeedFilter = 'all' | 'regular' | 'turbo' | 'hyper';
+export type SpeedFilter = 'all' | 'regular' | 'turbo' | 'hyper' | 'slow';
 export type Phase = 'registering' | 'late' | 'running' | 'completed';
 
 export type TournamentFilters = {
@@ -39,7 +49,10 @@ export const TOURNAMENT_SEARCH_MAX = 60;
 type Option<T extends string> = { readonly value: T; readonly label: string };
 
 export const GAME_OPTIONS: readonly Option<GameFilter>[] = [
-  { value: 'all', label: 'All games' }, { value: 'nlh', label: 'NLH' }, { value: 'plo', label: 'PLO' },
+  { value: 'all', label: 'All games' },
+  { value: 'nlh', label: 'NLH' },
+  { value: 'plo', label: 'PLO' },
+  { value: 'shortdeck', label: 'Short Deck' },
 ];
 export const BUYIN_OPTIONS: readonly Option<BuyinBand>[] = [
   { value: 'all', label: 'All buy-ins' },
@@ -60,6 +73,7 @@ export const SPEED_OPTIONS: readonly Option<SpeedFilter>[] = [
   { value: 'regular', label: 'Regular' },
   { value: 'turbo', label: 'Turbo' },
   { value: 'hyper', label: 'Hyper' },
+  { value: 'slow', label: 'Slow' },
 ];
 
 // ---- categories ------------------------------------------------------------------------
@@ -80,8 +94,11 @@ export const CATEGORIES: readonly Category[] = [
   { key: 'ggmasters', label: 'Freeroll', modes: [], needle: 'masters' },
   { key: 'mystery', label: 'Mystery', modes: ['MYSTERY'], needle: 'mystery' },
   { key: 'spin', label: 'SNG', modes: [], needle: 'jackpot sng' },
-  { key: 'flip', label: 'Quick Flip', modes: ['FLIP'], needle: 'quick flip' },
+  { key: 'flip', label: 'Flip & Flipout', modes: ['FLIP', 'FLIPOUT'], needle: 'flip' },
   { key: 'bounty', label: 'Bounty Hunters', modes: ['BOUNTY'], needle: 'bounty hunters' },
+  { key: 'rebuy', label: 'Rebuy & Re-Entry', modes: [], needle: 'rebuy' },
+  { key: 'shootout', label: 'Shootout & N-Stack', modes: ['SHOOTOUT'], needle: 'shootout' },
+  { key: 'phased', label: 'Phased', modes: [], needle: 'weekender' },
   { key: 'sat', label: 'Satellites', modes: ['SATELLITE'], needle: 'satellite' },
 ];
 
@@ -89,6 +106,11 @@ const CATEGORY_KEYS = CATEGORIES.map((c) => c.key);
 
 export function inCategory(t: TournamentLike, key: string): boolean {
   if (key === 'ggmasters') return buyinBandOf(t) === 'free';
+  if (key === 'rebuy') return Number(t.rebuy_max) !== 0 || Number(t.reentry_max) !== 0 || /rebuy|re-entry/i.test(t.name);
+  if (key === 'shootout') return String(t.mode || '').toUpperCase() === 'SHOOTOUT' || Number(t.n_stacks) > 1 || /shootout|stack/i.test(t.name);
+  if (key === 'phased') return !!t.phase_type || /day\s*[12]|phase/i.test(t.name);
+  if (key === 'flip') return ['FLIP', 'FLIPOUT'].includes(String(t.mode || '').toUpperCase()) || t.ruleset === 'play_flip_go' || /flip/i.test(t.name);
+  if (key === 'mystery') return String(t.mode || '').toUpperCase() === 'MYSTERY' || t.ruleset === 'play_mystery_battle' || /mystery/i.test(t.name);
   const cat = CATEGORIES.find((c) => c.key === key);
   if (!cat || cat.key === 'all') return true;
   const mode = String(t.mode || '').toUpperCase();
@@ -98,9 +120,12 @@ export function inCategory(t: TournamentLike, key: string): boolean {
 
 // ---- predicates ------------------------------------------------------------------------
 
-/** NLH vs PLO from `format` (PLO, PLO5 and PLO6 all count as PLO). */
-export function gameOf(t: TournamentLike): 'nlh' | 'plo' {
-  return /^plo/i.test(String(t.format || '')) ? 'plo' : 'nlh';
+/** NLH vs PLO vs Short Deck from `format`. */
+export function gameOf(t: TournamentLike): 'nlh' | 'plo' | 'shortdeck' {
+  const fmt = String(t.format || '');
+  if (/^plo|omaha/i.test(fmt)) return 'plo';
+  if (/short\s*deck/i.test(fmt)) return 'shortdeck';
+  return 'nlh';
 }
 
 const MICRO_MAX = 500;   // cents, total buy-in ($5)
@@ -121,11 +146,13 @@ const TURBO_MAX_MIN = 6;
 
 /** Speed from the blind level length; a "Hyper"/"Turbo" name wins for seeded events. */
 export function speedOf(t: TournamentLike): Exclude<SpeedFilter, 'all'> {
-  if (/hyper/i.test(t.name)) return 'hyper';
-  if (/turbo/i.test(t.name)) return 'turbo';
+  if (t.structure_type === 'slow') return 'slow';
+  if (t.structure_type === 'hyper' || t.structure_type === 'aof_step' || /hyper/i.test(t.name)) return 'hyper';
+  if (t.structure_type === 'turbo' || /turbo/i.test(t.name)) return 'turbo';
   const level = Number(t.blind_speed) || 0;
   if (level > 0 && level <= HYPER_MAX_MIN) return 'hyper';
   if (level > 0 && level <= TURBO_MAX_MIN) return 'turbo';
+  if (level >= 12) return 'slow';
   return 'regular';
 }
 
@@ -136,7 +163,7 @@ export function phaseOf(t: TournamentLike, nowMs: number): Phase {
   if (t.status === 'registering') return 'registering';
   if (t.status !== 'running') return 'completed';
   const start = Date.parse(t.start_at);
-  const lateEnd = start + (Number(t.late_reg) || 0) * MINUTE_MS;
+  const lateEnd = t.entry_closes_at || t.registration_closed_at || (start + (Number(t.late_reg) || 0) * MINUTE_MS);
   return Number.isFinite(start) && nowMs < lateEnd ? 'late' : 'running';
 }
 
@@ -159,6 +186,19 @@ export function filterTournaments<T extends TournamentLike>(list: readonly T[], 
     && (q.speed === 'all' || speedOf(t) === q.speed)
     && (!q.registeredOnly || q.registered.includes(t.id))
     && (!needle || t.name.toLowerCase().includes(needle)));
+}
+
+/** Active games first, then the next starts, then newest history. */
+export function orderTournamentLobby<T extends TournamentLike>(list: readonly T[]): T[] {
+  const group = (t: T) => t.status === 'running' ? 0 : t.status === 'registering' ? 1 : 2;
+  return [...list].sort((a, b) => {
+    const status = group(a) - group(b);
+    if (status) return status;
+    const left = Date.parse(a.start_at), right = Date.parse(b.start_at);
+    if (!Number.isFinite(left)) return Number.isFinite(right) ? 1 : 0;
+    if (!Number.isFinite(right)) return -1;
+    return group(a) === 2 ? right - left : left - right;
+  });
 }
 
 // ---- state: count, reset, persistence ---------------------------------------------------

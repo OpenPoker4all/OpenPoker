@@ -48,7 +48,7 @@ try {
   const member = await call('/api/auth/register', { login: 'contributor_browser', nick: 'Contributor Browser', password: 'browser-test-password' });
   const page = await pageFor(member.token, '/contributor');
   await page.goto(sandbox.url + '/#/my-page?tab=overview'); await page.waitForSelector('.ls-content:not([inert])');
-  await page.waitForSelector('section[aria-label="Choose how you use OpenPoker"]');
+  await page.waitForSelector('section[aria-label="Choose how you use OpenPlayers"]');
   assert.deepEqual(await page.$$eval('.profile-role-guide h3', nodes => nodes.map(node => node.textContent)), ['Make it yours', 'Run games your way', 'Turn useful ideas into offers']);
   await page.waitForSelector('.mpp input[type=file]');
   const upload = await page.$('.mpp input[type=file]');

@@ -19,6 +19,14 @@ try {
  const mac='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
  browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH||(existsSync(mac)?mac:execFileSync('which',['google-chrome'],{encoding:'utf8'}).trim()),headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
  const page=await browser.newPage();const errors=[];const financialRequests=[];
+ let walletTotalsFixture=null;
+ await page.setRequestInterception(true);
+ page.on('request',request=>{
+  const pathname=new URL(request.url()).pathname;
+  const key=pathname==='/api/marketplace/chips/me'?'cashChips':pathname==='/api/marketplace/diamonds/me'?'diamonds':null;
+  if(walletTotalsFixture && key && request.method()==='GET')return request.respond({status:200,contentType:'application/json',body:JSON.stringify({balances:[{organizer_id:1,balance:walletTotalsFixture[key]}]})});
+  return request.continue();
+ });
  page.on('pageerror',e=>errors.push(e.message));
  page.on('request',r=>{if(r.method()==='POST'&&/billing|chips|checkout/.test(r.url()))financialRequests.push(r.url());});
  await page.evaluateOnNewDocument(token=>{localStorage.setItem('ggpoker.token',token);sessionStorage.setItem('ggpoker.entered','1');localStorage.setItem('ggpoker.welcomeSeen','1');},owner.token);
@@ -45,13 +53,22 @@ try {
  for (const width of [1280,390,320]) {
   await page.setViewport({width,height:950});
   for (const [route,selector,name] of [['/my-page?tab=overview','.mpp','profile'],['/my-page?tab=wallet','.wallet','wallet'],['/my-page?tab=transactions','.txp','transactions'],['/organizers','.org-page','clubs'],['/contributor','.contributor-workspace','contributor'],['/marketplace','.marketplace','marketplace']]) {
+   if(name==='wallet')walletTotalsFixture={cashChips:111,diamonds:222};
    await page.goto(sandbox.url+'/#'+route);
    await page.waitForSelector(selector);
    await page.waitForSelector('.ls',{hidden:true});
    await page.waitForFunction(()=>!document.documentElement.matches(':active-view-transition'));
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`${name} must fit ${width}px`);
    if(name==='wallet') {
-    assert.ok(await page.$eval('.wallet',n=>n.textContent.includes('Play Money wallet')));
+    assert.equal(await page.$eval('.wallet h2',n=>n.textContent),'My wallet');
+    await page.waitForFunction(()=>document.querySelectorAll('.wallet-card b')[1]?.textContent==='111' && document.querySelectorAll('.wallet-card b')[2]?.textContent==='222');
+    walletTotalsFixture={cashChips:333,diamonds:444};
+    await page.click('.wallet-refresh');
+    await page.waitForFunction(()=>document.querySelectorAll('.wallet-card b')[1]?.textContent==='333' && document.querySelectorAll('.wallet-card b')[2]?.textContent==='444',{timeout:5000});
+    assert.equal(await page.$eval('.wallet-refresh',n=>n.disabled),false,'Refresh finishes only after all wallet totals load');
+    const labels=await page.$$eval('.wallet-label',ns=>ns.map(n=>n.textContent));
+    for(const label of ['Play Money','Cash Chips','Diamonds'])assert.ok(labels.some(text=>text.startsWith(label)));
+    assert.ok(await page.$eval('.wallet-cards',n=>!n.textContent.includes('Poker Dollar') && !n.textContent.includes('P$')));
     assert.ok(await page.$$eval('.wallet button',ns=>ns.every(n=>n.getBoundingClientRect().height>=44)),'Wallet controls meet mobile touch size');
    }
    if(name==='profile') {
@@ -60,6 +77,7 @@ try {
    }
    await page.screenshot({path:path.join(artifacts,`${name}-${width}.png`),fullPage:true});
    checks.push(`${name} at ${width}px`);
+   if(name==='wallet')walletTotalsFixture=null;
   }
  }
  await page.goto(sandbox.url+'/#/organiser');await page.waitForSelector('.ow-tabs');

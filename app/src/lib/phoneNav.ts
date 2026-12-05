@@ -13,7 +13,8 @@ export const PHONE_NAV: readonly PhoneNavItem[] = Object.freeze([
 ]);
 
 /** Phone players land on the Poker game menu after login (mobile navigation); desktop lands on Home. */
-export function landingRoute(phone: boolean): string {
+export function landingRoute(phone: boolean, destination?: string): string {
+  if (destination?.split('?')[0] === '/tournaments') return destination;
   return phone ? '/?play=1' : '/';
 }
 

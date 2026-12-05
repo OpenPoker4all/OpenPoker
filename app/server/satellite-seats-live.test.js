@@ -9,6 +9,7 @@ test('a seeded satellite pays one Sunday Major seat per target buy-in and the re
   const srv = await startServer();
   t.after(() => srv.stop());
   const db = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'));
+  db.exec('PRAGMA busy_timeout = 5000');
   let target;
   let satellite;
   try {
@@ -33,6 +34,7 @@ test('a hosted event named like the target cannot set the seat value, and hosted
   const srv = await startServer();
   t.after(() => srv.stop());
   const db = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'));
+  db.exec('PRAGMA busy_timeout = 5000');
   try {
     db.prepare("UPDATE tournaments SET entrants = 20, gtd = 0 WHERE id = 'sat-mid'").run();
     const target = db.prepare("SELECT id FROM tournaments WHERE name = 'Sunday Major $250K'").get();

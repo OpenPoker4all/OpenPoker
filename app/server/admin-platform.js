@@ -22,7 +22,7 @@ export function snapshotAgeMs(snapshot, now = Date.now()) {
 /** A room with players but no recent settled-hand snapshot is at risk after a crash. */
 export function recoveryHealth(room, snapshot, now = Date.now()) {
   const age = snapshotAgeMs(snapshot, now);
-  const stale = (Number(room?.playersLeft) || 0) > 0 && (age == null || age > SNAPSHOT_STALE_MS);
+  const stale = !room?.winner && (Number(room?.playersLeft) || 0) > 0 && (age == null || age > SNAPSHOT_STALE_MS);
   return { snapshotAgeMs: age, stale };
 }
 

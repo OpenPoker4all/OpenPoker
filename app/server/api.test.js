@@ -120,6 +120,7 @@ test('admin money actions reject non-numeric and overdraft amounts', async () =>
   const route = `/api/admin/users/${guest.id}`;
   assert.equal((await srv.post(route, { token: admin, body: { action: 'credit', amount: 'lots' } })).status, 400);
   const db = new DatabaseSync(join(srv.dataDir, 'ggpoker.db'), { readOnly: true });
+  db.exec('PRAGMA busy_timeout = 5000');
   try {
     const snapshot = db.prepare('SELECT balance, (SELECT COUNT(*) FROM transactions WHERE user_id = users.id) AS entries FROM users WHERE id = ?');
     const before = snapshot.get(guest.id);

@@ -17,6 +17,7 @@ const BR_ROWS = ['br-1', 'br-2'];
 // The rows an older build seeded: plain Hold'em under the Battle Royale label, enabled.
 function insertLegacyRows(dataDir) {
   const raw = new DatabaseSync(path.join(dataDir, 'ggpoker.db'));
+  raw.exec('PRAGMA busy_timeout = 5000');
   const ins = raw.prepare(`INSERT OR REPLACE INTO tables (id,name,game,category,sb,bb,ante,min_buyin,max_buyin,seats,speed,featured,enabled,sort)
     VALUES (?,?,'battleroyale','Battle',500,1000,0,25000,25000,6,'Fast',0,1,?)`);
   BR_ROWS.forEach((id, i) => ins.run(id, `Battle Royale ${i + 1}`, 990 + i));
@@ -104,6 +105,7 @@ after(async () => {
 // Re-enable a row behind the server's back, as a stale admin edit or a restored backup might.
 function forceEnable(id) {
   const raw = new DatabaseSync(path.join(dataDir, 'ggpoker.db'));
+  raw.exec('PRAGMA busy_timeout = 5000');
   raw.prepare('UPDATE tables SET enabled = 1 WHERE id = ?').run(id);
   raw.close();
 }
