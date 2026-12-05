@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { bountyWonInRun, reportsFinishBounty } from './pko-bounty-won.js';
+import { bountyWonInRun, fixedKnockoutReference, isFixedGgKnockout, reportsFinishBounty } from './pko-bounty-won.js';
 
 const db = new DatabaseSync(':memory:');
 db.exec(`CREATE TABLE transactions (id INTEGER PRIMARY KEY, user_id INTEGER, kind TEXT, currency TEXT,
@@ -59,4 +59,22 @@ test('a Mystery Battle player won the final-table envelopes they shared', () => 
   add.run(2, 'mystery_bounty', 125, 'mbr-1', 'mbr:mbr-1:9');
   add.run(1, 'tourney_payout', 900, 'mbr-1', 'place');
   assert.equal(bountyWonInRun(db, { tournamentId: 'mbr-1', userId: 1, runKey: '' }), 625);
+});
+
+test('a fixed-bounty GG knockout is recognised and reports bounty winnings at the finish', () => {
+  const knockout = { payout_curve: 'gg', mode: 'BOUNTY', bounty_variant: '', bounty: 400 };
+  assert.equal(isFixedGgKnockout(knockout), true);
+  assert.equal(reportsFinishBounty(knockout, {}), true);
+  assert.equal(isFixedGgKnockout({ ...knockout, bounty_variant: 'pko' }), false, 'PKO is progressive');
+  assert.equal(isFixedGgKnockout({ ...knockout, bounty_variant: 'itm_only' }), false);
+  assert.equal(isFixedGgKnockout({ ...knockout, payout_curve: '' }), false, 'legacy bounty events keep their own settlement');
+  assert.equal(isFixedGgKnockout({ ...knockout, bounty: 0 }), false);
+  assert.equal(isFixedGgKnockout(null), false);
+});
+
+test('a fixed knockout is paid and looked up under one reference per bust', () => {
+  const ref = fixedKnockoutReference({ tournamentId: 'ko-1', tableId: 'ko-1-t2', handNo: 17, bustedId: 9, runKey: ':2026-12-05T10:00:00.000Z' });
+  assert.equal(ref, 'bounty:ko-1:ko-1-t2:17:9:2026-12-05T10:00:00.000Z');
+  assert.notEqual(ref, fixedKnockoutReference({ tournamentId: 'ko-1', tableId: 'ko-1-t2', handNo: 40, bustedId: 9, runKey: ':2026-12-05T10:00:00.000Z' }),
+    'a re-entry busted in a later hand is a separate knockout');
 });

@@ -1,29 +1,47 @@
 // The organizer builder's core tournament types (server mapping: server/organizer-tournament-types.js).
 
-export type CoreType = 'freezeout' | 'reentry' | 'rebuy_addon' | 'pko' | 'mystery' | 'satellite' | 'nstack' | 'shootout' | 'aof';
+export type CoreType = 'freezeout' | 'reentry' | 'rebuy_addon' | 'pko' | 'knockout' | 'mystery' | 'satellite' | 'nstack' | 'shootout' | 'aof' | 'flipout';
 export type CoreSpeed = 'regular' | 'turbo' | 'hyper' | 'slow';
 export type Reloads = number | 'unlimited';
 export type Day1CarryMode = 'best' | 'combine';
-export type CoreGame = 'NLH' | 'PLO' | 'PLO-5' | 'Short Deck';
+export type CoreGame = 'NLH' | 'PLO' | 'PLO-5' | 'PLO-6' | 'Short Deck';
 
-/** The games an organizer event can deal (server: gameColumns). All-in or Fold is Hold'em only. */
+/** The games an organizer event can deal (server: gameColumns). All-in or Fold and Flipout are Hold'em only. */
 export const CORE_GAMES: ReadonlyArray<{ key: CoreGame; label: string; blurb: string }> = [
   { key: 'NLH', label: "Hold'em", blurb: "No-Limit Hold'em: two hole cards." },
   { key: 'PLO', label: 'PLO', blurb: 'Pot-Limit Omaha: four hole cards, use exactly two. Bets are capped at the pot.' },
   { key: 'PLO-5', label: 'PLO-5', blurb: 'Pot-Limit Omaha with five hole cards: still use exactly two. Bets are capped at the pot.' },
+  { key: 'PLO-6', label: 'PLO-6', blurb: 'Pot-Limit Omaha with six hole cards: still use exactly two. Tables are 6-max.' },
   { key: 'Short Deck', label: 'Short Deck', blurb: 'A 36-card deck with no 2s to 5s. A flush beats a full house.' },
 ];
+
+export type TableSize = 6 | 8 | 9;
+export const TABLE_SIZES: ReadonlyArray<TableSize> = [6, 8, 9];
+// Six hole cards each leave one deck enough for 7 players at most (server: gameColumns).
+const PLO6_TABLE_SIZES: ReadonlyArray<TableSize> = [6];
+
+/** The table sizes the chosen game allows. */
+export const tableSizesFor = (form: Pick<CoreForm, 'game'>): ReadonlyArray<TableSize> => form.game === 'PLO-6' ? PLO6_TABLE_SIZES : TABLE_SIZES;
+
+/** Choose the game, moving the table to a size that game allows. */
+export function withGame(form: CoreForm, game: CoreGame): CoreForm {
+  const next = { ...form, game };
+  const sizes = tableSizesFor(next);
+  return sizes.includes(next.table_size) ? next : { ...next, table_size: sizes[0] };
+}
 
 export const CORE_TYPES: ReadonlyArray<{ key: CoreType; label: string; blurb: string }> = [
   { key: 'freezeout', label: 'Freezeout', blurb: 'One entry per player. Bust and you are out.' },
   { key: 'reentry', label: 'Re-entry', blurb: 'Busted players can buy a fresh stack during late registration.' },
   { key: 'rebuy_addon', label: 'Rebuy + Add-on', blurb: 'Rebuy when short in the early levels, then one add-on at the break.' },
   { key: 'pko', label: 'Bounty (PKO)', blurb: 'Part of the buy-in is a bounty. Half of each bounty won is paid, half grows your own.' },
+  { key: 'knockout', label: 'Knockout', blurb: 'Part of the buy-in is a fixed bounty, paid whole to whoever knocks you out.' },
   { key: 'mystery', label: 'Mystery Bounty', blurb: 'Bounty share funds hidden prizes, drawn when you knock someone out in the money.' },
   { key: 'satellite', label: 'Satellite', blurb: 'Winners get a seat in one of your later events. Ends when the seats are won.' },
   { key: 'nstack', label: 'N-Stack', blurb: 'One buy-in, several stacks: start with some and the rest join when late registration ends.' },
   { key: 'shootout', label: 'Shootout', blurb: 'Win your table to move on. Winners meet with fresh stacks until one table is left.' },
   { key: 'aof', label: 'All-in or Fold', blurb: 'Every decision is shove or fold. Eight big blinds, blinds up every hand.' },
+  { key: 'flipout', label: 'Flipout', blurb: 'Everyone is all-in every hand, with no decisions. Last player standing wins.' },
 ];
 
 /** Stack counts an organizer may offer in an N-Stack event (server: MAX_N_STACKS). */
@@ -40,10 +58,16 @@ export const withSpeed = (form: CoreForm, speed: CoreSpeed): CoreForm =>
 
 export type CoreForm = {
   type: CoreType; game: CoreGame; name: string; speed: CoreSpeed; blind_speed: number; start_at: string;
-  buyin: number; fee: number; starting_stack: number; table_size: 6 | 8 | 9; max_players: number; late_reg: number;
+  buyin: number; fee: number; starting_stack: number; table_size: TableSize; max_players: number; late_reg: number;
   reentry_max: Reloads; rebuy_max: Reloads; rebuy_until_level: number; rebuy_cost: number; rebuy_chips: number;
   addon_chips: number; addon_cost: number; addon_fee: number; bounty: number; target_tournament_id: string; n_stacks: number;
   multi_day: boolean; final_start_at: string; day1_advance_pct: number; day1_carry_mode: Day1CarryMode;
+  /** Minutes until the survival cutoff; 0 = no time limit. */
+  time_limit_min: number; survival_top_n: number;
+  /** Bonus starting chips (percent) for registering before the start; 0 = no Early Bird. */
+  early_bird_pct: number;
+  /** GG Featured Final Table, with its levels counted in hands. */
+  featured_final_table: boolean; fft_hands_per_level: number;
 };
 
 function addHoursLocal(localDateTime: string, hours: number): string {
@@ -59,10 +83,67 @@ export const defaultCoreForm = (startLocal: string): CoreForm => ({
   reentry_max: 2, rebuy_max: 'unlimited', rebuy_until_level: 6, rebuy_cost: 1000, rebuy_chips: 10000,
   addon_chips: 15000, addon_cost: 1000, addon_fee: 0, bounty: 500, target_tournament_id: '', n_stacks: 3,
   multi_day: false, final_start_at: addHoursLocal(startLocal, 24), day1_advance_pct: 15, day1_carry_mode: 'best',
+  time_limit_min: 0, survival_top_n: DEFAULT_SURVIVORS, early_bird_pct: 0,
+  featured_final_table: false, fft_hands_per_level: DEFAULT_FFT_HANDS_PER_LEVEL,
 });
 
+/** GG Featured Final Table (server: featuredFinalTableColumns): types that play down to an ordinary final table. */
+const FFT_TYPES: ReadonlySet<CoreType> = new Set(['freezeout', 'reentry', 'rebuy_addon', 'pko', 'knockout', 'mystery', 'nstack']);
+export const FFT_HANDS_RANGE = { min: 5, max: 30 } as const;
+
+/** Whether this form's type can have a Featured Final Table (single-day events with an ordinary final table). */
+export const fftAllowed = (form: CoreForm): boolean => FFT_TYPES.has(form.type) && !form.multi_day;
+export const fftOn = (form: CoreForm): boolean => fftAllowed(form) && form.featured_final_table;
+
+/** Turn the Featured Final Table on (ending multi-day) or off. */
+export const withFeaturedFinalTable = (form: CoreForm, on: boolean): CoreForm =>
+  (on ? { ...form, featured_final_table: true, multi_day: false } : { ...form, featured_final_table: false });
+
+/** GG Early Bird (server: earlyBirdColumns): the types with a normal starting stack, and the bonus bounds. */
+const EARLY_BIRD_TYPES: ReadonlySet<CoreType> = new Set(['freezeout', 'reentry', 'rebuy_addon', 'pko', 'knockout', 'mystery', 'satellite']);
+export const DEFAULT_EARLY_BIRD_PCT = 10;
+export const EARLY_BIRD_RANGE = { min: 5, max: 50 } as const;
+
+/** Whether this form's type can take an Early Bird bonus (single-day events with a normal stack). */
+export const earlyBirdAllowed = (form: CoreForm): boolean => EARLY_BIRD_TYPES.has(form.type) && !form.multi_day;
+export const earlyBirdOn = (form: CoreForm): boolean => earlyBirdAllowed(form) && form.early_bird_pct > 0;
+
+/** Turn the Early Bird bonus on (at GG's usual 10%, ending multi-day) or off. */
+export const withEarlyBird = (form: CoreForm, on: boolean): CoreForm =>
+  (on ? { ...form, early_bird_pct: form.early_bird_pct || DEFAULT_EARLY_BIRD_PCT, multi_day: false } : { ...form, early_bird_pct: 0 });
+
+/** The chips an early registrant starts with. */
+export const earlyBirdStack = (form: CoreForm): number => form.starting_stack + Math.floor((form.starting_stack * form.early_bird_pct) / 100);
+
+/** GG time-limited events (server: timeLimitColumns): the types that take a cutoff, and its bounds. */
+const TIME_LIMIT_TYPES: ReadonlySet<CoreType> = new Set(['freezeout', 'reentry', 'pko']);
+export const DEFAULT_TIME_LIMIT_MIN = 60;
+export const TIME_LIMIT_RANGE = { min: 10, max: 240 } as const;
+export const SURVIVOR_RANGE = { min: 2, max: 100 } as const;
+
+/** Whether this form's type can take a time limit (single-day Freezeout, Re-entry or PKO). */
+export const timeLimitAllowed = (form: CoreForm): boolean => TIME_LIMIT_TYPES.has(form.type) && !form.multi_day;
+const timeLimitOn = (form: CoreForm): boolean => timeLimitAllowed(form) && form.time_limit_min > 0;
+
+/** Turn the time limit on (at the default minutes, ending multi-day) or off. */
+export const withTimeLimit = (form: CoreForm, on: boolean): CoreForm =>
+  (on ? { ...form, time_limit_min: form.time_limit_min || DEFAULT_TIME_LIMIT_MIN, multi_day: false } : { ...form, time_limit_min: 0 });
+
+/** Validation message for the time limit, or undefined when valid (server: timeLimitColumns). */
+export function timeLimitProblem(form: CoreForm): string | undefined {
+  if (!timeLimitOn(form)) return undefined;
+  if (form.late_reg >= form.time_limit_min) return `Late registration must close before the time limit: make it shorter than ${form.time_limit_min} minutes.`;
+  if (form.survival_top_n >= form.max_players) return `Survivors must be fewer than the ${form.max_players}-player limit.`;
+  return undefined;
+}
+
+/** Types that deal Hold'em whatever game the form holds (server: gameColumns). */
+const holdemOnly = (type: CoreType) => type === 'aof' || type === 'flipout';
+
 /** Types the GG phased Day 1 -> Final engine does not run yet. */
-const SINGLE_DAY_TYPES: ReadonlySet<CoreType> = new Set(['satellite', 'nstack', 'shootout', 'aof']);
+const DEFAULT_SURVIVORS = 9;
+const DEFAULT_FFT_HANDS_PER_LEVEL = 10;
+const SINGLE_DAY_TYPES: ReadonlySet<CoreType> = new Set(['satellite', 'nstack', 'shootout', 'aof', 'flipout']);
 
 /** The request body for POST /api/tournaments/host: shared fields plus only the chosen type's own. */
 export function corePayload(form: CoreForm, startIso: string): Record<string, unknown> {
@@ -77,10 +158,13 @@ export function corePayload(form: CoreForm, startIso: string): Record<string, un
     }
     : {};
   const shared = {
-    economy: 'play_money', type: form.type, format: form.type === 'aof' ? 'NLH' : form.game, name: form.name.trim(), speed: form.speed, blind_speed: form.blind_speed, start_at: startIso,
+    economy: 'play_money', type: form.type, format: holdemOnly(form.type) ? 'NLH' : form.game, name: form.name.trim(), speed: form.speed, blind_speed: form.blind_speed, start_at: startIso,
     buyin: form.buyin, fee: form.fee, starting_stack: form.starting_stack, table_size: form.table_size,
     max_players: form.max_players, late_reg: form.late_reg,
     ...multiDay,
+    ...(timeLimitOn(form) ? { time_limit_min: form.time_limit_min, survival_top_n: form.survival_top_n } : {}),
+    ...(earlyBirdOn(form) ? { early_bird_pct: form.early_bird_pct } : {}),
+    ...(fftOn(form) ? { featured_final_table: true, fft_hands_per_level: form.fft_hands_per_level } : {}),
   };
   const reentry = form.reentry_max === 'unlimited' || form.reentry_max > 0 ? { reentry_max: form.reentry_max } : {};
   switch (form.type) {
@@ -90,11 +174,13 @@ export function corePayload(form: CoreForm, startIso: string): Record<string, un
       ...(form.addon_chips > 0 ? { addon_chips: form.addon_chips, addon_cost: form.addon_cost, addon_fee: form.addon_fee } : {}),
     };
     case 'pko':
+    case 'knockout':
     case 'mystery': return { ...shared, bounty: form.bounty, ...reentry };
     case 'satellite': return { ...shared, target_tournament_id: form.target_tournament_id };
     case 'nstack': return { ...shared, n_stacks: form.n_stacks };
     case 'shootout':
-    case 'aof': return { ...shared, late_reg: 0 };
+    case 'aof':
+    case 'flipout': return { ...shared, late_reg: 0 };
     default: return shared;
   }
 }
@@ -109,19 +195,23 @@ export function satelliteTargets<T extends HostedEvent>(events: readonly T[], sa
 }
 
 /** The builder's switches. The types are combinations of them: rebuys and bounties don't mix, and N-Stack is a freezeout. */
-export type CoreOptions = { mode: 'regular' | 'satellite' | 'shootout' | 'aof'; reentry: boolean; rebuy: boolean; bounty: boolean; bountyKind: 'pko' | 'mystery'; nstack: boolean };
+type SpecialMode = 'satellite' | 'shootout' | 'aof' | 'flipout';
+const SPECIAL_MODES: ReadonlySet<CoreType> = new Set<SpecialMode>(['satellite', 'shootout', 'aof', 'flipout']);
+const isSpecialMode = (value: string): value is SpecialMode => SPECIAL_MODES.has(value as CoreType);
+
+export type CoreOptions = { mode: 'regular' | SpecialMode; reentry: boolean; rebuy: boolean; bounty: boolean; bountyKind: 'pko' | 'knockout' | 'mystery'; nstack: boolean };
 
 const DEFAULT_REENTRIES: Reloads = 2;
-const isBounty = (type: CoreType) => type === 'pko' || type === 'mystery';
+const isBounty = (type: CoreType) => type === 'pko' || type === 'knockout' || type === 'mystery';
 
 export function optionsOf(form: CoreForm): CoreOptions {
   const bounty = isBounty(form.type);
   return {
-    mode: form.type === 'satellite' || form.type === 'shootout' || form.type === 'aof' ? form.type : 'regular',
+    mode: isSpecialMode(form.type) ? form.type : 'regular',
     reentry: form.type === 'reentry' || (bounty && form.reentry_max !== 0),
     rebuy: form.type === 'rebuy_addon',
     bounty,
-    bountyKind: form.type === 'mystery' ? 'mystery' : 'pko',
+    bountyKind: form.type === 'mystery' || form.type === 'knockout' ? form.type : 'pko',
     nstack: form.type === 'nstack',
   };
 }
@@ -132,7 +222,7 @@ const reentriesOn = (form: CoreForm): Reloads => (form.reentry_max === 0 ? DEFAU
 export function withOption<K extends keyof CoreOptions>(form: CoreForm, key: K, value: CoreOptions[K]): CoreForm {
   const now = optionsOf(form);
   switch (key) {
-    case 'mode': return { ...form, type: value === 'satellite' || value === 'shootout' || value === 'aof' ? value : 'freezeout', ...(value !== 'regular' ? { multi_day: false } : {}) };
+    case 'mode': return { ...form, type: isSpecialMode(String(value)) ? value as SpecialMode : 'freezeout', ...(value !== 'regular' ? { multi_day: false } : {}) };
     case 'nstack': return value ? { ...form, type: 'nstack', multi_day: false } : now.nstack ? { ...form, type: 'freezeout' } : form;
     case 'rebuy': return value ? { ...form, type: 'rebuy_addon' } : now.rebuy ? { ...form, type: 'freezeout' } : form;
     case 'bountyKind': return now.bounty ? { ...form, type: value as CoreType } : form;
@@ -190,7 +280,7 @@ export function reentryProblem(form: CoreForm): string | undefined {
 /** Validation message for GG multi-day phased settings, or undefined when valid (server: organizerPhaseSettings). */
 export function multiDayProblem(form: CoreForm): string | undefined {
   if (!form.multi_day || SINGLE_DAY_TYPES.has(form.type)) return undefined;
-  if (isBounty(form.type)) return 'Multi-day phased events do not support PKO or Mystery Bounty yet.';
+  if (isBounty(form.type)) return 'Multi-day phased events do not support bounty events yet.';
   const startMs = Date.parse(form.start_at);
   const finalMs = Date.parse(form.final_start_at);
   if (!Number.isFinite(finalMs)) return 'Choose a valid start time for the Final Day.';

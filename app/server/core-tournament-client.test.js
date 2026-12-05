@@ -2,7 +2,7 @@
 // own fields, and the satellite picker lists only events the server would accept as targets.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CORE_TYPES, CORE_GAMES, defaultCoreForm, corePayload, satelliteTargets, withSpeed, withOption, optionsOf, bountySplit, withBuyin, satelliteMinimumEntries, satelliteFundingProblem, reentryProblem } from '../src/lib/coreTournament.ts';
+import { CORE_TYPES, CORE_GAMES, withGame, tableSizesFor, defaultCoreForm, corePayload, satelliteTargets, withSpeed, withOption, optionsOf, bountySplit, withBuyin, satelliteMinimumEntries, satelliteFundingProblem, reentryProblem, withTimeLimit, timeLimitProblem, timeLimitAllowed, withEarlyBird, earlyBirdOn, earlyBirdStack, withFeaturedFinalTable, fftOn } from '../src/lib/coreTournament.ts';
 import { ORGANIZER_TOURNAMENT_TYPES } from './organizer-tournament-types.js';
 
 const start = '2026-12-10T12:00:00.000Z';
@@ -135,7 +135,7 @@ test('the builder flags re-entry with no late registration, as the server refuse
 });
 
 test('N-Stack is offered after the six core types and sends only its stack count', () => {
-  assert.deepEqual(CORE_TYPES.map((t) => t.key).slice(-3), ['nstack', 'shootout', 'aof']);
+  assert.deepEqual(CORE_TYPES.map((t) => t.key).slice(-4), ['nstack', 'shootout', 'aof', 'flipout']);
   const body = corePayload(form('nstack', { n_stacks: 4, reentry_max: 2, bounty: 300 }), '2026-12-10T12:00:00.000Z');
   assert.equal(body.type, 'nstack');
   assert.equal(body.n_stacks, 4);
@@ -178,10 +178,85 @@ test('All-in or Fold is a game mode with a fixed stack and no late registration'
   assert.equal(withOption(aof, 'mode', 'regular').type, 'freezeout');
 });
 
+test('Flipout is a game mode: Hold\'em, no late registration, one day', () => {
+  const flipout = withOption(form('reentry', { late_reg: 90, reentry_max: 2, game: 'PLO', multi_day: true }), 'mode', 'flipout');
+  assert.equal(flipout.type, 'flipout');
+  assert.equal(optionsOf(flipout).mode, 'flipout');
+  assert.equal(flipout.multi_day, false);
+  const body = corePayload({ ...flipout, multi_day: true }, start);
+  assert.equal(body.type, 'flipout');
+  assert.equal(body.format, 'NLH', 'the server refuses an Omaha Flipout');
+  assert.equal(body.late_reg, 0);
+  assert.equal('reentry_max' in body, false);
+  assert.equal('multi_day' in body, false);
+  assert.equal(withOption(flipout, 'mode', 'regular').type, 'freezeout');
+});
+
 test("Game: Hold'em by default, Pot-Limit Omaha on request, and All-in or Fold always Hold'em", () => {
-  assert.deepEqual(CORE_GAMES.map((g) => g.key), ['NLH', 'PLO', 'PLO-5', 'Short Deck']);
+  assert.deepEqual(CORE_GAMES.map((g) => g.key), ['NLH', 'PLO', 'PLO-5', 'PLO-6', 'Short Deck']);
+  const sixCard = withGame(form('freezeout', { table_size: 9 }), 'PLO-6');
+  assert.deepEqual([sixCard.game, sixCard.table_size], ['PLO-6', 6], 'PLO-6 switches the table to 6-max');
+  assert.deepEqual(tableSizesFor(sixCard), [6]);
+  assert.deepEqual(tableSizesFor(withGame(sixCard, 'PLO')), [6, 8, 9]);
   assert.equal(corePayload(form('freezeout', { game: 'Short Deck' }), start).format, 'Short Deck');
   assert.equal(corePayload(form('freezeout'), start).format, 'NLH');
   assert.equal(corePayload(form('pko', { game: 'PLO', bounty: 300 }), start).format, 'PLO');
   assert.equal(corePayload(form('aof', { game: 'PLO' }), start).format, 'NLH', "the server refuses an Omaha All-in or Fold");
+});
+
+test('Knockout is a third bounty kind: a fixed bounty paid whole, no multi-day', () => {
+  const ko = withOption(withOption(form('freezeout', { buyin: 1000 }), 'bounty', true), 'bountyKind', 'knockout');
+  assert.equal(ko.type, 'knockout');
+  assert.equal(optionsOf(ko).bountyKind, 'knockout');
+  const body = corePayload({ ...ko, bounty: 400, multi_day: true }, start);
+  assert.equal(body.type, 'knockout');
+  assert.equal(body.bounty, 400);
+  assert.equal('multi_day' in body, false, 'bounty events are single-day');
+  assert.equal(withOption(ko, 'bountyKind', 'pko').type, 'pko');
+});
+
+test('Time limit: Freezeout, Re-entry and PKO can add a survival cutoff that ends multi-day', () => {
+  assert.equal('time_limit_min' in corePayload(form('freezeout'), start), false, 'off by default');
+  const on = withTimeLimit(form('pko', { multi_day: true, late_reg: 20, bounty: 300 }), true);
+  assert.deepEqual([on.time_limit_min, on.survival_top_n, on.multi_day], [60, 9, false]);
+  const body = corePayload(on, start);
+  assert.deepEqual([body.time_limit_min, body.survival_top_n], [60, 9]);
+  assert.equal('multi_day' in body, false);
+  assert.equal(timeLimitProblem(on), undefined);
+  assert.match(timeLimitProblem({ ...on, late_reg: 60 }), /late registration must close before the time limit/i);
+  assert.match(timeLimitProblem({ ...on, survival_top_n: 9, max_players: 9 }), /fewer than the 9-player limit/);
+  assert.equal(withTimeLimit(on, false).time_limit_min, 0);
+  for (const type of ['knockout', 'mystery', 'rebuy_addon', 'nstack', 'satellite', 'shootout', 'aof', 'flipout']) {
+    assert.equal(timeLimitAllowed(form(type)), false, type);
+    assert.equal('time_limit_min' in corePayload({ ...form(type), time_limit_min: 30 }, start), false, `${type} never sends a time limit`);
+  }
+});
+
+test('Early Bird: a bonus-chip percent for pre-start registrants that ends multi-day', () => {
+  assert.equal('early_bird_pct' in corePayload(form('freezeout'), start), false, 'off by default');
+  const on = withEarlyBird(form('reentry', { multi_day: true, reentry_max: 2, starting_stack: 20000 }), true);
+  assert.deepEqual([on.early_bird_pct, on.multi_day], [10, false], 'GG\'s usual 10%');
+  assert.equal(earlyBirdStack(on), 22000);
+  const body = corePayload(on, start);
+  assert.equal(body.early_bird_pct, 10);
+  assert.equal('multi_day' in body, false);
+  assert.equal(withEarlyBird(on, false).early_bird_pct, 0);
+  assert.equal(earlyBirdOn(form('satellite', { early_bird_pct: 20 })), true, 'a satellite has a normal stack');
+  for (const type of ['nstack', 'shootout', 'aof', 'flipout']) {
+    assert.equal('early_bird_pct' in corePayload({ ...form(type), early_bird_pct: 10 }, start), false, `${type} never sends a bonus`);
+  }
+});
+
+test('Featured Final Table: a switch with hand-count levels that ends multi-day', () => {
+  assert.equal('featured_final_table' in corePayload(form('freezeout'), start), false, 'off by default');
+  const on = withFeaturedFinalTable(form('nstack', { multi_day: true, fft_hands_per_level: 15 }), true);
+  assert.deepEqual([on.featured_final_table, on.multi_day, fftOn(on)], [true, false, true]);
+  const body = corePayload(on, start);
+  assert.deepEqual([body.featured_final_table, body.fft_hands_per_level], [true, 15]);
+  assert.equal('multi_day' in body, false);
+  assert.equal(withFeaturedFinalTable(on, false).featured_final_table, false);
+  assert.equal(form('freezeout').fft_hands_per_level, 10, 'GG levels every 10 hands by default');
+  for (const type of ['satellite', 'shootout', 'aof', 'flipout']) {
+    assert.equal('featured_final_table' in corePayload({ ...form(type), featured_final_table: true }, start), false, `${type} never sends it`);
+  }
 });

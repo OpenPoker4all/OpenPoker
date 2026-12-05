@@ -2406,6 +2406,12 @@ export class PokerTable {
     return winners.every(Boolean) ? winners : null;
   }
 
+  /** A GG-curve knockout whose bounty is fixed: paid whole on each knockout, never added to a head. */
+  isFixedGgKnockout() {
+    return this.tournament?.payoutCurve === 'gg' && !this.progressiveBounty && !this.mystery && this.bountyVariant === 'standard'
+      && !this.tournament?.mysteryBattle && Number(this.bounty) > 0;
+  }
+
   payBounty(busted, seat) {
     const hasFundedMystery = !!(this.mystery && this.tournament?.mysteryFunded);
     if (!((this.bounty > 0 || hasFundedMystery) && (this.mystery || this.tournament?.mode === 'BOUNTY'))) return;
@@ -2419,9 +2425,11 @@ export class PokerTable {
     if (!pot && !keptWinners) {
       // No pot decides this knockout and its winners were not saved (or have left the table):
       // the pots live only in memory. The room keeps what is still owed for the champion.
-      if (this.progressiveBounty && this.tournament?.payoutCurve === 'gg' && !busted.bountyUnattributed) {
+      const fixedKnockout = this.isFixedGgKnockout();
+      if ((this.progressiveBounty || fixedKnockout) && this.tournament?.payoutCurve === 'gg' && !busted.bountyUnattributed) {
         busted.bountyUnattributed = true;
-        this.hooks.onUnattributedBounty?.(this, { bustedId: busted.id, head: integerBounty(busted.bounty, this.bounty) });
+        const head = fixedKnockout ? this.bounty : integerBounty(busted.bounty, this.bounty);
+        this.hooks.onUnattributedBounty?.(this, { bustedId: busted.id, head });
       }
       return;
     }

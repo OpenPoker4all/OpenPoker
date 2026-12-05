@@ -12,7 +12,7 @@ before(async () => {
   dataDir = on.dataDir;
   for (let i = 0; i < 50; i += 1) {
     const rows = (await on.get('/api/tournaments')).data.tournaments.filter((t) => t.id.startsWith('showcase-'));
-    if (rows.length >= 9) break;
+    if (rows.length >= 2) break;
     await sleep(100);
   }
   await on.stop();

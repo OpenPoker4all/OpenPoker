@@ -117,6 +117,11 @@ function ledger(srv, id) {
   };
 }
 
+// Time an add-on break must still have left when it is chosen, and how long (x500 ms) to keep
+// trying to buy: long enough to wait for the next minute's break and buy inside it.
+const BREAK_MARGIN_MS = 40_000;
+const ADDON_POLLS = 200;
+
 async function runType(tag, body, { reload } = {}) {
   const { srv, organizer, players } = await world(tag);
   const sockets = [];
@@ -125,8 +130,10 @@ async function runType(tag, body, { reload } = {}) {
     const id = await host(srv, organizer, { ...BASE, ...body, name: `${tag} acceptance` });
     const invite = await registerAll(srv, organizer, id, players);
     if (reload === 'addon') {
-      // Open a one-minute break as play starts, where rebuys (level 1) and the add-on are sold.
-      update(srv, 'UPDATE tournaments SET break_sync_min=?, break_len_min=1 WHERE id=?', new Date(Date.now() + 2000).getUTCMinutes(), id);
+      // Open a one-minute break as play starts, where rebuys (level 1) and the add-on are sold. The
+      // break runs for the whole UTC minute it is synced to, so pick a minute with at least
+      // BREAK_MARGIN_MS of it left: late in a minute, use the next one.
+      update(srv, 'UPDATE tournaments SET break_sync_min=?, break_len_min=1 WHERE id=?', new Date(Date.now() + BREAK_MARGIN_MS).getUTCMinutes(), id);
     }
     await startNow(srv, id);
     const bought = { rebuy: 0, addon: 0, reentry: 0 };
@@ -136,7 +143,7 @@ async function runType(tag, body, { reload } = {}) {
     for (const [i, p] of players.entries()) await autoplay(srv, id, p, sockets, { passive: holdBack(i), finishes });
     if (reload === 'addon') {
       const normal = players[0];
-      for (let i = 0; i < 60 && !(bought.rebuy && bought.addon); i++) {
+      for (let i = 0; i < ADDON_POLLS && !(bought.rebuy && bought.addon); i++) {
         if (!bought.rebuy && (await srv.post(`/api/tournaments/${id}/rebuy`, { token: normal.token })).status === 200) bought.rebuy++;
         if (!bought.addon && (await srv.post(`/api/tournaments/${id}/addon`, { token: normal.token })).status === 200) bought.addon++;
         await wait(500);

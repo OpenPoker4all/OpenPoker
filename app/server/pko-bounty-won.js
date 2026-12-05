@@ -15,6 +15,16 @@ export function bountyWonInRun(db, { tournamentId, userId, runKey }) {
   return Number(row?.won) || 0;
 }
 
+/** The ledger reference of one fixed-bounty knockout: one per bust, so a re-entry busted later is separate. */
+export function fixedKnockoutReference({ tournamentId, tableId, handNo, bustedId, runKey = '' }) {
+  return `bounty:${tournamentId}:${tableId}:${handNo}:${bustedId}${runKey}`;
+}
+
+/** A GG-curve knockout with a fixed bounty: paid whole on each knockout, never added to anyone's head. */
+export function isFixedGgKnockout(t) {
+  return !!t && t.payout_curve === 'gg' && t.mode === 'BOUNTY' && !t.bounty_variant && Number(t.bounty) > 0;
+}
+
 /**
  * Whether a finish message also reports the player's bounty winnings (`bountyWon`), as GG's
  * finish screen does: GG-curve PKO and Mystery events, and Mystery Battle's final-table envelopes.
@@ -22,5 +32,6 @@ export function bountyWonInRun(db, { tournamentId, userId, runKey }) {
 export function reportsFinishBounty(t, tableTournament) {
   if (!t) return false;
   if (t.ruleset === 'play_mystery_battle') return true;
+  if (isFixedGgKnockout(t)) return true;
   return t.payout_curve === 'gg' && (!!tableTournament?.progressiveBounty || t.mode === 'MYSTERY');
 }

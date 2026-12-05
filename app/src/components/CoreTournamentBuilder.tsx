@@ -2,7 +2,7 @@ import { useState } from 'react';
 import {
   CORE_SPEEDS, optionsOf, satelliteTargets, withOption, withSpeed,
   type CoreForm, type CoreType, type Day1CarryMode, type Reloads,
-  CORE_GAMES, bountySplit, multiDayProblem, satelliteMinimumEntries, satelliteFundingProblem, reentryProblem, withBuyin, N_STACK_CHOICES,
+  CORE_GAMES, withGame, tableSizesFor, bountySplit, multiDayProblem, timeLimitAllowed, timeLimitProblem, withTimeLimit, earlyBirdOn, earlyBirdStack, withEarlyBird, EARLY_BIRD_RANGE, fftOn, withFeaturedFinalTable, FFT_HANDS_RANGE, TIME_LIMIT_RANGE, SURVIVOR_RANGE, satelliteMinimumEntries, satelliteFundingProblem, reentryProblem, withBuyin, N_STACK_CHOICES,
 } from '../lib/coreTournament';
 import { Card, NumberBox, Segmented, Slider, Stepper, Toggle } from './core-builder-controls';
 import './core-tournament-builder.css';
@@ -12,9 +12,13 @@ type HostedEvent = { id: string; name: string; mode: string; status: string; pla
 
 const chips = (n: number) => n.toLocaleString('en-GB');
 const minutes = (n: number) => (n === 0 ? 'Off' : `${n} min`);
-const TABLE_SIZES = [6, 8, 9] as const;
-const MODES = [{ key: 'regular', label: 'Regular' }, { key: 'satellite', label: 'Satellite' }, { key: 'shootout', label: 'Shootout' }, { key: 'aof', label: 'All-in or Fold' }] as const;
-const BOUNTY_KINDS = [{ key: 'pko', label: 'Progressive' }, { key: 'mystery', label: 'Mystery' }] as const;
+const MODES = [{ key: 'regular', label: 'Regular' }, { key: 'satellite', label: 'Satellite' }, { key: 'shootout', label: 'Shootout' }, { key: 'aof', label: 'All-in or Fold' }, { key: 'flipout', label: 'Flipout' }] as const;
+const BOUNTY_KINDS = [{ key: 'pko', label: 'Progressive' }, { key: 'knockout', label: 'Knockout' }, { key: 'mystery', label: 'Mystery' }] as const;
+const BOUNTY_HINTS = {
+  pko: 'Half of each bounty won is paid at once; half is added to your own bounty.',
+  knockout: 'Each bounty is a fixed prize, paid whole to whoever knocks that player out. The winner keeps their own.',
+  mystery: 'Bounty shares fund hidden prizes, drawn when you knock someone out in the money.',
+} as const;
 const CARRY_MODES: ReadonlyArray<{ key: Day1CarryMode; label: string }> = [
   { key: 'best', label: 'Best stack' }, { key: 'combine', label: 'Combine' },
 ];
@@ -37,7 +41,7 @@ export function CoreTournamentBuilder({ form, onChange, support, events, playMon
   const set = <K extends keyof CoreForm>(key: K, value: CoreForm[K]) => onChange({ ...form, [key]: value });
   const opts = optionsOf(form);
   // The GG phased Day 1 -> Final engine runs freezeout, re-entry and rebuy events only.
-  const singleDay = opts.bounty || opts.nstack || opts.mode !== 'regular';
+  const singleDay = opts.bounty || opts.nstack || opts.mode !== 'regular' || (timeLimitAllowed(form) && form.time_limit_min > 0) || earlyBirdOn(form) || fftOn(form);
   const startMs = Date.parse(form.start_at);
   const targets = satelliteTargets(events, Number.isFinite(startMs) ? startMs : Date.now());
   const target = targets.find((e) => e.id === form.target_tournament_id);
@@ -55,10 +59,10 @@ export function CoreTournamentBuilder({ form, onChange, support, events, playMon
       </label>
 
       <Card title="Game">
-        {opts.mode === 'aof'
-          ? <p className="ctb-hint">All-in or Fold is played as Hold'em.</p>
+        {opts.mode === 'aof' || opts.mode === 'flipout'
+          ? <p className="ctb-hint">{opts.mode === 'aof' ? 'All-in or Fold' : 'Flipout'} is played as Hold'em.</p>
           : <>
-            <Segmented label="Game" value={form.game} options={CORE_GAMES} onChange={(v) => set('game', v)} />
+            <Segmented label="Game" value={form.game} options={CORE_GAMES} onChange={(v) => onChange(withGame(form, v))} />
             <p className="ctb-hint">{CORE_GAMES.find((g) => g.key === form.game)?.blurb}</p>
           </>}
       </Card>
@@ -89,7 +93,7 @@ export function CoreTournamentBuilder({ form, onChange, support, events, playMon
         {split && <p className="ctb-hint" role={split.problem ? 'alert' : undefined}>{split.problem ?? `${chips(split.prize)} prize pool + ${chips(split.bounty)} bounty + ${chips(split.fee)} fee`}</p>}
       </Card>
 
-      <Card title="Table Size" aside={<Stepper label="Seats" value={form.table_size} values={TABLE_SIZES} format={(v) => `${v} Max`} onChange={(v) => set('table_size', v)} />} />
+      <Card title="Table Size" aside={<Stepper label="Seats" value={form.table_size} values={tableSizesFor(form)} format={(v) => `${v} Max`} onChange={(v) => set('table_size', v)} />} />
 
       <Card title="Max Players">
         <Slider label="Maximum players" value={form.max_players} min={2} max={1000} step={1} format={chips} onChange={(v) => set('max_players', v)} />
@@ -104,10 +108,14 @@ export function CoreTournamentBuilder({ form, onChange, support, events, playMon
             <Slider label="Starting chips" value={form.starting_stack} min={1000} max={100000} step={1000} format={chips} onChange={(v) => set('starting_stack', v)} />
           </Card>
 
-          <Card title="Blind Structure">
+          {opts.mode === 'flipout'
+            ? <Card title="Blind Structure">
+              <p className="ctb-hint">Everyone is all-in before the flop every hand, so the blinds never change the odds. A Flipout is usually over in minutes.</p>
+            </Card>
+            : <Card title="Blind Structure">
             <Segmented label="Blind structure" value={form.speed} options={CORE_SPEEDS} onChange={(v) => onChange(withSpeed(form, v))} />
             <Slider label="Blind level length" caption="Blind Level Up" value={form.blind_speed} min={1} max={30} step={1} format={(v) => `${v} min`} onChange={(v) => set('blind_speed', v)} />
-          </Card>
+          </Card>}
         </>}
 
       <Card title="Start Time">
@@ -115,8 +123,8 @@ export function CoreTournamentBuilder({ form, onChange, support, events, playMon
       </Card>
 
       <Card title="Late Registration">
-        {opts.mode === 'shootout' || opts.mode === 'aof'
-          ? <p className="ctb-hint">{opts.mode === 'aof' ? 'None: the field is set when it starts.' : 'None: a shootout\'s tables are set when it starts.'}</p>
+        {opts.mode === 'shootout' || opts.mode === 'aof' || opts.mode === 'flipout'
+          ? <p className="ctb-hint">{opts.mode !== 'shootout' ? 'None: the field is set when it starts.' : 'None: a shootout\'s tables are set when it starts.'}</p>
           : <>
             <Slider label="Late registration" value={form.late_reg} min={0} max={300} step={5} format={minutes} onChange={(v) => set('late_reg', v)} />
             <p className="ctb-hint">Closes early once the field reaches the money.</p>
@@ -133,9 +141,7 @@ export function CoreTournamentBuilder({ form, onChange, support, events, playMon
             {opts.bounty && <>
               <Segmented label="Bounty kind" value={opts.bountyKind} options={BOUNTY_KINDS} onChange={(v) => onChange(withOption(form, 'bountyKind', v))} />
               <NumberBox label="Bounty share of the prize" value={form.bounty} min={1} onChange={(v) => set('bounty', Math.min(v, Math.max(1, form.buyin - 1)))} />
-              <p className="ctb-hint">{opts.bountyKind === 'pko'
-                ? 'Half of each bounty won is paid at once; half is added to your own bounty.'
-                : 'Bounty shares fund hidden prizes, drawn when you knock someone out in the money.'}</p>
+              <p className="ctb-hint">{BOUNTY_HINTS[opts.bountyKind]}</p>
             </>}
           </Card>
 
@@ -170,6 +176,15 @@ export function CoreTournamentBuilder({ form, onChange, support, events, playMon
             </>}
           </Card>
 
+          {(form.type === 'freezeout' || form.type === 'reentry' || form.type === 'pko') && <Card title="Time Limit" aside={<Toggle label="Time limit" on={timeLimitAllowed(form) && form.time_limit_min > 0} disabled={form.multi_day} onChange={(v) => onChange(withTimeLimit(form, v))} />}>
+            {form.multi_day && <p className="ctb-hint">A multi-day event cannot have a time limit.</p>}
+            {timeLimitAllowed(form) && form.time_limit_min > 0 && <>
+              <Slider label="Time limit" value={form.time_limit_min} min={TIME_LIMIT_RANGE.min} max={TIME_LIMIT_RANGE.max} step={5} format={minutes} onChange={(v) => set('time_limit_min', v)} />
+              <Slider label="Survivors" value={form.survival_top_n} min={SURVIVOR_RANGE.min} max={SURVIVOR_RANGE.max} step={1} format={(v) => `Top ${v}`} onChange={(v) => set('survival_top_n', v)} />
+              <p className="ctb-hint" role={timeLimitProblem(form) ? 'alert' : undefined}>{timeLimitProblem(form) ?? `When ${form.time_limit_min} minutes are up, only the ${form.survival_top_n} biggest stacks play on. Everyone else is out at once, ranked by stack${opts.bounty ? ', and their bounties go into the prize pool' : ''}.`}</p>
+            </>}
+          </Card>}
+
           <Card title="Multi-Day (Day 1 → Final)" aside={<Toggle label="Multi-day event" on={form.multi_day && !singleDay} disabled={singleDay} onChange={(v) => set('multi_day', v)} />}>
             {opts.bounty && <p className="ctb-hint">Multi-day phased events are available for standard, re-entry, and rebuy formats (not bounty events yet).</p>}
             {form.multi_day && !singleDay && <>
@@ -187,7 +202,23 @@ export function CoreTournamentBuilder({ form, onChange, support, events, playMon
           </Card>
         </>}
 
-        {opts.mode !== 'aof' && <Card title="Break Time (5 min every hour)" aside={<Toggle label="Break time" on onChange={() => undefined} disabled />}>
+        {(opts.mode === 'regular' || opts.mode === 'satellite') && !opts.nstack && <Card title="Early Bird" aside={<Toggle label="Early Bird bonus" on={earlyBirdOn(form)} disabled={form.multi_day} onChange={(v) => onChange(withEarlyBird(form, v))} />}>
+          {form.multi_day && <p className="ctb-hint">A multi-day event cannot have an Early Bird bonus.</p>}
+          {earlyBirdOn(form) && <>
+            <Slider label="Early Bird bonus" value={form.early_bird_pct} min={EARLY_BIRD_RANGE.min} max={EARLY_BIRD_RANGE.max} step={5} format={(v) => `+${v}%`} onChange={(v) => set('early_bird_pct', v)} />
+            <p className="ctb-hint">{`Everyone registered before the start begins with ${chips(earlyBirdStack(form))} chips instead of ${chips(form.starting_stack)}. Late registrations and re-entries get the normal stack.`}</p>
+          </>}
+        </Card>}
+
+        {opts.mode === 'regular' && <Card title="Featured Final Table" aside={<Toggle label="Featured Final Table" on={fftOn(form)} disabled={form.multi_day} onChange={(v) => onChange(withFeaturedFinalTable(form, v))} />}>
+          {form.multi_day && <p className="ctb-hint">A multi-day event cannot have a Featured Final Table yet.</p>}
+          {fftOn(form) && <>
+            <Slider label="Final table level" caption="Blinds up every" value={form.fft_hands_per_level} min={FFT_HANDS_RANGE.min} max={FFT_HANDS_RANGE.max} step={1} format={(v) => `${v} hands`} onChange={(v) => set('fft_hands_per_level', v)} />
+            <p className="ctb-hint">{`At the final table, blinds roll back to a 40-100 big blind average, then go up every ${form.fft_hands_per_level} hands. Finalists pick their seats in stack order and play on a chess clock.`}</p>
+          </>}
+        </Card>}
+
+        {opts.mode !== 'aof' && opts.mode !== 'flipout' && <Card title="Break Time (5 min every hour)" aside={<Toggle label="Break time" on onChange={() => undefined} disabled />}>
           <p className="ctb-hint">All tables break together at :55. Hand-for-hand on the bubble and a top-heavy payout ladder are always on.</p>
         </Card>}
       </div>}

@@ -22,15 +22,31 @@ test('organizerPhaseSettings validates pair and flight inputs and satelliteTarge
     () => organizerPhaseSettings({ type: 'satellite', multi_day: true, final_start_at: finalIso }, { organizerId: 1, startMs }),
     /satellites cannot/i,
   );
-  for (const type of ['nstack', 'shootout', 'aof']) {
+  for (const type of ['nstack', 'shootout', 'aof', 'flipout']) {
     assert.throws(
       () => organizerPhaseSettings({ type, multi_day: true, final_start_at: finalIso }, { organizerId: 1, startMs }),
-      /do not support N-Stack, Shootout or All-in or Fold/,
+      /do not support N-Stack, Shootout, All-in or Fold or Flipout/,
     );
   }
   assert.throws(
     () => organizerPhaseSettings({ type: 'shootout', multi_day: true, final_start_at: finalIso }, { organizerId: 1, startMs }),
     /shootout/i,
+  );
+  assert.throws(
+    () => organizerPhaseSettings({ type: 'freezeout', multi_day: true, time_limit_min: 30, final_start_at: finalIso }, { organizerId: 1, startMs }),
+    /do not support a time limit/,
+  );
+  assert.throws(
+    () => organizerPhaseSettings({ type: 'freezeout', multi_day: true, early_bird_pct: 10, final_start_at: finalIso }, { organizerId: 1, startMs }),
+    /do not support an Early Bird bonus/,
+  );
+  assert.throws(
+    () => organizerPhaseSettings({ type: 'freezeout', multi_day: true, featured_final_table: true, final_start_at: finalIso }, { organizerId: 1, startMs }),
+    /do not support a Featured Final Table/,
+  );
+  assert.throws(
+    () => organizerPhaseSettings({ type: 'knockout', multi_day: true, final_start_at: finalIso }, { organizerId: 1, startMs }),
+    /knockout/i,
   );
   assert.throws(
     () => organizerPhaseSettings({ type: 'pko', multi_day: true, final_start_at: finalIso }, { organizerId: 1, startMs }),

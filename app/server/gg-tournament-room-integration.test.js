@@ -1524,6 +1524,40 @@ test('a knockout whose pots were lost in a restart reports its bounty once inste
   assert.deepEqual(reported, [{ bustedId: 2, head: 750 }]);
 });
 
+test('a fixed-bounty knockout whose pots were lost in a restart reports its fixed bounty once', () => {
+  const reported = [];
+  const t = new PokerTable({
+    id: 'ko-restored', name: 'Knockout', game: 'holdem', sb: 50, bb: 100, ante: 0, seats: 6,
+    min_buyin: 10_000, max_buyin: 10_000,
+    tournament: { payoutCurve: 'gg', mode: 'BOUNTY', bounty: 400, startingStack: 10_000, level: 1, baseSb: 50, baseBb: 100 },
+  });
+  t.hooks = { onUnattributedBounty: (_table, info) => reported.push(info) };
+  t.holdStart = true;
+  t.sit({ id: 1, nick: 'Winner' }, 0, 20_000);
+  t.sit({ id: 2, nick: 'Busted' }, 1, 0);
+  t.bountyPots = [];
+  const busted = t.seatOf(2).player;
+  t.payBounty(busted, 1);
+  t.payBounty(busted, 1);
+  assert.deepEqual(reported, [{ bustedId: 2, head: 400 }], 'the fixed bounty, never a grown head');
+});
+
+test('a legacy fixed-bounty table without the GG curve does not report lost knockouts', () => {
+  const reported = [];
+  const t = new PokerTable({
+    id: 'legacy-ko', name: 'Legacy', game: 'holdem', sb: 50, bb: 100, ante: 0, seats: 6,
+    min_buyin: 10_000, max_buyin: 10_000,
+    tournament: { mode: 'BOUNTY', bounty: 400, startingStack: 10_000, level: 1, baseSb: 50, baseBb: 100 },
+  });
+  t.hooks = { onUnattributedBounty: (_table, info) => reported.push(info) };
+  t.holdStart = true;
+  t.sit({ id: 1, nick: 'Winner' }, 0, 20_000);
+  t.sit({ id: 2, nick: 'Busted' }, 1, 0);
+  t.bountyPots = [];
+  t.payBounty(t.seatOf(2).player, 1);
+  assert.deepEqual(reported, []);
+});
+
 const pkoTable = (id, tournament = {}) => new PokerTable({
   id, name: 'PKO', game: 'holdem', sb: 50, bb: 100, ante: 0, seats: 6, min_buyin: 10_000, max_buyin: 10_000,
   tournament: { payoutCurve: 'gg', mode: 'BOUNTY', progressiveBounty: true, bounty: 500, startingStack: 10_000, level: 1, baseSb: 50, baseBb: 100, ...tournament },
