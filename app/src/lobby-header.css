@@ -1,0 +1,81 @@
+/* Clock halo. The ring turns its gradient angle, not its box: a rotated square box reaches
+   past its corners and made the tournament window scroll sideways by a few pixels. */
+@property --tl-halo-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+/* Tournament window header: the title, status and action buttons sit together on one glass card,
+   the buttons are glossy and glow in their colour, and the clock is a lit glass disc with a slowly
+   turning halo. Loaded after tournament-lobby.css and lobby-panels.css. */
+.tl-title {
+  position: relative; padding: 12px 14px 14px 16px; border-radius: 16px; overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--tl-accent) 35%, rgba(255, 255, 255, .08));
+  background: linear-gradient(160deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .015) 55%), rgba(12, 10, 14, .55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .09), 0 10px 26px rgba(0, 0, 0, .4);
+}
+.tl-title::before {
+  content: ''; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 0 3px 3px 0;
+  background: linear-gradient(180deg, var(--tl-accent2), var(--tl-accent)); box-shadow: 0 0 12px var(--tl-glow);
+}
+.tl-status {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 8px; border-radius: 999px;
+  background: linear-gradient(180deg, var(--tl-accent2), var(--tl-accent)); box-shadow: 0 0 14px -2px var(--tl-glow), inset 0 1px 0 rgba(255, 255, 255, .3);
+}
+.tl-status::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px #fff; animation: tlDot 1.6s ease-in-out infinite; }
+@keyframes tlDot { 50% { opacity: .35; } }
+.tl-title h2 {
+  margin: 8px 0 4px; font-weight: 800; letter-spacing: -.01em;
+  background: linear-gradient(180deg, #fff, #efe4cc); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.tl-title p {
+  display: inline-flex; margin: 0 0 12px; padding: 3px 10px; border-radius: 999px; font-size: 12px;
+  background: rgba(0, 0, 0, .35); border: 1px solid rgba(255, 255, 255, .08); color: #d5d0c6;
+}
+
+/* Action buttons: rounded, glossy, glowing in their own colour. */
+.tl-btn {
+  border-radius: 12px; letter-spacing: .01em; text-shadow: 0 1px 2px rgba(0, 0, 0, .4);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), 0 6px 16px -6px rgba(0, 0, 0, .6);
+  transition: transform .15s, filter .2s, box-shadow .2s;
+}
+.tl-btn.reg { background: linear-gradient(180deg, #ff4d5e, #b3122a); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 6px 18px -4px rgba(255, 60, 80, .65); }
+.tl-btn.go { background: linear-gradient(180deg, #4cd067, #1f7a33); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 6px 18px -4px rgba(60, 210, 100, .6); }
+.tl-btn.ghost { background: linear-gradient(180deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .06)); border: 1px solid rgba(255, 255, 255, .16); }
+.tl-btn:not(:disabled):active { transform: translateY(1px) scale(.98); }
+.tl-btn:disabled { background: rgba(255, 255, 255, .05); border: 1px dashed rgba(255, 255, 255, .16); color: #8d897f; box-shadow: none; text-shadow: none; }
+
+/* Clock: a glass disc inside a lit ring, with a slowly turning halo. The late-registration clock keeps its own hour rings. */
+.tl-ring:not(.tl-ring--late) {
+  border: 4px solid transparent;
+  background:
+    radial-gradient(circle at 50% 30%, #2a2a31, #0e0e11 72%) padding-box,
+    conic-gradient(from 200deg, var(--tl-accent2), var(--tl-accent), #2a1a1d, var(--tl-accent), var(--tl-accent2)) border-box;
+  box-shadow: 0 0 26px var(--tl-glow), inset 0 2px 10px rgba(255, 255, 255, .06), inset 0 -10px 20px rgba(0, 0, 0, .5);
+}
+.tl-ring::after {
+  content: ''; position: absolute; inset: -9px; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(from var(--tl-halo-a), transparent 0 70%, color-mix(in srgb, var(--tl-accent2) 80%, #fff 20%) 85%, transparent 100%);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  filter: drop-shadow(0 0 4px var(--tl-accent2)); animation: tlHalo 3.2s linear infinite;
+}
+@keyframes tlHalo { to { --tl-halo-a: 360deg; } }
+.tl-ring small { text-transform: uppercase; letter-spacing: .08em; font-size: 10px; font-weight: 700; }
+.tl-ring b { text-shadow: 0 0 14px var(--tl-glow); }
+
+.tl-x { background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .14); backdrop-filter: blur(6px); transition: background .2s; }
+.tl-x:hover { background: rgba(255, 255, 255, .16); }
+
+/* Phone: the title card spans the row beside the clock, and the buttons fill its width. */
+@media (max-width: 760px) {
+  .tl-title { padding: 10px 12px 12px 14px; }
+  .tl-title p { max-width: 100%; }
+  .tl-ring:not(.tl-ring--late) { width: 116px; height: 116px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tl-status::before, .tl-ring::after { animation: none; }
+  .tl-btn { transition: none; }
+}
+
+/* Long figures ("10,000 tournament chips") wrap between words, and hyphenate only when a word cannot fit. */
+.tl-stats dd { overflow-wrap: break-word; hyphens: auto; }
+@media (max-width: 760px) {
+  .tl-title p { font-size: 11px; padding: 3px 8px; }
+}

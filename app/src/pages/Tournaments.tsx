@@ -47,6 +47,18 @@ export function Tournaments() {
   const flipOpen = useRef<string|null>(null);
   const flipTimer = useRef<number | null>(null);
   const ticketKeys = useRef(new Map<string, string>());
+  // An entry, booking or stack-choice dialog belongs to the tournament it was opened from. When another
+  // tournament is opened (or the lobby closes) it must not stay on top: its Register button would
+  // enter the player in the event they left.
+  const shownId: string | null = detail?.id ?? null;
+  const lastShownId = useRef(shownId);
+  useEffect(() => {
+    if (lastShownId.current === shownId) return;
+    lastShownId.current = shownId;
+    setEntryEvent((open: any) => (open && open.id !== shownId ? null : open));
+    setStackEvent((open: any) => (open && open.id !== shownId ? null : open));
+    setBookingEvent((open: any) => (open && open.id !== shownId ? null : open));
+  }, [shownId]);
 
   const load = async () => {
     try {

@@ -97,7 +97,7 @@ function EventRow({ t, now, onOpen }: { t: any; now: number; onOpen: (card: HTML
       </span>
       <span className={'me-title' + (tone ? ' banner banner-' + tone : '')}>{playName(t.name)}</span>
       <span className="me-info">
-        <span className="me-meta">Starts: {startLabel(t.start_at)}</span>
+        <span className="me-meta me-when"><span className="sr-only">Starts: </span>{startLabel(t.start_at)}</span>
         <span className="me-meta">Buy-in: {t.buyin === 0 ? 'Freeroll' : (t.chip_economy ? cashChips(t.buyin + t.fee) : wholeMoney(t,t.buyin + t.fee))}</span>
         <span className="me-entrants"><NavGlyph name="people" size={16} />{(t.flipEntries?.players ?? t.entrants ?? 0).toLocaleString()}</span>
         {tournamentFormatBadges(t, 2).length > 0 && (

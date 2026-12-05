@@ -2046,8 +2046,22 @@ export class PokerTable {
     };
   }
 
+  /**
+   * Store this hand's history. A refused write (the hook returns false, e.g. a busy database)
+   * is retried on a later tick with the very record built here: between the two, a tournament
+   * may balance or break tables and move this hand's players away, so the retry must never
+   * re-read the seats.
+   */
   saveHand(summary) {
-    if (this.pendingHandSave) summary = this.pendingHandSave;
+    if (!this.hooks.onHandSave) return true;
+    const record = this.pendingHandSave || this.handRecord(summary);
+    if (this.hooks.onHandSave({ ...record }) === false) { this.pendingHandSave = record; return false; }
+    this.pendingHandSave = null;
+    return true;
+  }
+
+  /** The hand-history record of the hand that just ended, as the seats hold it now. */
+  handRecord(summary) {
     const players = this.seats.filter((s) => s.player).map((s) => ({
       id: s.player.id, nick: s.player.nick, stack: s.player.stack,
       cards: s.player.cards.map(cardStr), folded: s.player.folded, inHand: s.player.inHand,
@@ -2064,23 +2078,18 @@ export class PokerTable {
       });
     }
     const hero = this.humans()[0];
-    if (this.hooks.onHandSave) {
-      const saved = this.hooks.onHandSave({
-        tournamentId: this.cfg.tournamentId ?? null,
-        handId: this.handId, handNo: this.handNo, tableId: this.cfg.id, tableName: this.cfg.name, game: this.cfg.game,
-        players, board: this.board.map(cardStr), pot: summary.pot, result: summary,
-        heroCards: hero ? hero.cards.map(cardStr).join(' ') : '',
-        actions: this.log || [],
-        meta: { button: this.button, tableSeats: this.cfg.seats, ...(this.tournament?.goAwards ? {goAwards:[...this.tournament.goAwards]} : {}), blinds: this.handBlinds || null,
-          ...(this.handBlinds?.ante > 0 ? {anteMode: this.tournament?.anteMode || 'per-player', ...(this.bbAnte ? {bbAnte: {...this.bbAnte}} : {}), ...(this.deadAnte ? {deadAnte: {...this.deadAnte}} : {})} : {}),
-          ...(this.spinProduct ? { spin: { productKey: this.spinProduct.key, entryRaw: this.spinProduct.entryRaw,
-            startingChips: this.spinStartingChips, multiplier: this.spinMultiplier,
-            prizePool: this.spinPrize, prizes: this.spinPayouts } } : {}) },
-      });
-      if (saved === false) { this.pendingHandSave = summary; return false; }
-      this.pendingHandSave = null;
-    }
-    return true;
+    return {
+      tournamentId: this.cfg.tournamentId ?? null,
+      handId: this.handId, handNo: this.handNo, tableId: this.cfg.id, tableName: this.cfg.name, game: this.cfg.game,
+      players, board: this.board.map(cardStr), pot: summary.pot, result: summary,
+      heroCards: hero ? hero.cards.map(cardStr).join(' ') : '',
+      actions: [...(this.log || [])],
+      meta: { button: this.button, tableSeats: this.cfg.seats, ...(this.tournament?.goAwards ? {goAwards:[...this.tournament.goAwards]} : {}), blinds: this.handBlinds || null,
+        ...(this.handBlinds?.ante > 0 ? {anteMode: this.tournament?.anteMode || 'per-player', ...(this.bbAnte ? {bbAnte: {...this.bbAnte}} : {}), ...(this.deadAnte ? {deadAnte: {...this.deadAnte}} : {})} : {}),
+        ...(this.spinProduct ? { spin: { productKey: this.spinProduct.key, entryRaw: this.spinProduct.entryRaw,
+          startingChips: this.spinStartingChips, multiplier: this.spinMultiplier,
+          prizePool: this.spinPrize, prizes: this.spinPayouts } } : {}) },
+    };
   }
 
   /* ------------------------------ tick / bots ------------------------------ */

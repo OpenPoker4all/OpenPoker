@@ -1,0 +1,80 @@
+/* Desktop tournament list as glass rows: each event is a rounded card lit on its left edge by its
+   phase (registering green, late registration red, running gold, finished grey), the start time sits
+   in a small clock box, buy-in and players in plates, and the prize in gold. Same colours as the
+   phone list. Loaded last so it sits above tournaments-ref.css and premium.css. */
+.tref-row { --row-accent: #35c46a; --row-soft: rgba(53, 196, 106, .14); }
+.tref-row.phase-late { --row-accent: #ff4d5e; --row-soft: rgba(255, 77, 94, .16); }
+.tref-row.phase-running { --row-accent: #f2c45c; --row-soft: rgba(242, 196, 92, .14); }
+.tref-row.phase-completed { --row-accent: #8d8a84; --row-soft: rgba(141, 138, 132, .08); }
+
+.tref-head {
+  margin: 8px 8px 0; height: 32px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .07);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .015)), #121215;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05); text-transform: uppercase; letter-spacing: .05em; font-size: 10.5px;
+}
+.tref-search { border-radius: 8px; border-color: rgba(255, 255, 255, .1); background: rgba(0, 0, 0, .35); text-transform: none; letter-spacing: 0; }
+
+.tref-rows { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px 10px; }
+.tref-row, .tref-row:nth-child(even) {
+  position: relative; min-height: 46px; border-radius: 10px; overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--row-accent) 20%, rgba(255, 255, 255, .05));
+  background:
+    radial-gradient(60% 140% at 0% 50%, var(--row-soft), transparent 70%),
+    linear-gradient(180deg, rgba(255, 255, 255, .045), rgba(255, 255, 255, .01)),
+    #131417;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .05);
+  transition: transform .15s ease, border-color .2s ease, box-shadow .2s ease;
+}
+.tref-row::before {
+  content: ''; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; border-radius: 0 3px 3px 0;
+  background: var(--row-accent); box-shadow: 0 0 10px var(--row-accent);
+}
+.tref-row:hover {
+  transform: translateY(-1px); border-color: color-mix(in srgb, var(--row-accent) 50%, transparent);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .4), 0 0 18px -8px var(--row-accent), inset 0 1px 0 rgba(255, 255, 255, .07);
+}
+.tref-row.on {
+  border-color: #e7c273;
+  background: radial-gradient(60% 140% at 0% 50%, rgba(231, 194, 115, .18), transparent 70%), linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .015)), #1a1a1d;
+  box-shadow: 0 0 0 1px rgba(231, 194, 115, .35), 0 0 22px -6px rgba(231, 194, 115, .6), inset 0 1px 0 rgba(255, 255, 255, .08);
+}
+.tref-row.phase-late::before { animation: trefLivePulse 1.8s ease-in-out infinite; }
+@keyframes trefLivePulse { 50% { opacity: .45; box-shadow: 0 0 4px var(--row-accent); } }
+
+/* Start column: a small clock box in the phase colour. */
+.tref-start {
+  margin: 5px 0 5px 12px; padding: 4px 8px; border-radius: 8px; align-self: center;
+  background: rgba(0, 0, 0, .35); border: 1px solid color-mix(in srgb, var(--row-accent) 35%, transparent);
+}
+.tref-start b, .tref-row.phase-running .tref-start b { color: var(--row-accent); text-transform: uppercase; letter-spacing: .03em; font-size: 10.5px; }
+.tref-start small { color: #cfcac0; font-variant-numeric: tabular-nums; }
+
+.tref-name b { font-size: 12.5px; font-weight: 700; color: #f1ede4; }
+.tref-name em { border-radius: 999px; background: rgba(53, 196, 106, .16); border: 1px solid rgba(53, 196, 106, .4); }
+
+/* Figures: buy-in and players on soft plates, the prize in gold. */
+.tref-buyin, .tref-players { justify-self: start; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .07); font-variant-numeric: tabular-nums; }
+.tref-prize {
+  font-weight: 800; font-size: 12.5px; font-variant-numeric: tabular-nums;
+  background: linear-gradient(100deg, #c18f2e, #f8d97c 45%, #fff3c4 55%, #f8d97c 65%, #c18f2e); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 6px rgba(242, 196, 92, .25));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tref-row { transition: none; }
+  .tref-row:hover { transform: none; }
+  .tref-row.phase-late::before { animation: none; }
+}
+
+/* Header columns line up with the row columns: the search box sits at the right end of the
+   event-name column instead of taking a sixth column that pushed every label left. */
+.tref-head { grid-template-columns: 118px minmax(0, 1fr) 86px 84px 100px; margin-right: calc(8px + var(--tref-scrollbar, 11px)); }
+.tref-head > span { grid-row: 1; }
+.tref-head > span:nth-child(2) { grid-column: 2; }
+.tref-head > span:nth-child(3) { grid-column: 3; }
+.tref-head > span:nth-child(4) { grid-column: 4; }
+.tref-head > span:nth-child(5) { grid-column: 5; }
+.tref-head .tref-search { grid-column: 2; grid-row: 1; justify-self: end; width: min(240px, 62%); margin: 0 8px 0 0; }
+@media (max-width: 1180px) {
+  .tref-head { grid-template-columns: 104px minmax(0, 1fr) 78px 70px 88px; }
+}

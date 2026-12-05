@@ -8,6 +8,7 @@ import { cashChips } from '../../lib/organizer-chips-api';
 import { formatRemaining, lateRegRings } from '../../lib/lateRegRings';
 import { useParticleReveal } from '../../lib/useParticleReveal';
 import { revealOriginRect } from '../../lib/revealOrigin';
+import { tableOpensFor } from '../../lib/tournamentSeat';
 import {
   InfoPanel, InfoTip, PlayersPanel, PrizePanel, PropBetPanel, RulesPanel, SatellitesPanel, StructurePanel, TablesPanel,
 } from './TournamentLobbyPanels';
@@ -132,10 +133,21 @@ function flipRegisterLabel(meId: number | undefined, bookable: FlipBooking, regi
   return registered ? 'Enter another flight' : 'Register · Choose flights';
 }
 
+// setTimeout overflows past ~24.8 days; a longer wait simply re-arms on the next render.
+const MAX_TIMER_MS = 2_000_000_000;
+
 function ActionButton({ t, d, meId, registered, busy, onRegister, onUnregister, onPlay, onWatch, onFlights }: Pick<Props, 'meId' | 'registered' | 'busy' | 'onRegister' | 'onUnregister' | 'onPlay' | 'onWatch' | 'onFlights'> & { t: any; d: TournamentDetail | null }) {
   const flipEvent = t.ruleset === 'play_flip_go' && !t.chip_economy;
   const flipLive = flipEvent && ['registering', 'running'].includes(t.status);
   const bookable = useFlipBookable(t, meId, registered, busy, flipLive);
+  // Re-render at the scheduled start so the table button appears without waiting for a list poll.
+  const [, setStartTick] = useState(0);
+  useEffect(() => {
+    const wait = Date.parse(t.start_at) - Date.now();
+    if (!registered || t.status !== 'registering' || !(wait > 0)) return;
+    const timer = window.setTimeout(() => setStartTick((n) => n + 1), Math.min(wait + 250, MAX_TIMER_MS));
+    return () => window.clearTimeout(timer);
+  }, [registered, t.status, t.start_at]);
   const openFlights = onFlights ?? onRegister;
   if (t.status === 'completed') return flipEvent
     ? <button type="button" className="tl-btn ghost flight-results" disabled={busy} onClick={openFlights}>Flights &amp; Go standings</button>
@@ -155,7 +167,7 @@ function ActionButton({ t, d, meId, registered, busy, onRegister, onUnregister, 
     return (
       <div className="tl-actions">
         {t.status === 'registering' && t.phase_type !== 'final' && <button type="button" className="tl-btn ghost" disabled={busy} onClick={onUnregister}>Unregister</button>}
-        <button type="button" className="tl-btn go" disabled={busy || (t.ruleset === 'play_short_deck_pko' && t.status==='registering' && (Date.now()<Date.parse(t.start_at) || t.entrants<3))} onClick={onPlay}>{t.status === 'running' ? 'Go to Table' : 'Open Table'}</button>
+        {tableOpensFor(t) && <button type="button" className="tl-btn go" disabled={busy} onClick={onPlay}>{t.status === 'running' ? 'Go to Table' : 'Open Table'}</button>}
       </div>
     );
   }
