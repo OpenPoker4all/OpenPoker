@@ -48,7 +48,9 @@ services:
       - traefik.http.routers.dangro-http.middlewares=dangro-redirect
       - traefik.http.middlewares.dangro-redirect.redirectscheme.scheme=https
       # Redirect browser navigation while keeping API clients and health probes on their original host.
-      - traefik.http.routers.openplayers-legacy.rule=(Host(`dangg.live`) || Host(`www.dangg.live`) || Host(`www.openplayers.live`)) && Method(`GET`) && HeaderRegexp(`Accept`, `text/html`) && !PathPrefix(`/api`) && !PathPrefix(`/healthz`)
+      # Desktop apps released before the rename still load dangg.live directly, because their origin
+      # guard (app/electron/origin.cjs) cancels cross-origin redirects.
+      - traefik.http.routers.openplayers-legacy.rule=(Host(`dangg.live`) || Host(`www.dangg.live`) || Host(`www.openplayers.live`)) && Method(`GET`) && HeaderRegexp(`Accept`, `text/html`) && !HeaderRegexp(`User-Agent`, `Electron`) && !PathPrefix(`/api`) && !PathPrefix(`/healthz`)
       - traefik.http.routers.openplayers-legacy.priority=200
       - traefik.http.routers.openplayers-legacy.entrypoints=websecure
       - traefik.http.routers.openplayers-legacy.tls.certresolver=letsencrypt

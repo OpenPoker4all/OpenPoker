@@ -44,6 +44,24 @@ test('satellite results attach the configured ticket to the proven winner', () =
   } finally { db.close(); }
 });
 
+test('a reused house event id shows only the latest run of award receipts', () => {
+  const db = fixture();
+  try {
+    const put = db.prepare('INSERT INTO transactions VALUES(?,?,?,?,?,?,?)');
+    db.exec("INSERT INTO users VALUES(4,'Fourth','')");
+    put.run(4, 'tourney_payout', 'PLAY', 0, 'Cup — finished 4th', 'a4', 'cup');
+    put.run(3, 'tourney_payout', 'PLAY', 0, 'Cup — finished 3rd', 'a3', 'cup');
+    put.run(1, 'tourney_payout', 'PLAY', 200, 'Cup — finished 2nd', 'a1', 'cup');
+    put.run(2, 'tourney_win', 'PLAY', 700, 'Tournament win: Cup', 'a2', 'cup');
+    put.run(3, 'tourney_payout', 'PLAY', 0, 'Cup — finished 3rd', 'b3', 'cup');
+    put.run(2, 'tourney_payout', 'PLAY', 300, 'Cup — finished 2nd', 'b2', 'cup');
+    put.run(1, 'tourney_win', 'PLAY', 500, 'Tournament win: Cup', 'b1', 'cup');
+    assert.deepEqual(completedTournamentResults(db, { id: 'cup', entrants: 3, mode: 'STANDARD' })?.map(p => [p.rank, p.id, p.payout]), [
+      [1, 1, 500], [2, 2, 300], [3, 3, 0],
+    ]);
+  } finally { db.close(); }
+});
+
 test('incomplete histories and target-stack qualifiers never invent places', () => {
   const db = fixture();
   try {

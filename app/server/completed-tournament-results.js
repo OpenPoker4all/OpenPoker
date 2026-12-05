@@ -53,12 +53,15 @@ export function completedTournamentResults(db, tournament) {
   const rows = db.prepare(`SELECT x.user_id,x.kind,x.amount,x.memo,x.session_id,u.nick
     FROM transactions x JOIN users u ON u.id=x.user_id
     WHERE x.tournament_id=? AND x.kind IN ('tourney_win','tourney_payout')
-    ORDER BY x.rowid`).all(tournament.id);
+    ORDER BY x.rowid DESC`).all(tournament.id);
+  // Recurring and reopened events reuse their id, so older runs' receipts stay in the
+  // ledger. Read newest first and stop once the current run has every place.
   const places = new Map();
   for (const row of rows) {
     const rank = finishPlace(row);
     if (!Number.isSafeInteger(rank) || rank < 1 || rank > field || places.has(rank)) return null;
     places.set(rank, row);
+    if (places.size === field) break;
   }
   if (places.size !== field) return null;
   return Array.from({ length: field }, (_, index) => {
