@@ -2,7 +2,7 @@ import { useState } from 'react';
 import {
   CORE_SPEEDS, optionsOf, satelliteTargets, withOption, withSpeed,
   type CoreForm, type CoreType, type Day1CarryMode, type Reloads,
-  bountySplit, multiDayProblem, satelliteMinimumEntries, satelliteFundingProblem, reentryProblem, withBuyin, N_STACK_CHOICES,
+  CORE_GAMES, bountySplit, multiDayProblem, satelliteMinimumEntries, satelliteFundingProblem, reentryProblem, withBuyin, N_STACK_CHOICES,
 } from '../lib/coreTournament';
 import { Card, NumberBox, Segmented, Slider, Stepper, Toggle } from './core-builder-controls';
 import './core-tournament-builder.css';
@@ -53,6 +53,15 @@ export function CoreTournamentBuilder({ form, onChange, support, events, playMon
         <span className="sr-only">Tournament name</span>
         <input value={form.name} maxLength={60} placeholder="Tournament name" onChange={(e) => set('name', e.target.value)} />
       </label>
+
+      <Card title="Game">
+        {opts.mode === 'aof'
+          ? <p className="ctb-hint">All-in or Fold is played as Hold'em.</p>
+          : <>
+            <Segmented label="Game" value={form.game} options={CORE_GAMES} onChange={(v) => set('game', v)} />
+            <p className="ctb-hint">{CORE_GAMES.find((g) => g.key === form.game)?.blurb}</p>
+          </>}
+      </Card>
 
       <Card title="Game Mode">
         <Segmented label="Game mode" value={opts.mode} options={MODES} onChange={(v) => onChange(withOption(form, 'mode', v))} />

@@ -2,7 +2,7 @@
 // own fields, and the satellite picker lists only events the server would accept as targets.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CORE_TYPES, defaultCoreForm, corePayload, satelliteTargets, withSpeed, withOption, optionsOf, bountySplit, withBuyin, satelliteMinimumEntries, satelliteFundingProblem, reentryProblem } from '../src/lib/coreTournament.ts';
+import { CORE_TYPES, CORE_GAMES, defaultCoreForm, corePayload, satelliteTargets, withSpeed, withOption, optionsOf, bountySplit, withBuyin, satelliteMinimumEntries, satelliteFundingProblem, reentryProblem } from '../src/lib/coreTournament.ts';
 import { ORGANIZER_TOURNAMENT_TYPES } from './organizer-tournament-types.js';
 
 const start = '2026-12-10T12:00:00.000Z';
@@ -176,4 +176,12 @@ test('All-in or Fold is a game mode with a fixed stack and no late registration'
   assert.equal(body.late_reg, 0);
   assert.equal('reentry_max' in body, false);
   assert.equal(withOption(aof, 'mode', 'regular').type, 'freezeout');
+});
+
+test("Game: Hold'em by default, Pot-Limit Omaha on request, and All-in or Fold always Hold'em", () => {
+  assert.deepEqual(CORE_GAMES.map((g) => g.key), ['NLH', 'PLO', 'PLO-5', 'Short Deck']);
+  assert.equal(corePayload(form('freezeout', { game: 'Short Deck' }), start).format, 'Short Deck');
+  assert.equal(corePayload(form('freezeout'), start).format, 'NLH');
+  assert.equal(corePayload(form('pko', { game: 'PLO', bounty: 300 }), start).format, 'PLO');
+  assert.equal(corePayload(form('aof', { game: 'PLO' }), start).format, 'NLH', "the server refuses an Omaha All-in or Fold");
 });

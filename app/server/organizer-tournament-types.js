@@ -96,6 +96,16 @@ function satelliteFunding(input, buyin, seat, reentries) {
   if (needed > cap) throw bad(`One seat needs ${needed} entries at this buy-in, more than the ${cap}-player limit. Raise the buy-in or the limit.`);
 }
 
+/** The games an organizer event can deal (tournamentGame reads `format`; `game` keeps the legacy column in step). */
+const ORGANIZER_GAMES = Object.freeze({ NLH: 'holdem', PLO: 'omaha', 'PLO-5': 'omaha5', 'Short Deck': 'shortdeck' });
+
+function gameColumns(input, type) {
+  const format = input.format === undefined || input.format === null || input.format === '' ? 'NLH' : String(input.format);
+  if (!Object.hasOwn(ORGANIZER_GAMES, format)) throw bad("Choose Hold'em, PLO, PLO-5 or Short Deck.");
+  if (type === 'aof' && format !== 'NLH') throw bad("All-in or Fold is Hold'em only.");
+  return { format, game: ORGANIZER_GAMES[format] };
+}
+
 /** GG final stages and breaks every core type shares. */
 function sharedColumns(input, type) {
   const speed = input.speed === undefined ? (type === 'satellite' ? 'turbo' : 'regular') : String(input.speed);
@@ -139,7 +149,7 @@ export function organizerTournamentColumns(input = {}, { economy = 'play_money',
   if (!support.supported) throw bad(support.reason);
   const buyin = Math.max(0, Math.round(Number(input.buyin) || 0));
   const startingStack = Math.max(100, Math.round(Number(input.starting_stack) || 10_000));
-  const columns = { ...sharedColumns(input, type), mode: spec.mode };
+  const columns = { ...sharedColumns(input, type), ...gameColumns(input, type), mode: spec.mode };
 
   if (type === 'reentry') {
     const max = wholeNumber(input.reentry_max ?? 0, 're-entries', { min: 1, unlimited: true });
