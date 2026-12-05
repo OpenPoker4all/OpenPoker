@@ -47,7 +47,7 @@ export function TournamentCategoryRail({ active, onChange, only }: CategoryRailP
           onClick={() => { setTapped(c.key); onChange(c.key); }}
           onAnimationEnd={() => setTapped(null)}
         >
-          {c.label}
+          <span className="series-chip-label">{c.label}</span>
         </button>
       ))}
     </div>

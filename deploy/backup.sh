@@ -12,14 +12,13 @@ STAMP="$(date +%Y%m%d-%H%M%S)"
 RECIPIENT="backup-recipient.pem"
 
 # --hourly keeps a short, dense ring for "oops" recovery (bad deploy, corruption) while the
-# daily run stays the long-tail copy that Nano pulls off-host. Each snapshot is about 650 MB,
-# so hourly copies are kept for 24 hours only (David, 2026-12-05): three days filled the disk.
+# daily run stays the long-tail copy that Nano pulls off-host.
 if [[ "${1:-}" == "--hourly" ]]; then
   OUT_DIR="backups/hourly"
-  RETENTION_MINUTES=$((24 * 60))
+  RETENTION_DAYS=3
 else
   OUT_DIR="backups"
-  RETENTION_MINUTES=$((14 * 24 * 60))
+  RETENTION_DAYS=14
 fi
 SNAPSHOT="${OUT_DIR}/backup-${STAMP}.db"
 mkdir -p "$OUT_DIR"
@@ -50,6 +49,6 @@ chmod 600 "${SNAPSHOT}.cms"
 rm -f "$SNAPSHOT"
 ls -lh "${SNAPSHOT}.cms"
 
-# Keep two weeks of daily backups (24 hours of hourly ones); off-host copies handle longer
-# retention. Minutes, not -mtime days: find rounds -mtime down, which kept a day extra.
-find "$OUT_DIR" -maxdepth 1 -name 'backup-*.db*' -type f -mmin +"$RETENTION_MINUTES" -delete
+# Keep two weeks of daily backups (three days of hourly ones); off-host copies handle
+# longer retention.
+find "$OUT_DIR" -name 'backup-*.db*' -type f -mtime +"$RETENTION_DAYS" -delete

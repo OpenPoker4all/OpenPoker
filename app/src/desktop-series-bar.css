@@ -1,0 +1,48 @@
+/* Desktop tournaments series tabs and filter chips: each series is a glass tile whose emblem lifts and
+   glows when chosen, the chosen tile has a gold edge and underline, and the chips are glass pills with a
+   gold selection. The series strip fades at its right edge to show it scrolls. Loaded after premium.css. */
+.tref-series {
+  gap: 6px; padding: 6px 8px; background: linear-gradient(180deg, #0d0d10, #08080a); border-bottom-color: rgba(255, 255, 255, .06);
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent);
+}
+.tref-series-tab {
+  position: relative; height: 44px; padding: 0 14px 0 6px; border-radius: 12px; opacity: 1; color: #cfcac0;
+  border: 1px solid rgba(255, 255, 255, .07); overflow: visible;
+  background: linear-gradient(160deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .01) 55%), #141417;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06);
+  transition: border-color .2s, color .2s, box-shadow .2s, transform .2s var(--spring, ease);
+}
+.tref-series-tab img { width: 32px; height: 32px; transition: transform .25s var(--spring, ease), filter .25s; }
+.tref-series-tab:hover { color: #fff; border-color: rgba(242, 196, 92, .35); transform: translateY(-1px); }
+.tref-series-tab:hover img { transform: scale(1.08) rotate(-4deg); }
+.tref-series-tab.on {
+  color: #fff; border-color: rgba(242, 196, 92, .7);
+  background: radial-gradient(80% 120% at 20% 50%, rgba(242, 196, 92, .2), transparent 70%), linear-gradient(160deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .02) 55%), #1b1915;
+  box-shadow: 0 0 18px -6px rgba(242, 196, 92, .7), inset 0 1px 0 rgba(255, 255, 255, .1);
+}
+.tref-series-tab.on::after {
+  content: ''; position: absolute; left: 18%; right: 18%; bottom: -1px; height: 2px; border-radius: 2px;
+  background: linear-gradient(90deg, transparent, #fff1c2, #f2c45c, transparent); box-shadow: 0 0 8px rgba(242, 196, 92, .8);
+}
+.tref-series-tab.on img { transform: scale(1.1); filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .6)) drop-shadow(0 0 8px rgba(242, 196, 92, .55)); }
+.tref-series-tab.on .tref-series-label { background: linear-gradient(180deg, #fff, #f2d58a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+.tref-chips {
+  gap: 6px; padding: 8px 12px; border-bottom-color: rgba(255, 255, 255, .06);
+}
+.tref-chip {
+  height: 28px; border-radius: 999px; border-color: rgba(255, 255, 255, .09); color: #c9c4ba;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .015)), #121215;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05); transition: border-color .2s, color .2s, box-shadow .2s;
+}
+.tref-chip:hover { color: #fff; border-color: rgba(242, 196, 92, .45); }
+.tref-chip.on {
+  color: #2a1a03; border-color: #fff1c2; background: linear-gradient(180deg, #f8d97c, #c9962f);
+  box-shadow: 0 3px 12px -3px rgba(242, 196, 92, .65), inset 0 1px 0 rgba(255, 255, 255, .45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tref-series-tab, .tref-series-tab img, .tref-chip { transition: none; }
+  .tref-series-tab:hover, .tref-series-tab:hover img { transform: none; }
+}

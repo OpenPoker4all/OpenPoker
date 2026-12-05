@@ -876,3 +876,16 @@ test('showdown reveals start at the first seat to show and go clockwise', () => 
   assert.deepEqual(showdownPlan([0, 2, 5], 1).map((r) => r.seat), [2, 5, 0], 'a seat not in the list starts at the next one');
   assert.deepEqual(showdownPlan([0, 2, 5]).map((r) => r.seat), [0, 2, 5], 'no first seat: seat order');
 });
+
+import { tableOpensFor } from '../src/lib/tournamentSeat.ts';
+
+test('a registered player is offered a table only once the tournament has started', () => {
+  const now = Date.parse('2026-12-05T06:00:00Z');
+  const at = (mins) => new Date(now + mins * 60_000).toISOString();
+  assert.equal(tableOpensFor({ status: 'registering', start_at: at(12) }, now), false, 'before the start there is no seat');
+  assert.equal(tableOpensFor({ status: 'registering', start_at: at(0) }, now), true, 'a due event seats the field when opened');
+  assert.equal(tableOpensFor({ status: 'running', start_at: at(-20) }, now), true);
+  assert.equal(tableOpensFor({ status: 'completed', start_at: at(-90) }, now), false);
+  assert.equal(tableOpensFor({ status: 'registering', start_at: at(-1), ruleset: 'play_short_deck_pko', entrants: 2 }, now), false, 'Short Deck bounty needs three entries');
+  assert.equal(tableOpensFor({ status: 'registering', start_at: at(-1), ruleset: 'play_short_deck_pko', entrants: 3 }, now), true);
+});

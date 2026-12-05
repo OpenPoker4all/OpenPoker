@@ -13,6 +13,10 @@ import './lobby-filters.css';
 import './tournament-filters.css';
 import './table-chat.css';
 import './phone-shell.css';
+import './phone-event-rows.css';
+import './phone-events-top.css';
+import './phone-home-lists.css';
+import './phone-home-foryou.css';
 import './phone-account.css';
 import './slots.css';
 import './tournaments-ref.css';
@@ -21,6 +25,8 @@ import './mypage.css';
 import './propbet.css';
 import './game-info.css';
 import './tournament-lobby.css';
+import './lobby-panels.css';
+import './lobby-header.css';
 import './ocean.css';
 import './game-tabs.css';
 import './cashier.css';
@@ -54,6 +60,9 @@ import './table-desktop.css';
 import './table-emerald-assets.css';
 import './account-premium.css';
 import './card-polish.css';
+import './desktop-event-rows.css';
+import './desktop-side-panel.css';
+import './desktop-series-bar.css';
 
 // Remove credentials retained by older clients, even for already signed-in users.
 try { localStorage.removeItem('ggpoker.rememberPassword'); } catch { /* storage unavailable */ }
