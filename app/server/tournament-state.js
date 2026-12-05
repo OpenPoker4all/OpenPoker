@@ -42,3 +42,30 @@ export function loadRoomSnapshot(db, tournamentId) {
 export function deleteRoomSnapshot(db, tournamentId) {
   try { db.prepare('DELETE FROM tourney_state WHERE tournament_id = ?').run(tournamentId); } catch { /* best effort */ }
 }
+
+/** Runs `fn` as one database step, joining a step that is already open. A throw rolls it back. */
+export function oneStep(db, fn) {
+  if (db.isTransaction) return fn();
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const result = fn();
+    db.exec('COMMIT');
+    return result;
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}
+
+/**
+ * A funded Mystery envelope leaves the pool when it is drawn. `credit` pays it and `save` saves
+ * the room without it (true when written): one step, so "paid" and "still undrawn" can never
+ * both be on disk. A stop between two separate saves restored the envelope and it was paid again
+ * to the champion. A throw leaves the draw unpaid, and the table retries the same draw.
+ */
+export function commitMysteryDraw(db, { credit, save }) {
+  return oneStep(db, () => {
+    credit();
+    if (!save()) throw new Error('The Mystery draw could not be saved; it will be retried.');
+  });
+}

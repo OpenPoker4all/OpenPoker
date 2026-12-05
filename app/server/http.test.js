@@ -39,7 +39,7 @@ test('server binds an ephemeral port and serves the API', async () => {
     assert.equal(lobby.tables[0].synthetic, undefined);
     assert.equal(lobby.tables[0].avgPot, 0);
     assert.equal(lobby.tables[0].vpip, 0);
-    assert.ok(lobby.online >= 100000);
+    assert.equal(lobby.online, 0);
     // The login screen only offers the demo shortcut when this account exists.
     assert.equal(lobby.demoAccount, true);
     const badOrigin = await fetch(`http://127.0.0.1:${port}/api/lobby`, { headers: { origin: 'http://evil.example' } });
@@ -50,7 +50,7 @@ test('server binds an ephemeral port and serves the API', async () => {
     }).then((r) => r.json());
     // The guest holds 5,000 Play Money, below the 10,000 reload ceiling, so it can still top up.
     const signedInLobby = await fetch(`http://127.0.0.1:${port}/api/lobby`, { headers: { authorization: `Bearer ${login.token}` } }).then(r => r.json());
-    assert.ok(signedInLobby.online >= 100001);
+    assert.equal(signedInLobby.online, 1);
 
     assert.ok(login.token);
     const deposit = await fetch(`http://127.0.0.1:${port}/api/cashier/deposit`, {
@@ -371,6 +371,7 @@ test('lobby AvgPot/VPIP/H-hr come from the table\'s recorded hands', async () =>
   const srv = await startTestServer();
   try {
     const db = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'));
+    db.exec('PRAGMA busy_timeout = 5000');
     let table;
     try {
       table = db.prepare("SELECT id, name, game FROM tables WHERE enabled = 1 AND COALESCE(private,0) = 0 AND game = 'holdem' ORDER BY sort LIMIT 1").get();
@@ -400,6 +401,7 @@ test('lobby rushLeaderboard: today\'s Cash Drops and Rush pot wins per real play
     const alice = await register(srv, 'rush_alice');
     const bob = await register(srv, 'rush_bob');
     const db = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'));
+    db.exec('PRAGMA busy_timeout = 5000');
     try {
       const credit = db.prepare(`INSERT INTO transactions (user_id,kind,amount,balance_after,memo,reference,created_at)
         VALUES (?,?,?,?,?,?,?)`);
@@ -434,6 +436,7 @@ test('leaderboard: vip/elo/xp ordering, nick tie-break, default vip, banned/dele
     const users = {};
     for (const n of nicks) users[n] = await register(srv, n);
     const db = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'));
+    db.exec('PRAGMA busy_timeout = 5000');
     try {
       const set = db.prepare('UPDATE users SET vip_points = ?, elo = ?, xp = ? WHERE id = ?');
       set.run(900000003, 9002, 900000007, users.lb_a.id);
@@ -502,6 +505,7 @@ test('leaderboard: me rank is counted over all active players, not only the list
   try {
     const me = await register(srv, 'lb_low');
     const db = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'));
+    db.exec('PRAGMA busy_timeout = 5000');
     let expected;
     try {
       db.prepare('UPDATE users SET xp = -1 WHERE id = ?').run(me.id);

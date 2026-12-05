@@ -10,6 +10,7 @@ import { parseMetric, rankTrophyHolders, LEADERBOARD_METRICS } from './leaderboa
 const register = async (srv, login) => (await srv.post('/api/auth/register', { body: { login, nick: login, password: 'secret12' } })).data.token;
 const setBalance = (srv, login, cents) => {
   const db = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'));
+  db.exec('PRAGMA busy_timeout = 5000');
   try { db.prepare('UPDATE users SET balance = ? WHERE login = ?').run(cents, login); } finally { db.close(); }
 };
 

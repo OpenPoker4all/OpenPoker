@@ -26,9 +26,11 @@ type Props = {
   meId?: number;
   onClose: () => void;
   onRegister: () => void;
+  /** Read-only flight statistics and Go standings (falls back to onRegister). */
+  onFlights?: () => void;
   onUnregister: () => void;
   onPlay: () => void;
-  onWatch: (tableId?: string) => void;
+  onWatch: (tableId?: string, flipSession?: string) => void;
   onOpen: (t: any) => void;
   onPropBet: () => void;
   onError: (message: string) => void;
@@ -80,6 +82,7 @@ function LateRegRings({ endsAt }: { endsAt: number }) {
 function ClockRing({ t, d }: { t: any; d: TournamentDetail | null }) {
   const clock = d?.clock;
   const late = Boolean(d?.lateReg.open && d.lateReg.endsAt);
+  if (t.status==='completed') return <div className="tl-finished-award" aria-label="Tournament finished"><span className="tl-finished-stars" aria-hidden="true">✦ ★ ✦</span><img src="/assets/ui/emblems/emblem-trophy.webp" alt=""/><strong>FINISHED</strong><small>Final results</small></div>;
   if (clock) {
     return (
       <div className={'tl-ring' + (late ? ' tl-ring--late' : '')} aria-label={`Level ${clock.level}`}>
@@ -98,44 +101,79 @@ function ClockRing({ t, d }: { t: any; d: TournamentDetail | null }) {
       <small>{t.status === 'completed' ? 'Finished' : 'Starts in'}</small>
       {t.status !== 'completed' && <b className="tl-ring-time"><Countdown to={t.start_at} /></b>}
       {t.status === 'registering' && d?.breaks?.nextBreakAt && <em>First break in <Countdown to={new Date(d.breaks.nextBreakAt).toISOString()} /></em>}
-      {d && <span>Level 1 · {d.structure[0].sb}/{d.structure[0].bb}</span>}
+      {t.status==='completed' ? d?.finalBlinds && <span>Last blinds {d.finalBlinds.sb.toLocaleString()}/{d.finalBlinds.bb.toLocaleString()}{d.finalBlinds.ante ? ` · Ante ${d.finalBlinds.ante.toLocaleString()}` : ''}</span> : d && <span>Level 1 · {d.structure[0].sb}/{d.structure[0].bb}</span>}
     </div>
   );
 }
 
-function ActionButton({ t, d, meId, registered, busy, onRegister, onUnregister, onPlay, onWatch }: Pick<Props, 'meId' | 'registered' | 'busy' | 'onRegister' | 'onUnregister' | 'onPlay' | 'onWatch'> & { t: any; d: TournamentDetail | null }) {
-  const flip=t.ruleset==='play_flip_go' && (t.status==='running'||t.status==='registering');
-  const [bookable,setBookable]=useState<boolean | "loading" | "error">("loading");
-  useEffect(()=>{
-    if(!flip||!meId)return;
-    let active=true;
-    const load=()=>api.flipFlights(t.id).then(r=>{if(active)setBookable(r.flights.some(f=>f.open&&!f.stacks));}).catch(()=>{if(active)setBookable("error");});
-    setBookable("loading");void load();
-    const timer=window.setInterval(load,REFRESH_MS);
-    return ()=>{active=false;window.clearInterval(timer);};
-  },[flip,meId,t.id,t.entrants,registered,busy]);
-  if(flip)return <div className="tl-actions">
-    {registered && t.status==='registering' && <button className="tl-btn ghost" disabled={busy} onClick={onUnregister}>Unregister</button>}
-    {registered && <button className="tl-btn go" disabled={busy} onClick={onPlay}>{t.status==='running'?'Go to Table':'Open Table'}</button>}
-    {!registered && t.status==='running' && <button className="tl-btn ghost" disabled={busy} onClick={()=>onWatch()}>{meId ? 'Watch' : 'Sign in to watch'}</button>}
-    <button className="tl-btn reg" disabled={busy||(!!meId&&bookable!==true)} onClick={onRegister}>{!meId?'Sign in to register':bookable==='loading'?'Checking available flights…':bookable==='error'?'Could not load flights':bookable?(registered?'Enter another flight':'Register · Choose flights'):'No available flights'}</button>
-  </div>;
-  if (t.status === 'completed') return <button type="button" className="tl-btn" disabled>Finished</button>;
+type FlipBooking = boolean | 'loading' | 'error';
+
+/** Polls whether the viewer can still book a Flip flight, so the entry button never opens an empty picker. */
+function useFlipBookable(t: any, meId: number | undefined, registered: boolean, busy: boolean, active: boolean): FlipBooking {
+  const [bookable, setBookable] = useState<FlipBooking>('loading');
+  useEffect(() => {
+    if (!active || !meId) return;
+    let live = true;
+    const load = () => api.flipFlights(t.id)
+      .then((r) => { if (live) setBookable(r.flights.some((f) => f.open && !f.stacks)); })
+      .catch(() => { if (live) setBookable('error'); });
+    setBookable('loading'); void load();
+    const timer = window.setInterval(load, REFRESH_MS);
+    return () => { live = false; window.clearInterval(timer); };
+  }, [active, meId, t.id, t.entrants, registered, busy]);
+  return bookable;
+}
+
+function flipRegisterLabel(meId: number | undefined, bookable: FlipBooking, registered: boolean): string {
+  if (!meId) return 'Sign in to register';
+  if (bookable === 'loading') return 'Checking available flights…';
+  if (bookable === 'error') return 'Could not load flights';
+  if (!bookable) return 'No available flights';
+  return registered ? 'Enter another flight' : 'Register · Choose flights';
+}
+
+function ActionButton({ t, d, meId, registered, busy, onRegister, onUnregister, onPlay, onWatch, onFlights }: Pick<Props, 'meId' | 'registered' | 'busy' | 'onRegister' | 'onUnregister' | 'onPlay' | 'onWatch' | 'onFlights'> & { t: any; d: TournamentDetail | null }) {
+  const flipEvent = t.ruleset === 'play_flip_go' && !t.chip_economy;
+  const flipLive = flipEvent && ['registering', 'running'].includes(t.status);
+  const bookable = useFlipBookable(t, meId, registered, busy, flipLive);
+  const openFlights = onFlights ?? onRegister;
+  if (t.status === 'completed') return flipEvent
+    ? <button type="button" className="tl-btn ghost flight-results" disabled={busy} onClick={openFlights}>Flights &amp; Go standings</button>
+    : <button type="button" className="tl-btn" disabled>Finished</button>;
+  if (flipLive) {
+    const standings = !!meId && t.status === 'running' && d?.lateReg.open === false && bookable !== true;
+    return <div className="tl-actions">
+      {standings
+        ? <button className="tl-btn reg" disabled={busy} onClick={openFlights}>Flights &amp; Go standings</button>
+        : <button className="tl-btn reg" disabled={busy || (!!meId && bookable !== true)} onClick={onRegister}>{flipRegisterLabel(meId, bookable, registered)}</button>}
+      {t.status==='running' && <button className="tl-btn ghost" disabled={busy} onClick={()=>onWatch()}>{meId ? 'Watch' : 'Sign in to watch'}</button>}
+      {registered && t.status === 'running' && <button className="tl-btn go" disabled={busy} onClick={onPlay}>Play</button>}
+      {registered && t.status === 'registering' && <button className="tl-btn ghost" disabled={busy} onClick={onUnregister}>Cancel registration</button>}
+    </div>;
+  }
   if (registered) {
     return (
       <div className="tl-actions">
-        {t.status === 'registering' && <button type="button" className="tl-btn ghost" disabled={busy} onClick={onUnregister}>Unregister</button>}
-        <button type="button" className="tl-btn go" disabled={busy} onClick={onPlay}>{t.status === 'running' ? 'Go to Table' : 'Open Table'}</button>
+        {t.status === 'registering' && t.phase_type !== 'final' && <button type="button" className="tl-btn ghost" disabled={busy} onClick={onUnregister}>Unregister</button>}
+        <button type="button" className="tl-btn go" disabled={busy || (t.ruleset === 'play_short_deck_pko' && t.status==='registering' && (Date.now()<Date.parse(t.start_at) || t.entrants<3))} onClick={onPlay}>{t.status === 'running' ? 'Go to Table' : 'Open Table'}</button>
+      </div>
+    );
+  }
+  if (t.phase_type === 'final') {
+    return (
+      <div className="tl-actions">
+        {t.status === 'running' && <button type="button" className="tl-btn ghost" disabled={busy} onClick={() => onWatch()}>Watch</button>}
+        <button type="button" className="tl-btn reg" disabled>Qualify via Day 1</button>
       </div>
     );
   }
   const open = d ? d.lateReg.open : t.status === 'registering';
-  const full = d ? d.lateReg.full : Number(t.entrants) >= Number(t.max_players);
+  const full = Number(t.activeEntries ?? t.entrants) >= Number(t.max_players);
   return (
     <div className="tl-actions">
       {t.status === 'running' && <button type="button" className="tl-btn ghost" disabled={busy} onClick={() => onWatch()}>{meId ? 'Watch' : 'Sign in to watch'}</button>}
       <button type="button" className="tl-btn reg" disabled={busy || !open || full} onClick={onRegister}>
-        {full ? 'Full' : !open ? 'Reg. Closed' : `Register · ${t.buyin + t.fee ? (t.chip_economy ? cashChips(t.buyin + t.fee) : eventPlayMoney(t,t.buyin + t.fee)) : 'Free'}`}
+        {!open ? 'Reg. Closed' : full ? 'Full' : `${t.myEntries ? 'Re-enter' : 'Register'} · ${t.buyin + t.fee ? (t.chip_economy ? cashChips(t.buyin + t.fee) : eventPlayMoney(t, t.buyin + t.fee)) : 'Free'}`}
       </button>
     </div>
   );
@@ -155,20 +193,50 @@ export function TournamentLobby(props: Props) {
   const [centre, setCentre] = useState<CentreTab>('info');
   const [right, setRight] = useState<RightTab>('players');
   const [query, setQuery] = useState('');
+  const [playerPages,setPlayerPages]=useState(1);
+  const [loadingPlayers,setLoadingPlayers]=useState(false);
+  const morePlayersRef=useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const errorRef = useRef(onError);
   errorRef.current = onError;
 
   useEffect(() => {
     let cancelled = false;
-    const load = () => api.tournament(t.id)
-      .then((r) => { if (!cancelled) setD(r); })
-      .catch((e) => { if (!cancelled) errorRef.current(e.message || 'Could not load the tournament'); });
-    setD(null);
+    let latest=0;
+    const load = () => {
+      const request=++latest;
+      let settled=false;
+      setLoadingPlayers(true);
+      return Promise.all(Array.from({length:playerPages},(_,page)=>api.tournament(t.id,{offset:page*100,limit:100,search:query})))
+        .then((pages) => {
+          if(cancelled || request!==latest)return;
+          // Never combine ranks captured on different sides of a live hand.
+          // The regular refresh retries a changed roster without adding pages.
+          if(pages.some(p=>p.playersPage?.snapshot!==pages[0].playersPage?.snapshot))return;
+          const players=[...new Map(pages.flatMap(p=>p.players).map(p=>[p.id,p])).values()].sort((a,b)=>(a.rank ?? Infinity)-(b.rank ?? Infinity));
+          settled=true;
+          setD({...pages[0],players});
+        })
+        .catch((e) => { settled=true;if (!cancelled && request===latest) errorRef.current(e.message || 'Could not load the tournament'); })
+        .finally(()=>{if(!cancelled && request===latest && settled)setLoadingPlayers(false);});
+    };
+    setD(previous=>previous?.tournament.id===t.id ? previous : null);
     load();
     const timer = window.setInterval(load, REFRESH_MS);
     return () => { cancelled = true; window.clearInterval(timer); };
-  }, [t.id, t.status, t.entrants, props.registered]);
+  }, [t.id, t.status, t.entrants, props.registered,query,playerPages]);
+
+  useEffect(()=>{setQuery('');setPlayerPages(1);},[t.id]);
+  const morePlayers=!!d?.playersPage && d.players.length<d.playersPage.matched;
+  useEffect(()=>{
+    const node=morePlayersRef.current;
+    if(!node || !morePlayers || loadingPlayers || right!=='players')return;
+    const observer=new IntersectionObserver(entries=>{
+      if(entries.some(e=>e.isIntersecting))setPlayerPages(p=>p+1);
+    });
+    observer.observe(node);
+    return ()=>observer.disconnect();
+  },[morePlayers,loadingPlayers,right,d?.players.length]);
 
   useEffect(() => {
     closeRef.current?.focus();
@@ -181,8 +249,10 @@ export function TournamentLobby(props: Props) {
   const modeTip = t.mode === 'BOUNTY' ? ex.bounty : t.mode === 'MYSTERY' ? ex.mystery : t.mode === 'FLIP' ? ex.flip : t.mode === 'SATELLITE' ? ex.satellite : null;
   const live = d?.tournament ?? t;
   const chipEvent = Boolean(live.chip_economy || t.chip_economy);
-  const financial = (amount: number) => chipEvent ? cashChips(amount) : eventPlayMoney(live,amount);
-  const left_ = live.status === 'running' && d?.playersLeft ? `${d.playersLeft.toLocaleString()} / ${Number(live.entrants).toLocaleString()}` : Number(live.entrants).toLocaleString();
+  const financial = (amount: number) => chipEvent ? cashChips(amount) : eventPlayMoney(live, amount);
+  const goPending=live.flipEntries && live.flipEntries.goQualifiers==null;
+  const field=live.flipEntries?.goQualifiers ?? live.flipEntries?.players ?? live.entrants;
+  const left_ = live.status === 'running' && d?.playersLeft ? `${d.playersLeft.toLocaleString()} / ${Number(field).toLocaleString()}` : Number(field).toLocaleString();
 
   // Portalled to <body> so it sits above the desktop page shell and the phone shell alike.
   return createPortal(
@@ -206,10 +276,10 @@ export function TournamentLobby(props: Props) {
           </div>
           <ClockRing t={live} d={d} />
           <dl className="tl-stats">
-            <div><dt>Players</dt><dd>{left_}</dd></div>
+            <div><dt>{live.flipEntries?.goQualifiers!=null?'Go qualifiers':'Players'}</dt><dd>{left_}</dd></div>
             <div><dt>Starting Stack</dt><dd>{Number(live.starting_stack).toLocaleString()} tournament chips</dd></div>
-            <div><dt>Largest Stack</dt><dd>{d?.stacks ? d.stacks.largest.toLocaleString() : '—'}</dd></div>
-            <div><dt>Average Stack</dt><dd>{d?.stacks ? d.stacks.average.toLocaleString() : '—'}</dd></div>
+            <div><dt>Largest Stack</dt><dd>{!goPending && d?.stacks ? d.stacks.largest.toLocaleString() : '—'}</dd></div>
+            <div><dt>Average Stack</dt><dd>{!goPending && d?.stacks ? d.stacks.average.toLocaleString() : '—'}</dd></div>
           </dl>
           <button ref={closeRef} type="button" className="tl-x" aria-label="Close lobby" onClick={onClose}>✕</button>
         </header>
@@ -233,10 +303,11 @@ export function TournamentLobby(props: Props) {
           </section>
           <section className="tl-col tl-right">
             <Tabs label="Field" value={right} onChange={setRight} tabs={[['players', 'Players'], ['tables', 'Tables']]} />
-            {right === 'players' && <input className="tl-search" type="search" placeholder="Search players" aria-label="Search players" value={query} onChange={(e) => setQuery(e.target.value)} />}
+            {right === 'players' && <input className="tl-search" type="search" placeholder="Search players" aria-label="Search players" value={query} onChange={(e) => {setQuery(e.target.value);setPlayerPages(1);}} />}
             <div className="tl-pane">
               {right === 'players' && <PlayersPanel t={live} d={d} meId={props.meId} query={query} />}
-              {right === 'tables' && <TablesPanel d={d} onWatch={(id) => props.onWatch(id)} />}
+              {right === 'players' && morePlayers && <div ref={morePlayersRef} role="status">Loading more players…</div>}
+              {right === 'tables' && <TablesPanel d={d} onWatch={(id,session) => props.onWatch(id,session)} />}
             </div>
           </section>
         </div>

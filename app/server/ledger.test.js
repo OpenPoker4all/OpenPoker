@@ -39,7 +39,7 @@ test('a failed ledger write does not change the balance', () => {
 });
 
 
-test('each currency reconciles balance to the sum of its ledger rows', () => {
+test('both Play Money ledger units reconcile into one balance, separately from tickets and gems', () => {
   const u = db.prepare('SELECT * FROM users ORDER BY id LIMIT 1').get();
   const before = db.prepare('SELECT balance, play_chips, tickets, gems FROM users WHERE id = ?').get(u.id);
   addTransaction(u.id, 'recon_usd', 1000, 'usd');
@@ -51,7 +51,7 @@ test('each currency reconciles balance to the sum of its ledger rows', () => {
   const by = Object.fromEntries(sums.map((r) => [r.currency, r.total]));
   const after = db.prepare('SELECT balance, play_chips, tickets, gems FROM users WHERE id = ?').get(u.id);
   assert.equal(after.balance - before.balance, by.USD + by.PLAY * 100);
-  assert.equal(after.play_chips - before.play_chips, 0);
+  assert.equal(after.play_chips, before.play_chips);
   assert.equal(after.tickets - before.tickets, by.TICKET);
   assert.equal(after.gems - before.gems, by.GEM);
 });

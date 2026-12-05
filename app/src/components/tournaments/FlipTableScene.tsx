@@ -1,5 +1,6 @@
 import {useEffect,useState} from 'react';
 import {flipDealtCards,flipRunoutProgress,type FlipRunoutTiming} from '../../lib/flipRunout';
+import {flipBonusMultiplier} from '../../../server/flip-bonus.js';
 import {PlayingCard} from '../Card';
 import './flip-table-scene.css';
 type Card={r:string;s:string};
@@ -33,7 +34,8 @@ export function FlipTableScene({table}:{table:{state:string;players:Player[];sho
    const state=participated&&!progress.awards?'all-in':p.state;
    const cards=clearing?[]:table.state==='discard'?p.cards.slice(0,visibleCards).map(c=>c.r+c.s):settled?.hands.find(h=>h.id===p.id)?.cards||[];
    return <div key={seat} className={'flip-scene-seat place-'+seat+' '+state+(showingAwards&&won>0?' winner':'')} aria-label={'Seat '+(seat+1)+' · '+p.nick}>
-    {!settled&&p.bonus>0&&elapsed>=1000&&elapsed<3500&&<strong className="flip-scene-bonus">Bonus +{p.bonus.toLocaleString()}</strong>}
+    {!settled&&p.bonus>0&&elapsed>=1000&&elapsed<3500&&<strong className="flip-scene-bonus">Bonus ×{flipBonusMultiplier(p.cards.map(c=>({v:'23456789TJQKA'.indexOf(c.r)+2,s:c.s})))} · +{p.bonus.toLocaleString()}</strong>}
+    {table.state==='discard'&&p.bonus>0&&elapsed>=3600&&elapsed<4300&&<strong className="flip-scene-credit" style={{opacity:Math.min(1,(4300-elapsed)/200)}}>+{p.bonus.toLocaleString()}</strong>}
     {posting&&p.state==='active'&&<small className="flip-scene-position" aria-label={'Seat '+(seat+1)+' position'}>{posting.button===seat?'D · ':''}{posting.smallBlindSeat===seat?'SB':posting.bigBlindSeat===seat?'BB':''}</small>}
     {!clearing&&settled?.posting?.button===seat&&<small className="flip-scene-position" aria-label={'Seat '+(seat+1)+' position'}>D</small>}
     <div className="flip-scene-cards">{cards.map((c,i)=><span key={i} className="flip-scene-card"><PlayingCard card={c} size="mini"/></span>)}</div>

@@ -1,6 +1,19 @@
 .ls-content { display: contents; }
 .ls { position: fixed; inset: 0; z-index: 2000; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; height: 100dvh; box-sizing: border-box; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); overflow: hidden; background: #100516; color: #fff; }
-.ls-poster { display: block; min-width: 0; min-height: 0; width: 100%; height: 100%; object-fit: contain; }
+/* OpenPlayers reveal: a gold bloom, the wordmark wipes in out of a blur, a light rule draws out, then the tagline. */
+.ls::before { content: ''; position: absolute; left: 50%; top: 50%; width: 140vmax; height: 140vmax; translate: -50% -50%; background: radial-gradient(closest-side, rgba(232, 194, 106, .22), rgba(150, 60, 170, .12) 45%, transparent 72%); pointer-events: none; animation: ls-bloom 1.6s ease-out both; }
+.ls-mark { position: relative; display: grid; justify-items: center; gap: 14px; width: min(86vw, 640px); }
+.ls-poster { display: block; min-width: 0; min-height: 0; width: 100%; height: auto; object-fit: contain; animation: ls-reveal 1.25s cubic-bezier(.2, .8, .2, 1) .25s both; }
+.ls-rule { display: block; width: 62%; height: 1px; background: linear-gradient(90deg, transparent, #e8c26a 30%, #fff3cf 50%, #e8c26a 70%, transparent); transform-origin: center; animation: ls-rule .9s cubic-bezier(.2, .8, .2, 1) 1.15s both; }
+.ls-tag { margin: 0; font: 600 12px/1 system-ui, sans-serif; letter-spacing: .42em; text-indent: .42em; text-transform: uppercase; color: #e8c26a; animation: ls-tag .8s ease-out 1.55s both; }
+@keyframes ls-bloom { from { opacity: 0; scale: .6; } to { opacity: 1; scale: 1; } }
+@keyframes ls-reveal {
+  from { opacity: 0; transform: scale(.94); filter: blur(12px) brightness(1.9); clip-path: inset(0 100% 0 0); }
+  55% { opacity: 1; clip-path: inset(0 0 0 0); }
+  to { opacity: 1; transform: none; filter: none; clip-path: inset(0 0 0 0); }
+}
+@keyframes ls-rule { from { opacity: 0; transform: scaleX(0); } to { opacity: 1; transform: scaleX(1); } }
+@keyframes ls-tag { from { opacity: 0; letter-spacing: .7em; } to { opacity: 1; letter-spacing: .42em; } }
 .ls-poster--hidden { opacity: 0; }
 .ls-video { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 .ls--leaving .ls-video { opacity: 0; }
@@ -9,7 +22,7 @@
 .ls--leaving .ls-ambient { opacity: 0; }
 .ls-particles { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .ls--leaving { background: transparent; pointer-events: none; }
-.ls--leaving .ls-poster { opacity: 0; }
+.ls--leaving .ls-poster, .ls--leaving .ls-rule, .ls--leaving .ls-tag, .ls--leaving::before { opacity: 0; transition: opacity .25s ease-out; }
 .ls-fallback { position: absolute; text-align: center; font: 700 24px/1.6 system-ui; color: #ffd54a; }
 .ls-progress { position: absolute; bottom: max(8px, env(safe-area-inset-bottom)); left: 50%; translate: -50% 0; display: grid; gap: 5px; justify-items: center; padding: 8px 16px; border-radius: 12px; background: #100516e8; font-size: 12px; }
 .ls-progress progress { width: 180px; height: 4px; accent-color: #ffd54a; }
@@ -17,5 +30,6 @@
   .ls--leaving { animation: ls-fade .2s ease-out both; }
   .ls--leaving .ls-poster { opacity: 1; }
   .ls-particles { display: none; }
+  .ls::before, .ls-poster, .ls-rule, .ls-tag { animation: none; }
 }
 @keyframes ls-fade { to { opacity: 0; } }

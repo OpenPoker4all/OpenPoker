@@ -5,7 +5,7 @@ import '../profile-roles.css';
 export function ProfileRoleGuide() {
   const { user, navigate } = useApp();
   const registered = user && !user.is_guest;
-  return <section className="profile-role-guide" aria-label="Choose how you use OpenPoker">
+  return <section className="profile-role-guide" aria-label="Choose how you use OpenPlayers">
     <p className="profile-role-eyebrow">CHOOSE YOUR NEXT CHAPTER</p>
     <h2>More ways to make it yours.</h2>
     <p>One profile, three ways to take part. Play for free, run a community your way, or build tools players can choose to buy. Opening a workspace never buys a membership.</p>

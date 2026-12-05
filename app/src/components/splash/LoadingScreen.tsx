@@ -2,12 +2,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import '../../loading-screen.css';
 
 export const INTRO_READ_MS = 4500;
-const INTRO_IMAGE = '/assets/brand/openpoker-intro.png?v=openplayers-1';
-const INTRO_VIDEO = '/assets/brand/dangg-intro.mp4?v=3';
+const REDUCED_MOTION = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+/** The transparent animated wordmark carries the gold shine; reduced motion gets the still logo. */
+const INTRO_IMAGE = REDUCED_MOTION ? '/assets/brand/openplayers-wordmark.png' : '/assets/brand/openplayers-wordmark.webp';
 /** First frame of the coin reveal: the boot shell and version check show it, so the reveal is the first thing on screen. */
-const INTRO_FIRST_FRAME = '/assets/brand/dangg-intro-first.webp?v=1';
 /** Safety net if the video never reaches its end (autoplay blocked, stalled decode). */
-const INTRO_VIDEO_MAX_MS = 7000;
 
 /** Keep the poster readable, then turn its pixels into the login backdrop. */
 export function LoadingScreen({ ready, bypass = false, children }: { readonly ready: boolean; readonly bypass?: boolean; readonly children: React.ReactNode }) {
@@ -15,21 +14,11 @@ export function LoadingScreen({ ready, bypass = false, children }: { readonly re
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  const reducedMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const [played, setPlayed] = useState(reducedMotion || bypass);
-  const [videoOk, setVideoOk] = useState(!(reducedMotion || bypass));
-  const clip = useRef<HTMLVideoElement>(null);
+  const played = true;
   const [done, setDone] = useState(bypass);
   const poster = useRef<HTMLImageElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
 
-  useEffect(() => {
-    if (played) return;
-    const video = clip.current;
-    video?.play().catch(() => { setVideoOk(false); setPlayed(true); });
-    const timer = window.setTimeout(() => { setVideoOk(false); setPlayed(true); }, INTRO_VIDEO_MAX_MS);
-    return () => window.clearTimeout(timer);
-  }, [played]);
 
   useEffect(() => {
     if (!played || (!loaded && !failed)) return;
@@ -102,11 +91,14 @@ export function LoadingScreen({ ready, bypass = false, children }: { readonly re
 
   return <>
     <div className="ls-content" inert={!done && !bypass} aria-hidden={!done && !bypass ? true : undefined}>{children}</div>
-    {!done && !bypass && <div className={`ls${leaving ? ' ls--leaving' : ''}`} role="status" aria-label="Introducing OpenPoker, the project behind OpenPlayers">
+    {!done && !bypass && <div className={`ls${leaving ? ' ls--leaving' : ''}`} role="status" aria-label="Introducing OpenPlayers">
       <div className="ls-ambient" style={{ backgroundImage: `url(${INTRO_IMAGE})` }} aria-hidden="true" />
-      <img ref={poster} className={`ls-poster${played ? '' : ' ls-poster--hidden'}`} src={INTRO_IMAGE} alt="Hi, I’m Dan. Let me introduce you to OpenPoker, the open-source project behind OpenPlayers. OpenPoker4all / OpenPoker on GitHub. Built by DansiDanutz." onLoad={() => setLoaded(true)} onError={() => setFailed(true)} />
-      {videoOk && <video ref={clip} className="ls-video" src={INTRO_VIDEO} poster={INTRO_FIRST_FRAME} muted playsInline preload="auto" aria-hidden="true" onEnded={() => setPlayed(true)} onError={() => { setVideoOk(false); setPlayed(true); }} />}
-      {failed && <p className="ls-fallback">OpenPoker · The project behind OpenPlayers<br />Built by DansiDanutz</p>}
+      <div className="ls-mark">
+        <img ref={poster} className={`ls-poster${played ? '' : ' ls-poster--hidden'}`} src={INTRO_IMAGE} alt="OpenPlayers" onLoad={() => setLoaded(true)} onError={() => setFailed(true)} />
+        <span className="ls-rule" aria-hidden="true" />
+        <p className="ls-tag">Play-money poker room</p>
+      </div>
+      {failed && <p className="ls-fallback">OpenPlayers<br />Built by DansiDanutz</p>}
       <canvas ref={canvas} className="ls-particles" aria-hidden="true" />
       {read && !ready && <div className="ls-progress"><progress aria-label="Connecting to OpenPlayers" /><span>Connecting to OpenPlayers…</span></div>}
     </div>}

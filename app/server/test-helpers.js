@@ -11,9 +11,21 @@ const root = path.resolve(import.meta.dirname, '..');
 // Throwaway data directories this process created. They are removed when the test
 // process exits (not on stop()), so a test can restart a server on the same data.
 const createdDataDirs = new Set();
-process.once('exit', () => {
+// Servers this process started and that are still running, stopped first on a signal.
+const liveServers = new Set();
+const removeDataDirs = () => {
   for (const dir of createdDataDirs) fs.rmSync(dir, { recursive: true, force: true });
-});
+};
+process.once('exit', removeDataDirs);
+// A test killed by a timeout or Ctrl-C never reaches 'exit'. Stop its servers, remove its
+// data directories, then die by the same signal so the caller sees how it ended.
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+  process.once(signal, () => {
+    for (const child of liveServers) child.kill('SIGKILL');
+    removeDataDirs();
+    process.kill(process.pid, signal);
+  });
+}
 
 function newDataDir() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dangro-test-'));
@@ -27,7 +39,9 @@ export function startServer({ dataDir = newDataDir(), env = {} } = {}) {
     env: { ...process.env, PORT: '0', GGPOKER_DATA: dataDir, ...env },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
+  liveServers.add(child);
   const exited = new Promise((resolve) => child.once('exit', resolve));
+  child.once('exit', () => liveServers.delete(child));
   return new Promise((resolve, reject) => {
     let out = '';
     const timer = setTimeout(() => { child.kill(); reject(new Error('server start timeout')); }, 15000);

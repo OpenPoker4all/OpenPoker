@@ -73,7 +73,9 @@ test('a late player adds one stack without replacing a bot competitor', async ()
   const lobby = await srv.get(`/api/tournaments/${late.id}`);
   assert.equal(lobby.data.tables.length, 3, 'thirteen entrants need a third six-seat flight');
   assert.equal(lobby.data.players.filter(p=>p.isBot).length,12);
+  assert.equal(lobby.data.tournament.entrants,13);
   const db=new DatabaseSync(path.join(srv.dataDir,'ggpoker.db'));
+  db.exec('PRAGMA busy_timeout = 5000');
   try {const state=JSON.parse(db.prepare('SELECT state FROM tourney_state WHERE tournament_id=?').get(late.id).state);
     assert.equal(state.flights.flatMap(f=>f.players).reduce((sum,p)=>sum+p.stack,0),130000);
   } finally {db.close();}

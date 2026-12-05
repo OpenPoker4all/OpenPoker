@@ -20,12 +20,17 @@ test('a lobby request supplies running coverage before a delayed scheduler tick'
   assert.equal(detail.data.lateReg.open,true);
   assert.ok(detail.data.players.length>0,'the event has real bot seats');
   const db=new DatabaseSync(srv.dataDir+'/ggpoker.db');
+  db.exec('PRAGMA busy_timeout = 5000');
   try{
    db.exec("UPDATE tournaments SET late_reg=0 WHERE id LIKE 'showcase-plo-%' AND status='running'");
    const partial=await srv.get('/api/tournaments');
    const plo=partial.data.tournaments.find(t=>t.id.startsWith('showcase-plo-')&&t.status==='running'&&t.late_reg>0);
    assert.ok(plo,'repair one missing format even when other games still have late registration');
    assert.equal((await srv.get('/api/tournaments/'+plo.id)).data.lateReg.open,true);
+   db.exec("UPDATE tournaments SET status='completed' WHERE id LIKE 'showcase-nlh-%' AND status='running' AND late_reg=0");
+   const withoutRunning=await srv.get('/api/tournaments');
+   const nlhRunning=withoutRunning.data.tournaments.find(t=>t.id.startsWith('showcase-nlh-')&&t.status==='running'&&t.late_reg===0);
+   assert.ok(nlhRunning,'repair the post-late Running phase while late registration remains open');
    db.exec("UPDATE tournaments SET late_reg=0 WHERE id LIKE 'showcase-%' AND status='running'");
   }finally{db.close();}
   const refreshed=await srv.get('/api/tournaments');
@@ -35,6 +40,7 @@ test('a lobby request supplies running coverage before a delayed scheduler tick'
 
 test('empty historical running rows do not masquerade as Live cards; detail remains available',async()=>{
  const srv=await startServer();const db=new DatabaseSync(srv.dataDir+'/ggpoker.db');
+ db.exec('PRAGMA busy_timeout = 5000');
  try{
   insert(db,'showcase-nlh-orphan','running');
   const list=await srv.get('/api/tournaments');
@@ -48,6 +54,7 @@ test('empty historical running rows do not masquerade as Live cards; detail rema
 test('completed showcase history survives the keeper beyond the former three-hour deletion window',async()=>{
  const srv=await startServer({env:{GGPOKER_SHOWCASE_TOURNAMENTS:'1',GGPOKER_TOURNEY_SCHEDULER_MS:'100'}});
  const db=new DatabaseSync(srv.dataDir+'/ggpoker.db');
+ db.exec('PRAGMA busy_timeout = 5000');
  try{
   insert(db,'showcase-nlh-history','completed');
   await sleep(350);

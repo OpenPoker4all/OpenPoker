@@ -13,6 +13,7 @@ test('Crash restart voids only identified outstanding stakes, once', async () =>
     const { dataDir } = srv;
     await srv.stop();
     const db = new DatabaseSync(join(dataDir, 'ggpoker.db'));
+    db.exec('PRAGMA busy_timeout = 5000');
     try {
       let balance = initial;
       const entry = db.prepare("INSERT INTO transactions(user_id,kind,currency,amount,balance_after,session_id,reference) VALUES(?,?,'USD',?,?,?,?)");
@@ -26,6 +27,7 @@ test('Crash restart voids only identified outstanding stakes, once', async () =>
       srv = await startServer({ dataDir });
       assert.equal(await srv.balance(token), initial - 150);
       const snapshot = new DatabaseSync(join(dataDir,'ggpoker.db'), { readOnly: true });
+      snapshot.exec('PRAGMA busy_timeout = 5000');
       try {
         const refunds = snapshot.prepare("SELECT session_id,amount FROM transactions WHERE kind='crash_refund'").all();
         assert.deepEqual(refunds.map(r => [r.session_id,r.amount]), [['open',100]]);

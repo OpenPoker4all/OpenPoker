@@ -28,6 +28,10 @@ test('SuperAdmin regular Holdem PKO: one funded human and two scheduled bots rea
     for (let i = 0; i < 200 && status() !== 'running'; i++) await sleep(50);
     const play = await srv.post(`/api/tournaments/${id}/play`, { token: human });
     assert.equal(play.status, 200, JSON.stringify({ response: play.data, status: status(), regs: db.prepare('SELECT * FROM tourney_regs WHERE tournament_id=?').all(id), tx: db.prepare('SELECT kind,amount,user_id FROM transactions WHERE tournament_id=?').all(id) }));
+    const live = (await srv.get(`/api/tournaments/${id}`, { token: human })).data;
+    const liveBots = live.players.filter(p => p.isBot);
+    assert.equal(liveBots.length, 2, JSON.stringify(live.players));
+    assert.deepEqual(liveBots.map(p => p.bounty), [50, 50], 'scheduled bots show their funded bounty while the PKO runs');
     sock = srv.socket(human);
     await sock.opened;
     sock.send({ type: 'join_table', tableId: play.data.tableId });

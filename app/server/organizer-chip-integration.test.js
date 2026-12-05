@@ -69,6 +69,7 @@ test('real server integrates enforced billing, scoped chips, events, buybacks, a
     await postOk(srv, `/api/tournaments/${tournament.id}/register`, second.token, {});
     assert.equal((await srv.post(`/api/tournaments/${tournament.id}/play`, { token: first.token, body: {} })).status, 409, 'players cannot start a scheduled paid event early');
     db = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'));
+    db.exec('PRAGMA busy_timeout = 5000');
     db.prepare('UPDATE tournaments SET start_at=? WHERE id=?').run(new Date(Date.now() - 1000).toISOString(), tournament.id);
     const play = await postOk(srv, `/api/tournaments/${tournament.id}/play`, first.token, {});
     assert.ok(play.tableId);
@@ -184,6 +185,7 @@ test('real server integrates enforced billing, scoped chips, events, buybacks, a
     const dataDir = srv.dataDir; db.close(); db = null; await srv.stop();
     srv = await startServer({ dataDir, env: { GGPOKER_USAGE_BILLING: 'enforce', GGPOKER_ORGANIZER_CHIPS: 'enforce' } });
     db = new DatabaseSync(path.join(dataDir, 'ggpoker.db'));
+    db.exec('PRAGMA busy_timeout = 5000');
     const restoredSocket = srv.socket(first.token); await restoredSocket.opened;
     restoredSocket.send({ type: 'join_table', tableId: cash.id, observe: true });
     await restoredSocket.next((message) => message.type === 'state' && message.state.id === cash.id && message.state.rakePercent === 3 && message.state.rakeCap === 4);
@@ -193,6 +195,7 @@ test('real server integrates enforced billing, scoped chips, events, buybacks, a
     const afterRecovery = db.prepare("SELECT account_key,balance FROM organizer_chip_accounts WHERE organizer_id=? AND account_key IN (?,?) ORDER BY account_key").all(owner.user.id, `wallet:${first.user.id}`, `wallet:${second.user.id}`);
     db.close(); db = null; await srv.stop(); srv = await startServer({ dataDir, env: { GGPOKER_USAGE_BILLING: 'enforce', GGPOKER_ORGANIZER_CHIPS: 'enforce' } });
     db = new DatabaseSync(path.join(dataDir, 'ggpoker.db'));
+    db.exec('PRAGMA busy_timeout = 5000');
     assert.deepEqual(db.prepare("SELECT account_key,balance FROM organizer_chip_accounts WHERE organizer_id=? AND account_key IN (?,?) ORDER BY account_key").all(owner.user.id, `wallet:${first.user.id}`, `wallet:${second.user.id}`), afterRecovery, 'second restart never refunds twice');
   } finally {
     db?.close();
@@ -209,6 +212,7 @@ test('private admin Spin resolution completes a recovered deterministic outcome 
     const owner = await register(srv, 'spin_owner');
     const players = [await register(srv, 'spin_one'), await register(srv, 'spin_two'), await register(srv, 'spin_three')];
     db = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'));
+    db.exec('PRAGMA busy_timeout = 5000');
     const roundId = 'integration-spin-recovered', tableId = 'integration-spin-table';
     const outcome = JSON.stringify({ multiplier: 2, prizePool: 10000, prizes: [10000, 0, 0] });
     db.prepare("INSERT INTO organizer_chip_spin_rounds(id,organizer_id,table_id,stake,max_reserve,state,outcome,entry_total,created_at,committed_at) VALUES (?,?,?,?,?,'disputed',?,?,datetime('now'),datetime('now'))")

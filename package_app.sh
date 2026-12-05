@@ -16,7 +16,7 @@ if ! git diff --quiet HEAD -- . ../LICENSE ../LICENSES ../THIRD-PARTY-NOTICES.tx
   exit 1
 fi
 GIT_SHA=$(git rev-parse HEAD)
-export GIT_SHA SOURCE_REPOSITORY="${SOURCE_REPOSITORY:-https://github.com/OpenPoker4all/OpenPoker}"
+export GIT_SHA SOURCE_REPOSITORY="${SOURCE_REPOSITORY:-https://github.com/DansiDanutz/DanGG}"
 pnpm run build --config vite.config.ts
 node tools/verify-source-build.mjs
 # Never interrupt a game to refresh its executable or server resources.

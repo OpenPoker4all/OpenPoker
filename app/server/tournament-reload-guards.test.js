@@ -15,6 +15,7 @@ test('reload rules are frozen once registration closes and never combine with sa
     assert.equal((await srv.post('/api/admin/tournaments',{token:admin,body:{...base,id:'frozen'}})).status,200);
     await srv.stop();
     const db = new DatabaseSync(join(dataDir,'ggpoker.db'));
+    db.exec('PRAGMA busy_timeout = 5000');
     db.prepare("UPDATE tournaments SET status='running' WHERE id='frozen'").run();
     db.close();
     srv = await startServer({dataDir});

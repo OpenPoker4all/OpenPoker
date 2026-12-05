@@ -22,7 +22,7 @@ export function movePlayBalance(db, userId, wholeDelta) {
 }
 
 export function migratePlayWallet(db) {
-  db.exec("CREATE TABLE IF NOT EXISTS play_wallet_migrations(key TEXT PRIMARY KEY, completed_at TEXT NOT NULL DEFAULT (datetime('now'))) ");
+  db.exec('CREATE TABLE IF NOT EXISTS play_wallet_migrations(key TEXT PRIMARY KEY, completed_at TEXT NOT NULL DEFAULT (datetime(\'now\')))');
   db.exec('BEGIN IMMEDIATE');
   try {
     if (db.prepare('SELECT 1 FROM play_wallet_migrations WHERE key=?').get(MIGRATION_KEY)) {
@@ -55,3 +55,4 @@ export function migratePlayWallet(db) {
     throw error;
   }
 }
+

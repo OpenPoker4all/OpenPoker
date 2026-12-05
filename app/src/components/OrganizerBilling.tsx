@@ -1,3 +1,4 @@
+import { localDateTime } from '../lib/localDateTime';
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api';
 import { organizerChipsApi, cashChips } from '../lib/organizer-chips-api';
@@ -5,10 +6,6 @@ import { organizerBillingApi, type OrganizerBillingAccount, type OrganizerBillin
 
 const usd = (cents: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(cents / 100);
 const when = (value: string | null | undefined) => value ? new Date(value).toLocaleString('en-US') : '—';
-const localDateTime = (value: string) => {
-  const date = new Date(value), offset = date.getTimezoneOffset() * 60000;
-  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
-};
 const errorText = (error: unknown) => error instanceof Error ? error.message : 'The request failed.';
 
 export function OrganizerBilling({ userId, role, view = 'all' }: { userId?: number; role?: 'organizer' | 'contributor'; view?: 'all' | 'membership' | 'funding' | 'resources' }) {

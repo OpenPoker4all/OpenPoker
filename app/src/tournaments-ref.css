@@ -89,3 +89,24 @@
 .tref { padding-right: 112px; }
 .app-window:has(.tref) .account-name { display: none; }
 @media (max-width: 1180px) { .tref { padding-right: 0; } }
+
+/* GGPoker tournament format badges (desktop rows + mobile cards) */
+.tref-name-stack { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.tref-name-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.tref-badges, .me-badges { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.me-badges { margin-left: 0; margin-top: 2px; width: 100%; }
+.tref-badge {
+  display: inline-flex; align-items: center;
+  padding: 1px 6px; border-radius: 999px;
+  font-size: 10px; font-weight: 700; letter-spacing: 0.02em; line-height: 1.45;
+  text-transform: uppercase; white-space: nowrap;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06); color: #e2e8f0;
+}
+.tref-badge.tone-gold { background: rgba(245, 158, 11, 0.18); border-color: rgba(251, 191, 36, 0.45); color: #fde68a; }
+.tref-badge.tone-violet { background: rgba(139, 92, 246, 0.2); border-color: rgba(167, 139, 250, 0.45); color: #ddd6fe; }
+.tref-badge.tone-crimson { background: rgba(239, 68, 68, 0.18); border-color: rgba(248, 113, 113, 0.45); color: #fecaca; }
+.tref-badge.tone-emerald { background: rgba(16, 185, 129, 0.18); border-color: rgba(52, 211, 153, 0.45); color: #a7f3d0; }
+.tref-badge.tone-cyan { background: rgba(6, 182, 212, 0.18); border-color: rgba(34, 211, 238, 0.45); color: #a5f3fc; }
+.tref-badge.tone-amber { background: rgba(217, 119, 6, 0.2); border-color: rgba(251, 146, 60, 0.45); color: #fed7aa; }
+.tref-badge.tone-slate { background: rgba(148, 163, 184, 0.14); border-color: rgba(148, 163, 184, 0.35); color: #cbd5e1; }

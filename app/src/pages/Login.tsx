@@ -60,7 +60,7 @@ export function Login() {
   const playAsGuest = async () => {
     const target = marketplaceAuthDestination(route);
     await enterGuest();
-    navigate(target ?? landingRoute(isPhone));
+    navigate(target ?? landingRoute(isPhone, route));
   };
   const [phoneForm, setPhoneForm] = useState(false);
   // "Get the app" opens the install screen over the splash; hidden when already running as the app.
@@ -221,7 +221,7 @@ export function Login() {
               <label htmlFor="login-id">Account ID or nickname</label>
               <div className="login2-input">
                 <UserIcon />
-                <input id="login-id" value={loginId} onChange={(e) => setLoginId(e.target.value)} autoFocus autoComplete="username" placeholder="Your OpenPlayers ID" required />
+                <input id="login-id" value={loginId} onChange={(e) => setLoginId(e.target.value)} autoFocus autoComplete="username" placeholder="Your OpenPlayers.Live ID" required />
               </div>
             </div>
 
@@ -250,6 +250,7 @@ export function Login() {
                 <LockIcon />
                 <input
                   id="login-password"
+                  aria-label="Password"
                   type={showPw ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -266,7 +267,7 @@ export function Login() {
             {!registering && (
               <div className="login2-row">
                 <label className="login2-remember" title="Keeps your account ID on this device">
-                  <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+                  <input type="checkbox" aria-label="Remember account ID" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
                   <span className="login2-check" aria-hidden="true" />
                   Remember account ID
                 </label>
@@ -305,18 +306,18 @@ export function Login() {
       </footer>
 
       {helpOpen && (
-        <div className="login2-modal" role="dialog" aria-modal="true" aria-label="Help" onClick={() => setHelpOpen(false)}>
+        <div className="login2-modal" role="dialog" aria-modal="true" aria-label="Help" onClick={() => setHelpOpen(false)} onKeyDown={(e) => { if (e.key === 'Escape') setHelpOpen(false); }}>
           <div className="login2-modal-card" onClick={(e) => e.stopPropagation()}>
             <h3>Need a hand?</h3>
             <p>OpenPlayers is a play-money poker room. If you are locked out or need a password reset, contact support and include your account ID or nickname.</p>
             <p className="login2-modal-note">support@dangg.live</p>
-            <button type="button" className="login2-modal-close" onClick={() => setHelpOpen(false)}>Close</button>
+            <button type="button" autoFocus className="login2-modal-close" onClick={() => setHelpOpen(false)}>Close</button>
           </div>
         </div>
       )}
 
       {legal && (
-        <div className="login2-modal" role="dialog" aria-modal="true" aria-label={legal === 'terms' ? 'Terms' : 'Privacy'} onClick={() => setLegal(null)}>
+        <div className="login2-modal" role="dialog" aria-modal="true" aria-label={legal === 'terms' ? 'Terms' : 'Privacy'} onClick={() => setLegal(null)} onKeyDown={(e) => { if (e.key === 'Escape') setLegal(null); }}>
           <div className="login2-modal-card" onClick={(e) => e.stopPropagation()}>
             <h3>{legal === 'terms' ? 'Terms of play' : 'Privacy'}</h3>
             {legal === 'terms' ? (
@@ -334,7 +335,7 @@ export function Login() {
                 <p>Contact Support about your data or deletion requests. Financial and reconciliation records may need to remain available after account closure.</p>
               </>
             )}
-            <button type="button" className="login2-modal-close" onClick={() => setLegal(null)}>Close</button>
+            <button type="button" autoFocus className="login2-modal-close" onClick={() => setLegal(null)}>Close</button>
           </div>
         </div>
       )}

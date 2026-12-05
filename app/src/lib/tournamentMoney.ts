@@ -10,9 +10,15 @@ export function playName(name: unknown): string {
   return String(name ?? '').replace(/\$/g, '').replace(/Battle Royale/g, 'Battle').replace(/Quick Flip/g, 'Speed Flip');
 }
 
-/** Paid Flip event prices and awards are whole PLAY; legacy event amounts are cents. */
-export function eventPlayMoney(t: {ruleset?:string;chip_economy?:unknown}, amount: number, compact=false) {
-  return (t.ruleset==='play_flip_go' || t.ruleset==='play_holdem_pko') && !t.chip_economy
-    ? (compact ? playMoney(amount*100,true) : amount.toLocaleString('en-US'))
-    : playMoney(amount,compact);
+export const usesWholePlayChips=(t:any)=>!!t && !t.chip_economy && (['play_short_deck_pko','play_flip_go','play_target_satellite','play_mystery_battle','play_holdem_pko'].includes(t.ruleset) || (t.payout_curve === 'gg' && !!t.play_money));
+export function tournamentMoney(t: any, amount: number | null | undefined, compact = false): string {
+  if (usesWholePlayChips(t)) return `${(Number(amount) || 0).toLocaleString('en-US')}`;
+  return playMoney(amount, compact);
+}
+
+/** Paid Flip/PKO event prices and awards are whole PLAY; legacy event amounts are cents. */
+export function eventPlayMoney(t: any, amount: number | null | undefined, compact = false): string {
+  const value = Number(amount) || 0;
+  if (!usesWholePlayChips(t)) return playMoney(value, compact);
+  return compact ? playMoney(value * 100, true) : value.toLocaleString('en-US');
 }

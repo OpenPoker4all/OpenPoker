@@ -1,0 +1,119 @@
+{
+  "source": "Disposable normal-speed bot event, December 3, 2026; first opening flight.",
+  "purchasedChips": 2000,
+  "bonusChips": 0,
+  "qualifiers": [
+    {
+      "flight": 1,
+      "id": 5,
+      "stack": 2000
+    }
+  ],
+  "hands": [
+    {
+      "flight": 1,
+      "discarded": [
+        {
+          "id": 4,
+          "card": {
+            "r": "4",
+            "s": "s",
+            "v": 4
+          }
+        },
+        {
+          "id": 5,
+          "card": {
+            "r": "2",
+            "s": "d",
+            "v": 2
+          }
+        }
+      ],
+      "seats": [
+        {
+          "id": 4,
+          "hole": [
+            {
+              "r": "Q",
+              "s": "c",
+              "v": 12
+            },
+            {
+              "r": "5",
+              "s": "h",
+              "v": 5
+            }
+          ],
+          "stack": 1000,
+          "stackBeforeBonus": 1000,
+          "bonus": 0,
+          "purchasedStack": 1000
+        },
+        {
+          "id": 5,
+          "hole": [
+            {
+              "r": "T",
+              "s": "h",
+              "v": 10
+            },
+            {
+              "r": "8",
+              "s": "s",
+              "v": 8
+            }
+          ],
+          "stack": 1000,
+          "stackBeforeBonus": 1000,
+          "bonus": 0,
+          "purchasedStack": 1000
+        }
+      ],
+      "boards": [
+        [
+          {
+            "r": "7",
+            "s": "s",
+            "v": 7
+          },
+          {
+            "r": "3",
+            "s": "c",
+            "v": 3
+          },
+          {
+            "r": "A",
+            "s": "h",
+            "v": 14
+          },
+          {
+            "r": "8",
+            "s": "h",
+            "v": 8
+          },
+          {
+            "r": "9",
+            "s": "s",
+            "v": 9
+          }
+        ]
+      ],
+      "pot": 2000,
+      "gains": [
+        {
+          "id": 5,
+          "board": 0,
+          "amount": 2000
+        }
+      ],
+      "returns": [],
+      "winners": [
+        {
+          "id": 5,
+          "stack": 2000
+        }
+      ]
+    }
+  ]
+}

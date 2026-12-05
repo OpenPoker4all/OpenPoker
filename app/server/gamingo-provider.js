@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Gamingo OpenAPI 1.11.0 and /docs signing guide, checked 2026-11-20.
-// Separate catalog-only and fun-mode clients; neither exposes wallet operations.
+// Sandbox-only client. It exposes no real-money/transfer/wallet operation.
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 
 const ORIGIN = 'https://rgs.gamingo.partners';
@@ -42,7 +42,7 @@ export function gamingoSignature({ secret, method, path, timestamp, nonce, body 
   return createHmac('sha256', key).update(['RGS-HMAC-SHA256', method, path, String(timestamp), nonce, digest].join('\n')).digest('hex');
 }
 
-function provider({ operatorId, keyId, secret, aggregatorId,
+function createGamingoProvider({ operatorId, keyId, secret, aggregatorId,
   fetchImpl = fetch, now = Date.now, nonce = () => randomBytes(24).toString('hex') }) {
   operatorId = id(operatorId);
   keyId = text(keyId, /^(key|agk)_[a-f0-9]{16}$/, 'key ID');
@@ -57,7 +57,8 @@ function provider({ operatorId, keyId, secret, aggregatorId,
     let response, data;
     try {
       response = await fetchImpl(ORIGIN + path, { method, redirect: 'error', signal: AbortSignal.timeout(10000),
-        body: payload ? body : undefined, headers: { ...(payload ? { 'Content-Type': 'application/json' } : {}), 'X-Operator-Id': operatorId, 'X-Key-Id': keyId, 'X-Timestamp': timestamp,
+        body: payload ? body : undefined,
+        headers: { ...(payload ? { 'Content-Type': 'application/json' } : {}), 'X-Operator-Id': operatorId, 'X-Key-Id': keyId, 'X-Timestamp': timestamp,
           'X-Nonce': requestNonce, 'X-Signature': signature,
           ...(aggregatorId == null ? {} : { 'X-Aggregator-Id': aggregatorId }),
         },
@@ -88,7 +89,7 @@ function provider({ operatorId, keyId, secret, aggregatorId,
     const session = await request('/b2b/v1/sessions', { player_id: playerId, game_id: gameId, jurisdiction, mode: 'fun', currency: 'G' });
     let url, launch;
     try { url = new URL(session.embed_url); launch = new URL(session.launch_url); } catch { fail('Invalid sandbox launch response.'); }
-    if (session.mode !== 'fun' || session.currency !== 'G' || url.origin !== 'https://rgs.gamingo.partners' || url.username || url.password
+    if (session.mode !== 'fun' || session.currency !== 'G' || url.origin !== ORIGIN || url.username || url.password
         || url.pathname !== '/embed/v1/play' || !url.searchParams.get('launch')) fail('Invalid sandbox launch response.');
     // The same single-use launch as a top-level page. Gamingo serves it whatever site sent the
     // player, so it still works when this site is not an allowed embedding origin.
@@ -98,8 +99,12 @@ function provider({ operatorId, keyId, secret, aggregatorId,
       ? session.embedding.allowed_origins.filter(origin => typeof origin === 'string').slice(0, 20) : [];
     return { embedUrl: url.href, launchUrl: launch.href, embedOrigins };
   }
+
   return { games, play };
 }
 
-export function createGamingoSandboxProvider(config) { return { games: provider(config).games }; }
-export function createGamingoFunProvider(config) { return provider(config); }
+export function createGamingoFunProvider(config) {
+  return createGamingoProvider(config);
+}
+
+export function createGamingoSandboxProvider(config) { return { games: createGamingoProvider(config).games }; }

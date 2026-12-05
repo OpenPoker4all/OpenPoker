@@ -83,6 +83,23 @@ test('the last level has no next level', () => {
   assert.equal(lobby.clock.next, null);
 });
 
+test('running Flip Go retains paid finishers without reducing live stack statistics', () => {
+  const room = fakeRoom();
+  room.finished = [
+    {id:4,nick:'Fourth',place:4,payout:200,privateCards:['As','Ah']},
+    {id:5,nick:'Fifth',place:5,payout:100},
+  ];
+  const lobby=tournamentLobby({t:{...base,status:'running',ruleset:'play_flip_go'},room,countryOf:id=>id===4?'ro':''});
+  assert.deepEqual(lobby.players.map(p=>[p.id,p.rank,p.finished||false,p.payout]),[
+    [1,1,false,undefined],[2,2,false,undefined],[-5,3,false,undefined],[4,4,true,200],[5,5,true,100],
+  ]);
+  assert.equal(lobby.players[3].country,'RO');
+  assert.equal(lobby.players[3].table,null);
+  assert.equal(lobby.players[3].stack,0);
+  assert.equal(lobby.players[3].privateCards,undefined);
+  assert.deepEqual(lobby.stacks,{starting:10000,largest:30000,average:15667,smallest:5000});
+});
+
 test('a completed event with no room shows no clock and no players', () => {
   const lobby = tournamentLobby({ t: { ...base, status: 'completed' }, room: null, now: START, registrants: [] });
   assert.equal(lobby.clock, null);
@@ -126,6 +143,22 @@ test('tournament tables deal the advertised format, not always Hold\'em', async 
   assert.equal(tournamentGame({}), 'holdem');
 });
 
+test('Flip Go structure advertises the same five-minute blinds and antes as gameplay',()=>{
+ const t={ruleset:'play_flip_go',chip_economy:0,starting_stack:1000,blind_speed:8,status:'completed'};
+ const {structure}=tournamentLobby({t});
+ assert.equal(structure.length,62);assert.deepEqual(structure[0],{level:1,sb:100,bb:200,ante:25,minutes:5});
+ assert.deepEqual(structure[2],{level:3,sb:150,bb:300,ante:40,minutes:5});
+});
+
+test('a running Go lobby keeps levels beyond the generic twenty-level cap',()=>{
+ const t={...base,ruleset:'play_flip_go',chip_economy:0,status:'running'};
+ const room=fakeRoom({level:25});
+ Object.assign(room.tournament,{flipGoLevels:true,blindEvery:5});
+ const {clock}=tournamentLobby({t,room});
+ assert.equal(clock.level,25);assert.equal(clock.sb,20000);assert.equal(clock.ante,5000);
+ assert.deepEqual(clock.next,{level:26,sb:25000,bb:50000,ante:6000});
+});
+
 test('Regular, Turbo and Hyper preserve the event stack with distinct depths and ladders', () => {
   const structures = [10, 5, 2].map(blind_speed => blindStructure({ ...base, starting_stack: 30000, blind_speed }));
   assert.deepEqual(structures.map(s => 30000 / s[0].bb), [100, 75, 50]);
@@ -133,4 +166,24 @@ test('Regular, Turbo and Hyper preserve the event stack with distinct depths and
     assert.ok(rows.every((r, i) => i === 0 || (r.bb > rows[i-1].bb && r.ante === r.bb)));
     assert.ok(rows.every(r => r.sb % 5 === 0 && r.bb % 5 === 0));
   }
+});
+
+test('a running PKO reports the highest bounty in play across the whole field, as GG does', () => {
+  const room = fakeRoom();
+  const heads = { 1: 750, [-5]: 500, 2: 1125 };
+  room.tournament.progressiveBounty = true;
+  room.tableOf = (id) => ({ seatOf: () => ({ player: { bounty: heads[id] } }) });
+  const lobby = tournamentLobby({ t: { ...base, status: 'running', mode: 'BOUNTY', bounty: 500 }, room, now: START + 20 * 60000, registrants: [] });
+  assert.deepEqual(lobby.bounties, { highest: 1125, inPlay: 2375 });
+});
+
+test('events without progressive bounties report no bounty figures', () => {
+  const lobby = tournamentLobby({ t: { ...base, status: 'running' }, room: fakeRoom(), now: START + 20 * 60000, registrants: [] });
+  assert.equal(lobby.bounties, undefined);
+});
+
+test("the lobby states an event's minimum field, an organizer satellite's included", () => {
+  assert.equal(tournamentLobby({ t: base, room: null, now: START - 60000 }).minPlayers, 2);
+  const sat = { ...base, mode: 'SATELLITE', owner_id: 7, buyin: 100, target_buyin: 1100 };
+  assert.equal(tournamentLobby({ t: sat, room: null, now: START - 60000 }).minPlayers, 11);
 });

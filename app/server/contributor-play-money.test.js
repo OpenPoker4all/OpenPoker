@@ -21,6 +21,7 @@ test('free Play Money hosting works under paid enforcement without spending or c
   assert.equal(created.status, 200, JSON.stringify(created.data));
   const id = created.data.id;
   const db = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'));
+  db.exec('PRAGMA busy_timeout = 5000');
   t.after(() => db.close());
   const row = db.prepare('SELECT * FROM tables WHERE id=?').get(id);
   assert.equal(row.play_money, 1); assert.equal(row.chip_economy, 0); assert.equal(row.rake_percent, 3);

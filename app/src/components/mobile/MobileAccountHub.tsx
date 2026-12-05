@@ -1,3 +1,4 @@
+import {useWalletTotals} from '../../lib/useWalletTotals';
 import React from 'react';
 import { useApp } from '../../lib/store';
 import { Avatar } from '../Avatar';
@@ -15,6 +16,8 @@ import { ProfileRoleGuide } from '../ProfileRoleGuide';
  */
 export function MobileAccountHub({ onOpen }: { onOpen: (tab: string) => void }) {
   const { user, navigate, dmUnread, logout } = useApp();
+  const totals=useWalletTotals(true,Boolean(user && !user.is_guest));
+  const shown=(n:number|null)=>n===null?'—':n.toLocaleString();
   const go = (target: HubTarget) => ('tab' in target ? onOpen(target.tab) : navigate(target.route));
 
   if (!user) {
@@ -68,9 +71,9 @@ export function MobileAccountHub({ onOpen }: { onOpen: (tab: string) => void }) 
           <small>Play Money · free chips, no cash value</small>
         </div>
         <div className="ma-wallet-row">
-          <span><small>Poker Dollars</small>P${(user.play_chips ?? 0).toLocaleString()}</span>
+          <span><small>Cash Chips</small>{shown(totals.cashChips)}</span>
           <span><small>Tickets</small>{(user.tickets ?? 0).toLocaleString()}</span>
-          <span><small>Gems</small>{(user.gems ?? 0).toLocaleString()}</span>
+          <span><small>Diamonds</small>{shown(totals.diamonds)}</span>
         </div>
         <button type="button" className="ma-cashier" onClick={() => navigate('/cashier')}>Cashier</button>
       </section>

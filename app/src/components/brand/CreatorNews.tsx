@@ -59,7 +59,7 @@ export function CreatorNews({ onClose }: CreatorNewsProps) {
       >
         {asking ? <>
           <div className="cn-star-emblem" aria-hidden="true">★</div>
-          <h2 id="cn-title">Give OpenPoker a star?</h2>
+          <h2 id="cn-title">Give OpenPlayers a star?</h2>
           <div className="cn-body">
             <p>Your star helps others discover the open-source platform behind OpenPlayers.</p>
             <p>Choose your GitHub account and authorize OpenPlayers to add one star to <strong>OpenPoker4all/OpenPoker</strong>. This is optional and free.</p>
@@ -79,7 +79,7 @@ export function CreatorNews({ onClose }: CreatorNewsProps) {
         </div>
         <div className="cn-body">
           {CREATOR_NEWS.paragraphs.map((p) => <p key={p}>{p}</p>)}
-          <p><a href="/openpoker">See how the OpenPoker business model works</a></p>
+          <p><a href="/openpoker">See how the OpenPlayers business model works</a></p>
           <p className="cn-sign">{CREATOR_NEWS.signature} · {PROJECT_NAME}</p>
         </div>
         <button ref={closeRef} type="button" className="cn-close" onClick={onClose}>{CREATOR_NEWS.close}</button></>}

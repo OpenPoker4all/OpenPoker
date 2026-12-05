@@ -93,6 +93,10 @@ Reproduce browser evidence with the commands above and an explicit `ARTIFACTS_DI
 Commit-bound QA and CI results belong to the exact public PR head and are recorded
 in its review. No production deployment or live charge is part of this test.
 
+The later [phone UX correction](2026-11-18-phone-table-ux-correction.md) records
+the user-rejected live overlap defects and supersedes the emulated phone viewport
+checks above with native 384×694 testing.
+
 ## Remaining acceptance
 
 The user should compare the recorded prototype with the original for final visual

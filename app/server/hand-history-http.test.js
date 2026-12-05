@@ -17,6 +17,7 @@ before(async () => {
   token = await srv.login('DansiDanutz', 'ggpoker');
   me = (await srv.get('/api/me', { token })).data.user;
   const db = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'));
+  db.exec('PRAGMA busy_timeout = 5000');
   try {
     const add = db.prepare(`INSERT INTO hands (hand_no,table_id,table_name,game,players,board,pot,result,actions)
       VALUES (?,?,?,?,?,'',100,'{}','[]')`);

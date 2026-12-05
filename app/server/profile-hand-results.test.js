@@ -9,6 +9,7 @@ test('profile counts played hands, wins, and largest award from SQLite hand hist
   try {
     const {user,token} = (await srv.post('/api/auth/register',{body:{login:'profiler',nick:'Profiler',password:'secret123'}})).data;
     const db = new DatabaseSync(path.join(srv.dataDir,'ggpoker.db'));
+    db.exec('PRAGMA busy_timeout = 5000');
     try {
       const add = db.prepare("INSERT INTO hands(hand_no,table_id,table_name,game,players,board,pot,result,actions) VALUES(1,'test','Test','holdem',?,'',1000,?,'[]')");
       const hand = (inHand,result) => add.run(JSON.stringify([{id:user.id,inHand}]),result);

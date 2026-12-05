@@ -15,6 +15,7 @@ test('a verified $1 receipt unlocks the private table socket and posts the split
   }`;
   const s=await startServer({env:{NODE_OPTIONS:'--import=data:text/javascript;base64,'+Buffer.from(mock).toString('base64'),NERVIXPAY_CLUB_MERCHANT_ID:'fixture',NERVIXPAY_CLUB_TOKEN:'fixture',DANGG_CLUB_ENTRY_PUBLISHER_ID:'creator',DANGG_VERIFIED_CLUB_LINKS:JSON.stringify({100:link})}});
   const db=new DatabaseSync(s.dataDir+'/ggpoker.db');let sock;
+  db.exec('PRAGMA busy_timeout = 5000');
   try{
     db.exec(`INSERT INTO organizer_billing_memberships VALUES(2,'organizer',1,'2099-01-01');
     INSERT INTO organizer_club_profiles VALUES(2,'Fixture club','',100,'','');

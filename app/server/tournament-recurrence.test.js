@@ -14,6 +14,14 @@ test('only public, unowned, play-money, non-demo events are house events', () =>
   assert.equal(isHouseEvent(row({ id: 'showcase-nlh-1' })), false);
 });
 
+test('format-owned events keep their own fresh-ID schedule and completed histories',()=>{
+ for(const ruleset of ['play_flip_go','play_mystery_battle','play_target_satellite','play_short_deck_pko']){
+  const t=row({id:'play-rotation-test',ruleset,status:'completed'});
+  assert.equal(isHouseEvent(t),false,ruleset);
+  assert.equal(houseEventAction(t,{now:NOW,registrants:0,humansSeated:0,roomLoaded:false}),null,ruleset);
+ }
+});
+
 test('the next daily start keeps the time of day and lands after now', () => {
   const long = new Date(NOW - 18 * DAY_MS + 3 * H).toISOString(); // 18 days ago at 15:00
   assert.equal(nextDailyStart(long, NOW), new Date(NOW + 3 * H).toISOString());

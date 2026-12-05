@@ -1,5 +1,6 @@
+import {playMoney as money} from '../../lib/tournamentMoney';
 import React, { useMemo, useRef, useState } from 'react';
-import { api, money } from '../../lib/api';
+import { api } from '../../lib/api';
 import { useApp } from '../../lib/store';
 import { sound } from '../../lib/sound';
 import { fileToAvatar } from '../../lib/avatar';

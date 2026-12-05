@@ -1,0 +1,77 @@
+const finishPlace = (row) => {
+  if (row.kind === 'tourney_win') return 1;
+  const match = String(row.memo || '').match(/finished (\d+)(?:st|nd|rd|th)$/);
+  return match ? Number(match[1]) : null;
+};
+
+const ordinal = n => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : n % 10 === 1 ? 'st' : n % 10 === 2 ? 'nd' : n % 10 === 3 ? 'rd' : 'th'}`;
+
+export function completedTargetStackResults(db, tournament) {
+  const field = Number(tournament?.entrants);
+  if (!tournament?.id || !Number.isSafeInteger(field) || field < 1) return null;
+  const hands = db.prepare('SELECT id,players,meta FROM hands WHERE tournament_id=? ORDER BY id').all(tournament.id);
+  const players = new Map(), qualifiers = new Set(), busts = [];
+  for (const hand of hands) {
+    let seats, meta;
+    try { seats = JSON.parse(hand.players || '[]'); meta = JSON.parse(hand.meta || '{}'); } catch { return null; }
+    if (!Array.isArray(seats)) return null;
+    for (const player of seats) players.set(player.id, player.nick);
+    for (const id of meta.qualification?.awards || []) qualifiers.add(id);
+    const simultaneous = [];
+    for (const player of seats) {
+      const start = Number(player.stack) + Number(player.totalBet) - Number(player.win);
+      if (player.stack === 0 && start > 0 && !busts.some(row => row.id === player.id))
+        simultaneous.push({ id: player.id, startStack: start, seat: player.seat });
+    }
+    if (simultaneous.length > 1) {
+      const size = Number(meta.tableSeats) || Math.max(...seats.map(player => Number(player.seat))) + 1;
+      if (!Number.isInteger(meta.button) || !Number.isInteger(size) || size < 2 || simultaneous.some(row => !Number.isInteger(row.seat))) return null;
+      for (const row of simultaneous) Object.assign(row, {
+        seatOrder: ((row.seat - meta.button - 1) % size + size) % size, flightIndex: 1,
+      });
+      simultaneous.sort(compareBustOrder);
+    }
+    busts.push(...simultaneous);
+  }
+  if (players.size !== field || !qualifiers.size) return null;
+  const rows = [...qualifiers].map(id => ({ id, rank: null, finish: 'Qualified', ticket: 'Satellite ticket' }));
+  busts.filter(row => !qualifiers.has(row.id)).forEach((row, index) => {
+    const rank = field - index;
+    rows.push({ id: row.id, rank, finish: ordinal(rank) });
+  });
+  const known = new Set(rows.map(row => row.id));
+  for (const id of players.keys()) if (!known.has(id)) rows.push({ id, rank: null, finish: 'Not qualified' });
+  return rows.map(row => ({ ...row, nick: players.get(row.id), stack: 0, table: null, isBot: false, finished: true, payout: 0 }));
+}
+
+// A retired room has no standings. Rebuild them only from the persisted award
+// receipts that wrote the actual place; a partial ledger must stay unranked.
+export function completedTournamentResults(db, tournament) {
+  const field = Number(tournament?.entrants);
+  if (!tournament?.id || !Number.isSafeInteger(field) || field < 1) return null;
+  if (tournament.mode === 'SATELLITE' && /^target_stack:\d+$/.test(String(tournament.ticket || ''))) return null;
+  const rows = db.prepare(`SELECT x.user_id,x.kind,x.amount,x.memo,x.session_id,u.nick
+    FROM transactions x JOIN users u ON u.id=x.user_id
+    WHERE x.tournament_id=? AND x.kind IN ('tourney_win','tourney_payout')
+    ORDER BY x.rowid`).all(tournament.id);
+  const places = new Map();
+  for (const row of rows) {
+    const rank = finishPlace(row);
+    if (!Number.isSafeInteger(rank) || rank < 1 || rank > field || places.has(rank)) return null;
+    places.set(rank, row);
+  }
+  if (places.size !== field) return null;
+  return Array.from({ length: field }, (_, index) => {
+    const rank = index + 1, row = places.get(rank);
+    return {
+      id: row.user_id, nick: row.nick, rank, stack: 0, table: null, isBot: false,
+      finished: true, payout: Math.max(0, Number(row.amount) || 0),
+      ...(rank === 1 && tournament.mode === 'SATELLITE' && (tournament.ticket || tournament.target_tournament_id) ? {
+        ticket: tournament.ticket || 'Satellite ticket',
+        ...(tournament.target_tournament_id ? { targetTournamentId: tournament.target_tournament_id } : {}),
+      } : {}),
+    };
+  });
+}
+import { compareBustOrder } from './tournament-room.js';
+

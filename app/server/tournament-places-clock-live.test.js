@@ -59,6 +59,7 @@ test('a player who leaves a running event gets a finishing place, not a bare for
   await sock.close();
 
   const db = new DatabaseSync(join(srv.dataDir, 'ggpoker.db'), { readOnly: true });
+  db.exec('PRAGMA busy_timeout = 5000');
   try {
     const rows = db.prepare("SELECT memo FROM transactions WHERE user_id=? AND kind='tourney_payout'").all(leaver.user.id);
     assert.equal(rows.length, 1, JSON.stringify(rows));

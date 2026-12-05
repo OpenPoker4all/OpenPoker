@@ -152,8 +152,20 @@
 
 .table-screen .stage-wide .seat:has(> .action-badge.away) > .action-badge:not(.away) { display: none; }
 
-/* Tournament status uses the header margin rather than covering the felt. */
-.table-screen:has(.stage-wide)[class] .tt-hud { display: block; left: 12px; top: 44px; width: min(520px,calc(100% - 100px)); border: 0; background: transparent; box-shadow: none; backdrop-filter: none; }
+/* Tournament status: GG's compact box in the top-left corner (level and clock, 1st prize, late reg,
+   players left). The level, clock and prize are no longer repeated in the header. */
+.table-screen:has(.stage-wide)[class] .tt-hud-grid { display: none; }
+.table-screen:has(.stage-wide)[class] .tt-topbar-status { display: none; }
+/* GG's title line names the event, buy-in, blinds and table; the separate name, blinds and table pills step aside. */
+.table-screen:has(.stage-wide)[class] .tt-title-line { display: inline; }
+.table-screen:has(.stage-wide)[class] :is(.tt-title-name, .tt-title-dup) { display: none; }
+.table-screen:has(.stage-wide)[class] .tt-hud-box { display: grid; grid-template-columns: auto auto; gap: 1px; width: max-content; margin-bottom: 6px; border-radius: 4px; overflow: hidden; background: rgba(255,255,255,.06); }
+.table-screen:has(.stage-wide)[class] .tt-hud-box > div { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; min-width: 118px; padding: 3px 8px; background: rgba(6,7,6,.82); }
+.table-screen:has(.stage-wide)[class] .tt-hud-box span { color: #b9b6ae; font-size: 11px; }
+.table-screen:has(.stage-wide)[class] .tt-hud-box b { color: #f1eee6; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.table-screen:has(.stage-wide)[class] .tt-hud-box b.gold { color: #f2c45c; }
+.table-screen:has(.stage-wide)[class] .tt-hud-box b.tt-hud-box-players { color: #8fd16a; }
+.table-screen:has(.stage-wide)[class] .tt-hud { display: block; left: 12px; top: 44px; width: min(320px,calc(100% - 100px)); border: 0; background: transparent; box-shadow: none; backdrop-filter: none; }
 .table-screen:has(.stage-wide)[class] .tt-hud-top { display: none; }
 .table-screen:has(.stage-wide)[class] .tt-hud-grid { grid-template-columns: repeat(5,minmax(0,1fr)); background: transparent; gap: 4px; }
 .table-screen:has(.stage-wide)[class] .tt-hud-grid > div { display: block; padding: 2px; background: transparent; }

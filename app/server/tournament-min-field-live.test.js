@@ -22,6 +22,9 @@ after(async () => { await srv.stop(); });
 
 function withDb(fn) {
   const db = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'));
+  db.exec('PRAGMA busy_timeout = 5000');
+  // The live server writes to the same file; wait for its lock instead of failing at once.
+  db.exec('PRAGMA busy_timeout = 5000');
   try { return fn(db); } finally { db.close(); }
 }
 
@@ -171,4 +174,25 @@ test('admin event config accepts only 6, 8 or 9 seats per flight and persists ed
     assert.equal((await save(size)).status, 200);
     assert.equal(withDb(db => db.prepare('SELECT table_size FROM tournaments WHERE id=?').get(id)).table_size, size);
   }
+});
+
+test("an organizer satellite whose entries cannot fund one seat is cancelled and refunded at its start", async () => {
+  await createHouseEvent('thin-sat', { buyin: 100, fee: 10 });
+  const ownerId = withDb((db) => db.prepare("SELECT id FROM users WHERE login='admin'").get().id);
+  withDb((db) => db.prepare("UPDATE tournaments SET mode='SATELLITE', private=1, owner_id=?, target_buyin=1100 WHERE id='thin-sat'").run(ownerId));
+  const invite = 'thin-sat-invite';
+  withDb((db) => db.prepare('INSERT INTO tournament_invites(tournament_id, token) VALUES(?, ?)').run('thin-sat', invite));
+  const tokens = [await signup('thin_a'), await signup('thin_b'), await signup('thin_c')];
+  const before = await Promise.all(tokens.map((token) => srv.balance(token)));
+  for (const token of tokens) {
+    const reg = await srv.post('/api/tournaments/thin-sat/register', { token, body: { invite } });
+    assert.equal(reg.status, 200, JSON.stringify(reg.data));
+  }
+  srv.makeDue('thin-sat');
+
+  const status = () => withDb((db) => db.prepare("SELECT status FROM tournaments WHERE id='thin-sat'").get().status);
+  for (let i = 0; i < 60 && status() === 'registering'; i += 1) await sleep(100);
+  assert.equal(status(), 'cancelled', 'three entries of 100 cannot fund an 1,100 seat');
+  assert.deepEqual(await Promise.all(tokens.map((token) => srv.balance(token))), before, 'every entry is refunded');
+  assert.equal(refundsOf('thin-sat').length, 3);
 });

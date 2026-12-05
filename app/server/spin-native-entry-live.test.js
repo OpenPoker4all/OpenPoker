@@ -11,6 +11,7 @@ const PRODUCTS = [
 
 function prepareNativeFixture(server, { tableId, key, entryRaw }) {
   const db = new DatabaseSync(path.join(server.dataDir, 'ggpoker.db'));
+  db.exec('PRAGMA busy_timeout = 5000');
   db.prepare(`UPDATE tables SET min_buyin=?, max_buyin=?, private=1, play_money=1,
     spin_product=? WHERE id=?`).run(entryRaw, entryRaw, key, tableId);
   db.close();
@@ -22,6 +23,7 @@ async function registerFunded(server, suffix) {
   } });
   assert.equal(reg.status, 200, JSON.stringify(reg.data));
   const db = new DatabaseSync(path.join(server.dataDir, 'ggpoker.db'));
+  db.exec('PRAGMA busy_timeout = 5000');
   db.prepare('UPDATE users SET balance=?, play_chips=? WHERE id=?').run(2000000, 123456, reg.data.user.id);
   db.close();
   return reg.data;
@@ -37,6 +39,7 @@ async function waitForBalance(server, token, expected) {
 
 function accounting(server, userId) {
   const db = new DatabaseSync(path.join(server.dataDir, 'ggpoker.db'));
+  db.exec('PRAGMA busy_timeout = 5000');
   const rows = db.prepare(`SELECT kind,currency,amount,reference,balance_after
     FROM transactions WHERE user_id=? AND kind!='welcome' ORDER BY id`).all(userId);
   const wallet = db.prepare('SELECT balance,play_chips FROM users WHERE id=?').get(userId);

@@ -1,10 +1,11 @@
+import {playMoney as money} from '../lib/tournamentMoney';
 import React, { useCallback, useEffect, useReducer, useState } from 'react';
 import { DEFAULT_HOTKEYS, HOTKEY_ACTIONS, HOTKEY_GROUPS, HOTKEY_GROUPS_KEY, HOTKEYS_KEY, assignHotkey, comboFromEvent, hotkeyCaption, readHotkeyPrefs, readHotkeys, type HotkeyAction, type HotkeyGroupSwitches, type HotkeyMap } from '../lib/hotkeys';
 import { CHANNEL_PREVIEW, CHANNEL_VOLUMES_KEY, withChannelVolume, type Channel, type ChannelVolumes } from '../lib/soundMix';
 import { EMPTY_DRAFT, draftReducer, isDirty, pendingWrites, type SettingsValues } from '../lib/settingsDraft';
 import { readSetting, saveSettings } from '../lib/settingsStore';
 import { TABLE_THEMES } from '../lib/tableLook';
-import { api, money } from '../lib/api';
+import { api } from '../lib/api';
 import { useApp } from '../lib/store';
 import { sound } from '../lib/sound';
 import { PageShell, SubNav } from '../components/PageShell';

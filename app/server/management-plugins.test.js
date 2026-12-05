@@ -175,6 +175,7 @@ test('admin management checks use the same normalized game and ID as the table u
   assert.equal(coerced.status, 402);
   assert.equal(coerced.data.product_id, SPIN);
   const database = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'));
+  database.exec('PRAGMA busy_timeout = 5000');
   const canonicalId = 'guard-long-spin-'.padEnd(60, 'x');
   try {
     assert.equal(database.prepare('SELECT 1 FROM tables WHERE id = ?').get(coercionId), undefined);
@@ -194,6 +195,7 @@ test('admin management checks use the same normalized game and ID as the table u
 
 test('expiry blocks new creation without deleting existing resources or disabling gameplay APIs', async () => {
   const database = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'));
+  database.exec('PRAGMA busy_timeout = 5000');
   database.prepare("UPDATE marketplace_paid_access SET expires_at = ? WHERE user_id = ? AND product_id = ?")
     .run('2000-01-01T00:00:00.000Z', aliceId, SPIN);
   database.close();

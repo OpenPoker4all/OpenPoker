@@ -1,0 +1,64 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { completedTargetStackResults, completedTournamentResults } from './completed-tournament-results.js';
+
+function fixture() {
+  const db = new DatabaseSync(':memory:');
+  db.exec(`
+    CREATE TABLE users(id INTEGER PRIMARY KEY,nick TEXT,country TEXT);
+    CREATE TABLE transactions(user_id INTEGER,kind TEXT,currency TEXT,amount INTEGER,memo TEXT,session_id TEXT,tournament_id TEXT);
+    INSERT INTO users VALUES(1,'Winner','ro'),(2,'Runner up','gb'),(3,'Third','');
+  `);
+  return db;
+}
+
+test('completed results preserve every saved finishing place and its payout', () => {
+  const db = fixture();
+  try {
+    const put = db.prepare('INSERT INTO transactions VALUES(?,?,?,?,?,?,?)');
+    put.run(3, 'tourney_payout', 'PLAY', 0, 'Cup — finished 3rd', 'e3', 'cup');
+    put.run(2, 'tourney_payout', 'PLAY', 300, 'Cup — finished 2nd', 'e2', 'cup');
+    put.run(1, 'tourney_win', 'PLAY', 500, 'Tournament win: Cup', 'e1', 'cup');
+    put.run(1, 'tourney_win', 'PLAY', 999, 'Tournament win: Other', 'x', 'other');
+    assert.deepEqual(completedTournamentResults(db, { id: 'cup', entrants: 3, mode: 'STANDARD' }), [
+      { id: 1, nick: 'Winner', rank: 1, stack: 0, table: null, isBot: false, finished: true, payout: 500 },
+      { id: 2, nick: 'Runner up', rank: 2, stack: 0, table: null, isBot: false, finished: true, payout: 300 },
+      { id: 3, nick: 'Third', rank: 3, stack: 0, table: null, isBot: false, finished: true, payout: 0 },
+    ]);
+  } finally { db.close(); }
+});
+
+test('satellite results attach the configured ticket to the proven winner', () => {
+  const db = fixture();
+  try {
+    const put = db.prepare('INSERT INTO transactions VALUES(?,?,?,?,?,?,?)');
+    put.run(2, 'tourney_payout', 'USD', 0, 'Satellite — finished 2nd', 'e2', 'sat');
+    put.run(1, 'tourney_win', 'USD', 0, 'Satellite ticket: Sunday Major', 'e1', 'sat');
+    put.run(1, 'satellite_win', 'TICKET', 1, 'Satellite ticket: Sunday Major', 'e1', 'sat');
+    assert.deepEqual(completedTournamentResults(db, { id: 'sat', entrants: 2, mode: 'SATELLITE', ticket: 'Sunday Major' })?.map(p => [p.rank, p.id, p.payout, p.ticket]), [
+      [1, 1, 0, 'Sunday Major'], [2, 2, 0, undefined],
+    ]);
+    const bound=completedTournamentResults(db,{id:'sat',entrants:2,mode:'SATELLITE',ticket:'',target_tournament_id:'major'});
+    assert.equal(bound[0].ticket,'Satellite ticket');assert.equal(bound[0].targetTournamentId,'major');
+  } finally { db.close(); }
+});
+
+test('incomplete histories and target-stack qualifiers never invent places', () => {
+  const db = fixture();
+  try {
+    db.prepare('INSERT INTO transactions VALUES(?,?,?,?,?,?,?)').run(1, 'tourney_win', 'PLAY', 500, 'Tournament win: Cup', 'e1', 'cup');
+    assert.equal(completedTournamentResults(db, { id: 'cup', entrants: 3, mode: 'STANDARD' }), null);
+    assert.equal(completedTournamentResults(db, { id: 'cup', entrants: 1, mode: 'SATELLITE', ticket: 'target_stack:1800' }), null);
+  } finally { db.close(); }
+});
+
+test('target-stack results label qualifiers without inventing an order between them', () => {
+  const db = fixture();
+  try {
+    db.exec('CREATE TABLE hands(id INTEGER,tournament_id TEXT,players TEXT,meta TEXT)');
+    db.prepare('INSERT INTO hands VALUES(?,?,?,?)').run(1, 'sat', JSON.stringify([{id:1,nick:'Winner',seat:0,stack:1800,totalBet:200,win:1000},{id:3,nick:'Third',seat:1,stack:0,totalBet:1000,win:0}]), JSON.stringify({button:0,tableSeats:2,qualification:{awards:[1]}}));
+    db.prepare('INSERT INTO hands VALUES(?,?,?,?)').run(2, 'sat', JSON.stringify([{id:2,nick:'Runner up',stack:1800,totalBet:200,win:1000}]), JSON.stringify({qualification:{awards:[2]}}));
+    assert.deepEqual(completedTargetStackResults(db,{id:'sat',entrants:3}).map(p=>[p.id,p.rank,p.finish,p.ticket]),[[1,null,'Qualified','Satellite ticket'],[2,null,'Qualified','Satellite ticket'],[3,3,'3rd',undefined]]);
+  } finally { db.close(); }
+});

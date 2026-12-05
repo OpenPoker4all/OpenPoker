@@ -60,7 +60,6 @@ export function Rewards({ initialTab }: { initialTab?: string } = {}) {
     </PageShell>
   );
 }
-
 export function Leaderboard() {
   const { user } = useApp();
   const [metric, setMetric] = useState<LeaderMetric>('trophies');

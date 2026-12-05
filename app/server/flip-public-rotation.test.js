@@ -5,10 +5,11 @@ import {DatabaseSync} from 'node:sqlite';
 import {startServer,sleep} from './test-helpers.js';
 
 test('48 half-hour Flip starts reserve the paid guest before funding the remaining bot seats',{timeout:100000},async()=>{
-  let srv=await startServer({env:{DANGG_PLAY_ROTATION:'1',GGPOKER_FLIP_LIVE_ENABLED:'1',GGPOKER_TOURNEY_SCHEDULER_MS:'100'}});
+  let srv=await startServer({env:{DANGG_PLAY_ROTATION:'1',DANGG_PLAY_ROTATION_FORMATS:'flip',GGPOKER_FLIP_LIVE_ENABLED:'1',GGPOKER_TOURNEY_SCHEDULER_MS:'100'}});
   const db=new DatabaseSync(srv.dataDir+'/ggpoker.db');db.exec('PRAGMA busy_timeout=5000');
   try{
-    const slots=()=>db.prepare("SELECT t.* FROM tournaments t JOIN play_rotation_slots s ON s.id=t.id ORDER BY t.start_at").all();
+    // Private main also opens an immediate gap-cover event; this test checks the half-hour schedule.
+    const slots=()=>db.prepare("SELECT t.* FROM tournaments t JOIN play_rotation_slots s ON s.id=t.id WHERE t.id NOT LIKE 'play-rotation-cover-%' ORDER BY t.start_at").all();
     for(let i=0;i<60&&!slots().length;i++)await sleep(100);
     const rows=slots();assert.equal(rows.length,48);
     rows.forEach((r,i)=>{assert.equal(r.ruleset,'play_flip_go');assert.equal(Date.parse(r.start_at)%1800000,0);if(i)assert.equal(Date.parse(r.start_at)-Date.parse(rows[i-1].start_at),1800000);});
