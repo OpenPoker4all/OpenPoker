@@ -1,5 +1,5 @@
 import { awaySeatAnnouncements } from './away-seats.js';
-import { bountyWonInRun, reportsFinishBounty } from './pko-bounty-won.js';
+import { bountyWonInRun, fixedKnockoutReference, isFixedGgKnockout, reportsFinishBounty } from './pko-bounty-won.js';
 import {createPublicProfileStats} from './public-profile.js';
 import {completedTournamentResults,completedTargetStackResults} from './completed-tournament-results.js';
 import {flipHistoryPot} from './flip.js';
@@ -1306,7 +1306,10 @@ function getLiveTable(id) {
       const room = TOURNAMENT_ROOMS.get(table.cfg.tournamentId);
       if (!room || !(head > 0)) return;
       const event = db.prepare('SELECT * FROM tournaments WHERE id=?').get(table.cfg.tournamentId) || null;
-      const reference = pkoReference(table.cfg.tournamentId, bustedId, null, event);
+      // A PKO knockout is paid under its entry's reference; a fixed knockout under its bust's hand.
+      const reference = table.progressiveBounty
+        ? pkoReference(table.cfg.tournamentId, bustedId, null, event)
+        : fixedKnockoutReference({ tournamentId: table.cfg.tournamentId, tableId: table.cfg.id, handNo: table.handNo, bustedId, runKey: ggRunKey(event) });
       const paid = db.prepare("SELECT COALESCE(SUM(amount),0) n FROM transactions WHERE tournament_id=? AND kind='bounty' AND reference=?")
         .get(table.cfg.tournamentId, reference).n;
       // An Ocean KO is worth the bounty times its drawn multiplier; the total was saved with the
@@ -1345,7 +1348,7 @@ function getLiveTable(id) {
               : recordTournamentPrize(winner.id, table.cfg.tournamentId || null,
               info.mystery ? 'mystery_bounty' : 'bounty', share.amount,
               `${info.mystery ? 'Mystery bounty' : 'Bounty'}: ${info.bustedNick}`,
-              `bounty:${table.cfg.tournamentId || table.cfg.id}:${table.cfg.id}:${table.handNo}:${info.bustedId}${ggRunKey(bountyEvent)}`);
+              fixedKnockoutReference({ tournamentId: table.cfg.tournamentId || table.cfg.id, tableId: table.cfg.id, handNo: table.handNo, bustedId: info.bustedId, runKey: ggRunKey(bountyEvent) }));
             if (!applied) continue;
           }
           db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run('system', 'bounty',
@@ -2075,7 +2078,7 @@ const ggRunKey = t => t?.payout_curve === 'gg' ? ':' + t.start_at : '';
 /** A GG-curve PKO or Mystery finish, or a Mystery Battle finish, also reports the player's bounty winnings (`bountyWon`). */
 function ggFinishBounty(table, userId) {
   if (typeof userId !== 'number') return {};
-  const t = db.prepare('SELECT id, mode, payout_curve, ruleset, start_at FROM tournaments WHERE id=?').get(table.cfg.tournamentId);
+  const t = db.prepare('SELECT id, mode, payout_curve, ruleset, start_at, bounty, bounty_variant FROM tournaments WHERE id=?').get(table.cfg.tournamentId);
   // The finish message splits the bounty prize from the regular prize.
   if (!reportsFinishBounty(t, table.tournament)) return {};
   return { bountyWon: bountyWonInRun(db, { tournamentId: t.id, userId, runKey: ggRunKey(t) }) };
@@ -2371,6 +2374,12 @@ function makeTournamentRoom(t) {
           if (seat?.player && (isShortDeckBounty(t) || room.tournament.progressiveBounty) && seat.player.bounty > 0) {
             addTransaction(playerId,'pko_winner_bounty',seat.player.bounty,t.name, (isShortDeckBounty(t) || usesFormatPlayWallet(t)) ? 'PLAY' : 'USD',
               { tournamentId:t.id,reference:`winner-head:${t.id}${ggRunKey(t)}`,onDuplicate:'skip' });
+          }
+          // A fixed-bounty knockout: nobody knocked the champion out, so their own bounty comes back to them.
+          const fixedHead = !t.chip_economy && isFixedGgKnockout(t) ? Number(t.bounty) || 0 : 0;
+          if (seat?.player && fixedHead > 0) {
+            addTransaction(playerId, 'bounty', fixedHead, `${t.name} — own bounty`, usesFormatPlayWallet(t) ? 'PLAY' : 'USD',
+              { tournamentId: t.id, reference: `winner-head:${t.id}${ggRunKey(t)}`, onDuplicate: 'skip' });
           }
           if (seat?.player && !t.chip_economy && !usesFormatPlayWallet(t) && !isShortDeckBounty(t)) seat.player.stack += prize;
           table.tournament.winner = { nick, id: playerId, prize, ...(room.deal?.status === 'made' ? {dealMade:true} : {}) };
@@ -2830,7 +2839,7 @@ function pruneShowcaseTournaments() {
 }
 
 /**
- * Keep one registering, one late-registration and one running bot event per game.
+ * One bot tournament every :00 and :30, rotating games, and always one running (planShowcase).
  * Runs on the tournament scheduler tick; each step is isolated so one bad event
  * cannot stop the others.
  */
@@ -3377,13 +3386,9 @@ const server = http.createServer(async (req, res) => {
         OR (phase_type='final' AND phase_group<>'' AND EXISTS (SELECT 1 FROM tournament_phase_qualifiers q WHERE q.phase_group=tournaments.phase_group AND q.user_id=?))) ORDER BY start_at`).all(uid, uid, uid, uid, uid);
       let rows=readRows();
       const covered=rows.filter(t=>isShowcaseId(t.id)&&t.status==='running'&&showcaseCoversActivePhase(t,Date.now()));
-      const needsCoverage=SHOWCASE_FORMATS.some(fmt=>{
-        const live=covered.filter(t=>t.id.startsWith(`showcase-${fmt.key}-`));
-        const now=Date.now();
-        const late=live.some(t=>t.late_reg>0&&Date.parse(t.start_at)+t.late_reg*60_000>now);
-        const running=live.some(t=>Date.parse(t.start_at)+t.late_reg*60_000<=now);
-        return !late||!running;
-      });
+      // A visitor must never find the lobby without a running tournament: when none is running,
+      // the keeper starts one now instead of waiting for its next tick.
+      const needsCoverage=!covered.length;
       if(SHOWCASE_ENABLED&&needsCoverage){
         keepShowcaseTournaments();
         rows=readRows();

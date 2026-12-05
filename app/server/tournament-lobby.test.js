@@ -139,6 +139,7 @@ test('tournament tables deal the advertised format, not always Hold\'em', async 
   assert.equal(tournamentGame({ format: 'PLO', game: 'holdem' }), 'omaha');
   assert.equal(tournamentGame({ format: 'Short Deck', game: 'holdem' }), 'shortdeck');
   assert.equal(tournamentGame({ format: 'PLO-5', game: 'holdem' }), 'omaha5', 'PLO-5 deals five hole cards');
+  assert.equal(tournamentGame({ format: 'PLO-6', game: 'holdem' }), 'omaha6', 'PLO-6 deals six hole cards');
   assert.equal(tournamentGame({ format: 'NLH', game: 'holdem' }), 'holdem');
   assert.equal(tournamentGame({ format: '', game: 'omaha' }), 'omaha');
   assert.equal(tournamentGame({}), 'holdem');

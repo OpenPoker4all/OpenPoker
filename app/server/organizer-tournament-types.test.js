@@ -10,8 +10,8 @@ import { ggTournamentDescriptorPatch } from './gg-tournament-catalog.js';
 const base = { buyin: 1000, fee: 100, starting_stack: 10000, table_size: 8 };
 const columns = (type, extra = {}, economy = 'play_money') => organizerTournamentColumns({ type, ...base, ...extra }, { economy });
 
-test('the builder offers the six core types, N-Stack, Shootout and All-in or Fold', () => {
-  assert.deepEqual(Object.keys(ORGANIZER_TOURNAMENT_TYPES), ['freezeout', 'reentry', 'rebuy_addon', 'pko', 'mystery', 'satellite', 'nstack', 'shootout', 'aof']);
+test('the builder offers the six core types, N-Stack, Shootout, All-in or Fold and Flipout', () => {
+  assert.deepEqual(Object.keys(ORGANIZER_TOURNAMENT_TYPES), ['freezeout', 'reentry', 'rebuy_addon', 'pko', 'knockout', 'mystery', 'satellite', 'nstack', 'shootout', 'aof', 'flipout']);
 });
 
 test('every core type runs on the GG engine with GG final stages', () => {
@@ -122,6 +122,7 @@ test('Cash Chip events refuse reload types and reloads; Play Money allows all si
   assert.equal(chips.nstack.supported, false, 'Cash Chip reserve stacks stay closed');
   assert.equal(chips.shootout.supported, false, 'Cash Chip shootouts stay closed');
   assert.equal(chips.aof.supported, false, 'Cash Chip All-in or Fold stays closed');
+  assert.equal(chips.flipout.supported, false, 'Cash Chip Flipout stays closed');
   assert.match(chips.reentry.reason, /Cash Chip/);
   assert.throws(() => columns('reentry', { reentry_max: 2 }, 'organizer'), /Cash Chip/);
   assert.throws(() => columns('pko', { bounty: 400, reentry_max: 2 }, 'organizer'), /Cash Chip/);
@@ -220,9 +221,86 @@ test("Game: every type deals Hold'em unless the organizer picks Pot-Limit Omaha"
     assert.deepEqual([c.format, c.game], ['Short Deck', 'shortdeck'], `${type} can be Short Deck`);
   }
   assert.deepEqual([columns('reentry', { format: 'PLO-5', reentry_max: 2, late_reg: 30 }).format, columns('reentry', { format: 'PLO-5', reentry_max: 2, late_reg: 30 }).game], ['PLO-5', 'omaha5']);
-  assert.throws(() => columns('freezeout', { format: 'Razz' }), /hold'em, plo, plo-5 or short deck/i);
+  const plo6 = columns('pko', { format: 'PLO-6', table_size: 6, bounty: 300 });
+  assert.deepEqual([plo6.format, plo6.game, plo6.seats_per_table], ['PLO-6', 'omaha6', 6]);
+  assert.throws(() => columns('freezeout', { format: 'PLO-6', table_size: 8 }), /plo-6 tables are 6-max/i);
+  assert.throws(() => columns('freezeout', { format: 'Razz' }), /hold'em, plo, plo-5, plo-6 or short deck/i);
   assert.throws(() => columns('aof', { format: 'PLO-5' }), /all-in or fold is hold'em only/i);
   assert.throws(() => columns('aof', { format: 'Short Deck' }), /all-in or fold is hold'em only/i);
   assert.throws(() => columns('aof', { format: 'PLO' }), /all-in or fold is hold'em only/i);
   assert.equal(columns('aof').format, 'NLH');
+});
+
+test('Flipout: Hold\'em where every hand is all-in, with the field set at the start', () => {
+  const c = columns('flipout', { late_reg: 60, reentry_max: 3, speed: 'slow', table_size: 9, bounty: 300 });
+  assert.equal(c.mode, 'FLIPOUT', 'the table puts every player all-in before the flop');
+  assert.deepEqual([c.format, c.game], ['NLH', 'holdem']);
+  assert.equal(c.structure_type, 'hyper');
+  assert.equal(c.late_reg, 0);
+  assert.equal(c.reentry_max, 0);
+  assert.equal(c.bounty, 0);
+  assert.equal(c.break_every_min, 0, 'an all-in-every-hand event lasts minutes; there are no breaks');
+  assert.throws(() => columns('flipout', { format: 'PLO' }), /flipout is hold'em only/i);
+  const patch = ggTournamentDescriptorPatch({ ...base, ...c, start_at: new Date().toISOString() });
+  assert.equal(patch.payoutCurve, 'gg');
+});
+
+test('Time limit: GG survival cutoff on Freezeout, Re-entry and PKO, closing late registration first', () => {
+  assert.deepEqual([columns('freezeout').time_limit_min, columns('freezeout').survival_top_n], [0, 0], 'off unless asked for');
+  const pko = columns('pko', { bounty: 300, late_reg: 20, time_limit_min: 45, survival_top_n: 9 });
+  assert.deepEqual([pko.time_limit_min, pko.survival_top_n], [45, 9]);
+  const patch = ggTournamentDescriptorPatch({ ...base, ...pko, start_at: '2026-12-10T12:00:00.000Z' });
+  assert.equal(patch.timeLimitEndsAt, Date.parse('2026-12-10T12:45:00.000Z'));
+  assert.equal(patch.survivalTopN, 9);
+  assert.equal(columns('reentry', { reentry_max: 2, late_reg: 20, time_limit_min: 30 }).survival_top_n, 9, 'one final table by default');
+  assert.equal(columns('freezeout', { late_reg: 0, time_limit_min: 10, survival_top_n: 2 }).time_limit_min, 10);
+  assert.throws(() => columns('freezeout', { time_limit_min: 30 }), /late registration must close before the time limit/i, 'the default 90-minute late registration outlasts it');
+  assert.throws(() => columns('freezeout', { late_reg: 0, time_limit_min: 5 }), /time-limit minutes from 10 to 240/);
+  assert.throws(() => columns('freezeout', { late_reg: 0, time_limit_min: 30, survival_top_n: 1 }), /survivors from 2 to 100/);
+  assert.throws(() => columns('freezeout', { late_reg: 0, time_limit_min: 30, survival_top_n: 9, max_players: 9 }), /fewer than the 9-player limit/);
+  for (const type of ['knockout', 'mystery', 'nstack', 'shootout', 'aof', 'flipout']) {
+    assert.throws(() => columns(type, { bounty: 300, late_reg: 0, time_limit_min: 30 }), /time limit is available for freezeout, re-entry and pko/i, type);
+  }
+  assert.throws(() => organizerTournamentColumns({ type: 'freezeout', buyin: 1000, late_reg: 0, time_limit_min: 30 }, { economy: 'chips' }), /cash chip time-limited/i);
+});
+
+test('Early Bird: bonus starting chips for registering before the start, on types with a normal stack', () => {
+  assert.equal(columns('freezeout').early_bird_pct, 0, 'off unless asked for');
+  for (const type of ['freezeout', 'reentry', 'pko', 'knockout', 'mystery']) {
+    assert.equal(columns(type, { bounty: 300, reentry_max: 2, late_reg: 30, early_bird_pct: 10 }).early_bird_pct, 10, type);
+  }
+  assert.equal(columns('rebuy_addon', { rebuy_max: 2, rebuy_until_level: 4, early_bird_pct: 50 }).early_bird_pct, 50);
+  assert.throws(() => columns('freezeout', { early_bird_pct: 51 }), /Early Bird percent from 1 to 50/);
+  assert.throws(() => columns('freezeout', { early_bird_pct: 2.5 }), /Early Bird percent/);
+  for (const type of ['nstack', 'shootout', 'aof', 'flipout']) {
+    assert.throws(() => columns(type, { early_bird_pct: 10 }), /early bird bonus is not available/i, type);
+  }
+  assert.throws(() => organizerTournamentColumns({ type: 'freezeout', buyin: 1000, early_bird_pct: 10 }, { economy: 'chips' }), /cash chip early bird/i);
+});
+
+test('Featured Final Table: GG final-table features on events that play down to one table', () => {
+  const off = columns('freezeout');
+  assert.deepEqual([off.featured_final_table, off.fft_hands_per_level], [0, 10], 'off unless asked for');
+  const on = columns('pko', { bounty: 300, featured_final_table: true });
+  assert.deepEqual([on.featured_final_table, on.fft_hands_per_level], [1, 10], 'GG levels every 10 hands by default');
+  const patch = ggTournamentDescriptorPatch({ ...base, ...columns('freezeout', { featured_final_table: true, fft_hands_per_level: 15 }), start_at: new Date().toISOString() });
+  assert.deepEqual([patch.featuredFinalTable, patch.fftHandsPerLevel, patch.fftSeatPickEnabled], [true, 15, true]);
+  for (const type of ['reentry', 'rebuy_addon', 'knockout', 'mystery', 'nstack']) {
+    assert.equal(columns(type, { bounty: 300, reentry_max: 2, late_reg: 30, rebuy_max: 2, rebuy_until_level: 4, featured_final_table: true }).featured_final_table, 1, type);
+  }
+  assert.throws(() => columns('freezeout', { featured_final_table: true, fft_hands_per_level: 4 }), /hands per final-table level from 5 to 30/);
+  for (const type of ['shootout', 'aof', 'flipout']) {
+    assert.throws(() => columns(type, { featured_final_table: true }), /featured final table is not available/i, type);
+  }
+  assert.throws(() => organizerTournamentColumns({ type: 'freezeout', buyin: 1000, featured_final_table: true }, { economy: 'chips' }), /cash chip featured final/i);
+});
+
+test('Knockout: a fixed bounty on every player, paid whole to whoever knocks them out', () => {
+  const c = columns('knockout', { bounty: 400 });
+  assert.equal(c.mode, 'BOUNTY');
+  assert.equal(c.bounty, 400);
+  assert.equal(c.bounty_variant, '', 'not progressive: the bounty never grows');
+  assert.equal(c.payout_curve, 'gg');
+  assert.throws(() => columns('knockout', { bounty: 1000 }), /bounty/i, 'the bounty is part of the buy-in');
+  assert.equal(organizerTypeSupport('cash_chips').knockout.supported, false, 'Cash Chip knockouts stay closed');
 });

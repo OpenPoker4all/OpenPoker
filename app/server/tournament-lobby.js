@@ -133,7 +133,7 @@ export function tournamentLobby({ t, room, full, registrants = [], now = Date.no
   return { structure, breaks, lateReg, clock: null, players: [], stacks: null, tables: [], ...extra };
 }
 
-const FORMAT_GAME = { NLH: 'holdem', PLO: 'omaha', 'PLO-5': 'omaha5', 'Short Deck': 'shortdeck' };
+const FORMAT_GAME = { NLH: 'holdem', PLO: 'omaha', 'PLO-5': 'omaha5', 'PLO-6': 'omaha6', 'Short Deck': 'shortdeck' };
 const TOURNAMENT_GAMES = new Set(Object.values(FORMAT_GAME));
 
 /** The game a tournament's flight tables deal: the advertised format wins over the legacy game column. */

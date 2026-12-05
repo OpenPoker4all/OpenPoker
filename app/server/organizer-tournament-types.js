@@ -10,6 +10,8 @@ const CASH_CHIP_SATELLITE = 'Cash Chip satellites are not available yet: a won s
 const CASH_CHIP_NSTACK = 'Cash Chip N-Stack tournaments are not available yet.';
 const CASH_CHIP_SHOOTOUT = 'Cash Chip shootouts are not available yet.';
 const CASH_CHIP_AOF = 'Cash Chip All-in or Fold tournaments are not available yet.';
+const CASH_CHIP_KNOCKOUT = 'Cash Chip knockout tournaments are not available yet.';
+const CASH_CHIP_FLIPOUT = 'Cash Chip Flipout tournaments are not available yet.';
 /** GG's All-in or Fold start: 8 big blinds at the AoF ladder's first level (5/10). */
 const AOF_STARTING_STACK = 80;
 /** GG's N-Stack events give three stacks; organizers may choose 2 to 5. */
@@ -22,19 +24,37 @@ const REENTRY_NEEDS_LATE_REG = 'Re-entries close with late registration: give it
 const SPEEDS = new Set(['regular', 'turbo', 'hyper', 'slow']);
 const CARRY_MODES = new Set(['best', 'combine']);
 const MIN_ADVANCE_PCT = 5;
+/** GG time-limited events: the types that can take a cutoff, and its bounds. */
+const TIME_LIMIT_TYPES = new Set(['freezeout', 'reentry', 'pko']);
+const MIN_TIME_LIMIT_MIN = 10;
+const MAX_TIME_LIMIT_MIN = 240;
+/** GG's time-limited events keep one final table; organizers may choose 2 to 100 survivors. */
+const DEFAULT_SURVIVORS = 9;
+const MIN_SURVIVORS = 2;
+const MAX_SURVIVORS = 100;
+/** GG Early Bird: players who register before the start get bonus starting chips (GG's own events give 10%). */
+const EARLY_BIRD_TYPES = new Set(['freezeout', 'reentry', 'rebuy_addon', 'pko', 'knockout', 'mystery', 'satellite']);
+const MAX_EARLY_BIRD_PCT = 50;
+/** GG Featured Final Table: the types that play down to an ordinary final table, and the hand-count level bounds. */
+const FFT_TYPES = new Set(['freezeout', 'reentry', 'rebuy_addon', 'pko', 'knockout', 'mystery', 'nstack']);
+const DEFAULT_FFT_HANDS_PER_LEVEL = 10;
+const MIN_FFT_HANDS_PER_LEVEL = 5;
+const MAX_FFT_HANDS_PER_LEVEL = 30;
 const MAX_ADVANCE_PCT = 50;
 
-/** The six core types, N-Stack, Shootout and All-in or Fold, in the order the builder lists them. */
+/** The six core types, N-Stack, Shootout, All-in or Fold and Flipout, in the order the builder lists them. */
 export const ORGANIZER_TOURNAMENT_TYPES = Object.freeze({
   freezeout: Object.freeze({ label: 'Freezeout', mode: 'STANDARD', reloads: false }),
   reentry: Object.freeze({ label: 'Re-entry', mode: 'STANDARD', reloads: true }),
   rebuy_addon: Object.freeze({ label: 'Rebuy + Add-on', mode: 'STANDARD', reloads: true }),
   pko: Object.freeze({ label: 'Bounty (PKO)', mode: 'BOUNTY', reloads: false }),
+  knockout: Object.freeze({ label: 'Knockout', mode: 'BOUNTY', reloads: false }),
   mystery: Object.freeze({ label: 'Mystery Bounty', mode: 'MYSTERY', reloads: false }),
   satellite: Object.freeze({ label: 'Satellite', mode: 'SATELLITE', reloads: false }),
   nstack: Object.freeze({ label: 'N-Stack', mode: 'STANDARD', reloads: false }),
   shootout: Object.freeze({ label: 'Shootout', mode: 'SHOOTOUT', reloads: false }),
   aof: Object.freeze({ label: 'All-in or Fold', mode: 'STANDARD', reloads: false }),
+  flipout: Object.freeze({ label: 'Flipout', mode: 'FLIPOUT', reloads: false }),
 });
 
 const bad = (message) => Object.assign(new Error(message), { status: 400 });
@@ -56,6 +76,8 @@ export function organizerTypeSupport(economy) {
     if (chips && type === 'nstack') return [type, { supported: false, reason: CASH_CHIP_NSTACK }];
     if (chips && type === 'shootout') return [type, { supported: false, reason: CASH_CHIP_SHOOTOUT }];
     if (chips && type === 'aof') return [type, { supported: false, reason: CASH_CHIP_AOF }];
+    if (chips && type === 'knockout') return [type, { supported: false, reason: CASH_CHIP_KNOCKOUT }];
+    if (chips && type === 'flipout') return [type, { supported: false, reason: CASH_CHIP_FLIPOUT }];
     return [type, { supported: true, reason: '' }];
   }));
 }
@@ -97,13 +119,59 @@ function satelliteFunding(input, buyin, seat, reentries) {
 }
 
 /** The games an organizer event can deal (tournamentGame reads `format`; `game` keeps the legacy column in step). */
-const ORGANIZER_GAMES = Object.freeze({ NLH: 'holdem', PLO: 'omaha', 'PLO-5': 'omaha5', 'Short Deck': 'shortdeck' });
+const ORGANIZER_GAMES = Object.freeze({ NLH: 'holdem', PLO: 'omaha', 'PLO-5': 'omaha5', 'PLO-6': 'omaha6', 'Short Deck': 'shortdeck' });
+// Six hole cards each leave one 52-card deck enough for at most 7 players, so PLO-6 runs 6-max.
+const PLO6_TABLE_SIZE = 6;
 
 function gameColumns(input, type) {
   const format = input.format === undefined || input.format === null || input.format === '' ? 'NLH' : String(input.format);
-  if (!Object.hasOwn(ORGANIZER_GAMES, format)) throw bad("Choose Hold'em, PLO, PLO-5 or Short Deck.");
+  if (!Object.hasOwn(ORGANIZER_GAMES, format)) throw bad("Choose Hold'em, PLO, PLO-5, PLO-6 or Short Deck.");
   if (type === 'aof' && format !== 'NLH') throw bad("All-in or Fold is Hold'em only.");
+  if (type === 'flipout' && format !== 'NLH') throw bad("Flipout is Hold'em only.");
+  if (format === 'PLO-6' && Number(input.table_size) !== PLO6_TABLE_SIZE) throw bad('PLO-6 tables are 6-max: one deck has enough cards for at most 7 players.');
   return { format, game: ORGANIZER_GAMES[format] };
+}
+
+/**
+ * GG time-limited play: when the clock runs out, everyone outside the top `survival_top_n` stacks
+ * is eliminated and their bounties roll into the prize pool (tournament-room: the survival cutoff).
+ * No columns when `time_limit_min` is absent or 0.
+ */
+function timeLimitColumns(input, type, economy) {
+  if (input.time_limit_min === undefined || input.time_limit_min === null || Number(input.time_limit_min) === 0) return {};
+  if (economy !== 'play_money') throw bad('Cash Chip time-limited tournaments are not available yet.');
+  if (!TIME_LIMIT_TYPES.has(type)) throw bad('A time limit is available for Freezeout, Re-entry and PKO events.');
+  const minutes = wholeNumber(input.time_limit_min, 'time-limit minutes', { min: MIN_TIME_LIMIT_MIN, max: MAX_TIME_LIMIT_MIN });
+  const lateReg = input.late_reg === undefined ? DEFAULT_LATE_REG_MIN : Math.round(Number(input.late_reg) || 0);
+  if (lateReg >= minutes) throw bad(`Late registration must close before the time limit: make it shorter than ${minutes} minutes.`);
+  const survivors = wholeNumber(input.survival_top_n ?? DEFAULT_SURVIVORS, 'survivors', { min: MIN_SURVIVORS, max: MAX_SURVIVORS });
+  const cap = Number(input.max_players ?? DEFAULT_MAX_PLAYERS);
+  if (survivors >= cap) throw bad(`Survivors must be fewer than the ${cap}-player limit.`);
+  return { time_limit_min: minutes, survival_top_n: survivors };
+}
+
+/**
+ * GG Early Bird: everyone registered before the start begins with `early_bird_pct` percent more
+ * chips (index.js: withEarlyBirdChips). Chips only: no money moves. No columns when absent or 0.
+ */
+function earlyBirdColumns(input, type, economy) {
+  if (input.early_bird_pct === undefined || input.early_bird_pct === null || Number(input.early_bird_pct) === 0) return {};
+  if (economy !== 'play_money') throw bad('Cash Chip Early Bird bonuses are not available yet.');
+  if (!EARLY_BIRD_TYPES.has(type)) throw bad('An Early Bird bonus is not available for N-Stack, Shootout, All-in or Fold or Flipout events.');
+  return { early_bird_pct: wholeNumber(input.early_bird_pct, 'Early Bird percent', { min: 1, max: MAX_EARLY_BIRD_PCT }) };
+}
+
+/**
+ * GG Featured Final Table: when the field reaches one table, blinds roll back to a 40-100 big blind
+ * average, levels go up every `fft_hands_per_level` hands, finalists pick their seats and a chess
+ * clock starts (tournament-room: the final-table formation). No columns when `featured_final_table` is off.
+ */
+function featuredFinalTableColumns(input, type, economy) {
+  if (!input.featured_final_table) return {};
+  if (economy !== 'play_money') throw bad('Cash Chip Featured Final Tables are not available yet.');
+  if (!FFT_TYPES.has(type)) throw bad('A Featured Final Table is not available for Satellite, Shootout, All-in or Fold or Flipout events.');
+  const hands = wholeNumber(input.fft_hands_per_level ?? DEFAULT_FFT_HANDS_PER_LEVEL, 'hands per final-table level', { min: MIN_FFT_HANDS_PER_LEVEL, max: MAX_FFT_HANDS_PER_LEVEL });
+  return { featured_final_table: 1, fft_hands_per_level: hands };
 }
 
 /** GG final stages and breaks every core type shares. */
@@ -133,6 +201,11 @@ function sharedColumns(input, type) {
     addon_chips: 0,
     bounty_variant: '',
     bounty: 0,
+    time_limit_min: 0,
+    survival_top_n: 0,
+    early_bird_pct: 0,
+    featured_final_table: 0,
+    fft_hands_per_level: DEFAULT_FFT_HANDS_PER_LEVEL,
   };
 }
 
@@ -149,7 +222,7 @@ export function organizerTournamentColumns(input = {}, { economy = 'play_money',
   if (!support.supported) throw bad(support.reason);
   const buyin = Math.max(0, Math.round(Number(input.buyin) || 0));
   const startingStack = Math.max(100, Math.round(Number(input.starting_stack) || 10_000));
-  const columns = { ...sharedColumns(input, type), ...gameColumns(input, type), mode: spec.mode };
+  const columns = { ...sharedColumns(input, type), ...gameColumns(input, type), mode: spec.mode, ...timeLimitColumns(input, type, economy), ...earlyBirdColumns(input, type, economy), ...featuredFinalTableColumns(input, type, economy) };
 
   if (type === 'reentry') {
     const max = wholeNumber(input.reentry_max ?? 0, 're-entries', { min: 1, unlimited: true });
@@ -177,6 +250,10 @@ export function organizerTournamentColumns(input = {}, { economy = 'play_money',
   if (type === 'pko') {
     return { ...columns, bounty_variant: 'pko', bounty: bountyWithinBuyin(input, buyin), reentry_max: withReentries(optionalReentries(input, economy), input) };
   }
+  if (type === 'knockout') {
+    // A fixed bounty: paid whole to whoever knocks the player out, and never added to anyone's head.
+    return { ...columns, bounty_variant: '', bounty: bountyWithinBuyin(input, buyin), reentry_max: withReentries(optionalReentries(input, economy), input) };
+  }
   if (type === 'mystery') {
     return { ...columns, bounty: bountyWithinBuyin(input, buyin), reentry_max: withReentries(optionalReentries(input, economy), input) };
   }
@@ -196,6 +273,11 @@ export function organizerTournamentColumns(input = {}, { economy = 'play_money',
       ...columns, game: 'aof', format: 'NLH', structure_type: 'aof_step', starting_stack: AOF_STARTING_STACK,
       late_reg: 0, break_every_min: 0, break_len_min: 0, break_sync_min: null,
     };
+  }
+  if (type === 'flipout') {
+    // GG Flipout: every player is all-in every hand, so blinds never decide anything and the
+    // event runs in minutes. The field is set at the start: no late registration, re-entry or breaks.
+    return { ...columns, structure_type: 'hyper', late_reg: 0, break_every_min: 0, break_len_min: 0, break_sync_min: null };
   }
   if (type === 'satellite') {
     if (!target) throw bad('Choose the target tournament this satellite awards seats to.');
@@ -250,8 +332,12 @@ export function organizerPhaseSettings(input = {}, { organizerId, startMs, now =
   if (wantsPair && targetId) throw bad('Choose either a new Multi-Day pair or an existing Final Day, not both.');
   const type = String(input.type || '');
   if (type === 'satellite') throw bad('Satellites cannot be configured as multi-day phased events.');
+  if (Number(input.time_limit_min) > 0) throw bad('Multi-day phased events do not support a time limit yet.');
+  if (Number(input.early_bird_pct) > 0) throw bad('Multi-day phased events do not support an Early Bird bonus yet.');
+  if (input.featured_final_table) throw bad('Multi-day phased events do not support a Featured Final Table yet.');
   if (type === 'pko' || type === 'mystery') throw bad('Multi-day phased events do not support PKO or Mystery Bounty yet.');
-  if (type === 'nstack' || type === 'shootout' || type === 'aof') throw bad('Multi-day phased events do not support N-Stack, Shootout or All-in or Fold yet.');
+  if (type === 'knockout') throw bad('Multi-day phased events do not support Knockout yet.');
+  if (type === 'nstack' || type === 'shootout' || type === 'aof' || type === 'flipout') throw bad('Multi-day phased events do not support N-Stack, Shootout, All-in or Fold or Flipout yet.');
 
   const advancePct = input.day1_advance_pct === undefined ? 15 : Number(input.day1_advance_pct);
   if (!Number.isSafeInteger(advancePct) || advancePct < MIN_ADVANCE_PCT || advancePct > MAX_ADVANCE_PCT) {
