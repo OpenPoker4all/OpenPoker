@@ -14,11 +14,11 @@ test('a registering event counts down to its start in mm:ss', () => {
 
 test('a late-reg event counts down to the close of late registration', () => {
   const clock = eventClock(event({ status: 'running', start_at: at(-10), late_reg: 60 }), NOW);
-  assert.deepEqual(clock, { tone: 'late', label: 'Late reg', caption: 'Ends in', value: '50:00' });
+  assert.deepEqual(clock, { tone: 'late', label: 'Live', caption: '', value: '50 min' });
 });
 
 test('countdowns of 100 minutes or more read as whole minutes', () => {
-  assert.equal(eventClock(event({ status: 'running', start_at: at(-5), late_reg: 150 }), NOW).value, '145 min(s)');
+  assert.equal(eventClock(event({ status: 'running', start_at: at(-5), late_reg: 150 }), NOW).value, '145 min');
 });
 
 test('a running event past late registration shows no countdown', () => {
@@ -65,4 +65,10 @@ test('the prize box shows the guarantee, the collected pool, a satellite ticket 
   assert.deepEqual(prizeShown({ mode: 'SATELLITE', gtd: 0, entrants: 120, buyin: 1000 }), { kind: 'ticket' });
   assert.deepEqual(prizeShown({ gtd: 0, entrants: 12, buyin: 0, fee: 0 }), { kind: 'none' }, 'a demo freeroll claims no ticket');
   assert.deepEqual(prizeShown({ chip_economy: 1, prizePool: 500, entrants: 5, buyin: 100 }), { kind: 'chips', amount: 500 });
+});
+
+test('Flip card uses the final flight cutoff and hides the timer at expiry',()=>{
+  const t=event({status:'running',start_at:at(-50),late_reg:0,entry_closes_at:NOW+45000});
+  assert.equal(eventClock(t,NOW).value,'1 min');
+  assert.equal(eventClock(t,NOW+45000).value,'');
 });

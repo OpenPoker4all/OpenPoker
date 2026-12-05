@@ -146,6 +146,6 @@ export function withPaidFlipPools(db, rows) {
   const counts=new Map(db.prepare(`SELECT tournament_id, COUNT(*) n FROM flip_play_entries
     WHERE tournament_id IN (SELECT value FROM json_each(?)) AND status IN ('paid','consumed')
     GROUP BY tournament_id`).all(JSON.stringify(ids)).map(r=>[r.tournament_id,r.n]));
-  return rows.map(t=>isFlipPlay(t) && counts.has(t.id)
-    ? {...t,prizePool:poolFromPaidStacks(t,counts.get(t.id))} : t);
+  return rows.map(t=>isFlipPlay(t)
+    ? {...t,entry_closes_at:flipFlightClosesAt(t,MAX_FLIGHTS),...(counts.has(t.id)?{prizePool:poolFromPaidStacks(t,counts.get(t.id))}:{})} : t);
 }

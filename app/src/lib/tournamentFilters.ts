@@ -11,6 +11,7 @@ export type TournamentLike = {
   readonly format?: string | null;
   readonly mode?: string | null;
   readonly blind_speed?: number | null;
+  readonly entry_closes_at?: number | null;
   readonly late_reg?: number | null;
 };
 
@@ -136,7 +137,7 @@ export function phaseOf(t: TournamentLike, nowMs: number): Phase {
   if (t.status === 'registering') return 'registering';
   if (t.status !== 'running') return 'completed';
   const start = Date.parse(t.start_at);
-  const lateEnd = start + (Number(t.late_reg) || 0) * MINUTE_MS;
+  const lateEnd = t.entry_closes_at ?? (start + (Number(t.late_reg) || 0) * MINUTE_MS);
   return Number.isFinite(start) && nowMs < lateEnd ? 'late' : 'running';
 }
 
