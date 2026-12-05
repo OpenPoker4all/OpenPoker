@@ -184,7 +184,7 @@ function playTargetStack(t: any): number | null {
 }
 
 export function RulesPanel({ t }: { t: any }) {
-  const game = t.format === 'PLO' ? 'omaha' : t.format === 'Short Deck' ? 'shortdeck' : 'holdem';
+  const game = t.format === 'PLO' ? 'omaha' : t.format === 'PLO-5' ? 'omaha5' : t.format === 'Short Deck' ? 'shortdeck' : 'holdem';
   if (t.ruleset === 'play_flip_go') return <div className="tl-rules">
     <h4>Flip stage</h4><p>{flightRules.body}</p>
     <h4>Go stage</h4><p>Win a Flip table to qualify. Chips you qualify with across flights are combined for the Go stage, where regular Hold’em betting begins.</p>

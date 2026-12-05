@@ -4,6 +4,15 @@ export type CoreType = 'freezeout' | 'reentry' | 'rebuy_addon' | 'pko' | 'myster
 export type CoreSpeed = 'regular' | 'turbo' | 'hyper' | 'slow';
 export type Reloads = number | 'unlimited';
 export type Day1CarryMode = 'best' | 'combine';
+export type CoreGame = 'NLH' | 'PLO' | 'PLO-5' | 'Short Deck';
+
+/** The games an organizer event can deal (server: gameColumns). All-in or Fold is Hold'em only. */
+export const CORE_GAMES: ReadonlyArray<{ key: CoreGame; label: string; blurb: string }> = [
+  { key: 'NLH', label: "Hold'em", blurb: "No-Limit Hold'em: two hole cards." },
+  { key: 'PLO', label: 'PLO', blurb: 'Pot-Limit Omaha: four hole cards, use exactly two. Bets are capped at the pot.' },
+  { key: 'PLO-5', label: 'PLO-5', blurb: 'Pot-Limit Omaha with five hole cards: still use exactly two. Bets are capped at the pot.' },
+  { key: 'Short Deck', label: 'Short Deck', blurb: 'A 36-card deck with no 2s to 5s. A flush beats a full house.' },
+];
 
 export const CORE_TYPES: ReadonlyArray<{ key: CoreType; label: string; blurb: string }> = [
   { key: 'freezeout', label: 'Freezeout', blurb: 'One entry per player. Bust and you are out.' },
@@ -30,7 +39,7 @@ export const withSpeed = (form: CoreForm, speed: CoreSpeed): CoreForm =>
   ({ ...form, speed, blind_speed: CORE_SPEEDS.find((s) => s.key === speed)?.levelMinutes ?? form.blind_speed });
 
 export type CoreForm = {
-  type: CoreType; name: string; speed: CoreSpeed; blind_speed: number; start_at: string;
+  type: CoreType; game: CoreGame; name: string; speed: CoreSpeed; blind_speed: number; start_at: string;
   buyin: number; fee: number; starting_stack: number; table_size: 6 | 8 | 9; max_players: number; late_reg: number;
   reentry_max: Reloads; rebuy_max: Reloads; rebuy_until_level: number; rebuy_cost: number; rebuy_chips: number;
   addon_chips: number; addon_cost: number; addon_fee: number; bounty: number; target_tournament_id: string; n_stacks: number;
@@ -45,7 +54,7 @@ function addHoursLocal(localDateTime: string, hours: number): string {
 }
 
 export const defaultCoreForm = (startLocal: string): CoreForm => ({
-  type: 'freezeout', name: '', speed: 'regular', blind_speed: 10, start_at: startLocal,
+  type: 'freezeout', game: 'NLH', name: '', speed: 'regular', blind_speed: 10, start_at: startLocal,
   buyin: 1000, fee: 100, starting_stack: 10000, table_size: 8, max_players: 1000, late_reg: 90,
   reentry_max: 2, rebuy_max: 'unlimited', rebuy_until_level: 6, rebuy_cost: 1000, rebuy_chips: 10000,
   addon_chips: 15000, addon_cost: 1000, addon_fee: 0, bounty: 500, target_tournament_id: '', n_stacks: 3,
@@ -68,7 +77,7 @@ export function corePayload(form: CoreForm, startIso: string): Record<string, un
     }
     : {};
   const shared = {
-    economy: 'play_money', type: form.type, name: form.name.trim(), speed: form.speed, blind_speed: form.blind_speed, start_at: startIso,
+    economy: 'play_money', type: form.type, format: form.type === 'aof' ? 'NLH' : form.game, name: form.name.trim(), speed: form.speed, blind_speed: form.blind_speed, start_at: startIso,
     buyin: form.buyin, fee: form.fee, starting_stack: form.starting_stack, table_size: form.table_size,
     max_players: form.max_players, late_reg: form.late_reg,
     ...multiDay,

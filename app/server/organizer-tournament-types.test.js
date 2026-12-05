@@ -208,3 +208,21 @@ test('All-in or Fold: GG 8-big-blind start, blinds up every hand, no ante or lat
   assert.equal(patch.levelEveryHands, 1);
   assert.equal(patch.anteMode, 'none');
 });
+
+test("Game: every type deals Hold'em unless the organizer picks Pot-Limit Omaha", () => {
+  assert.deepEqual([columns('freezeout').format, columns('freezeout').game], ['NLH', 'holdem']);
+  for (const type of ['freezeout', 'reentry', 'pko', 'mystery', 'nstack', 'shootout']) {
+    const c = columns(type, { format: 'PLO', bounty: 300, reentry_max: 2, late_reg: 30 });
+    assert.deepEqual([c.format, c.game], ['PLO', 'omaha'], `${type} can be Pot-Limit Omaha`);
+  }
+  for (const type of ['freezeout', 'pko', 'shootout']) {
+    const c = columns(type, { format: 'Short Deck', bounty: 300 });
+    assert.deepEqual([c.format, c.game], ['Short Deck', 'shortdeck'], `${type} can be Short Deck`);
+  }
+  assert.deepEqual([columns('reentry', { format: 'PLO-5', reentry_max: 2, late_reg: 30 }).format, columns('reentry', { format: 'PLO-5', reentry_max: 2, late_reg: 30 }).game], ['PLO-5', 'omaha5']);
+  assert.throws(() => columns('freezeout', { format: 'Razz' }), /hold'em, plo, plo-5 or short deck/i);
+  assert.throws(() => columns('aof', { format: 'PLO-5' }), /all-in or fold is hold'em only/i);
+  assert.throws(() => columns('aof', { format: 'Short Deck' }), /all-in or fold is hold'em only/i);
+  assert.throws(() => columns('aof', { format: 'PLO' }), /all-in or fold is hold'em only/i);
+  assert.equal(columns('aof').format, 'NLH');
+});
