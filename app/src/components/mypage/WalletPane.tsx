@@ -3,12 +3,13 @@ import {playMoney} from '../../lib/tournamentMoney';
 import {useWalletTotals} from '../../lib/useWalletTotals';
 import { useApp } from '../../lib/store';
 import { sound } from '../../lib/sound';
+import { appLocale } from '../../lib/appLocale';
 
 /** My Wallet (reference 040): the four balances, ticket row and refresh. */
 export function WalletPane() {
   const { user, refreshUser, navigate, toast } = useApp();
   const totals=useWalletTotals(true,Boolean(user && !user.is_guest));
-  const shown=(n:number|null)=>n===null?'—':n.toLocaleString();
+  const shown=(n:number|null)=>n===null?'—':n.toLocaleString(appLocale());
   const [busy, setBusy] = useState(false);
 
   const refresh = async () => {
@@ -28,12 +29,14 @@ export function WalletPane() {
 
   return (
     <div className="wallet">
-      <p className="account-eyebrow">YOUR BALANCES</p>
-      <h2>My wallet</h2>
-      <p className="wallet-note">Play Money is free for practice. Cash Chips belong to your organizers. Diamonds are available through Marketplace.</p>
-      <button type="button" className="wallet-refresh" onClick={refresh} disabled={busy}>
-        <span aria-hidden="true">↻</span> {busy ? 'Refreshing…' : 'Refresh'}
-      </button>
+      <header className="mpp-intro wallet-intro">
+        <p className="account-eyebrow">YOUR BALANCES</p>
+        <h2>My wallet</h2>
+        <p className="wallet-note">Play Money is free for practice. Cash Chips belong to your organizers. Diamonds are available through Marketplace.</p>
+        <button type="button" className="wallet-refresh" onClick={refresh} disabled={busy}>
+          <span aria-hidden="true">↻</span> {busy ? 'Refreshing…' : 'Refresh'}
+        </button>
+      </header>
 
       <div className="wallet-cards">
         {cards.map((c) => (

@@ -1,0 +1,53 @@
+/* Desktop game tab strip (Home, All-in or Fold, Fast Fold, Hold'em, PLO, Short Deck, Jackpot SNG,
+   Battle Royale): a frosted glass shelf with a gold hairline, glass tiles whose emblem sits on a lit
+   disc, and a selected tile that keeps its red glow, gains a gold underline and a slow shine.
+   Loaded after game-tabs.css, which keeps the tile sizes. */
+@property --gt-shine-x { syntax: '<percentage>'; inherits: false; initial-value: -60%; }
+
+@media (min-width: 761px) {
+  .game-tabs {
+    position: relative;
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .01)),
+      linear-gradient(180deg, #11100f, #080707);
+    border-bottom: 1px solid rgba(231, 194, 115, .28);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 6px 18px -8px rgba(0, 0, 0, .8);
+  }
+  .game-tabs .mode-tab {
+    border-color: rgba(255, 255, 255, .1);
+    background:
+      linear-gradient(160deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, .015) 55%),
+      linear-gradient(180deg, #1b1a1d, #0d0c0e);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .1), inset 0 -1px 0 rgba(0, 0, 0, .4);
+  }
+  /* The emblem sits on a soft gold disc so it reads as a lit icon, not a sticker. */
+  .game-tabs .mode-tab-emblem {
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(242, 196, 92, .28), rgba(242, 196, 92, .06) 70%, transparent);
+  }
+  .game-tabs .mode-tab:hover { border-color: rgba(242, 196, 92, .55); }
+  .game-tabs .mode-tab.active {
+    background:
+      linear-gradient(105deg, transparent calc(var(--gt-shine-x) - 12%), rgba(255, 240, 205, .28) var(--gt-shine-x), transparent calc(var(--gt-shine-x) + 12%)),
+      radial-gradient(120% 140% at 30% 0%, #ef4a57, #b0202d 55%, #6e0f18);
+    animation: gtShine 4.5s ease-in-out infinite;
+  }
+  /* Gold underline under the selected tile. */
+  .game-tabs .mode-tab.active::after {
+    content: ''; position: absolute; left: 14px; right: 14px; bottom: 2px; height: 2px; border-radius: 2px;
+    pointer-events: none; background: linear-gradient(90deg, transparent, #fff1c2, #f2c45c, transparent);
+    box-shadow: 0 0 8px rgba(242, 196, 92, .8);
+  }
+  .game-tabs .mode-tab:focus-visible { outline: 2px solid #f2c45c; outline-offset: 2px; }
+}
+/* From 1121px the account name shows under the avatar and hangs over the strip's right end
+   (tournaments hides it), so the strip keeps that corner clear instead of running the last tile
+   under the name. */
+@media (min-width: 1121px) {
+  .app-window:not(:has(.tref)) .game-tabs { padding-right: 124px; }
+  .app-window:not(:has(.tref)) .game-tabs .mode-tab { min-width: 104px; }
+}
+@keyframes gtShine { 0%, 55% { --gt-shine-x: -60%; } 100% { --gt-shine-x: 160%; } }
+@media (min-width: 761px) and (prefers-reduced-motion: reduce) {
+  .game-tabs .mode-tab.active { animation: none; }
+}

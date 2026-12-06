@@ -8,6 +8,8 @@ export type SlotGame = {
   bets: number[];
   tags: string[];
   glyphs: Record<string, string>;
+  /** The most one spin can pay (cents): wilds on every reel at the highest bet. */
+  topPrize?: number;
 };
 
 export type WinnerRow = {
@@ -33,14 +35,18 @@ export async function loadSlotGames(): Promise<SlotGame[]> {
   return body.games as SlotGame[];
 }
 
-export async function loadWinners(limit = 16): Promise<{ winners: WinnerRow[]; mine: WinnerRow | null }> {
+/** Today's biggest win per slot game name (cents), grouped on the server. */
+export type SlotBestToday = Readonly<Record<string, number>>;
+
+export async function loadWinners(limit = 16): Promise<{ winners: WinnerRow[]; mine: WinnerRow | null; best: SlotBestToday }> {
   const token = (() => { try { return localStorage.getItem('ggpoker.token'); } catch { return null; } })();
   const res = await fetch(`/api/games/winners?limit=${limit}`, {
     headers: token ? { authorization: `Bearer ${token}` } : undefined,
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body.error || 'Winners are unavailable');
-  return { winners: Array.isArray(body.winners) ? body.winners : [], mine: body.mine || null };
+  const best = body.best && typeof body.best === 'object' ? body.best : {};
+  return { winners: Array.isArray(body.winners) ? body.winners : [], mine: body.mine || null, best };
 }
 
 export const SLOT_CATEGORIES = [

@@ -8,6 +8,7 @@ import { OceanRankStrip } from '../ocean/OceanRankStrip';
 import { playMoneyUnits } from '../../lib/walletTotals';
 import { HubIcon } from './HubIcons';
 import { ProfileRoleGuide } from '../ProfileRoleGuide';
+import { appLocale } from '../../lib/appLocale';
 
 /**
  * Phone My Page (mobile reference M01–M03): who you are, your wallet with a Cashier button,
@@ -17,7 +18,7 @@ import { ProfileRoleGuide } from '../ProfileRoleGuide';
 export function MobileAccountHub({ onOpen }: { onOpen: (tab: string) => void }) {
   const { user, navigate, dmUnread, logout } = useApp();
   const totals=useWalletTotals(true,Boolean(user && !user.is_guest));
-  const shown=(n:number|null)=>n===null?'—':n.toLocaleString();
+  const shown=(n:number|null)=>n===null?'—':n.toLocaleString(appLocale());
   const go = (target: HubTarget) => ('tab' in target ? onOpen(target.tab) : navigate(target.route));
 
   if (!user) {
@@ -67,12 +68,12 @@ export function MobileAccountHub({ onOpen }: { onOpen: (tab: string) => void }) 
           <button type="button" onClick={() => onOpen('wallet')}>Details ›</button>
         </div>
         <div className="ma-balance">
-          <b>{playMoneyUnits(user.balance).toLocaleString()}</b>
+          <b>{playMoneyUnits(user.balance).toLocaleString(appLocale())}</b>
           <small>Play Money · free chips, no cash value</small>
         </div>
         <div className="ma-wallet-row">
           <span><small>Cash Chips</small>{shown(totals.cashChips)}</span>
-          <span><small>Tickets</small>{(user.tickets ?? 0).toLocaleString()}</span>
+          <span><small>Tickets</small>{(user.tickets ?? 0).toLocaleString(appLocale())}</span>
           <span><small>Diamonds</small>{shown(totals.diamonds)}</span>
         </div>
         <button type="button" className="ma-cashier" onClick={() => navigate('/cashier')}>Cashier</button>

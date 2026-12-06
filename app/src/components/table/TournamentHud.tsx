@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { money } from '../../lib/api';
 import { satelliteTicketsLabel, tablePrizeText, type PayoutRow } from '../../lib/tournamentPrizes';
 import { infoBoxRows } from '../../lib/tournamentInfoBox';
 import { BubbleChip } from './BubbleChip';
 import { hudBounty, hudModeLabel } from '../../lib/seatBounty';
+import { appLocale } from '../../lib/appLocale';
+import { playMoney } from '../../lib/tournamentMoney';
 
 type MysteryPoolHud = {
   remainingCount: number;
@@ -30,7 +31,7 @@ type T = {
 /** Tournament HUD on the felt: level, blinds/BB ante, synchronized break, hand-for-hand bubble, Mystery envelopes, FFT & prize pool. */
 export function TournamentHud({ tournament, sb, bb, ante, walletKind }: { tournament: T; sb: number; bb: number; ante: number; walletKind?: string }) {
   const blinds = tournament.clockBlinds ?? { sb, bb, ante };
-  const amount = (value: number) => walletKind === 'play_money' ? value.toLocaleString('en-US') + ' chips' : money(value);
+  const amount = (value: number) => walletKind === 'play_money' ? value.toLocaleString('en-US') + ' chips' : playMoney(value);
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -43,7 +44,7 @@ export function TournamentHud({ tournament, sb, bb, ante, walletKind }: { tourna
   const left = tournament.nextBlindAt ? Math.max(0, Math.ceil((tournament.nextBlindAt - now) / 1000)) : null;
   const tickets = satelliteTicketsLabel(tournament.payouts || [], tournament.playersLeft);
   const bountyRow = hudBounty(tournament, tournament.heroBounty);
-  const box = infoBoxRows({ ...tournament, tickets }, now, walletKind, money);
+  const box = infoBoxRows({ ...tournament, tickets }, now, walletKind, playMoney);
   const mm = left != null ? Math.floor(left / 60) : 0;
   const ss = left != null ? left % 60 : 0;
 
@@ -87,11 +88,11 @@ export function TournamentHud({ tournament, sb, bb, ante, walletKind }: { tourna
       )}
       <div className="tt-hud-grid">
         <div className="tt-hud-level"><span>Level</span><b>{tournament.level ?? 1}</b></div>
-        <div><span>Blinds</span><b>{blinds.sb.toLocaleString()}/{blinds.bb.toLocaleString()}{blinds.ante ? ` (${tournament.anteMode === 'bb' || tournament.anteMode === 'big-blind' ? 'BB ante ' : 'ante '}${blinds.ante.toLocaleString()})` : ''}</b></div>
+        <div><span>Blinds</span><b>{blinds.sb.toLocaleString(appLocale())}/{blinds.bb.toLocaleString(appLocale())}{blinds.ante ? ` (${tournament.anteMode === 'bb' || tournament.anteMode === 'big-blind' ? 'BB ante ' : 'ante '}${blinds.ante.toLocaleString(appLocale())})` : ''}</b></div>
         {breakSeconds>0 ? <div><span>Break remaining</span><b>{Math.floor(breakSeconds/60)}:{String(breakSeconds%60).padStart(2,'0')}</b></div> : <div><span>Next level</span><b>{left != null ? `${mm}:${String(ss).padStart(2, '0')}` : '—'}</b></div>}
         {!breakSeconds && tournament.nextBreakAt && <div><span>Break in</span><b>{Math.max(0, Math.ceil((tournament.nextBreakAt - now) / 60000))}m</b></div>}
-        <div><span>Players left</span><b>{tournament.playersLeft != null ? tournament.playersLeft.toLocaleString() : '—'}</b></div>
-        <div className={tickets ? 'tt-hud-pool tt-hud-tickets' : 'tt-hud-pool'}><span>{tickets ? 'Prize' : 'Prize pool'}</span><b className="gold">{tablePrizeText(tournament, walletKind, money)}</b></div>
+        <div><span>Players left</span><b>{tournament.playersLeft != null ? tournament.playersLeft.toLocaleString(appLocale()) : '—'}</b></div>
+        <div className={tickets ? 'tt-hud-pool tt-hud-tickets' : 'tt-hud-pool'}><span>{tickets ? 'Prize' : 'Prize pool'}</span><b className="gold">{tablePrizeText(tournament, walletKind, playMoney)}</b></div>
         {nextBreakMin != null && nextBreakMin <= 60 && breakSeconds === 0 && (
           <div><span>Next break</span><b>{nextBreakMin}m</b></div>
         )}

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import './break-card.css';
+import { appLocale } from '../../lib/appLocale';
 
 const TICK_MS = 1000;
 const two = (n: number) => String(n).padStart(2, '0');
@@ -25,7 +26,7 @@ export function BreakCard({ breakUntil, level, sb, bb }: {
   if (total.current?.until !== breakUntil) total.current = { until: breakUntil, ms: left };
   const fraction = Math.min(1, left / Math.max(1, total.current.ms));
   const secs = Math.ceil(left / 1000);
-  const resumes = new Date(breakUntil).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const resumes = new Date(breakUntil).toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit' });
 
   return (
     <section className="break-card" role="status" aria-live="polite" aria-label={`Break, play resumes at ${resumes}`}>
@@ -38,7 +39,7 @@ export function BreakCard({ breakUntil, level, sb, bb }: {
       <div className="break-card-track" aria-hidden="true"><i style={{ transform: `scaleX(${fraction})` }} /></div>
       <dl className="break-card-next">
         <div><dt>Level</dt><dd>{level ?? 1}</dd></div>
-        <div><dt>Blinds</dt><dd>{sb.toLocaleString()}/{bb.toLocaleString()}</dd></div>
+        <div><dt>Blinds</dt><dd>{sb.toLocaleString(appLocale())}/{bb.toLocaleString(appLocale())}</dd></div>
       </dl>
     </section>
   );

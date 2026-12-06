@@ -272,6 +272,8 @@ export type TableGroup = {
   readonly wait: number;
   /** First table (lobby order) with a free seat; null when the whole group is full. */
   readonly firstFree: LobbyTable | null;
+  /** Seat me: the fullest table that still has a free seat (most action), lobby order on ties. */
+  readonly bestSeat: LobbyTable | null;
   /** `join` takes `firstFree`; `joinWait` queues on the group wait list. */
   readonly action: 'join' | 'joinWait';
 };
@@ -282,11 +284,13 @@ export const tableGroupKey = (t: Pick<LobbyTable, 'game' | 'sb' | 'bb' | 'seats'
 function toGroup(key: string, members: readonly LobbyTable[]): TableGroup {
   const [first] = members;
   const firstFree = members.find((t) => !isFull(t)) ?? null;
+  const bestSeat = members.filter((t) => !isFull(t)).reduce<LobbyTable | null>((best, t) => (!best || t.players > best.players ? t : best), null);
   return {
     key, game: first.game, sb: first.sb, bb: first.bb, seats: first.seats, tables: members,
     players: members.reduce((n, t) => n + t.players, 0),
     wait: members.reduce((n, t) => n + (Number(t.wait) > 0 ? Math.floor(Number(t.wait)) : 0), 0),
     firstFree,
+    bestSeat,
     action: firstFree ? 'join' : 'joinWait',
   };
 }
@@ -302,4 +306,21 @@ export function groupTables(tables: readonly LobbyTable[]): TableGroup[] {
   }, new Map<string, LobbyTable[]>());
   return [...byKey].map(([key, members]) => toGroup(key, members))
     .sort((a, b) => b.bb - a.bb || b.sb - a.sb || b.seats - a.seats || a.game.localeCompare(b.game));
+}
+
+/**
+ * A Play Money stake as the lobby prints it, with no "$" (Play Money is not dollars): whole
+ * amounts stay short ("1", "20", "1.5K"), cents are kept ("0.50", "2.50"). The compact money
+ * format rounded 0.50 to 1.
+ */
+export function stakeMoney(cents: number): string {
+  const v = (Number(cents) || 0) / 100;
+  if (v >= 1000) return `${(v / 1000).toFixed(1).replace(/\.0$/, '')}K`;
+  return v.toLocaleString('en-US', Number.isInteger(v) ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+/** Average pot across a group's tables that have played hands; 0 when none has. */
+export function groupAvgPot(tables: readonly Pick<LobbyTable, 'avgPot'>[]): number {
+  const played = tables.filter((t) => Number(t.avgPot) > 0);
+  return played.length ? Math.round(played.reduce((n, t) => n + Number(t.avgPot), 0) / played.length) : 0;
 }

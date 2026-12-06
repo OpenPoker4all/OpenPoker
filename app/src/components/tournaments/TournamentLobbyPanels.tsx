@@ -1,12 +1,13 @@
 import { Fragment, useState } from 'react';
 import { type TournamentDetail } from '../../lib/api';
-import { eventPlayMoney, tournamentMoney, playMoney as money } from '../../lib/tournamentMoney';
+import { eventPlayMoney, tournamentMoney, playMoney } from '../../lib/tournamentMoney';
 import { ordinal, prizeText } from '../../lib/tournamentPrizes';
 import { cashChips } from '../../lib/organizer-chips-api';
 import { seatFlag } from '../../lib/seatFlag';
 import { gameRules } from '../../lib/gameRules';
 import { bountyEntryRule } from '../../lib/pkoLobby';
 import { bigBlinds, flightRules, infoRows, timeOf, type Explainer } from '../../lib/tournamentLobby';
+import { appLocale } from '../../lib/appLocale';
 
 /** ⓘ button that opens a short explainer pop-up. */
 export function InfoTip({ explain }: { explain: Explainer }) {
@@ -60,8 +61,8 @@ export function StructurePanel({ d }: { d: TournamentDetail | null }) {
                   {l.level === d.lateReg.closesAtLevel && <small> late reg ends</small>}
                   {rebuyEnd > 0 && l.level === rebuyEnd && <small> rebuy ends</small>}
                 </td>
-                <td>{l.sb.toLocaleString()} / {l.bb.toLocaleString()}</td>
-                <td>{l.ante ? <>{l.ante.toLocaleString()}{l.anteMode === 'bb' && <small> BB</small>}</> : '—'}</td>
+                <td>{l.sb.toLocaleString(appLocale())} / {l.bb.toLocaleString(appLocale())}</td>
+                <td>{l.ante ? <>{l.ante.toLocaleString(appLocale())}{l.anteMode === 'bb' && <small> BB</small>}</> : '—'}</td>
                 <td>{l.hands ? `${l.hands} hand` : `${l.minutes} min`}</td>
               </tr>
               {showBreakAfter && (
@@ -144,7 +145,7 @@ export function PlayersPanel({ t, d, meId, query }: { t: any; d: TournamentDetai
             <td className="tl-flag" aria-hidden="true">{seatFlag(p.nick, p.country)}</td>
             <td>{p.finished&&p.rank===1&&t.mode!=='SATELLITE'&&<a className="tl-result-trophy" href={'#/member/'+p.id} aria-label={'View '+p.nick+' public profile'}><img src="/assets/ui/emblems/emblem-trophy.webp" alt="Winner trophy"/></a>}<a className="tl-member-name" href={'#/member/'+p.id}>{p.nick}</a>{p.flipStatus && <small> · {p.flipStatus}</small>}{p.flightExits?.map(e=><small key={e.flight}> · Out in Flight {String.fromCharCode(64+e.flight)}, hand {e.hand}</small>)}{p.table != null && <small> · T{p.table}</small>}</td>
             {bounty && <td className="gold">{t.chip_economy ? cashChips(p.bounty ?? t.bounty ?? 0) : eventPlayMoney(t, p.bounty ?? t.bounty ?? 0)}</td>}
-            {chips && <td>{p.finished ? '—' : <>{p.stack.toLocaleString()} <small>({bigBlinds(p.stack, d)})</small></>}</td>}
+            {chips && <td>{p.finished ? '—' : <>{p.stack.toLocaleString(appLocale())} <small>({bigBlinds(p.stack, d)})</small></>}</td>}
             {(flip || results) && <td className={p.finished ? 'gold' : undefined}>{p.finished
               ? (p as any).ticket && (p as any).targetTournamentId ? <a href={'#/tournaments?id='+encodeURIComponent((p as any).targetTournamentId)} className="tl-result-ticket" aria-label={'Open ticket target for '+p.nick}>🎟 {(p as any).ticket}</a> : prizeText({ place: p.rank ?? 0, amount: p.payout ?? 0, ticket: (p as any).ticket || d.payouts.find(row => row.place === p.rank)?.ticket }, n => t.chip_economy ? cashChips(n) : eventPlayMoney(t, n))
               : '—'}</td>}
@@ -159,7 +160,7 @@ export function TablesPanel({ d, onWatch }: { d: TournamentDetail | null; onWatc
   if (!d) return <p className="tl-empty">Loading tables…</p>;
   const goTime = d.tournament.go_starts_at;
   const showGoTime = Number.isFinite(goTime) && ['registering', 'running'].includes(d.tournament.status);
-  const schedule = showGoTime && <p>Go Stage scheduled for <time dateTime={new Date(goTime).toISOString()}>{new Date(goTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', timeZoneName: 'short' })}</time>. {d.tournament.flipEntries?.goQualifiers == null && 'If exactly nine players enter only Flight H, Go starts when that flight closes.'}</p>;
+  const schedule = showGoTime && <p>Go Stage scheduled for <time dateTime={new Date(goTime).toISOString()}>{new Date(goTime).toLocaleTimeString(appLocale(), { hour: '2-digit', minute: '2-digit', timeZoneName: 'short' })}</time>. {d.tournament.flipEntries?.goQualifiers == null && 'If exactly nine players enter only Flight H, Go starts when that flight closes.'}</p>;
   if (!d.tables.length) return <>{schedule}<p className="tl-empty">{d.tournament.status === 'running' ? 'No table is available to watch right now.' : 'Tables open when the tournament starts.'}</p></>;
   return (<>{schedule}
     <table className="tl-grid">
@@ -167,7 +168,7 @@ export function TablesPanel({ d, onWatch }: { d: TournamentDetail | null; onWatc
       <tbody>
         {d.tables.map((x) => (
           <tr key={x.id}>
-            <td>#{x.index}</td><td>{x.players}/{x.seats}</td><td>{x.largest.toLocaleString()}</td><td>{x.smallest.toLocaleString()}</td>
+            <td>#{x.index}</td><td>{x.players}/{x.seats}</td><td>{x.largest.toLocaleString(appLocale())}</td><td>{x.smallest.toLocaleString(appLocale())}</td>
             <td><button type="button" className="tl-watch" disabled={!x.players&&!x.flipSession} onClick={() => onWatch(x.id,x.flipSession)}>Watch</button></td>
           </tr>
         ))}
@@ -207,7 +208,7 @@ export function RulesPanel({ t }: { t: any }) {
         <p>Discard one of your three cards before the deadline; if you do not choose, a card is discarded automatically. Hands run automatically until each table has one qualifier. Qualifying stacks from your flights combine for the Go Stage.</p>
         <p>In the Go Stage, play regular Hold’em with five-minute blind levels. Your qualifying chips are tournament chips; final prizes are credited to your Play Money balance.</p>
       </> : targetStack !== null ? <>
-        <p>Reach {targetStack.toLocaleString()} tournament chips at the end of a hand to qualify. You receive a satellite ticket and leave the tournament; the qualifying stack is removed from play.</p>
+        <p>Reach {targetStack.toLocaleString(appLocale())} tournament chips at the end of a hand to qualify. You receive a satellite ticket and leave the tournament; the qualifying stack is removed from play.</p>
         <p>Chips above the target are shared among the remaining players from that hand. Odd chips start with the first eligible player clockwise after the dealer. Paid late entrants receive the same starting tournament stack as every other entry.</p>
         <p>A linked ticket enters its target tournament automatically while that target is available. If it cannot be entered, the ticket stays in your ticket wallet.</p>
       </> : <>
@@ -218,7 +219,7 @@ export function RulesPanel({ t }: { t: any }) {
       {t.bounty_variant === 'ocean_ko' && <p>Ocean KO: every knockout spins a multiplier from 0.4× to 400× on the busted player’s bounty. Half pays immediately to your balance and half increases your own bounty.</p>}
       {t.bounty_variant === 'pko' && <p>Progressive KO: half of every eliminated player’s bounty pays immediately and half is added to the eliminator’s own head. The winner also collects their remaining bounty.</p>}
       {t.mode === 'MYSTERY' && t.payout_curve === 'gg' && <p>Mystery Bounty (ITM): the bounty part of every buy-in funds a fixed envelope pool. Knockouts unlock random draws without replacement once In The Money is reached.</p>}
-      {Number(t.rebuy_max) !== 0 && <p>Rebuy &amp; Add-On: rebuy anytime your stack is at or below the starting stack through Level {t.rebuy_until_level || 6}.{Number(t.addon_chips) > 0 ? ` One add-on of ${Number(t.addon_chips).toLocaleString()} chips is available at the add-on break.` : ''}</p>}
+      {Number(t.rebuy_max) !== 0 && <p>Rebuy &amp; Add-On: rebuy anytime your stack is at or below the starting stack through Level {t.rebuy_until_level || 6}.{Number(t.addon_chips) > 0 ? ` One add-on of ${Number(t.addon_chips).toLocaleString(appLocale())} chips is available at the add-on break.` : ''}</p>}
       {Number(t.n_stacks) > 1 && <p>N-Stack: you receive {t.n_stacks} stacks and choose how many to start with when you register. Add reserve stacks anytime during late registration. If you lose your stack, your next reserve is put in play automatically; remaining reserves deploy when late reg closes.</p>}
       {t.mode === 'SHOOTOUT' && <p>Shootout: tables are never balanced. Each table plays to one winner; winners advance to the next round with reset stacks and blinds.</p>}
       {t.mode === 'FLIPOUT' && <p>Flipout: every seated player is automatically all-in on every hand until one champion remains.</p>}
@@ -239,7 +240,7 @@ export function SatellitesPanel({ t, all, onOpen }: { t: any; all: readonly any[
     const target = t.target_tournament_id ? all.find((s) => s.id === t.target_tournament_id) : null;
     if (targetStack !== null) return (
       <div className="tl-empty">
-        <p>Reach {targetStack.toLocaleString()} tournament chips to earn a satellite ticket.</p>
+        <p>Reach {targetStack.toLocaleString(appLocale())} tournament chips to earn a satellite ticket.</p>
         {target ? <button type="button" className="tl-go" onClick={() => onOpen(target)}>Open target: {target.name}</button> : t.target_tournament_id && !String(t.target_tournament_id).startsWith('target_stack:') ? <a className="tl-go" href={'#/tournaments?id=' + encodeURIComponent(t.target_tournament_id)}>Open target tournament</a> : <p>No target tournament is linked yet.</p>}
       </div>
     );

@@ -17,11 +17,13 @@ import { AdminSnapshots } from '../components/AdminSnapshots';
 import { AdminGrantDialog } from '../components/AdminGrantDialog';
 import { AdminMarketplace } from '../components/AdminMarketplace';
 import { FlipGoPrizeTablesEditor, validateFlipGoPrizeTables } from '../components/admin/FlipGoPrizeTablesEditor';
+import { StartupCardSeconds } from '../components/admin/StartupCardSeconds';
 import '../admin-overview.css';
 import {
   CASHDROP_AMOUNT_BB_KEY, CASHDROP_DEFAULT_AMOUNT_BB, CASHDROP_DEFAULT_RATE, CASHDROP_KEYS, CASHDROP_RATE_KEY,
   CASHDROP_RULE_LABEL, cashDropFieldErrors, cashDropRateLabel,
 } from '../lib/cashDrop';
+import { appLocale } from '../lib/appLocale';
 
 const SECTIONS = [
   { key: 'dashboard', label: 'Dashboard', icon: '📊' },
@@ -154,7 +156,7 @@ export function Admin() {
   const fmtSnapshotAt = (at?: string | null) => {
     if (!at) return '—';
     const d = new Date(at.includes('T') ? at : `${at.replace(' ', 'T')}Z`);
-    return Number.isNaN(d.getTime()) ? at : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    return Number.isNaN(d.getTime()) ? at : d.toLocaleTimeString(appLocale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   };
   const fmtEta = (ms?: number | null) => {
     if (ms == null) return '—';
@@ -270,6 +272,28 @@ export function Admin() {
     } catch (e: any) { toast({ kind: 'error', title: 'Failed', body: e.message }); }
   };
 
+  const toggleBan = async (u: User) => {
+    if (!u.banned && !window.confirm(`Ban ${u.nick} (${u.login})? They are signed out and removed from every table.`)) return;
+    try {
+      await api.admin.userAction(u.id, { action: u.banned ? 'unban' : 'ban' });
+      sound.play('click');
+      toast({ kind: 'success', title: u.banned ? 'User unbanned' : 'User banned', body: u.nick });
+      await loadAll();
+    } catch (e: any) { toast({ kind: 'error', title: 'Failed', body: e.message }); }
+  };
+
+  // Cash Chip events are cancelled through their organizer, so only Play Money events get the button.
+  const canCancelTournament = (t: any) => !t.chip_economy && t.status !== 'completed' && t.status !== 'cancelled';
+  const cancelTournament = async (t: any) => {
+    if (!window.confirm(`Cancel "${t.name}" and refund every entry? A hand in play is void and refunded. This cannot be undone.`)) return;
+    try {
+      await api.admin.cancelTournament(t.id);
+      sound.play('click');
+      toast({ kind: 'success', title: 'Tournament cancelled', body: `${t.name}: entries refunded` });
+      await loadAll();
+    } catch (e: any) { toast({ kind: 'error', title: 'Cancel failed', body: e.message }); }
+  };
+
   const saveTable = async () => {
     try { await api.admin.saveTable(local); setEditing(null); setLocal({}); await loadAll(); toast({ kind: 'success', title: 'Table saved' }); }
     catch (e: any) { toast({ kind: 'error', title: 'Failed', body: e.message }); }
@@ -343,7 +367,7 @@ export function Admin() {
             </button>
           ))}
           <div style={{ flex: 1 }} />
-          <div style={{ padding: '10px 12px', fontSize: 11, color: '#6f7484' }}>v{APP_VERSION} · {buildLabel(APP_BUILD)}<br />{meta.online.toLocaleString()} online</div>
+          <div style={{ padding: '10px 12px', fontSize: 11, color: '#6f7484' }}>v{APP_VERSION} · {buildLabel(APP_BUILD)}<br />{meta.online.toLocaleString(appLocale())} online</div>
         </nav>
         <div className="admin-main">
           {loadError && <div className="admin-access-error" role="alert"><strong>Conexiunea de administrare nu este disponibilă.</strong><p>{loadError}</p><p>Folosește accesul privat existent și un cont de administrator.</p><button className="btn btn-ghost btn-sm" onClick={loadCore}>Reîncearcă</button></div>}
@@ -396,7 +420,7 @@ export function Admin() {
                   <div className="panel-title">House status</div>
                   <div className="kv"><span>Bad beat jackpot</span><b className="gold">{money(stats?.jackpot || 0)}</b></div>
                   <div className="kv"><span>Total turnover</span><b>{money(stats?.turnover || 0)}</b></div>
-                  <div className="kv"><span>Online players</span><b>{stats?.online?.toLocaleString()}</b></div>
+                  <div className="kv"><span>Online players</span><b>{stats?.online?.toLocaleString(appLocale())}</b></div>
                   <div className="kv"><span>Server</span><b>{loadError ? 'Connection unavailable' : platform ? 'Connected' : 'Loading…'}</b></div>
                   <button className="btn btn-ghost btn-sm" style={{ marginTop: 10 }} onClick={loadAll}>Refresh</button>
                 </div>
@@ -497,7 +521,7 @@ export function Admin() {
                                 ? <span title={`Last snapshot ${r.snapshot.at} UTC`}>{fmtSnapshotAt(r.snapshot.at)} · {fmtBytes(r.snapshot.bytes)}</span>
                                 : <span className="muted">—</span>}
                               {r.stale ? <div style={{ color: '#ff9a9a' }}>stale {fmtEta(r.snapshotAgeMs)}</div> : null}
-                              {r.restoredAt ? <div className="muted small">restored {new Date(r.restoredAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div> : null}
+                              {r.restoredAt ? <div className="muted small">restored {new Date(r.restoredAt).toLocaleTimeString(appLocale(), { hour: '2-digit', minute: '2-digit' })}</div> : null}
                             </td>
                             <td>
                               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -575,7 +599,7 @@ export function Admin() {
                         <td><div className="row"><Avatar name={u.nick} src={u.avatar} size={22} />{u.nick}</div></td>
                         <td className="muted">{u.login}</td>
                         <td className="gold">{money(u.balance)}</td>
-                        <td>{(u.play_chips).toLocaleString()}</td>
+                        <td>{(u.play_chips).toLocaleString(appLocale())}</td>
                         <td>T${u.tickets}</td>
                         <td>VIP {u.vip_level}</td>
                         <td><div className="row" style={{ gap: 3 }}>{u.banned ? <span className="tag red">Banned</span> : u.chat_muted ? <span className="tag red">Chat muted</span> : <span className="tag live">Active</span>}{u.is_admin && <span className="tag gtd">Admin</span>}</div></td>
@@ -585,6 +609,7 @@ export function Admin() {
                             <button className="btn btn-ghost btn-sm" onClick={() => quickCredit(u, -100000)}>-$1k</button>
                             <button className="btn btn-ghost btn-sm" onClick={() => setEditing({ kind: 'user', data: u })}>Edit</button>
                             <button className="btn btn-ghost btn-sm" onClick={async () => { await api.admin.userAction(u.id, { action: u.chat_muted ? 'unmute' : 'mute' }); loadAll(); toast({ kind: 'success', title: u.chat_muted ? 'Chat unmuted' : 'Chat muted', body: u.nick }); }}>{u.chat_muted ? 'Unmute' : 'Mute'}</button>
+                            {u.id !== user?.id && <button className="btn btn-ghost btn-sm" onClick={() => toggleBan(u)}>{u.banned ? 'Unban' : 'Ban'}</button>}
                             {!isLastAdmin(u) && <button className="btn btn-ghost btn-sm" onClick={() => toggleAdmin(u)}>{u.is_admin ? 'Revoke admin' : 'Make admin'}</button>}
                           </div>
                         </td>
@@ -594,7 +619,7 @@ export function Admin() {
                 </table>
               </div>
               <div className="between" style={{ marginTop: 10 }}>
-                <span className="muted">{userTotal === 0 ? '0 users' : `${userOffset + 1}–${userPageEnd} of ${userTotal.toLocaleString()} users`}</span>
+                <span className="muted">{userTotal === 0 ? '0 users' : `${userOffset + 1}–${userPageEnd} of ${userTotal.toLocaleString(appLocale())} users`}</span>
                 <div className="row">
                   <button className="btn btn-ghost btn-sm" disabled={userOffset === 0} onClick={() => setUserOffset(Math.max(0, userOffset - userLimit))}>‹ Prev</button>
                   <button className="btn btn-ghost btn-sm" disabled={userOffset + userLimit >= userTotal} onClick={() => setUserOffset(userOffset + userLimit)}>Next ›</button>
@@ -659,6 +684,7 @@ export function Admin() {
                         <td>
                           <div className="row" style={{ gap: 3 }}>
                             <button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'tourney' }); setLocal({ ...t, start_at: localDateTime(t.start_at) }); }}>Edit</button>
+                            {canCancelTournament(t) && <button className="btn btn-ghost btn-sm" onClick={() => cancelTournament(t)}>Cancel &amp; refund</button>}
                             {t.managed_rotation_format === 'target' && <button className="btn btn-ghost btn-sm" title={t.status !== 'registering' || Number(t.entrants) !== 0 || Date.parse(t.start_at) <= Date.now() ? 'Locked after booking or start' : 'Bind an eligible future Play Money target'} disabled={t.status !== 'registering' || Number(t.entrants) !== 0 || Date.parse(t.start_at) <= Date.now()} onClick={() => { setEditing({ kind: 'satelliteTarget', source: t }); setLocal({ source_id: t.id, source_name: t.name, target_tournament_id: t.target_tournament_id || '' }); }}>{t.target_tournament_id ? 'Change target' : 'Set target'}</button>}
                             <button className="btn btn-ghost btn-sm" onClick={async () => { try { const audit = await api.admin.tournamentAudit(t.id); setEditing({ kind: 'tourneyAudit', data: audit }); } catch (e: any) { toast({ kind: 'error', title: 'Audit failed', body: e.message }); } }}>Audit</button><button className="btn btn-ghost btn-sm" onClick={async () => { if (confirm('Delete ' + t.name + '?')) { await api.admin.saveTournament({ delete: true, id: t.id }); loadAll(); } }}>Delete</button>
                           </div>
@@ -746,11 +772,13 @@ export function Admin() {
                 {[
                   { slot: 'logo', title: 'Wordmark / logo', hint: 'Transparent PNG recommended (about 216×48, white artwork).', url: brand.logo, bg: '#141414' },
                   { slot: 'promo', title: 'Lobby banner', hint: 'Wide image, ideally 845×143. It is cropped to fit.', url: brand.promo, bg: '#2a1a0e' },
+                  { slot: 'intro', title: 'Startup card · phones', hint: 'Shown after the logo when the app opens. Portrait, ideally 1080×2340 (9:19.5). It fills phone screens from the top, so shorter phones trim the bottom: keep the headline near the top and nothing vital in the bottom tenth. Portrait tablets show it whole.', url: brand.intro, bg: '#070507' },
+                  { slot: 'introWide', title: 'Startup card · tablets and desktop', hint: 'Optional. Landscape, ideally 1920×1080 (16:9), for screens wider than tall. It fills 16:10 and 16:9 screens. Without it, those screens show the phone card whole, centred.', url: brand.introWide, bg: '#070507' },
                 ].map((item) => (
                   <div key={item.slot} className="admin-card">
                     <div className="panel-title">{item.title}</div>
-                    <div style={{ height: item.slot === 'logo' ? 90 : 120, background: item.bg, borderRadius: 6, display: 'grid', placeItems: 'center', overflow: 'hidden', border: '1px solid #2a2c35' }}>
-                      <img src={item.url} alt="" style={{ maxWidth: '90%', maxHeight: '90%', objectFit: 'contain' }} />
+                    <div style={{ height: item.slot === 'logo' ? 90 : item.slot.startsWith('intro') ? 240 : 120, background: item.bg, borderRadius: 6, display: 'grid', placeItems: 'center', overflow: 'hidden', border: '1px solid #2a2c35' }}>
+                      {item.url ? <img src={item.url} alt="" style={{ maxWidth: '90%', maxHeight: '90%', objectFit: 'contain' }} /> : <span className="muted small">Uses the phone card</span>}
                     </div>
                     <div className="muted small" style={{ margin: '8px 0' }}>{item.hint}</div>
                     <div className="row">
@@ -775,10 +803,11 @@ export function Admin() {
                       <button className="btn btn-ghost btn-sm" onClick={async () => {
                         try { await api.admin.resetBrand(item.slot); await refreshBrand(); toast({ kind: 'info', title: 'Reset to default', body: item.title }); }
                         catch (err: any) { toast({ kind: 'error', title: 'Reset failed', body: err.message }); }
-                      }}>Reset to default</button>
+                      }}>{item.slot === 'introWide' ? 'Remove' : 'Reset to default'}</button>
                     </div>
                   </div>
                 ))}
+                <StartupCardSeconds />
               </div>
             </>
           )}
@@ -1011,7 +1040,7 @@ export function Admin() {
                   {!eligible.length && <div className="muted small">No eligible future standard Play Money targets are available yet.</div>}
                 </div>;
               })()}
-              {editing.kind === 'tourneyAudit' && <div className="admin-card"><h3 style={{ marginTop: 0 }}>{editing.data.tournament.name} · Audit</h3><p className="muted">{editing.data.paging.total} hands · {editing.data.walletPaging.total} wallet entries</p>{editing.data.goDeal && <section aria-label="Paid final-table deal"><h4>Paid final-table deal</h4><p>Receipt: {editing.data.goDeal.id}</p><table className="admin-table"><thead><tr><th>Player ID</th><th>Stack at agreement</th><th>PLAY paid</th></tr></thead><tbody>{editing.data.goDeal.players.map((p:{id:number;stack:number})=><tr key={p.id}><td>{p.id}</td><td>{p.stack.toLocaleString()}</td><td>{editing.data.goDeal.awards.find((a:{id:number})=>a.id===p.id)?.amount.toLocaleString()}</td></tr>)}</tbody></table></section>}<div className="row"><button className="btn btn-ghost btn-sm" disabled={editing.data.paging.offset === 0} onClick={async () => setEditing({ kind: 'tourneyAudit', data: await api.admin.tournamentAudit(editing.data.tournament.id, { offset: Math.max(0, editing.data.paging.offset - editing.data.paging.limit), walletOffset: editing.data.walletPaging.offset }) })}>‹ Previous hands</button><button className="btn btn-ghost btn-sm" disabled={editing.data.paging.offset + editing.data.paging.limit >= editing.data.paging.total} onClick={async () => setEditing({ kind: 'tourneyAudit', data: await api.admin.tournamentAudit(editing.data.tournament.id, { offset: editing.data.paging.offset + editing.data.paging.limit, walletOffset: editing.data.walletPaging.offset }) })}>Next hands ›</button><button className="btn btn-ghost btn-sm" disabled={editing.data.walletPaging.offset === 0} onClick={async () => setEditing({ kind: 'tourneyAudit', data: await api.admin.tournamentAudit(editing.data.tournament.id, { offset: editing.data.paging.offset, walletOffset: Math.max(0, editing.data.walletPaging.offset - editing.data.walletPaging.limit) }) })}>‹ Previous wallet</button><button className="btn btn-ghost btn-sm" disabled={editing.data.walletPaging.offset + editing.data.walletPaging.limit >= editing.data.walletPaging.total} onClick={async () => setEditing({ kind: 'tourneyAudit', data: await api.admin.tournamentAudit(editing.data.tournament.id, { offset: editing.data.paging.offset, walletOffset: editing.data.walletPaging.offset + editing.data.walletPaging.limit }) })}>Next wallet ›</button></div>{editing.data.hands.map((h: any) => <details key={h.hand_id || h.hand_no}><summary>Hand {h.hand_no} · {h.table_name} · Pot {h.pot}</summary><pre style={{ whiteSpace: 'pre-wrap', maxHeight: 260, overflow: 'auto' }}>{JSON.stringify({ board: h.board, actions: h.actions, result: h.result, players: h.players, dealReceipt: h.meta?.goDealId, forcedBets: h.meta?.posting }, null, 2)}</pre></details>)}<h4>Player wallet entries</h4><pre style={{ whiteSpace: 'pre-wrap', maxHeight: 260, overflow: 'auto' }}>{JSON.stringify(editing.data.walletEntries, null, 2)}</pre></div>}
+              {editing.kind === 'tourneyAudit' && <div className="admin-card"><h3 style={{ marginTop: 0 }}>{editing.data.tournament.name} · Audit</h3><p className="muted">{editing.data.paging.total} hands · {editing.data.walletPaging.total} wallet entries</p>{editing.data.goDeal && <section aria-label="Paid final-table deal"><h4>Paid final-table deal</h4><p>Receipt: {editing.data.goDeal.id}</p><table className="admin-table"><thead><tr><th>Player ID</th><th>Stack at agreement</th><th>PLAY paid</th></tr></thead><tbody>{editing.data.goDeal.players.map((p:{id:number;stack:number})=><tr key={p.id}><td>{p.id}</td><td>{p.stack.toLocaleString(appLocale())}</td><td>{editing.data.goDeal.awards.find((a:{id:number})=>a.id===p.id)?.amount.toLocaleString(appLocale())}</td></tr>)}</tbody></table></section>}<div className="row"><button className="btn btn-ghost btn-sm" disabled={editing.data.paging.offset === 0} onClick={async () => setEditing({ kind: 'tourneyAudit', data: await api.admin.tournamentAudit(editing.data.tournament.id, { offset: Math.max(0, editing.data.paging.offset - editing.data.paging.limit), walletOffset: editing.data.walletPaging.offset }) })}>‹ Previous hands</button><button className="btn btn-ghost btn-sm" disabled={editing.data.paging.offset + editing.data.paging.limit >= editing.data.paging.total} onClick={async () => setEditing({ kind: 'tourneyAudit', data: await api.admin.tournamentAudit(editing.data.tournament.id, { offset: editing.data.paging.offset + editing.data.paging.limit, walletOffset: editing.data.walletPaging.offset }) })}>Next hands ›</button><button className="btn btn-ghost btn-sm" disabled={editing.data.walletPaging.offset === 0} onClick={async () => setEditing({ kind: 'tourneyAudit', data: await api.admin.tournamentAudit(editing.data.tournament.id, { offset: editing.data.paging.offset, walletOffset: Math.max(0, editing.data.walletPaging.offset - editing.data.walletPaging.limit) }) })}>‹ Previous wallet</button><button className="btn btn-ghost btn-sm" disabled={editing.data.walletPaging.offset + editing.data.walletPaging.limit >= editing.data.walletPaging.total} onClick={async () => setEditing({ kind: 'tourneyAudit', data: await api.admin.tournamentAudit(editing.data.tournament.id, { offset: editing.data.paging.offset, walletOffset: editing.data.walletPaging.offset + editing.data.walletPaging.limit }) })}>Next wallet ›</button></div>{editing.data.hands.map((h: any) => <details key={h.hand_id || h.hand_no}><summary>Hand {h.hand_no} · {h.table_name} · Pot {h.pot}</summary><pre style={{ whiteSpace: 'pre-wrap', maxHeight: 260, overflow: 'auto' }}>{JSON.stringify({ board: h.board, actions: h.actions, result: h.result, players: h.players, dealReceipt: h.meta?.goDealId, forcedBets: h.meta?.posting }, null, 2)}</pre></details>)}<h4>Player wallet entries</h4><pre style={{ whiteSpace: 'pre-wrap', maxHeight: 260, overflow: 'auto' }}>{JSON.stringify(editing.data.walletEntries, null, 2)}</pre></div>}
               {editing.kind === 'banner' && (
                 <div className="admin-form">
                   <Field label="Slot"><select className="admin-select" value={local.slot} onChange={(e) => setLocal({ ...local, slot: e.target.value })}><option>home</option><option>tournaments</option><option>slots</option><option>casino</option><option>cashier</option></select></Field>

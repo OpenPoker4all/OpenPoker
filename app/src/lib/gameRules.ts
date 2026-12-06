@@ -2,6 +2,7 @@
 // server: ACTION_SECONDS (validate.js), timeBankCards.js, DISCONNECT_GRACE_MS,
 // badBeat.js BBJ_TRIGGER / badBeatEligible(), table.js run-it-twice and straddle.
 import { GAME_LABEL, money, type LobbyTable } from './api';
+import { playMoney } from './tournamentMoney';
 
 export type RuleRow = { label: string; value: string; note?: string };
 export type FeatureRow = RuleRow & { icon: string };
@@ -35,8 +36,8 @@ const FAMILY_TITLE: Record<RulesFamily, string> = {
 
 function blindsRow(table: LobbyTable | null): RuleRow {
   if (!table) return { label: 'Blinds', value: 'SB, BB, Ante', note: 'Small blind, big blind and, on some tables, an ante' };
-  const parts = [`${money(table.sb)} / ${money(table.bb)}`];
-  if (table.ante > 0) parts.push(`ante ${money(table.ante)}`);
+  const parts = [`${playMoney(table.sb)} / ${playMoney(table.bb)}`];
+  if (table.ante > 0) parts.push(`ante ${playMoney(table.ante)}`);
   return { label: 'Blinds', value: table.ante > 0 ? 'SB, BB, Ante' : 'SB, BB', note: parts.join(', ') };
 }
 
@@ -47,7 +48,7 @@ function baseRows(family: RulesFamily, table: LobbyTable | null): RuleRow[] {
     { label: 'Game Type', value: gameType },
     { label: 'Table Max', value: table ? `${table.seats} Players` : '6 or 9 Players' },
     blindsRow(table),
-    ...(table ? [{ label: 'Buy-in', value: `${money(table.min_buyin)} – ${money(table.max_buyin)}` }] : []),
+    ...(table ? [{ label: 'Buy-in', value: `${playMoney(table.min_buyin)} – ${playMoney(table.max_buyin)}` }] : []),
     { label: 'Time to act', value: `${TIME_TO_ACT_S} seconds`, note: 'Players should act within this time unless a time bank card is used' },
     {
       label: 'Time Bank Card', value: `${TIME_BANK.start}~${TIME_BANK.max} cards`,

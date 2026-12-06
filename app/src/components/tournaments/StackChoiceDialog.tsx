@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import './flip-entry.css';
+import { appLocale } from '../../lib/appLocale';
 
 /**
  * N-Stack registration: the player gets several stacks and chooses how many to start with.
@@ -18,14 +19,14 @@ export function StackChoiceDialog({ event, busy, onRegister, onClose }: {
 
   return <dialog ref={dialog} className="flip-entry-dialog stack-choice-dialog" aria-labelledby="stack-choice-title" onCancel={onClose}>
     <h2 id="stack-choice-title">{event.name}</h2>
-    <p>You receive {total} stacks of {perStack.toLocaleString()} chips. Choose how many to start with. The rest stay in reserve: you can add them at the table during late registration, and any left are added when it closes.</p>
+    <p>You receive {total} stacks of {perStack.toLocaleString(appLocale())} chips. Choose how many to start with. The rest stay in reserve: you can add them at the table during late registration, and any left are added when it closes.</p>
     <fieldset className="stack-choice-options" disabled={busy}>
       <legend>Stacks to start with</legend>
       {options.map((count) => (
         <label key={count} className={count === chosen ? 'selected' : undefined}>
           <input type="radio" name="start-stacks" value={count} checked={count === chosen} onChange={() => setChosen(count)} />
           <span>{count} {count === 1 ? 'stack' : 'stacks'}</span>
-          <small>{(count * perStack).toLocaleString()} chips in play · {total - count} in reserve</small>
+          <small>{(count * perStack).toLocaleString(appLocale())} chips in play · {total - count} in reserve</small>
         </label>
       ))}
     </fieldset>

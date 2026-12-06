@@ -36,8 +36,12 @@ import {
 } from './db.js';
 const PUBLIC_PROFILE_STATS=createPublicProfileStats(db);
 import { createProductEvents, isBotOnlyHand } from './product-events.js';
+import { createHandRetention, BOT_HAND_PRUNE_EVERY_MS } from './hand-retention.js';
+import { isStaleEmptyEvent } from './stale-empty-event.js';
 import { PokerTable, botName } from './table.js';
 import { normalizeAvatar } from './avatar.js';
+import { BRAND_SLOTS, STARTUP_CARD_SECONDS_SETTING, isValidStartupCardSeconds, startupCardSeconds } from './startup-card.js';
+import { rotationBotProfile, renameLegacyRotationBots } from './rotation-bot-profile.js';
 import { makeDeck, shuffle, cardStr } from './poker.js';
 import {
   resolveInside, SECURITY_HEADERS, HTML_CSP, createRateLimiter,
@@ -45,6 +49,7 @@ import {
 import { toInt, toStrictInt, cleanNick, cleanGrantReason, GRANT_REASON, parseTableConfig, parseTableId, parseGroupKey, isRushGame, ACTION_SECONDS } from './validate.js';
 import { createHandHistoryStore } from './hand-history-store.js';
 import { spinSlots, slotGame, slotCatalog } from './slots.js';
+import { slotBestToday } from './slot-best-today.js';
 import { closeSpinSession, settleSpinPayout, settleSpinInsurance, refundSpinInsurance } from './spin-ledger.js';
 import { publicSpinProduct } from './spin-products.js';
 import {
@@ -136,6 +141,7 @@ import { getSlotPlugin, listSlotPlugins, spinSlotPlugin } from './slot-plugin-sd
 import { createWorldBridge } from './world-bridge.js';
 import { createClubSubscriptions } from './club-subscriptions.js';
 import { SHOWCASE_FORMATS, SHOWCASE_RULES, isShowcaseId, planShowcase, showcaseRegistrants } from './showcase-tournaments.js';
+import { pickTvTables, tvView } from './tv.js';
 import { canTopUpWithBots, houseEventAction, isHouseEvent, nextDailyStart } from './tournament-recurrence.js';
 import { isMysteryBattle, mysteryBattleDescriptor, tagMysteryBattleHand, mysteryBattleBountyActive, settledBattleBounty, MYSTERY_BATTLE_ENVELOPES, MYSTERY_BATTLE_RULES } from './mystery-battle-runtime.js';
 import { mysteryBattleAwards } from './mystery-battle-settlement.js';
@@ -500,6 +506,30 @@ function lobbyMissions(user) {
   });
 }
 
+/**
+ * OpenPlayers.TV: up to four live hands for the home page, as any guest may watch them (public
+ * tables and public tournaments only). Shared by every viewer and rebuilt at most once a second.
+ */
+let tvCache = { at: 0, tables: [] };
+function tvTables(now = Date.now()) {
+  if (now - tvCache.at < 1000) return tvCache.tables;
+  const candidates = [];
+  for (const [id, entry] of LIVE_TABLES) {
+    const table = entry.table;
+    const tournamentId = table.cfg.tournamentId || null;
+    if (table.financialError || table.cfg.private || isBattleRoyale(table.cfg.game)) continue;
+    if (tournamentId ? (TOURNAMENT_ROOMS.get(tournamentId)?.winner || !canViewTournament(tournamentId, null)) : !tableRow(id)?.enabled) continue;
+    const players = table.seats.filter((s) => s.player && !s.player.sittingOut).length;
+    candidates.push({ id, live: true, inHand: table.handInProgress(), players, tournamentId, table });
+  }
+  const tables = pickTvTables(candidates).map((c) => tvView(c.table.snapshotFor(null), {
+    kind: c.tournamentId ? 'tournament' : 'cash',
+    event: c.tournamentId ? db.prepare('SELECT name FROM tournaments WHERE id=?').get(c.tournamentId)?.name || null : null,
+  }));
+  tvCache = { at: now, tables };
+  return tables;
+}
+
 function lobbyTables(userId = null) {
   // Battle Royale is capture-gated (B0): never listed for join, even if a row is re-enabled.
   const rows = db.prepare('SELECT * FROM tables WHERE enabled = 1 AND game != ? AND (COALESCE(private,0) = 0 OR owner_id = ?) ORDER BY sort ASC').all(BATTLE_ROYALE_GAME, userId);
@@ -727,7 +757,7 @@ const configuredRotationFormats=Object.prototype.hasOwnProperty.call(process.env
   ? process.env.DANGG_PLAY_ROTATION_FORMATS : undefined;
 function hasLegacyFlipEntries(id){return !!db.prepare("SELECT 1 FROM tourney_regs WHERE tournament_id=? AND entry_id NOT LIKE 'flip:%'").get(id);}
 const rotation=createPlayRotation(db,{releasedFormats:configuredRotationFormats,
-  createBot:k=>Number(db.prepare('INSERT INTO users(login,nick,password,balance,play_chips) VALUES(?,?,?,0,0)').run('rotation_'+randomUUID(),'Tournament Bot '+(k+1),hashPassword(randomUUID())).lastInsertRowid),
+  createBot:k=>{const bot=rotationBotProfile(k);return Number(db.prepare('INSERT INTO users(login,nick,password,balance,play_chips,country) VALUES(?,?,?,0,0,?)').run('rotation_'+randomUUID(),bot.nick,hashPassword(randomUUID()),bot.country).lastInsertRowid);},
   registerBot:(id,t)=>{
     if(!isFlipGo(t)||hasLegacyFlipEntries(t.id))return registerTournamentEntry(id,t,randomUUID(),true);
     const counts=db.prepare("SELECT flight,COUNT(DISTINCT user_id) n FROM flip_play_entries WHERE tournament_id=? AND status='paid' GROUP BY flight").all(t.id);
@@ -737,6 +767,7 @@ const rotation=createPlayRotation(db,{releasedFormats:configuredRotationFormats,
     return registerFlipPlayStacks(db,t.id,id,flight,1,true);
   }
 });
+renameLegacyRotationBots(db);
 let rotationPublishedAt=-1;
 const flipEvents=createFlipEvents(db);
 const goPrizeTables=createGoPrizeTables(db);
@@ -1015,6 +1046,11 @@ const PROP_BETS = createPropBets({
 PROP_BETS.ensureSchema();
 const PROP_BET_SWEEP_MS = 15_000;
 setInterval(() => PROP_BETS.sweep(), PROP_BET_SWEEP_MS).unref();
+// Bot-only hand histories older than a day are pruned in small batches (they filled the disk).
+const handRetention = createHandRetention(db);
+setInterval(() => {
+  try { handRetention.prune(Date.now()); } catch (error) { console.error('bot hand prune failed', error); }
+}, BOT_HAND_PRUNE_EVERY_MS).unref();
 // HUD subject: an explicit id, else the player seated at this table under that nick, else
 // the account currently holding it; a nick with no account (an old bot) stays a nick.
 function hudIdentity(tableId, { id, nick }) {
@@ -3245,7 +3281,7 @@ const server = http.createServer(async (req, res) => {
         rushPools: lobbyRushPools(tables),
         rushLeaderboard: RUSH_LOBBY.leaderboard(),
         banners,
-        online: countOnline(wss.clients, PRESENCE.recent()),
+        online: displayOnline(countOnline(wss.clients, PRESENCE.recent())),
         jackpot: getSetting('jackpot', JACKPOT_SEED),
         rushCashDrop: readCashDropConfig(getSetting),
         recentWinners: Array.from({ length: 5 }, (_, i) => ({
@@ -3263,6 +3299,11 @@ const server = http.createServer(async (req, res) => {
         })(),
         settings: { site_name: getSetting('site_name', 'OpenPlayers'), maintenance: getSetting('maintenance', false) },
       });
+    }
+
+    if (p === '/api/tv') {
+      res.setHeader('cache-control', 'no-store');
+      return json(res, 200, { tables: tvTables() });
     }
 
     if (p === '/api/tables') {
@@ -4492,7 +4533,7 @@ const server = http.createServer(async (req, res) => {
         WHERE t.user_id = ? AND t.currency = 'USD' AND t.kind = 'slots' AND t.amount > 0
           AND t.created_at >= date('now')
         ORDER BY t.amount DESC LIMIT 1`).get(me.id) || null : null;
-      return json(res, 200, { winners: rows, mine });
+      return json(res, 200, { winners: rows, mine, best: slotBestToday(db, slotCatalog()) });
     }
 
     if (p === '/api/mystery/feed' && req.method === 'GET') {
@@ -4908,6 +4949,7 @@ const server = http.createServer(async (req, res) => {
       const rows = db.prepare('SELECT slot, updated_at FROM brand_assets').all();
       const out = {};
       for (const r of rows) out[r.slot] = `/api/brand/${r.slot}?v=${encodeURIComponent(r.updated_at)}`;
+      out.introSeconds = startupCardSeconds(getSetting);
       return json(res, 200, out);
     }
     if (p.startsWith('/api/brand/') && req.method === 'GET') {
@@ -4921,7 +4963,7 @@ const server = http.createServer(async (req, res) => {
       const a = requireAdmin(req, res); if (!a) return;
       const b = await readBody(req);
       const slot = String(b.slot || '');
-      if (!['logo', 'promo'].includes(slot)) return json(res, 400, { error: 'invalid slot' });
+      if (!BRAND_SLOTS.includes(slot)) return json(res, 400, { error: 'invalid slot' });
       const m = String(b.dataUrl || '').match(/^data:(image\/(?:png|jpeg|webp|gif));base64,(.+)$/);
       if (!m) return json(res, 400, { error: 'invalid image' });
       const bytes = Buffer.from(m[2], 'base64');
@@ -4935,6 +4977,7 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/api/admin/brand/') && req.method === 'DELETE') {
       const a = requireAdmin(req, res); if (!a) return;
       const slot = p.split('/')[4];
+      if (!BRAND_SLOTS.includes(slot)) return json(res, 400, { error: 'invalid slot' });
       db.prepare('DELETE FROM brand_assets WHERE slot = ?').run(slot);
       db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, 'brand_reset', slot);
       return json(res, 200, { ok: true });
@@ -5678,6 +5721,9 @@ const server = http.createServer(async (req, res) => {
       if (RETENTION_SETTING in b && !isValidRetention(b[RETENTION_SETTING])) {
         return json(res, 400, { error: `${RETENTION_SETTING} must be a whole number from 1 to 50` });
       }
+      if (STARTUP_CARD_SECONDS_SETTING in b && !isValidStartupCardSeconds(b[STARTUP_CARD_SECONDS_SETTING])) {
+        return json(res, 400, { error: `${STARTUP_CARD_SECONDS_SETTING} must be a whole number of seconds from 3 to 15` });
+      }
       for (const [k, v] of Object.entries(b)) setSetting(k, v);
       db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, 'settings', JSON.stringify(b));
       return json(res, 200, { ok: true });
@@ -6240,6 +6286,7 @@ setInterval(() => {
       }
       if (isShowcaseId(t.id)) continue; // only the showcase keeper starts these, with bots
       if (isHouseEvent(t)) { applyHouseEvent(t); continue; }
+      if (isStaleEmptyEvent(t, now)) { db.prepare("UPDATE tournaments SET enabled=0,status='cancelled' WHERE id=? AND status='registering' AND entrants=0").run(t.id); continue; }
       const start = Date.parse(t.start_at);
       if (Number.isFinite(start) && start <= Date.now()) {
         const ready = t.phase_type === 'final' && t.phase_group

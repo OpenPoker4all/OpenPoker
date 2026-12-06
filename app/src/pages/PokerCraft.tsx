@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { api, money } from '../lib/api';
+import { api } from '../lib/api';
 import { useApp } from '../lib/store';
 import { PageShell } from '../components/PageShell';
 import { Avatar } from '../components/Avatar';
+import { playMoney } from '../lib/tournamentMoney';
 
 const GAMES = [
   { key: 'all', label: 'All games' },
@@ -101,7 +102,7 @@ export function PokerCraft() {
 
           <div className="pc-summary">
             <span>{filtered.length} hands</span>
-            <span className={net >= 0 ? 'up' : 'down'}>Net {net >= 0 ? '+' : '-'}{money(Math.abs(net))}</span>
+            <span className={net >= 0 ? 'up' : 'down'}>Net {net >= 0 ? '+' : '-'}{playMoney(Math.abs(net))}</span>
           </div>
 
           <div className="pc-timeline">
@@ -126,7 +127,7 @@ export function PokerCraft() {
                         <button type="button" className="pc-item-head" onClick={() => setOpen(isOpen ? null : id)} aria-expanded={isOpen}>
                           <span className="pc-icon" aria-hidden="true">✉</span>
                           <span className="pc-title">{String(h.game || 'Hold’em').replace(/^\w/, (c) => c.toUpperCase())} · {h.tableName} · Hand #{h.handNo}</span>
-                          <span className={'pc-amt ' + (wonAmount(h) > 0 ? 'up' : lostAmount(h) > 0 ? 'down' : '')}>{wonAmount(h) > 0 ? `Won +${money(wonAmount(h))}` : lostAmount(h) > 0 ? `Lost -${money(lostAmount(h))}` : 'Folded'}</span>
+                          <span className={'pc-amt ' + (wonAmount(h) > 0 ? 'up' : lostAmount(h) > 0 ? 'down' : '')}>{wonAmount(h) > 0 ? `Won +${playMoney(wonAmount(h))}` : lostAmount(h) > 0 ? `Lost -${playMoney(lostAmount(h))}` : 'Folded'}</span>
                           <span className="pc-caret" aria-hidden="true">{isOpen ? '⌃' : '⌄'}</span>
                         </button>
                         {isOpen && (
@@ -136,8 +137,8 @@ export function PokerCraft() {
                               {!h.board && <span className="pc-muted">No board (hand ended pre-flop)</span>}
                             </div>
                             <div className="pc-meta">
-                              <span>Pot <b>{money(h.pot)}</b></span>
-                              <span>Your result <b className={resultOf(h) >= 0 ? 'pc-up' : 'pc-down'}>{resultOf(h) >= 0 ? '+' : '-'}{money(Math.abs(resultOf(h)))}</b></span>
+                              <span>Pot <b>{playMoney(h.pot)}</b></span>
+                              <span>Your result <b className={resultOf(h) >= 0 ? 'pc-up' : 'pc-down'}>{resultOf(h) >= 0 ? '+' : '-'}{playMoney(Math.abs(resultOf(h)))}</b></span>
                               <span>Winner <b>{winner?.nick || '—'}</b></span>
                               <span>Time <b>{String(h.created_at).slice(11, 16)}</b></span>
                             </div>

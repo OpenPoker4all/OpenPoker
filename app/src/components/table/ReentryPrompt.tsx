@@ -1,5 +1,6 @@
+import { playMoney } from '../../lib/tournamentMoney';
 import { useState } from 'react';
-import { api, getToken, money } from '../../lib/api';
+import { api, getToken } from '../../lib/api';
 import { reentryPromptText, type ReentryOffer } from '../../lib/reentry';
 
 type Props = {
@@ -13,7 +14,7 @@ type Props = {
 export function ReentryPrompt({ offer, walletKind, onSeated, onClose }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const { entryLine, price } = reentryPromptText(offer, walletKind, money);
+  const { entryLine, price } = reentryPromptText(offer, walletKind, playMoney);
 
   const reenter = async () => {
     setBusy(true); setError('');

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { organizersApi, type OrganizerClub, type ClubRequest, type ClubSubscriptionTier } from '../lib/organizers-api';
+import { appLocale } from '../lib/appLocale';
 
 const message = (error: unknown) => error instanceof Error ? error.message : 'Unable to load your club. Please try again.';
 export function OrganizerClubHome({ userId, active, onMembership }: { userId: number; active: boolean; onMembership: () => void }) {
@@ -82,7 +83,7 @@ export function OrganizerClubHome({ userId, active, onMembership }: { userId: nu
       </form>
       <form onSubmit={saveTier} className="ow-profile-form" aria-label="Club Subscription Passes">
         <h3>Club Subscription Passes (OpenPlayers + Nervix World)</h3>
-        {tiers.length > 0 && <ul className="ow-members">{tiers.map(t => <li key={t.id}><div><strong>{t.name}</strong><span>${(t.price_cents / 100).toFixed(2)} / {t.period} · {t.included_club_chips.toLocaleString()} Club Chips{t.includes_world_salon ? ' · Includes Nervix World Salon' : ''}</span>{t.description && <p>{t.description}</p>}</div></li>)}</ul>}
+        {tiers.length > 0 && <ul className="ow-members">{tiers.map(t => <li key={t.id}><div><strong>{t.name}</strong><span>${(t.price_cents / 100).toFixed(2)} / {t.period} · {t.included_club_chips.toLocaleString(appLocale())} Club Chips{t.includes_world_salon ? ' · Includes Nervix World Salon' : ''}</span>{t.description && <p>{t.description}</p>}</div></li>)}</ul>}
         <label>Pass slug<input required maxLength={40} value={tierDraft.slug} onChange={e => setTierDraft({ ...tierDraft, slug: e.target.value.toLowerCase() })} /></label>
         <label>Pass name<input required maxLength={60} value={tierDraft.name} onChange={e => setTierDraft({ ...tierDraft, name: e.target.value })} /></label>
         <label>Billing period<select value={tierDraft.period} onChange={e => setTierDraft({ ...tierDraft, period: e.target.value as 'weekly' | 'monthly' })}><option value="monthly">Monthly (30 days)</option><option value="weekly">Weekly (7 days)</option></select></label>

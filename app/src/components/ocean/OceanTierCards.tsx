@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { OCEAN_TIERS, rankArt, rankConditions, type OceanTier } from '../../lib/oceanRank';
 import './ocean-tiers.css';
+import { appLocale } from '../../lib/appLocale';
 
 type State = 'done' | 'current' | 'locked';
 
@@ -10,7 +11,7 @@ const stateOf = (t: OceanTier, current: OceanTier | null): State => {
   return t.rank < current.rank ? 'done' : 'locked';
 };
 
-const n = (v: number) => v.toLocaleString();
+const n = (v: number) => v.toLocaleString(appLocale());
 
 /** The Fish-to-Shark ladder as rank cards. Tapping a card opens that rank's conditions. */
 export function OceanTierCards({ current = null, points }: { current?: OceanTier | null; points?: number }) {

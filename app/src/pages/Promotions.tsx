@@ -1,4 +1,4 @@
-import {playMoney as money} from '../lib/tournamentMoney';
+import { playMoney } from '../lib/tournamentMoney';
 import React, { useCallback, useEffect, useReducer, useState } from 'react';
 import { DEFAULT_HOTKEYS, HOTKEY_ACTIONS, HOTKEY_GROUPS, HOTKEY_GROUPS_KEY, HOTKEYS_KEY, assignHotkey, comboFromEvent, hotkeyCaption, readHotkeyPrefs, readHotkeys, type HotkeyAction, type HotkeyGroupSwitches, type HotkeyMap } from '../lib/hotkeys';
 import { CHANNEL_PREVIEW, CHANNEL_VOLUMES_KEY, withChannelVolume, type Channel, type ChannelVolumes } from '../lib/soundMix';
@@ -14,11 +14,55 @@ import { useI18n } from '../lib/i18n';
 import { CARD_BACKS, DEFAULT_BETS, NORMAL_CHOICES, OPENING_CHOICES, betLabel, readBetPrefs, readBettingOptions, readSqueeze, readCardBack, readStackMode, readShowChatBubbles, readShowReactions, CHAT_BUBBLES_KEY, REACTIONS_KEY, type BetPrefs, type BettingOptions, type StackMode } from '../lib/tablePrefs';
 import { TB_CARD_SECONDS, TB_CARDS_PER_ACTION, TB_MAX_CARDS, TB_REFILL_HANDS, TB_START_CARDS } from '../game/timeBankRules';
 import { PROMO_ART } from '../lib/promoArt';
+import './promo-detail.css';
+
+const PROMO_STEPS = [
+  { title: 'Opt in', body: 'One tap here enters you. There is nothing to pay.' },
+  { title: 'Play qualifying games', body: 'Entries, rewards and leaderboard points build up as you play.' },
+  { title: 'Collect', body: 'Prizes are play money and are credited to you straight away.' },
+];
+
+/** A promotion's details: its art as a header, how it works in three steps, and Opt in. */
+function PromoDetail({ promo, onClose, onOptIn }: { promo: any; onClose: () => void; onOptIn: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <div className="promo-detail-backdrop" onClick={onClose}>
+      <section className="promo-detail" role="dialog" aria-modal="true" aria-labelledby="promo-detail-title" onClick={(e) => e.stopPropagation()}>
+        <header className="promo-detail-art">
+          <img src={promo.img} alt="" onError={(e) => { (e.target as HTMLImageElement).src = '/assets/chrome/promo.png'; }} />
+          <div className="promo-detail-titles">
+            <span className="promo-detail-tag">{promo.tag}</span>
+            <h3 id="promo-detail-title">{promo.title}</h3>
+            <p>{promo.sub}</p>
+          </div>
+          <button type="button" className="promo-detail-close" aria-label="Close" onClick={onClose}>×</button>
+        </header>
+        <div className="promo-detail-body">
+          <p className="promo-detail-live"><i aria-hidden="true" />Running now</p>
+          <ol className="promo-detail-steps">
+            {PROMO_STEPS.map((step, i) => (
+              <li key={step.title}><b>{i + 1}</b><div><strong>{step.title}</strong><span>{step.body}</span></div></li>
+            ))}
+          </ol>
+          <div className="promo-detail-actions">
+            <button type="button" className="promo-detail-later" onClick={onClose}>Not now</button>
+            <button type="button" className="promo-detail-optin" onClick={onOptIn}>Opt in</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
 
 export function Promotions() {
   const { toast, navigate } = useApp();
   const [banners, setBanners] = useState<any[]>([]);
   const [detail, setDetail] = useState<any>(null);
+  const [category, setCategory] = useState('All');
 
   useEffect(() => {
     fetch('/api/lobby').then((r) => r.json()).then((d) => setBanners(d.banners || [])).catch(() => {});
@@ -37,38 +81,50 @@ export function Promotions() {
     { title: 'Short Deck Leaderboard', sub: 'Six-plus race', img: PROMO_ART.leaderboard, tag: 'Leaderboard' },
   ];
 
+  const categories = ['All', ...Array.from(new Set(promos.map((p) => p.tag)))];
+  const shown = category === 'All' ? promos : promos.filter((p) => p.tag === category);
+  // Desktop grid is three columns; the headline card takes four cells. A short last row is filled by
+  // widening its last card (span 2 or 3), so the grid never ends on a lone card.
+  const hero = category === 'All' && shown.length > 0;
+  const leftover = ((hero ? 4 : 0) + shown.length - (hero ? 1 : 0)) % 3;
+  const lastSpan = leftover === 1 ? ' promo-span3' : leftover === 2 ? ' promo-span2' : '';
+  const open = (p: any) => { if (p.link) navigate(p.link); else setDetail(p); };
+
   return (
     <PageShell activeTop="poker">
-      <div className="page">
-        <h1 className="page-title">Promotions</h1>
-        <p className="page-sub">All running offers, missions and giveaways</p>
+      <div className="page promo-page">
+        <header className="promo-head">
+          <div>
+            <h1 className="page-title">Promotions</h1>
+            <p className="page-sub">All running offers, missions and giveaways <span className="promo-count">{promos.length} running</span></p>
+          </div>
+          <div className="promo-cats" role="tablist" aria-label="Promotion types">
+            {categories.map((c) => (
+              <button key={c} type="button" role="tab" aria-selected={category === c} className={category === c ? 'on' : ''} onClick={() => setCategory(c)}>{c}</button>
+            ))}
+          </div>
+        </header>
         <div className="promo-grid">
-          {promos.map((p) => (
-            <div key={p.title} className="promo-card" onClick={() => { if ((p as any).link) navigate((p as any).link); else setDetail(p); }}>
+          {shown.map((p, i) => (
+            <div
+              key={p.title}
+              role="button"
+              tabIndex={0}
+              className={'promo-card' + (i === 0 && hero ? ' promo-hero' : i === shown.length - 1 ? lastSpan : '')}
+              onClick={() => open(p)}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(p); } }}
+            >
               <img src={p.img} alt="" onError={(e) => { (e.target as HTMLImageElement).src = '/assets/chrome/promo.png'; }} />
               <div className="overlay">
                 <span className="tag gtd" style={{ alignSelf: 'flex-start', marginBottom: 4 }}>{p.tag}</span>
                 <h3>{p.title}</h3>
                 <p>{p.sub}</p>
+                <span className="promo-cta" aria-hidden="true">{(p as any).link ? 'Open' : 'Details'}</span>
               </div>
             </div>
           ))}
         </div>
-        {detail && (
-          <div className="modal-backdrop" onClick={() => setDetail(null)}>
-            <div className="modal" onClick={(e) => e.stopPropagation()}>
-              <div className="modal-head"><h3>{detail.title}</h3><button className="title-icon" onClick={() => setDetail(null)}>✕</button></div>
-              <div className="modal-body">
-                <img src={detail.img} alt="" style={{ width: '100%', borderRadius: 6, marginBottom: 12 }} onError={(e) => { (e.target as HTMLImageElement).src = '/assets/chrome/promo.png'; }} />
-                <p style={{ color: '#ccc', fontSize: 13, lineHeight: 1.6 }}>
-                  {detail.title} is running now. Opt in from this page, then play the qualifying games to earn entries,
-                  rewards and leaderboard points. All prizes are play-money and credited instantly.
-                </p>
-                <button className="btn btn-gold btn-block" onClick={() => { setDetail(null); toast({ kind: 'reward', title: 'Opted in', body: detail.title }); }}>Opt in</button>
-              </div>
-            </div>
-          </div>
-        )}
+        {detail && <PromoDetail promo={detail} onClose={() => setDetail(null)} onOptIn={() => { setDetail(null); toast({ kind: 'reward', title: 'Opted in', body: detail.title }); }} />}
       </div>
     </PageShell>
   );
@@ -192,8 +248,10 @@ export function Settings() {
             ))}
           </aside>
           <div className="mp-pane settings-pane">
-            <h1 className="settings-title">{SETTINGS_PAGES.find((p) => p.key === page)?.label || SETTINGS_TABS.find((t) => t.key === tab)?.label}</h1>
-            <p className="settings-hint">Changes take effect when you press Apply or OK. Cancel or Escape discards them.</p>
+            <header className="settings-head">
+              <h1 className="settings-title">{SETTINGS_PAGES.find((p) => p.key === page)?.label || SETTINGS_TABS.find((t) => t.key === tab)?.label}</h1>
+              <p className="settings-hint">Changes take effect when you press Apply or OK. Cancel or Escape discards them.</p>
+            </header>
             <SettingsForm key={formKey} tab={tab} draft={draftState.draft} stage={stage} />
             <div className="settings-actions" role="group" aria-label="Save settings">
               <span className="muted small">{dirty ? 'Unsaved changes' : 'All changes saved'}</span>
@@ -587,7 +645,7 @@ function SettingsForm({ tab, draft, stage }: SettingsFormProps) {
               <label className="admin-label">Email</label>
               <input className="admin-input" style={{ width: '100%' }} value={user?.email || ''} disabled />
               <p className="muted small">Email changes are managed by the local operator.</p>
-              <div className="kv" style={{ marginTop: 12 }}><span>Balance</span><b>{money(user?.balance ?? 0)}</b></div>
+              <div className="kv" style={{ marginTop: 12 }}><span>Balance</span><b>{playMoney(user?.balance ?? 0)}</b></div>
               <div className="kv"><span>Tickets</span><b>T${user?.tickets ?? 0}</b></div>
               <div className="kv"><span>Member since</span><b>{user?.created_at?.slice(0, 10)}</b></div>
             </div>

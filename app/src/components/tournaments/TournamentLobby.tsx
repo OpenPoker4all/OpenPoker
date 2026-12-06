@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { api, type TournamentDetail } from '../../lib/api';
-import { eventPlayMoney, playMoney as money, playName } from '../../lib/tournamentMoney';
+import { eventPlayMoney, playMoney, playName } from '../../lib/tournamentMoney';
 import { Countdown } from '../PageShell';
 import { explainers, gameName, lobbyTheme, modeName, statusLabel } from '../../lib/tournamentLobby';
 import { cashChips } from '../../lib/organizer-chips-api';
@@ -12,6 +12,7 @@ import { tableOpensFor } from '../../lib/tournamentSeat';
 import {
   InfoPanel, InfoTip, PlayersPanel, PrizePanel, PropBetPanel, RulesPanel, SatellitesPanel, StructurePanel, TablesPanel,
 } from './TournamentLobbyPanels';
+import { appLocale } from '../../lib/appLocale';
 
 const REFRESH_MS = 10_000;
 type LeftTab = 'rules' | 'satellites' | 'propbet';
@@ -90,19 +91,19 @@ function ClockRing({ t, d }: { t: any; d: TournamentDetail | null }) {
         {late && <LateRegRings endsAt={d!.lateReg.endsAt!} />}
         <small>{d?.lateReg.open ? 'Late Reg.' : 'Level'}</small>
         <b>{clock.level}</b>
-        <span>{clock.sb.toLocaleString()}/{clock.bb.toLocaleString()}</span>
+        <span>{clock.sb.toLocaleString(appLocale())}/{clock.bb.toLocaleString(appLocale())}</span>
         {d?.breaks?.nextBreakAt && <em>{d.breaks.onBreak ? 'Break ends' : 'Break in'} <Countdown to={new Date(d.breaks.breakEndsAt ?? d.breaks.nextBreakAt).toISOString()} /></em>}
-        {clock.ante > 0 && <small>BB ante {clock.ante.toLocaleString()}</small>}
+        {clock.ante > 0 && <small>BB ante {clock.ante.toLocaleString(appLocale())}</small>}
         {!d?.breaks?.onBreak && clock.levelEndsAt && <em>Next <Countdown to={new Date(clock.levelEndsAt).toISOString()} /></em>}
       </div>
     );
   }
   return (
     <div className="tl-ring idle">
-      <small>{t.status === 'completed' ? 'Finished' : 'Starts in'}</small>
+      <small>{t.status === 'completed' ? 'Finished' : t.status === 'running' ? 'Live now' : 'Starts in'}</small>
       {t.status !== 'completed' && <b className="tl-ring-time"><Countdown to={t.start_at} /></b>}
       {t.status === 'registering' && d?.breaks?.nextBreakAt && <em>First break in <Countdown to={new Date(d.breaks.nextBreakAt).toISOString()} /></em>}
-      {t.status==='completed' ? d?.finalBlinds && <span>Last blinds {d.finalBlinds.sb.toLocaleString()}/{d.finalBlinds.bb.toLocaleString()}{d.finalBlinds.ante ? ` · Ante ${d.finalBlinds.ante.toLocaleString()}` : ''}</span> : d && <span>Level 1 · {d.structure[0].sb}/{d.structure[0].bb}</span>}
+      {t.status==='completed' ? d?.finalBlinds && <span>Last blinds {d.finalBlinds.sb.toLocaleString(appLocale())}/{d.finalBlinds.bb.toLocaleString(appLocale())}{d.finalBlinds.ante ? ` · Ante ${d.finalBlinds.ante.toLocaleString(appLocale())}` : ''}</span> : d && <span>Level 1 · {d.structure[0].sb}/{d.structure[0].bb}</span>}
     </div>
   );
 }
@@ -264,7 +265,7 @@ export function TournamentLobby(props: Props) {
   const financial = (amount: number) => chipEvent ? cashChips(amount) : eventPlayMoney(live, amount);
   const goPending=live.flipEntries && live.flipEntries.goQualifiers==null;
   const field=live.flipEntries?.goQualifiers ?? live.flipEntries?.players ?? live.entrants;
-  const left_ = live.status === 'running' && d?.playersLeft ? `${d.playersLeft.toLocaleString()} / ${Number(field).toLocaleString()}` : Number(field).toLocaleString();
+  const left_ = live.status === 'running' && d?.playersLeft ? `${d.playersLeft.toLocaleString(appLocale())} / ${Number(field).toLocaleString(appLocale())}` : Number(field).toLocaleString(appLocale());
 
   // Portalled to <body> so it sits above the desktop page shell and the phone shell alike.
   return createPortal(
@@ -289,9 +290,9 @@ export function TournamentLobby(props: Props) {
           <ClockRing t={live} d={d} />
           <dl className="tl-stats">
             <div><dt>{live.flipEntries?.goQualifiers!=null?'Go qualifiers':'Players'}</dt><dd>{left_}</dd></div>
-            <div><dt>Starting Stack</dt><dd>{Number(live.starting_stack).toLocaleString()} tournament chips</dd></div>
-            <div><dt>Largest Stack</dt><dd>{!goPending && d?.stacks ? d.stacks.largest.toLocaleString() : '—'}</dd></div>
-            <div><dt>Average Stack</dt><dd>{!goPending && d?.stacks ? d.stacks.average.toLocaleString() : '—'}</dd></div>
+            <div><dt>Starting Stack</dt><dd>{Number(live.starting_stack).toLocaleString(appLocale())} tournament chips</dd></div>
+            <div><dt>Largest Stack</dt><dd>{!goPending && d?.stacks ? d.stacks.largest.toLocaleString(appLocale()) : '—'}</dd></div>
+            <div><dt>Average Stack</dt><dd>{!goPending && d?.stacks ? d.stacks.average.toLocaleString(appLocale()) : '—'}</dd></div>
           </dl>
           <button ref={closeRef} type="button" className="tl-x" aria-label="Close lobby" onClick={onClose}>✕</button>
         </header>
@@ -323,7 +324,7 @@ export function TournamentLobby(props: Props) {
             </div>
           </section>
         </div>
-        <footer className="tl-foot"><span>Balance: <b>{(chipEvent ? cashChips(props.balance) : money(props.balance))}</b></span><span>{chipEvent ? 'Organizer-scoped Cash Chips' : 'Play money only · no cash value'}</span></footer>
+        <footer className="tl-foot"><span>Balance: <b>{financial(props.balance)}</b></span><span>{chipEvent ? 'Organizer-scoped Cash Chips' : 'Play money only · no cash value'}</span></footer>
       </div>
     </div>,
     document.body,

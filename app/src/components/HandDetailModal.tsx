@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { money } from '../lib/api';
+import { playMoney as money } from '../lib/tournamentMoney';
 import { PlayingCard } from './Card';
 import { showdownFocus, focusClass } from '../game/eval';
 import { anonymizeHand, formatHandAmount, handExportFileName, handExportLines, handStreetColumns, STREET_BOARD_CARDS, type AmountUnit } from '../lib/handDetail';

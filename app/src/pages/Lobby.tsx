@@ -1,7 +1,7 @@
 import { buyInBalance } from '../lib/buyIn';
 import { canInsureSpin, spinChips, spinEntryIntent } from '../lib/spinEntry';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { api, chips, GAME_LABEL, LobbyTable, money, User } from '../lib/api';
+import { api, chips, GAME_LABEL, LobbyTable, User } from '../lib/api';
 import { useApp } from '../lib/store';
 import { sound } from '../lib/sound';
 import { AppHeader, GameTabs } from '../components/AppHeader';
@@ -9,7 +9,8 @@ import { TitleBar } from '../components/TitleBar';
 import { Avatar } from '../components/Avatar';
 import { WaitlistSideActions } from '../components/WaitlistSideActions';
 import { waitCount } from '../lib/waitlist';
-import { DEFAULT_TAB_FILTERS, filterTables, filtersForTab, pillsFor, FilterPrefs, readFilterPrefs, resetExtraFilters, sortTables, SortKey, TabFilters, UNAVAILABLE_TABS, withTabFilters, writeFilterPrefs } from '../lib/lobbyFilters';
+import { DEFAULT_TAB_FILTERS, filterTables, filtersForTab, pillsFor, FilterPrefs, readFilterPrefs, resetExtraFilters, sortTables, SortKey, TabFilters, UNAVAILABLE_TABS, withTabFilters, writeFilterPrefs, stakeMoney } from '../lib/lobbyFilters';
+import { lobbyViewFor, rememberLobbyView, type LobbyView } from '../lib/lobbyView';
 import { LobbyPills } from '../components/LobbyPills';
 import { LobbyFiltersPopover } from '../components/LobbyFiltersPopover';
 import { LobbyGroupRows } from '../components/LobbyGroupRows';
@@ -40,8 +41,11 @@ import { marketplaceApi, type ManagementAccount } from '../lib/marketplace-api';
 import { ManagementAccessNotice } from '../components/ManagementPlugins';
 import { organizerBillingApi, type OrganizerBillingConfig } from '../lib/organizer-billing-api';
 import { cashChips } from '../lib/organizer-chips-api';
+import { tableStakes } from '../lib/tableStakes';
+import { playMoney } from '../lib/tournamentMoney';
 import { CoreTournamentBuilder } from '../components/CoreTournamentBuilder';
 import { corePayload, defaultCoreForm, type CoreForm } from '../lib/coreTournament';
+import { appLocale } from '../lib/appLocale';
 
 const PREVIEW_SEATS = [
   { x: 50, y: 8 }, { x: 10, y: 30 }, { x: 90, y: 30 },
@@ -57,7 +61,7 @@ function MiniTable({ table, players }: { table: LobbyTable | null; players: { na
       <div className="mini-arrows" style={{ left: '50%', top: 6, transform: 'translateX(-50%)' }}>▼</div>
       <div className="mini-arrows" style={{ left: '50%', bottom: 4, transform: 'translateX(-50%)' }}>▲</div>
       <div className="buyin-range">
-        Buy-in Range<br /><b>{table.chip_economy ? `${table.min_buyin.toLocaleString()} - ${cashChips(table.max_buyin)}` : `${money(table.min_buyin, true)} - ${money(table.max_buyin, true)}`}</b>
+        Buy-in Range<br /><b>{table.chip_economy ? `${table.min_buyin.toLocaleString(appLocale())} - ${cashChips(table.max_buyin)}` : `${playMoney(table.min_buyin, true)} - ${playMoney(table.max_buyin, true)}`}</b>
       </div>
       {PREVIEW_SEATS.map((pos, i) => {
         const p = players[i];
@@ -80,11 +84,11 @@ function MiniTable({ table, players }: { table: LobbyTable | null; players: { na
 }
 
 function fmtStakes(t: LobbyTable) {
-  return t.chip_economy ? `${t.sb.toLocaleString()} / ${cashChips(t.bb)}` : `${money(t.sb, true)} / ${money(t.bb, true)}`;
+  return t.chip_economy ? `${t.sb.toLocaleString(appLocale())} / ${cashChips(t.bb)}` : `${stakeMoney(t.sb)} / ${stakeMoney(t.bb)}`;
 }
 
 function tableAmount(t: LobbyTable, amount: number) {
-  return t.chip_economy ? cashChips(amount) : canInsureSpin(t) ? spinChips(amount) : money(amount);
+  return t.chip_economy ? cashChips(amount) : canInsureSpin(t) ? spinChips(amount) : playMoney(amount);
 }
 
 /** `?game=<tab>` picks a lobby tab; plain `?play=1` means Hold'em (the phone shows its game list first). */
@@ -130,7 +134,8 @@ export function Lobby() {
   const [coreForm, setCoreForm] = useState<CoreForm>(() => defaultCoreForm(hostTourneyForm.start_at));
   const [coreSupport, setCoreSupport] = useState<Record<string, Record<string, { supported: boolean; reason: string }>> | null>(null);
   const [classicBuilder, setClassicBuilder] = useState(false);
-  const [viewMode, setViewMode] = useState<'table' | 'group'>('table');
+  const [viewMode, setViewModeState] = useState<LobbyView>(() => lobbyViewFor(undefined, !window.matchMedia('(max-width: 760px)').matches));
+  const setViewMode = (view: LobbyView) => { setViewModeState(view); rememberLobbyView(view); };
   const [promoIdx, setPromoIdx] = useState(0);
   const [promoPaused, setPromoPaused] = useState(false);
   const [sortKey, setSortKey] = useState<SortKey>('bb');
@@ -383,7 +388,7 @@ export function Lobby() {
     if (hostBusy || !hostCanManage) return;
     if (hostSpinForm.start_at && !Number.isFinite(Date.parse(hostSpinForm.start_at))) { toast({ kind: 'error', title: 'Choose a valid Spin start time' }); return; }
     const payload = { economy: hostEconomy, name: hostSpinForm.name.trim() || `${user?.nick || 'My'} Spin & Go`, game: 'spingold', seats: 3, sb: 10, bb: 20, min_buyin: hostSpinForm.stake, max_buyin: hostSpinForm.stake, rakePercent: hostSpinForm.rakePercent, ...(hostSpinForm.start_at ? { start_at: new Date(hostSpinForm.start_at).toISOString() } : {}) };
-    if (!hostPlayMoney && hostBilling?.mode === 'enforce' && !window.confirm(`Create Spin & Go “${payload.name}” and debit $${(hostBilling.tariffs.spin_setup / 100).toFixed(2)} setup credits${hostSpinForm.start_at ? ` for ${new Date(hostSpinForm.start_at).toLocaleString()}` : ''}?`)) return;
+    if (!hostPlayMoney && hostBilling?.mode === 'enforce' && !window.confirm(`Create Spin & Go “${payload.name}” and debit $${(hostBilling.tariffs.spin_setup / 100).toFixed(2)} setup credits${hostSpinForm.start_at ? ` for ${new Date(hostSpinForm.start_at).toLocaleString(appLocale())}` : ''}?`)) return;
     const replay = requestKey(payload);
     setHostBusy(true);
     try {
@@ -560,14 +565,14 @@ export function Lobby() {
                       {t.pro && <span className="tag pro">PRO</span>}
                     </div>
                     <div className="c-stakes">{fmtStakes(t)}</div>
-                    <div className="c-buyin">{t.chip_economy ? t.min_buyin.toLocaleString() : money(t.min_buyin, true)}</div>
+                    <div className="c-buyin">{t.chip_economy ? t.min_buyin.toLocaleString(appLocale()) : playMoney(t.min_buyin, true)}</div>
                     <div className="player-bars">
                       {Array.from({ length: t.seats }).map((_, i) => (
                         <i key={i} className={i < t.players ? 'on' : ''} />
                       ))}
                     </div>
                     <div className={'wait-cell' + (waitCount(t) ? ' has-wait' : '')}>{t.myWait ? <i className="queued-dot" title={`You are #${t.myWait}`} aria-label={`You are #${t.myWait} on the waiting list`} /> : null}{waitCount(t)}</div>
-                    <div className={t.avgPot ? 'c-pot' : 'zero'}>{t.avgPot ? (t.chip_economy ? t.avgPot.toLocaleString() : money(t.avgPot, true)) : '-'}</div>
+                    <div className={t.avgPot ? 'c-pot' : 'zero'}>{t.avgPot ? (t.chip_economy ? t.avgPot.toLocaleString(appLocale()) : playMoney(t.avgPot, true)) : '-'}</div>
                     <div className={t.vpip ? '' : 'zero'}>{t.vpip ? t.vpip + '%' : '-'}</div>
                     <div className={t.handsPerHour ? '' : 'zero'}>{t.handsPerHour || '-'}</div>
                   </div>
@@ -590,6 +595,16 @@ export function Lobby() {
                 <button className={viewMode === 'group' ? 'on' : ''} onClick={() => setViewMode('group')}>Group View</button>
                 <button className={viewMode === 'table' ? 'on' : ''} onClick={() => setViewMode('table')}>Table View</button>
               </div>
+              {table && (
+                <div className="side-table-head">
+                  <b>{table.name}</b>
+                  <span className="side-table-meta">
+                    <i>{fmtStakes(table)}</i>
+                    <em>{GAME_LABEL[table.game]} · {table.speed}</em>
+                    <small>{table.players}/{table.seats} seated</small>
+                  </span>
+                </div>
+              )}
               <div className="mini-table-wrap">
                 <MiniTable table={table} players={previewPlayers} />
               </div>
@@ -605,15 +620,16 @@ export function Lobby() {
           {isRushTab && <RushSidePanel leaderboard={data?.rushLeaderboard} myId={user?.id} onShowInfo={() => setRushInfoOpen(true)} />}
           {gameTab === 'spin' && <SpinInfoPanel table={table?.game === 'spingold' ? table : null} />}
           {!isRushTab && gameTab !== 'spin' && <div className="mini-stats">
-            <div className="between"><span className="muted small">Last jackpot</span><b className="gold">{money(data?.jackpot || 0)}</b></div>
+            <div className="between"><span className="muted small">Last jackpot</span><b className="gold">{playMoney(data?.jackpot || 0)}</b></div>
+            {(data?.recentWinners || []).length > 0 && <div className="mini-stats-label">Recent winners</div>}
             {(data?.recentWinners || []).slice(0, 3).map((w: any, i: number) => (
-              <div key={i} className="between"><span className="muted small">{w.nick}</span><span className="small">{money(w.amount)}</span></div>
+              <div key={i} className="between"><span className="muted small">{w.nick}</span><span className="small">{playMoney(w.amount)}</span></div>
             ))}
           </div>}
           <div style={{ flex: 1 }} />
-          <div style={{ padding: '6px 8px', fontSize: 11, color: '#777', borderTop: '1px solid #222' }}>
+          {(!table || unavailable) && <div style={{ padding: '6px 8px', fontSize: 11, color: '#777', borderTop: '1px solid #222' }}>
             {table ? GAME_LABEL[table.game] : ''} · {table ? table.speed : ''}
-          </div>
+          </div>}
         </div>}
 
         <AccountRail />
@@ -752,7 +768,7 @@ export function Lobby() {
                     <div className="panel-title" style={{ marginBottom: 4 }}>Your private tables</div>
                     {myHosts.filter((entry) => entry.game !== 'spingold').map((t) => (
                       <div key={t.id} className="host-row">
-                        <div><b>{t.name}</b><span>{t.game} · {t.seats}-max · {t.chip_economy ? `${cashChips(t.sb)}/${cashChips(t.bb)}` : `${money(t.sb)}/${money(t.bb)}`}</span></div>
+                        <div><b>{t.name}</b><span>{t.game} · {t.seats}-max · {tableStakes(t)}</span></div>
                         <button className="btn btn-ghost btn-sm" onClick={() => copyHostLink(t.id)}>Copy invite</button>
                         <button className="btn btn-ghost btn-sm" onClick={() => deleteHost(t.id)}>Delete</button>
                       </div>
@@ -845,7 +861,7 @@ export function Lobby() {
                 <input id="host-spin-name" className="admin-input" style={{ width: '100%' }} placeholder={`${user?.nick || 'My'} Spin & Go`} value={hostSpinForm.name} onChange={(event) => setHostSpinForm((current) => ({ ...current, name: event.target.value }))} maxLength={40} />
                 <label className="admin-label" htmlFor="host-spin-stake" style={{ marginTop: 12 }}>Buy-in in {hostUsesChips ? 'Cash Chips' : 'play chips'}</label>
                 <select id="host-spin-stake" className="admin-select" style={{ width: '100%' }} value={hostSpinForm.stake} onChange={(event) => setHostSpinForm((current) => ({ ...current, stake: Number(event.target.value) }))}><option value={5000}>5,000 {hostUsesChips ? 'Cash Chips' : 'play chips'}</option><option value={10000}>10,000 {hostUsesChips ? 'Cash Chips' : 'play chips'}</option></select>
-                {hostUsesChips && <><label className="admin-label" htmlFor="host-spin-rake" style={{ marginTop: 12 }}>Rake</label><select id="host-spin-rake" className="admin-select" style={{ width: '100%' }} value={hostSpinForm.rakePercent} onChange={(event) => setHostSpinForm((current) => ({ ...current, rakePercent: Number(event.target.value) }))}>{[2, 3, 4, 5].map((rate) => <option key={rate} value={rate}>{rate}%</option>)}</select><div className="muted small" style={{ marginTop: 8 }}>Three entries form a {(hostSpinForm.stake * 3).toLocaleString()} Cash Chip pool. Rake is {(hostSpinForm.stake * 3 * hostSpinForm.rakePercent / 100).toLocaleString()}; the winner receives {(hostSpinForm.stake * 3 * (100 - hostSpinForm.rakePercent) / 100).toLocaleString()} Cash Chips.</div></>}
+                {hostUsesChips && <><label className="admin-label" htmlFor="host-spin-rake" style={{ marginTop: 12 }}>Rake</label><select id="host-spin-rake" className="admin-select" style={{ width: '100%' }} value={hostSpinForm.rakePercent} onChange={(event) => setHostSpinForm((current) => ({ ...current, rakePercent: Number(event.target.value) }))}>{[2, 3, 4, 5].map((rate) => <option key={rate} value={rate}>{rate}%</option>)}</select><div className="muted small" style={{ marginTop: 8 }}>Three entries form a {(hostSpinForm.stake * 3).toLocaleString(appLocale())} Cash Chip pool. Rake is {(hostSpinForm.stake * 3 * hostSpinForm.rakePercent / 100).toLocaleString(appLocale())}; the winner receives {(hostSpinForm.stake * 3 * (100 - hostSpinForm.rakePercent) / 100).toLocaleString(appLocale())} Cash Chips.</div></>}
                 {hostBilling?.mode === 'enforce' && <><label className="admin-label" htmlFor="host-spin-start" style={{ marginTop: 12 }}>Scheduled start (optional)</label><input id="host-spin-start" className="admin-input" style={{ width: '100%' }} type="datetime-local" value={hostSpinForm.start_at} onChange={(event) => setHostSpinForm((current) => ({ ...current, start_at: event.target.value }))} /></>}
                 <p className="muted small">Seat count, blind structure and prize rules come from the game engine. Buying the management plugin does not buy game chips or change these rules.</p>
               </>}

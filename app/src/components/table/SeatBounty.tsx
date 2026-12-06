@@ -1,4 +1,4 @@
-import { money } from '../../lib/api';
+import { playMoney } from '../../lib/tournamentMoney';
 import { seatBountyLabel } from '../../lib/seatBounty';
 import './seat-bounty.css';
 
@@ -12,7 +12,7 @@ export type SeatKnockoutFx = { id: number; cashLabel: string };
 export function SeatBounty({ seat, walletKind, knockout }: {
   seat: { empty?: boolean; bounty?: number }; walletKind?: string; knockout?: SeatKnockoutFx;
 }) {
-  const label = seatBountyLabel(seat, walletKind, money);
+  const label = seatBountyLabel(seat, walletKind, playMoney);
   if (!label) return null;
   return <>
     <span key={knockout?.id ?? 'plaque'} className={knockout ? 'seat-bounty seat-bounty--won' : 'seat-bounty'} aria-label={`Bounty ${label}`}>{label}</span>

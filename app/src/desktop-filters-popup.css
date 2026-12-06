@@ -1,0 +1,41 @@
+/* Desktop Filters popup (opened from "Filters" on the tables toolbar): a frosted glass card with a
+   gold edge, gold group labels, glass option pills whose selected pill is gold, a glass search
+   field, gold checkboxes and a footer with a gold Reset link.
+   Also fixes the checkboxes: the popup sits inside .filter-bar, whose search-field rule
+   (.filter-bar input { flex: 1; min-width: 100px }) stretched each checkbox to about 200px and
+   pushed its label to the far right. Loaded after lobby-filters.css and desktop-tables-toolbar.css. */
+@media (min-width: 761px) {
+  .lob-filters-pop {
+    border-radius: 14px; border-color: rgba(231, 194, 115, .35);
+    background:
+      radial-gradient(80% 50% at 50% 0%, rgba(231, 194, 115, .1), transparent 70%),
+      linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .02)),
+      rgba(16, 15, 18, .92);
+    -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .1), 0 0 24px -10px rgba(242, 196, 92, .6);
+  }
+  .lob-filters-pop .lob-flabel { color: #f2d58a; font-weight: 700; letter-spacing: .1em; }
+  .lob-filters-pop .lob-fseg .lob-pill {
+    border: 1px solid rgba(255, 255, 255, .12); color: #d6d1c6;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .03));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1);
+  }
+  .lob-filters-pop .lob-fseg .lob-pill:hover { color: #fff; border-color: rgba(231, 194, 115, .45); }
+  .lob-filters-pop .lob-fseg .lob-pill.on {
+    color: #2a1a03; font-weight: 700; border-color: transparent;
+    background: linear-gradient(180deg, #f8d97c, #c9962f);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 0 10px -2px rgba(242, 196, 92, .7);
+  }
+  .lob-filters-pop .lob-fsearch {
+    border-radius: 999px; padding: 0 12px; border-color: rgba(255, 255, 255, .14);
+    background: linear-gradient(180deg, rgba(0, 0, 0, .35), rgba(255, 255, 255, .03));
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, .5);
+  }
+  .lob-filters-pop .lob-fsearch:focus { border-color: rgba(242, 196, 92, .6); }
+  .lob-filters-pop .lob-fcheck input {
+    flex: 0 0 auto; width: 15px; min-width: 0; max-width: none; height: 15px; padding: 0;
+    accent-color: #e2b24d;
+  }
+  .lob-filters-pop .lob-ffoot { border-top-color: rgba(231, 194, 115, .22); }
+  .lob-filters-pop .lob-ffoot .lob-link:not(:disabled) { color: #f2d58a; }
+}

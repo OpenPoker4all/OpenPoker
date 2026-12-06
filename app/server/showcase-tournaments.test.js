@@ -155,3 +155,12 @@ test('an event a few minutes overdue still starts with the rest of its late regi
   assert.deepEqual(plan.start, [due.id]);
   assert.equal(plan.create.filter((c) => c.startNow).length, 0);
 });
+
+test('the bots fill nine six-seat flights with unique names, leaving a table for players', () => {
+  assert.equal(SHOWCASE_RULES.bots, 54);
+  assert.equal(SHOWCASE_RULES.maxPlayers - SHOWCASE_RULES.bots, 6);
+  const names = showcaseRegistrants({ id: 'showcase-nlh-9' }).map((r) => r.nick);
+  assert.equal(names.length, 54);
+  assert.equal(new Set(names).size, 54, 'a repeated pool name gets a number');
+  assert.ok(names.some((n) => /\d$/.test(n)));
+});

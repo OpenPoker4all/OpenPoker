@@ -4,6 +4,7 @@
 import { type TournamentDetail } from './api';
 import { eventPlayMoney } from './tournamentMoney';
 import { cashChips } from './organizer-chips-api';
+import { appLocale } from './appLocale';
 
 const financial = (t: any, amount: number) => t.chip_economy ? cashChips(amount) : eventPlayMoney(t, amount);
 import { ordinal } from './tournamentPrizes';
@@ -68,7 +69,7 @@ export const modeName = (t: any) => {
 };
 
 export const timeOf = (ms: number | string) =>
-  new Date(ms).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  new Date(ms).toLocaleString(appLocale(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 /** Mirrors breakSchedule() in tournament-clock.js: a cycle ends with its break. */
 function breakCopy(t: any): string {
@@ -138,7 +139,7 @@ export function infoRows(t: any, d: TournamentDetail | null): InfoRow[] {
   const rows: InfoRow[] = [
     { label: 'Game Type', value: `${gameName(t)} · ${modeName(t)}` },
     { label: 'Buy-in', value: t.buyin === 0 && t.fee === 0 ? 'Freeroll' : `${financial(t, t.buyin)} + ${financial(t, t.fee)}` },
-    { label: 'Starting Stack', value: flip ? `${Number(t.starting_stack).toLocaleString()} tournament chips per purchased stack` : `${Number(t.starting_stack).toLocaleString()} tournament chips${depth ? ` (${depth} BB)` : ''}` },
+    { label: 'Starting Stack', value: flip ? `${Number(t.starting_stack).toLocaleString(appLocale())} tournament chips per purchased stack` : `${Number(t.starting_stack).toLocaleString(appLocale())} tournament chips${depth ? ` (${depth} BB)` : ''}` },
   ];
   if (t.mode === 'BOUNTY') rows.push({ label: 'Starting bounty', value: financial(t, startingBounty(t)), explain: ex.bounty });
   rows.push(...pkoBountyRows(t, d, (amount) => financial(t, amount)));
@@ -151,15 +152,15 @@ export function infoRows(t: any, d: TournamentDetail | null): InfoRow[] {
   if (d) rows.push({ label: 'Blind Interval', value: flip ? 'Go Stage: 5 minutes' : `${d.structure[0]?.minutes ?? t.blind_speed} minutes`, explain: ex.blinds });
   const seats = d?.tables[0]?.seats;
   if (seats) rows.push({ label: 'Table Type', value: `${seats}-max` });
-  rows.push({ label: 'Min ~ Max Players', value: `${t.ruleset === 'play_short_deck_pko' ? 3 : (d?.minPlayers ?? 2)} ~ ${Number(t.max_players).toLocaleString()}` });
+  rows.push({ label: 'Min ~ Max Players', value: `${t.ruleset === 'play_short_deck_pko' ? 3 : (d?.minPlayers ?? 2)} ~ ${Number(t.max_players).toLocaleString(appLocale())}` });
   if(flip && t.flipEntries){
     const counts=t.flipEntries;
-    rows.push({label:'Unique players',value:Number(counts.players).toLocaleString()},{label:'Stack purchases',value:Number(counts.stacks).toLocaleString()},{label:'Flight entries',value:Number(counts.flightRegistrations).toLocaleString()});
-    rows.push({label:counts.goQualifiers!=null?'Go qualifiers':'Qualified so far',value:Number(counts.goQualifiers ?? counts.qualifiedPlayers).toLocaleString()});
-  }else rows.push({ label: 'Entries', value: flip ? `${Number(t.entrants).toLocaleString()} entries · 1–5 stacks per flight` : `${Number(t.entrants).toLocaleString()} · one stack per registration` });
+    rows.push({label:'Unique players',value:Number(counts.players).toLocaleString(appLocale())},{label:'Stack purchases',value:Number(counts.stacks).toLocaleString(appLocale())},{label:'Flight entries',value:Number(counts.flightRegistrations).toLocaleString(appLocale())});
+    rows.push({label:counts.goQualifiers!=null?'Go qualifiers':'Qualified so far',value:Number(counts.goQualifiers ?? counts.qualifiedPlayers).toLocaleString(appLocale())});
+  }else rows.push({ label: 'Entries', value: flip ? `${Number(t.entrants).toLocaleString(appLocale())} entries · 1–5 stacks per flight` : `${Number(t.entrants).toLocaleString(appLocale())} · one stack per registration` });
   if(t.ruleset==='play_flip_go')rows.push({label:'Stages',value:'Discard one of three cards · two boards · flight qualifiers play Go'});
   if(t.ruleset==='play_mystery_battle')rows.push({label:'Field',value:'18 players · five-handed Rush · nine-seat final; bounties only at the final table'});
-  if(t.ruleset==='play_target_satellite')rows.push({label:'Qualifying stack',value:Number(String(t.ticket).split(':')[1]).toLocaleString()+' tournament chips'});
+  if(t.ruleset==='play_target_satellite')rows.push({label:'Qualifying stack',value:Number(String(t.ticket).split(':')[1]).toLocaleString(appLocale())+' tournament chips'});
   if (t.ruleset === 'play_short_deck_pko') {
     rows.push({label:'Table sizes',value:'6 regular / 7 final'});
     if (t.uniquePlayers != null) rows.push({label:'Unique / re-entries',value:`${t.uniquePlayers} / ${t.reentries}`});
@@ -181,13 +182,13 @@ export function infoRows(t: any, d: TournamentDetail | null): InfoRow[] {
       rows.push({ label: 'Re-Entry', value: 'Freezeout (no re-entry)' });
     }
     if (Number(t.rebuy_max) !== 0) {
-      rows.push({ label: 'Rebuys', value: `${Number(t.rebuy_max) < 0 ? 'Unlimited' : `Up to ${t.rebuy_max}`} through Level ${t.rebuy_until_level || 6} · ${Number(t.rebuy_chips || t.starting_stack).toLocaleString()} chips` });
+      rows.push({ label: 'Rebuys', value: `${Number(t.rebuy_max) < 0 ? 'Unlimited' : `Up to ${t.rebuy_max}`} through Level ${t.rebuy_until_level || 6} · ${Number(t.rebuy_chips || t.starting_stack).toLocaleString(appLocale())} chips` });
     }
     if (Number(t.addon_chips) > 0) {
-      rows.push({ label: 'Add-On', value: `${Number(t.addon_chips).toLocaleString()} chips at break (${financial(t, (Number(t.addon_cost) || 0) + (Number(t.addon_fee) || 0))})` });
+      rows.push({ label: 'Add-On', value: `${Number(t.addon_chips).toLocaleString(appLocale())} chips at break (${financial(t, (Number(t.addon_cost) || 0) + (Number(t.addon_fee) || 0))})` });
     }
     if (Number(t.n_stacks) > 1) {
-      rows.push({ label: 'N-Stack', value: `${t.n_stacks} stacks (${Number(t.starting_stack).toLocaleString()} each) · reserves auto-add at late reg close` });
+      rows.push({ label: 'N-Stack', value: `${t.n_stacks} stacks (${Number(t.starting_stack).toLocaleString(appLocale())} each) · reserves auto-add at late reg close` });
     }
     if (t.break_every_min > 0 && t.break_len_min > 0) {
       rows.push({

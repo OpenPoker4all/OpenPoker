@@ -1,6 +1,7 @@
 import './GoDealPanel.css';
 import {useEffect,useState} from 'react';
 import {getToken} from '../lib/api';
+import { appLocale } from '../lib/appLocale';
 type Offer={id:string;awards:{id:number;amount:number}[]};
 type Status={interested:boolean;accepted:boolean;offer:Offer|null;completed:Offer|null};
 export function GoDealPanel({event,userId}:{event:string;userId:number}){
@@ -24,7 +25,7 @@ export function GoDealPanel({event,userId}:{event:string;userId:number}){
   const offer=state.completed||state.offer;
   return <section aria-label="Final table deal" className="go-deal-panel">
     {offer?<><strong>{state.completed?'Deal paid':'Final table paused · proposed split'}</strong>
-      {offer.awards.map(p=><div key={p.id}>{p.id===userId?'You':'Player '+p.id}: {p.amount.toLocaleString()} PLAY</div>)}
+      {offer.awards.map(p=><div key={p.id}>{p.id===userId?'You':'Player '+p.id}: {p.amount.toLocaleString(appLocale())} PLAY</div>)}
       {state.completed?<span>Play continues for finishing places.</span>:<>
       <button disabled={busy||state.accepted} onClick={()=>void action('accept')}>{state.accepted?'Accepted':'Accept split'}</button>
       <button disabled={busy} onClick={()=>void action('reject')}>Reject</button></>}</>:

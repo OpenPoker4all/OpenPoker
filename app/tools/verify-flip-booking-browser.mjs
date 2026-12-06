@@ -53,7 +53,7 @@ try {
   for(const width of [320,390]){
     await fresh.setViewport({width,height:844,isMobile:true});
     assert.deepEqual(await fresh.$$eval(field+' tbody tr',rows=>rows.filter(r=>r.cells[0].textContent==='Repeat qualifier').map(r=>[...r.cells].map(c=>c.textContent))),[['Repeat qualifier','6,000']]);
-    assert.ok(await fresh.$eval(field,t=>{const card=t.closest('.modal-card');return card.scrollHeight>card.clientHeight && card.getBoundingClientRect().bottom<=innerHeight && getComputedStyle(card).overflowY==='auto';}), 'long qualifier field must scroll inside the viewport');
+    assert.ok(await fresh.$eval(field,t=>{const card=t.closest('.flip-booking');return card.scrollHeight>card.clientHeight && card.getBoundingClientRect().bottom<=innerHeight && getComputedStyle(card).overflowY==='auto';}), 'long qualifier field must scroll inside the viewport');
     assert.ok(await fresh.$eval(field,t=>{const r=t.getBoundingClientRect();return r.width>0 && r.left>=0 && r.right<=innerWidth;}));
   }
   await fresh.close();
@@ -70,15 +70,15 @@ try {
   };
   const buy=async(letter)=>{
     const dialog='[aria-label="Choose Flip flights"]';
-    await click(dialog+' [aria-pressed]',letter+' ·');
+    await click(dialog+' .flip-flight[data-flight="'+letter+'"]','');
     const reply=page.waitForResponse(r=>r.url().endsWith('/'+id+'/register')&&r.request().method()==='POST');
-    await click(dialog+' button','Buy selected');assert.equal((await reply).status(),200);
+    await click(dialog+' .flip-booking-buy','Buy');assert.equal((await reply).status(),200);
   };
   await page.goto(srv.base+'/#/tournaments');
   await click('.tref-row',name);
   assert.equal(await page.$eval('.tref-row.on .tref-buyin',e=>e.textContent),'110');
   await click('.tref-btn.primary','Register');
-  await page.waitForFunction(b=>document.querySelector('[aria-label="Choose Flip flights"]')?.textContent.includes('balance '+b),{},(guest.user.balance/100).toLocaleString('en-US'));
+  await page.waitForFunction(b=>document.querySelector('[aria-label="Choose Flip flights"] .flip-booking-balance')?.textContent===b,{},(guest.user.balance/100).toLocaleString('en-US'));
   await buy('A');
   db.prepare("UPDATE tournaments SET status='running',start_at=? WHERE id=?").run(new Date(Date.now()-60000).toISOString(),id);
   await page.setViewport({width:390,height:844});

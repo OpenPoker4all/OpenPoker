@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { PageShell } from '../components/PageShell';
 import '../contributor.css';
 import './rake-lab.css';
+import { appLocale } from '../lib/appLocale';
 
 type Preview = { pot: number; rakePercent: number; rakeCap: number; flopSeen: boolean; rake: number; remaining: number; capReached: boolean };
 
@@ -37,8 +38,8 @@ export function RakeLab() {
     {error && <p role="alert">{error}</p>}
     <div role="status" aria-live="polite">{result && <article aria-label="Rake preview result">
       <h2>{result.capReached ? 'Cap reached' : result.flopSeen ? 'Below the cap' : 'No flop, no rake'}</h2>
-      <dl><dt>Pot before rake</dt><dd>{result.pot.toLocaleString()} chips</dd><dt>Rake removed</dt><dd>{result.rake.toLocaleString()} chips</dd><dt>Left for players</dt><dd>{result.remaining.toLocaleString()} chips</dd></dl>
-      <p>{result.rakePercent}% rake, capped at {result.rakeCap.toLocaleString()} chips. Fractional chips are rounded down. No rake is taken before the flop.</p>
+      <dl><dt>Pot before rake</dt><dd>{result.pot.toLocaleString(appLocale())} chips</dd><dt>Rake removed</dt><dd>{result.rake.toLocaleString(appLocale())} chips</dd><dt>Left for players</dt><dd>{result.remaining.toLocaleString(appLocale())} chips</dd></dl>
+      <p>{result.rakePercent}% rake, capped at {result.rakeCap.toLocaleString(appLocale())} chips. Fractional chips are rounded down. No rake is taken before the flop.</p>
     </article>}</div>
     <p>Learning example for a single cash-game pot only. It does not simulate side pots, tournament fees or Spin &amp; Go payouts.</p>
     <a href="#/contributor">Back to Contributor</a>

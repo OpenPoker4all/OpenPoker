@@ -1,0 +1,54 @@
+/* My Wallet on desktop (My Page → My Wallet): the loose intro (YOUR BALANCES, My wallet, the help
+   line and Refresh) shares the glass intro card of My Game Profile (.mpp-intro in
+   desktop-mypage.css); the balance cards are glass with a coloured edge (gold for Play Money and
+   Cash Chips, violet for Diamonds) and gold-foil amounts; the Ticket row is a glass strip; Refresh,
+   Marketplace and Daily freebie are gold glass pills; "Cashier & transactions" is glossy gold; and
+   the closing note sits on a glass strip. Loaded after desktop-mypage.css. */
+@media (min-width: 761px) {
+  .wallet .wallet-intro > .wallet-note { margin: 0 0 14px; }
+
+  .wallet .wallet-card {
+    overflow: hidden; border-radius: 16px; border-color: rgba(231, 194, 115, .26);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .012) 45%), #151317;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .09);
+  }
+  .wallet .wallet-card::before {
+    content: ''; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 0 3px 3px 0;
+    background: linear-gradient(180deg, #fff1c2, #d8b15f); box-shadow: 0 0 10px rgba(231, 194, 115, .8);
+  }
+  .wallet .wallet-violet { border-color: rgba(190, 150, 240, .3); }
+  .wallet .wallet-violet::before { background: linear-gradient(180deg, #ecdcff, #a77be0); box-shadow: 0 0 10px rgba(180, 130, 240, .8); }
+  .wallet .wallet-card b {
+    background: linear-gradient(180deg, #fff 10%, #f2d58a 60%, #c9962f 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .wallet .wallet-violet b { background-image: linear-gradient(180deg, #fff 10%, #dcc6ff 60%, #a77be0 100%); }
+  .wallet :is(.wallet-label, .wallet-ticket-label) i { box-shadow: 0 0 0 1px rgba(231, 194, 115, .45); }
+
+  .wallet .wallet-ticket {
+    border-radius: 14px; border-color: rgba(231, 194, 115, .22);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .012)), #151317;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08);
+  }
+  .wallet .wallet-ticket b { color: #ffe29a; }
+
+  .wallet :is(.wallet-refresh, .wallet-chip-btn, .wallet-ticket-link, .wallet-action) {
+    border-radius: 999px; text-decoration: none; color: #f2d58a; border-color: rgba(231, 194, 115, .45);
+    background: linear-gradient(180deg, rgba(242, 196, 92, .18), rgba(242, 196, 92, .05));
+    box-shadow: inset 0 1px 0 rgba(255, 236, 190, .15);
+  }
+  .wallet :is(.wallet-refresh, .wallet-chip-btn, .wallet-ticket-link, .wallet-action):hover:not(:disabled) {
+    color: #fff; border-color: rgba(242, 196, 92, .75);
+  }
+  .wallet .wallet-actions .wallet-action:first-child {
+    color: #2a1a03; border-color: rgba(255, 241, 194, .6);
+    background: linear-gradient(180deg, #ffe79a, #e0b04a 45%, #a97a18);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 8px 20px -6px rgba(242, 196, 92, .7);
+  }
+
+  .wallet > .wallet-note {
+    padding: 10px 14px; border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, .08);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .012));
+  }
+}

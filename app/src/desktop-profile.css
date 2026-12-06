@@ -1,0 +1,56 @@
+/* Profile block on desktop (top of the right rail: avatar, VIP level, nickname): a glass card with a
+   gold-lit rim and a warm glow behind the avatar; the avatar ring is glossy gold with a slow light
+   sweep; the VIP level is a glossy red gem with a gold ring; the nickname sits on a gold glass pill.
+   The rail's balance card starts below the block instead of tucking under it (it used to hide part
+   of the Play row); the rail's spacer above OP Pass absorbs the few pixels.
+   Loaded after design-v2.css, desktop-rail.css and desktop-header-glass.css. */
+@property --pf-spin { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+
+@media (min-width: 761px) {
+  .app-header .account-block {
+    overflow: hidden; padding: 6px 6px 8px; border-radius: 0 0 16px 16px;
+    border: 1px solid rgba(231, 194, 115, .34); border-top: 0;
+    background:
+      radial-gradient(70% 55% at 50% 30%, rgba(242, 196, 92, .2), transparent 70%),
+      linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .012) 60%),
+      #0e0d10;
+    box-shadow: 0 14px 28px rgba(0, 0, 0, .55), inset 0 -1px 0 rgba(231, 194, 115, .35), inset 0 1px 0 rgba(255, 255, 255, .06);
+    transition: border-color .2s, box-shadow .2s;
+  }
+  .app-header .account-block::after {
+    content: ''; position: absolute; left: 18%; right: 18%; bottom: 0; height: 2px; border-radius: 2px; pointer-events: none;
+    background: linear-gradient(90deg, transparent, #fff1c2, transparent); box-shadow: 0 0 8px rgba(242, 196, 92, .9);
+  }
+  .app-header .account-block:hover { border-color: rgba(242, 196, 92, .6); box-shadow: 0 14px 28px rgba(0, 0, 0, .55), 0 0 18px -6px rgba(242, 196, 92, .8), inset 0 -1px 0 rgba(231, 194, 115, .45); }
+  .app-header .account-block:focus-visible { outline: 2px solid #f2c45c; outline-offset: 2px; }
+
+  .app-header .account-block .avatar-ring {
+    padding: 3px;
+    background: conic-gradient(from var(--pf-spin), #fff1c2, #d8a63c 18%, #7a5d18 35%, #e7b64b 55%, #8c6b1e 75%, #fff1c2);
+    box-shadow: 0 0 14px -2px rgba(242, 196, 92, .65), 0 4px 10px rgba(0, 0, 0, .6);
+    animation: pfSpin 9s linear infinite;
+  }
+  .app-header .account-block .avatar-ring .inner { border-color: #0b0a0c; box-shadow: inset 0 2px 6px rgba(0, 0, 0, .55); }
+
+  .app-header .account-block .vip-badge {
+    top: -2px; right: -4px; width: 21px; height: 21px;
+    border: 1px solid #ffe29a; color: #fff3d0;
+    background: radial-gradient(circle at 35% 28%, #ff8a94, #d0182c 45%, #6e0812);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, .5), 0 0 10px rgba(240, 70, 90, .6), inset 0 1px 0 rgba(255, 255, 255, .45);
+    text-shadow: 0 1px 1px rgba(0, 0, 0, .5);
+  }
+
+  .app-header .account-block .account-name {
+    margin-top: 5px; padding: 2px 8px; border-radius: 999px; max-width: 94px;
+    border: 1px solid rgba(231, 194, 115, .38); font-weight: 700; color: #f6dc95;
+    background: linear-gradient(180deg, rgba(242, 196, 92, .16), rgba(242, 196, 92, .04));
+    box-shadow: inset 0 1px 0 rgba(255, 236, 190, .14);
+  }
+
+  .lobby-rail .rail-wallet { margin-top: 26px; }
+}
+@keyframes pfSpin { to { --pf-spin: 360deg; } }
+@media (min-width: 761px) and (prefers-reduced-motion: reduce) {
+  .app-header .account-block .avatar-ring { animation: none; }
+  .app-header .account-block { transition: none; }
+}

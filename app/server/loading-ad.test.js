@@ -8,17 +8,32 @@ const root = path.resolve(import.meta.dirname, '..');
 const source = fs.readFileSync(path.join(root, 'src/components/splash/LoadingScreen.tsx'), 'utf8');
 const store = fs.readFileSync(path.join(root, 'src/lib/store.tsx'), 'utf8');
 
-test('startup shows the supplied OpenPoker poster and real connection progress', () => {
-  assert.ok(fs.existsSync(path.join(root, 'public/assets/brand/openplayers-wordmark.png')));
-  assert.match(source, /\/assets\/brand\/openplayers-wordmark\.png/);
+test('startup shows the logo, then Dan\'s OpenPoker card, with real connection progress', () => {
+  for (const asset of ['openplayers-wordmark.png', 'openplayers-wordmark.webp', 'openpoker-intro-card.webp']) {
+    assert.ok(fs.existsSync(path.join(root, 'public/assets/brand', asset)), asset);
+    assert.match(source, new RegExp(`/assets/brand/${asset.replace('.', '\\.')}`));
+  }
   assert.match(source, /DansiDanutz/);
   assert.match(source, /<progress[^>]+aria-label="Connecting to OpenPlayers"/);
-  assert.match(source, /INTRO_READ_MS = 4500/);
-  assert.match(source, /cancelAnimationFrame/);
+  assert.match(source, /INTRO_READ_MS = 5000/);
+  assert.match(source, /type Phase = 'logo' \| 'card' \| 'leaving'/);
+});
+
+test('the startup is plain black with a fade, no pixel dissolve or blur flash', () => {
+  const css = fs.readFileSync(path.join(root, 'src/loading-screen.css'), 'utf8');
+  assert.match(css, /\.ls \{[^}]*background: #070507;/);
+  assert.doesNotMatch(source, /<canvas|getContext|backdrop\.webp/);
+  assert.doesNotMatch(css, /blur\(|brightness\(|radial-gradient/);
+});
+
+test('once the app is ready a tap skips the card', () => {
+  assert.match(source, /const skip = \(\) => \{ if \(ready && phase !== 'leaving'\) setPhase\('leaving'\); \}/);
+  assert.match(source, /onClick=\{skip\}/);
+  assert.match(source, /Tap to continue/);
 });
 
 test('authentication stays independent of the visual introduction timer', () => {
   assert.match(store, /const splashDone = !loading/);
   assert.doesNotMatch(store, /setSplashDone|2100/);
-  assert.match(store, /await refreshUser\(3\);\s*setLoading\(false\)/);
+  assert.match(store, /await refreshUser\(3\);\s*if \(getToken\(\)\) markEntered\(\);\s*setLoading\(false\)/);
 });

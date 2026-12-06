@@ -1,0 +1,55 @@
+/* Cash table list rows on desktop (Hold'em, PLO, Short Deck… lobbies), drawn like the tournament
+   ledger so the two lobbies read as one product. They were separate glass strips with a red
+   selected strip. Now:
+   - One continuous ledger: hairline rules between rows, a faint stripe on every other row and
+     no gaps; each table keeps its thin game-coloured left edge.
+   - Hover: a soft gold light and gold hairlines above and below; the name brightens.
+   - Selected: red now means late registration in the tournament lobby, so the chosen table is
+     framed in gold, with a glowing gold rail on the left and a gold arrow pointing at the
+     table preview on the right.
+   - Stakes in gold tabular figures; the buy-in carries a small poker-chip mark; empty figures
+     ("-", a zero wait) are dimmed so the live numbers stand out.
+   Columns and row height are unchanged. Loaded after desktop-table-list.css. */
+@media (min-width: 761px) {
+  .table-list .list-scroll { padding: 0 0 4px; }
+  .table-list .list-head { padding: 0 8px 0 0; } /* the 8px matches the always-reserved scrollbar */
+  .table-list .table-row, .table-list .table-row:nth-child(even) {
+    margin: 0; border: 0; border-bottom: 1px solid rgba(255, 255, 255, .045); border-radius: 0;
+    background: transparent; box-shadow: none; transform: none; transition: background .16s ease;
+  }
+  .table-list .table-row:nth-child(even) { background: rgba(255, 255, 255, .018); }
+  .table-list .table-row::before { top: 0; bottom: 0; width: 2px; border-radius: 0; opacity: .75; }
+  .table-list .table-row:hover {
+    transform: none; border-color: rgba(255, 255, 255, .045);
+    background: radial-gradient(260px 70px at 30% 50%, rgba(242, 196, 92, .12), transparent 70%), rgba(255, 255, 255, .025);
+    box-shadow: inset 0 1px 0 rgba(242, 196, 92, .16), inset 0 -1px 0 rgba(242, 196, 92, .16);
+  }
+  .table-list .table-row:hover .name { color: #fff; }
+
+  .table-list .table-row.selected, .table-list .table-row.selected:hover {
+    position: relative; z-index: 1; border-color: transparent;
+    background: linear-gradient(90deg, rgba(242, 196, 92, .2), rgba(242, 196, 92, .07) 55%, rgba(242, 196, 92, .12));
+    box-shadow: inset 0 0 0 1px rgba(242, 196, 92, .6), 0 0 18px -6px rgba(242, 196, 92, .55);
+  }
+  .table-list .table-row.selected::before { opacity: 1; width: 3px; background: linear-gradient(180deg, #fff1c2, #d8b15f); box-shadow: 0 0 10px rgba(242, 196, 92, .9); }
+  .table-list .table-row.selected::after {
+    content: ''; position: absolute; right: 3px; top: 50%; width: 7px; height: 10px; margin-top: -5px; pointer-events: none;
+    background: linear-gradient(180deg, #ffe79a, #c9962f); clip-path: polygon(0 0, 100% 50%, 0 100%);
+    filter: drop-shadow(0 0 4px rgba(242, 196, 92, .9));
+  }
+  .table-list .table-row.selected .name { color: #fff6d6; }
+
+  .table-list .table-row .c-stakes { color: #f2d58a; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .table-list .table-row .c-buyin { display: flex; align-items: center; justify-content: flex-end; gap: 6px; font-variant-numeric: tabular-nums; }
+  .table-list .table-row .c-buyin::before {
+    content: ''; width: 12px; height: 12px; flex: 0 0 12px; border-radius: 50%;
+    background:
+      radial-gradient(circle, #b8862a 0 34%, #fff3c8 35% 41%, transparent 42%),
+      repeating-conic-gradient(#e0b04a 0 37deg, #fff3c8 37deg 45deg);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, .55), 0 1px 3px rgba(0, 0, 0, .6);
+  }
+  .table-list .table-row .zero, .table-list .table-row .wait-cell:not(.has-wait) { color: #55524c; }
+}
+@media (min-width: 761px) and (prefers-reduced-motion: reduce) {
+  .table-list .table-row { transition: none; }
+}

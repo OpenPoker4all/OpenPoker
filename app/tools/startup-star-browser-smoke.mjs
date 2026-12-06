@@ -20,7 +20,7 @@ try {
     const page=await browser.newPage(); page.on('pageerror',e=>errors.push(e.message));
     await page.setViewport({width,height:width===390 ? 760 : 568});
     await page.evaluateOnNewDocument(()=>{
-      document.addEventListener('load',event=>{if(event.target instanceof HTMLImageElement && event.target.matches('.ls-poster')) window.__introLoadedAt=performance.now();},true);
+      document.addEventListener('load',event=>{if(event.target instanceof HTMLImageElement && event.target.matches('.ls-card')) window.__introLoadedAt=performance.now();},true);
       const observer=new MutationObserver(()=>{
         if(document.querySelector('.ls--leaving')) {window.__introLeavingAt=performance.now();observer.disconnect();}
       });
@@ -28,17 +28,18 @@ try {
     });
     if(width===320) await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
     await page.goto(sandbox.url);
-    await page.waitForFunction(()=>document.querySelector('.ls-poster')?.complete && document.querySelector('.ls-poster')?.naturalWidth>0);
-    assert.equal(await page.$eval('.ls-poster',n=>getComputedStyle(n).objectFit),'contain');
-    const posterBounds = await page.$eval('.ls-poster', n => {
-      const r = n.getBoundingClientRect();
-      return {left:r.left, top:r.top, right:r.right, bottom:r.bottom, width:innerWidth, height:innerHeight};
-    });
-    assert.ok(posterBounds.left >= 0 && posterBounds.top >= 0 && posterBounds.right <= posterBounds.width + 1 && posterBounds.bottom <= posterBounds.height + 1,
-      `Entire poster must fit the viewport: ${JSON.stringify(posterBounds)}`);
+    // Dan's card fills a phone screen edge to edge (src/components/splash/LoadingScreen.tsx, pickCard).
+    await page.waitForFunction(()=>document.querySelector('.ls-card')?.complete && document.querySelector('.ls-card')?.naturalWidth>0,{timeout:15000});
+    const fillsScreen=()=>page.$eval('.ls-card',n=>{const r=n.getBoundingClientRect();return {fit:getComputedStyle(n).objectFit,whole:n.classList.contains('ls-card--whole'),left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:innerWidth,height:innerHeight};});
+    const cardBox=await fillsScreen();
+    assert.equal(cardBox.fit,'cover',`A phone gets the full-screen card: ${JSON.stringify(cardBox)}`);
+    assert.equal(cardBox.whole,false);
+    const coversViewport=b=>Math.abs(b.left)<=1&&Math.abs(b.top)<=1&&Math.abs(b.right-b.width)<=1&&Math.abs(b.bottom-b.height)<=1;
+    assert.ok(coversViewport(cardBox),`The card must cover the whole screen: ${JSON.stringify(cardBox)}`);
     if(width===390) for(const viewport of [{width:320,height:568},{width:430,height:932},{width:844,height:390}]) {
       await page.setViewport(viewport);
-      assert.ok(await page.$eval('.ls-poster',n=>{const r=n.getBoundingClientRect();return r.left>=0&&r.top>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&getComputedStyle(n).objectFit==='contain';}));
+      const box=await fillsScreen();
+      assert.ok(coversViewport(box),`The card must follow a resize to ${viewport.width}x${viewport.height}: ${JSON.stringify(box)}`);
       await page.screenshot({path:path.join(artifacts,`intro-${viewport.width}x${viewport.height}.png`)});
     }
     await page.setViewport({width,height:844});
@@ -48,8 +49,8 @@ try {
     if (width === 390) {
       await page.setViewport({width:844,height:390});
       await page.waitForFunction(() => {
-        const r=document.querySelector('.ls-poster').getBoundingClientRect();
-        return r.top>=0 && r.left>=0 && r.bottom<=innerHeight+1 && r.right<=innerWidth+1;
+        const r=document.querySelector('.ls-card').getBoundingClientRect();
+        return r.top>=-1 && r.left>=-1 && r.bottom<=innerHeight+1 && r.right<=innerWidth+1;
       });
       await page.screenshot({path:path.join(artifacts,'intro-landscape.png')});
       await page.setViewport({width:390,height:760});
@@ -57,11 +58,8 @@ try {
     await page.waitForSelector('.ls--leaving');
     const readingMs=await page.evaluate(()=>window.__introLeavingAt-window.__introLoadedAt);
     assert.ok(readingMs>=3200,`Poster was only readable for ${readingMs}ms`);
-    if(width===390) {
-      await page.waitForFunction(()=>document.querySelector('.ls-particles')?.width===innerWidth);
-      await new Promise(resolve=>setTimeout(resolve,250));
-      await page.screenshot({path:path.join(artifacts,'particles-390.png')});
-    } else assert.equal(await page.$eval('.ls-particles',n=>getComputedStyle(n).display),'none');
+    // The card leaves with a plain fade: no particle layer over it.
+    assert.equal(await page.$('.ls-particles'),null);
     await page.waitForSelector('.ls',{hidden:true});
     await page.waitForSelector('#login-id,.login2-splash-login',{visible:true});
     assert.equal(await page.$('.ls-content[inert]'),null);

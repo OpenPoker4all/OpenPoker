@@ -1,0 +1,58 @@
+/* Live facts on the For You cards (ForYouRow.tsx). The cards printed the same slogan for every
+   player ("A free gift every day"); each now carries one fact of its own in a glass plate at the
+   top left of the art, in the card's tone, and the subtitle says it in words:
+   - Recent game: the stakes and "4/6 seated" of the table you last sat at (else the busiest),
+     its name and how long ago.
+   - Daily Freebie: "Ready" with a pulsing dot while unclaimed; once claimed, the time to the next
+     gift, ticking down.
+   - Rewards: a ring in the tone filling to your progress, with your level and the percent.
+   - Live Series: the next big event's guarantee and when it starts.
+   With no data (a guest, a failed call) a card keeps its old slogan and shows no plate.
+   Below 1181px the plate shrinks. Pulse and ring motion stop under reduced motion.
+   Loaded after desktop-home-foryou.css. */
+.home-feed .fy-fact { display: none; }
+@media (min-width: 761px) {
+  .home-feed .fy-fact {
+    position: absolute; left: 10px; top: 10px; z-index: 4; display: grid; gap: 1px; max-width: calc(100% - 20px);
+    padding: 6px 11px 7px; border-radius: 10px; pointer-events: none;
+    background: linear-gradient(180deg, rgba(14, 14, 18, .72), rgba(8, 8, 10, .86));
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    border: 1px solid rgba(var(--tone), .45);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .08), 0 0 18px -8px rgba(var(--tone), .9);
+  }
+  .home-feed .fy-fact i {
+    font-style: normal; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+    color: var(--tone-hi); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .home-feed .fy-fact strong {
+    font-size: 19px; font-weight: 800; line-height: 1.1; color: #fff; white-space: nowrap;
+    font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px rgba(0, 0, 0, .5);
+  }
+  .home-feed .fy-fact.is-live strong { display: inline-flex; align-items: center; gap: 7px; }
+  .home-feed .fy-fact.is-live strong::before {
+    content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--tone-hi);
+    box-shadow: 0 0 0 0 rgba(var(--tone), .7); animation: fyPulse 1.6s ease-out infinite;
+  }
+
+  .home-feed .fy-ring { grid-template-columns: auto auto; align-items: center; gap: 9px; padding: 6px 12px 6px 7px; }
+  .home-feed .fy-ring svg { width: 40px; height: 40px; transform: rotate(-90deg); }
+  .home-feed .fy-ring circle { fill: none; stroke-width: 4; }
+  .home-feed .fy-ring-track { stroke: rgba(255, 255, 255, .12); }
+  .home-feed .fy-ring-fill {
+    stroke: var(--tone-hi); stroke-linecap: round; filter: drop-shadow(0 0 3px rgba(var(--tone), .9));
+    animation: fyRing .9s cubic-bezier(.2, .8, .3, 1) both;
+  }
+  .home-feed .fy-ring > span { display: grid; gap: 1px; }
+}
+@media (min-width: 761px) and (max-width: 1180px) {
+  .home-feed .fy-fact { left: 7px; top: 7px; max-width: calc(100% - 14px); padding: 4px 8px 5px; border-radius: 8px; }
+  .home-feed .fy-fact i { font-size: 8.5px; }
+  .home-feed .fy-fact strong { font-size: 15px; }
+  .home-feed .fy-ring { gap: 6px; padding: 4px 9px 4px 5px; }
+  .home-feed .fy-ring svg { width: 30px; height: 30px; }
+}
+@keyframes fyPulse { 70% { box-shadow: 0 0 0 7px rgba(var(--tone), 0); } 100% { box-shadow: 0 0 0 0 rgba(var(--tone), 0); } }
+@keyframes fyRing { from { stroke-dasharray: 0 100; } }
+@media (min-width: 761px) and (prefers-reduced-motion: reduce) {
+  .home-feed .fy-fact.is-live strong::before, .home-feed .fy-ring-fill { animation: none; }
+}

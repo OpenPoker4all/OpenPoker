@@ -1,0 +1,57 @@
+/* Bad Beat Jackpot banner in the desktop header. GGPoker shows its jackpots as a gold box with a
+   number. Ours now reads as a casino marquee:
+   - A frame of small warm bulbs that chase slowly round the edge, inside a thin gold rim, on a deep
+     red-black velvet ground.
+   - "BAD BEAT" stays in engraved gold serif; "JACKPOT" becomes a small glossy red plate.
+   - The amount sits in a dark inset well, in large gold-foil tabular digits, so the count-up reads
+     like a meter.
+   The chase stops when reduced motion is on. Sizes stay as desktop-header-fit.css sets them.
+   Loaded after design-v2.css, premium.css and desktop-header-fit.css. */
+@media (min-width: 761px) {
+  .app-header .jackpot-banner {
+    isolation: isolate; border: 0; border-radius: 10px; gap: 10px; padding: 0 9px 0 13px;
+    background:
+      radial-gradient(90% 140% at 20% 0%, rgba(214, 38, 58, .32), transparent 60%),
+      radial-gradient(120% 160% at 50% -20%, #3a2406, #1a0d08 50%, #0a0605 100%);
+  }
+  /* Chasing bulbs in a 4px frame, with a gold rim inside it. */
+  .app-header .jackpot-banner::before {
+    content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; padding: 4px; pointer-events: none;
+    background:
+      radial-gradient(circle, #fff3c4 0 1.3px, rgba(255, 196, 92, .55) 1.8px, transparent 2.6px) 0 0 / 8px 4px,
+      linear-gradient(180deg, #4a3208, #22160a);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+            mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    box-shadow: inset 0 0 0 1px rgba(242, 196, 92, .55);
+    animation: jackpotChase 1.6s linear infinite;
+  }
+
+  .app-header .jackpot-label b { color: #f2d58a; text-shadow: 0 1px 0 #000, 0 0 10px rgba(242, 196, 92, .45); }
+  .app-header .jackpot-label span {
+    display: inline-block; margin-top: 4px; padding: 1px 5px 0; border-radius: 3px; line-height: 11px;
+    font-size: 8.5px; letter-spacing: .18em; color: #fff;
+    background: linear-gradient(180deg, #f04a5a, #b3172a 60%, #8e1020);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 0 8px rgba(214, 38, 58, .55);
+  }
+  .app-header .jackpot-amount {
+    padding: 3px 10px; border-radius: 7px; line-height: 1.1;
+    border: 1px solid rgba(242, 196, 92, .28);
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, .85), inset 0 -1px 0 rgba(255, 241, 194, .08);
+    background: linear-gradient(180deg, #fffbe8 5%, #ffe08a 45%, #d9a033 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    text-shadow: none; filter: drop-shadow(0 0 8px rgba(255, 200, 80, .4));
+  }
+}
+@media (min-width: 761px) and (max-width: 1180px) {
+  .app-header .jackpot-banner { gap: 6px; padding: 0 7px 0 10px; }
+  .app-header .jackpot-amount { padding: 2px 6px; }
+}
+@media (min-width: 761px) and (max-width: 1060px) {
+  .app-header .jackpot-banner { gap: 4px; padding: 0 6px 0 8px; }
+  .app-header .jackpot-amount { padding: 2px 4px; border-radius: 5px; }
+  .app-header .jackpot-label span { letter-spacing: .1em; padding: 1px 3px 0; }
+}
+@keyframes jackpotChase { to { background-position: 8px 0, 0 0; } }
+@media (min-width: 761px) and (prefers-reduced-motion: reduce) {
+  .app-header .jackpot-banner::before { animation: none; }
+}

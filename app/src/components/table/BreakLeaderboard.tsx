@@ -1,5 +1,6 @@
+import { playMoney } from '../../lib/tournamentMoney';
 import { useEffect, useState } from 'react';
-import { api, money } from '../../lib/api';
+import { api } from '../../lib/api';
 import { breakLeaderboardRows, type BreakLeaderboardRow } from '../../lib/breakLeaderboard';
 import { seatFlag } from '../../lib/seatFlag';
 import './break-leaderboard.css';
@@ -39,7 +40,7 @@ export function BreakLeaderboard({ tournamentId, breakUntil, bb, walletKind, bou
     api.tournament(tournamentId)
       .then((detail: any) => {
         if (!live) return;
-        setRows(breakLeaderboardRows({ players: detail.players || [], payouts: detail.payouts || [], bb, walletKind, formatMoney: money, bounty }));
+        setRows(breakLeaderboardRows({ players: detail.players || [], payouts: detail.payouts || [], bb, walletKind, formatMoney: playMoney, bounty }));
       })
       .catch((e: any) => { if (live) setError(e?.message || 'Could not load the chip counts'); });
     return () => { live = false; };

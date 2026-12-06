@@ -1,4 +1,4 @@
-import {playMoney as money} from '../lib/tournamentMoney';
+import { playMoney } from '../lib/tournamentMoney';
 import { GamingoFreePlay } from '../components/GamingoFreePlay';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getToken } from '../lib/api';
@@ -7,28 +7,48 @@ import { sound } from '../lib/sound';
 import { PageShell } from '../components/PageShell';
 import { AgeNotice } from '../components/AgeNotice';
 import { WinnersTicker } from '../components/WinnersTicker';
+import { bestTodayCard } from '../lib/slotsBestToday';
+import { firstSpinGame, slotArt, topWinCard } from '../lib/slotArt';
+import { chips } from '../lib/api';
 import {
   gameNameFromMemo, loadSlotGames, loadWinners, SLOT_CATEGORIES,
-  type SlotGame, type WinnerRow,
+  type SlotBestToday, type SlotGame, type WinnerRow,
 } from '../lib/slotGames';
 
 const SHUFFLE_TICKS = 12;
 
-function SlotTile({ game, featured, onPlay }: { game: SlotGame; featured?: boolean; onPlay: (g: SlotGame) => void }) {
+type TileProps = { game: SlotGame; featured?: boolean; todayBest?: number; onPlay: (g: SlotGame) => void };
+
+/**
+ * A slot game tile: its 3D scene (or emblem), a gold top-prize meter worked out from the game's
+ * own paytable, and today's best win on it, or an invitation to land the first one.
+ */
+function SlotTile({ game, featured, todayBest, onPlay }: TileProps) {
+  const art = slotArt(game.id);
+  const prize = game.topPrize ? chips(game.topPrize) : null;
   return (
     <button
       type="button"
-      className={'slot-tile' + (featured ? ' slot-tile-featured' : '')}
+      className={'slot-tile' + (featured ? ' slot-tile-featured' : '') + (art.scene ? ' slot-tile-scene' : ' slot-tile-emblem')}
       style={{ ['--accent' as any]: game.accent }}
       onClick={() => onPlay(game)}
-      aria-label={`Play ${game.name}`}
+      aria-label={`Play ${game.name}` + (prize ? `. Top prize ${prize}` : '')}
     >
-      <img src={`/assets/slots/${game.id}.svg`} alt="" loading="lazy" />
+      <img src={art.src} alt="" loading="lazy" />
       <span className="slot-tile-badge">{game.badge}</span>
+      {prize && (
+        <span className="slot-meter" aria-hidden="true">
+          <i>Top prize</i>
+          <b>{prize}</b>
+        </span>
+      )}
       <span className="slot-tile-copy">
         <b>{game.name}</b>
         <small>{game.tagline}</small>
-        <em>{game.volatility} volatility · from {money(game.bets[0])}</em>
+        <em>{game.volatility} volatility · from {playMoney(game.bets[0])}</em>
+        <span className={'slot-today' + (todayBest ? '' : ' is-open')}>
+          {todayBest ? `Best today ${playMoney(todayBest)}` : 'No win yet today · be the first'}
+        </span>
       </span>
       <span className="slot-tile-play">Play →</span>
     </button>
@@ -39,6 +59,7 @@ export function Slots() {
   const { user, route, navigate, toast, refreshUser } = useApp();
   const [games, setGames] = useState<SlotGame[]>([]);
   const [winners, setWinners] = useState<WinnerRow[]>([]);
+  const [bestToday, setBestToday] = useState<SlotBestToday>({});
   const [mine, setMine] = useState<WinnerRow | null>(null);
   const [category, setCategory] = useState<string>('all');
   const [error, setError] = useState<string | null>(null);
@@ -62,11 +83,12 @@ export function Slots() {
     let cancelled = false;
     (async () => {
       try {
-        const [list, feed] = await Promise.all([loadSlotGames(), loadWinners(18).catch(() => ({ winners: [], mine: null }))]);
+        const [list, feed] = await Promise.all([loadSlotGames(), loadWinners(18).catch(() => ({ winners: [], mine: null, best: {} }))]);
         if (cancelled) return;
         setGames(list);
         setWinners(feed.winners.filter((w) => w.kind === 'slots'));
         setMine(feed.mine);
+        setBestToday(feed.best);
       } catch (e: any) {
         if (!cancelled) setError(e.message || 'Could not load the slot catalogue');
       } finally {
@@ -115,7 +137,7 @@ export function Slots() {
       setWin(res.win);
       setLines(res.lines || []);
       setBalance(res.balance);
-      if (res.win) { sound.play('win'); toast({ kind: 'reward', title: 'Win!', body: `${active.name} paid ${money(res.win)}` }); }
+      if (res.win) { sound.play('win'); toast({ kind: 'reward', title: 'Win!', body: `${active.name} paid ${playMoney(res.win)}` }); }
       else sound.play('click', { volume: .4 });
       await refreshUser();
       if (res.win) {
@@ -138,7 +160,7 @@ export function Slots() {
               <h1 className="page-title">{active.name}</h1>
               <p className="page-sub">{active.tagline} · {active.volatility} volatility · 10 paylines</p>
             </div>
-            <span className="slot-balance">{money(balance)}</span>
+            <span className="slot-balance">{playMoney(balance)}</span>
           </div>
           <AgeNotice />
           <div className="slot-machine">
@@ -154,7 +176,7 @@ export function Slots() {
               {!!win && (
                 <div className="slot-win">
                   <div className="win-title" style={{ fontSize: 40 }}>WIN</div>
-                  <div>{money(win)}</div>
+                  <div>{playMoney(win)}</div>
                 </div>
               )}
             </div>
@@ -162,7 +184,7 @@ export function Slots() {
               <div className="row">
                 <span className="muted small">Bet</span>
                 {active.bets.map((b) => (
-                  <button key={b} className={'btn btn-sm ' + (bet === b ? 'btn-gold' : 'btn-ghost')} onClick={() => setBet(b)}>{money(b)}</button>
+                  <button key={b} className={'btn btn-sm ' + (bet === b ? 'btn-gold' : 'btn-ghost')} onClick={() => setBet(b)}>{playMoney(b)}</button>
                 ))}
               </div>
               <button className="btn btn-gold slot-spin" disabled={spinning || !user} onClick={spin}>
@@ -172,7 +194,7 @@ export function Slots() {
             {!!lines.length && (
               <div className="slot-lines">
                 {lines.map((l, i) => (
-                  <div key={i}>Line {l.line + 1}: {l.count}× {glyph(l.symbols.find((s: string) => s !== 'wild') || 'wild')} → {money(l.amount)}</div>
+                  <div key={i}>Line {l.line + 1}: {l.count}× {glyph(l.symbols.find((s: string) => s !== 'wild') || 'wild')} → {playMoney(l.amount)}</div>
                 ))}
               </div>
             )}
@@ -182,17 +204,23 @@ export function Slots() {
     );
   }
 
-  const topWin = winners[0] || null;
+  const nameOf = (memo: string) => gameNameFromMemo(memo, games);
+  const top = topWinCard(winners[0] || null, playMoney, nameOf);
+  const best = bestTodayCard({ mine, signedIn: Boolean(user), format: playMoney, gameName: nameOf });
+  const firstSpin = firstSpinGame(games);
+  const spinFirst = () => { if (firstSpin) navigate(`/slots/${firstSpin.id}`); };
 
   return (
     <PageShell activeTop="slots">
       <div className="page slots-page">
-        <h1 className="page-title">Slots</h1>
-        <AgeNotice />
+        <header className="slots-head">
+          <h1 className="page-title">Slots</h1>
+          <AgeNotice />
+          {user && <p className="page-sub slots-head-note">Cash Chips play is unavailable. <a href="#/cashier?tab=clubs">View club balances</a></p>}
+          <h2>OpenPlayers Originals</h2>
+          <p className="page-sub slots-head-count">{games.length ? `${games.length} games · Play Money` : 'Play Money'}</p>
+        </header>
         {user && <GamingoFreePlay key={user.id} />}
-        {user && <p className="page-sub">Cash Chips play is unavailable. <a href="#/cashier?tab=clubs">View club balances</a></p>}
-        <h2>OpenPlayers Originals</h2>
-        <p className="page-sub">{games.length ? `${games.length} games · Play Money` : 'Play Money'}</p>
         <nav className="slots-chips" aria-label="Slot categories">
           {SLOT_CATEGORIES.map((c) => (
             <button
@@ -206,15 +234,21 @@ export function Slots() {
         </nav>
 
         <div className="slots-cards">
-          <article className="slots-card">
+          <article className={'slots-card' + (top.empty ? ' is-open' : '')}>
             <small>Top win today</small>
-            <b>{topWin ? money(topWin.amount) : '—'}</b>
-            <span>{topWin ? `${topWin.nick} · ${gameNameFromMemo(topWin.memo, games)}` : 'No wins yet today'}</span>
+            <b>{top.amount}</b>
+            <span>{top.note}</span>
+            {top.empty && firstSpin && (
+              <button type="button" className="btn btn-gold btn-sm" onClick={spinFirst}>Spin {firstSpin.name} →</button>
+            )}
           </article>
-          <article className="slots-card">
+          <article className={'slots-card' + (best.empty ? ' is-open' : '')}>
             <small>Your best today</small>
-            <b>{mine ? money(mine.amount) : money(0)}</b>
-            <span>{mine ? gameNameFromMemo(mine.memo, games) : user ? 'Spin to set a win' : 'Log in to track wins'}</span>
+            <b>{best.amount}</b>
+            <span>{best.note}</span>
+            {best.empty && (user
+              ? firstSpin && <button type="button" className="btn btn-ghost btn-sm" onClick={spinFirst}>Take a first spin →</button>
+              : <button type="button" className="btn btn-ghost btn-sm" onClick={() => navigate('/login')}>Log in →</button>)}
           </article>
           <article className="slots-card slots-card-cta">
             <small>Daily freebie</small>
@@ -237,7 +271,7 @@ export function Slots() {
 
         {!error && !!shown.length && (
           <div className="slots-grid slots-grid-even">
-            {shown.map((g) => <SlotTile key={g.id} game={g} onPlay={(x) => navigate(`/slots/${x.id}`)} />)}
+            {shown.map((g) => <SlotTile key={g.id} game={g} todayBest={bestToday[g.name]} onPlay={(x) => navigate(`/slots/${x.id}`)} />)}
           </div>
         )}
       </div>

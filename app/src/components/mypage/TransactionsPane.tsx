@@ -2,6 +2,7 @@ import {playMoney} from '../../lib/tournamentMoney';
 import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../../lib/api';
 import { useApp } from '../../lib/store';
+import { appLocale } from '../../lib/appLocale';
 
 const CURRENCIES = [
   { key: 'USD', label: 'Play Money' },
@@ -47,9 +48,9 @@ export function TransactionsPane() {
 
   const format = (t: any, v: number) => {
     if (currency === 'USD') return playMoney(v);
-    if (currency === 'TICKET') return `${Math.abs(v).toLocaleString()} tickets`;
-    if (currency === 'PLAY') return Math.abs(v).toLocaleString();
-    return Math.abs(v).toLocaleString();
+    if (currency === 'TICKET') return `${Math.abs(v).toLocaleString(appLocale())} tickets`;
+    if (currency === 'PLAY') return Math.abs(v).toLocaleString(appLocale());
+    return Math.abs(v).toLocaleString(appLocale());
   };
 
   return (

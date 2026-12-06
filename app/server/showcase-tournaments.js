@@ -22,7 +22,10 @@ export const SHOWCASE_FORMATS = Object.freeze([
 ]);
 
 export const SHOWCASE_RULES = Object.freeze({
-  bots: 12, // two full six-seat flights
+  // David's rule (2026-12-06): the bots play every half-hour event, nine full six-seat flights.
+  // One table's worth of the 60 seats stays free, and a human joining a full flight takes a
+  // bot's seat, so the event stays open to join for its first 30 minutes.
+  bots: 54,
   maxPlayers: 60,
   startingStack: 10_000,
   blindMinutes: 10, // bots bust fast; ten-minute levels keep an event alive past late reg
@@ -132,13 +135,14 @@ export function showcaseRegistrants(t, count = SHOWCASE_RULES.bots) {
   if (!isShowcaseId(t?.id)) return [];
   let seed = 0;
   for (const ch of t.id) seed = (seed * 31 + ch.charCodeAt(0)) % 9973;
-  const seen = new Set();
+  // The bot name pool is smaller than the field: a name's second use is "NitWizard2", and so on.
+  const uses = new Map();
   const out = [];
-  for (let i = 0; out.length < count && i < count * 8; i++) {
-    const nick = botName(seed + i * 7);
-    if (seen.has(nick)) continue;
-    seen.add(nick);
-    out.push({ id: `bot-reg-${t.id}-${out.length}`, nick, country: '', isBot: true });
+  for (let i = 0; out.length < count; i++) {
+    const base = botName(seed + i * 7);
+    const n = (uses.get(base) || 0) + 1;
+    uses.set(base, n);
+    out.push({ id: `bot-reg-${t.id}-${out.length}`, nick: n === 1 ? base : `${base}${n}`, country: '', isBot: true });
   }
   return out;
 }

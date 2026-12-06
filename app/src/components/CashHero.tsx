@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { money } from '../lib/api';
+import { playMoney } from '../lib/tournamentMoney';
 
 const SLIDE_MS = 6000;
 
@@ -10,7 +10,7 @@ function slidesFor(jackpot: number): readonly Slide[] {
   return [
     { art: 'cash-holdem.webp', kicker: 'Cash games', title: "No-Limit Hold'em", sub: 'Tables running around the clock', tab: 'holdem' },
     { art: 'cash-plo.webp', kicker: 'Cash games', title: 'Pot-Limit Omaha', sub: 'Four cards. Bigger pots.', tab: 'plo' },
-    { art: 'cash-badbeat.webp', kicker: 'Bad Beat Jackpot', title: money(jackpot), sub: "Lose with quad 8s or better in Hold'em and the table shares it", tab: 'holdem' },
+    { art: 'cash-badbeat.webp', kicker: 'Bad Beat Jackpot', title: playMoney(jackpot), sub: "Lose with quad 8s or better in Hold'em and the table shares it", tab: 'holdem' },
   ];
 }
 

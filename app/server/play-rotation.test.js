@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import {rotationRows,createPlayRotation,rotationGameplayActive} from './play-rotation.js';
+import {rotationRows,createPlayRotation,rotationGameplayActive,botField} from './play-rotation.js';
 
 test('waiting multi Flip with no active room or session does not count as playable coverage',()=>{
  assert.equal(rotationGameplayActive({ruleset:'play_flip_go',roomAlive:false,sessionStates:[]}),false);
@@ -86,7 +86,7 @@ test('restart does not duplicate a half-hour event, or charge a bot twice; human
  const t={...first,status:'registering'};db.prepare('INSERT INTO tourney_regs VALUES(?,?)').run(t.id,99);
  a.fillDue(t,now-1);assert.equal(count,0);
  a.fillDue(t,now);const b=createPlayRotation(db,deps);b.fillDue(t,now);
- assert.equal(count,first.field-1);assert.equal(db.prepare('SELECT count(*) n FROM tournaments').get().n,48);
+ assert.equal(count,botField(first)-1);assert.equal(db.prepare('SELECT count(*) n FROM tournaments').get().n,48);
  b.publish(now+1800000);assert.equal(db.prepare('SELECT count(*) n FROM tournaments').get().n,49);db.close();
 });
 
@@ -137,4 +137,9 @@ test('coverage creation rolls its slot back when the tournament row cannot be st
  assert.throws(()=>rotation.ensureCoverage(Date.UTC(2026,11,2),()=>false),/fixture refusal/);
  assert.equal(db.prepare("SELECT COUNT(*) n FROM play_rotation_slots WHERE id LIKE 'play-rotation-cover-%'").get().n,0);
  db.close();
+});
+
+test('bots take every seat of each half-hour event except seats sold after the deal',()=>{
+ const byKey=Object.fromEntries(rotationRows(Date.UTC(2026,11,6),{releasedFormats:['flip','battle','target','pko']}).map(f=>[f.key,botField(f)]));
+ assert.deepEqual(byKey,{flip:12,battle:18,target:6,pko:9});
 });

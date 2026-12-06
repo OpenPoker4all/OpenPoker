@@ -1,4 +1,4 @@
-// Boot and version checks open on the coin reveal; the OpenPoker poster follows it.
+// Boot and version checks show the OP mark on black; the logo reveal and Dan's card follow.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -15,7 +15,7 @@ test("Android's splash uses the loading screen's colour, not a green-black", () 
 });
 
 test('startup surfaces use the supplied OpenPlayers artwork', () => {
-  for (const [file, asset] of [['index.html','openplayers-monogram.png'], ['src/components/VersionGate.tsx','openplayers-monogram.png'], ['src/components/splash/LoadingScreen.tsx','openplayers-wordmark.png']]) {
+  for (const [file, asset] of [['index.html','openplayers-monogram.png'], ['src/components/VersionGate.tsx','openplayers-monogram.png'], ['src/components/splash/LoadingScreen.tsx','openplayers-wordmark.png'], ['src/components/splash/LoadingScreen.tsx','openpoker-intro-card.webp']]) {
     assert.ok(read(file).includes('/assets/brand/' + asset));
     assert.ok(fs.existsSync(path.join(root, 'public/assets/brand', asset)));
   }
@@ -24,4 +24,13 @@ test('startup surfaces use the supplied OpenPlayers artwork', () => {
 test('the boot placeholder is static and does not hold startup on a timer', () => {
   const html = read('index.html');
   assert.doesNotMatch(html, /setTimeout|setInterval|animation:/);
+});
+
+test('the boot mark and app icons sit on the same near-black as the logo reveal', () => {
+  const html = read('index.html');
+  assert.match(html, /\.boot-shell\{[^}]*background:#070507/);
+  assert.match(read('src/loading-screen.css'), /\.ls \{[^}]*background: #070507;/);
+  const manifest = JSON.parse(read('public/manifest.webmanifest'));
+  assert.deepEqual(manifest.icons.map((icon) => icon.src), ['/pwa/op-192.png', '/pwa/op-512.png', '/pwa/op-maskable-512.png']);
+  assert.match(html, /rel="apple-touch-icon" href="\/pwa\/op-apple-touch\.png"/);
 });

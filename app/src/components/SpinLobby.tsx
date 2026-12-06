@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { type LobbyTable } from '../lib/api';
 import { spinChips } from '../lib/spinEntry';
 import { cashChips } from '../lib/organizer-chips-api';
+import { appLocale } from '../lib/appLocale';
 
 type Info = { buyIn: number; seats: number; payouts: { multiplier: number; prizePool: number; oneIn?: number }[] };
 
@@ -79,7 +80,7 @@ export function SpinLobby({ tables, onJoin }: { tables: readonly LobbyTable[]; o
                 <span className="spin-prize">{paid ? cashChips(buyin * 3 * (100 - rakePercent) / 100) : prize(top(buyin))}</span>
                 <span className="spin-players">♟ {players(list)}</span>
               </span>
-              <span className="spin-mult">{paid ? `${rakePercent}% rake` : `×${mult.toLocaleString()}`}</span>
+              <span className="spin-mult">{paid ? `${rakePercent}% rake` : `×${mult.toLocaleString(appLocale())}`}</span>
             </button>
           );
         })}
@@ -88,13 +89,13 @@ export function SpinLobby({ tables, onJoin }: { tables: readonly LobbyTable[]; o
 
       {picked != null && selected[0] && !selected[0].chip_economy && infos[selected[0].min_buyin] && (
         <div className="spin-ladder" aria-label="Prize wheel">
-          <div className="spin-ladder-head"><b>Prize wheel</b><span>×2 up to ×{infos[selected[0].min_buyin].payouts[0]?.multiplier.toLocaleString()}</span></div>
+          <div className="spin-ladder-head"><b>Prize wheel</b><span>×2 up to ×{infos[selected[0].min_buyin].payouts[0]?.multiplier.toLocaleString(appLocale())}</span></div>
           <div className="spin-ladder-row">
             {infos[selected[0].min_buyin].payouts.slice(0, 8).map((p) => (
               <div key={p.multiplier} className={'spin-rung' + (p.multiplier >= 10 ? ' big' : '')}>
-                <b>×{p.multiplier.toLocaleString()}</b>
+                <b>×{p.multiplier.toLocaleString(appLocale())}</b>
                 <span>{prize(p.prizePool)}</span>
-                <small>{p.oneIn ? `1 in ${p.oneIn.toLocaleString()}` : ''}</small>
+                <small>{p.oneIn ? `1 in ${p.oneIn.toLocaleString(appLocale())}` : ''}</small>
               </div>
             ))}
           </div>

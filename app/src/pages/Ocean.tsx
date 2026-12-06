@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { api, money } from '../lib/api';
+import { api } from '../lib/api';
 import { useApp } from '../lib/store';
 import { sound } from '../lib/sound';
 import { PageShell } from '../components/PageShell';
 import { PROMO_ART } from '../lib/promoArt';
+import { playMoney } from '../lib/tournamentMoney';
 /* The Ocean Rewards screen lives in Rewards.tsx (/ocean and /rewards), as GGPoker has one Ocean Rewards. */
 
 export function GGCare() {
@@ -19,7 +20,7 @@ export function GGCare() {
     try {
       const r = await api.claimCare();
       sound.play('mission');
-      toast({ kind: 'reward', title: 'Player Care bonus claimed', body: money(r.amount) });
+      toast({ kind: 'reward', title: 'Player Care bonus claimed', body: playMoney(r.amount) });
       await load(); await refreshUser();
     } catch (e: any) { toast({ kind: 'error', title: 'Player Care', body: e.message }); }
     finally { setBusy(false); }
@@ -35,7 +36,7 @@ export function GGCare() {
             <div className="th-kicker">#THANKSDANGG</div>
             <h1>Player Care</h1>
             <p>Bad beat protection, daily prizes and a thank-you for playing.</p>
-            <div className="care-jackpot">Bad Beat Jackpot <b>{data?.jackpot == null ? '—' : money(data.jackpot)}</b></div>
+            <div className="care-jackpot">Bad Beat Jackpot <b>{data?.jackpot == null ? '—' : playMoney(data.jackpot)}</b></div>
           </div>
         </div>
 
@@ -44,12 +45,12 @@ export function GGCare() {
             <div className="panel-title">Daily care bonus</div>
             <p className="muted small">A small thank-you every day you play. No wagering, credited instantly.</p>
             <button className={'btn btn-gold btn-block '} disabled={busy || data?.claimed} onClick={claim}>
-              {data?.claimed ? `Claimed ${money(data.amount)}` : busy ? 'Claiming…' : 'Claim daily bonus'}
+              {data?.claimed ? `Claimed ${playMoney(data.amount)}` : busy ? 'Claiming…' : 'Claim daily bonus'}
             </button>
           </div>
           <div className="card">
             <div className="panel-title">Bad beat jackpot</div>
-            <div className="kv"><span>Current pool</span><b className="gold">{data?.jackpot == null ? '—' : money(data.jackpot)}</b></div>
+            <div className="kv"><span>Current pool</span><b className="gold">{data?.jackpot == null ? '—' : playMoney(data.jackpot)}</b></div>
             <div className="kv"><span>Qualifying hand</span><b>Hold’em: quad eights or better with both hole cards. Omaha: straight flush or better.</b></div>
             <div className="kv"><span>Pool paid per hit</span><b>10%</b></div>
             <div className="kv"><span>Beating hand’s share of payout</span><b>25%, rounded down</b></div>

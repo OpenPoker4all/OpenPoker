@@ -1,106 +1,83 @@
 import React, { useEffect, useRef, useState } from 'react';
 import '../../loading-screen.css';
 
-export const INTRO_READ_MS = 4500;
+/** How long Dan's OpenPoker card stays up by default; Branding in the admin can change it. */
+export const INTRO_READ_MS = 5000;
+/** The logo reveal on black runs this long before the card fades in. */
+export const LOGO_REVEAL_MS = 2200;
+const FADE_OUT_MS = 450;
+/** Screens at most this wide for their height (phones) are filled by the portrait card. */
+export const FILL_TALL_MAX = 0.6;
+/** Screens at least this wide for their height (16:10, 16:9) are filled by the wide card. */
+export const FILL_WIDE_MIN = 1.45;
 const REDUCED_MOTION = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-/** The transparent animated wordmark carries the gold shine; reduced motion gets the still logo. */
-const INTRO_IMAGE = REDUCED_MOTION ? '/assets/brand/openplayers-wordmark.png' : '/assets/brand/openplayers-wordmark.webp';
-/** First frame of the coin reveal: the boot shell and version check show it, so the reveal is the first thing on screen. */
-/** Safety net if the video never reaches its end (autoplay blocked, stalled decode). */
+/** The animated wordmark carries the gold shine; reduced motion gets the still logo. */
+const LOGO_IMAGE = REDUCED_MOTION ? '/assets/brand/openplayers-wordmark.png' : '/assets/brand/openplayers-wordmark.webp';
+/** Dan's card: who built OpenPlayers and the OpenPoker project behind it. */
+export const CARD_IMAGE = '/assets/brand/openpoker-intro-card.webp';
 
-/** Keep the poster readable, then turn its pixels into the login backdrop. */
-export function LoadingScreen({ ready, bypass = false, children }: { readonly ready: boolean; readonly bypass?: boolean; readonly children: React.ReactNode }) {
+type Phase = 'logo' | 'card' | 'leaving';
+
+/**
+ * Pick the card for the screen's shape (width / height). It fills the screen edge to edge only when its shape is
+ * close to the screen's: the portrait card on phones, the wide card on 16:10 and 16:9 screens. Anything else
+ * (a portrait tablet, a 4:3 screen, a wide screen with no wide card) shows the closer card whole, so nothing is cut away.
+ */
+export function pickCard(card: string, cardWide: string, aspect: number): { readonly src: string; readonly fill: boolean } {
+  if (aspect <= FILL_TALL_MAX) return { src: card, fill: true };
+  if (cardWide && aspect >= FILL_WIDE_MIN) return { src: cardWide, fill: true };
+  return { src: cardWide && aspect >= 1 ? cardWide : card, fill: false };
+}
+const screenAspect = () => typeof window === 'undefined' ? 0.46 : innerWidth / Math.max(1, innerHeight);
+
+/** Startup: the OpenPlayers logo on black, then Dan's OpenPoker card, then a plain fade into the app. */
+export function LoadingScreen({ ready, bypass = false, card = CARD_IMAGE, cardWide = '', cardMs = INTRO_READ_MS, children }: { readonly ready: boolean; readonly bypass?: boolean; readonly card?: string; readonly cardWide?: string; readonly cardMs?: number; readonly children: React.ReactNode }) {
+  const [phase, setPhase] = useState<Phase>('logo');
+  /** The admin's card can arrive while the logo plays; the card shown is fixed once it appears. */
+  const latest = useRef({ card: pickCard(card, cardWide, 0), cardMs });
+  latest.current = { card: pickCard(card, cardWide, screenAspect()), cardMs };
+  const [shown, setShown] = useState(latest.current);
   const [read, setRead] = useState(false);
-  const [loaded, setLoaded] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const [leaving, setLeaving] = useState(false);
-  const played = true;
+  const [cardFailed, setCardFailed] = useState(false);
   const [done, setDone] = useState(bypass);
-  const poster = useRef<HTMLImageElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
-
-
-  useEffect(() => {
-    if (!played || (!loaded && !failed)) return;
-    const timer = window.setTimeout(() => setRead(true), INTRO_READ_MS);
-    return () => window.clearTimeout(timer);
-  }, [played, loaded, failed]);
 
   useEffect(() => {
     if (bypass) { setDone(true); return; }
-    if (!read || !ready || done) return;
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const surface = canvas.current;
-    const source = poster.current;
-    const context = surface?.getContext('2d');
-    if (reduced || failed || !surface || !source || !context) {
-      setLeaving(true);
-      const timer = window.setTimeout(() => setDone(true), 200);
-      return () => window.clearTimeout(timer);
-    }
-    let frame = 0;
-    let cancelled = false;
-    const target = new Image();
-    const width = surface.width = innerWidth;
-    const height = surface.height = innerHeight;
-    const columns = 30;
-    const rows = Math.min(72, Math.ceil(columns * height / width));
-    const sample = document.createElement('canvas');
-    sample.width = columns; sample.height = rows;
-    const sampler = sample.getContext('2d')!;
-    sampler.fillStyle = '#100516'; sampler.fillRect(0, 0, columns, rows);
-    const bounds = source.getBoundingClientRect();
-    const scale = Math.min(bounds.width / source.naturalWidth, bounds.height / source.naturalHeight);
-    const imageWidth = source.naturalWidth * scale;
-    const imageHeight = source.naturalHeight * scale;
-    sampler.drawImage(source, (bounds.left + (bounds.width - imageWidth) / 2) / width * columns, (bounds.top + (bounds.height - imageHeight) / 2) / height * rows, imageWidth / width * columns, imageHeight / height * rows);
-    const from = sampler.getImageData(0, 0, columns, rows).data;
-    let to = from;
-    const start = performance.now();
-    function draw(time: number) {
-      if (cancelled) return;
-      const progress = Math.min(1, (time - start) / 950);
-      const ease = progress * progress * (3 - 2 * progress);
-      const scatter = Math.sin(progress * Math.PI);
-      context!.clearRect(0, 0, width, height);
-      context!.globalAlpha = 1 - Math.max(0, (progress - .7) / .3);
-      for (let row = 0; row < rows; row++) for (let column = 0; column < columns; column++) {
-        const index = (row * columns + column) * 4;
-        const red = Math.round(from[index] + (to[index] - from[index]) * ease);
-        const green = Math.round(from[index + 1] + (to[index + 1] - from[index + 1]) * ease);
-        const blue = Math.round(from[index + 2] + (to[index + 2] - from[index + 2]) * ease);
-        const x = (column + .5) * width / columns + Math.sin(row * 1.7 + column) * scatter * width * .12;
-        const y = (row + .5) * height / rows + Math.cos(column * 1.3 + row) * scatter * height * .08;
-        const size = 1 - scatter * .72;
-        context!.fillStyle = `rgb(${red},${green},${blue})`;
-        context!.fillRect(x - width / columns * size / 2, y - height / rows * size / 2, width / columns * size + 1, height / rows * size + 1);
-      }
-      if (progress < 1) frame = requestAnimationFrame(draw);
-      else setDone(true);
-    }
-    target.onload = () => {
-      if (cancelled) return;
-      sampler.drawImage(target, 0, 0, columns, rows);
-      to = sampler.getImageData(0, 0, columns, rows).data;
-    };
-    target.src = innerWidth > 760 ? '/assets/login/backdrop-wide.webp' : '/assets/login/backdrop.webp';
-    setLeaving(true);
-    frame = requestAnimationFrame(draw);
-    return () => { cancelled = true; cancelAnimationFrame(frame); target.onload = null; };
-  }, [read, ready, done, failed, bypass]);
+    const timer = window.setTimeout(() => { setShown(latest.current); setPhase('card'); }, LOGO_REVEAL_MS);
+    return () => window.clearTimeout(timer);
+  }, [bypass]);
+
+  useEffect(() => {
+    if (phase !== 'card') return;
+    const timer = window.setTimeout(() => setRead(true), shown.cardMs);
+    return () => window.clearTimeout(timer);
+  }, [phase, shown.cardMs]);
+
+  useEffect(() => {
+    if (read && ready && phase === 'card') setPhase('leaving');
+  }, [read, ready, phase]);
+
+  useEffect(() => {
+    if (phase !== 'leaving') return;
+    const timer = window.setTimeout(() => setDone(true), REDUCED_MOTION ? 0 : FADE_OUT_MS);
+    return () => window.clearTimeout(timer);
+  }, [phase]);
+
+  const skip = () => { if (ready && phase !== 'leaving') setPhase('leaving'); };
 
   return <>
     <div className="ls-content" inert={!done && !bypass} aria-hidden={!done && !bypass ? true : undefined}>{children}</div>
-    {!done && !bypass && <div className={`ls${leaving ? ' ls--leaving' : ''}`} role="status" aria-label="Introducing OpenPlayers">
-      <div className="ls-ambient" style={{ backgroundImage: `url(${INTRO_IMAGE})` }} aria-hidden="true" />
-      <div className="ls-mark">
-        <img ref={poster} className={`ls-poster${played ? '' : ' ls-poster--hidden'}`} src={INTRO_IMAGE} alt="OpenPlayers" onLoad={() => setLoaded(true)} onError={() => setFailed(true)} />
+    {!done && !bypass && <div className={`ls ls--${phase}`} role="status" aria-label="Introducing OpenPlayers" onClick={skip}>
+      <div className="ls-logo" aria-hidden={phase !== 'logo'}>
+        <img src={LOGO_IMAGE} alt="OpenPlayers" />
         <span className="ls-rule" aria-hidden="true" />
         <p className="ls-tag">Play-money poker room</p>
       </div>
-      {failed && <p className="ls-fallback">OpenPlayers<br />Built by DansiDanutz</p>}
-      <canvas ref={canvas} className="ls-particles" aria-hidden="true" />
+      {phase !== 'logo' && (cardFailed
+        ? <p className="ls-fallback">OpenPoker<br />Built by DansiDanutz</p>
+        : <img className={`ls-card${shown.card.fill ? '' : ' ls-card--whole'}`} src={shown.card.src} alt="Hi, I'm Dan. Let me introduce you to OpenPoker, the project behind OpenPlayers. Built by DansiDanutz." onError={() => setCardFailed(true)} />)}
       {read && !ready && <div className="ls-progress"><progress aria-label="Connecting to OpenPlayers" /><span>Connecting to OpenPlayers…</span></div>}
+      {phase === 'card' && ready && <p className="ls-skip">Tap to continue</p>}
     </div>}
   </>;
 }

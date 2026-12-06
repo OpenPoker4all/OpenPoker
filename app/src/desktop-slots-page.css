@@ -1,0 +1,87 @@
+/* Slots page on desktop: the loose heading lines at the top (Slots, the 18+ note, the Cash Chips
+   note, "OpenPlayers Originals" and the game count) sit together on one glass card with a gold-lit
+   edge; the three summary cards (top win, your best, daily freebie) become glass cards with a top
+   sheen and gold-foil values, the freebie card glows gold; and the "OpenPlayers Originals · 6 games"
+   line above the grid is a glass bar like the Casino section headings.
+   On phones the header wrapper is display: contents, so the phone layout is unchanged.
+   Loaded after slots.css. */
+.slots-head { display: contents; }
+@media (max-width: 760px) {
+  .pshell .slots-head > .page-title:first-child { display: none; }
+}
+
+@media (min-width: 761px) {
+  .slots-head {
+    position: relative; display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 6px;
+    margin: 0 0 4px; padding: 14px 18px 14px 22px; border-radius: 16px; overflow: hidden;
+    border: 1px solid rgba(231, 194, 115, .28);
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .01) 50%),
+      radial-gradient(70% 180% at 0% 0%, rgba(231, 194, 115, .16), transparent 65%),
+      radial-gradient(60% 160% at 100% 0%, rgba(150, 70, 220, .14), transparent 60%),
+      #0f0e11;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .1);
+  }
+  .slots-head::before {
+    content: ''; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 0 3px 3px 0;
+    background: linear-gradient(180deg, #fff1c2, #d8b15f); box-shadow: 0 0 10px rgba(231, 194, 115, .8);
+  }
+  .slots-head > .page-title {
+    order: 0; margin: 0; font-size: 26px; line-height: 1.1;
+    background: linear-gradient(180deg, #fff 8%, #f2d58a 55%, #c9962f 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .slots-head > h2 {
+    order: 1; margin: 0; padding-left: 12px; border-left: 1px solid rgba(231, 194, 115, .35);
+    color: #e9e3d6; font-size: 15px; font-weight: 700; line-height: 1.2;
+  }
+  .slots-head > .slots-head-count {
+    order: 2; margin: 0 0 0 auto; padding: 3px 11px; border-radius: 999px;
+    font-size: 11.5px; font-weight: 700; color: #f2d58a;
+    border: 1px solid rgba(231, 194, 115, .4); background: rgba(231, 194, 115, .1);
+  }
+  .slots-head > .age-notice { order: 3; flex-basis: 100%; margin: 2px 0 0; color: #a9a49a; }
+  .slots-head > .age-notice .age-notice-badge { color: #f2d58a; border-color: rgba(231, 194, 115, .55); }
+  .slots-head > .slots-head-note { order: 4; flex-basis: 100%; margin: 0; font-size: 12px; color: #a9a49a; }
+
+  .slots-card {
+    border-radius: 14px; border-color: rgba(231, 194, 115, .24); overflow: hidden;
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .01) 45%),
+      radial-gradient(320px 160px at 12% 0%, rgba(216, 177, 95, .14), transparent 70%),
+      #101012;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .09);
+  }
+  .slots-card small { color: #e7c273; }
+  .slots-card b {
+    background: linear-gradient(180deg, #fff 10%, #f2d58a 60%, #c9962f 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .slots-card-cta {
+    border-color: rgba(242, 196, 92, .45);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .12), 0 0 26px -8px rgba(242, 196, 92, .6);
+  }
+
+  .slots-grid-head {
+    position: relative; align-items: center; min-height: 42px; margin: 4px 0 12px;
+    padding: 6px 12px 6px 16px; border-radius: 14px; overflow: hidden;
+    border: 1px solid rgba(231, 194, 115, .22);
+    background:
+      radial-gradient(60% 160% at 0% 50%, rgba(231, 194, 115, .14), transparent 70%),
+      linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .015));
+    box-shadow: 0 10px 24px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .08);
+  }
+  .slots-grid-head::before {
+    content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0;
+    background: linear-gradient(180deg, #fff1c2, #d8b15f); box-shadow: 0 0 10px rgba(231, 194, 115, .8);
+  }
+  .slots-grid-head h2 {
+    font-size: 18px; line-height: 1.2;
+    background: linear-gradient(180deg, #fff 8%, #f2d58a 55%, #c9962f 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .slots-grid-head span {
+    padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; color: #f2d58a;
+    border: 1px solid rgba(231, 194, 115, .4); background: rgba(231, 194, 115, .1);
+  }
+}
