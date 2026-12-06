@@ -33,6 +33,7 @@ import { startHeartbeat } from './websocket-heartbeat.js';
 import {
   db, DATA_DIR, hashPassword, checkPassword, addTransaction, addTransactionEx, buyInsuredSpinSeat, spinEntryAmount, settleWager, buyOceanItem, usesFormatPlayWallet, settleGoDeal, payBattleEnvelope, buyTrophy, forgeTrophy, trophyCase, buyTournamentReload, reloadsUsed, registerTournamentEntry, refundTournamentEntry, refundTournamentEntries, refundUnderfilledTournament, forfeitTournamentEntry, recordTournamentPrize, awardSatelliteTicket, retrySatelliteSeats, createAccountWithSession, newSession, userByToken, sessionHash,
   publicUser, getSetting, setSetting, refundOpenSessions, getClaim, claimReward, bumpMission, setMissionDone, missionPeriodKey,
+  carriesBounty,
 } from './db.js';
 const PUBLIC_PROFILE_STATS=createPublicProfileStats(db);
 import { createProductEvents, isBotOnlyHand } from './product-events.js';
@@ -197,6 +198,7 @@ import { countOnline, createPresence, displayOnline } from './online-count.js';
 import { parseByteRange } from './byte-range.js';
 import { playMoneyBet, oceanPoints, oceanGems } from './ocean-progress.js';
 import { OCEAN_LADDER, oceanTierFor, GEM_VOUCHERS } from './ocean-tiers.js';
+import { expireTickets, listTickets, findUsableTicket } from './typed-tickets.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 5198);
@@ -3230,6 +3232,13 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { user: publicUser(u), settings: us ? JSON.parse(us.json) : {} });
     }
 
+    // The player's own typed tickets; expired ones are written off first.
+    if (p === '/api/me/tickets' && req.method === 'GET') {
+      const u = requireUser(req, res); if (!u) return;
+      expireTickets(db, u.id);
+      return json(res, 200, { tickets: listTickets(db, u.id) });
+    }
+
     if (p === '/api/me/settings' && req.method === 'POST') {
       const u = requireUser(req, res); if (!u) return;
       const body = await readBody(req);
@@ -3780,7 +3789,9 @@ const server = http.createServer(async (req, res) => {
         return json(res, 409, { error: `You cannot play more than ${MAX_CONCURRENT_TOURNAMENT_TABLES} tournament tables simultaneously` });
       }
       const total = t.buyin + t.fee;
-      if (u.balance < total * (usesFormatPlayWallet(t)?100:1)) return json(res, 400, { error: 'Insufficient balance' });
+      // A matching typed ticket pays the entry (registerTournamentEntry redeems it), so no cash is needed.
+      const ticketPays = !carriesBounty(t) && !!findUsableTicket(db, { userId: u.id, tournament: t });
+      if (!ticketPays && u.balance < total * (usesFormatPlayWallet(t)?100:1)) return json(res, 400, { error: 'Insufficient balance' });
       if (already && canReenter) {
         // Re-entry: clear spent tourney_regs row so registerTournamentEntry records a fresh entry cleanly.
         db.prepare('DELETE FROM tourney_regs WHERE tournament_id = ? AND user_id = ?').run(id, u.id);

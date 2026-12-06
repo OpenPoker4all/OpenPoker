@@ -1,4 +1,12 @@
 const MAX = Number.MAX_SAFE_INTEGER;
+
+// GG-format Play Money events price entries in whole chips and charge the PLAY wallet in cents;
+// legacy Play Money events charge buy-in plus fee as written.
+// play_holdem_pko: public's regular Hold'em PKO rotation (Play Money preset).
+export const usesFormatPlayWallet=t=>(['play_flip_go','play_target_satellite','play_mystery_battle'].includes(t?.ruleset)||(t?.ruleset==='play_holdem_pko'&&!!t?.play_money)||(t?.payout_curve==='gg'&&!!t?.play_money))&&!t?.chip_economy;
+
+/** What one entry takes from the wallet balance, in the balance's own units. */
+export const entryWalletCost=t=>(Number(t?.buyin||0)+Number(t?.fee||0))*(usesFormatPlayWallet(t)?100:1);
 const MIGRATION_KEY = 'play_wallet_balance_v1';
 
 function wholeToCents(delta) {

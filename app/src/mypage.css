@@ -110,6 +110,10 @@
 .wallet-ticket-label i { width: 14px; height: 14px; border-radius: 50%; background: #2f6fd0; color: #fff; font: 700 9px/14px sans-serif; font-style: normal; text-align: center; }
 .wallet-ticket b { margin-left: auto; color: #e8e4da; font-size: 15px; }
 .wallet-ticket-link { color: #f2c45c; font-size: 11.5px; text-decoration: underline; }
+.wallet-ticket-list { list-style: none; margin: 0; padding: 0; border: 1px solid #2f2f35; border-top: 0; background: #1d1d21; }
+.wallet-ticket-list li { display: flex; align-items: baseline; gap: 10px; padding: 10px 16px; color: #e8e4da; font-size: 13px; }
+.wallet-ticket-list li + li { border-top: 1px solid #2f2f35; }
+.wallet-ticket-list small { margin-left: auto; color: #9a958b; font-size: 11.5px; }
 .wallet-actions { display: flex; gap: 10px; margin-top: 18px; }
 .wallet-action { height: 40px; padding: 0 18px; border-radius: 5px; border: 1px solid #3a3a40; background: #2a2a2f; color: #e8e4da; font-size: 12.5px; font-weight: 600; }
 .wallet-action:hover { background: #34343a; border-color: #4a4a52; }

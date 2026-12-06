@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { api, type MyTicket } from '../../lib/api';
 import {playMoney} from '../../lib/tournamentMoney';
 import {useWalletTotals} from '../../lib/useWalletTotals';
 import { useApp } from '../../lib/store';
@@ -11,6 +12,14 @@ export function WalletPane() {
   const totals=useWalletTotals(true,Boolean(user && !user.is_guest));
   const shown=(n:number|null)=>n===null?'—':n.toLocaleString(appLocale());
   const [busy, setBusy] = useState(false);
+  const [tickets, setTickets] = useState<MyTicket[]>([]);
+  const signedIn = Boolean(user && !user.is_guest);
+  useEffect(() => {
+    if (!signedIn) return;
+    let live = true;
+    api.myTickets().then(r => { if (live) setTickets(r.tickets.filter(t => t.state === 'issued')); }).catch(() => {});
+    return () => { live = false; };
+  }, [signedIn, user?.tickets]);
 
   const refresh = async () => {
     setBusy(true);
@@ -55,6 +64,16 @@ export function WalletPane() {
         <b>{user?.tickets ?? 0}</b>
         <button type="button" className="wallet-ticket-link" onClick={() => navigate('/marketplace')}>Marketplace</button>
       </div>
+      {tickets.length > 0 && (
+        <ul className="wallet-ticket-list" aria-label="My tickets">
+          {tickets.map(t => (
+            <li key={t.id}>
+              <span>{t.kind === 'seat' ? `Seat · ${t.targetName ?? 'Tournament'}` : `Value ticket · ${playMoney(t.value ?? 0)}`}</span>
+              {t.expiresAt && <small>Expires {new Date(t.expiresAt).toLocaleDateString(appLocale())}</small>}
+            </li>
+          ))}
+        </ul>
+      )}
 
       <div className="wallet-actions">
         <button type="button" className="wallet-action" onClick={() => navigate('/cashier')}>Cashier &amp; transactions</button>

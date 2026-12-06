@@ -1,3 +1,5 @@
+import { ensureTicketTable, issueSeatTicket, bindSeatToEntry, convertSeatTicket, settleSeatTicket, seatTicketFor } from './typed-tickets.js';
+
 function ensureReceipts(db) {
   db.exec(`CREATE TABLE IF NOT EXISTS satellite_target_receipts (
     source_tournament_id TEXT NOT NULL,
@@ -11,6 +13,22 @@ function ensureReceipts(db) {
     updated_at TEXT NOT NULL DEFAULT (datetime('now')),
     PRIMARY KEY (source_tournament_id,user_id,ticket_reference)
   )`);
+}
+
+// A house satellite's public Play Money target that is running, finished or past its start.
+// Its seat becomes a value ticket, which also pays for the target's next run. A full target is
+// left to retryStuckSatelliteSeats, and an organizer's seat to cashOutStrandedSatelliteSeats
+// (its one-off target has no next run). Disabled, private, chip-economy and special-format
+// targets never convert.
+function seatCanNoLongerBeTaken(db, source, targetId, userId) {
+  if (source.owner_id != null) return null;
+  const target = db.prepare(`SELECT * FROM tournaments WHERE id=? AND enabled=1 AND private=0
+    AND chip_economy=0 AND play_money=1 AND COALESCE(ruleset,'')=''`).get(targetId);
+  if (!target) return null;
+  if (db.prepare('SELECT 1 FROM tourney_regs WHERE tournament_id=? AND user_id=?').get(targetId, userId)) return null;
+  const closed = target.status !== 'registering';
+  const started = Date.parse(target.start_at) <= Date.now();
+  return closed || started ? target : null;
 }
 
 const result = row => ({ status: row.status, targetTournamentId: row.target_tournament_id });
@@ -35,7 +53,7 @@ export function registerSatelliteTarget(db, { userId, sourceTournamentId, runKey
   if (!awarded) return { status: 'ticket_unavailable', targetTournamentId: targetId };
   const prior = db.prepare(`SELECT * FROM satellite_target_receipts
     WHERE source_tournament_id=? AND user_id=? AND ticket_reference=?`).get(sourceTournamentId, userId, ticketReference);
-  if (prior?.status === 'registered') return result(prior);
+  if (prior?.status === 'registered' || prior?.status === 'converted') return result(prior);
 
   if (!transactionOwned) db.exec('BEGIN IMMEDIATE');
   try {
@@ -44,6 +62,21 @@ export function registerSatelliteTarget(db, { userId, sourceTournamentId, runKey
       VALUES(?,?,?,?,?) ON CONFLICT(source_tournament_id,user_id,ticket_reference)
       DO UPDATE SET target_tournament_id=excluded.target_tournament_id,updated_at=datetime('now')`)
       .run(sourceTournamentId, userId, ticketReference, targetId, 'target_unavailable');
+    ensureTicketTable(db);
+    const seat = issueSeatTicket(db, { userId, targetTournamentId: targetId, sourceReference: ticketReference });
+    // The player may already have used this seat ticket elsewhere (normal registration, a payout or
+    // expiry). The legacy redemption below only checks the wallet count, so it would spend an
+    // unrelated ticket for a second entry: record the outcome and stop instead.
+    if (seat && seat.state !== 'issued') {
+      const used = seat.state === 'redeemed';
+      db.prepare(`UPDATE satellite_target_receipts SET status=?,entry_id=?,detail=?,updated_at=datetime('now')
+        WHERE source_tournament_id=? AND user_id=? AND ticket_reference=?`)
+        .run(used ? 'registered' : 'ticket_unavailable', used ? seat.redeemed_entry_id : null,
+          used ? 'Seat ticket was redeemed through normal registration.' : `Seat ticket is ${seat.state}; nothing to register.`,
+          sourceTournamentId, userId, ticketReference);
+      if (!transactionOwned) db.exec('COMMIT');
+      return { status: used ? 'registered' : 'ticket_unavailable', targetTournamentId: targetId };
+    }
     // A public target, or an organizer's own private event fed by that organizer's private satellite.
     const target = db.prepare(`SELECT * FROM tournaments WHERE id=? AND enabled=1
       AND (private=0 OR (private=1 AND ?=1 AND owner_id IS NOT NULL AND owner_id=?))
@@ -74,10 +107,16 @@ export function registerSatelliteTarget(db, { userId, sourceTournamentId, runKey
             .run(userId, 'satellite_target_redeem', 'TICKET', -1, wallet.tickets - 1,
               `Satellite entry: ${target.name}`, entryId, redeemReference, targetId);
           db.prepare('UPDATE tournaments SET entrants=entrants+1 WHERE id=?').run(targetId);
+          bindSeatToEntry(db, { userId, sourceReference: ticketReference, entryId });
           status = 'registered'; detail = 'Ticket registered for target tournament.';
         } else {
           status = 'ticket_unavailable'; detail = 'Awarded ticket is not available to redeem.';
         }
+      }
+    } else {
+      const closed = !registered && seatCanNoLongerBeTaken(db, source, targetId, userId);
+      if (closed && convertSeatTicket(db, { userId, sourceReference: ticketReference, tournament: closed })) {
+        status = 'converted'; detail = 'Target can no longer seat the winner; the seat became a value ticket.';
       }
     }
     db.prepare(`UPDATE satellite_target_receipts SET status=?,entry_id=?,detail=?,updated_at=datetime('now')
@@ -145,6 +184,7 @@ export function refundSatelliteSeats(db, targetTournamentId, pay) {
     if (!pay(userId, value, `withdraw:${entryId}`, `Cancelled ${target.name}: satellite seat refunded`, targetTournamentId)) continue;
     db.prepare(`UPDATE satellite_target_receipts SET status='refunded', detail=?, updated_at=datetime('now')
       WHERE user_id=? AND entry_id=?`).run('Target cancelled; seat value refunded.', userId, entryId);
+    settleSeatTicket(db, { userId, entryId });
     refunded += 1;
   }
   return refunded;
@@ -176,6 +216,9 @@ export function cashOutStrandedSatelliteSeats(db, pay) {
     const wallet = db.prepare('SELECT tickets FROM users WHERE id=?').get(row.user_id);
     // Only this seat's own awarded ticket is spent, never another ticket the player holds.
     if (value <= 0 || !(Number(wallet?.tickets) >= 1) || !awarded.get(row.user_id, row.ticket_reference)) continue;
+    // A seat ticket already used for an entry (or settled) has nothing left to pay out.
+    const typed = seatTicketFor(db, { userId: row.user_id, sourceReference: row.ticket_reference });
+    if (typed && typed.state !== 'issued') continue;
     const reference = `satellite-cashout:${row.ticket_reference}`;
     if (!pay(row.user_id, value, reference, `${row.source_name}: seat paid at its value`, row.source_tournament_id)) continue;
     db.prepare('UPDATE users SET tickets=tickets-1 WHERE id=?').run(row.user_id);
@@ -185,6 +228,7 @@ export function cashOutStrandedSatelliteSeats(db, pay) {
     db.prepare(`UPDATE satellite_target_receipts SET status='paid_out', detail=?, updated_at=datetime('now')
       WHERE source_tournament_id=? AND user_id=? AND ticket_reference=?`)
       .run('Seat could not be placed; paid at its value.', row.source_tournament_id, row.user_id, row.ticket_reference);
+    settleSeatTicket(db, { userId: row.user_id, sourceReference: row.ticket_reference });
     paidOut.push({ userId: row.user_id, sourceTournamentId: row.source_tournament_id, amount: value });
   }
   return paidOut;

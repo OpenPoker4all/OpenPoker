@@ -208,6 +208,109 @@ those gates have actually passed.
 
 The organizer setup panel reads the unfiltered sandbox catalog on the server. Bind the sandbox credentials to one DanGG user ID with server-only GAMINGO_CATALOG_ORGANIZER_ID. Only the assigned account with a currently active organizer membership can read it. The browser receives only game IDs, titles and availability; listing a game does not enable playing it.
 
+## Club prices and Gamingo settlement
+
+A club credit in the poker cashier is one Cash Chip in that organizer's existing
+ledger. An active organizer sets their own USD retail price per credit in Organizer workspace → Transfers
+or under Cashier → Club credits;
+approved members see the rate and total before requesting chips. New requests
+retain their quoted total across later price changes. Unpriced clubs can continue
+to negotiate each offer. NervixPay checkout remains subject to the existing $1,000
+per-offer cap. Direct transfers, session credit and negotiated buybacks keep their
+existing rules. Publishing a price does not authorize Gamingo play.
+
+Gamingo Operator Guide 1.12 §7 describes reconciliation by wallet transaction ID
+and currency, and monthly signed invoices. The public OpenAPI Invoice schema
+identifies the operator, billing currency, period, due date, totals and payment
+reference. A club's retail chip price is not the supplier exchange rate, revenue
+share or invoice amount. The cashier does not pay Gamingo.
+
+Before enabling paid play, obtain the commercial schedule for operator dang:
+who is invoiced, whether independent clubs are permitted, how club rounds are
+attributed, fee basis and rate, currency/FX, taxes, adjustments, payment method
+and deadlines. If Gamingo invoices dang centrally, reconcile wallet entries to
+rounds and allocate the verified invoice to clubs under their agreements. If
+each organizer contracts directly, use separate operator credentials and invoices.
+Neither arrangement is established by a sandbox dashboard or an admin role.
+
+### Monthly club statement (reporting only)
+
+Use the actual /b2b/v1/reports/ggr JSON for operator dang. Its rows carry
+brand_id, game, currency, platform and UTC day; rounds and sessions also expose
+brand_id. A brand is a reporting label, not legal permission to run a sub-operator.
+For any future approved paid sessions, bind the supplier-assigned brand on the
+server from the selected organizer, and retain session, round and wallet tx IDs.
+Never accept a player-selected supplier brand or reuse one between clubs in a period.
+
+From app/, run:
+    node tools/gamingo-club-statement.mjs report.json assignments.json
+
+Assignments are a reviewed period snapshot, for example:
+    {"operator_id":"dang","from":"2026-10-01","to":"2026-10-31","brands":[{"brand_id":"example-brand","organizer_id":46}]}
+
+The statement uses reported GGR and revenue share (including negative results),
+checks currency totals and groups by club, game and currency. Unknown and null
+brands remain unassigned. Never derive the supplier bill from chip sales, demo
+rounds, a club's retail price, or a guessed percentage. Reconcile wallet calls by
+tx_id and check round.brand_id on disputes. Check report lines against the
+operator invoice's games and currencies. The report is an estimate: contract
+bands, minimums, VAT, deductions and credit notes can change the actual bill.
+Keep unexplained differences with the operator pending review. Do not socialize
+a loss between clubs, convert one currency into another at a retail rate, or
+automatically debit player chips to pay an operator invoice.
+
+Gamingo issues the invoice to operator_id with issue/due dates, payment status
+and payment reference. Verify the signed invoice and digests before booking.
+The public contract does not specify dang's remittance instructions, actual rates,
+or entitlement to run clubs as brands; those must come from dang's commercial
+schedule or issued invoice. No settlement payment is initiated by this tool.
+
+The organizer is the economic counterparty for their club, not a shared Gamingo
+player identity. Keep one stable, club-scoped pseudonymous player ID per person
+for round history, exclusions and limits. Never pool users under the owner's
+player ID. For player settlement, use the existing poker cashier's session-credit
+flow: agree the terms before play, return unused chips and invoice only the net
+used amount under those terms. Prepaid credits are not billed a second time.
+Handle cash-out separately under existing club buyback terms. The statement's
+organizer_positions gives the owner their combined GGR and reported supplier
+share per currency, separately from what individual players owe.
+
+### Organiser month-end view
+
+Cashier → Club credits → select your own club → Club settlement. The authenticated
+organiser sees their outstanding closed session-credit debts (USD), separately
+from supplier minor-unit statements in each currency. A funding offer is not
+a player debt. Receivables reflect the current poker ledger; invoice balances
+are snapshots at month end. The view cannot approve launches or transfer money.
+
+Finance can mount a read-only JSON file and set DANGG_SETTLEMENT_PACKET to its
+absolute path. This is a trusted finance publication interface, not an upload
+for organisers. Use atomic replacement, archive each published file and its
+signed source documents, restrict writes to finance, and do not store keys or
+player data in the file. With no packet the cashier still shows receivables.
+A malformed packet withholds all supplier results; missing figures are never
+presented as zero. The program does not verify document signatures itself.
+Finance must verify the supplier signature, digests, currency, invoice status,
+contract, debtor and allocation evidence before marking a period reviewed.
+
+Format: {"periods":[{"report":GgrReport,"assignment":BrandAssignments,"close":MonthClose}]}.
+Omit close for a preview. A reviewed close contains reviewRef, organiserAgreement
+(the executed 10% fee agreement), openingLosses (minor units keyed by "clubID:currency"
+for the initial period), and invoices. Each invoice contains operator_id ("dang"),
+kind (invoice or credit_note), unique number, verificationRef, currency, total and
+allocations. For each allocation supply organizerId, debtor ("platform" or
+"organiser"), cost and outstanding (signed minor units, after recorded payments).
+Use only reconciled club costs chargeable under the contract. Supply an explicit
+zero allocation for a reviewed zero-cost position. Do not silently allocate a
+disputed amount. Negative credit-note amounts reduce cost. creatorEligible and
+creatorBps default to zero; a nonzero rate requires creatorAgreement. Credit-note
+reversals use creatorReversal, originalInvoice and creatorAgreement.
+All allocation costs must sum exactly to the document total. Record later
+adjustments in a subsequent close, never by editing an agreed statement.
+The cumulative packet must include consecutive months per club/currency for
+carryforward (include a zero activity row and reviewed allocation when applicable).
+See app/server/club-settlement.test.js for runnable examples.
+
 ## Optional free supplier preview
 
 Each launch checks the assigned sandbox games and maintenance flags, signs a
