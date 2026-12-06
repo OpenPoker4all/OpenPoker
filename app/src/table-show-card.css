@@ -10,16 +10,22 @@
 .table-screen .card-slot.will-show .pcard { box-shadow: 0 0 0 2px #e8b84a, 0 0 12px rgba(255, 196, 70, .55); }
 @keyframes showMarkIn { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: scale(1); } }
 
-/* Move the actual selected card onto the felt; retain its place until the next hand. */
+/* Move the actual selected card onto the felt in front of its player; retain its place until the next hand.
+   --show-x/--show-y/--show-scale are set from the measured table (game/placeShownCards.ts): the scale is under 1
+   only when the felt is too crowded for full-size cards. */
 .table-screen .card-slot.fade-up {
   z-index: 5;
   translate: var(--show-x) var(--show-y);
+  scale: var(--show-scale, 1);
+  /* Phone seats tilt their cards around a pivot below the card (table-phone-*.css): a card on the felt turns
+     and shrinks around its own centre, which is what the placement measures. */
+  transform-origin: 50% 50% !important;
   animation: showCardFadeUp .65s cubic-bezier(.22,.72,.24,1) both;
 }
 @keyframes showCardFadeUp {
   0% { translate: 0 0; scale: 1; }
   45% { scale: 1.08; filter: drop-shadow(0 8px 5px #0006); }
-  100% { translate: var(--show-x) var(--show-y); scale: 1; filter: drop-shadow(0 2px 2px #0005); }
+  100% { translate: var(--show-x) var(--show-y); scale: var(--show-scale, 1); filter: drop-shadow(0 2px 2px #0005); }
 }
 .anim-off .table-screen .card-slot.fade-up,
 .table-screen.anim-off .card-slot.fade-up { animation: none; }

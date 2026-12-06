@@ -1159,17 +1159,18 @@ export function TablePage({ tableId }: { tableId: string }) {
   const layout = seatLayout(state?.seats || 6, stage.mode);
   layoutRef.current = layout;
   stageModeRef.current = stage.mode;
-  // Shown cards drop in the middle of the felt: measure them after layout, whatever the seat count or screen.
+  // Shown cards rest on the felt in front of their player and cover nothing: measure the table after layout,
+  // whatever the seat count or screen, and again when the board or pot (also measured) change.
   useLayoutEffect(() => {
     const el = stageRef.current;
     if (!el) return;
-    const place = () => placeShownCards(el, seatPosOf);
+    const place = () => placeShownCards(el);
     place();
     // Seats ease their scale over 200 ms when the screen changes shape: place again once they settle.
     const settled = (e: TransitionEvent) => { if (e.propertyName === 'transform' && (e.target as Element).closest('.seat')) place(); };
     el.addEventListener('transitionend', settled);
     return () => el.removeEventListener('transitionend', settled);
-  }, [shownFx, state?.handNo, state?.players, stage]);
+  }, [shownFx, state?.handNo, state?.players, state?.board, state?.boards, state?.pot, stage]);
   /** Px from a seat toward the felt centre for its bet, dealer disc and blind marker. On a phone
    *  your bet and dealer disc go further out, past the cards held over your portrait in the corner,
    *  and your blind marker steps right of the cards. */

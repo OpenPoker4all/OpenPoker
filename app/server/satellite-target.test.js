@@ -54,7 +54,7 @@ test('a bound satellite ticket registers the winner without charging money', () 
 });
 
 test('an unavailable target leaves the awarded ticket issued and records the reason', () => {
-  const db = fixture({ status: 'completed' });
+  const db = fixture({ enabled: 0 });
   try {
     assert.deepEqual(registerSatelliteTarget(db, { userId: 1, sourceTournamentId: 'sat' }), { status: 'target_unavailable', targetTournamentId: 'major' });
     assert.equal(db.prepare('SELECT tickets FROM users WHERE id=1').get().tickets, 1);
@@ -219,6 +219,76 @@ test('a seat already won through another satellite is not refunded', () => {
   } finally { db.close(); }
 });
 
+const seat = db => db.prepare("SELECT * FROM user_tickets WHERE source_reference='satellite:ticket:sat'").get();
+
+test('a registered satellite seat is recorded as a typed ticket used once for that entry', () => {
+  const db = fixture();
+  try {
+    registerSatelliteTarget(db, { userId: 1, sourceTournamentId: 'sat' });
+    registerSatelliteTarget(db, { userId: 1, sourceTournamentId: 'sat' });
+    const entryId = db.prepare("SELECT entry_id FROM tourney_regs WHERE tournament_id='major' AND user_id=1").get().entry_id;
+    const row = seat(db);
+    assert.equal(row.kind, 'seat');
+    assert.equal(row.state, 'redeemed');
+    assert.equal(row.redeemed_entry_id, entryId);
+    assert.equal(row.original_target_tournament_id, 'major');
+    assert.equal(db.prepare('SELECT tickets FROM users WHERE id=1').get().tickets, 0, 'the count moves once');
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM transactions WHERE currency='TICKET' AND amount=-1").get().n, 1);
+  } finally { db.close(); }
+});
+
+test('a seat whose target cannot take it yet stays an issued seat ticket', () => {
+  const db = fixture({ enabled: 0 });
+  try {
+    registerSatelliteTarget(db, { userId: 1, sourceTournamentId: 'sat' });
+    assert.equal(seat(db).kind, 'seat');
+    assert.equal(seat(db).state, 'issued');
+  } finally { db.close(); }
+});
+
+for (const [label, target] of [
+  ['already running', { status: 'running' }],
+  ['finished', { status: 'completed' }],
+  ['past its start', { start_at: new Date(Date.now() - 3600000).toISOString() }],
+]) {
+  test(`a house Play Money seat whose target is ${label} becomes a value ticket worth its buy-in plus fee`, () => {
+    const db = fixture(target);
+    try {
+      assert.deepEqual(registerSatelliteTarget(db, { userId: 1, sourceTournamentId: 'sat' }), { status: 'converted', targetTournamentId: 'major' });
+      assert.deepEqual(registerSatelliteTarget(db, { userId: 1, sourceTournamentId: 'sat' }), { status: 'converted', targetTournamentId: 'major' });
+      const row = seat(db);
+      assert.equal(row.kind, 'value');
+      assert.equal(row.value, 1100);
+      assert.equal(row.state, 'issued');
+      assert.equal(db.prepare('SELECT tickets FROM users WHERE id=1').get().tickets, 1, 'the player keeps the ticket');
+      assert.equal(db.prepare('SELECT COUNT(*) n FROM tourney_regs').get().n, 0);
+      assert.equal(db.prepare('SELECT status FROM satellite_target_receipts').get().status, 'converted');
+    } finally { db.close(); }
+  });
+}
+
+test('a seat for a USD target never converts', () => {
+  const db = fixture({ status: 'running' });
+  try {
+    db.prepare("UPDATE tournaments SET play_money=0 WHERE id='major'").run();
+    assert.equal(registerSatelliteTarget(db, { userId: 1, sourceTournamentId: 'sat' }).status, 'target_unavailable');
+    assert.equal(seat(db).kind, 'seat');
+  } finally { db.close(); }
+});
+
+test('every winner of one satellite gets a seat in the target', () => {
+  const db = fixture();
+  try {
+    db.prepare('INSERT INTO users VALUES(2,1)').run();
+    db.prepare(`INSERT INTO transactions(user_id,kind,currency,amount,balance_after,memo,session_id,reference,tournament_id)
+      VALUES(2,'satellite_win','TICKET',1,1,'Satellite ticket','source-entry-2','satellite:ticket:sat','sat')`).run();
+    assert.equal(registerSatelliteTarget(db, { userId: 1, sourceTournamentId: 'sat' }).status, 'registered');
+    assert.equal(registerSatelliteTarget(db, { userId: 2, sourceTournamentId: 'sat' }).status, 'registered');
+    const rows = db.prepare("SELECT user_id,state FROM user_tickets WHERE source_reference='satellite:ticket:sat' ORDER BY user_id").all();
+    assert.deepEqual(rows.map(r => [r.user_id, r.state]), [[1, 'redeemed'], [2, 'redeemed']]);
+  } finally { db.close(); }
+});
+
 test('a seat that could not be registered is retried once the target has room', () => {
   const db = fixture({ entrants: 9 });
   try {
@@ -316,11 +386,11 @@ test('a seat whose target was deleted is paid its value', () => {
   } finally { db.close(); }
 });
 
-test('a house satellite seat is never cashed out: its recurring target places it in the next run', () => {
+test('a house satellite seat is never cashed out: it becomes a value ticket for the next run', () => {
   const db = strandedFixture({ status: 'running' });
   try {
     db.prepare('UPDATE tournaments SET owner_id=NULL').run();
-    assert.equal(registerSatelliteTarget(db, { userId: 1, sourceTournamentId: 'sat' }).status, 'target_unavailable');
+    assert.equal(registerSatelliteTarget(db, { userId: 1, sourceTournamentId: 'sat' }).status, 'converted');
     const { paid, pay } = wallet();
     assert.equal(cashOutStrandedSatelliteSeats(db, pay).length, 0);
     assert.equal(paid.size, 0);
@@ -382,5 +452,67 @@ test('a seat won through a satellite counts as having entered, so a re-entry nee
     assert.equal(admittedBySatellite(db, 'major', 1), true);
     assert.equal(admittedBySatellite(db, 'other', 1), false);
     assert.equal(admittedBySatellite(db, 'major', 2), false);
+  } finally { db.close(); }
+});
+
+const seatState = db => db.prepare("SELECT state FROM user_tickets WHERE source_reference='satellite:ticket:sat'").get()?.state;
+
+test("an organizer's seat for a started target is not converted: it is paid its value and the seat ticket settled", () => {
+  const db = strandedFixture({ status: 'running' });
+  try {
+    assert.equal(registerSatelliteTarget(db, { userId: 1, sourceTournamentId: 'sat' }).status, 'target_unavailable');
+    assert.equal(seatState(db), 'issued');
+    const { pay } = wallet();
+    assert.equal(cashOutStrandedSatelliteSeats(db, pay).length, 1);
+    assert.equal(seatState(db), 'paid_out', 'the paid-out seat can no longer be used');
+  } finally { db.close(); }
+});
+
+test('a house seat for a full future target waits for the retry instead of converting', () => {
+  const db = fixture({ entrants: 9 });
+  try {
+    assert.equal(registerSatelliteTarget(db, { userId: 1, sourceTournamentId: 'sat' }).status, 'target_unavailable');
+    assert.equal(db.prepare("SELECT kind FROM user_tickets WHERE source_reference='satellite:ticket:sat'").get().kind, 'seat');
+  } finally { db.close(); }
+});
+
+test('a cancelled target settles the refunded seat ticket, so it is never also given back', () => {
+  const db = fixture();
+  try {
+    registerSatelliteTarget(db, { userId: 1, sourceTournamentId: 'sat' });
+    const { pay } = wallet();
+    assert.equal(refundSatelliteSeats(db, 'major', pay), 1);
+    assert.equal(seatState(db), 'paid_out');
+  } finally { db.close(); }
+});
+
+test('a stranded seat already used for an entry is not paid out again', () => {
+  const db = strandedFixture({ status: 'running' });
+  try {
+    registerSatelliteTarget(db, { userId: 1, sourceTournamentId: 'sat' });
+    db.prepare("UPDATE user_tickets SET state='redeemed', redeemed_entry_id='e1'").run();
+    db.prepare('UPDATE users SET tickets=2').run(); // another ticket the player holds
+    const { paid, pay } = wallet();
+    assert.equal(cashOutStrandedSatelliteSeats(db, pay).length, 0);
+    assert.equal(paid.size, 0);
+  } finally { db.close(); }
+});
+
+test('a seat ticket the player already redeemed by hand is never retried into a second entry', () => {
+  const db = fixture({ entrants: 9 });
+  try {
+    db.prepare('UPDATE users SET tickets=2 WHERE id=1').run(); // the award plus one unrelated ticket
+    assert.equal(registerSatelliteTarget(db, { userId: 1, sourceTournamentId: 'sat' }).status, 'target_unavailable', 'the target is full');
+    // The player uses the awarded seat ticket through normal registration of the target's earlier run.
+    db.prepare(`UPDATE user_tickets SET state='redeemed',redeemed_entry_id='manual-entry' WHERE source_reference='satellite:ticket:sat'`).run();
+    db.prepare('UPDATE users SET tickets=tickets-1 WHERE id=1').run();
+    // The target recurs with room again.
+    db.prepare("UPDATE tournaments SET entrants=2 WHERE id='major'").run();
+    retryStuckSatelliteSeats(db);
+    assert.equal(db.prepare("SELECT count(*) n FROM tourney_regs WHERE tournament_id='major' AND user_id=1").get().n, 0, 'no second registration');
+    assert.equal(db.prepare('SELECT tickets FROM users WHERE id=1').get().tickets, 1, 'the unrelated ticket is not consumed');
+    const receipt = db.prepare('SELECT status,entry_id FROM satellite_target_receipts').get();
+    assert.deepEqual({ ...receipt }, { status: 'registered', entry_id: 'manual-entry' }, 'the receipt records the hand redemption and is final');
+    assert.deepEqual(retryStuckSatelliteSeats(db), [], 'nothing left to retry');
   } finally { db.close(); }
 });

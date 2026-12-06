@@ -1,0 +1,29 @@
+.ccp { display: grid; gap: 14px; color: #edf3f0; }
+.ccp-kicker { color: #d7bb7c; font-size: 11px; letter-spacing: .12em; font-weight: 700; margin: 0; }
+.ccp h3 { font-size: 21px; margin: 0; line-height: 1.3; }
+.ccp-rate { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; padding: 16px 18px; border: 1px solid #5b5236; border-radius: 12px; background: linear-gradient(120deg, #241f12, #15221c); }
+.ccp-rate b { font-size: clamp(28px, 6vw, 36px); line-height: 1; color: #f2d48f; font-variant-numeric: tabular-nums; }
+.ccp-rate span { color: #c9d7ce; }
+.ccp-rate.is-unset b { font-size: 20px; color: #f1f5ed; }
+.ccp-form { display: grid; grid-template-columns: minmax(0, 260px) max-content; justify-content: start; align-items: end; gap: 12px; }
+.ccp-form label { display: grid; gap: 6px; color: #c9d7ce; font-size: 13px; font-weight: 600; }
+.ccp-field { display: flex; align-items: center; min-height: 48px; border: 1px solid #667d6d; border-radius: 9px; background: #0b1510; padding: 0 12px; }
+.ccp-field:focus-within { border-color: #d7bb7c; outline: 3px solid #b6d9ff; outline-offset: 2px; }
+.ccp-field i { font-style: normal; color: #d7bb7c; font-weight: 700; }
+.ccp-field em { font-style: normal; color: #9fb3a7; font-size: 12px; font-weight: 700; letter-spacing: .06em; }
+.ccp-field input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: #f3f5ee; font: inherit; font-size: 18px; padding: 10px 8px; font-variant-numeric: tabular-nums; }
+.ccp .ccp-form button { min-height: 48px; border: 0; border-radius: 9px; padding: 0 20px; font: inherit; font-weight: 700; color: #101912; background: linear-gradient(180deg, #ecd197, #c9a65f); cursor: pointer; white-space: nowrap; }
+.ccp .ccp-form button:disabled { opacity: .55; cursor: not-allowed; }
+.ccp .ccp-form button:focus-visible { outline: 3px solid #b6d9ff; outline-offset: 3px; }
+.ccp-note { margin: 0; color: #afc3b7; font-size: 13px; line-height: 1.55; }
+.ccp-msg { margin: 0; padding: 10px 12px; border-radius: 8px; font-size: 14px; }
+.ccp-msg[role="alert"] { background: #3a1717; border: 1px solid #8d3b3b; color: #ffd9d9; }
+.ccp-msg[role="status"] { background: #17301f; border: 1px solid #3f7a52; color: #d6f5df; }
+@media (max-width: 560px) {
+  .ccp-form { grid-template-columns: 1fr; }
+  .ccp-form button { width: 100%; }
+}
+.ccp-club { display: grid; gap: 6px; max-width: 360px; color: #c9d7ce; font-size: 13px; font-weight: 600; }
+.ccp-club select { min-height: 44px; border: 1px solid #667d6d; border-radius: 9px; background: #0b1510; color: #f3f5ee; font: inherit; font-size: 16px; padding: 0 12px; }
+.ccp-club select:focus-visible { outline: 3px solid #b6d9ff; outline-offset: 2px; }
+.ccp-note strong { color: #f1f5ed; }

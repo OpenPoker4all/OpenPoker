@@ -96,7 +96,7 @@ export function createOrganizerFunding({ db, chips, now = Date.now }) {
     if (!db.prepare("SELECT 1 FROM organizer_club_members WHERE organizer_id=? AND user_id=? AND status='approved'").get(row.organizer_id, row.user_id)) fail('Approved club membership required.', 403, 'member_required');
   };
 
-  function create({ userId: actorId, organizerId, amount, key }) {
+  function create({ userId: actorId, organizerId, amount, key, expectedCents }) {
     actorId = userId(actorId); organizerId = activeOrganizer(organizerId); amount = integer(amount, 'amount'); key = text(key, 'key');
     if (!activeUser(actorId)) fail('Active member required.', 403, 'member_inactive');
     if (actorId === organizerId) fail('Club owners cannot request funding from themselves.', 409, 'owner_member');
@@ -107,8 +107,12 @@ export function createOrganizerFunding({ db, chips, now = Date.now }) {
     }
     if (!db.prepare("SELECT 1 FROM organizer_club_members WHERE organizer_id=? AND user_id=? AND status='approved'").get(organizerId, actorId)) fail('Approved club membership required.', 403, 'member_required');
     if (db.prepare("SELECT 1 FROM organizer_funding_requests WHERE organizer_id=? AND user_id=? AND state IN ('requested','offered')").get(organizerId, actorId)) fail('An outstanding funding request already exists.', 409, 'outstanding_request');
+    // Freeze the club's published rate: a stale cashier quote is refused, never repriced.
+    const cents = price(organizerId);
+    if (cents !== (expectedCents ?? null)) fail('The club price changed. Check the new total, then send the request again.', 409, 'price_changed');
+    const total = cents === null ? null : integer(cents * amount, 'checkout total in cents', MAX_FEE_CENTS);
     const id = randomUUID(), reference = `funding:${randomUUID()}`, ts = stamp();
-    db.prepare("INSERT INTO organizer_funding_requests(id,reference,organizer_id,user_id,amount,idempotency_key,state,created_at,updated_at) VALUES(?,?,?,?,?,?,'requested',?,?)").run(id, reference, organizerId, actorId, amount, key, ts, ts);
+    db.prepare("INSERT INTO organizer_funding_requests(id,reference,organizer_id,user_id,amount,idempotency_key,state,fee_cents,created_at,updated_at) VALUES(?,?,?,?,?,?,'requested',?,?,?)").run(id, reference, organizerId, actorId, amount, key, total, ts, ts);
     return result(rowById(id));
   }
 
@@ -140,6 +144,7 @@ export function createOrganizerFunding({ db, chips, now = Date.now }) {
 
   const offer = ({ userId: actorId, id, feeCents, startCheckout = false }) => transaction(db, () => {
     const row = requireRow(id); requireOrganizer(row, actorId); feeCents = integer(feeCents, 'feeCents', MAX_FEE_CENTS);
+    if (row.fee_cents != null && row.fee_cents !== feeCents) fail('The quoted price cannot change.', 409, 'terms_conflict');
     chips.assertSessionCreditUnlocked(row.organizer_id,row.user_id);
     if (row.state === 'offered') {
       if (row.fee_cents !== feeCents) fail('Funding terms cannot be changed.', 409, 'terms_conflict');

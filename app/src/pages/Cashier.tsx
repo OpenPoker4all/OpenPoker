@@ -7,10 +7,13 @@ import { loadDiamondAccount, type DiamondAccount } from '../components/Diamonds'
 import { NervixPayConnection } from '../components/NervixPayConnection';
 import { organizerChipsApi, type ChipBalance } from '../lib/organizer-chips-api';
 import { appLocale } from '../lib/appLocale';
+import { ClubCashier } from '../components/ClubCashier';
 
 const PRESETS = [1000, 5000, 10000, 50000];
 type Limits = { max: number; dailyMax: number; today: number };
-type Tab = 'play' | 'nervixpay' | 'history';
+const TABS = [['play', 'Add Play Money'], ['clubs', 'Club credits'], ['nervixpay', 'NervixPay'], ['history', 'History']] as const;
+type Tab = (typeof TABS)[number][0];
+const initialTab = (): Tab => location.hash.includes('tab=clubs') ? 'clubs' : 'play';
 const playMoney = (value: number) => `${(Math.max(0, value || 0) / 100).toLocaleString(appLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Play Money`;
 const ledgerCurrency = (currency?: string) => currency === 'USD' || currency === 'PLAY' ? 'Play Money' : currency || 'units';
 const ledgerMemo = (entry: any) => entry.kind === 'withdraw' ? 'Legacy simulated withdrawal — no money sent' : entry.kind === 'deposit' ? 'Free Play Money top-up' : entry.memo || String(entry.kind).replace(/_/g, ' ');
@@ -20,7 +23,7 @@ const ledgerAmount = (value: number, currency?: string) => `${Math.abs(ledgerVal
 export function Cashier() {
   const { user, refreshUser, toast, navigate } = useApp();
   const [data, setData] = useState<any>(null);
-  const [tab, setTab] = useState<Tab>('play');
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [amount, setAmount] = useState(5000);
   const [busy, setBusy] = useState(false);
   const [cashierError, setCashierError] = useState('');
@@ -75,15 +78,16 @@ export function Cashier() {
     <nav className="cashier-tabs" role="tablist" aria-label="Player Cashier" onKeyDown={(e) => {
       if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' && e.key !== 'Home' && e.key !== 'End') return;
       e.preventDefault();
-      const keys = ['play', 'nervixpay', 'history'] as const;
+      const keys = TABS.map(([key]) => key);
       const focusedKey = (e.target as HTMLElement | null)?.id?.replace(/^cashier-tab-/, '') as (typeof keys)[number] | undefined;
       const currentIdx = focusedKey && keys.includes(focusedKey) ? keys.indexOf(focusedKey) : keys.indexOf(tab);
       const next = e.key === 'Home' ? keys[0] : e.key === 'End' ? keys[keys.length - 1] : keys[(currentIdx + (e.key === 'ArrowRight' ? 1 : keys.length - 1)) % keys.length];
       setTab(next);
       document.getElementById(`cashier-tab-${next}`)?.focus();
-    }}>{([['play', 'Add Play Money'], ['nervixpay', 'NervixPay'], ['history', 'History']] as const).map(([key, label]) => <button key={key} id={`cashier-tab-${key}`} type="button" role="tab" tabIndex={tab === key ? 0 : -1} aria-selected={tab === key} aria-controls="cashier-panel" className={tab === key ? 'on' : ''} onClick={() => setTab(key)}>{label}</button>)}</nav>
+    }}>{TABS.map(([key, label]) => <button key={key} id={`cashier-tab-${key}`} type="button" role="tab" tabIndex={tab === key ? 0 : -1} aria-selected={tab === key} aria-controls="cashier-panel" className={tab === key ? 'on' : ''} onClick={() => setTab(key)}>{label}</button>)}</nav>
     <div className="cashier-body" role="tabpanel" id="cashier-panel" aria-labelledby={`cashier-tab-${tab}`}><section className="cashier-ledgers" aria-label="Your separate balances"><article><span>Play Money</span><strong>{playMoney(user?.balance ?? 0)}</strong><small>Free · public fun games</small></article><article><span>Organizer Cash Chips</span>{cashChipsError ? <strong className="cashier-ledger-error">Could not load</strong> : cashChips === null ? <strong>Loading…</strong> : cashChips.length ? <ul>{cashChips.map(row => <li key={row.organizer_id}><span>Organizer #{row.organizer_id}</span><b>{row.balance.toLocaleString(appLocale())} Cash Chips</b></li>)}</ul> : <strong>No organizer balances</strong>}<small>Separate balance in each organizer economy</small></article><article><span>Diamonds</span><strong>{user?.is_guest ? "Sign in to view" : diamondError ? "Could not load" : diamonds ? `${diamonds.balances.reduce((sum, row) => sum + row.balance, 0).toLocaleString(appLocale())} Diamonds` : "Loading…"}</strong>{diamonds?.balances.map(row => <small key={row.organizerId}>{row.organizerName}: {row.balance.toLocaleString(appLocale())}</small>)}<small>Total held across issuers; not a shared spendable balance. Tournaments and redemption are not yet available</small><a href="#/marketplace">View Diamond requests</a></article></section>
       {tab === 'play' && <section className="cashier-card" aria-labelledby="play-money-title"><header><div><p className="cashier-kicker">FREE PRACTICE BALANCE</p><h1 id="play-money-title">Add Play Money</h1></div><span className="cashier-free">Free</span></header><p className="cashier-lead">Choose Play Money for public fun tables. No card, bank account, crypto wallet, or real-money payment is used.</p>{cashierError && <p className="cashier-error" role="alert">Limits could not be loaded. <button type="button" onClick={() => void load()}>Retry</button></p>}<div className="cashier-amounts" aria-label="Play Money amounts">{PRESETS.map((value) => <button key={value} type="button" className={amount === value ? 'on' : ''} onClick={() => setAmount(value)}>{playMoney(value)}</button>)}</div><label className="cashier-field"><span>Custom Play Money</span><input aria-label="Custom Play Money" aria-describedby="cashier-limit" type="number" inputMode="decimal" min={0.01} max={limits ? Math.min(limits.max, remaining) / 100 : undefined} step={0.01} value={amount / 100} onChange={(event) => setAmount(Math.round(Number(event.target.value) * 100))} /></label>{limits && <p id="cashier-limit" className="cashier-limit">Up to {playMoney(limits.max)} per top-up · {playMoney(remaining)} left today</p>}{limits && remaining > 0 && !valid && <p className="cashier-error" role="alert">Choose an amount from 0.01 to {playMoney(Math.min(limits.max, remaining))}.</p>}{limits && remaining === 0 && <p className="cashier-error" role="status">Today’s free Play Money limit has been reached.</p>}<button type="button" className="cashier-next" disabled={busy || !valid} onClick={() => void addPlayMoney()}>{busy ? 'Adding Play Money…' : `Add ${playMoney(amount)}`}</button><aside className="cashier-separation"><strong>Balances stay separate</strong><p>This does not add organizer Cash Chips or account service credits. Play Money cannot be withdrawn, sold, or exchanged for cash.</p></aside></section>}
+      {tab === 'clubs' && user && <ClubCashier key={user.id} userId={user.id} />}
       {tab === 'nervixpay' && <div id="cashier-nervixpay"><NervixPayConnection /></div>}
       {tab === 'history' && <section className="cashier-card" aria-labelledby="history-title"><header><h1 id="history-title">Account history</h1><button type="button" className="cashier-export" onClick={exportCsv}>Export CSV</button></header><div className="cashier-history">{transactions.map((transaction: any) => <div key={transaction.id} className="cashier-hist-row"><span className="cashier-hist-date">{String(transaction.created_at).slice(0, 16).replace('T', ' ')}</span><span className="cashier-hist-desc">{ledgerMemo(transaction)}</span><span className={'cashier-hist-amt ' + (transaction.amount >= 0 ? 'up' : 'down')}>{transaction.amount >= 0 ? '+' : '-'}{ledgerAmount(transaction.amount, transaction.currency)}</span></div>)}{!transactions.length && <p className="cashier-empty">No account activity yet.</p>}</div></section>}
     </div>

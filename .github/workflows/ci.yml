@@ -246,8 +246,8 @@ jobs:
         timeout-minutes: 3
         run: node tools/organizer-workspace-browser-smoke.mjs
 
-      - name: Verify shown cards land in the middle of the table in Chrome
-        timeout-minutes: 4
+      - name: Verify shown cards rest in front of each player and cover nothing in Chrome
+        timeout-minutes: 8
         run: node tools/show-cards-centre-browser-smoke.mjs
       - name: Verify multi-flight Flip purchase, statistics and guest late entry in Chrome
         timeout-minutes: 3

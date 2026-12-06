@@ -112,6 +112,11 @@ export type WaitlistJoinResult =
 
 export type WaitlistQueue = { queueKey: string; position: number; size: number; tableName?: string } & WaitlistTarget;
 
+/** One typed tournament ticket: a seat in one event, or a value ticket for any Play Money event at that price. */
+export type MyTicket = {
+  id: number; kind: 'seat' | 'value'; state: 'issued' | 'redeemed' | 'expired' | 'paid_out'; value: number | null;
+  expiresAt: string | null; targetName: string | null; sourceReference: string;
+};
 export type WaitlistOffer = { tableId: string; tableName: string; seat: number; deadline: number; holdMs: number };
 
 export type MyWaitlists = { queues: WaitlistQueue[]; offers: WaitlistOffer[] };
@@ -299,6 +304,7 @@ export const api = {
   joinPropBet: (id: number) => request<{ bet: PropBet; balance: number }>(`/api/propbets/${id}/join`, { method: 'POST', body: '{}' }),
   logout: () => request('/api/auth/logout', { method: 'POST' }),
   me: () => request<{ user: User; settings: any }>('/api/me'),
+  myTickets: () => request<{ tickets: MyTicket[] }>('/api/me/tickets'),
   saveSettings: (settings: any) => request('/api/me/settings', { method: 'POST', body: JSON.stringify(settings) }),
   setNick: (nick: string) => request<{ nick: string }>('/api/me/nick', { method: 'POST', body: JSON.stringify({ nick }) }),
   setAvatar: (avatar: string) => request('/api/me/avatar', { method: 'POST', body: JSON.stringify({ avatar }) }),
