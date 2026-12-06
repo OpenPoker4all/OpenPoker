@@ -5,8 +5,8 @@ import { organizerChipsApi, cashChips } from '../lib/organizer-chips-api';
 import { organizerBillingApi, type OrganizerBillingAccount, type OrganizerBillingConfig } from '../lib/organizer-billing-api';
 import { appLocale } from '../lib/appLocale';
 
-const usd = (cents: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(cents / 100);
-const when = (value: string | null | undefined) => value ? new Date(value).toLocaleString('en-US') : '—';
+const usd = (cents: number) => new Intl.NumberFormat(appLocale(), { style: 'currency', currency: 'USD' }).format(cents / 100);
+const when = (value: string | null | undefined) => value ? new Date(value).toLocaleString(appLocale()) : '—';
 const errorText = (error: unknown) => error instanceof Error ? error.message : 'The request failed.';
 
 export function OrganizerBilling({ userId, role, view = 'all' }: { userId?: number; role?: 'organizer' | 'contributor'; view?: 'all' | 'membership' | 'funding' | 'resources' }) {

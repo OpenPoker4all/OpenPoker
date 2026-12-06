@@ -34,6 +34,20 @@ test('no number or date formatting in app/src falls back to the device locale', 
   assert.deepEqual(offenders, [], `pass appLocale() as the locale:\n${offenders.join('\n')}`);
 });
 
+// On 2026-12-06 a Romanian player still saw "104,834 Online", a "1,990,334.10" jackpot and
+// "10,000" stacks: 46 calls pinned 'en-US' instead of following the chosen language.
+const PINNED_CALL = /(\.toLocale(?:String|DateString|TimeString)|\bIntl\.[A-Za-z]+Format)\(\s*'en-US'/g;
+
+test('no number or date formatting in app/src is pinned to en-US', () => {
+  const offenders = sourceFiles(SRC).flatMap((file) => {
+    const rel = relative(SRC, file);
+    if (rel === HELPER) return [];
+    return readFileSync(file, 'utf8').split('\n').flatMap((line, i) =>
+      (line.match(PINNED_CALL) || []).map((call) => `${rel}:${i + 1} ${call}`));
+  });
+  assert.deepEqual(offenders, [], `pass appLocale() as the locale:\n${offenders.join('\n')}`);
+});
+
 test('English maps to en-US and every app language has a locale', () => {
   const i18n = readFileSync(join(SRC, 'lib', 'i18n.tsx'), 'utf8');
   const codes = [...i18n.matchAll(/\{ code: '([^']+)', label:/g)].map((m) => m[1]);

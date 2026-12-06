@@ -1,5 +1,6 @@
 import type { TvTable } from './tvTable';
 import type { LeaderMetric, LeaderboardResponse } from './leaderboard';
+import { appLocale } from './appLocale.ts';
 export type User = {
   id: number;
   login: string;
@@ -382,6 +383,7 @@ export const api = {
     saveTable: (body: any) => request('/api/admin/tables', { method: 'POST', body: JSON.stringify(body) }),
     tournaments: () => request<{ tournaments: any[] }>('/api/admin/tournaments'),
     saveTournament: (body: any) => request('/api/admin/tournaments', { method: 'POST', body: JSON.stringify(body) }),
+    stuckFlows: () => request<AdminStuckFlows>('/api/admin/stuck-flows'),
     cancelTournament: (id: string) => request<{ ok: boolean; refunds?: unknown[] }>(`/api/admin/tournaments/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
     bindSatelliteTarget: (id: string, target_tournament_id: string | null) => request(`/api/admin/tournaments/${encodeURIComponent(id)}/satellite-target`, { method: 'POST', body: JSON.stringify({ target_tournament_id }) }),
     banners: () => request<{ banners: any[] }>('/api/admin/banners'),
@@ -473,17 +475,26 @@ export const api = {
   },
 };
 
+/** Cash Chip and Spin states that hold chips and that nothing resolves while the server runs. */
+export type AdminStuckFlows = {
+  checkedAt: string;
+  stuckAfterHours: number;
+  total: number;
+  groups: Record<string, Record<string, unknown>[]>;
+  errors: Record<string, string>;
+};
+
 export function money(cents: number | null | undefined, compact = false) {
   const v = (cents || 0) / 100;
   if (compact) {
     if (Math.abs(v) >= 1000) return '$' + (v / 1000).toFixed(v >= 100000 ? 0 : 1).replace(/\.0$/, '') + 'K';
-    return '$' + Math.round(v).toLocaleString('en-US');
+    return '$' + Math.round(v).toLocaleString(appLocale());
   }
-  return '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return '$' + v.toLocaleString(appLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 export function chips(cents: number) {
-  return (cents / 100).toLocaleString('en-US', { maximumFractionDigits: 0 });
+  return (cents / 100).toLocaleString(appLocale(), { maximumFractionDigits: 0 });
 }
 
 export const GAME_LABEL: Record<string, string> = {

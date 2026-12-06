@@ -18,6 +18,7 @@ import { ContributorDirectory, marketplaceProductLabel, type PublicContributor }
 import { EcosystemShowcase } from '../components/EcosystemShowcase';
 import { ProfileWorkspaceTabs } from '../components/ProfileWorkspaceTabs';
 import { Avatar } from '../components/Avatar';
+import { appLocale } from '../lib/appLocale';
 
 type IconName = 'arrow' | 'code' | 'server' | 'layers' | 'check' | 'search' | 'close' | 'spark' | 'clock' | 'shield' | 'external' | 'grid';
 
@@ -54,7 +55,7 @@ function errorMessage(error: unknown): string {
 function displayDate(value: string): string {
   const normalized = value.includes('T') ? value : `${value.replace(' ', 'T')}Z`;
   const date = new Date(normalized);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString(appLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 function searchText(value: string): string {

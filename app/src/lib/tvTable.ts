@@ -1,3 +1,4 @@
+import { appLocale } from './appLocale.ts';
 // OpenPlayers.TV tiles on the home page: the shape /api/tv sends (server/tv.js) and the small
 // layout and label helpers the live mini-table uses.
 
@@ -45,11 +46,11 @@ export function tvAmount(kind: TvTable['kind'], raw: number): string {
     const d = v / 100;
     if (d >= 10_000) return `$${(d / 1000).toFixed(1).replace(/\.0$/, '')}K`;
     // Small amounts keep cents, like the lobby ($0.50/$1.00); larger ones drop them.
-    return '$' + d.toLocaleString('en-US', d < 100 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 });
+    return '$' + d.toLocaleString(appLocale(), d < 100 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 });
   }
   if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
   if (v >= 10_000) return `${(v / 1000).toFixed(1).replace(/\.0$/, '')}K`;
-  return v.toLocaleString('en-US');
+  return v.toLocaleString(appLocale());
 }
 
 const STREET_LABEL: Record<string, string> = {

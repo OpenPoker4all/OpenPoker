@@ -15,7 +15,7 @@ test('the admin client can cancel a tournament through the refunding route', () 
 
 test('an unfinished Play Money tournament has a confirmed Cancel & refund button', () => {
   assert.match(admin, /canCancelTournament\(t\) && <button[^>]*onClick=\{\(\) => cancelTournament\(t\)\}>Cancel &amp; refund<\/button>/);
-  assert.match(admin, /const canCancelTournament = \(t: any\) => !t\.chip_economy && t\.status !== 'completed' && t\.status !== 'cancelled';/);
+  assert.match(admin, /const canCancelTournament = \(t: any\) => t\.chip_economy \? t\.status === 'registering' : t\.status !== 'completed' && t\.status !== 'cancelled';/);
   assert.match(admin, /window\.confirm\(`Cancel "\$\{t\.name\}" and refund every entry\?/);
   assert.match(admin, /await api\.admin\.cancelTournament\(t\.id\)/);
 });
@@ -24,4 +24,14 @@ test('a user can be banned and unbanned from the users list, with a confirm befo
   assert.match(admin, /onClick=\{\(\) => toggleBan\(u\)\}>\{u\.banned \? 'Unban' : 'Ban'\}<\/button>/);
   assert.match(admin, /api\.admin\.userAction\(u\.id, \{ action: u\.banned \? 'unban' : 'ban' \}\)/);
   assert.match(admin, /if \(!u\.banned && !window\.confirm\(`Ban \$\{u\.nick\} \(\$\{u\.login\}\)\?/);
+});
+
+// Delete was reachable only through the API. The server soft-deletes (cash out, sign out,
+// anonymise, keep banned) and refuses admins; the panel offers it for non-admins other than
+// yourself and asks for the login typed back.
+test('a non-admin user can be deleted from the users list after typing the login', () => {
+  assert.match(admin, /\{canDeleteUser\(u\) && <button[^>]*onClick=\{\(\) => deleteUser\(u\)\}>Delete<\/button>\}/);
+  assert.match(admin, /const canDeleteUser = \(u: User\) => u\.id !== user\?\.id && !u\.is_admin && !String\(u\.login\)\.startsWith\('deleted:'\);/);
+  assert.match(admin, /if \(typed\.trim\(\) !== u\.login\) \{/);
+  assert.match(admin, /api\.admin\.userAction\(u\.id, \{ action: 'delete' \}\)/);
 });

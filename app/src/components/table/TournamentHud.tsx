@@ -31,7 +31,7 @@ type T = {
 /** Tournament HUD on the felt: level, blinds/BB ante, synchronized break, hand-for-hand bubble, Mystery envelopes, FFT & prize pool. */
 export function TournamentHud({ tournament, sb, bb, ante, walletKind }: { tournament: T; sb: number; bb: number; ante: number; walletKind?: string }) {
   const blinds = tournament.clockBlinds ?? { sb, bb, ante };
-  const amount = (value: number) => walletKind === 'play_money' ? value.toLocaleString('en-US') + ' chips' : playMoney(value);
+  const amount = (value: number) => walletKind === 'play_money' ? value.toLocaleString(appLocale()) + ' chips' : playMoney(value);
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
