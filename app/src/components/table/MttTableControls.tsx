@@ -34,7 +34,7 @@ export function MttTableControls({ tournament, me, seats, userId, walletKind, se
 
   const id = tournament.id as string;
   // Deal amounts (prize pool shares) follow the table's wallet kind.
-  const fmt = (n: number) => walletKind === 'play_money' ? `${n.toLocaleString('en-US')} chips` : `$${(n / 100).toFixed(2)}`;
+  const fmt = (n: number) => walletKind === 'play_money' ? `${n.toLocaleString(appLocale())} chips` : `$${(n / 100).toFixed(2)}`;
   // These buttons use the GG tournament routes; older formats reload through the table socket.
   const ggReloads = tournament.reloadVia === 'tournament';
   const rebuyPrice = formatReloadPrice(Number(tournament.rebuyCost) || 0, tournament.reloadCurrency, playMoney);

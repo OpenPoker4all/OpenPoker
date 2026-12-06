@@ -1,3 +1,4 @@
+import { appLocale } from './appLocale.ts';
 // Cross-room leaderboard metrics: labels and value formatting. Pure, so Node can test it.
 
 export type LeaderMetric = 'trophies' | 'vip' | 'elo' | 'xp';
@@ -45,7 +46,7 @@ export function metricInfo(metric: string): MetricInfo {
 /** Whole number with thousands separators; non-finite values read as 0. */
 export function formatMetricValue(value: number | null | undefined): string {
   const n = Number(value);
-  return (Number.isFinite(n) ? Math.trunc(n) : 0).toLocaleString('en-US');
+  return (Number.isFinite(n) ? Math.trunc(n) : 0).toLocaleString(appLocale());
 }
 
 /** The value with its unit, as the top-3 cards show it: `12,500 pts`, `1,240 Elo`, `900 XP`. */

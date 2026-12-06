@@ -10,7 +10,7 @@ const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 
 test('Play Money stakes go through playMoney (no "$"); organizer tables read in Cash Chips', () => {
   const helper = read('src/lib/tableStakes.ts');
-  assert.match(helper, /if \(t\.chip_economy\) return `\$\{Math\.round\(t\.sb \|\| 0\)\.toLocaleString\('en-US'\)\}\/\$\{cashChips\(t\.bb\)\}`;/);
+  assert.match(helper, /if \(t\.chip_economy\) return `\$\{Math\.round\(t\.sb \|\| 0\)\.toLocaleString\(appLocale\(\)\)\}\/\$\{cashChips\(t\.bb\)\}`;/);
   assert.match(helper, /return `\$\{playMoney\(t\.sb, compact\)\}\/\$\{playMoney\(t\.bb, compact\)\}`;/);
   assert.match(read('src/lib/tournamentMoney.ts'), /return money\(cents, compact\)\.replace\('\$', ''\);/);
 });

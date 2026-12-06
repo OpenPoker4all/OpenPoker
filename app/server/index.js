@@ -38,6 +38,7 @@ const PUBLIC_PROFILE_STATS=createPublicProfileStats(db);
 import { createProductEvents, isBotOnlyHand } from './product-events.js';
 import { createHandRetention, BOT_HAND_PRUNE_EVERY_MS } from './hand-retention.js';
 import { isStaleEmptyEvent } from './stale-empty-event.js';
+import { listStuckFlows } from './admin-stuck-flows.js';
 import { PokerTable, botName } from './table.js';
 import { normalizeAvatar } from './avatar.js';
 import { BRAND_SLOTS, STARTUP_CARD_SECONDS_SETTING, isValidStartupCardSeconds, startupCardSeconds } from './startup-card.js';
@@ -330,8 +331,11 @@ function appVersionInfo() {
 
 // How long a seat is held for a player whose connection dropped before they are cashed out.
 const DISCONNECT_GRACE_MS = Number(process.env.GGPOKER_DISCONNECT_GRACE_MS || 60_000);
-// Always-on bot demo tournaments (see showcase-tournaments.js); production turns them on.
-const SHOWCASE_ENABLED = process.env.GGPOKER_SHOWCASE_TOURNAMENTS === '1';
+// Always-on bot demo tournaments (see showcase-tournaments.js). The env var is the default;
+// a SuperAdmin can switch them on or off at runtime with the showcase_tournaments setting.
+const SHOWCASE_SETTING = 'showcase_tournaments';
+const SHOWCASE_ENV_DEFAULT = process.env.GGPOKER_SHOWCASE_TOURNAMENTS === '1';
+const showcaseEnabled = () => getSetting(SHOWCASE_SETTING, SHOWCASE_ENV_DEFAULT) === true;
 const TOURNAMENT_SCHEDULER_MS = Math.max(50, Number(process.env.GGPOKER_TOURNEY_SCHEDULER_MS || 15_000));
 const STARTUP_GRACE_MS = normalizeStartupGrace(process.env.GGPOKER_TOURNEY_STARTUP_GRACE_MS);
 const STARTUP_READY_AT = startupDeadline(Date.now(), process.env.GGPOKER_TOURNEY_STARTUP_GRACE_MS);
@@ -2793,7 +2797,7 @@ function repairStuckHouseEvents(now = Date.now()) {
 /** A demo event's bot-only flight stays open while the event is still being played. */
 function keepsShowcaseFlight(table) {
   const id = table.cfg.tournamentId;
-  return ((SHOWCASE_ENABLED && isShowcaseId(id)) || (id?.startsWith('play-rotation-') || fundedCustomFlip(id))) && !TOURNAMENT_ROOMS.get(id)?.winner;
+  return ((showcaseEnabled() && isShowcaseId(id)) || (id?.startsWith('play-rotation-') || fundedCustomFlip(id))) && !TOURNAMENT_ROOMS.get(id)?.winner;
 }
 
 /** Start a demo event: seat any registered humans, then fill the flights with bots. */
@@ -3430,7 +3434,7 @@ const server = http.createServer(async (req, res) => {
       // A visitor must never find the lobby without a running tournament: when none is running,
       // the keeper starts one now instead of waiting for its next tick.
       const needsCoverage=!covered.length;
-      if(SHOWCASE_ENABLED&&needsCoverage){
+      if(showcaseEnabled()&&needsCoverage){
         keepShowcaseTournaments();
         rows=readRows();
       }
@@ -4000,7 +4004,14 @@ const server = http.createServer(async (req, res) => {
       if (t.status === 'completed') return json(res, 409, { error: 'Tournament already completed' });
       // Cash Chip events are backed by organizer tickets; refunding them through the wallet
       // would leave the tickets locked and create an unrelated credit.
-      if (t.chip_economy) return json(res, 409, { error: 'Cancel a Cash Chip event through its organizer workflow' });
+      if (t.chip_economy) {
+        if (t.status !== 'registering') return json(res, 409, { error: 'A started Cash Chip event is settled through its organizer workflow or the paused-event resolve' });
+        // Same refund as the organizer's own delete: every issued or redeemed ticket goes back to its holder.
+        const { refunded } = organizerChipEvents.cancelEvent({ organizerId: t.owner_id, tournamentId: id });
+        disposeTournamentRoom(id, { force: true });
+        db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(admin.login, 'admin_cancel_chip_tournament', JSON.stringify({ id, refunded }));
+        return json(res, 200, { ok: true, refunded });
+      }
       const cur = usesFormatPlayWallet(t) ? 'PLAY' : 'USD';
       const room = TOURNAMENT_ROOMS.get(id);
       const running = t.status !== 'registering' && !!room;
@@ -5724,9 +5735,17 @@ const server = http.createServer(async (req, res) => {
       if (STARTUP_CARD_SECONDS_SETTING in b && !isValidStartupCardSeconds(b[STARTUP_CARD_SECONDS_SETTING])) {
         return json(res, 400, { error: `${STARTUP_CARD_SECONDS_SETTING} must be a whole number of seconds from 3 to 15` });
       }
+      if (SHOWCASE_SETTING in b && typeof b[SHOWCASE_SETTING] !== 'boolean') {
+        return json(res, 400, { error: `${SHOWCASE_SETTING} must be true or false` });
+      }
       for (const [k, v] of Object.entries(b)) setSetting(k, v);
       db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, 'settings', JSON.stringify(b));
       return json(res, 200, { ok: true });
+    }
+
+    if (p === '/api/admin/stuck-flows' && req.method === 'GET') {
+      const a = requireAdmin(req, res); if (!a) return;
+      return json(res, 200, listStuckFlows(db, Date.now()));
     }
 
     if (p === '/api/admin/settings') {
@@ -5739,6 +5758,7 @@ const server = http.createServer(async (req, res) => {
       if (process.env.GAMINGO_FUN_JURISDICTION && /^[1-9][0-9]*$/.test(owner || '')) {
         out['gamingo_platform_demo_' + owner] ??= process.env.GAMINGO_PLATFORM_DEMO_OWNER === owner;
       }
+      out[SHOWCASE_SETTING] ??= SHOWCASE_ENV_DEFAULT;
       const cashDrop = readCashDropConfig(getSetting);
       out[CASHDROP_SETTING_KEYS.rate] ??= cashDrop.rate;
       out[CASHDROP_SETTING_KEYS.amountBb] ??= cashDrop.amountBb;
@@ -6275,7 +6295,7 @@ setInterval(() => {
       try { rotation.publish(now); rotationPublishedAt=slot; }
       catch(error){ console.warn(`Play rotation publish deferred: ${error.message}`); rotationPublishedAt=slot; }
     }
-    if (SHOWCASE_ENABLED) keepShowcaseTournaments();
+    if (showcaseEnabled()) keepShowcaseTournaments();
     else closeShowcaseTournaments();
     const rows = db.prepare("SELECT * FROM tournaments WHERE status = 'registering' AND enabled = 1").all();
     for (const t of rows) {
@@ -6286,7 +6306,14 @@ setInterval(() => {
       }
       if (isShowcaseId(t.id)) continue; // only the showcase keeper starts these, with bots
       if (isHouseEvent(t)) { applyHouseEvent(t); continue; }
-      if (isStaleEmptyEvent(t, now)) { db.prepare("UPDATE tournaments SET enabled=0,status='cancelled' WHERE id=? AND status='registering' AND entrants=0").run(t.id); continue; }
+      if (isStaleEmptyEvent(t, now)) {
+        // A Cash Chip event may hold issued tickets: cancelEvent refunds them; a bare status
+        // change would leave their chips in ticket:<id> with no way back.
+        if (t.chip_economy) {
+          try { cancelUnderfilledTournament(t, now); } catch (error) { console.error('stale Cash Chip event not cancelled', t.id, error); }
+        } else db.prepare("UPDATE tournaments SET enabled=0,status='cancelled' WHERE id=? AND status='registering' AND entrants=0").run(t.id);
+        continue;
+      }
       const start = Date.parse(t.start_at);
       if (Number.isFinite(start) && start <= Date.now()) {
         const ready = t.phase_type === 'final' && t.phase_group

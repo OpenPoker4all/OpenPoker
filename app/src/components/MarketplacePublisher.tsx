@@ -1,8 +1,9 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { marketplaceApi, type PublisherAccount } from '../lib/marketplace-api';
 import '../management-plugins.css';
+import { appLocale } from '../lib/appLocale';
 
-const dollars = (cents: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(cents / 100);
+const dollars = (cents: number) => new Intl.NumberFormat(appLocale(), { style: 'currency', currency: 'USD' }).format(cents / 100);
 const statusLabels = { pending: 'Account under review', approved: 'Approved publisher', suspended: 'Sales suspended', rejected: 'Account rejected' };
 
 export function MarketplacePublisher({ userId, onLogin }: { userId?: number; onLogin: () => void }) {

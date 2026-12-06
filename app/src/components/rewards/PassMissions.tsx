@@ -4,6 +4,7 @@ import { useApp } from '../../lib/store';
 import { sound } from '../../lib/sound';
 import { playMoney, playName } from '../../lib/tournamentMoney';
 import './pass-missions.css';
+import { appLocale } from '../../lib/appLocale';
 
 type Mission = { id: string; title: string; description: string; goal: number; progress: number; reward: number; reward_kind: string; claimed: number | boolean };
 type Tx = { id: number; kind: string; amount: number; memo: string; created_at: string };
@@ -14,7 +15,7 @@ const WHEEL = [500, 2500, 1000, 10000, 0, 25000, 5000, 100000] as const;
 const WHEEL_LABEL = (v: number) => (v >= 1000 ? `${v / 1000}K` : String(v));
 const HISTORY_KINDS = ['fishbuffet', 'claim', 'daily', 'mission'];
 const SPIN_MS = 4200;
-const n = (v: number) => Math.trunc(v).toLocaleString('en-US');
+const n = (v: number) => Math.trunc(v).toLocaleString(appLocale());
 /** Play Money from cents, always with its name: "50 Play Money". */
 const trimCents = (s: string) => (s.endsWith('.00') ? s.slice(0, -3) : s);
 const pm = (cents: number) => `${trimCents(playMoney(cents))} Play Money`;

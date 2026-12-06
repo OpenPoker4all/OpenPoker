@@ -119,6 +119,24 @@ test('i18n dictionary is original, compact, valid JSON and covers all 30 support
   }
 });
 
+// Screen text added on 2026-12-06 (home cards, casino, slots, rewards, My Page, cashier, login)
+// lives in its own file so the core dictionary keeps its size check above. Same rules: our own
+// text, every supported locale, and a cap so it cannot quietly become a bulk import.
+test('screen i18n dictionary is original, valid JSON and covers all 30 supported locales', () => {
+  const raw = fs.readFileSync(path.join(APP_DIR, 'src', 'lib', 'i18n-dict-screens.json'), 'utf8');
+  assert.ok(Buffer.byteLength(raw, 'utf8') < 409600, 'screen dictionary should stay under 400 KB');
+  assert.equal(/com\.nsus|string_table|GGPoker/i.test(raw), false, 'screen dictionary must not contain third-party client strings');
+  const parsed = JSON.parse(raw);
+  const core = JSON.parse(fs.readFileSync(path.join(APP_DIR, 'src', 'lib', 'i18n-dict.json'), 'utf8'));
+  for (const [key, entry] of Object.entries(parsed)) {
+    assert.equal(key in core, false, `${key} is already in the core dictionary`);
+    assert.equal(entry.en, key);
+    for (const lang of SUPPORTED_LANGS) assert.ok(typeof entry[lang] === 'string' && entry[lang].length > 0, `missing ${lang} translation for ${key}`);
+  }
+  for (const key of ['For You', 'Busiest table', 'Four cards. Bigger pots.', 'View all', 'Play as guest']) assert.ok(parsed[key]?.ro, `expected ${key} in Romanian`);
+  assert.match(fs.readFileSync(path.join(APP_DIR, 'src', 'lib', 'i18n.tsx'), 'utf8'), /import\('\.\/i18n-dict-screens\.json'\)/);
+});
+
 // SHA-256 digests of the legacy unverified C5 brand, icon, poster, casino-tile, and table-UI
 // files replaced by deterministic clean-room generators under tools/original-assets/.
 const LEGACY_C5_ASSET_HASHES = new Map([

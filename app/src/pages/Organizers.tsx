@@ -12,7 +12,7 @@ import { appLocale } from '../lib/appLocale';
 /** On phones the ranking rules start folded, so the clubs are the first thing below the headline. */
 const PHONE_WIDTH = typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 760px)').matches;
 
-const usd = (cents: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(cents / 100);
+const usd = (cents: number) => new Intl.NumberFormat(appLocale(), { style: 'currency', currency: 'USD' }).format(cents / 100);
 const errorText = (error: unknown) => error instanceof Error ? error.message : 'The request failed.';
 
 function RankArt({ rank }: { rank: number }) {

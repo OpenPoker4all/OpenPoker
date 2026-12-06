@@ -1,6 +1,7 @@
 // Rush pool lobby logic (P0 slice R3). Free of React and runtime imports so Node can test it.
 import type { LobbyTable, RushLeaderRow, RushPool } from './api';
 import type { TableGroup, Variant } from './lobbyFilters';
+import { appLocale } from './appLocale.ts';
 
 /** A pool's variant: `rushplo` is PLO, every other Rush game is Hold'em. */
 export function poolVariant(pool: Pick<RushPool, 'game'>): Variant {
@@ -46,12 +47,12 @@ export function poolAsGroup(pool: RushPool, tables: readonly LobbyTable[]): Tabl
 /** "1,234 players" / "1 player", for the Players pill's accessible label. */
 export function playersLabel(players: number): string {
   const n = Math.max(0, Math.floor(players || 0));
-  return `${n.toLocaleString('en-US')} ${n === 1 ? 'player' : 'players'}`;
+  return `${n.toLocaleString(appLocale())} ${n === 1 ? 'player' : 'players'}`;
 }
 
 /** Play-money chips from cents, whole chips with separators ("12,345"). */
 export function chipsWonLabel(cents: number): string {
-  return Math.floor(Math.max(0, cents || 0) / 100).toLocaleString('en-US');
+  return Math.floor(Math.max(0, cents || 0) / 100).toLocaleString(appLocale());
 }
 
 const REGIONAL_A = 0x1f1e6;

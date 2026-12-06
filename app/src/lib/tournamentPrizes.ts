@@ -1,3 +1,4 @@
+import { appLocale } from './appLocale.ts';
 // Pure display helpers for tournament prizes. The payout table itself is
 // computed on the server (OpenPlayers rule, server/tournament.js); the client only
 // formats what the server sends, so the numbers can never drift.
@@ -71,7 +72,7 @@ export function tablePrizeText(
   const tickets = satelliteTicketsLabel(tournament.payouts || [], tournament.playersLeft);
   if (tickets) return tickets;
   const pool = Number(tournament.prizePool) || 0;
-  return walletKind === 'play_money' ? `${pool.toLocaleString('en-US')} chips` : formatMoney(pool);
+  return walletKind === 'play_money' ? `${pool.toLocaleString(appLocale())} chips` : formatMoney(pool);
 }
 
 export type BubbleStatus = { kind: 'away' | 'bubble' | 'itm'; toMoney: number };

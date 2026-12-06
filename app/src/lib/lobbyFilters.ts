@@ -1,5 +1,6 @@
 // Pure lobby filter, column and pill config (P0 slice W5a). Free of React so Node can test it.
 import type { LobbyTable } from './api';
+import { appLocale } from './appLocale.ts';
 
 /** Lobby game tab → the server `game` ids it lists. `home` lists everything. */
 export const TAB_GAMES: Readonly<Record<string, readonly string[]>> = {
@@ -316,7 +317,7 @@ export function groupTables(tables: readonly LobbyTable[]): TableGroup[] {
 export function stakeMoney(cents: number): string {
   const v = (Number(cents) || 0) / 100;
   if (v >= 1000) return `${(v / 1000).toFixed(1).replace(/\.0$/, '')}K`;
-  return v.toLocaleString('en-US', Number.isInteger(v) ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return v.toLocaleString(appLocale(), Number.isInteger(v) ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 /** Average pot across a group's tables that have played hands; 0 when none has. */

@@ -1,5 +1,6 @@
 import { getToken } from './api';
 import type { MarketplacePublisher, PublisherBalance } from './marketplace-commerce-api';
+import { appLocale } from './appLocale';
 
 export type MarketplaceCategory = 'hosting' | 'tools' | 'customization' | 'extensions';
 export type MarketplaceDelivery = 'hosted_service' | 'open_source_extension' | 'commercial_module';
@@ -271,6 +272,6 @@ export const MARKETPLACE_DELIVERY_LABELS: Record<MarketplaceDelivery, string> = 
 export function marketplacePrice(product: Pick<MarketplaceProduct, 'pricing' | 'price_cents' | 'currency'>): string {
   if (product.pricing === 'free') return 'Free';
   if (product.pricing === 'quote' || product.price_cents === null) return 'Request a quote';
-  const amount = new Intl.NumberFormat('en-US', { style: 'currency', currency: product.currency }).format(product.price_cents / 100);
+  const amount = new Intl.NumberFormat(appLocale(), { style: 'currency', currency: product.currency }).format(product.price_cents / 100);
   return amount + (product.pricing === 'monthly' ? ' / month' : product.pricing === 'yearly' ? ' / year' : '');
 }

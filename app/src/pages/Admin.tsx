@@ -14,6 +14,7 @@ import { AdminAuditLog } from '../components/AdminAuditLog';
 import { AdminTransactions } from '../components/AdminTransactions';
 import { AdminRestore } from '../components/AdminRestore';
 import { AdminSnapshots } from '../components/AdminSnapshots';
+import { AdminStuckFlows } from '../components/AdminStuckFlows';
 import { AdminGrantDialog } from '../components/AdminGrantDialog';
 import { AdminMarketplace } from '../components/AdminMarketplace';
 import { FlipGoPrizeTablesEditor, validateFlipGoPrizeTables } from '../components/admin/FlipGoPrizeTablesEditor';
@@ -40,6 +41,7 @@ const SECTIONS = [
   { key: 'missions', label: 'Missions', icon: '📋' },
   { key: 'settings', label: 'Game settings', icon: '⚙️' },
   { key: 'snapshots', label: 'Snapshots', icon: '💾' },
+  { key: 'stuck', label: 'Stuck flows', icon: '🧯' },
   { key: 'transactions', label: 'Transactions', icon: '💳' },
   { key: 'audit', label: 'Audit log', icon: '📜' },
   { key: 'chat', label: 'Announcements', icon: '📣' },
@@ -59,6 +61,7 @@ const AREA_DESCRIPTIONS: Record<string, string> = {
   missions: 'Misiuni și recompense în jetoane virtuale.',
   settings: 'Opțiunile jocului și configurarea platformei.',
   snapshots: 'Copii de siguranță și restaurare controlată.',
+  stuck: 'Spin și Cash Chip blocate, cu ruta care le rezolvă.',
   transactions: 'Istoricul operațiunilor cu solduri virtuale.',
   audit: 'Cine a făcut modificări și când.',
   chat: 'Anunțuri către comunitatea OpenPlayers.',
@@ -282,8 +285,25 @@ export function Admin() {
     } catch (e: any) { toast({ kind: 'error', title: 'Failed', body: e.message }); }
   };
 
-  // Cash Chip events are cancelled through their organizer, so only Play Money events get the button.
-  const canCancelTournament = (t: any) => !t.chip_economy && t.status !== 'completed' && t.status !== 'cancelled';
+  // The server soft-deletes: seats are cashed out, sessions revoked, the login and nick are
+  // replaced and the account stays banned, so the ledger keeps its history. Admins and your own
+  // account are never offered; typing the login guards against a mis-click on the wrong row.
+  const canDeleteUser = (u: User) => u.id !== user?.id && !u.is_admin && !String(u.login).startsWith('deleted:');
+  const deleteUser = async (u: User) => {
+    const typed = window.prompt(`Delete ${u.nick} (${u.login})? They are cashed out of every table, signed out and anonymised. This cannot be undone.\n\nType the login to confirm:`);
+    if (typed == null) return;
+    if (typed.trim() !== u.login) { toast({ kind: 'error', title: 'Not deleted', body: 'The login did not match.' }); return; }
+    try {
+      await api.admin.userAction(u.id, { action: 'delete' });
+      sound.play('click');
+      toast({ kind: 'success', title: 'User deleted', body: u.nick });
+      await loadAll();
+    } catch (e: any) { toast({ kind: 'error', title: 'Failed', body: e.message }); }
+  };
+
+  // Play Money events can be cancelled at any stage; a Cash Chip event only before it starts
+  // (the server refunds its tickets through the organizer ledger).
+  const canCancelTournament = (t: any) => t.chip_economy ? t.status === 'registering' : t.status !== 'completed' && t.status !== 'cancelled';
   const cancelTournament = async (t: any) => {
     if (!window.confirm(`Cancel "${t.name}" and refund every entry? A hand in play is void and refunded. This cannot be undone.`)) return;
     try {
@@ -611,6 +631,7 @@ export function Admin() {
                             <button className="btn btn-ghost btn-sm" onClick={async () => { await api.admin.userAction(u.id, { action: u.chat_muted ? 'unmute' : 'mute' }); loadAll(); toast({ kind: 'success', title: u.chat_muted ? 'Chat unmuted' : 'Chat muted', body: u.nick }); }}>{u.chat_muted ? 'Unmute' : 'Mute'}</button>
                             {u.id !== user?.id && <button className="btn btn-ghost btn-sm" onClick={() => toggleBan(u)}>{u.banned ? 'Unban' : 'Ban'}</button>}
                             {!isLastAdmin(u) && <button className="btn btn-ghost btn-sm" onClick={() => toggleAdmin(u)}>{u.is_admin ? 'Revoke admin' : 'Make admin'}</button>}
+                            {canDeleteUser(u) && <button className="btn btn-ghost btn-sm" onClick={() => deleteUser(u)}>Delete</button>}
                           </div>
                         </td>
                       </tr>
@@ -819,7 +840,9 @@ export function Admin() {
                 <div className="admin-form">
                   {Object.keys(settings).filter(k => /^gamingo_platform_demo_[1-9][0-9]*$/.test(k)).map(k =>
                     <label key={k}><input type="checkbox" checked={settings[k] === true} onChange={e => setSettings({ ...settings, [k]: e.target.checked })} /> Publish Gamingo free Play Money demos for everyone (organizer {k.split('_').at(-1)})</label>)}
-                  {Object.entries(settings).filter(([k]) => !k.startsWith('gamingo_platform_demo_') && !CASHDROP_KEYS.includes(k)).map(([k, v]) => (
+                  {'showcase_tournaments' in settings &&
+                    <label><input type="checkbox" checked={settings.showcase_tournaments === true} onChange={e => setSettings({ ...settings, showcase_tournaments: e.target.checked })} /> Run the always-on showcase tournaments (one bot event every :00 and :30)</label>}
+                  {Object.entries(settings).filter(([k]) => !k.startsWith('gamingo_platform_demo_') && k !== 'showcase_tournaments' && !CASHDROP_KEYS.includes(k)).map(([k, v]) => (
                     <Field key={k} label={k}>
                       <input
                         className="admin-input" style={{ width: '100%' }}
@@ -905,6 +928,7 @@ export function Admin() {
 
           {section === 'audit' && <AdminAuditLog />}
           {section === 'snapshots' && <AdminSnapshots />}
+          {section === 'stuck' && <AdminStuckFlows />}
 
           {section === 'chat' && (
             <>

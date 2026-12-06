@@ -1,3 +1,4 @@
+import { appLocale } from './appLocale.ts';
 type PayoutRow = { place: number; amount: number; ticket?: string };
 
 export type InfoBoxTournament = {
@@ -44,7 +45,7 @@ export function lateRegText(closesAt: number | null | undefined, now: number): s
 
 /** The desktop table's compact status box: level, clock, late reg, 1st prize (or seats), players left. */
 export function infoBoxRows(t: InfoBoxTournament, now: number, walletKind: string | undefined, formatMoney: (amount: number) => string): InfoBoxRows {
-  const amount = (value: number) => walletKind === 'play_money' ? `${value.toLocaleString('en-US')} chips` : formatMoney(value);
+  const amount = (value: number) => walletKind === 'play_money' ? `${value.toLocaleString(appLocale())} chips` : formatMoney(value);
   const payouts = t.payouts || [];
   const onBreak = !!t.breakUntil && t.breakUntil > now;
   const tickets = t.tickets;
@@ -59,6 +60,6 @@ export function infoBoxRows(t: InfoBoxTournament, now: number, walletKind: strin
     clock: clockText(onBreak ? t.breakUntil : t.nextBlindAt, now),
     lateReg: lateRegText(t.registrationClosesAt, now),
     ...prize,
-    playersLeft: t.playersLeft != null ? t.playersLeft.toLocaleString('en-US') : '—',
+    playersLeft: t.playersLeft != null ? t.playersLeft.toLocaleString(appLocale()) : '—',
   };
 }

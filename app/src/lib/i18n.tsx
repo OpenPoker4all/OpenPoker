@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { subscribePrefs } from './prefsSync';
 import { setAppLanguage } from './appLocale';
+import { lookupTranslation } from './i18nTemplate';
 
 export const LANGS: { code: string; label: string }[] = [
   { code: 'en', label: 'English' }, { code: 'ro', label: 'Română' }, { code: 'de', label: 'Deutsch' },
@@ -35,8 +36,8 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (lang === 'en' || dictionary) return;
     let active = true;
-    import('./i18n-dict.json').then(({ default: data }) => {
-      if (active) setDictionary(data);
+    Promise.all([import('./i18n-dict.json'), import('./i18n-dict-screens.json')]).then(([core, screens]) => {
+      if (active) setDictionary({ ...core.default, ...screens.default });
     }).catch(() => { /* Keep the English UI available offline. */ });
     return () => { active = false; };
   }, [lang, dictionary]);
@@ -51,16 +52,15 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     const trimmed = current.trim();
     if (!trimmed) return;
     const previous = originals.get(node);
-    if (previous && dictionary?.[previous.trim()]?.[langRef.current] === trimmed) return;
+    if (previous && lookupTranslation(dictionary, previous.trim(), langRef.current) === trimmed) return;
     originals.delete(node);
-    const entry = dictionary?.[trimmed];
-    if (!entry) return;
+    if (!lookupTranslation(dictionary, trimmed, 'en')) return;
     if (langRef.current === 'en') {
       const orig = originals.get(node);
       if (orig != null && current !== orig) node.nodeValue = orig;
       return;
     }
-    const translated = entry[langRef.current];
+    const translated = lookupTranslation(dictionary, trimmed, langRef.current);
     if (!translated || translated === trimmed) return;
     originals.set(node, current);
     if (current !== translated) {
