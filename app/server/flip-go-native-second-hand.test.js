@@ -49,3 +49,21 @@ test('native Go flop fold returns the uncalled 775 and awards exactly 3100',()=>
   for(const [id,,expected] of players)assert.equal(table.seatOf(id).player.stack,expected,id);
   assert.equal(table.occupiedSeats().reduce((sum,seat)=>sum+seat.player.stack,0),137000);
 });
+
+test('Go history excludes an unmatched 15-chip settlement return',()=>{
+  let saved;
+  const t=new PokerTable({id:'short-stack',game:'holdem',seats:2,sb:10,bb:20,min_buyin:1,max_buyin:20000},{onHandSave:h=>{saved=h}});
+  t.holdStart=true;
+  for(const [seat,stack] of [16985,15].entries())t.sit({id:seat+1,nick:'P'+seat},seat,stack);
+  for(const [i,p] of t.seats.map(s=>s.player).entries()){
+    p.inHand=true;p.folded=false;p.stack-=i?15:30;p.totalBet=i?15:30;
+  }
+  t.pot=45;
+  const [pot]=t.settlementPots();
+  assert.equal(t.handReturns.get(1),15);
+  const winner=t.seats[0].player;
+  winner.stack+=pot.amount;winner.winAmount=pot.amount;
+  t.saveHand({pot:pot.amount});
+  assert.deepEqual(saved.players.map(p=>p.stack+p.totalBet-p.win),[16985,15]);
+  assert.equal(saved.players.reduce((n,p)=>n+p.totalBet,0),saved.pot);
+});

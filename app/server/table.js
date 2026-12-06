@@ -2066,6 +2066,7 @@ export class PokerTable {
       id: s.player.id, nick: s.player.nick, stack: s.player.stack,
       cards: s.player.cards.map(cardStr), folded: s.player.folded, inHand: s.player.inHand,
       win: s.player.winAmount, totalBet: this.investedBy(s.player),
+      ...(this.handReturns?.has(s.player.id) ? { returned: this.handReturns.get(s.player.id) } : {}),
       shownIndices: s.player.reveal ? s.player.cards.map((_, i) => i) : [...(s.player.shown || [])],
       seat: s.index, isBot: s.player.isBot, showed: !!s.player.reveal || (s.player.shown || []).length > 0,
     }));

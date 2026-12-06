@@ -2,6 +2,7 @@ import {fileURLToPath} from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
+import {replayHoldem} from '../test-support/replay-rotation-hand.js';
 import {startServer,sleep} from './test-helpers.js';
 
 for(const inject of [false,true]) test(inject?'Flip Go retries a failed hand insert and runner-up credit':'SuperAdmin bot fill keeps the paid guest and charges eleven bots for the other seats',async()=>{
@@ -55,6 +56,27 @@ for(const inject of [false,true]) test(inject?'Flip Go retries a failed hand ins
     assert.deepEqual(JSON.parse(last.result).winners.map(w=>w.id),[awards[0].user_id]);
     const finalists=JSON.parse(last.players).filter(p=>p.inHand).map(p=>p.id);
     assert.deepEqual(finalists.sort((a,b)=>a-b),awards.map(r=>r.user_id).sort((a,b)=>a-b),'both payout recipients played the final hand');
+    const qualifiers=db.prepare("select p.user_id id,sum(p.stack) chips from flip_players p join flip_event_tables t on t.session=p.session_id where t.event=? and p.state='qualified' group by p.user_id").all(id);
+    let balances=new Map(qualifiers.map(q=>[q.id,q.chips]));
+    const openingTotal=qualifiers.reduce((sum,q)=>sum+q.chips,0);
+    const savedHands=db.prepare('select hand_no,hand_id,table_id,meta,players,pot,result from hands where tournament_id=? and table_id=? order by id').all(id,'tourney-'+id);
+    for(const [index,hand] of savedHands.entries()){
+      assert.equal(hand.hand_no,index+1,'consecutive saved Go hands');
+      const seats=JSON.parse(hand.players).filter(p=>p.inHand);
+      assert.equal(seats.length,2);
+      assert.deepEqual(new Map(seats.map(p=>[p.id,p.stack+p.totalBet-p.win])),balances,'opening stacks match previous hand or qualifying flight');
+      assert.equal(seats.reduce((sum,p)=>sum+p.totalBet,0),hand.pot);
+      assert.equal(seats.reduce((sum,p)=>sum+p.win,0),hand.pot);
+      assert.deepEqual(new Map(seats.filter(p=>p.win).map(p=>[p.id,p.win])),new Map(JSON.parse(hand.result).winners.map(w=>[w.id,w.amount])));
+      const table=replayHoldem({...hand,players:seats,result:JSON.parse(hand.result),meta:JSON.parse(hand.meta)},balances);
+      for(const seat of seats){
+        assert.equal(table.seats[seat.seat].player.winAmount,seat.win,hand.hand_id+' computed pot recipient');
+        assert.equal(table.seats[seat.seat].player.stack,seat.stack,hand.hand_id+' computed closing chips');
+      }
+      balances=new Map(seats.map(p=>[p.id,p.stack]));
+    }
+    assert.equal(balances.get(awards[0].user_id),openingTotal);
+    assert.equal(balances.get(awards[1].user_id),0);
     assert.ok(awards.every(r=>r.currency==='PLAY'));
  }finally{db.close();await srv.stop();}
 });

@@ -379,6 +379,8 @@ export const api = {
       return request<AdminUserPage>(`/api/admin/users${query ? `?${query}` : ''}`);
     },
     userAction: (id: number, body: any) => request(`/api/admin/users/${id}`, { method: 'POST', body: JSON.stringify(body) }),
+    provisionOrganizer: (body: any) => request('/api/admin/organizers', { method: 'POST', body: JSON.stringify(body) }),
+    provisionCreator: (body: any) => request('/api/admin/creators', { method: 'POST', body: JSON.stringify(body) }),
     tables: () => request<{ tables: any[] }>('/api/admin/tables'),
     saveTable: (body: any) => request('/api/admin/tables', { method: 'POST', body: JSON.stringify(body) }),
     tournaments: () => request<{ tournaments: any[] }>('/api/admin/tournaments'),

@@ -314,8 +314,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       console.warn('Guest account unavailable, browsing only', error);
       localStorage.setItem('ggpoker.guest', '1');
       setGuest(true);
+      toast({ kind: 'info', title: 'Browsing only', body: 'We couldn’t start a Play Money guest session. You can watch tournaments. To register, log in or try guest entry again later.' });
     }
-  }, []);
+  }, [toast]);
 
   const finishInstall = useCallback(() => {
     completeInstall();

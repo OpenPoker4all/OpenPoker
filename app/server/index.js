@@ -149,6 +149,7 @@ import { mysteryBattleAwards } from './mystery-battle-settlement.js';
 
 import { createAdminTransactionsRoute } from './admin-transactions.js';
 import { createAdminUsersListRoute } from './admin-users-list.js';
+import { createAdminProvisioningRoute } from './admin-provisioning.js';
 import { createMarketplaceRoutes } from './marketplace.js';
 import { createGitHubStarRoutes } from './github-star.js';
 import { createMarketplaceCommerce } from './marketplace-commerce.js';
@@ -821,6 +822,7 @@ const handleAdminUsersListRoute = createAdminUsersListRoute({ db, json, requireA
 const handleMarketplaceRoute = createMarketplaceRoutes({ db, json, requireUser, requireAdmin, readBody });
 const handleGitHubStarRoute = createGitHubStarRoutes({ json, readBody, clientKey: abuseClientKey });
 const marketplaceCommerce = createMarketplaceCommerce({ db });
+const handleAdminProvisioningRoute = createAdminProvisioningRoute({ db, json, requireAdmin, readBody });
 const organizerChipMode = process.env.GGPOKER_ORGANIZER_CHIPS || 'off';
 if (!['off', 'enforce'].includes(organizerChipMode)) throw new Error('GGPOKER_ORGANIZER_CHIPS must be off or enforce');
 const chipEconomyEnabled = organizerChipMode === 'enforce';
@@ -5334,6 +5336,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (handleAdminUsersListRoute(req, res, url)) return;
+    if (await handleAdminProvisioningRoute(req, res, url)) return;
 
     if (p.startsWith('/api/admin/users/') && req.method === 'POST') {
       const a = requireAdmin(req, res); if (!a) return;

@@ -2,13 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import fs from 'node:fs';
+import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {startServer,sleep} from './test-helpers.js';
 import {createPlayRotation} from './play-rotation.js';
 
 test('a paid guest joins an open future flight after twelve bots start genuine gap coverage',async()=>{
- let srv=await startServer({env:{DANGG_PLAY_ROTATION:'1',GGPOKER_TOURNEY_SCHEDULER_MS:'100'}});
+ const env={DANGG_PLAY_ROTATION:'1',GGPOKER_TOURNEY_SCHEDULER_MS:'100',NODE_OPTIONS:'--require='+JSON.stringify(fileURLToPath(new URL('./fixtures/flip-integration-clock.cjs',import.meta.url)))};
+ let srv=await startServer({env});
  const db=new DatabaseSync(srv.dataDir+'/ggpoker.db');
  db.exec('PRAGMA busy_timeout=5000');
  try{

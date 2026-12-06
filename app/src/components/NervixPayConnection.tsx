@@ -35,9 +35,13 @@ export function NervixPayConnection() {
   };
   return <section className="ow-card nervixpay-connection" aria-label="Your NervixPay account">
     <span className="mp-eyebrow">YOUR ACCOUNT · YOUR APPROVAL</span><h3>Connect NervixPay</h3>
-    <p>Create your own NervixPay account, complete its setup, then link it here. Every registered player can connect; an organizer subscription is not required.</p>
+    {data?.status !== 'verified' && <ol aria-label="How to find your NervixPay merchant ID">
+      <li><a href="https://nervixpay.live/desktop/signin" target="_blank" rel="noopener noreferrer">Sign in to NervixPay</a> and choose <strong>Continue with Google / Gmail</strong>. If you already have an account, use its usual sign-in method.</li>
+      <li><a href="https://nervixpay.live/desktop#settings" target="_blank" rel="noopener noreferrer">Open NervixPay Settings</a>. Under <strong>General → Account &amp; workspace</strong>, find <strong>Merchant ID</strong> and select the copy icon beside it.</li>
+      <li>Return to OpenPlayers, paste the ID into <strong>Your NervixPay merchant ID</strong>, then choose <strong>Start secure connection</strong> and approve the request in NervixPay.</li>
+    </ol>}
     <p>Free Play Money needs no payment account. Connecting NervixPay does not deposit money, add chips, buy membership or send a withdrawal.</p>
-    <div className="ow-actions"><a className="mp-button mp-button-secondary" href="https://nervixpay.live/dashboard" target="_blank" rel="noopener noreferrer">Create or manage NervixPay account</a></div>
+    {data?.status === 'verified' && <div className="ow-actions"><a className="mp-button mp-button-secondary" href="https://nervixpay.live/desktop#settings" target="_blank" rel="noopener noreferrer">Manage your NervixPay account</a></div>}
     {!registered ? <><p>Sign in to a permanent OpenPlayers account to save your connection.</p><button className="mp-button mp-button-primary" onClick={() => navigate('/login')}>Sign in to connect</button></> : <>
       {error && <p role="alert">{error}</p>}
       {data && <p role="status"><strong>{labels[data.status]}</strong>{data.mode && ` · ${data.mode === 'live' ? 'Live' : 'Test'}`}</p>}
@@ -55,7 +59,7 @@ export function NervixPayConnection() {
       {data && ['pending', 'verifying'].includes(data.status) && <><p>After approving there, check here. Allow at least five seconds between checks.</p><button className="mp-button mp-button-primary" disabled={busy} onClick={() => void run('/poll', 'POST', {})}>Check approval</button></>}
       {data?.enabled && !['pending', 'starting', 'verifying', 'verified'].includes(data.status) && <form onSubmit={e => { e.preventDefault(); void run('/connect', 'POST', { merchantId: merchantId.trim(), mode }); }}>
         <label>Your NervixPay merchant ID<input className="admin-input" required autoCapitalize="none" spellCheck={false} maxLength={36} pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" value={merchantId} onChange={e => setMerchantId(e.target.value)} /></label>
-        <p>Copy the merchant ID from your own NervixPay dashboard. Do not enter a password, API token or wallet recovery phrase.</p>
+        <p>Paste only your merchant ID here. Never enter a password, API token or wallet recovery phrase.</p>
         <label>Connection mode<select className="admin-input" value={mode} onChange={e => { setMode(e.target.value as 'test' | 'live'); setConsent(false); }}><option value="test">Test — no live payments</option><option value="live">Live — real payment links</option></select></label>
         <label className="nervixpay-consent"><input type="checkbox" required checked={consent} onChange={e => setConsent(e.target.checked)} />I want OpenPlayers to verify this account, create payment links and read payment status in {mode} mode. I will approve access myself in NervixPay.</label>
         <button className="mp-button mp-button-primary" disabled={busy || !consent}>Start secure connection</button>

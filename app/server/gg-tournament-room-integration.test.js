@@ -1796,3 +1796,24 @@ test('an add-on break that ends while the server is down is closed after the res
   b.room.syncLifecycle(Date.UTC(2026, 11, 2, 15, 56, 0)); // the next hourly break
   assert.notEqual(b.room.tournament.addonOpen, true, 'the add-on is not offered a second time');
 });
+
+test('saved Go hand distinguishes the returned ante layer from contested chips', () => {
+  const t = new PokerTable({ id:'go-history', name:'Go', game:'holdem', sb:50, bb:100, seats:2 });
+  t.holdStart = true;
+  t.sit({id:136,nick:'Deep'},0,60999);
+  t.sit({id:409,nick:'Short'},1,1);
+  for (const [i,n] of [25,1].entries()) {
+    const p=t.seats[i].player;
+    p.stack-=n; p.totalBet=n; p.inHand=true; p.folded=false; p.winAmount=0;
+  }
+  t.pot=26;
+  const [pot]=t.settlementPots();
+  assert.equal(pot.amount,2);
+  const deep=t.seats[0].player;
+  deep.stack+=pot.amount; deep.winAmount=pot.amount;
+  let hand;
+  t.hooks.onHandSave=h=>{hand=h;};
+  t.saveHand({pot:pot.amount});
+  assert.deepEqual(hand.players.map(p=>[p.id,p.stack,p.totalBet,p.returned||0,p.win]),
+    [[136,61000,1,24,2],[409,0,1,0,0]]);
+});
