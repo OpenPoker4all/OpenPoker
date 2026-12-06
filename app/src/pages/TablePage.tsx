@@ -5,7 +5,7 @@ import { EMERALD_RAIL_RATIO } from '../game/tableStage';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { seatFlag } from '../lib/seatFlag';
 import { useApp } from '../lib/store';
-import { api, chips, getToken, money } from '../lib/api';
+import { api, chips, getToken } from '../lib/api';
 import { sound } from '../lib/sound';
 import { PlayingCard } from '../components/Card';
 import { FxEffect, type FxName } from '../components/FxEffect';
@@ -24,6 +24,7 @@ import { WIN_BANNER_MS, heroHoldsHand, heroWon, showdownComplete, showdownPlan }
 import { ALLIN_SPARKS } from '../game/allinFx';
 import { readJoinWaitForBlinds, saveJoinWaitForBlinds } from '../game/tableOptions';
 import { clearSeatedHere, markSeatedHere, wasSeatedHere } from '../lib/seatSession';
+import { rememberRecentTable } from '../lib/forYou';
 import { turnUrgencyClass, timeBankOffered, chessClockLeftMs, clockLabel } from '../game/turnClock';
 import { seatNick, isAllInStatus } from '../game/seatLabel';
 import { autoTopUpAmount } from '../lib/autoTopUp';
@@ -80,6 +81,8 @@ import { NATIVE_TABLE_WIDTH, PAYOUT_EASING, PAYOUT_FADE_MS, PAYOUT_HOLD_MS, PAYO
 import { finishBreakdown, finishPrizeText, finishTitle, finishToast, ordinal, PayoutRow, tablePrizeText } from '../lib/tournamentPrizes';
 import { FinishPrizeSplit } from '../components/table/FinishPrizeSplit';
 import { cashChips, organizerChipsApi } from '../lib/organizer-chips-api';
+import { appLocale } from '../lib/appLocale';
+import { playMoney } from '../lib/tournamentMoney';
 
 type PlayerState = {
   seat: number; id?: string; nick?: string; country?: string; avatar?: string; stack?: number; bet?: number; totalBet?: number;
@@ -518,7 +521,7 @@ export function TablePage({ tableId }: { tableId: string }) {
         setReservation({ seat: msg.seat, until: msg.until });
       } else if (msg.type === 'joined') {
         everJoined.current = true;
-        if (!msg.observe) markSeatedHere(tableId);
+        if (!msg.observe) { markSeatedHere(tableId); rememberRecentTable(tableId); }
         setMySeat(msg.seat);
         if (msg.observe) setObserving(true); else {
           setObserving(false);
@@ -657,7 +660,7 @@ export function TablePage({ tableId }: { tableId: string }) {
     const label = document.createElement('span');
     // The socket handler keeps the first render's closures: read the live table state here.
     const tourney = !!stateRef.current?.tournament || stateRef.current?.walletKind === 'organizer_chips';
-    label.textContent = tourney ? Math.round(share.amount).toLocaleString('en-US') : money(share.amount);
+    label.textContent = tourney ? Math.round(share.amount).toLocaleString('en-US') : playMoney(share.amount);
     node.appendChild(document.createElement('i'));
     node.appendChild(label);
     el.appendChild(node);
@@ -750,13 +753,13 @@ export function TablePage({ tableId }: { tableId: string }) {
       }
       if (Array.isArray(evt.cards)) sound.play('show', { volume: .5 });
     } else if (evt.type === 'insurance_bought') {
-      toast({ kind: 'info', title: 'Insurance bought', body: `Premium ${money(evt.premium)} for the next hand` });
+      toast({ kind: 'info', title: 'Insurance bought', body: `Premium ${playMoney(evt.premium)} for the next hand` });
     } else if (evt.type === 'insurance_paid') {
-      toast({ kind: 'reward', title: 'Insurance paid', body: money(evt.amount) });
+      toast({ kind: 'reward', title: 'Insurance paid', body: playMoney(evt.amount) });
     } else if (evt.type === 'cashdrop') {
       setCashDrop({ amount: evt.amount, nick: evt.nick, rule: evt.rule });
       sound.play('cashdrop', { volume: .8 });
-      toast({ kind: 'reward', title: 'Rush Cash Drop', body: `${evt.nick} won ${money(evt.amount)}` });
+      toast({ kind: 'reward', title: 'Rush Cash Drop', body: `${evt.nick} won ${playMoney(evt.amount)}` });
       window.setTimeout(() => setCashDrop(null), 4500);
     } else if (evt.type === 'spin_win') {
       setFxEffect('spin_win');
@@ -764,19 +767,19 @@ export function TablePage({ tableId }: { tableId: string }) {
       sound.play('sngWin');
       setTimeout(() => sound.play('fireworks', { volume: .7 }), 600);
     } else if (evt.type === 'bounty') {
-      const pko=pkoSeatKnockout(evt,stateRef.current?.walletKind,money);
+      const pko=pkoSeatKnockout(evt,stateRef.current?.walletKind,playMoney);
       if(pko){
         const key=String(pko.winnerId),fx={id:fxId.current++,cashLabel:pko.cashLabel};
         setSeatKnockouts(m=>({...m,[key]:fx}));
         sound.play('coin');
         window.setTimeout(()=>setSeatKnockouts(m=>{if(m[key]?.id!==fx.id)return m;const {[key]:_done,...rest}=m;return rest;}),PKO_SEAT_KNOCKOUT_MS);
       } else {
-        const valueLabel=evt.chipEconomy||evt.playChips ? Number(evt.amount).toLocaleString() : money(evt.amount);
+        const valueLabel=evt.chipEconomy||evt.playChips ? Number(evt.amount).toLocaleString(appLocale()) : playMoney(evt.amount);
         const unitLabel=evt.chipEconomy ? 'Cash Chips' : evt.playChips ? 'Play Money' : '';
         if(Number(evt.amount)>0)setBountyReveals(q=>[...q,{id:fxId.current++,winnerNick:evt.winnerNick,bustedNick:evt.bustedNick,amount:evt.amount,valueLabel,unitLabel,mystery:!!evt.mystery,big:!!evt.bigPrize}]);
       }
     } else if (evt.type === 'tourney_payout') {
-      toast({ kind: 'reward', ...finishToast(evt, (n) => evt.playChips ? `${n.toLocaleString()} Play Money` : money(n)) });
+      toast({ kind: 'reward', ...finishToast(evt, (n) => evt.playChips ? `${n.toLocaleString(appLocale())} Play Money` : playMoney(n)) });
       sound.play('coin');
       // Any paid place gets the finish presentation with its real place and amount.
       const heroNow = stateRef.current?.players.find((p) => p && !p.empty && p.isMe);
@@ -1175,7 +1178,7 @@ export function TablePage({ tableId }: { tableId: string }) {
     return layout[rel % layout.length] || [50, 50];
   };
 
-  const chip = (v: number | undefined | null) => state?.tournament || organizerChips ? Math.round(v || 0).toLocaleString('en-US') : state?.spin ? spinTableChips(v, state.spin.chipUnit) : money(v || 0);
+  const chip = (v: number | undefined | null) => state?.tournament || organizerChips ? Math.round(v || 0).toLocaleString('en-US') : state?.spin ? spinTableChips(v, state.spin.chipUnit) : playMoney(v || 0);
   // Chips/BB display applies to stacks, bets, pots and the bet controls; amounts sent stay in chips.
   const amountOpts = { mode: stackMode, bb: state?.bb || 0, tournament: !!state?.tournament, chipUnit: state?.spin?.chipUnit };
   const amt = (v: number | undefined | null) => amountLabel(Number(v || 0), { ...amountOpts, formatChips: chip });
@@ -1435,13 +1438,13 @@ export function TablePage({ tableId }: { tableId: string }) {
     <div ref={tableRef} onWheel={onShuffleWheel} className={`table-screen theme-${theme.toLowerCase()}${state?.tournament ? ' table-tournament' : ''}${fourColor ? ' four-color' : ''}${animOff ? ' anim-off' : ''} layout-${buttonLayout} cards-${cardAnim} back-skin-${cardBack} front-${cardFront} room-bg-${roomBg}`} style={{ '--deal-speed': `${[0,.7,.58,.42,.32,.25][dealSpeed]}s` } as React.CSSProperties}>
       <div className="table-topbar">
         <span className={state?.tournament ? 'name tt-title-name' : 'name'}>{state?.name || 'Table'}</span>
-        {state?.tournament && <span className="name tt-title-line">{tableTitleLine({ name: state.name || 'Table', buyin: state.tournament.buyin, fee: state.tournament.fee, sb: state.sb, bb: state.bb, tableIndex: state.tournament.tableIndex }, state.walletKind, money)}</span>}
+        {state?.tournament && <span className="name tt-title-line">{tableTitleLine({ name: state.name || 'Table', buyin: state.tournament.buyin, fee: state.tournament.fee, sb: state.sb, bb: state.bb, tableIndex: state.tournament.tableIndex }, state.walletKind, playMoney)}</span>}
         <span className="pill">{state ? `${state.seats}-max` : ''}</span>
-        <span className={state?.tournament ? 'pill tt-title-dup' : 'pill'}>Blinds {state ? (state.tournament ? `${state.sb}/${state.bb}` : `${money(state.sb)}/${money(state.bb)}`) : ''}</span>
+        <span className={state?.tournament ? 'pill tt-title-dup' : 'pill'}>Blinds {state ? (state.tournament ? `${state.sb}/${state.bb}` : `${playMoney(state.sb)}/${playMoney(state.bb)}`) : ''}</span>
         <span className="pill">Hand #{state?.handNo ?? '-'}</span>
         {state?.rakePercent != null && state.rakeCap != null && <span className="pill">Rake {state.rakePercent}% · Cap {cashChips(state.rakeCap)}/hand</span>}
         {state?.spin && (state.spin.payoutModel === 'pooled' ? <span className="pill" style={{ color: '#ffd98a' }}>Pooled prize {cashChips(state.spin.prize || (state.spin.entryTotal || 0) - (state.spin.rakeAmount || 0))} · Rake {state.spin.rakePercent}%</span> : state.spin.multiplier ? <span className="pill" style={{ color: '#ffd98a' }}>Spin {state.spin.multiplier}x · {spinChips(state.spin.prize)}</span> : null)}
-        {state?.tournament && <span className={state.tournament.mysteryBattleStage ? 'pill' : 'pill tt-topbar-status'} style={{ color: '#ffd98a' }}>{state.tournament.mysteryBattleStage ? ({rush:'Rush',shootout:'Last-seat shootout',final:'Final table'} as Record<string,string>)[state.tournament.mysteryBattleStage]+' · ' : ''}Level {state.tournament.level}{state.tournament.nextBlindAt ? ` · ${Math.max(0, Math.floor((state.tournament.nextBlindAt - now) / 1000 / 60))}m ${Math.max(0, Math.floor((state.tournament.nextBlindAt - now) / 1000) % 60).toString().padStart(2, '0')}s` : ''} · Prize {tablePrizeText(state.tournament, state.walletKind, money)}</span>}
+        {state?.tournament && <span className={state.tournament.mysteryBattleStage ? 'pill' : 'pill tt-topbar-status'} style={{ color: '#ffd98a' }}>{state.tournament.mysteryBattleStage ? ({rush:'Rush',shootout:'Last-seat shootout',final:'Final table'} as Record<string,string>)[state.tournament.mysteryBattleStage]+' · ' : ''}Level {state.tournament.level}{state.tournament.nextBlindAt ? ` · ${Math.max(0, Math.floor((state.tournament.nextBlindAt - now) / 1000 / 60))}m ${Math.max(0, Math.floor((state.tournament.nextBlindAt - now) / 1000) % 60).toString().padStart(2, '0')}s` : ''} · Prize {tablePrizeText(state.tournament, state.walletKind, playMoney)}</span>}
         {state?.tournament && (state.tournament.tables || 1) > 1 && (
           <span className="pill tt-title-dup" style={{ color: '#ffd98a' }}>
             Table {state.tournament.tableIndex || 1}/{state.tournament.tables}
@@ -1484,7 +1487,7 @@ export function TablePage({ tableId }: { tableId: string }) {
       </div>
 
       {tableId && state && !state.tournament && !state.spin && !organizerChips && (
-        <DailyLeaderboardRibbon tableId={tableId} stake={`${money(state.sb)}/${money(state.bb)}`} refreshKey={vpipHand} />
+        <DailyLeaderboardRibbon tableId={tableId} stake={`${playMoney(state.sb)}/${playMoney(state.bb)}`} refreshKey={vpipHand} />
       )}
 
       {stage.mode !== 'portrait' && state && hudTournament && <TournamentHud walletKind={state.walletKind} tournament={hudTournament} sb={state.sb} bb={state.bb} ante={state.ante} />}
@@ -1663,9 +1666,9 @@ export function TablePage({ tableId }: { tableId: string }) {
         })}</div>}
         {!organizerChips && badBeat && <div className="bad-beat-banner" role="alert" onClick={() => setBadBeat(null)}>
           <div className="bbj-title">BAD BEAT JACKPOT!</div>
-          <div className="bbj-total">{money(badBeat.total)}</div>
+          <div className="bbj-total">{playMoney(badBeat.total)}</div>
           {badBeatRows(badBeat).map((row) => (
-            <div className="bbj-row" key={row.label}><span>{row.label}</span><b>{row.names}</b><em>{money(row.amount)}</em></div>
+            <div className="bbj-row" key={row.label}><span>{row.label}</span><b>{row.names}</b><em>{playMoney(row.amount)}</em></div>
           ))}
         </div>}
         {(state?.boards?.length ?? 0) > 1 ? (
@@ -2164,8 +2167,8 @@ export function TablePage({ tableId }: { tableId: string }) {
         <div className="spin-overlay win">
           <div className="spin-title">{finishTitle(tourneyWin.place)}</div>
           <div style={{ fontSize: 60, margin: '10px 0' }}>{!tourneyWin.place || tourneyWin.place === 1 ? '🏆' : '🏅'}</div>
-          <div className="spin-prize">{tourneyWin.nick} wins <b>{finishPrizeText(tourneyWin, (n) => tourneyWin.playChips ? `${Number(n).toLocaleString()} Play Money` : money(n))}</b></div>
-          {(() => { const split = finishBreakdown(tourneyWin, (n) => tourneyWin.playChips ? Number(n).toLocaleString() : money(n)); return split ? <FinishPrizeSplit split={split} unit={tourneyWin.playChips ? 'Play Money' : undefined} /> : null; })()}
+          <div className="spin-prize">{tourneyWin.nick} wins <b>{finishPrizeText(tourneyWin, (n) => tourneyWin.playChips ? `${Number(n).toLocaleString(appLocale())} Play Money` : playMoney(n))}</b></div>
+          {(() => { const split = finishBreakdown(tourneyWin, (n) => tourneyWin.playChips ? Number(n).toLocaleString(appLocale()) : playMoney(n)); return split ? <FinishPrizeSplit split={split} unit={tourneyWin.playChips ? 'Play Money' : undefined} /> : null; })()}
           <div className="spin-sub">{tourneyWin.tableName}</div>
           <button className="btn btn-gold" style={{ marginTop: 18 }} onClick={() => navigate('/')}>Back to lobby</button>
         </div>

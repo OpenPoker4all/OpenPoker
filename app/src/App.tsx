@@ -34,6 +34,7 @@ import { PlatformWorkspace } from './pages/PlatformWorkspace';
 import { RakeLab } from './pages/RakeLab';
 import { Organizers } from './pages/Organizers';
 import { Presentation } from './pages/presentation/Presentation';
+import { useI18n } from './lib/i18n';
 
 function ScaleStage({ children }: { children: React.ReactNode }) {
   const phoneIsLandscape = () => needsPortrait(screen, window.matchMedia('(pointer: coarse)').matches);
@@ -80,12 +81,13 @@ function ComingSoon({ title }: { title: string }) {
 }
 
 export default function App() {
-  const { loading, route } = useApp();
-  return <LoadingScreen ready={!loading} bypass={['/marketplace', '/presentation'].includes(route.split('?')[0])}><AppContent /></LoadingScreen>;
+  const { loading, route, brand } = useApp();
+  return <LoadingScreen ready={!loading} card={brand.intro} cardWide={brand.introWide} cardMs={brand.introSeconds * 1000} bypass={['/marketplace', '/presentation'].includes(route.split('?')[0])}><AppContent /></LoadingScreen>;
 }
 
 function AppContent() {
   const { route, navigate, toasts, dismissToast, loading, user, guest, splashDone, meta, installGate, authOffline, firstLaunch } = useApp();
+  const { lang } = useI18n();
 
   const page = useMemo(() => {
     const [path] = route.split('?');
@@ -122,7 +124,7 @@ function AppContent() {
       case 'admin': return <Admin />;
       default: return <ComingSoon title="Not found" />;
     }
-  }, [route, loading]);
+  }, [route, loading, lang]);
 
   // The catalog is public and has its own layout, loading state and account controls.
   // Viewing it never creates a guest player or requires installation of the poker app.

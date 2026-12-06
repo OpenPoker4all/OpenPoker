@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { subscribePrefs } from './prefsSync';
+import { setAppLanguage } from './appLocale';
 
 export const LANGS: { code: string; label: string }[] = [
   { code: 'en', label: 'English' }, { code: 'ro', label: 'Română' }, { code: 'de', label: 'Deutsch' },
@@ -147,6 +148,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
 
   const setLang = useCallback((code: string) => {
     localStorage.setItem('ggpoker.language', code);
+    setAppLanguage(code);
     const previousLang = langRef.current;
     setLangState(code);
     langRef.current = code;

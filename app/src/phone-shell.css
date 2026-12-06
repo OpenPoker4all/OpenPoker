@@ -727,3 +727,28 @@
 }
 
 @media(max-width:767px){.me-clock .late-registration-clock.long{font-size:16px;padding-top:3px}}
+
+/* Welcome screen footer on phones: one line of equal links, no orphan divider. */
+@media (max-width: 760px) {
+  .login2-foot { flex-wrap: nowrap; gap: 0 14px; padding: 8px 12px calc(14px + env(safe-area-inset-bottom, 0px)); font-size: 11.5px; white-space: nowrap; }
+  .login2-foot button, .login2-foot a { font: inherit; padding: 0; background: none; border: 0; }
+  .login2-foot .divider { display: none; }
+  .login2-splash-actions { margin-top: 16px; }
+}
+@media (max-width: 360px) {
+  .login2-foot { gap: 0 10px; font-size: 10.5px; }
+}
+
+/* Phone Casino: the Gamingo lobby scrolls inside the casino list and keeps the page's side margins. */
+@media (max-width: 760px) {
+  .mc > .gg-lobby { margin: 14px var(--ph-pad, 13px) 22px; }
+  /* Organizers: the page is the shell's only child and must scroll itself, like .page. */
+  .pshell-body > .org-page { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: calc(var(--ph-nav-h, 64px) + 28px + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* Phone profile: the four stats sit in a compact 2×2 grid instead of four full-width cards. */
+@media (max-width: 760px) {
+  .grid.profile-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .grid.profile-stats > .card { padding: 12px 14px; }
+  .grid.profile-stats .stat-big { font-size: 22px; line-height: 1.2; overflow-wrap: anywhere; }
+}

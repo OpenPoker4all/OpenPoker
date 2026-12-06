@@ -1,0 +1,49 @@
+/* Desktop top header (logo, POKER / TOURNAMENTS / ORGANIZERS / SLOTS / CASINO, Bad Beat Jackpot,
+   avatar panel): a frosted glass bar with a gold hairline, the nav as a glass track whose open
+   item is a glossy red pill with a gold rim, and the avatar panel as a glass card with a gold
+   edge. Sizes and spacing stay as desktop-header-fit.css sets them, so the header still fits on
+   one row. Loaded after desktop-header-fit.css. */
+@media (min-width: 761px) {
+  .app-header {
+    background:
+      radial-gradient(40% 160% at 50% -40%, rgba(231, 194, 115, .1), transparent 70%),
+      linear-gradient(180deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .01)),
+      linear-gradient(180deg, #121112, #0a0a0b);
+    border-bottom-color: transparent;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .05);
+  }
+  .app-header::after {
+    content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; pointer-events: none;
+    background: linear-gradient(90deg, transparent, rgba(231, 194, 115, .55) 20%, rgba(255, 241, 194, .8) 50%, rgba(231, 194, 115, .55) 80%, transparent);
+  }
+  .topnav {
+    border-color: rgba(231, 194, 115, .28);
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .015)),
+      rgba(10, 10, 11, .8);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), inset 0 -1px 3px rgba(0, 0, 0, .6), 0 4px 14px rgba(0, 0, 0, .4);
+  }
+  .topnav button { color: #c9c4b9; }
+  .topnav button:hover:not(.active) { color: #fff; background: rgba(255, 255, 255, .07); }
+  .topnav button.active {
+    position: relative;
+    background: linear-gradient(180deg, #f04a5a, #b3172a 60%, #8e1020);
+    box-shadow: 0 0 0 1px rgba(242, 196, 92, .6), 0 4px 14px rgba(200, 30, 50, .45), inset 0 1px 0 rgba(255, 255, 255, .35);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, .45);
+  }
+  .topnav button.active::after {
+    content: ''; position: absolute; left: 22%; right: 22%; bottom: -1px; height: 2px; border-radius: 2px; pointer-events: none;
+    background: linear-gradient(90deg, transparent, #fff1c2, transparent); box-shadow: 0 0 8px rgba(242, 196, 92, .9);
+  }
+  .topnav button:focus-visible { outline: 2px solid #f2c45c; outline-offset: 2px; }
+  .account-block {
+    border: 1px solid rgba(231, 194, 115, .3); border-top: 0;
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .015)),
+      rgba(14, 13, 15, .96);
+    box-shadow: 0 12px 24px rgba(0, 0, 0, .5), inset 0 -1px 0 rgba(231, 194, 115, .25);
+  }
+}
+@media (min-width: 761px) and (prefers-reduced-motion: reduce) {
+  .topnav button { transition: none; }
+}

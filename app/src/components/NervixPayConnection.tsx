@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { getToken } from '../lib/api';
 import { useApp } from '../lib/store';
+import { appLocale } from '../lib/appLocale';
 
 type Connection = {
   enabled: boolean; hasRecord: boolean;
@@ -45,11 +46,11 @@ export function NervixPayConnection() {
       {data && !data.enabled && <p>Account linking is not enabled on this installation yet. You can still manage your NervixPay account and use free Play Money.</p>}
       {data?.status === 'verified' && <>
         <p>{data.mode === 'live' ? 'Your approved live connection is available for supported payment features. Each payment still needs its own request and confirmation.' : 'Test connection only. It cannot collect live payments.'}</p>
-        {data.credentialExpiresAt && <p>Approval expires {new Date(data.credentialExpiresAt).toLocaleString()}. Reconnect when it expires.</p>}
+        {data.credentialExpiresAt && <p>Approval expires {new Date(data.credentialExpiresAt).toLocaleString(appLocale())}. Reconnect when it expires.</p>}
       </>}
       {data?.userCode && <div className="nervixpay-approval"><p>In NervixPay, review the request from OpenPlayers and enter this approval code:</p><strong>{data.userCode}</strong>
         {data.verificationUri === 'https://nervixpay.live/integrations' && <a className="mp-button mp-button-primary" href={data.verificationUri} target="_blank" rel="noopener noreferrer">Review and approve in NervixPay</a>}
-        {data.expiresAt && <p>Complete approval before {new Date(data.expiresAt).toLocaleTimeString()}.</p>}
+        {data.expiresAt && <p>Complete approval before {new Date(data.expiresAt).toLocaleTimeString(appLocale())}.</p>}
       </div>}
       {data && ['pending', 'verifying'].includes(data.status) && <><p>After approving there, check here. Allow at least five seconds between checks.</p><button className="mp-button mp-button-primary" disabled={busy} onClick={() => void run('/poll', 'POST', {})}>Check approval</button></>}
       {data?.enabled && !['pending', 'starting', 'verifying', 'verified'].includes(data.status) && <form onSubmit={e => { e.preventDefault(); void run('/connect', 'POST', { merchantId: merchantId.trim(), mode }); }}>

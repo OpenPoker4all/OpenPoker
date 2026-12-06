@@ -1,0 +1,80 @@
+/* Tournament series bar on desktop, to sit on the gold ledger list (desktop-tournament-ledger.css).
+   GGPoker shows a row of series logos, then a second row of filter chips. Ours had the same two rows,
+   but the chips repeated the series one for one, and the series strip cut off at "Phased".
+   Now one bar does the job:
+   - A single dark rail with a gold hairline, the series as segments split by thin dividers (no boxes).
+   - Each segment stacks its 3D emblem over a short uppercase label, so all eleven series fit at
+     1440 and at 1140 with no hidden scroll.
+   - Resting emblems are slightly dimmed; the chosen one sits in a gold spotlight: the emblem lifts
+     and glows, the label turns gold foil, and a glowing gold bar runs under it.
+   - The repeated chip row is hidden on desktop (the phone keeps it), which gives the list a row back.
+   Loaded after tournaments-ref.css, premium.css and desktop-series-bar.css. */
+@media (min-width: 761px) {
+  .tref > .tref-series {
+    gap: 0; padding: 0 6px; align-items: stretch; overflow-x: auto;
+    border-bottom: 1px solid rgba(231, 194, 115, .18);
+    background:
+      linear-gradient(180deg, rgba(242, 196, 92, .06), transparent 30%),
+      repeating-linear-gradient(90deg, rgba(255, 255, 255, .012) 0 1px, transparent 1px 3px),
+      linear-gradient(180deg, #121114, #0a090b);
+    box-shadow: inset 0 1px 0 rgba(255, 241, 194, .12);
+    -webkit-mask-image: none; mask-image: none;
+  }
+  .tref > .tref-series .tref-series-tab {
+    position: relative; flex: 1 1 0; min-width: 74px; max-width: 128px; height: 64px; padding: 6px 6px 7px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    border: 0; border-radius: 0; background: none; box-shadow: none; color: #a9a39a; opacity: 1; transform: none;
+    transition: color .2s, background .25s;
+  }
+  /* Thin dividers between segments. */
+  .tref > .tref-series .tref-series-tab + .tref-series-tab::before {
+    content: ''; position: absolute; left: 0; top: 14px; bottom: 14px; width: 1px;
+    background: linear-gradient(180deg, transparent, rgba(255, 255, 255, .09), transparent);
+  }
+  .tref > .tref-series .tref-series-tab img {
+    width: 28px; height: 28px; flex: 0 0 auto;
+    filter: saturate(.55) brightness(.78) drop-shadow(0 2px 3px rgba(0, 0, 0, .6));
+    transition: transform .25s var(--spring, ease), filter .25s;
+  }
+  .tref > .tref-series .tref-series-label {
+    max-width: 100%; font-size: 9.5px; font-weight: 800; line-height: 1.25; letter-spacing: .07em; text-transform: uppercase;
+    text-align: center; overflow: hidden; text-wrap: balance;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  }
+
+  .tref > .tref-series .tref-series-tab:hover:not(.on) { color: #f1ece2; background: radial-gradient(60% 70% at 50% 100%, rgba(255, 255, 255, .06), transparent 70%); }
+  .tref > .tref-series .tref-series-tab:hover:not(.on) img { transform: translateY(-1px) scale(1.06); filter: saturate(1) brightness(1) drop-shadow(0 2px 3px rgba(0, 0, 0, .6)); }
+
+  /* The chosen series: a gold spotlight from below, lifted glowing emblem, gold-foil label, gold bar. */
+  .tref > .tref-series .tref-series-tab.on {
+    color: #f2d58a;
+    background:
+      radial-gradient(70% 90% at 50% 110%, rgba(242, 196, 92, .28), transparent 70%),
+      linear-gradient(180deg, transparent 40%, rgba(242, 196, 92, .06));
+  }
+  .tref > .tref-series .tref-series-tab.on img {
+    transform: translateY(-2px) scale(1.14);
+    filter: saturate(1.1) drop-shadow(0 3px 4px rgba(0, 0, 0, .7)) drop-shadow(0 0 10px rgba(242, 196, 92, .6));
+  }
+  .tref > .tref-series .tref-series-tab.on .tref-series-label {
+    background: linear-gradient(180deg, #fff 10%, #f2d58a 60%, #c9962f);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .tref > .tref-series .tref-series-tab.on::after {
+    content: ''; position: absolute; left: 16%; right: 16%; bottom: 0; height: 3px; border-radius: 3px 3px 0 0;
+    background: linear-gradient(90deg, #a97a18, #ffe79a 50%, #a97a18);
+    box-shadow: 0 0 10px rgba(242, 196, 92, .85), 0 -2px 12px rgba(242, 196, 92, .35);
+  }
+  .tref > .tref-series .tref-series-tab:focus-visible { outline: 2px solid #f2c45c; outline-offset: -3px; }
+
+  /* The chips repeated the series bar one for one. */
+  .tref > .tref-chips { display: none; }
+}
+@media (min-width: 761px) and (max-width: 1180px) {
+  .tref > .tref-series .tref-series-tab { min-width: 64px; padding-inline: 3px; }
+  .tref > .tref-series .tref-series-label { font-size: 8.5px; letter-spacing: .04em; }
+}
+@media (min-width: 761px) and (prefers-reduced-motion: reduce) {
+  .tref > .tref-series .tref-series-tab, .tref > .tref-series .tref-series-tab img { transition: none; }
+  .tref > .tref-series .tref-series-tab:hover:not(.on) img { transform: none; }
+}

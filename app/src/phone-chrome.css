@@ -1,0 +1,68 @@
+/* The centre halo turns its gradient angle, not its box, like the clock halo and chip ring. */
+@property --nav-halo-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+/* Phone top bar (by the camera) and bottom bar (by the fingerprint), on every phone screen.
+   The top bar is frosted glass with a gold hairline; the balance is a gold glass pill and the avatar
+   wears a gold ring. The bottom bar is a glass dock: the open tab sits on a lit gold plate, and the
+   centre OpenPlayers button has a slowly turning gold halo. Loaded after phone-shell.css. */
+@media (max-width: 760px) {
+  .p-topbar {
+    background: linear-gradient(180deg, rgba(22, 20, 26, .92), rgba(10, 9, 12, .88));
+    -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2);
+    border-bottom: 0; box-shadow: 0 10px 24px -12px rgba(0, 0, 0, .8);
+  }
+  .p-topbar::after {
+    content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; pointer-events: none;
+    background: linear-gradient(90deg, transparent, rgba(242, 196, 92, .55), transparent);
+  }
+  .p-topbar .p-online {
+    padding: 2px 7px 2px 6px; border-radius: 999px; background: rgba(61, 220, 132, .1); border: 1px solid rgba(61, 220, 132, .28);
+  }
+  .p-wallet b {
+    position: relative; overflow: hidden; color: #f8d97c; border-color: rgba(242, 196, 92, .5);
+    background: linear-gradient(160deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .02) 55%), linear-gradient(180deg, #241d10, #15120c);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 0 14px -6px rgba(242, 196, 92, .8);
+    text-shadow: 0 0 8px rgba(242, 196, 92, .35);
+  }
+  .p-wallet b::after {
+    content: ''; position: absolute; inset: 0 auto 0 -40%; width: 40%; pointer-events: none;
+    background: linear-gradient(100deg, transparent, rgba(255, 240, 200, .28), transparent); transform: skewX(-18deg);
+    animation: pWalletShine 6s ease-in-out infinite;
+  }
+  @keyframes pWalletShine { 0%, 75% { left: -40%; } 100% { left: 120%; } }
+  /* The avatar sets its own inline shadow, so the gold ring is drawn by the button around it. */
+  .p-avatar-btn::before {
+    content: ''; position: absolute; inset: 1px; border-radius: 50%; pointer-events: none;
+    border: 1.5px solid rgba(242, 196, 92, .8); box-shadow: 0 0 12px -2px rgba(242, 196, 92, .65);
+  }
+
+  .mobile-nav {
+    background: linear-gradient(180deg, rgba(34, 32, 38, .9), rgba(16, 15, 19, .95));
+    -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2);
+    border-top: 0; border-radius: 20px 20px 0 0;
+    box-shadow: 0 -12px 30px rgba(0, 0, 0, .7), inset 0 1px 0 rgba(255, 255, 255, .08);
+  }
+  .mobile-nav::before {
+    content: ''; position: absolute; left: 14px; right: 14px; top: 0; height: 1px; pointer-events: none;
+    background: linear-gradient(90deg, transparent, rgba(242, 196, 92, .6), transparent);
+  }
+  .mobile-nav-item.on:not(.center)::before {
+    width: 58px; height: 48px; border-radius: 14px;
+    background: radial-gradient(70% 80% at 50% 40%, rgba(242, 196, 92, .26), transparent 75%), rgba(255, 255, 255, .04);
+    border: 1px solid rgba(242, 196, 92, .3); box-shadow: 0 0 16px -6px rgba(242, 196, 92, .7);
+  }
+  .mobile-nav-item.on .mobile-nav-emblem { filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .6)) drop-shadow(0 0 8px rgba(242, 196, 92, .55)); }
+  .mobile-nav-item.on .mobile-nav-label { text-shadow: 0 0 8px rgba(242, 196, 92, .5); }
+  .mobile-nav .center { position: relative; }
+  .mobile-nav .center::after {
+    content: ''; display: block; position: absolute; left: 50%; top: 50%; width: 80px; height: 80px; margin: -51px 0 0 -40px;
+    border-radius: 50%; pointer-events: none; z-index: 1;
+    background: conic-gradient(from var(--nav-halo-a), rgba(242, 196, 92, .22) 0 55%, #f2c45c 75%, #fff1c2 85%, #f2c45c 92%, rgba(242, 196, 92, .22) 100%);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+    mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+    filter: drop-shadow(0 0 4px rgba(242, 196, 92, .8)); animation: pNavHalo 4s linear infinite;
+  }
+  @keyframes pNavHalo { to { --nav-halo-a: 360deg; } }
+}
+@media (max-width: 760px) and (prefers-reduced-motion: reduce) {
+  .p-wallet b::after, .mobile-nav .center::after { animation: none; }
+}

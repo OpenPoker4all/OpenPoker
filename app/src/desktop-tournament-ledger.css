@@ -1,0 +1,263 @@
+/* Desktop tournament list as a gold ledger (compared with GGPoker's desktop Tournaments lobby).
+   GG lists dense rows on one dark surface, lifts headline events onto brushed-gold plaques, and
+   lets coloured countdowns carry the time. This goes further:
+   - One continuous surface with hairlines and soft zebra instead of a pile of rounded cards, and
+     format badges inline after the name, so far more events fit on screen.
+   - The countdown is the start column's headline in large tabular numerals, coloured by phase
+     (green: starts in, red with a pulsing dot: late registration, gold: running, grey: finished),
+     under a small phase label with its own glowing dot.
+   - Headline events (a 75,000+ prize, .featured) get our own plaque: a brushed-gold ticket with
+     notched ends, an engraved dark title and a light glint that crosses it every few seconds.
+   - Players shows a seat-fill meter under the count; the prize is large gold foil with a GTD tag.
+   - The selected row takes a crimson wash with a gold rail, the hover a gold wash.
+   Column grid widened for the larger numbers; header and rows share it. Loaded after
+   tournaments-ref.css, premium.css, desktop-event-rows.css and desktop-tournament-head.css. */
+@property --tl-glint { syntax: '<percentage>'; inherits: false; initial-value: -30%; }
+
+@media (min-width: 761px) {
+  .tref-main { --tl-cols: 128px minmax(0, 1fr) 92px 108px 132px; }
+  .tref-main .tref-head { grid-template-columns: var(--tl-cols); }
+  .tref-main .tref-head > span { font-size: 10px; letter-spacing: .1em; color: #b3ad9f; }
+
+  /* One surface, hairlines between rows. */
+  .tref-main .tref-rows {
+    gap: 0; margin: 6px 8px 8px; padding: 0; border-radius: 12px;
+    border: 1px solid rgba(231, 194, 115, .14);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .025), transparent 120px), #0c0c0e;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04);
+  }
+  .tref-rows .tref-row, .tref-rows .tref-row:nth-child(even) {
+    grid-template-columns: var(--tl-cols); min-height: 34px; padding-right: 12px;
+    border: 0; border-bottom: 1px solid rgba(255, 255, 255, .045); border-radius: 0; overflow: visible;
+    background: transparent; box-shadow: none; transform: none;
+    transition: background .16s ease;
+  }
+  .tref-rows .tref-row:nth-child(even) { background: rgba(255, 255, 255, .018); }
+  .tref-rows .tref-row:last-child { border-bottom: 0; }
+  .tref-rows .tref-row::before { top: 0; bottom: 0; width: 2px; border-radius: 0; opacity: 0; box-shadow: none; transition: opacity .16s; }
+  .tref-rows .tref-row.phase-late::before, .tref-rows .tref-row.phase-running::before { opacity: .9; box-shadow: 0 0 8px var(--row-accent); }
+  /* Hover: a soft gold light that follows the pointer along the row (--mx, set on pointer move),
+     gold hairlines above and below, and a brighter name. */
+  .tref-rows .tref-row:hover {
+    transform: none;
+    background:
+      radial-gradient(220px 70px at var(--mx, 30%) 50%, rgba(242, 196, 92, .13), transparent 70%),
+      rgba(255, 255, 255, .025);
+    box-shadow: inset 0 1px 0 rgba(242, 196, 92, .16), inset 0 -1px 0 rgba(242, 196, 92, .16);
+  }
+  .tref-rows .tref-row:hover::before { opacity: 1; }
+  .tref-rows .tref-row:hover:not(.featured) .tref-name b { color: #fff; }
+
+  /* Selected: red already means late registration, so the chosen row is framed in gold instead:
+     a warm wash, a gold frame, a glowing gold rail on the left and a gold arrow on the right that
+     points at the details panel beside it. */
+  .tref-rows .tref-row.on, .tref-rows .tref-row.on:hover {
+    position: relative; z-index: 1;
+    background:
+      radial-gradient(220px 70px at var(--mx, 30%) 50%, rgba(242, 196, 92, .1), transparent 70%),
+      linear-gradient(90deg, rgba(242, 196, 92, .2), rgba(242, 196, 92, .07) 55%, rgba(242, 196, 92, .12));
+    box-shadow: inset 0 0 0 1px rgba(242, 196, 92, .6), 0 0 18px -6px rgba(242, 196, 92, .55);
+  }
+  .tref-rows .tref-row.on::before { opacity: 1; width: 3px; background: linear-gradient(180deg, #fff1c2, #d8b15f); box-shadow: 0 0 10px rgba(242, 196, 92, .9); }
+  .tref-rows .tref-row.on::after {
+    content: ''; position: absolute; right: 3px; top: 50%; width: 7px; height: 10px; margin-top: -5px; pointer-events: none;
+    background: linear-gradient(180deg, #ffe79a, #c9962f); clip-path: polygon(0 0, 100% 50%, 0 100%);
+    filter: drop-shadow(0 0 4px rgba(242, 196, 92, .9));
+  }
+  .tref-rows .tref-row.on:not(.featured) .tref-name b { color: #fff6d6; }
+
+  /* Start: colour alone says the phase (green: registration open, red: late registration open,
+     orange: late registration closed, gold: finished). The phase word stays for screen readers only;
+     on screen a glowing dot and the time, both in the phase colour, on one line. */
+  .tref-rows .tref-row { --row-time: #7ff0a6; }
+  .tref-rows .tref-row.phase-registering { --row-accent: #35c46a; --row-time: #7ff0a6; }
+  .tref-rows .tref-row.phase-late { --row-accent: #ff4d5e; --row-time: #ff6b78; }
+  .tref-rows .tref-row.phase-running { --row-accent: #ff9a2e; --row-time: #ffb35c; --row-soft: rgba(255, 154, 46, .14); }
+  .tref-rows .tref-row.phase-completed { --row-accent: #f2c45c; --row-time: #f2d58a; --row-soft: rgba(242, 196, 92, .1); }
+  .tref-rows .tref-start {
+    position: relative; margin: 0; padding: 0 0 0 14px; border: 0; background: none;
+    display: flex; flex-direction: row; align-items: center; gap: 8px;
+  }
+  .tref-rows .tref-start::before {
+    content: ''; width: 7px; height: 7px; border-radius: 50%; flex: 0 0 auto;
+    background: var(--row-accent); box-shadow: 0 0 7px var(--row-accent);
+  }
+  .tref-rows .tref-row.phase-late .tref-start::before { animation: tlDot 1.2s ease-in-out infinite; }
+  .tref-rows .tref-start b, .tref-rows .tref-row.phase-running .tref-start b {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+  .tref-rows .tref-start small, .tref-rows .tref-start .late-registration-clock {
+    margin: 0; font-size: 14px; font-weight: 800; letter-spacing: -.01em; font-variant-numeric: tabular-nums;
+    color: var(--row-time); text-shadow: 0 0 10px color-mix(in srgb, var(--row-accent) 40%, transparent);
+  }
+  /* In late registration the closing countdown replaces the start time. */
+  .tref-rows .tref-start .late-registration-clock ~ small { display: none; }
+
+  /* Event name. */
+  .tref-rows .tref-name { padding-left: 10px; gap: 9px; }
+  .tref-rows .tref-name b { font-size: 13px; font-weight: 700; color: #f3efe6; letter-spacing: -.005em; }
+  .tref-rows .tref-name-stack { display: flex; flex-direction: row; align-items: center; gap: 8px; min-width: 0; flex: 1 1 auto; }
+  .tref-rows .tref-name-line { flex: 0 0 auto; max-width: 100%; min-width: 0; }
+  .tref-rows .tref-badges {
+    /* Right-aligned on the name line; a badge that does not fit wraps onto a hidden second line,
+       so badges drop out whole instead of being cut. */
+    flex: 1 1 0; min-width: 0; flex-wrap: wrap; height: 15px; overflow: hidden; justify-content: flex-end; align-content: flex-start; margin-left: auto;
+    -webkit-mask: none; mask: none;
+  }
+  .tref-rows .tref-badges { container-type: inline-size; }
+  .tref-rows .tref-badge { flex: 0 0 auto; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* A long name leaves no room: no badge rather than a sliver of one. */
+  @container (max-width: 36px) { .tref-rows .tref-badge { display: none; } }
+  .tref-rows .tref-badge { padding: 0 5px; border-radius: 4px; font-size: 8.5px; line-height: 15px; letter-spacing: .05em; }
+
+  /* Figures. */
+  /* Buy-in: a small poker-chip mark coloured by the buy-in band (Low silver, Medium gold, High
+     ruby, Super black and gold), then the total. Hover shows the split: buy-in + fee. A freeroll
+     is a green pill. */
+  .tref-rows .tref-buyin {
+    display: flex; align-items: center; gap: 7px; justify-self: stretch;
+    margin: 0; padding: 0 0 0 12px; border: 0; border-radius: 0; background: none;
+    font-size: 12.5px; font-weight: 800; color: #ece7dc; font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .tref-rows .tref-buyin span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .tref-rows .tref-chip-mark {
+    --c: #b9bcc4; --edge: #f4f4f6; --core: #8d9099;
+    width: 13px; height: 13px; flex: 0 0 13px; border-radius: 50%;
+    background:
+      radial-gradient(circle, var(--core) 0 34%, var(--edge) 35% 41%, transparent 42%),
+      repeating-conic-gradient(var(--c) 0 37deg, var(--edge) 37deg 45deg);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, .55), 0 1px 3px rgba(0, 0, 0, .6), inset 0 0 0 1px rgba(255, 255, 255, .18);
+  }
+  .tref-rows .band-low .tref-chip-mark { --c: #e0b04a; --edge: #fff3c8; --core: #b8862a; }
+  .tref-rows .band-mid .tref-chip-mark { --c: #d8263a; --edge: #ffe1e4; --core: #9a1324; }
+  .tref-rows .band-high .tref-chip-mark { --c: #17151a; --edge: #f2c45c; --core: #2a2420; box-shadow: 0 0 0 1px rgba(242, 196, 92, .6), 0 0 8px rgba(242, 196, 92, .45); }
+  .tref-rows .band-high { color: #f8d97c; }
+  .tref-rows .tref-free {
+    padding: 0 8px; border-radius: 999px; font-size: 10px; font-weight: 900; letter-spacing: .06em; line-height: 18px; text-transform: uppercase;
+    color: #062611; background: linear-gradient(180deg, #8ff0b0, #2fae62);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 0 8px rgba(53, 196, 106, .4);
+  }
+  .tref-rows .tref-row.featured .tref-buyin { color: #fff6d6; }
+
+  /* Players: count over the cap, and a segmented seat meter that warms as the field fills
+     (green, then gold past half, then red when nearly full). An empty field is quiet grey. */
+  .tref-rows .tref-players {
+    display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px;
+    margin: 0; padding: 0 0 0 12px; border: 0; border-radius: 0; background: none;
+  }
+  .tref-rows .tref-players-count {
+    display: flex; align-items: baseline; gap: 5px; font-size: 12.5px; font-weight: 800; color: #7ff0a6; font-variant-numeric: tabular-nums;
+  }
+  .tref-rows .tref-players-count small { margin-left: -3px; font-size: 10px; font-weight: 600; color: #77736b; }
+  .tref-rows .tref-players-count::before {
+    content: ''; align-self: center; width: 13px; height: 10px; flex: 0 0 auto; background: currentColor; opacity: .9;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 20'%3E%3Ccircle cx='9' cy='5' r='4.5'/%3E%3Cpath d='M0 19c0-5 4-8 9-8s9 3 9 8z'/%3E%3Ccircle cx='19' cy='6' r='3.5'/%3E%3Cpath d='M19.5 11.5c3.6 0 6.5 2.6 6.5 7.5h-6c0-3-1-5.5-3-7.2.8-.2 1.6-.3 2.5-.3z'/%3E%3C/svg%3E") center / contain no-repeat;
+            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 20'%3E%3Ccircle cx='9' cy='5' r='4.5'/%3E%3Cpath d='M0 19c0-5 4-8 9-8s9 3 9 8z'/%3E%3Ccircle cx='19' cy='6' r='3.5'/%3E%3Cpath d='M19.5 11.5c3.6 0 6.5 2.6 6.5 7.5h-6c0-3-1-5.5-3-7.2.8-.2 1.6-.3 2.5-.3z'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+  .tref-rows .tref-players.empty .tref-players-count { color: #8d8a84; }
+  .tref-rows .tref-players.empty .tref-players-count::before { opacity: .55; }
+  .tref-rows .tref-seat-fill {
+    --heat: #35c46a; --heat-hi: #7ff0a6;
+    position: relative; display: block; width: 72px; height: 4px; overflow: hidden;
+    background: rgba(255, 255, 255, .09);
+    -webkit-mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 7.5px); mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 7.5px);
+  }
+  .tref-rows .tref-seat-fill.heat-mid { --heat: #c9962f; --heat-hi: #ffe08a; }
+  .tref-rows .tref-seat-fill.heat-high { --heat: #d8263a; --heat-hi: #ff7a86; }
+  .tref-rows .tref-seat-fill::after {
+    content: ''; position: absolute; inset: 0 auto 0 0; width: var(--fill);
+    background: linear-gradient(90deg, var(--heat), var(--heat-hi)); box-shadow: 0 0 6px var(--heat-hi);
+  }
+  .tref-rows .tref-players.empty .tref-seat-fill { opacity: .6; }
+
+  /* Prize: right-aligned so the amounts line up by their last digit, large gold foil, and a small
+     gold "GTD" seal before it when the prize is guaranteed. A zero prize is quiet grey. */
+  .tref-rows .tref-prize {
+    display: flex; flex-direction: row-reverse; align-items: center; justify-content: flex-start; gap: 6px;
+    padding: 0 4px 0 8px; filter: none; background: none; color: inherit; min-width: 0;
+  }
+  .tref-rows .tref-prize-amount {
+    font-size: 14px; font-weight: 900; letter-spacing: -.01em; font-variant-numeric: tabular-nums; white-space: nowrap;
+    background: linear-gradient(180deg, #fff6d6 5%, #f8d97c 50%, #c9962f 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 8px rgba(242, 196, 92, .3));
+  }
+  .tref-rows .tref-prize-gtd {
+    display: grid; place-items: center; height: 15px; padding: 0 5px; border-radius: 999px;
+    font-size: 7.5px; font-weight: 900; letter-spacing: .1em; line-height: 1; color: #2a1a03;
+    background: linear-gradient(180deg, #ffe79a, #c9962f); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 0 6px rgba(242, 196, 92, .35);
+  }
+  .tref-rows .tref-prize.empty .tref-prize-amount { background: none; color: #77736b; -webkit-text-fill-color: #77736b; filter: none; }
+  .tref-main > .tref-head > span:nth-child(5) { justify-content: flex-end; padding-right: 4px; }
+
+  /* Headline events: a brushed-gold ticket plaque behind the event name. */
+  .tref-rows .tref-row.featured { min-height: 40px; }
+  /* Headline events (75,000+ prize). The whole row is lit: a warm gold wash with gold hairlines.
+     The name sits on a ribbon plaque: brushed gold with chevron-cut ends, a bevel (light top edge,
+     dark bottom edge), an inner engraved frame, a trophy medallion at the left end, an engraved
+     dark title, badges as dark inlays at the right, and a light glint that crosses it every few
+     seconds. The prize gets a brighter, glowing foil. */
+  .tref-rows .tref-row.featured:not(.on) {
+    background: linear-gradient(90deg, rgba(242, 196, 92, .13), rgba(242, 196, 92, .04) 55%, rgba(242, 196, 92, .02));
+    box-shadow: inset 0 1px 0 rgba(242, 196, 92, .22), inset 0 -1px 0 rgba(242, 196, 92, .22);
+  }
+  .tref-rows .tref-row.featured:not(.on):hover {
+    background:
+      radial-gradient(220px 70px at var(--mx, 30%) 50%, rgba(242, 196, 92, .16), transparent 70%),
+      linear-gradient(90deg, rgba(242, 196, 92, .15), rgba(242, 196, 92, .05) 55%, rgba(242, 196, 92, .03));
+  }
+  .tref-rows .tref-row.featured .tref-name {
+    position: relative; isolation: isolate; align-self: stretch; margin: 4px 10px 4px 4px; padding: 0 18px 0 14px; gap: 8px;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 50%, 100% 100%, 0 100%, 9px 50%);
+    background:
+      repeating-linear-gradient(90deg, rgba(255, 255, 255, .06) 0 1px, transparent 1px 3px),
+      linear-gradient(180deg, #fff0b8 0%, #f1cd70 22%, #c8952f 55%, #a8761c 72%, #e6c065 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .85), inset 0 2px 0 rgba(255, 246, 214, .35), inset 0 -1px 0 rgba(80, 50, 8, .75), inset 0 -2px 0 rgba(120, 80, 15, .3);
+  }
+  /* Engraved inner frame, following the chevron ends. */
+  .tref-rows .tref-row.featured .tref-name::before {
+    content: ''; position: absolute; inset: 3px 4px; z-index: -1; pointer-events: none;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 50%, 100% 100%, 0 100%, 8px 50%);
+    background:
+      linear-gradient(90deg, rgba(90, 60, 10, .45), rgba(90, 60, 10, .45)) top / 100% 1px no-repeat,
+      linear-gradient(90deg, rgba(255, 246, 214, .5), rgba(255, 246, 214, .5)) bottom / 100% 1px no-repeat;
+  }
+  .tref-rows .tref-row.featured .tref-name::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(105deg, transparent calc(var(--tl-glint) - 10%), rgba(255, 255, 255, .6) var(--tl-glint), transparent calc(var(--tl-glint) + 10%));
+    mix-blend-mode: soft-light; animation: tlGlint 6s ease-in-out infinite;
+  }
+  /* Trophy medallion in place of the mode dot. */
+  .tref-rows .tref-row.featured .tref-dot {
+    width: 22px; height: 22px; flex: 0 0 22px; border-radius: 50%;
+    background: url('/assets/ui/emblems/emblem-trophy.webp') center / 17px no-repeat, radial-gradient(circle at 50% 35%, #3a2706, #1a1003);
+    box-shadow: 0 0 0 1.5px #fff1c2, 0 0 0 2.5px rgba(90, 60, 10, .7), 0 2px 4px rgba(60, 35, 5, .6);
+  }
+  .tref-rows .tref-row.featured .tref-name b {
+    color: #2a1a03; font-weight: 800; letter-spacing: .005em;
+    text-shadow: 0 1px 0 rgba(255, 246, 214, .7), 0 -1px 0 rgba(90, 60, 10, .25);
+  }
+  .tref-rows .tref-row.featured .tref-name em { background: rgba(42, 26, 3, .82); border-color: rgba(42, 26, 3, .9); color: #8ff0b0; }
+  .tref-rows .tref-row.featured .tref-badge {
+    background: linear-gradient(180deg, #2a1a03, #3d2707); border-color: rgba(42, 26, 3, .95); color: #ffe7a8;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, .6), 0 1px 0 rgba(255, 246, 214, .5);
+  }
+  .tref-rows .tref-row.featured .tref-prize-amount {
+    font-size: 15.5px;
+    background: linear-gradient(180deg, #fffbe8 5%, #ffe08a 45%, #e0a93a 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 6px rgba(242, 196, 92, .45));
+  }
+}
+@keyframes tlDot { 50% { opacity: .35; transform: scale(.75); } }
+@keyframes tlGlint { 0%, 55% { --tl-glint: -30%; } 100% { --tl-glint: 130%; } }
+@media (min-width: 761px) and (max-width: 1180px) {
+  .tref-main { --tl-cols: 108px minmax(0, 1fr) 80px 92px 112px; }
+  .tref-rows .tref-prize-gtd { display: none; }
+  .tref-rows .tref-buyin { padding-left: 8px; gap: 5px; }
+  .tref-rows .tref-free { padding: 0 6px; font-size: 9px; letter-spacing: .02em; }
+}
+@media (min-width: 761px) and (prefers-reduced-motion: reduce) {
+  .tref-rows .tref-row { transition: none; }
+  .tref-rows .tref-row.phase-late .tref-start::before, .tref-rows .tref-row.featured .tref-name::after { animation: none; }
+}

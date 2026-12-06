@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { money, type LobbyTable } from '../../lib/api';
+import { type LobbyTable } from '../../lib/api';
+import { tableStakes } from '../../lib/tableStakes';
+import { playMoney } from '../../lib/tournamentMoney';
 import { useApp } from '../../lib/store';
 import { HERO_INTERVAL_MS, HERO_SLIDES, PROMO_CARDS, stepSlide, type HomeTarget } from '../../lib/homeContent';
 import { MobileShell } from './MobileShell';
@@ -7,6 +9,7 @@ import { HeroSparks } from './HeroSparks';
 import { menuIconSrc } from '../../lib/menuIcons';
 import { PHONE_MENU_EMBLEM } from '../../lib/menuArt';
 import { CASINO_GAMES } from './casinoGames';
+import { appLocale } from '../../lib/appLocale';
 
 const LIVE_ROW_SIZE = 5;
 
@@ -71,7 +74,7 @@ export function MobileHome({ tables, online, jackpot, jumpBackIn, gameLabel, onJ
 
         <button type="button" className="p-jackpot" onClick={() => navigate('/tournaments')}>
           <span>BAD BEAT JACKPOT</span>
-          <b>{money(jackpot)}</b>
+          <b>{playMoney(jackpot)}</b>
         </button>
 
         <nav className="p-actions" aria-label="Quick actions">
@@ -82,7 +85,7 @@ export function MobileHome({ tables, online, jackpot, jumpBackIn, gameLabel, onJ
         </nav>
 
         <section className="p-section" aria-labelledby="p-foryou">
-          <div className="p-head"><h2 id="p-foryou">For You</h2><span className="p-online"><i aria-hidden="true" />{online.toLocaleString()} online</span></div>
+          <div className="p-head"><h2 id="p-foryou">For You</h2><span className="p-online"><i aria-hidden="true" />{online.toLocaleString(appLocale())} online</span></div>
           <div className="p-feed">
             {jumpBackIn && (
               <button type="button" className="p-jump" onClick={() => onJoin(jumpBackIn)}>
@@ -112,7 +115,7 @@ export function MobileHome({ tables, online, jackpot, jumpBackIn, gameLabel, onJ
               {live.map((t) => (
                 <button key={t.id} type="button" className="p-table" onClick={() => navigate(`/table/${t.id}?observe=1`)}>
                   <span className="p-live-dot" aria-hidden="true" />
-                  <span className="p-table-copy"><b>{t.name}</b><small>{gameLabel(t)} · {money(t.sb)}/{money(t.bb)}</small></span>
+                  <span className="p-table-copy"><b>{t.name}</b><small>{gameLabel(t)} · {tableStakes(t)}</small></span>
                   <span className="p-seats">{t.players}/{t.seats}</span>
                   <i aria-hidden="true">›</i>
                 </button>

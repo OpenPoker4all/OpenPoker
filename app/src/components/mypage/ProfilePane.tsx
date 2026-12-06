@@ -1,4 +1,4 @@
-import {playMoney as money} from '../../lib/tournamentMoney';
+import { playMoney } from '../../lib/tournamentMoney';
 import React, { useMemo, useRef, useState } from 'react';
 import { api } from '../../lib/api';
 import { useApp } from '../../lib/store';
@@ -90,9 +90,11 @@ export function ProfilePane() {
 
   return (
     <div className="mpp">
-      <p className="account-eyebrow">YOUR PLAYER IDENTITY</p>
-      <h2>Your avatar and nickname</h2>
-      <p>Choose a portrait or upload a PNG, JPEG or WebP under 8 MB. Uploaded images are centre-cropped to a square. Preview your choice, then select Apply to save.</p>
+      <header className="mpp-intro">
+        <p className="account-eyebrow">YOUR PLAYER IDENTITY</p>
+        <h2>Your avatar and nickname</h2>
+        <p>Choose a portrait or upload a PNG, JPEG or WebP under 8 MB. Uploaded images are centre-cropped to a square. Preview your choice, then select Apply to save.</p>
+      </header>
       <div className="mpp-head">
         <div className="mpp-portrait">
           <img src={selected || '/assets/avatars/gg-05.jpg'} alt="Selected avatar preview" />
@@ -103,7 +105,7 @@ export function ProfilePane() {
           <div className="mpp-nick-row">
             <input id="mpp-nick" value={nick} maxLength={20} onChange={(e) => setNick(e.target.value)} />
           </div>
-          <small>ID {user?.login} · {money(user?.balance ?? 0)} Play Money balance</small>
+          <small>ID {user?.login} · {playMoney(user?.balance ?? 0)} Play Money balance</small>
         </div>
       </div>
 

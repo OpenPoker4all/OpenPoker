@@ -1,0 +1,61 @@
+/* Message on desktop (My Page → Message): the inbox is a glass card with a gold-lit header bar;
+   "Mark All as Read" and the page arrows are gold glass pills; unread rows get a gold edge and
+   glow on hover, read rows stay dimmer; the retention note sits on a glass footer; and the loose
+   "Direct messages" toggle becomes a glass bar with a gold arrow, opening onto glass cards with
+   gold titles. Row heights are unchanged. Loaded after mypage.css. */
+@media (min-width: 761px) {
+  .msgs {
+    overflow: hidden; border-radius: 18px; border-color: rgba(231, 194, 115, .26);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .01)), #141216;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .08);
+  }
+  .msgs .msgs-head {
+    border-bottom-color: rgba(231, 194, 115, .26);
+    background:
+      radial-gradient(50% 200% at 50% -60%, rgba(231, 194, 115, .14), transparent 70%),
+      linear-gradient(180deg, #1a1813, #0f0e0c);
+  }
+  .msgs :is(.msgs-mark, .msgs-range button) {
+    border-radius: 999px; color: #f2d58a; border-color: rgba(231, 194, 115, .45);
+    background: linear-gradient(180deg, rgba(242, 196, 92, .18), rgba(242, 196, 92, .05));
+    box-shadow: inset 0 1px 0 rgba(255, 236, 190, .15);
+  }
+  .msgs :is(.msgs-mark, .msgs-range button):hover:not(:disabled) { color: #fff; border-color: rgba(242, 196, 92, .75); background: linear-gradient(180deg, rgba(242, 196, 92, .26), rgba(242, 196, 92, .08)); }
+  .msgs .msgs-range span { color: #f2d58a; }
+
+  .msgs .msgs-row { position: relative; border-bottom-color: rgba(255, 255, 255, .06); transition: background .15s; }
+  .msgs .msgs-row:not(.read)::before {
+    content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0;
+    background: linear-gradient(180deg, #fff1c2, #d8b15f); box-shadow: 0 0 10px rgba(231, 194, 115, .8);
+  }
+  .msgs .msgs-row:not(.read) { background: linear-gradient(90deg, rgba(242, 196, 92, .08), transparent 60%); }
+  .msgs .msgs-row:hover { background: linear-gradient(90deg, rgba(242, 196, 92, .14), rgba(255, 255, 255, .03)); }
+  .msgs .msgs-row.read { background: rgba(0, 0, 0, .15); }
+  .msgs .msgs-row:not(.read) .msgs-title { color: #fff3dc; }
+  .msgs .msgs-date { color: #c9b88f; }
+  .msgs .msgs-note { border-top-color: rgba(255, 255, 255, .06); background: rgba(255, 255, 255, .025); color: #a9a49a; }
+
+  .msgs-dms > summary {
+    display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 14px; list-style: none;
+    color: #f2d58a; font-weight: 700; font-size: 13px;
+    border: 1px solid rgba(231, 194, 115, .26);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .015)), #141216;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08);
+  }
+  .msgs-dms > summary::-webkit-details-marker { display: none; }
+  .msgs-dms > summary::before { content: '▸'; color: #ffe29a; text-shadow: 0 0 8px rgba(242, 196, 92, .7); transition: transform .15s; }
+  .msgs-dms[open] > summary::before { transform: rotate(90deg); }
+  .msgs-dms > summary:hover { color: #fff; border-color: rgba(242, 196, 92, .55); }
+  .msgs-dms .card {
+    border-radius: 16px; border-color: rgba(231, 194, 115, .22);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .012) 40%), #151317;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .08);
+  }
+  .msgs-dms .panel-title { color: #f2d58a; }
+  .msgs-dms .empty-state {
+    border-radius: 12px; border: 1px dashed rgba(231, 194, 115, .25); background: rgba(255, 255, 255, .02);
+  }
+}
+@media (min-width: 761px) and (prefers-reduced-motion: reduce) {
+  .msgs-dms > summary::before { transition: none; }
+}

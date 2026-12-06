@@ -3,11 +3,16 @@
 // fixed-field modes close at the deal. Target satellites also accept late seats.
 const HALF=30*60_000;
 export const rotationFormats=[
- {key:'flip',name:'Flip & Go',ruleset:'play_flip_go',mode:'STANDARD',field:12,capacity:18,stack:1000,late:0},
- {key:'battle',name:'Mystery Battle Royale',ruleset:'play_mystery_battle',mode:'MYSTERY',field:18,capacity:18,stack:1000,late:0},
- {key:'target',name:'Target Stack Satellite',ruleset:'play_target_satellite',mode:'SATELLITE',field:6,capacity:60,stack:1000,late:10}
+ {key:'flip',name:'Flip & Go',ruleset:'play_flip_go',mode:'STANDARD',field:12,bots:12,capacity:18,stack:1000,late:0},
+ {key:'battle',name:'Mystery Battle Royale',ruleset:'play_mystery_battle',mode:'MYSTERY',field:18,bots:18,capacity:18,stack:1000,late:0},
+ {key:'target',name:'Target Stack Satellite',ruleset:'play_target_satellite',mode:'SATELLITE',field:6,bots:6,capacity:60,stack:1000,late:10}
 ];
-const pkoFormat={key:'pko',name:'Progressive Knockout',ruleset:'play_holdem_pko',mode:'BOUNTY',field:3,capacity:9,stack:1000,late:0};
+const pkoFormat={key:'pko',name:'Progressive Knockout',ruleset:'play_holdem_pko',mode:'BOUNTY',field:3,bots:9,capacity:9,stack:1000,late:0};
+// David's rule (2026-12-06): the bots play every half-hour event. At the deal they take every
+// seat humans have not, except seats a player can still buy after the deal: Flip & Go's later
+// flights keep it at 12 bots. The Target Stack Satellite keeps its six: its prizes are tickets,
+// and a field of bots would take them from the players it is meant for.
+export function botField(f){return f.bots??f.field;}
 const formatByKey=new Map([...rotationFormats,pkoFormat].map(format=>[format.key,format]));
 // These six native flights occupy different five-minute offsets when half-hour events overlap.
 export function scheduledFlipFlight(rows){
@@ -105,7 +110,8 @@ export function createPlayRotation(db,{createBot,registerBot,releasedFormats=rot
    if(!slot||Date.parse(slot.start_at)>now||t.status!=='registering')return;
    const f=formatByKey.get(slot.format);
    const count=()=>db.prepare('SELECT count(*) n FROM tourney_regs WHERE tournament_id=?').get(t.id).n;
-   for(let k=0;k<f.field && count()<f.field;k++){
+   const target=botField(f);
+   for(let k=0;k<target && count()<target;k++){
      let uid=botLookup.get(k)?.user_id;
      if(!uid){uid=createBot(k);saveBot.run(k,uid);}
      if(!db.prepare('SELECT 1 FROM tourney_regs WHERE tournament_id=? AND user_id=?').get(t.id,uid))registerBot(uid,t);

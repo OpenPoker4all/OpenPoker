@@ -1,0 +1,70 @@
+/* Slots art pass (Slots.tsx, slotArt.ts). Before: the OpenPlayers Originals tiles were flat
+   emblems, and the win cards showed a bare dash until someone won.
+   Now:
+   - Games with a 3D casino scene (the same art as the home casino row) show it full-bleed; the
+     two without one keep their emblem art.
+   - Each tile has a gold top-prize meter in its corner: the most one spin can pay, from the
+     game's own paytable at its highest bet.
+   - Each tile says today's best win on it, or invites the first one.
+   - "Top win today" and "Your best today" invite a first spin (or a log-in) instead of a dash.
+   - On the desktop, Play appears as a gold disc in the middle of the art on hover.
+   Loaded after desktop-slot-tiles.css. */
+
+.slot-tile-scene img { object-position: 50% 40%; }
+
+.slot-meter {
+  position: absolute; z-index: 2; top: 9px; right: 9px;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 1px;
+  padding: 4px 8px 5px; border-radius: 8px;
+  border: 1px solid rgba(242, 196, 92, .55);
+  background: linear-gradient(180deg, rgba(36, 26, 8, .92), rgba(10, 8, 4, .92));
+  box-shadow: inset 0 1px 0 rgba(255, 241, 194, .22), inset 0 0 10px rgba(242, 196, 92, .12), 0 4px 12px rgba(0, 0, 0, .45);
+}
+.slot-meter i { color: #c9a75a; font-size: 8px; font-style: normal; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; }
+.slot-meter b {
+  font-size: 15px; line-height: 1; font-weight: 900; font-variant-numeric: tabular-nums; letter-spacing: .02em;
+  background: linear-gradient(180deg, #fff6d6, #f3d27a 45%, #c58f2c); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 6px rgba(242, 196, 92, .45));
+}
+
+.slot-today { margin-top: 2px; color: #e9d29a; font-size: 10px; font-weight: 800; }
+.slot-today.is-open { color: color-mix(in srgb, var(--accent, #f2c45c) 70%, #fff); }
+.slot-today.is-open::before {
+  content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; vertical-align: 1px;
+  background: var(--accent, #f2c45c); box-shadow: 0 0 6px var(--accent, #f2c45c);
+}
+
+.slots-card.is-open b {
+  font-size: 21px;
+  background: linear-gradient(180deg, #fff6d6, #f3d27a 50%, #c58f2c); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.slots-card.is-open .btn { align-self: flex-start; margin-top: 6px; }
+
+@media (min-width: 761px) {
+  /* Play: a gold disc in the middle of the art, shown on hover and focus. */
+  .slot-tile .slot-tile-play {
+    top: 38%; left: 50%; right: auto; bottom: auto; width: 54px; height: 54px; padding: 0;
+    display: grid; place-items: center; border-radius: 50%; font-size: 0;
+    transform: translate(-50%, -50%) scale(.85);
+  }
+  .slot-tile .slot-tile-play::before {
+    content: ''; margin-left: 4px; border-style: solid; border-width: 10px 0 10px 16px;
+    border-color: transparent transparent transparent #2a1a03;
+  }
+  .slot-tile:hover .slot-tile-play, .slot-tile:focus-visible .slot-tile-play { transform: translate(-50%, -50%) scale(1); }
+  .slot-tile-scene:hover img { transform: scale(1.06); }
+}
+@media (min-width: 761px) and (max-width: 1100px) {
+  .slot-meter b { font-size: 13px; }
+}
+
+/* Phone tiles are short (about 100px): the meter is one gold figure and the today line is left
+   to the game page. */
+@media (max-width: 760px) {
+  .slot-meter { top: 6px; right: 6px; padding: 2px 6px; border-radius: 6px; }
+  .slot-meter i, .slot-today { display: none; }
+  .slot-meter b { font-size: 11px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .slot-tile-scene:hover img, .slot-tile:hover img { transform: none; }
+}

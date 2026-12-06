@@ -37,7 +37,8 @@ export function poolAsGroup(pool: RushPool, tables: readonly LobbyTable[]): Tabl
   const firstFree = members.find((t) => t.id === pool.firstFree) ?? null;
   return {
     key: pool.groupKey, game: pool.game, sb: pool.sb, bb: pool.bb, seats: pool.seats,
-    tables: members, players: pool.players, wait: pool.wait, firstFree,
+    // Rush seats come from the server's pick, so Seat me uses that table too.
+    tables: members, players: pool.players, wait: pool.wait, firstFree, bestSeat: firstFree,
     action: firstFree ? 'join' : 'joinWait',
   };
 }

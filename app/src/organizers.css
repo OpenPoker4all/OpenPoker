@@ -4,8 +4,10 @@
 .org-hero h1 { margin: 12px 0 18px; font-size: clamp(42px,6vw,78px); line-height: .97; letter-spacing: -3px; }
 .org-hero h1 em { color: #e3b9d7; font-style: normal; font-weight: 500; }
 .org-hero p,.org-profile-copy { color: #aaa4ad; line-height: 1.8; }
-.org-hero aside { padding: 24px; border: 1px solid #493743; border-radius: 16px; background: rgba(22,15,23,.78); }
-.org-hero aside strong { color: #ead7a9; }.org-hero aside p { margin: 8px 0 0; font-size: 12px; }
+.org-hero .org-ranking { padding: 24px; border: 1px solid #493743; border-radius: 16px; background: rgba(22,15,23,.78); }
+.org-hero .org-ranking strong { color: #ead7a9; }.org-hero .org-ranking p { margin: 8px 0 0; font-size: 12px; }
+.org-ranking summary { cursor: pointer; list-style-position: inside; }
+@media (max-width: 760px) { .org-hero .org-ranking { padding: 14px 16px; } }
 .org-toolbar { max-width: 1220px; margin: 0 auto 25px; display: flex; justify-content: space-between; gap: 18px; align-items: end; }
 .org-toolbar label { display: grid; gap: 6px; flex: 1; max-width: 430px; color: #9b949f; font-size: 10px; text-transform: uppercase; letter-spacing: 1px; }
 .org-toolbar input,.org-modal input,.org-modal textarea,.org-modal select { width: 100%; min-height: 44px; padding: 10px 12px; color: #f5f0e8; background: #100d13; border: 1px solid #443744; border-radius: 8px; font-size: 16px; }

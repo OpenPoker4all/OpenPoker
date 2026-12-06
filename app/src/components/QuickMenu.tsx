@@ -5,6 +5,7 @@ import { playMoneyUnits } from '../lib/walletTotals';
 import { Avatar } from './Avatar';
 import { sound } from '../lib/sound';
 import { Icon } from './TitleBar';
+import { appLocale } from '../lib/appLocale';
 
 const LINKS = [
   { icon: 'dice', label: 'Casino', to: '/casino' },
@@ -25,7 +26,7 @@ const WORKSPACES = [
   { icon: '♠', label: 'Organiser', to: '/organiser' },
 ];
 
-const shown = (value: number | null) => value === null ? '—' : value.toLocaleString();
+const shown = (value: number | null) => value === null ? '—' : value.toLocaleString(appLocale());
 
 export function QuickMenu() {
   const { user, navigate, route } = useApp();
@@ -61,7 +62,7 @@ export function QuickMenu() {
           </div>
         </div>
         <div className="quick-balances">
-          <div className="qb-play"><small>Play Money</small><b>{playMoneyUnits(user?.balance).toLocaleString()}</b><span>Free · test anywhere</span></div>
+          <div className="qb-play"><small>Play Money</small><b>{playMoneyUnits(user?.balance).toLocaleString(appLocale())}</b><span>Free · test anywhere</span></div>
           <div className="qb-chips"><small>Cash Chips</small><b>{shown(wallet.cashChips)}</b><span>Bought from organizers</span></div>
           <div className="qb-diamonds"><small>Diamonds</small><b>{shown(wallet.diamonds)}</b><span>Trade in Marketplace</span></div>
         </div>

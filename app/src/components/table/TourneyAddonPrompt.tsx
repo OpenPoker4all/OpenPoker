@@ -1,5 +1,6 @@
+import { playMoney } from '../../lib/tournamentMoney';
 import { useState } from 'react';
-import { api, money } from '../../lib/api';
+import { api } from '../../lib/api';
 import { addonPromptText } from '../../lib/tourney-reloads';
 
 type Props = {
@@ -26,7 +27,7 @@ export function TourneyAddonPrompt({ tournament, bb, breakUntil, now, onAnswered
     cost: Number(tournament.addonCost) || 0,
     fee: Number(tournament.addonFee) || 0,
     breakLeftMs: breakUntil - now,
-  }, tournament.reloadCurrency, money);
+  }, tournament.reloadCurrency, playMoney);
   if (!text) return null;
 
   const addon = async () => {

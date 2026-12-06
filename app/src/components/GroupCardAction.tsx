@@ -16,14 +16,14 @@ const FULL_REASON = 'Waiting list is currently full.';
 const errorMessage = (e: unknown) => (e instanceof Error ? e.message : 'Please try again.');
 
 /**
- * Group View row button (P0 slices W4b, F2): **Join** takes the first free seat in the
- * group, **Join Wait List** queues on a full group, and an outline "#n · Leave" once queued.
+ * Group View row button (P0 slices W4b, F2): **Seat me** takes the best free seat in the
+ * group (the fullest table with room), **Join Wait List** queues on a full group, and an outline "#n · Leave" once queued.
  */
 export function GroupCardAction({ group, onJoin, onChanged }: Props) {
   const { user, navigate, toast } = useApp();
   const { groupPosition, queues, leaveQueue, refresh } = useWaitlist();
   const [isBusy, setIsBusy] = useState(false);
-  const { key, firstFree } = group;
+  const { key, bestSeat } = group;
   const position = groupPosition(key);
   const action = position > 0 ? 'queued' : group.action;
 
@@ -75,9 +75,11 @@ export function GroupCardAction({ group, onJoin, onChanged }: Props) {
   if (action === 'joinWait') {
     return <button type="button" className="btn btn-red btn-sm" disabled={isBusy} onClick={joinWait}>Join Wait List</button>;
   }
+  // Seat me: the fullest table with a free seat, so you sit where the action is.
   return (
-    <button type="button" className="btn btn-red btn-sm"
-      onClick={(e) => { e.stopPropagation(); if (firstFree) onJoin(firstFree); }}>Join</button>
+    <button type="button" className="btn btn-red btn-sm lob-seatme"
+      aria-label={`Seat me at ${fmtGroup(group)}`}
+      onClick={(e) => { e.stopPropagation(); if (bestSeat) onJoin(bestSeat); }}>Seat me</button>
   );
 }
 

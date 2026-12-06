@@ -10,6 +10,7 @@ import { MobileFilterSheet } from './MobileFilterSheet';
 import { NavGlyph } from './PhoneIcons';
 import { HeroCarousel } from './HeroCarousel';
 import { setRevealOrigin } from '../../lib/revealOrigin';
+import { appLocale } from '../../lib/appLocale';
 
 const CLOCK_TICK_MS = 1000;
 
@@ -99,7 +100,7 @@ function EventRow({ t, now, onOpen }: { t: any; now: number; onOpen: (card: HTML
       <span className="me-info">
         <span className="me-meta me-when"><span className="sr-only">Starts: </span>{startLabel(t.start_at)}</span>
         <span className="me-meta">Buy-in: {t.buyin === 0 ? 'Freeroll' : (t.chip_economy ? cashChips(t.buyin + t.fee) : wholeMoney(t,t.buyin + t.fee))}</span>
-        <span className="me-entrants"><NavGlyph name="people" size={16} />{(t.flipEntries?.players ?? t.entrants ?? 0).toLocaleString()}</span>
+        <span className="me-entrants"><NavGlyph name="people" size={16} />{(t.flipEntries?.players ?? t.entrants ?? 0).toLocaleString(appLocale())}</span>
         {tournamentFormatBadges(t, 2).length > 0 && (
           <span className="me-badges">
             {tournamentFormatBadges(t, 2).map((b) => (

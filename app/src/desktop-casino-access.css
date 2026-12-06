@@ -1,0 +1,40 @@
+/* Desktop Casino access banner ("You are playing as a guest" / visitor sign-up banner): a glass card
+   with a top sheen and a gold-lit left edge, a glossy gold GUEST badge, the main button as a
+   glossy red pill with a gold rim and a slow glow, and the secondary button as gold glass.
+   The selectors are doubled so these rules win over casino-access.css, which loads with its
+   component. Loaded from main.tsx. */
+@media (min-width: 761px) {
+  .ca-banner.ca-banner {
+    position: relative; overflow: hidden; padding-left: 22px;
+    border-color: rgba(242, 196, 92, .4);
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .01) 45%),
+      radial-gradient(120% 140% at 100% 0%, rgba(150, 70, 220, .3), transparent 60%),
+      linear-gradient(180deg, #1c1426, #120c1a);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .12), 0 0 24px -10px rgba(242, 196, 92, .6);
+  }
+  .ca-banner.ca-banner::before {
+    content: ''; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 0 3px 3px 0;
+    background: linear-gradient(180deg, #fff1c2, #d8b15f); box-shadow: 0 0 10px rgba(231, 194, 115, .8);
+  }
+  .ca-banner .ca-badge.ca-badge {
+    background: linear-gradient(180deg, #f8d97c, #c9962f); color: #2a1a03;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 0 10px -2px rgba(242, 196, 92, .7);
+  }
+  .ca-banner .ca-primary.ca-primary {
+    background: linear-gradient(180deg, #f04a5a, #b3172a 60%, #8e1020);
+    box-shadow: 0 0 0 1px rgba(242, 196, 92, .55), inset 0 1px 0 rgba(255, 255, 255, .3), 0 6px 18px -4px rgba(220, 40, 60, .7);
+    animation: caGlow 2.6s ease-in-out infinite;
+  }
+  .ca-banner .ca-secondary.ca-secondary {
+    background: linear-gradient(180deg, rgba(242, 196, 92, .18), rgba(242, 196, 92, .05));
+    box-shadow: inset 0 1px 0 rgba(255, 236, 190, .15);
+  }
+  .ca-banner .ca-actions button:focus-visible { outline: 2px solid #f2c45c; outline-offset: 2px; }
+}
+@keyframes caGlow {
+  50% { box-shadow: 0 0 0 1px rgba(242, 196, 92, .7), inset 0 1px 0 rgba(255, 255, 255, .3), 0 6px 26px -2px rgba(230, 50, 70, .95); }
+}
+@media (min-width: 761px) and (prefers-reduced-motion: reduce) {
+  .ca-banner .ca-primary.ca-primary { animation: none; }
+}

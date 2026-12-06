@@ -1,16 +1,25 @@
 import React, { useEffect, useRef } from 'react';
-import { money, type LobbyTable } from '../../lib/api';
+import { type LobbyTable } from '../../lib/api';
+import { tableStakes } from '../../lib/tableStakes';
 import { useApp } from '../../lib/store';
 import type { HomeTarget } from '../../lib/homeContent';
+import { monthlyCampaign } from '../../lib/heroCampaign';
+import { TvLiveTable, useTvTables } from './TvLiveTable';
+import { ForYouRow } from './ForYouRow';
+import { HeroCarousel } from './HeroCarousel';
+import { seasonFor } from '../../lib/season';
+import { desktopHeroSlides } from '../../lib/desktopHero';
+import { appLocale } from '../../lib/appLocale';
+import { playMoney } from '../../lib/tournamentMoney';
 
 const CREATIVE = '/assets/ui/creatives';
 const TABLE_ART = ['tv-0.png', 'tv-1.png', 'tv-2.png', 'tv-3.png'];
 
 /** Featured tournament cards: wordless 3D art (subject on the left), title drawn on the right. */
 const FEATURED_TOURNAMENTS = [
-  { art: 'tourn-masters.webp', title: 'Masters', sub: 'The biggest field of the week' },
-  { art: 'tourn-weekender.webp', title: 'Weekender', sub: 'Saturday and Sunday specials' },
-  { art: 'tourn-daily.webp', title: 'Daily Guarantees', sub: 'Guaranteed prize pools, every day' },
+  { art: 'tourn-masters.webp', title: 'Masters', when: 'Weekly', sub: 'The biggest field of the week' },
+  { art: 'tourn-weekender.webp', title: 'Weekender', when: 'Weekends', sub: 'Saturday and Sunday specials' },
+  { art: 'tourn-daily.webp', title: 'Daily Guarantees', when: 'Every day', sub: 'Guaranteed prize pools, every day' },
 ] as const;
 
 type Props = {
@@ -22,16 +31,18 @@ type Props = {
 
 /** Casino tiles (art 7d–7g): wordless, so the name is live text. */
 const CASINO_GAMES = [
-  { art: 'casino-olympus-gold.webp', label: 'Olympus Gold' },
-  { art: 'casino-disco-cat.webp', label: 'Disco Cat' },
-  { art: 'casino-robo-rush.webp', label: 'Robo Rush' },
-  { art: 'casino-clover-cash.webp', label: 'Clover Cash' },
+  { art: 'casino-olympus-gold.webp', id: 'olympus-gold', label: 'Olympus Gold', badge: 'CLASSIC', volatility: 'Medium', sub: 'Fruits, bells and one golden wild', tone: 'gold' },
+  { art: 'casino-disco-cat.webp', id: 'disco-cat', label: 'Disco Cat', badge: 'NEW', volatility: 'Low', sub: 'Neon reels that never stop moving', tone: 'violet' },
+  { art: 'casino-robo-rush.webp', id: 'robo-rush', label: 'Robo Rush', badge: 'HOT', volatility: 'Low', sub: 'Gears, bolts and steady small wins', tone: 'cyan' },
+  { art: 'casino-clover-cash.webp', id: 'clover-cash', label: 'Clover Cash', badge: 'JACKPOT', volatility: 'High', sub: 'Luck of the Irish, big and rare', tone: 'green' },
 ] as const;
 
 /** The reference Poker Home: hero, For You, TV, Tournaments For You, Special Features, Casino. */
 export function HomeFeed({ tables, online, onTarget, onJoin }: Props) {
-  const { navigate } = useApp();
+  const { navigate, brand, meta } = useApp();
   const feedRef = useRef<HTMLDivElement>(null);
+  const tvRowRef = useRef<HTMLDivElement>(null);
+  const live = useTvTables(tvRowRef);
   useEffect(() => {
     const root = feedRef.current;
     if (!root) return;
@@ -63,57 +74,44 @@ export function HomeFeed({ tables, online, onTarget, onJoin }: Props) {
   }, []);
 
   const busiest = [...tables].filter((t) => !t.private).sort((a, b) => b.players - a.players).slice(0, 4);
-  const tv = TABLE_ART.map((art, i) => ({ art, table: busiest[i] || null }));
+  const campaign = monthlyCampaign(new Date());
+  const heroSlides = desktopHeroSlides({ month: campaign.month, ends: campaign.ends, jackpot: playMoney(meta.jackpot) });
+  // Live hands first (from /api/tv); the slots left show the busiest lobby tables as before.
+  const liveIds = new Set(live.map((t) => t.id));
+  const idle = busiest.filter((t) => !liveIds.has(t.id));
+  const tv = TABLE_ART.slice(live.length).map((art, i) => ({ art, table: idle[i] || null }));
 
   return (
     <div className="home-feed" ref={feedRef}>
       <div className="hf-bokeh" aria-hidden="true"><i /><i /><i /><i /><i /><i /></div>
-      <button type="button" className="hf-hero tilt" onClick={() => onTarget({ route: '/tournaments' })} aria-label="November Chip Rush — open tournaments">
-        <img src={`${CREATIVE}/hero-november.webp`} alt="" />
-        <span className="hf-hero-copy">
-          <small>OpenPlayers · Play money</small>
-          <strong>November<br />Chip Rush</strong>
-          <em>Freerolls &amp; guarantees all month</em>
-        </span>
-        <span className="hf-sheen" aria-hidden="true" />
-        <span className="hf-chip"><i aria-hidden="true" />Ends in {Math.max(0, Math.ceil((new Date(new Date().getFullYear(), 10, 30).getTime() - Date.now()) / 86400000))} days</span>
-      </button>
+      <HeroCarousel slides={heroSlides} onTarget={onTarget} season={seasonFor(new Date())} />
 
       <section className="hf-section" aria-labelledby="hf-foryou">
-        <div className="hf-head"><h2 id="hf-foryou">For You</h2></div>
-        <div className="hf-row">
-          {[
-            { art: 'foryou-recent.webp', label: 'Recent game', sub: 'Jump back to a live table', cta: 'Join', target: null },
-            { art: 'foryou-freebie.webp', label: 'Daily Freebie', sub: 'A free gift every day', cta: 'Claim', target: { route: '/rewards' } as HomeTarget },
-            { art: 'foryou-ocean.webp', label: 'OpenPlayers Rewards', sub: 'Level up for bigger hauls', cta: 'Open', target: { route: '/ocean' } as HomeTarget },
-            { art: 'foryou-live-series.webp', label: 'Live Series', sub: 'Big stages, big guarantees', cta: 'View', target: { route: '/tournaments' } as HomeTarget },
-          ].map((c, i) => (
-            <button
-              key={c.art}
-              type="button"
-              className="hf-card hf-foryou tilt"
-              aria-label={c.label}
-              onClick={() => (i === 0 && busiest[0] ? onJoin(busiest[0]) : c.target && onTarget(c.target))}
-            >
-              <img src={`${CREATIVE}/${c.art}`} alt="" />
-              <span className="hf-live-label hf-foryou-label">
-                <b>{c.label}</b><small>{c.sub}</small><em>{c.cta}</em>
-              </span>
-            </button>
-          ))}
-        </div>
+        <div className="hf-head"><img className="hf-head-emblem" src="/assets/ui/emblems/emblem-crown.webp" alt="" /><h2 id="hf-foryou">For You</h2></div>
+        <ForYouRow tables={tables} busiest={busiest} onTarget={onTarget} onJoin={onJoin} />
       </section>
 
       <section className="hf-section" aria-labelledby="hf-tv">
-        <div className="hf-head"><h2 id="hf-tv">OpenPlayers.TV</h2></div>
-        <div className="hf-row hf-tv-row">
+        <div className="hf-head"><img className="hf-head-emblem" src="/assets/ui/emblems/emblem-holdem.webp" alt="" /><h2 id="hf-tv">OpenPlayers.TV</h2></div>
+        <div className="hf-row hf-tv-row" ref={tvRowRef}>
+          {live.map((t, i) => <TvLiveTable key={t.id} table={t} slot={i} />)}
           {tv.map(({ art, table }, i) => (
-            <button key={i} type="button" className="hf-tv tilt" onClick={() => (table ? navigate(`/table/${table.id}?observe=1`) : navigate('/?play=1'))} aria-label={table ? `Watch ${table.name}` : 'Browse tables'}>
+            <button key={i} type="button" className="hf-tv tilt" onClick={() => (table ? navigate(`/table/${table.id}?observe=1`) : navigate('/?play=1'))} aria-label={table ? `Watch ${table.name}, ${tableStakes(table)}, ${table.players} of ${table.seats} seated` : 'Browse tables'}>
               <img className="hf-tv-thumb" src={`${CREATIVE}/${art}`} alt="" />
               <span className="hf-tv-body">
-                <b>{table ? `${table.name} — ${money(table.sb)}/${money(table.bb)}` : 'Open a table'}</b>
-                <small><i className={`hf-flag f${i}`} aria-hidden="true" />OpenPlayers Studio</small>
-                <em>{table ? `${table.players} seated · ${table.seats}-max` : 'Live from the floor'}</em>
+                <b>{table ? table.name : 'Open a table'}</b>
+                {table ? (
+                  <span className="hf-tv-meta">
+                    <i className="hf-tv-stakes">{tableStakes(table)}</i>
+                    <span className="hf-tv-seats" aria-hidden="true">
+                      {Array.from({ length: table.seats }, (_, k) => <i key={k} className={k < table.players ? 'on' : undefined} />)}
+                    </span>
+                    <small>{table.players}/{table.seats}</small>
+                  </span>
+                ) : (
+                  <small className="hf-tv-idle">Live from the floor</small>
+                )}
+                <em className="hf-tv-watch" aria-hidden="true">Watch</em>
               </span>
             </button>
           ))}
@@ -121,49 +119,59 @@ export function HomeFeed({ tables, online, onTarget, onJoin }: Props) {
       </section>
 
       <section className="hf-section" aria-labelledby="hf-tourn">
-        <div className="hf-head"><h2 id="hf-tourn">Tournaments For You</h2><button type="button" onClick={() => navigate('/tournaments')}>View all</button></div>
+        <div className="hf-head"><img className="hf-head-emblem" src="/assets/ui/emblems/emblem-trophy.webp" alt="" /><h2 id="hf-tourn">Tournaments For You</h2><button type="button" onClick={() => navigate('/tournaments')}>View all</button></div>
         <div className="hf-row">
           {FEATURED_TOURNAMENTS.map((t) => (
-            <button key={t.art} type="button" className="hf-card hf-tourn tilt" onClick={() => navigate('/tournaments')} aria-label={`${t.title}: open tournaments`}>
+            <button key={t.art} type="button" className="hf-card hf-tourn tilt" onClick={() => navigate('/tournaments')} aria-label={`${t.title}, ${t.when}: open tournaments`}>
               <img src={`${CREATIVE}/${t.art}`} alt="" />
+              <span className="hf-tourn-when">{t.when}</span>
               <span className="hf-live-label hf-tourn-label"><b>{t.title}</b><small>{t.sub}</small></span>
+              <span className="hf-tourn-go" aria-hidden="true" />
             </button>
           ))}
         </div>
       </section>
 
       <section className="hf-section" aria-labelledby="hf-features">
-        <div className="hf-head"><h2 id="hf-features">Special Features</h2></div>
+        <div className="hf-head"><img className="hf-head-emblem" src="/assets/ui/emblems/emblem-bolt.webp" alt="" /><h2 id="hf-features">Special Features</h2></div>
         <div className="hf-row">
           {[
-            { art: 'feature-time-bank.webp', label: 'Time Bank Card', to: '/settings' },
-            { art: 'feature-run-it-twice.webp', label: 'Run It Twice', to: '/settings' },
-            { art: 'feature-social.webp', label: 'Social Features', to: '/support' },
-            { art: 'feature-hand-history.webp', label: 'Hand History', to: '/hand-history' },
+            { art: 'feature-time-bank.webp', label: 'Time Bank Card', sub: 'Extra seconds for the hard spots', to: '/settings' },
+            { art: 'feature-run-it-twice.webp', label: 'Run It Twice', sub: 'Two boards when you are all-in', to: '/settings' },
+            { art: 'feature-social.webp', label: 'Social Features', sub: 'Chat and reactions at the table', to: '/support' },
+            { art: 'feature-hand-history.webp', label: 'Hand History', sub: 'Replay every hand you played', to: '/hand-history' },
           ].map((f) => (
             <button key={f.art} type="button" className="hf-card hf-feature tilt" onClick={() => navigate(f.to)} aria-label={f.label}>
               <img src={`${CREATIVE}/${f.art}`} alt="" />
-              <span className="hf-live-label hf-feature-label"><b>{f.label}</b></span>
+              <span className="hf-live-label hf-feature-label"><b>{f.label}</b><small>{f.sub}</small></span>
+              <span className="hf-feature-go" aria-hidden="true" />
             </button>
           ))}
         </div>
       </section>
 
       <section className="hf-section" aria-labelledby="hf-casino">
-        <div className="hf-head"><h2 id="hf-casino">Casino</h2><button type="button" onClick={() => navigate('/casino')}>View all</button></div>
+        <div className="hf-head"><img className="hf-head-emblem" src="/assets/ui/emblems/emblem-slots.webp" alt="" /><h2 id="hf-casino">Casino</h2><button type="button" onClick={() => navigate('/casino')}>View all</button></div>
         <div className="hf-row">
           {CASINO_GAMES.map((g) => (
-            <button key={g.art} type="button" className="hf-card hf-casino tilt" onClick={() => navigate('/casino')} aria-label={`Open ${g.label}`}>
+            <button key={g.art} type="button" className={`hf-card hf-casino tone-${g.tone} tilt`} onClick={() => navigate(`/slots/${g.id}`)} aria-label={`Play ${g.label}, ${g.volatility.toLowerCase()} volatility`}>
               <img src={`${CREATIVE}/${g.art}`} alt="" />
-              <span className="hf-live-label hf-casino-label"><b>{g.label}</b></span>
+              <span className="hf-casino-badge" aria-hidden="true">{g.badge}</span>
+              <span className="hf-live-label hf-casino-label">
+                <b>{g.label}</b>
+                <small>{g.sub}</small>
+                <span className={`hf-casino-vol vol-${g.volatility.toLowerCase()}`} aria-hidden="true"><i /><i /><i />{g.volatility}</span>
+              </span>
+              <span className="hf-casino-play" aria-hidden="true">Play</span>
             </button>
           ))}
         </div>
       </section>
 
       <footer className="hf-foot">
-        <span>{online.toLocaleString()} online</span>
-        <span>Play money only · no cash value</span>
+        <img className="hf-foot-logo" src={brand.logo} alt="" />
+        <span className="hf-foot-online">{online.toLocaleString(appLocale())} online</span>
+        <span className="hf-foot-note">Play money only · no cash value</span>
         <button type="button" onClick={() => navigate('/support')}>Security and Ecology Policy</button>
         <button type="button" onClick={() => navigate('/support')}>help@dangg.live</button>
       </footer>

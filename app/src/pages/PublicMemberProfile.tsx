@@ -15,7 +15,7 @@ export function PublicMemberProfile({memberId}:{memberId:number}){
         <div className="avatar-ring" style={{width:92,height:92}}><div className="inner"><Avatar name={profile.user.nick} src={profile.user.avatar} size={86}/></div><span className="vip-badge">{profile.user.vip_level}</span></div>
         <div><h1 className="page-title">{profile.user.nick}</h1><p className="muted small">{profile.user.country||'Local'} · Member since {String(profile.user.created_at||'').slice(0,10)}</p><span className="tag gtd">VIP {profile.user.vip_level}</span></div>
       </header>
-      <section className="grid g4" aria-label="Member achievements">
+      <section className="grid g4 profile-stats" aria-label="Member achievements">
         <div className="card"><div className="muted small">Tournament trophies</div><div className="stat-big gold">{profile.trophyCount??0}</div></div>
         <div className="card"><div className="muted small">Tournament wins rank</div><div className="stat-big">#{profile.tournamentWinsRank??'—'}</div><div className="muted small">{profile.tournamentWinsMetric}</div></div>
         <div className="card"><div className="muted small">Hands recorded</div><div className="stat-big">{profile.stats?.played??0}</div></div>

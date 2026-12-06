@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../../lib/store';
-import { loadWinners, type WinnerRow } from '../../lib/slotGames';
+import { loadSlotGames, loadWinners, type WinnerRow } from '../../lib/slotGames';
+import { slotsWording } from '../../lib/casinoHub';
 import { WinnersTicker } from '../WinnersTicker';
 import { CASINO_GAMES } from './casinoGames';
 import { CASINO_ART, PROMO_ART } from '../../lib/promoArt';
@@ -8,16 +9,20 @@ import { CASINO_ART, PROMO_ART } from '../../lib/promoArt';
 const KIND_LABEL: Record<string, string> = { slots: 'Slots', roulette: 'Roulette', crash_win: 'Crash', blackjack: 'Blackjack' };
 
 /** Phone Casino tab, in the mobile lobby: hero, one row per game, then today's wins and the slots catalogue. */
-export function MobileCasino() {
+/** `top` (the access banner, the Gamingo lobby) sits inside the same scroll as the casino list, so the whole page scrolls. */
+export function MobileCasino({ top }: { readonly top?: React.ReactNode } = {}) {
   const { navigate } = useApp();
   const [winners, setWinners] = useState<WinnerRow[]>([]);
+  const [slotCount, setSlotCount] = useState<number | null>(null);
   useEffect(() => {
     let cancelled = false;
     loadWinners(10).then((feed) => { if (!cancelled) setWinners(feed.winners); }).catch(() => {});
+    loadSlotGames().then((games) => { if (!cancelled) setSlotCount(games.length); }).catch(() => {});
     return () => { cancelled = true; };
   }, []);
   return (
     <div className="mc">
+      {top}
       <div className="mc-hero">
         <img src={PROMO_ART.casino} alt="" />
         <span><small>Play-money casino</small><b>Pick a game.<br />Take a seat.</b><em>18+ · chips have no cash value</em></span>
@@ -41,7 +46,7 @@ export function MobileCasino() {
         <img src="/assets/slots/wild-jungle.svg" alt="" />
         <span>
           <small>Only on OpenPlayers</small>
-          <b>Six slots. One floor.</b>
+          <b>{slotsWording(slotCount).title}</b>
           <em>Wilds, wheels and clover cash — all playable now.</em>
           <i>Browse slots →</i>
         </span>

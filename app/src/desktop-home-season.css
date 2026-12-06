@@ -1,0 +1,74 @@
+/* Seasonal layer over the desktop home hero (SeasonalLayer.tsx, season.ts). Before: the hero
+   looked the same every month. Now the date dresses it: December brings light snowfall and gold
+   baubles hanging from the hero's top edge, and each month has its own set (confetti and stars
+   in January, rising hearts in February, clovers, petals, summer sparkles, falling leaves).
+   It covers the active slide only, never takes a click and sits under the arrows and dots.
+   Under reduced motion the particles are gone and the ornaments hang still. Desktop only. */
+.season-layer { display: none; }
+
+@media (min-width: 761px) {
+  .home-feed .hf-carousel .season-layer {
+    display: block; position: absolute; z-index: 3; pointer-events: none;
+    top: 6px; bottom: 12px; left: var(--gutter); right: var(--gutter);
+    border-radius: 14px; overflow: hidden;
+  }
+  .season-defs { position: absolute; }
+
+  /* Particles */
+  .season-particle {
+    position: absolute; left: var(--x); top: 0; width: var(--s); height: var(--s);
+    opacity: 0; will-change: transform, opacity;
+    animation: seasonFall var(--t) linear var(--d) infinite;
+  }
+  .season-particle svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .35)); }
+  .season-snow .season-particle {
+    border-radius: 50%; background: radial-gradient(circle, currentColor 45%, rgba(255, 255, 255, 0) 72%);
+    filter: drop-shadow(0 0 4px rgba(255, 255, 255, .85));
+  }
+  .drift-rise .season-particle { top: auto; bottom: 0; animation-name: seasonRise; }
+  .drift-twinkle .season-particle { top: calc(8% + var(--x) * .6); animation-name: seasonTwinkle; }
+
+  /* Ornaments hang on gold threads from the frame's top edge and sway a little. */
+  .season-ornament {
+    position: absolute; top: 0; left: var(--x); width: var(--o);
+    display: flex; flex-direction: column; align-items: center;
+    transform-origin: 50% 0; animation: seasonSway 5.5s ease-in-out var(--d) infinite;
+  }
+  .season-ornament::before {
+    content: ''; width: 1px; height: var(--drop);
+    background: linear-gradient(180deg, rgba(255, 228, 160, .25), #f2c45c); box-shadow: 0 0 3px rgba(242, 196, 92, .5);
+  }
+  .season-ornament-art { width: var(--o); height: auto; overflow: visible; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .55)) drop-shadow(0 0 6px rgba(242, 196, 92, .35)); }
+}
+
+/* The hero's headline sits on the left, so the ornaments move right of it on narrow desktops. */
+@media (min-width: 761px) and (max-width: 1180px) {
+  .season-ornament:nth-child(1) { display: none; }
+  .season-ornament { --o: 24px; }
+}
+
+@keyframes seasonFall {
+  0% { transform: translate3d(0, -12%, 0) rotate(0); opacity: 0; }
+  8% { opacity: .9; }
+  50% { transform: translate3d(var(--sway), 160px, 0) rotate(calc(var(--spin) / 2)); }
+  88% { opacity: .85; }
+  100% { transform: translate3d(calc(var(--sway) * -1), 340px, 0) rotate(var(--spin)); opacity: 0; }
+}
+@keyframes seasonRise {
+  0% { transform: translate3d(0, 20px, 0) scale(.8); opacity: 0; }
+  12% { opacity: .85; }
+  100% { transform: translate3d(var(--sway), -320px, 0) scale(1.05); opacity: 0; }
+}
+@keyframes seasonTwinkle {
+  0%, 100% { transform: scale(.3) rotate(0); opacity: 0; }
+  50% { transform: scale(1) rotate(calc(var(--spin) / 4)); opacity: .95; }
+}
+@keyframes seasonSway {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(4deg); }
+}
+
+@media (min-width: 761px) and (prefers-reduced-motion: reduce) {
+  .home-feed .hf-carousel .season-particles { display: none; }
+  .season-ornament { animation: none; }
+}

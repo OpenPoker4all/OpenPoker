@@ -41,3 +41,17 @@ test('displayOnline stays above 100K, moves over time and adds real sessions', a
   assert.notEqual(a, b);
   assert.ok(displayOnline(5, 1_000_000_000) === a + 5);
 });
+
+test('displayOnline is always at least 100K more than the real count', async () => {
+  const { displayOnline } = await import('./online-count.js');
+  for (let step = 0; step < 20_000; step += 1) {
+    for (const real of [0, 1, 37]) assert.ok(displayOnline(real, step * 4000) - real >= 100_000, `step ${step}`);
+  }
+});
+
+test('the lobby sends the 100K+ figure, admin keeps the real count', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('./index.js', import.meta.url), 'utf8');
+  assert.match(src, /online: displayOnline\(countOnline\(wss\.clients, PRESENCE\.recent\(\)\)\),/);
+  assert.match(src, /live, online: countOnline\(wss\.clients, PRESENCE\.recent\(\)\)/);
+});

@@ -107,12 +107,12 @@ try{
   await page.waitForSelector('.ls',{hidden:true});await page.waitForSelector('.tl-btn.reg');await page.click('.tl-btn.reg');
   const dialog='[aria-label="Choose Flip flights"]';
   await page.waitForSelector(dialog,{visible:true});
-  await page.waitForFunction(d=>document.querySelector(d)?.textContent.includes('balance 6,000'),{},dialog);
+  await page.waitForFunction(d=>document.querySelector(d+' .flip-booking-balance')?.textContent==='6,000',{},dialog);
   // Flight A has started; the first open later flight is bookable by a fresh guest.
   await page.waitForFunction(d=>[...document.querySelectorAll(d+' [aria-label="Flip flights"] button')].some(b=>!b.disabled),{},dialog);
   await page.$$eval(dialog+' [aria-label="Flip flights"] button',buttons=>buttons.find(b=>!b.disabled).click());
-  await page.select(dialog+' label select','5');
-  const buy=await page.waitForFunction(d=>[...document.querySelectorAll(d+' button')].find(b=>b.textContent==='Buy selected'&&!b.disabled),{},dialog);
+  await page.$$eval(dialog+' .flip-booking-stacks button',buttons=>buttons.find(b=>b.textContent==='5').click());
+  const buy=await page.waitForFunction(d=>[...document.querySelectorAll(d+' button')].find(b=>b.classList.contains('flip-booking-buy')&&!b.disabled),{},dialog);
   await page.screenshot({path:path.join(artifacts,`guest-late-entry-${width}.png`),fullPage:true});
   const [bought]=await Promise.all([page.waitForResponse(r=>r.url().endsWith('/'+late.id+'/register')&&r.request().method()==='POST'),buy.evaluate(b=>b.click())]);
   assert.equal(bought.status(),200,JSON.stringify(await bought.json()));

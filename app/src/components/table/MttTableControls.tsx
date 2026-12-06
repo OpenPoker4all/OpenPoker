@@ -1,8 +1,10 @@
+import { playMoney } from '../../lib/tournamentMoney';
 import './mtt-controls.css';
 import { useRef, useState } from 'react';
-import { api, money } from '../../lib/api';
+import { api } from '../../lib/api';
 import { addonPillLabel, addonPillOpen, formatReloadPrice } from '../../lib/tourney-reloads';
 import { clockLabel } from '../../game/turnClock';
+import { appLocale } from '../../lib/appLocale';
 
 type Props = {
   tournament: any;
@@ -35,9 +37,9 @@ export function MttTableControls({ tournament, me, seats, userId, walletKind, se
   const fmt = (n: number) => walletKind === 'play_money' ? `${n.toLocaleString('en-US')} chips` : `$${(n / 100).toFixed(2)}`;
   // These buttons use the GG tournament routes; older formats reload through the table socket.
   const ggReloads = tournament.reloadVia === 'tournament';
-  const rebuyPrice = formatReloadPrice(Number(tournament.rebuyCost) || 0, tournament.reloadCurrency, money);
+  const rebuyPrice = formatReloadPrice(Number(tournament.rebuyCost) || 0, tournament.reloadCurrency, playMoney);
   const addonPrice = (Number(tournament.addonCost) || 0) + (Number(tournament.addonFee) || 0);
-  const addonLabel = addonPillLabel(Number(tournament.addonChips), addonPrice, tournament.reloadCurrency, money);
+  const addonLabel = addonPillLabel(Number(tournament.addonChips), addonPrice, tournament.reloadCurrency, playMoney);
   const canRebuy = ggReloads && rebuyPrice != null && !!tournament.rebuyOpen && Number(me.stack) <= Number(tournament.startingStack || 10_000);
   const canAddon = ggReloads && addonLabel != null && addonPillOpen({
     addonOpen: !!tournament.addonOpen, addonTaken: !!me.addonTaken, chips: Number(tournament.addonChips) || 0,
@@ -96,9 +98,9 @@ export function MttTableControls({ tournament, me, seats, userId, walletKind, se
             type="button"
             className="mtt-ctrl-btn tone-emerald"
             disabled={busy !== null}
-            onClick={() => void run('rebuy', rebuy, `Rebuy added (+${Number(tournament.rebuyChips || tournament.startingStack).toLocaleString()} chips)`)}
+            onClick={() => void run('rebuy', rebuy, `Rebuy added (+${Number(tournament.rebuyChips || tournament.startingStack).toLocaleString(appLocale())} chips)`)}
           >
-            {busy === 'rebuy' ? 'Rebuying…' : `Rebuy +${Number(tournament.rebuyChips || tournament.startingStack).toLocaleString()} chips · Fee ${rebuyPrice}`}
+            {busy === 'rebuy' ? 'Rebuying…' : `Rebuy +${Number(tournament.rebuyChips || tournament.startingStack).toLocaleString(appLocale())} chips · Fee ${rebuyPrice}`}
           </button>
         )}
         {canAddon && (
@@ -106,7 +108,7 @@ export function MttTableControls({ tournament, me, seats, userId, walletKind, se
             type="button"
             className="mtt-ctrl-btn tone-gold"
             disabled={busy !== null}
-            onClick={() => void run('addon', () => api.tournamentAddon(id, addonKey), `Add-On added (+${Number(tournament.addonChips).toLocaleString()} chips)`)}
+            onClick={() => void run('addon', () => api.tournamentAddon(id, addonKey), `Add-On added (+${Number(tournament.addonChips).toLocaleString(appLocale())} chips)`)}
           >
             {busy === 'addon' ? 'Adding…' : addonLabel}
           </button>
@@ -165,7 +167,7 @@ export function MttTableControls({ tournament, me, seats, userId, walletKind, se
               <div className="mtt-deal-list">
                 {deal.splits.map((s: any) => (
                   <div key={s.id} className={s.id === userId ? 'me' : ''}>
-                    <span>{s.id === userId ? 'You' : s.nick} ({Number(s.stack).toLocaleString()})</span>
+                    <span>{s.id === userId ? 'You' : s.nick} ({Number(s.stack).toLocaleString(appLocale())})</span>
                     <b className="gold">{fmt(s.amount)}</b>
                   </div>
                 ))}

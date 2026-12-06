@@ -1,4 +1,4 @@
-import {playMoney as money} from '../lib/tournamentMoney';
+import { playMoney } from '../lib/tournamentMoney';
 import { GamingoFreePlay } from '../components/GamingoFreePlay';
 import { CasinoAccessBanner } from '../components/CasinoAccessBanner';
 import { casinoAccess } from '../lib/casinoAccess';
@@ -14,8 +14,9 @@ import { casinoTabFromRoute } from '../components/mobile/casinoGames';
 import { useIsPhone } from '../lib/useIsPhone';
 import { AgeNotice } from '../components/AgeNotice';
 import { WinnersTicker } from '../components/WinnersTicker';
-import { loadWinners, type WinnerRow } from '../lib/slotGames';
-import { CASINO_ART } from '../lib/promoArt';
+import { loadSlotGames, loadWinners, type WinnerRow } from '../lib/slotGames';
+import { gamesLabel, hubGameCount, slotsWording } from '../lib/casinoHub';
+import { CASINO_ART, PROMO_ART } from '../lib/promoArt';
 
 const CASINO_NAV = [
   { key: 'lobby', label: 'Lobby' }, { key: 'roulette', label: 'Roulette' }, { key: 'blackjack', label: 'Blackjack' },
@@ -52,7 +53,7 @@ export function Roulette({ onTab }: { onTab?: (key: string) => void }) {
       await new Promise((r) => setTimeout(r, 2600));
       setResult(res.number);
       setPayout(res.payout);
-      if (res.payout) { sound.play('win'); toast({ kind: 'reward', title: `Won ${money(res.payout)}`, body: `Number ${res.number}` }); }
+      if (res.payout) { sound.play('win'); toast({ kind: 'reward', title: `Won ${playMoney(res.payout)}`, body: `Number ${res.number}` }); }
       else sound.play('fold', { volume: .5 });
       await refreshUser();
     } catch (e: any) {
@@ -98,7 +99,7 @@ export function Roulette({ onTab }: { onTab?: (key: string) => void }) {
             </div>
             <div className="row" style={{ marginTop: 12 }}>
               <span className="muted small">Bet</span>
-              {[50, 100, 500, 1000].map((b) => <button key={b} className={'btn btn-sm ' + (bet === b ? 'btn-gold' : 'btn-ghost')} onClick={() => setBet(b)}>{money(b)}</button>)}
+              {[50, 100, 500, 1000].map((b) => <button key={b} className={'btn btn-sm ' + (bet === b ? 'btn-gold' : 'btn-ghost')} onClick={() => setBet(b)}>{playMoney(b)}</button>)}
               <div style={{ flex: 1 }} />
               <button className="btn btn-gold" style={{ height: 42, minWidth: 150 }} disabled={spinning} onClick={spin}>{spinning ? 'Spinning…' : 'Spin'}</button>
             </div>
@@ -106,7 +107,7 @@ export function Roulette({ onTab }: { onTab?: (key: string) => void }) {
               <div className="card" style={{ marginTop: 12 }}>
                 <div className="between">
                   <span>Result: <b style={{ color: RED.has(result) ? '#ff7a7a' : '#ddd' }}>{result} {result === 0 ? '' : RED.has(result) ? 'Red' : 'Black'}</b></span>
-                  <span className="gold">{payout ? `+${money(payout)}` : 'No win'}</span>
+                  <span className="gold">{payout ? `+${playMoney(payout)}` : 'No win'}</span>
                 </div>
               </div>
             )}
@@ -217,12 +218,12 @@ export function Blackjack({ onTab }: { onTab?: (key: string) => void }) {
           <div className="bj-controls">
             <div className="panel-title">Bet</div>
             <div className="row" style={{ flexWrap: 'wrap' }}>
-              {[50, 100, 500, 1000].map((b) => <button key={b} className={'btn btn-sm ' + (bet === b ? 'btn-gold' : 'btn-ghost')} onClick={() => setBet(b)}>{money(b)}</button>)}
+              {[50, 100, 500, 1000].map((b) => <button key={b} className={'btn btn-sm ' + (bet === b ? 'btn-gold' : 'btn-ghost')} onClick={() => setBet(b)}>{playMoney(b)}</button>)}
             </div>
             <button className="btn btn-red btn-block" style={{ marginTop: 14, height: 42 }} onClick={deal} disabled={phase === 'playing'}>Deal</button>
             <button className="btn btn-gold btn-block" style={{ marginTop: 8, height: 42 }} onClick={hit} disabled={phase !== 'playing'}>Hit</button>
             <button className="btn btn-dark btn-block" style={{ marginTop: 8, height: 42 }} onClick={stand} disabled={phase !== 'playing'}>Stand</button>
-            <div className="kv" style={{ marginTop: 16 }}><span>Balance</span><b>{money(user?.balance ?? 0)}</b></div>
+            <div className="kv" style={{ marginTop: 16 }}><span>Balance</span><b>{playMoney(user?.balance ?? 0)}</b></div>
           </div>
         </div>
       </div>
@@ -282,7 +283,7 @@ export function Crash({ onTab }: { onTab?: (key: string) => void }) {
       if (r.won) {
         setMultiplier(r.multiplier); setPhase('cashed'); setCrashAt(r.crash); localStorage.removeItem('ggpoker.crashRound');
         setHistory((h) => [{ m: r.multiplier, won: true }, ...h].slice(0, 8));
-        sound.play('win'); toast({ kind: 'reward', title: 'Cashed out', body: `${r.multiplier.toFixed(2)}x · ${money(r.payout)}` });
+        sound.play('win'); toast({ kind: 'reward', title: 'Cashed out', body: `${r.multiplier.toFixed(2)}x · ${playMoney(r.payout)}` });
         await refreshUser();
       } else {
         setMultiplier(r.crash); setCrashAt(r.crash); setPhase('crashed'); localStorage.removeItem('ggpoker.crashRound');
@@ -331,23 +332,23 @@ export function Crash({ onTab }: { onTab?: (key: string) => void }) {
             <div className="crash-multiplier">{multiplier.toFixed(2)}<small>x</small></div>
             <div className="crash-label">
               {phase === 'idle' && 'Place a bet to launch'}
-              {phase === 'live' && `Potential ${money(Math.floor(bet * Math.round(multiplier * 100) / 100))}`}
+              {phase === 'live' && `Potential ${playMoney(Math.floor(bet * Math.round(multiplier * 100) / 100))}`}
               {phase === 'cashed' && `Cashed out at ${multiplier.toFixed(2)}x`}
               {phase === 'crashed' && `Crashed at ${crashAt?.toFixed(2)}x`}
             </div>
           </div>
           <div className="crash-controls">
-            <div className="between"><span className="muted small">Bet</span><b className="gold">{money(bet)}</b></div>
+            <div className="between"><span className="muted small">Bet</span><b className="gold">{playMoney(bet)}</b></div>
             <input type="range" min={100} max={10000} step={100} value={bet} onChange={(e) => setBet(Number(e.target.value))} disabled={phase === 'live' || busy} />
             <div className="row" style={{ gap: 6 }}>
-              {[100, 500, 1000, 5000].map((v) => <button key={v} className="btn btn-ghost btn-sm" disabled={phase === 'live' || busy} onClick={() => setBet(v)}>{money(v)}</button>)}
+              {[100, 500, 1000, 5000].map((v) => <button key={v} className="btn btn-ghost btn-sm" disabled={phase === 'live' || busy} onClick={() => setBet(v)}>{playMoney(v)}</button>)}
             </div>
             {phase === 'live' ? (
-              <button className="btn btn-gold" style={{ width: '100%', height: 46, fontSize: 15 }} disabled={busy} onClick={cashout}>Cash out {money(Math.floor(bet * Math.round(multiplier * 100) / 100))}</button>
+              <button className="btn btn-gold" style={{ width: '100%', height: 46, fontSize: 15 }} disabled={busy} onClick={cashout}>Cash out {playMoney(Math.floor(bet * Math.round(multiplier * 100) / 100))}</button>
             ) : (
               <button className="btn btn-red" style={{ width: '100%', height: 46, fontSize: 15 }} disabled={busy || !user} onClick={start}>{phase === 'idle' ? 'Start round' : 'Play again'}</button>
             )}
-            <div className="muted small" style={{ textAlign: 'center' }}>Balance {money(user?.balance ?? 0)}</div>
+            <div className="muted small" style={{ textAlign: 'center' }}>Balance {playMoney(user?.balance ?? 0)}</div>
           </div>
         </div>
         {!!history.length && (
@@ -362,7 +363,7 @@ export function Crash({ onTab }: { onTab?: (key: string) => void }) {
 }
 
 const HUB_GAMES = [
-  { key: 'slots', name: 'Slots', art: CASINO_ART.slots, desc: 'Six OpenPlayers Originals', tags: ['slots'] },
+  { key: 'slots', name: 'Slots', art: CASINO_ART.slots, desc: '', tags: ['slots'] },
   { key: 'roulette', name: 'Roulette', art: CASINO_ART.roulette, desc: 'European wheel', tags: ['table'] },
   { key: 'blackjack', name: 'Blackjack', art: CASINO_ART.blackjack, desc: 'Classic 21', tags: ['table'] },
   { key: 'crash', name: 'Crash', art: CASINO_ART.crash, desc: 'Cash out before it crashes', tags: ['arcade'] },
@@ -382,9 +383,9 @@ const HUB_SECTIONS = [
   { key: 'poker', label: 'Poker', keys: ['holdem'] },
 ];
 const HUB_SLIDES = [
-  { key: 'slots', accent: '#f2c45c', art: '/assets/slots/wild-jungle.svg', kicker: 'Only on OpenPlayers', title: 'Six slots. One floor.', sub: 'Wilds, wheels and clover cash — every one a real playable game.', cta: 'Browse slots', to: '/slots' },
-  { key: 'crash', accent: '#48c8e0', art: '/assets/slots/robo-rush.svg', kicker: 'Crash', title: 'Cash out before it pops.', sub: 'The multiplier climbs until it does not. You decide when to leave.', cta: 'Play Crash', tab: 'crash' },
-  { key: 'freebie', accent: '#c05cff', art: '/assets/slots/disco-cat.svg', kicker: 'Every day', title: 'Free play chips.', sub: 'Claim the daily freebie and take it straight to the reels.', cta: 'Claim now', to: '/rewards' },
+  { key: 'slots', accent: '#f2c45c', art: CASINO_ART.slots, kicker: 'Only on OpenPlayers', title: '', sub: 'Wilds, wheels and clover cash — every one a real playable game.', cta: 'Browse slots', to: '/slots' },
+  { key: 'crash', accent: '#48c8e0', art: CASINO_ART.crash, kicker: 'Crash', title: 'Cash out before it pops.', sub: 'The multiplier climbs until it does not. You decide when to leave.', cta: 'Play Crash', tab: 'crash' },
+  { key: 'freebie', accent: '#c05cff', art: PROMO_ART.freebie, portrait: true, kicker: 'Every day', title: 'Free play chips.', sub: 'Claim the daily freebie and take it straight to the reels.', cta: 'Claim now', to: '/rewards' },
 ];
 const KIND_LABEL: Record<string, string> = { slots: 'Slots', roulette: 'Roulette', crash_win: 'Crash', blackjack: 'Blackjack' };
 
@@ -395,7 +396,13 @@ export function Casino() {
   const [category, setCategory] = useState('all');
   const [slide, setSlide] = useState(0);
   const [winners, setWinners] = useState<WinnerRow[]>([]);
+  const [slotCount, setSlotCount] = useState<number | null>(null);
   useEffect(() => { setTab(casinoTabFromRoute(route)); }, [route]);
+  useEffect(() => {
+    let cancelled = false;
+    loadSlotGames().then((games) => { if (!cancelled) setSlotCount(games.length); }).catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
   useEffect(() => {
     let cancelled = false;
     loadWinners(14).then((feed) => { if (!cancelled) setWinners(feed.winners); }).catch(() => {});
@@ -413,9 +420,13 @@ export function Casino() {
   if (tab === 'dragontiger') return <DragonTiger onTab={setTab} />;
   if (tab === 'sicbo') return <SicBo onTab={setTab} />;
   const access = casinoAccess(user, accountIdentity(user));
-  if (isPhone) return <MobileShell showBrand><CasinoAccessBanner />{access.showGamingo && user && <GamingoFreePlay key={user.id} />}<MobileCasino /></MobileShell>;
+  if (isPhone) return <MobileShell showBrand><MobileCasino top={<><CasinoAccessBanner />{access.showGamingo && user && <GamingoFreePlay key={user.id} />}</>} /></MobileShell>;
 
-  const shown = category === 'all' ? HUB_GAMES : HUB_GAMES.filter((g) => g.tags.includes(category));
+  const wording = slotsWording(slotCount);
+  const games = HUB_GAMES.map((g) => (g.key === 'slots' ? { ...g, desc: wording.desc } : g));
+  const slides = HUB_SLIDES.map((s) => (s.key === 'slots' ? { ...s, title: wording.title } : s));
+  const shown = category === 'all' ? games : games.filter((g) => g.tags.includes(category));
+  const shownLabel = HUB_CATEGORIES.find((c) => c.key === category)?.label ?? 'Games';
   const go = (target?: string, nextTab?: string) => {
     if (target) navigate(target);
     else if (nextTab) setTab(nextTab);
@@ -427,8 +438,9 @@ export function Casino() {
         <CasinoAccessBanner />
         {access.showGamingo && user && <GamingoFreePlay key={user.id} />}
         <div className="casino-hero" aria-roledescription="carousel" aria-label="Casino highlights">
-          {HUB_SLIDES.map((s, i) => (
-            <div key={s.key} className={'casino-hero-slide' + (i === slide ? ' on' : '')} style={{ ['--accent' as any]: s.accent }} aria-hidden={i !== slide}>
+          {slides.map((s, i) => (
+            <div key={s.key} data-slide={s.key} className={'casino-hero-slide' + (i === slide ? ' on' : '') + (s.portrait ? ' is-portrait' : '')} style={{ ['--accent' as any]: s.accent }} aria-hidden={i !== slide}>
+              <img className="casino-hero-backdrop" src={s.art} alt="" aria-hidden="true" />
               <img className="casino-hero-art" src={s.art} alt="" />
               <div className="casino-hero-copy">
                 <small>{s.kicker}</small>
@@ -439,7 +451,7 @@ export function Casino() {
             </div>
           ))}
           <div className="casino-hero-dots" role="tablist" aria-label="Choose slide">
-            {HUB_SLIDES.map((s, i) => (
+            {slides.map((s, i) => (
               <button key={s.key} type="button" role="tab" aria-selected={i === slide} aria-label={s.title} className={i === slide ? 'on' : ''} onClick={() => setSlide(i)} />
             ))}
           </div>
@@ -454,11 +466,11 @@ export function Casino() {
         <WinnersTicker winners={winners} labelFor={(w) => KIND_LABEL[w.kind] || w.memo} empty="No casino wins yet today — take a seat." />
 
         {category === 'all' ? HUB_SECTIONS.map((sec) => {
-          const items = HUB_GAMES.filter((g) => sec.keys.includes(g.key));
+          const items = games.filter((g) => sec.keys.includes(g.key));
           if (!items.length) return null;
           return (
             <section key={sec.key} className="casino-section" aria-labelledby={'cs-' + sec.key}>
-              <div className="casino-hub-head"><h2 id={'cs-' + sec.key}>{sec.label}</h2><span className="muted small">{items.length} {items.length === 1 ? 'game' : 'games'}</span></div>
+              <div className="casino-hub-head"><h2 id={'cs-' + sec.key}>{sec.label}</h2><span className="muted small">{gamesLabel(hubGameCount(items.map((g) => g.key), slotCount))}</span></div>
               <div className="casino-row">
                 {items.map((g) => (
                   <div key={g.key} className="casino-card" onClick={() => go(g.key === 'slots' ? '/slots' : undefined, g.key)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(g.key === 'slots' ? '/slots' : undefined, g.key); } }}>
@@ -474,7 +486,7 @@ export function Casino() {
           );
         }) : (
           <>
-            <div className="casino-hub-head"><h2>Only on OpenPlayers</h2><span className="muted small">{shown.length} games</span></div>
+            <div className="casino-hub-head"><h2>{shownLabel}</h2><span className="muted small">{gamesLabel(hubGameCount(shown.map((g) => g.key), slotCount))}</span></div>
             <div className="grid g3">
               {shown.map((g) => (
                 <div key={g.key} className="casino-card" onClick={() => go(g.key === 'slots' ? '/slots' : undefined, g.key)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(g.key === 'slots' ? '/slots' : undefined, g.key); } }}>
@@ -528,7 +540,7 @@ function useTableGame(game: string) {
       if (r.error) throw new Error(r.error);
       setRes(r);
       sound.play(r.payout ? 'win' : 'fold', { volume: r.payout ? .9 : .45 });
-      if (r.payout) toast({ kind: 'reward', title: 'You win!', body: money(r.payout) });
+      if (r.payout) toast({ kind: 'reward', title: 'You win!', body: playMoney(r.payout) });
       await refreshUser();
     } catch (e: any) { toast({ kind: 'error', title: 'Game', body: e.message }); }
     finally { setBusy(false); }
@@ -551,19 +563,19 @@ export function Baccarat({ onTab }: { onTab?: (key: string) => void }) {
             <GameCardRow cards={r?.player || []} />
             <div className="panel-title" style={{ marginTop: 28 }}>Banker <small>{r ? r.bankerTotal : ''}</small></div>
             <GameCardRow cards={r?.banker || []} />
-            {r && <div className="bj-msg">{r.winner === 'tie' ? 'Tie' : r.winner === 'player' ? 'Player wins' : 'Banker wins'} · {g.res.payout ? `+${money(g.res.payout)}` : 'No win'}</div>}
+            {r && <div className="bj-msg">{r.winner === 'tie' ? 'Tie' : r.winner === 'player' ? 'Player wins' : 'Banker wins'} · {g.res.payout ? `+${playMoney(g.res.payout)}` : 'No win'}</div>}
           </div>
           <div className="bj-controls">
             <div className="panel-title">Bet</div>
             <div className="row" style={{ flexWrap: 'wrap', marginBottom: 10 }}>
-              {[50, 100, 500, 1000].map((b) => <button key={b} className={'btn btn-sm ' + (g.bet === b ? 'btn-gold' : 'btn-ghost')} onClick={() => g.setBet(b)}>{money(b)}</button>)}
+              {[50, 100, 500, 1000].map((b) => <button key={b} className={'btn btn-sm ' + (g.bet === b ? 'btn-gold' : 'btn-ghost')} onClick={() => g.setBet(b)}>{playMoney(b)}</button>)}
             </div>
             {[['player', 'Player', '1:1'], ['banker', 'Banker', '0.95:1'], ['tie', 'Tie', '8:1']].map(([k, label, odds]) => (
               <button key={k} className={'btn btn-block ' + (g.pick === k ? 'btn-gold' : 'btn-dark')} style={{ marginBottom: 6 }} onClick={() => { g.setPick(k); g.play(k); }} disabled={g.busy}>
                 {label} <span className="muted small" style={{ marginLeft: 6 }}>{odds}</span>
               </button>
             ))}
-            <div className="kv" style={{ marginTop: 10 }}><span>Balance</span><b>{money(g.user?.balance ?? 0)}</b></div>
+            <div className="kv" style={{ marginTop: 10 }}><span>Balance</span><b>{playMoney(g.user?.balance ?? 0)}</b></div>
           </div>
         </div>
       </div>
@@ -586,19 +598,19 @@ export function DragonTiger({ onTab }: { onTab?: (key: string) => void }) {
             <GameCardRow cards={r?.dragon || []} />
             <div className="panel-title" style={{ marginTop: 28 }}>Tiger</div>
             <GameCardRow cards={r?.tiger || []} />
-            {r && <div className="bj-msg">{r.winner === 'tie' ? 'Tie' : r.winner === 'dragon' ? 'Dragon wins' : 'Tiger wins'} · {g.res.payout ? `+${money(g.res.payout)}` : 'No win'}</div>}
+            {r && <div className="bj-msg">{r.winner === 'tie' ? 'Tie' : r.winner === 'dragon' ? 'Dragon wins' : 'Tiger wins'} · {g.res.payout ? `+${playMoney(g.res.payout)}` : 'No win'}</div>}
           </div>
           <div className="bj-controls">
             <div className="panel-title">Bet</div>
             <div className="row" style={{ flexWrap: 'wrap', marginBottom: 10 }}>
-              {[50, 100, 500, 1000].map((b) => <button key={b} className={'btn btn-sm ' + (g.bet === b ? 'btn-gold' : 'btn-ghost')} onClick={() => g.setBet(b)}>{money(b)}</button>)}
+              {[50, 100, 500, 1000].map((b) => <button key={b} className={'btn btn-sm ' + (g.bet === b ? 'btn-gold' : 'btn-ghost')} onClick={() => g.setBet(b)}>{playMoney(b)}</button>)}
             </div>
             {[['dragon', 'Dragon', '1:1'], ['tiger', 'Tiger', '1:1'], ['tie', 'Tie', '8:1']].map(([k, label, odds]) => (
               <button key={k} className={'btn btn-block ' + (g.pick === k ? 'btn-gold' : 'btn-dark')} style={{ marginBottom: 6 }} onClick={() => { g.setPick(k); g.play(k); }} disabled={g.busy}>
                 {label} <span className="muted small" style={{ marginLeft: 6 }}>{odds}</span>
               </button>
             ))}
-            <div className="kv" style={{ marginTop: 10 }}><span>Balance</span><b>{money(g.user?.balance ?? 0)}</b></div>
+            <div className="kv" style={{ marginTop: 10 }}><span>Balance</span><b>{playMoney(g.user?.balance ?? 0)}</b></div>
           </div>
         </div>
       </div>
@@ -621,12 +633,12 @@ export function SicBo({ onTab }: { onTab?: (key: string) => void }) {
             <div className="dice-row">
               {(r?.dice || [1, 1, 1]).map((d: number, i: number) => <div key={i} className="die">{['⚀','⚁','⚂','⚃','⚄','⚅'][d - 1]}</div>)}
             </div>
-            {r && <div className="bj-msg">Total {r.sum}{r.triple ? ' · Triple!' : ''} · {g.res.payout ? `+${money(g.res.payout)}` : 'No win'}</div>}
+            {r && <div className="bj-msg">Total {r.sum}{r.triple ? ' · Triple!' : ''} · {g.res.payout ? `+${playMoney(g.res.payout)}` : 'No win'}</div>}
           </div>
           <div className="bj-controls" style={{ width: 340, flex: '0 0 340px' }}>
             <div className="panel-title">Bet</div>
             <div className="row" style={{ flexWrap: 'wrap', marginBottom: 10 }}>
-              {[50, 100, 500, 1000].map((b) => <button key={b} className={'btn btn-sm ' + (g.bet === b ? 'btn-gold' : 'btn-ghost')} onClick={() => g.setBet(b)}>{money(b)}</button>)}
+              {[50, 100, 500, 1000].map((b) => <button key={b} className={'btn btn-sm ' + (g.bet === b ? 'btn-gold' : 'btn-ghost')} onClick={() => g.setBet(b)}>{playMoney(b)}</button>)}
             </div>
             <div className="row" style={{ flexWrap: 'wrap', gap: 4 }}>
               {[['small', 'Small 4-10'], ['big', 'Big 11-17'], ['triple', 'Any triple']].map(([k, label]) => (
@@ -639,7 +651,7 @@ export function SicBo({ onTab }: { onTab?: (key: string) => void }) {
                 <button key={t} className="btn btn-ghost btn-sm" style={{ minWidth: 34 }} onClick={() => { g.setPick('total' + t); g.play('total' + t); }}>{t}</button>
               ))}
             </div>
-            <div className="kv" style={{ marginTop: 10 }}><span>Balance</span><b>{money(g.user?.balance ?? 0)}</b></div>
+            <div className="kv" style={{ marginTop: 10 }}><span>Balance</span><b>{playMoney(g.user?.balance ?? 0)}</b></div>
           </div>
         </div>
       </div>

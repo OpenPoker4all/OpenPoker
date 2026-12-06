@@ -1,0 +1,63 @@
+/* OpenPlayers.TV row on the desktop home. It was four fixed 225px cards on the left of the row,
+   each with the table name and stakes run together, a made-up studio line with a flag, and a
+   hover play button drawn over the play button already in the art. Now:
+   - The four cards share the row as a grid, like For You, with the art at its own 450:280 ratio.
+   - Under the art: the table name, a red "Watch" pill (it fills on hover), then the real table
+     facts: the stakes in a gold chip and one pip per seat, lit for each player seated, with the
+     count beside it.
+   - Hover lifts the card, warms the rim red and zooms the art slightly. The duplicate play button
+     is off. Loaded after home-feed.css and premium.css. */
+@media (min-width: 761px) {
+  .home-feed .hf-tv-row { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; overflow: visible; }
+  .home-feed .hf-tv { width: auto; border-radius: 14px; overflow: hidden; }
+  .home-feed .hf-tv::before { display: none; }
+  .home-feed .hf-tv-thumb { width: 100%; height: auto; aspect-ratio: 450 / 280; transition: transform .4s ease; }
+  .home-feed .hf-tv:hover .hf-tv-thumb { transform: scale(1.035); }
+  .home-feed .hf-tv:hover {
+    border-color: rgba(255, 77, 94, .55);
+    box-shadow: 0 22px 46px rgba(0, 0, 0, .58), 0 0 28px -8px rgba(255, 77, 94, .5), 0 1px 0 rgba(255, 255, 255, .1) inset;
+  }
+
+  .home-feed .hf-tv-body {
+    position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+    gap: 7px 10px; min-height: 0; padding: 11px 12px 12px;
+    background: linear-gradient(180deg, #16171a, #0c0d0f); border-top: 1px solid rgba(231, 194, 115, .14);
+  }
+  .home-feed .hf-tv-body > b {
+    grid-column: 1; font-size: 14.5px; font-weight: 800; color: #f3efe6; -webkit-line-clamp: 1; line-clamp: 1;
+  }
+  .home-feed .hf-tv-watch {
+    grid-column: 2; grid-row: 1; display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 10px;
+    border-radius: 999px; font-style: normal; font-size: 11.5px; font-weight: 800; color: #ff8a96;
+    border: 1px solid rgba(255, 77, 94, .55); background: rgba(255, 77, 94, .1);
+    transition: background .18s ease, color .18s ease, border-color .18s ease;
+  }
+  .home-feed .hf-tv-watch::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #ff4d5e; box-shadow: 0 0 6px #ff4d5e; }
+  .home-feed .hf-tv:hover .hf-tv-watch { color: #fff; border-color: transparent; background: linear-gradient(180deg, #f04a5a, #b3172a 60%, #8e1020); }
+  .home-feed .hf-tv:hover .hf-tv-watch::before { background: #fff; box-shadow: 0 0 6px #fff; }
+
+  .home-feed .hf-tv-meta, .home-feed .hf-tv-idle { grid-column: 1 / -1; }
+  .home-feed .hf-tv-meta { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .home-feed .hf-tv-stakes {
+    flex: 0 0 auto; padding: 0 8px; border-radius: 999px; line-height: 20px; font-style: normal; font-size: 11.5px; font-weight: 800;
+    font-variant-numeric: tabular-nums; color: #f2d58a; border: 1px solid rgba(242, 196, 92, .4); background: rgba(242, 196, 92, .1);
+  }
+  .home-feed .hf-tv-seats { display: flex; gap: 3px; min-width: 0; overflow: hidden; }
+  .home-feed .hf-tv-seats i { flex: 0 0 7px; width: 7px; height: 7px; border-radius: 50%; background: rgba(255, 255, 255, .12); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12); }
+  .home-feed .hf-tv-seats i.on { background: radial-gradient(circle at 35% 30%, #b8ffd0, #35c46a 60%); box-shadow: 0 0 5px rgba(53, 196, 106, .7); }
+  .home-feed .hf-tv-meta small { margin-left: auto; font-size: 11.5px; font-weight: 700; color: #a9a39a; font-variant-numeric: tabular-nums; }
+  .home-feed .hf-tv-idle { font-size: 11.5px; color: #a9a39a; }
+}
+@media (min-width: 761px) and (max-width: 1180px) {
+  .home-feed .hf-tv-row { gap: 8px; }
+  .home-feed .hf-tv-body { padding: 9px 9px 10px; gap: 6px 6px; }
+  .home-feed .hf-tv-body > b { font-size: 13px; }
+  .home-feed .hf-tv-watch { width: 24px; padding: 0; justify-content: center; font-size: 0; gap: 0; }
+  .home-feed .hf-tv-meta { gap: 6px; }
+  .home-feed .hf-tv-seats { gap: 2px; }
+  .home-feed .hf-tv-seats i { flex-basis: 6px; width: 6px; height: 6px; }
+}
+@media (min-width: 761px) and (prefers-reduced-motion: reduce) {
+  .home-feed .hf-tv-thumb, .home-feed .hf-tv-watch { transition: none; }
+  .home-feed .hf-tv:hover .hf-tv-thumb { transform: none; }
+}

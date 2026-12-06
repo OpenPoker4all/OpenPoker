@@ -1,0 +1,35 @@
+/* Desktop cash lobby banner (the promo carousel above the table list): a gold-edged glass frame,
+   the slide's copy on a frosted glass plate instead of loose text over the picture, the kicker
+   ("Cash games") as a gold pill, a gold-lit title, and the slide dots on a small glass pill.
+   The banner keeps its height. Loaded after premium.css. */
+@media (min-width: 761px) {
+  .cash-hero {
+    border-radius: 14px; border-color: rgba(231, 194, 115, .45);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .12), 0 0 24px -10px rgba(242, 196, 92, .7);
+  }
+  .cash-hero .cash-slide-copy {
+    left: 22px; max-width: min(46%, 380px); gap: 5px; padding: 12px 16px 13px; border-radius: 14px;
+    background: rgba(12, 10, 14, .5); border: 1px solid rgba(255, 255, 255, .14);
+    -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .12);
+    text-shadow: 0 1px 6px rgba(0, 0, 0, .6);
+  }
+  .cash-hero .cash-slide-copy::before {
+    content: ''; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 0 3px 3px 0;
+    background: linear-gradient(180deg, #fff1c2, #d8b15f); box-shadow: 0 0 10px rgba(231, 194, 115, .8);
+  }
+  .cash-hero .cash-slide-copy small {
+    justify-self: start; padding: 2px 9px; border-radius: 999px; font-size: 10px;
+    background: rgba(231, 194, 115, .14); border: 1px solid rgba(231, 194, 115, .45);
+  }
+  .cash-hero .cash-slide-copy b {
+    background: linear-gradient(180deg, #fff 35%, #f2d58a); -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .6)); text-shadow: none;
+  }
+  .cash-hero .cash-dots {
+    left: 50%; right: auto; transform: translateX(-50%); bottom: 8px; padding: 5px 8px; border-radius: 999px;
+    background: rgba(10, 9, 12, .5); border: 1px solid rgba(255, 255, 255, .12);
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  }
+  .cash-hero .cash-dots button:focus-visible { outline: 2px solid #f2c45c; outline-offset: 2px; }
+}

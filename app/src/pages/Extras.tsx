@@ -1,4 +1,4 @@
-import {playMoney as money} from '../lib/tournamentMoney';
+import { playMoney } from '../lib/tournamentMoney';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { api, getToken } from '../lib/api';
 import { useApp } from '../lib/store';
@@ -7,6 +7,7 @@ import { PageShell, SubNav } from '../components/PageShell';
 import { Avatar } from '../components/Avatar';
 import { HandDetailModal } from '../components/HandDetailModal';
 import { avatarChoices, fileToAvatar } from '../lib/avatar';
+import { appLocale } from '../lib/appLocale';
 
 export function Profile() {
   const { user, refreshUser, logout, toast, navigate } = useApp();
@@ -70,11 +71,11 @@ export function Profile() {
           </div>
         </div>
 
-        <div className="grid g4" style={{ marginTop: 18 }}>
-          <div className="card"><div className="muted small">Balance</div><div className="stat-big">{money(user?.balance ?? 0)}</div></div>
+        <div className="grid g4 profile-stats" style={{ marginTop: 18 }}>
+          <div className="card"><div className="muted small">Balance</div><div className="stat-big">{playMoney(user?.balance ?? 0)}</div></div>
           <div className="card"><div className="muted small">Hands recorded</div><div className="stat-big">{stats.hands}</div></div>
           <div className="card"><div className="muted small">Hands won</div><div className="stat-big">{stats.won}</div></div>
-          <div className="card"><div className="muted small">Biggest pot won</div><div className="stat-big gold">{money(stats.biggest)}</div></div>
+          <div className="card"><div className="muted small">Biggest pot won</div><div className="stat-big gold">{playMoney(stats.biggest)}</div></div>
         </div>
 
         <div className="grid g2" style={{ marginTop: 16 }}>
@@ -115,8 +116,8 @@ export function Profile() {
           <div className="card">
             <div className="panel-title">VIP progress</div>
             <div className="kv"><span>VIP level</span><b>{user?.vip_level}</b></div>
-            <div className="kv"><span>XP</span><b>{(user?.xp ?? 0).toLocaleString()}</b></div>
-            <div className="kv"><span>VIP points</span><b>{(user?.vip_points ?? 0).toLocaleString()}</b></div>
+            <div className="kv"><span>XP</span><b>{(user?.xp ?? 0).toLocaleString(appLocale())}</b></div>
+            <div className="kv"><span>VIP points</span><b>{(user?.vip_points ?? 0).toLocaleString(appLocale())}</b></div>
             <div className="progress" style={{ marginTop: 10 }}><i style={{ width: `${Math.min(100, ((user?.xp ?? 0) % 6000) / 60)}%` }} /></div>
             <p className="muted small">Earn XP by playing raked hands. Every 1,000 XP unlocks new OpenPlayers Pass rewards.</p>
           </div>
@@ -195,7 +196,7 @@ export function HandHistory() {
                         {h.board ? h.board.split(' ').map((c: string, i: number) => <span key={i} className="mini-card-txt">{c}</span>) : '—'}
                       </div>
                     </td>
-                    <td className="gold">{money(h.pot)}</td>
+                    <td className="gold">{playMoney(h.pot)}</td>
                     <td style={{ color: won ? '#7fe0a0' : '#c98a8a' }}>{won ? 'Won' : 'Lost'}</td>
                     <td className="muted">{h.created_at?.slice(0, 16)}</td>
                     <td>

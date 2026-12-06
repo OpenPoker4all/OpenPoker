@@ -1,8 +1,9 @@
 import { bubbleStatus, type PayoutRow } from '../../lib/tournamentPrizes';
 import './bubble-chip.css';
+import { appLocale } from '../../lib/appLocale';
 
 const COPY = {
-  away: (n: number) => ({ title: `${n.toLocaleString()} players to the money`, sub: 'Until in the money' }),
+  away: (n: number) => ({ title: `${n.toLocaleString(appLocale())} players to the money`, sub: 'Until in the money' }),
   bubble: () => ({ title: 'On the bubble', sub: 'Next player out misses the money' }),
   itm: () => ({ title: 'In the money', sub: 'Every remaining player is paid' }),
 } as const;

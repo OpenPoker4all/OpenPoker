@@ -1,5 +1,6 @@
+import { playMoney } from '../../lib/tournamentMoney';
 import { useState } from 'react';
-import { api, money } from '../../lib/api';
+import { api } from '../../lib/api';
 import { rebuyPromptText } from '../../lib/tourney-reloads';
 
 type Props = {
@@ -28,7 +29,7 @@ export function TourneyRebuyPrompt({ tournament, me, bb, until, now, onDecline, 
     cost: Number(tournament.rebuyCost) || 0,
     rebuysUsed: Number(me?.rebuysUsed) || 0,
     rebuyMax: Number(tournament.rebuyMax) || 0,
-  }, tournament.reloadCurrency, money);
+  }, tournament.reloadCurrency, playMoney);
   if (!text) return null;
   const secondsLeft = Math.max(0, Math.ceil((until - now) / 1000));
 

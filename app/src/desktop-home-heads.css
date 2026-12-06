@@ -1,0 +1,55 @@
+/* Desktop home section headings (For You, OpenPlayers.TV, Tournaments For You, Special Features,
+   Casino). They were glass boxes with a gold left edge, so the page read as a stack of bars. Now
+   each heading is an editorial rule, like a casino programme:
+   - The section's 3D emblem in a small dark medallion with a gold ring.
+   - The gold-foil title (premium.css), without the old diamond and short underline.
+   - A thin gold rule that runs from the title to the far edge and fades out, ending in a small
+     gold diamond, or in the "View all" gold glass pill where the section has one.
+   The phone keeps its own headings; the emblem is hidden there. Loaded after premium.css. */
+.hf-head-emblem { display: none; }
+@media (min-width: 761px) {
+  .home-feed .hf-head { position: relative; align-items: center; gap: 12px; min-height: 38px; margin-bottom: 12px; padding: 0; }
+  .home-feed .hf-head-emblem {
+    display: block; order: 0; flex: 0 0 38px; width: 38px; height: 38px; padding: 5px; box-sizing: border-box; border-radius: 50%;
+    object-fit: contain;
+    background: radial-gradient(circle at 50% 35%, #2a2318, #0b0a08 70%);
+    box-shadow: 0 0 0 1px rgba(242, 196, 92, .55), 0 0 0 3px rgba(0, 0, 0, .6), 0 0 14px -2px rgba(242, 196, 92, .45);
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .6));
+  }
+  .home-feed .hf-head h2 { order: 1; flex: 0 0 auto; padding-bottom: 0; line-height: 1.2; }
+  .home-feed .hf-head h2::before, .home-feed .hf-head h2::after { display: none; }
+  /* The rule fills the space between the title and the right edge (or the View all pill). */
+  .home-feed .hf-head::after {
+    content: ''; order: 2; flex: 1 1 auto; min-width: 24px; height: 2px; border-radius: 2px; align-self: center;
+    background: linear-gradient(90deg, #f2c45c, rgba(242, 196, 92, .45) 40%, rgba(242, 196, 92, .14) 85%, rgba(242, 196, 92, .4));
+    box-shadow: 0 0 8px rgba(242, 196, 92, .3);
+  }
+  .home-feed .hf-head::before {
+    content: ''; position: absolute; right: 1px; top: 50%; width: 6px; height: 6px; margin-top: -3px; transform: rotate(45deg);
+    background: linear-gradient(135deg, #fff2c8, #d8b15f 60%, #8a6a26); box-shadow: 0 0 8px rgba(231, 194, 115, .6);
+  }
+  .home-feed .hf-head:has(button)::before { display: none; }
+  .home-feed .hf-head:not(:has(button))::after { margin-right: 12px; }
+  .home-feed .hf-head button {
+    order: 3; margin-left: 0; padding: 6px 14px; border-radius: 999px; font-weight: 700; color: #f2d58a;
+    border: 1px solid rgba(231, 194, 115, .45);
+    background: linear-gradient(180deg, rgba(231, 194, 115, .18), rgba(231, 194, 115, .05));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12);
+    transition: background .2s, color .2s, box-shadow .2s, transform .2s;
+  }
+  .home-feed .hf-head button::after { content: ' ›'; }
+  .home-feed .hf-head button:hover {
+    color: #2a1a03; background: linear-gradient(180deg, #f8d97c, #c9962f);
+    box-shadow: 0 0 14px -2px rgba(242, 196, 92, .7); transform: translateY(-1px);
+  }
+  .home-feed .hf-head button:focus-visible { outline: 2px solid #f2c45c; outline-offset: 2px; }
+}
+@media (min-width: 761px) and (max-width: 1180px) {
+  .home-feed .hf-head { gap: 10px; }
+  .home-feed .hf-head-emblem { flex-basis: 32px; width: 32px; height: 32px; padding: 4px; }
+  .home-feed .hf-head h2 { font-size: 19px; }
+}
+@media (min-width: 761px) and (prefers-reduced-motion: reduce) {
+  .home-feed .hf-head button { transition: none; }
+  .home-feed .hf-head button:hover { transform: none; }
+}

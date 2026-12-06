@@ -1,0 +1,52 @@
+/* Phone home top section: the banner gets the same gold edge and glow as the tournaments banner, the
+   Bad Beat Jackpot is a gold glass bar whose amount shines, and the four shortcuts are glass tiles that
+   each glow in their own colour with the label on a small plate. Loaded after phone-home-foryou.css. */
+@media (max-width: 760px) {
+  .phome .p-hero {
+    border-radius: 18px; border-color: rgba(242, 196, 92, .42);
+    box-shadow: 0 14px 30px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .1), 0 0 30px -10px rgba(242, 196, 92, .55);
+  }
+
+  .phome .p-jackpot {
+    position: relative; overflow: hidden; min-height: 58px; border-radius: 14px; border-color: rgba(242, 196, 92, .5);
+    background:
+      radial-gradient(70% 140% at 100% 50%, rgba(242, 196, 92, .2), transparent 70%),
+      linear-gradient(160deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, .01) 50%),
+      linear-gradient(90deg, #221c10, #111013);
+    box-shadow: 0 10px 22px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .1), 0 0 22px -8px rgba(242, 196, 92, .7);
+  }
+  .phome .p-jackpot span {
+    display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; color: #f2d58a;
+    background: rgba(0, 0, 0, .35); border: 1px solid rgba(242, 196, 92, .35);
+  }
+  .phome .p-jackpot span::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #ff4d5e; box-shadow: 0 0 6px #ff4d5e; animation: pJackDot 1.6s ease-in-out infinite; }
+  @keyframes pJackDot { 50% { opacity: .35; } }
+  .phome .p-jackpot b {
+    font-size: 22px; font-variant-numeric: tabular-nums; letter-spacing: -.01em;
+    background: linear-gradient(100deg, #b8862c 0%, #f8d97c 30%, #fff4c9 45%, #f8d97c 60%, #c9962f 100%);
+    background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 10px rgba(242, 196, 92, .35)); animation: pJackShine 5s ease-in-out infinite;
+  }
+  @keyframes pJackShine { 0%, 100% { background-position: 100% 0; } 50% { background-position: 0 0; } }
+
+  .phome .p-actions button { --tile-accent: #f2c45c; }
+  .phome .p-actions button:nth-child(1) { --tile-accent: #ff4d5e; }
+  .phome .p-actions button:nth-child(2) { --tile-accent: #f2c45c; }
+  .phome .p-actions button:nth-child(3) { --tile-accent: #b07cff; }
+  .phome .p-actions button:nth-child(4) { --tile-accent: #35c46a; }
+  .phome .p-actions button {
+    border-radius: 16px; border-color: color-mix(in srgb, var(--tile-accent) 40%, rgba(255, 255, 255, .06));
+    background:
+      radial-gradient(80% 65% at 50% 30%, color-mix(in srgb, var(--tile-accent) 28%, transparent), transparent 70%),
+      linear-gradient(160deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .01) 50%),
+      linear-gradient(180deg, #1b1a20, #101014);
+    box-shadow: 0 10px 22px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .08), 0 0 18px -10px var(--tile-accent);
+    transition: transform .15s ease;
+  }
+  .phome .p-actions button:active { transform: scale(.96); }
+  .phome .p-action-ico { filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .6)) drop-shadow(0 0 10px color-mix(in srgb, var(--tile-accent) 55%, transparent)); }
+}
+@media (max-width: 760px) and (prefers-reduced-motion: reduce) {
+  .phome .p-jackpot span::before, .phome .p-jackpot b { animation: none; }
+  .phome .p-actions button { transition: none; }
+}

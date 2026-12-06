@@ -25,7 +25,10 @@ type TournamentStarted = { type: 'tournament_started'; id: string; name?: string
 
 const TOAST_MS = 4200;
 /** Dan's animated OpenPlayers wordmark (a light sheen across it, 4 s loop); an admin brand upload still overrides it. */
+/** Dan's OpenPoker card after the logo at startup; Branding in the admin can replace it and set its seconds. */
+const DEFAULT_INTRO = '/assets/brand/openpoker-intro-card.webp';
 const BRAND_LOGO = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? '/assets/brand/openplayers-wordmark.png' : '/assets/brand/openplayers-wordmark.webp';
+const DEFAULT_BRAND = { logo: BRAND_LOGO, promo: '/assets/chrome/promo.png', intro: DEFAULT_INTRO, introWide: '', introSeconds: 5 };
 const LINK_TOAST_MS = 15000;
 
 function isTournamentStarted(detail: unknown): detail is TournamentStarted {
@@ -75,7 +78,7 @@ type AppState = {
   authOffline: boolean;
   firstLaunch: boolean;
   dismissFirstLaunch: () => void;
-  brand: { logo: string; promo: string };
+  brand: { logo: string; promo: string; intro: string; introWide: string; introSeconds: number };
   dmUnread: number;
   refreshBrand: () => Promise<void>;
 };
@@ -123,7 +126,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [animations, setAnimations] = useState(() => localStorage.getItem('ggpoker.animations') !== '0');
   const [openingTable, setOpeningTable] = useState<string | null>(null);
   const [meta, setMeta] = useState({ online: 0, jackpot: 199026635 });
-  const [brand, setBrand] = useState({ logo: BRAND_LOGO, promo: '/assets/chrome/promo.png' });
+  const [brand, setBrand] = useState(DEFAULT_BRAND);
   const [dmUnread, setDmUnread] = useState(0);
   const toastId = useRef(1);
 
@@ -197,14 +200,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     (async () => {
-      if (!enteredThisSession()) {
-        // A fresh tab shows login without deleting another tab's active session.
+      // Players stay signed in: a fresh open with a saved session goes straight in, like GGPoker.
+      // Only a visit with no saved session shows the login screen.
+      if (!enteredThisSession() && !getToken()) {
         setGuest(false);
         setUser(null);
         setLoading(false);
         return;
       }
       await refreshUser(3);
+      if (getToken()) markEntered();
       setLoading(false);
     })();
   }, [refreshUser]);
@@ -229,7 +234,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const b = await api.brand();
       setBrand({
         logo: b.logo || BRAND_LOGO,
-        promo: b.promo || '/assets/chrome/promo.png',
+        promo: b.promo || DEFAULT_BRAND.promo,
+        intro: b.intro || DEFAULT_BRAND.intro,
+        introWide: b.introWide || DEFAULT_BRAND.introWide,
+        introSeconds: b.introSeconds || DEFAULT_BRAND.introSeconds,
       });
     } catch { /* keep defaults */ }
   }, []);

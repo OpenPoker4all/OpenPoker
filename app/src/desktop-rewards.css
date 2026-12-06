@@ -1,0 +1,28 @@
+/* Rewards page on desktop (OpenPlayers Rewards → My Ocean Level): the ocean hero gets a gold rim
+   and glow, the loose "Rank up to …" line sits on a glass pill, and the loose "More about
+   OpenPlayers Rewards" link is a gold glass pill. The window tabs and side menu shared by all My
+   Page windows are styled in desktop-mypage.css. Loaded last. */
+@media (min-width: 761px) {
+  .ocean-window .ocean-hero {
+    border-color: rgba(231, 194, 115, .38);
+    box-shadow: 0 16px 36px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .12), 0 0 34px -12px rgba(242, 196, 92, .5);
+  }
+
+  .ocean-window .ocean-caption {
+    width: fit-content; max-width: 100%; box-sizing: border-box; margin: 16px auto 14px; padding: 9px 20px;
+    border-radius: 999px; border: 1px solid rgba(120, 200, 235, .28);
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .015)),
+      radial-gradient(60% 160% at 50% 0%, rgba(90, 180, 220, .14), transparent 70%), #0e1216;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 8px 20px rgba(0, 0, 0, .35);
+  }
+  .ocean-window .ocean-caption b { color: #ffe29a; text-shadow: 0 0 8px rgba(242, 196, 92, .4); }
+
+  .ocean-window .ocean-more button {
+    padding: 8px 16px; border-radius: 999px; text-decoration: none; color: #f2d58a; font-weight: 700;
+    border: 1px solid rgba(231, 194, 115, .45);
+    background: linear-gradient(180deg, rgba(242, 196, 92, .18), rgba(242, 196, 92, .05));
+    box-shadow: inset 0 1px 0 rgba(255, 236, 190, .15);
+  }
+  .ocean-window .ocean-more button:hover { color: #fff; border-color: rgba(242, 196, 92, .75); }
+}

@@ -1,3 +1,4 @@
+import type { TvTable } from './tvTable';
 import type { LeaderMetric, LeaderboardResponse } from './leaderboard';
 export type User = {
   id: number;
@@ -301,7 +302,8 @@ export const api = {
   setNick: (nick: string) => request<{ nick: string }>('/api/me/nick', { method: 'POST', body: JSON.stringify({ nick }) }),
   setAvatar: (avatar: string) => request('/api/me/avatar', { method: 'POST', body: JSON.stringify({ avatar }) }),
   lobby: () => request<any>('/api/lobby'),
-  brand: () => request<{ logo?: string; promo?: string }>('/api/brand'),
+  tv: () => request<{ tables: TvTable[] }>('/api/tv'),
+  brand: () => request<{ logo?: string; promo?: string; intro?: string; introWide?: string; introSeconds?: number }>('/api/brand'),
   tournaments: () => request<{ tournaments: any[]; registered: string[] }>('/api/tournaments'),
   invitationTerms: (id: string, invite: string) => request<{ id: string; name: string; buyin: number; fee: number; chip_economy: number; n_stacks: number; starting_stack: number }>(`/api/tournaments/${id}/invitation`, { method: 'POST', body: JSON.stringify({ invite }) }),
   tournamentInviteLink: async (id: string) => {
@@ -358,6 +360,7 @@ export const api = {
   claimHoneymoon: (step: string) => request<any>('/api/honeymoon/claim', { method: 'POST', body: JSON.stringify({ step }) }),
   ggcare: () => request<any>('/api/ggcare'),
   claimCare: () => request<any>('/api/ggcare/claim', { method: 'POST' }),
+  rewardsDaily: () => request<{ claimed: boolean; amount: number }>('/api/rewards/daily'),
   spin: () => request<any>('/api/rewards/spin', { method: 'POST' }),
   admin: {
     reports: () => request<{ reports: any[] }>('/api/admin/reports'),
@@ -379,6 +382,7 @@ export const api = {
     saveTable: (body: any) => request('/api/admin/tables', { method: 'POST', body: JSON.stringify(body) }),
     tournaments: () => request<{ tournaments: any[] }>('/api/admin/tournaments'),
     saveTournament: (body: any) => request('/api/admin/tournaments', { method: 'POST', body: JSON.stringify(body) }),
+    cancelTournament: (id: string) => request<{ ok: boolean; refunds?: unknown[] }>(`/api/admin/tournaments/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
     bindSatelliteTarget: (id: string, target_tournament_id: string | null) => request(`/api/admin/tournaments/${encodeURIComponent(id)}/satellite-target`, { method: 'POST', body: JSON.stringify({ target_tournament_id }) }),
     banners: () => request<{ banners: any[] }>('/api/admin/banners'),
     saveBanner: (body: any) => request('/api/admin/banners', { method: 'POST', body: JSON.stringify(body) }),

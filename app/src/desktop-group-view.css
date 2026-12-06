@@ -1,0 +1,54 @@
+/* Desktop Group View (the stakes list a game lobby shows when the preview switch is on Group View:
+   Featured, Platinum, Gold, Silver, Bronze): the same glass language as the table list. A lit
+   gold header row, each stake as a rounded glass strip that keeps its game-coloured left edge,
+   gold glass promotion pills, glass table-size and player pills, and a red-and-gold selected row.
+   Row heights and columns stay as lobby-filters.css sets them. Loaded after desktop-table-list.css. */
+@media (min-width: 761px) {
+  .lob-group { padding: 0 6px 8px; }
+  .lob-ghead {
+    border-radius: 10px; color: #f2d58a; font-weight: 700; letter-spacing: .02em;
+    background:
+      radial-gradient(50% 200% at 50% -60%, rgba(231, 194, 115, .16), transparent 70%),
+      linear-gradient(180deg, #1a1813, #0f0e0c);
+    border: 1px solid rgba(231, 194, 115, .3);
+  }
+  .lob-grow {
+    overflow: hidden; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .07);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .015)), #0f0f11;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07), 0 3px 10px rgba(0, 0, 0, .4);
+    transition: border-color .2s, box-shadow .2s;
+  }
+  .lob-grow::before { width: 3px; top: 10px; bottom: 10px; border-radius: 0 3px 3px 0; box-shadow: 0 0 10px var(--lob-acc-holdem); }
+  .lob-grow.lob-acc-plo::before { box-shadow: 0 0 10px var(--lob-acc-plo); }
+  .lob-grow.lob-acc-plo5::before { box-shadow: 0 0 10px var(--lob-acc-plo5); }
+  .lob-grow.lob-acc-plo6::before { box-shadow: 0 0 10px var(--lob-acc-plo6); }
+  .lob-grow:hover {
+    border-color: rgba(231, 194, 115, .4);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, .025)), #131315;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .09), 0 6px 16px rgba(0, 0, 0, .45), 0 0 16px -6px rgba(242, 196, 92, .6);
+  }
+  .lob-grow.selected {
+    border-color: rgba(242, 196, 92, .6);
+    background:
+      radial-gradient(60% 160% at 0% 50%, rgba(255, 77, 94, .32), transparent 70%),
+      linear-gradient(180deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .02)),
+      linear-gradient(90deg, #5c0f19, #2a0b10);
+    box-shadow: inset 0 1px 0 rgba(255, 220, 200, .14), 0 0 18px -4px rgba(230, 50, 70, .55);
+  }
+  .lob-grow:focus-visible { outline: 2px solid #f2c45c; outline-offset: 2px; }
+  .lob-promo {
+    border-color: rgba(242, 196, 92, .6); font-weight: 700; color: #f7dc95;
+    background: linear-gradient(180deg, rgba(242, 196, 92, .2), rgba(242, 196, 92, .05));
+    box-shadow: inset 0 1px 0 rgba(255, 236, 190, .15), 0 0 10px -4px rgba(242, 196, 92, .7);
+  }
+  .lob-size { border-radius: 999px; border: 1px solid currentColor; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08); }
+  .lob-players {
+    border-width: 1px; border-color: rgba(85, 213, 145, .45);
+    background: linear-gradient(180deg, rgba(85, 213, 145, .14), rgba(85, 213, 145, .03));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 0 12px -5px rgba(85, 213, 145, .8);
+    text-shadow: 0 0 8px rgba(85, 213, 145, .5);
+  }
+}
+@media (min-width: 761px) and (prefers-reduced-motion: reduce) {
+  .lob-grow { transition: none; }
+}

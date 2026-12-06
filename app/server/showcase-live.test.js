@@ -52,7 +52,7 @@ test('the running event shows its bot field and the registering event its bot re
   const live = await srv.get(`/api/tournaments/${running.id}`);
   assert.equal(live.status, 200);
   assert.equal(live.data.players.filter((p) => p.isBot).length, SHOWCASE_RULES.bots);
-  assert.equal(live.data.tables.length, 2);
+  assert.equal(live.data.tables.length, SHOWCASE_RULES.bots / 6);
   const registering = rows.find((t) => t.status === 'registering');
   const lobby = await srv.get(`/api/tournaments/${registering.id}`);
   assert.equal(lobby.data.players.length, SHOWCASE_RULES.bots);
@@ -89,14 +89,14 @@ test('a late player adds one stack without replacing a bot competitor', async ()
   const play = await srv.post(`/api/tournaments/${late.id}/play`, { token });
   assert.equal(play.status, 200, JSON.stringify(play.data));
   const lobby = await srv.get(`/api/tournaments/${late.id}`);
-  assert.equal(lobby.data.tables.length, 3, 'thirteen entrants need a third six-seat flight');
-  assert.equal(lobby.data.players.filter((p) => p.isBot).length, 12);
-  assert.equal(lobby.data.tournament.entrants, 13);
+  assert.equal(lobby.data.tables.length, Math.ceil((SHOWCASE_RULES.bots + 1) / 6), 'one more entrant than the bot field opens one more six-seat flight');
+  assert.equal(lobby.data.players.filter((p) => p.isBot).length, SHOWCASE_RULES.bots);
+  assert.equal(lobby.data.tournament.entrants, SHOWCASE_RULES.bots + 1);
   const db = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'));
   db.exec('PRAGMA busy_timeout = 5000');
   try {
     const state = JSON.parse(db.prepare('SELECT state FROM tourney_state WHERE tournament_id=?').get(late.id).state);
-    assert.equal(state.flights.flatMap((f) => f.players).reduce((sum, p) => sum + p.stack, 0), 130000);
+    assert.equal(state.flights.flatMap((f) => f.players).reduce((sum, p) => sum + p.stack, 0), (SHOWCASE_RULES.bots + 1) * SHOWCASE_RULES.startingStack);
   } finally { db.close(); }
   assert.equal(lobby.data.players.filter((p) => !p.isBot).length, 1);
 });
@@ -120,7 +120,7 @@ test('a registered player cannot start a demo event early; at its slot it starts
     await sleep(100);
   }
   assert.equal(started.data.tournament.status, 'running');
-  assert.equal(started.data.players.filter((p) => p.isBot).length, 12, 'a pre-registered human must not reduce the promised twelve-bot field');
+  assert.equal(started.data.players.filter((p) => p.isBot).length, SHOWCASE_RULES.bots, 'a pre-registered human must not reduce the promised bot field');
   assert.equal(started.data.players.filter((p) => !p.isBot).length, 1);
   assert.equal(started.data.lateReg.open, true, 'a slot event is open to join when it starts');
 });

@@ -3,6 +3,7 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api';
 import { organizerChipsApi, cashChips } from '../lib/organizer-chips-api';
 import { organizerBillingApi, type OrganizerBillingAccount, type OrganizerBillingConfig } from '../lib/organizer-billing-api';
+import { appLocale } from '../lib/appLocale';
 
 const usd = (cents: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(cents / 100);
 const when = (value: string | null | undefined) => value ? new Date(value).toLocaleString('en-US') : '—';
@@ -107,7 +108,7 @@ export function OrganizerBilling({ userId, role, view = 'all' }: { userId?: numb
             event.preventDefault();
             void run(`rake:${table.id}:${rake.rakePercent}:${rake.rakeCap}`, `Save ${rake.rakePercent}% rake with a ${rake.rakeCap} Cash Chip cap per hand for “${table.name}”?`, () => organizerBillingApi.setCashRake(table.id, rake.rakePercent, Number(rake.rakeCap)), 'Rake saved.');
           }}>
-            <p>Current rake: <strong>{table.rakePercent}%</strong> · Cap: <strong>{table.rakeCap.toLocaleString()} Cash Chips/hand</strong>. Change it only while the table is stopped and empty.</p>
+            <p>Current rake: <strong>{table.rakePercent}%</strong> · Cap: <strong>{table.rakeCap.toLocaleString(appLocale())} Cash Chips/hand</strong>. Change it only while the table is stopped and empty.</p>
             <label>Rake (%)<select aria-label={`Rake (%) for ${table.name}`} className="admin-select" value={rake.rakePercent} disabled={!enforced || Boolean(busy) || Boolean(table.session?.active)} onChange={(event) => setRakes((current) => ({ ...current, [table.id]: { ...rake, rakePercent: Number(event.target.value) } }))}>{[2, 3, 4, 5].map((rate) => <option key={rate} value={rate}>{rate}%</option>)}</select></label>
             <label>Per-hand cap (Cash Chips)<input aria-label={`Rake cap for ${table.name}`} className="admin-input" type="number" min={1} max={9000000000} step={1} required value={rake.rakeCap} disabled={!enforced || Boolean(busy) || Boolean(table.session?.active)} onChange={(event) => setRakes((current) => ({ ...current, [table.id]: { ...rake, rakeCap: event.target.value } }))} /></label>
             <button className="mp-button mp-button-secondary" disabled={!enforced || Boolean(busy) || Boolean(table.session?.active)}>Save rake</button>
@@ -163,8 +164,8 @@ export function OrganizerBilling({ userId, role, view = 'all' }: { userId?: numb
           const link = `#/tournaments?id=${encodeURIComponent(tournament.id)}`;
           return <li key={tournament.id} aria-label={`Manage ${tournament.name}`}>
             <div><strong>{tournament.name}</strong><p>{tournament.format} · {tournament.mode} · {tournament.status} · {when(tournament.start_at)}</p></div>
-            <p>{tournament.entrants} / {tournament.max_players} entrants · Ticket: {(tournament.buyin + tournament.fee).toLocaleString()} {unit} ({tournament.buyin.toLocaleString()} buy-in + {tournament.fee.toLocaleString()} fee) · Starting stack: {tournament.starting_stack.toLocaleString()} tournament chips · Blind levels: {tournament.blind_speed} minutes.</p>
-            {tournament.bounty > 0 && <p>Bounty: {tournament.bounty.toLocaleString()} {unit} per entrant, reserved separately at the start.</p>}
+            <p>{tournament.entrants} / {tournament.max_players} entrants · Ticket: {(tournament.buyin + tournament.fee).toLocaleString(appLocale())} {unit} ({tournament.buyin.toLocaleString(appLocale())} buy-in + {tournament.fee.toLocaleString(appLocale())} fee) · Starting stack: {tournament.starting_stack.toLocaleString(appLocale())} tournament chips · Blind levels: {tournament.blind_speed} minutes.</p>
+            {tournament.bounty > 0 && <p>Bounty: {tournament.bounty.toLocaleString(appLocale())} {unit} per entrant, reserved separately at the start.</p>}
             <a className="mp-button mp-button-secondary" href={link}>Open tournament lobby</a>
             {inviteLinks[tournament.id] ? <label>Invite link<input className="admin-input" aria-label={`Invite for ${tournament.name}`} readOnly value={inviteLinks[tournament.id]} onFocus={event => event.target.select()} /></label>
               : <button type="button" onClick={async () => {

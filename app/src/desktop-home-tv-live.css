@@ -1,0 +1,137 @@
+/* OpenPlayers.TV live tiles on the desktop home (TvLiveTable.tsx). The row showed four drawn
+   tables; a tile now draws the hand being played at that table, polled every two seconds:
+   - An oval felt in the tile's tone (green, blue, violet, red) inside a dark rail with a gold
+     edge, at the art's 450:280 ratio so live and drawn tiles line up.
+   - Seats round the rail: avatar (or initial), stack, dealer button, the two hole cards as
+     backs (faces once shown). The player to act glows gold with their name above; folded
+     players fade; a winner's stack turns into a gold "+amount".
+   - Bets as chips between each seat and the middle; the pot and the board in the middle, each
+     new board card dealt in.
+   - A red LIVE badge and the hand number on the felt; under it the event or table name, the
+     blinds and the street with the pot.
+   Motion stops under reduced motion. Loaded after desktop-home-tv.css. */
+@media (min-width: 761px) {
+  .home-feed .tvl { --felt-hi: #21804a; --felt-lo: #0a3520; --glow: 53, 196, 106; }
+  .home-feed .tvl.tone-blue { --felt-hi: #2560a8; --felt-lo: #0b1f45; --glow: 77, 140, 255; }
+  .home-feed .tvl.tone-violet { --felt-hi: #6a33a8; --felt-lo: #230d40; --glow: 170, 102, 255; }
+  .home-feed .tvl.tone-red { --felt-hi: #a12b3a; --felt-lo: #3a0a12; --glow: 255, 77, 94; }
+
+  .home-feed .tvl-stage {
+    position: relative; display: block; width: 100%; aspect-ratio: 450 / 280; overflow: hidden;
+    background:
+      radial-gradient(70% 60% at 50% 45%, rgba(var(--glow), .22), transparent 70%),
+      radial-gradient(120% 90% at 50% 0%, #1b1a1f, #08080a 70%);
+  }
+  .home-feed .tvl-felt {
+    position: absolute; inset: 13% 9% 15%; border-radius: 50%;
+    background: radial-gradient(80% 75% at 50% 38%, var(--felt-hi), var(--felt-lo) 78%);
+    box-shadow:
+      0 0 0 5px #1c140b, 0 0 0 6.5px rgba(242, 196, 92, .55), 0 0 0 9px #0d0a07,
+      inset 0 0 22px rgba(0, 0, 0, .55), 0 16px 26px rgba(0, 0, 0, .65);
+    transition: transform .4s ease;
+  }
+  .home-feed .tvl:hover .tvl-felt { transform: scale(1.025); }
+
+  .home-feed .tvl-live, .home-feed .tvl-hand {
+    position: absolute; top: 8px; z-index: 3; height: 18px; display: inline-flex; align-items: center;
+    border-radius: 999px; font-size: 10px; font-weight: 800; line-height: 1;
+  }
+  .home-feed .tvl-live { left: 8px; gap: 5px; padding: 0 8px 0 7px; color: #fff; letter-spacing: .06em; text-transform: uppercase; background: linear-gradient(180deg, #f04a5a, #b3172a); box-shadow: 0 2px 8px rgba(214, 38, 58, .55); }
+  .home-feed .tvl-live::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #fff; animation: tvlBlink 1.4s ease-in-out infinite; }
+  .home-feed .tvl-hand { right: 8px; padding: 0 8px; color: #c9c4b9; background: rgba(0, 0, 0, .55); font-variant-numeric: tabular-nums; }
+
+  .home-feed .tvl-center {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 1;
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+  }
+  .home-feed .tvl-pot, .home-feed .tvl-bet {
+    display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; font-weight: 800;
+    font-variant-numeric: tabular-nums; border-radius: 999px; background: rgba(0, 0, 0, .6);
+  }
+  .home-feed .tvl-pot { padding: 1px 7px 1px 4px; font-size: 10px; color: #f2d58a; }
+  .home-feed .tvl-pot::before, .home-feed .tvl-bet::before {
+    content: ''; flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%;
+    background: radial-gradient(circle, #fff3c4 0 22%, #e0b04a 26% 60%, #8a5c12 64%);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, .5);
+  }
+  .home-feed .tvl-board { display: flex; gap: 2px; min-height: 26px; }
+  .home-feed .tvl .pcard { flex: 0 0 auto; margin: 0; box-shadow: 0 2px 4px rgba(0, 0, 0, .55); }
+  .home-feed .tvl-board .pcard { width: 21px; height: 30px; border-radius: 3px; }
+  .home-feed .tvl-empty {
+    position: absolute; z-index: 1; width: 14px; height: 14px; transform: translate(-50%, -50%); border-radius: 50%;
+    border: 1px dashed rgba(255, 255, 255, .22); background: rgba(0, 0, 0, .25);
+  }
+  .home-feed .tvl .pcard .rank { font-size: 9px; }
+  .home-feed .tvl .pcard .suit { font-size: 8px; }
+  .home-feed .tvl .pcard .big-suit { display: none; }
+  .home-feed .tvl-deal { animation: tvlDeal .38s cubic-bezier(.2, .8, .3, 1.2) both; }
+
+  .home-feed .tvl-bet { position: absolute; z-index: 1; transform: translate(-50%, -50%); padding: 1px 5px 1px 2px; font-size: 8.5px; color: #fff; }
+
+  .home-feed .tvl-seat {
+    position: absolute; z-index: 2; transform: translate(-50%, -50%);
+    display: grid; justify-items: center; gap: 1px; transition: opacity .25s ease;
+  }
+  .home-feed .tvl-avatar {
+    width: 22px; height: 22px; border-radius: 50%; overflow: hidden; display: grid; place-items: center;
+    border: 1.5px solid rgba(255, 255, 255, .35); background: linear-gradient(180deg, #2c2833, #121014);
+    box-shadow: 0 2px 5px rgba(0, 0, 0, .6);
+  }
+  .home-feed .tvl-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .home-feed .tvl-avatar b { font-size: 10px; font-weight: 800; color: #f2d58a; }
+  .home-feed .tvl-stack {
+    padding: 0 5px; border-radius: 999px; font-size: 8.5px; font-weight: 800; line-height: 13px; color: #f3efe6;
+    background: rgba(0, 0, 0, .75); font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .home-feed .tvl-nick {
+    position: absolute; bottom: calc(100% - 2px); left: 50%; transform: translateX(-50%); max-width: 70px;
+    padding: 0 5px; border-radius: 4px; font-size: 8.5px; font-weight: 800; line-height: 13px; color: #2a1a03;
+    background: linear-gradient(180deg, #ffe79a, #d8a63a); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .home-feed .tvl-dealer {
+    position: absolute; right: -6px; top: 10px; width: 11px; height: 11px; border-radius: 50%; display: grid; place-items: center;
+    font-size: 7px; font-weight: 900; color: #1a1a1a; background: radial-gradient(circle at 35% 30%, #fff, #cfcfcf); box-shadow: 0 1px 2px rgba(0, 0, 0, .6);
+  }
+  .home-feed .tvl-hole { position: absolute; left: 62%; top: -5px; display: flex; }
+  .home-feed .tvl-hole .pcard { width: 10px; height: 14px; border-radius: 2px; }
+  .home-feed .tvl-hole .pcard.back {
+    background: repeating-linear-gradient(45deg, rgba(255, 255, 255, .14) 0 1px, transparent 1px 3px), linear-gradient(160deg, #d9343f, #7a0f1c);
+    border: 1px solid rgba(255, 240, 220, .75);
+  }
+  .home-feed .tvl-hole .pcard.back::before, .home-feed .tvl-hole .pcard.back::after { display: none; }
+  .home-feed .tvl-hole .pcard + .pcard { margin-left: -5px; transform: rotate(9deg); }
+  .home-feed .tvl-hole.shown { top: -9px; }
+  .home-feed .tvl-hole.shown .pcard { width: 13px; height: 19px; }
+  .home-feed .tvl-hole.shown .pcard + .pcard { margin-left: -4px; }
+
+  .home-feed .tvl-seat.folded { opacity: .38; }
+  .home-feed .tvl-seat.acting .tvl-avatar {
+    border-color: #f2c45c; animation: tvlTurn 1.2s ease-in-out infinite;
+    box-shadow: 0 0 0 2px rgba(242, 196, 92, .3), 0 0 12px rgba(242, 196, 92, .9);
+  }
+  .home-feed .tvl-seat.won .tvl-avatar { border-color: #ffe79a; box-shadow: 0 0 14px rgba(255, 215, 120, .95); }
+  .home-feed .tvl-seat.won .tvl-stack { color: #2a1a03; background: linear-gradient(180deg, #ffe79a, #d8a63a); }
+  .home-feed .tvl-seat.allin .tvl-stack { color: #fff; background: linear-gradient(180deg, #f04a5a, #b3172a); }
+
+  .home-feed .tvl .tvl-status { margin-left: 0; color: #c9c4b9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .home-feed .tvl .hf-tv-meta { min-width: 0; }
+}
+@media (min-width: 761px) and (max-width: 1180px) {
+  .home-feed .tvl-avatar { width: 18px; height: 18px; }
+  .home-feed .tvl-avatar b { font-size: 9px; }
+  .home-feed .tvl-stack, .home-feed .tvl-bet { font-size: 7.5px; }
+  .home-feed .tvl-board .pcard { width: 16px; height: 23px; }
+  .home-feed .tvl-empty { width: 11px; height: 11px; }
+  .home-feed .tvl-hole.shown { top: -7px; }
+  .home-feed .tvl-hole.shown .pcard { width: 10px; height: 15px; }
+  .home-feed .tvl-hand { display: none; }
+  .home-feed .tvl-nick { display: none; }
+}
+@keyframes tvlDeal { from { opacity: 0; transform: translateY(-8px) scale(.6) rotateY(80deg); } }
+@keyframes tvlTurn { 50% { box-shadow: 0 0 0 3px rgba(242, 196, 92, .15), 0 0 18px rgba(242, 196, 92, 1); } }
+@keyframes tvlBlink { 50% { opacity: .35; } }
+@media (min-width: 761px) and (prefers-reduced-motion: reduce) {
+  .home-feed .tvl-deal, .home-feed .tvl-seat.acting .tvl-avatar, .home-feed .tvl-live::before { animation: none; }
+  .home-feed .tvl-felt, .home-feed .tvl-seat { transition: none; }
+  .home-feed .tvl:hover .tvl-felt { transform: none; }
+}
