@@ -3,13 +3,14 @@ import { api } from '../../lib/api';
 import { useApp } from '../../lib/store';
 import { TrophyCup } from './TrophyCup';
 import './trophy-store.css';
+import { appLocale } from '../../lib/appLocale';
 
 type Ingredient = { kind: string; count: number };
 type Trophy = { id: string; name: string; rank: number; playMoney: number; cost: number; points: number; recipe: Ingredient[] | null };
 type Owned = { kind: string; count: number };
 type Shop = { trophies: Trophy[]; ceiling: number; funds: number; points: number; owned: Owned[] };
 
-const n = (v: number) => Math.trunc(v).toLocaleString('en-US');
+const n = (v: number) => Math.trunc(v).toLocaleString(appLocale());
 type Pending = { id: string; action: 'buy' | 'forge' } | null;
 
 /**

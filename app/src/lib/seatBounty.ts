@@ -1,3 +1,4 @@
+import { appLocale } from './appLocale.ts';
 type SeatLike = { empty?: boolean; bounty?: number };
 
 /**
@@ -7,7 +8,7 @@ type SeatLike = { empty?: boolean; bounty?: number };
 export function seatBountyLabel(seat: SeatLike, walletKind: string | undefined, formatMoney: (cents: number) => string): string | null {
   const bounty = Number(seat.bounty);
   if (seat.empty || !Number.isFinite(bounty) || bounty <= 0) return null;
-  return walletKind === 'play_money' ? Math.round(bounty).toLocaleString('en-US') : formatMoney(bounty);
+  return walletKind === 'play_money' ? Math.round(bounty).toLocaleString(appLocale()) : formatMoney(bounty);
 }
 
 type BountyEvent = { winnerId?: string | number; amount?: number; bountyAdd?: number; mystery?: boolean };
@@ -22,7 +23,7 @@ export function pkoSeatKnockout(evt: BountyEvent, walletKind: string | undefined
   const add = Number(evt.bountyAdd);
   if (evt.mystery || evt.winnerId == null || !(add > 0)) return null;
   const cash = Math.max(0, Number(evt.amount) || 0);
-  const cashLabel = walletKind === 'play_money' ? Math.round(cash).toLocaleString('en-US') : formatMoney(cash);
+  const cashLabel = walletKind === 'play_money' ? Math.round(cash).toLocaleString(appLocale()) : formatMoney(cash);
   return { winnerId: evt.winnerId, cashLabel, bountyAdd: add };
 }
 

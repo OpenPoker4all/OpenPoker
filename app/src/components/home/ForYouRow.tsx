@@ -7,6 +7,7 @@ import { playMoney, playName, tournamentMoney, usesWholePlayChips } from '../../
 import {
   agoLabel, durationLabel, nextUtcMidnight, pickLiveSeries, readRecentTable, type SeriesEvent,
 } from '../../lib/forYou';
+import { appLocale } from '../../lib/appLocale';
 
 const CREATIVE = '/assets/ui/creatives';
 const CLOCK_MS = 30_000;
@@ -25,7 +26,7 @@ type Daily = { claimed: boolean; amount: number };
 type Ocean = { points: number; progress: number; level: { name: string }; next: { name: string; min: number } | null };
 
 type Card = {
-  key: string; art: string; tone: string; label: string; sub: string; cta: string;
+  key: string; art: string; tone: string; label: string; sub: string; subNode?: React.ReactNode; cta: string;
   fact: React.ReactNode; onClick: () => void;
 };
 
@@ -62,7 +63,7 @@ function useForYouData(userId: number | null) {
   return { now, daily, ocean, events };
 }
 
-function Fact({ kicker, value, live }: { kicker: string; value: string; live?: boolean }) {
+function Fact({ kicker, value, live }: { kicker: React.ReactNode; value: string; live?: boolean }) {
   return (
     <span className={`fy-fact${live ? ' is-live' : ''}`}>
       <i>{kicker}</i><strong>{value}</strong>
@@ -106,7 +107,7 @@ export function ForYouRow({ tables, busiest, onTarget, onJoin }: Props) {
       label: recentTable ? 'Recent game' : 'Busiest table',
       sub: seatTable ? `${seatTable.name}${recentTable && recent ? ` · ${agoLabel(recent.at, now)}` : ''}` : 'Jump back to a live table',
       cta: recentTable ? 'Rejoin' : 'Join',
-      fact: seatTable ? <Fact kicker={`${seatTable.players}/${seatTable.seats} seated`} value={tableStakes(seatTable)} /> : null,
+      fact: seatTable ? <Fact kicker={<>{`${seatTable.players}/${seatTable.seats}`} {'seated'}</>} value={tableStakes(seatTable)} /> : null,
       onClick: () => (seatTable ? onJoin(seatTable) : onTarget({ route: '/?play=1' })),
     },
     {
@@ -122,8 +123,12 @@ export function ForYouRow({ tables, busiest, onTarget, onJoin }: Props) {
     {
       key: 'ocean', art: 'foryou-ocean.webp', tone: 'ocean', label: 'OpenPlayers Rewards',
       sub: !ocean ? 'Level up for bigger hauls' : ocean.next
-        ? `${ocean.points.toLocaleString('en-US')} / ${ocean.next.min.toLocaleString('en-US')} to ${ocean.next.name}`
+        ? `${ocean.points.toLocaleString(appLocale())} / ${ocean.next.min.toLocaleString(appLocale())} to ${ocean.next.name}`
         : 'Top level reached',
+      // Separate text nodes, so the page translator can translate "to" and the level name.
+      subNode: ocean?.next
+        ? <>{`${ocean.points.toLocaleString(appLocale())} / ${ocean.next.min.toLocaleString(appLocale())}`} {'to'} {ocean.next.name}</>
+        : undefined,
       cta: 'Open',
       fact: ocean ? <RingFact level={ocean.level.name} progress={ocean.progress} /> : null,
       onClick: () => onTarget({ route: '/ocean' }),
@@ -132,7 +137,7 @@ export function ForYouRow({ tables, busiest, onTarget, onJoin }: Props) {
       key: 'series', art: 'foryou-live-series.webp', tone: 'stage', label: 'Live Series',
       sub: series ? playName(series.name) : 'Big stages, big guarantees',
       cta: 'View',
-      fact: series ? <Fact kicker={`Starts in ${durationLabel(Date.parse(series.start_at) - now)}`} value={`${tournamentMoney(series, series.gtd, true)} GTD`} /> : null,
+      fact: series ? <Fact kicker={<>{'Starts in'} {durationLabel(Date.parse(series.start_at) - now)}</>} value={`${tournamentMoney(series, series.gtd, true)} GTD`} /> : null,
       onClick: () => onTarget({ route: series ? `/tournaments?id=${encodeURIComponent(series.id)}` : '/tournaments' }),
     },
   ];
@@ -144,7 +149,7 @@ export function ForYouRow({ tables, busiest, onTarget, onJoin }: Props) {
           <img src={`${CREATIVE}/${c.art}`} alt="" />
           {c.fact}
           <span className="hf-live-label hf-foryou-label">
-            <b>{c.label}</b><small>{c.sub}</small><em>{c.cta}</em>
+            <b>{c.label}</b><small>{c.subNode ?? c.sub}</small><em>{c.cta}</em>
           </span>
         </button>
       ))}

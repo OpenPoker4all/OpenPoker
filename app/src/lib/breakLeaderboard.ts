@@ -1,3 +1,4 @@
+import { appLocale } from './appLocale.ts';
 type PayoutRow = { place: number; amount: number; ticket?: string };
 type LobbyPlayer = { rank: number; id: number | string; nick: string; stack: number; country?: string; finished?: boolean };
 
@@ -16,7 +17,7 @@ const TOP_ROWS = 10;
 /** One decimal place for big blinds, dropped when it is a whole number: "224.8 BB", "25 BB". */
 function bigBlinds(stack: number, bb: number): string {
   if (!(bb > 0)) return '';
-  return `${Number((stack / bb).toFixed(1)).toLocaleString('en-US')} BB`;
+  return `${Number((stack / bb).toFixed(1)).toLocaleString(appLocale())} BB`;
 }
 
 /** What a place pays right now, with "+ Bounty" in bounty events; "—" outside the money. */
@@ -35,7 +36,7 @@ export function breakLeaderboardRows({ players, payouts, bb, walletKind, formatM
   formatMoney: (amount: number) => string;
   bounty?: boolean;
 }): BreakLeaderboardRow[] {
-  const amount = (value: number) => walletKind === 'play_money' ? `${value.toLocaleString('en-US')} chips` : formatMoney(value);
+  const amount = (value: number) => walletKind === 'play_money' ? `${value.toLocaleString(appLocale())} chips` : formatMoney(value);
   return players
     .filter((p) => !p.finished && Number(p.stack) > 0)
     .slice()
@@ -46,7 +47,7 @@ export function breakLeaderboardRows({ players, payouts, bb, walletKind, formatM
       id: p.id,
       nick: p.nick,
       country: p.country || '',
-      chips: Number(p.stack).toLocaleString('en-US'),
+      chips: Number(p.stack).toLocaleString(appLocale()),
       bbs: bigBlinds(Number(p.stack), bb),
       award: awardText(payouts.find((row) => row.place === p.rank), amount, bounty),
     }));

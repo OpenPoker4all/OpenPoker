@@ -38,3 +38,16 @@
   .lobby-rail .rail-btn:not(.gold), .lobby-rail .rail-btn:not(.gold) .ico { transition: none; }
   .lobby-rail .rail-btn:not(.gold):hover .ico, .lobby-rail .rail-btn:not(.gold):active { transform: none; }
 }
+/* Translated labels ("Recompense", "Promoțiile mele", "Pagina mea") ran past the pill's right
+   edge: the label now takes the space beside the icon (pill padding, gap and icon trimmed by 2px
+   each, text 10px), wraps to at most two lines and hyphenates a word too long for one line. */
+@media (min-width: 761px) {
+  .lobby-rail .rail-btn .lbl {
+    flex: 1 1 auto; min-width: 0; text-align: left;
+    white-space: normal; line-height: 1.1; overflow-wrap: anywhere; hyphens: auto;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  }
+  .lobby-rail .rail-btn:not(.gold) { overflow: hidden; gap: 4px; padding: 0 4px; font-size: 10px; }
+  .lobby-rail .rail-btn:not(.gold):hover { padding-left: 4px; }
+  .lobby-rail .rail-btn:not(.gold) .ico { width: 22px; height: 22px; }
+}

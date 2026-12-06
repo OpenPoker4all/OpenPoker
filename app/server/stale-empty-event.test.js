@@ -34,5 +34,13 @@ test('a final phase waiting for qualifiers and Flip & Go are never retired here'
 test('the scheduler retires stale empty events only while they are still empty', () => {
   const server = readFileSync(new URL('./index.js', import.meta.url), 'utf8');
   assert.match(server, /import \{ isStaleEmptyEvent \} from '\.\/stale-empty-event\.js';/);
-  assert.match(server, /if \(isStaleEmptyEvent\(t, now\)\) \{ db\.prepare\("UPDATE tournaments SET enabled=0,status='cancelled' WHERE id=\? AND status='registering' AND entrants=0"\)\.run\(t\.id\); continue; \}/);
+  assert.match(server, /\} else db\.prepare\("UPDATE tournaments SET enabled=0,status='cancelled' WHERE id=\? AND status='registering' AND entrants=0"\)\.run\(t\.id\);/);
+});
+
+// A Cash Chip event can hold issued tickets with 0 entrants. A bare status change left their
+// chips in ticket:<id> for good (cancelEvent refuses an already-cancelled event), so a stale
+// Cash Chip event goes through the same refunding cancel as an underfilled one.
+test('a stale Cash Chip event is cancelled through the ticket-refunding path', () => {
+  const server = readFileSync(new URL('./index.js', import.meta.url), 'utf8');
+  assert.match(server, /if \(isStaleEmptyEvent\(t, now\)\) \{[\s\S]{0,400}?if \(t\.chip_economy\) \{\s*try \{ cancelUnderfilledTournament\(t, now\); \} catch \(error\) \{ console\.error\('stale Cash Chip event not cancelled', t\.id, error\); \}/);
 });

@@ -1,0 +1,22 @@
+// Text with numbers in it ("50,00 Play Money", "Ends in 25 days") never matched the page
+// translator's exact-text dictionary. A dictionary key may use {n} for each number: the text's
+// numbers (already formatted for the locale) fill the translated template in order.
+
+export type Dictionary = Record<string, Record<string, string>>;
+
+/** A run of digits with grouping or decimal separators: 7, 52.50, 10.000,00, 1,990,334.10. */
+const NUMBER_TOKEN = /\d+(?:[.,]\d+)*/g;
+const PLACEHOLDER = /\{n\}/g;
+
+/** The translation of `text` for `lang`: an exact entry first, then a {n} template. */
+export function lookupTranslation(dictionary: Dictionary | null | undefined, text: string, lang: string): string | undefined {
+  if (!dictionary) return undefined;
+  const exact = dictionary[text]?.[lang];
+  if (exact) return exact;
+  const numbers = text.match(NUMBER_TOKEN);
+  if (!numbers) return undefined;
+  const template = dictionary[text.replace(NUMBER_TOKEN, '{n}')]?.[lang];
+  if (!template || (template.match(PLACEHOLDER) || []).length !== numbers.length) return undefined;
+  let next = 0;
+  return template.replace(PLACEHOLDER, () => numbers[next++]);
+}

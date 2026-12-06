@@ -1,10 +1,11 @@
+import { appLocale } from './appLocale.ts';
 /** Tournament rebuy and add-on prompts: the lines they show and when they are offered. */
 
 /** The currency the tournament's reload routes charge, sent by the server with the event. */
 export type ReloadCurrency = 'PLAY' | 'USD';
 type FormatMoney = (cents: number) => string;
 
-const chipCount = (n: number) => n.toLocaleString('en-US');
+const chipCount = (n: number) => n.toLocaleString(appLocale());
 const two = (n: number) => String(n).padStart(2, '0');
 
 /** Big blinds a stack makes: whole numbers stay whole, others keep one decimal. */

@@ -18,7 +18,7 @@ export function OceanRankStrip({ rank, onOpen }: { rank: OceanRank; onOpen: () =
           <small>{next ? `${played.toLocaleString(appLocale())} / ${next.min.toLocaleString(appLocale())} Water Points` : `${played.toLocaleString(appLocale())} Water Points`}</small>
         </span>
         <span className="orank-bar"><i style={{ width: `${pct}%` }} /></span>
-        <small className="orank-next">{next ? `Earn ${left.toLocaleString(appLocale())} more Water Points to become a ${next.name}` : 'You are a Shark: the top of the ocean'}</small>
+        <small className="orank-next">{next ? <>{`Earn ${left.toLocaleString(appLocale())} more Water Points to become a`} {next.name}</> : 'You are a Shark: the top of the ocean'}</small>
       </span>
       {next && <img className="orank-goal" src={rankArt(next)} alt="" />}
     </button>
