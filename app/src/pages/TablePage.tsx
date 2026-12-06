@@ -2,7 +2,7 @@ import {BountyReveal,type BountyAward} from '../components/BountyReveal';
 import {GoDealPanel} from '../components/GoDealPanel';
 import { consumeSpinIntent, spinChips, spinTableChips } from '../lib/spinEntry';
 import { EMERALD_RAIL_RATIO } from '../game/tableStage';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { seatFlag } from '../lib/seatFlag';
 import { useApp } from '../lib/store';
 import { api, chips, getToken } from '../lib/api';
@@ -64,6 +64,7 @@ import type { ChatLine, ReactionId } from '../lib/tableChat';
 import { sitOutClock, straddlePrompt, type StraddleAsk } from '../game/straddlePrompt';
 import { runChoice, runsLabel, runsShort, type RunAsk } from '../game/runChoice';
 import { inward, seatLayout, phoneBlindSpot, type Spot } from '../game/tableStage';
+import { placeShownCards } from '../game/placeShownCards';
 import { TableOptionsSheet } from '../components/table/TableOptionsSheet';
 import { useHoldTips } from '../lib/holdTips';
 import { SeatDock } from '../components/table/SeatDock';
@@ -1158,6 +1159,17 @@ export function TablePage({ tableId }: { tableId: string }) {
   const layout = seatLayout(state?.seats || 6, stage.mode);
   layoutRef.current = layout;
   stageModeRef.current = stage.mode;
+  // Shown cards drop in the middle of the felt: measure them after layout, whatever the seat count or screen.
+  useLayoutEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const place = () => placeShownCards(el, seatPosOf);
+    place();
+    // Seats ease their scale over 200 ms when the screen changes shape: place again once they settle.
+    const settled = (e: TransitionEvent) => { if (e.propertyName === 'transform' && (e.target as Element).closest('.seat')) place(); };
+    el.addEventListener('transitionend', settled);
+    return () => el.removeEventListener('transitionend', settled);
+  }, [shownFx, state?.handNo, state?.players, stage]);
   /** Px from a seat toward the felt centre for its bet, dealer disc and blind marker. On a phone
    *  your bet and dealer disc go further out, past the cards held over your portrait in the corner,
    *  and your blind marker steps right of the cards. */
@@ -1749,6 +1761,7 @@ export function TablePage({ tableId }: { tableId: string }) {
         return (
           <div
             key={p.seat}
+            data-seat={p.seat}
             className={'seat' + (p.isMe ? ' me' : '') + (p.isMe && squeeze ? ' squeeze' : '') + (p.folded ? ' folded' : '') + (isActor ? ' active' + turnUrgencyClass(clockSeconds, !!p.isMe) : '') + (winAmount > 0 ? ' winner' : '')}
             style={{ left: `${x}%`, top: `${y}%`, cursor: p.nick ? 'pointer' : 'default', ...(isActor ? { '--turn': timerPct } : {}) } as React.CSSProperties}
             onClick={() => { if (p.nick) openNote(p); }}
@@ -1788,7 +1801,6 @@ export function TablePage({ tableId }: { tableId: string }) {
                   <span
                     key={`${state?.handNo}-${p.seat}-${i}`}
                     className={'card-slot' + (pickable ? ' pickable' : '') + (markable ? ' markable' : '') + (willShow ? ' will-show' : '') + (shown ? ' shown' : '') + (fadeUp ? ' fade-up' : '')}
-                    style={{ '--show-x': `${(50 - px) * (p.isMe ? .65 : .9)}px`, '--show-y': `${(45 - py) * (p.isMe ? 1.5 : 1.1)}px` } as React.CSSProperties}
                     onClick={onCard ? (ev) => { ev.stopPropagation(); onCard(); } : undefined}
                     data-tip={pickable ? 'Show this card' : willShow ? 'Shown when the hand ends · tap to cancel' : markable ? 'Show this card when the hand ends' : undefined}
                   >
