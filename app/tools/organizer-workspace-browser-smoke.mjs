@@ -115,8 +115,12 @@ try {
    const games = await memberPage.$eval('.club-games', el=>el.textContent);
    for(const label of ['Cash tables','Spin & Go','Tournaments']) assert.ok(games.includes(label));
    assert.ok(!games.includes('Manager'));
-   assert.equal(await memberPage.$eval('.club-games',el=>getComputedStyle(el).backgroundColor),'rgb(0, 0, 0)');
    await memberPage.waitForSelector('.ls',{hidden:true});
+   await memberPage.waitForFunction(()=>!document.documentElement.matches(':active-view-transition'));
+   await memberPage.waitForFunction(()=>{
+     const games=document.querySelector('.org-modal .club-games');
+     return games && getComputedStyle(games).backgroundColor==='rgb(0, 0, 0)';
+   },{timeout:10000});
    assert.equal(await memberPage.$('.club-payments'),null);
    await memberPage.$eval('.org-modal .club-shelf',e=>e.scrollIntoView({block:'center'}));
    await memberPage.screenshot({path:path.join(artifacts,`approved-member-${width}.png`)});

@@ -118,3 +118,33 @@ test('seven-handed Go level 13 rotates the button and preserves the 6,950 openin
   table.tick(table.nextHandAt + 1);
   checkOpening(2, 1, 2, 3);
 });
+
+test('paid guest changes from big blind to button when the Go blind level changes', (t) => {
+  const opening = Date.UTC(2001,0,1), firstDeal = opening+298000, nextDeal = opening+310000;
+  t.mock.timers.enable({apis:['Date'],now:firstDeal});
+  const table = new PokerTable({id:'go-paid-guest', name:'Go', game:'holdem', sb:100, bb:200,
+    seats:9,min_buyin:1,max_buyin:10000,
+    tournament:{managed:true,flipGoLevels:true,level:1,blindEvery:5,levelStartedAt:opening}});
+  table.holdStart = true;
+  assert.ok(table.sit({id:'fixture-guest',nick:'Guest'},3,5000).ok);
+  assert.ok(table.sit({id:'fixture-opponent',nick:'Opponent'},8,5000).ok);
+  table.button=3; table.holdStart=false;
+  table.startHand(firstDeal);
+  const posts = () => [3,8].map(i => {
+    const p=table.seats[i].player;
+    return [p.totalBet-p.bet,p.bet];
+  });
+  assert.equal(table.button,8);
+  assert.deepEqual(posts(),[[25,200],[25,100]]);
+  const boundary = opening + 300000;
+  t.mock.timers.setTime(boundary);
+  table.tick(boundary);
+  assert.deepEqual(posts(),[[25,200],[25,100]]);
+  // Synthetic fold isolates blind assignment from card outcomes.
+  assert.ok(table.act(table.actor,'fold').ok);
+  t.mock.timers.setTime(nextDeal);
+  table.tick(nextDeal);
+  assert.equal(table.handNo,2);
+  assert.equal(table.button,3);
+  assert.deepEqual(posts(),[[30,120],[30,240]]);
+});

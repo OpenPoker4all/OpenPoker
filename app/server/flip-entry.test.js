@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import fs from 'node:fs';
 import {startServer} from './test-helpers.js';
+import {createFlipEvents} from './flip-events.js';
 import {createFlipSessionStore} from './flip-session.js';
 
 test('five stacks occupy one seat, refunds allow rebooking, and registration closes per flight',async()=>{
@@ -134,4 +135,39 @@ test('sponsored multi-flight purchases fund each flight once and leave seats for
     assert.equal(r.status,200);
     assert.equal((await srv.get('/api/me',{token:guest.token})).data.user.balance,guest.user.balance-20000);
   }finally{db.close();await srv.stop();}
+});
+
+test('two paid flight wins carry into one Go entry without another wallet posting', async () => {
+  const srv = await startServer(), db = new DatabaseSync(srv.dataDir+'/ggpoker.db');
+  try {
+    const id = 'repeat-qualifier', start = Date.now()+3600000;
+    db.exec('PRAGMA busy_timeout=5000');
+    db.prepare("INSERT INTO tournaments(id,name,game,ruleset,buyin,fee,max_players,start_at,status,enabled) VALUES(?,'Repeat qualifier','holdem','play_flip_go',100,0,9,?,'registering',1)").run(id,new Date(start).toISOString());
+    const players = [];
+    for (const purchases of [[[1,4],[2,2]], [[3,1]]]) {
+      const guest = await srv.post('/api/auth/guest',{body:{}});
+      assert.equal(guest.status,200);
+      const {token,user} = guest.data;
+      players.push(user.id);
+      for (const [flight,stacks] of purchases) {
+        const res = await srv.post('/api/tournaments/'+id+'/register',{token,body:{flight,stacks}});
+        assert.equal(res.status,200);
+      }
+    }
+    const balances = () => players.map(uid => db.prepare('SELECT balance FROM users WHERE id=?').get(uid).balance);
+    const ledger = () => db.prepare('SELECT user_id,amount,currency,kind FROM transactions WHERE tournament_id=? ORDER BY rowid').all(id);
+    const before = balances(), receipts = ledger();
+    assert.deepEqual(before,[540000,590000]);
+    assert.deepEqual(receipts.map(r=>[r.user_id,r.amount,r.currency,r.kind]),
+      [...Array(6).fill(players[0]),players[1]].map(uid=>[uid,-100,'PLAY','tourney_buyin']));
+    const event = db.prepare('SELECT * FROM tournaments WHERE id=?').get(id);
+    const engine = createFlipEvents(db,{clock:()=>start+70*60000});
+    const fields = [];
+    assert.equal(engine.start(event),true);
+    for(let i=0;i<2;i++) engine.tick(event,(_,field)=>fields.push(field));
+    assert.deepEqual(fields.map(field=>field.sort((a,b)=>a.userId-b.userId)),
+      [[{userId:players[0],stack:6000},{userId:players[1],stack:1000}]]);
+    assert.deepEqual(balances(),before);
+    assert.deepEqual(ledger(),receipts);
+  } finally { db.close(); await srv.stop(); fs.rmSync(srv.dataDir,{recursive:true,force:true}); }
 });

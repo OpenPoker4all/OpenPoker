@@ -78,3 +78,26 @@ test('native seven-way table carries every chip through four hands to its sole q
  }
  assert.deepEqual(field,[{id:2,stack:28000}]);
 });
+
+test('disposable seven-seat flight: late entrant receives the second board and unmatched chips',()=>{
+ const holes=['Ac Ad','3c 3d','4c 4d','5c 5d','6c 6d','7c 7d','Kc Kd'];
+ const seats=holes.map((hole,id)=>({id,hole:cards(hole),stack:id===6?240:120}));
+ const first=resolveFlipBoards(seats,[cards('Ah 2s 8h 9d Jc'),cards('Kh 2h 8s 9c Jd')],[]);
+ assert.deepEqual(first.gains,[{id:0,board:0,amount:420},{id:6,board:1,amount:420}]);
+ assert.deepEqual(first.returns,[{key:6,amount:120}]);
+ assert.deepEqual(first.winners,[{id:0,stack:420},{id:6,stack:540}]);
+ const headsUp=first.winners.map(p=>({...p,hole:cards(p.id===6?'Js Jh':'9d 9c')}));
+ const final=resolveFlipBoards(headsUp,[cards('2c 4s 6d Th Qc')],[]);
+ assert.deepEqual(final.gains,[{id:6,board:0,amount:840}]);
+ assert.deepEqual(final.returns,[{key:6,amount:120}]);
+ assert.deepEqual(final.winners,[{id:6,stack:960}]);
+});
+
+test('disposable Go final: the kicker determines who receives the top prize',async()=>{
+ const {bestHoldem,compareScores}=await import('./poker.js');
+ const {flipGoPrizes}=await import('./flip-go-prizes.js');
+ const board=cards('5s 5h 8s 8c 2d');
+ const field=[{id:'runner',hole:'7s 6c'},{id:'champion',hole:'Tc Qd'}];
+ field.sort((a,b)=>compareScores(bestHoldem(cards(b.hole),board).score,bestHoldem(cards(a.hole),board).score));
+ assert.deepEqual(flipGoPrizes(350,2).map(p=>[field[p.place-1].id,p.amount]),[['champion',198],['runner',152]]);
+});

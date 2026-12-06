@@ -1916,7 +1916,7 @@ export function TablePage({ tableId }: { tableId: string }) {
       {observing ? (
         <div className="action-bar spectator-actions">
           <div className="action-row">
-            <div style={{ flex: 1, color: '#cfcfcf', fontSize: 13 }} role="status" aria-live="polite">{waitBannerText}</div>
+            <div style={{ flex: 1, color: '#cfcfcf', fontSize: 13 }} role="status" aria-live="polite">{state?.tournament ? 'You are watching this tournament.' : waitBannerText}</div>
             {!state?.tournament && <button className={'btn ' + (myTableQueue && !offerLive ? 'btn-gold' : 'btn-red')} onClick={sitIn}>{offerLive ? 'Take seat' : 'Take a seat'} · {chip(state?.minBuyin)}</button>}
             <button className="btn btn-dark" onClick={() => setConfirmLeave(true)}>Leave</button>
           </div>

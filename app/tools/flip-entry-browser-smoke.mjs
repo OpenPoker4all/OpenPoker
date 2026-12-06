@@ -97,14 +97,16 @@ try{
  }
  assert.equal(db.prepare('SELECT balance / 100 AS play_chips FROM users WHERE id=?').get(auth.user.id).play_chips,beforeReading,'Qualification display never credits wallet');
  for(const width of [390,1280]){
-  const guest=await request('/api/auth/guest',null,{});
-  assert.equal(guest.user.balance,600000);
   const late=await request('/api/admin/tournaments',admin.token,{preset:'play_flip_go',id:'guest-late-'+width,name:'Guest late entry',buyin:100,fee:0,start_at:new Date(Date.now()+3600000).toISOString()});
   db.prepare("UPDATE tournaments SET status='running',start_at=? WHERE id=?").run(new Date(Date.now()-60000).toISOString(),late.id);
-  const page=await browser.newPage();page.on('pageerror',e=>errors.push(e.message));
-  await page.evaluateOnNewDocument(token=>{localStorage.setItem('ggpoker.token',token);localStorage.setItem('ggpoker.welcomeSeen','1');sessionStorage.setItem('ggpoker.entered','1');},guest.token);
+  const context=await browser.createBrowserContext();const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
   await page.setViewport({width,height:900});await page.goto(sandbox.url+'/#/tournaments?id='+late.id);
-  await page.waitForSelector('.ls',{hidden:true});await page.waitForSelector('.tl-btn.reg');await page.click('.tl-btn.reg');
+  const enter=await page.waitForSelector('.ls-content:not([inert]) :is(.login2-splash-guest,.login2-guest)',{visible:true});
+  const [signup]=await Promise.all([page.waitForResponse(r=>r.url().endsWith('/api/auth/guest')&&r.request().method()==='POST'),enter.click()]);
+  assert.equal(signup.status(),200);const guest=await signup.json();assert.ok(guest.user.is_guest);assert.equal(guest.user.balance,600000);
+  await page.waitForSelector('.tl-btn.reg',{visible:true});
+  await page.waitForFunction(()=>{const b=document.querySelector('.tl-btn.reg');if(!b)return false;const r=b.getBoundingClientRect();return b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))&&!document.documentElement.matches(':active-view-transition');});
+  await page.locator('.tl-btn.reg').click();
   const dialog='[aria-label="Choose Flip flights"]';
   await page.waitForSelector(dialog,{visible:true});
   await page.waitForFunction(d=>document.querySelector(d+' .flip-booking-balance')?.textContent==='6,000',{},dialog);
@@ -118,8 +120,13 @@ try{
   assert.equal(bought.status(),200,JSON.stringify(await bought.json()));
   const current=(await request('/api/me',guest.token)).user;
   assert.equal(current.balance,550000);assert.equal(current.play_chips,5500);
-  assert.equal(db.prepare('SELECT COUNT(*) n FROM flip_play_entries WHERE tournament_id=? AND user_id=?').get(late.id,guest.user.id).n,5);
-  await page.close();
+  const receipts=db.prepare('SELECT stack_no,flight,reference,amount,status FROM flip_play_entries WHERE tournament_id=? AND user_id=? ORDER BY stack_no').all(late.id,guest.user.id);
+  assert.deepEqual(receipts.map(r=>[r.stack_no,r.flight,r.amount,r.status]),[1,2,3,4,5].map(n=>[n,2,100,'paid']));
+  assert.equal(new Set(receipts.map(r=>r.reference)).size,5);
+  const debits=db.prepare("SELECT reference,user_id,currency,amount,balance_after FROM transactions WHERE tournament_id=? AND kind='tourney_buyin' ORDER BY id").all(late.id);
+  assert.deepEqual(debits.map(d=>[d.reference,d.user_id,d.currency,d.amount,d.balance_after]),
+    receipts.map((r,i)=>[r.reference,guest.user.id,'PLAY',-100,5900-i*100]));
+  await context.close();
  }
  assert.deepEqual(errors,[]);console.log(JSON.stringify({ok:true,widths:[390,320,1280],stacksPerFlight:4,flights:8,totalCharged:3520,fullRefund:3520,qualifierFlights:{1:4000,2:2000},guestLateEntryWidths:[390,1280]}));
 }finally{await browser?.close();db?.close();await sandbox.close();}

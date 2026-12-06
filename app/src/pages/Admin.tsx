@@ -116,6 +116,8 @@ export function Admin() {
   const [editing, setEditing] = useState<any>(null);
   const [local, setLocal] = useState<any>({});
   const [notice, setNotice] = useState('');
+  const [provision, setProvision] = useState({ role: 'organizer', login: '', nick: '', password: '', description: '', entryFee: '1.00', nervixpayMerchantId: '' });
+  const [provisionBusy, setProvisionBusy] = useState(false);
 
   const isAdmin = !!user?.is_admin;
 
@@ -595,6 +597,20 @@ export function Admin() {
 
           {section === 'users' && (
             <>
+              <div className="admin-card" style={{ marginBottom: 12 }}>
+                <h3 style={{ marginTop: 0 }}>Create organizer or creator</h3>
+                <p className="muted">Creates a new identity and its role profile. Existing logins are never overwritten.</p>
+                <form className="row" onSubmit={async (e) => { e.preventDefault(); setProvisionBusy(true); try { const fn = provision.role === 'organizer' ? api.admin.provisionOrganizer : api.admin.provisionCreator; const { entryFee, nervixpayMerchantId, ...identity } = provision; await fn(provision.role === 'organizer' ? { ...identity, entryFeeCents: Math.round(Number(entryFee) * 100) } : { ...identity, nervixpayMerchantId: nervixpayMerchantId.trim() }); toast({ kind: 'success', title: 'Account created', body: `${provision.nick} is ready` }); setProvision({ ...provision, login: '', nick: '', password: '', description: '', nervixpayMerchantId: '' }); await loadUsers(); } catch (err: any) { toast({ kind: 'error', title: 'Creation failed', body: err.message }); } finally { setProvisionBusy(false); } }}>
+                  <select className="admin-input" value={provision.role} onChange={(e) => setProvision({ ...provision, role: e.target.value })} aria-label="Provision role"><option value="organizer">Organizer</option><option value="creator">Creator</option></select>
+                  <input className="admin-input" required placeholder="Login" value={provision.login} onChange={(e) => setProvision({ ...provision, login: e.target.value })} />
+                  <input className="admin-input" required placeholder="Display name" value={provision.nick} onChange={(e) => setProvision({ ...provision, nick: e.target.value })} />
+                  <input className="admin-input" required minLength={6} type="password" placeholder="Temporary password" value={provision.password} onChange={(e) => setProvision({ ...provision, password: e.target.value })} />
+                  {provision.role === 'organizer' && <input className="admin-input" placeholder="Club description (optional)" value={provision.description} onChange={(e) => setProvision({ ...provision, description: e.target.value })} />}
+                  {provision.role === 'organizer' && <label className="row" style={{ gap: 6 }}>Entry fee (USD)<input className="admin-input" type="number" required min="0" max="1000" step="0.25" value={provision.entryFee} onChange={(e) => setProvision({ ...provision, entryFee: e.target.value })} aria-label="Club entry fee in USD, 0 for free" /></label>}
+                  {provision.role === 'creator' && <input className="admin-input" required placeholder="NervixPay merchant ID" autoCapitalize="none" spellCheck={false} maxLength={36} pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" title="The creator's NervixPay merchant ID. It cannot be changed after the account is created." value={provision.nervixpayMerchantId} onChange={(e) => setProvision({ ...provision, nervixpayMerchantId: e.target.value })} />}
+                  <button className="btn btn-primary btn-sm" disabled={provisionBusy}>{provisionBusy ? 'Creating…' : 'Create'}</button>
+                </form>
+              </div>
               <div className="between" style={{ marginBottom: 10 }}>
                 <h2 className="admin-title" style={{ margin: 0 }}>Users</h2>
                 <div className="row">
