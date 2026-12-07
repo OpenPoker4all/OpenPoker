@@ -6,7 +6,7 @@ export function ClubSettlement(){
   const [data,setData]=useState<Awaited<ReturnType<typeof organizerFundingApi.settlement>>>(),[error,setError]=useState(false),[revision,refresh]=useState(0);
   useEffect(()=>{let active=true;setData(undefined);setError(false);organizerFundingApi.settlement().then(v=>{if(active)setData(v);}).catch(()=>{if(active)setError(true);});return()=>{active=false;};},[revision]);
   const usd=(n:number)=>new Intl.NumberFormat(appLocale(),{style:'currency',currency:'USD'}).format(n/100);
-  return <section aria-label="Organiser settlement"><h2>Club settlement</h2><button onClick={()=>refresh(x=>x+1)}>Refresh statement</button>
+  return <section aria-label="Organiser settlement"><h2>Club settlement</h2><button type="button" className="cashier-export" onClick={()=>refresh(x=>x+1)}>↻ Refresh statement</button>
     {error?<p role="alert">Statement unavailable.</p>:!data?<p>Loading statement…</p>:<>
     <h3>Players owe you: {usd(data.totalDueCents)}</h3><p>Closed poker session credit awaiting payment. Prepaid purchases and active sessions are excluded.</p>
     {data.players.map(p=><p key={p.playerId}>{p.player} (#{p.playerId}): {usd(p.dueCents)}</p>)}

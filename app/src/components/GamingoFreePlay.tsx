@@ -1,7 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, type CSSProperties } from 'react';
 import { marketplaceApi as api } from '../lib/marketplace-api';
+import { fallbackArt } from '../lib/gamingoFallback';
 import './gamingo-free-play.css';
+
+/** Cover art, laid over a monogram stand-in that shows when a game has no cover or it fails to load. */
+function GameArt({id,title,cover}:{id:string;title:string;cover?:string}) {
+  const art=fallbackArt(id,title);
+  return <span className="gg-art" style={{['--gg-hue' as string]:art.hue} as CSSProperties}>
+    <b className="gg-mono" aria-hidden="true">{art.monogram}<small>{title}</small></b>
+    {cover?<img src={cover} alt="" loading="lazy" onError={e=>{e.currentTarget.hidden=true}}/>:null}<i aria-hidden="true">▶</i></span>;
+}
 
 export function GamingoFreePlay({manage=false}:{manage?:boolean}) {
   const [data,setData]=useState<Awaited<ReturnType<typeof api.freeGamingo>>>();
@@ -51,7 +60,7 @@ export function GamingoFreePlay({manage=false}:{manage?:boolean}) {
     <h3 className="gg-heading">All games <span>{data.games.length}</span></h3>
     {error&&<p role="alert">{error}</p>}
     <ul className="gg-grid">{data.games.map(g=><li key={g.id}><button aria-label={'Play '+g.title} onClick={()=>launch(g.id,g.title)}>
-      <span className="gg-art">{g.cover?<img src={g.cover} alt="" loading="lazy" onError={e=>{e.currentTarget.hidden=true}}/>:null}<i aria-hidden="true">▶</i></span><strong>{g.title}</strong>
+      <GameArt id={g.id} title={g.title} cover={g.cover}/><strong>{g.title}</strong>
     </button></li>)}</ul>{!data.games.length&&<p>No demo games available right now.</p>}
     <dialog className="gg-player" ref={dialog} aria-label={game.title||'Gamingo player'} onCancel={e=>{e.preventDefault();close()}}>
       <header><strong>{game.title}</strong><button onClick={close} aria-label="Close game">✕ Close</button></header>
