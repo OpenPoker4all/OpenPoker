@@ -63,7 +63,7 @@ try {
     assert.match(result.text, /Add Play Money/);
     assert.match(result.text, /no cash value/i);
     assert.match(result.text, /50\.00 Play Money/);
-    assert.match(result.text, /Organizer Cash Chips/);
+    assert.match(result.text, /Club Cash Chips/);
     assert.match(result.text, /DiamondsSign in to view/);
     assert.equal(result.withdraw, false);
     assert.equal(result.fake, false);
