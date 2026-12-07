@@ -59,7 +59,10 @@ test('Organizers on the phone: compact rows and metric labels that never wrap', 
   const css = read('../src/organizers.css');
   const phone = css.slice(css.lastIndexOf('@media(max-width:620px)'));
   assert.match(phone, /\.org-card-art\{display:none\}/);
-  assert.match(phone, /\.org-card \.org-metric span\{[^}]*white-space:nowrap/);
+  // account-premium.css sets these labels to 14px as :is(.org-page,.org-modal) .org-metric span, so the phone rule needs .org-page too.
+  assert.match(phone, /\.org-page \.org-card \.org-metric span\{[^}]*white-space:nowrap[^}]*font-size:11px/);
+  const page = read('../src/pages/Organizers.tsx');
+  for (const label of ['members', 'hands/30d', 'top field']) assert.ok(page.includes(`label="${label}"`), label);
   assert.doesNotMatch(phone, /(?<!\.org-card )\.org-metric span\{/, 'the club dialog metrics keep wrapping');
   assert.match(phone, /\.org-hero h1\{[^}]*font-size:30px/);
 });
