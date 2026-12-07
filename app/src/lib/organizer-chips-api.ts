@@ -2,7 +2,7 @@ import { getToken } from './api';
 import { appLocale } from './appLocale';
 
 export const cashChips = (amount: number | null | undefined) => `${Math.round(amount || 0).toLocaleString(appLocale())} Cash Chips`;
-export type ChipBalance = { organizer_id: number; balance: number };
+export type ChipBalance = { organizer_id: number; balance: number; organizer_name?: string | null };
 export type ChipTicket = { id: string; organizer_id: number; tournament_id: string; holder_id: number; price: number; buyin: number; fee: number; starting_stack: number; state: 'issued' | 'redeemed' | 'consumed' | 'refunded' };
 export type ChipBuyback = { id: string; organizer_id: number; requester_id: number; chips: number; payment_amount: string; payment_currency: string; payment_details: string; state: 'requested' | 'reported' | 'paid' | 'cancelled' | 'rejected' | 'disputed'; processing_at?: string | null; receipt?: string; report_amount?: string; report_currency?: string; report_network?: string; report_details?: string };
 export type ChipTournament = { id: string; name: string; owner_id: number; buyin: number; fee: number; starting_stack: number; mode: string; start_at: string };

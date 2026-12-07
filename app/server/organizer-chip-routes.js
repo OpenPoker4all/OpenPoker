@@ -63,7 +63,7 @@ export function createOrganizerChipRoutes({ db, chips, events, spin, spinTickets
     }
     const user = requireUser(req, res); if (!user) return true;
     if (path === '/api/marketplace/chips/me' && req.method === 'GET') {
-      json(res, 200, { mode, service_billing: billing.account(user.id), balances: chips.account(user.id), ...(db ? {
+      json(res, 200, { mode, service_billing: billing.account(user.id), balances: withOrganizerNames(db, chips.account(user.id)), ...(db ? {
         organizer_supply: chips.supply(user.id), grants: db.prepare('SELECT reference,available_at,status FROM organizer_chip_grants WHERE organizer_id=? ORDER BY available_at DESC LIMIT 100').all(user.id),
         tables: db.prepare("SELECT id,name,game,min_buyin,rake_percent FROM tables WHERE owner_id=? AND chip_economy=1 AND game='spingold'").all(user.id).map((t) => ({ ...t, activeRound: spin.currentRound(t.id), maximumReserve: spin.currentRound(t.id)?.max_reserve || 0, rakePercent: t.rake_percent ?? 5 }))
       } : {}), ...events.list(user.id), spinTickets: spinTickets?.list(user.id) || [], tournaments: events.eligibleTournaments(user.id) }); return true;
@@ -124,4 +124,11 @@ export function createOrganizerChipRoutes({ db, chips, events, spin, spinTickets
     }
     fail('Cash Chip route not found.', 404);
   };
+}
+
+/** Each Cash Chips balance names its club (the organizer's nick, as Diamonds does), so the Cashier never shows "Organizer #2". */
+export function withOrganizerNames(db, balances) {
+  if (!db || !balances.length) return balances;
+  const nick = db.prepare('SELECT nick FROM users WHERE id=?');
+  return balances.map(row => ({ ...row, organizer_name: nick.get(row.organizer_id)?.nick ?? null }));
 }

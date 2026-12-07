@@ -457,7 +457,8 @@ export function Lobby() {
     );
   }
 
-  const online = data?.online ?? meta.online;
+  // One figure everywhere: the top bar reads meta.online, so the feed does too (the lobby poll is only a fallback).
+  const online = Number(meta?.online) || data?.online || 0;
   // Phone shell: Home and the Poker game list replace the desktop lobby; a picked game keeps the table list.
   const phoneView = !isPhone ? null : gameTab === 'home' ? 'home' : playRouteTab(route) === null ? 'games' : 'tables';
   const pickGame = (tab: string) => { sound.play('click', { volume: .6 }); navigate(`/?play=1&game=${tab}`); };
