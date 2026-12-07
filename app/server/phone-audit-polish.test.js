@@ -25,8 +25,6 @@ test('every Gamingo tile renders the fallback under its cover, and titles take t
   assert.match(css, /\.gg-grid strong\{[^}]*-webkit-line-clamp:2[^}]*min-height/);
   // The phone shell's `.mc button{color:inherit}` must not wash out the gold Play button's dark text.
   assert.match(css, /\.gg-lobby \.gg-hero-copy button,[^{]*\{[^}]*color:#201724/);
-  // The phone shell's `.mc button{color:inherit}` must not wash out the gold Play button's dark text.
-  assert.match(css, /\.gg-lobby \.gg-hero-copy button,[^{]*\{[^}]*color:#201724/);
 });
 
 test('Cash Chips balances name their club instead of "Organizer #id"', () => {
@@ -74,4 +72,34 @@ test('phone Cashier: compact header, tab content first, one-line tabs', () => {
   assert.match(phone, /\.cashier-body>\.cashier-ledgers\{order:2/);
   assert.match(phone, /\.cashier-tabs button\{[^}]*white-space:nowrap/);
   assert.match(css, /\.cashier-ledgers a\{[^}]*color:#edcb80/);
+});
+
+test('phone cash table: live hero cards cover the portrait, plate and flag stay in front', () => {
+  const css = read('../src/table-phone-layout.css');
+  const live = '.seat.me:not(.folded):has(.cards:not(.squeeze-target-hidden) .card-slot)';
+  assert.ok(css.includes(`${live} .cards { margin-bottom: -56px;`), 'cards rest on the plate');
+  assert.ok(css.includes(`${live} .avatar-wrap :is(.seat-ring, .face) { opacity: 0; }`), 'no portrait peeking out under the cards');
+  assert.match(css, /\.seat\.me\.folded \.cards:not\(:has\(\.card-slot:is\(\.shown, \.will-show, \.pickable\)\)\) \{ display: none; \}/);
+  assert.match(css, /\.seat\.me\[class\] > \.plate \{ z-index: 7; \}/);
+  assert.match(css, /:not\(\.squeeze-target-hidden\) \{\n    --hole-width: 50px; left: auto; margin-bottom: -56px;/, 'Omaha fans over the portrait too');
+  assert.match(css, /\.seat\.me \.avatar-wrap:has\(\.seat-reaction, \.chat-bubble\) \{ z-index: 8; \}/, 'reactions show over the cards');
+  assert.match(css, /\.tchat-dock \.tchat-panel \{ left: 146px;/, 'open chat stays clear of the hero seat');
+});
+
+test('phone cash table: the emote smiley sits under your plate and sends a reaction', () => {
+  const page = read('../src/pages/TablePage.tsx');
+  assert.match(page, /\{p\.isMe && !observing && <HeroEmote onReact=\{sendReaction\} \/>\}/);
+  const emote = read('../src/components/table/HeroEmote.tsx');
+  assert.match(emote, /onClick=\{\(e\) => e\.stopPropagation\(\)\}/, 'tapping it never opens player notes');
+  assert.match(emote, /<ReactionPicker onPick=\{onReact\} onClose=\{close\} \/>/);
+  const css = read('../src/table-phone-layout.css');
+  assert.match(css, /^\.table-screen \.hero-emote \{ display: none; \}/m, 'wider screens keep the dock button');
+  assert.match(css, /\.stage-portrait \.seat\.me \.hero-emote \{ display: block; position: absolute; left: 50%; top: 100%;/);
+});
+
+test('phone run-it on short screens: the hero hand shrinks so stacked boards stay clear', () => {
+  const css = read('../src/table-phone-layout.css');
+  const short = css.slice(css.indexOf('and (max-height: 640px) {'));
+  assert.match(short, /:has\(\.multi-boards\) \.seat\.me\[class\] \.cards \.pcard\.mini \{ width: 58px; height: 81px; \}/);
+  assert.match(short, /\[data-count="6"\]\) \.pcard\.mini \{ height: 64px; \}/);
 });

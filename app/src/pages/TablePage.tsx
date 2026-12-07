@@ -43,6 +43,7 @@ import { formatCountdown, queuePositionLabel } from '../lib/waitlist';
 import { useOfferSeconds } from '../components/SeatOfferModal';
 import { TableChat } from '../components/table/TableChat';
 import { SeatReaction } from '../components/table/SeatReaction';
+import { HeroEmote } from '../components/table/HeroEmote';
 import { ReportPlayerModal } from '../components/table/ReportPlayerModal';
 import { CashDropBanner } from '../components/table/CashDropBanner';
 import { DailyLeaderboardRibbon } from '../components/table/DailyLeaderboardRibbon';
@@ -1826,6 +1827,7 @@ export function TablePage({ tableId }: { tableId: string }) {
               <SeatReaction store={chatStore} userId={Number(p.id)} showBubbles={showChatBubbles} showReactions={showReactions} />
             )}
             </div>
+            {p.isMe && !observing && <HeroEmote onReact={sendReaction} />}
             {state?.tournament && <ChipRankMedal playerId={p.id} leaders={state.tournament.chipLeaders} />}
             <div className="plate">
               <div className="nm" title={p.nick || undefined}>
