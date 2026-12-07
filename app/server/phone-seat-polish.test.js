@@ -18,12 +18,14 @@ test('in portrait the dealer disc goes above your cards and the blind marker to 
 });
 
 test('a blind post shows no extra action label: the SB/BB marker and bet already say it', () => {
-  assert.match(page, /const BLIND_POSTS = new Set\(\['SB', 'BB'\]\);/);
+  // 'Post Blind(s)' is the late poster's blind: the same marker and bet say it.
+  assert.match(page, /const BLIND_POSTS = new Set\(\['SB', 'BB', 'Post Blind\(s\)'\]\);/);
   assert.match(page, /p\.lastAction && !p\.folded && !BLIND_POSTS\.has\(p\.lastAction\.action\)/);
 });
 
 test('your own seat carries no VPIP badge over your cards', () => {
-  assert.match(page, /p\.nick && !p\.isMe && <span className="vpip-badge"/);
+  // Also no badge until the table has a VPIP figure for that player (a bare 0 read as noise).
+  assert.match(page, /p\.nick && !p\.isMe && Object\.hasOwn\(seatVpip, p\.nick\) && <span className="vpip-badge"/);
 });
 
 test('the sound button shows its state and wears the gold ring', () => {

@@ -108,7 +108,7 @@
 .topt-switch.on { background: url('/assets/table/ui/sw-on-gold.webp') center / 100% 100% no-repeat; }
 .topt-switch .topt-knob, .topt-switch .topt-switch-text { display: none; }
 .topt-seg { background: url('/assets/table/ui/seg-track.webp') center / 100% 100% no-repeat; }
-.topt-seg button.on { background: url('/assets/table/ui/seg-on.webp') center / 100% 100% no-repeat; box-shadow: none; }
+.topt-seg button.on { background: url('/assets/table/ui/seg-on.webp') center / 100% 100% no-repeat; box-shadow: none; color: #ffe09a; }
 .topt-chip { background: none; border-radius: 0; border: 0 solid transparent; border-image: url('/assets/table/ui/chip-preset.webp') 60 70 fill / 14px 18px stretch; }
 .topt-chip i { display: inline-block; width: 16px; height: 16px; font-size: 0; background: url('/assets/table/ui/ic-edit.webp') center / contain no-repeat; }
 

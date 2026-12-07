@@ -36,7 +36,7 @@ import { amountLabel, betInputUnit, fromInputValue, toInputValue } from '../lib/
 import { usePref } from '../lib/usePref';
 import { saveSettings } from '../lib/settingsStore';
 import { addChipsLimits, autoReduceOptions, chipControls, removeChipsLimits } from '../game/chipMoves';
-import { LOOK_KEY, ROOM_BGS, TABLE_THEMES, parseLookOverrides, resolveLook, withLookOverride, type LookOverride, type LookOverrides } from '../lib/tableLook';
+import { LOOK_KEY, ROOM_BGS, ROOM_BG_LABELS, TABLE_THEMES, TABLE_THEME_LABELS, parseLookOverrides, resolveLook, withLookOverride, type LookOverride, type LookOverrides } from '../lib/tableLook';
 import { APP_BUILD, APP_VERSION, buildLabel } from '../lib/version';
 import { useWaitlist } from '../lib/waitlistState';
 import { formatCountdown, queuePositionLabel } from '../lib/waitlist';
@@ -167,7 +167,7 @@ function useNarrowScreen(maxWidth = 760) {
 }
 
 /** Blind posts already show as the seat's SB/BB marker and its bet, so they get no action label. */
-const BLIND_POSTS = new Set(['SB', 'BB']);
+const BLIND_POSTS = new Set(['SB', 'BB', 'Post Blind(s)']);
 const BOT_FACES = 20;
 const botFace = (nick?: string | null) => {
   const sum = [...(nick || 'bot')].reduce((a, c) => a + c.charCodeAt(0), 0);
@@ -1217,7 +1217,8 @@ export function TablePage({ tableId }: { tableId: string }) {
       : focusReady ? showdownFocus(state.result, state.board, state.game) : null
     : null;
   const handInfo = state && heroHoldsHand(me) && myCards.length >= 2 && state.board.length >= 3 ? bestHand(myCards, state.board, ['omaha', 'omaha5', 'omaha6', 'rushplo'].includes(state.game), state.game === 'shortdeck') : null;
-  const holeLabel = myCards.length >= 2 ? describeHole(myCards) : '';
+  // Pocket pair / suited / offsuit describe a two-card hand only; Omaha hands have no such label.
+  const holeLabel = myCards.length === 2 ? describeHole(myCards) : '';
   // After the hand (native ShowMuck) anyone dealt in, folded or not, picks cards to show once.
   const isHost = !!user && state?.ownerId != null && state.ownerId === user.id;
   const canShowCards = canShowHand(me, state?.street, observing);
@@ -1539,12 +1540,12 @@ export function TablePage({ tableId }: { tableId: string }) {
           <button disabled={!canRemoveChips} title={canRemoveChips ? '' : 'Remove chips above the table minimum between hands'} onClick={() => { openRemoveChips(); setMenuOpen(false); }}>Remove chips</button>
           <button onClick={() => { const v = !autoRebuy; setAutoRebuy(v); localStorage.setItem('ggpoker.autorebuy', v ? '1' : '0'); }}>{autoRebuy ? '✓ ' : ''}Auto rebuy</button>
           <button disabled={!canRabbit} title={canRabbit ? '' : 'Rabbit hunt is available after a hand ends with an incomplete board'} onClick={() => { send({ type: 'rabbit' }); sound.play('rabbit'); }}>Rabbit hunt</button>
-          <button onClick={() => setFxEffect('chip_shuffle')}>FX preview</button>
+          <button className="menu-desktop-only" onClick={() => setFxEffect('chip_shuffle')}>FX preview</button>
           <button disabled={!me} title={me ? '' : 'Take a seat first'} onClick={() => send({ type: 'shuffle' })}>Shuffle chips</button>
           {state?.ownerId === user?.id && state.private && (
             <button onClick={async () => { setMuteOpen(true); setMenuOpen(false); try { const r = await api.hostMutes(tableId); setMutes((r.muted || []).map((m) => m.user_id)); } catch { setMutes([]); } }}>Table moderation…</button>
           )}
-          <button aria-pressed={hotkeyPrefs.enabled} title="Turn table hotkeys on or off in every table window" onClick={toggleHotkeys}>{hotkeyPrefs.enabled ? '✓ ' : ''}Hotkeys</button>
+          <button className="menu-desktop-only" aria-pressed={hotkeyPrefs.enabled} title="Turn table hotkeys on or off in every table window" onClick={toggleHotkeys}>{hotkeyPrefs.enabled ? '✓ ' : ''}Hotkeys</button>
           <div className="menu-section">Card animation</div>
           <div className="anim-switch">
             {([['deal', 'Deal'], ['flip', 'Flip'], ['slide', 'Slide'], ['off', 'Off']] as const).map(([key, label]) => (
@@ -1554,15 +1555,15 @@ export function TablePage({ tableId }: { tableId: string }) {
           <div className="menu-section">This table{hasLookOverride ? ' · custom' : ''}</div>
           <div className="look-row" onClick={(e) => e.stopPropagation()}>
             <select aria-label="Felt colour for this table" value={theme} onChange={(e) => setTableLook({ theme: e.target.value })}>
-              {TABLE_THEMES.map((t) => <option key={t} value={t}>{t}</option>)}
+              {TABLE_THEMES.map((t) => <option key={t} value={t}>{TABLE_THEME_LABELS[t]}</option>)}
             </select>
             <select aria-label="Background for this table" value={roomBg} onChange={(e) => setTableLook({ roomBg: e.target.value })}>
-              {ROOM_BGS.map((b) => <option key={b} value={b}>{b}</option>)}
+              {ROOM_BGS.map((b) => <option key={b} value={b}>{ROOM_BG_LABELS[b]}</option>)}
             </select>
           </div>
           <button disabled={!hasLookOverride} onClick={() => setTableLook(null)}>Use Game Settings look</button>
-          <div className="menu-section">Button layout</div>
-          <div className="layout-switch">
+          <div className="menu-section menu-desktop-only">Button layout</div>
+          <div className="layout-switch menu-desktop-only">
             {([['bottom', 'Bottom bar'], ['side', 'Side panel'], ['float', 'Floating']] as const).map(([key, label]) => (
               <button key={key} className={buttonLayout === key ? 'on' : ''} aria-pressed={buttonLayout === key} onClick={() => chooseLayout(key)}>{label}</button>
             ))}
@@ -1723,11 +1724,11 @@ export function TablePage({ tableId }: { tableId: string }) {
           })}
           {othersChoosingRuns && <div className="extra-boards"><div className="run-wait-note">Players are choosing how many times to run it</div></div>}
           {state && state.board.length === 0 && state.street !== 'idle' && (
-            <div style={{ color: 'rgba(255,255,255,.35)', fontSize: 12, letterSpacing: 2 }}>PRE-FLOP</div>
+            <div className="street-label" style={{ color: 'rgba(255,255,255,.35)', fontSize: 12, letterSpacing: 2 }}>PRE-FLOP</div>
           )}
         </div>}
         {handInfo && showHand && (state?.boards?.length ?? 0) <= 1 && (
-          <div className="hand-strength">{handInfo.name} <span>·</span> {holeLabel}</div>
+          <div className="hand-strength">{handInfo.name}{holeLabel && <> <span>·</span> {holeLabel}</>}</div>
         )}
         {rabbit.length > 0 && (
           <div className="rabbit-row">
@@ -1820,7 +1821,7 @@ export function TablePage({ tableId }: { tableId: string }) {
                 <Avatar name={p.nick || '?'} src={p.avatar || (p.isBot ? botFace(p.nick) : undefined)} size={54} />
               </div>
               <SeatBounty seat={p} walletKind={state?.walletKind} knockout={p.id != null ? seatKnockouts[String(p.id)] : undefined} />
-              {p.nick && !p.isMe && <span className="vpip-badge" data-tip="VPIP: how often they put money in">{vpipOf(seatVpip, p.nick)}</span>}
+              {p.nick && !p.isMe && Object.hasOwn(seatVpip, p.nick) && <span className="vpip-badge" data-tip="VPIP: how often they put money in">{vpipOf(seatVpip, p.nick)}</span>}
               {committedAllIn && <span className="all-in-badge" aria-label="Player is all in"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" /><circle cx="10" cy="10" r="4" /><path d="M10 2v3m0 10v3M2 10h3m10 0h3" /></svg>ALL IN</span>}
               {(() => { const art = committedAllIn ? null : seatStatusArt(p); return art ? <img className="seat-status" src={art} alt="" aria-hidden="true" /> : null; })()}
             {p.id != null && (
@@ -1858,7 +1859,8 @@ export function TablePage({ tableId }: { tableId: string }) {
                 {p.lastAction.action}{p.lastAction.amount ? ` ${amt(p.lastAction.amount)}` : ''}
               </div>
             )}
-            {p.folded && <div className="action-badge fold">Fold</div>}
+            {/* A seat that was never dealt in (just seated, waiting, sitting out) has nothing to fold. */}
+            {p.folded && p.inHand && !p.sittingOut && !p.disconnected && <div className="action-badge fold">Fold</div>}
             {(p.disconnected || p.sittingOut) && !isAllInStatus(p) && <div className="action-badge away">{p.disconnected ? 'Reconnecting' : 'Sitting out'}</div>}
 
           </div>
@@ -1998,7 +2000,7 @@ export function TablePage({ tableId }: { tableId: string }) {
         )}
         {sittingOut && (
           <div className="action-row sitout-row">
-            <span>Sitting out{sitOutText && <> · <b className="sit-out-clock-inline" role="timer" aria-label="Sit-out time left">{sitOutText}</b></>}</span>
+            <span className="sitout-copy"><b className="sitout-title">Sitting out</b>{sitOutText && <b className="sit-out-clock-inline" role="timer" aria-label="Sit-out time left">{sitOutText}</b>}</span>
             <div className="grow" />
             {!state?.tournament && (
               <label className="wait-blinds" title="Come back on your big blind instead of posting now">
@@ -2010,9 +2012,9 @@ export function TablePage({ tableId }: { tableId: string }) {
         )}
         {!sittingOut && me?.waitingForBigBlind && (
           <div className="action-row sitout-row">
-            <span>Waiting for the big blind. You will be dealt in when it reaches your seat.</span>
+            <span className="sitout-copy"><b className="sitout-title">Waiting for the big blind</b><small>You are dealt in when it reaches your seat.</small></span>
             <div className="grow" />
-            <button className="btn btn-ghost" onClick={() => send({ type: 'option', tableId, waitForBlinds: false })}>Post now</button>
+            <button className="btn btn-ghost btn-post-now" onClick={() => send({ type: 'option', tableId, waitForBlinds: false })}>Post now</button>
           </div>
         )}
         <FastFoldButton

@@ -97,6 +97,28 @@ test('phone cash table: the emote smiley sits under your plate and sends a react
   assert.match(css, /\.stage-portrait \.seat\.me \.hero-emote \{ display: block; position: absolute; left: 50%; top: 100%;/);
 });
 
+test('phone table audit: banners, seat labels and menu read as designed', () => {
+  const page = read('../src/pages/TablePage.tsx');
+  const css = read('../src/table-phone-layout.css');
+  // Waiting for the big blind and Sitting out: one card, title plus quiet line, one-line button.
+  assert.match(page, /<b className="sitout-title">Waiting for the big blind<\/b><small>/);
+  assert.match(page, /<b className="sitout-title">Sitting out<\/b>/);
+  assert.match(css, /\.action-bar \.sitout-row \{\n    display: grid; grid-template-columns: 1fr auto;/);
+  // A seat never dealt in has nothing to fold; away beats a stale action.
+  assert.match(page, /p\.folded && p\.inHand && !p\.sittingOut && !p\.disconnected && <div className="action-badge fold">/);
+  assert.match(css, /\.seat:has\(> \.action-badge\.away\) > \.action-badge:not\(\.away\) \{ display: none; \}/);
+  // Omaha hands get no two-card "offsuit" label.
+  assert.match(page, /const holeLabel = myCards\.length === 2 \? describeHole\(myCards\) : '';/);
+  // Expanded table tools shorten the oval instead of pushing the top seat under the top bar.
+  assert.match(css, /:has\(\.tchat-dock\.tools-open\) \.table-stage\.stage-portrait\[class\] \{\n    translate: 0 0; top: 48px !important;/);
+  // The menu drops from its button on the left and hides desktop-only items on touch screens.
+  assert.match(css, /\.table-screen\[class\] \.table-menu \{\n    left: 8px; right: auto;/);
+  assert.match(css, /@media \(pointer: coarse\) \{[^}]*\.menu-desktop-only \{ display: none; \}/);
+  assert.match(page, /\{ROOM_BGS\.map\(\(b\) => <option key=\{b\} value=\{b\}>\{ROOM_BG_LABELS\[b\]\}<\/option>\)\}/);
+  // Run it: the selected option stays readable on the dark segment art.
+  assert.match(read('../src/table-art.css'), /\.topt-seg button\.on \{[^}]*color: #ffe09a;/);
+});
+
 test('phone run-it on short screens: the hero hand shrinks so stacked boards stay clear', () => {
   const css = read('../src/table-phone-layout.css');
   const short = css.slice(css.indexOf('and (max-height: 640px) {'));
