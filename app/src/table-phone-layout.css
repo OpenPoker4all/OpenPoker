@@ -3,6 +3,8 @@
    dark buttons runs along the bottom and the raise presets stack on the right above Raise. Only the
    layout follows GG; the art, colours and marks stay OpenPlayers's own. Loaded last, so it wins over the
    older phone rules (table-phone.css, table-phone-look.css and the short-phone variants). */
+/* The seat smiley is the phone's emote button; wider screens keep the one in the chat dock. */
+.table-screen .hero-emote { display: none; }
 /* Outside phones the preset chips keep showing only their size. */
 .table-screen .action-bar .quick-bets .qb-amt { display: none; }
 
@@ -60,8 +62,51 @@
   .table-screen .table-stage.stage-portrait .seat.me .plate .nm { justify-content: safe center; color: #f0c35a; }
   .table-screen .table-stage.stage-portrait .seat.me .plate .st { text-align: center; font-size: 13px; }
   /* Your countdown badge moves to the right of your portrait; the screen edge is on its left now. */
-  .table-screen .table-stage.stage-portrait .seat.me .turn-badge { right: auto; left: calc(50% + 32px); bottom: 40px; width: 44px; height: 44px; }
+  .table-screen .table-stage.stage-portrait .seat.me .turn-badge { right: auto; left: calc(50% + 60px); bottom: 44px; width: 44px; height: 44px; }
   .table-screen .table-stage.stage-portrait .seat.me .turn-badge span { font-size: 18px; }
+  /* GG hero: live hole cards cover the portrait completely and rest on the plate, which stays in
+     front with its flag on the corner. Folded, squeezed or no cards: the portrait shows again. */
+  .table-screen .table-stage.stage-portrait .seat.me:not(.folded):has(.cards:not(.squeeze-target-hidden) .card-slot) .cards { margin-bottom: -56px; translate: 5px 0; }
+  .table-screen .table-stage.stage-portrait .seat.me:not(.folded):has(.cards:not(.squeeze-target-hidden) .card-slot) .avatar-wrap :is(.seat-ring, .face) { opacity: 0; }
+  /* Folded cards hide, unless you are choosing to show them or have shown them to the table. */
+  .table-screen .table-stage.stage-portrait .seat.me.folded .cards:not(:has(.card-slot:is(.shown, .will-show, .pickable))) { display: none; }
+  .table-screen[class] .table-stage.stage-portrait[class] .seat.me[class] > .plate { z-index: 7; }
+  .table-screen[class] .table-stage.stage-portrait .seat.me .plate .seat-flag { top: -10px; right: -6px; }
+  /* Omaha hands (4-6 cards) fan flat over the portrait the same way, every rank and suit readable. */
+  .table-screen[class] .table-stage.stage-portrait[class] .seat.me[class]:not(.folded) > .cards:is([data-count="4"], [data-count="5"], [data-count="6"]):not(.squeeze-target-hidden) {
+    --hole-width: 50px; left: auto; margin-bottom: -56px; translate: 0 0;
+  }
+  .table-screen[class] .table-stage.stage-portrait[class] .seat.me[class] > .cards:is([data-count="4"], [data-count="5"], [data-count="6"]) .pcard.mini { height: 72px; }
+  .table-screen[class] .table-stage.stage-portrait[class] .seat.me[class] > .cards:is([data-count="4"], [data-count="5"], [data-count="6"]) > .card-slot + .card-slot { margin-left: -26px; }
+  .table-screen[class] .table-stage.stage-portrait[class] .seat.me[class] > .cards:is([data-count="4"], [data-count="5"], [data-count="6"]) :is(.rank, .suit) { left: 3px; font-size: 16px; }
+  .table-screen[class] .table-stage.stage-portrait[class] .seat.me[class]:has(> .cards[data-count="4"]) .turn-badge[class] { left: calc(50% + 66px); }
+  .table-screen[class] .table-stage.stage-portrait[class] .seat.me[class]:has(> .cards[data-count="5"]) .turn-badge[class] { left: calc(50% + 78px); }
+  .table-screen[class] .table-stage.stage-portrait[class] .seat.me[class]:has(> .cards[data-count="6"]) .turn-badge[class] { left: calc(50% + 90px); }
+  /* Keep the six-card fan and its timer clear of the left edge on narrow phones. */
+  @media (max-width: 360px) {
+    .table-screen[class] .table-stage.stage-portrait[class] .seat.me[class]:not(.folded) > .cards[data-count="6"]:not(.squeeze-target-hidden) { translate: 12px 0; }
+    .table-screen[class] .table-stage.stage-portrait[class] .seat.me[class]:has(> .cards[data-count="6"]) .turn-badge[class] { left: calc(50% + 102px); }
+  }
+  /* A reaction or chat bubble on your seat shows over your cards. */
+  .table-screen[class] .table-stage.stage-portrait .seat.me .avatar-wrap:has(.seat-reaction, .chat-bubble) { z-index: 8; }
+  .table-screen[class] .table-stage.stage-portrait .seat.me .avatar-wrap:has(.seat-reaction) .seat-ring { opacity: 0; }
+  /* Emote smiley under your plate; the reactions open right above your seat. */
+  .table-screen .table-stage.stage-portrait .seat.me .hero-emote { display: block; position: absolute; left: 50%; top: 100%; z-index: 9; translate: -50% 4px; }
+  .table-screen .hero-emote-btn {
+    display: grid; place-items: center; width: 30px; height: 30px; padding: 0;
+    border: 1px solid rgba(232, 203, 129, .55); border-radius: 50%;
+    background: rgba(10, 12, 10, .78); color: #f0c35a; box-shadow: 0 2px 6px rgba(0, 0, 0, .5);
+  }
+  .table-screen .hero-emote-btn svg { width: 20px; height: 20px; }
+  .table-screen .hero-emote-btn[aria-expanded="true"] { border-color: #ffe09a; background: #2a2416; }
+  /* Open picker: your seat rises over the neighbouring seats so no plate covers the reactions. */
+  .table-screen[class] .table-stage[class] .seat.me[class]:has(.hero-emote .reaction-picker) { z-index: 60; }
+  .table-screen .table-stage .seat.me .hero-emote .reaction-picker {
+    position: absolute; left: -70px; right: auto; bottom: calc(100% + 6px); top: auto;
+    max-height: none; overflow: visible; z-index: 40; background: #111512;
+  }
+  /* The open chat sits right of your seat so it never covers your cards. */
+  .table-screen:has(.stage-portrait .seat.me) .tchat-dock .tchat-panel { left: 146px; right: 8px; width: auto; }
 
   /* Compact two-line pot and on-felt tournament status follow the recorded phone view. */
   .table-screen .table-stage.stage-portrait .pot-label {
@@ -265,6 +310,13 @@
   body:has(.table-screen) .toasts .toast b { display: inline; font-size: 11px; margin-right: 5px; }
   body:has(.table-screen) .toasts .toast span { font-size: 11px; line-height: 1.25; }
 
+}
+
+/* Short phones during run-it-twice/three-times: the stacked boards reach down to the hero, so
+   the hand drops back to 58x81 (Omaha 64px tall) and every board stays clear of your cards. */
+@media (max-width: 760px) and (orientation: portrait) and (max-height: 640px) {
+  .table-screen[class] .table-stage.stage-portrait[class]:has(.multi-boards) .seat.me[class] .cards .pcard.mini { width: 58px; height: 81px; }
+  .table-screen[class] .table-stage.stage-portrait[class]:has(.multi-boards) .seat.me[class] > .cards:is([data-count="4"], [data-count="5"], [data-count="6"]) .pcard.mini { height: 64px; }
 }
 
 @media (max-width: 760px) and (orientation: portrait) and (prefers-reduced-motion: reduce) {

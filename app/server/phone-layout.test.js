@@ -48,7 +48,8 @@ test('your bet goes past the cards held over your portrait', () => {
 });
 
 test('your countdown badge sits to the right of your portrait, away from the screen edge', () => {
-  assert.match(css(), /\.seat\.me \.turn-badge \{ right: auto; left: calc\(50% \+ 32px\)/);
+  // Right of the hand that covers the portrait (GG hero), clear of the flag on the plate corner.
+  assert.match(css(), /\.seat\.me \.turn-badge \{ right: auto; left: calc\(50% \+ 60px\)/);
 });
 
 test('the check-fold pre-action can wrap onto two lines in its narrow button', () => {
