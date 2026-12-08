@@ -1337,12 +1337,23 @@ export class TournamentRoom {
   }
 
   /**
-   * A progressive-bounty flight whose last hand busted someone still owes its winners their
-   * carried bounties until the post-hand tick clears that seat. A hand without a knockout
-   * owes nothing, so the flight can be balanced during its delay.
+   * Whether a knockout adds to the winner's own bounty: on the seat (progressive formats), or in
+   * the funded ledger, which pays half of a PKO head and adds the other half to the winner's.
+   */
+  carriesBountiesForward() {
+    const t = this.tournament;
+    return !!t.progressiveBounty || (t.mode === 'BOUNTY' && typeof t.settleBounty === 'function');
+  }
+
+  /**
+   * A flight whose last hand busted someone still owes its winners their carried bounties until
+   * the post-hand tick clears that seat. A winner moved before that tick can bust at another
+   * table first, and is then paid for from a bounty that has not grown yet; the tick can be far
+   * off, since a rebuy offer delays it. A hand without a knockout owes nothing, so the flight
+   * can be balanced during its delay.
    */
   owesBountyTick(table) {
-    return !!this.tournament.progressiveBounty && Number(table?.nextHandAt) > 0
+    return this.carriesBountiesForward() && Number(table?.nextHandAt) > 0
       && table.occupiedSeats().some((seat) => Number(seat.player?.stack) <= 0);
   }
 
