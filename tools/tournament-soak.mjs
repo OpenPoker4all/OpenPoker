@@ -167,6 +167,19 @@ async function cycle(index, rooms = ROOMS) {
     await stopServer(first.child, 'SIGKILL');
     first = null;
 
+    // Earlier rooms may have settled another hand while later rooms were starting.
+    // Recovery must reproduce the last durable field at the crash, before restart.
+    const db = new DatabaseSync(path.join(dataDir, 'ggpoker.db'), { readOnly: true });
+    try {
+      for (const check of checks) {
+        const row = db.prepare('SELECT state FROM tourney_state WHERE tournament_id = ?').get(check.id);
+        assert.ok(row?.state, `missing crash snapshot for ${check.id}`);
+        const { flights } = JSON.parse(row.state);
+        check.before = byIdentity(flights.flatMap(flight => flight.players.map(p => ({
+          id: String(p.id), nick: p.nick, stack: p.stack, tableId: flight.id,
+        }))));
+      }
+    } finally { db.close(); }
     second = await startServer(dataDir);
     const admin = await login(second.base, 'admin', 'admin123');
     const live = await (await fetch(`${second.base}/api/admin/tournaments/live`, { headers: { authorization: `Bearer ${admin}` } })).json();
