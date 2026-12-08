@@ -44,3 +44,18 @@ export function heroWon(mine: readonly HeroPayout[]): boolean {
   return total > invested;
 }
 
+
+/** After an all-in pot is paid, how long the losing hands stay up before they are mucked. */
+export const MUCK_AFTER_PAYOUT_MS = 1200;
+
+type ShowdownSeat = { isMe?: boolean; folded?: boolean; reveal?: boolean; winAmount?: number };
+
+/**
+ * All-in showdown, once the money has gone to the winner: a hand turned face up for the all-in is mucked
+ * unless that player won something. A split pot keeps every winner's hand up, and on a run-it-twice or
+ * three-times table anyone who won at least one board keeps theirs. Your own cards always stay with you,
+ * and cards a player chose to show (after folding) are not part of the all-in reveal.
+ */
+export function mucksAfterPayout(seat: ShowdownSeat): boolean {
+  return !seat.isMe && !seat.folded && !!seat.reveal && !((seat.winAmount ?? 0) > 0);
+}

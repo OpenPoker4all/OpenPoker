@@ -199,6 +199,7 @@ import { parseByteRange } from './byte-range.js';
 import { playMoneyBet, oceanPoints, oceanGems } from './ocean-progress.js';
 import { OCEAN_LADDER, oceanTierFor, GEM_VOUCHERS } from './ocean-tiers.js';
 import { expireTickets, listTickets, findUsableTicket } from './typed-tickets.js';
+import { negotiateEncoding, isCompressible, staticCacheControl, keepInTournamentList, compressBody, compressBodyAsync, MIN_COMPRESS_BYTES } from './http-performance.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 5198);
@@ -378,9 +379,13 @@ const waitlistLimiter = createRateLimiter({ limit: 10, windowMs: 10_000 });
 /* ------------------------------------------------------------------ */
 
 function json(res, code, obj) {
-  const body = JSON.stringify(obj);
-  res.writeHead(code, { ...SECURITY_HEADERS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
-  res.end(body);
+  const body = Buffer.from(JSON.stringify(obj));
+  const headers = { ...SECURITY_HEADERS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
+  // Lobby lists run to megabytes; phones on mobile data feel every byte.
+  const encoding = body.length >= MIN_COMPRESS_BYTES ? negotiateEncoding(res.req?.headers['accept-encoding']) : null;
+  if (!encoding) { res.writeHead(code, headers); return res.end(body); }
+  res.writeHead(code, { ...headers, 'content-encoding': encoding, vary: 'Accept-Encoding' });
+  res.end(compressBody(body, encoding));
 }
 
 async function readRawBody(req, maxBytes = 1_048_576) {
@@ -467,6 +472,35 @@ const MIME = {
   '.webmanifest': 'application/manifest+json; charset=utf-8',
 };
 
+// Static files are compressed once per build and encoding, asynchronously, then served from memory.
+const COMPRESSED_STATIC = new Map();
+function compressedStatic(file, stat, encoding) {
+  const key = `${encoding}:${file}`;
+  const hit = COMPRESSED_STATIC.get(key);
+  if (hit && hit.mtimeMs === stat.mtimeMs && hit.size === stat.size) return hit.body; // null while building
+  COMPRESSED_STATIC.set(key, { mtimeMs: stat.mtimeMs, size: stat.size, body: null });
+  fs.promises.readFile(file)
+    .then((raw) => compressBodyAsync(raw, encoding, { best: true }))
+    .then((body) => { const now = COMPRESSED_STATIC.get(key); if (now?.mtimeMs === stat.mtimeMs) now.body = body; })
+    .catch((error) => { COMPRESSED_STATIC.delete(key); console.error('static compression failed', file, error.message); });
+  return null;
+}
+
+// Warm the compressed copies of the build after start, off the event loop, so the first phones
+// after a deploy already get compressed bundles.
+setTimeout(() => {
+  try {
+    const dir = path.join(DIST, 'assets');
+    if (!fs.existsSync(dir)) return;
+    for (const name of fs.readdirSync(dir)) {
+      const file = path.join(dir, name);
+      const stat = fs.statSync(file);
+      if (!stat.isFile() || stat.size < MIN_COMPRESS_BYTES || !isCompressible(MIME[path.extname(name).toLowerCase()])) continue;
+      for (const encoding of ['br', 'gzip']) compressedStatic(file, stat, encoding);
+    }
+  } catch (error) { console.error('static compression warm-up failed', error.message); }
+}, 2000).unref();
+
 function serveFile(req, res, file) {
   const ext = path.extname(file).toLowerCase();
   const stat = fs.statSync(file);
@@ -477,8 +511,17 @@ function serveFile(req, res, file) {
     'content-type': MIME[ext] || (ext === '' ? 'text/plain; charset=utf-8' : 'application/octet-stream'),
     'accept-ranges': 'bytes',
     // The service worker must be revalidated so a deploy can replace it.
-    'cache-control': ext === '.html' || path.basename(file) === 'sw.js' ? 'no-store' : 'public, max-age=3600',
+    'cache-control': staticCacheControl(file),
   };
+  const encoding = !req.headers.range && stat.size >= MIN_COMPRESS_BYTES && isCompressible(headers['content-type'])
+    ? negotiateEncoding(req.headers['accept-encoding']) : null;
+  // Only a ready compressed copy is used: building one runs on the zlib thread pool, never on the
+  // event loop the live tables share, and this request is served uncompressed meanwhile.
+  const ready = encoding ? compressedStatic(file, stat, encoding) : null;
+  if (ready) {
+    res.writeHead(200, { ...headers, 'content-encoding': encoding, vary: 'Accept-Encoding', 'content-length': ready.length });
+    return res.end(req.method === 'HEAD' ? undefined : ready);
+  }
   const range = ext === '.html' ? null : parseByteRange(req.headers.range, stat.size);
   if (range === 'unsatisfiable') {
     res.writeHead(416, { ...headers, 'content-range': `bytes */${stat.size}`, 'content-length': 0 });
@@ -3450,7 +3493,14 @@ const server = http.createServer(async (req, res) => {
         rows=readRows();
       }
       const regSet = new Set(u ? db.prepare('SELECT tournament_id FROM tourney_regs WHERE user_id = ?').all(u.id).map((r) => r.tournament_id) : []);
-      const visible=rows.filter(t=>!(isShowcaseId(t.id)&&t.status==='running'&&!showcaseCoversActivePhase(t,Date.now())));
+      const listedAt=Date.now();
+      // Old results are history, not lobby: sending every finished event made the list 3.9 MB.
+      // Registrations are deleted on bust and completion, so an entrant is found in the durable
+      // entry and wallet records instead.
+      const entered=new Set(regSet);
+      if(u) for(const r of db.prepare(`SELECT tournament_id FROM tourney_award_entries WHERE user_id=?
+        UNION SELECT tournament_id FROM transactions WHERE user_id=? AND tournament_id IS NOT NULL`).all(u.id,u.id)) entered.add(String(r.tournament_id));
+      const visible=rows.filter(t=>!(isShowcaseId(t.id)&&t.status==='running'&&!showcaseCoversActivePhase(t,listedAt))&&keepInTournamentList(t,listedAt,entered));
       if (u) {
         for (const t of visible) {
           if (t.phase_type !== 'final' || !t.phase_group || t.status === 'completed' || t.status === 'cancelled') continue;

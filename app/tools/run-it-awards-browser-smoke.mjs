@@ -195,6 +195,16 @@ try {
     for(const player of state.players.filter(p=>p.winAmount>0)) {
       assert.equal(await page.$eval(`.win-amount[data-seat="${player.seat}"]`,n=>Number(n.dataset.amount)),player.winAmount,'Only the total credited amount remains by each winner');
     }
+    // Once the money has reached the winners, losing all-in hands are mucked; winners (all of a split pot,
+    // anyone who took a board) keep their cards up, and your own cards stay with you.
+    const muckSeats=state.players.filter(p=>!p.isMe&&!p.folded&&p.reveal&&!(p.winAmount>0)).map(p=>p.seat).sort();
+    const upSeats=state.players.filter(p=>!p.isMe&&!p.folded&&p.reveal&&p.winAmount>0).map(p=>p.seat).sort();
+    await new Promise(resolve=>setTimeout(resolve,1600));
+    const cardState=await page.$$eval('.seat',nodes=>nodes.map(n=>({seat:Number(n.dataset.seat),mucked:!!n.querySelector('.cards.mucked'),visible:getComputedStyle(n.querySelector('.cards')||n).visibility})));
+    assert.deepEqual(cardState.filter(c=>c.mucked).map(c=>c.seat).sort(),muckSeats,`Only losing all-in hands are mucked (${runs} boards${shared?', split':''})`);
+    for(const seat of upSeats) assert.equal(cardState.find(c=>c.seat===seat)?.visible,'visible',`Winner at seat ${seat} keeps the cards up`);
+    for(const seat of muckSeats) assert.equal(cardState.find(c=>c.seat===seat)?.visible,'hidden',`Loser at seat ${seat} no longer shows the cards`);
+    checks.push({runs,shared,mucked:muckSeats,up:upSeats});
     // Measure the settled table after the temporary award text clears and the
     // pot returns; both change the height of the centered board group.
     await page.waitForSelector('.pot-label');

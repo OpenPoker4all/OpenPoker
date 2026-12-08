@@ -132,7 +132,8 @@ function dealerAmount(amount, table) {
     return `${(Number(amount) || 0).toLocaleString('en-US')} chips`;
   }
   const n = (Number(amount) || 0) / 100;
-  return `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  // Cash tables run on Play Money, which never carries a currency sign.
+  return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 const ACTION_TEXT = {

@@ -34,6 +34,6 @@
   .org-card-body>p:not(.org-description){margin:6px 0 0;font-size:11px;color:#c9b98f}
   .org-description{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;min-height:0;margin:6px 0 0;font-size:12px;line-height:1.45}
   .org-card .org-metrics{margin:10px 0;gap:6px}.org-card .org-metric{min-width:0;padding:7px 6px}.org-card .org-metric strong{font-size:16px}
-  .org-card .org-metric span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:8.5px;letter-spacing:.3px}
+  .org-page .org-card .org-metric span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:11px;line-height:1.3;letter-spacing:.2px}
   .org-primary{min-height:38px}
 }

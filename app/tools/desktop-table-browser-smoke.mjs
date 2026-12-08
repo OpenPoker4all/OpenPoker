@@ -124,9 +124,12 @@ try {
     }));
     await page.screenshot({path:path.join(artifacts,`omaha-${count}-${desktop?'desktop':'phone'}-${width}.png`)});
     const allCardsFit=await page.$$eval('.seat .cards .pcard',nodes=>nodes.every(n=>{const r=n.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth;}));
-    assert.ok(allCardsFit,'Opponent hands also stay inside the viewport');
+    const outOfViewport=await page.$$eval('.seat .cards .pcard',nodes=>nodes.filter(n=>{const r=n.getBoundingClientRect();return r.left<0||r.right>innerWidth;}).map(n=>{const r=n.getBoundingClientRect();const seat=n.closest('.seat');return {left:r.left,right:r.right,top:r.top,label:n.getAttribute('aria-label'),me:seat.classList.contains('me'),count:seat.querySelector('.cards')?.dataset.count};}));
+    assert.ok(allCardsFit,`Opponent hands also stay inside the viewport: ${JSON.stringify(outOfViewport)} viewport=${width}`);
     assert.equal(hand.length,count);
-    assert.ok(hand.slice(1).every((c,i)=>Math.abs((c.left-hand[i].left)/(hand[i].right-hand[i].left)-.35)<.02),
+    // The phone fan exposes 24px of each 50px card; desktop keeps its compact fan.
+    const exposedFraction = desktop ? .35 : .48;
+    assert.ok(hand.slice(1).every((c,i)=>Math.abs((c.left-hand[i].left)/(hand[i].right-hand[i].left)-exposedFraction)<.02),
       `Omaha cards overlap while keeping each index visible: ${JSON.stringify({count,desktop,width,height:800,hand})}`);
     assert.ok(hand.every(c=>c.left>=0&&c.right<=width&&c.top>=0&&c.bottom<=800&&c.rankVisible),`All ${count} Omaha indices visible at ${width}: ${JSON.stringify(hand)}`);
     if (!desktop && width === 390) {

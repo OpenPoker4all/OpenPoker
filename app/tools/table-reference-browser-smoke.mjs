@@ -331,11 +331,18 @@ async function capture(kind, width, height, clients, tableId) {
   const seatLayers=await page.$$eval('.table-stage .seat:not(.seat-take)',seats=>seats.flatMap(seat=>{
     const cards=seat.querySelector(':scope > .cards'),avatar=seat.querySelector(':scope > .avatar-wrap'),plate=seat.querySelector(':scope > .plate');
     if(!cards||!avatar||!plate)return [];
-    return [{hero:seat.classList.contains('me'),faceUp:!!cards.querySelector('.pcard:not(.back)'),cards:Number(getComputedStyle(cards).zIndex),avatar:Number(getComputedStyle(avatar).zIndex),plate:Number(getComputedStyle(plate).zIndex)}];
+    return [{hero:seat.classList.contains('me'),portrait:!!seat.closest('.table-stage.stage-portrait'),faceUp:!!cards.querySelector('.pcard:not(.back)'),cards:Number(getComputedStyle(cards).zIndex),avatar:Number(getComputedStyle(avatar).zIndex),plate:Number(getComputedStyle(plate).zIndex)}];
   }));
   assert.ok(seatLayers.length>0,'Dealt seats must be checked for card layering');
   assert.ok(seatLayers.some(s=>s.faceUp),'The hero hand must be among the checked seats');
-  assert.ok(seatLayers.every(s=>s.faceUp?s.cards>s.avatar&&s.cards>s.plate:s.cards<s.avatar&&s.cards<s.plate),`Face-down cards tuck behind avatars and plates; face-up cards stay in front: ${JSON.stringify(seatLayers)}`);
+  assert.ok(seatLayers.every(s=>{
+    if(!s.faceUp) return s.cards<s.avatar&&s.cards<s.plate;
+    // GG-style portrait hero: the name plate and flag stay in front while the live hand
+    // rests on it, so only the avatar must stay behind the cards there. Readability of the
+    // ranks/suits is still guarded by the elementFromPoint check below.
+    if(s.hero&&s.portrait) return s.cards>s.avatar;
+    return s.cards>s.avatar&&s.cards>s.plate;
+  }),`Face-down cards tuck behind avatars and plates; face-up cards stay in front: ${JSON.stringify(seatLayers)}`);
   // Every face-up hole card must be the top element at its own center, or the player cannot read it.
   const hiddenFaces=await page.$$eval('.table-stage .seat > .cards .pcard:not(.back)',faces=>faces.filter(card=>{
     const r=card.getBoundingClientRect(),top=document.elementFromPoint(r.left+r.width/2,r.top+Math.min(14,r.height/2));
@@ -344,9 +351,10 @@ async function capture(kind, width, height, clients, tableId) {
   assert.deepEqual(hiddenFaces,[],'Face-up hole cards must not be covered');
   await page.screenshot({ path: path.join(artifacts, `${kind}-${width}x${height}.png`) });
   if (desktop) {
-    await page.click('[aria-label="Emoticons"]');
+    // The GG phone hero mounts its own seat-level smiley with the same aria-label, so scope to the dock.
+    await page.click('.tchat-dock [aria-label="Emoticons"]');
     await page.waitForSelector('.reaction-picker', {visible:true});
-    await page.click('[aria-label="Emoticons"]');
+    await page.click('.tchat-dock [aria-label="Emoticons"]');
     await page.waitForSelector('.reaction-picker', {hidden:true});
   }
   if (kind === 'cash') {
@@ -388,6 +396,8 @@ async function verifyAutomaticReveal(clients, tableId, kind) {
   ]);
   await page.waitForSelector('.cardSqueeze', {hidden:true});
   assert.equal(await page.$('.squeeze-particles'), null);
+  // Open sits where Raise is: the bar ignores taps for a moment after the squeeze, so that tap cannot act.
+  if (phone) assert.ok(await page.$eval('.action-bar', n => n.classList.contains('squeeze-settle') && getComputedStyle(n).pointerEvents === 'none'), 'The tap on Open cannot reach the action bar');
   assert.equal(await page.$eval('.seat.me .cards', n => getComputedStyle(n).visibility), 'visible');
   await page.click('.reveal-toggle');
   assert.equal(await page.$eval('.reveal-toggle', n => n.getAttribute('aria-pressed')), 'false');
@@ -489,6 +499,7 @@ try {
   if (!phone) await page.setViewport({ width: viewports[0][0], height: viewports[0][1], deviceScaleFactor: 1, isMobile: !desktop, hasTouch: !desktop });
   await page.waitForSelector(`.table-stage.stage-${desktop ? 'wide' : 'portrait'}`);
   await allowInspectionTime(cash.id, 10);
+  await page.waitForSelector('.action-bar:not(.squeeze-settle)');
   await page.click('.action-bar .act-check:not(:disabled)');
   await page.waitForSelector('.action-bar .act-check:not(:disabled)', { hidden: true });
   await driveBrowserHeroToFlop(cashClients, cash.id);
