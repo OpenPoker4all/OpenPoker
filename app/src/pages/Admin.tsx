@@ -3,6 +3,7 @@ import { tournamentMoney } from '../lib/tournamentMoney';
 import React, { useEffect, useRef, useState } from 'react';
 import { api, money, User, AdminUserStatus } from '../lib/api';
 import { useApp } from '../lib/store';
+import { ADMIN_PRIVATE_URL, isPrivateAdminRefusal } from '../lib/adminAccess';
 import { sound } from '../lib/sound';
 import { APP_BUILD, APP_VERSION, buildLabel } from '../lib/version';
 import { PageShell } from '../components/PageShell';
@@ -92,6 +93,8 @@ export function Admin() {
   const [marketplaceDirty, setMarketplaceDirty] = useState(false);
   const [areaQuery, setAreaQuery] = useState('');
   const [loadError, setLoadError] = useState('');
+  // Admin answered that it opens only through the private operator connection.
+  const [privateOnly, setPrivateOnly] = useState(false);
   const [stats, setStats] = useState<any>(null);
   const [platform, setPlatform] = useState<any>(null);
   const [users, setUsers] = useState<User[]>([]);
@@ -193,6 +196,7 @@ export function Admin() {
       }
       setUsers(page.users); setUserTotal(page.total); setActiveAdmins(page.activeAdmins);
     } catch (e: any) {
+      if (isPrivateAdminRefusal(e)) { setPrivateOnly(true); return; }
       if (requestId === usersRequest.current) toast({ kind: 'error', title: 'Users', body: e.message });
     }
   };
@@ -208,7 +212,10 @@ export function Admin() {
       setBanners(b.banners); setMissions(m.missions); setSettings(st.settings);
       setTransactions(tx.transactions); setReports(rp.reports || []);
       setLoadError('');
-    } catch (e: any) { setLoadError(e.message); toast({ kind: 'error', title: 'Admin', body: e.message }); }
+    } catch (e: any) {
+      if (isPrivateAdminRefusal(e)) { setPrivateOnly(true); return; }
+      setLoadError(e.message); toast({ kind: 'error', title: 'Admin', body: e.message });
+    }
   };
 
   const loadAll = async () => { await Promise.all([loadCore(), loadUsers()]); };
@@ -361,6 +368,26 @@ export function Admin() {
     await loadAll();
     toast({ kind: 'success', title: 'User updated' });
   };
+
+  if (privateOnly) {
+    return (
+      <PageShell activeTop="poker">
+        <div className="page">
+          <h1 className="page-title">Admin OpenPlayers</h1>
+          <p className="page-sub">Admin opens only through your private operator connection.</p>
+          <div className="card admin-private-only" role="status" style={{ maxWidth: 620 }}>
+            <p style={{ color: '#ddd' }}>Your account is an administrator. For security, this public site never serves admin tools.</p>
+            <ol style={{ color: '#ddd', paddingLeft: 20, lineHeight: 1.6 }}>
+              <li>On your Mac, run <code>./deploy/open-admin-tunnel.sh &lt;server&gt;</code> and keep it running.</li>
+              <li>Open <a href={ADMIN_PRIVATE_URL} target="_blank" rel="noreferrer">{ADMIN_PRIVATE_URL}</a> in your browser.</li>
+              <li>Choose the <b>DanGG Operator Admin</b> certificate, then log in.</li>
+            </ol>
+            <button className="btn btn-ghost" style={{ marginTop: 12 }} onClick={() => navigate('/')}>Back to the lobby</button>
+          </div>
+        </div>
+      </PageShell>
+    );
+  }
 
   if (!isAdmin) {
     return (
