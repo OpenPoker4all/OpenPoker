@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import {DatabaseSync} from 'node:sqlite';
 import {execFileSync} from 'node:child_process';
 import puppeteer from 'puppeteer-core';
 import {startSandbox} from './contributor-sandbox.mjs';
+import {writeFixture} from '../server/test-helpers.js';
 
 const artifacts=path.resolve(process.env.ARTIFACTS_DIR||'artifacts/tournament-roster');
 fs.mkdirSync(artifacts,{recursive:true});
-const sandbox=await startSandbox();let browser,db;
+const sandbox=await startSandbox();let browser;
 const request=async(route,token,body)=>{
   const r=await fetch(sandbox.api+route,{method:'POST',headers:{'content-type':'application/json',...(token?{authorization:`Bearer ${token}`}:{})},body:JSON.stringify(body)});
   const data=await r.json();assert.ok(r.ok,JSON.stringify(data));return data;
@@ -19,13 +19,13 @@ try{
   await request('/api/admin/tournaments',admin.token,{id,name:'Roster browser fixture',buyin:0,fee:0,gtd:0,max_players:1000,status:'registering',start_at:new Date(Date.now()+3600000).toISOString()});
   // Disposable, free-entry registration fixture: this checks real read routes,
   // pagination and rendering, not paid admission or gameplay settlement.
-  db=new DatabaseSync(path.join(sandbox.directory,'data','ggpoker.db'));
-  db.exec('BEGIN');
-  for(let i=1;i<=601;i++){
-    const uid=db.prepare('INSERT INTO users(login,nick,password) VALUES(?,?,?) RETURNING id').get('rosterbrowser'+i,'Roster '+String(i).padStart(3,'0'),'disabled-fixture-password').id;
-    db.prepare('INSERT INTO tourney_regs(tournament_id,user_id) VALUES(?,?)').run(id,uid);
-  }
-  db.prepare('UPDATE tournaments SET entrants=601 WHERE id=?').run(id);db.exec('COMMIT');
+  writeFixture(path.join(sandbox.directory,'data'),db=>{
+    for(let i=1;i<=601;i++){
+      const uid=db.prepare('INSERT INTO users(login,nick,password) VALUES(?,?,?) RETURNING id').get('rosterbrowser'+i,'Roster '+String(i).padStart(3,'0'),'disabled-fixture-password').id;
+      db.prepare('INSERT INTO tourney_regs(tournament_id,user_id) VALUES(?,?)').run(id,uid);
+    }
+    db.prepare('UPDATE tournaments SET entrants=601 WHERE id=?').run(id);
+  });
   const mac='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
   browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH||(fs.existsSync(mac)?mac:execFileSync('which',['google-chrome'],{encoding:'utf8'}).trim()),headless:true,args:['--no-sandbox']});
   const errors=[];
@@ -54,4 +54,4 @@ try{
     await page.close();
   }
   assert.deepEqual(errors,[]);console.log(JSON.stringify({ok:true,widths:[320,390,1280],players:601,searchRank:601,allRanksUnique:true}));
-}finally{await browser?.close();db?.close();await sandbox.close();}
+}finally{await browser?.close();await sandbox.close();}

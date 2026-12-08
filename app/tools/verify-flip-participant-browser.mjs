@@ -2,12 +2,11 @@ import assert from 'node:assert/strict';
 import {resolveFlipBoards,discardOne} from '../server/flip.js';
 import {flipPosting} from '../server/flip-posts.js';
 import fs from 'node:fs';
-import {DatabaseSync} from 'node:sqlite';
 import puppeteer from 'puppeteer-core';
-import {startServer} from '../server/test-helpers.js';
+import {openFixtureDb,startServer} from '../server/test-helpers.js';
 
 const srv=await startServer({env:{GGPOKER_FLIP_LIVE_ENABLED:'1',GGPOKER_TOURNEY_SCHEDULER_MS:'600000'}});
-const db=new DatabaseSync(srv.dataDir+'/ggpoker.db');let browser;
+const db=openFixtureDb(srv.dataDir);let browser;
 const cards=s=>s.match(/../g).map(c=>({r:c[0],s:c[1],v:'23456789TJQKA'.indexOf(c[0])+2}));
 try{
  const admin=await srv.login('admin','admin123'),errors=[];

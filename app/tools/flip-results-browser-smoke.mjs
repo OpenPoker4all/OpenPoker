@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import {DatabaseSync} from 'node:sqlite';
 import {execFileSync} from 'node:child_process';
 import puppeteer from 'puppeteer-core';
 import {startSandbox} from './contributor-sandbox.mjs';
+import {writeFixture} from '../server/test-helpers.js';
 
 const artifacts=path.resolve(process.env.ARTIFACTS_DIR||'artifacts/flip-results');
 fs.mkdirSync(artifacts,{recursive:true});
-const sandbox=await startSandbox();let browser,db;
+const sandbox=await startSandbox();let browser;
 const request=async(route,token,body)=>{
   const r=await fetch(sandbox.api+route,{method:body===undefined?'GET':'POST',headers:{'content-type':'application/json',...(token?{authorization:`Bearer ${token}`}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});
   const value=await r.json();assert.ok(r.ok,JSON.stringify(value));return value;
@@ -19,16 +19,17 @@ try{
   const users=[];
   for(let i=0;i<3;i++)users.push(await request('/api/auth/register',null,{login:'resultbrowser'+i,nick:'Result Player '+(i+1),password:'disposable-results-password'}));
   // Synthetic browser-only history; real bot settlement is exercised by the live audits.
-  db=new DatabaseSync(path.join(sandbox.directory,'data','ggpoker.db'));
-  db.prepare("UPDATE tournaments SET status='completed',entrants=3 WHERE id=?").run(event.id);
   const players=users.map((u,i)=>({id:u.user.id,nick:u.user.nick,seat:i,stack:i===0?3000:0,totalBet:1000,win:i===0?3000:0,inHand:true}));
   const meta={button:0,tableSeats:8,goBustGroup:0,goAwards:[500,300,200],blinds:{sb:100,bb:200,ante:25}};
-  db.prepare("INSERT INTO hands(tournament_id,hand_no,table_id,table_name,game,players,board,pot,result,meta) VALUES(?,1,?,'Final Go','holdem',?,'',3000,'{}',?)").run(event.id,'tourney-'+event.id,JSON.stringify(players),JSON.stringify(meta));
-  for(let i=0;i<users.length;i++){
-    const amount=[500,300,200][i],id=users[i].user.id;
-    const row=db.prepare('UPDATE users SET balance=balance+?*100 WHERE id=? RETURNING balance / 100 AS play_chips').get(amount,id);
-    db.prepare('INSERT INTO transactions(user_id,kind,currency,amount,balance_after,memo,tournament_id) VALUES(?,?,?,?,?,?,?)').run(id,i===0?'tourney_win':'tourney_payout','PLAY',amount,row.play_chips,'Synthetic browser result fixture',event.id);
-  }
+  writeFixture(path.join(sandbox.directory,'data'),db=>{
+    db.prepare("UPDATE tournaments SET status='completed',entrants=3 WHERE id=?").run(event.id);
+    db.prepare("INSERT INTO hands(tournament_id,hand_no,table_id,table_name,game,players,board,pot,result,meta) VALUES(?,1,?,'Final Go','holdem',?,'',3000,'{}',?)").run(event.id,'tourney-'+event.id,JSON.stringify(players),JSON.stringify(meta));
+    for(let i=0;i<users.length;i++){
+      const amount=[500,300,200][i],id=users[i].user.id;
+      const row=db.prepare('UPDATE users SET balance=balance+?*100 WHERE id=? RETURNING balance / 100 AS play_chips').get(amount,id);
+      db.prepare('INSERT INTO transactions(user_id,kind,currency,amount,balance_after,memo,tournament_id) VALUES(?,?,?,?,?,?,?)').run(id,i===0?'tourney_win':'tourney_payout','PLAY',amount,row.play_chips,'Synthetic browser result fixture',event.id);
+    }
+  });
   const detail=await request('/api/tournaments/'+event.id);
   assert.equal(detail.bubble,null,'All-paid Go results have no unpaid bubble');
   assert.deepEqual(detail.players.map(p=>[p.id,p.rank,p.payout]),users.map((u,i)=>[u.user.id,i+1,[500,300,200][i]]));
@@ -86,4 +87,4 @@ try{
     await page.close();
   }
   assert.deepEqual(errors,[]);console.log(JSON.stringify({ok:true,widths:[390,320,1280],ranks:[1,2,3],actualCredits:[500,300,200],runningChipsAndPrizes:true,searchPreservesRank:true}));
-}finally{await browser?.close();db?.close();await sandbox.close();}
+}finally{await browser?.close();await sandbox.close();}

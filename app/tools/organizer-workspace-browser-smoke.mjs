@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { DatabaseSync } from 'node:sqlite';
 import path from 'node:path';
 import puppeteer from 'puppeteer-core';
 import { startSandbox } from './contributor-sandbox.mjs';
+import { writeFixture } from '../server/test-helpers.js';
 const artifacts=path.resolve(process.env.ARTIFACTS_DIR || 'artifacts/organizer-workspace');
 await mkdir(artifacts,{recursive:true});
 const sandbox=await startSandbox();let browser;
+const dataDir=path.join(sandbox.directory,'data');
 const checks=[];
 const request=async (route,token,body)=>{const r=await fetch(sandbox.api+route,{method:body===undefined?'GET':'POST',headers:{'content-type':'application/json',...(token?{authorization:`Bearer ${token}`}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});const data=await r.json();assert.ok(r.ok,JSON.stringify(data));return data;};
 try {
@@ -85,8 +86,7 @@ try {
  await select('how-it-works');await select('transfers');assert.equal(await page.$eval('input[aria-label="Cash Chips for buyback"]',n=>n.value),'1','Tab switching preserves transfer drafts');
  await page.reload();await page.waitForSelector('.ls',{hidden:true});await page.waitForSelector('.ow-tabs a[aria-current]');assert.equal(await page.$eval('.ow-tabs a[aria-current]',n=>n.textContent),'Transfers');
  // Activate only the disposable membership fixture to exercise the real club APIs.
- const db=new DatabaseSync(path.join(sandbox.directory,'data','ggpoker.db'));
- db.prepare("INSERT INTO organizer_billing_memberships(user_id,role,active,expires_at) VALUES(?,'organizer',1,?) ON CONFLICT(user_id,role) DO UPDATE SET active=1,expires_at=excluded.expires_at").run(owner.user.id,new Date(Date.now()+86400000).toISOString());db.close();
+ writeFixture(dataDir,db=>{db.prepare("INSERT INTO organizer_billing_memberships(user_id,role,active,expires_at) VALUES(?,'organizer',1,?) ON CONFLICT(user_id,role) DO UPDATE SET active=1,expires_at=excluded.expires_at").run(owner.user.id,new Date(Date.now()+86400000).toISOString());});
  await select('my-casino');await page.waitForSelector('.ow-profile-form input');
  const set=async (selector,value)=>page.$eval(selector,(el,value)=>{Object.getOwnPropertyDescriptor(el.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype,'value').set.call(el,value);el.dispatchEvent(new Event('input',{bubbles:true}));},value);
  await set('.ow-profile-form input','Emerald test club');await set('.ow-profile-form textarea','Friendly evening poker.');await set('.ow-profile-form input[type="number"]','0');
@@ -96,13 +96,13 @@ try {
  await page.click('.ow-section-top button');await page.waitForFunction(()=>document.querySelector('.ow-members')?.textContent.includes('Future member'));
  page.on('dialog',d=>d.accept());await page.click('.ow-members button');await page.waitForFunction(()=>document.querySelector('.ow-members')?.textContent.includes('approved'));
  assert.equal((await request(`/api/organizers/${owner.user.id}`,member.token)).membershipStatus,'approved');
- const fixture=new DatabaseSync(path.join(sandbox.directory,'data','ggpoker.db'));
- const product=fixture.prepare("SELECT id,name FROM marketplace_products WHERE status='available' LIMIT 1").get();
- assert.ok(product);
- fixture.prepare("INSERT INTO marketplace_entitlements(product_id,user_id,status,created_at,updated_at) VALUES(?,?,'active',datetime('now'),datetime('now'))").run(product.id,owner.user.id);
- fixture.prepare("INSERT INTO marketplace_publishers VALUES('demo-publisher',?,'Demo studio','company','demo','approved','','2026-01-01','2026-01-01')").run(member.user.id);
- for(const [status,cents] of [['paid',1200],['awaiting_payment',350],['refunded',500]])fixture.prepare("INSERT INTO marketplace_orders VALUES(?,?,?,'demo-publisher',?,'demo',?,'USD','one_time',2000,?,?,'2027-01-01','2026-01-01','2026-01-01')").run('order-'+status,owner.user.id,product.id,status,cents,cents/5,status);
- fixture.close();
+ writeFixture(dataDir,fixture=>{
+  const product=fixture.prepare("SELECT id,name FROM marketplace_products WHERE status='available' LIMIT 1").get();
+  assert.ok(product);
+  fixture.prepare("INSERT INTO marketplace_entitlements(product_id,user_id,status,created_at,updated_at) VALUES(?,?,'active',datetime('now'),datetime('now'))").run(product.id,owner.user.id);
+  fixture.prepare("INSERT INTO marketplace_publishers VALUES('demo-publisher',?,'Demo studio','company','demo','approved','','2026-01-01','2026-01-01')").run(member.user.id);
+  for(const [status,cents] of [['paid',1200],['awaiting_payment',350],['refunded',500]])fixture.prepare("INSERT INTO marketplace_orders VALUES(?,?,?,'demo-publisher',?,'demo',?,'USD','one_time',2000,?,?,'2027-01-01','2026-01-01','2026-01-01')").run('order-'+status,owner.user.id,product.id,status,cents,cents/5,status);
+ });
  await select('club-overview');await page.waitForFunction(()=>document.querySelector('[data-state=paid] .club-total')?.textContent==='$12.00');
  assert.equal(await page.$eval('[data-state=awaiting_payment] .club-total',el=>el.textContent),'$3.50');
  for(const width of [1280,390]){await page.setViewport({width,height:950});await page.waitForFunction(()=>document.querySelector('[data-state=paid] .club-total')?.textContent==='$12.00');await page.$eval('.club-payments',e=>e.scrollIntoView({block:'center',behavior:'instant'}));await page.screenshot({path:path.join(artifacts,`owner-populated-${width}.png`)});}

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import {DatabaseSync} from 'node:sqlite';
 import {execFileSync} from 'node:child_process';
 import puppeteer from 'puppeteer-core';
 import {startSandbox} from './contributor-sandbox.mjs';
+import {openFixtureDb} from '../server/test-helpers.js';
 import {createFlipSessionStore} from '../server/flip-session.js';
 const artifacts=path.resolve(process.env.ARTIFACTS_DIR||'artifacts/flip-entry');fs.mkdirSync(artifacts,{recursive:true});
 const sandbox=await startSandbox();let browser,db;
@@ -12,7 +12,8 @@ const request=async(route,token,body)=>{const response=await fetch(sandbox.api+r
 try{
  const auth=await request('/api/auth/register',null,{login:'flightbrowser',nick:'Flight browser',password:'disposable-browser-pass'});
  const admin=await request('/api/auth/login',null,{login:'admin',password:sandbox.password});
- db=new DatabaseSync(path.join(sandbox.directory,'data','ggpoker.db'));
+ // Kept open to read receipts between steps; it waits for the sandbox server's writers.
+ db=openFixtureDb(path.join(sandbox.directory,'data'));
  db.prepare('UPDATE users SET balance=4400*100 WHERE id=?').run(auth.user.id);
  const mac='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
  browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH||(fs.existsSync(mac)?mac:execFileSync('which',['google-chrome'],{encoding:'utf8'}).trim()),headless:true,args:['--no-sandbox']});
