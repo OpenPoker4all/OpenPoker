@@ -32,3 +32,9 @@
 @media (prefers-reduced-motion: reduce) {
   .table-screen .card-slot.fade-up { animation: none; }
 }
+
+/* All-in showdown: once the pot is paid, losing hands fold away and only the winners' cards stay up
+   (TablePage losersMucked, game/showdown.ts mucksAfterPayout). */
+.table-screen[class] .seat .cards.mucked { animation: muck-away .35s ease-out both; pointer-events: none; }
+@keyframes muck-away { to { opacity: 0; visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { .table-screen[class] .seat .cards.mucked { animation: none; visibility: hidden; } }
