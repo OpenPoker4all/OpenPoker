@@ -139,16 +139,27 @@ async function runType(tag, body, { reload } = {}) {
     const bought = { rebuy: 0, addon: 0, reentry: 0 };
     // In re-entry runs two players fold until a busted player has re-entered: the first bust then
     // happens before the field reaches the money, where GG closes late registration.
-    const holdBack = (i) => () => reload === 'reentry' && i < 2 && !bought.reentry;
+    // In rebuy + add-on runs the normal player folds until they hold both: otherwise, when play
+    // starts before the break, an all-in won before the first rebuy request leaves them above the
+    // starting stack (no rebuy), and an all-in won or lost before the break ends their event (no
+    // add-on). Folding keeps them at or below the starting stack and still in at the break.
+    const holdBack = (i) => () => (reload === 'reentry' && i < 2 && !bought.reentry) ||
+      (reload === 'addon' && i === 0 && !(bought.rebuy && bought.addon));
     for (const [i, p] of players.entries()) await autoplay(srv, id, p, sockets, { passive: holdBack(i), finishes });
     if (reload === 'addon') {
       const normal = players[0];
+      const refused = {};
+      const buy = async (kind) => {
+        const r = await srv.post(`/api/tournaments/${id}/${kind}`, { token: normal.token });
+        if (r.status === 200) bought[kind]++;
+        else refused[kind] = `${r.status} ${JSON.stringify(r.data)}`;
+      };
       for (let i = 0; i < ADDON_POLLS && !(bought.rebuy && bought.addon); i++) {
-        if (!bought.rebuy && (await srv.post(`/api/tournaments/${id}/rebuy`, { token: normal.token })).status === 200) bought.rebuy++;
-        if (!bought.addon && (await srv.post(`/api/tournaments/${id}/addon`, { token: normal.token })).status === 200) bought.addon++;
+        if (!bought.rebuy) await buy('rebuy');
+        if (!bought.addon) await buy('addon');
         await wait(500);
       }
-      assert.deepEqual(bought, { rebuy: 1, addon: 1, reentry: 0 }, 'the normal player bought one rebuy and the add-on');
+      assert.deepEqual(bought, { rebuy: 1, addon: 1, reentry: 0 }, `the normal player bought one rebuy and the add-on (last refusals ${JSON.stringify(refused)})`);
     }
     // A busted player re-enters once (re-entry type, and bounty types that allow it).
     const reenter = reload === 'reentry' ? async () => {
