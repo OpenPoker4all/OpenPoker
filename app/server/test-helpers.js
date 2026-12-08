@@ -33,6 +33,31 @@ function newDataDir() {
   return dir;
 }
 
+// How long a fixture connection waits for the server's writers. Matches the server's own wait.
+const FIXTURE_BUSY_TIMEOUT_MS = 5000;
+
+/**
+ * Write fixture rows straight into a running server's database, as one transaction.
+ * The server takes the write lock on its own timers (the organizer billing tick does every
+ * second), and SQLite fails a second connection at once with "database is locked" unless
+ * that connection sets a busy timeout. Returns whatever `write(db)` returns.
+ */
+export function writeFixture(dataDir, write) {
+  const db = new DatabaseSync(path.join(dataDir, 'ggpoker.db'));
+  try {
+    db.exec(`PRAGMA busy_timeout = ${FIXTURE_BUSY_TIMEOUT_MS}`);
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const result = write(db);
+      db.exec('COMMIT');
+      return result;
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+  } finally { db.close(); }
+}
+
 export function startServer({ dataDir = newDataDir(), env = {} } = {}) {
   const child = spawn(process.execPath, ['server/index.js'], {
     cwd: root,
@@ -77,11 +102,9 @@ function makeClient(child, port, dataDir, exited) {
     get: (route, opts) => call('GET', route, opts),
     /** Bring a tournament's scheduled start to now, so it may start (events never start early). */
     makeDue: (id) => {
-      const db = new DatabaseSync(path.join(dataDir, 'ggpoker.db'));
-      try {
-        db.exec('PRAGMA busy_timeout = 5000');
+      writeFixture(dataDir, (db) => {
         db.prepare('UPDATE tournaments SET start_at=? WHERE id=?').run(new Date(Date.now() - 1000).toISOString(), id);
-      } finally { db.close(); }
+      });
     },
     post: (route, opts) => call('POST', route, opts),
     put: (route, opts) => call('PUT', route, opts),
