@@ -489,6 +489,9 @@ OpenPlayers assets with `bash tools/setup_assets.sh`; this does not extract the 
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | Product order: phases, steps, acceptance gates and current status |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Components, request flow, data model, table protocol |
 | [`docs/MARKETPLACE.md`](docs/MARKETPLACE.md) | Public marketplace, catalog, access requests and private owner administration |
+| [`docs/BUSINESS.md`](docs/BUSINESS.md) | How the ecosystem makes money: memberships, 20% marketplace royalty, zero-custody creator payouts |
+| [`docs/CLA.md`](docs/CLA.md) | Contributor License Agreement: keep your copyright, preserve commercial relicensing |
+| [`docs/TRADEMARK.md`](docs/TRADEMARK.md) | OpenPoker and OpenPlayers name/logo policy for forks and services |
 | [`docs/CONTRIBUTOR_SANDBOX.md`](docs/CONTRIBUTOR_SANDBOX.md) | Free local browser/server development, Play Money trials and reviewed GitHub contribution releases |
 | [`docs/MARKETPLACE_IMPLEMENTATION.md`](docs/MARKETPLACE_IMPLEMENTATION.md) | Organizer plugins, publisher economics, payment ledger, implementation and rollout |
 | [`docs/GAMINGO.md`](docs/GAMINGO.md) | Gamingo organizer product, balance boundaries, readiness API and pending supplier integration |

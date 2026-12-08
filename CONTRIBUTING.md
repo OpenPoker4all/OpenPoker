@@ -19,6 +19,13 @@ OpenPoker maintainers approve public PRs. Independent operators choose when to
 update their installations. See the [development and approval workflow](docs/DEVELOPMENT-WORKFLOW.md)
 for OpenPlayers integration, public promotion, attribution and earning terms.
 
+## Contributor License Agreement
+
+Every pull request must sign the [CLA](docs/CLA.md) via the checkbox in the PR
+template. You keep your copyright; you grant the project holder relicensing
+rights so commercial licenses (AGPL exemptions) remain possible. The AGPL
+license of your contribution is unaffected.
+
 ## Setup and verification
 
 Use Node 26+ and pnpm 10.32.1. From the repository root:
