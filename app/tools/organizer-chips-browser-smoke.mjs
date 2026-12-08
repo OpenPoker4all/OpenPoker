@@ -4,9 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { DatabaseSync } from 'node:sqlite';
 import puppeteer from 'puppeteer-core';
-import { startServer } from '../server/test-helpers.js';
+import { startServer, writeFixture } from '../server/test-helpers.js';
 
 const artifacts = path.resolve('artifacts/marketplace-browser');
 const panel = 'section[aria-label="Organizer Cash Chips"]';
@@ -98,10 +97,12 @@ try {
   assert.equal(await ownerPage.$eval('.mp-rake-form select', (el) => el.value), '2');
   assert.equal(await ownerPage.$eval('.mp-rake-form input', (el) => el.value), '7');
   // Fixture-only legacy hours: real payment and checkout services are never contacted.
-  const fixtureDb = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'));
-  try {
-    for (let i = 1; i <= 50; i++) fixtureDb.prepare("INSERT INTO organizer_billing_ledger(user_id,kind,amount_cents,reference,resource_id,created_at) VALUES (?,'cash_hour',-500,?,'historical-fixture',datetime('now'))").run(owner.user.id, `browser-historical-hour-${i}`);
-  } finally { fixtureDb.close(); }
+  // The server's billing tick takes the write lock every second while this script writes;
+  // writeFixture waits for it, where a bare connection fails with "database is locked".
+  writeFixture(srv.dataDir, (db) => {
+    const insertHour = db.prepare("INSERT INTO organizer_billing_ledger(user_id,kind,amount_cents,reference,resource_id,created_at) VALUES (?,'cash_hour',-500,?,'historical-fixture',datetime('now'))");
+    for (let i = 1; i <= 50; i++) insertHour.run(owner.user.id, `browser-historical-hour-${i}`);
+  });
   await ownerPage.reload(); await ownerPage.waitForSelector('.ls-content:not([inert])'); await ownerPage.waitForSelector('[aria-label="Cash hourly rate"]');
   const formattedFour = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(4);
   assert.match(await ownerPage.$eval('[aria-label="Cash hourly rate"]', (el) => el.textContent), /Paid hours: 50/);
