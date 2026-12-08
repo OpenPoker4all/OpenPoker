@@ -44,8 +44,10 @@ subscription, request-a-quote services, and per-access club entry.
 
 ## Why open source is the strategy, not the threat
 
-- **AGPL** means any hosted fork must publish its improvements — the ecosystem's
-  best code flows back to the shared engine.
+- **AGPL** means any hosted fork must offer its modified source to its own
+  network users — nobody can take the engine proprietary. Forks are not
+  required to send changes upstream, so the shared engine stays the most visible,
+  curated version of everyone's improvements.
 - **The hosted platform** competes on what a clone can't copy: the approved
   catalog, creator balances, organizer history, payment rails and production
   operations.
