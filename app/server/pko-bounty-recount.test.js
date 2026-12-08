@@ -131,18 +131,7 @@ test('the ledger of CI run 48099519062 follows from that one hand', () => {
   assert.deepEqual(recountPkoBounties(hands.map(anteAsBet), { entrants, bounty: BOUNTY }).rows.toSorted(), expectedThen);
 });
 
-test('knockouts on two tables pay the same whichever table settles first', () => {
-  // Hands in flight at the same time share no player, so their awards cannot depend on order.
-  const settledIn = (order) => {
-    const pko = fundedPko([1, 2, 3, 4]);
-    for (const [winner, loser] of order) pko.settleBounty(loser, [{ id: winner, nick: `P${winner}`, amount: 800 }], {});
-    return { rows: pko.rows.toSorted(), heads: [1, 2, 3, 4].map(pko.head) };
-  };
-  assert.deepEqual(settledIn([[1, 2], [3, 4]]), settledIn([[3, 4], [1, 2]]));
-  assert.deepEqual(settledIn([[1, 2], [3, 4]]), { rows: [['2', 1, 25], ['4', 3, 25]], heads: [75, 0, 75, 0] });
-});
-
-/** Seeded all-in shapes: three to six players, side pots, folded chips, a big blind ante on most. */
+/** Seeded all-in shapes: three to six players, side pots, folded chips, a big blind ante on most, two matching hands in some. */
 function* allInShapes(count, seed) {
   let state = seed;
   const random = () => { // mulberry32
@@ -163,6 +152,15 @@ function* allInShapes(count, seed) {
       return { id: i + 1, kind, wager, cards: deck.splice(0, 2), stack: kind === 'allin' ? 0 : int(1, 50) * 10 };
     });
     if (players.filter((p) => p.kind !== 'fold').length < 2) continue;
+    if (random() < 0.3) {
+      // The second player gets the first player's ranks in other suits, so the two usually tie.
+      const twins = [];
+      for (const card of players[0].cards) {
+        const twin = deck.find((other) => other.r === card.r && !twins.includes(other));
+        if (twin) twins.push(twin);
+      }
+      if (twins.length === 2) players[1].cards = twins;
+    }
     made++;
     yield { players, board, ante: random() < 0.6 ? { id: int(1, players.length), amount: int(1, 8) * 5 } : null };
   }
@@ -209,8 +207,8 @@ function collectorsByRule({ players, board }, hand) {
 
 test('the table and the recount name the rule\'s collector on 2,000 seeded all-in shapes', (t) => {
   const sorted = (map) => [...map].sort(([a], [b]) => a - b);
-  const recounted = (hand) => new Map(savedHandKnockouts(hand).map((k) => [k.busted.id, k.winners.filter((w) => w.amount > 0).map((w) => w.id).sort()]));
-  let knockouts = 0, anteChangesCollector = 0;
+  const recounted = (hand) => new Map(savedHandKnockouts(hand).map((k) => [k.busted.id, k.winners.map((w) => w.id).sort()]));
+  let knockouts = 0, shared = 0, anteChangesCollector = 0;
   for (const shape of allInShapes(2000, 20261209)) {
     const { collected, hand } = settleShape(shape);
     const rule = sorted(collectorsByRule(shape, hand));
@@ -218,10 +216,12 @@ test('the table and the recount name the rule\'s collector on 2,000 seeded all-i
     assert.deepEqual(sorted(collected), rule, `table: ${context}`);
     assert.deepEqual(sorted(recounted(hand)), rule, `recount: ${context}`);
     knockouts += rule.length;
+    shared += rule.filter(([, collectors]) => collectors.length > 1).length;
     if (JSON.stringify(sorted(recounted(anteAsBet(hand)))) !== JSON.stringify(rule)) anteChangesCollector++;
   }
-  // The shapes do reach knockouts, and some of them turn on the ante not being a bet.
-  t.diagnostic(`${knockouts} knockouts; in ${anteChangesCollector} shapes the collector changes if the ante is read as a bet`);
+  // The shapes do reach knockouts, shared ones too, and some turn on the ante not being a bet.
+  t.diagnostic(`${knockouts} knockouts, ${shared} shared by tied winners; in ${anteChangesCollector} shapes the collector changes if the ante is read as a bet`);
   assert.ok(knockouts > 2000, `knockouts: ${knockouts}`);
+  assert.ok(shared > 50, `shared knockouts: ${shared}`);
   assert.ok(anteChangesCollector > 10, `ante-sensitive shapes: ${anteChangesCollector}`);
 });

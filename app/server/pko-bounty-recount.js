@@ -29,14 +29,17 @@ function byPotShare(total, winners) {
   return parts.map((part) => part.amount + (bumped.has(part.index) ? 1 : 0));
 }
 
-/** Who knocked out whom in one saved hand: each busted player with the winners of the last pot that player could win. */
+/**
+ * Who knocked out whom in one saved hand: each busted player with the winners of the last pot
+ * that player could win. For a freezeout: ending a hand with no chips is being out.
+ */
 export function savedHandKnockouts(hand) {
   const players = parse(hand.players);
   const winners = (parse(hand.result) || {}).winners || [];
   const pots = savedHandPots(hand);
   return players.filter((p) => p.inHand && p.stack === 0).map((busted) => {
     const last = pots.findLastIndex((pot) => pot.eligible.includes(busted.id));
-    return { busted, winners: winners.filter((w) => (w.potIndex ?? 0) === last && w.id !== busted.id) };
+    return { busted, winners: winners.filter((w) => (w.potIndex ?? 0) === last && w.id !== busted.id && w.amount > 0) };
   });
 }
 
@@ -45,9 +48,13 @@ export function savedHandKnockouts(hand) {
  * winner(s) of the last pot that player could win; half is paid at once (the odd chip too) and
  * half is added to the winner's own bounty. The last player standing keeps their bounty.
  *
- * Hands are taken in the order they were saved. A table settles its knockouts a fixed delay
- * after it saves the hand and before it deals again, and a player changes tables only between
- * hands, so a bounty is always carried before the next hand that can bust its new holder.
+ * Hands are taken in the order they were saved, which is the order the server awards them in
+ * as long as no award is held up: a table writes a hand's awards 5.8 s after saving it
+ * (handPacing.js) and before it deals again, and a hand its winner joins at another table is
+ * dealt, played and then waits the same 5.8 s. In a funded PKO only that timing keeps the order
+ * (tournament-room.js owesBountyTick holds a winner at the table for GG progressive events
+ * only). An award held up for longer than a hand would let a moved winner bust first, be paid
+ * out without the carried half, and show here as a mismatch.
  *
  * @param {{hand_no:number, table_id:string, players:string|object[], result:string|object, meta?:string|object}[]} hands in saved order
  * @param {{ entrants: number[], bounty: number }} field every entrant and the bounty each starts with
