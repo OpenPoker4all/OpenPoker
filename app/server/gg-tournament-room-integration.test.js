@@ -544,7 +544,7 @@ test('a funded PKO flight that still owes its bounty tick is not broken or drain
     'nobody leaves the flight before the bounty is awarded');
   room.sweep();
   assert.equal(room.ops.table(room.flights.find((f) => f.index === 2)?.id)?.occupiedSeats().length, 2,
-    'a winner who could bust at another table first would be paid for from a head that has not grown yet');
+    'the winner stays seated until the ledger has added the knockout to their head');
 });
 
 test('a funded PKO winner is still at the table when an award delayed by a rebuy offer is written', () => {
@@ -554,8 +554,8 @@ test('a funded PKO winner is still at the table when an award delayed by a rebuy
   t1.holdStart = true; t2.holdStart = true;
   for (let s = 0; s < 6; s += 1) t1.sit({ id: 100 + s, nick: `A${s}` }, s, 10_000);
   for (let s = 0; s < 3; s += 1) t2.sit({ id: 200 + s, nick: `B${s}` }, s, 10_000);
-  // A hand at the larger table is over: 101 lost everything to 105 and may still rebuy. 105 is
-  // the player the room takes from this table to balance the field.
+  // A hand at the larger table is over: 101 lost everything to 105 and may still rebuy. With five
+  // stacks against three the room balances one player away from this table (105, as it happens).
   t1.seatOf(105).player.stack = 20_000;
   t1.seatOf(101).player.stack = 0;
   t1.seatOf(101).player.totalBet = 10_000;

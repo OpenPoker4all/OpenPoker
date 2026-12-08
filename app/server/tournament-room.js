@@ -1339,6 +1339,7 @@ export class TournamentRoom {
   /**
    * Whether a knockout adds to the winner's own bounty: on the seat (progressive formats), or in
    * the funded ledger, which pays half of a PKO head and adds the other half to the winner's.
+   * A Mystery event in that ledger carries nothing: its heads are zero and it pays envelopes.
    */
   carriesBountiesForward() {
     const t = this.tournament;
@@ -1876,7 +1877,8 @@ export class TournamentRoom {
       for (const f of this.flights) this.ops.table(f.id)?.maybeStart?.();
     }
     // Showdown winners still receive carried bounties in the post-hand tick; moving them even one
-    // sweep earlier can separate the award from its seat. Only that flight is held (see
+    // sweep earlier can separate the award from its seat, or let them bust elsewhere before a
+    // ledger-carried bounty has reached their head. Only that flight is held (see
     // owesBountyTick): holding the whole room kept a large bounty field from ever balancing.
     if (this.tournament.mode === 'SHOOTOUT') {
       const advanced = this.advanceShootoutRound();
