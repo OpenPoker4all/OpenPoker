@@ -20,7 +20,7 @@ import { squeezePluginApi } from '../lib/squeeze-plugin-api';
 import { runSchedule } from '../game/runItPacing';
 import { boardAwards } from '../game/runItAwards';
 import { keepPreAction, resolvePreAction, type PreAction } from '../game/preAction';
-import { WIN_BANNER_MS, heroHoldsHand, heroWon, showdownComplete, showdownPlan } from '../game/showdown';
+import { MUCK_AFTER_PAYOUT_MS, WIN_BANNER_MS, heroHoldsHand, heroWon, mucksAfterPayout, showdownComplete, showdownPlan } from '../game/showdown';
 import { ALLIN_SPARKS } from '../game/allinFx';
 import { readJoinWaitForBlinds, saveJoinWaitForBlinds } from '../game/tableOptions';
 import { clearSeatedHere, markSeatedHere, wasSeatedHere } from '../lib/seatSession';
@@ -66,6 +66,7 @@ import { sitOutClock, straddlePrompt, type StraddleAsk } from '../game/straddleP
 import { runChoice, runsLabel, runsShort, type RunAsk } from '../game/runChoice';
 import { inward, seatLayout, phoneBlindSpot, type Spot } from '../game/tableStage';
 import { placeShownCards } from '../game/placeShownCards';
+import { placeDealerButton } from '../game/placeDealerButton';
 import { TableOptionsSheet } from '../components/table/TableOptionsSheet';
 import { useHoldTips } from '../lib/holdTips';
 import { SeatDock } from '../components/table/SeatDock';
@@ -148,6 +149,8 @@ const SPIN_WHEEL_MULTIPLIERS = [2, 3, 4, 5, 10, 50, 100, 20000];
 const DEFAULT_ACTION_TIME_MS = 15000;
 /** How long a progressive knockout plays on the winner's seat plaque (the CSS runs for 2s). */
 const PKO_SEAT_KNOCKOUT_MS = 2200;
+/** How long the action bar ignores taps after the squeeze closes (a tap on Open must not reach Raise). */
+const SQUEEZE_SETTLE_MS = 450;
 const HOTKEY_HINT_KEYS = ['ggpoker.hotkeyHints'];
 const HOTKEY_MAP_KEYS = [HOTKEYS_KEY];
 const STACK_MODE_KEYS = ['ggpoker.stackMode'];
@@ -293,6 +296,10 @@ export function TablePage({ tableId }: { tableId: string }) {
     return () => { cancelled = true; window.removeEventListener('focus', refresh); };
   }, [tableId, user?.id]);
   const [squeezing, setSqueezing] = useState(false);
+  // The squeeze's Open button sits where Raise is; for a moment after the panel closes the bar
+  // ignores taps, so the tap that opened the cards never lands on Raise.
+  const [squeezeSettling, setSqueezeSettling] = useState(false);
+  const wasSqueezingRef = useRef(false);
   const squeezeHostRef = useRef<HTMLDivElement | null>(null);
   const squeezeHandRef = useRef<number | null>(null);
   const firstStateRef = useRef(true);
@@ -353,6 +360,16 @@ export function TablePage({ tableId }: { tableId: string }) {
     const id = window.setTimeout(() => setRunReleasedHand(hand), duration);
     return () => window.clearTimeout(id);
   }, [runPlan, state?.street, state?.handNo, state?.allInEquity?.handNo]);
+  // All-in hands stay face up through the runout and the payout; once the money has reached the winner the
+  // losing hands are mucked (mucksAfterPayout), and only the winners' cards stay on the table.
+  const [muckedHand, setMuckedHand] = useState<number | null>(null);
+  useEffect(() => {
+    if (state?.street !== 'ended' || runReleasedHand == null || runReleasedHand !== state.handNo) return;
+    const hand = runReleasedHand;
+    const id = window.setTimeout(() => setMuckedHand(hand), MUCK_AFTER_PAYOUT_MS);
+    return () => window.clearTimeout(id);
+  }, [runReleasedHand, state?.handNo, state?.street]);
+  const losersMucked = state?.street === 'ended' && muckedHand === state.handNo;
   useEffect(() => {
     const hand = state?.handNo;
     setShownRunAwards({ hand: hand ?? -1, count: 0 });
@@ -1158,20 +1175,27 @@ export function TablePage({ tableId }: { tableId: string }) {
   const narrowScreen = useNarrowScreen();
   const stage = useTableStage(tableRef, user ? observing : null, roomBg === 'featured' ? EMERALD_RAIL_RATIO : undefined);
   const layout = seatLayout(state?.seats || 6, stage.mode);
+  /** Px the dealer disc steps up or down so it never covers a board card (measured, see placeDealerButton.ts). */
+  const [dealerShift, setDealerShift] = useState(0);
   layoutRef.current = layout;
   stageModeRef.current = stage.mode;
-  // Shown cards rest on the felt in front of their player and cover nothing: measure the table after layout,
+  // Shown cards rest on the felt in front of their player and cover nothing, and the dealer disc stays off the
+  // board: measure the table after layout,
   // whatever the seat count or screen, and again when the board or pot (also measured) change.
   useLayoutEffect(() => {
     const el = stageRef.current;
     if (!el) return;
-    const place = () => placeShownCards(el);
+    // The dealer disc steps off the board first: shown cards then avoid it where it ends up.
+    const place = () => { setDealerShift(placeDealerButton(el)); placeShownCards(el); };
     place();
     // Seats ease their scale over 200 ms when the screen changes shape: place again once they settle.
     const settled = (e: TransitionEvent) => { if (e.propertyName === 'transform' && (e.target as Element).closest('.seat')) place(); };
     el.addEventListener('transitionend', settled);
-    return () => el.removeEventListener('transitionend', settled);
-  }, [shownFx, state?.handNo, state?.players, state?.board, state?.boards, state?.pot, stage]);
+    // Board cards deal in with an animation: the dealer disc is checked again where they come to rest.
+    const dealt = (e: AnimationEvent) => { if ((e.target as Element).closest('.table-center')) place(); };
+    el.addEventListener('animationend', dealt);
+    return () => { el.removeEventListener('transitionend', settled); el.removeEventListener('animationend', dealt); };
+  }, [shownFx, state?.handNo, state?.players, state?.board, state?.boards, state?.pot, state?.button, stage]);
   /** Px from a seat toward the felt centre for its bet, dealer disc and blind marker. On a phone
    *  your bet and dealer disc go further out, past the cards held over your portrait in the corner,
    *  and your blind marker steps right of the cards. */
@@ -1270,6 +1294,18 @@ export function TablePage({ tableId }: { tableId: string }) {
   useEffect(() => {
     if (!me?.inHand || me.folded || me.sittingOut || state?.street === 'ended') setSqueezing(false);
   }, [me?.inHand, me?.folded, me?.sittingOut, state?.street, state?.handNo]);
+
+  useEffect(() => {
+    const was = wasSqueezingRef.current;
+    wasSqueezingRef.current = squeezing;
+    if (!squeezing && was) setSqueezeSettling(true);
+  }, [squeezing]);
+  // The timer has its own effect so a re-run (React StrictMode) arms it again instead of leaving the bar locked.
+  useEffect(() => {
+    if (!squeezeSettling) return;
+    const t = window.setTimeout(() => setSqueezeSettling(false), SQUEEZE_SETTLE_MS);
+    return () => window.clearTimeout(t);
+  }, [squeezeSettling]);
 
   useEffect(() => {
     if (!squeezing) return;
@@ -1787,7 +1823,7 @@ export function TablePage({ tableId }: { tableId: string }) {
             {isActor && !p.folded ? <div className="timer" style={{ '--turn': timerPct } as React.CSSProperties} /> : null}
             <div
               data-count={p.cards?.length || 0}
-              className={'cards' + (p.isMe && squeezing ? ' squeeze-target-hidden' : '') + (!p.isMe && showdownReveals[p.seat] != null && p.reveal ? ' showdown-reveal' : '')}
+              className={'cards' + (p.isMe && squeezing ? ' squeeze-target-hidden' : '') + (!p.isMe && showdownReveals[p.seat] != null && p.reveal ? ' showdown-reveal' : '') + (losersMucked && mucksAfterPayout(p) ? ' mucked' : '')}
               style={{ '--reveal-delay': `${showdownReveals[p.seat] || 0}ms` } as React.CSSProperties}
             >
               {(p.cards || []).map((c, i) => {
@@ -1869,7 +1905,7 @@ export function TablePage({ tableId }: { tableId: string }) {
 
       {state && state.button >= 0 && (() => {
         const [dx, dy] = inward(seatPos(state.button), stage, me?.seat === state.button ? reach.heroDealer : reach.dealer, markerSide(state.button, reach.dealerSide, reach.heroDealerSide));
-        return <div className="dealer-btn" style={{ left: `${dx}%`, top: `${dy}%` }} data-tip="Dealer button" />;
+        return <div className="dealer-btn" style={{ left: `${dx}%`, top: `${dy}%`, '--dealer-dy': `${dealerShift}px` } as React.CSSProperties} data-tip="Dealer button" />;
       })()}
 
       {state && state.street !== 'idle' && ([['SB', state.sbSeat], ['BB', state.bbSeat]] as const).map(([label, seat]) => {
@@ -1927,7 +1963,7 @@ export function TablePage({ tableId }: { tableId: string }) {
           </div>
         </div>
       ) : (
-      <div className={'action-bar' + (squeezing ? ' squeeze-lock' : '') + (sittingOut ? ' sitting-out' : '')} ref={actionBarRef}>
+      <div className={'action-bar' + (squeezing ? ' squeeze-lock' : squeezeSettling ? ' squeeze-settle' : '') + (sittingOut ? ' sitting-out' : '')} ref={actionBarRef}>
         {straddleModel && (
           <div className="straddle-ask" role="dialog" aria-label="Straddle">
             <div className="straddle-ask-head">

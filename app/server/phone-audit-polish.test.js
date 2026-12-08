@@ -125,3 +125,50 @@ test('phone run-it on short screens: the hero hand shrinks so stacked boards sta
   assert.match(short, /:has\(\.multi-boards\) \.seat\.me\[class\] \.cards \.pcard\.mini \{ width: 58px; height: 81px; \}/);
   assert.match(short, /\[data-count="6"\]\) \.pcard\.mini \{ height: 64px; \}/);
 });
+
+test('squeeze: for a moment after it closes the action bar ignores taps, so Open never lands on Raise', () => {
+  const page = read('../src/pages/TablePage.tsx');
+  assert.match(page, /const SQUEEZE_SETTLE_MS = 450;/);
+  assert.match(page, /\(squeezing \? ' squeeze-lock' : squeezeSettling \? ' squeeze-settle' : ''\)/);
+  assert.match(page, /if \(!squeezing && was\) setSqueezeSettling\(true\);/, 'only a squeeze that just closed arms the guard');
+  assert.match(page, /if \(!squeezeSettling\) return;\n    const t = window\.setTimeout\(\(\) => setSqueezeSettling\(false\), SQUEEZE_SETTLE_MS\);/, 'the guard always times out');
+  assert.match(read('../src/styles.css'), /\.action-bar\.squeeze-settle, \.action-bar\.squeeze-settle \* \{ pointer-events: none !important; \}/);
+});
+
+test('dealer disc steps above or below the board, whichever is shorter, and never moves when clear', async () => {
+  const { dealerBoardShift } = await import('../src/game/placeDealerButton.ts');
+  const cards = [{ left: 50, right: 90, top: 222, bottom: 278 }, { left: 92, right: 132, top: 221, bottom: 278 }];
+  assert.equal(dealerBoardShift({ left: 100, right: 126, top: 300, bottom: 325 }, cards), 0);
+  assert.equal(dealerBoardShift({ left: 64, right: 90, top: 240, bottom: 265 }, cards), 42, 'down: 278 + 4 - 240');
+  assert.equal(dealerBoardShift({ left: 64, right: 90, top: 210, bottom: 235 }, cards), -18, 'up: 221 - 4 - 235');
+  const page = read('../src/pages/TablePage.tsx');
+  assert.match(page, /'--dealer-dy': `\$\{dealerShift\}px`/);
+  assert.match(page, /const place = \(\) => \{ setDealerShift\(placeDealerButton\(el\)\); placeShownCards\(el\); \};/, 'shown cards are laid out after the disc moved');
+  assert.match(read('../src/styles.css'), /\.dealer-btn \{ translate: 0 var\(--dealer-dy, 0px\); \}/);
+});
+
+test('phone: your win plaque stands right of your hand, and the open chat log ends below the board', () => {
+  const css = read('../src/table-phone-layout.css');
+  assert.match(css, /\.stage-portrait \.seat\.me \.win-amount \{\n  left: calc\(100% \+ 14px\); right: auto; top: 34%; margin: 0;/);
+  assert.match(css, /\.tchat-log\.chat-log \{ min-height: 56px; max-height: clamp\(56px, calc\(51dvh - 212px\), 210px\); \}/);
+});
+
+test('all-in showdown: once the pot is paid only winning hands stay face up', async () => {
+  const { mucksAfterPayout, MUCK_AFTER_PAYOUT_MS } = await import('../src/game/showdown.ts');
+  assert.equal(mucksAfterPayout({ reveal: true, winAmount: 0 }), true, 'a losing all-in hand is mucked');
+  assert.equal(mucksAfterPayout({ reveal: true, winAmount: 150 }), false, 'a winner, or each player of a split pot, keeps the cards up');
+  assert.equal(mucksAfterPayout({ isMe: true, reveal: true, winAmount: 0 }), false, 'your own cards stay with you');
+  assert.equal(mucksAfterPayout({ folded: true, reveal: true }), false, 'cards shown by choice after folding are not the all-in reveal');
+  assert.equal(mucksAfterPayout({ reveal: false }), false, 'a hand never shown has nothing to muck');
+  assert.ok(MUCK_AFTER_PAYOUT_MS > 0);
+  const page = read('../src/pages/TablePage.tsx');
+  assert.match(page, /\(losersMucked && mucksAfterPayout\(p\) \? ' mucked' : ''\)/);
+  assert.match(page, /window\.setTimeout\(\(\) => setMuckedHand\(hand\), MUCK_AFTER_PAYOUT_MS\)/, 'mucking waits for the payout release');
+  assert.match(read('../src/table-show-card.css'), /\.seat \.cards\.mucked \{ animation: muck-away/);
+});
+
+test('phone squeeze: Open is a gold button, not bare text on the felt', () => {
+  const css = read('../src/table-phone-layout.css');
+  assert.match(css, /\.cardSqueeze\[data-cards\] \.squeezeOpen \{\n  background: linear-gradient\(#f6d77a, #d7a531\) !important; color: #1d1608 !important;/);
+  assert.match(css, /width: 104px;\n  height: 48px;/);
+});

@@ -396,6 +396,8 @@ async function verifyAutomaticReveal(clients, tableId, kind) {
   ]);
   await page.waitForSelector('.cardSqueeze', {hidden:true});
   assert.equal(await page.$('.squeeze-particles'), null);
+  // Open sits where Raise is: the bar ignores taps for a moment after the squeeze, so that tap cannot act.
+  if (phone) assert.ok(await page.$eval('.action-bar', n => n.classList.contains('squeeze-settle') && getComputedStyle(n).pointerEvents === 'none'), 'The tap on Open cannot reach the action bar');
   assert.equal(await page.$eval('.seat.me .cards', n => getComputedStyle(n).visibility), 'visible');
   await page.click('.reveal-toggle');
   assert.equal(await page.$eval('.reveal-toggle', n => n.getAttribute('aria-pressed')), 'false');
@@ -497,6 +499,7 @@ try {
   if (!phone) await page.setViewport({ width: viewports[0][0], height: viewports[0][1], deviceScaleFactor: 1, isMobile: !desktop, hasTouch: !desktop });
   await page.waitForSelector(`.table-stage.stage-${desktop ? 'wide' : 'portrait'}`);
   await allowInspectionTime(cash.id, 10);
+  await page.waitForSelector('.action-bar:not(.squeeze-settle)');
   await page.click('.action-bar .act-check:not(:disabled)');
   await page.waitForSelector('.action-bar .act-check:not(:disabled)', { hidden: true });
   await driveBrowserHeroToFlop(cashClients, cash.id);

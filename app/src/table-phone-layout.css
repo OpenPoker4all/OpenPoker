@@ -107,6 +107,9 @@
   }
   /* The open chat sits right of your seat so it never covers your cards. */
   .table-screen:has(.stage-portrait .seat.me) .tchat-dock .tchat-panel { left: 146px; right: 8px; width: auto; }
+  /* The chat opens upwards from above the bar; a full log would reach the board on a short phone, so the
+     log scrolls inside a height that ends below the board (it sits near mid-screen: ~49% on a 568px screen). */
+  .table-screen:has(.stage-portrait .seat.me) .tchat-dock .tchat-log.chat-log { min-height: 56px; max-height: clamp(56px, calc(51dvh - 212px), 210px); }
 
   /* Compact two-line pot and on-felt tournament status follow the recorded phone view. */
   .table-screen .table-stage.stage-portrait .pot-label {
@@ -424,10 +427,19 @@
   top: auto;
   bottom: max(12px, env(safe-area-inset-bottom, 0px));
   right: 16px;
-  width: 80px;
-  height: 44px;
-  font-size: 16px;
+  width: 104px;
+  height: 48px;
+  font-size: 18px;
 }
+/* Open must read as a button: the see-through rule for table controls above would leave only white text on
+   the felt, and players tap the cards instead. Gold pill with dark text, pressed state darker. */
+.table-screen .cardSqueeze[data-cards] .squeezeOpen {
+  background: linear-gradient(#f6d77a, #d7a531) !important; color: #1d1608 !important;
+  border: 1px solid #fff0b8 !important; border-radius: 999px !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .55), inset 0 1px 0 #fff6d0 !important;
+  text-shadow: none !important; font-weight: 800; letter-spacing: .02em;
+}
+.table-screen .cardSqueeze[data-cards] .squeezeOpen:active { background: linear-gradient(#d7a531, #b4851f) !important; }
 
 /* Selected sizing stays distinct for presets, slider, wheel and typed amounts. */
 .table-screen[class] .action-bar .main-actions .act-btn.amount-adjusted,
@@ -626,3 +638,9 @@
   .table-screen .table-stage.stage-portrait .seat:has(> .action-badge.away) > .action-badge:not(.away) { display: none; }
 }
 
+
+/* Your own win plaque: centred on the seat it sat on your hole cards (they cover the portrait), so it
+   stands just right of the hand, at the same height, where the felt is clear once the hand is over. */
+.table-screen[class] .table-stage.stage-portrait .seat.me .win-amount {
+  left: calc(100% + 14px); right: auto; top: 34%; margin: 0;
+}

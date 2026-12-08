@@ -24,7 +24,7 @@ test('a timeout explains how to come back', () => {
 });
 
 test('while sitting out the action bar is marked, so phones swap the dead buttons for I\'m back', () => {
-  assert.match(read('src/pages/TablePage.tsx'), /'action-bar' \+ \(squeezing \? ' squeeze-lock' : ''\) \+ \(sittingOut \? ' sitting-out' : ''\)/);
+  assert.match(read('src/pages/TablePage.tsx'), /'action-bar' \+ \(squeezing \? ' squeeze-lock' : squeezeSettling \? ' squeeze-settle' : ''\) \+ \(sittingOut \? ' sitting-out' : ''\)/);
   const phone = read('src/table-phone.css');
   assert.match(rule(phone, '  .table-screen .action-bar.sitting-out .main-actions'), /display: none;/);
   assert.match(rule(phone, '  .table-screen .action-bar.sitting-out .sitout-row .btn-back'), /height: 54px;/);
