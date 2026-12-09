@@ -2102,7 +2102,7 @@ export class PokerTable {
   openRebuyWindow(now = Date.now()) {
     if ((this.tournament && !this.tournament.rebuy_max) || this.spin) return false;
     // Chips already pending for the next deal count as the reload.
-    const busted = this.humans().filter((p) => p.stack <= 0 && !p.rebuyPrompted && !(p.pendingTopUp > 0) && !(p.pendingChips > 0) && (!this.tournament || this.hooks.mayRebuy?.(this,p)));
+    const busted = this.humans().filter((p) => p.stack <= 0 && !p.rebuyPrompted && !p.rebuyDeclined && !(p.pendingTopUp > 0) && !(p.pendingChips > 0) && (!this.tournament || this.hooks.mayRebuy?.(this,p)));
     if (!busted.length) return false;
     const until = now + REBUY_WINDOW_MS;
     this.rebuyHoldUntil = until;
@@ -2126,7 +2126,7 @@ export class PokerTable {
   /** A reload clears the prompt; when every busted player reloaded, deal sooner. */
   clearRebuyHold(playerId) {
     const seat = this.seatOf(playerId);
-    if (seat?.player) { seat.player.rebuyPrompted = false; seat.player.rebuyOfferUntil = 0; }
+    if (seat?.player) { seat.player.rebuyPrompted = false; seat.player.rebuyOfferUntil = 0; seat.player.rebuyDeclined = false; }
     this.rebuyHoldUntil = 0;
     const stillWaiting = this.humans().some((p) => p.stack <= 0 && p.rebuyPrompted);
     if (stillWaiting) return;
@@ -2134,6 +2134,19 @@ export class PokerTable {
       // Sooner, but never before the last hand has cleared off the table.
       this.nextHandAt = Math.min(this.nextHandAt, Math.max(Date.now() + 1500, this.handClearAt || 0));
     }
+  }
+
+  /**
+   * A busted player who has left will not reload: the post-hand tick opens no rebuy offer for
+   * them, and an offer they already had no longer counts as awaited, so the table is not held
+   * for an answer nobody can give. A later reload (clearRebuyHold) takes the mark off again.
+   */
+  declineRebuy(playerId) {
+    const player = this.seatOf(playerId)?.player;
+    if (!player) return;
+    player.rebuyDeclined = true;
+    player.rebuyPrompted = false;
+    player.rebuyOfferUntil = 0;
   }
 
   /** Recompute this flight's blinds when the shared tournament level moved. */
@@ -2422,9 +2435,28 @@ export class PokerTable {
       && !this.tournament?.mysteryBattle && Number(this.bounty) > 0;
   }
 
+  /** Whether a knockout at this table pays a bounty at all: fixed, progressive, ledger or Mystery. */
+  paysBounties() {
+    const fundedMystery = !!(this.mystery && this.tournament?.mysteryFunded);
+    return (this.bounty > 0 || fundedMystery) && (this.mystery || this.tournament?.mode === 'BOUNTY');
+  }
+
+  /**
+   * A busted player whose knockout the post-hand tick has still to pay. That tick finds the
+   * knockout by its seat, so a seat cleared before it takes the knockout along: the winner is
+   * never paid and the bounty waits for the champion.
+   */
+  owesKnockout(playerId) {
+    const p = this.seatOf(playerId)?.player;
+    if (!p || !this.elimination || this.handInProgress() || !(this.nextHandAt > 0)) return false;
+    // Chips on the way in mean the player is not out.
+    if (p.stack > 0 || p.pendingChips > 0 || p.reserveStacks > 0) return false;
+    return this.paysBounties();
+  }
+
   payBounty(busted, seat) {
     const hasFundedMystery = !!(this.mystery && this.tournament?.mysteryFunded);
-    if (!((this.bounty > 0 || hasFundedMystery) && (this.mystery || this.tournament?.mode === 'BOUNTY'))) return;
+    if (!this.paysBounties()) return;
     // G9: Funded Mystery Bounty only awards envelopes once ITM / Final Phase is reached.
     if (hasFundedMystery && !this.tournament?.mysteryItmUnlocked) return;
     // Settled already: a tick that is run again must not look for the knockout's winners anew.

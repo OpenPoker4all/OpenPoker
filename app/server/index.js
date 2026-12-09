@@ -1719,6 +1719,14 @@ function cashOutSeat(table, userId, reason, opts = {}) {
     seat.player.sittingOut = true;
     return;
   }
+  // A knocked-out player is still seated until the post-hand tick, which pays their bounty from
+  // that seat, ranks the bust and clears it. Leaving in between must not take the knockout
+  // along, so the seat waits for the tick. A closing table cannot wait.
+  if (table.tournament && !opts.tableClosing && table.owesKnockout(userId)) {
+    // Leaving gives up the reload, as it always did: the tick must not wait on a rebuy offer.
+    table.declineRebuy(userId);
+    return;
+  }
   const sessionId = seat.player.sessionId;
   const spinProduct = table.spin && !usesOrganizerChips(table) ? publicSpinProduct(table.cfg) : null;
   const spinEntryRaw = spinProduct ? spinEntryAmount(userId, sessionId) : null;
