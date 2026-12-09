@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import '../../loading-screen.css';
-import { TAP_GUARD_MS, introSeen, markIntroSeen, swallowTapWithin } from './introSession';
+import { TAP_GUARD_MS, introSeen, markIntroSeen, swallowTapWithin, type GuardRect } from './introSession';
 
 /** How long Dan's OpenPoker card stays up by default; Branding in the admin can change it. */
 export const INTRO_READ_MS = 5000;
@@ -46,6 +46,13 @@ export function LoadingScreen({ ready, bypass = false, card = CARD_IMAGE, cardWi
   const [cardSeen] = useState(() => introSeen(sessionStore()));
   /** Whether the player tapped the card away; an automatic exit guards against a late tap. */
   const tapped = useRef(false);
+  /** Where "Tap to continue" sat when the card left on its own. */
+  const skipRect = useRef<GuardRect | null>(null);
+  const keepSkipRect = (el: HTMLParagraphElement | null) => {
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    skipRect.current = { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+  };
 
   useEffect(() => {
     if (bypass) { setDone(true); return; }
@@ -78,8 +85,9 @@ export function LoadingScreen({ ready, bypass = false, card = CARD_IMAGE, cardWi
 
   // The card left on its own: a tap aimed at "Tap to continue" must not land on the app underneath.
   useEffect(() => {
-    if (!done || bypass || cardSeen || tapped.current) return;
-    const release = swallowTapWithin(document);
+    const rect = skipRect.current;
+    if (!done || bypass || cardSeen || tapped.current || !rect) return;
+    const release = swallowTapWithin(document, rect);
     const timer = window.setTimeout(release, TAP_GUARD_MS);
     return () => { window.clearTimeout(timer); release(); };
   }, [done, bypass, cardSeen]);
@@ -98,7 +106,7 @@ export function LoadingScreen({ ready, bypass = false, card = CARD_IMAGE, cardWi
         ? <p className="ls-fallback">OpenPoker<br />Built by DansiDanutz</p>
         : <img className={`ls-card${shown.card.fill ? '' : ' ls-card--whole'}`} src={shown.card.src} alt="Hi, I'm Dan. Let me introduce you to OpenPoker, the project behind OpenPlayers. Built by DansiDanutz." onError={() => setCardFailed(true)} />)}
       {read && !ready && <div className="ls-progress"><progress aria-label="Connecting to OpenPlayers" /><span>Connecting to OpenPlayers…</span></div>}
-      {phase === 'card' && ready && <p className="ls-skip">Tap to continue</p>}
+      {phase === 'card' && ready && <p className="ls-skip" ref={keepSkipRect}>Tap to continue</p>}
     </div>}
   </>;
 }

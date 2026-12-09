@@ -59,7 +59,7 @@ try {
   const page=await browser.newPage();
   await page.emulateMediaFeatures([{name:"prefers-reduced-motion",value:"reduce"}]);
   await page.setViewport({width:1440,height:960});
-  await page.evaluateOnNewDocument(token=>{localStorage.setItem('ggpoker.token',token);localStorage.setItem('ggpoker.welcomeSeen','1');sessionStorage.setItem('ggpoker.entered','1');sessionStorage.setItem('openplayers.intro-seen','1');},guest.token);
+  await page.evaluateOnNewDocument(token=>{localStorage.setItem('ggpoker.token',token);localStorage.setItem('ggpoker.welcomeSeen','1');sessionStorage.setItem('ggpoker.entered','1');},guest.token);
   const click=async(selector,label)=>{
     console.log("Selecting",label);
     const node=await page.waitForFunction((s,l)=>[...document.querySelectorAll(s)].find(e=>e.textContent.includes(l)&&!e.disabled&&e.getClientRects().length),{},selector,label);
@@ -86,7 +86,7 @@ try {
   await buy('H');
   const readonly=await browser.createBrowserContext();
   const spectator=await readonly.newPage();
-  await spectator.evaluateOnNewDocument(()=>{sessionStorage.setItem('ggpoker.entered','1');sessionStorage.setItem('openplayers.intro-seen','1');localStorage.setItem('ggpoker.guest','1');localStorage.setItem('ggpoker.welcomeSeen','1');});
+  await spectator.evaluateOnNewDocument(()=>{sessionStorage.setItem('ggpoker.entered','1');localStorage.setItem('ggpoker.guest','1');localStorage.setItem('ggpoker.welcomeSeen','1');});
   let unauthorizedWatch=false;spectator.on('request',req=>{if(req.url().endsWith('/watch'))unauthorizedWatch=true;});
   await spectator.goto(srv.base+'/#/tournaments?id='+id);
   await spectator.waitForSelector('.tl-actions .ghost',{visible:true});
