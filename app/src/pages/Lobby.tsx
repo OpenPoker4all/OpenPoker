@@ -102,6 +102,8 @@ function playRouteTab(route: string): string | null {
 export function Lobby() {
   const { user, meta, route, navigate, toast, refreshUser, setOpeningTable } = useApp();
   const isPhone = useIsPhone();
+  // Buy-ins and cash-outs change the balance on the server; show the current one in the header.
+  useEffect(() => { void refreshUser(); }, [refreshUser]);
   const [data, setData] = useState<any>(null);
   const [gameTab, setGameTab] = useState(playRouteTab(route) ?? 'holdem');
   const [selected, setSelected] = useState<string | null>(null);

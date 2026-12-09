@@ -25,7 +25,7 @@ import { ALLIN_SPARKS } from '../game/allinFx';
 import { readJoinWaitForBlinds, saveJoinWaitForBlinds } from '../game/tableOptions';
 import { clearSeatedHere, markSeatedHere, wasSeatedHere } from '../lib/seatSession';
 import { rememberRecentTable } from '../lib/forYou';
-import { turnUrgencyClass, timeBankOffered, chessClockLeftMs, clockLabel } from '../game/turnClock';
+import { turnUrgencyClass, timeBankOffered, chessClockLeftMs, clockLabel, squeezeShouldYield } from '../game/turnClock';
 import { seatNick, isAllInStatus } from '../game/seatLabel';
 import { autoTopUpAmount } from '../lib/autoTopUp';
 import { DEFAULT_NOTE_COLOR, noteColorHex, noteColorTitle, normalizeLabels } from '../lib/noteColors';
@@ -908,6 +908,14 @@ export function TablePage({ tableId }: { tableId: string }) {
 
 
   const me = state?.players.find((p) => p.isMe) || null;
+  // Leaving the table (now or after this hand) cashes the stack out: reload the header balance.
+  const seated = !!me;
+  const wasSeatedRef = useRef(seated);
+  useEffect(() => {
+    const wasSeated = wasSeatedRef.current;
+    wasSeatedRef.current = seated;
+    if (wasSeated && !seated) void refreshUser();
+  }, [seated, refreshUser]);
   // While seated the seat's Wait for BB is the truth (the switch, Post now, or a server release):
   // the saved join choice follows it, so the next join sends what the switch shows.
   const seatWait = { known: !!me && !observing, wait: !!me?.waitForBlinds };
@@ -1422,6 +1430,9 @@ export function TablePage({ tableId }: { tableId: string }) {
   const clockSeconds = state?.actor ? Math.max(0, Math.ceil((state.actionEndsAt - serverNow) / 1000)) : null;
   // Native: the Time bank button and hotkey exist only in the final ten seconds of your turn.
   const tbOffered = timeBankOffered({ myTurn, secondsLeft: clockSeconds, used: tbUsed });
+  // Never let the card squeeze sit on the action bar while the player's own clock runs low.
+  const squeezeMustYield = squeezing && squeezeShouldYield({ myTurn, secondsLeft: clockSeconds });
+  useEffect(() => { if (squeezeMustYield) setSqueezing(false); }, [squeezeMustYield]);
   tbOfferedRef.current = tbOffered;
   // Featured final table: the player's chess clock stands where the Time bank button is.
   const myChessClock = state?.chessClock && String(state.chessClock.playerId) === String(me?.id) ? state.chessClock : null;

@@ -18,6 +18,16 @@ export function timeBankOffered(t: { myTurn: boolean; secondsLeft: number | null
 }
 
 /**
+ * The card squeeze hides the action bar. On the viewer's own turn it hands the clock back
+ * at ten seconds, so peeling cards can never run the decision timer out.
+ */
+export const SQUEEZE_YIELD_SECONDS = 10;
+
+export function squeezeShouldYield(t: { myTurn: boolean; secondsLeft: number | null | undefined }): boolean {
+  return t.myTurn && t.secondsLeft != null && t.secondsLeft <= SQUEEZE_YIELD_SECONDS;
+}
+
+/**
  * Featured final table: what is left of a finalist's chess clock right now. While it is
  * running, the time since it started is already spent. null when the table has no chess clock.
  */
