@@ -23,3 +23,10 @@ test('the account menu shows Play Money, Cash Chips and Diamonds instead of USD,
   for (const label of ['Play Money', 'Cash Chips', 'Diamonds']) assert.match(source, new RegExp(`>${label}<`));
   for (const label of ['USD', 'P\\$', 'T\\$', 'XP']) assert.doesNotMatch(source, new RegExp(`<small>${label}</small>`));
 });
+
+test('no UI page renders legacy T$ currency prefixes for tournament tickets', () => {
+  for (const rel of ['src/pages/MyPage.tsx', 'src/pages/Promotions.tsx', 'src/pages/Admin.tsx']) {
+    const source = fs.readFileSync(path.join(root, rel), 'utf8');
+    assert.doesNotMatch(source, /T\$/, `${rel} should not render legacy T$ currency prefix`);
+  }
+});

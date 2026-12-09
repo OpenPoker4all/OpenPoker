@@ -663,7 +663,7 @@ export function Admin() {
                         <td className="muted">{u.login}</td>
                         <td className="gold">{money(u.balance)}</td>
                         <td>{(u.play_chips).toLocaleString(appLocale())}</td>
-                        <td>T${u.tickets}</td>
+                        <td>{(u.tickets ?? 0).toLocaleString(appLocale())}</td>
                         <td>VIP {u.vip_level}</td>
                         <td><div className="row" style={{ gap: 3 }}>{u.banned ? <span className="tag red">Banned</span> : u.chat_muted ? <span className="tag red">Chat muted</span> : <span className="tag live">Active</span>}{u.is_admin && <span className="tag gtd">Admin</span>}</div></td>
                         <td>

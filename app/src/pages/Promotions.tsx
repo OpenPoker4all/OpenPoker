@@ -1,4 +1,5 @@
 import { playMoney } from '../lib/tournamentMoney';
+import { appLocale } from '../lib/appLocale';
 import React, { useCallback, useEffect, useReducer, useState } from 'react';
 import { DEFAULT_HOTKEYS, HOTKEY_ACTIONS, HOTKEY_GROUPS, HOTKEY_GROUPS_KEY, HOTKEYS_KEY, assignHotkey, comboFromEvent, hotkeyCaption, readHotkeyPrefs, readHotkeys, type HotkeyAction, type HotkeyGroupSwitches, type HotkeyMap } from '../lib/hotkeys';
 import { CHANNEL_PREVIEW, CHANNEL_VOLUMES_KEY, withChannelVolume, type Channel, type ChannelVolumes } from '../lib/soundMix';
@@ -646,7 +647,7 @@ function SettingsForm({ tab, draft, stage }: SettingsFormProps) {
               <input className="admin-input" style={{ width: '100%' }} value={user?.email || ''} disabled />
               <p className="muted small">Email changes are managed by the local operator.</p>
               <div className="kv" style={{ marginTop: 12 }}><span>Balance</span><b>{playMoney(user?.balance ?? 0)}</b></div>
-              <div className="kv"><span>Tickets</span><b>T${user?.tickets ?? 0}</b></div>
+              <div className="kv"><span>Tickets</span><b>{(user?.tickets ?? 0).toLocaleString(appLocale())}</b></div>
               <div className="kv"><span>Member since</span><b>{user?.created_at?.slice(0, 10)}</b></div>
             </div>
             <div className="card">

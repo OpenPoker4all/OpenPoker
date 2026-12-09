@@ -232,7 +232,7 @@ export function MyPage() {
           <div className="grid g3">
             <div className="card" style={{ textAlign: 'center' }}>
               <div style={{ fontSize: 34 }}>🎟️</div>
-              <div className="stat-big">T$ {user?.tickets ?? 0}</div>
+              <div className="stat-big">{(user?.tickets ?? 0).toLocaleString(appLocale())}</div>
               <div className="muted small">Tournament tickets available</div>
               <button className="btn btn-gold btn-sm" style={{ marginTop: 10 }} onClick={() => navigate('/tournaments')}>Use a ticket</button>
             </div>
