@@ -83,6 +83,36 @@ test('a busted player who declined the rebuy is settled by the next tick, with n
   assert.doesNotThrow(() => table.declineRebuy(2), 'a player who is no longer seated is ignored');
 });
 
+test('a player who declined does not keep the table waiting once the other busted player has reloaded', () => {
+  const table = tableWith(pko({ rebuy_max: 1, rebuy_until_level: 6 }));
+  table.sit({ id: 3, nick: 'Reloader' }, 2, STACK);
+  bust(table);
+  table.seatOf(3).player.stack = 0;
+  table.hooks.mayRebuy = () => true;
+  table.declineRebuy(2);
+  const due = table.nextHandAt;
+  table.tick(due);
+  const offerEnds = table.nextHandAt;
+  assert.ok(offerEnds > due, 'the player who stayed is offered the rebuy');
+  assert.ok(!table.seatOf(2).player.rebuyPrompted, 'the player who left is not');
+  table.seatOf(3).player.stack = STACK;
+  table.clearRebuyHold(3);
+  assert.ok(table.nextHandAt < offerEnds, 'the reload ends the wait: nobody else is deciding');
+});
+
+test('a reload after declining brings the offer back for a later bust', () => {
+  const table = bust(tableWith(pko({ rebuy_max: 2, rebuy_until_level: 6 })));
+  table.hooks.mayRebuy = (_table, player) => player.id === 2;
+  table.declineRebuy(2);
+  // The player came back in time and reloaded after all.
+  table.seatOf(2).player.stack = STACK;
+  table.clearRebuyHold(2);
+  bust(table);
+  const due = table.nextHandAt;
+  table.tick(due);
+  assert.ok(table.nextHandAt > due, 'the next bust is offered the rebuy again');
+});
+
 test('a Mystery bounty table owes the knockout as well', () => {
   assert.equal(bust(tableWith({ mode: 'MYSTERY', bounty: 50 })).owesKnockout(2), true);
 });

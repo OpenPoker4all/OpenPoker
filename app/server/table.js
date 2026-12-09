@@ -2102,7 +2102,7 @@ export class PokerTable {
   openRebuyWindow(now = Date.now()) {
     if ((this.tournament && !this.tournament.rebuy_max) || this.spin) return false;
     // Chips already pending for the next deal count as the reload.
-    const busted = this.humans().filter((p) => p.stack <= 0 && !p.rebuyPrompted && !(p.pendingTopUp > 0) && !(p.pendingChips > 0) && (!this.tournament || this.hooks.mayRebuy?.(this,p)));
+    const busted = this.humans().filter((p) => p.stack <= 0 && !p.rebuyPrompted && !p.rebuyDeclined && !(p.pendingTopUp > 0) && !(p.pendingChips > 0) && (!this.tournament || this.hooks.mayRebuy?.(this,p)));
     if (!busted.length) return false;
     const until = now + REBUY_WINDOW_MS;
     this.rebuyHoldUntil = until;
@@ -2126,7 +2126,7 @@ export class PokerTable {
   /** A reload clears the prompt; when every busted player reloaded, deal sooner. */
   clearRebuyHold(playerId) {
     const seat = this.seatOf(playerId);
-    if (seat?.player) { seat.player.rebuyPrompted = false; seat.player.rebuyOfferUntil = 0; }
+    if (seat?.player) { seat.player.rebuyPrompted = false; seat.player.rebuyOfferUntil = 0; seat.player.rebuyDeclined = false; }
     this.rebuyHoldUntil = 0;
     const stillWaiting = this.humans().some((p) => p.stack <= 0 && p.rebuyPrompted);
     if (stillWaiting) return;
@@ -2138,12 +2138,14 @@ export class PokerTable {
 
   /**
    * A busted player who has left will not reload: the post-hand tick opens no rebuy offer for
-   * them, so the table is not held for an answer nobody can give.
+   * them, and an offer they already had no longer counts as awaited, so the table is not held
+   * for an answer nobody can give. A later reload (clearRebuyHold) takes the mark off again.
    */
   declineRebuy(playerId) {
     const player = this.seatOf(playerId)?.player;
     if (!player) return;
-    player.rebuyPrompted = true;
+    player.rebuyDeclined = true;
+    player.rebuyPrompted = false;
     player.rebuyOfferUntil = 0;
   }
 
