@@ -78,11 +78,11 @@ export function LoadingScreen({ ready, bypass = false, card = CARD_IMAGE, cardWi
 
   // The card left on its own: a tap aimed at "Tap to continue" must not land on the app underneath.
   useEffect(() => {
-    if (!done || bypass || tapped.current) return;
+    if (!done || bypass || cardSeen || tapped.current) return;
     const release = swallowTapWithin(document);
     const timer = window.setTimeout(release, TAP_GUARD_MS);
     return () => { window.clearTimeout(timer); release(); };
-  }, [done, bypass]);
+  }, [done, bypass, cardSeen]);
 
   const skip = () => { if (ready && phase !== 'leaving') { tapped.current = true; setPhase('leaving'); } };
 
