@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import '../../loading-screen.css';
+import { TAP_GUARD_MS, introSeen, markIntroSeen, swallowTapWithin } from './introSession';
 
 /** How long Dan's OpenPoker card stays up by default; Branding in the admin can change it. */
 export const INTRO_READ_MS = 5000;
@@ -28,6 +29,7 @@ export function pickCard(card: string, cardWide: string, aspect: number): { read
   if (cardWide && aspect >= FILL_WIDE_MIN) return { src: cardWide, fill: true };
   return { src: cardWide && aspect >= 1 ? cardWide : card, fill: false };
 }
+const sessionStore = () => { try { return typeof window === 'undefined' ? null : window.sessionStorage; } catch { return null; } };
 const screenAspect = () => typeof window === 'undefined' ? 0.46 : innerWidth / Math.max(1, innerHeight);
 
 /** Startup: the OpenPlayers logo on black, then Dan's OpenPoker card, then a plain fade into the app. */
@@ -40,12 +42,23 @@ export function LoadingScreen({ ready, bypass = false, card = CARD_IMAGE, cardWi
   const [read, setRead] = useState(false);
   const [cardFailed, setCardFailed] = useState(false);
   const [done, setDone] = useState(bypass);
+  /** A reload in the same session skips Dan's card and goes straight to the app once it is ready. */
+  const [cardSeen] = useState(() => introSeen(sessionStore()));
+  /** Whether the player tapped the card away; an automatic exit guards against a late tap. */
+  const tapped = useRef(false);
 
   useEffect(() => {
     if (bypass) { setDone(true); return; }
+    if (cardSeen) return;
     const timer = window.setTimeout(() => { setShown(latest.current); setPhase('card'); }, LOGO_REVEAL_MS);
     return () => window.clearTimeout(timer);
-  }, [bypass]);
+  }, [bypass, cardSeen]);
+
+  useEffect(() => {
+    if (cardSeen && ready && phase === 'logo') setPhase('leaving');
+  }, [cardSeen, ready, phase]);
+
+  useEffect(() => { if (phase === 'card') markIntroSeen(sessionStore()); }, [phase]);
 
   useEffect(() => {
     if (phase !== 'card') return;
@@ -63,7 +76,15 @@ export function LoadingScreen({ ready, bypass = false, card = CARD_IMAGE, cardWi
     return () => window.clearTimeout(timer);
   }, [phase]);
 
-  const skip = () => { if (ready && phase !== 'leaving') setPhase('leaving'); };
+  // The card left on its own: a tap aimed at "Tap to continue" must not land on the app underneath.
+  useEffect(() => {
+    if (!done || bypass || tapped.current) return;
+    const release = swallowTapWithin(document);
+    const timer = window.setTimeout(release, TAP_GUARD_MS);
+    return () => { window.clearTimeout(timer); release(); };
+  }, [done, bypass]);
+
+  const skip = () => { if (ready && phase !== 'leaving') { tapped.current = true; setPhase('leaving'); } };
 
   return <>
     <div className="ls-content" inert={!done && !bypass} aria-hidden={!done && !bypass ? true : undefined}>{children}</div>
