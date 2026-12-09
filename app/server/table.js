@@ -2136,6 +2136,17 @@ export class PokerTable {
     }
   }
 
+  /**
+   * A busted player who has left will not reload: the post-hand tick opens no rebuy offer for
+   * them, so the table is not held for an answer nobody can give.
+   */
+  declineRebuy(playerId) {
+    const player = this.seatOf(playerId)?.player;
+    if (!player) return;
+    player.rebuyPrompted = true;
+    player.rebuyOfferUntil = 0;
+  }
+
   /** Recompute this flight's blinds when the shared tournament level moved. */
   applyTournamentLevel() {
     if (!this.tournament) return;
@@ -2422,9 +2433,28 @@ export class PokerTable {
       && !this.tournament?.mysteryBattle && Number(this.bounty) > 0;
   }
 
+  /** Whether a knockout at this table pays a bounty at all: fixed, progressive, ledger or Mystery. */
+  paysBounties() {
+    const fundedMystery = !!(this.mystery && this.tournament?.mysteryFunded);
+    return (this.bounty > 0 || fundedMystery) && (this.mystery || this.tournament?.mode === 'BOUNTY');
+  }
+
+  /**
+   * A busted player whose knockout the post-hand tick has still to pay. That tick finds the
+   * knockout by its seat, so a seat cleared before it takes the knockout along: the winner is
+   * never paid and the bounty waits for the champion.
+   */
+  owesKnockout(playerId) {
+    const p = this.seatOf(playerId)?.player;
+    if (!p || !this.elimination || this.handInProgress() || !(this.nextHandAt > 0)) return false;
+    // Chips on the way in mean the player is not out.
+    if (p.stack > 0 || p.pendingChips > 0 || p.reserveStacks > 0) return false;
+    return this.paysBounties();
+  }
+
   payBounty(busted, seat) {
     const hasFundedMystery = !!(this.mystery && this.tournament?.mysteryFunded);
-    if (!((this.bounty > 0 || hasFundedMystery) && (this.mystery || this.tournament?.mode === 'BOUNTY'))) return;
+    if (!this.paysBounties()) return;
     // G9: Funded Mystery Bounty only awards envelopes once ITM / Final Phase is reached.
     if (hasFundedMystery && !this.tournament?.mysteryItmUnlocked) return;
     // Settled already: a tick that is run again must not look for the knockout's winners anew.
