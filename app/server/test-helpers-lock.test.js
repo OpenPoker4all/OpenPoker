@@ -6,7 +6,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { DatabaseSync } from 'node:sqlite';
-import { startServer, writeFixture } from './test-helpers.js';
+import { openFixtureDb, startServer, writeFixture } from './test-helpers.js';
 
 const LOCK_HELD_MS = 300;
 
@@ -87,6 +87,25 @@ test('writeFixture waits for another writer instead of failing with "database is
 
   assert.equal(written, 50);
   assert.equal(fixtureRowCount(dataDir), 50);
+});
+
+test('openFixtureDb gives a connection whose own writes wait for another writer', { timeout: 20000 }, async (t) => {
+  const dataDir = newFixtureDataDir(t);
+  const lock = await holdWriteLock(path.join(dataDir, 'ggpoker.db'));
+  t.after(() => lock.kill());
+
+  const db = openFixtureDb(dataDir);
+  try {
+    // One statement on its own, then a transaction the caller opens: the two ways smoke scripts write.
+    db.prepare('INSERT INTO fixture_rows(n) VALUES (1)').run();
+    db.exec('BEGIN IMMEDIATE');
+    db.prepare('INSERT INTO fixture_rows(n) VALUES (2)').run();
+    db.exec('COMMIT');
+    assert.equal(db.prepare('SELECT COUNT(*) AS rows FROM fixture_rows').get().rows, 2);
+  } finally { db.close(); }
+  await lock.released();
+
+  assert.equal(fixtureRowCount(dataDir), 2);
 });
 
 test('writeFixture leaves no rows behind when the fixture fails part-way', (t) => {

@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {DatabaseSync} from 'node:sqlite';
 import puppeteer from 'puppeteer-core';
-import {startServer} from '../server/test-helpers.js';
+import {openFixtureDb,startServer} from '../server/test-helpers.js';
 const errors=[];
 const screenshots=process.env.FLIP_SCREENSHOTS || (process.env.CI ? 'artifacts/flip-entry' : null);
-const srv=await startServer({env:{GGPOKER_TOURNEY_SCHEDULER_MS:'600000'}}),db=new DatabaseSync(srv.dataDir+'/ggpoker.db');let browser;
+const srv=await startServer({env:{GGPOKER_TOURNEY_SCHEDULER_MS:'600000'}}),db=openFixtureDb(srv.dataDir);let browser;
 try{
  const guest=(await srv.post('/api/auth/guest',{body:{}})).data,admin=await srv.login('admin','admin123');
  const r=await srv.post('/api/admin/tournaments',{token:admin,body:{preset:'play_flip_go',id:'flip-watch-browser',name:'Flip spectator verification',start_at:new Date(Date.now()+3600000).toISOString()}});assert.equal(r.status,200);

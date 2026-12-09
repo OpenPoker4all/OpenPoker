@@ -37,15 +37,26 @@ function newDataDir() {
 const FIXTURE_BUSY_TIMEOUT_MS = 5000;
 
 /**
- * Write fixture rows straight into a running server's database, as one transaction.
+ * Open a running server's database for a script that reads and writes it between its own steps.
  * The server takes the write lock on its own timers (the organizer billing tick does every
  * second), and SQLite fails a second connection at once with "database is locked" unless
- * that connection sets a busy timeout. Returns whatever `write(db)` returns.
+ * that connection sets a busy timeout. The caller closes the connection.
+ * To only write rows, use writeFixture.
+ */
+export function openFixtureDb(dataDir) {
+  const db = new DatabaseSync(path.join(dataDir, 'ggpoker.db'));
+  try { db.exec(`PRAGMA busy_timeout = ${FIXTURE_BUSY_TIMEOUT_MS}`); }
+  catch (error) { db.close(); throw error; }
+  return db;
+}
+
+/**
+ * Write fixture rows straight into a running server's database, as one transaction, waiting
+ * for the server's writers as openFixtureDb does. Returns whatever `write(db)` returns.
  */
 export function writeFixture(dataDir, write) {
-  const db = new DatabaseSync(path.join(dataDir, 'ggpoker.db'));
+  const db = openFixtureDb(dataDir);
   try {
-    db.exec(`PRAGMA busy_timeout = ${FIXTURE_BUSY_TIMEOUT_MS}`);
     db.exec('BEGIN IMMEDIATE');
     try {
       const result = write(db);

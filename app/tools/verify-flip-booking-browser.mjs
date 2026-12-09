@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {DatabaseSync} from 'node:sqlite';
 import puppeteer from 'puppeteer-core';
-import {startServer} from '../server/test-helpers.js';
+import {openFixtureDb,startServer} from '../server/test-helpers.js';
 
 const srv=await startServer({env:{GGPOKER_FLIP_LIVE_ENABLED:'1',GGPOKER_TOURNEY_SCHEDULER_MS:'600000'}});
-const db=new DatabaseSync(srv.dataDir+'/ggpoker.db');
+const db=openFixtureDb(srv.dataDir);
 let browser;
 try {
   const id='browser-booking', name='Flight booking acceptance';

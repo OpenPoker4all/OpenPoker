@@ -2,9 +2,8 @@ import {registerSatelliteTarget} from '../server/satellite-target.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import puppeteer from 'puppeteer-core';
-import {DatabaseSync} from 'node:sqlite';
-import {startServer} from '../server/test-helpers.js';
-const srv=await startServer({env:{GGPOKER_TOURNEY_SCHEDULER_MS:'600000'}});let browser;const db=new DatabaseSync(srv.dataDir+'/ggpoker.db');
+import {openFixtureDb,startServer} from '../server/test-helpers.js';
+const srv=await startServer({env:{GGPOKER_TOURNEY_SCHEDULER_MS:'600000'}});let browser;const db=openFixtureDb(srv.dataDir);
 try{
  const guest=(await srv.post('/api/auth/guest',{body:{}})).data, other=(await srv.post('/api/auth/guest',{body:{}})).data;
  db.prepare("INSERT INTO tournaments(id,name,game,format,mode,buyin,fee,gtd,start_at,status,entrants,max_players,enabled,play_money) VALUES('results-cup','Results Cup','holdem','NLH','STANDARD',0,0,500,?,'completed',2,9,1,1)").run(new Date().toISOString());

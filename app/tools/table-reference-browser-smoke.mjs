@@ -6,9 +6,9 @@ import { existsSync } from 'node:fs';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import puppeteer from 'puppeteer-core';
-import { DatabaseSync } from 'node:sqlite';
 import WebSocket from 'ws';
 import { startSandbox } from './contributor-sandbox.mjs';
+import { writeFixture } from '../server/test-helpers.js';
 
 assert.equal(process.argv.length, 2, 'No URL or command-line arguments are accepted.');
 
@@ -105,8 +105,9 @@ async function seatCash(players, tableId, buyin, firstSeat = 0) {
 
 /** Events start on schedule, never early: bring the fixture's start time to now. */
 function makeDue(tournamentId) {
-  const db = new DatabaseSync(path.join(sandbox.directory, 'data', 'ggpoker.db'));
-  try { db.prepare('UPDATE tournaments SET start_at=? WHERE id=?').run(new Date(Date.now() - 1000).toISOString(), tournamentId); } finally { db.close(); }
+  writeFixture(path.join(sandbox.directory, 'data'), (db) => {
+    db.prepare('UPDATE tournaments SET start_at=? WHERE id=?').run(new Date(Date.now() - 1000).toISOString(), tournamentId);
+  });
 }
 
 async function prepareTournament(hero, players, tournamentId) {
