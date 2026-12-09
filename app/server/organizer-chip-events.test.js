@@ -165,10 +165,10 @@ test('bounty modes require organizer prefunding, pay by busted user once, and re
   assert.equal(f.chips.balance(1, 1), 950);
 });
 
-test('satellite events are rejected instead of minting global tickets', () => {
+test('unbound satellite events are rejected instead of minting global tickets', () => {
   const f = fixture();
   f.db.prepare("UPDATE tournaments SET mode='SATELLITE',ticket='target' WHERE id='t1'").run();
-  assert.throws(() => f.events.issueTicket({ userId: 2, tournamentId: 't1', idempotencyKey: 'sa1' }), (error) => error.code === 'event_mode_unsupported');
+  assert.throws(() => f.events.issueTicket({ userId: 2, tournamentId: 't1', idempotencyKey: 'sa1' }), (error) => error.code === 'satellite_target_invalid');
 });
 
 test('start requires exact redeemed-holder registration set and entrants count', () => {

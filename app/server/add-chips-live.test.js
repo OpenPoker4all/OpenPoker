@@ -35,6 +35,7 @@ test('add chips mid-hand: pending, replay-safe, refunded on leave', async () => 
     await sock.close();
 
     const db = new DatabaseSync(path.join(server.dataDir, 'ggpoker.db'));
+    db.exec('PRAGMA busy_timeout = 5000');
     const rows = db.prepare("SELECT kind, amount, reference FROM transactions WHERE reference LIKE 'topup:%' ORDER BY id").all();
     db.close();
     assert.equal(rows.length, 2, JSON.stringify(rows));
@@ -75,6 +76,7 @@ test('leave-after-hand reservation refunds the pending top-up when the seat is c
     await sock.close();
 
     const db = new DatabaseSync(path.join(server.dataDir, 'ggpoker.db'));
+    db.exec('PRAGMA busy_timeout = 5000');
     const rows = db.prepare("SELECT kind, amount, reference FROM transactions WHERE reference LIKE 'in:%:k:%' OR reference LIKE 'topup:%' ORDER BY id").all();
     db.close();
     assert.equal(rows.length, 2, JSON.stringify(rows));
@@ -115,6 +117,7 @@ test('a top-up replayed after the next deal settled it is refused, not charged t
     sock.send(request);
     await sleep(800);
     const db = new DatabaseSync(path.join(server.dataDir, 'ggpoker.db'));
+    db.exec('PRAGMA busy_timeout = 5000');
     const debits = db.prepare("SELECT amount, reference FROM transactions WHERE kind = 'rebuy' ORDER BY id").all();
     db.close();
     assert.equal(debits.length, 1, JSON.stringify(debits));

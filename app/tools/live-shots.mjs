@@ -1,5 +1,5 @@
 import puppeteer from 'puppeteer-core';
-const BASE = process.argv[2] || 'https://dangg.live';
+const BASE = process.argv[2] || 'https://openplayers.live';
 const OUT = process.argv[3] || '/Users/davidai/Projects/GGPoker-flash/docs/screenshots/live-audit';
 import fs from 'node:fs'; fs.mkdirSync(OUT, { recursive: true });
 const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new', args: ['--no-sandbox'] });

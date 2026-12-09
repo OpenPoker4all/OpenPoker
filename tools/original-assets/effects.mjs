@@ -1,4 +1,4 @@
-// Renders the original DanGG table effects to animated WebP files in app/public/assets/fx/.
+// Renders the original OpenPlayers table effects to animated WebP files in app/public/assets/fx/.
 // Run from the repo root: node tools/original-assets/effects.mjs
 // Frames come from headless Chrome (render.mjs); cwebp + webpmux (libwebp) assemble them.
 import { execFileSync } from 'node:child_process';

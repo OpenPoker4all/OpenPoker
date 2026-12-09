@@ -37,7 +37,7 @@ test('a guest is labelled a guest and warned before leaving, a member is not', (
   assert.match(guest.signOutWarning, /lost/);
   assert.match(guest.upgradeCopy, /free account/);
   const member = accountIdentity({ is_guest: false });
-  assert.equal(member.badge, 'DanGG Account');
+  assert.equal(member.badge, 'OpenPlayers Account');
   assert.equal(member.signOutLabel, 'Sign out');
   assert.equal(member.signOutWarning, null);
   assert.equal(member.upgradeCopy, null);

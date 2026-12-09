@@ -8,7 +8,7 @@ Neither document promises dates, guaranteed earnings or regulatory approval.
 
 ## Product and economy
 
-OpenPoker is the shared open-source platform; DanGG is our branded integration and reference service.
+OpenPoker is the shared open-source platform; OpenPlayers is our branded integration and reference service.
 Free Play Money, organiser Cash Chips, tournament playing stacks, service credits and publisher
 commission credits are separate balances with separate purposes.
 
@@ -48,12 +48,12 @@ An external organiser cash-value arrangement cannot be described as “play-mone
 ## Development, approval and updates
 
 Follow [the development workflow](DEVELOPMENT-WORKFLOW.md): develop and test team changes on
-DanGG feature branches, retain its branding, and promote only selected reusable commits onto a
+OpenPlayers feature branches, retain its branding, and promote only selected reusable commits onto a
 fresh public OpenPoker branch. External contributors can submit from their own public forks.
 OpenPoker maintainers decide public acceptance; CI does not approve a PR or publish a product.
 Marketplace publisher/version approval is separate from code merge and deployment.
 
-Synchronise accepted public main back through a DanGG merge PR, preserving both histories.
+Synchronise accepted public main back through a OpenPlayers merge PR, preserving both histories.
 Never publish private history wholesale. Production uses an explicitly approved public release
 with final checks and verified backup. Independent operators choose which release to install.
 Alternative themes can coexist as reviewed choices; they need not replace the default.
@@ -90,7 +90,7 @@ players or retained communities. Do not substitute hand counts for the north sta
 
 ## Next milestone M1: recovery-safe paid organiser pilot
 
-1. **M1.1 — Sync and documentation:** prepare the DanGG sync with approved public main, retain
+1. **M1.1 — Sync and documentation:** prepare the OpenPlayers sync with approved public main, retain
    branding and align this tracker. Evidence: public ancestry, reviewed diff and CI on the final
    branch. Prepared PRs do not mean merged or deployed.
 2. **M1.2 — Persistent restart drill:** kill a disposable process before first bounty, after one

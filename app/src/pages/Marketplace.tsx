@@ -15,8 +15,10 @@ import { Diamonds } from '../components/Diamonds';
 import { SqueezePlugin } from '../components/SqueezePlugin';
 import { PlayMoneyPlugins } from '../components/PlayMoneyPlugins';
 import { ContributorDirectory, marketplaceProductLabel, type PublicContributor } from '../components/ContributorDirectory';
+import { EcosystemShowcase } from '../components/EcosystemShowcase';
 import { ProfileWorkspaceTabs } from '../components/ProfileWorkspaceTabs';
 import { Avatar } from '../components/Avatar';
+import { appLocale } from '../lib/appLocale';
 
 type IconName = 'arrow' | 'code' | 'server' | 'layers' | 'check' | 'search' | 'close' | 'spark' | 'clock' | 'shield' | 'external' | 'grid';
 
@@ -53,7 +55,7 @@ function errorMessage(error: unknown): string {
 function displayDate(value: string): string {
   const normalized = value.includes('T') ? value : `${value.replace(' ', 'T')}Z`;
   const date = new Date(normalized);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString(appLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 function searchText(value: string): string {
@@ -271,9 +273,10 @@ export function Marketplace() {
       <a className="mp-skip-link" href="#" onClick={(event) => { event.preventDefault(); scrollToSection('marketplace-catalog'); }}>Skip to catalog</a>
       <header className="mp-header">
         <div className="mp-container mp-header-inner">
-          <button className="mp-brand" type="button" onClick={() => navigate(user ? '/' : '/login')} aria-label="Open DanGG"><img src={brand.logo} alt="DanGG" /><span>MARKETPLACE</span></button>
+          <button className="mp-brand" type="button" onClick={() => navigate(user ? '/' : '/login')} aria-label="Open OpenPlayers"><img src={brand.logo} alt="OpenPlayers" /><span>MARKETPLACE</span></button>
           <nav className="mp-navigation" aria-label="Marketplace navigation">
             <button type="button" onClick={() => scrollToSection('marketplace-catalog')}>Catalog</button>
+            <button type="button" onClick={() => scrollToSection('marketplace-ecosystem')}>Founding Plugins</button>
             <button type="button" onClick={() => scrollToSection('marketplace-contributors')}>Contributors</button>
             <button type="button" onClick={() => scrollToSection('marketplace-management')}>Organizers</button>
             <button type="button" onClick={() => scrollToSection('marketplace-how')}>How it works</button>
@@ -291,9 +294,9 @@ export function Marketplace() {
         <div className="mp-container mp-workspace-navigation"><ProfileWorkspaceTabs active="marketplace" /></div>
         <section className="mp-section mp-container mp-role-intro" aria-labelledby="marketplace-title">
           <div className="mp-hero-copy">
-            <span className="mp-eyebrow"><span className="mp-gold-dot" />DANGG MARKETPLACE</span>
-            <h1 id="marketplace-title">{catalog?.settings.title || 'Build your Friday poker club'}</h1>
-            <p>Meet the host, the people who make the tools, and the place to find them.</p>
+            <span className="mp-eyebrow"><span className="mp-gold-dot" />OPENPLAYERS.LIVE MARKETPLACE</span>
+            <h1 id="marketplace-title">{catalog?.settings.title || 'Build your club on OpenPlayers.live'}</h1>
+            <p>Play everything free in Play Money. Creators ship plugins to OpenPoker and earn directly via NervixPay. Organizers build their entire club inside their Organizer Card.</p>
           </div>
           <div className="mp-explanation-grid">
             <article><img className="mp-role-flow" src="/assets/marketplace/roles/organizer.svg" width="360" height="112" alt="Invite players, welcome them to the club, then host the game." /><h3>Organizer</h3><p>You host the game. You set up the club, invite players and run the tables. You decide whether players join for free or pay a club entry fee.</p><button type="button" className="mp-text-link" onClick={() => navigate(user && !user.is_guest ? '/organiser' : '/login')}>{user && !user.is_guest ? 'Open Organizer workspace' : 'Sign in to host games'}<Icon name="arrow" /></button></article>
@@ -301,14 +304,14 @@ export function Marketplace() {
             <article><img className="mp-role-flow" src="/assets/marketplace/roles/marketplace.svg" width="360" height="112" alt="Browse listings, read the terms, then request access." /><h3>Marketplace</h3><p>This is where organizers find tools and services. Need hosting for Friday? Open a listing, read the terms and request access. Game chips aren’t sold here.</p><button type="button" className="mp-text-link" onClick={() => scrollToSection('marketplace-catalog')}>Browse the catalog<Icon name="arrow" /></button></article>
           </div>
           {catalog?.settings.subtitle && <p>{catalog.settings.subtitle}</p>}
-          <p className="mp-role-example"><strong>What happens to a $1 club entry?</strong> Once payment is verified, the player gets club access. The club’s designated creator earns 16¢, DanGG keeps 20¢ before payment fees, and the organizer gets 64¢ toward setup, hourly hosting, or rescheduling fees. This credit cannot buy membership or chips, be transferred to a player, or be withdrawn. Marketplace listings have their own terms.</p>
+          <p className="mp-role-example"><strong>What happens to a $1 club entry?</strong> Once payment is verified, the player gets club access. The club’s designated creator earns 16¢, OpenPlayers keeps 20¢ before payment fees, and the organizer gets 64¢ toward setup, hourly hosting, or rescheduling fees. This credit cannot buy membership or chips, be transferred to a player, or be withdrawn. Marketplace listings have their own terms.</p>
         </section>
 
         {success && <div className="mp-container"><div className="mp-notice mp-notice-success" role="status"><Icon name="check" /><span>{success}</span><button type="button" onClick={() => setSuccess('')} aria-label="Close confirmation"><Icon name="close" /></button></div></div>}
         {actionError && <div className="mp-container"><div className="mp-notice mp-notice-error mp-action-error" role="alert"><span>{actionError}</span><button type="button" onClick={() => setActionError('')} aria-label="Close error message"><Icon name="close" /></button></div></div>}
 
         <section id="marketplace-catalog" className="mp-section mp-container" aria-labelledby="marketplace-catalog-title">
-          <div className="mp-section-heading"><div><span className="mp-eyebrow">CHOOSE WHAT FITS YOUR COMMUNITY</span><h2 id="marketplace-catalog-title">DanGG Catalog</h2></div><p>Explore the offers and send a request.<br />Availability and terms are confirmed before activation.</p></div>
+          <div className="mp-section-heading"><div><span className="mp-eyebrow">CHOOSE WHAT FITS YOUR COMMUNITY</span><h2 id="marketplace-catalog-title">OpenPlayers Catalog</h2></div><p>Explore the offers and send a request.<br />Availability and terms are confirmed before activation.</p></div>
           <div className="mp-catalog-toolbar">
             <div className="mp-filters" role="group" aria-label="Filter by category"><button type="button" className={category === 'all' ? 'is-active' : ''} onClick={() => setCategory('all')} aria-pressed={category === 'all'}>All<span>{products.length}</span></button>{(Object.keys(MARKETPLACE_CATEGORY_LABELS) as MarketplaceCategory[]).map((key) => <button key={key} type="button" className={category === key ? 'is-active' : ''} onClick={() => setCategory(key)} aria-pressed={category === key}>{MARKETPLACE_CATEGORY_LABELS[key]}</button>)}</div>
             <label className="mp-search" htmlFor={searchId}><Icon name="search" /><span className="mp-sr-only">Search the catalog</span><input id={searchId} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search for a service or extension" type="search" /></label>
@@ -316,8 +319,8 @@ export function Marketplace() {
           {loading ? <div className="mp-product-grid" aria-busy="true" aria-label="Loading products">{[0, 1, 2].map((i) => <div className="mp-skeleton" key={i}><div /><span /><span /><span /></div>)}</div>
             : catalogError ? <div className="mp-empty" role="alert"><Icon name="server" /><h3>The catalog is currently unavailable</h3><p>{catalogError}</p><button type="button" className="mp-button mp-button-secondary" onClick={() => setRetry((value) => value + 1)}>Try again</button></div>
               : filtered.length ? <div className="mp-product-grid">{filtered.map((product) => <ProductCard key={product.id} product={product} contributor={contributorsByProduct.get(product.id)} onOpen={openProduct} requested={pendingProducts.has(product.id)} active={activeProducts.has(product.id)} />)}</div>
-                : <div className="mp-empty"><Icon name={products.length ? 'search' : 'layers'} /><h3>{products.length ? 'No products match this search' : 'The catalog is being prepared'}</h3><p>{products.length ? 'Try another term or explore every category.' : 'Products published by the DanGG team will appear here with details and availability.'}</p>{products.length > 0 && <button type="button" className="mp-button mp-button-secondary" onClick={() => { setQuery(''); setCategory('all'); }}>Reset filters</button>}</div>}
-          <div className="mp-catalog-note"><Icon name="shield" /><p>{catalog?.settings.contact_note || 'Requests are reviewed by the DanGG team. This page does not process payments; price and delivery are confirmed before activation.'}</p></div>
+                : <div className="mp-empty"><Icon name={products.length ? 'search' : 'layers'} /><h3>{products.length ? 'No products match this search' : 'The catalog is being prepared'}</h3><p>{products.length ? 'Try another term or explore every category.' : 'Products published by the OpenPlayers team will appear here with details and availability.'}</p>{products.length > 0 && <button type="button" className="mp-button mp-button-secondary" onClick={() => { setQuery(''); setCategory('all'); }}>Reset filters</button>}</div>}
+          <div className="mp-catalog-note"><Icon name="shield" /><p>{catalog?.settings.contact_note || 'Requests are reviewed by the OpenPlayers team. This page does not process payments; price and delivery are confirmed before activation.'}</p></div>
         </section>
 
         <ContributorDirectory onContributors={receiveContributors} onProductSelect={showContributorProduct} />
@@ -335,8 +338,8 @@ export function Marketplace() {
         <section id="marketplace-how" className="mp-explanation-band" aria-labelledby="marketplace-how-title"><div className="mp-container mp-section">
           <div className="mp-section-heading"><div><span className="mp-eyebrow">FREEDOM FOR THE COMMUNITY. OPTIONS FOR ORGANIZERS.</span><h2 id="marketplace-how-title">One open project.<br />More ways to use it.</h2></div><p>The code license and access to a service are separate. Choose the option that fits you.</p></div>
           <div className="mp-explanation-grid">
-            <article><span className="mp-explanation-number">01</span><Icon name="code" /><h3>DanGG Community</h3><p>Download, install, and improve the open-source edition on your server under AGPLv3. You manage your infrastructure and data.</p><a className="mp-text-link" href={SOURCE_URL} target="_blank" rel="noopener noreferrer">Explore the code<Icon name="external" /></a></article>
-            <article><span className="mp-explanation-number">02</span><Icon name="server" /><h3>Official services</h3><p>Request hosting, capacity, configuration, or support from DanGG. Services are provided according to each product's availability and terms.</p><button type="button" className="mp-text-link" onClick={() => { setCategory('hosting'); scrollToSection('marketplace-catalog'); }}>View hosting options<Icon name="arrow" /></button></article>
+            <article><span className="mp-explanation-number">01</span><Icon name="code" /><h3>OpenPlayers Community</h3><p>Download, install, and improve the open-source edition on your server under AGPLv3. You manage your infrastructure and data.</p><a className="mp-text-link" href={SOURCE_URL} target="_blank" rel="noopener noreferrer">Explore the code<Icon name="external" /></a></article>
+            <article><span className="mp-explanation-number">02</span><Icon name="server" /><h3>Official services</h3><p>Request hosting, capacity, configuration, or support from OpenPlayers. Services are provided according to each product's availability and terms.</p><button type="button" className="mp-text-link" onClick={() => { setCategory('hosting'); scrollToSection('marketplace-catalog'); }}>View hosting options<Icon name="arrow" /></button></article>
             <article><span className="mp-explanation-number">03</span><Icon name="layers" /><h3>Extensions and integrations</h3><p>Each extension has its own application-compatible terms. An extension sold under AGPL retains the rights granted by that license.</p><button type="button" className="mp-text-link" onClick={() => { setCategory('extensions'); scrollToSection('marketplace-catalog'); }}>Explore extensions<Icon name="arrow" /></button></article>
           </div>
           <div className="mp-flow"><span><b>1</b>Choose a product</span><Icon name="arrow" /><span><b>2</b>Send a request</span><Icon name="arrow" /><span><b>3</b>Receive a response in your account</span></div>
@@ -346,8 +349,8 @@ export function Marketplace() {
           <div className="mp-section-heading"><div><span className="mp-eyebrow">YOUR SPACE</span><h2 id="marketplace-account-title">Requests and access</h2></div><button type="button" className="mp-button mp-button-secondary" onClick={() => setAccountRetry((value) => value + 1)} disabled={accountLoading}>{accountLoading ? 'Refreshing…' : 'Refresh'}</button></div>
           {accountError && <div className="mp-notice mp-notice-error" role="alert">{accountError}</div>}
           {accountLoading ? <p className="mp-account-loading" role="status">Loading account data…</p> : <div className="mp-account-grid">
-            <div className="mp-account-panel"><h3><Icon name="clock" />My requests<span>{account.requests.length}</span></h3>{account.requests.length === 0 ? <p className="mp-account-empty">You have not sent a request yet. Choose a product from the catalog to begin.</p> : <ul className="mp-account-list">{account.requests.map((request) => <li key={request.id}><div className="mp-account-row"><strong>{marketplaceProductLabel({ id: request.product_id, name: request.product_name })}</strong><span className={`mp-account-status mp-account-${request.status}`}>{REQUEST_STATUS[request.status]}</span></div><time>{displayDate(request.created_at)}</time>{request.message && <p className="mp-account-message">{request.message}</p>}{request.response && <div className="mp-team-response"><b>DanGG response</b><p>{request.response}</p></div>}</li>)}</ul>}</div>
-            <div className="mp-account-panel"><h3><Icon name="shield" />My access<span>{account.entitlements.length}</span></h3>{account.entitlements.length === 0 ? <p className="mp-account-empty">Access granted by the DanGG team will appear here with its validity period.</p> : <ul className="mp-account-list">{account.entitlements.map((entitlement) => {
+            <div className="mp-account-panel"><h3><Icon name="clock" />My requests<span>{account.requests.length}</span></h3>{account.requests.length === 0 ? <p className="mp-account-empty">You have not sent a request yet. Choose a product from the catalog to begin.</p> : <ul className="mp-account-list">{account.requests.map((request) => <li key={request.id}><div className="mp-account-row"><strong>{marketplaceProductLabel({ id: request.product_id, name: request.product_name })}</strong><span className={`mp-account-status mp-account-${request.status}`}>{REQUEST_STATUS[request.status]}</span></div><time>{displayDate(request.created_at)}</time>{request.message && <p className="mp-account-message">{request.message}</p>}{request.response && <div className="mp-team-response"><b>OpenPlayers response</b><p>{request.response}</p></div>}</li>)}</ul>}</div>
+            <div className="mp-account-panel"><h3><Icon name="shield" />My access<span>{account.entitlements.length}</span></h3>{account.entitlements.length === 0 ? <p className="mp-account-empty">Access granted by the OpenPlayers team will appear here with its validity period.</p> : <ul className="mp-account-list">{account.entitlements.map((entitlement) => {
               const expired = Boolean(entitlement.expires_at && new Date(entitlement.expires_at).getTime() <= Date.now());
               const active = entitlement.status === 'active' && !expired;
               return <li key={entitlement.id}><div className="mp-account-row"><strong>{marketplaceProductLabel({ id: entitlement.product_id, name: entitlement.product_name })}</strong><span className={`mp-account-status ${active ? 'mp-account-approved' : 'mp-account-declined'}`}>{entitlement.status === 'revoked' ? 'Revoked' : expired ? 'Expired' : 'Granted'}</span></div><time>{entitlement.expires_at ? `Valid until ${displayDate(entitlement.expires_at)}` : 'No expiration date'}</time>{entitlement.note && <p>{entitlement.note}</p>}</li>;
@@ -357,19 +360,28 @@ export function Marketplace() {
 
         <div className="mp-section mp-container" id="marketplace-publisher"><MarketplacePublisher userId={user?.id} onLogin={() => navigate('/login?returnTo=marketplace')} /></div>
 
+        <EcosystemShowcase
+          onNavigate={(path) => navigate(path)}
+          onSelectProduct={(productId) => {
+            const match = products.find((p) => p.id === productId);
+            if (match) openProduct(match);
+            else scrollToSection('marketplace-catalog');
+          }}
+        />
+
         <section className="mp-section mp-container mp-faq" aria-labelledby="marketplace-faq-title">
           <div><span className="mp-eyebrow">CLEAR ANSWERS</span><h2 id="marketplace-faq-title">Before you choose.</h2><p>What the open-source code includes and what marketplace services mean.</p><a className="mp-text-link" href={`${SOURCE_FILE_ROOT}/docs/LICENSING.md`} target="_blank" rel="noopener noreferrer">Licensing guide<Icon name="external" /></a></div>
           <div className="mp-faq-list">
-            <details><summary>Can I copy, use, and improve DanGG?<span>+</span></summary><p>Yes. The Community edition is published under AGPLv3. You may use and modify it, including commercially, while following the license. Modified versions offered to users over a network are subject to the AGPL requirements for access to the corresponding source.</p></details>
+            <details><summary>Can I copy, use, and improve OpenPlayers?<span>+</span></summary><p>Yes. The Community edition is published under AGPLv3. You may use and modify it, including commercially, while following the license. Modified versions offered to users over a network are subject to the AGPL requirements for access to the corresponding source.</p></details>
             <details><summary>What do I pay for in the marketplace?<span>+</span></summary><p>For the services, capacity, or extensions described in the offer you choose. At this stage you send a request, and the team confirms availability, price, and terms. Sending a request does not make a payment or automatically create a subscription.</p></details>
-            <details><summary>Is a paid feature automatically closed source?<span>+</span></summary><p>No. Each product's license defines your rights to its code. A feature distributed under AGPL may be modified on your own installation; that does not provide free access to official DanGG infrastructure or services. Commercial module terms are reviewed before delivery.</p></details>
+            <details><summary>Is a paid feature automatically closed source?<span>+</span></summary><p>No. Each product's license defines your rights to its code. A feature distributed under AGPL may be modified on your own installation; that does not provide free access to official OpenPlayers infrastructure or services. Commercial module terms are reviewed before delivery.</p></details>
             <details><summary>Are services connected to game chips?<span>+</span></summary><p>Free demo balances have no monetary value and cannot be converted into Cash Chips. When paid services are active, the $9/month Organizer membership includes 100,000 Cash Chips; additional packs cost $1 for 10,000. Cash Chips are valid only with the issuing organizer. The organizer separately sets player terms and pays any buybacks; the platform does not execute or guarantee those external payments. Service credits remain a separate balance.</p></details>
             <details><summary>How is a top-up or refund request verified?<span>+</span></summary><p>NervixPay top-ups are credited only after manual verification of the final payment and beneficiary account. Keep the order ID and contact Support for verification, an incorrect payment, or a refund request. Opening checkout does not confirm payment, and a top-up does not automatically activate a subscription. External refunds and buybacks are not automatic.</p></details>
           </div>
         </section>
       </main>
 
-      <footer className="mp-footer"><div className="mp-container"><div><img src={brand.logo} alt="DanGG" /><p>Social poker. Open source. Your community.</p></div><nav aria-label="Legal information"><a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">Source code<Icon name="external" /></a><a href="/legal/LICENSE" target="_blank" rel="noopener noreferrer">AGPLv3 license</a><a href={`${SOURCE_FILE_ROOT}/TRADEMARKS.md`} target="_blank" rel="noopener noreferrer">DanGG brand</a><button type="button" onClick={() => navigate('/support')}>Support</button></nav><span>DanGG · Demo &amp; organizer services · 18+</span></div></footer>
+      <footer className="mp-footer"><div className="mp-container"><div><img src={brand.logo} alt="OpenPlayers" /><p>Social poker. Open source. Your community.</p></div><nav aria-label="Legal information"><a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">Source code<Icon name="external" /></a><a href="/legal/LICENSE" target="_blank" rel="noopener noreferrer">AGPLv3 license</a><a href={`${SOURCE_FILE_ROOT}/TRADEMARKS.md`} target="_blank" rel="noopener noreferrer">OpenPlayers brand</a><button type="button" onClick={() => navigate('/support')}>Support</button></nav><span>OpenPlayers · Demo &amp; organizer services · 18+</span></div></footer>
 
       {selected && <div className="mp-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) closeProduct(); }}>
         <section ref={dialogRef} className="mp-modal" role="dialog" aria-modal="true" aria-labelledby={dialogTitle}>
@@ -380,11 +392,11 @@ export function Marketplace() {
           {selected.id === 'gamingo-casino-manager' && <section aria-label="Gamingo connection status">
             <h3>Organizer connection setup</h3>
             <p>Free previews need a Gamingo sandbox test operator with at least one assigned game. Players do not buy this plugin.</p>
-            <p><strong>Wallet connection: unavailable.</strong> DanGG does not yet provide the balance, debit, credit and rollback callbacks. Leave the Gamingo connection form unsaved until your tested wallet URL is available.</p>
+            <p><strong>Wallet connection: unavailable.</strong> OpenPlayers does not yet provide the balance, debit, credit and rollback callbacks. Leave the Gamingo connection form unsaved until your tested wallet URL is available.</p>
             {user && <><GamingoCatalog key={user.id} /><GamingoFreePlay key={'install-' + user.id} manage /></>}
           </section>}
           {selected.features.length > 0 && <ul className="mp-feature-list">{selected.features.map((feature, i) => <li key={`${feature}-${i}`}><Icon name="check" /><span>{feature}</span></li>)}</ul>}
-          <div className="mp-delivery-explanation"><Icon name="shield" /><p>{selected.delivery === 'hosted_service' ? 'A service provided by DanGG under the confirmed offer. Service access is separate from the right to install the Community edition.' : selected.delivery === 'open_source_extension' ? 'An open-source extension. The applicable license and installation instructions are provided before delivery; payment does not remove the rights granted by the license.' : 'A commercial module. Licensing terms, compatibility, and delivery are confirmed before any purchase.'}</p></div>
+          <div className="mp-delivery-explanation"><Icon name="shield" /><p>{selected.delivery === 'hosted_service' ? 'A service provided by OpenPlayers under the confirmed offer. Service access is separate from the right to install the Community edition.' : selected.delivery === 'open_source_extension' ? 'An open-source extension. The applicable license and installation instructions are provided before delivery; payment does not remove the rights granted by the license.' : 'A commercial module. Licensing terms, compatibility, and delivery are confirmed before any purchase.'}</p></div>
           {requestError && <div className="mp-notice mp-notice-error" role="alert">{requestError}</div>}
           {selected.id === 'club-entry' ? <div className="mp-modal-signin"><p>Club Entry is an admission service, not a software purchase. Choose a club to see its free or paid entry terms. Paid access is granted only after server-side payment verification.</p><button type="button" className="mp-button mp-button-primary" onClick={() => { closeProduct(); navigate('/organizers'); }}>Choose a club<Icon name="arrow" /></button></div>
             : selectedRequest ? <div className="mp-modal-requested" role="status"><Icon name="clock" /><div><strong>Your request is under review</strong><p>Track the response in My account.</p></div><button type="button" className="mp-text-link" onClick={() => { closeProduct(); scrollToSection('marketplace-account'); }}>View requests<Icon name="arrow" /></button></div>

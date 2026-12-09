@@ -1,0 +1,64 @@
+/* Phone home: section headings sit on glass bars, and the Live tables and Casino lists are glass rows.
+   A live table is lit red on its left edge and its seat count is a gold pill;
+   a casino game's icon sits on a lit tile. Same look as the phone tournament list. Loaded after
+   phone-shell.css. */
+@media (max-width: 760px) {
+  .phome .p-head {
+    position: relative; isolation: isolate; min-height: 48px; margin: 0 12px 10px; padding: 0 12px 0 22px;
+  }
+  .phome .p-head::before {
+    content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 14px; border: 1px solid rgba(242, 196, 92, .2);
+    background: linear-gradient(160deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .01) 50%), linear-gradient(180deg, #19181d, #111115);
+    box-shadow: 0 8px 18px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .07);
+  }
+  .phome .p-head h2 {
+    position: relative; font-size: 18px;
+    background: linear-gradient(180deg, #fff 30%, #f2d58a); -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .phome .p-head h2::before {
+    content: ''; position: absolute; left: -11px; top: 15%; bottom: 15%; width: 4px; border-radius: 2px;
+    background: linear-gradient(180deg, #fff1c2, #f2c45c); box-shadow: 0 0 10px rgba(242, 196, 92, .7);
+  }
+  .phome .p-head button {
+    padding: 0 12px; border-radius: 999px; color: #f2d58a; font-weight: 700;
+    background: rgba(242, 196, 92, .1); border: 1px solid rgba(242, 196, 92, .35);
+  }
+
+  .phome .p-list { gap: 8px; }
+  .phome .p-table, .phome .p-casino-row {
+    --row-accent: #f2c45c; position: relative; overflow: hidden; border-radius: 14px;
+    border: 1px solid color-mix(in srgb, var(--row-accent) 28%, rgba(255, 255, 255, .06));
+    background:
+      radial-gradient(70% 120% at 0% 50%, color-mix(in srgb, var(--row-accent) 14%, transparent), transparent 70%),
+      linear-gradient(160deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .01) 50%),
+      linear-gradient(145deg, #1c1d22, #121317 75%);
+    box-shadow: 0 10px 22px rgba(0, 0, 0, .42), inset 0 1px 0 rgba(255, 255, 255, .07);
+    transition: transform .15s ease;
+  }
+  .phome .p-table { --row-accent: #ff4d5e; padding-left: 14px; }
+  .phome .p-table::before {
+    content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0;
+    background: var(--row-accent); box-shadow: 0 0 10px var(--row-accent);
+  }
+  .phome .p-table:active, .phome .p-casino-row:active { transform: scale(.985); }
+  .phome .p-live-dot { animation: pLiveDot 1.6s ease-in-out infinite; }
+  @keyframes pLiveDot { 50% { opacity: .4; box-shadow: 0 0 3px #e0303c; } }
+  .phome .p-table-copy b, .phome .p-casino-row b { font-weight: 700; color: #f4f0e7; }
+  .phome .p-seats {
+    padding: 3px 9px; font-weight: 800; font-variant-numeric: tabular-nums; color: #f2d58a;
+    background: rgba(242, 196, 92, .12); border: 1px solid rgba(242, 196, 92, .4);
+  }
+  .phome .p-table i, .phome .p-casino-row i {
+    width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; font-size: 18px; line-height: 1;
+    color: #f2d58a; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .08);
+  }
+  .phome .p-casino-icon {
+    width: 46px; height: 46px; padding: 3px; border-radius: 12px;
+    background: radial-gradient(circle at 50% 40%, rgba(242, 196, 92, .28), transparent 70%), rgba(0, 0, 0, .3);
+    border: 1px solid rgba(242, 196, 92, .3);
+  }
+}
+@media (max-width: 760px) and (prefers-reduced-motion: reduce) {
+  .phome .p-live-dot { animation: none; }
+  .phome .p-table, .phome .p-casino-row { transition: none; }
+}

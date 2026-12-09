@@ -30,6 +30,7 @@ async function register(login, nick) {
 // Rows written straight into the server's database so every filter has a known answer.
 function seedTransactions(dataDir) {
   const db = new DatabaseSync(path.join(dataDir, 'ggpoker.db'));
+  db.exec('PRAGMA busy_timeout = 5000');
   try {
     db.exec('PRAGMA busy_timeout = 5000');
     const insert = db.prepare('INSERT INTO transactions (user_id,kind,currency,amount,balance_after,memo) VALUES (?,?,?,?,?,?)');

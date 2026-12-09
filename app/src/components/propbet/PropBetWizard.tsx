@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import { money, type PropBetBoard, type PropBetDraft, type PropBetType } from '../../lib/api';
+import { type PropBetBoard, type PropBetDraft, type PropBetType } from '../../lib/api';
 import { PROP_TYPES, PropBetBadge } from './PropBetBadge';
+import { appLocale } from '../../lib/appLocale';
+import { playMoney } from '../../lib/tournamentMoney';
 
 const DAY = 24 * 3600 * 1000;
 const HOUR = 3600 * 1000;
@@ -93,14 +95,14 @@ export function PropBetWizard({ board, onClose, onCreate, tournamentId: preset }
           <section className="pb-step">
             <label className="pb-field">Tournament
               <select value={tournamentId} onChange={(e) => setTournamentId(e.target.value)}>
-                {board.eligibleTournaments.map((t) => <option key={t.id} value={t.id}>{t.name} · {new Date(t.startAt).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</option>)}
+                {board.eligibleTournaments.map((t) => <option key={t.id} value={t.id}>{t.name} · {new Date(t.startAt).toLocaleString(appLocale(), { dateStyle: 'short', timeStyle: 'short' })}</option>)}
               </select>
             </label>
             <div className="pb-row"><span>Bet amount</span>
-              <div className="pb-chips">{AMOUNTS.map((a) => <button key={a} type="button" className={amount === a ? 'on' : ''} onClick={() => setAmount(a)}>{money(a, true)}</button>)}</div>
+              <div className="pb-chips">{AMOUNTS.map((a) => <button key={a} type="button" className={amount === a ? 'on' : ''} onClick={() => setAmount(a)}>{playMoney(a, true)}</button>)}</div>
             </div>
             <div className="pb-row"><span>Players who can join</span><Stepper label="players" value={players} min={rules.minBettors} max={rules.maxBettors} onChange={setPlayers} /></div>
-            <p className="pb-note">Everyone stakes {money(amount)}. The player who busts last takes the pot of up to {money(amount * (players + 1))}.</p>
+            <p className="pb-note">Everyone stakes {playMoney(amount)}. The player who busts last takes the pot of up to {playMoney(amount * (players + 1))}.</p>
           </section>
         )}
 
@@ -110,18 +112,18 @@ export function PropBetWizard({ board, onClose, onCreate, tournamentId: preset }
               <input type="datetime-local" value={toLocalInput(startAt)} min={toLocalInput(Date.now())} onChange={(e) => { const v = Date.parse(e.target.value); if (Number.isFinite(v)) setStartAt(v); }} />
             </label>
             <div className="pb-row"><span>Length</span><Stepper label="days" value={days} min={1} max={100} onChange={setDays} format={(v) => `${v} day${v === 1 ? '' : 's'}`} /></div>
-            <p className="pb-hint">Challenge can last for 1 day to 100 days · ends {new Date(startAt + days * DAY).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</p>
+            <p className="pb-hint">Challenge can last for 1 day to 100 days · ends {new Date(startAt + days * DAY).toLocaleString(appLocale(), { dateStyle: 'medium', timeStyle: 'short' })}</p>
             {type === 'elo' ? (
               <>
                 <div className="pb-row"><span>ELO Challenge Rating</span><Stepper label="ELO goal" value={eloGoal} min={rules.minGoal!} max={rules.maxGoal!} step={50} onChange={setEloGoal} /></div>
                 <p className="pb-hint">Challenge goal can range from +{rules.minGoal} to +{rules.maxGoal}.</p>
-                <div className="pb-goal"><div><small>Current</small><b>{elo.toLocaleString()}</b></div><span>»</span><div><small>Goal</small><b className="gold">{(elo + eloGoal).toLocaleString()}</b></div></div>
+                <div className="pb-goal"><div><small>Current</small><b>{elo.toLocaleString(appLocale())}</b></div><span>»</span><div><small>Goal</small><b className="gold">{(elo + eloGoal).toLocaleString(appLocale())}</b></div></div>
                 <p className="pb-hint">Your goal is set from your rating when the challenge starts.</p>
               </>
             ) : (
               <>
-                <div className="pb-row"><span>Bankroll goal</span><Stepper label="bankroll goal" value={bankGoal} min={rules.minGoal!} max={rules.maxGoal!} step={5_000} onChange={setBankGoal} format={(v) => `+${money(v, true)}`} /></div>
-                <p className="pb-hint">Win {money(bankGoal)} in settled game results before the end time.</p>
+                <div className="pb-row"><span>Bankroll goal</span><Stepper label="bankroll goal" value={bankGoal} min={rules.minGoal!} max={rules.maxGoal!} step={5_000} onChange={setBankGoal} format={(v) => `+${playMoney(v, true)}`} /></div>
+                <p className="pb-hint">Win {playMoney(bankGoal)} in settled game results before the end time.</p>
               </>
             )}
           </section>
@@ -133,7 +135,7 @@ export function PropBetWizard({ board, onClose, onCreate, tournamentId: preset }
               <div className="pb-review">
                 <div><span>Type</span><b>Last Longer</b></div>
                 <div><span>Tournament</span><b>{board.eligibleTournaments.find((t) => t.id === tournamentId)?.name}</b></div>
-                <div><span>Your stake</span><b className="gold">{money(amount)}</b></div>
+                <div><span>Your stake</span><b className="gold">{playMoney(amount)}</b></div>
                 <div><span>Seats for others</span><b>{players}</b></div>
               </div>
             ) : (
@@ -142,10 +144,10 @@ export function PropBetWizard({ board, onClose, onCreate, tournamentId: preset }
                 <p className="pb-box">You can choose how many people can bet against you. If you set it to 0, it will be a single mode challenge.</p>
                 {bettors > 0 && (
                   <div className="pb-row"><span>Stake per bettor</span>
-                    <div className="pb-chips">{AMOUNTS.map((a) => <button key={a} type="button" className={amount === a ? 'on' : ''} onClick={() => setAmount(a)}>{money(a, true)}</button>)}</div>
+                    <div className="pb-chips">{AMOUNTS.map((a) => <button key={a} type="button" className={amount === a ? 'on' : ''} onClick={() => setAmount(a)}>{playMoney(a, true)}</button>)}</div>
                   </div>
                 )}
-                {bettors > 0 && <p className="pb-note">You escrow {money(amount * bettors)} now; unfilled seats come back when the challenge starts.</p>}
+                {bettors > 0 && <p className="pb-note">You escrow {playMoney(amount * bettors)} now; unfilled seats come back when the challenge starts.</p>}
               </>
             )}
           </section>

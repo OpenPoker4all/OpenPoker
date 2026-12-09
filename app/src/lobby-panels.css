@@ -1,0 +1,76 @@
+/* Tournament window, lower panels as glass cards: each column is a rounded card lit by the format's
+   accent, the tabs are a pill switcher, and every fact, rule block and list item sits on its own
+   plate, so no text floats loose on the background. Loaded after tournament-lobby.css. */
+.tl-body { gap: 10px; padding: 10px; background: radial-gradient(120% 60% at 50% 0%, var(--tl-glow), transparent 60%), #0b0b0d; }
+.tl-col {
+  border: 1px solid color-mix(in srgb, var(--tl-accent) 30%, rgba(255, 255, 255, .06)); border-radius: 16px; overflow: hidden;
+  background: linear-gradient(160deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .01) 45%), linear-gradient(180deg, #19191d, #111114);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .07);
+}
+.tl-col:last-child { border-right: 1px solid color-mix(in srgb, var(--tl-accent) 30%, rgba(255, 255, 255, .06)); }
+
+/* Pill tab switcher with a lit selected tab. */
+.tl-tabs { gap: 4px; margin: 10px 10px 0; padding: 4px; border: 1px solid rgba(255, 255, 255, .08); border-radius: 12px; background: rgba(0, 0, 0, .4); }
+.tl-tabs button { height: 34px; border: 0; border-radius: 9px; transition: background .2s, color .2s, box-shadow .2s; }
+.tl-tabs button.on {
+  color: #fff; border: 0;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tl-accent2) 80%, #fff 10%), var(--tl-accent));
+  box-shadow: 0 4px 12px -2px var(--tl-glow), inset 0 1px 0 rgba(255, 255, 255, .25);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .4);
+}
+.tl-search { margin: 10px 10px 0; height: 34px; border-radius: 12px; background: rgba(0, 0, 0, .4); border-color: rgba(255, 255, 255, .08); }
+.tl-pane { padding: 10px 10px 14px; }
+
+/* Info facts: one plate per fact, label muted on the left, value bright. */
+.tl-info { border-collapse: separate; border-spacing: 0 5px; margin-top: -5px; }
+.tl-info tr { border-bottom: 0; }
+.tl-info th, .tl-info td { background: rgba(255, 255, 255, .04); border-top: 1px solid rgba(255, 255, 255, .06); border-bottom: 1px solid rgba(255, 255, 255, .03); }
+.tl-info th { border-radius: 10px 0 0 10px; border-left: 2px solid color-mix(in srgb, var(--tl-accent2) 70%, transparent); padding: 8px 10px; font-size: 12px; }
+.tl-info td { border-radius: 0 10px 10px 0; font-weight: 600; }
+
+/* Structure, prize and player tables: a lit header bar and soft row plates. */
+.tl-grid { border-collapse: separate; border-spacing: 0 3px; }
+.tl-grid th { background: #222227; border-bottom: 1px solid color-mix(in srgb, var(--tl-accent) 45%, transparent); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+.tl-grid th:first-child { border-radius: 8px 0 0 8px; }
+.tl-grid th:last-child { border-radius: 0 8px 8px 0; }
+.tl-grid td { background: rgba(255, 255, 255, .03); border-bottom: 0; }
+.tl-grid td:first-child { border-radius: 8px 0 0 8px; }
+.tl-grid td:last-child { border-radius: 0 8px 8px 0; }
+.tl-grid tr:nth-child(-n+3) .gold { text-shadow: 0 0 10px rgba(242, 196, 92, .45); }
+.tl-prize-head {
+  align-items: center; margin-bottom: 8px; padding: 10px 12px; border-radius: 12px;
+  border: 1px solid rgba(242, 196, 92, .4); background: linear-gradient(160deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .01) 50%), rgba(20, 15, 6, .85);
+  box-shadow: 0 0 18px -8px rgba(242, 196, 92, .7);
+}
+
+/* Rules: each heading and its text form a card with an accent edge. */
+.tl-rules h4 { margin: 0; padding: 10px 12px 4px; border-radius: 12px 12px 0 0; background: rgba(255, 255, 255, .05); border-left: 3px solid var(--tl-accent2); }
+.tl-rules h4 + p { padding: 0 12px 10px; }
+.tl-rules p { padding: 0 12px 10px; margin: 0; background: rgba(255, 255, 255, .05); border-left: 3px solid var(--tl-accent2); }
+.tl-rules p:has(+ h4), .tl-rules p:last-child { margin-bottom: 10px; border-radius: 0 0 12px 12px; }
+.tl-prop p { padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, .05); }
+
+/* Satellite list and empty states. */
+.tl-list button { border-radius: 12px; border-color: rgba(255, 255, 255, .08); background: linear-gradient(160deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .01) 50%), #18181c; transition: border-color .2s, transform .15s; }
+.tl-list button:hover { border-color: var(--tl-accent2); }
+.tl-list button:active { transform: scale(.99); }
+.tl-empty { margin: 4px 0; border-radius: 12px; border: 1px dashed rgba(255, 255, 255, .1); background: rgba(0, 0, 0, .25); }
+.tl-watch { background: linear-gradient(180deg, color-mix(in srgb, var(--tl-accent2) 80%, #fff 10%), var(--tl-accent)); box-shadow: 0 2px 8px -2px var(--tl-glow); }
+.tl-go { box-shadow: 0 4px 14px -4px rgba(58, 168, 76, .8), inset 0 1px 0 rgba(255, 255, 255, .25); }
+
+.tl-foot { background: #0b0b0d; border-top-color: rgba(255, 255, 255, .06); }
+
+@media (max-width: 900px) {
+  .tl-body { gap: 12px; }
+  .tl-col { border-bottom: 1px solid color-mix(in srgb, var(--tl-accent) 30%, rgba(255, 255, 255, .06)); border-right: 1px solid color-mix(in srgb, var(--tl-accent) 30%, rgba(255, 255, 255, .06)); }
+}
+/* Phone: tighter edges so the four-column structure table fits inside its card. */
+@media (max-width: 760px) {
+  .tl-body { padding: 8px; }
+  .tl-pane { padding: 8px 8px 12px; }
+  .tl-grid th, .tl-grid td { padding: 6px 5px; }
+  .tl-grid th { font-size: 11px; letter-spacing: .02em; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tl-tabs button, .tl-list button { transition: none; }
+}

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fundingCheckout, organizerFundingApi, sessionCreditApi, type SessionCredit, type FundingRequest } from '../lib/organizer-funding-api';
 import { cashChips } from '../lib/organizer-chips-api';
+import { appLocale } from '../lib/appLocale';
 
 const status = { requested: 'Awaiting organizer', offered: 'Awaiting payment', credited: 'Chips transferred', paid: 'Paid · chips delivered', rejected: 'Declined' };
-const usd = (cents: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(cents / 100);
+const usd = (cents: number) => new Intl.NumberFormat(appLocale(), { style: 'currency', currency: 'USD' }).format(cents / 100);
 
 export function OrganizerFunding({ userId, organizerId, active = true, canRequest = true, onChange }: { userId: number; organizerId?: number; active?: boolean; canRequest?: boolean; onChange?: () => Promise<void> }) {
   const [sessions, setSessions] = useState<SessionCredit[]>([]);

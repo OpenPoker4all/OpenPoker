@@ -3,6 +3,7 @@ import type { LobbyTable } from '../../lib/api';
 import { gameSummaries, MOBILE_GAMES } from '../../lib/mobileLobby';
 import { menuIconSrc } from '../../lib/menuIcons';
 import { NavGlyph } from './PhoneIcons';
+import { appLocale } from '../../lib/appLocale';
 
 /** Phone Poker tab: one row per game type with live player counts; a tap opens that game's tables. */
 export function MobileGameList({ tables, onPick }: { tables: readonly LobbyTable[]; onPick: (tab: string) => void }) {
@@ -17,7 +18,7 @@ export function MobileGameList({ tables, onPick }: { tables: readonly LobbyTable
             <b>{g.label}</b>
           </span>
           <span className="mg-pills">
-            <i className="mg-players"><NavGlyph name="people" size={18} />{(players[g.key] || 0).toLocaleString()}</i>
+            <i className="mg-players"><NavGlyph name="people" size={18} />{(players[g.key] || 0).toLocaleString(appLocale())}</i>
             <i className="mg-perk"><NavGlyph name="gift" size={18} />{g.perk}</i>
           </span>
         </button>

@@ -1,0 +1,8 @@
+/* The offer shown when a player opens a private tournament's invitation link. */
+.tourney-invite { position: fixed; z-index: 60; left: 50%; top: 84px; transform: translateX(-50%); display: grid; gap: 6px; justify-items: center;
+  width: min(360px, calc(100vw - 32px)); padding: 18px 20px; border: 1px solid #d7b46a; border-radius: 14px;
+  background: linear-gradient(160deg, #2a2417, #171614); box-shadow: 0 12px 40px #000a; color: #ece7dc; text-align: center; }
+.tourney-invite-kicker { color: #d7b46a; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+.tourney-invite strong { font-size: 18px; }
+.tourney-invite p { margin: 0 0 6px; color: #b9b4aa; font-size: 14px; }
+.tourney-invite .btn { min-width: 160px; }

@@ -1,5 +1,6 @@
-import { money, type LobbyTable } from '../lib/api';
+import { type LobbyTable } from '../lib/api';
 import { seatFlag } from '../lib/seatFlag';
+import { playMoney } from '../lib/tournamentMoney';
 
 /** Live seated players of the selected lobby table (reference 160/166/169 player panel). */
 export function SeatedPlayersList({ table }: { table: LobbyTable | null }) {
@@ -12,7 +13,7 @@ export function SeatedPlayersList({ table }: { table: LobbyTable | null }) {
         <div key={p.seat} className="sp-row">
           <span className="sp-flag" aria-hidden="true">{seatFlag(p.nick, p.country)}</span>
           <span className="sp-nick">{p.nick}</span>
-          <span className="sp-stack">{money(p.stack, true)}</span>
+          <span className="sp-stack">{playMoney(p.stack, true)}</span>
         </div>
       )) : <p className="sp-empty">{table.running ? 'No one seated yet' : 'Table opens when the first player sits'}</p>}
     </section>

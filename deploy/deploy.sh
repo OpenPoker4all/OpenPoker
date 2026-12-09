@@ -10,7 +10,7 @@ set -euo pipefail
 
 HOST="${DANGG_DEPLOY_HOST:-dexter}"
 REMOTE_ROOT="${DANGG_REMOTE_ROOT:-~/dangro}"
-HEALTH_URL="${DANGG_HEALTH_URL:-https://dangg.live/healthz}"
+HEALTH_URL="${DANGG_HEALTH_URL:-https://openplayers.live/healthz}"
 CI_WORKFLOW="ci.yml"
 HEALTH_TIMEOUT_SEC=180
 
@@ -19,7 +19,7 @@ if [[ "${1:-}" == "--dry-run" ]]; then DRY_RUN=1; shift; fi
 
 repo_root="$(git rev-parse --show-toplevel)"
 cd "$repo_root"
-# Remote names differ between DanGG and contributor clones. Pin the release authority.
+# Remote names differ between OpenPlayers and contributor clones. Pin the release authority.
 PUBLIC_REPO="OpenPoker4all/OpenPoker"
 PUBLIC_REF="refs/remotes/openpoker-release/main"
 git fetch --quiet "https://github.com/$PUBLIC_REPO.git" "main:$PUBLIC_REF"
@@ -76,7 +76,7 @@ command -v python3 >/dev/null || { echo "deploy: python3 required on host for he
 exec 9>>deploy/.maintenance.lock
 flock -n 9 || { echo 'deploy: cannot acquire maintenance lock; retry later' >&2; exit 1; }
 cmp -s "$incoming/expected-keepalive" deploy/keepalive.sh || {
-  echo 'deploy: install the matching DanGG keepalive.sh before rollout (see ALWAYS-ON.md)' >&2
+  echo 'deploy: install the matching OpenPlayers keepalive.sh before rollout (see ALWAYS-ON.md)' >&2
   exit 1
 }
 # Only releases that mount the operator certificates need them.

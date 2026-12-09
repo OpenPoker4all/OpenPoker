@@ -123,6 +123,7 @@ test('HTTP integration is tenant-scoped, unsellable and cannot launch or change 
   const token = registered.data.token, userId = registered.data.user.id;
   const before = await server.balance(token);
   const reader = new DatabaseSync(path.join(server.dataDir, 'ggpoker.db'));
+  reader.exec('PRAGMA busy_timeout = 5000');
   t.after(() => reader.close());
   const ledgers = ['organizer_billing_accounts', 'organizer_billing_ledger', 'organizer_chip_accounts',
     'organizer_chip_journals', 'marketplace_commission_ledger', 'marketplace_paid_access'];

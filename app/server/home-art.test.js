@@ -5,7 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const root = path.resolve(import.meta.dirname, '..');
-const feed = fs.readFileSync(path.join(root, 'src/components/home/HomeFeed.tsx'), 'utf8');
+// The For You row lives in ForYouRow.tsx since the cards show live facts.
+const feed = ['HomeFeed.tsx', 'ForYouRow.tsx'].map((f) => fs.readFileSync(path.join(root, 'src/components/home', f), 'utf8')).join('\n');
 const ART = ['foryou-recent', 'tourn-masters', 'tourn-weekender', 'tourn-daily',
   'feature-time-bank', 'feature-run-it-twice', 'feature-social', 'feature-hand-history'];
 

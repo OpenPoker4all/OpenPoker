@@ -1,0 +1,110 @@
+/* Organizers page on desktop: the loose hero text (club network kicker, "Find your table. Meet your
+   organizer." and the intro line) sits on a glass card with a gold-lit edge, the kicker as a gold
+   pill; "How ranking works" is a matching glass panel with a gold title pill; the search and sort
+   controls share one glass bar (gold label, glass search pill, pill sort track with a gold active
+   pill); the "no clubs" message is a glass card; and club cards are glass with glossy pills, glass
+   metric tiles and a glossy gold "View club" button.
+   Selectors start with .org-page.org-page so they win over account-premium.css. Loaded last. */
+@media (min-width: 761px) {
+  .org-page.org-page .org-hero { padding: 30px 0 26px; gap: 22px; align-items: stretch; }
+  .org-page.org-page .org-hero > div,
+  .org-page.org-page .org-hero > aside {
+    position: relative; overflow: hidden; border-radius: 20px;
+    border: 1px solid rgba(231, 194, 115, .28);
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .01) 45%),
+      radial-gradient(70% 120% at 0% 0%, rgba(231, 194, 115, .14), transparent 65%),
+      radial-gradient(60% 120% at 100% 0%, rgba(150, 70, 140, .16), transparent 60%),
+      #111014;
+    box-shadow: 0 16px 36px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .1);
+  }
+  .org-page.org-page .org-hero > div { padding: 28px 32px 28px 36px; }
+  .org-page.org-page .org-hero > aside { padding: 24px 24px 24px 28px; }
+  .org-page.org-page .org-hero > div::before,
+  .org-page.org-page .org-hero > aside::before {
+    content: ''; position: absolute; left: 0; top: 18px; bottom: 18px; width: 3px; border-radius: 0 3px 3px 0;
+    background: linear-gradient(180deg, #fff1c2, #d8b15f); box-shadow: 0 0 10px rgba(231, 194, 115, .8);
+  }
+  .org-page.org-page .org-kicker {
+    display: inline-block; padding: 4px 11px; border-radius: 999px; color: #f2d58a;
+    border: 1px solid rgba(231, 194, 115, .45); background: rgba(231, 194, 115, .1);
+    box-shadow: 0 0 12px -4px rgba(242, 196, 92, .6);
+  }
+  .org-page.org-page .org-hero h1 { margin: 14px 0 14px; }
+  .org-page.org-page .org-hero > div > p { margin: 0; }
+  .org-page.org-page .org-hero aside strong {
+    display: inline-block; padding: 4px 12px; border-radius: 999px; color: #2a1a03;
+    background: linear-gradient(180deg, #f8d97c, #c9962f); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45);
+  }
+  .org-page.org-page .org-hero aside p { margin-top: 12px; }
+
+  .org-page.org-page .org-toolbar {
+    align-items: center; padding: 12px 14px 12px 18px; border-radius: 16px;
+    border: 1px solid rgba(231, 194, 115, .24);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .015)), #0f0e11;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .08);
+  }
+  .org-page.org-page .org-toolbar label > span { color: #e7c273; font-weight: 800; letter-spacing: .12em; font-size: 11px; }
+  .org-page.org-page .org-toolbar input {
+    border-radius: 999px; padding: 10px 16px; border-color: rgba(255, 255, 255, .14);
+    background: linear-gradient(180deg, rgba(0, 0, 0, .4), rgba(255, 255, 255, .03));
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, .5);
+  }
+  .org-page.org-page .org-toolbar input:focus { border-color: rgba(242, 196, 92, .6); box-shadow: inset 0 1px 3px rgba(0, 0, 0, .5), 0 0 10px -3px rgba(242, 196, 92, .7); outline: none; }
+  .org-page.org-page .org-toolbar > div {
+    gap: 4px; border-radius: 999px; border-color: rgba(231, 194, 115, .28);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .015)), rgba(10, 10, 11, .85);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), inset 0 -1px 3px rgba(0, 0, 0, .6);
+  }
+  .org-page.org-page .org-toolbar > div button { border-radius: 999px; padding: 9px 16px; }
+  .org-page.org-page .org-toolbar > div button:hover:not(.on) { color: #fff; background: rgba(255, 255, 255, .07); }
+  .org-page.org-page .org-toolbar > div button.on {
+    background: linear-gradient(180deg, #f8d97c, #c9962f); color: #2a1a03;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 0 12px -2px rgba(242, 196, 92, .7);
+  }
+  .org-page.org-page nav.org-toolbar button {
+    border-radius: 999px; padding: 9px 16px; color: #f2d58a;
+    border: 1px solid rgba(231, 194, 115, .4); background: rgba(231, 194, 115, .1);
+  }
+
+  .org-page.org-page .org-empty {
+    position: relative; overflow: hidden; padding: 16px 18px 16px 22px; border-radius: 14px; color: #d8d3c8;
+    border: 1px solid rgba(231, 194, 115, .24);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .015)), #0f0e11;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08);
+  }
+  .org-page.org-page .org-empty::before {
+    content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0;
+    background: linear-gradient(180deg, #fff1c2, #d8b15f); box-shadow: 0 0 10px rgba(231, 194, 115, .8);
+  }
+
+  .org-page.org-page .org-card {
+    border-radius: 18px; border-color: rgba(231, 194, 115, .26);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .01) 40%), #121114;
+    box-shadow: 0 16px 36px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .1);
+    transition: transform .16s, border-color .16s, box-shadow .2s;
+  }
+  .org-page.org-page .org-card:hover {
+    border-color: rgba(242, 196, 92, .55);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .12), 0 0 28px -8px rgba(242, 196, 92, .6);
+  }
+  .org-page.org-page .org-rank,
+  .org-page.org-page .org-entry {
+    border-color: rgba(231, 194, 115, .5);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, .02)), rgba(10, 8, 12, .7);
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18);
+  }
+  .org-page.org-page .org-metric {
+    border-radius: 10px; border-color: rgba(231, 194, 115, .2);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .015)), #0f0e11;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08);
+  }
+  .org-page.org-page .org-metric strong { color: #ffe29a; text-shadow: 0 0 8px rgba(242, 196, 92, .4); }
+  .org-page.org-page .org-card .org-primary {
+    border-radius: 999px;
+    background: linear-gradient(180deg, #ffe79a, #e0b04a 45%, #a97a18);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 0 0 1px rgba(255, 241, 194, .45), 0 8px 20px -6px rgba(242, 196, 92, .7);
+  }
+  .org-page.org-page .org-card .org-primary:disabled { filter: grayscale(.6); opacity: .6; box-shadow: none; }
+}

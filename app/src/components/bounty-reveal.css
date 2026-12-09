@@ -1,0 +1,63 @@
+.bounty-reveal{position:fixed;z-index:125;left:50%;top:43%;transform:translate(-50%,-50%);width:min(92vw,430px);height:360px;pointer-events:none;isolation:isolate;color:#fff;text-align:center;font-family:inherit;perspective:900px;filter:drop-shadow(0 15px 30px #0009)}
+.bounty-aura{position:absolute;inset:-15%;z-index:-1;background:radial-gradient(ellipse,#c7862250, #17120ce8 40%,transparent 70%);opacity:0;animation:bounty-arrive .5s ease-out forwards}
+.bounty-envelope{position:absolute;left:50%;top:80px;width:190px;height:128px;transform:translateX(-50%) rotate(-5deg);border-radius:12px;background:linear-gradient(130deg,#5d4222,#171714 28%,#26221b 65%,#aa7935);box-shadow:0 0 0 1px #e2bd7680,inset 0 0 0 5px #171715,0 22px 32px #0008;transition:transform .65s cubic-bezier(.2,.8,.2,1),opacity .55s;}
+.bounty-envelope-face{position:absolute;inset:7px;border:1px solid #b8934b66;border-radius:6px;background:linear-gradient(32deg,transparent 49.5%,#bd965933 50%,transparent 50.5%),linear-gradient(-32deg,transparent 49.5%,#bd965933 50%,transparent 50.5%)}
+.bounty-envelope-lid{position:absolute;inset:0 0 auto;height:80px;clip-path:polygon(0 0,100% 0,50% 100%);background:linear-gradient(165deg,#d5b66e,#71532b 30%,#25211a 90%);transform-origin:50% 0;transition:transform .65s cubic-bezier(.2,.8,.2,1);z-index:2;backface-visibility:visible}
+.bounty-seal{position:absolute;left:50%;top:43px;transform:translateX(-50%);z-index:3;width:49px;height:49px;display:grid;place-items:center;border-radius:50%;font:800 29px/1 Georgia,serif;color:#39220a;background:radial-gradient(circle at 30% 25%,#fff1b5,#e3b04d 55%,#86501a);border:3px double #fff0b7;box-shadow:0 4px 10px #0008;transition:transform .5s,opacity .4s}
+.bounty-reveal.opening .bounty-envelope{transform:translateX(-50%) rotate(0) scale(1.08)}
+.bounty-reveal.opening .bounty-envelope-lid,.bounty-reveal.revealed .bounty-envelope-lid{transform:rotateX(170deg)}
+.bounty-reveal.opening .bounty-seal,.bounty-reveal.revealed .bounty-seal{transform:translate(-50%,25px) scale(.4);opacity:0}
+.bounty-reveal.revealed .bounty-envelope{transform:translate(-50%,45px) scale(.72);opacity:0}
+.bounty-award{position:absolute;inset:87px 0 auto;opacity:0;transform:translateY(28px) scale(.8);transition:opacity .25s,transform .65s cubic-bezier(.15,1.45,.35,1)}
+.bounty-reveal.revealed .bounty-award{opacity:1;transform:none}
+.bounty-eyebrow{margin:0 0 9px;color:#f0cc83;font-size:11px;font-weight:750;letter-spacing:3px}
+.bounty-amount{display:block;padding:0 10px;font-size:clamp(44px,12vw,64px);line-height:1.16;letter-spacing:-1.5px;font-weight:900;color:#fff0bc;text-shadow:0 2px 0 #875017,0 0 24px #ffb83b80;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.bounty-unit{display:block;margin:5px 0 0;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#e5c98f}.bounty-winner{margin:13px 12px 0;font-size:19px;font-weight:750;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bounty-knockout{margin:7px 15px 0;font-size:12px;color:#d7c8ac;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bounty-dismiss{position:absolute;top:295px;left:50%;transform:translateX(-50%);pointer-events:auto;border:1px solid #b3935270;border-radius:999px;background:#161511e8;color:#f5dfad;min-height:40px;padding:8px 22px;font-family:inherit;font-weight:600;font-size:12px;line-height:1.2;letter-spacing:.5px;cursor:pointer}
+.bounty-dismiss:focus-visible{outline:2px solid #fff0bd;outline-offset:4px}.bounty-dismiss span{margin-left:10px;font-size:18px}
+.bounty-rays,.bounty-sparks{position:absolute;left:50%;top:155px;width:0;height:0;z-index:-1}.bounty-rays i{position:absolute;width:2px;height:130px;background:linear-gradient(transparent,#ffdc84a0,transparent);transform-origin:50% 0;transform:rotate(var(--angle)) scaleY(0);opacity:0}
+.bounty-reveal.revealed .bounty-rays i{animation:bounty-ray 1.8s var(--delay) ease-out both}
+.bounty-sparks i{position:absolute;width:8px;height:12px;border:1px solid #ffeb9e;background:linear-gradient(40deg,#a87523,#ffe9a2,#b67f2c);border-radius:2px;opacity:0}
+.bounty-reveal.revealed .bounty-sparks i{animation:bounty-spark 1.8s var(--delay) cubic-bezier(.12,.65,.4,1) both}
+@keyframes bounty-arrive{to{opacity:1}}@keyframes bounty-ray{15%{opacity:.9}45%{transform:rotate(var(--angle)) scaleY(1)}100%{transform:rotate(var(--angle)) scaleY(1.2);opacity:0}}@keyframes bounty-spark{5%{opacity:1}100%{transform:translate(var(--x),var(--y)) rotate(var(--turn));opacity:0}}
+@media(max-height:650px){.bounty-reveal{top:38%;transform:translate(-50%,-50%) scale(.82)}}
+@media(prefers-reduced-motion:reduce){.bounty-reveal *{animation:none!important;transition:none!important}.bounty-aura{opacity:1}.bounty-rays,.bounty-sparks,.bounty-envelope,.bounty-chest{display:none}.bounty-award{opacity:1;transform:none}}
+/* Mystery Bounty: a locked wooden treasure chest that opens to a gold glow. */
+.bounty-chest{--wood:repeating-linear-gradient(90deg,#6b4423 0 28px,#4e301a 28px 30px),linear-gradient(#8a5a2e,#3a2412);--band:linear-gradient(90deg,#7a5418,#f3d27a 45%,#a8741f);position:absolute;left:50%;top:70px;width:184px;height:156px;transform:translateX(-50%) rotate(-4deg);perspective:520px;filter:drop-shadow(0 22px 26px #000a);transition:transform .65s cubic-bezier(.2,.8,.2,1),opacity .55s}
+.bounty-chest-body{position:absolute;z-index:2;left:0;right:0;bottom:0;height:92px;border-radius:4px 4px 8px 8px;background:linear-gradient(90deg,transparent 22px,#d9ad4f 22px 32px,transparent 32px calc(100% - 32px),#d9ad4f calc(100% - 32px) calc(100% - 22px),transparent 0),repeating-linear-gradient(0deg,#5a3720 0 21px,#3b2412 21px 23px),#5a3720;box-shadow:inset 0 0 0 4px #b98a35,inset 0 6px 0 4px #f1cf7a,inset 0 -14px 18px #0007}
+.bounty-chest-lock{position:absolute;left:50%;top:14px;width:42px;height:48px;transform:translateX(-50%);clip-path:polygon(50% 0,100% 18%,100% 82%,50% 100%,0 82%,0 18%);background:radial-gradient(circle at 50% 38%,#1b0f05 0 6px,transparent 7px),linear-gradient(#1b0f05,#1b0f05) 50% 64%/6px 14px no-repeat,linear-gradient(140deg,#fff0b0,#d9a640 45%,#7a4f12);z-index:2}
+.bounty-chest-lid{position:absolute;left:-3px;right:-3px;top:4px;height:66px;border-radius:50% 50% 6px 6px/80% 80% 6px 6px;background:linear-gradient(90deg,transparent 25px,#d9ad4f 25px 35px,transparent 35px calc(100% - 35px),#d9ad4f calc(100% - 35px) calc(100% - 25px),transparent 0),var(--wood);box-shadow:inset 0 0 0 4px #b98a35,inset 0 -5px 0 4px #f1cf7a,inset 0 14px 18px #ffffff1c;transform-origin:50% 100%;transition:transform .6s cubic-bezier(.3,1.4,.4,1);z-index:3;display:grid;place-items:center}
+.bounty-chest-lid b{font:900 38px/1 Georgia,serif;color:#2a170a;text-shadow:0 1px 0 #a8743c80;transform:translateY(4px)}
+.bounty-chest-glow{position:absolute;left:50%;top:-6px;width:220px;height:140px;transform:translateX(-50%) scale(.3);border-radius:50%;background:radial-gradient(ellipse at 50% 60%,#fffbe0,#ffd25a 30%,#ff9a1f55 55%,transparent 70%);opacity:0;transition:transform .5s ease-out,opacity .35s;z-index:1}
+.bounty-reveal.opening .bounty-chest{transform:translateX(-50%) rotate(0) scale(1.06)}
+.bounty-reveal.opening .bounty-chest-lid,.bounty-reveal.revealed .bounty-chest-lid{transform:translateY(-40px) scale(.94,.86);z-index:0;filter:brightness(.55) saturate(1.2)}
+.bounty-reveal.opening .bounty-chest-glow{opacity:1;transform:translateX(-50%) scale(1.15)}
+.bounty-reveal.revealed .bounty-chest{transform:translate(-50%,45px) scale(.72);opacity:0}
+.bounty-reveal.opening .bounty-chest-body{box-shadow:inset 0 0 0 4px #b98a35,inset 0 10px 0 4px #ffe9a0,inset 0 22px 20px #ffc94d,inset 0 -14px 18px #0007}
+.bounty-reveal.opening .bounty-chest-lid b,.bounty-reveal.revealed .bounty-chest-lid b{opacity:0}
+/* The golden key slides in from the right, stops in the keyhole and turns a quarter. */
+.bounty-chest-key{position:absolute;left:calc(50% - 2px);top:29px;width:62px;height:8px;border-radius:4px;background:linear-gradient(#fff1b0,#d9a640 55%,#7a4f12);transform-origin:2px 50%;z-index:3;opacity:0;filter:drop-shadow(0 2px 2px #0009)}
+.bounty-chest-key::before{content:"";position:absolute;left:6px;top:7px;width:15px;height:10px;background:linear-gradient(90deg,#d9a640 0 4px,transparent 4px 7px,#d9a640 7px);clip-path:polygon(0 0,100% 0,100% 60%,60% 100%,0 100%)}
+.bounty-chest-key::after{content:"";position:absolute;right:-21px;top:-10px;width:20px;height:20px;border-radius:50% 50% 50% 0;transform:rotate(-135deg);border:5px solid #e9bd55;box-shadow:inset 0 0 0 1px #7a4f12,0 0 0 1px #7a4f1299}
+@keyframes bounty-key-turn{0%{opacity:0;transform:translate(70px,-34px) rotate(-24deg)}18%{opacity:1}55%{opacity:1;transform:translate(0,0) rotate(0)}68%{transform:translate(0,0) rotate(0)}100%{opacity:1;transform:translate(0,0) rotateX(72deg);filter:drop-shadow(0 0 10px #ffd25a) drop-shadow(0 2px 2px #0009)}}
+.bounty-reveal.sealed .bounty-chest-key{animation:bounty-key-turn .95s cubic-bezier(.3,.7,.3,1) forwards}
+.bounty-reveal.opening .bounty-chest-key{opacity:0;transform:rotateX(72deg);transition:opacity .25s}
+/* Mystery Bounty: the amount hangs on a wooden board with a gold trim and four gold rivets. */
+.bounty-board{display:inline-block;min-width:min(290px,calc(100% - 32px));max-width:calc(100% - 32px);box-sizing:border-box;margin:0 auto;padding:9px 40px 10px;border-radius:4px;background:radial-gradient(circle at 13px 13px,#fff3a0 0 1.5px,#c8963f 2px 2.8px,#2a1509 3.3px,transparent 3.8px),radial-gradient(circle at calc(100% - 13px) 13px,#fff3a0 0 1.5px,#c8963f 2px 2.8px,#2a1509 3.3px,transparent 3.8px),radial-gradient(circle at 13px calc(100% - 13px),#fff3a0 0 1.5px,#c8963f 2px 2.8px,#2a1509 3.3px,transparent 3.8px),radial-gradient(circle at calc(100% - 13px) calc(100% - 13px),#fff3a0 0 1.5px,#c8963f 2px 2.8px,#2a1509 3.3px,transparent 3.8px),repeating-linear-gradient(0deg,transparent 0 6px,#00000012 6px 7px,transparent 7px 15px,#ffffff08 15px 16px,transparent 16px 23px),linear-gradient(#7c4c30,#6f4229 40%,#5e3622 78%,#4c2918);box-shadow:inset 0 2px 0 #b8762e,inset 0 3px 0 #1d0f0a,inset 0 -2px 0 #2e170b,0 0 0 1px #140904,0 12px 24px #000b;transform-origin:50% 0}
+.bounty-board .bounty-eyebrow{margin-bottom:4px;color:#ffd98a;text-shadow:0 1px 0 #2a170a}
+.bounty-board .bounty-amount{padding:0;font-size:clamp(38px,10vw,54px);text-shadow:0 2px 0 #2a170a,0 0 18px #ffb83b90}
+.bounty-board .bounty-unit{margin-top:2px;color:#f0d79c;text-shadow:0 1px 0 #2a170a}
+@keyframes bounty-board-drop{0%{transform:translateY(-26px) rotate(-4deg)}60%{transform:translateY(3px) rotate(1.5deg)}100%{transform:none}}
+.bounty-reveal.revealed .bounty-board{animation:bounty-board-drop .7s cubic-bezier(.2,.9,.3,1.2) both}
+/* Big Mystery prize: a gold title over the board, a rainbow arc behind the chest and fireworks. */
+.bounty-big-title{margin:0 0 8px;font:900 clamp(26px,7vw,36px)/1 Georgia,serif;letter-spacing:1px;background:linear-gradient(#fff6c8,#ffd25a 45%,#c27a12 55%,#ffe08a);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 #5a3208) drop-shadow(0 0 14px #ffb83b88);transform:scale(.4);opacity:0}
+.bounty-reveal.big.revealed .bounty-big-title{animation:bounty-title-pop .6s cubic-bezier(.2,1.6,.4,1) .15s both}
+@keyframes bounty-title-pop{0%{opacity:0;transform:scale(.4)}100%{opacity:1;transform:scale(1)}}
+.bounty-rainbow{position:absolute;left:50%;top:40px;width:340px;height:170px;transform:translateX(-50%) scale(.6);border-radius:170px 170px 0 0;background:radial-gradient(circle at 50% 100%,transparent 0 56%,#ff5a5a66 56% 60%,#ffb05a66 60% 64%,#ffe65a66 64% 68%,#7aff8a66 68% 72%,#5ab8ff66 72% 76%,#a77aff66 76% 80%,transparent 80%);opacity:0;transition:opacity .5s,transform .8s cubic-bezier(.2,.9,.3,1);pointer-events:none}
+.bounty-reveal.big.revealed .bounty-rainbow{opacity:1;transform:translateX(-50%) scale(1)}
+.bounty-fireworks{position:absolute;inset:0;pointer-events:none}
+.bounty-fireworks i{position:absolute;left:var(--fx);top:var(--fy);width:6px;height:6px;border-radius:50%;color:var(--fc);opacity:0;box-shadow:0 -34px 0 currentColor,24px -24px 0 currentColor,34px 0 0 currentColor,24px 24px 0 currentColor,0 34px 0 currentColor,-24px 24px 0 currentColor,-34px 0 0 currentColor,-24px -24px 0 currentColor}
+.bounty-reveal.big.revealed .bounty-fireworks i{animation:bounty-firework 1.1s ease-out var(--fd) 2 both}
+@keyframes bounty-firework{0%{opacity:1;transform:scale(.1)}70%{opacity:1}100%{opacity:0;transform:scale(1.25)}}
+@media(prefers-reduced-motion:reduce){.bounty-fireworks{display:none}.bounty-reveal.big .bounty-big-title{opacity:1;transform:none}}

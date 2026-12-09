@@ -38,6 +38,7 @@ test('a graceful restart keeps a seated player in the event with their entry int
 
     await srv.stop('SIGTERM');
     const db = new DatabaseSync(join(dataDir, 'ggpoker.db'), { readOnly: true });
+    db.exec('PRAGMA busy_timeout = 5000');
     try {
       const forfeits = db.prepare("SELECT COUNT(*) n FROM transactions WHERE memo LIKE '%forfeited%'").get().n;
       assert.equal(forfeits, 0, 'the restart forfeited a seated entry');

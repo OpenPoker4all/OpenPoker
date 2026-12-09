@@ -10,7 +10,7 @@ const FORYOU = ['foryou-freebie', 'foryou-ocean', 'foryou-live-series'];
 const CASINO = ['casino-olympus-gold', 'casino-disco-cat', 'casino-robo-rush', 'casino-clover-cash'];
 
 test('every new card uses its webp art and the file exists', () => {
-  const feed = read('src/components/home/HomeFeed.tsx');
+  const feed = (read('src/components/home/HomeFeed.tsx') + read('src/components/home/ForYouRow.tsx'));
   for (const name of [...FORYOU, ...CASINO]) {
     assert.match(feed, new RegExp(`${name}\\.webp`), name);
     assert.ok(fs.existsSync(path.join(root, `public/assets/ui/creatives/${name}.webp`)), name);
@@ -19,8 +19,8 @@ test('every new card uses its webp art and the file exists', () => {
 });
 
 test('For You and Casino cards draw their names as live text', () => {
-  const feed = read('src/components/home/HomeFeed.tsx');
-  for (const title of ['Daily Freebie', 'DanGG Rewards', 'Live Series', 'Olympus Gold', 'Disco Cat', 'Robo Rush', 'Clover Cash']) {
+  const feed = (read('src/components/home/HomeFeed.tsx') + read('src/components/home/ForYouRow.tsx'));
+  for (const title of ['Daily Freebie', 'OpenPlayers Rewards', 'Live Series', 'Olympus Gold', 'Disco Cat', 'Robo Rush', 'Clover Cash']) {
     assert.ok(feed.includes(title), title);
   }
   assert.match(feed, /hf-casino-label/);

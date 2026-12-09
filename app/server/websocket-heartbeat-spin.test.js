@@ -52,6 +52,7 @@ test('three-player network black hole is detected and rejoined Spin settles once
     const stake = 5000, before = await Promise.all(users.map(u => srv.balance(u.token)));
     const table = await post('/api/tables/host', users[0].token, { economy: 'play_money', game: 'spingold', name: 'Humans only', stake });
     db = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'));
+    db.exec('PRAGMA busy_timeout = 5000');
     const entries = () => db.prepare("SELECT * FROM transactions WHERE kind='buyin' AND session_id LIKE ?").all(`${table.id}:%`);
     assert.equal((await srv.post('/api/marketplace/chips/spin-tickets', { token: users[0].token, body: { tableId: table.id, key: 'wrong-economy' } })).status, 409);
     for (const [i, u] of users.entries()) {

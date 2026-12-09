@@ -88,7 +88,7 @@ test('the last standing player wins across flights and the event closes', () => 
   table.handNo = 1;
   bust(table, 'p2');
 
-  // DanGG rule: two entrants pay one place, the whole pool to the winner.
+  // OpenPlayers rule: two entrants pay one place, the whole pool to the winner.
   assert.deepEqual(calls.busts.map((b) => [b.place, b.payout]), [[2, 0]]);
   assert.equal(room.winner.id, 'p1');
   assert.equal(calls.winners.length, 1);

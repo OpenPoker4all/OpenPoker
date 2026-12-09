@@ -26,7 +26,7 @@ export function createGitHubStarRoutes({ json, readBody, clientKey, env = proces
     res.writeHead(status, { ...SECURITY_HEADERS, 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer',
       'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" });
     // Only fixed application strings are rendered; OAuth response text is never reflected.
-    res.end(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${heading} · DanGG</title><style>body{margin:0;background:#100b12;color:#fff;font:18px system-ui;min-height:100dvh;display:grid;place-items:center}main{max-width:420px;padding:28px;text-align:center}.star{color:#ffd54a;font-size:72px}a{display:inline-block;background:#ffd54a;color:#201500;padding:14px 24px;border-radius:12px;text-decoration:none;font-weight:700}p{line-height:1.5}</style><main><div class="star" aria-hidden="true">★</div><h1>${heading}</h1><p>${message}</p><a href="/">Back to DanGG</a></main></html>`);
+    res.end(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${heading} · OpenPlayers</title><style>body{margin:0;background:#100b12;color:#fff;font:18px system-ui;min-height:100dvh;display:grid;place-items:center}main{max-width:420px;padding:28px;text-align:center}.star{color:#ffd54a;font-size:72px}a{display:inline-block;background:#ffd54a;color:#201500;padding:14px 24px;border-radius:12px;text-decoration:none;font-weight:700}p{line-height:1.5}</style><main><div class="star" aria-hidden="true">★</div><h1>${heading}</h1><p>${message}</p><a href="/">Back to OpenPlayers</a></main></html>`);
   }
 
   return async function handleGitHubStar(req, res, url) {
@@ -40,7 +40,7 @@ export function createGitHubStarRoutes({ json, readBody, clientKey, env = proces
       if (req.method !== 'POST') { json(res, 405, { error: 'Use POST to authorize a star.' }); return true; }
       if (!configured) { json(res, 503, { error: 'GitHub authorization is not available yet. You can still star OpenPoker directly on GitHub.' }); return true; }
       if (req.headers.origin !== origin || !/^application\/json(?:;|$)/i.test(req.headers['content-type'] || '')) {
-        json(res, 403, { error: 'Open this request from DanGG.' }); return true;
+        json(res, 403, { error: 'Open this request from OpenPlayers.' }); return true;
       }
       const key = clientKey(req) || req.socket?.remoteAddress || 'unknown';
       if (limiter.isBlocked(key, now())) { json(res, 429, { error: 'Please wait before trying GitHub authorization again.' }); return true; }
@@ -66,13 +66,13 @@ export function createGitHubStarRoutes({ json, readBody, clientKey, env = proces
     const entry = pending.get(state);
     const binding = String(req.headers.cookie || '').split(';').map(part => part.trim()).find(part => part.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1) || '';
     if (!configured || !entry || entry.expires <= now() || !/^[a-f0-9]{64}$/.test(binding) || !timingSafeEqual(Buffer.from(binding), Buffer.from(entry.binding))) {
-      result(res, 400, 'Authorization expired', 'No star was added by this request. Return to DanGG and try again.'); return true;
+      result(res, 400, 'Authorization expired', 'No star was added by this request. Return to OpenPlayers and try again.'); return true;
     }
     pending.delete(state); // Consume before network calls so the callback cannot be replayed.
     res.setHeader('set-cookie', cookie('', 0));
-    if (url.searchParams.has('error')) { result(res, 200, 'No star added', 'You declined GitHub authorization. You can continue using DanGG.'); return true; }
+    if (url.searchParams.has('error')) { result(res, 200, 'No star added', 'You declined GitHub authorization. You can continue using OpenPlayers.'); return true; }
     const code = url.searchParams.get('code');
-    if (!code || code.length > 1024) { result(res, 400, 'Authorization failed', 'No star was added. Please try again from DanGG.'); return true; }
+    if (!code || code.length > 1024) { result(res, 400, 'Authorization failed', 'No star was added. Please try again from OpenPlayers.'); return true; }
     try {
       const exchange = await request('https://github.com/login/oauth/access_token', { method: 'POST', headers: { accept: 'application/json', 'content-type': 'application/json' },
         body: JSON.stringify({ client_id: clientId, client_secret: clientSecret, code, redirect_uri: callback, code_verifier: entry.verifier }) });
@@ -80,11 +80,11 @@ export function createGitHubStarRoutes({ json, readBody, clientKey, env = proces
       const token = await exchange.json();
       if (typeof token.access_token !== 'string' || !token.access_token.startsWith('ghu_') || token.token_type?.toLowerCase() !== 'bearer') throw new Error('invalid GitHub App token');
       const starred = await request(`https://api.github.com/user/starred/${REPOSITORY}`, { method: 'PUT', headers: {
-        accept: 'application/vnd.github+json', authorization: `Bearer ${token.access_token}`, 'X-GitHub-Api-Version': '2026-03-10', 'user-agent': 'DanGG-Star', 'content-length': '0' } });
+        accept: 'application/vnd.github+json', authorization: `Bearer ${token.access_token}`, 'X-GitHub-Api-Version': '2026-03-10', 'user-agent': 'OpenPlayers-Star', 'content-length': '0' } });
       if (starred.status !== 204) throw new Error('star not confirmed');
       result(res, 200, 'Thank you for your star!', 'GitHub confirmed that OpenPoker is starred by the account you authorized. An existing star is kept; it is never counted twice.');
     } catch {
-      result(res, 502, 'Star not confirmed', 'We could not confirm your star with GitHub. Please check the repository on GitHub or try again from DanGG.');
+      result(res, 502, 'Star not confirmed', 'We could not confirm your star with GitHub. Please check the repository on GitHub or try again from OpenPlayers.');
     }
     // Visitor access/refresh tokens are never logged, sent to the browser or persisted.
     return true;

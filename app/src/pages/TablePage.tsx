@@ -1,8 +1,11 @@
+import {BountyReveal,type BountyAward} from '../components/BountyReveal';
+import {GoDealPanel} from '../components/GoDealPanel';
+import { consumeSpinIntent, spinChips, spinTableChips } from '../lib/spinEntry';
 import { EMERALD_RAIL_RATIO } from '../game/tableStage';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { seatFlag } from '../lib/seatFlag';
 import { useApp } from '../lib/store';
-import { api, chips, getToken, money } from '../lib/api';
+import { api, chips, getToken } from '../lib/api';
 import { sound } from '../lib/sound';
 import { PlayingCard } from '../components/Card';
 import { FxEffect, type FxName } from '../components/FxEffect';
@@ -17,11 +20,12 @@ import { squeezePluginApi } from '../lib/squeeze-plugin-api';
 import { runSchedule } from '../game/runItPacing';
 import { boardAwards } from '../game/runItAwards';
 import { keepPreAction, resolvePreAction, type PreAction } from '../game/preAction';
-import { WIN_BANNER_MS, heroHoldsHand, heroWon, showdownComplete, showdownPlan } from '../game/showdown';
+import { MUCK_AFTER_PAYOUT_MS, WIN_BANNER_MS, heroHoldsHand, heroWon, mucksAfterPayout, showdownComplete, showdownPlan } from '../game/showdown';
 import { ALLIN_SPARKS } from '../game/allinFx';
 import { readJoinWaitForBlinds, saveJoinWaitForBlinds } from '../game/tableOptions';
 import { clearSeatedHere, markSeatedHere, wasSeatedHere } from '../lib/seatSession';
-import { turnUrgencyClass, timeBankOffered } from '../game/turnClock';
+import { rememberRecentTable } from '../lib/forYou';
+import { turnUrgencyClass, timeBankOffered, chessClockLeftMs, clockLabel } from '../game/turnClock';
 import { seatNick, isAllInStatus } from '../game/seatLabel';
 import { autoTopUpAmount } from '../lib/autoTopUp';
 import { DEFAULT_NOTE_COLOR, noteColorHex, noteColorTitle, normalizeLabels } from '../lib/noteColors';
@@ -32,23 +36,37 @@ import { amountLabel, betInputUnit, fromInputValue, toInputValue } from '../lib/
 import { usePref } from '../lib/usePref';
 import { saveSettings } from '../lib/settingsStore';
 import { addChipsLimits, autoReduceOptions, chipControls, removeChipsLimits } from '../game/chipMoves';
-import { LOOK_KEY, ROOM_BGS, TABLE_THEMES, parseLookOverrides, resolveLook, withLookOverride, type LookOverride, type LookOverrides } from '../lib/tableLook';
+import { LOOK_KEY, ROOM_BGS, ROOM_BG_LABELS, TABLE_THEMES, TABLE_THEME_LABELS, parseLookOverrides, resolveLook, withLookOverride, type LookOverride, type LookOverrides } from '../lib/tableLook';
 import { APP_BUILD, APP_VERSION, buildLabel } from '../lib/version';
 import { useWaitlist } from '../lib/waitlistState';
 import { formatCountdown, queuePositionLabel } from '../lib/waitlist';
 import { useOfferSeconds } from '../components/SeatOfferModal';
 import { TableChat } from '../components/table/TableChat';
 import { SeatReaction } from '../components/table/SeatReaction';
+import { HeroEmote } from '../components/table/HeroEmote';
 import { ReportPlayerModal } from '../components/table/ReportPlayerModal';
 import { CashDropBanner } from '../components/table/CashDropBanner';
 import { DailyLeaderboardRibbon } from '../components/table/DailyLeaderboardRibbon';
 import { TournamentHud } from '../components/table/TournamentHud';
+import { SeatBounty, type SeatKnockoutFx } from '../components/table/SeatBounty';
+import { pkoSeatKnockout } from '../lib/seatBounty';
+import { ChipRankMedal } from '../components/table/ChipRankMedal';
+import { ReentryPrompt } from '../components/table/ReentryPrompt';
+import { TourneyRebuyPrompt } from '../components/table/TourneyRebuyPrompt';
+import { TourneyAddonPrompt } from '../components/table/TourneyAddonPrompt';
+import { activeRebuyOffer, addonAnswerKey, rebuyClosedNotice, rebuyPeriodKey, shouldOfferAddon } from '../lib/tourney-reloads';
+import { BreakCard } from '../components/table/BreakCard';
+import { BreakLeaderboard } from '../components/table/BreakLeaderboard';
+import { tableTitleLine } from '../lib/tableTitleLine';
+import { MttTableControls } from '../components/table/MttTableControls';
 import type { CashDropEvent } from '../lib/cashDrop';
 import { useTableChatStore } from '../lib/useTableChat';
 import type { ChatLine, ReactionId } from '../lib/tableChat';
 import { sitOutClock, straddlePrompt, type StraddleAsk } from '../game/straddlePrompt';
 import { runChoice, runsLabel, runsShort, type RunAsk } from '../game/runChoice';
 import { inward, seatLayout, phoneBlindSpot, type Spot } from '../game/tableStage';
+import { placeShownCards } from '../game/placeShownCards';
+import { placeDealerButton } from '../game/placeDealerButton';
 import { TableOptionsSheet } from '../components/table/TableOptionsSheet';
 import { useHoldTips } from '../lib/holdTips';
 import { SeatDock } from '../components/table/SeatDock';
@@ -63,14 +81,17 @@ import type { QuickFoldState } from '../game/fastFold';
 import FastFoldButton from '../components/table/FastFoldButton';
 import { BuyInDialog, TakeSeatControl, type Reservation } from '../components/TakeSeat';
 import { NATIVE_TABLE_WIDTH, PAYOUT_EASING, PAYOUT_FADE_MS, PAYOUT_HOLD_MS, PAYOUT_STOP_PX, PAYOUT_TRANSFER_MS, payoutShares, potOffset, stopShort, type PayoutShare } from '../game/payoutMotion';
-import { bubbleLabel, finishTitle, finishToast, ordinal, PayoutRow } from '../lib/tournamentPrizes';
+import { finishBreakdown, finishPrizeText, finishTitle, finishToast, ordinal, PayoutRow, tablePrizeText } from '../lib/tournamentPrizes';
+import { FinishPrizeSplit } from '../components/table/FinishPrizeSplit';
 import { cashChips, organizerChipsApi } from '../lib/organizer-chips-api';
+import { appLocale } from '../lib/appLocale';
+import { playMoney } from '../lib/tournamentMoney';
 
 type PlayerState = {
   seat: number; id?: string; nick?: string; country?: string; avatar?: string; stack?: number; bet?: number; totalBet?: number;
-  folded?: boolean; allIn?: boolean; inHand?: boolean; sittingOut?: boolean; isBot?: boolean; isMe?: boolean;
-  reveal?: boolean; shown?: number[]; showAtEnd?: number[]; cards?: string[]; sitOutNext?: boolean; timeBankCards?: number; lastAction?: { action: string; amount: number } | null;
-  winAmount?: number; empty?: boolean; reserved?: boolean; mine?: boolean; disconnected?: boolean; autoStraddle?: boolean; sitOutEndsAt?: number; waitForBlinds?: boolean; waitingForBigBlind?: boolean;
+  folded?: boolean; allIn?: boolean; inHand?: boolean; addonTaken?: boolean; rebuysUsed?: number; rebuyOfferUntil?: number; pendingChips?: number; sittingOut?: boolean; isBot?: boolean; isMe?: boolean;
+  reveal?: boolean; shown?: number[]; showAtEnd?: number[]; cards?: string[]; sitOutNext?: boolean; timeBankCards?: number; chessClockMs?: number; lastAction?: { action: string; amount: number } | null;
+  winAmount?: number; bounty?: number; empty?: boolean; reserved?: boolean; mine?: boolean; disconnected?: boolean; autoStraddle?: boolean; sitOutEndsAt?: number; waitForBlinds?: boolean; waitingForBigBlind?: boolean;
   leaveAfterHand?: boolean; sitOutNextBigBlind?: boolean; sitOutAll?: boolean;
   /** Own seat only: whether to be asked to run it more than once when all-in. */
   runItAsk?: boolean;
@@ -87,11 +108,14 @@ type TableState = {
   button: number; sbSeat?: number; bbSeat?: number; handNo: number; turnNo?: number; street: string; board: string[]; pot: number; currentBet: number;
   minRaise: number; actor: string | null; actionEndsAt: number; now: number; result: any;
   timeBankUsed?: number[];
-  allInEquity?: { handNo: number; board: string[]; estimated: boolean; samples: number; players: { seat: number; percent: number }[] } | null;
+  chessClock?: { playerId: number | string; startedAt: number } | null;
+  allInEquity?: { handNo: number; board: string[]; estimated: boolean; samples: number; decimalPlaces?: number; players: { seat: number; percent: number }[] } | null;
   pots?: number[];
   players: PlayerState[]; log: any[]; minBuyin?: number; maxBuyin?: number; ownerId?: number | null; private?: boolean; bombPot?: boolean; handId?: string | null;
   walletKind?: 'organizer_chips' | 'play_money'; organizerId?: number | null; organizerBalance?: number; spinTicketValue?: number;
   spin?: {
+    chipUnit?: 1 | 100;
+    startingChips?: number | null;
     payoutModel?: 'pooled';
     multiplier: number | null;
     prize: number;
@@ -104,7 +128,7 @@ type TableState = {
     finished?: { id: string | number; nick: string; place: number; payout: number }[];
     winner: any;
   } | null;
-  tournament?: { id?: string | null; name: string; prizePool: number; level: number; winner: any; mode?: string; bounty?: number; ticket?: string; nextBlindAt?: number | null; handForHand?: boolean; managed?: boolean; tableIndex?: number; tables?: number; playersLeft?: number | null; payouts?: PayoutRow[] } | null;
+  tournament?: { nextPayout?:number; nextPayoutJump?:{place:number;amount:number}|null; goDealAvailable?:boolean; rebuyOpen?: boolean; addonOpen?: boolean; reloadVia?: 'tournament' | 'socket'; reloadCurrency?: 'PLAY' | 'USD' | null; breakUntil?: number | null; mysteryBattleStage?: string; id?: string | null; name: string; prizePool: number; level: number; winner: any; mode?: string; bounty?: number; bountyVariant?: string; progressiveBounty?: boolean; ticket?: string; nextBlindAt?: number | null; handForHand?: boolean; managed?: boolean; tableIndex?: number; tables?: number; playersLeft?: number | null; payouts?: PayoutRow[]; chipLeaders?: (number | string)[] | null; buyin?: number | null; fee?: number | null } | null;
   straddle?: boolean;
   straddleAsk?: StraddleAsk | null;
   /** Set only for an all-in player being asked how many times to run it. */
@@ -123,6 +147,10 @@ type TableState = {
 // Observed Jackpot SNG multipliers (server/spin.js), shown on the intro wheel.
 const SPIN_WHEEL_MULTIPLIERS = [2, 3, 4, 5, 10, 50, 100, 20000];
 const DEFAULT_ACTION_TIME_MS = 15000;
+/** How long a progressive knockout plays on the winner's seat plaque (the CSS runs for 2s). */
+const PKO_SEAT_KNOCKOUT_MS = 2200;
+/** How long the action bar ignores taps after the squeeze closes (a tap on Open must not reach Raise). */
+const SQUEEZE_SETTLE_MS = 450;
 const HOTKEY_HINT_KEYS = ['ggpoker.hotkeyHints'];
 const HOTKEY_MAP_KEYS = [HOTKEYS_KEY];
 const STACK_MODE_KEYS = ['ggpoker.stackMode'];
@@ -142,7 +170,7 @@ function useNarrowScreen(maxWidth = 760) {
 }
 
 /** Blind posts already show as the seat's SB/BB marker and its bet, so they get no action label. */
-const BLIND_POSTS = new Set(['SB', 'BB']);
+const BLIND_POSTS = new Set(['SB', 'BB', 'Post Blind(s)']);
 const BOT_FACES = 20;
 const botFace = (nick?: string | null) => {
   const sum = [...(nick || 'bot')].reduce((a, c) => a + c.charCodeAt(0), 0);
@@ -170,6 +198,12 @@ export function TablePage({ tableId }: { tableId: string }) {
   const [spinShow, setSpinShow] = useState(false);
   const [spinWin, setSpinWin] = useState<any>(null);
   const [tourneyWin, setTourneyWin] = useState<any>(null);
+  const [reentry, setReentry] = useState<any>(null);
+  /** The GG rebuy offer (its deadline) this player declined; the offer itself comes from the seat. */
+  const [rebuyDeclined, setRebuyDeclined] = useState<number | null>(null);
+  /** Re-reads the stored add-on answers after the player answers one. */
+  // Answers given in this tab, for when browser storage is unavailable.
+  const [addonAnswers, setAddonAnswers] = useState<string[]>([]);
   const [allInFx, setAllInFx] = useState(false);
   // Cards shown to the table this hand (cards_shown), drawn with the fade-up.
   const [shownFx, setShownFx] = useState<{ hand: number; seats: Record<number, number[]> }>({ hand: -1, seats: {} });
@@ -217,7 +251,7 @@ export function TablePage({ tableId }: { tableId: string }) {
   const [noteColor, setNoteColor] = useState(DEFAULT_NOTE_COLOR);
   const [noteLabels, setNoteLabels] = useState<string[]>(() => normalizeLabels(null));
   const [autoRebuy, setAutoRebuy] = useState(() => localStorage.getItem('ggpoker.autorebuy') === '1');
-  const [autoMuck, setAutoMuck] = useState(() => localStorage.getItem('ggpoker.automuck') === '1');
+  const [autoMuck, setAutoMuck] = useState(() => localStorage.getItem('ggpoker.automuck') !== '0');
   const [autoTopup] = useState(() => localStorage.getItem('ggpoker.autoTopup') === '1');
   const [topupTrigger] = useState(() => Number(localStorage.getItem('ggpoker.topupTrigger') || 25));
   const [topupTarget] = useState(() => Number(localStorage.getItem('ggpoker.topupTarget') || 100));
@@ -262,6 +296,10 @@ export function TablePage({ tableId }: { tableId: string }) {
     return () => { cancelled = true; window.removeEventListener('focus', refresh); };
   }, [tableId, user?.id]);
   const [squeezing, setSqueezing] = useState(false);
+  // The squeeze's Open button sits where Raise is; for a moment after the panel closes the bar
+  // ignores taps, so the tap that opened the cards never lands on Raise.
+  const [squeezeSettling, setSqueezeSettling] = useState(false);
+  const wasSqueezingRef = useRef(false);
   const squeezeHostRef = useRef<HTMLDivElement | null>(null);
   const squeezeHandRef = useRef<number | null>(null);
   const firstStateRef = useRef(true);
@@ -287,6 +325,11 @@ export function TablePage({ tableId }: { tableId: string }) {
   };
   const [fxEffect, setFxEffect] = useState<FxName | null>(null);
   const clearFx = useCallback(() => setFxEffect(null), []);
+  const [bountyReveals,setBountyReveals]=useState<BountyAward[]>([]);
+  const finishBountyReveal=useCallback(()=>setBountyReveals(q=>q.slice(1)),[]);
+  // Progressive knockouts play on the winner's seat plaque (keyed by player id), not as a pop-up.
+  const [seatKnockouts,setSeatKnockouts]=useState<Record<string,SeatKnockoutFx>>({});
+  const playBountyReveal=useCallback((big:boolean)=>{sound.play('coin');if(big)sound.play('fireworks',{volume:.7});},[]);
   const spinIntroSeen = useRef(false);
   const [squeeze, setSqueeze] = useState(false);
   const autoRebuyPending = useRef(false);
@@ -317,6 +360,16 @@ export function TablePage({ tableId }: { tableId: string }) {
     const id = window.setTimeout(() => setRunReleasedHand(hand), duration);
     return () => window.clearTimeout(id);
   }, [runPlan, state?.street, state?.handNo, state?.allInEquity?.handNo]);
+  // All-in hands stay face up through the runout and the payout; once the money has reached the winner the
+  // losing hands are mucked (mucksAfterPayout), and only the winners' cards stay on the table.
+  const [muckedHand, setMuckedHand] = useState<number | null>(null);
+  useEffect(() => {
+    if (state?.street !== 'ended' || runReleasedHand == null || runReleasedHand !== state.handNo) return;
+    const hand = runReleasedHand;
+    const id = window.setTimeout(() => setMuckedHand(hand), MUCK_AFTER_PAYOUT_MS);
+    return () => window.clearTimeout(id);
+  }, [runReleasedHand, state?.handNo, state?.street]);
+  const losersMucked = state?.street === 'ended' && muckedHand === state.handNo;
   useEffect(() => {
     const hand = state?.handNo;
     setShownRunAwards({ hand: hand ?? -1, count: 0 });
@@ -374,6 +427,24 @@ export function TablePage({ tableId }: { tableId: string }) {
   const stageModeRef = useRef<'wide' | 'portrait'>('wide');
   const wsRef = useRef<WebSocket | null>(null);
   const stateRef = useRef<TableState | null>(null);
+  /**
+   * GG tells the table once when the rebuy period closes. The last state this player saw is kept
+   * per tournament, so a table move or final-table merge at the cutoff cannot lose the notice; a
+   * spectator or a player who first sees the period closed gets none.
+   */
+  const noteRebuyPeriod = (s: TableState) => {
+    const t = s.tournament;
+    if (!t?.id || !user || !s.players.some((p) => p && p.isMe) || typeof t.rebuyOpen !== 'boolean') return;
+    const key = rebuyPeriodKey(user.id, t.id);
+    const prev = stateRef.current?.tournament;
+    let wasOpen: boolean | undefined = prev && prev.id === t.id ? prev.rebuyOpen : undefined;
+    if (wasOpen === undefined) {
+      try { const seen = sessionStorage.getItem(key); wasOpen = seen == null ? undefined : seen === '1'; } catch { /* storage off */ }
+    }
+    const notice = rebuyClosedNotice({ wasOpen, isOpen: t.rebuyOpen, finished: !!t.winner });
+    if (notice) toast({ kind: 'info', ...notice });
+    try { sessionStorage.setItem(key, t.rebuyOpen ? '1' : '0'); } catch { /* storage off */ }
+  };
   const mySeatRef = useRef<number | null>(null);
   const fxId = useRef(1);
   const retry = useRef<number | null>(null);
@@ -418,7 +489,22 @@ export function TablePage({ tableId }: { tableId: string }) {
     ws.onopen = () => {
       if (wsRef.current !== ws) return;
       setConnected(true);
-      ws.send(JSON.stringify({ type: 'join_table', tableId, buyin, observe, rejoin: everJoined.current || wasSeatedHere(tableId), seat: seatParam != null ? Number(seatParam) : null, waitForBlinds: joinWaitRef.current }));
+      const rejoin = everJoined.current || wasSeatedHere(tableId);
+      const url = new URL(window.location.href);
+      const [route, search] = url.hash.split('?');
+      const params = new URLSearchParams(search);
+      const intent = params.get('spinEntry');
+      let spinInsurance = false;
+      if (intent) {
+        params.delete('spinEntry');
+        history.replaceState(history.state,'',route+'?'+params);
+        spinInsurance = consumeSpinIntent(intent,tableId,Number(userKey),buyin);
+        if (!spinInsurance && !rejoin && !observe) {
+          toast({kind:'error',title:'Spin entry expired',body:'Choose your entry again in the lobby.'});
+          ws.close(); navigate('/lobby?game=spin'); return;
+        }
+      }
+      ws.send(JSON.stringify({ type: 'join_table', tableId, buyin, observe, rejoin, ...(spinInsurance && !observe ? {spinInsurance:true} : {}), seat: seatParam != null ? Number(seatParam) : null, waitForBlinds: joinWaitRef.current }));
     };
     ws.onmessage = (ev) => {
       if (wsRef.current !== ws) return;
@@ -429,6 +515,7 @@ export function TablePage({ tableId }: { tableId: string }) {
         tableEpoch.current = s.tableEpoch || null;
         lastSeq.current = s.tableVersion || 0;
         const collected = collectedWagers(stateRef.current, s);
+        noteRebuyPeriod(s);
         stateRef.current = s;
         collected.forEach((w) => collectWager(w.seat));
         setState(s);
@@ -453,7 +540,7 @@ export function TablePage({ tableId }: { tableId: string }) {
         setReservation({ seat: msg.seat, until: msg.until });
       } else if (msg.type === 'joined') {
         everJoined.current = true;
-        if (!msg.observe) markSeatedHere(tableId);
+        if (!msg.observe) { markSeatedHere(tableId); rememberRecentTable(tableId); }
         setMySeat(msg.seat);
         if (msg.observe) setObserving(true); else {
           setObserving(false);
@@ -592,7 +679,7 @@ export function TablePage({ tableId }: { tableId: string }) {
     const label = document.createElement('span');
     // The socket handler keeps the first render's closures: read the live table state here.
     const tourney = !!stateRef.current?.tournament || stateRef.current?.walletKind === 'organizer_chips';
-    label.textContent = tourney ? Math.round(share.amount).toLocaleString('en-US') : money(share.amount);
+    label.textContent = tourney ? Math.round(share.amount).toLocaleString(appLocale()) : playMoney(share.amount);
     node.appendChild(document.createElement('i'));
     node.appendChild(label);
     el.appendChild(node);
@@ -685,13 +772,13 @@ export function TablePage({ tableId }: { tableId: string }) {
       }
       if (Array.isArray(evt.cards)) sound.play('show', { volume: .5 });
     } else if (evt.type === 'insurance_bought') {
-      toast({ kind: 'info', title: 'Insurance bought', body: `Premium ${money(evt.premium)} for the next hand` });
+      toast({ kind: 'info', title: 'Insurance bought', body: `Premium ${playMoney(evt.premium)} for the next hand` });
     } else if (evt.type === 'insurance_paid') {
-      toast({ kind: 'reward', title: 'Insurance paid', body: money(evt.amount) });
+      toast({ kind: 'reward', title: 'Insurance paid', body: playMoney(evt.amount) });
     } else if (evt.type === 'cashdrop') {
       setCashDrop({ amount: evt.amount, nick: evt.nick, rule: evt.rule });
       sound.play('cashdrop', { volume: .8 });
-      toast({ kind: 'reward', title: 'Rush Cash Drop', body: `${evt.nick} won ${money(evt.amount)}` });
+      toast({ kind: 'reward', title: 'Rush Cash Drop', body: `${evt.nick} won ${playMoney(evt.amount)}` });
       window.setTimeout(() => setCashDrop(null), 4500);
     } else if (evt.type === 'spin_win') {
       setFxEffect('spin_win');
@@ -699,11 +786,19 @@ export function TablePage({ tableId }: { tableId: string }) {
       sound.play('sngWin');
       setTimeout(() => sound.play('fireworks', { volume: .7 }), 600);
     } else if (evt.type === 'bounty') {
-      if (evt.mystery) setFxEffect('mystery_box');
-      toast({ kind: 'reward', title: evt.mystery ? 'Mystery bounty' : 'Bounty', body: `${evt.winnerNick} wins ${evt.chipEconomy ? cashChips(evt.amount) : money(evt.amount)} (${evt.bustedNick})` });
-      sound.play('coin');
+      const pko=pkoSeatKnockout(evt,stateRef.current?.walletKind,playMoney);
+      if(pko){
+        const key=String(pko.winnerId),fx={id:fxId.current++,cashLabel:pko.cashLabel};
+        setSeatKnockouts(m=>({...m,[key]:fx}));
+        sound.play('coin');
+        window.setTimeout(()=>setSeatKnockouts(m=>{if(m[key]?.id!==fx.id)return m;const {[key]:_done,...rest}=m;return rest;}),PKO_SEAT_KNOCKOUT_MS);
+      } else {
+        const valueLabel=evt.chipEconomy||evt.playChips ? Number(evt.amount).toLocaleString(appLocale()) : playMoney(evt.amount);
+        const unitLabel=evt.chipEconomy ? 'Cash Chips' : evt.playChips ? 'Play Money' : '';
+        if(Number(evt.amount)>0)setBountyReveals(q=>[...q,{id:fxId.current++,winnerNick:evt.winnerNick,bustedNick:evt.bustedNick,amount:evt.amount,valueLabel,unitLabel,mystery:!!evt.mystery,big:!!evt.bigPrize}]);
+      }
     } else if (evt.type === 'tourney_payout') {
-      toast({ kind: 'reward', ...finishToast(evt, (n) => money(n)) });
+      toast({ kind: 'reward', ...finishToast(evt, (n) => evt.playChips ? `${n.toLocaleString(appLocale())} Play Money` : playMoney(n)) });
       sound.play('coin');
       // Any paid place gets the finish presentation with its real place and amount.
       const heroNow = stateRef.current?.players.find((p) => p && !p.empty && p.isMe);
@@ -716,9 +811,15 @@ export function TablePage({ tableId }: { tableId: string }) {
       setTourneyWin((prev: any) => (prev && prev.place > 1 ? prev : evt));
       sound.play('tournamentWin');
       setTimeout(() => sound.play('fireworks', { volume: .7 }), 600);
+    } else if (evt.type === 'reentry_offer') {
+      const meNow = stateRef.current?.players.find((p) => p && !p.empty && p.isMe);
+      if (String(evt.playerId) === String(user?.id ?? meNow?.id)) setReentry(evt);
     } else if (evt.type === 'rebuy_offer') {
       const meNow = stateRef.current?.players.find((p) => p && !p.empty && p.isMe);
-      if (meNow && Number(evt.playerId) === Number(meNow.id)) {
+      // GG events sell rebuys through the tournament routes: their prompt is drawn from the
+      // seat's own offer in the state, which also survives a refresh. Only the legacy socket
+      // reload (cash tables, older formats) uses this dialog.
+      if (meNow && Number(evt.playerId) === Number(meNow.id) && stateRef.current?.tournament?.reloadVia !== 'tournament') {
         setRebuyOffer({ min: Number(evt.min) || 0, max: Number(evt.max) || 0, until: Number(evt.until) || 0 });
         setRebuyAmount(Math.max(0, Number(evt.min) || 0));
         setRebuyOpen(true);
@@ -1072,15 +1173,37 @@ export function TablePage({ tableId }: { tableId: string }) {
   }, [tableId, vpipHand]);
 
   const narrowScreen = useNarrowScreen();
-  const stage = useTableStage(tableRef, observing, roomBg === 'featured' ? EMERALD_RAIL_RATIO : undefined);
+  const stage = useTableStage(tableRef, user ? observing : null, roomBg === 'featured' ? EMERALD_RAIL_RATIO : undefined);
   const layout = seatLayout(state?.seats || 6, stage.mode);
+  /** Px the dealer disc steps up or down so it never covers a board card (measured, see placeDealerButton.ts). */
+  const [dealerShift, setDealerShift] = useState(0);
   layoutRef.current = layout;
   stageModeRef.current = stage.mode;
+  // Shown cards rest on the felt in front of their player and cover nothing, and the dealer disc stays off the
+  // board: measure the table after layout,
+  // whatever the seat count or screen, and again when the board or pot (also measured) change.
+  useLayoutEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    // The dealer disc steps off the board first: shown cards then avoid it where it ends up.
+    const place = () => { setDealerShift(placeDealerButton(el)); placeShownCards(el); };
+    place();
+    // Seats ease their scale over 200 ms when the screen changes shape: place again once they settle.
+    const settled = (e: TransitionEvent) => { if (e.propertyName === 'transform' && (e.target as Element).closest('.seat')) place(); };
+    el.addEventListener('transitionend', settled);
+    // Board cards deal in with an animation: the dealer disc is checked again where they come to rest.
+    const dealt = (e: AnimationEvent) => { if ((e.target as Element).closest('.table-center')) place(); };
+    el.addEventListener('animationend', dealt);
+    return () => { el.removeEventListener('transitionend', settled); el.removeEventListener('animationend', dealt); };
+  }, [shownFx, state?.handNo, state?.players, state?.board, state?.boards, state?.pot, state?.button, stage]);
   /** Px from a seat toward the felt centre for its bet, dealer disc and blind marker. On a phone
    *  your bet and dealer disc go further out, past the cards held over your portrait in the corner,
    *  and your blind marker steps right of the cards. */
+  // On a knockout table each seat has a bounty plaque over its avatar; the phone's dealer disc
+  // steps further in and less to the side so it does not cover the plaque.
+  const knockoutSeats = !!state?.players?.some((p) => Number(p.bounty) > 0);
   const reach = stage.mode === 'portrait'
-    ? { bet: 74, heroBet: 128, dealer: 48, dealerSide: 40, blind: 50, blindSide: -34, heroDealer: 100, heroDealerSide: -40, heroBlindSide: 86 }
+    ? { bet: 74, heroBet: 128, dealer: knockoutSeats ? 84 : 48, dealerSide: knockoutSeats ? 8 : 40, blind: 50, blindSide: -34, heroDealer: 100, heroDealerSide: -40, heroBlindSide: 86 }
     : stage.short
       ? { bet: 54, heroBet: 54, dealer: 40, heroDealer: 40, dealerSide: 34, blind: 34, blindSide: -30, heroDealerSide: 34, heroBlindSide: -30 }
       : { bet: 120, heroBet: 120, dealer: 92, heroDealer: 92, dealerSide: 46, blind: 72, blindSide: -42, heroDealerSide: 46, heroBlindSide: -42 };
@@ -1093,9 +1216,9 @@ export function TablePage({ tableId }: { tableId: string }) {
     return layout[rel % layout.length] || [50, 50];
   };
 
-  const chip = (v: number | undefined | null) => state?.tournament || organizerChips ? Math.round(v || 0).toLocaleString('en-US') : money(v || 0);
+  const chip = (v: number | undefined | null) => state?.tournament || organizerChips ? Math.round(v || 0).toLocaleString(appLocale()) : state?.spin ? spinTableChips(v, state.spin.chipUnit) : playMoney(v || 0);
   // Chips/BB display applies to stacks, bets, pots and the bet controls; amounts sent stay in chips.
-  const amountOpts = { mode: stackMode, bb: state?.bb || 0, tournament: !!state?.tournament };
+  const amountOpts = { mode: stackMode, bb: state?.bb || 0, tournament: !!state?.tournament, chipUnit: state?.spin?.chipUnit };
   const amt = (v: number | undefined | null) => amountLabel(Number(v || 0), { ...amountOpts, formatChips: chip });
   const stackLabel = amt;
   const betUnit = betInputUnit(amountOpts);
@@ -1118,7 +1241,8 @@ export function TablePage({ tableId }: { tableId: string }) {
       : focusReady ? showdownFocus(state.result, state.board, state.game) : null
     : null;
   const handInfo = state && heroHoldsHand(me) && myCards.length >= 2 && state.board.length >= 3 ? bestHand(myCards, state.board, ['omaha', 'omaha5', 'omaha6', 'rushplo'].includes(state.game), state.game === 'shortdeck') : null;
-  const holeLabel = myCards.length >= 2 ? describeHole(myCards) : '';
+  // Pocket pair / suited / offsuit describe a two-card hand only; Omaha hands have no such label.
+  const holeLabel = myCards.length === 2 ? describeHole(myCards) : '';
   // After the hand (native ShowMuck) anyone dealt in, folded or not, picks cards to show once.
   const isHost = !!user && state?.ownerId != null && state.ownerId === user.id;
   const canShowCards = canShowHand(me, state?.street, observing);
@@ -1170,6 +1294,18 @@ export function TablePage({ tableId }: { tableId: string }) {
   useEffect(() => {
     if (!me?.inHand || me.folded || me.sittingOut || state?.street === 'ended') setSqueezing(false);
   }, [me?.inHand, me?.folded, me?.sittingOut, state?.street, state?.handNo]);
+
+  useEffect(() => {
+    const was = wasSqueezingRef.current;
+    wasSqueezingRef.current = squeezing;
+    if (!squeezing && was) setSqueezeSettling(true);
+  }, [squeezing]);
+  // The timer has its own effect so a re-run (React StrictMode) arms it again instead of leaving the bar locked.
+  useEffect(() => {
+    if (!squeezeSettling) return;
+    const t = window.setTimeout(() => setSqueezeSettling(false), SQUEEZE_SETTLE_MS);
+    return () => window.clearTimeout(t);
+  }, [squeezeSettling]);
 
   useEffect(() => {
     if (!squeezing) return;
@@ -1258,6 +1394,26 @@ export function TablePage({ tableId }: { tableId: string }) {
 
   // Compare against the server's clock so a skewed local clock cannot distort the timer.
   const serverNow = now + clockOffset.current;
+  // GG rebuy and add-on prompts come from the server's own state for this seat, so a refresh, a
+  // second tab or a reconnect shows the same offer, and it closes when the offer ends.
+  const ggReloads = state?.tournament?.reloadVia === 'tournament' && !!me && !observing && !!user;
+  const ggRebuyUntil = ggReloads ? activeRebuyOffer({
+    offerUntil: Number(me?.rebuyOfferUntil) || 0, stack: (Number(me?.stack) || 0) + (Number(me?.pendingChips) || 0),
+    declinedUntil: rebuyDeclined, now: serverNow, rebuyOpen: !!state?.tournament?.rebuyOpen,
+  }) : 0;
+  const addonBreakUntil = Number(state?.tournament?.breakUntil) || 0;
+  const addonKey = ggReloads && state?.tournament?.id && addonBreakUntil ? addonAnswerKey(user!.id, state.tournament.id, addonBreakUntil) : '';
+  let addonAnswered = !!addonKey && addonAnswers.includes(addonKey);
+  if (addonKey && !addonAnswered) { try { addonAnswered = localStorage.getItem(addonKey) === '1'; } catch { /* storage off */ } }
+  const ggAddonBreak = ggReloads && shouldOfferAddon({
+    addonOpen: !!state?.tournament?.addonOpen, addonTaken: !!me?.addonTaken,
+    stack: (Number(me?.stack) || 0) + (Number(me?.pendingChips) || 0),
+    breakUntil: addonBreakUntil || null, now: serverNow, answered: addonAnswered,
+  }) ? addonBreakUntil : 0;
+  const answerAddon = () => {
+    try { if (addonKey) localStorage.setItem(addonKey, '1'); } catch { /* storage off */ }
+    if (addonKey) setAddonAnswers((keys) => keys.includes(addonKey) ? keys : [...keys, addonKey]);
+  };
   const straddleModel = straddlePrompt(state?.straddleAsk, serverNow);
   const runModel = runChoice(state?.runAsk, serverNow);
   const othersChoosingRuns = !runModel && !!state?.runRoundEndsAt;
@@ -1267,6 +1423,12 @@ export function TablePage({ tableId }: { tableId: string }) {
   // Native: the Time bank button and hotkey exist only in the final ten seconds of your turn.
   const tbOffered = timeBankOffered({ myTurn, secondsLeft: clockSeconds, used: tbUsed });
   tbOfferedRef.current = tbOffered;
+  // Featured final table: the player's chess clock stands where the Time bank button is.
+  const myChessClock = state?.chessClock && String(state.chessClock.playerId) === String(me?.id) ? state.chessClock : null;
+  const chessLeftMs = chessClockLeftMs({ clockMs: me?.chessClockMs, running: myChessClock, now: serverNow });
+  const timeBankControl = chessLeftMs != null
+    ? <span className={'tb-btn chess-clock' + (myChessClock ? ' running' : '')} role="timer" aria-label={`Chess clock, ${clockLabel(chessLeftMs)} left`} data-tip="Chess clock"><span className="tb-label">⏱ Clock</span> <b className="tb-cards">{clockLabel(chessLeftMs)}</b></span>
+    : <button className={'tb-btn' + (tbUsed ? ' used' : '')} disabled={!tbOffered} style={tbOffered || tbUsed ? undefined : { visibility: 'hidden' }} onClick={() => send({ type: 'timebank' })} data-tip={`Time bank +${TB_CARD_SECONDS}s`} aria-label={`Time bank, +${TB_CARD_SECONDS} seconds`}><span className="tb-label">⏱ {tbUsed && !tbCards ? 'No cards' : tbUsed ? 'Used' : 'Time bank'}</span> <b className="tb-cards">×{tbCards}</b></button>;
   // Add Chips (REA F14): max = min(table max - stack - pending, wallet); min clamped to max, 0 allowed.
   const myPending = me?.pendingTopUp || 0;
   const chipsEditable = !!me && !state?.tournament && !state?.spin;
@@ -1318,32 +1480,29 @@ export function TablePage({ tableId }: { tableId: string }) {
   const reportTarget = chatReport
     ? { id: chatReport.userId, nick: chatReport.nick }
     : noteTarget && playerProfile?.user ? { id: Number(playerProfile.user.id), nick: String(playerProfile.user.nick) } : null;
-  // Bubble line during play: the room's field-wide count, or this table's own field.
-  const tableBubble = state?.tournament && !state.tournament.winner
-    ? bubbleLabel(
-      state.tournament.payouts || [],
-      state.tournament.playersLeft ?? state.players.filter((p) => p && !p.empty && Number(p.stack) > 0).length,
-    )
+  // The HUD's bubble chip uses the room's field-wide count, or this table's own field.
+  const hudTournament = state?.tournament
+    ? { ...state.tournament, heroBounty: state.players.find((p) => p && p.isMe)?.bounty, playersLeft: state.tournament.playersLeft ?? state.players.filter((p) => p && !p.empty && Number(p.stack) > 0).length }
     : null;
 
   return (
     <div ref={tableRef} onWheel={onShuffleWheel} className={`table-screen theme-${theme.toLowerCase()}${state?.tournament ? ' table-tournament' : ''}${fourColor ? ' four-color' : ''}${animOff ? ' anim-off' : ''} layout-${buttonLayout} cards-${cardAnim} back-skin-${cardBack} front-${cardFront} room-bg-${roomBg}`} style={{ '--deal-speed': `${[0,.7,.58,.42,.32,.25][dealSpeed]}s` } as React.CSSProperties}>
       <div className="table-topbar">
-        <span className="name">{state?.name || 'Table'}</span>
+        <span className={state?.tournament ? 'name tt-title-name' : 'name'}>{state?.name || 'Table'}</span>
+        {state?.tournament && <span className="name tt-title-line">{tableTitleLine({ name: state.name || 'Table', buyin: state.tournament.buyin, fee: state.tournament.fee, sb: state.sb, bb: state.bb, tableIndex: state.tournament.tableIndex }, state.walletKind, playMoney)}</span>}
         <span className="pill">{state ? `${state.seats}-max` : ''}</span>
-        <span className="pill">Blinds {state ? (state.tournament ? `${state.sb}/${state.bb}` : `${money(state.sb)}/${money(state.bb)}`) : ''}</span>
+        <span className={state?.tournament ? 'pill tt-title-dup' : 'pill'}>Blinds {state ? (state.tournament ? `${state.sb}/${state.bb}` : `${playMoney(state.sb)}/${playMoney(state.bb)}`) : ''}</span>
         <span className="pill">Hand #{state?.handNo ?? '-'}</span>
         {state?.rakePercent != null && state.rakeCap != null && <span className="pill">Rake {state.rakePercent}% · Cap {cashChips(state.rakeCap)}/hand</span>}
-        {state?.spin && (state.spin.payoutModel === 'pooled' ? <span className="pill" style={{ color: '#ffd98a' }}>Pooled prize {cashChips(state.spin.prize || (state.spin.entryTotal || 0) - (state.spin.rakeAmount || 0))} · Rake {state.spin.rakePercent}%</span> : state.spin.multiplier ? <span className="pill" style={{ color: '#ffd98a' }}>Spin {state.spin.multiplier}x · {money(state.spin.prize)}</span> : null)}
-        {state?.tournament && <span className="pill" style={{ color: '#ffd98a' }}>Level {state.tournament.level}{state.tournament.nextBlindAt ? ` · ${Math.max(0, Math.floor((state.tournament.nextBlindAt - now) / 1000 / 60))}m ${Math.max(0, Math.floor((state.tournament.nextBlindAt - now) / 1000) % 60).toString().padStart(2, '0')}s` : ''} · Prize {money(state.tournament.prizePool)}</span>}
+        {state?.spin && (state.spin.payoutModel === 'pooled' ? <span className="pill" style={{ color: '#ffd98a' }}>Pooled prize {cashChips(state.spin.prize || (state.spin.entryTotal || 0) - (state.spin.rakeAmount || 0))} · Rake {state.spin.rakePercent}%</span> : state.spin.multiplier ? <span className="pill" style={{ color: '#ffd98a' }}>Spin {state.spin.multiplier}x · {spinChips(state.spin.prize)}</span> : null)}
+        {state?.tournament && <span className={state.tournament.mysteryBattleStage ? 'pill' : 'pill tt-topbar-status'} style={{ color: '#ffd98a' }}>{state.tournament.mysteryBattleStage ? ({rush:'Rush',shootout:'Last-seat shootout',final:'Final table'} as Record<string,string>)[state.tournament.mysteryBattleStage]+' · ' : ''}Level {state.tournament.level}{state.tournament.nextBlindAt ? ` · ${Math.max(0, Math.floor((state.tournament.nextBlindAt - now) / 1000 / 60))}m ${Math.max(0, Math.floor((state.tournament.nextBlindAt - now) / 1000) % 60).toString().padStart(2, '0')}s` : ''} · Prize {tablePrizeText(state.tournament, state.walletKind, playMoney)}</span>}
         {state?.tournament && (state.tournament.tables || 1) > 1 && (
-          <span className="pill" style={{ color: '#ffd98a' }}>
+          <span className="pill tt-title-dup" style={{ color: '#ffd98a' }}>
             Table {state.tournament.tableIndex || 1}/{state.tournament.tables}
             {state.tournament.playersLeft != null ? ` · ${state.tournament.playersLeft} left` : ''}
           </span>
         )}
         {state?.tournament?.handForHand && <span className="pill">Hand-for-hand</span>}
-        {tableBubble && <span className="pill" style={{ color: '#ffd98a' }}>{tableBubble}</span>}
         {state?.bombPot && <span className="pill" style={{ color: '#ffd98a' }}>BOMB POT</span>}
         <span className={`pill`} style={{ color: connected ? '#7fe0a0' : '#ff9a9a' }}>{connected ? 'Connected' : 'Reconnecting…'}</span>
         {observing && <span className="pill" style={{ color: '#9ad0ff' }}>Spectating</span>}
@@ -1379,10 +1538,10 @@ export function TablePage({ tableId }: { tableId: string }) {
       </div>
 
       {tableId && state && !state.tournament && !state.spin && !organizerChips && (
-        <DailyLeaderboardRibbon tableId={tableId} stake={`${money(state.sb)}/${money(state.bb)}`} refreshKey={vpipHand} />
+        <DailyLeaderboardRibbon tableId={tableId} stake={`${playMoney(state.sb)}/${playMoney(state.bb)}`} refreshKey={vpipHand} />
       )}
 
-      {stage.mode !== 'portrait' && state?.tournament && <TournamentHud tournament={state.tournament} sb={state.sb} bb={state.bb} ante={state.ante} />}
+      {stage.mode !== 'portrait' && state && hudTournament && <TournamentHud walletKind={state.walletKind} tournament={hudTournament} sb={state.sb} bb={state.bb} ante={state.ante} />}
 
       {!organizerChips && cashDrop && <CashDropBanner drop={cashDrop} />}
 
@@ -1417,12 +1576,12 @@ export function TablePage({ tableId }: { tableId: string }) {
           <button disabled={!canRemoveChips} title={canRemoveChips ? '' : 'Remove chips above the table minimum between hands'} onClick={() => { openRemoveChips(); setMenuOpen(false); }}>Remove chips</button>
           <button onClick={() => { const v = !autoRebuy; setAutoRebuy(v); localStorage.setItem('ggpoker.autorebuy', v ? '1' : '0'); }}>{autoRebuy ? '✓ ' : ''}Auto rebuy</button>
           <button disabled={!canRabbit} title={canRabbit ? '' : 'Rabbit hunt is available after a hand ends with an incomplete board'} onClick={() => { send({ type: 'rabbit' }); sound.play('rabbit'); }}>Rabbit hunt</button>
-          <button onClick={() => setFxEffect('chip_shuffle')}>FX preview</button>
+          <button className="menu-desktop-only" onClick={() => setFxEffect('chip_shuffle')}>FX preview</button>
           <button disabled={!me} title={me ? '' : 'Take a seat first'} onClick={() => send({ type: 'shuffle' })}>Shuffle chips</button>
           {state?.ownerId === user?.id && state.private && (
             <button onClick={async () => { setMuteOpen(true); setMenuOpen(false); try { const r = await api.hostMutes(tableId); setMutes((r.muted || []).map((m) => m.user_id)); } catch { setMutes([]); } }}>Table moderation…</button>
           )}
-          <button aria-pressed={hotkeyPrefs.enabled} title="Turn table hotkeys on or off in every table window" onClick={toggleHotkeys}>{hotkeyPrefs.enabled ? '✓ ' : ''}Hotkeys</button>
+          <button className="menu-desktop-only" aria-pressed={hotkeyPrefs.enabled} title="Turn table hotkeys on or off in every table window" onClick={toggleHotkeys}>{hotkeyPrefs.enabled ? '✓ ' : ''}Hotkeys</button>
           <div className="menu-section">Card animation</div>
           <div className="anim-switch">
             {([['deal', 'Deal'], ['flip', 'Flip'], ['slide', 'Slide'], ['off', 'Off']] as const).map(([key, label]) => (
@@ -1432,15 +1591,15 @@ export function TablePage({ tableId }: { tableId: string }) {
           <div className="menu-section">This table{hasLookOverride ? ' · custom' : ''}</div>
           <div className="look-row" onClick={(e) => e.stopPropagation()}>
             <select aria-label="Felt colour for this table" value={theme} onChange={(e) => setTableLook({ theme: e.target.value })}>
-              {TABLE_THEMES.map((t) => <option key={t} value={t}>{t}</option>)}
+              {TABLE_THEMES.map((t) => <option key={t} value={t}>{TABLE_THEME_LABELS[t]}</option>)}
             </select>
             <select aria-label="Background for this table" value={roomBg} onChange={(e) => setTableLook({ roomBg: e.target.value })}>
-              {ROOM_BGS.map((b) => <option key={b} value={b}>{b}</option>)}
+              {ROOM_BGS.map((b) => <option key={b} value={b}>{ROOM_BG_LABELS[b]}</option>)}
             </select>
           </div>
           <button disabled={!hasLookOverride} onClick={() => setTableLook(null)}>Use Game Settings look</button>
-          <div className="menu-section">Button layout</div>
-          <div className="layout-switch">
+          <div className="menu-section menu-desktop-only">Button layout</div>
+          <div className="layout-switch menu-desktop-only">
             {([['bottom', 'Bottom bar'], ['side', 'Side panel'], ['float', 'Floating']] as const).map(([key, label]) => (
               <button key={key} className={buttonLayout === key ? 'on' : ''} aria-pressed={buttonLayout === key} onClick={() => chooseLayout(key)}>{label}</button>
             ))}
@@ -1449,7 +1608,7 @@ export function TablePage({ tableId }: { tableId: string }) {
           {state?.straddle && <button disabled={!me} title="Post a straddle automatically whenever you are asked" onClick={() => send({ type: 'option', tableId, autoStraddle: !me?.autoStraddle })}>{me?.autoStraddle ? '✓ ' : ''}Auto-straddle</button>}
           <button disabled={!me} title={me ? '' : 'Take a seat first'} onClick={() => { const v = !autoMuck; setAutoMuck(v); localStorage.setItem('ggpoker.automuck', v ? '1' : '0'); send({ type: 'option', tableId, autoMuck: v }); }}>{autoMuck ? '✓ ' : ''}Auto-muck losing hand</button>
           {!!state?.runItOffered && <button disabled={!me} title={me ? '' : 'Take a seat first'} onClick={() => send({ type: 'option', tableId, runItAsk: !(me?.runItAsk ?? true) })}>{(me?.runItAsk ?? true) ? '✓ ' : ''}Offer to run it more than once</button>}
-          {state?.spin && <button disabled title="Insurance is not available in DanGG yet">Insurance — not available</button>}
+          {state?.spin && <button disabled title="Insurance is chosen with the buy-in, before the prize draw">Insurance — choose before joining</button>}
           <button onClick={() => { const v = !fourColor; setFourColor(v); localStorage.setItem('ggpoker.fourcolor', v ? '1' : '0'); }}>{fourColor ? '✓ ' : ''}Four-colour deck</button>
           <button onClick={() => { const v = !animOff; setAnimOff(v); localStorage.setItem('ggpoker.animations', v ? '0' : '1'); }}>{animOff ? 'Enable animations' : 'Disable animations'}</button>
           <button onClick={() => navigate('/hand-history')}>Hand history</button>
@@ -1459,6 +1618,18 @@ export function TablePage({ tableId }: { tableId: string }) {
         </div>
       )}
 
+      {state?.tournament?.goDealAvailable && state.tournament.id && user && !observing && <GoDealPanel key={state.tournament.id} event={state.tournament.id} userId={user.id}/>}
+      {state?.tournament?.id && user && me && !observing && (
+        <MttTableControls
+          tournament={state.tournament}
+          me={me}
+          seats={state.players || []}
+          userId={user.id}
+          walletKind={state.walletKind}
+          serverNow={serverNow}
+          onNotice={(title, body, kind = 'info') => toast({ kind, title, body })}
+        />
+      )}
       <TableOptionsSheet
         open={optionsOpen}
         onClose={() => setOptionsOpen(false)}
@@ -1505,8 +1676,11 @@ export function TablePage({ tableId }: { tableId: string }) {
       <div className="room-floor" />
       <div ref={stageRef} className={`table-stage stage-${stage.mode}${stage.short ? ' stage-short' : ''}`} style={{ left: stage.left, top: stage.top, width: stage.width, height: stage.height }}>
       <div className="felt" />
-      {stage.mode === 'portrait' && state?.tournament && <TournamentHud tournament={state.tournament} sb={state.sb} bb={state.bb} ante={state.ante} />}
-      <div className="table-watermark stage-mark" aria-hidden="true"><b>DanGG</b><span>{state?.name || ''}</span></div>
+      {state?.tournament && <BreakCard breakUntil={state.tournament.breakUntil} level={state.tournament.level} sb={state.sb} bb={state.bb} />}
+      {state?.tournament && <BreakLeaderboard tournamentId={state.tournament.id ?? undefined} breakUntil={state.tournament.breakUntil} bb={state.bb} walletKind={state.walletKind}
+        bounty={(state.tournament.bounty || 0) > 0} myId={user?.id ?? state.players.find((p) => p && !p.empty && p.isMe)?.id} />}
+      {stage.mode === 'portrait' && state && hudTournament && <TournamentHud walletKind={state.walletKind} tournament={hudTournament} sb={state.sb} bb={state.bb} ante={state.ante} />}
+      <div className="table-watermark stage-mark" aria-hidden="true"><b>OpenPlayers</b><span>{state?.name || ''}</span></div>
       <div className={`table-center${(state?.boards?.length ?? 0) > 1 ? ' multi-board-center' : ''}`}>
         <div className="pot-stack">
           {chipShuffle ? (
@@ -1543,9 +1717,9 @@ export function TablePage({ tableId }: { tableId: string }) {
         })}</div>}
         {!organizerChips && badBeat && <div className="bad-beat-banner" role="alert" onClick={() => setBadBeat(null)}>
           <div className="bbj-title">BAD BEAT JACKPOT!</div>
-          <div className="bbj-total">{money(badBeat.total)}</div>
+          <div className="bbj-total">{playMoney(badBeat.total)}</div>
           {badBeatRows(badBeat).map((row) => (
-            <div className="bbj-row" key={row.label}><span>{row.label}</span><b>{row.names}</b><em>{money(row.amount)}</em></div>
+            <div className="bbj-row" key={row.label}><span>{row.label}</span><b>{row.names}</b><em>{playMoney(row.amount)}</em></div>
           ))}
         </div>}
         {(state?.boards?.length ?? 0) > 1 ? (
@@ -1586,11 +1760,11 @@ export function TablePage({ tableId }: { tableId: string }) {
           })}
           {othersChoosingRuns && <div className="extra-boards"><div className="run-wait-note">Players are choosing how many times to run it</div></div>}
           {state && state.board.length === 0 && state.street !== 'idle' && (
-            <div style={{ color: 'rgba(255,255,255,.35)', fontSize: 12, letterSpacing: 2 }}>PRE-FLOP</div>
+            <div className="street-label" style={{ color: 'rgba(255,255,255,.35)', fontSize: 12, letterSpacing: 2 }}>PRE-FLOP</div>
           )}
         </div>}
         {handInfo && showHand && (state?.boards?.length ?? 0) <= 1 && (
-          <div className="hand-strength">{handInfo.name} <span>·</span> {holeLabel}</div>
+          <div className="hand-strength">{handInfo.name}{holeLabel && <> <span>·</span> {holeLabel}</>}</div>
         )}
         {rabbit.length > 0 && (
           <div className="rabbit-row">
@@ -1626,6 +1800,7 @@ export function TablePage({ tableId }: { tableId: string }) {
         return (
           <div
             key={p.seat}
+            data-seat={p.seat}
             className={'seat' + (p.isMe ? ' me' : '') + (p.isMe && squeeze ? ' squeeze' : '') + (p.folded ? ' folded' : '') + (isActor ? ' active' + turnUrgencyClass(clockSeconds, !!p.isMe) : '') + (winAmount > 0 ? ' winner' : '')}
             style={{ left: `${x}%`, top: `${y}%`, cursor: p.nick ? 'pointer' : 'default', ...(isActor ? { '--turn': timerPct } : {}) } as React.CSSProperties}
             onClick={() => { if (p.nick) openNote(p); }}
@@ -1648,7 +1823,7 @@ export function TablePage({ tableId }: { tableId: string }) {
             {isActor && !p.folded ? <div className="timer" style={{ '--turn': timerPct } as React.CSSProperties} /> : null}
             <div
               data-count={p.cards?.length || 0}
-              className={'cards' + (p.isMe && squeezing ? ' squeeze-target-hidden' : '') + (!p.isMe && showdownReveals[p.seat] != null && p.reveal ? ' showdown-reveal' : '')}
+              className={'cards' + (p.isMe && squeezing ? ' squeeze-target-hidden' : '') + (!p.isMe && showdownReveals[p.seat] != null && p.reveal ? ' showdown-reveal' : '') + (losersMucked && mucksAfterPayout(p) ? ' mucked' : '')}
               style={{ '--reveal-delay': `${showdownReveals[p.seat] || 0}ms` } as React.CSSProperties}
             >
               {(p.cards || []).map((c, i) => {
@@ -1665,7 +1840,6 @@ export function TablePage({ tableId }: { tableId: string }) {
                   <span
                     key={`${state?.handNo}-${p.seat}-${i}`}
                     className={'card-slot' + (pickable ? ' pickable' : '') + (markable ? ' markable' : '') + (willShow ? ' will-show' : '') + (shown ? ' shown' : '') + (fadeUp ? ' fade-up' : '')}
-                    style={{ '--show-x': `${(50 - px) * (p.isMe ? .65 : .9)}px`, '--show-y': `${(45 - py) * (p.isMe ? 1.5 : 1.1)}px` } as React.CSSProperties}
                     onClick={onCard ? (ev) => { ev.stopPropagation(); onCard(); } : undefined}
                     data-tip={pickable ? 'Show this card' : willShow ? 'Shown when the hand ends · tap to cancel' : markable ? 'Show this card when the hand ends' : undefined}
                   >
@@ -1682,13 +1856,16 @@ export function TablePage({ tableId }: { tableId: string }) {
               <div className="face">
                 <Avatar name={p.nick || '?'} src={p.avatar || (p.isBot ? botFace(p.nick) : undefined)} size={54} />
               </div>
-              {p.nick && !p.isMe && <span className="vpip-badge" data-tip="VPIP: how often they put money in">{vpipOf(seatVpip, p.nick)}</span>}
+              <SeatBounty seat={p} walletKind={state?.walletKind} knockout={p.id != null ? seatKnockouts[String(p.id)] : undefined} />
+              {p.nick && !p.isMe && Object.hasOwn(seatVpip, p.nick) && <span className="vpip-badge" data-tip="VPIP: how often they put money in">{vpipOf(seatVpip, p.nick)}</span>}
               {committedAllIn && <span className="all-in-badge" aria-label="Player is all in"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" /><circle cx="10" cy="10" r="4" /><path d="M10 2v3m0 10v3M2 10h3m10 0h3" /></svg>ALL IN</span>}
               {(() => { const art = committedAllIn ? null : seatStatusArt(p); return art ? <img className="seat-status" src={art} alt="" aria-hidden="true" /> : null; })()}
             {p.id != null && (
               <SeatReaction store={chatStore} userId={Number(p.id)} showBubbles={showChatBubbles} showReactions={showReactions} />
             )}
             </div>
+            {p.isMe && !observing && <HeroEmote onReact={sendReaction} />}
+            {state?.tournament && <ChipRankMedal playerId={p.id} leaders={state.tournament.chipLeaders} />}
             <div className="plate">
               <div className="nm" title={p.nick || undefined}>
                 {p.isBot && <span className="bot-badge" title="Computer player" aria-label="Bot">BOT</span>}
@@ -1700,7 +1877,7 @@ export function TablePage({ tableId }: { tableId: string }) {
                 {narrowScreen && (p.bet || 0) > 0 ? <span className="seat-bet-inline"> · {amt(p.bet).replace(/\.00$/, '')}</span> : null}
               </div>
               {equity && <div className="allin-equity" data-seat={p.seat} title="Expected share of the pot when betting closed; split pots and side pots included. Frozen before the runout.">
-                <span>Equity</span> <b>{state?.allInEquity?.estimated ? '≈' : ''}{equity.percent.toFixed(1)}%</b>
+                <span>Equity</span> <b>{state?.allInEquity?.estimated ? '≈' : ''}{equity.percent.toFixed(state?.allInEquity?.decimalPlaces === 2 ? 2 : 1)}%</b>
               </div>}
             </div>
             {p.isMe && (state?.boards?.length || 0) > 1 && !p.folded && p.inHand && finishedRunBoards.hand === state?.handNo && finishedRunBoards.count > 0 && (
@@ -1715,10 +1892,11 @@ export function TablePage({ tableId }: { tableId: string }) {
             {p.nick && notes[p.nick] && <span className="note-dot" title={`${noteColorTitle(notes[p.nick].color, noteLabels)}: ${notes[p.nick].note}`} style={{ '--note-color': noteColorHex(notes[p.nick].color) } as React.CSSProperties}>📝</span>}
             {p.lastAction && !p.folded && !BLIND_POSTS.has(p.lastAction.action) && (
               <div className={'action-badge ' + (p.lastAction.action || '').toLowerCase()}>
-                {p.lastAction.action}{p.lastAction.amount ? ` ${money(p.lastAction.amount)}` : ''}
+                {p.lastAction.action}{p.lastAction.amount ? ` ${amt(p.lastAction.amount)}` : ''}
               </div>
             )}
-            {p.folded && <div className="action-badge fold">Fold</div>}
+            {/* A seat that was never dealt in (just seated, waiting, sitting out) has nothing to fold. */}
+            {p.folded && p.inHand && !p.sittingOut && !p.disconnected && <div className="action-badge fold">Fold</div>}
             {(p.disconnected || p.sittingOut) && !isAllInStatus(p) && <div className="action-badge away">{p.disconnected ? 'Reconnecting' : 'Sitting out'}</div>}
 
           </div>
@@ -1727,7 +1905,7 @@ export function TablePage({ tableId }: { tableId: string }) {
 
       {state && state.button >= 0 && (() => {
         const [dx, dy] = inward(seatPos(state.button), stage, me?.seat === state.button ? reach.heroDealer : reach.dealer, markerSide(state.button, reach.dealerSide, reach.heroDealerSide));
-        return <div className="dealer-btn" style={{ left: `${dx}%`, top: `${dy}%` }} data-tip="Dealer button" />;
+        return <div className="dealer-btn" style={{ left: `${dx}%`, top: `${dy}%`, '--dealer-dy': `${dealerShift}px` } as React.CSSProperties} data-tip="Dealer button" />;
       })()}
 
       {state && state.street !== 'idle' && ([['SB', state.sbSeat], ['BB', state.bbSeat]] as const).map(([label, seat]) => {
@@ -1779,13 +1957,13 @@ export function TablePage({ tableId }: { tableId: string }) {
       {observing ? (
         <div className="action-bar spectator-actions">
           <div className="action-row">
-            <div style={{ flex: 1, color: '#cfcfcf', fontSize: 13 }} role="status" aria-live="polite">{waitBannerText}</div>
+            <div style={{ flex: 1, color: '#cfcfcf', fontSize: 13 }} role="status" aria-live="polite">{state?.tournament ? 'You are watching this tournament.' : waitBannerText}</div>
             {!state?.tournament && <button className={'btn ' + (myTableQueue && !offerLive ? 'btn-gold' : 'btn-red')} onClick={sitIn}>{offerLive ? 'Take seat' : 'Take a seat'} · {chip(state?.minBuyin)}</button>}
             <button className="btn btn-dark" onClick={() => setConfirmLeave(true)}>Leave</button>
           </div>
         </div>
       ) : (
-      <div className={'action-bar' + (squeezing ? ' squeeze-lock' : '') + (sittingOut ? ' sitting-out' : '')} ref={actionBarRef}>
+      <div className={'action-bar' + (squeezing ? ' squeeze-lock' : squeezeSettling ? ' squeeze-settle' : '') + (sittingOut ? ' sitting-out' : '')} ref={actionBarRef}>
         {straddleModel && (
           <div className="straddle-ask" role="dialog" aria-label="Straddle">
             <div className="straddle-ask-head">
@@ -1800,7 +1978,7 @@ export function TablePage({ tableId }: { tableId: string }) {
             </div>
           </div>
         )}
-        {state?.flipStage && <small>{state.flipStage} Stage · DanGG rules</small>}
+        {state?.flipStage && <small>{state.flipStage} Stage · OpenPlayers rules</small>}
         {state?.flipBurn && <div role="group" aria-label="Burn one card">Burn one card: {me?.cards?.map((card,index) =>
           <button key={index} onClick={() => send({type:'flip_burn',tableId,index,handNo:state.handNo})}>{card}</button>)}</div>}
         {state?.canDeal && <button onClick={() => send({type:'deal_request',tableId})}>Propose ICM deal</button>}
@@ -1858,7 +2036,7 @@ export function TablePage({ tableId }: { tableId: string }) {
         )}
         {sittingOut && (
           <div className="action-row sitout-row">
-            <span>Sitting out{sitOutText && <> · <b className="sit-out-clock-inline" role="timer" aria-label="Sit-out time left">{sitOutText}</b></>}</span>
+            <span className="sitout-copy"><b className="sitout-title">Sitting out</b>{sitOutText && <b className="sit-out-clock-inline" role="timer" aria-label="Sit-out time left">{sitOutText}</b>}</span>
             <div className="grow" />
             {!state?.tournament && (
               <label className="wait-blinds" title="Come back on your big blind instead of posting now">
@@ -1870,9 +2048,9 @@ export function TablePage({ tableId }: { tableId: string }) {
         )}
         {!sittingOut && me?.waitingForBigBlind && (
           <div className="action-row sitout-row">
-            <span>Waiting for the big blind. You will be dealt in when it reaches your seat.</span>
+            <span className="sitout-copy"><b className="sitout-title">Waiting for the big blind</b><small>You are dealt in when it reaches your seat.</small></span>
             <div className="grow" />
-            <button className="btn btn-ghost" onClick={() => send({ type: 'option', tableId, waitForBlinds: false })}>Post now</button>
+            <button className="btn btn-ghost btn-post-now" onClick={() => send({ type: 'option', tableId, waitForBlinds: false })}>Post now</button>
           </div>
         )}
         <FastFoldButton
@@ -1900,7 +2078,7 @@ export function TablePage({ tableId }: { tableId: string }) {
             the wait, and nothing shows once you are all in, folded or out of the hand. */}
         {!myTurn ? null : state?.allInOrFold ? (
           <div className="action-row aof-row">
-            <button className={'tb-btn' + (tbUsed ? ' used' : '')} disabled={!tbOffered} style={tbOffered || tbUsed ? undefined : { visibility: 'hidden' }} onClick={() => send({ type: 'timebank' })} data-tip={`Time bank +${TB_CARD_SECONDS}s`} aria-label={`Time bank, +${TB_CARD_SECONDS} seconds`}><span className="tb-label">⏱ {tbUsed && !tbCards ? 'No cards' : tbUsed ? 'Used' : 'Time bank'}</span> <b className="tb-cards">×{tbCards}</b></button>
+            {timeBankControl}
             <button className="act-btn act-fold" disabled={!myTurn} onClick={() => act('fold')}>Fold</button>
             <button className="act-btn act-allin" disabled={!myTurn} onClick={() => requestBet('allin', allInTo)}>All-in{me?.stack ? ` ${amt(me.stack)}` : ''}</button>
             <div className="grow" />
@@ -1908,7 +2086,7 @@ export function TablePage({ tableId }: { tableId: string }) {
           </div>
         ) : (
         <div className="action-row main-actions">
-          <button className={'tb-btn' + (tbUsed ? ' used' : '')} disabled={!tbOffered} style={tbOffered || tbUsed ? undefined : { visibility: 'hidden' }} onClick={() => send({ type: 'timebank' })} data-tip={`Time bank +${TB_CARD_SECONDS}s`} aria-label={`Time bank, +${TB_CARD_SECONDS} seconds`}><span className="tb-label">⏱ {tbUsed && !tbCards ? 'No cards' : tbUsed ? 'Used' : 'Time bank'}</span> <b className="tb-cards">×{tbCards}</b></button>
+          {timeBankControl}
           <button className="act-btn act-fold" disabled={!myTurn} onClick={() => act('fold')}>Fold</button>
           {toCall === 0 ? (
             <button className="act-btn act-check" disabled={!myTurn || !!state?.allInOrFold} onClick={() => act('check')}>Check</button>
@@ -2010,24 +2188,40 @@ export function TablePage({ tableId }: { tableId: string }) {
             ))}
             <div className="spin-center">{state.spin.multiplier}x</div>
           </div>}
-          <div className="spin-prize">Prize pool <b>{organizerChips ? cashChips(state.spin.prize || (state.spin.entryTotal || 0) - (state.spin.rakeAmount || 0)) : money(state.spin.prize)}</b></div>
+          <div className="spin-prize">Prize pool <b>{organizerChips ? cashChips(state.spin.prize || (state.spin.entryTotal || 0) - (state.spin.rakeAmount || 0)) : spinChips(state.spin.prize)}</b></div>
           <div className="spin-sub">
             {state.spin.payoutModel === 'pooled'
               ? `${cashChips(state.spin.entryTotal || 0)} entries · ${cashChips(state.spin.rakeAmount || 0)} rake · winner takes all`
               : state.spin.payouts?.some((p, i) => i > 0 && p > 0)
-              ? state.spin.payouts.filter((p) => p > 0).map((p, i) => `${ordinal(i + 1)} ${organizerChips ? cashChips(p) : money(p)}`).join(' · ')
+              ? state.spin.payouts.filter((p) => p > 0).map((p, i) => `${ordinal(i + 1)} ${organizerChips ? cashChips(p) : spinChips(p)}`).join(' · ')
               : `Good luck — ${state.seats}-handed winner takes all`}
           </div>
         </div>
       )}
 
+      {bountyReveals[0] && <BountyReveal key={bountyReveals[0].id} award={bountyReveals[0]} onDone={finishBountyReveal} onReveal={playBountyReveal} />}
       {fxEffect && <FxEffect key={fxEffect} name={fxEffect} onDone={clearFx} />}
 
+      {ggRebuyUntil > 0 && state?.tournament && !tourneyWin && (
+        <TourneyRebuyPrompt key={ggRebuyUntil} tournament={state.tournament} me={me} bb={state.bb || 0}
+          until={ggRebuyUntil} now={serverNow} onDecline={() => setRebuyDeclined(ggRebuyUntil)}
+          onNotice={(title, body, kind = 'info') => toast({ kind, title, body })} />
+      )}
+      {ggAddonBreak > 0 && state?.tournament && !tourneyWin && !ggRebuyUntil && (
+        <TourneyAddonPrompt key={ggAddonBreak} tournament={state.tournament} bb={state.bb || 0}
+          breakUntil={ggAddonBreak} now={serverNow} onAnswered={answerAddon}
+          onNotice={(title, body, kind = 'info') => toast({ kind, title, body })} />
+      )}
+      {reentry && !tourneyWin && (
+        <ReentryPrompt offer={reentry} walletKind={state?.walletKind} onClose={() => setReentry(null)}
+          onSeated={(tableId) => { setReentry(null); navigate(`/table/${tableId}`); }} />
+      )}
       {tourneyWin && (
         <div className="spin-overlay win">
           <div className="spin-title">{finishTitle(tourneyWin.place)}</div>
           <div style={{ fontSize: 60, margin: '10px 0' }}>{!tourneyWin.place || tourneyWin.place === 1 ? '🏆' : '🏅'}</div>
-          <div className="spin-prize">{tourneyWin.nick} wins {tourneyWin.ticket ? <b>{tourneyWin.ticket} ticket</b> : <b>{money(tourneyWin.prize)}</b>}</div>
+          <div className="spin-prize">{tourneyWin.nick} wins <b>{finishPrizeText(tourneyWin, (n) => tourneyWin.playChips ? `${Number(n).toLocaleString(appLocale())} Play Money` : playMoney(n))}</b></div>
+          {(() => { const split = finishBreakdown(tourneyWin, (n) => tourneyWin.playChips ? Number(n).toLocaleString(appLocale()) : playMoney(n)); return split ? <FinishPrizeSplit split={split} unit={tourneyWin.playChips ? 'Play Money' : undefined} /> : null; })()}
           <div className="spin-sub">{tourneyWin.tableName}</div>
           <button className="btn btn-gold" style={{ marginTop: 18 }} onClick={() => navigate('/')}>Back to lobby</button>
         </div>
@@ -2037,7 +2231,7 @@ export function TablePage({ tableId }: { tableId: string }) {
         <div className="spin-overlay win">
           <div className="spin-title">WINNER</div>
           <div className="spin-center" style={{ width: 150, height: 150, fontSize: 38 }}>{organizerChips || spinWin.payoutModel === 'pooled' ? '🏆' : `${spinWin.multiplier}x`}</div>
-          <div className="spin-prize">{spinWin.nick} wins <b>{organizerChips ? cashChips(spinWin.prize) : money(spinWin.prize)}</b></div>
+          <div className="spin-prize">{spinWin.nick} wins <b>{organizerChips ? cashChips(spinWin.prize) : spinChips(spinWin.prize)}</b></div>
           <button className="btn btn-gold" style={{ marginTop: 18 }} onClick={() => navigate('/')}>Back to lobby</button>
         </div>
       )}

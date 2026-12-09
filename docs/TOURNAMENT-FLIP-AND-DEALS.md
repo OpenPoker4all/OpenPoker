@@ -1,6 +1,6 @@
 # Flip & Go and ICM deals
 
-DanGG plays each Flip table down to **one winner**. The reference client says
+OpenPlayers plays each Flip table down to **one winner**. The reference client says
 one; the public rules say two. One is consistent with advancing a table winner.
 Every hand risks the whole stack, including when stacks differ. Three cards are
 face up; the player burns one within eight seconds or the third is burned.
@@ -8,7 +8,7 @@ Burn choices stay private until all choices are locked or time expires. Once
 play starts, late entrants need space on a contested flight. No solo flight
 opens for a late entry. Two boards split the pots using the table's usual side-pot and odd-chip rules.
 
-FLIP_STAGES selects 1–8 qualifying rounds (default 1). DanGG bundles those
+FLIP_STAGES selects 1–8 qualifying rounds (default 1). OpenPlayers bundles those
 rounds into one registration and plays them consecutively. This is not an
 hourly A–H flight scheduler or a multiple-buy-in/Flip Bonus offer. The same
 account can win more than one round: its chips add together before the first

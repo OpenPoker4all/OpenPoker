@@ -3,12 +3,11 @@ import assert from 'node:assert/strict';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { DatabaseSync } from 'node:sqlite';
 import path from 'node:path';
 import net from 'node:net';
 import puppeteer from 'puppeteer-core';
 import { createServer } from 'vite';
-import { startServer } from '../server/test-helpers.js';
+import { openFixtureDb, startServer } from '../server/test-helpers.js';
 import { sandboxEnvironment } from './contributor-sandbox.mjs';
 import { createOrganizerChips } from '../server/organizer-chips.js';
 
@@ -28,7 +27,7 @@ try {
   };
   const owner = await post('/api/auth/register', null, { login: 'funding_owner', nick: 'Emerald host', password: 'disposable-funding-pass' });
   const member = await post('/api/auth/register', null, { login: 'funding_member', nick: 'Chip requester', password: 'disposable-funding-pass' });
-  const db = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'));
+  const db = openFixtureDb(srv.dataDir); // Waits for the server's writers: the fixture and its server share this database.
   db.prepare("INSERT INTO organizer_billing_memberships VALUES(?,'organizer',1,'2099-01-01T00:00:00.000Z')").run(owner.user.id);
   const chips = createOrganizerChips({ db });
   db.exec('BEGIN IMMEDIATE');

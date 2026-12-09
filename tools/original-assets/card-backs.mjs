@@ -1,4 +1,4 @@
-// Original DanGG card backs: a diamond lattice with a central rosette, in named colourways.
+// Original OpenPlayers card backs: a diamond lattice with a central rosette, in named colourways.
 import { PALETTE } from './render.mjs';
 
 /** Colourways: panel gradient (light, dark), lattice line colour, accent (rosette/frame). */
@@ -69,7 +69,7 @@ export function plainBack({ width, height, x, y, w, h, r }) {
     <path d="M${cx} ${cy - 13}L${cx + 9} ${cy}L${cx} ${cy + 13}L${cx - 9} ${cy}Z" fill="#f5b2b8" fill-opacity=".35"/></svg>`;
 }
 
-/** Neutral grey DanGG back: concentric rings, a "DG" monogram and the DanGG wordmark. */
+/** Neutral grey OpenPlayers back: concentric rings, a "DG" monogram and the OpenPlayers wordmark. */
 export function monogramBack({ width, height, x, y, w, h, r }) {
   const cx = x + w / 2; const cy = y + h / 2 - 6;
   const rings = [40, 33, 26].map((rr, i) => `<circle cx="${cx}" cy="${cy}" r="${rr}" fill="none" stroke="#e9e7e2" stroke-opacity="${0.18 + i * 0.12}" stroke-width="${i === 2 ? 1.6 : 0.8}"/>`).join('');
@@ -81,5 +81,5 @@ export function monogramBack({ width, height, x, y, w, h, r }) {
     <rect x="${x + 5}" y="${y + 5}" width="${w - 10}" height="${h - 10}" rx="${r - 2}" fill="none" stroke="#e9e7e2" stroke-opacity=".35" stroke-width="1"/>
     ${rings}
     <text x="${cx}" y="${cy + 10}" font-family="Georgia,serif" font-weight="700" font-size="29" fill="#f2f0ea" text-anchor="middle" letter-spacing="-1">DG</text>
-    <text x="${cx}" y="${y + h - 16}" font-family="'Avenir Next','Helvetica Neue',sans-serif" font-weight="600" font-size="10" fill="#f2f0ea" fill-opacity=".8" text-anchor="middle" letter-spacing="2">DanGG</text></svg>`;
+    <text x="${cx}" y="${y + h - 16}" font-family="'Avenir Next','Helvetica Neue',sans-serif" font-weight="600" font-size="10" fill="#f2f0ea" fill-opacity=".8" text-anchor="middle" letter-spacing="2">OpenPlayers</text></svg>`;
 }

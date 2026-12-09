@@ -1,5 +1,5 @@
 // Home-feed art: hero, For You cards, tournament banners, feature tiles, casino tiles and
-// table-TV thumbnails. All original DanGG artwork; labels name DanGG features only.
+// table-TV thumbnails. All original OpenPlayers artwork; labels name OpenPlayers features only.
 import { FONT, PALETTE, card, chipStack, chipTop, dust, gem } from './shared.mjs';
 import { CREATURES } from './creatures.mjs';
 import { frame, medallion, miniTable, panel, pill, sparkle, streaks, text, trophy } from './creatives-kit.mjs';
@@ -146,7 +146,7 @@ function casinoTile(id, tint, title, art) {
   const body = `${p.body}${streaks(W, H, 2)}${dust(id.charCodeAt(1) * 3, 0, 0, W, 150, 26, 1.6)}${art}
     ${text(10, 20, 'SLOTS', { size: 10, weight: 800, fill: PALETTE.gold, spacing: 2 })}
     ${text(W / 2, 176, title, { size: 22, weight: 900, fill: 'url(#goldtext)', anchor: 'middle', stroke: '#1a0a04' })}
-    ${text(W / 2, 194, 'DanGG Original', { size: 10, weight: 700, fill: '#d6d0c4', anchor: 'middle', spacing: 1, filter: '' })}`;
+    ${text(W / 2, 194, 'OpenPlayers Original', { size: 10, weight: 700, fill: '#d6d0c4', anchor: 'middle', spacing: 1, filter: '' })}`;
   return frame(W, H, body, p.def);
 }
 

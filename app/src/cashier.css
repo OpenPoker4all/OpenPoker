@@ -11,3 +11,14 @@
 .cashier-export{min-height:40px;padding:0 14px;border:1px solid #5a515c;border-radius:9px;background:#171519;color:#eee7ed;font-weight:700;cursor:pointer}.cashier-history{margin-top:14px}.cashier-hist-row{display:grid;grid-template-columns:130px minmax(0,1fr) auto;gap:12px;padding:12px 2px;border-bottom:1px solid rgba(255,255,255,.07);font-size:13px}.cashier-hist-date{color:#918a93;font-variant-numeric:tabular-nums}.cashier-hist-desc{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cashier-hist-amt{font-weight:800;font-variant-numeric:tabular-nums}.cashier-hist-amt.up{color:#8bd9a2}.cashier-hist-amt.down{color:#ffb4ab}.cashier-empty{color:#aaa2aa}.cashier-foot{padding:14px 22px;background:#19171b;color:#918a93;font-size:11px;line-height:1.5}
 @media(max-width:760px){.cashier-page{padding:10px 8px 24px}.cashier-win{border-radius:13px}.cashier-top{padding:16px 14px}.cashier-tabs{padding:0 4px}.cashier-tabs button{min-height:48px;font-size:12px}.cashier-body{min-height:0;padding:12px}.cashier-ledgers{grid-template-columns:1fr}.cashier-card{padding:18px 14px}.cashier-card h1{font-size:23px}.cashier-amounts{grid-template-columns:1fr 1fr}.cashier-amounts button{min-height:62px}.cashier-hist-row{grid-template-columns:1fr auto}.cashier-hist-date{grid-column:1/-1;font-size:11px}}
 @media(max-width:340px){.cashier-tabs button{font-size:11px}.cashier-body{padding:8px}.cashier-card{padding:16px 12px}.cashier-amounts{gap:8px}}
+/* Phone: the top bar already names the page and shows the balance, so the header is one compact line,
+   the chosen tab's content comes straight after the tabs, and the other balances follow it. */
+.cashier-ledgers a{align-self:flex-start;margin-top:4px;color:#edcb80;font-size:12px;font-weight:700;text-decoration:none;border-bottom:1px solid rgba(237,203,128,.4)}
+@media(max-width:760px){
+  .cashier-brand{display:none}
+  .cashier-top{padding:10px 12px}.cashier-balance{gap:2px;padding:10px 12px}
+  .cashier-balance span,.cashier-balance small{font-size:11px}.cashier-balance strong{font-size:22px;white-space:nowrap}
+  .cashier-tabs{overflow-x:auto;scrollbar-width:none}.cashier-tabs::-webkit-scrollbar{display:none}
+  .cashier-tabs button{flex:1 0 auto;padding:0 10px;white-space:nowrap}
+  .cashier-body{display:flex;flex-direction:column}.cashier-body>.cashier-ledgers{order:2;margin:16px 0 0}
+}

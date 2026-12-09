@@ -22,7 +22,7 @@ test('an unseated refund removes the entrant stake from the bounty reserve exact
   try {
     const ids = db.prepare('SELECT id FROM users WHERE balance >= 200 ORDER BY id LIMIT 3').all().map(u => u.id);
     assert.equal(ids.length, 3);
-    const events = db.prepare('SELECT * FROM tournaments ORDER BY id LIMIT 2').all();
+    const events = db.prepare('SELECT * FROM tournaments WHERE COALESCE(play_money, 0) = 0 ORDER BY id LIMIT 2').all();
     assert.equal(events.length, 2, 'one seeded event per bounty mode');
     for (const [i, mode] of ['BOUNTY', 'MYSTERY'].entries()) {
       const row = events[i];

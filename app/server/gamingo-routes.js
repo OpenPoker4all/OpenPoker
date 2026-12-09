@@ -1,23 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-const ROOT = '/api/marketplace/gamingo';
+import { gamingoOriginAllowed } from './gamingo-provider.js';
 
-const illustratedGames = new Set([
-  'astro-orbit-2099',
-  'casino-island',
-  'emerald-fortune',
-  'exit-wins',
-  'gold-rush-gulch',
-  'kitsune-lanterns',
-  'lucky-pig',
-  'neon-drift',
-  'outback-gold',
-  'pharaohs-final-bet',
-  'pharaohs-pyramid',
-  'rockfall-riches',
-  'shadows-of-the-carpathians',
-  'skyward-bust',
-  'valkyries-thunder',
-]);
+const ROOT = '/api/marketplace/gamingo';
+const illustratedGames = new Set(['astro-orbit-2099','casino-island','emerald-fortune','exit-wins','gold-rush-gulch','kitsune-lanterns','lucky-pig','neon-drift','outback-gold','pharaohs-final-bet','pharaohs-pyramid','rockfall-riches','shadows-of-the-carpathians','skyward-bust','valkyries-thunder']);
 
 export function createGamingoRoutes({ gamingo, catalogOwner, catalogProvider, platformDemoOwner, funProvider, funJurisdiction, getSetting, setSetting, requireUser, readBody, json }) {
   return async (req, res, url) => {
@@ -39,7 +24,12 @@ export function createGamingoRoutes({ gamingo, catalogOwner, catalogProvider, pl
         if (path.endsWith('/launch') && req.method === 'POST' && installed) {
           const body = await readBody(req);
           if (!body || Object.keys(body).length !== 1 || typeof body.gameId !== 'string') { json(res,400,{error:'Expected a gameId only.'}); return true; }
-          json(res,200,await funProvider().play(body.gameId, 'play-' + user.id, funJurisdiction)); return true;
+          const launch = await funProvider().play(body.gameId, 'play-' + user.id, funJurisdiction);
+          // Gamingo only lets the sites it lists frame a game. From any other address (a new
+          // domain it has not been told about yet) the player gets the top-level link instead,
+          // never a frame the browser would leave blank.
+          json(res,200,gamingoOriginAllowed(launch.embedOrigins, req.headers?.origin)
+            ? { embedUrl: launch.embedUrl } : { launchUrl: launch.launchUrl }); return true;
         }
         if (path.endsWith('/free-play') && req.method === 'PUT' && mine && ready) {
           const body = await readBody(req);
@@ -47,9 +37,7 @@ export function createGamingoRoutes({ gamingo, catalogOwner, catalogProvider, pl
           setSetting(key,body.installed); json(res,200,{ installed:body.installed }); return true;
         }
         if (path.endsWith('/free-play') && req.method === 'GET') {
-          const games = installed ? (await funProvider().games(funJurisdiction)).games.filter(g => g.enabled === true && g.maintenance === false)
-            .map(g => ({id:g.game_id,title:g.title,...(illustratedGames.has(g.game_id)
-              ? {cover:'/assets/gamingo/games/'+g.game_id+'.webp'} : {})})) : [];
+          const games = installed ? (await funProvider().games(funJurisdiction)).games.filter(g => g.enabled === true && g.maintenance === false).map(g => ({id:g.game_id,title:g.title,...(illustratedGames.has(g.game_id)?{cover:'/assets/gamingo/games/'+g.game_id+'.webp'}:{})})) : [];
           json(res,200,{ installed, organizerInstalled, platformPublished, canManage:mine && ready, games }); return true;
         }
         json(res,403,{error:'Free Play Money preview is unavailable.'}); return true;

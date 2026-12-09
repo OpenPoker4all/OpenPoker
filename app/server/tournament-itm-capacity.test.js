@@ -38,6 +38,7 @@ async function runningEvent({ id, field, busted, bots = 0, reloadPool = 0, rules
   const out = players.slice(field - busted);
   const alive = players.slice(0, field - busted);
   const db = new DatabaseSync(join(dataDir, 'ggpoker.db'));
+  db.exec('PRAGMA busy_timeout = 5000');
   try {
     db.prepare("UPDATE tournaments SET status='running', start_at=?, reload_pool=? WHERE id=?").run(new Date().toISOString(), reloadPool, id);
     const drop = db.prepare('DELETE FROM tourney_regs WHERE tournament_id=? AND user_id=?');
@@ -127,6 +128,7 @@ test('a provisional event keeps the prize of a player who leaves in the money', 
     const done = await waitFor(async () => (await srv.get(route)).data.tournament?.status === 'completed');
     assert.ok(done, 'the event crowns the last player and completes');
     const db = new DatabaseSync(join(srv.dataDir, 'ggpoker.db'));
+    db.exec('PRAGMA busy_timeout = 5000');
     try {
       const prizes = db.prepare(`SELECT u.nick, t.kind, t.amount FROM transactions t JOIN users u ON u.id=t.user_id
         WHERE t.tournament_id='itm-leave' AND t.kind IN ('tourney_payout','tourney_win')`).all();
@@ -148,6 +150,7 @@ test('closing a reload house event pays ranked humans when only bots remain', as
   try {
     assert.ok(await waitFor(async () => (await srv.get(route)).data.tournament.status !== 'running'));
     const db = new DatabaseSync(join(srv.dataDir, 'ggpoker.db'));
+    db.exec('PRAGMA busy_timeout = 5000');
     try {
       const prizes = db.prepare(`SELECT u.nick, t.amount FROM transactions t JOIN users u ON u.id=t.user_id
         WHERE t.tournament_id=? AND t.kind IN ('tourney_payout','tourney_win') AND t.amount>0`).all(id);

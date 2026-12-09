@@ -1,0 +1,29 @@
+/* Desktop Casino "biggest wins" strip (shared WinnersTicker): a rounded glass strip with a gold
+   edge, the BIGGEST WINS label as a glossy red pill with a gold rim, winners' amounts glowing gold,
+   and the scrolling names fading out at the right edge. When nobody has won yet the empty strip
+   gets the same BIGGEST WINS pill in front of its message instead of a lone grey line.
+   The strip keeps its 38px height. Loaded after slots.css. */
+@media (min-width: 761px) {
+  .slots-ticker {
+    border-radius: 999px; border-color: rgba(231, 194, 115, .3); padding: 0 4px; gap: 12px;
+    background:
+      radial-gradient(40% 160% at 0% 50%, rgba(231, 194, 115, .1), transparent 70%),
+      linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .015)), #0c0b0d;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07), 0 6px 16px rgba(0, 0, 0, .35);
+  }
+  .slots-ticker:not(.slots-ticker-empty) {
+    -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent);
+    mask-image: linear-gradient(90deg, #000 85%, transparent);
+  }
+  .slots-ticker-label, .slots-ticker-empty::before {
+    align-self: center; height: 28px; padding: 0 12px; border-radius: 999px;
+    background: linear-gradient(180deg, #f04a5a, #b3172a 60%, #8e1020); color: #fff3dc;
+    box-shadow: 0 0 0 1px rgba(242, 196, 92, .55), inset 0 1px 0 rgba(255, 255, 255, .3), 0 4px 10px -2px rgba(200, 30, 50, .5);
+  }
+  .slots-ticker-item strong { text-shadow: 0 0 8px rgba(242, 196, 92, .55); }
+  .slots-ticker-empty { padding: 0 4px; color: #b9b3a6; }
+  .slots-ticker-empty::before {
+    content: 'BIGGEST WINS'; flex: 0 0 auto; display: flex; align-items: center;
+    font-size: 10px; font-weight: 900; letter-spacing: .14em;
+  }
+}

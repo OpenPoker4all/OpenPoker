@@ -1,5 +1,5 @@
 import React from 'react';
-import { money } from '../lib/api';
+import { playMoney } from '../lib/tournamentMoney';
 import type { WinnerRow } from '../lib/slotGames';
 
 /** Marquee of today's biggest wins. Pure presentation; data comes from the caller. */
@@ -16,7 +16,7 @@ export function WinnersTicker({ winners, labelFor, empty = 'No wins yet today ‚Ä
           <i aria-hidden="true">üèÜ</i>
           <b>{w.nick}</b>
           <em>{labelFor ? labelFor(w) : w.memo}</em>
-          <strong>{money(w.amount)}</strong>
+          <strong>{playMoney(w.amount)}</strong>
         </span>
       ))}
     </div>

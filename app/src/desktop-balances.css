@@ -1,0 +1,42 @@
+/* Balance card on desktop (right rail, under the profile: Play, Cash Chips, Diamonds, Tickets).
+   It was 9.5px gold-on-gold in one line per row, hard to read in the narrow rail. Each row now
+   stacks a small muted label with a coloured dot (gold Play, green Cash Chips, violet Diamonds,
+   red Tickets) over a larger gold-foil value, on a glass card with a gold-lit top edge; rows
+   brighten on hover. Long values end in an ellipsis instead of overflowing.
+   Loaded after vivid.css, design-v2.css, home-feed.css and desktop-rail.css. */
+@media (min-width: 761px) {
+  .lobby-rail .rail-wallet {
+    position: relative; border-radius: 14px; border-color: rgba(231, 194, 115, .32);
+    background:
+      radial-gradient(90% 50% at 50% 0%, rgba(242, 196, 92, .14), transparent 70%),
+      linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .012) 55%),
+      #0e0d10;
+    box-shadow: 0 8px 18px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 241, 194, .22);
+  }
+  .lobby-rail .rail-wallet .currency-row {
+    --dot: 242, 196, 92;
+    display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; justify-items: start;
+    padding: 5px 9px; border-bottom-color: rgba(255, 255, 255, .06); transition: background .15s;
+  }
+  .lobby-rail .rail-wallet .currency-row:nth-child(2) { --dot: 110, 226, 138; }
+  .lobby-rail .rail-wallet .currency-row:nth-child(3) { --dot: 190, 150, 240; }
+  .lobby-rail .rail-wallet .currency-row:nth-child(4) { --dot: 255, 110, 120; }
+  .lobby-rail .rail-wallet .currency-row:hover { background: linear-gradient(90deg, rgba(var(--dot), .1), transparent 80%); }
+  .lobby-rail .rail-wallet .currency-row span {
+    display: flex; align-items: center; gap: 5px;
+    white-space: nowrap; font-size: 8.5px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: #a9a49a;
+  }
+  .lobby-rail .rail-wallet .currency-row span::before {
+    content: ''; display: block; flex: 0 0 auto; width: 6px; height: 6px; border-radius: 50%;
+    background: rgb(var(--dot)); box-shadow: 0 0 6px rgba(var(--dot), .9);
+  }
+  .lobby-rail .rail-wallet .currency-row b {
+    max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: 13px; font-weight: 800; letter-spacing: -.01em; font-variant-numeric: tabular-nums;
+    background: linear-gradient(180deg, #fff 10%, #f2d58a 60%, #c9962f 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none;
+  }
+}
+@media (min-width: 761px) and (prefers-reduced-motion: reduce) {
+  .lobby-rail .rail-wallet .currency-row { transition: none; }
+}

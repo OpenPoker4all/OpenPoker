@@ -69,6 +69,7 @@ test('idle realtime connections end at natural session expiry', { timeout:10000 
   try {
     const token = await srv.login('admin','admin123');
     const db = new DatabaseSync(join(srv.dataDir,'ggpoker.db'));
+    db.exec('PRAGMA busy_timeout = 5000');
     try {
       db.prepare("UPDATE sessions SET expires_at=? WHERE user_id=(SELECT id FROM users WHERE login='admin')").run(new Date(Date.now()+1800).toISOString());
     } finally { db.close(); }

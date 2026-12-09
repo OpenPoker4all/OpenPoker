@@ -63,7 +63,7 @@ try {
     assert.match(result.text, /Add Play Money/);
     assert.match(result.text, /no cash value/i);
     assert.match(result.text, /50\.00 Play Money/);
-    assert.match(result.text, /Organizer Cash Chips/);
+    assert.match(result.text, /Club Cash Chips/);
     assert.match(result.text, /DiamondsSign in to view/);
     assert.equal(result.withdraw, false);
     assert.equal(result.fake, false);
@@ -78,7 +78,7 @@ try {
   await page.evaluate(() => [...document.querySelectorAll('.cashier-tabs [role="tab"]')].find(button => button.textContent === 'NervixPay')?.click());
   await page.waitForSelector('#cashier-nervixpay');
   const guestText = await page.$eval('#cashier-nervixpay', node => node.textContent);
-  assert.match(guestText, /Sign in to a permanent DanGG account/);
+  assert.match(guestText, /Sign in to a permanent OpenPlayers account/);
   assert.match(guestText, /Free Play Money needs no payment account/);
   checks.push('Guest sees permanent-account guidance without losing free Play Money access');
 

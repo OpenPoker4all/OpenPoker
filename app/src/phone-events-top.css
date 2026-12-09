@@ -1,0 +1,90 @@
+/* Selected chip ring. The ring turns its gradient angle, not its box: a rotated square box reaches
+   past its corners and made the tournament window scroll sideways by a few pixels. */
+@property --chip-ring-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+/* Top of the phone tournaments screen as glass cards: the promo banner is a rounded, gold-edged
+   card, the four format tiles glow in their colour with the label in a pill, and the "Upcoming
+   Events" heading sits on a glass bar with its search and filter buttons. Loaded after
+   phone-shell.css. */
+@media (max-width: 760px) {
+  .me-hero-slide { padding: 10px var(--ph-pad) 0; }
+  .me-hero {
+    border-radius: 18px; border: 1px solid rgba(242, 196, 92, .42);
+    box-shadow: 0 14px 30px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .1), 0 0 30px -10px rgba(242, 196, 92, .55);
+  }
+  .me-hero--promo::after { background: linear-gradient(90deg, rgba(10, 3, 16, .62), transparent 58%), linear-gradient(0deg, rgba(10, 3, 16, .55), transparent 35%); }
+
+  .me-tiles { margin-top: 0; padding-top: 12px; gap: 8px; }
+  .me-tile { --tile-accent: #e7b64b; }
+  .me-tile.tone-red { --tile-accent: #ff4d5e; }
+  .me-tile.tone-gold { --tile-accent: #f2c45c; }
+  .me-tile.tone-violet { --tile-accent: #b07cff; }
+  .me-tile.tone-amber { --tile-accent: #ff9a3d; }
+  .me-tile, .me-tile.tone-red, .me-tile.tone-gold, .me-tile.tone-violet, .me-tile.tone-amber {
+    height: 100px; gap: 7px; border-radius: 16px;
+    border: 1px solid color-mix(in srgb, var(--tile-accent) 40%, rgba(255, 255, 255, .06));
+    background:
+      radial-gradient(80% 65% at 50% 30%, color-mix(in srgb, var(--tile-accent) 30%, transparent), transparent 70%),
+      linear-gradient(160deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .01) 50%),
+      linear-gradient(180deg, #1b1a20, #101014);
+    box-shadow: 0 10px 22px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .08), 0 0 18px -10px var(--tile-accent);
+  }
+  .me-tile-emblem { width: 48px; height: 48px; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .6)) drop-shadow(0 0 10px color-mix(in srgb, var(--tile-accent) 55%, transparent)); }
+  .me-tile b {
+    max-width: 100%; white-space: normal; line-height: 1.1;
+    padding: 2px 6px; border-radius: 8px; font-size: 10px;
+    background: rgba(0, 0, 0, .38); border: 1px solid rgba(255, 255, 255, .1);
+  }
+  .me-tile.on { border-color: var(--ph-gold); box-shadow: 0 0 0 1px var(--ph-gold), 0 0 22px -4px rgba(242, 196, 92, .7), inset 0 1px 0 rgba(255, 255, 255, .1); }
+
+  /* Heading bar: a glass card behind the title and the tool buttons, inside the fixed-height sticky header. */
+  .me-sticky .me-head { isolation: isolate; padding: 0 calc(var(--ph-pad) + 8px) 0 calc(var(--ph-pad) + 14px); }
+  .me-sticky .me-head::before {
+    content: ''; position: absolute; inset: 8px var(--ph-pad); z-index: -1; border-radius: 16px;
+    border: 1px solid rgba(242, 196, 92, .22);
+    background: linear-gradient(160deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .01) 50%), linear-gradient(180deg, #19181d, #111115);
+    box-shadow: 0 10px 22px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .07);
+  }
+  .me-sticky .me-head h1 {
+    position: relative; padding-left: 12px; font-size: 22px; font-weight: 800; letter-spacing: -.01em;
+    background: linear-gradient(180deg, #ffffff 30%, #f2d58a); -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .me-sticky .me-head h1::before {
+    content: ''; position: absolute; left: 0; top: 15%; bottom: 15%; width: 4px; border-radius: 2px;
+    background: linear-gradient(180deg, #fff1c2, var(--ph-gold)); box-shadow: 0 0 10px rgba(242, 196, 92, .7);
+  }
+  .me-sticky .me-tool { width: 42px; height: 42px; border-radius: 12px; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .1); }
+  .me-sticky .me-tool.on { border-color: var(--ph-gold); box-shadow: 0 0 14px -4px rgba(242, 196, 92, .7); }
+  .me-sticky.is-stuck .me-head::before { inset: 6px var(--ph-pad); }
+  .me-search-inline { left: calc(var(--ph-pad) + 8px); right: calc(var(--ph-pad) + 58px); top: 16px; height: 40px; background: rgba(0, 0, 0, .35); border: 1px solid rgba(255, 255, 255, .08); }
+}
+
+/* Category chips: the artwork shows through a lighter scrim, the label sits on a small glass plate,
+   and the selected chip wears a slowly turning gold ring. */
+@media (max-width: 760px) {
+  .me .series-chip.has-art {
+    padding: 0 0 6px; border: 1.5px solid rgba(242, 196, 92, .35);
+    box-shadow: 0 8px 18px rgba(0, 0, 0, .5), inset 0 0 0 1px rgba(255, 255, 255, .06);
+  }
+  .me .series-chip.has-art::before { background: linear-gradient(180deg, transparent 55%, rgba(10, 3, 16, .55)); }
+  .me .series-chip.has-art .series-chip-label {
+    padding: 1px 7px; border-radius: 999px; font-size: 10px; line-height: 1.35; letter-spacing: .01em;
+    background: rgba(10, 4, 16, .72); border: 1px solid rgba(242, 196, 92, .35);
+    text-shadow: none; box-shadow: 0 2px 6px rgba(0, 0, 0, .5);
+  }
+  .me .series-chip.has-art.on {
+    border-color: transparent;
+    box-shadow: 0 0 0 1px rgba(242, 196, 92, .5), 0 0 20px -2px rgba(242, 196, 92, .65), 0 8px 18px rgba(0, 0, 0, .5);
+  }
+  .me .series-chip.has-art.on::after {
+    content: ''; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+    background: conic-gradient(from var(--chip-ring-a), #fff1c2, #f2c45c 25%, rgba(242, 196, 92, .15) 50%, #f2c45c 75%, #fff1c2);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+    mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+    animation: chipRing 4s linear infinite;
+  }
+  .me .series-chip.has-art.on .series-chip-label { background: linear-gradient(180deg, #f8d97c, #c9962f); color: #2a1a03; border-color: #fff1c2; }
+  @keyframes chipRing { to { --chip-ring-a: 360deg; } }
+}
+@media (max-width: 760px) and (prefers-reduced-motion: reduce) {
+  .me .series-chip.has-art.on::after { animation: none; }
+}

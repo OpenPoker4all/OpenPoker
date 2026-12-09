@@ -1,4 +1,4 @@
-# DanGG.ro Remediation — Bounded Ratchets
+# OpenPlayers.ro Remediation — Bounded Ratchets
 
 *   **Author:** Dan Semenescu
 *   **Status:** Proposed

@@ -33,6 +33,7 @@ test('expiring an old socket never disconnects or charges its replacement seat',
     const me = fresh.players.find(p => p.isMe);
     assert.equal(me.seat, originalSeat); assert.equal(me.stack, 5000); assert.equal(me.disconnected, false);
     db = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'), { readOnly: true });
+    db.exec('PRAGMA busy_timeout = 5000');
     assert.equal(db.prepare("SELECT count(*) n FROM transactions WHERE kind='buyin' AND session_id LIKE ?").get(table.id + ':%').n, 1);
   } finally {
     old?.terminate(); replacement?.ws.terminate(); db?.close(); await srv.stop(); fs.rmSync(srv.dataDir, { recursive: true, force: true });

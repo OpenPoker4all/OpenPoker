@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../lib/store';
 import { usePref } from '../lib/usePref';
 import { readSqueeze3D, selectSqueeze3D, squeezePreferenceKey, squeezePluginApi, type SqueezeAccount, type SqueezePlan } from '../lib/squeeze-plugin-api';
+import { appLocale } from '../lib/appLocale';
 
 export function SqueezePlugin() {
   const { user, navigate } = useApp();
@@ -60,7 +61,7 @@ export function SqueezePlugin() {
       <article><h3>Default card inspection</h3><strong>Always free</strong><p>Reveal and inspect your cards using the standard 2D renderer in cash games and tournaments. No purchase required.</p><button type="button" className="mp-button mp-button-secondary" aria-pressed={!enabled} onClick={() => select(false)}>Use free default</button></article>
       <article><h3>3D Card Squeeze</h3><strong>$1 / month or $10 lifetime</strong><p>Peel two overlapping cards with a curved surface, attached card faces, lighting and shadows. Available for two-card hands in cash games and tournaments. Unsupported devices automatically use the free renderer.</p><p>Free previews in Play Money. Cash Chip tables require active access for your player account. Purchasing is optional and does not grant an advantage.</p>
         {user ? <>
-          <p role="status">{account ? account.entitlement.active ? lifetime ? 'Lifetime access active' : `Access active until ${new Date(account.entitlement.expires_at!).toLocaleString()}` : 'No active paid access — Play Money preview available' : 'Loading access…'}</p>
+          <p role="status">{account ? account.entitlement.active ? lifetime ? 'Lifetime access active' : `Access active until ${new Date(account.entitlement.expires_at!).toLocaleString(appLocale())}` : 'No active paid access — Play Money preview available' : 'Loading access…'}</p>
           {account && <p>Service credits: ${(account.service_credit_balance_cents / 100).toFixed(2)}. Cash Chips are never charged.</p>}
           <button type="button" className="mp-button mp-button-secondary" aria-pressed={enabled} onClick={() => select(true)}>{account?.entitlement.active ? 'Use 3D squeeze' : 'Enable free Play Money preview'}</button>{' '}
           <button type="button" className="mp-button mp-button-secondary" onClick={() => { select(true); navigate('/'); }}>Try in Play Money</button>

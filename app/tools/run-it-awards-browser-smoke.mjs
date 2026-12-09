@@ -195,16 +195,36 @@ try {
     for(const player of state.players.filter(p=>p.winAmount>0)) {
       assert.equal(await page.$eval(`.win-amount[data-seat="${player.seat}"]`,n=>Number(n.dataset.amount)),player.winAmount,'Only the total credited amount remains by each winner');
     }
+    // Once the money has reached the winners, losing all-in hands are mucked; winners (all of a split pot,
+    // anyone who took a board) keep their cards up, and your own cards stay with you.
+    const muckSeats=state.players.filter(p=>!p.isMe&&!p.folded&&p.reveal&&!(p.winAmount>0)).map(p=>p.seat).sort();
+    const upSeats=state.players.filter(p=>!p.isMe&&!p.folded&&p.reveal&&p.winAmount>0).map(p=>p.seat).sort();
+    await new Promise(resolve=>setTimeout(resolve,1600));
+    const cardState=await page.$$eval('.seat',nodes=>nodes.map(n=>({seat:Number(n.dataset.seat),mucked:!!n.querySelector('.cards.mucked'),visible:getComputedStyle(n.querySelector('.cards')||n).visibility})));
+    assert.deepEqual(cardState.filter(c=>c.mucked).map(c=>c.seat).sort(),muckSeats,`Only losing all-in hands are mucked (${runs} boards${shared?', split':''})`);
+    for(const seat of upSeats) assert.equal(cardState.find(c=>c.seat===seat)?.visible,'visible',`Winner at seat ${seat} keeps the cards up`);
+    for(const seat of muckSeats) assert.equal(cardState.find(c=>c.seat===seat)?.visible,'hidden',`Loser at seat ${seat} no longer shows the cards`);
+    checks.push({runs,shared,mucked:muckSeats,up:upSeats});
+    // Measure the settled table after the temporary award text clears and the
+    // pot returns; both change the height of the centered board group.
+    await page.waitForSelector('.pot-label');
+    await page.waitForFunction(()=>!document.querySelector('.multi-board-result,.multi-board.current'));
     for(const [width,height] of (desktop ? [[600,640],[900,700],[1200,800]] : [[320,568],[390,760],[430,900]])) {
       await page.setViewport({width,height,isMobile:!desktop,hasTouch:!desktop});
       await new Promise(resolve=>setTimeout(resolve,180));
       const geometry=await page.evaluate(()=>{
         const box=n=>{const r=n.getBoundingClientRect();return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height};};
         const cards=[...document.querySelectorAll('.multi-board .pcard')].map(box);
+        // Reserve both highlighted and resting positions. A winning card can
+        // temporarily hide an overlap by lifting 12px above its normal row.
+        const cardEnvelopes=[...document.querySelectorAll('.multi-board .pcard')].map(n=>{
+          const r=box(n),dy=parseFloat(getComputedStyle(n).translate.split(' ')[1])||0;
+          return {...r,top:Math.min(r.top,r.top-dy),bottom:Math.max(r.bottom,r.bottom-dy)};
+        });
         const seats=[...document.querySelectorAll('.seat .avatar-wrap,.seat .plate,.seat .cards')].map(box);
         const labels=[...document.querySelectorAll('.win-amount,.board-outcomes')].map(box);
         const labelOverlaps=labels.filter(c=>seats.some(s=>s.width>0&&s.height>0&&c.left<s.right&&c.right>s.left&&c.top<s.bottom&&c.bottom>s.top));
-        return {labels,labelOverlaps,cards,overlaps:cards.filter(c=>seats.some(s=>s.width>0&&s.height>0&&c.left<s.right&&c.right>s.left&&c.top<s.bottom&&c.bottom>s.top)),viewport:{width:innerWidth,height:innerHeight}};
+        return {labels,labelOverlaps,cards,overlaps:cardEnvelopes.filter(c=>seats.some(s=>s.width>0&&s.height>0&&c.left<s.right&&c.right>s.left&&c.top<s.bottom&&c.bottom>s.top)),viewport:{width:innerWidth,height:innerHeight}};
       });
       assert.equal(geometry.cards.length,runs*5);
       if(desktop) assert.equal(geometry.labelOverlaps.length,0,'Desktop award labels must not cover cards or player identities');

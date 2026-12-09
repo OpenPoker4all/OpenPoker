@@ -1,4 +1,4 @@
-// Shared drawing helpers for the original DanGG in-game table art (pure functions, SVG strings out).
+// Shared drawing helpers for the original OpenPlayers in-game table art (pure functions, SVG strings out).
 import { PALETTE as P } from './render.mjs';
 
 /** Deterministic PRNG (mulberry32) so every render is reproducible. */

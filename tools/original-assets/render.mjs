@@ -1,4 +1,4 @@
-// Shared renderer for the original DanGG asset set: HTML/SVG in, PNG out, via local Chrome.
+// Shared renderer for the original OpenPlayers asset set: HTML/SVG in, PNG out, via local Chrome.
 // No network access: pages must be self-contained (inline SVG/CSS, no external URLs).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -13,7 +13,7 @@ const puppeteer = process.env.PUPPETEER_CORE_PATH
 const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 export const OUT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../app/public/assets');
 
-/** DanGG palette shared by every generator, so the set reads as one product. */
+/** OpenPlayers palette shared by every generator, so the set reads as one product. */
 export const PALETTE = Object.freeze({
   ink: '#070a09', felt: '#0e1714', felt2: '#172a22', feltLight: '#1f3a2e',
   gold: '#d8b15f', goldLight: '#f5dda2', goldDeep: '#9a7432',
@@ -56,6 +56,16 @@ export async function renderWebp(relPath, html, width, height, { quality = 92, o
     fs.mkdirSync(path.dirname(file), { recursive: true });
     await page.screenshot({ path: file, type: 'webp', quality, omitBackground: !opaque, clip: { x: 0, y: 0, width, height } });
     return file;
+  } finally {
+    await page.close();
+  }
+}
+
+/** Run `fn(...args)` inside a blank Chrome page (e.g. canvas pixel work) and return its serialisable result. */
+export async function evaluateInPage(fn, ...args) {
+  const page = await (await browser()).newPage();
+  try {
+    return await page.evaluate(fn, ...args);
   } finally {
     await page.close();
   }

@@ -1,0 +1,32 @@
+/* Game wordmarks. Before: every game tab was an emblem beside plain text ("Fast Fold"). Now each
+   game reads as a brand: its emblem beside a lettered logo in gold, chrome and its own colour
+   (GameWordmark.tsx). Home keeps its text. The text label stays for the phone and as the
+   button's accessible name. Desktop only. */
+.mode-tab-mark { display: none; }
+
+@media (min-width: 761px) {
+  .game-tabs .mode-tab:has(.mode-tab-mark) { gap: 6px; padding-left: 8px; padding-right: 10px; justify-content: center; }
+  .game-tabs .mode-tab:has(.mode-tab-mark) .mode-tab-label { display: none; }
+  .game-tabs .mode-tab-mark {
+    display: block; flex: 0 1 auto; min-width: 0; max-width: 100%; height: 34px; width: auto; overflow: visible;
+    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .7));
+    transition: transform .18s ease, filter .18s ease;
+  }
+  .game-tabs .mode-tab:hover .mode-tab-mark { transform: translateY(-1px); filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .7)) drop-shadow(0 0 6px rgba(242, 196, 92, .35)); }
+  .game-tabs .mode-tab.active .mode-tab-mark { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .8)) drop-shadow(0 0 8px rgba(255, 228, 160, .45)); }
+  .game-tabs .mode-tab:has(.mode-tab-mark) .mode-tab-emblem { width: 30px; height: 30px; }
+}
+
+/* Narrower desktops: the logo carries the tile on its own and shrinks a little. Up to 1320px a
+   tile is too narrow for emblem and logo side by side (about 126px at 1200 with the account
+   corner kept clear), so the emblem goes until there is room. */
+@media (min-width: 761px) and (max-width: 1320px) {
+  .game-tabs .mode-tab:has(.mode-tab-mark) .mode-tab-emblem { display: none; }
+  .game-tabs .mode-tab:has(.mode-tab-mark) { justify-content: center; padding-left: 8px; padding-right: 8px; }
+  .game-tabs .mode-tab-mark { height: 27px; }
+}
+
+@media (min-width: 761px) and (prefers-reduced-motion: reduce) {
+  .game-tabs .mode-tab-mark { transition: none; }
+  .game-tabs .mode-tab:hover .mode-tab-mark { transform: none; }
+}

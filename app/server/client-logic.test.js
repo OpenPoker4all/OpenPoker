@@ -23,7 +23,7 @@ import {
 } from '../src/lib/rushPools.ts';
 
 import {
-  ordinal as prizeOrdinal, prizeText, placesPaidLabel, bubbleLabel, finishToast, finishTitle,
+  ordinal as prizeOrdinal, prizeText, placesPaidLabel, bubbleLabel, bubbleStatus, finishToast, finishTitle, finishBreakdown, finishPrizeText,
 } from '../src/lib/tournamentPrizes.ts';
 
 const ctx = (over = {}) => ({
@@ -286,7 +286,7 @@ test('Table Size chip: green 6-Max up to six seats, yellow 9-Max above', () => {
 
 test('Battle Royale tab: honest empty-state copy and no joinable rows', () => {
   assert.deepEqual(UNAVAILABLE_TABS.battle, {
-    title: 'Battle Royale is not available in DanGG yet',
+    title: 'Battle Royale is not available in OpenPlayers yet',
     detail: 'Native rules and payout format have not been captured; no format is invented here.',
   });
   const rows = [lt({ id: 'br', game: 'battleroyale' }), lt({ id: 'h', game: 'holdem' })];
@@ -605,13 +605,40 @@ test('bubble line: the first unpaid place, then in the money, hidden when unknow
   assert.equal(bubbleLabel([{ place: 1, amount: 0, ticket: 'X' }], 9), 'Bubble: 2nd', 'a satellite bubbles at 2nd');
 });
 
+test('bubble status counts players until the money, then the bubble, then in the money', () => {
+  const paid3 = [1, 2, 3].map(place => ({ place, amount: 100 }));
+  assert.deepEqual(bubbleStatus(paid3, 20), { kind: 'away', toMoney: 17 });
+  assert.deepEqual(bubbleStatus(paid3, 5), { kind: 'away', toMoney: 2 });
+  assert.deepEqual(bubbleStatus(paid3, 4), { kind: 'bubble', toMoney: 1 });
+  assert.deepEqual(bubbleStatus(paid3, 3), { kind: 'itm', toMoney: 0 });
+  assert.equal(bubbleStatus(paid3, 1), null, 'the winner needs no bubble chip');
+  assert.equal(bubbleStatus([], 10), null);
+  assert.equal(bubbleStatus(paid3, null), null);
+});
+
 test('finish toast and presentation show the real place and amount', () => {
   assert.deepEqual(finishToast({ nick: 'Dan', place: 3, payout: 2000 }, fmt), { title: 'Finished 3rd', body: 'Dan wins $2000' });
   assert.deepEqual(finishToast({ nick: 'Dan', place: 1, prize: 0, ticket: 'Major' }, fmt), { title: 'Finished 1st', body: 'Dan wins Major ticket' });
+  assert.equal(finishPrizeText({ place: 37, payout: 0, bountyWon: 450 }, fmt), '$450 in bounties');
+  assert.equal(finishPrizeText({ place: 3, payout: 2000, bountyWon: 375 }, fmt), '$2000');
+  assert.equal(finishPrizeText({ place: 1, prize: 0, ticket: 'Major' }, fmt), 'Major ticket');
+  // Out of the money in a PKO, GG still reports the bounties won.
+  assert.deepEqual(finishToast({ nick: 'Dan', place: 37, payout: 0, bountyWon: 450 }, fmt), { title: 'Finished 37th', body: 'Dan wins $450 in bounties' });
   assert.equal(finishTitle(1), 'TOURNAMENT WINNER');
   assert.equal(finishTitle(undefined), 'TOURNAMENT WINNER');
   assert.equal(finishTitle(2), 'FINISHED 2ND');
   assert.equal(finishTitle(3), 'FINISHED 3RD');
+});
+
+test('a PKO finish splits the regular prize from the bounties won, as GG does', () => {
+  const evt = { nick: 'Dan', place: 2, payout: 2000, bountyWon: 375 };
+  assert.deepEqual(finishBreakdown(evt, fmt), { regular: '$2000', bounty: '$375', total: '$2375' });
+  assert.deepEqual(finishToast(evt, fmt), { title: 'Finished 2nd', body: 'Dan wins $2000 + $375 in bounties' });
+  // The champion's prize comes as `prize`, and includes their own bounty in bountyWon.
+  assert.deepEqual(finishBreakdown({ nick: 'Dan', place: 1, prize: 5000, bountyWon: 1375 }, fmt), { regular: '$5000', bounty: '$1375', total: '$6375' });
+  assert.equal(finishBreakdown({ nick: 'Dan', place: 3, payout: 2000 }, fmt), null, 'no bounty, no split');
+  assert.equal(finishBreakdown({ nick: 'Dan', place: 3, payout: 2000, bountyWon: 0 }, fmt), null);
+  assert.equal(finishBreakdown({ nick: 'Dan', place: 1, prize: 0, ticket: 'Major', bountyWon: 50 }, fmt), null, 'a seat ticket is not money');
 });
 
 /* ------------------------------ Rush Cash Drop (R4) ------------------------------ */
@@ -783,7 +810,7 @@ test('leaderboard metrics: values formatted with separators and unit', () => {
   assert.equal(metricValueLabel('xp', 900), '900 XP');
 });
 
-// ---- C4 dealer log (DanGG extra) ----
+// ---- C4 dealer log (OpenPlayers extra) ----
 
 test('dealer frames parse as dealer lines with the Dealer nick', () => {
   const line = chatLineFrom({ id: 9, kind: 'dealer', nick: 'spoof', userId: 4, message: 'Hand #3 started', at: 5 });
@@ -848,4 +875,17 @@ test('showdown reveals start at the first seat to show and go clockwise', () => 
   assert.deepEqual(showdownPlan([0, 2, 5], 5).map((r) => r.seat), [5, 0, 2]);
   assert.deepEqual(showdownPlan([0, 2, 5], 1).map((r) => r.seat), [2, 5, 0], 'a seat not in the list starts at the next one');
   assert.deepEqual(showdownPlan([0, 2, 5]).map((r) => r.seat), [0, 2, 5], 'no first seat: seat order');
+});
+
+import { tableOpensFor } from '../src/lib/tournamentSeat.ts';
+
+test('a registered player is offered a table only once the tournament has started', () => {
+  const now = Date.parse('2026-12-05T06:00:00Z');
+  const at = (mins) => new Date(now + mins * 60_000).toISOString();
+  assert.equal(tableOpensFor({ status: 'registering', start_at: at(12) }, now), false, 'before the start there is no seat');
+  assert.equal(tableOpensFor({ status: 'registering', start_at: at(0) }, now), true, 'a due event seats the field when opened');
+  assert.equal(tableOpensFor({ status: 'running', start_at: at(-20) }, now), true);
+  assert.equal(tableOpensFor({ status: 'completed', start_at: at(-90) }, now), false);
+  assert.equal(tableOpensFor({ status: 'registering', start_at: at(-1), ruleset: 'play_short_deck_pko', entrants: 2 }, now), false, 'Short Deck bounty needs three entries');
+  assert.equal(tableOpensFor({ status: 'registering', start_at: at(-1), ruleset: 'play_short_deck_pko', entrants: 3 }, now), true);
 });

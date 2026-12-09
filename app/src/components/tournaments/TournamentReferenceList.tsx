@@ -1,11 +1,38 @@
+import {LateRegistrationClock} from './LateRegistrationClock';
 import React, { useMemo, useState } from 'react';
-import { playMoney as money, playName } from '../../lib/tournamentMoney';
+import { usesWholePlayChips, tournamentMoney, playMoney, playName } from '../../lib/tournamentMoney';
 import { Countdown } from '../PageShell';
-import { phaseOf, PHASE_LABEL, type TournamentFilters } from '../../lib/tournamentFilters';
+import { buyinBandOf, GAME_OPTIONS, phaseOf, PHASE_LABEL, SPEED_OPTIONS, type TournamentFilters } from '../../lib/tournamentFilters';
+import { tournamentFormatBadges } from '../../lib/tournamentBadges';
 import { cashChips } from '../../lib/organizer-chips-api';
 import { setRevealOrigin } from '../../lib/revealOrigin';
+import { appLocale } from '../../lib/appLocale';
 
-const eventMoney = (t: any, amount: number) => t.chip_economy ? cashChips(amount) : money(amount);
+const eventMoney = (t: any, amount: number) => t?.chip_economy ? cashChips(amount) : tournamentMoney(t, amount);
+const prizePoolAmount = (t: any) => {
+  if (t.prizePool != null) return t.prizePool;
+  const bountyDeduction = (t.ruleset === 'play_short_deck_pko' || (t.payout_curve === 'gg' && (t.mode === 'BOUNTY' || t.mode === 'MYSTERY')))
+    ? Math.min(Number(t.bounty) || Math.floor((Number(t.buyin) || 0) / 2), Number(t.buyin) || 0)
+    : 0;
+  return Math.max(Number(t.gtd) || 0, (Number(t.entrants) || 0) * Math.max(0, (Number(t.buyin) || 0) - bountyDeduction));
+};
+
+/** Headline events get the gold plaque row: a prize of 75,000 Play Money or more. */
+const FEATURED_PRIZE = 75_000;
+const isFeatured = (t: any) => !t.chip_economy
+  && (usesWholePlayChips(t) ? prizePoolAmount(t) : prizePoolAmount(t) / 100) >= FEATURED_PRIZE;
+/** Share of seats taken, 0-100, or null when the field has no cap. */
+/** Desktop hover light: tells the row under the pointer where the pointer is, for its spotlight. */
+const trackRowLight = (e: React.PointerEvent<HTMLDivElement>) => {
+  const row = (e.target as HTMLElement).closest<HTMLElement>('.tref-row');
+  if (row) row.style.setProperty('--mx', `${e.clientX - row.getBoundingClientRect().left}px`);
+};
+/** Seat-meter colour: green while seats are plentiful, gold past half, red when nearly full. */
+const seatHeat = (fill: number) => (fill >= 85 ? 'high' : fill >= 50 ? 'mid' : 'low');
+const seatFill = (t: any, players: number) => {
+  const cap = Number(t.max_players) || 0;
+  return cap > 0 ? Math.min(100, Math.round((players / cap) * 100)) : null;
+};
 
 const EMBLEM = '/assets/ui/emblems';
 
@@ -15,10 +42,13 @@ const SERIES_TABS = [
   { key: 'wsop', label: 'Live', emblem: 'target' },
   { key: 'ggmasters', label: 'Freeroll', emblem: 'gift' },
   { key: 'mystery', label: 'Mystery', emblem: 'mystery' },
-  { key: 'spin', label: 'SNG', emblem: 'wheel' },
-  { key: 'flip', label: 'Speed Flip', emblem: 'bolt' },
   { key: 'bounty', label: 'Bounty Hunters', emblem: 'target' },
+  { key: 'rebuy', label: 'Rebuy & Re-Entry', emblem: 'crown' },
+  { key: 'flip', label: 'Flip & Flipout', emblem: 'bolt' },
+  { key: 'shootout', label: 'Shootout & N-Stack', emblem: 'trophy' },
+  { key: 'phased', label: 'Phased', emblem: 'gift' },
   { key: 'sat', label: 'Satellites', emblem: 'crown' },
+  { key: 'spin', label: 'SNG', emblem: 'wheel' },
 ];
 
 /** Same names as the phone chips and tiles; keys are the real category keys. */
@@ -27,10 +57,13 @@ const CHIPS = [
   { key: 'wsop', label: 'Live' },
   { key: 'ggmasters', label: 'Freeroll' },
   { key: 'mystery', label: 'Mystery' },
-  { key: 'spin', label: 'SNG' },
-  { key: 'flip', label: 'Speed Flip' },
   { key: 'bounty', label: 'Bounty Hunters' },
+  { key: 'rebuy', label: 'Rebuy & Re-Entry' },
+  { key: 'flip', label: 'Flip & Flipout' },
+  { key: 'shootout', label: 'Shootout & N-Stack' },
+  { key: 'phased', label: 'Phased' },
   { key: 'sat', label: 'Satellites' },
+  { key: 'spin', label: 'SNG' },
 ];
 
 const BUYIN_BANDS: { key: TournamentFilters['buyin']; label: string }[] = [
@@ -47,8 +80,17 @@ const statusText = (t: any, now: number) => {
   if (phase === 'running') return 'Running';
   if (phase === 'late') return 'Late Reg.';
   if (phase === 'completed') return 'Finished';
-  return 'Standby';
+  return 'Starts in';
 };
+
+/** The details view's countdown: time to the start, time left in late registration, or the state. */
+function DetailClock({ t, phase }: { t: any; phase: string }) {
+  const label = phase === 'registering' ? 'Starts in' : phase === 'late' ? 'Late reg ends in' : 'Status';
+  const value = phase === 'registering' ? <Countdown to={t.start_at} />
+    : phase === 'late' ? <LateRegistrationClock t={t} />
+    : phase === 'running' ? 'Running' : 'Finished';
+  return <div className="tref-detail-clock"><small>{label}</small><b>{value}</b></div>;
+}
 
 type Props = {
   list: readonly any[];
@@ -61,22 +103,25 @@ type Props = {
   onRegister: (t: any) => void;
   onPlay: (t: any) => void;
   balance: number;
+  playBalance: number;
 };
 
-export function TournamentReferenceList({ list, registered, busy, filters, onChange, onReset, onLobby, onRegister, onPlay, balance }: Props) {
+export function TournamentReferenceList({ list, registered, busy, filters, onChange, onReset, onLobby, onRegister, onPlay, balance, playBalance }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [panel, setPanel] = useState<'filters' | 'details'>('filters');
   const now = Date.now();
   const selected = useMemo(() => list.find((t) => t.id === selectedId) || list[0] || null, [list, selectedId]);
+  const pko = selected?.ruleset === 'play_short_deck_pko';
+  const entryClosed = pko && (!['registering','running'].includes(selected.status) || now >= (selected.registration_closed_at || Date.parse(selected.start_at) + selected.late_reg * 60000));
   const isReg = selected ? registered.includes(selected.id) : false;
-  const totalGtd = list.filter((t) => !t.chip_economy).reduce((n, t) => n + (t.gtd || 0), 0);
+  const totalGtd = list.filter((t) => !t.chip_economy).reduce((n, t) => n + (t.gtd || 0) * (usesWholePlayChips(t) ? 100 : 1), 0);
 
   return (
     <div className="tref">
       <nav className="tref-series" aria-label="Tournament series">
-        {SERIES_TABS.map((tab, i) => (
+        {SERIES_TABS.map((tab) => (
           <button
-            key={tab.emblem}
+            key={tab.key}
             type="button"
             className={'tref-series-tab' + (filters.category === tab.key ? ' on' : '')}
             onClick={() => onChange({ category: tab.key })}
@@ -105,7 +150,7 @@ export function TournamentReferenceList({ list, registered, busy, filters, onCha
         <div className="tref-main">
           <div className="tref-head">
             <span>Start <i aria-hidden="true">▲</i></span>
-            <span>Event Name</span>
+            <span>Event Name <em className="tref-head-count" aria-label={`${list.length} events`}>{list.length}</em></span>
             <span>Buy-in</span>
             <span>Players</span>
             <span>Prize</span>
@@ -122,30 +167,52 @@ export function TournamentReferenceList({ list, registered, busy, filters, onCha
             </label>
           </div>
 
-          <div className="tref-rows">
+          <div className="tref-rows" onPointerMove={trackRowLight}>
             {list.map((t) => {
               const phase = phaseOf(t, now);
               const reg = registered.includes(t.id);
               const rowSelected = selected?.id === t.id;
+              const players = t.flipEntries?.players ?? t.entrants ?? 0;
+              const fill = seatFill(t, players);
               return (
                 <div
                   key={t.id}
-                  className={'tref-row phase-' + phase + (rowSelected ? ' on' : '') + ' mode-' + String(t.mode || 'standard').toLowerCase()}
+                  className={'tref-row phase-' + phase + (rowSelected ? ' on' : '') + (isFeatured(t) ? ' featured' : '') + ' mode-' + String(t.mode || 'standard').toLowerCase()}
                   onClick={() => { setSelectedId(t.id); setPanel('details'); }}
                   onDoubleClick={(event) => { setRevealOrigin(event.currentTarget); onLobby(t); }}
                 >
                   <div className="tref-start">
                     <b>{statusText(t, now)}</b>
-                    <small>{phase === 'registering' ? <Countdown to={t.start_at} /> : new Date(t.start_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</small>
+                    <LateRegistrationClock t={t}/>
+                    <small>{phase === 'registering' && Date.parse(t.start_at) > now ? <Countdown to={t.start_at} /> : new Date(t.start_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</small>
                   </div>
                   <div className="tref-name">
                     <span className={'tref-dot ' + (String(t.mode).toLowerCase() === 'bounty' ? 'gold' : String(t.mode).toLowerCase() === 'mystery' ? 'purple' : 'green')} aria-hidden="true" />
-                    <b>{playName(t.name)}</b>
-                    {reg && <em>Registered</em>}
+                    <div className="tref-name-stack">
+                      <div className="tref-name-line">
+                        <b>{playName(t.name)}</b>
+                        {reg && <em>Registered</em>}
+                      </div>
+                      {tournamentFormatBadges(t, 3).length > 0 && (
+                        <div className="tref-badges">
+                          {tournamentFormatBadges(t, 3).map((b) => (
+                            <span key={b.key} className={'tref-badge tone-' + b.tone}>{b.label}</span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   </div>
-                  <div className="tref-buyin">{t.buyin === 0 ? 'Freeroll' : eventMoney(t, t.buyin + t.fee)}</div>
-                  <div className="tref-players">{(t.entrants || 0).toLocaleString()}</div>
-                  <div className="tref-prize">{t.chip_economy ? cashChips(t.prizePool ?? (t.entrants || 0) * (t.buyin || 0)) : money(t.gtd || 0, true)}</div>
+                  <div className={'tref-buyin band-' + buyinBandOf(t)} title={t.buyin === 0 || !Number(t.fee) ? undefined : `${eventMoney(t, t.buyin)} + ${eventMoney(t, t.fee)} fee`}>
+                    {t.buyin === 0 ? <span className="tref-free">Freeroll</span> : <><i className="tref-chip-mark" aria-hidden="true" /><span>{eventMoney(t, t.buyin + t.fee)}</span></>}
+                  </div>
+                  <div className={'tref-players' + (players === 0 ? ' empty' : '')}>
+                    <span className="tref-players-count">{players.toLocaleString(appLocale())}{Number(t.max_players) > 0 && <small>/{Number(t.max_players).toLocaleString(appLocale())}</small>}</span>
+                    {fill != null && <i className={'tref-seat-fill heat-' + seatHeat(fill)} style={{ '--fill': fill + '%' } as React.CSSProperties} aria-hidden="true" />}
+                  </div>
+                  <div className={'tref-prize' + (prizePoolAmount(t) > 0 ? '' : ' empty')}>
+                    <span className="tref-prize-amount">{eventMoney(t, prizePoolAmount(t))}</span>
+                    {Number(t.gtd) > 0 && <small className="tref-prize-gtd">GTD</small>}
+                  </div>
                 </div>
               );
             })}
@@ -168,13 +235,25 @@ export function TournamentReferenceList({ list, registered, busy, filters, onCha
                 <button key={b.key} type="button" className={filters.buyin === b.key ? 'on' : ''} onClick={() => onChange({ buyin: b.key })}>{b.label}</button>
               ))}
             </div>
+            <div className="tref-side-sub" style={{ marginTop: 10 }}><span>Game</span></div>
+            <div className="tref-band-grid">
+              {GAME_OPTIONS.map((g) => (
+                <button key={g.value} type="button" className={filters.game === g.value ? 'on' : ''} onClick={() => onChange({ game: g.value })}>{g.label}</button>
+              ))}
+            </div>
+            <div className="tref-side-sub" style={{ marginTop: 10 }}><span>Speed</span></div>
+            <div className="tref-band-grid">
+              {SPEED_OPTIONS.map((s) => (
+                <button key={s.value} type="button" className={filters.speed === s.value ? 'on' : ''} onClick={() => onChange({ speed: s.value })}>{s.label}</button>
+              ))}
+            </div>
           </div>
 
           <div className="tref-side-card">
             <div className="tref-side-title">Summary</div>
             <div className="tref-kv"><span>Events</span><b>{list.length}</b></div>
-            <div className="tref-kv"><span>Guarantees</span><b className="gold">{money(totalGtd, true)}</b></div>
-            <div className="tref-kv"><span>Balance</span><b>{selected?.chip_economy ? 'See organizer wallet' : money(balance)}</b></div>
+            <div className="tref-kv"><span>Guarantees</span><b className="gold">{playMoney(totalGtd, true)}</b></div>
+            <div className="tref-kv"><span>Balance</span><b>{selected?.chip_economy ? 'See organizer wallet' : eventMoney(selected, usesWholePlayChips(selected) ? playBalance : balance)}</b></div>
           </div>
 
           <div className="tref-side-actions">
@@ -182,14 +261,14 @@ export function TournamentReferenceList({ list, registered, busy, filters, onCha
             {isReg ? (
               <button type="button" className="tref-btn primary" disabled={!selected || busy === selected.id} onClick={() => selected && onPlay(selected)}>Play</button>
             ) : (
-              <button type="button" className="tref-btn primary" disabled={!selected || busy === selected?.id} onClick={() => selected && onRegister(selected)}>Register</button>
+              <button type="button" className="tref-btn primary" disabled={!selected || busy === selected?.id || entryClosed} onClick={() => selected && onRegister(selected)}>{entryClosed ? 'Reg. Closed' : 'Register'}</button>
             )}
           </div>
           </>)}
 
           {panel === 'details' && (
             selected ? (
-              <div className="tref-detail">
+              <div className={'tref-detail phase-' + phaseOf(selected, now)}>
                 <div className="tref-detail-kicker">{String(selected.mode || 'STANDARD').replace(/_/g, ' ')} · {selected.format}</div>
                 <h3>{playName(selected.name)}</h3>
                 <div className="tref-detail-tags">
@@ -198,22 +277,29 @@ export function TournamentReferenceList({ list, registered, busy, filters, onCha
                   {selected.buyin === 0 && <span>#freeroll</span>}
                   {(selected.late_reg || 0) > 45 && <span>#late-reg</span>}
                 </div>
+                <div className="tref-detail-hero">
+                  <DetailClock t={selected} phase={phaseOf(selected, now)} />
+                  <div className="tref-detail-prize">
+                    <small>Prize pool</small>
+                    <b>{eventMoney(selected, prizePoolAmount(selected))}</b>
+                    {Number(selected.gtd) > 0 && <em>Guaranteed</em>}
+                  </div>
+                </div>
                 <div className="tref-detail-status">{statusText(selected, now)} · starts {new Date(selected.start_at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</div>
                 <div className="tref-side-card">
                   <div className="tref-kv"><span>Buy-in</span><b>{selected.buyin === 0 ? 'Freeroll' : eventMoney(selected, selected.buyin + selected.fee)}</b></div>
-                  {!selected.chip_economy && <div className="tref-kv"><span>Guarantee</span><b className="gold">{money(selected.gtd || 0, true)}</b></div>}
-                  <div className="tref-kv"><span>Prize pool</span><b>{eventMoney(selected, selected.prizePool ?? (selected.entrants || 0) * (selected.buyin || 0))}</b></div>
-                  {!selected.chip_economy && <div className="tref-kv"><span>Overlay</span><b>{money(Math.max(0, (selected.gtd || 0) - (selected.entrants || 0) * (selected.buyin || 0)), true)}</b></div>}
-                  <div className="tref-kv"><span>Players</span><b>{(selected.entrants || 0).toLocaleString()}</b></div>
-                  <div className="tref-kv"><span>Starting stack</span><b>{(selected.starting_stack || 0).toLocaleString()} tournament chips</b></div>
+                  {!selected.chip_economy && <div className="tref-kv"><span>Guarantee</span><b className="gold">{tournamentMoney(selected,selected.gtd || 0,true)}</b></div>}
+                  {!selected.chip_economy && <div className="tref-kv"><span>Overlay</span><b>{tournamentMoney(selected,Math.max(0,(selected.gtd || 0) - (selected.entrants || 0) * (selected.buyin - (pko ? selected.bounty : 0))),true)}</b></div>}
+                  <div className="tref-kv"><span>Players</span><b>{(selected.flipEntries?.players ?? selected.entrants ?? 0).toLocaleString(appLocale())}</b></div>
+                  <div className="tref-kv"><span>Starting stack</span><b>{(selected.starting_stack || 0).toLocaleString(appLocale())} tournament chips</b></div>
                   <div className="tref-kv"><span>Blind interval</span><b>{selected.blind_speed || 0} min</b></div>
-                  <div className="tref-kv"><span>Late reg ends</span><b>{new Date(new Date(selected.start_at).getTime() + (selected.late_reg || 0) * 60000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</b></div>
+                  <div className="tref-kv"><span>{selected.ruleset === 'play_flip_go' ? 'Flight entry ends' : 'Late reg ends'}</span><b>{new Date(selected.entry_closes_at || selected.registration_closed_at || (new Date(selected.start_at).getTime() + (selected.late_reg || 0) * 60000)).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</b></div>
                 </div>
                 <div className="tref-side-actions">
                   {isReg ? (
                     <button type="button" className="tref-btn primary" disabled={busy === selected.id} onClick={() => onPlay(selected)}>Play</button>
                   ) : (
-                    <button type="button" className="tref-btn primary" disabled={busy === selected.id} onClick={() => onRegister(selected)}>Register</button>
+                    <button type="button" className="tref-btn primary" disabled={busy === selected.id || entryClosed} onClick={() => onRegister(selected)}>{entryClosed ? 'Reg. Closed' : 'Register'}</button>
                   )}
                   <button type="button" className="tref-btn" onClick={(event) => { setRevealOrigin(event.currentTarget); onLobby(selected); }}>Full lobby</button>
                   <button type="button" className="tref-detail-back" onClick={() => setPanel('filters')}>← Back to filters</button>

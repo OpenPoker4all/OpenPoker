@@ -10,7 +10,7 @@ export const DAY_MS = 24 * 60 * 60_000;
 
 /** Public, unowned, play-money and not a demo event: the schedule the site keeps itself. */
 export function isHouseEvent(t) {
-  return !!t && !t.private && t.owner_id == null && !t.chip_economy && !isShowcaseId(t.id);
+  return !!t && !t.ruleset && !t.private && t.owner_id == null && !t.chip_economy && !isShowcaseId(t.id);
 }
 
 /** The first daily repeat of `startAt` that is after `now`, keeping the time of day. */

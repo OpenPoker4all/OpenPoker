@@ -66,3 +66,21 @@ test('the prize box shows the guarantee, the collected pool, a satellite ticket 
   assert.deepEqual(prizeShown({ gtd: 0, entrants: 12, buyin: 0, fee: 0 }), { kind: 'none' }, 'a demo freeroll claims no ticket');
   assert.deepEqual(prizeShown({ chip_economy: 1, prizePool: 500, entrants: 5, buyin: 100 }), { kind: 'chips', amount: 500 });
 });
+
+test('phone prize boxes use the authoritative whole-chip pool for multi-stack Flip',async()=>{
+ const {prizeShown}=await import('../src/lib/mobileLobby.ts');
+ assert.deepEqual(prizeShown({ruleset:'play_flip_go',prizePool:4500,entrants:16,buyin:100,fee:10}),{kind:'money',amount:4500});
+});
+
+ test('an explicit registration cutoff overrides the ordinary window', () => {
+  const t=event({status:'running',start_at:at(-10),late_reg:60,registration_closed_at:NOW+30000});
+  assert.equal(eventClock(t,NOW).value,'00:30');
+  assert.equal(eventClock(t,NOW+30000).tone,'run');
+});
+test('Flip flight entries use the server cutoff even without ordinary late registration', () => {
+  assert.equal(eventClock(event({status:'running',late_reg:0,entry_closes_at:NOW+45000}),NOW).value,'00:45');
+});
+
+test('the database zero cutoff means the configured late window remains in force',()=>{
+  assert.equal(eventClock(event({status:'running',start_at:at(-10),registration_closed_at:0}),NOW).value,'50:00');
+});

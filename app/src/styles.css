@@ -122,6 +122,7 @@ a { color: inherit; text-decoration: none; }
   border-bottom: 1px solid #0b0b0b;
   position: relative; z-index: 20;
 }
+.brand-logo-btn { padding: 0; flex: 0 0 auto; }
 .brand-logo { width: 180px; height: 52px; object-fit: contain; object-position: left center; flex: 0 0 180px; cursor: pointer; }
 .topnav {
   height: 38px; display: flex; align-items: center; gap: 2px;
@@ -140,7 +141,7 @@ a { color: inherit; text-decoration: none; }
   border: 2px solid #6b5320;
   background: radial-gradient(120% 160% at 50% 0%, #3c2a05 0%, #1a1204 45%, #0b0903 100%);
   box-shadow: 0 0 14px rgba(231,182,75,.22), inset 0 0 18px rgba(0,0,0,.8);
-  display: flex; align-items: center; padding: 0 12px; gap: 10px; cursor: pointer; overflow: hidden;
+  display: flex; align-items: center; padding: 0 12px; gap: 10px; cursor: pointer; overflow: hidden; text-align: left;
 }
 .jackpot-banner::after {
   content: ''; position: absolute; inset: 0;
@@ -150,7 +151,7 @@ a { color: inherit; text-decoration: none; }
 }
 .jackpot-label { font-family: Georgia, 'Times New Roman', serif; line-height: .9; }
 .jackpot-label b { display: block; color: #e8c15c; font-size: 15px; letter-spacing: 1px; text-shadow: 0 1px 0 #000, 0 0 8px #b8862a66; }
-.jackpot-label span { display: block; font-family: var(--ui-font); font-size: 8px; letter-spacing: 2px; color: #d24a3a; font-weight: 700; margin-top: 3px; }
+.jackpot-label span { display: block; font-family: var(--ui-font); font-size: 10px; letter-spacing: 2px; color: #ff9a8a; font-weight: 700; margin-top: 3px; }
 .jackpot-amount {
   margin-left: auto; font-family: var(--head-font); font-weight: 900; font-size: 24px;
   color: #ffe6a6; text-shadow: 0 2px 0 #5c3d06, 0 0 18px rgba(255,200,80,.55);
@@ -417,6 +418,8 @@ a { color: inherit; text-decoration: none; }
 .seat .win-amount { position: absolute; top: -34px; color: #ffe9a8; font-weight: 900; font-size: 15px; text-shadow: 0 2px 6px #000; animation: floatUp 1.4s ease-out both; }
 .seat .timer { position: absolute; inset: -4px; border-radius: 50%; border: 3px solid transparent; border-top-color: #ffcf6b; animation: spin 2s linear infinite; }
 .dealer-btn { position: absolute; width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(#f6f2e8, #cfc6b2); color: #222; font-size: 10px; font-weight: 900; display: grid; place-items: center; box-shadow: 0 2px 5px rgba(0,0,0,.6); z-index: 9; }
+/* placeDealerButton.ts measures how far the disc steps off the board cards when its seat's spot would cover them. */
+.dealer-btn { translate: 0 var(--dealer-dy, 0px); }
 
 /* action bar */
 .action-bar { position: absolute; left: 0; right: 0; bottom: 0; padding: 8px 14px 12px; background: linear-gradient(transparent, rgba(0,0,0,.72) 30%, rgba(0,0,0,.9)); display: flex; flex-direction: column; gap: 7px; z-index: 25; }
@@ -477,6 +480,9 @@ a { color: inherit; text-decoration: none; }
 .modal-head { padding: 13px 16px; background: linear-gradient(#2a2a2a, #202020); border-bottom: 1px solid #111; display: flex; align-items: center; }
 .modal-head h3 { margin: 0; font-size: 15px; color: #f0f0f0; font-weight: 700; flex: 1; }
 .modal-body { padding: 16px; }
+/* A dialog taller than the window scrolls its body instead of running off the top of the screen. */
+.modal { max-height: calc(100% - 24px); display: flex; flex-direction: column; }
+.modal > .modal-body { overflow-y: auto; min-height: 0; flex: 1 1 auto; }
 .modal-foot { padding: 12px 16px; border-top: 1px solid #2a2a2a; display: flex; justify-content: flex-end; gap: 8px; }
 
 /* admin */
@@ -786,7 +792,7 @@ body.electron .app-window { transform: none !important; border-radius: 11px; }
 .seat-pick { width: 42px; height: 34px; border-radius: 4px; background: #1d1d1d; border: 1px solid #383838; color: #bbb; font-size: 12px; }
 .seat-pick.on { background: linear-gradient(#c92433, #94121d); border-color: #e04b57; color: #fff; }
 
-/* DanGG rewards */
+/* OpenPlayers rewards */
 .ocean-hero { position: relative; height: 190px; border-radius: 9px; overflow: hidden; border: 1px solid #2a4a5a; }
 .ocean-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .85; }
 .ocean-hero-overlay { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(4,14,22,.92), rgba(4,14,22,.35)); }
@@ -843,6 +849,10 @@ body.electron .app-window { transform: none !important; border-radius: 11px; }
 .tb-btn { height: 44px; min-width: 92px; border-radius: 6px; background: #1b1b1b; border: 1px solid #3a3a3a; color: #ffd98a; font-size: 12px; font-weight: 700; margin-right: 6px; }
 .tb-btn:hover:not(:disabled) { background: #2a2311; border-color: #6b5320; }
 .tb-btn:disabled { color: #555; border-color: #262626; }
+/* Featured final table: the chess clock is a read-out, not a button. */
+.tb-btn.chess-clock { display: inline-flex; align-items: center; justify-content: center; cursor: default; }
+.tb-btn.chess-clock.running { border-color: #6b5320; }
+.tb-btn.chess-clock.running .tb-cards { color: #ff9a7a; }
 .push-stack { position: absolute; z-index: 29; width: 36px; height: 32px; pointer-events: none; filter: drop-shadow(0 8px 10px rgba(0,0,0,.55)); }
 .push-stack i { position: absolute; left: 0; width: 36px; height: 11px; border-radius: 50%; background: radial-gradient(ellipse at 42% 30%, #fff3c4, #d9a83c 58%, #6b4a08 100%); border: 1px solid #4b3406; }
 .push-stack i:nth-child(1) { top: 0; }
@@ -963,7 +973,7 @@ body.electron .app-window { transform: none !important; border-radius: 11px; }
   text-underline-offset: 3px;
 }
 .install-skip:hover { color: #d8b46a; }
-.install-note { margin: 2px 0 0; color: #5f6a64; font-size: 10.5px; line-height: 1.5; }
+.install-note { margin: 2px 0 0; color: #98a39b; font-size: 11px; line-height: 1.5; }
 .install-done {
   width: 100%;
   display: grid;
@@ -1053,6 +1063,7 @@ body.electron .app-window { transform: none !important; border-radius: 11px; }
 .welcome-close:hover { color: #f1dfb4; background: rgba(255, 255, 255, .05); }
 .welcome-logo,
 .reconnect-logo { width: 150px; height: auto; margin-top: 2px; }
+.welcome-logo--sweep { width: min(260px, 70vw); border-radius: 10px; }
 .welcome-title,
 .reconnect-title {
   margin: 2px 0 0;
@@ -1107,6 +1118,7 @@ body.electron .app-window { transform: none !important; border-radius: 11px; }
 
 @media (max-width: 420px) {
   .welcome-logo, .reconnect-logo { width: 128px; }
+  .welcome-logo--sweep { width: min(230px, 70vw); }
   .welcome-title, .reconnect-title { font-size: 22px; }
   .welcome-card, .reconnect-card { padding: 20px 15px 16px; }
 }
@@ -1122,6 +1134,7 @@ body.electron .app-window { transform: none !important; border-radius: 11px; }
 .cardSqueeze .squeezeOpen:active { background-image: url('/assets/squeeze/native-squeeze-open-down.png'); color: #00ff66; }
 @keyframes squeezeIn { from { transform: translate(-50%, 100%); } to { transform: translate(-50%, 0); } }
 .squeeze-lock { pointer-events: none; visibility: hidden; }
+.action-bar.squeeze-settle, .action-bar.squeeze-settle * { pointer-events: none !important; }
 
 /* ---------- wait list: header chip, seat offer, group action (P0 W4b) ---------- */
 :root { --wl-queued: var(--gold); --wl-urgent: var(--red2); --wl-surface: #1f1f1f; --wl-border: #333333; --wl-muted: #a0a0a0; }
@@ -1188,7 +1201,7 @@ body.electron .app-window { transform: none !important; border-radius: 11px; }
 }
 
 /* Welcome / login — uses the lounge welcome art, card and chrome from the
-   approved DanGG Poker Lounge concept. */
+   approved OpenPlayers Poker Lounge concept. */
 .login2 { flex: 1 1 auto; min-height: 0; position: relative; display: flex; overflow: hidden; background: radial-gradient(1200px 800px at 72% 18%, #1b1416 0%, #0f0b0c 55%, #070606 100%); }
 .login2-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .login2-hero { position: relative; flex: 1 1 56%; min-width: 0; }
@@ -1299,7 +1312,7 @@ body.electron .app-window { transform: none !important; border-radius: 11px; }
 .version-gate-versions { margin: 16px 0 18px !important; padding: 10px 12px; background: #141112; border: 1px solid #332d30; border-radius: 8px; color: #d8d1cb !important; font-variant-numeric: tabular-nums; font-size: 12px !important; }
 .version-gate-card button { height: 44px; padding: 0 22px; border-radius: 8px; background: linear-gradient(#c02535, #941a26); color: #fff; font-weight: 800; font-size: 14px; }
 .version-gate-hint { margin-top: 14px !important; font-size: 11.5px !important; color: #837d78 !important; }
-.login2-version { margin: 8px auto 0; text-align: center; color: #746e69; font-size: 10.5px; letter-spacing: .3px; font-variant-numeric: tabular-nums; }
+.login2-version { margin: 8px auto 0; text-align: center; color: #9a938c; font-size: 11px; letter-spacing: .3px; font-variant-numeric: tabular-nums; }
 .menu-version { margin-top: 6px; padding: 7px 10px 2px; border-top: 1px solid #2a2628; color: #7d7772; font-size: 10.5px; font-variant-numeric: tabular-nums; }
 
 /* Native chip thumb on the bet slider and a label for pill-less filter rows */
@@ -1396,7 +1409,7 @@ body.electron .app-window { transform: none !important; border-radius: 11px; }
 .channel-volume .muted { width: 38px; text-align: right; }
 .hotkey-group-title.switch-row { padding: 0; }
 
-/* Desktop app: "Update" when this copy's build differs from dangg.live (DesktopUpdateButton). */
+/* Desktop app: "Update" when this copy's build differs from openplayers.live (DesktopUpdateButton). */
 .title-update {
   -webkit-app-region: no-drag; display: inline-flex; align-items: center; gap: 7px; height: 26px; margin-left: 14px; padding: 0 13px;
   border: 1px solid rgba(255, 214, 120, .65); border-radius: 13px; cursor: pointer;
@@ -1445,3 +1458,8 @@ body.electron .app-window { transform: none !important; border-radius: 11px; }
 
 /* Use our pressed states instead of the browser blue tap rectangle. */
 button, a, [role="button"], summary { -webkit-tap-highlight-color: transparent; }
+
+/* Keep the managed satellite destination usable on a portrait phone. */
+.modal.satellite-target-modal { width: min(520px, calc(100vw - 24px)); max-width: calc(100vw - 24px); min-width: 0; }
+.satellite-target-modal .admin-form { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.satellite-target-modal .admin-select { width: 100%; min-width: 0; }

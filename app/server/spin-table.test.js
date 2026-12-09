@@ -9,9 +9,9 @@ import path from 'node:path';
 
 const serverDir = import.meta.dirname;
 process.env.GGPOKER_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'dangg-spin-table-'));
-const { db, addTransactionEx } = await import('./db.js');
+const { db, addTransactionEx, buyInsuredSpinSeat } = await import('./db.js');
 const { PokerTable } = await import('./table.js');
-const { settleSpinPayout, closeSpinSession } = await import('./spin-ledger.js');
+const { settleSpinPayout, closeSpinSession, settleSpinInsurance } = await import('./spin-ledger.js');
 const { isSpinStake, spinOutcome } = await import('./spin.js');
 
 const STAKE = 10000;
@@ -33,7 +33,7 @@ function makeUser() {
 const balance = (id) => db.prepare('SELECT balance FROM users WHERE id = ?').get(id).balance;
 
 // Seats three humans the way index.js seatHuman does: buy-in debit on a session, then sit.
-function spinTable({ stake = STAKE, ticket = TICKET_100X, clock = null, paidOutcome = null } = {}) {
+function spinTable({ stake = STAKE, ticket = TICKET_100X, clock = null, paidOutcome = null, insured = false } = {}) {
   tableSeq += 1;
   const id = `spin-test-${tableSeq}`;
   const t = new PokerTable({
@@ -44,15 +44,16 @@ function spinTable({ stake = STAKE, ticket = TICKET_100X, clock = null, paidOutc
   const tickets = [];
   t.spinTicket = () => { tickets.push(ticket); return ticket; };
   if (clock) t.spinClock = () => clock.now;
-  t.hooks = { onSpinPayout: (table, p) => settleSpinPayout(table, p), onHandComplete: () => {} };
+  t.hooks = { onSpinInsurance: settleSpinInsurance, onSpinPayout: (table, p) => settleSpinPayout(table, p), onHandComplete: () => {} };
   if (paidOutcome) t.hooks.spinOutcome = () => paidOutcome;
   const users = [makeUser(), makeUser(), makeUser()];
   const start = users.map(balance);
   t.holdStart = true;
   users.forEach((uid, i) => {
     const sessionId = `${id}:s${i}`;
-    addTransactionEx(uid, 'buyin', -stake, 'Buy-in', 'USD', { sessionId, reference: `in:${sessionId}:1`, onDuplicate: 'skip' });
-    t.sit({ id: uid, nick: `Spinner${uid}` }, i, stake, sessionId);
+    if (insured && i === 0) buyInsuredSpinSeat(uid,stake,sessionId,id);
+    else addTransactionEx(uid, 'buyin', -stake, 'Buy-in', 'USD', { sessionId, reference: `in:${sessionId}:1`, onDuplicate: 'skip' });
+    t.sit({ id: uid, nick: `Spinner${uid}`, insurance:insured && i === 0, insurancePremium:stake }, i, stake, sessionId);
   });
   t.holdStart = false;
   t.maybeStart();
@@ -351,3 +352,36 @@ test('simultaneous busts pay by starting stack, then clockwise after the button'
     assert.equal(paidTotal(users, start), t.spinPrize);
   }
 });
+
+for (const stake of [5000,10000]) for (const ticket of [TICKET_2X,TICKET_10X]) {
+  test('insured seat settles once at draw: stake '+stake+', ticket '+ticket,()=>{
+    const {t,users,start}=spinTable({stake,ticket,insured:true});
+    const is2x = ticket === TICKET_2X;
+    const afterDraw = start[0] - (is2x ? 0 : 2 * stake);
+    assert.equal(balance(users[0]),afterDraw,
+      is2x ? '2x returns the insured buy-in plus premium immediately' : 'non-2x keeps both debits');
+    assert.equal(balance(users[1]),start[1]-stake);
+    assert.ok(t.spinStarted());
+    settleSpinInsurance(t,t.spinOutcome);
+    assert.equal(balance(users[0]),afterDraw, 'draw settlement is idempotent');
+    const insuranceRows=db.prepare("SELECT amount,reference FROM transactions WHERE user_id=? AND kind='insurance_refund'").all(users[0]);
+    assert.deepEqual(insuranceRows.map(r=>r.amount),is2x?[stake*2]:[]);
+    assert.equal(new Set(insuranceRows.map(r=>r.reference)).size,insuranceRows.length);
+
+    // Exercise the final hand too: the insurance refund does not replace the normal prize.
+    const [insured, second, third] = users;
+    settleHand(t, [[second, 0], [third, 0], [insured, 3 * stake]]);
+    const firstPrize = t.spinPayouts[0];
+    assert.equal(balance(insured), afterDraw + firstPrize);
+    assert.equal(balance(second), start[1] - stake + t.spinPayouts[1]);
+    assert.equal(balance(third), start[2] - stake + t.spinPayouts[2]);
+    const rows=db.prepare("SELECT kind,amount FROM transactions WHERE user_id=? AND session_id=? ORDER BY id")
+      .all(insured,`${t.cfg.id}:s0`);
+    assert.deepEqual(rows.map(({kind,amount})=>({kind,amount})),[
+      {kind:'buyin',amount:-stake},
+      {kind:'insurance_premium',amount:-stake},
+      ...(is2x?[{kind:'insurance_refund',amount:2*stake}]:[{kind:'insurance_settled',amount:0}]),
+      {kind:'spin_payout',amount:firstPrize},
+    ]);
+  });
+}

@@ -9,6 +9,7 @@ for (const id of ['wsop-express-2', 'flip-go']) test(`server restart restores le
   const { dataDir } = initial;
   await initial.stop();
   const db = new DatabaseSync(path.join(dataDir, 'ggpoker.db'));
+  db.exec('PRAGMA busy_timeout = 5000');
   let tableId, players;
   try {
     const human = db.prepare("SELECT id FROM users WHERE login='DansiDanutz'").get();

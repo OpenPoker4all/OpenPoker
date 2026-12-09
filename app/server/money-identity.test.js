@@ -10,6 +10,7 @@ import { startServer } from './test-helpers.js';
 const register = async (srv, login, nick = login) => (await srv.post('/api/auth/register', { body: { login, nick, password: 'secret12' } })).data.token;
 const withDb = (srv, fn) => {
   const db = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'));
+  db.exec('PRAGMA busy_timeout = 5000');
   try { return fn(db); } finally { db.close(); }
 };
 const userId = async (srv, token) => (await srv.get('/api/me', { token })).data.user.id;

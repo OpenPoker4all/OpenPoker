@@ -1,14 +1,14 @@
-// Render the clean-room OpenPoker / DanGG brand icon (from app/src/assets/brand/openpoker-brand.svg),
+// Render the OpenPlayers header logo and brand icon (from the owner artwork via openplayers-brand.mjs),
 // all web/PWA/macOS ICNS variants, and the 852×1846 intro splash poster.
 // Run from the repo root: node tools/original-assets/brand-art.mjs
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { renderOpenPlayersIcon, renderOpenPlayersLogo } from './openplayers-brand.mjs';
 import { PALETTE as P, closeRenderer, renderPng } from './render.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
-const BRAND_SVG = fs.readFileSync(path.join(ROOT, 'app/src/assets/brand/openpoker-brand.svg'), 'utf8');
 const MASTER_PNG = path.join(ROOT, 'research/brand/AppIcon.png');
 
 const ICONSET = Object.freeze([
@@ -65,7 +65,7 @@ function introPosterSvg() {
       fill="#0d1a15" stroke="${P.goldLight}" stroke-width="5"/>
     <polygon points="0,-36 34,22 0,68 -34,22" fill="url(#gold)"/>
   </g>
-  <text x="426" y="962" text-anchor="middle" font-family="Georgia,'Times New Roman',serif" font-size="88" font-weight="700" letter-spacing="4" fill="url(#gold)">DanGG</text>
+  <text x="426" y="962" text-anchor="middle" font-family="Georgia,'Times New Roman',serif" font-size="88" font-weight="700" letter-spacing="4" fill="url(#gold)">OpenPlayers</text>
   <text x="426" y="1024" text-anchor="middle" font-family="'Avenir Next','Helvetica Neue',sans-serif" font-size="28" font-weight="600" letter-spacing="8" fill="${P.text}">POWERED BY OPENPOKER</text>
   <line x1="168" y1="1084" x2="394" y2="1084" stroke="url(#gold)" stroke-width="2" opacity=".7"/>
   <polygon points="426,1072 440,1084 426,1096 412,1084" fill="url(#gold)"/>
@@ -73,7 +73,7 @@ function introPosterSvg() {
   <rect x="86" y="1146" width="680" height="444" rx="28" fill="url(#panel)" stroke="url(#gold)" stroke-width="2" filter="url(#shadow)"/>
   <text x="426" y="1226" text-anchor="middle" font-family="Georgia,serif" font-size="38" font-weight="700" fill="${P.goldLight}">Hi, I’m Dan.</text>
   <text x="426" y="1294" text-anchor="middle" font-family="'Avenir Next','Helvetica Neue',sans-serif" font-size="27" fill="${P.text}">Welcome to OpenPoker — the open-source</text>
-  <text x="426" y="1338" text-anchor="middle" font-family="'Avenir Next','Helvetica Neue',sans-serif" font-size="27" fill="${P.text}">poker engine behind DanGG.</text>
+  <text x="426" y="1338" text-anchor="middle" font-family="'Avenir Next','Helvetica Neue',sans-serif" font-size="27" fill="${P.text}">poker engine behind OpenPlayers.</text>
   <text x="426" y="1408" text-anchor="middle" font-family="'Avenir Next','Helvetica Neue',sans-serif" font-size="22" fill="${P.muted}">Real-time Hold’em, Omaha &amp; Tournaments</text>
   <text x="426" y="1444" text-anchor="middle" font-family="'Avenir Next','Helvetica Neue',sans-serif" font-size="22" fill="${P.muted}">Transparent Dealing · Self-Hostable · Built for Players</text>
   <g transform="translate(128 1492)" font-family="'Avenir Next','Helvetica Neue',sans-serif" font-size="18" font-weight="700" fill="${P.goldLight}">
@@ -104,7 +104,8 @@ function buildIcns(png) {
 }
 
 try {
-  await renderPng(MASTER_PNG, BRAND_SVG, 1024, 1024, { opaque: true });
+  await renderOpenPlayersLogo();
+  await renderOpenPlayersIcon(MASTER_PNG);
   const outputs = [
     ['app/public/assets/brand/favicon.png', 64],
     ['app/public/pwa/apple-touch-icon.png', 180],
@@ -121,7 +122,7 @@ try {
   }
   buildIcns(MASTER_PNG);
   await renderPng(path.join(ROOT, 'app/public/assets/brand/openpoker-intro.png'), introPosterSvg(), 852, 1846, { opaque: true });
-  console.log('Generated luxury clean-room brand icons, macOS ICNS, and intro poster.');
+  console.log('Generated OpenPlayers logo, brand icons, macOS ICNS, and intro poster.');
 } finally {
   await closeRenderer();
 }

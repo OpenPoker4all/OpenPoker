@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Re-letter three of Dan's header game-tab plates with DanGG product names.
+"""Re-letter three of Dan's header game-tab plates with OpenPlayers product names.
 
 The plates (app/public/assets/chrome/tab_*.png, 330x100) are Dan's own artwork. This keeps each
 plate's frame, background and icon, clears the old lettering by repainting that area with the

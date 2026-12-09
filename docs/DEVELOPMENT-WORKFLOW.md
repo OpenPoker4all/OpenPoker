@@ -7,7 +7,7 @@
 - **DansiDanutz/DanGG** is the private integration repository for the DanGG team.
   Develop marketplace features and shared improvements on feature branches here,
   test them, then promote selected changes to OpenPoker for approval.
-- **DanGG.live** is production. A private branch or successful DanGG CI run does
+- **OpenPlayers.live** (formerly DanGG.live, still served at dangg.live until the domain switch) is production. A private branch or successful DanGG CI run does
   not authorize deployment. Release an explicitly approved public main commit
   after CI, backup and the deployment checks.
 - **GGPoker-clone** is a reference for selected improvements. Port one reviewed

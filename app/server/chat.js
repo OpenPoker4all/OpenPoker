@@ -5,7 +5,7 @@
 export const CHAT_MAX_CHARS = 280;
 export const CHAT_HISTORY_LIMIT = 50;
 export const CHAT_SENDER_INTERVAL_MS = 1000;
-/** C4 dealer log (DanGG extra, not native parity): system lines share the chat buffer. */
+/** C4 dealer log (OpenPlayers extra, not native parity): system lines share the chat buffer. */
 export const DEALER_NICK = 'Dealer';
 export const DEALER_KEYS_LIMIT = 500;
 
@@ -132,7 +132,8 @@ function dealerAmount(amount, table) {
     return `${(Number(amount) || 0).toLocaleString('en-US')} chips`;
   }
   const n = (Number(amount) || 0) / 100;
-  return `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  // Cash tables run on Play Money, which never carries a currency sign.
+  return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 const ACTION_TEXT = {
@@ -209,7 +210,7 @@ export function createChatService({ db, getEntry, store = createChatStore(db), l
   // Dealer keys already written; bounded so a long-running table cannot grow it forever.
   let dealerKeys = [];
   /**
-   * Append a dealer line (C4, DanGG extra). Never touches the sender limiter, and a
+   * Append a dealer line (C4, OpenPlayers extra). Never touches the sender limiter, and a
    * repeated `key` (hand id + phase) for the same table is a no-op.
    * @returns the stored line, or null when skipped (duplicate or empty text).
    */

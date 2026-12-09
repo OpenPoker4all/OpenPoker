@@ -42,7 +42,10 @@ test('labels are short plain names, and the timers say Timer', () => {
   const page = read('src/pages/TablePage.tsx');
   assert.match(page, /<div className=\{'turn-badge' \+ \(clockSeconds <= 5 \? ' hot' : ''\)\} role="timer" data-tip="Timer"/);
   assert.match(page, /className=\{`native-clock[^`]*`\} data-tip="Timer"/);
-  assert.equal((page.match(/data-tip=\{`Time bank \+\$\{TB_CARD_SECONDS\}s`\}/g) || []).length, 2);
+  // One control, shown in both action-bar layouts; at a featured final table it is the chess clock.
+  assert.equal((page.match(/data-tip=\{`Time bank \+\$\{TB_CARD_SECONDS\}s`\}/g) || []).length, 1);
+  assert.equal((page.match(/\{timeBankControl\}/g) || []).length, 2);
+  assert.match(page, /role="timer" aria-label=\{`Chess clock, \$\{clockLabel\(chessLeftMs\)\} left`\} data-tip="Chess clock"/);
   assert.match(page, /data-tip="Sound"/);
   const css = read('src/table-tips.css');
   assert.match(css, /\.table-screen \.native-clock\[data-tip\]::after/);

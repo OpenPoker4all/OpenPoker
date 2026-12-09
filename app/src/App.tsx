@@ -1,3 +1,4 @@
+import {PublicMemberProfile} from './pages/PublicMemberProfile';
 import { PageShell } from './components/PageShell';
 import React, { useEffect, useMemo, useState } from 'react';
 import { needsPortrait } from './lib/phoneOrientation';
@@ -33,6 +34,7 @@ import { PlatformWorkspace } from './pages/PlatformWorkspace';
 import { RakeLab } from './pages/RakeLab';
 import { Organizers } from './pages/Organizers';
 import { Presentation } from './pages/presentation/Presentation';
+import { useI18n } from './lib/i18n';
 
 function ScaleStage({ children }: { children: React.ReactNode }) {
   const phoneIsLandscape = () => needsPortrait(screen, window.matchMedia('(pointer: coarse)').matches);
@@ -56,7 +58,7 @@ function ScaleStage({ children }: { children: React.ReactNode }) {
       {rotatePhone && !desktop && <div className="phone-rotate" role="status" aria-live="polite">
         <svg viewBox="0 0 64 64" width="64" height="64" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="22" y="10" width="22" height="42" rx="4"/><path d="M29 46h8M13 38a22 22 0 0 1 2-23m-7 2 7-2 2 7M51 26a22 22 0 0 1-2 23m7-2-7 2-2-7"/></svg>
         <h1>Rotate your phone to portrait</h1>
-        <p>DanGG works in portrait on mobile.</p>
+        <p>OpenPlayers works in portrait on mobile.</p>
         <small>Your game stays connected. Action timers continue.</small>
       </div>}
     </div>
@@ -79,12 +81,13 @@ function ComingSoon({ title }: { title: string }) {
 }
 
 export default function App() {
-  const { loading, route } = useApp();
-  return <LoadingScreen ready={!loading} bypass={['/marketplace', '/presentation'].includes(route.split('?')[0])}><AppContent /></LoadingScreen>;
+  const { loading, route, brand } = useApp();
+  return <LoadingScreen ready={!loading} card={brand.intro} cardWide={brand.introWide} cardMs={brand.introSeconds * 1000} bypass={['/marketplace', '/presentation'].includes(route.split('?')[0])}><AppContent /></LoadingScreen>;
 }
 
 function AppContent() {
   const { route, navigate, toasts, dismissToast, loading, user, guest, splashDone, meta, installGate, authOffline, firstLaunch } = useApp();
+  const { lang } = useI18n();
 
   const page = useMemo(() => {
     const [path] = route.split('?');
@@ -110,6 +113,7 @@ function AppContent() {
       case 'slots': return <Slots />;
       case 'casino': return <Casino />;
       case 'profile': return <Profile />;
+      case 'member': return <PublicMemberProfile memberId={Number(parts[1])} />;
       case 'my-page': return <MyPage />;
       case 'ocean': return <Rewards />;
       case 'ggcare': return <GGCare />;
@@ -120,7 +124,7 @@ function AppContent() {
       case 'admin': return <Admin />;
       default: return <ComingSoon title="Not found" />;
     }
-  }, [route, loading]);
+  }, [route, loading, lang]);
 
   // The catalog is public and has its own layout, loading state and account controls.
   // Viewing it never creates a guest player or requires installation of the poker app.

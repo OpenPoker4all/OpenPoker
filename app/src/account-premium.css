@@ -10,6 +10,7 @@
 :is(.platform-workspace,.ma,.org-page,.org-modal), .mp-pane {
   background: radial-gradient(ellipse at 90% 0, #2b261b 0, transparent 460px), #101114;
 }
+.platform-workspace { background: #000; }
 :is(.platform-workspace,.mp,.ma,.org-page,.org-modal) :is(button,a) { -webkit-tap-highlight-color: transparent; }
 :is(.platform-workspace,.mp,.ma,.org-page,.org-modal) :is(button,a,input,textarea,select,summary):focus-visible {
   outline: 2px solid #e6c785; outline-offset: 4px;
@@ -173,8 +174,7 @@
 :is(.funding-panel,.cashout-panel) .mp-button { white-space: normal; min-height: 44px; }
 .org-modal :is(.funding-panel,.cashout-panel) .mp-account-list p { font-size: 14px; line-height: 1.6; color: var(--account-muted); }
 .session-credit-panel { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--account-line,#4c4436); }
-
-/* DanGG club workspace uses a true black canvas. Keep gold on controls and labels. */
+/* OpenPlayers club workspace uses a true black canvas. Keep gold on controls and labels. */
 .platform-workspace[data-workspace="organiser"] { background: #000; }
 .platform-workspace[data-workspace="organiser"] :is(.club-shelf,.ow-card,.mp-account-panel,.ow-tabs) { background: #101010; border-color:#353535; }
 .platform-workspace[data-workspace="organiser"] .club-shelf li { background-color:#171717; }

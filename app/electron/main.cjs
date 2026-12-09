@@ -9,7 +9,7 @@ const { isAllowedAppUrl, buildAppCsp, guardRedirects } = require('./origin.cjs')
 
 
 const ROOT = path.join(__dirname, '..');
-app.setName('DanGG');
+app.setName('OpenPlayers');
 // GGPOKER_USER_DATA points a test or second instance at its own profile and database.
 const userData = profilePath(app.getPath('appData'), process.env.GGPOKER_USER_DATA);
 fs.mkdirSync(userData, { recursive: true });
@@ -27,7 +27,7 @@ app.on('second-instance', () => {
 });
 
 const DEV = process.env.GGPOKER_DEV === '1';
-// Once the player presses Update, the app plays on dangg.live instead of its built-in copy.
+// Once the player presses Update, the app plays on openplayers.live instead of its built-in copy.
 const MODE_FILE = path.join(app.getPath('userData'), 'desktop.json');
 const ON_LIVE = !DEV && !process.env.GGPOKER_SERVER_URL && readMode(MODE_FILE) === 'live';
 const REMOTE_SERVER = String(process.env.GGPOKER_SERVER_URL || (ON_LIVE ? LIVE_URL : '')).replace(/\/$/, '');
@@ -121,7 +121,7 @@ function createWindow() {
     resizable: true,
     show: true,
     center: true,
-    title: 'DanGG',
+    title: 'OpenPlayers',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -161,7 +161,7 @@ ipcMain.handle('win:maximize', (event) => {
   if (target.isMaximized()) target.unmaximize();
   else target.maximize();
 });
-// Update: the built-in copy offers an update when dangg.live runs a different build.
+// Update: the built-in copy offers an update when openplayers.live runs a different build.
 async function desktopUpdateStatus() {
   if (DEV || REMOTE) return { outdated: false };
   const local = readLocalVersion(path.join(ROOT, 'dist', 'version.json'));
@@ -188,7 +188,7 @@ app.on('web-contents-created', (_event, contents) => {
         overrideBrowserWindowOptions: {
           width: 1200, height: 961, minWidth: 360, minHeight: 640,
           frame: false, transparent: false, backgroundColor: '#0a0a0b',
-          hasShadow: true, title: 'DanGG',
+          hasShadow: true, title: 'OpenPlayers',
           webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true },
         },
       };
@@ -211,7 +211,7 @@ app.whenReady().then(async () => {
     await startServer();
   } catch (e) {
     console.error('Failed to start local server', e);
-    dialog.showErrorBox('DanGG could not start', `The local server failed to start.\n\nData: ${app.getPath('userData')}\n\n${e && e.message ? e.message : e}`);
+    dialog.showErrorBox('OpenPlayers could not start', `The local server failed to start.\n\nData: ${app.getPath('userData')}\n\n${e && e.message ? e.message : e}`);
     app.quit();
     return;
   }

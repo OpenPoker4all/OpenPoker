@@ -11,6 +11,7 @@ test('a read-marker batch can be replayed after a competing writer releases its 
     const mark = keys => srv.post('/api/notifications/read', { token, body: { keys } });
     assert.equal((await mark(['fixture:first'])).status, 200);
     const db = new DatabaseSync(join(srv.dataDir, 'ggpoker.db'));
+    db.exec('PRAGMA busy_timeout = 5000');
     try {
       const rows = db.prepare("SELECT item_key,read_at FROM notification_reads WHERE item_key LIKE 'fixture:%' ORDER BY item_key");
       const original = rows.all();

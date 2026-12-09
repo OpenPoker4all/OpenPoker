@@ -1,8 +1,9 @@
 import React from 'react';
-import { LobbyTable, money, RushPool } from '../lib/api';
+import { LobbyTable, RushPool } from '../lib/api';
 import { COLUMN_LABEL, ColumnId, columnsFor, promotionOf, VARIANT_LABEL } from '../lib/lobbyFilters';
 import { playersLabel, poolAsGroup, poolVariant } from '../lib/rushPools';
 import { GroupCardAction } from './GroupCardAction';
+import { playMoney } from '../lib/tournamentMoney';
 
 type RowProps = {
   pool: RushPool;
@@ -27,8 +28,8 @@ function Cell({ column, pool, allTables, onJoin, onChanged }: Omit<RowProps, 'is
       const variant = poolVariant(pool);
       return <span className={`lob-game lob-game-${variant}`}>{VARIANT_LABEL[variant]}</span>;
     }
-    case 'stakes': return <span className="lob-num">{money(pool.sb, true)} / {money(pool.bb, true)}</span>;
-    case 'buyin': return <span className="lob-num">{money(pool.min_buyin, true)}</span>;
+    case 'stakes': return <span className="lob-num">{playMoney(pool.sb, true)} / {playMoney(pool.bb, true)}</span>;
+    case 'buyin': return <span className="lob-num">{playMoney(pool.min_buyin, true)}</span>;
     case 'players': return (
       <span className="lob-players-cell">
         <span className="lob-players" aria-label={`${playersLabel(pool.players)} in ${pool.tables} tables`}>👤 {pool.players}</span>

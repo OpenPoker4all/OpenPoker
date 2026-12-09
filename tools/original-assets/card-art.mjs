@@ -1,4 +1,4 @@
-// Original DanGG card art: suit glyphs, deck colours and per-card SVG face builders.
+// Original OpenPlayers card art: suit glyphs, deck colours and per-card SVG face builders.
 // Every shape here is drawn from scratch; faces are built for a 108×152 card body.
 import { PALETTE } from './render.mjs';
 

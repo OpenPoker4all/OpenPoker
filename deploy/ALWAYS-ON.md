@@ -37,7 +37,7 @@ Never remove or replace the lock file: the kernel releases the lock on exit.
 
 ### First upgrade from the old watchdog
 
-Run the block below in **Bash on the operator Mac**, from the reviewed DanGG checkout
+Run the block below in **Bash on the operator Mac**, from the reviewed OpenPlayers checkout
 you will use for rollout. Use the same Dexter deploy account that owns the watchdog
 cron entry. Schedule a quiet window: no deploys, manual watchdog runs, or crontab
 edits until the upgrade finishes. This procedure installs the watchdog only; it
@@ -124,7 +124,8 @@ The reference deploy-user schedule is:
 15 4 * * * cd /home/Dexter1981/dangro/deploy && ./backup.sh >> backups/backup.log 2>&1
 ```
 
-The hourly ring lives in `backups/hourly/` with three-day retention and stays on Dexter: it
+The hourly ring lives in `backups/hourly/` with 24-hour retention (each snapshot is about
+650 MB) and stays on Dexter: it
 covers a bad deploy or corruption, where the host is still alive. The nightly copy is the
 long-tail, off-host one that Nano pulls, so data loss windows are an hour for mistakes and a
 day for losing the droplet.

@@ -28,7 +28,7 @@ const LADDER = [
   ['champion', 'Champion Trophy', 7_500_000],
   ['legend', 'Legend Trophy', 18_000_000],
   ['crown', 'Crown Trophy', 33_000_000],
-  ['grand', 'DanGG Grand Trophy', 62_000_000],
+  ['grand', 'OpenPlayers Grand Trophy', 62_000_000],
 ];
 
 export const TROPHIES = Object.freeze(LADDER.map(([id, name, playMoney], rank) =>

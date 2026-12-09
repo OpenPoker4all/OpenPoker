@@ -1,0 +1,140 @@
+/* Cashier page on desktop: the cashier window is frosted glass with a gold rim and glow; the loose
+   "OpenPlayers · Player Cashier" line becomes a gold-foil title with a gold pill; the balance card
+   is gold glass with a gold-foil amount; the tabs (Add Play Money, NervixPay, History) sit in one
+   glass pill track with a gold active pill; ledger cards, the main card, amount tiles, the custom
+   amount field, the note box and history rows are glass; the main button is glossy gold with a slow
+   shine; and the loose footer note sits on a glass strip.
+   The selectors start with .cashier-page so they win over cashier.css. Loaded last. */
+@property --cs-shine-x {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: -30%;
+}
+
+@media (min-width: 761px) {
+  .cashier-page .cashier-win {
+    border-radius: 22px; border-color: rgba(231, 194, 115, .38);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .01) 30%), #141216;
+    box-shadow: 0 30px 72px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .1), 0 0 44px -14px rgba(242, 196, 92, .45);
+  }
+  .cashier-page .cashier-top {
+    background:
+      radial-gradient(60% 120% at 0% 0%, rgba(231, 194, 115, .14), transparent 65%),
+      radial-gradient(50% 120% at 100% 0%, rgba(150, 70, 140, .16), transparent 60%),
+      linear-gradient(145deg, #201a21, #121114);
+  }
+  .cashier-page .cashier-brand { align-items: center; }
+  .cashier-page .cashier-brand b {
+    background: linear-gradient(180deg, #fff 8%, #f2d58a 55%, #c9962f 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .cashier-page .cashier-brand span {
+    padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: .08em; color: #f2d58a;
+    border: 1px solid rgba(231, 194, 115, .45); background: rgba(231, 194, 115, .1);
+  }
+  .cashier-page .cashier-balance {
+    position: relative; overflow: hidden; padding-left: 22px; border-color: rgba(242, 196, 92, .4);
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .01) 50%),
+      linear-gradient(135deg, rgba(229, 194, 117, .16), rgba(255, 255, 255, .02));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 10px 24px rgba(0, 0, 0, .35), 0 0 22px -10px rgba(242, 196, 92, .6);
+  }
+  .cashier-page .cashier-balance::before {
+    content: ''; position: absolute; left: 0; top: 16px; bottom: 16px; width: 3px; border-radius: 0 3px 3px 0;
+    background: linear-gradient(180deg, #fff1c2, #d8b15f); box-shadow: 0 0 10px rgba(231, 194, 115, .8);
+  }
+  .cashier-page .cashier-balance strong {
+    background: linear-gradient(180deg, #fff 10%, #f2d58a 60%, #c9962f 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+
+  .cashier-page .cashier-tabs { gap: 4px; padding: 6px 16px; background: #141216; border-color: rgba(231, 194, 115, .14); }
+  .cashier-page .cashier-tabs button {
+    min-height: 40px; border: 0; border-radius: 999px; font-size: 14px;
+  }
+  .cashier-page .cashier-tabs button:hover:not(.on) { background: rgba(255, 255, 255, .06); }
+  .cashier-page .cashier-tabs button.on {
+    color: #2a1a03; background: linear-gradient(180deg, #f8d97c, #c9962f);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 0 14px -3px rgba(242, 196, 92, .7);
+  }
+
+  .cashier-page .cashier-body { background: linear-gradient(180deg, #111013, #0e0d10); }
+  .cashier-page .cashier-ledgers article,
+  .cashier-page .cashier-card,
+  .cashier-page .cashier-separation {
+    border: 1px solid rgba(231, 194, 115, .2);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .012)), #17151a;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 8px 20px rgba(0, 0, 0, .3);
+  }
+  .cashier-page .cashier-ledgers article { border-radius: 14px; }
+  .cashier-page .cashier-ledgers strong { color: #ffe29a; }
+  .cashier-page .cashier-card { border-radius: 18px; border-color: rgba(231, 194, 115, .28); }
+  .cashier-page .cashier-kicker {
+    display: inline-block; padding: 3px 10px; border-radius: 999px;
+    border: 1px solid rgba(231, 194, 115, .45); background: rgba(231, 194, 115, .1);
+  }
+  .cashier-page .cashier-card h1 {
+    margin-top: 8px;
+    background: linear-gradient(180deg, #fff 8%, #f2d58a 55%, #c9962f 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+
+  .cashier-page .cashier-amounts button {
+    border-radius: 14px; border-color: rgba(255, 255, 255, .12);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .015)), #141216;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1);
+    transition: border-color .15s, box-shadow .2s;
+  }
+  .cashier-page .cashier-amounts button:hover:not(.on) { border-color: rgba(231, 194, 115, .4); }
+  .cashier-page .cashier-amounts button.on {
+    border-color: rgba(242, 196, 92, .75); color: #ffe29a;
+    background: linear-gradient(180deg, rgba(242, 196, 92, .22), rgba(242, 196, 92, .06)), #141216;
+    box-shadow: inset 0 1px 0 rgba(255, 236, 190, .2), 0 0 18px -4px rgba(242, 196, 92, .7);
+  }
+  .cashier-page .cashier-field input {
+    border-radius: 12px; border-color: rgba(255, 255, 255, .14);
+    background: linear-gradient(180deg, rgba(0, 0, 0, .4), rgba(255, 255, 255, .03));
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, .5);
+  }
+  .cashier-page .cashier-field input:focus { border-color: rgba(242, 196, 92, .6); outline: none; box-shadow: inset 0 1px 3px rgba(0, 0, 0, .5), 0 0 10px -3px rgba(242, 196, 92, .7); }
+
+  .cashier-page .cashier-next {
+    position: relative; overflow: hidden; border-radius: 999px;
+    background: linear-gradient(180deg, #ffe79a, #e0b04a 45%, #a97a18);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 0 0 1px rgba(255, 241, 194, .45), 0 10px 24px -8px rgba(242, 196, 92, .8);
+  }
+  .cashier-page .cashier-next::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(105deg, transparent calc(var(--cs-shine-x) - 10%), rgba(255, 255, 255, .45) var(--cs-shine-x), transparent calc(var(--cs-shine-x) + 10%));
+    animation: csShine 3.4s ease-in-out infinite;
+  }
+  .cashier-page .cashier-next:disabled::after { animation: none; opacity: 0; }
+
+  .cashier-page .cashier-separation { position: relative; overflow: hidden; border-left-width: 1px; border-radius: 14px; padding-left: 20px; }
+  .cashier-page .cashier-separation::before {
+    content: ''; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 0 3px 3px 0;
+    background: linear-gradient(180deg, #fff1c2, #d8b15f); box-shadow: 0 0 10px rgba(231, 194, 115, .8);
+  }
+
+  .cashier-page .cashier-export {
+    border-radius: 999px; color: #f2d58a; border-color: rgba(231, 194, 115, .45);
+    background: linear-gradient(180deg, rgba(242, 196, 92, .18), rgba(242, 196, 92, .05));
+  }
+  .cashier-page .cashier-hist-row {
+    margin-bottom: 5px; padding: 11px 14px; border: 1px solid rgba(255, 255, 255, .07); border-radius: 12px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .012));
+  }
+
+  .cashier-page .cashier-foot {
+    margin: 0 16px 16px; padding: 12px 16px; border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, .08);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .012)), #141216;
+  }
+}
+@keyframes csShine {
+  0%, 55% { --cs-shine-x: -30%; }
+  100% { --cs-shine-x: 130%; }
+}
+@media (min-width: 761px) and (prefers-reduced-motion: reduce) {
+  .cashier-page .cashier-next::after { animation: none; opacity: 0; }
+}

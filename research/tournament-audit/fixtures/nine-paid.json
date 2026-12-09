@@ -1,0 +1,207 @@
+{
+  "event": "flip-live-audit",
+  "hands": [
+    {
+      "id": 1,
+      "hand_no": 1,
+      "table_id": "tourney-flip-live-audit",
+      "table_name": "Flip Go Audit",
+      "game": "holdem",
+      "players": "[{\"id\":4,\"nick\":\"Flip Live 0\",\"stack\":4875,\"cards\":[\"5c\",\"Jc\"],\"folded\":true,\"inHand\":true,\"win\":0,\"totalBet\":125,\"shownIndices\":[],\"seat\":0,\"isBot\":false,\"showed\":false},{\"id\":5,\"nick\":\"Flip Live 1\",\"stack\":1125,\"cards\":[\"2h\",\"Ts\"],\"folded\":false,\"inHand\":true,\"win\":250,\"totalBet\":125,\"shownIndices\":[],\"seat\":1,\"isBot\":false,\"showed\":false},{\"id\":6,\"nick\":\"Flip Live 2\",\"stack\":1000,\"cards\":[],\"folded\":true,\"inHand\":false,\"win\":0,\"totalBet\":0,\"shownIndices\":[],\"seat\":2,\"isBot\":false,\"showed\":false},{\"id\":7,\"nick\":\"Flip Live 3\",\"stack\":1000,\"cards\":[],\"folded\":true,\"inHand\":false,\"win\":0,\"totalBet\":0,\"shownIndices\":[],\"seat\":3,\"isBot\":false,\"showed\":false},{\"id\":8,\"nick\":\"Flip Live 4\",\"stack\":1000,\"cards\":[],\"folded\":true,\"inHand\":false,\"win\":0,\"totalBet\":0,\"shownIndices\":[],\"seat\":4,\"isBot\":false,\"showed\":false},{\"id\":9,\"nick\":\"Flip Live 5\",\"stack\":1000,\"cards\":[],\"folded\":true,\"inHand\":false,\"win\":0,\"totalBet\":0,\"shownIndices\":[],\"seat\":5,\"isBot\":false,\"showed\":false},{\"id\":10,\"nick\":\"Flip Live 6\",\"stack\":1000,\"cards\":[],\"folded\":true,\"inHand\":false,\"win\":0,\"totalBet\":0,\"shownIndices\":[],\"seat\":6,\"isBot\":false,\"showed\":false},{\"id\":11,\"nick\":\"Flip Live 7\",\"stack\":1000,\"cards\":[],\"folded\":true,\"inHand\":false,\"win\":0,\"totalBet\":0,\"shownIndices\":[],\"seat\":7,\"isBot\":false,\"showed\":false},{\"id\":12,\"nick\":\"Flip Live 8\",\"stack\":1000,\"cards\":[],\"folded\":true,\"inHand\":false,\"win\":0,\"totalBet\":0,\"shownIndices\":[],\"seat\":8,\"isBot\":false,\"showed\":false}]",
+      "board": "",
+      "pot": 250,
+      "result": "{\"pot\":250,\"rake\":0,\"winners\":[{\"id\":5,\"nick\":\"Flip Live 1\",\"amount\":250,\"hand\":null,\"contested\":false,\"invested\":125}],\"board\":[],\"reason\":\"fold\"}",
+      "hero_cards": "5c Jc",
+      "created_at": "2026-11-30 03:56:09",
+      "actions": "[{\"nick\":\"Flip Live 0\",\"action\":\"fold\",\"street\":\"preflop\"}]",
+      "hand_id": "tourney-flip-live-audit-1796010968750-1",
+      "meta": "{\"button\":0,\"blinds\":{\"sb\":100,\"bb\":200,\"ante\":25}}",
+      "tournament_id": "flip-live-audit"
+    },
+    {
+      "id": 2,
+      "hand_no": 2,
+      "table_id": "tourney-flip-live-audit",
+      "table_name": "Flip Go Audit",
+      "game": "holdem",
+      "players": "[{\"id\":4,\"nick\":\"Flip Live 0\",\"stack\":4000,\"cards\":[\"4s\",\"Kh\"],\"folded\":false,\"inHand\":true,\"win\":250,\"totalBet\":1125,\"shownIndices\":[0,1],\"seat\":0,\"isBot\":false,\"showed\":true},{\"id\":5,\"nick\":\"Flip Live 1\",\"stack\":0,\"cards\":[\"7c\",\"Tc\"],\"folded\":false,\"inHand\":true,\"win\":0,\"totalBet\":1125,\"shownIndices\":[0,1],\"seat\":1,\"isBot\":false,\"showed\":true},{\"id\":6,\"nick\":\"Flip Live 2\",\"stack\":9000,\"cards\":[\"6d\",\"3c\"],\"folded\":false,\"inHand\":true,\"win\":9000,\"totalBet\":1000,\"shownIndices\":[0,1],\"seat\":2,\"isBot\":false,\"showed\":true},{\"id\":7,\"nick\":\"Flip Live 3\",\"stack\":0,\"cards\":[\"3s\",\"Jh\"],\"folded\":false,\"inHand\":true,\"win\":0,\"totalBet\":1000,\"shownIndices\":[0,1],\"seat\":3,\"isBot\":false,\"showed\":true},{\"id\":8,\"nick\":\"Flip Live 4\",\"stack\":0,\"cards\":[\"8s\",\"Qs\"],\"folded\":false,\"inHand\":true,\"win\":0,\"totalBet\":1000,\"shownIndices\":[0,1],\"seat\":4,\"isBot\":false,\"showed\":true},{\"id\":9,\"nick\":\"Flip Live 5\",\"stack\":0,\"cards\":[\"Ad\",\"5c\"],\"folded\":false,\"inHand\":true,\"win\":0,\"totalBet\":1000,\"shownIndices\":[0,1],\"seat\":5,\"isBot\":false,\"showed\":true},{\"id\":10,\"nick\":\"Flip Live 6\",\"stack\":0,\"cards\":[\"5s\",\"5h\"],\"folded\":false,\"inHand\":true,\"win\":0,\"totalBet\":1000,\"shownIndices\":[0,1],\"seat\":6,\"isBot\":false,\"showed\":true},{\"id\":11,\"nick\":\"Flip Live 7\",\"stack\":0,\"cards\":[\"8h\",\"As\"],\"folded\":false,\"inHand\":true,\"win\":0,\"totalBet\":1000,\"shownIndices\":[0,1],\"seat\":7,\"isBot\":false,\"showed\":true},{\"id\":12,\"nick\":\"Flip Live 8\",\"stack\":0,\"cards\":[\"Qd\",\"2c\"],\"folded\":false,\"inHand\":true,\"win\":0,\"totalBet\":1000,\"shownIndices\":[0,1],\"seat\":8,\"isBot\":false,\"showed\":true}]",
+      "board": "9c 6h 4h 3h 9d",
+      "pot": 9250,
+      "result": "{\"pot\":9250,\"rake\":0,\"board\":[\"9c\",\"6h\",\"4h\",\"3h\",\"9d\"],\"winners\":[{\"id\":6,\"nick\":\"Flip Live 2\",\"seat\":2,\"amount\":9000,\"hand\":\"Two Pair\",\"cards\":[\"6d\",\"9c\",\"6h\",\"4h\",\"9d\"],\"pot\":9000,\"potIndex\":0,\"contested\":true,\"invested\":1000},{\"id\":4,\"nick\":\"Flip Live 0\",\"seat\":0,\"amount\":250,\"hand\":\"Two Pair\",\"cards\":[\"4s\",\"Kh\",\"9c\",\"4h\",\"9d\"],\"pot\":250,\"potIndex\":1,\"contested\":true,\"invested\":1125}],\"hands\":[{\"seat\":0,\"nick\":\"Flip Live 0\",\"cards\":[\"4s\",\"Kh\"],\"hand\":\"Two Pair\"},{\"seat\":1,\"nick\":\"Flip Live 1\",\"cards\":[\"7c\",\"Tc\"],\"hand\":\"One Pair\"},{\"seat\":2,\"nick\":\"Flip Live 2\",\"cards\":[\"6d\",\"3c\"],\"hand\":\"Two Pair\"},{\"seat\":3,\"nick\":\"Flip Live 3\",\"cards\":[\"3s\",\"Jh\"],\"hand\":\"Two Pair\"},{\"seat\":4,\"nick\":\"Flip Live 4\",\"cards\":[\"8s\",\"Qs\"],\"hand\":\"One Pair\"},{\"seat\":5,\"nick\":\"Flip Live 5\",\"cards\":[\"Ad\",\"5c\"],\"hand\":\"One Pair\"},{\"seat\":6,\"nick\":\"Flip Live 6\",\"cards\":[\"5s\",\"5h\"],\"hand\":\"Two Pair\"},{\"seat\":7,\"nick\":\"Flip Live 7\",\"cards\":[\"8h\",\"As\"],\"hand\":\"One Pair\"},{\"seat\":8,\"nick\":\"Flip Live 8\",\"cards\":[\"Qd\",\"2c\"],\"hand\":\"One Pair\"}],\"reason\":\"showdown\",\"showFirst\":0}",
+      "hero_cards": "4s Kh",
+      "created_at": "2026-11-30 03:56:12",
+      "actions": "[{\"nick\":\"Flip Live 4\",\"action\":\"raise\",\"amount\":975,\"street\":\"preflop\"},{\"nick\":\"Flip Live 5\",\"action\":\"call\",\"amount\":975,\"street\":\"preflop\"},{\"nick\":\"Flip Live 6\",\"action\":\"call\",\"amount\":975,\"street\":\"preflop\"},{\"nick\":\"Flip Live 7\",\"action\":\"call\",\"amount\":975,\"street\":\"preflop\"},{\"nick\":\"Flip Live 8\",\"action\":\"call\",\"amount\":975,\"street\":\"preflop\"},{\"nick\":\"Flip Live 0\",\"action\":\"raise\",\"amount\":4850,\"street\":\"preflop\"},{\"nick\":\"Flip Live 1\",\"action\":\"call\",\"amount\":1100,\"street\":\"preflop\"},{\"nick\":\"Flip Live 2\",\"action\":\"call\",\"amount\":875,\"street\":\"preflop\"},{\"nick\":\"Flip Live 3\",\"action\":\"call\",\"amount\":775,\"street\":\"preflop\"}]",
+      "hand_id": "tourney-flip-live-audit-1796010972139-2",
+      "meta": "{\"button\":1,\"blinds\":{\"sb\":100,\"bb\":200,\"ante\":25}}",
+      "tournament_id": "flip-live-audit"
+    },
+    {
+      "id": 3,
+      "hand_no": 3,
+      "table_id": "tourney-flip-live-audit",
+      "table_name": "Flip Go Audit",
+      "game": "holdem",
+      "players": "[{\"id\":4,\"nick\":\"Flip Live 0\",\"stack\":8000,\"cards\":[\"Jd\",\"2s\"],\"folded\":false,\"inHand\":true,\"win\":8000,\"totalBet\":4000,\"shownIndices\":[0,1],\"seat\":0,\"isBot\":false,\"showed\":true},{\"id\":6,\"nick\":\"Flip Live 2\",\"stack\":5000,\"cards\":[\"Js\",\"6d\"],\"folded\":false,\"inHand\":true,\"win\":0,\"totalBet\":4000,\"shownIndices\":[0,1],\"seat\":2,\"isBot\":false,\"showed\":true}]",
+      "board": "2h Kc 5h 9h 7s",
+      "pot": 8000,
+      "result": "{\"pot\":8000,\"rake\":0,\"board\":[\"2h\",\"Kc\",\"5h\",\"9h\",\"7s\"],\"winners\":[{\"id\":4,\"nick\":\"Flip Live 0\",\"seat\":0,\"amount\":8000,\"hand\":\"One Pair\",\"cards\":[\"Jd\",\"2s\",\"2h\",\"Kc\",\"9h\"],\"pot\":8000,\"potIndex\":0,\"contested\":true,\"invested\":4000}],\"hands\":[{\"seat\":0,\"nick\":\"Flip Live 0\",\"cards\":[\"Jd\",\"2s\"],\"hand\":\"One Pair\"},{\"seat\":2,\"nick\":\"Flip Live 2\",\"cards\":[\"Js\",\"6d\"],\"hand\":\"High Card\"}],\"reason\":\"showdown\",\"showFirst\":2}",
+      "hero_cards": "Jd 2s",
+      "created_at": "2026-11-30 03:56:18",
+      "actions": "[{\"nick\":\"Flip Live 2\",\"action\":\"raise\",\"amount\":8975,\"street\":\"preflop\"},{\"nick\":\"Flip Live 0\",\"action\":\"call\",\"amount\":3775,\"street\":\"preflop\"}]",
+      "hand_id": "tourney-flip-live-audit-1796010978706-3",
+      "meta": "{\"button\":2,\"blinds\":{\"sb\":100,\"bb\":200,\"ante\":25}}",
+      "tournament_id": "flip-live-audit"
+    },
+    {
+      "id": 4,
+      "hand_no": 4,
+      "table_id": "tourney-flip-live-audit",
+      "table_name": "Flip Go Audit",
+      "game": "holdem",
+      "players": "[{\"id\":4,\"nick\":\"Flip Live 0\",\"stack\":13000,\"cards\":[\"5d\",\"3s\"],\"folded\":false,\"inHand\":true,\"win\":10000,\"totalBet\":5000,\"shownIndices\":[0,1],\"seat\":0,\"isBot\":false,\"showed\":true},{\"id\":6,\"nick\":\"Flip Live 2\",\"stack\":0,\"cards\":[\"4h\",\"4s\"],\"folded\":false,\"inHand\":true,\"win\":0,\"totalBet\":5000,\"shownIndices\":[0,1],\"seat\":2,\"isBot\":false,\"showed\":true}]",
+      "board": "2h 6d Tc 5s 8d",
+      "pot": 10000,
+      "result": "{\"pot\":10000,\"rake\":0,\"board\":[\"2h\",\"6d\",\"Tc\",\"5s\",\"8d\"],\"winners\":[{\"id\":4,\"nick\":\"Flip Live 0\",\"seat\":0,\"amount\":10000,\"hand\":\"One Pair\",\"cards\":[\"5d\",\"6d\",\"Tc\",\"5s\",\"8d\"],\"pot\":10000,\"potIndex\":0,\"contested\":true,\"invested\":5000}],\"hands\":[{\"seat\":0,\"nick\":\"Flip Live 0\",\"cards\":[\"5d\",\"3s\"],\"hand\":\"One Pair\"},{\"seat\":2,\"nick\":\"Flip Live 2\",\"cards\":[\"4h\",\"4s\"],\"hand\":\"One Pair\"}],\"reason\":\"showdown\",\"showFirst\":0}",
+      "hero_cards": "5d 3s",
+      "created_at": "2026-11-30 03:56:24",
+      "actions": "[{\"nick\":\"Flip Live 0\",\"action\":\"raise\",\"amount\":7975,\"street\":\"preflop\"},{\"nick\":\"Flip Live 2\",\"action\":\"call\",\"amount\":4775,\"street\":\"preflop\"}]",
+      "hand_id": "tourney-flip-live-audit-1796010984703-4",
+      "meta": "{\"button\":0,\"blinds\":{\"sb\":100,\"bb\":200,\"ante\":25}}",
+      "tournament_id": "flip-live-audit"
+    }
+  ],
+  "ledger": [
+    {
+      "user_id": 4,
+      "kind": "tourney_buyin",
+      "currency": "PLAY",
+      "amount": -100
+    },
+    {
+      "user_id": 4,
+      "kind": "tourney_buyin",
+      "currency": "PLAY",
+      "amount": -100
+    },
+    {
+      "user_id": 4,
+      "kind": "tourney_buyin",
+      "currency": "PLAY",
+      "amount": -100
+    },
+    {
+      "user_id": 4,
+      "kind": "tourney_buyin",
+      "currency": "PLAY",
+      "amount": -100
+    },
+    {
+      "user_id": 4,
+      "kind": "tourney_buyin",
+      "currency": "PLAY",
+      "amount": -100
+    },
+    {
+      "user_id": 5,
+      "kind": "tourney_buyin",
+      "currency": "PLAY",
+      "amount": -100
+    },
+    {
+      "user_id": 6,
+      "kind": "tourney_buyin",
+      "currency": "PLAY",
+      "amount": -100
+    },
+    {
+      "user_id": 7,
+      "kind": "tourney_buyin",
+      "currency": "PLAY",
+      "amount": -100
+    },
+    {
+      "user_id": 8,
+      "kind": "tourney_buyin",
+      "currency": "PLAY",
+      "amount": -100
+    },
+    {
+      "user_id": 9,
+      "kind": "tourney_buyin",
+      "currency": "PLAY",
+      "amount": -100
+    },
+    {
+      "user_id": 10,
+      "kind": "tourney_buyin",
+      "currency": "PLAY",
+      "amount": -100
+    },
+    {
+      "user_id": 11,
+      "kind": "tourney_buyin",
+      "currency": "PLAY",
+      "amount": -100
+    },
+    {
+      "user_id": 12,
+      "kind": "tourney_buyin",
+      "currency": "PLAY",
+      "amount": -100
+    },
+    {
+      "user_id": 12,
+      "kind": "tourney_payout",
+      "currency": "PLAY",
+      "amount": 0
+    },
+    {
+      "user_id": 11,
+      "kind": "tourney_payout",
+      "currency": "PLAY",
+      "amount": 0
+    },
+    {
+      "user_id": 10,
+      "kind": "tourney_payout",
+      "currency": "PLAY",
+      "amount": 0
+    },
+    {
+      "user_id": 9,
+      "kind": "tourney_payout",
+      "currency": "PLAY",
+      "amount": 0
+    },
+    {
+      "user_id": 8,
+      "kind": "tourney_payout",
+      "currency": "PLAY",
+      "amount": 0
+    },
+    {
+      "user_id": 7,
+      "kind": "tourney_payout",
+      "currency": "PLAY",
+      "amount": 0
+    },
+    {
+      "user_id": 5,
+      "kind": "tourney_payout",
+      "currency": "PLAY",
+      "amount": 260
+    },
+    {
+      "user_id": 6,
+      "kind": "tourney_payout",
+      "currency": "PLAY",
+      "amount": 390
+    },
+    {
+      "user_id": 4,
+      "kind": "tourney_win",
+      "currency": "PLAY",
+      "amount": 650
+    }
+  ]
+}

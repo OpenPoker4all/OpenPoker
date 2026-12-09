@@ -1,0 +1,72 @@
+// SuperAdmin "Stuck flows" (2026-12-06): Cash Chip and Spin states that hold chips and that
+// nothing resolves while the server runs. The query module is read-only; these tests seed the
+// columns it reads and check what is and is not reported.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { listStuckFlows, STUCK_AFTER_MS } from './admin-stuck-flows.js';
+
+const NOW = Date.parse('2026-12-06T16:00:00Z');
+const old = new Date(NOW - STUCK_AFTER_MS - 60_000).toISOString();
+const fresh = new Date(NOW - 60_000).toISOString();
+
+function seededDb() {
+  const db = new DatabaseSync(':memory:');
+  db.exec(`
+    CREATE TABLE organizer_chip_spin_rounds (id TEXT, table_id TEXT, state TEXT, entry_total INTEGER, created_at TEXT, committed_at TEXT);
+    CREATE TABLE tournaments (id TEXT, name TEXT, owner_id INTEGER, entrants INTEGER, start_at TEXT, status TEXT, chip_economy INTEGER);
+    CREATE TABLE organizer_chip_sessions (session_id TEXT, organizer_id INTEGER, user_id INTEGER, table_id TEXT, held INTEGER, status TEXT, opened_at TEXT);
+    CREATE TABLE organizer_chip_buybacks (id TEXT, organizer_id INTEGER, requester_id INTEGER, chips INTEGER, state TEXT, updated_at TEXT);
+    CREATE TABLE organizer_session_credits (id TEXT, organizer_id INTEGER, user_id INTEGER, amount INTEGER, state TEXT, updated_at TEXT);
+    CREATE TABLE organizer_funding_requests (id TEXT, organizer_id INTEGER, user_id INTEGER, amount INTEGER, state TEXT, checkout_started INTEGER, updated_at TEXT);
+  `);
+  const ins = (sql, ...rows) => { const st = db.prepare(sql); for (const r of rows) st.run(...r); };
+  ins('INSERT INTO organizer_chip_spin_rounds VALUES (?,?,?,?,?,?)',
+    ['r-disputed', 't1', 'disputed', 300, fresh, fresh], ['r-committed-old', 't2', 'committed', 300, old, old],
+    ['r-committed-new', 't3', 'committed', 300, fresh, fresh], ['r-complete', 't4', 'complete', 300, old, old]);
+  ins('INSERT INTO tournaments VALUES (?,?,?,?,?,?,?)',
+    ['e-paused', 'Paused', 2, 4, old, 'paused', 1], ['e-late', 'Late', 2, 1, old, 'registering', 1],
+    ['e-future', 'Future', 2, 1, new Date(NOW + 3600_000).toISOString(), 'registering', 1],
+    ['p-late', 'Play late', 1, 1, old, 'registering', 0]);
+  ins('INSERT INTO organizer_chip_sessions VALUES (?,?,?,?,?,?,?)',
+    ['s-old', 2, 5, 't9', 400, 'open', old], ['s-new', 2, 6, 't9', 400, 'open', fresh], ['s-closed', 2, 7, 't9', 0, 'closed', old]);
+  ins('INSERT INTO organizer_chip_buybacks VALUES (?,?,?,?,?,?)',
+    ['b-reported', 2, 5, 1000, 'reported', old], ['b-paid', 2, 5, 1000, 'paid', old], ['b-new', 2, 5, 1000, 'requested', fresh]);
+  ins('INSERT INTO organizer_session_credits VALUES (?,?,?,?,?,?)', ['c-active', 2, 5, 500, 'active', old], ['c-paid', 2, 5, 500, 'paid', old]);
+  ins('INSERT INTO organizer_funding_requests VALUES (?,?,?,?,?,?,?)',
+    ['f-offered', 2, 5, 900, 'offered', 1, old], ['f-no-checkout', 2, 5, 900, 'offered', 0, old]);
+  return db;
+}
+
+const ids = (rows, key = 'id') => rows.map((r) => r[key]);
+
+test('each group reports only the rows that are stuck', () => {
+  const { groups, total, errors } = listStuckFlows(seededDb(), NOW);
+  assert.deepEqual(errors, {});
+  assert.deepEqual(ids(groups.disputedSpinRounds), ['r-disputed']);
+  assert.deepEqual(ids(groups.committedSpinRounds), ['r-committed-old']);
+  assert.deepEqual(ids(groups.pausedChipEvents), ['e-paused']);
+  assert.deepEqual(ids(groups.chipEventsPastStart), ['e-late']);
+  assert.deepEqual(ids(groups.openChipSessions, 'session_id'), ['s-old']);
+  assert.deepEqual(ids(groups.waitingBuybacks), ['b-reported']);
+  assert.deepEqual(ids(groups.openSessionCredits), ['c-active']);
+  assert.deepEqual(ids(groups.offeredFunding), ['f-offered']);
+  assert.equal(total, 8);
+});
+
+test('a database without the Cash Chip tables reports the gap instead of failing', () => {
+  const result = listStuckFlows(new DatabaseSync(':memory:'), NOW);
+  assert.equal(result.total, 0);
+  assert.match(result.errors.disputedSpinRounds, /no such table/);
+  assert.throws(() => listStuckFlows(new DatabaseSync(':memory:'), NaN), TypeError);
+});
+
+test('the admin route, the Cash Chip cancel and the panel are wired', () => {
+  const server = readFileSync(new URL('./index.js', import.meta.url), 'utf8');
+  assert.match(server, /if \(p === '\/api\/admin\/stuck-flows' && req\.method === 'GET'\) \{\s*const a = requireAdmin\(req, res\); if \(!a\) return;\s*return json\(res, 200, listStuckFlows\(db, Date\.now\(\)\)\);/);
+  assert.match(server, /if \(t\.chip_economy\) \{\s*if \(t\.status !== 'registering'\) return json\(res, 409,/);
+  assert.match(server, /const \{ refunded \} = organizerChipEvents\.cancelEvent\(\{ organizerId: t\.owner_id, tournamentId: id \}\);/);
+  const admin = readFileSync(new URL('../src/pages/Admin.tsx', import.meta.url), 'utf8');
+  assert.match(admin, /\{section === 'stuck' && <AdminStuckFlows \/>\}/);
+});

@@ -1,10 +1,10 @@
-// DanGG Ocean Rewards: GGPoker's Ocean Rewards with Play Money (as shown in the GGPoker app, 2026).
-// Ocean Points (GGPoker's TP) and GEMs: 100 each per 1 Play Money of rake, i.e. 1 per cent.
+// OpenPlayers Ocean Rewards: GGPoker's Ocean Rewards with Play Money (as shown in the GGPoker app, 2026).
+// Water Points (GGPoker's TP) and GEMs: 100 each per 1 Play Money of rake, i.e. 1 per cent.
 // Kept identical to src/lib/oceanRank.ts by server/ocean-gems.test.js (the runtime image ships server/ only).
 
 const freeze = (rows) => Object.freeze(rows.map((r) => Object.freeze(r)));
 
-/** name, Ocean Points needed, GEM multiplier, approximate cashback % (the GEMs' store value). */
+/** name, Water Points needed, GEM multiplier, approximate cashback % (the GEMs' store value). */
 export const OCEAN_LADDER = freeze([
   { name: 'Fish', min: 0, gems: 1.5, cashback: 16 },
   { name: 'Shrimp', min: 10_000, gems: 2, cashback: 25 },
@@ -16,7 +16,7 @@ export const OCEAN_LADDER = freeze([
   { name: 'Shark', min: 10_000_000, gems: 5, cashback: 80 },
 ]);
 
-/** The rank a player with `points` Ocean Points holds. */
+/** The rank a player with `points` Water Points holds. */
 export function oceanTierFor(points) {
   const total = Number.isFinite(Number(points)) ? Number(points) : 0;
   return OCEAN_LADDER.reduce((acc, t) => (total >= t.min ? t : acc), OCEAN_LADDER[0]);

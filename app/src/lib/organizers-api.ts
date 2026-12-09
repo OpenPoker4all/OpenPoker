@@ -3,12 +3,17 @@ import { getToken } from './api';
 export type ClubMembershipStatus = 'pending' | 'approved' | 'rejected' | 'removed' | null;
 export type OrganizerClub = {
   ownerId: number; membershipActive: boolean; nick: string; avatar: string; country: string; name: string; description: string;
-  entryFeeCents: number; memberCount: number; hands30d: number; tournamentEntrants30d: number;
+  entryFeeCents: number; chipUnit?: string; chipUnitNote?: string; memberCount: number; hands30d: number; tournamentEntrants30d: number;
   maxTournamentEntrants: number; cashChipRake30d: number; score: number; pluginsUsed: number; reputation: { votes: number; stars: number | null }; membershipStatus?: ClubMembershipStatus;
   tables?: Array<{ id: string; name: string; game: string; seats: number; minBuyin?: number }>;
 };
 export type ClubRequest = { userId: number; nick: string; avatar: string; country: string; status: string; message: string; createdAt: string; updatedAt: string };
 export type ClubOrder = { id: string; status: string; amountCents: number; expiresAt?: string; checkoutUrl: string | null };
+export type ClubSubscriptionTier = {
+  id: string; organizer_id: number; slug: string; name: string; description: string;
+  period: 'weekly' | 'monthly'; price_cents: number; included_club_chips: number;
+  includes_world_salon: boolean; active: boolean; disclaimer: string;
+};
 
 async function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   const token = getToken();
@@ -32,6 +37,10 @@ export const organizersApi = {
   list: (search = '', sort: 'rank' | 'newest' = 'rank', offset = 0, limit = 20) => request<{ clubs: OrganizerClub[]; total: number; offset: number; limit: number }>(`/api/organizers?search=${encodeURIComponent(search)}&sort=${sort}&offset=${offset}&limit=${limit}`),
   profile: (id: number) => request<OrganizerClub>(`/api/organizers/${id}`),
   saveProfile: (body: { name: string; description: string; entryFeeCents: number }) => request<OrganizerClub>('/api/organizers/me/profile', 'POST', body),
+  setChipUnit: (body: { chipUnit: string; chipUnitNote?: string }) => request<{ ownerId: number; chipUnit: string; chipUnitNote: string }>('/api/organizers/me/chip-unit', 'POST', body),
+  tiers: (id: number) => request<{ tiers: ClubSubscriptionTier[] }>(`/api/organizers/${id}/tiers`),
+  upsertTier: (body: { slug: string; name: string; description?: string; period: 'weekly' | 'monthly'; priceCents: number; includedClubChips?: number; includesWorldSalon?: boolean }) =>
+    request<{ tier: ClubSubscriptionTier }>('/api/organizers/me/tiers', 'POST', body),
   vote: (id: number, stars: number) => request<{stars:number}>(`/api/organizers/${id}/vote`, 'POST', {stars}),
   knock: (id: number, message: string) => request<{ status: string }>(`/api/organizers/${id}/knock`, 'POST', { message }),
   requests: () => request<{ requests: ClubRequest[] }>('/api/organizers/me/requests'),

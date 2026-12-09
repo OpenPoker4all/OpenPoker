@@ -23,6 +23,7 @@ test('preview math handles cap boundaries and rejects ambiguous parameters', () 
 test('Rake Lab is free under paid enforcement and never changes financial balances', async (t) => {
   const srv = await startServer({ env: { GGPOKER_BIND: '127.0.0.1', GGPOKER_SEED_DEMO: '0', GGPOKER_USAGE_BILLING: 'enforce', GGPOKER_ORGANIZER_CHIPS: 'enforce' } });
   const db = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'), { readOnly: true });
+  db.exec('PRAGMA busy_timeout = 5000');
   t.after(async () => { db.close(); await srv.stop(); await rm(srv.dataDir, { recursive: true, force: true }); });
   const snapshot = () => JSON.stringify(['organizer_billing_accounts', 'organizer_billing_ledger', 'organizer_chip_accounts', 'organizer_chip_journals'].map(table => db.prepare(`SELECT * FROM ${table}`).all()));
   const before = snapshot();

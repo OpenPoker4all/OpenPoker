@@ -1,6 +1,6 @@
 // Phone table laid out like GGPoker mobile (Samsung capture, 15 Nov): a full-height oval, the hero in
 // the bottom-left corner, one row of dark buttons along the bottom and the raise presets stacked on
-// the right. Original DanGG art only: this copies the layout, not GG's look.
+// the right. Original OpenPlayers art only: this copies the layout, not GG's look.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -48,7 +48,8 @@ test('your bet goes past the cards held over your portrait', () => {
 });
 
 test('your countdown badge sits to the right of your portrait, away from the screen edge', () => {
-  assert.match(css(), /\.seat\.me \.turn-badge \{ right: auto; left: calc\(50% \+ 32px\)/);
+  // Right of the hand that covers the portrait (GG hero), clear of the flag on the plate corner.
+  assert.match(css(), /\.seat\.me \.turn-badge \{ right: auto; left: calc\(50% \+ 60px\)/);
 });
 
 test('the check-fold pre-action can wrap onto two lines in its narrow button', () => {

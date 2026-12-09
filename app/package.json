@@ -35,5 +35,5 @@
     "vite": "^7.1.0"
   },
   "license": "AGPL-3.0-only",
-  "description": "DanGG play-money poker room, web client and desktop application"
+  "description": "OpenPlayers play-money poker room, web client and desktop application"
 }

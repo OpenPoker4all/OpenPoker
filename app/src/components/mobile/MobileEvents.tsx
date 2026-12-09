@@ -1,18 +1,21 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { playMoney as money, playName } from '../../lib/tournamentMoney';
+import {LateRegistrationClock} from '../tournaments/LateRegistrationClock';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { tournamentMoney, playName } from '../../lib/tournamentMoney';
 import { cashChips } from '../../lib/organizer-chips-api';
-import { eventClock, prizeShown } from '../../lib/mobileLobby';
+import { eventClock, mobileEventOrder, prizeShown } from '../../lib/mobileLobby';
 import { tournamentFilterCount, TOURNAMENT_SEARCH_MAX, type TournamentFilters } from '../../lib/tournamentFilters';
+import { tournamentFormatBadges } from '../../lib/tournamentBadges';
 import { TournamentCategoryRail } from '../TournamentFilterBar';
 import { MobileFilterSheet } from './MobileFilterSheet';
 import { NavGlyph } from './PhoneIcons';
 import { HeroCarousel } from './HeroCarousel';
 import { setRevealOrigin } from '../../lib/revealOrigin';
+import { appLocale } from '../../lib/appLocale';
 
 const CLOCK_TICK_MS = 1000;
 
-/** The phone rail has exactly these five chips: All, Live, Freeroll, Mystery, SNG. */
-const PHONE_CHIPS: readonly string[] = ['all', 'wsop', 'ggmasters', 'mystery', 'spin'];
+/** The phone rail covers all core GGPoker / OpenPlayers tournament families (horizontally scrollable). */
+const PHONE_CHIPS: readonly string[] = ['all', 'wsop', 'ggmasters', 'mystery', 'bounty', 'rebuy', 'flip', 'shootout', 'phased', 'sat', 'spin'];
 
 /** Daily Freeroll promo banner: art, then rising gold sparks (fixed positions so every render matches). */
 const DAILY_FREEROLL_ART = '/assets/tournaments/hero-daily-freeroll.webp';
@@ -63,35 +66,48 @@ function bannerTone(t: any): string {
 }
 
 /** Whole amounts read without cents, like the reference prize boxes ($100,000). */
-const wholeMoney = (cents: number) => money(cents).replace(/\.00$/, '');
+const wholeMoney = (t: any, amount: number) => tournamentMoney(t,amount).replace(/\.00$/, '');
 
 /** Satellites pay seats; Cash Chip events their chips; the rest their pool; a no-prize event a dash. */
 function prizeLabel(t: any): string {
   const prize = prizeShown(t);
   if (prize.kind === 'ticket') return 'Ticket';
   if (prize.kind === 'chips') return cashChips(prize.amount);
-  if (prize.kind === 'money') return wholeMoney(prize.amount);
+  if (prize.kind === 'money') return wholeMoney(t,prize.amount);
   return '—';
 }
 
-const startLabel = (iso: string) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+const startLabel = (iso: string) => new Date(iso).toLocaleString(appLocale(), { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
 
 function EventRow({ t, now, onOpen }: { t: any; now: number; onOpen: (card: HTMLElement) => void }) {
   const clock = eventClock(t, now);
   const tone = bannerTone(t);
+  const completed = t.status === 'completed';
   return (
     <button type="button" className={'me-row tone-' + clock.tone} onClick={(event) => onOpen(event.currentTarget)}>
-      <span className="me-clock">
-        <b>{clock.label}</b>
-        {clock.value
-          ? <><small>{clock.caption}</small><strong className={clock.value.includes('min') ? 'long' : ''}>{clock.value}</strong></>
-          : <strong className="me-clock-idle">{clock.tone === 'run' ? 'Live' : '—'}</strong>}
+      <span className={'me-clock' + (completed ? ' me-clock-completed' : '')}>
+        {completed ? <>
+          <img src="/assets/ui/emblems/emblem-trophy.webp" alt="" />
+          <b>Completed</b>
+        </> : <>
+          <b>{t.status === 'running' ? 'Running' : clock.label}</b>
+          {t.status === 'running' ? <><strong className="me-clock-live">Live</strong><LateRegistrationClock t={t}/></> : clock.value
+            ? <><small>{clock.caption}</small><strong className={clock.value.includes('min') ? 'long' : ''}>{clock.value}</strong></>
+            : <strong className="me-clock-idle">{clock.tone === 'run' ? 'Live' : '—'}</strong>}
+        </>}
       </span>
       <span className={'me-title' + (tone ? ' banner banner-' + tone : '')}>{playName(t.name)}</span>
       <span className="me-info">
-        <span className="me-meta">Starts: {startLabel(t.start_at)}</span>
-        <span className="me-meta">Buy-in: {t.buyin === 0 ? 'Freeroll' : (t.chip_economy ? cashChips(t.buyin + t.fee) : wholeMoney(t.buyin + t.fee))}</span>
-        <span className="me-entrants"><NavGlyph name="people" size={16} />{(t.entrants || 0).toLocaleString()}</span>
+        <span className="me-meta me-when"><span className="sr-only">Starts: </span>{startLabel(t.start_at)}</span>
+        <span className="me-meta">Buy-in: {t.buyin === 0 ? 'Freeroll' : (t.chip_economy ? cashChips(t.buyin + t.fee) : wholeMoney(t,t.buyin + t.fee))}</span>
+        <span className="me-entrants"><NavGlyph name="people" size={16} />{(t.flipEntries?.players ?? t.entrants ?? 0).toLocaleString(appLocale())}</span>
+        {tournamentFormatBadges(t, 2).length > 0 && (
+          <span className="me-badges">
+            {tournamentFormatBadges(t, 2).map((b) => (
+              <span key={b.key} className={'tref-badge tone-' + b.tone}>{b.label}</span>
+            ))}
+          </span>
+        )}
       </span>
       <span className="me-prize"><small>Prize</small><b>{prizeLabel(t)}</b></span>
     </button>
@@ -101,6 +117,7 @@ function EventRow({ t, now, onOpen }: { t: any; now: number; onOpen: (card: HTML
 /** Phone Events tab: hero, format tiles, search + filter toggles, category rail and countdown rows. */
 export function MobileEvents({ list, featured, heroArt, filters, onFilters, onReset, onOpen, emptyText }: Props) {
   const now = useNow();
+  const orderedEvents = useMemo(() => mobileEventOrder(list), [list]);
   const [searchOpen, setSearchOpen] = useState(filters.search !== '');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const activeFilters = tournamentFilterCount(filters);
@@ -199,7 +216,7 @@ export function MobileEvents({ list, featured, heroArt, filters, onFilters, onRe
       <TournamentCategoryRail active={filters.category} only={PHONE_CHIPS} onChange={(category) => onFilters({ category })} />
 
       <div className="me-list">
-        {list.map((t) => <EventRow key={t.id} t={t} now={now} onOpen={(card) => { setRevealOrigin(card); onOpen(t); }} />)}
+        {orderedEvents.map((t) => <EventRow key={t.id} t={t} now={now} onOpen={(card) => { setRevealOrigin(card); onOpen(t); }} />)}
         {!list.length && <p className="me-empty">{emptyText}</p>}
       </div>
     </div>

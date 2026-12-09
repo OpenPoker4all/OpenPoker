@@ -1,5 +1,6 @@
+import { appLocale } from './appLocale.ts';
 // Pure display helpers for tournament prizes. The payout table itself is
-// computed on the server (DanGG rule, server/tournament.js); the client only
+// computed on the server (OpenPlayers rule, server/tournament.js); the client only
 // formats what the server sends, so the numbers can never drift.
 
 export interface PayoutRow {
@@ -15,6 +16,8 @@ export interface FinishEvent {
   payout?: number;
   prize?: number;
   ticket?: string;
+  /** Progressive knockout events: bounties this player won (the champion's own bounty included). */
+  bountyWon?: number;
 }
 
 /** 1 → "1st", 2 → "2nd", 11 → "11th", 22 → "22nd". */
@@ -48,11 +51,67 @@ export function bubbleLabel(payouts: readonly PayoutRow[], playersLeft: number |
   return `Bubble: ${ordinal(payouts.length + 1)}`;
 }
 
-/** The finish toast for any paid place. */
-export function finishToast(evt: FinishEvent, formatMoney: (amount: number) => string): { title: string; body: string } {
+/**
+ * A satellite's prize line on the table: tickets still to win out of all tickets, e.g.
+ * "2 / 2 Tickets". Once fewer players remain than seats, each of them holds a ticket, so the
+ * count left is the players left. Null for an event that awards no tickets.
+ */
+export function satelliteTicketsLabel(payouts: readonly PayoutRow[], playersLeft: number | null | undefined): string | null {
+  const total = payouts.filter((row) => !!row.ticket).length;
+  if (!total) return null;
+  const left = playersLeft == null ? total : Math.max(0, Math.min(total, playersLeft));
+  return `${left} / ${total} ${total === 1 ? 'Ticket' : 'Tickets'}`;
+}
+
+/** The table's prize text: a satellite's tickets, Play Money chips, or money for other wallets. */
+export function tablePrizeText(
+  tournament: { payouts?: readonly PayoutRow[]; playersLeft?: number | null; prizePool?: number },
+  walletKind: string | undefined,
+  formatMoney: (amount: number) => string,
+): string {
+  const tickets = satelliteTicketsLabel(tournament.payouts || [], tournament.playersLeft);
+  if (tickets) return tickets;
+  const pool = Number(tournament.prizePool) || 0;
+  return walletKind === 'play_money' ? `${pool.toLocaleString(appLocale())} chips` : formatMoney(pool);
+}
+
+export type BubbleStatus = { kind: 'away' | 'bubble' | 'itm'; toMoney: number };
+
+/** Where the field stands against the money: players still to bust, on the bubble, or in the money. */
+export function bubbleStatus(payouts: readonly PayoutRow[], playersLeft: number | null | undefined): BubbleStatus | null {
+  if (!payouts.length || playersLeft == null || playersLeft <= 1) return null;
+  const toMoney = Math.max(0, playersLeft - payouts.length);
+  if (toMoney === 0) return { kind: 'itm', toMoney };
+  return { kind: toMoney === 1 ? 'bubble' : 'away', toMoney };
+}
+
+export type FinishBreakdown = { regular: string; bounty: string; total: string };
+
+/**
+ * A PKO finish split the way GG shows it: regular prize, bounty prize and their total. Null when
+ * the player won no bounty or the prize is a seat ticket.
+ */
+export function finishBreakdown(evt: FinishEvent, formatMoney: (amount: number) => string): FinishBreakdown | null {
+  const bounty = Math.max(0, Number(evt.bountyWon) || 0);
+  if (!bounty || evt.ticket) return null;
+  const regular = Math.max(0, Number(evt.payout ?? evt.prize ?? 0) || 0);
+  return { regular: formatMoney(regular), bounty: formatMoney(bounty), total: formatMoney(regular + bounty) };
+}
+
+/** What a finisher won, as the headline says it: the ticket, the bounties alone out of the money, or the prize. */
+export function finishPrizeText(evt: FinishEvent, formatMoney: (amount: number) => string): string {
+  if (evt.ticket) return `${evt.ticket} ticket`;
   const amount = Number(evt.payout ?? evt.prize ?? 0);
-  const prize = evt.ticket ? `${evt.ticket} ticket` : formatMoney(amount);
-  return { title: `Finished ${ordinal(evt.place)}`, body: `${evt.nick} wins ${prize}` };
+  const split = finishBreakdown(evt, formatMoney);
+  return split && !(amount > 0) ? `${split.bounty} in bounties` : formatMoney(amount);
+}
+
+/** The finish toast for a paid place, or for a PKO bust that won bounties out of the money. */
+export function finishToast(evt: FinishEvent, formatMoney: (amount: number) => string): { title: string; body: string } {
+  const split = finishBreakdown(evt, formatMoney);
+  const paid = Number(evt.payout ?? evt.prize ?? 0) > 0;
+  const extra = split && paid ? ` + ${split.bounty} in bounties` : '';
+  return { title: `Finished ${ordinal(evt.place)}`, body: `${evt.nick} wins ${finishPrizeText(evt, formatMoney)}${extra}` };
 }
 
 /** The winner presentation title: the win, or the real paid place. */

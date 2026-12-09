@@ -1,8 +1,13 @@
+import { migratePlayWallet, usesFormatPlayWallet } from './play-wallet.js';
+import { installPlayBounty } from './short-deck-bounty.js';
+import { seedGgTournaments } from './gg-tournament-catalog.js';
 import { DatabaseSync } from 'node:sqlite';
 import { randomUUID, createHash, scryptSync, randomBytes, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { migrateIdentity } from './identity-migrations.js';
+import { registerSatelliteTarget, retryStuckSatelliteSeats, refundSatelliteSeats, cashOutStrandedSatelliteSeats } from './satellite-target.js';
+import { ensureTicketTable, redeemTicketForEntry, restoreTicketForEntry } from './typed-tickets.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const DATA_DIR = process.env.GGPOKER_DATA || path.join(__dirname, 'data');
@@ -10,6 +15,7 @@ export const DATA_DIR = process.env.GGPOKER_DATA || path.join(__dirname, 'data')
 import fs from 'node:fs';
 import { applyPendingRestore } from './admin-restore.js';
 import { SPIN_SEATS, SPIN_STAKES, spinSmallBlinds } from './spin.js';
+import { publicSpinProduct } from './spin-products.js';
 import { disableBattleRoyaleTables } from './battleroyale.js';
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
@@ -17,6 +23,10 @@ fs.mkdirSync(DATA_DIR, { recursive: true });
 const RESTORE_RESULT = applyPendingRestore({ dataDir: DATA_DIR });
 
 export const db = new DatabaseSync(path.join(DATA_DIR, 'ggpoker.db'));
+// Several processes (the server, backups, the parallel test runner) open this file; wait for a
+// writer instead of failing at once with "database is locked".
+const BUSY_TIMEOUT_MS = 5000;
+db.exec(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS};`);
 db.exec('PRAGMA journal_mode = WAL;');
 
 export function hashPassword(password, salt = randomBytes(16).toString('hex')) {
@@ -166,8 +176,11 @@ function init() {
     late_reg INTEGER NOT NULL DEFAULT 90,
     format TEXT DEFAULT 'NLH',
     mode TEXT DEFAULT 'STANDARD',
+    ruleset TEXT,
+    chip_economy INTEGER NOT NULL DEFAULT 0,
     bounty INTEGER DEFAULT 0,
     ticket TEXT DEFAULT '',
+    target_tournament_id TEXT,
     banner TEXT DEFAULT '',
     enabled INTEGER NOT NULL DEFAULT 1,
     owner_id INTEGER,
@@ -190,6 +203,8 @@ function init() {
     state TEXT NOT NULL,
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
+  CREATE TABLE IF NOT EXISTS go_deals (event TEXT PRIMARY KEY, receipt TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS go_bust_groups(event TEXT NOT NULL,player INTEGER NOT NULL,group_no INTEGER NOT NULL,PRIMARY KEY(event,player));
   CREATE TABLE IF NOT EXISTS transactions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL,
@@ -200,6 +215,21 @@ function init() {
     memo TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
+  CREATE TABLE IF NOT EXISTS flip_play_entries (
+    id TEXT PRIMARY KEY,
+    tournament_id TEXT NOT NULL,
+    user_id INTEGER NOT NULL,
+    flight INTEGER NOT NULL CHECK (flight BETWEEN 1 AND 8),
+    stack_no INTEGER NOT NULL CHECK (stack_no BETWEEN 1 AND 5),
+    amount INTEGER NOT NULL CHECK (amount > 0),
+    currency TEXT NOT NULL DEFAULT 'PLAY',
+    status TEXT NOT NULL DEFAULT 'paid' CHECK (status IN ('paid','refunded','consumed')),
+    reference TEXT NOT NULL UNIQUE,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    CHECK (currency='PLAY')
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS flip_active_stack ON flip_play_entries(tournament_id,user_id,flight,stack_no) WHERE status<>'refunded';
+  CREATE INDEX IF NOT EXISTS idx_flip_play_entries_event ON flip_play_entries(tournament_id, flight, status);
   CREATE TABLE IF NOT EXISTS missions (
     id TEXT PRIMARY KEY,
     title TEXT NOT NULL,
@@ -287,6 +317,18 @@ function init() {
   }
   if (!db.prepare('PRAGMA table_info(tourney_award_entries)').all().some(c => c.name === 'entry_count'))
     db.exec('ALTER TABLE tourney_award_entries ADD COLUMN entry_count INTEGER NOT NULL DEFAULT 1');
+  // Multi-stage formats key flights, bounty draws and tickets by one immutable event ID.
+  db.exec(`CREATE TRIGGER IF NOT EXISTS format_event_identity BEFORE UPDATE OF status ON tournaments
+    WHEN OLD.ruleset IN ('play_flip_go','play_mystery_battle','play_target_satellite','play_short_deck_pko')
+      AND OLD.status IN ('completed','cancelled') AND NEW.status IN ('registering','running')
+    BEGIN SELECT RAISE(ABORT, 'Create a new tournament ID for a finished format event'); END;
+    CREATE TRIGGER IF NOT EXISTS format_event_archive BEFORE DELETE ON tournaments
+    WHEN OLD.ruleset IN ('play_flip_go','play_mystery_battle','play_target_satellite','play_short_deck_pko')
+    BEGIN SELECT RAISE(ABORT, 'Archive format events to preserve their history'); END;
+    CREATE TRIGGER IF NOT EXISTS format_event_key BEFORE UPDATE OF id,ruleset ON tournaments
+    WHEN OLD.ruleset IN ('play_flip_go','play_mystery_battle','play_target_satellite','play_short_deck_pko')
+      AND (NEW.id<>OLD.id OR NEW.ruleset<>OLD.ruleset)
+    BEGIN SELECT RAISE(ABORT, 'Format event identity is immutable'); END`);
   // Recurrence and admin reopen reuse the event ID. Reset the prior run atomically
   // with the status change; its immutable wallet receipts remain available.
   db.exec(`CREATE TRIGGER IF NOT EXISTS tournament_new_run AFTER UPDATE OF status ON tournaments
@@ -298,6 +340,11 @@ function init() {
     END`);
   if (!db.prepare('PRAGMA table_info(tourney_regs)').all().some(c => c.name === 'entry_id'))
     db.exec('ALTER TABLE tourney_regs ADD COLUMN entry_id TEXT');
+  if (!db.prepare('PRAGMA table_info(hands)').all().some(c => c.name === 'tournament_id'))
+    db.exec('ALTER TABLE hands ADD COLUMN tournament_id TEXT');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_hands_tournament ON hands(tournament_id, id)');
+  if (!db.prepare('PRAGMA table_info(tournaments)').all().some(c => c.name === 'ruleset'))
+    db.exec('ALTER TABLE tournaments ADD COLUMN ruleset TEXT');
   db.exec('INSERT OR IGNORE INTO tourney_award_entries(tournament_id,user_id,entry_id) SELECT tournament_id,user_id,entry_id FROM tourney_regs WHERE entry_id IS NOT NULL');
   try { db.exec('ALTER TABLE hands ADD COLUMN actions TEXT'); } catch { /* already exists */ }
   try { db.exec('ALTER TABLE tables ADD COLUMN owner_id INTEGER'); } catch { /* already exists */ }
@@ -305,11 +352,13 @@ function init() {
   try { db.exec('ALTER TABLE tables ADD COLUMN bomb_pot INTEGER DEFAULT 0'); } catch { /* already exists */ }
   // Owner-set seconds per decision (null = default 15 s).
   try { db.exec('ALTER TABLE tables ADD COLUMN action_seconds INTEGER'); } catch { /* already exists */ }
+  try { db.exec('ALTER TABLE tables ADD COLUMN spin_product TEXT'); } catch { /* already exists */ }
   try { db.exec('ALTER TABLE tables ADD COLUMN rake_percent INTEGER CHECK(rake_percent IN (2,3,4,5))'); } catch { /* already exists */ }
   try { db.exec('ALTER TABLE tables ADD COLUMN rake_cap INTEGER CHECK(rake_cap BETWEEN 1 AND 9000000000)'); } catch { /* already exists */ }
   try { db.exec('ALTER TABLE reports ADD COLUMN hand_id TEXT'); } catch { /* already exists */ }
   try { db.exec('ALTER TABLE hands ADD COLUMN hand_id TEXT'); } catch { /* already exists */ }
   try { db.exec('ALTER TABLE hands ADD COLUMN meta TEXT'); } catch { /* already exists */ }
+  try { db.exec('ALTER TABLE hands ADD COLUMN tournament_id TEXT'); } catch { /* already exists */ }
   try { db.exec("ALTER TABLE elo_history ADD COLUMN game TEXT NOT NULL DEFAULT 'all'"); } catch { /* already exists */ }
   try { db.exec("ALTER TABLE sessions ADD COLUMN device TEXT DEFAULT ''"); } catch { /* already exists */ }
   try { db.exec('ALTER TABLE users ADD COLUMN deleted_at TEXT'); } catch { /* already exists */ }
@@ -323,6 +372,7 @@ function init() {
   try { db.exec('ALTER TABLE tournaments ADD COLUMN bounty INTEGER DEFAULT 0'); } catch { /* already exists */ }
   try { db.exec('ALTER TABLE tournaments ADD COLUMN late_reg INTEGER DEFAULT 90'); } catch { /* already exists */ }
   try { db.exec("ALTER TABLE tournaments ADD COLUMN ticket TEXT DEFAULT ''"); } catch { /* already exists */ }
+  try { db.exec('ALTER TABLE tournaments ADD COLUMN target_tournament_id TEXT'); } catch { /* already exists */ }
   try { db.exec('ALTER TABLE tournaments ADD COLUMN owner_id INTEGER'); } catch { /* already exists */ }
   try { db.exec('ALTER TABLE tournaments ADD COLUMN private INTEGER DEFAULT 0'); } catch { /* already exists */ }
   renameBrandNames();
@@ -372,9 +422,10 @@ function init() {
   db.exec('CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id)');
   // Lobby AvgPot/VPIP/H-hr read the newest hands per table (table-stats.js).
   db.exec('CREATE INDEX IF NOT EXISTS idx_hands_table ON hands(table_id, id)');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_hands_tournament ON hands(tournament_id, id)');
   // Ocean ladder (Fish to Shark): Play Money bet in poker at cash tables.
   try { db.exec('ALTER TABLE users ADD COLUMN pm_played INTEGER NOT NULL DEFAULT 0'); } catch { /* already exists */ }
-  // Ocean Points (GGPoker's Tide Points with Play Money): 1 per cent of rake paid at Play Money cash tables.
+  // Water Points (GGPoker's Tide Points with Play Money): 1 per cent of rake paid at Play Money cash tables.
   try { db.exec('ALTER TABLE users ADD COLUMN ocean_points INTEGER NOT NULL DEFAULT 0'); } catch { /* already exists */ }
   // Trophies: bought with Play Money above the 10,000 reload ceiling; their points rank the Play Money leaderboard.
   try { db.exec('ALTER TABLE users ADD COLUMN trophy_points INTEGER NOT NULL DEFAULT 0'); } catch { /* already exists */ }
@@ -404,9 +455,11 @@ function init() {
   ensureSpinTables();
   disableBattleRoyaleTables(db);
   ensureSeries();
+  installPlayBounty(db);
+  seedGgTournaments(db);
 }
 
-// DanGG display names replace the GGPoker product names stored by older seeds. Pairs run in
+// OpenPlayers display names replace the GGPoker product names stored by older seeds. Pairs run in
 // order (the exact uppercase/series forms before the bare words); no new name contains an
 // old one, so a second boot changes nothing. Ids, game keys and modes are not touched.
 export const BRAND_RENAMES = Object.freeze([
@@ -416,9 +469,12 @@ export const BRAND_RENAMES = Object.freeze([
   ['Flip & Go', 'Quick Flip'],
   ['Fish Buffet', 'Prize Wheel'],
   ['GG Care', 'Player Care'],
-  ['Ocean Rewards', 'DanGG Rewards'],
-  ['#ThanksGG', '#ThanksDanGG'],
-  ['GGCheers', 'DanGG Cheers'],
+  ['DanGG Rewards', 'OpenPlayers Rewards'],
+  ['#ThanksDanGG', '#ThanksOpenPlayers'],
+  ['DanGG Cheers', 'OpenPlayers Cheers'],
+  ['Ocean Rewards', 'OpenPlayers Rewards'],
+  ['#ThanksGG', '#ThanksOpenPlayers'],
+  ['GGCheers', 'OpenPlayers Cheers'],
   ['GGMasters', 'Masters'],
   ['Daily $100,000 Flipout', 'Daily Chip Flipout'],
   ['WSOP Express', 'Live Series'],
@@ -426,20 +482,22 @@ export const BRAND_RENAMES = Object.freeze([
   ['WSOP', 'Live Series'],
   ['GGMillion$', 'Millions'],
   ['PokerCraft', 'Hand History'],
+  // DanGG was the platform name before OpenPlayers; its stored display names follow.
+  ['DanGG', 'OpenPlayers'],
 ].map(Object.freeze));
 const BRAND_RENAME_COLUMNS = Object.freeze([
   ['tables', 'name'], ['tournaments', 'name'], ['banners', 'title'], ['banners', 'subtitle'],
 ]);
 
-/** Renames stored GGPoker display names to DanGG ones; returns the number of changed rows. */
+/** Renames stored GGPoker display names to OpenPlayers ones; returns the number of changed rows. */
 export function renameBrandNames() {
   let changed = 0;
   for (const [table, column] of BRAND_RENAME_COLUMNS) {
     const update = db.prepare(`UPDATE ${table} SET ${column} = replace(${column}, ?, ?) WHERE instr(${column}, ?) > 0`);
     for (const [from, to] of BRAND_RENAMES) changed += Number(update.run(from, to, from).changes);
   }
-  const siteName = db.prepare(`UPDATE settings SET value = ? WHERE key = 'site_name' AND value IN (?, ?)`)
-    .run(JSON.stringify('DanGG'), JSON.stringify('GGPoker'), JSON.stringify('GG Poker'));
+  const siteName = db.prepare(`UPDATE settings SET value = ? WHERE key = 'site_name' AND value IN (?, ?, ?)`)
+    .run(JSON.stringify('OpenPlayers'), JSON.stringify('GGPoker'), JSON.stringify('GG Poker'), JSON.stringify('DanGG'));
   return changed + Number(siteName.changes);
 }
 
@@ -660,14 +718,14 @@ function seed() {
     ('weekly-vip','Earn 500 VIP points','Play raked hands to earn points',500,120,50000,'USD',0,1,5)`).run();
 
   db.prepare(`INSERT INTO banners (slot,title,subtitle,image,link,sort) VALUES
-    ('home','DAILY $100,000 FLIPOUT','#ThanksDanGG · DanGG Cheers','/assets/chrome/promo.png','/promotions',1),
+    ('home','DAILY $100,000 FLIPOUT','#ThanksOpenPlayers · OpenPlayers Cheers','/assets/chrome/promo.png','/promotions',1),
     ('home','After The Fold','$40,000 Daily','/assets/chrome/tab_aof.png','/game/aof',2),
     ('tournaments','LIVE SERIES','Win your seat to the Main Event','/assets/chrome/promo.png','/tournaments',1),
     ('slots','GATES OF OLYMPUS','1000x max win','/assets/chrome/spin.png','/slots',1),
     ('casino','LIVE CASINO','Roulette · Blackjack · Baccarat','/assets/chrome/jackpot.png','/casino',1)`).run();
 
   const settings = {
-    site_name: 'DanGG',
+    site_name: 'OpenPlayers',
     jackpot: 199026635,
     rake_percent: 5,
     rake_cap: 300,
@@ -684,6 +742,8 @@ function seed() {
 }
 
 init();
+migratePlayWallet(db);
+ensureTicketTable(db);
 
 if (RESTORE_RESULT.applied) {
   db.prepare(`INSERT INTO audit_log (actor,action,detail) VALUES ('system','restore_applied',?)`)
@@ -716,29 +776,52 @@ function walletWrite(fn) {
 
 function recordWalletEntry(userId, kind, amount, memo, currency = 'USD', opts = {}) {
   const { sessionId = null, reference = null, onDuplicate = 'throw', tournamentId = null } = opts;
-  const col = currency === 'PLAY' ? 'play_chips' : currency === 'TICKET' ? 'tickets' : currency === 'GEM' ? 'gems' : 'balance';
+  const scale = currency === 'PLAY' ? 100 : 1;
+  const col = currency === 'TICKET' ? 'tickets' : currency === 'GEM' ? 'gems' : 'balance';
+  const delta = amount * scale;
+  if (!Number.isSafeInteger(delta)) throw new Error('Invalid wallet amount');
   const row = db.prepare(`SELECT ${col} v FROM users WHERE id = ?`).get(userId);
   if (!row) throw new Error('user not found');
-  if (opts.requiredFunds != null && row.v < opts.requiredFunds) {
+  if (opts.requiredFunds != null && row.v < opts.requiredFunds * scale) {
     throw Object.assign(new Error(currency === 'GEM' ? 'Not enough gems' : 'Insufficient balance'), { status: 400 });
   }
   if (reference) {
-    const predicted = row.v + amount;
+    const predicted = row.v + delta;
+    if (!Number.isSafeInteger(predicted) || (currency === 'PLAY' && predicted < 0)) throw Object.assign(new Error('Insufficient Play Money'), {status:400});
     const sql = onDuplicate === 'skip'
       ? `INSERT INTO transactions (user_id,kind,currency,amount,balance_after,memo,session_id,reference,tournament_id,created_at) VALUES (?,?,?,?,?,?,?,?,?,strftime('%Y-%m-%d %H:%M:%f','now')) ON CONFLICT(user_id,reference) DO NOTHING`
        : `INSERT INTO transactions (user_id,kind,currency,amount,balance_after,memo,session_id,reference,tournament_id,created_at) VALUES (?,?,?,?,?,?,?,?,?,strftime('%Y-%m-%d %H:%M:%f','now'))`;
-    const info = db.prepare(sql).run(userId, kind, currency, amount, predicted, memo || '', sessionId, reference, tournamentId);
+    const info = db.prepare(sql).run(userId, kind, currency, amount, predicted / scale, memo || '', sessionId, reference, tournamentId);
     if (info.changes === 0) {
-      return { applied: false, balance: row.v };
+      return { applied: false, balance: row.v / scale };
     }
     db.prepare(`UPDATE users SET ${col} = ? WHERE id = ?`).run(predicted, userId);
-    return { applied: true, balance: predicted };
+    return { applied: true, balance: predicted / scale };
   }
-  db.prepare(`UPDATE users SET ${col} = ${col} + ? WHERE id = ?`).run(amount, userId);
+  if (!Number.isSafeInteger(row.v + delta) || (currency === 'PLAY' && row.v + delta < 0)) throw Object.assign(new Error('Insufficient Play Money'), {status:400});
+  db.prepare(`UPDATE users SET ${col} = ${col} + ? WHERE id = ?`).run(delta, userId);
   const after = db.prepare(`SELECT ${col} v FROM users WHERE id = ?`).get(userId).v;
   db.prepare("INSERT INTO transactions (user_id,kind,currency,amount,balance_after,memo,session_id,tournament_id,created_at) VALUES (?,?,?,?,?,?,?,?,strftime('%Y-%m-%d %H:%M:%f','now'))")
-    .run(userId, kind, currency, amount, after, memo || '', sessionId, tournamentId);
-  return { applied: true, balance: after };
+    .run(userId, kind, currency, amount, after / scale, memo || '', sessionId, tournamentId);
+  return { applied: true, balance: after / scale };
+}
+
+export function buyInsuredSpinSeat(userId, stake, sessionId, name, cfg = null) {
+  const product = cfg == null ? null : publicSpinProduct(cfg);
+  if (product ? product.entryRaw !== stake : ![5000,10000].includes(stake)) throw Error('Invalid insured Spin stake');
+  return walletWrite(() => {
+    recordWalletEntry(userId,'buyin',-stake,name,'USD',{sessionId,reference:'in:'+sessionId+':1',requiredFunds:2*stake});
+    return recordWalletEntry(userId,'insurance_premium',-stake,name,'USD',{sessionId,reference:'insurance:'+sessionId});
+  });
+}
+
+/** Raw wallet entry recorded for one live Spin session; table-chip stacks are not receipts. */
+export function spinEntryAmount(userId, sessionId) {
+  const row = db.prepare("SELECT amount FROM transactions WHERE user_id=? AND session_id=? AND kind='buyin' AND reference=?")
+    .get(userId, sessionId, `in:${sessionId}:1`);
+  const amount = row ? -Number(row.amount) : 0;
+  if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error('Missing Spin entry receipt');
+  return amount;
 }
 
 export function addTransactionEx(...args) {
@@ -750,14 +833,46 @@ export function settleWager(userId, kind, stake, payout, memo, opts = {}) {
   return addTransactionEx(userId, kind, payout - stake, memo, 'USD', { ...opts, requiredFunds: stake }).balance;
 }
 
-export function registerTournamentEntry(userId, t, entryId, afterEntry) {
+export { usesFormatPlayWallet };
+export function settleGoDeal(event,offer) {
+  return walletWrite(()=>{
+    const prior=db.prepare('SELECT receipt FROM go_deals WHERE event=?').get(event);
+    if(prior){if(prior.receipt!==JSON.stringify(offer))throw Error('Different deal already settled');return;}
+    db.prepare('INSERT INTO go_deals(event,receipt) VALUES(?,?)').run(event,JSON.stringify(offer));
+    for(const {id,amount} of offer.awards)
+      recordWalletEntry(id,'tourney_deal',amount,'Flip & Go final-table deal','PLAY',{tournamentId:event,reference:'go-deal:'+event+':'+id});
+  });
+}
+export function payBattleEnvelope(event,handId,busted,shares,amounts,pick){
+  return walletWrite(()=>{
+    db.exec('CREATE TABLE IF NOT EXISTS battle_envelopes(event TEXT NOT NULL,busted INTEGER NOT NULL,hand TEXT NOT NULL,draw INTEGER NOT NULL,amount INTEGER NOT NULL,PRIMARY KEY(event,busted),UNIQUE(event,draw))');
+    if(db.prepare('SELECT 1 FROM battle_envelopes WHERE event=? AND busted=?').get(event,busted))return;
+    const used=db.prepare('SELECT draw FROM battle_envelopes WHERE event=?').all(event);
+    const left=amounts.map((_,i)=>i).filter(i=>!used.some(v=>v.draw===i));
+    if(!left.length||!shares.length)throw Error('Invalid final-table bounty claim');
+    const draw=left[pick(left.length)],amount=amounts[draw];
+    db.prepare('INSERT INTO battle_envelopes VALUES(?,?,?,?,?)').run(event,busted,handId,draw,amount);
+    shares.forEach((p,i)=>recordWalletEntry(p.winnerId,'mystery_bounty',Math.floor(amount/shares.length)+Number(i<amount%shares.length),'Final-table knockout','PLAY',{tournamentId:event,reference:'mbr:'+event+':'+busted}));
+  });
+}
+// Sponsored scheduler bots: pass true as the 4th argument (private) or the 5th (public call shape).
+export function registerTournamentEntry(userId, t, entryId, afterEntryOrSponsor=false, sponsorBotArg=false) {
+  const sponsorBot=afterEntryOrSponsor===true||sponsorBotArg===true;
+  const afterEntry=typeof afterEntryOrSponsor==='function'?afterEntryOrSponsor:undefined;
   const total = t.buyin + t.fee;
   if (!Number.isSafeInteger(total) || total < 0) throw new Error('Invalid tournament entry price');
   walletWrite(() => {
+    if(sponsorBot){
+      if(!usesFormatPlayWallet(t)||!db.prepare('SELECT 1 FROM play_rotation_bots WHERE user_id=?').get(userId))throw Error('Not a scheduled Play Money bot');
+      const missing=Math.ceil(total-db.prepare('SELECT balance FROM users WHERE id=?').get(userId).balance/100);
+      if(missing>0)recordWalletEntry(userId,'bot_entry_grant',missing,t.name,'PLAY',{tournamentId:t.id,reference:'bot-grant:'+t.id});
+    }
     db.prepare('INSERT INTO tourney_regs(tournament_id,user_id,entry_id) VALUES(?,?,?)').run(t.id,userId,entryId);
     // Awards may arrive after seat cleanup has removed the registration.
     db.prepare('INSERT INTO tourney_award_entries(tournament_id,user_id,entry_id) VALUES(?,?,?) ON CONFLICT(tournament_id,user_id) DO UPDATE SET entry_count=CASE WHEN entry_id IS NULL THEN 1 ELSE entry_count+1 END, entry_id=excluded.entry_id').run(t.id,userId,entryId);
-    recordWalletEntry(userId, 'tourney_buyin', -total, `Registration ${t.name}`, 'USD', {
+    // A matching typed ticket pays the entry; otherwise the wallet does.
+    const ticket = !sponsorBot && !carriesBounty(t) && redeemTicketForEntry(db, { userId, tournament: t, entryId });
+    if (!ticket) recordWalletEntry(userId, 'tourney_buyin', -total, `Registration ${t.name}`, usesFormatPlayWallet(t)?'PLAY':'USD', {
       sessionId: entryId, tournamentId: t.id, reference: 'entry:' + entryId, requiredFunds: total,
     });
     db.prepare('UPDATE tournaments SET entrants=entrants+1 WHERE id=?').run(t.id);
@@ -771,7 +886,7 @@ export function buyTournamentReload(userId, t, kind, key, offer, apply) {
     throw new Error('Invalid tournament reload');
   return walletWrite(() => {
     const reference = JSON.stringify(['tournament', t.id, kind, key]);
-    const applied = recordWalletEntry(userId, 'tourney_' + kind, -offer.price, t.name, 'USD',
+    const applied = recordWalletEntry(userId, 'tourney_' + kind, -offer.price, t.name, usesFormatPlayWallet(t)?'PLAY':'USD',
       { tournamentId:t.id, reference, requiredFunds:offer.price, onDuplicate:'skip' }).applied;
     if (applied) {
       db.prepare('UPDATE tournaments SET reload_pool=reload_pool+? WHERE id=?').run(offer.price,t.id);
@@ -781,33 +896,57 @@ export function buyTournamentReload(userId, t, kind, key, offer, apply) {
   });
 }
 
+export const carriesBounty = t => Number(t.bounty) > 0 || !!t.bounty_variant || ['BOUNTY', 'MYSTERY'].includes(String(t.mode || '').toUpperCase());
+
+function dropRegistration(userId, t, entryId) {
+  db.prepare('UPDATE tourney_award_entries SET entry_id=NULL WHERE tournament_id=? AND user_id=? AND entry_id=?').run(t.id,userId,entryId);
+  db.prepare('DELETE FROM tourney_regs WHERE tournament_id=? AND user_id=?').run(t.id,userId);
+  db.prepare('UPDATE tournaments SET entrants=MAX(0,entrants-1) WHERE id=?').run(t.id);
+}
+
 export function refundTournamentEntry(userId, t, opts = {}) {
   walletWrite(() => {
-    const receipt = db.prepare(`SELECT x.amount,r.entry_id FROM tourney_regs r JOIN transactions x
+    const reg = db.prepare('SELECT entry_id FROM tourney_regs WHERE tournament_id=? AND user_id=?').get(t.id,userId);
+    // A ticket entry is withdrawn by giving the ticket back, never money.
+    if (reg?.entry_id && restoreTicketForEntry(db, { userId, entryId: reg.entry_id })) return dropRegistration(userId, t, reg.entry_id);
+    const receipt = db.prepare(`SELECT x.amount,x.currency,r.entry_id FROM tourney_regs r JOIN transactions x
       ON x.user_id=r.user_id AND x.tournament_id=r.tournament_id AND x.reference='entry:' || r.entry_id
-      WHERE r.tournament_id=? AND r.user_id=? AND x.kind='tourney_buyin' AND x.currency='USD' AND x.amount<=0`).get(t.id,userId);
+      WHERE r.tournament_id=? AND r.user_id=? AND x.kind='tourney_buyin' AND x.currency=? AND x.amount<=0`).get(t.id,userId,usesFormatPlayWallet(t)?'PLAY':'USD');
     if (!receipt) throw Object.assign(new Error('Entry receipt unavailable; contact support for reconciliation.'), { status: 409 });
     // The bounty part leaves the bounty reserve in the same transaction, or not at all.
     opts.bounty?.(userId);
-    recordWalletEntry(userId, 'tourney_refund', -receipt.amount, `Unregistration ${t.name}`, 'USD', {
+    recordWalletEntry(userId, 'tourney_refund', -receipt.amount, `Unregistration ${t.name}`, receipt.currency, {
       sessionId: receipt.entry_id, tournamentId: t.id, reference: 'withdraw:' + receipt.entry_id,
     });
-    db.prepare('UPDATE tourney_award_entries SET entry_id=NULL WHERE tournament_id=? AND user_id=? AND entry_id=?').run(t.id,userId,receipt.entry_id);
-    db.prepare('DELETE FROM tourney_regs WHERE tournament_id=? AND user_id=?').run(t.id,userId);
-    db.prepare('UPDATE tournaments SET entrants=MAX(0,entrants-1) WHERE id=?').run(t.id);
+    dropRegistration(userId, t, receipt.entry_id);
   });
 }
 
-// Include free entries: they still mark a run boundary for paid reloads.
-function currentBullets(userId, tournamentId, count) {
-  return db.prepare(`SELECT id, amount, session_id entry_id FROM transactions WHERE user_id=? AND tournament_id=?
-    AND kind='tourney_buyin' AND currency='USD' AND amount<=0 AND reference LIKE 'entry:%' ORDER BY id DESC LIMIT ?`)
-    .all(userId, tournamentId, Math.max(1, count));
+// Include free and ticket entries: they still mark a run boundary for paid reloads.
+function currentBullets(userId, tournamentId, count, currency = 'USD') {
+  return db.prepare(`SELECT id, CASE WHEN currency='TICKET' THEN 0 ELSE amount END amount, session_id entry_id
+    FROM transactions WHERE user_id=? AND tournament_id=?
+    AND ((kind='tourney_buyin' AND currency=? AND amount<=0 AND reference LIKE 'entry:%')
+      OR (kind='ticket_redeem' AND currency='TICKET' AND reference LIKE 'ticket:redeem:%'))
+    ORDER BY id DESC LIMIT ?`)
+    .all(userId, tournamentId, currency, Math.max(1, count));
+}
+
+// Gives back, once, the ticket behind every ticket-funded bullet of the run (re-entries
+// included) for each player who has not cashed. A cashed player keeps the prize instead.
+function restoreRunTickets(due) {
+  let restored = 0;
+  for (const { userId, bullets, settled } of due) {
+    if (settled) continue;
+    for (const b of bullets) if (restoreTicketForEntry(db, { userId, entryId: b.entry_id })) restored += 1;
+  }
+  return restored;
 }
 
 export function reloadsUsed(tid, uid, kind) {
   const slot = db.prepare('SELECT entry_count FROM tourney_award_entries WHERE tournament_id=? AND user_id=? AND entry_id IS NOT NULL').get(tid, uid);
-  const first = slot && currentBullets(uid, tid, slot.entry_count).at(-1);
+  const t=db.prepare('SELECT * FROM tournaments WHERE id=?').get(tid);
+  const first = slot && currentBullets(uid, tid, slot.entry_count,t&&usesFormatPlayWallet(t)?'PLAY':'USD').at(-1);
   return first ? db.prepare('SELECT COUNT(*) n FROM transactions WHERE tournament_id=? AND user_id=? AND kind=? AND id>=?')
     .get(tid, uid, 'tourney_' + kind, first.id).n : 0;
 }
@@ -825,20 +964,26 @@ export function reloadsUsed(tid, uid, kind) {
 // opts.bounty(users) -> Map(user -> {stake, share}) nets a bounty event's refund: the bounty
 // stake inside the buy-in is replaced by what the bounty ledger still owes that entrant.
 export function refundTournamentEntries(t, memo = `Cancelled ${t.name}`, opts = {}) {
+  const currency=usesFormatPlayWallet(t)?'PLAY':'USD';
+  const flip=t.ruleset==='play_flip_go'&&!t.chip_economy;
   return walletWrite(() => {
     const players = db.prepare(`SELECT user_id, MAX(entry_count) entry_count FROM (
         SELECT user_id, 1 entry_count FROM tourney_regs WHERE tournament_id=? AND entry_id IS NOT NULL
         UNION ALL SELECT user_id, entry_count FROM tourney_award_entries WHERE tournament_id=? AND entry_id IS NOT NULL)
       GROUP BY user_id`).all(t.id, t.id);
     const cashed = db.prepare(`SELECT 1 FROM transactions WHERE user_id=? AND tournament_id=? AND id>=?
-      AND kind IN ('tourney_payout','tourney_win') AND amount>0`);
+      AND kind IN ('tourney_payout','tourney_win','tourney_deal') AND amount>0`);
     const reloadsOf = db.prepare(`SELECT amount, reference FROM transactions WHERE user_id=? AND tournament_id=? AND id>=?
-      AND kind IN ('tourney_rebuy','tourney_addon') AND currency='USD' AND amount<0`);
-    const refund = (userId, amount, reference, sessionId = null) => recordWalletEntry(userId, 'tourney_refund', -amount, memo, 'USD',
+      AND kind IN ('tourney_rebuy','tourney_addon') AND currency=? AND amount<0`);
+    const refund = (userId, amount, reference, sessionId = null) => recordWalletEntry(userId, 'tourney_refund', -amount, memo, currency,
       { sessionId, tournamentId: t.id, reference, onDuplicate: 'skip' }).applied ? 1 : 0;
     const due = [];
     for (const { user_id: userId, entry_count: count } of players) {
-      const bullets = currentBullets(userId, t.id, count);
+      const bullets = flip ? db.prepare(`SELECT x.id,x.amount,x.session_id entry_id FROM flip_play_entries f
+        JOIN transactions x ON x.user_id=f.user_id AND x.tournament_id=f.tournament_id AND x.reference='entry:'||f.id
+        WHERE f.user_id=? AND f.tournament_id=? AND f.status IN ('paid','consumed')
+          AND x.kind='tourney_buyin' AND x.currency='PLAY' AND x.amount=-f.amount ORDER BY x.id DESC`).all(userId,t.id)
+        : currentBullets(userId, t.id, count,currency);
       if (!bullets.length) continue;
       const runStart = bullets[bullets.length - 1].id;
       // A positive ICM share settles all regular entry/reload refunds for this run.
@@ -857,10 +1002,15 @@ export function refundTournamentEntries(t, memo = `Cancelled ${t.name}`, opts = 
       for (const b of bullets) if (b.amount < 0) {
         const net = Math.min(stake, -b.amount);
         refunded += refund(userId, b.amount + net - share, 'withdraw:' + b.entry_id, b.entry_id);
+        if(flip)db.prepare("UPDATE flip_play_entries SET status='refunded' WHERE id=?").run(b.entry_id);
         stake -= net; share = 0;
       }
-      for (const r of reloadsOf.all(userId, t.id, runStart)) refunded += refund(userId, r.amount, 'refund:' + r.reference);
+      for (const r of reloadsOf.all(userId, t.id, runStart,currency)) refunded += refund(userId, r.amount, 'refund:' + r.reference);
     }
+    // A satellite seat is refunded its value, as a paid entry gets its buy-in; its seat ticket is
+    // then settled, so the restore below gives back only tickets that were not paid out.
+    refunded += refundSatelliteSeats(db, t.id, paySatelliteSeat);
+    refunded += restoreRunTickets(due);
     db.prepare('UPDATE tourney_award_entries SET entry_id=NULL WHERE tournament_id=?').run(t.id);
     db.prepare('DELETE FROM tourney_regs WHERE tournament_id=?').run(t.id);
     db.prepare('UPDATE tournaments SET entrants=0, reload_pool=0 WHERE id=?').run(t.id);
@@ -873,21 +1023,26 @@ export function refundTournamentEntries(t, memo = `Cancelled ${t.name}`, opts = 
  * write. `close` runs first in the same transaction and returns true only when it moved
  * the event out of registration, so a racing or repeated call refunds nothing. Each refund
  * is a 'tourney_refund' wallet entry keyed 'withdraw:<entry>'; a registration without a
- * buy-in receipt (nothing was charged) is simply removed. Returns the entries refunded.
+ * buy-in receipt is removed. A satellite seat is refunded its value (and its seat ticket settled)
+ * first; any other ticket entry then gets its ticket back. Returns the entries refunded.
  */
 export function refundUnderfilledTournament(t, close) {
+  const currency=usesFormatPlayWallet(t)?'PLAY':'USD';
   return walletWrite(() => {
     if (!close()) return 0;
     const regs = db.prepare(`SELECT r.user_id,r.entry_id,x.amount FROM tourney_regs r LEFT JOIN transactions x
       ON x.user_id=r.user_id AND x.tournament_id=r.tournament_id AND x.reference='entry:' || r.entry_id
-      AND x.kind='tourney_buyin' AND x.currency='USD' AND x.amount<=0
-      WHERE r.tournament_id=?`).all(t.id);
-    let refunded = 0;
+      AND x.kind='tourney_buyin' AND x.currency=? AND x.amount<=0
+      WHERE r.tournament_id=?`).all(currency,t.id);
+    let refunded = refundSatelliteSeats(db, t.id, paySatelliteSeat);
     for (const reg of regs) {
       if (reg.amount != null) {
-        recordWalletEntry(reg.user_id, 'tourney_refund', -reg.amount, `Cancelled ${t.name}: minimum field not reached`, 'USD', {
+        recordWalletEntry(reg.user_id, 'tourney_refund', -reg.amount, `Cancelled ${t.name}: minimum field not reached`, currency, {
           sessionId: reg.entry_id, tournamentId: t.id, reference: 'withdraw:' + reg.entry_id, onDuplicate: 'skip',
         });
+        db.prepare('UPDATE tourney_award_entries SET entry_id=NULL WHERE tournament_id=? AND user_id=? AND entry_id=?').run(t.id, reg.user_id, reg.entry_id);
+        refunded += 1;
+      } else if (restoreTicketForEntry(db, { userId: reg.user_id, entryId: reg.entry_id })) {
         db.prepare('UPDATE tourney_award_entries SET entry_id=NULL WHERE tournament_id=? AND user_id=? AND entry_id=?').run(t.id, reg.user_id, reg.entry_id);
         refunded += 1;
       }
@@ -913,6 +1068,28 @@ function tournamentAwardSession(userId, tournamentId) {
   return entries[0]?.session_id;
 }
 
+/**
+ * A satellite winner had already paid for the target themselves: give that entry back so the
+ * ticket can take the seat. Bounty events are left alone, because the bounty part of the entry
+ * sits in the bounty reserve and is released by the tournament, not here. False: nothing was
+ * refunded and the earlier entry stands.
+ */
+function refundEntryReplacedByTicket(userId, target) {
+  if (carriesBounty(target)) return false;
+  try {
+    refundTournamentEntry(userId, target);
+  } catch (error) {
+    if (error?.status === 409) return false; // no entry receipt to refund (a free or legacy entry)
+    throw error;
+  }
+  // The paid entry is gone, and with it what it had earned: early-bird status would otherwise
+  // let bubble protection pay back a buy-in that has just been refunded.
+  if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='tournament_reentries'").get()) {
+    db.prepare('DELETE FROM tournament_reentries WHERE tournament_id=? AND user_id=?').run(target.id, userId);
+  }
+  return true;
+}
+
 export function awardSatelliteTicket(userId, tournamentId, memo) {
   return walletWrite(() => {
     const sessionId = tournamentAwardSession(userId, tournamentId);
@@ -922,10 +1099,46 @@ export function awardSatelliteTicket(userId, tournamentId, memo) {
       if (prior && (prior.kind !== 'tourney_win' || prior.amount !== 0)) throw new Error('Conflicting tournament award; reconcile prize.');
       recordWalletEntry(userId, 'tourney_win', 0, memo, 'USD', { sessionId, tournamentId, reference, onDuplicate: 'skip' });
     }
-    return recordWalletEntry(userId, 'satellite_win', 1, memo, 'TICKET', {
-      sessionId, tournamentId, reference: tournamentId ? 'satellite:ticket:' + tournamentId : null, onDuplicate: 'skip',
+    // A GG house satellite repeats daily under one ID. Its ticket, redemption and target entry
+    // are keyed to the run, or a player who wins it again on another day would be skipped as a
+    // duplicate. Other satellites keep their original references.
+    const source = tournamentId ? db.prepare('SELECT * FROM tournaments WHERE id=?').get(tournamentId) : null;
+    const runKey = source?.payout_curve === 'gg' && source.start_at ? ':' + source.start_at : '';
+    const award = recordWalletEntry(userId, 'satellite_win', 1, memo, 'TICKET', {
+      sessionId, tournamentId, reference: tournamentId ? 'satellite:ticket:' + tournamentId + runKey : null, onDuplicate: 'skip',
     });
+    const target = registerSatelliteTarget(db, {
+      userId, sourceTournamentId: tournamentId, runKey, transactionOwned: true,
+      refundPriorEntry: (targetEvent) => refundEntryReplacedByTicket(userId, targetEvent),
+    });
+    return { ...award, target };
   });
+}
+
+/**
+ * Credit a satellite seat's value in the wallet its events use, once per reference. A refund
+ * of a cancelled target is a 'tourney_refund'; a seat that could not be placed is paid out as
+ * 'satellite_seat_value'. Returns whether it was written now.
+ */
+function paySatelliteSeat(userId, amount, reference, memo, tournamentId) {
+  const event = db.prepare('SELECT * FROM tournaments WHERE id=?').get(tournamentId);
+  const currency = !event || usesFormatPlayWallet(event) ? 'PLAY' : 'USD';
+  const kind = reference.startsWith('withdraw:') ? 'tourney_refund' : 'satellite_seat_value';
+  return recordWalletEntry(userId, kind, amount, memo, currency, { tournamentId, reference, onDuplicate: 'skip' }).applied;
+}
+
+/**
+ * Seat satellite winners whose target was full or unavailable when they won, then pay out at
+ * their value the seats that can no longer be placed (target gone, started, or already held).
+ */
+export function retrySatelliteSeats() {
+  return walletWrite(() => [
+    ...retryStuckSatelliteSeats(db, {
+      transactionOwned: true,
+      refundPriorEntryFor: (userId) => (targetEvent) => refundEntryReplacedByTicket(userId, targetEvent),
+    }),
+    ...cashOutStrandedSatelliteSeats(db, paySatelliteSeat).map((seat) => ({ ...seat, status: 'paid_out' })),
+  ]);
 }
 
 export function forfeitTournamentEntry(userId, tournamentId, memo) {
@@ -948,7 +1161,14 @@ export function recordTournamentPrize(userId, tournamentId, kind, amount, memo, 
   return walletWrite(() => {
     const sessionId = tournamentAwardSession(userId, tournamentId);
     if (!sessionId && amount === 0) return;
-    const reference = awardReference ?? (sessionId ? 'prize:' + sessionId : null);
+    let reference = awardReference ?? (sessionId ? 'prize:' + sessionId : null);
+    // A Final Phase qualifier has no entry in the final, so there is no session to key the prize
+    // on, and without a reference nothing stopped the same finish being credited again after a
+    // restart. A player finishes once per run: the event, its run and the player are the key.
+    if (!reference && tournamentId && (kind === 'tourney_payout' || kind === 'tourney_win')) {
+      const run = db.prepare('SELECT start_at FROM tournaments WHERE id=?').get(tournamentId)?.start_at || '';
+      reference = `prize:run:${tournamentId}:${run}:${userId}`;
+    }
     if (reference) {
       const prior = db.prepare('SELECT kind,amount FROM transactions WHERE user_id=? AND reference=?').get(userId,reference);
       if (prior) {
@@ -956,7 +1176,12 @@ export function recordTournamentPrize(userId, tournamentId, kind, amount, memo, 
         return false;
       }
     }
-    recordWalletEntry(userId, kind, amount, memo, 'USD', { tournamentId, sessionId, reference });
+    const receipt=sessionId && db.prepare("SELECT currency FROM transactions WHERE user_id=? AND reference=? AND kind='tourney_buyin'").get(userId,'entry:'+sessionId);
+    // No buy-in receipt (a Final Phase qualifier): pay in the unit the event itself uses.
+    const prizeEvent = !receipt && tournamentId ? db.prepare('SELECT * FROM tournaments WHERE id=?').get(tournamentId) : null;
+    if (prizeEvent?.ruleset === 'play_holdem_pko') throw Error('Missing PKO entry receipt; reconcile before paying.');
+    const fallbackCurrency = prizeEvent && usesFormatPlayWallet(prizeEvent) ? 'PLAY' : 'USD';
+    recordWalletEntry(userId, kind, amount, memo, receipt?.currency||fallbackCurrency, { tournamentId, sessionId, reference });
     return true;
   });
 }
@@ -1010,13 +1235,22 @@ export function addTransaction(userId, kind, amount, memo, currency = 'USD', opt
 }
 
 export function openSessions() {
-  return db.prepare(`SELECT t.user_id, t.session_id,
-      -SUM(CASE WHEN t.kind IN ('buyin','rebuy','chips_refund','remove_chips') THEN t.amount ELSE 0 END) AS chips_in
+  return db.prepare(`SELECT user_id, session_id,
+      CASE WHEN insurance_cost > 0 AND insurance_credit >= 2 * insurance_cost THEN 0
+        ELSE table_chips + CASE WHEN insurance_settled = 0 THEN MAX(0, insurance_cost - insurance_credit) ELSE 0 END
+      END AS chips_in
+    FROM (SELECT t.user_id, t.session_id,
+      -SUM(CASE WHEN t.kind IN ('buyin','rebuy','chips_refund','remove_chips') THEN t.amount ELSE 0 END) AS table_chips,
+      -SUM(CASE WHEN t.kind = 'insurance_premium' THEN t.amount ELSE 0 END) AS insurance_cost,
+      SUM(CASE WHEN t.kind = 'insurance_refund' THEN t.amount ELSE 0 END) AS insurance_credit,
+      SUM(CASE WHEN t.kind = 'insurance_settled' THEN 1 ELSE 0 END) AS insurance_settled,
+      SUM(CASE WHEN t.reference LIKE 'out:%' OR t.reference LIKE 'refund:%' THEN 1 ELSE 0 END) AS closed
     FROM transactions t
     WHERE t.session_id IS NOT NULL
-    GROUP BY t.user_id, t.session_id
-    HAVING SUM(CASE WHEN t.reference LIKE 'out:%' OR t.reference LIKE 'refund:%' THEN 1 ELSE 0 END) = 0
-       AND -SUM(CASE WHEN t.kind IN ('buyin','rebuy','chips_refund','remove_chips') THEN t.amount ELSE 0 END) > 0`).all();
+    GROUP BY t.user_id, t.session_id)
+    WHERE closed = 0 AND CASE WHEN insurance_cost > 0 AND insurance_credit >= 2 * insurance_cost THEN 0
+      ELSE table_chips + CASE WHEN insurance_settled = 0 THEN MAX(0, insurance_cost - insurance_credit) ELSE 0 END
+    END > 0`).all();
 }
 
 export function refundOpenSessions(options = {}) {
@@ -1127,7 +1361,7 @@ export function publicUser(u) {
   return {
     id: u.id, login: u.login, nick: u.nick, email: u.email, avatar: u.avatar,
     is_guest: /^guest_[0-9a-f]{8}-[0-9a-f]{3}$/.test(u.login),
-    balance: u.balance, play_chips: u.play_chips, tickets: u.tickets, gems: u.gems,
+    balance: u.balance, play_chips: u.balance / 100, tickets: u.tickets, gems: u.gems,
     xp: u.xp, pm_played: u.pm_played ?? 0, ocean_points: u.ocean_points ?? 0, trophy_points: u.trophy_points ?? 0, vip_level: u.vip_level, vip_points: u.vip_points, elo: u.elo ?? 1000, is_admin: !!u.is_admin,
     banned: !!u.banned, chat_muted: !!u.chat_muted, country: u.country, created_at: u.created_at,
   };

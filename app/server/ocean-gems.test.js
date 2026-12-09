@@ -23,7 +23,7 @@ test('the app and the server use the same ladder', () => {
   assert.deepEqual(OCEAN_TIERS.map((t) => [t.name, t.min, t.gems, t.cashback]), OCEAN_LADDER.map((t) => [t.name, t.min, t.gems, t.cashback]));
 });
 
-test('GEMs per hand are the hand\'s Ocean Points times the player\'s rank multiplier', () => {
+test('GEMs per hand are the hand\'s Water Points times the player\'s rank multiplier', () => {
   assert.equal(oceanTierFor(0).name, 'Fish');
   assert.equal(oceanTierFor(62_500).name, 'Crab');
   assert.equal(oceanGems(30, 0), 45, 'Fish x1.5');
@@ -46,7 +46,7 @@ test('the GEM Store sells only Play Money vouchers at GGPoker GEM prices, credit
   }
 });
 
-test('the server credits GEMs per hand and the store uses the vouchers and Ocean Points', () => {
+test('the server credits GEMs per hand and the store uses the vouchers and Water Points', () => {
   const src = fs.readFileSync(path.join(root, 'server/index.js'), 'utf8');
   const fn = src.slice(src.indexOf('function rewardHandPlayed'), src.indexOf('function rewardHandPlayed') + 1400);
   assert.match(fn, /oceanGems\(ocean,/);

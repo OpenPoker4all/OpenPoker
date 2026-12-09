@@ -1,4 +1,4 @@
-// DanGG lobby music: Dan's own loop ("DanGG-Lobby-Loop", 42.4 s, 44.1 kHz stereo).
+// OpenPlayers lobby music: Dan's own loop ("OpenPlayers-Lobby-Loop", 42.4 s, 44.1 kHz stereo).
 // Ogg Vorbis is the in-game file. Safari and iOS cannot play Ogg Vorbis, so they get
 // the AAC (.m4a) export of the same master.
 export const LOBBY_MUSIC = Object.freeze({

@@ -290,8 +290,10 @@ test('club owner prices bind approved member quotes to the poker ledger', () => 
   const r=funding.create(args); assert.equal(r.feeCents,500);
   funding.setPrice(1,30);
   assert.equal(funding.create(args).feeCents,500);
-  assert.throws(()=>funding.offer({userId:1,id:r.id,feeCents:600}),{status:409});
+  assert.throws(()=>funding.offer({userId:1,id:r.id,feeCents:600}),{status:409,code:'terms_conflict'});
   funding.credit({userId:1,id:r.id});
   assert.equal(funding.clubs(2)[0].balance,20);
-  assert.throws(()=>funding.create({...args,key:'new-request'}),{status:409});
+  assert.throws(()=>funding.create({...args,key:'new-request'}),{status:409,code:'price_changed'});
+  assert.throws(()=>funding.create({...args,key:'unpriced-quote',expectedCents:null}),{status:409,code:'price_changed'});
+  assert.equal(funding.create({...args,key:'fresh-quote',expectedCents:30}).feeCents,600);
 });

@@ -1,0 +1,24 @@
+/* Desktop header fit: the account panel (avatar + name) is absolutely placed at the top right,
+   108px wide (104px up to 1280px). Up to 1280px responsive.css shrank the header's right padding
+   to 104px/96px, so the Bad Beat Jackpot ran under the panel and its amount was cut off (about
+   30px at 1140px, 70px at 1000px), and between 981px and 1180px the box itself was too narrow
+   for its label and amount. The header now always keeps the panel's width clear, and the
+   nav and jackpot compact a little at narrower widths so everything still fits in one row.
+   Loaded after responsive.css and design-v2.css. */
+@media (min-width: 981px) {
+  .app-header { padding-right: 124px; }
+  .jackpot-banner { margin-right: 0; }
+  .topnav { min-width: 0; }
+}
+@media (min-width: 981px) and (max-width: 1180px) {
+  .topnav button { padding: 0 8px; }
+  .jackpot-banner { flex-basis: 232px; width: 232px; }
+  .jackpot-amount { font-size: 19px; }
+}
+@media (min-width: 981px) and (max-width: 1060px) {
+  .brand-logo { width: 150px; flex-basis: 150px; }
+  .topnav button { padding: 0 6px; font-size: 11.5px; letter-spacing: .2px; }
+  .jackpot-banner { flex-basis: 200px; width: 200px; padding: 0 8px; }
+  .jackpot-label b { font-size: 12px; }
+  .jackpot-amount { font-size: 16px; }
+}

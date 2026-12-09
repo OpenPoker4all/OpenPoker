@@ -6,7 +6,7 @@ import path from 'node:path';
 
 process.env.GGPOKER_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'dangro-session-'));
 const {
-  db, addTransactionEx, openSessions, refundOpenSessions,
+  db, addTransactionEx, buyInsuredSpinSeat, openSessions, refundOpenSessions,
 } = await import('./db.js');
 
 const user = db.prepare('SELECT * FROM users ORDER BY id LIMIT 1').get();
@@ -26,6 +26,58 @@ test('crash refunds the sum of buy-in and rebuy exactly once', () => {
   const refund = db.prepare("SELECT * FROM transactions WHERE user_id = ? AND reference = 'refund:t1:s1'").get(user.id);
   assert.equal(refund.amount, 10000);
   assert.equal(refund.kind, 'buyin_refund');
+});
+
+for (const stake of [5000, 10000]) {
+  test(`crash before a ${stake} Spin draw refunds entry and insurance exactly once`, () => {
+    const start = balance();
+    const sessionId = `insured-${stake}:s1`;
+    buyInsuredSpinSeat(user.id, stake, sessionId, 'insured Spin');
+    assert.equal(balance(), start - 2 * stake);
+    assert.equal(openSessions().find((s) => s.session_id === sessionId)?.chips_in, 2 * stake);
+    assert.equal(refundOpenSessions(), 1);
+    assert.equal(balance(), start);
+    assert.equal(refundOpenSessions(), 0, 'restart replay cannot return the premium twice');
+  });
+}
+
+test('a settled insurance outcome is not refunded as an undrawn premium', () => {
+  const start = balance();
+  buyInsuredSpinSeat(user.id, 5000, 'insured-loss:s1', 'insured Spin');
+  addTransactionEx(user.id, 'insurance_settled', 0, 'Spin insurance lost at draw', 'USD', {
+    sessionId: 'insured-loss:s1', reference: 'insurance-settled:insured-loss:s1', onDuplicate: 'skip',
+  });
+  assert.equal(openSessions().find((s) => s.session_id === 'insured-loss:s1')?.chips_in, 5000,
+    'crash recovery returns table chips but not a premium whose outcome was drawn');
+  assert.equal(refundOpenSessions(), 1);
+  assert.equal(balance(), start - 5000);
+  assert.equal(refundOpenSessions(), 0);
+});
+
+test('a 2x insurance credit is not duplicated by crash recovery', () => {
+  const start = balance();
+  buyInsuredSpinSeat(user.id, 5000, 'insured-2x:s1', 'insured Spin');
+  addTransactionEx(user.id, 'insurance_refund', 10000, '2x refund', 'USD', {
+    sessionId: 'insured-2x:s1', reference: 'insurance-refund:insured-2x:s1', onDuplicate: 'skip',
+  });
+  assert.equal(balance(), start);
+  assert.equal(openSessions().some((s) => s.session_id === 'insured-2x:s1'), false);
+  assert.equal(refundOpenSessions(), 0);
+  assert.equal(balance(), start);
+});
+
+test('a drawn and closed insured Spin is never reopened by recovery', () => {
+  const start = balance();
+  buyInsuredSpinSeat(user.id, 5000, 'insured-closed:s1', 'insured Spin');
+  addTransactionEx(user.id, 'insurance_settled', 0, 'Spin insurance lost at draw', 'USD', {
+    sessionId: 'insured-closed:s1', reference: 'insurance-settled:insured-closed:s1', onDuplicate: 'skip',
+  });
+  addTransactionEx(user.id, 'session_close', 0, 'Spin finished', 'USD', {
+    sessionId: 'insured-closed:s1', reference: 'out:insured-closed:s1', onDuplicate: 'skip',
+  });
+  assert.equal(openSessions().some((s) => s.session_id === 'insured-closed:s1'), false);
+  assert.equal(refundOpenSessions(), 0);
+  assert.equal(balance(), start - 10000);
 });
 
 test('a busted session with a zero cash-out is not refunded', () => {

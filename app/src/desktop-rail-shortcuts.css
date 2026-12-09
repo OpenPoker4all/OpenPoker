@@ -1,0 +1,53 @@
+/* Shortcut buttons on desktop (right rail: Prop Bet, Rewards, My Promo, My Page, Missions,
+   Leaders). The labels were 9.5px beside 30px icons in a 95px pill, so the icons shouted and the
+   words whispered. Now: 24px glossy icon gems with a ring in their colour, 10.5px bold labels, and
+   a glass pill tinted by the icon's colour (--tone from desktop-rail.css) with a lit top edge.
+   Hover brightens the tint, glows the edge and lifts the icon a touch; press sinks the pill.
+   Height stays 38px. OP Pass (.gold) is left for its own step.
+   Loaded after vivid.css, home-feed.css, design-v2.css and desktop-rail.css. */
+@media (min-width: 761px) {
+  .lobby-rail .rail-btn:not(.gold) {
+    gap: 5px; padding: 0 6px 0 5px; border-radius: 999px;
+    color: #f1ece2; font-size: 10.5px; font-weight: 700; letter-spacing: 0;
+    border-color: rgba(var(--tone), .32);
+    background:
+      radial-gradient(80% 140% at 0% 50%, rgba(var(--tone), .2), transparent 70%),
+      linear-gradient(180deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, .015) 55%),
+      #0f0e11;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 3px 8px rgba(0, 0, 0, .45);
+    transition: border-color .18s, box-shadow .18s, background .18s, transform .18s;
+  }
+  .lobby-rail .rail-btn:not(.gold) .ico {
+    width: 24px; height: 24px; font-size: 12px;
+    box-shadow: 0 0 0 1.5px rgba(var(--tone), .55), inset 0 1px 0 rgba(255, 255, 255, .45), 0 0 10px -2px rgba(var(--tone), .8);
+    transition: transform .18s;
+  }
+  .lobby-rail .rail-btn:not(.gold) .ico svg { width: 13px; height: 13px; }
+  .lobby-rail .rail-btn:not(.gold):hover {
+    padding-left: 5px; color: #fff; border-color: rgba(var(--tone), .7); transform: none;
+    background:
+      radial-gradient(80% 140% at 0% 50%, rgba(var(--tone), .32), transparent 75%),
+      linear-gradient(180deg, rgba(255, 255, 255, .13), rgba(255, 255, 255, .03) 55%),
+      #121115;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 0 14px -4px rgba(var(--tone), .9), 0 3px 8px rgba(0, 0, 0, .45);
+  }
+  .lobby-rail .rail-btn:not(.gold):hover .ico { transform: scale(1.08); }
+  .lobby-rail .rail-btn:not(.gold):active { transform: translateY(1px); }
+}
+@media (min-width: 761px) and (prefers-reduced-motion: reduce) {
+  .lobby-rail .rail-btn:not(.gold), .lobby-rail .rail-btn:not(.gold) .ico { transition: none; }
+  .lobby-rail .rail-btn:not(.gold):hover .ico, .lobby-rail .rail-btn:not(.gold):active { transform: none; }
+}
+/* Translated labels ("Recompense", "Promoțiile mele", "Pagina mea") ran past the pill's right
+   edge: the label now takes the space beside the icon (pill padding, gap and icon trimmed by 2px
+   each, text 10px), wraps to at most two lines and hyphenates a word too long for one line. */
+@media (min-width: 761px) {
+  .lobby-rail .rail-btn .lbl {
+    flex: 1 1 auto; min-width: 0; text-align: left;
+    white-space: normal; line-height: 1.1; overflow-wrap: anywhere; hyphens: auto;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  }
+  .lobby-rail .rail-btn:not(.gold) { overflow: hidden; gap: 4px; padding: 0 4px; font-size: 10px; }
+  .lobby-rail .rail-btn:not(.gold):hover { padding-left: 4px; }
+  .lobby-rail .rail-btn:not(.gold) .ico { width: 22px; height: 22px; }
+}

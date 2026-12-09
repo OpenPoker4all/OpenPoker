@@ -1,6 +1,6 @@
 // Fast Fold pool rules (P0 slice R4): the Cash Drop.
 //
-// DanGG rule, not native evidence: neither the native client capture nor the Codex replica
+// OpenPlayers rule, not native evidence: neither the native client capture nor the Codex replica
 // shows Cash Drop mechanics (see docs/designs/p0-design-plan.md § 4). Until slice R0
 // provides evidence, the rule is an admin setting:
 //   rush_cashdrop_rate       chance per saved Rush hand that a drop fires (0..1)
@@ -10,7 +10,7 @@
 import { randomInt } from 'node:crypto';
 import { isRushGame } from './validate.js';
 
-export const CASHDROP_RULE_LABEL = 'DanGG rule';
+export const CASHDROP_RULE_LABEL = 'OpenPlayers rule';
 export const CASHDROP_KIND = 'cashdrop';
 export const CASHDROP_MEMO = 'Fast Fold cash drop';
 
@@ -295,7 +295,10 @@ export function createRushPool(deps) {
     const carried = carriedSettings(seat.player);
     // The cash-out also refunds any pending Add Chips top-up to the wallet (server cashOutSeat).
     deps.cashOutSeat(table, userId, 'Rush transfer', { forfeit: true });
-    const res = deps.seatHuman(target, { ...user, ...carried.timeBank }, Math.min(stack, target.cfg.max_buyin), null);
+    // The cash-out credits the stack to the wallet; re-read it or the re-buy-in
+    // is checked against the stale pre-cash-out balance.
+    const seatedUser = deps.findUser(userId) || user;
+    const res = deps.seatHuman(target, { ...seatedUser, ...carried.timeBank }, Math.min(stack, target.cfg.max_buyin), null, false, false, true);
     if (!res.ok) { seat.player && (seat.player.rushQueued = false); return null; }
     applySettings(target, userId, carried);
     notifyClient(deps.getEntry(table.cfg.id), userId,
@@ -350,7 +353,8 @@ export function createRushPool(deps) {
     // The live stack, not the one at queue time: a top-up may have landed or auto-reduce trimmed it.
     const stack = Math.min(from?.stack ?? wait.stack, target.cfg.max_buyin);
     deps.cashOutSeat(fromEntry.table, wait.userId, 'Rush queue transfer', { forfeit: true });
-    const res = deps.seatHuman(target, { ...wait.user, ...carried.timeBank }, stack, null);
+    const seatedUser = deps.findUser(wait.userId) || wait.user;
+    const res = deps.seatHuman(target, { ...seatedUser, ...carried.timeBank }, stack, null, false, false, true);
     if (!res.ok) return false;
     applySettings(target, wait.userId, carried);
     notifyClient(fromEntry, wait.userId, { type: 'rush_move', tableId: target.cfg.id, stack });

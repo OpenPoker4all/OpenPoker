@@ -75,7 +75,9 @@ test('host tables, private tournaments, bonuses and direct messages', async () =
       return JSON.parse(body).tournament;
     };
     const terms = await admission('invitation', admin.token, { invite });
-    assert.deepEqual(Object.keys(await terms.json()).sort(), ['buyin', 'chip_economy', 'fee', 'id', 'name']);
+    // payout_curve and play_money let the offer show its entry in the event's own units; n_stacks and
+    // starting_stack let an invited player choose their N-Stack start.
+    assert.deepEqual(Object.keys(await terms.json()).sort(), ['buyin', 'chip_economy', 'fee', 'id', 'n_stacks', 'name', 'payout_curve', 'play_money', 'starting_stack']);
     const privateDetail = () => fetch(base + '/api/tournaments/' + tourney.id, { headers: H(admin.token) });
     assert.equal((await privateDetail()).status, 404);
     const beforeBalance = await balance();

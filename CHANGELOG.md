@@ -1,20 +1,27 @@
+## OpenPlayers rename
+
+The platform and desktop app are now called OpenPlayers (previously DanGG). Existing promo banners and a site name still set to DanGG are renamed on the next start. Both dangg.live and openplayers.live now serve the app directly at their own addresses.
+
 ## Gamingo sandbox catalog
 
-An assigned, active organizer can view the sandbox game catalog. Game launches, wallet callbacks and checkout remain disabled.
+## 2026-11-20 — Gamingo organizer integration contract
 
-## 2026-11-21 — Production security hardening, audit remediation, and repository hygiene
+- Added a coming-soon Gamingo Casino Manager product under the existing organizer
+  marketplace, with separate membership, verified plugin access and publisher
+  commission checks. Players do not purchase a management plugin.
+- Added tenant-scoped readiness endpoints and the adapted supplier integration
+  contract in `docs/GAMINGO.md`. No checkout, live sessions, wallet callbacks or
+  balance conversion are enabled; wallet implementation and certification are pending.
+- Added a signed local Gamingo sandbox client using the documented fun/G mode,
+  operator or aggregator credentials and the supplier's published HMAC test vector.
+  It refuses production keys and never connects a gameplay wallet.
 
-- **Security & authentication:** Stored session verifiers instead of raw bearer tokens, added realtime WebSocket/SSE revocation on logout/expiry/ban, restricted hosted CSP and Electron popup/navigation origins, pinned forwarded client IPs to trusted proxy peers, removed stored KYC document collection/viewer, defused CSV formula injection across admin exports, and separated admin onto a mutual-TLS loopback listener (`:5197`) with deploy preflight checks.
-- **Financial & gameplay integrity:** Enforced atomic signup/wallet/Ocean/wager locking, held organizer funding escrow until terminal provider clearance, fixed Crash/Blackjack interrupted-round recovery, corrected Blackjack/Baccarat/slots/Omaha/tournament ranking rules, enforced measured lobby presence, removed simulated responsible-play controls, and added Bankroll Challenge net-session scoring with an operator pause toggle and upgrade preflight (`tools/check-bankroll-upgrade.mjs`).
-- **Operations, desktop & AGPL compliance:** Removed operator IPs from repository docs/scripts, moved manual checkout destinations to operator config, enforced CI-green public release verification in `deploy/deploy.sh`, verified desktop signing and unknown-build update suppression, excluded `marketing/` from Docker builds, and added automated release-image AGPL notice verification.
-- **Asset & repository hygiene:** Removed legacy reverse-engineering artifacts, stray binaries, cached logs, reference screenshots, and duplicate files; replaced preset avatars with 20 original procedural portraits (`tools/generate-avatars.py`) and replaced `i18n-dict.json` with a freshly authored, lazy-loaded 30-locale dictionary (357 keys × 30 locales).
+## 2026-11-20 — Saved-password cleanup
 
-## 2026-11-20 — Identity document review and saved passwords
-
-- The admin KYC viewer displays ID photos inline and rejects malformed images. Opening another ID clears the previous photo immediately, even if the new photo fails to load.
-- OpenPoker now remembers only your account ID. **When you next load the updated app, it clears any password an older version of OpenPoker saved in that browser**, even if you’re already signed in. Passwords saved by your browser’s password manager are unaffected.
-
-See [PR #277](https://github.com/OpenPoker4all/OpenPoker/pull/277).
+- DanGG now remembers only your account ID. Each browser clears the old password
+  DanGG saved in that browser when it next loads the updated app, even if you’re
+  already signed in. Passwords saved by your browser’s password manager are unaffected.
+  See [PR #34](https://github.com/DansiDanutz/DanGG/pull/34).
 
 ## 2026-11-14 — granular settings pages
 

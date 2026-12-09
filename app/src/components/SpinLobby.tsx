@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { money, type LobbyTable } from '../lib/api';
+import { type LobbyTable } from '../lib/api';
+import { spinChips } from '../lib/spinEntry';
 import { cashChips } from '../lib/organizer-chips-api';
+import { appLocale } from '../lib/appLocale';
 
 type Info = { buyIn: number; seats: number; payouts: { multiplier: number; prizePool: number; oneIn?: number }[] };
 
@@ -41,7 +43,7 @@ export function SpinLobby({ tables, onJoin }: { tables: readonly LobbyTable[]; o
     return buyin * mult;
   };
   const players = (list: LobbyTable[]) => list.reduce((n, t) => n + (t.players || 0), 0);
-  const prize = (cents: number) => { const n = cents / 100; return n >= 1_000_000 ? `$${(n / 1_000_000).toFixed(n % 1_000_000 ? 1 : 0)}M` : n >= 1000 ? `$${Math.round(n / 1000)}K` : `$${n.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`; };
+  const prize = (cents: number) => spinChips(cents, true);
 
   return (
     <div className="spin-lobby">
@@ -73,12 +75,12 @@ export function SpinLobby({ tables, onJoin }: { tables: readonly LobbyTable[]; o
               <span className="spin-stone">
                 {paid && <span className="spin-seats">{list[0].name}</span>}
                 <span className="spin-seats">{seats}-Max</span>
-                <span className="spin-buy">Buy-in {paid ? cashChips(buyin) : money(buyin)}</span>
+                <span className="spin-buy">Buy-in {paid ? cashChips(buyin) : spinChips(buyin)}</span>
                 <span className="spin-win">{paid ? 'Winner takes' : 'Win up to'}</span>
                 <span className="spin-prize">{paid ? cashChips(buyin * 3 * (100 - rakePercent) / 100) : prize(top(buyin))}</span>
                 <span className="spin-players">♟ {players(list)}</span>
               </span>
-              <span className="spin-mult">{paid ? `${rakePercent}% rake` : `×${mult.toLocaleString()}`}</span>
+              <span className="spin-mult">{paid ? `${rakePercent}% rake` : `×${mult.toLocaleString(appLocale())}`}</span>
             </button>
           );
         })}
@@ -87,13 +89,13 @@ export function SpinLobby({ tables, onJoin }: { tables: readonly LobbyTable[]; o
 
       {picked != null && selected[0] && !selected[0].chip_economy && infos[selected[0].min_buyin] && (
         <div className="spin-ladder" aria-label="Prize wheel">
-          <div className="spin-ladder-head"><b>Prize wheel</b><span>×2 up to ×{infos[selected[0].min_buyin].payouts[0]?.multiplier.toLocaleString()}</span></div>
+          <div className="spin-ladder-head"><b>Prize wheel</b><span>×2 up to ×{infos[selected[0].min_buyin].payouts[0]?.multiplier.toLocaleString(appLocale())}</span></div>
           <div className="spin-ladder-row">
             {infos[selected[0].min_buyin].payouts.slice(0, 8).map((p) => (
               <div key={p.multiplier} className={'spin-rung' + (p.multiplier >= 10 ? ' big' : '')}>
-                <b>×{p.multiplier.toLocaleString()}</b>
+                <b>×{p.multiplier.toLocaleString(appLocale())}</b>
                 <span>{prize(p.prizePool)}</span>
-                <small>{p.oneIn ? `1 in ${p.oneIn.toLocaleString()}` : ''}</small>
+                <small>{p.oneIn ? `1 in ${p.oneIn.toLocaleString(appLocale())}` : ''}</small>
               </div>
             ))}
           </div>
@@ -104,7 +106,7 @@ export function SpinLobby({ tables, onJoin }: { tables: readonly LobbyTable[]; o
         <div className="spin-controls-info">
           <small>Number of games</small>
           <b>1</b>
-          <small>Selected {selected.length ? selected[0].chip_economy ? cashChips(selected[0].min_buyin) : money(selected[0].min_buyin) : '—'} · {players(selected)} players</small>
+          <small>Selected {selected.length ? selected[0].chip_economy ? cashChips(selected[0].min_buyin) : spinChips(selected[0].min_buyin) : '—'} · {players(selected)} players</small>
         </div>
         <button type="button" className="spin-play" disabled={!selected.length} onClick={() => selected[0] && onJoin(selected[0])}>Play Now</button>
       </div>

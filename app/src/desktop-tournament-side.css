@@ -1,0 +1,161 @@
+/* Tournament side panel on desktop, to match the gold ledger list (desktop-tournament-ledger.css).
+   GGPoker's panel is a plain fact list under the event name, with Tournament Lobby and Register at
+   the foot. Ours reads as an event ticket:
+   - Header: kicker pill, gold-foil title, quiet tags.
+   - Two hero tiles: the live countdown (starts in / late reg ends in, coloured by phase like the
+     list) and the prize pool in large gold foil with a "Guaranteed" tag.
+   - A perforated tear line with side notches, then the facts as a ledger: hairlines, muted labels,
+     bright tabular values.
+   - Register is a glossy red pill with a gold ring (the same red as the top nav's active tab);
+     Full lobby / Tournament Lobby is a gold glass pill.
+   - Filters view: glass sections, pill-shaped band buttons with a glossy gold choice, and the
+     summary as the same ledger.
+   Loaded after tournaments-ref.css, premium.css and desktop-side-panel.css. */
+@media (min-width: 761px) {
+  .tref-body > .tref-side {
+    gap: 10px; padding: 12px; border-left: 1px solid rgba(231, 194, 115, .16);
+    background:
+      radial-gradient(120% 40% at 100% 0%, rgba(242, 196, 92, .08), transparent 60%),
+      linear-gradient(180deg, #0f0e11, #09090b);
+  }
+
+  /* Filters / Details switch. */
+  .tref-side .tref-side-tabs { padding: 4px; border-radius: 999px; border-color: rgba(231, 194, 115, .26); background: rgba(0, 0, 0, .45); }
+  .tref-side .tref-side-tabs button { height: 34px; border-radius: 999px; color: #c9c4b9; font-weight: 700; }
+  .tref-side .tref-side-tabs button:hover:not(.on) { color: #fff; background: rgba(255, 255, 255, .07); }
+  .tref-side .tref-side-tabs button.on {
+    color: #2a1a03; border: 0;
+    background: linear-gradient(180deg, #f8d97c, #c9962f);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 0 14px -3px rgba(242, 196, 92, .7);
+  }
+
+  /* Glass sections (filters, summary). */
+  .tref-side > .tref-side-card {
+    padding: 12px; border-radius: 14px; border-color: rgba(231, 194, 115, .2);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .055), rgba(255, 255, 255, .01) 45%), #121114;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .07);
+  }
+  .tref-side .tref-side-title { color: #f2d58a; }
+  .tref-side .tref-side-sub { padding: 0; background: none; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #a9a39a; }
+  .tref-side .tref-side-sub button { text-transform: none; letter-spacing: 0; color: #f2d58a; text-decoration: none; }
+  .tref-side .tref-band-grid { gap: 6px; }
+  .tref-side .tref-band-grid button {
+    height: 30px; border-radius: 999px; color: #d9d3c6; font-weight: 700;
+    border: 1px solid rgba(255, 255, 255, .1); background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .015));
+  }
+  .tref-side .tref-band-grid button:hover:not(.on) { color: #fff; border-color: rgba(242, 196, 92, .5); }
+  .tref-side .tref-band-grid button.on {
+    color: #2a1a03; border-color: rgba(255, 241, 194, .6);
+    background: linear-gradient(180deg, #ffe79a, #e0b04a 50%, #a97a18);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 0 12px -4px rgba(242, 196, 92, .8);
+  }
+
+  /* Facts as a ledger (summary and details). */
+  .tref-side .tref-kv {
+    margin: 0; padding: 7px 2px; border-radius: 0; background: none;
+    border-bottom: 1px solid rgba(255, 255, 255, .06); font-size: 11.5px; color: #a9a39a;
+  }
+  .tref-side .tref-kv:last-child { border-bottom: 0; }
+  .tref-side .tref-kv b { font-size: 12.5px; font-weight: 700; color: #f1ece2; }
+
+  /* Details: the event ticket. */
+  .tref-side .tref-detail {
+    --ph: #35c46a;
+    position: relative; padding: 14px; border-radius: 16px; border: 1px solid rgba(231, 194, 115, .32);
+    background:
+      radial-gradient(100% 35% at 50% 0%, rgba(242, 196, 92, .16), transparent 70%),
+      linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .01) 45%),
+      #121114;
+    box-shadow: 0 14px 30px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 241, 194, .16);
+  }
+  .tref-side .tref-detail.phase-late { --ph: #ff5a6a; }
+  .tref-side .tref-detail.phase-running { --ph: #ff9a2e; }
+  .tref-side .tref-detail.phase-completed { --ph: #f2c45c; }
+  .tref-side .tref-detail-kicker { font-size: 9.5px; letter-spacing: .1em; color: #f2d58a; border-color: rgba(231, 194, 115, .45); }
+  .tref-side .tref-detail h3 {
+    margin: 10px 0 6px; font-size: 18px; line-height: 1.2; letter-spacing: -.01em;
+    background: linear-gradient(180deg, #fff 10%, #f2d58a 60%, #c9962f 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .tref-side .tref-detail-tags span { border-radius: 999px; padding: 1px 8px; color: #c9c4b9; border-color: rgba(255, 255, 255, .12); background: rgba(255, 255, 255, .04); }
+
+  .tref-side .tref-detail-hero { display: grid; grid-template-columns: 1fr 1.2fr; gap: 8px; margin: 12px 0 8px; }
+  .tref-side :is(.tref-detail-clock, .tref-detail-prize) {
+    display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 10px 11px; border-radius: 12px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .015)), rgba(0, 0, 0, .3);
+  }
+  .tref-side .tref-detail-clock { border: 1px solid color-mix(in srgb, var(--ph) 45%, transparent); box-shadow: 0 0 16px -8px var(--ph); }
+  .tref-side .tref-detail-prize { border: 1px solid rgba(231, 194, 115, .4); box-shadow: 0 0 16px -8px rgba(242, 196, 92, .8); }
+  .tref-side :is(.tref-detail-clock, .tref-detail-prize) small { font-size: 9.5px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: #a9a39a; }
+  .tref-side .tref-detail-clock b {
+    font-size: 19px; font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap;
+    color: var(--ph); text-shadow: 0 0 12px color-mix(in srgb, var(--ph) 50%, transparent);
+  }
+  .tref-side .tref-detail-clock b .tag { padding: 0; border: 0; background: none; color: inherit; font: inherit; }
+  .tref-side .tref-detail-clock .late-registration-clock { margin: 0; font-size: inherit; color: inherit; }
+  .tref-side .tref-detail-prize b {
+    font-size: 19px; font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    background: linear-gradient(180deg, #fff6d6 5%, #f8d97c 50%, #c9962f 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .tref-side .tref-detail-prize em {
+    align-self: flex-start; padding: 0 5px; border-radius: 3px; border: 1px solid rgba(242, 196, 92, .45);
+    font-style: normal; font-size: 8.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; line-height: 14px; color: #e8c97a;
+  }
+  .tref-side .tref-detail-status { display: block; padding: 0; border: 0; background: none; font-size: 11px; color: #8d8a84; }
+
+  /* Perforated tear line before the facts. */
+  .tref-side .tref-detail .tref-side-card {
+    position: relative; margin: 14px 0 12px; padding: 12px 2px 0; border: 0; border-radius: 0; background: none; box-shadow: none;
+    border-top: 1px dashed rgba(231, 194, 115, .3);
+  }
+  .tref-side .tref-detail .tref-side-card::before, .tref-side .tref-detail .tref-side-card::after {
+    content: ''; position: absolute; top: -8px; width: 14px; height: 14px; border-radius: 50%;
+    background: #0b0a0c; border: 1px solid rgba(231, 194, 115, .32);
+  }
+  .tref-side .tref-detail .tref-side-card::before { left: -23px; clip-path: inset(0 0 0 50%); }
+  .tref-side .tref-detail .tref-side-card::after { right: -23px; clip-path: inset(0 50% 0 0); }
+  .tref-side .tref-detail .tref-kv b.gold { -webkit-text-fill-color: transparent; }
+
+  /* Actions. */
+  .tref-side .tref-btn { height: 44px; border-radius: 999px; font-size: 13.5px; font-weight: 800; }
+  .tref-side .tref-btn:not(.primary) {
+    color: #f2d58a; border: 1px solid rgba(231, 194, 115, .45);
+    background: linear-gradient(180deg, rgba(242, 196, 92, .16), rgba(242, 196, 92, .04));
+    box-shadow: inset 0 1px 0 rgba(255, 236, 190, .15);
+  }
+  .tref-side .tref-btn.primary {
+    color: #fff; border: 0;
+    background: linear-gradient(180deg, #f04a5a, #b3172a 60%, #8e1020);
+    box-shadow: 0 0 0 1px rgba(242, 196, 92, .65), 0 8px 22px -6px rgba(220, 40, 60, .7), inset 0 1px 0 rgba(255, 255, 255, .35);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, .45);
+  }
+  .tref-side .tref-btn:disabled { filter: grayscale(.5) brightness(.7); box-shadow: none; }
+  /* Filters view: the actions stay pinned at the foot of the panel, as in GG, instead of
+     sitting below the fold under the summary. */
+  .tref-side > .tref-side-actions {
+    position: sticky; bottom: -12px; z-index: 2; margin: auto -12px -12px; padding: 12px;
+    border-top: 1px solid rgba(231, 194, 115, .18);
+    background: linear-gradient(180deg, rgba(11, 10, 12, .82), #0b0a0c 40%);
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  }
+  .tref-side > .tref-side-card .tref-band-grid button { height: 28px; }
+  .tref-side > .tref-side-card .tref-kv { padding: 5px 2px; }
+  .tref-side > .tref-side-card { padding: 10px 12px; }
+
+  /* Details view: Register stays pinned at the foot too. */
+  .tref-side .tref-detail .tref-side-actions {
+    position: sticky; bottom: -12px; z-index: 2; margin: 0 -14px -14px; padding: 12px 14px 14px; border-radius: 0 0 16px 16px;
+    border-top: 1px solid rgba(231, 194, 115, .18);
+    background: linear-gradient(180deg, rgba(18, 17, 20, .85), #121114 40%);
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  }
+
+  /* The Filters tab above does the same job, and the link pushed the panel into a scroll. */
+  .tref-side .tref-detail-back { display: none; }
+}
+@media (min-width: 761px) and (max-width: 1180px) {
+  .tref-side .tref-detail-hero { grid-template-columns: 1fr 1.3fr; gap: 6px; }
+  .tref-side :is(.tref-detail-clock, .tref-detail-prize) { padding: 8px 9px; }
+  .tref-side :is(.tref-detail-clock, .tref-detail-prize) b { font-size: 16px; }
+}

@@ -38,6 +38,9 @@ export class TournamentRoomOwner {
     if (t.status === 'running' && this.loadSnapshot) {
       saved = this.loadSnapshot(t.id);
       if (saved) {
+        // Restoring seats can synchronously attempt the first hand. Its deal gate
+        // must already see this room (including a persisted tournament break).
+        this.rooms.set(t.id, room);
         try {
           if (room.restore(saved, this.now())) {
             room.syncLevel?.();
@@ -73,7 +76,10 @@ export class TournamentRoomOwner {
     if (!room || room.winner || this.saveTimers.has(room.id)) return;
     const timer = setTimeout(() => {
       this.saveTimers.delete(room.id);
-      this.save(room);
+      // With several flights one of them is nearly always in a hand, and a plain save is then
+      // refused. Fall back to the shutdown form (live hands at their start stacks) so the last
+      // bust, prize and bounty are on disk within the save delay, not whenever all flights idle.
+      if (this.save(room).reason === 'hand in progress') this.save(room, { voidLiveHands: true });
     }, this.scheduleMs);
     timer.unref?.();
     this.saveTimers.set(room.id, timer);

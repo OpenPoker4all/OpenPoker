@@ -137,3 +137,8 @@ test('health summary reports a null commit when the build has none or a malforme
   assert.equal(buildHealthSummary({ ...EMPTY_SERVER, versionInfo: { version: '1.1.0', build: 'dev' } }).commit, null);
   assert.equal(buildHealthSummary({ ...EMPTY_SERVER, versionInfo: { commit: '<script>' } }).commit, null);
 });
+
+test('a settled champion does not require a recovery snapshot', () => {
+  assert.equal(recoveryHealth({ playersLeft: 1, winner: { id: 7 } }, null, Date.now()).stale, false);
+  assert.equal(recoveryHealth({ playersLeft: 2, winner: null }, null, Date.now()).stale, true);
+});

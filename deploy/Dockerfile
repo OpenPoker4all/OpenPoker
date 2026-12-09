@@ -1,4 +1,4 @@
-# Production image for the DanGG implementation of OpenPoker.
+# Production image for the OpenPlayers implementation of OpenPoker.
 # Build context: repository root (see deploy/compose.yml).
 FROM node:26-bookworm-slim AS build
 

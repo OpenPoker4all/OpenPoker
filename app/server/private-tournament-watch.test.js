@@ -97,6 +97,7 @@ test('leaving a private tournament records the finishing place as the terminal p
     // P1: leaving ranks the entrant like a bust: 3rd of 3. Three entrants pay 1st only, so the
     // terminal tourney_payout is 0, with the entry's session_id and prize:<sid> reference.
     const db = new DatabaseSync(join(srv.dataDir, 'ggpoker.db'), { readOnly: true });
+    db.exec('PRAGMA busy_timeout = 5000');
     try {
       const entrantId = db.prepare("SELECT id FROM users WHERE login = 'admin'").get().id;
       const txs = db.prepare('SELECT kind, amount, session_id, reference, memo FROM transactions WHERE tournament_id = ? AND user_id = ? ORDER BY id').all(event.id, entrantId);

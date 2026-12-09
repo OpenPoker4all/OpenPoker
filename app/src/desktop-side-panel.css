@@ -1,0 +1,65 @@
+/* Desktop tournaments side panel: the Filters / Details switch is a pill control, filter options are
+   glass buttons with a gold selection, and the Details view is one glass card holding the event's name,
+   tags, facts and buttons, so no text sits loose on the background. Loaded after desktop-event-rows.css. */
+.tref-side { background: radial-gradient(120% 50% at 100% 0%, rgba(231, 194, 115, .07), transparent 60%), #0b0b0d; }
+
+.tref-side-tabs { gap: 4px; padding: 4px; margin-bottom: 2px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .08); background: rgba(0, 0, 0, .4); }
+.tref-side-tabs button { border: 0; border-radius: 9px; background: transparent; transition: background .2s, color .2s; }
+.tref-side-tabs button.on {
+  border: 0; color: #2a1a03; background: linear-gradient(180deg, #f8d97c, #c9962f);
+  box-shadow: 0 4px 12px -3px rgba(242, 196, 92, .6), inset 0 1px 0 rgba(255, 255, 255, .45);
+}
+
+.tref-side-card {
+  border-radius: 14px; border-color: rgba(231, 194, 115, .22);
+  background: linear-gradient(160deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .01) 50%), linear-gradient(180deg, #19191d, #111114);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .07);
+}
+.tref-side-title { position: relative; padding-left: 10px; text-transform: uppercase; letter-spacing: .06em; font-size: 11.5px; }
+.tref-side-title::before { content: ''; position: absolute; left: 0; top: 2px; bottom: 2px; width: 3px; border-radius: 2px; background: linear-gradient(180deg, #fff1c2, #f2c45c); box-shadow: 0 0 8px rgba(242, 196, 92, .6); }
+.tref-side-sub { padding: 4px 8px; border-radius: 8px; background: rgba(0, 0, 0, .3); }
+
+/* Filter options: glass buttons, the chosen one gold. */
+.tref-band-grid button {
+  height: 30px; border-radius: 9px; border: 1px solid rgba(255, 255, 255, .08);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .015)); transition: border-color .2s, background .2s;
+}
+.tref-band-grid button:hover { border-color: rgba(242, 196, 92, .45); }
+.tref-band-grid button.on {
+  border-color: #fff1c2; color: #2a1a03; background: linear-gradient(180deg, #f8d97c, #c9962f);
+  box-shadow: 0 3px 10px -3px rgba(242, 196, 92, .6), inset 0 1px 0 rgba(255, 255, 255, .45);
+}
+
+/* Facts: one soft plate per line. */
+.tref-kv { padding: 5px 8px; margin-bottom: 3px; border-radius: 8px; background: rgba(255, 255, 255, .035); }
+.tref-kv:last-child { margin-bottom: 0; }
+.tref-kv b { font-variant-numeric: tabular-nums; }
+.tref-kv b.gold { background: linear-gradient(100deg, #c18f2e, #f8d97c 45%, #fff3c4 55%, #f8d97c 65%, #c18f2e); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* Details: the whole view is one glass card; its fact list is an inset plate inside it. */
+.tref-detail {
+  padding: 12px; border-radius: 16px; border: 1px solid rgba(231, 194, 115, .3);
+  background: radial-gradient(90% 40% at 0% 0%, rgba(231, 194, 115, .12), transparent 70%), linear-gradient(160deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .01) 50%), linear-gradient(180deg, #1a1a1e, #111114);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .08), 0 0 24px -12px rgba(231, 194, 115, .6);
+}
+.tref-detail-kicker { display: inline-block; padding: 2px 8px; border-radius: 999px; background: rgba(231, 194, 115, .12); border: 1px solid rgba(231, 194, 115, .35); font-weight: 700; }
+.tref-detail h3 { margin: 8px 0 6px; font-weight: 800; background: linear-gradient(180deg, #fff, #efe4cc); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.tref-detail-tags span { border-radius: 999px; padding: 1px 7px; }
+.tref-detail-status { display: inline-block; padding: 3px 9px; border-radius: 999px; background: rgba(0, 0, 0, .35); border: 1px solid rgba(255, 255, 255, .08); color: #cfcac0; }
+.tref-detail .tref-side-card { padding: 8px; border-radius: 12px; background: rgba(0, 0, 0, .3); border-color: rgba(255, 255, 255, .07); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04); }
+
+/* Buttons: rounded and glossy; Register glows red. */
+.tref-btn {
+  border-radius: 12px; border-color: rgba(255, 255, 255, .14);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, .04));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .15); transition: transform .15s, filter .2s;
+}
+.tref-btn.primary { border-color: transparent; background: linear-gradient(180deg, #ff4d5e, #b3122a); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 6px 18px -4px rgba(255, 60, 80, .6); text-shadow: 0 1px 2px rgba(0, 0, 0, .4); }
+.tref-btn:not(:disabled):hover { filter: brightness(1.1); }
+.tref-btn:not(:disabled):active { transform: translateY(1px) scale(.98); }
+.tref-detail-back { display: block; margin: 2px auto 0; border-radius: 999px; padding: 0 12px; text-decoration: none; }
+.tref-detail-back:hover { background: rgba(255, 255, 255, .06); }
+
+@media (prefers-reduced-motion: reduce) {
+  .tref-side-tabs button, .tref-band-grid button, .tref-btn { transition: none; }
+}

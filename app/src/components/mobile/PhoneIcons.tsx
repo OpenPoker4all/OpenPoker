@@ -1,6 +1,6 @@
 import React from 'react';
 
-// DanGG's own phone-shell glyphs: drawn here, no third-party artwork.
+// OpenPlayers's own phone-shell glyphs: drawn here, no third-party artwork.
 
 const GOLD = (
   <linearGradient id="pi-gold" x1="0" y1="0" x2="0" y2="1">

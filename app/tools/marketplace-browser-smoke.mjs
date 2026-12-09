@@ -109,6 +109,18 @@ async function clickSelector(page, selector) {
   await element.dispose();
 }
 
+// The product dialog moves focus to its close button one animation frame after it opens
+// (Marketplace.tsx). Keys typed before that frame go to the close button once focus moves,
+// so the dialog is ready for typing only when that focus has landed.
+async function openProductDialog(page, name) {
+  await clickText(page, '.mp-product h3 button', name);
+  await page.waitForFunction((name) => {
+    const dialog = document.querySelector('.mp-modal');
+    return dialog?.querySelector('h2')?.textContent === name
+      && document.activeElement === dialog.querySelector('[data-dialog-close]');
+  }, {}, name);
+}
+
 async function replaceInputValue(page, input, value, label) {
   await input.evaluate((node) => node.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }));
   await input.focus();
@@ -298,7 +310,7 @@ async function run() {
   const productName = 'CI Marketplace Offer';
   await clickText(owner, '.ma-toolbar button', '＋ Adaugă produs');
   await fillField(owner, 'Numele produsului', productName);
-  await fillField(owner, 'Descriere scurtă', 'Isolated browser fixture for the DanGG organizer catalog.');
+  await fillField(owner, 'Descriere scurtă', 'Isolated browser fixture for the OpenPlayers organizer catalog.');
   await fillField(owner, 'Descriere completă', 'This fixture exists only in a temporary local database during CI.');
   await selectField(owner, 'Categorie', 'tools');
   await clickSelector(owner, '.ma-editor button[type="submit"]');
@@ -372,7 +384,7 @@ async function run() {
   await waitText(member, '.mg-publisher-account h4', 'CI Publisher Company');
   completed.push('UI publisher registration persists with pending review and isolated commission balance');
   await waitText(member, '.mp-product h3 button', productName);
-  await clickText(member, '.mp-product h3 button', productName);
+  await openProductDialog(member, productName);
   await fill(member, '.mp-request-form textarea', 'Browser request, held briefly to test dialog ownership.');
   let intercepted;
   await member.setRequestInterception(true);
@@ -383,7 +395,7 @@ async function run() {
   await clickSelector(member, '.mp-request-form button[type="submit"]');
   await waitUntil(() => Boolean(intercepted), 'Request was not intercepted.');
   await member.keyboard.press('Escape');
-  await clickText(member, '.mp-product h3 button', sample.name);
+  await openProductDialog(member, sample.name);
   await fill(member, '.mp-request-form textarea', 'Keep this separate draft');
   await intercepted.continue();
   await waitText(member, '.mp-notice-success', productName);

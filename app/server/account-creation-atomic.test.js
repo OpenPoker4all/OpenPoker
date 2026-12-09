@@ -8,6 +8,7 @@ test('initial session failure rolls back both signup paths and their welcome cre
   const srv = await startServer();
   try {
     const db = new DatabaseSync(join(srv.dataDir, 'ggpoker.db'));
+    db.exec('PRAGMA busy_timeout = 5000');
     try {
       const counts = () => ['users','transactions','bonus_claims','sessions'].map(t => db.prepare('SELECT count(*) n FROM '+t).get().n);
       const before = counts();

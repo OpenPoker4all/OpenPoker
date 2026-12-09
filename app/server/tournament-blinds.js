@@ -1,3 +1,6 @@
+import {flipGoLevels} from './flip-go-blinds.js';
+import { ggBlindLevels, ggLevelAt } from './gg-tournament-rules.js';
+
 // BB sizes per 100 starting blind chips. Repeat the ladder at the next
 // denomination; the final row of each decade transitions into 1000.
 const ladders = {
@@ -6,13 +9,31 @@ const ladders = {
   Hyper: [100, 125, 155, 195, 245, 305, 380, 475, 595, 745],
 };
 export const MAX_TOURNAMENT_LEVEL = 100;
-export function clampTournamentLevel(level) {
+
+export function clampTournamentLevel(level, tournament) {
   const n = Math.floor(Number(level));
-  return Number.isFinite(n) ? Math.max(1, Math.min(MAX_TOURNAMENT_LEVEL, n)) : 1;
+  if (!Number.isFinite(n) || n < 1) return 1;
+  if (tournament?.flipGoLevels) return Math.min(flipGoLevels.length, n);
+  if (tournament?.ggStructure) {
+    const levels = ggBlindLevels(tournament.ggStructure, {
+      startingStack: tournament.startingStack,
+      levelMinutes: tournament.blindEvery,
+    });
+    if (levels?.length) return Math.min(levels.length, n);
+  }
+  return Math.min(MAX_TOURNAMENT_LEVEL, n);
 }
 
 export function tournamentLevelBlinds(tournament = {}, level = 1) {
-  const i = clampTournamentLevel(level) - 1;
+  if (tournament.flipGoLevels) return flipGoLevels[clampTournamentLevel(level, tournament) - 1];
+  if (tournament.ggStructure) {
+    const row = ggLevelAt(tournament.ggStructure, level, {
+      startingStack: tournament.startingStack,
+      levelMinutes: tournament.blindEvery,
+    });
+    if (row) return { sb: row.sb, bb: row.bb, ante: row.ante, anteMode: row.anteMode };
+  }
+  const i = clampTournamentLevel(level, tournament) - 1;
   const rows = ladders[tournament.structure] || ladders.Regular;
   const factor = rows[i % rows.length] / 100 * 10 ** Math.floor(i / rows.length);
   const chips = n => Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.round(n) || 0));

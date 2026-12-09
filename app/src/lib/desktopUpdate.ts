@@ -35,5 +35,5 @@ export async function readDesktopUpdate(bridge: UpdateBridge | null = desktopBri
 export function updateTitle(status: DesktopUpdateStatus): string {
   const local = status.local ? `v${status.local.version} (${status.local.build})` : 'unknown';
   const live = status.live ? `v${status.live.version} (${status.live.build})` : 'unknown';
-  return `This app: ${local}. Live: ${live}. Update switches the app to dangg.live.`;
+  return `This app: ${local}. Live: ${live}. Update switches the app to openplayers.live.`;
 }

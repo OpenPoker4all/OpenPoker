@@ -1,6 +1,6 @@
 # Architecture
 
-DanGG is a single Node.js process that serves the built React client, the JSON API and
+OpenPlayers is a single Node.js process that serves the built React client, the JSON API and
 the table WebSockets, backed by SQLite. A signed Electron shell and an installable PWA
 reuse the same client. Production sits behind Traefik on the droplet `Dexter`.
 

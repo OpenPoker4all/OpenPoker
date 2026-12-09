@@ -1,9 +1,9 @@
-// Desktop update helpers: the built-in copy of DanGG compares its build with dangg.live, and
-// once the player chooses to update, the app loads dangg.live from then on.
+// Desktop update helpers: the built-in copy of OpenPlayers compares its build with openplayers.live, and
+// once the player chooses to update, the app loads openplayers.live from then on.
 const fs = require('node:fs');
 const path = require('node:path');
 
-const LIVE_URL = 'https://dangg.live';
+const LIVE_URL = 'https://openplayers.live';
 const MODES = Object.freeze(['local', 'live']);
 
 /** { version, build } from a dist/version.json, or null when it is missing or broken. */
@@ -42,7 +42,7 @@ function writeMode(file, mode) {
   fs.writeFileSync(file, JSON.stringify({ mode }, null, 2));
 }
 
-/** The live build identity, or null when dangg.live cannot be reached in time. */
+/** The live build identity, or null when openplayers.live cannot be reached in time. */
 async function fetchLiveVersion(timeoutMs = 5000) {
   try {
     const res = await fetch(`${LIVE_URL}/api/version?t=${Date.now()}`, { cache: 'no-store', signal: AbortSignal.timeout(timeoutMs) });

@@ -91,7 +91,7 @@ test('hole cards are held like a real hand: the second card overlaps the first, 
 test('portrait tournament status lives on the felt and remains visible on phones', () => {
   const page = read('src/pages/TablePage.tsx');
   const layout = read('src/table-phone-layout.css');
-  assert.match(page, /stage.mode === 'portrait' && state\?\.tournament && <TournamentHud/);
+  assert.match(page, /stage.mode === 'portrait' && state && hudTournament && <TournamentHud/);
   assert.match(rule(layout, '.table-screen .table-stage.stage-portrait .tt-hud'), /display: block;/);
   assert.match(rule(layout, '.table-screen .table-stage.stage-portrait .tt-hud'), /pointer-events: none;/);
 });

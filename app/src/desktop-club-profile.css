@@ -1,0 +1,95 @@
+/* Club profile popup on desktop (Organizers → View club): the dialog is frosted glass with a gold
+   rim and glow; the club header (avatar, rank kicker, name, host line) and the description sit on
+   glass cards instead of loose text; the five metrics are glass tiles; each lower section (Club
+   tables, Knock Knock / Club entry, owner tools) is its own glass card with a gold-edged heading;
+   table rows are glass strips; buttons are gold glass pills and the main action is glossy gold.
+   The selectors start with .org-modal-backdrop so they win over organizers.css and
+   account-premium.css. Loaded last. */
+@media (min-width: 761px) {
+  .org-modal-backdrop .org-modal {
+    border-radius: 22px; border-color: rgba(231, 194, 115, .4);
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .01) 30%),
+      radial-gradient(70% 40% at 100% 0%, rgba(150, 70, 140, .18), transparent 65%),
+      radial-gradient(60% 40% at 0% 0%, rgba(231, 194, 115, .12), transparent 65%),
+      rgba(17, 16, 20, .96);
+    box-shadow: 0 30px 70px rgba(0, 0, 0, .7), inset 0 1px 0 rgba(255, 255, 255, .12), 0 0 40px -12px rgba(242, 196, 92, .45);
+  }
+  .org-modal-backdrop .org-close {
+    border: 1px solid rgba(231, 194, 115, .4); color: #f2d58a; line-height: 1;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .02)), #1a1719;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 4px 12px rgba(0, 0, 0, .4);
+  }
+  .org-modal-backdrop .org-close:hover { color: #fff; border-color: rgba(242, 196, 92, .7); }
+
+  .org-modal-backdrop .org-profile-head,
+  .org-modal-backdrop .org-profile-copy,
+  .org-modal-backdrop :is(.org-tables, .org-join, .org-owner) {
+    position: relative; overflow: hidden; border-radius: 16px;
+    border: 1px solid rgba(231, 194, 115, .24);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .015)), rgba(10, 10, 12, .55);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 8px 20px rgba(0, 0, 0, .3);
+  }
+  .org-modal-backdrop .org-profile-head { margin-right: 38px; padding: 16px 18px 16px 22px; }
+  .org-modal-backdrop .org-profile-head::before,
+  .org-modal-backdrop :is(.org-tables, .org-join, .org-owner) > h3::before {
+    content: ''; position: absolute; left: 0; width: 3px; border-radius: 0 3px 3px 0;
+    background: linear-gradient(180deg, #fff1c2, #d8b15f); box-shadow: 0 0 10px rgba(231, 194, 115, .8);
+  }
+  .org-modal-backdrop .org-profile-head::before { top: 16px; bottom: 16px; }
+  .org-modal-backdrop .org-profile-head .org-kicker {
+    display: inline-block; padding: 3px 10px; border-radius: 999px; color: #f2d58a;
+    border: 1px solid rgba(231, 194, 115, .45); background: rgba(231, 194, 115, .1);
+  }
+  .org-modal-backdrop .org-profile-head h2 {
+    margin-top: 8px;
+    background: linear-gradient(180deg, #fff 8%, #f2d58a 55%, #c9962f 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .org-modal-backdrop .org-profile-copy { margin: 14px 0 0; padding: 14px 18px; }
+
+  .org-modal-backdrop .org-profile-metrics { margin: 14px 0 0; }
+  .org-modal-backdrop .org-metric {
+    border-radius: 12px; border-color: rgba(231, 194, 115, .2);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .015)), #0f0e11;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08);
+  }
+  .org-modal-backdrop .org-metric strong { color: #ffe29a; text-shadow: 0 0 8px rgba(242, 196, 92, .4); }
+
+  .org-modal-backdrop :is(.org-tables, .org-join, .org-owner) { margin-top: 16px; padding: 16px 18px; border-top-color: rgba(231, 194, 115, .24); }
+  .org-modal-backdrop :is(.org-tables, .org-join, .org-owner) > h3,
+  .org-modal-backdrop .org-requests > h3 { position: relative; margin: 0 0 10px; color: #f2d58a; font-size: 16px; }
+  .org-modal-backdrop :is(.org-tables, .org-join, .org-owner) > h3::before { left: -18px; top: 2px; bottom: 2px; }
+
+  .org-modal-backdrop .org-tables article {
+    align-items: center; gap: 12px; margin-top: 6px; padding: 8px 8px 8px 14px; border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, .08);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .015));
+  }
+  .org-modal-backdrop .org-tables article span { margin-left: auto; }
+  .org-modal-backdrop :is(.org-tables article button, .org-owner-actions button, .org-join > button:not(.org-primary), .org-requests button, .org-join fieldset button) {
+    border-radius: 999px; padding: 8px 16px; color: #f2d58a;
+    border: 1px solid rgba(231, 194, 115, .45);
+    background: linear-gradient(180deg, rgba(242, 196, 92, .18), rgba(242, 196, 92, .05));
+    box-shadow: inset 0 1px 0 rgba(255, 236, 190, .15);
+  }
+  .org-modal-backdrop :is(.org-tables article button, .org-owner-actions button, .org-join > button:not(.org-primary), .org-requests button):hover:not(:disabled) {
+    color: #fff; border-color: rgba(242, 196, 92, .75);
+  }
+  .org-modal-backdrop .org-modal .org-primary {
+    border-radius: 999px;
+    background: linear-gradient(180deg, #ffe79a, #e0b04a 45%, #a97a18);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 0 0 1px rgba(255, 241, 194, .45), 0 8px 20px -6px rgba(242, 196, 92, .7);
+  }
+  .org-modal-backdrop .org-modal .org-primary:disabled { filter: grayscale(.6); opacity: .6; box-shadow: none; }
+  .org-modal-backdrop .org-economics {
+    border-radius: 12px; border-color: rgba(231, 194, 115, .35);
+    background: linear-gradient(180deg, rgba(242, 196, 92, .1), rgba(242, 196, 92, .03));
+  }
+  .org-modal-backdrop .org-modal :is(input, textarea, select) {
+    border-radius: 12px; border-color: rgba(255, 255, 255, .14);
+    background: linear-gradient(180deg, rgba(0, 0, 0, .4), rgba(255, 255, 255, .03));
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, .5);
+  }
+  .org-modal-backdrop .org-modal :is(input, textarea, select):focus { outline: none; border-color: rgba(242, 196, 92, .6); box-shadow: inset 0 1px 3px rgba(0, 0, 0, .5), 0 0 10px -3px rgba(242, 196, 92, .7); }
+}

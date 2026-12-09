@@ -30,7 +30,7 @@ import json, sys, urllib.request
 raw, out = sys.argv[1], sys.argv[2]
 report = json.load(open(raw))
 try:
-    with urllib.request.urlopen("https://dangg.live/healthz", timeout=10) as response:
+    with urllib.request.urlopen("https://openplayers.live/healthz", timeout=10) as response:
         report["service"] = json.loads(response.read().decode())
 except Exception as exc:  # evidence still useful without provenance, but say so
     report["service"] = {"error": str(exc)}

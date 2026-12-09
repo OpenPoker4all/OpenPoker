@@ -40,7 +40,7 @@ const removeWithSidecars = (file) => {
 };
 
 /**
- * Open `file` and check it is a usable DanGG database. Returns `{ ok: true }` or
+ * Open `file` and check it is a usable OpenPlayers database. Returns `{ ok: true }` or
  * `{ ok: false, reason }`. Never throws.
  */
 export function checkDatabaseFile(file) {

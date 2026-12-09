@@ -4,7 +4,7 @@
  * The eleven colours are the native client's note palette (recovered by the Codex
  * clone's REA pass, player-notes.mjs). Each account may name the first ten colours
  * with a private single-line title of at most 20 characters; the eleventh (white) is
- * the untitled "no label" colour. Older DanGG notes stored yellow/green/red/blue and
+ * the untitled "no label" colour. Older OpenPlayers notes stored yellow/green/red/blue and
  * are mapped to their nearest native colour.
  */
 

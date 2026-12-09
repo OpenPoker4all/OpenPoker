@@ -1,0 +1,53 @@
+/* Desktop Casino fixes (GGPoker design review, move 8).
+   1. Hero art takes the full width: the 3D scene sits sharp on the right two thirds, fading in
+      from the left, over a blurred copy of itself that fills the whole slide, instead of a small
+      framed picture in the corner. A dark scrim on the left keeps the headline readable.
+      Portrait art (the Daily Freebie gift) gets a narrower sharp layer so it is not cropped.
+   2. The guest / visitor access banner is one line: badge, title and a short line of copy
+      (ellipsis if the window is narrow, full text on hover), with compact buttons.
+   The phone renders its own casino, so everything here is desktop only. Selectors are doubled
+   to win over slots.css and desktop-casino-access.css. Loaded from main.tsx. */
+@media (min-width: 761px) {
+  .casino-hero.casino-hero { height: 288px; background: #0d0812; }
+  .casino-hero .casino-hero-slide { overflow: hidden; background: #0d0812; }
+  .casino-hero .casino-hero-backdrop {
+    position: absolute; inset: -48px; width: calc(100% + 96px); height: calc(100% + 96px);
+    object-fit: cover; filter: blur(34px) saturate(1.25) brightness(.5); z-index: 0;
+  }
+  .casino-hero .casino-hero-art.casino-hero-art {
+    left: auto; right: 0; top: 0; bottom: 0; transform: none; z-index: 1;
+    width: 68%; height: 100%; border: 0; border-radius: 0; box-shadow: none; opacity: 1;
+    object-fit: cover; object-position: 55% 52%;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 34%);
+    mask-image: linear-gradient(90deg, transparent, #000 34%);
+  }
+  .casino-hero .is-portrait .casino-hero-art.casino-hero-art { width: 46%; object-position: 50% 42%; }
+  /* Keep each scene's subject in frame: the reels, the rocket, the open gift. */
+  .casino-hero [data-slide="slots"] .casino-hero-art.casino-hero-art { object-position: 58% 38%; }
+  .casino-hero [data-slide="crash"] .casino-hero-art.casino-hero-art { object-position: 70% 26%; }
+  .casino-hero .casino-hero-slide::before {
+    z-index: 2;
+    background:
+      linear-gradient(90deg, rgba(8, 6, 12, .92) 0%, rgba(8, 6, 12, .66) 34%, rgba(8, 6, 12, 0) 62%),
+      linear-gradient(0deg, rgba(8, 6, 12, .55), transparent 40%);
+  }
+  .casino-hero .casino-hero-copy, .casino-hero .casino-hero-cta { z-index: 3; }
+  .casino-hero .casino-hero-copy { max-width: 48%; }
+  .casino-hero .casino-hero-copy span { text-shadow: 0 1px 8px rgba(0, 0, 0, .8); }
+
+  .ca-banner.ca-banner { margin: 10px 0 12px; padding: 7px 8px 7px 20px; border-radius: 14px; gap: 14px; }
+  .ca-banner .ca-copy { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; }
+  .ca-banner .ca-badge { flex-shrink: 0; font-size: 11px; }
+  .ca-banner .ca-copy b { flex-shrink: 0; font-size: 15px; white-space: nowrap; }
+  .ca-banner .ca-copy .ca-full { display: none; }
+  .ca-banner .ca-copy .ca-line {
+    display: block; flex: 1; min-width: 0; font-size: 13px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .ca-banner .ca-actions button { min-height: 36px; padding: 0 16px; font-size: 14px; }
+}
+@media (min-width: 761px) and (max-width: 1180px) {
+  .casino-hero.casino-hero { height: 256px; }
+  .casino-hero .casino-hero-art.casino-hero-art { width: 72%; }
+  .casino-hero .casino-hero-copy { max-width: 54%; }
+}

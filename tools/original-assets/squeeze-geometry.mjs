@@ -1,4 +1,4 @@
-// Geometry for the original DanGG card-squeeze animation.
+// Geometry for the original OpenPlayers card-squeeze animation.
 //
 // Cards lie face down in a stack (frame 0), fan out (frames 0-14), then each card's near-left
 // corner peels: the back layer folds up along a moving fold line and the white face band

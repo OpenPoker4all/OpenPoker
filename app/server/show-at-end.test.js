@@ -1,4 +1,4 @@
-// Tap a hole card during the hand to show it when the hand ends (DanGG: eye icon on the card).
+// Tap a hole card during the hand to show it when the hand ends (OpenPlayers: eye icon on the card).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

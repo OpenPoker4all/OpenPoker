@@ -91,11 +91,21 @@ export function slotGame(id) {
   return BY_ID.get(String(id || '')) || null;
 }
 
-/** Display-only catalogue (no weights or paytables). */
+/**
+ * The most one spin can pay: wilds on every reel at the highest bet, so all ten paylines pay
+ * five wilds (the same rounding as spinSlots).
+ */
+export function slotTopPrize(game) {
+  const lineStake = Math.max(...game.bets) / PAYLINES.length;
+  return Math.floor(lineStake * game.paytable[WILD][REELS - MIN_MATCH]) * PAYLINES.length;
+}
+
+/** Display-only catalogue (no weights or paytables; the top prize is derived from them). */
 export function slotCatalog() {
-  return SLOT_GAMES.map(({ id, name, tagline, badge, accent, volatility, bets, tags, glyphs }) => ({
-    id, name, tagline, badge, accent, volatility, bets, tags, glyphs,
-  }));
+  return SLOT_GAMES.map((game) => {
+    const { id, name, tagline, badge, accent, volatility, bets, tags, glyphs } = game;
+    return { id, name, tagline, badge, accent, volatility, bets, tags, glyphs, topPrize: slotTopPrize(game) };
+  });
 }
 
 function pickSymbol(random, weights, total) {

@@ -1,5 +1,6 @@
+import { playMoney } from '../../lib/tournamentMoney';
 import React, { useMemo, useRef, useState } from 'react';
-import { api, money } from '../../lib/api';
+import { api } from '../../lib/api';
 import { useApp } from '../../lib/store';
 import { sound } from '../../lib/sound';
 import { fileToAvatar } from '../../lib/avatar';
@@ -7,7 +8,7 @@ import { ProfileRoleGuide } from '../ProfileRoleGuide';
 
 type Preset = { id: string; name: string; src: string; category: 'stars' | 'poker' | 'ocean' | 'lucky' };
 
-/** Original DanGG 3D portraits; shown first. */
+/** Original OpenPlayers 3D portraits; shown first. */
 const STAR_NAMES = ['The Gambler', 'Neon Queen', 'The Silver Fox', 'The Viking', 'Lady Luck', 'The Owl Dealer', 'Royal Lion', 'Cyber Ace', 'The Cowboy', 'The Fox Hustler', 'Grandma Bluff', 'The Samurai'];
 const STARS: Preset[] = STAR_NAMES.map((name, index) => {
   const id = `dg-${String(index + 1).padStart(2, '0')}`;
@@ -40,7 +41,7 @@ const PRESETS: Preset[] = [
 
 const CATEGORIES = [
   { key: 'all', label: 'All' },
-  { key: 'stars', label: 'DanGG Stars' },
+  { key: 'stars', label: 'OpenPlayers Stars' },
   { key: 'custom', label: 'Custom' },
   { key: 'poker', label: 'Poker Players' },
   { key: 'ocean', label: 'Ocean Characters' },
@@ -89,9 +90,11 @@ export function ProfilePane() {
 
   return (
     <div className="mpp">
-      <p className="account-eyebrow">YOUR PLAYER IDENTITY</p>
-      <h2>Your avatar and nickname</h2>
-      <p>Choose a portrait or upload a PNG, JPEG or WebP under 8 MB. Uploaded images are centre-cropped to a square. Preview your choice, then select Apply to save.</p>
+      <header className="mpp-intro">
+        <p className="account-eyebrow">YOUR PLAYER IDENTITY</p>
+        <h2>Your avatar and nickname</h2>
+        <p>Choose a portrait or upload a PNG, JPEG or WebP under 8 MB. Uploaded images are centre-cropped to a square. Preview your choice, then select Apply to save.</p>
+      </header>
       <div className="mpp-head">
         <div className="mpp-portrait">
           <img src={selected || '/assets/avatars/gg-05.jpg'} alt="Selected avatar preview" />
@@ -102,7 +105,7 @@ export function ProfilePane() {
           <div className="mpp-nick-row">
             <input id="mpp-nick" value={nick} maxLength={20} onChange={(e) => setNick(e.target.value)} />
           </div>
-          <small>ID {user?.login} · {money(user?.balance ?? 0)} Play Money balance</small>
+          <small>ID {user?.login} · {playMoney(user?.balance ?? 0)} Play Money balance</small>
         </div>
       </div>
 

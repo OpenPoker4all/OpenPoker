@@ -1,4 +1,4 @@
-// Original DanGG squeeze art: face strips (inner sheet), card-back fill, felt and Open buttons.
+// Original OpenPlayers squeeze art: face strips (inner sheet), card-back fill, felt and Open buttons.
 import { PALETTE } from './render.mjs';
 import { RANKS, SUITS, TWO_COLOUR, rankLabel, suitDefs, use } from './card-art.mjs';
 

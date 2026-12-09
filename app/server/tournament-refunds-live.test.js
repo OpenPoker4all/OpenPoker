@@ -26,6 +26,10 @@ after(async () => { await srv.stop(); });
 
 function query(sql, ...args) {
   const db = new DatabaseSync(path.join(dataDir, 'ggpoker.db'));
+  db.exec('PRAGMA busy_timeout = 5000');
+  // The live scheduler shares this disposable database; use the bounded wait
+  // already applied by startServer rather than failing on its short write lock.
+  db.exec('PRAGMA busy_timeout = 5000');
   try { return db.prepare(sql).all(...args); } finally { db.close(); }
 }
 
@@ -141,6 +145,7 @@ test('an admin reopening a finished event does not carry its old entrant count i
   await upsert({ id: 'reopen', name: 'reopen', buyin: BUYIN, fee: FEE, gtd: 0, start_at: new Date(Date.now() + 3_600_000).toISOString(), status: 'completed', max_players: 100, entrants: 40, enabled: false });
   query("UPDATE tournaments SET itm_closed=1,reload_pool=2000 WHERE id='reopen'");
   await upsert({ ...row('reopen'), name: 'Renamed result' });
+  assert.equal(row('reopen').enabled, 0, 'editing a disabled result must not re-enable its daily recurrence');
   assert.equal(row('reopen').entrants, 40, 'a finished event keeps its result count');
   await upsert({ ...row('reopen'), status: 'registering' });
   assert.deepEqual([row('reopen').itm_closed, row('reopen').reload_pool], [0, 0]);

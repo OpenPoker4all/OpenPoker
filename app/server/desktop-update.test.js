@@ -1,4 +1,4 @@
-// Desktop app update: the built-in copy compares itself with dangg.live and, on the player's
+// Desktop app update: the built-in copy compares itself with openplayers.live and, on the player's
 // click, switches to live for good.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,8 +12,8 @@ const { LIVE_URL, isOutdated, readLocalVersion, readMode, writeMode } = require(
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'dangg-update-'));
 
-test('the live server is dangg.live over https', () => {
-  assert.equal(LIVE_URL, 'https://dangg.live');
+test('the live server is openplayers.live over https', () => {
+  assert.equal(LIVE_URL, 'https://openplayers.live');
 });
 
 test('a copy is outdated only when live answers with a different version or build', () => {

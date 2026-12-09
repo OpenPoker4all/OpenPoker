@@ -36,7 +36,7 @@ test('provider reads a payment by bounded UUID and never follows redirects or ac
 });
 
 test('checkout accepts the configured existing merchant without renaming it', async () => {
-  for (const [id,name,expected] of [['dedicated','DanGG',true],['dedicated','Fake or Real',true],['37b595c2-ae97-4ca0-9dcd-71452c8f4c3c','Fake or Real',true]]) {
+  for (const [id,name,expected] of [['dedicated','OpenPlayers',true],['dedicated','Fake or Real',true],['37b595c2-ae97-4ca0-9dcd-71452c8f4c3c','Fake or Real',true]]) {
     const provider = createClubEntryProvider({ token:'fixture', merchantId:id, fetchImpl:async()=>Response.json({merchant:{id,name,blocked:false},credential:{mode:'live',scopes:['integrations:verify','payment_links:read','payment_links:write','payments:read']}}) });
     assert.equal(await provider.ready(),expected);
   }
@@ -63,7 +63,7 @@ test('new club-entry links offer BSC USDC first with one asset per network and r
 
 test('legacy BSC USDT club-entry links remain reusable without creating another link',async()=>{
  const db=new DatabaseSync(':memory:');let creates=0;
- const link={id:order.paymentLinkId,mode:'live',active:true,linkType:'embed',itemName:'DanGG Club Entry USD 1.00',prices:[{network:'polygon',currencyToken:'USDC',amount:'1.00',pricingMode:'fixed'},{network:'bnb',currencyToken:'USDT',amount:'1.00',pricingMode:'fixed'}]};
+ const link={id:order.paymentLinkId,mode:'live',active:true,linkType:'embed',itemName:'OpenPlayers Club Entry USD 1.00',prices:[{network:'polygon',currencyToken:'USDC',amount:'1.00',pricingMode:'fixed'},{network:'bnb',currencyToken:'USDT',amount:'1.00',pricingMode:'fixed'}]};
  const provider=createClubEntryProvider({token:'fixture',merchantId:'merchant',fetchImpl:async(url,init)=>{
   if(url.endsWith('/verify'))return Response.json({merchant:{id:'merchant',blocked:false},credential:{mode:'live',scopes:['integrations:verify','payment_links:read','payment_links:write','payments:read']}});
   if(init.method==='POST')creates++;

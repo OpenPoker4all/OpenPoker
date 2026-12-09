@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { getToken, money } from '../../lib/api';
+import { getToken } from '../../lib/api';
+import { playMoney } from '../../lib/tournamentMoney';
 
 export interface DailyLeaderboardRow { rank: number; nick: string; points: number; prize: number }
 export interface DailyLeaderboardView {
@@ -44,7 +45,7 @@ export function DailyLeaderboardRibbon({ tableId, stake, refreshKey }: Props) {
     <div className={`daily-lb${open ? ' open' : ''}`}>
       <button type="button" className="daily-lb-ribbon" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         <span className="daily-lb-title">{stake} Daily Leaderboard</span>
-        <span className="daily-lb-stat"><small>Total Prize</small>{money(board.totalPrize)}</span>
+        <span className="daily-lb-stat"><small>Total Prize</small>{playMoney(board.totalPrize)}</span>
         <span className="daily-lb-stat"><small>My Points</small>{board.myPoints}</span>
         <span className="daily-lb-stat"><small>Rank</small>{board.myRank ?? '-'}</span>
       </button>
@@ -56,7 +57,7 @@ export function DailyLeaderboardRibbon({ tableId, stake, refreshKey }: Props) {
               <span className="rank">{r.rank}</span>
               <span className="nick">{r.nick}</span>
               <span className="pts">{r.points}</span>
-              <span className="prize">{money(r.prize)}</span>
+              <span className="prize">{playMoney(r.prize)}</span>
             </li>
           ))}
         </ol>

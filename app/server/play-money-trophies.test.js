@@ -10,6 +10,7 @@ import { parseMetric, rankTrophyHolders, LEADERBOARD_METRICS } from './leaderboa
 const register = async (srv, login) => (await srv.post('/api/auth/register', { body: { login, nick: login, password: 'secret12' } })).data.token;
 const setBalance = (srv, login, cents) => {
   const db = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'));
+  db.exec('PRAGMA busy_timeout = 5000');
   try { db.prepare('UPDATE users SET balance = ? WHERE login = ?').run(cents, login); } finally { db.close(); }
 };
 
@@ -134,7 +135,7 @@ test('buying trophies spends only profit, keeps 10,000 and puts the player on th
   } finally { await srv.stop(); }
 });
 
-test('DanGG Rewards opens the Trophy Store where the GEM Store was, and the leaderboard starts on trophies', async () => {
+test('OpenPlayers Rewards opens the Trophy Store where the GEM Store was, and the leaderboard starts on trophies', async () => {
   const fs = await import('node:fs');
   const root = path.resolve(import.meta.dirname, '..');
   const rewards = fs.readFileSync(path.join(root, 'src/pages/Rewards.tsx'), 'utf8');
@@ -145,4 +146,13 @@ test('DanGG Rewards opens the Trophy Store where the GEM Store was, and the lead
   const store = fs.readFileSync(path.join(root, 'src/components/ocean/TrophyStore.tsx'), 'utf8');
   assert.match(store, /api\.buyTrophy\(/);
   assert.match(store, /api\.forgeTrophy\(/);
+});
+
+test('every trophy has its own painted art, drawn by TrophyCup', async () => {
+  const fs = await import('node:fs');
+  const root = path.resolve(import.meta.dirname, '..');
+  for (const t of TROPHIES) assert.ok(fs.existsSync(path.join(root, 'public/assets/trophies', `${t.id}.webp`)), `missing art for ${t.id}`);
+  const cup = fs.readFileSync(path.join(root, 'src/components/ocean/TrophyCup.tsx'), 'utf8');
+  assert.match(cup, /\/assets\/trophies\/\$\{id\}\.webp/);
+  assert.doesNotMatch(cup, /<svg/);
 });

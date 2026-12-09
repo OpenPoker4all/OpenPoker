@@ -1,0 +1,103 @@
+/* Desktop table preview panel (beside the cash table list): the Group/Table View switch is a glass
+   pill track with a gold selected side, the seated-players list and the jackpot stats are glass
+   cards instead of loose text, "Hold'em Information" is a glass pill, and Join / Watch are glossy.
+   A header plaque names the previewed table (name, stakes in a gold pill, game and speed, seats
+   taken), replacing the grey game/speed line at the foot, and the jackpot card labels its recent
+   winners. The panel scrolls when a window is too short. Loaded after design-v2.css,
+   vivid.css and game-info.css. */
+@media (min-width: 761px) {
+  .lobby-side {
+    background:
+      linear-gradient(180deg, rgba(231, 194, 115, .05), transparent 30%),
+      linear-gradient(180deg, #0c0b0d, #060606);
+    border-left-color: rgba(231, 194, 115, .22);
+    /* On shorter windows the panel used to run out of room: flex squeezed the Group/Table View
+       switch to 0px (it vanished) and the bottom lines were cut off. Every block now keeps its
+       size and the panel scrolls instead, with no visible scrollbar in the narrow column. */
+    overflow-y: auto; overflow-x: hidden; scrollbar-width: none;
+  }
+  .lobby-side::-webkit-scrollbar { display: none; }
+  .lobby-side > * { flex-shrink: 0; }
+  .lobby-side .view-toggle {
+    margin: 4px 6px 0; padding: 2px; border-radius: 999px; overflow: visible;
+    border: 1px solid rgba(231, 194, 115, .28);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .015)), #0d0c0e;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06);
+  }
+  .lobby-side .view-toggle button { border-radius: 999px; font-size: 11.5px; }
+  .lobby-side .view-toggle button:not(.on):hover { color: #fff; background: rgba(255, 255, 255, .06); }
+  .lobby-side .view-toggle button.on {
+    color: #2a1a03; font-weight: 800;
+    background: linear-gradient(180deg, #f8d97c, #c9962f);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 0 10px -2px rgba(242, 196, 92, .7);
+  }
+
+  .lobby-side .mini-actions .btn-red {
+    background: linear-gradient(180deg, #f04a5a, #b3172a 60%, #8e1020);
+    box-shadow: 0 0 0 1px rgba(242, 196, 92, .45), 0 6px 16px -4px rgba(220, 40, 60, .6), inset 0 1px 0 rgba(255, 255, 255, .3);
+  }
+  .lobby-side .mini-actions .btn-dark {
+    border: 1px solid rgba(255, 255, 255, .12);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .03)), #121214;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1);
+  }
+
+  .lobby-side .sp-list {
+    padding: 0 6px; border: 1px solid rgba(255, 255, 255, .08); border-radius: 10px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .012));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06);
+  }
+  .lobby-side .sp-head { color: #f2d58a; }
+  .lobby-side .sp-empty { margin: 3px 4px 4px; color: #a9a49a; }
+
+  .lobby-side .gi-link {
+    width: calc(100% - 16px); padding: 5px 0; border-radius: 999px; text-decoration: none; font-weight: 700;
+    color: #a8c8ff; border: 1px solid rgba(120, 170, 255, .3);
+    background: linear-gradient(180deg, rgba(120, 170, 255, .12), rgba(120, 170, 255, .03));
+  }
+  .lobby-side .gi-link:hover { color: #fff; border-color: rgba(120, 170, 255, .6); }
+
+  .lobby-side .mini-stats {
+    margin: 8px 8px 0; border-color: rgba(231, 194, 115, .3); border-radius: 10px;
+    background:
+      radial-gradient(80% 60% at 50% 0%, rgba(231, 194, 115, .12), transparent 70%),
+      linear-gradient(180deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .012));
+    box-shadow: 0 6px 16px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .08);
+  }
+  .lobby-side .mini-stats b { text-shadow: 0 0 10px rgba(242, 196, 92, .45); }
+  /* The game/mode footer line (its spacing is set inline). */
+  .lobby-side > div:last-child { background: linear-gradient(180deg, rgba(255, 255, 255, .03), transparent); }
+
+  .lobby-side .side-table-head {
+    position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 7px;
+    margin: 6px 6px 0; padding: 7px 10px 7px 12px; border-radius: 10px;
+    border: 1px solid rgba(242, 196, 92, .3);
+    background: radial-gradient(90% 120% at 0% 0%, rgba(242, 196, 92, .12), transparent 70%), linear-gradient(180deg, #17150f, #0c0b09);
+    box-shadow: inset 0 1px 0 rgba(255, 241, 194, .1), 0 6px 14px rgba(0, 0, 0, .4);
+  }
+  .lobby-side .side-table-head::before {
+    content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0;
+    background: linear-gradient(180deg, #fff1c2, #d8b15f); box-shadow: 0 0 8px rgba(242, 196, 92, .8);
+  }
+  .lobby-side .side-table-head b { grid-column: 1 / 4; grid-row: 1; min-width: 0; font-size: 14px; font-weight: 800; color: #fff6d6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lobby-side .side-table-meta { display: contents; font-size: 11px; color: #a9a39a; }
+  .lobby-side .side-table-meta i {
+    grid-column: 1; grid-row: 2; font-size: 11px; font-style: normal; font-weight: 800; padding: 0 7px; border-radius: 999px; line-height: 18px; color: #f2d58a;
+    font-variant-numeric: tabular-nums; border: 1px solid rgba(242, 196, 92, .45); background: rgba(242, 196, 92, .12);
+  }
+  .lobby-side .side-table-meta em { grid-column: 2; grid-row: 2; min-width: 0; font-size: 11px; font-style: normal; color: #a9a39a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lobby-side .side-table-meta small { grid-column: 3; grid-row: 2; white-space: nowrap; font-size: 11px; font-weight: 700; color: #7ff0a6; font-variant-numeric: tabular-nums; }
+  /* With the two-line head above it, the panel fits 1440x900 without scrolling. */
+  .lobby-side .mini-table-wrap { padding: 4px 8px 0; }
+  .lobby-side :is(.sp-list, .gi-link) { margin-top: 5px; }
+  .lobby-side .mini-stats { margin-top: 5px; }
+  .lobby-side .mini-stats .between > span:first-child { white-space: nowrap; }
+  .lobby-side .mini-stats-label {
+    margin: 6px 0 2px; padding-top: 6px; border-top: 1px solid rgba(242, 196, 92, .18);
+    font-size: 9.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #c9a86a;
+  }
+}
+/* Narrow desktop: the jackpot figure steps down a size so "Last jackpot" keeps one line. */
+@media (min-width: 761px) and (max-width: 1180px) {
+  .lobby-side .mini-stats .between > b { font-size: 12px; }
+}

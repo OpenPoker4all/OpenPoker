@@ -1,6 +1,6 @@
 // Lobby, promo and chrome art generator (chrome/*, ocean/*, ui/*).
 // Run from the repo root: node tools/original-assets/lobby.mjs
-// chrome/logo.png and the chrome/tab_*.png plates are DanGG's own artwork and are intentionally left untouched.
+// chrome/logo.png and the chrome/tab_*.png plates are OpenPlayers's own artwork and are intentionally left untouched.
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { OUT, closeRenderer, manifestEntries } from './render.mjs';

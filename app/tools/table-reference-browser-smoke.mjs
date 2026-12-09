@@ -6,9 +6,9 @@ import { existsSync } from 'node:fs';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import puppeteer from 'puppeteer-core';
-import { DatabaseSync } from 'node:sqlite';
 import WebSocket from 'ws';
 import { startSandbox } from './contributor-sandbox.mjs';
+import { writeFixture } from '../server/test-helpers.js';
 
 assert.equal(process.argv.length, 2, 'No URL or command-line arguments are accepted.');
 
@@ -105,8 +105,9 @@ async function seatCash(players, tableId, buyin, firstSeat = 0) {
 
 /** Events start on schedule, never early: bring the fixture's start time to now. */
 function makeDue(tournamentId) {
-  const db = new DatabaseSync(path.join(sandbox.directory, 'data', 'ggpoker.db'));
-  try { db.prepare('UPDATE tournaments SET start_at=? WHERE id=?').run(new Date(Date.now() - 1000).toISOString(), tournamentId); } finally { db.close(); }
+  writeFixture(path.join(sandbox.directory, 'data'), (db) => {
+    db.prepare('UPDATE tournaments SET start_at=? WHERE id=?').run(new Date(Date.now() - 1000).toISOString(), tournamentId);
+  });
 }
 
 async function prepareTournament(hero, players, tournamentId) {
@@ -145,6 +146,59 @@ async function drag(x1, y1, x2, y2) {
     await page.mouse.move(x1,y1); await page.mouse.down();
     await page.mouse.move(x2,y2,{steps:8}); await page.mouse.up();
   }
+}
+
+async function verifyCardMaterialCascade() {
+  const skins = ['red-pattern', 'blue-pattern', 'green-pattern', 'black-pattern', 'orange-pattern', 'pink-pattern', 'gray-pattern', 'gg-gray', 'red-plain'];
+  const result = await page.evaluate((ids) => {
+    const fixture = document.createElement('div');
+    fixture.id = 'card-material-cascade-fixture';
+    fixture.className = 'four-color';
+    fixture.style.cssText = 'position:fixed;left:-10000px;top:0;';
+    try {
+      const backs = ids.map((id) => {
+        const wrapper = document.createElement('div');
+        wrapper.className = `back-skin-${id}`;
+        const card = document.createElement('div');
+        card.className = 'pcard back';
+        wrapper.append(card);
+        fixture.append(wrapper);
+        return { id };
+      });
+      for (const suit of ['d', 'c']) {
+        const card = document.createElement('div');
+        card.className = `pcard s-${suit}`;
+        card.innerHTML = '<span class="rank">A</span><span class="suit">♦</span>';
+        fixture.append(card);
+      }
+      document.body.append(fixture);
+      // Re-read after attachment so the result proves the loaded page cascade.
+      for (const back of backs) {
+        const card = fixture.querySelector(`.back-skin-${back.id} .pcard.back`);
+        const style = getComputedStyle(card);
+        Object.assign(back, { image: style.backgroundImage, size: style.backgroundSize, repeat: style.backgroundRepeat });
+      }
+      const colors = {};
+      for (const [selector, key] of [['.pcard.s-d', 'diamond'], ['.pcard.s-c', 'club']]) {
+        const card = fixture.querySelector(selector);
+        colors[key] = {
+          rank: getComputedStyle(card.querySelector('.rank')).color,
+          suit: getComputedStyle(card.querySelector('.suit')).color,
+        };
+      }
+      return { backs, colors };
+    } finally {
+      fixture.remove();
+    }
+  }, skins);
+  for (const back of result.backs) {
+    assert.ok(back.image.includes(`/assets/cards/backs/${back.id}.png`), `${back.id} selected back image was replaced: ${back.image}`);
+    assert.equal(back.size, '100% 100%', `${back.id} must fill the whole card instead of tiling`);
+    assert.equal(back.repeat, 'no-repeat', `${back.id} must not tile`);
+  }
+  assert.deepEqual(result.colors.diamond, { rank: 'rgb(47, 122, 208)', suit: 'rgb(47, 122, 208)' });
+  assert.deepEqual(result.colors.club, { rank: 'rgb(47, 154, 82)', suit: 'rgb(47, 154, 82)' });
+  checks.push('All nine selected card backs fill without tiling; four-colour ranks and suits retain blue/green ink.');
 }
 
 async function driveBrowserHeroToFlop(clients, tableId, untilReveal = false, checkFlop = false) {
@@ -275,11 +329,33 @@ async function capture(kind, width, height, clients, tableId) {
     assert.equal(await page.$eval('.tchat-dock', n=>getComputedStyle(n).visibility), 'hidden', 'Betting replaces the table tools during our turn');
     await page.waitForFunction(()=>Math.abs(parseFloat(getComputedStyle(document.querySelector('.action-bar')).bottom))<1);
   }
+  const seatLayers=await page.$$eval('.table-stage .seat:not(.seat-take)',seats=>seats.flatMap(seat=>{
+    const cards=seat.querySelector(':scope > .cards'),avatar=seat.querySelector(':scope > .avatar-wrap'),plate=seat.querySelector(':scope > .plate');
+    if(!cards||!avatar||!plate)return [];
+    return [{hero:seat.classList.contains('me'),portrait:!!seat.closest('.table-stage.stage-portrait'),faceUp:!!cards.querySelector('.pcard:not(.back)'),cards:Number(getComputedStyle(cards).zIndex),avatar:Number(getComputedStyle(avatar).zIndex),plate:Number(getComputedStyle(plate).zIndex)}];
+  }));
+  assert.ok(seatLayers.length>0,'Dealt seats must be checked for card layering');
+  assert.ok(seatLayers.some(s=>s.faceUp),'The hero hand must be among the checked seats');
+  assert.ok(seatLayers.every(s=>{
+    if(!s.faceUp) return s.cards<s.avatar&&s.cards<s.plate;
+    // GG-style portrait hero: the name plate and flag stay in front while the live hand
+    // rests on it, so only the avatar must stay behind the cards there. Readability of the
+    // ranks/suits is still guarded by the elementFromPoint check below.
+    if(s.hero&&s.portrait) return s.cards>s.avatar;
+    return s.cards>s.avatar&&s.cards>s.plate;
+  }),`Face-down cards tuck behind avatars and plates; face-up cards stay in front: ${JSON.stringify(seatLayers)}`);
+  // Every face-up hole card must be the top element at its own center, or the player cannot read it.
+  const hiddenFaces=await page.$$eval('.table-stage .seat > .cards .pcard:not(.back)',faces=>faces.filter(card=>{
+    const r=card.getBoundingClientRect(),top=document.elementFromPoint(r.left+r.width/2,r.top+Math.min(14,r.height/2));
+    return !top||!card.contains(top)&&top!==card;
+  }).map(card=>card.getAttribute('aria-label')));
+  assert.deepEqual(hiddenFaces,[],'Face-up hole cards must not be covered');
   await page.screenshot({ path: path.join(artifacts, `${kind}-${width}x${height}.png`) });
   if (desktop) {
-    await page.click('[aria-label="Emoticons"]');
+    // The GG phone hero mounts its own seat-level smiley with the same aria-label, so scope to the dock.
+    await page.click('.tchat-dock [aria-label="Emoticons"]');
     await page.waitForSelector('.reaction-picker', {visible:true});
-    await page.click('[aria-label="Emoticons"]');
+    await page.click('.tchat-dock [aria-label="Emoticons"]');
     await page.waitForSelector('.reaction-picker', {hidden:true});
   }
   if (kind === 'cash') {
@@ -321,6 +397,8 @@ async function verifyAutomaticReveal(clients, tableId, kind) {
   ]);
   await page.waitForSelector('.cardSqueeze', {hidden:true});
   assert.equal(await page.$('.squeeze-particles'), null);
+  // Open sits where Raise is: the bar ignores taps for a moment after the squeeze, so that tap cannot act.
+  if (phone) assert.ok(await page.$eval('.action-bar', n => n.classList.contains('squeeze-settle') && getComputedStyle(n).pointerEvents === 'none'), 'The tap on Open cannot reach the action bar');
   assert.equal(await page.$eval('.seat.me .cards', n => getComputedStyle(n).visibility), 'visible');
   await page.click('.reveal-toggle');
   assert.equal(await page.$eval('.reveal-toggle', n => n.getAttribute('aria-pressed')), 'false');
@@ -412,6 +490,7 @@ try {
   await page.goto(`${sandbox.url}/#/table/${encodeURIComponent(cash.id)}?buyin=5000&seat=0`, { waitUntil: 'domcontentloaded' });
   if (phone) viewports = [await page.evaluate(() => [innerWidth, innerHeight])];
   await page.waitForSelector('.seat.me', { visible: true });
+  await verifyCardMaterialCascade();
   await page.waitForSelector('.ls-content:not([inert])');
   await driveBrowserHeroToFlop(cashClients, cash.id);
   for (const [width, height] of viewports) {
@@ -421,6 +500,7 @@ try {
   if (!phone) await page.setViewport({ width: viewports[0][0], height: viewports[0][1], deviceScaleFactor: 1, isMobile: !desktop, hasTouch: !desktop });
   await page.waitForSelector(`.table-stage.stage-${desktop ? 'wide' : 'portrait'}`);
   await allowInspectionTime(cash.id, 10);
+  await page.waitForSelector('.action-bar:not(.squeeze-settle)');
   await page.click('.action-bar .act-check:not(:disabled)');
   await page.waitForSelector('.action-bar .act-check:not(:disabled)', { hidden: true });
   await driveBrowserHeroToFlop(cashClients, cash.id);

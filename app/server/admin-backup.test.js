@@ -33,6 +33,7 @@ after(async () => {
 const tempEntries = () => fs.readdirSync(tempRoot);
 const backupRows = () => {
   const db = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'), { readOnly: true });
+  db.exec('PRAGMA busy_timeout = 5000');
   try { return db.prepare("SELECT actor, detail FROM audit_log WHERE action = 'backup' ORDER BY id").all(); }
   finally { db.close(); }
 };

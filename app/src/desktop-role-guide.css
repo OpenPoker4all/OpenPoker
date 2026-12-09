@@ -1,0 +1,80 @@
+/* "Choose your next chapter" on desktop (bottom of My Game Profile): the whole section sits on one
+   glass panel with a gold-lit edge, so the kicker, title, intro line and closing note are no longer
+   loose; the kicker is a gold pill and the title gold; the Contributor / Organizer / Marketplace
+   switch is one glass track with a gold active tab; the three cards are glass with a top sheen,
+   their step label as a gold pill, the featured card glowing gold; card buttons are gold glass
+   pills, the featured one glossy gold; the closing note sits on a glass strip.
+   Scoped to .profile-role-guide, so the workspace tab bars elsewhere are not touched. Loaded last. */
+@media (min-width: 761px) {
+  .profile-role-guide {
+    position: relative; overflow: hidden; padding: 24px 26px 22px 30px; border-radius: 20px;
+    border: 1px solid rgba(231, 194, 115, .28);
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .01) 40%),
+      radial-gradient(60% 50% at 0% 0%, rgba(231, 194, 115, .12), transparent 65%),
+      radial-gradient(50% 40% at 100% 0%, rgba(150, 70, 140, .14), transparent 60%),
+      #121114;
+    box-shadow: 0 16px 36px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .1);
+  }
+  .profile-role-guide::before {
+    content: ''; position: absolute; left: 0; top: 22px; width: 3px; height: 120px; border-radius: 0 3px 3px 0;
+    background: linear-gradient(180deg, #fff1c2, #d8b15f); box-shadow: 0 0 10px rgba(231, 194, 115, .8);
+  }
+  .profile-role-guide > .profile-role-eyebrow {
+    display: inline-block; margin: 0; padding: 4px 11px; border-radius: 999px;
+    border: 1px solid rgba(231, 194, 115, .45); background: rgba(231, 194, 115, .1);
+  }
+  .profile-role-guide > h2 {
+    margin-top: 12px;
+    background: linear-gradient(180deg, #fff 8%, #f2d58a 55%, #c9962f 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+
+  .profile-role-guide .profile-workspace-tabs {
+    border-radius: 999px; padding: 5px; gap: 5px; border-color: rgba(231, 194, 115, .28);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .015)), rgba(10, 10, 11, .85);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), inset 0 -1px 3px rgba(0, 0, 0, .6);
+  }
+  .profile-role-guide .profile-workspace-tabs button { min-height: 44px; border-radius: 999px; }
+  .profile-role-guide .profile-workspace-tabs button:hover:not(.active) { color: #fff; background: rgba(255, 255, 255, .07); border-color: transparent; }
+  .profile-role-guide .profile-workspace-tabs button.active {
+    color: #2a1a03; border-color: transparent;
+    background: linear-gradient(180deg, #f8d97c, #c9962f);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 0 14px -3px rgba(242, 196, 92, .7);
+  }
+
+  .profile-role-guide .profile-role-cards article {
+    border-radius: 18px; border-color: rgba(231, 194, 115, .22);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .012) 40%), #17151a;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .09);
+  }
+  .profile-role-guide .profile-role-cards .profile-role-featured {
+    border-color: rgba(242, 196, 92, .55);
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .012) 40%),
+      radial-gradient(80% 50% at 50% 0%, rgba(242, 196, 92, .14), transparent 70%), #17151a;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .12), 0 0 30px -8px rgba(242, 196, 92, .55);
+  }
+  .profile-role-guide .profile-role-cards article > span {
+    align-self: flex-start; padding: 3px 10px; border-radius: 999px; color: #f2d58a;
+    border: 1px solid rgba(231, 194, 115, .45); background: rgba(231, 194, 115, .1);
+  }
+  .profile-role-guide .profile-role-cards .profile-role-terms { border-top-color: rgba(231, 194, 115, .2); }
+  .profile-role-guide .profile-role-cards button {
+    border-radius: 999px; color: #f2d58a; border-color: rgba(231, 194, 115, .45);
+    background: linear-gradient(180deg, rgba(242, 196, 92, .18), rgba(242, 196, 92, .05));
+    box-shadow: inset 0 1px 0 rgba(255, 236, 190, .15);
+  }
+  .profile-role-guide .profile-role-cards button:hover { color: #fff; border-color: rgba(242, 196, 92, .75); background: linear-gradient(180deg, rgba(242, 196, 92, .26), rgba(242, 196, 92, .08)); }
+  .profile-role-guide .profile-role-cards .profile-role-featured button {
+    color: #2a1a03; border-color: rgba(255, 241, 194, .6);
+    background: linear-gradient(180deg, #ffe79a, #e0b04a 45%, #a97a18);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 8px 20px -6px rgba(242, 196, 92, .7);
+  }
+
+  .profile-role-guide > .profile-role-note {
+    margin: 0; padding: 10px 14px; border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, .08);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .012));
+  }
+}

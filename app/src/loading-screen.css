@@ -1,21 +1,25 @@
 .ls-content { display: contents; }
-.ls { position: fixed; inset: 0; z-index: 2000; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; height: 100dvh; box-sizing: border-box; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); overflow: hidden; background: #100516; color: #fff; }
-.ls-poster { display: block; min-width: 0; min-height: 0; width: 100%; height: 100%; object-fit: contain; }
-.ls-poster--hidden { opacity: 0; }
-.ls-video { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
-.ls--leaving .ls-video { opacity: 0; }
-.ls-ambient { display: none; position: absolute; z-index: -1; inset: -12%; background: center / cover no-repeat; filter: blur(64px) brightness(.26) saturate(.9) hue-rotate(12deg); pointer-events: none; }
-@media (min-aspect-ratio: 11/20) { .ls-ambient { display: block; } }
-.ls--leaving .ls-ambient { opacity: 0; }
-.ls-particles { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.ls--leaving { background: transparent; pointer-events: none; }
-.ls--leaving .ls-poster { opacity: 0; }
-.ls-fallback { position: absolute; text-align: center; font: 700 24px/1.6 system-ui; color: #ffd54a; }
-.ls-progress { position: absolute; bottom: max(8px, env(safe-area-inset-bottom)); left: 50%; translate: -50% 0; display: grid; gap: 5px; justify-items: center; padding: 8px 16px; border-radius: 12px; background: #100516e8; font-size: 12px; }
-.ls-progress progress { width: 180px; height: 4px; accent-color: #ffd54a; }
+/* Startup on plain black: the OpenPlayers logo, then Dan's OpenPoker card, then a fade into the app. */
+.ls { position: fixed; inset: 0; z-index: 2000; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; height: 100dvh; box-sizing: border-box; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); overflow: hidden; background: #070507; color: #fff; transition: opacity .45s ease-out; }
+.ls > * { grid-area: 1 / 1; }
+.ls-logo { display: grid; justify-items: center; gap: 14px; width: min(78vw, 560px); transition: opacity .5s ease-out, transform .5s ease-out; }
+.ls-logo img { display: block; width: 100%; height: auto; animation: ls-logo-in 1.1s cubic-bezier(.2, .8, .2, 1) .15s both; }
+.ls-rule { display: block; width: 62%; height: 1px; background: linear-gradient(90deg, transparent, #e8c26a 30%, #fff3cf 50%, #e8c26a 70%, transparent); transform-origin: center; animation: ls-rule .8s cubic-bezier(.2, .8, .2, 1) .9s both; }
+.ls-tag { margin: 0; font: 600 12px/1 system-ui, sans-serif; letter-spacing: .42em; text-indent: .42em; text-transform: uppercase; color: #e8c26a; animation: ls-fade-in .7s ease-out 1.25s both; }
+.ls--card .ls-logo, .ls--leaving .ls-logo { opacity: 0; transform: scale(.97); }
+/* The card fills the whole screen, edge to edge, on every device. */
+.ls-card { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: center top; animation: ls-fade-in .6s ease-out both; }
+.ls-card--whole { object-fit: contain; }
+.ls--leaving { opacity: 0; pointer-events: none; }
+.ls-fallback { text-align: center; font: 700 24px/1.6 system-ui; color: #e8c26a; animation: ls-fade-in .6s ease-out both; }
+/* A corner pill, clear of the card's centred text. */
+.ls-skip { position: absolute; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); margin: 0; padding: 7px 12px; border-radius: 999px; background: #070507cc; font: 600 12px/1 system-ui, sans-serif; letter-spacing: .08em; color: #e8c26a; animation: ls-fade-in .4s ease-out both; }
+.ls-progress { align-self: end; margin-bottom: max(10px, env(safe-area-inset-bottom)); display: grid; gap: 5px; justify-items: center; padding: 8px 16px; border-radius: 12px; background: #070507ee; font-size: 12px; }
+.ls-progress progress { width: 180px; height: 4px; accent-color: #e8c26a; }
+@keyframes ls-logo-in { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes ls-rule { from { opacity: 0; transform: scaleX(0); } to { opacity: 1; transform: scaleX(1); } }
+@keyframes ls-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
-  .ls--leaving { animation: ls-fade .2s ease-out both; }
-  .ls--leaving .ls-poster { opacity: 1; }
-  .ls-particles { display: none; }
+  .ls, .ls-logo { transition: none; }
+  .ls-logo img, .ls-rule, .ls-tag, .ls-card, .ls-fallback, .ls-skip { animation: none; }
 }
-@keyframes ls-fade { to { opacity: 0; } }

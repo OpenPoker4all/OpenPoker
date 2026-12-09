@@ -11,6 +11,8 @@ export type CasinoAccess = {
   readonly badge: string | null;
   readonly title: string;
   readonly copy: string;
+  /** The one-line version of `copy` for the desktop banner. */
+  readonly line: string;
   readonly actions: readonly CasinoAction[];
 };
 
@@ -21,6 +23,7 @@ const VISITOR: CasinoAccess = Object.freeze({
   badge: null,
   title: 'Play the casino free',
   copy: 'Every game runs on free Play Money. Start as a guest in one tap, or log in to keep your chips.',
+  line: 'Every game runs on free Play Money.',
   actions: Object.freeze<CasinoAction[]>([
     { key: 'guest', label: 'Play free as guest', primary: true },
     { key: 'login', label: 'Log in', primary: false },
@@ -28,7 +31,7 @@ const VISITOR: CasinoAccess = Object.freeze({
 });
 
 const PLAYER: CasinoAccess = Object.freeze({
-  kind: 'player', showBanner: false, showGamingo: true, badge: null, title: '', copy: '', actions: Object.freeze([]),
+  kind: 'player', showBanner: false, showGamingo: true, badge: null, title: '', copy: '', line: '', actions: Object.freeze([]),
 });
 
 /** The account wording shared with the Profile page (accountIdentity() in accountHub.ts). */
@@ -45,6 +48,7 @@ export function casinoAccess(user: { readonly id: number } | null | undefined, i
     badge: identity.badge,
     title: 'You are playing as a guest',
     copy: identity.upgradeCopy || '',
+    line: 'Progress stays on this device until you create a free account.',
     actions: Object.freeze<CasinoAction[]>([{ key: 'register', label: 'Create free account', primary: true }]),
   });
 }

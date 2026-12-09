@@ -75,7 +75,7 @@ test('showdownFocus is empty for fold wins, hidden cards, run-it-twice and short
 });
 
 test('showdownFocus reads hole cards from hands, not the made five in winners (live payload)', () => {
-  // Captured from a live DanGG 'win' event: one winner across three pots.
+  // Captured from a live OpenPlayers 'win' event: one winner across three pots.
   const result = {
     reason: 'showdown',
     board: ['7h', 'Kc', 'Jh', '7s', 'Ah'],

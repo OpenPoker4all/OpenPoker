@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { DEFAULT_NOTE_COLOR, noteColorHex, noteColorTitle, normalizeLabels } from '../lib/noteColors';
 import { NoteColorPicker } from '../components/NoteColorPicker';
 import { NoteLabelEditor } from '../components/NoteLabelEditor';
-import { api, money } from '../lib/api';
+import { api } from '../lib/api';
 import { useApp } from '../lib/store';
 import { sound } from '../lib/sound';
 import { PageShell } from '../components/PageShell';
@@ -17,6 +17,8 @@ import { MobileBackBar } from '../components/mobile/MobileGameList';
 import { PROMO_ART } from '../lib/promoArt';
 import { oceanRank } from '../lib/oceanRank';
 import { OceanRankStrip } from '../components/ocean/OceanRankStrip';
+import { appLocale } from '../lib/appLocale';
+import { playMoney } from '../lib/tournamentMoney';
 
 const TABS = [
   { key: 'overview', label: 'Overview' },
@@ -32,7 +34,7 @@ const TABS = [
 ];
 
 const PROMOS = [
-  ['Daily Chip Flipout', '#ThanksDanGG', PROMO_ART.flipout],
+  ['Daily Chip Flipout', '#ThanksOpenPlayers', PROMO_ART.flipout],
   ['Prize Wheel', 'Spin the wheel', PROMO_ART.wheel],
   ['Player Care', 'Bad beat protection', PROMO_ART.care],
   ['Welcome Bonus', 'New player package', PROMO_ART.welcome],
@@ -144,7 +146,7 @@ export function MyPage() {
         <div className="mp-wintabs" role="tablist" aria-label="Account windows">
           <button type="button" role="tab" aria-selected="true" className="on">My Page</button>
           <button type="button" role="tab" onClick={() => navigate('/propbet')}>Prop Bet</button>
-          <button type="button" role="tab" onClick={() => navigate('/ocean')}>DanGG Rewards</button>
+          <button type="button" role="tab" onClick={() => navigate('/ocean')}>OpenPlayers Rewards</button>
           <button type="button" role="tab" onClick={() => navigate('/promotions')}>My Promo</button>
           <button type="button" role="tab" onClick={() => navigate('/settings')}>Game Settings</button>
           <button type="button" className="mp-close" aria-label="Close My Page" onClick={() => navigate('/')}>✕</button>
@@ -210,7 +212,7 @@ export function MyPage() {
           <div className="grid g2">
             {missions.map((m) => (
               <div key={m.id} className="card">
-                <div className="between"><b style={{ color: '#f0f0f0' }}>{m.title}</b><span className="gold small">{money(m.reward)}</span></div>
+                <div className="between"><b style={{ color: '#f0f0f0' }}>{m.title}</b><span className="gold small">{playMoney(m.reward)}</span></div>
                 <div className="muted small" style={{ margin: '4px 0 10px' }}>{m.description}</div>
                 <div className="progress"><i style={{ width: `${Math.min(100, (m.progress / m.goal) * 100)}%` }} /></div>
                 <div className="between" style={{ marginTop: 6 }}>
@@ -242,7 +244,7 @@ export function MyPage() {
             </div>
             <div className="card" style={{ textAlign: 'center' }}>
               <div style={{ fontSize: 34 }}>💎</div>
-              <div className="stat-big">{(user?.gems ?? 0).toLocaleString()}</div>
+              <div className="stat-big">{(user?.gems ?? 0).toLocaleString(appLocale())}</div>
               <div className="muted small">Ocean gems</div>
               <button className="btn btn-ghost btn-sm" style={{ marginTop: 10 }} onClick={() => navigate('/ocean')}>Open gem store</button>
             </div>
@@ -410,7 +412,7 @@ export function MyPage() {
                 {leaders.slice(0, 20).map((l) => (
                   <tr key={l.rank} style={l.nick === user?.nick ? { background: '#2a2311' } : undefined}>
                     <td>{l.rank}</td><td><div className="row"><Avatar name={l.nick} src={l.avatar} size={22} />{l.nick}</div></td>
-                    <td>VIP {l.vip_level}</td><td className="gold">{l.vip_points.toLocaleString()}</td>
+                    <td>VIP {l.vip_level}</td><td className="gold">{l.vip_points.toLocaleString(appLocale())}</td>
                   </tr>
                 ))}
               </tbody>

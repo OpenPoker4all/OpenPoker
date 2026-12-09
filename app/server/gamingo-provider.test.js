@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { gamingoSignature, createGamingoSandboxProvider } from './gamingo-provider.js';
+import { gamingoOriginAllowed, gamingoSignature, createGamingoSandboxProvider } from './gamingo-provider.js';
 
 const credentials = { operatorId: 'test-operator', keyId: 'key_1234567890abcdef', secret: 'test-secret-not-a-credential' };
 const catalog = { sandbox: true, test_operator: true, games: [{ game_id: 'exit-wins', enabled: true, maintenance: false }] };
@@ -56,4 +56,15 @@ test('provider errors are sanitized and requests are never automatically retried
   const provider = createGamingoSandboxProvider({ ...credentials, fetchImpl: async () => { calls++; throw new Error(credentials.secret); } });
   await assert.rejects(provider.games('intl'), error => error.status === 503 && !error.message.includes(credentials.secret));
   assert.equal(calls, 1);
+});
+
+test('an embedding origin matches exactly or as a listed subdomain wildcard, https only', () => {
+  const allowed = ['https://dangg.live', 'https://*.casino.example'];
+  for (const yes of ['https://dangg.live', 'https://www.casino.example', 'https://m.de.casino.example'])
+    assert.equal(gamingoOriginAllowed(allowed, yes), true, yes);
+  for (const no of ['https://openplayers.live', 'https://casino.example', 'http://dangg.live', 'https://dangg.live.evil.example',
+    'https://evilcasino.example', 'https://www.casino.example:8443', 'https://dangg.live/path', 'null', '', undefined, null])
+    assert.equal(gamingoOriginAllowed(allowed, no), false, String(no));
+  assert.equal(gamingoOriginAllowed(undefined, 'https://dangg.live'), false);
+  assert.equal(gamingoOriginAllowed([], 'https://dangg.live'), false);
 });

@@ -1,0 +1,32 @@
+/* Desktop Casino section headings (Table games, Slots, Arcade, Poker): each title sits on a glass
+   bar with a gold-lit left edge and a gold hairline, like the Home section headings, instead of
+   loose text, and the game count ("5 games") is a small gold glass pill.
+   Loaded after slots.css and premium.css. */
+@media (min-width: 761px) {
+  .casino-section .casino-hub-head {
+    position: relative; align-items: center; min-height: 42px; margin: 18px 0 12px;
+    padding: 6px 12px 6px 16px; border-radius: 14px; overflow: hidden;
+    border: 1px solid rgba(231, 194, 115, .22);
+    background:
+      radial-gradient(60% 160% at 0% 50%, rgba(231, 194, 115, .14), transparent 70%),
+      linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .015));
+    box-shadow: 0 10px 24px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .08);
+  }
+  .casino-section .casino-hub-head::before {
+    content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0;
+    background: linear-gradient(180deg, #fff1c2, #d8b15f); box-shadow: 0 0 10px rgba(231, 194, 115, .8);
+  }
+  .casino-section .casino-hub-head::after {
+    content: ''; position: absolute; left: 16px; right: 16px; bottom: 0; height: 1px; pointer-events: none;
+    background: linear-gradient(90deg, rgba(231, 194, 115, .55), transparent 60%);
+  }
+  .casino-section .casino-hub-head h2 {
+    font-size: 18px; line-height: 1.2;
+    background: linear-gradient(180deg, #fff 8%, #f2d58a 55%, #c9962f 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .casino-section .casino-hub-head > span {
+    padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; color: #f2d58a;
+    border: 1px solid rgba(231, 194, 115, .4); background: rgba(231, 194, 115, .1);
+  }
+}

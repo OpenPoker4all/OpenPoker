@@ -1,0 +1,9 @@
+# Native 44-qualifier payout correction
+
+PLAYGG Romanian mobile, 2 December 2026, 07:05 Go Stage: eight flights produced 45 qualifying occurrences and 44 combined players. The locked pool is 5,720 reference minor units. All 44 posted prizes were observed in the native Main HUD; its changing lower section exposed tenth=95 and eleventh=84 at07:48 local. These are native preview observations; settlement and native wallet receipts are separate evidence.
+
+The fixture `app/server/fixtures/native-flip-go-44-5720.json` contains the complete ladder and immutable screenshot SHA-256 digests, without native account identifiers or images. Awards sum to5,720. The earlier hypothesis of nearest rounding a scaled6,538 pool then assigning the residual to first place predicted94/85 for these two places; actual95/84 disproves that general formula.
+
+OpenPlayers uses the exact observed table only when qualifiers=44 and pool=5,720. Other pools retain their existing policy and are not newly certified. Existing locked Go awards remain authoritative after restoration. The focused test first failed against the prior payout computation, then passed after this correction. The snapshot check models the event controller explicitly locking promised Go awards, as required by its existing contract.
+
+`node research/tournament-audit/flip-live.mjs <artifact.json> --field44-5720` creates a disposable tournament through SuperAdmin, registers312 paid bots in eight flights, and checks44 qualifying players, all played Flip/Go settlements, finishers, final-table history and every payout/wallet receipt. Each bot pays10PLAY+1fee;5,720guarantee keeps the observed pool exact. This is a bot acceptance case for the observed payout table, not a replay of every native flight or proof of the general PLAYGG payout algorithm.

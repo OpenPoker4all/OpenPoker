@@ -47,6 +47,7 @@ test('Spin setup, scoped tickets, funded play and refunds conserve chips', async
     await post(chips + `/spin/${table.id}/start`, owner.token, {});
     assert.equal((await srv.post(rakeRoute, { token: owner.token, body: { rakePercent: 2 } })).status, 409, 'open round locks rake');
     db = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'));
+    db.exec('PRAGMA busy_timeout = 5000');
     db.prepare("UPDATE organizer_chip_spin_rounds SET state='disputed' WHERE table_id=?").run(table.id);
     assert.equal((await srv.del(`/api/tables/host/${table.id}`, { token: owner.token })).status, 409);
     assert.ok(db.prepare('SELECT 1 FROM tables WHERE id=?').get(table.id));

@@ -27,6 +27,20 @@ export function toInt(value, { min = Number.MIN_SAFE_INTEGER, max = Number.MAX_S
 }
 
 /**
+ * Parse a value that must already be a whole number; unlike toInt it never rounds.
+ * Chip/seat WebSocket inputs use this so 2.5 is rejected instead of becoming 3.
+ * @param {unknown} value
+ * @param {{ min?: number, max?: number }} [range]
+ * @returns {number | null}
+ */
+export function toStrictInt(value, { min = Number.MIN_SAFE_INTEGER, max = Number.MAX_SAFE_INTEGER } = {}) {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  if (!Number.isFinite(n) || !Number.isInteger(n) || n < min || n > max) return null;
+  return n;
+}
+
+/**
  * @param {unknown} value
  * @returns {string | null} the trimmed nickname, or null when invalid
  */

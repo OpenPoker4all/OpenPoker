@@ -22,7 +22,8 @@ export function CasinoAccessBanner() {
       <div className="ca-copy">
         {access.badge && <span className="ca-badge">{access.badge}</span>}
         <b>{access.title}</b>
-        <p>{access.copy}</p>
+        <p className="ca-full">{access.copy}</p>
+        <p className="ca-line" title={access.copy}>{access.line}</p>
       </div>
       <div className="ca-actions">
         {access.actions.map((a) => (

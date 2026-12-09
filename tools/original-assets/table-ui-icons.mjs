@@ -1,4 +1,4 @@
-// Clean-room original DanGG table UI status badges, table marker tokens, and dock icons.
+// Clean-room original OpenPlayers table UI status badges, table marker tokens, and dock icons.
 import { PALETTE as P } from './render.mjs';
 import { goldGradient, svg } from './table-kit.mjs';
 

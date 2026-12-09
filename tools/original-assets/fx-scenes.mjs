@@ -1,4 +1,4 @@
-// Original DanGG table effects. Each scene maps progress t (0..1) to one SVG frame.
+// Original OpenPlayers table effects. Each scene maps progress t (0..1) to one SVG frame.
 // Every scene ends fully transparent so a held last frame is invisible.
 import { PALETTE as P } from './render.mjs';
 import {
@@ -49,7 +49,7 @@ export function spinIntro(t, w = 640, h = 360) {
 <circle cx="${cx}" cy="${cy}" r="${f(r * 1.1)}" fill="url(#gold)"/><circle cx="${cx}" cy="${cy}" r="${f(r * 1.02)}" fill="${P.ink}"/>
 <g transform="rotate(${f(angle)} ${cx} ${cy})">${wedges}</g>${bulbs}
 <circle cx="${cx}" cy="${cy}" r="${f(r * 0.24)}" fill="url(#gold)" stroke="${P.goldDeep}" stroke-width="2"/>
-<text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="central" font-family="Georgia, serif" font-style="italic" font-weight="700" font-size="${f(r * 0.13)}" fill="${P.ink}">DanGG</text>
+<text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="central" font-family="Georgia, serif" font-style="italic" font-weight="700" font-size="${f(r * 0.13)}" fill="${P.ink}">OpenPlayers</text>
 <path d="M${cx - r * 0.1} ${f(cy - r * 1.17)} L${cx + r * 0.1} ${f(cy - r * 1.17)} L${cx} ${f(cy - r * 0.9)}Z" fill="${P.red2}" stroke="${P.goldLight}" stroke-width="2"/></g>`;
 
   const titleIn = easeOut(seg(t, 0.04, 0.2));

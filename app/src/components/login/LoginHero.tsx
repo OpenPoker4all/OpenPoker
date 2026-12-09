@@ -76,7 +76,7 @@ export function LoginHero({ variant = 'panel' }: LoginHeroProps) {
       ))}
       {variant === 'panel' && (
         <div className="lh-copy">
-          <p className="lh-kicker">DanGG · Play money poker</p>
+          <p className="lh-kicker">OpenPlayers · Play money poker</p>
           <p className="lh-title"><span>Pull up</span><span>a chair</span></p>
           <p className="lh-sub">Real tables · play chips · zero cash at stake</p>
         </div>
