@@ -1,42 +1,59 @@
-import React, { useState } from 'react';
-import { money } from '../../lib/api';
+import React, { useEffect, useState } from 'react';
+import { api, type MyTicket } from '../../lib/api';
+import {playMoney} from '../../lib/tournamentMoney';
+import {useWalletTotals} from '../../lib/useWalletTotals';
 import { useApp } from '../../lib/store';
 import { sound } from '../../lib/sound';
+import { appLocale } from '../../lib/appLocale';
 
 /** My Wallet (reference 040): the four balances, ticket row and refresh. */
 export function WalletPane() {
   const { user, refreshUser, navigate, toast } = useApp();
+  const totals=useWalletTotals(true,Boolean(user && !user.is_guest));
+  const shown=(n:number|null)=>n===null?'—':n.toLocaleString(appLocale());
   const [busy, setBusy] = useState(false);
+  const [tickets, setTickets] = useState<MyTicket[]>([]);
+  const signedIn = Boolean(user && !user.is_guest);
+  useEffect(() => {
+    if (!signedIn) return;
+    let live = true;
+    api.myTickets().then(r => { if (live) setTickets(r.tickets.filter(t => t.state === 'issued')); }).catch(() => {});
+    return () => { live = false; };
+  }, [signedIn, user?.tickets]);
 
   const refresh = async () => {
     setBusy(true);
     try {
-      await refreshUser();
+      await Promise.all([refreshUser(), totals.reload()]);
       sound.play('coin', { volume: .35 });
       toast({ kind: 'info', title: 'Wallet refreshed' });
     } finally { setBusy(false); }
   };
 
   const cards = [
-    { key: 'usd', label: 'USD Available', value: money(user?.balance ?? 0), accent: 'gold' },
-    { key: 'poker', label: 'Poker Dollar', value: `P$${(user?.play_chips ?? 0).toLocaleString()}`, accent: 'gold' },
-    { key: 'tournament', label: 'Tournament Dollar', value: `T$${(user?.tickets ?? 0).toLocaleString()}`, accent: 'gold' },
-    { key: 'gems', label: 'Gems', value: (user?.gems ?? 0).toLocaleString(), accent: 'violet' },
+    { key:'play',label:'Play Money',value:playMoney(user?.balance ?? 0),accent:'gold' },
+    { key:'chips',label:'Cash Chips',value:shown(totals.cashChips),accent:'gold' },
+    { key:'diamonds',label:'Diamonds',value:shown(totals.diamonds),accent:'violet' },
   ];
 
   return (
     <div className="wallet">
-      <button type="button" className="wallet-refresh" onClick={refresh} disabled={busy}>
-        <span aria-hidden="true">↻</span> {busy ? 'Refreshing…' : 'Refresh'}
-      </button>
+      <header className="mpp-intro wallet-intro">
+        <p className="account-eyebrow">YOUR BALANCES</p>
+        <h2>My wallet</h2>
+        <p className="wallet-note">Play Money is free for practice. Cash Chips belong to your organizers. Diamonds are available through Marketplace.</p>
+        <button type="button" className="wallet-refresh" onClick={refresh} disabled={busy}>
+          <span aria-hidden="true">↻</span> {busy ? 'Refreshing…' : 'Refresh'}
+        </button>
+      </header>
 
       <div className="wallet-cards">
         {cards.map((c) => (
           <div key={c.key} className={'wallet-card wallet-' + c.accent}>
             <span className="wallet-label">{c.label} <i aria-hidden="true">i</i></span>
             <b>{c.value}</b>
-            {c.key === 'poker' && (
-              <button type="button" className="wallet-chip-btn" onClick={() => navigate('/rewards')}>Receive chips</button>
+            {c.key === 'diamonds' && (
+              <button type="button" className="wallet-chip-btn" onClick={() => navigate('/marketplace')}>Marketplace</button>
             )}
           </div>
         ))}
@@ -45,15 +62,25 @@ export function WalletPane() {
       <div className="wallet-ticket">
         <span className="wallet-ticket-label">Ticket <i aria-hidden="true">i</i></span>
         <b>{user?.tickets ?? 0}</b>
-        <button type="button" className="wallet-ticket-link" onClick={() => navigate('/rewards')}>Get more</button>
+        <button type="button" className="wallet-ticket-link" onClick={() => navigate('/marketplace')}>Marketplace</button>
       </div>
+      {tickets.length > 0 && (
+        <ul className="wallet-ticket-list" aria-label="My tickets">
+          {tickets.map(t => (
+            <li key={t.id}>
+              <span>{t.kind === 'seat' ? `Seat · ${t.targetName ?? 'Tournament'}` : `Value ticket · ${playMoney(t.value ?? 0)}`}</span>
+              {t.expiresAt && <small>Expires {new Date(t.expiresAt).toLocaleDateString(appLocale())}</small>}
+            </li>
+          ))}
+        </ul>
+      )}
 
       <div className="wallet-actions">
         <button type="button" className="wallet-action" onClick={() => navigate('/cashier')}>Cashier &amp; transactions</button>
         <button type="button" className="wallet-action" onClick={() => navigate('/rewards')}>Daily freebie</button>
       </div>
 
-      <p className="wallet-note">These demo balances have no cash value and cannot be withdrawn. Organizer Cash Chips and service credits are separate.</p>
+      <p className="wallet-note">Play Money has no cash value. Cash Chips and Diamonds are tracked separately for each organizer.</p>
     </div>
   );
 }

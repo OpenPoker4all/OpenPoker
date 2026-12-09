@@ -6,6 +6,7 @@ import { APP_BUILD, APP_VERSION, buildLabel } from '../lib/version';
 import { ensureCurrentVersion } from '../lib/versionCheck';
 import { useIsPhone } from '../lib/useIsPhone';
 import { LoginHero } from '../components/login/LoginHero';
+import { marketplaceAuthDestination } from '../lib/entryRoute';
 import { landingRoute } from '../lib/phoneNav';
 import { appOfferCaption, detectPlatform, isStandalone } from '../lib/install';
 import { InstallApp } from './InstallApp';
@@ -51,11 +52,16 @@ const GlobeIcon = () => (
 );
 
 export function Login() {
-  const { login, register, navigate, toast, brand, demoAccount, enterGuest } = useApp();
+  const { login, register, navigate, toast, brand, demoAccount, enterGuest, route } = useApp();
   const { lang, setLang, languages } = useI18n();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   // Phones open on a splash (logo, Join, Log in); the form shows after a choice.
   const isPhone = useIsPhone();
+  const playAsGuest = async () => {
+    const target = marketplaceAuthDestination(route);
+    await enterGuest();
+    navigate(target ?? landingRoute(isPhone, route));
+  };
   const [phoneForm, setPhoneForm] = useState(false);
   // "Get the app" opens the install screen over the splash; hidden when already running as the app.
   const [showInstall, setShowInstall] = useState(false);
@@ -63,9 +69,7 @@ export function Login() {
   const [loginId, setLoginId] = useState(() => {
     try { return localStorage.getItem('ggpoker.rememberLogin') || ''; } catch { return ''; }
   });
-  const [password, setPassword] = useState(() => {
-    try { return localStorage.getItem('ggpoker.rememberPassword') || ''; } catch { return ''; }
-  });
+  const [password, setPassword] = useState('');
   const [nick, setNick] = useState('');
   const [email, setEmail] = useState('');
   const [remember, setRemember] = useState(() => {
@@ -89,51 +93,40 @@ export function Login() {
     return () => window.removeEventListener('click', close);
   }, [langOpen]);
 
-  const saveCredentials = (id: string, pw: string) => {
+  const saveLoginId = (id: string) => {
     try {
       if (remember) {
         localStorage.setItem('ggpoker.remember', '1');
         localStorage.setItem('ggpoker.rememberLogin', id);
-        localStorage.setItem('ggpoker.rememberPassword', pw);
       } else {
-        localStorage.removeItem('ggpoker.remember');
+        localStorage.setItem('ggpoker.remember', '0');
         localStorage.removeItem('ggpoker.rememberLogin');
-        localStorage.removeItem('ggpoker.rememberPassword');
       }
     } catch { /* private mode */ }
   };
 
-  const doLogin = async (idArg?: string, pwArg?: string) => {
+  const doLogin = async () => {
     if (busy) return;
-    const id = (idArg ?? loginId).trim();
-    const pw = pwArg ?? password;
+    const id = loginId.trim();
+    const pw = password;
     setErr('');
     if (!id || !pw) { setErr('Enter your account ID and password.'); return; }
-    saveCredentials(id, pw);
-    if (remember && mode === 'login') {
-      try { sessionStorage.setItem('ggpoker.pendingLogin', '1'); } catch { /* private mode */ }
-    }
+    saveLoginId(id);
     setBusy(true);
     try {
-      // Check the deployed build before creating a session. If the client is
-      // stale this updates automatically and the saved credentials resume the
-      // login after the reload.
       const current = await ensureCurrentVersion();
       if (!current) return; // the page is being replaced
-      try { sessionStorage.removeItem('ggpoker.pendingLogin'); } catch { /* private mode */ }
       if (mode === 'login') {
         await login(id, pw);
         sound.play('coin');
         toast({ kind: 'success', title: 'Welcome back', body: 'Good luck at the tables!' });
       } else {
         await register({ login: id, nick: nick.trim() || id, password: pw, email });
-        saveCredentials(id, pw);
         sound.play('coin');
         toast({ kind: 'reward', title: 'Welcome bonus credited', body: 'Your play balance is ready.' });
       }
     } catch (e: any) {
       setErr(e.message || 'Something went wrong');
-      try { sessionStorage.removeItem('ggpoker.pendingLogin'); } catch { /* private mode */ }
       sound.play('fold', { volume: .4 });
     } finally {
       setBusy(false);
@@ -144,27 +137,6 @@ export function Login() {
     e.preventDefault();
     void doLogin();
   };
-
-  // After a forced update the page reloads on the login screen; resume the
-  // login with the credentials saved before the update.
-  useEffect(() => {
-    let pending = false;
-    try { pending = sessionStorage.getItem('ggpoker.pendingLogin') === '1'; } catch { pending = false; }
-    if (!pending) return;
-    try { sessionStorage.removeItem('ggpoker.pendingLogin'); } catch { /* private mode */ }
-    let id = '';
-    let pw = '';
-    try {
-      id = localStorage.getItem('ggpoker.rememberLogin') || '';
-      pw = localStorage.getItem('ggpoker.rememberPassword') || '';
-    } catch { /* private mode */ }
-    if (!id || !pw) return;
-    setLoginId(id);
-    setPassword(pw);
-    void doLogin(id, pw);
-    // Runs once on mount; doLogin reads the saved values explicitly.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const seed = () => {
     setLoginId('DansiDanutz');
@@ -186,7 +158,7 @@ export function Login() {
       <h1 className="login2-sr">The table is waiting. Play money poker.</h1>
 
       <header className="login2-top">
-        <img className="login2-logo" src={brand.logo} alt="DanGG" />
+        <img className="login2-logo" src={brand.logo} alt="OpenPlayers" />
         <div className="login2-top-actions">
           <button type="button" onClick={openHelp}><HelpIcon />Help</button>
           <div className="login2-lang-wrap">
@@ -210,12 +182,12 @@ export function Login() {
       {splash ? (<>
         <LoginHero variant="splash" />
         <div className="login2-splash-body">
-          <img className="login2-splash-logo" src={brand.logo} alt="DanGG" />
+          <img className="login2-splash-logo" src={brand.logo} alt="OpenPlayers" />
           <p className="login2-splash-tag">Play-money poker room</p>
           <div className="login2-splash-actions">
             <button type="button" className="login2-splash-join" onClick={() => openPhoneForm('register')}>Join</button>
             <button type="button" className="login2-splash-login" onClick={() => openPhoneForm('login')}>Log in</button>
-            <button type="button" className="login2-splash-guest" onClick={async () => { await enterGuest(); navigate(landingRoute(isPhone)); }}>Play as guest</button>
+            <button type="button" className="login2-splash-guest" onClick={playAsGuest}>Play as guest</button>
           </div>
           {appCaption && (
             <button type="button" className="login2-splash-app" onClick={() => setShowInstall(true)}>
@@ -249,7 +221,7 @@ export function Login() {
               <label htmlFor="login-id">Account ID or nickname</label>
               <div className="login2-input">
                 <UserIcon />
-                <input id="login-id" value={loginId} onChange={(e) => setLoginId(e.target.value)} autoFocus autoComplete="username" placeholder="Your DanGG.Live ID" required />
+                <input id="login-id" value={loginId} onChange={(e) => setLoginId(e.target.value)} autoFocus autoComplete="username" placeholder="Your OpenPlayers.Live ID" required />
               </div>
             </div>
 
@@ -278,6 +250,7 @@ export function Login() {
                 <LockIcon />
                 <input
                   id="login-password"
+                  aria-label="Password"
                   type={showPw ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -293,10 +266,10 @@ export function Login() {
 
             {!registering && (
               <div className="login2-row">
-                <label className="login2-remember" title="Keeps your account ID and password on this device">
-                  <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+                <label className="login2-remember" title="Keeps your account ID on this device">
+                  <input type="checkbox" aria-label="Remember account ID" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
                   <span className="login2-check" aria-hidden="true" />
-                  Remember me
+                  Remember account ID
                 </label>
                 <button type="button" className="login2-forgot" onClick={() => setHelpOpen(true)}>Forgot password?</button>
               </div>
@@ -310,7 +283,7 @@ export function Login() {
 
           <div className="login2-sep"><span>or</span></div>
 
-          <button type="button" className="login2-guest" onClick={async () => { await enterGuest(); navigate(landingRoute(isPhone)); }}>Play as guest</button>
+          <button type="button" className="login2-guest" onClick={playAsGuest}>Play as guest</button>
 
           {demoAccount && (
             <button type="button" className="login2-demo" onClick={seed}>Use demo account (DansiDanutz)</button>
@@ -333,18 +306,18 @@ export function Login() {
       </footer>
 
       {helpOpen && (
-        <div className="login2-modal" role="dialog" aria-modal="true" aria-label="Help" onClick={() => setHelpOpen(false)}>
+        <div className="login2-modal" role="dialog" aria-modal="true" aria-label="Help" onClick={() => setHelpOpen(false)} onKeyDown={(e) => { if (e.key === 'Escape') setHelpOpen(false); }}>
           <div className="login2-modal-card" onClick={(e) => e.stopPropagation()}>
             <h3>Need a hand?</h3>
-            <p>DanGG is a play-money poker room. If you are locked out or need a password reset, contact support and include your account ID or nickname.</p>
+            <p>OpenPlayers is a play-money poker room. If you are locked out or need a password reset, contact support and include your account ID or nickname.</p>
             <p className="login2-modal-note">support@dangg.live</p>
-            <button type="button" className="login2-modal-close" onClick={() => setHelpOpen(false)}>Close</button>
+            <button type="button" autoFocus className="login2-modal-close" onClick={() => setHelpOpen(false)}>Close</button>
           </div>
         </div>
       )}
 
       {legal && (
-        <div className="login2-modal" role="dialog" aria-modal="true" aria-label={legal === 'terms' ? 'Terms' : 'Privacy'} onClick={() => setLegal(null)}>
+        <div className="login2-modal" role="dialog" aria-modal="true" aria-label={legal === 'terms' ? 'Terms' : 'Privacy'} onClick={() => setLegal(null)} onKeyDown={(e) => { if (e.key === 'Escape') setLegal(null); }}>
           <div className="login2-modal-card" onClick={(e) => e.stopPropagation()}>
             <h3>{legal === 'terms' ? 'Terms of play' : 'Privacy'}</h3>
             {legal === 'terms' ? (
@@ -362,7 +335,7 @@ export function Login() {
                 <p>Contact Support about your data or deletion requests. Financial and reconciliation records may need to remain available after account closure.</p>
               </>
             )}
-            <button type="button" className="login2-modal-close" onClick={() => setLegal(null)}>Close</button>
+            <button type="button" autoFocus className="login2-modal-close" onClick={() => setLegal(null)}>Close</button>
           </div>
         </div>
       )}

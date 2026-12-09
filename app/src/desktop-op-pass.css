@@ -1,0 +1,62 @@
+/* OP Pass button at the foot of the right rail, on desktop. It was a dark gold-edged pill like
+   the shortcuts above it. The pass is the premium membership, so it now reads as a pass card:
+   - A black-and-gold ticket with notched sides and an engraved inner frame.
+   - A slowly turning holographic gold rim (conic gradient on --op-pass-spin), stopped when reduced
+     motion is on.
+   - The star in a glossy gold medallion, "OP PASS" in gold-foil capitals with a small "Season"
+     line under it.
+   - Hover lifts it and brightens the rim; press sinks it.
+   Loaded after desktop-rail.css and desktop-rail-shortcuts.css. */
+@property --op-pass-spin { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+
+@media (min-width: 761px) {
+  .lobby-rail .rail-btn.gold {
+    position: relative; isolation: isolate; height: 46px; padding: 0 5px 0 8px; gap: 6px;
+    border: 0; border-radius: 12px; overflow: visible;
+    font-size: 0; /* the label is redrawn below, in two lines */
+    background:
+      radial-gradient(90% 140% at 0% 50%, rgba(242, 196, 92, .22), transparent 60%),
+      linear-gradient(180deg, #1d1810, #0b0907);
+    box-shadow: 0 8px 18px -6px rgba(0, 0, 0, .7), 0 0 16px -6px rgba(242, 196, 92, .7);
+    transform: none; transition: transform .18s ease, box-shadow .18s ease;
+    -webkit-mask:
+      radial-gradient(circle at 0 50%, transparent 5px, #000 5.5px) left / 51% 100% no-repeat,
+      radial-gradient(circle at 100% 50%, transparent 5px, #000 5.5px) right / 51% 100% no-repeat;
+            mask:
+      radial-gradient(circle at 0 50%, transparent 5px, #000 5.5px) left / 51% 100% no-repeat,
+      radial-gradient(circle at 100% 50%, transparent 5px, #000 5.5px) right / 51% 100% no-repeat;
+  }
+  /* Holographic gold rim. */
+  .lobby-rail .rail-btn.gold::before {
+    content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; padding: 1.5px; pointer-events: none;
+    background: conic-gradient(from var(--op-pass-spin), #a97a18, #fff1c2, #e0b04a, #7a5410, #ffe79a, #c9962f, #a97a18);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+            mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    animation: opPassSpin 7s linear infinite;
+  }
+  /* Engraved inner frame and the two-line label. */
+  .lobby-rail .rail-btn.gold::after {
+    content: 'OP PASS\A Season'; display: block; margin: 0; white-space: pre; position: static; flex: 1 1 auto; min-width: 0; text-align: left;
+    font-size: 10px; font-weight: 900; line-height: 1.15; letter-spacing: .03em;
+    background: linear-gradient(180deg, #fff 10%, #f2d58a 55%, #c9962f); -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .lobby-rail .rail-btn.gold .ico {
+    width: 24px; height: 24px; flex: 0 0 24px; border-radius: 50%; color: #2a1a03;
+    background: radial-gradient(circle at 35% 30%, #fff6d6, #f2c45c 45%, #a97a18 100%);
+    box-shadow: 0 0 0 1.5px rgba(255, 241, 194, .7), 0 0 12px -2px rgba(242, 196, 92, .9), inset 0 -2px 3px rgba(90, 60, 10, .45);
+  }
+  .lobby-rail .rail-btn.gold .ico svg { width: 13px; height: 13px; }
+  .lobby-rail .rail-btn.gold:hover {
+    transform: translateY(-1px); border: 0;
+    background:
+      radial-gradient(90% 140% at 0% 50%, rgba(242, 196, 92, .32), transparent 60%),
+      linear-gradient(180deg, #241d12, #0d0a07);
+    box-shadow: 0 10px 22px -6px rgba(0, 0, 0, .75), 0 0 22px -4px rgba(242, 196, 92, .9);
+  }
+  .lobby-rail .rail-btn.gold:active { transform: translateY(1px); }
+}
+@keyframes opPassSpin { to { --op-pass-spin: 360deg; } }
+@media (min-width: 761px) and (prefers-reduced-motion: reduce) {
+  .lobby-rail .rail-btn.gold::before { animation: none; }
+  .lobby-rail .rail-btn.gold, .lobby-rail .rail-btn.gold:hover, .lobby-rail .rail-btn.gold:active { transition: none; transform: none; }
+}

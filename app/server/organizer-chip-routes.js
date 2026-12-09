@@ -7,7 +7,7 @@ function fields(body, allowed) {
   return body;
 }
 
-export function createOrganizerChipRoutes({ db, chips, events, spin, billing, json, requireUser, requireAdmin, readBody, mode, prepareSpin, onEventResolved }) {
+export function createOrganizerChipRoutes({ db, chips, events, spin, spinTickets, billing, json, requireUser, requireAdmin, readBody, mode, prepareSpin, onEventResolved }) {
   return async (req, res, url) => {
     const path = url.pathname;
     const adminMatch = path.match(/^\/api\/admin\/marketplace\/chips\/buybacks\/([^/]+)\/resolve$/);
@@ -63,13 +63,22 @@ export function createOrganizerChipRoutes({ db, chips, events, spin, billing, js
     }
     const user = requireUser(req, res); if (!user) return true;
     if (path === '/api/marketplace/chips/me' && req.method === 'GET') {
-      json(res, 200, { mode, service_billing: billing.account(user.id), balances: chips.account(user.id), ...(db ? {
+      json(res, 200, { mode, service_billing: billing.account(user.id), balances: withOrganizerNames(db, chips.account(user.id)), ...(db ? {
         organizer_supply: chips.supply(user.id), grants: db.prepare('SELECT reference,available_at,status FROM organizer_chip_grants WHERE organizer_id=? ORDER BY available_at DESC LIMIT 100').all(user.id),
-        tables: db.prepare("SELECT id,name,game,min_buyin FROM tables WHERE owner_id=? AND chip_economy=1 AND game='spingold'").all(user.id).map((t) => ({ ...t, activeRound: spin.currentRound(t.id), maximumReserve: t.min_buyin * 20000 }))
-      } : {}), ...events.list(user.id), tournaments: events.eligibleTournaments(user.id) }); return true;
+        tables: db.prepare("SELECT id,name,game,min_buyin,rake_percent FROM tables WHERE owner_id=? AND chip_economy=1 AND game='spingold'").all(user.id).map((t) => ({ ...t, activeRound: spin.currentRound(t.id), maximumReserve: spin.currentRound(t.id)?.max_reserve || 0, rakePercent: t.rake_percent ?? 5 }))
+      } : {}), ...events.list(user.id), spinTickets: spinTickets?.list(user.id) || [], tournaments: events.eligibleTournaments(user.id) }); return true;
     }
     if (req.method !== 'POST') fail('Method not allowed.', 405);
     if (mode !== 'enforce') fail('Organizer Cash Chips are not active on this installation.', 409);
+    if (path === '/api/marketplace/chips/spin-tickets') {
+      const body = fields(await readBody(req), ['tableId', 'key']);
+      json(res, 200, spinTickets.issue({ userId: user.id, ...body })); return true;
+    }
+    const ticketAction = path.match(/^\/api\/marketplace\/chips\/spin-tickets\/([^/]+)\/(transfer|refund)$/);
+    if (ticketAction) {
+      const body = fields(await readBody(req), ticketAction[2] === 'transfer' ? ['toUserId', 'key'] : []);
+      json(res, 200, spinTickets[ticketAction[2]]({ userId: user.id, ticketId: decodeURIComponent(ticketAction[1]), ...body })); return true;
+    }
     const spinMatch = path.match(/^\/api\/marketplace\/chips\/spin\/([^/]+)\/(start|cancel)$/);
     if (spinMatch) {
       fields(await readBody(req), []);
@@ -77,7 +86,7 @@ export function createOrganizerChipRoutes({ db, chips, events, spin, billing, js
       const table = db.prepare("SELECT * FROM tables WHERE id=? AND owner_id=? AND private=1 AND chip_economy=1 AND game='spingold'").get(tableId, user.id);
       if (!table) fail('Owned Cash Chip Spin table not found.', 404);
       const active = spin.currentRound(tableId);
-      if (spinMatch[2] === 'cancel' && active && active.state !== 'waiting') fail('Only a waiting reserve can be cancelled.', 409);
+      if (spinMatch[2] === 'cancel' && active && active.state !== 'waiting') fail('Only waiting entries can be cancelled.', 409);
       prepareSpin(tableId, spinMatch[2] === 'cancel');
       json(res, 200, spinMatch[2] === 'start' ? spin.reserveRound({ organizerId: user.id, tableId, stake: table.min_buyin }) : spin.abortRound(tableId)); return true;
     }
@@ -102,7 +111,7 @@ export function createOrganizerChipRoutes({ db, chips, events, spin, billing, js
       const body = fields(await readBody(req), ['organizerId', 'amount', 'paymentAmount', 'paymentCurrency', 'paymentDetails', 'key']);
       json(res, 200, events.requestBuyback({ userId: user.id, organizerId: body.organizerId, amount: body.amount, paymentAmount: body.paymentAmount, paymentCurrency: body.paymentCurrency, paymentDetails: body.paymentDetails, idempotencyKey: body.key })); return true;
     }
-    match = path.match(/^\/api\/marketplace\/chips\/buybacks\/([^/]+)\/(report|confirm|cancel|reject)$/);
+    match = path.match(/^\/api\/marketplace\/chips\/buybacks\/([^/]+)\/(accept|report|confirm|cancel|reject)$/);
     if (match) {
       const buybackId = decodeURIComponent(match[1]), operation = match[2];
       if (operation === 'report') {
@@ -110,9 +119,16 @@ export function createOrganizerChipRoutes({ db, chips, events, spin, billing, js
         json(res, 200, events.reportBuyback({ userId: user.id, buybackId, receipt: body.receipt, paymentAmount: body.paymentAmount, paymentCurrency: body.paymentCurrency, paymentNetwork: body.paymentNetwork, paymentDetails: body.paymentDetails })); return true;
       }
       fields(await readBody(req), []);
-      const action = operation === 'confirm' ? events.confirmBuyback : operation === 'cancel' ? events.cancelBuyback : events.rejectBuyback;
+      const action = operation === 'accept' ? events.acceptBuyback : operation === 'confirm' ? events.confirmBuyback : operation === 'cancel' ? events.cancelBuyback : events.rejectBuyback;
       json(res, 200, action({ userId: user.id, buybackId })); return true;
     }
     fail('Cash Chip route not found.', 404);
   };
+}
+
+/** Each Cash Chips balance names its club (the organizer's nick, as Diamonds does), so the Cashier never shows "Organizer #2". */
+export function withOrganizerNames(db, balances) {
+  if (!db || !balances.length) return balances;
+  const nick = db.prepare('SELECT nick FROM users WHERE id=?');
+  return balances.map(row => ({ ...row, organizer_name: nick.get(row.organizer_id)?.nick ?? null }));
 }

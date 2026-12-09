@@ -1,0 +1,51 @@
+/* Transaction History on desktop (My Page → Transaction History): the Play Money / Tournament Play
+   Money / Tickets / Gems switch is one glass pill track with a gold active pill; the table sits on
+   a glass card with a gold-lit header row and soft glass row hover; amounts glow green or red and
+   the running balance is gold; the pager is gold glass pills with the page number as a gold pill.
+   Tab and row heights are unchanged. Loaded after mypage.css and account-premium.css. */
+@media (min-width: 761px) {
+  .txp .txp-tabs {
+    border-radius: 999px; border-color: rgba(231, 194, 115, .28);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .015)), rgba(10, 10, 11, .85);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), inset 0 -1px 3px rgba(0, 0, 0, .6);
+  }
+  .txp .txp-tab { border-radius: 999px; background: transparent; color: #c9c4b9; }
+  .txp .txp-tab:hover:not(.on) { color: #fff; background: rgba(255, 255, 255, .07); }
+  .txp .txp-tab.on {
+    color: #2a1a03;
+    background: linear-gradient(180deg, #f8d97c, #c9962f);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 0 14px -3px rgba(242, 196, 92, .7);
+  }
+
+  .txp .txp-table-wrap {
+    margin-top: 12px; border-radius: 16px; border-color: rgba(231, 194, 115, .24);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .01)), #141216;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .08);
+  }
+  .txp .txp-table th {
+    color: #f2d58a; border-bottom-color: rgba(231, 194, 115, .3);
+    background:
+      radial-gradient(50% 200% at 50% -60%, rgba(231, 194, 115, .16), transparent 70%),
+      linear-gradient(180deg, #1a1813, #0f0e0c);
+  }
+  .txp .txp-table td { border-bottom-color: rgba(255, 255, 255, .06); }
+  .txp .txp-table tbody tr:nth-child(even) { background: rgba(255, 255, 255, .025); }
+  .txp .txp-table tbody tr:hover { background: linear-gradient(90deg, rgba(242, 196, 92, .1), rgba(255, 255, 255, .03)); }
+  .txp .txp-table tbody tr:last-child td { border-bottom: 0; }
+  .txp .txp-amount.up { text-shadow: 0 0 8px rgba(110, 226, 138, .45); }
+  .txp .txp-amount.down { text-shadow: 0 0 8px rgba(255, 138, 138, .45); }
+  .txp .txp-avail { color: #ffe29a; }
+  .txp .txp-cat { color: #a9a49a; }
+
+  .txp .txp-pager button {
+    border-radius: 999px; color: #f2d58a; border-color: rgba(231, 194, 115, .45);
+    background: linear-gradient(180deg, rgba(242, 196, 92, .18), rgba(242, 196, 92, .05));
+    box-shadow: inset 0 1px 0 rgba(255, 236, 190, .15);
+  }
+  .txp .txp-pager button:hover:not(:disabled) { color: #fff; border-color: rgba(242, 196, 92, .75); }
+  .txp .txp-pager span {
+    min-width: 44px; height: 44px; border-radius: 999px; border-color: rgba(255, 241, 194, .6); color: #2a1a03; font-weight: 800;
+    background: linear-gradient(180deg, #f8d97c, #c9962f);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 0 12px -2px rgba(242, 196, 92, .7);
+  }
+}

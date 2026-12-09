@@ -1,0 +1,24 @@
+/* Desktop tournaments list header and scroller: the column header row (Start, Event Name, Buy-in,
+   Players, Prize) is lit gold like the cash table list header instead of dim grey labels, the
+   sort arrow glows gold, the search is a glass pill with a gold focus edge, and the event list's
+   scrollbar is tinted to match. The scrollbar keeps its thin width (desktop-event-rows.css lines
+   the header up against it). Loaded after desktop-event-rows.css. */
+@media (min-width: 761px) {
+  .tref-head {
+    color: #f2d58a; font-weight: 700;
+    border-color: rgba(231, 194, 115, .3);
+    background:
+      radial-gradient(50% 200% at 50% -60%, rgba(231, 194, 115, .16), transparent 70%),
+      linear-gradient(180deg, #1a1813, #0f0e0c);
+    box-shadow: inset 0 1px 0 rgba(255, 240, 200, .08), 0 6px 16px rgba(0, 0, 0, .35);
+  }
+  .tref-head i { color: #ffe29a; text-shadow: 0 0 8px rgba(242, 196, 92, .8); }
+  .tref-head .tref-search {
+    border-radius: 999px; border-color: rgba(255, 255, 255, .14); color: #b9b3a6;
+    background: linear-gradient(180deg, rgba(0, 0, 0, .4), rgba(255, 255, 255, .03));
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, .5);
+    font-weight: 400;
+  }
+  .tref-head .tref-search:focus-within { border-color: rgba(242, 196, 92, .6); box-shadow: inset 0 1px 3px rgba(0, 0, 0, .5), 0 0 10px -3px rgba(242, 196, 92, .7); }
+  .tref-rows { scrollbar-color: rgba(231, 194, 115, .45) rgba(255, 255, 255, .03); }
+}

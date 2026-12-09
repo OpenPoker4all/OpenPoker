@@ -1,0 +1,106 @@
+/* Ocean rank cards: one card per rank, lit by its badge's metal (--metal). */
+.otc { list-style: none; margin: 6px 0 18px; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.otc-card {
+  position: relative; isolation: isolate; overflow: hidden;
+  display: grid; justify-items: center; align-content: start; gap: 6px;
+  padding: 30px 12px 16px; border-radius: 16px; text-align: center;
+  background:
+    radial-gradient(90% 70% at 50% 28%, color-mix(in srgb, var(--metal) 30%, transparent), transparent 70%),
+    linear-gradient(180deg, #13233a 0%, #0b1524 100%);
+  border: 1px solid color-mix(in srgb, var(--metal) 35%, #1d2c40);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 10px 24px rgba(0, 0, 0, .35);
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+.otc-card::after {
+  content: ''; position: absolute; inset: auto 0 0; height: 3px; z-index: -1;
+  background: linear-gradient(90deg, transparent, var(--metal), transparent); opacity: .7;
+}
+.otc-card:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--metal) 70%, transparent); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 14px 30px rgba(0, 0, 0, .45), 0 0 24px color-mix(in srgb, var(--metal) 25%, transparent); }
+.otc-badge { display: grid; place-items: center; width: 100%; aspect-ratio: 1; max-width: 132px; }
+.otc-badge img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 10px 18px rgba(0, 0, 0, .55)); transition: transform .25s ease; }
+.otc-card:hover .otc-badge img { transform: scale(1.04); }
+.otc-rank {
+  position: absolute; top: 10px; left: 12px; font-size: 10.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+  color: color-mix(in srgb, var(--metal) 80%, #fff);
+}
+.otc-name { color: #fff; font: 800 17px/1.1 var(--head-font, system-ui), sans-serif; letter-spacing: .01em; }
+.otc-min { color: #9fb3c6; font-size: 12.5px; }
+.otc-min strong { color: #f2c45c; font-weight: 800; }
+.otc-perks { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 2px; }
+.otc-perks > span { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; background: rgba(0, 0, 0, .3); border: 1px solid rgba(255, 255, 255, .08); color: #dfe8f0; font-size: 12px; font-weight: 800; }
+.otc-gem { display: inline-block; width: 13px; height: 11px; clip-path: polygon(25% 0, 75% 0, 100% 35%, 50% 100%, 0 35%); background: linear-gradient(160deg, #e6fbff, #6fd3ff 40%, #1f8fd6); }
+
+/* the player's rank */
+.otc-card.is-current {
+  border-color: #f2c45c;
+  box-shadow: 0 0 0 1px #f2c45c, 0 0 28px rgba(242, 196, 92, .35), 0 14px 30px rgba(0, 0, 0, .45);
+}
+.otc-flag {
+  position: absolute; top: 9px; right: 10px; padding: 2px 9px; border-radius: 999px;
+  font-size: 10.5px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; color: #1a1206;
+  background: linear-gradient(180deg, #ffe08a, #f2c45c);
+}
+.otc-tick {
+  position: absolute; top: 9px; right: 10px; width: 20px; height: 20px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 11px; font-weight: 900; color: #0b1524; background: #7fe0c8;
+}
+/* ranks still ahead: present but quieter */
+.otc-card.is-locked .otc-badge img { filter: saturate(.55) brightness(.8) drop-shadow(0 10px 18px rgba(0, 0, 0, .55)); }
+.otc-card.is-locked:hover .otc-badge img { filter: saturate(.9) brightness(.95) drop-shadow(0 10px 18px rgba(0, 0, 0, .55)); }
+
+@media (max-width: 760px) {
+  .otc { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .otc-card { padding: 28px 8px 14px; }
+  .otc-badge { max-width: 112px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .otc-card, .otc-badge img { transition: none; }
+  .otc-card:hover { transform: none; }
+  .otc-card:hover .otc-badge img { transform: none; }
+}
+
+/* the card is a button that opens the rank's conditions */
+.otc > li { display: grid; }
+button.otc-card { font: inherit; color: inherit; cursor: pointer; width: 100%; }
+button.otc-card:focus-visible { outline: 2px solid #f2c45c; outline-offset: 3px; }
+
+/* rank conditions dialog */
+.otc-backdrop {
+  position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 20px;
+  background: rgba(3, 8, 15, .72); backdrop-filter: blur(4px);
+}
+.otc-dialog {
+  position: relative; width: min(440px, 100%); max-height: calc(100dvh - 40px); overflow-y: auto;
+  display: grid; justify-items: center; gap: 6px; padding: 26px 22px 22px; border-radius: 20px; text-align: center; color: #e8eef4;
+  background:
+    radial-gradient(80% 45% at 50% 0%, color-mix(in srgb, var(--metal) 32%, transparent), transparent 75%),
+    linear-gradient(180deg, #13233a, #0a1422);
+  border: 1px solid color-mix(in srgb, var(--metal) 55%, #1d2c40);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .6), 0 0 40px color-mix(in srgb, var(--metal) 20%, transparent);
+}
+.otc-x {
+  position: absolute; top: 10px; right: 10px; width: 44px; height: 44px; border-radius: 50%; border: 0; cursor: pointer;
+  background: rgba(255, 255, 255, .06); color: #cfd8e2; font-size: 16px;
+}
+.otc-x:hover { background: rgba(255, 255, 255, .12); color: #fff; }
+.otc-dialog-badge { width: 150px; height: 150px; object-fit: contain; filter: drop-shadow(0 14px 24px rgba(0, 0, 0, .6)); }
+.otc-rank-label { font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: color-mix(in srgb, var(--metal) 80%, #fff); }
+.otc-dialog h3 { margin: 0; color: #fff; font: 900 28px/1.05 var(--head-font, system-ui), sans-serif; }
+.otc-status { margin: 4px 0 2px; font-weight: 800; font-size: 14px; }
+.otc-status.is-current { color: #f2c45c; }
+.otc-status.is-reached { color: #7fe0c8; }
+.otc-progress { width: 100%; margin-top: 4px; }
+.otc-progress-bar { height: 8px; border-radius: 999px; background: rgba(255, 255, 255, .1); overflow: hidden; }
+.otc-progress-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #3fb6f0, #7fe0c8); }
+.otc-progress p { margin: 6px 0 0; font-size: 13px; color: #c9d6df; }
+.otc-progress b { color: #fff; }
+.otc-terms { width: 100%; margin: 12px 0 0; display: grid; gap: 1px; border-radius: 12px; overflow: hidden; text-align: left; background: rgba(255, 255, 255, .06); }
+.otc-terms > div { display: grid; grid-template-columns: 108px 1fr; gap: 10px; padding: 10px 12px; background: #0d1828; }
+.otc-terms dt { color: #8fa5ba; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.otc-terms dd { margin: 0; color: #dde6ee; font-size: 13.5px; line-height: 1.4; }
+.otc-terms b { color: #f2c45c; }
+@media (max-width: 760px) {
+  .otc-backdrop { align-items: end; padding: 0; }
+  .otc-dialog { width: 100%; border-radius: 20px 20px 0 0; max-height: 88dvh; padding-bottom: calc(22px + env(safe-area-inset-bottom, 0px)); }
+  .otc-terms > div { grid-template-columns: 1fr; gap: 2px; }
+}

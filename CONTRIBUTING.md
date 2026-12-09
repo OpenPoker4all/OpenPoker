@@ -1,6 +1,6 @@
 # Contributing to OpenPoker
 
-Contributions here target the shared OpenPoker software. DanGG.live is the first
+Contributions here target the shared OpenPoker software. OpenPlayers.live is the first
 official implementation; preserve the distinction between the upstream project and
 an operator's service branding and deployment configuration.
 
@@ -8,9 +8,37 @@ Fork the repository, create a topic branch and open a pull request against `main
 Describe the change and verification. Preserve authors, copyright notices and
 third-party licenses. Do not submit proprietary client assets, credentials or user data.
 
+## Approval and contributor benefits
+
+**Build it. Test it. Get approved. Earn when customers pay to use your plugin or
+customisation.** Free local testing and ordinary code contributions need no paid
+membership. Paid marketplace publication has a separate publisher review and
+commercial setup; approval alone does not activate automatic royalties.
+
+OpenPoker maintainers approve public PRs. Independent operators choose when to
+update their installations. See the [development and approval workflow](docs/DEVELOPMENT-WORKFLOW.md)
+for OpenPlayers integration, public promotion, attribution and earning terms.
+
+## Contributor License Agreement
+
+Every pull request must sign the [CLA](docs/CLA.md) via the checkbox in the PR
+template. You keep your copyright; you grant the project holder relicensing
+rights so commercial licenses (AGPL exemptions) remain possible. The AGPL
+license of your contribution is unaffected.
+
 ## Setup and verification
 
-Use Node 26 and pnpm 10.32.1:
+Use Node 26+ and pnpm 10.32.1. From the repository root:
+
+```sh
+node openpoker.mjs doctor
+node openpoker.mjs setup
+node openpoker.mjs sandbox
+```
+
+The [CLI guide](docs/CLI.md) covers the optional `openpoker` command, focused tests,
+checks and builds. The sandbox uses disposable Play Money data. For normal persistent
+development, the existing app commands also remain available:
 
 ```sh
 cd app

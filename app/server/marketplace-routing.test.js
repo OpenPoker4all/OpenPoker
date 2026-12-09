@@ -23,3 +23,19 @@ test('authentication resumes only supported internal destinations', () => {
   assert.equal(marketplaceAuthDestination('/login?returnTo=//example.com'), null);
   assert.equal(marketplaceAuthDestination('/'), null);
 });
+
+test('login resumes the selected tournament and preserves its invitation when present', () => {
+  assert.equal(marketplaceAuthDestination('/login?returnTo=tournaments&id=cup&invite=abc'), '/tournaments?id=cup&invite=abc');
+  assert.equal(marketplaceAuthDestination('/login?returnTo=tournaments&id=cup'), '/tournaments?id=cup');
+  assert.equal(marketplaceAuthDestination('/tournaments?id=cup&invite=abc'), '/tournaments?id=cup&invite=abc');
+});
+
+test('the public presentation URL survives a direct visit or refresh', () => {
+  assert.equal(resolveEntryRoute('', '/presentation', '', '/'), '/presentation');
+  assert.equal(resolveEntryRoute('', '/presentation/', '', '/'), '/presentation');
+  assert.equal(resolveEntryRoute('#/login', '/presentation', '', '/'), '/login');
+});
+
+test('guest entry from a shared public tournament returns to the selected event', () => {
+  assert.equal(marketplaceAuthDestination('/tournaments?id=play-rotation-997956'), '/tournaments?id=play-rotation-997956');
+});

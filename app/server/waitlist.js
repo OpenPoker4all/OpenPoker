@@ -3,7 +3,7 @@
  *
  * State in → new state out. No I/O, no globals, no clocks: callers pass `now`.
  *
- * DanGG design decisions (not native GGPoker rules — see docs/designs/p0-design-plan.md):
+ * OpenPlayers design decisions (not native GGPoker rules — see docs/designs/p0-design-plan.md):
  *   - FIFO order;
  *   - 30 s seat hold;
  *   - at most 10 players per table queue and 25 per group queue;
@@ -112,7 +112,7 @@ export function offer(state, tableId, seat, now, opts = {}) {
   const queueKey = keys.find((key) => queueOf(state, key).length);
   if (!queueKey) return { state, status: 'empty' };
   const [userId, ...rest] = queueOf(state, queueKey);
-  const made = Object.freeze({ tableId, seat, userId, deadline: now + holdMs, queueKey, holdMs });
+  const made = Object.freeze({ tableId, seat, userId, deadline: now + holdMs, queueKey, holdMs, groupKey: opts.groupKey });
   const next = withOffers(withQueue(state, queueKey, rest), [...state.offers, made]);
   return { state: next, status: 'offered', offer: made };
 }
@@ -135,7 +135,7 @@ export function expire(state, now) {
   if (!expired.length) return { state, expired, offers: [] };
   const base = withOffers(state, state.offers.filter((o) => o.deadline > now));
   return expired.reduce((acc, old) => {
-    const groupKeyOf = old.queueKey.startsWith('g:') ? old.queueKey.slice(2) : undefined;
+    const groupKeyOf = old.groupKey ?? (old.queueKey.startsWith('g:') ? old.queueKey.slice(2) : undefined);
     const result = offer(acc.state, old.tableId, old.seat, now, { groupKey: groupKeyOf, holdMs: old.holdMs });
     return result.status === 'offered'
       ? { ...acc, state: result.state, offers: [...acc.offers, result.offer] }

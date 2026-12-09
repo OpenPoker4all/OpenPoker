@@ -107,6 +107,7 @@ test('the tournament watch endpoint is unknown until the event is running', asyn
   for (let i = 1; i <= 8; i += 1) {
     const reg = await srv.post('/api/auth/register', { body: { login: `spect_player_${i}`, nick: `Spect ${i}`, password: 'secret12' } });
     await srv.post(`/api/tournaments/${id}/register`, { token: reg.data.token });
+    if (i === 1) srv.makeDue(id);
     await srv.post(`/api/tournaments/${id}/play`, { token: reg.data.token });
   }
   const watchInfo = await srv.get(`/api/tournaments/${id}/watch`, { token: watcher });
@@ -201,4 +202,29 @@ test('a muted player\'s chat is dropped', async () => {
   await ws.close();
   await loud.close();
   await player.close();
+});
+
+test('private live flights admit the owner and registrant, not a spectator with the invite', async () => {
+  const created = await srv.post('/api/tournaments/host', { token: host, body: { name: 'Private Watch Cup', format: 'NLH', buyin: 1000, fee: 100, starting_stack: 5000, blind_speed: 5, late_reg: 60, mode: 'STANDARD' } });
+  assert.equal(created.status, 200);
+  const route = '/api/tournaments/' + created.data.id;
+  const { invite } = (await srv.post(route + '/invite', { token: host, body: {} })).data;
+  assert.equal((await srv.post(route + '/register', { token: admin, body: { invite } })).status, 200);
+  assert.equal((await srv.post(route + '/register', { token: host, body: {} })).status, 200, 'a paid event needs two real players to start');
+  srv.makeDue(created.data.id);
+  const play = await srv.post(route + '/play', { token: admin, body: {} });
+  assert.equal(play.status, 200);
+  for (const [token, allowed] of [[watcher, false], [host, true], [admin, true]]) {
+    assert.equal((await srv.get(route + '/watch', { token })).status, allowed ? 200 : 404);
+    if (!allowed) for (const suffix of ['hud?nick=test', 'vpip', 'leaderboard']) {
+      assert.equal((await srv.get('/api/tables/' + play.data.tableId + '/' + suffix, { token })).status, 404);
+    }
+    const ws = srv.socket(token);
+    try {
+      await ws.opened;
+      ws.send({ type: 'join_table', tableId: play.data.tableId, observe: true, invite });
+      const reply = await ws.next(m => ['joined', 'error'].includes(m.type));
+      assert.equal(reply.type, allowed ? 'joined' : 'error');
+    } finally { await ws.close(); }
+  }
 });

@@ -1,16 +1,29 @@
-# OpenPoker
+> **DanGG private development repository.** Shared platform changes are developed
+> and tested here, then submitted as selected commits to public OpenPoker.
+> [Development and approval workflow](docs/DEVELOPMENT-WORKFLOW.md).
+> Production releases come from approved OpenPoker main commits; this repository
+> does not automatically deploy to DanGG.live.
 
-**Open source play-money poker software — first official implementation at [DanGG.live](https://dangg.live).**
+# OpenPoker & OpenPlayers.live
 
-OpenPoker is the public upstream software project developed from DanGG. DanGG.live
-is its first official implementation, with its own service name and visual identity.
+**Open-source poker, slots, and club software (`AGPL-3.0-only`) with 100% free Play Money, Founding Marketplace Plugins (`DansiDanutz`, `NervixPay`, `Nervix World`), and isolated Organizer Cash Chips — official hosted platform at [OpenPlayers.live](https://openplayers.live) (rebranded from DanGG.live).**
+
+- **Anyone can clone `OpenPoker`** and test every poker format, slot game, casino engine, and newly merged plugin in **Play Money mode** with zero real money.
+- **Creators** build plugins, slots, themes, and integrations, test them in Play Money, get merged to `OpenPoker:main`, and earn **directly via NervixPay** (minus 20% platform royalty deducted from prepaid Creator Credits, with automatic pause/resume on low credits).
+- **Organizers** activate monthly membership, receive their **Organizer Card**, install Marketplace plugins, mint **immutable Table IDs** (`$2` edit → new ID), run **First-Card-Dealt** hourly cash tables and **per-player metered** tournaments, and operate isolated **Cash Chips** with `2%–5%` rake burn and custom display units (`PTS`, `USD`, `EUR`, `RON`).
+
+### Documentation Hub
+
+| Audience | Guide | What You'll Learn |
+| :--- | :--- | :--- |
+| **Platform** | [OpenPlayers.live Overview](docs/OPENPLAYERS.md) | 4-ledger architecture, 2-layer revenue machine, legal boundaries & ecosystem stack |
+| **Open Source** | [OpenPoker Open-Source Guide](docs/OPENPOKER-OPENSOURCE.md) | 3-command Play Money sandbox, Tier 1/2/3 plugin SDK, AGPL-3.0 & PR-to-Marketplace flow |
+| **Players** | [For Players](docs/FOR-PLAYERS.md) | Free Play Money poker & slots, joining Organizer Clubs, Cash Chips & Nervix World salon |
+| **Creators** | [For Creators](docs/FOR-CREATORS.md) | Build plugins, connect NervixPay, direct payouts, 20% royalty credits & auto-pause/resume |
+| **Organizers** | [For Organizers](docs/FOR-ORGANIZERS.md) | Organizer Card, immutable Table IDs, First-Card-Dealt billing, Cash Chips & rake burn |
+| **Marketplace** | [Marketplace & Founding Plugins](docs/MARKETPLACE-GUIDE.md) | Founding Creators (`DansiDanutz`, `NervixPay`, `Nervix World`), launch plugins & pricing matrix |
+
 The existing Git history, authorship and license notices remain part of the project.
-
-The current codebase includes the DanGG-branded reference client, committed DanGG
-assets and local graphics/audio generators: a React 19 + TypeScript client,
-a Node.js/SQLite game server, real-time WebSocket tables, a signed Electron desktop
-shell, and an installable phone app (PWA) for Android and iPhone.
-
 Independent operators can build on OpenPoker under its [software license](docs/LICENSING.md)
 and use their own service identity; see the [brand policy](TRADEMARKS.md).
 
@@ -25,6 +38,10 @@ and use their own service identity; see the [brand policy](TRADEMARKS.md).
 
 ---
 
+**Contributors:** Build it. Test it. Get approved. Earn when customers pay to use
+your plugin or customisation. Local testing is free; paid marketplace offers need
+publisher approval and commercial setup. See [how development and approval work](docs/DEVELOPMENT-WORKFLOW.md).
+
 ## Contents
 
 - [Live service](#live-service)
@@ -37,7 +54,7 @@ and use their own service identity; see the [brand policy](TRADEMARKS.md).
 - [CI and release flow](#ci-and-release-flow)
 - [Deployment and operations](#deployment-and-operations)
 - [Security model](#security-model)
-- [Reverse engineering](#reverse-engineering)
+- [Historical research](#historical-research)
 - [Documentation index](#documentation-index)
 - [Scope and limitations](#scope-and-limitations)
 
@@ -45,14 +62,14 @@ and use their own service identity; see the [brand policy](TRADEMARKS.md).
 
 ## Live service
 
-This section documents the existing DanGG.live deployment of OpenPoker. Its domain,
+This section documents the existing OpenPlayers.live deployment of OpenPoker. Its domain,
 branding, desktop app name and operational identifiers belong to that implementation.
 
 | | |
 |---|---|
-| **Site** | https://dangg.live (and https://www.dangg.live) |
-| **Health** | `GET https://dangg.live/healthz` → `{"ok":true,…}` |
-| **Host** | DigitalOcean droplet **Dexter** (`46.101.219.116`), 2 vCPU / 8 GB, Frankfurt |
+| **Site** | https://openplayers.live (and https://www.openplayers.live; dangg.live redirects here) |
+| **Health** | `GET https://openplayers.live/healthz` → `{"ok":true,…}` |
+| **Host** | DigitalOcean droplet **Dexter**, 2 vCPU / 8 GB, Frankfurt |
 | **Runtime** | Docker Compose project `dangro` → `dangro-game-1`, bound to `127.0.0.1:5198` |
 | **TLS / edge** | Shared Traefik v3 on the host, Let's Encrypt certificates, HTTP→HTTPS redirect |
 | **Data** | SQLite on the `dangro_game-data` volume |
@@ -63,7 +80,7 @@ Operational detail lives in [`deploy/README.md`](deploy/README.md),
 [`deploy/ALWAYS-ON.md`](deploy/ALWAYS-ON.md), [`deploy/DNS.md`](deploy/DNS.md) and
 [`deploy/MONITORING.md`](deploy/MONITORING.md).
 
-The public repository ships source, committed DanGG assets and generation tools.
+The public repository ships source, committed OpenPlayers assets and generation tools.
 `tools/setup_assets.sh` regenerates supported asset categories; supplied artwork and
 voice takes are committed inputs. Proprietary client extraction is not required.
 
@@ -71,7 +88,19 @@ voice takes are committed inputs. Proprietary client extraction is not required.
 
 ## Quick start
 
-Requirements: **Node 26**, **pnpm 10.32+**. Everything else is installed by pnpm.
+Requirements: **Node 26+**, **pnpm 10.32.1** (the CI version). The OpenPoker CLI
+provides setup, diagnostics and the free contributor sandbox:
+
+```bash
+node openpoker.mjs doctor
+node openpoker.mjs setup
+node openpoker.mjs sandbox
+```
+
+Run these from the repository root. Open the URL printed in the terminal; Ctrl+C
+stops the sandbox and removes its temporary Play Money data. Browser edits hot-reload;
+restart after server edits. See [the CLI guide](docs/CLI.md) for the optional
+`openpoker` shortcut, test/build commands and Windows via WSL instructions.
 
 ### Web client + game server (development)
 
@@ -87,21 +116,21 @@ server, and the service worker is not registered in dev.
 ```bash
 pnpm build          # production bundle → app/dist
 pnpm start          # serve app/dist + API on :5198
-pnpm test           # server suite (155 tests)
+pnpm test           # server test suite
 pnpm smoke          # read-only smoke test against a running server
 ```
 
 ### Desktop app (Electron)
 
 ```bash
-./package_app.sh    # build, package, sign and relaunch ~/Applications/DanGG.app
+./package_app.sh    # quit the desktop app first; build, package, sign and relaunch ~/Applications/OpenPlayers.app
 ```
 
 The app starts its own local server on `127.0.0.1:5198` and opens a frameless,
 resizable window (default 1200×961, minimum 360×640) with the same client. It is
-signed with a Developer ID identity (ad-hoc fallback if unavailable).
+signed with the OpenPlayers Developer ID. Packaging stops if signing or verification fails. For local development without the signing identity, run `./package_app.sh --local-adhoc`; do not distribute that build.
 
-`GGPOKER_SERVER_URL=https://dangg.live` makes the desktop shell load the live server
+`GGPOKER_SERVER_URL=https://openplayers.live` makes the desktop shell load the live server
 instead of starting a local one; admin access stays on the private tunnel.
 
 ### Phone app (installable PWA)
@@ -280,7 +309,7 @@ Other players ────────────┘                           
   game supervisor; `table.js` is the table state machine; `poker.js` handles decks,
   shuffles and hand evaluation; `db.js` owns the SQLite schema, seeding, sessions and
   ledger; `security.js`/`validate.js` handle origin checks and input validation.
-- **Realtime** — each open table page opens a WebSocket to `/ws?token=…` and sends
+- **Realtime** — each open table page opens a WebSocket to `/ws` and sends
   `join_table`; the server can carry several tables on one socket. Clients send
   `action`, `chat`, `emote`, `option`, `rebuy`, `sit_out`, `rabbit`, `timebank` and
   `ping`; the server pushes every state change, and the client turns events into sounds
@@ -296,11 +325,11 @@ Other players ────────────┘                           
   cash value.
 - **Desktop** — `app/electron/main.cjs` supervises the local server, enforces a single
   instance and applies a strict CSP; `preload.cjs` bridges window controls. The packaged
-  app is `~/Applications/DanGG.app`.
+  app is `~/Applications/OpenPlayers.app`.
 - **Phone** — a PWA shell (manifest + service worker + safe-area handling) that installs
   from the same client. Navigation is network-first, hashed assets cache-first, API and
   WebSocket traffic never cached.
-- **Edge** — Traefik terminates TLS and routes `dangg.live`/`www.dangg.live` to the
+- **Edge** — Traefik terminates TLS and routes `openplayers.live`/`www.openplayers.live` to the
   loopback-bound container. A watchdog restarts a hung container; backups run nightly on
   the host and are pulled to a second droplet.
 
@@ -333,6 +362,7 @@ package_app.sh         Build, sign and relaunch the desktop app
 cd app
 pnpm install         # dependencies
 pnpm dev             # Vite + API/WebSocket
+pnpm sandbox         # Full app with disposable Play Money data; billing and payments off
 pnpm test            # node --test server/*.test.js (155 tests)
 pnpm exec tsc --noEmit -p tsconfig.json
 pnpm build           # production client
@@ -348,11 +378,12 @@ Useful environment variables:
 | `GGPOKER_DEV` | Development mode (allows Vite origin) |
 | `GGPOKER_SEED_DEMO` | Seed demo/guest accounts (on unless `0`; always off in production) |
 | `GGPOKER_ADMIN_PASSWORD` | Admin password (≥16 chars in production) |
-| `GGPOKER_ADMIN_ALLOW` | CIDR allowlist for admin endpoints. If unset in production, only loopback and Docker networks (`172.16.0.0/12`, the SSH tunnel path) are admitted |
+| `GGPOKER_ADMIN_ALLOW` | CIDR allowlist for admin endpoints. If unset in production, only direct loopback is admitted by default (verified forwarded loopback also matches) |
 | `GGPOKER_PUBLIC_ORIGIN` / `GGPOKER_ALLOWED_HOSTS` | Origin/host allowlists |
 | `GGPOKER_BIND` | Bind address (default `127.0.0.1`) |
 | `GGPOKER_DISCONNECT_GRACE_MS` | Seat hold after a dropped connection |
-| `GGPOKER_TRUST_PROXY` | Trust proxy headers behind Traefik |
+| `GGPOKER_TRUST_PROXY` | Set to 1 to enable forwarding from the exact peers listed below. |
+| `GGPOKER_TRUSTED_PROXY_IPS` | Comma-separated literal proxy peer IPs; default empty. Pin the immediate Traefik peer and any trusted intermediate proxies before rollout. Each must append its observed peer or replace the header with a verified client address. Missing trust groups public rate limits under the socket peer and blocks forwarded admin requests. |
 | `GGPOKER_REGISTER_LIMIT_PER_HOUR` | Accounts one client IP may create per hour (default 5) |
 | `GGPOKER_LOGIN_IP_LIMIT` | Failed sign-ins one client IP may make per 15 minutes, across all accounts (default 30) |
 | `GGPOKER_SERVER_URL` | Desktop shell: use a remote server instead of starting one |
@@ -391,7 +422,7 @@ Production is the Docker Compose stack in [`deploy/`](deploy/):
 cp .env.example .env       # DOMAIN, GGPOKER_PUBLIC_ORIGIN, admin allowlist/password
 docker compose build game
 docker compose up -d game
-curl -fsS https://dangg.live/healthz
+curl -fsS https://openplayers.live/healthz
 ```
 
 - `game` runs the production image (Node 26, pnpm build → `dist`, server + SQLite) bound
@@ -419,13 +450,16 @@ Scale planning lives in [`deploy/SCALE-PLAN.md`](deploy/SCALE-PLAN.md).
 - Admin API restricted to an allowlist (loopback/tunnel by default); no public admin
   hostname.
 - Server-authoritative game outcomes; the client never sets balances, cards or winners.
-- No real-money payment processing, KYC or cash value — identity verification is a
-  play-money demo surface only.
+- Service-credit funding and organiser buybacks record independently verified payment
+  evidence; OpenPoker does not execute player payouts. Identity verification remains a
+  demo surface, not production KYC. See [the economy contract](docs/ROADMAP.md).
 - Extracted third-party art/audio stay out of the public repository.
 
 ---
 
-## Reverse engineering
+## Historical research
+
+See [product naming and retained compatibility identifiers](docs/NAMING.md).
 
 Historical research context follows; this is not the current asset setup workflow.
 The current app uses committed assets and `tools/original-assets/` generators.
@@ -444,7 +478,7 @@ The installed client is an **Adobe AIR/Flash application**:
 
 The evidence trail, file inventory and commands are in
 [`research/REVERSE_ENGINEERING.md`](research/REVERSE_ENGINEERING.md). Generate current
-DanGG assets with `bash tools/setup_assets.sh`; this does not extract the old client.
+OpenPlayers assets with `bash tools/setup_assets.sh`; this does not extract the old client.
 
 ---
 
@@ -452,9 +486,15 @@ DanGG assets with `bash tools/setup_assets.sh`; this does not extract the old cl
 
 | Document | What it covers |
 |---|---|
+| [`docs/ROADMAP.md`](docs/ROADMAP.md) | Product order: phases, steps, acceptance gates and current status |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Components, request flow, data model, table protocol |
 | [`docs/MARKETPLACE.md`](docs/MARKETPLACE.md) | Public marketplace, catalog, access requests and private owner administration |
+| [`docs/BUSINESS.md`](docs/BUSINESS.md) | How the ecosystem makes money: memberships, 20% marketplace royalty, zero-custody creator payouts |
+| [`docs/CLA.md`](docs/CLA.md) | Contributor License Agreement: keep your copyright, preserve commercial relicensing |
+| [`docs/TRADEMARK.md`](docs/TRADEMARK.md) | OpenPoker and OpenPlayers name/logo policy for forks and services |
+| [`docs/CONTRIBUTOR_SANDBOX.md`](docs/CONTRIBUTOR_SANDBOX.md) | Free local browser/server development, Play Money trials and reviewed GitHub contribution releases |
 | [`docs/MARKETPLACE_IMPLEMENTATION.md`](docs/MARKETPLACE_IMPLEMENTATION.md) | Organizer plugins, publisher economics, payment ledger, implementation and rollout |
+| [`docs/GAMINGO.md`](docs/GAMINGO.md) | Gamingo organizer product, balance boundaries, readiness API and pending supplier integration |
 | [`docs/CI.md`](docs/CI.md) | CI workflow, required checks, branch protection, PR flow |
 | [`docs/RELEASE.md`](docs/RELEASE.md) | Release checklist, verified surfaces, known gaps |
 | [`CHANGELOG.md`](CHANGELOG.md) | Dated history of shipped work |
@@ -471,7 +511,7 @@ DanGG assets with `bash tools/setup_assets.sh`; this does not extract the old cl
 
 ## Scope and limitations
 
-- Independent play-money implementation with DanGG assets; historical client research
+- Independent play-money implementation with OpenPlayers assets; historical client research
   informed interaction design. Server-driven content (player
   counts, promotion copy, schedules) is seeded and editable in the admin console.
 - Bots are intentionally imperfect and play for play chips only.

@@ -57,13 +57,14 @@ export const SECURITY_HEADERS = Object.freeze({
 
 export const HTML_CSP = [
   "default-src 'self'",
+  "frame-src https://nervixpay.live https://rgs.gamingo.partners",
   // Ruffle compiles its self-hosted WebAssembly; no eval or remote script is allowed.
   "script-src 'self' 'wasm-unsafe-eval'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "media-src 'self' data: blob:",
   "font-src 'self' data:",
-  "connect-src 'self' ws://127.0.0.1:* ws://localhost:*",
+  process.env.NODE_ENV === 'production' ? "connect-src 'self'" : "connect-src 'self' ws://127.0.0.1:* ws://localhost:*",
   "object-src 'none'",
   "base-uri 'self'",
   "frame-ancestors 'none'",

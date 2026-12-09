@@ -1,66 +1,83 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { startSparks } from '../../lib/sparks';
-import { LOADING_STEP_MS, loadingStep } from './loadingSteps';
-import { CreatorCredit } from '../brand/CreatorCredit';
 import '../../loading-screen.css';
 
-/** The four 3D chips from the login art, orbiting the logo (order sets their place on the orbit). */
-const ORBIT_CHIPS: readonly string[] = Object.freeze(['red', 'purple', 'gold', 'black']);
+/** How long Dan's OpenPoker card stays up by default; Branding in the admin can change it. */
+export const INTRO_READ_MS = 5000;
+/** The logo reveal on black runs this long before the card fades in. */
+export const LOGO_REVEAL_MS = 2200;
+const FADE_OUT_MS = 450;
+/** Screens at most this wide for their height (phones) are filled by the portrait card. */
+export const FILL_TALL_MAX = 0.6;
+/** Screens at least this wide for their height (16:10, 16:9) are filled by the wide card. */
+export const FILL_WIDE_MIN = 1.45;
+const REDUCED_MOTION = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+/** The animated wordmark carries the gold shine; reduced motion gets the still logo. */
+const LOGO_IMAGE = REDUCED_MOTION ? '/assets/brand/openplayers-wordmark.png' : '/assets/brand/openplayers-wordmark.webp';
+/** Dan's card: who built OpenPlayers and the OpenPoker project behind it. */
+export const CARD_IMAGE = '/assets/brand/openpoker-intro-card.webp';
 
-/** Sparks rise from just under the logo, across about half the screen width. */
-const SPARK_Y = 0.6;
-const SPARK_SPREAD = 0.5;
-const SPARK_HUES: readonly number[] = Object.freeze([40, 44, 48, 50, 46, 0, 340]);
-
-interface LoadingScreenProps {
-  readonly logo: string;
-}
+type Phase = 'logo' | 'card' | 'leaving';
 
 /**
- * The screen shown while the app connects, before the login page: the DanGG logo in a spinning
- * gold halo, the login chips orbiting it, rising sparks, a gold progress bar and status lines.
+ * Pick the card for the screen's shape (width / height). It fills the screen edge to edge only when its shape is
+ * close to the screen's: the portrait card on phones, the wide card on 16:10 and 16:9 screens. Anything else
+ * (a portrait tablet, a 4:3 screen, a wide screen with no wide card) shows the closer card whole, so nothing is cut away.
  */
-export function LoadingScreen({ logo }: LoadingScreenProps) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [elapsed, setElapsed] = useState(0);
+export function pickCard(card: string, cardWide: string, aspect: number): { readonly src: string; readonly fill: boolean } {
+  if (aspect <= FILL_TALL_MAX) return { src: card, fill: true };
+  if (cardWide && aspect >= FILL_WIDE_MIN) return { src: cardWide, fill: true };
+  return { src: cardWide && aspect >= 1 ? cardWide : card, fill: false };
+}
+const screenAspect = () => typeof window === 'undefined' ? 0.46 : innerWidth / Math.max(1, innerHeight);
+
+/** Startup: the OpenPlayers logo on black, then Dan's OpenPoker card, then a plain fade into the app. */
+export function LoadingScreen({ ready, bypass = false, card = CARD_IMAGE, cardWide = '', cardMs = INTRO_READ_MS, children }: { readonly ready: boolean; readonly bypass?: boolean; readonly card?: string; readonly cardWide?: string; readonly cardMs?: number; readonly children: React.ReactNode }) {
+  const [phase, setPhase] = useState<Phase>('logo');
+  /** The admin's card can arrive while the logo plays; the card shown is fixed once it appears. */
+  const latest = useRef({ card: pickCard(card, cardWide, 0), cardMs });
+  latest.current = { card: pickCard(card, cardWide, screenAspect()), cardMs };
+  const [shown, setShown] = useState(latest.current);
+  const [read, setRead] = useState(false);
+  const [cardFailed, setCardFailed] = useState(false);
+  const [done, setDone] = useState(bypass);
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return undefined;
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    return startSparks(canvas, {
-      still,
-      hues: SPARK_HUES,
-      emitterFor: (w, h) => ({ x: w / 2, y: h * SPARK_Y, spread: Math.min(w, 900) * SPARK_SPREAD }),
-    });
-  }, []);
+    if (bypass) { setDone(true); return; }
+    const timer = window.setTimeout(() => { setShown(latest.current); setPhase('card'); }, LOGO_REVEAL_MS);
+    return () => window.clearTimeout(timer);
+  }, [bypass]);
 
   useEffect(() => {
-    const started = performance.now();
-    const timer = window.setInterval(() => setElapsed(performance.now() - started), LOADING_STEP_MS);
-    return () => window.clearInterval(timer);
-  }, []);
+    if (phase !== 'card') return;
+    const timer = window.setTimeout(() => setRead(true), shown.cardMs);
+    return () => window.clearTimeout(timer);
+  }, [phase, shown.cardMs]);
 
-  return (
-    <div className="ls" role="status" aria-live="polite">
-      <div className="ls-glow" aria-hidden="true" />
-      <canvas className="ls-sparks" ref={canvasRef} aria-hidden="true" />
-      <div className="ls-stage">
-        <div className="ls-halo" aria-hidden="true" />
-        {ORBIT_CHIPS.map((chip, i) => (
-          <span key={chip} className="ls-orbit" style={{ '--ls-i': i } as React.CSSProperties} aria-hidden="true">
-            <img className="ls-chip" src={`/assets/login/chip-${chip}.webp`} alt="" />
-          </span>
-        ))}
-        <div className="ls-logo" style={{ '--ls-logo': `url("${logo}")` } as React.CSSProperties}>
-          <img src={logo} alt="DanGG" />
-        </div>
+  useEffect(() => {
+    if (read && ready && phase === 'card') setPhase('leaving');
+  }, [read, ready, phase]);
+
+  useEffect(() => {
+    if (phase !== 'leaving') return;
+    const timer = window.setTimeout(() => setDone(true), REDUCED_MOTION ? 0 : FADE_OUT_MS);
+    return () => window.clearTimeout(timer);
+  }, [phase]);
+
+  const skip = () => { if (ready && phase !== 'leaving') setPhase('leaving'); };
+
+  return <>
+    <div className="ls-content" inert={!done && !bypass} aria-hidden={!done && !bypass ? true : undefined}>{children}</div>
+    {!done && !bypass && <div className={`ls ls--${phase}`} role="status" aria-label="Introducing OpenPlayers" onClick={skip}>
+      <div className="ls-logo" aria-hidden={phase !== 'logo'}>
+        <img src={LOGO_IMAGE} alt="OpenPlayers" />
+        <span className="ls-rule" aria-hidden="true" />
+        <p className="ls-tag">Play-money poker room</p>
       </div>
-      <p className="ls-tag">Play-money poker room</p>
-      <div className="ls-bar" aria-hidden="true"><i /></div>
-      <p className="ls-status">{loadingStep(elapsed)}</p>
-      <CreatorCredit className="ls-credit" />
-      <p className="ls-legal">18+ · Demo and organizer balances stay separate</p>
-    </div>
-  );
+      {phase !== 'logo' && (cardFailed
+        ? <p className="ls-fallback">OpenPoker<br />Built by DansiDanutz</p>
+        : <img className={`ls-card${shown.card.fill ? '' : ' ls-card--whole'}`} src={shown.card.src} alt="Hi, I'm Dan. Let me introduce you to OpenPoker, the project behind OpenPlayers. Built by DansiDanutz." onError={() => setCardFailed(true)} />)}
+      {read && !ready && <div className="ls-progress"><progress aria-label="Connecting to OpenPlayers" /><span>Connecting to OpenPlayers…</span></div>}
+      {phase === 'card' && ready && <p className="ls-skip">Tap to continue</p>}
+    </div>}
+  </>;
 }

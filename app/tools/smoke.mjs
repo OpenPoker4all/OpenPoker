@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Read-only smoke test against a running DanGG.ro server.
+// Read-only smoke test against a running OpenPlayers.ro server.
 const base = process.env.DANGGRO_URL || 'http://127.0.0.1:5198';
 const checks = [];
 async function check(name, fn) {

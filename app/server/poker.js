@@ -1,4 +1,4 @@
-// Texas Hold'em / Omaha / Short Deck poker engine used by the local GGPoker clone.
+// Texas Hold'em / Omaha / Short Deck poker engine used by OpenPoker.
 import { randomInt } from 'node:crypto';
 
 const cryptoRng = () => randomInt(0, 2 ** 32) / 2 ** 32;
@@ -29,6 +29,7 @@ export function shuffle(deck, rng = cryptoRng) {
 function combinations(arr, k) {
   const out = [];
   const n = arr.length;
+  if (n < k) throw new RangeError('Not enough cards to evaluate this hand');
   const idx = Array.from({ length: k }, (_, i) => i);
   while (true) {
     out.push(idx.map((i) => arr[i]));
@@ -41,7 +42,7 @@ function combinations(arr, k) {
   return out;
 }
 
-// Short Deck (6+), GGPoker rules: a flush beats a full house and three of a kind
+// Configured Short Deck (6+) rules: a flush beats a full house and three of a kind
 // beats a straight (both are rarer with 36 cards). The lowest straight is A-6-7-8-9.
 const SHORT_DECK_FLUSH = 6;
 const SHORT_DECK_FULL_HOUSE = 5;
@@ -118,8 +119,9 @@ export function bestHoldem(hole, board, shortDeck = false) {
 export function bestOmaha(hole, board) {
   let best = null;
   let bestCards = null;
+  const boardTriples = combinations(board, 3);
   for (const h2 of combinations(hole, 2)) {
-    for (const b3 of combinations(board, 3)) {
+    for (const b3 of boardTriples) {
       const sc = score5([...h2, ...b3]);
       if (!best || compareScores(sc, best) > 0) {
         best = sc;
@@ -161,6 +163,56 @@ export function estimateEquity(hole, board, opponents, shortDeck = false, iterat
     if (best === mine) { if (tie) ties++; else wins++; }
   }
   return (wins + ties * 0.5) / iterations;
+}
+
+// Public showdown equity once every remaining player is all in. Exact with at most two
+// cards to come; earlier streets use a deterministic sample that never reads the live deck.
+export function allInEquity(players, board, { shortDeck = false, omaha = false, pots = [], decimalPlaces = 1 } = {}) {
+  if (!Array.isArray(players) || players.length < 2 || !Array.isArray(board) || board.length > 5) return null;
+  const known = new Set([...board, ...players.flatMap((p) => p.cards)].map(cardStr));
+  const deck = makeDeck(shortDeck).filter((c) => !known.has(cardStr(c)));
+  const missing = 5 - board.length;
+  const exact = missing <= 2;
+  const limit = omaha ? 2000 : 5000;
+  const runouts = [];
+
+  if (exact) {
+    const choose = (start, picked) => {
+      if (picked.length === missing) { runouts.push(picked); return; }
+      for (let i = start; i <= deck.length - (missing - picked.length); i++) choose(i + 1, [...picked, deck[i]]);
+    };
+    choose(0, []);
+  } else {
+    const seed = [...known].sort().join('').split('').reduce((n, ch) => ((n * 33) ^ ch.charCodeAt(0)) >>> 0, 5381);
+    for (let i = 0; i < limit; i++) runouts.push(shuffle([...deck], seededRandom(seed + i * 7919)).slice(0, missing));
+  }
+
+  const payable = pots.length ? pots : [{ amount: 1, eligible: players.map((p) => p.id) }];
+  const total = payable.reduce((sum, pot) => sum + pot.amount, 0);
+  const awards = new Map(players.map((p) => [p.id, 0]));
+  for (const runout of runouts) {
+    const fullBoard = [...board, ...runout];
+    const scored = players.map((p) => ({ ...p, score: (omaha ? bestOmaha(p.cards, fullBoard) : bestHoldem(p.cards, fullBoard, shortDeck)).score }));
+    for (const pot of payable) {
+      const eligible = scored.filter((p) => pot.eligible.includes(p.id));
+      if (!eligible.length) continue;
+      let best = eligible[0];
+      for (const p of eligible.slice(1)) if (compareScores(p.score, best.score) > 0) best = p;
+      const winners = eligible.filter((p) => compareScores(p.score, best.score) === 0);
+      for (const winner of winners) awards.set(winner.id, awards.get(winner.id) + pot.amount / winners.length);
+    }
+  }
+
+  const raw = players.map((p) => ({ seat: p.seat, percent: awards.get(p.id) * 100 / (runouts.length * total) }));
+  const precision = decimalPlaces === 2 ? 2 : 1;
+  const scale = 10 ** precision;
+  const rounded = raw.map((p) => ({ seat: p.seat, percent: Math.round(p.percent * scale) / scale }));
+  const adjustment = Math.round((100 - rounded.reduce((sum, p) => sum + p.percent, 0)) * scale) / scale;
+  if (adjustment) {
+    const winner = raw.reduce((best, p, i) => p.percent > raw[best].percent ? i : best, 0);
+    rounded[winner].percent = Math.round((rounded[winner].percent + adjustment) * scale) / scale;
+  }
+  return { estimated: !exact, samples: runouts.length, players: rounded, ...(precision === 2 ? {decimalPlaces: 2} : {}) };
 }
 
 // Deterministic RNG for reproducible simulation inside a single decision.

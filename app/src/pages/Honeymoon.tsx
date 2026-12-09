@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { api, money } from '../lib/api';
+import { api } from '../lib/api';
 import { useApp } from '../lib/store';
 import { sound } from '../lib/sound';
 import { PageShell } from '../components/PageShell';
 import { PROMO_ART } from '../lib/promoArt';
+import { playMoney } from '../lib/tournamentMoney';
 
 export function Honeymoon() {
   const { user, refreshUser, toast, navigate } = useApp();
@@ -18,7 +19,7 @@ export function Honeymoon() {
     try {
       const r = await api.claimHoneymoon(step);
       sound.play('mission');
-      toast({ kind: 'reward', title: 'Welcome Bonus gift', body: money(r.amount) });
+      toast({ kind: 'reward', title: 'Welcome Bonus gift', body: playMoney(r.amount) });
       await load(); await refreshUser();
     } catch (e: any) { toast({ kind: 'error', title: 'Welcome Bonus', body: e.message }); }
     finally { setBusy(null); }
@@ -35,8 +36,8 @@ export function Honeymoon() {
             <h1>Welcome Bonus</h1>
             <p>Start your first week with daily gifts, a welcome bonus and a mission path built for new players.</p>
             <div className="row" style={{ marginTop: 12 }}>
-              <span className="pill">Welcome {data?.welcome?.claimed ? '✓ claimed' : money(data?.welcome?.amount || 500)}</span>
-              <span className="pill">Daily {data?.daily?.claimed ? '✓ claimed' : money(data?.daily?.amount || 100)}</span>
+              <span className="pill">Welcome {data?.welcome?.claimed ? '✓ claimed' : playMoney(data?.welcome?.amount || 500)}</span>
+              <span className="pill">Daily {data?.daily?.claimed ? '✓ claimed' : playMoney(data?.daily?.amount || 100)}</span>
             </div>
           </div>
         </div>
@@ -45,7 +46,7 @@ export function Honeymoon() {
           <div className="card">
             <div className="panel-title">1 · Welcome bonus</div>
             <p className="muted small">A one-time gift credited the first time you open your Welcome Bonus package.</p>
-            <div className="kv"><span>Reward</span><b className="gold">{money(500)}</b></div>
+            <div className="kv"><span>Reward</span><b className="gold">{playMoney(500)}</b></div>
             <button className="btn btn-gold btn-block" disabled={busy === 'welcome' || data?.welcome?.claimed} onClick={() => claim('welcome')}>
               {data?.welcome?.claimed ? 'Claimed' : busy === 'welcome' ? 'Claiming…' : 'Claim welcome bonus'}
             </button>
@@ -53,14 +54,14 @@ export function Honeymoon() {
           <div className="card">
             <div className="panel-title">2 · Daily gift</div>
             <p className="muted small">Come back each day of your first week for a small top-up.</p>
-            <div className="kv"><span>Today</span><b className="gold">{money(100)}</b></div>
+            <div className="kv"><span>Today</span><b className="gold">{playMoney(100)}</b></div>
             <button className="btn btn-gold btn-block" disabled={busy === 'daily' || data?.daily?.claimed} onClick={() => claim('daily')}>
               {data?.daily?.claimed ? 'Claimed today' : busy === 'daily' ? 'Claiming…' : 'Claim daily gift'}
             </button>
           </div>
           <div className="card">
             <div className="panel-title">3 · Starter missions</div>
-            <p className="muted small">Complete the weekly mission path to unlock extra rewards and DanGG Pass points.</p>
+            <p className="muted small">Complete the weekly mission path to unlock extra rewards and OpenPlayers Pass points.</p>
             <div className="kv"><span>Player</span><b>{user?.nick}</b></div>
             <button className="btn btn-ghost btn-block" onClick={() => navigate('/rewards')}>Open missions</button>
           </div>

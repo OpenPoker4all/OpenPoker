@@ -1,0 +1,62 @@
+/* Tournament list header row on desktop. GGPoker's header is a plain grey strip of column names
+   above the rows. Ours was a separate pill floating above the ledger, which read as one more card.
+   Now the header is the ledger's own top cap:
+   - It joins the rows surface (rounded top, rows rounded bottom), so header and list are one table.
+   - A gold hairline that fades at both ends, with a soft glow, separates it from the first row.
+   - Column names are small engraved capitals; the sorted column (Start) is gold with its arrow in
+     a small glowing gold disc.
+   - Event Name carries a live count of the events in view, as a gold pill.
+   - The search is a recessed dark field with a gold magnifier and a gold focus ring.
+   Loaded after desktop-tournament-head.css and desktop-tournament-ledger.css. */
+@media (min-width: 761px) {
+  .tref-main > .tref-head {
+    position: relative; height: 38px; margin: 8px 8px 0; border-radius: 12px 12px 0 0;
+    border: 1px solid rgba(231, 194, 115, .22); border-bottom: 0;
+    background:
+      radial-gradient(40% 160% at 18% -40%, rgba(242, 196, 92, .14), transparent 70%),
+      linear-gradient(180deg, #1c1a15, #121114);
+    box-shadow: inset 0 1px 0 rgba(255, 241, 194, .12);
+  }
+  .tref-main > .tref-head::after {
+    content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; pointer-events: none;
+    background: linear-gradient(90deg, transparent, rgba(242, 196, 92, .75) 20%, #ffe79a 50%, rgba(242, 196, 92, .75) 80%, transparent);
+    box-shadow: 0 0 8px rgba(242, 196, 92, .45);
+  }
+  .tref-main > .tref-head > span {
+    display: flex; align-items: center; gap: 6px; white-space: nowrap;
+    font-size: 9.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #a39b8a;
+    text-shadow: 0 1px 0 rgba(0, 0, 0, .8);
+  }
+  /* Line the columns up with the rows below, which lose the scrollbar's width on the right. */
+  .tref-main > .tref-head { padding-right: calc(12px + var(--tref-scrollbar, 11px)); }
+  .tref-main > .tref-head > span:nth-child(2) { padding-left: 18px; }
+  .tref-main > .tref-head > span:first-child { color: #f2d58a; }
+  .tref-main > .tref-head > span:first-child i {
+    display: inline-grid; place-items: center; width: 14px; height: 14px; border-radius: 50%;
+    font-size: 7px; line-height: 1; color: #2a1a03; text-shadow: none;
+    background: linear-gradient(180deg, #ffe79a, #c9962f);
+    box-shadow: 0 0 8px rgba(242, 196, 92, .7), inset 0 1px 0 rgba(255, 255, 255, .5);
+  }
+  .tref-main > .tref-head .tref-head-count {
+    padding: 0 6px; border-radius: 999px; font-style: normal; font-size: 9.5px; letter-spacing: 0; line-height: 15px;
+    font-variant-numeric: tabular-nums; color: #f2d58a; text-shadow: none;
+    border: 1px solid rgba(242, 196, 92, .45); background: rgba(242, 196, 92, .1);
+  }
+
+  .tref-main > .tref-head .tref-search {
+    height: 26px; border-radius: 999px; color: #c9962f;
+    border: 1px solid rgba(255, 255, 255, .1);
+    background: linear-gradient(180deg, rgba(0, 0, 0, .55), rgba(0, 0, 0, .3));
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, .6), 0 1px 0 rgba(255, 255, 255, .05);
+  }
+  .tref-main > .tref-head .tref-search:focus-within {
+    color: #ffe29a; border-color: rgba(242, 196, 92, .65);
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, .6), 0 0 0 3px rgba(242, 196, 92, .14);
+  }
+
+  /* The rows surface becomes the table body under the cap. */
+  .tref-main > .tref-head + .tref-rows { margin-top: 0; border-top: 0; border-radius: 0 0 12px 12px; }
+}
+@media (min-width: 761px) and (max-width: 1180px) {
+  .tref-main > .tref-head .tref-search { width: min(180px, 55%); }
+}

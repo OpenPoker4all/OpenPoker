@@ -1,0 +1,7 @@
+# Mobile Flip table presentation
+
+The saved PLAYGG RO Stage F spectator capture from30 November2026,17:45EET, shows eight fixed seats around a portrait table. Every active player has three face-up cards before discarding, with the name and chip balance beneath. Source screenshot SHA256:c2b32660e8f81cc02dfc8e1d93d1f01cadb300961062d28f28e946469ea181f7. The original stays outside Git in the existing reference capture directory. No source artwork or client code is copied.
+
+DanGG’s existing read-only spectator API provides the visible cards, stacks including Flip Bonus, seat indices and latest settled hands/boards/awards. The new scene places those values around eight persistent seat positions using existing DanGG card assets and original CSS. Name plates remain in front of cards. Current discard views do not show stale community boards; latest settled details remain separately labeled beneath the scene. Private event access, selected-session locking and exclusion of predealt boards remain unchanged.
+
+Scope: spectator presentation only. The source also displays a dealer marker, posted commitments and500 in the pot before discard. DanGG’s current snapshot does not provide those posting details, so the scene does not invent them. Exact seat rotation, participant discard controls, dealing/showdown animation timing and full graphical parity remain unverified. This increment does not certify Flip & Go acceptance or authorize moving to another format.

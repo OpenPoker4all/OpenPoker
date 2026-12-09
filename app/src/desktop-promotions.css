@@ -1,0 +1,106 @@
+/* Promotions page (My Promo) on desktop. GGPoker's desktop Promotions shows one headline offer large,
+   a type filter and a grid of offer cards with a call to action. Ours was a plain two-column stack of
+   equal banners. Now:
+   - Header: gold-foil title, a "N running" pill and the promotion types as pills (the filter is live).
+   - The first offer is a headline card two columns wide and two rows tall; the rest sit in a
+     three-column grid of shorter cards, so the whole set fits on about one screen.
+   - Each card is a dark glass frame around the wordless 3D art: text on a left-to-right shade, a
+     gold tag, a gold-foil title, and an Open / Details pill that slides in on hover or keyboard
+     focus. Hover lifts the card, zooms the art slightly and lights the rim gold.
+   Loaded last. On the phone only the new filter row and count pill get styles (end of file). */
+@media (min-width: 761px) {
+  .promo-page { padding-bottom: 24px; }
+  .promo-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+  .promo-head .page-title {
+    margin: 0; font-size: 26px; letter-spacing: -.01em;
+    background: linear-gradient(180deg, #fff 10%, #f2d58a 60%, #c9962f); -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .promo-head .page-sub { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; color: #a9a39a; }
+  .promo-count {
+    padding: 0 8px; border-radius: 999px; font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; line-height: 18px;
+    color: #7ff0a6; border: 1px solid rgba(53, 196, 106, .45); background: rgba(53, 196, 106, .1);
+  }
+  .promo-count::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; vertical-align: 1px; background: #35c46a; box-shadow: 0 0 6px #35c46a; }
+
+  .promo-cats { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 999px; border: 1px solid rgba(231, 194, 115, .22); background: rgba(0, 0, 0, .4); }
+  .promo-cats button {
+    height: 30px; padding: 0 13px; border: 0; border-radius: 999px; background: transparent; cursor: pointer;
+    font: inherit; font-size: 12px; font-weight: 700; color: #c9c4b9;
+  }
+  .promo-cats button:hover:not(.on) { color: #fff; background: rgba(255, 255, 255, .07); }
+  .promo-cats button.on {
+    color: #2a1a03; background: linear-gradient(180deg, #f8d97c, #c9962f);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 0 12px -3px rgba(242, 196, 92, .7);
+  }
+  .promo-cats button:focus-visible { outline: 2px solid #f2c45c; outline-offset: 1px; }
+
+  .promo-page .promo-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 168px; gap: 12px; }
+  .promo-page .promo-card {
+    height: auto; border-radius: 14px; border: 1px solid rgba(231, 194, 115, .2); background: #0e0d10;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .06);
+    transition: transform .2s ease, border-color .2s, box-shadow .2s;
+  }
+  .promo-page .promo-card.promo-hero { grid-column: span 2; grid-row: span 2; }
+  .promo-page .promo-card.promo-span2 { grid-column: span 2; }
+  .promo-page .promo-card.promo-span3 { grid-column: span 3; }
+  .promo-page .promo-card:is(.promo-span2, .promo-span3) img { object-position: 85% 50%; }
+  .promo-page .promo-card img { object-position: 75% 50%; transition: transform .5s ease; }
+  .promo-page .promo-card .overlay {
+    justify-content: flex-end; gap: 2px; padding: 14px 16px;
+    background:
+      linear-gradient(90deg, rgba(8, 7, 9, .92) 0%, rgba(8, 7, 9, .55) 42%, transparent 70%),
+      linear-gradient(0deg, rgba(8, 7, 9, .85), transparent 55%);
+  }
+  .promo-page .promo-card .tag {
+    padding: 0 7px; border-radius: 999px; font-size: 9px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; line-height: 17px;
+    color: #f2d58a; border: 1px solid rgba(242, 196, 92, .45); background: rgba(242, 196, 92, .12);
+  }
+  .promo-page .promo-card h3 {
+    font-size: 17px; line-height: 1.15;
+    background: linear-gradient(180deg, #fff 20%, #f2d58a); -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .promo-page .promo-card p { max-width: 62%; font-size: 11.5px; color: #c9c4b9; }
+  .promo-page .promo-card.promo-hero .overlay { padding: 24px 26px; }
+  .promo-page .promo-card.promo-hero h3 { font-size: 34px; letter-spacing: -.01em; }
+  .promo-page .promo-card.promo-hero p { font-size: 14px; max-width: 46%; }
+
+  .promo-page .promo-cta {
+    position: absolute; right: 14px; bottom: 14px; padding: 0 14px; border-radius: 999px; line-height: 30px;
+    font-size: 12px; font-weight: 800; color: #2a1a03;
+    background: linear-gradient(180deg, #ffe79a, #e0b04a 45%, #a97a18);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 6px 16px -6px rgba(242, 196, 92, .8);
+    opacity: 0; transform: translateX(-6px); transition: opacity .2s, transform .2s;
+  }
+  .promo-page .promo-cta::after { content: ' ›'; }
+  .promo-page .promo-card.promo-hero .promo-cta { right: 24px; bottom: 24px; line-height: 38px; padding: 0 20px; font-size: 14px; opacity: 1; transform: none; }
+
+  .promo-page .promo-card:hover, .promo-page .promo-card:focus-visible {
+    outline: none; transform: translateY(-2px); border-color: rgba(242, 196, 92, .6);
+    box-shadow: 0 16px 30px rgba(0, 0, 0, .55), 0 0 22px -8px rgba(242, 196, 92, .7), inset 0 1px 0 rgba(255, 255, 255, .08);
+  }
+  .promo-page .promo-card:hover img, .promo-page .promo-card:focus-visible img { transform: scale(1.04); }
+  .promo-page .promo-card:hover .promo-cta, .promo-page .promo-card:focus-visible .promo-cta { opacity: 1; transform: none; }
+}
+@media (min-width: 761px) and (max-width: 1180px) {
+  .promo-page .promo-grid { grid-auto-rows: 150px; }
+  .promo-page .promo-card.promo-hero h3 { font-size: 28px; }
+}
+@media (min-width: 761px) and (prefers-reduced-motion: reduce) {
+  .promo-page .promo-card, .promo-page .promo-card img, .promo-page .promo-cta { transition: none; }
+  .promo-page .promo-card:hover, .promo-page .promo-card:focus-visible { transform: none; }
+  .promo-page .promo-card:hover img, .promo-page .promo-card:focus-visible img { transform: none; }
+}
+/* Phone: the same type filter as one scrollable pill row, and the count as a small green pill. */
+@media (max-width: 760px) {
+  .promo-cats { display: flex; gap: 6px; margin: 0 0 12px; overflow-x: auto; scrollbar-width: none; }
+  .promo-cats::-webkit-scrollbar { display: none; }
+  .promo-cats button {
+    flex: 0 0 auto; height: 32px; padding: 0 14px; border-radius: 999px; font: inherit; font-size: 13px; font-weight: 700;
+    color: #d9d3c6; border: 1px solid rgba(231, 194, 115, .25); background: rgba(255, 255, 255, .04);
+  }
+  .promo-cats button.on { color: #2a1a03; border-color: transparent; background: linear-gradient(180deg, #f8d97c, #c9962f); }
+  .promo-count {
+    margin-left: 6px; padding: 0 7px; border-radius: 999px; font-size: 10px; font-weight: 800; text-transform: uppercase; line-height: 17px; white-space: nowrap;
+    color: #7ff0a6; border: 1px solid rgba(53, 196, 106, .45); background: rgba(53, 196, 106, .1);
+  }
+}

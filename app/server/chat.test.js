@@ -99,6 +99,21 @@ test('chat store persists to table:<id> and rebuilds the latest 50 lines', () =>
   assert.deepEqual(createChatStore(db).history('t2').map((l) => l.message), ['other table']);
 });
 
+test('room history snapshots survive appends and moderation reloads', () => {
+  const db = memoryDb();
+  const store = createChatStore(db);
+  const add = message => store.append('t1', { userId: 1, nick: 'A', message });
+  const first = add('first');
+  const snapshot = store.history('t1');
+  add('second');
+  const beforeDelete = store.history('t1');
+  db.prepare('DELETE FROM chat_messages WHERE id = ?').run(first.id);
+  store.forget('t1');
+  assert.deepEqual(store.history('t1').map(line => line.message), ['second']);
+  assert.deepEqual(beforeDelete.map(line => line.message), ['first', 'second']);
+  assert.deepEqual(snapshot.map(line => line.message), ['first']);
+});
+
 function fakeSocket(userId) {
   const sent = [];
   return { userId, nick: `U${userId}`, readyState: 1, sent, send: (raw) => sent.push(JSON.parse(raw)) };
@@ -144,19 +159,19 @@ test('service maps reactions and legacy emotes, rejecting non-integer IDs', () =
   assert.equal(other.sent.at(-1).event.label, 'Laughing');
 });
 
-// ---- C4 dealer log (DanGG extra) ----
+// ---- C4 dealer log (OpenPlayers extra) ----
 
 test('dealer text formats hand start and sums split winners per player', () => {
   assert.equal(dealerStartText(42), 'Hand #42 started');
-  assert.equal(dealerResultText({ winners: [{ id: 1, nick: 'Ana', amount: 120, hand: 'Two Pair' }] }), 'Ana wins $1.20 with Two Pair');
-  assert.equal(dealerResultText({ winners: [{ id: 1, nick: 'Ana', amount: 30, hand: null }] }), 'Ana wins $0.30', 'a fold win names no hand');
+  assert.equal(dealerResultText({ winners: [{ id: 1, nick: 'Ana', amount: 120, hand: 'Two Pair' }] }), 'Ana wins 1.20 with Two Pair');
+  assert.equal(dealerResultText({ winners: [{ id: 1, nick: 'Ana', amount: 30, hand: null }] }), 'Ana wins 0.30', 'a fold win names no hand');
   assert.equal(dealerResultText({
     winners: [
       { id: 1, nick: 'Ana', amount: 50, hand: 'Flush' },
       { id: 2, nick: 'Bo', amount: 50, hand: 'Straight' },
       { id: 1, nick: 'Ana', amount: 25, hand: 'Flush' },
     ],
-  }), 'Ana wins $0.75 with Flush; Bo wins $0.50 with Straight');
+  }), 'Ana wins 0.75 with Flush; Bo wins 0.50 with Straight');
   assert.equal(dealerResultText({ winners: [] }), null);
   assert.equal(dealerResultText(null), null);
 });
@@ -219,13 +234,13 @@ test('twelve reactions, the same list on server and client, in sticker-sheet ord
 });
 
 test('dealer lines name every bet in dollars', () => {
-  assert.equal(dealerActionText('Ana', { action: 'raise', amount: 4000 }), 'Ana raises to $40.00');
-  assert.equal(dealerActionText('Ana', { action: 'bet', amount: 1050 }), 'Ana bets $10.50');
-  assert.equal(dealerActionText('Bo', { action: 'call', amount: 2000 }), 'Bo calls $20.00');
-  assert.equal(dealerActionText('Bo', { action: 'call', amount: 2000, allIn: true }), 'Bo calls $20.00 and is all in');
+  assert.equal(dealerActionText('Ana', { action: 'raise', amount: 4000 }), 'Ana raises to 40.00');
+  assert.equal(dealerActionText('Ana', { action: 'bet', amount: 1050 }), 'Ana bets 10.50');
+  assert.equal(dealerActionText('Bo', { action: 'call', amount: 2000 }), 'Bo calls 20.00');
+  assert.equal(dealerActionText('Bo', { action: 'call', amount: 2000, allIn: true }), 'Bo calls 20.00 and is all in');
   assert.equal(dealerActionText('Cy', { action: 'check' }), 'Cy checks');
   assert.equal(dealerActionText('Cy', { action: 'fold' }), 'Cy folds');
-  assert.equal(dealerActionText('Cy', { action: 'raise', amount: 123456, allIn: true }), 'Cy raises to $1,234.56 and is all in');
+  assert.equal(dealerActionText('Cy', { action: 'raise', amount: 123456, allIn: true }), 'Cy raises to 1,234.56 and is all in');
   assert.equal(dealerActionText('Cy', { action: 'dance' }), null);
 });
 
@@ -235,6 +250,17 @@ test('run it 2-3 times gets one dealer line per board, in order', () => {
       [{ id: 1, nick: 'Ana', amount: 500, hand: 'Flush' }],
       [{ id: 2, nick: 'Bo', amount: 250, hand: 'Straight' }, { id: 1, nick: 'Ana', amount: 250, hand: 'Straight' }],
     ],
-  }), ['Board 1: Ana wins $5.00 with Flush', 'Board 2: Bo wins $2.50 with Straight; Ana wins $2.50 with Straight']);
+  }), ['Board 1: Ana wins 5.00 with Flush', 'Board 2: Bo wins 2.50 with Straight; Ana wins 2.50 with Straight']);
   assert.deepEqual(dealerBoardTexts({ winners: [{ id: 1, nick: 'Ana', amount: 1, hand: 'Pair' }] }), []);
+});
+
+
+test('dealer actions, results and split boards retain whole chips for chip tables', () => {
+  for (const table of [{ tournament: {} }, { spin: true }, { cfg: { chip_economy: 1 } }]) {
+    assert.equal(dealerActionText('Ana', { action: 'raise', amount: 1000 }, table), 'Ana raises to 1,000 chips');
+    assert.equal(dealerActionText('Ana', { action: 'call', amount: 50, allIn: true }, table), 'Ana calls 50 chips and is all in');
+    assert.equal(dealerResultText({ winners: [{ id: 1, nick: 'Ana', amount: 1000 }] }, table), 'Ana wins 1,000 chips');
+    assert.deepEqual(dealerBoardTexts({ byBoard: [[{ nick: 'Ana', amount: 1000 }], [{ nick: 'Bo', amount: 500 }]] }, table),
+      ['Board 1: Ana wins 1,000 chips', 'Board 2: Bo wins 500 chips']);
+  }
 });

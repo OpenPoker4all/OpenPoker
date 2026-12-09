@@ -1,5 +1,5 @@
 #!/bin/bash
-# Decrypt a dangg.live backup (backup-<stamp>.db.cms) on the operator's Mac and check it.
+# Decrypt a openplayers.live backup (backup-<stamp>.db.cms) on the operator's Mac and check it.
 #
 #   tools/backup-decrypt.sh <backup.db.cms> [<out.db>]
 #

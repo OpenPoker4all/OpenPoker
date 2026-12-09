@@ -5,7 +5,7 @@
 export const CHAT_MAX_CHARS = 280;
 export const CHAT_HISTORY_LIMIT = 50;
 export const CHAT_SENDER_INTERVAL_MS = 1000;
-/** C4 dealer log (DanGG extra, not native parity): system lines share the chat buffer. */
+/** C4 dealer log (OpenPlayers extra, not native parity): system lines share the chat buffer. */
 export const DEALER_NICK = 'Dealer';
 export const DEALER_KEYS_LIMIT = 500;
 
@@ -74,12 +74,12 @@ export function appendLine(buffer, line, limit = CHAT_HISTORY_LIMIT) {
  * clock never moves another sender's.
  */
 export function createSenderLimiter({ intervalMs = CHAT_SENDER_INTERVAL_MS } = {}) {
-  let lastSent = new Map();
+  const lastSent = new Map();
   return {
     tryAcquire(key, now = Date.now()) {
       const last = lastSent.get(key);
       if (last !== undefined && now - last < intervalMs) return false;
-      lastSent = new Map(lastSent).set(key, now);
+      lastSent.set(key, now);
       return true;
     },
   };
@@ -89,14 +89,14 @@ export const tableChannel = (tableId) => `table:${tableId}`;
 
 /** Per-table history: in-memory ring buffer, persisted to `chat_messages`, loaded lazily. */
 export function createChatStore(db, { limit = CHAT_HISTORY_LIMIT } = {}) {
-  let buffers = new Map();
+  const buffers = new Map();
   const load = (tableId) => db.prepare(
     "SELECT id, user_id, nick, message, COALESCE(kind, 'chat') AS kind, created_at FROM chat_messages WHERE channel = ? ORDER BY id DESC LIMIT ?",
   ).all(tableChannel(tableId), limit).reverse().map((r) => Object.freeze({
     id: r.id, userId: r.user_id, nick: r.nick, message: r.message, kind: r.kind, at: Date.parse(`${r.created_at}Z`) || 0,
   }));
   const history = (tableId) => {
-    if (!buffers.has(tableId)) buffers = new Map(buffers).set(tableId, load(tableId));
+    if (!buffers.has(tableId)) buffers.set(tableId, load(tableId));
     return buffers.get(tableId);
   };
   return {
@@ -106,15 +106,12 @@ export function createChatStore(db, { limit = CHAT_HISTORY_LIMIT } = {}) {
       const info = db.prepare('INSERT INTO chat_messages (user_id,nick,table_id,channel,message,kind) VALUES (?,?,?,?,?,?)')
         .run(userId, nick, tableId, tableChannel(tableId), message, kind);
       const line = Object.freeze({ id: Number(info.lastInsertRowid), userId, nick, message, kind, at });
-      buffers = new Map(buffers).set(tableId, appendLine(prior, line, limit));
+      buffers.set(tableId, appendLine(prior, line, limit));
       return line;
     },
     /** Drop a table's cached history so the next read reloads it (after an admin delete). */
     forget(tableId) {
-      if (!buffers.has(tableId)) return;
-      const next = new Map(buffers);
-      next.delete(tableId);
-      buffers = next;
+      buffers.delete(tableId);
     },
   };
 }
@@ -129,36 +126,40 @@ export function dealerStartText(handNo) {
  * (run it twice, side pots) summed per player. Null when nobody won.
  * @param {{ winners?: Array<{ id: unknown, nick?: string, amount?: number, hand?: string | null }> } | null | undefined} result
  */
-/** Chip amounts are cents; the chat names them in dollars like the table does. */
-function dollars(cents) {
-  const n = (Number(cents) || 0) / 100;
-  return `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+/** Tournament/Spin stacks and organizer Cash Chips are whole chips; demo cash uses cents. */
+function dealerAmount(amount, table) {
+  if (table?.tournament || table?.spin || table?.cfg?.chip_economy) {
+    return `${(Number(amount) || 0).toLocaleString('en-US')} chips`;
+  }
+  const n = (Number(amount) || 0) / 100;
+  // Cash tables run on Play Money, which never carries a currency sign.
+  return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 const ACTION_TEXT = {
   check: () => 'checks',
   fold: () => 'folds',
-  call: (a) => `calls ${dollars(a)}`,
-  bet: (a) => `bets ${dollars(a)}`,
-  raise: (a) => `raises to ${dollars(a)}`,
+  call: (a, table) => `calls ${dealerAmount(a, table)}`,
+  bet: (a, table) => `bets ${dealerAmount(a, table)}`,
+  raise: (a, table) => `raises to ${dealerAmount(a, table)}`,
 };
 
 /** Dealer line for one bet or fold, or null for anything that is not a betting action. */
-export function dealerActionText(nick, evt) {
+export function dealerActionText(nick, evt, table) {
   const say = ACTION_TEXT[evt?.action];
   if (!say) return null;
-  return `${String(nick || 'Player')} ${say(evt.amount)}${evt.allIn ? ' and is all in' : ''}`;
+  return `${String(nick || 'Player')} ${say(evt.amount, table)}${evt.allIn ? ' and is all in' : ''}`;
 }
 
 /** Run it 2-3 times: one dealer line per board, naming that board's winners. */
-export function dealerBoardTexts(result) {
+export function dealerBoardTexts(result, table) {
   if (!Array.isArray(result?.byBoard) || result.byBoard.length < 2) return [];
   return result.byBoard.map((winners, b) => `Board ${b + 1}: ${winners
-    .map((w) => `${String(w.nick || 'Player')} wins ${dollars(w.amount)}${w.hand ? ` with ${w.hand}` : ''}`)
+    .map((w) => `${String(w.nick || 'Player')} wins ${dealerAmount(w.amount, table)}${w.hand ? ` with ${w.hand}` : ''}`)
     .join('; ')}`);
 }
 
-export function dealerResultText(result) {
+export function dealerResultText(result, table) {
   const totals = new Map();
   for (const w of result?.winners || []) {
     const prior = totals.get(w.id) || { nick: String(w.nick || 'Player'), amount: 0, hands: [] };
@@ -167,7 +168,7 @@ export function dealerResultText(result) {
   }
   if (!totals.size) return null;
   return [...totals.values()]
-    .map((w) => `${w.nick} wins ${dollars(w.amount)}${w.hands.length ? ` with ${w.hands.join(' / ')}` : ''}`)
+    .map((w) => `${w.nick} wins ${dealerAmount(w.amount, table)}${w.hands.length ? ` with ${w.hands.join(' / ')}` : ''}`)
     .join('; ');
 }
 
@@ -209,7 +210,7 @@ export function createChatService({ db, getEntry, store = createChatStore(db), l
   // Dealer keys already written; bounded so a long-running table cannot grow it forever.
   let dealerKeys = [];
   /**
-   * Append a dealer line (C4, DanGG extra). Never touches the sender limiter, and a
+   * Append a dealer line (C4, OpenPlayers extra). Never touches the sender limiter, and a
    * repeated `key` (hand id + phase) for the same table is a no-op.
    * @returns the stored line, or null when skipped (duplicate or empty text).
    */

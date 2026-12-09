@@ -1,0 +1,26 @@
+/* Chip-rank medal (GG): a small numbered coin on the avatar's lower right (the VPIP badge holds the lower left),
+   gold / silver / bronze. It is a child of the seat so it stays above shown hole cards, as on GG. */
+.table-screen .seat > .chip-rank-medal {
+  position: absolute;
+  left: calc(50% + 22px);
+  top: 44px;
+  z-index: 9;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  color: #3a2600;
+  border: 1.5px solid rgba(255, 255, 255, .75);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, .55), inset 0 -2px 0 rgba(0, 0, 0, .18);
+  pointer-events: auto;
+}
+.chip-rank-medal.medal-1 { background: radial-gradient(circle at 35% 30%, #fff3b8, #f2c14e 55%, #b8841c); }
+.chip-rank-medal.medal-2 { background: radial-gradient(circle at 35% 30%, #ffffff, #c9ced6 55%, #8a919c); color: #2a2e35; }
+.chip-rank-medal.medal-3 { background: radial-gradient(circle at 35% 30%, #ffd9b8, #d08a4e 55%, #8f5424); color: #2f1806; }
+@media (max-width: 600px) {
+  .table-screen .seat > .chip-rank-medal { width: 16px; height: 16px; font-size: 9.5px; }
+}

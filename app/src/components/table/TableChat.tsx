@@ -1,4 +1,4 @@
-import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   CHAT_MAX_CHARS, chatCounter, chatLineClass, linesForView, senderRole,
   type ChatLine, type ChatView, type ReactionId, type SenderRole,
@@ -9,8 +9,10 @@ import { ReactionArt, ReactionPicker } from './ReactionPicker';
 type Props = {
   store: TableChatStore;
   selfId: number | null;
-  /** Observers read chat but cannot write (DanGG default until capture C0). */
+  /** Observers read chat but cannot write (OpenPlayers default until capture C0). */
   readOnly: boolean;
+  bettingActive: boolean;
+  onBetPresets: () => void;
   onSend: (text: string) => void;
   onReact: (id: ReactionId) => void;
   onMute: (line: ChatLine) => void;
@@ -51,10 +53,17 @@ function ChatLogLine({ line, role, active, onToggle, onMute, onReport }: LinePro
 }
 
 /** Docked table chat: collapsed button with unread badge, 300 px panel, reaction picker. */
-export const TableChat = memo(function TableChat({ store, selfId, readOnly, onSend, onReact, onMute, onReport }: Props) {
+export const TableChat = memo(function TableChat({ store, selfId, readOnly, bettingActive, onBetPresets, onSend, onReact, onMute, onReport }: Props) {
   const { lines, unread, open } = useTableChat(store);
   const [draft, setDraft] = useState('');
+  const [keepExtended, setKeepExtended] = useState(() => localStorage.getItem('openpoker.keepTableToolsExtended') === '1');
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const expanded = toolsOpen || keepExtended;
+  const swipeStart = useRef<{x:number;y:number} | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  useEffect(() => {
+    if (bettingActive) { setPickerOpen(false); store.close(); }
+  }, [bettingActive, store]);
   const [activeLine, setActiveLine] = useState<string | null>(null);
   // Panel-local so switching never re-renders the table. All shows bets and winnings with the chat.
   const [view, setView] = useState<ChatView>('all');
@@ -74,6 +83,11 @@ export const TableChat = memo(function TableChat({ store, selfId, readOnly, onSe
   };
 
   const closePicker = useCallback(() => setPickerOpen(false), []);
+  const setDrawerOpen = (next: boolean) => {
+    if (!next && keepExtended) return;
+    setToolsOpen(next);
+    if (!next) { setPickerOpen(false); store.close(); }
+  };
   const toggleLine = useCallback((id: string) => setActiveLine((cur) => (cur === id ? null : id)), []);
 
   const submit = (e: React.FormEvent) => {
@@ -89,7 +103,28 @@ export const TableChat = memo(function TableChat({ store, selfId, readOnly, onSe
   const unreadLabel = unread > 99 ? '99+' : String(unread);
 
   return (
-    <div className={`tchat-dock${open ? ' open' : ''}`}>
+    <div className={`tchat-dock${open ? ' open' : ''}${expanded ? ' tools-open' : ''}${keepExtended ? ' tools-pinned' : ''}${bettingActive ? ' betting-active' : ''}`}>
+      <button type="button" className="tchat-swipe-handle" aria-label="Table tools menu"
+        aria-expanded={expanded} onClick={e => { if (e.detail === 0) setDrawerOpen(!expanded); }}
+        onPointerDown={e => { swipeStart.current = {x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId); }}
+        onPointerCancel={() => {swipeStart.current=null;}}
+        onPointerUp={e => {
+          const start = swipeStart.current;
+          swipeStart.current = null;
+          if (!start) return;
+          const dx = Math.abs(start.x - e.clientX);
+          const dy = start.y - e.clientY;
+          if (Math.abs(dy) > 35 && dx < 60) {
+            setDrawerOpen(dy > 0);
+            e.preventDefault();
+          } else if (Math.abs(dy) < 15 && dx < 15) setDrawerOpen(!expanded);
+        }}>
+        <span className="tchat-grip" aria-hidden="true" /><span>Table tools</span><span aria-hidden="true">{expanded ? '⌄' : '⌃'}</span>
+      </button>
+      {expanded && <button type="button" className="tchat-keep" aria-pressed={keepExtended}
+        onClick={() => { const next = !keepExtended; setKeepExtended(next); setToolsOpen(true); try { localStorage.setItem('openpoker.keepTableToolsExtended', String(Number(next))); } catch { /* Keep the choice for this session. */ } }}>
+        {keepExtended ? '✓ Keep extended' : 'Keep extended'}
+      </button>}
       {open && (
         <section className="tchat-panel" aria-label="Table chat">
           <header className="tchat-head">
@@ -127,6 +162,13 @@ export const TableChat = memo(function TableChat({ store, selfId, readOnly, onSe
         </section>
       )}
       <div className="tchat-buttons">
+        <button type="button" className="tchat-toggle" aria-label="Bet presets" data-tip="Bet presets"
+          onClick={() => { setDrawerOpen(false); onBetPresets(); }}>
+          <svg className="tchat-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M4 6h16M4 12h16M4 18h16" /><circle cx="9" cy="6" r="2" /><circle cx="15" cy="12" r="2" /><circle cx="9" cy="18" r="2" />
+          </svg>
+          <span className="tchat-tool-label">Bet presets</span>
+        </button>
         <button type="button" className="tchat-toggle" aria-expanded={open} data-tip="Chat"
           aria-label={unread ? `Chat, ${unread} unread` : 'Chat'}
           onClick={open ? store.close : store.open}>
@@ -134,17 +176,19 @@ export const TableChat = memo(function TableChat({ store, selfId, readOnly, onSe
             <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.2 3.6c-.5.4-1.3.1-1.3-.6V16A2.5 2.5 0 0 1 4 13.5v-8Z" fill="currentColor" />
             <circle cx="8.5" cy="9.5" r="1.3" fill="#fbefcc" /><circle cx="12" cy="9.5" r="1.3" fill="#fbefcc" /><circle cx="15.5" cy="9.5" r="1.3" fill="#fbefcc" />
           </svg>
+          <span className="tchat-tool-label">Chat</span>
           {unread > 0 && !open && <span className="tchat-badge" aria-hidden="true">{unreadLabel}</span>}
         </button>
         <span className="tchat-react-wrap">
           <button type="button" className="tchat-toggle" disabled={readOnly} aria-haspopup="menu" aria-expanded={pickerOpen}
-            aria-label="React" data-tip={readOnly ? 'Spectators cannot react' : 'Reaction'}
+            aria-label="Emoticons" data-tip={readOnly ? 'Spectators cannot react' : 'Reaction'}
             onClick={() => setPickerOpen((v) => !v)}>
             <svg className="tchat-icon" viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="12" cy="12" r="9.5" fill="currentColor" />
               <circle cx="8.8" cy="10" r="1.4" fill="#fbefcc" /><circle cx="15.2" cy="10" r="1.4" fill="#fbefcc" />
               <path d="M7.6 13.6a4.8 4.8 0 0 0 8.8 0" fill="none" stroke="#fbefcc" strokeWidth="1.8" strokeLinecap="round" />
             </svg>
+            <span className="tchat-tool-label">Emoticons</span>
           </button>
           {pickerOpen && <ReactionPicker onPick={onReact} onClose={closePicker} />}
         </span>

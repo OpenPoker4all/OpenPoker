@@ -1,0 +1,29 @@
+.flip-entry-dialog{box-sizing:border-box;width:min(480px,calc(100% - 24px));max-height:90dvh;margin:auto auto 0;padding:24px;border:1px solid #48433a;border-radius:20px 20px 0 0;background:#181a1e;color:#f5f2eb;font-family:inherit;overflow:auto}
+.flip-entry-dialog::backdrop{background:rgba(0,0,0,.7)}
+.flip-entry-dialog h2{font-size:22px;line-height:1.25;margin:0 0 16px;overflow-wrap:anywhere}
+.flip-entry-dialog p{font-size:14px;line-height:1.5;margin:16px 0}
+.flip-entry-dialog label{display:block;font-size:14px}
+.flip-entry-dialog select{box-sizing:border-box;display:block;min-height:44px;width:100%;margin-top:8px;padding:8px;background:#24272d;color:inherit;border:1px solid #59534a;border-radius:8px;font:inherit}
+.flip-entry-dialog input[type=checkbox]{width:20px;height:20px;vertical-align:middle;margin-right:8px;accent-color:#e7bb61}
+.flip-entry-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
+.flip-entry-actions button{flex:1 1 140px;min-height:44px;padding:12px;border:1px solid #665735;border-radius:8px;background:#e7bb61;color:#181a1e;font:inherit;font-weight:600}
+.flip-entry-actions button:last-child{background:transparent;color:#f5f2eb}
+.flip-entry-actions button:disabled{opacity:.5}
+.flip-flight-summary{margin-top:16px;border-top:1px solid #48433a;padding-top:12px}
+.flip-flight-summary h3{font-size:16px;margin:0 0 12px}
+.flip-flight-summary dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;font-size:14px}
+.flip-flight-summary dt{overflow-wrap:anywhere}.flip-flight-summary dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.flip-qualifier-list{width:100%;table-layout:fixed;border-collapse:collapse;font-size:14px}
+.flip-qualifier-list caption{text-align:left;font-weight:600;padding:12px 0}
+.flip-qualifier-list th,.flip-qualifier-list td{padding:8px 4px;text-align:left;border-bottom:1px solid #48433a;overflow-wrap:anywhere}
+.flip-qualifier-list th:first-child{width:20px}.flip-qualifier-list th:last-child{width:84px}
+.flip-qualifier-list td:last-child,.flip-qualifier-list th:last-child{text-align:right;font-variant-numeric:tabular-nums}
+/* N-Stack registration: choose how many stacks to start with. */
+.stack-choice-options{margin:16px 0 0;padding:0;border:0;display:grid;gap:8px}
+.stack-choice-options legend{padding:0;margin-bottom:8px;font-size:13px;color:#b9b2a3}
+.stack-choice-options label{display:grid;grid-template-columns:auto 1fr;column-gap:12px;align-items:center;min-height:44px;padding:10px 12px;border:1px solid #48433a;border-radius:10px;background:#1f2227;cursor:pointer}
+.stack-choice-options label.selected{border-color:#e7bb61;background:#26241d}
+.stack-choice-options input[type=radio]{grid-row:1 / span 2;width:20px;height:20px;margin:0;accent-color:#e7bb61}
+.stack-choice-options label span{font-size:15px;font-weight:600}
+.stack-choice-options label small{grid-column:2;font-size:12px;color:#b9b2a3;font-variant-numeric:tabular-nums}
+.stack-choice-options label:focus-within{outline:2px solid #e7bb61;outline-offset:2px}

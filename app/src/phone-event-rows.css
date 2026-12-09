@@ -1,0 +1,84 @@
+/* Phone tournament list rows as glass cards. Each row is lit in its phase colour (registering green,
+   late registration red, running gold); start time and buy-in sit in pills, the prize in a gold
+   glass box, so nothing in a row reads as loose text. Loaded after phone-shell.css. */
+@media (max-width: 760px) {
+  .me-row { --me-accent: #35c46a; --me-accent-soft: rgba(53, 196, 106, .16); }
+  .me-row.tone-late { --me-accent: #ff4d5e; --me-accent-soft: rgba(255, 77, 94, .18); }
+  .me-row.tone-run { --me-accent: #f2c45c; --me-accent-soft: rgba(242, 196, 92, .16); }
+  .me-row.tone-done { --me-accent: #8d8a84; --me-accent-soft: rgba(141, 138, 132, .1); }
+
+  .me-row {
+    padding: 10px; border-radius: 16px;
+    border: 1px solid color-mix(in srgb, var(--me-accent) 34%, rgba(255, 255, 255, .06));
+    background:
+      radial-gradient(120% 90% at 0% 0%, var(--me-accent-soft), transparent 55%),
+      linear-gradient(160deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .01) 45%),
+      linear-gradient(145deg, #1c1d22, #121317 75%);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .07), 0 0 22px -10px var(--me-accent);
+  }
+  .me-row::after { background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--me-accent) 70%, transparent), transparent) top / 100% 1px no-repeat; }
+  .me-row:active { transform: translateY(1px) scale(.99); box-shadow: 0 6px 16px rgba(0, 0, 0, .45), 0 0 26px -8px var(--me-accent); }
+  .me-row.tone-late { animation: meLivePulse 2.4s ease-in-out infinite; }
+  @keyframes meLivePulse {
+    0%, 100% { box-shadow: 0 12px 28px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .07), 0 0 18px -10px var(--me-accent); }
+    50% { box-shadow: 0 12px 28px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .07), 0 0 30px -6px var(--me-accent); }
+  }
+
+  /* Caption and countdown sit together in the middle of the box, however tall the row is. */
+  .me-clock {
+    grid-template-rows: auto 1fr auto auto 1fr;
+    border-radius: 12px; border: 1px solid color-mix(in srgb, var(--me-accent) 55%, transparent);
+    background: radial-gradient(90% 70% at 50% 100%, var(--me-accent-soft), transparent 70%), rgba(6, 7, 9, .75);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 0 16px -8px var(--me-accent);
+  }
+  .me-row .me-clock b {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--me-accent) 85%, #fff 15%), color-mix(in srgb, var(--me-accent) 70%, #000 30%));
+    color: #fff; font-size: 12.5px; font-weight: 800; letter-spacing: .03em; text-shadow: 0 1px 2px rgba(0, 0, 0, .45);
+  }
+  .me-row .me-clock strong { color: var(--me-accent); text-shadow: 0 0 12px color-mix(in srgb, var(--me-accent) 45%, transparent); }
+  .me-row .me-clock small { color: #b5b1a8; font-size: 11px; }
+
+  .me-title { font-size: 16.5px; font-weight: 700; letter-spacing: -.01em; }
+  .me-title.banner { border-radius: 8px; }
+  .me-title.banner-gold {
+    background: linear-gradient(100deg, #8a6420 0%, #f3d27a 35%, #fff1c2 48%, #f3d27a 62%, #8a6420 100%);
+    background-size: 220% 100%; animation: meBannerShine 6s ease-in-out infinite;
+    box-shadow: 0 0 14px -4px rgba(242, 196, 92, .6);
+  }
+  @keyframes meBannerShine { 0%, 100% { background-position: 100% 0; } 50% { background-position: 0 0; } }
+
+  .me-info { display: flex; flex-wrap: wrap; align-items: center; align-content: start; gap: 4px; }
+  .me-meta {
+    display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    padding: 2px 7px; border-radius: 999px; font-size: 11.5px; line-height: 1.35; color: #d9d5cc;
+    background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .08);
+  }
+  .me-entrants {
+    padding: 1px 8px 1px 6px; border-radius: 999px; font-size: 13px;
+    background: rgba(53, 196, 106, .12); border: 1px solid rgba(53, 196, 106, .3);
+  }
+
+  .me-prize {
+    border-radius: 12px; border-color: rgba(242, 196, 92, .45);
+    background: linear-gradient(160deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, .01) 50%), rgba(20, 15, 6, .85);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 6px 16px rgba(0, 0, 0, .35), 0 0 18px -8px rgba(242, 196, 92, .7);
+  }
+  .me-prize small { color: #d9c690; font-weight: 700; border-bottom-color: rgba(242, 196, 92, .25); }
+  .me-prize b {
+    background: linear-gradient(100deg, #c18f2e, #f8d97c 40%, #fff3c4 50%, #f8d97c 60%, #c18f2e);
+    -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none;
+    filter: drop-shadow(0 0 8px rgba(242, 196, 92, .3));
+  }
+}
+
+@media (max-width: 760px) and (prefers-reduced-motion: reduce) {
+  .me-row.tone-late, .me-title.banner-gold { animation: none; }
+}
+
+/* The start time reads with a clock icon instead of a "Starts:" label (kept for screen readers). */
+.me-when::before {
+  content: ''; display: inline-block; width: 11px; height: 11px; margin-right: 5px; vertical-align: -1px;
+  background: currentColor; opacity: .8;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6.5' fill='none' stroke='black' stroke-width='1.8'/%3E%3Cpath d='M8 4.2V8l2.6 1.6' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6.5' fill='none' stroke='black' stroke-width='1.8'/%3E%3Cpath d='M8 4.2V8l2.6 1.6' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}

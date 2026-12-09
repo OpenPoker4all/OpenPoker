@@ -5,7 +5,7 @@ export type HubTarget = { readonly tab: string } | { readonly route: string };
 
 export type HubIconName =
   | 'messages' | 'settings' | 'history' | 'propbet' | 'friends' | 'help'
-  | 'profile' | 'wallet' | 'receipt' | 'verify' | 'notes' | 'shield' | 'missions';
+  | 'profile' | 'wallet' | 'receipt' | 'notes' | 'shield' | 'missions';
 
 type Entry = { readonly key: string; readonly label: string; readonly target: HubTarget };
 export type QuickTile = Entry & { readonly icon: HubIconName };
@@ -35,8 +35,8 @@ export const ACCOUNT_ROWS: readonly AccountRow[] = Object.freeze([
   { key: 'transactions', label: 'Transaction History', icon: 'receipt', target: { tab: 'transactions' } },
   { key: 'missions', label: 'Weekly Mission', icon: 'missions', target: { tab: 'missions' } },
   { key: 'notes', label: 'Player Notes', icon: 'notes', target: { tab: 'notes' } },
-  { key: 'verify', label: 'Verify ID', icon: 'verify', target: { tab: 'verify' } },
-  { key: 'security', label: 'Security & Responsible Gaming', icon: 'shield', target: { tab: 'security' } },
+  { key: 'security', label: 'Account security', icon: 'shield', target: { tab: 'security' } },
+  { key: 'responsible', label: 'Responsible gaming', icon: 'help', target: { route: '/responsible-gaming' } },
 ]);
 
 /** VIP progress inside the current level; same curve as the desktop My Page (level² × 1200 XP). */
@@ -45,4 +45,30 @@ export function vipProgress(xp: number, vipLevel: number): { level: number; pct:
   const span = level * level * 1200;
   const into = Math.max(0, Number(xp) || 0) % span;
   return { level, pct: Math.min(100, Math.round((into / span) * 100)) };
+}
+
+export type AccountIdentity = {
+  readonly guest: boolean;
+  readonly badge: string;
+  readonly signOutLabel: string;
+  /** Shown before a guest signs out: their throwaway account cannot be reopened. */
+  readonly signOutWarning: string | null;
+  readonly upgradeCopy: string | null;
+};
+
+/**
+ * How the profile card names the account. A guest plays on a throwaway account that
+ * signing out abandons, so the page says so and offers a free account instead.
+ */
+export function accountIdentity(user: { readonly is_guest?: boolean } | null | undefined): AccountIdentity {
+  if (user?.is_guest) {
+    return {
+      guest: true,
+      badge: 'Guest',
+      signOutLabel: 'Leave guest mode',
+      signOutWarning: 'Leave guest mode? Your guest chips, tickets and progress will be lost.',
+      upgradeCopy: 'Guest progress stays on this device. Create a free account to keep chips, missions and hand history on every device.',
+    };
+  }
+  return { guest: false, badge: 'OpenPlayers Account', signOutLabel: 'Sign out', signOutWarning: null, upgradeCopy: null };
 }

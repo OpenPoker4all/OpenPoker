@@ -1,22 +1,30 @@
+import { localDateTime } from '../lib/localDateTime';
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { api } from '../lib/api';
+import { organizerChipsApi, cashChips } from '../lib/organizer-chips-api';
 import { organizerBillingApi, type OrganizerBillingAccount, type OrganizerBillingConfig } from '../lib/organizer-billing-api';
+import { appLocale } from '../lib/appLocale';
 
-const usd = (cents: number) => new Intl.NumberFormat('ro-RO', { style: 'currency', currency: 'USD' }).format(cents / 100);
-const when = (value: string | null | undefined) => value ? new Date(value).toLocaleString('ro-RO') : '—';
-const localDateTime = (value: string) => {
-  const date = new Date(value), offset = date.getTimezoneOffset() * 60000;
-  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
-};
-const errorText = (error: unknown) => error instanceof Error ? error.message : 'Cererea nu a reușit.';
+const usd = (cents: number) => new Intl.NumberFormat(appLocale(), { style: 'currency', currency: 'USD' }).format(cents / 100);
+const when = (value: string | null | undefined) => value ? new Date(value).toLocaleString(appLocale()) : '—';
+const errorText = (error: unknown) => error instanceof Error ? error.message : 'The request failed.';
 
-export function OrganizerBilling({ userId }: { userId?: number }) {
+export function OrganizerBilling({ userId, role, view = 'all' }: { userId?: number; role?: 'organizer' | 'contributor'; view?: 'all' | 'membership' | 'funding' | 'resources' }) {
+  const membershipView = view === 'all' || view === 'membership';
+  const fundingView = view === 'all' || view === 'funding';
+  const resourcesView = view === 'all' || view === 'resources';
+  const contributorOnly = role === 'contributor';
   const [config, setConfig] = useState<OrganizerBillingConfig | null>(null);
   const [account, setAccount] = useState<OrganizerBillingAccount | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
+  const [inviteLinks, setInviteLinks] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState('');
   const [starts, setStarts] = useState<Record<string, string>>({});
+  const [rakes, setRakes] = useState<Record<string, { rakePercent: number; rakeCap: string }>>({});
+  const [spinRakes, setSpinRakes] = useState<Record<string, number>>({});
+  const [editingTable, setEditingTable] = useState<Record<string, { name: string; sb: string; bb: string; min_buyin: string; max_buyin: string; seats: string; rakePercent: number; rakeCap: string }>>({});
   const keys = useRef(new Map<string, string>());
 
   const load = useCallback(async () => {
@@ -28,50 +36,156 @@ export function OrganizerBilling({ userId }: { userId?: number }) {
     } catch (failure) { setError(errorText(failure)); }
     finally { setLoading(false); }
   }, [userId]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void load(); }, [load, view]);
 
   const run = async (identity: string, confirmation: string, action: (key: string) => Promise<unknown>, success: string) => {
     if (busy || !window.confirm(confirmation)) return;
     const key = keys.current.get(identity) || crypto.randomUUID();
     keys.current.set(identity, key); setBusy(identity); setError(''); setNotice('');
-    try { await action(key); keys.current.delete(identity); setNotice(success); try { await load(); } catch { setError('Operațiunea a reușit, dar datele nu s-au reîncărcat. Apasă „Actualizează”.'); } }
+    try { await action(key); keys.current.delete(identity); setNotice(success); try { await load(); } catch { setError('The action succeeded, but the data did not reload. Select Refresh.'); } }
     catch (failure) { setError(errorText(failure)); }
     finally { setBusy(''); }
   };
   const enforced = config?.mode === 'enforce';
   const tariffs = config?.tariffs;
+  const hourPrice = account?.cash_usage?.next_hour_cents ?? tariffs?.cash_hour ?? 500;
   const fundingReference = userId ? `openpoker:user:${userId}` : '';
   const openFunding = (url: string, amountCents: number) => {
     if (!userId || !config?.manual_funding.enabled) return;
     const checkout = new URL(url);
     checkout.searchParams.set('ref', fundingReference);
     window.open(checkout.toString(), '_blank', 'noopener,noreferrer');
-    setNotice(`Checkout deschis pentru ${usd(amountCents)}. După plată, operatorul verifică chitanța înainte de creditare. Deschiderea, revenirea sau închiderea paginii NervixPay nu confirmă o plată și nu creditează automat contul.`);
+    setNotice(`Checkout opened for ${usd(amountCents)}. After payment, the operator verifies the receipt before adding credits. Opening, returning from, or closing NervixPay does not confirm payment or credit the account automatically.`);
   };
 
-  if (loading && !config) return <section className="mp-account-panel" aria-busy="true"><p>Se încarcă serviciile organizatorului…</p></section>;
-  return <section className="mp-account-panel" aria-label="Credite și servicii pentru organizatori">
-    <div className="mp-section-heading"><div><span className="mp-eyebrow">SERVICII PENTRU ORGANIZATORI</span><h2>Credite, abonamente și resurse</h2></div><button type="button" className="mp-button mp-button-secondary" disabled={loading || Boolean(busy)} onClick={() => void load()}>{loading ? 'Se actualizează…' : 'Actualizează'}</button></div>
-    {config && <p>Tarife: Cash {usd(config.tariffs.cash_setup)} configurare + {usd(config.tariffs.cash_hour)}/oră cât timp masa este activă; turneu {usd(config.tariffs.tournament_setup)} configurare + {usd(config.tariffs.reschedule)} reprogramare; Spin &amp; Go {usd(config.tariffs.spin_setup)} configurare + {usd(config.tariffs.reschedule)} reprogramare. Abonamentele costă {usd(config.tariffs.membership)} pentru o lună calendaristică.</p>}
-    {!enforced && <div className="mp-notice" role="status">Facturarea prin credite nu este activă pe această instalare. Controalele de debit sunt dezactivate, iar găzduirea existentă continuă în modul legacy.</div>}
+  if (loading && !config) return <section className="mp-account-panel" aria-busy="true"><p>Loading membership and service credits…</p></section>;
+  return <section className="mp-account-panel" aria-label={contributorOnly ? "Contributor membership and credits" : "Organizer credits and services"}>
+    <div className="mp-section-heading"><div><span className="mp-eyebrow">{contributorOnly ? 'CONTRIBUTOR MEMBERSHIP' : 'ORGANIZER SERVICES'}</span><h2>{view === 'funding' ? 'Service credits & payment history' : view === 'resources' ? 'Your games & table controls' : view === 'membership' ? 'Your Organizer membership' : contributorOnly ? 'Membership and service credits' : 'Credits, memberships, and resources'}</h2></div><button type="button" className="mp-button mp-button-secondary" disabled={loading || Boolean(busy)} onClick={() => void load()}>{loading ? 'Refreshing…' : 'Refresh'}</button></div>
+    {contributorOnly && config && <p>Contributor membership costs {usd(config.tariffs.membership)} for one calendar month, renewed manually. Build and test locally for free; membership and an approved publisher profile are required for marketplace submission. Publisher commission credits are managed separately below.</p>}
+    {!contributorOnly && view !== 'funding' && config && <p>Rates: Cash {usd(config.tariffs.cash_setup)} setup + $5–$1/hour while the table is active; tournament {usd(config.tariffs.tournament_setup)} setup + {usd(config.tariffs.reschedule)} rescheduling; Spin &amp; Go {usd(config.tariffs.spin_setup)} setup + {usd(config.tariffs.reschedule)} rescheduling. Membership costs {usd(config.tariffs.membership)} per calendar month.</p>}
+    {!enforced && <div className="mp-notice" role="status">Credit billing is not active on this installation. Debit controls are disabled and existing hosting continues in legacy mode.</div>}
     {error && <div className="mp-notice mp-notice-error" role="alert">{error}</div>}
     {notice && <div className="mp-notice mp-notice-success" role="status">{notice}</div>}
-    {!userId ? <p>Intră în cont pentru a vedea soldul și resursele tale.</p> : account && <>
-      <div className="mp-account-grid"><article><strong>{usd(account.balance_cents)}</strong><p>sold credite servicii</p></article>{(['organizer', 'contributor'] as const).map((role) => <article key={role}><strong>{role === 'organizer' ? 'Organizator' : 'Contributor'}</strong><p>{account.memberships[role].active ? `Activ până la ${when(account.memberships[role].expires_at)}` : 'Inactiv'}</p><button type="button" className="mp-button mp-button-secondary" disabled={!enforced || Boolean(busy)} onClick={() => void run(`subscribe:${role}`, `Confirmi debitarea a ${usd(tariffs?.membership || 900)} pentru o lună de abonament ${role}?`, (key) => organizerBillingApi.subscribe(role, key), 'Abonamentul a fost actualizat.')}>{busy === `subscribe:${role}` ? 'Se procesează…' : account.memberships[role].active ? 'Reînnoiește' : 'Activează'}</button></article>)}</div>
-      {config?.manual_funding.enabled && <section aria-label="Finanțare manuală credite servicii">
-        <h3>Adaugă credite servicii prin NervixPay</h3>
-        <p>Plata este verificată manual de operator și nu creditează automat contul. Creditele servicii nu sunt depozite ale jucătorilor și nu reprezintă Cash Chips. După verificare, activezi separat abonamentul; nu există reînnoire automată.</p>
-        <p>Comerciant afișat: <strong>{config.manual_funding.merchant_display}</strong> (cont comun {config.manual_funding.settlement_account_display}). Active acceptate: {config.manual_funding.assets?.join(' sau ')}. Referința trimisă către NervixPay la click: <code>{fundingReference}</code>. Nu transmitem adresa ta de email.</p>
-        <div className="mp-account-grid">{config.manual_funding.links.map((link) => <article key={link.amount_cents}><strong>{usd(link.amount_cents)}</strong><p>credite servicii, după reconcilierea chitanței</p><button type="button" className="mp-button mp-button-secondary" onClick={() => openFunding(link.url, link.amount_cents)}>Deschide plata {usd(link.amount_cents)}</button></article>)}</div>
-        <p>După plată, păstrează chitanța și referința comenzii. Dacă soldul nu reflectă o plată verificată, contactează suportul platformei din pagina <a href="#/support">Suport</a> și include chitanța plus <code>{fundingReference}</code>.</p>
+    {!userId ? <p>Sign in to view your balance and resources.</p> : account && <>
+      <div className="mp-account-grid"><article><strong>{usd(account.balance_cents)}</strong><p>service credit balance</p></article>{account.fee_credit_cents > 0 && <article><strong>{usd(account.fee_credit_cents)}</strong><p>organizer fee credit · setup, hourly hosting and rescheduling only</p></article>}{membershipView && (role ? [role] : ['organizer', 'contributor'] as const).map((role) => <article key={role}><strong>{role === 'organizer' ? 'Organizer' : 'Contributor'}</strong><p>{account.memberships[role].active ? `Active until ${when(account.memberships[role].expires_at)}` : 'Inactive'}</p><button type="button" className="mp-button mp-button-secondary" disabled={!enforced || Boolean(busy)} onClick={() => void run(`subscribe:${role}`, `Charge ${usd(tariffs?.membership || 900)} for one month of ${role} membership?`, (key) => organizerBillingApi.subscribe(role, key), 'Membership updated.')}>{busy === `subscribe:${role}` ? 'Processing…' : account.memberships[role].active ? 'Renew' : 'Activate'}</button></article>)}</div>
+      {fundingView && config?.manual_funding.enabled && <section aria-label="Manual service credit funding">
+        <h3>Add service credits through NervixPay</h3>
+        <p>The operator verifies payment manually; the account is not credited automatically. Service credits are not player deposits or Cash Chips. After verification, activate the membership separately; there is no automatic renewal.</p>
+        <p>Displayed merchant: <strong>{config.manual_funding.merchant_display}</strong> (shared account {config.manual_funding.settlement_account_display}). Accepted assets: {config.manual_funding.assets?.join(' or ')}. Reference sent to NervixPay: <code>{fundingReference}</code>. Your email address is not sent.</p>
+        <div className="mp-account-grid">{config.manual_funding.links.map((link) => <article key={link.amount_cents}><strong>{usd(link.amount_cents)}</strong><p>service credits after receipt reconciliation</p><button type="button" className="mp-button mp-button-secondary" onClick={() => openFunding(link.url, link.amount_cents)}>Open {usd(link.amount_cents)} payment</button></article>)}</div>
+        <p>Keep the receipt and order reference. If a verified payment is missing from the balance, contact platform <a href="#/support">Support</a> and include the receipt and <code>{fundingReference}</code>.</p>
       </section>}
-      <h3>Resurse găzduite</h3>
-      {!account.tables.length && !account.tournaments.length ? <p>Nu ai încă mese sau turnee private.</p> : <ul className="mp-account-list">
-        {account.tables.map((table) => { const spin = table.game === 'spingold'; const paid = !table.session?.active && Date.parse(table.session?.paid_until || '') > Date.now(); const start = starts[`spin:${table.id}`] || (table.schedule?.start_at ? localDateTime(table.schedule.start_at) : ''); return <li key={table.id}><div><strong>{table.name}</strong><p>{spin ? `Spin & Go · start ${when(table.schedule?.start_at)}` : `Cash · ${table.session?.active ? `activă, achitată până la ${when(table.session.paid_until)}` : paid ? `oprită, achitată până la ${when(table.session?.paid_until)}` : 'oprită'}`}</p></div>{spin ? <form onSubmit={(event: FormEvent) => { event.preventDefault(); const startAt = new Date(start).toISOString(); void run(`spin:${table.id}:${startAt}`, `Confirmi debitarea a ${usd(tariffs?.reschedule || 100)} pentru reprogramarea „${table.name}” la ${when(startAt)}?`, (key) => organizerBillingApi.reschedule('spin', table.id, startAt, key), 'Spin & Go a fost reprogramat.'); }}><input aria-label={`Start nou pentru ${table.name}`} className="admin-input" type="datetime-local" required value={start} disabled={!enforced || Boolean(table.schedule?.started_at)} onChange={(event) => setStarts((current) => ({ ...current, [`spin:${table.id}`]: event.target.value }))} /><button className="mp-button mp-button-secondary" disabled={!enforced || Boolean(busy) || Boolean(table.schedule?.started_at)}>Reprogramează ({usd(tariffs?.reschedule || 100)})</button></form> : <button type="button" className="mp-button mp-button-secondary" disabled={!enforced || Boolean(busy)} onClick={() => table.session?.active ? void run(`cash-stop:${table.id}`, `Oprești masa „${table.name}”? Nu se fac rambursări; timpul deja achitat rămâne disponibil până la ${when(table.session.paid_until)}.`, () => organizerBillingApi.stopCash(table.id), 'Masa a fost oprită.') : void run(`cash-start:${table.id}`, paid ? `Reiei gratuit masa „${table.name}” în perioada deja achitată, până la ${when(table.session?.paid_until)}?` : `Confirmi pornirea mesei „${table.name}” și debitarea anticipată a ${usd(tariffs?.cash_start || tariffs?.cash_hour || 500)} pentru prima oră?`, (key) => organizerBillingApi.startCash(table.id, key), 'Masa a fost pornită.')}>{table.session?.active ? 'Oprește' : paid ? 'Reia gratuit' : `Pornește (${usd(tariffs?.cash_start || tariffs?.cash_hour || 500)})`}</button>}</li>; })}
-        {account.tournaments.map((tournament) => { const start = starts[`tournament:${tournament.id}`] || localDateTime(tournament.start_at); return <li key={tournament.id}><div><strong>{tournament.name}</strong><p>Turneu · {tournament.status} · {when(tournament.start_at)}</p></div><form onSubmit={(event: FormEvent) => { event.preventDefault(); const startAt = new Date(start).toISOString(); void run(`tournament:${tournament.id}:${startAt}`, `Confirmi debitarea a ${usd(tariffs?.reschedule || 100)} pentru reprogramarea „${tournament.name}” la ${when(startAt)}?`, (key) => organizerBillingApi.reschedule('tournament', tournament.id, startAt, key), 'Turneul a fost reprogramat.'); }}><input aria-label={`Start nou pentru ${tournament.name}`} className="admin-input" type="datetime-local" required value={start} disabled={!enforced || tournament.status !== 'registering'} onChange={(event) => setStarts((current) => ({ ...current, [`tournament:${tournament.id}`]: event.target.value }))} /><button className="mp-button mp-button-secondary" disabled={!enforced || Boolean(busy) || tournament.status !== 'registering'}>Reprogramează ({usd(tariffs?.reschedule || 100)})</button></form></li>; })}
+      {fundingView && !config?.manual_funding.enabled && <p role="status">NervixPay top-ups are not configured on this installation. Contact <a href="#/support">Support</a> before sending a payment.</p>}
+      {!contributorOnly && resourcesView && <>
+      <p>The Cash rate decreases with lifetime paid hours across all your tables (fewer hours = higher rate, more hours = lower rate, with a hard <strong>$1.00/hour minimum floor</strong> — never free): {config?.tariffs.cash_hour_tiers.map((tier, index, tiers) => `${index === 0 ? 1 : (tiers[index - 1].through || 0) + 1}${tier.through === null ? '+' : `–${tier.through}`} hours: ${usd(tier.cents)}/hour`).join('; ')}. Each active table uses one hour starting when the first card is dealt or manually started.</p>
+      {account.cash_usage && <p aria-label="Cash hourly rate">Paid hours: <strong>{account.cash_usage.paid_hours}</strong> · Next hour (#{account.cash_usage.next_hour}): <strong>{usd(hourPrice)}</strong>{account.cash_tier?.hours_until_next_discount && account.cash_tier.next_discount_cents ? <> · <strong>{account.cash_tier.hours_until_next_discount}</strong> hour(s) until {usd(account.cash_tier.next_discount_cents)}/hr</> : account.cash_tier?.at_floor ? <> · At hard minimum floor ({usd(account.cash_tier.floor_cents)}/hr)</> : null}. Resuming within an already-paid period is free.</p>}
+      <h3>Hosted resources</h3>
+      {!account.tables.some(table => table.game !== 'spingold') ? <p>You do not have any private tables yet.</p> : <ul className="mp-account-list">
+        {account.tables.filter(table => table.game !== 'spingold').map((table) => { const rake = rakes[table.id] || { rakePercent: table.rakePercent, rakeCap: String(table.rakeCap) }; const paid = !table.session?.active && Date.parse(table.session?.paid_until || '') > Date.now(); const editDraft = editingTable[table.id]; return <li key={table.id}><div><strong>{table.name}</strong><p>Table ID: <code>{table.id}</code> · Cash · {table.session?.active ? `active, paid until ${when(table.session.paid_until)}` : paid ? `stopped, paid until ${when(table.session?.paid_until)}` : 'ready (charges Hour 1 on first card dealt or Start)'}</p></div><button type="button" className="mp-button mp-button-secondary" disabled={!enforced || Boolean(busy)} onClick={() => table.session?.active ? void run(`cash-stop:${table.id}`, `Stop “${table.name}”? There are no refunds; paid time remains available until ${when(table.session.paid_until)}.`, () => organizerBillingApi.stopCash(table.id), 'Table stopped.') : void run(`cash-start:${table.id}`, paid ? `Resume “${table.name}” free within the paid period ending ${when(table.session?.paid_until)}?` : `Start “${table.name}” and prepay ${usd(hourPrice)} for the next hour?`, (key) => organizerBillingApi.startCash(table.id, key), 'Table started.')}>{table.session?.active ? 'Stop' : paid ? 'Resume free' : `Start (${usd(hourPrice)})`}</button>
+          <button type="button" className="mp-button mp-button-secondary" disabled={!enforced || Boolean(busy) || Boolean(table.session?.active)} onClick={() => setEditingTable((cur) => cur[table.id] ? (() => { const copy = { ...cur }; delete copy[table.id]; return copy; })() : { ...cur, [table.id]: { name: table.name, sb: String(table.sb ?? 50), bb: String(table.bb ?? 100), min_buyin: String(table.min_buyin), max_buyin: String(table.max_buyin ?? table.min_buyin * 5), seats: String(table.seats), rakePercent: table.rakePercent, rakeCap: String(table.rakeCap) } })}>{editDraft ? 'Cancel edit' : 'Edit table ($2 · New ID)'}</button>
+          {editDraft && <form aria-label={`Edit ${table.name}`} className="mp-rake-form" onSubmit={(event) => {
+            event.preventDefault();
+            void run(`cash-edit:${table.id}:${editDraft.name}:${editDraft.sb}:${editDraft.bb}:${editDraft.min_buyin}:${editDraft.max_buyin}:${editDraft.seats}:${editDraft.rakePercent}:${editDraft.rakeCap}`,
+              `Edit “${table.name}” for $2.00 in service credits? This retires Table ID ${table.id} and mints a NEW immutable Table ID.`,
+              (key) => organizerBillingApi.editCashTable(table.id, {
+                name: editDraft.name, sb: Number(editDraft.sb), bb: Number(editDraft.bb),
+                min_buyin: Number(editDraft.min_buyin), max_buyin: Number(editDraft.max_buyin),
+                seats: Number(editDraft.seats), rakePercent: editDraft.rakePercent, rakeCap: Number(editDraft.rakeCap), idempotencyKey: key,
+              }), 'Table edited and new immutable Table ID issued.');
+          }}>
+            <p>Editing settings charges <strong>$2.00</strong> in credits and mints a <strong>new immutable Table ID</strong>.</p>
+            <label>Name<input className="admin-input" required maxLength={40} value={editDraft.name} onChange={(e) => setEditingTable((c) => ({ ...c, [table.id]: { ...editDraft, name: e.target.value } }))} /></label>
+            <label>Small Blind<input className="admin-input" type="number" min={1} required value={editDraft.sb} onChange={(e) => setEditingTable((c) => ({ ...c, [table.id]: { ...editDraft, sb: e.target.value } }))} /></label>
+            <label>Big Blind<input className="admin-input" type="number" min={1} required value={editDraft.bb} onChange={(e) => setEditingTable((c) => ({ ...c, [table.id]: { ...editDraft, bb: e.target.value } }))} /></label>
+            <label>Min Buy-in<input className="admin-input" type="number" min={1} required value={editDraft.min_buyin} onChange={(e) => setEditingTable((c) => ({ ...c, [table.id]: { ...editDraft, min_buyin: e.target.value } }))} /></label>
+            <label>Max Buy-in<input className="admin-input" type="number" min={1} required value={editDraft.max_buyin} onChange={(e) => setEditingTable((c) => ({ ...c, [table.id]: { ...editDraft, max_buyin: e.target.value } }))} /></label>
+            <label>Seats<input className="admin-input" type="number" min={2} max={9} required value={editDraft.seats} onChange={(e) => setEditingTable((c) => ({ ...c, [table.id]: { ...editDraft, seats: e.target.value } }))} /></label>
+            <label>Rake (%)<select className="admin-select" value={editDraft.rakePercent} onChange={(e) => setEditingTable((c) => ({ ...c, [table.id]: { ...editDraft, rakePercent: Number(e.target.value) } }))}>{[2, 3, 4, 5].map((rate) => <option key={rate} value={rate}>{rate}%</option>)}</select></label>
+            <label>Rake cap<input className="admin-input" type="number" min={1} required value={editDraft.rakeCap} onChange={(e) => setEditingTable((c) => ({ ...c, [table.id]: { ...editDraft, rakeCap: e.target.value } }))} /></label>
+            <button className="mp-button mp-button-primary" disabled={!enforced || Boolean(busy)}>Save &amp; mint new Table ID ($2.00)</button>
+          </form>}
+          {Boolean(table.chip_economy) && <form aria-label={`Rake for ${table.name}`} className="mp-rake-form" onSubmit={(event) => {
+            event.preventDefault();
+            void run(`rake:${table.id}:${rake.rakePercent}:${rake.rakeCap}`, `Save ${rake.rakePercent}% rake with a ${rake.rakeCap} Cash Chip cap per hand for “${table.name}”?`, () => organizerBillingApi.setCashRake(table.id, rake.rakePercent, Number(rake.rakeCap)), 'Rake saved.');
+          }}>
+            <p>Current rake: <strong>{table.rakePercent}%</strong> · Cap: <strong>{table.rakeCap.toLocaleString(appLocale())} Cash Chips/hand</strong>. Change it only while the table is stopped and empty.</p>
+            <label>Rake (%)<select aria-label={`Rake (%) for ${table.name}`} className="admin-select" value={rake.rakePercent} disabled={!enforced || Boolean(busy) || Boolean(table.session?.active)} onChange={(event) => setRakes((current) => ({ ...current, [table.id]: { ...rake, rakePercent: Number(event.target.value) } }))}>{[2, 3, 4, 5].map((rate) => <option key={rate} value={rate}>{rate}%</option>)}</select></label>
+            <label>Per-hand cap (Cash Chips)<input aria-label={`Rake cap for ${table.name}`} className="admin-input" type="number" min={1} max={9000000000} step={1} required value={rake.rakeCap} disabled={!enforced || Boolean(busy) || Boolean(table.session?.active)} onChange={(event) => setRakes((current) => ({ ...current, [table.id]: { ...rake, rakeCap: event.target.value } }))} /></label>
+            <button className="mp-button mp-button-secondary" disabled={!enforced || Boolean(busy) || Boolean(table.session?.active)}>Save rake</button>
+          </form>}
+        </li>; })}
       </ul>}
-      <h3>Istoric credite</h3>
-      {!account.ledger?.length ? <p>Nicio operațiune înregistrată.</p> : <ul className="mp-account-list">{account.ledger.map((entry) => <li key={entry.id}><div className="mp-account-row"><strong>{entry.kind}</strong><strong>{entry.amount_cents > 0 ? '+' : ''}{usd(entry.amount_cents)}</strong></div><time>{when(entry.created_at)}{entry.resource_id ? ` · ${entry.resource_id}` : ''}</time></li>)}</ul>}
+      <section className="mp-tournament-manager" aria-label="Spin & Go Manager">
+        <h3>Spin &amp; Go Manager</h3>
+        <p>Three players fund one winner-takes-all Cash Chip pool. Setup costs {usd(tariffs?.spin_setup ?? 300)}; changing an unstarted schedule costs {usd(tariffs?.reschedule ?? 100)}. There is no hourly charge or jackpot reserve.</p>
+        <p>Buy and transfer prepaid entry tickets in this workspace. Each ticket works only at its named table and organizer. It does not reserve a seat. The oldest matching ticket is used before wallet chips; leaving before play refunds Cash Chips. Unused tickets can be refunded by their current holder.</p>
+        {!account.tables.some(table => table.game === 'spingold') ? <p>No hosted Spin &amp; Go tables yet.</p> : <ul className="mp-account-list">{account.tables.filter(table => table.game === 'spingold').map(table => {
+          const round = table.spinRound, active = round && ['waiting', 'committed', 'disputed'].includes(round.state);
+          const start = starts[`spin:${table.id}`] || (table.schedule?.start_at ? localDateTime(table.schedule.start_at) : '');
+          const canReschedule = enforced && !table.occupied && !table.schedule?.started_at && Date.parse(table.schedule?.start_at || '') > Date.now();
+          const outcome = round?.outcome ? JSON.parse(round.outcome) as { payoutModel?: string; multiplier?: number; prizePool: number; prizes: number[]; rakePercent?: number; rakeAmount?: number; entryTotal?: number } : null;
+          const savedRakePercent = table.rakePercent ?? 5, rakePercent = spinRakes[table.id] ?? savedRakePercent;
+          const entryTotal = table.min_buyin * 3, savedRakeAmount = entryTotal * savedRakePercent / 100, savedPrize = entryTotal - savedRakeAmount;
+          const draftRakeAmount = entryTotal * rakePercent / 100;
+          const link = `#/table/${encodeURIComponent(table.id)}?observe=1`;
+          return <li key={table.id} aria-label={`Manage ${table.name}`}>
+            <div><strong>{table.name}</strong><p>{table.seats} seats · Entry {cashChips(table.min_buyin)} · {table.occupied} seated · Launch {when(table.schedule?.start_at)}</p></div>
+            <p>Latest round: <strong>{round?.state || 'entries closed'}</strong>. Current terms: Pool {cashChips(entryTotal)} · Rake {cashChips(savedRakeAmount)} ({savedRakePercent}%) · Winner prize {cashChips(savedPrize)}. Launch is the earliest start; play begins when all three funded seats are filled.</p>
+            {rakePercent !== savedRakePercent && <p>Draft preview: Rake {cashChips(draftRakeAmount)} ({rakePercent}%) · Winner prize {cashChips(entryTotal - draftRakeAmount)}.</p>}
+            {outcome && (outcome.payoutModel === 'pooled'
+              ? <p>Stored pooled outcome: Pool {cashChips(outcome.entryTotal ?? entryTotal)} · Rake {cashChips(outcome.rakeAmount ?? savedRakeAmount)} · Winner {cashChips(outcome.prizes?.[0] ?? outcome.prizePool)}.</p>
+              : <p>Stored legacy draw: {outcome.multiplier}× · Pool {cashChips(outcome.prizePool)} · Places 1–3: {outcome.prizes.map(cashChips).join(' / ')}.</p>)}
+            <form aria-label={`Spin rake for ${table.name}`} className="mp-rake-form" onSubmit={(event) => { event.preventDefault(); void run(`spin-rake:${table.id}:${rakePercent}`, `Save ${rakePercent}% rake for “${table.name}”?`, () => organizerBillingApi.setSpinRake(table.id, rakePercent), 'Spin rake saved.'); }}>
+              <label>Rake (%)<select className="admin-select" value={rakePercent} disabled={!enforced || Boolean(busy) || Boolean(active) || Boolean(table.occupied)} onChange={(event) => setSpinRakes((current) => ({ ...current, [table.id]: Number(event.target.value) }))}>{[2, 3, 4, 5].map((rate) => <option key={rate} value={rate}>{rate}%</option>)}</select></label>
+              <button className="mp-button mp-button-secondary" disabled={!enforced || Boolean(busy) || Boolean(active) || Boolean(table.occupied)}>Save rake</button>
+            </form>
+            <a className="mp-button mp-button-secondary" href={link}>Open Spin table</a>
+            <label>Invite link<input className="admin-input" aria-label={`Invite for ${table.name}`} readOnly value={`${location.origin}/${link}`} onFocus={event => event.target.select()} /></label>
+            <form onSubmit={event => { event.preventDefault(); const time = Date.parse(start); if (!Number.isFinite(time) || time <= Date.now()) { setError('Choose a future Spin launch time.'); return; } const startAt = new Date(time).toISOString(); void run(`spin:${table.id}:${startAt}`, `Reschedule “${table.name}” for ${usd(tariffs?.reschedule ?? 100)}?`, key => organizerBillingApi.reschedule('spin', table.id, startAt, key), 'Spin launch rescheduled.'); }}>
+              <input className="admin-input" type="datetime-local" aria-label={`New start for ${table.name}`} required value={start} disabled={!canReschedule || Boolean(busy)} onChange={event => setStarts(current => ({ ...current, [`spin:${table.id}`]: event.target.value }))} />
+              <button className="mp-button mp-button-secondary" disabled={!canReschedule || Boolean(busy)}>Reschedule ({usd(tariffs?.reschedule ?? 100)})</button>
+            </form>
+            <button className="mp-button mp-button-secondary" disabled={!enforced || Boolean(busy) || Boolean(active)} onClick={() => void run(`entries:${table.id}`, `Open entries for “${table.name}”?`, () => organizerChipsApi.startSpin(table.id), 'Entries opened.')}>Open entries</button>
+            <button className="mp-button mp-button-secondary" disabled={!enforced || Boolean(busy) || round?.state !== 'waiting' || Boolean(table.occupied)} onClick={() => void run(`cancel-spin:${table.id}`, 'Close the empty waiting round? Unused entry tickets remain refundable.', () => organizerChipsApi.cancelSpin(table.id), 'Waiting entries closed.')}>Close waiting entries</button>
+            <button className="mp-button mp-button-secondary" disabled={!enforced || Boolean(busy)} onClick={() => void run(`spin-ticket:${table.id}`, `Buy one entry ticket for ${cashChips(table.min_buyin)}? It does not reserve a seat.`, key => organizerChipsApi.buySpinTicket(table.id, key), 'Ticket issued. Refresh Cash Chips below to transfer or use it.')}>Buy entry ticket</button>
+            <button className="mp-button mp-button-secondary" disabled={Boolean(busy) || Boolean(table.occupied) || Boolean(round && ['committed', 'disputed'].includes(round.state))} onClick={() => void run(`close-spin:${table.id}`, `Close “${table.name}”? Unused tickets refund to their current holders. Service fees are not refunded.`, () => api.deleteHostTable(table.id), 'Spin table closed; unused tickets refunded.')}>Close empty table</button>
+          </li>;
+        })}</ul>}
+      </section>
+      <section className="mp-tournament-manager" aria-label="Tournament Manager">
+        <h3>Tournament Manager</h3>
+        <p>Configure a private event for {usd(tariffs?.tournament_setup ?? 500)} (Creator fixed fee) + $0.35 per registered player platform meter ($0.25/player at 100+ entrants when enabled). Rescheduling costs {usd(tariffs?.reschedule ?? 100)}.</p>
+        <p>Cash Chip events are freezeouts: registration closes at the scheduled start, with at least two entrants required. Buy or transfer tournament-specific tickets in the Cash Chips panel below. Each ticket grants the configured starting stack; tournament stacks are not wallet balances.</p>
+        <p>The buy-in funds prizes; the entry fee is removed from circulation when play starts. Standard payouts: 50% / 30% / 20% for three or more entrants; 62.5% / 37.5% for two. The lobby shows exact prizes, including rounding. Bounty prizes require an additional reserve from the organizer.</p>
+        {!account.tournaments.length ? <p>No hosted tournaments yet.</p> : <ul className="mp-account-list">{account.tournaments.map((tournament) => {
+          const start = starts[`tournament:${tournament.id}`] || localDateTime(tournament.start_at);
+          const canReschedule = enforced && tournament.status === 'registering' && Date.parse(tournament.start_at) > Date.now();
+          const unit = tournament.chip_economy ? 'Cash Chips' : 'play-money cents';
+          const link = `#/tournaments?id=${encodeURIComponent(tournament.id)}`;
+          return <li key={tournament.id} aria-label={`Manage ${tournament.name}`}>
+            <div><strong>{tournament.name}</strong><p>{tournament.format} · {tournament.mode} · {tournament.status} · {when(tournament.start_at)}</p></div>
+            <p>{tournament.entrants} / {tournament.max_players} entrants · Ticket: {(tournament.buyin + tournament.fee).toLocaleString(appLocale())} {unit} ({tournament.buyin.toLocaleString(appLocale())} buy-in + {tournament.fee.toLocaleString(appLocale())} fee) · Starting stack: {tournament.starting_stack.toLocaleString(appLocale())} tournament chips · Blind levels: {tournament.blind_speed} minutes.</p>
+            {tournament.bounty > 0 && <p>Bounty: {tournament.bounty.toLocaleString(appLocale())} {unit} per entrant, reserved separately at the start.</p>}
+            <a className="mp-button mp-button-secondary" href={link}>Open tournament lobby</a>
+            {inviteLinks[tournament.id] ? <label>Invite link<input className="admin-input" aria-label={`Invite for ${tournament.name}`} readOnly value={inviteLinks[tournament.id]} onFocus={event => event.target.select()} /></label>
+              : <button type="button" onClick={async () => {
+                try { const url = await api.tournamentInviteLink(tournament.id); setInviteLinks(prev => ({ ...prev, [tournament.id]: url })); }
+                catch (failure) { setError(errorText(failure)); }
+              }}>Show tournament invite</button>}
+            <form onSubmit={(event: FormEvent) => {
+              event.preventDefault(); const time = Date.parse(start);
+              if (!Number.isFinite(time) || time <= Date.now()) { setError('Choose a future tournament start time.'); return; }
+              const startAt = new Date(time).toISOString();
+              void run(`tournament:${tournament.id}:${startAt}`, `Confirm ${usd(tariffs?.reschedule ?? 100)} to reschedule “${tournament.name}” to ${when(startAt)}?`, key => organizerBillingApi.reschedule('tournament', tournament.id, startAt, key), 'Tournament rescheduled.');
+            }}><input aria-label={`New start for ${tournament.name}`} className="admin-input" type="datetime-local" required value={start} disabled={!canReschedule || Boolean(busy)} onChange={event => setStarts(current => ({ ...current, [`tournament:${tournament.id}`]: event.target.value }))} /><button className="mp-button mp-button-secondary" disabled={!canReschedule || Boolean(busy)}>Reschedule ({usd(tariffs?.reschedule ?? 100)})</button></form>
+            <button type="button" className="mp-button mp-button-secondary" disabled={Boolean(busy) || tournament.status !== 'registering'} onClick={() => void run(`cancel-tournament:${tournament.id}`, `Cancel “${tournament.name}”? Issued and registered Cash Chip tickets are refunded to their current holders. Setup and rescheduling service fees are not automatically refunded.`, () => api.deleteHostTournament(tournament.id), 'Tournament cancelled. Refresh the Cash Chips panel to see ticket refunds.')}>Cancel tournament</button>
+          </li>;
+        })}</ul>}
+      </section>
+      </>}
+      {fundingView && <><h3>Credit history</h3>
+      {!account.ledger?.length ? <p>No recorded transactions.</p> : <ul className="mp-account-list">{account.ledger.map((entry) => <li key={entry.id}><div className="mp-account-row"><strong>{entry.kind}</strong><strong>{entry.amount_cents > 0 ? '+' : ''}{usd(entry.amount_cents)}</strong></div><time>{when(entry.created_at)}{entry.resource_id ? ` · ${entry.resource_id}` : ''}</time></li>)}</ul>}
+      </>}
     </>}
   </section>;
 }

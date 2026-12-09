@@ -3,17 +3,81 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import WebSocket from 'ws';
 
 const root = path.resolve(import.meta.dirname, '..');
 
-export function startServer({ dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dangro-test-')), env = {} } = {}) {
+// Throwaway data directories this process created. They are removed when the test
+// process exits (not on stop()), so a test can restart a server on the same data.
+const createdDataDirs = new Set();
+// Servers this process started and that are still running, stopped first on a signal.
+const liveServers = new Set();
+const removeDataDirs = () => {
+  for (const dir of createdDataDirs) fs.rmSync(dir, { recursive: true, force: true });
+};
+process.once('exit', removeDataDirs);
+// A test killed by a timeout or Ctrl-C never reaches 'exit'. Stop its servers, remove its
+// data directories, then die by the same signal so the caller sees how it ended.
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+  process.once(signal, () => {
+    for (const child of liveServers) child.kill('SIGKILL');
+    removeDataDirs();
+    process.kill(process.pid, signal);
+  });
+}
+
+function newDataDir() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dangro-test-'));
+  createdDataDirs.add(dir);
+  return dir;
+}
+
+// How long a fixture connection waits for the server's writers. Matches the server's own wait.
+const FIXTURE_BUSY_TIMEOUT_MS = 5000;
+
+/**
+ * Open a running server's database for a script that reads and writes it between its own steps.
+ * The server takes the write lock on its own timers (the organizer billing tick does every
+ * second), and SQLite fails a second connection at once with "database is locked" unless
+ * that connection sets a busy timeout. The caller closes the connection.
+ * To only write rows, use writeFixture.
+ */
+export function openFixtureDb(dataDir) {
+  const db = new DatabaseSync(path.join(dataDir, 'ggpoker.db'));
+  try { db.exec(`PRAGMA busy_timeout = ${FIXTURE_BUSY_TIMEOUT_MS}`); }
+  catch (error) { db.close(); throw error; }
+  return db;
+}
+
+/**
+ * Write fixture rows straight into a running server's database, as one transaction, waiting
+ * for the server's writers as openFixtureDb does. Returns whatever `write(db)` returns.
+ */
+export function writeFixture(dataDir, write) {
+  const db = openFixtureDb(dataDir);
+  try {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const result = write(db);
+      db.exec('COMMIT');
+      return result;
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+  } finally { db.close(); }
+}
+
+export function startServer({ dataDir = newDataDir(), env = {} } = {}) {
   const child = spawn(process.execPath, ['server/index.js'], {
     cwd: root,
     env: { ...process.env, PORT: '0', GGPOKER_DATA: dataDir, ...env },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
+  liveServers.add(child);
   const exited = new Promise((resolve) => child.once('exit', resolve));
+  child.once('exit', () => liveServers.delete(child));
   return new Promise((resolve, reject) => {
     let out = '';
     const timer = setTimeout(() => { child.kill(); reject(new Error('server start timeout')); }, 15000);
@@ -47,19 +111,25 @@ function makeClient(child, port, dataDir, exited) {
   return {
     child, port, base, dataDir, exited,
     get: (route, opts) => call('GET', route, opts),
+    /** Bring a tournament's scheduled start to now, so it may start (events never start early). */
+    makeDue: (id) => {
+      writeFixture(dataDir, (db) => {
+        db.prepare('UPDATE tournaments SET start_at=? WHERE id=?').run(new Date(Date.now() - 1000).toISOString(), id);
+      });
+    },
     post: (route, opts) => call('POST', route, opts),
     put: (route, opts) => call('PUT', route, opts),
     del: (route, opts) => call('DELETE', route, opts),
     login: async (login, password) => (await call('POST', '/api/auth/login', { body: { login, password } })).data.token,
     balance: async (token) => (await call('GET', '/api/me', { token })).data.user.balance,
-    socket: (token) => openSocket(port, token),
+    socket: (token, socketPort = port) => openSocket(socketPort, token),
     stop: async (signal = 'SIGKILL') => { child.kill(signal); await exited; },
   };
 }
 
 // A WebSocket wrapper that lets a test await the next message matching a predicate.
 function openSocket(port, token) {
-  const ws = new WebSocket(`ws://127.0.0.1:${port}/ws?token=${encodeURIComponent(token || '')}`);
+  const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, { headers: { authorization: `Bearer ${token}` } });
   const inbox = [];
   const waiters = [];
   ws.on('message', (raw) => {
@@ -115,7 +185,7 @@ export async function seatHumans(players, tableId, buyin) {
 export async function nextSseEvent(base, token, match, timeoutMs = 8000) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-  const res = await fetch(`${base}/api/notifications/stream?token=${encodeURIComponent(token)}`, { signal: ctrl.signal });
+  const res = await fetch(`${base}/api/notifications/stream`, { headers: {authorization: `Bearer ${token}`}, signal: ctrl.signal });
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';

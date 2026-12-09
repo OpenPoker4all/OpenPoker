@@ -1,0 +1,130 @@
+/* Flip & Go booking dialog ("Choose your Flip flights"). It is portalled to <body>, so these rules
+   are global. Before this file the dialog had no styles at all (its old .modal-card class was never
+   defined) and showed as bare text and system buttons over the lobby.
+   Layout: a glass card with a gold rim; the price and balance as two tiles; the flights A-H as a
+   grid of tiles (letter, seats, seat-fill bar; closed and already-booked flights dimmed, selected
+   ones glossy gold); stacks as a 1-5 segmented control; a total bar; Cancel and a glossy gold buy
+   button. Works from phone width up. */
+.flip-booking-backdrop {
+  position: fixed; inset: 0; z-index: 460; display: grid; place-items: center; padding: 16px;
+  background: radial-gradient(60% 60% at 50% 40%, rgba(40, 30, 10, .35), transparent 70%), rgba(0, 0, 0, .72);
+  backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+  animation: flipBookingFade .16s ease both;
+}
+.flip-booking {
+  position: relative; box-sizing: border-box; width: min(460px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto;
+  overscroll-behavior: contain; padding: 22px 22px 18px; border-radius: 20px; color: #f3efe6; font-family: inherit;
+  border: 1px solid rgba(231, 194, 115, .38);
+  background:
+    radial-gradient(90% 40% at 50% 0%, rgba(242, 196, 92, .14), transparent 70%),
+    linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .012) 40%),
+    #121114;
+  box-shadow: 0 30px 70px rgba(0, 0, 0, .7), 0 0 40px -14px rgba(242, 196, 92, .5), inset 0 1px 0 rgba(255, 241, 194, .2);
+  animation: flipBookingIn .2s ease both;
+}
+.flip-booking-head { position: relative; padding-right: 40px; }
+.flip-booking-kicker {
+  display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase;
+  color: #f2d58a; border: 1px solid rgba(231, 194, 115, .45); background: rgba(231, 194, 115, .1);
+}
+.flip-booking-head h2 {
+  margin: 10px 0 2px; font-size: 22px; line-height: 1.2; font-weight: 800; letter-spacing: -.01em;
+  background: linear-gradient(180deg, #fff 10%, #f2d58a 60%, #c9962f 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.flip-booking-event { margin: 0; font-size: 13px; color: #b9b3a6; overflow-wrap: anywhere; }
+.flip-booking-close {
+  position: absolute; top: -4px; right: -6px; width: 36px; height: 36px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 22px; line-height: 1; color: #d9d3c6; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, .12); background: rgba(255, 255, 255, .05);
+}
+.flip-booking-close:hover { color: #fff; border-color: rgba(242, 196, 92, .6); }
+
+.flip-booking-figures { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 16px 0 0; }
+.flip-booking-figures div {
+  padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .08);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .015)), rgba(0, 0, 0, .25);
+}
+.flip-booking-figures dt { font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #a9a39a; }
+.flip-booking-figures dd { margin: 2px 0 0; font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; color: #ffe29a; }
+
+.flip-booking-label { margin: 16px 0 8px; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #c9b98f; }
+.flip-booking-flights { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.flip-flight {
+  position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  min-height: 62px; padding: 8px 4px 10px; border-radius: 12px; cursor: pointer; color: #f3efe6; font: inherit;
+  border: 1px solid rgba(231, 194, 115, .28);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .015)), #17161a;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08);
+  transition: border-color .15s, transform .15s, box-shadow .15s;
+}
+.flip-flight b { font-size: 20px; font-weight: 900; line-height: 1; }
+.flip-flight span { font-size: 11px; font-weight: 700; color: #a9e9bd; font-variant-numeric: tabular-nums; }
+.flip-flight i { position: absolute; left: 0; bottom: 0; height: 3px; background: linear-gradient(90deg, #2fae62, #7ff0a6); box-shadow: 0 0 6px rgba(127, 240, 166, .6); }
+.flip-flight:hover:not(:disabled) { border-color: rgba(242, 196, 92, .7); transform: translateY(-1px); box-shadow: 0 0 14px -4px rgba(242, 196, 92, .7), inset 0 1px 0 rgba(255, 255, 255, .1); }
+.flip-flight.on {
+  color: #2a1a03; border-color: rgba(255, 241, 194, .75);
+  background: linear-gradient(180deg, #ffe79a, #e0b04a 50%, #a97a18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 6px 16px -6px rgba(242, 196, 92, .8);
+}
+.flip-flight.on span { color: #3a2706; }
+.flip-flight.on i { background: rgba(42, 26, 3, .55); box-shadow: none; }
+.flip-flight:disabled { cursor: not-allowed; opacity: .45; border-color: rgba(255, 255, 255, .08); background: rgba(255, 255, 255, .03); }
+.flip-flight.closed span { color: #8d8a84; }
+.flip-flight.booked { opacity: .7; border-color: rgba(53, 196, 106, .45); }
+.flip-flight.booked span { color: #7ff0a6; }
+.flip-flight:focus-visible, .flip-booking-stacks button:focus-visible, .flip-booking-actions button:focus-visible, .flip-booking-close:focus-visible { outline: 2px solid #f2c45c; outline-offset: 2px; }
+
+.flip-booking-qualifiers { margin-top: 14px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .08); background: rgba(255, 255, 255, .025); }
+.flip-booking-qualifiers summary { cursor: pointer; padding: 10px 12px; font-size: 13px; font-weight: 700; color: #f2d58a; }
+.flip-booking-qualifiers table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.flip-booking-qualifiers th, .flip-booking-qualifiers td { padding: 7px 12px; text-align: left; border-top: 1px solid rgba(255, 255, 255, .06); }
+.flip-booking-qualifiers th { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: #a9a39a; }
+.flip-booking-qualifiers td:last-child, .flip-booking-qualifiers th:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+
+.flip-booking-stacks {
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 999px;
+  border: 1px solid rgba(231, 194, 115, .26); background: rgba(0, 0, 0, .35);
+}
+.flip-booking-stacks button {
+  min-height: 38px; border: 0; border-radius: 999px; background: transparent; color: #d9d3c6; font: inherit; font-weight: 800; cursor: pointer;
+}
+.flip-booking-stacks button:hover:not(.on) { background: rgba(255, 255, 255, .07); color: #fff; }
+.flip-booking-stacks button.on { color: #2a1a03; background: linear-gradient(180deg, #f8d97c, #c9962f); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 0 12px -3px rgba(242, 196, 92, .7); }
+
+.flip-booking-total {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; padding: 12px 14px; border-radius: 12px;
+  border: 1px solid rgba(231, 194, 115, .3); background: linear-gradient(90deg, rgba(242, 196, 92, .12), rgba(242, 196, 92, .02));
+}
+.flip-booking-total span { font-size: 12px; color: #c9c3b6; }
+.flip-booking-total b { font-size: 18px; font-weight: 900; color: #ffe29a; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.flip-booking-total b small { font-size: 11px; font-weight: 700; color: #c9b98f; }
+.flip-booking-total.short { border-color: rgba(255, 90, 106, .55); background: linear-gradient(90deg, rgba(255, 77, 94, .14), rgba(255, 77, 94, .02)); }
+.flip-booking-total.short b { color: #ff8a94; }
+.flip-booking-status { margin: 10px 0 0; font-size: 13px; color: #b9b3a6; }
+.flip-booking-status.warn { color: #ff8a94; }
+.flip-booking-flights .flip-booking-status { grid-column: 1 / -1; margin: 0; }
+
+.flip-booking-actions { display: grid; grid-template-columns: 1fr 1.6fr; gap: 10px; margin-top: 18px; }
+.flip-booking-actions button { min-height: 46px; border-radius: 999px; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
+.flip-booking-cancel { color: #f2d58a; border: 1px solid rgba(231, 194, 115, .45); background: linear-gradient(180deg, rgba(242, 196, 92, .14), rgba(242, 196, 92, .03)); }
+.flip-booking-cancel:hover { color: #fff; border-color: rgba(242, 196, 92, .75); }
+.flip-booking-buy {
+  color: #2a1a03; border: 1px solid rgba(255, 241, 194, .7);
+  background: linear-gradient(180deg, #ffe79a, #e0b04a 45%, #a97a18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 8px 20px -6px rgba(242, 196, 92, .8);
+}
+.flip-booking-buy:hover:not(:disabled) { filter: brightness(1.06); }
+.flip-booking-buy:disabled { cursor: not-allowed; filter: grayscale(.6) brightness(.7); box-shadow: none; }
+
+@keyframes flipBookingFade { from { opacity: 0; } }
+@keyframes flipBookingIn { from { opacity: 0; transform: translateY(10px) scale(.98); } }
+@media (max-width: 420px) {
+  .flip-booking { padding: 18px 14px 14px; }
+  .flip-booking-flights { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flip-booking-backdrop, .flip-booking { animation: none; }
+  .flip-flight { transition: none; }
+  .flip-flight:hover:not(:disabled) { transform: none; }
+}

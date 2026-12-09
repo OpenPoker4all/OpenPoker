@@ -1,4 +1,4 @@
-// Desktop app update: the built-in copy compares itself with dangg.live and, on the player's
+// Desktop app update: the built-in copy compares itself with openplayers.live and, on the player's
 // click, switches to live for good.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,8 +12,8 @@ const { LIVE_URL, isOutdated, readLocalVersion, readMode, writeMode } = require(
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'dangg-update-'));
 
-test('the live server is dangg.live over https', () => {
-  assert.equal(LIVE_URL, 'https://dangg.live');
+test('the live server is openplayers.live over https', () => {
+  assert.equal(LIVE_URL, 'https://openplayers.live');
 });
 
 test('a copy is outdated only when live answers with a different version or build', () => {
@@ -24,6 +24,17 @@ test('a copy is outdated only when live answers with a different version or buil
   assert.equal(isOutdated(local, null), false, 'offline: no button');
   assert.equal(isOutdated(null, { version: '1.1.0', build: '1' }), false, 'unknown local copy: no button');
   assert.equal(isOutdated({ version: 'dev', build: 'dev' }, { version: '1.1.0', build: '1' }), false, 'dev builds never nag');
+});
+
+test('incomplete and development identities on either side do not offer a switch', () => {
+  const release = { version: '1.1.0', build: '20261114060504' };
+  for (const field of ['version', 'build']) {
+    for (const value of ['', ' ', 'dev', undefined]) {
+      const unknown = { ...release, [field]: value };
+      assert.equal(isOutdated(release, unknown), false);
+      assert.equal(isOutdated(unknown, release), false);
+    }
+  }
 });
 
 test('reads the local build identity, or null when it is missing or broken', () => {

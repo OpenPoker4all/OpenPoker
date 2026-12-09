@@ -69,6 +69,17 @@ test('rake is floored at 5% and capped by rakeCap (default 300)', () => {
   assert.equal(zero.computeRake(10000), 300);
 });
 
+test('each organizer rake percentage floors whole chips and respects the per-hand cap and no-flop rule', () => {
+  for (const rakePercent of [2, 3, 4, 5]) {
+    const table = tableWith([player(1, 'A', 1000, 0, [])], { seats: 1, rakePercent, rakeCap: 70 });
+    assert.equal(table.computeRake(1010), rakePercent * 10);
+    assert.equal(table.computeRake(10000), 70);
+    assert.equal(table.rakeFor(1000), 0);
+    table.board = ['As', 'Kh', '2d'].map(C);
+    assert.equal(table.rakeFor(1000), rakePercent * 10);
+  }
+});
+
 test('showdown builds side pots and conserves chips', () => {
   const p1 = player(1, 'Short', 1000, 300, ['As', 'Ks'].map(C));
   const p2 = player(2, 'Big', 1000, 1000, ['Ah', 'Ad'].map(C));
@@ -97,24 +108,24 @@ test('uncontested pot is raked and awarded to the last player', () => {
   assert.equal(p1.stack + p2.stack + t.rake, 2000);
 });
 
-test('tournament winner receives half the prize pool exactly once and fires the hook once', () => {
+test('tournament winner receives the paid share of the prize pool exactly once and fires the hook once', () => {
   let paid = 0;
   let ends = 0;
   const p = player(1, 'Winner', 1000, 0, []);
-  const t = tableWith([p], { seats: 1, tournament: { prizePool: 3000, entrants: 3 } }); // 3+ field: DanGG 50% band
+  const t = tableWith([p], { seats: 1, tournament: { prizePool: 3000, entrants: 7 } }); // 7-9 entrants pay 3: 1st gets 6/11
   t.hooks = {
     onTournamentEnd: () => { ends++; paid++; },
     onHandComplete: () => { throw new Error('should not fire'); },
   };
   t.awardTournamentWinner();
-  assert.equal(t.tournament.winner.prize, 1500);
-  assert.equal(p.stack, 2500);
+  assert.equal(t.tournament.winner.prize, 1637);
+  assert.equal(p.stack, 2637);
   assert.equal(paid, 1);
   assert.equal(ends, 1);
 });
 
 
-test('places 2 and 3 are paid 30% and 20%, then the winner takes 50%', () => {
+test('a 3-player field pays only the winner: places 2 and 3 get nothing', () => {
   const p1 = player(1, 'Winner', 1000, 0, []);
   const p2 = player(2, 'Second', 0, 0, []);
   const p3 = player(3, 'Third', 0, 0, []);
@@ -128,10 +139,25 @@ test('places 2 and 3 are paid 30% and 20%, then the winner takes 50%', () => {
     onTournamentEnd: (_table, w) => { endPrize = w.prize; },
   };
   t.tick(2);
-  assert.deepEqual(payouts.map((p) => [p.place, p.payout]), [[2, 900], [3, 600]]);
-  assert.equal(endPrize, 1500);
+  assert.deepEqual(payouts.map((p) => [p.place, p.payout]), [[2, 0], [3, 0]]);
+  assert.equal(endPrize, 3000);
 });
 
+
+test('single-table tournament placement uses starting stacks, then button order', () => {
+  for (const [secondStack, expected] of [[500, [1, 2]], [1000, [2, 1]]]) {
+    const players = [1, 2, 3, 4].map(id => player(id, String(id), id <= 2 ? 0 : 2000, 0, []));
+    const table = tableWith(players, { seats: 4, tournament: { prizePool: 4000 } });
+    table.button = 0;
+    table.handStartStack = { 1: 1000, 2: secondStack, 3: 1000, 4: 1000 };
+    table.street = 'ended';
+    table.nextHandAt = 1;
+    const places = [];
+    table.hooks = { onTournamentBust: (_table, result) => places.push([result.id, result.place]) };
+    table.tick(2);
+    assert.deepEqual(places, [[expected[0], 3], [expected[1], 4]]);
+  }
+});
 
 test('elimination bust fires onSeatBusted before the seat is cleared', () => {
   const p1 = player(1, 'Spin winner', 1000, 0, []);
@@ -209,12 +235,12 @@ test('Quick Flip marks its first hand all-in', () => {
 });
 
 test('Bounty and satellite tournament modes are wired', () => {
-  const p1 = player(1, 'Winner', 5000, 0, []);
-  const p2 = player(2, 'Busted', 0, 0, []);
-  const p3 = player(3, 'Third', 0, 0, []);
-  const t = tableWith([p1, p2, p3], { seats: 3, tournament: { prizePool: 10000, mode: 'BOUNTY', bounty: 500 } });
-  t.lastAggressor = 1;
-  t.street = 'ended';
+  const p1 = player(1, 'Winner', 5000, 100, ['Ah', 'Ad'].map(C));
+  const p2 = player(2, 'Busted', 0, 100, ['Qh', 'Jd'].map(C));
+  const p3 = player(3, 'Third', 0, 100, ['Th', '8d'].map(C));
+  const t = tableWith([p1, p2, p3], { seats: 3, tournament: { prizePool: 10000, mode: 'BOUNTY', legacyBounties: true, bounty: 500 } });
+  t.board = ['2s', '3d', '7h', '9c', 'Kd'].map(C);
+  t.doShowdown();
   t.nextHandAt = 1;
   let paid = 0;
   t.hooks = { onBounty: (_t, info) => { paid += info.amount; }, onTournamentPayout: () => {}, onTournamentEnd: () => {} };
@@ -302,16 +328,11 @@ test('run it twice deals two boards and splits the pot', () => {
 });
 
 
-test('Spin insurance is disabled until native settlement is observed', () => {
-  const p1 = player(1, 'A', 5000, 0, []);
-  const p2 = player(2, 'B', 5000, 0, []);
-  const t = tableWith([p1, p2], { seats: 2, game: 'spingold', min_buyin: 5000 });
-  t.street = 'idle';
-  const res = t.setInsurance(1, true);
-  assert.equal(res.ok, false);
-  assert.match(res.error, /not available/i);
-  assert.equal(p1.stack, 5000);
-  assert.ok(!p1.insurance);
+test('table preferences cannot grant insurance to an unpaid seat', () => {
+  const p = player(1, 'A', 5000, 0, []);
+  const t = tableWith([p], { seats: 3, game: 'spingold', min_buyin: 5000, max_buyin: 5000 });
+  assert.equal(t.setInsurance(1, true).ok, false);
+  assert.ok(!p.insurance);
 });
 
 test('a Rush fold queues a cross-table move', () => {
@@ -375,6 +396,21 @@ test('tournament blinds advance on the clock, not hand count', () => {
   assert.ok(t.sb > sb);
 });
 
+test('a clock change preserves the active street raise and applies new blinds between hands', () => {
+  const t = new PokerTable({ id:'in-hand', game:'holdem', seats:2, sb:50, bb:100,
+    tournament:{ blindEvery:1, level:1, prizePool:10000 } });
+  t.street = 'flop';
+  t.minRaise = 400;
+  const at = t.tournament.levelStartedAt + 60000;
+  t.tick(at);
+  assert.equal(t.tournament.level, 2);
+  assert.deepEqual([t.sb,t.bb,t.minRaise], [50,100,400]);
+  t.street = 'ended';
+  t.nextHandAt = 0;
+  t.tick(at);
+  assert.deepEqual([t.sb,t.bb,t.minRaise], [65,125,125]);
+});
+
 test('flights of one tournament share the blind level and clock', () => {
   const shared = { blindEvery: 0.001, level: 1, prizePool: 10000 };
   const cfg = { game: 'holdem', sb: 50, bb: 100, seats: 2, min_buyin: 1000, max_buyin: 10000, tournament: shared };
@@ -385,7 +421,7 @@ test('flights of one tournament share the blind level and clock', () => {
   const at = Date.now() + 100;
   a.tick(at); // the first flight to tick advances the shared clock
   assert.equal(shared.level, 2);
-  assert.equal(a.sb, 75);
+  assert.equal(a.sb, 65);
   b.tick(at); // a flight that ticked later catches up without double-advancing
   assert.equal(shared.level, 2);
   assert.equal(b.sb, a.sb);
@@ -438,11 +474,12 @@ test('sitting out between hands takes effect immediately', () => {
   assert.ok(!t.seats[0].player.sitOutNextHand, 'not deferred when no hand is running');
 });
 
-test('winners show at showdown and losers muck unless auto-muck is off', () => {
+test('called-bet winners show and losers muck unless auto-muck is off', () => {
   const winner = player(1, 'Winner', 1000, 100, [C('As'), C('Ah')]);
   const mucker = player(2, 'Mucker', 1000, 100, [C('Kd'), C('Qc')]);
   mucker.autoMuck = true;
   const t = tableWith([winner, mucker]);
+  t.lastAggressor = winner.id;
   t.board = ['2c', '7d', '9s', 'Jh', '3c'].map(C);
   t.pot = 200;
   t.doShowdown();
@@ -454,6 +491,7 @@ test('winners show at showdown and losers muck unless auto-muck is off', () => {
   const shower = player(2, 'Shower', 1000, 100, [C('Kd'), C('Qc')]);
   shower.autoMuck = false;
   const t2 = tableWith([winner2, shower]);
+  t2.lastAggressor = winner2.id;
   t2.board = ['2c', '7d', '9s', 'Jh', '3c'].map(C);
   t2.pot = 200;
   t2.doShowdown();
@@ -553,13 +591,17 @@ test('a busted cash player gets a reload window before the next deal', () => {
 
   const now = Date.now();
   assert.equal(t.openRebuyWindow(now), true);
-  assert.ok(t.nextHandAt >= now + 9000, 'the next deal is pushed out by the window');
+  assert.equal(t.nextHandAt, now + 30000, 'the player gets the full 30-second reload window');
+  assert.equal(busted.sittingOut, false, 'a bust does not immediately sit the player out');
   const offer = events.find((e) => e.type === 'rebuy_offer');
   assert.equal(offer.playerId, 1);
   assert.equal(offer.min, 1000, 'a reload brings the stack back to the minimum');
 
   // Ticking inside the window must not deal the next hand.
-  t.tick(now + 100);
+  t.tick(now + 29999);
+  assert.equal(busted.sittingOut, false);
+  assert.equal(t.seats[0].player, busted, 'the seat stays reserved during the window');
+  assert.equal(events.filter(e => e.type === 'rebuy_offer').length, 1);
   assert.equal(t.street, 'ended');
   assert.equal(t.handNo, 0);
 
@@ -645,4 +687,32 @@ test('a timeout still spends one card first, then folds and sits out (EGM round 
   assert.equal(t.seats[0].player.folded, true, 'one card per turn, then the fold');
   assert.equal(t.seats[0].player.sittingOut, true, 'the timeout sits the player out');
   assert.equal(t.seats[0].player.timeBankCards, 1);
+});
+
+
+test('Mystery draws whole-chip tiers including a one-chip minimum', () => {
+  for (const [base, amounts] of [[50, [5, 13, 25, 50, 100, 250, 500]], [1, [1, 1, 1, 1, 2, 5, 10]]]) {
+    amounts.forEach((amount, index) => {
+      const table = tableWith([player(1, 'Winner', 5000, 100, ['Ah', 'Ad'].map(C)), player(2, 'Busted', 0, 100, ['Qh', 'Jd'].map(C))],
+        { seats: 2, tournament: { prizePool: 10000, mode: 'MYSTERY', legacyBounties: true, bounty: base } });
+      table.board = ['2s', '3d', '7h', '9c', 'Kd'].map(C);
+      table.doShowdown(); table.nextHandAt = 1;
+      const paid = [];
+      table.hooks = { onBounty: (_table, info) => paid.push(info.amount), onTournamentPayout: () => {}, onTournamentEnd: () => {} };
+      table.mysteryTier = count => { assert.equal(count, amounts.length); return index; };
+      table.tick(2);
+      assert.deepEqual(paid, [amount]);
+    });
+  }
+});
+
+test('an unpaid single-table finish reaches the placement ledger hook', () => {
+  const players = [1, 2, 3, 4].map(id => player(id, String(id), id === 4 ? 0 : 1000, 0, []));
+  const table = tableWith(players, { seats: 4, tournament: { prizePool: 3000 } });
+  table.street = 'ended';
+  table.nextHandAt = 1;
+  const results = [];
+  table.hooks = { onTournamentPayout: (_table, result) => results.push(result) };
+  table.tick(2);
+  assert.deepEqual(results.map(p => [p.id, p.place, p.payout]), [[4, 4, 0]]);
 });

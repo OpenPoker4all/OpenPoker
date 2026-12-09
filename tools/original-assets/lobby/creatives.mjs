@@ -1,5 +1,5 @@
 // Home feed, promo carousel and tournament series art (ui/creatives/*), rendered at 2x.
-// Replaces third-party promotional images with original DanGG artwork.
+// Replaces third-party promotional images with original OpenPlayers artwork.
 import { renderPng } from '../render.mjs';
 import { FONT, PALETTE } from './shared.mjs';
 import { SCALE, frame, sparkle, text, trophy } from './creatives-kit.mjs';

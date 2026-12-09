@@ -3,6 +3,7 @@ import { PageShell } from '../components/PageShell';
 import { Avatar } from '../components/Avatar';
 import { useApp } from '../lib/store';
 import { api } from '../lib/api';
+import { appLocale } from '../lib/appLocale';
 
 function tier(elo: number) {
   if (elo >= 2000) return { name: 'Diamond', color: '#8fd6ff', next: 2200 };
@@ -55,7 +56,7 @@ export function Elo() {
 
         <div className="elo-hero">
           <div className="elo-ring" style={{ borderColor: t.color }}>
-            <b style={{ color: t.color }}>{Number(myElo).toLocaleString()}</b>
+            <b style={{ color: t.color }}>{Number(myElo).toLocaleString(appLocale())}</b>
             <span>ELO</span>
           </div>
           <div className="elo-copy">
@@ -78,7 +79,7 @@ export function Elo() {
               <div style={{ fontSize: 26 }}>{['🥇', '🥈', '🥉'][i]}</div>
               <div style={{ margin: '8px auto', width: 54 }}><Avatar name={l.nick} src={l.avatar} size={54} /></div>
               <b style={{ color: '#fff' }}>{l.nick}</b>
-              <div style={{ color: tier(Number(l.elo)).color, fontWeight: 900, fontFamily: 'var(--head-font)' }}>{Number(l.elo).toLocaleString()} ELO</div>
+              <div style={{ color: tier(Number(l.elo)).color, fontWeight: 900, fontFamily: 'var(--head-font)' }}>{Number(l.elo).toLocaleString(appLocale())} ELO</div>
               <span className="muted small">{tier(Number(l.elo)).name}</span>
             </div>
           ))}
@@ -95,7 +96,7 @@ export function Elo() {
                     <td>{i + 1}</td>
                     <td><div className="row"><Avatar name={l.nick} src={l.avatar} size={22} />{l.nick}</div></td>
                     <td style={{ color: tier(Number(l.elo)).color }}>{tier(Number(l.elo)).name}</td>
-                    <td className="gold">{Number(l.elo).toLocaleString()}</td>
+                    <td className="gold">{Number(l.elo).toLocaleString(appLocale())}</td>
                   </tr>
                 ))}
                 {!leaders.length && <tr><td colSpan={4}><div className="empty-state">No rated hands yet.</div></td></tr>}

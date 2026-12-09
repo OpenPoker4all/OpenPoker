@@ -5,6 +5,7 @@
   "version": "1.1.0",
   "type": "module",
   "scripts": {
+    "sandbox": "node tools/contributor-sandbox.mjs",
     "dev": "concurrently -k \"GGPOKER_DEV=1 node server/index.js\" \"vite --port 5199 --strictPort\"",
     "build": "vite build",
     "start": "node server/index.js",
@@ -17,12 +18,14 @@
   "dependencies": {
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
+    "three": "0.187.0",
     "ws": "^8.18.3"
   },
   "devDependencies": {
     "@electron/packager": "^20.3.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "@types/three": "0.187.0",
     "@types/ws": "^8.18.2",
     "@vitejs/plugin-react": "^5.0.0",
     "concurrently": "^9.2.1",
@@ -32,5 +35,5 @@
     "vite": "^7.1.0"
   },
   "license": "AGPL-3.0-only",
-  "description": "DanGG play-money poker room, web client and desktop application"
+  "description": "OpenPlayers play-money poker room, web client and desktop application"
 }

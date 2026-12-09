@@ -1,0 +1,67 @@
+/* For You cards on the desktop home. They were four fixed 222px cards on the left of a row that
+   runs the full width, with the title and subtitle printed over the top of the art and a green
+   pill at the bottom. Now:
+   - The four cards share the section's width as a grid, so the row ends where the hero ends.
+   - Each card has a tone (table green, gift red, ocean teal, stage violet): a lit rim at the
+     bottom, a soft glow of that colour on hover, and its call-to-action pill in that colour.
+   - Title, subtitle and the pill sit in one dark glass strip along the bottom, so the art reads
+     uncovered; the pill carries an arrow that slides on hover.
+   Below 1181px the pill shrinks to a round arrow so the words fit. The phone keeps its own home. Loaded after home-feed.css and premium.css. */
+@media (min-width: 761px) {
+  .home-feed .hf-row:has(> .hf-foryou) {
+    grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; overflow: visible;
+  }
+  .home-feed .hf-foryou {
+    --tone: 63, 184, 106; --tone-hi: #6fe39a; --tone-lo: #1f7a41;
+    width: auto; height: clamp(210px, 17vw, 250px); border-radius: 14px;
+  }
+  .home-feed .hf-foryou.tone-gift { --tone: 230, 72, 86; --tone-hi: #ff8a96; --tone-lo: #9c1b2a; }
+  .home-feed .hf-foryou.tone-ocean { --tone: 40, 196, 200; --tone-hi: #7af0f0; --tone-lo: #13737a; }
+  .home-feed .hf-foryou.tone-stage { --tone: 170, 92, 240; --tone-hi: #d3a6ff; --tone-lo: #5e2a9a; }
+  .home-feed .hf-foryou img { object-position: 50% 30%; }
+  .home-feed .hf-foryou::after {
+    content: ''; position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; height: 3px; pointer-events: none;
+    background: linear-gradient(90deg, transparent, rgb(var(--tone)) 20%, var(--tone-hi) 50%, rgb(var(--tone)) 80%, transparent);
+    box-shadow: 0 0 12px rgba(var(--tone), .8);
+  }
+  .home-feed .hf-foryou:hover {
+    border-color: rgba(var(--tone), .7);
+    box-shadow: 0 22px 46px rgba(0, 0, 0, .58), 0 0 30px -6px rgba(var(--tone), .55), 0 1px 0 rgba(255, 255, 255, .1) inset;
+  }
+
+  .home-feed .hf-foryou-label {
+    inset: auto 0 0 0; padding: 10px 12px 12px; gap: 1px 10px; align-items: center;
+    grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto;
+    background: linear-gradient(180deg, rgba(10, 10, 12, .55), rgba(10, 10, 12, .88));
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    border-top: 1px solid rgba(255, 255, 255, .08);
+  }
+  .home-feed .hf-foryou-label b {
+    grid-column: 1; font-size: 16px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .home-feed .hf-foryou-label small {
+    grid-column: 1; font-size: 11.5px; color: #bdb6a8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .home-feed .hf-foryou-label em {
+    grid-column: 2; grid-row: 1 / span 2; align-self: center; justify-self: end;
+    display: inline-flex; align-items: center; gap: 5px; padding: 0 14px; height: 32px; font-size: 13px;
+    background: linear-gradient(180deg, var(--tone-hi), rgb(var(--tone)) 45%, var(--tone-lo));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 6px 16px -6px rgba(var(--tone), .9);
+    text-shadow: 0 1px 1px rgba(0, 0, 0, .35);
+  }
+  .home-feed .hf-foryou-label em::after { content: '›'; font-size: 17px; line-height: 1; transition: transform .18s ease; }
+  .home-feed .hf-foryou:hover .hf-foryou-label em::after { transform: translateX(3px); }
+}
+/* Narrower desktops: the pill becomes a round arrow button so the title and subtitle fit. */
+@media (min-width: 761px) and (max-width: 1180px) {
+  .home-feed .hf-row:has(> .hf-foryou) { gap: 8px; }
+  .home-feed .hf-foryou-label { padding: 8px 9px 10px; gap: 1px 8px; }
+  .home-feed .hf-foryou-label b { font-size: 14px; }
+  .home-feed .hf-foryou-label small { font-size: 10.5px; }
+  .home-feed .hf-foryou-label em { width: 30px; height: 30px; padding: 0; justify-content: center; border-radius: 50%; font-size: 0; gap: 0; }
+  .home-feed .hf-foryou-label em::after { font-size: 19px; translate: 1px -1px; }
+}
+@media (min-width: 761px) and (prefers-reduced-motion: reduce) {
+  .home-feed .hf-foryou-label em::after { transition: none; }
+  .home-feed .hf-foryou:hover .hf-foryou-label em::after { transform: none; }
+}

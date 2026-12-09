@@ -1,0 +1,53 @@
+/* Home footer on desktop. It was one centred line of small grey text under a dark rule. Now it
+   is a closing band across the sections' width:
+   - A gold hairline on top that fades out at both ends, over a faint dark glass ground.
+   - Left: the OpenPlayers logo, the online count as a small green live pill, and the "Play money
+     only · no cash value" note with a gold chip mark.
+   - Right: the policy and help links as quiet text that turns gold on hover, split by small gold
+     diamonds.
+   Same items and links as before. Loaded after home-feed.css and premium.css. */
+.hf-foot-logo { display: none; }
+@media (min-width: 761px) {
+  .home-feed .hf-foot {
+    position: relative; justify-content: flex-start; align-items: center; gap: 14px; flex-wrap: nowrap;
+    margin: 36px clamp(16px, 5.4vw, 65px) 0; padding: 18px 18px; border-top: 0; border-radius: 14px;
+    color: #8e887d; font-size: 12px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .035), rgba(255, 255, 255, .01));
+  }
+  .home-feed .hf-foot::before {
+    content: ''; position: absolute; left: 0; right: 0; top: 0; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(242, 196, 92, .6) 20%, rgba(242, 196, 92, .6) 80%, transparent);
+  }
+  .home-feed .hf-foot-logo { display: block; height: 22px; width: auto; opacity: .9; }
+  .home-feed .hf-foot-online {
+    display: inline-flex; align-items: center; gap: 6px; padding: 0 9px; border-radius: 999px; line-height: 22px;
+    font-size: 11px; font-weight: 800; color: #7ff0a6; border: 1px solid rgba(53, 196, 106, .4); background: rgba(53, 196, 106, .08);
+    font-variant-numeric: tabular-nums;
+  }
+  .home-feed .hf-foot-online::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #35c46a; box-shadow: 0 0 6px #35c46a; }
+  .home-feed .hf-foot-note { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+  .home-feed .hf-foot-note::before {
+    content: ''; width: 12px; height: 12px; border-radius: 50%;
+    background: repeating-conic-gradient(#f2c45c 0 30deg, #7a5410 30deg 60deg);
+    -webkit-mask: radial-gradient(circle, #000 0 3px, transparent 3.5px 4px, #000 4.5px);
+            mask: radial-gradient(circle, #000 0 3px, transparent 3.5px 4px, #000 4.5px);
+  }
+  .home-feed .hf-foot button {
+    position: relative; padding: 4px 0; color: #a9a39a; font-size: 12px; white-space: nowrap; transition: color .18s ease;
+  }
+  .home-feed .hf-foot-note + button { margin-left: auto; }
+  .home-feed .hf-foot button + button { margin-left: 16px; }
+  .home-feed .hf-foot button + button::before {
+    content: ''; position: absolute; left: -12px; top: 50%; width: 4px; height: 4px; margin-top: -2px; transform: rotate(45deg);
+    background: rgba(231, 194, 115, .5);
+  }
+  .home-feed .hf-foot button:hover { color: #f2d58a; }
+  .home-feed .hf-foot button:focus-visible { outline: 2px solid #f2c45c; outline-offset: 2px; border-radius: 4px; }
+}
+@media (min-width: 761px) and (max-width: 1180px) {
+  .home-feed .hf-foot { flex-wrap: wrap; gap: 10px 12px; padding: 14px; }
+  .home-feed .hf-foot-note + button { margin-left: 0; }
+}
+@media (min-width: 761px) and (prefers-reduced-motion: reduce) {
+  .home-feed .hf-foot button { transition: none; }
+}

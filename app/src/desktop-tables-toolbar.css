@@ -1,0 +1,47 @@
+/* Desktop tables toolbar (the TABLES bar between the lobby banner and the table list, with
+   "+ Host" and "Filters"): a glass strip, "Tables" as a gold label with a lit marker instead of
+   loose grey text, "+ Host" as a gold glass pill and "Filters" (with any quick-filter pills) as
+   glass pills whose open/on state is gold. The bar keeps its 30px height.
+   Loaded after design-v2.css, vivid.css, responsive.css and lobby-filters.css. */
+@media (min-width: 761px) {
+  .lobby-main > .filter-bar {
+    border-radius: 12px; border: 1px solid rgba(231, 194, 115, .22);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .015)), #0e0d0f;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07), 0 6px 16px rgba(0, 0, 0, .35);
+  }
+  .filter-bar .filter-label {
+    display: inline-flex; align-items: center; gap: 7px;
+    color: #f2d58a; font-weight: 800; letter-spacing: .12em;
+  }
+  .filter-bar .filter-label::before {
+    content: ''; width: 6px; height: 6px; transform: rotate(45deg);
+    background: linear-gradient(135deg, #fff2c8, #d8b15f 60%, #8a6a26); box-shadow: 0 0 8px rgba(231, 194, 115, .7);
+  }
+  .filter-bar .host-table-btn {
+    border-radius: 999px; font-weight: 700; color: #f7dc95;
+    border-color: rgba(242, 196, 92, .5);
+    background: linear-gradient(180deg, rgba(242, 196, 92, .22), rgba(242, 196, 92, .06));
+    box-shadow: inset 0 1px 0 rgba(255, 236, 190, .16);
+    transition: background .2s, color .2s, box-shadow .2s;
+  }
+  .filter-bar .host-table-btn:hover {
+    color: #2a1a03; background: linear-gradient(180deg, #f8d97c, #c9962f);
+    box-shadow: 0 0 12px -2px rgba(242, 196, 92, .7);
+  }
+  .filter-bar > .lob-pills .lob-pill, .filter-bar .lob-filters-btn {
+    border: 1px solid rgba(255, 255, 255, .12); color: #d6d1c6;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .03));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1);
+  }
+  .filter-bar > .lob-pills .lob-pill:hover, .filter-bar .lob-filters-btn:hover { color: #fff; border-color: rgba(231, 194, 115, .45); }
+  .filter-bar > .lob-pills .lob-pill.on, .filter-bar .lob-filters-btn.open {
+    color: #2a1a03; font-weight: 700; border-color: transparent;
+    background: linear-gradient(180deg, #f8d97c, #c9962f);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 0 10px -2px rgba(242, 196, 92, .7);
+  }
+  .filter-bar .lob-filters-btn.open b { color: #2a1a03; }
+  .filter-bar .host-table-btn:focus-visible { outline: 2px solid #f2c45c; outline-offset: 2px; }
+}
+@media (min-width: 761px) and (prefers-reduced-motion: reduce) {
+  .filter-bar .host-table-btn { transition: none; }
+}

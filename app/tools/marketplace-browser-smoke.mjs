@@ -12,7 +12,7 @@ import puppeteer from 'puppeteer-core';
 
 assert.equal(process.argv.length, 2, 'No URL or other command-line arguments are accepted.');
 const appDir = fileURLToPath(new URL('../', import.meta.url));
-const artifacts = path.join(appDir, 'artifacts', 'marketplace-browser');
+const artifacts = path.resolve(process.env.ARTIFACTS_DIR || path.join(appDir, 'artifacts', 'marketplace-browser'));
 const temporary = await mkdtemp(path.join(tmpdir(), 'dangg-marketplace-browser-'));
 await mkdir(artifacts, { recursive: true });
 
@@ -89,6 +89,7 @@ async function newPage(context = browser) {
 }
 
 async function clickText(page, selector, text) {
+  await page.waitForSelector('.ls', { hidden: true });
   const handle = await page.evaluateHandle((selector, text) => Array.from(document.querySelectorAll(selector)).find((node) => node.textContent.trim() === text), selector, text);
   const element = handle.asElement();
   assert.ok(element, `Missing control: ${selector} / ${text}`);
@@ -102,17 +103,28 @@ async function centerClick(element) {
 }
 
 async function clickSelector(page, selector) {
+  await page.waitForSelector('.ls', { hidden: true });
   const element = await page.waitForSelector(selector, { visible: true });
   await centerClick(element);
   await element.dispose();
 }
 
+// The product dialog moves focus to its close button one animation frame after it opens
+// (Marketplace.tsx). Keys typed before that frame go to the close button once focus moves,
+// so the dialog is ready for typing only when that focus has landed.
+async function openProductDialog(page, name) {
+  await clickText(page, '.mp-product h3 button', name);
+  await page.waitForFunction((name) => {
+    const dialog = document.querySelector('.mp-modal');
+    return dialog?.querySelector('h2')?.textContent === name
+      && document.activeElement === dialog.querySelector('[data-dialog-close]');
+  }, {}, name);
+}
+
 async function replaceInputValue(page, input, value, label) {
   await input.evaluate((node) => node.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }));
   await input.focus();
-  await page.keyboard.down('Control');
-  await page.keyboard.press('A');
-  await page.keyboard.up('Control');
+  await input.evaluate((node) => node.select());
   await page.keyboard.press('Backspace');
   if (value) await input.type(value);
   assert.equal(await input.evaluate((node) => node.value), value, `Field was not filled correctly: ${label}`);
@@ -210,7 +222,15 @@ async function run() {
   const owner = await newPage();
   await owner.goto(`${base}/marketplace`, { waitUntil: 'domcontentloaded' });
   await owner.waitForSelector('.mp-product', { visible: true });
+  await clickSelector(owner, '#product-gamingo-casino-manager button');
+  await waitText(owner, '[aria-label="Gamingo connection status"]', 'Wallet connection: unavailable.');
+  await clickSelector(owner, '[data-dialog-close]');
   assert.equal(await owner.$('#login-id'), null, 'Public marketplace unexpectedly requires login.');
+  await owner.evaluate(() => {
+    localStorage.setItem('ggpoker.rememberPassword', 'legacy-fixture');
+    localStorage.setItem('ggpoker.rememberLogin', 'admin');
+    sessionStorage.setItem('ggpoker.pendingLogin', '1');
+  });
   await owner.reload({ waitUntil: 'domcontentloaded' });
   await owner.waitForSelector('.mp-product', { visible: true });
   const initial = await api('/api/marketplace');
@@ -230,7 +250,7 @@ async function run() {
     await waitText(owner, '.mg-plugin-planned', plugin.name);
   }
   assert.equal(await owner.$('.mg-publisher-fields'), null, 'Publisher registration unexpectedly accepts an anonymous account.');
-  await waitText(owner, '.mg-publisher-account button', 'Intră în cont');
+  await waitText(owner, '.mg-publisher-account button', 'Sign in');
   completed.push('Implemented/planned organizer offers and authenticated publisher onboarding');
   await assertPublicLayout(owner, 1440);
   await screenshot(owner, 'desktop');
@@ -246,7 +266,7 @@ async function run() {
   completed.push('Public clean route, refresh and desktop/390px/320px layouts');
 
   await owner.setViewport({ width: 1440, height: 1100, deviceScaleFactor: 1, isMobile: false, hasTouch: false });
-  const sample = initial.products[0];
+  const sample = initial.products.find(p => p.id === 'club-hosting');
   assert.ok(sample, 'Fixture catalog has no products.');
   await fill(owner, '.mp-search input', sample.name);
   await owner.waitForFunction(() => document.querySelectorAll('.mp-product').length === 1);
@@ -258,20 +278,25 @@ async function run() {
   await owner.waitForSelector('[role="dialog"]', { hidden: true });
   assert.equal(await owner.evaluate(() => document.activeElement.textContent.trim()), sample.name, 'Dialog did not restore trigger focus.');
   await fill(owner, '.mp-search input', '');
-  await clickText(owner, '.mp-filters button', 'Extensii');
-  await owner.waitForFunction(() => Array.from(document.querySelectorAll('.mp-filters button')).some((button) => button.textContent.trim() === 'Extensii' && button.getAttribute('aria-pressed') === 'true'));
+  await clickText(owner, '.mp-filters button', 'Extensions');
+  await owner.waitForFunction(() => Array.from(document.querySelectorAll('.mp-filters button')).some((button) => button.textContent.trim() === 'Extensions' && button.getAttribute('aria-pressed') === 'true'));
   await owner.waitForFunction((expected) => document.querySelectorAll('.mp-product').length === expected, {}, initial.products.filter((p) => p.category === 'extensions').length);
   await clickSelector(owner, '.mp-filters button:first-child');
   completed.push('Search, category filter, product dialog and focus restoration');
 
-  await clickText(owner, '.mp-header-actions button', 'Intră în cont');
-  await fill(owner, '#login-id', 'admin');
+  await clickText(owner, '.mp-header-actions button', 'Sign in');
+  await owner.waitForSelector('#login-password', { visible: true });
+  assert.deepEqual(await owner.evaluate(() => [
+    localStorage.getItem('ggpoker.rememberPassword'), sessionStorage.getItem('ggpoker.pendingLogin'),
+    document.querySelector('#login-id').value, document.querySelector('#login-password').value,
+  ]), [null, null, 'admin', '']);
   await fill(owner, '#login-password', 'admin123');
   await clickSelector(owner, '.login2-cta');
   await owner.waitForSelector('.mp-header-admin', { visible: true });
   assert.match(owner.url(), /marketplace/);
   const adminToken = await owner.evaluate(() => localStorage.getItem('ggpoker.token'));
   assert.ok(adminToken);
+  assert.equal(await owner.evaluate(() => localStorage.getItem('ggpoker.rememberPassword')), null);
   await clickSelector(owner, '.mp-header-admin');
   await owner.waitForSelector('.market-admin .ma-product', { visible: true });
   await screenshot(owner, 'admin');
@@ -285,7 +310,7 @@ async function run() {
   const productName = 'CI Marketplace Offer';
   await clickText(owner, '.ma-toolbar button', '＋ Adaugă produs');
   await fillField(owner, 'Numele produsului', productName);
-  await fillField(owner, 'Descriere scurtă', 'Isolated browser fixture for the DanGG organizer catalog.');
+  await fillField(owner, 'Descriere scurtă', 'Isolated browser fixture for the OpenPlayers organizer catalog.');
   await fillField(owner, 'Descriere completă', 'This fixture exists only in a temporary local database during CI.');
   await selectField(owner, 'Categorie', 'tools');
   await clickSelector(owner, '.ma-editor button[type="submit"]');
@@ -342,24 +367,24 @@ async function run() {
   await member.goto(`${base}/marketplace`, { waitUntil: 'domcontentloaded' });
   await member.waitForSelector('#marketplace-account', { visible: true });
   await member.waitForSelector('.mg-publisher-fields', { visible: true });
-  await fillField(member, 'Numele editorului', 'CI Publisher Company', '.mg-publisher-fields label');
-  await selectField(member, 'Tipul profilului', 'company', '.mg-publisher-fields label');
-  await fillField(member, 'Merchant ID NervixPay', 'ci-fixture-merchant', '.mg-publisher-fields label');
+  await fillField(member, 'Publisher name', 'CI Publisher Company', '.mg-publisher-fields label');
+  await selectField(member, 'Profile type', 'company', '.mg-publisher-fields label');
+  await fillField(member, 'NervixPay merchant ID', 'ci-fixture-merchant', '.mg-publisher-fields label');
   await clickSelector(member, '.mg-publisher-fields button[type="submit"]');
-  await waitText(member, '.mg-publisher-account .mg-status', 'Cont în evaluare');
+  await waitText(member, '.mg-publisher-account .mg-status', 'Account under review');
   const publisherAccount = await api('/api/marketplace/publisher', { token: memberAuth.token });
   const publisherId = publisherAccount.publisher.id;
   assert.equal(publisherAccount.publisher.owner_user_id, memberAuth.user.id);
   assert.equal(publisherAccount.publisher.kind, 'company');
   assert.equal(publisherAccount.publisher.status, 'pending');
   assert.equal(publisherAccount.balance.available_cents, 0);
-  assert.equal(publisherAccount.submission_enabled, false);
+  assert.equal(publisherAccount.submission_enabled, true);
   assert.equal(publisherAccount.checkout_enabled, false);
   await member.reload({ waitUntil: 'domcontentloaded' });
   await waitText(member, '.mg-publisher-account h4', 'CI Publisher Company');
   completed.push('UI publisher registration persists with pending review and isolated commission balance');
   await waitText(member, '.mp-product h3 button', productName);
-  await clickText(member, '.mp-product h3 button', productName);
+  await openProductDialog(member, productName);
   await fill(member, '.mp-request-form textarea', 'Browser request, held briefly to test dialog ownership.');
   let intercepted;
   await member.setRequestInterception(true);
@@ -370,7 +395,7 @@ async function run() {
   await clickSelector(member, '.mp-request-form button[type="submit"]');
   await waitUntil(() => Boolean(intercepted), 'Request was not intercepted.');
   await member.keyboard.press('Escape');
-  await clickText(member, '.mp-product h3 button', sample.name);
+  await openProductDialog(member, sample.name);
   await fill(member, '.mp-request-form textarea', 'Keep this separate draft');
   await intercepted.continue();
   await waitText(member, '.mp-notice-success', productName);
@@ -398,12 +423,12 @@ async function run() {
   await waitText(owner, '.ma-access-entry', productName);
   await waitUntil(async () => (await api('/api/marketplace/me', { token: memberAuth.token })).entitlements.some((entry) => entry.product_id === product.id && entry.status === 'active'), 'Granted access was not persisted.');
   await member.reload({ waitUntil: 'domcontentloaded' });
-  await waitText(member, '.mp-account-list .mp-account-status', 'Acordat');
+  await waitText(member, '.mp-account-list .mp-account-status', 'Granted');
   owner.once('dialog', (dialog) => void dialog.accept());
   await clickInside(owner, '.ma-access-entry', productName, 'Revocă accesul');
   await waitText(owner, '.ma-access-entry .ma-badge', 'Revocat');
   await member.reload({ waitUntil: 'domcontentloaded' });
-  await waitText(member, '.mp-account-list .mp-account-status', 'Revocat');
+  await waitText(member, '.mp-account-list .mp-account-status', 'Revoked');
   await screenshot(owner, 'admin-access');
   completed.push('UI approval, grant/revoke and member-visible persisted status');
 
@@ -485,9 +510,13 @@ async function run() {
 
   currentPage = member;
   await member.goto(`${base}/#/?game=holdem`, { waitUntil: 'domcontentloaded' });
-  await clickSelector(member, '.host-table-btn');
+  await member.locator('.ls-content:not([inert]) .host-table-btn').click();
+  await member.waitForSelector('#host-economy', { visible: true });
+  await member.select('#host-economy', 'organizer');
   await clickText(member, '.modal .tabs-line button', 'Spin & Go');
   await waitText(member, '.mg-host-access', 'An active paid plugin is required');
+  await waitText(member, '.modal', 'Humans only: invite three players.');
+  await screenshot(member, 'spin-human-seating', '.modal');
   assert.equal(await member.$eval('.modal-foot .btn-gold', (button) => button.disabled), true, 'An unpaid organizer can create Spin & Go.');
   assert.equal(await member.$eval('#host-spin-stake', (select) => select.value), '5000');
   assert.deepEqual(await member.$$eval('#host-spin-stake option', (options) => options.map((option) => option.value)), ['5000', '10000']);
@@ -499,7 +528,9 @@ async function run() {
   await api(`/api/admin/marketplace/commerce/orders/${order.id}/payment-binding`, { token: adminToken, method: 'POST', body: paymentProof });
   await api('/api/admin/marketplace/commerce/payments/confirm', { token: adminToken, method: 'POST', body: { ...paymentProof, paymentId: 'ci-browser-payment-receipt', paidAt: new Date().toISOString() } });
   assert.equal((await api('/api/marketplace/publisher', { token: memberAuth.token })).balance.available_cents, 0, 'Commission should consume the reserved credits.');
-  await clickSelector(member, '.host-table-btn');
+  await member.locator('.ls-content:not([inert]) .host-table-btn').click();
+  await member.waitForSelector('#host-economy', { visible: true });
+  await member.select('#host-economy', 'organizer');
   await clickText(member, '.modal .tabs-line button', 'Spin & Go');
   await waitText(member, '.mg-host-access', 'Paid management access active');
   await member.waitForFunction(() => !document.querySelector('.modal-foot .btn-gold')?.disabled);
@@ -514,7 +545,7 @@ async function run() {
   assert.equal(Boolean((await api('/api/lobby', { token: memberAuth.token })).user.is_admin), false, 'Paid management promoted the organizer to administrator.');
   await member.goto(`${base}/marketplace`, { waitUntil: 'domcontentloaded' });
   await waitText(member, '.mg-plugin .mg-status-active', 'Acces plătit activ');
-  await waitText(member, '.mg-publisher-account .mg-status', 'Editor aprobat');
+  await waitText(member, '.mg-publisher-account .mg-status', 'Approved publisher');
   await screenshot(member, 'organizer-paid-access', '.mg-section');
   await screenshot(member, 'publisher-approved', '.mg-publisher');
   completed.push('Unpaid host creation is blocked; paid Spin & Go works with zero publisher credits and no admin promotion');

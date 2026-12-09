@@ -64,8 +64,8 @@ test('checkDeposit enforces the per-request and per-day caps', () => {
 test('deposit limits come from settings with safe defaults', () => {
   const settings = { deposit_max: 2000 };
   const get = (k, fallback) => (k in settings ? settings[k] : fallback);
-  assert.deepEqual(depositLimits(get), { max: 2000, dailyMax: 500000 });
-  assert.deepEqual(depositLimits(() => 'junk'), { max: 100000, dailyMax: 500000 });
+  assert.deepEqual(depositLimits(get), { max: 2000, dailyMax: 1000000 });
+  assert.deepEqual(depositLimits(() => 'junk'), { max: 1000000, dailyMax: 1000000 });
   assert.equal(utcDayStart(new Date('2026-11-13T23:59:00Z')), '2026-11-13 00:00:00');
 });
 

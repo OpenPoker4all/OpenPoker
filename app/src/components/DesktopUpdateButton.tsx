@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { UPDATE_CHECK_MS, desktopBridge, readDesktopUpdate, updateTitle, type DesktopUpdateStatus } from '../lib/desktopUpdate';
 
-/** Desktop titlebar: shows "Update" when this app's build differs from dangg.live. */
+/** Desktop titlebar: shows "Update" when this app's build differs from openplayers.live. */
 export function DesktopUpdateButton() {
   const [status, setStatus] = useState<DesktopUpdateStatus>({ outdated: false });
   const [busy, setBusy] = useState(false);
@@ -24,7 +24,10 @@ export function DesktopUpdateButton() {
   const apply = async () => {
     setBusy(true);
     try {
-      await desktopBridge()?.applyUpdate?.();
+      if (!(await desktopBridge()?.applyUpdate?.())) {
+        setStatus({ outdated: false });
+        setBusy(false);
+      }
     } catch {
       setBusy(false);
     }

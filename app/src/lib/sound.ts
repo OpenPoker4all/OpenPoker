@@ -1,4 +1,4 @@
-// Sound engine for the original DanGG sound set (tools/original-assets) and Dan's lobby music loop.
+// Sound engine for the original OpenPlayers sound set (tools/original-assets) and Dan's lobby music loop.
 import { savedVolume, VOLUME_KEY } from './volume';
 import { CHANNEL_VOLUMES_KEY, DEFAULT_CHANNEL_VOLUMES, mixedVolume, parseChannelVolumes, withChannelVolume, type Channel, type ChannelVolumes } from './soundMix';
 import { subscribePrefs } from './prefsSync';
@@ -46,7 +46,7 @@ const FILES = {
   voiceCall: 'VoiceCall.mp3',
   voiceBet: 'VoiceBet.mp3',
   // Not in /assets/sounds: resolved by lobbyMusicSrc() (Ogg, or AAC on Safari).
-  bgm: 'DanGG-Lobby-Loop',
+  bgm: 'OpenPlayers-Lobby-Loop',
 };
 
 const DEFAULT_CHANNELS: Record<Channel, boolean> = { sfx: true, voice: true, alerts: true, music: true, ambience: true };
@@ -58,6 +58,7 @@ class SoundEngine {
   cache = new Map<string, HTMLAudioElement>();
   music: HTMLAudioElement | null = null;
   unlocked = false;
+  private musicStarting = false;
   channels: Record<Channel, boolean> = { ...DEFAULT_CHANNELS };
   channelVolumes: ChannelVolumes = DEFAULT_CHANNEL_VOLUMES;
   /** The one Settings preview allowed to play; a new preview or Cancel stops it. */
@@ -144,7 +145,6 @@ class SoundEngine {
   }
 
   unlock() {
-    if (this.unlocked) return;
     this.unlocked = true;
     if (this.enabled) this.startMusic();
   }
@@ -178,13 +178,18 @@ class SoundEngine {
   }
 
   startMusic() {
-    if (!this.enabled || !this.channels.music) return;
+    if (!this.enabled || !this.channels.music || this.musicStarting || this.music?.paused === false) return;
     if (!this.music) {
       this.music = new Audio(this.srcFor('bgm'));
       this.music.loop = true;
       this.music.volume = this.musicLevel();
     }
-    void this.music.play().catch(() => {});
+    this.musicStarting = true;
+    void this.music.play().then(() => {
+      if (!this.enabled || !this.channels.music) this.music?.pause();
+    }).catch(() => {
+      // A blocked autoplay attempt is retried by the next user interaction.
+    }).finally(() => { this.musicStarting = false; });
   }
 
   setEnabled(on: boolean) {

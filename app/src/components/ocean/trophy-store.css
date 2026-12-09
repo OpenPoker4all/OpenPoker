@@ -1,0 +1,39 @@
+/* Trophy Store: trophies bought with Play Money above 10,000, and the Trophy Forge. */
+.ts { display: grid; gap: 14px; }
+.ts-head { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ts-stat { display: grid; gap: 2px; padding: 12px 16px; border-radius: 14px; background: linear-gradient(180deg, #1a1f2b, #11151d); border: 1px solid rgba(255, 224, 138, .18); }
+.ts-stat span { color: #9aa6b4; font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.ts-stat b { color: #ffe08a; font-size: 20px; font-weight: 900; }
+.ts-stat small { color: #8f9aa6; font-size: 12.5px; }
+.ts-stat a { color: #c9d6df; text-underline-offset: 3px; }
+.ts-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.ts-item {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 12px 0; overflow: hidden;
+  border-radius: 14px; background: radial-gradient(80% 50% at 50% 22%, rgba(255, 214, 120, .14), transparent 70%), linear-gradient(180deg, #161b26, #0e1219);
+  border: 1px solid rgba(255, 255, 255, .08); box-shadow: 0 8px 20px rgba(0, 0, 0, .35); transition: transform .18s ease, box-shadow .18s ease;
+}
+.ts-item:hover { transform: translateY(-2px); box-shadow: 0 12px 26px rgba(0, 0, 0, .45); }
+.ts-item.is-owned { border-color: rgba(255, 224, 138, .45); }
+.ts-owned { position: absolute; top: 10px; right: 10px; padding: 3px 9px; border-radius: 999px; background: #ffe08a; color: #2a1d00; font-size: 12.5px; font-weight: 900; }
+.ts-art { display: grid; place-items: center; height: 96px; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .5)); }
+.ts-name { margin: 2px 0 0; color: #fff; font-size: 15px; font-weight: 800; text-align: center; }
+.ts-price { margin: 0; color: #ffe08a; font-size: 17px; font-weight: 900; }
+.ts-price small { color: #c9b682; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; }
+.ts-recipe { margin: 0; min-height: 34px; color: #9aa6b4; font-size: 12px; line-height: 1.4; text-align: center; }
+.ts-actions, .ts-confirm { width: calc(100% + 24px); display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin-top: auto; }
+.ts-item > :nth-last-child(2) { margin-bottom: 8px; }
+.ts-actions button, .ts-confirm button { min-height: 48px; border: 0; font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
+.ts-buy { background: linear-gradient(180deg, #e0384a, #b11e30); color: #fff; }
+.ts-forge { background: #2a2350; color: #e6dcff; }
+.ts-actions button:disabled { background: #1a1f29; color: #6c7684; cursor: not-allowed; }
+.ts-yes { background: linear-gradient(180deg, #f0c24a, #c08d16); color: #241800; }
+.ts-no { background: #1a2130; color: #cfd8e2; }
+.ts-note { margin: 0; color: #8f9aa6; font-size: 12.5px; line-height: 1.5; }
+.ts-loading, .ts-error { padding: 40px 0; text-align: center; color: #8fa5ba; }
+.ts-error button { min-height: 44px; margin-left: 8px; }
+@media (max-width: 760px) {
+  .ts-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .ts-head { gap: 8px; }
+  .ts-stat b { font-size: 17px; }
+}
+@media (prefers-reduced-motion: reduce) { .ts-item { transition: none; } .ts-item:hover { transform: none; } }

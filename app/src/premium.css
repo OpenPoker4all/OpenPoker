@@ -353,6 +353,9 @@ body::before {
 .settings-hint { margin: 0 0 14px; color: #8f8b84; font-size: 11.5px; }
 .settings-pane { display: flex; flex-direction: column; }
 .settings-pane > .settings-form, .settings-pane > div { min-height: 0; }
+/* Sections keep their own height; the pane scrolls. Without this the column squeezed long pages
+   (Table Theme) and their sections drew over each other. */
+.settings-pane > * { flex-shrink: 0; }
 .settings-actions {
   position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; gap: 8px;
   margin: 18px -22px 0; padding: 12px 22px; border-top: 1px solid rgba(231, 194, 115, .14);

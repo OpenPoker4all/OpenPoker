@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { api, money } from '../lib/api';
+import { api } from '../lib/api';
 import { useApp } from '../lib/store';
 import { PROMO_ART } from '../lib/promoArt';
+import { appLocale } from '../lib/appLocale';
+import { playMoney } from '../lib/tournamentMoney';
 
 const NOTES = [
   ['9 of 18 survive', 'Rush stage: play fast, finish in the top half.'],
@@ -59,10 +61,10 @@ export function BattleLobby() {
           const entrants = list.reduce((n, t) => n + (t.entrants || 0), 0);
           return (
             <button key={buyin} type="button" className="battle-tile" onClick={() => navigate(`/tournaments?id=${encodeURIComponent(list[0].id)}`)}>
-              <span className="battle-buy">Buy-in {money(buyin)}</span>
+              <span className="battle-buy">Buy-in {playMoney(buyin)}</span>
               <span className="battle-up">up to</span>
-              <b>{money(upTo, true)}</b>
-              <span className="battle-players">♟ {entrants.toLocaleString()}</span>
+              <b>{playMoney(upTo, true)}</b>
+              <span className="battle-players">♟ {entrants.toLocaleString(appLocale())}</span>
             </button>
           );
         })}
@@ -76,14 +78,14 @@ export function BattleLobby() {
 
       <aside className="battle-side">
         <div className="battle-side-head">Epic Mystery Jackpot Bounties</div>
-        <div className="battle-total">{money(feed.total || 0, true)}</div>
+        <div className="battle-total">{playMoney(feed.total || 0, true)}</div>
         {!!feed.items.length && (
           <div className="battle-feed">
             {feed.items.map((it, i) => (
               <div key={i} className="battle-feed-row">
-                <b>{money(it.amount, true)}</b>
+                <b>{playMoney(it.amount, true)}</b>
                 <span>{it.nick}</span>
-                <small>{it.buyin != null ? `Buy-in ${money((it.buyin || 0) + (it.fee || 0))} · ` : ''}{String(it.created_at).slice(5, 16).replace('T', ' ')}</small>
+                <small>{it.buyin != null ? `Buy-in ${playMoney((it.buyin || 0) + (it.fee || 0))} · ` : ''}{String(it.created_at).slice(5, 16).replace('T', ' ')}</small>
               </div>
             ))}
           </div>
@@ -91,9 +93,9 @@ export function BattleLobby() {
         <div className="battle-side-sub">Mystery prize pools</div>
         {top.map((t) => (
           <button key={t.id} type="button" className="battle-pool" onClick={() => navigate(`/tournaments?id=${encodeURIComponent(t.id)}`)}>
-            <b>{money(t.gtd || 0, true)}</b>
+            <b>{playMoney(t.gtd || 0, true)}</b>
             <span>{t.name}</span>
-            <small>Buy-in {money((t.buyin || 0) + (t.fee || 0))} · {new Date(t.start_at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</small>
+            <small>Buy-in {playMoney((t.buyin || 0) + (t.fee || 0))} · {new Date(t.start_at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</small>
           </button>
         ))}
         {!top.length && <div className="battle-pool muted">No mystery events yet.</div>}

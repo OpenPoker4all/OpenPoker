@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { money } from '../lib/api';
+import { playMoney as money } from '../lib/tournamentMoney';
 import { PlayingCard } from './Card';
 import { showdownFocus, focusClass } from '../game/eval';
 import { anonymizeHand, formatHandAmount, handExportFileName, handExportLines, handStreetColumns, STREET_BOARD_CARDS, type AmountUnit } from '../lib/handDetail';
@@ -37,7 +37,7 @@ export function HandDetailModal({ hand: stored, userId, onClose, onSetHidden }: 
     setExportError('');
     try {
       const lines = handExportLines(hand, { unit, viewerId: userId, money });
-      const blob = await renderHandPng(lines, `DanGG play-money hand history · ${hand.created_at?.slice(0, 16) ?? ''}`);
+      const blob = await renderHandPng(lines, `OpenPlayers play-money hand history · ${hand.created_at?.slice(0, 16) ?? ''}`);
       downloadBlob(blob, handExportFileName(hand));
     } catch (e: unknown) {
       setExportError(e instanceof Error ? e.message : 'PNG export failed');

@@ -1,5 +1,9 @@
+import {FlipSpectator} from '../components/tournaments/FlipSpectator';
+import {FlipTableScene} from '../components/tournaments/FlipTableScene';
+import {FlipParticipantTable} from '../components/tournaments/FlipParticipantTable';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api, money } from '../lib/api';
+import { api } from '../lib/api';
+import { tournamentMoney, usesWholePlayChips } from '../lib/tournamentMoney';
 import { useApp } from '../lib/store';
 import { sound } from '../lib/sound';
 import { Countdown, PageShell } from '../components/PageShell';
@@ -7,13 +11,19 @@ import { MobileEvents } from '../components/mobile/MobileEvents';
 import { MobileShell } from '../components/mobile/MobileShell';
 import { useIsPhone } from '../lib/useIsPhone';
 import { TournamentReferenceList } from '../components/tournaments/TournamentReferenceList';
+import './flip-stage.css';
+import './tournament-invite.css';
+import { FlipEntryDialog } from '../components/tournaments/FlipEntryDialog';
+import { FlipBookingDialog } from '../components/tournaments/FlipBookingDialog';
+import { StackChoiceDialog } from '../components/tournaments/StackChoiceDialog';
 import { TournamentLobby } from '../components/tournaments/TournamentLobby';
 import {
-  emptyTournamentMessage, filterTournaments, phaseOf, PHASE_LABEL, readTournamentFilters, resetTournamentFilters,
+  emptyTournamentMessage, filterTournaments, orderTournamentLobby, phaseOf, PHASE_LABEL, readTournamentFilters, resetTournamentFilters,
   TournamentFilters, tournamentFilterCount, withTournamentFilters, writeTournamentFilters,
 } from '../lib/tournamentFilters';
 import { PROMO_ART } from '../lib/promoArt';
 import { cashChips, organizerChipsApi, type ChipAccount } from '../lib/organizer-chips-api';
+import { appLocale } from '../lib/appLocale';
 
 const SERIES_ART: Record<string, string> = {
   wsop: '/assets/ui/discover/Bg_Discover_WSOPExpress_Promo1_EN.png',
@@ -22,14 +32,34 @@ const SERIES_ART: Record<string, string> = {
 };
 
 export function Tournaments() {
-  const { user, refreshUser, toast, navigate, brand } = useApp();
+  const { user, refreshUser, toast, navigate, brand, route } = useApp();
   const isPhone = useIsPhone();
   const [data, setData] = useState<any>(null);
   const [filters, setFilters] = useState<TournamentFilters>(() => readTournamentFilters());
+  const [offer, setOffer] = useState<Awaited<ReturnType<typeof api.invitationTerms>> | null>(null);
   const [detail, setDetail] = useState<any>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [chipAccount, setChipAccount] = useState<ChipAccount | null>(null);
+  const [flipWatch,setFlipWatch] = useState<any>(null);
+  const [flipStage, setFlipStage] = useState<any>(null);
+  const [entryEvent, setEntryEvent] = useState<any>(null);
+  const [bookingEvent, setBookingEvent] = useState<any>(null);
+  const [stackEvent, setStackEvent] = useState<any>(null);
+  const flipOpen = useRef<string|null>(null);
+  const flipTimer = useRef<number | null>(null);
   const ticketKeys = useRef(new Map<string, string>());
+  // An entry, booking or stack-choice dialog belongs to the tournament it was opened from. When another
+  // tournament is opened (or the lobby closes) it must not stay on top: its Register button would
+  // enter the player in the event they left.
+  const shownId: string | null = detail?.id ?? null;
+  const lastShownId = useRef(shownId);
+  useEffect(() => {
+    if (lastShownId.current === shownId) return;
+    lastShownId.current = shownId;
+    setEntryEvent((open: any) => (open && open.id !== shownId ? null : open));
+    setStackEvent((open: any) => (open && open.id !== shownId ? null : open));
+    setBookingEvent((open: any) => (open && open.id !== shownId ? null : open));
+  }, [shownId]);
 
   const load = async () => {
     try {
@@ -41,12 +71,17 @@ export function Tournaments() {
   useEffect(() => {
     const id = new URLSearchParams(location.hash.split('?')[1] || '').get('id');
     if (!id) return;
+    const invite = new URLSearchParams(location.hash.split('?')[1]).get('invite');
+    if (invite) {
+      api.tournament(id).then(r => setDetail(r.tournament)).catch(() => api.invitationTerms(id, invite).then(setOffer).catch(e => toast({ kind: 'error', title: 'Invitation', body: e.message })));
+      return;
+    }
     api.tournament(id).then((r) => setDetail(r.tournament)).catch((e) => toast({ kind: 'error', title: 'Tournament', body: e.message }));
-  }, []);
+  }, [route]);
 
   const registered: string[] = data?.registered || [];
   const list = useMemo(
-    () => (data ? filterTournaments(data.tournaments.map((t: any) => chipAccount?.tournaments.some((row) => row.id === t.id) ? { ...t, chip_economy: true } : t), { ...filters, registered: data.registered || [], nowMs: Date.now() }) : []),
+    () => (data ? orderTournamentLobby(filterTournaments(data.tournaments.map((t: any) => chipAccount?.tournaments.some((row) => row.id === t.id) ? { ...t, chip_economy: true } : t), { ...filters, registered: data.registered || [], nowMs: Date.now() })) : []),
     [data, filters, chipAccount],
   );
 
@@ -63,8 +98,15 @@ export function Tournaments() {
     setFilters(next);
   };
 
-  const register = async (t: any) => {
-    if (!user) { navigate('/login'); return; }
+  const register = async (t: any, entry?: {flight?:number;flights?:number[];stacks:number}, startStacks?: number) => {
+    if (!user) {
+      const invite = new URLSearchParams(location.hash.split('?')[1]).get('invite');
+      navigate(offer?.id === t.id && invite ? '/login?' + new URLSearchParams({ returnTo: 'tournaments', id: t.id, invite }) : '/login');
+      return;
+    }
+    if (t.ruleset === 'play_flip_go' && !t.chip_economy && !entry) { if (t.status === 'completed') setEntryEvent(t); else setBookingEvent(t); return; }
+    // N-Stack: ask how many of the stacks to start with before registering.
+    if (Number(t.n_stacks) > 1 && !t.chip_economy && startStacks === undefined) { setStackEvent(t); return; }
     setBusy(t.id);
     try {
       const chipEvent = chipAccount?.tournaments.find((row) => row.id === t.id);
@@ -79,15 +121,32 @@ export function Tournaments() {
           ticket = { id: issued.id, organizer_id: chipEvent.owner_id, tournament_id: t.id, holder_id: user.id, price: chipEvent.buyin + chipEvent.fee, buyin: chipEvent.buyin, fee: chipEvent.fee, starting_stack: chipEvent.starting_stack, state: 'issued' };
         }
         await organizerChipsApi.redeemTicket(ticket.id);
-      } else await api.registerTourney(t.id);
+      } else {
+        const params = new URLSearchParams(location.hash.split('?')[1]);
+        await api.registerTourney(t.id, params.get('id') === t.id ? params.get('invite') || undefined : undefined, entry, startStacks);
+        if (entry) { setEntryEvent(null); setBookingEvent(null); }
+        if (startStacks) setStackEvent(null);
+      }
+      if (offer?.id === t.id) { setOffer(null); setDetail((await api.tournament(t.id)).tournament); }
       sound.play('coin');
-      toast({ kind: 'success', title: 'Registered', body: `${t.name} · ${chipEvent ? cashChips(chipEvent.buyin + chipEvent.fee) : money(t.buyin + t.fee)}` });
+      toast({ kind: 'success', title: 'Registered', body: `${t.name} · ${chipEvent ? cashChips(chipEvent.buyin + chipEvent.fee) : tournamentMoney(t, (t.buyin + t.fee) * (entry?.stacks ?? 1) * (entry?.flights?.length ?? 1))}` });
       await load();
       await refreshUser();
     } catch (e: any) {
       toast({ kind: 'error', title: 'Registration failed', body: e.message });
     } finally { setBusy(null); }
   };
+
+  const pollFlip = useCallback(async (tournamentId: string, sessionId?: string) => {
+    try {
+      const token = localStorage.getItem('ggpoker.token'); const q = sessionId ? `?sessionId=${encodeURIComponent(sessionId)}` : '';
+      const r = await fetch(`/api/tournaments/${tournamentId}/flip-stage${q}`, { headers: { authorization: `Bearer ${token}` } }).then((x) => x.json());
+      if (flipOpen.current !== tournamentId) return;
+      if (r.error) throw new Error(r.error); setFlipStage({ tournamentId, ...r });
+      if (!['go','eliminated'].includes(r.stage)) flipTimer.current = window.setTimeout(() => void pollFlip(tournamentId, r.sessionId), 1000);
+    } catch (e: any) { toast({ kind: 'error', title: 'Flip Stage', body: e.message }); }
+  }, [toast]);
+  useEffect(() => () => { if (flipTimer.current) window.clearTimeout(flipTimer.current); }, []);
 
   const play = async (t: any) => {
     if (!user) { navigate('/login'); return; }
@@ -96,6 +155,7 @@ export function Tournaments() {
       const token = localStorage.getItem('ggpoker.token');
       const r = await fetch(`/api/tournaments/${t.id}/play`, { method: 'POST', headers: { authorization: `Bearer ${token}` } }).then((x) => x.json());
       if (r.error) throw new Error(r.error);
+      if (r.flipStage) { setDetail(null); flipOpen.current=t.id; setFlipStage({ tournamentId: t.id, stage: 'loading', sessionId: r.sessionId }); await pollFlip(t.id, r.sessionId); return; }
       sound.play('coin');
       navigate(`/table/${r.tableId}?buyin=${t.starting_stack}`);
     } catch (e: any) {
@@ -103,14 +163,26 @@ export function Tournaments() {
     } finally { setBusy(null); }
   };
 
+  const submitFlipDiscard = async (index: number) => {
+    if (!flipStage?.sessionId) return;
+    try {
+      const token = localStorage.getItem('ggpoker.token'); const r = await fetch(`/api/tournaments/${flipStage.tournamentId}/flip-stage`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify({ sessionId: flipStage.sessionId, round: flipStage.round, index }) }).then((x) => x.json());
+      if (r.error) throw new Error(r.error); setFlipStage({ tournamentId: flipStage.tournamentId, ...r });
+    } catch (e: any) { toast({ kind: 'error', title: 'Flip Stage', body: e.message }); }
+  };
+
   // Watch the busiest live flight; an event only has tables once it is running.
-  const watchLive = async (t: any, tableId?: string) => {
+  const watchLive = async (t: any, tableId?: string, flipSession?: string) => {
+    if (!user) { navigate('/login?' + new URLSearchParams({ returnTo: 'tournaments', id: t.id })); return; }
+    const session = flipSession ?? (tableId?.startsWith('flip:') ? tableId.slice(5) : undefined);
+    if(session){setDetail(null);setFlipWatch({...t,session});return;}
     if (tableId) { navigate(`/table/${tableId}?observe=1`); return; }
     setBusy(t.id);
     try {
       const token = localStorage.getItem('ggpoker.token');
       const r = await fetch(`/api/tournaments/${t.id}/watch`, { headers: { authorization: `Bearer ${token}` } }).then((x) => x.json());
       if (r.error) throw new Error(r.error);
+      if(r.flip){setDetail(null);setFlipWatch(t);return;}
       navigate(`/table/${r.tableId}?observe=1`);
     } catch (e: any) {
       toast({ kind: 'error', title: 'Nothing to watch yet', body: e.message });
@@ -138,10 +210,11 @@ export function Tournaments() {
   const detailChipEvent = chipAccount?.tournaments.find((row) => row.id === liveDetail?.id);
   const detailOrganizerId = detailChipEvent?.owner_id ?? liveDetail?.owner_id;
   const detailIsChipEvent = Boolean(liveDetail?.chip_economy || detailChipEvent);
-  const detailBalance = detailIsChipEvent ? (chipAccount?.balances.find((row) => row.organizer_id === detailOrganizerId)?.balance || 0) : (user?.balance ?? 0);
+  const detailBalance = detailIsChipEvent ? (chipAccount?.balances.find((row) => row.organizer_id === detailOrganizerId)?.balance || 0) : usesWholePlayChips(liveDetail) ? (user?.play_chips ?? 0) : (user?.balance ?? 0);
 
   return (
     <>
+    {offer && <section className="tourney-invite" aria-label="Tournament invitation"><span className="tourney-invite-kicker">Private invitation</span><strong>{offer.name}</strong><p>Entry {offer.chip_economy ? cashChips(offer.buyin + offer.fee) : tournamentMoney(offer,offer.buyin + offer.fee)}</p><button className="btn btn-gold" disabled={!!busy} onClick={() => void register(offer)}>Register</button></section>}
     {isPhone ? (
       <MobileShell showBrand><MobileEvents
         list={list}
@@ -166,6 +239,7 @@ export function Tournaments() {
         onRegister={register}
         onPlay={play}
         balance={user?.balance ?? 0}
+        playBalance={user?.play_chips ?? 0}
       />
     </PageShell>
     )}
@@ -179,15 +253,31 @@ export function Tournaments() {
           balance={detailBalance}
           meId={user?.id}
           onClose={closeDetail}
-          onRegister={() => register(detail)}
+          onRegister={() => register({ ...detail, ...liveDetail })}
+          onFlights={() => setEntryEvent({ ...detail, ...liveDetail })}
           onUnregister={() => unregister(detail)}
           onPlay={() => play(detail)}
-          onWatch={(tableId) => watchLive(detail, tableId)}
+          onWatch={(tableId,session) => watchLive(detail, tableId,session)}
           onOpen={openDetail}
           onPropBet={() => navigate(`/propbet?create=last_longer&tournament=${encodeURIComponent(detail.id)}`)}
           onError={lobbyError}
         />
       )}
+      {entryEvent && <FlipEntryDialog event={entryEvent} balance={user?.play_chips ?? 0} busy={!!busy} onBuy={(flight,stacks) => void register(entryEvent,Array.isArray(flight)?{flights:flight,stacks}:{flight,stacks})} onClose={() => setEntryEvent(null)} />}
+      {bookingEvent && <FlipBookingDialog event={bookingEvent} balance={(user?.balance ?? 0) / 100} busy={!!busy} onBuy={(flight, stacks) => void register(bookingEvent, Array.isArray(flight) ? { flights: flight, stacks } : { flight, stacks })} onClose={() => setBookingEvent(null)} />}
+      {stackEvent && <StackChoiceDialog event={stackEvent} busy={!!busy} onRegister={(count) => void register(stackEvent, undefined, count)} onClose={() => setStackEvent(null)} />}
+      {flipWatch && <FlipSpectator event={flipWatch} onClose={()=>{setDetail(flipWatch);setFlipWatch(null);}} onChooseFlights={()=>{setDetail(flipWatch);setEntryEvent(flipWatch);setFlipWatch(null);}} onGo={()=>{const t=flipWatch;setFlipWatch(null);void watchLive(t);}} />}
+      {flipStage && <div role="dialog" aria-modal="true" aria-label="Flip Stage" className="modal-backdrop"><section className="modal-card flip-stage-card"><h2>Flip Stage</h2>{flipStage.stage==='loading' && <p role="status">Loading your Flip table…</p>}{flipStage.stage==='discard' && <><p>Choose one card to discard before the deadline. Your stack at the start of this hand: {flipStage.stack.toLocaleString(appLocale())}.{flipStage.bonus>0 && <strong> Flip Bonus: +{flipStage.bonus.toLocaleString(appLocale())} chips · {(flipStage.stack+flipStage.bonus).toLocaleString(appLocale())} in play.</strong>}</p><details><summary>Flip Bonus rules</summary><p>Your three dealt cards can earn extra tournament chips, including the card you discard. The bonus is based on the stack you bought for this flight.</p><ul><li>Straight flush: add 4 starting stacks</li><li>Three of a kind: add 3 starting stacks</li><li>Flush or straight: add 2 starting stacks</li></ul></details></>}{flipStage.stage==='showdown' && <p role="status">All-in showdown · the next deal follows settlement.</p>}{flipStage.scene&&flipStage.scene.players.every((p:{seat:number})=>p.seat<8)&&<FlipTableScene table={flipStage.scene}/>} {flipStage.stage==='waiting' && <p>Waiting for your flight to start.</p>}{flipStage.stage==='discard' && flipStage.deadline && <p className="muted">Deadline: {new Date(flipStage.deadline).toLocaleTimeString(appLocale())}</p>}{flipStage.stage==='discard' && <FlipParticipantTable deal={flipStage}/>}{flipStage.stage==='discard' && <div aria-label="Choose your discard" className="flip-discard-hand">{flipStage.hand?.map((card:{r:string;s:string},index:number) => {
+        const suit=({s:'♠',h:'♥',d:'♦',c:'♣'} as Record<string,string>)[card.s];
+        return <button type="button" key={index} aria-label={`Discard ${card.r}${card.s}`} data-red={card.s==='h'||card.s==='d'} data-discarded={flipStage.discardIndex===index} disabled={flipStage.submitted} onClick={()=>void submitFlipDiscard(index)}>{card.r}{suit}</button>;
+      })}</div>}{flipStage.stage==='discard' && <p role="status">{flipStage.submitted ? 'Discard submitted.' : flipStage.deadline ? `${Math.max(0,Math.ceil((Date.parse(flipStage.deadline)-Date.now())/1000))} seconds to discard` : ''}</p>}{flipStage.stage==='discard' && flipStage.opponents?.length>0 && <section aria-label="Other hands at your Flip table">
+        <h3>Other hands at your table</h3>
+        {flipStage.opponents.map((p: {seat:number;stack:number;bonus:number;hand:{r:string;s:string}[]}) => <p key={p.seat}>Seat {p.seat+1} · {(p.stack+(p.bonus??0)).toLocaleString(appLocale())} chips{p.bonus>0 && <strong> (Flip Bonus +{p.bonus.toLocaleString(appLocale())})</strong>}: {p.hand.map(c=>c.r+(({'s':'♠','h':'♥','d':'♦','c':'♣'} as Record<string,string>)[c.s]??c.s)).join(' · ')}</p>)}
+      </section>}{flipStage.showdown && <details aria-label="Last Flip showdown"><summary>Hand history</summary>
+        <h3>Hand {flipStage.showdown.round} · {flipStage.showdown.pot.toLocaleString(appLocale())} chips</h3>
+        {flipStage.showdown.boards.map((board:{cards:string[];awards:{seat:number;amount:number}[]},i:number)=><div key={i}><strong>Board {i+1}</strong>: {board.cards.map(card=>card[0]+(({'s':'♠','h':'♥','d':'♦','c':'♣'} as Record<string,string>)[card[1]]??card[1])).join(' · ')}<p>{board.awards.map(a=>'Seat '+a.seat+' won '+a.amount.toLocaleString(appLocale())).join('; ')}</p></div>)}
+        {flipStage.showdown.returns.map((r:{seat:number;amount:number})=><p key={r.seat}>Seat {r.seat}: {r.amount.toLocaleString(appLocale())} uncalled chips returned</p>)}
+      </details>}{flipStage.stage === 'go' && <button className="btn btn-primary" onClick={() => { const t = (data?.tournaments || []).find((x: any) => x.id === flipStage.tournamentId); setFlipStage(null); if (t) void play(t); }}>Continue to Go Stage</button>}{flipStage.stage === 'qualified' && <section className="flip-qualified-result" role="status" aria-label="Flip flight result"><div className="flip-qualified-trophy" aria-hidden="true">🏆</div><p className="flip-qualified-banner">Flip flight completed</p><h3>You qualified for the Go Stage</h3><strong className="flip-qualified-stack">{flipStage.stack.toLocaleString(appLocale())}</strong><p>Tournament chips carried forward from this table</p><p>Your qualifying stacks from other flights are combined when the Go Stage begins.</p></section>}{flipStage.stage === 'eliminated' && <p>You did not qualify in this flight. You can enter another open flight.</p>}<button className="btn btn-ghost" onClick={() => {flipOpen.current=null;if(flipTimer.current)window.clearTimeout(flipTimer.current);setFlipStage(null);}}>Close</button></section></div>}
     </>
   );
 }

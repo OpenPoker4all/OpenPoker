@@ -1,24 +1,28 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../../lib/store';
-import { loadWinners, type WinnerRow } from '../../lib/slotGames';
+import { loadSlotGames, loadWinners, type WinnerRow } from '../../lib/slotGames';
+import { slotsWording } from '../../lib/casinoHub';
 import { WinnersTicker } from '../WinnersTicker';
 import { CASINO_GAMES } from './casinoGames';
-import { menuIconSrc } from '../../lib/menuIcons';
-import { PROMO_ART } from '../../lib/promoArt';
+import { CASINO_ART, PROMO_ART } from '../../lib/promoArt';
 
 const KIND_LABEL: Record<string, string> = { slots: 'Slots', roulette: 'Roulette', crash_win: 'Crash', blackjack: 'Blackjack' };
 
-/** Phone Casino tab, as on the GGPoker mobile lobby: hero, one row per game, then today's wins and the slots catalogue. */
-export function MobileCasino() {
+/** Phone Casino tab, in the mobile lobby: hero, one row per game, then today's wins and the slots catalogue. */
+/** `top` (the access banner, the Gamingo lobby) sits inside the same scroll as the casino list, so the whole page scrolls. */
+export function MobileCasino({ top }: { readonly top?: React.ReactNode } = {}) {
   const { navigate } = useApp();
   const [winners, setWinners] = useState<WinnerRow[]>([]);
+  const [slotCount, setSlotCount] = useState<number | null>(null);
   useEffect(() => {
     let cancelled = false;
     loadWinners(10).then((feed) => { if (!cancelled) setWinners(feed.winners); }).catch(() => {});
+    loadSlotGames().then((games) => { if (!cancelled) setSlotCount(games.length); }).catch(() => {});
     return () => { cancelled = true; };
   }, []);
   return (
     <div className="mc">
+      {top}
       <div className="mc-hero">
         <img src={PROMO_ART.casino} alt="" />
         <span><small>Play-money casino</small><b>Pick a game.<br />Take a seat.</b><em>18+ · chips have no cash value</em></span>
@@ -27,13 +31,13 @@ export function MobileCasino() {
       {CASINO_GAMES.map((g) => (
         <button key={g.key} type="button" className="mc-row" onClick={() => navigate(g.route)}>
           <span className="mc-art">
-            <img className="mc-icon" src={menuIconSrc(g.badge)} alt="" width={72} height={72} />
-            <i className="mc-pill">Play now</i>
+            <img src={CASINO_ART[g.key as keyof typeof CASINO_ART]} alt="" width={1200} height={800} loading="lazy" decoding="async" />
           </span>
           <span className="mc-copy">
             <b>{g.name}</b>
             <small>{g.desc}</small>
             <span className="mc-tags">{g.tags.map((tag) => <i key={tag}>{tag}</i>)}</span>
+            <i className="mc-pill">Play now</i>
           </span>
         </button>
       ))}
@@ -41,8 +45,8 @@ export function MobileCasino() {
       <button type="button" className="mc-feature" onClick={() => navigate('/slots')}>
         <img src="/assets/slots/wild-jungle.svg" alt="" />
         <span>
-          <small>Only on DanGG</small>
-          <b>Six slots. One floor.</b>
+          <small>Only on OpenPlayers</small>
+          <b>{slotsWording(slotCount).title}</b>
           <em>Wilds, wheels and clover cash — all playable now.</em>
           <i>Browse slots →</i>
         </span>

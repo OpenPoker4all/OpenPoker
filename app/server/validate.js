@@ -1,3 +1,4 @@
+import { deckSeatLimit } from './runItMulti.js';
 // Input validation helpers shared by the HTTP and WebSocket handlers.
 import { BATTLE_ROYALE_UNAVAILABLE, isBattleRoyale } from './battleroyale.js';
 
@@ -22,6 +23,20 @@ export function toInt(value, { min = Number.MIN_SAFE_INTEGER, max = Number.MAX_S
   if (value === null || value === undefined || value === '') return null;
   const n = Math.round(Number(value));
   if (!Number.isFinite(n) || n < min || n > max) return null;
+  return n;
+}
+
+/**
+ * Parse a value that must already be a whole number; unlike toInt it never rounds.
+ * Chip/seat WebSocket inputs use this so 2.5 is rejected instead of becoming 3.
+ * @param {unknown} value
+ * @param {{ min?: number, max?: number }} [range]
+ * @returns {number | null}
+ */
+export function toStrictInt(value, { min = Number.MIN_SAFE_INTEGER, max = Number.MAX_SAFE_INTEGER } = {}) {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  if (!Number.isFinite(n) || !Number.isInteger(n) || n < min || n > max) return null;
   return n;
 }
 
@@ -79,6 +94,7 @@ export function parseTableConfig(body) {
   if (minBuyin > maxBuyin) return { ok: false, error: 'Minimum buy-in cannot exceed the maximum' };
   if (minBuyin < bb) return { ok: false, error: 'Minimum buy-in must cover at least one big blind' };
   if (seats === null) return { ok: false, error: `Seats must be between ${MIN_SEATS} and ${MAX_SEATS}` };
+  if (seats > deckSeatLimit(game)) return { ok: false, error: `This game supports at most ${deckSeatLimit(game)} seats` };
   const actionSeconds = parseActionSeconds(body.action_seconds);
   if (actionSeconds === undefined) return { ok: false, error: `Action time must be ${ACTION_SECONDS.min}-${ACTION_SECONDS.max} seconds` };
   return {

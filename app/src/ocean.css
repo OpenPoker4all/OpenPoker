@@ -1,8 +1,8 @@
-/* DanGG Rewards (reference 048). */
+/* OpenPlayers Rewards (reference 048). */
 .ocean { max-width: 980px; margin: 0 auto; }
 .ocean-hero {
   position: relative; border-radius: 8px; overflow: hidden; min-height: 360px;
-  background: url('/assets/ocean/Banner_Ocean_Whale.png') center/cover no-repeat, linear-gradient(#1a4a63, #0b2432);
+  background: url('/assets/ocean/dangg-rewards-banner.webp') center/cover no-repeat, linear-gradient(#1a4a63, #0b2432);
   border: 1px solid rgba(120, 200, 230, .25);
   display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
   padding: 14px 18px 18px;
@@ -82,9 +82,26 @@
 .ocean-about-grid > div { background: #232327; border: 1px solid #2f2f35; border-radius: 6px; padding: 12px; }
 .ocean-about-grid b { display: block; color: #f2c45c; font-size: 13px; margin-bottom: 6px; }
 .ocean-about-grid span { color: #b9b5ac; font-size: 12px; line-height: 1.5; }
+.ocean-about-note { color: #8f8b84 !important; font-size: 12.5px !important; }
 .ocean-back { height: 38px; padding: 0 16px; border-radius: 5px; border: 1px solid #3a3a40; background: #2a2a2f; color: #e8e4da; font-size: 12.5px; }
 .ocean-back:hover { background: #34343a; color: #fff; }
 @media (max-width: 760px) {
   .ocean-pane { padding: 10px 10px 18px; }
   .ocean-about-grid { grid-template-columns: 1fr; }
+  }
+
+.ocean-cashback { color: #ffe08a; }
+
+/* Phone: the account shell hides side menus, so OpenPlayers Rewards shows its sections as a scrolling chip row. */
+.pshell .ocean-window .mp-menu {
+  display: flex; flex-direction: row; gap: 8px; overflow-x: auto; padding: 10px 10px 0; border: 0; background: none;
+  scrollbar-width: none;
 }
+.pshell .ocean-window .mp-menu::-webkit-scrollbar { display: none; }
+.pshell .ocean-window .mp-menu-item {
+  flex: 0 0 auto; min-height: 40px; padding: 0 16px; border: 1px solid #3a3326; border-radius: 999px; background: #17171b;
+  color: #cfcbc2; font-size: 13.5px; white-space: nowrap; box-shadow: none;
+}
+.pshell .ocean-window .mp-menu-item:hover { padding-left: 16px; }
+.pshell .ocean-window .mp-menu-item.on { background: #302a1e; color: #f4dfb1; border-color: #e6c785; box-shadow: none; }
+.pshell .ocean-window .mp-body { flex-direction: column; }

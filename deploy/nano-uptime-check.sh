@@ -1,5 +1,5 @@
 #!/bin/bash
-# nano-uptime-check.sh — runs on Nano, checks dangg.live from outside Dexter.
+# nano-uptime-check.sh — runs on Nano, checks openplayers.live from outside Dexter.
 #
 # The watchdog on Dexter can restart a hung container, but it cannot report a dead
 # droplet, a broken Traefik route or an expired certificate. This runs on the other
@@ -17,7 +17,7 @@
 #   crontab: */5 * * * * ~/danggro-uptime-check.sh >/dev/null 2>&1
 set -uo pipefail
 
-URL="${DANGGRO_URL:-https://dangg.live/healthz}"
+URL="${DANGGRO_URL:-https://openplayers.live/healthz}"
 STATE="${DANGGRO_STATE:-$HOME/.danggro-uptime-state}"
 LOG="${DANGGRO_LOG:-$HOME/danggro-uptime.log}"
 DRY_RUN="${DANGGRO_DRY_RUN:-0}"
@@ -41,7 +41,7 @@ alert() {
   hook="$(grep -oE 'https://discord\.com/api/webhooks/[A-Za-z0-9/_-]+' "$HOME/droplet-discord-alert.sh" 2>/dev/null | head -1)"
   if [ -n "$hook" ]; then
     curl -s -H 'content-type: application/json' \
-      -d "{\"content\":\"[dangg.live] $message\"}" "$hook" >/dev/null 2>&1 \
+      -d "{\"content\":\"[openplayers.live] $message\"}" "$hook" >/dev/null 2>&1 \
       && echo "$(date -Is) alert sent" || echo "$(date -Is) alert send failed"
   else
     echo "$(date -Is) no webhook found; alert only logged"

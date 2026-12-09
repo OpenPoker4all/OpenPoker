@@ -1,0 +1,73 @@
+/* Desktop right rail (balances, Cashier, Prop Bet, Rewards, My Promo, My Page, Missions, Leaders,
+   OP Pass): a glass column with a gold hairline, the balances on one glass card, a Cashier button
+   with a slow gold shine, and shortcut pills whose glass edge glows in each icon's colour.
+   Sizes and spacing stay as vivid.css and design-v2.css set them, so the rail keeps its height.
+   Loaded after those files. */
+@property --rail-shine-x { syntax: '<percentage>'; inherits: false; initial-value: -60%; }
+
+@media (min-width: 761px) {
+  div.lobby-rail {
+    background:
+      linear-gradient(180deg, rgba(231, 194, 115, .06), transparent 30%),
+      linear-gradient(180deg, #0c0b0d, #050505);
+    border-left: 1px solid rgba(231, 194, 115, .22);
+    box-shadow: inset 1px 0 0 rgba(255, 255, 255, .04);
+  }
+  .lobby-rail .rail-wallet {
+    border-color: rgba(231, 194, 115, .3); border-radius: 10px;
+    background:
+      linear-gradient(160deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .015) 60%),
+      #0e0d10;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .1);
+  }
+  .lobby-rail .rail-wallet .currency-row { border-bottom-color: rgba(255, 255, 255, .07); }
+  .lobby-rail .rail-wallet .currency-row b { text-shadow: 0 0 8px rgba(242, 196, 92, .35); }
+
+  .lobby-rail .cashier-btn {
+    background:
+      linear-gradient(105deg, transparent calc(var(--rail-shine-x) - 14%), rgba(255, 236, 190, .22) var(--rail-shine-x), transparent calc(var(--rail-shine-x) + 14%)),
+      linear-gradient(180deg, #221c10, #070605);
+    animation: railShine 5s ease-in-out infinite;
+  }
+
+  .lobby-rail .rail-sep { background: linear-gradient(90deg, transparent, rgba(231, 194, 115, .35), transparent); }
+
+  .lobby-rail .rail-btn {
+    --tone: 255, 255, 255;
+    border-color: rgba(var(--tone), .28);
+    background:
+      radial-gradient(60% 120% at 0% 50%, rgba(var(--tone), .16), transparent 70%),
+      linear-gradient(180deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .02));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .09), 0 3px 8px rgba(0, 0, 0, .4);
+    transition: border-color .2s, box-shadow .2s, transform .2s;
+  }
+  .lobby-rail .rail-btn.tone-red { --tone: 255, 90, 100; }
+  .lobby-rail .rail-btn.tone-blue { --tone: 110, 180, 255; }
+  .lobby-rail .rail-btn.tone-pink { --tone: 255, 120, 200; }
+  .lobby-rail .rail-btn.tone-teal { --tone: 90, 230, 210; }
+  .lobby-rail .rail-btn.tone-green { --tone: 120, 230, 110; }
+  .lobby-rail .rail-btn.tone-gold { --tone: 242, 196, 92; }
+  .lobby-rail .rail-btn:hover {
+    border-color: rgba(var(--tone), .6);
+    background:
+      radial-gradient(60% 120% at 0% 50%, rgba(var(--tone), .26), transparent 70%),
+      linear-gradient(180deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, .03));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 0 14px -4px rgba(var(--tone), .8);
+    transform: translateX(-1px);
+  }
+  .lobby-rail .rail-btn .ico { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 0 10px -2px rgba(var(--tone), .7); }
+  .lobby-rail .rail-btn.gold {
+    border-color: rgba(242, 196, 92, .55);
+    background:
+      radial-gradient(60% 120% at 0% 50%, rgba(242, 196, 92, .25), transparent 70%),
+      linear-gradient(180deg, #2b2413, #15110a);
+    box-shadow: inset 0 1px 0 rgba(255, 236, 190, .18), 0 0 12px -4px rgba(242, 196, 92, .7);
+  }
+  .lobby-rail .rail-btn:focus-visible, .lobby-rail .cashier-btn:focus-visible { outline: 2px solid #f2c45c; outline-offset: 2px; }
+}
+@keyframes railShine { 0%, 60% { --rail-shine-x: -60%; } 100% { --rail-shine-x: 160%; } }
+@media (min-width: 761px) and (prefers-reduced-motion: reduce) {
+  .lobby-rail .cashier-btn { animation: none; }
+  .lobby-rail .rail-btn { transition: none; }
+  .lobby-rail .rail-btn:hover { transform: none; }
+}

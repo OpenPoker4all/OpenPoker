@@ -1,0 +1,322 @@
+{
+  "reference": "PLAYGG Android RO, 2 December 2026 06:25 Flip Stage C table 1",
+  "evidence": "Five native saved-hand screens, not animation frames. IDs are anonymous clockwise relative seats, not native account IDs.",
+  "purchases": {
+    "1": 4000,
+    "2": 2000,
+    "3": 1000,
+    "4": 5000,
+    "5": 5000,
+    "6": 5000,
+    "7": 4000
+  },
+  "purchasedChips": 26000,
+  "bonusChips": 22000,
+  "qualifiers": {
+    "5": 48000
+  },
+  "hands": [
+    {
+      "button": 0,
+      "players": [
+        {
+          "id": 1,
+          "hole": [
+            "5c",
+            "4c"
+          ],
+          "discard": "2h",
+          "bonus": 0
+        },
+        {
+          "id": 2,
+          "hole": [
+            "Ad",
+            "Kh"
+          ],
+          "discard": "Tc",
+          "bonus": 0
+        },
+        {
+          "id": 3,
+          "hole": [
+            "8h",
+            "8c"
+          ],
+          "discard": "Qc",
+          "bonus": 0
+        },
+        {
+          "id": 4,
+          "hole": [
+            "9h",
+            "8s"
+          ],
+          "discard": "7d",
+          "bonus": 10000
+        },
+        {
+          "id": 5,
+          "hole": [
+            "As",
+            "Js"
+          ],
+          "discard": "9s",
+          "bonus": 10000
+        },
+        {
+          "id": 6,
+          "hole": [
+            "Th",
+            "9c"
+          ],
+          "discard": "4h",
+          "bonus": 0
+        },
+        {
+          "id": 7,
+          "hole": [
+            "Ks",
+            "6c"
+          ],
+          "discard": "2d",
+          "bonus": 0
+        }
+      ],
+      "boards": [
+        [
+          "Ah",
+          "6d",
+          "6s",
+          "Kc",
+          "8d"
+        ],
+        [
+          "Qs",
+          "3s",
+          "Jh",
+          "Qh",
+          "3d"
+        ]
+      ],
+      "awards": {
+        "3": 3500,
+        "5": 34500,
+        "7": 8000
+      },
+      "returns": {},
+      "postedPot": 475,
+      "handId": "TM6734981240",
+      "sourceSHA256": "22e8659e24c245e251534b030eb216ae140c70744be13fee616642745f514182",
+      "level": 1
+    },
+    {
+      "button": 2,
+      "players": [
+        {
+          "id": 3,
+          "hole": [
+            "6c",
+            "5d"
+          ],
+          "discard": "4c",
+          "bonus": 2000
+        },
+        {
+          "id": 5,
+          "hole": [
+            "Jc",
+            "8c"
+          ],
+          "discard": "7d",
+          "bonus": 0
+        },
+        {
+          "id": 7,
+          "hole": [
+            "Ah",
+            "9s"
+          ],
+          "discard": "2c",
+          "bonus": 0
+        }
+      ],
+      "boards": [
+        [
+          "Qh",
+          "2d",
+          "Th",
+          "Qd",
+          "6d"
+        ],
+        [
+          "6h",
+          "8d",
+          "Tc",
+          "8h",
+          "Kc"
+        ]
+      ],
+      "awards": {
+        "3": 8250,
+        "5": 10750,
+        "7": 2500
+      },
+      "returns": {
+        "5": 26500
+      },
+      "postedPot": 375,
+      "handId": "TM6734981243",
+      "sourceSHA256": "22ca5046fcd06f7f3ba3bcfc29e7790018c4d53294e8ef8600af16e64fce0e58",
+      "level": 1
+    },
+    {
+      "button": 4,
+      "players": [
+        {
+          "id": 3,
+          "hole": [
+            "Qd",
+            "5d"
+          ],
+          "discard": "2c",
+          "bonus": 0
+        },
+        {
+          "id": 5,
+          "hole": [
+            "Kh",
+            "8c"
+          ],
+          "discard": "6s",
+          "bonus": 0
+        },
+        {
+          "id": 7,
+          "hole": [
+            "Jc",
+            "5c"
+          ],
+          "discard": "2d",
+          "bonus": 0
+        }
+      ],
+      "boards": [
+        [
+          "Jh",
+          "Kc",
+          "Js",
+          "Ac",
+          "7s"
+        ],
+        [
+          "3h",
+          "8h",
+          "6h",
+          "3d",
+          "Kd"
+        ]
+      ],
+      "awards": {
+        "5": 15250,
+        "7": 3750
+      },
+      "returns": {
+        "5": 29000
+      },
+      "postedPot": 375,
+      "handId": "TM6734981246",
+      "sourceSHA256": "e7888ccb655cbd7091d850a0080e9b8947e638e775531c05e82273436a4a5063",
+      "level": 1
+    },
+    {
+      "button": 6,
+      "players": [
+        {
+          "id": 5,
+          "hole": [
+            "Th",
+            "8s"
+          ],
+          "discard": "5s",
+          "bonus": 0
+        },
+        {
+          "id": 7,
+          "hole": [
+            "Qh",
+            "9s"
+          ],
+          "discard": "4c",
+          "bonus": 0
+        }
+      ],
+      "boards": [
+        [
+          "5d",
+          "Js",
+          "2d",
+          "2s",
+          "Jh"
+        ]
+      ],
+      "awards": {
+        "7": 7500
+      },
+      "returns": {
+        "5": 40500
+      },
+      "postedPot": 350,
+      "handId": "TM6734981250",
+      "sourceSHA256": "d03d40c5c62c5d7657df24a3e1cf977854c84c0a606c9c0da989aeb35bf55ba6",
+      "level": 1
+    },
+    {
+      "button": 4,
+      "players": [
+        {
+          "id": 5,
+          "hole": [
+            "Jc",
+            "9s"
+          ],
+          "discard": "3c",
+          "bonus": 0
+        },
+        {
+          "id": 7,
+          "hole": [
+            "Ts",
+            "5s"
+          ],
+          "discard": "8d",
+          "bonus": 0
+        }
+      ],
+      "boards": [
+        [
+          "Td",
+          "Jh",
+          "7h",
+          "Qh",
+          "6c"
+        ]
+      ],
+      "awards": {
+        "5": 15000
+      },
+      "returns": {
+        "5": 33000
+      },
+      "postedPot": 350,
+      "handId": "TM6734981253",
+      "sourceSHA256": "f70201d2407bbe20ba5f917135b40e9cf8fdb2d1cdbd20254c6a10ea05393e3f",
+      "level": 1
+    }
+  ],
+  "limits": [
+    "Source paid wallet receipts are unavailable; initial tournament stacks are observed and reconciled with displayed all-in commitments.",
+    "Initial dealer-selection algorithm and exact client animation timing remain unverified.",
+    "This is one complete Flip table, not all flights or the subsequent Go payout template."
+  ]
+}

@@ -30,6 +30,7 @@ async function register(login, nick) {
 // Rows written straight into the server's database so every filter has a known answer.
 function seedTransactions(dataDir) {
   const db = new DatabaseSync(path.join(dataDir, 'ggpoker.db'));
+  db.exec('PRAGMA busy_timeout = 5000');
   try {
     db.exec('PRAGMA busy_timeout = 5000');
     const insert = db.prepare('INSERT INTO transactions (user_id,kind,currency,amount,balance_after,memo) VALUES (?,?,?,?,?,?)');
@@ -180,4 +181,14 @@ test('client transactionsQuery drops blank filters and adds format=csv', () => {
   assert.equal(transactionsQuery({}), '');
   assert.equal(transactionsQuery({ q: ' bob ', kind: '', limit: 500 }), 'q=bob&limit=500');
   assert.equal(transactionsQuery({ q: 'a&b', kind: 'deposit', limit: 300 }, 'csv'), 'q=a%26b&kind=deposit&limit=300&format=csv');
+});
+
+test('legacy admin export uses spreadsheet-safe text and keeps ledger numbers numeric', async () => {
+  const route = '/api/admin/export/transactions';
+  const denied = await srv.get(route,{token:playerToken});
+  assert.equal(denied.status,403);
+  const res = await srv.get(route,{token:adminToken});
+  assert.equal(res.status,200);
+  assert.ok(res.data.includes(',"\'=HYPERLINK(""http://x"")",'));
+  assert.ok(!res.data.includes(",'-"), 'negative ledger amounts stay numeric');
 });

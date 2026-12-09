@@ -10,6 +10,7 @@ import { startServer } from './test-helpers.js';
 const register = async (srv, login, nick = login) => (await srv.post('/api/auth/register', { body: { login, nick, password: 'secret12' } })).data.token;
 const withDb = (srv, fn) => {
   const db = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'));
+  db.exec('PRAGMA busy_timeout = 5000');
   try { return fn(db); } finally { db.close(); }
 };
 const userId = async (srv, token) => (await srv.get('/api/me', { token })).data.user.id;
@@ -35,20 +36,36 @@ test('deposits are capped per request and per UTC day, keeping idempotent replay
   const srv = await startServer({ env: {} });
   try {
     const token = await register(srv, 'capped_depositor');
-    const tooBig = await srv.post('/api/cashier/deposit', { token, body: { amount: 100001 } });
+    const tooBig = await srv.post('/api/cashier/deposit', { token, body: { amount: 1000001 } });
     assert.equal(tooBig.status, 400);
-    for (let i = 0; i < 5; i++) {
-      const ok = await srv.post('/api/cashier/deposit', { token, body: { amount: 100000 }, headers: { 'idempotency-key': `dep-${i}` } });
-      assert.equal(ok.status, 200, `deposit ${i}`);
-    }
-    const replay = await srv.post('/api/cashier/deposit', { token, body: { amount: 100000 }, headers: { 'idempotency-key': 'dep-4' } });
+    // A new player starts with 6,000 Play Money, so 4,000 is left to reload up to 10,000.
+    const ok = await srv.post('/api/cashier/deposit', { token, body: { amount: 400000 }, headers: { 'idempotency-key': 'dep-1' } });
+    assert.equal(ok.status, 200);
+    const replay = await srv.post('/api/cashier/deposit', { token, body: { amount: 400000 }, headers: { 'idempotency-key': 'dep-1' } });
     assert.equal(replay.status, 200, 'a replay of an applied deposit is not a new deposit');
     assert.equal(replay.data.replayed, true);
-    const over = await srv.post('/api/cashier/deposit', { token, body: { amount: 1 }, headers: { 'idempotency-key': 'dep-5' } });
-    assert.equal(over.status, 429);
-    assert.match(over.data.error, /Daily play-money deposit limit/);
+    const over = await srv.post('/api/cashier/deposit', { token, body: { amount: 1 }, headers: { 'idempotency-key': 'dep-2' } });
+    assert.equal(over.status, 409);
+    assert.match(over.data.error, /up to 10,000 Play Money/);
     const cashier = await srv.get('/api/cashier', { token });
-    assert.deepEqual(cashier.data.depositLimits, { max: 100000, dailyMax: 500000, today: 500000 });
+    assert.deepEqual(cashier.data.depositLimits, { max: 1000000, dailyMax: 1000000, today: 400000 });
+    assert.deepEqual(cashier.data.reload, { ceiling: 1000000, room: 0 });
+  } finally { await srv.stop(); }
+});
+
+test('Play Money cannot be withdrawn and rejected attempts do not touch its ledger', async () => {
+  const srv = await startServer();
+  try {
+    const token = await register(srv, 'no_fake_withdraw');
+    const deposit = await srv.post('/api/cashier/deposit', { token, body: { amount: 5000, method: 'fake bank label' }, headers: { 'idempotency-key': 'free-play-topup' } });
+    assert.equal(deposit.status, 200);
+    const before = await srv.get('/api/cashier', { token });
+    assert.ok(before.data.transactions.some((row) => row.kind === 'deposit' && row.memo === 'Free Play Money top-up' && row.currency === 'USD'));
+    const rejected = await srv.post('/api/cashier/withdraw', { token, body: { amount: 100, method: 'bank' }, headers: { 'idempotency-key': 'withdraw-disabled' } });
+    assert.equal(rejected.status, 409); assert.match(rejected.data.error, /no cash value.*cannot be withdrawn/i);
+    const after = await srv.get('/api/cashier', { token });
+    assert.equal(after.data.user.balance, before.data.user.balance);
+    assert.deepEqual(after.data.transactions, before.data.transactions);
   } finally { await srv.stop(); }
 });
 

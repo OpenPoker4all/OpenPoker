@@ -3,10 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { activeNavKey, landingRoute, PHONE_NAV } from '../src/lib/phoneNav.ts';
 
-test('the tab bar has five items with the Home brand button in the centre', () => {
-  assert.deepEqual(PHONE_NAV.map((i) => i.key), ['poker', 'events', 'home', 'casino', 'me']);
+test('the tab bar has five items: organizers stay, the profile moved to the top-right avatar', () => {
+  assert.deepEqual(PHONE_NAV.map((i) => i.key), ['poker', 'events', 'home', 'casino', 'organizers']);
   assert.equal(PHONE_NAV[2].kind, 'brand');
-  assert.equal(PHONE_NAV[4].kind, 'avatar');
+  assert.equal(PHONE_NAV.length, 5, 'the profile is reached from the top-right avatar, not the tab bar');
 });
 
 test('the Poker tab owns every play route, whatever the game', () => {
@@ -19,6 +19,7 @@ test('tournaments, casino and account pages light their own tab', () => {
   assert.equal(activeNavKey('/tournaments'), 'events');
   assert.equal(activeNavKey('/propbet?create=last_longer'), 'events');
   assert.equal(activeNavKey('/slots/wild-jungle'), 'casino');
+  assert.equal(activeNavKey('/organizers'), 'organizers');
   assert.equal(activeNavKey('/my-page?tab=wallet'), 'me');
   assert.equal(activeNavKey('/cashier'), 'me');
 });
@@ -34,4 +35,13 @@ test('after login a phone lands on the Poker game menu and a desktop on Home', (
   assert.equal(landingRoute(true), '/?play=1');
   assert.equal(activeNavKey(landingRoute(true)), 'poker');
   assert.equal(landingRoute(false), '/');
+});
+
+test('guest entry preserves a tournament deep link on phone and desktop', () => {
+  const route='/tournaments?id=scheduled-flip&tab=players';
+  assert.equal(landingRoute(true,route),route);
+  assert.equal(landingRoute(false,route),route);
+  assert.equal(landingRoute(true,'/tournaments'),'/tournaments');
+  assert.equal(landingRoute(true,'/tournaments-other'), '/?play=1');
+  assert.equal(landingRoute(false,'https://example.com/tournaments'), '/');
 });

@@ -1,4 +1,4 @@
-// Generates the original DanGG sound set into app/public/assets/sounds/.
+// Generates the original OpenPlayers sound set into app/public/assets/sounds/.
 // Run from the repo root: node tools/original-assets/sounds.mjs
 // Synthesis: deterministic JS DSP (sound-dsp.mjs) + ffmpeg filters/encoding. Voice lines are
 // recorded takes in voice/ (Dan's cloned voice from VoiceStudio; see voice/README.md). Never use a

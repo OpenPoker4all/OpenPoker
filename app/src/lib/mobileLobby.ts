@@ -55,7 +55,44 @@ export function eventClock(t: TournamentLike, nowMs: number): EventClock {
   if (t.status === 'registering') return { tone: 'reg', label: 'Registering', caption: 'Starts in', value: countdown(start - nowMs) };
   if (t.status !== 'running') return { tone: 'done', label: 'Finished', caption: '', value: '' };
   // Same late-reg rule as phaseOf in tournamentFilters.ts.
-  const lateEnd = start + (Number(t.late_reg) || 0) * MINUTE_MS;
+  const lateEnd = t.entry_closes_at || t.registration_closed_at || (start + (Number(t.late_reg) || 0) * MINUTE_MS);
   if (Number.isFinite(start) && nowMs < lateEnd) return { tone: 'late', label: 'Late reg', caption: 'Ends in', value: countdown(lateEnd - nowMs) };
   return { tone: 'run', label: 'Running', caption: '', value: '' };
+}
+
+type PrizeSource = {
+  readonly mode?: string | null;
+  readonly gtd?: number | null;
+  readonly entrants?: number | null;
+  readonly buyin?: number | null;
+  readonly fee?: number | null;
+  readonly chip_economy?: number | boolean | null;
+  readonly prizePool?: number | null;
+  readonly ruleset?: string | null;
+};
+
+/**
+ * What a phone tournament row's prize box shows. Satellites pay seats; Cash Chip events
+ * pay their chip pool; everything else pays its pool, the guarantee or the collected
+ * entries (the server's prizePoolOf). An event with no prize money says so instead of
+ * claiming a ticket.
+ */
+export type PrizeShown =
+  | { readonly kind: 'ticket' }
+  | { readonly kind: 'chips'; readonly amount: number }
+  | { readonly kind: 'money'; readonly amount: number }
+  | { readonly kind: 'none' };
+
+export function prizeShown(t: PrizeSource): PrizeShown {
+  const entrants = Number(t.entrants) || 0;
+  if (t.chip_economy) return { kind: 'chips', amount: Number(t.prizePool ?? entrants * (Number(t.buyin) || 0)) || 0 };
+  if (String(t.mode || '').toUpperCase() === 'SATELLITE') return { kind: 'ticket' };
+  const pool = t.prizePool != null ? Number(t.prizePool) : Math.max(Number(t.gtd) || 0, entrants * ((Number(t.buyin) || 0) + (Number(t.fee) || 0)));
+  return pool > 0 ? { kind: 'money', amount: pool } : { kind: 'none' };
+}
+
+/** Preserve the schedule order within each section of the phone lobby. */
+export function mobileEventOrder<T extends {status: string}>(rows: readonly T[]): T[] {
+  return [...rows.filter(t => t.status === 'running'), ...rows.filter(t => t.status === 'registering'),
+    ...rows.filter(t => t.status !== 'running' && t.status !== 'registering')];
 }

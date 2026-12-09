@@ -29,3 +29,8 @@ export function buyInError(amount: number, limits: BuyInLimits, format: (v: numb
   if (amount > limits.max) return `The maximum you can buy in is ${format(limits.max)}.`;
   return null;
 }
+
+/** Use the wallet belonging to the selected table, including separate organizer balances. */
+export function buyInBalance(table: {chip_economy?: boolean | number; organizer_balance?: number}, playBalance: number): number {
+  return table.chip_economy ? Number(table.organizer_balance ?? 0) : playBalance;
+}

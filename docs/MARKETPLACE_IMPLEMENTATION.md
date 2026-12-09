@@ -4,9 +4,11 @@
 **Prepared for Dan Semenescu and OpenPoker contributors**  
 **16 November 2026**
 
+**Contributor workflow clarification (16 November):** local browser/server development and Play Money testing are free. Registered users have Contributor, Organiser and Marketplace workspaces. The $9 Contributor membership applies to official marketplace submission, not local development. Plugins are submitted as upstream source PRs with passing CI, reviewed and merged by OpenPoker, then separately activated for the contributor after the reviewed registration ships. See [Contributor sandbox and release workflow](CONTRIBUTOR_SANDBOX.md); this supersedes the future uploaded-artifact execution approach below. Production rollout remains a separate approval.
+
 ## 1 Purpose and outcome
 
-OpenPoker will provide an open-source poker foundation and a marketplace through which organizers obtain paid management capabilities, integrations and services. DanGG.live is the first operated service using that foundation. The first commercial products will package the capabilities already present in the application: cash-table management, tournament management and the supported variants around them. Jackpot Sit & Go, ordinary Sit & Go, fast-fold poker, engagement tools and other products must be listed according to their actual readiness.
+OpenPoker will provide an open-source poker foundation and a marketplace through which organizers obtain paid management capabilities, integrations and services. OpenPlayers.live is the first operated service using that foundation. The first commercial products will package the capabilities already present in the application: cash-table management, tournament management and the supported variants around them. Jackpot Sit & Go, ordinary Sit & Go, fast-fold poker, engagement tools and other products must be listed according to their actual readiness.
 
 The commercial customer is the organizer who wants to create, configure and operate an experience. Players do not need to buy an organizer plugin merely to participate in a game that an authorized organizer provides. Marketplace payments buy software services or management access. They do not buy the application's play chips, tickets or gems, and they do not turn the existing application into a real-money gambling service.
 
@@ -25,7 +27,7 @@ An organizer without the required active entitlement should receive a clear expl
 | Term | Meaning in this specification |
 | --- | --- |
 | Core | The open-source OpenPoker code and its documented public contracts |
-| Service | An operated deployment, initially DanGG.live |
+| Service | An operated deployment, initially OpenPlayers.live |
 | Marketplace | Catalog, publication review, commercial ordering, commission accounting and access management |
 | Plugin | A product exposing a defined capability; initially this can be a built-in capability adapter rather than downloaded third-party code |
 | Publisher | The individual or organization commercially responsible for a listed product |
@@ -75,12 +77,12 @@ The implementation appendix at the end of this document is the release-specific 
 
 ## 3 The ecosystem and ownership
 
-OpenPoker's value grows when contributors improve a common foundation and publishers can build sustainable businesses around it. DanGG's marketplace earns its position by making discovery, integration, billing, support and updates dependable. It should not rely on confusing users about their rights to the open-source code.
+OpenPoker's value grows when contributors improve a common foundation and publishers can build sustainable businesses around it. OpenPlayers's marketplace earns its position by making discovery, integration, billing, support and updates dependable. It should not rely on confusing users about their rights to the open-source code.
 
 ```mermaid
 flowchart TD
   C["Contributors and maintainers"] -->|"reviewed improvements"| O["OpenPoker core"]
-  O --> D["DanGG operated service"]
+  O --> D["OpenPlayers operated service"]
   O --> I["Independent installations"]
   P["Publishers and companies"] -->|"submit products"| R["Marketplace review"]
   R --> M["Approved marketplace catalog"]
@@ -694,7 +696,7 @@ Exercise a $100 sale against exactly $20 of credits, then confirm that the buyer
 
 ## 26 Deployment and activation
 
-Development belongs in a feature branch based on a verified current main commit. Review should include code, tests, migration behavior and the source-offer implications of the deployed version. The existing deployment script expects a committed, CI-green main revision; a new feature branch is not automatically deployed to DanGG.live. [12]
+Development belongs in a feature branch based on a verified current main commit. Review should include code, tests, migration behavior and the source-offer implications of the deployed version. The existing deployment script expects a committed, CI-green main revision; a new feature branch is not automatically deployed to OpenPlayers.live. [12]
 
 The proposed product workflow is to develop and verify service improvements, then contribute appropriate general improvements to OpenPoker through review. A separate product branch and staging deployment are architectural options, not existing capabilities merely because they were discussed. The actual deployment configuration should remain the authority.
 

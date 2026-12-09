@@ -1,5 +1,6 @@
-import { money, type PropBet } from '../../lib/api';
+import { type PropBet } from '../../lib/api';
 import { PropBetBadge, propLabel } from './PropBetBadge';
+import { playMoney } from '../../lib/tournamentMoney';
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -20,15 +21,15 @@ export const durationLabel = (bet: PropBet) => {
 
 function headline(bet: PropBet) {
   if (bet.type === 'elo') return <><b>+{bet.goal}</b><small> ELO</small></>;
-  if (bet.type === 'bankroll') return <><b>+{money(bet.goal ?? 0, true)}</b></>;
-  return <><span className="pb-cup" aria-hidden="true">🏆</span><b>{money(bet.pot, true)}</b></>;
+  if (bet.type === 'bankroll') return <><b>+{playMoney(bet.goal ?? 0, true)}</b></>;
+  return <><span className="pb-cup" aria-hidden="true">🏆</span><b>{playMoney(bet.pot, true)}</b></>;
 }
 
 function statusLine(bet: PropBet) {
   if (bet.status === 'settled') return bet.winnerNick ? `Won by ${bet.winnerNick}` : 'Settled';
   if (bet.status === 'refunded') return 'Refunded';
   if (bet.status === 'running' && bet.type !== 'last_longer' && bet.target != null) {
-    return `Progress ${bet.type === 'bankroll' ? money(bet.progress ?? 0, true) : bet.progress} / ${bet.type === 'bankroll' ? money(bet.target, true) : bet.target}`;
+    return `Progress ${bet.type === 'bankroll' ? playMoney(bet.progress ?? 0, true) : bet.progress} / ${bet.type === 'bankroll' ? playMoney(bet.target, true) : bet.target}`;
   }
   return startsIn(bet.startAt);
 }
@@ -38,7 +39,7 @@ export function PropBetCard({ bet, mine, onJoin, onOpen, busy }: {
 }) {
   const full = bet.bettors >= bet.maxBettors;
   const joinable = bet.status === 'open' && !mine && !full && bet.startAt > Date.now();
-  const action = bet.type === 'last_longer' ? 'Join' : `Bet ${money(bet.amount, true)}`;
+  const action = bet.type === 'last_longer' ? 'Join' : `Bet ${playMoney(bet.amount, true)}`;
   return (
     <article className={`pb-card t-${bet.type}`}>
       <button type="button" className="pb-card-open" onClick={onOpen} aria-label={`Details: ${propLabel(bet.type)} by ${bet.creatorNick}`}>
@@ -49,7 +50,7 @@ export function PropBetCard({ bet, mine, onJoin, onOpen, busy }: {
         <span className="pb-who">{bet.creatorNick}</span>
       </button>
       <dl className="pb-stats">
-        <div><dt>{bet.type === 'last_longer' ? 'Buy-in' : 'Prize'}</dt><dd>{money(bet.amount, true)}</dd></div>
+        <div><dt>{bet.type === 'last_longer' ? 'Buy-in' : 'Prize'}</dt><dd>{playMoney(bet.amount, true)}</dd></div>
         <div><dt>{bet.type === 'last_longer' ? 'Players' : 'Bettors'}</dt><dd>{bet.type === 'last_longer' ? bet.players : `${bet.bettors}/${bet.maxBettors}`}</dd></div>
       </dl>
       <p className={'pb-when' + (bet.status === 'open' ? '' : ' done')}>{statusLine(bet)}</p>

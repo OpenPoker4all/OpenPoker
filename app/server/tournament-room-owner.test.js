@@ -99,3 +99,29 @@ test('disposing a settled room cancels pending snapshot writes', async () => {
   assert.equal(owner.get('retired'), null);
   assert.deepEqual(saved, []);
 });
+
+test('first restored deal can find its room and enforce an active Go break',()=>{
+  const snapshot={until:Date.now()+60000};
+  let resumed=false;
+  const owner=new TournamentRoomOwner({
+    makeRoom:()=>({restore(s){this.until=s.until;resumed=owner.get('go')?.until===s.until;return true;}}),
+    loadSnapshot:()=>snapshot,saveSnapshot:()=>({})
+  });
+  owner.ensure({id:'go',status:'running'});
+  assert.equal(resumed,true);
+});
+
+test('a save refused because a flight is in a hand is retried in the shutdown form', async () => {
+  const calls = [];
+  const owner = new TournamentRoomOwner({
+    makeRoom: (t) => room(t.id),
+    loadSnapshot: () => null,
+    saveSnapshot: (r, opts = {}) => { calls.push(!!opts.voidLiveHands); return opts.voidLiveHands ? { ok: true } : { ok: false, reason: 'hand in progress' }; },
+    deleteSnapshot: () => {},
+    scheduleMs: 5,
+  });
+  const r = owner.ensure({ id: 'busy', status: 'registering' });
+  owner.schedule(r);
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.deepEqual(calls, [false, true], 'the plain save was refused, the voiding save followed');
+});

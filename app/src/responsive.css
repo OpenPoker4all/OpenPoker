@@ -370,15 +370,26 @@ body.electron .app-window::before { display: none; }
 .quick-profile { display: flex; align-items: center; gap: 12px; padding: 8px 0 16px; border-bottom: 1px solid rgba(216,177,95,.14); }
 .quick-profile b { display: block; color: #f4efe2; font-size: 16px; }
 .quick-profile span { display: block; color: #8f9a92; font-size: 11px; margin-top: 3px; }
-.quick-balances { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin: 14px 0; }
+.quick-balances { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin: 14px 0; }
+.quick-balances span { display: block; margin-top: 3px; color: #829087; font-size: 9.5px; line-height: 1.25; }
+.quick-balances .qb-chips b { color: #f2c45c; }
+.quick-balances .qb-diamonds b { color: #9fdcff; }
 .quick-balances > div { padding: 8px 10px; border: 1px solid rgba(216,177,95,.14); border-radius: 8px; background: rgba(255,255,255,.03); }
-.quick-balances small { display: block; color: #829087; font-size: 9px; letter-spacing: 1.2px; }
+.quick-balances small { display: block; color: #829087; font-size: 9px; letter-spacing: .6px; text-transform: uppercase; white-space: nowrap; }
 .quick-balances b { display: block; color: #f1dcae; font-size: 14px; margin-top: 3px; font-variant-numeric: tabular-nums; }
 .quick-cashier { width: 100%; height: 42px; border-radius: 8px; background: linear-gradient(180deg, #d8b15f, #9c7422); color: #1a1204; font-weight: 800; letter-spacing: .5px; }
 .quick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin: 12px 0; }
 .quick-grid button { min-height: 54px; border-radius: 8px; border: 1px solid rgba(216,177,95,.13); background: rgba(255,255,255,.035); color: #d9ded9; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; }
 .quick-grid button span { font-size: 18px; }
 .quick-grid button:hover { background: rgba(216,177,95,.1); border-color: rgba(216,177,95,.3); }
+.quick-workspaces { display: grid; gap: 6px; margin: 12px 0 10px; }
+.quick-workspaces-title { padding: 0 2px 2px; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: #8b9099; }
+.quick-workspace { display: flex; align-items: center; gap: 9px; min-height: 40px; padding: 0 10px; border-radius: 8px; border: 1px solid rgba(216,177,95,.16); background: rgba(255,255,255,.035); color: #e6e9e3; font-size: 12px; text-align: left; }
+.quick-workspace:hover { background: rgba(216,177,95,.1); border-color: rgba(216,177,95,.32); }
+.quick-workspace span { font-size: 15px; }
+.quick-workspace b { flex: 1; font-weight: 600; }
+.quick-workspace i { font-style: normal; color: #9aa0a8; }
+.quick-workspace[aria-current=page] { border-color: rgba(216,177,95,.55); background: rgba(216,177,95,.14); }
 .quick-ggpass { width: 100%; height: 38px; border-radius: 8px; border: 1px solid rgba(216,177,95,.28); color: #f1d99f; background: rgba(216,177,95,.08); font-weight: 700; font-size: 12px; }
 @media (max-width: 1120px) { .lobby-rail { display: none; } }
 @media (max-width: 760px) {

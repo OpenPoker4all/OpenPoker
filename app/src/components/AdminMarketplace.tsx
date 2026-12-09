@@ -8,6 +8,7 @@ import {
 import '../admin-marketplace.css';
 import { ManagementPlugins } from './ManagementPlugins';
 import { AdminMarketplaceFinance } from './AdminMarketplaceFinance';
+import { ContributorWorkspace } from './ContributorWorkspace';
 
 type Tab = 'catalog' | 'requests' | 'access' | 'content' | 'plugins' | 'finance';
 type UserChoice = { id: number; nick: string; login?: string };
@@ -353,7 +354,7 @@ export function AdminMarketplace({ onDirtyChange }: { onDirtyChange?: (dirty: bo
 
   return <div className="market-admin">
     <header className="ma-header"><div><span className="ma-eyebrow">DANGG · CONTROL COMERCIAL</span><h2>Marketplace</h2><p>Organizează ofertele, răspunde comunității și administrează accesul.</p></div><div className="ma-header-actions"><a className="ma-button ma-button-secondary" href="/marketplace" target="_blank" rel="noreferrer">Vezi pagina ↗</a><button type="button" className="ma-button ma-button-secondary" onClick={() => void load()} disabled={loading || dirty} title={dirty ? 'Salvează sau anulează modificările înainte de reîncărcare.' : 'Reîncarcă datele'}>{loading ? 'Se încarcă…' : 'Reîncarcă'}</button></div></header>
-    {error && <div className="ma-notice ma-notice-error" role="alert"><strong>Datele nu au putut fi încărcate sau salvate.</strong><span>{error}</span>{!data && <p>Administrarea necesită un cont de administrator și conexiunea privată configurată pentru DanGG.</p>}<button type="button" className="ma-text-button" disabled={loading || dirty} onClick={() => void load()}>Încearcă din nou</button></div>}
+    {error && <div className="ma-notice ma-notice-error" role="alert"><strong>Datele nu au putut fi încărcate sau salvate.</strong><span>{error}</span>{!data && <p>Administrarea necesită un cont de administrator și conexiunea privată configurată pentru OpenPlayers.</p>}<button type="button" className="ma-text-button" disabled={loading || dirty} onClick={() => void load()}>Încearcă din nou</button></div>}
     {notice && <div className="ma-notice ma-notice-success" role="status">{notice}<button type="button" aria-label="Închide confirmarea" className="ma-icon-button" onClick={() => setNotice('')}>×</button></div>}
     {!data ? !error && <div className="ma-loading" role="status"><span className="ma-spinner" />Se încarcă administrarea marketplace-ului…</div> : <>
       <div className="ma-stats"><div><span>Produse</span><strong>{data.stats.products}</strong><small>în catalogul de administrare</small></div><div><span>Publicate</span><strong>{data.stats.published}</strong><small>vizibile comunității</small></div><div><span>Solicitări în așteptare</span><strong>{data.stats.pending}</strong><small>necesită un răspuns</small></div><div><span>Acces manual activ</span><strong>{data.stats.active_access}</strong><small>Înregistrări manuale neexpirate</small></div></div>
@@ -366,7 +367,7 @@ export function AdminMarketplace({ onDirtyChange }: { onDirtyChange?: (dirty: bo
         {tab === 'requests' && <RequestsPanel requests={data.requests} products={data.products} onRefresh={load} onGrant={prepareGrant} onDirtyChange={setDirty} onNotice={setNotice} />}
         {tab === 'access' && <AccessPanel products={data.products} entitlements={data.entitlements} seed={seed} onRefresh={load} onDirtyChange={setDirty} onNotice={setNotice} />}
         {tab === 'content' && <ContentPanel settings={data.settings} onSaved={(settings) => { setData((current) => current ? { ...current, settings } : current); setNotice('Conținutul public a fost salvat.'); }} onDirtyChange={setDirty} />}
-        {tab === 'plugins' && <ManagementPlugins admin />}
+        {tab === 'plugins' && <><ManagementPlugins admin /><ContributorWorkspace admin /></>}
         {tab === 'finance' && <AdminMarketplaceFinance products={data.products} onDirtyChange={setDirty} initialOrder={seed ? { buyerUserId: seed.user.id, productId: seed.productId } : undefined} />}
       </div>
       <footer className="ma-footer"><span>Modificările sunt păstrate în baza de date și în jurnalul de administrare.</span><span>Plăți online: neactivate</span></footer>

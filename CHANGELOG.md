@@ -1,3 +1,28 @@
+## OpenPlayers rename
+
+The platform and desktop app are now called OpenPlayers (previously DanGG). Existing promo banners and a site name still set to DanGG are renamed on the next start. Both dangg.live and openplayers.live now serve the app directly at their own addresses.
+
+## Gamingo sandbox catalog
+
+## 2026-11-20 — Gamingo organizer integration contract
+
+- Added a coming-soon Gamingo Casino Manager product under the existing organizer
+  marketplace, with separate membership, verified plugin access and publisher
+  commission checks. Players do not purchase a management plugin.
+- Added tenant-scoped readiness endpoints and the adapted supplier integration
+  contract in `docs/GAMINGO.md`. No checkout, live sessions, wallet callbacks or
+  balance conversion are enabled; wallet implementation and certification are pending.
+- Added a signed local Gamingo sandbox client using the documented fun/G mode,
+  operator or aggregator credentials and the supplier's published HMAC test vector.
+  It refuses production keys and never connects a gameplay wallet.
+
+## 2026-11-20 — Saved-password cleanup
+
+- DanGG now remembers only your account ID. Each browser clears the old password
+  DanGG saved in that browser when it next loads the updated app, even if you’re
+  already signed in. Passwords saved by your browser’s password manager are unaffected.
+  See [PR #34](https://github.com/DansiDanutz/DanGG/pull/34).
+
 ## 2026-11-14 — granular settings pages
 
 - Settings menu now lists the twelve reference pages and jumps each to its section with

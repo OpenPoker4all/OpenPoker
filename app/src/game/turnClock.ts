@@ -16,3 +16,19 @@ export const TIME_BANK_SECONDS = 10;
 export function timeBankOffered(t: { myTurn: boolean; secondsLeft: number | null | undefined; used: boolean }): boolean {
   return t.myTurn && !t.used && t.secondsLeft != null && t.secondsLeft <= TIME_BANK_SECONDS;
 }
+
+/**
+ * Featured final table: what is left of a finalist's chess clock right now. While it is
+ * running, the time since it started is already spent. null when the table has no chess clock.
+ */
+export function chessClockLeftMs(t: { clockMs: number | null | undefined; running?: { startedAt: number } | null; now: number }): number | null {
+  if (typeof t.clockMs !== 'number') return null;
+  const used = t.running ? Math.max(0, t.now - t.running.startedAt) : 0;
+  return Math.max(0, t.clockMs - used);
+}
+
+/** Minutes and seconds, rounded up so the display reaches 0:00 only when nothing is left. */
+export function clockLabel(ms: number): string {
+  const seconds = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}

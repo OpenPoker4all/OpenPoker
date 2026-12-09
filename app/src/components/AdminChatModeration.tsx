@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, AdminChatFeed, AdminChatLine } from '../lib/api';
 import { useApp } from '../lib/store';
+import { appLocale } from '../lib/appLocale';
 
 const FEED_LIMIT = 100;
 const TABLE_PREFIX = 'table:';
@@ -8,7 +9,7 @@ const TABLE_PREFIX = 'table:';
 /** SQLite `datetime('now')` is UTC without a zone marker. */
 function formatTime(createdAt: string): string {
   const at = new Date(`${createdAt.replace(' ', 'T')}Z`);
-  return Number.isNaN(at.getTime()) ? createdAt : at.toLocaleString();
+  return Number.isNaN(at.getTime()) ? createdAt : at.toLocaleString(appLocale());
 }
 
 const errorText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);

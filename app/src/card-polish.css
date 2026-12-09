@@ -1,0 +1,89 @@
+/* OpenPlayers card finish. Geometry and skin selection remain owned by the
+   existing table styles; this layer only adds the shared premium material. */
+.pcard {
+  overflow: hidden;
+  border: 1px solid rgba(126, 101, 48, .72);
+  background:
+    radial-gradient(circle at 18% 12%, rgba(255, 255, 255, .9), transparent 34%),
+    linear-gradient(145deg, #fffdf5 0%, #f4eedf 62%, #ded4bf 100%);
+  box-shadow:
+    0 7px 18px rgba(0, 0, 0, .48),
+    0 1px 0 rgba(255, 255, 255, .94) inset,
+    0 0 0 1px rgba(31, 38, 32, .3);
+}
+
+.pcard::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  z-index: 0;
+  pointer-events: none;
+  border: 1px solid rgba(173, 137, 61, .22);
+  border-radius: 4px;
+}
+
+.pcard .rank,
+.pcard .suit,
+.pcard .big-suit {
+  z-index: 1;
+  color: #172019;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, .75);
+}
+
+.pcard.red .rank,
+.pcard.red .suit,
+.pcard.red .big-suit { color: #b32635; }
+
+/* Four-colour mode historically colors diamonds blue and clubs green. The
+   polished face sets explicit ink colors, so preserve those rank colors too. */
+.four-color .pcard.s-d .rank { color: #2f7ad0; }
+.four-color .pcard.s-c .rank { color: #2f9a52; }
+
+/* Sprite fronts remain selectable and readable; only their frame/depth is
+   harmonised with the rest of the app. */
+.pcard.art-face { border-color: rgba(180, 145, 70, .7); }
+.pcard.art-face::before { border-color: rgba(255, 239, 191, .18); }
+.pcard.mini::before { border-radius: 2px; }
+
+/* Keep every selected back skin, adding a restrained OpenPlayers emerald and
+   gold frame rather than replacing user artwork. */
+.pcard.back {
+  isolation: isolate;
+  border: 2px solid #d5b96f;
+  background-color: #11291f;
+  background-image:
+    linear-gradient(135deg, rgba(227, 197, 119, .12) 0 1px, transparent 1px 9px),
+    linear-gradient(45deg, rgba(30, 104, 72, .22) 0 1px, transparent 1px 9px),
+    radial-gradient(circle at 50% 42%, #1c513a, #10271e 64%, #09140f);
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  background-position: center;
+  box-shadow:
+    0 7px 18px rgba(0, 0, 0, .55),
+    0 0 0 1px rgba(4, 12, 8, .88),
+    0 1px 0 rgba(255, 247, 213, .42) inset;
+}
+
+.pcard.back::before {
+  inset: 3px;
+  z-index: 1;
+  border: 1px solid rgba(240, 207, 123, .62);
+  border-radius: 3px;
+  background:
+    linear-gradient(135deg, rgba(5, 28, 19, .22), transparent 44%),
+    radial-gradient(circle at 50% 42%, rgba(45, 122, 85, .2), transparent 58%);
+  box-shadow: inset 0 0 0 1px rgba(7, 24, 16, .6);
+}
+
+.pcard.back::after {
+  inset: 7px;
+  z-index: 2;
+  border: 1px solid rgba(247, 224, 159, .28);
+  border-radius: 2px;
+}
+
+.pcard.dim { filter: brightness(.58) saturate(.72); }
+
+@media (prefers-reduced-motion: reduce) {
+  .pcard { transition: none; }
+}

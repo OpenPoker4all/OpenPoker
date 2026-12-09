@@ -1,0 +1,34 @@
+/* Home hero banner on desktop. It was a fixed 1000px box centred over sections that run wider,
+   so its edges sat 100px inside For You and the rows below. Now:
+   - It spans exactly the sections' width (same side padding as .hf-section), with a set height
+     and the art cropped from the right, so the left side stays dark for the headline.
+   - The month in the headline and the "Ends in" chip come from the date (lib/heroCampaign.ts).
+   - A glossy gold "See tournaments" pill under the tagline says what a click does.
+   The phone hero is unchanged; its pill is hidden. Loaded after home-feed.css and premium.css. */
+.hf-hero-cta { display: none; }
+@media (min-width: 761px) {
+  .home-feed .hf-hero {
+    width: calc(100% - 2 * clamp(16px, 5.4vw, 65px)); height: clamp(250px, 24vw, 330px);
+    margin-top: 14px; border-radius: 14px;
+  }
+  .home-feed .hf-hero img { height: 100%; object-fit: cover; object-position: 100% 50%; }
+  .home-feed .hf-hero-copy { left: clamp(28px, 4%, 56px); }
+  .home-feed .hf-hero-cta {
+    display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; height: 38px; padding: 0 20px;
+    border-radius: 999px; font-size: 14px; font-weight: 800; color: #2a1a03;
+    background: linear-gradient(180deg, #ffe79a, #e0b04a 45%, #a97a18);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 8px 20px -6px rgba(242, 196, 92, .8);
+    transition: filter .18s ease, transform .18s ease;
+  }
+  .home-feed .hf-hero-cta::after { content: '›'; font-size: 18px; line-height: 1; }
+  .home-feed .hf-hero:hover .hf-hero-cta { filter: brightness(1.08); transform: translateX(2px); }
+  .home-feed .hf-hero:focus-visible { outline: 2px solid #f2c45c; outline-offset: 3px; }
+  .home-feed .hf-chip { top: 14px; right: 16px; }
+}
+@media (min-width: 761px) and (max-width: 1100px) {
+  .home-feed .hf-hero-cta { height: 32px; padding: 0 15px; font-size: 12.5px; }
+}
+@media (min-width: 761px) and (prefers-reduced-motion: reduce) {
+  .home-feed .hf-hero-cta { transition: none; }
+  .home-feed .hf-hero:hover .hf-hero-cta { transform: none; }
+}

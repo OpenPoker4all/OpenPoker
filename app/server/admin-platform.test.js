@@ -31,7 +31,7 @@ test('tournament room summary projects the shared blind clock', () => {
   assert.equal(summary.name, 'Sunday Major');
   assert.equal(summary.level, 4);
   assert.deepEqual(summary.blinds, levelBlinds(room.tournament, 4));
-  assert.equal(summary.blinds.bb, Math.round(200 * 1.5 ** 3));
+  assert.equal(summary.blinds.bb, 380);
   assert.equal(summary.tables, 2);
   assert.equal(summary.playersLeft, 4);
   assert.equal(summary.humansLeft, 2);
@@ -136,4 +136,9 @@ test('health summary reports the deployed git commit', () => {
 test('health summary reports a null commit when the build has none or a malformed one', () => {
   assert.equal(buildHealthSummary({ ...EMPTY_SERVER, versionInfo: { version: '1.1.0', build: 'dev' } }).commit, null);
   assert.equal(buildHealthSummary({ ...EMPTY_SERVER, versionInfo: { commit: '<script>' } }).commit, null);
+});
+
+test('a settled champion does not require a recovery snapshot', () => {
+  assert.equal(recoveryHealth({ playersLeft: 1, winner: { id: 7 } }, null, Date.now()).stale, false);
+  assert.equal(recoveryHealth({ playersLeft: 2, winner: null }, null, Date.now()).stale, true);
 });

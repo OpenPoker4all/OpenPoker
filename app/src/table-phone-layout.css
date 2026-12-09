@@ -1,0 +1,646 @@
+/* Phone table laid out for the mobile layout (David's Samsung capture, 15 Nov 2026): the oval fills
+   the screen, the hero sits in the bottom-left corner with the cards over the portrait, one row of
+   dark buttons runs along the bottom and the raise presets stack on the right above Raise. Only the
+   layout follows GG; the art, colours and marks stay OpenPlayers's own. Loaded last, so it wins over the
+   older phone rules (table-phone.css, table-phone-look.css and the short-phone variants). */
+/* The seat smiley is the phone's emote button; wider screens keep the one in the chat dock. */
+.table-screen .hero-emote { display: none; }
+/* Outside phones the preset chips keep showing only their size. */
+.table-screen .action-bar .quick-bets .qb-amt { display: none; }
+
+@media (max-width: 760px) and (orientation: portrait) {
+  .table-screen { background: radial-gradient(ellipse at 50% 45%, #30302e, #171717 70%, #030303); }
+  .table-screen .table-topbar { background: linear-gradient(#050505, transparent); }
+  .table-screen .table-topbar :is(.table-menu-btn, .table-gear, .table-history-btn, .table-sound-btn) {
+    border: 1px solid #4a4a4a; color: #bfbfbf; background: #202020; box-shadow: none;
+  }
+  .table-screen .table-topbar .table-gear { font-size: 20px; }
+  /* ---- Table: drawn in 3D perspective like GG mobile (narrow far end, wide rounded near end, thick
+     dark rail whose side shows at the bottom), stretched to the stage TablePage sizes
+     (tableStage.ts portraitBox) on every room. Original OpenPlayers drawing. ---- */
+  .table-screen[class] .table-stage.stage-portrait::before {
+    left: 0; top: 0; width: 100%; height: 100%; aspect-ratio: auto; transform: none;
+    background: url('/assets/tables/skins/portrait/phone-table-3d.svg') center / 100% 100% no-repeat;
+    -webkit-mask-image: none; mask-image: none;
+  }
+  /* The theme tint is cut to the drawing's felt. */
+  .table-screen .table-stage.stage-portrait .felt {
+    width: 100%; height: 100%; transform: translate(-50%, -50%); border-radius: 0;
+    -webkit-mask: url('/assets/tables/skins/portrait/phone-table-3d-felt.svg') center / 100% 100% no-repeat;
+    mask-image: url('/assets/tables/skins/portrait/phone-table-3d-felt.svg'); mask-size: 100% 100%; mask-repeat: no-repeat;
+  }
+
+  /* Large corner indices and a single suit remain legible at phone scale. Other selected decks keep their art. */
+  .table-screen .stage-portrait .pcard.art-official { background: linear-gradient(#fff, #e8e8e8); }
+  .table-screen .stage-portrait .pcard.art-official .rank { display: block; top: 3px; left: 4px; font: 800 24px/1 Arial, sans-serif; }
+  .table-screen .stage-portrait .pcard.art-official .suit { display: block; top: 27px; left: 4px; font-size: 17px; }
+  .table-screen .stage-portrait .pcard.art-official .big-suit { display: block; right: 4px; bottom: 3px; font-size: 32px; }
+  .table-screen .stage-portrait .seat.me .pcard.art-official .big-suit { font-size: 40px; }
+
+  /* ---- Board and pot in the middle of the oval, the pot pill right above the cards ---- */
+  .table-screen .table-stage.stage-portrait .table-center { top: 45%; width: 94%; gap: 6px; }
+  .table-screen .table-stage.stage-portrait .board > .pcard { width: clamp(40px, 12.4vw, 54px); height: clamp(56px, 17.4vw, 76px); }
+  .table-screen .table-stage.stage-portrait .hand-strength {
+    padding: 3px 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    background: rgba(8, 8, 7, .78); border: 1px solid rgba(214, 170, 82, .55);
+  }
+  .table-stage.stage-portrait .stage-mark { top: 47%; }
+
+  /* ---- Hero in the bottom-left corner: cards over the portrait (66x92, up 13% from
+     58x81 at David's ask), the plate right under it ---- */
+  .table-screen .table-stage.stage-portrait .seat.me { width: 124px; margin-top: 0; }
+  .table-screen .table-stage.stage-portrait .seat.me .cards { margin-bottom: -34px; }
+  .table-screen .table-stage.stage-portrait .seat.me .cards .pcard.mini { width: 66px; height: 92px; }
+  .table-screen .table-stage.stage-portrait .seat.me .cards .card-slot:first-child { transform: rotate(-6deg); }
+  .table-screen .table-stage.stage-portrait .seat.me .cards .card-slot:last-child { margin-left: -30px; transform: rotate(6deg); }
+  .table-screen .table-stage.stage-portrait .seat.me .cards .card-slot:first-child:last-child { margin-left: 0; transform: none; }
+  .table-screen .table-stage.stage-portrait .seat.me .avatar-wrap { width: 58px; height: 58px; }
+  .table-screen .table-stage.stage-portrait .seat.me .plate {
+    position: relative; left: auto; bottom: auto; margin-top: -6px; padding: 3px 10px 4px;
+    border-radius: 3px; text-align: center;
+  }
+  .table-screen .table-stage.stage-portrait .seat.me .plate .nm { justify-content: safe center; color: #f0c35a; }
+  .table-screen .table-stage.stage-portrait .seat.me .plate .st { text-align: center; font-size: 13px; }
+  /* Your countdown badge moves to the right of your portrait; the screen edge is on its left now. */
+  .table-screen .table-stage.stage-portrait .seat.me .turn-badge { right: auto; left: calc(50% + 60px); bottom: 44px; width: 44px; height: 44px; }
+  .table-screen .table-stage.stage-portrait .seat.me .turn-badge span { font-size: 18px; }
+  /* GG hero: live hole cards cover the portrait completely and rest on the plate, which stays in
+     front with its flag on the corner. Folded, squeezed or no cards: the portrait shows again. */
+  .table-screen .table-stage.stage-portrait .seat.me:not(.folded):has(.cards:not(.squeeze-target-hidden) .card-slot) .cards { margin-bottom: -56px; translate: 5px 0; }
+  .table-screen .table-stage.stage-portrait .seat.me:not(.folded):has(.cards:not(.squeeze-target-hidden) .card-slot) .avatar-wrap :is(.seat-ring, .face) { opacity: 0; }
+  /* Folded cards hide, unless you are choosing to show them or have shown them to the table. */
+  .table-screen .table-stage.stage-portrait .seat.me.folded .cards:not(:has(.card-slot:is(.shown, .will-show, .pickable))) { display: none; }
+  .table-screen[class] .table-stage.stage-portrait[class] .seat.me[class] > .plate { z-index: 7; }
+  .table-screen[class] .table-stage.stage-portrait .seat.me .plate .seat-flag { top: -10px; right: -6px; }
+  /* Omaha hands (4-6 cards) fan flat over the portrait the same way, every rank and suit readable. */
+  .table-screen[class] .table-stage.stage-portrait[class] .seat.me[class]:not(.folded) > .cards:is([data-count="4"], [data-count="5"], [data-count="6"]):not(.squeeze-target-hidden) {
+    --hole-width: 50px; left: auto; margin-bottom: -56px; translate: 0 0;
+  }
+  .table-screen[class] .table-stage.stage-portrait[class] .seat.me[class] > .cards:is([data-count="4"], [data-count="5"], [data-count="6"]) .pcard.mini { height: 72px; }
+  .table-screen[class] .table-stage.stage-portrait[class] .seat.me[class] > .cards:is([data-count="4"], [data-count="5"], [data-count="6"]) > .card-slot + .card-slot { margin-left: -26px; }
+  .table-screen[class] .table-stage.stage-portrait[class] .seat.me[class] > .cards:is([data-count="4"], [data-count="5"], [data-count="6"]) :is(.rank, .suit) { left: 3px; font-size: 16px; }
+  .table-screen[class] .table-stage.stage-portrait[class] .seat.me[class]:has(> .cards[data-count="4"]) .turn-badge[class] { left: calc(50% + 66px); }
+  .table-screen[class] .table-stage.stage-portrait[class] .seat.me[class]:has(> .cards[data-count="5"]) .turn-badge[class] { left: calc(50% + 78px); }
+  .table-screen[class] .table-stage.stage-portrait[class] .seat.me[class]:has(> .cards[data-count="6"]) .turn-badge[class] { left: calc(50% + 90px); }
+  /* Keep the six-card fan and its timer clear of the left edge on narrow phones. */
+  @media (max-width: 360px) {
+    .table-screen[class] .table-stage.stage-portrait[class] .seat.me[class]:not(.folded) > .cards[data-count="6"]:not(.squeeze-target-hidden) { translate: 12px 0; }
+    .table-screen[class] .table-stage.stage-portrait[class] .seat.me[class]:has(> .cards[data-count="6"]) .turn-badge[class] { left: calc(50% + 102px); }
+  }
+  /* A reaction or chat bubble on your seat shows over your cards. */
+  .table-screen[class] .table-stage.stage-portrait .seat.me .avatar-wrap:has(.seat-reaction, .chat-bubble) { z-index: 8; }
+  .table-screen[class] .table-stage.stage-portrait .seat.me .avatar-wrap:has(.seat-reaction) .seat-ring { opacity: 0; }
+  /* Emote smiley under your plate; the reactions open right above your seat. */
+  .table-screen .table-stage.stage-portrait .seat.me .hero-emote { display: block; position: absolute; left: 50%; top: 100%; z-index: 9; translate: -50% 4px; }
+  .table-screen .hero-emote-btn {
+    display: grid; place-items: center; width: 30px; height: 30px; padding: 0;
+    border: 1px solid rgba(232, 203, 129, .55); border-radius: 50%;
+    background: rgba(10, 12, 10, .78); color: #f0c35a; box-shadow: 0 2px 6px rgba(0, 0, 0, .5);
+  }
+  .table-screen .hero-emote-btn svg { width: 20px; height: 20px; }
+  .table-screen .hero-emote-btn[aria-expanded="true"] { border-color: #ffe09a; background: #2a2416; }
+  /* Open picker: your seat rises over the neighbouring seats so no plate covers the reactions. */
+  .table-screen[class] .table-stage[class] .seat.me[class]:has(.hero-emote .reaction-picker) { z-index: 60; }
+  .table-screen .table-stage .seat.me .hero-emote .reaction-picker {
+    position: absolute; left: -70px; right: auto; bottom: calc(100% + 6px); top: auto;
+    max-height: none; overflow: visible; z-index: 40; background: #111512;
+  }
+  /* The open chat sits right of your seat so it never covers your cards. */
+  .table-screen:has(.stage-portrait .seat.me) .tchat-dock .tchat-panel { left: 146px; right: 8px; width: auto; }
+  /* The chat opens upwards from above the bar; a full log would reach the board on a short phone, so the
+     log scrolls inside a height that ends below the board (it sits near mid-screen: ~49% on a 568px screen). */
+  .table-screen:has(.stage-portrait .seat.me) .tchat-dock .tchat-log.chat-log { min-height: 56px; max-height: clamp(56px, calc(51dvh - 212px), 210px); }
+
+  /* Compact two-line pot and on-felt tournament status follow the recorded phone view. */
+  .table-screen .table-stage.stage-portrait .pot-label {
+    display: flex; flex-direction: column; align-items: center; gap: 0;
+    padding: 3px 16px; border: 0; border-radius: 24px; box-shadow: none;
+    background: rgba(0, 0, 0, .3); font-size: 12px; font-weight: 400; line-height: 1.1;
+  }
+  .table-screen .table-stage.stage-portrait .pot-label::before { display: none; }
+  .table-screen .table-stage.stage-portrait .pot-label strong { color: #f8e55a; font-size: 14px; }
+  .table-screen .table-stage.stage-portrait .tt-hud {
+    display: block; left: 50%; top: 60%; transform: translateX(-50%); width: 36%;
+    border: 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none;
+    z-index: 4; pointer-events: none;
+  }
+  .table-screen .stage-portrait .tt-hud-top { display: block; padding: 0 0 3px; border: 0; text-align: center; }
+  .table-screen .stage-portrait .tt-hud-top b { display: block; font-size: 10px; color: #d1d1ca; }
+  .table-screen .stage-portrait .tt-hud-mode { display: none; }
+  .table-screen .stage-portrait .tt-hud-grid { display: block; background: none; }
+  .table-screen .stage-portrait .tt-hud-grid > div { justify-content: center; gap: 4px; padding: 1px 0; background: none; }
+  .table-screen .stage-portrait .tt-hud-grid span { text-transform: none; letter-spacing: 0; font-size: 10px; color: #bfc1b9; }
+  .table-screen .stage-portrait .tt-hud-grid b { font-size: 10px; color: #e1e3dc; }
+  .table-screen.table-tournament.theme-green .table-stage.stage-portrait::before { filter: saturate(.08) brightness(.65); }
+
+  /* ---- One slim row of buttons along the bottom (tableStage.ts PORTRAIT_ACTION_BAR) ---- */
+  .table-screen { --phone-bar-h: 84px; }
+  .table-screen .action-bar {
+    min-height: var(--phone-bar-h); gap: 6px; border-top: 0;
+    padding: 0 0 max(26px, env(safe-area-inset-bottom, 0px));
+    background: linear-gradient(transparent, rgba(0, 0, 0, .6) 45%, rgba(0, 0, 0, .85));
+  }
+  .table-screen .action-bar .action-row.main-actions {
+    --col: calc((100% - 24px) / 3);
+    grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-areas: "fold call raise";
+    gap: 6px; padding: 0 6px;
+  }
+  /* Buttons drawn for the mobile layout: flat charcoal faces, small rounded corners, no gold edge,
+     light grey text, a faint top highlight and a soft shadow. */
+  .table-screen .action-bar .main-actions .act-btn,
+  .table-screen .action-bar .aof-row .act-btn,
+  .table-screen .action-bar .main-actions .quick-bets button,
+  .table-screen .action-bar .reserved-actions button {
+    background: linear-gradient(#343434, #262626); border: 0; border-image: none; border-radius: 8px;
+    color: #dcdcdc; text-shadow: none; filter: none;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07), 0 3px 8px rgba(0, 0, 0, .5);
+  }
+  .table-screen .action-bar .main-actions .act-btn,
+  .table-screen .action-bar .aof-row .act-btn { height: 54px; padding: 0 4px; font-size: 17px; font-weight: 600; }
+  .table-screen .action-bar .act-btn.act-fold,
+  .table-screen .action-bar .act-btn.act-check,
+  .table-screen .action-bar .act-btn.act-call { color: #dcdcdc; }
+  .table-screen .action-bar .act-btn:active:not(:disabled),
+  .table-screen .action-bar .quick-bets button:active:not(:disabled) { background: linear-gradient(#2a2a2a, #1e1e1e); transform: none; }
+  /* Raise and Call read like GG presets: the word small and white on top, the amount large in yellow. */
+  .table-screen .action-bar .main-actions :is(.act-raise, .act-allin, .act-call) {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; color: #fff;
+  }
+  .table-screen .action-bar .act-btn .act-word { font-size: 12.5px; font-weight: 600; line-height: 1; }
+  .table-screen .action-bar .act-btn .act-amt { font-size: 18px; font-weight: 700; line-height: 1.1; color: #fde056; }
+
+  /* Raise presets: a column on the right edge right above Raise, the smallest at the bottom. Each
+     card has its size (Pot, 3BB, 75%) on a darker tab at the top-left and the amount in yellow. */
+  .table-screen .action-bar .main-actions .quick-bets {
+    position: absolute; right: 66px; bottom: calc(100% + 6px); z-index: 4; width: var(--col);
+    display: flex; flex-direction: column-reverse; gap: 6px;
+  }
+  .table-screen .action-bar .main-actions .quick-bets button {
+    position: relative; width: 100%; height: 50px; padding: 14px 4px 0; overflow: hidden;
+  }
+  .table-screen .action-bar .main-actions .quick-bets button .qb-tag {
+    position: absolute; left: 0; top: 0; padding: 2px 12px 2px 8px; font-size: 11px; font-weight: 600; line-height: 1.2;
+    color: #bdbdbd; background: #1c1c1c; border-bottom-right-radius: 8px;
+  }
+  .table-screen .action-bar .main-actions .quick-bets .qb-amt { display: block; font-size: 17px; font-weight: 700; color: #fde056; }
+  .table-screen .action-bar .main-actions .quick-bets button[aria-pressed="true"] { background: linear-gradient(#45412f, #2e2b1f); box-shadow: inset 0 0 0 1.5px #fde056; }
+
+  /* Keep only the functional slider track and handle, without a backing panel. */
+  .table-screen .action-bar .main-actions:has(.bet-slider:not(:disabled))::after { display: none; }
+  .table-screen .action-bar .main-actions .bet-slider {
+    left: auto; right: 11px; bottom: calc(100% + 40px); width: 44px; height: 52px;
+    writing-mode: vertical-lr; direction: rtl;
+    background: url('/assets/table/ui/slider-track.webp') center / 12px 100% no-repeat;
+  }
+  .table-screen .action-bar .main-actions .bet-stepper .bet-step:last-child { right: 16px; bottom: calc(100% + 96px); }
+  .table-screen .action-bar .main-actions .bet-stepper .amount-input { right: 6px; width: 54px; bottom: calc(100% + 50px); }
+  .table-screen .action-bar .main-actions .bet-stepper .bet-step:first-child { right: 16px; bottom: calc(100% + 2px); }
+
+  /* Time bank stays left of the sizing controls. */
+  .table-screen .action-bar .main-actions .tb-btn { left: 8px; right: auto; bottom: calc(100% + 8px); }
+
+  /* ---- Pre-actions: one row of dark buttons where the action buttons will appear ---- */
+  .table-screen .action-bar .reserved-actions {
+    display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 140px); justify-content: start; gap: 6px; height: 44px; padding: 0 6px;
+  }
+  .table-screen .action-bar .reserved-actions button {
+    width: 100%; max-width: 140px; height: 44px; padding: 0 6px 0 26px;
+    font: 600 13px/1.1 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  }
+  .table-screen .action-bar .reserved-actions button[aria-pressed="true"] { color: #fff; box-shadow: inset 0 0 0 1.5px #fde056; }
+  .table-screen .action-bar .reserved-actions button::before { left: 7px; top: 50%; width: 16px; height: 16px; transform: translateY(-50%); }
+  .table-screen .action-bar .reserved-actions .reserve-text {
+    position: static; display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; padding: 0;
+    white-space: normal; overflow: hidden; text-align: center; line-height: 1.1;
+  }
+
+  /* ---- Buttons pop up only when they are needed: the action row on your turn, the pre-actions while
+     you wait in a hand; between them the bottom of the table stays clear. ---- */
+  @keyframes gg-pop {
+    from { opacity: 0; transform: translateY(24px) scale(.96); }
+    to { opacity: 1; transform: none; }
+  }
+  .table-screen .action-bar :is(.main-actions, .reserved-actions, .aof-row) { animation: gg-pop .2s cubic-bezier(.2, .9, .3, 1.15) both; }
+  .table-screen .action-bar .main-actions .quick-bets { animation: gg-pop .24s .04s cubic-bezier(.2, .9, .3, 1.15) both; }
+  .table-screen .action-bar:not(:has(.main-actions, .reserved-actions, .aof-row, .straddle-ask)) { background: none; pointer-events: none; }
+  .table-screen .action-bar:not(:has(.main-actions, .reserved-actions, .aof-row, .straddle-ask)) * { pointer-events: auto; }
+
+  /* ---- No standing controls on the table: sit out, add chips and straddle live in the Menu. Chat
+     and reactions share the swipe drawer. ---- */
+  .table-screen .seat-dock { display: none; }
+  .table-screen .tchat-dock { right: 0; left: 0; bottom: 0; align-items: flex-end; transform: none; }
+  .table-screen .tchat-dock:not(.tools-open) .tchat-swipe-handle {
+    height: 24px; min-height: 24px; padding: 0; border: 0; border-radius: 0; background: transparent;
+  }
+  .table-screen .tchat-dock:not(.tools-open) .tchat-swipe-handle > span:not(.tchat-grip) { display: none; }
+  .table-screen .tchat-dock:not(.tools-open) .tchat-grip { top: 10px; }
+  .table-screen .tchat-buttons { flex-direction: row; gap: 6px; opacity: .8; }
+  /* The toggles match the charcoal buttons: dark disc, light grey glyph, yellow ring when open. */
+  .table-screen .tchat-buttons .tchat-toggle {
+    width: 76px; height: 58px; flex-direction: column; gap: 3px; border-radius: 10px; background: linear-gradient(#343434, #262626); color: #d6d6d6;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 3px 8px rgba(0, 0, 0, .55);
+  }
+  .table-screen .tchat-toggle .tchat-icon [fill="#fbefcc"] { fill: #262626; }
+  .table-screen .tchat-toggle .tchat-icon [stroke="#fbefcc"] { stroke: #262626; }
+  .table-screen .tchat-buttons .tchat-toggle:hover:not(:disabled),
+  .table-screen .tchat-buttons .tchat-toggle[aria-expanded="true"] { color: #fff; box-shadow: inset 0 0 0 1.5px #fde056, 0 3px 8px rgba(0, 0, 0, .55); }
+  /* Open, the chat spans the screen above the bar; the stickers open leftwards from the corner. */
+  .table-screen .tchat-dock.open { left: 8px; }
+  .table-screen .reaction-picker { left: auto; right: 0; }
+  .table-screen:has(.action-bar :is(.main-actions, .aof-row)) .tt-hud { visibility: hidden; }
+  /* The footer extends the table: lift the play surface and keep bets above it. */
+  .table-screen { --table-tools-h: 0px; }
+  .table-screen:has(.tchat-dock.tools-open) { --table-tools-h: 132px; }
+  .table-screen .table-stage { translate: 0 calc(-1 * var(--table-tools-h)); transition: translate .22s ease-out; }
+  .table-screen .action-bar { bottom: var(--table-tools-h); transition: bottom .22s ease-out; }
+  .table-screen .tchat-dock.tools-open { bottom: 0; gap: 0; height: var(--table-tools-h); background: #101418; border-radius: 16px 16px 0 0; }
+  .table-screen .tchat-dock.tools-open .tchat-buttons { flex: 1; opacity: 1; }
+  .table-screen .tchat-panel { position: absolute; bottom: calc(100% + max(var(--phone-bar-h), var(--action-bar-h, 0px)) + 8px); }
+  .table-screen .reaction-picker { bottom: calc(100% + max(var(--phone-bar-h), var(--action-bar-h, 0px)) + 56px); max-height: calc(100dvh - 300px); overflow-y: auto; }
+  .table-screen:has(.tchat-dock.tools-open) .inspect-cards { translate: 0 calc(-1 * var(--table-tools-h)); }
+  .table-screen .inspect-cards {
+    left: 34%; bottom: calc(var(--phone-bar-h) + 64px); transform: none;
+    width: 44px; height: 44px; padding: 8px; border-radius: 50%;
+  }
+  .table-screen .inspect-cards > span { display: none; }
+  .table-screen .inspect-cards > svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.5; }
+  /* Sitting out and waiting for the big blind share one card: a bold title, a quiet line under it,
+     one single-line button on the right. */
+  .table-screen[class] .action-bar .sitout-row {
+    display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 12px;
+    margin: 0 8px; padding: 10px 10px 10px 14px; border-radius: 14px; text-align: left;
+    background: linear-gradient(180deg, rgba(30, 33, 28, .96), rgba(14, 16, 13, .96));
+    border: 1px solid rgba(232, 203, 129, .34); box-shadow: 0 8px 22px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .05);
+    color: #f3e6c4; font-size: 12px;
+  }
+  .table-screen[class] .action-bar .sitout-row > .grow { display: none; }
+  .table-screen .action-bar .sitout-row .sitout-copy { grid-column: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; }
+  .table-screen .action-bar .sitout-row .sitout-title { color: #ffe09a; font-size: 14px; font-weight: 800; letter-spacing: .2px; }
+  .table-screen .action-bar .sitout-row .sitout-copy small { flex-basis: 100%; color: #b9ad8f; font-size: 11.5px; line-height: 1.3; }
+  .table-screen .action-bar .sitout-row .sit-out-clock-inline {
+    margin: 0; padding: 1px 8px 1px 6px; border-radius: 999px; background: rgba(255, 224, 154, .1);
+    border: 1px solid rgba(255, 224, 154, .28); color: #fff; font-size: 12px; letter-spacing: .5px;
+  }
+  .table-screen .action-bar .sitout-row .wait-blinds { grid-column: 1; margin: 0; color: #d9d2bf; font-size: 12px; }
+  .table-screen .action-bar .sitout-row .wait-blinds input { width: 16px; height: 16px; margin: 0; accent-color: #e8b84a; }
+  .table-screen[class] .action-bar .sitout-row .btn-back {
+    grid-column: 2; grid-row: 1 / span 2; height: 44px; min-height: 44px; padding: 0 22px;
+    font-size: 16px; white-space: nowrap;
+  }
+  .table-screen[class] .action-bar .sitout-row .btn-post-now {
+    grid-column: 2; grid-row: 1 / span 2; height: 38px; min-height: 38px; padding: 0 16px; border-radius: 12px;
+    background: linear-gradient(#f3cf6b, #c8962e); border: 0; color: #1b1406; font-size: 13px; font-weight: 800; white-space: nowrap;
+  }
+
+  /* Cards float over the existing table; decision controls stay hidden during inspection. */
+  .table-screen:has(.cardSqueeze) .tchat-dock { visibility: hidden; }
+  .table-screen .cardSqueeze {
+    width: 100%; background: transparent; overflow: hidden;
+  }
+  .table-screen .cardSqueeze > img { display: none; }
+
+  .table-screen[class] .table-topbar,
+  .table-screen[class] .action-bar,
+  .table-screen[class] .tchat-dock { backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .table-screen[class] .action-bar::before,
+  .table-screen[class] .action-bar::after { display: none; }
+
+  /* Local review: keep the felt visible behind controls and labels. */
+  .table-screen[class] :is(
+    .table-topbar, .table-topbar button, .table-topbar .pill,
+    .seat-take .take-seat, .table-stage.stage-portrait .seat .plate, .seat .bet-chip, .seat .action-badge,
+    .seat .turn-badge, .vpip-badge, .pot-label, .hand-strength,
+    .action-bar, .action-bar .amount-input,
+    .tchat-dock.tools-open, .tchat-dock .tchat-buttons, .tchat-dock .tchat-swipe-handle,
+    .tchat-dock .tchat-toggle, .inspect-cards, .cardSqueeze .squeezeOpen
+  ) {
+    background: transparent; border: 0; border-image: none; box-shadow: none;
+    text-shadow: 0 1px 3px #000, 0 0 2px #000;
+  }
+  .table-screen[class] .action-bar .bet-step { font-size: 24px; color: #f7da83; }
+  .table-screen[class] .action-bar button[aria-pressed="true"] {
+    color: #ffe081; text-decoration: underline; text-underline-offset: 5px;
+  }
+  .table-screen[class] button:focus-visible { outline: 2px solid #ffe081; outline-offset: 2px; }
+
+  /* Keep transient notices away from the cards and decision controls. */
+  body:has(.table-screen) .toasts {
+    top: 52px; bottom: auto; left: 50%; right: auto; transform: translateX(-50%);
+    width: min(300px, calc(100% - 24px)); max-height: 36px; overflow-y: auto; gap: 4px;
+  }
+  body:has(.table-screen) .toasts .toast { min-width: 0; max-width: none; padding: 5px 8px; box-shadow: none; }
+  body:has(.table-screen) .toasts .toast b { display: inline; font-size: 11px; margin-right: 5px; }
+  body:has(.table-screen) .toasts .toast span { font-size: 11px; line-height: 1.25; }
+
+}
+
+/* Short phones during run-it-twice/three-times: the stacked boards reach down to the hero, so
+   the hand drops back to 58x81 (Omaha 64px tall) and every board stays clear of your cards. */
+@media (max-width: 760px) and (orientation: portrait) and (max-height: 640px) {
+  .table-screen[class] .table-stage.stage-portrait[class]:has(.multi-boards) .seat.me[class] .cards .pcard.mini { width: 58px; height: 81px; }
+  .table-screen[class] .table-stage.stage-portrait[class]:has(.multi-boards) .seat.me[class] > .cards:is([data-count="4"], [data-count="5"], [data-count="6"]) .pcard.mini { height: 64px; }
+}
+
+@media (max-width: 760px) and (orientation: portrait) and (prefers-reduced-motion: reduce) {
+  .table-screen .action-bar :is(.main-actions, .reserved-actions, .aof-row),
+  .table-screen .action-bar .main-actions .quick-bets { animation: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table-screen .table-stage, .table-screen .action-bar { transition: none; }
+}
+
+/* Android's rectangular tap flash obscures otherwise transparent table controls. */
+.table-screen .seat,
+.table-screen button,
+.table-screen [role="button"] {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.table-screen[class] .table-stage .seat .plate .st { color: #fff; }
+.table-screen[class] .table-stage .seat .plate .nm,
+.table-screen[class] .table-stage .seat .plate .nm-text {
+  color: #f3f4ee;
+  text-shadow: none;
+}
+
+/* Keep identity readable even after folding; only the avatar/cards fade. */
+.table-screen[class] .table-stage .seat.folded { opacity: 1; filter: none; }
+.table-screen[class] .table-stage .seat.folded > .cards { opacity: .45; }
+.table-screen[class] .table-stage .seat.folded > .avatar-wrap { opacity: 1; }
+.table-screen[class] .table-stage .seat .plate .nm-text {
+  font-size: 13px;
+  font-weight: 800;
+  text-shadow: none;
+}
+.table-screen[class] .table-stage .seat .plate .seat-flag {
+  flex: 0 0 22px;
+  width: 22px;
+  font-size: 19px;
+  line-height: 24px;
+  filter: none;
+  text-shadow: none;
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  .table-screen[class] .table-stage.stage-portrait .seat .plate {
+    width: 100px;
+    margin-left: calc((100% - 100px) / 2);
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .table-screen[class] .table-stage .seat .plate .nm { overflow: visible; gap: 4px; }
+}
+
+/* Reference revision: compact black identity plates, with flags above the name. */
+.table-screen[class] .table-stage .seat .plate { isolation: isolate; }
+.table-screen[class] .table-stage .seat .plate::before {
+  content: ''; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(#080808, #202020);
+  clip-path: polygon(0 0, 100% 0, 94% 100%, 6% 100%);
+  border-radius: 5px;
+}
+.table-screen[class] .table-stage .seat .plate .nm-text {
+  color: #fff; font-size: 13px; font-weight: 600; text-shadow: none;
+}
+.table-screen[class] .table-stage .seat .plate .nm {
+  justify-content: center; padding: 2px 6px; border-bottom: 1px solid #ffffff20;
+}
+.table-screen[class] .table-stage .seat .plate .seat-flag {
+  position: absolute; right: 1px; top: -21px; width: 22px; line-height: 22px;
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  .table-screen[class] .table-stage.stage-portrait .seat .plate .bot-badge { left: 3px; right: auto; top: -10px; }
+  .table-screen[class] .action-bar .main-actions .act-btn,
+  .table-screen[class] .action-bar .aof-row .act-btn {
+    height: 48px; font-size: 15px;
+  }
+  .table-screen[class] .action-bar .main-actions .quick-bets { width: calc(var(--col) * .6732); }
+  .table-screen[class] .action-bar .main-actions .quick-bets button { height: 33.66px; padding-top: 9.18px; }
+  .table-screen[class] .action-bar .main-actions .quick-bets .qb-amt { font-size: 12px; }
+  .table-screen[class] .action-bar .main-actions .quick-bets .qb-tag { font-size: 9px; }
+  .table-screen[class] .action-bar .act-btn .act-amt { font-size: 16px; }
+  .table-screen[class] .action-bar .act-btn .act-word { font-size: 11px; }
+}
+
+/* Keep Open below the seat area, rather than at the squeeze panel's upper edge. */
+.table-screen .cardSqueeze[data-cards] .squeezeOpen {
+  top: auto;
+  bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  right: 16px;
+  width: 104px;
+  height: 48px;
+  font-size: 18px;
+}
+/* Open must read as a button: the see-through rule for table controls above would leave only white text on
+   the felt, and players tap the cards instead. Gold pill with dark text, pressed state darker. */
+.table-screen .cardSqueeze[data-cards] .squeezeOpen {
+  background: linear-gradient(#f6d77a, #d7a531) !important; color: #1d1608 !important;
+  border: 1px solid #fff0b8 !important; border-radius: 999px !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .55), inset 0 1px 0 #fff6d0 !important;
+  text-shadow: none !important; font-weight: 800; letter-spacing: .02em;
+}
+.table-screen .cardSqueeze[data-cards] .squeezeOpen:active { background: linear-gradient(#d7a531, #b4851f) !important; }
+
+/* Selected sizing stays distinct for presets, slider, wheel and typed amounts. */
+.table-screen[class] .action-bar .main-actions .act-btn.amount-adjusted,
+.table-screen[class] .action-bar .main-actions .quick-bets button[aria-pressed="true"] {
+  background: linear-gradient(#202020, #111);
+  box-shadow: inset 0 1px 0 #ffffff12;
+  text-decoration: none;
+}
+
+/* All-in sizing is visibly distinct before the player commits it. */
+.table-screen[class] .action-bar .act-btn.act-allin,
+.table-screen[class] .action-bar .act-btn.act-allin :is(.act-word, .act-amt),
+.table-screen[class] .action-bar .confirm-allin > span,
+.table-screen[class] .action-bar .confirm-allin .confirm-ok {
+  color: #c21f2c;
+}
+
+.table-screen .seat .all-in-badge {
+  position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 8;
+  display: flex; align-items: center; gap: 3px; white-space: nowrap;
+  padding: 3px 6px; border: 1px solid #ff6868; border-radius: 5px;
+  background: #750d17; color: #fff; font: 800 11px/16px system-ui, sans-serif;
+  box-shadow: 0 1px 3px #0008; pointer-events: none;
+}
+.table-screen .seat .all-in-badge svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+
+@media (max-width: 760px) and (orientation: portrait) {
+  /* The action button is the single amount readout beside the sizing controls. */
+  .table-screen[class] .action-bar .main-actions .bet-stepper .amount-input { display: none; }
+}
+
+.table-screen[class] .action-bar .main-actions .act-raise,
+.table-screen[class] .action-bar .main-actions .act-raise :is(.act-word, .act-amt) {
+  color: #ff9f43;
+}
+
+.table-screen .blind-marker {
+  min-width: 0; padding: 0; border-radius: 50%;
+  box-shadow: 0 1px 2px #0008;
+}
+.table-screen .blind-marker.sb { width: 9px; height: 9px; background: #ececec; }
+.table-screen .blind-marker.bb { width: 14px; height: 14px; background: #f3cb58; }
+
+.table-settings-controls { position: relative; display: flex; align-items: center; flex: none; }
+.table-screen .reveal-toggle {
+  position: absolute; top: calc(100% + 48px); left: auto; right: -4px; transform: none; width: 44px; height: 44px;
+  padding: 10px; z-index: 20; background: transparent; border: 0; color: #e8cb81;
+}
+.table-screen .reveal-toggle svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.table-screen .reveal-toggle[aria-pressed="false"] { color: #aaa; }
+
+/* Countdown stays behind the identity plate, never across the stack text. */
+.table-screen[class] .table-stage .seat .timer { z-index: 1; pointer-events: none; }
+.table-screen[class] .table-stage .seat .plate { position: relative; z-index: 3; }
+
+@media (max-width: 760px) and (orientation: portrait) {
+  .table-screen .table-settings-controls { order: 10; }
+}
+
+.table-screen .table-settings-controls .table-history-btn {
+  position: absolute; top: calc(100% + 6px); right: 0; width: 36px; height: 36px;
+}
+
+@media (max-width: 760px) and (pointer: coarse) {
+  .table-screen .tchat-dock.betting-active { visibility: hidden; pointer-events: none; }
+  .table-screen:has(.tchat-dock.betting-active) .action-bar { bottom: 0; }
+  .table-screen:has(.tchat-dock.betting-active) .turn-timer-background { bottom: var(--action-bar-h, 84px); }
+}
+
+.tchat-keep { display: none; }
+@media (max-width: 760px) and (pointer: coarse) {
+  .table-screen .tchat-dock.tools-open > .tchat-swipe-handle { min-height: 36px; height: 36px; padding: 8px 14px 4px; flex: none; }
+  .table-screen .tchat-dock.tools-open > .tchat-buttons { padding: 4px 8px; }
+  /* Nothing reserved on the left: the three tools spread across the whole drawer. */
+  .table-screen:not(:has(.reserved-actions)) .tchat-dock.tools-open:not(.betting-active) > .tchat-buttons { width: 100%; justify-content: space-evenly; }
+  .table-screen .tchat-keep { display: block; align-self: center; flex: none; min-height: 28px; padding: 2px 10px; border: 1px solid #82734e; border-radius: 14px; background: #171d19; color: #eee; font-size: 11px; }
+  .table-screen .tchat-keep[aria-pressed="true"] { color: #ffe09a; border-color: #e8cb81; }
+  .table-screen .tchat-dock.tools-pinned.betting-active {
+    visibility: visible; pointer-events: none; left: 8px; right: 8px; width: auto;
+    bottom: 4px; height: 36px; background: transparent;
+  }
+  .table-screen:has(.tchat-dock.tools-pinned.betting-active) .action-bar { bottom: 44px; }
+  .table-screen:has(.tchat-dock.tools-pinned.betting-active) .turn-timer-background { bottom: calc(var(--action-bar-h, 84px) + 44px); }
+  .table-screen .tchat-dock.tools-pinned.betting-active > :is(.tchat-swipe-handle,.tchat-keep) { display: none; }
+  .table-screen .tchat-dock.tools-pinned.betting-active .tchat-buttons { justify-content: center; gap: 8px; width: 100%; padding: 0; animation: none; }
+  .table-screen .tchat-dock.tools-pinned.betting-active .tchat-toggle { width: auto; min-width: 80px; height: 34px; flex-direction: row; padding: 4px 8px; gap: 4px; }
+  .table-screen .tchat-dock.tools-pinned.betting-active .tchat-icon { width: 16px; height: 16px; }
+  .table-screen .tchat-dock.tools-pinned.betting-active .tchat-tool-label { font-size: 10px; }
+  .table-screen .tchat-dock.tools-pinned.betting-active .tchat-panel { bottom: calc(100% + 8px); }
+  .table-screen .tchat-dock.tools-pinned.betting-active .reaction-picker { bottom: calc(100% + 8px); }
+}
+
+@media (max-width: 760px) and (pointer: coarse) {
+  /* Expanded waiting action shares the drawer header, clear of the cards and tools. */
+  .table-screen:has(.tchat-dock.tools-open):has(.reserved-actions) .action-bar {
+    bottom: 68px; height: 44px; min-height: 44px; pointer-events: none;
+  }
+  .table-screen:has(.tchat-dock.tools-open) .reserved-actions { position: absolute; left: 0; bottom: 0; top: auto; pointer-events: auto; width: 152px; }
+  .table-screen:has(.reserved-actions) .tchat-dock.tools-open > .tchat-swipe-handle,
+  .table-screen:has(.reserved-actions) .tchat-dock.tools-open > .tchat-keep {
+    align-self: flex-end; width: calc(100% - 160px); margin-right: 8px;
+  }
+}
+
+@media (max-width: 760px) and (pointer: coarse) {
+  /* Expanded tables use the board's named receipt, not duplicate floating text. */
+  .table-screen:has(.tchat-dock.tools-pinned) .payout-share[data-board] span { display: none; }
+  .table-screen:has(.tchat-dock.tools-pinned) .multi-board-result {
+    width: 190px; max-width: 60vw; box-sizing: border-box;
+    padding: 3px 5px; border-radius: 5px; background: #121a15;
+    color: #fff0b8; font-size: 10px; line-height: 13px;
+    white-space: normal; overflow-wrap: anywhere; text-align: center;
+  }
+  .table-screen:has(.tchat-dock.tools-pinned) .multi-board:not(.current) .multi-board-result { visibility: hidden; }
+}
+
+@media (max-width: 760px) and (pointer: coarse) {
+  .table-screen:has(.tchat-dock.tools-open) .table-topbar .name {
+    position: absolute; left: 8px; top: 48px; margin: 0;
+    max-width: 128px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .table-screen:has(.tchat-dock.tools-open) .daily-lb { display: none; }
+}
+
+@media (max-width: 760px) and (pointer: coarse) {
+  .table-screen:not(:has(.tchat-dock.tools-open)) .table-stage.stage-portrait .seat.me { translate: 0 -14px; }
+}
+
+@media (max-width: 760px) and (pointer: coarse) {
+  /* Expanded table tools: the oval shortens to the room left above the tools instead of sliding up
+     under the top bar, so the top seat stays on screen. The stage size is set inline by the layout
+     code from the collapsed screen, hence the override. */
+  .table-screen[class]:has(.tchat-dock.tools-open) .table-stage.stage-portrait[class] {
+    translate: 0 0; top: 48px !important; height: calc(100% - 84px - var(--table-tools-h)) !important;
+  }
+  /* Run-it boards ride higher in the shortened stage so the bottom board and its
+     win highlight keep clear of the hero hand at 320px. */
+  .table-screen[class]:has(.tchat-dock.tools-open) .table-stage.stage-portrait[class] .table-center.multi-board-center { top: 41%; }
+}
+
+@media (max-width: 760px) and (pointer: coarse) {
+  .table-screen:not(:has(.tchat-dock.tools-open)) .table-stage.stage-portrait { translate: 0 -10%; }
+}
+
+/* Touch feedback comes from the button styling, not Chrome's rectangular tap overlay. */
+.table-screen button { -webkit-tap-highlight-color: transparent; }
+
+@media (max-width: 600px) {
+  .table-screen .stage-portrait .tt-hud-grid > .tt-hud-level,
+  .table-screen .stage-portrait .tt-hud-grid > .tt-hud-pool:not(.tt-hud-tickets) { display: none; }
+}
+
+@media (max-width: 600px) {
+  .table-screen .stage-portrait .tt-hud-top { display: none; }
+  .table-screen .stage-portrait .tt-hud-grid > div { padding: 0; line-height: 1.15; white-space: nowrap; }
+  .table-screen .stage-portrait .tt-hud-grid :is(span,b) { font-size: 9px; }
+}
+
+@media (max-width: 760px) and (orientation: portrait) {
+  /* The menu drops from the menu button in the top-left corner, as a sheet with readable rows. */
+  .table-screen[class] .table-menu {
+    left: 8px; right: auto; top: 44px; width: 236px; max-height: calc(100dvh - 140px);
+    padding: 6px; border-radius: 14px; border: 1px solid rgba(232, 203, 129, .3);
+    background: linear-gradient(180deg, rgba(28, 31, 27, .98), rgba(14, 16, 13, .98));
+    transform-origin: top left;
+  }
+  .table-screen[class] .table-menu > button { min-height: 40px; padding: 8px 10px; border-radius: 8px; font-size: 14px; }
+  .table-screen[class] .table-menu .menu-section { padding: 10px 10px 4px; color: #b9ad8f; }
+  .table-screen[class] .table-menu .look-row { display: grid; grid-template-columns: 1fr; gap: 6px; }
+  .table-screen[class] .table-menu .look-row select { width: 100%; min-height: 36px; border-radius: 8px; }
+}
+
+@media (pointer: coarse) {
+  /* Keyboard hotkeys, the effect preview and the desktop button layouts mean nothing on a touch screen. */
+  .table-screen .table-menu .menu-desktop-only { display: none; }
+}
+
+@media (max-width: 760px) and (orientation: portrait) {
+  /* A seat's last action covers its name line on the plate for a moment, as on GGPoker, instead of
+     small text squeezed between the portrait and the plate. */
+  .table-screen[class] .table-stage.stage-portrait[class] .seat .action-badge {
+    bottom: 19px; left: 50%; translate: none; transform: translateX(-50%);
+    width: 80px; box-sizing: border-box; padding: 2px 4px; overflow: hidden; text-overflow: ellipsis;
+    border: 0; border-image: none; border-radius: 3px; background: #0d100d; box-shadow: none;
+    font-size: 12px; font-weight: 800; line-height: 14px; text-align: center; letter-spacing: .2px; z-index: 8;
+  }
+  .table-screen[class] .table-stage.stage-portrait[class] .seat .action-badge.fold { color: #ff8b8b; }
+  .table-screen[class] .table-stage.stage-portrait[class] .seat .action-badge:is(.call, .check) { color: #86e8a6; }
+  .table-screen[class] .table-stage.stage-portrait[class] .seat .action-badge:is(.raise, .bet, .allin) { color: #ffd98a; }
+  .table-screen[class] .table-stage.stage-portrait[class] .seat .action-badge.away { color: #cbbcff; font-size: 11px; }
+  /* The label takes the name's place, so no letters of a long name peek out at its sides. */
+  .table-screen .table-stage.stage-portrait .seat:has(> .action-badge) > .plate .nm { visibility: hidden; }
+  /* No PRE-FLOP caption on the phone: it printed over the table watermark. */
+  .table-screen .table-stage.stage-portrait .table-center .street-label { display: none; }
+  /* Away wins over a stale action, so two labels never stack on one plate. */
+  .table-screen .table-stage.stage-portrait .seat:has(> .action-badge.away) > .action-badge:not(.away) { display: none; }
+}
+
+
+/* Your own win plaque: centred on the seat it sat on your hole cards (they cover the portrait), so it
+   stands just right of the hand, at the same height, where the felt is clear once the hand is over. */
+.table-screen[class] .table-stage.stage-portrait .seat.me .win-amount {
+  left: calc(100% + 14px); right: auto; top: 34%; margin: 0;
+}

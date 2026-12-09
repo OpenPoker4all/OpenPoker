@@ -39,15 +39,20 @@ test('server binds an ephemeral port and serves the API', async () => {
     assert.equal(lobby.tables[0].synthetic, undefined);
     assert.equal(lobby.tables[0].avgPot, 0);
     assert.equal(lobby.tables[0].vpip, 0);
-    assert.ok(lobby.online > 100_000, `the room-sized Online count stays populated, got ${lobby.online}`);
+    // The public figure is the real count plus 100K (online-count.js); a fresh room has none.
+    assert.ok(lobby.online >= 100_000 && lobby.online < 110_000, String(lobby.online));
     // The login screen only offers the demo shortcut when this account exists.
     assert.equal(lobby.demoAccount, true);
     const badOrigin = await fetch(`http://127.0.0.1:${port}/api/lobby`, { headers: { origin: 'http://evil.example' } });
     assert.equal(badOrigin.status, 403);
     const login = await fetch(`http://127.0.0.1:${port}/api/auth/login`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ login: 'DansiDanutz', password: 'ggpoker' }),
+      body: JSON.stringify({ login: 'guest', password: 'guest' }),
     }).then((r) => r.json());
+    // The guest holds 5,000 Play Money, below the 10,000 reload ceiling, so it can still top up.
+    const signedInLobby = await fetch(`http://127.0.0.1:${port}/api/lobby`, { headers: { authorization: `Bearer ${login.token}` } }).then(r => r.json());
+    assert.ok(signedInLobby.online >= 100_001 && signedInLobby.online < 110_001, String(signedInLobby.online));
+
     assert.ok(login.token);
     const deposit = await fetch(`http://127.0.0.1:${port}/api/cashier/deposit`, {
       method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${login.token}` },
@@ -72,18 +77,26 @@ test('server binds an ephemeral port and serves the API', async () => {
       body: JSON.stringify({ amount: 800, method: 'card' }),
     });
     assert.equal(conflict.status, 409);
-    const w1 = await fetch(`http://127.0.0.1:${port}/api/cashier/withdraw`, {
+    const beforeWithdraw = await fetch(`http://127.0.0.1:${port}/api/cashier`, { headers: { authorization: `Bearer ${login.token}` } }).then((r) => r.json());
+    assert.ok(beforeWithdraw.transactions.some((transaction) => transaction.kind === 'deposit' && transaction.memo === 'Free Play Money top-up' && transaction.currency === 'USD'));
+    assert.equal(beforeWithdraw.transactions.some((transaction) => transaction.kind === 'deposit' && transaction.memo === 'card'), false);
+    const w1Response = await fetch(`http://127.0.0.1:${port}/api/cashier/withdraw`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${login.token}`, 'idempotency-key': 'wd-1' },
       body: JSON.stringify({ amount: 100, method: 'bank' }),
-    }).then((r) => r.json());
-    const w2 = await fetch(`http://127.0.0.1:${port}/api/cashier/withdraw`, {
+    });
+    const w1 = await w1Response.json();
+    const w2Response = await fetch(`http://127.0.0.1:${port}/api/cashier/withdraw`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${login.token}`, 'idempotency-key': 'wd-1' },
       body: JSON.stringify({ amount: 100, method: 'bank' }),
-    }).then((r) => r.json());
-    assert.equal(w1.balance, w2.balance);
-    assert.equal(w2.replayed, true);
+    });
+    const w2 = await w2Response.json();
+    assert.equal(w1Response.status, 409); assert.equal(w2Response.status, 409);
+    assert.match(w1.error, /no cash value.*cannot be withdrawn/i); assert.equal(w2.error, w1.error);
+    const afterWithdraw = await fetch(`http://127.0.0.1:${port}/api/cashier`, { headers: { authorization: `Bearer ${login.token}` } }).then((r) => r.json());
+    assert.equal(afterWithdraw.user.balance, beforeWithdraw.user.balance);
+    assert.equal(afterWithdraw.transactions.length, beforeWithdraw.transactions.length);
     const reg = await fetch(`http://127.0.0.1:${port}/api/auth/register`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ login: 'freshuser', nick: 'Fresh', password: 'fresh123' }),
@@ -130,7 +143,7 @@ test('live join and leave write matching session markers', async () => {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ login: 'DansiDanutz', password: 'ggpoker' }),
     }).then((r) => r.json());
-    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws?token=${login.token}`);
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, { headers: { authorization: `Bearer ${login.token}` } });
     await new Promise((resolve, reject) => { ws.once('open', resolve); ws.once('error', reject); });
     ws.send(JSON.stringify({ type: 'join_table', tableId: 'nlh-diamond-01', buyin: 50000 }));
     await new Promise((r) => setTimeout(r, 1800));
@@ -162,7 +175,7 @@ test('deleting a user closes the live socket and blocks a rejoin', async () => {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ login: 'admin', password: 'admin123' }),
     }).then((r) => r.json());
-    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws?token=${user.token}`);
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, { headers: { authorization: `Bearer ${user.token}` } });
     await new Promise((resolve, reject) => { ws.once('open', resolve); ws.once('error', reject); });
     ws.send(JSON.stringify({ type: 'join_table', tableId: 'nlh-diamond-01', buyin: 50000 }));
     await new Promise((r) => setTimeout(r, 1200));
@@ -359,6 +372,7 @@ test('lobby AvgPot/VPIP/H-hr come from the table\'s recorded hands', async () =>
   const srv = await startTestServer();
   try {
     const db = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'));
+    db.exec('PRAGMA busy_timeout = 5000');
     let table;
     try {
       table = db.prepare("SELECT id, name, game FROM tables WHERE enabled = 1 AND COALESCE(private,0) = 0 AND game = 'holdem' ORDER BY sort LIMIT 1").get();
@@ -388,6 +402,7 @@ test('lobby rushLeaderboard: today\'s Cash Drops and Rush pot wins per real play
     const alice = await register(srv, 'rush_alice');
     const bob = await register(srv, 'rush_bob');
     const db = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'));
+    db.exec('PRAGMA busy_timeout = 5000');
     try {
       const credit = db.prepare(`INSERT INTO transactions (user_id,kind,amount,balance_after,memo,reference,created_at)
         VALUES (?,?,?,?,?,?,?)`);
@@ -422,6 +437,7 @@ test('leaderboard: vip/elo/xp ordering, nick tie-break, default vip, banned/dele
     const users = {};
     for (const n of nicks) users[n] = await register(srv, n);
     const db = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'));
+    db.exec('PRAGMA busy_timeout = 5000');
     try {
       const set = db.prepare('UPDATE users SET vip_points = ?, elo = ?, xp = ? WHERE id = ?');
       set.run(900000003, 9002, 900000007, users.lb_a.id);
@@ -452,8 +468,7 @@ test('leaderboard: vip/elo/xp ordering, nick tie-break, default vip, banned/dele
     assert.ok(vip.data.leaders.length <= 50);
 
     const byDefault = await srv.get('/api/leaderboard');
-    assert.equal(byDefault.data.metric, 'vip', 'vip is the default metric');
-    assert.deepEqual(top3(byDefault.data), top3(vip.data));
+    assert.equal(byDefault.data.metric, 'trophies', 'Play Money trophies are the default metric');
     assert.equal(byDefault.data.me, null, 'anonymous callers get no me');
 
     const elo = await srv.get('/api/leaderboard?metric=elo', { token: users.lb_a.token });
@@ -491,6 +506,7 @@ test('leaderboard: me rank is counted over all active players, not only the list
   try {
     const me = await register(srv, 'lb_low');
     const db = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'));
+    db.exec('PRAGMA busy_timeout = 5000');
     let expected;
     try {
       db.prepare('UPDATE users SET xp = -1 WHERE id = ?').run(me.id);
@@ -641,10 +657,19 @@ test('preset avatar paths are stored as-is and arbitrary paths are rejected', as
     const me = await fetch(`http://127.0.0.1:${port}/api/me`, { headers: { authorization: `Bearer ${login.token}` } }).then((r) => r.json());
     assert.equal(me.user.avatar, '/assets/avatars/gg-03.jpg');
 
-    const hostile = await fetch(`http://127.0.0.1:${port}/api/me/avatar`, {
-      method: 'POST', headers: auth, body: JSON.stringify({ avatar: '/etc/passwd' }),
+    const star = await fetch(`http://127.0.0.1:${port}/api/me/avatar`, {
+      method: 'POST', headers: auth, body: JSON.stringify({ avatar: '/assets/avatars/dg-07.webp' }),
     });
-    assert.equal(hostile.status, 400);
+    assert.equal(star.status, 200);
+    const meStar = await fetch(`http://127.0.0.1:${port}/api/me`, { headers: { authorization: `Bearer ${login.token}` } }).then((r) => r.json());
+    assert.equal(meStar.user.avatar, '/assets/avatars/dg-07.webp');
+
+    for (const avatar of ['/etc/passwd', '/assets/avatars/dg-07.webp?x=1', '/assets/avatars/../dg-07.webp', '/assets/avatars/dg-7.webp']) {
+      const hostile = await fetch(`http://127.0.0.1:${port}/api/me/avatar`, {
+        method: 'POST', headers: auth, body: JSON.stringify({ avatar }),
+      });
+      assert.equal(hostile.status, 400, avatar);
+    }
   } finally {
     child.kill();
     fs.rmSync(data, { recursive: true, force: true });

@@ -1,0 +1,131 @@
+/* Slot game screen on desktop (#/slots/<game>): the loose title, tagline and balance sit on a glass
+   card lit in the game's accent colour, with the balance as a gold glass pill; the back link and the
+   18+ note are small glass pills; the machine gets a glass frame with an accent glow, glossy reel
+   cells and a glass control bar (gold "Bet" pill, glass bet pills, a glossy gold SPIN with a slow
+   shine); the paylines list and the WIN overlay glow gold.
+   Loaded after slots.css. */
+@property --sg-shine-x {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: -30%;
+}
+
+@media (min-width: 761px) {
+  .slot-game .slot-back {
+    border-color: rgba(231, 194, 115, .3); color: #e9e3d6;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .02)), #121114;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 4px 12px rgba(0, 0, 0, .35);
+  }
+  .slot-game .slot-back:focus-visible { outline: 2px solid #f2c45c; outline-offset: 2px; }
+
+  .slot-game .slot-game-head {
+    position: relative; align-items: center; padding: 14px 16px 14px 22px; border-radius: 16px; overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--accent, #d8b15f) 40%, rgba(231, 194, 115, .2));
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .01) 50%),
+      radial-gradient(70% 180% at 0% 0%, color-mix(in srgb, var(--accent, #d8b15f) 22%, transparent), transparent 65%),
+      #0f0e11;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .1);
+  }
+  .slot-game .slot-game-head::before {
+    content: ''; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 0 3px 3px 0;
+    background: var(--accent, #d8b15f); box-shadow: 0 0 10px var(--accent, #d8b15f);
+  }
+  .slot-game .slot-game-head .page-title {
+    font-size: 26px; line-height: 1.1;
+    background: linear-gradient(180deg, #fff 8%, #f2d58a 55%, #c9962f 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .slot-game .slot-game-head .page-sub { margin: 0; color: #b9b3a6; }
+  .slot-game .slot-balance {
+    margin: 0; padding: 6px 16px; border-radius: 999px; font-size: 18px;
+    border: 1px solid rgba(231, 194, 115, .45); color: #ffe29a;
+    background: linear-gradient(180deg, rgba(242, 196, 92, .18), rgba(242, 196, 92, .05));
+    box-shadow: inset 0 1px 0 rgba(255, 236, 190, .18), 0 0 14px -4px rgba(242, 196, 92, .6);
+    text-shadow: 0 0 8px rgba(242, 196, 92, .45);
+  }
+
+  .slot-game .age-notice {
+    width: fit-content; margin: 10px 0 12px; padding: 5px 12px 5px 6px; border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, .1); color: #a9a49a;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .015));
+  }
+  .slot-game .age-notice-badge { border-radius: 999px; color: #f2d58a; border-color: rgba(231, 194, 115, .55); }
+
+  .slot-game .slot-machine {
+    border-width: 1px; border-radius: 18px;
+    border-color: color-mix(in srgb, var(--accent, #f2c45c) 55%, rgba(231, 194, 115, .3));
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .01) 30%),
+      radial-gradient(80% 60% at 50% 0%, color-mix(in srgb, var(--accent, #f2c45c) 16%, transparent), transparent 70%),
+      linear-gradient(#1d1624, #110d16);
+    box-shadow:
+      0 0 46px -8px color-mix(in srgb, var(--accent, #f2c45c) 45%, transparent),
+      0 22px 50px rgba(0, 0, 0, .7), inset 0 1px 0 rgba(255, 255, 255, .14);
+  }
+  .slot-game .slot-grid {
+    border-radius: 12px; border-color: rgba(255, 255, 255, .08);
+    background: linear-gradient(180deg, rgba(0, 0, 0, .55), rgba(0, 0, 0, .3)), #0b0810;
+    box-shadow: inset 0 2px 10px rgba(0, 0, 0, .7);
+  }
+  .slot-game .slot-cell {
+    position: relative; overflow: hidden; border-radius: 10px;
+    border-color: color-mix(in srgb, var(--accent, #f2c45c) 22%, rgba(255, 255, 255, .08));
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .02) 46%, transparent 54%),
+      radial-gradient(circle at 50% 30%, #2a1f38, #120e18);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), inset 0 -6px 12px rgba(0, 0, 0, .4);
+  }
+  .slot-game .slot-win {
+    border-radius: 12px; color: #ffe29a; font-weight: 800; font-size: 20px;
+    background: radial-gradient(60% 60% at 50% 50%, rgba(242, 196, 92, .22), rgba(0, 0, 0, .45));
+    text-shadow: 0 0 14px rgba(242, 196, 92, .8);
+  }
+
+  .slot-game .slot-controls {
+    gap: 12px; padding: 8px 8px 8px 10px; border-radius: 14px;
+    border: 1px solid rgba(231, 194, 115, .22);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .015)), rgba(10, 10, 12, .6);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08);
+  }
+  .slot-game .slot-controls .row { gap: 6px; }
+  .slot-game .slot-controls .muted.small {
+    padding: 4px 10px; border-radius: 999px; font-size: 10.5px; font-weight: 900; letter-spacing: .14em; text-transform: uppercase;
+    color: #2a1a03; background: linear-gradient(180deg, #f8d97c, #c9962f);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45);
+  }
+  .slot-game .slot-controls .row .btn { border-radius: 999px; min-width: 56px; }
+  .slot-game .slot-controls .row .btn-ghost {
+    border-color: rgba(255, 255, 255, .12); color: #d8d3c8;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, .02));
+  }
+  .slot-game .slot-controls .row .btn-gold {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 0 12px -2px rgba(242, 196, 92, .7);
+  }
+
+  .slot-game .slot-spin {
+    position: relative; overflow: hidden; border-radius: 999px; letter-spacing: .12em;
+    background: linear-gradient(180deg, #ffe79a, #e0b04a 45%, #a97a18);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 0 0 1px rgba(255, 241, 194, .5), 0 8px 22px -6px rgba(242, 196, 92, .8);
+  }
+  .slot-game .slot-spin::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(105deg, transparent calc(var(--sg-shine-x) - 12%), rgba(255, 255, 255, .45) var(--sg-shine-x), transparent calc(var(--sg-shine-x) + 12%));
+    animation: sgShine 3.2s ease-in-out infinite;
+  }
+  .slot-game .slot-spin:disabled::after { animation: none; opacity: 0; }
+  .slot-game .slot-spin:focus-visible { outline: 2px solid #fff1c2; outline-offset: 3px; }
+
+  .slot-game .slot-lines {
+    padding: 8px 12px; border-radius: 12px; color: #f2d58a;
+    border: 1px solid rgba(231, 194, 115, .28);
+    background: linear-gradient(180deg, rgba(242, 196, 92, .1), rgba(242, 196, 92, .03));
+  }
+}
+@keyframes sgShine {
+  0%, 55% { --sg-shine-x: -30%; }
+  100% { --sg-shine-x: 130%; }
+}
+@media (min-width: 761px) and (prefers-reduced-motion: reduce) {
+  .slot-game .slot-spin::after { animation: none; opacity: 0; }
+}

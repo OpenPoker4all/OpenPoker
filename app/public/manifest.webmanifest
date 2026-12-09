@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "No More Middleman",
-  "short_name": "No Middleman",
-  "description": "Free play-money poker by Dan, built for the community. DanGG — full-screen tables, tournaments and rewards.",
+  "name": "OpenPlayers",
+  "short_name": "OpenPlayers",
+  "description": "Free play-money poker by Dan, built for the community. OpenPlayers — full-screen tables, tournaments and rewards.",
   "lang": "en",
   "dir": "ltr",
   "start_url": "/#/",
@@ -15,19 +15,19 @@
   "categories": ["games", "entertainment"],
   "icons": [
     {
-      "src": "/pwa/icon-192.png",
+      "src": "/pwa/op-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/pwa/icon-512.png",
+      "src": "/pwa/op-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/pwa/icon-maskable-512.png",
+      "src": "/pwa/op-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

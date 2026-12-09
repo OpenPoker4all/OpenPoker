@@ -1,5 +1,7 @@
+import { buyInBalance } from '../lib/buyIn';
+import { canInsureSpin, spinChips, spinEntryIntent } from '../lib/spinEntry';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { api, chips, GAME_LABEL, LobbyTable, money, User } from '../lib/api';
+import { api, chips, GAME_LABEL, LobbyTable, User } from '../lib/api';
 import { useApp } from '../lib/store';
 import { sound } from '../lib/sound';
 import { AppHeader, GameTabs } from '../components/AppHeader';
@@ -7,7 +9,8 @@ import { TitleBar } from '../components/TitleBar';
 import { Avatar } from '../components/Avatar';
 import { WaitlistSideActions } from '../components/WaitlistSideActions';
 import { waitCount } from '../lib/waitlist';
-import { DEFAULT_TAB_FILTERS, filterTables, filtersForTab, pillsFor, FilterPrefs, readFilterPrefs, resetExtraFilters, sortTables, SortKey, TabFilters, UNAVAILABLE_TABS, withTabFilters, writeFilterPrefs } from '../lib/lobbyFilters';
+import { DEFAULT_TAB_FILTERS, filterTables, filtersForTab, pillsFor, FilterPrefs, readFilterPrefs, resetExtraFilters, sortTables, SortKey, TabFilters, UNAVAILABLE_TABS, withTabFilters, writeFilterPrefs, stakeMoney } from '../lib/lobbyFilters';
+import { lobbyViewFor, rememberLobbyView, type LobbyView } from '../lib/lobbyView';
 import { LobbyPills } from '../components/LobbyPills';
 import { LobbyFiltersPopover } from '../components/LobbyFiltersPopover';
 import { LobbyGroupRows } from '../components/LobbyGroupRows';
@@ -36,8 +39,13 @@ import { gameRules } from '../lib/gameRules';
 import { PROMO_ART } from '../lib/promoArt';
 import { marketplaceApi, type ManagementAccount } from '../lib/marketplace-api';
 import { ManagementAccessNotice } from '../components/ManagementPlugins';
-import { organizerBillingApi, type BillingMode, type OrganizerTariffs } from '../lib/organizer-billing-api';
+import { organizerBillingApi, type OrganizerBillingConfig } from '../lib/organizer-billing-api';
 import { cashChips } from '../lib/organizer-chips-api';
+import { tableStakes } from '../lib/tableStakes';
+import { playMoney } from '../lib/tournamentMoney';
+import { CoreTournamentBuilder } from '../components/CoreTournamentBuilder';
+import { corePayload, defaultCoreForm, type CoreForm } from '../lib/coreTournament';
+import { appLocale } from '../lib/appLocale';
 
 const PREVIEW_SEATS = [
   { x: 50, y: 8 }, { x: 10, y: 30 }, { x: 90, y: 30 },
@@ -53,7 +61,7 @@ function MiniTable({ table, players }: { table: LobbyTable | null; players: { na
       <div className="mini-arrows" style={{ left: '50%', top: 6, transform: 'translateX(-50%)' }}>▼</div>
       <div className="mini-arrows" style={{ left: '50%', bottom: 4, transform: 'translateX(-50%)' }}>▲</div>
       <div className="buyin-range">
-        Buy-in Range<br /><b>{table.chip_economy ? `${table.min_buyin.toLocaleString()} - ${cashChips(table.max_buyin)}` : `${money(table.min_buyin, true)} - ${money(table.max_buyin, true)}`}</b>
+        Buy-in Range<br /><b>{table.chip_economy ? `${table.min_buyin.toLocaleString(appLocale())} - ${cashChips(table.max_buyin)}` : `${playMoney(table.min_buyin, true)} - ${playMoney(table.max_buyin, true)}`}</b>
       </div>
       {PREVIEW_SEATS.map((pos, i) => {
         const p = players[i];
@@ -76,11 +84,11 @@ function MiniTable({ table, players }: { table: LobbyTable | null; players: { na
 }
 
 function fmtStakes(t: LobbyTable) {
-  return t.chip_economy ? `${t.sb.toLocaleString()} / ${cashChips(t.bb)}` : `${money(t.sb, true)} / ${money(t.bb, true)}`;
+  return t.chip_economy ? `${t.sb.toLocaleString(appLocale())} / ${cashChips(t.bb)}` : `${stakeMoney(t.sb)} / ${stakeMoney(t.bb)}`;
 }
 
 function tableAmount(t: LobbyTable, amount: number) {
-  return t.chip_economy ? cashChips(amount) : money(amount);
+  return t.chip_economy ? cashChips(amount) : canInsureSpin(t) ? spinChips(amount) : playMoney(amount);
 }
 
 /** `?game=<tab>` picks a lobby tab; plain `?play=1` means Hold'em (the phone shows its game list first). */
@@ -92,24 +100,29 @@ function playRouteTab(route: string): string | null {
 }
 
 export function Lobby() {
-  const { user, route, navigate, toast, refreshUser, setOpeningTable } = useApp();
+  const { user, meta, route, navigate, toast, refreshUser, setOpeningTable } = useApp();
   const isPhone = useIsPhone();
   const [data, setData] = useState<any>(null);
   const [gameTab, setGameTab] = useState(playRouteTab(route) ?? 'holdem');
   const [selected, setSelected] = useState<string | null>(null);
+  const [insuredSpin, setInsuredSpin] = useState(false);
   const [buyinTable, setBuyinTable] = useState<LobbyTable | null>(null);
   const [buyin, setBuyin] = useState(0);
   const [seat, setSeat] = useState<number | null>(null);
   const [rushInfoOpen, setRushInfoOpen] = useState(false);
   const [gameInfoOpen, setGameInfoOpen] = useState(false);
-  const [hostOpen, setHostOpen] = useState(false);
+  const hostQuery = new URLSearchParams(route.split('?')[1] || '').get('host');
+  const [hostOpen, setHostOpen] = useState(Boolean(user && hostQuery));
+  const [hostEconomy, setHostEconomy] = useState<'play_money' | 'organizer'>(new URLSearchParams(route.split('?')[1] || '').get('economy') === 'organizer' ? 'organizer' : 'play_money');
+  const hostPlayMoney = hostEconomy === 'play_money';
   const [hostBusy, setHostBusy] = useState(false);
   const [hostForm, setHostForm] = useState({ name: '', game: 'holdem', seats: 6, sb: 200, bb: 400, min_buyin: 8000, max_buyin: 40000, bombPot: false });
+  const [hostRake, setHostRake] = useState({ rakePercent: 5, rakeCap: 300 });
   const [myHosts, setMyHosts] = useState<any[]>([]);
   const [myTourneys, setMyTourneys] = useState<any[]>([]);
-  const [hostKind, setHostKind] = useState<'cash' | 'tournament' | 'spin'>('cash');
-  const [hostSpinForm, setHostSpinForm] = useState({ name: '', stake: 5000, start_at: '' });
-  const [hostBilling, setHostBilling] = useState<{ mode: BillingMode; tariffs: OrganizerTariffs } | null>(null);
+  const [hostKind, setHostKind] = useState<'cash' | 'tournament' | 'spin'>(hostQuery === 'spin' || hostQuery === 'tournament' ? hostQuery : 'cash');
+  const [hostSpinForm, setHostSpinForm] = useState({ name: '', stake: 5000, rakePercent: 5, start_at: '' });
+  const [hostBilling, setHostBilling] = useState<OrganizerBillingConfig | null>(null);
   const hostKeys = useRef(new Map<string, string>());
   const [hostManagement, setHostManagement] = useState<ManagementAccount | null>(null);
   const [hostAccessLoading, setHostAccessLoading] = useState(false);
@@ -117,8 +130,12 @@ export function Lobby() {
   const [hostAccessRetry, setHostAccessRetry] = useState(0);
   const [hostListError, setHostListError] = useState('');
   const hostDialogRef = useRef<HTMLDivElement>(null);
-  const [hostTourneyForm, setHostTourneyForm] = useState({ name: '', format: 'NLH', buyin: 1000, fee: 100, gtd: 0, starting_stack: 10000, blind_speed: 8, late_reg: 90, mode: 'STANDARD', bounty: 0, ticket: '', start_at: new Date(Date.now() + 3600000).toISOString().slice(0, 16) });
-  const [viewMode, setViewMode] = useState<'table' | 'group'>('table');
+  const [hostTourneyForm, setHostTourneyForm] = useState({ name: '', format: 'NLH', buyin: 1000, fee: 100, gtd: 0, starting_stack: 10000, max_players: 1000, blind_speed: 8, late_reg: 0, mode: 'STANDARD', bounty: 0, ticket: '', target_tournament_id: '', start_at: (() => { const date = new Date(Date.now() + 3600000); return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16); })() });
+  const [coreForm, setCoreForm] = useState<CoreForm>(() => defaultCoreForm(hostTourneyForm.start_at));
+  const [coreSupport, setCoreSupport] = useState<Record<string, Record<string, { supported: boolean; reason: string }>> | null>(null);
+  const [classicBuilder, setClassicBuilder] = useState(false);
+  const [viewMode, setViewModeState] = useState<LobbyView>(() => lobbyViewFor(undefined, !window.matchMedia('(max-width: 760px)').matches));
+  const setViewMode = (view: LobbyView) => { setViewModeState(view); rememberLobbyView(view); };
   const [promoIdx, setPromoIdx] = useState(0);
   const [promoPaused, setPromoPaused] = useState(false);
   const [sortKey, setSortKey] = useState<SortKey>('bb');
@@ -179,7 +196,7 @@ export function Lobby() {
     const list = filterTables(data.tables, { ...filters, tab: gameTab, favs });
     return sortTables(list, gameTab, sortKey, sortDir);
   }, [data, gameTab, sortKey, sortDir, filterPrefs, favs]);
-  // Watched tables behind the DanGG.TV row: busiest public tables, best first.
+  // Watched tables behind the OpenPlayers.TV row: busiest public tables, best first.
   const liveStreams = useMemo(() => [...tables].filter((t) => !t.private).sort((a, b) => b.players - a.players).slice(0, 4), [tables]);
 
   useEffect(() => {
@@ -215,7 +232,7 @@ export function Lobby() {
   useEffect(() => {
     if (!hostOpen) return;
     const previous = document.activeElement as HTMLElement | null;
-    const frame = window.requestAnimationFrame(() => hostDialogRef.current?.querySelector<HTMLButtonElement>('button')?.focus());
+    const frame = window.requestAnimationFrame(() => { const dialog = hostDialogRef.current; if (dialog && !dialog.contains(document.activeElement)) dialog.querySelector<HTMLButtonElement>('button')?.focus(); });
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') { event.preventDefault(); setHostOpen(false); return; }
       if (event.key !== 'Tab' || !hostDialogRef.current) return;
@@ -240,14 +257,15 @@ export function Lobby() {
     Promise.allSettled([api.hostTables(), api.hostTournaments()]).then(([tablesResult, eventsResult]) => {
       if (cancelled) return;
       if (tablesResult.status === 'fulfilled') setMyHosts(tablesResult.value.tables || []);
-      if (eventsResult.status === 'fulfilled') setMyTourneys(eventsResult.value.tournaments || []);
+      if (eventsResult.status === 'fulfilled') { setMyTourneys(eventsResult.value.tournaments || []); setCoreSupport(eventsResult.value.coreTypes || null); }
       if (tablesResult.status === 'rejected' || eventsResult.status === 'rejected') setHostListError('Some of your existing games could not be loaded. Try again to refresh the list.');
     });
     return () => { cancelled = true; };
   }, [hostOpen, user?.id, hostAccessRetry]);
   const hostProductId = hostKind === 'spin' ? 'spin-and-go-manager' : hostKind === 'tournament' ? 'tournaments-manager' : 'cash-games-manager';
   const hostAccess = hostManagement?.access.find((entry) => entry.product_id === hostProductId);
-  const hostCanManage = !hostAccessLoading && !hostAccessError && hostBilling !== null && Boolean(hostAccess?.can_manage);
+  const hostCanManage = hostPlayMoney || !hostAccessLoading && !hostAccessError && hostBilling !== null && Boolean(hostAccess?.can_manage);
+  const hostUsesChips = !hostPlayMoney && hostBilling?.chip_mode === 'enforce';
 
   const requestKey = (payload: object) => {
     const identity = JSON.stringify(payload);
@@ -274,13 +292,14 @@ export function Lobby() {
 
   const openJoin = (t: LobbyTable) => {
     sound.play('click', { volume: .6 });
+    setInsuredSpin(false);
     setBuyinTable(t);
     const pct = Math.max(0, Math.min(100, Number(localStorage.getItem('ggpoker.buyinPct') || 0)));
     const preferred = pct > 0 ? Math.round((t.max_buyin * pct) / 100 / 100) * 100 : t.min_buyin;
     const amount = Math.max(t.min_buyin, Math.min(t.max_buyin, preferred));
     setBuyin(amount);
     setSeat(null);
-    if (localStorage.getItem('ggpoker.autoBuyin') === '1' && user && user.balance >= amount) {
+    if (!canInsureSpin(t) && localStorage.getItem('ggpoker.autoBuyin') === '1' && user && user.balance >= amount) {
       if (localStorage.getItem('ggpoker.newWindowTables') === '1') {
         window.open(`${location.origin}/#/table/${t.id}?buyin=${amount}`, '_blank', 'width=1200,height=961');
       } else {
@@ -290,49 +309,48 @@ export function Lobby() {
     }
   };
 
-  const confirmJoin = async () => {
+  const confirmJoin = (newWindow = localStorage.getItem('ggpoker.newWindowTables') === '1') => {
     if (!buyinTable) return;
     if (!user) { navigate('/login'); return; }
-    if (user.balance < buyin) {
+    const insured = canInsureSpin(buyinTable) && insuredSpin;
+    if (buyInBalance(buyinTable, user.balance) < buyin * (insured ? 2 : 1)) {
       toast({ kind: 'error', title: 'Not enough balance', body: 'Visit the cashier to top up your play balance.' });
       return;
     }
-    const url = `${location.origin}/#/table/${buyinTable.id}?buyin=${buyin}${seat != null ? `&seat=${seat}` : ''}`;
-    if (localStorage.getItem('ggpoker.newWindowTables') === '1') {
-      window.open(url, '_blank', 'width=1200,height=961');
-      setBuyinTable(null);
-      setOpeningTable(null);
-    } else {
-      setOpeningTable(buyinTable.id);
-      setBuyinTable(null);
-      navigate(`/table/${buyinTable.id}?buyin=${buyin}${seat != null ? `&seat=${seat}` : ''}`);
-    }
+    const intent = insured ? spinEntryIntent(buyinTable.id,user.id,buyin) : null;
+    const path = `/table/${buyinTable.id}?buyin=${buyin}${seat != null ? `&seat=${seat}` : ''}${intent ? `&spinEntry=${intent}` : ''}`;
+    if (newWindow) window.open(`${location.origin}/#${path}`, '_blank', 'width=1200,height=961');
+    else { setOpeningTable(buyinTable.id); navigate(path); }
+    setBuyinTable(null);
   };
 
   const createHost = async () => {
     if (hostBusy || !hostCanManage) return;
-    const payload = { ...hostForm, name: hostForm.name.trim() || `${user?.nick || 'My'} table` };
-    if (hostBilling?.mode === 'enforce' && !window.confirm(`Create “${payload.name}” paused and debit $${(hostBilling.tariffs.cash_setup / 100).toFixed(2)} setup credits? Start it later in Marketplace for $${(hostBilling.tariffs.cash_hour / 100).toFixed(2)} per active hour.`)) return;
+    const payload = { economy: hostEconomy, ...hostForm, ...((hostPlayMoney || hostUsesChips) ? hostRake : {}), name: hostForm.name.trim() || `${user?.nick || 'My'} table` };
+    if (!hostPlayMoney && hostBilling?.mode === 'enforce' && !window.confirm(`Create “${payload.name}” paused and debit $${(hostBilling.tariffs.cash_setup / 100).toFixed(2)} setup credits? Active hours cost $5 down to $1, paid upfront, based on your lifetime paid table-hours. Check your next-hour price in Organiser.`)) return;
     const replay = requestKey(payload);
     setHostBusy(true);
     try {
       const r = await api.hostTable({ ...payload, idempotencyKey: replay.key });
       hostKeys.current.delete(replay.identity);
-      toast({ kind: 'success', title: 'Private table created', body: hostBilling?.mode === 'enforce' ? 'The table is paused. Start and manage billing in Marketplace.' : 'Share the table link or take a seat now.' });
+      toast({ kind: 'success', title: 'Private table created', body: !hostPlayMoney && hostBilling?.mode === 'enforce' ? 'The table is paused. Start and manage billing in Organiser.' : 'Share the table link or take a seat now.' });
       setHostOpen(false);
       await load();
-      navigate(hostBilling?.mode === 'enforce' ? '/marketplace' : `/table/${r.id}?buyin=${hostForm.min_buyin}`);
+      navigate(!hostPlayMoney && hostBilling?.mode === 'enforce' ? '/organiser?tab=my-tables' : `/table/${r.id}?buyin=${hostForm.min_buyin}`);
     } catch (e: any) {
       toast({ kind: 'error', title: 'Could not host table', body: e.message });
     } finally { setHostBusy(false); }
   };
 
-  const createHostTournament = async () => {
-    if (hostBusy || !hostCanManage) return;
-    if (hostBilling?.mode === 'enforce' && hostTourneyForm.mode === 'SATELLITE') { toast({ kind: 'error', title: 'Cash Chip satellites are not available', body: 'A satellite must first be bound to a target tournament.' }); return; }
-    if (!Number.isFinite(Date.parse(hostTourneyForm.start_at))) { toast({ kind: 'error', title: 'Choose a valid tournament start time' }); return; }
-    const payload = { ...hostTourneyForm, start_at: new Date(hostTourneyForm.start_at).toISOString() };
-    if (hostBilling?.mode === 'enforce' && !window.confirm(`Create tournament “${payload.name || `${user?.nick || 'My'} tournament`}” and debit $${(hostBilling.tariffs.tournament_setup / 100).toFixed(2)} setup credits?`)) return;
+  const createCoreTournament = async () => {
+    const startMs = Date.parse(coreForm.start_at);
+    if (!Number.isFinite(startMs)) { toast({ kind: 'error', title: 'Choose a valid tournament start time' }); return; }
+    if (coreForm.type === 'satellite' && !coreForm.target_tournament_id) { toast({ kind: 'error', title: 'Choose the event this satellite awards seats to' }); return; }
+    if (coreForm.multi_day && coreForm.type !== 'satellite') {
+      const finalMs = Date.parse(coreForm.final_start_at);
+      if (!Number.isFinite(finalMs) || finalMs <= startMs) { toast({ kind: 'error', title: 'The Final Day must start after Day 1' }); return; }
+    }
+    const payload = corePayload(coreForm, new Date(startMs).toISOString());
     const replay = requestKey(payload);
     setHostBusy(true);
     try {
@@ -346,27 +364,49 @@ export function Lobby() {
     } finally { setHostBusy(false); }
   };
 
+  const createHostTournament = async () => {
+    if (hostBusy || !hostCanManage) return;
+    if (hostPlayMoney && !classicBuilder) { await createCoreTournament(); return; }
+    if (!hostPlayMoney && hostUsesChips && hostTourneyForm.mode === 'SATELLITE' && !hostTourneyForm.target_tournament_id) { toast({ kind: 'error', title: 'Choose the target tournament', body: 'Select one of your future Cash Chip standard tournaments.' }); return; }
+    if (!Number.isFinite(Date.parse(hostTourneyForm.start_at))) { toast({ kind: 'error', title: 'Choose a valid tournament start time' }); return; }
+    const payload = { economy: hostEconomy, ...hostTourneyForm, start_at: new Date(hostTourneyForm.start_at).toISOString() };
+    if (!hostPlayMoney && hostBilling?.mode === 'enforce' && !window.confirm(`Create tournament “${payload.name || `${user?.nick || 'My'} tournament`}” and debit $${(hostBilling.tariffs.tournament_setup / 100).toFixed(2)} setup credits?`)) return;
+    const replay = requestKey(payload);
+    setHostBusy(true);
+    try {
+      const r = await api.hostTournament({ ...payload, idempotencyKey: replay.key });
+      hostKeys.current.delete(replay.identity);
+      toast({ kind: 'success', title: 'Private tournament created', body: 'Copy the invite link or open the event.' });
+      setHostOpen(false);
+      navigate(!hostPlayMoney && hostBilling?.mode === 'enforce' ? '/organiser?tab=my-tables' : `/tournaments?id=${r.id}`);
+    } catch (e: any) {
+      toast({ kind: 'error', title: 'Could not host tournament', body: e.message });
+    } finally { setHostBusy(false); }
+  };
+
   const createHostSpin = async () => {
     if (hostBusy || !hostCanManage) return;
     if (hostSpinForm.start_at && !Number.isFinite(Date.parse(hostSpinForm.start_at))) { toast({ kind: 'error', title: 'Choose a valid Spin start time' }); return; }
-    const payload = { name: hostSpinForm.name.trim() || `${user?.nick || 'My'} Spin & Go`, game: 'spingold', seats: 3, sb: 10, bb: 20, min_buyin: hostSpinForm.stake, max_buyin: hostSpinForm.stake, ...(hostSpinForm.start_at ? { start_at: new Date(hostSpinForm.start_at).toISOString() } : {}) };
-    if (hostBilling?.mode === 'enforce' && !window.confirm(`Create Spin & Go “${payload.name}” and debit $${(hostBilling.tariffs.spin_setup / 100).toFixed(2)} setup credits${hostSpinForm.start_at ? ` for ${new Date(hostSpinForm.start_at).toLocaleString()}` : ''}?`)) return;
+    const payload = { economy: hostEconomy, name: hostSpinForm.name.trim() || `${user?.nick || 'My'} Spin & Go`, game: 'spingold', seats: 3, sb: 10, bb: 20, min_buyin: hostSpinForm.stake, max_buyin: hostSpinForm.stake, rakePercent: hostSpinForm.rakePercent, ...(hostSpinForm.start_at ? { start_at: new Date(hostSpinForm.start_at).toISOString() } : {}) };
+    if (!hostPlayMoney && hostBilling?.mode === 'enforce' && !window.confirm(`Create Spin & Go “${payload.name}” and debit $${(hostBilling.tariffs.spin_setup / 100).toFixed(2)} setup credits${hostSpinForm.start_at ? ` for ${new Date(hostSpinForm.start_at).toLocaleString(appLocale())}` : ''}?`)) return;
     const replay = requestKey(payload);
     setHostBusy(true);
     try {
       const result = await api.hostTable({ ...payload, idempotencyKey: replay.key });
       hostKeys.current.delete(replay.identity);
-      toast({ kind: 'success', title: 'Private Spin & Go created', body: 'Invite three players to start the play-money game.' });
+      toast({ kind: 'success', title: 'Private Spin & Go created', body: hostUsesChips ? 'Open entries and invite three players.' : 'Invite three players to start the play-money game.' });
       setHostOpen(false);
       await load();
-      navigate(`/table/${result.id}?buyin=${hostSpinForm.stake}`);
+      navigate(hostUsesChips ? '/organiser?tab=my-tables' : `/table/${result.id}?buyin=${hostSpinForm.stake}`);
     } catch (error: unknown) {
       toast({ kind: 'error', title: 'Could not host Spin & Go', body: error instanceof Error ? error.message : 'Please try again.' });
     } finally { setHostBusy(false); }
   };
 
   const copyTourneyLink = async (id: string) => {
-    const link = `${location.origin}/#/tournaments?id=${id}`;
+    let link: string;
+    try { link = await api.tournamentInviteLink(id); }
+    catch { toast({ kind: 'error', title: 'Could not get tournament invite' }); return; }
     try { await navigator.clipboard.writeText(link); toast({ kind: 'success', title: 'Tournament invite copied', body: link }); }
     catch { toast({ kind: 'info', title: 'Copy this link', body: link }); }
   };
@@ -410,14 +450,15 @@ export function Lobby() {
     }
     return (
       <>
-        <TitleBar online={192203} />
-        <AppHeader online={192203} jackpot={199026635} user={user} activeTop="poker" />
+        <TitleBar online={meta.online} />
+        <AppHeader online={meta.online} jackpot={199026635} user={user} activeTop="poker" />
         <div className="empty-state">Loading lobby…</div>
       </>
     );
   }
 
-  const online = data?.online || 192203;
+  // One figure everywhere: the top bar reads meta.online, so the feed does too (the lobby poll is only a fallback).
+  const online = Number(meta?.online) || data?.online || 0;
   // Phone shell: Home and the Poker game list replace the desktop lobby; a picked game keeps the table list.
   const phoneView = !isPhone ? null : gameTab === 'home' ? 'home' : playRouteTab(route) === null ? 'games' : 'tables';
   const pickGame = (tab: string) => { sound.play('click', { volume: .6 }); navigate(`/?play=1&game=${tab}`); };
@@ -525,14 +566,14 @@ export function Lobby() {
                       {t.pro && <span className="tag pro">PRO</span>}
                     </div>
                     <div className="c-stakes">{fmtStakes(t)}</div>
-                    <div className="c-buyin">{t.chip_economy ? t.min_buyin.toLocaleString() : money(t.min_buyin, true)}</div>
+                    <div className="c-buyin">{t.chip_economy ? t.min_buyin.toLocaleString(appLocale()) : playMoney(t.min_buyin, true)}</div>
                     <div className="player-bars">
                       {Array.from({ length: t.seats }).map((_, i) => (
                         <i key={i} className={i < t.players ? 'on' : ''} />
                       ))}
                     </div>
                     <div className={'wait-cell' + (waitCount(t) ? ' has-wait' : '')}>{t.myWait ? <i className="queued-dot" title={`You are #${t.myWait}`} aria-label={`You are #${t.myWait} on the waiting list`} /> : null}{waitCount(t)}</div>
-                    <div className={t.avgPot ? 'c-pot' : 'zero'}>{t.avgPot ? (t.chip_economy ? t.avgPot.toLocaleString() : money(t.avgPot, true)) : '-'}</div>
+                    <div className={t.avgPot ? 'c-pot' : 'zero'}>{t.avgPot ? (t.chip_economy ? t.avgPot.toLocaleString(appLocale()) : playMoney(t.avgPot, true)) : '-'}</div>
                     <div className={t.vpip ? '' : 'zero'}>{t.vpip ? t.vpip + '%' : '-'}</div>
                     <div className={t.handsPerHour ? '' : 'zero'}>{t.handsPerHour || '-'}</div>
                   </div>
@@ -555,6 +596,16 @@ export function Lobby() {
                 <button className={viewMode === 'group' ? 'on' : ''} onClick={() => setViewMode('group')}>Group View</button>
                 <button className={viewMode === 'table' ? 'on' : ''} onClick={() => setViewMode('table')}>Table View</button>
               </div>
+              {table && (
+                <div className="side-table-head">
+                  <b>{table.name}</b>
+                  <span className="side-table-meta">
+                    <i>{fmtStakes(table)}</i>
+                    <em>{GAME_LABEL[table.game]} · {table.speed}</em>
+                    <small>{table.players}/{table.seats} seated</small>
+                  </span>
+                </div>
+              )}
               <div className="mini-table-wrap">
                 <MiniTable table={table} players={previewPlayers} />
               </div>
@@ -568,17 +619,18 @@ export function Lobby() {
             </>
           )}
           {isRushTab && <RushSidePanel leaderboard={data?.rushLeaderboard} myId={user?.id} onShowInfo={() => setRushInfoOpen(true)} />}
-          {gameTab === 'spin' && <SpinInfoPanel buyIn={table && table.game === 'spingold' ? table.min_buyin : null} formatChips={(n) => money(n)} />}
+          {gameTab === 'spin' && <SpinInfoPanel table={table?.game === 'spingold' ? table : null} />}
           {!isRushTab && gameTab !== 'spin' && <div className="mini-stats">
-            <div className="between"><span className="muted small">Last jackpot</span><b className="gold">{money(data?.jackpot || 0)}</b></div>
+            <div className="between"><span className="muted small">Last jackpot</span><b className="gold">{playMoney(data?.jackpot || 0)}</b></div>
+            {(data?.recentWinners || []).length > 0 && <div className="mini-stats-label">Recent winners</div>}
             {(data?.recentWinners || []).slice(0, 3).map((w: any, i: number) => (
-              <div key={i} className="between"><span className="muted small">{w.nick}</span><span className="small">{money(w.amount)}</span></div>
+              <div key={i} className="between"><span className="muted small">{w.nick}</span><span className="small">{playMoney(w.amount)}</span></div>
             ))}
           </div>}
           <div style={{ flex: 1 }} />
-          <div style={{ padding: '6px 8px', fontSize: 11, color: '#777', borderTop: '1px solid #222' }}>
+          {(!table || unavailable) && <div style={{ padding: '6px 8px', fontSize: 11, color: '#777', borderTop: '1px solid #222' }}>
             {table ? GAME_LABEL[table.game] : ''} · {table ? table.speed : ''}
-          </div>
+          </div>}
         </div>}
 
         <AccountRail />
@@ -654,7 +706,11 @@ export function Lobby() {
                   ))}
                 </div>
               </div>
-              <div className="field">
+              {canInsureSpin(buyinTable) ? <div className="field">
+                <p>Spin entry: <b>{spinChips(buyin)}</b></p>
+                <label><input type="checkbox" checked={insuredSpin} onChange={e => setInsuredSpin(e.target.checked)} /> Add Spin insurance · {spinChips(buyin)}</label>
+                <p>On ×2, your entry and insurance cost are returned immediately. You still play for the prize. Other multipliers pay no insurance refund.</p>
+              </div> : <>              <div className="field">
                 <label>Buy-in amount</label>
                 <input
                   type="range"
@@ -681,17 +737,12 @@ export function Lobby() {
                     {Math.round(f * 100)}%
                   </button>
                 ))}
-              </div>
+              </div></>}
             </div>
             <div className="modal-foot">
               <button className="btn btn-dark" onClick={() => setBuyinTable(null)}>Cancel</button>
-              <button className="btn btn-dark buyin-newwin" onClick={() => {
-                if (!buyinTable) return;
-                const url = `${location.origin}/#/table/${buyinTable.id}?buyin=${buyin}${seat != null ? `&seat=${seat}` : ''}`;
-                window.open(url, '_blank', 'width=1200,height=961');
-                setBuyinTable(null);
-              }}>New window</button>
-              <button className="btn btn-red" onClick={confirmJoin}>Take a seat · {tableAmount(buyinTable, buyin)}</button>
+              <button className="btn btn-dark buyin-newwin" onClick={() => confirmJoin(true)}>New window</button>
+              <button className="btn btn-red" onClick={() => confirmJoin()}>Take a seat · {tableAmount(buyinTable, buyin * (canInsureSpin(buyinTable) && insuredSpin ? 2 : 1))}</button>
             </div>
           </div>
         </div>
@@ -707,17 +758,18 @@ export function Lobby() {
                 <button className={hostKind === 'tournament' ? 'on' : ''} onClick={() => setHostKind('tournament')}>Tournament</button>
                 <button className={hostKind === 'spin' ? 'on' : ''} onClick={() => setHostKind('spin')}>Spin & Go</button>
               </div>
-              <ManagementAccessNotice name={hostKind === 'cash' ? 'Cash Games Manager' : hostKind === 'spin' ? 'Spin & Go Manager' : 'Tournaments Manager'} access={hostAccess} mode={hostManagement?.mode} loading={hostAccessLoading} error={hostAccessError} onRetry={() => setHostAccessRetry((value) => value + 1)} onMarketplace={() => { setHostOpen(false); navigate('/marketplace'); }} />
-              {hostBilling?.mode === 'enforce' ? <p className="muted small">Service-credit setup fee: {hostKind === 'cash' ? `$${(hostBilling.tariffs.cash_setup / 100).toFixed(2)}; the table is created paused, then costs $${(hostBilling.tariffs.cash_hour / 100).toFixed(2)} per active hour, paid upfront.` : hostKind === 'tournament' ? `$${(hostBilling.tariffs.tournament_setup / 100).toFixed(2)}; later rescheduling costs $${(hostBilling.tariffs.reschedule / 100).toFixed(2)}.` : `$${(hostBilling.tariffs.spin_setup / 100).toFixed(2)}; later rescheduling costs $${(hostBilling.tariffs.reschedule / 100).toFixed(2)}.`} Manage the resource and balance in Marketplace.</p> : <p className="muted small">Service-credit billing is inactive on this installation; legacy hosting remains available.</p>}
+              <label className="admin-label" htmlFor="host-economy">Game economy</label><select id="host-economy" className="admin-select" value={hostEconomy} onChange={(e) => setHostEconomy(e.target.value as 'play_money' | 'organizer')}><option value="play_money">Play Money · free testing</option><option value="organizer">Organiser · paid services</option></select>
+              {hostPlayMoney ? <p role="status">Free Play Money testing. No membership, service credits or organizer Cash Chips are used.</p> : <ManagementAccessNotice name={hostKind === 'cash' ? 'Cash Games Manager' : hostKind === 'spin' ? 'Spin & Go Manager' : 'Tournaments Manager'} access={hostAccess} mode={hostManagement?.mode} loading={hostAccessLoading} error={hostAccessError} onRetry={() => setHostAccessRetry((value) => value + 1)} onMarketplace={() => { setHostOpen(false); navigate('/marketplace'); }} />}
+              {!hostPlayMoney && (hostBilling?.mode === 'enforce' ? <p className="muted small">Service-credit setup fee: {hostKind === 'cash' ? `$${(hostBilling.tariffs.cash_setup / 100).toFixed(2)}; the table is created paused, then costs $5 down to $1 per active hour, paid upfront, based on your lifetime paid table-hours.` : hostKind === 'tournament' ? `$${(hostBilling.tariffs.tournament_setup / 100).toFixed(2)}; later rescheduling costs $${(hostBilling.tariffs.reschedule / 100).toFixed(2)}.` : `$${(hostBilling.tariffs.spin_setup / 100).toFixed(2)}; later rescheduling costs $${(hostBilling.tariffs.reschedule / 100).toFixed(2)}.`} Manage the resource and balance in Marketplace.</p> : <p className="muted small">Service-credit billing is inactive on this installation; legacy hosting remains available.</p>)}
               {hostListError && <p className="mg-error" role="alert">{hostListError} <button type="button" className="mg-link" onClick={() => setHostAccessRetry((value) => value + 1)}>Try again</button></p>}
               {hostKind === 'cash' && (<>
-                <p className="muted small" style={{ marginTop: 0 }}>Local play-money table. Only you and players with the table link can see it.</p>
+                <p className="muted small" style={{ marginTop: 0 }}>{hostUsesChips ? 'Organizer Cash Chips only. Rake is deducted from eligible pots and burned; the cap is per hand.' : 'Local play-money table.'} Only you and players with the table link can see it.</p>
                 {myHosts.some((entry) => entry.game !== 'spingold') && (
                   <div className="host-list">
                     <div className="panel-title" style={{ marginBottom: 4 }}>Your private tables</div>
                     {myHosts.filter((entry) => entry.game !== 'spingold').map((t) => (
                       <div key={t.id} className="host-row">
-                        <div><b>{t.name}</b><span>{t.game} · {t.seats}-max · {money(t.sb)}/{money(t.bb)}</span></div>
+                        <div><b>{t.name}</b><span>{t.game} · {t.seats}-max · {tableStakes(t)}</span></div>
                         <button className="btn btn-ghost btn-sm" onClick={() => copyHostLink(t.id)}>Copy invite</button>
                         <button className="btn btn-ghost btn-sm" onClick={() => deleteHost(t.id)}>Delete</button>
                       </div>
@@ -730,17 +782,21 @@ export function Lobby() {
                 <div className="grid g2" style={{ marginTop: 10 }}>
                   <div><label className="admin-label">Game</label><select className="admin-select" style={{ width: '100%' }} value={hostForm.game} onChange={(e) => setHostForm({ ...hostForm, game: e.target.value })}><option value="holdem">No-limit Hold'em</option><option value="omaha">PLO 4</option><option value="omaha5">PLO 5</option><option value="omaha6">PLO 6</option><option value="shortdeck">Short Deck</option></select></div>
                   <div><label className="admin-label">Seats</label><input className="admin-input" type="number" min={2} max={9} value={hostForm.seats} onChange={(e) => setHostForm({ ...hostForm, seats: Number(e.target.value) })} /></div>
-                  <div><label className="admin-label">Small blind (cents)</label><input className="admin-input" type="number" min={1} value={hostForm.sb} onChange={(e) => setHostForm({ ...hostForm, sb: Number(e.target.value) })} /></div>
-                  <div><label className="admin-label">Big blind (cents)</label><input className="admin-input" type="number" min={2} value={hostForm.bb} onChange={(e) => setHostForm({ ...hostForm, bb: Number(e.target.value) })} /></div>
-                  <div><label className="admin-label">Min buy-in (cents)</label><input className="admin-input" type="number" min={1} value={hostForm.min_buyin} onChange={(e) => setHostForm({ ...hostForm, min_buyin: Number(e.target.value) })} /></div>
-                  <div><label className="admin-label">Max buy-in (cents)</label><input className="admin-input" type="number" min={1} value={hostForm.max_buyin} onChange={(e) => setHostForm({ ...hostForm, max_buyin: Number(e.target.value) })} /></div>
+                  <div><label className="admin-label">Small blind ({hostUsesChips ? 'Cash Chips' : 'cents'})</label><input className="admin-input" type="number" min={1} value={hostForm.sb} onChange={(e) => setHostForm({ ...hostForm, sb: Number(e.target.value) })} /></div>
+                  <div><label className="admin-label">Big blind ({hostUsesChips ? 'Cash Chips' : 'cents'})</label><input className="admin-input" type="number" min={2} value={hostForm.bb} onChange={(e) => setHostForm({ ...hostForm, bb: Number(e.target.value) })} /></div>
+                  <div><label className="admin-label">Min buy-in ({hostUsesChips ? 'Cash Chips' : 'cents'})</label><input className="admin-input" type="number" min={1} value={hostForm.min_buyin} onChange={(e) => setHostForm({ ...hostForm, min_buyin: Number(e.target.value) })} /></div>
+                  <div><label className="admin-label">Max buy-in ({hostUsesChips ? 'Cash Chips' : 'cents'})</label><input className="admin-input" type="number" min={1} value={hostForm.max_buyin} onChange={(e) => setHostForm({ ...hostForm, max_buyin: Number(e.target.value) })} /></div>
+                  {(hostPlayMoney || hostUsesChips) && <>
+                    <div><label className="admin-label" htmlFor="host-rake-percent">Rake (%)</label><select id="host-rake-percent" className="admin-select" value={hostRake.rakePercent} onChange={(e) => setHostRake({ ...hostRake, rakePercent: Number(e.target.value) })}>{[2, 3, 4, 5].map((rate) => <option key={rate} value={rate}>{rate}%</option>)}</select></div>
+                    <div><label className="admin-label" htmlFor="host-rake-cap">Rake cap per hand ({hostPlayMoney ? 'Play Money cents' : 'Cash Chips'})</label><input id="host-rake-cap" className="admin-input" type="number" min={1} max={9000000000} step={1} required value={hostRake.rakeCap} onChange={(e) => setHostRake({ ...hostRake, rakeCap: Number(e.target.value) })} /></div>
+                  </>}
                   <label className="switch-row" style={{ gridColumn: '1 / -1' }}><span>Bomb pot — everyone antes, action starts on the flop</span><input type="checkbox" checked={hostForm.bombPot} onChange={(e) => setHostForm({ ...hostForm, bombPot: e.target.checked })} /></label>
                 </div>
-                <p className="muted small">Stakes are stored in cents. Example: 200/400 = $2/$4. Max buy-in must be at least the minimum.</p>
+                <p className="muted small">{hostUsesChips ? 'Stakes, buy-ins and the rake cap use whole Cash Chips belonging to this organizer.' : 'Stakes are stored in cents. Example: 200/400 = $2/$4.'} Max buy-in must be at least the minimum.</p>
               </>)}
 
               {hostKind === 'tournament' && (<>
-                <p className="muted small" style={{ marginTop: 0 }}>Private freezeout. Registrants need the invite link.</p>
+                <p className="muted small" style={{ marginTop: 0 }}>{hostPlayMoney && !classicBuilder ? 'Private tournament.' : 'Private freezeout.'} Registrants need the invite link. {hostUsesChips ? 'Tickets use this organiser’s Cash Chips; registration closes at the scheduled start. No re-entry or add-ons. There is no hourly tournament charge.' : 'Play Money testing uses virtual balances and costs no service credits.'}</p>
                 {myTourneys.length > 0 && (
                   <div className="host-list">
                     <div className="panel-title" style={{ marginBottom: 4 }}>Your private tournaments</div>
@@ -754,25 +810,45 @@ export function Lobby() {
                     <div style={{ height: 10 }} />
                   </div>
                 )}
+                {hostPlayMoney && <div className="ctb-mode" role="tablist" aria-label="Builder">
+                  <button type="button" role="tab" aria-selected={!classicBuilder} className={`btn btn-sm ${classicBuilder ? 'btn-ghost' : 'btn-gold'}`} onClick={() => setClassicBuilder(false)}>Tournament types</button>
+                  <button type="button" role="tab" aria-selected={classicBuilder} className={`btn btn-sm ${classicBuilder ? 'btn-gold' : 'btn-ghost'}`} onClick={() => setClassicBuilder(true)}>Classic</button>
+                </div>}
+                {hostPlayMoney && !classicBuilder && <CoreTournamentBuilder form={coreForm} onChange={setCoreForm} support={coreSupport?.play_money} events={myTourneys} playMoney={hostPlayMoney} />}
+                {(!hostPlayMoney || classicBuilder) && <>
                 <label className="admin-label">Tournament name</label>
                 <input className="admin-input" style={{ width: '100%' }} placeholder={`${user?.nick || 'My'} tournament`} value={hostTourneyForm.name} onChange={(e) => setHostTourneyForm({ ...hostTourneyForm, name: e.target.value })} maxLength={60} />
                 <div className="grid g2" style={{ marginTop: 10 }}>
                   <div><label className="admin-label">Format</label><select className="admin-select" style={{ width: '100%' }} value={hostTourneyForm.format} onChange={(e) => setHostTourneyForm({ ...hostTourneyForm, format: e.target.value })}><option value="NLH">No-limit Hold'em</option><option value="PLO">Pot-limit Omaha</option><option value="Short Deck">Short Deck</option></select></div>
-                  <div><label className="admin-label">Mode</label><select className="admin-select" style={{ width: '100%' }} value={hostTourneyForm.mode} onChange={(e) => setHostTourneyForm({ ...hostTourneyForm, mode: e.target.value })}><option>STANDARD</option><option>BOUNTY</option><option>MYSTERY</option>{hostBilling?.mode !== 'enforce' && <option>SATELLITE</option>}<option>FLIP</option></select></div>
-                  <div><label className="admin-label">Buy-in ({hostBilling?.mode === 'enforce' ? 'Cash Chips' : 'cents'})</label><input className="admin-input" type="number" min={0} step={1} value={hostTourneyForm.buyin} onChange={(e) => setHostTourneyForm({ ...hostTourneyForm, buyin: Number(e.target.value) })} /></div>
-                  <div><label className="admin-label">Fee ({hostBilling?.mode === 'enforce' ? 'Cash Chips' : 'cents'})</label><input className="admin-input" type="number" min={0} step={1} value={hostTourneyForm.fee} onChange={(e) => setHostTourneyForm({ ...hostTourneyForm, fee: Number(e.target.value) })} /></div>
+                  <div><label className="admin-label">Mode</label><select className="admin-select" style={{ width: '100%' }} value={hostTourneyForm.mode} onChange={(e) => setHostTourneyForm({ ...hostTourneyForm, mode: e.target.value, target_tournament_id: '' })}><option>STANDARD</option><option>BOUNTY</option><option>MYSTERY</option><option>SATELLITE</option><option>FLIP</option></select></div>
+                  <div><label className="admin-label">Buy-in ({hostUsesChips ? 'Cash Chips' : 'play-money cents'})</label><input className="admin-input" type="number" min={0} step={1} value={hostTourneyForm.buyin} onChange={(e) => setHostTourneyForm({ ...hostTourneyForm, buyin: Number(e.target.value) })} /></div>
+                  <div><label className="admin-label">Fee ({hostUsesChips ? 'Cash Chips' : 'play-money cents'})</label><input className="admin-input" type="number" min={0} step={1} value={hostTourneyForm.fee} onChange={(e) => setHostTourneyForm({ ...hostTourneyForm, fee: Number(e.target.value) })} /></div>
                   <div><label className="admin-label">Starting stack</label><input className="admin-input" type="number" min={100} value={hostTourneyForm.starting_stack} onChange={(e) => setHostTourneyForm({ ...hostTourneyForm, starting_stack: Number(e.target.value) })} /></div>
                   <div><label className="admin-label">Blind speed (min)</label><input className="admin-input" type="number" min={1} max={120} value={hostTourneyForm.blind_speed} onChange={(e) => setHostTourneyForm({ ...hostTourneyForm, blind_speed: Number(e.target.value) })} /></div>
-                  <div><label className="admin-label">Late registration (min)</label><input className="admin-input" type="number" min={0} max={600} value={hostTourneyForm.late_reg} onChange={(e) => setHostTourneyForm({ ...hostTourneyForm, late_reg: Number(e.target.value) })} /></div>
-                  <div><label className="admin-label">Bounty ({hostBilling?.mode === 'enforce' ? 'Cash Chips' : 'cents'})</label><input className="admin-input" type="number" min={0} step={1} value={hostTourneyForm.bounty} onChange={(e) => setHostTourneyForm({ ...hostTourneyForm, bounty: Number(e.target.value) })} /></div>
+                  <div><label className="admin-label">Maximum players</label><input aria-label="Maximum tournament players" className="admin-input" type="number" min={2} max={1000} step={1} value={hostTourneyForm.max_players} onChange={e => setHostTourneyForm({ ...hostTourneyForm, max_players: Number(e.target.value) })} /></div>
+                  <div><label className="admin-label">Late registration (min)</label><input className="admin-input" type="number" min={0} max={600} disabled={hostUsesChips} value={hostUsesChips ? 0 : hostTourneyForm.late_reg} onChange={(e) => setHostTourneyForm({ ...hostTourneyForm, late_reg: Number(e.target.value) })} /></div>
+                  <div><label className="admin-label">Bounty ({hostUsesChips ? 'Cash Chips' : 'play-money cents'})</label><input className="admin-input" type="number" min={0} step={1} value={hostTourneyForm.bounty} onChange={(e) => setHostTourneyForm({ ...hostTourneyForm, bounty: Number(e.target.value) })} /></div>
                   <div><label className="admin-label">Start</label><input className="admin-input" type="datetime-local" value={hostTourneyForm.start_at} onChange={(e) => setHostTourneyForm({ ...hostTourneyForm, start_at: e.target.value })} /></div>
-                  {hostBilling?.mode !== 'enforce' ? <div><label className="admin-label">Satellite ticket</label><input className="admin-input" value={hostTourneyForm.ticket} onChange={(e) => setHostTourneyForm({ ...hostTourneyForm, ticket: e.target.value })} placeholder="Target event" /></div> : <div className="muted small">Cash Chip satellites need a bound target event and are not available yet.</div>}
+                  {hostTourneyForm.mode === 'SATELLITE' && hostUsesChips && (
+                    <div>
+                      <label className="admin-label">Target event</label>
+                      <select aria-label="Satellite target" className="admin-select" style={{ width: '100%' }} value={hostTourneyForm.target_tournament_id} onChange={(e) => setHostTourneyForm({ ...hostTourneyForm, target_tournament_id: e.target.value })}>
+                        <option value="">Select a future Cash Chip event</option>
+                        {myTourneys.filter((t) => t.mode === 'STANDARD' && t.status === 'registering' && t.chip_economy === 1 && t.phase_type !== 'final' && Date.parse(t.start_at) > Date.parse(hostTourneyForm.start_at)).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                      </select>
+                    </div>
+                  )}
+                  {hostTourneyForm.mode === 'SATELLITE' && (
+                    <div><label className="admin-label">{hostUsesChips ? 'Ticket label (optional)' : 'Satellite ticket'}</label><input className="admin-input" value={hostTourneyForm.ticket} onChange={(e) => setHostTourneyForm({ ...hostTourneyForm, ticket: e.target.value })} placeholder="Target event" /></div>
+                  )}
+                  {hostUsesChips && hostTourneyForm.mode === 'SATELLITE' && <div className="muted small">Awards whole target seats (pool ÷ target buy-in + fee) as locked tickets and pays any remainder in Cash Chips to the next place. If a seat cannot be placed, its Cash Chip value is paid to the winner.</div>}
                 </div>
-                <p className="muted small">Freezeout starts when at least two players register at the start time.</p>
+                <p className="muted small">At least two entrants are required at the scheduled start. Blinds begin at approximately 50 big blinds per starting stack and rise 1.5× per level. Entry fee is separate from the prize pool. Standard payouts: 50% / 30% / 20% with three or more entrants; 62.5% / 37.5% with two. Bounty reserves are additional organiser funds.</p>
+                </>}
               </>)}
 
               {hostKind === 'spin' && <>
-                <p className="muted small" style={{ marginTop: 0 }}>A private Jackpot Sit & Go using virtual play chips. The existing engine starts the game when three seats are filled.</p>
+                <p className="muted small" style={{ marginTop: 0 }}>Humans only: invite three players. The game waits until all three seats are filled; bots never take private Spin & Go seats.</p>
                 {myHosts.some((entry) => entry.game === 'spingold') && <div className="host-list">
                   <div className="panel-title" style={{ marginBottom: 4 }}>Your private Spin & Go tables</div>
                   {myHosts.filter((entry) => entry.game === 'spingold').map((table) => <div key={table.id} className="host-row">
@@ -784,9 +860,9 @@ export function Lobby() {
                 <div className="mg-host-spin-details"><div><strong>3</strong><span>players per game</span></div><div><strong>Fixed</strong><span>play-chip buy-in</span></div><div><strong>Auto</strong><span>start when full</span></div></div>
                 <label className="admin-label" htmlFor="host-spin-name">Table name</label>
                 <input id="host-spin-name" className="admin-input" style={{ width: '100%' }} placeholder={`${user?.nick || 'My'} Spin & Go`} value={hostSpinForm.name} onChange={(event) => setHostSpinForm((current) => ({ ...current, name: event.target.value }))} maxLength={40} />
-                <label className="admin-label" htmlFor="host-spin-stake" style={{ marginTop: 12 }}>Buy-in in play chips</label>
-                <select id="host-spin-stake" className="admin-select" style={{ width: '100%' }} value={hostSpinForm.stake} onChange={(event) => setHostSpinForm((current) => ({ ...current, stake: Number(event.target.value) }))}><option value={5000}>5,000 {hostBilling?.mode === 'enforce' ? 'Cash Chips' : 'play chips'}</option><option value={10000}>10,000 {hostBilling?.mode === 'enforce' ? 'Cash Chips' : 'play chips'}</option></select>
-                {hostBilling?.mode === 'enforce' && <div className="muted small" style={{ marginTop: 8 }}>Starting the round temporarily reserves up to {(hostSpinForm.stake * 20000).toLocaleString()} Cash Chips for the maximum prize. Unused chips return after completion or cancellation while waiting.</div>}
+                <label className="admin-label" htmlFor="host-spin-stake" style={{ marginTop: 12 }}>Buy-in in {hostUsesChips ? 'Cash Chips' : 'play chips'}</label>
+                <select id="host-spin-stake" className="admin-select" style={{ width: '100%' }} value={hostSpinForm.stake} onChange={(event) => setHostSpinForm((current) => ({ ...current, stake: Number(event.target.value) }))}><option value={5000}>5,000 {hostUsesChips ? 'Cash Chips' : 'play chips'}</option><option value={10000}>10,000 {hostUsesChips ? 'Cash Chips' : 'play chips'}</option></select>
+                {hostUsesChips && <><label className="admin-label" htmlFor="host-spin-rake" style={{ marginTop: 12 }}>Rake</label><select id="host-spin-rake" className="admin-select" style={{ width: '100%' }} value={hostSpinForm.rakePercent} onChange={(event) => setHostSpinForm((current) => ({ ...current, rakePercent: Number(event.target.value) }))}>{[2, 3, 4, 5].map((rate) => <option key={rate} value={rate}>{rate}%</option>)}</select><div className="muted small" style={{ marginTop: 8 }}>Three entries form a {(hostSpinForm.stake * 3).toLocaleString(appLocale())} Cash Chip pool. Rake is {(hostSpinForm.stake * 3 * hostSpinForm.rakePercent / 100).toLocaleString(appLocale())}; the winner receives {(hostSpinForm.stake * 3 * (100 - hostSpinForm.rakePercent) / 100).toLocaleString(appLocale())} Cash Chips.</div></>}
                 {hostBilling?.mode === 'enforce' && <><label className="admin-label" htmlFor="host-spin-start" style={{ marginTop: 12 }}>Scheduled start (optional)</label><input id="host-spin-start" className="admin-input" style={{ width: '100%' }} type="datetime-local" value={hostSpinForm.start_at} onChange={(event) => setHostSpinForm((current) => ({ ...current, start_at: event.target.value }))} /></>}
                 <p className="muted small">Seat count, blind structure and prize rules come from the game engine. Buying the management plugin does not buy game chips or change these rules.</p>
               </>}

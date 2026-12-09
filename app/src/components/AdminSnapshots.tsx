@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, AdminSnapshotList, RESTORE_CONFIRM_WORD } from '../lib/api';
 import { useApp } from '../lib/store';
+import { appLocale } from '../lib/appLocale';
 
-const kib = (bytes: number) => `${Math.max(1, Math.round(bytes / 1024)).toLocaleString()} KB`;
+const kib = (bytes: number) => `${Math.max(1, Math.round(bytes / 1024)).toLocaleString(appLocale())} KB`;
 const errorText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
 /**
@@ -76,7 +77,7 @@ export function AdminSnapshots() {
               <tr key={s.id}>
                 <td className="muted">{s.id}</td>
                 <td>{kib(s.size)}</td>
-                <td>{new Date(s.createdAt).toLocaleString()}</td>
+                <td>{new Date(s.createdAt).toLocaleString(appLocale())}</td>
                 <td>
                   {restoring === s.id ? (
                     <div className="row" style={{ gap: 3 }}>

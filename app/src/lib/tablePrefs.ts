@@ -85,10 +85,10 @@ export function shortcutRoundUnit(options: Pick<BettingOptions, 'dontRound'>, sb
 }
 
 
-export type StackMode = 'chips' | 'bb' | 'both';
+export type StackMode = 'chips' | 'bb';
 export function readStackMode(): StackMode {
   const v = localStorage.getItem('ggpoker.stackMode');
-  return v === 'bb' || v === 'both' ? v : 'chips';
+  return v === 'bb' ? v : 'chips';
 }
 
 
@@ -149,9 +149,9 @@ export function betUnitOf(options: Pick<BettingOptions, 'unit'>, sb: number, bb:
   return Math.max(1, Number(value) || 1);
 }
 
-/** Card squeeze on a fresh deal: off by default, opt-in from Table & cards. */
+/** Card inspection on fresh deals; an explicit saved opt-out is respected. */
 export function readSqueeze(): boolean {
-  return localStorage.getItem('ggpoker.squeeze') === '1';
+  return localStorage.getItem('ggpoker.squeeze') !== '0';
 }
 
 /** The native "Always confirm" option: ask before chips leave the stack. */

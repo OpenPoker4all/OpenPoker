@@ -20,6 +20,7 @@ const FORMULA_DETAIL = '=HYPERLINK("http://x")';
 // Rows written straight into the server's database so every filter has a known answer.
 function seedAudit(dataDir) {
   const db = new DatabaseSync(path.join(dataDir, 'ggpoker.db'));
+  db.exec('PRAGMA busy_timeout = 5000');
   try {
     db.exec('PRAGMA busy_timeout = 5000');
     const insert = db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)');
@@ -125,6 +126,8 @@ test('limit is honoured and clamped to 1000', async () => {
 });
 
 test('csvField and toAuditCsv quote, escape and defuse formulas', () => {
+  assert.equal(csvField(-5), '-5');
+  assert.equal(csvField('  =1'), "'  =1");
   assert.equal(csvField(null), '');
   assert.equal(csvField('plain'), 'plain');
   assert.equal(csvField('a,b'), '"a,b"');

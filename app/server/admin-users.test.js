@@ -5,7 +5,7 @@ import { startServer } from './test-helpers.js';
 
 const PUBLIC_USER_KEYS = [
   'avatar', 'balance', 'banned', 'chat_muted', 'country', 'created_at', 'elo', 'email', 'gems', 'id',
-  'is_admin', 'login', 'nick', 'play_chips', 'tickets', 'vip_level', 'vip_points', 'xp',
+  'is_admin', 'is_guest', 'login', 'nick', 'ocean_points', 'play_chips', 'pm_played', 'tickets', 'trophy_points', 'vip_level', 'vip_points', 'xp',
 ].sort();
 
 const register = async (srv, login) => {

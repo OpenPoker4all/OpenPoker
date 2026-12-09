@@ -19,3 +19,15 @@
 .admin-area-card:focus-visible, .admin-public-link:focus-visible, .admin-area-search input:focus-visible { outline: 2px solid #f4d68d; outline-offset: 3px; }
 @media (max-width: 1100px) { .admin-area-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .admin-owner-heading { flex-direction: column; } }
 @media (max-width: 520px) { .admin-owner-overview { padding: 16px; } .admin-area-grid { grid-template-columns: 1fr; } }
+
+/* Exact Go bands remain editable within the phone viewport. */
+.flip-go-create-backdrop { position: fixed; }
+.modal.flip-go-create-modal { width: min(720px, calc(100vw - 24px)); max-width: calc(100vw - 24px); min-width: 0; }
+.flip-go-create-modal .admin-form { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.flip-go-create-modal .admin-form > * { min-width: 0; }
+.flip-go-create-modal input { max-width: 100%; box-sizing: border-box; }
+@media (max-width: 600px) {
+  .flip-go-create-modal .admin-form { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .flip-go-create-modal .between { flex-wrap: wrap; gap: 8px; }
+  .flip-go-create-modal [aria-label="Exact Flip and Go prize tables"] .admin-form { grid-template-columns: minmax(0, 1fr) !important; }
+}

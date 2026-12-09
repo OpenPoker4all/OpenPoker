@@ -3,6 +3,7 @@ import { useApp } from '../lib/store';
 import { sound } from '../lib/sound';
 import { useI18n } from '../lib/i18n';
 import { DesktopUpdateButton } from './DesktopUpdateButton';
+import { appLocale } from '../lib/appLocale';
 
 export function Icon({ name, size = 17 }: { name: string; size?: number }) {
   const common = { width: size, height: size, viewBox: '0 0 24 24', fill: 'currentColor' } as const;
@@ -45,6 +46,20 @@ export function Icon({ name, size = 17 }: { name: string; size?: number }) {
       );
     case 'ticket':
       return <svg {...common}><path d="M3 7h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4V7zm4 3v6h2V10H7z" /></svg>;
+    case 'target':
+      return <svg {...common}><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="2" /><circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" strokeWidth="2" /><circle cx="12" cy="12" r="1.6" /></svg>;
+    case 'gift':
+      return <svg {...common}><path d="M3 8h18v4H3zM5 12h14v9H5zM11 8h2v13h-2zM12 8c-1.5 0-4-.5-4-3 0-2 3-2 4 0 1-2 4-2 4 0 0 2.5-2.5 3-4 3z" /></svg>;
+    case 'clipboard':
+      return <svg {...common}><path d="M8 3h8l1 2h3v16H4V5h3l1-2zm0 4v2h8V7H8zm0 4v2h8v-2H8zm0 4v2h5v-2H8z" /></svg>;
+    case 'star':
+      return <svg {...common}><path d="M12 2l2.9 6.6 7.1.7-5.4 4.8 1.6 7-6.2-3.7-6.2 3.7 1.6-7L2 9.3l7.1-.7L12 2z" /></svg>;
+    case 'fish':
+      return <svg {...common}><path d="M2 12s4-6 10-6c4 0 7 2 9 4l3-2v8l-3-2c-2 2-5 4-9 4-6 0-10-6-10-6zm12-2a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z" /></svg>;
+    case 'sound':
+      return <svg {...common}><path d="M4 9v6h4l5 4V5L8 9H4zm11.5 3a3.5 3.5 0 0 0-2-3.2v6.4a3.5 3.5 0 0 0 2-3.2zM14 5.3v2.1a6 6 0 0 1 0 9.2v2.1a8 8 0 0 0 0-13.4z" /></svg>;
+    case 'mute':
+      return <svg {...common}><path d="M4 9v6h4l5 4V5L8 9H4zm12.6 3 2.2-2.2-1.4-1.4-2.2 2.2L13 8.4l-1.4 1.4 2.2 2.2-2.2 2.2 1.4 1.4 2.2-2.2 2.2 2.2 1.4-1.4-2.2-2.2z" /></svg>;
     default:
       return <svg {...common}><circle cx="12" cy="12" r="9" /></svg>;
   }
@@ -61,7 +76,7 @@ export function TitleBar({ online, onOpenChat, onOpenSettings, onOpenNotificatio
         <button className="y" title="Minimize" aria-label="Minimize window" onClick={() => (window as any).ggDesktop?.minimize()} />
         <button className="g" title="Zoom" aria-label="Zoom window" onClick={() => (window as any).ggDesktop?.maximize()} />
       </div>
-      <div className="online-pill"><span className="dot" />{online.toLocaleString('en-US')} Online</div>
+      <div className="online-pill"><span className="dot" />{online.toLocaleString(appLocale())} Online</div>
       <DesktopUpdateButton />
       <div className="spacer" />
       <div className="title-icons">
@@ -78,14 +93,14 @@ export function TitleBar({ online, onOpenChat, onOpenSettings, onOpenNotificatio
         <button className="title-icon" title="Help & info" aria-label="Help and info" onClick={() => navigate('/support')}>
           <Icon name="info" />
         </button>
-        <button className="title-icon" title="Responsible gaming" aria-label="Responsible gaming" onClick={() => navigate('/settings')}>
+        <button className="title-icon" title="Responsible gaming" aria-label="Responsible gaming" onClick={() => navigate('/responsible-gaming')}>
           <Icon name="shield" />
         </button>
         <button className="title-icon" title="Connection" aria-label="Connection status" onClick={() => navigate('/settings')}>
           <Icon name="wifi" />
         </button>
         <button className="title-icon" aria-label="Toggle sound" title={soundOn ? 'Sound on' : 'Sound off'} onClick={toggleSound} style={{ color: soundOn ? '#9fd8b0' : '#777' }}>
-          {soundOn ? '🔊' : '🔇'}
+          <Icon name={soundOn ? 'sound' : 'mute'} />
         </button>
         <button className="lang-chip" onClick={() => setLangOpen(true)} title="Language" aria-label="Language">{lang.toUpperCase()}</button>
         <button className="title-icon" title="Settings" aria-label="Settings" onClick={() => { onOpenSettings?.(); navigate('/settings'); }}>

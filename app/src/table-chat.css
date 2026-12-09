@@ -37,7 +37,7 @@
 .tchat-self { color: var(--tchat-self); }
 .tchat-other { color: var(--tchat-other); }
 .tchat-reaction .tchat-text { color: var(--tchat-muted); }
-/* C4 dealer log (DanGG extra): muted system lines and the Chat / Dealer tabs. */
+/* C4 dealer log (OpenPlayers extra): muted system lines and the Chat / Dealer tabs. */
 .tchat-tabs { display: inline-flex; gap: 2px; }
 .tchat-tab { padding: 2px 8px; border-radius: 4px; color: var(--tchat-muted); font: inherit; text-transform: inherit; letter-spacing: inherit; }
 .tchat-tab:hover { color: #fff; }
@@ -90,7 +90,7 @@
   .reaction-chip.reaction-art-grid { padding: 5px 6px; font-size: 10px; }
 }
 
-.seat-reaction { position: absolute; left: calc(100% + 4px); top: 50%; z-index: 30; pointer-events: none; transform: translateY(-50%); animation: seatReactionPop 4s ease-out forwards; }
+.seat-reaction { position: absolute; left: 0; top: 50%; width: 100%; height: 100%; z-index: 30; border-radius: 50%; overflow: hidden; pointer-events: none; transform: translateY(-50%); animation: seatReactionPop 4s ease-out forwards; }
 @keyframes seatReactionPop {
   0% { opacity: 0; transform: translateY(-50%) scale(.4); }
   6% { opacity: 1; transform: translateY(-50%) scale(1.12); }
@@ -107,3 +107,28 @@
   .tchat-panel { width: 100%; }
   .tchat-log.chat-log { max-height: 160px; }
 }
+
+.tchat-swipe-handle, .tchat-tool-label { display: none; }
+@media (max-width: 760px) and (orientation: portrait) {
+  .tchat-swipe-handle { display: flex; position: relative; justify-content: center; align-items: center; gap: 8px; width: 100%; border: 1px solid #ffffff30;
+    border-radius: 16px 16px 0 0; padding: 16px 14px 8px; background: #151b21; color: #fff; min-height: 44px; touch-action: none; }
+  .tchat-grip { position: absolute; top: 5px; width: 36px; height: 3px; border-radius: 3px; background: #ffffff70; }
+  .tchat-tool-label { display: block; font-size: 11px; }
+  .tchat-dock:not(.tools-open) .tchat-buttons { display: none; }
+  .tchat-dock.tools-open .tchat-buttons { box-sizing: border-box; width: 100%; justify-content: flex-end; padding: 10px; border-radius: 0 0 14px 14px; background: #151b21;
+    box-shadow: 0 -8px 24px #0006; animation: tableToolsRise .18s ease-out; }
+}
+@keyframes tableToolsRise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .tchat-dock.tools-open .tchat-buttons { animation: none; } }
+
+.inspect-cards { position: absolute; bottom: 124px; left: 50%; transform: translateX(-50%);
+  z-index: 25; min-height: 44px; padding: 8px 16px; border: 1px solid #ffffff40;
+  border-radius: 20px; color: white; background: #17231ee6; cursor: pointer; }
+.inspect-cards > svg { display: none; }
+
+.seat .avatar-wrap .seat-reaction .reaction-fx,
+.seat .avatar-wrap .seat-reaction .reaction-art-seat { width: 100%; height: 100%; }
+.seat .avatar-wrap .seat-reaction .reaction-art-seat { object-fit: cover; padding: 0; }
+/* The reaction replaces the portrait while displayed, including folded players. */
+.table-screen[class] .table-stage .seat .avatar-wrap:has(.seat-reaction) { opacity: 1; filter: none; }
+.seat .avatar-wrap:has(.seat-reaction) .face { visibility: hidden; }

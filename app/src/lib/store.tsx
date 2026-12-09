@@ -1,3 +1,4 @@
+import { subscribeNotifications } from './notificationStream';
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { api, getToken, setToken, User } from './api';
@@ -23,8 +24,11 @@ type Toast = {
 type TournamentStarted = { type: 'tournament_started'; id: string; name?: string; tableId: string; index?: number };
 
 const TOAST_MS = 4200;
-/** Dan's animated DanGG wordmark (a light sheen across it, 4 s loop); an admin brand upload still overrides it. */
-const BRAND_LOGO = '/assets/brand/logo-animated.gif';
+/** Dan's animated OpenPlayers wordmark (a light sheen across it, 4 s loop); an admin brand upload still overrides it. */
+/** Dan's OpenPoker card after the logo at startup; Branding in the admin can replace it and set its seconds. */
+const DEFAULT_INTRO = '/assets/brand/openpoker-intro-card.webp';
+const BRAND_LOGO = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? '/assets/brand/openplayers-wordmark.png' : '/assets/brand/openplayers-wordmark.webp';
+const DEFAULT_BRAND = { logo: BRAND_LOGO, promo: '/assets/chrome/promo.png', intro: DEFAULT_INTRO, introWide: '', introSeconds: 5 };
 const LINK_TOAST_MS = 15000;
 
 function isTournamentStarted(detail: unknown): detail is TournamentStarted {
@@ -74,7 +78,7 @@ type AppState = {
   authOffline: boolean;
   firstLaunch: boolean;
   dismissFirstLaunch: () => void;
-  brand: { logo: string; promo: string };
+  brand: { logo: string; promo: string; intro: string; introWide: string; introSeconds: number };
   dmUnread: number;
   refreshBrand: () => Promise<void>;
 };
@@ -113,16 +117,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [firstLaunch, setFirstLaunch] = useState(() => typeof window !== 'undefined'
     && isStandalone()
     && localStorage.getItem('ggpoker.welcomeSeen') !== '1');
-  const [splashDone, setSplashDone] = useState(false);
   const [loading, setLoading] = useState(true);
+  const splashDone = !loading;
   const [route, setRoute] = useState(currentRoute());
   const routeRef = useRef(route);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [soundOn, setSoundOn] = useState(sound.enabled);
   const [animations, setAnimations] = useState(() => localStorage.getItem('ggpoker.animations') !== '0');
   const [openingTable, setOpeningTable] = useState<string | null>(null);
-  const [meta, setMeta] = useState({ online: 192203, jackpot: 199026635 });
-  const [brand, setBrand] = useState({ logo: BRAND_LOGO, promo: '/assets/chrome/promo.png' });
+  const [meta, setMeta] = useState({ online: 0, jackpot: 199026635 });
+  const [brand, setBrand] = useState(DEFAULT_BRAND);
   const [dmUnread, setDmUnread] = useState(0);
   const toastId = useRef(1);
 
@@ -196,35 +200,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     (async () => {
-      // Every fresh app open goes to the login screen. The saved credentials
-      // stay on the device, but the old session does not survive the reopen.
-      if (!enteredThisSession()) {
-        // The public catalog can be opened in a separate tab. It must not erase
-        // the shared token used by an administrator working in the original tab.
-        if (currentRoute().split('?')[0] !== '/marketplace') {
-          setToken(null);
-          localStorage.removeItem('ggpoker.guest');
-        }
+      // Players stay signed in: a fresh open with a saved session goes straight in, like GGPoker.
+      // Only a visit with no saved session shows the login screen.
+      if (!enteredThisSession() && !getToken()) {
         setGuest(false);
         setUser(null);
         setLoading(false);
         return;
       }
       await refreshUser(3);
+      if (getToken()) markEntered();
       setLoading(false);
     })();
   }, [refreshUser]);
 
   useEffect(() => {
-    const onFirst = () => { sound.unlock(); };
-    window.addEventListener('pointerdown', onFirst, { once: true });
-    return () => window.removeEventListener('pointerdown', onFirst);
+    const onInteraction = () => { sound.unlock(); };
+    sound.startMusic();
+    window.addEventListener('pointerdown', onInteraction);
+    window.addEventListener('keydown', onInteraction);
+    return () => {
+      window.removeEventListener('pointerdown', onInteraction);
+      window.removeEventListener('keydown', onInteraction);
+    };
   }, []);
 
   useEffect(() => {
     sound.preload();
-    const t = window.setTimeout(() => setSplashDone(true), 2100);
-    return () => window.clearTimeout(t);
   }, []);
 
   const refreshBrand = useCallback(async () => {
@@ -232,7 +234,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const b = await api.brand();
       setBrand({
         logo: b.logo || BRAND_LOGO,
-        promo: b.promo || '/assets/chrome/promo.png',
+        promo: b.promo || DEFAULT_BRAND.promo,
+        intro: b.intro || DEFAULT_BRAND.intro,
+        introWide: b.introWide || DEFAULT_BRAND.introWide,
+        introSeconds: b.introSeconds || DEFAULT_BRAND.introSeconds,
       });
     } catch { /* keep defaults */ }
   }, []);
@@ -260,15 +265,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
     poll();
     const timer = window.setInterval(poll, 15000);
-    let source: EventSource | null = null;
-    let retry: number | undefined;
-    const connect = () => {
-      const token = getToken();
-      if (!token) return;
-      source = new EventSource(`/api/notifications/stream?token=${encodeURIComponent(token)}`);
-      source.onmessage = (event) => {
+    const unsubscribe = subscribeNotifications(getToken, data => {
         try {
-          const detail = JSON.parse(event.data);
+          const detail = JSON.parse(data);
           if (isTournamentStarted(detail)) {
             const onTable = currentRoute() === `/table/${encodeURIComponent(detail.tableId)}`;
             if (!onTable && !announcedTournaments.current.has(detail.id)) {
@@ -279,15 +278,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           api.notifications().then((r) => { if (!stop) setDmUnread(Number(r.unread) || 0); }).catch(() => {});
           window.dispatchEvent(new CustomEvent('gg:notify', { detail }));
         } catch { /* ignore */ }
-      };
-      source.onerror = () => {
-        source?.close();
-        source = null;
-        if (!stop) retry = window.setTimeout(connect, 5000);
-      };
-    };
-    connect();
-    return () => { stop = true; window.clearInterval(timer); if (retry) window.clearTimeout(retry); source?.close(); };
+    });
+    return () => { stop = true; window.clearInterval(timer); unsubscribe(); };
   }, [user?.id, toast]);
 
   useEffect(() => {
@@ -322,8 +314,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       console.warn('Guest account unavailable, browsing only', error);
       localStorage.setItem('ggpoker.guest', '1');
       setGuest(true);
+      toast({ kind: 'info', title: 'Browsing only', body: 'We couldn’t start a Play Money guest session. You can watch tournaments. To register, log in or try guest entry again later.' });
     }
-  }, []);
+  }, [toast]);
 
   const finishInstall = useCallback(() => {
     completeInstall();

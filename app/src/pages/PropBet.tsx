@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { api, money, type PropBet as Bet, type PropBetBoard, type PropBetDraft, type PropBetType } from '../lib/api';
+import { api, type PropBet as Bet, type PropBetBoard, type PropBetDraft, type PropBetType } from '../lib/api';
 import { useApp } from '../lib/store';
 import { sound } from '../lib/sound';
 import { PageShell } from '../components/PageShell';
 import { PropBetCard, durationLabel } from '../components/propbet/PropBetCard';
 import { PropBetWizard } from '../components/propbet/PropBetWizard';
 import { PROP_TYPES, propLabel } from '../components/propbet/PropBetBadge';
+import { appLocale } from '../lib/appLocale';
+import { playMoney } from '../lib/tournamentMoney';
 
 const REFRESH_MS = 15_000;
 type Filter = 'all' | PropBetType;
@@ -27,12 +29,12 @@ function InfoWindow({ id, onClose }: { id: number; onClose: () => void }) {
           <>
             <h3>{title}</h3>
             <dl className="pb-kv">
-              <div><dt>Start Time</dt><dd>{new Date(bet.startAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</dd></div>
-              {bet.endAt && <div><dt>End Time</dt><dd>{new Date(bet.endAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} · {durationLabel(bet)}</dd></div>}
-              <div><dt>{bet.type === 'last_longer' ? 'Total Prize' : 'Escrowed'}</dt><dd className="gold">{money(bet.pot)}</dd></div>
-              <div><dt>Bet Amount</dt><dd className="gold">{money(bet.amount)}</dd></div>
-              {bet.type !== 'last_longer' && <div><dt>Goal</dt><dd>{bet.type === 'elo' ? `+${bet.goal} ELO${bet.target ? ` (reach ${bet.target})` : ''}` : `+${money(bet.goal ?? 0)}`}</dd></div>}
-              {bet.progress != null && <div><dt>Progress</dt><dd>{bet.type === 'bankroll' ? money(bet.progress) : bet.progress}</dd></div>}
+              <div><dt>Start Time</dt><dd>{new Date(bet.startAt).toLocaleString(appLocale(), { dateStyle: 'medium', timeStyle: 'short' })}</dd></div>
+              {bet.endAt && <div><dt>End Time</dt><dd>{new Date(bet.endAt).toLocaleString(appLocale(), { dateStyle: 'medium', timeStyle: 'short' })} · {durationLabel(bet)}</dd></div>}
+              <div><dt>{bet.type === 'last_longer' ? 'Total Prize' : 'Escrowed'}</dt><dd className="gold">{playMoney(bet.pot)}</dd></div>
+              <div><dt>Bet Amount</dt><dd className="gold">{playMoney(bet.amount)}</dd></div>
+              {bet.type !== 'last_longer' && <div><dt>Goal</dt><dd>{bet.type === 'elo' ? `+${bet.goal} ELO${bet.target ? ` (reach ${bet.target})` : ''}` : `+${playMoney(bet.goal ?? 0)}`}</dd></div>}
+              {bet.progress != null && <div><dt>Progress</dt><dd>{bet.type === 'bankroll' ? playMoney(bet.progress) : bet.progress}</dd></div>}
               <div><dt>Status</dt><dd>{bet.status === 'settled' ? (bet.winnerNick ? `Won by ${bet.winnerNick}` : 'Settled') : bet.status[0].toUpperCase() + bet.status.slice(1)}</dd></div>
             </dl>
             <table className="pb-rank">
@@ -42,7 +44,7 @@ function InfoWindow({ id, onClose }: { id: number; onClose: () => void }) {
                   <tr key={e.userId} className={bet.winnerId === e.userId ? 'win' : ''}>
                     <td>{bet.type === 'last_longer' ? (bet.winnerId === e.userId ? '👑' : i + 1) : e.side === 'creator' ? 'Challenger' : 'Against'}</td>
                     <td>{e.nick}{e.out ? <small> · out</small> : null}</td>
-                    <td className="gold">{money(e.stake)}</td>
+                    <td className="gold">{playMoney(e.stake)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -91,7 +93,7 @@ export function PropBetPage() {
     try {
       await api.joinPropBet(bet.id);
       sound.play('coin');
-      toast({ kind: 'reward', title: 'You are in', body: `${propLabel(bet.type)} · ${money(bet.amount)} staked` });
+      toast({ kind: 'reward', title: 'You are in', body: `${propLabel(bet.type)} · ${playMoney(bet.amount)} staked` });
       await Promise.all([load(), refreshUser()]);
     } catch (e: any) { toast({ kind: 'error', title: 'Prop bet', body: e.message }); }
     finally { setJoining(null); }
@@ -113,7 +115,7 @@ export function PropBetPage() {
         <div className="mp-wintabs" role="tablist" aria-label="Account windows">
           <button type="button" role="tab" onClick={() => navigate('/my-page')}>My Page</button>
           <button type="button" role="tab" aria-selected="true" className="on">Prop Bet</button>
-          <button type="button" role="tab" onClick={() => navigate('/ocean')}>DanGG Rewards</button>
+          <button type="button" role="tab" onClick={() => navigate('/ocean')}>OpenPlayers Rewards</button>
           <button type="button" role="tab" onClick={() => navigate('/promotions')}>My Promo</button>
           <button type="button" role="tab" onClick={() => navigate('/settings')}>Game Settings</button>
           <button type="button" className="mp-close" aria-label="Close Prop Bet" onClick={() => navigate('/')}>✕</button>

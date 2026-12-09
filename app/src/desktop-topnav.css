@@ -1,0 +1,36 @@
+/* Top nav (POKER / TOURNAMENTS / ORGANIZERS / SLOTS / CASINO) on desktop. GGPoker's desktop top
+   bar is text tabs. Ours were text pills in a glass track; they now share the series bar's look:
+   - Each tab carries its 3D emblem (from 1321px up, where the header has room). Resting emblems
+     are dimmed; hover brings their colour back and lifts them.
+   - The open tab stays the glossy red pill with a gold rim (the brand red), and its emblem lifts
+     and glows gold.
+   - The thin dividers become small gold diamonds.
+   Below 1321px the emblems are hidden, so desktop-header-fit.css's one-row fit is unchanged.
+   Loaded after desktop-header-glass.css. */
+@media (min-width: 761px) {
+  .topnav .topnav-emblem { display: none; }
+  .topnav .sep {
+    width: 4px; height: 4px; margin: 0 3px; transform: rotate(45deg); border-radius: 1px;
+    background: rgba(231, 194, 115, .45); box-shadow: 0 0 4px rgba(242, 196, 92, .35);
+  }
+}
+@media (min-width: 1321px) {
+  .topnav button { display: inline-flex; align-items: center; gap: 6px; padding: 0 14px 0 12px; }
+  .topnav .topnav-emblem {
+    display: block; width: 22px; height: 22px; flex: 0 0 22px;
+    filter: saturate(.55) brightness(.8) drop-shadow(0 2px 3px rgba(0, 0, 0, .6));
+    transition: transform .22s ease, filter .22s ease;
+  }
+  .topnav button:hover:not(.active) .topnav-emblem {
+    transform: translateY(-1px) scale(1.08);
+    filter: saturate(1) brightness(1) drop-shadow(0 2px 3px rgba(0, 0, 0, .6));
+  }
+  .topnav button.active .topnav-emblem {
+    transform: translateY(-1px) scale(1.12);
+    filter: saturate(1.1) drop-shadow(0 2px 3px rgba(0, 0, 0, .7)) drop-shadow(0 0 7px rgba(255, 220, 140, .75));
+  }
+}
+@media (min-width: 1321px) and (prefers-reduced-motion: reduce) {
+  .topnav .topnav-emblem { transition: none; }
+  .topnav button:hover:not(.active) .topnav-emblem, .topnav button.active .topnav-emblem { transform: none; }
+}

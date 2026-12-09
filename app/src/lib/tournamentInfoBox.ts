@@ -1,0 +1,65 @@
+import { appLocale } from './appLocale.ts';
+type PayoutRow = { place: number; amount: number; ticket?: string };
+
+export type InfoBoxTournament = {
+  level?: number;
+  nextBlindAt?: number | null;
+  breakUntil?: number | null;
+  registrationClosesAt?: number | null;
+  payouts?: readonly PayoutRow[];
+  playersLeft?: number | null;
+  prizePool?: number;
+  /** The satellite line ("2 / 2 Tickets") from satelliteTicketsLabel, or null for a cash prize. */
+  tickets?: string | null;
+};
+
+export type InfoBoxRows = {
+  level: string;
+  clock: string;
+  lateReg: string | null;
+  prizeLabel: string;
+  prize: string;
+  playersLeft: string;
+};
+
+const SECOND = 1000;
+const MINUTE = 60 * SECOND;
+const HOUR = 60 * MINUTE;
+
+/** Time left as mm:ss, or "—" when there is no deadline. */
+function clockText(deadline: number | null | undefined, now: number): string {
+  if (!deadline) return '—';
+  const seconds = Math.max(0, Math.ceil((deadline - now) / SECOND));
+  return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+/** Late registration left, GG-style: "34 sec", "12 min", "1h 35m"; null once it has closed. */
+export function lateRegText(closesAt: number | null | undefined, now: number): string | null {
+  const left = Number(closesAt) - now;
+  if (!closesAt || !(left > 0)) return null;
+  if (left < MINUTE) return `${Math.ceil(left / SECOND)} sec`;
+  if (left < HOUR) return `${Math.ceil(left / MINUTE)} min`;
+  const minutes = Math.floor(left / MINUTE);
+  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+}
+
+/** The desktop table's compact status box: level, clock, late reg, 1st prize (or seats), players left. */
+export function infoBoxRows(t: InfoBoxTournament, now: number, walletKind: string | undefined, formatMoney: (amount: number) => string): InfoBoxRows {
+  const amount = (value: number) => walletKind === 'play_money' ? `${value.toLocaleString(appLocale())} chips` : formatMoney(value);
+  const payouts = t.payouts || [];
+  const onBreak = !!t.breakUntil && t.breakUntil > now;
+  const tickets = t.tickets;
+  const first = payouts.find((row) => row.place === 1);
+  const prize = tickets
+    ? { prizeLabel: 'Prize', prize: tickets }
+    : first
+      ? { prizeLabel: '1st Prize', prize: amount(Number(first.amount) || 0) }
+      : { prizeLabel: 'Prize pool', prize: amount(Number(t.prizePool) || 0) };
+  return {
+    level: `Level ${t.level ?? 1}`,
+    clock: clockText(onBreak ? t.breakUntil : t.nextBlindAt, now),
+    lateReg: lateRegText(t.registrationClosesAt, now),
+    ...prize,
+    playersLeft: t.playersLeft != null ? t.playersLeft.toLocaleString(appLocale()) : '—',
+  };
+}

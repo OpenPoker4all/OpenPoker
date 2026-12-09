@@ -1,9 +1,14 @@
+import {useWalletTotals} from '../../lib/useWalletTotals';
 import React from 'react';
-import { money } from '../../lib/api';
 import { useApp } from '../../lib/store';
 import { Avatar } from '../Avatar';
-import { ACCOUNT_ROWS, PROMO_ROWS, QUICK_TILES, vipProgress, type HubTarget } from '../../lib/accountHub';
+import { ACCOUNT_ROWS, PROMO_ROWS, QUICK_TILES, accountIdentity, type HubTarget } from '../../lib/accountHub';
+import { oceanRank } from '../../lib/oceanRank';
+import { OceanRankStrip } from '../ocean/OceanRankStrip';
+import { playMoneyUnits } from '../../lib/walletTotals';
 import { HubIcon } from './HubIcons';
+import { ProfileRoleGuide } from '../ProfileRoleGuide';
+import { appLocale } from '../../lib/appLocale';
 
 /**
  * Phone My Page (mobile reference M01–M03): who you are, your wallet with a Cashier button,
@@ -12,6 +17,8 @@ import { HubIcon } from './HubIcons';
  */
 export function MobileAccountHub({ onOpen }: { onOpen: (tab: string) => void }) {
   const { user, navigate, dmUnread, logout } = useApp();
+  const totals=useWalletTotals(true,Boolean(user && !user.is_guest));
+  const shown=(n:number|null)=>n===null?'—':n.toLocaleString(appLocale());
   const go = (target: HubTarget) => ('tab' in target ? onOpen(target.tab) : navigate(target.route));
 
   if (!user) {
@@ -27,7 +34,13 @@ export function MobileAccountHub({ onOpen }: { onOpen: (tab: string) => void }) 
     );
   }
 
-  const vip = vipProgress(user.xp ?? 0, user.vip_level ?? 1);
+  const rank = oceanRank(user.ocean_points);
+  const identity = accountIdentity(user);
+  const signOut = async () => {
+    if (identity.signOutWarning && !window.confirm(identity.signOutWarning)) return;
+    await logout();
+    navigate('/login');
+  };
   return (
     <div className="ma">
       <section className="ma-profile">
@@ -37,14 +50,17 @@ export function MobileAccountHub({ onOpen }: { onOpen: (tab: string) => void }) 
         </button>
         <div className="ma-who">
           <b>{user.nick}</b>
-          <span className="ma-chip">DanGG Account</span>
-          <div className="ma-vip" aria-label={`VIP level ${vip.level}, ${vip.pct}% to the next level`}>
-            <small>VIP {vip.level}</small>
-            <span className="ma-bar"><i style={{ width: `${vip.pct}%` }} /></span>
-            <small>{vip.pct}%</small>
-          </div>
+          <span className={identity.guest ? 'ma-chip ma-chip-guest' : 'ma-chip'}>{identity.badge}</span>
         </div>
       </section>
+      <OceanRankStrip rank={rank} onOpen={() => navigate('/rewards')} />
+
+      {identity.upgradeCopy && (
+        <section className="ma-upgrade" aria-label="Create an account">
+          <p>{identity.upgradeCopy}</p>
+          <button type="button" className="ma-cta" onClick={() => navigate('/login')}>Create free account</button>
+        </section>
+      )}
 
       <section className="ma-wallet" aria-label="My Wallet">
         <div className="ma-wallet-top">
@@ -52,13 +68,13 @@ export function MobileAccountHub({ onOpen }: { onOpen: (tab: string) => void }) 
           <button type="button" onClick={() => onOpen('wallet')}>Details ›</button>
         </div>
         <div className="ma-balance">
-          <b>{money(user.balance)}</b>
-          <small>Play-money balance</small>
+          <b>{playMoneyUnits(user.balance).toLocaleString(appLocale())}</b>
+          <small>Play Money · free chips, no cash value</small>
         </div>
         <div className="ma-wallet-row">
-          <span><small>Poker $</small>{(user.play_chips ?? 0).toLocaleString()}</span>
-          <span><small>Tickets</small>{(user.tickets ?? 0).toLocaleString()}</span>
-          <span><small>Gems</small>{(user.gems ?? 0).toLocaleString()}</span>
+          <span><small>Cash Chips</small>{shown(totals.cashChips)}</span>
+          <span><small>Tickets</small>{(user.tickets ?? 0).toLocaleString(appLocale())}</span>
+          <span><small>Diamonds</small>{shown(totals.diamonds)}</span>
         </div>
         <button type="button" className="ma-cashier" onClick={() => navigate('/cashier')}>Cashier</button>
       </section>
@@ -95,11 +111,12 @@ export function MobileAccountHub({ onOpen }: { onOpen: (tab: string) => void }) 
               <i aria-hidden="true">›</i>
             </button>
           ))}
-          <button type="button" className="ma-row ma-signout" onClick={async () => { await logout(); navigate('/login'); }}>
-            <span className="ma-row-copy"><b>Sign out</b></span>
+          <button type="button" className="ma-row ma-signout" onClick={() => void signOut()}>
+            <span className="ma-row-copy"><b>{identity.signOutLabel}</b></span>
           </button>
         </div>
       </section>
+      <ProfileRoleGuide />
       <p className="p-legal">18+ · Demo and organizer balances stay separate</p>
     </div>
   );

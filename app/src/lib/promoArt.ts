@@ -20,7 +20,7 @@ export const PROMO_ART = Object.freeze({
 
 const CASINO_GAMES = '/assets/ui/casino-games';
 
-/** Wordless 3D art (9a–9g) for the Casino table-game tiles; names stay live text. */
+/** Original casino tile art (see docs/original-casino-art.md); names stay live text. */
 export const CASINO_ART = Object.freeze({
   roulette: `${CASINO_GAMES}/casino-roulette.webp`,
   blackjack: `${CASINO_GAMES}/casino-blackjack.webp`,
@@ -29,4 +29,5 @@ export const CASINO_ART = Object.freeze({
   dragontiger: `${CASINO_GAMES}/casino-dragontiger.webp`,
   sicbo: `${CASINO_GAMES}/casino-sicbo.webp`,
   holdem: `${CASINO_GAMES}/casino-holdem.webp`,
+  slots: `${CASINO_GAMES}/casino-slots.webp`,
 });
