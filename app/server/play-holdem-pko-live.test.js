@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { buildPots } from './pots.js';
+import { recountPkoBounties, savedHandKnockouts } from './pko-bounty-recount.js';
 import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { startServer, sleep } from './test-helpers.js';
@@ -74,43 +74,28 @@ test('SuperAdmin regular Holdem PKO: one funded human and the scheduled bots rea
     assert.equal(entrants.length,ENTRANTS);
     assert.ok(entrants.every(x=>x.amount===-100));
     assert.ok(tx.every(x=>x.currency==='PLAY'));
-    const heads=new Map(entrants.map(x=>[x.user_id,50]));
-    const kills=[], expected=[],names={},handNo=new Map();
+    const names={},handNo=new Map();
     for(const h of hands){
       // Each table numbers its own hands.
       handNo.set(h.table_id,(handNo.get(h.table_id)??0)+1);
       assert.equal(h.hand_no,handNo.get(h.table_id));
-      const players=JSON.parse(h.players), result=JSON.parse(h.result);
+      const players=JSON.parse(h.players);
       players.forEach(p=>{names[p.id]=p.nick});
       // Nine entrants play on more than one table until the final table, so a hand holds one table's chips.
       assert.ok(players.reduce((n,p)=>n+p.stack,0)<=CHIPS);
-      const pots=buildPots(players.map(p=>({key:p.id,amount:p.totalBet,folded:p.folded}))).pots;
-      for(const p of players.filter(p=>p.inHand&&p.stack===0&&heads.has(p.id))){
-        const ix=pots.findLastIndex(pot=>pot.eligible.includes(p.id));
-        const winners=result.winners.filter(w=>(w.potIndex??0)===ix && w.id!==p.id);
-        assert.ok(winners.length);
-        const head=heads.get(p.id);heads.delete(p.id);
-        const distribute=n=>{
-          const total=winners.reduce((v,w)=>v+w.amount,0);
-          const parts=winners.map((w,i)=>({i,amount:Math.floor(n*w.amount/total),rem:n*w.amount%total}));
-          const left=n-parts.reduce((v,x)=>v+x.amount,0);
-          for(const x of [...parts].sort((a,b)=>b.rem-a.rem).slice(0,left))x.amount++;
-          return parts.map(x=>x.amount);
-        };
-        const cash=distribute(Math.ceil(head/2)),carry=distribute(Math.floor(head/2));
-        winners.forEach((w,j)=>{
-          if(cash[j])expected.push([String(p.id),w.id,cash[j]]);
-          heads.set(w.id,heads.get(w.id)+carry[j]);
-          kills.push({hand:h.hand_no,victim:p.nick,winner:w.nick,cash:cash[j],carry:carry[j]});
-        });
-      }
     }
-    assert.equal(heads.size,1);
-    const [[champion,head]]=heads;
+    // Every knockout is recounted from the saved hands: who won the busted player's last pot, and how much.
+    const {rows:expected,kills,champion,head}=recountPkoBounties(hands,{entrants:entrants.map(x=>x.user_id),bounty:50});
     assert.equal(JSON.parse(hands.at(-1).players).find(p=>p.id===champion).stack,CHIPS);
-    expected.push(['champion',champion,head]);
     const actual=bounties.map(x=>[x.reference.split(':').at(-2),x.user_id,x.amount]);
-    assert.deepEqual(actual.sort(),expected.sort());
+    try{assert.deepEqual(actual.sort(),expected.sort());}
+    catch(e){
+      // A mismatch cannot be explained without the hands, and they are deleted with the fixture.
+      console.error('PKO knockout hands: '+JSON.stringify(hands.filter(h=>savedHandKnockouts(h).length).map(h=>({hand:h.hand_no,table:h.table_id,
+        players:JSON.parse(h.players).map(p=>[p.id,p.totalBet,p.stack,p.folded]),winners:JSON.parse(h.result).winners.map(w=>[w.id,w.amount,w.potIndex??0]),
+        bbAnte:JSON.parse(h.meta||'{}').bbAnte}))));
+      throw e;
+    }
     
     assert.ok(hands.some(h=>JSON.parse(h.actions).some(a=>a.nick===humanUser.nick && ['call','check'].includes(a.action))));
     const detail=(await srv.get('/api/tournaments/'+id,{token:human})).data;
