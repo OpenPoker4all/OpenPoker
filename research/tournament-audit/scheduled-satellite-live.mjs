@@ -14,12 +14,29 @@ db.exec('PRAGMA busy_timeout=5000');
 const until=async(fn,label,ms=180000)=>{let end=Date.now()+ms;while(Date.now()<end){if(fn())return;await sleep(30);}throw Error(label);};
 let socket;
 try{
- const slot=()=>boundTarget
-  ? db.prepare("select * from play_rotation_slots where format='target' and start_at>? order by start_at limit 1").get(new Date().toISOString())
-  : db.prepare("select * from play_rotation_slots where format='target' order by start_at limit 1").get();
- await until(slot,'no published satellite');const {id}=slot(),api='/api/tournaments/'+id;
+ const slot=()=>db.prepare("select * from play_rotation_slots where format='target' order by start_at limit 1").get();
+ const openSatellites="select s.id from play_rotation_slots s join tournaments t on t.id=s.id where s.format='target' and t.status='registering' order by s.start_at";
+ const runningSatellite="select 1 from play_rotation_slots s join tournaments t on t.id=s.id where s.format='target' and t.status='running'";
+ // The server starts slots by its own clock, which accelerated-clock.cjs runs 40 times faster than this
+ // process's: a slot still ahead here may already be running there, and a running satellite cannot be bound.
+ // So judge by status, not by this clock. Take the earliest satellite the server has not started and, in the
+ // same transaction, move every unstarted satellite a day ahead, out of that clock's reach: the bind then
+ // arrives in time, and no other satellite starts by itself and hands the same six bots tickets.
+ const claimSatellite=()=>{
+  const later=new Date(Date.now()+86400000).toISOString();
+  db.exec('begin immediate');
+  try{
+   const open=db.prepare(openSatellites).all();
+   assert.ok(open.length,'No satellite is still registering');
+   for(const row of open)for(const table of ['tournaments','play_rotation_slots'])db.prepare('update '+table+' set start_at=? where id=?').run(later,row.id);
+   db.exec('commit');return open[0];
+  }catch(error){db.exec('rollback');throw error;}
+ };
+ await until(slot,'no published satellite');const {id}=boundTarget?claimSatellite():slot(),api='/api/tournaments/'+id;
  const targetId=boundTarget?'scheduled-satellite-target':null;
  if(boundTarget){
+ // A satellite the server started before the claim plays on with those bots: let its tickets land first.
+ await until(()=>!db.prepare(runningSatellite).get(),'earlier satellite did not finish');
  const admin=await srv.login('admin','admin123');
  const target=await srv.post('/api/admin/tournaments',{token:admin,body:{id:targetId,name:'Scheduled Satellite Target',game:'holdem',buyin:18000,fee:0,gtd:0,start_at:new Date(Date.parse(db.prepare('select start_at from play_rotation_slots where id=?').get(id).start_at)+3600000).toISOString(),status:'registering',max_players:9,starting_stack:10000,blind_speed:8,late_reg:0,mode:'STANDARD',play_money:1}});
  assert.equal(target.status,200,JSON.stringify(target));
