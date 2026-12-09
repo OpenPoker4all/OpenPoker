@@ -1337,12 +1337,24 @@ export class TournamentRoom {
   }
 
   /**
-   * A progressive-bounty flight whose last hand busted someone still owes its winners their
-   * carried bounties until the post-hand tick clears that seat. A hand without a knockout
-   * owes nothing, so the flight can be balanced during its delay.
+   * Whether a knockout adds to the winner's own bounty: on the seat (progressive formats), or in
+   * the funded ledger, which pays half of a PKO head and adds the other half to the winner's.
+   * A Mystery event in that ledger carries nothing: its heads are zero and it pays envelopes.
+   */
+  carriesBountiesForward() {
+    const t = this.tournament;
+    return !!t.progressiveBounty || (t.mode === 'BOUNTY' && typeof t.settleBounty === 'function');
+  }
+
+  /**
+   * A flight whose last hand busted someone still owes its winners their carried bounties until
+   * the post-hand tick clears that seat. A winner moved before that tick can bust at another
+   * table first, and is then paid for from a bounty that has not grown yet; the tick can be far
+   * off, since a rebuy offer delays it. A hand without a knockout owes nothing, so the flight
+   * can be balanced during its delay.
    */
   owesBountyTick(table) {
-    return !!this.tournament.progressiveBounty && Number(table?.nextHandAt) > 0
+    return this.carriesBountiesForward() && Number(table?.nextHandAt) > 0
       && table.occupiedSeats().some((seat) => Number(seat.player?.stack) <= 0);
   }
 
@@ -1865,7 +1877,8 @@ export class TournamentRoom {
       for (const f of this.flights) this.ops.table(f.id)?.maybeStart?.();
     }
     // Showdown winners still receive carried bounties in the post-hand tick; moving them even one
-    // sweep earlier can separate the award from its seat. Only that flight is held (see
+    // sweep earlier can separate the award from its seat, or let them bust elsewhere before a
+    // ledger-carried bounty has reached their head. Only that flight is held (see
     // owesBountyTick): holding the whole room kept a large bounty field from ever balancing.
     if (this.tournament.mode === 'SHOOTOUT') {
       const advanced = this.advanceShootoutRound();

@@ -526,6 +526,53 @@ test('a progressive-bounty flight that still owes its bounty tick is not broken 
     'winners stay seated until their carried bounties are awarded');
 });
 
+/** A PKO that settles in the funded ledger (index.js tournamentDescriptor): half of a head is paid, half joins the winner's head there. */
+const fundedPko = (settled, rules = {}) => ({ mode: 'BOUNTY', bounty: 50, baseSb: 50, baseBb: 100, startingStack: 10_000, ...rules,
+  settleBounty: (victim, winners) => { settled.push([victim, winners.map((w) => w.id)]); return []; } });
+
+test('a funded PKO flight that still owes its bounty tick is not broken or drained', () => {
+  const { room } = harness({ id: 'funded-pko-settling', seats: 8, tournament: fundedPko([]) });
+  const t1 = room.ensureFlight(1); const t2 = room.ensureFlight(2);
+  t1.holdStart = true; t2.holdStart = true;
+  for (let s = 0; s < 6; s += 1) t1.sit({ id: 100 + s, nick: `A${s}` }, s, 10_000);
+  for (let s = 0; s < 2; s += 1) t2.sit({ id: 200 + s, nick: `B${s}` }, s, 10_000);
+  t2.nextHandAt = Date.now() + 5000;
+  assert.equal(room.owesBountyTick(t2), false, 'a hand without a knockout owes no bounty');
+  t2.seatOf(201).player.stack = 0; // knocked out; the ledger adds to the winner's head on the next tick
+  assert.equal(room.owesBountyTick(t2), true);
+  assert.equal(room.flightState().find((f) => f.index === 2).players.some((p) => p.movable), false,
+    'nobody leaves the flight before the bounty is awarded');
+  room.sweep();
+  assert.equal(room.ops.table(room.flights.find((f) => f.index === 2)?.id)?.occupiedSeats().length, 2,
+    'the winner stays seated until the ledger has added the knockout to their head');
+});
+
+test('a funded PKO winner is still at the table when an award delayed by a rebuy offer is written', () => {
+  const settled = [];
+  const { room } = harness({ id: 'funded-pko-rebuy', seats: 6, tournament: fundedPko(settled, { rebuy_max: 1, rebuy_until_level: 6 }) });
+  const t1 = room.ensureFlight(1); const t2 = room.ensureFlight(2);
+  t1.holdStart = true; t2.holdStart = true;
+  for (let s = 0; s < 6; s += 1) t1.sit({ id: 100 + s, nick: `A${s}` }, s, 10_000);
+  for (let s = 0; s < 3; s += 1) t2.sit({ id: 200 + s, nick: `B${s}` }, s, 10_000);
+  // A hand at the larger table is over: 101 lost everything to 105 and may still rebuy. With five
+  // stacks against three the room balances one player away from this table (105, as it happens).
+  t1.seatOf(105).player.stack = 20_000;
+  t1.seatOf(101).player.stack = 0;
+  t1.seatOf(101).player.totalBet = 10_000;
+  t1.bountyPots = [{ eligible: [101, 105], winners: [{ id: 105, nick: 'A5', invested: 10_000, amount: 20_000 }] }];
+  t1.hooks.mayRebuy = (_table, player) => player.id === 101;
+  const postHand = Date.now();
+  t1.nextHandAt = postHand;
+  t1.tick(postHand);
+  assert.deepEqual(settled, [], 'the award waits for the rebuy offer');
+  assert.ok(t1.nextHandAt >= postHand + 30_000, 'the offer holds the table for its whole window');
+  assert.deepEqual(room.sweep().moves, [], 'the winner is not balanced away during the offer');
+  assert.equal(t1.seatOf(105)?.player.id, 105);
+  t1.tick(t1.nextHandAt);
+  assert.deepEqual(settled, [[101, [105]]]);
+  assert.equal(room.owesBountyTick(t1), false, 'the flight is released once the award is written');
+});
+
 test('N-Stack: a lost stack is replaced by the next reserve and the player is never ranked out', () => {
   const { room, events } = harness({
     id: 'nstack-bust', seats: 6,
