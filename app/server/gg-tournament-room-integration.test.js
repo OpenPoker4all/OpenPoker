@@ -1636,7 +1636,7 @@ test('a knockout saved with its winners is paid to them after a restart, not kep
   t.sit({ id: 2, nick: 'Busted', bounty: 750 }, 1, 0);
   // Restored after the showdown: the pots are gone, the room saved who won the knockout.
   t.bountyPots = [];
-  t.restoredKnockouts = new Map([[2, [1, 3]]]);
+  t.restoreKnockouts([{ id: 2, winners: [1, 3] }]);
   const busted = t.seatOf(2).player;
   t.payBounty(busted, 1);
   t.payBounty(busted, 1);
@@ -1654,7 +1654,7 @@ test('a saved knockout whose winner is no longer at the table is still kept for 
   t.sit({ id: 1, nick: 'Other', bounty: 500 }, 0, 20_000);
   t.sit({ id: 2, nick: 'Busted', bounty: 750 }, 1, 0);
   t.bountyPots = [];
-  t.restoredKnockouts = new Map([[2, [9]]]);
+  t.restoreKnockouts([{ id: 2, winners: [9] }]);
   t.payBounty(t.seatOf(2).player, 1);
   assert.deepEqual(paid, []);
   assert.deepEqual(unattributed, [{ bustedId: 2, head: 750 }]);
@@ -1663,7 +1663,6 @@ test('a saved knockout whose winner is no longer at the table is still kept for 
 test('only formats that can be settled again without paying twice save the winners of a knockout', () => {
   const settled = [];
   const cases = {
-    'its own ledger, split by pot share': { settleBounty: (victim, winners) => { settled.push([victim, winners.map(w => w.id)]); return []; } },
     'an older format': { payoutCurve: 'standard', legacyBounties: true },
     'a Mystery tier drawn at random each time': { mode: 'MYSTERY', progressiveBounty: false },
   };
@@ -1677,7 +1676,7 @@ test('only formats that can be settled again without paying twice save the winne
     t.bountyPots = [{ eligible: [1, 2], winners: [{ id: 1, nick: 'Winner', invested: 10_000, amount: 20_000 }] }];
     assert.deepEqual(t.pendingKnockouts(), [], why);
     t.bountyPots = [];
-    t.restoredKnockouts = new Map([[2, [1]]]);
+    t.restoreKnockouts([{ id: 2, winners: [1] }]);
     t.payBounty(t.seatOf(2).player, 1);
     assert.deepEqual(settled, [], why);
   }
@@ -1692,7 +1691,7 @@ test('an Ocean KO drawn before a restart keeps its drawn total when it is settle
   t.sit({ id: 1, nick: 'Winner', bounty: 500 }, 0, 20_000);
   t.sit({ id: 2, nick: 'Busted', bounty: 500 }, 1, 0);
   t.bountyPots = [];
-  t.restoredKnockouts = new Map([[2, [1]]]);
+  t.restoreKnockouts([{ id: 2, winners: [1] }]);
   t.payBounty(t.seatOf(2).player, 1);
   assert.deepEqual(paid, [{ amount: 250, shares: [[1, 125, 125]] }], 'the 0.5x draw saved with the first payment, not a fresh draw');
   assert.equal(t.seatOf(1).player.bounty, 625);
@@ -1713,9 +1712,31 @@ test('a room saved before the post-hand tick carries its knockouts through a res
   const b = make();
   b.room.restore(saved);
   const restored = b.tables.get(b.room.flights[0].id);
-  assert.deepEqual([...restored.restoredKnockouts], [[2, [1]]]);
+  assert.deepEqual([...restored.restoredKnockouts], [[2, { winners: [1] }]]);
   // A second save before the tick must not lose them.
   assert.deepEqual(JSON.parse(JSON.stringify(b.room.snapshot())).flights[0].knockouts, [{ id: 2, winners: [1] }]);
+});
+
+test('a room carries the pot shares of a ledger-settled knockout through a restore, and the restored table pays it', () => {
+  const settled = [];
+  const make = () => harness({ id: 'funded-carry', seats: 6, tournament: { mode: 'BOUNTY', bounty: 50, startingStack: 10_000, baseSb: 50, baseBb: 100,
+    settleBounty: (bustedId, winners) => { settled.push([bustedId, winners.map(w => [w.id, w.nick, w.amount])]); return []; } } });
+  const a = make();
+  const tbl = a.room.ensureFlight(1);
+  tbl.holdStart = true;
+  tbl.sit({ id: 1, nick: 'Winner' }, 0, 20_000);
+  tbl.sit({ id: 2, nick: 'Busted' }, 1, 0);
+  tbl.seatOf(2).player.totalBet = 10_000;
+  tbl.bountyPots = [{ eligible: [1, 2], winners: [{ id: 1, nick: 'Winner', invested: 10_000, amount: 20_000 }] }];
+  const saved = JSON.parse(JSON.stringify(a.room.snapshot()));
+  assert.deepEqual(saved.flights[0].knockouts, [{ id: 2, winners: [1], amounts: [20_000] }]);
+
+  const b = make();
+  b.room.restore(saved);
+  const restored = b.tables.get(b.room.flights[0].id);
+  assert.deepEqual(JSON.parse(JSON.stringify(b.room.snapshot())).flights[0].knockouts, saved.flights[0].knockouts, 'a second save before the tick must not lose them');
+  restored.payBounty(restored.seatOf(2).player, 1);
+  assert.deepEqual(settled, [[2, [[1, 'Winner', 20_000]]]], 'settled in the ledger for the player who won it, weighted by the pot share');
 });
 
 test('unclaimed bounty money survives a snapshot and restore', () => {

@@ -102,6 +102,8 @@ export function bountyLedger(db) {
       });
     },
     head, remaining: t => envelopes(t,0),
+    // An entrant's bounty money in the ledger. Every re-entry raises it, so it names the entry.
+    stake: (t,id) => entrant(t,id)?.stake ?? 0,
     open: (t,places) => atomic(()=>envelopes(t,places)),
     enter(t,id,entryCount = 1) {
       const n = bountyPart(t);

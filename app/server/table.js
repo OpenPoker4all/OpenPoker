@@ -140,7 +140,8 @@ export class PokerTable {
     this.elimination = this.spin || !!this.tournament;
     this.bountyPots = [];
     this.bountyAwards = new Map();
-    // Knockouts a restored room saved before their post-hand tick: busted player -> winners.
+    // Knockouts a restored room saved before their post-hand tick: busted player -> { winners }
+    // (player ids, in pot order), with `amounts` and `stake` where the event's own ledger settles them.
     this.restoredKnockouts = null;
     this.flip = isFlipTournament(this.tournament);
     this.flipout = this.tournament?.mode === 'FLIPOUT';
@@ -2388,46 +2389,98 @@ export class PokerTable {
   }
 
   /**
-   * Whether a knockout can be settled from a saved list of its winners after a restart without
-   * paying anyone twice. True for the GG bounty formats, where settling again is harmless: a
-   * progressive knockout's cash is skipped when it is already in the ledger, an Ocean KO keeps
-   * its saved drawn total, and a funded Mystery envelope is saved with the room in one step.
-   * Not for a tier drawn at random each time, nor for an event that settles bounties in its own
-   * ledger weighted by pot share (a saved list carries no such weights): those are as before.
+   * Whether a knockout here is settled in the event's own bounty ledger, which splits it by what
+   * each winner took from the pot. A funded GG Mystery envelope and an Ocean KO are paid by the
+   * table instead.
    */
-  savesKnockoutWinners() {
+  settlesBountiesInLedger() {
     const t = this.tournament;
-    if (t?.payoutCurve !== 'gg' || t.mysteryBattle) return false;
-    const fundedMystery = !!(this.mystery && t.mysteryFunded);
-    if (this.mystery && !fundedMystery) return false;
-    return !(t.settleBounty && !fundedMystery && this.bountyVariant !== 'ocean_ko');
+    return typeof t?.settleBounty === 'function' && !(this.mystery && t.mysteryFunded) && this.bountyVariant !== 'ocean_ko';
   }
 
   /**
-   * Knockouts the post-hand tick has still to settle, each with the players who won it. The pots
-   * that decide a bounty live only in memory, so a room saved before that tick saves this list:
-   * after a restart the knockout is still paid to the players who won it.
+   * Whether a knockout can be settled from a saved list of its winners after a restart without
+   * paying anyone twice. True for an event that settles in its own ledger: the ledger marks the
+   * busted player in the step that pays, and skips a knockout it has paid. True for the GG bounty
+   * formats, where settling again is harmless: a progressive knockout's cash is skipped when it
+   * is already in the ledger, an Ocean KO keeps its saved drawn total, and a funded Mystery
+   * envelope is saved with the room in one step. Not for a tier drawn at random each time, nor
+   * for an older format: those are as before.
+   */
+  savesKnockoutWinners() {
+    if (this.settlesBountiesInLedger()) return true;
+    const t = this.tournament;
+    if (t?.payoutCurve !== 'gg' || t.mysteryBattle) return false;
+    return !this.mystery || !!t.mysteryFunded;
+  }
+
+  /**
+   * Knockouts the post-hand tick has still to settle, each with the players who won it. For an
+   * event that settles in its own ledger also what each took from the pot (the ledger's weights)
+   * and the busted player's stake in that ledger, which names the entry that was knocked out.
+   * The pots that decide a bounty live only in memory, so a room saved before that tick saves
+   * this list: after a restart the knockout is still paid to the players who won it.
    */
   pendingKnockouts() {
     if (!this.elimination || this.handInProgress() || !(this.mystery || this.tournament?.mode === 'BOUNTY') || !this.savesKnockoutWinners()) return [];
+    const weighted = this.settlesBountiesInLedger();
     const waiting = [];
     for (const seat of this.occupiedSeats()) {
       const p = seat.player;
-      // Chips on the way in mean the player is not out; an award means the knockout is being paid.
+      // Chips on the way in mean the player is not out; an award means the table is paying the
+      // knockout. The ledger keeps no award: its tick clears the seat as soon as it has paid.
       if (p.stack > 0 || p.pendingChips > 0 || p.reserveStacks > 0 || this.bountyAwards.has(p.id)) continue;
-      const fromPots = this.knockoutWinners(p)?.map(w => w.id);
-      const winners = fromPots?.length ? fromPots : this.restoredKnockouts?.get(p.id);
-      if (winners?.length) waiting.push({ id: p.id, winners: [...winners] });
+      const fromPots = this.knockoutWinners(p);
+      const kept = fromPots?.length
+        ? { winners: fromPots.map(w => w.id), ...(weighted ? this.ledgerKnockoutDetails(p, fromPots) : {}) }
+        : this.restoredKnockouts?.get(p.id);
+      if (kept?.winners?.length) waiting.push({ id: p.id, ...kept, winners: [...kept.winners], ...(kept.amounts ? { amounts: [...kept.amounts] } : {}) });
     }
     return waiting;
   }
 
+  /** What the event's own ledger needs to settle a knockout later: the pot shares and the busted player's stake. */
+  ledgerKnockoutDetails(busted, winners) {
+    const stake = this.tournament.bountyStakeOf?.(busted.id);
+    return { amounts: winners.map(w => w.amount), ...(Number.isSafeInteger(stake) ? { stake } : {}) };
+  }
+
+  /**
+   * Take in the list a room saved with pendingKnockouts(). Pot shares are kept only when there is
+   * one whole number of chips for each winner; without them a ledger knockout is not settled
+   * from the list.
+   */
+  restoreKnockouts(saved) {
+    const kept = (Array.isArray(saved) ? saved : [])
+      .filter(k => Array.isArray(k?.winners) && k.winners.length)
+      .map(k => [k.id, {
+        winners: [...k.winners],
+        ...(Array.isArray(k.amounts) && k.amounts.length === k.winners.length && k.amounts.every(n => Number.isSafeInteger(n) && n >= 0)
+          ? { amounts: [...k.amounts] } : {}),
+        ...(Number.isSafeInteger(k.stake) ? { stake: k.stake } : {}),
+      }]);
+    this.restoredKnockouts = kept.length ? new Map(kept) : null;
+  }
+
   /** The saved winners of a knockout, as the players now seated here; null unless all of them are. */
   keptKnockoutWinners(busted) {
-    const ids = this.restoredKnockouts?.get(busted.id);
+    const ids = this.restoredKnockouts?.get(busted.id)?.winners;
     if (!ids?.length) return null;
     const winners = ids.map(id => this.seatOf(id)?.player);
     return winners.every(Boolean) ? winners : null;
+  }
+
+  /**
+   * The saved winners of a knockout for the event's own ledger, each with what they took from
+   * the pot; null when the pot shares were not saved. The ledger pays by player id, so a winner
+   * need not be seated here. Null too when the busted player's stake has changed since: they
+   * have bought back in, the saved knockout was of their earlier entry and is already paid.
+   */
+  keptLedgerWinners(busted) {
+    const kept = this.restoredKnockouts?.get(busted.id);
+    if (!kept?.amounts) return null;
+    if (kept.stake !== undefined && this.tournament.bountyStakeOf?.(busted.id) !== kept.stake) return null;
+    return kept.winners.map((id, index) => ({ id, nick: this.seatOf(id)?.player?.nick, amount: kept.amounts[index] }));
   }
 
   /** A GG-curve knockout whose bounty is fixed: paid whole on each knockout, never added to a head. */
@@ -2463,8 +2516,10 @@ export class PokerTable {
     // Settled already: a tick that is run again must not look for the knockout's winners anew.
     if (this.bountyAwards.get(busted.id)?.paid) return;
     const pot = this.bountyPots?.findLast(pot => pot.eligible.includes(busted.id));
+    const inLedger = this.settlesBountiesInLedger();
     // A room restored after the showdown has no pots; it may have saved who won the knockout.
-    const keptWinners = pot || !this.savesKnockoutWinners() ? null : this.keptKnockoutWinners(busted);
+    const keptWinners = pot || !this.savesKnockoutWinners() ? null
+      : inLedger ? this.keptLedgerWinners(busted) : this.keptKnockoutWinners(busted);
     if (!pot && !keptWinners) {
       // No pot decides this knockout and its winners were not saved (or have left the table):
       // the pots live only in memory. The room keeps what is still owed for the champion.
@@ -2480,9 +2535,10 @@ export class PokerTable {
     if (!award) {
       const winners = keptWinners || this.knockoutWinners(busted);
       if (!winners.length) throw new Error('Bounty has no covering pot winner');
-      if (this.tournament.settleBounty && !hasFundedMystery && this.bountyVariant !== 'ocean_ko') {
+      if (inLedger) {
         const shares = this.tournament.settleBounty(busted.id, winners,
           (this.mystery && this.tournament.mysteryPhase?.(busted.id)) || {});
+        this.restoredKnockouts?.delete(busted.id);
         for (const share of shares || []) this.emit({ type:'bounty', seat, ...share, bustedNick:busted.nick,
           mystery:this.mystery, chipEconomy:!!this.cfg.chip_economy, ...(this.cfg.ruleset==='play_holdem_pko' ? {playChips:true} : {}) });
         return;
