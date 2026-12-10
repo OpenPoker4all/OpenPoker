@@ -90,7 +90,7 @@ run "$(health "$live")" "$older"
 refused 'older commit'; names_both 'older commit'
 # The server may report an abbreviated commit.
 run "$(health "${live:0:12}")" --dry-run "$older"
-refused 'older commit, abbreviated live commit'
+refused 'older commit, abbreviated live commit'; names_both 'older commit, abbreviated live commit'
 
 # The same commit can be deployed again.
 run "$(health "$live")" --dry-run "$live"
