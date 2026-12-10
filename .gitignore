@@ -26,6 +26,7 @@ research/*.log
 research/brand/
 app/public/ruffle/
 deploy/.env
+deploy/.env.staging
 deploy/backups/
 
 # Local mobile/QA artifacts (screenshots, probes, dev cache)

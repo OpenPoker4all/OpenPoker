@@ -1,0 +1,96 @@
+# Staging copy of OpenPlayers, served at https://staging.openplayers.live.
+#
+# A separate Compose project: its own container, image, data volume and ports. It never
+# touches production (project "dangro"), whose routing does not claim this address.
+#
+# Run it from its own checkout on the host, not the production folder, with settings in
+# .env.staging (see .env.staging.example):
+#
+#   GIT_SHA=<full commit being tested> \
+#   SOURCE_REPOSITORY=https://github.com/OpenPoker4all/OpenPoker \
+#     docker compose -f compose.staging.yml build game
+#   docker compose -f compose.staging.yml up -d game
+#
+# The build needs both values, as deploy.sh supplies them for production: the Dockerfile
+# rejects an empty SOURCE_REPOSITORY, and the image has no .git to read the commit from.
+#
+# Always pass -f, or put COMPOSE_FILE=compose.staging.yml in that folder's .env. A plain
+# `docker compose up` there would otherwise rebuild production from the staging code.
+name: openplayers-staging
+
+services:
+  game:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      args:
+        GIT_SHA: ${GIT_SHA:-}
+        SOURCE_REPOSITORY: ${SOURCE_REPOSITORY:-}
+    restart: unless-stopped
+    # Half of production's limits: both run on the same 2 vCPU / 8 GB host.
+    mem_limit: 1g
+    cpus: "1.0"
+    pids_limit: 256
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    env_file:
+      - .env.staging
+    environment:
+      GGPOKER_BIND: 0.0.0.0
+      GGPOKER_DATA: /data
+      GGPOKER_PUBLIC_ORIGIN: https://staging.openplayers.live
+      # Admin uses the same operator certificate as production, on its own tunnel port.
+      GGPOKER_ADMIN_TLS_DIR: /run/operator-tls
+      GGPOKER_ADMIN_TLS_PORT: "5197"
+      GGPOKER_ADMIN_ORIGIN: https://localhost:5297
+      GGPOKER_SHOWCASE_TOURNAMENTS: "1"
+    volumes:
+      - staging-data:/data
+      - /etc/dangg/operator-tls:/run/operator-tls:ro
+    networks:
+      - default
+      - traefik
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=crawdbot-worker_default
+      - traefik.http.routers.openplayers-staging.rule=Host(`staging.openplayers.live`) && !PathPrefix(`/api/admin`)
+      - traefik.http.routers.openplayers-staging.entrypoints=websecure
+      - traefik.http.routers.openplayers-staging.tls.certresolver=letsencrypt
+      - traefik.http.routers.openplayers-staging.middlewares=openplayers-staging-headers
+      - traefik.http.routers.openplayers-staging.service=openplayers-staging
+      # HTTPS-only like production, and kept out of search results.
+      - traefik.http.middlewares.openplayers-staging-headers.headers.stsSeconds=31536000
+      - traefik.http.middlewares.openplayers-staging-headers.headers.customResponseHeaders.X-Robots-Tag=noindex
+      - traefik.http.routers.openplayers-staging-http.rule=Host(`staging.openplayers.live`) && !PathPrefix(`/api/admin`)
+      - traefik.http.routers.openplayers-staging-http.entrypoints=web
+      - traefik.http.routers.openplayers-staging-http.middlewares=openplayers-staging-redirect
+      - traefik.http.routers.openplayers-staging-http.service=openplayers-staging
+      - traefik.http.middlewares.openplayers-staging-redirect.redirectscheme.scheme=https
+      - traefik.http.services.openplayers-staging.loadbalancer.server.port=5198
+    expose:
+      - "5198"
+    ports:
+      # Production holds 5198 and 5197 on the host; staging uses 5298 and 5297.
+      - "127.0.0.1:5298:5198"
+      - "127.0.0.1:5297:5197"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5198/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+networks:
+  traefik:
+    external: true
+    name: crawdbot-worker_default
+
+volumes:
+  staging-data:
