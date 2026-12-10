@@ -9,7 +9,6 @@ import { HeroSparks } from './HeroSparks';
 import { menuIconSrc } from '../../lib/menuIcons';
 import { PHONE_MENU_EMBLEM } from '../../lib/menuArt';
 import { CASINO_GAMES } from './casinoGames';
-import { appLocale } from '../../lib/appLocale';
 
 const LIVE_ROW_SIZE = 5;
 
@@ -64,7 +63,7 @@ function PhoneHero({ onTarget }: { onTarget: (target: HomeTarget) => void }) {
   );
 }
 
-export function MobileHome({ tables, online, jackpot, jumpBackIn, gameLabel, onJoin, onTarget }: Props) {
+export function MobileHome({ tables, jackpot, jumpBackIn, gameLabel, onJoin, onTarget }: Props) {
   const { navigate } = useApp();
   const live = liveTables(tables);
   return (
@@ -85,7 +84,7 @@ export function MobileHome({ tables, online, jackpot, jumpBackIn, gameLabel, onJ
         </nav>
 
         <section className="p-section" aria-labelledby="p-foryou">
-          <div className="p-head"><h2 id="p-foryou">For You</h2><span className="p-online"><i aria-hidden="true" />{online.toLocaleString(appLocale())} online</span></div>
+          <div className="p-head"><h2 id="p-foryou">For You</h2></div>
           <div className="p-feed">
             {jumpBackIn && (
               <button type="button" className="p-jump" onClick={() => onJoin(jumpBackIn)}>

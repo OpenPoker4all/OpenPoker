@@ -172,3 +172,15 @@ test('phone squeeze: Open is a gold button, not bare text on the felt', () => {
   assert.match(css, /\.cardSqueeze\[data-cards\] \.squeezeOpen \{\n  background: linear-gradient\(#f6d77a, #d7a531\) !important; color: #1d1608 !important;/);
   assert.match(css, /width: 104px;\n  height: 48px;/);
 });
+
+test('phone home: full-width Bad Beat Jackpot bar, single top-bar online counter, and raised nav clearance', () => {
+  const css = read('../src/phone-shell.css');
+  assert.match(css, /\.p-jackpot\s*\{[^}]*width:\s*calc\(100% - 24px\);\s*box-sizing:\s*border-box;/);
+  assert.match(css, /@media \(max-width: 430px\)[\s\S]*\.p-jackpot\s*\{\s*width:\s*calc\(100% - 20px\);\s*\}/);
+  assert.match(css, /\.phome\s*\{[^}]*padding:\s*10px 0 calc\(96px \+ env\(safe-area-inset-bottom, 0px\)\);/);
+
+  const home = read('../src/components/mobile/MobileHome.tsx');
+  assert.doesNotMatch(home, /className="p-online"/, 'MobileHome must not duplicate the top bar online counter');
+  const topBar = read('../src/components/mobile/MobileTopBar.tsx');
+  assert.match(topBar, /className="p-online"/);
+});
