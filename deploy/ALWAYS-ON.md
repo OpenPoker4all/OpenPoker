@@ -1,6 +1,6 @@
 # Always-on operation (Dexter)
 
-How `dangg.live` stays reachable, and how to check it. Everything here runs on
+How `openplayers.live` stays reachable, and how to check it. Everything here runs on
 the DigitalOcean droplet `Dexter`; the Mac is not part of the serving path.
 
 ## Layers of protection
@@ -14,7 +14,7 @@ the DigitalOcean droplet `Dexter`; the Mac is not part of the serving path.
 | Loss of the droplet | `nano-backup-pull.sh` on Nano, 05:00 UTC, 30 days | host loss, disk failure |
 | Droplet / route / certificate outage | `nano-uptime-check.sh` on Nano every 5 min → Discord | anything Dexter cannot report itself |
 | TLS expiry | Let's Encrypt through Traefik, auto-renewed | certificate expiry |
-| DNS | `dangg.live` → the allocated droplet IPv4 at Namecheap | — |
+| DNS | `openplayers.live` and the legacy address `dangg.live` → the allocated droplet IPv4 at Namecheap | — |
 
 The watchdog only helps while Dexter is alive. The last two rows run on the
 **other** droplet, so they still notice when Dexter is unreachable.
@@ -192,7 +192,7 @@ The Discord webhook is read at runtime from the host's existing
 ssh dexter 'curl -fsS http://127.0.0.1:5198/healthz && docker compose -f ~/dangro/deploy/compose.yml ps'
 
 # from anywhere
-curl -fsS https://dangg.live/healthz
+curl -fsS https://openplayers.live/healthz
 
 # what the watchdog has been doing
 ssh dexter 'tail -20 ~/dangro/deploy/keepalive.log'
@@ -292,7 +292,7 @@ production database or the 5197/5198 servers. Exit code 1 means at least one cyc
 
 ## External health warnings
 
-`GET https://dangg.live/healthz` is public and returns a compact operational summary:
+`GET https://openplayers.live/healthz` is public and returns a compact operational summary:
 
 ```json
 {"ok":true,"service":"dangro-game","version":"1.1.0","build":"20261112132310",

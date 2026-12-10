@@ -12,7 +12,7 @@ concurrent-player operation.
   - Node game server;
   - Caddy TLS;
   - SQLite volume.
-- DNS: `dangg.live` public A record.
+- DNS: `openplayers.live` public A record.
 - Admin: SSH tunnel to `127.0.0.1:5198`; no public admin hostname.
 - Backups: nightly SQLite `VACUUM INTO`, weekly DO volume snapshot, off-host
   copy.
