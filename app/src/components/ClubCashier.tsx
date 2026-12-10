@@ -4,6 +4,7 @@ import { ClubSettlement } from './ClubSettlement';
 import { OrganizerFunding } from './OrganizerFunding';
 import { appLocale } from '../lib/appLocale';
 import { ClubCreditPrice, creditPriceUsd } from './ClubCreditPrice';
+import { ClubChipBadge } from './ClubChipBadge';
 import '../club-credit-price.css';
 
 export function ClubCashier({userId}: {userId:number}) {
@@ -23,7 +24,7 @@ export function ClubCashier({userId}: {userId:number}) {
       {club.id!==userId && (club.cents===null
         ? <div className="ccp-rate is-unset"><b>Priced per request</b><span>The organizer quotes each request individually.</span></div>
         : <div className="ccp-rate"><b>{creditPriceUsd(club.cents)}</b><span>per credit (USD) · 1 credit = 1 Cash Chip in this club</span></div>)}
-      <p className="ccp-note">Your poker balance in this club: <strong>{club.balance.toLocaleString(appLocale())} Cash Chips</strong>. Play Money stays separate.</p>
+      <p className="ccp-note"><span className="ccb-club-label"><ClubChipBadge badge={club.badge} organizerId={club.id} clubName={club.nick} size={22} /><span>Your poker balance in this club: <strong>{club.balance.toLocaleString(appLocale())} Cash Chips</strong>. Play Money stays separate.</span></span></p>
     </div>
     {club.id===userId && <ClubCreditPrice userId={userId} onSaved={load} />}
     {club.id===userId && <ClubSettlement />}

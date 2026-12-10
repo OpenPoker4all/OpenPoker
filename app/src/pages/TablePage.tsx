@@ -1504,7 +1504,11 @@ export function TablePage({ tableId }: { tableId: string }) {
         <span className="pill">{state ? `${state.seats}-max` : ''}</span>
         <span className={state?.tournament ? 'pill tt-title-dup' : 'pill'}>Blinds {state ? (state.tournament ? `${state.sb}/${state.bb}` : `${playMoney(state.sb)}/${playMoney(state.bb)}`) : ''}</span>
         <span className="pill">Hand #{state?.handNo ?? '-'}</span>
-        {state?.rakePercent != null && state.rakeCap != null && <span className="pill">Rake {state.rakePercent}% · Cap {cashChips(state.rakeCap)}/hand</span>}
+        {state?.rakePercent != null && state.rakeCap != null && (
+          state.walletKind === 'organizer_chips'
+            ? <span className="pill">Rake {state.rakePercent}% · Cap {cashChips(state.rakeCap)}/hand</span>
+            : <span className="pill" title="Cash-table rake is burned on every raked pot after the flop">Rake {state.rakePercent}% burned · Cap {Math.max(1, Math.round(state.rakeCap / 100)).toLocaleString(appLocale())} Play/hand</span>
+        )}
         {state?.spin && (state.spin.payoutModel === 'pooled' ? <span className="pill" style={{ color: '#ffd98a' }}>Pooled prize {cashChips(state.spin.prize || (state.spin.entryTotal || 0) - (state.spin.rakeAmount || 0))} · Rake {state.spin.rakePercent}%</span> : state.spin.multiplier ? <span className="pill" style={{ color: '#ffd98a' }}>Spin {state.spin.multiplier}x · {spinChips(state.spin.prize)}</span> : null)}
         {state?.tournament && <span className={state.tournament.mysteryBattleStage ? 'pill' : 'pill tt-topbar-status'} style={{ color: '#ffd98a' }}>{state.tournament.mysteryBattleStage ? ({rush:'Rush',shootout:'Last-seat shootout',final:'Final table'} as Record<string,string>)[state.tournament.mysteryBattleStage]+' · ' : ''}Level {state.tournament.level}{state.tournament.nextBlindAt ? ` · ${Math.max(0, Math.floor((state.tournament.nextBlindAt - now) / 1000 / 60))}m ${Math.max(0, Math.floor((state.tournament.nextBlindAt - now) / 1000) % 60).toString().padStart(2, '0')}s` : ''} · Prize {tablePrizeText(state.tournament, state.walletKind, playMoney)}</span>}
         {state?.tournament && (state.tournament.tables || 1) > 1 && (

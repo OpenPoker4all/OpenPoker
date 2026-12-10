@@ -80,7 +80,7 @@ try {
   await ownerPage.waitForSelector('#host-economy');
   await ownerPage.select('#host-economy', 'organizer');
   await ownerPage.waitForSelector('#host-rake-percent');
-  assert.deepEqual(await ownerPage.$$eval('#host-rake-percent option', (options) => options.map((option) => option.value)), ['2', '3', '4', '5']);
+  assert.deepEqual(await ownerPage.$$eval('#host-rake-percent option', (options) => options.map((option) => option.value)), ['1', '2', '3', '4', '5']);
   await input(ownerPage, '.modal input[maxlength="40"]', 'Browser Rake Cash');
   await ownerPage.select('#host-rake-percent', '3');
   await input(ownerPage, '#host-rake-cap', '25');

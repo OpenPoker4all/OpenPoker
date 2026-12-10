@@ -405,9 +405,28 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
       return { charged: true, replayed: false, entrants, rate_cents: rateCents, fee_cents: feeCents };
     });
   };
+  const chargeTournamentEntry = ({ userId, tournamentId, entryKey, totalEntriesSoFar = 1 }) => {
+    if (mode !== 'enforce') return { charged: false, replayed: false, fee_cents: 0 };
+    return transaction(db, () => {
+      user(userId);
+      const ref = `tournament-entry:${tournamentId}:${key(entryKey)}`;
+      const existing = db.prepare('SELECT * FROM organizer_billing_ledger WHERE reference=?').get(ref);
+      if (existing) {
+        const meta = JSON.parse(existing.metadata || '{}');
+        return { charged: false, replayed: true, rate_cents: meta.rate_cents ?? Math.abs(existing.amount_cents), fee_cents: Math.abs(existing.amount_cents) };
+      }
+      requireMembership(userId, 'organizer');
+      const count = Math.max(1, Math.floor(Number(totalEntriesSoFar) || 1));
+      const rateCents = count >= ECOSYSTEM_TARIFFS.tournament_player_volume_threshold
+        ? ECOSYSTEM_TARIFFS.tournament_player_volume_cents
+        : ECOSYSTEM_TARIFFS.tournament_player_cents;
+      debit(userId, rateCents, 'tournament_entrants', ref, tournamentId, { entry_key: entryKey, entry_number: count, rate_cents: rateCents });
+      return { charged: true, replayed: false, rate_cents: rateCents, fee_cents: rateCents };
+    });
+  };
   function history(id) {
     user(id);
     return db.prepare('SELECT * FROM organizer_billing_ledger WHERE user_id=? ORDER BY id DESC LIMIT 100').all(id);
   }
-  return { grantEntryFeeCredit, mode, tariffs: ORGANIZER_TARIFFS, ecosystemTariffs: ECOSYSTEM_TARIFFS, account, credit, reserveCreditRefund, markCreditRefundPaid, cancelCreditRefund, getCreditRefund, listCreditRefunds, subscribe, squeeze3dAccount, purchaseSqueeze3d, requireMembership, setup, replay, replayTableEdit, cashSession, startCash, canStartCashOnFirstDeal, startCashOnFirstDeal, editCashTable, chargeTournamentEntrants, stopCash, tickCash, canDeal, reschedule, history };
+  return { grantEntryFeeCredit, mode, tariffs: ORGANIZER_TARIFFS, ecosystemTariffs: ECOSYSTEM_TARIFFS, account, credit, reserveCreditRefund, markCreditRefundPaid, cancelCreditRefund, getCreditRefund, listCreditRefunds, subscribe, squeeze3dAccount, purchaseSqueeze3d, requireMembership, setup, replay, replayTableEdit, cashSession, startCash, canStartCashOnFirstDeal, startCashOnFirstDeal, editCashTable, chargeTournamentEntrants, chargeTournamentEntry, stopCash, tickCash, canDeal, reschedule, history };
 }

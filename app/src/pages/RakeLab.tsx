@@ -29,7 +29,7 @@ export function RakeLab() {
     <form onSubmit={event => { event.preventDefault(); void calculate(); }} onChange={clear}>
       <fieldset disabled={busy}><legend>Single-pot preview</legend>
         <label htmlFor="rake-lab-pot">Pot (virtual chips)<input id="rake-lab-pot" type="number" min="0" max="9000000000" step="1" required value={pot} onChange={event => setPot(event.target.value)} /></label>
-        <label htmlFor="rake-lab-percent">Rake (%)<select id="rake-lab-percent" value={percent} onChange={event => setPercent(event.target.value)}>{[2, 3, 4, 5].map(value => <option key={value} value={value}>{value}%</option>)}</select></label>
+        <label htmlFor="rake-lab-percent">Rake (%)<select id="rake-lab-percent" value={percent} onChange={event => setPercent(event.target.value)}>{[1, 2, 3, 4, 5].map(value => <option key={value} value={value}>{value}%</option>)}</select></label>
         <label htmlFor="rake-lab-cap">Cap per hand (virtual chips)<input id="rake-lab-cap" type="number" min="1" max="9000000000" step="1" required value={cap} onChange={event => setCap(event.target.value)} /></label>
         <label className="contributor-check"><input type="checkbox" checked={flop} onChange={event => setFlop(event.target.checked)} />A flop was dealt</label>
         <button className="btn btn-red" type="submit">{busy ? 'Calculating…' : 'Calculate preview'}</button>

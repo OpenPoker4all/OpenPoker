@@ -6,8 +6,11 @@ import { Avatar } from './Avatar';
 import { sound } from '../lib/sound';
 import { Icon } from './TitleBar';
 import { appLocale } from '../lib/appLocale';
+import { ClubChipBadge } from './ClubChipBadge';
 
 const LINKS = [
+  { icon: 'home', label: 'Organizers', to: '/organizers' },
+  { icon: 'star', label: 'Creators', to: '/creators' },
   { icon: 'dice', label: 'Casino', to: '/casino' },
   { icon: 'chip', label: 'Slots', to: '/slots' },
   { icon: 'target', label: 'Prop Bet', to: '/propbet' },
@@ -63,7 +66,22 @@ export function QuickMenu() {
         </div>
         <div className="quick-balances">
           <div className="qb-play"><small>Play Money</small><b>{playMoneyUnits(user?.balance).toLocaleString(appLocale())}</b><span>Free · test anywhere</span></div>
-          <div className="qb-chips"><small>Cash Chips</small><b>{shown(wallet.cashChips)}</b><span>Bought from organizers</span></div>
+          <div className="qb-chips">
+            <small>Cash Chips</small>
+            {wallet.cashChipBalances && wallet.cashChipBalances.some((row) => row.balance > 0) ? (
+              <div className="ccb-pill-list">
+                {wallet.cashChipBalances.filter((row) => row.balance > 0).map((row) => (
+                  <span key={row.organizer_id} className="ccb-pill" title={`${row.organizer_name || `Club #${row.organizer_id}`}: ${row.balance.toLocaleString(appLocale())} Cash Chips`}>
+                    <ClubChipBadge badge={row.badge} organizerId={row.organizer_id} clubName={row.organizer_name} size={16} />
+                    <span>{row.balance.toLocaleString(appLocale())}</span>
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <b>{shown(wallet.cashChips)}</b>
+            )}
+            <span>Per-club balances</span>
+          </div>
           <div className="qb-diamonds"><small>Diamonds</small><b>{shown(wallet.diamonds)}</b><span>Trade in Marketplace</span></div>
         </div>
         <button className="quick-cashier" onClick={() => go('/cashier')}>Cashier</button>

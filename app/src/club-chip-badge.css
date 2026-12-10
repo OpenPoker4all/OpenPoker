@@ -1,0 +1,109 @@
+.ccb-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  vertical-align: middle;
+  line-height: 1;
+}
+
+.ccb-badge svg {
+  display: block;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .45));
+}
+
+.ccb-club-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ccb-club-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Compact 112px desktop rail multi-club switcher */
+.rail-club-switch {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 5px 4px;
+  border-bottom: 1px solid #232323;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.rail-club-switch:hover {
+  background: rgba(255, 255, 255, .05);
+}
+
+.rail-club-switch:focus-visible {
+  outline: 2px solid #f2c45c;
+  outline-offset: -2px;
+}
+
+.rail-club-id {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+.rail-club-count {
+  font-size: 8.5px;
+  font-weight: 700;
+  color: #b7ad9a;
+  line-height: 1;
+}
+
+/* Per-club pills inside QuickMenu, WalletPane, MobileAccountHub, OrganizerChips */
+.ccb-pill-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 4px;
+}
+
+.ccb-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 7px 3px 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .06);
+  border: 1px solid rgba(255, 255, 255, .1);
+  font-size: 11px;
+  font-weight: 700;
+  color: #f4ecdf;
+  font-variant-numeric: tabular-nums;
+  max-width: 100%;
+}
+
+.ccb-pill-club {
+  color: #b8b0be;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 96px;
+}
+
+.ccb-selected-club {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 8px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .04);
+  border: 1px solid rgba(255, 255, 255, .09);
+}

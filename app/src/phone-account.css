@@ -35,7 +35,7 @@
   .ma-balance b { font-size: 32px; font-weight: 800; letter-spacing: -.5px; color: #fff; font-variant-numeric: tabular-nums; }
   .ma-balance small { color: #8f8a82; font-size: 12px; }
   .ma-wallet-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
-  .ma-wallet-row span { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; background: #111113; font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .ma-wallet-row > span { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; background: #111113; font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; }
   .ma-wallet-row small { color: #8f8a82; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
   .ma-cashier, .ma-cta {
     display: block; width: 100%; margin-top: 14px; min-height: 48px; border-radius: 12px; text-align: center !important;

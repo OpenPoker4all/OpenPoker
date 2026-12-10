@@ -1,4 +1,5 @@
 import { getToken } from './api';
+import type { ClubChipBadgeSpec } from './clubChipBadge';
 
 export type FundingRequest = {
   id: string; organizerId: number; userId: number; amount: number; feeCents: number | null;
@@ -17,7 +18,7 @@ async function request<T>(path = '', body?: unknown, base = '/api/marketplace/ch
   if (!response.ok) throw new Error(data.error || data.message || 'Funding request failed.');
   return data as T;
 }
-export type FundingClub = { id: number; nick: string; cents: number | null; balance: number };
+export type FundingClub = { id: number; nick: string; cents: number | null; balance: number; badge?: ClubChipBadgeSpec | null };
 export const organizerFundingApi = {
   settlement: () => request<{players:{playerId:number;player:string;dueCents:number}[];totalDueCents:number;supplierStatus:string;months:any[]}>('/settlement'),
   clubs: () => request<{clubs: FundingClub[]}>('/clubs'),

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { randomUUID } from 'node:crypto';
+import { withClubBadges } from './organizer-chip-badges.js';
 import { verifyClubEntryPayment } from './club-entry-provider.js';
 
 const MAX_CHIPS = 9_000_000_000;
@@ -67,11 +68,11 @@ export function createOrganizerFunding({ db, chips, now = Date.now }) {
     db.prepare('INSERT INTO organizer_credit_prices VALUES (?,?) ON CONFLICT(organizer_id) DO UPDATE SET cents=excluded.cents').run(actor,cents);
     return { cents };
   };
-  const clubs = actor => db.prepare(`SELECT u.id,u.nick,p.cents,COALESCE(a.balance,0) balance FROM users u
+  const clubs = actor => withClubBadges(db, db.prepare(`SELECT u.id,u.nick,p.cents,COALESCE(a.balance,0) balance FROM users u
     JOIN organizer_billing_memberships b ON b.user_id=u.id AND b.role='organizer' AND b.active=1 AND julianday(b.expires_at)>julianday(?)
     LEFT JOIN organizer_credit_prices p ON p.organizer_id=u.id
     LEFT JOIN organizer_chip_accounts a ON a.organizer_id=u.id AND a.account_key=?
-    WHERE u.banned=0 AND u.deleted_at IS NULL AND (u.id=? OR EXISTS (SELECT 1 FROM organizer_club_members m WHERE m.organizer_id=u.id AND m.user_id=? AND m.status='approved')) ORDER BY u.nick,u.id`).all(stamp(), 'wallet:'+actor, actor, actor);
+    WHERE u.banned=0 AND u.deleted_at IS NULL AND (u.id=? OR EXISTS (SELECT 1 FROM organizer_club_members m WHERE m.organizer_id=u.id AND m.user_id=? AND m.status='approved')) ORDER BY u.nick,u.id`).all(stamp(), 'wallet:'+actor, actor, actor));
   const userId = (value) => integer(value, 'userId');
   const activeUser = (id) => db.prepare('SELECT id FROM users WHERE id=? AND banned=0 AND deleted_at IS NULL').get(userId(id));
   const activeOrganizer = (id) => {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 export function validateCashRake({ rakePercent, rakeCap }) {
-  if (![2, 3, 4, 5].includes(rakePercent) || !Number.isSafeInteger(rakeCap) || rakeCap < 1 || rakeCap > 9_000_000_000) {
-    throw Object.assign(new Error('Choose 2%, 3%, 4% or 5% rake and a cap of 1–9,000,000,000 whole Cash Chips.'), { status: 400 });
+  if (![1, 2, 3, 4, 5].includes(rakePercent) || !Number.isSafeInteger(rakeCap) || rakeCap < 1 || rakeCap > 9_000_000_000) {
+    throw Object.assign(new Error('Choose 1%, 2%, 3%, 4% or 5% rake and a cap of 1–9,000,000,000 whole Cash Chips.'), { status: 400 });
   }
   return { rakePercent, rakeCap };
 }

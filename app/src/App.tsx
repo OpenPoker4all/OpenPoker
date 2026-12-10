@@ -33,6 +33,8 @@ import { Marketplace } from './pages/Marketplace';
 import { PlatformWorkspace } from './pages/PlatformWorkspace';
 import { RakeLab } from './pages/RakeLab';
 import { Organizers } from './pages/Organizers';
+import { Creators } from './pages/Creators';
+import { ClubCasinoSite } from './pages/ClubCasinoSite';
 import { Presentation } from './pages/presentation/Presentation';
 import { useI18n } from './lib/i18n';
 
@@ -89,13 +91,27 @@ function AppContent() {
   const { route, navigate, toasts, dismissToast, loading, user, guest, splashDone, meta, installGate, authOffline, firstLaunch } = useApp();
   const { lang } = useI18n();
 
+  const tenantSubdomain = useMemo(() => {
+    if (typeof window === 'undefined') return null;
+    const host = window.location.hostname.toLowerCase();
+    const match = host.match(/^([a-z0-9-]+)\.openplayers\.live$/);
+    if (!match || match[1] === 'www') return null;
+    return match[1];
+  }, []);
+
   const page = useMemo(() => {
     const [path] = route.split('?');
     const parts = path.split('/').filter(Boolean);
-    if (parts.length === 0) return <Lobby />;
+    if (parts.length === 0) {
+      if (tenantSubdomain === 'creator' || tenantSubdomain === 'creators') return <PlatformWorkspace kind="contributor" />;
+      if (tenantSubdomain) return <ClubCasinoSite slug={tenantSubdomain} />;
+      return <Lobby />;
+    }
     if (parts[0] === 'login') return <Login />;
     if (parts[0] === 'table') return <TablePage key={parts[1]} tableId={parts[1]} />;
     switch (parts[0]) {
+      case 'c': return <ClubCasinoSite slug={parts[1] || ''} />;
+      case 'creators': return <Creators />;
       case 'rake-lab': return <RakeLab />;
       case 'contributor': return <PlatformWorkspace kind="contributor" />;
       case 'organiser': return <PlatformWorkspace kind="organiser" />;

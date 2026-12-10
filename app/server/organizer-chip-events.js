@@ -161,6 +161,30 @@ export function createOrganizerChipEvents({ db, chips, now = Date.now }) {
     db.prepare('INSERT INTO organizer_chip_event_states VALUES (?,?,?,?,?,?,?,?,0,NULL)').run(event.id, organizerId, mode, totals.entrants, totals.prize_pool, bountyPool, contract, stamp());
     return { tournament_id: event.id, entrants: totals.entrants, prize_pool: totals.prize_pool, bounty_pool: bountyPool, fee_burned: fee, replayed: false };
   });
+  const purchaseReloadTicket = ({ organizerId, tournamentId, userId, kind = 'rebuy', buyin, fee = 0, startingStack, idempotencyKey }) => transaction(db, () => {
+    active(organizerId); active(userId);
+    const tid = short(tournamentId, 'tournamentId');
+    const reloadKind = ['rebuy', 'reentry', 'addon'].includes(kind) ? kind : fail('Invalid reload ticket kind.');
+    const poolAmount = integer(buyin, 'buyin');
+    const feeAmount = nonnegative(fee, 'fee');
+    const price = poolAmount + feeAmount;
+    const payload = JSON.stringify({ organizerId, tournamentId: tid, userId, kind: reloadKind, buyin: poolAmount, fee: feeAmount });
+    const old = op(userId, idempotencyKey, 'ticket_reload', payload);
+    if (old) return { ...old, replayed: true };
+    const state = db.prepare('SELECT * FROM organizer_chip_event_states WHERE tournament_id=? AND organizer_id=?').get(tid, organizerId);
+    if (!state || state.closed_at) fail('Started open organizer event required.', 409, 'event_not_started');
+    chips.assertSessionCreditUnlocked(organizerId, userId);
+    const id = randomUUID();
+    chips.moveInTransaction({ organizerId, from: `wallet:${userId}`, to: `event:${tid}`, amount: poolAmount, kind: `ticket_${reloadKind}_pool`, reference: `ticket:${id}:pool` });
+    if (feeAmount > 0) chips.moveInTransaction({ organizerId, from: `wallet:${userId}`, to: 'burn', amount: feeAmount, kind: `ticket_${reloadKind}_fee`, reference: `ticket:${id}:fee` });
+    const stack = integer(Number(startingStack) || 1000, 'startingStack');
+    db.prepare("INSERT INTO organizer_chip_tickets(id,organizer_id,tournament_id,holder_id,buyin,fee,price,starting_stack,state,created_at,updated_at,redemptions) VALUES (?,?,?,?,?,?,?,?,'consumed',?,?,1)").run(id, organizerId, tid, userId, poolAmount, feeAmount, price, stack, stamp(), stamp());
+    const entrantDelta = reloadKind === 'addon' ? 0 : 1;
+    db.prepare('UPDATE organizer_chip_event_states SET prize_pool=prize_pool+?,entrants=entrants+? WHERE tournament_id=?').run(poolAmount, entrantDelta, tid);
+    const updated = db.prepare('SELECT entrants,prize_pool FROM organizer_chip_event_states WHERE tournament_id=?').get(tid);
+    const result = { id, tournament_id: tid, kind: reloadKind, buyin: poolAmount, fee: feeAmount, price, entrants: updated.entrants, prize_pool: updated.prize_pool };
+    return { ...record(userId, idempotencyKey, 'ticket_reload', payload, result), replayed: false };
+  });
   const award = ({ organizerId, tournamentId, userId, amount, payoutId }) => transaction(db, () => {
     knownUser(organizerId); knownUser(userId); integer(amount, 'amount'); short(payoutId, 'payoutId');
     if (!db.prepare("SELECT 1 FROM organizer_chip_tickets WHERE organizer_id=? AND tournament_id=? AND holder_id=? AND state IN ('redeemed','consumed')").get(organizerId, tournamentId, userId)) fail('Payout recipient did not enter this event.', 409, 'event_participant_required');
@@ -376,5 +400,5 @@ export function createOrganizerChipEvents({ db, chips, now = Date.now }) {
       AND (t.owner_id=? OR k.id IS NOT NULL OR EXISTS (SELECT 1 FROM organizer_chip_accounts a WHERE a.organizer_id=t.owner_id AND a.account_key=printf('wallet:%d',?) AND a.balance>0))
       AND (t.start_at>? OR k.id IS NOT NULL) ORDER BY t.start_at`).all(userId, userId, userId, stamp());
   };
-  return { atomic: (fn) => transaction(db, fn), satelliteTarget, resolveEvent, resolveBuyback, issueTicket, transferTicket, redeemTicket, unregisterTicket, startEvent, award, awardTargetSeat, escrowBalance, awardBounty, burnRemainder, cancelEvent, requestBuyback, acceptBuyback, reportBuyback, confirmBuyback, cancelBuyback: (args) => refundBuyback({ ...args, action: 'cancel' }), rejectBuyback: (args) => refundBuyback({ ...args, action: 'reject' }), list, eligibleTournaments };
+  return { atomic: (fn) => transaction(db, fn), satelliteTarget, resolveEvent, resolveBuyback, issueTicket, transferTicket, redeemTicket, unregisterTicket, startEvent, purchaseReloadTicket, award, awardTargetSeat, escrowBalance, awardBounty, burnRemainder, cancelEvent, requestBuyback, acceptBuyback, reportBuyback, confirmBuyback, cancelBuyback: (args) => refundBuyback({ ...args, action: 'cancel' }), rejectBuyback: (args) => refundBuyback({ ...args, action: 'reject' }), list, eligibleTournaments };
 }

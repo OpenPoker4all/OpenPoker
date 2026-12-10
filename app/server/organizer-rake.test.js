@@ -21,7 +21,7 @@ test('organizer rake is validated before charging, owner-only, paused/empty-only
     await post('/api/marketplace/billing/subscribe', owner.token, { role: 'organizer', idempotencyKey: 'rake-membership' });
     const mine = async () => (await srv.get('/api/marketplace/billing/me', { token: owner.token })).data;
     const invalid = [
-      { rakePercent: 1, rakeCap: 10 }, { rakePercent: 6, rakeCap: 10 }, { rakePercent: 2.5, rakeCap: 10 },
+      { rakePercent: 0, rakeCap: 10 }, { rakePercent: 6, rakeCap: 10 }, { rakePercent: 2.5, rakeCap: 10 },
       { rakePercent: '3', rakeCap: 10 }, { rakePercent: null, rakeCap: 10 },
       ...[0, -1, 1.5, '100', null, 9000000001].map((rakeCap) => ({ rakePercent: 3, rakeCap })),
     ];
@@ -39,7 +39,7 @@ test('organizer rake is validated before charging, owner-only, paused/empty-only
     for (const body of [...invalid, { rakePercent: 3 }, { rakeCap: 10 }, { rakePercent: 3, rakeCap: 10, owner_id: stranger.user.id }]) {
       assert.equal((await srv.post(route, { token: owner.token, body })).status, 400);
     }
-    for (const rakePercent of [2, 3, 4, 5]) {
+    for (const rakePercent of [1, 2, 3, 4, 5]) {
       await post(route, owner.token, { rakePercent, rakeCap: rakePercent * 10 });
       const table = (await mine()).tables.find((t) => t.id === cash.id);
       assert.equal(table.rakePercent, rakePercent); assert.equal(table.rakeCap, rakePercent * 10);
@@ -66,7 +66,7 @@ test('organizer rake is validated before charging, owner-only, paused/empty-only
     db = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'));
     db.exec('PRAGMA busy_timeout = 5000');
     assert.deepEqual({ ...db.prepare('SELECT rake_percent,rake_cap FROM tables WHERE id=?').get(cash.id) }, { rake_percent: 2, rake_cap: 7 });
-    assert.equal(db.prepare("SELECT COUNT(*) n FROM audit_log WHERE action='organizer_cash_rake'").get().n, 5, 'retry creates no duplicate audit');
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM audit_log WHERE action='organizer_cash_rake'").get().n, 6, 'retry creates no duplicate audit');
     db.prepare("INSERT INTO organizer_chip_sessions VALUES (?, 'recovered-seat', ?, ?, 0, 'open', datetime('now'), NULL)").run(owner.user.id, owner.user.id, cash.id);
     assert.equal((await srv.post(route, { token: owner.token, body: { rakePercent: 4, rakeCap: 20 } })).status, 409, 'durable open sessions also block edits');
   } finally {

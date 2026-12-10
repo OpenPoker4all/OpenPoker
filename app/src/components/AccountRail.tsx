@@ -1,9 +1,11 @@
-import {useWalletTotals} from '../lib/useWalletTotals';
-import React from 'react';
+import { useWalletTotals } from '../lib/useWalletTotals';
+import React, { useMemo, useState } from 'react';
 import { useApp } from '../lib/store';
 import { sound } from '../lib/sound';
 import { Icon } from './TitleBar';
 import { appLocale } from '../lib/appLocale';
+import { ClubChipBadge } from './ClubChipBadge';
+import { readSelectedClubId, saveSelectedClubId } from '../lib/clubChipBadge';
 
 /**
  * The 112px account rail from the reference client. It is global on desktop:
@@ -12,13 +14,62 @@ import { appLocale } from '../lib/appLocale';
  */
 export function AccountRail() {
   const { user, navigate } = useApp();
-  const totals=useWalletTotals(true,Boolean(user && !user.is_guest));
-  const shown=(n:number|null)=>n===null?'—':n.toLocaleString(appLocale());
+  const totals = useWalletTotals(true, Boolean(user && !user.is_guest));
+  const [selectedOrgId, setSelectedOrgId] = useState<number | null>(() => readSelectedClubId());
+  const shown = (n: number | null) => n === null ? '—' : n.toLocaleString(appLocale());
+
+  const clubBalances = useMemo(
+    () => (totals.cashChipBalances || []).filter((row) => row.balance > 0),
+    [totals.cashChipBalances],
+  );
+  const activeClubIndex = useMemo(() => {
+    if (!clubBalances.length) return -1;
+    const found = clubBalances.findIndex((row) => row.organizer_id === selectedOrgId);
+    return found >= 0 ? found : 0;
+  }, [clubBalances, selectedOrgId]);
+  const activeClub = activeClubIndex >= 0 ? clubBalances[activeClubIndex] : null;
+
+  const cycleClub = () => {
+    if (clubBalances.length < 2) return;
+    const next = clubBalances[(activeClubIndex + 1) % clubBalances.length];
+    setSelectedOrgId(next.organizer_id);
+    saveSelectedClubId(next.organizer_id);
+    sound.play('click', { volume: .3 });
+  };
+
   return (
     <div className="lobby-rail" aria-label="Account">
       <div className="rail-wallet">
-        <div className="currency-row"><span title="Free Play Money — no cash value">Play</span><b>{((user?.balance ?? 0) / 100).toLocaleString(appLocale(), {minimumFractionDigits:2,maximumFractionDigits:2})}</b></div>
-        <div className="currency-row"><span>Cash Chips</span><b>{shown(totals.cashChips)}</b></div>
+        <div className="currency-row"><span title="Free Play Money — no cash value">Play</span><b>{((user?.balance ?? 0) / 100).toLocaleString(appLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b></div>
+        {activeClub ? (
+          clubBalances.length > 1 ? (
+            <button
+              type="button"
+              className="currency-row rail-club-switch"
+              onClick={cycleClub}
+              title={`${activeClub.organizer_name || `Club #${activeClub.organizer_id}`}: ${activeClub.balance.toLocaleString(appLocale())} Cash Chips — click to switch club (${activeClubIndex + 1}/${clubBalances.length})`}
+              aria-label={`Active club ${activeClub.organizer_name || `Club #${activeClub.organizer_id}`}, ${activeClub.balance.toLocaleString(appLocale())} Cash Chips. Switch club (${activeClubIndex + 1} of ${clubBalances.length})`}
+            >
+              <span className="rail-club-id">
+                <ClubChipBadge badge={activeClub.badge} organizerId={activeClub.organizer_id} clubName={activeClub.organizer_name} size={16} />
+                <em className="rail-club-count">{activeClubIndex + 1}/{clubBalances.length}</em>
+              </span>
+              <b>{activeClub.balance.toLocaleString(appLocale())}</b>
+            </button>
+          ) : (
+            <div
+              className="currency-row"
+              title={`${activeClub.organizer_name || `Club #${activeClub.organizer_id}`}: ${activeClub.balance.toLocaleString(appLocale())} Cash Chips`}
+            >
+              <span className="rail-club-id">
+                <ClubChipBadge badge={activeClub.badge} organizerId={activeClub.organizer_id} clubName={activeClub.organizer_name} size={16} />
+              </span>
+              <b>{activeClub.balance.toLocaleString(appLocale())}</b>
+            </div>
+          )
+        ) : (
+          <div className="currency-row"><span>Cash Chips</span><b>{shown(totals.cashChips)}</b></div>
+        )}
         <div className="currency-row"><span>Diamonds</span><b>{shown(totals.diamonds)}</b></div>
         <div className="currency-row"><span>Tickets</span><b>{(user?.tickets ?? 0).toLocaleString(appLocale())}</b></div>
       </div>

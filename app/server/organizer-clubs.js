@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 const DAY = 86_400_000;
 import { validClubEntryFee } from './club-entry-price.js';
+import { createTenantSubdomains } from './tenant-subdomains.js';
+import { ensureOrganizerBadge } from './organizer-chip-badges.js';
 const NON_GUEST = `(length(login)<>18 OR substr(login,1,6)<>'guest_' OR substr(login,15,1)<>'-' OR lower(substr(login,7,8) || substr(login,16,3)) NOT GLOB '${'[0-9a-f]'.repeat(11)}')`;
 
 function fail(message, status = 400, code = 'organizer_club_invalid') {
@@ -46,6 +48,7 @@ export function createOrganizerClubs({ db, now = Date.now }) {
     CREATE INDEX IF NOT EXISTS organizer_club_tournaments_owner ON tournaments(owner_id,private,play_money,status,start_at);
     CREATE INDEX IF NOT EXISTS organizer_club_chip_activity ON organizer_chip_journals(organizer_id,kind,created_at);
   `);
+  const tenants = createTenantSubdomains({ db, now });
   const stamp = () => new Date(now()).toISOString();
   const cutoff = () => new Date(now() - 30 * DAY).toISOString();
   const activeUser = (userId) => db.prepare(`SELECT id,nick,avatar,country FROM users WHERE id=? AND banned=0 AND deleted_at IS NULL AND ${NON_GUEST}`).get(id(userId));
@@ -75,7 +78,12 @@ export function createOrganizerClubs({ db, now = Date.now }) {
       JOIN organizer_club_members m USING(organizer_id,user_id) JOIN users u ON u.id=v.user_id
       WHERE v.organizer_id=? AND m.status='approved' AND u.banned=0 AND u.deleted_at IS NULL`).get(ownerId);
     const score = (reputation.stars || 0) + 1 + memberCount + 10 * pluginsUsed + 5 * tables30d + 5 * tourneys.events + hands30d / 100 + tourneys.entrants + tourneys.maximum + rake30d / 1000;
-    return { ownerId, membershipActive: true, nick: user.nick, avatar: user.avatar || '', country: user.country || '', name: profile?.name || `${user.nick} Club`, description: profile?.description || '', entryFeeCents: profile?.entry_fee_cents ?? 100, chipUnit: chipSettings?.chip_unit || 'PTS', chipUnitNote: chipSettings?.chip_unit_note || '', memberCount, hands30d, tournamentEntrants30d: tourneys.entrants, maxTournamentEntrants: tourneys.maximum, cashChipRake30d: rake30d, score, reputation, pluginsUsed, breakdown };
+    const clubName = profile?.name || `${user.nick} Club`;
+    const slug = tenants.ensureClubSlug(ownerId, clubName);
+    const casinoUrl = slug ? `https://${slug}.${tenants.baseDomain}` : '';
+    const previewPath = slug ? `/c/${slug}` : '';
+    const badge = ensureOrganizerBadge(db, ownerId, clubName);
+    return { ownerId, membershipActive: true, nick: user.nick, avatar: user.avatar || '', country: user.country || '', name: clubName, slug, casinoUrl, previewPath, description: profile?.description || '', entryFeeCents: profile?.entry_fee_cents ?? 100, chipUnit: chipSettings?.chip_unit || 'PTS', chipUnitNote: chipSettings?.chip_unit_note || '', badge, memberCount, hands30d, tournamentEntrants30d: tourneys.entrants, maxTournamentEntrants: tourneys.maximum, cashChipRake30d: rake30d, score, reputation, pluginsUsed, breakdown };
   };
   function directory({ limit = 20, offset = 0, search = '', rank = true } = {}) {
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100 || !Number.isSafeInteger(offset) || offset < 0) fail('Invalid pagination.');
