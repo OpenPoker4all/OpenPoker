@@ -14,12 +14,15 @@ test('only public, unowned, play-money, non-demo events are house events', () =>
   assert.equal(isHouseEvent(row({ id: 'showcase-nlh-1' })), false);
 });
 
-test('format-owned events keep their own fresh-ID schedule and completed histories',()=>{
+test('format-owned and play-rotation events keep their own fresh-ID schedule and completed histories',()=>{
  for(const ruleset of ['play_flip_go','play_mystery_battle','play_target_satellite','play_short_deck_pko']){
   const t=row({id:'play-rotation-test',ruleset,status:'completed'});
   assert.equal(isHouseEvent(t),false,ruleset);
   assert.equal(houseEventAction(t,{now:NOW,registrants:0,humansSeated:0,roomLoaded:false}),null,ruleset);
  }
+ const ggRotation = row({ id: 'play-rotation-999999', ruleset: '', play_money: 1, payout_curve: 'gg', status: 'completed' });
+ assert.equal(isHouseEvent(ggRotation), false, 'GG-curve rotation events must not recur under isHouseEvent');
+ assert.equal(houseEventAction(ggRotation, { now: NOW, registrants: 0, humansSeated: 0, roomLoaded: false }), null);
 });
 
 test('the next daily start keeps the time of day and lands after now', () => {

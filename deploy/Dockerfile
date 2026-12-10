@@ -31,6 +31,7 @@ RUN pnpm install --prod --frozen-lockfile --ignore-scripts
 COPY --from=build /src/app/server ./server
 COPY --from=build /src/app/dist ./dist
 COPY --from=build /src/app/public ./public
+COPY --from=build /src/app/tools/daily-integrity-audit.mjs ./tools/daily-integrity-audit.mjs
 
 RUN mkdir -p /data && chown -R node:node /app /data
 USER node

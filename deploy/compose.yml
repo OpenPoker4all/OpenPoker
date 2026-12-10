@@ -30,6 +30,7 @@ services:
       # plus recurring 30-minute bot-filled Play Money tournaments.
       GGPOKER_SHOWCASE_TOURNAMENTS: "1"
       DANGG_PLAY_ROTATION: "1"
+      DANGG_PLAY_ROTATION_FORMATS: "${DANGG_PLAY_ROTATION_FORMATS:-all}"
     volumes:
       - game-data:/data
       - /etc/dangg/operator-tls:/run/operator-tls:ro

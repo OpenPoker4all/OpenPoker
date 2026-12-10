@@ -11,7 +11,7 @@ export function bindManagedSatelliteTarget(db, { sourceId, targetId, actor = 'ad
   try {
     const source = db.prepare(`SELECT t.*, s.format AS rotation_format
       FROM tournaments t JOIN play_rotation_slots s ON s.id=t.id WHERE t.id=?`).get(sourceId);
-    if (!source || source.rotation_format !== 'target' || source.mode !== 'SATELLITE'
+    if (!source || !['target', 'sat_deepstack'].includes(source.rotation_format) || source.mode !== 'SATELLITE'
       || source.ruleset !== 'play_target_satellite' || !/^target_stack:\d+$/.test(String(source.ticket || '')))
       fail('Only managed target-stack satellites can be bound.', 404, 'satellite_target_not_managed');
     if (source.status !== 'registering') fail('Satellite target is locked after registration starts.', 409, 'satellite_target_locked');
