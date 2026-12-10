@@ -3,6 +3,7 @@
 #
 #   deploy/deploy.sh [<sha>]        # default: public OpenPoker main
 #   deploy/deploy.sh --dry-run [<sha>]
+#   deploy/deploy.sh --allow-older <sha>   # deliberate rollback to a commit older than the live one
 #
 # Runs on the operator's Mac. Ships exactly the committed tree (git archive), never the
 # working copy, and keeps Git and GitHub credentials off the shared host.
@@ -13,9 +14,18 @@ REMOTE_ROOT="${DANGG_REMOTE_ROOT:-~/dangro}"
 HEALTH_URL="${DANGG_HEALTH_URL:-https://openplayers.live/healthz}"
 CI_WORKFLOW="ci.yml"
 HEALTH_TIMEOUT_SEC=180
+LIVE_COMMIT_TIMEOUT_SEC=10
 
 DRY_RUN=0
-if [[ "${1:-}" == "--dry-run" ]]; then DRY_RUN=1; shift; fi
+ALLOW_OLDER=0
+while [[ "${1:-}" == --* ]]; do
+  case "$1" in
+    --dry-run) DRY_RUN=1 ;;
+    --allow-older) ALLOW_OLDER=1 ;;
+    *) echo "deploy: unknown option $1" >&2; exit 2 ;;
+  esac
+  shift
+done
 
 repo_root="$(git rev-parse --show-toplevel)"
 cd "$repo_root"
@@ -38,6 +48,46 @@ if [[ "$conclusion" != success ]]; then
   exit 1
 fi
 echo "deploy: CI green for $short"
+
+# The commit the live site reports, or nothing when the health URL does not answer or names none.
+live_commit() {
+  local body commit_field='"commit"[[:space:]]*:[[:space:]]*"([0-9a-f]{7,40})"'
+  body="$(curl -fsS --max-time "$LIVE_COMMIT_TIMEOUT_SEC" "$HEALTH_URL")" || return 0
+  if [[ "$body" =~ $commit_field ]]; then echo "${BASH_REMATCH[1]}"; fi
+}
+
+# Host settings (deploy/.env) outlive a rollout, so a commit older than the live one can meet
+# settings it does not understand and stop at startup. Never downgrade the site by accident.
+# A site that is down reports no commit and stays deployable: a deploy is how it is fixed.
+refuse_older_than_live() {
+  local reported live
+  reported="$(live_commit)"
+  if [[ -z "$reported" ]]; then
+    echo "deploy: warning, $HEALTH_URL reports no running commit; not checked that $short is at least as new as the live one" >&2
+    return 0
+  fi
+  if ! live="$(git rev-parse --verify --quiet "$reported^{commit}" 2>/dev/null)" ||
+     ! git merge-base --is-ancestor "$live" "$PUBLIC_REF"; then
+    echo "deploy: warning, live commit ${reported:0:12} is not on $PUBLIC_REPO main; not checked that $short is at least as new" >&2
+    return 0
+  fi
+  if [[ "$live" == "$sha" ]]; then
+    echo "deploy: $short is the live commit; deploying it again"
+    return 0
+  fi
+  if git merge-base --is-ancestor "$live" "$sha"; then
+    echo "deploy: $short contains the live commit ${live:0:12}"
+    return 0
+  fi
+  if [[ $ALLOW_OLDER == 1 ]]; then
+    echo "deploy: warning, --allow-older: $short is older than the live commit ${live:0:12} (it does not contain it)" >&2
+    return 0
+  fi
+  echo "deploy: refusing, $short is older than the live commit ${live:0:12} (it does not contain it)" >&2
+  echo "deploy: deploy a commit that contains ${live:0:12}, or pass --allow-older for a deliberate rollback" >&2
+  exit 1
+}
+refuse_older_than_live
 
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT

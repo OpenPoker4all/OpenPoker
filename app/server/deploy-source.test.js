@@ -23,7 +23,8 @@ if (name === 'git') {
 } else if (name === 'gh') console.log(process.env.CONCLUSION);
 else if (name === 'rsync' || name === 'ssh') process.exit(88);
 `;
-  for (const command of ['git', 'gh', 'rsync', 'ssh', 'tar']) writeFileSync(path.join(dir, command), shim, { mode: 0o755 });
+  // curl answers nothing: the live site names no commit, so the older-commit check only warns.
+  for (const command of ['git', 'gh', 'rsync', 'ssh', 'tar', 'curl']) writeFileSync(path.join(dir, command), shim, { mode: 0o755 });
   const result = spawnSync('bash', [path.join(root, 'deploy/deploy.sh'), '--dry-run', sha], {
     cwd: root, encoding: 'utf8', env: { ...process.env, PATH: `${dir}:${process.env.PATH}`,
       CALL_LOG: log, REPO_ROOT: root, PUBLIC_COMMIT: publicCommit ? '1' : '0', CONCLUSION: conclusion },
@@ -54,5 +55,7 @@ test('the latest successful public CI run permits the dry-run transfer gate', t 
   assert.equal(result.status, 88, result.stderr);
   const transfer = result.calls.find(([name]) => name === 'rsync');
   assert.ok(transfer.includes('--dry-run'));
+  const position = command => result.calls.findIndex(([name]) => name === command);
+  assert.ok(position('curl') !== -1 && position('curl') < position('rsync'), 'the live commit is read before the transfer');
   assert.equal(result.calls.some(([name]) => name === 'ssh'), false);
 });

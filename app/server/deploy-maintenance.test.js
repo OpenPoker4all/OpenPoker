@@ -34,7 +34,7 @@ test('rollout and watchdog exclude each other through build, restart and SHA ver
       shift
     done
     jq -r ".[:$limit] | $query" "$HOST_DIR/ci.json"`);
-  shim('ssh', '[[ "$1" == fixture ]] && exec bash -c "$2"');
+  shim('ssh', '[[ "$1" == fixture ]] && ON_HOST=1 exec bash -c "$2"');
   shim('rsync', `args=(); for arg in "$@"; do args+=("\${arg#fixture:}"); done
     exec "$REAL_RSYNC" "\${args[@]}"`);
   shim('docker', `echo "$*" >> "$HOST_DIR/docker.log"
@@ -46,6 +46,10 @@ test('rollout and watchdog exclude each other through build, restart and SHA ver
   shim('curl', `if [[ "\${!#}" == 'fixture:watchdog' ]]; then
       echo probe >> "$HOST_DIR/watchdog.log"
       if [[ -f "$HOST_DIR/recovered" ]]; then echo 200; else echo 503; touch "$HOST_DIR/recovered"; fi
+    elif [[ -z "\${ON_HOST:-}" ]]; then
+      # Before any upload the operator's machine asks which commit is live; here the site names none.
+      echo probe >> "$HOST_DIR/live-commit.log"
+      echo '{}'
     else
       bash "$WATCHDOG"
       echo probe >> "$HOST_DIR/health.log"
@@ -80,6 +84,7 @@ except BlockingIOError: sys.exit(int(sys.argv[sys.argv.index('-E')+1]) if '-E' i
   const log = name => readFileSync(path.join(host, name), 'utf8');
   assert.match(log('docker.log'), /compose build game\ncompose up -d game/);
   assert.equal(log('health.log'), 'probe\nprobe\n');
+  assert.equal(log('live-commit.log'), 'probe\n', 'only a CI-green rollout reads the live commit, once');
   assert.ok(!existsSync(path.join(host, 'watchdog.log')), 'watchdog must skip before probing');
   assert.ok(!existsSync(path.join(host, 'deploy/.keepalive-last-restart')));
   assert.equal(log('app/new'), 'fixture');
