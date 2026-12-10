@@ -2,7 +2,7 @@
 
 This route stages the verified CI build for the local private Play Money preview.
 It does not publish private code, install dependencies, restart the preview, or
-deploy to OpenPlayers.live or DanGG.live.
+deploy to OpenPlayers.live.
 
 The private CI build packages the same runtime directories used by
 `deploy/Dockerfile`: `app/server`, `app/dist`, `app/public`, the package manifest

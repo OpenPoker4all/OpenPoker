@@ -1,6 +1,6 @@
 # Edge proxy (Traefik + socket proxy)
 
-The shared Traefik edge that fronts `dangg.live` (and the other services on Dexter) runs
+The shared Traefik edge that fronts `openplayers.live` (and the other services on Dexter) runs
 from a host-only compose project, kept here so it can be rebuilt from the repository.
 
 ## Where it runs
@@ -38,9 +38,9 @@ sudo docker compose -p crawdbot-worker up -d
 Then verify, in order:
 
 ```bash
-curl -sS -o /dev/null -w '%{http_code}\n' https://dangg.live/            # 200
-curl -sS -o /dev/null -w '%{http_code}\n' http://dangg.live/             # 302
-curl -fsS https://dangg.live/healthz | head -c 120                       # {"ok":true,...}
+curl -sS -o /dev/null -w '%{http_code}\n' https://openplayers.live/      # 200
+curl -sS -o /dev/null -w '%{http_code}\n' http://openplayers.live/       # 302
+curl -fsS https://openplayers.live/healthz | head -c 120                 # {"ok":true,...}
 docker inspect crawdbot-worker-traefik-1 --format '{{range .Mounts}}{{.Destination}} {{end}}'
 # must print only: /letsencrypt
 docker logs --since 5m crawdbot-worker-traefik-1 2>&1 | grep -i error    # empty

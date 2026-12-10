@@ -1,6 +1,11 @@
-# dangg.live live DNS
+# DNS for the legacy address dangg.live
 
 Status: **live on Dexter** (2026-11-11).
+
+`dangg.live` is the legacy address of OpenPlayers.live. It is still routed: browser
+page loads get a 301 to https://openplayers.live, while API, health and older
+desktop-app requests are served on it. `openplayers.live` uses the same nameservers
+and points at the same IPv4.
 
 Registrar: **Namecheap**  
 Nameservers: `dns1.registrar-servers.com`, `dns2.registrar-servers.com`  

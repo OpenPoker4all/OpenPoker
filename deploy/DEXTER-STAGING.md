@@ -2,7 +2,7 @@
 
 Status: **live on Dexter** for play-money testing at production scale limits.
 
-Public URL: **https://dangg.live** (and https://www.dangg.live)
+Public URL: **https://openplayers.live** (and https://www.openplayers.live)
 
 ## What is running
 
@@ -15,8 +15,9 @@ Public URL: **https://dangg.live** (and https://www.dangg.live)
 - Admin password: generated on the VM in `deploy/.env`
 - Demo accounts: disabled (`GGPOKER_SEED_DEMO=0`)
 - Caddy: **not started** (ports 80/443 belong to the existing Traefik)
-- Traefik: **routing dangg.live** with Let's Encrypt TLS; shared configuration
-  change is documented in `DNS.md`
+- Traefik: **routing openplayers.live** with Let's Encrypt TLS. The legacy address
+  `dangg.live` is still routed and redirects browser page loads to openplayers.live.
+  The shared configuration change is documented in `DNS.md`
 
 ## Verify from Dexter
 
@@ -50,11 +51,12 @@ pkill -9 -x GGPokerClone
 Open:
 
 ```text
-https://dangg.live
+https://openplayers.live
 ```
 
-HTTP redirects to HTTPS. The Let's Encrypt certificate covers `dangg.live` and
-`www.dangg.live`. DNS records and verification commands are in `DNS.md`.
+HTTP redirects to HTTPS. A Let's Encrypt certificate covers `openplayers.live` and
+`www.openplayers.live`; the legacy hostnames `dangg.live` and `www.dangg.live` have
+their own. DNS records and verification commands are in `DNS.md`.
 
 ## Capacity
 

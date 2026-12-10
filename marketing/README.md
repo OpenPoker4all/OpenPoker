@@ -1,6 +1,6 @@
 # Marketing media
 
-## `lobby-loop/` — DanGG lobby music
+## `lobby-loop/` — OpenPlayers lobby music
 
 A 42.353 s seamless loop: 12 bars at 68 BPM in B minor, mastered to −14 LUFS. It opens on a login hit, an orchestra hit plus a crash. The structure:
 
@@ -35,7 +35,7 @@ python make_lobby_loop.py <work_dir> <out_prefix>
   - 21.2–28.2 s: the 2-bar build
   - 28.2 s: the login hit as the final button
 - `assets/0*.jpg`: real screens captured from the app (login, lobby, tournaments).
-- `assets/logo.png`: the DanGG wordmark.
+- `assets/logo.png`: the wordmark shown at the open and close of the spot.
 
 To edit and re-render:
 

@@ -30,7 +30,7 @@ What `sandbox` gives you automatically:
 | Repository | Role | Who Contributes |
 | :--- | :--- | :--- |
 | **`OpenPoker4all/OpenPoker`** | Public upstream (`AGPL-3.0-only`). Source of truth for shared poker, casino, slots, UI, and plugin APIs. | Open to every developer worldwide via Pull Requests |
-| **`OpenPlayers.live`** (formerly `DanGG`) | Official hosted platform, Marketplace, Organizer Cards, and verified production deployment built from approved public commits. | Deploys reviewed `OpenPoker` releases |
+| **`OpenPlayers.live`** | Official hosted platform, Marketplace, Organizer Cards, and verified production deployment built from approved public commits. | Deploys reviewed `OpenPoker` releases |
 
 ---
 

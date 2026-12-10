@@ -202,11 +202,11 @@ After agreement: test the implemented signed client with supplier credentials,
 build the wallet against disposable data, pass Gamingo's certification, validate
 tenant isolation/recovery/reconciliation, configure the reviewed publisher offer,
 then submit the complete feature for maintainer review. Merge and production
-deployment follow the existing DanGG → OpenPoker release workflow. The coming-soon
+deployment follow the existing private repository → OpenPoker release workflow. The coming-soon
 listing must not be advertised as a live or certified supplier integration until
 those gates have actually passed.
 
-The organizer setup panel reads the unfiltered sandbox catalog on the server. Bind the sandbox credentials to one DanGG user ID with server-only GAMINGO_CATALOG_ORGANIZER_ID. Only the assigned account with a currently active organizer membership can read it. The browser receives only game IDs, titles and availability; listing a game does not enable playing it.
+The organizer setup panel reads the unfiltered sandbox catalog on the server. Bind the sandbox credentials to one OpenPlayers user ID with server-only GAMINGO_CATALOG_ORGANIZER_ID. Only the assigned account with a currently active organizer membership can read it. The browser receives only game IDs, titles and availability; listing a game does not enable playing it.
 
 ## Club prices and Gamingo settlement
 

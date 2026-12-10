@@ -33,7 +33,7 @@ export function GGCare() {
           <img src={PROMO_ART.care} alt="" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
           <div className="care-overlay" />
           <div className="care-content">
-            <div className="th-kicker">#THANKSDANGG</div>
+            <div className="th-kicker">#THANKSOPENPLAYERS</div>
             <h1>Player Care</h1>
             <p>Bad beat protection, daily prizes and a thank-you for playing.</p>
             <div className="care-jackpot">Bad Beat Jackpot <b>{data?.jackpot == null ? '—' : playMoney(data.jackpot)}</b></div>

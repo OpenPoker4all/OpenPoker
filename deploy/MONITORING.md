@@ -1,11 +1,11 @@
 # Production monitoring checklist
 
-Live site: **https://dangg.live** on Dexter. Edge: shared Traefik v3. The watchdog and
+Live site: **https://openplayers.live** on Dexter. Edge: shared Traefik v3. The watchdog and
 backup jobs are described in [`ALWAYS-ON.md`](ALWAYS-ON.md).
 
 ## Required
 
-- **External uptime**: Nano checks `https://dangg.live/healthz` every 5 minutes and
+- **External uptime**: Nano checks `https://openplayers.live/healthz` every 5 minutes and
   alerts Discord when Dexter is unreachable.
 - **Container health**: `docker compose ps` shows `dangro-game-1` healthy.
 - **Watchdog**: `~/dangro/deploy/keepalive.log` — `/healthz` probe every 2 minutes,
@@ -32,16 +32,16 @@ free -h
 
 # edge / TLS (shared Traefik on the host)
 docker logs --tail=100 crawdbot-worker-traefik-1
-echo | openssl s_client -servername dangg.live -connect dangg.live:443 2>/dev/null \
+echo | openssl s_client -servername openplayers.live -connect openplayers.live:443 2>/dev/null \
   | openssl x509 -noout -subject -issuer -dates
 ```
 
 Public checks from the Mac:
 
 ```bash
-curl -fsS https://dangg.live/healthz
-curl -fsS https://www.dangg.live/healthz
-curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\n' http://dangg.live/healthz
+curl -fsS https://openplayers.live/healthz
+curl -fsS https://www.openplayers.live/healthz
+curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\n' http://openplayers.live/healthz
 ```
 
 ## Incident rules

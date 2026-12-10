@@ -1,6 +1,6 @@
 # OpenPlayers.live — Official Platform Architecture & Overview
 
-**OpenPlayers.live** (the rebranded evolution of **DanGG.live**) is the official hosted platform, Play Money playground, Organizer SaaS, and Creator Marketplace powered by the open-source **[OpenPoker](OPENPOKER-OPENSOURCE.md)** engine.
+**OpenPlayers.live** is the official hosted platform, Play Money playground, Organizer SaaS, and Creator Marketplace powered by the open-source **[OpenPoker](OPENPOKER-OPENSOURCE.md)** engine.
 
 ---
 

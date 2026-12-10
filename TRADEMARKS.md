@@ -1,7 +1,7 @@
 # OpenPoker and OpenPlayers names, logos and affiliation
 
 OpenPoker names the upstream software project developed from OpenPlayers. OpenPlayers names its
-first official implementation at https://dangg.live. The project is maintained
+first official implementation at https://openplayers.live. The project is maintained
 through https://github.com/OpenPoker4all/OpenPoker by @DansiDanutz.
 Independent deployments and forks are welcome, including commercial services.
 

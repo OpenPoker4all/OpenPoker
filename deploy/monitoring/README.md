@@ -6,8 +6,8 @@ ones so the configuration survives losing the host.
 
 ## What is watched
 
-- `https://dangg.live/healthz` — blackbox `http_2xx` probe (critical alert after 2 minutes)
-- `https://dangg.live` — TLS probe; `probe_ssl_earliest_cert_expiry` drives a 14-day warning
+- `https://openplayers.live/healthz` — blackbox `http_2xx` probe (critical alert after 2 minutes)
+- `https://openplayers.live` — TLS probe; `probe_ssl_earliest_cert_expiry` drives a 14-day warning
 - `https://danslab.vercel.app/OpenPoker-roadmap` — the daily roadmap page
 - Nervix API and site, plus Prometheus itself
 

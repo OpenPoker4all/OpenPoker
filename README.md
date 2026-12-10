@@ -1,12 +1,12 @@
-> **DanGG private development repository.** Shared platform changes are developed
+> **OpenPlayers private development repository.** Shared platform changes are developed
 > and tested here, then submitted as selected commits to public OpenPoker.
 > [Development and approval workflow](docs/DEVELOPMENT-WORKFLOW.md).
 > Production releases come from approved OpenPoker main commits; this repository
-> does not automatically deploy to DanGG.live.
+> does not automatically deploy to OpenPlayers.live.
 
 # OpenPoker & OpenPlayers.live
 
-**Open-source poker, slots, and club software (`AGPL-3.0-only`) with 100% free Play Money, Founding Marketplace Plugins (`DansiDanutz`, `NervixPay`, `Nervix World`), and isolated Organizer Cash Chips — official hosted platform at [OpenPlayers.live](https://openplayers.live) (rebranded from DanGG.live).**
+**Open-source poker, slots, and club software (`AGPL-3.0-only`) with 100% free Play Money, Founding Marketplace Plugins (`DansiDanutz`, `NervixPay`, `Nervix World`), and isolated Organizer Cash Chips — official hosted platform at [OpenPlayers.live](https://openplayers.live).**
 
 - **Anyone can clone `OpenPoker`** and test every poker format, slot game, casino engine, and newly merged plugin in **Play Money mode** with zero real money.
 - **Creators** build plugins, slots, themes, and integrations, test them in Play Money, get merged to `OpenPoker:main`, and earn **directly via NervixPay** (minus 20% platform royalty deducted from prepaid Creator Credits, with automatic pause/resume on low credits).
@@ -67,7 +67,7 @@ branding, desktop app name and operational identifiers belong to that implementa
 
 | | |
 |---|---|
-| **Site** | https://openplayers.live (and https://www.openplayers.live; dangg.live redirects here) |
+| **Site** | https://openplayers.live (and https://www.openplayers.live) |
 | **Health** | `GET https://openplayers.live/healthz` → `{"ok":true,…}` |
 | **Host** | DigitalOcean droplet **Dexter**, 2 vCPU / 8 GB, Frankfurt |
 | **Runtime** | Docker Compose project `dangro` → `dangro-game-1`, bound to `127.0.0.1:5198` |
