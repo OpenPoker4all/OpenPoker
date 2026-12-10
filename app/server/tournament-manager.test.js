@@ -107,7 +107,7 @@ test('organiser tournament terms, capacity, setup replay, rescheduling and cance
     assert.ok(next.id, 'completed history does not exhaust the active hosting allowance');
     db.prepare("UPDATE tournaments SET status='registering' WHERE id LIKE 'archived-%'").run();
     assert.equal((await srv.post('/api/tournaments/host', { token: owner.token, body: { ...body, idempotencyKey: 'over-limit' } })).status, 400);
-    assert.equal((await srv.get(`${bill}/me`, { token: owner.token })).data.balance_cents, 500, 'eight active events still cap hosting without an extra charge');
+    assert.equal((await srv.get(`${bill}/me`, { token: owner.token })).data.balance_cents, 430, 'eight active events cap hosting; 2 entrants metered at 35c each (70c)');
 
 
   } finally { await Promise.all(sockets.map(socket => socket.close())); db?.close(); await srv.stop(); fs.rmSync(srv.dataDir, { recursive: true, force: true }); }

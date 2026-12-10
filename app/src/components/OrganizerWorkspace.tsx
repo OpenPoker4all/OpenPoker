@@ -6,6 +6,7 @@ import { OrganizerBilling } from './OrganizerBilling';
 import { OrganizerChips } from './OrganizerChips';
 import { OrganizerClubHome } from './OrganizerClubHome';
 import { ClubCreditPrice } from './ClubCreditPrice';
+import { OrganizerSuperAdminBanner } from './OrganizerSuperAdminBanner';
 import '../organizer-workspace.css';
 
 import {ClubLibrary,ClubPayments,ClubServices} from './ClubLibrary';
@@ -34,6 +35,7 @@ export function OrganizerWorkspace({ userId }: { userId: number }) {
   return <section className="ow-workspace" aria-label="Organizer workspace">
     <nav className="ow-tabs" aria-label="Organizer sections">{TABS.map(([key, label]) => <a key={key} href={`#/organiser?tab=${key}`} aria-current={tab === key ? 'page' : undefined}>{label}</a>)}</nav>
     <header className="ow-heading"><span>YOUR ORGANIZER WORKSPACE</span><h2>{selected[1]}</h2><p>{selected[2]}</p></header>
+    {tab === 'club-overview' && <OrganizerSuperAdminBanner userId={userId} onNavigateTab={go} />}
     {tab === 'club-overview' && <><ClubPayments key={userId}/><ClubServices key={'services-'+userId}/><ClubLibrary key={'club-'+userId} owner={userId}/><div className="ow-actions"><button onClick={()=>go('my-casino')}>Manage members</button><button onClick={()=>go('nervixpay')}>Service credit history</button></div></>}
     {tab === 'how-it-works' && <>
       <section className="ow-card ow-welcome"><span className="ow-kicker">START HERE</span><h3>A home for your players. You stay in control.</h3><p>You can explore every section before becoming an organizer. Browsing this workspace does not buy a membership, start a table or spend credits.</p><button onClick={() => go('management')}>Set up my Organizer account →</button></section>

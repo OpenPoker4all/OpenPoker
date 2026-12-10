@@ -1839,9 +1839,10 @@ export class PokerTable {
   }
 
   computeRake(pot) {
-    if (this.tournament || this.spin) return 0;
+    if (this.tournament || this.spin || pot <= 0 || this.rakePercent <= 0) return 0;
     const raw = Math.floor((pot * this.rakePercent) / 100);
-    return Math.min(raw, this.rakeCap);
+    const minRake = this.cfg.chip_economy ? 1 : 0;
+    return Math.min(Math.max(raw, minRake), this.rakeCap, pot);
   }
 
   finishByFold(winnerSeat) {
@@ -2668,7 +2669,7 @@ export class PokerTable {
       maxRaiseTo: this.maxRaiseToFor(viewerId),
       raiseLocked: this.raiseLockedFor(viewerId),
       rake: this.rake,
-      ...(this.cfg.chip_economy && this.cfg.private && !this.tournament && !this.spin ? { rakePercent: this.rakePercent, rakeCap: this.rakeCap } : {}),
+      ...(!this.tournament && !this.spin ? { rakePercent: this.rakePercent, rakeCap: this.rakeCap, rakeBurned: true } : {}),
       actionTimeMs: this.actionTimeMs,
       actor: this.actor,
       actionEndsAt: this.actionEndsAt,

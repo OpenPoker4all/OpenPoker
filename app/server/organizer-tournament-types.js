@@ -71,8 +71,8 @@ function reloadAmount(value, label) {
 export function organizerTypeSupport(economy) {
   const chips = economy !== 'play_money';
   return Object.fromEntries(Object.keys(ORGANIZER_TOURNAMENT_TYPES).map((type) => {
-    if (chips && ORGANIZER_TOURNAMENT_TYPES[type].reloads) return [type, { supported: false, reason: CASH_CHIP_RELOADS }];
     if (chips && type === 'satellite') return [type, { supported: false, reason: CASH_CHIP_SATELLITE }];
+    if (chips && type === 'reentry') return [type, { supported: false, reason: 'Re-entry ticket registration is not enabled on Cash Chip tournaments yet; use Rebuy/Add-on.' }];
     if (chips && type === 'nstack') return [type, { supported: false, reason: CASH_CHIP_NSTACK }];
     if (chips && type === 'shootout') return [type, { supported: false, reason: CASH_CHIP_SHOOTOUT }];
     if (chips && type === 'aof') return [type, { supported: false, reason: CASH_CHIP_AOF }];
@@ -91,7 +91,7 @@ function wholeNumber(value, name, { min = 0, max = MAX_RELOADS, unlimited = fals
 
 function optionalReentries(input, economy) {
   if (input.reentry_max === undefined || input.reentry_max === 0) return 0;
-  if (economy !== 'play_money') throw bad(CASH_CHIP_RELOADS);
+  if (economy === 'organizer') throw bad('Re-entry is not enabled on Cash Chip tournaments yet; use Rebuy/Add-on.');
   return wholeNumber(input.reentry_max, 're-entries', { min: 0, unlimited: true });
 }
 

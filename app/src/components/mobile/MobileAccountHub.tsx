@@ -9,6 +9,7 @@ import { playMoneyUnits } from '../../lib/walletTotals';
 import { HubIcon } from './HubIcons';
 import { ProfileRoleGuide } from '../ProfileRoleGuide';
 import { appLocale } from '../../lib/appLocale';
+import { ClubChipBadge } from '../ClubChipBadge';
 
 /**
  * Phone My Page (mobile reference M01–M03): who you are, your wallet with a Cashier button,
@@ -72,7 +73,21 @@ export function MobileAccountHub({ onOpen }: { onOpen: (tab: string) => void }) 
           <small>Play Money · free chips, no cash value</small>
         </div>
         <div className="ma-wallet-row">
-          <span><small>Cash Chips</small>{shown(totals.cashChips)}</span>
+          <span>
+            <small>Cash Chips</small>
+            {totals.cashChipBalances && totals.cashChipBalances.some((row) => row.balance > 0) ? (
+              <span className="ccb-pill-list">
+                {totals.cashChipBalances.filter((row) => row.balance > 0).map((row) => (
+                  <span key={row.organizer_id} className="ccb-pill" title={`${row.organizer_name || `Club #${row.organizer_id}`}: ${row.balance.toLocaleString(appLocale())} Cash Chips`}>
+                    <ClubChipBadge badge={row.badge} organizerId={row.organizer_id} clubName={row.organizer_name} size={16} />
+                    <span>{row.balance.toLocaleString(appLocale())}</span>
+                  </span>
+                ))}
+              </span>
+            ) : (
+              shown(totals.cashChips)
+            )}
+          </span>
           <span><small>Tickets</small>{(user.tickets ?? 0).toLocaleString(appLocale())}</span>
           <span><small>Diamonds</small>{shown(totals.diamonds)}</span>
         </div>

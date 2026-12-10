@@ -109,23 +109,22 @@ test('speed picks the GG structure', () => {
   assert.throws(() => columns('freezeout', { speed: 'aof_step' }), /speed/i);
 });
 
-test('Cash Chip events refuse reload types and reloads; Play Money allows all six', () => {
+test('Cash Chip events support freezeout, reloads, PKO and Mystery; Play Money allows all eleven', () => {
   const pm = organizerTypeSupport('play_money');
   assert.ok(Object.values(pm).every((s) => s.supported));
   const chips = organizerTypeSupport('organizer');
   assert.equal(chips.freezeout.supported, true);
+  assert.equal(chips.reentry.supported, false, 're-entry ticket registration stays closed until wired');
+  assert.equal(chips.rebuy_addon.supported, true);
   assert.equal(chips.pko.supported, true);
   assert.equal(chips.mystery.supported, true);
   assert.equal(chips.satellite.supported, false, 'a won Cash Chip seat needs funding rules first');
-  assert.equal(chips.reentry.supported, false);
-  assert.equal(chips.rebuy_addon.supported, false);
   assert.equal(chips.nstack.supported, false, 'Cash Chip reserve stacks stay closed');
   assert.equal(chips.shootout.supported, false, 'Cash Chip shootouts stay closed');
   assert.equal(chips.aof.supported, false, 'Cash Chip All-in or Fold stays closed');
   assert.equal(chips.flipout.supported, false, 'Cash Chip Flipout stays closed');
-  assert.match(chips.reentry.reason, /Cash Chip/);
-  assert.throws(() => columns('reentry', { reentry_max: 2 }, 'organizer'), /Cash Chip/);
-  assert.throws(() => columns('pko', { bounty: 400, reentry_max: 2 }, 'organizer'), /Cash Chip/);
+  assert.throws(() => columns('reentry', { reentry_max: 2 }, 'organizer'), /Re-entry/i);
+  assert.throws(() => columns('pko', { bounty: 400, reentry_max: 2 }, 'organizer'), /Re-entry/i);
   assert.throws(() => columns('nope'), /type/i);
 });
 

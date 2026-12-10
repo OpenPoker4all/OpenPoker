@@ -2,6 +2,7 @@ import { OrganizerFunding } from './OrganizerFunding';
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { cashChips, organizerChipsApi, type ChipAccount, type ChipBuyback } from '../lib/organizer-chips-api';
 import { appLocale } from '../lib/appLocale';
+import { ClubChipBadge } from './ClubChipBadge';
 
 const err = (value: unknown) => value instanceof Error ? value.message : 'The action failed.';
 const whole = (value: string, label: string) => { const n = Number(value); if (!Number.isSafeInteger(n) || n < 1) throw new Error(`${label} must be a positive whole number.`); return n; };
@@ -20,7 +21,7 @@ export function OrganizerChips({ userId, active = true }: { userId?: number; act
     const key = keys.current.get(id) || crypto.randomUUID(); keys.current.set(id, key); setBusy(id); setError(''); setNotice('');
     try { await action(key); keys.current.delete(id); setNotice(success); await load(); } catch (failure) { setError(err(failure)); } finally { setBusy(''); }
   };
-  const enabled = data?.mode === 'enforce', organizerId = Number(selectedOrg), balance = data?.balances.find((row) => row.organizer_id === organizerId)?.balance || 0;
+  const enabled = data?.mode === 'enforce', organizerId = Number(selectedOrg), selectedRow = data?.balances.find((row) => row.organizer_id === organizerId) || null, balance = selectedRow?.balance || 0;
   const report = (row: ChipBuyback) => reports[row.id] || { receipt: '', amount: row.payment_amount, currency: row.payment_currency, network: '', details: '' };
   const readWhole = (value: string, label: string) => { try { return whole(value, label); } catch (failure) { setError(err(failure)); return null; } };
 
@@ -31,8 +32,11 @@ export function OrganizerChips({ userId, active = true }: { userId?: number; act
     {data?.mode === 'off' && <div className="mp-notice">The Cash Chip economy is inactive on this installation; all financial actions are disabled.</div>}
     {error && <div className="mp-notice mp-notice-error" role="alert">{error}</div>}{notice && <div className="mp-notice mp-notice-success" role="status">{notice}</div>}
     {!userId ? <p>Sign in to view balances.</p> : data && <>
-      <label className="admin-label">Organizer<select className="admin-select" value={selectedOrg} onChange={(event) => setSelectedOrg(event.target.value)}>{data.balances.map((row) => <option key={row.organizer_id} value={row.organizer_id}>Organizer #{row.organizer_id} · {cashChips(row.balance)}</option>)}</select></label>
-      <p><strong>{cashChips(balance)}</strong> available in this economy.</p>
+      <label className="admin-label">Club<select className="admin-select" value={selectedOrg} onChange={(event) => setSelectedOrg(event.target.value)}>{data.balances.map((row) => <option key={row.organizer_id} value={row.organizer_id}>{row.organizer_name || `Club #${row.organizer_id}`} · {cashChips(row.balance)}</option>)}</select></label>
+      <div className="ccb-selected-club">
+        <ClubChipBadge badge={selectedRow?.badge} organizerId={organizerId || userId} clubName={selectedRow?.organizer_name} size={28} />
+        <span><strong>{cashChips(balance)}</strong> available in {selectedRow?.organizer_name || `Club #${organizerId || userId}`}.</span>
+      </div>
       {organizerId === userId && <form onSubmit={(event) => { event.preventDefault(); const count = readWhole(packs, 'Packs'); if (count == null) return; void run(`packs:${count}`, (key) => organizerChipsApi.purchase(count, key), 'Pack added.', `Confirm ${count} pack(s): ${(count * 10_000).toLocaleString(appLocale())} Cash Chips for $${count} in service credits?`); }}><label className="admin-label">Wholesale packs<input className="admin-input" required type="number" min={1} step={1} value={packs} onChange={(event) => setPacks(event.target.value)} /></label><button className="mp-button mp-button-secondary" disabled={!enabled || Boolean(busy)}>Buy packs</button></form>}
       <form onSubmit={(event) => { event.preventDefault(); const toUserId = readWhole(transfer.user, 'User'), amount = readWhole(transfer.amount, 'Amount'); if (toUserId == null || amount == null) return; void run(`transfer:${organizerId}:${toUserId}:${amount}`, (key) => organizerChipsApi.transfer(organizerId, toUserId, amount, key), 'Cash Chips transferred.', `Transfer ${cashChips(amount)} to user #${toUserId} in organizer #${organizerId}'s economy?`); }}><h3>Wallet transfer</h3><div className="mf-form-grid"><label className="admin-label">User ID<input className="admin-input" required type="number" min={1} value={transfer.user} onChange={(event) => setTransfer({ ...transfer, user: event.target.value })} /></label><label className="admin-label">Cash Chips<input className="admin-input" required type="number" min={1} step={1} value={transfer.amount} onChange={(event) => setTransfer({ ...transfer, amount: event.target.value })} /></label></div><button className="mp-button mp-button-secondary" disabled={!enabled || Boolean(busy)}>Transfer</button></form>
       <h3>Eligible tournament tickets</h3>{!data.tournaments.length ? <p>No eligible tournaments.</p> : <ul className="mp-account-list">{data.tournaments.map((t) => <li key={t.id}><div className="mp-account-row"><strong>{t.name}</strong><span>{cashChips(t.buyin + t.fee)}</span></div><p>Tournament stack: {t.starting_stack.toLocaleString(appLocale())} · {t.mode}</p><button className="mp-button mp-button-secondary" disabled={!enabled || Boolean(busy)} onClick={() => void run(`ticket-buy:${t.id}`, (key) => organizerChipsApi.buyTicket(t.id, key), 'Ticket issued.', `Buy a ticket for “${t.name}” with ${cashChips(t.buyin + t.fee)} from organizer #${t.owner_id}'s economy?`)}>Buy ticket</button></li>)}</ul>}

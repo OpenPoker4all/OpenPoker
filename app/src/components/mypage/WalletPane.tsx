@@ -5,6 +5,7 @@ import {useWalletTotals} from '../../lib/useWalletTotals';
 import { useApp } from '../../lib/store';
 import { sound } from '../../lib/sound';
 import { appLocale } from '../../lib/appLocale';
+import { ClubChipBadge } from '../ClubChipBadge';
 
 /** My Wallet (reference 040): the four balances, ticket row and refresh. */
 export function WalletPane() {
@@ -51,7 +52,33 @@ export function WalletPane() {
         {cards.map((c) => (
           <div key={c.key} className={'wallet-card wallet-' + c.accent}>
             <span className="wallet-label">{c.label} <i aria-hidden="true">i</i></span>
-            <b>{c.value}</b>
+            {c.key === 'chips' && totals.cashChipBalances && totals.cashChipBalances.some((row) => row.balance > 0) ? (
+              (() => {
+                const positive = totals.cashChipBalances.filter((row) => row.balance > 0);
+                if (positive.length === 1) {
+                  const only = positive[0];
+                  return (
+                    <div className="ccb-club-label" title={`${only.organizer_name || `Club #${only.organizer_id}`}: ${only.balance.toLocaleString(appLocale())} Cash Chips`}>
+                      <ClubChipBadge badge={only.badge} organizerId={only.organizer_id} clubName={only.organizer_name} size={20} />
+                      <b>{only.balance.toLocaleString(appLocale())}</b>
+                    </div>
+                  );
+                }
+                return (
+                  <div className="ccb-pill-list">
+                    {positive.map((row) => (
+                      <span key={row.organizer_id} className="ccb-pill" title={`${row.organizer_name || `Club #${row.organizer_id}`}: ${row.balance.toLocaleString(appLocale())} Cash Chips`}>
+                        <ClubChipBadge badge={row.badge} organizerId={row.organizer_id} clubName={row.organizer_name} size={18} />
+                        <span className="ccb-pill-club">{row.organizer_name || `Club #${row.organizer_id}`}</span>
+                        <b>{row.balance.toLocaleString(appLocale())}</b>
+                      </span>
+                    ))}
+                  </div>
+                );
+              })()
+            ) : (
+              <b>{c.value}</b>
+            )}
             {c.key === 'diamonds' && (
               <button type="button" className="wallet-chip-btn" onClick={() => navigate('/marketplace')}>Marketplace</button>
             )}
