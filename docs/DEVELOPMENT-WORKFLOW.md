@@ -4,19 +4,20 @@
 
 - **OpenPoker4all/OpenPoker** is the public upstream. Its `main` contains accepted
   shared software; contributors submit public PRs there.
-- **DansiDanutz/DanGG** is the private integration repository for the DanGG team.
+- **DansiDanutz/DanGG** is the private integration repository for the OpenPlayers team.
   Develop marketplace features and shared improvements on feature branches here,
   test them, then promote selected changes to OpenPoker for approval.
-- **OpenPlayers.live** (formerly DanGG.live, still served at dangg.live until the domain switch) is production. A private branch or successful DanGG CI run does
+- **OpenPlayers.live** is production. A private branch or successful private CI run does
   not authorize deployment. Release an explicitly approved public main commit
   after CI, backup and the deployment checks.
 - **GGPoker-clone** is a reference for selected improvements. Port one reviewed
   feature at a time with its tests; do not merge unrelated application histories.
 
-DanGG and OpenPoker are separate repositories, not a GitHub fork pair. Preserve
-both histories. Synchronize by merging public main into a DanGG sync branch and
-opening a DanGG PR; never overwrite main or blanket-publish private history.
-Keep DanGG branding commits separate from shared feature commits.
+The private repository and OpenPoker are separate repositories, not a GitHub fork
+pair. Preserve both histories. Synchronize by merging public main into a private
+sync branch and opening a private PR; never overwrite main or blanket-publish
+private history. Keep OpenPlayers branding commits separate from shared feature
+commits.
 
 ## Who approves?
 
@@ -49,7 +50,7 @@ activation with a way to switch back. This policy does not claim that a generic
 marketplace theme installer or automatic royalties already exist. Implement and
 verify those product capabilities before advertising them as available.
 
-## DanGG development
+## Private repository development
 
 For a new developer clone (respect the machine's storage policy):
 
@@ -83,14 +84,15 @@ accounts, payment credentials or the production database. It is local staging;
 this workflow does not provision a second public hosting service. Paid ledger
 behavior is tested with disposable fixtures in the server suite.
 
-Keep each shared feature in focused commits. Push explicitly to DanGG, open a
-DanGG PR and run its CI and affected user-flow tests. Private acceptance permits
-integration in DanGG; public upstream acceptance remains a separate decision.
+Keep each shared feature in focused commits. Push explicitly to the private
+repository, open a PR there and run its CI and affected user-flow tests. Private
+acceptance permits integration in the private repository; public upstream
+acceptance remains a separate decision.
 
 ## Promote an approved feature
 
 Start a public branch from the latest OpenPoker main, then cherry-pick only the
-reviewed shared feature commits, preserving authorship. Do not merge DanGG main
+reviewed shared feature commits, preserving authorship. Do not merge private main
 wholesale into public main: it may contain branding, experiments and private
 workflow details. Inspect the entire diff for credentials, personal data and
 unrelated changes before pushing.
@@ -106,22 +108,22 @@ gh pr create --repo OpenPoker4all/OpenPoker --base main --head upstream/my-featu
 ```
 
 Contributors without upstream write access push to their own public fork and
-open the same kind of PR. They do not need DanGG access. Follow [CONTRIBUTING](../CONTRIBUTING.md)
+open the same kind of PR. They do not need private repository access. Follow [CONTRIBUTING](../CONTRIBUTING.md)
 for DCO, rights and verification. Never invent another author's sign-off.
 If GitHub PR registration is required for a marketplace plugin, use its public
-OpenPoker PR number, not its private DanGG review number.
+OpenPoker PR number, not its private review number.
 
 After approval and public CI, a maintainer merges the PR. Fetch the resulting
-public main and merge it back through a DanGG sync PR. Test the resulting tree;
+public main and merge it back through a private sync PR. Test the resulting tree;
 resolve cherry-pick overlaps without dropping either side's changes. Use merge
-commits for synchronization so the public main remains an ancestor of DanGG.
+commits for synchronization so the public main remains an ancestor of private main.
 Feature PRs may use the repository's normal merge policy.
 
 Production is built from the approved public commit, not the private integration
 commit. `deploy/deploy.sh` fetches public OpenPoker main explicitly and checks its
-public main push CI even when run from a DanGG clone. It remains subject to an
+public main push CI even when run from a private clone. It remains subject to an
 explicit production decision and backup procedure. Preserve the source link and
-license notices for the exact released version. DanGG-only branding that must
+license notices for the exact released version. OpenPlayers-only branding that must
 ship in production needs its own reviewed public change before that release.
 
 ## Contributor recognition and earnings
