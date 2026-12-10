@@ -52,7 +52,7 @@ export const HERO_SLIDES: readonly HeroSlide[] = Object.freeze([
     target: { tab: 'plo' },
   },
   {
-    key: 'spin', kicker: 'Jackpot SNG', title: 'Spin for the jackpot', sub: 'Three players, one wheel, prizes up to 12,000x.',
+    key: 'spin', kicker: 'Jackpot SNG', title: 'Spin for the jackpot', sub: 'Three players, one wheel, prizes up to 20,000x.',
     cta: 'Spin now', art: `${DISCOVER}Bg_Discover_SpinNGold.png`, artPhone: '/assets/hero/spin.webp', sparkHues: [42, 48, 330], bg: 'linear-gradient(110deg, #47330a 0%, #1f1604 55%, #0b0802 100%)',
     target: { tab: 'spin' },
   },

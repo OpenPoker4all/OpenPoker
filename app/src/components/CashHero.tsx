@@ -10,11 +10,13 @@ function slidesFor(jackpot: number): readonly Slide[] {
   return [
     { art: 'cash-holdem.webp', kicker: 'Cash games', title: "No-Limit Hold'em", sub: 'Tables running around the clock', tab: 'holdem' },
     { art: 'cash-plo.webp', kicker: 'Cash games', title: 'Pot-Limit Omaha', sub: 'Four cards. Bigger pots.', tab: 'plo' },
+    { art: '/assets/ui/promos/promo-allin.webp', kicker: 'All-in or Fold', title: 'All-in or Fold', sub: 'Shove or fold, nothing in between.', tab: 'aof' },
+    { art: 'cash-holdem.webp', kicker: "6+ Hold'em", title: 'Short Deck', sub: 'Flush beats full house. 36-card action.', tab: 'short' },
     { art: 'cash-badbeat.webp', kicker: 'Bad Beat Jackpot', title: playMoney(jackpot), sub: "Lose with quad 8s or better in Hold'em and the table shares it", tab: 'holdem' },
   ];
 }
 
-const SLIDE_TABS = ['holdem', 'plo', 'holdem'] as const;
+const SLIDE_TABS = ['holdem', 'plo', 'aof', 'short', 'holdem'] as const;
 
 function matchingSlide(tab?: string): number {
   const idx = tab ? SLIDE_TABS.indexOf(tab as (typeof SLIDE_TABS)[number]) : -1;
@@ -45,7 +47,7 @@ export function CashHero({ jackpot, activeTab, onGame }: { jackpot: number; acti
     >
       {slides.map((s, idx) => (
         <button
-          key={s.art}
+          key={`${s.tab}-${idx}`}
           type="button"
           className={'cash-slide' + (idx === i ? ' on' : '')}
           aria-hidden={idx !== i}
@@ -53,7 +55,7 @@ export function CashHero({ jackpot, activeTab, onGame }: { jackpot: number; acti
           onClick={() => onGame(s.tab)}
           aria-label={`${s.kicker}: ${s.title}`}
         >
-          <img src={`/assets/ui/creatives/${s.art}`} alt="" loading={idx === 0 ? 'eager' : 'lazy'} />
+          <img src={s.art.startsWith('/') ? s.art : `/assets/ui/creatives/${s.art}`} alt="" loading={idx === 0 ? 'eager' : 'lazy'} />
           <span className="cash-slide-copy">
             <small>{s.kicker}</small>
             <b>{s.title}</b>
@@ -64,7 +66,7 @@ export function CashHero({ jackpot, activeTab, onGame }: { jackpot: number; acti
       <div className="cash-dots" role="tablist" aria-label="Promotions">
         {slides.map((s, idx) => (
           <button
-            key={s.art}
+            key={`${s.tab}-${idx}`}
             type="button"
             role="tab"
             aria-selected={idx === i}

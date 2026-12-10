@@ -10,6 +10,7 @@ export function VersionGate({ children }: { children: React.ReactNode }) {
   const [phase, setPhase] = useState<Phase>('checking');
   const [latest, setLatest] = useState<ServerVersion | null>(null);
   const busy = useRef(false);
+  const lastCheck = useRef(0);
 
   const forceUpdate = useCallback(async (server: ServerVersion, manual = false) => {
     if (busy.current) return;
@@ -29,6 +30,7 @@ export function VersionGate({ children }: { children: React.ReactNode }) {
   }, []);
 
   const check = useCallback(async (initial: boolean) => {
+    lastCheck.current = Date.now();
     const server = await readServerVersion();
     if (!server || isCurrentVersion(server)) {
       if (initial) {
@@ -55,11 +57,21 @@ export function VersionGate({ children }: { children: React.ReactNode }) {
     const onVisible = () => {
       if (document.visibilityState === 'visible') void check(false);
     };
+    const checkSafeRoute = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (window.location.hash.startsWith('#/table/')) return;
+      if (Date.now() - lastCheck.current < 30_000) return;
+      void check(false);
+    };
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('focus', onVisible);
+    window.addEventListener('hashchange', checkSafeRoute);
+    const intervalId = window.setInterval(checkSafeRoute, 300_000);
     return () => {
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', onVisible);
+      window.removeEventListener('hashchange', checkSafeRoute);
+      window.clearInterval(intervalId);
     };
   }, [check]);
 
@@ -69,7 +81,7 @@ export function VersionGate({ children }: { children: React.ReactNode }) {
     return (
       <div className="version-gate">
         <div className="version-gate-card">
-          <div className="version-gate-brand">Dan<b>GG</b></div>
+          <div className="version-gate-brand">Open<b>Players</b></div>
           <h1>Update required</h1>
           <p>This build is out of date. Reload to play the latest version.</p>
           <p className="version-gate-versions">
