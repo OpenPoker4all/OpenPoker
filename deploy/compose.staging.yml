@@ -6,8 +6,13 @@
 # Run it from its own checkout on the host, not the production folder, with settings in
 # .env.staging (see .env.staging.example):
 #
-#   docker compose -f compose.staging.yml build game
+#   GIT_SHA=<full commit being tested> \
+#   SOURCE_REPOSITORY=https://github.com/OpenPoker4all/OpenPoker \
+#     docker compose -f compose.staging.yml build game
 #   docker compose -f compose.staging.yml up -d game
+#
+# The build needs both values, as deploy.sh supplies them for production: the Dockerfile
+# rejects an empty SOURCE_REPOSITORY, and the image has no .git to read the commit from.
 #
 # Always pass -f, or put COMPOSE_FILE=compose.staging.yml in that folder's .env. A plain
 # `docker compose up` there would otherwise rebuild production from the staging code.
