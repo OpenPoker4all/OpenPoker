@@ -184,3 +184,12 @@ test('phone home: full-width Bad Beat Jackpot bar, single top-bar online counter
   const topBar = read('../src/components/mobile/MobileTopBar.tsx');
   assert.match(topBar, /className="p-online"/);
 });
+
+test('flip spectator: primary action buttons (.btn-primary) have styled button chrome, not bare text', () => {
+  const styles = read('../src/styles.css');
+  assert.match(styles, /\.btn-primary\s*\{[^}]*linear-gradient\(#c92433,\s*#94121d\)[^}]*color:\s*#fff;/);
+
+  const flipCss = read('../src/pages/flip-stage.css');
+  assert.match(flipCss, /\.flip-stage-card \[aria-label="Between flights"\] \.btn-primary/);
+  assert.match(flipCss, /\.flip-stage-card > \.btn/);
+});
