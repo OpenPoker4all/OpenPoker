@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
 import { join } from 'node:path';
-import { FULL_CYCLE_FORMAT_KEYS, rotationRows, releasedRotationFormats, botField } from './play-rotation.js';
+import { FULL_CYCLE_FORMAT_KEYS, rotationRows, releasedRotationFormats, botField, createPlayRotation } from './play-rotation.js';
 import { startServer, sleep, openFixtureDb, writeFixture } from './test-helpers.js';
 
 test('16-format cycle alternates every 30 minutes with bound satellites and open late registration', () => {
@@ -47,19 +47,23 @@ test('all-format live server publishes 48 cycling slots, binds future satellites
     };
 
     const slots = await waitSlots();
-    assert.equal(slots.length, 48);
+    assert.ok(slots.length >= 48 && slots.length <= 50, `expected 48-50 slots with dependent trailing targets, got ${slots.length}`);
 
-    // Every sat_masters / sat_deepstack inside the horizon (not the last 2 trailing slots) is auto-bound.
-    for (let i = 0; i < slots.length - 2; i += 1) {
-      const s = slots[i];
+    // Every sat_masters / sat_deepstack in the published schedule (including slots 46-47) is bound at publication.
+    const byId = new Map(slots.map((row) => [row.id, row]));
+    for (const s of slots) {
+      const slotNum = Number(s.id.slice('play-rotation-'.length));
+      const targetRow = byId.get(`play-rotation-${slotNum + 2}`);
       if (s.rot_fmt === 'sat_masters') {
-        assert.equal(s.target_tournament_id, slots[i + 2].id);
-        assert.equal(slots[i + 2].rot_fmt, 'masters_freezeout');
+        assert.ok(targetRow, `${s.id} must have its target published`);
+        assert.equal(s.target_tournament_id, targetRow.id);
+        assert.equal(targetRow.rot_fmt, 'masters_freezeout');
         assert.equal(s.target_buyin, 500);
       }
       if (s.rot_fmt === 'sat_deepstack') {
-        assert.equal(s.target_tournament_id, slots[i + 2].id);
-        assert.equal(slots[i + 2].rot_fmt, 'deepstack_nlh');
+        assert.ok(targetRow, `${s.id} must have its target published`);
+        assert.equal(s.target_tournament_id, targetRow.id);
+        assert.equal(targetRow.rot_fmt, 'deepstack_nlh');
         assert.equal(s.ticket, 'target_stack:1800');
       }
     }
@@ -190,4 +194,45 @@ test('live DB cuts over cleanly from flip,pko to all while blocking ruleset edit
     await srv.stop();
     fs.rmSync(dataDir, { recursive: true, force: true });
   }
+});
+
+test('trailing satellite at end of 48-slot horizon publishes its dependent target atomically and stays bound after booking', () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec(`
+    CREATE TABLE users(id INTEGER PRIMARY KEY);
+    CREATE TABLE tourney_regs(tournament_id TEXT, user_id INTEGER, PRIMARY KEY(tournament_id, user_id));
+    CREATE TABLE tournaments(
+      id TEXT PRIMARY KEY, name TEXT, game TEXT, format TEXT, mode TEXT, ruleset TEXT, ticket TEXT,
+      start_at TEXT, late_reg INTEGER, max_players INTEGER, starting_stack INTEGER, blind_speed INTEGER,
+      buyin INTEGER, fee INTEGER, gtd INTEGER, play_money INTEGER, enabled INTEGER, status TEXT DEFAULT 'registering',
+      bounty INTEGER DEFAULT 0, bounty_variant TEXT DEFAULT '', payout_curve TEXT DEFAULT '', structure_type TEXT DEFAULT '',
+      reentry_max INTEGER DEFAULT 0, rebuy_max INTEGER DEFAULT 0, rebuy_until_level INTEGER DEFAULT 0,
+      rebuy_cost INTEGER DEFAULT 0, rebuy_chips INTEGER DEFAULT 0, addon_cost INTEGER DEFAULT 0, addon_fee INTEGER DEFAULT 0,
+      addon_chips INTEGER DEFAULT 0, n_stacks INTEGER DEFAULT 1, hand_for_hand INTEGER DEFAULT 0,
+      featured_final_table INTEGER DEFAULT 0, fft_hands_per_level INTEGER DEFAULT 10, late_reg_itm_close INTEGER DEFAULT 0,
+      bubble_protection INTEGER DEFAULT 0, early_bird_pct INTEGER DEFAULT 0, target_buyin INTEGER DEFAULT 0,
+      satellite_auto_end INTEGER DEFAULT 0, time_limit_min INTEGER DEFAULT 0, survival_top_n INTEGER DEFAULT 0,
+      seats_per_table INTEGER DEFAULT 0, final_table_seats INTEGER DEFAULT 0, brand_series TEXT DEFAULT '',
+      target_tournament_id TEXT
+    );
+  `);
+  // Choose a slot boundary where index 47 (first + 47) is sat_masters (slot % 16 === 2 -> first % 16 === 3).
+  const HALF = 30 * 60_000;
+  const now = (100 * 16 + 3) * HALF;
+  const rotation = createPlayRotation(db, { releasedFormats: 'all', createBot: () => 1, registerBot: () => {} });
+  rotation.publish(now);
+
+  const satSlot = 100 * 16 + 3 + 47;
+  const targetSlot = satSlot + 2;
+  const sat = db.prepare('SELECT id, target_tournament_id, target_buyin FROM tournaments WHERE id=?').get(`play-rotation-${satSlot}`);
+  const target = db.prepare('SELECT id, name FROM tournaments WHERE id=?').get(`play-rotation-${targetSlot}`);
+  assert.ok(sat && target, 'trailing sat_masters and its dependent +2 masters_freezeout target are both published immediately');
+  assert.equal(sat.target_tournament_id, target.id);
+  assert.equal(sat.target_buyin, 500);
+
+  // Simulate player booking before advancing horizon by 1h: binding must remain intact.
+  db.prepare('INSERT INTO tourney_regs VALUES(?, 42)').run(sat.id);
+  rotation.publish(now + 3600_000);
+  assert.equal(db.prepare('SELECT target_tournament_id FROM tournaments WHERE id=?').get(sat.id).target_tournament_id, target.id);
+  db.close();
 });

@@ -19,6 +19,9 @@ export const REQUIRED_PLAY_GAMES = [
 ];
 
 const FULL_CYCLE_SET = new Set(FULL_CYCLE_FORMAT_KEYS);
+const SINGLE_RUN_RULESETS = new Set(['play_flip_go', 'play_mystery_battle', 'play_target_satellite', 'play_short_deck_pko']);
+const ENTRY_KINDS = new Set(['tourney_buyin', 'satellite_target_redeem', 'ticket_redeem', 'bot_entry_grant']);
+const TERMINAL_KINDS = new Set(['tourney_win', 'tourney_deal']);
 const PRIZE_KINDS = new Set(['tourney_win', 'tourney_payout', 'tourney_deal']);
 const BOUNTY_KINDS = new Set(['bounty', 'tourney_bounty', 'pko_winner_bounty', 'mystery_bounty']);
 const PAYOUT_NONNEG_KINDS = new Set([...PRIZE_KINDS, ...BOUNTY_KINDS, 'satellite_win', 'satellite_seat_value']);
@@ -33,8 +36,34 @@ function tableColumns(db, name) {
   return new Set(db.prepare(`PRAGMA table_info(${name})`).all().map((c) => c.name));
 }
 
-function auditSingleTournamentPrizes(db, t, { hasSatReceipts }) {
-  const rows = db.prepare('SELECT user_id, kind, amount, currency FROM transactions WHERE tournament_id=? ORDER BY id').all(t.id);
+function selectCurrentRunTransactions(t, rows) {
+  const id = String(t.id || '');
+  if (id.startsWith('play-rotation-') || SINGLE_RUN_RULESETS.has(String(t.ruleset || ''))) {
+    return rows;
+  }
+  const terminalKinds = String(t.mode || '').toUpperCase() === 'SATELLITE'
+    ? new Set(['tourney_win', 'tourney_deal', 'satellite_win'])
+    : TERMINAL_KINDS;
+  let runStart = 0;
+  let sawTerminal = false;
+  for (let i = 0; i < rows.length; i += 1) {
+    const kind = rows[i].kind;
+    if (ENTRY_KINDS.has(kind)) {
+      if (sawTerminal) {
+        runStart = i;
+        sawTerminal = false;
+      }
+    } else if (terminalKinds.has(kind)) {
+      sawTerminal = true;
+    }
+  }
+  return rows.slice(runStart);
+}
+
+function auditSingleTournamentPrizes(db, t, { hasSatReceipts, hasTxReference }) {
+  const selectCols = hasTxReference ? 'user_id, kind, amount, currency, reference' : 'user_id, kind, amount, currency';
+  const allRows = db.prepare(`SELECT ${selectCols} FROM transactions WHERE tournament_id=? ORDER BY id`).all(t.id);
+  const rows = selectCurrentRunTransactions(t, allRows);
   const anomalies = [];
   if (!rows.length) {
     if (Number(t.entrants || 0) >= 2 && Number(t.buyin || 0) > 0) {
@@ -55,6 +84,7 @@ function auditSingleTournamentPrizes(db, t, { hasSatReceipts }) {
   let prizes = 0;
   let bounties = 0;
   let ticketsAwarded = 0;
+  const satWinRefs = [];
   let hasWinOrDeal = false;
 
   for (const r of rows) {
@@ -85,6 +115,7 @@ function auditSingleTournamentPrizes(db, t, { hasSatReceipts }) {
       bounties += amt;
     } else if (r.kind === 'satellite_win' && r.currency === 'TICKET') {
       ticketsAwarded += amt;
+      if (r.reference) satWinRefs.push(String(r.reference));
     }
   }
 
@@ -133,8 +164,12 @@ function auditSingleTournamentPrizes(db, t, { hasSatReceipts }) {
       }
     }
     if (t.target_tournament_id && hasSatReceipts && ticketsAwarded > 0) {
-      const delivered = Number(db.prepare(`SELECT COUNT(*) n FROM satellite_target_receipts
-        WHERE source_tournament_id=? AND status IN ('registered','converted','paid_out')`).get(t.id)?.n || 0);
+      const delivered = satWinRefs.length
+        ? Number(db.prepare(`SELECT COUNT(*) n FROM satellite_target_receipts
+            WHERE source_tournament_id=? AND ticket_reference IN (${satWinRefs.map(() => '?').join(',')})
+              AND status IN ('registered','converted','paid_out')`).get(t.id, ...satWinRefs)?.n || 0)
+        : Number(db.prepare(`SELECT COUNT(*) n FROM satellite_target_receipts
+            WHERE source_tournament_id=? AND status IN ('registered','converted','paid_out')`).get(t.id)?.n || 0);
       if (delivered < ticketsAwarded) {
         anomalies.push({
           code: 'satellite_seat_undelivered',
@@ -294,13 +329,14 @@ export function runDailyIntegrityAudit(db, { nowMs = Date.now(), windowHours = 2
     // 3b. Per-tournament Play Money prize / bounty / satellite conservation
     if (hasTable('transactions') && tCols.has('buyin') && tCols.has('play_money')) {
       const hasSatReceipts = hasTable('satellite_target_receipts');
+      const hasTxReference = tableColumns(db, 'transactions').has('reference');
       const paidEvents = db.prepare(`SELECT * FROM tournaments
         WHERE status='completed' AND COALESCE(play_money,0)=1 AND COALESCE(chip_economy,0)=0
           AND COALESCE(buyin,0)>0 AND julianday(start_at) >= julianday(?)
         ORDER BY start_at`).all(sinceIso);
       tournamentPrizes.checked = paidEvents.length;
       for (const ev of paidEvents) {
-        const res = auditSingleTournamentPrizes(db, ev, { hasSatReceipts });
+        const res = auditSingleTournamentPrizes(db, ev, { hasSatReceipts, hasTxReference });
         tournamentPrizes.totalBuyins += res.netBuyins;
         tournamentPrizes.totalPrizes += res.prizes;
         tournamentPrizes.totalBounties += res.bounties;

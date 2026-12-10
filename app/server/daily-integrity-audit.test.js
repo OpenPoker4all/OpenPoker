@@ -203,3 +203,60 @@ test('daily integrity audit flags prize/bounty leaks, undelivered satellite seat
   assert.ok(codes.has('missing_rotation_format'));
   db.close();
 });
+
+test('daily integrity audit scopes recurring house tournaments and satellites to their current run only', () => {
+  const nowMs = Date.UTC(2026, 11, 10, 12, 5, 0);
+  const { db } = makePrizeAuditDb(nowMs);
+  db.prepare("DELETE FROM play_rotation_slots").run();
+  db.prepare("DELETE FROM tournaments WHERE id LIKE 'play-rotation-%'").run();
+  db.prepare("DELETE FROM transactions").run();
+  db.prepare("DELETE FROM satellite_target_receipts").run();
+
+  const run1Start = new Date(nowMs - 25 * 3600_000).toISOString();
+  const run2Start = new Date(nowMs - 30 * 60_000).toISOString();
+  const futureStart = new Date(nowMs + 2 * 3600_000).toISOString();
+
+  // Recurring Daily Guarantees GG tournament with 25,000 GTD: settled cleanly twice (once yesterday, once today)
+  db.prepare(`INSERT INTO tournaments(id,name,status,start_at,entrants,buyin,fee,gtd,mode,payout_curve,play_money,late_reg,max_players)
+    VALUES('gg-daily-guarantees-nlh','Daily Guarantees','completed',?,2,1000,0,25000,'STANDARD','gg',1,60,144)`).run(run2Start);
+  for (const [suffix, ts] of [['r1', run1Start], ['r2', run2Start]]) {
+    db.prepare(`INSERT INTO transactions(user_id,kind,currency,amount,tournament_id,reference) VALUES
+      (1,'tourney_buyin','PLAY',-1000,'gg-daily-guarantees-nlh',?),
+      (2,'tourney_buyin','PLAY',-1000,'gg-daily-guarantees-nlh',?),
+      (1,'tourney_payout','PLAY',8750,'gg-daily-guarantees-nlh',?),
+      (2,'tourney_win','PLAY',16250,'gg-daily-guarantees-nlh',?)`)
+      .run(`${suffix}-b1`, `${suffix}-b2`, `${suffix}-p2`, `${suffix}-w1`);
+    void ts;
+  }
+
+  // Recurring GG Multi-Seat Satellite: settled cleanly across two runs, checking only Run 2 receipts
+  db.prepare(`INSERT INTO tournaments(id,name,status,start_at,entrants,buyin,fee,gtd,mode,payout_curve,play_money,late_reg,max_players,target_buyin,target_tournament_id)
+    VALUES('gg-multi-seat-sat','Masters Sat','completed',?,4,250,0,1000,'SATELLITE','gg',1,30,144,500,'gg-masters-freezeout')`).run(run2Start);
+  db.prepare(`INSERT INTO tournaments(id,name,status,start_at,entrants,buyin,mode,payout_curve,play_money,late_reg,max_players)
+    VALUES('gg-masters-freezeout','Masters','registering',?,0,500,'STANDARD','gg',1,60,144)`).run(futureStart);
+  for (const runTag of ['run1', 'run2']) {
+    for (let u = 1; u <= 4; u += 1) {
+      db.prepare("INSERT INTO transactions(user_id,kind,currency,amount,tournament_id,reference) VALUES(?,'tourney_buyin','PLAY',-250,'gg-multi-seat-sat',?)")
+        .run(u, `${runTag}-b-${u}`);
+    }
+    for (const u of [1, 2]) {
+      const ref = `satellite:ticket:gg-multi-seat-sat:${runTag}:${u}`;
+      db.prepare("INSERT INTO transactions(user_id,kind,currency,amount,tournament_id,reference) VALUES(?,'satellite_win','TICKET',1,'gg-multi-seat-sat',?)").run(u, ref);
+      db.prepare("INSERT INTO satellite_target_receipts VALUES('gg-multi-seat-sat',?,?, 'gg-masters-freezeout','registered')").run(u, ref);
+    }
+  }
+
+  const healthy = runDailyIntegrityAudit(db, { nowMs });
+  assert.equal(healthy.ok, true, JSON.stringify(healthy.anomalies));
+  assert.equal(healthy.tournamentPrizes.checked, 2);
+  assert.equal(healthy.tournamentPrizes.totalBuyins, 3000);
+  assert.equal(healthy.tournamentPrizes.totalPrizes, 25000);
+  assert.equal(healthy.tournamentPrizes.totalTickets, 2);
+
+  // Removing one Run 2 receipt MUST fail even though Run 1 receipts still exist in the table.
+  db.prepare("DELETE FROM satellite_target_receipts WHERE ticket_reference='satellite:ticket:gg-multi-seat-sat:run2:2'").run();
+  const broken = runDailyIntegrityAudit(db, { nowMs });
+  assert.equal(broken.ok, false);
+  assert.ok(broken.anomalies.some((a) => a.code === 'satellite_seat_undelivered'));
+  db.close();
+});

@@ -162,21 +162,37 @@ export function createPlayRotation(db,{createBot,registerBot,releasedFormats=rot
  }
  function publish(now){
    const desired=rotationRows(now,{releasedFormats:released.map(format=>format.key)});
+   // Publish trailing satellite targets alongside their sources so a slot near the end
+   // of the 48-slot horizon never opens for bookings with an unbound target_tournament_id.
+   const toPublish=[...desired];
+   const seenIds=new Set(desired.map(f=>f.id));
+   for(const f of desired){
+     if(!(f.targetOffset>0))continue;
+     const match=/^play-rotation-(\d+)$/.exec(f.id);
+     if(!match)continue;
+     const targetSlot=Number(match[1])+f.targetOffset;
+     const targetId='play-rotation-'+targetSlot;
+     if(seenIds.has(targetId))continue;
+     const tf=released[targetSlot%released.length];
+     if(f.targetKey&&tf.key!==f.targetKey)continue;
+     seenIds.add(targetId);
+     toPublish.push({...tf,id:targetId,start_at:new Date(targetSlot*HALF).toISOString()});
+   }
    db.exec('BEGIN IMMEDIATE');
    const conflicts=[];
    try{
-     for(const f of desired){
+     for(const f of toPublish){
        const old=db.prepare('SELECT s.format,s.start_at,t.status,t.enabled,(SELECT COUNT(*) FROM tourney_regs r WHERE r.tournament_id=t.id) AS entrants FROM play_rotation_slots s JOIN tournaments t ON t.id=s.id WHERE s.id=?').get(f.id);
        const eligible=old&&old.status==='registering'&&old.enabled===1&&Date.parse(old.start_at)>now;
        if(old&&old.format!==f.key&&eligible&&old.entrants>0)conflicts.push(f.id);
      }
      if(conflicts.length)throw Error(`Cannot cut over rotation; booked future slots: ${conflicts.join(', ')}`);
-     for(const f of desired){
+     for(const f of toPublish){
        const old=db.prepare('SELECT s.format,s.start_at,t.status,t.enabled FROM play_rotation_slots s JOIN tournaments t ON t.id=s.id WHERE s.id=?').get(f.id);
        if(!old){insert(f);continue;}
        if(old.format!==f.key&&old.status==='registering'&&old.enabled===1&&Date.parse(old.start_at)>now)rewrite(f.id,f);
      }
-     bindScheduledSatellites(desired,now);
+     bindScheduledSatellites(toPublish,now);
      db.exec('COMMIT');
    }catch(e){db.exec('ROLLBACK');throw e;}
  }
