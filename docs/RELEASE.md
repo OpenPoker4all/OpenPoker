@@ -9,7 +9,7 @@ Play-money only. Server-authoritative. No real-money flows.
 | Web client + API/WS | `app/dist` served by `app/server/index.js` on `:5198` |
 | Desktop app | `~/Applications/OpenPlayers.app` (built/signed by `./package_app.sh`) |
 | Phone app | Installable PWA from the same client (`manifest.webmanifest` + `sw.js`) |
-| Production stack | `deploy/` (Docker Compose + Traefik), live at https://dangg.live |
+| Production stack | `deploy/` (Docker Compose + Traefik), live at https://openplayers.live |
 
 ## Commands
 
