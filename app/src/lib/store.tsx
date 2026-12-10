@@ -10,8 +10,9 @@ import { landingRoute } from './phoneNav';
 import { marketplaceAuthDestination, resolveEntryRoute } from './entryRoute';
 import { isPhoneLayout } from './useIsPhone';
 import { completeInstall, installPending, isPhone, isStandalone, markInstallPending, skipInstall, subscribeInstall } from './install';
+import { isPrizeEvent, prizeToast } from './prizeToast';
 
-type Toast = {
+export type Toast = {
   id: number;
   kind: 'info' | 'success' | 'error' | 'reward';
   title: string;
@@ -275,12 +276,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               toast(tournamentStartedToast(detail));
             }
           }
+          // A Daily Leaderboard prize lands in the balance: announce it and show the new total.
+          if (isPrizeEvent(detail)) { toast(prizeToast(detail)); void refreshUser(); }
           api.notifications().then((r) => { if (!stop) setDmUnread(Number(r.unread) || 0); }).catch(() => {});
           window.dispatchEvent(new CustomEvent('gg:notify', { detail }));
         } catch { /* ignore */ }
     });
     return () => { stop = true; window.clearInterval(timer); unsubscribe(); };
-  }, [user?.id, toast]);
+  }, [user?.id, toast, refreshUser]);
 
   useEffect(() => {
     let alive = true;

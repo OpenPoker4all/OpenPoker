@@ -76,6 +76,7 @@ import { RESERVATION_KINDS, pendingLeaves, sitOutEverywhere } from './reservatio
 import { buildRushPools, createRushLobby } from './rush-lobby.js';
 import { createTableStats } from './table-stats.js';
 import { createDailyLeaderboard, leaderboardStake, pointEarners } from './dailyLeaderboard.js';
+import { NOTICE_DAYS, prizeEvent, prizeNoticeItem } from './daily-leaderboard-notice.js';
 import { createPlayerLabels, normalizeNoteColor } from './player-labels.js';
 import { createPlayerNotes } from './player-notes.js';
 import { createPropBets, PropBetError, PROP_BET_RULES } from './prop-bets.js';
@@ -1075,8 +1076,12 @@ const LEADERBOARD = createLeaderboard(db);
 const RUSH_LOBBY = createRushLobby(db);
 const TABLE_STATS = createTableStats(db);
 const DAILY_LEADERBOARD = createDailyLeaderboard(db, {
-  pay: (userId, amount, memo, reference) =>
-    addTransactionEx(userId, 'daily_leaderboard', amount, memo, 'USD', { reference, onDuplicate: 'skip' }),
+  pay: (userId, amount, memo, reference) => {
+    const entry = addTransactionEx(userId, 'daily_leaderboard', amount, memo, 'USD', { reference, onDuplicate: 'skip' });
+    // A replayed settlement pays nobody twice and must not announce twice either.
+    if (entry?.applied) notifyUser(userId, prizeEvent(amount, memo));
+    return entry;
+  },
 });
 const PLAYER_LABELS = createPlayerLabels(db);
 // The seated player behind a nick: the given live table first, then any live table.
@@ -5184,6 +5189,9 @@ const server = http.createServer(async (req, res) => {
       for (const r of requests) items.push({ key: `friend:${r.id}`, kind: 'friend', icon: '👥', title: `${r.nick} sent a friend request`, body: 'Open Friends to accept or decline.', link: '/my-page?tab=friends', created_at: r.created_at });
       if (dm > 0) items.push({ key: `dm:${dmLatest?.id || 0}`, kind: 'dm', icon: '💬', title: `${dm} unread direct message${dm === 1 ? '' : 's'}`, body: 'Open Messages to reply.', link: '/my-page?tab=messages', created_at: dmLatest?.created_at });
       for (const t of upcoming) items.push({ key: `tournament:${t.id}`, kind: 'tournament', icon: '🏆', title: t.name, body: `Starts ${new Date(t.start_at).toLocaleString('en-GB')}`, link: `/tournaments?id=${encodeURIComponent(t.id)}`, created_at: t.created_at });
+      const prizes = db.prepare(`SELECT id, amount, memo, created_at FROM transactions
+        WHERE user_id = ? AND kind = 'daily_leaderboard' AND created_at >= datetime('now', ?) ORDER BY id DESC LIMIT 10`).all(u.id, `-${NOTICE_DAYS} days`);
+      for (const row of prizes) items.push(prizeNoticeItem(row));
       if (!dailyClaimed) items.push({ key: `bonus:daily:${new Date().toISOString().slice(0, 10)}`, kind: 'bonus', icon: '🎁', title: 'Daily freebie is ready', body: 'Claim it in the Cashier.', link: '/cashier', created_at: new Date().toISOString() });
       const read = new Set(db.prepare('SELECT item_key FROM notification_reads WHERE user_id = ?').all(u.id).map((r) => r.item_key));
       const withRead = items.map((i) => ({ ...i, read: read.has(i.key) }));
