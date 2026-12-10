@@ -193,3 +193,19 @@ test('flip spectator: primary action buttons (.btn-primary) have styled button c
   assert.match(flipCss, /\.flip-stage-card \[aria-label="Between flights"\] \.btn-primary/);
   assert.match(flipCss, /\.flip-stage-card > \.btn/);
 });
+
+test('table page defers /vpip fetch until at least one occupied seat is present in room state', () => {
+  const tablePage = read('../src/pages/TablePage.tsx');
+  assert.match(tablePage, /const hasSeatedPlayers = Boolean\(state\?\.players\?\.some\(\(p\) => !p\.empty\)\);/);
+  assert.match(tablePage, /if \(!tableId \|\| !hasSeatedPlayers\) return;/);
+  assert.match(tablePage, /\}, \[tableId, vpipHand, hasSeatedPlayers\]\);/);
+});
+
+test('cash hero aligns its active promo slide to the selected game tab (including PLO)', () => {
+  const hero = read('../src/components/CashHero.tsx');
+  assert.match(hero, /activeTab\?: string/);
+  assert.match(hero, /setI\(matchingSlide\(activeTab\)\)/);
+
+  const lobby = read('../src/pages/Lobby.tsx');
+  assert.match(lobby, /<CashHero[^>]*activeTab=\{gameTab\}/);
+});

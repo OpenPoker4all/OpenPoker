@@ -14,11 +14,22 @@ function slidesFor(jackpot: number): readonly Slide[] {
   ];
 }
 
+const SLIDE_TABS = ['holdem', 'plo', 'holdem'] as const;
+
+function matchingSlide(tab?: string): number {
+  const idx = tab ? SLIDE_TABS.indexOf(tab as (typeof SLIDE_TABS)[number]) : -1;
+  return idx >= 0 ? idx : 0;
+}
+
 /** Promo carousel above the cash-game table list (reference 07 hero + dots). */
-export function CashHero({ jackpot, onGame }: { jackpot: number; onGame: (tab: string) => void }) {
+export function CashHero({ jackpot, activeTab, onGame }: { jackpot: number; activeTab?: string; onGame: (tab: string) => void }) {
   const slides = slidesFor(jackpot);
-  const [i, setI] = useState(0);
+  const [i, setI] = useState(() => matchingSlide(activeTab));
   const paused = useRef(false);
+
+  useEffect(() => {
+    setI(matchingSlide(activeTab));
+  }, [activeTab]);
 
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;

@@ -1169,16 +1169,17 @@ export function TablePage({ tableId }: { tableId: string }) {
 
   // Native seat badge: each player's VPIP % at this table, refreshed once per hand.
   const [seatVpip, setSeatVpip] = useState<Record<string, number>>({});
+  const hasSeatedPlayers = Boolean(state?.players?.some((p) => !p.empty));
   const vpipHand = state?.street === 'ended' ? state?.handNo : (state?.handNo ?? 0) - 1;
   useEffect(() => {
-    if (!tableId) return;
+    if (!tableId || !hasSeatedPlayers) return;
     const controller = new AbortController();
     fetch(`/api/tables/${encodeURIComponent(tableId)}/vpip`, { headers: { authorization: `Bearer ${getToken()}` }, signal: controller.signal })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => { if (d?.vpip) setSeatVpip(d.vpip); })
       .catch(() => { /* badge keeps its last value; the table works without it */ });
     return () => controller.abort();
-  }, [tableId, vpipHand]);
+  }, [tableId, vpipHand, hasSeatedPlayers]);
 
   const narrowScreen = useNarrowScreen();
   const stage = useTableStage(tableRef, user ? observing : null, roomBg === 'featured' ? EMERALD_RAIL_RATIO : undefined);
