@@ -91,10 +91,20 @@ function tableAmount(t: LobbyTable, amount: number) {
   return t.chip_economy ? cashChips(amount) : canInsureSpin(t) ? spinChips(amount) : playMoney(amount);
 }
 
+const PLAY_ROUTE_ALIASES: Readonly<Record<string, string>> = {
+  shortdeck: 'short',
+  omaha: 'plo',
+  omaha5: 'plo',
+  omaha6: 'plo',
+  spingold: 'spin',
+  rushplo: 'rush',
+};
+
 /** `?game=<tab>` picks a lobby tab; plain `?play=1` means Hold'em (the phone shows its game list first). */
 function playRouteTab(route: string): string | null {
   const q = new URLSearchParams(route.split('?')[1] || '');
-  const game = q.get('game');
+  const raw = q.get('game');
+  const game = raw ? (PLAY_ROUTE_ALIASES[raw] ?? raw) : null;
   if (game && MOBILE_GAMES.some((g) => g.key === game)) return game;
   return q.get('play') === '1' ? null : 'home';
 }

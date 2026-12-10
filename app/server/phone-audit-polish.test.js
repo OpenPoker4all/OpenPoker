@@ -209,3 +209,41 @@ test('cash hero aligns its active promo slide to the selected game tab (includin
   const lobby = read('../src/pages/Lobby.tsx');
   assert.match(lobby, /<CashHero[^>]*activeTab=\{gameTab\}/);
 });
+
+test('lobby playRouteTab maps shortdeck and omaha deep-link aliases onto MOBILE_GAMES keys', () => {
+  const lobby = read('../src/pages/Lobby.tsx');
+  assert.match(lobby, /shortdeck:\s*'short'/);
+  assert.match(lobby, /omaha:\s*'plo'/);
+  assert.match(lobby, /PLAY_ROUTE_ALIASES\[raw\]/);
+});
+
+test('cash hero maps AoF and Short Deck slides with unique keys', () => {
+  const hero = read('../src/components/CashHero.tsx');
+  assert.match(hero, /SLIDE_TABS = \['holdem', 'plo', 'aof', 'short', 'holdem'\]/);
+  assert.match(hero, /\/assets\/ui\/promos\/promo-allin\.webp/);
+  assert.match(hero, /title:\s*'Short Deck'/);
+  assert.doesNotMatch(hero, /key=\{s\.art\}/);
+});
+
+test('spin copy matches the 20,000x top multiplier in mobile lobby and home cards', () => {
+  const mobileLobby = read('../src/lib/mobileLobby.ts');
+  const homeContent = read('../src/lib/homeContent.ts');
+  assert.match(mobileLobby, /Up to 20,000x/);
+  assert.doesNotMatch(mobileLobby, /12,000x/);
+  assert.match(homeContent, /up to 20,000x/);
+  assert.doesNotMatch(homeContent, /12,000x/);
+});
+
+test('version gate uses OpenPlayers branding, observes committed navigation, and rechecks safe route after fetch', () => {
+  const gate = read('../src/components/VersionGate.tsx');
+  const store = read('../src/lib/store.tsx');
+  assert.match(gate, /Open<b>Players<\/b>/);
+  assert.doesNotMatch(gate, /Dan<b>GG<\/b>/);
+  assert.match(store, /openplayers:navigate/);
+  assert.match(gate, /function isTableRoute\(\): boolean/);
+  assert.match(gate, /addEventListener\('openplayers:navigate', checkSafeRoute\)/);
+  assert.match(gate, /addEventListener\('hashchange', checkSafeRoute\)/);
+  assert.match(gate, /addEventListener\('popstate', checkSafeRoute\)/);
+  assert.match(gate, /setInterval\(checkSafeRoute, 300_000\)/);
+  assert.match(gate, /if \(deferOnTable && isTableRoute\(\)\)/);
+});

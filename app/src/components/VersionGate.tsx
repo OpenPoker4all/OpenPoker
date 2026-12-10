@@ -6,10 +6,15 @@ type Phase = 'checking' | 'ready' | 'updating' | 'blocked';
 
 const ATTEMPTS_KEY = 'ggpoker.versionAttempts';
 
+function isTableRoute(): boolean {
+  return /^#\/table(?:\/|$|\?)/.test(window.location.hash) || /^\/table(?:\/|$)/.test(window.location.pathname);
+}
+
 export function VersionGate({ children }: { children: React.ReactNode }) {
   const [phase, setPhase] = useState<Phase>('checking');
   const [latest, setLatest] = useState<ServerVersion | null>(null);
   const busy = useRef(false);
+  const lastCheck = useRef(0);
 
   const forceUpdate = useCallback(async (server: ServerVersion, manual = false) => {
     if (busy.current) return;
@@ -28,13 +33,19 @@ export function VersionGate({ children }: { children: React.ReactNode }) {
     reloadForBuild(server);
   }, []);
 
-  const check = useCallback(async (initial: boolean) => {
+  const check = useCallback(async (initial: boolean, deferOnTable = false) => {
+    if (deferOnTable && isTableRoute()) return;
+    lastCheck.current = Date.now();
     const server = await readServerVersion();
     if (!server || isCurrentVersion(server)) {
       if (initial) {
         sessionStorage.removeItem(ATTEMPTS_KEY);
         setPhase('ready');
       }
+      return;
+    }
+    if (deferOnTable && isTableRoute()) {
+      lastCheck.current = 0;
       return;
     }
     await forceUpdate(server);
@@ -55,11 +66,25 @@ export function VersionGate({ children }: { children: React.ReactNode }) {
     const onVisible = () => {
       if (document.visibilityState === 'visible') void check(false);
     };
+    const checkSafeRoute = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (isTableRoute()) return;
+      if (Date.now() - lastCheck.current < 30_000) return;
+      void check(false, true);
+    };
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('focus', onVisible);
+    window.addEventListener('openplayers:navigate', checkSafeRoute);
+    window.addEventListener('hashchange', checkSafeRoute);
+    window.addEventListener('popstate', checkSafeRoute);
+    const intervalId = window.setInterval(checkSafeRoute, 300_000);
     return () => {
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', onVisible);
+      window.removeEventListener('openplayers:navigate', checkSafeRoute);
+      window.removeEventListener('hashchange', checkSafeRoute);
+      window.removeEventListener('popstate', checkSafeRoute);
+      window.clearInterval(intervalId);
     };
   }, [check]);
 
@@ -69,7 +94,7 @@ export function VersionGate({ children }: { children: React.ReactNode }) {
     return (
       <div className="version-gate">
         <div className="version-gate-card">
-          <div className="version-gate-brand">Dan<b>GG</b></div>
+          <div className="version-gate-brand">Open<b>Players</b></div>
           <h1>Update required</h1>
           <p>This build is out of date. Reload to play the latest version.</p>
           <p className="version-gate-versions">
