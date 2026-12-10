@@ -23,3 +23,5 @@
 .flip-qualified-result h3 { color:#f4ce7a; font-size:1.2rem; line-height:1.4; }
 .flip-qualified-stack { display:block; color:#fff; font-size:clamp(2rem,9vw,3rem); overflow-wrap:anywhere; }
 .flip-qualified-result p { line-height:1.5; }
+.flip-stage-card [aria-label="Between flights"] .btn-primary { margin: 10px 8px 4px 0; }
+.flip-stage-card > .btn { margin: 10px 8px 0 0; }
