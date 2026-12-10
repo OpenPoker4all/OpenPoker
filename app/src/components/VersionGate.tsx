@@ -6,6 +6,10 @@ type Phase = 'checking' | 'ready' | 'updating' | 'blocked';
 
 const ATTEMPTS_KEY = 'ggpoker.versionAttempts';
 
+function isTableRoute(): boolean {
+  return /^#\/table(?:\/|$|\?)/.test(window.location.hash) || /^\/table(?:\/|$)/.test(window.location.pathname);
+}
+
 export function VersionGate({ children }: { children: React.ReactNode }) {
   const [phase, setPhase] = useState<Phase>('checking');
   const [latest, setLatest] = useState<ServerVersion | null>(null);
@@ -29,7 +33,8 @@ export function VersionGate({ children }: { children: React.ReactNode }) {
     reloadForBuild(server);
   }, []);
 
-  const check = useCallback(async (initial: boolean) => {
+  const check = useCallback(async (initial: boolean, deferOnTable = false) => {
+    if (deferOnTable && isTableRoute()) return;
     lastCheck.current = Date.now();
     const server = await readServerVersion();
     if (!server || isCurrentVersion(server)) {
@@ -37,6 +42,10 @@ export function VersionGate({ children }: { children: React.ReactNode }) {
         sessionStorage.removeItem(ATTEMPTS_KEY);
         setPhase('ready');
       }
+      return;
+    }
+    if (deferOnTable && isTableRoute()) {
+      lastCheck.current = 0;
       return;
     }
     await forceUpdate(server);
@@ -59,18 +68,22 @@ export function VersionGate({ children }: { children: React.ReactNode }) {
     };
     const checkSafeRoute = () => {
       if (document.visibilityState !== 'visible') return;
-      if (window.location.hash.startsWith('#/table/')) return;
+      if (isTableRoute()) return;
       if (Date.now() - lastCheck.current < 30_000) return;
-      void check(false);
+      void check(false, true);
     };
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('focus', onVisible);
+    window.addEventListener('openplayers:navigate', checkSafeRoute);
     window.addEventListener('hashchange', checkSafeRoute);
+    window.addEventListener('popstate', checkSafeRoute);
     const intervalId = window.setInterval(checkSafeRoute, 300_000);
     return () => {
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', onVisible);
+      window.removeEventListener('openplayers:navigate', checkSafeRoute);
       window.removeEventListener('hashchange', checkSafeRoute);
+      window.removeEventListener('popstate', checkSafeRoute);
       window.clearInterval(intervalId);
     };
   }, [check]);

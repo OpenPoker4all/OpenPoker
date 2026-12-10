@@ -138,6 +138,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       routeRef.current = to;
       flushSync(() => setRoute(to));
       window.scrollTo(0, 0);
+      window.dispatchEvent(new CustomEvent('openplayers:navigate', { detail: { to } }));
     };
     const doc = document as Document & { startViewTransition?: (cb: () => void) => { finished: Promise<void> } };
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -161,6 +162,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
       routeRef.current = next;
       setRoute(next);
+      window.dispatchEvent(new CustomEvent('openplayers:navigate', { detail: { to: next } }));
     };
     window.addEventListener('hashchange', onHash);
     window.addEventListener('popstate', onHash);

@@ -234,11 +234,16 @@ test('spin copy matches the 20,000x top multiplier in mobile lobby and home card
   assert.doesNotMatch(homeContent, /12,000x/);
 });
 
-test('version gate uses OpenPlayers branding and checks safe non-table routes on hashchange and interval', () => {
+test('version gate uses OpenPlayers branding, observes committed navigation, and rechecks safe route after fetch', () => {
   const gate = read('../src/components/VersionGate.tsx');
+  const store = read('../src/lib/store.tsx');
   assert.match(gate, /Open<b>Players<\/b>/);
   assert.doesNotMatch(gate, /Dan<b>GG<\/b>/);
-  assert.match(gate, /window\.location\.hash\.startsWith\('#\/table\/'\)/);
+  assert.match(store, /openplayers:navigate/);
+  assert.match(gate, /function isTableRoute\(\): boolean/);
+  assert.match(gate, /addEventListener\('openplayers:navigate', checkSafeRoute\)/);
   assert.match(gate, /addEventListener\('hashchange', checkSafeRoute\)/);
+  assert.match(gate, /addEventListener\('popstate', checkSafeRoute\)/);
   assert.match(gate, /setInterval\(checkSafeRoute, 300_000\)/);
+  assert.match(gate, /if \(deferOnTable && isTableRoute\(\)\)/);
 });
