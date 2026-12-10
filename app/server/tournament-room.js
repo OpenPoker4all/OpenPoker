@@ -348,8 +348,7 @@ export class TournamentRoom {
       table.button = flight.button ?? table.button;
       if (Number.isInteger(flight.handNo) && flight.handNo > 0) table.handNo = flight.handNo;
       table.handStartStack = flight.handStartStack || {};
-      const knockouts = (Array.isArray(flight.knockouts) ? flight.knockouts : []).filter(k => Array.isArray(k?.winners) && k.winners.length);
-      table.restoredKnockouts = knockouts.length ? new Map(knockouts.map(k => [k.id, [...k.winners]])) : null;
+      table.restoreKnockouts?.(flight.knockouts);
       if (table.occupiedSeats().some(s => s.player.stack === 0)) table.nextHandAt = 1;
       tables.push(table);
     }

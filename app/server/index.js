@@ -2111,6 +2111,7 @@ function tournamentDescriptor(t) {
     bounty: isShortDeckBounty(t) ? t.bounty : legacy ? JSON.parse(existing.contract).bounty : bountyPart(t),
     ...(bountyMode(t) && !legacy ? {
       bountyOf: id => bounties.head(t,id),
+      bountyStakeOf: id => bounties.stake(t,id),
       mysteryPhase: victim => {
         const room = TOURNAMENT_ROOMS.get(t.id);
         if (!room) return undefined;
