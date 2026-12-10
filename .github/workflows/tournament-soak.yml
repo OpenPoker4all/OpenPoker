@@ -33,3 +33,7 @@ jobs:
       - name: Tournament crash/restart soak
         working-directory: ${{ github.workspace }}
         run: node tools/tournament-soak.mjs --cycles 2 --rooms 3
+
+      - name: Daily 16-format tournament cycle & prize distribution audit
+        working-directory: ${{ github.workspace }}
+        run: node tools/daily-tournament-cycle-audit.mjs

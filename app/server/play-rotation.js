@@ -1,19 +1,61 @@
 // Times use epoch half-hours: one event on :00 and one on :30 across DST.
 // Only Play Money events are permitted. Registration is public before launch;
-// fixed-field modes close at the deal. Target satellites also accept late seats.
+// every format in FULL_CYCLE_FORMAT_KEYS keeps late registration open (standard
+// GG/Target events via late_reg > 0 with spare seats; Flip & Go via open Flights 2-8).
 const HALF=30*60_000;
 export const rotationFormats=[
- {key:'flip',name:'Flip & Go',ruleset:'play_flip_go',mode:'STANDARD',field:12,bots:12,capacity:18,stack:1000,late:0},
- {key:'battle',name:'Mystery Battle Royale',ruleset:'play_mystery_battle',mode:'MYSTERY',field:18,bots:18,capacity:18,stack:1000,late:0},
- {key:'target',name:'Target Stack Satellite',ruleset:'play_target_satellite',mode:'SATELLITE',field:6,bots:6,capacity:60,stack:1000,late:10}
+ {key:'flip',name:'Flip & Go',game:'holdem',format:'NLH',ruleset:'play_flip_go',mode:'STANDARD',field:12,bots:12,capacity:18,stack:1000,late:0,buyin:100,fee:0,bounty:0,blind_speed:1},
+ {key:'battle',name:'Mystery Battle Royale',game:'holdem',format:'NLH',ruleset:'play_mystery_battle',mode:'MYSTERY',field:18,bots:18,capacity:18,stack:1000,late:0,buyin:92,fee:8,bounty:0,blind_speed:1},
+ {key:'target',name:'Target Stack Satellite',game:'holdem',format:'NLH',ruleset:'play_target_satellite',mode:'SATELLITE',field:6,bots:6,capacity:60,stack:1000,late:10,buyin:100,fee:0,bounty:0,blind_speed:1,ticket:'target_stack:1800'}
 ];
-const pkoFormat={key:'pko',name:'Progressive Knockout',ruleset:'play_holdem_pko',mode:'BOUNTY',field:3,bots:9,capacity:9,stack:1000,late:0};
+const pkoFormat={key:'pko',name:'Progressive Knockout',game:'holdem',format:'NLH',ruleset:'play_holdem_pko',mode:'BOUNTY',field:3,bots:9,capacity:9,stack:1000,late:0,buyin:100,fee:0,bounty:50,blind_speed:1};
+
+const ggBase={ruleset:'',payout_curve:'gg',structure_type:'turbo',hand_for_hand:1,late_reg_itm_close:1,seats_per_table:6,final_table_seats:6,field:12,bots:12,capacity:60,stack:10000,blind_speed:3,fee:0,bounty:0,late:15};
+
+export const extendedRotationFormats=[
+ {key:'nlh_reentry',name:'Daily Re-Entry · NLH',game:'holdem',format:'NLH',mode:'STANDARD',...ggBase,buyin:100,reentry_max:2,early_bird_pct:10,bubble_protection:1,brand_series:'daily_guarantees'},
+ {key:'pko_nlh',name:'Bounty Hunters PKO · NLH',game:'holdem',format:'NLH',mode:'BOUNTY',...ggBase,buyin:100,bounty:50,bounty_variant:'pko',reentry_max:1,brand_series:'bounty_hunters'},
+ {key:'sat_masters',name:'Masters Satellite · Multi-Seat',game:'holdem',format:'NLH',mode:'SATELLITE',...ggBase,buyin:100,target_buyin:500,satellite_auto_end:1,ticket:'OpenPlayers Masters · Freezeout · Play Money',targetOffset:2,targetKey:'masters_freezeout',brand_series:'step_satellite'},
+ {key:'plo_pko',name:'Omaholic PLO Bounty · PKO',game:'omaha',format:'PLO',mode:'BOUNTY',...ggBase,buyin:100,bounty:50,bounty_variant:'pko',reentry_max:1,brand_series:'omaholic'},
+ {key:'masters_freezeout',name:'OpenPlayers Masters · Freezeout',game:'holdem',format:'NLH',mode:'STANDARD',...ggBase,buyin:500,featured_final_table:1,fft_hands_per_level:10,early_bird_pct:10,bubble_protection:1,brand_series:'ggmasters'},
+ {key:'rebuy_addon',name:'Phoenix Rebuy & Add-On · NLH',game:'holdem',format:'NLH',mode:'STANDARD',...ggBase,buyin:100,rebuy_max:3,rebuy_until_level:5,rebuy_cost:100,rebuy_chips:10000,addon_cost:100,addon_fee:0,addon_chips:20000,brand_series:'phoenix_rebuy'},
+ {key:'ocean_ko',name:'Ocean KO Multiplier · NLH',game:'holdem',format:'NLH',mode:'BOUNTY',...ggBase,buyin:100,bounty:50,bounty_variant:'ocean_ko',reentry_max:1,brand_series:'ocean_ko'},
+ {key:'sat_deepstack',name:'Deepstack Satellite · Target Stack',game:'holdem',format:'NLH',ruleset:'play_target_satellite',mode:'SATELLITE',field:6,bots:6,capacity:60,stack:1000,blind_speed:2,late:15,buyin:100,fee:0,bounty:0,ticket:'target_stack:1800',targetOffset:2,targetKey:'deepstack_nlh'},
+ {key:'mystery_main',name:'Mystery Bounty Main · ITM Envelopes',game:'holdem',format:'NLH',mode:'MYSTERY',...ggBase,buyin:200,bounty:100,reentry_max:1,brand_series:'mystery_bounty'},
+ {key:'deepstack_nlh',name:'Deepstack Championship · NLH',game:'holdem',format:'NLH',mode:'STANDARD',...ggBase,buyin:200,stack:20000,reentry_max:1,early_bird_pct:10,bubble_protection:1,brand_series:'daily_guarantees'},
+ {key:'shortdeck_pko',name:'Short Deck Bounty · 6+ Hold\'em',game:'shortdeck',format:'Short Deck',mode:'BOUNTY',...ggBase,buyin:100,bounty:50,bounty_variant:'pko',reentry_max:1,brand_series:'bounty_hunters'},
+ {key:'nstack',name:'3-Stack Hold\'em · N-Stack',game:'holdem',format:'NLH',mode:'STANDARD',...ggBase,buyin:150,n_stacks:3,brand_series:'n_stack'},
+ {key:'survival_bounty',name:'Survival Bounty · 25 Min Cutoff',game:'holdem',format:'NLH',mode:'BOUNTY',...ggBase,buyin:100,bounty:50,bounty_variant:'pko',time_limit_min:25,survival_top_n:6,late:12,brand_series:'bounty_hunters'},
+ {key:'plo5_freezeout',name:'5-Card Omaha · PLO-5',game:'omaha5',format:'PLO-5',mode:'STANDARD',...ggBase,buyin:100,brand_series:'omaholic'},
+ {key:'knockout_nlh',name:'Fixed Knockout · NLH',game:'holdem',format:'NLH',mode:'BOUNTY',...ggBase,buyin:100,bounty:50,bounty_variant:'',reentry_max:1,brand_series:'bounty_hunters'},
+];
+
+// 16 distinct formats dividing 48 daily UTC half-hour slots evenly (3 full 8h cycles/day, no adjacent repeats).
+export const FULL_CYCLE_FORMAT_KEYS=Object.freeze([
+ 'nlh_reentry','pko_nlh','sat_masters','plo_pko',
+ 'masters_freezeout','rebuy_addon','flip','ocean_ko',
+ 'sat_deepstack','mystery_main','deepstack_nlh','shortdeck_pko',
+ 'nstack','survival_bounty','plo5_freezeout','knockout_nlh',
+]);
+
 // David's rule (2026-12-06): the bots play every half-hour event. At the deal they take every
 // seat humans have not, except seats a player can still buy after the deal: Flip & Go's later
 // flights keep it at 12 bots. The Target Stack Satellite keeps its six: its prizes are tickets,
 // and a field of bots would take them from the players it is meant for.
 export function botField(f){return f.bots??f.field;}
-const formatByKey=new Map([...rotationFormats,pkoFormat].map(format=>[format.key,format]));
+const formatByKey=new Map([...rotationFormats,pkoFormat,...extendedRotationFormats].map(format=>[format.key,format]));
+
+// Optional extended columns present on real server DBs but omitted from minimal unit-test fixtures.
+const EXTENDED_COLUMNS=[
+ ['bounty',0],['bounty_variant',''],['payout_curve',''],['structure_type',''],
+ ['reentry_max',0],['rebuy_max',0],['rebuy_until_level',0],['rebuy_cost',0],['rebuy_chips',0],
+ ['addon_cost',0],['addon_fee',0],['addon_chips',0],['n_stacks',1],
+ ['hand_for_hand',0],['featured_final_table',0],['fft_hands_per_level',10],
+ ['late_reg_itm_close',0],['bubble_protection',0],['early_bird_pct',0],
+ ['target_buyin',0],['satellite_auto_end',0],['time_limit_min',0],['survival_top_n',0],
+ ['seats_per_table',0],['final_table_seats',0],['brand_series',''],['target_tournament_id',null],
+];
+
 // These six native flights occupy different five-minute offsets when half-hour events overlap.
 export function scheduledFlipFlight(rows){
  const seats=f=>rows.find(r=>r.flight===f)?.n||0;
@@ -23,9 +65,10 @@ export function scheduledFlipFlight(rows){
    ?? [...order].sort((a,b)=>seats(a)-seats(b))[0];
 }
 export function releasedRotationFormats(releasedFormats=rotationFormats.map(format=>format.key)){
- const keys=typeof releasedFormats==='string'?releasedFormats.split(',').map(key=>key.trim()).filter(Boolean):releasedFormats;
- if(!Array.isArray(keys)||!keys.length)throw Error('At least one released rotation format is required');
- const uniqueKeys=[...new Set(keys)];
+ const raw=typeof releasedFormats==='string'?releasedFormats.split(',').map(key=>key.trim()).filter(Boolean):releasedFormats;
+ if(!Array.isArray(raw)||!raw.length)throw Error('At least one released rotation format is required');
+ const expanded=raw.flatMap(key=>key==='all'?FULL_CYCLE_FORMAT_KEYS:[key]);
+ const uniqueKeys=[...new Set(expanded)];
  const formats=uniqueKeys.map(key=>formatByKey.get(key));
  if(formats.some(format=>!format))throw Error('Unknown released format in rotation configuration');
  return formats;
@@ -45,22 +88,77 @@ export function rotationRows(now,{releasedFormats=rotationFormats.map(format=>fo
    return {...f,id:'play-rotation-'+slot,start_at:new Date(slot*HALF).toISOString()};
  });
 }
+function formatColumns(f,name){
+ const ticket=f.ticket??(f.key==='target'?'target_stack:1800':'');
+ const buyin=f.buyin??(f.key==='battle'?92:100);
+ const fee=f.fee??(f.key==='battle'?8:0);
+ return {
+   name:name??`${f.name} · Play Money`,
+   game:f.game||'holdem',
+   format:f.format||'NLH',
+   mode:f.mode,
+   ruleset:f.ruleset??'',
+   ticket,
+   start_at:f.start_at,
+   late_reg:f.late,
+   max_players:f.capacity,
+   starting_stack:f.stack,
+   blind_speed:f.blind_speed??1,
+   buyin,
+   fee,
+   gtd:f.gtd??0,
+   ...Object.fromEntries(EXTENDED_COLUMNS.map(([col,def])=>[col,f[col]!==undefined?f[col]:def])),
+ };
+}
 export function createPlayRotation(db,{createBot,registerBot,releasedFormats=rotationFormats.map(format=>format.key)}={}){
  const released=releasedRotationFormats(releasedFormats);
  db.exec('CREATE TABLE IF NOT EXISTS play_rotation_slots(id TEXT PRIMARY KEY,start_at TEXT NOT NULL,format TEXT NOT NULL);CREATE TABLE IF NOT EXISTS play_rotation_bots(position INTEGER PRIMARY KEY,user_id INTEGER NOT NULL UNIQUE REFERENCES users(id))');
  const botLookup=db.prepare('SELECT user_id FROM play_rotation_bots WHERE position=?');
  const saveBot=db.prepare('INSERT INTO play_rotation_bots VALUES(?,?)');
- const put=db.prepare("INSERT INTO tournaments(id,name,game,format,mode,ruleset,ticket,start_at,late_reg,max_players,starting_stack,blind_speed,buyin,fee,gtd,play_money,enabled) VALUES(?,?,'holdem','NLH',?,?,?,?,?,?,?,1,?,?,0,1,1)");
- function insert(f,name=f.name+' · Play Money'){
+ const tableCols=new Set(db.prepare('PRAGMA table_info(tournaments)').all().map(c=>c.name));
+ const activeExtCols=EXTENDED_COLUMNS.map(([col])=>col).filter(col=>tableCols.has(col));
+ const hasTargetCol=tableCols.has('target_tournament_id');
+ const insertCols=['id','name','game','format','mode','ruleset','ticket','start_at','late_reg','max_players','starting_stack','blind_speed','buyin','fee','gtd','play_money','enabled',...activeExtCols];
+ const put=db.prepare(`INSERT INTO tournaments(${insertCols.join(',')}) VALUES(${insertCols.map(()=>'?').join(',')})`);
+ const updateCols=['name','game','format','mode','ruleset','ticket','start_at','late_reg','max_players','starting_stack','blind_speed','buyin','fee','gtd',...activeExtCols];
+ const upd=db.prepare(`UPDATE tournaments SET ${updateCols.map(c=>`${c}=?`).join(',')} WHERE id=?`);
+
+ function insert(f,name){
+   const vals=formatColumns(f,name);
    db.prepare('INSERT INTO play_rotation_slots VALUES(?,?,?)').run(f.id,f.start_at,f.key);
-   put.run(f.id,name,f.mode,f.ruleset,f.key==='target'?'target_stack:1800':'',f.start_at,f.late,f.capacity,f.stack,f.key==='battle'?92:f.key==='pko'?100:100,f.key==='battle'?8:0);
-   if(f.key==='pko') db.prepare("UPDATE tournaments SET bounty=50 WHERE id=?").run(f.id);
+   const fixed={id:f.id,play_money:1,enabled:1,...vals};
+   put.run(...insertCols.map(c=>fixed[c]));
  }
- function rewrite(id,f,previousFormat){
+ function rewrite(id,f){
+   const vals=formatColumns(f);
    db.prepare('UPDATE play_rotation_slots SET start_at=?,format=? WHERE id=?').run(f.start_at,f.key,id);
-   db.prepare("UPDATE tournaments SET name=?,mode=?,ruleset=?,ticket=?,start_at=?,late_reg=?,max_players=?,starting_stack=?,buyin=?,fee=? WHERE id=?")
-     .run(f.name+' · Play Money',f.mode,f.ruleset,f.key==='target'?'target_stack:1800':'',f.start_at,f.late,f.capacity,f.stack,f.key==='battle'?92:f.key==='pko'?100:100,f.key==='battle'?8:0,id);
-   if(f.key==='pko') db.prepare("UPDATE tournaments SET bounty=50 WHERE id=?").run(id); else if(previousFormat==='pko') db.prepare("UPDATE tournaments SET bounty=0 WHERE id=?").run(id);
+   upd.run(...updateCols.map(c=>vals[c]),id);
+ }
+ function bindScheduledSatellites(desired,now){
+   if(!hasTargetCol)return;
+   const desiredById=new Map(desired.map(f=>[f.id,f]));
+   for(const f of desired){
+     if(!(f.targetOffset>0))continue;
+     const match=/^play-rotation-(\d+)$/.exec(f.id);
+     if(!match)continue;
+     const source=db.prepare(`SELECT t.id,t.start_at,t.status,t.enabled,t.ruleset,t.mode,t.ticket,t.target_tournament_id,t.target_buyin,
+       (SELECT COUNT(*) FROM tourney_regs r WHERE r.tournament_id=t.id) AS entrants
+       FROM tournaments t WHERE t.id=?`).get(f.id);
+     if(!source||source.status!=='registering'||source.enabled!==1||Date.parse(source.start_at)<=now||source.entrants>0)continue;
+     const targetId='play-rotation-'+(Number(match[1])+f.targetOffset);
+     const plannedTarget=desiredById.get(targetId);
+     if(f.targetKey&&plannedTarget&&plannedTarget.key!==f.targetKey)continue;
+     const target=db.prepare(`SELECT id,name,start_at,status,enabled,ruleset,mode,play_money,buyin,fee
+       FROM tournaments WHERE id=?`).get(targetId);
+     if(!target||target.status!=='registering'||target.enabled!==1||target.play_money!==1||target.ruleset||target.mode==='SATELLITE')continue;
+     if(Date.parse(target.start_at)<=Date.parse(source.start_at))continue;
+     const nextTargetBuyin=source.ruleset===''?(Number(target.buyin||0)+Number(target.fee||0)):(source.target_buyin||0);
+     const nextTicket=source.ruleset===''?target.name:source.ticket;
+     if(source.target_tournament_id!==target.id||source.target_buyin!==nextTargetBuyin||source.ticket!==nextTicket){
+       db.prepare('UPDATE tournaments SET target_tournament_id=?,target_buyin=?,ticket=? WHERE id=?')
+         .run(target.id,nextTargetBuyin,nextTicket,source.id);
+     }
+   }
  }
  function publish(now){
    const desired=rotationRows(now,{releasedFormats:released.map(format=>format.key)});
@@ -76,8 +174,9 @@ export function createPlayRotation(db,{createBot,registerBot,releasedFormats=rot
      for(const f of desired){
        const old=db.prepare('SELECT s.format,s.start_at,t.status,t.enabled FROM play_rotation_slots s JOIN tournaments t ON t.id=s.id WHERE s.id=?').get(f.id);
        if(!old){insert(f);continue;}
-       if(old.format!==f.key&&old.status==='registering'&&old.enabled===1&&Date.parse(old.start_at)>now)rewrite(f.id,f,old.format);
+       if(old.format!==f.key&&old.status==='registering'&&old.enabled===1&&Date.parse(old.start_at)>now)rewrite(f.id,f);
      }
+     bindScheduledSatellites(desired,now);
      db.exec('COMMIT');
    }catch(e){db.exec('ROLLBACK');throw e;}
  }
@@ -86,21 +185,31 @@ export function createPlayRotation(db,{createBot,registerBot,releasedFormats=rot
      const running=db.prepare("SELECT t.* FROM tournaments t JOIN play_rotation_slots s ON s.id=t.id WHERE t.status='running' AND t.enabled=1 ORDER BY t.start_at").all();
      const active=running.find(t=>isActive(t));
      if(active){db.exec('COMMIT');return {created:false,id:active.id,reason:'running'};}
-    // A persisted Flip can remain in its multi-flight bookkeeping stage after
-    // its last room/session has ended. Do not let that waiting row suppress
-    // coverage; use the existing Battle format for the replacement so the
-    // scheduler does not accumulate another waiting Flip.
+     // A persisted Flip can remain in its multi-flight bookkeeping stage after
+     // its last room/session has ended. Do not let that waiting row suppress
+     // coverage, and never fall back to spawning another waiting Flip when Battle
+     // is not released — fall back to any non-Flip, non-Satellite format instead.
      const waitingFlip=running.some(t=>t.ruleset==='play_flip_go');
-     if(waitingFlip&&released.length===1&&released[0].key==='flip'){
-       const waiting=running.find(t=>t.ruleset==='play_flip_go');
-       db.exec('COMMIT');
-       return {created:false,id:waiting.id,reason:'waiting'};
+     let base;
+     if(waitingFlip){
+       base=released.find(format=>format.key==='battle')
+         ||released.find(format=>format.key!=='flip'&&format.mode!=='SATELLITE')
+         ||released.find(format=>format.key!=='flip');
+       if(!base){
+         const waiting=running.find(t=>t.ruleset==='play_flip_go');
+         db.exec('COMMIT');
+         return {created:false,id:waiting.id,reason:'waiting'};
+       }
+     }else{
+       base=released.find(format=>format.key==='flip')
+         ||released.find(format=>format.mode!=='SATELLITE')
+         ||released[0];
      }
      const pending=db.prepare("SELECT t.id FROM tournaments t JOIN play_rotation_slots s ON s.id=t.id WHERE t.id LIKE 'play-rotation-cover-%' AND t.status='registering' AND t.enabled=1 AND s.start_at<=? ORDER BY s.start_at LIMIT 1").get(new Date(now).toISOString());
      if(pending){db.exec('COMMIT');return {created:false,id:pending.id,reason:'pending'};}
      let id=`play-rotation-cover-${now}`,suffix=0;
      while(db.prepare('SELECT 1 FROM tournaments WHERE id=?').get(id)||db.prepare('SELECT 1 FROM play_rotation_slots WHERE id=?').get(id))id=`play-rotation-cover-${now}-${++suffix}`;
-     const preferred=waitingFlip?'battle':'flip',base=released.find(format=>format.key===preferred)||released[0],f={...base,id,start_at:new Date(now).toISOString()};
+     const f={...base,id,start_at:new Date(now).toISOString()};
      insert(f,(base.key==='battle'?'Battle Royale':base.name)+' Anytime · Play Money');
      db.exec('COMMIT');return {created:true,id};
    }catch(e){db.exec('ROLLBACK');throw e;}

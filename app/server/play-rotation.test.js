@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import {rotationRows,createPlayRotation,rotationGameplayActive,botField} from './play-rotation.js';
+import {rotationRows,createPlayRotation,rotationGameplayActive,botField,releasedRotationFormats,FULL_CYCLE_FORMAT_KEYS} from './play-rotation.js';
 
 test('waiting multi Flip with no active room or session does not count as playable coverage',()=>{
  assert.equal(rotationGameplayActive({ruleset:'play_flip_go',roomAlive:false,sessionStates:[]}),false);
@@ -142,4 +142,24 @@ test('coverage creation rolls its slot back when the tournament row cannot be st
 test('bots take every seat of each half-hour event except seats sold after the deal',()=>{
  const byKey=Object.fromEntries(rotationRows(Date.UTC(2026,11,6),{releasedFormats:['flip','battle','target','pko']}).map(f=>[f.key,botField(f)]));
  assert.deepEqual(byKey,{flip:12,battle:18,target:6,pko:9});
+});
+
+test('all alias expands to 16 distinct half-hour formats and waiting Flip never loops when battle is omitted',()=>{
+ const all=releasedRotationFormats('all');
+ assert.equal(all.length,16);
+ assert.deepEqual(all.map(f=>f.key),[...FULL_CYCLE_FORMAT_KEYS]);
+ assert.equal(48%all.length,0,'48 daily slots divide cleanly across 3 full cycles per UTC day');
+
+ const db=new DatabaseSync(':memory:');
+ db.exec("CREATE TABLE users(id INTEGER PRIMARY KEY);CREATE TABLE tourney_regs(tournament_id TEXT,user_id INTEGER,PRIMARY KEY(tournament_id,user_id));CREATE TABLE tournaments(id TEXT PRIMARY KEY,name,game,format,mode,ruleset,ticket,start_at,late_reg,max_players,starting_stack,blind_speed,buyin,fee,gtd,play_money,enabled,status DEFAULT 'registering',bounty INTEGER DEFAULT 0)");
+ const rotation=createPlayRotation(db,{releasedFormats:['flip','pko'],createBot:()=>1,registerBot:()=>{}});
+ const now=Date.UTC(2026,11,10,12,0,0);
+ rotation.publish(now);
+ const flipSlot=db.prepare("SELECT t.id FROM tournaments t JOIN play_rotation_slots s ON s.id=t.id WHERE s.format='flip' ORDER BY t.start_at LIMIT 1").get();
+ db.prepare("UPDATE tournaments SET status='running' WHERE id=?").run(flipSlot.id);
+ const cover=rotation.ensureCoverage(now+60_000,()=>false);
+ assert.equal(cover.created,true);
+ const coverRow=db.prepare('SELECT ruleset FROM tournaments WHERE id=?').get(cover.id);
+ assert.equal(coverRow.ruleset,'play_holdem_pko','waiting Flip with battle omitted must pick a non-Flip playable cover instead of looping Flip');
+ db.close();
 });

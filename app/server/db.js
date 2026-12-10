@@ -325,10 +325,18 @@ function init() {
     CREATE TRIGGER IF NOT EXISTS format_event_archive BEFORE DELETE ON tournaments
     WHEN OLD.ruleset IN ('play_flip_go','play_mystery_battle','play_target_satellite','play_short_deck_pko')
     BEGIN SELECT RAISE(ABORT, 'Archive format events to preserve their history'); END;
-    CREATE TRIGGER IF NOT EXISTS format_event_key BEFORE UPDATE OF id,ruleset ON tournaments
+    DROP TRIGGER IF EXISTS format_event_key;
+    CREATE TRIGGER format_event_key BEFORE UPDATE OF id,ruleset ON tournaments
     WHEN OLD.ruleset IN ('play_flip_go','play_mystery_battle','play_target_satellite','play_short_deck_pko')
       AND (NEW.id<>OLD.id OR NEW.ruleset<>OLD.ruleset)
-    BEGIN SELECT RAISE(ABORT, 'Format event identity is immutable'); END`);
+    BEGIN
+      SELECT RAISE(ABORT, 'Format event identity is immutable')
+      WHERE NEW.id<>OLD.id
+        OR OLD.status<>'registering'
+        OR COALESCE(OLD.entrants,0)<>0
+        OR EXISTS (SELECT 1 FROM tourney_regs WHERE tournament_id=OLD.id)
+        OR EXISTS (SELECT 1 FROM tourney_award_entries WHERE tournament_id=OLD.id AND entry_id IS NOT NULL);
+    END`);
   // Recurrence and admin reopen reuse the event ID. Reset the prior run atomically
   // with the status change; its immutable wallet receipts remain available.
   db.exec(`CREATE TRIGGER IF NOT EXISTS tournament_new_run AFTER UPDATE OF status ON tournaments
