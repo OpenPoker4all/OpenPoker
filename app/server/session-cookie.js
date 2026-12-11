@@ -3,6 +3,7 @@ import net from 'node:net';
 import { DEFAULT_TENANT_DOMAIN } from './tenant-subdomains.js';
 
 export const SESSION_COOKIE = 'op_session';
+export const STAGING_SESSION_COOKIE = 'op_staging_session';
 export const DEFAULT_SESSION_MAX_AGE_SEC = 30 * 24 * 60 * 60;
 
 const SAFE_TOKEN_RE = /^[A-Za-z0-9._~+/=-]{1,512}$/;
@@ -15,6 +16,21 @@ function normalizeHost(rawHost) {
     return end === -1 ? value : value.slice(0, end + 1);
   }
   return value.replace(/:\d+$/, '');
+}
+
+function normalizeBaseDomain(baseDomain = DEFAULT_TENANT_DOMAIN) {
+  return String(baseDomain || DEFAULT_TENANT_DOMAIN).trim().toLowerCase().replace(/^\.+/, '');
+}
+
+export function isStagingHost(rawHost, baseDomain = DEFAULT_TENANT_DOMAIN) {
+  const host = normalizeHost(rawHost);
+  const domain = normalizeBaseDomain(baseDomain);
+  if (!host || !domain) return false;
+  return host === `staging.${domain}` || host.endsWith(`.staging.${domain}`);
+}
+
+export function sessionCookieName(rawHost, baseDomain = DEFAULT_TENANT_DOMAIN) {
+  return isStagingHost(rawHost, baseDomain) ? STAGING_SESSION_COOKIE : SESSION_COOKIE;
 }
 
 /**
@@ -44,9 +60,11 @@ export function parseCookies(rawHeader) {
 }
 
 /**
- * Extract a validated session token from the HttpOnly `op_session` cookie.
+ * Extract a validated session token from the environment-appropriate HttpOnly session cookie.
  */
-export function cookieTokenFrom(req, name = SESSION_COOKIE) {
+export function cookieTokenFrom(req, nameOrOpts = undefined) {
+  const opts = typeof nameOrOpts === 'string' ? { name: nameOrOpts } : (nameOrOpts || {});
+  const name = opts.name || sessionCookieName(req?.headers?.host, opts.baseDomain);
   const raw = parseCookies(req?.headers?.cookie)?.[name];
   if (typeof raw !== 'string') return null;
   const trimmed = raw.trim();
@@ -57,14 +75,14 @@ export function cookieTokenFrom(req, name = SESSION_COOKIE) {
  * Resolve a request's bearer or cookie session token. Explicit `Authorization: Bearer`
  * always wins over the cookie, and privileged admin routes can set `allowCookie: false`.
  */
-export function tokenFrom(req, { allowCookie = true } = {}) {
+export function tokenFrom(req, { allowCookie = true, baseDomain = DEFAULT_TENANT_DOMAIN } = {}) {
   const auth = req?.headers?.authorization;
   if (typeof auth === 'string' && auth.startsWith('Bearer ')) {
     const bearer = auth.slice(7).trim();
     if (bearer && bearer !== 'null' && bearer !== 'undefined') return bearer;
   }
   if (!allowCookie) return null;
-  return cookieTokenFrom(req);
+  return cookieTokenFrom(req, { baseDomain });
 }
 
 export function isHttpsRequest(req) {
@@ -79,12 +97,12 @@ export function isHttpsRequest(req) {
  */
 export function sessionCookieDomain(rawHost, baseDomain = DEFAULT_TENANT_DOMAIN) {
   const host = normalizeHost(rawHost);
-  const domain = String(baseDomain || DEFAULT_TENANT_DOMAIN).trim().toLowerCase().replace(/^\.+/, '');
+  const domain = normalizeBaseDomain(baseDomain);
   if (!host || !domain) return null;
   if (host === 'localhost' || host.endsWith('.localhost') || host.startsWith('[') || net.isIP(host)) {
     return null;
   }
-  if (host === `staging.${domain}` || host.endsWith(`.staging.${domain}`)) {
+  if (isStagingHost(host, domain)) {
     return null;
   }
   if (host === domain || host.endsWith(`.${domain}`)) {
@@ -98,11 +116,12 @@ export function buildSessionCookie(
   req,
   { baseDomain = DEFAULT_TENANT_DOMAIN, maxAgeSec = DEFAULT_SESSION_MAX_AGE_SEC } = {},
 ) {
+  const name = sessionCookieName(req?.headers?.host, baseDomain);
   const domain = sessionCookieDomain(req?.headers?.host, baseDomain);
   const secure = isHttpsRequest(req) || Boolean(domain);
   const ttl = Math.max(1, Math.trunc(Number(maxAgeSec) || DEFAULT_SESSION_MAX_AGE_SEC));
   const parts = [
-    `${SESSION_COOKIE}=${encodeURIComponent(String(token))}`,
+    `${name}=${encodeURIComponent(String(token))}`,
     'Path=/',
     'HttpOnly',
     'SameSite=Lax',
@@ -114,10 +133,11 @@ export function buildSessionCookie(
 }
 
 export function buildClearSessionCookies(req, { baseDomain = DEFAULT_TENANT_DOMAIN } = {}) {
+  const name = sessionCookieName(req?.headers?.host, baseDomain);
   const domain = sessionCookieDomain(req?.headers?.host, baseDomain);
   const secure = isHttpsRequest(req) || Boolean(domain);
   const baseParts = [
-    `${SESSION_COOKIE}=`,
+    `${name}=`,
     'Path=/',
     'HttpOnly',
     'SameSite=Lax',

@@ -4,12 +4,14 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import {
   SESSION_COOKIE,
+  STAGING_SESSION_COOKIE,
   appendSetCookieHeader,
   buildClearSessionCookies,
   buildSessionCookie,
   cookieTokenFrom,
   parseCookies,
   sessionCookieDomain,
+  sessionCookieName,
   tokenFrom,
 } from './session-cookie.js';
 
@@ -68,8 +70,34 @@ test('buildSessionCookie and buildClearSessionCookies produce expected HttpOnly 
 
   const stagingReq = { headers: { host: 'staging.openplayers.live', 'x-forwarded-proto': 'https' } };
   const stagingCookie = buildSessionCookie('tok-stg', stagingReq, { baseDomain: 'openplayers.live' });
+  assert.match(stagingCookie, /^op_staging_session=tok-stg;/);
   assert.doesNotMatch(stagingCookie, /Domain=/);
   assert.match(stagingCookie, /Secure/);
+
+  // Inherited production Domain=.openplayers.live cookie sent alongside staging must never shadow or clear.
+  assert.equal(sessionCookieName('staging.openplayers.live', 'openplayers.live'), STAGING_SESSION_COOKIE);
+  assert.equal(
+    tokenFrom({
+      headers: {
+        host: 'staging.openplayers.live',
+        cookie: `${SESSION_COOKIE}=prod-tok; ${STAGING_SESSION_COOKIE}=stg-tok`,
+      },
+    }),
+    'stg-tok',
+  );
+  assert.equal(
+    tokenFrom({
+      headers: {
+        host: 'staging.openplayers.live',
+        cookie: `${SESSION_COOKIE}=prod-tok`,
+      },
+    }),
+    null,
+  );
+  const stagingClears = buildClearSessionCookies(stagingReq, { baseDomain: 'openplayers.live' });
+  assert.equal(stagingClears.length, 1);
+  assert.match(stagingClears[0], /^op_staging_session=;/);
+  assert.doesNotMatch(stagingClears[0], /Domain=/);
 
   const localReq = { headers: { host: '127.0.0.1:5198' } };
   const localCookie = buildSessionCookie('tok-loc', localReq, { baseDomain: 'openplayers.live' });

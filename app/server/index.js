@@ -453,7 +453,11 @@ function transactionByReference(userId, reference) {
 }
 
 function tokenFrom(req, opts) {
-  return sessionTokenFrom(req, opts);
+  return sessionTokenFrom(req, { baseDomain: tenantSubdomains?.baseDomain, ...opts });
+}
+
+function requestCookieToken(req) {
+  return cookieTokenFrom(req, { baseDomain: tenantSubdomains?.baseDomain });
 }
 
 function setAuthSessionCookie(req, res, token) {
@@ -3362,7 +3366,7 @@ const server = http.createServer(async (req, res) => {
 
     if (p === '/api/auth/logout' && req.method === 'POST') {
       const headerTok = tokenFrom(req, { allowCookie: false });
-      const cookieTok = cookieTokenFrom(req);
+      const cookieTok = requestCookieToken(req);
       for (const t of new Set([headerTok, cookieTok].filter(Boolean))) {
         revokeSessions('token = ?', sessionHash(t));
       }
@@ -3373,13 +3377,14 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/auth/session' && req.method === 'GET') {
       res.setHeader('Cache-Control', 'private, no-store');
       const reqToken = tokenFrom(req);
+      const cookieTok = requestCookieToken(req);
       const u = userByToken(reqToken);
       if (!u || u.banned) {
-        if (cookieTokenFrom(req)) clearAuthSessionCookies(req, res);
+        if (cookieTok) clearAuthSessionCookies(req, res);
         return json(res, 200, { authenticated: false, user: null, settings: {} });
       }
       PRESENCE.touch(u.id);
-      if (reqToken && cookieTokenFrom(req) !== reqToken) {
+      if (reqToken && cookieTok !== reqToken) {
         setAuthSessionCookie(req, res, reqToken);
       }
       const us = db.prepare('SELECT json FROM user_settings WHERE user_id = ?').get(u.id);
@@ -3394,7 +3399,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/me') {
       const reqToken = tokenFrom(req);
       const u = requireUser(req, res); if (!u) return;
-      if (reqToken && cookieTokenFrom(req) !== reqToken) setAuthSessionCookie(req, res, reqToken);
+      if (reqToken && requestCookieToken(req) !== reqToken) setAuthSessionCookie(req, res, reqToken);
       const us = db.prepare('SELECT json FROM user_settings WHERE user_id = ?').get(u.id);
       return json(res, 200, { user: publicUser(u), settings: us ? JSON.parse(us.json) : {} });
     }
