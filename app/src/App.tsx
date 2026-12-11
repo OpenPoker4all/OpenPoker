@@ -96,35 +96,29 @@ function isPublicTenantPath(tenantSubdomain: string | null, route: string): bool
   return path === '' || path === '/' || path === '/organizers' || path === '/creators' || path.startsWith('/c/');
 }
 
+function CreatorSubdomainLanding() {
+  const { user } = useApp();
+  return user && !user.is_guest ? <PlatformWorkspace kind="contributor" /> : <Creators />;
+}
+
 export default function App() {
   const { loading, route, brand } = useApp();
   const tenantSubdomain = useMemo(() => resolveTenantSubdomain(), []);
   const publicTenant = isPublicTenantPath(tenantSubdomain, route);
   const path = route.split('?')[0];
-  return (
-    <LoadingScreen
-      ready={!loading}
-      card={brand.intro}
-      cardWide={brand.introWide}
-      cardMs={brand.introSeconds * 1000}
-      bypass={publicTenant || ['/marketplace', '/presentation'].includes(path)}
-    >
-      <AppContent tenantSubdomain={tenantSubdomain} />
-    </LoadingScreen>
-  );
+  return <LoadingScreen ready={!loading} card={brand.intro} cardWide={brand.introWide} cardMs={brand.introSeconds * 1000} bypass={publicTenant || ['/marketplace', '/presentation'].includes(path)}><AppContent /></LoadingScreen>;
 }
 
-function AppContent({ tenantSubdomain }: { tenantSubdomain: string | null }) {
+function AppContent() {
   const { route, navigate, toasts, dismissToast, loading, user, guest, splashDone, meta, installGate, authOffline, firstLaunch } = useApp();
   const { lang } = useI18n();
+  const tenantSubdomain = useMemo(() => resolveTenantSubdomain(), []);
 
   const page = useMemo(() => {
     const [path] = route.split('?');
     const parts = path.split('/').filter(Boolean);
     if (parts.length === 0) {
-      if (tenantSubdomain === 'creator' || tenantSubdomain === 'creators') {
-        return user && !user.is_guest ? <PlatformWorkspace kind="contributor" /> : <Creators />;
-      }
+      if (tenantSubdomain === 'creator' || tenantSubdomain === 'creators') return <CreatorSubdomainLanding />;
       if (tenantSubdomain) return <ClubCasinoSite slug={tenantSubdomain} />;
       return <Lobby />;
     }
@@ -161,7 +155,7 @@ function AppContent({ tenantSubdomain }: { tenantSubdomain: string | null }) {
       case 'admin': return <Admin />;
       default: return <ComingSoon title="Not found" />;
     }
-  }, [route, loading, lang, tenantSubdomain, user?.id, user?.is_guest]);
+  }, [route, loading, lang]);
 
   const path = route.split('?')[0];
   const publicTenant = isPublicTenantPath(tenantSubdomain, route);
