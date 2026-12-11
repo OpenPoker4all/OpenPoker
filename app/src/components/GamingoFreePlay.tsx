@@ -80,7 +80,7 @@ export function GamingoFreePlay({manage=false}:{manage?:boolean}) {
         player.close();
         setGame({title:'',src:'',blockedOrigin:''});
         const result=await desktop.openGame(launchUrl,title) as {closed?:boolean;returnTo?:string}|undefined;
-        if(result?.returnTo==='/casino'||result?.returnTo==='/cashier')navigate(result.returnTo);
+        if(current===attempt.current&&(result?.returnTo==='/casino'||result?.returnTo==='/cashier'))navigate(result.returnTo);
         return;
       }
       setGame({title,src:'',blockedOrigin:typeof window!=='undefined'?window.location.origin:'this domain'});

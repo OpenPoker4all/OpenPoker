@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { createGamingoRoutes } from "./gamingo-routes.js";
 
 const require = createRequire(import.meta.url);
 const {
@@ -10,6 +11,7 @@ const {
   isAllowedFrameUrl,
   isAllowedGamingoLaunchUrl,
   isAllowedGamingoRuntimeUrl,
+  isGamingoReturnEndpoint,
   isGamingoReturnUrl,
   gamingoReturnTarget,
   isGamingoDomain,
@@ -117,4 +119,55 @@ test("Electron Gamingo launch, runtime, frame, domain, and return URL guards sta
   assert.equal(isGamingoDomain("https://games.gamingo.partners/play/x"), true);
   assert.equal(isGamingoDomain("https://gamingo.partners/"), true);
   assert.equal(isGamingoDomain("https://openplayers.live/"), false);
+});
+
+test("applyAppCspHeaders preserves the narrow CSP on the Gamingo return endpoint and overrides all other app responses", async () => {
+  const csp = buildAppCsp("https://openplayers.live", true);
+  const handler = createGamingoRoutes({ requireUser: () => null, json: () => {} });
+  let status;
+  let routeHeaders;
+  await handler(
+    { method: "GET", headers: {} },
+    { writeHead(s, h) { status = s; routeHeaders = h; }, end() {} },
+    new URL("https://openplayers.live/api/marketplace/gamingo/return?to=casino"),
+  );
+  assert.equal(status, 200);
+  const electronHeaders = Object.fromEntries(
+    Object.entries(routeHeaders).map(([k, v]) => [k, [v]]),
+  );
+
+  assert.equal(isGamingoReturnEndpoint("https://openplayers.live/api/marketplace/gamingo/return?to=casino", "https://openplayers.live"), true);
+  assert.equal(isGamingoReturnEndpoint("https://openplayers.live/", "https://openplayers.live"), false);
+
+  const preserved = applyAppCspHeaders(
+    electronHeaders,
+    "https://openplayers.live/api/marketplace/gamingo/return?to=casino",
+    "https://openplayers.live",
+    csp,
+  );
+  assert.equal(preserved, electronHeaders);
+  assert.match(preserved["content-security-policy"][0], /frame-ancestors 'self' https:\/\/rgs\.gamingo\.partners/);
+  assert.match(preserved["content-security-policy"][0], /script-src 'sha256-[A-Za-z0-9+/=]+'/);
+
+  const missingCsp = applyAppCspHeaders(
+    { "X-Test": ["1"] },
+    "https://openplayers.live/api/marketplace/gamingo/return?to=casino",
+    "https://openplayers.live",
+    csp,
+  );
+  assert.deepEqual(missingCsp["Content-Security-Policy"], [csp]);
+
+  const permissiveCsp = applyAppCspHeaders(
+    { "Content-Security-Policy": ["default-src *"] },
+    "https://openplayers.live/api/marketplace/gamingo/return?to=casino",
+    "https://openplayers.live",
+    csp,
+  );
+  assert.deepEqual(permissiveCsp["Content-Security-Policy"], [csp]);
+
+  for (const appPath of ["https://openplayers.live/", "https://openplayers.live/api/marketplace/gamingo"]) {
+    const overridden = applyAppCspHeaders(electronHeaders, appPath, "https://openplayers.live", csp);
+    assert.deepEqual(overridden["Content-Security-Policy"], [csp]);
+    assert.equal(overridden["content-security-policy"], undefined);
+  }
 });

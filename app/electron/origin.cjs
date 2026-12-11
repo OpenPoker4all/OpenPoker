@@ -97,9 +97,45 @@ function buildAppCsp(appUrl, isRemote) {
   return `default-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; frame-src 'self' ${NERVIXPAY_ORIGIN} ${GAMINGO_RGS_ORIGIN} ${GAMINGO_GAMES_ORIGIN}; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; child-src 'self' blob:; connect-src ${connect.join(" ")}; font-src 'self' data:;`;
 }
 
+/** True only for the app's own framed Gamingo return endpoint. */
+function isGamingoReturnEndpoint(target, appUrl) {
+  if (!isAllowedAppUrl(target, appUrl)) return false;
+  const parsed = parseHttpUrl(target);
+  return Boolean(parsed && parsed.pathname === "/api/marketplace/gamingo/return");
+}
+
+/** True when responseHeaders carries the return endpoint's narrow hash-locked CSP. */
+function hasGamingoReturnCsp(responseHeaders) {
+  if (!responseHeaders || typeof responseHeaders !== "object") return false;
+  let found = false;
+  for (const [key, raw] of Object.entries(responseHeaders)) {
+    if (key.toLowerCase() !== "content-security-policy") continue;
+    const values = Array.isArray(raw) ? raw : [raw];
+    for (const entry of values) {
+      const policy = String(entry || "");
+      if (
+        !policy.includes("default-src 'none'") ||
+        !/script-src 'sha256-[A-Za-z0-9+/=]+'/.test(policy) ||
+        policy.includes("unsafe-inline") ||
+        policy.includes("unsafe-eval") ||
+        !policy.includes("base-uri 'none'") ||
+        !policy.includes("form-action 'none'") ||
+        !policy.includes("frame-ancestors 'self'")
+      ) {
+        return false;
+      }
+      found = true;
+    }
+  }
+  return found;
+}
+
 /** Apply the strict app CSP only to responses from the app's own origin; keep iframe CSPs intact. */
 function applyAppCspHeaders(responseHeaders, requestUrl, appUrl, csp) {
   if (!isAllowedAppUrl(requestUrl, appUrl)) return responseHeaders;
+  if (isGamingoReturnEndpoint(requestUrl, appUrl) && hasGamingoReturnCsp(responseHeaders)) {
+    return responseHeaders;
+  }
   const next = { ...(responseHeaders || {}) };
   for (const key of Object.keys(next)) {
     if (key.toLowerCase() === "content-security-policy") delete next[key];
@@ -122,6 +158,7 @@ module.exports = {
   isAllowedFrameUrl,
   isAllowedGamingoLaunchUrl,
   isAllowedGamingoRuntimeUrl,
+  isGamingoReturnEndpoint,
   gamingoReturnTarget,
   isGamingoReturnUrl,
   isGamingoDomain,
