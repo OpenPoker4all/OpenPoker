@@ -185,6 +185,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           setAuthOffline(false);
           return;
         }
+        if (localStorage.getItem('ggpoker.guest') === '1') {
+          setCookieSessionActive(false);
+          setUser(null);
+          setAuthOffline(false);
+          return;
+        }
         const session = await api.session();
         if (session.authenticated && session.user) {
           setCookieSessionActive(true);
@@ -204,7 +210,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (error?.status === 401 || error?.status === 403) {
           setToken(null);
           setCookieSessionActive(false);
-          if (hadLocalToken) {
+          if (hadLocalToken && localStorage.getItem('ggpoker.guest') !== '1') {
             try {
               const fallback = await api.session();
               if (fallback.authenticated && fallback.user) {
