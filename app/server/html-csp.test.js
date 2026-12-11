@@ -12,6 +12,6 @@ for (const mode of ['production', 'development']) {
     assert.equal(connect, mode === 'production' ? "connect-src 'self'" :
       "connect-src 'self' ws://127.0.0.1:* ws://localhost:*");
     const frame = csp.trim().split('; ').find(d => d.startsWith('frame-src '));
-    assert.equal(frame, 'frame-src https://nervixpay.live https://rgs.gamingo.partners https://games.gamingo.partners');
+    assert.equal(frame, "frame-src 'self' https://nervixpay.live https://rgs.gamingo.partners https://games.gamingo.partners");
   });
 }

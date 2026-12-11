@@ -2,6 +2,8 @@
 import { useState, useEffect, useRef, type CSSProperties } from 'react';
 import { marketplaceApi as api } from '../lib/marketplace-api';
 import { fallbackArt } from '../lib/gamingoFallback';
+import { gamingoReturnRoute, gamingoReturnUrlRoute } from '../lib/gamingoReturn';
+import { useApp } from '../lib/store';
 import './gamingo-free-play.css';
 
 /** Cover art, laid over a monogram stand-in that shows when a game has no cover or it fails to load. */
@@ -22,7 +24,9 @@ export function GamingoFreePlay({manage=false}:{manage?:boolean}) {
   // `src` frames the game inside OpenPlayers; `blockedOrigin` shows an in-app notice if this domain still awaits supplier embed_origins approval.
   const [game,setGame]=useState({title:'',src:'',blockedOrigin:''});
   const dialog=useRef<HTMLDialogElement>(null);
+  const frame=useRef<HTMLIFrameElement>(null);
   const attempt=useRef(0);
+  const {navigate}=useApp();
   useEffect(()=>{let active=true; api.freeGamingo().then(d=>{if(active)setData(d)}).catch(()=>{if(active)setError('Could not load Play Money games.')});return ()=>{active=false;attempt.current++;void desktopBridge()?.closeGame?.().catch(()=>{})}},[manage]);
   function close(){
     attempt.current++;
@@ -30,6 +34,28 @@ export function GamingoFreePlay({manage=false}:{manage?:boolean}) {
     if(document.fullscreenElement===document.documentElement)void document.exitFullscreen().catch(()=>{});
     dialog.current?.close();
     setGame({title:'',src:'',blockedOrigin:''});
+  }
+  useEffect(()=>{
+    if(!game.src||typeof window==='undefined')return;
+    const onMessage=(event:MessageEvent)=>{
+      const route=gamingoReturnRoute(event.origin,event.data,window.location.origin);
+      if(!route)return;
+      close();
+      navigate(route);
+    };
+    window.addEventListener('message',onMessage);
+    return ()=>window.removeEventListener('message',onMessage);
+  },[game.src,navigate]);
+  function handleFrameLoad(){
+    if(!game.src||typeof window==='undefined')return;
+    try{
+      const href=frame.current?.contentWindow?.location?.href;
+      if(!href)return;
+      const route=gamingoReturnUrlRoute(href,window.location.origin);
+      if(!route)return;
+      close();
+      navigate(route);
+    }catch{}
   }
   async function launch(id:string,title:string){
     const player=dialog.current;
@@ -53,7 +79,8 @@ export function GamingoFreePlay({manage=false}:{manage?:boolean}) {
         if(document.fullscreenElement===document.documentElement)void document.exitFullscreen().catch(()=>{});
         player.close();
         setGame({title:'',src:'',blockedOrigin:''});
-        await desktop.openGame(launchUrl,title);
+        const result=await desktop.openGame(launchUrl,title) as {closed?:boolean;returnTo?:string}|undefined;
+        if(result?.returnTo==='/casino'||result?.returnTo==='/cashier')navigate(result.returnTo);
         return;
       }
       setGame({title,src:'',blockedOrigin:typeof window!=='undefined'?window.location.origin:'this domain'});
@@ -80,7 +107,7 @@ export function GamingoFreePlay({manage=false}:{manage?:boolean}) {
     </button></li>)}</ul>{!data.games.length&&<p>No demo games available right now.</p>}
     <dialog className="gg-player" ref={dialog} aria-label={game.title||'Gamingo player'} onCancel={e=>{e.preventDefault();close()}}>
       <header><strong>{game.title}</strong><button onClick={close} aria-label="Close game">✕ Close</button></header>
-      {game.src?<iframe src={game.src} title={game.title} sandbox="allow-scripts allow-same-origin" allow="fullscreen; autoplay; clipboard-write" allowFullScreen referrerPolicy="origin"/>
+      {game.src?<iframe ref={frame} src={game.src} title={game.title} onLoad={handleFrameLoad} sandbox="allow-scripts allow-same-origin" allow="fullscreen; autoplay; clipboard-write" allowFullScreen referrerPolicy="origin"/>
         :game.blockedOrigin?<p className="gg-newtab" role="status"><strong>In-app embedding is pending for {game.blockedOrigin}</strong>
           <small>External tabs and redirects are disabled so every game stays inside OpenPlayers. Ask Gamingo to add this domain to the operator’s Embedding origins.</small></p>
         :<p role="status">Opening game…</p>}

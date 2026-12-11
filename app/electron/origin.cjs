@@ -54,13 +54,29 @@ function isAllowedGamingoRuntimeUrl(target) {
   );
 }
 
+/** Extract an in-app route target ('/casino' or '/cashier') from a Gamingo return URL. */
+function gamingoReturnTarget(target, appUrl) {
+  const parsed = parseHttpUrl(target);
+  if (!parsed) return null;
+  let allowed = isAllowedAppUrl(target, appUrl);
+  if (!allowed) {
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.port) return null;
+    const host = parsed.hostname.toLowerCase();
+    allowed = host === "openplayers.live" || host.endsWith(".openplayers.live") || host === "dangg.live" || host === "www.dangg.live";
+  }
+  if (!allowed) return null;
+  if (parsed.pathname === "/api/marketplace/gamingo/return") {
+    return parsed.searchParams.get("to") === "cashier" ? "/cashier" : "/casino";
+  }
+  if (parsed.hash === "#/cashier" || parsed.pathname === "/cashier" || parsed.pathname.startsWith("/cashier/")) {
+    return "/cashier";
+  }
+  return "/casino";
+}
+
 /** True for OpenPlayers/DanGG return URLs (lobby/cashier) so closing returns to the app window. */
 function isGamingoReturnUrl(target, appUrl) {
-  if (isAllowedAppUrl(target, appUrl)) return true;
-  const parsed = parseHttpUrl(target);
-  if (!parsed || parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.port) return false;
-  const host = parsed.hostname.toLowerCase();
-  return host === "openplayers.live" || host.endsWith(".openplayers.live") || host === "dangg.live" || host === "www.dangg.live";
+  return Boolean(gamingoReturnTarget(target, appUrl));
 }
 
 /** True for any gamingo.partners host so Gamingo never opens in an external OS browser. */
@@ -78,7 +94,7 @@ function buildAppCsp(appUrl, isRemote) {
   if (!isRemote) {
     connect.push("http://127.0.0.1:*", "ws://127.0.0.1:*", "http://localhost:*", "ws://localhost:*");
   }
-  return `default-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; frame-src ${NERVIXPAY_ORIGIN} ${GAMINGO_RGS_ORIGIN} ${GAMINGO_GAMES_ORIGIN}; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; child-src 'self' blob:; connect-src ${connect.join(" ")}; font-src 'self' data:;`;
+  return `default-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; frame-src 'self' ${NERVIXPAY_ORIGIN} ${GAMINGO_RGS_ORIGIN} ${GAMINGO_GAMES_ORIGIN}; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; child-src 'self' blob:; connect-src ${connect.join(" ")}; font-src 'self' data:;`;
 }
 
 /** Apply the strict app CSP only to responses from the app's own origin; keep iframe CSPs intact. */
@@ -106,6 +122,7 @@ module.exports = {
   isAllowedFrameUrl,
   isAllowedGamingoLaunchUrl,
   isAllowedGamingoRuntimeUrl,
+  gamingoReturnTarget,
   isGamingoReturnUrl,
   isGamingoDomain,
   buildAppCsp,

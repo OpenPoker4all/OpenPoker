@@ -10,12 +10,14 @@ const {
   isAllowedFrameUrl,
   isAllowedGamingoLaunchUrl,
   isAllowedGamingoRuntimeUrl,
+  gamingoReturnTarget,
   isGamingoReturnUrl,
   isGamingoDomain,
   buildAppCsp,
   applyAppCspHeaders,
   guardRedirects,
 } = require('./origin.cjs');
+const gameReturnTargets = new WeakMap();
 
 
 const ROOT = path.join(__dirname, '..');
@@ -236,8 +238,10 @@ ipcMain.handle('game:open', (event, targetUrl, title) => {
       fn(value);
     };
     currentGameWin.on('closed', () => {
+      const returnTo = gameReturnTargets.get(currentGameWin) || null;
+      gameReturnTargets.delete(currentGameWin);
       if (gameWin === currentGameWin) gameWin = null;
-      finish(resolve, { closed: true });
+      finish(resolve, returnTo ? { closed: true, returnTo } : { closed: true });
     });
     currentGameWin.webContents.on('did-fail-load', (_e, code, desc, validatedUrl, isMainFrame) => {
       if (isMainFrame && code !== -3) {
@@ -256,16 +260,22 @@ ipcMain.handle('game:open', (event, targetUrl, title) => {
 app.on('web-contents-created', (_event, contents) => {
   if (creatingGamingoWindow) {
     contents.setWindowOpenHandler(({ url }) => {
-      if (isGamingoReturnUrl(url, URL)) {
-        setImmediate(() => BrowserWindow.fromWebContents(contents)?.close());
+      const returnTo = gamingoReturnTarget(url, URL);
+      if (returnTo) {
+        const win = BrowserWindow.fromWebContents(contents);
+        if (win) gameReturnTargets.set(win, returnTo);
+        setImmediate(() => win?.close());
       }
       return { action: 'deny' };
     });
     const guardGamingoNav = (event, target) => {
       const url = event?.url ?? target;
-      if (isGamingoReturnUrl(url, URL)) {
+      const returnTo = gamingoReturnTarget(url, URL);
+      if (returnTo) {
         event.preventDefault();
-        setImmediate(() => BrowserWindow.fromWebContents(contents)?.close());
+        const win = BrowserWindow.fromWebContents(contents);
+        if (win) gameReturnTargets.set(win, returnTo);
+        setImmediate(() => win?.close());
         return;
       }
       if (!isAllowedGamingoRuntimeUrl(url)) {

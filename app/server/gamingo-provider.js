@@ -30,8 +30,8 @@ export function gamingoReturnUrls(origin) {
   try { page = new URL(String(origin)); } catch { return {}; }
   if (page.protocol !== 'https:' || page.origin !== String(origin) || page.username || page.password) return {};
   return {
-    lobbyUrl: `${page.origin}/#/casino`,
-    cashierUrl: `${page.origin}/#/cashier`,
+    lobbyUrl: `${page.origin}/api/marketplace/gamingo/return?to=casino`,
+    cashierUrl: `${page.origin}/api/marketplace/gamingo/return?to=cashier`,
   };
 }
 function httpsReturnUrl(value) {

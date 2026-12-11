@@ -11,6 +11,7 @@ const {
   isAllowedGamingoLaunchUrl,
   isAllowedGamingoRuntimeUrl,
   isGamingoReturnUrl,
+  gamingoReturnTarget,
   isGamingoDomain,
   buildAppCsp,
   applyAppCspHeaders,
@@ -36,7 +37,7 @@ test("Electron CSP includes frame-src for Gamingo and NervixPay alongside harden
   assert.match(csp, /object-src 'none'/);
   assert.match(csp, /base-uri 'self'/);
   assert.match(csp, /frame-ancestors 'none'/);
-  assert.match(csp, /frame-src https:\/\/nervixpay\.live https:\/\/rgs\.gamingo\.partners https:\/\/games\.gamingo\.partners;/);
+  assert.match(csp, /frame-src 'self' https:\/\/nervixpay\.live https:\/\/rgs\.gamingo\.partners https:\/\/games\.gamingo\.partners;/);
   assert.doesNotMatch(csp, /127\.0\.0\.1/);
 });
 
@@ -108,6 +109,10 @@ test("Electron Gamingo launch, runtime, frame, domain, and return URL guards sta
   assert.equal(isGamingoReturnUrl("https://myclub.openplayers.live/#/cashier", "http://127.0.0.1:5198"), true);
   assert.equal(isGamingoReturnUrl("https://dangg.live/#/casino", "http://127.0.0.1:5198"), true);
   assert.equal(isGamingoReturnUrl("https://evil.example/#/casino", "http://127.0.0.1:5198"), false);
+  assert.equal(gamingoReturnTarget("https://openplayers.live/api/marketplace/gamingo/return?to=casino", "http://127.0.0.1:5198"), "/casino");
+  assert.equal(gamingoReturnTarget("https://openplayers.live/api/marketplace/gamingo/return?to=cashier", "http://127.0.0.1:5198"), "/cashier");
+  assert.equal(gamingoReturnTarget("https://dangg.live/#/cashier", "http://127.0.0.1:5198"), "/cashier");
+  assert.equal(gamingoReturnTarget("https://evil.example/api/marketplace/gamingo/return?to=cashier", "http://127.0.0.1:5198"), null);
 
   assert.equal(isGamingoDomain("https://games.gamingo.partners/play/x"), true);
   assert.equal(isGamingoDomain("https://gamingo.partners/"), true);

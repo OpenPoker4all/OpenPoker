@@ -327,5 +327,7 @@ child window when `launchUrl` is returned, with per-session `lobby_url` and `cas
 return targets and no external browser tabs or top-window redirects. For web browsers on
 `openplayers.live` and club subdomains to receive `embedUrl` directly, Gamingo RGS staff
 must list `https://openplayers.live` and `https://*.openplayers.live` under the operator's
-`Embedding origins`. The launch dialog fills the viewport; browsers that support native
-fullscreen are asked to enter it on the player's tap.
+`Embedding origins`. Web return navigation routes through `/api/marketplace/gamingo/return`
+so the parent closes the framed player and navigates in-app without relaxing the sandbox.
+The launch dialog fills the viewport; browsers that support native fullscreen are asked to
+enter it on the player's tap.

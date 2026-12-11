@@ -71,12 +71,12 @@ test('an embedding origin matches exactly or as a listed subdomain wildcard, htt
 
 test('gamingoReturnUrls generates in-app HTTPS return URLs and rejects unsafe or non-HTTPS origins', () => {
   assert.deepEqual(gamingoReturnUrls('https://openplayers.live'), {
-    lobbyUrl: 'https://openplayers.live/#/casino',
-    cashierUrl: 'https://openplayers.live/#/cashier',
+    lobbyUrl: 'https://openplayers.live/api/marketplace/gamingo/return?to=casino',
+    cashierUrl: 'https://openplayers.live/api/marketplace/gamingo/return?to=cashier',
   });
   assert.deepEqual(gamingoReturnUrls('https://myclub.openplayers.live'), {
-    lobbyUrl: 'https://myclub.openplayers.live/#/casino',
-    cashierUrl: 'https://myclub.openplayers.live/#/cashier',
+    lobbyUrl: 'https://myclub.openplayers.live/api/marketplace/gamingo/return?to=casino',
+    cashierUrl: 'https://myclub.openplayers.live/api/marketplace/gamingo/return?to=cashier',
   });
   for (const bad of ['http://localhost:5199', 'https://user:pass@openplayers.live', 'https://openplayers.live/path', 'null', '', null, undefined]) {
     assert.deepEqual(gamingoReturnUrls(bad), {}, String(bad));
