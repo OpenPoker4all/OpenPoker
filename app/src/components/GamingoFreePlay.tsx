@@ -12,26 +12,30 @@ function GameArt({id,title,cover}:{id:string;title:string;cover?:string}) {
     {cover?<img src={cover} alt="" loading="lazy" onError={e=>{e.currentTarget.hidden=true}}/>:null}<i aria-hidden="true">▶</i></span>;
 }
 
+type DesktopGameBridge = { openGame?: (url: string, title?: string) => Promise<unknown>; closeGame?: () => Promise<unknown> };
+const desktopBridge = () => (typeof window !== 'undefined' ? (window as unknown as { ggDesktop?: DesktopGameBridge }).ggDesktop : undefined);
+
 export function GamingoFreePlay({manage=false}:{manage?:boolean}) {
   const [data,setData]=useState<Awaited<ReturnType<typeof api.freeGamingo>>>();
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
-  // `src` frames the game here; `link` opens it on Gamingo's own page when this site may not frame it.
-  const [game,setGame]=useState({title:'',src:'',link:''});
+  // `src` frames the game inside OpenPlayers; `blockedOrigin` shows an in-app notice if this domain still awaits supplier embed_origins approval.
+  const [game,setGame]=useState({title:'',src:'',blockedOrigin:''});
   const dialog=useRef<HTMLDialogElement>(null);
   const attempt=useRef(0);
-  useEffect(()=>{let active=true; api.freeGamingo().then(d=>{if(active)setData(d)}).catch(()=>{if(active)setError('Could not load Play Money games.')});return ()=>{active=false;attempt.current++}},[manage]);
+  useEffect(()=>{let active=true; api.freeGamingo().then(d=>{if(active)setData(d)}).catch(()=>{if(active)setError('Could not load Play Money games.')});return ()=>{active=false;attempt.current++;void desktopBridge()?.closeGame?.().catch(()=>{})}},[manage]);
   function close(){
     attempt.current++;
+    void desktopBridge()?.closeGame?.().catch(()=>{});
     if(document.fullscreenElement===document.documentElement)void document.exitFullscreen().catch(()=>{});
     dialog.current?.close();
-    setGame({title:'',src:'',link:''});
+    setGame({title:'',src:'',blockedOrigin:''});
   }
   async function launch(id:string,title:string){
     const player=dialog.current;
     if(!player||player.open)return;
     const current=++attempt.current;
-    setGame({title,src:'',link:''});setError('');
+    setGame({title,src:'',blockedOrigin:''});setError('');
     // Enter fullscreen on the tap, then put the modal above it in the browser's top layer.
     if(document.fullscreenEnabled){try{await document.documentElement.requestFullscreen()}catch{/* Use the viewport-sized dialog. */}}
     if(current!==attempt.current || !player.isConnected)return;
@@ -39,8 +43,20 @@ export function GamingoFreePlay({manage=false}:{manage?:boolean}) {
     try{
       const {embedUrl,launchUrl}=await api.playGamingo(id);
       if(current!==attempt.current)return;
-      if(!embedUrl&&!launchUrl)throw new Error('Game unavailable.');
-      setGame({title,src:embedUrl??'',link:embedUrl?'':launchUrl??''});
+      if(embedUrl){
+        setGame({title,src:embedUrl,blockedOrigin:''});
+        return;
+      }
+      if(!launchUrl)throw new Error('Game unavailable.');
+      const desktop=desktopBridge();
+      if(typeof desktop?.openGame==='function'){
+        if(document.fullscreenElement===document.documentElement)void document.exitFullscreen().catch(()=>{});
+        player.close();
+        setGame({title:'',src:'',blockedOrigin:''});
+        await desktop.openGame(launchUrl,title);
+        return;
+      }
+      setGame({title,src:'',blockedOrigin:typeof window!=='undefined'?window.location.origin:'this domain'});
     }catch(e){if(current===attempt.current){close();setError(e instanceof Error?e.message:'Game unavailable.');}}
   }
   async function install(){
@@ -64,9 +80,9 @@ export function GamingoFreePlay({manage=false}:{manage?:boolean}) {
     </button></li>)}</ul>{!data.games.length&&<p>No demo games available right now.</p>}
     <dialog className="gg-player" ref={dialog} aria-label={game.title||'Gamingo player'} onCancel={e=>{e.preventDefault();close()}}>
       <header><strong>{game.title}</strong><button onClick={close} aria-label="Close game">✕ Close</button></header>
-      {game.src?<iframe src={game.src} title={game.title} allow="fullscreen; autoplay" allowFullScreen referrerPolicy="origin"/>
-        :game.link?<p className="gg-newtab"><a className="gg-open" href={game.link} target="_blank" rel="noopener noreferrer" onClick={close}>▶ Play {game.title} in a new tab</a>
-          <small>This game opens on Gamingo’s own page. The link works once, for two minutes.</small></p>
+      {game.src?<iframe src={game.src} title={game.title} sandbox="allow-scripts allow-same-origin" allow="fullscreen; autoplay; clipboard-write" allowFullScreen referrerPolicy="origin"/>
+        :game.blockedOrigin?<p className="gg-newtab" role="status"><strong>In-app embedding is pending for {game.blockedOrigin}</strong>
+          <small>External tabs and redirects are disabled so every game stays inside OpenPlayers. Ask Gamingo to add this domain to the operator’s Embedding origins.</small></p>
         :<p role="status">Opening game…</p>}
     </dialog>
   </section>;

@@ -1,8 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { gamingoOriginAllowed } from './gamingo-provider.js';
+import { gamingoOriginAllowed, gamingoReturnUrls } from './gamingo-provider.js';
 
 const ROOT = '/api/marketplace/gamingo';
 const illustratedGames = new Set(['astro-orbit-2099','casino-island','emerald-fortune','exit-wins','gold-rush-gulch','kitsune-lanterns','lucky-pig','neon-drift','outback-gold','pharaohs-final-bet','pharaohs-pyramid','rockfall-riches','shadows-of-the-carpathians','skyward-bust','valkyries-thunder']);
+
+function requestOrigin(req) {
+  if (req.headers?.origin !== undefined) return req.headers.origin;
+  if (typeof req.headers?.referer === 'string') {
+    try { return new URL(req.headers.referer).origin; } catch { return undefined; }
+  }
+  return undefined;
+}
 
 export function createGamingoRoutes({ gamingo, catalogOwner, catalogProvider, platformDemoOwner, funProvider, funJurisdiction, getSetting, setSetting, requireUser, readBody, json }) {
   return async (req, res, url) => {
@@ -24,11 +32,12 @@ export function createGamingoRoutes({ gamingo, catalogOwner, catalogProvider, pl
         if (path.endsWith('/launch') && req.method === 'POST' && installed) {
           const body = await readBody(req);
           if (!body || Object.keys(body).length !== 1 || typeof body.gameId !== 'string') { json(res,400,{error:'Expected a gameId only.'}); return true; }
-          const launch = await funProvider().play(body.gameId, 'play-' + user.id, funJurisdiction);
+          const origin = requestOrigin(req);
+          const launch = await funProvider().play(body.gameId, 'play-' + user.id, funJurisdiction, gamingoReturnUrls(origin));
           // Gamingo only lets the sites it lists frame a game. From any other address (a new
-          // domain it has not been told about yet) the player gets the top-level link instead,
-          // never a frame the browser would leave blank.
-          json(res,200,gamingoOriginAllowed(launch.embedOrigins, req.headers?.origin)
+          // domain it has not been told about yet) the client gets the top-level link for in-app
+          // desktop playback or explicit notice instead of a frame the browser would leave blank.
+          json(res,200,gamingoOriginAllowed(launch.embedOrigins, origin)
             ? { embedUrl: launch.embedUrl } : { launchUrl: launch.launchUrl }); return true;
         }
         if (path.endsWith('/free-play') && req.method === 'PUT' && mine && ready) {

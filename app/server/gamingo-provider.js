@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Gamingo OpenAPI 1.11.0 and /docs signing guide, checked 2026-11-20.
+// Gamingo OpenAPI 1.54.0 and /docs signing guide, checked 2026-12-11.
 // Sandbox-only client. It exposes no real-money/transfer/wallet operation.
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 
@@ -20,6 +20,26 @@ export function gamingoOriginAllowed(allowed, origin) {
     const wildcard = /^https:\/\/\*\.([a-z0-9.-]+)$/.exec(entry);
     return !!wildcard && !page.port && page.hostname.endsWith('.' + wildcard[1]);
   });
+}
+
+/**
+ * Build in-app HTTPS lobby and cashier return URLs for a browser page origin.
+ */
+export function gamingoReturnUrls(origin) {
+  let page;
+  try { page = new URL(String(origin)); } catch { return {}; }
+  if (page.protocol !== 'https:' || page.origin !== String(origin) || page.username || page.password) return {};
+  return {
+    lobbyUrl: `${page.origin}/#/casino`,
+    cashierUrl: `${page.origin}/#/cashier`,
+  };
+}
+function httpsReturnUrl(value) {
+  if (typeof value !== 'string' || value.length > 256) fail('Invalid Gamingo return URL.', 400, 'gamingo_invalid');
+  let parsed;
+  try { parsed = new URL(value); } catch { fail('Invalid Gamingo return URL.', 400, 'gamingo_invalid'); }
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password) fail('Invalid Gamingo return URL.', 400, 'gamingo_invalid');
+  return parsed.href;
 }
 function fail(message, status = 503, code = 'gamingo_provider_unavailable') {
   throw Object.assign(new Error(message), { status, code });
@@ -81,12 +101,22 @@ function createGamingoProvider({ operatorId, keyId, secret, aggregatorId,
     return result;
   }
 
-  async function play(gameId, playerId, jurisdiction) {
+  async function play(gameId, playerId, jurisdiction, options = {}) {
     id(gameId); id(playerId);
     if (!jurisdiction) fail('Sandbox jurisdiction required.');
+    const lobbyUrl = options?.lobbyUrl != null ? httpsReturnUrl(options.lobbyUrl) : undefined;
+    const cashierUrl = options?.cashierUrl != null ? httpsReturnUrl(options.cashierUrl) : undefined;
     const list = await games(jurisdiction);
     if (!list.games.some(g => g.game_id === gameId && g.enabled === true && g.maintenance === false)) fail('Game unavailable.', 404);
-    const session = await request('/b2b/v1/sessions', { player_id: playerId, game_id: gameId, jurisdiction, mode: 'fun', currency: 'G' });
+    const session = await request('/b2b/v1/sessions', {
+      player_id: playerId,
+      game_id: gameId,
+      jurisdiction,
+      mode: 'fun',
+      currency: 'G',
+      ...(lobbyUrl ? { lobby_url: lobbyUrl } : {}),
+      ...(cashierUrl ? { cashier_url: cashierUrl } : {}),
+    });
     let url, launch;
     try { url = new URL(session.embed_url); launch = new URL(session.launch_url); } catch { fail('Invalid sandbox launch response.'); }
     if (session.mode !== 'fun' || session.currency !== 'G' || url.origin !== ORIGIN || url.username || url.password

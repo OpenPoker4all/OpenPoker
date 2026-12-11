@@ -6,8 +6,8 @@ Based on the Gamingo Operator Welcome Pack dated 20 November 2026. This document
 adapts the proposed integration to OpenPoker; it is not a supplier agreement or
 a claim that Gamingo has accepted these terms.
 
-The supplier's live OpenAPI 1.11.0 and signing guide were also checked on
-20 November 2026: <https://rgs.gamingo.partners/b2b/openapi.json> and
+The supplier's live OpenAPI 1.54.0 and signing guide were also checked on
+11 December 2026: <https://rgs.gamingo.partners/b2b/openapi.json> and
 <https://rgs.gamingo.partners/docs>. These document aggregator keys, operator IDs
 and brand skins. They also document `mode: fun`, using provider-held currency `G`,
 with no operator wallet calls and exclusion from GGR. These are technical features,
@@ -320,5 +320,12 @@ is persisted by the integration. There are no real-money launches or wallet
 callbacks.
 
 The lobby serves original game illustrations and the Emerald Orbit banner from OpenPlayers.
-Each illustrated game has its own WebP keyed by catalog ID. The launch dialog fills the viewport;
-browsers that support native fullscreen are asked to enter it on the player's tap.
+Each illustrated game has its own WebP keyed by catalog ID. Games play strictly inside
+OpenPlayers: web sessions open inside an in-app `sandbox="allow-scripts allow-same-origin"`
+iframe on allowed HTTPS origins, and desktop app sessions fall back to an isolated in-app
+child window when `launchUrl` is returned, with per-session `lobby_url` and `cashier_url`
+return targets and no external browser tabs or top-window redirects. For web browsers on
+`openplayers.live` and club subdomains to receive `embedUrl` directly, Gamingo RGS staff
+must list `https://openplayers.live` and `https://*.openplayers.live` under the operator's
+`Embedding origins`. The launch dialog fills the viewport; browsers that support native
+fullscreen are asked to enter it on the player's tap.

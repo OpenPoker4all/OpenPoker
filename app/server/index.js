@@ -3152,7 +3152,8 @@ const server = http.createServer(async (req, res) => {
           if (plugin.implemented && management.access.some(access => access.product_id === plugin.id && access.active) && !plugins.has(plugin.id))
             plugins.set(plugin.id,{id:plugin.id,name:plugin.name,summary:plugin.summary,category:'Club management'});
         }
-        if (String(owner) === process.env.GAMINGO_CATALOG_ORGANIZER_ID && getSetting('gamingo_fun_installed_'+owner,false) === true)
+        if (String(owner) === process.env.GAMINGO_CATALOG_ORGANIZER_ID && process.env.GAMINGO_FUN_JURISDICTION && gamingo.readiness(owner).organizer_membership_active
+          && (getSetting('gamingo_fun_installed_'+owner,false) === true || getSetting('gamingo_platform_demo_'+owner, process.env.GAMINGO_PLATFORM_DEMO_OWNER === process.env.GAMINGO_CATALOG_ORGANIZER_ID) === true))
           plugins.set('gamingo-fun',{id:'gamingo-fun',name:'Gamingo Slots',summary:'Open Slots for free Play Money demos.',category:'Play Money'});
         return json(res,200,{plugins:[...plugins.values()]});
       }
