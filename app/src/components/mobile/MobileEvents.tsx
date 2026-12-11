@@ -13,6 +13,8 @@ import { setRevealOrigin } from '../../lib/revealOrigin';
 import { appLocale } from '../../lib/appLocale';
 
 const CLOCK_TICK_MS = 1000;
+const COMPLETED_INITIAL = 12;
+const COMPLETED_STEP = 24;
 
 /** The phone rail covers all core GGPoker / OpenPlayers tournament families (horizontally scrollable). */
 const PHONE_CHIPS: readonly string[] = ['all', 'wsop', 'ggmasters', 'mystery', 'bounty', 'rebuy', 'flip', 'shootout', 'phased', 'sat', 'spin'];
@@ -125,6 +127,8 @@ export function MobileEvents({ list, featured, heroArt, filters, onFilters, onRe
   const stickyBar = useRef<HTMLDivElement>(null);
   const [stuck, setStuck] = useState(false);
   const [tapped, setTapped] = useState<string | null>(null);
+  const [completedLimit, setCompletedLimit] = useState(COMPLETED_INITIAL);
+  useEffect(() => { setCompletedLimit(COMPLETED_INITIAL); }, [filters]);
 
   // The title row pins under the top bar once the hero and tiles scroll away. The bar has one fixed height and
   // only cross-fades between the title and an inline Search field, so sticking never moves the content.
@@ -150,7 +154,13 @@ export function MobileEvents({ list, featured, heroArt, filters, onFilters, onRe
     window.addEventListener('resize', measure);
     return () => { root.removeEventListener('scroll', onScroll); window.removeEventListener('resize', measure); cancelAnimationFrame(frame); };
   }, []);
-  const promo = list.find((t) => Number(t.buyin) === 0 && Number(t.fee || 0) === 0);
+  const isFreeOpen = (t: any) => t.status !== 'completed' && t.phase_type !== 'final' && Number(t.buyin) === 0 && Number(t.fee || 0) === 0;
+  const promo = orderedEvents.find((t) => isFreeOpen(t) && (Number(t.gtd) > 0 || Number(t.prizePool) > 0))
+    ?? orderedEvents.find(isFreeOpen);
+  const activeEvents = orderedEvents.filter((t) => t.status === 'running' || t.status === 'registering');
+  const completedEvents = orderedEvents.filter((t) => t.status !== 'running' && t.status !== 'registering');
+  const shownEvents = [...activeEvents, ...completedEvents.slice(0, completedLimit)];
+  const hiddenCompleted = Math.max(0, completedEvents.length - completedLimit);
 
   return (
     <div className="me" ref={page}>
@@ -216,7 +226,12 @@ export function MobileEvents({ list, featured, heroArt, filters, onFilters, onRe
       <TournamentCategoryRail active={filters.category} only={PHONE_CHIPS} onChange={(category) => onFilters({ category })} />
 
       <div className="me-list">
-        {orderedEvents.map((t) => <EventRow key={t.id} t={t} now={now} onOpen={(card) => { setRevealOrigin(card); onOpen(t); }} />)}
+        {shownEvents.map((t) => <EventRow key={t.id} t={t} now={now} onOpen={(card) => { setRevealOrigin(card); onOpen(t); }} />)}
+        {hiddenCompleted > 0 && (
+          <button type="button" className="me-more" onClick={() => setCompletedLimit((n) => n + COMPLETED_STEP)}>
+            Show more completed ({hiddenCompleted} left)
+          </button>
+        )}
         {!list.length && <p className="me-empty">{emptyText}</p>}
       </div>
     </div>
