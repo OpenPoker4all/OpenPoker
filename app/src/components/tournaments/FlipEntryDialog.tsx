@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../../lib/api';
 import {countryFlag} from '../../lib/rushPools';
+import { playName } from '../../lib/tournamentMoney';
 import './flip-entry.css';
 import { appLocale } from '../../lib/appLocale';
 
@@ -46,7 +47,7 @@ export function FlipEntryDialog({ event, balance, busy, onBuy, onClose }: {
     return () => { active = false; window.clearInterval(timer); };
   }, [event.id]);
   return <dialog ref={dialog} className="flip-entry-dialog" aria-labelledby="flip-entry-title" onCancel={onClose}>
-    <h2 id="flip-entry-title">{event.name}</h2>
+    <h2 id="flip-entry-title">{playName(event.name)}</h2>
     <p>Enter once per flight. If you qualify more than once, your winning stacks are added together for the Go Stage.</p>
     {error && <p role="alert">{error}</p>}
     {flights && <p><label><input type="checkbox" checked={allFlights} disabled={busy} onChange={e => setAllFlights(e.target.checked)} /> All open flights ({available.length})</label></p>}

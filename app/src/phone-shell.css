@@ -237,7 +237,13 @@
   .me-tool i { position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; border-radius: 9px; background: var(--ph-red); color: #fff; font: 700 11px/18px system-ui, sans-serif; font-style: normal; text-align: center; }
   .me-search { display: block; width: calc(100% - 2 * var(--ph-pad)); margin: 0 var(--ph-pad) 12px; height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--ph-line); background: #161618; color: #fff; font-size: 16px; }
   .me .tf-bar { margin: 0 var(--ph-pad) 12px; }
-  .me .series-bar { padding: 2px var(--ph-pad) 14px; gap: 8px; overflow: visible; touch-action: pan-y; }
+  .me .series-bar {
+    padding: 10px var(--ph-pad) 16px; gap: 8px;
+    overflow-x: auto; overflow-y: hidden;
+    touch-action: pan-x pan-y; overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch; scrollbar-width: none;
+  }
+  .me .series-bar::-webkit-scrollbar { display: none; }
   /* Exactly five chips fit the phone width. */
   .me .series-chip { width: calc((100vw - 2 * var(--ph-pad) - 32px) / 5); height: auto; aspect-ratio: 1; flex: 0 0 calc((100vw - 2 * var(--ph-pad) - 32px) / 5); max-width: 84px; }
 
@@ -287,6 +293,13 @@
   .me-prize small { padding-bottom: 3px; border-bottom: 1px solid rgba(231,194,115,.18); color: #bdb9af; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
   .me-prize b { overflow: hidden; text-overflow: ellipsis; color: var(--ph-gold); font-size: 19px; font-weight: 750; font-variant-numeric: tabular-nums; text-shadow: 0 1px 8px rgba(242,196,92,.14); white-space: nowrap; }
   .me-empty { padding: 30px 0; color: #8b8b90; text-align: center; }
+  .me button.me-more {
+    justify-self: stretch; min-height: 44px; padding: 10px 16px; border-radius: 12px;
+    border: 1px solid rgba(242, 196, 92, .32);
+    background: linear-gradient(180deg, rgba(242, 196, 92, .12), rgba(242, 196, 92, .03));
+    color: #f2d58a; font-size: 13.5px; font-weight: 700; text-align: center;
+  }
+  .me button.me-more:active { transform: scale(.99); }
 
   /* ---- Casino ------------------------------------------------------------------------- */
   .mc-hero { position: relative; height: 250px; overflow: hidden; background: #1a1206; }

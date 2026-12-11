@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { playName } from '../../lib/tournamentMoney';
 import './flip-entry.css';
 import { appLocale } from '../../lib/appLocale';
 
@@ -18,7 +19,7 @@ export function StackChoiceDialog({ event, busy, onRegister, onClose }: {
   const options = Array.from({ length: total }, (_, i) => i + 1);
 
   return <dialog ref={dialog} className="flip-entry-dialog stack-choice-dialog" aria-labelledby="stack-choice-title" onCancel={onClose}>
-    <h2 id="stack-choice-title">{event.name}</h2>
+    <h2 id="stack-choice-title">{playName(event.name)}</h2>
     <p>You receive {total} stacks of {perStack.toLocaleString(appLocale())} chips. Choose how many to start with. The rest stay in reserve: you can add them at the table during late registration, and any left are added when it closes.</p>
     <fieldset className="stack-choice-options" disabled={busy}>
       <legend>Stacks to start with</legend>

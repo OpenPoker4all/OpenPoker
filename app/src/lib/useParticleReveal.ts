@@ -2,7 +2,7 @@ import { useEffect, useRef, type RefObject } from 'react';
 
 const OPEN_MS = 800;
 const CLOSE_MS = 650;
-const COLUMNS = 46;
+const COLUMNS = 26;
 const PALETTE = ['#ffd96a', '#ffe9a8', '#ffb83c', '#d9a0ff', '#ffffff'];
 
 type Particle = { sx: number; sy: number; tx: number; ty: number; size: number; delay: number; color: string };
@@ -95,8 +95,6 @@ export function useParticleReveal(open: boolean, mounted: boolean, refs: Refs, o
         const y = particle.sy + (particle.ty - particle.sy) * local;
         context.globalAlpha = Math.min(1, 0.25 + local) * fade;
         context.fillStyle = particle.color;
-        context.shadowColor = particle.color;
-        context.shadowBlur = 3;
         context.beginPath();
         context.arc(x, y, particle.size * (0.6 + 0.4 * local), 0, Math.PI * 2);
         context.fill();

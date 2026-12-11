@@ -57,10 +57,10 @@ export const GAME_OPTIONS: readonly Option<GameFilter>[] = [
 export const BUYIN_OPTIONS: readonly Option<BuyinBand>[] = [
   { value: 'all', label: 'All buy-ins' },
   { value: 'free', label: 'Freeroll' },
-  { value: 'micro', label: 'Micro · up to $5' },
-  { value: 'low', label: 'Low · $5–$25' },
-  { value: 'mid', label: 'Mid · $25–$100' },
-  { value: 'high', label: 'High · $100+' },
+  { value: 'micro', label: 'Micro · up to 5' },
+  { value: 'low', label: 'Low · 5–25' },
+  { value: 'mid', label: 'Mid · 25–100' },
+  { value: 'high', label: 'High · 100+' },
 ];
 export const STATUS_OPTIONS: readonly Option<StatusFilter>[] = [
   { value: 'all', label: 'Any status' },
@@ -105,9 +105,9 @@ export const CATEGORIES: readonly Category[] = [
 const CATEGORY_KEYS = CATEGORIES.map((c) => c.key);
 
 export function inCategory(t: TournamentLike, key: string): boolean {
-  if (key === 'ggmasters') return buyinBandOf(t) === 'free';
+  if (key === 'ggmasters') return buyinBandOf(t) === 'free' && t.phase_type !== 'final';
   if (key === 'rebuy') return Number(t.rebuy_max) !== 0 || Number(t.reentry_max) !== 0 || /rebuy|re-entry/i.test(t.name);
-  if (key === 'shootout') return String(t.mode || '').toUpperCase() === 'SHOOTOUT' || Number(t.n_stacks) > 1 || /shootout|stack/i.test(t.name);
+  if (key === 'shootout') return String(t.mode || '').toUpperCase() === 'SHOOTOUT' || Number(t.n_stacks) > 1 || /shootout|\bn-?stack|\b\d-stack/i.test(t.name);
   if (key === 'phased') return !!t.phase_type || /day\s*[12]|phase/i.test(t.name);
   if (key === 'flip') return ['FLIP', 'FLIPOUT'].includes(String(t.mode || '').toUpperCase()) || t.ruleset === 'play_flip_go' || /flip/i.test(t.name);
   if (key === 'mystery') return String(t.mode || '').toUpperCase() === 'MYSTERY' || t.ruleset === 'play_mystery_battle' || /mystery/i.test(t.name);

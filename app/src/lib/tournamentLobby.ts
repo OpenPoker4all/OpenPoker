@@ -7,7 +7,7 @@ import { cashChips } from './organizer-chips-api';
 import { appLocale } from './appLocale';
 
 const financial = (t: any, amount: number) => t.chip_economy ? cashChips(amount) : eventPlayMoney(t, amount);
-import { ordinal } from './tournamentPrizes';
+import { formatSatelliteTicket, ordinal } from './tournamentPrizes';
 import { mysteryEnvelopeValue, pkoBountyRows } from './pkoLobby';
 
 export type LobbyTheme = 'standard' | 'bounty' | 'mystery' | 'satellite' | 'flip' | 'shortdeck' | 'plo';
@@ -78,7 +78,7 @@ function breakCopy(t: any): string {
   return `All tables take a ${len}-minute break after every ${play} minutes of play; the blind clock pauses during the break.`;
 }
 
-export function explainers(t: any, d: TournamentDetail | null): Record<string, Explainer> {
+export function explainers(t: any, d: TournamentDetail | null, targetName?: unknown): Record<string, Explainer> {
   const minutes = d?.structure[0]?.minutes ?? t.blind_speed;
   const lastLevel = d?.structure.length ?? 100;
   const depth = startingDepth(t, d);
@@ -112,7 +112,7 @@ export function explainers(t: any, d: TournamentDetail | null): Record<string, E
     },
     satellite: {
       title: 'Satellite',
-      body: `There are no chip prizes. The winner gets a seat ticket${t.ticket ? ` to ${t.ticket}` : ''}, credited to their account.`,
+      body: `There are no chip prizes. The winner earns a ${formatSatelliteTicket(t.ticket, targetName)}, credited to their account.`,
     },
     lateReg: {
       title: 'Late Registration',
@@ -132,8 +132,8 @@ export function explainers(t: any, d: TournamentDetail | null): Record<string, E
 }
 
 /** The centre "Info" table. */
-export function infoRows(t: any, d: TournamentDetail | null): InfoRow[] {
-  const ex = explainers(t, d);
+export function infoRows(t: any, d: TournamentDetail | null, targetName?: unknown): InfoRow[] {
+  const ex = explainers(t, d, targetName);
   const flip=t.ruleset==='play_flip_go';
   const depth = startingDepth(t, d);
   const rows: InfoRow[] = [
@@ -144,7 +144,7 @@ export function infoRows(t: any, d: TournamentDetail | null): InfoRow[] {
   if (t.mode === 'BOUNTY') rows.push({ label: 'Starting bounty', value: financial(t, startingBounty(t)), explain: ex.bounty });
   rows.push(...pkoBountyRows(t, d, (amount) => financial(t, amount)));
   if (t.mode === 'MYSTERY') rows.push({ label: 'Mystery envelopes', value: mysteryEnvelopeValue(t, d, (amount) => financial(t, amount)), explain: ex.mystery });
-  if (t.mode === 'SATELLITE') rows.push({ label: 'Prize', value: `${t.ticket || 'Seat'} ticket`, explain: ex.satellite });
+  if (t.mode === 'SATELLITE') rows.push({ label: 'Prize', value: formatSatelliteTicket(t.ticket, targetName), explain: ex.satellite });
   if (t.ruleset === 'play_flip_go') rows.push({ label: 'Flip stage', value: 'Every hand all-in', explain: ex.flip });
   else if (t.mode === 'FLIP') rows.push({ label: 'First Hand', value: 'Everyone all-in', explain: ex.flip });
   rows.push({ label: 'Starting Time', value: timeOf(t.start_at) });

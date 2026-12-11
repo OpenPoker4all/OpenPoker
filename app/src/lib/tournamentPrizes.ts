@@ -29,9 +29,27 @@ export function ordinal(n: number): string {
   return `${value}${suffix[value % 10] || 'th'}`;
 }
 
+function cleanPlayLabel(value: unknown): string {
+  return String(value ?? '').replace(/\$/g, '').replace(/Battle Royale/g, 'Battle').replace(/Quick Flip/g, 'Speed Flip').trim();
+}
+
+/** User-facing satellite seat label: never exposes raw protocol tags (`target_stack:N`) or currency `$`. */
+export function formatSatelliteTicket(ticket: unknown, targetName?: unknown): string {
+  const raw = String(ticket ?? '').trim();
+  const match = /^target_stack:(\d+)$/i.exec(raw);
+  if (match) {
+    const cleanTarget = cleanPlayLabel(targetName);
+    if (cleanTarget) return /\bticket$/i.test(cleanTarget) ? cleanTarget : `${cleanTarget} ticket`;
+    return `Target Stack (${Number(match[1]).toLocaleString(appLocale())}) ticket`;
+  }
+  const cleanTicket = cleanPlayLabel(raw);
+  if (!cleanTicket) return 'Seat ticket';
+  return /\bticket$/i.test(cleanTicket) ? cleanTicket : `${cleanTicket} ticket`;
+}
+
 /** The prize cell: the ticket for a satellite seat, otherwise the amount. */
 export function prizeText(row: PayoutRow, formatMoney: (amount: number) => string): string {
-  return row.ticket ? `${row.ticket} ticket` : formatMoney(row.amount);
+  return row.ticket ? formatSatelliteTicket(row.ticket) : formatMoney(row.amount);
 }
 
 /** "3 places paid" / "1 place paid". */

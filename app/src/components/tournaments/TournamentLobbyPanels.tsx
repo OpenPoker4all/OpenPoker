@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react';
 import { type TournamentDetail } from '../../lib/api';
-import { eventPlayMoney, tournamentMoney, playMoney } from '../../lib/tournamentMoney';
-import { ordinal, prizeText } from '../../lib/tournamentPrizes';
+import { eventPlayMoney, playMoney, playName, tournamentMoney } from '../../lib/tournamentMoney';
+import { formatSatelliteTicket, ordinal, prizeText } from '../../lib/tournamentPrizes';
 import { cashChips } from '../../lib/organizer-chips-api';
 import { seatFlag } from '../../lib/seatFlag';
 import { gameRules } from '../../lib/gameRules';
@@ -25,11 +25,11 @@ export function InfoTip({ explain }: { explain: Explainer }) {
   );
 }
 
-export function InfoPanel({ t, d }: { t: any; d: TournamentDetail | null }) {
+export function InfoPanel({ t, d, targetName }: { t: any; d: TournamentDetail | null; targetName?: string }) {
   return (
     <table className="tl-info">
       <tbody>
-        {infoRows(t, d).map((r) => (
+        {infoRows(t, d, targetName).map((r) => (
           <tr key={r.label}><th>{r.label}{r.explain && <InfoTip explain={r.explain} />}</th><td>{r.value}</td></tr>
         ))}
       </tbody>
@@ -78,7 +78,7 @@ export function StructurePanel({ d }: { d: TournamentDetail | null }) {
   );
 }
 
-export function PrizePanel({ d, chipEconomy = false }: { d: TournamentDetail | null; chipEconomy?: boolean }) {
+export function PrizePanel({ d, chipEconomy = false, targetName }: { d: TournamentDetail | null; chipEconomy?: boolean; targetName?: string }) {
   if (!d) return <p className="tl-empty">Loading prizes…</p>;
   const preview=d.tournament.flipEntries && d.tournament.flipEntries.goQualifiers==null;
   const fmt = (n: number) => chipEconomy ? cashChips(n) : eventPlayMoney(d.tournament, n);
@@ -119,14 +119,14 @@ export function PrizePanel({ d, chipEconomy = false }: { d: TournamentDetail | n
       <table className="tl-grid">
         <thead><tr><th>Place</th><th>Prize</th></tr></thead>
         <tbody>
-          {d.payouts.map((p) => <tr key={p.place}><td>{ordinal(p.place)}</td><td className="gold">{prizeText(p, fmt)}</td></tr>)}
+          {d.payouts.map((p) => <tr key={p.place}><td>{ordinal(p.place)}</td><td className="gold">{p.ticket ? formatSatelliteTicket(p.ticket, targetName) : prizeText(p, fmt)}</td></tr>)}
         </tbody>
       </table>
     </>
   );
 }
 
-export function PlayersPanel({ t, d, meId, query }: { t: any; d: TournamentDetail | null; meId?: number; query: string }) {
+export function PlayersPanel({ t, d, meId, query, targetName }: { t: any; d: TournamentDetail | null; meId?: number; query: string; targetName?: string }) {
   if (!d) return <p className="tl-empty">Loading players…</p>;
   const q = query.trim().toLowerCase();
   const rows = d.players.filter((p) => !q || p.nick.toLowerCase().includes(q));
@@ -147,7 +147,7 @@ export function PlayersPanel({ t, d, meId, query }: { t: any; d: TournamentDetai
             {bounty && <td className="gold">{t.chip_economy ? cashChips(p.bounty ?? t.bounty ?? 0) : eventPlayMoney(t, p.bounty ?? t.bounty ?? 0)}</td>}
             {chips && <td>{p.finished ? '—' : <>{p.stack.toLocaleString(appLocale())} <small>({bigBlinds(p.stack, d)})</small></>}</td>}
             {(flip || results) && <td className={p.finished ? 'gold' : undefined}>{p.finished
-              ? (p as any).ticket && (p as any).targetTournamentId ? <a href={'#/tournaments?id='+encodeURIComponent((p as any).targetTournamentId)} className="tl-result-ticket" aria-label={'Open ticket target for '+p.nick}>🎟 {(p as any).ticket}</a> : prizeText({ place: p.rank ?? 0, amount: p.payout ?? 0, ticket: (p as any).ticket || d.payouts.find(row => row.place === p.rank)?.ticket }, n => t.chip_economy ? cashChips(n) : eventPlayMoney(t, n))
+              ? (p as any).ticket && (p as any).targetTournamentId ? <a href={'#/tournaments?id='+encodeURIComponent((p as any).targetTournamentId)} className="tl-result-ticket" aria-label={'Open ticket target for '+p.nick}>🎟 {formatSatelliteTicket((p as any).ticket, targetName)}</a> : prizeText({ place: p.rank ?? 0, amount: p.payout ?? 0, ticket: (p as any).ticket ? formatSatelliteTicket((p as any).ticket, targetName) : d.payouts.find(row => row.place === p.rank)?.ticket }, n => t.chip_economy ? cashChips(n) : eventPlayMoney(t, n))
               : '—'}</td>}
           </tr>
         ))}
@@ -238,19 +238,19 @@ export function SatellitesPanel({ t, all, onOpen }: { t: any; all: readonly any[
   if (t.mode === 'SATELLITE') {
     const targetStack = playTargetStack(t);
     const target = t.target_tournament_id ? all.find((s) => s.id === t.target_tournament_id) : null;
-    if (targetStack !== null) return (
+    const ticketLabel = formatSatelliteTicket(t.ticket, target?.name);
+    return (
       <div className="tl-empty">
-        <p>Reach {targetStack.toLocaleString(appLocale())} tournament chips to earn a satellite ticket.</p>
-        {target ? <button type="button" className="tl-go" onClick={() => onOpen(target)}>Open target: {target.name}</button> : t.target_tournament_id && !String(t.target_tournament_id).startsWith('target_stack:') ? <a className="tl-go" href={'#/tournaments?id=' + encodeURIComponent(t.target_tournament_id)}>Open target tournament</a> : <p>No target tournament is linked yet.</p>}
+        <p>{targetStack !== null ? `Reach ${targetStack.toLocaleString(appLocale())} tournament chips to earn a ${ticketLabel}.` : `Satellite prize: ${ticketLabel}.`}</p>
+        {target ? <button type="button" className="tl-go" onClick={() => onOpen(target)}>Open target: {playName(target.name)}</button> : t.target_tournament_id && !String(t.target_tournament_id).startsWith('target_stack:') ? <a className="tl-go" href={'#/tournaments?id=' + encodeURIComponent(t.target_tournament_id)}>Open target tournament</a> : <p>No target tournament is linked yet.</p>}
       </div>
     );
-    return <p className="tl-empty">This is a satellite: the winner gets a {t.ticket || 'seat'} ticket.</p>;
   }
   if (!feeders.length) return <p className="tl-empty">No satellites feed into this tournament.</p>;
   return (
     <ul className="tl-list">
       {feeders.map((s) => (
-        <li key={s.id}><button type="button" onClick={() => onOpen(s)}><b>{s.name}</b><span>{timeOf(s.start_at)} · {s.buyin + s.fee ? (s.chip_economy ? cashChips(s.buyin + s.fee) : tournamentMoney(s, s.buyin + s.fee)) : 'Free'}</span></button></li>
+        <li key={s.id}><button type="button" onClick={() => onOpen(s)}><b>{playName(s.name)}</b><span>{timeOf(s.start_at)} · {s.buyin + s.fee ? (s.chip_economy ? cashChips(s.buyin + s.fee) : tournamentMoney(s, s.buyin + s.fee)) : 'Free'}</span></button></li>
       ))}
     </ul>
   );

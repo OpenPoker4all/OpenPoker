@@ -606,6 +606,7 @@ function ensureSeries() {
       db.prepare("UPDATE tournaments SET mode='SATELLITE', ticket='Sunday Major $250K' WHERE id=?").run(id);
     }
   }
+  db.exec("UPDATE tournaments SET target_tournament_id='t9' WHERE id IN ('sat-sunday','sat-mid','sat-high') AND target_tournament_id IS NULL AND EXISTS(SELECT 1 FROM tournaments WHERE id='t9')");
   // Battle Royale tiers (reference 11): seeded once, then left alone.
   for (const [id, name, buyin, gtd, hours, entrants] of [
     ['mbr-1', 'Battle Royale $5K', 25, 5000, 1.5, 1841],

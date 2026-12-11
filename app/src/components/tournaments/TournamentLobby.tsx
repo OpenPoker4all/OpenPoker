@@ -13,6 +13,7 @@ import {
   InfoPanel, InfoTip, PlayersPanel, PrizePanel, PropBetPanel, RulesPanel, SatellitesPanel, StructurePanel, TablesPanel,
 } from './TournamentLobbyPanels';
 import { appLocale } from '../../lib/appLocale';
+import { formatSatelliteTicket } from '../../lib/tournamentPrizes';
 
 const REFRESH_MS = 10_000;
 type LeftTab = 'rules' | 'satellites' | 'propbet';
@@ -258,9 +259,12 @@ export function TournamentLobby(props: Props) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const ex = explainers(t, d);
-  const modeTip = t.mode === 'BOUNTY' ? ex.bounty : t.mode === 'MYSTERY' ? ex.mystery : t.mode === 'FLIP' ? ex.flip : t.mode === 'SATELLITE' ? ex.satellite : null;
   const live = d?.tournament ?? t;
+  const satelliteTarget = live.mode === 'SATELLITE' && live.target_tournament_id
+    ? props.all.find((x: any) => x.id === live.target_tournament_id)
+    : null;
+  const ex = explainers(t, d, satelliteTarget?.name);
+  const modeTip = t.mode === 'BOUNTY' ? ex.bounty : t.mode === 'MYSTERY' ? ex.mystery : t.mode === 'FLIP' ? ex.flip : t.mode === 'SATELLITE' ? ex.satellite : null;
   const chipEvent = Boolean(live.chip_economy || t.chip_economy);
   const financial = (amount: number) => chipEvent ? cashChips(amount) : eventPlayMoney(live, amount);
   const goPending=live.flipEntries && live.flipEntries.goQualifiers==null;
@@ -281,7 +285,7 @@ export function TournamentLobby(props: Props) {
           </div>
           <div className="tl-pool">
             <small>Prize Pool</small>
-            <b>{live.mode === 'SATELLITE' ? `${live.ticket || 'Seat'} ticket` : financial(d?.prizePool ?? (chipEvent ? Number(live.entrants || 0) * Number(live.buyin || 0) : Math.max(live.gtd || 0, 0)))}</b>
+            <b>{live.mode === 'SATELLITE' ? formatSatelliteTicket(live.ticket, satelliteTarget?.name) : financial(d?.prizePool ?? (chipEvent ? Number(live.entrants || 0) * Number(live.buyin || 0) : Math.max(live.gtd || 0, 0)))}</b>
             <dl>
               <div><dt>Buy-in</dt><dd>{live.buyin + live.fee ? financial(live.buyin + live.fee) : 'Freeroll'}</dd></div>
               {!chipEvent && <div><dt>Guaranteed</dt><dd>{live.gtd ? financial(live.gtd) : '—'}</dd></div>}
@@ -309,16 +313,16 @@ export function TournamentLobby(props: Props) {
           <section className="tl-col tl-centre">
             <Tabs label="Tournament details" value={centre} onChange={setCentre} tabs={[['info', 'Info'], ['structure', 'Structure'], ['prizes', 'Prize Pool']]} />
             <div className="tl-pane">
-              {centre === 'info' && <InfoPanel t={live} d={d} />}
+              {centre === 'info' && <InfoPanel t={live} d={d} targetName={satelliteTarget?.name} />}
               {centre === 'structure' && <StructurePanel d={d} />}
-              {centre === 'prizes' && <PrizePanel d={d} chipEconomy={chipEvent} />}
+              {centre === 'prizes' && <PrizePanel d={d} chipEconomy={chipEvent} targetName={satelliteTarget?.name} />}
             </div>
           </section>
           <section className="tl-col tl-right">
             <Tabs label="Field" value={right} onChange={setRight} tabs={[['players', 'Players'], ['tables', 'Tables']]} />
             {right === 'players' && <input className="tl-search" type="search" placeholder="Search players" aria-label="Search players" value={query} onChange={(e) => {setQuery(e.target.value);setPlayerPages(1);}} />}
             <div className="tl-pane">
-              {right === 'players' && <PlayersPanel t={live} d={d} meId={props.meId} query={query} />}
+              {right === 'players' && <PlayersPanel t={live} d={d} meId={props.meId} query={query} targetName={satelliteTarget?.name} />}
               {right === 'players' && morePlayers && <div ref={morePlayersRef} role="status">Loading more players…</div>}
               {right === 'tables' && <TablesPanel d={d} onWatch={(id,session) => props.onWatch(id,session)} />}
             </div>
