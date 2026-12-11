@@ -82,28 +82,49 @@ function ComingSoon({ title }: { title: string }) {
   );
 }
 
-export default function App() {
-  const { loading, route, brand } = useApp();
-  return <LoadingScreen ready={!loading} card={brand.intro} cardWide={brand.introWide} cardMs={brand.introSeconds * 1000} bypass={['/marketplace', '/presentation'].includes(route.split('?')[0])}><AppContent /></LoadingScreen>;
+function resolveTenantSubdomain(): string | null {
+  if (typeof window === 'undefined') return null;
+  const host = window.location.hostname.toLowerCase();
+  const match = host.match(/^([a-z0-9-]+)\.openplayers\.live$/);
+  if (!match || match[1] === 'www' || match[1] === 'staging') return null;
+  return match[1];
 }
 
-function AppContent() {
+function isPublicTenantPath(tenantSubdomain: string | null, route: string): boolean {
+  if (!tenantSubdomain) return false;
+  const path = route.split('?')[0];
+  return path === '' || path === '/' || path === '/organizers' || path === '/creators' || path.startsWith('/c/');
+}
+
+export default function App() {
+  const { loading, route, brand } = useApp();
+  const tenantSubdomain = useMemo(() => resolveTenantSubdomain(), []);
+  const publicTenant = isPublicTenantPath(tenantSubdomain, route);
+  const path = route.split('?')[0];
+  return (
+    <LoadingScreen
+      ready={!loading}
+      card={brand.intro}
+      cardWide={brand.introWide}
+      cardMs={brand.introSeconds * 1000}
+      bypass={publicTenant || ['/marketplace', '/presentation'].includes(path)}
+    >
+      <AppContent tenantSubdomain={tenantSubdomain} />
+    </LoadingScreen>
+  );
+}
+
+function AppContent({ tenantSubdomain }: { tenantSubdomain: string | null }) {
   const { route, navigate, toasts, dismissToast, loading, user, guest, splashDone, meta, installGate, authOffline, firstLaunch } = useApp();
   const { lang } = useI18n();
-
-  const tenantSubdomain = useMemo(() => {
-    if (typeof window === 'undefined') return null;
-    const host = window.location.hostname.toLowerCase();
-    const match = host.match(/^([a-z0-9-]+)\.openplayers\.live$/);
-    if (!match || match[1] === 'www') return null;
-    return match[1];
-  }, []);
 
   const page = useMemo(() => {
     const [path] = route.split('?');
     const parts = path.split('/').filter(Boolean);
     if (parts.length === 0) {
-      if (tenantSubdomain === 'creator' || tenantSubdomain === 'creators') return <PlatformWorkspace kind="contributor" />;
+      if (tenantSubdomain === 'creator' || tenantSubdomain === 'creators') {
+        return user && !user.is_guest ? <PlatformWorkspace kind="contributor" /> : <Creators />;
+      }
       if (tenantSubdomain) return <ClubCasinoSite slug={tenantSubdomain} />;
       return <Lobby />;
     }
@@ -140,19 +161,22 @@ function AppContent() {
       case 'admin': return <Admin />;
       default: return <ComingSoon title="Not found" />;
     }
-  }, [route, loading, lang]);
+  }, [route, loading, lang, tenantSubdomain, user?.id, user?.is_guest]);
+
+  const path = route.split('?')[0];
+  const publicTenant = isPublicTenantPath(tenantSubdomain, route);
 
   // The catalog is public and has its own layout, loading state and account controls.
   // Viewing it never creates a guest player or requires installation of the poker app.
-  if (route.split('?')[0] === '/marketplace') return <Marketplace />;
+  if (path === '/marketplace') return <Marketplace />;
   // The presentation is public and standalone: no splash, no guest player, no install gate.
-  if (route.split('?')[0] === '/presentation') return <Presentation />;
+  if (path === '/presentation') return <Presentation />;
 
-  if (!splashDone || loading) {
+  if (!publicTenant && (!splashDone || loading)) {
     return null;
   }
 
-  if (!user && !guest) {
+  if (!user && !guest && !publicTenant) {
     // A saved session that could not reach the server is not a logout.
     if (authOffline) {
       return (
@@ -172,7 +196,7 @@ function AppContent() {
   // Right after a phone sign-up: install the app (or explicitly continue in
   // the browser). Android gets the native install prompt, iOS the Home Screen
   // steps.
-  if (installGate) {
+  if (installGate && !publicTenant) {
     return (
       <ScaleStage>
         <InstallApp />
@@ -183,7 +207,7 @@ function AppContent() {
   return (
     <ScaleStage>
       {page}
-      {firstLaunch && <FirstLaunch />}
+      {firstLaunch && !publicTenant && <FirstLaunch />}
       <MobileNav />
       <QuickMenu />
       {user && <SeatOfferModal />}

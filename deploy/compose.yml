@@ -26,6 +26,7 @@ services:
       GGPOKER_ADMIN_TLS_PORT: "5197"
       GGPOKER_ADMIN_ORIGIN: https://localhost:5197
       GGPOKER_ALLOWED_HOSTS: www.dangg.live,openplayers.live,www.openplayers.live,${GGPOKER_ALLOWED_HOSTS:-}
+      OPENPLAYERS_TENANT_DOMAIN: openplayers.live
       # Keep registering, late-reg and running bot demo tournaments for every game,
       # plus recurring 30-minute bot-filled Play Money tournaments.
       GGPOKER_SHOWCASE_TOURNAMENTS: "1"
@@ -62,6 +63,17 @@ services:
       - 'traefik.http.middlewares.openplayers-canonical.redirectregex.regex=^https://[^/]+/(.*)'
       - 'traefik.http.middlewares.openplayers-canonical.redirectregex.replacement=https://openplayers.live/$${1}'
       - traefik.http.middlewares.openplayers-canonical.redirectregex.permanent=true
+      # Active tenant subdomains served publicly with Let's Encrypt HTTP-01 TLS.
+      # Wildcard DNS (* -> server IP) is active; switch certresolver to DNS-01 once Namecheap API Access or Cloudflare DNS is enabled.
+      - traefik.http.routers.dangro-tenants.rule=(Host(`creator.openplayers.live`) || Host(`creators.openplayers.live`) || Host(`players-room.openplayers.live`) || Host(`alexandru-szilaghi-club.openplayers.live`)) && !PathPrefix(`/api/admin`)
+      - traefik.http.routers.dangro-tenants.entrypoints=websecure
+      - traefik.http.routers.dangro-tenants.tls.certresolver=letsencrypt
+      - traefik.http.routers.dangro-tenants.middlewares=dangro-hsts
+      - traefik.http.routers.dangro-tenants.service=dangro
+      - traefik.http.routers.dangro-tenants-http.rule=(Host(`creator.openplayers.live`) || Host(`creators.openplayers.live`) || Host(`players-room.openplayers.live`) || Host(`alexandru-szilaghi-club.openplayers.live`)) && !PathPrefix(`/api/admin`)
+      - traefik.http.routers.dangro-tenants-http.entrypoints=web
+      - traefik.http.routers.dangro-tenants-http.middlewares=dangro-redirect
+      - traefik.http.routers.dangro-tenants-http.service=dangro
       - traefik.http.services.dangro.loadbalancer.server.port=5198
     expose:
       - "5198"
