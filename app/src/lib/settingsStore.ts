@@ -1,6 +1,6 @@
 // Settings I/O: writes localStorage, tells open windows, and keeps the account copy current.
 
-import { api, getToken } from './api';
+import { api, hasAuthSession } from './api';
 import { notifyPrefsChanged } from './prefsSync';
 import type { SettingsValues } from './settingsDraft';
 import { SETTINGS_UPDATED_AT_KEY, buildSettingsPayload, mergeServerSettings, parseServerSettings } from './settingsSync';
@@ -34,7 +34,7 @@ export async function saveSettings(writes: SettingsValues): Promise<void> {
   const now = Date.now();
   const keys = writeLocal(writes, now);
   notifyPrefsChanged(keys);
-  if (!getToken()) return;
+  if (!hasAuthSession()) return;
   await api.saveSettings(buildSettingsPayload(readSetting, now));
 }
 

@@ -1,7 +1,7 @@
 import { subscribeNotifications } from './notificationStream';
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { api, getToken, setToken, User } from './api';
+import { api, getToken, hasAuthSession, setCookieSessionActive, setToken, User } from './api';
 import { sound } from './sound';
 import { subscribePrefs } from './prefsSync';
 import { applyMotionPref } from './motion';
@@ -173,13 +173,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const refreshUser = useCallback(async (attempts = 1) => {
-    if (!getToken()) { setUser(null); setAuthOffline(false); return; }
     let lastError: any = null;
     for (let attempt = 0; attempt < Math.max(1, attempts); attempt++) {
+      const hadLocalToken = Boolean(getToken());
       try {
-        const res = await api.me();
-        restoreAccountSettings(res.settings);
-        setUser(res.user);
+        if (hadLocalToken) {
+          const res = await api.me();
+          setCookieSessionActive(true);
+          restoreAccountSettings(res.settings);
+          setUser(res.user);
+          setAuthOffline(false);
+          return;
+        }
+        const session = await api.session();
+        if (session.authenticated && session.user) {
+          setCookieSessionActive(true);
+          markEntered();
+          restoreAccountSettings(session.settings);
+          setUser(session.user);
+          setAuthOffline(false);
+          return;
+        }
+        setCookieSessionActive(false);
+        setUser(null);
         setAuthOffline(false);
         return;
       } catch (error: any) {
@@ -187,6 +203,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         // A rejected session is a logout; a network hiccup is not.
         if (error?.status === 401 || error?.status === 403) {
           setToken(null);
+          setCookieSessionActive(false);
+          if (hadLocalToken) {
+            try {
+              const fallback = await api.session();
+              if (fallback.authenticated && fallback.user) {
+                setCookieSessionActive(true);
+                markEntered();
+                restoreAccountSettings(fallback.settings);
+                setUser(fallback.user);
+                setAuthOffline(false);
+                return;
+              }
+            } catch { /* fall through to signed-out */ }
+          }
           setUser(null);
           setAuthOffline(false);
           return;
@@ -204,10 +234,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     (async () => {
       // Players stay signed in: a fresh open with a saved session goes straight in, like GGPoker.
-      // Only a visit with no saved session shows the login screen.
+      // Cross-subdomain HttpOnly cookie sessions hydrate via GET /api/auth/session before leaving splash.
       if (!enteredThisSession() && !getToken()) {
-        setGuest(false);
-        setUser(null);
+        await refreshUser(1);
+        if (hasAuthSession()) markEntered();
+        else {
+          setGuest(false);
+          setUser(null);
+        }
         setLoading(false);
         return;
       }
@@ -283,7 +317,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           api.notifications().then((r) => { if (!stop) setDmUnread(Number(r.unread) || 0); }).catch(() => {});
           window.dispatchEvent(new CustomEvent('gg:notify', { detail }));
         } catch { /* ignore */ }
-    });
+    }, 5000, hasAuthSession);
     return () => { stop = true; window.clearInterval(timer); unsubscribe(); };
   }, [user?.id, toast, refreshUser]);
 
@@ -311,6 +345,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       // A throwaway play-money account, so a guest can sit down like everyone else.
       const res = await api.guest();
       setToken(res.token);
+      setCookieSessionActive(true);
       localStorage.removeItem('ggpoker.guest');
       setGuest(false);
       setUser(res.user);
@@ -354,6 +389,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const res = await api.login(loginId, pw);
     markEntered();
     setToken(res.token);
+    setCookieSessionActive(true);
     localStorage.removeItem('ggpoker.guest');
     setGuest(false);
     setUser(res.user);
@@ -369,6 +405,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const res = await api.register(data);
     markEntered();
     setToken(res.token);
+    setCookieSessionActive(true);
     localStorage.removeItem('ggpoker.guest');
     setGuest(false);
     setUser(res.user);
@@ -386,6 +423,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     try { await api.logout(); } catch { /* ignore */ }
     clearEntered();
     setToken(null);
+    setCookieSessionActive(false);
     localStorage.removeItem('ggpoker.guest');
     setGuest(false);
     setUser(null);

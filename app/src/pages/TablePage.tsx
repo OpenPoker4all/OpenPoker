@@ -5,7 +5,7 @@ import { EMERALD_RAIL_RATIO } from '../game/tableStage';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { seatFlag } from '../lib/seatFlag';
 import { useApp } from '../lib/store';
-import { api, chips, getToken } from '../lib/api';
+import { api, chips, getToken, hasAuthSession } from '../lib/api';
 import { sound } from '../lib/sound';
 import { PlayingCard } from '../components/Card';
 import { FxEffect, type FxName } from '../components/FxEffect';
@@ -480,11 +480,10 @@ export function TablePage({ tableId }: { tableId: string }) {
   // (Add Chips, the cashier) hands back a new user object and must not leave and rejoin the table.
   const userKey = user ? String(user.id) : '';
   const connect = useCallback(() => {
-    if (!userKey) return;
+    if (!userKey || !hasAuthSession()) return;
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
     const token = getToken();
-    if (!token) return;
-    const ws = new WebSocket(`${proto}://${location.host}/ws`, ['dangg.v1', `auth.${token}`]);
+    const ws = new WebSocket(`${proto}://${location.host}/ws`, token ? ['dangg.v1', `auth.${token}`] : ['dangg.v1']);
     wsRef.current = ws;
     ws.onopen = () => {
       if (wsRef.current !== ws) return;
@@ -889,8 +888,9 @@ export function TablePage({ tableId }: { tableId: string }) {
 
   useEffect(() => {
     // Guests have no account, so there are no notes to load (the request would only return 401).
-    if (!getToken()) return;
-    fetch('/api/notes', { headers: { authorization: `Bearer ${getToken()}` } })
+    if (!hasAuthSession()) return;
+    const token = getToken();
+    fetch('/api/notes', token ? { headers: { authorization: `Bearer ${token}` } } : undefined)
       .then((r) => r.json())
       .then((d) => {
         const m: Record<string, { note: string; color: string }> = {};

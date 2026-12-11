@@ -160,3 +160,77 @@ test('listCreators includes published contributor_submissions plugins alongside 
   assert.equal(creators[0].plugins[0].id, 'contrib-rake-lab');
   assert.equal(creators[0].plugins[0].name, 'Rake Lab');
 });
+
+test('setClubSlug enforces 7-day rename cooldown, prevents alias hijacking, and resolves retired slug redirects', () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec(`
+    CREATE TABLE users(id INTEGER PRIMARY KEY, nick TEXT, avatar TEXT, country TEXT, banned INTEGER DEFAULT 0, deleted_at TEXT);
+    CREATE TABLE organizer_billing_memberships(user_id INTEGER, role TEXT, active INTEGER, expires_at TEXT, PRIMARY KEY(user_id, role));
+    CREATE TABLE organizer_club_profiles(owner_id INTEGER PRIMARY KEY, name TEXT, description TEXT, entry_fee_cents INTEGER DEFAULT 100);
+    INSERT INTO users VALUES (1, 'OwnerOne', '', 'RO', 0, NULL), (2, 'OwnerTwo', '', 'RO', 0, NULL), (3, 'OwnerThree', '', 'RO', 0, NULL);
+    INSERT INTO organizer_billing_memberships VALUES
+      (1, 'organizer', 1, '2099-01-01T00:00:00Z'),
+      (2, 'organizer', 1, '2099-01-01T00:00:00Z'),
+      (3, 'organizer', 1, '2099-01-01T00:00:00Z');
+    INSERT INTO organizer_club_profiles VALUES (1, 'Royal Club', 'VIP', 0);
+  `);
+
+  let clock = Date.parse('2026-12-01T12:00:00Z');
+  const tenants = createTenantSubdomains({ db, now: () => clock, baseDomain: 'openplayers.live' });
+
+  // Initial auto-slug allows one immediate customization.
+  assert.equal(tenants.ensureClubSlug(1, 'Royal Club'), 'royal-club');
+  const firstRename = tenants.setClubSlug({ ownerId: 1, actorId: 1, slug: 'royal-aces' });
+  assert.equal(firstRename.slug, 'royal-aces');
+  assert.ok(firstRename.nextRenameAt);
+
+  // Idempotent save with identical slug is permitted inside cooldown.
+  assert.equal(tenants.setClubSlug({ ownerId: 1, actorId: 1, slug: 'royal-aces' }).slug, 'royal-aces');
+
+  // Second rename within 7 days fails with 429 cooldown.
+  clock += 2 * 24 * 60 * 60 * 1000;
+  assert.throws(
+    () => tenants.setClubSlug({ ownerId: 1, actorId: 1, slug: 'royal-crown' }),
+    (err) => err.status === 429 && err.code === 'SLUG_RENAME_COOLDOWN',
+  );
+
+  // Retired alias cannot be hijacked by another club, nor claimed automatically by ensureClubSlug.
+  assert.throws(
+    () => tenants.setClubSlug({ ownerId: 2, actorId: 2, slug: 'royal-club' }),
+    (err) => err.status === 409 && err.code === 'SLUG_RESERVED_BY_OTHER_CLUB',
+  );
+  assert.equal(tenants.ensureClubSlug(3, 'Royal Club'), 'royal-club-2');
+
+  // After 7 days, owner can rename again; all retired slugs redirect to the newest canonical slug.
+  clock += 5 * 24 * 60 * 60 * 1000 + 1000;
+  const secondRename = tenants.setClubSlug({ ownerId: 1, actorId: 1, slug: 'royal-crown' });
+  assert.equal(secondRename.slug, 'royal-crown');
+
+  assert.equal(tenants.resolveSlugRedirect('royal-crown'), null);
+  assert.deepEqual(tenants.resolveSlugRedirect('royal-club'), {
+    fromSlug: 'royal-club',
+    toSlug: 'royal-crown',
+    ownerId: 1,
+    url: 'https://royal-crown.openplayers.live',
+    previewPath: '/c/royal-crown',
+  });
+  assert.deepEqual(tenants.resolveSlugRedirect('royal-aces'), {
+    fromSlug: 'royal-aces',
+    toSlug: 'royal-crown',
+    ownerId: 1,
+    url: 'https://royal-crown.openplayers.live',
+    previewPath: '/c/royal-crown',
+  });
+
+  const resolvedAlias = tenants.resolveCasinoBySlug('royal-aces');
+  assert.equal(resolvedAlias.slug, 'royal-crown');
+  assert.equal(resolvedAlias.redirectedFrom, 'royal-aces');
+  assert.equal(resolvedAlias.url, 'https://royal-crown.openplayers.live');
+
+  // Original owner can reclaim their own retired alias once cooldown elapses again.
+  clock += 7 * 24 * 60 * 60 * 1000 + 1000;
+  const reclaimed = tenants.setClubSlug({ ownerId: 1, actorId: 1, slug: 'royal-aces' });
+  assert.equal(reclaimed.slug, 'royal-aces');
+  assert.equal(tenants.resolveSlugRedirect('royal-aces'), null);
+  assert.equal(tenants.resolveSlugRedirect('royal-crown')?.toSlug, 'royal-aces');
+});

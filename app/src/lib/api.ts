@@ -206,6 +206,7 @@ export function usersQuery(filters: Partial<AdminUserFilters>): string {
 }
 
 const TOKEN_KEY = 'ggpoker.token';
+let cookieSessionActive = false;
 
 export function getToken() {
   return localStorage.getItem(TOKEN_KEY);
@@ -214,6 +215,14 @@ export function getToken() {
 export function setToken(t: string | null) {
   if (t) localStorage.setItem(TOKEN_KEY, t);
   else localStorage.removeItem(TOKEN_KEY);
+}
+
+export function setCookieSessionActive(active: boolean) {
+  cookieSessionActive = Boolean(active);
+}
+
+export function hasAuthSession() {
+  return Boolean(getToken()) || cookieSessionActive;
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -303,6 +312,7 @@ export const api = {
   createPropBet: (data: PropBetDraft) => request<{ bet: PropBet; balance: number }>('/api/propbets', { method: 'POST', body: JSON.stringify(data) }),
   joinPropBet: (id: number) => request<{ bet: PropBet; balance: number }>(`/api/propbets/${id}/join`, { method: 'POST', body: '{}' }),
   logout: () => request('/api/auth/logout', { method: 'POST' }),
+  session: () => request<{ authenticated: boolean; user: User | null; settings: any }>('/api/auth/session'),
   me: () => request<{ user: User; settings: any }>('/api/me'),
   myTickets: () => request<{ tickets: MyTicket[] }>('/api/me/tickets'),
   saveSettings: (settings: any) => request('/api/me/settings', { method: 'POST', body: JSON.stringify(settings) }),

@@ -3,6 +3,7 @@ import { ensureOrganizerBadge } from './organizer-chip-badges.js';
 import { clubLibrary } from './club-library.js';
 
 export const DEFAULT_TENANT_DOMAIN = (process.env.OPENPLAYERS_TENANT_DOMAIN || 'openplayers.live').trim().toLowerCase();
+export const DEFAULT_SLUG_RENAME_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
 
 export const RESERVED_SUBDOMAINS = new Set([
   'www', 'api', 'admin', 'app', 'mail', 'smtp', 'imap', 'pop', 'ftp', 'dns', 'ns1', 'ns2',
@@ -71,18 +72,37 @@ export function isAllowedTenantHost(rawHost, baseDomain = DEFAULT_TENANT_DOMAIN)
   return parsed.kind === 'creator' || parsed.kind === 'casino';
 }
 
-export function createTenantSubdomains({ db, now = Date.now, baseDomain = DEFAULT_TENANT_DOMAIN }) {
+export function createTenantSubdomains({
+  db,
+  now = Date.now,
+  baseDomain = DEFAULT_TENANT_DOMAIN,
+  renameCooldownMs = DEFAULT_SLUG_RENAME_COOLDOWN_MS,
+}) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS organizer_club_slugs (
       owner_id INTEGER PRIMARY KEY,
       slug TEXT NOT NULL UNIQUE,
-      updated_at TEXT NOT NULL
+      updated_at TEXT NOT NULL,
+      last_renamed_at TEXT
     );
+    CREATE TABLE IF NOT EXISTS organizer_club_slug_aliases (
+      slug TEXT PRIMARY KEY,
+      owner_id INTEGER NOT NULL,
+      target_slug TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_organizer_club_slug_aliases_owner ON organizer_club_slug_aliases(owner_id);
   `);
 
+  const slugCols = db.prepare('PRAGMA table_info(organizer_club_slugs)').all().map((c) => c.name);
+  if (!slugCols.includes('last_renamed_at')) {
+    db.exec('ALTER TABLE organizer_club_slugs ADD COLUMN last_renamed_at TEXT');
+  }
+
   const stamp = () => new Date(now()).toISOString();
-  const findByOwner = (ownerId) => db.prepare('SELECT owner_id, slug, updated_at FROM organizer_club_slugs WHERE owner_id=?').get(ownerId);
-  const findBySlug = (slug) => db.prepare('SELECT owner_id, slug, updated_at FROM organizer_club_slugs WHERE slug=?').get(slug);
+  const findByOwner = (ownerId) => db.prepare('SELECT owner_id, slug, updated_at, last_renamed_at FROM organizer_club_slugs WHERE owner_id=?').get(ownerId);
+  const findBySlug = (slug) => db.prepare('SELECT owner_id, slug, updated_at, last_renamed_at FROM organizer_club_slugs WHERE slug=?').get(slug);
+  const findAliasBySlug = (slug) => db.prepare('SELECT slug, owner_id, target_slug, created_at FROM organizer_club_slug_aliases WHERE slug=?').get(slug);
 
   function defaultBaseSlug(ownerId, clubName) {
     let base = normalizeSlug(clubName);
@@ -111,7 +131,7 @@ export function createTenantSubdomains({ db, now = Date.now, baseDomain = DEFAUL
     const insert = db.prepare('INSERT OR IGNORE INTO organizer_club_slugs(owner_id, slug, updated_at) VALUES (?, ?, ?)');
     for (let attempt = 0; attempt < 100; attempt++) {
       const candidate = attempt === 0 ? base : `${base}-${attempt + 1}`.slice(0, 32);
-      if (RESERVED_SUBDOMAINS.has(candidate)) continue;
+      if (RESERVED_SUBDOMAINS.has(candidate) || findAliasBySlug(candidate)) continue;
       const res = insert.run(id, candidate, ts);
       if (res.changes > 0) return candidate;
       const raced = findByOwner(id);
@@ -120,6 +140,13 @@ export function createTenantSubdomains({ db, now = Date.now, baseDomain = DEFAUL
     const fallback = `club-${id}`;
     insert.run(id, fallback, ts);
     return findByOwner(id)?.slug || fallback;
+  }
+
+  function nextRenameIso(lastRenamedAt) {
+    if (!lastRenamedAt || renameCooldownMs <= 0) return null;
+    const ms = Date.parse(lastRenamedAt);
+    if (!Number.isFinite(ms)) return null;
+    return new Date(ms + renameCooldownMs).toISOString();
   }
 
   function setClubSlug({ ownerId, actorId, slug }) {
@@ -135,15 +162,87 @@ export function createTenantSubdomains({ db, now = Date.now, baseDomain = DEFAUL
     if (taken && taken.owner_id !== id) {
       throw Object.assign(new Error(`"${check.slug}.${baseDomain}" is already taken by another club.`), { status: 409 });
     }
-    db.prepare(`
-      INSERT INTO organizer_club_slugs(owner_id, slug, updated_at) VALUES (?, ?, ?)
-      ON CONFLICT(owner_id) DO UPDATE SET slug=excluded.slug, updated_at=excluded.updated_at
-    `).run(id, check.slug, stamp());
+    const aliasTaken = findAliasBySlug(check.slug);
+    if (aliasTaken && aliasTaken.owner_id !== id) {
+      throw Object.assign(
+        new Error(`"${check.slug}.${baseDomain}" belongs to another club's retired address and cannot be claimed.`),
+        { status: 409, code: 'SLUG_RESERVED_BY_OTHER_CLUB' },
+      );
+    }
+
+    const existing = findByOwner(id);
+    if (existing && existing.slug === check.slug) {
+      return {
+        ownerId: id,
+        slug: check.slug,
+        url: `https://${check.slug}.${baseDomain}`,
+        previewPath: `/c/${check.slug}`,
+        nextRenameAt: nextRenameIso(existing.last_renamed_at),
+      };
+    }
+
+    const nowMs = Number(now());
+    if (existing && existing.last_renamed_at && renameCooldownMs > 0) {
+      const lastMs = Date.parse(existing.last_renamed_at);
+      if (Number.isFinite(lastMs) && nowMs - lastMs < renameCooldownMs) {
+        const nextRenameAt = new Date(lastMs + renameCooldownMs).toISOString();
+        throw Object.assign(
+          new Error(`Club website address can only be changed once every 7 days. Next change available on ${nextRenameAt.slice(0, 10)}.`),
+          { status: 429, code: 'SLUG_RENAME_COOLDOWN', nextRenameAt },
+        );
+      }
+    }
+
+    const ts = new Date(nowMs).toISOString();
+    db.exec('SAVEPOINT set_club_slug');
+    try {
+      if (existing) {
+        db.prepare('UPDATE organizer_club_slugs SET slug=?, updated_at=?, last_renamed_at=? WHERE owner_id=?')
+          .run(check.slug, ts, ts, id);
+        db.prepare('DELETE FROM organizer_club_slug_aliases WHERE slug=? AND owner_id=?').run(check.slug, id);
+        db.prepare(`
+          INSERT INTO organizer_club_slug_aliases(slug, owner_id, target_slug, created_at)
+          VALUES (?, ?, ?, ?)
+          ON CONFLICT(slug) DO UPDATE SET target_slug=excluded.target_slug, created_at=excluded.created_at
+        `).run(existing.slug, id, check.slug, ts);
+        db.prepare('UPDATE organizer_club_slug_aliases SET target_slug=? WHERE owner_id=?').run(check.slug, id);
+      } else {
+        db.prepare('INSERT INTO organizer_club_slugs(owner_id, slug, updated_at, last_renamed_at) VALUES (?, ?, ?, ?)')
+          .run(id, check.slug, ts, ts);
+      }
+      db.exec('RELEASE SAVEPOINT set_club_slug');
+    } catch (err) {
+      db.exec('ROLLBACK TO SAVEPOINT set_club_slug');
+      db.exec('RELEASE SAVEPOINT set_club_slug');
+      throw err;
+    }
+
     return {
       ownerId: id,
       slug: check.slug,
       url: `https://${check.slug}.${baseDomain}`,
       previewPath: `/c/${check.slug}`,
+      nextRenameAt: nextRenameIso(ts),
+    };
+  }
+
+  function resolveSlugRedirect(rawSlug) {
+    const check = validateClubSlug(rawSlug);
+    if (!check.ok) return null;
+    if (findBySlug(check.slug)) return null;
+    const alias = findAliasBySlug(check.slug);
+    if (!alias) return null;
+    const ownerActive = db.prepare('SELECT 1 FROM users WHERE id=? AND banned=0 AND deleted_at IS NULL').get(alias.owner_id);
+    if (!ownerActive) return null;
+    const current = findByOwner(alias.owner_id);
+    const toSlug = current?.slug || alias.target_slug;
+    if (!toSlug || toSlug === check.slug) return null;
+    return {
+      fromSlug: check.slug,
+      toSlug,
+      ownerId: alias.owner_id,
+      url: `https://${toSlug}.${baseDomain}`,
+      previewPath: `/c/${toSlug}`,
     };
   }
 
@@ -156,8 +255,15 @@ export function createTenantSubdomains({ db, now = Date.now, baseDomain = DEFAUL
   function resolveCasinoBySlug(rawSlug, { viewerId = null } = {}) {
     const check = validateClubSlug(rawSlug);
     if (!check.ok) return null;
-    const row = findBySlug(check.slug);
-    if (!row) return null;
+    let row = findBySlug(check.slug);
+    let redirectedFrom = null;
+    if (!row) {
+      const redirect = resolveSlugRedirect(check.slug);
+      if (!redirect) return null;
+      row = findBySlug(redirect.toSlug);
+      if (!row) return null;
+      redirectedFrom = redirect.fromSlug;
+    }
     const ownerId = row.owner_id;
     const user = db.prepare('SELECT id, nick, avatar, country FROM users WHERE id=? AND banned=0 AND deleted_at IS NULL').get(ownerId);
     if (!user) return null;
@@ -177,6 +283,7 @@ export function createTenantSubdomains({ db, now = Date.now, baseDomain = DEFAUL
         active: false,
         ownerId,
         slug: row.slug,
+        ...(redirectedFrom ? { redirectedFrom } : {}),
         url: `https://${row.slug}.${baseDomain}`,
         previewPath: `/c/${row.slug}`,
         name: clubName,
@@ -242,6 +349,7 @@ export function createTenantSubdomains({ db, now = Date.now, baseDomain = DEFAUL
       active: true,
       ownerId,
       slug: row.slug,
+      ...(redirectedFrom ? { redirectedFrom } : {}),
       url: `https://${row.slug}.${baseDomain}`,
       previewPath: `/c/${row.slug}`,
       name: clubName,
@@ -323,6 +431,7 @@ export function createTenantSubdomains({ db, now = Date.now, baseDomain = DEFAUL
     baseDomain,
     ensureClubSlug,
     setClubSlug,
+    resolveSlugRedirect,
     resolveCasinoBySlug,
     listCreators,
   };

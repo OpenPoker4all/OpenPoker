@@ -1,13 +1,20 @@
 // The server writes one JSON data line per event; comments are heartbeats.
-export function subscribeNotifications(getToken: () => string | null, notify: (data: string) => void, retryMs = 5000) {
+export function subscribeNotifications(
+  getToken: () => string | null,
+  notify: (data: string) => void,
+  retryMs = 5000,
+  hasSession: () => boolean = () => Boolean(getToken()),
+) {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout>;
   async function connect() {
     const token = getToken();
-    if (!token || controller.signal.aborted) return;
+    if ((!token && !hasSession()) || controller.signal.aborted) return;
     try {
+      const headers: Record<string, string> = { accept: 'text/event-stream' };
+      if (token) headers.authorization = `Bearer ${token}`;
       const response = await fetch('/api/notifications/stream', {
-        headers: { authorization: `Bearer ${token}`, accept: 'text/event-stream' }, signal: controller.signal,
+        headers, signal: controller.signal,
       });
       if (response.status === 401 || response.status === 403) return;
       if (!response.ok || !response.body) throw new Error('Notification stream unavailable');

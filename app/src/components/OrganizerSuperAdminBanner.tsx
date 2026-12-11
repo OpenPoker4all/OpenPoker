@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../lib/store';
 import { getToken } from '../lib/api';
-import { tenantApi } from '../lib/tenant-api';
+import { clubCasinoShareUrl, tenantApi } from '../lib/tenant-api';
 import { copyToClipboard } from '../lib/clipboard';
 import '../tenant-hub.css';
 
@@ -18,7 +18,8 @@ export function OrganizerSuperAdminBanner({ userId, onNavigateTab }: { userId: n
 
   useEffect(() => {
     let live = true;
-    fetch(`/api/organizers/${userId}`, { headers: { authorization: `Bearer ${getToken()}` } })
+    const token = getToken();
+    fetch(`/api/organizers/${userId}`, token ? { headers: { authorization: `Bearer ${token}` } } : undefined)
       .then((r) => (r.ok ? r.json() : null))
       .then((club) => {
         if (!live || !club) return;
@@ -53,7 +54,7 @@ export function OrganizerSuperAdminBanner({ userId, onNavigateTab }: { userId: n
 
   const copyShareUrl = async () => {
     if (!slug) return;
-    const share = `${window.location.origin}/#/c/${slug}`;
+    const share = casinoUrl || clubCasinoShareUrl(slug);
     if (await copyToClipboard(share)) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
@@ -110,7 +111,7 @@ export function OrganizerSuperAdminBanner({ userId, onNavigateTab }: { userId: n
           </form>
           {slug && (
             <p style={{ margin: 0, color: '#a9a1b0', fontSize: 12 }}>
-              Shareable immediately at <code>https://{slug}.openplayers.live</code> (or <code>{window.location.origin}/#/c/{slug}</code>).
+              Shareable immediately at <code>{casinoUrl || clubCasinoShareUrl(slug)}</code>.
             </p>
           )}
         </>
