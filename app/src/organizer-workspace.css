@@ -33,7 +33,9 @@
 .ow-workspace label { line-height: 1.6; }
 .ow-profile-form label,.ow-share { display: grid; gap: 8px; }
 .ow-workspace small { color: #afc3b7; line-height: 1.55; font-size: 13px; }
-.ow-profile-form :is(input,textarea),.ow-share input { width: 100%; box-sizing: border-box; min-height: 44px; color: #f3f5ee; background: #0b1510; border: 1px solid #667d6d; border-radius: 8px; padding: 12px; font: inherit; }
+.ow-profile-form :is(input:not([type=checkbox]),textarea,select),.ow-share input { width: 100%; box-sizing: border-box; min-height: 44px; color: #f3f5ee; background: #0b1510; border: 1px solid #667d6d; border-radius: 8px; padding: 12px; font: inherit; font-size: 16px; }
+.ow-profile-form .ow-check { display: flex; flex-direction: row; align-items: center; gap: 10px; }
+.ow-profile-form .ow-check input { width: 20px; height: 20px; accent-color: #d7bb7c; }
 .ow-share { margin: 24px 0; }
 .ow-profile-form button { justify-self: start; }
 .ow-members { list-style: none; padding: 0; }
@@ -44,7 +46,7 @@
 .ow-workspace .mp-account-panel { min-width: 0; margin-bottom: 18px; }
 .ow-workspace .mp-account-panel :is(input,select,textarea) { max-width: 100%; box-sizing: border-box; }
 .ow-workspace .mp-account-panel code { overflow-wrap: anywhere; }
-@media(max-width:700px) { .ow-workspace { padding: 0 12px; } .ow-grid { grid-template-columns: 1fr; gap: 0; } .ow-card { padding: 18px; } .ow-tabs a { flex-basis: 28%; font-size: 13px; white-space: normal; } .ow-heading { padding-top: 24px; } .ow-workspace .mp-account-grid,.ow-workspace .mf-form-grid { grid-template-columns: 1fr; } }
+@media(max-width:700px) { .ow-workspace { padding: 0 12px; } .ow-grid { grid-template-columns: 1fr; gap: 0; } .ow-card { padding: 16px; } .ow-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; } .ow-tabs::-webkit-scrollbar { display: none; } .ow-tabs a { flex: 0 0 auto; padding: 10px 14px; font-size: 13px; white-space: nowrap; } .ow-heading { padding: 14px 0 10px; } .ow-workspace .mp-account-grid,.ow-workspace .mf-form-grid { grid-template-columns: 1fr; } }
 @media(prefers-reduced-motion:reduce) { .ow-workspace * { scroll-behavior: auto; } }
 
 @media(max-width:360px) { .platform-workspace .workspace-intro .profile-workspace-tabs button { padding-inline: 2px; font-size: 12px; } }

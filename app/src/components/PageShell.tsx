@@ -6,8 +6,9 @@ import { MobileShell } from './mobile/MobileShell';
 import { useIsPhone } from '../lib/useIsPhone';
 import { AccountRail } from './AccountRail';
 
-export function PageShell({ activeTop, children, subnav }: {
+export function PageShell({ activeTop, title: explicitTitle, children, subnav }: {
   activeTop: string;
+  title?: string;
   children: React.ReactNode;
   subnav?: React.ReactNode;
 }) {
@@ -18,11 +19,12 @@ export function PageShell({ activeTop, children, subnav }: {
     const titles: Record<string, string> = {
       '/cashier': 'Cashier', '/missions': 'Missions', '/dangg-pass': 'OpenPlayers Pass', '/leaderboard': 'Leaderboard',
       '/tournaments': 'Tournaments', '/slots': 'Slots', '/settings': 'Settings', '/promotions': 'Promotions',
-      '/organizers': 'Organizers', '/rewards': 'OpenPlayers Rewards', '/responsible-gaming': 'Responsible gaming',
+      '/organizers': 'Organizers', '/organiser': 'Organizer', '/creators': 'Creators', '/contributor': 'Creator Studio',
+      '/marketplace': 'Marketplace', '/rewards': 'OpenPlayers Rewards', '/responsible-gaming': 'Responsible gaming',
       '/elo': 'ELO', '/support': 'Support', '/profile': 'Profile', '/hand-history': 'Hand history',
       '/propbet': 'Prop bet', '/ocean': 'OpenPlayers Rewards', '/ggcare': 'Player Care', '/honeymoon': 'Honeymoon', '/admin': 'Admin',
     };
-    const title = path.startsWith('/slots/') ? 'Slots' : titles[path];
+    const title = explicitTitle || (path.startsWith('/slots/') ? 'Slots' : path.startsWith('/c/') ? 'Club Casino' : titles[path]);
     return <MobileShell title={title} showBrand={!title}>{subnav}{children}</MobileShell>;
   }
   return (

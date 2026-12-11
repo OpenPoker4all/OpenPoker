@@ -90,3 +90,73 @@ test('listCreators queries marketplace_publishers and marketplace_commerce_offer
   assert.equal(creators[0].pluginCount, 1);
   assert.equal(creators[0].plugins[0].id, 'turbo-hud');
 });
+
+test('resolveCasinoBySlug returns club branding, chip unit, tiers, enabled tables, plugins, reputation and membership status', () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec(`
+    CREATE TABLE users(id INTEGER PRIMARY KEY, nick TEXT, avatar TEXT, country TEXT, banned INTEGER DEFAULT 0, deleted_at TEXT);
+    CREATE TABLE organizer_billing_memberships(user_id INTEGER, role TEXT, active INTEGER, expires_at TEXT, PRIMARY KEY(user_id, role));
+    CREATE TABLE organizer_club_profiles(owner_id INTEGER PRIMARY KEY, name TEXT, description TEXT, entry_fee_cents INTEGER DEFAULT 100);
+    CREATE TABLE organizer_club_chip_settings(owner_id INTEGER PRIMARY KEY, chip_unit TEXT, chip_unit_note TEXT, updated_at TEXT);
+    CREATE TABLE organizer_club_members(organizer_id INTEGER, user_id INTEGER, status TEXT, message TEXT, created_at TEXT, updated_at TEXT, PRIMARY KEY(organizer_id, user_id));
+    CREATE TABLE organizer_club_votes(organizer_id INTEGER, user_id INTEGER, stars INTEGER, PRIMARY KEY(organizer_id, user_id));
+    CREATE TABLE tables(id TEXT PRIMARY KEY, owner_id INTEGER, private INTEGER, play_money INTEGER, enabled INTEGER, name TEXT, game TEXT, sb INTEGER, bb INTEGER, min_buyin INTEGER, max_buyin INTEGER, seats INTEGER, rake_percent INTEGER, rake_cap INTEGER);
+    CREATE TABLE club_subscription_tiers(id TEXT PRIMARY KEY, organizer_id INTEGER, slug TEXT, name TEXT, description TEXT, period TEXT, price_cents INTEGER, included_club_chips INTEGER, includes_world_salon INTEGER, active INTEGER, created_at TEXT, updated_at TEXT);
+    CREATE TABLE marketplace_products(id TEXT PRIMARY KEY, name TEXT, category TEXT, summary TEXT, status TEXT);
+    CREATE TABLE marketplace_entitlements(id TEXT PRIMARY KEY, product_id TEXT, user_id INTEGER, status TEXT, expires_at TEXT);
+    CREATE TABLE marketplace_orders(id TEXT PRIMARY KEY, product_id TEXT, buyer_user_id INTEGER, status TEXT);
+    CREATE TABLE marketplace_paid_access(id TEXT PRIMARY KEY, order_id TEXT, product_id TEXT, user_id INTEGER, status TEXT, starts_at TEXT, expires_at TEXT);
+
+    INSERT INTO users VALUES (1, 'OwnerDan', 'a.png', 'RO', 0, NULL), (3, 'MemberBob', '', 'RO', 0, NULL);
+    INSERT INTO organizer_billing_memberships VALUES (1, 'organizer', 1, '2099-01-01T00:00:00Z');
+    INSERT INTO organizer_club_profiles VALUES (1, 'Royal Casino', 'VIP room', 0);
+    INSERT INTO organizer_club_chip_settings VALUES (1, 'EUR', '1 EUR club chip', '2026-01-01T00:00:00Z');
+    INSERT INTO organizer_club_members VALUES (1, 3, 'approved', '', '2026-01-01', '2026-01-01');
+    INSERT INTO organizer_club_votes VALUES (1, 3, 5);
+    INSERT INTO tables VALUES ('t1', 1, 1, 0, 1, 'VIP Holdem', 'holdem', 50, 100, 10000, 20000, 6, 5, 300);
+    INSERT INTO tables VALUES ('t-disabled', 1, 1, 0, 0, 'Hidden Disabled', 'holdem', 50, 100, 10000, 20000, 6, 5, 300);
+    INSERT INTO club_subscription_tiers VALUES ('tier-1', 1, 'vip', 'VIP Pass', 'All access', 'monthly', 2500, 25000, 1, 1, '2026-01-01', '2026-01-01');
+    INSERT INTO marketplace_products VALUES ('squeeze-3d', '3D Card Squeeze', 'customization', 'Peel cards in 3D', 'available');
+    INSERT INTO marketplace_entitlements VALUES ('ent-1', 'squeeze-3d', 1, 'active', NULL);
+  `);
+
+  const tenants = createTenantSubdomains({ db, baseDomain: 'openplayers.live' });
+  tenants.ensureClubSlug(1, 'Royal Casino');
+
+  const ownerView = tenants.resolveCasinoBySlug('royal-casino', { viewerId: 1 });
+  assert.equal(ownerView.membershipStatus, 'owner');
+  assert.equal(ownerView.chipUnit, 'EUR');
+  assert.equal(ownerView.chipUnitNote, '1 EUR club chip');
+  assert.ok(ownerView.badge?.monogram);
+  assert.deepEqual({ ...ownerView.reputation }, { votes: 1, stars: 5 });
+  assert.equal(ownerView.liveTables.length, 1);
+  assert.equal(ownerView.liveTables[0].id, 't1');
+  assert.equal(ownerView.tiers.length, 1);
+  assert.equal(ownerView.tiers[0].includes_world_salon, true);
+  assert.equal(ownerView.plugins.length, 1);
+  assert.equal(ownerView.plugins[0].id, 'squeeze-3d');
+
+  const memberView = tenants.resolveCasinoBySlug('royal-casino', { viewerId: 3 });
+  assert.equal(memberView.membershipStatus, 'approved');
+});
+
+test('listCreators includes published contributor_submissions plugins alongside marketplace_commerce_offers', () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec(`
+    CREATE TABLE users(id INTEGER PRIMARY KEY, nick TEXT, avatar TEXT, country TEXT, banned INTEGER DEFAULT 0, deleted_at TEXT);
+    CREATE TABLE marketplace_publishers(id TEXT PRIMARY KEY, owner_user_id INTEGER UNIQUE, display_name TEXT, kind TEXT, status TEXT);
+    CREATE TABLE marketplace_products(id TEXT PRIMARY KEY, name TEXT, category TEXT, summary TEXT, status TEXT);
+    CREATE TABLE marketplace_commerce_offers(product_id TEXT PRIMARY KEY, publisher_id TEXT);
+    CREATE TABLE contributor_submissions(id TEXT PRIMARY KEY, user_id INTEGER, publisher_id TEXT, plugin_id TEXT, pr_number INTEGER, head_sha TEXT, notes TEXT, proof_json TEXT, status TEXT);
+    INSERT INTO users VALUES (2, 'DansiDanutz', '', 'RO', 0, NULL);
+    INSERT INTO marketplace_publishers VALUES ('pub-dan', 2, 'DansiDanutz', 'individual', 'approved');
+    INSERT INTO marketplace_products VALUES ('contrib-rake-lab', 'Rake Lab', 'extensions', 'Interactive rake comparison workbench', 'available');
+    INSERT INTO contributor_submissions VALUES ('sub-1', 2, 'pub-dan', 'rake-lab', 1, 'abc', 'notes', '{}', 'published');
+  `);
+  const tenants = createTenantSubdomains({ db, baseDomain: 'openplayers.live' });
+  const creators = tenants.listCreators();
+  assert.equal(creators.length, 1);
+  assert.equal(creators[0].pluginCount, 1);
+  assert.equal(creators[0].plugins[0].id, 'contrib-rake-lab');
+  assert.equal(creators[0].plugins[0].name, 'Rake Lab');
+});

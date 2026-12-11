@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useApp } from '../lib/store';
 import { getToken } from '../lib/api';
 import { tenantApi } from '../lib/tenant-api';
+import { copyToClipboard } from '../lib/clipboard';
 import '../tenant-hub.css';
 
 export function OrganizerSuperAdminBanner({ userId, onNavigateTab }: { userId: number; onNavigateTab: (tab: 'management' | 'my-casino' | 'my-tables' | 'transfers' | 'nervixpay') => void }) {
@@ -11,6 +12,7 @@ export function OrganizerSuperAdminBanner({ userId, onNavigateTab }: { userId: n
   const [casinoUrl, setCasinoUrl] = useState('');
   const [active, setActive] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
 
@@ -49,6 +51,17 @@ export function OrganizerSuperAdminBanner({ userId, onNavigateTab }: { userId: n
     }
   };
 
+  const copyShareUrl = async () => {
+    if (!slug) return;
+    const share = `${window.location.origin}/#/c/${slug}`;
+    if (await copyToClipboard(share)) {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } else {
+      setMsg(`Share link: ${share}`);
+    }
+  };
+
   return (
     <section className="th-setup-banner" aria-label="Casino Super Admin Setup">
       <div className="th-setup-top">
@@ -59,13 +72,16 @@ export function OrganizerSuperAdminBanner({ userId, onNavigateTab }: { userId: n
           </h3>
           <p style={{ margin: 0, color: '#b7b0be', fontSize: 13 }}>
             {active
-              ? 'Your independent casino website is included in your monthly subscription. Add plugins, open tables, and invite players directly.'
+              ? 'Your independent casino website is live inside your monthly subscription. Add plugins, open tables, and share your link directly.'
               : 'Your $9/mo Organizer subscription includes your own <club>.openplayers.live website, 100,000 Cash Chips, and unlocks all Marketplace plugins.'}
           </p>
         </div>
         <div className="th-actions">
           {active && slug ? (
-            <button type="button" className="th-btn th-btn-primary" onClick={() => navigate(`/c/${slug}`)}>Preview My Casino →</button>
+            <>
+              <button type="button" className="th-btn th-btn-primary" onClick={() => navigate(`/c/${slug}`)}>Open My Casino →</button>
+              <button type="button" className="th-btn" onClick={() => void copyShareUrl()}>{copied ? 'Link Copied ✓' : 'Copy Share Link'}</button>
+            </>
           ) : (
             <button type="button" className="th-btn th-btn-primary" onClick={() => onNavigateTab('management')}>Activate $9/mo Membership →</button>
           )}
@@ -73,24 +89,31 @@ export function OrganizerSuperAdminBanner({ userId, onNavigateTab }: { userId: n
       </div>
 
       {active && (
-        <form className="th-slug-form" onSubmit={saveSlug}>
-          <label className="th-slug-input" aria-label="Casino website subdomain">
-            <input
-              value={draftSlug}
-              onChange={(e) => setDraftSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
-              placeholder="my-club"
-              minLength={3}
-              maxLength={32}
-              required
-            />
-            <span>.openplayers.live</span>
-          </label>
-          <button type="submit" className="th-btn" disabled={saving || !draftSlug || draftSlug === slug}>
-            {saving ? 'Saving…' : 'Update Website URL'}
-          </button>
-          {msg && <span style={{ color: '#86efac', fontSize: 12.5 }}>{msg}</span>}
-          {err && <span role="alert" style={{ color: '#fca5a5', fontSize: 12.5 }}>{err}</span>}
-        </form>
+        <>
+          <form className="th-slug-form" onSubmit={saveSlug}>
+            <label className="th-slug-input" aria-label="Casino website subdomain">
+              <input
+                value={draftSlug}
+                onChange={(e) => setDraftSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
+                placeholder="my-club"
+                minLength={3}
+                maxLength={32}
+                required
+              />
+              <span>.openplayers.live</span>
+            </label>
+            <button type="submit" className="th-btn" disabled={saving || !draftSlug || draftSlug === slug}>
+              {saving ? 'Saving…' : 'Update Website URL'}
+            </button>
+            {msg && <span style={{ color: '#86efac', fontSize: 12.5 }}>{msg}</span>}
+            {err && <span role="alert" style={{ color: '#fca5a5', fontSize: 12.5 }}>{err}</span>}
+          </form>
+          {slug && (
+            <p style={{ margin: 0, color: '#a9a1b0', fontSize: 12 }}>
+              Shareable immediately at <code>{window.location.origin}/#/c/{slug}</code> (custom subdomain <code>{slug}.openplayers.live</code> activates once wildcard DNS is enabled).
+            </p>
+          )}
+        </>
       )}
 
       <ol className="th-setup-steps">

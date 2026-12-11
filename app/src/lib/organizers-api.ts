@@ -1,8 +1,10 @@
 import { getToken } from './api';
+import type { ClubChipBadgeSpec } from './clubChipBadge';
 
 export type ClubMembershipStatus = 'pending' | 'approved' | 'rejected' | 'removed' | null;
 export type OrganizerClub = {
   ownerId: number; membershipActive: boolean; nick: string; avatar: string; country: string; name: string; description: string;
+  slug?: string; casinoUrl?: string; previewPath?: string; badge?: ClubChipBadgeSpec | null;
   entryFeeCents: number; chipUnit?: string; chipUnitNote?: string; memberCount: number; hands30d: number; tournamentEntrants30d: number;
   maxTournamentEntrants: number; cashChipRake30d: number; score: number; pluginsUsed: number; reputation: { votes: number; stars: number | null }; membershipStatus?: ClubMembershipStatus;
   tables?: Array<{ id: string; name: string; game: string; seats: number; minBuyin?: number }>;

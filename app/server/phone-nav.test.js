@@ -15,11 +15,16 @@ test('the Poker tab owns every play route, whatever the game', () => {
   assert.equal(activeNavKey('/?game=plo&play=1'), 'poker');
 });
 
-test('tournaments, casino and account pages light their own tab', () => {
+test('tournaments, casino, clubs and creator ecosystem pages light their own tab', () => {
   assert.equal(activeNavKey('/tournaments'), 'events');
   assert.equal(activeNavKey('/propbet?create=last_longer'), 'events');
   assert.equal(activeNavKey('/slots/wild-jungle'), 'casino');
   assert.equal(activeNavKey('/organizers'), 'organizers');
+  assert.equal(activeNavKey('/organiser?tab=my-casino'), 'organizers');
+  assert.equal(activeNavKey('/c/players-room'), 'organizers');
+  assert.equal(activeNavKey('/creators'), 'me');
+  assert.equal(activeNavKey('/contributor'), 'me');
+  assert.equal(activeNavKey('/marketplace'), 'me');
   assert.equal(activeNavKey('/my-page?tab=wallet'), 'me');
   assert.equal(activeNavKey('/cashier'), 'me');
 });

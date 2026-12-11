@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { ensureOrganizerBadge } from './organizer-chip-badges.js';
+import { clubLibrary } from './club-library.js';
 
 export const DEFAULT_TENANT_DOMAIN = (process.env.OPENPLAYERS_TENANT_DOMAIN || 'openplayers.live').trim().toLowerCase();
 
@@ -145,7 +147,13 @@ export function createTenantSubdomains({ db, now = Date.now, baseDomain = DEFAUL
     };
   }
 
-  function resolveCasinoBySlug(rawSlug) {
+  const hasTable = (tableName) => {
+    try {
+      return Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(tableName));
+    } catch { return false; }
+  };
+
+  function resolveCasinoBySlug(rawSlug, { viewerId = null } = {}) {
     const check = validateClubSlug(rawSlug);
     if (!check.ok) return null;
     const row = findBySlug(check.slug);
@@ -159,6 +167,9 @@ export function createTenantSubdomains({ db, now = Date.now, baseDomain = DEFAUL
     })();
     const clubName = profile?.name || `${user.nick} Club`;
     const active = Boolean(membership);
+    const badge = (() => {
+      try { return ensureOrganizerBadge(db, ownerId, clubName); } catch { return null; }
+    })();
 
     if (!active) {
       return {
@@ -170,13 +181,23 @@ export function createTenantSubdomains({ db, now = Date.now, baseDomain = DEFAUL
         previewPath: `/c/${row.slug}`,
         name: clubName,
         ownerNick: user.nick,
+        ownerAvatar: user.avatar || '',
+        country: user.country || '',
+        badge,
         message: 'This casino website is currently paused until the organizer renews their monthly subscription.',
       };
     }
 
+    const chipSettings = (() => {
+      try { return db.prepare('SELECT chip_unit, chip_unit_note FROM organizer_club_chip_settings WHERE owner_id=?').get(ownerId); } catch { return null; }
+    })();
     const liveTables = (() => {
       try {
-        return db.prepare('SELECT id, name, game, sb, bb, min_buyin, max_buyin, seats, rake_percent, rake_cap FROM tables WHERE owner_id=? AND private=1 AND COALESCE(play_money,0)=0 ORDER BY id DESC LIMIT 50').all(ownerId);
+        const hasEnabled = db.prepare('PRAGMA table_info(tables)').all().some((col) => col.name === 'enabled');
+        const sql = hasEnabled
+          ? 'SELECT id, name, game, sb, bb, min_buyin, max_buyin, seats, rake_percent, rake_cap FROM tables WHERE owner_id=? AND private=1 AND COALESCE(play_money,0)=0 AND COALESCE(enabled,1)=1 ORDER BY id DESC LIMIT 50'
+          : 'SELECT id, name, game, sb, bb, min_buyin, max_buyin, seats, rake_percent, rake_cap FROM tables WHERE owner_id=? AND private=1 AND COALESCE(play_money,0)=0 ORDER BY id DESC LIMIT 50';
+        return db.prepare(sql).all(ownerId);
       } catch { return []; }
     })();
     const liveTournaments = (() => {
@@ -189,6 +210,32 @@ export function createTenantSubdomains({ db, now = Date.now, baseDomain = DEFAUL
         return db.prepare("SELECT COUNT(*) n FROM organizer_club_members WHERE organizer_id=? AND status='approved' AND user_id<>?").get(ownerId, ownerId)?.n || 0;
       } catch { return 0; }
     })();
+    const reputation = (() => {
+      try {
+        const r = db.prepare(`SELECT COUNT(*) votes, ROUND(AVG(v.stars),2) stars FROM organizer_club_votes v
+          JOIN organizer_club_members m USING(organizer_id,user_id) JOIN users u ON u.id=v.user_id
+          WHERE v.organizer_id=? AND m.status='approved' AND u.banned=0 AND u.deleted_at IS NULL`).get(ownerId);
+        return { votes: r?.votes || 0, stars: r?.stars ?? null };
+      } catch { return { votes: 0, stars: null }; }
+    })();
+    const tiers = (() => {
+      try {
+        return db.prepare(`SELECT id, slug, name, description, period, price_cents, included_club_chips, includes_world_salon
+          FROM club_subscription_tiers WHERE organizer_id=? AND active=1 ORDER BY price_cents ASC, name ASC`).all(ownerId)
+          .map((t) => ({ ...t, includes_world_salon: Boolean(t.includes_world_salon) }));
+      } catch { return []; }
+    })();
+    const plugins = (() => {
+      try { return clubLibrary(db, ownerId, stamp()); } catch { return []; }
+    })();
+    const membershipStatus = (() => {
+      const vId = Math.trunc(Number(viewerId));
+      if (!Number.isSafeInteger(vId) || vId < 1) return null;
+      if (vId === ownerId) return 'owner';
+      try {
+        return db.prepare('SELECT status FROM organizer_club_members WHERE organizer_id=? AND user_id=?').get(ownerId, vId)?.status || null;
+      } catch { return null; }
+    })();
 
     return {
       kind: 'casino',
@@ -200,6 +247,13 @@ export function createTenantSubdomains({ db, now = Date.now, baseDomain = DEFAUL
       name: clubName,
       description: profile?.description || '',
       entryFeeCents: profile?.entry_fee_cents ?? 100,
+      chipUnit: chipSettings?.chip_unit || 'PTS',
+      chipUnitNote: chipSettings?.chip_unit_note || '',
+      badge,
+      reputation,
+      membershipStatus,
+      tiers,
+      plugins,
       ownerNick: user.nick,
       ownerAvatar: user.avatar || '',
       country: user.country || '',
@@ -220,9 +274,21 @@ export function createTenantSubdomains({ db, now = Date.now, baseDomain = DEFAUL
         ORDER BY p.display_name ASC, p.id ASC
         LIMIT ? OFFSET ?
       `).all(limit, offset);
+      const hasSubmissions = hasTable('contributor_submissions');
       return publishers.map((pub) => {
         const products = (() => {
           try {
+            if (hasSubmissions) {
+              return db.prepare(`
+                SELECT DISTINCT mp.id, mp.id slug, mp.name, mp.category, mp.summary, mp.status
+                FROM marketplace_products mp
+                WHERE mp.status = 'available' AND (
+                  EXISTS (SELECT 1 FROM marketplace_commerce_offers o WHERE o.product_id = mp.id AND o.publisher_id = ?)
+                  OR EXISTS (SELECT 1 FROM contributor_submissions s WHERE 'contrib-' || s.plugin_id = mp.id AND s.publisher_id = ? AND s.status = 'published')
+                )
+                ORDER BY mp.name ASC LIMIT 20
+              `).all(pub.id, pub.id);
+            }
             return db.prepare(`
               SELECT mp.id, mp.id slug, mp.name, mp.category, mp.summary, mp.status
               FROM marketplace_commerce_offers o

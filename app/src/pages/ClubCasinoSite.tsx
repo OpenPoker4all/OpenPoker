@@ -1,20 +1,32 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, type CSSProperties } from 'react';
 import { PageShell } from '../components/PageShell';
+import { ClubChipBadge } from '../components/ClubChipBadge';
+import { Avatar } from '../components/Avatar';
+import { BADGE_PALETTE_MAP, fallbackClubBadge } from '../lib/clubChipBadge';
+import { organizersApi } from '../lib/organizers-api';
 import { useApp } from '../lib/store';
 import { tenantApi, type TenantCasino } from '../lib/tenant-api';
+import { copyToClipboard } from '../lib/clipboard';
 import { appLocale } from '../lib/appLocale';
 import '../tenant-hub.css';
+
+const usd = (cents: number) =>
+  new Intl.NumberFormat(appLocale(), { style: 'currency', currency: 'USD' }).format(cents / 100);
 
 export function ClubCasinoSite({ slug }: { slug: string }) {
   const { user, navigate } = useApp();
   const [casino, setCasino] = useState<TenantCasino | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [copied, setCopied] = useState(false);
+  const [joinBusy, setJoinBusy] = useState(false);
+  const [joinNotice, setJoinNotice] = useState('');
 
   useEffect(() => {
     let live = true;
     setLoading(true);
     setError('');
+    setJoinNotice('');
     tenantApi.current(slug)
       .then((info) => {
         if (!live) return;
@@ -27,34 +39,79 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
         if (live) setLoading(false);
       });
     return () => { live = false; };
-  }, [slug]);
+  }, [slug, user?.id]);
 
   const isOwner = Boolean(user && casino && user.id === casino.ownerId);
+  const chipUnit = casino?.chipUnit || 'PTS';
+  const resolvedBadge = casino ? (casino.badge || fallbackClubBadge(casino.ownerId, casino.name)) : null;
+  const palette = resolvedBadge ? (BADGE_PALETTE_MAP[resolvedBadge.palette] || BADGE_PALETTE_MAP.gold) : BADGE_PALETTE_MAP.gold;
+  const themeStyle = {
+    '--club-primary': palette.primary,
+    '--club-rim': palette.rim,
+    '--club-accent': palette.accent,
+  } as CSSProperties;
+
+  const shareUrl = casino ? `${window.location.origin}/#/c/${casino.slug}` : '';
+  const cashTables = (casino?.liveTables || []).filter((t) => t.game !== 'spingold');
+  const spinTables = (casino?.liveTables || []).filter((t) => t.game === 'spingold');
+
+  const copyLink = async () => {
+    if (!shareUrl) return;
+    if (await copyToClipboard(shareUrl)) {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } else {
+      setJoinNotice(`Share link: ${shareUrl}`);
+    }
+  };
+
+  const quickKnock = async () => {
+    if (!casino || joinBusy) return;
+    if (!user || user.is_guest) {
+      navigate(`/login?returnTo=${encodeURIComponent(`c/${casino.slug}`)}`);
+      return;
+    }
+    setJoinBusy(true);
+    setJoinNotice('');
+    try {
+      const res = await organizersApi.knock(casino.ownerId, '');
+      setCasino((prev) => prev ? { ...prev, membershipStatus: res.status as TenantCasino['membershipStatus'] } : prev);
+      setJoinNotice(res.status === 'approved' ? 'You are now a member of this club.' : 'Knock Knock request sent to the club owner.');
+    } catch (e) {
+      setJoinNotice(e instanceof Error ? e.message : 'Could not send request.');
+    } finally {
+      setJoinBusy(false);
+    }
+  };
 
   return (
-    <PageShell activeTop="poker">
-      <main className="th-shell" aria-label="Organizer Casino Website">
+    <PageShell activeTop="organizers" title={casino?.name || 'Club Casino'}>
+      <main className="th-shell" style={themeStyle} aria-label="Organizer Casino Website">
         {loading ? (
           <section className="th-hero"><div><p className="th-eyebrow">OPENPLAYERS CASINO</p><h1>Loading casino…</h1></div></section>
         ) : error || !casino ? (
           <section className="th-hero">
-            <div>
+            <div className="th-hero-main">
               <p className="th-eyebrow">CASINO NOT FOUND</p>
               <h1>This casino website is not active yet</h1>
-              <p>{error || `No club is registered at ${slug}.openplayers.live.`}</p>
+              <p>{error || `No club is registered for "${slug}". Browse active clubs below or launch your own club casino.`}</p>
             </div>
             <div className="th-actions">
               <button type="button" className="th-btn th-btn-primary" onClick={() => navigate('/organizers')}>Browse Organizers</button>
-              <button type="button" className="th-btn" onClick={() => navigate('/my-page?tab=overview')}>Start Your Own Casino</button>
+              <button type="button" className="th-btn" onClick={() => navigate('/organiser')}>Start Your Own Casino</button>
             </div>
           </section>
         ) : !casino.active ? (
           <section className="th-hero">
-            <div>
+            <div className="th-hero-main">
+              <div className="th-hero-brand">
+                <ClubChipBadge badge={resolvedBadge} organizerId={casino.ownerId} clubName={casino.name} size={42} />
+                <Avatar name={casino.ownerNick} src={casino.ownerAvatar} size={36} />
+              </div>
               <p className="th-eyebrow">CASINO PAUSED</p>
               <h1>{casino.name}</h1>
-              <p>{casino.message || 'This casino website is paused until the organizer renews their subscription.'}</p>
-              <div className="th-url-pill">{casino.url}</div>
+              <p>{casino.message || 'This casino website is paused until the organizer renews their monthly subscription.'}</p>
+              <div className="th-share-row"><span className="th-url-pill">{casino.url}</span></div>
             </div>
             <div className="th-actions">
               {isOwner ? (
@@ -67,37 +124,80 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
         ) : (
           <>
             <header className="th-hero">
-              <div>
-                <p className="th-eyebrow">INDEPENDENT ORGANIZER CASINO</p>
+              <div className="th-hero-main">
+                <div className="th-hero-brand">
+                  <ClubChipBadge badge={resolvedBadge} organizerId={casino.ownerId} clubName={casino.name} size={46} />
+                  <Avatar name={casino.ownerNick} src={casino.ownerAvatar} size={38} />
+                  <div>
+                    <p className="th-eyebrow">INDEPENDENT ORGANIZER CASINO{casino.country ? ` · ${casino.country}` : ''}</p>
+                    <span className="th-section-sub">Hosted by {casino.ownerNick}</span>
+                  </div>
+                </div>
                 <h1>{casino.name}</h1>
-                <p>{casino.description || `Hosted by ${casino.ownerNick}. Play using this club's Cash Chips and enabled plugins.`}</p>
-                <div className="th-url-pill">{casino.url}</div>
+                <p>{casino.description || `Welcome to ${casino.name}. Play club cash tables, Spin & Go, and private tournaments using ${chipUnit} Cash Chips.`}</p>
+                <div className="th-pills">
+                  <span className="th-pill th-pill-accent">{chipUnit} Cash Chips</span>
+                  <span className="th-pill">{(casino.memberCount ?? 0).toLocaleString(appLocale())} {(casino.memberCount ?? 0) === 1 ? 'member' : 'members'}</span>
+                  <span className="th-pill">{casino.entryFeeCents ? `${usd(casino.entryFeeCents)} entry` : 'Free Knock Knock'}</span>
+                  {casino.reputation?.votes ? (
+                    <span className="th-pill">★ {casino.reputation.stars}/5 ({casino.reputation.votes})</span>
+                  ) : null}
+                  {isOwner && <span className="th-pill th-pill-accent">Owner</span>}
+                  {!isOwner && casino.membershipStatus === 'approved' && <span className="th-pill th-pill-accent">Approved Member</span>}
+                  {!isOwner && casino.membershipStatus === 'pending' && <span className="th-pill">Request Pending</span>}
+                </div>
+                {casino.chipUnitNote && <p style={{ marginTop: 8, fontSize: 12 }}>{casino.chipUnitNote}</p>}
+                <div className="th-share-row">
+                  <span className="th-url-pill">{casino.url}</span>
+                  <button type="button" className="th-copy-btn" onClick={() => void copyLink()}>
+                    {copied ? 'Link Copied ✓' : 'Copy Casino Link'}
+                  </button>
+                </div>
+                {joinNotice && <p role="status" style={{ marginTop: 10, color: '#86efac', fontSize: 13 }}>{joinNotice}</p>}
               </div>
               <div className="th-actions">
                 {isOwner ? (
-                  <button type="button" className="th-btn th-btn-primary" onClick={() => navigate('/organiser')}>Super Admin Panel →</button>
+                  <>
+                    <button type="button" className="th-btn th-btn-primary" onClick={() => navigate('/organiser')}>Super Admin Panel →</button>
+                    <button type="button" className="th-btn" onClick={() => navigate('/organiser?tab=my-casino')}>Edit Casino</button>
+                  </>
+                ) : casino.membershipStatus === 'approved' ? (
+                  <button type="button" className="th-btn th-btn-primary" onClick={() => navigate(`/organizers?club=${casino.ownerId}`)}>Club Hub &amp; Rating →</button>
+                ) : !casino.entryFeeCents && casino.membershipStatus !== 'pending' ? (
+                  <>
+                    <button type="button" className="th-btn th-btn-primary" disabled={joinBusy} onClick={() => void quickKnock()}>
+                      {joinBusy ? 'Sending…' : 'Knock Knock to Join →'}
+                    </button>
+                    <button type="button" className="th-btn" onClick={() => navigate(`/organizers?club=${casino.ownerId}`)}>Club Details</button>
+                  </>
                 ) : (
-                  <button type="button" className="th-btn th-btn-primary" onClick={() => navigate(`/organizers?club=${casino.ownerId}`)}>Join / Club Details</button>
+                  <button type="button" className="th-btn th-btn-primary" onClick={() => navigate(`/organizers?club=${casino.ownerId}`)}>
+                    {casino.membershipStatus === 'pending' ? 'Request Pending' : `Join Club (${usd(casino.entryFeeCents || 100)}) →`}
+                  </button>
                 )}
                 <button type="button" className="th-btn" onClick={() => navigate('/cashier?tab=clubs')}>Club Cashier</button>
+                <button type="button" className="th-btn" onClick={() => navigate('/organizers')}>All Clubs</button>
               </div>
             </header>
 
             <section style={{ marginBottom: 22 }}>
-              <h2 style={{ margin: '0 0 12px', fontSize: 18 }}>Live Cash Tables ({casino.liveTables?.length || 0})</h2>
-              {!casino.liveTables?.length ? (
+              <div className="th-section-head">
+                <h2>Live Cash Tables ({cashTables.length})</h2>
+                <span className="th-section-sub">{chipUnit} stakes</span>
+              </div>
+              {!cashTables.length ? (
                 <div className="th-card"><p>No cash tables are open right now.{isOwner ? ' Open Super Admin → My Tables to launch your first cash game.' : ''}</p></div>
               ) : (
                 <div className="th-grid">
-                  {casino.liveTables.map((t) => (
+                  {cashTables.map((t) => (
                     <article key={t.id} className="th-card">
                       <h3>{t.name}</h3>
-                      <div className="th-meta">
-                        <span>{t.game.toUpperCase()}</span>
-                        <span>Blinds {t.sb}/{t.bb}</span>
-                        <span>{t.seats}-max</span>
-                        <span>Rake {t.rake_percent}% (cap {t.rake_cap})</span>
-                      </div>
+                      <dl className="th-kv">
+                        <div><dt>Game</dt><dd>{t.game.toUpperCase()}</dd></div>
+                        <div><dt>Blinds</dt><dd>{t.sb}/{t.bb} {chipUnit}</dd></div>
+                        <div><dt>Buy-in</dt><dd>{t.min_buyin.toLocaleString(appLocale())}{t.max_buyin > t.min_buyin ? `–${t.max_buyin.toLocaleString(appLocale())}` : ''} {chipUnit}</dd></div>
+                        <div><dt>Table</dt><dd>{t.seats}-max · {t.rake_percent}% (cap {t.rake_cap})</dd></div>
+                      </dl>
                       <button type="button" className="th-btn th-btn-primary" onClick={() => navigate(`/table/${encodeURIComponent(t.id)}`)}>Open Table</button>
                     </article>
                   ))}
@@ -105,21 +205,105 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
               )}
             </section>
 
-            <section>
-              <h2 style={{ margin: '0 0 12px', fontSize: 18 }}>Club Tournaments ({casino.liveTournaments?.length || 0})</h2>
+            {spinTables.length > 0 && (
+              <section style={{ marginBottom: 22 }}>
+                <div className="th-section-head">
+                  <h2>Club Spin &amp; Go ({spinTables.length})</h2>
+                  <span className="th-section-sub">3-player fast jackpot tables</span>
+                </div>
+                <div className="th-grid">
+                  {spinTables.map((t) => (
+                    <article key={t.id} className="th-card">
+                      <h3>{t.name}</h3>
+                      <dl className="th-kv">
+                        <div><dt>Buy-in</dt><dd>{t.min_buyin.toLocaleString(appLocale())} {chipUnit}</dd></div>
+                        <div><dt>Seats</dt><dd>{t.seats}-max · {t.rake_percent}% rake</dd></div>
+                      </dl>
+                      <button type="button" className="th-btn th-btn-primary" onClick={() => navigate(`/table/${encodeURIComponent(t.id)}`)}>Play Spin &amp; Go</button>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            <section style={{ marginBottom: 22 }}>
+              <div className="th-section-head">
+                <h2>Club Tournaments ({casino.liveTournaments?.length || 0})</h2>
+                <span className="th-section-sub">Private club events</span>
+              </div>
               {!casino.liveTournaments?.length ? (
                 <div className="th-card"><p>No tournaments scheduled right now.{isOwner ? ' Open Super Admin → My Tables to schedule a tournament.' : ''}</p></div>
               ) : (
                 <div className="th-grid">
-                  {casino.liveTournaments.map((t) => (
-                    <article key={t.id} className="th-card">
-                      <h3>{t.name}</h3>
-                      <div className="th-meta">
-                        <span>{t.mode}</span>
-                        <span>Ticket {(t.buyin + t.fee).toLocaleString(appLocale())} Cash Chips</span>
-                        <span>{t.entrants} entrants</span>
+                  {casino.liveTournaments.map((t) => {
+                    const totalCost = (t.buyin || 0) + (t.fee || 0);
+                    return (
+                      <article key={t.id} className="th-card">
+                        <div className="th-setup-top">
+                          <h3>{t.name}</h3>
+                          <span className="th-badge th-badge-live">{t.status.replace('_', ' ')}</span>
+                        </div>
+                        <dl className="th-kv">
+                          <div><dt>Format</dt><dd>{t.mode}</dd></div>
+                          <div><dt>Ticket</dt><dd>{totalCost === 0 ? 'Freeroll' : `${totalCost.toLocaleString(appLocale())} ${chipUnit}`}</dd></div>
+                          <div><dt>Starting Stack</dt><dd>{(t.starting_stack || 0).toLocaleString(appLocale())}</dd></div>
+                          <div><dt>Entrants</dt><dd>{t.entrants.toLocaleString(appLocale())}</dd></div>
+                        </dl>
+                        <button type="button" className="th-btn" onClick={() => navigate(`/tournaments?id=${encodeURIComponent(t.id)}`)}>View Tournament</button>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
+            {casino.tiers && casino.tiers.length > 0 && (
+              <section style={{ marginBottom: 22 }}>
+                <div className="th-section-head">
+                  <h2>Club Subscription Passes ({casino.tiers.length})</h2>
+                  <span className="th-section-sub">Club access + Nervix World perks</span>
+                </div>
+                <div className="th-grid">
+                  {casino.tiers.map((tier) => (
+                    <article key={tier.id} className="th-card">
+                      <div className="th-setup-top">
+                        <h3>{tier.name}</h3>
+                        <span className="th-badge th-badge-live">{usd(tier.price_cents)} / {tier.period === 'weekly' ? 'wk' : 'mo'}</span>
                       </div>
-                      <button type="button" className="th-btn" onClick={() => navigate(`/tournaments?id=${encodeURIComponent(t.id)}`)}>View Tournament</button>
+                      {tier.description && <p>{tier.description}</p>}
+                      <div className="th-pills">
+                        <span className="th-pill">{tier.included_club_chips.toLocaleString(appLocale())} {chipUnit} included</span>
+                        {tier.includes_world_salon && <span className="th-pill th-pill-accent">Nervix World Salon</span>}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            <section>
+              <div className="th-section-head">
+                <h2>Enabled Club Plugins ({casino.plugins?.length || 0})</h2>
+                <span className="th-section-sub">Powered by OpenPlayers Marketplace</span>
+              </div>
+              {!casino.plugins?.length ? (
+                <div className="th-card">
+                  <p>This club is using OpenPlayers core tables.{isOwner ? ' Visit the Marketplace to activate 3D Card Squeeze, extra managers, or creator extensions.' : ''}</p>
+                  {isOwner && (
+                    <div className="th-actions">
+                      <button type="button" className="th-btn" onClick={() => navigate('/marketplace')}>Browse Marketplace →</button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="th-grid">
+                  {casino.plugins.map((p) => (
+                    <article key={p.id} className="th-card">
+                      <div className="th-setup-top">
+                        <h3>{p.name}</h3>
+                        <span className="th-badge th-badge-live">{p.category}</span>
+                      </div>
+                      <p>{p.summary}</p>
                     </article>
                   ))}
                 </div>

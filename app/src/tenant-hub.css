@@ -1,4 +1,7 @@
 .th-shell {
+  --club-primary: #9c7816;
+  --club-rim: #f2c45c;
+  --club-accent: #362805;
   max-width: 1120px;
   margin: 0 auto;
   padding: 20px 16px 40px;
@@ -13,9 +16,119 @@
   gap: 16px;
   padding: 22px;
   border-radius: 16px;
-  border: 1px solid rgba(242, 196, 92, .24);
-  background: linear-gradient(145deg, #1b181f, #111014);
+  border: 1px solid color-mix(in srgb, var(--club-rim) 36%, transparent);
+  background:
+    radial-gradient(circle at 92% 0%, color-mix(in srgb, var(--club-primary) 28%, transparent), transparent 52%),
+    linear-gradient(145deg, #1b181f, #111014);
   margin-bottom: 20px;
+}
+
+.th-hero-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.th-hero-main {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.th-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.th-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .05);
+  border: 1px solid rgba(255, 255, 255, .12);
+  color: #dfd8cb;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.th-pill-accent {
+  background: color-mix(in srgb, var(--club-rim) 14%, transparent);
+  border-color: color-mix(in srgb, var(--club-rim) 38%, transparent);
+  color: #ffe7ad;
+}
+
+.th-share-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.th-copy-btn {
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--club-rim) 42%, transparent);
+  background: color-mix(in srgb, var(--club-accent) 70%, #141218);
+  color: #fff2cf;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.th-kv {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+  margin: 4px 0;
+}
+
+.th-kv div {
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, .03);
+  border: 1px solid rgba(255, 255, 255, .06);
+  min-width: 0;
+}
+
+.th-kv dt {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: #9e96a6;
+}
+
+.th-kv dd {
+  margin: 2px 0 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #f3eee4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.th-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 12px;
+}
+
+.th-section-head h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.th-section-sub {
+  font-size: 12px;
+  color: #a9a1b0;
 }
 
 .th-eyebrow {
@@ -44,7 +157,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin-top: 10px;
+  margin-top: 0;
   padding: 6px 12px;
   border-radius: 999px;
   background: rgba(242, 196, 92, .12);
@@ -247,8 +360,40 @@
   letter-spacing: .08em;
 }
 
+.th-creator-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.th-creator-head > div {
+  min-width: 0;
+}
+
+.th-plugin-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.th-plugin-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(242, 196, 92, .32);
+  background: rgba(242, 196, 92, .08);
+  color: #f6e0a2;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 @media (max-width: 640px) {
   .th-shell { padding: 12px 10px 32px; }
   .th-hero { padding: 16px; }
+  .th-actions { width: 100%; }
+  .th-actions .th-btn { flex: 1 1 auto; }
   .th-slug-input input { width: 110px; }
 }
