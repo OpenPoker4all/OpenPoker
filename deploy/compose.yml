@@ -63,14 +63,16 @@ services:
       - 'traefik.http.middlewares.openplayers-canonical.redirectregex.regex=^https://[^/]+/(.*)'
       - 'traefik.http.middlewares.openplayers-canonical.redirectregex.replacement=https://openplayers.live/$${1}'
       - traefik.http.middlewares.openplayers-canonical.redirectregex.permanent=true
-      # Active tenant subdomains served publicly with Let's Encrypt HTTP-01 TLS.
-      # Wildcard DNS (* -> server IP) is active; switch certresolver to DNS-01 once Namecheap API Access or Cloudflare DNS is enabled.
-      - traefik.http.routers.dangro-tenants.rule=(Host(`creator.openplayers.live`) || Host(`creators.openplayers.live`) || Host(`players-room.openplayers.live`) || Host(`alexandru-szilaghi-club.openplayers.live`)) && !PathPrefix(`/api/admin`)
+      # Wildcard tenant subdomains (*.openplayers.live) served with Let's Encrypt Cloudflare DNS-01 TLS.
+      # Excludes www (handled by openplayers-legacy/dangro) and staging (handled by openplayers-staging).
+      - 'traefik.http.routers.dangro-tenants.rule=HostRegexp(`^[a-z0-9-]+\.openplayers\.live$`) && !Host(`www.openplayers.live`) && !Host(`staging.openplayers.live`) && !PathPrefix(`/api/admin`)'
       - traefik.http.routers.dangro-tenants.entrypoints=websecure
-      - traefik.http.routers.dangro-tenants.tls.certresolver=letsencrypt
+      - traefik.http.routers.dangro-tenants.tls.certresolver=letsencrypt-dns
+      - traefik.http.routers.dangro-tenants.tls.domains[0].main=openplayers.live
+      - traefik.http.routers.dangro-tenants.tls.domains[0].sans=*.openplayers.live
       - traefik.http.routers.dangro-tenants.middlewares=dangro-hsts
       - traefik.http.routers.dangro-tenants.service=dangro
-      - traefik.http.routers.dangro-tenants-http.rule=(Host(`creator.openplayers.live`) || Host(`creators.openplayers.live`) || Host(`players-room.openplayers.live`) || Host(`alexandru-szilaghi-club.openplayers.live`)) && !PathPrefix(`/api/admin`)
+      - 'traefik.http.routers.dangro-tenants-http.rule=HostRegexp(`^[a-z0-9-]+\.openplayers\.live$`) && !Host(`www.openplayers.live`) && !Host(`staging.openplayers.live`) && !PathPrefix(`/api/admin`)'
       - traefik.http.routers.dangro-tenants-http.entrypoints=web
       - traefik.http.routers.dangro-tenants-http.middlewares=dangro-redirect
       - traefik.http.routers.dangro-tenants-http.service=dangro

@@ -110,7 +110,7 @@ export function OrganizerSuperAdminBanner({ userId, onNavigateTab }: { userId: n
           </form>
           {slug && (
             <p style={{ margin: 0, color: '#a9a1b0', fontSize: 12 }}>
-              Shareable immediately at <code>{window.location.origin}/#/c/{slug}</code> (custom subdomain <code>{slug}.openplayers.live</code> activates once wildcard DNS is enabled).
+              Shareable immediately at <code>https://{slug}.openplayers.live</code> (or <code>{window.location.origin}/#/c/{slug}</code>).
             </p>
           )}
         </>
