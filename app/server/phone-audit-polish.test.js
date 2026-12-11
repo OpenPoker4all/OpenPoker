@@ -247,3 +247,37 @@ test('version gate uses OpenPlayers branding, observes committed navigation, and
   assert.match(gate, /setInterval\(checkSafeRoute, 300_000\)/);
   assert.match(gate, /if \(deferOnTable && isTableRoute\(\)\)/);
 });
+
+test('rewards and pass missions sync initialTab when navigating across shared routes', () => {
+  const rewards = read('../src/pages/Rewards.tsx');
+  const passMissions = read('../src/components/rewards/PassMissions.tsx');
+  assert.match(rewards, /useEffect\(\(\) => \{ setSection\(initialTab \? 'pass' : 'level'\); \}, \[initialTab\]\);/);
+  assert.match(passMissions, /useEffect\(\(\) => \{ if \(initialTab\) setTab\(asTab\(initialTab\)\); \}, \[initialTab\]\);/);
+});
+
+test('spin insurance checkbox renders inline with 18px sizing rather than full-width input', () => {
+  const lobby = read('../src/pages/Lobby.tsx');
+  const css = read('../src/styles.css');
+  assert.match(lobby, /<label className="field-check"><input type="checkbox" checked=\{insuredSpin\}/);
+  assert.match(css, /\.field input\[type="checkbox"\], \.field input\[type="radio"\]\s*\{[^}]*width:\s*18px;\s*height:\s*18px;/);
+  assert.match(css, /\.field label\.field-check\s*\{[^}]*display:\s*flex;/);
+});
+
+test('mobile table rows place the Ante chip on the stakes row so Short Deck pill names do not clip', () => {
+  const rows = read('../src/components/mobile/MobileTableRows.tsx');
+  const css = read('../src/phone-account.css');
+  assert.match(rows, /className="mt-stakes-row"[\s\S]*className="mt-chip mt-ante"/);
+  assert.match(css, /\.mt-stakes-row\s*\{[^}]*display:\s*flex;/);
+  assert.match(css, /\.mt-chip\.mt-ante\s*\{[^}]*flex:\s*0 0 auto;/);
+});
+
+test('phone table toasts sit along the top header bar clear of seat 3', () => {
+  const css = read('../src/table-phone-layout.css');
+  assert.match(css, /body:has\(\.table-screen\) \.toasts\s*\{\s*top:\s*6px;/);
+});
+
+test('PageShell includes mobile back-bar titles for /rewards and /responsible-gaming', () => {
+  const shell = read('../src/components/PageShell.tsx');
+  assert.match(shell, /'\/rewards':\s*'OpenPlayers Rewards'/);
+  assert.match(shell, /'\/responsible-gaming':\s*'Responsible gaming'/);
+});

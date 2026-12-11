@@ -15,6 +15,7 @@ export function Rewards({ initialTab }: { initialTab?: string } = {}) {
   const { user, navigate } = useApp();
   // A Missions or OpenPlayers Pass link asks for a tab, which lives in the Pass & Missions section.
   const [section, setSection] = useState<'level' | 'store' | 'about' | 'pass'>(initialTab ? 'pass' : 'level');
+  useEffect(() => { setSection(initialTab ? 'pass' : 'level'); }, [initialTab]);
 
   return (
     <PageShell activeTop="poker">

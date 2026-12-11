@@ -720,7 +720,7 @@ export function Lobby() {
               </div>
               {canInsureSpin(buyinTable) ? <div className="field">
                 <p>Spin entry: <b>{spinChips(buyin)}</b></p>
-                <label><input type="checkbox" checked={insuredSpin} onChange={e => setInsuredSpin(e.target.checked)} /> Add Spin insurance · {spinChips(buyin)}</label>
+                <label className="field-check"><input type="checkbox" checked={insuredSpin} onChange={e => setInsuredSpin(e.target.checked)} /> Add Spin insurance · {spinChips(buyin)}</label>
                 <p>On ×2, your entry and insurance cost are returned immediately. You still play for the prize. Other multipliers pay no insurance refund.</p>
               </div> : <>              <div className="field">
                 <label>Buy-in amount</label>

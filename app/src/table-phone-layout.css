@@ -325,8 +325,8 @@
 
   /* Keep transient notices away from the cards and decision controls. */
   body:has(.table-screen) .toasts {
-    top: 52px; bottom: auto; left: 50%; right: auto; transform: translateX(-50%);
-    width: min(300px, calc(100% - 24px)); max-height: 36px; overflow-y: auto; gap: 4px;
+    top: 6px; bottom: auto; left: 50%; right: auto; transform: translateX(-50%);
+    width: min(300px, calc(100% - 24px)); max-height: 44px; overflow-y: auto; gap: 4px;
   }
   body:has(.table-screen) .toasts .toast { min-width: 0; max-width: none; padding: 5px 8px; box-shadow: none; }
   body:has(.table-screen) .toasts .toast b { display: inline; font-size: 11px; margin-right: 5px; }

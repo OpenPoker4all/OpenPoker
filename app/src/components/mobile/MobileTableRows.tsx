@@ -23,9 +23,11 @@ export function MobileTableRows({ tables, onJoin }: { tables: readonly LobbyTabl
               <span className="mt-chips">
                 <i className="mt-chip">{t.name}</i>
                 <i className="mt-chip mt-max">{maxLabel(t.seats)}</i>
-                {t.ante > 0 && <i className="mt-chip">Ante {t.chip_economy ? cashChips(t.ante) : playMoney(t.ante, true)}</i>}
               </span>
-              <b className="mt-stakes">{t.chip_economy ? `${t.sb.toLocaleString(appLocale())} / ${t.bb.toLocaleString(appLocale())}` : `${playMoney(t.sb, true)} / ${playMoney(t.bb, true)}`}</b>
+              <span className="mt-stakes-row">
+                <b className="mt-stakes">{t.chip_economy ? `${t.sb.toLocaleString(appLocale())} / ${t.bb.toLocaleString(appLocale())}` : `${playMoney(t.sb, true)} / ${playMoney(t.bb, true)}`}</b>
+                {t.ante > 0 && <i className="mt-chip mt-ante">Ante {t.chip_economy ? cashChips(t.ante) : playMoney(t.ante, true)}</i>}
+              </span>
             </span>
             <span className="mt-buyin"><small>Buy-in</small><b>{t.chip_economy ? cashChips(t.min_buyin) : playMoney(t.min_buyin, true)}</b></span>
             <span className={'mt-seats' + (t.players >= t.seats ? ' full' : '')}>

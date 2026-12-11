@@ -112,7 +112,9 @@
     font-style: normal; font-size: 10.5px; font-weight: 700;
   }
   .mt-chip.mt-max { flex: 0 0 auto; background: #26262b; color: #c9c5bc; }
-  .mt-stakes { font-size: 17px; font-weight: 800; letter-spacing: -.2px; font-variant-numeric: tabular-nums; }
+  .mt-stakes-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .mt-stakes { font-size: 17px; font-weight: 800; letter-spacing: -.2px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .mt-chip.mt-ante { flex: 0 0 auto; padding: 1px 6px; font-size: 10px; }
   .mt-buyin { flex: 0 0 auto; display: flex; flex-direction: column; justify-content: center; align-items: flex-end; gap: 3px; min-width: 52px; }
   .mt-buyin small { color: #8f8a82; font-size: 10.5px; }
   .mt-buyin b { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
