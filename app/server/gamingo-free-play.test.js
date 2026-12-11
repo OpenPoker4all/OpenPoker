@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {createGamingoRoutes} from './gamingo-routes.js';
 import {createGamingoFunProvider} from './gamingo-provider.js';
+import {gamingoReturnRoute,gamingoReturnUrlRoute} from '../src/lib/gamingoReturn.ts';
 
 test('organizer installs for all players; only fun sessions are signed; expiry and removal stop play', async()=>{
   let member=true, installed=false, user=46, body, status, data, realReply=false;
@@ -33,7 +35,23 @@ test('organizer installs for all players; only fun sessions are signed; expiry a
   assert.deepEqual(data,{embedUrl:'https://rgs.gamingo.partners/embed/v1/play?launch=test-only'});
   origin='https://dangg.live';
   const posts=calls.filter(([,i])=>i.method==='POST');assert.equal(posts.length,6);
-  assert.deepEqual(JSON.parse(posts[0][1].body),{player_id:'play-12',game_id:'neon-drift',jurisdiction:'intl',mode:'fun',currency:'G'});
+  assert.deepEqual(JSON.parse(posts[0][1].body),{
+    player_id:'play-12',game_id:'neon-drift',jurisdiction:'intl',mode:'fun',currency:'G',
+    lobby_url:'https://dangg.live/api/marketplace/gamingo/return?to=casino',cashier_url:'https://dangg.live/api/marketplace/gamingo/return?to=cashier',
+  });
+  assert.deepEqual(JSON.parse(posts[1][1].body),{
+    player_id:'play-12',game_id:'neon-drift',jurisdiction:'intl',mode:'fun',currency:'G',
+    lobby_url:'https://openplayers.live/api/marketplace/gamingo/return?to=casino',cashier_url:'https://openplayers.live/api/marketplace/gamingo/return?to=cashier',
+  });
+  assert.deepEqual(JSON.parse(posts[2][1].body),{player_id:'play-12',game_id:'neon-drift',jurisdiction:'intl',mode:'fun',currency:'G'});
+  assert.deepEqual(JSON.parse(posts[4][1].body),{player_id:'play-12',game_id:'neon-drift',jurisdiction:'intl',mode:'fun',currency:'G'});
+  assert.deepEqual(JSON.parse(posts[5][1].body),{
+    player_id:'play-12',game_id:'neon-drift',jurisdiction:'intl',mode:'fun',currency:'G',
+    lobby_url:'https://www.casino.example/api/marketplace/gamingo/return?to=casino',cashier_url:'https://www.casino.example/api/marketplace/gamingo/return?to=cashier',
+  });
+  // Referer fallback supplies the page origin when Origin header is omitted.
+  await fn({method:'POST',headers:{referer:'https://www.casino.example/#/casino'}},{setHeader(){}},new URL('https://local/api/marketplace/gamingo/free-play/launch'));
+  assert.deepEqual(data,{embedUrl:'https://rgs.gamingo.partners/embed/v1/play?launch=test-only'});
   assert.ok(calls.every(([u])=>u.startsWith('https://rgs.gamingo.partners/b2b/v1/games?') || u==='https://rgs.gamingo.partners/b2b/v1/sessions'));
   realReply=true;assert.equal(await req(12,'POST',{gameId:'neon-drift'},'/launch'),503);
   const n=calls.length;member=false;assert.equal(await req(12,'POST',{gameId:'neon-drift'},'/launch'),403);
@@ -57,4 +75,70 @@ test('platform publication is bound to the configured organizer, separate from o
   assert.equal((await read('46','')).installed,false);
   member=false;assert.equal((await read('46')).installed,false);member=true;
   settings.set('gamingo_platform_demo_46',false);assert.equal((await read('46')).installed,false);
+});
+
+test('GamingoFreePlay keeps every game inside OpenPlayers with sandboxed iframe and desktop bridge', () => {
+  const src = readFileSync(new URL('../src/components/GamingoFreePlay.tsx', import.meta.url), 'utf8');
+  assert.match(src, /<iframe[^>]*sandbox="allow-scripts allow-same-origin"/);
+  assert.doesNotMatch(src, /allow-top-navigation/);
+  assert.doesNotMatch(src, /allow-popups/);
+  assert.doesNotMatch(src, /target="_blank"/);
+  assert.doesNotMatch(src, /window\.open/);
+  assert.doesNotMatch(src, /in a new tab/i);
+  assert.match(src, /desktop\.openGame\(launchUrl,title\)/);
+  assert.match(src, /gamingoReturnRoute/);
+  assert.match(src, /gamingoReturnUrlRoute/);
+});
+
+test('gamingo /return endpoint and parent return helpers route back inside OpenPlayers', async () => {
+  assert.equal(gamingoReturnRoute('https://openplayers.live', { type: 'openplayers-gamingo-return', to: 'casino' }, 'https://openplayers.live'), '/casino');
+  assert.equal(gamingoReturnRoute('https://openplayers.live', { type: 'openplayers-gamingo-return', to: 'cashier' }, 'https://openplayers.live'), '/cashier');
+  assert.equal(gamingoReturnRoute('https://evil.example', { type: 'openplayers-gamingo-return', to: 'cashier' }, 'https://openplayers.live'), null);
+  assert.equal(gamingoReturnRoute('https://openplayers.live', { type: 'other', to: 'cashier' }, 'https://openplayers.live'), null);
+  assert.equal(gamingoReturnUrlRoute('https://openplayers.live/api/marketplace/gamingo/return?to=cashier', 'https://openplayers.live'), '/cashier');
+  assert.equal(gamingoReturnUrlRoute('https://openplayers.live/#/casino', 'https://openplayers.live'), '/casino');
+  assert.equal(gamingoReturnUrlRoute('https://evil.example/api/marketplace/gamingo/return?to=cashier', 'https://openplayers.live'), null);
+
+  let authed = 0;
+  const handler = createGamingoRoutes({
+    requireUser: () => { authed++; return null; },
+    json: () => {},
+  });
+  for (const [to, expectedHref] of [['casino', '/#/casino'], ['cashier', '/#/cashier'], ['other', '/#/casino']]) {
+    let status; let headers; let body = '';
+    const res = {
+      writeHead(s, h) { status = s; headers = h; },
+      end(chunk) { body = String(chunk || ''); },
+    };
+    const handled = await handler(
+      { method: 'GET', headers: {} },
+      res,
+      new URL(`https://openplayers.live/api/marketplace/gamingo/return?to=${to}`),
+    );
+    assert.equal(handled, true);
+    assert.equal(status, 200);
+    assert.equal(headers['x-frame-options'], undefined);
+    assert.match(headers['content-security-policy'], /frame-ancestors 'self' https:\/\/rgs\.gamingo\.partners/);
+    assert.match(headers['content-security-policy'], /script-src 'sha256-[A-Za-z0-9+/=]+'/);
+    assert.ok(body.includes(expectedHref), body);
+  }
+  assert.equal(authed, 0);
+
+  let headStatus; let headBody = null;
+  await handler(
+    { method: 'HEAD', headers: {} },
+    { writeHead(s) { headStatus = s; }, end(c) { headBody = c; } },
+    new URL('https://openplayers.live/api/marketplace/gamingo/return?to=cashier'),
+  );
+  assert.equal(headStatus, 200);
+  assert.equal(headBody, '');
+
+  let postStatus; let postHeaders;
+  await handler(
+    { method: 'POST', headers: {} },
+    { writeHead(s, h) { postStatus = s; postHeaders = h; }, end() {} },
+    new URL('https://openplayers.live/api/marketplace/gamingo/return?to=casino'),
+  );
+  assert.equal(postStatus, 405);
+  assert.equal(postHeaders.allow, 'GET, HEAD');
 });

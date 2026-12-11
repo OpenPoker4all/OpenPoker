@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { gamingoOriginAllowed, gamingoSignature, createGamingoSandboxProvider } from './gamingo-provider.js';
+import { gamingoOriginAllowed, gamingoReturnUrls, gamingoSignature, createGamingoSandboxProvider } from './gamingo-provider.js';
 
 const credentials = { operatorId: 'test-operator', keyId: 'key_1234567890abcdef', secret: 'test-secret-not-a-credential' };
 const catalog = { sandbox: true, test_operator: true, games: [{ game_id: 'exit-wins', enabled: true, maintenance: false }] };
@@ -67,4 +67,18 @@ test('an embedding origin matches exactly or as a listed subdomain wildcard, htt
     assert.equal(gamingoOriginAllowed(allowed, no), false, String(no));
   assert.equal(gamingoOriginAllowed(undefined, 'https://dangg.live'), false);
   assert.equal(gamingoOriginAllowed([], 'https://dangg.live'), false);
+});
+
+test('gamingoReturnUrls generates in-app HTTPS return URLs and rejects unsafe or non-HTTPS origins', () => {
+  assert.deepEqual(gamingoReturnUrls('https://openplayers.live'), {
+    lobbyUrl: 'https://openplayers.live/api/marketplace/gamingo/return?to=casino',
+    cashierUrl: 'https://openplayers.live/api/marketplace/gamingo/return?to=cashier',
+  });
+  assert.deepEqual(gamingoReturnUrls('https://myclub.openplayers.live'), {
+    lobbyUrl: 'https://myclub.openplayers.live/api/marketplace/gamingo/return?to=casino',
+    cashierUrl: 'https://myclub.openplayers.live/api/marketplace/gamingo/return?to=cashier',
+  });
+  for (const bad of ['http://localhost:5199', 'https://user:pass@openplayers.live', 'https://openplayers.live/path', 'null', '', null, undefined]) {
+    assert.deepEqual(gamingoReturnUrls(bad), {}, String(bad));
+  }
 });

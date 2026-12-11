@@ -21,7 +21,7 @@ export const GAMINGO_MODEL = Object.freeze({
   live_sessions_enabled: false,
   provider_wallet_callbacks_enabled: false,
   sandbox_client_available: true,
-  provider_protocol_version: '1.11.0',
+  provider_protocol_version: '1.54.0',
 });
 
 const REQUIRED_EVIDENCE = Object.freeze([

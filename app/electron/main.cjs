@@ -5,7 +5,19 @@ const fs = require('node:fs');
 const { URL: NodeURL } = require('node:url');
 const { LIVE_URL, readLocalVersion, isOutdated, readMode, writeMode, fetchLiveVersion } = require('./update.cjs');
 const { profilePath } = require('./profile.cjs');
-const { isAllowedAppUrl, buildAppCsp, guardRedirects } = require('./origin.cjs');
+const {
+  isAllowedAppUrl,
+  isAllowedFrameUrl,
+  isAllowedGamingoLaunchUrl,
+  isAllowedGamingoRuntimeUrl,
+  gamingoReturnTarget,
+  isGamingoReturnUrl,
+  isGamingoDomain,
+  buildAppCsp,
+  applyAppCspHeaders,
+  guardRedirects,
+} = require('./origin.cjs');
+const gameReturnTargets = new WeakMap();
 
 
 const ROOT = path.join(__dirname, '..');
@@ -43,6 +55,8 @@ if (DEV || process.env.GGPOKER_CDP === '1') {
 }
 
 let win = null;
+let gameWin = null;
+let creatingGamingoWindow = false;
 let serverProc = null;
 
 function buildCsp() {
@@ -53,7 +67,7 @@ function installCsp() {
   if (DEV) return;
   const csp = buildCsp();
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
-    callback({ responseHeaders: { ...details.responseHeaders, 'Content-Security-Policy': [csp] } });
+    callback({ responseHeaders: applyAppCspHeaders(details.responseHeaders, details.url, URL, csp) });
   });
 }
 
@@ -178,9 +192,102 @@ ipcMain.handle('update:apply', async () => {
 });
 ipcMain.handle('win:isMaximized', (event) => senderWindow(event)?.isMaximized() ?? false);
 
+ipcMain.handle('game:close', () => {
+  if (gameWin && !gameWin.isDestroyed()) gameWin.close();
+});
+
+ipcMain.handle('game:open', (event, targetUrl, title) => {
+  if (!isAllowedGamingoLaunchUrl(targetUrl)) {
+    throw new Error('Invalid game launch URL');
+  }
+  if (gameWin && !gameWin.isDestroyed()) {
+    gameWin.close();
+  }
+  const owner = senderWindow(event) || win;
+  const bounds = owner && !owner.isDestroyed() ? owner.getBounds() : null;
+  let currentGameWin;
+  try {
+    creatingGamingoWindow = true;
+    currentGameWin = new BrowserWindow({
+      parent: owner && !owner.isDestroyed() ? owner : undefined,
+      width: bounds?.width || 1200,
+      height: bounds?.height || 961,
+      x: bounds?.x,
+      y: bounds?.y,
+      minWidth: 360,
+      minHeight: 640,
+      backgroundColor: '#100f15',
+      autoHideMenuBar: true,
+      title: typeof title === 'string' && title.trim() ? `OpenPlayers — ${title.trim().slice(0, 80)}` : 'OpenPlayers',
+      webPreferences: {
+        partition: 'gamingo',
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+      },
+    });
+    gameWin = currentGameWin;
+  } finally {
+    creatingGamingoWindow = false;
+  }
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const finish = (fn, value) => {
+      if (settled) return;
+      settled = true;
+      fn(value);
+    };
+    currentGameWin.on('closed', () => {
+      const returnTo = gameReturnTargets.get(currentGameWin) || null;
+      gameReturnTargets.delete(currentGameWin);
+      if (gameWin === currentGameWin) gameWin = null;
+      finish(resolve, returnTo ? { closed: true, returnTo } : { closed: true });
+    });
+    currentGameWin.webContents.on('did-fail-load', (_e, code, desc, validatedUrl, isMainFrame) => {
+      if (isMainFrame && code !== -3) {
+        console.error('Gamingo window load failed', code, desc, validatedUrl);
+      }
+    });
+    currentGameWin.loadURL(targetUrl).catch((err) => {
+      if (!currentGameWin.isDestroyed()) currentGameWin.close();
+      finish(reject, err);
+    });
+  });
+});
+
 // The app only ever shows its own local server: block navigation anywhere else and deny
 // every permission request (camera, microphone, notifications…).
 app.on('web-contents-created', (_event, contents) => {
+  if (creatingGamingoWindow) {
+    contents.setWindowOpenHandler(({ url }) => {
+      const returnTo = gamingoReturnTarget(url, URL);
+      if (returnTo) {
+        const win = BrowserWindow.fromWebContents(contents);
+        if (win) gameReturnTargets.set(win, returnTo);
+        setImmediate(() => win?.close());
+      }
+      return { action: 'deny' };
+    });
+    const guardGamingoNav = (event, target) => {
+      const url = event?.url ?? target;
+      const returnTo = gamingoReturnTarget(url, URL);
+      if (returnTo) {
+        event.preventDefault();
+        const win = BrowserWindow.fromWebContents(contents);
+        if (win) gameReturnTargets.set(win, returnTo);
+        setImmediate(() => win?.close());
+        return;
+      }
+      if (!isAllowedGamingoRuntimeUrl(url)) {
+        event.preventDefault();
+      }
+    };
+    contents.on('will-navigate', guardGamingoNav);
+    contents.on('will-redirect', guardGamingoNav);
+    contents.session.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
+    return;
+  }
+
   contents.setWindowOpenHandler(({ url }) => {
     if (isAllowedAppUrl(url, URL)) {
       return {
@@ -193,15 +300,20 @@ app.on('web-contents-created', (_event, contents) => {
         },
       };
     }
-    openExternalSafely(url);
+    if (!isGamingoDomain(url)) openExternalSafely(url);
     return { action: 'deny' };
   });
 
   guardRedirects(contents, URL);
-  contents.on('will-navigate', (event, target) => {
+  contents.on('will-navigate', (event, target, _isInPlace, isMainFrame) => {
+    const mainFrame = (!event || event.isMainFrame !== false) && isMainFrame !== false;
+    if (!mainFrame) {
+      if (!isAllowedFrameUrl(target, URL)) event.preventDefault();
+      return;
+    }
     if (isAllowedAppUrl(target, URL)) return;
     event.preventDefault();
-    openExternalSafely(target);
+    if (!isGamingoDomain(target)) openExternalSafely(target);
   });
   contents.session.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
 });
@@ -229,6 +341,7 @@ app.whenReady().then(async () => {
       { role: 'windowMenu' },
     ]));
   }
+  session.fromPartition('gamingo').setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
   installCsp();
   createWindow();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });

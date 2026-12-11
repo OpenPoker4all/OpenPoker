@@ -154,3 +154,22 @@ test('HTTP integration is tenant-scoped, unsellable and cannot launch or change 
   assert.equal(await server.balance(token), before);
   assert.deepEqual(snapshot(), balancesBefore, 'blocked requests cannot change service, gameplay or commission ledgers');
 });
+
+test('Gamingo return endpoint serves framed HTML over HTTP without x-frame-options and validates CSP', async (t) => {
+  const server = await startServer(); t.after(() => server.stop());
+  for (const [to, expectedHref] of [['casino', '/#/casino'], ['cashier', '/#/cashier'], ['other', '/#/casino']]) {
+    const res = await fetch(`${server.base}/api/marketplace/gamingo/return?to=${to}`);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('x-frame-options'), null);
+    assert.match(res.headers.get('content-type') || '', /^text\/html/);
+    const csp = res.headers.get('content-security-policy') || '';
+    assert.match(csp, /frame-ancestors 'self' https:\/\/rgs\.gamingo\.partners/);
+    assert.match(csp, /script-src 'sha256-[A-Za-z0-9+/=]+'/);
+    const html = await res.text();
+    assert.ok(html.includes(expectedHref), html);
+  }
+  const head = await fetch(`${server.base}/api/marketplace/gamingo/return?to=cashier`, { method: 'HEAD' });
+  assert.equal(head.status, 200);
+  const post = await fetch(`${server.base}/api/marketplace/gamingo/return?to=casino`, { method: 'POST' });
+  assert.equal(post.status, 405);
+});
