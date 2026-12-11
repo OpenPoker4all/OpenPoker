@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { organizersApi, type OrganizerClub, type ClubRequest, type ClubSubscriptionTier } from '../lib/organizers-api';
+import { clubCasinoShareUrl } from '../lib/tenant-api';
 import { ClubChipBadge } from './ClubChipBadge';
 import { appLocale } from '../lib/appLocale';
 
@@ -91,7 +92,7 @@ export function OrganizerClubHome({ userId, active, onMembership }: { userId: nu
         <a href={`#/organizers?club=${userId}`}>Preview in Directory →</a>
         <a href="#/my-page?tab=overview">Profile &amp; avatar →</a>
       </div>
-      <label className="ow-share">Your casino link<input readOnly value={club.slug ? `${window.location.origin}/#/c/${club.slug}` : `${window.location.origin}/#/organizers?club=${userId}`} onFocus={e => e.currentTarget.select()} /><small>Share this casino link directly with your players. Approval or verified paid entry still applies inside your club.</small></label>
+      <label className="ow-share">Your casino link<input readOnly value={club.slug ? clubCasinoShareUrl(club.slug) : `${window.location.origin}/#/organizers?club=${userId}`} onFocus={e => e.currentTarget.select()} /><small>Share this casino link directly with your players. Approval or verified paid entry still applies inside your club.</small></label>
       <form onSubmit={save} className="ow-profile-form"><label>Club name<input required maxLength={120} value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} /><small>The name players see in the organizer directory and your casino header.</small></label><label>Welcome message<textarea rows={4} maxLength={1000} value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })} /><small>Describe your games, usual schedule and how new players can join. Do not include private payment or account details.</small></label><label>Club entry fee · USD<input required type="number" min="0" max="1000" step="0.25" value={draft.fee} onChange={e => setDraft({ ...draft, fee: e.target.value })} /><small>$0 uses a free Knock Knock request that you approve. Paid entries use $0.25 increments and require verified settlement. Separate from game buy-ins and your Organizer subscription.</small></label><button disabled={busy}>{busy ? 'Saving…' : 'Save public profile'}</button></form>
       <form onSubmit={saveChipUnit} className="ow-profile-form" aria-label="Cash Chip display unit">
         <label>Cash Chip display unit (PTS, EUR, USD, RON, or custom)<input required maxLength={8} value={chipDraft.chipUnit} onChange={e => setChipDraft({ ...chipDraft, chipUnit: e.target.value.toUpperCase() })} /><small>Choose how your club labels its virtual Cash Chips (1–8 letters/digits). Cash Chips remain virtual club tracking units with no monetary redemption on OpenPlayers.live.</small></label>

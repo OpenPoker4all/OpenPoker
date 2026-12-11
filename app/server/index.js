@@ -172,6 +172,13 @@ import { createClubEntryLedger } from './club-entry-ledger.js';
 import { randomUUID as clubOrderKey } from 'node:crypto';
 import { createOrganizerClubs } from './organizer-clubs.js';
 import { createTenantSubdomains, isAllowedTenantHost, parseTenantHost } from './tenant-subdomains.js';
+import {
+  appendSetCookieHeader,
+  buildClearSessionCookies,
+  buildSessionCookie,
+  cookieTokenFrom,
+  tokenFrom as sessionTokenFrom,
+} from './session-cookie.js';
 import { createDiamonds } from './diamonds.js';
 import { createDiamondRoutes } from './diamond-routes.js';
 import { createOrganizerChips } from './organizer-chips.js';
@@ -445,16 +452,27 @@ function transactionByReference(userId, reference) {
   return db.prepare('SELECT * FROM transactions WHERE user_id = ? AND reference = ?').get(userId, reference);
 }
 
-function tokenFrom(req) {
-  const h = req.headers.authorization;
-  if (h && h.startsWith('Bearer ')) return h.slice(7);
-  return null;
+function tokenFrom(req, opts) {
+  return sessionTokenFrom(req, { baseDomain: tenantSubdomains?.baseDomain, ...opts });
+}
+
+function requestCookieToken(req) {
+  return cookieTokenFrom(req, { baseDomain: tenantSubdomains?.baseDomain });
+}
+
+function setAuthSessionCookie(req, res, token) {
+  if (!token) return;
+  appendSetCookieHeader(res, buildSessionCookie(token, req, { baseDomain: tenantSubdomains?.baseDomain }));
+}
+
+function clearAuthSessionCookies(req, res) {
+  appendSetCookieHeader(res, buildClearSessionCookies(req, { baseDomain: tenantSubdomains?.baseDomain }));
 }
 
 const PRESENCE = createPresence();
 
-function requireUser(req, res) {
-  const u = userByToken(tokenFrom(req));
+function requireUser(req, res, { allowCookie = true } = {}) {
+  const u = userByToken(tokenFrom(req, { allowCookie }));
   if (!u) { json(res, 401, { error: 'unauthorized' }); return null; }
   PRESENCE.touch(u.id);
   if (u.banned) { json(res, 403, { error: 'account banned' }); return null; }
@@ -463,7 +481,7 @@ function requireUser(req, res) {
 
 function requireAdmin(req, res) {
   if (!adminNetworkAllowed(req)) { json(res, 403, { error: 'Admin access is restricted' }); return null; }
-  const u = requireUser(req, res);
+  const u = requireUser(req, res, { allowCookie: false });
   if (!u) return null;
   if (!u.is_admin) { json(res, 403, { error: 'admin only' }); return null; }
   return u;
@@ -3085,13 +3103,20 @@ const server = http.createServer(async (req, res) => {
           kind: 'casino',
           baseDomain: tenantSubdomains.baseDomain,
           subdomain: casino?.slug || normalized || null,
+          ...(casino?.redirectedFrom ? { redirectedFrom: casino.redirectedFrom } : {}),
           casino: casino || null,
         });
       }
       const parsed = parseTenantHost(req.headers.host, tenantSubdomains.baseDomain);
       if (parsed.kind === 'casino' && parsed.subdomain) {
         const casino = attachManagementPlugins(tenantSubdomains.resolveCasinoBySlug(parsed.subdomain, { viewerId }));
-        return json(res, 200, { kind: 'casino', baseDomain: parsed.baseDomain, subdomain: parsed.subdomain, casino: casino || null });
+        return json(res, 200, {
+          kind: 'casino',
+          baseDomain: parsed.baseDomain,
+          subdomain: casino?.slug || parsed.subdomain,
+          ...(casino?.redirectedFrom ? { redirectedFrom: casino.redirectedFrom } : {}),
+          casino: casino || null,
+        });
       }
       return json(res, 200, {
         kind: parsed.kind === 'creator' ? 'creator' : 'hub',
@@ -3296,6 +3321,7 @@ const server = http.createServer(async (req, res) => {
       if (user.banned) return json(res, 403, { error: 'This account is locked. Contact support.' });
       db.prepare('UPDATE users SET last_login = datetime(\'now\') WHERE id = ?').run(user.id);
       const token = newSession(user.id, req.headers['user-agent'] || '');
+      setAuthSessionCookie(req, res, token);
       return json(res, 200, { token, user: publicUser(user) });
     }
 
@@ -3318,6 +3344,7 @@ const server = http.createServer(async (req, res) => {
       productEvents.record('account_created', { userId: user.id, properties: { source: 'api' } });
       // Count only accounts actually created, so typos in the form do not use up the allowance.
       if (clientKey) registerLimiter.record(clientKey);
+      setAuthSessionCookie(req, res, token);
       return json(res, 200, { token, user: publicUser(user) });
     }
 
@@ -3333,18 +3360,46 @@ const server = http.createServer(async (req, res) => {
       if (clientKey) registerLimiter.record(clientKey);
       const { user, token } = createAccountWithSession(`guest_${randomUUID().slice(0, 12)}`, nick, randomUUID(), '', req.headers['user-agent']);
       productEvents.record('guest_joined', { userId: user.id, properties: { source: 'api' } });
+      setAuthSessionCookie(req, res, token);
       return json(res, 200, { token, user: publicUser(user) });
     }
 
     if (p === '/api/auth/logout' && req.method === 'POST') {
-      const t = tokenFrom(req);
-      if (t) revokeSessions('token = ?', sessionHash(t));
+      const headerTok = tokenFrom(req, { allowCookie: false });
+      const cookieTok = requestCookieToken(req);
+      for (const t of new Set([headerTok, cookieTok].filter(Boolean))) {
+        revokeSessions('token = ?', sessionHash(t));
+      }
+      clearAuthSessionCookies(req, res);
       return json(res, 200, { ok: true });
+    }
+
+    if (p === '/api/auth/session' && req.method === 'GET') {
+      res.setHeader('Cache-Control', 'private, no-store');
+      const reqToken = tokenFrom(req);
+      const cookieTok = requestCookieToken(req);
+      const u = userByToken(reqToken);
+      if (!u || u.banned) {
+        if (cookieTok) clearAuthSessionCookies(req, res);
+        return json(res, 200, { authenticated: false, user: null, settings: {} });
+      }
+      PRESENCE.touch(u.id);
+      if (reqToken && cookieTok !== reqToken) {
+        setAuthSessionCookie(req, res, reqToken);
+      }
+      const us = db.prepare('SELECT json FROM user_settings WHERE user_id = ?').get(u.id);
+      return json(res, 200, {
+        authenticated: true,
+        user: publicUser(u),
+        settings: us ? JSON.parse(us.json) : {},
+      });
     }
 
     // ---------- me ----------
     if (p === '/api/me') {
+      const reqToken = tokenFrom(req);
       const u = requireUser(req, res); if (!u) return;
+      if (reqToken && requestCookieToken(req) !== reqToken) setAuthSessionCookie(req, res, reqToken);
       const us = db.prepare('SELECT json FROM user_settings WHERE user_id = ?').get(u.id);
       return json(res, 200, { user: publicUser(u), settings: us ? JSON.parse(us.json) : {} });
     }
@@ -4701,8 +4756,7 @@ const server = http.createServer(async (req, res) => {
         WHERE t.currency = 'USD' AND t.amount > 0 AND t.created_at >= date('now')
           AND t.kind IN (${kinds.map(() => '?').join(',')})
         ORDER BY t.amount DESC LIMIT ?`).all(...kinds, limit);
-      const auth = String(req.headers.authorization || '');
-      const me = auth.startsWith('Bearer ') ? userByToken(auth.slice(7)) : null;
+      const me = userByToken(tokenFrom(req));
       const mine = me ? db.prepare(`
         SELECT t.amount, t.kind, t.memo, t.created_at, u.nick
         FROM transactions t JOIN users u ON u.id = t.user_id
@@ -5950,6 +6004,18 @@ const server = http.createServer(async (req, res) => {
     /* ---------------- static ---------------- */
     if (p.startsWith('/api/')) return json(res, 404, { error: 'not found' });
 
+    if ((req.method === 'GET' || req.method === 'HEAD') && !p.startsWith('/assets/') && p !== '/healthz') {
+      const hostTenant = parseTenantHost(req.headers.host, tenantSubdomains.baseDomain);
+      if (hostTenant.kind === 'casino' && hostTenant.subdomain) {
+        const slugRedirect = tenantSubdomains.resolveSlugRedirect(hostTenant.subdomain);
+        if (slugRedirect) {
+          const target = `${slugRedirect.url}${url.pathname}${url.search || ''}`;
+          res.writeHead(302, { ...SECURITY_HEADERS, location: target, 'cache-control': 'no-store' });
+          return res.end();
+        }
+      }
+    }
+
     const isFile = (candidate) => !!candidate && fs.existsSync(candidate) && fs.statSync(candidate).isFile();
     let file = null;
     const sitePoster = path.join(DATA_DIR, 'branding', 'startup-portrait.png');
@@ -5999,7 +6065,9 @@ wss.on('connection', (ws, req) => {
   if (!url) { ws.close(1008, 'Invalid request URL'); return; }
   // Browser WebSocket cannot set Authorization. Only the fixed protocol is echoed.
   const protocols = String(req.headers['sec-websocket-protocol'] || '').split(',').map(p => p.trim());
-  const token = tokenFrom(req) || (ws.protocol === 'dangg.v1' && protocols.find(p => p.startsWith('auth.'))?.slice(5)) || null;
+  const headerToken = tokenFrom(req, { allowCookie: false });
+  const protocolToken = (ws.protocol === 'dangg.v1' && protocols.find(p => p.startsWith('auth.'))?.slice(5)) || null;
+  const token = headerToken || protocolToken || tokenFrom(req);
   const user = userByToken(token);
   if (user && user.banned) { ws.close(4003, 'account locked'); return; }
   ws.userId = user ? user.id : null;

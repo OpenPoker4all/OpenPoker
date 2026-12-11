@@ -5,7 +5,7 @@ import { Avatar } from '../components/Avatar';
 import { BADGE_PALETTE_MAP, fallbackClubBadge } from '../lib/clubChipBadge';
 import { organizersApi } from '../lib/organizers-api';
 import { useApp } from '../lib/store';
-import { tenantApi, type TenantCasino } from '../lib/tenant-api';
+import { tenantApi, clubCasinoShareUrl, type TenantCasino } from '../lib/tenant-api';
 import { copyToClipboard } from '../lib/clipboard';
 import { appLocale } from '../lib/appLocale';
 import '../tenant-hub.css';
@@ -51,7 +51,7 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
     '--club-accent': palette.accent,
   } as CSSProperties;
 
-  const shareUrl = casino ? `${window.location.origin}/#/c/${casino.slug}` : '';
+  const shareUrl = casino ? (casino.url || clubCasinoShareUrl(casino.slug)) : '';
   const cashTables = (casino?.liveTables || []).filter((t) => t.game !== 'spingold');
   const spinTables = (casino?.liveTables || []).filter((t) => t.game === 'spingold');
 

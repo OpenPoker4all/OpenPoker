@@ -7,6 +7,7 @@ import { ClubChipBadge } from '../components/ClubChipBadge';
 import { PageShell } from '../components/PageShell';
 import { useApp } from '../lib/store';
 import { organizersApi, type ClubOrder, type ClubRequest, type OrganizerClub } from '../lib/organizers-api';
+import { clubCasinoShareUrl } from '../lib/tenant-api';
 import { copyToClipboard } from '../lib/clipboard';
 import '../organizers.css';
 import { appLocale } from '../lib/appLocale';
@@ -41,7 +42,7 @@ export function Organizers() {
 
   const copyCasinoUrl = async (slug?: string) => {
     if (!slug) return;
-    const share = `${window.location.origin}/#/c/${slug}`;
+    const share = clubCasinoShareUrl(slug);
     if (await copyToClipboard(share)) {
       setCopiedSlug(slug);
       window.setTimeout(() => setCopiedSlug((cur) => (cur === slug ? '' : cur)), 2000);

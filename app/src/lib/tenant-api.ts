@@ -24,6 +24,7 @@ export type TenantCasino = {
   active: boolean;
   ownerId: number;
   slug: string;
+  redirectedFrom?: string;
   url: string;
   previewPath: string;
   name: string;
@@ -71,9 +72,16 @@ export type TenantInfo = {
   kind: 'hub' | 'creator' | 'casino';
   baseDomain: string;
   subdomain: string | null;
+  redirectedFrom?: string;
   creatorStudioUrl?: string;
   casino?: TenantCasino | null;
 };
+
+export function clubCasinoShareUrl(slug?: string | null, baseDomain = 'openplayers.live'): string {
+  const clean = String(slug || '').trim().toLowerCase();
+  if (!clean) return '';
+  return `https://${clean}.${baseDomain}`;
+}
 
 export type CreatorDirectoryEntry = {
   id: string;
