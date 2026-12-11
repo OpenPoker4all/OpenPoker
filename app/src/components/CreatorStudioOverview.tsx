@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { contributorApi, type Contribution } from '../lib/contributor-api';
+import { useApp } from '../lib/store';
 import '../tenant-hub.css';
 
 function statusBadgeClass(status: string) {
@@ -9,6 +10,7 @@ function statusBadgeClass(status: string) {
 }
 
 export function CreatorStudioOverview({ userId }: { userId: number }) {
+  const { navigate } = useApp();
   const [rows, setRows] = useState<Contribution[]>([]);
   const [loaded, setLoaded] = useState(false);
 
@@ -34,7 +36,10 @@ export function CreatorStudioOverview({ userId }: { userId: number }) {
             Test free in Play Money. With a $9/mo Creator subscription, publish approved plugins to the Marketplace and earn 80% of eligible organizer sales (20% platform fee).
           </p>
         </div>
-        <div className="th-url-pill">https://creator.openplayers.live</div>
+        <div className="th-actions">
+          <button type="button" className="th-btn th-btn-primary" onClick={() => navigate('/creators')}>Public Creators Directory →</button>
+          <button type="button" className="th-btn" onClick={() => navigate('/marketplace')}>Marketplace</button>
+        </div>
       </div>
 
       <div className="th-grid">

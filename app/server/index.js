@@ -3059,15 +3059,38 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, previewRake(url.searchParams));
     }
     if (p === '/api/tenant' && req.method === 'GET') {
+      res.setHeader('Cache-Control', 'private, no-store');
+      const attachManagementPlugins = (casino) => {
+        if (!casino?.active) return casino;
+        try {
+          const plugins = new Map((casino.plugins || []).map((plugin) => [plugin.id, plugin]));
+          const management = managementPolicy.account(casino.ownerId);
+          for (const plugin of management.plugins) {
+            if (plugin.implemented && management.access.some((access) => access.product_id === plugin.id && access.active) && !plugins.has(plugin.id)) {
+              plugins.set(plugin.id, { id: plugin.id, name: plugin.name, summary: plugin.summary, category: 'Club management' });
+            }
+          }
+          if (String(casino.ownerId) === process.env.GAMINGO_CATALOG_ORGANIZER_ID && getSetting('gamingo_fun_installed_' + casino.ownerId, false) === true) {
+            plugins.set('gamingo-fun', { id: 'gamingo-fun', name: 'Gamingo Slots', summary: 'Open Slots for free Play Money demos.', category: 'Play Money' });
+          }
+          return { ...casino, plugins: [...plugins.values()] };
+        } catch { return casino; }
+      };
+      const viewerId = userByToken(tokenFrom(req))?.id ?? null;
       const requestedSlug = url.searchParams.get('slug');
       if (requestedSlug) {
-        const casino = tenantSubdomains.resolveCasinoBySlug(requestedSlug);
-        if (!casino) return json(res, 404, { error: 'Club casino not found.' });
-        return json(res, 200, { kind: 'casino', baseDomain: tenantSubdomains.baseDomain, subdomain: casino.slug, casino });
+        const casino = attachManagementPlugins(tenantSubdomains.resolveCasinoBySlug(requestedSlug, { viewerId }));
+        const normalized = String(requestedSlug).trim().toLowerCase();
+        return json(res, 200, {
+          kind: 'casino',
+          baseDomain: tenantSubdomains.baseDomain,
+          subdomain: casino?.slug || normalized || null,
+          casino: casino || null,
+        });
       }
       const parsed = parseTenantHost(req.headers.host, tenantSubdomains.baseDomain);
       if (parsed.kind === 'casino' && parsed.subdomain) {
-        const casino = tenantSubdomains.resolveCasinoBySlug(parsed.subdomain);
+        const casino = attachManagementPlugins(tenantSubdomains.resolveCasinoBySlug(parsed.subdomain, { viewerId }));
         return json(res, 200, { kind: 'casino', baseDomain: parsed.baseDomain, subdomain: parsed.subdomain, casino: casino || null });
       }
       return json(res, 200, {

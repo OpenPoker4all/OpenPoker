@@ -15,6 +15,8 @@
 .mp-skip-link:focus { transform: translateY(0); }
 .mp-header { position: sticky; top: 0; z-index: 20; background: rgba(9, 10, 12, .94); backdrop-filter: blur(18px); border-bottom: 1px solid var(--mp-line); }
 .mp-header-inner { min-height: 88px; display: flex; align-items: center; gap: 28px; }
+.mp-back-btn { display: none; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(222, 192, 129, .28); background: #141519; color: #f2e6ca; font-size: 24px; line-height: 1; flex-shrink: 0; cursor: pointer; }
+@media (max-width: 760px) { .mp-back-btn { display: inline-flex; } }
 .mp-brand { display: flex; align-items: center; gap: 18px; padding: 0; flex-shrink: 0; }
 .mp-brand img { width: 126px; height: 43px; object-fit: contain; }
 .mp-brand > span { border-left: 1px solid #393020; padding-left: 18px; color: #c6b28b; font-size: 10px; letter-spacing: 2px; font-weight: 600; }

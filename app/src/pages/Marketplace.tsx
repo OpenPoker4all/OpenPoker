@@ -273,6 +273,14 @@ export function Marketplace() {
       <a className="mp-skip-link" href="#" onClick={(event) => { event.preventDefault(); scrollToSection('marketplace-catalog'); }}>Skip to catalog</a>
       <header className="mp-header">
         <div className="mp-container mp-header-inner">
+          <button
+            className="mp-back-btn"
+            type="button"
+            aria-label="Back to OpenPlayers"
+            onClick={() => { if (window.history.length > 1) window.history.back(); else navigate('/'); }}
+          >
+            ‹
+          </button>
           <button className="mp-brand" type="button" onClick={() => navigate(user ? '/' : '/login')} aria-label="Open OpenPlayers"><img src={brand.logo} alt="OpenPlayers" /><span>MARKETPLACE</span></button>
           <nav className="mp-navigation" aria-label="Marketplace navigation">
             <button type="button" onClick={() => scrollToSection('marketplace-catalog')}>Catalog</button>

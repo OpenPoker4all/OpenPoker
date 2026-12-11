@@ -39,3 +39,13 @@ test('the public presentation URL survives a direct visit or refresh', () => {
 test('guest entry from a shared public tournament returns to the selected event', () => {
   assert.equal(marketplaceAuthDestination('/tournaments?id=play-rotation-997956'), '/tournaments?id=play-rotation-997956');
 });
+
+test('creators and club casino slugs survive direct visits and login redirects safely', () => {
+  assert.equal(resolveEntryRoute('', '/creators', '', '/'), '/creators');
+  assert.equal(resolveEntryRoute('', '/c/players-room', '', '/'), '/c/players-room');
+  assert.equal(resolveEntryRoute('', '/c/BAD', '', '/'), '/');
+  assert.equal(marketplaceAuthDestination('/login?returnTo=creators'), '/creators');
+  assert.equal(marketplaceAuthDestination('/login?returnTo=c%2Fplayers-room'), '/c/players-room');
+  assert.equal(marketplaceAuthDestination('/c/players-room'), '/c/players-room');
+  assert.equal(marketplaceAuthDestination('/login?returnTo=c%2F..%2Fadmin'), null);
+});

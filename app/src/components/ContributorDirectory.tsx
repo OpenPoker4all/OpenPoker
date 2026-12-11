@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { marketplaceApi, type PublicContributor } from '../lib/marketplace-api';
+import { useApp } from '../lib/store';
 
 export type { PublicContributor } from '../lib/marketplace-api';
 
@@ -17,6 +18,7 @@ export function ContributorDirectory({ onContributors, onProductSelect }: {
   onContributors: (contributors: PublicContributor[]) => void;
   onProductSelect: (productId: string) => void;
 }) {
+  const { navigate } = useApp();
   const [contributors, setContributors] = useState<PublicContributor[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -45,7 +47,7 @@ export function ContributorDirectory({ onContributors, onProductSelect }: {
   return <section id="marketplace-contributors" className="mp-section mp-container mp-contributors" aria-labelledby="marketplace-contributors-title">
     <div className="mp-section-heading">
       <div><span className="mp-eyebrow">PUBLIC CREDIT</span><h2 id="marketplace-contributors-title">Contributors</h2></div>
-      <p>OpenPlayers provides the open platform. Approved contributors publish the listed plugins and customisations.</p>
+      <p>OpenPlayers provides the open platform. Approved contributors publish the listed plugins and customisations. <button type="button" className="mp-text-link" onClick={() => navigate('/creators')}>Browse all Creators →</button></p>
     </div>
     <div className="mp-contributor-policy">
       <p><strong>Build it. Test it. Get approved.</strong> Local development and Play Money testing are free.</p>

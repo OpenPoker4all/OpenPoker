@@ -1,4 +1,23 @@
 import { getToken } from './api';
+import type { ClubChipBadgeSpec } from './clubChipBadge';
+
+export type TenantCasinoTier = {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  period: 'weekly' | 'monthly';
+  price_cents: number;
+  included_club_chips: number;
+  includes_world_salon: boolean;
+};
+
+export type TenantCasinoPlugin = {
+  id: string;
+  name: string;
+  summary: string;
+  category: string;
+};
 
 export type TenantCasino = {
   kind: 'casino';
@@ -10,6 +29,13 @@ export type TenantCasino = {
   name: string;
   description?: string;
   entryFeeCents?: number;
+  chipUnit?: string;
+  chipUnitNote?: string;
+  badge?: ClubChipBadgeSpec | null;
+  reputation?: { votes: number; stars: number | null };
+  membershipStatus?: 'owner' | 'pending' | 'approved' | 'rejected' | 'removed' | null;
+  tiers?: TenantCasinoTier[];
+  plugins?: TenantCasinoPlugin[];
   ownerNick: string;
   ownerAvatar?: string;
   country?: string;
