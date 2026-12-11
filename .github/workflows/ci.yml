@@ -32,6 +32,9 @@ jobs:
       - name: Verify private admin tunnel settings offline
         run: bash ../deploy/admin-tunnel.test.sh
 
+      - name: Verify deploy refuses a commit older than the live one offline
+        run: bash ../deploy/deploy-older-commit.test.sh
+
       - uses: pnpm/action-setup@v4
         with:
           version: 10.32.1

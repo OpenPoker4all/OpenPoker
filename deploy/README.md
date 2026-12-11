@@ -63,18 +63,43 @@ deploy/deploy.sh                # deploy origin/main (or: deploy/deploy.sh <sha>
 The script:
 
 1. verifies the commit and push CI against the public release source;
-2. uploads the committed archive to a private, per-run staging directory on the host;
+2. reads the commit the live site runs (`commit` in the health URL's JSON) and refuses a
+   target that does not contain it, which means an older commit. Deploying the live
+   commit again is allowed. See [the older-commit check](#the-older-commit-check);
+3. uploads the committed archive to a private, per-run staging directory on the host;
    unchanged files can share disk blocks with the existing release via rsync hard links;
-3. takes the host maintenance lock before tagging the rollback image or changing live
+4. takes the host maintenance lock before tagging the rollback image or changing live
    files. It checks the installed watchdog against the operator's committed OpenPlayers
    version, and keeps that watchdog, lock file, backups and host configuration in place;
-4. mirrors the release, builds it, and recreates the game service under the same lock;
-5. from the rollout host, polls the configured public health URL until it reports the
+5. mirrors the release, builds it, and recreates the game service under the same lock;
+6. from the rollout host, polls the configured public health URL until it reports the
    requested commit or the 180-second deadline expires. The lock is held throughout.
    The host needs Bash, util-linux `flock`, rsync, curl, and Python 3.
 
 See [watchdog installation](ALWAYS-ON.md#watchdog) before the first locked rollout.
 Dry runs do not take the lock or create host staging directories.
+
+### The older-commit check
+
+The host settings in `deploy/.env` are kept across rollouts, so an older commit can meet
+a setting it does not understand and stop at startup. On 2026-12-10 that took the site
+down for about seven minutes: an older commit was deployed over a host that already had
+`DANGG_PLAY_ROTATION_FORMATS=all`. The script now stops such a deploy before anything is
+uploaded, in a dry run too, and names both commits:
+
+```
+deploy: refusing, <target> is older than the live commit <live> (it does not contain it)
+```
+
+- When the health URL does not answer or names no commit, the site is taken to be down.
+  The script prints a warning and goes on, because a deploy is how a site that is down
+  gets fixed.
+- A live commit that is not on public main cannot be compared. The script prints a
+  warning and goes on.
+- `--allow-older` is the override for a deliberate [rollback](#rollback) by commit.
+- The live commit is read once, on the operator's Mac, before the upload. Two rollouts
+  started in the same minutes are not put in order by this check, so tell the other
+  operators before you start one.
 
 Check what is running at any time:
 
@@ -89,11 +114,25 @@ bundle on the next launch/reload; hashed assets are immutable.
 
 ## Rollback
 
+To the image that was live before a rollout, without a build:
+
 ```bash
 ssh dexter 'cd ~/dangro/deploy && \
   docker tag dangro-game:rollback-<stamp> dangro-game:latest && \
   docker compose up -d game'
 ```
+
+To an older CI-green commit of public main, with a build:
+
+```bash
+deploy/deploy.sh --dry-run --allow-older <sha>   # list what would change
+deploy/deploy.sh --allow-older <sha>
+```
+
+`deploy.sh` refuses a commit older than the live one unless `--allow-older` is passed
+(see [the older-commit check](#the-older-commit-check)). Before you pass it, check that
+the older commit understands the settings now in `~/dangro/deploy/.env`, because a
+rollback does not change them.
 
 Alternatively restore the latest verified SQLite backup into the volume. Keep the
 failed database for analysis before overwriting it.
