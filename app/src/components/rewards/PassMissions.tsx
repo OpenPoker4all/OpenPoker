@@ -28,6 +28,7 @@ const asTab = (t?: string): Tab => (TABS.some(([k]) => k === t) ? (t as Tab) : '
 export function PassMissions({ initialTab }: { initialTab?: string }) {
   const { user, refreshUser, toast, navigate } = useApp();
   const [tab, setTab] = useState<Tab>(asTab(initialTab));
+  useEffect(() => { if (initialTab) setTab(asTab(initialTab)); }, [initialTab]);
   const [missions, setMissions] = useState<Mission[]>([]);
   const [tx, setTx] = useState<Tx[]>([]);
   const [daily, setDaily] = useState({ claimed: false, amount: 0 });
