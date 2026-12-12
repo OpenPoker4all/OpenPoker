@@ -12,7 +12,7 @@ export function resolveEntryRoute(hash: string, pathname: string, search: string
   if (hashRoute) return hashRoute;
   const path = pathname.replace(/\/+$/, '') || '/';
   if (path === '/organizers') return clubDirectory(search);
-  if (['/marketplace', '/contributor', '/creators', '/organiser', '/organizers', '/presentation'].includes(path) || CLUB_CASINO_PATH.test(path)) return path;
+  if (['/marketplace', '/contributor', '/creators', '/organiser', '/presentation'].includes(path) || CLUB_CASINO_PATH.test(path)) return path;
   if (path === '/marketplace/admin') return '/admin?section=marketplace';
   if (path === '/admin') return `/admin${search}`;
   return fallback;
@@ -22,8 +22,7 @@ export function resolveEntryRoute(hash: string, pathname: string, search: string
 export function marketplaceAuthDestination(route: string): string | null {
   const [path, query = ''] = route.split('?');
   if (path === '/admin') return route;
-  if (path === '/organizers') return clubDirectory(query);
-  if (['/marketplace', '/contributor', '/creators', '/organiser', '/organizers'].includes(path) || CLUB_CASINO_PATH.test(path)) return path;
+  if (['/marketplace', '/contributor', '/creators', '/organiser'].includes(path) || CLUB_CASINO_PATH.test(path)) return path;
   const params = new URLSearchParams(query);
   const destination = params.get('returnTo');
   const id = params.get('id'), invite = params.get('invite');
@@ -31,7 +30,6 @@ export function marketplaceAuthDestination(route: string): string | null {
   if (id && invite && (path === '/tournaments' || (path === '/login' && destination === 'tournaments'))) {
     return '/tournaments?' + new URLSearchParams({ id, invite });
   }
-  if (destination === 'organizers') return clubDirectory(query);
   if (destination && CLUB_CASINO_RETURN.test(destination)) return `/${destination}`;
-  return ['marketplace', 'contributor', 'creators', 'organiser', 'organizers'].includes(destination || '') ? `/${destination}` : null;
+  return ['marketplace', 'contributor', 'creators', 'organiser'].includes(destination || '') ? `/${destination}` : null;
 }

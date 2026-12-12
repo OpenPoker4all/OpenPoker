@@ -12,10 +12,10 @@ export const PHONE_NAV: readonly PhoneNavItem[] = Object.freeze([
   { key: 'organizers', label: 'Organizers', to: '/organizers', kind: 'glyph', glyph: 'organizers' },
 ]);
 
-/** Phone players land on the Poker game menu after login (mobile navigation); desktop lands on Home. */
-export function landingRoute(phone: boolean, destination?: string): string {
+/** Show Hold’em tables first unless a player followed a tournament invitation. */
+export function landingRoute(_phone: boolean, destination?: string): string {
   if (destination?.split('?')[0] === '/tournaments') return destination;
-  return phone ? '/?play=1' : '/';
+  return '/?play=1&game=holdem';
 }
 
 const PREFIXES: readonly (readonly [string, string])[] = [
