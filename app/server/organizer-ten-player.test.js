@@ -57,6 +57,13 @@ test('ten isolated test players: scoped transfers, six seats, three hands, sit-o
     await post(`${BILLING}/cash/${cash.id}/start`, owner.token, { idempotencyKey: 'local-first-hour' });
     const alienSocket = await open(outsider.token);
     alienSocket.send({ type: 'join_table', tableId: cash.id, buyin: 5000, seat: 0 });
+    assert.match((await alienSocket.nextType('error')).error, /club membership required/i);
+    // Membership permits entry, but another organizer's chips cannot fund this table.
+    for (const player of [outsider, ...players.slice(0, 6)]) {
+      await post(`/api/organizers/${owner.user.id}/knock`, player.token, {});
+      await post(`/api/organizers/me/requests/${player.user.id}/respond`, owner.token, { decision: 'approved' });
+    }
+    alienSocket.send({ type: 'join_table', tableId: cash.id, buyin: 5000, seat: 0 });
     const rejected = await alienSocket.nextType('error');
     assert.match(rejected.error, /not enough chips for this organizer/i);
     assert.equal(db.prepare('SELECT COUNT(*) n FROM organizer_chip_sessions WHERE user_id=?').get(outsider.user.id).n, 0);
