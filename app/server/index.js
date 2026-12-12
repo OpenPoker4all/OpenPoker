@@ -888,9 +888,9 @@ const handleAdminChatRoute = createAdminChatRoutes({
 const handleAdminAuditRoute = createAdminAuditRoute({ db, json, requireAdmin });
 const handleAdminTransactionsRoute = createAdminTransactionsRoute({ db, json, requireAdmin });
 const handleAdminUsersListRoute = createAdminUsersListRoute({ db, json, requireAdmin, publicUser });
-const handleMarketplaceRoute = createMarketplaceRoutes({ db, json, requireUser, requireAdmin, readBody });
+const handleMarketplaceRoute = createMarketplaceRoutes({ db, json, requireUser, requireAdmin, readBody, creatorOffers: id => marketplaceAutomation.creatorOffers(id),
+  creatorPurchases: id => marketplaceAutomation.creatorPurchases(id) });
 const handleGitHubStarRoute = createGitHubStarRoutes({ json, readBody, clientKey: abuseClientKey });
-const marketplaceCommerce = createMarketplaceCommerce({ db });
 const organizerChipMode = process.env.GGPOKER_ORGANIZER_CHIPS || 'off';
 if (!['off', 'enforce'].includes(organizerChipMode)) throw new Error('GGPOKER_ORGANIZER_CHIPS must be off or enforce');
 const chipEconomyEnabled = organizerChipMode === 'enforce';
@@ -948,6 +948,7 @@ const organizerBilling = createOrganizerBilling({ db, mode: process.env.GGPOKER_
     if (chipEconomyEnabled) organizerChips.grantMembership(grant);
   } });
 const usageBilling = organizerBilling.mode === 'enforce';
+const marketplaceCommerce = createMarketplaceCommerce({ db, membershipActive: usageBilling ? organizerBilling.membershipActive : undefined });
 organizerChips.releaseDueGrants();
 const organizerChipEvents = createOrganizerChipEvents({ db, chips: organizerChips });
 const organizerChipSpin = createOrganizerChipSpin({ db, chips: organizerChips });
@@ -3248,7 +3249,9 @@ const server = http.createServer(async (req, res) => {
       if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed.' });
       const actor = requireUser(req, res); if (!actor) return;
       const body = await readBody(req);
+      if (publicUser(actor).is_guest) return json(res,403,{error:'Sign in to purchase a license.'});
       const checkout = await marketplaceAutomation.createOrderCheckout({
+        expectedPriceCents: body.expectedPriceCents,
         buyerUserId: actor.id,
         productId: body.productId,
         idempotencyKey: body.idempotencyKey,

@@ -158,20 +158,21 @@ export function createTenantSubdomains({
     if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='marketplace_paid_access'").get()) return [];
     const at = stamp();
     return db.prepare(`WITH grants AS (
-      SELECT product_id, 'manual:' || updated_at AS access_key
+      SELECT product_id, 'manual:' || updated_at AS access_key, 0 AS is_paid
       FROM marketplace_entitlements
       WHERE user_id=? AND status='active' AND (expires_at IS NULL OR julianday(expires_at)>julianday(?))
       UNION ALL
-      SELECT a.product_id, 'order:' || a.order_id
+      SELECT a.product_id, 'order:' || a.order_id, 1 AS is_paid
       FROM marketplace_paid_access a JOIN marketplace_orders o ON o.id=a.order_id
       WHERE a.user_id=? AND a.status='active' AND o.status='paid'
         AND julianday(a.starts_at)<=julianday(?) AND (a.expires_at IS NULL OR julianday(a.expires_at)>julianday(?))
     )
-    SELECT p.id, p.slug, p.name, p.summary, p.category, MIN(g.access_key) AS accessKey,
+    SELECT p.id, p.slug, p.name, p.summary, p.category,
+      COALESCE(MIN(CASE WHEN g.is_paid=1 THEN g.access_key END), MIN(g.access_key)) AS accessKey,
       MAX(CASE WHEN v.access_key=g.access_key THEN 1 ELSE 0 END) AS visible
     FROM marketplace_products p JOIN grants g ON g.product_id=p.id
     LEFT JOIN organizer_public_plugins v ON v.owner_id=? AND v.product_id=p.id
-    WHERE p.status='available' GROUP BY p.id ORDER BY p.name, p.id`).all(ownerId, at, ownerId, at, at, ownerId);
+    GROUP BY p.id HAVING p.status='available' OR MAX(g.is_paid)=1 ORDER BY p.name, p.id`).all(ownerId, at, ownerId, at, at, ownerId);
   }
 
   function setPluginVisibility(ownerId, productId, visible) {

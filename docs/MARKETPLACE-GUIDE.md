@@ -72,3 +72,14 @@ Every plugin merged into `OpenPoker` can be tested **100% free in Play Money** b
 | `GET /api/world/status` · `POST /api/world/claim` | Public / Signed-in | Official **Nervix World** 3D Salon bridge (`bld_dangg` Fountain Square portal & idempotent claims) |
 | `GET /api/organizers/:id/tiers` · `POST /api/organizers/me/tiers` | Public / Organizer | Tiered **Club Subscription Passes** bundling OpenPlayers Club access + Nervix World 3D Salon + fixed virtual Club Chip allowance |
 | `POST /api/organizers/me/chip-unit` | Organizer | Sets custom Cash Chip display unit (`PTS`, `USD`, `EUR`, `RON`, etc.) |
+
+## Creator offers and Organizer websites
+
+1. A Creator with an active Contributor membership and approved publisher profile submits a tested OpenPoker pull request in Creator Studio. Include the plugin ID and reproduction steps.
+2. In Admin Marketplace → Plugins, verify authorship, the merged commit and CI. Deploy its matching reviewed plugin registration before publishing. Each newly published version starts at **Request a quote**.
+3. For a paid license, review the recorded publisher, enter a one-time USD price and reason, confirm, then select **Create one-time offer**. This binds the publisher to the product. A listing alone does not charge a buyer.
+4. Configure the Creator’s live NervixPay connection and commission credits. Register the HTTPS endpoint `/api/webhooks/nervixpay/marketplace` for [NervixPay payment.paid](https://nervixpay.live/docs/integrations/webhooks). Keep the signing secret in the server secret store. Supply `OPENPLAYERS_MARKETPLACE_MERCHANT_SECRETS` as a JSON object keyed by merchant ID, with each merchant’s own signing secret as its value. Never share operator webhook credentials with a Creator.
+5. Enable `OPENPLAYERS_MARKETPLACE_AUTO_CHECKOUT=on` only after verifying the connection, endpoint and settlement in staging. The Marketplace presents eligible buyers with a one-time Polygon USDC checkout. A browser redirect cannot grant access. Check the original order when payment is pending. Reconcile any late payment before asking a buyer to retry.
+6. After verified settlement, open the Organizer overview and choose **Show on public casino** under Club plugins. Check the intended club domain as a visitor. Withdrawing a listing cancels pending reservations and preserves existing paid licenses. Use the verified refund process to end a paid license. Review payments received after cancellation separately.
+
+Club membership checkout has separate settings. The optional 1 USDT fee uses BNB Chain and leaves free requests available on eligible clubs.

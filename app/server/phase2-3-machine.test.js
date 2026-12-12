@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { ensureMarketplaceSchema } from './marketplace.js';
 import { createMarketplaceCommerce } from './marketplace-commerce.js';
 import { createOrganizerBilling } from './organizer-billing.js';
+import { createTenantSubdomains } from './tenant-subdomains.js';
 import { createOrganizerClubs } from './organizer-clubs.js';
 import { createMarketplaceAutomation, usdCentsToStableUnits } from './marketplace-automation.js';
 import { getSlotPlugin, listSlotPlugins, spinSlotPlugin, validateSlotPluginManifest, verifySlotPluginRtp } from './slot-plugin-sdk.js';
@@ -161,4 +162,76 @@ test('Tiered Club Subscription Passes unlock club membership + Nervix World salo
   assert.equal(act2.replayed, true);
   assert.equal(clubs.canEnter(2, 4), true);
   assert.equal(subs.activeSubscription(2, 4).tier_slug, 'vip');
+});
+
+test('creator checkout requires a published, funded offer, active memberships and configured settlement', async () => {
+  const f = fixture();
+  const {db} = f;
+  ensureMarketplaceSchema(db);
+  const commerce = createMarketplaceCommerce({ db, now: f.now });
+  db.exec("CREATE TABLE contributor_submissions(plugin_id TEXT,publisher_id TEXT,status TEXT)");
+  db.exec("UPDATE marketplace_products SET id='contrib-example',status='available',pricing='one_time',price_cents=1000,currency='USD' WHERE id='cash-games-manager'");
+  const pub = commerce.registerPublisher({ownerUserId:3,displayName:'CreatorLab',kind:'company',nervixpayMerchantId:'merch_creator_1'});
+  commerce.reviewPublisher({publisherId:pub.id,status:'approved',reason:'Verified creator',actor:'admin'});
+  db.prepare("INSERT INTO contributor_submissions VALUES ('example',?,'published')").run(pub.id);
+  commerce.bindOffer({publisherId:pub.id,productId:'contrib-example',actor:'admin'});
+  let enabled = false;
+  const linkId = 'c1111111-1111-4111-8111-111111111111';
+  const api = createMarketplaceAutomation({db,commerce,now:f.now,
+    billing:{membershipActive:(id,role)=>id === (role==='organizer'?2:3)},
+    fetchImpl:async()=>Response.json({paymentLink:{id:linkId}}),
+    merchantWebhookSecret:id=>enabled && id==='merch_creator_1'?'b'.repeat(32):'',
+    autoCheckoutEnabled:()=>true,
+    resolvePublisherConnection:()=>({merchantId:'merch_creator_1',token:'fixture'})});
+  assert.deepEqual(api.creatorOffers(2),[]);
+  commerce.creditPublisher({publisherId:pub.id,amountCents:200,reference:'offer-funding',actor:'admin'});
+  assert.deepEqual(api.creatorOffers(2),[]);
+  enabled=true;
+  assert.deepEqual(api.creatorOffers(4),[]);
+  assert.deepEqual(api.creatorOffers(2),['contrib-example']);
+  db.exec("UPDATE marketplace_products SET access_scope='player' WHERE id='contrib-example'");
+  assert.deepEqual(api.creatorOffers(4),['contrib-example']);
+  db.exec("UPDATE marketplace_products SET access_scope='organizer' WHERE id='contrib-example'");
+  db.exec("UPDATE contributor_submissions SET status='revoked'");
+  assert.deepEqual(api.creatorOffers(2),[]);
+  db.exec("UPDATE contributor_submissions SET status='published'");
+  const buy = {buyerUserId:2,productId:'contrib-example',expectedPriceCents:1000,idempotencyKey:'creator-license'};
+  await assert.rejects(api.createOrderCheckout({...buy,expectedPriceCents:999}),/Price changed/);
+  commerce.reserveOrder({...buy,idempotencyKey:'abandoned-quote'});
+  assert.deepEqual(api.creatorOffers(2),[]);
+  f.advance(901000);
+  assert.deepEqual(api.creatorOffers(2),['contrib-example']);
+  const checkout = await api.createOrderCheckout(buy);
+  assert.equal(checkout.binding.provider_order_id, linkId);
+  await assert.rejects(api.createOrderCheckout({...buy,idempotencyKey:'duplicate'}),/pending/);
+  assert.equal(commerce.hasPaidAccess(2,buy.productId),false);
+  assert.deepEqual(api.creatorPurchases(2),{active:[],pending:[buy.productId]});
+  assert.deepEqual(api.creatorPurchases(4),{active:[],pending:[]});
+  const nativeEvent = {event:'payment.paid',orderId:'22222222-2222-4222-8222-222222222222',
+    paymentLinkId:linkId,customerReference:checkout.order.id,network:'polygon',currencyToken:'USDC',
+    amountReceivedBaseUnits:'10000123',paidAt:new Date(f.now()).toISOString(),test:false,transactionId:'chain-receipt'};
+  const deliver = (overrides={},secret='b'.repeat(32)) => {
+    const {rawBody,timestamp,signature} = signWebhook({...nativeEvent,...overrides},secret,f.now());
+    return api.handleSignedWebhook({rawBody,signature:'t='+timestamp+',v1='+signature});
+  };
+  assert.throws(()=>deliver({},'wrong-secret'),/signature/);
+  assert.throws(()=>deliver({amountReceivedBaseUnits:'9999999'}),/amount/);
+  assert.throws(()=>deliver({amountReceivedBaseUnits:'10010000'}),/amount/);
+  assert.throws(()=>deliver({test:true}),/live/);
+  assert.throws(()=>deliver({customerReference:'other'}),/reference/);
+  assert.throws(()=>deliver({currencyToken:'USDT'}),/asset/);
+  assert.equal(deliver().settled,true);
+  assert.equal(deliver().settled,false);
+  assert.throws(()=>deliver({transactionId:'different-receipt'}),/different details/);
+  assert.equal(db.prepare('SELECT transaction_id FROM marketplace_payments').get().transaction_id,'chain-receipt');
+  assert.deepEqual(api.creatorPurchases(2),{active:[buy.productId],pending:[]});
+  assert.equal(commerce.hasPaidAccess(2,buy.productId),true);
+  assert.equal(commerce.balance(pub.id).posted_cents,0);
+  db.exec("CREATE TABLE organizer_billing_memberships(user_id INTEGER,role TEXT,active INTEGER,expires_at TEXT); INSERT INTO organizer_billing_memberships VALUES(2,'organizer',1,'2099-01-01')");
+  const tenant = createTenantSubdomains({db,now:f.now});
+  assert.equal(tenant.marketPlugins(2)[0].visible,0);
+  tenant.setPluginVisibility(2,buy.productId,true);
+  assert.equal(tenant.marketPlugins(2)[0].visible,1);
+  assert.deepEqual(tenant.marketPlugins(4),[]);
+  db.close();
 });

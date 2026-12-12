@@ -176,8 +176,34 @@ try {
   const admin = await call('/api/auth/login', { login: 'admin', password: sandbox.password });
   const adminPage = await pageFor(admin.token, '/admin?section=marketplace');
   await adminPage.waitForSelector('.ma-tabs');
+  // The admin UI uses a local published fixture. No external PR or merchant is contacted.
+  const queuePath = '/api/admin/marketplace/contributor';
+  const published = {id:'11111111-1111-4111-8111-111111111111',user_id:3,publisher_id:'fixture',
+    plugin_id:'fixture-plugin',status:'published',pr_number:1,head_sha:'a'.repeat(40),
+    installed:true,notes:'Sandbox',proof:{author:'fixture',ci_url:'#',merged:true}};
+  const offers = [];
+  await adminPage.setRequestInterception(true);
+  adminPage.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    if (path === queuePath && request.method()==='GET') return request.respond({contentType:'application/json',body:JSON.stringify({submissions:[published]})});
+    if (path === queuePath+'/'+published.id && request.method()==='POST') {
+      offers.push(JSON.parse(request.postData()));
+      return request.respond({contentType:'application/json',body:JSON.stringify({submission:published})});
+    }
+    return request.continue();
+  });
   await button(adminPage, '.ma-tabs', 'Pluginuri');
   await adminPage.waitForSelector('section[aria-label="Contributor review queue"]');
+  const field = '.contributor-workspace article fieldset';
+  await adminPage.waitForSelector(field);
+  await adminPage.type(field+' textarea','Reviewed offer');
+  await adminPage.type(field+' input[type=number]','12.50');
+  assert.equal(await adminPage.$eval(field+' button', el => el.disabled),true);
+  await adminPage.click(field+' input[type=checkbox]');
+  await button(adminPage,field,'Create one-time offer');
+  await adminPage.waitForFunction(() => document.body.innerText.includes('One-time offer recorded'));
+  assert.deepEqual(offers,[{action:'offer',reason:'Reviewed offer',authorConfirmed:false,priceCents:1250}]);
+  checks.push('The operator confirms a one-time USD price and submits exact cents without a publisher override.');
   checks.push('Admin marketplace exposes the separate contributor review queue.');
   assert.deepEqual(errors, []);
   await writeFile(path.join(artifacts, 'contributor-results.json'), JSON.stringify({ checks, page_errors: errors }, null, 2));

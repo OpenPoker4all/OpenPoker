@@ -9,6 +9,7 @@ export const CONTRIBUTOR_PLUGINS = Object.freeze([
 
 export function validatePluginRegistration(plugin) {
   if (!/^[a-z][a-z0-9-]{2,60}$/.test(plugin.id) || !Number.isSafeInteger(plugin.prNumber) || plugin.prNumber < 1
+    || (plugin.accessScope !== undefined && !['organizer','player'].includes(plugin.accessScope))
     || !/^\d+\.\d+\.\d+$/.test(plugin.version) || typeof plugin.name !== 'string' || plugin.name.length < 2 || plugin.name.length > 120
     || typeof plugin.summary !== 'string' || !plugin.summary || plugin.summary.length > 240
     || !/^\/(?:[a-z0-9-]+\/?)*(?:\?[a-zA-Z0-9_=&%-]+)?$/.test(plugin.playPath)) throw new Error('Invalid contributor plugin registration.');

@@ -51,6 +51,20 @@ before(async () => {
 
 after(async () => { if (srv) await srv.stop(); });
 
+test('access scope migrates existing personal products only once', () => {
+  const db = new DatabaseSync(':memory:');
+  try {
+    ensureMarketplaceSchema(db);
+    db.exec('ALTER TABLE marketplace_products DROP COLUMN access_scope');
+    ensureMarketplaceSchema(db);
+    const players = () => db.prepare("SELECT id FROM marketplace_products WHERE access_scope='player' ORDER BY id").all().map(row => row.id);
+    assert.deepEqual(players(), ['club-entry', 'squeeze-3d']);
+    db.exec("UPDATE marketplace_products SET access_scope='player' WHERE id='club-branding'");
+    ensureMarketplaceSchema(db);
+    assert.deepEqual(players(), ['club-branding', 'club-entry', 'squeeze-3d']);
+  } finally { db.close(); }
+});
+
 test('legacy default catalog copy migrates to English without overwriting custom content', () => {
   const db = new DatabaseSync(':memory:');
   ensureMarketplaceSchema(db);
@@ -89,7 +103,7 @@ test('public catalog has honest seeded products, safe settings and no checkout',
   assert.ok(result.data.products.every((product) => product.status === (implemented.has(product.id) ? 'available' : 'coming_soon')));
   assert.deepEqual(Object.keys(result.data).sort(), ['checkout_enabled', 'products', 'settings']);
   assert.deepEqual(Object.keys(result.data.settings).sort(), ['contact_note', 'requests_enabled', 'subtitle', 'title']);
-  assert.deepEqual(Object.keys(result.data.products[0]).sort(), ['category', 'created_at', 'currency', 'delivery', 'description', 'featured', 'features', 'id', 'name', 'price_cents', 'pricing', 'slug', 'sort_order', 'status', 'summary', 'updated_at']);
+  assert.deepEqual(Object.keys(result.data.products[0]).sort(), ['access_scope', 'category', 'created_at', 'currency', 'delivery', 'description', 'featured', 'features', 'id', 'name', 'price_cents', 'pricing', 'slug', 'sort_order', 'status', 'summary', 'updated_at']);
   assert.equal((await srv.get('/api/marketplace/me')).status, 401);
   assert.equal((await srv.post('/api/marketplace/requests', { body: { product_id: 'club-hosting' } })).status, 401);
 });
@@ -116,6 +130,8 @@ test('draft products remain private, publication persists and invalid edits are 
   assert.ok(!(await srv.get('/api/marketplace')).data.products.some((item) => item.id === product.id));
   const published = await adminCall('PATCH', `/products/${product.id}`, { status: 'available', pricing: 'monthly', price_cents: 1500, featured: true });
   assert.equal(published.status, 200);
+  assert.equal((await adminCall('PATCH', `/products/${product.id}`, {access_scope:'player'})).data.product.access_scope,'player');
+  assert.equal((await adminCall('PATCH', `/products/${product.id}`, {access_scope:'invalid'})).status,400);
   assert.equal(published.data.product.price_cents, 1500);
   assert.equal(published.data.product.summary, product.summary, 'partial edits preserve other fields');
   assert.ok((await srv.get('/api/marketplace')).data.products.some((item) => item.id === product.id));

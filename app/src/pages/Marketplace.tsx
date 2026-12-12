@@ -237,6 +237,27 @@ export function Marketplace() {
     setMessage(''); setRequestError(''); setSelected(product);
   }, []);
 
+  const startCreatorCheckout = async () => {
+    if (!selected || !user || selected.price_cents == null || inFlightProducts.current.has(selected.id)) return;
+    const productId = selected.id;
+    const generation = dialogGeneration.current;
+    inFlightProducts.current.add(productId);
+    setSubmittingProducts(prev => new Set(prev).add(productId));
+    setRequestError('');
+    try {
+      const result = await marketplaceApi.checkoutCreator(productId, selected.price_cents, crypto.randomUUID());
+      if (currentUserId.current !== user.id || generation !== dialogGeneration.current) return;
+      const link = new URL(result.checkoutUrl);
+      if (link.origin !== 'https://nervixpay.live' || !/^\/l\/[a-f0-9-]{36}$/i.test(link.pathname)) throw new Error('Invalid checkout link.');
+      window.location.assign(link.href);
+    } catch (error) {
+      if (currentUserId.current === user.id && generation === dialogGeneration.current) setRequestError(errorMessage(error));
+    } finally {
+      inFlightProducts.current.delete(productId);
+      setSubmittingProducts(prev => { const next = new Set(prev); next.delete(productId); return next; });
+    }
+  };
+
   const submitRequest = async (event: FormEvent) => {
     event.preventDefault();
     if (!selected || !user || inFlightProducts.current.has(selected.id)) return;
@@ -407,8 +428,20 @@ export function Marketplace() {
           <div className="mp-delivery-explanation"><Icon name="shield" /><p>{selected.delivery === 'hosted_service' ? 'A service provided by OpenPlayers under the confirmed offer. Service access is separate from the right to install the Community edition.' : selected.delivery === 'open_source_extension' ? 'An open-source extension. The applicable license and installation instructions are provided before delivery; payment does not remove the rights granted by the license.' : 'A commercial module. Licensing terms, compatibility, and delivery are confirmed before any purchase.'}</p></div>
           {requestError && <div className="mp-notice mp-notice-error" role="alert">{requestError}</div>}
           {selected.id === 'club-entry' ? <div className="mp-modal-signin"><p>Club Entry is an admission service, not a software purchase. Choose a club to see its free or paid entry terms. Paid access is granted only after server-side payment verification.</p><button type="button" className="mp-button mp-button-primary" onClick={() => { closeProduct(); navigate('/organizers'); }}>Choose a club<Icon name="arrow" /></button></div>
+            : user && selected.id.startsWith('contrib-') && accountLoading ? <p role="status">Checking your license…</p>
+            : user && selected.id.startsWith('contrib-') && accountError ? <div className="mp-modal-requested"><p role="alert">Could not check your license.</p>
+              <button type="button" className="mp-button mp-button-secondary" onClick={() => setAccountRetry(n => n + 1)}>Try again</button></div>
+            : account.creatorPurchases?.active.includes(selected.id) ? <div className="mp-modal-requested" role="status"><p>License active.{selected.access_scope === 'organizer' && ' Open your Organizer overview and select Show on public casino under Club plugins.'}</p></div>
+            : account.creatorPurchases?.pending.includes(selected.id) ? <div className="mp-modal-requested" role="status"><p>Checkout pending or under review. If you already paid, do not pay again.</p>
+              <button type="button" className="mp-button mp-button-secondary" onClick={() => setAccountRetry(n => n + 1)}>Refresh status</button></div>
             : selectedRequest ? <div className="mp-modal-requested" role="status"><Icon name="clock" /><div><strong>Your request is under review</strong><p>Track the response in My account.</p></div><button type="button" className="mp-text-link" onClick={() => { closeProduct(); scrollToSection('marketplace-account'); }}>View requests<Icon name="arrow" /></button></div>
             : activeProducts.has(selected.id) ? <div className="mp-modal-requested"><Icon name="shield" /><div><strong>You have a recorded access entitlement</strong><p>Review its details and validity in My account.</p></div></div>
+              : user && !user.is_guest && account.creatorOffers?.includes(selected.id) && selected.pricing === 'one_time' ? <div className="mp-modal-signin">
+                <p>One-time plugin license from {contributorsByProduct.get(selected.id)?.display_name || 'the Creator'}. Review the exact USDC amount on Polygon in NervixPay. Access starts after payment verification.</p>
+                <button type="button" className="mp-button mp-button-primary" disabled={submittingProducts.has(selected.id)} onClick={() => void startCreatorCheckout()}>
+                  {submittingProducts.has(selected.id) ? 'Opening checkout…' : 'Review payment in NervixPay'}
+                </button>
+              </div>
               : !requestsEnabled ? <div className="mp-modal-requested"><Icon name="clock" /><p>Requests are currently closed. Check back for this product's availability.</p></div>
                 : !user ? <div className="mp-modal-signin"><p>Sign in to send a request and track the team's response.</p><button type="button" className="mp-button mp-button-primary" onClick={() => { closeProduct(); navigate('/login?returnTo=marketplace'); }}>Sign in<Icon name="arrow" /></button></div>
                   : <form className="mp-request-form" onSubmit={submitRequest}><label htmlFor={messageId}>{selected.status === 'coming_soon' ? 'Tell us how you would use this product' : 'Tell us what your community needs'}<span>Optional</span></label><textarea id={messageId} value={message} onChange={(event) => setMessage(event.target.value)} maxLength={2000} rows={3} placeholder="For example: participant count and the services you are interested in." disabled={submitting} /><div className="mp-request-footer"><p>The request does not make a payment.{selected.status === 'coming_soon' ? ' This product is still in preparation.' : ''}</p><button type="submit" className="mp-button mp-button-primary" disabled={submitting}>{submitting ? 'Sending…' : selected.status === 'coming_soon' ? 'Register interest' : 'Send request'}<Icon name="arrow" /></button></div></form>}

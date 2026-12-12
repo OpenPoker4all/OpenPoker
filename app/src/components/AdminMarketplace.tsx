@@ -46,12 +46,12 @@ function ErrorNotice({ message }: { message: string }) {
 function productInput(product?: MarketplaceProduct): MarketplaceProductInput {
   return product ? {
     slug: product.slug, name: product.name, summary: product.summary, description: product.description,
-    category: product.category, delivery: product.delivery, status: product.status, pricing: product.pricing,
+    access_scope: product.access_scope, category: product.category, delivery: product.delivery, status: product.status, pricing: product.pricing,
     price_cents: product.price_cents, currency: product.currency, features: [...product.features],
     featured: product.featured, sort_order: product.sort_order,
   } : {
     slug: '', name: '', summary: '', description: '', category: 'hosting', delivery: 'hosted_service',
-    status: 'draft', pricing: 'quote', price_cents: null, currency: 'EUR', features: [], featured: false, sort_order: 0,
+    access_scope: 'organizer', status: 'draft', pricing: 'quote', price_cents: null, currency: 'EUR', features: [], featured: false, sort_order: 0,
   };
 }
 
@@ -111,6 +111,7 @@ function ProductEditor({ product, onClose, onSaved, onDirtyChange }: {
         <Field label="Identificator public" hint="Litere mici, cifre și cratime." wide><input value={draft.slug} required maxLength={80} pattern="[a-z0-9]+(?:-[a-z0-9]+)*" onChange={(event) => edit('slug', event.target.value)} /></Field>
         <Field label="Descriere scurtă" wide><textarea rows={2} required maxLength={240} value={draft.summary} onChange={(event) => edit('summary', event.target.value)} /></Field>
         <Field label="Descriere completă" wide><textarea rows={5} maxLength={6000} value={draft.description} onChange={(event) => edit('description', event.target.value)} /></Field>
+        <Field label="Acces produs"><select value={draft.access_scope} disabled={managementProduct} onChange={(event) => edit('access_scope', event.target.value as MarketplaceProductInput['access_scope'])}><option value="organizer">Organizator · abonament activ</option><option value="player">Jucător · fără abonament de organizator</option></select></Field>
         <Field label="Categorie"><select value={draft.category} onChange={(event) => edit('category', event.target.value as MarketplaceProductInput['category'])}>{Object.entries(MARKETPLACE_CATEGORY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
         <Field label="Tipul produsului"><select value={draft.delivery} onChange={(event) => edit('delivery', event.target.value as MarketplaceProductInput['delivery'])}>{Object.entries(MARKETPLACE_DELIVERY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
         <Field label="Vizibilitate"><select value={draft.status} onChange={(event) => edit('status', event.target.value as MarketplaceProductInput['status'])}>{Object.entries(STATUS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>

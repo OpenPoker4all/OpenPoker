@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { ensureMarketplaceSchema } from './marketplace.js';
 import { createMarketplaceCommerce, marketplaceCommissionCents, verifyMarketplaceWebhook } from './marketplace-commerce.js';
 
-function fixture(t, { pricing = 'monthly', price = 10_000, credits = 20_000, date = '2026-11-16T12:00:00.000Z' } = {}) {
+function fixture(t, { pricing = 'monthly', price = 10_000, credits = 20_000, membershipActive, date = '2026-11-16T12:00:00.000Z' } = {}) {
   const db = new DatabaseSync(':memory:');
   db.exec(`PRAGMA foreign_keys = ON;
     CREATE TABLE users(id INTEGER PRIMARY KEY,login TEXT,nick TEXT,banned INTEGER DEFAULT 0,deleted_at TEXT,
@@ -14,7 +14,7 @@ function fixture(t, { pricing = 'monthly', price = 10_000, credits = 20_000, dat
     INSERT INTO users(id,login,nick) VALUES (1,'seller','Seller'),(2,'buyer','Buyer'),(3,'buyer_two','Buyer Two'),(4,'seller_two','Seller Two');`);
   ensureMarketplaceSchema(db);
   let time = Date.parse(date);
-  const service = createMarketplaceCommerce({ db, now: () => time });
+  const service = createMarketplaceCommerce({ db, now: () => time, membershipActive });
   t.after(() => db.close());
   const publisher = service.registerPublisher({ ownerUserId: 1, displayName: 'First Party Studio', kind: 'company', nervixpayMerchantId: 'merchant-1' });
   service.reviewPublisher({ publisherId: publisher.id, status: 'approved', actor: 'operator:1', reason: 'Merchant ownership and commercial terms verified.' });
@@ -36,6 +36,18 @@ function fixture(t, { pricing = 'monthly', price = 10_000, credits = 20_000, dat
   return { db, service, publisher, reserve, proof, bind, purchase, setTime: (next) => { time = typeof next === 'number' ? next : Date.parse(next); } };
 }
 
+test('a new player product can be bought and used without organizer membership', t => {
+  const { db, purchase, reserve, service } = fixture(t, {membershipActive: (_,role) => role === 'contributor'});
+  assert.throws(() => reserve(), {code: 'membership_required'});
+  db.prepare("UPDATE marketplace_products SET access_scope='player' WHERE id='test-manager'").run();
+  purchase();
+  assert.equal(service.hasPaidAccess(2, 'test-manager'), true);
+  ensureMarketplaceSchema(db); // restart must not overwrite an operator's selection
+  assert.equal(service.hasPaidAccess(2, 'test-manager'), true);
+  db.prepare("UPDATE marketplace_products SET access_scope='organizer' WHERE id='test-manager'").run();
+  assert.equal(service.hasPaidAccess(2, 'test-manager'), false);
+});
+
 test('commission uses integer cents and explicitly rounds fractional cents upward', () => {
   assert.equal(marketplaceCommissionCents(10_000), 2_000);
   assert.equal(marketplaceCommissionCents(1), 1);
@@ -53,6 +65,16 @@ test('a publisher requires an active user and explicit approval; profiles cannot
   db.prepare('UPDATE users SET banned = 1 WHERE id = 4').run();
   assert.throws(() => service.reviewPublisher({ publisherId: publisher.id, status: 'approved', actor: 'operator:1', reason: 'Test review' }), /Active account/);
   assert.equal(service.getPublisher(publisher.id).status, 'pending');
+});
+
+test('offer binding composes with an outer transaction and rolls back with it', (t) => {
+  const { service, db, publisher } = fixture(t);
+  db.prepare('DELETE FROM marketplace_commerce_offers WHERE product_id=?').run('test-manager');
+  db.exec('BEGIN IMMEDIATE');
+  service.bindOffer({ productId: 'test-manager', publisherId: publisher.id, actor: 'operator:1' });
+  assert.equal(service.listOffers().length, 1);
+  db.exec('ROLLBACK');
+  assert.equal(service.listOffers().length, 0);
 });
 
 test('confirmed top-ups are idempotent, cannot cross publishers and do not touch play-money balances', (t) => {
@@ -204,6 +226,19 @@ test('cancelled orders release once and cannot activate if money later arrives',
   assert.equal(service.hasPaidAccess(2, 'test-manager'), false);
 });
 
+test('revoking an offer releases pending orders and sends late payment to review without access', (t) => {
+  const { service, reserve, bind, purchase, publisher } = fixture(t, { pricing: 'one_time', credits: 4_000 });
+  const settled = purchase();
+  const order = reserve(); const evidence = bind(order);
+  service.revokeOffer({ productId: 'test-manager', publisherId: publisher.id, actor: 'operator:1', reason: 'Contributor publication revoked.' });
+  assert.equal(service.getOrder(order.id).status, 'cancelled');
+  assert.equal(service.balance(publisher.id).reserved_cents, 0);
+  assert.equal(service.settleOrder(evidence).order.status, 'payment_review');
+  assert.equal(service.hasPaidAccess(2, 'test-manager'), true, 'withdrawal preserves the settled license; refund ends it individually');
+  service.refundOrder({ orderId: settled.order.id, refundReference: 'verified-individual-refund', actor: 'operator:1' });
+  assert.equal(service.hasPaidAccess(2, 'test-manager'), false);
+});
+
 test('refund reverses only its earned commission and its entitlement, once', (t) => {
   const { service, publisher, purchase } = fixture(t, { pricing: 'one_time' });
   const first = purchase(); const second = purchase();
@@ -273,4 +308,14 @@ test('webhooks verify the exact raw body and recent signed timestamp, never a br
   assert.equal(verifyMarketplaceWebhook({ ...envelope, signature: 'x'.repeat(64) }), false);
   assert.equal(verifyMarketplaceWebhook({ ...envelope, secret: '' }), false);
   assert.equal(verifyMarketplaceWebhook({ ...envelope, timestamp: '1794830400.0' }), false);
+});
+
+test('one chain transaction cannot settle two independently bound marketplace orders', (t) => {
+  const {db,service,reserve,bind} = fixture(t);
+  const first = bind(reserve(),{transactionId:'0xAbCd'});
+  const second = bind(reserve({buyerUserId:3}),{transactionId:'0xabcd'});
+  service.settleOrder(first);
+  assert.throws(() => service.settleOrder(second), {code:'reference_conflict'});
+  assert.equal(service.hasPaidAccess(3,'test-manager'),false);
+  assert.equal(db.prepare('SELECT count(*) AS n FROM marketplace_payments').get().n,1);
 });
