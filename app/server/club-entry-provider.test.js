@@ -18,9 +18,18 @@ test('checkout has only the fixed trusted provider origin and opaque reference',
   assert.equal(url.searchParams.get('ref'),order.reference); assert.equal(url.searchParams.get('mode'),'card');assert.equal(url.searchParams.get('prefer'),'bnb:USDC');
   assert.throws(()=>clubEntryCheckoutUrl({...order,paymentLinkId:'../../evil'}));
 });
+test('optional free-club membership can prefer BNB USDT without changing paid-entry defaults',()=>{
+  assert.equal(new URL(clubEntryCheckoutUrl(order,'bnb:USDT')).searchParams.get('prefer'),'bnb:USDT');
+  assert.equal(new URL(clubEntryCheckoutUrl(order)).searchParams.get('prefer'),'bnb:USDC');
+});
+test('asset-bound optional membership rejects a valid USDC receipt',()=>{
+  assert.throws(()=>verifyClubEntryPayment({...order,expectedNetwork:'bnb',expectedToken:'USDT'},paid));
+  const usdt={...paid,network:'bnb',currencyToken:'USDT',amountBaseUnits:'1000000000000000000',amountReceivedBaseUnits:'1000000000000000000'};
+  assert.equal(verifyClubEntryPayment({...order,expectedNetwork:'bnb',expectedToken:'USDT'},usdt).token,'USDT');
+});
 test('provider stays closed without credentials and refuses a different merchant or test token',async()=>{
   assert.equal(await createClubEntryProvider({}).ready(),false);
-  for(const patch of [{merchant:{id:'wrong',blocked:false}},{credential:{mode:'test'}}]) {
+  for(const patch of [{merchant:{id:'wrong',blocked:false}},{merchant:{id:'merchant',blocked:true}},{credential:{mode:'test'}}]) {
     const provider=createClubEntryProvider({token:'test-only-token',merchantId:'merchant',fetchImpl:async()=>Response.json({merchant:{id:'merchant',blocked:false},credential:{mode:'live',scopes:['integrations:verify','payment_links:read','payment_links:write','payments:read']},...patch})});
     assert.equal(await provider.ready(),false);
   }
@@ -33,6 +42,21 @@ test('provider reads a payment by bounded UUID and never follows redirects or ac
   assert.deepEqual(await provider.payment(paid.id),paid);
   assert.equal(calls[0].url,`https://nervixpay.live/api/v1/payments/${paid.id}`); assert.equal(calls[0].init.redirect,'error');
   await assert.rejects(()=>provider.payment('https://attacker.invalid'));
+});
+
+test('USDT membership availability requires the exact active live $1 BNB USDT link',async()=>{
+ const base={id:order.paymentLinkId,mode:'live',active:true,linkType:'embed',prices:[{network:'bnb',currencyToken:'USDT',amount:'1.00',pricingMode:'fixed'}]};
+ for(const [patch,expected] of [[{},true],[{active:false},false],[{prices:[{network:'bnb',currencyToken:'USDC',amount:'1.00',pricingMode:'fixed'}]},false],[{prices:[{network:'bnb',currencyToken:'USDT',amount:'2.00',pricingMode:'fixed'}]},false],[{prices:[...base.prices,{network:'polygon',currencyToken:'USDC',amount:'1.00',pricingMode:'fixed'}]},false]]){
+  const provider=createClubEntryProvider({token:'fixture',merchantId:'merchant',fetchImpl:async url=>url.endsWith('/verify')?Response.json({merchant:{id:'merchant',blocked:false},credential:{mode:'live',scopes:['integrations:verify','payment_links:read','payment_links:write','payments:read']}}):Response.json({items:[{...base,...patch}]})});
+  assert.equal(await provider.linkSupports(order.paymentLinkId,100,'bnb','USDT'),expected);
+ }
+});
+test('capability checks are bounded and single-flight cached',async()=>{
+ let reads=0,time=0;const link={id:order.paymentLinkId,mode:'live',active:true,linkType:'embed',prices:[{network:'bnb',currencyToken:'USDT',amount:'1.00',pricingMode:'fixed'}]};
+ const provider=createClubEntryProvider({token:'fixture',merchantId:'merchant',now:()=>time,fetchImpl:async url=>{if(url.endsWith('/verify'))return Response.json({merchant:{id:'merchant',blocked:false},credential:{mode:'live',scopes:['integrations:verify','payment_links:read','payment_links:write','payments:read']}});reads++;await new Promise(resolve=>setTimeout(resolve,5));return Response.json({items:[link]});}});
+ assert.deepEqual(await Promise.all([provider.linkSupports(link.id,100,'bnb','USDT'),provider.linkSupports(link.id,100,'bnb','USDT')]),[true,true]);assert.equal(reads,1);
+ assert.equal(await provider.linkSupports(link.id,100,'bnb','USDT'),true);assert.equal(reads,1);
+ time=60001;assert.equal(await provider.linkSupports(link.id,100,'bnb','USDT'),true);assert.equal(reads,2);
 });
 
 test('checkout accepts the configured existing merchant without renaming it', async () => {

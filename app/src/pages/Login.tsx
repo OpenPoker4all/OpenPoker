@@ -155,7 +155,7 @@ export function Login() {
 
   return (
     <div className={'login2' + (splash ? ' login2-splash' : '')}>
-      <h1 className="login2-sr">The table is waiting. Play money poker.</h1>
+      <h1 className="login2-sr">Play free poker, explore clubs and discover plugins.</h1>
 
       <header className="login2-top">
         <img className="login2-logo" src={brand.logo} alt="OpenPlayers" />
@@ -183,12 +183,13 @@ export function Login() {
         <LoginHero variant="splash" />
         <div className="login2-splash-body">
           <img className="login2-splash-logo" src={brand.logo} alt="OpenPlayers" />
-          <p className="login2-splash-tag">Play-money poker room</p>
+          <p className="login2-splash-tag">Free poker · No signup needed</p>
           <div className="login2-splash-actions">
-            <button type="button" className="login2-splash-join" onClick={() => openPhoneForm('register')}>Join</button>
-            <button type="button" className="login2-splash-login" onClick={() => openPhoneForm('login')}>Log in</button>
             <button type="button" className="login2-splash-guest" onClick={playAsGuest}>Play as guest</button>
+            <button type="button" className="login2-splash-login" onClick={() => openPhoneForm('login')}>Log in</button>
+            <button type="button" className="login2-splash-join" onClick={() => openPhoneForm('register')}>Create account</button>
           </div>
+          <NetworkLinks />
           {appCaption && (
             <button type="button" className="login2-splash-app" onClick={() => setShowInstall(true)}>
               <PhoneIcon />
@@ -211,7 +212,7 @@ export function Login() {
 
           <div className="login2-head">
             <h2>{registering ? 'Create your account' : 'Welcome back'}</h2>
-            <p>{registering ? 'Start with free demo games. Organizer services are separate.' : 'Your next hand is waiting.'}</p>
+            <p>{registering ? 'Start with free demo games. Organizer services are separate.' : 'Play free as a guest or log in to join a club.'}</p>
           </div>
 
           {err && <div className="login2-error" role="alert">{err}</div>}
@@ -297,7 +298,7 @@ export function Login() {
       </>}
 
       <footer className="login2-foot">
-        <a href="/marketplace">Marketplace</a>
+        {!splash && <NetworkLinks />}
         <a href={__APP_SOURCE_URL__} target="_blank" rel="noopener noreferrer">Source code</a>
         <a href="/legal/LICENSE" target="_blank" rel="noopener noreferrer">AGPLv3 license</a>
         <button type="button" onClick={() => setLegal('terms')}>Terms</button>
@@ -340,5 +341,15 @@ export function Login() {
         </div>
       )}
     </div>
+  );
+}
+
+function NetworkLinks() {
+  return (
+    <nav className="network-links" aria-label="Explore OpenPlayers">
+      <a href="#/organizers">Organizers</a>
+      <a href="#/creators">Creators</a>
+      <a href="#/marketplace">Marketplace</a>
+    </nav>
   );
 }

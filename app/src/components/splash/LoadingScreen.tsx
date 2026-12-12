@@ -48,7 +48,7 @@ export function LoadingScreen({ ready, bypass = false, card = CARD_IMAGE, cardWi
   const tapped = useRef(false);
   /** Where "Tap to continue" sat when the card left on its own. */
   const skipRect = useRef<GuardRect | null>(null);
-  const keepSkipRect = (el: HTMLParagraphElement | null) => {
+  const keepSkipRect = (el: HTMLButtonElement | null) => {
     if (!el) return;
     const r = el.getBoundingClientRect();
     skipRect.current = { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
@@ -106,7 +106,7 @@ export function LoadingScreen({ ready, bypass = false, card = CARD_IMAGE, cardWi
         ? <p className="ls-fallback">OpenPoker<br />Built by DansiDanutz</p>
         : <img className={`ls-card${shown.card.fill ? '' : ' ls-card--whole'}`} src={shown.card.src} alt="Hi, I'm Dan. Let me introduce you to OpenPoker, the project behind OpenPlayers. Built by DansiDanutz." onError={() => setCardFailed(true)} />)}
       {read && !ready && <div className="ls-progress"><progress aria-label="Connecting to OpenPlayers" /><span>Connecting to OpenPlayers…</span></div>}
-      {phase === 'card' && ready && <p className="ls-skip" ref={keepSkipRect}>Tap to continue</p>}
+      {ready && phase !== 'leaving' && <button type="button" className="ls-skip" ref={keepSkipRect} onClick={skip}>Skip intro</button>}
     </div>}
   </>;
 }

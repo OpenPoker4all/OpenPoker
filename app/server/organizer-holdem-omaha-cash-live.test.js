@@ -40,6 +40,8 @@ test('organizer runs Holdem and Omaha cash tables concurrently: setup, hourly cr
     assert.equal(walletOf(owner), 100000);
 
     for (const player of [h1, h2, o1, o2]) {
+      await post(`/api/organizers/${owner.user.id}/knock`, player.token, {});
+      await post(`/api/organizers/me/requests/${player.user.id}/respond`, owner.token, {decision: 'approved'});
       await post(`${CHIPS}/transfer`, owner.token, { organizerId: owner.user.id, toUserId: player.user.id, amount: 5000, key: `dual-xfer-${player.user.id}` });
       assert.equal(walletOf(player), 5000);
     }

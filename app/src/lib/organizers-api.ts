@@ -5,7 +5,7 @@ export type ClubMembershipStatus = 'pending' | 'approved' | 'rejected' | 'remove
 export type OrganizerClub = {
   ownerId: number; membershipActive: boolean; nick: string; avatar: string; country: string; name: string; description: string;
   slug?: string; casinoUrl?: string; previewPath?: string; badge?: ClubChipBadgeSpec | null;
-  entryFeeCents: number; chipUnit?: string; chipUnitNote?: string; memberCount: number; hands30d: number; tournamentEntrants30d: number;
+  entryFeeCents: number; verifiedMembershipAvailable?: boolean; chipUnit?: string; chipUnitNote?: string; memberCount: number; hands30d: number; tournamentEntrants30d: number;
   maxTournamentEntrants: number; cashChipRake30d: number; score: number; pluginsUsed: number; reputation: { votes: number; stars: number | null }; membershipStatus?: ClubMembershipStatus;
   tables?: Array<{ id: string; name: string; game: string; seats: number; minBuyin?: number }>;
 };
@@ -34,7 +34,8 @@ async function request<T>(path: string, method = 'GET', body?: unknown): Promise
 }
 
 export const organizersApi = {
-  library: (id:number) => request<{plugins:{id:string;name:string;summary:string;category:string}[]}>(`/api/organizers/${id}/library`),
+  library: (id:number) => request<{plugins:{id:string;name:string;summary:string;category:string;visible?:boolean}[]}>(`/api/organizers/${id}/library`),
+  showPlugin: (productId: string, visible: boolean) => request<{visible:boolean}>('/api/organizers/me/public-plugin', 'POST', {productId,visible}),
   pluginOrders: () => request<{orders:{id:string;name:string;status:string;price_cents:number;currency:string;created_at:string}[]}>('/api/organizers/me/plugin-orders'),
   list: (search = '', sort: 'rank' | 'newest' = 'rank', offset = 0, limit = 20) => request<{ clubs: OrganizerClub[]; total: number; offset: number; limit: number }>(`/api/organizers?search=${encodeURIComponent(search)}&sort=${sort}&offset=${offset}&limit=${limit}`),
   profile: (id: number) => request<OrganizerClub>(`/api/organizers/${id}`),
@@ -48,7 +49,7 @@ export const organizersApi = {
   requests: () => request<{ requests: ClubRequest[] }>('/api/organizers/me/requests'),
   respond: (userId: number, decision: 'approved' | 'rejected') => request<{ status: string }>(`/api/organizers/me/requests/${userId}/respond`, 'POST', { decision }),
   leave: (id: number) => request<{ status: string }>(`/api/organizers/${id}/leave`, 'POST', {}),
-  entry: (id: number) => request<{ order: ClubOrder; paymentReady: boolean }>(`/api/organizers/${id}/entry`, 'POST', {}),
+  entry: (id: number, membership?: 'verified') => request<{ order: ClubOrder; paymentReady: boolean }>(`/api/organizers/${id}/entry`, 'POST', membership ? { membership } : {}),
   order: (id: string) => request<{ order: ClubOrder; membership?: { status: string } | null }>(`/api/club-entry/orders/${encodeURIComponent(id)}`),
   verify: async (id: string, paymentId: string) => {
     for (let attempt = 0; ; attempt += 1) {

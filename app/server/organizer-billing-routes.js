@@ -23,7 +23,7 @@ function fields(body, allowed) {
   return body;
 }
 
-export function createOrganizerBillingRoutes({ db, billing, json, requireUser, requireAdmin, readBody, liveTables, getSetting, broadcastState }) {
+export function createOrganizerBillingRoutes({ db, billing, tenantSubdomains, json, requireUser, requireAdmin, readBody, liveTables, getSetting, broadcastState }) {
   db.exec(`CREATE TABLE IF NOT EXISTS organizer_spin_schedule (
     table_id TEXT PRIMARY KEY REFERENCES tables(id), start_at TEXT NOT NULL, started_at TEXT
   )`);
@@ -73,7 +73,16 @@ export function createOrganizerBillingRoutes({ db, billing, json, requireUser, r
     }
     const user = requireUser(req, res); if (!user) return true;
     if (p === '/api/marketplace/billing/me' && req.method === 'GET') {
-      json(res, 200, { ...billing.account(user.id), ledger: billing.history(user.id), ...resources(user.id) }); return true;
+      const account = billing.account(user.id);
+      const slug = account.memberships.organizer.active ? tenantSubdomains?.ensureClubSlug(user.id, user.nick) : null;
+      const casino = slug ? {
+        ownerId: user.id,
+        slug,
+        url: `https://${slug}.${tenantSubdomains.baseDomain}`,
+        previewPath: `/c/${slug}`,
+        marketplacePath: '/marketplace',
+      } : null;
+      json(res, 200, { ...account, casino, ledger: billing.history(user.id), ...resources(user.id) }); return true;
     }
     if (req.method !== 'POST') fail('Method not allowed.', 405);
     if (billing.mode !== 'enforce') fail('Service-credit billing is not active on this installation.', 409);

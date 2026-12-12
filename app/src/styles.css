@@ -1466,3 +1466,7 @@ button, a, [role="button"], summary { -webkit-tap-highlight-color: transparent; 
 .modal.satellite-target-modal { width: min(520px, calc(100vw - 24px)); max-width: calc(100vw - 24px); min-width: 0; }
 .satellite-target-modal .admin-form { grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .satellite-target-modal .admin-select { width: 100%; min-width: 0; }
+
+.network-links { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 12px; }
+.network-links a, .network-links button { display: inline-flex; align-items: center; min-height: 44px; color: #ffe2a6; font-size: 13px; font-weight: 600; text-decoration: none; }
+.network-links :is(a,button):hover { text-decoration: underline; }

@@ -505,7 +505,10 @@ export function Lobby() {
           <button className="ll-item" onClick={() => navigate('/tournaments')}><span className="ll-mark" />Millionaires Club</button>
           <button className="ll-item" onClick={() => navigate('/elo')}><span className="ll-mark" />ELO Rating</button>
           <button className="ll-item" onClick={() => navigate('/elo?challenge=1')}><span className="ll-mark" />ELO Challenge</button>
-          <button className="ll-item ll-live" onClick={() => navigate('/casino')}><span className="ll-live-dot" />LIVE</button>
+          {['Organizers', 'Creators', 'Marketplace', 'Slots'].map(label => (
+            <button key={label} className="ll-item" onClick={() => navigate('/' + label.toLowerCase())}><span className="ll-mark" />{label}</button>
+          ))}
+          <button className="ll-item ll-live" onClick={() => navigate('/casino')}><span className="ll-live-dot" />Casino</button>
           <button className="ll-item ll-play" onClick={() => setGameTab('holdem')}><span className="ll-mark" />Play Money</button>
         </aside>
         <div className="lobby-main">

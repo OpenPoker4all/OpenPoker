@@ -8,10 +8,10 @@ export const isPaymentUuid = value => typeof value === 'string' && value.length 
 function uuid(value) { if (!isPaymentUuid(value)) fail('Invalid payment identifier.', 400); return value; }
 const price = cents => `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, '0')}`;
 
-export function clubEntryCheckoutUrl(order) {
+export function clubEntryCheckoutUrl(order, preferredAsset = 'bnb:USDC') {
   const url = new URL(`/l/${uuid(order.paymentLinkId)}`, ORIGIN);
   url.searchParams.set('mode', 'card');
-  url.searchParams.set('prefer', 'bnb:USDC');
+  url.searchParams.set('prefer', preferredAsset === 'bnb:USDT' ? preferredAsset : 'bnb:USDC');
   url.searchParams.set('ref', order.reference);
   return url.toString();
 }
@@ -19,6 +19,7 @@ export function verifyClubEntryPayment(order, payment) {
   if (!payment || payment.status !== 'paid' || payment.test !== false || payment.customerReference !== order.reference || payment.paymentLinkId !== order.paymentLinkId) fail('This payment does not settle your club entry.');
   uuid(payment.id);
   const decimals = payment.network === 'polygon' && payment.currencyToken === 'USDC' ? 6 : payment.network === 'bnb' && ['USDT', 'USDC'].includes(payment.currencyToken) ? 18 : null;
+  if (order.expectedNetwork && (payment.network !== order.expectedNetwork || payment.currencyToken !== order.expectedToken)) fail('This payment used a different asset than the checkout required.');
   if (decimals === null || !Number.isSafeInteger(order.feeCents) || order.feeCents <= 0 || order.feeCents > 100000) fail('Unsupported entry payment amount or asset.');
   const units = value => { if (typeof value !== 'string' || !/^[1-9][0-9]{0,35}$/.test(value)) fail('Invalid settled payment amount.'); return BigInt(value); };
   const expected = BigInt(order.feeCents) * 10n ** BigInt(decimals - 2);
@@ -32,7 +33,7 @@ export function verifyClubEntryPayment(order, payment) {
 
 export function createClubEntryProvider({ token, merchantId, fetchImpl = fetch, now = Date.now } = {}) {
   let checkedAt = 0, available = false;
-  const pendingLinks = new Map();
+  const pendingLinks = new Map(), capabilityCache = new Map(), pendingCapabilities = new Map();
   async function request(path, body) {
     if (!token || !merchantId) fail('Club Entry payments are not configured yet.', 503);
     let response;
@@ -50,6 +51,23 @@ export function createClubEntryProvider({ token, merchantId, fetchImpl = fetch, 
       available = result.merchant?.id === merchantId && result.merchant?.blocked === false && result.credential?.mode === 'live' && SCOPES.every(scope => result.credential?.scopes?.includes(scope));
     } catch { available = false; }
     checkedAt = now(); return available;
+  }
+  async function linkSupports(linkId, feeCents, network, tokenName) {
+    if (!isPaymentUuid(linkId) || !Number.isSafeInteger(feeCents) || feeCents < 1 || !await ready()) return false;
+    const key = `${linkId}:${feeCents}:${network}:${tokenName}`, cached = capabilityCache.get(key);
+    if (cached && now() - cached.checkedAt < (cached.value ? 60000 : 5000)) return cached.value;
+    if (pendingCapabilities.has(key)) return pendingCapabilities.get(key);
+    const task = (async () => { let value = false;
+      try {
+        const link = (await request(`/payment-links?id=${encodeURIComponent(linkId)}`)).items?.find(item => item.id === linkId);
+        value = link?.mode === 'live' && link.active === true && link.linkType === 'embed' && Array.isArray(link.prices) && link.prices.length > 0
+          && link.prices.every(priceOption => priceOption.network === network && priceOption.currencyToken === tokenName
+            && priceOption.pricingMode === 'fixed' && Number(priceOption.amount) === feeCents / 100);
+      } catch { value = false; }
+      capabilityCache.set(key,{value,checkedAt:now()}); return value;
+    })();
+    pendingCapabilities.set(key,task);
+    try { return await task; } finally { pendingCapabilities.delete(key); }
   }
   async function linkForFee(db, feeCents) {
     if (!Number.isSafeInteger(feeCents) || feeCents < 1 || feeCents > 100000) fail('Invalid entry fee.', 400);
@@ -81,5 +99,5 @@ export function createClubEntryProvider({ token, merchantId, fetchImpl = fetch, 
   }
   const payment = async paymentId => (await request(`/payments/${uuid(paymentId)}`)).payment;
   const recentPayments = async () => (await request('/payments?limit=100')).items || [];
-  return { ready, linkForFee, payment, recentPayments };
+  return { ready, linkSupports, linkForFee, payment, recentPayments };
 }
