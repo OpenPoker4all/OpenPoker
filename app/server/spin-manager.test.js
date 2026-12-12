@@ -58,6 +58,8 @@ test('Spin setup, scoped tickets, funded play and refunds conserve chips', async
     const playMoneyBefore = db.prepare('SELECT id,balance FROM users ORDER BY id').all();
     const entryTickets = [];
     for (const [i, p] of players.slice(0, 3).entries()) {
+      await post(`/api/organizers/${owner.user.id}/knock`, p.token, {message: ''});
+      await post(`/api/organizers/me/requests/${p.user.id}/respond`, owner.token, {decision: 'approved'});
       const t = await post(chips + '/spin-tickets', owner.token, { tableId: table.id, key: `entry-${i}` });
       await post(chips + `/spin-tickets/${t.id}/transfer`, owner.token, { toUserId: p.user.id, key: `give-${i}` });
       entryTickets.push(t.id);

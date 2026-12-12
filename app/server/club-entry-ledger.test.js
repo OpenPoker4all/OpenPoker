@@ -40,13 +40,42 @@ test('$1 settlement records 20/4/16/20 cents and 64 cents of organizer fee credi
   assert.equal(f.ledger.earnings(3).netCents, 16); assert.equal(f.db.prepare('SELECT COUNT(*) n FROM test_members').get().n, 1);
 });
 
-test('pending pair reuse preserves the original quote after the fee changes and isolates buyers', () => {
+test('a free club can offer an optional verified $1 membership without disabling free requests', () => {
+  const f = fixture();
+  f.db.prepare('UPDATE test_clubs SET fee_cents=0 WHERE organizer_id=1').run();
+  assert.throws(() => f.ledger.create({ organizerId:1, userId:2, quotedFeeCents:100, paymentLinkId:'link', idempotencyKey:'paid-only' }), e => e.code === 'club_free');
+  assert.throws(() => f.ledger.create({ organizerId:1, userId:2, quotedFeeCents:25, paymentLinkId:'link', idempotencyKey:'wrong-price', freeClubMembership:true, expectedNetwork:'bnb', expectedToken:'USDT' }), e => e.code === 'club_price_changed');
+  const order = f.ledger.create({ organizerId:1, userId:2, quotedFeeCents:100, paymentLinkId:'link', idempotencyKey:'verified-membership', freeClubMembership:true, expectedNetwork:'bnb', expectedToken:'USDT' });
+  assert.equal(order.feeCents, 100);
+  assert.equal(f.clubs.profile(1,2).membershipStatus, null);
+  assert.equal(f.ledger.settle(receipt(order)).order.status, 'settled');
+  assert.equal(f.clubs.profile(1,2).membershipStatus, 'approved');
+});
+
+test('exact pending quote retries are idempotent and isolate buyers', () => {
   const f = fixture(), first = f.ledger.create({ organizerId: 1, userId: 2, quotedFeeCents: 100, paymentLinkId: 'link-1', idempotencyKey: 'one' });
-  f.db.prepare('UPDATE test_clubs SET fee_cents=975 WHERE organizer_id=1').run();
-  const retry = f.ledger.create({ organizerId: 1, userId: 2, quotedFeeCents: 975, paymentLinkId: 'link-2', idempotencyKey: 'two' });
+  const retry = f.ledger.create({ organizerId: 1, userId: 2, quotedFeeCents: 100, paymentLinkId: 'link-1', idempotencyKey: 'two' });
   assert.equal(retry.id, first.id); assert.equal(retry.feeCents, 100); assert.equal(retry.paymentLinkId, 'link-1');
   assert.throws(() => f.ledger.get(first.id, 4), (e) => e.code === 'order_not_found');
-  assert.notEqual(f.ledger.create({ organizerId: 1, userId: 4, quotedFeeCents: 975, paymentLinkId: 'link-3', idempotencyKey: 'three' }).id, first.id);
+  assert.notEqual(f.ledger.create({ organizerId: 1, userId: 4, quotedFeeCents: 100, paymentLinkId: 'link-3', idempotencyKey: 'three' }).id, first.id);
+});
+
+test('pending quotes are not reused after their price or payment target changes', () => {
+  const f = fixture(), first = f.ledger.create({ organizerId:1, userId:2, quotedFeeCents:100, paymentLinkId:'old-link', idempotencyKey:'old' });
+  const newTarget = f.ledger.create({ organizerId:1, userId:2, quotedFeeCents:100, paymentLinkId:'new-link', idempotencyKey:'new-target' });
+  assert.notEqual(newTarget.id, first.id);
+  f.db.prepare('UPDATE test_clubs SET fee_cents=250 WHERE organizer_id=1').run();
+  const newPrice = f.ledger.create({ organizerId:1, userId:2, quotedFeeCents:250, paymentLinkId:'price-link', idempotencyKey:'new-price' });
+  assert.notEqual(newPrice.id, newTarget.id); assert.equal(newPrice.feeCents,250);
+});
+
+test('declined memberships cannot open or settle a verified payment route', () => {
+  const f = fixture(), original = f.clubs.profile;
+  f.clubs.profile = (organizerId,userId) => ({...original(organizerId,userId),membershipStatus:'rejected'});
+  assert.throws(() => f.ledger.create({organizerId:1,userId:2,quotedFeeCents:100,paymentLinkId:'link',idempotencyKey:'declined'}),e=>e.code==='membership_declined');
+  const later = fixture(), order = later.ledger.create({organizerId:1,userId:2,quotedFeeCents:100,paymentLinkId:'link',idempotencyKey:'before-decline'}), laterProfile = later.clubs.profile;
+  later.clubs.profile = (organizerId,userId) => ({...laterProfile(organizerId,userId),membershipStatus:'rejected'});
+  assert.equal(later.ledger.settle(receipt(order)).payment.outcome,'refund_required');
 });
 
 test('callback failure rolls back payment, earning, membership, and bonus atomically', () => {
@@ -108,7 +137,7 @@ test('upgrade replaces an old unpaid quote but honors its original payment terms
   const f = fixture();
   f.db.exec("DROP INDEX club_entry_pending_recent; CREATE UNIQUE INDEX club_entry_pending_pair ON club_entry_orders(organizer_id,user_id) WHERE status='pending'");
   if (f.db.prepare("SELECT 1 FROM pragma_table_info('club_entry_orders') WHERE name='expires_at'").get()) f.db.exec('ALTER TABLE club_entry_orders DROP COLUMN expires_at');
-  f.db.exec("INSERT INTO club_entry_orders VALUES('legacy','legacy-ref',1,2,3,'trusted-merchant',5,'old-link','old-key','pending','2026-01-01T00:00:00.000Z','2026-01-01T00:00:00.000Z')");
+  f.db.exec("INSERT INTO club_entry_orders(id,reference,organizer_id,user_id,creator_user_id,merchant_id,fee_cents,payment_link_id,idempotency_key,status,created_at,updated_at) VALUES('legacy','legacy-ref',1,2,3,'trusted-merchant',5,'old-link','old-key','pending','2026-01-01T00:00:00.000Z','2026-01-01T00:00:00.000Z')");
   const ledger = createClubEntryLedger({db:f.db,clubs:f.clubs,grantBonus:()=>{},publisherUserId:3,merchantId:'trusted-merchant',now:()=>Date.parse('2026-02-01T00:00:00Z')});
   const fresh = ledger.create({organizerId:1,userId:2,quotedFeeCents:100,paymentLinkId:'fresh-link',idempotencyKey:'fresh'});
   assert.notEqual(fresh.id,'legacy');

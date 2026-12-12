@@ -162,6 +162,8 @@ test('cash table 1% rake with min 1 Cash Chip burn and default-ON first-deal Hou
     await post('/api/admin/marketplace/billing/credits', admin, { userId: owner.user.id, amountCents: 2400, reference: 'first-deal-topup' });
     await post(`${BILLING}/subscribe`, owner.token, { role: 'organizer', idempotencyKey: 'first-deal-sub' });
     for (const p of [p1, p2]) {
+      await post(`/api/organizers/${owner.user.id}/knock`, p.token, {message: ''});
+      await post(`/api/organizers/me/requests/${p.user.id}/respond`, owner.token, {decision: 'approved'});
       await post(`${CHIPS}/transfer`, owner.token, { organizerId: owner.user.id, toUserId: p.user.id, amount: 500, key: `fd-fund-${p.user.id}` });
     }
     // Create cash table with 1% rake, cap 10, small blinds 5/10 so a checked-down pot of 20 rakes min 1 Cash Chip!

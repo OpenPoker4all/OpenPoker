@@ -46,6 +46,30 @@ test('enforced organizer billing covers funding, memberships, setup, sessions, r
     assert.equal(mine.balance_cents, 9100);
     assert.equal(mine.memberships.organizer.active, true);
     assert.equal(mine.memberships.contributor.active, false);
+    assert.equal(mine.casino.ownerId, owner.user.id);
+    assert.equal(mine.casino.url, `https://billing-owner.openplayers.live`);
+    assert.equal(mine.casino.previewPath, '/c/billing-owner');
+    assert.equal(mine.casino.marketplacePath, '/marketplace');
+    const provisionedDb = await import('node:sqlite').then(({ DatabaseSync }) => new DatabaseSync(`${srv.dataDir}/ggpoker.db`));
+    assert.equal(provisionedDb.prepare('SELECT owner_id FROM organizer_club_profiles WHERE owner_id=?').get(owner.user.id).owner_id, owner.user.id);
+    assert.equal(provisionedDb.prepare("SELECT entry_fee_cents FROM organizer_club_profiles WHERE owner_id=?").get(owner.user.id).entry_fee_cents, 0);
+    assert.equal(provisionedDb.prepare('SELECT slug FROM organizer_club_slugs WHERE owner_id=?').get(owner.user.id).slug, 'billing-owner');
+    const productId = 'squeeze-3d';
+    provisionedDb.prepare("INSERT INTO marketplace_entitlements(product_id,user_id,created_at,updated_at) VALUES(?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)").run(productId, owner.user.id);
+    provisionedDb.close();
+    const publicSite = async () => {
+      const casino = (await srv.get('/api/tenant?slug=billing-owner')).data.casino;
+      return {...casino, plugins: casino.plugins.filter(plugin => plugin.id === productId)};
+    };
+    assert.deepEqual((await publicSite()).plugins, []);
+    const visibility = '/api/organizers/me/public-plugin';
+    assert.equal((await srv.post(visibility, {token: stranger.token, body: {productId,visible:true}})).status,403);
+    await postOk(srv, visibility, owner.token, {productId,visible:true});
+    const listed = (await publicSite()).plugins;
+    assert.deepEqual(listed.map(p => p.id), [productId]);
+    assert.ok(!('accessKey' in listed[0]));
+    await postOk(srv, visibility, owner.token, {productId,visible:false});
+    assert.deepEqual((await publicSite()).plugins, []);
 
     const contributor = await postOk(srv, `${BILLING}/subscribe`, owner.token, { role: 'contributor', idempotencyKey: 'membership-contributor-1' });
     assert.equal(contributor.role, 'contributor');

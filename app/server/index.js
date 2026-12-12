@@ -203,7 +203,7 @@ import { setAdminRole } from './admin-roles.js';
 import { BATTLE_ROYALE_GAME, BATTLE_ROYALE_UNAVAILABLE, isBattleRoyale } from './battleroyale.js';
 import { CASHDROP_SETTING_KEYS, createCashDropLedger, createRushPool, readCashDropConfig, rushSeatElsewhere, validateCashDropSettings } from './rush-pool.js';
 import { JACKPOT_SEED, jackpotAccrual } from './badBeat.js';
-import { countOnline, createPresence, displayOnline } from './online-count.js';
+import { countOnline, createPresence } from './online-count.js';
 import { parseByteRange } from './byte-range.js';
 import { playMoneyBet, oceanPoints, oceanGems } from './ocean-progress.js';
 import { OCEAN_LADDER, oceanTierFor, GEM_VOUCHERS } from './ocean-tiers.js';
@@ -891,7 +891,6 @@ const handleAdminUsersListRoute = createAdminUsersListRoute({ db, json, requireA
 const handleMarketplaceRoute = createMarketplaceRoutes({ db, json, requireUser, requireAdmin, readBody });
 const handleGitHubStarRoute = createGitHubStarRoutes({ json, readBody, clientKey: abuseClientKey });
 const marketplaceCommerce = createMarketplaceCommerce({ db });
-const handleAdminProvisioningRoute = createAdminProvisioningRoute({ db, json, requireAdmin, readBody });
 const organizerChipMode = process.env.GGPOKER_ORGANIZER_CHIPS || 'off';
 if (!['off', 'enforce'].includes(organizerChipMode)) throw new Error('GGPOKER_ORGANIZER_CHIPS must be off or enforce');
 const chipEconomyEnabled = organizerChipMode === 'enforce';
@@ -922,6 +921,7 @@ function payFundedBounty(t, userId, amount, source) {
 const organizerChips = createOrganizerChips({ db });
 const organizerClubs = createOrganizerClubs({ db });
 const tenantSubdomains = createTenantSubdomains({ db });
+const handleAdminProvisioningRoute = createAdminProvisioningRoute({ db, json, requireAdmin, readBody, tenantSubdomains });
 const diamonds = createDiamonds({ db, chips: organizerChips, clubs: organizerClubs, enabled: chipEconomyEnabled,
   assertMovementAllowed: ({ organizerId, userId }) => organizerChips.assertSessionCreditUnlocked(organizerId, userId, organizerId) });
 const handleDiamondRoute = createDiamondRoutes({ diamonds, json, requireUser, readBody });
@@ -939,7 +939,14 @@ function clubBlocksTable(row,userId) {
 }
 
 const organizerBilling = createOrganizerBilling({ db, mode: process.env.GGPOKER_USAGE_BILLING || 'off',
-  onOrganizerMembership: chipEconomyEnabled ? (grant) => organizerChips.grantMembership(grant) : null });
+  onOrganizerMembership: (grant) => {
+    const owner = db.prepare('SELECT nick FROM users WHERE id=?').get(grant.organizerId);
+    const at = new Date().toISOString();
+    db.prepare('INSERT OR IGNORE INTO organizer_club_profiles(owner_id,name,description,entry_fee_cents,created_at,updated_at) VALUES(?,?,\'\',0,?,?)')
+      .run(grant.organizerId, owner?.nick || `Organizer ${grant.organizerId}`, at, at);
+    tenantSubdomains.ensureClubSlug(grant.organizerId, owner?.nick || '');
+    if (chipEconomyEnabled) organizerChips.grantMembership(grant);
+  } });
 const usageBilling = organizerBilling.mode === 'enforce';
 organizerChips.releaseDueGrants();
 const organizerChipEvents = createOrganizerChipEvents({ db, chips: organizerChips });
@@ -980,7 +987,7 @@ const handleGamingoRoute = createGamingoRoutes({ gamingo, requireUser, readBody,
 });
 const contributorSubmissions = createContributorSubmissions({ db, commerce: marketplaceCommerce, billing: organizerBilling });
 const handleContributorRoute = createContributorRoutes({ submissions: contributorSubmissions, json, requireUser, requireAdmin, readBody });
-const handleOrganizerBillingRoute = createOrganizerBillingRoutes({ db, billing: organizerBilling, json, requireUser, requireAdmin, readBody, liveTables: LIVE_TABLES, getSetting, broadcastState });
+const handleOrganizerBillingRoute = createOrganizerBillingRoutes({ db, billing: organizerBilling, tenantSubdomains, json, requireUser, requireAdmin, readBody, liveTables: LIVE_TABLES, getSetting, broadcastState });
 const handleSqueeze3dRoute = createSqueeze3dRoutes({ db, billing: organizerBilling, liveTables: LIVE_TABLES, json, requireUser, readBody });
 const nervixPayConnections = createNervixPayConnections({ db });
 const handleNervixPayConnectionRoute = createNervixPayConnectionRoutes({ connections: nervixPayConnections, requireUser, readBody, json, isGuestUser: user => /^guest_[0-9a-f]{8}-[0-9a-f]{3}$/.test(user.login) });
@@ -3142,11 +3149,17 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'GET' && (library || p === '/api/organizers/me/plugin-orders')) {
         res.setHeader('Cache-Control','private, no-store');
         const actor = requireUser(req,res); if (!actor) return;
-        if (actor.is_guest) return json(res,403,{error:'Sign in with a club account.'});
+        if (publicUser(actor).is_guest) return json(res,403,{error:'Sign in with a club account.'});
         if (!library) return json(res,200,{orders:clubOrders(db,actor.id)});
         const owner=Number(library[1]);
         if (!organizerClubs.canEnter(owner,actor.id)) return json(res,403,{error:'Club membership required.'});
         const plugins = new Map(clubLibrary(db,owner).map(plugin => [plugin.id,plugin]));
+        if (actor.id === owner) {
+          for (const product of tenantSubdomains.marketPlugins(owner)) {
+            const plugin = plugins.get(product.id);
+            if (plugin) plugin.visible = Boolean(product.visible);
+          }
+        }
         const management = managementPolicy.account(owner);
         for (const plugin of management.plugins) {
           if (plugin.implemented && management.access.some(access => access.product_id === plugin.id && access.active) && !plugins.has(plugin.id))
@@ -3164,17 +3177,22 @@ const server = http.createServer(async (req, res) => {
       }
       const match = p.match(/^\/api\/organizers\/(\d+)(?:\/(knock|leave|entry|vote))?$/);
       if (match && !match[2] && req.method === 'GET') {
-        const viewer = userByToken(tokenFrom(req))?.id;
+        const viewerUser = userByToken(tokenFrom(req)), viewer = viewerUser?.id;
         const club = organizerClubs.profile(Number(match[1]), viewer);
+        const membershipLink = process.env.DANGG_FREE_CLUB_USDT_LINK || '';
+        const publisherApproved = !!db.prepare("SELECT 1 FROM marketplace_publishers WHERE id=? AND status='approved'").get(process.env.DANGG_CLUB_ENTRY_PUBLISHER_ID || '');
+        const eligible = viewerUser && !viewerUser.banned && !publicUser(viewerUser).is_guest && viewer !== club.ownerId && !['approved','rejected'].includes(club.membershipStatus);
+        club.verifiedMembershipAvailable = !!eligible && publisherApproved && club.entryFeeCents === 0 && await clubProvider.linkSupports(membershipLink,100,'bnb','USDT');
         if (viewer && organizerClubs.canEnter(club.ownerId,viewer)) club.tables = db.prepare('SELECT id,name,game,seats FROM tables WHERE private=1 AND play_money=0 AND enabled=1 AND owner_id=?').all(club.ownerId);
         return json(res,200,club);
       }
       const actor = requireUser(req, res); if (!actor) return;
-      if (actor.is_guest) return json(res, 403, {error:'Sign in to manage club membership.'});
+      if (publicUser(actor).is_guest) return json(res, 403, {error:'Sign in to manage club membership.'});
       if (p === '/api/organizers/me/requests' && req.method === 'GET') return json(res,200,{requests:organizerClubs.members({organizerId:actor.id,actorId:actor.id})});
       if (req.method !== 'POST') return json(res,405,{error:'Method not allowed.'});
       const body = await readBody(req);
       if (p === '/api/organizers/me/profile') return json(res,200,organizerClubs.updateProfile({ownerId:actor.id,actorId:actor.id,name:body.name,description:body.description,entryFeeCents:body.entryFeeCents}));
+      if (p === '/api/organizers/me/public-plugin') return json(res,200,tenantSubdomains.setPluginVisibility(actor.id,body.productId,body.visible));
       if (p === '/api/organizers/me/slug') return json(res,200,tenantSubdomains.setClubSlug({ownerId:actor.id,actorId:actor.id,slug:body.slug}));
       if (p === '/api/organizers/me/chip-unit') return json(res,200,organizerClubs.setChipUnit({ownerId:actor.id,actorId:actor.id,chipUnit:body.chipUnit,chipUnitNote:body.chipUnitNote}));
       if (p === '/api/organizers/me/tiers') return json(res,200,{tier:clubSubscriptions.upsertTier({organizerId:actor.id,actorId:actor.id,...body})});
@@ -3187,11 +3205,15 @@ const server = http.createServer(async (req, res) => {
         const organizerId = Number(match[1]), club = organizerClubs.profile(organizerId,actor.id);
         if (organizerClubs.canEnter(organizerId,actor.id)) return json(res,409,{error:'You already have access.'});
         if (!db.prepare('SELECT 1 FROM organizer_club_profiles WHERE owner_id=?').get(organizerId)) return json(res,409,{error:'The organizer must configure this club first.'});
+        const freeClubMembership = club.entryFeeCents === 0 && body.membership === 'verified';
+        if (club.entryFeeCents === 0 && !freeClubMembership) return json(res,409,{error:'Free clubs use a request to join unless verified membership is explicitly selected.'});
+        const quotedFeeCents = freeClubMembership ? 100 : club.entryFeeCents;
         const links = JSON.parse(process.env.DANGG_VERIFIED_CLUB_LINKS || '{}');
-        const link = links[club.entryFeeCents];
-        if (!link || !await clubProvider.ready()) return json(res,503,{error:'Paid club entry is not configured for this price.'});
-        const order = clubLedger().create({organizerId,userId:actor.id,quotedFeeCents:club.entryFeeCents,paymentLinkId:link,idempotencyKey:clubOrderKey()});
-        return json(res,200,{paymentReady:true,order:{id:order.id,status:order.status,amountCents:order.feeCents,expiresAt:order.expiresAt,checkoutUrl:clubEntryCheckoutUrl(order)}});
+        const link = freeClubMembership ? process.env.DANGG_FREE_CLUB_USDT_LINK : links[quotedFeeCents];
+        const configured = freeClubMembership ? await clubProvider.linkSupports(link,100,'bnb','USDT') : link && await clubProvider.ready();
+        if (!configured) return json(res,503,{error:freeClubMembership?'Verified 1 USDT membership is not available for this club.':'Paid club entry is not configured for this price.'});
+        const order = clubLedger().create({organizerId,userId:actor.id,quotedFeeCents,paymentLinkId:link,idempotencyKey:clubOrderKey(),freeClubMembership,...(freeClubMembership?{expectedNetwork:'bnb',expectedToken:'USDT'}:{})});
+        return json(res,200,{paymentReady:true,order:{id:order.id,status:order.status,amountCents:order.feeCents,expiresAt:order.expiresAt,checkoutUrl:clubEntryCheckoutUrl(order,freeClubMembership?'bnb:USDT':'bnb:USDC')}});
       }
       return json(res,404,{error:'Club route not found.'});
     }
@@ -3469,7 +3491,7 @@ const server = http.createServer(async (req, res) => {
         rushPools: lobbyRushPools(tables),
         rushLeaderboard: RUSH_LOBBY.leaderboard(),
         banners,
-        online: displayOnline(countOnline(wss.clients, PRESENCE.recent())),
+        online: countOnline(wss.clients, PRESENCE.recent()),
         jackpot: getSetting('jackpot', JACKPOT_SEED),
         rushCashDrop: readCashDropConfig(getSetting),
         recentWinners: Array.from({ length: 5 }, (_, i) => ({

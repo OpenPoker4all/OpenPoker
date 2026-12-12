@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { ensureOrganizerBadge } from './organizer-chip-badges.js';
-import { clubLibrary } from './club-library.js';
 
 export const DEFAULT_TENANT_DOMAIN = (process.env.OPENPLAYERS_TENANT_DOMAIN || 'openplayers.live').trim().toLowerCase();
 export const DEFAULT_SLUG_RENAME_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
@@ -79,6 +78,12 @@ export function createTenantSubdomains({
   renameCooldownMs = DEFAULT_SLUG_RENAME_COOLDOWN_MS,
 }) {
   db.exec(`
+    CREATE TABLE IF NOT EXISTS organizer_public_plugins (
+      owner_id INTEGER NOT NULL,
+      product_id TEXT NOT NULL,
+      access_key TEXT NOT NULL,
+      PRIMARY KEY(owner_id, product_id)
+    );
     CREATE TABLE IF NOT EXISTS organizer_club_slugs (
       owner_id INTEGER PRIMARY KEY,
       slug TEXT NOT NULL UNIQUE,
@@ -147,6 +152,40 @@ export function createTenantSubdomains({
     const ms = Date.parse(lastRenamedAt);
     if (!Number.isFinite(ms)) return null;
     return new Date(ms + renameCooldownMs).toISOString();
+  }
+
+  function marketPlugins(ownerId) {
+    if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='marketplace_paid_access'").get()) return [];
+    const at = stamp();
+    return db.prepare(`WITH grants AS (
+      SELECT product_id, 'manual:' || updated_at AS access_key
+      FROM marketplace_entitlements
+      WHERE user_id=? AND status='active' AND (expires_at IS NULL OR julianday(expires_at)>julianday(?))
+      UNION ALL
+      SELECT a.product_id, 'order:' || a.order_id
+      FROM marketplace_paid_access a JOIN marketplace_orders o ON o.id=a.order_id
+      WHERE a.user_id=? AND a.status='active' AND o.status='paid'
+        AND julianday(a.starts_at)<=julianday(?) AND (a.expires_at IS NULL OR julianday(a.expires_at)>julianday(?))
+    )
+    SELECT p.id, p.slug, p.name, p.summary, p.category, MIN(g.access_key) AS accessKey,
+      MAX(CASE WHEN v.access_key=g.access_key THEN 1 ELSE 0 END) AS visible
+    FROM marketplace_products p JOIN grants g ON g.product_id=p.id
+    LEFT JOIN organizer_public_plugins v ON v.owner_id=? AND v.product_id=p.id
+    WHERE p.status='available' GROUP BY p.id ORDER BY p.name, p.id`).all(ownerId, at, ownerId, at, at, ownerId);
+  }
+
+  function setPluginVisibility(ownerId, productId, visible) {
+    const active = db.prepare("SELECT 1 FROM organizer_billing_memberships WHERE user_id=? AND role='organizer' AND active=1 AND julianday(expires_at)>julianday(?)").get(ownerId, stamp());
+    if (!active) throw Object.assign(new Error('Active Organizer membership required.'), { status: 403 });
+    if (typeof visible !== 'boolean' || typeof productId !== 'string') throw Object.assign(new Error('Invalid plugin selection.'), { status: 400 });
+    if (visible) {
+      const plugin = marketPlugins(ownerId).find(p => p.id === productId);
+      if (!plugin) throw Object.assign(new Error('An active Marketplace plugin is required.'), { status: 403 });
+      db.prepare('INSERT OR REPLACE INTO organizer_public_plugins(owner_id,product_id,access_key) VALUES(?,?,?)').run(ownerId, productId, plugin.accessKey);
+    } else {
+      db.prepare('DELETE FROM organizer_public_plugins WHERE owner_id=? AND product_id=?').run(ownerId, productId);
+    }
+    return { visible };
   }
 
   function setClubSlug({ ownerId, actorId, slug }) {
@@ -309,9 +348,11 @@ export function createTenantSubdomains({
     })();
     const liveTournaments = (() => {
       try {
-        return db.prepare("SELECT id, name, mode, buyin, fee, starting_stack, status, start_at, entrants FROM tournaments WHERE owner_id=? AND private=1 AND COALESCE(play_money,0)=0 AND status IN ('registering','running','late_reg','upcoming') ORDER BY start_at ASC LIMIT 50").all(ownerId);
+        return db.prepare("SELECT id, name, mode, buyin, fee, starting_stack, status, start_at, entrants FROM tournaments WHERE owner_id=? AND private=1 AND enabled=1 AND COALESCE(play_money,0)=0 AND status IN ('registering','running','late_reg','upcoming') ORDER BY start_at ASC LIMIT 50").all(ownerId);
       } catch { return []; }
     })();
+    const plugins = marketPlugins(ownerId).filter(p => p.visible)
+      .map(({ visible, accessKey, ...plugin }) => plugin);
     const memberCount = (() => {
       try {
         return db.prepare("SELECT COUNT(*) n FROM organizer_club_members WHERE organizer_id=? AND status='approved' AND user_id<>?").get(ownerId, ownerId)?.n || 0;
@@ -331,9 +372,6 @@ export function createTenantSubdomains({
           FROM club_subscription_tiers WHERE organizer_id=? AND active=1 ORDER BY price_cents ASC, name ASC`).all(ownerId)
           .map((t) => ({ ...t, includes_world_salon: Boolean(t.includes_world_salon) }));
       } catch { return []; }
-    })();
-    const plugins = (() => {
-      try { return clubLibrary(db, ownerId, stamp()); } catch { return []; }
     })();
     const membershipStatus = (() => {
       const vId = Math.trunc(Number(viewerId));
@@ -432,6 +470,8 @@ export function createTenantSubdomains({
     ensureClubSlug,
     setClubSlug,
     resolveSlugRedirect,
+    marketPlugins,
+    setPluginVisibility,
     resolveCasinoBySlug,
     listCreators,
   };

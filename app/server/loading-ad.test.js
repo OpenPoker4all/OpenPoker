@@ -29,7 +29,7 @@ test('the startup is plain black with a fade, no pixel dissolve or blur flash', 
 test('once the app is ready a tap skips the card', () => {
   assert.match(source, /const skip = \(\) => \{ if \(ready && phase !== 'leaving'\) \{ tapped\.current = true; setPhase\('leaving'\); \} \};/);
   assert.match(source, /onClick=\{skip\}/);
-  assert.match(source, /Tap to continue/);
+  assert.match(source, /<button type="button" className="ls-skip" ref=\{keepSkipRect\} onClick=\{skip\}>Skip intro/);
 });
 
 test('authentication stays independent of the visual introduction timer', () => {

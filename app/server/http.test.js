@@ -39,8 +39,7 @@ test('server binds an ephemeral port and serves the API', async () => {
     assert.equal(lobby.tables[0].synthetic, undefined);
     assert.equal(lobby.tables[0].avgPot, 0);
     assert.equal(lobby.tables[0].vpip, 0);
-    // The public figure is the real count plus 100K (online-count.js); a fresh room has none.
-    assert.ok(lobby.online >= 100_000 && lobby.online < 110_000, String(lobby.online));
+    assert.equal(lobby.online, 0);
     // The login screen only offers the demo shortcut when this account exists.
     assert.equal(lobby.demoAccount, true);
     const badOrigin = await fetch(`http://127.0.0.1:${port}/api/lobby`, { headers: { origin: 'http://evil.example' } });
@@ -51,7 +50,7 @@ test('server binds an ephemeral port and serves the API', async () => {
     }).then((r) => r.json());
     // The guest holds 5,000 Play Money, below the 10,000 reload ceiling, so it can still top up.
     const signedInLobby = await fetch(`http://127.0.0.1:${port}/api/lobby`, { headers: { authorization: `Bearer ${login.token}` } }).then(r => r.json());
-    assert.ok(signedInLobby.online >= 100_001 && signedInLobby.online < 110_001, String(signedInLobby.online));
+    assert.equal(signedInLobby.online, 1);
 
     assert.ok(login.token);
     const deposit = await fetch(`http://127.0.0.1:${port}/api/cashier/deposit`, {

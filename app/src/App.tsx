@@ -91,8 +91,8 @@ function resolveTenantSubdomain(): string | null {
 }
 
 function isPublicTenantPath(tenantSubdomain: string | null, route: string): boolean {
-  if (!tenantSubdomain) return false;
   const path = route.split('?')[0];
+  if (!tenantSubdomain) return path === '/creators' || path === '/organizers' || path.startsWith('/c/');
   return path === '' || path === '/' || path === '/organizers' || path === '/creators' || path.startsWith('/c/');
 }
 

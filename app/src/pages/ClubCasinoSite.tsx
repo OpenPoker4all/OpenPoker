@@ -76,7 +76,7 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
     try {
       const res = await organizersApi.knock(casino.ownerId, '');
       setCasino((prev) => prev ? { ...prev, membershipStatus: res.status as TenantCasino['membershipStatus'] } : prev);
-      setJoinNotice(res.status === 'approved' ? 'You are now a member of this club.' : 'Knock Knock request sent to the club owner.');
+      setJoinNotice(res.status === 'approved' ? 'You are now a member of this club.' : 'Membership request sent to the club owner.');
     } catch (e) {
       setJoinNotice(e instanceof Error ? e.message : 'Could not send request.');
     } finally {
@@ -158,7 +158,7 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
               <div className="th-actions">
                 {isOwner ? (
                   <>
-                    <button type="button" className="th-btn th-btn-primary" onClick={() => navigate('/organiser')}>Super Admin Panel →</button>
+                    <button type="button" className="th-btn th-btn-primary" onClick={() => navigate('/organiser')}>Manage my casino</button>
                     <button type="button" className="th-btn" onClick={() => navigate('/organiser?tab=my-casino')}>Edit Casino</button>
                   </>
                 ) : casino.membershipStatus === 'approved' ? (
@@ -166,9 +166,9 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
                 ) : !casino.entryFeeCents && casino.membershipStatus !== 'pending' ? (
                   <>
                     <button type="button" className="th-btn th-btn-primary" disabled={joinBusy} onClick={() => void quickKnock()}>
-                      {joinBusy ? 'Sending…' : 'Knock Knock to Join →'}
+                      {joinBusy ? 'Sending…' : 'Request to join for free'}
                     </button>
-                    <button type="button" className="th-btn" onClick={() => navigate(`/organizers?club=${casino.ownerId}`)}>Club Details</button>
+                    <button type="button" className="th-btn" onClick={() => navigate(`/organizers?club=${casino.ownerId}`)}>View entry options</button>
                   </>
                 ) : (
                   <button type="button" className="th-btn th-btn-primary" onClick={() => navigate(`/organizers?club=${casino.ownerId}`)}>

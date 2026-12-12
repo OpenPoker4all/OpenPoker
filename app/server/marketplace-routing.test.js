@@ -49,3 +49,12 @@ test('creators and club casino slugs survive direct visits and login redirects s
   assert.equal(marketplaceAuthDestination('/c/players-room'), '/c/players-room');
   assert.equal(marketplaceAuthDestination('/login?returnTo=c%2F..%2Fadmin'), null);
 });
+
+test('network links survive refresh and club selection survives sign-in', () => {
+  assert.equal(resolveEntryRoute('', '/creators', '', '/'), '/creators');
+  assert.equal(resolveEntryRoute('', '/c/red-aces', '', '/'), '/c/red-aces');
+  assert.equal(resolveEntryRoute('', '/c/../admin', '', '/'), '/');
+  assert.equal(resolveEntryRoute('', '/organizers', '?club=42', '/'), '/organizers?club=42');
+  assert.equal(marketplaceAuthDestination('/login?returnTo=organizers&club=42'), '/organizers?club=42');
+  assert.equal(marketplaceAuthDestination('/login?returnTo=organizers&club=42%26admin'), '/organizers');
+});

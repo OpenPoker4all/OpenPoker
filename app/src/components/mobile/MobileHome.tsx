@@ -77,10 +77,17 @@ export function MobileHome({ tables, jackpot, jumpBackIn, gameLabel, onJoin, onT
         </button>
 
         <nav className="p-actions" aria-label="Quick actions">
-          <button type="button" onClick={() => navigate('/?play=1')}><img className="p-action-ico" src={PHONE_MENU_EMBLEM.poker} alt="" />Play</button>
+          <button type="button" onClick={() => navigate('/?play=1')}><img className="p-action-ico" src={PHONE_MENU_EMBLEM.poker} alt="" />Poker</button>
           <button type="button" onClick={() => navigate('/tournaments')}><img className="p-action-ico" src={PHONE_MENU_EMBLEM.events} alt="" />Tournaments</button>
           <button type="button" onClick={() => navigate('/casino')}><img className="p-action-ico" src={PHONE_MENU_EMBLEM.casino} alt="" />Casino</button>
           <button type="button" onClick={() => navigate('/rewards')}><img className="p-action-ico" src={PHONE_MENU_EMBLEM.rewards} alt="" />Rewards</button>
+        </nav>
+
+        <nav className="network-links" aria-label="Explore OpenPlayers">
+          <button onClick={() => navigate('/slots')}>Slots</button>
+          <button onClick={() => navigate('/organizers')}>Organizers</button>
+          <button onClick={() => navigate('/creators')}>Creators</button>
+          <button onClick={() => navigate('/marketplace')}>Marketplace</button>
         </nav>
 
         <section className="p-section" aria-labelledby="p-foryou">

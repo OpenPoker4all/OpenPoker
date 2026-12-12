@@ -90,7 +90,8 @@ const Ctx = createContext<AppState | null>(null);
 const landing = () => landingRoute(isPhoneLayout());
 
 function currentRoute() {
-  return resolveEntryRoute(window.location.hash, window.location.pathname, window.location.search, landing());
+  const tenant = /^(?!www\.)[a-z0-9-]+\.openplayers\.live$/i.test(window.location.hostname);
+  return resolveEntryRoute(window.location.hash, window.location.pathname, window.location.search, tenant ? '/' : landing());
 }
 
 /** True only after this browser session has passed the login/guest screen. */

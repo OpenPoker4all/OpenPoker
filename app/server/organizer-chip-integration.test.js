@@ -130,6 +130,12 @@ test('real server integrates enforced billing, scoped chips, events, buybacks, a
     await postOk(srv, `${BILLING}/cash/${cash.id}/start`, owner.token, { idempotencyKey: 'chip-cash-start' });
     const emptySocket = srv.socket(unfunded.token); await emptySocket.opened;
     emptySocket.send({ type: 'join_table', tableId: cash.id, buyin: 4000, seat: 0 });
+    assert.match((await emptySocket.nextType('error')).error, /membership required/i);
+    for (const player of [unfunded, first, second]) {
+      await postOk(srv, `/api/organizers/${owner.user.id}/knock`, player.token, {});
+      await postOk(srv, `/api/organizers/me/requests/${player.user.id}/respond`, owner.token, {decision: 'approved'});
+    }
+    emptySocket.send({ type: 'join_table', tableId: cash.id, buyin: 4000, seat: 0 });
     const denied = await emptySocket.nextType('error'); assert.match(denied.error, /balance|chips/i); await emptySocket.close();
     const usdBefore = [await srv.balance(first.token), await srv.balance(second.token)];
     const firstSocket = srv.socket(first.token), secondSocket = srv.socket(second.token); await Promise.all([firstSocket.opened, secondSocket.opened]);
