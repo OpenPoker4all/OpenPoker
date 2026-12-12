@@ -46,7 +46,12 @@ export function Creators() {
           <div className="th-hero-main">
             <p className="th-eyebrow">OPENPLAYERS CREATORS</p>
             <h1>Plugin &amp; Game Creators</h1>
-            <p>Independent developers who build poker formats, casino games, and tools for Organizer casinos. Creators keep 80% of eligible Marketplace sales.</p>
+            <p>Build a game or tool that a club needs. Test it free with Play Money, then submit it for review. When an Organizer buys your approved plugin, you earn a share of the sale.</p>
+            <details>
+              <summary>How much could I earn?</summary>
+              <p>On a $25 plugin sale, the Organizer pays you $25 through NervixPay. The 20% platform commission uses $5 of your prepaid credits. You keep $20 before payment fees, subscription costs and taxes.</p>
+              <p>Paid offers require approval and enough credits. Sales are not guaranteed. Revenue sharing gives you no company equity or voting rights.</p>
+            </details>
             <div className="th-share-row">
               <span className="th-url-pill">{studioUrl}</span>
               <button type="button" className="th-copy-btn" onClick={() => void copyCreatorsLink()}>
@@ -70,7 +75,7 @@ export function Creators() {
         ) : !creators.length ? (
           <div className="th-card">
             <h2>Be one of the first Creators</h2>
-            <p>Build a game or tool, test it free in Play Money, and publish it to the Marketplace with a $9/mo Creator subscription.</p>
+            <p>Build a game or tool, test it free in Play Money, and submit it for review. Publishing requires a $9/month Creator subscription and approval.</p>
             <div className="th-actions">
               <button type="button" className="th-btn th-btn-primary" onClick={() => navigate('/contributor')}>Open Creator Studio</button>
             </div>

@@ -11,11 +11,17 @@ export function MobileGameList({ tables, onPick }: { tables: readonly LobbyTable
   return (
     <div className="mg">
       <h1 className="sr-only">Poker games</h1>
+      <nav className="network-links" aria-label="More games">
+        <a href="#/tournaments">Tournaments</a>
+        <a href="#/casino">Casino</a>
+        <a href="#/slots">Slots</a>
+        <a href="#/organizers">Clubs</a>
+      </nav>
       {MOBILE_GAMES.map((g) => (
         <button key={g.key} type="button" className="mg-row" onClick={() => onPick(g.key)}>
           <span className="mg-top">
             <img className="mg-icon" src={menuIconSrc(g.icon)} alt="" width={66} height={66} />
-            <b>{g.label}</b>
+            <b>{g.key === 'plo' ? 'Omaha (PLO)' : g.label}</b>
           </span>
           <span className="mg-pills">
             <i className="mg-players"><NavGlyph name="people" size={18} />{(players[g.key] || 0).toLocaleString(appLocale())}</i>

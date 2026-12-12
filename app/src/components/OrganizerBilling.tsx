@@ -4,12 +4,14 @@ import { api } from '../lib/api';
 import { organizerChipsApi, cashChips } from '../lib/organizer-chips-api';
 import { organizerBillingApi, type OrganizerBillingAccount, type OrganizerBillingConfig } from '../lib/organizer-billing-api';
 import { appLocale } from '../lib/appLocale';
+import { useApp } from '../lib/store';
 
 const usd = (cents: number) => new Intl.NumberFormat(appLocale(), { style: 'currency', currency: 'USD' }).format(cents / 100);
 const when = (value: string | null | undefined) => value ? new Date(value).toLocaleString(appLocale()) : '—';
 const errorText = (error: unknown) => error instanceof Error ? error.message : 'The request failed.';
 
 export function OrganizerBilling({ userId, role, view = 'all' }: { userId?: number; role?: 'organizer' | 'contributor'; view?: 'all' | 'membership' | 'funding' | 'resources' }) {
+  const { navigate } = useApp();
   const membershipView = view === 'all' || view === 'membership';
   const fundingView = view === 'all' || view === 'funding';
   const resourcesView = view === 'all' || view === 'resources';
@@ -67,7 +69,24 @@ export function OrganizerBilling({ userId, role, view = 'all' }: { userId?: numb
     {error && <div className="mp-notice mp-notice-error" role="alert">{error}</div>}
     {notice && <div className="mp-notice mp-notice-success" role="status">{notice}</div>}
     {!userId ? <p>Sign in to view your balance and resources.</p> : account && <>
-      <div className="mp-account-grid"><article><strong>{usd(account.balance_cents)}</strong><p>service credit balance</p></article>{account.fee_credit_cents > 0 && <article><strong>{usd(account.fee_credit_cents)}</strong><p>organizer fee credit · setup, hourly hosting and rescheduling only</p></article>}{membershipView && (role ? [role] : ['organizer', 'contributor'] as const).map((role) => <article key={role}><strong>{role === 'organizer' ? 'Organizer' : 'Contributor'}</strong><p>{account.memberships[role].active ? `Active until ${when(account.memberships[role].expires_at)}` : 'Inactive'}</p><button type="button" className="mp-button mp-button-secondary" disabled={!enforced || Boolean(busy)} onClick={() => void run(`subscribe:${role}`, `Charge ${usd(tariffs?.membership || 900)} for one month of ${role} membership?`, (key) => organizerBillingApi.subscribe(role, key), 'Membership updated.')}>{busy === `subscribe:${role}` ? 'Processing…' : account.memberships[role].active ? 'Renew' : 'Activate'}</button></article>)}</div>
+      <div className="mp-account-grid"><article><strong>{usd(account.balance_cents)}</strong><p>service credit balance</p></article>{account.fee_credit_cents > 0 && <article><strong>{usd(account.fee_credit_cents)}</strong><p>organizer fee credit · setup, hourly hosting and rescheduling only</p></article>}{membershipView && (role ? [role] : ['organizer', 'contributor'] as const).map((role) => <article key={role}><strong>{role === 'organizer' ? 'Organizer' : 'Creator'}</strong><p>{account.memberships[role].active ? `Active until ${when(account.memberships[role].expires_at)}` : 'Inactive'}</p><button type="button" className="mp-button mp-button-secondary" disabled={!enforced || Boolean(busy)} onClick={() => void run(`subscribe:${role}`, `Charge ${usd(tariffs?.membership || 900)} for one month of ${role} membership?`, (key) => organizerBillingApi.subscribe(role, key), 'Membership updated.')}>{busy === `subscribe:${role}` ? 'Processing…' : account.memberships[role].active ? 'Renew' : 'Activate'}</button></article>)}</div>
+      {!contributorOnly && membershipView && account.casino && <section className="mp-account-panel" aria-label="Your Organizer casino">
+        <h3>Your casino is ready</h3>
+        <p>Your Organizer subscription includes <strong>{account.casino.url}</strong>. Manage the club, invite players, and add compatible products from Marketplace.</p>
+        <div className="mp-account-actions">
+          <button type="button" className="mp-button mp-button-primary" onClick={() => navigate(account.casino!.previewPath)}>Open my casino</button>
+          <button type="button" className="mp-button mp-button-secondary" onClick={async () => {
+            setError(''); setNotice('');
+            try {
+              await navigator.clipboard.writeText(account.casino!.url);
+              setNotice('Casino link copied.');
+            } catch {
+              setError('Select the casino link below and copy it manually.');
+            }
+          }}>Copy casino link</button>
+          <button type="button" className="mp-button mp-button-secondary" onClick={() => navigate(account.casino!.marketplacePath)}>Browse Marketplace</button>
+        </div>
+      </section>}
       {fundingView && config?.manual_funding.enabled && <section aria-label="Manual service credit funding">
         <h3>Add service credits through NervixPay</h3>
         <p>The operator verifies payment manually; the account is not credited automatically. Service credits are not player deposits or Cash Chips. After verification, activate the membership separately; there is no automatic renewal.</p>

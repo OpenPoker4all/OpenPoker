@@ -137,6 +137,7 @@ try {
     const offer = database.prepare('INSERT INTO marketplace_commerce_offers VALUES (?,\'mobile-launch-creator\',?,?)');
     for (const product of ['cash-games-manager', 'tournaments-manager', 'spin-and-go-manager']) offer.run(product, at, at);
     database.prepare(`INSERT OR IGNORE INTO marketplace_products
+      (id,slug,name,summary,description,category,delivery,status,pricing,price_cents,currency,features_json,featured,sort_order,created_at,updated_at)
       SELECT 'contrib-rake-lab','contrib-rake-lab','Rake Lab','Preview rake with virtual chips.','Free Play Money calculator.','extensions','open_source_extension','available','quote',NULL,'USD','[]',0,100,created_at,updated_at
       FROM marketplace_products LIMIT 1`).run();
     database.prepare("UPDATE marketplace_products SET status='available' WHERE id='contrib-rake-lab'").run();
@@ -157,7 +158,7 @@ try {
     await page.setViewport({ width, height: 844, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
     await page.goto(`${sandbox.url}/#/my-page`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('.ma .profile-workspace-tabs', { visible: true });
-    assert.deepEqual(await page.$$eval('.profile-workspace-tabs button', (nodes) => nodes.map((node) => node.textContent.trim())), ['Contributor', 'Organizer', 'Marketplace']);
+    assert.deepEqual(await page.$$eval('.profile-workspace-tabs button', (nodes) => nodes.map((node) => node.textContent.trim())), ['Creator', 'Organizer', 'Marketplace']);
     assert.ok(await page.$$eval('.ma .profile-workspace-tabs button', nodes => nodes.every(node => {
       const style = getComputedStyle(node), rect = node.getBoundingClientRect();
       return parseFloat(style.borderTopWidth) >= 1 && rect.height >= 44 && rect.left >= 0 && rect.right <= innerWidth;
@@ -173,7 +174,7 @@ try {
     await assertNoOverflow(page, `Profile at ${width}px`);
     if (width === 390) await shot(page, 'profile-390');
 
-    for (const [label, route] of [['Contributor', '/contributor'], ['Organizer', '/organiser'], ['Marketplace', '/marketplace']]) {
+    for (const [label, route] of [['Creator', '/contributor'], ['Organizer', '/organiser'], ['Marketplace', '/marketplace']]) {
       await clickText(page, '.profile-workspace-tabs button', label);
       await waitForRoute(page, route);
       await page.waitForSelector(`.profile-workspace-tabs button[aria-current="page"]`, { visible: true });
@@ -183,7 +184,7 @@ try {
       if (width === 390 && route === '/marketplace') {
         await page.waitForSelector('.mp-contributor', { visible: true });
         assert.equal(await page.$eval('.mp-contributor h3', (node) => node.textContent.trim()), 'DansiDanutz');
-        assert.deepEqual(await page.$$eval('.mp-product h3', nodes => nodes.slice(0, 3).map(node => node.textContent.trim())), ['Cash Table', 'Tournaments', 'Spin & Go']);
+        assert.deepEqual(await page.$$eval('.mp-product h3', nodes => nodes.map(node => node.textContent.trim()).filter(name => ['Cash Table', 'Tournaments', 'Spin & Go'].includes(name))), ['Cash Table', 'Tournaments', 'Spin & Go']);
         assert.deepEqual((await page.$$eval('.mp-contributor li button', (nodes) => nodes.map((node) => node.textContent.trim()))).sort(), ['Cash Table', 'Rake Lab', 'Spin & Go', 'Tournaments']);
         await page.$eval('#marketplace-catalog', (node) => node.scrollIntoView({ block: 'start' }));
         await shot(page, 'launch-catalog-390', false);

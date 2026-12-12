@@ -333,8 +333,8 @@
   .login2-splash-tag { margin: 10px 0 auto; color: #ffe2a6; font-size: 12px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; text-shadow: 0 0 14px rgba(255, 180, 70, .55), 0 2px 6px rgba(0, 0, 0, .8); }
   .login2-splash-actions { display: grid; gap: 14px; width: 100%; max-width: 420px; }
   .login2-splash-actions button { height: 54px; border-radius: 999px; font-size: 20px; font-weight: 600; }
-  .login2-splash-join { position: relative; overflow: hidden; background: linear-gradient(180deg, #ff5a52 0%, #d82b33 48%, #a5121f 100%); color: #fff; font-weight: 800 !important; letter-spacing: .02em; text-shadow: 0 1px 2px rgba(80, 0, 10, .6); border: 1px solid rgba(255, 170, 150, .55); box-shadow: 0 10px 28px rgba(230, 40, 60, .5), inset 0 1px rgba(255, 255, 255, .45), inset 0 -3px rgba(90, 0, 15, .35); }
-  .login2-splash-join::after { content: ''; position: absolute; inset: 0 auto 0 -40%; width: 40%; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .38), transparent); transform: skewX(-18deg); animation: lh-sweep 3.6s ease-in-out infinite; }
+  .login2-splash-guest { position: relative; overflow: hidden; background: linear-gradient(180deg, #ff5a52 0%, #d82b33 48%, #a5121f 100%); color: #fff; font-weight: 800 !important; letter-spacing: .02em; text-shadow: 0 1px 2px rgba(80, 0, 10, .6); border: 1px solid rgba(255, 170, 150, .55); box-shadow: 0 10px 28px rgba(230, 40, 60, .5), inset 0 1px rgba(255, 255, 255, .45), inset 0 -3px rgba(90, 0, 15, .35); }
+  .login2-splash-guest::after { content: ''; position: absolute; inset: 0 auto 0 -40%; width: 40%; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .38), transparent); transform: skewX(-18deg); animation: lh-sweep 3.6s ease-in-out infinite; }
   .login2-splash-login { background: linear-gradient(180deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .05)); color: #fff; border: 1.5px solid rgba(255, 214, 140, .55); box-shadow: 0 8px 24px rgba(0, 0, 0, .45), inset 0 1px rgba(255, 255, 255, .22); backdrop-filter: blur(10px); }
   .login2-splash-app {
     display: flex; align-items: center; gap: 12px; width: 100%; max-width: 420px; margin-top: 10px; padding: 10px 18px; border-radius: 16px;
@@ -344,7 +344,7 @@
   .login2-splash-app span { display: grid; gap: 1px; }
   .login2-splash-app b { color: #fff; font-size: 16px; }
   .login2-splash-app small { color: #e9d7b0; font-size: 12.5px; }
-  .login2-splash-guest { height: 40px !important; background: none; color: #d8cfe0; font-size: 15px !important; text-decoration: underline; text-underline-offset: 3px; }
+  .login2-splash-join { height: 40px !important; background: none; color: #d8cfe0; font-size: 15px !important; text-decoration: underline; text-underline-offset: 3px; }
   .login2-splash-legal { margin: 20px 0 0; color: #9d93a8; font-size: 12px; text-align: center; }
 }
 

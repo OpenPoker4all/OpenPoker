@@ -1,7 +1,7 @@
 import { useApp } from '../lib/store';
 
 const WORKSPACES = [
-  { label: 'Contributor', route: '/contributor' },
+  { label: 'Creator', route: '/contributor' },
   { label: 'Organizer', route: '/organiser' },
   { label: 'Marketplace', route: '/marketplace' },
 ];

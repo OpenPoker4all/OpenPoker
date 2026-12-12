@@ -14,7 +14,7 @@ const entryFee = (value) => {
   return validClubEntryFee(cents) ? cents : null;
 };
 
-export function createAdminProvisioningRoute({ db, json, requireAdmin, readBody }) {
+export function createAdminProvisioningRoute({ db, json, requireAdmin, readBody, tenantSubdomains }) {
   return async function handle(req, res, url) {
     if (!ROUTES.has(url.pathname)) return false;
     const actor = requireAdmin(req, res); if (!actor) return true;
@@ -34,10 +34,13 @@ export function createAdminProvisioningRoute({ db, json, requireAdmin, readBody 
     try {
       const user = db.prepare('INSERT INTO users (login,nick,password,email,balance,tickets) VALUES (?,?,?,?,0,5) RETURNING *')
         .get(login, nick, hashPassword(password), text(body.email, 120));
+      let casino = null;
       if (organizer) {
         db.prepare("INSERT INTO organizer_billing_memberships(user_id,role,active,expires_at) VALUES(?, 'organizer', 1, ?)").run(user.id, '2099-12-31T23:59:59.999Z');
         db.prepare('INSERT INTO organizer_club_profiles(owner_id,name,description,entry_fee_cents,created_at,updated_at) VALUES(?,?,?,?,?,?)')
           .run(user.id, nick, text(body.description, 1000), feeCents, now, now);
+        const slug = tenantSubdomains?.ensureClubSlug(user.id, nick);
+        if (slug) casino = { slug, url: `https://${slug}.${tenantSubdomains.baseDomain}`, previewPath: `/c/${slug}` };
       } else {
         const id = randomUUID();
         db.prepare("INSERT INTO marketplace_publishers(id,owner_user_id,display_name,kind,nervixpay_merchant_id,status,created_at,updated_at) VALUES(?,?,?,?,?,'approved',?,?)")
@@ -46,7 +49,7 @@ export function createAdminProvisioningRoute({ db, json, requireAdmin, readBody 
       }
       db.prepare('INSERT INTO audit_log(actor,action,detail) VALUES(?,?,?)').run(actor.login, organizer ? 'admin_create_organizer' : 'admin_create_creator', `user ${user.id}`);
       db.exec('COMMIT');
-      json(res, 201, { ok: true, user: publicUser(user) });
+      json(res, 201, { ok: true, user: publicUser(user), ...(casino ? { casino, marketplacePath: '/marketplace' } : {}) });
     } catch (error) { db.exec('ROLLBACK'); if (error.status) json(res, error.status, { error: error.message }); else throw error; }
     return true;
   };

@@ -90,6 +90,8 @@ export function OrganizerClubHome({ userId, active, onMembership }: { userId: nu
       <div className="ow-actions">
         {club.slug && <a href={`#/c/${club.slug}`}>Open My Casino Website →</a>}
         <a href={`#/organizers?club=${userId}`}>Preview in Directory →</a>
+        <a href="#/marketplace">Find plugins</a>
+        <a href="#/organiser?tab=club-overview">Choose public plugins</a>
         <a href="#/my-page?tab=overview">Profile &amp; avatar →</a>
       </div>
       <label className="ow-share">Your casino link<input readOnly value={club.slug ? clubCasinoShareUrl(club.slug) : `${window.location.origin}/#/organizers?club=${userId}`} onFocus={e => e.currentTarget.select()} /><small>Share this casino link directly with your players. Approval or verified paid entry still applies inside your club.</small></label>

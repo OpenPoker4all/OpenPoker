@@ -29,6 +29,7 @@ export type OrganizerBillingAccount = {
   cash_usage: { paid_hours: number; next_hour: number; next_hour_cents: number };
   cash_tier?: { paid_hours: number; next_hour: number; next_hour_cents: number; floor_cents: number; at_floor: boolean; hours_until_next_discount: number | null; next_discount_cents: number | null };
   memberships: { organizer: BillingMembership; contributor: BillingMembership };
+  casino: { ownerId: number; slug: string; url: string; previewPath: string; marketplacePath: '/marketplace' } | null;
   ledger: BillingLedgerEntry[]; tables: BillingTable[]; tournaments: BillingTournament[];
 };
 export type ServiceCreditRefund = {

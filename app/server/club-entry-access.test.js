@@ -4,27 +4,40 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {startServer} from './test-helpers.js';
 
-test('a verified $1 receipt unlocks the private table socket and posts the split once',async()=>{
+test('a free request and optional verified $1 membership coexist and settlement unlocks access once',async()=>{
   const link='11111111-1111-4111-8111-111111111111',paymentId='22222222-2222-4222-8222-222222222222';
   // Mock only the external merchant API inside the isolated child process.
   const mock=`import {DatabaseSync} from 'node:sqlite';globalThis.fetch=async url=>{
     if(url.endsWith('/verify'))return Response.json({merchant:{id:'fixture',blocked:false},credential:{mode:'live',scopes:['integrations:verify','payment_links:read','payment_links:write','payments:read']}});
+    if(url.includes('/payment-links?id=${link}'))return Response.json({items:[{id:'${link}',mode:'live',active:true,linkType:'embed',prices:[{network:'bnb',currencyToken:'USDT',amount:'1.00',pricingMode:'fixed'}]}]});
     if(!url.endsWith('/payments/${paymentId}')) throw Error('Unexpected URL');
     const db=new DatabaseSync(process.env.GGPOKER_DATA+'/ggpoker.db');const {reference}=db.prepare('select reference from club_entry_orders').get();db.close();
-    return Response.json({payment:{id:'${paymentId}',paymentLinkId:'${link}',customerReference:reference,status:'paid',test:false,network:'polygon',currencyToken:'USDC',amountBaseUnits:'1000000',amountReceivedBaseUnits:'1000000',transactionId:'fixture-tx',paidAt:new Date().toISOString(),recipientWallet:'fixture-wallet'}});
+    return Response.json({payment:{id:'${paymentId}',paymentLinkId:'${link}',customerReference:reference,status:'paid',test:false,network:'bnb',currencyToken:'USDT',amountBaseUnits:'1000000000000000000',amountReceivedBaseUnits:'1000000000000000000',transactionId:'fixture-tx',paidAt:new Date().toISOString(),recipientWallet:'fixture-wallet'}});
   }`;
-  const s=await startServer({env:{NODE_OPTIONS:'--import=data:text/javascript;base64,'+Buffer.from(mock).toString('base64'),NERVIXPAY_CLUB_MERCHANT_ID:'fixture',NERVIXPAY_CLUB_TOKEN:'fixture',DANGG_CLUB_ENTRY_PUBLISHER_ID:'creator',DANGG_VERIFIED_CLUB_LINKS:JSON.stringify({100:link})}});
+  const s=await startServer({env:{NODE_OPTIONS:'--import=data:text/javascript;base64,'+Buffer.from(mock).toString('base64'),NERVIXPAY_CLUB_MERCHANT_ID:'fixture',NERVIXPAY_CLUB_TOKEN:'fixture',DANGG_CLUB_ENTRY_PUBLISHER_ID:'creator',DANGG_FREE_CLUB_USDT_LINK:link,DANGG_VERIFIED_CLUB_LINKS:JSON.stringify({100:link})}});
   const db=new DatabaseSync(s.dataDir+'/ggpoker.db');let sock;
   db.exec('PRAGMA busy_timeout = 5000');
   try{
     db.exec(`INSERT INTO organizer_billing_memberships VALUES(2,'organizer',1,'2099-01-01');
-    INSERT INTO organizer_club_profiles VALUES(2,'Fixture club','',100,'','');
+    INSERT INTO organizer_club_profiles VALUES(2,'Fixture club','',0,'','');
     INSERT INTO marketplace_publishers(id,owner_user_id,display_name,kind,nervixpay_merchant_id,status,created_at,updated_at) VALUES('creator',1,'DansiDanutz','individual','fixture','approved','','');
     UPDATE tables SET private=1,owner_id=2 WHERE id='nlh-gold-01';`);
+    assert.equal((await s.get('/api/organizers/2')).data.verifiedMembershipAvailable,false,'anonymous profiles never probe or advertise payment capability');
+    db.prepare("UPDATE marketplace_publishers SET status='pending' WHERE id='creator'").run();
     const token=await s.login('DansiDanutz','ggpoker');sock=s.socket(token);await sock.opened;
+    assert.equal((await s.get('/api/organizers/2',{token})).data.verifiedMembershipAvailable,false,'publisher approval gates advertising');
+    db.prepare("UPDATE marketplace_publishers SET status='approved' WHERE id='creator'").run();
+    assert.equal((await s.get('/api/organizers/2',{token})).data.verifiedMembershipAvailable,true);
+    const guest=(await s.post('/api/auth/guest',{body:{}})).data;
+    assert.equal(guest.user.is_guest,true);
+    assert.equal((await s.get('/api/organizers/2',{token:guest.token})).data.verifiedMembershipAvailable,false);
+    assert.equal((await s.post('/api/organizers/2/entry',{token:guest.token,body:{membership:'verified'}})).status,403);
     const tableId='nlh-gold-01', join=()=>sock.send({type:'join_table',tableId,observe:true});
     join();assert.match((await sock.nextType('error')).error,/membership/i);
-    const entry=await s.post('/api/organizers/2/entry',{token,body:{}});assert.equal(entry.status,200,JSON.stringify(entry.data));
+    const knock=await s.post('/api/organizers/2/knock',{token,body:{message:'Free request remains available'}});assert.equal(knock.status,200,JSON.stringify(knock.data));
+    const paidOnly=await s.post('/api/organizers/2/entry',{token,body:{}});assert.equal(paidOnly.status,409,'zero-fee clubs require explicit verified membership opt-in');
+    const entry=await s.post('/api/organizers/2/entry',{token,body:{membership:'verified'}});assert.equal(entry.status,200,JSON.stringify(entry.data));
+    assert.equal(entry.data.order.amountCents,100);assert.equal(new URL(entry.data.order.checkoutUrl).searchParams.get('prefer'),'bnb:USDT');
     const verify=()=>s.post('/api/club-entry/orders/'+entry.data.order.id+'/verify',{token,body:{paymentId}});
     for(let i=0;i<2;i++){const r=await verify();assert.equal(r.status,200,JSON.stringify(r.data));}
     join();assert.equal((await sock.nextType('joined')).tableId,tableId);
@@ -32,4 +45,24 @@ test('a verified $1 receipt unlocks the private table socket and posts the split
     assert.equal(db.prepare("select sum(amount) n from organizer_chip_journals where kind='club_entry_bonus'").get().n,null);
     assert.equal(db.prepare('select sum(amount_cents) n from organizer_fee_credit_movements').get().n,64);
   }finally{if(sock)await sock.close();db.close();await s.stop();}
+});
+
+test('the original paid-only club entry still accepts its verified Polygon USDC receipt',async()=>{
+  const link='33333333-3333-4333-8333-333333333333',paymentId='44444444-4444-4444-8444-444444444444';
+  const mock=`import {DatabaseSync} from 'node:sqlite';globalThis.fetch=async url=>{
+    if(url.endsWith('/verify'))return Response.json({merchant:{id:'fixture',blocked:false},credential:{mode:'live',scopes:['integrations:verify','payment_links:read','payment_links:write','payments:read']}});
+    const db=new DatabaseSync(process.env.GGPOKER_DATA+'/ggpoker.db');const {reference}=db.prepare('select reference from club_entry_orders order by rowid desc limit 1').get();db.close();
+    return Response.json({payment:{id:'${paymentId}',paymentLinkId:'${link}',customerReference:reference,status:'paid',test:false,network:'polygon',currencyToken:'USDC',amountBaseUnits:'1000000',amountReceivedBaseUnits:'1000000',transactionId:'paid-only-tx',paidAt:new Date().toISOString(),recipientWallet:'fixture-wallet'}});
+  }`;
+  const s=await startServer({env:{NODE_OPTIONS:'--import=data:text/javascript;base64,'+Buffer.from(mock).toString('base64'),NERVIXPAY_CLUB_MERCHANT_ID:'fixture',NERVIXPAY_CLUB_TOKEN:'fixture',DANGG_CLUB_ENTRY_PUBLISHER_ID:'creator',DANGG_VERIFIED_CLUB_LINKS:JSON.stringify({100:link})}});
+  const db=new DatabaseSync(s.dataDir+'/ggpoker.db');
+  try{
+    db.exec(`INSERT INTO organizer_billing_memberships VALUES(2,'organizer',1,'2099-01-01');
+      INSERT INTO organizer_club_profiles VALUES(2,'Paid fixture club','',100,'','');
+      INSERT INTO marketplace_publishers(id,owner_user_id,display_name,kind,nervixpay_merchant_id,status,created_at,updated_at) VALUES('creator',1,'DansiDanutz','individual','fixture','approved','','');`);
+    const token=await s.login('DansiDanutz','ggpoker');
+    const entry=await s.post('/api/organizers/2/entry',{token,body:{}});assert.equal(entry.status,200,JSON.stringify(entry.data));
+    const verified=await s.post('/api/club-entry/orders/'+entry.data.order.id+'/verify',{token,body:{paymentId}});assert.equal(verified.status,200,JSON.stringify(verified.data));
+    assert.equal(db.prepare('select expected_network from club_entry_orders where id=?').get(entry.data.order.id).expected_network,null,'legacy paid-only quotes remain asset-flexible');
+  }finally{db.close();await s.stop();}
 });

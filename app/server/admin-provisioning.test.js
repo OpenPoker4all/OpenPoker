@@ -20,6 +20,10 @@ test('superadmin can provision organizer and creator; ordinary users cannot', as
     const cid = db.prepare('SELECT id FROM users WHERE login=?').get('creator1').id;
     assert.equal(db.prepare("SELECT active FROM organizer_billing_memberships WHERE user_id=? AND role='organizer'").get(oid).active, 1);
     assert.equal(db.prepare('SELECT owner_id FROM organizer_club_profiles WHERE owner_id=?').get(oid).owner_id, oid);
+    assert.equal(db.prepare('SELECT slug FROM organizer_club_slugs WHERE owner_id=?').get(oid).slug, 'org');
+    assert.equal(org.data.casino.url, 'https://org.openplayers.live');
+    assert.equal(org.data.casino.previewPath, '/c/org');
+    assert.equal(org.data.marketplacePath, '/marketplace');
     assert.equal(db.prepare("SELECT status FROM marketplace_publishers WHERE owner_user_id=?").get(cid).status, 'approved');
     db.close();
   } finally { await s.stop(); }
