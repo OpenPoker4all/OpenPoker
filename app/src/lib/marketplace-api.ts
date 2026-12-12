@@ -8,6 +8,7 @@ export type MarketplaceStatus = 'draft' | 'coming_soon' | 'available' | 'archive
 export type MarketplacePricing = 'free' | 'quote' | 'one_time' | 'monthly' | 'yearly';
 
 export type MarketplaceProduct = {
+  access_scope: 'player' | 'organizer';
   id: string;
   slug: string;
   name: string;
@@ -100,7 +101,7 @@ export type EcosystemPlugin = {
   creator_fee: string;
   platform_meter: string;
   highlights: string[];
-  availability_state: 'active' | 'paused_low_credits';
+  availability_state: 'active' | 'paused_low_credits' | 'paused_membership';
   paused_low_credits: boolean;
 };
 
@@ -130,6 +131,8 @@ export type EcosystemSnapshot = {
 };
 
 export type MarketplaceAccount = {
+  creatorOffers?: string[];
+  creatorPurchases?: {active: string[]; pending: string[]};
   requests: MarketplaceRequest[];
   entitlements: MarketplaceEntitlement[];
 };
@@ -165,7 +168,7 @@ export type ManagementAccount = ManagementCatalog & { access: ManagementAccess[]
 export type PublisherOfferHealth = {
   product_id: string;
   publisher_id: string;
-  availability_state: 'active' | 'paused_low_credits';
+  availability_state: 'active' | 'paused_low_credits' | 'paused_membership';
   paused_low_credits: boolean;
   required_commission_cents: number;
   available_cents: number;
@@ -236,6 +239,8 @@ export const marketplaceApi = {
   worldStatus: () => request<WorldBridgeStatus>('/api/world/status'),
   createWorldClaim: (kind: string, sourceId: string) => request<{ claimId: string; url: string; door: string }>('/api/world/claim', 'POST', { kind, sourceId }),
   catalog: () => request<MarketplaceCatalog>('/api/marketplace'),
+  checkoutCreator: (productId: string, expectedPriceCents: number, idempotencyKey: string) =>
+    request<{checkoutUrl: string}>('/api/marketplace/checkout', 'POST', {productId, expectedPriceCents, idempotencyKey, network: 'polygon', token: 'USDC'}),
   mine: () => request<MarketplaceAccount>('/api/marketplace/me'),
   management: () => request<ManagementCatalog>('/api/marketplace/management'),
   managementMine: () => request<ManagementAccount>('/api/marketplace/management/me'),

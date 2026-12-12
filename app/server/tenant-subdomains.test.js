@@ -65,8 +65,10 @@ test('createTenantSubdomains auto-assigns unique slugs, enforces ownership & act
     INSERT INTO organizer_club_profiles VALUES (1, 'Dan Royal Club', 'Nightly poker room', 0);
     INSERT INTO tables VALUES ('live-table', 'Live table', 'holdem', 1, 2, 20, 200, 6, 3, 10, 1, 1, 0, 1), ('disabled-table', 'Disabled table', 'holdem', 1, 2, 20, 200, 6, 3, 10, 1, 1, 0, 0);
     INSERT INTO tournaments VALUES ('live-event', 'Live event', 'MTT', 100, 10, 10000, 'registering', '2099-01-01T00:00:00Z', 2, 1, 1, 0, 1), ('disabled-event', 'Disabled event', 'MTT', 100, 10, 10000, 'registering', '2099-01-01T00:00:00Z', 2, 1, 1, 0, 0);
-    INSERT INTO marketplace_products VALUES ('live-plugin', 'live-plugin', 'Live Plugin', 'Public summary', 'extensions', 'available'), ('disabled-plugin', 'disabled-plugin', 'Disabled Plugin', 'Not public', 'extensions', 'archived'), ('expired-plugin', 'expired-plugin', 'Expired Plugin', 'Expired', 'tools', 'available');
+    INSERT INTO marketplace_products VALUES ('live-plugin', 'live-plugin', 'Live Plugin', 'Public summary', 'extensions', 'available'), ('paid-plugin', 'paid-plugin', 'Paid Plugin', 'Settled license', 'extensions', 'available'), ('disabled-plugin', 'disabled-plugin', 'Disabled Plugin', 'Not public', 'extensions', 'archived'), ('expired-plugin', 'expired-plugin', 'Expired Plugin', 'Expired', 'tools', 'available');
     INSERT INTO marketplace_entitlements(product_id,user_id,status,expires_at) VALUES ('live-plugin', 1, 'active', NULL), ('disabled-plugin', 1, 'active', NULL), ('expired-plugin', 1, 'active', '2020-01-01T00:00:00Z');
+    INSERT INTO marketplace_orders VALUES ('paid-order', 'paid');
+    INSERT INTO marketplace_paid_access VALUES ('paid-order', 'paid-plugin', 1, 'active', '2026-01-01T00:00:00Z', NULL);
   `);
 
   const tenants = createTenantSubdomains({ db, baseDomain: 'openplayers.live' });
@@ -91,14 +93,19 @@ test('createTenantSubdomains auto-assigns unique slugs, enforces ownership & act
   assert.deepEqual(live.liveTournaments.map((event) => event.id), ['live-event']);
   assert.deepEqual(live.plugins.map((plugin) => plugin.id), ['live-plugin']);
 
+  tenants.setPluginVisibility(1, 'paid-plugin', true);
+  db.exec("UPDATE marketplace_products SET status='archived' WHERE id='paid-plugin'");
+  assert.deepEqual(tenants.resolveCasinoBySlug('dan-royal-club').plugins.map((plugin) => plugin.id).sort(), ['live-plugin', 'paid-plugin'],
+    'a withdrawn listing remains installed only through its settled paid license');
+
   tenants.setPluginVisibility(1, 'live-plugin', false);
-  assert.deepEqual(tenants.resolveCasinoBySlug('dan-royal-club').plugins, []);
+  assert.deepEqual(tenants.resolveCasinoBySlug('dan-royal-club').plugins.map((plugin) => plugin.id), ['paid-plugin']);
   tenants.setPluginVisibility(1, 'live-plugin', true);
   db.exec("UPDATE marketplace_entitlements SET status='revoked' WHERE product_id='live-plugin'");
-  assert.deepEqual(tenants.resolveCasinoBySlug('dan-royal-club').plugins, []);
+  assert.deepEqual(tenants.resolveCasinoBySlug('dan-royal-club').plugins.map((plugin) => plugin.id), ['paid-plugin']);
 
   db.exec("UPDATE marketplace_entitlements SET status='active', updated_at='2027-01-02' WHERE product_id='live-plugin'");
-  assert.deepEqual(tenants.resolveCasinoBySlug('dan-royal-club').plugins, [], 'new access needs fresh permission');
+  assert.deepEqual(tenants.resolveCasinoBySlug('dan-royal-club').plugins.map((plugin) => plugin.id), ['paid-plugin'], 'new manual access needs fresh permission');
 
   // Expired/inactive organizer resolves as paused casino.
   const paused = tenants.resolveCasinoBySlug('dan-royal-club-2');

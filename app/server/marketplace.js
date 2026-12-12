@@ -11,7 +11,7 @@ const DELIVERIES = ['hosted_service', 'open_source_extension', 'commercial_modul
 const STATUSES = ['draft', 'coming_soon', 'available', 'archived'];
 const PRICING = ['free', 'quote', 'one_time', 'monthly', 'yearly'];
 const CURRENCIES = ['EUR', 'RON', 'USD'];
-const PRODUCT_FIELDS = ['slug', 'name', 'summary', 'description', 'category', 'delivery', 'status', 'pricing', 'price_cents', 'currency', 'features', 'featured', 'sort_order'];
+const PRODUCT_FIELDS = ['access_scope', 'slug', 'name', 'summary', 'description', 'category', 'delivery', 'status', 'pricing', 'price_cents', 'currency', 'features', 'featured', 'sort_order'];
 const SETTINGS_FIELDS = ['title', 'subtitle', 'contact_note', 'requests_enabled'];
 const LIMIT = 500;
 const REQUESTS_PER_HOUR = 5;
@@ -45,10 +45,10 @@ const LEGACY_SEEDS = [
     features: ['Propuneri de extensii', 'Evaluarea compatibilității', 'Integrare și suport la cerere'] },
 ];
 const SEEDS = [
-  { id: 'squeeze-3d', slug: 'squeeze-3d', name: '3D Card Squeeze', summary: 'Peel your hole cards with the optional 3D squeeze on Play Money or with paid access.', category: 'customization', delivery: 'open_source_extension', featured: true, status: 'available', pricing: 'monthly', price_cents: 100, currency: 'USD',
+  { id: 'squeeze-3d', access_scope: 'player', slug: 'squeeze-3d', name: '3D Card Squeeze', summary: 'Peel your hole cards with the optional 3D squeeze on Play Money or with paid access.', category: 'customization', delivery: 'open_source_extension', featured: true, status: 'available', pricing: 'monthly', price_cents: 100, currency: 'USD',
     description: 'Play Money preview is free. Paid tables require manual service-credit access: $1 per calendar month or $10 for lifetime access. Monthly access never renews automatically.',
     features: ['Free Play Money preview', '$1 manual monthly renewal', '$10 lifetime access'] },
-  { id: 'club-entry', slug: 'club-entry', name: 'Club Entry', summary: 'Verified admission to an organizer club, with a free Knock Knock option.', category: 'tools', delivery: 'hosted_service', featured: true, status: 'available', pricing: 'one_time', price_cents: 100, currency: 'USD',
+  { id: 'club-entry', access_scope: 'player', slug: 'club-entry', name: 'Club Entry', summary: 'Verified admission to an organizer club, with a free Knock Knock option.', category: 'tools', delivery: 'hosted_service', featured: true, status: 'available', pricing: 'one_time', price_cents: 100, currency: 'USD',
     description: 'Choose an organizer club and its published entry terms. Organizers may offer free entry or set a fee from $0 to $1,000; the default is $1. Paid access activates only after server-side payment verification. For each verified $1 entry, the organizer receives 64 cents of nontransferable organizer hosting fee credit. The creator allocation is 20 cents gross; after the 20% platform commission on that allocation, the creator receives 16 cents net. The platform receives 20 cents in royalties (16 cents from the organizer share and 4 cents from the creator share) before payment-provider fees. Organizers do not receive USD withdrawals.',
     features: ['Free Knock Knock option or organizer-set fee', 'Access only after server-side payment verification', '64 cents of nontransferable organizer hosting fee credit per verified $1 entry'] },
   { id: 'club-hosting', slug: 'club-hosting', name: 'Club hosting', summary: 'A managed space for your social poker community.', category: 'hosting', delivery: 'hosted_service', featured: true,
@@ -118,11 +118,12 @@ function pathId(raw, numeric = false) {
 function normalizeProduct(body, previous = null) {
   objectBody(body, PRODUCT_FIELDS);
   if (previous?.id === 'squeeze-3d') fail('The built-in Squeeze 3D offer uses fixed service-credit pricing.', 409);
-  const value = { summary: '', description: '', category: 'hosting', delivery: 'hosted_service', status: 'draft', pricing: 'quote', price_cents: null, currency: 'EUR', features: [], featured: false, sort_order: 0, ...previous, ...body };
+  const value = { access_scope: 'organizer', summary: '', description: '', category: 'hosting', delivery: 'hosted_service', status: 'draft', pricing: 'quote', price_cents: null, currency: 'EUR', features: [], featured: false, sort_order: 0, ...previous, ...body };
   const slug = textField(value.slug, 'Product slug', 80, 1);
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) fail('The product slug accepts lowercase letters, numbers, and hyphens.');
   const output = {
     slug,
+    access_scope: choice(value.access_scope, ['player', 'organizer'], 'Access scope'),
     name: textField(value.name, 'Name', 120, 2),
     summary: textField(value.summary, 'Summary', 240),
     description: textField(value.description, 'Description', 6000),
@@ -148,6 +149,7 @@ function normalizeProduct(body, previous = null) {
   if (['available', 'coming_soon'].includes(output.status) && !output.summary) fail('Add a summary before publishing.');
   const plugin = managementPlugin(previous?.id);
   if (plugin) {
+    if (output.access_scope !== 'organizer') fail('Management modules require organizer access.');
     if (!plugin.implemented && output.status === 'available') fail('This management module is not implemented yet.', 409);
     if (output.pricing === 'free') fail('Management modules use a paid price or a quote.');
     if (output.currency !== 'USD') fail('Management module settlement is available in USD.');
@@ -160,7 +162,7 @@ function productFrom(row) {
   if (!row) return null;
   // Explicit projection: no operator-only fields are accidentally published.
   return {
-    id: row.id, slug: row.slug, name: row.name, summary: row.summary, description: row.description,
+    id: row.id, access_scope: row.access_scope, slug: row.slug, name: row.name, summary: row.summary, description: row.description,
     category: row.category, delivery: row.delivery, status: row.status, pricing: row.pricing,
     price_cents: row.price_cents, currency: row.currency, features: JSON.parse(row.features_json),
     featured: !!row.featured, sort_order: row.sort_order, created_at: row.created_at, updated_at: row.updated_at,
@@ -217,14 +219,19 @@ export function ensureMarketplaceSchema(db) {
     CREATE INDEX IF NOT EXISTS marketplace_entitlement_user ON marketplace_entitlements(user_id);
   `);
   transaction(db, () => {
+    if (!db.prepare('PRAGMA table_info(marketplace_products)').all().some(col => col.name === 'access_scope')) {
+      db.exec("ALTER TABLE marketplace_products ADD COLUMN access_scope TEXT NOT NULL DEFAULT 'organizer' CHECK(access_scope IN ('player','organizer'))");
+      const migrate = db.prepare('UPDATE marketplace_products SET access_scope=? WHERE id=?');
+      for (const seed of SEEDS) if (seed.access_scope) migrate.run(seed.access_scope, seed.id);
+    }
     db.prepare('INSERT OR IGNORE INTO marketplace_settings (id,title,subtitle,contact_note,requests_enabled) VALUES (1,?,?,?,?)')
       .run(DEFAULT_SETTINGS.title, DEFAULT_SETTINGS.subtitle, DEFAULT_SETTINGS.contact_note, 1);
     for (const field of ['title', 'subtitle', 'contact_note']) {
       db.prepare(`UPDATE marketplace_settings SET ${field}=? WHERE id=1 AND ${field}=?`).run(DEFAULT_SETTINGS[field], LEGACY_SETTINGS[field]);
     }
-    const insert = db.prepare(`INSERT OR IGNORE INTO marketplace_products (id,slug,name,summary,description,category,delivery,status,pricing,price_cents,currency,features_json,featured,sort_order,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+    const insert = db.prepare(`INSERT OR IGNORE INTO marketplace_products (access_scope,id,slug,name,summary,description,category,delivery,status,pricing,price_cents,currency,features_json,featured,sort_order,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
     const now = timestamp();
-    for (const [index, item] of SEEDS.entries()) insert.run(item.id, item.slug, item.name, item.summary, item.description, item.category, item.delivery, item.status || 'coming_soon', item.pricing || 'quote', item.price_cents ?? null, item.currency || 'EUR', JSON.stringify(item.features), item.featured ? 1 : 0, index * 10, now, now);
+    for (const [index, item] of SEEDS.entries()) insert.run(item.access_scope || 'organizer', item.id, item.slug, item.name, item.summary, item.description, item.category, item.delivery, item.status || 'coming_soon', item.pricing || 'quote', item.price_cents ?? null, item.currency || 'EUR', JSON.stringify(item.features), item.featured ? 1 : 0, index * 10, now, now);
     for (const item of SEEDS) {
       const legacy = LEGACY_SEEDS.find((entry) => entry.id === item.id);
       if (!legacy) continue;
@@ -239,7 +246,7 @@ export function ensureMarketplaceSchema(db) {
 }
 
 /** Admin routes also pass the existing /api/admin network gate in index.js. */
-export function createMarketplaceRoutes({ db, json, requireUser, requireAdmin, readBody }) {
+export function createMarketplaceRoutes({ db, json, requireUser, requireAdmin, readBody, creatorOffers = () => [], creatorPurchases = () => ({active:[],pending:[]}) }) {
   ensureMarketplaceSchema(db);
   const settings = () => {
     const row = db.prepare('SELECT title,subtitle,contact_note,requests_enabled FROM marketplace_settings WHERE id = 1').get();
@@ -285,6 +292,8 @@ export function createMarketplaceRoutes({ db, json, requireUser, requireAdmin, r
         method(req, ['GET']);
         const user = requireUser(req, res); if (!user) return true;
         json(res, 200, {
+          creatorOffers: creatorOffers(user.id),
+          creatorPurchases: creatorPurchases(user.id),
           requests: db.prepare(`${REQUEST_SELECT} WHERE r.user_id = ? ORDER BY r.created_at DESC, r.id DESC LIMIT ?`).all(user.id, LIMIT).map((row) => requestFrom(row)),
           entitlements: db.prepare(`${ENTITLEMENT_SELECT} WHERE e.user_id = ? ORDER BY e.updated_at DESC, e.id DESC LIMIT ?`).all(user.id, LIMIT).map((row) => entitlementFrom(row)),
         });
@@ -343,9 +352,9 @@ export function createMarketplaceRoutes({ db, json, requireUser, requireAdmin, r
         if (duplicate) fail('This slug is already used by a product.', 409);
         transaction(db, () => {
           const now = timestamp();
-          const values = [product.slug, product.name, product.summary, product.description, product.category, product.delivery, product.status, product.pricing, product.price_cents, product.currency, JSON.stringify(product.features), product.featured ? 1 : 0, product.sort_order];
-          if (previous) db.prepare('UPDATE marketplace_products SET slug=?,name=?,summary=?,description=?,category=?,delivery=?,status=?,pricing=?,price_cents=?,currency=?,features_json=?,featured=?,sort_order=?,updated_at=? WHERE id=?').run(...values, now, id);
-          else db.prepare('INSERT INTO marketplace_products (slug,name,summary,description,category,delivery,status,pricing,price_cents,currency,features_json,featured,sort_order,created_at,updated_at,id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(...values, now, now, id);
+          const values = [product.access_scope, product.slug, product.name, product.summary, product.description, product.category, product.delivery, product.status, product.pricing, product.price_cents, product.currency, JSON.stringify(product.features), product.featured ? 1 : 0, product.sort_order];
+          if (previous) db.prepare('UPDATE marketplace_products SET access_scope=?,slug=?,name=?,summary=?,description=?,category=?,delivery=?,status=?,pricing=?,price_cents=?,currency=?,features_json=?,featured=?,sort_order=?,updated_at=? WHERE id=?').run(...values, now, id);
+          else db.prepare('INSERT INTO marketplace_products (access_scope,slug,name,summary,description,category,delivery,status,pricing,price_cents,currency,features_json,featured,sort_order,created_at,updated_at,id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(...values, now, now, id);
           audit(actor, previous ? 'marketplace_product_update' : 'marketplace_product_create', { product_id: id, name: product.name, status: product.status });
         });
         json(res, previous ? 200 : 201, { product: getProduct(id) });

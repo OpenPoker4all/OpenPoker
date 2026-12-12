@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { CONTRIBUTOR_PLUGINS, validatePluginRegistration } from './contributor-plugins.js';
 
 export const CONTRIBUTOR_REPO = 'OpenPoker4all/OpenPoker';
+const MAX_PRICE_CENTS = 9_000_000_000;
 const fail = (message, status = 400) => { throw Object.assign(new Error(message), { status }); };
 const text = (value, max) => {
   if (typeof value !== 'string' || !value.trim() || value.length > max || /[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(value)) fail('Invalid text field.');
@@ -77,8 +78,12 @@ export function createContributorSubmissions({ db, billing, commerce, registrati
     },
     async review(id, body, actor) {
       const current = row(id); if (!current) fail('Submission not found.', 404);
-      if (!['approve', 'reject', 'publish', 'revoke'].includes(body.action)) fail('Invalid review action.');
+      if (!['approve', 'reject', 'publish', 'offer', 'revoke'].includes(body.action)) fail('Invalid review action.');
       const reason = text(body.reason, 2000);
+      if (body.action === 'offer' && (!Number.isSafeInteger(body.priceCents) || body.priceCents < 1 || body.priceCents > MAX_PRICE_CENTS)) {
+        fail('Price must be a positive bounded integer number of USD cents.');
+      }
+      if (body.action !== 'offer' && body.priceCents !== undefined) fail('Price is only valid for the offer action.');
       let proof;
       if (['approve', 'publish'].includes(body.action)) {
         eligible(current.user_id);
@@ -87,7 +92,7 @@ export function createContributorSubmissions({ db, billing, commerce, registrati
       }
       return transaction(() => {
         const fresh = row(id), at = new Date(now()).toISOString();
-        const transitions = { approve: ['submitted', 'approved'], reject: ['submitted', 'rejected'], publish: ['approved', 'published'], revoke: ['published', 'revoked'] };
+        const transitions = { approve: ['submitted', 'approved'], reject: ['submitted', 'rejected'], publish: ['approved', 'published'], offer: ['published', 'published'], revoke: ['published', 'revoked'] };
         const [before, after] = transitions[body.action];
         if (fresh.status !== before) fail(`This action requires status ${before}.`, 409);
         if (proof) eligible(fresh.user_id);
@@ -99,12 +104,26 @@ export function createContributorSubmissions({ db, billing, commerce, registrati
           const previous = db.prepare("SELECT user_id FROM contributor_submissions WHERE plugin_id=? AND status='published'").get(fresh.plugin_id);
           if (previous && previous.user_id !== fresh.user_id) fail('Plugin already belongs to another contributor.', 409);
           db.prepare("UPDATE contributor_submissions SET status='superseded',updated_at=? WHERE plugin_id=? AND status='published'").run(at, fresh.plugin_id);
-          db.prepare(`INSERT INTO marketplace_products(id,slug,name,summary,description,category,delivery,status,pricing,price_cents,currency,features_json,featured,sort_order,created_at,updated_at)
-            VALUES (?,?,?,?,?,'extensions','open_source_extension','available','quote',NULL,'USD','[]',0,100,?,?)
-            ON CONFLICT(id) DO UPDATE SET name=excluded.name,summary=excluded.summary,description=excluded.description,status='available',updated_at=excluded.updated_at`)
-            .run(productId, productId, plugin.name, plugin.summary, `Version ${plugin.version}. Free in Play Money. Reviewed source: https://github.com/${CONTRIBUTOR_REPO}/pull/${fresh.pr_number}. Paid organizer use requires a separately confirmed offer.`, at, at);
+          db.prepare(`INSERT INTO marketplace_products(access_scope,id,slug,name,summary,description,category,delivery,status,pricing,price_cents,currency,features_json,featured,sort_order,created_at,updated_at)
+            VALUES (?,?,?,?,?,?,'extensions','open_source_extension','available','quote',NULL,'USD','[]',0,100,?,?)
+            ON CONFLICT(id) DO UPDATE SET pricing='quote',price_cents=NULL,access_scope=excluded.access_scope,name=excluded.name,summary=excluded.summary,description=excluded.description,status='available',updated_at=excluded.updated_at`)
+            .run(plugin.accessScope ?? 'organizer', productId, productId, plugin.name, plugin.summary, `Version ${plugin.version}. Free in Play Money. Reviewed source: https://github.com/${CONTRIBUTOR_REPO}/pull/${fresh.pr_number}. Paid use requires a separately confirmed offer.`, at, at);
         }
-        if (body.action === 'revoke') db.prepare("UPDATE marketplace_products SET status='archived',updated_at=? WHERE id=?").run(at, productId);
+        if (body.action === 'offer') {
+          const plugin = registrations.find((p) => p.id === fresh.plugin_id && p.prNumber === fresh.pr_number);
+          if (!plugin) fail('The published submission must match the exact registered plugin and PR.', 409);
+          const publisher = eligible(fresh.user_id);
+          if (publisher.id !== fresh.publisher_id) fail('The approved publisher must match the submission recorded publisher.', 409);
+          const product = db.prepare('SELECT id,status FROM marketplace_products WHERE id=?').get(productId);
+          if (!product || product.status !== 'available') fail('The exact published marketplace product is not available.', 409);
+          db.prepare("UPDATE marketplace_products SET pricing='one_time',price_cents=?,currency='USD',updated_at=? WHERE id=?")
+            .run(body.priceCents, at, productId);
+          commerce.bindOffer({ productId, publisherId: fresh.publisher_id, actor });
+        }
+        if (body.action === 'revoke') {
+          db.prepare("UPDATE marketplace_products SET status='archived',updated_at=? WHERE id=?").run(at, productId);
+          commerce.revokeOffer({ productId, publisherId: fresh.publisher_id, actor, reason });
+        }
         db.prepare('UPDATE contributor_submissions SET status=?,reason=?,reviewed_by=?,proof_json=?,updated_at=? WHERE id=?')
           .run(after, reason, actor, proof ? JSON.stringify(proof) : fresh.proof_json, at, id);
         audit(actor, `contributor_${body.action}`, { id, head_sha: fresh.head_sha, user_id: fresh.user_id });
@@ -126,7 +145,7 @@ export function createContributorRoutes({ submissions, json, requireUser, requir
       if ((p === root || p === admin) && req.method === 'GET') { json(res, 200, { submissions: submissions.list(isAdmin ? null : user.id) }); return true; }
       if (req.method !== 'POST') fail('Method not allowed.', 405);
       const body = await readBody(req);
-      const allowed = isAdmin ? ['action', 'reason', 'authorConfirmed'] : ['pluginId', 'prUrl', 'notes'];
+      const allowed = isAdmin ? ['action', 'reason', 'authorConfirmed', 'priceCents'] : ['pluginId', 'prUrl', 'notes'];
       if (!body || typeof body !== 'object' || Array.isArray(body) || JSON.stringify(body).length > 8000 || Object.keys(body).some((key) => !allowed.includes(key))) fail('Invalid submission fields.');
       if (p === root) json(res, 201, { submission: await submissions.submit(user.id, body) });
       else if (isAdmin && /^[a-f0-9-]{36}$/.test(p.slice(admin.length + 1))) json(res, 200, { submission: await submissions.review(p.slice(admin.length + 1), body, user.login) });

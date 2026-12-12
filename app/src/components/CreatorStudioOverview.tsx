@@ -31,9 +31,9 @@ export function CreatorStudioOverview({ userId }: { userId: number }) {
       <div className="th-setup-top">
         <div>
           <p className="th-eyebrow">CREATOR STUDIO · CREATOR.OPENPLAYERS.LIVE</p>
-          <h2 style={{ margin: '0 0 4px', fontSize: 20 }}>Build, Publish &amp; Monetize Your Plugins</h2>
+          <h2 style={{ margin: '0 0 4px', fontSize: 20 }}>Build, Submit &amp; Publish Reviewed Plugins</h2>
           <p style={{ margin: 0, color: '#b7b0be', fontSize: 13 }}>
-            Test free in Play Money. With a $9/mo Creator subscription, publish approved plugins to the Marketplace and earn 80% of eligible organizer sales (20% platform fee).
+            Test free in Play Money. A $9/mo Contributor membership and approved publisher profile let you submit a passing OpenPoker PR for review; they do not automatically publish a plugin or create a paid offer.
           </p>
         </div>
         <div className="th-actions">
@@ -44,16 +44,16 @@ export function CreatorStudioOverview({ userId }: { userId: number }) {
 
       <div className="th-grid">
         <article className="th-card">
-          <h3>Monetization Split</h3>
-          <p><strong>80% Creator / 20% OpenPlayers</strong> on eligible paid Marketplace listings and club customizations.</p>
+          <h3>Paid Offers Are Separate</h3>
+          <p>An admin must explicitly record a price after publication. A completed eligible sale carries a 20% platform commission; approval, sales, and earnings are not guaranteed.</p>
         </article>
         <article className="th-card">
           <h3>Live Plugins</h3>
           <p><strong>{loaded ? liveCount : '…'}</strong> published in Marketplace · <strong>{loaded ? reviewCount : '…'}</strong> in review / approved.</p>
         </article>
         <article className="th-card">
-          <h3>4-Step Release Path</h3>
-          <p>1. Activate $9/mo → 2. Create Publisher Profile → 3. Submit Tested PR → 4. Approved &amp; Live in Marketplace.</p>
+          <h3>Release Requirements</h3>
+          <p>Activate membership → register and receive publisher approval → submit a tested PR targeting <code>main</code> → merge it → deploy its plugin registration → admin publication.</p>
         </article>
       </div>
 

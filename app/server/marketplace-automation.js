@@ -2,7 +2,7 @@
 // Automated Marketplace Checkout & Signed NervixPay Webhook Settlement Engine.
 // Never trusts browser redirects: every settlement verifies the HMAC-SHA256
 // rawBody signature + server-bound order/merchant/network/token/baseUnits.
-import { verifyMarketplaceWebhook } from './marketplace-commerce.js';
+import { marketplaceCommissionCents, verifyMarketplaceWebhook } from './marketplace-commerce.js';
 
 const NERVIXPAY_ORIGIN = 'https://nervixpay.live';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -22,7 +22,16 @@ export function usdCentsToStableUnits(cents, decimals = 6) {
   return (BigInt(cents) * (10n ** BigInt(decimals - 2))).toString();
 }
 
+// Merchant webhook credentials are isolated from operator billing and credit events.
+function merchantSecret(id) {
+  try {
+    const keys = JSON.parse(process.env.OPENPLAYERS_MARKETPLACE_MERCHANT_SECRETS || '{}');
+    return Object.hasOwn(keys,id) && typeof keys[id] === 'string' ? keys[id] : '';
+  } catch { return ''; }
+}
+
 export function createMarketplaceAutomation({
+  merchantWebhookSecret = merchantSecret,
   db,
   commerce,
   billing,
@@ -42,15 +51,59 @@ export function createMarketplaceAutomation({
     );
   `);
 
+  function creatorPurchases(buyerUserId) {
+    const active = commerce.listPaidAccess(buyerUserId)
+      .filter(row => row.product_id.startsWith('contrib-') && row.status === 'active' && commerce.hasPaidAccess(buyerUserId,row.product_id))
+      .map(row => row.product_id);
+    const pending = db.prepare(`SELECT DISTINCT product_id FROM marketplace_orders WHERE buyer_user_id=?
+      AND product_id LIKE 'contrib-%' AND (status='payment_review' OR (status='awaiting_payment' AND expires_at>?))`)
+      .all(buyerUserId,new Date(now()).toISOString()).map(row=>row.product_id);
+    return {active,pending};
+  }
+
+  function creatorOffers(buyerUserId) {
+    if (!autoCheckoutEnabled()) return [];
+    const offers = db.prepare(`SELECT DISTINCT p.id, p.access_scope, p.price_cents, o.publisher_id, m.owner_user_id, m.nervixpay_merchant_id
+      FROM marketplace_products p JOIN marketplace_commerce_offers o ON o.product_id=p.id
+      JOIN marketplace_publishers m ON m.id=o.publisher_id
+      JOIN contributor_submissions s ON p.id='contrib-'||s.plugin_id AND s.publisher_id=m.id
+      JOIN users u ON u.id=m.owner_user_id
+      WHERE s.status='published' AND m.status='approved' AND u.banned=0 AND u.deleted_at IS NULL
+        AND p.status='available' AND p.pricing='one_time' AND p.currency='USD' AND p.price_cents>0
+        AND m.owner_user_id<>? AND NOT EXISTS (SELECT 1 FROM marketplace_entitlements e
+          WHERE e.user_id=? AND e.product_id=p.id AND e.status='active'
+          AND (e.expires_at IS NULL OR julianday(e.expires_at)>julianday(?)))
+      ORDER BY p.id LIMIT 200`).all(buyerUserId,buyerUserId,new Date(now()).toISOString());
+    // reserveOrder releases expired holds transactionally. Project those credits
+    // here so browsing is read-only and an abandoned quote cannot hide the offer.
+    const expired = db.prepare(`SELECT COALESCE(SUM(commission_cents),0) AS cents FROM marketplace_orders
+      WHERE publisher_id=? AND status='awaiting_payment' AND expires_at<=?`);
+    const stamp = new Date(now()).toISOString();
+    return offers.filter(row => {
+      if (row.access_scope !== 'player' && !billing.membershipActive(buyerUserId,'organizer')) return false;
+      if (!merchantWebhookSecret(row.nervixpay_merchant_id) || commerce.hasPaidAccess(buyerUserId,row.id) || !billing.membershipActive(row.owner_user_id,'contributor')
+        || commerce.balance(row.publisher_id).available_cents + expired.get(row.publisher_id,stamp).cents < marketplaceCommissionCents(row.price_cents)) return false;
+      const connection = resolvePublisherConnection(row.owner_user_id);
+      return connection?.token && connection.merchantId === row.nervixpay_merchant_id;
+    }).map(row => row.id);
+  }
+
   /** Create a direct-to-creator NervixPay checkout link bound to a reserved marketplace order. */
-  async function createOrderCheckout({ buyerUserId, productId, idempotencyKey, network = 'polygon', token = 'USDC' }) {
+  async function createOrderCheckout({ buyerUserId, productId, idempotencyKey, expectedPriceCents, network = 'polygon', token = 'USDC' }) {
     if (!autoCheckoutEnabled()) fail('Automated marketplace checkout is not enabled on this installation.', 409, 'checkout_disabled');
     const cleanNet = String(network || 'polygon').toLowerCase();
     const cleanTok = String(token || 'USDC').toUpperCase();
     if (!((cleanNet === 'polygon' && cleanTok === 'USDC') || (cleanNet === 'bnb' && ['USDT', 'USDC'].includes(cleanTok)))) {
       fail('Choose Polygon USDC or BNB Chain USDT/USDC.');
     }
+    if (typeof productId === 'string' && productId.startsWith('contrib-')) {
+      const current = db.prepare('SELECT price_cents FROM marketplace_products WHERE id=?').get(productId);
+      if (!current || current.price_cents !== expectedPriceCents) fail('Price changed. Refresh the Marketplace.', 409);
+      if (creatorPurchases(buyerUserId).pending.includes(productId)) fail('A checkout is already pending for this plugin. Check your orders before paying.', 409);
+      if (!creatorOffers(buyerUserId).includes(productId)) fail('Creator checkout is unavailable for this account.', 409);
+    }
     const order = commerce.reserveOrder({ buyerUserId, productId, idempotencyKey });
+    if (order.status !== 'awaiting_payment' || order.expires_at <= new Date(now()).toISOString()) fail('Checkout is no longer payable.', 409);
     const existingBinding = commerce.getPaymentBinding(order.id);
     if (existingBinding) {
       return {
@@ -123,8 +176,35 @@ export function createMarketplaceAutomation({
     };
   }
 
+  // Untrusted link id selects a candidate key only. Authenticate the original bytes
+  // before processing any fields. A merchant cannot sign operator credit events.
+  function merchantPayment(rawBody, header) {
+    let event;
+    try { event = JSON.parse(rawBody.toString()); } catch { fail('Malformed payment event.'); }
+    const match = /^t=(\d{1,13}),v1=([a-f0-9]{64})$/i.exec(header);
+    const binding = typeof event?.paymentLinkId === 'string' && UUID_RE.test(event.paymentLinkId)
+      && db.prepare("SELECT * FROM marketplace_payment_bindings WHERE provider='nervixpay' AND provider_order_id=?").get(event.paymentLinkId);
+    if (!match || !binding || !verifyMarketplaceWebhook({rawBody,timestamp:match[1],signature:match[2],
+      secret:merchantWebhookSecret(binding.merchant_id),now:now()})) fail('Invalid payment signature.',401);
+    if (event.event !== 'payment.paid' || event.test !== false || typeof event.orderId !== 'string'
+      || !UUID_RE.test(event.orderId) || typeof event.transactionId !== 'string' || !event.transactionId.trim()
+      || typeof event.paidAt !== 'string' || !Number.isFinite(Date.parse(event.paidAt))) fail('Expected a settled live payment.');
+    if (event.customerReference !== binding.order_id) fail('Payment reference mismatch.',409);
+    if (event.network !== binding.network || event.currencyToken !== binding.token) fail('Payment asset mismatch.',409);
+    const received = event.amountReceivedBaseUnits;
+    if (typeof received !== 'string' || !/^[1-9]\d{0,35}$/.test(received)) fail('Invalid received amount.');
+    const extra = BigInt(received) - BigInt(binding.amount_base_units);
+    // NervixPay adds a sub-cent recognition suffix. Charge commission on the quoted license.
+    if (extra < 0n || extra >= (binding.network === 'bnb' ? 10n**16n : 10000n)) fail('Payment amount mismatch.',409);
+    const result = commerce.settleOrder({providerOrderId:event.paymentLinkId,paymentId:event.orderId,transactionId:event.transactionId,
+      merchantId:binding.merchant_id,network:event.network,token:event.currencyToken,
+      amountBaseUnits:binding.amount_base_units,paidAt:event.paidAt,actor:'nervixpay-webhook'});
+    return {ok:true,settled:!result.replayed && result.order.status==='paid'};
+  }
+
   /** Process a signed NervixPay webhook atomically and idempotently. */
   function handleSignedWebhook({ rawBody, timestamp, signature }) {
+    if (typeof signature === 'string' && signature.startsWith('t=')) return merchantPayment(rawBody,signature);
     const secret = webhookSecret();
     if (!secret) fail('Marketplace webhook secret is not configured.', 503, 'webhook_unconfigured');
     const valid = verifyMarketplaceWebhook({ rawBody, timestamp, signature, secret, now: now() });
@@ -181,5 +261,5 @@ export function createMarketplaceAutomation({
     fail(`Unsupported webhook event type: ${payload.type}`, 400, 'webhook_unsupported');
   }
 
-  return { createOrderCheckout, handleSignedWebhook, autoCheckoutEnabled };
+  return { creatorOffers, creatorPurchases, createOrderCheckout, handleSignedWebhook, autoCheckoutEnabled };
 }

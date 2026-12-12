@@ -47,7 +47,9 @@ test('published submissions appear without a paid offer, revoked submissions do 
   const user = db.prepare('SELECT id FROM users LIMIT 1').get();
   const at = new Date().toISOString();
   db.prepare(`INSERT INTO marketplace_publishers VALUES ('creator',?,'Creator','individual','secret','approved','secret',?,?)`).run(user.id, at, at);
-  db.prepare(`INSERT INTO marketplace_products SELECT 'contrib-rake-lab','contrib-rake-lab','Rake Lab',summary,description,category,delivery,'available',pricing,price_cents,currency,features_json,featured,sort_order,created_at,updated_at FROM marketplace_products LIMIT 1`).run();
+  db.prepare(`INSERT INTO marketplace_products
+    (id,slug,name,summary,description,category,delivery,status,pricing,price_cents,currency,features_json,featured,sort_order,created_at,updated_at)
+    SELECT 'contrib-rake-lab','contrib-rake-lab','Rake Lab',summary,description,category,delivery,'available',pricing,price_cents,currency,features_json,featured,sort_order,created_at,updated_at FROM marketplace_products LIMIT 1`).run();
   db.prepare(`INSERT INTO contributor_submissions
     (id,user_id,publisher_id,plugin_id,pr_number,head_sha,notes,proof_json,status,created_at,updated_at)
     VALUES ('submission',?,'creator','rake-lab',224,'sha','private-notes','{}','published',?,?)`).run(user.id, at, at);

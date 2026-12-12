@@ -69,12 +69,12 @@ export function OrganizerSuperAdminBanner({ userId, onNavigateTab }: { userId: n
         <div>
           <p className="th-eyebrow">YOUR ONLINE CASINO · SUPER ADMIN</p>
           <h3 style={{ margin: '0 0 4px', fontSize: 18 }}>
-            {active ? (casinoUrl || `${slug || 'your-club'}.openplayers.live`) : 'Activate your $9/mo membership to launch your own casino website'}
+            {active ? (casinoUrl || `${slug || 'your-club'}.openplayers.live`) : 'Activate your $9/mo membership to start organizer setup'}
           </h3>
           <p style={{ margin: 0, color: '#b7b0be', fontSize: 13 }}>
             {active
-              ? 'Your independent casino website is live inside your monthly subscription. Add plugins, open tables, and share your link directly.'
-              : 'Your $9/mo Organizer subscription includes your own <club>.openplayers.live website, 100,000 Cash Chips, and unlocks all Marketplace plugins.'}
+              ? 'Your organizer membership is active. Configure your club website and tables here; Marketplace plugins remain subject to their own access and offer terms.'
+              : 'The Organizer membership includes the organizer allowance and access to club setup. A website still needs a claimed URL and configuration; Marketplace plugins are not automatically purchased or unlocked.'}
           </p>
         </div>
         <div className="th-actions">
@@ -120,7 +120,7 @@ export function OrganizerSuperAdminBanner({ userId, onNavigateTab }: { userId: n
       <ol className="th-setup-steps">
         <li>
           <strong>1. Subscription {active ? '✓' : ''}</strong>
-          <span>$9/mo unlocks your website, 100k Cash Chips &amp; plugins.</span>
+          <span>$9/mo starts organizer access and the included Cash Chip allowance; plugin terms are separate.</span>
         </li>
         <li>
           <strong>2. Casino Website</strong>

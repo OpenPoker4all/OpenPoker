@@ -40,9 +40,17 @@ function units(value) {
 }
 
 function transaction(db, operation) {
-  db.exec('BEGIN IMMEDIATE');
-  try { const result = operation(); db.exec('COMMIT'); return result; }
-  catch (error) { db.exec('ROLLBACK'); throw error; }
+  const nested = db.isTransaction;
+  db.exec(nested ? 'SAVEPOINT marketplace_commerce' : 'BEGIN IMMEDIATE');
+  try {
+    const result = operation();
+    db.exec(nested ? 'RELEASE SAVEPOINT marketplace_commerce' : 'COMMIT');
+    return result;
+  } catch (error) {
+    if (nested) db.exec('ROLLBACK TO SAVEPOINT marketplace_commerce; RELEASE SAVEPOINT marketplace_commerce');
+    else db.exec('ROLLBACK');
+    throw error;
+  }
 }
 
 /** Round each order's commission up to the next USD cent; never use float money. */
@@ -196,6 +204,10 @@ export function ensureMarketplaceCommerceSchema(db) {
     );
     CREATE INDEX IF NOT EXISTS marketplace_offer_availability_publisher ON marketplace_offer_availability(publisher_id,availability_state);
   `);
+  if (!db.prepare('PRAGMA table_info(marketplace_payments)').all().some(c => c.name === 'transaction_id')) {
+    db.exec('ALTER TABLE marketplace_payments ADD COLUMN transaction_id TEXT');
+  }
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS marketplace_chain_receipt ON marketplace_payments(network,transaction_id) WHERE transaction_id IS NOT NULL');
 }
 
 /**
@@ -203,7 +215,7 @@ export function ensureMarketplaceCommerceSchema(db) {
  * and refundOrder accept already verified evidence from a trusted adapter or an
  * authenticated operator. Never wire them directly to a buyer's request body.
  */
-export function createMarketplaceCommerce({ db, now = Date.now }) {
+export function createMarketplaceCommerce({ db, now = Date.now, membershipActive = () => true }) {
   ensureMarketplaceCommerceSchema(db);
   const at = () => iso(now());
   const audit = (actor, action, detail) => db.prepare('INSERT INTO marketplace_commerce_events(actor,action,detail,created_at) VALUES (?,?,?,?)')
@@ -248,6 +260,9 @@ export function createMarketplaceCommerce({ db, now = Date.now }) {
     if (rows.length) syncPublisherOffers(publisherId, 'marketplace-expiry');
     return rows.length;
   };
+  // Membership expiry is time-based; overlay it at read time instead of caching it in credit status.
+  const offerState = row => membershipActive(getPublisher(row.publisher_id).owner_user_id, 'contributor')
+    ? row : { ...row, availability_state: 'paused_membership' };
   const syncPublisherOffers = (publisherId, actor = 'marketplace-credits') => {
     const current = balance(publisherId);
     const stamp = at();
@@ -274,7 +289,7 @@ export function createMarketplaceCommerce({ db, now = Date.now }) {
       }
       updated.push({ product_id: offer.product_id, publisher_id: publisherId, availability_state: nextState, paused_low_credits: nextState === 'paused_low_credits', required_commission_cents: required, available_cents: current.available_cents });
     }
-    return updated;
+    return updated.map(offerState);
   };
 
   function registerPublisher({ ownerUserId, displayName, kind, nervixpayMerchantId, actor = `user:${ownerUserId}` }) {
@@ -326,6 +341,22 @@ export function createMarketplaceCommerce({ db, now = Date.now }) {
     });
   }
 
+  function revokeOffer({ productId, publisherId, actor, reason }) {
+    const who = text(actor, 'actor'); const product = text(productId, 'product ID');
+    const publisher = text(publisherId, 'publisher ID'); const why = text(reason, 'revocation reason', 1000);
+    return transaction(db, () => {
+      const offer = db.prepare('SELECT * FROM marketplace_commerce_offers WHERE product_id = ?').get(product);
+      if (offer && offer.publisher_id !== publisher) fail('A listed product cannot be revoked by a different publisher.', 409);
+      if (offer) getPublisher(publisher);
+      const pending = db.prepare("SELECT * FROM marketplace_orders WHERE product_id = ? AND publisher_id = ? AND status = 'awaiting_payment'").all(product, publisher);
+      for (const order of pending) release(order, 'cancelled', who, why);
+      // Withdrawing a listing does not refund an existing purchase.
+      audit(who, 'offer_revoked', { product_id: product, publisher_id: publisher, reason: why, cancelled_orders: pending.length, revoked_access: 0 });
+      if (offer) syncPublisherOffers(publisher, who);
+      return { product_id: product, publisher_id: publisher, cancelled_orders: pending.length, revoked_access: 0 };
+    });
+  }
+
   function creditPublisher({ publisherId, amountCents, reference, actor, kind = 'confirmed_topup' }) {
     const who = text(actor, 'actor'); const ref = `funding:${text(reference, 'funding reference', 160)}`;
     if (!['confirmed_topup', 'adjustment'].includes(kind)) fail('Invalid funding kind.');
@@ -364,6 +395,8 @@ export function createMarketplaceCommerce({ db, now = Date.now }) {
       const publisher = getPublisher(offer.publisher_id);
       if (publisher.status !== 'approved') fail('This publisher is not accepting new purchases.', 409, 'publisher_unavailable');
       activeUser(publisher.owner_user_id);
+      if (!membershipActive(publisher.owner_user_id, 'contributor')) fail('Contributor membership expired.', 402, 'publisher_membership_required');
+      if (offer.access_scope !== 'player' && !membershipActive(buyerUserId, 'organizer')) fail('Organizer membership required.', 402, 'membership_required');
       expirePublisherOrders(publisher.id);
       const fee = marketplaceCommissionCents(offer.price_cents);
       if (balance(publisher.id).available_cents < fee) fail('Publisher needs more commission credits before accepting this purchase.', 409, 'publisher_credit_required');
@@ -402,11 +435,12 @@ export function createMarketplaceCommerce({ db, now = Date.now }) {
     });
   }
 
-  function settleOrder({ providerOrderId, paymentId, merchantId, network, token, amountBaseUnits, paidAt, actor = 'payment-adapter' }) {
+  function settleOrder({ providerOrderId, paymentId, transactionId = null, merchantId, network, token, amountBaseUnits, paidAt, actor = 'payment-adapter' }) {
     const who = text(actor, 'actor');
     const paid = iso(paidAt, 'payment date');
     if (Date.parse(paid) > now() + 300_000) fail('Payment date is in the future.', 409, 'payment_mismatch');
-    const evidence = { provider_order_id: text(providerOrderId, 'provider order ID'), payment_id: text(paymentId, 'payment ID'),
+    const evidence = { transaction_id: transactionId === null ? null : text(transactionId, 'transaction ID', 200).toLowerCase(),
+      provider_order_id: text(providerOrderId, 'provider order ID'), payment_id: text(paymentId, 'payment ID'),
       merchant_id: text(merchantId, 'merchant ID', 120), network: text(network, 'network', 80), token: text(token, 'token', 160),
       amount_base_units: units(amountBaseUnits), paid_at: paid };
     return transaction(db, () => {
@@ -417,16 +451,16 @@ export function createMarketplaceCommerce({ db, now = Date.now }) {
       }
       const order = getOrder(binding.order_id);
       if (Date.parse(paid) + 300_000 < Date.parse(order.created_at)) fail('Payment predates the purchase.', 409, 'payment_mismatch');
-      const previous = db.prepare("SELECT * FROM marketplace_payments WHERE provider = 'nervixpay' AND (payment_id = ? OR provider_order_id = ?)").all(evidence.payment_id, evidence.provider_order_id);
+      const previous = db.prepare("SELECT * FROM marketplace_payments WHERE provider = 'nervixpay' AND (payment_id = ? OR provider_order_id = ? OR (network=? AND transaction_id=?))").all(evidence.payment_id, evidence.provider_order_id, evidence.network, evidence.transaction_id);
       if (previous.length) {
         if (previous.length !== 1 || previous[0].order_id !== order.id || Object.entries(evidence).some(([key, value]) => previous[0][key] !== value)) fail('Payment reference was already used with different details.', 409, 'reference_conflict');
         return { order: getOrder(order.id), access: db.prepare('SELECT * FROM marketplace_paid_access WHERE order_id = ?').get(order.id) || null, replayed: true };
       }
       if (!['awaiting_payment', 'expired', 'cancelled'].includes(order.status)) fail('Order cannot accept another payment.', 409);
       const stamp = at();
-      db.prepare(`INSERT INTO marketplace_payments(order_id,provider,provider_order_id,payment_id,merchant_id,network,token,amount_base_units,paid_at,recorded_at)
-        VALUES (?,'nervixpay',?,?,?,?,?,?,?,?)`).run(order.id, evidence.provider_order_id, evidence.payment_id, evidence.merchant_id,
-          evidence.network, evidence.token, evidence.amount_base_units, paid, stamp);
+      db.prepare(`INSERT INTO marketplace_payments(order_id,provider,provider_order_id,payment_id,merchant_id,network,token,amount_base_units,paid_at,recorded_at,transaction_id)
+        VALUES (?,'nervixpay',?,?,?,?,?,?,?,?,?)`).run(order.id, evidence.provider_order_id, evidence.payment_id, evidence.merchant_id,
+          evidence.network, evidence.token, evidence.amount_base_units, paid, stamp, evidence.transaction_id);
       // Funds arriving after a released/expired quote require reconciliation.
       // Preserve the receipt, do not charge a now-unfunded seller or grant access.
       if (order.status !== 'awaiting_payment' || paid > order.expires_at) {
@@ -493,10 +527,11 @@ export function createMarketplaceCommerce({ db, now = Date.now }) {
 
   function hasPaidAccess(id, productId, time = now()) {
     userId(id); const product = text(productId, 'product ID'); const stamp = iso(time);
-    return !!db.prepare(`SELECT 1 FROM marketplace_paid_access a JOIN marketplace_orders o ON o.id = a.order_id
-      JOIN users u ON u.id = a.user_id WHERE a.user_id = ? AND a.product_id = ? AND a.status = 'active' AND o.status = 'paid'
+    const license = db.prepare(`SELECT p.access_scope FROM marketplace_paid_access a JOIN marketplace_orders o ON o.id = a.order_id
+      JOIN marketplace_products p ON p.id=a.product_id JOIN users u ON u.id = a.user_id WHERE a.user_id = ? AND a.product_id = ? AND a.status = 'active' AND o.status = 'paid'
       AND a.starts_at <= ? AND (a.expires_at IS NULL OR a.expires_at > ?) AND COALESCE(u.banned,0) = 0 AND u.deleted_at IS NULL LIMIT 1`)
       .get(id, product, stamp, stamp);
+    return !!license && (license.access_scope === 'player' || membershipActive(id, 'organizer'));
   }
 
   function listPaidAccess(id) {
@@ -506,12 +541,12 @@ export function createMarketplaceCommerce({ db, now = Date.now }) {
   }
 
   return {
-    registerPublisher, reviewPublisher, bindOffer, creditPublisher, balance, reserveOrder, bindPayment,
+    registerPublisher, reviewPublisher, bindOffer, revokeOffer, creditPublisher, balance, reserveOrder, bindPayment,
     settleOrder, releaseOrder, refundOrder, hasPaidAccess, listPaidAccess, getPublisher, getOrder,
     getPaymentBinding: (orderId) => { getOrder(orderId); const row = db.prepare('SELECT * FROM marketplace_payment_bindings WHERE order_id = ?').get(orderId); return row ? { ...row } : null; },
     getPayment: (orderId) => { getOrder(orderId); const row = db.prepare('SELECT * FROM marketplace_payments WHERE order_id = ?').get(orderId); return row ? { ...row } : null; },
     listOffers: () => db.prepare('SELECT * FROM marketplace_commerce_offers ORDER BY created_at DESC LIMIT 500').all().map((row) => ({ ...row })),
-    listOfferAvailability: () => db.prepare('SELECT * FROM marketplace_offer_availability ORDER BY product_id LIMIT 500').all().map((row) => ({ ...row, paused_low_credits: row.availability_state === 'paused_low_credits' })),
+    listOfferAvailability: () => db.prepare('SELECT * FROM marketplace_offer_availability ORDER BY product_id LIMIT 500').all().map((row) => ({ ...row, paused_low_credits: row.availability_state === 'paused_low_credits' })).map(offerState),
     publisherOfferHealth: (publisherId) => transaction(db, () => {
       getPublisher(publisherId);
       const offers = syncPublisherOffers(publisherId, 'health-check');

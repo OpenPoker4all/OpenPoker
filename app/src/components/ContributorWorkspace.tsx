@@ -4,6 +4,14 @@ import { useApp } from '../lib/store';
 import '../contributor.css';
 
 const REPO = 'https://github.com/OpenPoker4all/OpenPoker';
+const MAX_OFFER_CENTS = 9_000_000_000;
+
+function offerCents(value: string) {
+  if (!/^\d+(?:\.\d{1,2})?$/.test(value)) return null;
+  const [whole, fraction = ''] = value.split('.');
+  const cents = Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
+  return Number.isSafeInteger(cents) && cents > 0 && cents <= MAX_OFFER_CENTS ? cents : null;
+}
 
 export function ContributorWorkspace({ admin = false }: { admin?: boolean }) {
   const { user } = useApp();
@@ -15,6 +23,8 @@ export function ContributorWorkspace({ admin = false }: { admin?: boolean }) {
   const [form, setForm] = useState({ pluginId: '', prUrl: '', notes: '' });
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const [confirmed, setConfirmed] = useState<Record<string, boolean>>({});
+  const [offerConfirmed, setOfferConfirmed] = useState<Record<string, boolean>>({});
+  const [offerPrices, setOfferPrices] = useState<Record<string, string>>({});
   const [refresh, setRefresh] = useState(0);
   useEffect(() => {
     let cancelled = false;
@@ -36,10 +46,10 @@ export function ContributorWorkspace({ admin = false }: { admin?: boolean }) {
   return <section className="contributor-workspace" aria-label={admin ? 'Contributor review queue' : 'Contributor workspace'}>
     <h2>{admin ? 'Contributor review queue' : 'Build and test in Play Money'}</h2>
     {!admin && <>
-      <p>Develop browser features, server rules and new games in your own clone. Local development and Play Money testing are free. Official marketplace submission requires an active $9/month Contributor membership and an approved publisher profile.</p>
-      <ol><li>Clone OpenPlayers, install its dependencies and run <code>cd app && pnpm sandbox</code>.</li><li>Implement your feature, add tests and a free Play Money entry point.</li><li>Open a GitHub PR. After CI passes, submit its link below.</li><li>OpenPlayers reviews the source, merges accepted work, and activates the released plugin for your contributor account.</li></ol>
+      <p>Develop browser features, server rules and new games in your own clone. Local development and Play Money testing are free. Submitting for official review requires an active $9/month Contributor membership and an approved publisher profile registered to this account.</p>
+      <ol><li>Clone OpenPlayers, install its dependencies and run <code>cd app && pnpm sandbox</code>.</li><li>Implement your feature, add tests and a free Play Money entry point.</li><li>Open a ready-for-review GitHub PR targeting OpenPoker <code>main</code>. Submit the exact commit only after its PR CI passes.</li><li>After the PR is merged, its plugin registration must be included in the running release before an admin can publish the free listing.</li></ol>
       <p><a href={`${REPO}/blob/main/docs/CONTRIBUTOR_SANDBOX.md`} target="_blank" rel="noreferrer">Contributor guide</a> · <a href={`${REPO}/compare`} target="_blank" rel="noreferrer">Open a pull request</a></p>
-      <p>Local testing never grants official marketplace approval. Publishing a listing is separate from merging source code. These records belong to this installation.</p>
+      <p>Local testing, PR merge, release registration, listing publication, and any paid offer are separate decisions. None guarantees a sale or earnings. These records belong to this installation.</p>
       <form onSubmit={(event) => { event.preventDefault(); void action(() => contributorApi.submit(form), 'Commit submitted for review.'); }}>
         <fieldset disabled={busy}>
           <legend>Submit a tested contribution</legend>
@@ -61,7 +71,23 @@ export function ContributorWorkspace({ admin = false }: { admin?: boolean }) {
       {admin && ['submitted', 'approved', 'published'].includes(row.status) && <fieldset disabled={busy}>
         <label>Review reason<textarea maxLength={2000} value={reasons[row.id] || ''} onChange={(e) => setReasons({ ...reasons, [row.id]: e.target.value })} /></label>
         {row.status === 'submitted' && <label className="contributor-check"><input type="checkbox" checked={confirmed[row.id] || false} onChange={(e) => setConfirmed({ ...confirmed, [row.id]: e.target.checked })} />I verified that the PR author owns this contributor account and reviewed the implementation.</label>}
-        <div className="contributor-actions">{(row.status === 'submitted' ? ['approve', 'reject'] : row.status === 'approved' ? ['publish'] : ['revoke']).map((operation) => <button type="button" key={operation} disabled={!reasons[row.id]?.trim() || (operation === 'approve' && !confirmed[row.id])} onClick={() => void action(() => contributorApi.review(row.id, { action: operation, reason: reasons[row.id], authorConfirmed: !!confirmed[row.id] }), `Review action recorded: ${operation}.`)}>{operation === 'publish' ? 'Publish and activate' : operation}</button>)}</div>
+        {row.status === 'published' && <>
+          <label>One-time offer price (USD)<input type="number" min="0.01" max="90000000" step="0.01" inputMode="decimal" required value={offerPrices[row.id] || ''} onChange={(e) => { setOfferConfirmed({ ...offerConfirmed, [row.id]: false }); setOfferPrices({ ...offerPrices, [row.id]: e.target.value }); }} /></label>
+          <label className="contributor-check"><input type="checkbox" checked={offerConfirmed[row.id] || false} onChange={(e) => setOfferConfirmed({ ...offerConfirmed, [row.id]: e.target.checked })} />I explicitly authorize a one-time USD offer assigned to the publisher recorded on this submission. This does not promise a sale or earnings.</label>
+        </>}
+        <div className="contributor-actions">
+          {row.status === 'submitted' && ['approve', 'reject'].map((operation) => <button type="button" key={operation} disabled={!reasons[row.id]?.trim() || (operation === 'approve' && !confirmed[row.id])} onClick={() => void action(() => contributorApi.review(row.id, { action: operation as 'approve' | 'reject', reason: reasons[row.id], authorConfirmed: !!confirmed[row.id] }), `Review action recorded: ${operation}.`)}>{operation}</button>)}
+          {row.status === 'approved' && <button type="button" disabled={!reasons[row.id]?.trim()} onClick={() => void action(() => contributorApi.review(row.id, { action: 'publish', reason: reasons[row.id], authorConfirmed: false }), 'Free listing published. Paid offers require a separate action.')}>Publish free listing</button>}
+          {row.status === 'published' && <>
+            <button type="button" disabled={!reasons[row.id]?.trim() || !offerConfirmed[row.id] || offerCents(offerPrices[row.id] || '') === null} onClick={() => {
+              const priceCents = offerCents(offerPrices[row.id] || '');
+              if (priceCents === null) return;
+              setOfferConfirmed({ ...offerConfirmed, [row.id]: false });
+              void action(() => contributorApi.review(row.id, { action: 'offer', reason: reasons[row.id], authorConfirmed: false, priceCents }), 'One-time offer recorded for the submission publisher.');
+            }}>Create one-time offer</button>
+            <button type="button" disabled={!reasons[row.id]?.trim()} onClick={() => void action(() => contributorApi.review(row.id, { action: 'revoke', reason: reasons[row.id], authorConfirmed: false }), 'Published listing revoked.')}>Revoke listing</button>
+          </>}
+        </div>
       </fieldset>}
     </article>)}
   </section>;
