@@ -53,5 +53,8 @@ canvas.browser-image, img.phone-chip-art, img.phone-rail { display: none; }
   .mp-role-intro:has(.browser-surface) .mp-hero-copy > p,
   .ca-banner:has(.browser-surface) .ca-copy p { color: #f3f1ea; }
   .gold-surface-label { display: inline-block; color: white; filter: brightness(.11); }
+  .me:has(.browser-image) .me-prize b {
+    background: none; color: #fff3cc; -webkit-text-fill-color: currentColor;
+  }
   .me:has(.browser-image) .me-hero-copy strong { color: #fff3cc; }
 }
