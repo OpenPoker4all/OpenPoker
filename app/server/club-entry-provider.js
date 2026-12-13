@@ -15,7 +15,7 @@ export function clubEntryCheckoutUrl(order, preferredAsset = 'bnb:USDC') {
   url.searchParams.set('ref', order.reference);
   return url.toString();
 }
-export function verifyClubEntryPayment(order, payment) {
+export function verifyClubEntryPayment(order, payment, { clubCoupons = false } = {}) {
   if (!payment || payment.status !== 'paid' || payment.test !== false || payment.customerReference !== order.reference || payment.paymentLinkId !== order.paymentLinkId) fail('This payment does not settle your club entry.');
   uuid(payment.id);
   const decimals = payment.network === 'polygon' && payment.currencyToken === 'USDC' ? 6 : payment.network === 'bnb' && ['USDT', 'USDC'].includes(payment.currencyToken) ? 18 : null;
@@ -26,9 +26,11 @@ export function verifyClubEntryPayment(order, payment) {
   const cent = 10n ** BigInt(decimals - 2);
   const quoted = units(payment.amountBaseUnits), received = units(payment.amountReceivedBaseUnits);
   // Accept the provider's sub-cent matching suffix and verified round-amount rescue, never an underpayment.
-  if (quoted < expected || quoted >= expected + cent || received < expected || received >= expected + cent) fail('The settled amount does not match the entry price.');
+  if (quoted < expected || quoted >= expected + cent || received < expected || (!clubCoupons && received >= expected + cent)) fail('The settled amount does not match the entry price.');
   if (typeof payment.transactionId !== 'string' || !payment.transactionId || payment.transactionId.length > 200 || !payment.paidAt || !Number.isFinite(Date.parse(payment.paidAt)) || typeof payment.recipientWallet !== 'string' || !payment.recipientWallet) fail('The payment has no final settlement evidence.');
-  return { orderId: order.id, providerOrderId: payment.id, paidAt: payment.paidAt, transactionId: payment.transactionId, network: payment.network, token: payment.currencyToken, amountBaseUnits: payment.amountReceivedBaseUnits };
+  const excess = (received - expected) / cent;
+  if (excess > BigInt(Number.MAX_SAFE_INTEGER)) fail('Overpayment requires review.');
+  return { ...(clubCoupons ? { excessCents: Number(excess) } : {}), orderId: order.id, providerOrderId: payment.id, paidAt: payment.paidAt, transactionId: payment.transactionId, network: payment.network, token: payment.currencyToken, amountBaseUnits: payment.amountReceivedBaseUnits };
 }
 
 export function createClubEntryProvider({ token, merchantId, fetchImpl = fetch, now = Date.now } = {}) {

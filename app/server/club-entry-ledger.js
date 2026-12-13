@@ -44,6 +44,17 @@ export function createClubEntryLedger({ db, clubs, grantBonus, publisherUserId, 
       creator_net_cents INTEGER NOT NULL, platform_retained_cents INTEGER NOT NULL, organizer_bonus_chips INTEGER NOT NULL,
       received_at TEXT NOT NULL, UNIQUE(network,transaction_id)
     );
+    CREATE TABLE IF NOT EXISTS club_coupons (
+      code TEXT PRIMARY KEY, source_order TEXT NOT NULL UNIQUE REFERENCES club_entry_orders(id),
+      user_id INTEGER NOT NULL REFERENCES users(id), issued_cents INTEGER NOT NULL CHECK(issued_cents>0),
+      remaining_cents INTEGER NOT NULL CHECK(remaining_cents BETWEEN 0 AND issued_cents), created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS club_coupon_owner ON club_coupons(user_id,created_at);
+    CREATE TABLE IF NOT EXISTS club_coupon_spends (
+      user_id INTEGER NOT NULL REFERENCES users(id), request_key TEXT NOT NULL, code TEXT NOT NULL REFERENCES club_coupons(code),
+      organizer_id INTEGER, amount_cents INTEGER NOT NULL CHECK(amount_cents>0), created_at TEXT NOT NULL,
+      PRIMARY KEY(user_id,request_key)
+    );
     CREATE TABLE IF NOT EXISTS club_creator_earnings (
       id INTEGER PRIMARY KEY AUTOINCREMENT, creator_user_id INTEGER NOT NULL REFERENCES users(id), order_id TEXT NOT NULL UNIQUE REFERENCES club_entry_orders(id),
       gross_cents INTEGER NOT NULL, platform_commission_cents INTEGER NOT NULL, net_cents INTEGER NOT NULL, created_at TEXT NOT NULL
@@ -104,7 +115,7 @@ export function createClubEntryLedger({ db, clubs, grantBonus, publisherUserId, 
     return safeOrder(row);
   }
 
-  function settle({ orderId, providerOrderId, transactionId, network, token, amountBaseUnits, paidAt }) {
+  function settle({ orderId, providerOrderId, transactionId, network, token, amountBaseUnits, paidAt, excessCents = 0 }) {
     providerOrderId = bounded(providerOrderId, 'providerOrderId', 200); transactionId = bounded(transactionId, 'transactionId', 200);
     network = bounded(network, 'network', 80).toLowerCase(); token = bounded(token, 'token', 80); amountBaseUnits = bounded(String(amountBaseUnits), 'amountBaseUnits', 100);
     if (!/^\d+$/.test(amountBaseUnits) || BigInt(amountBaseUnits) <= 0n) fail('amountBaseUnits must be a positive integer string.');
@@ -140,6 +151,13 @@ export function createClubEntryLedger({ db, clubs, grantBonus, publisherUserId, 
         VALUES(?,?,?,?,?,?,'settled',?,?,?,?,?,0,?,?)`).run(order.id, providerOrderId, transactionId, network, token, amountBaseUnits, order.fee_cents, creatorGross, platformCommission, creatorNet, platformRetained, bonus, ts);
       db.prepare('INSERT INTO club_creator_earnings(creator_user_id,order_id,gross_cents,platform_commission_cents,net_cents,created_at) VALUES(?,?,?,?,?,?)').run(order.creator_user_id, order.id, creatorGross, platformCommission, creatorNet, ts);
       grantBonus({ organizerId: order.organizer_id, amountCents: bonus, reference: order.reference, orderId: order.id, nonredeemable: true });
+      if (excessCents) {
+        integer(excessCents,'excessCents');
+        const unitsPerCent = network === 'bnb' ? 10n**16n : network === 'polygon' ? 10000n : 0n;
+        if (!unitsPerCent || BigInt(amountBaseUnits)/unitsPerCent !== BigInt(order.fee_cents)+BigInt(excessCents)) fail('Invalid coupon amount.');
+        const code = 'OP-' + randomUUID().replaceAll('-','').slice(0,16).toUpperCase();
+        db.prepare('INSERT INTO club_coupons VALUES(?,?,?,?,?,?)').run(code,order.id,order.user_id,excessCents,excessCents,ts);
+      }
       clubs.approvePaid({ organizerId: order.organizer_id, userId: order.user_id });
       db.prepare("UPDATE club_entry_orders SET status='settled',updated_at=? WHERE id=?").run(ts, order.id);
       return { order: safeOrder(orderById(order.id)), payment: paymentResult(db.prepare('SELECT * FROM club_entry_payments WHERE order_id=?').get(order.id)), applied: true };
@@ -151,5 +169,43 @@ export function createClubEntryLedger({ db, clubs, grantBonus, publisherUserId, 
     const totals = db.prepare('SELECT COALESCE(SUM(gross_cents),0) grossCents,COALESCE(SUM(platform_commission_cents),0) platformCommissionCents,COALESCE(SUM(net_cents),0) netCents,COUNT(*) orders FROM club_creator_earnings WHERE creator_user_id=?').get(creatorId);
     return { creatorId, ...totals, entries: db.prepare('SELECT order_id orderId,gross_cents grossCents,platform_commission_cents platformCommissionCents,net_cents netCents,created_at createdAt FROM club_creator_earnings WHERE creator_user_id=? ORDER BY id DESC LIMIT 100').all(creatorId) };
   }
-  return { create, get, settle, earnings };
+  function coupons(userId) {
+    return db.prepare(`SELECT code,issued_cents issuedCents,remaining_cents remainingCents,created_at createdAt
+      FROM club_coupons WHERE user_id=? ORDER BY created_at DESC`).all(integer(userId,'userId'));
+  }
+
+  function redeem(userId, { code, organizerId, amountCents, key }) {
+    integer(userId,'userId');
+    integer(amountCents,'amountCents');
+    if (organizerId !== null) integer(organizerId,'organizerId');
+    code = bounded(code,'coupon',32).toUpperCase();
+    key = bounded(key,'request key',100);
+    return transaction(db, () => {
+      if (!activeUser(userId)) fail('Active account required.',403);
+      const prior = db.prepare('SELECT * FROM club_coupon_spends WHERE user_id=? AND request_key=?').get(userId,key);
+      if (prior) {
+        if (prior.code !== code || prior.organizer_id !== organizerId || prior.amount_cents !== amountCents) fail('Request used with different details.',409);
+        return coupons(userId);
+      }
+      const debit = db.prepare(`UPDATE club_coupons SET remaining_cents=remaining_cents-?
+        WHERE user_id=? AND code=? AND remaining_cents>=?`).run(amountCents,userId,code,amountCents);
+      if (!debit.changes) fail('Coupon unavailable or insufficient balance.',409);
+      const reference = 'coupon:' + randomUUID();
+      const ts = stamp();
+      db.prepare('INSERT INTO club_coupon_spends VALUES(?,?,?,?,?,?)').run(userId,key,code,organizerId,amountCents,ts);
+      if (organizerId === null) {
+        grantBonus({organizerId:userId,amountCents,reference,nonredeemable:true});
+      } else {
+        const profile = clubs.profile(organizerId,userId);
+        if (!profile.entryFeeCents) fail('Free clubs use the membership request.',409);
+        if (db.prepare("SELECT 1 FROM club_entry_orders WHERE user_id=? AND organizer_id=? AND status='pending' AND expires_at>?").get(userId,organizerId,ts)) fail('Check your pending payment before redeeming.',409);
+        const order = createOrder({organizerId,userId,quotedFeeCents:amountCents,paymentLinkId:reference,idempotencyKey:reference});
+        const result = settle({orderId:order.id,providerOrderId:reference,transactionId:reference,
+          network:'internal',token:'COUPON_USD_CENTS',amountBaseUnits:String(amountCents),paidAt:order.createdAt});
+        if (result.order.status !== 'settled') fail('Club entry unavailable.',409);
+      }
+      return coupons(userId);
+    });
+  }
+  return { create, get, settle, earnings, coupons, redeem };
 }

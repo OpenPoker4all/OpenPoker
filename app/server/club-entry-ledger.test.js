@@ -157,3 +157,47 @@ test('new paid quotes must represent the full split in whole cents', () => {
     assert.deepEqual([payment.creatorNet16,payment.platformRoyaltyCents,payment.organizerFeeCreditCents],[fee*16/100,fee/5,fee*64/100]);
   }
 });
+
+test('Club excess stays with the payer and covers entry and fee credits without replay',()=>{
+  const {ledger,db}=fixture();
+  const order=ledger.create({organizerId:1,userId:2,quotedFeeCents:100,paymentLinkId:'link',idempotencyKey:'first'});
+  const payment={...receipt(order),amountBaseUnits:'4000000',excessCents:300};
+  ledger.settle(payment);
+  ledger.settle(payment);
+  const [coupon]=ledger.coupons(2);
+  assert.equal(coupon.remainingCents,300);
+  assert.equal(ledger.coupons(2).length,1);
+  assert.deepEqual(ledger.coupons(4),[]);
+  const spend={code:coupon.code,organizerId:4,amountCents:100,key:'second'};
+  assert.throws(()=>ledger.redeem(3,spend),/coupon/i);
+  assert.throws(()=>ledger.redeem(2,{...spend,amountCents:25}),/price/i);
+  assert.equal(ledger.coupons(2)[0].remainingCents,300);
+  ledger.redeem(2,spend);
+  ledger.redeem(2,spend);
+  assert.equal(ledger.coupons(2)[0].remainingCents,200);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM test_members').get().n,2);
+  assert.throws(()=>ledger.redeem(2,{...spend,organizerId:null}),/different/i);
+  assert.throws(()=>ledger.redeem(2,{...spend,key:'too-much',organizerId:null,amountCents:201}),/balance/i);
+  ledger.redeem(2,{...spend,key:'fees',organizerId:null,amountCents:200});
+  assert.equal(ledger.coupons(2)[0].remainingCents,0);
+  assert.equal(db.prepare('SELECT amount FROM test_bonus WHERE organizer_id=2').get().amount,200);
+  assert.deepEqual(ledger.coupons(1),[]);
+});
+
+test('manual reconciliations never issue retroactive coupons',()=>{
+  const f=fixture();
+  const order=f.ledger.create({organizerId:1,userId:2,quotedFeeCents:100,paymentLinkId:'link',idempotencyKey:'first'});
+  f.ledger.settle({...receipt(order),amountBaseUnits:'4000000'});
+  f.ledger.settle({...receipt(order),amountBaseUnits:'4000000',excessCents:300});
+  assert.deepEqual(f.ledger.coupons(2),[]);
+});
+
+test('late payments and recognition fractions cannot fund coupons',()=>{
+  const f=fixture();
+  const order=f.ledger.create({organizerId:1,userId:2,quotedFeeCents:100,paymentLinkId:'link',idempotencyKey:'entry'});
+  assert.throws(()=>f.ledger.settle({...receipt(order),amountBaseUnits:'1005500',excessCents:1}),/Invalid coupon amount/);
+  assert.equal(f.ledger.get(order.id,2).status,'pending');
+  const late=f.ledger.settle({...receipt(order),amountBaseUnits:'4000000',excessCents:300,paidAt:order.expiresAt});
+  assert.equal(late.order.status,'refund_required');
+  assert.deepEqual(f.ledger.coupons(2),[]);
+});

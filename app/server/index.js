@@ -934,6 +934,33 @@ function clubLedger() {
   if (!creator || !clubMerchant) throw Object.assign(new Error('Paid club entry is not configured.'),{status:503});
   return entryLedger ||= createClubEntryLedger({db,clubs:organizerClubs,grantBonus:organizerBilling.grantEntryFeeCredit,publisherUserId:creator.owner_user_id,merchantId:clubMerchant});
 }
+// A hosted payment page can close before the user returns. Only settle receipts
+// the merchant API has already matched to an open order on this installation.
+if (clubMerchant && process.env.NERVIXPAY_CLUB_TOKEN && process.env.DANGG_CLUB_ENTRY_PUBLISHER_ID) {
+  let checking = false;
+  setInterval(async () => {
+    if (checking) return;
+    checking = true;
+    try {
+      if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='club_entry_orders'").get()) return;
+      const orders = db.prepare("SELECT id,user_id,reference FROM club_entry_orders WHERE merchant_id=? AND status='pending' AND expires_at>?")
+        .all(clubMerchant,new Date().toISOString());
+      if (!orders.length || !await clubProvider.ready()) return;
+      const open = new Map(orders.map(row=>[row.reference,row]));
+      for (const payment of await clubProvider.recentPayments()) {
+        const row = open.get(payment.customerReference);
+        if (!row || payment.status !== 'paid' || payment.test !== false) continue;
+        try {
+          const ledger = clubLedger();
+          const order = ledger.get(row.id,row.user_id);
+          ledger.settle(verifyClubEntryPayment(order,payment,{clubCoupons:true}));
+          open.delete(row.reference);
+        } catch { console.warn('Club payment requires review'); }
+      }
+    } catch { console.warn('Club payment check unavailable'); }
+    finally { checking = false; }
+  },30000).unref();
+}
 function clubBlocksTable(row,userId) {
   return row?.private && !row.play_money && db.prepare('SELECT 1 FROM organizer_club_profiles WHERE owner_id=?').get(row.owner_id) && !organizerClubs.canEnter(row.owner_id,userId);
 }
@@ -3246,6 +3273,23 @@ const server = http.createServer(async (req, res) => {
       }
       return json(res,404,{error:'Club route not found.'});
     }
+    if (p === '/api/club-entry/coupons') {
+      const actor = requireUser(req,res); if (!actor) return;
+      if (publicUser(actor).is_guest) return json(res,403,{error:'Sign in to use coupons.'});
+      res.setHeader('Cache-Control','private, no-store');
+      if (req.method === 'GET') {
+        if (!clubMerchant || !process.env.DANGG_CLUB_ENTRY_PUBLISHER_ID) return json(res,200,{coupons:[]});
+        return json(res,200,{coupons:clubLedger().coupons(actor.id)});
+      }
+      if (req.method !== 'POST') return json(res,405,{error:'Method not allowed.'});
+      if (clubVerificationLimiter.isBlocked(actor.id)) return json(res,429,{error:'Try again shortly.'});
+      clubVerificationLimiter.record(actor.id);
+      const body = await readBody(req);
+      if (!body || typeof body !== 'object') return json(res,400,{error:'Invalid coupon request.'});
+      if (body.organizerId === null && !organizerBilling.membershipActive(actor.id,'organizer'))
+        return json(res,403,{error:'Active Organizer membership required for service fees.'});
+      return json(res,200,{coupons:clubLedger().redeem(actor.id,body)});
+    }
     const verifyEntry = p.match(/^\/api\/club-entry\/orders\/([a-f0-9-]{36})\/verify$/);
     if (verifyEntry && req.method==='POST') {
       const actor=requireUser(req,res); if (!actor) return;
@@ -3254,7 +3298,7 @@ const server = http.createServer(async (req, res) => {
       const ledger=clubLedger(), order=ledger.get(verifyEntry[1],actor.id);
       if (!await clubProvider.ready()) return json(res,503,{error:'Payment verification unavailable.'});
       const body=await readBody(req);
-      const receipt=verifyClubEntryPayment(order,await clubProvider.payment(body.paymentId));
+      const receipt=verifyClubEntryPayment(order,await clubProvider.payment(body.paymentId),{clubCoupons:true});
       const settled=ledger.settle(receipt);
       if (settled.order.status!=='settled') return json(res,409,{error:'Payment received; refund review required.'});
       return json(res,200,{order:{id:order.id,status:'settled',amountCents:order.feeCents,checkoutUrl:null},membership:{status:'approved'}});

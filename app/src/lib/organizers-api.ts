@@ -33,7 +33,11 @@ async function request<T>(path: string, method = 'GET', body?: unknown): Promise
   return data as T;
 }
 
+export type ClubCoupon = {code:string; issuedCents:number; remainingCents:number; createdAt:string};
 export const organizersApi = {
+  coupons: () => request<{coupons:ClubCoupon[]}>('/api/club-entry/coupons'),
+  redeemCoupon: (body:{code:string; amountCents:number; organizerId:number|null; key:string}) =>
+    request<{coupons:ClubCoupon[]}>('/api/club-entry/coupons','POST',body),
   library: (id:number) => request<{plugins:{id:string;name:string;summary:string;category:string;visible?:boolean}[]}>(`/api/organizers/${id}/library`),
   showPlugin: (productId: string, visible: boolean) => request<{visible:boolean}>('/api/organizers/me/public-plugin', 'POST', {productId,visible}),
   pluginOrders: () => request<{orders:{id:string;name:string;status:string;price_cents:number;currency:string;created_at:string}[]}>('/api/organizers/me/plugin-orders'),
