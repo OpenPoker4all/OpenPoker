@@ -18,6 +18,15 @@ export function saveRoomSnapshot(room, { liveTables, db, now = Date.now(), voidL
   if (!room || room.winner) return { ok: false, reason: 'finished' };
   if (!voidLiveHands && roomHasHandInProgress(room, liveTables)) return { ok: false, reason: 'hand in progress' };
   const state = voidLiveHands ? room.snapshot({ voidLiveHands: true }) : room.snapshot();
+  // Battle has a fixed field. A partially restored room must not replace the
+  // last complete checkpoint, even during a shutdown with live hands.
+  if (room.tournament?.mysteryBattle && state.entrants > 0) {
+    const accounted = new Set((state.finished || []).map(p => p.id));
+    for (const flight of state.flights || []) {
+      for (const player of flight.players || []) accounted.add(player.id);
+    }
+    if (accounted.size !== state.entrants) return { ok: false, reason: 'incomplete Battle field' };
+  }
   state.savedAt = now;
   const json = JSON.stringify(state);
   db.prepare(`INSERT INTO tourney_state (tournament_id, state, updated_at) VALUES (?, ?, datetime('now'))
