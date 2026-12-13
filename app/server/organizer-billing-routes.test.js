@@ -54,21 +54,46 @@ test('enforced organizer billing covers funding, memberships, setup, sessions, r
     assert.equal(provisionedDb.prepare('SELECT owner_id FROM organizer_club_profiles WHERE owner_id=?').get(owner.user.id).owner_id, owner.user.id);
     assert.equal(provisionedDb.prepare("SELECT entry_fee_cents FROM organizer_club_profiles WHERE owner_id=?").get(owner.user.id).entry_fee_cents, 0);
     assert.equal(provisionedDb.prepare('SELECT slug FROM organizer_club_slugs WHERE owner_id=?').get(owner.user.id).slug, 'billing-owner');
-    const productId = 'squeeze-3d';
-    provisionedDb.prepare("INSERT INTO marketplace_entitlements(product_id,user_id,created_at,updated_at) VALUES(?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)").run(productId, owner.user.id);
     provisionedDb.close();
+    const productId = 'squeeze-3d';
+    const visibility = '/api/organizers/me/public-plugin';
+    const library = async (id = productId) => {
+      const result = await srv.get(`/api/organizers/${owner.user.id}/library`, { token: owner.token });
+      assert.equal(result.status, 200);
+      return result.data.plugins.find(plugin => plugin.id === id);
+    };
+    const manager = 'cash-games-manager';
+    const isListed = async () => (await srv.get('/api/tenant?slug=billing-owner')).data.casino.plugins.some(p => p.id === manager);
+    assert.equal(await isListed(), true);
+    assert.equal((await library(manager)).visible, true);
+    const hide = {productId: manager, visible: false};
+    assert.equal((await srv.post(visibility, {token: stranger.token, body: hide})).status, 403);
+    assert.equal((await srv.post(visibility, {token: owner.token, body: {...hide, visible: 'false'}})).status, 400);
+    await postOk(srv, visibility, owner.token, hide);
+    assert.equal(await isListed(), false);
+    assert.equal((await library(manager)).visible, false);
+    const access = (await srv.get('/api/marketplace/management/me', {token: owner.token})).data.access;
+    assert.equal(access.find(entry => entry.product_id === manager).can_manage, true);
+    await postOk(srv, visibility, owner.token, {...hide, visible: true});
+    assert.equal(await isListed(), true);
+    assert.equal(await library(), undefined);
+    assert.equal((await srv.post(visibility, {token: owner.token, body: {productId,visible:true}})).status,403);
+    await postOk(srv, '/api/admin/marketplace/entitlements', admin,
+      { product_id: productId, user_id: owner.user.id, expires_at: future(24) });
+    assert.equal((await library()).visible, false);
     const publicSite = async () => {
       const casino = (await srv.get('/api/tenant?slug=billing-owner')).data.casino;
       return {...casino, plugins: casino.plugins.filter(plugin => plugin.id === productId)};
     };
     assert.deepEqual((await publicSite()).plugins, []);
-    const visibility = '/api/organizers/me/public-plugin';
     assert.equal((await srv.post(visibility, {token: stranger.token, body: {productId,visible:true}})).status,403);
     await postOk(srv, visibility, owner.token, {productId,visible:true});
+    assert.equal((await library()).visible, true);
     const listed = (await publicSite()).plugins;
     assert.deepEqual(listed.map(p => p.id), [productId]);
     assert.ok(!('accessKey' in listed[0]));
     await postOk(srv, visibility, owner.token, {productId,visible:false});
+    assert.equal((await library()).visible, false);
     assert.deepEqual((await publicSite()).plugins, []);
 
     const contributor = await postOk(srv, `${BILLING}/subscribe`, owner.token, { role: 'contributor', idempotencyKey: 'membership-contributor-1' });

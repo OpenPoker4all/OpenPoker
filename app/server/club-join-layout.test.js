@@ -1,0 +1,14 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+test('club visitors see membership options before chip controls and a matching-amount warning', () => {
+  const page = readFileSync(new URL('../src/pages/Organizers.tsx', import.meta.url), 'utf8');
+  const join = page.indexOf('className="org-join"');
+  assert.ok(join >= 0 && join < page.indexOf('<OrganizerFunding'));
+  assert.ok(join < page.indexOf('<OrganizerCashOut'));
+  assert.ok(page.includes('Request to join for free'));
+  assert.ok(page.includes('matching decimal'));
+  assert.ok(page.includes('!selected.verifiedMembershipAvailable'));
+});

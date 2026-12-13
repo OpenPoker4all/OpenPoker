@@ -4,6 +4,7 @@ import { marketplaceApi as api } from '../lib/marketplace-api';
 import { fallbackArt } from '../lib/gamingoFallback';
 import { gamingoReturnRoute, gamingoReturnUrlRoute } from '../lib/gamingoReturn';
 import { useApp } from '../lib/store';
+import { GoldSurfaceLabel, ProtectedImage } from './BrowserSurface';
 import './gamingo-free-play.css';
 
 /** Cover art, laid over a monogram stand-in that shows when a game has no cover or it fails to load. */
@@ -11,7 +12,7 @@ function GameArt({id,title,cover}:{id:string;title:string;cover?:string}) {
   const art=fallbackArt(id,title);
   return <span className="gg-art" style={{['--gg-hue' as string]:art.hue} as CSSProperties}>
     <b className="gg-mono" aria-hidden="true">{art.monogram}<small>{title}</small></b>
-    {cover?<img src={cover} alt="" loading="lazy" onError={e=>{e.currentTarget.hidden=true}}/>:null}<i aria-hidden="true">▶</i></span>;
+    {cover?<ProtectedImage src={cover} alt="" loading="lazy" onError={e=>{e.currentTarget.hidden=true}}/>:null}<i aria-hidden="true">▶</i></span>;
 }
 
 type DesktopGameBridge = { openGame?: (url: string, title?: string) => Promise<unknown>; closeGame?: () => Promise<unknown> };
@@ -96,9 +97,9 @@ export function GamingoFreePlay({manage=false}:{manage?:boolean}) {
   const feature=data.games.find(g=>g.id==='astro-orbit-2099'&&g.cover)??data.games.find(g=>g.cover);
   return <section className="gg-lobby" aria-label="Gamingo Play Money">
     <header className="gg-hero">
-      <img className="gg-hero-art" src="/assets/gamingo/emerald-orbit.webp" alt="" fetchPriority="high" />
+      <ProtectedImage className="gg-hero-art" src="/assets/gamingo/emerald-orbit.webp" alt="" fetchPriority="high" />
       <div className="gg-hero-copy"><small>OpenPlayers Casino · Play Money</small><h2>Gamingo</h2><p>Free games. No deposits or cash prizes.</p>
-      {feature&&<button onClick={()=>launch(feature.id,feature.title)}>▶ Play {feature.title}</button>}</div>
+      {feature&&<button onClick={()=>launch(feature.id,feature.title)}><GoldSurfaceLabel>▶ Play {feature.title}</GoldSurfaceLabel></button>}</div>
     </header>
     <h3 className="gg-heading">All games <span>{data.games.length}</span></h3>
     {error&&<p role="alert">{error}</p>}

@@ -1,4 +1,4 @@
-.browser-surface, .browser-artwork { display: none; }
+.browser-menu, .browser-surface, .browser-artwork { display: none; }
 @media (display-mode: browser) and (forced-colors: none) and (max-width: 760px) {
   :is(.mt-row, .mt-tag, .mt-chip, .mt-seats, .login2-cta, .login2-splash-guest, .mobile-nav, .p-topbar):has(> .browser-surface) {
     isolation: isolate;
@@ -20,6 +20,11 @@ canvas.browser-image, img.phone-chip-art, img.phone-rail { display: none; }
 @media (display-mode: browser) and (forced-colors: none) and (max-width: 760px) {
   img:has(+ canvas.browser-image.painted) { display: none !important; }
   canvas.browser-image.painted { display: block; pointer-events: none; }
+  .gg-art canvas.browser-image { position: relative; width: 100%; height: 100%; object-fit: cover; }
+  .gg-hero-copy button:has(> .browser-surface) { isolation: isolate; position: relative; }
+  .gg-hero:has(canvas.browser-image) .gg-hero-copy small,
+  .me:has(.browser-image) .me-hero-copy small,
+  .profile-workspace-tabs:has(.browser-surface) button:not(.active) { color: #fff3dc; }
   .mc-hero canvas.browser-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .mc-art canvas.browser-image { width: 100%; height: 100%; object-fit: cover; object-position: 85% center; }
   .mc-feature canvas.browser-image { width: 86px; height: 108px; border-radius: 10px; object-fit: cover; border: 1px solid rgba(242, 196, 92, .3); }
@@ -31,6 +36,9 @@ canvas.browser-image, img.phone-chip-art, img.phone-rail { display: none; }
   .me-hero canvas.me-hero-art { position: absolute; }
   :is(.mp-role-intro article, .mp-product):has(> .browser-surface) { isolation: isolate; position: relative; }
   @media (orientation: portrait) {
+    .table-screen:has(> .browser-surface) { isolation: isolate; }
+    .table-screen .table-topbar .table-menu-btn:has(.browser-menu)::before { display: none; }
+    .table-menu-btn .browser-menu { display: block; position: absolute; left: 9px; top: 10px; width: calc(100% - 18px); height: 12px; pointer-events: none; }
     .stage-portrait:has(> canvas.phone-rail.painted)::before { visibility: hidden; }
     .stage-portrait canvas.phone-rail.painted { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; }
     .table-tournament.theme-green canvas.phone-rail.painted { filter: saturate(.08) brightness(.65); }

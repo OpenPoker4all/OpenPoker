@@ -17,3 +17,11 @@ test('browser artwork preserves SVG proportions and caps decorative backing stor
   assert.deepEqual(artworkSize(4096, 2048, 2), [1440, 720]);
   assert.equal(artworkSize(0, 10, 1), null);
 });
+
+test('the published Gamingo catalog protects the hero, lazy covers and play button', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('../src/components/GamingoFreePlay.tsx', import.meta.url), 'utf8');
+  assert.ok(/<ProtectedImage className="gg-hero-art"/.test(source));
+  assert.ok(/<ProtectedImage src=\{cover\}.*loading="lazy".*onError=/.test(source));
+  assert.ok(source.includes('<GoldSurfaceLabel>▶ Play'));
+});
