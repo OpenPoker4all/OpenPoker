@@ -125,3 +125,20 @@ test('a save refused because a flight is in a hand is retried in the shutdown fo
   await new Promise((resolve) => setTimeout(resolve, 30));
   assert.deepEqual(calls, [false, true], 'the plain save was refused, the voiding save followed');
 });
+
+test('shutdown checkpoint survives delayed saves and sweeps after tables are removed', async () => {
+  const { owner, saved } = harness();
+  const active = owner.ensure({ id: 'battle', status: 'running' });
+  let sweeps = 0;
+  active.sweep = () => { sweeps++; };
+  owner.schedule(active);
+  owner.flushAll({ voidLiveHands: true, shutdown: true });
+  assert.deepEqual(saved, ['battle']);
+  // HTTP draining can keep the process alive after the table map is cleared.
+  await new Promise(resolve => setTimeout(resolve, 25));
+  owner.scheduleAll();
+  owner.sweepAll();
+  await new Promise(resolve => setTimeout(resolve, 25));
+  assert.deepEqual(saved, ['battle']);
+  assert.equal(sweeps, 0);
+});

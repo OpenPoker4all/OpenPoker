@@ -64,6 +64,7 @@ export class TournamentRoomOwner {
   }
 
   save(room, opts = {}) {
+    if (this.stopped) return { ok: false, reason: 'shutdown' };
     if (!room || room.winner) return { ok: false, reason: 'finished' };
     try {
       return this.saveSnapshot(room, opts);
@@ -73,6 +74,7 @@ export class TournamentRoomOwner {
   }
 
   schedule(room) {
+    if (this.stopped) return;
     if (!room || room.winner || this.saveTimers.has(room.id)) return;
     const timer = setTimeout(() => {
       this.saveTimers.delete(room.id);
@@ -98,8 +100,15 @@ export class TournamentRoomOwner {
   }
 
   /** Save every room; `{ voidLiveHands: true }` at shutdown so a mid-hand room is saved too. */
-  flushAll(opts = {}) {
+  flushAll({ shutdown = false, ...opts } = {}) {
+    // During HTTP drain the table map is already empty. Never save it over
+    // the final checkpoint or let the next sweep prune the saved flights.
+    if (shutdown) {
+      for (const timer of this.saveTimers.values()) clearTimeout(timer);
+      this.saveTimers.clear();
+    }
     for (const room of this.rooms.values()) this.save(room, opts);
+    if (shutdown) this.stopped = true;
   }
 
   restoreRunning(rows) {
@@ -115,6 +124,7 @@ export class TournamentRoomOwner {
   }
 
   sweepAll() {
+    if (this.stopped) return;
     for (const room of this.rooms.values()) {
       try {
         const result = room.sweep();
