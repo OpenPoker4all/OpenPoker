@@ -25,3 +25,9 @@ test('the published Gamingo catalog protects the hero, lazy covers and play butt
   assert.ok(/<ProtectedImage src=\{cover\}.*loading="lazy".*onError=/.test(source));
   assert.ok(source.includes('<GoldSurfaceLabel>▶ Play'));
 });
+
+test('Samsung browser prize amounts remain readable without clipped gradients', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const css = await readFile(new URL('../src/components/browser-surface.css', import.meta.url), 'utf8');
+  assert.ok(/\.me:has\(\.browser-image\) \.me-prize b\s*\{\s*background: none; color: #fff3cc;/.test(css));
+});
