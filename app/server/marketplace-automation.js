@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Automated Marketplace Checkout & Signed NervixPay Webhook Settlement Engine.
-// Never trusts browser redirects: every settlement verifies the HMAC-SHA256
-// rawBody signature + server-bound order/merchant/network/token/baseUnits.
+// Accept only signed events or receipts retrieved directly with the publisher credential.
+import { createClubEntryProvider, verifyClubEntryPayment } from './club-entry-provider.js';
 import { marketplaceCommissionCents, verifyMarketplaceWebhook } from './marketplace-commerce.js';
 
 const NERVIXPAY_ORIGIN = 'https://nervixpay.live';
@@ -32,6 +32,7 @@ function merchantSecret(id) {
 
 export function createMarketplaceAutomation({
   merchantWebhookSecret = merchantSecret,
+  receiptMerchant = process.env.OPENPLAYERS_MARKETPLACE_RECEIPT_MERCHANT || '',
   db,
   commerce,
   billing,
@@ -81,7 +82,9 @@ export function createMarketplaceAutomation({
     const stamp = new Date(now()).toISOString();
     return offers.filter(row => {
       if (row.access_scope !== 'player' && !billing.membershipActive(buyerUserId,'organizer')) return false;
-      if (!merchantWebhookSecret(row.nervixpay_merchant_id) || commerce.hasPaidAccess(buyerUserId,row.id) || !billing.membershipActive(row.owner_user_id,'contributor')
+      const canReadReceipts = receiptMerchant && receiptMerchant === row.nervixpay_merchant_id && row.price_cents <= 100000;
+      if (!canReadReceipts && !merchantWebhookSecret(row.nervixpay_merchant_id)) return false;
+      if (commerce.hasPaidAccess(buyerUserId,row.id) || !billing.membershipActive(row.owner_user_id,'contributor')
         || commerce.balance(row.publisher_id).available_cents + expired.get(row.publisher_id,stamp).cents < marketplaceCommissionCents(row.price_cents)) return false;
       const connection = resolvePublisherConnection(row.owner_user_id);
       return connection?.token && connection.merchantId === row.nervixpay_merchant_id;
@@ -176,6 +179,42 @@ export function createMarketplaceAutomation({
     };
   }
 
+  // The merchant may already use its single webhook for another project.
+  // Read only bound Creator orders and keep late receipts in the ledger's review flow.
+  async function reconcileCreatorPayments() {
+    if (!receiptMerchant) return 0;
+    const orders = db.prepare(`SELECT o.price_cents, o.created_at AS ordered_at, p.owner_user_id, b.*
+      FROM marketplace_orders o JOIN marketplace_payment_bindings b ON b.order_id=o.id
+      JOIN marketplace_publishers p ON p.id=o.publisher_id
+      WHERE b.provider='nervixpay' AND b.merchant_id=? AND p.nervixpay_merchant_id=b.merchant_id
+        AND o.product_id LIKE 'contrib-%' AND o.status IN ('awaiting_payment','expired','cancelled')
+        AND o.expires_at>?`).all(receiptMerchant,new Date(now()-86400000).toISOString());
+    if (!orders.length) return 0;
+    const owners = new Set(orders.map(row => row.owner_user_id));
+    const connection = Array.from(owners, id => resolvePublisherConnection(id))
+      .find(conn => conn?.token && conn.merchantId === receiptMerchant);
+    if (!connection) return 0;
+    const provider = createClubEntryProvider({...connection,fetchImpl});
+    const byLink = new Map(orders.map(row=>[row.provider_order_id,row]));
+    let settled = 0;
+    for (const payment of await provider.recentPayments()) {
+      const row = byLink.get(payment?.paymentLinkId);
+      if (!row || payment.status !== 'paid'
+        || typeof payment.id !== 'string' || !UUID_RE.test(payment.id)
+        || Date.parse(payment.paidAt) < Date.parse(row.ordered_at) || Date.parse(payment.paidAt) > now()) continue;
+      try {
+        verifyClubEntryPayment({id:row.order_id,reference:row.order_id,paymentLinkId:row.provider_order_id,
+          feeCents:row.price_cents,expectedToken:row.token,expectedNetwork:row.network},payment);
+      } catch { continue; }
+      const result = commerce.settleOrder({providerOrderId:row.provider_order_id,paymentId:payment.id,
+        transactionId:payment.transactionId,merchantId:receiptMerchant,network:row.network,token:row.token,
+        amountBaseUnits:row.amount_base_units,paidAt:payment.paidAt,actor:'nervixpay-receipt'});
+      byLink.delete(row.provider_order_id);
+      if (!result.replayed && result.order.status==='paid') settled++;
+    }
+    return settled;
+  }
+
   // Untrusted link id selects a candidate key only. Authenticate the original bytes
   // before processing any fields. A merchant cannot sign operator credit events.
   function merchantPayment(rawBody, header) {
@@ -261,5 +300,5 @@ export function createMarketplaceAutomation({
     fail(`Unsupported webhook event type: ${payload.type}`, 400, 'webhook_unsupported');
   }
 
-  return { creatorOffers, creatorPurchases, createOrderCheckout, handleSignedWebhook, autoCheckoutEnabled };
+  return { reconcileCreatorPayments, creatorOffers, creatorPurchases, createOrderCheckout, handleSignedWebhook, autoCheckoutEnabled };
 }
