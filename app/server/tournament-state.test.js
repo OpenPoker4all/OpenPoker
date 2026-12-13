@@ -83,9 +83,12 @@ test('Battle keeps its last complete snapshot when live seats disappear', () => 
   full.finished = [{ id: 3 }];
   room.snapshot = () => full;
   assert.equal(saveRoomSnapshot(room, { db }).ok, true);
-  for (const players of [[], [full.flights[0].players[0]], [full.flights[0].players[0], full.flights[0].players[0]]]) {
+  const [first, second] = full.flights[0].players;
+  for (const players of [[], [first], [first, first], [first, second, first], [first, second, { id: 3, stack: 1000 }]]) {
     room.snapshot = () => ({ ...full, flights: [{ players }] });
     assert.equal(saveRoomSnapshot(room, { db, voidLiveHands: true }).ok, false);
   }
   assert.equal(db.calls.run.length, 1);
+  room.snapshot = () => ({ ...full, flights: [{ players: [first, second, { id: 3, stack: 0 }] }] });
+  assert.equal(saveRoomSnapshot(room, { db }).ok, true);
 });

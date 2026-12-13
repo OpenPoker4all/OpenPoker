@@ -21,11 +21,18 @@ export function saveRoomSnapshot(room, { liveTables, db, now = Date.now(), voidL
   // Battle has a fixed field. A partially restored room must not replace the
   // last complete checkpoint, even during a shutdown with live hands.
   if (room.tournament?.mysteryBattle && state.entrants > 0) {
-    const accounted = new Set((state.finished || []).map(p => p.id));
+    const finished = new Set((state.finished || []).map(p => p.id));
+    const seated = new Set();
     for (const flight of state.flights || []) {
-      for (const player of flight.players || []) accounted.add(player.id);
+      for (const player of flight.players || []) {
+        // A newly ranked bust may still occupy a zero-stack seat until the next tick.
+        if (seated.has(player.id) || (finished.has(player.id) && player.stack !== 0)) {
+          return { ok: false, reason: 'duplicate Battle player' };
+        }
+        seated.add(player.id);
+      }
     }
-    if (accounted.size !== state.entrants) return { ok: false, reason: 'incomplete Battle field' };
+    if (new Set([...finished, ...seated]).size !== state.entrants) return { ok: false, reason: 'incomplete Battle field' };
   }
   state.savedAt = now;
   const json = JSON.stringify(state);
