@@ -74,3 +74,30 @@ test('the server prunes bot hands on a timer and logs failures', () => {
   assert.match(server, /import \{ createHandRetention, BOT_HAND_PRUNE_EVERY_MS \} from '\.\/hand-retention\.js';/);
   assert.match(server, /setInterval\(\(\) => \{\s*try \{ handRetention\.prune\(Date\.now\(\)\); \} catch \(error\) \{ console\.error\('bot hand prune failed', error\); \}\s*\}, BOT_HAND_PRUNE_EVERY_MS\)\.unref\(\);/);
 });
+
+test('older live tournament hands survive pruning until completion without blocking later batches', () => {
+  const { db, add, ids } = fixture();
+  db.exec(`ALTER TABLE hands ADD COLUMN tournament_id TEXT;
+    CREATE TABLE tournaments(id TEXT PRIMARY KEY, status TEXT);
+    INSERT INTO tournaments VALUES ('scheduled','running'), ('finished','completed'), ('showcase-nlh-1','running');`);
+  const retention = createHandRetention(db, { batchSize: 1 });
+  const hand = (event) => {
+    const id = add([bot(1), bot(2)], 2 * DAY);
+    db.prepare('UPDATE hands SET tournament_id=? WHERE id=?').run(event, id);
+    return id;
+  };
+  const live = hand('scheduled');
+  hand('finished');
+  const demo = hand('showcase-nlh-1');
+  const cash = hand(null);
+  assert.equal(retention.prune(NOW), 1);
+  assert.deepEqual(ids(), [live, demo, cash]);
+  assert.equal(retention.prune(NOW), 1);
+  assert.equal(retention.prune(NOW), 1);
+  assert.equal(retention.prune(NOW), 0);
+  assert.deepEqual(ids(), [live]);
+  db.exec("UPDATE tournaments SET status='completed' WHERE id='scheduled'");
+  assert.equal(retention.prune(NOW), 1);
+  assert.deepEqual(ids(), []);
+  db.close();
+});

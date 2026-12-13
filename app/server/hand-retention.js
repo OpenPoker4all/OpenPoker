@@ -1,5 +1,5 @@
 // Bot-only hand histories (showcase events, bot-filled tables) are pruned after a day.
-// They were 98.5% of saved hands on 2026-12-06 and filled the live disk; nobody replays them.
+// They were 98.5% of saved hands on 2026-12-06 and filled the live disk.
 // A hand is bot-only when every seat still in it is marked isBot === true. Hands a person
 // played, hands a report points at, and rows whose players cannot be read are always kept.
 
@@ -25,8 +25,15 @@ export function createHandRetention(db, { maxAgeMs = BOT_HAND_RETENTION_MS, batc
   if (!Number.isSafeInteger(batchSize) || batchSize < 1) throw new Error('batchSize must be a positive integer.');
   const hasReports = Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='reports'").get());
   const keepReported = hasReports ? 'AND (h.hand_id IS NULL OR NOT EXISTS (SELECT 1 FROM reports r WHERE r.hand_id = h.hand_id))' : '';
+  // Unfinished tournaments need every hand for recovery and settlement.
+  // Continuous showcase games still use the ordinary bot retention window.
+  const hasTournaments = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='tournaments'").get();
+  const keepRunning = hasTournaments ? `AND NOT EXISTS (
+    SELECT 1 FROM tournaments t WHERE t.id = h.tournament_id
+      AND t.status = 'running' AND t.id NOT GLOB 'showcase-*'
+  )` : '';
   const remove = db.prepare(`DELETE FROM hands WHERE id IN (
-    SELECT h.id FROM hands h WHERE h.created_at < ? AND ${BOT_ONLY} ${keepReported} ORDER BY h.id LIMIT ?
+    SELECT h.id FROM hands h WHERE h.created_at < ? ${keepRunning} AND ${BOT_ONLY} ${keepReported} ORDER BY h.id LIMIT ?
   )`);
 
   /** Deletes up to one batch of bot-only hands older than the window; returns how many. */
