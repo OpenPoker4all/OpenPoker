@@ -167,6 +167,7 @@ import { createOrganizerBilling } from './organizer-billing.js';
 import { createSqueeze3dRoutes } from './squeeze-3d.js';
 import { createOrganizerBillingRoutes } from './organizer-billing-routes.js';
 import { cashRakeConfig, validateCashRake } from './cash-rake.js';
+import { validExchangeTotal } from './club-entry-price.js';
 import { createClubEntryProvider, verifyClubEntryPayment, clubEntryCheckoutUrl } from './club-entry-provider.js';
 import { createClubEntryLedger } from './club-entry-ledger.js';
 import { randomUUID as clubOrderKey } from 'node:crypto';
@@ -3263,12 +3264,20 @@ const server = http.createServer(async (req, res) => {
         const freeClubMembership = club.entryFeeCents === 0 && body.membership === 'verified';
         if (club.entryFeeCents === 0 && !freeClubMembership) return json(res,409,{error:'Free clubs use a request to join unless verified membership is explicitly selected.'});
         const quotedFeeCents = freeClubMembership ? 100 : club.entryFeeCents;
+        const checkoutCents = body.checkoutCents === undefined ? quotedFeeCents : body.checkoutCents;
+        const exchange = checkoutCents !== quotedFeeCents;
+        if (exchange && (!freeClubMembership || !validExchangeTotal(checkoutCents))) return json(res,400,{error:'Choose a net amount from 2 to 10 whole USDT.'});
         const links = JSON.parse(process.env.DANGG_VERIFIED_CLUB_LINKS || '{}');
-        const link = freeClubMembership ? process.env.DANGG_FREE_CLUB_USDT_LINK : links[quotedFeeCents];
+        let link = freeClubMembership ? process.env.DANGG_FREE_CLUB_USDT_LINK : links[quotedFeeCents];
         const configured = freeClubMembership ? await clubProvider.linkSupports(link,100,'bnb','USDT') : link && await clubProvider.ready();
         if (!configured) return json(res,503,{error:freeClubMembership?'Verified 1 USDT membership is not available for this club.':'Paid club entry is not configured for this price.'});
-        const order = clubLedger().create({organizerId,userId:actor.id,quotedFeeCents,paymentLinkId:link,idempotencyKey:clubOrderKey(),freeClubMembership,...(freeClubMembership?{expectedNetwork:'bnb',expectedToken:'USDT'}:{})});
-        return json(res,200,{paymentReady:true,order:{id:order.id,status:order.status,amountCents:order.feeCents,expiresAt:order.expiresAt,checkoutUrl:clubEntryCheckoutUrl(order,freeClubMembership?'bnb:USDT':'bnb:USDC')}});
+        if (exchange) {
+          if (club.membershipStatus === 'rejected') return json(res,403,{error:'Membership declined.'});
+          clubLedger(); // Require an approved publisher before creating a merchant link.
+          link = await clubProvider.linkForFee(db, checkoutCents, true);
+        }
+        const order = clubLedger().create({organizerId,userId:actor.id,quotedFeeCents,checkoutCents,paymentLinkId:link,idempotencyKey:clubOrderKey(),freeClubMembership,...(freeClubMembership?{expectedNetwork:'bnb',expectedToken:'USDT'}:{})});
+        return json(res,200,{paymentReady:true,order:{id:order.id,status:order.status,amountCents:order.feeCents,checkoutCents:order.checkoutCents,expiresAt:order.expiresAt,checkoutUrl:clubEntryCheckoutUrl(order,freeClubMembership?'bnb:USDT':'bnb:USDC')}});
       }
       return json(res,404,{error:'Club route not found.'});
     }

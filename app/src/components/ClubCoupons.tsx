@@ -13,13 +13,37 @@ export function ClubCoupons({ club, onJoined }: { club?: OrganizerClub; onJoined
   const request = useRef<{ signature: string; key: string } | null>(null);
   const account = user && !user.is_guest ? user.id : null;
   useEffect(() => {
-    let current = true;
     setCoupons([]);
-    if (account) organizersApi.coupons().then(data => {
-      if (current) setCoupons(data.coupons);
-    }).catch(() => { if (current && !club) setMessage('Could not load coupons. Please reopen Promotions.'); });
-    return () => { current = false; };
+    setMessage('');
   }, [account, club?.ownerId]);
+
+  useEffect(() => {
+    if (!account || busy) return;
+    let current = true;
+    let loading = false;
+    const failure = 'Could not load coupons. Retrying shortly.';
+    const refresh = async () => {
+      if (document.hidden || loading) return;
+      loading = true;
+      try {
+        const data = await organizersApi.coupons();
+        if (current) {
+          setCoupons(data.coupons);
+          setMessage(previous => previous === failure ? '' : previous);
+        }
+      } catch {
+        if (current && !club) setMessage(failure);
+      } finally { loading = false; }
+    };
+    void refresh();
+    const timer = window.setInterval(refresh, 30000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      current = false;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [account, club?.ownerId, busy]);
 
   if (!account) return null;
   const available = coupons.filter(c => c.remainingCents > 0 && c.remainingCents >= (club?.entryFeeCents || 0));

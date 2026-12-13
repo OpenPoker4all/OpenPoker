@@ -105,3 +105,15 @@ test('only Club overpayment verification accepts a larger live receipt, ignoring
   for(const patch of [{status:'pending'},{test:true},{customerReference:'bad'},{amountBaseUnits:'4005500'},{amountReceivedBaseUnits:'999999'}])
     assert.throws(()=>verifyClubEntryPayment(order,{...larger,...patch},options));
 });
+
+test('exchange quotes require the bound asset, amount and reference before coupon issuance', () => {
+  const exchange = {...order, expectedNetwork:'bnb', expectedToken:'USDT', checkoutCents:400};
+  const receipt = {...paid, network:'bnb', currencyToken:'USDT', amountBaseUnits:'4000100000000000000', amountReceivedBaseUnits:'4000000000000000000'};
+  const verify = patch => verifyClubEntryPayment(exchange, {...receipt,...patch}, {clubCoupons:true});
+  assert.equal(verify({}).excessCents,300);
+  assert.equal(verify({amountReceivedBaseUnits:receipt.amountBaseUnits}).excessCents,300);
+  for (const patch of [{amountReceivedBaseUnits:'3999999999999999999'}, {amountBaseUnits:'1000100000000000000'}, {currencyToken:'USDC'}, {customerReference:'other'}, {status:'pending'}, {test:true}]) {
+    assert.throws(() => verify(patch));
+  }
+  assert.throws(() => verifyClubEntryPayment(exchange,receipt));
+});

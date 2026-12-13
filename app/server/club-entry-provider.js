@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // NervixPay's merchant-scoped API is the authority; browser messages only request a recheck.
+import { validExchangeTotal } from './club-entry-price.js';
 const ORIGIN = 'https://nervixpay.live';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SCOPES = ['integrations:verify', 'payment_links:read', 'payment_links:write', 'payments:read'];
@@ -26,7 +27,10 @@ export function verifyClubEntryPayment(order, payment, { clubCoupons = false } =
   const cent = 10n ** BigInt(decimals - 2);
   const quoted = units(payment.amountBaseUnits), received = units(payment.amountReceivedBaseUnits);
   // Accept the provider's sub-cent matching suffix and verified round-amount rescue, never an underpayment.
-  if (quoted < expected || quoted >= expected + cent || received < expected || (!clubCoupons && received >= expected + cent)) fail('The settled amount does not match the entry price.');
+  const total = order.checkoutCents ?? order.feeCents;
+  if (total !== order.feeCents && (!clubCoupons || !validExchangeTotal(total) || order.feeCents !== 100 || order.expectedNetwork !== 'bnb' || order.expectedToken !== 'USDT')) fail('Invalid exchange quote.');
+  const requested = BigInt(total) * cent;
+  if (quoted < requested || quoted >= requested + cent || received < requested || (!clubCoupons && received >= expected + cent)) fail('The settled amount does not match the entry price.');
   if (typeof payment.transactionId !== 'string' || !payment.transactionId || payment.transactionId.length > 200 || !payment.paidAt || !Number.isFinite(Date.parse(payment.paidAt)) || typeof payment.recipientWallet !== 'string' || !payment.recipientWallet) fail('The payment has no final settlement evidence.');
   const excess = (received - expected) / cent;
   if (excess > BigInt(Number.MAX_SAFE_INTEGER)) fail('Overpayment requires review.');
@@ -71,33 +75,36 @@ export function createClubEntryProvider({ token, merchantId, fetchImpl = fetch, 
     pendingCapabilities.set(key,task);
     try { return await task; } finally { pendingCapabilities.delete(key); }
   }
-  async function linkForFee(db, feeCents) {
+  async function linkForFee(db, feeCents, exchange = false) {
+    if (exchange && !validExchangeTotal(feeCents)) fail('Invalid exchange total.', 400);
+    const table = exchange ? 'club_exchange_provider_links' : 'club_entry_provider_links';
+    const key = table + ':' + feeCents;
     if (!Number.isSafeInteger(feeCents) || feeCents < 1 || feeCents > 100000) fail('Invalid entry fee.', 400);
     if (!await ready()) fail('Club Entry payments are not configured yet.', 503);
-    if (pendingLinks.has(feeCents)) return pendingLinks.get(feeCents);
+    if (pendingLinks.has(key)) return pendingLinks.get(key);
     const task = (async () => {
-      db.exec(`CREATE TABLE IF NOT EXISTS club_entry_provider_links (merchant_id TEXT NOT NULL,fee_cents INTEGER NOT NULL,link_id TEXT NOT NULL,PRIMARY KEY(merchant_id,fee_cents))`);
-      const saved = db.prepare('SELECT link_id FROM club_entry_provider_links WHERE merchant_id=? AND fee_cents=?').get(merchantId, feeCents);
-      const valid = link => link?.mode === 'live' && link.active === true && link.linkType === 'embed' && UUID.test(link.id) && Array.isArray(link.prices) && link.prices.length > 0 && link.prices.every(p => (p.network === 'polygon' && p.currencyToken === 'USDC' || p.network === 'bnb' && ['USDC', 'USDT'].includes(p.currencyToken)) && p.pricingMode === 'fixed' && Number(p.amount) === feeCents / 100);
+      db.exec(`CREATE TABLE IF NOT EXISTS ${table} (merchant_id TEXT NOT NULL,fee_cents INTEGER NOT NULL,link_id TEXT NOT NULL,PRIMARY KEY(merchant_id,fee_cents))`);
+      const saved = db.prepare(`SELECT link_id FROM ${table} WHERE merchant_id=? AND fee_cents=?`).get(merchantId, feeCents);
+      const valid = link => link?.mode === 'live' && link.active === true && link.linkType === 'embed' && UUID.test(link.id) && Array.isArray(link.prices) && link.prices.length > 0 && link.prices.every(p => (!exchange || (p.network === 'bnb' && p.currencyToken === 'USDT')) && (p.network === 'polygon' && p.currencyToken === 'USDC' || p.network === 'bnb' && ['USDC', 'USDT'].includes(p.currencyToken)) && p.pricingMode === 'fixed' && Number(p.amount) === feeCents / 100);
       if (saved) {
         const found = (await request(`/payment-links?id=${encodeURIComponent(saved.link_id)}`)).items?.find(link => link.id === saved.link_id);
         if (valid(found)) return found.id;
         fail('The configured entry payment link needs operator review.', 503);
       }
-      const itemName = `OpenPlayers Club Entry USD ${price(feeCents)}`;
+      const itemName = exchange ? `OpenPlayers Club USDT ${price(feeCents)}` : `OpenPlayers Club Entry USD ${price(feeCents)}`;
       const existing = (await request('/payment-links')).items?.find(link => link.itemName === itemName && valid(link));
       const link = existing || (await request('/payment-links', {
         linkType: 'embed', itemName, displayTitle: 'OpenPlayers · Club Entry',
-        description: 'One-time club admission. Access opens after server verification. This payment does not buy player chips. Network fees are separate.',
-        prices: [{ network: 'bnb', currencyToken: 'USDC', amount: price(feeCents), pricingMode: 'fixed' }, { network: 'polygon', currencyToken: 'USDC', amount: price(feeCents), pricingMode: 'fixed' }],
+        description: exchange ? '1 USDT for Club entry. Verified excess becomes an account coupon for Club entry or Organizer fees. No withdrawals.' : 'One-time club admission. Access opens after server verification. This payment does not buy player chips. Network fees are separate.',
+        prices: exchange ? [{ network: 'bnb', currencyToken: 'USDT', amount: price(feeCents), pricingMode: 'fixed' }] : [{ network: 'bnb', currencyToken: 'USDC', amount: price(feeCents), pricingMode: 'fixed' }, { network: 'polygon', currencyToken: 'USDC', amount: price(feeCents), pricingMode: 'fixed' }],
         theme: 'dark', accentColor: '#e8c46c', backgroundColor: '#160b1e', showBranding: true, showMerchantChip: true, showExactAmountBox: true,
       })).paymentLink;
       if (!valid(link)) fail('NervixPay did not return a valid live entry link.', 503);
-      db.prepare('INSERT INTO club_entry_provider_links VALUES(?,?,?)').run(merchantId, feeCents, link.id);
+      db.prepare(`INSERT INTO ${table} VALUES(?,?,?)`).run(merchantId, feeCents, link.id);
       return link.id;
     })();
-    pendingLinks.set(feeCents, task);
-    try { return await task; } finally { pendingLinks.delete(feeCents); }
+    pendingLinks.set(key, task);
+    try { return await task; } finally { pendingLinks.delete(key); }
   }
   const payment = async paymentId => (await request(`/payments/${uuid(paymentId)}`)).payment;
   const recentPayments = async () => (await request('/payments?limit=100')).items || [];

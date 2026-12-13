@@ -39,6 +39,7 @@ export function Organizers() {
   const [knockMessage, setKnockMessage] = useState(''), [requests, setRequests] = useState<ClubRequest[]>([]), [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState({ name: '', description: '', entryFeeCents: 100 });
   const [order, setOrder] = useState<ClubOrder | null>(null), [paymentOrigin, setPaymentOrigin] = useState(''), [receiptId, setReceiptId] = useState('');
+  const [netUsdt, setNetUsdt] = useState(1);
   const [copiedSlug, setCopiedSlug] = useState('');
 
   const copyCasinoUrl = async (slug?: string) => {
@@ -79,7 +80,7 @@ export function Organizers() {
   }, [load]);
 
   const openClub = async (club: OrganizerClub) => {
-    setBusy('profile'); setError(''); setNotice(''); setOrder(null);
+    setNetUsdt(1); setBusy('profile'); setError(''); setNotice(''); setOrder(null);
     try {
       const profile = await organizersApi.profile(club.ownerId); setSelected(profile);
       if (profile.ownerId === user?.id) {
@@ -122,7 +123,7 @@ export function Organizers() {
     if (!selected) return;
     setBusy('entry'); setError('');
     try {
-      const result = await organizersApi.entry(selected.ownerId, membership);
+      const result = await organizersApi.entry(selected.ownerId, membership, membership ? netUsdt * 100 : undefined);
       if (!result.paymentReady || !result.order.checkoutUrl) { setNotice('Paid club entry is not available yet. No payment or membership was created.'); return; }
       const origin = new URL(result.order.checkoutUrl).origin;
       setPaymentOrigin(origin); setOrder(result.order);
@@ -146,7 +147,22 @@ export function Organizers() {
 
   const ranked = useMemo(() => new Map(clubs.map((club, index) => [club.ownerId, index + 1])), [clubs]);
   const membership = selected && selected.ownerId !== user?.id ? (
-    <section className="org-join"><h3>{selected.entryFeeCents ? `Club entry · ${usd(selected.entryFeeCents)}` : selected.membershipStatus === 'approved' ? 'Club membership' : 'Join this club'}</h3>{!user || user.is_guest ? <><p>Sign in to open the poker lobby. Return to Organizers to request membership.</p><button className="org-primary" onClick={() => navigate('/login')}>Sign in</button></> : selected.membershipStatus === 'approved' ? <><fieldset><legend>Your club reputation vote</legend>{[1,2,3,4,5].map(stars => <button key={stars} disabled={!!busy} aria-label={`Rate ${stars} out of 5`} onClick={() => void act('vote', () => organizersApi.vote(selected.ownerId,stars), 'Your rating was saved.')}>{stars} ★</button>)}</fieldset><p>You are an approved member of this club.</p><button onClick={() => void act('leave', () => organizersApi.leave(selected.ownerId), 'You left the club.')}>Leave club</button></> : selected.entryFeeCents === 0 ? <>{selected.membershipStatus === 'pending' ? <p>Your free request is waiting for Organizer approval. No payment is required.</p> : <form onSubmit={(event) => { event.preventDefault(); void act('knock', () => organizersApi.knock(selected.ownerId, knockMessage), 'Request to join sent.'); }}><details><summary>Add a message (optional)</summary><label>Message to the organizer<textarea maxLength={500} value={knockMessage} onChange={(e) => setKnockMessage(e.target.value)} placeholder="Introduce yourself (optional)" /></label></details><button className="org-primary" disabled={busy === 'knock'}>Request to join for free</button></form>}<div className="org-economics"><strong>Optional verified membership</strong><span>The 1 USDT fee grants membership after server verification. It does not buy chips or enable cash play. Free requests require Organizer approval.</span><span>NervixPay may add a small matching decimal. Check the exact amount and network before paying.</span></div><button type="button" className="org-primary" disabled={busy === 'entry' || !selected.verifiedMembershipAvailable} onClick={() => void startEntry('verified')}>{busy === 'entry' ? 'Checking availability…' : selected.verifiedMembershipAvailable ? 'Review 1 USDT checkout' : 'Verified 1 USDT membership unavailable'}</button></> : selected.membershipStatus === 'pending' ? <p>Your request to join is waiting for the owner.</p> : <><p>This club uses verified paid entry. NervixPay may add a small matching decimal. Check the exact amount and network before paying.</p><div className="org-economics"><strong>Club Entry terms</strong><span>Organizer receives 64¢ per $1 entry toward setup, cash-table hourly, or rescheduling fees. This credit cannot be transferred or withdrawn.</span><span>Creator allocation: 20¢ gross minus 20% platform commission = 16¢ net.</span><span>Platform receives 20¢ in royalties (16¢ organizer + 4¢ creator) before payment-provider fees. Organizers receive no USD withdrawals.</span></div><button className="org-primary" disabled={busy === 'entry'} onClick={() => void startEntry()}>{busy === 'entry' ? 'Checking availability…' : `Continue to verified ${usd(selected.entryFeeCents)} entry`}</button></>}
+    <section className="org-join"><h3>{selected.entryFeeCents ? `Club entry · ${usd(selected.entryFeeCents)}` : selected.membershipStatus === 'approved' ? 'Club membership' : 'Join this club'}</h3>{!user || user.is_guest ? <><p>Sign in to open the poker lobby. Return to Organizers to request membership.</p><button className="org-primary" onClick={() => navigate('/login')}>Sign in</button></> : selected.membershipStatus === 'approved' ? <><fieldset><legend>Your club reputation vote</legend>{[1,2,3,4,5].map(stars => <button key={stars} disabled={!!busy} aria-label={`Rate ${stars} out of 5`} onClick={() => void act('vote', () => organizersApi.vote(selected.ownerId,stars), 'Your rating was saved.')}>{stars} ★</button>)}</fieldset><p>You are an approved member of this club.</p><button onClick={() => void act('leave', () => organizersApi.leave(selected.ownerId), 'You left the club.')}>Leave club</button></> : selected.entryFeeCents === 0 ? <>{selected.membershipStatus === 'pending' ? <p>Your free request is waiting for Organizer approval. No payment is required.</p> : <form onSubmit={(event) => { event.preventDefault(); void act('knock', () => organizersApi.knock(selected.ownerId, knockMessage), 'Request to join sent.'); }}><details><summary>Add a message (optional)</summary><label>Message to the organizer<textarea maxLength={500} value={knockMessage} onChange={(e) => setKnockMessage(e.target.value)} placeholder="Introduce yourself (optional)" /></label></details><button className="org-primary" disabled={busy === 'knock'}>Request to join for free</button></form>}<div className="org-economics"><strong>Optional verified membership</strong><span>The 1 USDT fee grants membership after server verification. It does not buy chips or enable cash play. Free requests require Organizer approval.</span>
+      {selected.verifiedMembershipAvailable && <>
+        <label>Amount arriving after exchange fees
+          <select className="org-net-usdt" value={netUsdt} disabled={busy === 'entry'} onChange={event => setNetUsdt(Number(event.target.value))}>
+            {Array.from({ length: 10 }, (_, i) => <option key={i} value={i + 1}>{i + 1} USDT</option>)}
+          </select>
+        </label>
+        <span>For example, if you withdraw 5 USDT and the exchange deducts 1 USDT, choose 4 USDT.</span>
+        {netUsdt > 1 && <strong aria-live="polite">1 USDT membership + {usd((netUsdt - 1) * 100)} account coupon for Club entry or Organizer fees. No cash withdrawals.</strong>}
+        <span>Use BNB Chain. Match the checkout amount including any extra decimals. A rounded payment may need review. If you already sent funds, do not pay again.</span>
+      </>}
+    </div>
+    {error && <p role="alert">{error}</p>}
+    <button type="button" className="org-primary" disabled={busy === 'entry' || !selected.verifiedMembershipAvailable} onClick={() => void startEntry('verified')}>
+      {busy === 'entry' ? 'Checking availability…' : selected.verifiedMembershipAvailable ? `Review ${netUsdt} USDT checkout` : 'Verified 1 USDT membership unavailable'}
+    </button></> : selected.membershipStatus === 'pending' ? <p>Your request to join is waiting for the owner.</p> : <><p>This club uses verified paid entry. NervixPay may add a small matching decimal. Check the exact amount and network before paying.</p><div className="org-economics"><strong>Club Entry terms</strong><span>Organizer receives 64¢ per $1 entry toward setup, cash-table hourly, or rescheduling fees. This credit cannot be transferred or withdrawn.</span><span>Creator allocation: 20¢ gross minus 20% platform commission = 16¢ net.</span><span>Platform receives 20¢ in royalties (16¢ organizer + 4¢ creator) before payment-provider fees. Organizers receive no USD withdrawals.</span></div><button className="org-primary" disabled={busy === 'entry'} onClick={() => void startEntry()}>{busy === 'entry' ? 'Checking availability…' : `Continue to verified ${usd(selected.entryFeeCents)} entry`}</button></>}
       {selected.entryFeeCents > 0 && !['approved','rejected'].includes(selected.membershipStatus || '') &&
         <ClubCoupons key={String(user?.id) + '-' + selected.ownerId} club={selected} onJoined={refreshSelected} />}
     </section>

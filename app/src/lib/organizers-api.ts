@@ -53,7 +53,7 @@ export const organizersApi = {
   requests: () => request<{ requests: ClubRequest[] }>('/api/organizers/me/requests'),
   respond: (userId: number, decision: 'approved' | 'rejected') => request<{ status: string }>(`/api/organizers/me/requests/${userId}/respond`, 'POST', { decision }),
   leave: (id: number) => request<{ status: string }>(`/api/organizers/${id}/leave`, 'POST', {}),
-  entry: (id: number, membership?: 'verified') => request<{ order: ClubOrder; paymentReady: boolean }>(`/api/organizers/${id}/entry`, 'POST', membership ? { membership } : {}),
+  entry: (id: number, membership?: 'verified', checkoutCents?: number) => request<{ order: ClubOrder; paymentReady: boolean }>(`/api/organizers/${id}/entry`, 'POST', membership ? { membership, checkoutCents } : {}),
   order: (id: string) => request<{ order: ClubOrder; membership?: { status: string } | null }>(`/api/club-entry/orders/${encodeURIComponent(id)}`),
   verify: async (id: string, paymentId: string) => {
     for (let attempt = 0; ; attempt += 1) {
