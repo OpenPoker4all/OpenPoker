@@ -6575,7 +6575,7 @@ setInterval(flushRushQueue, 900).unref();
 // open their room, so every flight shares one blind clock from that moment.
 setInterval(() => {
   try {
-    if (startupMaintenance() || !startupTournamentRoomsRestored) return;
+    if (shuttingDown || startupMaintenance() || !startupTournamentRoomsRestored) return;
     const now=Date.now(),slot=Math.floor(now/1800000);
     if(rotationEnabled && slot!==rotationPublishedAt){
       try { rotation.publish(now); rotationPublishedAt=slot; }
@@ -6715,7 +6715,7 @@ function shutdown(signal) {
   for (const room of TOURNAMENT_ROOMS.values()) {
     try { if (!room.winner) settleFinishedHands(room); } catch (e) { console.error('shutdown settle', room.id, e); }
   }
-  try { ROOM_OWNER.flushAll({ voidLiveHands: true }); } catch { /* best effort */ }
+  try { ROOM_OWNER.flushAll({ voidLiveHands: true, shutdown: true }); } catch { /* best effort */ }
   try {
     for (const [id, entry] of [...LIVE_TABLES.entries()]) {
       // A multi-table tournament seat is not cashed out: the room snapshot restores it,
