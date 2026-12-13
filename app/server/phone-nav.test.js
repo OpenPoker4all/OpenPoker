@@ -36,8 +36,9 @@ test('home and unknown routes fall back to Home', () => {
   assert.equal(activeNavKey('/?play=10'), 'home');
 });
 
-test('login opens Holdem tables on phone and desktop', () => {
-  assert.equal(landingRoute(true), '/?play=1&game=holdem');
+test('login opens the Poker game list on phones and Holdem tables on desktop', () => {
+  assert.equal(landingRoute(true), '/?play=1');
+  assert.equal(landingRoute(true, '/casino'), '/?play=1');
   assert.equal(activeNavKey(landingRoute(true)), 'poker');
   assert.equal(landingRoute(false), '/?play=1&game=holdem');
 });
@@ -47,6 +48,6 @@ test('guest entry preserves a tournament deep link on phone and desktop', () => 
   assert.equal(landingRoute(true,route),route);
   assert.equal(landingRoute(false,route),route);
   assert.equal(landingRoute(true,'/tournaments'),'/tournaments');
-  assert.equal(landingRoute(true,'/tournaments-other'), '/?play=1&game=holdem');
+  assert.equal(landingRoute(true,'/tournaments-other'), '/?play=1');
   assert.equal(landingRoute(false,'https://example.com/tournaments'), '/?play=1&game=holdem');
 });

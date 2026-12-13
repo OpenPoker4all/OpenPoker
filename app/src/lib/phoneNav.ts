@@ -12,10 +12,10 @@ export const PHONE_NAV: readonly PhoneNavItem[] = Object.freeze([
   { key: 'organizers', label: 'Organizers', to: '/organizers', kind: 'glyph', glyph: 'organizers' },
 ]);
 
-/** Show Hold’em tables first unless a player followed a tournament invitation. */
-export function landingRoute(_phone: boolean, destination?: string): string {
+/** Phones open the Poker game list. Preserve explicit tournament invitations. */
+export function landingRoute(phone: boolean, destination?: string): string {
   if (destination?.split('?')[0] === '/tournaments') return destination;
-  return '/?play=1&game=holdem';
+  return phone ? '/?play=1' : '/?play=1&game=holdem';
 }
 
 const PREFIXES: readonly (readonly [string, string])[] = [

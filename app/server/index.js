@@ -976,6 +976,22 @@ const managementPolicy = usageBilling ? {
     })) };
   },
 } : legacyManagementPolicy;
+// Included tools default to listed. Hiding a listing never changes hosting rights.
+const managementListingKey = (owner, id) => `club_management_listing_${owner}_${id}`;
+function addManagementListings(plugins, owner, { publicSite = false, ownerView = false } = {}) {
+  const account = managementPolicy.account(owner);
+  for (const plugin of account.plugins) {
+    if (!plugin.implemented || !account.access.some(a => a.product_id === plugin.id && a.active)) continue;
+    const visible = getSetting(managementListingKey(owner, plugin.id), true) !== false;
+    if (publicSite && !visible) {
+      plugins.delete(plugin.id);
+      continue;
+    }
+    const item = plugins.get(plugin.id) ?? { id: plugin.id, name: plugin.name, summary: plugin.summary, category: 'Club management' };
+    if (ownerView && usageBilling) item.visible = visible;
+    plugins.set(plugin.id, item);
+  }
+}
 const handleManagementRoute = createManagementRoutes({ db, commerce: marketplaceCommerce, policy: managementPolicy, billing: organizerBilling, json, requireUser, requireAdmin, readBody });
 const gamingo = createGamingo({ db, billing: organizerBilling, commerce: marketplaceCommerce,
   connections: process.env.GGPOKER_GAMINGO_CONNECTIONS || '{}' });
@@ -3090,12 +3106,7 @@ const server = http.createServer(async (req, res) => {
         if (!casino?.active) return casino;
         try {
           const plugins = new Map((casino.plugins || []).map((plugin) => [plugin.id, plugin]));
-          const management = managementPolicy.account(casino.ownerId);
-          for (const plugin of management.plugins) {
-            if (plugin.implemented && management.access.some((access) => access.product_id === plugin.id && access.active) && !plugins.has(plugin.id)) {
-              plugins.set(plugin.id, { id: plugin.id, name: plugin.name, summary: plugin.summary, category: 'Club management' });
-            }
-          }
+          addManagementListings(plugins, casino.ownerId, { publicSite: true });
           if (String(casino.ownerId) === process.env.GAMINGO_CATALOG_ORGANIZER_ID && getSetting('gamingo_fun_installed_' + casino.ownerId, false) === true) {
             plugins.set('gamingo-fun', { id: 'gamingo-fun', name: 'Gamingo Slots', summary: 'Open Slots for free Play Money demos.', category: 'Play Money' });
           }
@@ -3161,11 +3172,7 @@ const server = http.createServer(async (req, res) => {
             if (plugin) plugin.visible = Boolean(product.visible);
           }
         }
-        const management = managementPolicy.account(owner);
-        for (const plugin of management.plugins) {
-          if (plugin.implemented && management.access.some(access => access.product_id === plugin.id && access.active) && !plugins.has(plugin.id))
-            plugins.set(plugin.id,{id:plugin.id,name:plugin.name,summary:plugin.summary,category:'Club management'});
-        }
+        addManagementListings(plugins, owner, { ownerView: actor.id === owner });
         if (String(owner) === process.env.GAMINGO_CATALOG_ORGANIZER_ID && process.env.GAMINGO_FUN_JURISDICTION && gamingo.readiness(owner).organizer_membership_active
           && (getSetting('gamingo_fun_installed_'+owner,false) === true || getSetting('gamingo_platform_demo_'+owner, process.env.GAMINGO_PLATFORM_DEMO_OWNER === process.env.GAMINGO_CATALOG_ORGANIZER_ID) === true))
           plugins.set('gamingo-fun',{id:'gamingo-fun',name:'Gamingo Slots',summary:'Open Slots for free Play Money demos.',category:'Play Money'});
@@ -3193,7 +3200,15 @@ const server = http.createServer(async (req, res) => {
       if (req.method !== 'POST') return json(res,405,{error:'Method not allowed.'});
       const body = await readBody(req);
       if (p === '/api/organizers/me/profile') return json(res,200,organizerClubs.updateProfile({ownerId:actor.id,actorId:actor.id,name:body.name,description:body.description,entryFeeCents:body.entryFeeCents}));
-      if (p === '/api/organizers/me/public-plugin') return json(res,200,tenantSubdomains.setPluginVisibility(actor.id,body.productId,body.visible));
+      if (p === '/api/organizers/me/public-plugin') {
+        const { productId, visible } = body;
+        if (usageBilling && managementPolicy.account(actor.id).access.some(a => a.product_id === productId && a.active)) {
+          if (typeof visible !== 'boolean') return json(res,400,{error:'Invalid plugin selection.'});
+          setSetting(managementListingKey(actor.id, productId), visible);
+          return json(res,200,{visible});
+        }
+        return json(res,200,tenantSubdomains.setPluginVisibility(actor.id,productId,visible));
+      }
       if (p === '/api/organizers/me/slug') return json(res,200,tenantSubdomains.setClubSlug({ownerId:actor.id,actorId:actor.id,slug:body.slug}));
       if (p === '/api/organizers/me/chip-unit') return json(res,200,organizerClubs.setChipUnit({ownerId:actor.id,actorId:actor.id,chipUnit:body.chipUnit,chipUnitNote:body.chipUnitNote}));
       if (p === '/api/organizers/me/tiers') return json(res,200,{tier:clubSubscriptions.upsertTier({organizerId:actor.id,actorId:actor.id,...body})});

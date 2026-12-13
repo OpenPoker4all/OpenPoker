@@ -9,7 +9,7 @@ const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 test('the installable app shell is wired up for phones', () => {
   const manifest = JSON.parse(read('public/manifest.webmanifest'));
   assert.equal(manifest.display, 'standalone');
-  assert.equal(manifest.start_url, '/#/');
+  assert.equal(manifest.start_url, '/#/?play=1');
   assert.equal(manifest.theme_color, '#070507');
   assert.ok(manifest.name && manifest.short_name);
 

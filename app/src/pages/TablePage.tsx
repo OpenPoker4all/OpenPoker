@@ -1,4 +1,4 @@
-import { BrowserSurface, PhoneRail } from '../components/BrowserSurface';
+import { BrowserSurface, PhoneMenuIcon, PhoneRail } from '../components/BrowserSurface';
 import {BountyReveal,type BountyAward} from '../components/BountyReveal';
 import {GoDealPanel} from '../components/GoDealPanel';
 import { consumeSpinIntent, spinChips, spinTableChips } from '../lib/spinEntry';
@@ -1500,6 +1500,7 @@ export function TablePage({ tableId }: { tableId: string }) {
 
   return (
     <div ref={tableRef} onWheel={onShuffleWheel} className={`table-screen theme-${theme.toLowerCase()}${state?.tournament ? ' table-tournament' : ''}${fourColor ? ' four-color' : ''}${animOff ? ' anim-off' : ''} layout-${buttonLayout} cards-${cardAnim} back-skin-${cardBack} front-${cardFront} room-bg-${roomBg}`} style={{ '--deal-speed': `${[0,.7,.58,.42,.32,.25][dealSpeed]}s` } as React.CSSProperties}>
+      {stage.mode === 'portrait' && <BrowserSurface panel />}
       <div className="table-topbar">
         <span className={state?.tournament ? 'name tt-title-name' : 'name'}>{state?.name || 'Table'}</span>
         {state?.tournament && <span className="name tt-title-line">{tableTitleLine({ name: state.name || 'Table', buyin: state.tournament.buyin, fee: state.tournament.fee, sb: state.sb, bb: state.bb, tableIndex: state.tournament.tableIndex }, state.walletKind, playMoney)}</span>}
@@ -1550,7 +1551,7 @@ export function TablePage({ tableId }: { tableId: string }) {
         </div>
         <button className="popout-btn" onClick={() => window.open(location.href, '_blank', 'width=1200,height=961')} title="Open in a new window">Pop out</button>
 
-        <button type="button" className="table-menu-btn" aria-label="Table menu" data-tip="Menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)}><span className="menu-text">Menu</span></button>
+        <button type="button" className="table-menu-btn" aria-label="Table menu" data-tip="Menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)}>{stage.mode === 'portrait' && <PhoneMenuIcon />}<span className="menu-text">Menu</span></button>
         <button className="table-leave-btn" onClick={() => setConfirmLeave(true)}>Leave table</button>
       </div>
 

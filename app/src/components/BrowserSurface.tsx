@@ -14,6 +14,22 @@ function paint(canvas: HTMLCanvasElement | null) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const style = getComputedStyle(canvas.parentElement);
+  if (canvas.parentElement.classList.contains('table-menu-btn')) {
+    ctx.fillStyle = '#f0c35a';
+    for (const y of [0, 5, 10]) ctx.fillRect(0, y, canvas.width, 2);
+    return;
+  }
+  // Match only the default portrait gradient. Custom room art stays native.
+  if (canvas.parentElement.classList.contains('table-screen')) {
+    if (!style.backgroundImage.startsWith('radial-gradient(at 50% 45%, rgb(48, 48, 46)')) return;
+    const gradient = ctx.createRadialGradient(48, 28.8, 0, 48, 28.8, 71);
+    gradient.addColorStop(0, '#30302e');
+    gradient.addColorStop(.7, '#171717');
+    gradient.addColorStop(1, '#030303');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    return;
+  }
   // Approximate the layered phone tournament and casino backgrounds on a
   // small backing store. Reuse the status accent from the current row.
   const casino = canvas.parentElement.classList.contains('ca-banner');
@@ -73,7 +89,7 @@ export function BrowserArtwork({ src, loading }: { src: string; loading: 'lazy' 
 
 // Keep the real image until a successful draw. The same layout rules apply to
 // the canvas, including object-fit, animations and the image's accessible name.
-type ArtProps = Pick<React.ImgHTMLAttributes<HTMLImageElement>, 'className' | 'loading' | 'decoding'> & {
+type ArtProps = Pick<React.ImgHTMLAttributes<HTMLImageElement>, 'className' | 'loading' | 'decoding' | 'fetchPriority' | 'onError'> & {
   src: string; alt: string; onAnimationEnd?: () => void; width?: number; height?: number;
 };
 
@@ -85,6 +101,10 @@ export function ProtectedImage(props: ArtProps) {
 export function TournamentChipArt({ art }: { art: string }) {
   if (!enabled) return null;
   return <PaintedImage className="phone-chip-art" src={`/assets/tournaments/chip-${art}.webp`} alt="" />;
+}
+
+export function PhoneMenuIcon() {
+  return enabled ? <canvas aria-hidden="true" className="browser-menu" width={18} height={12} ref={paint} /> : null;
 }
 
 export function PhoneRail() {
