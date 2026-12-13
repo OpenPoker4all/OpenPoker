@@ -943,8 +943,7 @@ if (clubMerchant && process.env.NERVIXPAY_CLUB_TOKEN && process.env.DANGG_CLUB_E
     checking = true;
     try {
       if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='club_entry_orders'").get()) return;
-      const orders = db.prepare("SELECT id,user_id,reference FROM club_entry_orders WHERE merchant_id=? AND status='pending' AND expires_at>?")
-        .all(clubMerchant,new Date().toISOString());
+      const orders = clubLedger().reconciliationOrders();
       if (!orders.length || !await clubProvider.ready()) return;
       const open = new Map(orders.map(row=>[row.reference,row]));
       for (const payment of await clubProvider.recentPayments()) {

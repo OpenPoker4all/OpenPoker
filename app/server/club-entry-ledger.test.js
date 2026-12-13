@@ -126,8 +126,11 @@ test('expired quotes can be replaced; provider payment time decides late verific
     const fresh = f.ledger.create({...args,idempotencyKey:'second'});
     assert.notEqual(fresh.id,old.id);
     assert.equal(f.ledger.get(old.id,2).status,'expired');
+    f.advance(30000);
+    assert.ok(f.ledger.reconciliationOrders().some(row => row.id === old.id));
     const evidence = {...receipt(old),paidAt};
     assert.equal(f.ledger.settle(evidence).payment.outcome,outcome);
+    assert.ok(!f.ledger.reconciliationOrders().some(row => row.id === old.id));
     assert.equal(f.ledger.settle(evidence).applied,false);
     assert.equal(f.db.prepare('SELECT count(*) n FROM test_bonus').get().n,Number(outcome==='settled'));
   }

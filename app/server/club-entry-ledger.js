@@ -207,5 +207,9 @@ export function createClubEntryLedger({ db, clubs, grantBonus, publisherUserId, 
       return coupons(userId);
     });
   }
-  return { create, get, settle, earnings, coupons, redeem };
+  // Allow one day for delayed verification. Only paidAt determines quote eligibility.
+  const reconciliationOrders = () => db.prepare(
+    "SELECT id,user_id,reference FROM club_entry_orders WHERE merchant_id=? AND status='pending' AND expires_at>?"
+  ).all(merchantId, new Date(now() - QUOTE_MS).toISOString());
+  return { create, get, settle, earnings, coupons, redeem, reconciliationOrders };
 }
