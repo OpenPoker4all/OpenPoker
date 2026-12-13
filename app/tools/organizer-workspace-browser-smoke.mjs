@@ -112,6 +112,9 @@ try {
  for(const width of [1280,390]){
    await memberPage.setViewport({width,height:950});await memberPage.goto(sandbox.url+`/#/organizers?club=${owner.user.id}`);
    await memberPage.waitForFunction(()=>document.querySelector('.org-modal .club-games')?.textContent.includes('No tournaments available right now.'));
+   for (const selector of ['.club-games', '.funding-panel']) {
+     assert.equal(await memberPage.$$eval('.org-modal ' + selector, nodes => nodes.length), 1, `One ${selector} per member at ${width}px`);
+   }
    const games = await memberPage.$eval('.club-games', el=>el.textContent);
    for(const label of ['Cash tables','Spin & Go','Tournaments']) assert.ok(games.includes(label));
    assert.ok(!games.includes('Manager'));
