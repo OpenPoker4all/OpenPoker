@@ -31,7 +31,7 @@ test('multi-entry flight allocates three balanced tables at seventeen entrants a
   events.tick(tournament, (_t, field) => go.push(field));
   const tables = db.prepare('SELECT flight,table_no,session FROM flip_event_tables WHERE event=? ORDER BY table_no').all('flip-multi');
   assert.deepEqual(tables.map((row) => row.table_no), [1, 2, 3]);
-  assert.deepEqual(tables.map((row) => db.prepare('SELECT count(*) n FROM flip_players WHERE session_id=?').get(row.session).n), [6, 6, 5]);
+  assert.deepEqual(tables.map((row) => db.prepare('SELECT count(*) n FROM flip_players WHERE session_id=?').get(row.session).n), [5, 6, 6]);
   const firstTable = db.prepare('SELECT user_id,seat FROM flip_players WHERE session_id=? ORDER BY seat').all(tables[0].session);
   for (const player of firstTable) {
     const view = events.view(tournament.id, player.user_id);
@@ -183,4 +183,48 @@ test('multi-flight qualified stacks wait for the Go clock and seat exactly once 
  assert.deepEqual(db.prepare('SELECT * FROM flip_play_entries WHERE tournament_id=? ORDER BY id').all(t.id).map(row=>({...row})),beforeEntries);
  assert.deepEqual(db.prepare('SELECT user_id FROM tourney_regs WHERE tournament_id=? ORDER BY user_id').all(t.id).map(row=>({...row})),beforeRegs);
  db.close();
+});
+
+test('short Flip tables get the first numbers without changing opponent groups or purchased stacks', () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec(`CREATE TABLE tournaments(id,status,start_at,max_players);
+    CREATE TABLE tourney_regs(tournament_id,user_id);
+    CREATE TABLE flip_play_entries(tournament_id,user_id,flight,status);
+    CREATE TABLE hands(hand_id,tournament_id);
+    CREATE TABLE users(id,nick,country);`);
+  const t = { id: 'sizes', start_at: new Date(0).toISOString(), starting_stack: 1000 };
+  db.prepare("INSERT INTO tournaments VALUES('sizes','registering',?,100)").run(t.start_at);
+  const enter = db.prepare("INSERT INTO flip_play_entries VALUES('sizes',?,?,'paid')");
+  // Two observed fields and an evenly divisible control. Purchases are synthetic.
+  const fields = [[1, 16, 16, [8, 8]], [2, 87, 316, [7, ...Array(10).fill(8)]],
+    [3, 94, 343, [7, 7, ...Array(10).fill(8)]]];
+  for (let id = 1; id <= 94; id++) {
+    db.prepare("INSERT INTO users VALUES(?,?,'RO')").run(id, 'Player '+id);
+    db.prepare("INSERT INTO tourney_regs VALUES('sizes',?)").run(id);
+  }
+  for (const [flight, players, units] of fields) {
+    for (let i = 0; i < units; i++) enter.run(i % players + 1, flight);
+  }
+  const opts = { clock: () => 20 * 60_000 };
+  const events = createFlipEvents(db, opts);
+  events.start(t);
+  events.tick(t, () => assert.fail('Go started early'));
+  const read = () => db.prepare(`SELECT f.flight,f.table_no,f.session,p.user_id,p.purchased_stack
+    FROM flip_event_tables f JOIN flip_players p ON p.session_id=f.session
+    WHERE f.event='sizes' ORDER BY f.flight,f.table_no,p.user_id`).all();
+  const seats = read();
+  for (const [flight, players, units, sizes] of fields) {
+    const rows = seats.filter(r => r.flight === flight);
+    assert.equal(rows.length, players);
+    assert.equal(new Set(rows.map(r => r.user_id)).size, players);
+    assert.equal(rows.reduce((n,r) => n+r.purchased_stack, 0), units*1000);
+    assert.deepEqual(sizes.map((_,i) => rows.filter(r => r.table_no === i+1).length), sizes);
+    for (let n = 1; n <= sizes.length; n++) {
+      const group = rows.filter(r => r.table_no === n);
+      assert.equal(new Set(group.map(r => r.user_id % sizes.length)).size, 1);
+    }
+  }
+  createFlipEvents(db, opts).tick(t, () => assert.fail('Go started early'));
+  assert.deepEqual(read(), seats);
+  db.close();
 });

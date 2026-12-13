@@ -85,8 +85,12 @@ export function createFlipEvents(db,opts){
         const tableCount=Math.ceil(entrants.length/8);
         db.exec('SAVEPOINT flip_open_flight');
         try {
+          // Round-robin groups at the front receive the extra seats. Number
+          // the shorter groups first without moving anyone between groups.
+          const largerGroups=entrants.length%tableCount;
           for(let tableNo=1;tableNo<=tableCount;tableNo++){
-            const table=entrants.filter((_,index)=>index%tableCount===tableNo-1);
+            const group=(tableNo-1+largerGroups)%tableCount;
+            const table=entrants.filter((_,index)=>index%tableCount===group);
             const session=sessions.create(table);
             db.prepare('INSERT INTO flip_event_tables(event,flight,table_no,session) VALUES(?,?,?,?)').run(t.id,flight,tableNo,session);
           }
