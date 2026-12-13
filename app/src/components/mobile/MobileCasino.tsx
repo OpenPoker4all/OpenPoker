@@ -1,3 +1,4 @@
+import { ProtectedImage } from '../BrowserSurface';
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../../lib/store';
 import { loadSlotGames, loadWinners, type WinnerRow } from '../../lib/slotGames';
@@ -24,14 +25,14 @@ export function MobileCasino({ top }: { readonly top?: React.ReactNode } = {}) {
     <div className="mc">
       {top}
       <div className="mc-hero">
-        <img src={PROMO_ART.casino} alt="" />
+        <ProtectedImage src={PROMO_ART.casino} alt="" />
         <span><small>Play-money casino</small><b>Pick a game.<br />Take a seat.</b><em>18+ · chips have no cash value</em></span>
       </div>
       <h1 className="sr-only">Casino</h1>
       {CASINO_GAMES.map((g) => (
         <button key={g.key} type="button" className="mc-row" onClick={() => navigate(g.route)}>
           <span className="mc-art">
-            <img src={CASINO_ART[g.key as keyof typeof CASINO_ART]} alt="" width={1200} height={800} loading="lazy" decoding="async" />
+            <ProtectedImage src={CASINO_ART[g.key as keyof typeof CASINO_ART]} alt="" width={1200} height={800} loading="lazy" decoding="async" />
           </span>
           <span className="mc-copy">
             <b>{g.name}</b>
@@ -43,7 +44,7 @@ export function MobileCasino({ top }: { readonly top?: React.ReactNode } = {}) {
       ))}
       <WinnersTicker winners={winners} labelFor={(w) => KIND_LABEL[w.kind] || w.memo} empty="No casino wins yet today." />
       <button type="button" className="mc-feature" onClick={() => navigate('/slots')}>
-        <img src="/assets/slots/wild-jungle.svg" alt="" />
+        <ProtectedImage src="/assets/slots/wild-jungle.svg" alt="" />
         <span>
           <small>Only on OpenPlayers</small>
           <b>{slotsWording(slotCount).title}</b>

@@ -1,3 +1,4 @@
+import { TournamentChipArt } from './BrowserSurface';
 import React, { useState } from 'react';
 import {
   BUYIN_OPTIONS, CATEGORIES, GAME_OPTIONS, SPEED_OPTIONS, STATUS_OPTIONS, TOURNAMENT_SEARCH_MAX,
@@ -47,6 +48,7 @@ export function TournamentCategoryRail({ active, onChange, only }: CategoryRailP
           onClick={() => { setTapped(c.key); onChange(c.key); }}
           onAnimationEnd={() => setTapped(null)}
         >
+          {only && CHIP_ART[c.key] && <TournamentChipArt art={CHIP_ART[c.key]} />}
           <span className="series-chip-label">{c.label}</span>
         </button>
       ))}
