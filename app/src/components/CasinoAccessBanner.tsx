@@ -1,3 +1,4 @@
+import { BrowserSurface, GoldSurfaceLabel } from './BrowserSurface';
 import React, { useState } from 'react';
 import { useApp } from '../lib/store';
 import { casinoAccess, type CasinoActionKey } from '../lib/casinoAccess';
@@ -19,8 +20,9 @@ export function CasinoAccessBanner() {
 
   return (
     <section className={`ca-banner ca-${access.kind}`} aria-label="Casino access">
+      <BrowserSurface panel />
       <div className="ca-copy">
-        {access.badge && <span className="ca-badge">{access.badge}</span>}
+        {access.badge && <span className="ca-badge"><GoldSurfaceLabel>{access.badge}</GoldSurfaceLabel></span>}
         <b>{access.title}</b>
         <p className="ca-full">{access.copy}</p>
         <p className="ca-line" title={access.copy}>{access.line}</p>
@@ -28,7 +30,7 @@ export function CasinoAccessBanner() {
       <div className="ca-actions">
         {access.actions.map((a) => (
           <button key={a.key} type="button" className={a.primary ? 'ca-primary' : 'ca-secondary'} disabled={busy} onClick={() => run(a.key)}>
-            {busy && a.key === 'guest' ? 'Starting…' : a.label}
+            {a.primary && <BrowserSurface />}{busy && a.key === 'guest' ? 'Starting…' : a.label}
           </button>
         ))}
       </div>

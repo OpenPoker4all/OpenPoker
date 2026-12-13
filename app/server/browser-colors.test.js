@@ -9,3 +9,11 @@ test('only Samsung browser tabs can opt into original-color painting', () => {
   assert.equal(useSamsungPaint(samsung, true, true), false);
   assert.equal(useSamsungPaint('Chrome/143.0.0.0', true, false), false);
 });
+
+test('browser artwork preserves SVG proportions and caps decorative backing stores', async () => {
+  const { artworkSize } = await import('../src/lib/browserColors.ts');
+  assert.deepEqual(artworkSize(400, 720, 3), [800, 1440]);
+  assert.deepEqual(artworkSize(360, 112, 2), [720, 224]);
+  assert.deepEqual(artworkSize(4096, 2048, 2), [1440, 720]);
+  assert.equal(artworkSize(0, 10, 1), null);
+});

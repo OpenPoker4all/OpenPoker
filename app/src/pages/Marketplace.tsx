@@ -1,3 +1,4 @@
+import { BrowserSurface, ProtectedImage } from '../components/BrowserSurface';
 import { GamingoFreePlay } from '../components/GamingoFreePlay';
 import React, { FormEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useApp } from '../lib/store';
@@ -105,6 +106,7 @@ function ProductCard({ product, contributor, onOpen, requested, active }: {
   const productName = marketplaceProductLabel(product);
   return (
     <article id={`product-${encodeURIComponent(product.id)}`} className={`mp-product ${product.featured ? 'mp-product-featured' : ''}`}>
+      <BrowserSurface panel />
       <div className={`mp-product-cover mp-cover-${product.category}`}>
         <ProductArtwork product={product} />
         <span className="mp-product-symbol"><Icon name={CATEGORY_ICONS[product.category]} /></span>
@@ -121,7 +123,7 @@ function ProductCard({ product, contributor, onOpen, requested, active }: {
         {product.features.length > 0 && <ul className="mp-feature-list">{product.features.slice(0, 3).map((feature, i) => <li key={`${feature}-${i}`}><Icon name="check" /><span>{feature}</span></li>)}</ul>}
         <div className="mp-product-bottom">
           <div className="mp-price"><strong>{marketplacePrice(product)}</strong><span>{product.pricing === 'quote' ? 'Quote confirmed individually' : product.status === 'coming_soon' ? 'Availability in preparation' : 'Review the service terms'}</span></div>
-          <button type="button" className="mp-card-cta" onClick={() => onOpen(product)} aria-label={`View details: ${productName}`}>View details<Icon name="arrow" /></button>
+          <button type="button" className="mp-card-cta" onClick={() => onOpen(product)} aria-label={`View details: ${productName}`}><BrowserSurface />View details<Icon name="arrow" /></button>
         </div>
         {(active || requested) && <div className="mp-product-account"><Icon name={active ? 'shield' : 'clock'} />{active ? 'Access recorded in your account' : 'Request under review'}</div>}
       </div>
@@ -328,9 +330,9 @@ export function Marketplace() {
             <p>Creators build games and tools. Organizers choose what their clubs use. When a club licenses an approved paid plugin, the Creator earns from that sale.</p>
           </div>
           <div className="mp-explanation-grid">
-            <article><img className="mp-role-flow" src="/assets/marketplace/roles/organizer.svg" width="360" height="112" alt="Invite players, welcome them to the club, then host the game." /><h3>Organizer</h3><p>Choose plugins for your casino, share your club link and host tables and tournaments. Review each offer’s price and terms before activation.</p><button type="button" className="mp-text-link" onClick={() => navigate(user && !user.is_guest ? '/organiser' : '/login?returnTo=organiser')}>{user && !user.is_guest ? 'Open Organizer workspace' : 'Sign in to host games'}<Icon name="arrow" /></button></article>
-            <article><img className="mp-role-flow" src="/assets/marketplace/roles/creator.svg" width="360" height="112" alt="Make a table design and submit it for review." /><h3>Creator</h3><p>Test your plugin free with Play Money. On a $25 sale, $5 of prepaid credits covers the 20% commission. You keep $20 before other fees and costs.</p><button type="button" className="mp-text-link" onClick={() => scrollToSection('marketplace-publisher')}>See how to publish<Icon name="arrow" /></button></article>
-            <article><img className="mp-role-flow" src="/assets/marketplace/roles/marketplace.svg" width="360" height="112" alt="Browse listings, read the terms, then request access." /><h3>Marketplace</h3><p>This is where organizers find tools and services. Need hosting for Friday? Open a listing, read the terms and request access. Game chips aren’t sold here.</p><button type="button" className="mp-text-link" onClick={() => scrollToSection('marketplace-catalog')}>Browse the catalog<Icon name="arrow" /></button></article>
+            <article><BrowserSurface panel /><ProtectedImage className="mp-role-flow" src="/assets/marketplace/roles/organizer.svg" width={360} height={112} alt="Invite players, welcome them to the club, then host the game." /><h3>Organizer</h3><p>Choose plugins for your casino, share your club link and host tables and tournaments. Review each offer’s price and terms before activation.</p><button type="button" className="mp-text-link" onClick={() => navigate(user && !user.is_guest ? '/organiser' : '/login?returnTo=organiser')}>{user && !user.is_guest ? 'Open Organizer workspace' : 'Sign in to host games'}<Icon name="arrow" /></button></article>
+            <article><BrowserSurface panel /><ProtectedImage className="mp-role-flow" src="/assets/marketplace/roles/creator.svg" width={360} height={112} alt="Make a table design and submit it for review." /><h3>Creator</h3><p>Test your plugin free with Play Money. On a $25 sale, $5 of prepaid credits covers the 20% commission. You keep $20 before other fees and costs.</p><button type="button" className="mp-text-link" onClick={() => scrollToSection('marketplace-publisher')}>See how to publish<Icon name="arrow" /></button></article>
+            <article><BrowserSurface panel /><ProtectedImage className="mp-role-flow" src="/assets/marketplace/roles/marketplace.svg" width={360} height={112} alt="Browse listings, read the terms, then request access." /><h3>Marketplace</h3><p>This is where organizers find tools and services. Need hosting for Friday? Open a listing, read the terms and request access. Game chips aren’t sold here.</p><button type="button" className="mp-text-link" onClick={() => scrollToSection('marketplace-catalog')}>Browse the catalog<Icon name="arrow" /></button></article>
           </div>
           {catalog?.settings.subtitle && <p>{catalog.settings.subtitle}</p>}
           <p className="mp-role-example"><strong>What happens to a $1 club entry?</strong> Once payment is verified, the player gets club access. The club’s designated creator earns 16¢, OpenPlayers keeps 20¢ before payment fees, and the organizer gets 64¢ toward setup, hourly hosting, or rescheduling fees. This credit cannot buy membership or chips, be transferred to a player, or be withdrawn. Marketplace listings have their own terms.</p>

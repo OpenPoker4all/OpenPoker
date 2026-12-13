@@ -1,3 +1,4 @@
+import { BrowserSurface, PhoneRail } from '../components/BrowserSurface';
 import {BountyReveal,type BountyAward} from '../components/BountyReveal';
 import {GoDealPanel} from '../components/GoDealPanel';
 import { consumeSpinIntent, spinChips, spinTableChips } from '../lib/spinEntry';
@@ -1691,6 +1692,7 @@ export function TablePage({ tableId }: { tableId: string }) {
       </div>
       <div className="room-floor" />
       <div ref={stageRef} className={`table-stage stage-${stage.mode}${stage.short ? ' stage-short' : ''}`} style={{ left: stage.left, top: stage.top, width: stage.width, height: stage.height }}>
+      {stage.mode === 'portrait' && <PhoneRail />}
       <div className="felt" />
       {state?.tournament && <BreakCard breakUntil={state.tournament.breakUntil} level={state.tournament.level} sb={state.sb} bb={state.bb} />}
       {state?.tournament && <BreakLeaderboard tournamentId={state.tournament.id ?? undefined} breakUntil={state.tournament.breakUntil} bb={state.bb} walletKind={state.walletKind}
@@ -1974,8 +1976,8 @@ export function TablePage({ tableId }: { tableId: string }) {
         <div className="action-bar spectator-actions">
           <div className="action-row">
             <div style={{ flex: 1, color: '#cfcfcf', fontSize: 13 }} role="status" aria-live="polite">{state?.tournament ? 'You are watching this tournament.' : waitBannerText}</div>
-            {!state?.tournament && <button className={'btn ' + (myTableQueue && !offerLive ? 'btn-gold' : 'btn-red')} onClick={sitIn}>{offerLive ? 'Take seat' : 'Take a seat'} · {chip(state?.minBuyin)}</button>}
-            <button className="btn btn-dark" onClick={() => setConfirmLeave(true)}>Leave</button>
+            {!state?.tournament && <button className={'btn ' + (myTableQueue && !offerLive ? 'btn-gold' : 'btn-red')} onClick={sitIn}><BrowserSurface key={myTableQueue && !offerLive ? 'gold' : 'red'} />{offerLive ? 'Take seat' : 'Take a seat'} · {chip(state?.minBuyin)}</button>}
+            <button className="btn btn-dark" onClick={() => setConfirmLeave(true)}><BrowserSurface />Leave</button>
           </div>
         </div>
       ) : (
@@ -2095,20 +2097,20 @@ export function TablePage({ tableId }: { tableId: string }) {
         {!myTurn ? null : state?.allInOrFold ? (
           <div className="action-row aof-row">
             {timeBankControl}
-            <button className="act-btn act-fold" disabled={!myTurn} onClick={() => act('fold')}>Fold</button>
-            <button className="act-btn act-allin" disabled={!myTurn} onClick={() => requestBet('allin', allInTo)}>All-in{me?.stack ? ` ${amt(me.stack)}` : ''}</button>
+            <button className="act-btn act-fold" disabled={!myTurn} onClick={() => act('fold')}><BrowserSurface />Fold</button>
+            <button className="act-btn act-allin" disabled={!myTurn} onClick={() => requestBet('allin', allInTo)}><BrowserSurface />All-in{me?.stack ? ` ${amt(me.stack)}` : ''}</button>
             <div className="grow" />
             <span className="aof-note">All-in or fold only</span>
           </div>
         ) : (
         <div className="action-row main-actions">
           {timeBankControl}
-          <button className="act-btn act-fold" disabled={!myTurn} onClick={() => act('fold')}>Fold</button>
+          <button className="act-btn act-fold" disabled={!myTurn} onClick={() => act('fold')}><BrowserSurface />Fold</button>
           {toCall === 0 ? (
-            <button className="act-btn act-check" disabled={!myTurn || !!state?.allInOrFold} onClick={() => act('check')}>Check</button>
+            <button className="act-btn act-check" disabled={!myTurn || !!state?.allInOrFold} onClick={() => act('check')}><BrowserSurface />Check</button>
           ) : (
             <button className="act-btn act-call" disabled={!myTurn || (!!state?.allInOrFold && !facingShove)} onClick={() => act('call')}>
-              <span className="act-word">Call</span> <b className="act-amt">{amt(toCall)}</b>
+              <BrowserSurface /><span className="act-word">Call</span> <b className="act-amt">{amt(toCall)}</b>
             </button>
           )}
           {odds && (
@@ -2176,7 +2178,7 @@ export function TablePage({ tableId }: { tableId: string }) {
             disabled={!myTurn || !canRaise}
             onClick={() => requestBet(raiseTo >= allInTo ? 'allin' : 'raise', raiseTo)}
           >
-            <span className="act-word">{raiseTo >= allInTo ? 'All in' : (state && state.currentBet > 0 ? 'Raise' : 'Bet')}</span> <b className="act-amt">{amt(raiseTo)}</b>
+            <BrowserSurface /><span className="act-word">{raiseTo >= allInTo ? 'All in' : (state && state.currentBet > 0 ? 'Raise' : 'Bet')}</span> <b className="act-amt">{amt(raiseTo)}</b>
           </button>
         </div>
         )}

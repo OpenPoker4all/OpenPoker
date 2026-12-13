@@ -14,3 +14,36 @@
   }
   .mt-row:active > .browser-surface, .browser-artwork { display: none; }
 }
+
+/* Only replace successfully decoded artwork, never the interactive parent. */
+canvas.browser-image, img.phone-chip-art, img.phone-rail { display: none; }
+@media (display-mode: browser) and (forced-colors: none) and (max-width: 760px) {
+  img:has(+ canvas.browser-image.painted) { display: none !important; }
+  canvas.browser-image.painted { display: block; pointer-events: none; }
+  .mc-hero canvas.browser-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .mc-art canvas.browser-image { width: 100%; height: 100%; object-fit: cover; object-position: 85% center; }
+  .mc-feature canvas.browser-image { width: 86px; height: 108px; border-radius: 10px; object-fit: cover; border: 1px solid rgba(242, 196, 92, .3); }
+  .me .series-chip.has-art > canvas.phone-chip-art {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  }
+  .me .series-chip.has-art:has(> canvas.painted)::before { z-index: 1; }
+  .me .series-chip.has-art:has(> canvas.painted) .series-chip-label { z-index: 2; }
+  .me-hero canvas.me-hero-art { position: absolute; }
+  :is(.mp-role-intro article, .mp-product):has(> .browser-surface) { isolation: isolate; position: relative; }
+  @media (orientation: portrait) {
+    .stage-portrait:has(> canvas.phone-rail.painted)::before { visibility: hidden; }
+    .stage-portrait canvas.phone-rail.painted { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; }
+    .table-tournament.theme-green canvas.phone-rail.painted { filter: saturate(.08) brightness(.65); }
+  }
+  :is(.mp-card-cta, .profile-workspace-tabs button, .ca-banner, .ca-primary, .ca-badge, .act-btn, .spectator-actions .btn):has(> .browser-surface) {
+    isolation: isolate; position: relative;
+  }
+  /* Samsung darkens clipped gradient text to almost black. Keep native text. */
+  .me:has(.browser-image) .me-sticky .me-head h1 {
+    background: none; color: #fff5df; -webkit-text-fill-color: currentColor;
+  }
+  .mp-role-intro:has(.browser-surface) .mp-hero-copy > p,
+  .ca-banner:has(.browser-surface) .ca-copy p { color: #f3f1ea; }
+  .gold-surface-label { display: inline-block; color: white; filter: brightness(.11); }
+  .me:has(.browser-image) .me-hero-copy strong { color: #fff3cc; }
+}

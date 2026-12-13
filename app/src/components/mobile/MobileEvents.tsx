@@ -1,3 +1,4 @@
+import { BrowserSurface, ProtectedImage } from '../BrowserSurface';
 import {LateRegistrationClock} from '../tournaments/LateRegistrationClock';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { tournamentMoney, playName } from '../../lib/tournamentMoney';
@@ -87,6 +88,7 @@ function EventRow({ t, now, onOpen }: { t: any; now: number; onOpen: (card: HTML
   const completed = t.status === 'completed';
   return (
     <button type="button" className={'me-row tone-' + clock.tone} onClick={(event) => onOpen(event.currentTarget)}>
+      <BrowserSurface panel />
       <span className={'me-clock' + (completed ? ' me-clock-completed' : '')}>
         {completed ? <>
           <img src="/assets/ui/emblems/emblem-trophy.webp" alt="" />
@@ -166,7 +168,7 @@ export function MobileEvents({ list, featured, heroArt, filters, onFilters, onRe
     <div className="me" ref={page}>
       <HeroCarousel>
         <button type="button" className="me-hero me-hero--promo" disabled={!promo} onClick={(event) => { if (!promo) return; setRevealOrigin(event.currentTarget); onOpen(promo); }}>
-          <img className="me-hero-art" src={DAILY_FREEROLL_ART} alt="" />
+          <ProtectedImage className="me-hero-art" src={DAILY_FREEROLL_ART} alt="" />
           <i className="me-hero-glow" aria-hidden="true" />
           <span className="me-hero-sparks" aria-hidden="true">
             {HERO_SPARKS.map((spark, index) => (
@@ -186,7 +188,7 @@ export function MobileEvents({ list, featured, heroArt, filters, onFilters, onRe
         {FORMAT_TILES.map((tile) => (
           <button key={tile.key} type="button" className={'me-tile tone-' + tile.tone + (filters.category === tile.key ? ' on' : '')} onClick={() => { setTapped(tile.key); onFilters({ category: filters.category === tile.key ? 'all' : tile.key }); }}>
             <b>{tile.label}</b>
-            <img className={'me-tile-emblem' + (tapped === tile.key ? ' flip' : '')} src={`/assets/ui/emblems/emblem-${tile.emblem}.webp`} alt="" onAnimationEnd={() => setTapped(null)} />
+            <ProtectedImage className={'me-tile-emblem' + (tapped === tile.key ? ' flip' : '')} src={`/assets/ui/emblems/emblem-${tile.emblem}.webp`} alt="" onAnimationEnd={() => setTapped(null)} />
           </button>
         ))}
       </div>
