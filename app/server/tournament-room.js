@@ -180,11 +180,13 @@ export class TournamentRoom {
       flights: this.flightState().map((flight) => {
         const table = this.ops.table(flight.id);
         const knockouts = table?.pendingKnockouts?.() || [];
+        const voiding = voidLiveHands && table?.handInProgress();
         return {
         index: flight.index,
         id: flight.id,
-        handNo: Number(table?.handNo) || 0,
-        button: voidLiveHands && table?.handInProgress() ? table.handStartButton : table?.button,
+        // Dealing increments handNo. An interrupted deal has no saved result.
+        handNo: Math.max(0, (Number(table?.handNo) || 0) - (voiding ? 1 : 0)),
+        button: voiding ? table.handStartButton : table?.button,
         handStartStack: table?.handStartStack,
         players: flight.players.map((p) => ({
           id: p.id, nick: p.nick, avatar: p.avatar, bounty: p.bounty, stack: voidLiveHands && p.startStack != null ? p.startStack : p.stack,

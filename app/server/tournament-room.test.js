@@ -1754,3 +1754,31 @@ test('ten Go bots finish on a fresh nine-seat table and every prize follows its 
   assert.equal(busts.length,9);assert.equal(new Set(busts.map(p=>p.playerId)).size,9);
   for(const p of busts)assert.equal(p.payout,awards[p.place-1]??0);
 });
+
+test('voiding a live hand keeps its number and dealer on repeated restarts', () => {
+  let game = liveHarness();
+  game.room.seatRegistrants(field(6), { stack: 1500 });
+  const first = game.tables.get('tourney-t1');
+  assert.ok(first.handInProgress());
+  const button = first.button;
+  for (let restart = 0; restart < 2; restart++) {
+    const snapshot = JSON.parse(JSON.stringify(game.room.snapshot({ voidLiveHands: true })));
+    game = liveHarness();
+    assert.ok(game.room.restore(snapshot));
+    const replay = game.tables.get('tourney-t1');
+    assert.ok(replay.handInProgress());
+    assert.equal(replay.handNo, 1);
+    assert.equal(replay.button, button);
+    assert.equal(game.hands.length, 0);
+  }
+  const table = game.tables.get('tourney-t1');
+  while (table.handInProgress()) assert.ok(table.act(table.actor, 'fold').ok);
+  assert.equal(game.hands.length, 1);
+  const completed = game.room.snapshot({ voidLiveHands: true });
+  assert.equal(completed.flights[0].handNo, 1);
+  const next = liveHarness();
+  assert.ok(next.room.restore(completed));
+  const second = next.tables.get('tourney-t1');
+  assert.equal(second.handNo, 2);
+  assert.notEqual(second.button, button);
+});
