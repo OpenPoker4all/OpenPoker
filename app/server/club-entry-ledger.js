@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 
 const QUOTE_MS = 24 * 60 * 60 * 1000;
 
-import { validClubEntryFee } from './club-entry-price.js';
+import { validClubEntryFee, validExchangeTotal } from './club-entry-price.js';
 const NON_GUEST = `(length(login)<>18 OR substr(login,1,6)<>'guest_' OR substr(login,15,1)<>'-' OR lower(substr(login,7,8) || substr(login,16,3)) NOT GLOB '${'[0-9a-f]'.repeat(11)}')`;
 
 function fail(message, status = 400, code = 'club_entry_invalid') {
@@ -75,16 +75,17 @@ export function createClubEntryLedger({ db, clubs, grantBonus, publisherUserId, 
   db.exec(`CREATE INDEX IF NOT EXISTS club_entry_pending_recent ON club_entry_orders(organizer_id,user_id,expires_at DESC) WHERE status='pending';
     DROP INDEX IF EXISTS club_entry_pending_pair;`);
   const activeUser = (userId) => db.prepare(`SELECT id FROM users WHERE id=? AND banned=0 AND deleted_at IS NULL AND ${NON_GUEST}`).get(integer(userId, 'userId'));
-  const safeOrder = (row) => row && ({ id: row.id, reference: row.reference, organizerId: row.organizer_id, userId: row.user_id, feeCents: row.fee_cents, paymentLinkId: row.payment_link_id, expectedNetwork: row.expected_network || null, expectedToken: row.expected_token || null, status: row.status === 'pending' && now() >= Date.parse(row.expires_at) ? 'expired' : row.status, expiresAt: row.expires_at, createdAt: row.created_at, updatedAt: row.updated_at });
+  const safeOrder = (row) => row && ({ id: row.id, reference: row.reference, organizerId: row.organizer_id, userId: row.user_id, feeCents: row.fee_cents, checkoutCents: row.checkout_cents ?? row.fee_cents, paymentLinkId: row.payment_link_id, expectedNetwork: row.expected_network || null, expectedToken: row.expected_token || null, status: row.status === 'pending' && now() >= Date.parse(row.expires_at) ? 'expired' : row.status, expiresAt: row.expires_at, createdAt: row.created_at, updatedAt: row.updated_at });
   if (!db.prepare("SELECT 1 FROM pragma_table_info('club_entry_payments') WHERE name='organizer_fee_credit_cents'").get()) {
     db.exec('ALTER TABLE club_entry_payments ADD COLUMN organizer_fee_credit_cents INTEGER NOT NULL DEFAULT 0');
   }
   if (!db.prepare("SELECT 1 FROM pragma_table_info('club_entry_orders') WHERE name='expected_network'").get()) db.exec('ALTER TABLE club_entry_orders ADD COLUMN expected_network TEXT');
   if (!db.prepare("SELECT 1 FROM pragma_table_info('club_entry_orders') WHERE name='expected_token'").get()) db.exec('ALTER TABLE club_entry_orders ADD COLUMN expected_token TEXT');
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('club_entry_orders') WHERE name='checkout_cents'").get()) db.exec('ALTER TABLE club_entry_orders ADD COLUMN checkout_cents INTEGER');
   const orderById = (orderId) => db.prepare('SELECT * FROM club_entry_orders WHERE id=?').get(bounded(orderId, 'orderId', 80));
 
   function create(args) { return transaction(db, () => createOrder(args)); }
-  function createOrder({ organizerId, userId, quotedFeeCents, paymentLinkId, idempotencyKey, freeClubMembership = false, expectedNetwork = null, expectedToken = null }) {
+  function createOrder({ organizerId, userId, quotedFeeCents, checkoutCents = quotedFeeCents, paymentLinkId, idempotencyKey, freeClubMembership = false, expectedNetwork = null, expectedToken = null }) {
     organizerId = integer(organizerId, 'organizerId'); userId = integer(userId, 'userId');
     paymentLinkId = bounded(paymentLinkId, 'paymentLinkId', 160); idempotencyKey = bounded(idempotencyKey, 'idempotencyKey', 160);
     if (!activeUser(userId)) fail('Active payer required.', 403, 'payer_inactive');
@@ -97,16 +98,17 @@ export function createClubEntryLedger({ db, clubs, grantBonus, publisherUserId, 
     const expectedFeeCents = club.entryFeeCents === 0 && freeClubMembership ? 100 : club.entryFeeCents;
     if (freeClubMembership && (expectedNetwork !== 'bnb' || expectedToken !== 'USDT')) fail('Verified free-club membership requires BNB USDT.', 409, 'asset_invalid');
     if (quotedFeeCents !== expectedFeeCents) fail('Club entry price changed. Request a new checkout.', 409, 'club_price_changed');
+    if (checkoutCents !== expectedFeeCents && (!freeClubMembership || !validExchangeTotal(checkoutCents))) fail('Invalid exchange total.');
     const keyed = db.prepare('SELECT * FROM club_entry_orders WHERE user_id=? AND idempotency_key=?').get(userId, idempotencyKey);
     if (keyed) {
-      if (keyed.organizer_id !== organizerId || keyed.payment_link_id !== paymentLinkId || keyed.fee_cents !== expectedFeeCents || (keyed.expected_network || null) !== expectedNetwork || (keyed.expected_token || null) !== expectedToken) fail('Idempotency key already used with different details.', 409, 'idempotency_conflict');
+      if ((keyed.checkout_cents ?? keyed.fee_cents) !== checkoutCents || keyed.organizer_id !== organizerId || keyed.payment_link_id !== paymentLinkId || keyed.fee_cents !== expectedFeeCents || (keyed.expected_network || null) !== expectedNetwork || (keyed.expected_token || null) !== expectedToken) fail('Idempotency key already used with different details.', 409, 'idempotency_conflict');
       return safeOrder(keyed);
     }
     const pending = db.prepare("SELECT * FROM club_entry_orders WHERE organizer_id=? AND user_id=? AND status='pending' AND expires_at>? ORDER BY expires_at DESC LIMIT 1").get(organizerId, userId, stamp());
-    if (pending && pending.fee_cents === expectedFeeCents && pending.payment_link_id === paymentLinkId && (pending.expected_network || null) === expectedNetwork && (pending.expected_token || null) === expectedToken) return safeOrder(pending);
+    if (pending && (pending.checkout_cents ?? pending.fee_cents) === checkoutCents && pending.fee_cents === expectedFeeCents && pending.payment_link_id === paymentLinkId && (pending.expected_network || null) === expectedNetwork && (pending.expected_token || null) === expectedToken) return safeOrder(pending);
     const orderId = randomUUID(), reference = `club-entry:${randomUUID()}`, ts = stamp();
-    db.prepare(`INSERT INTO club_entry_orders(id,reference,organizer_id,user_id,creator_user_id,merchant_id,fee_cents,payment_link_id,idempotency_key,status,created_at,updated_at,expires_at,expected_network,expected_token)
-      VALUES(?,?,?,?,?,?,?,?,?,'pending',?,?,?,?,?)`).run(orderId, reference, organizerId, userId, publisherUserId, merchantId, expectedFeeCents, paymentLinkId, idempotencyKey, ts, ts, new Date(Date.parse(ts) + QUOTE_MS).toISOString(), expectedNetwork, expectedToken);
+    db.prepare(`INSERT INTO club_entry_orders(id,reference,organizer_id,user_id,creator_user_id,merchant_id,fee_cents,payment_link_id,idempotency_key,status,created_at,updated_at,expires_at,expected_network,expected_token,checkout_cents)
+      VALUES(?,?,?,?,?,?,?,?,?,'pending',?,?,?,?,?,?)`).run(orderId, reference, organizerId, userId, publisherUserId, merchantId, expectedFeeCents, paymentLinkId, idempotencyKey, ts, ts, new Date(Date.parse(ts) + QUOTE_MS).toISOString(), expectedNetwork, expectedToken, checkoutCents);
     return safeOrder(orderById(orderId));
   }
 

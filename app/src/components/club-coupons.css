@@ -5,3 +5,16 @@
 .coupon-line div { margin-right: auto; min-width: 0; }
 .coupon-line code { display: block; overflow-wrap: anywhere; color: #e6cc98; }
 .club-coupons .coupon-line button { min-height: 44px; padding: 8px 14px; border: 1px solid #ae8e52; border-radius: 10px; background: #332918; color: #fff2ca; cursor: pointer; }
+
+.org-net-usdt {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 6px;
+  padding: 8px 12px;
+  color: inherit;
+  background: #171615;
+  border: 1px solid #8b7751;
+  border-radius: 8px;
+  font-size: 16px;
+}
