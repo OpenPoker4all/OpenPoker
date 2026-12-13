@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {startServer} from './test-helpers.js';
 
-test('a free request and optional verified $1 membership coexist and settlement unlocks access once',async()=>{
+for (const received of [1,4]) test('a free request and optional verified $1 membership coexist with a $'+received+' receipt',async()=>{
   const link='11111111-1111-4111-8111-111111111111',paymentId='22222222-2222-4222-8222-222222222222';
   // Mock only the external merchant API inside the isolated child process.
   const mock=`import {DatabaseSync} from 'node:sqlite';globalThis.fetch=async url=>{
@@ -12,7 +12,7 @@ test('a free request and optional verified $1 membership coexist and settlement 
     if(url.includes('/payment-links?id=${link}'))return Response.json({items:[{id:'${link}',mode:'live',active:true,linkType:'embed',prices:[{network:'bnb',currencyToken:'USDT',amount:'1.00',pricingMode:'fixed'}]}]});
     if(!url.endsWith('/payments/${paymentId}')) throw Error('Unexpected URL');
     const db=new DatabaseSync(process.env.GGPOKER_DATA+'/ggpoker.db');const {reference}=db.prepare('select reference from club_entry_orders').get();db.close();
-    return Response.json({payment:{id:'${paymentId}',paymentLinkId:'${link}',customerReference:reference,status:'paid',test:false,network:'bnb',currencyToken:'USDT',amountBaseUnits:'1000000000000000000',amountReceivedBaseUnits:'1000000000000000000',transactionId:'fixture-tx',paidAt:new Date().toISOString(),recipientWallet:'fixture-wallet'}});
+    return Response.json({payment:{id:'${paymentId}',paymentLinkId:'${link}',customerReference:reference,status:'paid',test:false,network:'bnb',currencyToken:'USDT',amountBaseUnits:'1000000000000000000',amountReceivedBaseUnits:'${received}000000000000000000',transactionId:'fixture-tx',paidAt:new Date().toISOString(),recipientWallet:'fixture-wallet'}});
   }`;
   const s=await startServer({env:{NODE_OPTIONS:'--import=data:text/javascript;base64,'+Buffer.from(mock).toString('base64'),NERVIXPAY_CLUB_MERCHANT_ID:'fixture',NERVIXPAY_CLUB_TOKEN:'fixture',DANGG_CLUB_ENTRY_PUBLISHER_ID:'creator',DANGG_FREE_CLUB_USDT_LINK:link,DANGG_VERIFIED_CLUB_LINKS:JSON.stringify({100:link})}});
   const db=new DatabaseSync(s.dataDir+'/ggpoker.db');let sock;
@@ -44,6 +44,21 @@ test('a free request and optional verified $1 membership coexist and settlement 
     assert.deepEqual({...db.prepare('select creator_net_cents,platform_retained_cents,organizer_bonus_chips from club_entry_payments').get()},{creator_net_cents:16,platform_retained_cents:20,organizer_bonus_chips:0});
     assert.equal(db.prepare("select sum(amount) n from organizer_chip_journals where kind='club_entry_bonus'").get().n,null);
     assert.equal(db.prepare('select sum(amount_cents) n from organizer_fee_credit_movements').get().n,64);
+    const path='/api/club-entry/coupons';
+    assert.equal((await s.get(path,{token:guest.token})).status,403);
+    const list=()=>s.get(path,{token}).then(r=>r.data.coupons);
+    const coupons=await list();
+    assert.equal(coupons.length,received===4?1:0);
+    if(received===4){
+      const [{code,remainingCents}]=coupons;
+      assert.equal(remainingCents,300);
+      const body={code,organizerId:null,key:'apply',amountCents:300};
+      assert.equal((await s.post(path,{token,body})).status,403);
+      db.exec("INSERT OR REPLACE INTO organizer_billing_memberships VALUES(1,'organizer',1,'2099-01-01')");
+      for(let i=0;i<2;i++)assert.equal((await s.post(path,{token,body})).status,200);
+      assert.equal((await list())[0].remainingCents,0);
+      assert.equal(db.prepare('SELECT sum(amount_cents) n FROM organizer_fee_credit_movements WHERE user_id=1').get().n,300);
+    }
   }finally{if(sock)await sock.close();db.close();await s.stop();}
 });
 

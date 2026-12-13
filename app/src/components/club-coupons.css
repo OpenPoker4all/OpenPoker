@@ -1,0 +1,7 @@
+.club-coupons { margin: 12px 0; padding: 16px; border: 1px solid #735b32; border-radius: 14px; background: #171611; color: #fff6df; }
+.club-coupons h3, .club-coupons p { margin: 0 0 8px; }
+.club-coupons p { line-height: 1.5; font-size: 14px; }
+.club-coupons .coupon-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 12px; border-top: 1px solid #554b35; }
+.coupon-line div { margin-right: auto; min-width: 0; }
+.coupon-line code { display: block; overflow-wrap: anywhere; color: #e6cc98; }
+.club-coupons .coupon-line button { min-height: 44px; padding: 8px 14px; border: 1px solid #ae8e52; border-radius: 10px; background: #332918; color: #fff2ca; cursor: pointer; }

@@ -95,3 +95,13 @@ test('legacy BSC USDT club-entry links remain reusable without creating another 
  }});
  assert.equal(await provider.linkForFee(db,100),link.id);assert.equal(await provider.linkForFee(db,100),link.id);assert.equal(creates,0);db.close();
 });
+
+test('only Club overpayment verification accepts a larger live receipt, ignoring fractional cents',()=>{
+  const larger = {...paid,amountReceivedBaseUnits:'4005500'};
+  const options = {clubCoupons:true};
+  assert.throws(()=>verifyClubEntryPayment(order,larger));
+  assert.equal(verifyClubEntryPayment(order,larger,options).excessCents,300);
+  assert.equal(verifyClubEntryPayment(order,paid,options).excessCents,0);
+  for(const patch of [{status:'pending'},{test:true},{customerReference:'bad'},{amountBaseUnits:'4005500'},{amountReceivedBaseUnits:'999999'}])
+    assert.throws(()=>verifyClubEntryPayment(order,{...larger,...patch},options));
+});

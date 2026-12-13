@@ -1,3 +1,4 @@
+import { ClubCoupons } from '../components/ClubCoupons';
 import { playMoney } from '../lib/tournamentMoney';
 import { appLocale } from '../lib/appLocale';
 import React, { useCallback, useEffect, useReducer, useState } from 'react';
@@ -60,7 +61,7 @@ function PromoDetail({ promo, onClose, onOptIn }: { promo: any; onClose: () => v
 }
 
 export function Promotions() {
-  const { toast, navigate } = useApp();
+  const { toast, navigate, user } = useApp();
   const [banners, setBanners] = useState<any[]>([]);
   const [detail, setDetail] = useState<any>(null);
   const [category, setCategory] = useState('All');
@@ -105,6 +106,7 @@ export function Promotions() {
             ))}
           </div>
         </header>
+        <ClubCoupons key={user?.id} />
         <div className="promo-grid">
           {shown.map((p, i) => (
             <div
