@@ -1270,13 +1270,14 @@ function getLiveTable(id) {
       const goFinal = !!table.tournament?.flipGoFinal;
       // Every Flip & Go table (including a Go that skipped the Flip stage) retries a failed
       // history write before clearing busts (public 0199490); bust groups stay Go-final only.
-      const goRetry = goFinal || table.cfg.ruleset === 'play_flip_go';
+      const battle = isMysteryBattle(table.tournament);
+      const retryHistory = battle || goFinal || table.cfg.ruleset === 'play_flip_go';
       let historyStored = false;
       try {
         h = tagMysteryBattleHand(h, table);
         const paidDeal=TOURNAMENT_ROOMS.get(table.cfg.tournamentId)?.goDeal?.completed;
         if(paidDeal)h.meta={...h.meta,goDealId:paidDeal.id};
-        if (goRetry) db.exec('SAVEPOINT go_hand_history');
+        if (retryHistory) db.exec('SAVEPOINT go_hand_history');
         try {
           db.prepare(`INSERT INTO hands (hand_id,tournament_id,hand_no,table_id,table_name,game,players,board,pot,result,hero_cards,actions,meta)
             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
@@ -1285,10 +1286,17 @@ function getLiveTable(id) {
             JSON.stringify(h.meta || {})
           );
           if (goFinal) attachGoBustGroups(db,table.cfg.tournamentId,h.handId,h.players);
-          if (goRetry) db.exec('RELEASE go_hand_history');
+          // A crash must not restore pre-hand stacks after the result is durable.
+          // Other flights still in play resume from their opening stacks.
+          if (battle) {
+            const room = TOURNAMENT_ROOMS.get(table.cfg.tournamentId);
+            const saved = ROOM_OWNER.save(room, { voidLiveHands: true });
+            if (!saved.ok) throw new Error('Battle checkpoint failed: ' + saved.reason);
+          }
+          if (retryHistory) db.exec('RELEASE go_hand_history');
           historyStored = true;
         } catch (error) {
-          if (goRetry && db.isTransaction) db.exec('ROLLBACK TO go_hand_history; RELEASE go_hand_history');
+          if (retryHistory && db.isTransaction) db.exec('ROLLBACK TO go_hand_history; RELEASE go_hand_history');
           throw error;
         }
         TABLE_STATS.invalidate(h.tableId);
@@ -1341,9 +1349,9 @@ function getLiveTable(id) {
       } catch (e) {
         console.error('hand save', e);
         // Flip & Go completion depends on this hand for field-wide places. The table keeps the
-        // original summary and retries it before clearing busts; other formats retain legacy
+        // original summary and retries it before clearing busts. Battle also retries a failed checkpoint. Other formats retain legacy
         // best-effort history behavior.
-        if (goRetry && !historyStored) return false;
+        if (retryHistory && !historyStored) return false;
       }
       // Run it 2-3 times: one line per board, each when the table reaches that board's result.
       const boardTexts = dealerBoardTexts(h.result, table);

@@ -18,6 +18,22 @@ export function saveRoomSnapshot(room, { liveTables, db, now = Date.now(), voidL
   if (!room || room.winner) return { ok: false, reason: 'finished' };
   if (!voidLiveHands && roomHasHandInProgress(room, liveTables)) return { ok: false, reason: 'hand in progress' };
   const state = voidLiveHands ? room.snapshot({ voidLiveHands: true }) : room.snapshot();
+  // Battle has a fixed field. A partially restored room must not replace the
+  // last complete checkpoint, even during a shutdown with live hands.
+  if (room.tournament?.mysteryBattle && state.entrants > 0) {
+    const finished = new Set((state.finished || []).map(p => p.id));
+    const seated = new Set();
+    for (const flight of state.flights || []) {
+      for (const player of flight.players || []) {
+        // A newly ranked bust may still occupy a zero-stack seat until the next tick.
+        if (seated.has(player.id) || (finished.has(player.id) && player.stack !== 0)) {
+          return { ok: false, reason: 'duplicate Battle player' };
+        }
+        seated.add(player.id);
+      }
+    }
+    if (new Set([...finished, ...seated]).size !== state.entrants) return { ok: false, reason: 'incomplete Battle field' };
+  }
   state.savedAt = now;
   const json = JSON.stringify(state);
   db.prepare(`INSERT INTO tourney_state (tournament_id, state, updated_at) VALUES (?, ?, datetime('now'))

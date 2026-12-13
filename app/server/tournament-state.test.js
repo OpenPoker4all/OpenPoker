@@ -73,3 +73,22 @@ test('a shutdown flush saves even mid-hand, voiding the interrupted hand', () =>
   assert.deepEqual(asked, { voidLiveHands: true });
   assert.equal(db.calls.run.length, 1);
 });
+
+test('Battle keeps its last complete snapshot when live seats disappear', () => {
+  const db = fakeDb();
+  const room = fakeRoom();
+  room.tournament = { mysteryBattle: true };
+  const full = room.snapshot();
+  full.entrants = 3;
+  full.finished = [{ id: 3 }];
+  room.snapshot = () => full;
+  assert.equal(saveRoomSnapshot(room, { db }).ok, true);
+  const [first, second] = full.flights[0].players;
+  for (const players of [[], [first], [first, first], [first, second, first], [first, second, { id: 3, stack: 1000 }]]) {
+    room.snapshot = () => ({ ...full, flights: [{ players }] });
+    assert.equal(saveRoomSnapshot(room, { db, voidLiveHands: true }).ok, false);
+  }
+  assert.equal(db.calls.run.length, 1);
+  room.snapshot = () => ({ ...full, flights: [{ players: [first, second, { id: 3, stack: 0 }] }] });
+  assert.equal(saveRoomSnapshot(room, { db }).ok, true);
+});
