@@ -1,0 +1,16 @@
+.browser-surface, .browser-artwork { display: none; }
+@media (display-mode: browser) and (forced-colors: none) and (max-width: 760px) {
+  :is(.mt-row, .mt-tag, .mt-chip, .mt-seats, .login2-cta, .login2-splash-guest, .mobile-nav, .p-topbar):has(> .browser-surface) {
+    isolation: isolate;
+  }
+  .cash-slide .browser-artwork {
+    position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+    object-fit: cover; object-position: 92% 50%; pointer-events: none;
+  }
+  :is(.mt-tag, .mt-chip, .mt-seats, .login2-cta):has(> .browser-surface) { position: relative; }
+  .browser-surface {
+    display: block; position: absolute; inset: 0; width: 100%; height: 100%;
+    border-radius: inherit; pointer-events: none; z-index: -1;
+  }
+  .mt-row:active > .browser-surface, .browser-artwork { display: none; }
+}

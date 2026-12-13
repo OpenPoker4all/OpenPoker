@@ -1,3 +1,4 @@
+import { BrowserSurface } from '../BrowserSurface';
 import React from 'react';
 import { useApp } from '../../lib/store';
 import { Avatar } from '../Avatar';
@@ -22,6 +23,7 @@ export function MobileTopBar({ title, showBrand = false }: { title?: string; sho
   };
   return (
     <header className="p-topbar">
+      <BrowserSurface />
       {showBack ? (
         <button type="button" className="p-icon-btn" aria-label="Back" onClick={back}>
           <NavGlyph name="back" size={22} />
