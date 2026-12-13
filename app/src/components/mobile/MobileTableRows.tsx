@@ -1,3 +1,4 @@
+import { BrowserSurface } from '../BrowserSurface';
 import React from 'react';
 import { GAME_LABEL, type LobbyTable } from '../../lib/api';
 import { cashChips } from '../../lib/organizer-chips-api';
@@ -18,11 +19,12 @@ export function MobileTableRows({ tables, onJoin }: { tables: readonly LobbyTabl
         const label = GAME_LABEL[t.game] || t.game;
         return (
           <button key={t.id} type="button" role="listitem" className={`mt-row tone-${tone}`} onClick={() => onJoin(t)} aria-label={`${t.name}, ${label}, ${t.chip_economy ? `${t.sb}/${t.bb} Cash Chips` : `${playMoney(t.sb, true)}/${playMoney(t.bb, true)}`}, ${t.players} of ${t.seats} seated`}>
-            <span className="mt-tag" aria-hidden="true"><i>{label}</i></span>
+            <BrowserSurface horizontal />
+            <span className="mt-tag" aria-hidden="true"><BrowserSurface /><i>{label}</i></span>
             <span className="mt-main">
               <span className="mt-chips">
-                <i className="mt-chip">{t.name}</i>
-                <i className="mt-chip mt-max">{maxLabel(t.seats)}</i>
+                <i className="mt-chip"><BrowserSurface />{t.name}</i>
+                <i className="mt-chip mt-max"><BrowserSurface />{maxLabel(t.seats)}</i>
               </span>
               <span className="mt-stakes-row">
                 <b className="mt-stakes">{t.chip_economy ? `${t.sb.toLocaleString(appLocale())} / ${t.bb.toLocaleString(appLocale())}` : `${playMoney(t.sb, true)} / ${playMoney(t.bb, true)}`}</b>
@@ -31,6 +33,7 @@ export function MobileTableRows({ tables, onJoin }: { tables: readonly LobbyTabl
             </span>
             <span className="mt-buyin"><small>Buy-in</small><b>{t.chip_economy ? cashChips(t.min_buyin) : playMoney(t.min_buyin, true)}</b></span>
             <span className={'mt-seats' + (t.players >= t.seats ? ' full' : '')}>
+              <BrowserSurface />
               <NavGlyph name="people" size={16} />
               {t.players}
               {t.wait > 0 && <em>+{t.wait}</em>}

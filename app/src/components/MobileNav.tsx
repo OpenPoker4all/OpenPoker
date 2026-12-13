@@ -1,3 +1,4 @@
+import { BrowserSurface } from './BrowserSurface';
 import React, { useState } from 'react';
 import { useApp } from '../lib/store';
 import { PHONE_MENU_EMBLEM } from '../lib/menuArt';
@@ -16,6 +17,7 @@ export function MobileNav() {
   const active = activeNavKey(route);
   return (
     <nav className="mobile-nav" aria-label="Primary" style={{ gridTemplateColumns: `repeat(${PHONE_NAV.length}, 1fr)` }}>
+      <BrowserSurface />
       {PHONE_NAV.map((item) => {
         const on = active === item.key;
         return (

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { BrowserArtwork } from './BrowserSurface';
 import { playMoney } from '../lib/tournamentMoney';
 
 const SLIDE_MS = 6000;
@@ -55,7 +56,7 @@ export function CashHero({ jackpot, activeTab, onGame }: { jackpot: number; acti
           onClick={() => onGame(s.tab)}
           aria-label={`${s.kicker}: ${s.title}`}
         >
-          <img src={s.art.startsWith('/') ? s.art : `/assets/ui/creatives/${s.art}`} alt="" loading={idx === 0 ? 'eager' : 'lazy'} />
+          <BrowserArtwork src={s.art.startsWith('/') ? s.art : `/assets/ui/creatives/${s.art}`} loading={idx === 0 ? 'eager' : 'lazy'} />
           <span className="cash-slide-copy">
             <small>{s.kicker}</small>
             <b>{s.title}</b>

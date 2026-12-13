@@ -1,3 +1,4 @@
+import { BrowserSurface } from '../components/BrowserSurface';
 import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../lib/store';
 import { sound } from '../lib/sound';
@@ -185,7 +186,7 @@ export function Login() {
           <img className="login2-splash-logo" src={brand.logo} alt="OpenPlayers" />
           <p className="login2-splash-tag">Free poker · No signup needed</p>
           <div className="login2-splash-actions">
-            <button type="button" className="login2-splash-guest" onClick={playAsGuest}>Play as guest</button>
+            <button type="button" className="login2-splash-guest" onClick={playAsGuest}><BrowserSurface />Play as guest</button>
             <button type="button" className="login2-splash-login" onClick={() => openPhoneForm('login')}>Log in</button>
             <button type="button" className="login2-splash-join" onClick={() => openPhoneForm('register')}>Create account</button>
           </div>
@@ -277,6 +278,7 @@ export function Login() {
             )}
 
             <button className="login2-cta" disabled={busy}>
+              <BrowserSurface />
               {busy ? 'Please wait…' : registering ? 'Create account & play' : 'Log in'}
               {!busy && <span aria-hidden="true">→</span>}
             </button>
