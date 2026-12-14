@@ -50,6 +50,9 @@ for (const [received,net] of [[1,1],[4,1],[4,4]]) test('a free request and optio
     if(net===4) for(const checkoutCents of [0,99,401,10000000,'400']) assert.equal((await s.post('/api/organizers/2/entry',{token,body:{membership:'verified',checkoutCents}})).status,400);
     const entry=await s.post('/api/organizers/2/entry',{token,body:{membership:'verified',...(net===4?{checkoutCents:400}:{})}});assert.equal(entry.status,200,JSON.stringify(entry.data));
     assert.equal(entry.data.order.checkoutCents,net*100);assert.equal(entry.data.order.amountCents,100);assert.equal(new URL(entry.data.order.checkoutUrl).searchParams.get('prefer'),'bnb:USDT');
+    const receiptPath='/api/club-entry/orders/'+entry.data.order.id;
+    assert.equal((await s.get(receiptPath,{token:guest.token})).status,404);
+    if(net===1)assert.equal((await s.get(receiptPath,{token})).data.order.status,'pending');
     if(net===4){
       const state=()=>db.prepare('SELECT status FROM club_entry_orders WHERE id=?').get(entry.data.order.id).status;
       for(let i=0;i<80 && state()==='pending';i++) await new Promise(resolve=>setTimeout(resolve,50));
@@ -58,6 +61,10 @@ for (const [received,net] of [[1,1],[4,1],[4,4]]) test('a free request and optio
     }
     const verify=()=>s.post('/api/club-entry/orders/'+entry.data.order.id+'/verify',{token,body:{paymentId}});
     for(let i=0;i<2;i++){const r=await verify();assert.equal(r.status,200,JSON.stringify(r.data));}
+    const receipt=await s.get(receiptPath,{token});
+    assert.equal(receipt.status,200);
+    const couponCode = db.prepare('SELECT code FROM club_coupons WHERE source_order=?').get(entry.data.order.id)?.code;
+    assert.deepEqual(receipt.data.order,{organizerId:2,...(couponCode?{couponCode}:{}),id:entry.data.order.id,status:'settled',amountCents:100,couponCents:received===4?300:0,checkoutUrl:null});
     join();assert.equal((await sock.nextType('joined')).tableId,tableId);
     assert.deepEqual({...db.prepare('select creator_net_cents,platform_retained_cents,organizer_bonus_chips from club_entry_payments').get()},{creator_net_cents:16,platform_retained_cents:20,organizer_bonus_chips:0});
     assert.equal(db.prepare("select sum(amount) n from organizer_chip_journals where kind='club_entry_bonus'").get().n,null);

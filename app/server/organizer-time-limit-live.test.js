@@ -58,7 +58,9 @@ test('an organizer time-limited PKO eliminates all but the top stacks at the cut
       assert.equal(r.status, 200, JSON.stringify(r.data));
     }
     const cutoffAt = Date.now() + CUTOFF_AFTER_MS;
-    query(srv, 'UPDATE tournaments SET start_at=? WHERE id=?', new Date(cutoffAt - TIME_LIMIT_MIN * 60_000).toISOString(), id);
+    // The organizer event keeps GG's hourly :55 break, which deals no hands for 5 minutes. A run that
+    // lands in it would outlast the wait below, so this test (which is not about breaks) has none.
+    query(srv, 'UPDATE tournaments SET start_at=?, break_len_min=0 WHERE id=?', new Date(cutoffAt - TIME_LIMIT_MIN * 60_000).toISOString(), id);
     for (let i = 0; i < 100 && query(srv, 'SELECT status FROM tournaments WHERE id=?', id)[0].status !== 'running'; i++) await wait(100);
     assert.equal(query(srv, 'SELECT status FROM tournaments WHERE id=?', id)[0].status, 'running');
 

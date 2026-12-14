@@ -50,3 +50,64 @@
 @media(prefers-reduced-motion:reduce) { .ow-workspace * { scroll-behavior: auto; } }
 
 @media(max-width:360px) { .platform-workspace .workspace-intro .profile-workspace-tabs button { padding-inline: 2px; font-size: 12px; } }
+
+/* Keep every club task visible, including on narrow phones. */
+.platform-workspace[data-workspace="organiser"] .workspace-intro,
+.platform-workspace[data-workspace="organiser"] .ow-workspace {
+  box-sizing: border-box; width: 100%; max-width: 1080px; padding: 0 clamp(10px, 3vw, 26px);
+}
+.platform-workspace[data-workspace="organiser"] .workspace-intro > a {
+  display: inline-flex; align-items: center; min-height: 44px; font-size: 13px;
+}
+.platform-workspace[data-workspace="organiser"] nav.ow-tabs {
+  display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 8px;
+  margin: 14px 0 18px; padding: 0; border: 0; background: transparent; overflow: visible;
+}
+.ow-tabs h1 { grid-column: 1 / -2; align-self: center; margin: 0; font-size: 27px; letter-spacing: -.04em; }
+.ow-workspace .ow-tabs a {
+  box-sizing: border-box; min-height: 64px; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 6px; padding: 9px 2px; white-space: normal; overflow-wrap: anywhere;
+  color: #eee8df; background: #171615; border: 1px solid #373532; border-radius: 13px; font-size: 14px;
+}
+.ow-tabs svg { color: #ecc578; }
+.ow-workspace .ow-tabs a:last-child {
+  grid-column: -2 / -1; grid-row: 1; min-height: 44px; flex-direction: row; justify-self: end;
+  padding: 0 6px; background: transparent; border-color: transparent; color: #f0cd88;
+}
+.ow-tabs a:last-child svg { width: 18px; }
+.ow-workspace .ow-tabs a:hover { border-color: #bda068; }
+.ow-workspace .ow-tabs a[aria-current="page"] {
+  color: #261b09; background: linear-gradient(135deg,#ffe6ab,#d7a951); border-color: #ffe3a2;
+}
+.ow-tabs a[aria-current] svg { color: inherit; }
+.ow-workspace .ow-heading { padding: 2px 0 16px; }
+.ow-workspace .ow-heading h2 { font-size: 23px; margin: 0 0 5px; }
+.ow-workspace .ow-heading p { font-size: 14px; line-height: 1.5; }
+.ow-workspace .ow-site {
+  position: relative; isolation: isolate; overflow: hidden; gap: 10px; padding: clamp(16px,3vw,26px);
+  border: 1px solid #72552b; border-radius: 20px; background: linear-gradient(120deg,#241d13,#151311 80%);
+}
+.ow-site::after {
+  content: '♠'; position: absolute; z-index: -1; top: -54px; right: -15px; font: 210px/1 Georgia,serif;
+  color: #eabe660e; pointer-events: none;
+}
+.ow-site-label { color: #f3cb7e; text-transform: uppercase; letter-spacing: .12em; font-weight: 700; font-size: 11px; }
+.ow-site h2 { font-size: clamp(23px,4vw,32px); line-height: 1.12; color: #fff7e8; letter-spacing: -.035em; margin: 0; overflow-wrap: anywhere; }
+.ow-site p { margin: 0; line-height: 1.5; font-size: 15px; color: #e5ded2; overflow-wrap: anywhere; }
+.ow-site .ow-address { font-size: 14px; color: #efd39f; }
+.ow-site-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; max-width: 460px; }
+.ow-workspace .ow-site-actions button,.ow-workspace .ow-site .ow-plan { border: 1px solid #8e7448; background: #221e17; color: #ffe1a1; font-weight: 700; padding: 10px 6px; }
+.ow-workspace .ow-site-actions button:first-child,.ow-workspace .ow-site .ow-plan {
+  background: linear-gradient(#ffe8b1,#e5b961); color: #241803; border-color: #f5d18a;
+}
+.ow-workspace .ow-site details { padding: 0; border: none; }
+.ow-site details summary { color: #d7cebe; font-size: 13px; padding: 12px 0; }
+.ow-workspace .ow-site small { color: #c9c1b4; font-size: 12px; }
+@media (max-width: 760px) {
+  .platform-workspace[data-workspace="organiser"] nav.ow-tabs { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; margin: 6px 0 14px; }
+  .ow-workspace .ow-tabs a { font-size: clamp(11px,3.3vw,14px); gap: 4px; padding: 7px 1px; }
+  .ow-site-actions button { font-size: 14px; }
+}
+.ow-shortcuts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin: 0 0 18px; }
+.ow-workspace .ow-shortcuts button { font-size: 14px; padding: 10px 4px; background: #1d1911; border-color: #594829; color: #ffdf97; }
+.ow-members button { scroll-margin-block: 100px; }

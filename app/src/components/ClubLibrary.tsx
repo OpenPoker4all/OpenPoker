@@ -45,7 +45,7 @@ export function ClubServices(){
   useEffect(()=>{let current=true;organizerBillingApi.mine().then(a=>current&&set(a)).catch(()=>current&&fail(true));return()=>{current=false}},[]);
   const membership=account?.memberships.organizer;
   return <section className="club-shelf"><header><small>CLUB SERVICES</small><h3>Membership &amp; hosting</h3></header>{!account?<p>{failed?'Service details unavailable.':'Loading services…'}</p>:<ul>
-  <li><small>Organizer membership</small><strong>{membership?.active?'Active':'Inactive'}</strong><p>{membership?.active&&membership.expires_at?'Valid until '+new Date(membership.expires_at).toLocaleDateString(appLocale()):'See Management for membership terms.'}</p></li>
+  <li><small>Organizer membership</small><strong>{membership?.active?'Active':'Inactive'}</strong><p>{membership?.active&&membership.expires_at?'Valid until '+new Date(membership.expires_at).toLocaleDateString(appLocale()):'Open Membership to see your plan.'}</p></li>
   <li><small>Service credits available</small><strong>{new Intl.NumberFormat(appLocale(),{style:'currency',currency:'USD'}).format(account.balance_cents/100)}</strong><p>Available for club services. Separate from player balances.</p></li>
   <li><small>Cash tables</small><strong>{account.tables.filter(t=>t.session?.paid_until&&Date.parse(t.session.paid_until)>Date.now()).length} prepaid</strong><p><a href="#/organiser?tab=my-tables">View table coverage and renewal times →</a></p></li></ul>}</section>
 }
