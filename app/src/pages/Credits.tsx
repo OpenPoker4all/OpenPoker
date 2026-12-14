@@ -1,3 +1,4 @@
+import { appLocale } from '../lib/appLocale';
 import { useEffect, useState } from 'react';
 import { PageShell } from '../components/PageShell';
 import { ClubCoupons, credits } from '../components/ClubCoupons';
@@ -61,7 +62,7 @@ function Balance() {
     {page?.entries.map(row => <div className="op-movement" key={row.id}>
       <div>{row.kind === 'membership' ? (row.role === 'contributor' ? 'Creator membership' : 'Organizer membership') :
         names[row.kind] ?? row.kind.replaceAll('_',' ')}
-        <time dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})}</time>
+        <time dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(appLocale(),{dateStyle:'medium',timeStyle:'short'})}</time>
       </div>
       <b className={row.amount_cents>0?'incoming':''}>{row.amount_cents>0?'+':'−'}{credits(Math.abs(row.amount_cents))}</b>
     </div>)}
