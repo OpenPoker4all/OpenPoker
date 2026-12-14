@@ -236,23 +236,26 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     return { enabled: optIn };
   });
 
+  // Called under the billing lock. A grant failure must abort the entire transaction.
+  function renewOrganizerIfDue(userId) {
+    // Recheck consent and prepaid expiry under the same lock as the debit.
+    const plan = db.prepare('SELECT * FROM organizer_auto_renewals WHERE user_id=? AND due_at<=?').get(userId, stamp());
+    if (!plan) return;
+    const member = db.prepare("SELECT * FROM organizer_billing_memberships WHERE user_id=? AND role='organizer'").get(userId);
+    if (!activeUser(userId) || !member?.active || member.expires_at !== plan.due_at ||
+        plan.price_cents !== ORGANIZER_TARIFFS.membership || now() - Date.parse(plan.due_at) > 24 * HOUR)
+      return stopRenewal(userId, 'authorization_expired');
+    if (balance(userId) < plan.price_cents) return stopRenewal(userId, 'insufficient_credit');
+    subscribe({ userId, role: 'organizer', idempotencyKey: 'auto-renew:' + randomUUID() });
+    renewalAudit(userId, 'renewed');
+  }
+
   function renewDue() {
     if (mode !== 'enforce') return;
     const due = db.prepare('SELECT user_id FROM organizer_auto_renewals WHERE due_at<=? ORDER BY due_at LIMIT 100').all(stamp());
     for (const { user_id: userId } of due) {
       try {
-        transaction(db, () => {
-          // Recheck consent and prepaid expiry under the same lock as the debit.
-          const plan = db.prepare('SELECT * FROM organizer_auto_renewals WHERE user_id=? AND due_at<=?').get(userId, stamp());
-          if (!plan) return;
-          const member = db.prepare("SELECT * FROM organizer_billing_memberships WHERE user_id=? AND role='organizer'").get(userId);
-          if (!activeUser(userId) || !member?.active || member.expires_at !== plan.due_at ||
-              plan.price_cents !== ORGANIZER_TARIFFS.membership || now() - Date.parse(plan.due_at) > 24 * HOUR)
-            return stopRenewal(userId, 'authorization_expired');
-          if (balance(userId) < plan.price_cents) return stopRenewal(userId, 'insufficient_credit');
-          subscribe({ userId, role: 'organizer', idempotencyKey: 'auto-renew:' + randomUUID() });
-          renewalAudit(userId, 'renewed');
-        });
+        transaction(db, () => renewOrganizerIfDue(userId));
       } catch (error) {
         console.error('Organizer renewal rolled back', userId, error);
       }
@@ -347,6 +350,7 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
   function renew(session, time) {
     if (!session?.active) return false;
     const paid = Date.parse(session.paid_until);
+    if (!access(session.user_id, 'organizer').active) renewOrganizerIfDue(session.user_id);
     const eligible = activeUser(session.user_id) && access(session.user_id, 'organizer').active;
     if (!eligible || !Number.isFinite(paid) || time - paid >= HOUR || (paid <= time && balance(session.user_id) + feeCredit(session.user_id) < cashUsage(session.user_id).next_hour_cents)) {
       db.prepare('UPDATE organizer_cash_sessions SET active=0 WHERE table_id=?').run(session.table_id);
@@ -389,6 +393,7 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     if (mode !== 'enforce') return { ok: true, charged: false, session: null };
     return transaction(db, () => {
       user(userId);
+      renewOrganizerIfDue(userId);
       const membership = access(userId, 'organizer');
       if (!membership.active) return { ok: false, charged: false, code: 'membership_required', session: cashSession(userId, tableId) };
       const existing = cashSession(userId, tableId), time = now();
