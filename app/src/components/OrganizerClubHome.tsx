@@ -80,15 +80,18 @@ export function OrganizerClubHome({ userId, active, onMembership }: { userId: nu
     <div className="ow-section-top">
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         {club && <ClubChipBadge badge={club.badge} organizerId={userId} clubName={club.name} size={36} />}
-        <div><span className="ow-kicker">YOUR COMMUNITY'S POKER HOME</span><h3>{club ? club.name : 'Make your club recognizable'}</h3></div>
+        <div><span className="ow-kicker">CLUB SETTINGS</span><h3>{club ? club.name : 'Club profile'}</h3></div>
       </div>
       <button disabled={loading || busy} onClick={() => void load()}>Refresh club</button>
     </div>
-    <p>My Casino is your poker club's public identity. Players can discover your games, visit your casino site, and request entry.</p>
-    {error && <div className="mp-notice mp-notice-error" role="alert">{error}</div>}{notice && <div className="mp-notice mp-notice-success" role="status">{notice}</div>}
+    {error && (club || error !== 'Active organizer membership required.') && <div className="mp-notice mp-notice-error" role="alert">{error}</div>}{notice && <div className="mp-notice mp-notice-success" role="status">{notice}</div>}
     {loading ? <p role="status">Loading your club…</p> : !club ? <div><p>An active Organizer membership is required to publish and manage your club profile.</p><button onClick={onMembership}>Check my membership</button></div> : <>
+      <h3>Member requests</h3><p>Approval gives access to your club. Chips and tickets are separate.</p>
+      {!requests.some(r => r.status === 'pending') && <p className="ow-empty">No requests waiting.</p>}
+      <ul className="ow-members">{[...requests].sort((a,b) => Number(b.status === 'pending') - Number(a.status === 'pending')).map(request => <li key={request.userId}><div><strong>{request.nick}</strong><span>Account #{request.userId} · {request.status}</span>{request.message && <p>{request.message}</p>}</div>{request.status === 'pending' && <div className="ow-actions"><button disabled={busy} onClick={() => void respond(request, 'approved')}>Approve</button><button disabled={busy} onClick={() => void respond(request, 'rejected')}>Reject</button></div>}</li>)}</ul>
+      <h3>Public club page</h3>
       <div className="ow-actions">
-        {club.slug && <a href={`#/c/${club.slug}`}>Open My Casino Website →</a>}
+        {club.slug && <a href={`#/c/${club.slug}`}>View club website →</a>}
         <a href={`#/organizers?club=${userId}`}>Preview in Directory →</a>
         <a href="#/marketplace">Find plugins</a>
         <a href="#/organiser?tab=club-overview">Choose public plugins</a>
@@ -96,15 +99,18 @@ export function OrganizerClubHome({ userId, active, onMembership }: { userId: nu
       </div>
       <label className="ow-share">Your casino link<input readOnly value={club.slug ? clubCasinoShareUrl(club.slug) : `${window.location.origin}/#/organizers?club=${userId}`} onFocus={e => e.currentTarget.select()} /><small>Share this casino link directly with your players. Approval or verified paid entry still applies inside your club.</small></label>
       <form onSubmit={save} className="ow-profile-form"><label>Club name<input required maxLength={120} value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} /><small>The name players see in the organizer directory and your casino header.</small></label><label>Welcome message<textarea rows={4} maxLength={1000} value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })} /><small>Describe your games, usual schedule and how new players can join. Do not include private payment or account details.</small></label><label>Club entry fee · USD<input required type="number" min="0" max="1000" step="0.25" value={draft.fee} onChange={e => setDraft({ ...draft, fee: e.target.value })} /><small>$0 uses a free Knock Knock request that you approve. Paid entries use $0.25 increments and require verified settlement. Separate from game buy-ins and your Organizer subscription.</small></label><button disabled={busy}>{busy ? 'Saving…' : 'Save public profile'}</button></form>
+      <details><summary>Cash Chip display settings</summary>
       <form onSubmit={saveChipUnit} className="ow-profile-form" aria-label="Cash Chip display unit">
         <label>Cash Chip display unit (PTS, EUR, USD, RON, or custom)<input required maxLength={8} value={chipDraft.chipUnit} onChange={e => setChipDraft({ ...chipDraft, chipUnit: e.target.value.toUpperCase() })} /><small>Choose how your club labels its virtual Cash Chips (1–8 letters/digits). Cash Chips remain virtual club tracking units with no monetary redemption on OpenPlayers.live.</small></label>
         <label>Optional club reference note<input maxLength={160} placeholder="e.g. 100 Cash Chips = 100 EUR club scale" value={chipDraft.chipUnitNote} onChange={e => setChipDraft({ ...chipDraft, chipUnitNote: e.target.value })} /></label>
         <button disabled={busy}>{busy ? 'Saving…' : 'Save Cash Chip display unit'}</button>
       </form>
+      </details>
+      <details><summary>Subscription passes</summary>
       <form onSubmit={saveTier} className="ow-profile-form" aria-label="Club Subscription Passes">
         <h3>Club Subscription Passes (OpenPlayers + Nervix World)</h3>
         {tiers.length > 0 && <ul className="ow-members">{tiers.map(t => <li key={t.id}><div><strong>{t.name}</strong><span>${(t.price_cents / 100).toFixed(2)} / {t.period} · {t.included_club_chips.toLocaleString(appLocale())} Club Chips{t.includes_world_salon ? ' · Includes Nervix World Salon' : ''}</span>{t.description && <p>{t.description}</p>}</div></li>)}</ul>}
-        <label>Pass slug<input required maxLength={40} value={tierDraft.slug} onChange={e => setTierDraft({ ...tierDraft, slug: e.target.value.toLowerCase() })} /></label>
+        <label>Pass ID (short name for links)<input required maxLength={40} value={tierDraft.slug} onChange={e => setTierDraft({ ...tierDraft, slug: e.target.value.toLowerCase() })} /></label>
         <label>Pass name<input required maxLength={60} value={tierDraft.name} onChange={e => setTierDraft({ ...tierDraft, name: e.target.value })} /></label>
         <label>Billing period<select value={tierDraft.period} onChange={e => setTierDraft({ ...tierDraft, period: e.target.value as 'weekly' | 'monthly' })}><option value="monthly">Monthly (30 days)</option><option value="weekly">Weekly (7 days)</option></select></label>
         <label>Price (USD)<input required type="number" min="1" max="1000" step="0.5" value={tierDraft.priceUsd} onChange={e => setTierDraft({ ...tierDraft, priceUsd: e.target.value })} /></label>
@@ -113,9 +119,7 @@ export function OrganizerClubHome({ userId, active, onMembership }: { userId: nu
         <label className="ow-check"><input type="checkbox" checked={tierDraft.includesWorldSalon} onChange={e => setTierDraft({ ...tierDraft, includesWorldSalon: e.target.checked })} />Include Nervix World 3D Salon perk</label>
         <button disabled={busy}>{busy ? 'Saving…' : 'Save Club Subscription Pass'}</button>
       </form>
-      <h3>Member requests</h3><p>Review the player and their message before deciding. Approving club entry does not send chips or buy a game ticket.</p>
-      {!requests.some(r => r.status === 'pending') && <p className="ow-empty">No requests waiting. Share your club link to welcome your first players.</p>}
-      <ul className="ow-members">{requests.map(request => <li key={request.userId}><div><strong>{request.nick}</strong><span>Account #{request.userId} · {request.status}</span>{request.message && <p>{request.message}</p>}</div>{request.status === 'pending' && <div className="ow-actions"><button disabled={busy} onClick={() => void respond(request, 'approved')}>Approve</button><button disabled={busy} onClick={() => void respond(request, 'rejected')}>Reject</button></div>}</li>)}</ul>
+      </details>
     </>}
   </section>;
 }

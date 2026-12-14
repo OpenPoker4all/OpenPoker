@@ -40,6 +40,9 @@ try {
  const select=async tab=>{await page.locator(`.ow-tabs a[href="#/organiser?tab=${tab}"]`).click();await page.waitForFunction(tab=>document.querySelector('.ow-tabs a[aria-current]')?.getAttribute('href')===`#/organiser?tab=${tab}`,{},tab);await new Promise(r=>setTimeout(r,180));};
  for(const width of [1280,390,320]) {
   await page.setViewport({width,height:950});
+  assert.ok(await page.$eval('.ow-tabs', nav => nav.scrollWidth <= nav.clientWidth + 1 &&
+    [...nav.querySelectorAll('a')].every(link => link.getBoundingClientRect().height >= 44)),
+    `All Organizer destinations must fit without horizontal scrolling and have 44px touch targets at ${width}px`);
   for(const tab of tabs) {
    await select(tab);
    await page.waitForFunction(()=>!document.documentElement.matches(':active-view-transition'));
@@ -94,6 +97,12 @@ try {
  const club=await request(`/api/organizers/${owner.user.id}`,owner.token);assert.equal(club.name,'Emerald test club');assert.equal(club.entryFeeCents,0);
  await request(`/api/organizers/${owner.user.id}/knock`,member.token,{message:'Please let me join.'});
  await page.click('.ow-section-top button');await page.waitForFunction(()=>document.querySelector('.ow-members')?.textContent.includes('Future member'));
+ await page.$eval('.ow-members button', button => button.scrollIntoView({block:'center', behavior:'instant'}));
+ assert.ok(await page.$eval('.ow-members button', button => {
+   const r=button.getBoundingClientRect();
+   return button.textContent==='Approve' && document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===button;
+ }), 'The approval control must be visible and reachable');
+ await page.screenshot({path:path.join(artifacts,'member-request.png')});
  page.on('dialog',d=>d.accept());await page.click('.ow-members button');await page.waitForFunction(()=>document.querySelector('.ow-members')?.textContent.includes('approved'));
  assert.equal((await request(`/api/organizers/${owner.user.id}`,member.token)).membershipStatus,'approved');
  writeFixture(dataDir,fixture=>{
@@ -104,6 +113,10 @@ try {
   for(const [status,cents] of [['paid',1200],['awaiting_payment',350],['refunded',500]])fixture.prepare("INSERT INTO marketplace_orders VALUES(?,?,?,'demo-publisher',?,'demo',?,'USD','one_time',2000,?,?,'2027-01-01','2026-01-01','2026-01-01')").run('order-'+status,owner.user.id,product.id,status,cents,cents/5,status);
  });
  await select('club-overview');await page.waitForFunction(()=>document.querySelector('[data-state=paid] .club-total')?.textContent==='$12.00');
+ await page.waitForSelector('.ow-site h2');
+ assert.equal(await page.$eval('.ow-site h2', e=>e.textContent),'Emerald test club');
+ await page.$eval('.ow-tabs', e=>e.scrollIntoView({block:'start',behavior:'instant'}));
+ await page.screenshot({path:path.join(artifacts,'active-club.png')});
  assert.equal(await page.$eval('[data-state=awaiting_payment] .club-total',el=>el.textContent),'$3.50');
  for(const width of [1280,390]){await page.setViewport({width,height:950});await page.waitForFunction(()=>document.querySelector('[data-state=paid] .club-total')?.textContent==='$12.00');await page.$eval('.club-payments',e=>e.scrollIntoView({block:'center',behavior:'instant'}));await page.screenshot({path:path.join(artifacts,`owner-populated-${width}.png`)});}
  await select('my-casino');
