@@ -219,7 +219,14 @@ function CreditPromotions() {
   const display = (cents:number) => (cents/100).toLocaleString('ro-RO');
   const total = Number(amount.replace(',','.')) * Number(limit);
   async function refresh() {
-    try { setRows((await organizerBillingApi.promotions()).promotions); }
+    try {
+      const {promotions} = await organizerBillingApi.promotions();
+      setRows(promotions);
+      if (code.current && promotions.some(row => row.code === code.current)) {
+        code.current = '';
+        setMessage('Cuponul a fost creat. Verifică lista înainte să creezi altul.');
+      }
+    }
     catch { setMessage('Lista nu s-a încărcat. Reîncarcă înainte de a crea alt cod.'); }
   }
   async function create(event:FormEvent) {
@@ -236,7 +243,10 @@ function CreditPromotions() {
       code.current = '';
       setMessage('Cupon creat. Copiază codul și trimite-l participanților.');
       await refresh();
-    } catch (error) { setMessage(error instanceof Error ? error.message : 'Crearea a eșuat.'); }
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Crearea a eșuat.');
+      if (code.current) await refresh();
+    }
     finally { setBusy(false); }
   }
   return <details className="mf-panel mf-promotions" onToggle={event=>{ if(event.currentTarget.open) void refresh(); }}>

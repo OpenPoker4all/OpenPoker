@@ -358,3 +358,21 @@ test('welcome is paid once per role, account bound and expires exactly after 30 
   pay('contributor','later');
   assert.deepEqual(b.welcome(2),[]);
 });
+
+test('spent funding cannot be refunded with later gifts, including after a refund cancellation', () => {
+  const f = fixture();
+  const b = createOrganizerBilling({db:f.db,now:f.now,mode:'enforce'});
+  fund(b,900,'spent');
+  b.subscribe({userId:2,role:'organizer',idempotencyKey:'paid'});
+  b.claimWelcome(2,'organizer');
+  const reserve = (originalReference,amountCents,requestId) => b.reserveCreditRefund({userId:2,actor:1,reason:'test',originalReference,amountCents,requestId});
+  assert.throws(()=>reserve('spent',1,'blocked'),/paid service credits/);
+  fund(b,100,'fresh');
+  reserve('fresh',100,'hold');
+  assert.throws(()=>reserve('spent',1,'again'),/paid service credits/);
+  b.cancelCreditRefund({actor:1,requestId:'hold',reason:'cancel'});
+  b.purchaseSqueeze3d({userId:2,plan:'monthly',idempotencyKey:'service'});
+  reserve('fresh',100,'retry');
+  assert.equal(b.account(2).balance_cents,200);
+  assert.throws(()=>reserve('spent',1,'last'),/paid service credits/);
+});

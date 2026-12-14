@@ -37,6 +37,19 @@ function transaction(db, fn) {
   catch (error) { db.exec('ROLLBACK'); throw error; }
 }
 
+// Replay only on refund/pack requests. Service charges use grants first, in ledger order.
+// A later grant cannot restore paid funds that were already spent.
+export function serviceOnlyCents(db,id) {
+  let restricted = 0;
+  const rows = db.prepare('SELECT kind,amount_cents FROM organizer_billing_ledger WHERE user_id=? ORDER BY id');
+  for (const {kind,amount_cents} of rows.iterate(id)) {
+    if (['coupon_credit','promotional_credit','welcome_credit','house_credit'].includes(kind)) restricted += amount_cents;
+    else if (amount_cents < 0 && kind !== 'credit_refund_reserved' && kind !== 'chip_pack')
+      restricted = Math.max(0,restricted + amount_cents);
+  }
+  return restricted;
+}
+
 export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrganizerMembership = null }) {
   if (!['off', 'enforce'].includes(mode)) fail('Billing mode must be off or enforce.');
   db.exec(`
@@ -190,6 +203,8 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     if (!source) fail('Original service-credit topup not found for this user.', 409, 'refund_source_invalid');
     const allocated = db.prepare("SELECT COALESCE(SUM(amount_cents),0) total FROM organizer_billing_refunds WHERE original_ledger_id=? AND status IN ('reserved','paid')").get(source.id).total;
     if (allocated + amountCents > source.amount_cents) fail('Original topup has no remaining refundable value.', 409, 'refund_source_exhausted');
+    if (amountCents > balance(userId) - serviceOnlyCents(db,userId))
+      fail('Insufficient paid service credits. Coupons and promotions cannot be refunded.',402,'insufficient_credit');
     const debitResult = db.prepare('UPDATE organizer_billing_accounts SET balance_cents=balance_cents-? WHERE user_id=? AND balance_cents>=?').run(amountCents, userId, amountCents);
     if (debitResult.changes !== 1) fail('Insufficient service credits.', 402, 'insufficient_credit');
     db.prepare("INSERT INTO organizer_billing_refunds VALUES (?,?,?,?,?,'reserved',NULL,?,?,NULL,?,?)").run(requestId, userId, originalReference, source.id, amountCents, reason, actor, stamp(), stamp());

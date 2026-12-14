@@ -27,9 +27,9 @@ export function WelcomeGift({role}:{role:WelcomeCoupon['role']}) {
   },[role]);
   if (!gift && !message) return null;
   return <section className="op-welcome" ref={card}>
-    <strong>Welcome Coupon · {role==='organizer'?'Organizer':'Creator'}</strong>
+    <strong><span>Welcome Coupon</span> · {role==='organizer'?'Organizer':'Creator'}</strong>
     {gift && <>
-      <p>Use your gift for OpenPlayers services. Claim by {new Date(gift.expires_at).toLocaleString(appLocale())}.</p>
+      <p><span>Claim by</span> {new Date(gift.expires_at).toLocaleString(appLocale())}.</p>
       <button disabled={busy} onClick={async()=>{
         setBusy(true);
         try {
@@ -42,6 +42,6 @@ export function WelcomeGift({role}:{role:WelcomeCoupon['role']}) {
       }}>{busy?'Redeeming…':'Redeem '+credits(gift.amount_cents)}</button>
     </>}
     {message && <p role="status">{message}</p>}
-    <a href="#/credits">View credits →</a>
+    <a href="#/credits"><span>View credits</span> →</a>
   </section>;
 }

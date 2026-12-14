@@ -1,3 +1,4 @@
+import { serviceOnlyCents } from './organizer-billing.js';
 import { guestLogin } from './guest-login.js';
 // SPDX-License-Identifier: AGPL-3.0-only
 const MEMBERSHIP_CHIPS = 100_000;
@@ -198,7 +199,7 @@ export function createOrganizerChips({ db, now = Date.now }) {
     if (old) return { ...old, applied: false };
     requireMembership(organizerId);
     const cents = packs * PACK_CENTS, chips = packs * PACK_CHIPS;
-    const debit = db.prepare('UPDATE organizer_billing_accounts SET balance_cents=balance_cents-? WHERE user_id=? AND balance_cents>=?').run(cents, organizerId, cents);
+    const debit = db.prepare('UPDATE organizer_billing_accounts SET balance_cents=balance_cents-? WHERE user_id=? AND balance_cents>=?').run(cents, organizerId, cents + serviceOnlyCents(db,organizerId));
     if (debit.changes !== 1) fail('Insufficient service credits.', 402, 'insufficient_credit');
     db.prepare("INSERT INTO organizer_billing_ledger(user_id,kind,amount_cents,reference,resource_id,metadata,created_at) VALUES (?,?,?,?,NULL,?,?)")
       .run(organizerId, 'chip_pack', -cents, `chips:${organizerId}:${idempotencyKey}`, JSON.stringify({ packs, chips }), stamp());
