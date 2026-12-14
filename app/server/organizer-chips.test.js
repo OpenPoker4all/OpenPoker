@@ -167,3 +167,11 @@ test('settlement retries respect legacy receipts while other operation kinds rem
   assert.equal(chips.supply(1).burned, 40);
   assert.equal(db.prepare('SELECT balance_cents FROM organizer_billing_accounts WHERE user_id=1').get().balance_cents, 900);
 });
+
+test('coupons and promotions never fund chip packs', () => {
+  const f = fixture();
+  for (const kind of ['coupon_credit','promotional_credit','house_credit','welcome_credit'])
+    f.db.prepare('INSERT INTO organizer_billing_ledger(user_id,kind,amount_cents,reference) VALUES (1,?,250,?)').run(kind,kind);
+  assert.throws(()=>f.chips.purchase({organizerId:1,packs:1,idempotencyKey:'blocked'}),/Insufficient/);
+  assert.equal(f.db.prepare('SELECT balance_cents FROM organizer_billing_accounts WHERE user_id=1').get().balance_cents,1000);
+});

@@ -1,3 +1,4 @@
+import { WelcomeGift } from '../components/WelcomeGift';
 import { useApp } from '../lib/store';
 import { PageShell } from '../components/PageShell';
 import { ContributorWorkspace } from '../components/ContributorWorkspace';
@@ -19,6 +20,7 @@ export function PlatformWorkspace({ kind }: { kind: 'contributor' | 'organiser' 
         <ProfileWorkspaceTabs active={kind} />
         {kind === 'contributor' && <><p className="account-eyebrow">YOUR WORKSPACE</p><h1>Creator Studio</h1><p>Your membership, publisher profile, submission history and published plugins in one workspace.</p></>}
       </header>
+      <WelcomeGift key={user.id + kind} role={kind === 'organiser' ? 'organizer' : 'contributor'} />
       {kind === 'contributor' ? <>
         <div className="mp-container"><CreatorStudioOverview key={'studio-' + user.id} userId={user.id} /><OrganizerBilling key={user.id} userId={user.id} role="contributor" /><MarketplacePublisher userId={user.id} onLogin={() => navigate('/login?returnTo=' + kind)} /></div>
         <ContributorWorkspace key={user.id} /><PlayMoneyPlugins />

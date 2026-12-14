@@ -9,3 +9,10 @@
 .op-movement .incoming { color:#82e6b6; }
 .op-wallet > button { background:#31281e; color:#ffdf9c; border:1px solid #816438; border-radius:10px; min-height:46px; width:100%; margin-top:12px; }
 .ma .ma-credit-link { display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; min-height:46px; color:#ffe1a3; border-top:1px solid #ffffff24; font-size:14px; overflow-wrap:anywhere; }
+.op-welcome,.op-promo { box-sizing:border-box; margin:16px auto; max-width:540px; padding:16px; border:1px solid #816438; background:linear-gradient(125deg,#372812,#1d1914); color:#fff1cf; border-radius:16px; }
+.op-welcome p { margin:8px 0; line-height:1.45; }
+.op-welcome button,.op-promo button { border:0; border-radius:10px; padding:10px 16px; min-height:44px; background:#ffda8b; color:#281a0b; font-weight:700; }
+.op-welcome a { display:inline-block; padding:12px; color:#ffe2a6; }
+.op-promo input { display:block; box-sizing:border-box; width:100%; min-height:46px; margin:10px 0; padding:10px; border:1px solid #816438; border-radius:8px; background:#151414; color:white; font-size:16px; }
+.op-promo button { width:100%; touch-action:manipulation; scroll-margin-bottom:100px; }
+.op-promo button:disabled { opacity:.65; }

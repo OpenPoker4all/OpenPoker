@@ -308,3 +308,93 @@ for (const trigger of ['tickCash', 'canDeal']) {
     assert.equal(b.history(2).filter(row => row.kind === 'membership').length, 1);
   });
 }
+
+test('promotional credits require admin issuance and active roles, respect limits, and never duplicate', () => {
+  const f = fixture();
+  const b = createOrganizerBilling({ db:f.db, now:f.now, mode:'enforce' });
+  const promo = { code:'A'.repeat(32), audience:'organizer', amountCents:325, limit:1, expiresAt:new Date(f.now()+HOUR).toISOString() };
+  assert.throws(() => b.createPromo(2,promo), /operator/);
+  assert.throws(() => b.createPromo(1,{...promo,amountCents:-1}), /amount/i);
+  b.createPromo(1,promo);
+  assert.throws(() => b.claimPromo(2,promo.code), /membership/i);
+  f.db.exec("INSERT INTO organizer_billing_memberships VALUES(2,'organizer',1,'2099-01-01'),(3,'organizer',1,'2099-01-01'),(3,'contributor',1,'2099-01-01')");
+  assert.equal(b.claimPromo(2,promo.code.toLowerCase()).amountCents,325);
+  assert.throws(() => b.claimPromo(2,promo.code), /already/i);
+  assert.throws(() => b.claimPromo(3,promo.code), /limit/i);
+  assert.equal(b.wallet(2,null).balance_cents,325);
+  assert.equal(b.history(2)[0].kind,'promotional_credit');
+  assert.equal(b.listPromos(1)[0].claimed,1);
+  const creator = {...promo,code:'B'.repeat(32),audience:'creator'};
+  b.createPromo(1,creator);
+  assert.throws(() => b.claimPromo(2,creator.code), /membership/i);
+  b.claimPromo(3,creator.code);
+  const both = {...promo,code:'C'.repeat(32),audience:'both'};
+  b.createPromo(1,both);
+  b.stopPromo(1,both.code);
+  assert.throws(() => b.claimPromo(2,both.code), /inactive/i);
+  b.createPromo(1,{...both,code:'D'.repeat(32)});
+  f.advance(HOUR);
+  assert.throws(() => b.claimPromo(2,'D'.repeat(32)), /inactive/i);
+  assert.equal(b.history(2).length,1);
+});
+
+test('welcome is paid once per role, account bound and expires exactly after 30 days', () => {
+  const f = fixture();
+  const b = createOrganizerBilling({ db:f.db, now:f.now, mode:'enforce' });
+  const pay = (role,idempotencyKey) => b.subscribe({userId:2,role,idempotencyKey});
+  assert.throws(() => pay('organizer','first'), /insufficient/i);
+  assert.deepEqual(b.welcome(2),[]);
+  fund(b,3600);
+  pay('organizer','first'); pay('organizer','first'); pay('organizer','renew');
+  pay('contributor','creator');
+  assert.equal(b.welcome(2).length,2);
+  assert.throws(() => b.claimWelcome(3,'organizer'),/expired/i);
+  assert.equal(b.claimWelcome(2,'organizer').amountCents,300);
+  assert.equal(b.account(2).balance_cents,1200);
+  assert.throws(() => b.claimWelcome(2,'organizer'),/used/i);
+  f.advance(30*24*HOUR);
+  assert.deepEqual(b.welcome(2),[]);
+  assert.throws(() => b.claimWelcome(2,'contributor'),/expired/i);
+  pay('contributor','later');
+  assert.deepEqual(b.welcome(2),[]);
+});
+
+test('spent funding cannot be refunded with later gifts, including after a refund cancellation', () => {
+  const f = fixture();
+  const b = createOrganizerBilling({db:f.db,now:f.now,mode:'enforce'});
+  fund(b,900,'spent');
+  b.subscribe({userId:2,role:'organizer',idempotencyKey:'paid'});
+  b.claimWelcome(2,'organizer');
+  const reserve = (originalReference,amountCents,requestId) => b.reserveCreditRefund({userId:2,actor:1,reason:'test',originalReference,amountCents,requestId});
+  assert.throws(()=>reserve('spent',1,'blocked'),/paid service credits/);
+  fund(b,100,'fresh');
+  reserve('fresh',100,'hold');
+  assert.throws(()=>reserve('spent',1,'again'),/paid service credits/);
+  b.cancelCreditRefund({actor:1,requestId:'hold',reason:'cancel'});
+  b.purchaseSqueeze3d({userId:2,plan:'monthly',idempotencyKey:'service'});
+  reserve('fresh',100,'retry');
+  assert.equal(b.account(2).balance_cents,200);
+  assert.throws(()=>reserve('spent',1,'last'),/paid service credits/);
+});
+
+test('legacy chip purchases cannot leave a phantom restriction on a later paid top-up', () => {
+  const f = fixture();
+  const b = createOrganizerBilling({db:f.db,now:f.now,mode:'enforce'});
+  f.db.exec(`INSERT INTO organizer_billing_ledger(user_id,kind,amount_cents,reference,created_at) VALUES
+    (2,'coupon_credit',300,'legacy-gift','2026-01-01'),(2,'chip_pack',-300,'legacy-pack','2026-01-02')`);
+  fund(b,100,'later-paid');
+  b.reserveCreditRefund({userId:2,actor:1,reason:'test',originalReference:'later-paid',amountCents:100,requestId:'paid-only'});
+  assert.equal(b.account(2).balance_cents,0);
+});
+
+test('cancelling a legacy refund restores the restricted part of that reservation', () => {
+  const f = fixture();
+  const b = createOrganizerBilling({db:f.db,now:f.now,mode:'enforce'});
+  fund(b,900,'spent');
+  b.subscribe({userId:2,role:'organizer',idempotencyKey:'paid'});
+  b.claimWelcome(2,'organizer');
+  f.db.exec(`INSERT INTO organizer_billing_ledger(user_id,kind,amount_cents,reference,created_at) VALUES
+    (2,'credit_refund_reserved',-300,'credit-refund:legacy:reserve','2026-02-01'),
+    (2,'credit_refund_cancelled',300,'credit-refund:legacy:cancel','2026-02-02')`);
+  assert.throws(()=>b.reserveCreditRefund({userId:2,actor:1,reason:'test',originalReference:'spent',amountCents:1,requestId:'blocked'}),/paid service credits/);
+});

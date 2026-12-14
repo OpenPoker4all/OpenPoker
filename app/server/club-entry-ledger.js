@@ -24,7 +24,7 @@ function transaction(db, fn) {
   catch (error) { db.exec('ROLLBACK'); throw error; }
 }
 
-export function createClubEntryLedger({ db, clubs, grantBonus, grantCredit, publisherUserId, merchantId, now = Date.now }) {
+export function createClubEntryLedger({ db, clubs, grantBonus, grantCredit, grantHouse, publisherUserId, merchantId, now = Date.now }) {
   if (!clubs || typeof clubs.profile !== 'function' || typeof clubs.approvePaid !== 'function') fail('Organizer clubs service is required.');
   if (typeof grantBonus !== 'function') fail('A synchronous organizer fee credit callback is required.');
   publisherUserId = integer(publisherUserId, 'publisherUserId'); merchantId = bounded(merchantId, 'merchantId', 160);
@@ -161,6 +161,12 @@ export function createClubEntryLedger({ db, clubs, grantBonus, grantCredit, publ
         db.prepare('INSERT INTO club_coupons VALUES(?,?,?,?,?,?)').run(code,order.id,order.user_id,excessCents,excessCents,ts);
       }
       clubs.approvePaid({ organizerId: order.organizer_id, userId: order.user_id });
+      // Include historical settlements at every club, even if the player later left.
+      if (grantHouse && network !== 'internal' && order.user_id !== order.organizer_id &&
+          !db.prepare(`SELECT 1 FROM club_entry_orders o JOIN club_entry_payments p ON p.order_id=o.id
+            WHERE o.user_id=? AND o.id<>? AND p.outcome='settled' AND p.network<>'internal' LIMIT 1`).get(order.user_id,order.id)) {
+        grantHouse(order.organizer_id,order.user_id);
+      }
       db.prepare("UPDATE club_entry_orders SET status='settled',updated_at=? WHERE id=?").run(ts, order.id);
       return { order: safeOrder(orderById(order.id)), payment: paymentResult(db.prepare('SELECT * FROM club_entry_payments WHERE order_id=?').get(order.id)), applied: true };
     });

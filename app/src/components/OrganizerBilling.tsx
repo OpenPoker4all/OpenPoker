@@ -40,11 +40,18 @@ export function OrganizerBilling({ userId, role, view = 'all' }: { userId?: numb
   }, [userId]);
   useEffect(() => { void load(); }, [load, view]);
 
+  useEffect(() => {
+    const refresh = () => { void load(); };
+    window.addEventListener('welcome-redeemed',refresh);
+    return () => window.removeEventListener('welcome-redeemed',refresh);
+  },[load]);
   const run = async (identity: string, confirmation: string, action: (key: string) => Promise<unknown>, success: string) => {
     if (busy || !window.confirm(confirmation)) return;
     const key = keys.current.get(identity) || crypto.randomUUID();
     keys.current.set(identity, key); setBusy(identity); setError(''); setNotice('');
-    try { await action(key); keys.current.delete(identity); setNotice(success); try { await load(); } catch { setError('The action succeeded, but the data did not reload. Select Refresh.'); } }
+    try { await action(key);
+      if (identity.startsWith('subscribe:')) window.dispatchEvent(new Event('membership-paid'));
+      keys.current.delete(identity); setNotice(success); try { await load(); } catch { setError('The action succeeded, but the data did not reload. Select Refresh.'); } }
     catch (failure) { setError(errorText(failure)); }
     finally { setBusy(''); }
   };
