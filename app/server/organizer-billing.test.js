@@ -292,3 +292,19 @@ test('failed Organizer grant rolls back the renewal and permits a single retry',
   assert.equal(b.account(2).balance_cents, 900);
   assert.equal(b.history(2).filter(row => row.kind === 'membership').length, 1);
 });
+
+for (const trigger of ['tickCash', 'canDeal']) {
+  test(trigger + ' preserves a funded table at membership expiry before the scheduled scan', () => {
+    const f = fixture(), b = createOrganizerBilling({ db: f.db, now: f.now, mode: 'enforce' });
+    grantOrganizer(f, new Date(f.now() + 1000).toISOString());
+    fund(b, 1400);
+    b.setAutoRenew({ userId: 2, enabled: true, priceCents: 900 });
+    b.startCash({ userId: 2, tableId: 'live', idempotencyKey: 'live-start' });
+    f.advance(1000);
+    if (trigger === 'tickCash') b.tickCash();
+    assert.equal(b.canDeal('live'), true);
+    b.renewDue();
+    assert.equal(b.account(2).balance_cents, 0);
+    assert.equal(b.history(2).filter(row => row.kind === 'membership').length, 1);
+  });
+}
