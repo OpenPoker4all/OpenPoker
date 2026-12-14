@@ -72,6 +72,11 @@ export function createOrganizerBillingRoutes({ db, billing, tenantSubdomains, js
         : billing.cancelCreditRefund({ ...b, requestId, actor: actor.id })); return true;
     }
     const user = requireUser(req, res); if (!user) return true;
+    if (p === '/api/marketplace/billing/wallet' && req.method === 'GET') {
+      res.setHeader('Cache-Control','private, no-store');
+      json(res,200,billing.wallet(user.id,url.searchParams.get('before')));
+      return true;
+    }
     if (p === '/api/marketplace/billing/me' && req.method === 'GET') {
       const account = billing.account(user.id);
       const slug = account.memberships.organizer.active ? tenantSubdomains?.ensureClubSlug(user.id, user.nick) : null;

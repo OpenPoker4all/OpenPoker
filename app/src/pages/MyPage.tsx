@@ -160,7 +160,7 @@ export function MyPage() {
               { key: 'wallet', label: 'My Wallet', go: () => setTab('wallet') },
               { key: 'transactions', label: 'Transaction History', go: () => setTab('transactions') },
               { key: 'messages', label: 'Message', go: () => setTab('messages') },
-              { key: 'coupons', label: 'Redeem Coupons', go: () => navigate('/promotions'), ext: true },
+              { key: 'coupons', label: 'OpenPlayers Credits', go: () => navigate('/credits'), ext: true },
               { key: 'stakers', label: 'Current Stakers', go: () => setTab('stakers') },
               { key: 'sellers', label: 'Sellers you follow', go: () => setTab('sellers') },
               { key: 'pokercraft', label: 'Hand History', go: () => navigate('/hand-history'), ext: true },
@@ -187,7 +187,7 @@ export function MyPage() {
           <div className="mp-pane">
             {tab === 'overview' && <OceanRankStrip rank={rank} onOpen={() => navigate('/rewards')} />}
         {tab === 'overview' && <ProfilePane />}
-        {tab === 'wallet' && <WalletPane />}
+        {tab === 'wallet' && <><button className="btn btn-gold" onClick={() => navigate('/credits')}>OpenPlayers Credits · Balance and history →</button><WalletPane /></>}
 
         {(tab === 'stakers' || tab === 'sellers') && (
           <div className="mpp-empty-pane">

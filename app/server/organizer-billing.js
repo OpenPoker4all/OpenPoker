@@ -479,9 +479,27 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
       return { charged: true, replayed: false, rate_cents: rateCents, fee_cents: rateCents };
     });
   };
+  function redeemCredit(id, cents, reference) {
+    enabled();
+    user(id);
+    if (!db.isTransaction || !Number.isSafeInteger(cents) || cents <= 0 || balance(id) > MAX_CENTS - cents)
+      fail('Cannot add this coupon to your credit balance.');
+    ensure(id);
+    db.prepare('UPDATE organizer_billing_accounts SET balance_cents=balance_cents+? WHERE user_id=?').run(cents,id);
+    journal(id, 'coupon_credit', cents, reference, null);
+  }
+  function wallet(id, before) {
+    user(id);
+    const cursor = before === null ? Number.MAX_SAFE_INTEGER : Number(before);
+    if (!Number.isSafeInteger(cursor) || cursor <= 0) fail('Invalid history cursor.');
+    const entries = db.prepare(`SELECT id,kind,amount_cents,created_at,
+      CASE WHEN kind='membership' THEN json_extract(metadata,'$.role') END AS role
+      FROM organizer_billing_ledger WHERE user_id=? AND id<? AND amount_cents<>0 ORDER BY id DESC LIMIT 21`).all(id,cursor);
+    return { balance_cents:balance(id), entries:entries.slice(0,20), more:entries.length>20 };
+  }
   function history(id) {
     user(id);
     return db.prepare('SELECT * FROM organizer_billing_ledger WHERE user_id=? ORDER BY id DESC LIMIT 100').all(id);
   }
-  return { membershipActive: (id, role) => access(id, role).active, grantEntryFeeCredit, mode, tariffs: ORGANIZER_TARIFFS, ecosystemTariffs: ECOSYSTEM_TARIFFS, account, credit, reserveCreditRefund, markCreditRefundPaid, cancelCreditRefund, getCreditRefund, listCreditRefunds, setAutoRenew, renewDue, subscribe, squeeze3dAccount, purchaseSqueeze3d, requireMembership, setup, replay, replayTableEdit, cashSession, startCash, canStartCashOnFirstDeal, startCashOnFirstDeal, editCashTable, chargeTournamentEntrants, chargeTournamentEntry, stopCash, tickCash, canDeal, reschedule, history };
+  return { wallet, redeemCredit, membershipActive: (id, role) => access(id, role).active, grantEntryFeeCredit, mode, tariffs: ORGANIZER_TARIFFS, ecosystemTariffs: ECOSYSTEM_TARIFFS, account, credit, reserveCreditRefund, markCreditRefundPaid, cancelCreditRefund, getCreditRefund, listCreditRefunds, setAutoRenew, renewDue, subscribe, squeeze3dAccount, purchaseSqueeze3d, requireMembership, setup, replay, replayTableEdit, cashSession, startCash, canStartCashOnFirstDeal, startCashOnFirstDeal, editCashTable, chargeTournamentEntrants, chargeTournamentEntry, stopCash, tickCash, canDeal, reschedule, history };
 }

@@ -933,7 +933,7 @@ let entryLedger;
 function clubLedger() {
   const creator = db.prepare("SELECT owner_user_id FROM marketplace_publishers WHERE id=? AND status='approved'").get(process.env.DANGG_CLUB_ENTRY_PUBLISHER_ID || '');
   if (!creator || !clubMerchant) throw Object.assign(new Error('Paid club entry is not configured.'),{status:503});
-  return entryLedger ||= createClubEntryLedger({db,clubs:organizerClubs,grantBonus:organizerBilling.grantEntryFeeCredit,publisherUserId:creator.owner_user_id,merchantId:clubMerchant});
+  return entryLedger ||= createClubEntryLedger({db,clubs:organizerClubs,grantCredit:organizerBilling.redeemCredit,grantBonus:organizerBilling.grantEntryFeeCredit,publisherUserId:creator.owner_user_id,merchantId:clubMerchant});
 }
 // A hosted payment page can close before the user returns. Only settle receipts
 // the merchant API has already matched to an open order on this installation.
@@ -3295,14 +3295,14 @@ const server = http.createServer(async (req, res) => {
       res.setHeader('Cache-Control','private, no-store');
       if (req.method === 'GET') {
         if (!clubMerchant || !process.env.DANGG_CLUB_ENTRY_PUBLISHER_ID) return json(res,200,{coupons:[]});
-        return json(res,200,{coupons:clubLedger().coupons(actor.id)});
+        return json(res,200,{coupons:clubLedger().coupons(actor.id),walletEnabled:organizerBilling.mode === 'enforce'});
       }
       if (req.method !== 'POST') return json(res,405,{error:'Method not allowed.'});
       if (clubVerificationLimiter.isBlocked(actor.id)) return json(res,429,{error:'Try again shortly.'});
       clubVerificationLimiter.record(actor.id);
       const body = await readBody(req);
       if (!body || typeof body !== 'object') return json(res,400,{error:'Invalid coupon request.'});
-      if (body.organizerId === null && !organizerBilling.membershipActive(actor.id,'organizer'))
+      if (body.organizerId === null && body.target !== 'wallet' && !organizerBilling.membershipActive(actor.id,'organizer'))
         return json(res,403,{error:'Active Organizer membership required for service fees.'});
       return json(res,200,{coupons:clubLedger().redeem(actor.id,body)});
     }

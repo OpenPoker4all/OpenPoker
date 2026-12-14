@@ -25,7 +25,7 @@ for (const [received,net] of [[1,1],[4,1],[4,4]]) test('a free request and optio
     const payment={id:'${paymentId}',paymentLinkId:'${net===4?'33333333-3333-4333-8333-333333333333':link}',customerReference:reference,status:'paid',test:false,network:'bnb',currencyToken:'USDT',amountBaseUnits:'${net}000100000000000000',amountReceivedBaseUnits:'${received}000000000000000000',transactionId:'fixture-tx',paidAt:new Date().toISOString(),recipientWallet:'fixture-wallet'};
     return Response.json(polling ? {items:[payment]} : {payment});
   }`;
-  const s=await startServer({env:{NODE_OPTIONS:'--import=data:text/javascript;base64,'+Buffer.from(mock).toString('base64'),NERVIXPAY_CLUB_MERCHANT_ID:'fixture',NERVIXPAY_CLUB_TOKEN:'fixture',DANGG_CLUB_ENTRY_PUBLISHER_ID:'creator',DANGG_FREE_CLUB_USDT_LINK:link,DANGG_VERIFIED_CLUB_LINKS:JSON.stringify({100:link})}});
+  const s=await startServer({env:{GGPOKER_USAGE_BILLING:net===4?'enforce':'off',NODE_OPTIONS:'--import=data:text/javascript;base64,'+Buffer.from(mock).toString('base64'),NERVIXPAY_CLUB_MERCHANT_ID:'fixture',NERVIXPAY_CLUB_TOKEN:'fixture',DANGG_CLUB_ENTRY_PUBLISHER_ID:'creator',DANGG_FREE_CLUB_USDT_LINK:link,DANGG_VERIFIED_CLUB_LINKS:JSON.stringify({100:link})}});
   const db=new DatabaseSync(s.dataDir+'/ggpoker.db');let sock;
   db.exec('PRAGMA busy_timeout = 5000');
   try{
@@ -79,6 +79,25 @@ for (const [received,net] of [[1,1],[4,1],[4,4]]) test('a free request and optio
       assert.equal(remainingCents,300);
       const body={code,organizerId:null,key:'apply',amountCents:300};
       assert.equal((await s.post(path,{token,body})).status,403);
+      assert.equal((await s.get(path,{token})).data.walletEnabled,net===4);
+      if(net!==4){
+        assert.equal((await s.post(path,{token,body:{...body,target:'wallet'}})).status,409);
+        assert.equal((await list())[0].remainingCents,300);
+      }
+      if(net===4){
+        const wallet='/api/marketplace/billing/wallet';
+        const before=(await s.get(wallet,{token})).data;
+        const claim={...body,target:'wallet'};
+        for(let i=0;i<2;i++)assert.equal((await s.post(path,{token,body:claim})).status,200);
+        const after=(await s.get(wallet,{token})).data;
+        assert.equal(after.balance_cents,before.balance_cents+300);
+        assert.equal(after.entries[0].kind,'coupon_credit');
+        assert.equal(after.entries[0].amount_cents,300);
+        assert.equal((await list())[0].remainingCents,0);
+        assert.equal((await s.post(path,{token,body:{...claim,key:'again'}})).status,409);
+        assert.equal((await s.get(wallet+'?before='+after.entries[0].id,{token})).data.entries.length,before.entries.length);
+        return;
+      }
       db.exec("INSERT OR REPLACE INTO organizer_billing_memberships VALUES(1,'organizer',1,'2099-01-01')");
       for(let i=0;i<2;i++)assert.equal((await s.post(path,{token,body})).status,200);
       assert.equal((await list())[0].remainingCents,0);

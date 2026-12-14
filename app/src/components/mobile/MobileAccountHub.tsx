@@ -1,5 +1,7 @@
 import {useWalletTotals} from '../../lib/useWalletTotals';
 import React from 'react';
+import { organizerBillingApi } from '../../lib/organizer-billing-api';
+import { credits } from '../ClubCoupons';
 import { useApp } from '../../lib/store';
 import { Avatar } from '../Avatar';
 import { ACCOUNT_ROWS, PROMO_ROWS, QUICK_TILES, accountIdentity, type HubTarget } from '../../lib/accountHub';
@@ -91,6 +93,7 @@ export function MobileAccountHub({ onOpen }: { onOpen: (tab: string) => void }) 
           <span><small>Tickets</small>{(user.tickets ?? 0).toLocaleString(appLocale())}</span>
           <span><small>Diamonds</small>{shown(totals.diamonds)}</span>
         </div>
+        {!user.is_guest && <CreditLink key={user.id} />}
         <button type="button" className="ma-cashier" onClick={() => navigate('/cashier')}>Cashier</button>
       </section>
 
@@ -135,4 +138,19 @@ export function MobileAccountHub({ onOpen }: { onOpen: (tab: string) => void }) 
       <p className="p-legal">18+ · Demo and organizer balances stay separate</p>
     </div>
   );
+}
+
+function CreditLink() {
+  const { navigate } = useApp();
+  const [balance,setBalance] = React.useState<number>();
+  React.useEffect(() => {
+    let current = true;
+    organizerBillingApi.wallet().then(data => {
+      if (current) setBalance(data.balance_cents);
+    }).catch(() => { /* Keep the wallet accessible if the preview fails. */ });
+    return () => { current = false; };
+  },[]);
+  return <button type="button" className="ma-credit-link" onClick={() => navigate('/credits')}>
+    OpenPlayers Credits <b>{balance === undefined ? 'View' : credits(balance)} ›</b>
+  </button>;
 }

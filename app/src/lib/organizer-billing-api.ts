@@ -50,7 +50,12 @@ async function request<T>(path = '', body?: unknown, root = '/api/marketplace/bi
   return data as T;
 }
 
+export type WalletPage = {
+  balance_cents:number; more:boolean;
+  entries:Array<Pick<BillingLedgerEntry,'id'|'kind'|'amount_cents'|'created_at'> & {role:string|null}>;
+};
 export const organizerBillingApi = {
+  wallet: (before?:number) => request<WalletPage>('/wallet' + (before ? '?before=' + before : '')),
   config: () => request<OrganizerBillingConfig>(),
   mine: () => request<OrganizerBillingAccount>('/me'),
   autoRenew: (enabled: boolean, priceCents: number) => request('/auto-renew', { enabled, priceCents }),

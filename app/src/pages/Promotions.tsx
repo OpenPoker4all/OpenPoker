@@ -1,5 +1,5 @@
 import { organizersApi, type ClubOrder } from '../lib/organizers-api';
-import { ClubCoupons } from '../components/ClubCoupons';
+import { ClubCoupons, credits } from '../components/ClubCoupons';
 import { playMoney } from '../lib/tournamentMoney';
 import { appLocale } from '../lib/appLocale';
 import React, { useCallback, useEffect, useReducer, useState } from 'react';
@@ -109,7 +109,7 @@ export function Promotions() {
         <div className="coupon-confirmed" role="status">
           <span aria-hidden="true">✓</span>
           <h1>Payment confirmed</h1>
-          <p>${(receipt.amountCents / 100).toFixed(2)} Club entry · ${((receipt.couponCents ?? 0) / 100).toFixed(2)} coupon earned</p>
+          <p>${(receipt.amountCents / 100).toFixed(2)} Club entry · Coupon worth {credits(receipt.couponCents ?? 0)}</p>
         </div>
         <ClubCoupons key={user?.id} highlight={receipt.couponCode} />
         <button className="coupon-return" onClick={() => navigate('/organizers?club=' + receipt.organizerId)}>Open my Club →</button>

@@ -1,13 +1,16 @@
+import { appLocale } from '../lib/appLocale';
 import { useEffect, useRef, useState } from 'react';
 import { organizersApi, type ClubCoupon, type OrganizerClub } from '../lib/organizers-api';
 import { useApp } from '../lib/store';
 import './club-coupons.css';
 
-const money = (cents: number) => '$' + (cents / 100).toFixed(2);
+export const credits = (cents:number) => (cents/100).toLocaleString(appLocale(),{maximumFractionDigits:2}) + (cents===100?' credit':' credits');
 
-export function ClubCoupons({ club, onJoined, highlight }: { highlight?: string; club?: OrganizerClub; onJoined?: () => Promise<void> }) {
+
+export function ClubCoupons({ club, onJoined, highlight, onRedeemed }: { onRedeemed?: () => void; highlight?: string; club?: OrganizerClub; onJoined?: () => Promise<void> }) {
   const { user, navigate } = useApp();
   const [coupons, setCoupons] = useState<ClubCoupon[]>([]);
+  const [walletEnabled, setWalletEnabled] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -16,6 +19,7 @@ export function ClubCoupons({ club, onJoined, highlight }: { highlight?: string;
   useEffect(() => {
     setCoupons([]);
     setLoaded(false);
+    setWalletEnabled(false);
     setMessage('');
   }, [account, club?.ownerId]);
 
@@ -31,6 +35,7 @@ export function ClubCoupons({ club, onJoined, highlight }: { highlight?: string;
         const data = await organizersApi.coupons();
         if (current) {
           setCoupons(data.coupons);
+          setWalletEnabled(data.walletEnabled === true);
           setLoaded(true);
           setMessage(previous => previous === failure ? '' : previous);
         }
@@ -55,16 +60,16 @@ export function ClubCoupons({ club, onJoined, highlight }: { highlight?: string;
 
   async function redeem(coupon: ClubCoupon) {
     const amountCents = club?.entryFeeCents ?? coupon.remainingCents;
-    const target = club ? 'join ' + club.name : 'convert the remaining balance into Organizer service fee credit';
-    if (busy || !window.confirm('Use ' + money(amountCents) + ' to ' + target + '? This cannot be undone.')) return;
+    if (busy || (club && !window.confirm('Use ' + credits(amountCents) + ' to join ' + club.name + '? This cannot be undone.'))) return;
     const organizerId = club?.ownerId ?? null;
     const signature = JSON.stringify([account, coupon.code, amountCents, organizerId]);
     if (request.current?.signature !== signature) request.current = { signature, key: crypto.randomUUID() };
     setBusy(true);
     try {
-      const result = await organizersApi.redeemCoupon({ code:coupon.code, organizerId, amountCents, key:request.current.key });
+      const result = await organizersApi.redeemCoupon({ target:club ? undefined : 'wallet', code:coupon.code, organizerId, amountCents, key:request.current.key });
       setCoupons(result.coupons);
-      setMessage(club ? 'Club membership activated.' : money(amountCents) + ' added to your Organizer fee credit.');
+      setMessage(club ? 'Club membership activated.' : credits(amountCents) + ' added to your wallet.');
+      if (!club) onRedeemed?.();
       if (onJoined) await onJoined();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Check your coupon balance before retrying.');
@@ -79,11 +84,13 @@ export function ClubCoupons({ club, onJoined, highlight }: { highlight?: string;
       <CouponTicket cents={c.remainingCents} code={c.code} />
       <div className="coupon-actions">
         {!club && <button type="button" onClick={() => navigate('/organizers')}>Find a Club</button>}
-        <button type="button" disabled={busy} onClick={() => void redeem(c)}>{club ? 'Join for ' + money(club.entryFeeCents) : 'Apply to Organizer fees'}</button>
+        {(club || walletEnabled) && <button type="button" disabled={busy} onClick={() => void redeem(c)}>{club ? 'Join for ' + credits(club.entryFeeCents) : busy ? 'Redeeming…' : 'Redeem ' + credits(c.remainingCents)}</button>}
       </div>
     </div>)}
+    {!club && !walletEnabled && available.length > 0 && <p>Credit redemption is unavailable. You can still use a coupon for eligible Club entry.</p>}
     {!club && available.length > 0 && <p>Only for this account · No cash withdrawals</p>}
     {message && <p role="status">{message}</p>}
+    {!club && !onRedeemed && <button className="coupon-all" onClick={() => navigate('/credits')}>View credits and history →</button>}
   </section>;
 }
 
@@ -91,7 +98,7 @@ function CouponTicket({ cents, code }: { cents: number; code: string }) {
   return <div className="coupon-ticket">
     <div>
       <span>OpenPlayers coupon</span>
-      <strong>{money(cents)}</strong>
+      <strong>{credits(cents)}</strong>
       <code>{code}</code>
     </div>
     <svg viewBox="0 0 84 100" aria-hidden="true">
