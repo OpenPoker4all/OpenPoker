@@ -1,11 +1,3 @@
-.club-coupons { margin: 12px 0; padding: 16px; border: 1px solid #735b32; border-radius: 14px; background: #171611; color: #fff6df; }
-.club-coupons h3, .club-coupons p { margin: 0 0 8px; }
-.club-coupons p { line-height: 1.5; font-size: 14px; }
-.club-coupons .coupon-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 12px; border-top: 1px solid #554b35; }
-.coupon-line div { margin-right: auto; min-width: 0; }
-.coupon-line code { display: block; overflow-wrap: anywhere; color: #e6cc98; }
-.club-coupons .coupon-line button { min-height: 44px; padding: 8px 14px; border: 1px solid #ae8e52; border-radius: 10px; background: #332918; color: #fff2ca; cursor: pointer; }
-
 .org-net-usdt {
   display: block;
   width: 100%;
@@ -18,3 +10,63 @@
   border-radius: 8px;
   font-size: 16px;
 }
+
+.club-coupons { margin: 18px 0; color: #fff7e6; }
+.club-coupons h3 { margin: 0 0 10px; font-size: 18px; }
+.club-coupons p, .club-checkout-panel p, .coupon-confirmed p { font-size: 13px; line-height: 1.5; color: #c1bdb7; margin: 9px 0 0; }
+.club-coupons p[role=status] { color: #ffe2a6; }
+.coupon-line {
+  max-width: 520px;
+  margin-top: 12px;
+  background: #191816;
+  border-radius: 17px;
+  box-shadow: inset 0 0 0 1px #494236, 0 6px 16px #0003;
+}
+.coupon-ticket {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 28%;
+  align-items: stretch;
+  min-height: 126px;
+  color: #341f08;
+  border-radius: 16px;
+  background:
+    repeating-radial-gradient(ellipse at 93% -60%, transparent 0 5px, #85511315 5px 6px),
+    linear-gradient(116deg, #d59a45, #ffe8ac 30%, #f5cb79 63%, #e1a650 79%, #ffdf97);
+  box-shadow: inset 0 0 0 1px #fff0c1;
+  mask: radial-gradient(circle 8px at 72% 0, transparent 7px, black 8px) intersect,
+        radial-gradient(circle 8px at 72% 100%, transparent 7px, black 8px);
+}
+.coupon-ticket > div { align-self: center; padding: 16px 0 16px clamp(12px,4vw,22px); }
+.coupon-ticket span { font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.coupon-ticket strong { display: block; font-size: clamp(32px,11vw,48px); line-height: 1.18; letter-spacing: -.045em; overflow-wrap: anywhere; }
+.coupon-ticket code { display: block; margin-top: 7px; color: #58370c; font-size: 12px; overflow-wrap: anywhere; }
+.coupon-ticket svg { box-sizing: border-box; width: 100%; height: calc(100% - 24px); margin: 12px 0; padding: 5%; border-left: 2px dashed #7d4b2166; color: #653a0c; }
+.coupon-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; }
+.coupon-actions button, .coupon-return, .coupon-all {
+  min-height: 46px; border-radius: 11px; font: inherit; font-size: 14px; font-weight: 700;
+  padding: 8px 10px; cursor: pointer; color: #fff1d2; background: #26241f; border: 1px solid #62563e;
+}
+.coupon-actions button { flex: 1 1 auto; }
+.coupon-actions button:last-child, .coupon-return { background: linear-gradient(#ffe4aa,#eab75e); color: #281906; border: 0; }
+.coupon-actions button:disabled { opacity: .6; }
+.coupon-receipt.page { width: 100%; max-width: 480px; box-sizing: border-box; margin: auto; padding: 28px 16px 130px; }
+.coupon-confirmed, .coupon-receipt .club-coupons p { text-align: center; }
+.coupon-confirmed span { display: inline-grid; place-items: center; width: 56px; height: 56px; border: 1px solid #56d59b; border-radius: 50%; color: #7ff0bb; font-size: 32px; background: #12392e; }
+.coupon-confirmed h1 { font-size: 25px; margin: 12px 0 0; color: #fff7eb; }
+.coupon-receipt .club-coupons { margin: 24px 0; }
+.coupon-return, .coupon-all { width: 100%; }
+.coupon-all { margin-top: 6px; background: transparent; border: none; }
+.org-payment.club-checkout { padding: max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom)); }
+.club-checkout-panel {
+  width: min(100%, 620px); height: min(100%, 860px); min-height: 0;
+  display: grid; grid-template-rows: auto minmax(0,1fr) auto; color: #fff4dc;
+  background: #151413; border: 1px solid #55462d; border-radius: 20px; overflow: hidden;
+}
+.club-checkout-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px 10px 16px; }
+.club-checkout-head small { display: block; margin-top: 4px; color: #cbc3b8; font-size: 12px; }
+.club-checkout-head button { color: #fff; background: #ffffff10; border: none; border-radius: 50%; width: 44px; height: 44px; font-size: 24px; }
+.club-checkout-panel p { margin: 0; padding: 12px; text-align: center; }
+.org-payment.club-checkout iframe { width: 100%; height: 100%; background: #110d10; border: none; border-radius: 0; }
+
+.club-checkout-status { text-align: center; }
+.club-checkout-status button { margin: 0 0 10px; min-height: 44px; }

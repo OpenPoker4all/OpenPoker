@@ -1,3 +1,4 @@
+import { organizersApi, type ClubOrder } from '../lib/organizers-api';
 import { ClubCoupons } from '../components/ClubCoupons';
 import { playMoney } from '../lib/tournamentMoney';
 import { appLocale } from '../lib/appLocale';
@@ -61,7 +62,19 @@ function PromoDetail({ promo, onClose, onOptIn }: { promo: any; onClose: () => v
 }
 
 export function Promotions() {
-  const { toast, navigate, user } = useApp();
+  const { toast, navigate, user, route } = useApp();
+  const receiptId = new URLSearchParams(route.split('?')[1]).get('receipt');
+  const [receipt, setReceipt] = useState<ClubOrder | null>(null);
+  useEffect(() => {
+    let current = true;
+    setReceipt(null);
+    if (user && receiptId && /^[a-f0-9-]{36}$/.test(receiptId)) {
+      void organizersApi.order(receiptId).then(({ order }) => {
+        if (current && order.status === 'settled' && order.couponCode) setReceipt(order);
+      }).catch(() => { /* Keep the ordinary coupon list available. */ });
+    }
+    return () => { current = false; };
+  }, [receiptId, user?.id]);
   const [banners, setBanners] = useState<any[]>([]);
   const [detail, setDetail] = useState<any>(null);
   const [category, setCategory] = useState('All');
@@ -90,6 +103,20 @@ export function Promotions() {
   const hero = category === 'All' && shown.length > 0;
   const leftover = ((hero ? 4 : 0) + shown.length - (hero ? 1 : 0)) % 3;
   const lastSpan = leftover === 1 ? ' promo-span3' : leftover === 2 ? ' promo-span2' : '';
+  if (receipt && receipt.id === receiptId) return (
+    <PageShell activeTop="poker">
+      <div className="page coupon-receipt">
+        <div className="coupon-confirmed" role="status">
+          <span aria-hidden="true">✓</span>
+          <h1>Payment confirmed</h1>
+          <p>${(receipt.amountCents / 100).toFixed(2)} Club entry · ${((receipt.couponCents ?? 0) / 100).toFixed(2)} coupon earned</p>
+        </div>
+        <ClubCoupons key={user?.id} highlight={receipt.couponCode} />
+        <button className="coupon-return" onClick={() => navigate('/organizers?club=' + receipt.organizerId)}>Open my Club →</button>
+        <button className="coupon-all" onClick={() => navigate('/promotions')}>All promotions</button>
+      </div>
+    </PageShell>
+  );
   const open = (p: any) => { if (p.link) navigate(p.link); else setDetail(p); };
 
   return (

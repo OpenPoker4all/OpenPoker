@@ -12,3 +12,14 @@ test('club visitors see membership options before chip controls and a matching-a
   assert.ok(page.includes('matching decimal'));
   assert.ok(page.includes('!selected.verifiedMembershipAvailable'));
 });
+
+test('checkout preserves verification retry and redirects only after server settlement', () => {
+  const page = readFileSync(new URL('../src/pages/Organizers.tsx', import.meta.url), 'utf8');
+  assert.ok(page.includes('Retry verification'));
+  assert.ok(page.includes('event.source !=='));
+  const check = page.indexOf('await organizersApi.order(order.id)');
+  const settled = page.indexOf("receipt.status === 'settled'", check);
+  assert.ok(check > 0 && settled > check);
+  assert.ok(page.indexOf("navigate('/promotions?receipt='", settled) > settled);
+  assert.ok(page.indexOf("navigate('/organizers?club='", settled) > settled);
+});

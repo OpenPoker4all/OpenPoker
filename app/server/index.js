@@ -3306,6 +3306,17 @@ const server = http.createServer(async (req, res) => {
         return json(res,403,{error:'Active Organizer membership required for service fees.'});
       return json(res,200,{coupons:clubLedger().redeem(actor.id,body)});
     }
+    const clubReceipt = p.match(/^\/api\/club-entry\/orders\/([a-f0-9-]{36})$/);
+    if (clubReceipt && req.method === 'GET') {
+      const actor = requireUser(req, res); if (!actor) return;
+      res.setHeader('Cache-Control', 'private, no-store');
+      const order = clubLedger().get(clubReceipt[1], actor.id);
+      const coupon = db.prepare('SELECT issued_cents,code FROM club_coupons WHERE source_order=? AND user_id=?').get(order.id, actor.id);
+      return json(res, 200, { order: {
+        id: order.id, status: order.status, amountCents: order.feeCents,
+        organizerId: order.organizerId, couponCode: coupon?.code, couponCents: coupon?.issued_cents ?? 0, checkoutUrl: null,
+      } });
+    }
     const verifyEntry = p.match(/^\/api\/club-entry\/orders\/([a-f0-9-]{36})\/verify$/);
     if (verifyEntry && req.method==='POST') {
       const actor=requireUser(req,res); if (!actor) return;

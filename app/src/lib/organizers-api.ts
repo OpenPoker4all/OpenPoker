@@ -10,7 +10,7 @@ export type OrganizerClub = {
   tables?: Array<{ id: string; name: string; game: string; seats: number; minBuyin?: number }>;
 };
 export type ClubRequest = { userId: number; nick: string; avatar: string; country: string; status: string; message: string; createdAt: string; updatedAt: string };
-export type ClubOrder = { id: string; status: string; amountCents: number; expiresAt?: string; checkoutUrl: string | null };
+export type ClubOrder = { organizerId?: number; couponCode?: string; couponCents?: number; id: string; status: string; amountCents: number; expiresAt?: string; checkoutUrl: string | null };
 export type ClubSubscriptionTier = {
   id: string; organizer_id: number; slug: string; name: string; description: string;
   period: 'weekly' | 'monthly'; price_cents: number; included_club_chips: number;
