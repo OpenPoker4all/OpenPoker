@@ -9,10 +9,18 @@
 .op-movement .incoming { color:#82e6b6; }
 .op-wallet > button { background:#31281e; color:#ffdf9c; border:1px solid #816438; border-radius:10px; min-height:46px; width:100%; margin-top:12px; }
 .ma .ma-credit-link { display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; min-height:46px; color:#ffe1a3; border-top:1px solid #ffffff24; font-size:14px; overflow-wrap:anywhere; }
-.op-welcome,.op-promo { box-sizing:border-box; margin:16px auto; max-width:540px; padding:16px; border:1px solid #816438; background:linear-gradient(125deg,#372812,#1d1914); color:#fff1cf; border-radius:16px; }
-.op-welcome p { margin:8px 0; line-height:1.45; }
-.op-welcome button,.op-promo button { border:0; border-radius:10px; padding:10px 16px; min-height:44px; background:#ffda8b; color:#281a0b; font-weight:700; }
-.op-welcome a { display:inline-block; padding:12px; color:#ffe2a6; }
+.op-welcome.coupon-line { margin:16px auto; max-width:540px; color:#fff1cf; }
+.op-welcome .coupon-ticket time { display:block; margin-top:6px; font-size:13px; line-height:1.4; color:#523510; }
+.op-welcome > strong { display:block; padding:16px 16px 0; }
+.op-welcome > p { margin:0; padding:10px 16px 0; color:#ffbcb0; line-height:1.45; }
+.op-welcome > strong + p { color:#82e6b6; }
+.op-welcome a { display:flex; align-items:center; justify-content:center; gap:5px; flex:auto; min-height:46px; color:#ffe2a6; font-size:14px; }
+.op-promo { padding:16px; margin:16px auto; border:1px solid #494236; background:#191816; border-radius:16px; }
+.op-welcome .coupon-actions button:last-child,.op-promo button { border:0; border-radius:11px; min-height:46px; background:linear-gradient(135deg,#f2dba8,#d8b36b); color:#211a0e; font-weight:700; }
 .op-promo input { display:block; box-sizing:border-box; width:100%; min-height:46px; margin:10px 0; padding:10px; border:1px solid #816438; border-radius:8px; background:#151414; color:white; font-size:16px; }
 .op-promo button { width:100%; touch-action:manipulation; scroll-margin-bottom:100px; }
 .op-promo button:disabled { opacity:.65; }
+/* The phone shell overrides page padding. Keep the final action above its fixed navigation. */
+@media (max-width: 900px) {
+  .op-wallet::after { content:""; display:block; min-height:calc(88px + env(safe-area-inset-bottom)); }
+}

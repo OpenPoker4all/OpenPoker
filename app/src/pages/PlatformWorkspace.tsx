@@ -1,3 +1,4 @@
+import { WorkspaceMark } from '../components/WorkspaceMark';
 import { WelcomeGift } from '../components/WelcomeGift';
 import { useApp } from '../lib/store';
 import { PageShell } from '../components/PageShell';
@@ -18,7 +19,7 @@ export function PlatformWorkspace({ kind }: { kind: 'contributor' | 'organiser' 
       <header className="workspace-intro">
         <a href="#/my-page?tab=overview">← Profile and role guide</a>
         <ProfileWorkspaceTabs active={kind} />
-        {kind === 'contributor' && <><p className="account-eyebrow">YOUR WORKSPACE</p><h1>Creator Studio</h1><p>Your membership, publisher profile, submission history and published plugins in one workspace.</p></>}
+        {kind === 'contributor' && <><h1 className="op-title"><WorkspaceMark name="studio" /> Creator Studio</h1></>}
       </header>
       <WelcomeGift key={user.id + kind} role={kind === 'organiser' ? 'organizer' : 'contributor'} />
       {kind === 'contributor' ? <>

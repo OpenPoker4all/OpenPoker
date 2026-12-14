@@ -1,7 +1,8 @@
 import { appLocale } from '../lib/appLocale';
 import { useEffect, useRef, useState } from 'react';
 import { organizerBillingApi, type WelcomeCoupon } from '../lib/organizer-billing-api';
-import { credits } from './ClubCoupons';
+import '../pages/credits.css';
+import { CouponTicket, credits } from './ClubCoupons';
 
 export function WelcomeGift({role}:{role:WelcomeCoupon['role']}) {
   const [gift,setGift] = useState<WelcomeCoupon>();
@@ -26,11 +27,15 @@ export function WelcomeGift({role}:{role:WelcomeCoupon['role']}) {
     return () => { version++; window.removeEventListener('membership-paid',show); };
   },[role]);
   if (!gift && !message) return null;
-  return <section className="op-welcome" ref={card}>
-    <strong><span>Welcome Coupon</span> · {role==='organizer'?'Organizer':'Creator'}</strong>
-    {gift && <>
-      <p><span>Claim by</span> {new Date(gift.expires_at).toLocaleString(appLocale())}.</p>
-      <button disabled={busy} onClick={async()=>{
+  const label = <>Welcome Coupon · {role==='organizer'?'Organizer':'Creator'}</>;
+  return <section className="op-welcome coupon-line" ref={card}>
+    {gift ? <CouponTicket cents={gift.amount_cents} label={label}>
+      <time dateTime={gift.expires_at}>Claim by {new Date(gift.expires_at).toLocaleString(appLocale(),{dateStyle:'medium',timeStyle:'short'})}</time>
+    </CouponTicket> : <strong>{label}</strong>}
+    {message && <p role="status">{!gift && <span aria-hidden="true">✓ </span>}{message}</p>}
+    <div className="coupon-actions">
+      <a href="#/credits"><span>View credits</span> →</a>
+      {gift && <button disabled={busy} onClick={async()=>{
         setBusy(true);
         try {
           const result = await organizerBillingApi.claimWelcome(role);
@@ -39,9 +44,7 @@ export function WelcomeGift({role}:{role:WelcomeCoupon['role']}) {
           window.dispatchEvent(new Event('welcome-redeemed'));
         } catch (error) { setMessage(error instanceof Error ? error.message : 'Please try again.'); }
         finally { setBusy(false); }
-      }}>{busy?'Redeeming…':'Redeem '+credits(gift.amount_cents)}</button>
-    </>}
-    {message && <p role="status">{message}</p>}
-    <a href="#/credits"><span>View credits</span> →</a>
+      }}>{busy?'Redeeming…':'Redeem '+credits(gift.amount_cents)}</button>}
+    </div>
   </section>;
 }

@@ -94,12 +94,13 @@ export function ClubCoupons({ club, onJoined, highlight, onRedeemed }: { onRedee
   </section>;
 }
 
-function CouponTicket({ cents, code }: { cents: number; code: string }) {
+export function CouponTicket({ cents, code, label, children }: { cents: number; code?: string; label?: React.ReactNode; children?: React.ReactNode }) {
   return <div className="coupon-ticket">
     <div>
-      <span>OpenPlayers coupon</span>
+      <span>{label ?? 'OpenPlayers coupon'}</span>
       <strong>{credits(cents)}</strong>
-      <code>{code}</code>
+      {code && <code>{code}</code>}
+      {children}
     </div>
     <svg viewBox="0 0 84 100" aria-hidden="true">
       <circle cx="42" cy="50" r="36" fill="none" stroke="currentColor" strokeWidth="2" />

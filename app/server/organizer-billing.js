@@ -612,7 +612,10 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     const cursor = before === null ? Number.MAX_SAFE_INTEGER : Number(before);
     if (!Number.isSafeInteger(cursor) || cursor <= 0) fail('Invalid history cursor.');
     const entries = db.prepare(`SELECT id,kind,amount_cents,created_at,
-      CASE WHEN kind='membership' THEN json_extract(metadata,'$.role') END AS role
+      CASE WHEN kind='membership' THEN json_extract(metadata,'$.role')
+           WHEN kind='welcome_credit' AND reference='welcome:'||user_id||':organizer' THEN 'organizer'
+           WHEN kind='welcome_credit' AND reference='welcome:'||user_id||':contributor' THEN 'contributor'
+      END AS role
       FROM organizer_billing_ledger WHERE user_id=? AND id<? AND amount_cents<>0 ORDER BY id DESC LIMIT 21`).all(id,cursor);
     return { balance_cents:balance(id), entries:entries.slice(0,20), more:entries.length>20 };
   }
