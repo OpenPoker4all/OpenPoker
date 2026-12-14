@@ -22,6 +22,11 @@ const CYCLES = Math.max(1, Number(arg > 0 ? process.argv[arg + 1] : process.env.
 const roomsArg = process.argv.indexOf('--rooms');
 const ROOMS = Math.max(1, Number(roomsArg > 0 ? process.argv[roomsArg + 1] : process.env.SOAK_ROOMS) || 1);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+// The server writes from timers as soon as it listens; wait out its locks like
+// the server's own connection does instead of failing on the first SQLITE_BUSY.
+const SOAK_DB_BUSY_TIMEOUT_MS = 5000;
+const openDb = (dataDir, options = {}) =>
+  new DatabaseSync(path.join(dataDir, 'ggpoker.db'), { timeout: SOAK_DB_BUSY_TIMEOUT_MS, ...options });
 
 function startServer(dataDir) {
   return new Promise((resolve, reject) => {
@@ -81,7 +86,7 @@ async function join(base, token, id) {
 }
 
 function insertTournament(dataDir, id) {
-  const db = new DatabaseSync(path.join(dataDir, 'ggpoker.db'));
+  const db = openDb(dataDir);
   try {
     db.prepare(`INSERT INTO tournaments (id,name,game,buyin,fee,gtd,start_at,status,max_players,entrants,starting_stack,blind_speed,late_reg,format,mode,enabled)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
@@ -94,7 +99,7 @@ async function waitForSnapshot(dataDir, id, predicate, timeoutMs = 15_000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     try {
-      const db = new DatabaseSync(path.join(dataDir, 'ggpoker.db'));
+      const db = openDb(dataDir);
       try {
         const row = db.prepare('SELECT state FROM tourney_state WHERE tournament_id = ?').get(id);
         if (row?.state) {
@@ -169,7 +174,7 @@ async function cycle(index, rooms = ROOMS) {
 
     // Earlier rooms may have settled another hand while later rooms were starting.
     // Recovery must reproduce the last durable field at the crash, before restart.
-    const db = new DatabaseSync(path.join(dataDir, 'ggpoker.db'), { readOnly: true });
+    const db = openDb(dataDir, { readOnly: true });
     try {
       for (const check of checks) {
         const row = db.prepare('SELECT state FROM tourney_state WHERE tournament_id = ?').get(check.id);
