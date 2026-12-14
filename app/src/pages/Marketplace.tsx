@@ -1,3 +1,4 @@
+import { WorkspaceMark } from '../components/WorkspaceMark';
 import { BrowserSurface, ProtectedImage } from '../components/BrowserSurface';
 import { GamingoFreePlay } from '../components/GamingoFreePlay';
 import React, { FormEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -325,9 +326,10 @@ export function Marketplace() {
         <div className="mp-container mp-workspace-navigation"><ProfileWorkspaceTabs active="marketplace" /></div>
         <section className="mp-section mp-container mp-role-intro" aria-labelledby="marketplace-title">
           <div className="mp-hero-copy">
-            <span className="mp-eyebrow"><span className="mp-gold-dot" />OPENPLAYERS.LIVE MARKETPLACE</span>
+            <div className="op-title"><WorkspaceMark name="market" /> Marketplace</div>
             <h1 id="marketplace-title">{catalog?.settings.title || 'Build your club on OpenPlayers.live'}</h1>
             <p>Creators build games and tools. Organizers choose what their clubs use. When a club licenses an approved paid plugin, the Creator earns from that sale.</p>
+            <button type="button" className="mp-button mp-button-primary" onClick={() => scrollToSection('marketplace-catalog')}>Browse plugins ↓</button>
           </div>
           <div className="mp-explanation-grid">
             <article><BrowserSurface panel /><ProtectedImage className="mp-role-flow" src="/assets/marketplace/roles/organizer.svg" width={360} height={112} alt="Invite players, welcome them to the club, then host the game." /><h3>Organizer</h3><p>Choose plugins for your casino, share your club link and host tables and tournaments. Review each offer’s price and terms before activation.</p><button type="button" className="mp-text-link" onClick={() => navigate(user && !user.is_guest ? '/organiser' : '/login?returnTo=organiser')}>{user && !user.is_guest ? 'Open Organizer workspace' : 'Sign in to host games'}<Icon name="arrow" /></button></article>
@@ -342,7 +344,7 @@ export function Marketplace() {
         {actionError && <div className="mp-container"><div className="mp-notice mp-notice-error mp-action-error" role="alert"><span>{actionError}</span><button type="button" onClick={() => setActionError('')} aria-label="Close error message"><Icon name="close" /></button></div></div>}
 
         <section id="marketplace-catalog" className="mp-section mp-container" aria-labelledby="marketplace-catalog-title">
-          <div className="mp-section-heading"><div><span className="mp-eyebrow">CHOOSE WHAT FITS YOUR COMMUNITY</span><h2 id="marketplace-catalog-title">OpenPlayers Catalog</h2></div><p>Explore the offers and send a request.<br />Availability and terms are confirmed before activation.</p></div>
+          <div className="mp-section-heading"><div><span className="mp-eyebrow">CHOOSE WHAT FITS YOUR COMMUNITY</span><h2 id="marketplace-catalog-title">OpenPlayers Catalog</h2></div><p>Explore the offers and send a request. <br />Availability and terms are confirmed before activation.</p></div>
           <div className="mp-catalog-toolbar">
             <div className="mp-filters" role="group" aria-label="Filter by category"><button type="button" className={category === 'all' ? 'is-active' : ''} onClick={() => setCategory('all')} aria-pressed={category === 'all'}>All<span>{products.length}</span></button>{(Object.keys(MARKETPLACE_CATEGORY_LABELS) as MarketplaceCategory[]).map((key) => <button key={key} type="button" className={category === key ? 'is-active' : ''} onClick={() => setCategory(key)} aria-pressed={category === key}>{MARKETPLACE_CATEGORY_LABELS[key]}</button>)}</div>
             <label className="mp-search" htmlFor={searchId}><Icon name="search" /><span className="mp-sr-only">Search the catalog</span><input id={searchId} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search for a service or extension" type="search" /></label>

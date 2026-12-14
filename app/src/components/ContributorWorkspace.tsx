@@ -43,7 +43,7 @@ export function ContributorWorkspace({ admin = false }: { admin?: boolean }) {
     finally { lock.current = false; setBusy(false); }
   }
   if (!user || user.is_guest) return <p>Sign in to a registered account to view your Contributor workspace.</p>;
-  return <section className="contributor-workspace" aria-label={admin ? 'Contributor review queue' : 'Contributor workspace'}>
+  return <section id={admin ? undefined : 'creator-submissions'} className="contributor-workspace" aria-label={admin ? 'Contributor review queue' : 'Contributor workspace'}>
     <h2>{admin ? 'Contributor review queue' : 'Build and test in Play Money'}</h2>
     {!admin && <>
       <p>Develop browser features, server rules and new games in your own clone. Local development and Play Money testing are free. Submitting for official review requires an active $9/month Contributor membership and an approved publisher profile registered to this account.</p>

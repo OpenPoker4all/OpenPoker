@@ -338,6 +338,19 @@ test('promotional credits require admin issuance and active roles, respect limit
   assert.equal(b.history(2).length,1);
 });
 
+test('wallet distinguishes both welcome gifts without exposing references', () => {
+  const f = fixture();
+  const b = createOrganizerBilling({db:f.db,now:f.now,mode:'enforce'});
+  fund(b,1800);
+  for (const role of ['organizer','contributor']) {
+    b.subscribe({userId:2,role,idempotencyKey:role});
+    b.claimWelcome(2,role);
+  }
+  const gifts = b.wallet(2,null).entries.filter(row=>row.kind==='welcome_credit');
+  assert.deepEqual(gifts.map(row=>row.role),['contributor','organizer']);
+  assert.ok(gifts.every(row=>!('reference' in row)));
+});
+
 test('welcome is paid once per role, account bound and expires exactly after 30 days', () => {
   const f = fixture();
   const b = createOrganizerBilling({ db:f.db, now:f.now, mode:'enforce' });

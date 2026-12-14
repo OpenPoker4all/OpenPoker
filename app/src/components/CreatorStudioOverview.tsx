@@ -17,9 +17,12 @@ export function CreatorStudioOverview({ userId }: { userId: number }) {
   useEffect(() => {
     let live = true;
     contributorApi.list(false)
-      .then((data) => { if (live) setRows(data.submissions || []); })
-      .catch(() => { /* handled by lower workspace */ })
-      .finally(() => { if (live) setLoaded(true); });
+      .then((data) => {
+        if (!live) return;
+        setRows(data.submissions || []);
+        setLoaded(true);
+      })
+      .catch(() => { if (live) setLoaded(false); });
     return () => { live = false; };
   }, [userId]);
 
@@ -30,26 +33,27 @@ export function CreatorStudioOverview({ userId }: { userId: number }) {
     <section className="th-setup-banner" aria-label="Creator Studio Summary">
       <div className="th-setup-top">
         <div>
-          <p className="th-eyebrow">CREATOR STUDIO · CREATOR.OPENPLAYERS.LIVE</p>
-          <h2 style={{ margin: '0 0 4px', fontSize: 20 }}>Build, Submit &amp; Publish Reviewed Plugins</h2>
-          <p style={{ margin: 0, color: '#b7b0be', fontSize: 13 }}>
-            Test free in Play Money. A $9/mo Contributor membership and approved publisher profile let you submit a passing OpenPoker PR for review; they do not automatically publish a plugin or create a paid offer.
+          <p className="th-eyebrow">YOUR PLUGINS</p>
+          <h2 style={{ margin: '0 0 4px', fontSize: 20 }}>From idea to Marketplace</h2>
+          <p className="op-studio-copy">
+            Test your plugin free in Play Money. To submit it for review, you need a $9 monthly Creator membership and an approved publisher profile.
           </p>
         </div>
         <div className="th-actions">
-          <button type="button" className="th-btn th-btn-primary" onClick={() => navigate('/creators')}>Public Creators Directory →</button>
-          <button type="button" className="th-btn" onClick={() => navigate('/marketplace')}>Marketplace</button>
+          <button type="button" className="th-btn th-btn-primary" onClick={() => document.getElementById('creator-submissions')?.scrollIntoView({block:'start'})}>Submit a plugin</button>
+          <button type="button" className="th-btn" onClick={() => navigate('/creators')}>Meet creators</button>
+
         </div>
       </div>
 
+      {loaded && <div className="op-stats">
+        <div><strong>{liveCount}</strong> Published</div>
+        <div><strong>{reviewCount}</strong> In review or approved</div>
+      </div>}
       <div className="th-grid">
         <article className="th-card">
           <h3>Paid Offers Are Separate</h3>
-          <p>An admin must explicitly record a price after publication. A completed eligible sale carries a 20% platform commission; approval, sales, and earnings are not guaranteed.</p>
-        </article>
-        <article className="th-card">
-          <h3>Live Plugins</h3>
-          <p><strong>{loaded ? liveCount : '…'}</strong> published in Marketplace · <strong>{loaded ? reviewCount : '…'}</strong> in review / approved.</p>
+          <p>Membership and publisher approval do not automatically publish a plugin or create a paid offer. An admin must explicitly record a price after publication. A completed eligible sale carries a 20% platform commission; approval, sales, and earnings are not guaranteed.</p>
         </article>
         <article className="th-card">
           <h3>Release Requirements</h3>

@@ -1,3 +1,4 @@
+import { WorkspaceMark } from '../components/WorkspaceMark';
 import { appLocale } from '../lib/appLocale';
 import { useEffect, useState } from 'react';
 import { PageShell } from '../components/PageShell';
@@ -18,7 +19,7 @@ export function Credits() {
   const { user, navigate } = useApp();
   return <PageShell activeTop="poker">
     <main className="page op-wallet">
-      <h1>OpenPlayers Credits</h1>
+      <h1 className="op-title"><WorkspaceMark name="wallet" /> OpenPlayers Credits</h1>
       {user && !user.is_guest ? <Balance key={user.id} /> :
         <button onClick={() => navigate('/login')}>Sign in to view your credits</button>}
     </main>
@@ -61,13 +62,16 @@ function Balance() {
     <PromoClaim onClaim={() => { setPage(undefined); refresh(); }} />
     <h2>Transaction history</h2>
     {!error && page && !page.entries.length && <p>Your first credit or payment will appear here.</p>}
+    <div className="op-history">
     {page?.entries.map(row => <div className="op-movement" key={row.id}>
       <div>{row.kind === 'membership' ? (row.role === 'contributor' ? 'Creator membership' : 'Organizer membership') :
+        row.kind === 'welcome_credit' && row.role ? <>{names[row.kind]} · {row.role === 'contributor' ? 'Creator' : 'Organizer'}</> :
         names[row.kind] ?? row.kind.replaceAll('_',' ')}
         <time dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(appLocale(),{dateStyle:'medium',timeStyle:'short'})}</time>
       </div>
       <b className={row.amount_cents>0?'incoming':''}>{row.amount_cents>0?'+':'−'}{credits(Math.abs(row.amount_cents))}</b>
     </div>)}
+    </div>
     {loading && <p role="status">Loading credits…</p>}
     {!loading && !error && page?.more && <button onClick={() => setBefore(page.entries[page.entries.length-1].id)}>Show older transactions</button>}
   </>;

@@ -1,3 +1,4 @@
+import { WorkspaceMark } from './WorkspaceMark';
 import { Diamonds } from './Diamonds';
 import { NervixPayConnection } from './NervixPayConnection';
 import { useEffect, useState } from 'react';
@@ -34,7 +35,7 @@ export function OrganizerWorkspace({ userId }: { userId: number }) {
   const createGames = <div className="ow-actions"><button onClick={() => navigate('/?host=cash&economy=organizer')}>Create cash table</button><button onClick={() => navigate('/?host=tournament&economy=organizer')}>Create tournament</button><button onClick={() => navigate('/?host=spin&economy=organizer')}>Create Spin &amp; Go</button></div>;
   return <section className="ow-workspace" aria-label="Organizer workspace">
     <nav className="ow-tabs" aria-label="Organizer sections">
-      <h1>My club</h1>
+      <h1 className="op-title"><WorkspaceMark name="club" /> My club</h1>
       {TABS.map(([key, label, , icon]) => (
         <a key={key} href={`#/organiser?tab=${key}`} aria-current={tab === key ? 'page' : undefined}>
           <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={icon} /></svg>
