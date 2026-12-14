@@ -376,3 +376,13 @@ test('spent funding cannot be refunded with later gifts, including after a refun
   assert.equal(b.account(2).balance_cents,200);
   assert.throws(()=>reserve('spent',1,'last'),/paid service credits/);
 });
+
+test('legacy chip purchases cannot leave a phantom restriction on a later paid top-up', () => {
+  const f = fixture();
+  const b = createOrganizerBilling({db:f.db,now:f.now,mode:'enforce'});
+  f.db.exec(`INSERT INTO organizer_billing_ledger(user_id,kind,amount_cents,reference,created_at) VALUES
+    (2,'coupon_credit',300,'legacy-gift','2026-01-01'),(2,'chip_pack',-300,'legacy-pack','2026-01-02')`);
+  fund(b,100,'later-paid');
+  b.reserveCreditRefund({userId:2,actor:1,reason:'test',originalReference:'later-paid',amountCents:100,requestId:'paid-only'});
+  assert.equal(b.account(2).balance_cents,0);
+});

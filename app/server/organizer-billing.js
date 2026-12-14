@@ -41,11 +41,18 @@ function transaction(db, fn) {
 // A later grant cannot restore paid funds that were already spent.
 export function serviceOnlyCents(db,id) {
   let restricted = 0;
+  // Include any opening balance imported without ledger rows. Historical pack
+  // purchases and refunds could consume grants before restrictions existed.
+  let running = db.prepare(`SELECT balance_cents - COALESCE(
+    (SELECT SUM(amount_cents) FROM organizer_billing_ledger WHERE user_id=?),0
+  ) AS opening FROM organizer_billing_accounts WHERE user_id=?`).get(id,id)?.opening ?? 0;
   const rows = db.prepare('SELECT kind,amount_cents FROM organizer_billing_ledger WHERE user_id=? ORDER BY id');
   for (const {kind,amount_cents} of rows.iterate(id)) {
+    running += amount_cents;
     if (['coupon_credit','promotional_credit','welcome_credit','house_credit'].includes(kind)) restricted += amount_cents;
     else if (amount_cents < 0 && kind !== 'credit_refund_reserved' && kind !== 'chip_pack')
       restricted = Math.max(0,restricted + amount_cents);
+    restricted = Math.min(restricted,Math.max(0,running));
   }
   return restricted;
 }
