@@ -480,6 +480,7 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     });
   };
   function redeemCredit(id, cents, reference) {
+    enabled();
     user(id);
     if (!db.isTransaction || !Number.isSafeInteger(cents) || cents <= 0 || balance(id) > MAX_CENTS - cents)
       fail('Cannot add this coupon to your credit balance.');

@@ -3295,7 +3295,7 @@ const server = http.createServer(async (req, res) => {
       res.setHeader('Cache-Control','private, no-store');
       if (req.method === 'GET') {
         if (!clubMerchant || !process.env.DANGG_CLUB_ENTRY_PUBLISHER_ID) return json(res,200,{coupons:[]});
-        return json(res,200,{coupons:clubLedger().coupons(actor.id)});
+        return json(res,200,{coupons:clubLedger().coupons(actor.id),walletEnabled:organizerBilling.mode === 'enforce'});
       }
       if (req.method !== 'POST') return json(res,405,{error:'Method not allowed.'});
       if (clubVerificationLimiter.isBlocked(actor.id)) return json(res,429,{error:'Try again shortly.'});

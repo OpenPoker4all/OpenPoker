@@ -9,6 +9,7 @@ export const credits = (cents:number) => (cents/100).toLocaleString(undefined,{m
 export function ClubCoupons({ club, onJoined, highlight, onRedeemed }: { onRedeemed?: () => void; highlight?: string; club?: OrganizerClub; onJoined?: () => Promise<void> }) {
   const { user, navigate } = useApp();
   const [coupons, setCoupons] = useState<ClubCoupon[]>([]);
+  const [walletEnabled, setWalletEnabled] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -17,6 +18,7 @@ export function ClubCoupons({ club, onJoined, highlight, onRedeemed }: { onRedee
   useEffect(() => {
     setCoupons([]);
     setLoaded(false);
+    setWalletEnabled(false);
     setMessage('');
   }, [account, club?.ownerId]);
 
@@ -32,6 +34,7 @@ export function ClubCoupons({ club, onJoined, highlight, onRedeemed }: { onRedee
         const data = await organizersApi.coupons();
         if (current) {
           setCoupons(data.coupons);
+          setWalletEnabled(data.walletEnabled === true);
           setLoaded(true);
           setMessage(previous => previous === failure ? '' : previous);
         }
@@ -80,9 +83,10 @@ export function ClubCoupons({ club, onJoined, highlight, onRedeemed }: { onRedee
       <CouponTicket cents={c.remainingCents} code={c.code} />
       <div className="coupon-actions">
         {!club && <button type="button" onClick={() => navigate('/organizers')}>Find a Club</button>}
-        <button type="button" disabled={busy} onClick={() => void redeem(c)}>{club ? 'Join for ' + credits(club.entryFeeCents) : busy ? 'Redeeming…' : 'Redeem ' + credits(c.remainingCents)}</button>
+        {(club || walletEnabled) && <button type="button" disabled={busy} onClick={() => void redeem(c)}>{club ? 'Join for ' + credits(club.entryFeeCents) : busy ? 'Redeeming…' : 'Redeem ' + credits(c.remainingCents)}</button>}
       </div>
     </div>)}
+    {!club && !walletEnabled && available.length > 0 && <p>Credit redemption is unavailable. You can still use a coupon for eligible Club entry.</p>}
     {!club && available.length > 0 && <p>Only for this account · No cash withdrawals</p>}
     {message && <p role="status">{message}</p>}
     {!club && !onRedeemed && <button className="coupon-all" onClick={() => navigate('/credits')}>View credits and history →</button>}
