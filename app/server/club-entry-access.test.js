@@ -79,6 +79,20 @@ for (const [received,net] of [[1,1],[4,1],[4,4]]) test('a free request and optio
       assert.equal(remainingCents,300);
       const body={code,organizerId:null,key:'apply',amountCents:300};
       assert.equal((await s.post(path,{token,body})).status,403);
+      if(net===4){
+        const wallet='/api/marketplace/billing/wallet';
+        const before=(await s.get(wallet,{token})).data;
+        const claim={...body,target:'wallet'};
+        for(let i=0;i<2;i++)assert.equal((await s.post(path,{token,body:claim})).status,200);
+        const after=(await s.get(wallet,{token})).data;
+        assert.equal(after.balance_cents,before.balance_cents+300);
+        assert.equal(after.entries[0].kind,'coupon_credit');
+        assert.equal(after.entries[0].amount_cents,300);
+        assert.equal((await list())[0].remainingCents,0);
+        assert.equal((await s.post(path,{token,body:{...claim,key:'again'}})).status,409);
+        assert.equal((await s.get(wallet+'?before='+after.entries[0].id,{token})).data.entries.length,before.entries.length);
+        return;
+      }
       db.exec("INSERT OR REPLACE INTO organizer_billing_memberships VALUES(1,'organizer',1,'2099-01-01')");
       for(let i=0;i<2;i++)assert.equal((await s.post(path,{token,body})).status,200);
       assert.equal((await list())[0].remainingCents,0);

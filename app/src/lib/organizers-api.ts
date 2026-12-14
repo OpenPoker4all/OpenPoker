@@ -36,7 +36,7 @@ async function request<T>(path: string, method = 'GET', body?: unknown): Promise
 export type ClubCoupon = {code:string; issuedCents:number; remainingCents:number; createdAt:string};
 export const organizersApi = {
   coupons: () => request<{coupons:ClubCoupon[]}>('/api/club-entry/coupons'),
-  redeemCoupon: (body:{code:string; amountCents:number; organizerId:number|null; key:string}) =>
+  redeemCoupon: (body:{target?:'wallet'; code:string; amountCents:number; organizerId:number|null; key:string}) =>
     request<{coupons:ClubCoupon[]}>('/api/club-entry/coupons','POST',body),
   library: (id:number) => request<{plugins:{id:string;name:string;summary:string;category:string;visible?:boolean}[]}>(`/api/organizers/${id}/library`),
   showPlugin: (productId: string, visible: boolean) => request<{visible:boolean}>('/api/organizers/me/public-plugin', 'POST', {productId,visible}),

@@ -13,6 +13,7 @@ import { Tournaments } from './pages/Tournaments';
 import { Cashier } from './pages/Cashier';
 import { Rewards, Leaderboard } from './pages/Rewards';
 import { Elo } from './pages/Elo';
+import { Credits } from './pages/Credits';
 import { PlayLimits, Promotions, Settings } from './pages/Promotions';
 import { Slots } from './pages/Slots';
 import { Casino } from './pages/Casino';
@@ -138,6 +139,7 @@ function AppContent() {
       case 'dangg-pass': return <Rewards initialTab="ggpass" />;
       case 'leaderboard': return <Leaderboard />;
       case 'elo': return <Elo />;
+      case 'credits': return <Credits />;
       case 'promotions': return <Promotions />;
       case 'responsible-gaming': return <PageShell activeTop="poker"><div className="page"><h1 className="page-title">Responsible gaming</h1><PlayLimits /></div></PageShell>;
       case 'settings': return <Settings />;

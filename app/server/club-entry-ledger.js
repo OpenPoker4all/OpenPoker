@@ -24,7 +24,7 @@ function transaction(db, fn) {
   catch (error) { db.exec('ROLLBACK'); throw error; }
 }
 
-export function createClubEntryLedger({ db, clubs, grantBonus, publisherUserId, merchantId, now = Date.now }) {
+export function createClubEntryLedger({ db, clubs, grantBonus, grantCredit, publisherUserId, merchantId, now = Date.now }) {
   if (!clubs || typeof clubs.profile !== 'function' || typeof clubs.approvePaid !== 'function') fail('Organizer clubs service is required.');
   if (typeof grantBonus !== 'function') fail('A synchronous organizer fee credit callback is required.');
   publisherUserId = integer(publisherUserId, 'publisherUserId'); merchantId = bounded(merchantId, 'merchantId', 160);
@@ -176,12 +176,15 @@ export function createClubEntryLedger({ db, clubs, grantBonus, publisherUserId, 
       FROM club_coupons WHERE user_id=? ORDER BY created_at DESC`).all(integer(userId,'userId'));
   }
 
-  function redeem(userId, { code, organizerId, amountCents, key }) {
+  function redeem(userId, { code, organizerId, amountCents, key, target }) {
     integer(userId,'userId');
     integer(amountCents,'amountCents');
     if (organizerId !== null) integer(organizerId,'organizerId');
     code = bounded(code,'coupon',32).toUpperCase();
     key = bounded(key,'request key',100);
+    if (key.startsWith('wallet:') || (target !== undefined && (target !== 'wallet' || organizerId !== null)))
+      fail('Invalid coupon destination or key.');
+    if (target === 'wallet') key = 'wallet:' + key;
     return transaction(db, () => {
       if (!activeUser(userId)) fail('Active account required.',403);
       const prior = db.prepare('SELECT * FROM club_coupon_spends WHERE user_id=? AND request_key=?').get(userId,key);
@@ -195,7 +198,9 @@ export function createClubEntryLedger({ db, clubs, grantBonus, publisherUserId, 
       const reference = 'coupon:' + randomUUID();
       const ts = stamp();
       db.prepare('INSERT INTO club_coupon_spends VALUES(?,?,?,?,?,?)').run(userId,key,code,organizerId,amountCents,ts);
-      if (organizerId === null) {
+      if (target === 'wallet') {
+        grantCredit(userId,amountCents,reference);
+      } else if (organizerId === null) {
         grantBonus({organizerId:userId,amountCents,reference,nonredeemable:true});
       } else {
         const profile = clubs.profile(organizerId,userId);

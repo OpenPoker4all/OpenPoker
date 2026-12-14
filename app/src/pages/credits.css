@@ -1,0 +1,11 @@
+.page.op-wallet { box-sizing:border-box; width:100%; max-width:560px; margin:auto; padding:20px 16px 140px; color:#fff6e8; }
+.op-wallet h1 { font-size:24px; margin:0 0 16px; }
+.op-wallet h2 { font-size:18px; margin:24px 0 6px; }
+.op-balance { padding:20px; border-radius:18px; border:1px solid #816438; background:radial-gradient(ellipse at top right,#624320,transparent 70%),#211c16; color:#ffdf9c; }
+.op-balance strong { display:block; font-size:clamp(26px,8vw,40px); margin:6px 0; color:#fff8e9; overflow-wrap:anywhere; }
+.op-wallet p,.op-movement time { display:block; font-size:13px; line-height:1.5; color:#d5cbbd; margin:5px 0 0; }
+.op-movement { display:flex; gap:10px; align-items:center; justify-content:space-between; border-bottom:1px solid #ffffff24; padding:14px 0; font-size:15px; overflow-wrap:anywhere; }
+.op-movement b { text-align:right; font-variant-numeric:tabular-nums; }
+.op-movement .incoming { color:#82e6b6; }
+.op-wallet > button { background:#31281e; color:#ffdf9c; border:1px solid #816438; border-radius:10px; min-height:46px; width:100%; margin-top:12px; }
+.ma .ma-credit-link { display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; min-height:46px; color:#ffe1a3; border-top:1px solid #ffffff24; font-size:14px; overflow-wrap:anywhere; }
