@@ -5,15 +5,17 @@ import './club-coupons.css';
 
 const money = (cents: number) => '$' + (cents / 100).toFixed(2);
 
-export function ClubCoupons({ club, onJoined }: { club?: OrganizerClub; onJoined?: () => Promise<void> }) {
+export function ClubCoupons({ club, onJoined, highlight }: { highlight?: string; club?: OrganizerClub; onJoined?: () => Promise<void> }) {
   const { user, navigate } = useApp();
   const [coupons, setCoupons] = useState<ClubCoupon[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const request = useRef<{ signature: string; key: string } | null>(null);
   const account = user && !user.is_guest ? user.id : null;
   useEffect(() => {
     setCoupons([]);
+    setLoaded(false);
     setMessage('');
   }, [account, club?.ownerId]);
 
@@ -29,6 +31,7 @@ export function ClubCoupons({ club, onJoined }: { club?: OrganizerClub; onJoined
         const data = await organizersApi.coupons();
         if (current) {
           setCoupons(data.coupons);
+          setLoaded(true);
           setMessage(previous => previous === failure ? '' : previous);
         }
       } catch {
@@ -47,6 +50,7 @@ export function ClubCoupons({ club, onJoined }: { club?: OrganizerClub; onJoined
 
   if (!account) return null;
   const available = coupons.filter(c => c.remainingCents > 0 && c.remainingCents >= (club?.entryFeeCents || 0));
+  if (highlight) available.sort((a, b) => Number(b.code === highlight) - Number(a.code === highlight));
   if (club && (!club.entryFeeCents || !available.length)) return null;
 
   async function redeem(coupon: ClubCoupon) {
@@ -69,13 +73,31 @@ export function ClubCoupons({ club, onJoined }: { club?: OrganizerClub; onJoined
 
   return <section className="club-coupons" aria-label="My coupons">
     <h3>{club ? 'Use a coupon' : 'My coupons'}</h3>
-    {!club && <p>Verified extra Club payments appear here. Use a coupon for a paid Club entry or convert its balance to Organizer service fees. Coupons stay on your account and cannot be withdrawn.</p>}
-    {!club && !available.length && !message && <p>No available coupons.</p>}
+    {!club && !loaded && !message && <p>Loading coupons…</p>}
+    {!club && loaded && !available.length && !message && <p>No available coupons. Verified extra Club payments appear here.</p>}
     {available.map(c => <div className="coupon-line" key={c.code}>
-      <div><strong>{money(c.remainingCents)} available</strong><code>{c.code}</code></div>
-      {!club && <button type="button" onClick={() => navigate('/organizers')}>Find a Club</button>}
-      <button type="button" disabled={busy} onClick={() => void redeem(c)}>{club ? 'Join for ' + money(club.entryFeeCents) : 'Apply to Organizer fees'}</button>
+      <CouponTicket cents={c.remainingCents} code={c.code} />
+      <div className="coupon-actions">
+        {!club && <button type="button" onClick={() => navigate('/organizers')}>Find a Club</button>}
+        <button type="button" disabled={busy} onClick={() => void redeem(c)}>{club ? 'Join for ' + money(club.entryFeeCents) : 'Apply to Organizer fees'}</button>
+      </div>
     </div>)}
+    {!club && available.length > 0 && <p>Only for this account · No cash withdrawals</p>}
     {message && <p role="status">{message}</p>}
   </section>;
+}
+
+function CouponTicket({ cents, code }: { cents: number; code: string }) {
+  return <div className="coupon-ticket">
+    <div>
+      <span>OpenPlayers coupon</span>
+      <strong>{money(cents)}</strong>
+      <code>{code}</code>
+    </div>
+    <svg viewBox="0 0 84 100" aria-hidden="true">
+      <circle cx="42" cy="50" r="36" fill="none" stroke="currentColor" strokeWidth="2" />
+      <circle cx="42" cy="50" r="31" fill="none" stroke="currentColor" strokeDasharray="1 3" strokeWidth="3" />
+      <path d="M42 25C35 36 21 41 21 52a12 12 0 0 0 19 10q-1 7-7 11h18q-6-4-7-11a12 12 0 0 0 19-10C63 41 49 36 42 25Z" fill="currentColor" />
+    </svg>
+  </div>;
 }

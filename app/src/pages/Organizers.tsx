@@ -28,7 +28,7 @@ function Metric({ value, label }: { value: string | number; label: string }) {
 }
 
 export function Organizers() {
-  const { user, navigate, route } = useApp();
+  const { user, navigate, route, toast } = useApp();
   const [chipRefresh, setChipRefresh] = useState(0);
   const refreshChipBalance = useCallback(async () => { setChipRefresh(value => value + 1); }, []);
   const [clubs, setClubs] = useState<OrganizerClub[]>([]), [selected, setSelected] = useState<OrganizerClub | null>(null);
@@ -38,7 +38,8 @@ export function Organizers() {
   const [loading, setLoading] = useState(true), [error, setError] = useState(''), [notice, setNotice] = useState(''), [busy, setBusy] = useState('');
   const [knockMessage, setKnockMessage] = useState(''), [requests, setRequests] = useState<ClubRequest[]>([]), [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState({ name: '', description: '', entryFeeCents: 100 });
-  const [order, setOrder] = useState<ClubOrder | null>(null), [paymentOrigin, setPaymentOrigin] = useState(''), [receiptId, setReceiptId] = useState('');
+  const [order, setOrder] = useState<ClubOrder | null>(null), [paymentOrigin, setPaymentOrigin] = useState(''), [paymentNote, setPaymentNote] = useState('');
+  const [retryVerification, setRetryVerification] = useState<(() => void) | null>(null);
   const [netUsdt, setNetUsdt] = useState(1);
   const [copiedSlug, setCopiedSlug] = useState('');
 
@@ -126,24 +127,66 @@ export function Organizers() {
       const result = await organizersApi.entry(selected.ownerId, membership, membership ? netUsdt * 100 : undefined);
       if (!result.paymentReady || !result.order.checkoutUrl) { setNotice('Paid club entry is not available yet. No payment or membership was created.'); return; }
       const origin = new URL(result.order.checkoutUrl).origin;
-      setPaymentOrigin(origin); setOrder(result.order);
+      setRetryVerification(null); setPaymentNote(''); setPaymentOrigin(origin); setOrder(result.order);
     } catch (failure) { setError(errorText(failure)); }
     finally { setBusy(''); }
   };
   useEffect(() => {
     if (!order?.checkoutUrl || !paymentOrigin) return;
-    const receive = (event: MessageEvent) => {
-      if (event.origin !== paymentOrigin || typeof event.data !== 'object' || event.data === null || event.data.type !== 'nervixpay:paid' || typeof event.data.orderId !== 'string' || event.source !== document.querySelector<HTMLIFrameElement>('.org-payment iframe')?.contentWindow) return;
-      setReceiptId(event.data.orderId);
-      void verifyPayment(event.data.orderId);
+    let closed = false;
+    let checking = false;
+    const check = async () => {
+      if (closed || checking || document.hidden) return;
+      checking = true;
+      try {
+        const { order: receipt } = await organizersApi.order(order.id);
+        if (closed) return;
+        if (receipt.status === 'settled') {
+          closed = true;
+          setOrder(null);
+          if (receipt.couponCode) {
+            navigate('/promotions?receipt=' + encodeURIComponent(order.id));
+          } else {
+            toast({kind: 'success', title: 'Payment confirmed', body: 'Club membership active'});
+            void refreshSelected().catch(() => setError('Reopen the Club to refresh your membership.'));
+            navigate('/organizers?club=' + receipt.organizerId);
+          }
+        } else if (receipt.status === 'refund_required' || receipt.status === 'expired') {
+          setPaymentNote('This checkout has ended. If you paid, do not send another payment. Contact support for review.');
+        } else {
+          setPaymentNote('');
+        }
+      } catch {
+        if (!closed) setPaymentNote('Checking payment status again shortly. Please do not pay twice.');
+      } finally { checking = false; }
     };
-    window.addEventListener('message', receive); return () => window.removeEventListener('message', receive);
-  }, [order?.id, order?.checkoutUrl, paymentOrigin]);
-
-  const verifyPayment = async (paymentId: string) => {
-    if (!order) return;
-    await act('verify', async () => { await organizersApi.verify(order.id, paymentId); setReceiptId(''); setOrder(null); }, 'Payment verified by the server. Club access is now active.');
-  };
+    let verifying = false;
+    const verify = async (paymentId: string) => {
+      if (closed || verifying) return;
+      verifying = true;
+      setRetryVerification(null);
+      setPaymentNote('Confirming payment…');
+      try {
+        await organizersApi.verify(order.id, paymentId);
+      } catch {
+        if (!closed) setRetryVerification(() => () => void verify(paymentId));
+      } finally { verifying = false; }
+      void check();
+    };
+    const receive = (event: MessageEvent) => {
+      if (event.origin !== paymentOrigin || event.data?.type !== 'nervixpay:paid' || typeof event.data.orderId !== 'string' || event.source !== document.querySelector<HTMLIFrameElement>('.org-payment iframe')?.contentWindow) return;
+      void verify(event.data.orderId);
+    };
+    const timer = window.setInterval(check, 5000);
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('message', receive);
+    return () => {
+      closed = true;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('message', receive);
+    };
+  }, [order?.id, order?.checkoutUrl, paymentOrigin, user?.id]);
 
   const ranked = useMemo(() => new Map(clubs.map((club, index) => [club.ownerId, index + 1])), [clubs]);
   const membership = selected && selected.ownerId !== user?.id ? (
@@ -197,6 +240,20 @@ export function Organizers() {
       {selected.ownerId === user?.id ? <section className="org-owner"><div className="org-owner-actions"><button onClick={() => setEditing(!editing)}>{editing ? 'Cancel editing' : 'Edit public profile'}</button><button onClick={() => navigate('/organiser')}>Open organizer dashboard</button></div>{editing && <form onSubmit={save}><label>Club name<input maxLength={120} required value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></label><label>Description<textarea maxLength={1000} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} /></label><label>Entry fee (USD)<input type="number" min="0" max="1000" step="0.25" required value={draft.entryFeeCents / 100} onChange={(e) => setDraft({ ...draft, entryFeeCents: Math.round(Number(e.target.value) * 100) })} /></label><p>Set $0 for free requests to join. Use $0.25 increments for paid entry. The default is $1; paid entry is activated only after server-side payment verification. No browser message can grant access.</p><button className="org-primary" disabled={busy === 'save'}>{busy === 'save' ? 'Saving…' : 'Save profile'}</button></form>}<div className="org-requests"><h3>Requests to join</h3>{requests.filter((request) => request.status === 'pending').map((request) => <article key={request.userId}><Avatar name={request.nick} src={request.avatar} size={38} /><div><strong>{request.nick}</strong><p>{request.message || 'No message included.'}</p></div><button disabled={Boolean(busy)} onClick={() => void act(`approve:${request.userId}`, () => organizersApi.respond(request.userId, 'approved'), 'Member approved.').then(async () => setRequests((await organizersApi.requests()).requests))}>Approve</button><button disabled={Boolean(busy)} onClick={() => void act(`reject:${request.userId}`, () => organizersApi.respond(request.userId, 'rejected'), 'Request rejected.').then(async () => setRequests((await organizersApi.requests()).requests))}>Reject</button></article>)}{!requests.some((request) => request.status === 'pending') && <p>No pending requests.</p>}</div></section>
       : selected.membershipStatus === 'approved' ? membership : null}
     </section></div>}
-    {order?.checkoutUrl && <div className="org-payment" role="dialog" aria-modal="true" aria-label="Verified club entry checkout"><button onClick={() => setOrder(null)}>Close checkout</button>{receiptId && <button disabled={busy === 'verify'} onClick={() => void verifyPayment(receiptId)}>{busy === 'verify' ? 'Retrying verification…' : 'Retry verification'}</button>}{order.expiresAt && <p>Pay before {new Date(order.expiresAt).toLocaleString(appLocale())}. Later payments require refund review.</p>}<iframe title="Club entry checkout" src={order.checkoutUrl} sandbox="allow-forms allow-scripts allow-same-origin allow-popups" /></div>}
+    {order?.checkoutUrl && <div className="org-payment club-checkout" role="dialog" aria-modal="true" aria-label="Verified club entry checkout">
+      <div className="club-checkout-panel">
+        <div className="club-checkout-head">
+          <div><strong>Club entry · {usd(order.amountCents)}</strong>
+            {order.expiresAt && <small>Order expires {new Date(order.expiresAt).toLocaleString(appLocale())}</small>}
+          </div>
+          <button type="button" aria-label="Close checkout" onClick={() => setOrder(null)}>×</button>
+        </div>
+        <iframe title="Club entry checkout" src={order.checkoutUrl} sandbox="allow-forms allow-scripts allow-same-origin allow-popups" />
+        <div className="club-checkout-status">
+          <p role="status">{paymentNote || (retryVerification ? 'Payment not yet confirmed. Do not pay again.' : 'This screen updates automatically after payment.')}</p>
+          {retryVerification && <button type="button" className="org-primary" onClick={retryVerification}>Retry verification</button>}
+        </div>
+      </div>
+    </div>}
   </PageShell>;
 }
