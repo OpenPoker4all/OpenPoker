@@ -86,6 +86,10 @@ export function createOrganizerBillingRoutes({ db, billing, tenantSubdomains, js
     }
     if (req.method !== 'POST') fail('Method not allowed.', 405);
     if (billing.mode !== 'enforce') fail('Service-credit billing is not active on this installation.', 409);
+    if (p === '/api/marketplace/billing/auto-renew') {
+      const b = fields(await readBody(req), ['enabled', 'priceCents']);
+      json(res, 200, billing.setAutoRenew({ ...b, userId: user.id })); return true;
+    }
     if (p === '/api/marketplace/billing/subscribe') {
       const b = fields(await readBody(req), ['role', 'idempotencyKey']);
       json(res, 200, billing.subscribe({ ...b, userId: user.id })); return true;
