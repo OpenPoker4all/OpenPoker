@@ -10,7 +10,8 @@ export function OrganizerSuperAdminBanner({ userId, onNavigateTab }: { userId: n
   const [slug, setSlug] = useState('');
   const [draftSlug, setDraftSlug] = useState('');
   const [casinoUrl, setCasinoUrl] = useState('');
-  const [active, setActive] = useState(false);
+  const [active, setActive] = useState<boolean | null>(null);
+  const [name, setName] = useState('');
   const [saving, setSaving] = useState(false);
   const [copied, setCopied] = useState(false);
   const [msg, setMsg] = useState('');
@@ -20,17 +21,22 @@ export function OrganizerSuperAdminBanner({ userId, onNavigateTab }: { userId: n
     let live = true;
     const token = getToken();
     fetch(`/api/organizers/${userId}`, token ? { headers: { authorization: `Bearer ${token}` } } : undefined)
-      .then((r) => (r.ok ? r.json() : null))
+      .then((r) => {
+        if (r.ok) return r.json();
+        if (r.status === 403 || r.status === 404) return { membershipActive: false };
+        throw new Error('Club unavailable');
+      })
       .then((club) => {
         if (!live || !club) return;
         setActive(Boolean(club.membershipActive));
+        setName(club.name || '');
         if (club.slug) {
           setSlug(club.slug);
           setDraftSlug(club.slug);
         }
         if (club.casinoUrl) setCasinoUrl(club.casinoUrl);
       })
-      .catch(() => { /* inactive organizers return 403 on public profile */ });
+      .catch(() => { if (live) setErr('Could not load your club. Reopen Overview to try again.'); });
     return () => { live = false; };
   }, [userId]);
 
@@ -63,34 +69,26 @@ export function OrganizerSuperAdminBanner({ userId, onNavigateTab }: { userId: n
     }
   };
 
+  if (active === null) return <p role="status">{err || 'Loading your club…'}</p>;
   return (
-    <section className="th-setup-banner" aria-label="Casino Super Admin Setup">
-      <div className="th-setup-top">
-        <div>
-          <p className="th-eyebrow">YOUR ONLINE CASINO · SUPER ADMIN</p>
-          <h3 style={{ margin: '0 0 4px', fontSize: 18 }}>
-            {active ? (casinoUrl || `${slug || 'your-club'}.openplayers.live`) : 'Activate your $9/mo membership to start organizer setup'}
-          </h3>
-          <p style={{ margin: 0, color: '#b7b0be', fontSize: 13 }}>
-            {active
-              ? 'Your organizer membership is active. Configure your club website and tables here; Marketplace plugins remain subject to their own access and offer terms.'
-              : 'The Organizer membership includes the organizer allowance and access to club setup. A website still needs a claimed URL and configuration; Marketplace plugins are not automatically purchased or unlocked.'}
-          </p>
+    <section className="th-setup-banner ow-site" aria-label="Club website">
+      <div className="ow-site-label">{active ? 'Membership active' : 'Organizer membership'}</div>
+      <h2>{active ? name || 'Your club website' : 'Start your club'}</h2>
+      {active && slug ? <>
+        <p className="ow-address">{casinoUrl || clubCasinoShareUrl(slug)}</p>
+        <div className="ow-site-actions">
+          <button type="button" onClick={() => navigate(`/c/${slug}`)}>View club ↗</button>
+          <button type="button" onClick={() => void copyShareUrl()}>{copied ? 'Copied ✓' : 'Copy link'}</button>
         </div>
-        <div className="th-actions">
-          {active && slug ? (
-            <>
-              <button type="button" className="th-btn th-btn-primary" onClick={() => navigate(`/c/${slug}`)}>Open My Casino →</button>
-              <button type="button" className="th-btn" onClick={() => void copyShareUrl()}>{copied ? 'Link Copied ✓' : 'Copy Share Link'}</button>
-            </>
-          ) : (
-            <button type="button" className="th-btn th-btn-primary" onClick={() => onNavigateTab('management')}>Activate $9/mo Membership →</button>
-          )}
-        </div>
-      </div>
-
+      </> : active ? <p>Choose a website address so you can invite players.</p> : <>
+        <p>For <strong>$9 a month</strong>, set up your website, invite members and host games. Game fees apply separately.</p>
+        <button type="button" className="ow-plan" onClick={() => onNavigateTab('management')}>Review membership →</button>
+        <small>Marketplace plugins are not automatically purchased or unlocked.</small>
+      </>}
+      {msg && <span role="status">{msg}</span>}
       {active && (
-        <>
+        <details open={!slug}>
+          <summary>{slug ? 'Change website address' : 'Choose website address'}</summary>
           <form className="th-slug-form" onSubmit={saveSlug}>
             <label className="th-slug-input" aria-label="Casino website subdomain">
               <input
@@ -106,35 +104,10 @@ export function OrganizerSuperAdminBanner({ userId, onNavigateTab }: { userId: n
             <button type="submit" className="th-btn" disabled={saving || !draftSlug || draftSlug === slug}>
               {saving ? 'Saving…' : 'Update Website URL'}
             </button>
-            {msg && <span style={{ color: '#86efac', fontSize: 12.5 }}>{msg}</span>}
             {err && <span role="alert" style={{ color: '#fca5a5', fontSize: 12.5 }}>{err}</span>}
           </form>
-          {slug && (
-            <p style={{ margin: 0, color: '#a9a1b0', fontSize: 12 }}>
-              Shareable immediately at <code>{casinoUrl || clubCasinoShareUrl(slug)}</code>.
-            </p>
-          )}
-        </>
+        </details>
       )}
-
-      <ol className="th-setup-steps">
-        <li>
-          <strong>1. Subscription {active ? '✓' : ''}</strong>
-          <span>$9/mo starts organizer access and the included Cash Chip allowance; plugin terms are separate.</span>
-        </li>
-        <li>
-          <strong>2. Casino Website</strong>
-          <span>{slug ? `${slug}.openplayers.live` : 'Claim your club URL above.'}</span>
-        </li>
-        <li>
-          <strong>3. Enable Games</strong>
-          <span>Open Cash Tables, Tournaments &amp; Spin &amp; Go in My Tables.</span>
-        </li>
-        <li>
-          <strong>4. Chips &amp; NervixPay</strong>
-          <span>Set Cash Chip price and distribute to your players.</span>
-        </li>
-      </ol>
     </section>
   );
 }
