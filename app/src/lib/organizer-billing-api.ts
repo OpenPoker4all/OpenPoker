@@ -28,6 +28,7 @@ export type OrganizerBillingAccount = {
   mode: BillingMode; balance_cents: number; fee_credit_cents: number;
   cash_usage: { paid_hours: number; next_hour: number; next_hour_cents: number };
   cash_tier?: { paid_hours: number; next_hour: number; next_hour_cents: number; floor_cents: number; at_floor: boolean; hours_until_next_discount: number | null; next_discount_cents: number | null };
+  organizer_auto_renew: boolean;
   memberships: { organizer: BillingMembership; contributor: BillingMembership };
   casino: { ownerId: number; slug: string; url: string; previewPath: string; marketplacePath: '/marketplace' } | null;
   ledger: BillingLedgerEntry[]; tables: BillingTable[]; tournaments: BillingTournament[];
@@ -52,6 +53,7 @@ async function request<T>(path = '', body?: unknown, root = '/api/marketplace/bi
 export const organizerBillingApi = {
   config: () => request<OrganizerBillingConfig>(),
   mine: () => request<OrganizerBillingAccount>('/me'),
+  autoRenew: (enabled: boolean, priceCents: number) => request('/auto-renew', { enabled, priceCents }),
   subscribe: (role: 'organizer' | 'contributor', idempotencyKey: string) => request('/subscribe', { role, idempotencyKey }),
   startCash: (id: string, idempotencyKey: string) => request(`/cash/${encodeURIComponent(id)}/start`, { idempotencyKey }),
   stopCash: (id: string) => request(`/cash/${encodeURIComponent(id)}/stop`, {}),

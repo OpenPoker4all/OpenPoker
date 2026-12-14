@@ -69,7 +69,17 @@ export function OrganizerBilling({ userId, role, view = 'all' }: { userId?: numb
     {error && <div className="mp-notice mp-notice-error" role="alert">{error}</div>}
     {notice && <div className="mp-notice mp-notice-success" role="status">{notice}</div>}
     {!userId ? <p>Sign in to view your balance and resources.</p> : account && <>
-      <div className="mp-account-grid"><article><strong>{usd(account.balance_cents)}</strong><p>service credit balance</p></article>{account.fee_credit_cents > 0 && <article><strong>{usd(account.fee_credit_cents)}</strong><p>organizer fee credit · setup, hourly hosting and rescheduling only</p></article>}{membershipView && (role ? [role] : ['organizer', 'contributor'] as const).map((role) => <article key={role}><strong>{role === 'organizer' ? 'Organizer' : 'Creator'}</strong><p>{account.memberships[role].active ? `Active until ${when(account.memberships[role].expires_at)}` : 'Inactive'}</p><button type="button" className="mp-button mp-button-secondary" disabled={!enforced || Boolean(busy)} onClick={() => void run(`subscribe:${role}`, `Charge ${usd(tariffs?.membership || 900)} for one month of ${role} membership?`, (key) => organizerBillingApi.subscribe(role, key), 'Membership updated.')}>{busy === `subscribe:${role}` ? 'Processing…' : account.memberships[role].active ? 'Renew' : 'Activate'}</button></article>)}</div>
+      <div className="mp-account-grid"><article><strong>{usd(account.balance_cents)}</strong><p>service credit balance</p></article>{account.fee_credit_cents > 0 && <article><strong>{usd(account.fee_credit_cents)}</strong><p>organizer fee credit · setup, hourly hosting and rescheduling only</p></article>}{membershipView && (role ? [role] : ['organizer', 'contributor'] as const).map((role) => <article key={role}><strong>{role === 'organizer' ? 'Organizer' : 'Creator'}</strong><p>{account.memberships[role].active ? `Active until ${when(account.memberships[role].expires_at)}` : 'Inactive'}</p><button type="button" className="mp-button mp-button-secondary" disabled={!enforced || Boolean(busy)} onClick={() => void run(`subscribe:${role}`, `Charge ${usd(tariffs?.membership || 900)} for one month of ${role} membership?`, (key) => organizerBillingApi.subscribe(role, key), 'Membership updated.')}>{busy === `subscribe:${role}` ? 'Processing…' : account.memberships[role].active ? 'Renew' : 'Activate'}</button>
+        {role === 'organizer' && (account.memberships.organizer.active || account.organizer_auto_renew) && <>
+          <p>Auto-renewal is {account.organizer_auto_renew ? 'on' : 'off'}. Each month costs {usd(tariffs?.membership || 900)} in service credits at expiry. Insufficient credits stop renewal.</p>
+          <button type="button" className="mp-button mp-button-secondary" disabled={!enforced || Boolean(busy)}
+            onClick={() => void run('auto-renew', account.organizer_auto_renew ? 'Stop automatic renewal? Your prepaid time stays active.' :
+              `Renew Organizer every month for ${usd(tariffs?.membership || 900)} from service credits at expiry? No external payment will be taken.`,
+              () => organizerBillingApi.autoRenew(!account.organizer_auto_renew, tariffs?.membership || 900), 'Renewal preference updated.')}>
+            {account.organizer_auto_renew ? 'Turn off auto-renewal' : 'Turn on auto-renewal'}
+          </button>
+        </>}
+      </article>)}</div>
       {!contributorOnly && membershipView && account.casino && <section className="mp-account-panel" aria-label="Your Organizer casino">
         <h3>Your casino is ready</h3>
         <p>Your Organizer subscription includes <strong>{account.casino.url}</strong>. Manage the club, invite players, and add compatible products from Marketplace.</p>

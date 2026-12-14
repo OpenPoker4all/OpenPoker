@@ -976,6 +976,14 @@ const organizerBilling = createOrganizerBilling({ db, mode: process.env.GGPOKER_
   } });
 const usageBilling = organizerBilling.mode === 'enforce';
 const marketplaceCommerce = createMarketplaceCommerce({ db, membershipActive: usageBilling ? organizerBilling.membershipActive : undefined });
+function renewOrganizerMemberships() {
+  try { organizerBilling.renewDue(); }
+  catch (error) { console.error('Organizer renewal scan failed', error); }
+}
+if (usageBilling) {
+  renewOrganizerMemberships();
+  setInterval(renewOrganizerMemberships, 30000).unref();
+}
 organizerChips.releaseDueGrants();
 const organizerChipEvents = createOrganizerChipEvents({ db, chips: organizerChips });
 const organizerChipSpin = createOrganizerChipSpin({ db, chips: organizerChips });

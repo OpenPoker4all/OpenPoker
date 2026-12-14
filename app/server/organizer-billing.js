@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Service credits are separate from poker chips and publisher commission credits.
+import { randomUUID } from 'node:crypto';
 import { ECOSYSTEM_TARIFFS, cashHourTierSummary, tournamentPlayerFeeCents } from './ecosystem-plugins.js';
 export const ORGANIZER_TARIFFS = Object.freeze({ membership: 900, cash_setup: 1000, tournament_setup: 500, spin_setup: 300, reschedule: 100, cash_hour: 500, cash_start: 500,
   cash_hour_tiers: Object.freeze([
@@ -53,6 +54,10 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
       status TEXT NOT NULL CHECK(status IN ('reserved','paid','cancelled')), external_reference TEXT UNIQUE,
       reason TEXT NOT NULL, actor_id INTEGER NOT NULL, cancelled_reason TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS organizer_auto_renewals (
+      user_id INTEGER PRIMARY KEY REFERENCES users(id), due_at TEXT NOT NULL, price_cents INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS organizer_renewal_due ON organizer_auto_renewals(due_at);
     CREATE TRIGGER IF NOT EXISTS organizer_billing_ledger_no_update BEFORE UPDATE ON organizer_billing_ledger BEGIN SELECT RAISE(ABORT,'immutable billing ledger'); END;
     CREATE TRIGGER IF NOT EXISTS organizer_billing_ledger_no_delete BEFORE DELETE ON organizer_billing_ledger BEGIN SELECT RAISE(ABORT,'immutable billing ledger'); END;
     CREATE INDEX IF NOT EXISTS organizer_billing_paid_hours ON organizer_billing_ledger(user_id,kind);
@@ -97,7 +102,7 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
   function account(id) {
     user(id);
     const tier = cashTier(id);
-    return { mode, balance_cents: balance(id), fee_credit_cents: feeCredit(id), cash_usage: { paid_hours: tier.paid_hours, next_hour: tier.next_hour, next_hour_cents: tier.next_hour_cents }, cash_tier: tier, memberships: { organizer: access(id, 'organizer'), contributor: access(id, 'contributor') } };
+    return { mode, organizer_auto_renew: !!db.prepare('SELECT 1 FROM organizer_auto_renewals WHERE user_id=?').get(id), balance_cents: balance(id), fee_credit_cents: feeCredit(id), cash_usage: { paid_hours: tier.paid_hours, next_hour: tier.next_hour, next_hour_cents: tier.next_hour_cents }, cash_tier: tier, memberships: { organizer: access(id, 'organizer'), contributor: access(id, 'contributor') } };
   }
   function cashTier(id) {
     // The immutable ledger also includes hours paid before tiered pricing launched.
@@ -210,6 +215,50 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     db.prepare('INSERT INTO audit_log(actor,action,detail) VALUES (?,?,?)').run(String(actor), 'organizer_credit_refund_cancelled', JSON.stringify({ requestId, reason }));
     return getCreditRefund(requestId);
   });
+  function renewalAudit(userId, reason) {
+    db.prepare('INSERT INTO audit_log(actor,action,detail) VALUES (?,?,?)')
+      .run(String(userId), 'organizer_auto_renew', JSON.stringify({ userId, reason, priceCents: ORGANIZER_TARIFFS.membership }));
+  }
+  function stopRenewal(userId, reason) {
+    db.prepare('DELETE FROM organizer_auto_renewals WHERE user_id=?').run(userId);
+    renewalAudit(userId, reason);
+  }
+  const setAutoRenew = ({ userId, enabled: optIn, priceCents }) => transaction(db, () => {
+    enabled(); user(userId);
+    if (typeof optIn !== 'boolean') fail('Choose whether to renew.');
+    if (optIn) {
+      const membership = requireMembership(userId, 'organizer');
+      if (priceCents !== ORGANIZER_TARIFFS.membership) fail('Refresh to confirm the current monthly price.', 409);
+      db.prepare(`INSERT INTO organizer_auto_renewals VALUES (?,?,?) ON CONFLICT(user_id)
+        DO UPDATE SET due_at=excluded.due_at,price_cents=excluded.price_cents`).run(userId, membership.expires_at, priceCents);
+      renewalAudit(userId, 'enabled');
+    } else stopRenewal(userId, 'cancelled');
+    return { enabled: optIn };
+  });
+
+  function renewDue() {
+    if (mode !== 'enforce') return;
+    const due = db.prepare('SELECT user_id FROM organizer_auto_renewals WHERE due_at<=? ORDER BY due_at LIMIT 100').all(stamp());
+    for (const { user_id: userId } of due) {
+      try {
+        transaction(db, () => {
+          // Recheck consent and prepaid expiry under the same lock as the debit.
+          const plan = db.prepare('SELECT * FROM organizer_auto_renewals WHERE user_id=? AND due_at<=?').get(userId, stamp());
+          if (!plan) return;
+          const member = db.prepare("SELECT * FROM organizer_billing_memberships WHERE user_id=? AND role='organizer'").get(userId);
+          if (!activeUser(userId) || !member?.active || member.expires_at !== plan.due_at ||
+              plan.price_cents !== ORGANIZER_TARIFFS.membership || now() - Date.parse(plan.due_at) > 24 * HOUR)
+            return stopRenewal(userId, 'authorization_expired');
+          if (balance(userId) < plan.price_cents) return stopRenewal(userId, 'insufficient_credit');
+          subscribe({ userId, role: 'organizer', idempotencyKey: 'auto-renew:' + randomUUID() });
+          renewalAudit(userId, 'renewed');
+        });
+      } catch (error) {
+        console.error('Organizer renewal rolled back', userId, error);
+      }
+    }
+  }
+
   const subscribe = ({ userId, role, idempotencyKey: k }) => transaction(db, () => {
     enabled(); user(userId);
     if (!['organizer', 'contributor'].includes(role)) fail('Invalid membership role.');
@@ -220,6 +269,7 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     const expires_at = nextMonth(periodStart);
     debit(userId, ORGANIZER_TARIFFS.membership, 'membership', `membership:${userId}:${k}`, null, { role });
     db.prepare('INSERT INTO organizer_billing_memberships VALUES (?,?,1,?) ON CONFLICT(user_id,role) DO UPDATE SET active=1,expires_at=excluded.expires_at').run(userId, role, expires_at);
+    if (role === 'organizer') db.prepare('UPDATE organizer_auto_renewals SET due_at=? WHERE user_id=?').run(expires_at, userId);
     if (role === 'organizer' && onOrganizerMembership) onOrganizerMembership({ organizerId: userId, reference: `membership:${userId}:${k}`, availableAt: new Date(periodStart).toISOString() });
     return record(userId, k, 'subscribe', role, { role, expires_at });
   });
@@ -428,5 +478,5 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     user(id);
     return db.prepare('SELECT * FROM organizer_billing_ledger WHERE user_id=? ORDER BY id DESC LIMIT 100').all(id);
   }
-  return { membershipActive: (id, role) => access(id, role).active, grantEntryFeeCredit, mode, tariffs: ORGANIZER_TARIFFS, ecosystemTariffs: ECOSYSTEM_TARIFFS, account, credit, reserveCreditRefund, markCreditRefundPaid, cancelCreditRefund, getCreditRefund, listCreditRefunds, subscribe, squeeze3dAccount, purchaseSqueeze3d, requireMembership, setup, replay, replayTableEdit, cashSession, startCash, canStartCashOnFirstDeal, startCashOnFirstDeal, editCashTable, chargeTournamentEntrants, chargeTournamentEntry, stopCash, tickCash, canDeal, reschedule, history };
+  return { membershipActive: (id, role) => access(id, role).active, grantEntryFeeCredit, mode, tariffs: ORGANIZER_TARIFFS, ecosystemTariffs: ECOSYSTEM_TARIFFS, account, credit, reserveCreditRefund, markCreditRefundPaid, cancelCreditRefund, getCreditRefund, listCreditRefunds, setAutoRenew, renewDue, subscribe, squeeze3dAccount, purchaseSqueeze3d, requireMembership, setup, replay, replayTableEdit, cashSession, startCash, canStartCashOnFirstDeal, startCashOnFirstDeal, editCashTable, chargeTournamentEntrants, chargeTournamentEntry, stopCash, tickCash, canDeal, reschedule, history };
 }

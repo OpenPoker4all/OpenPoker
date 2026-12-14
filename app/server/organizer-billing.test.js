@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { createOrganizerBillingRoutes } from './organizer-billing-routes.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
@@ -225,4 +226,69 @@ test('club entry credit pays hosting only, including renewals, and counts fully 
   assert.equal(billing.canDeal('t'), true);
   const account = billing.account(2);
   assert.deepEqual([account.fee_credit_cents, account.balance_cents, account.cash_usage.paid_hours], [0, 0, 2]);
+});
+
+test('Organizer renewal follows prepayment and processes one debit after restart', () => {
+  const f = fixture(), opts = { db: f.db, now: f.now, mode: 'enforce' };
+  const b = createOrganizerBilling(opts);
+  fund(b, 2700); grantOrganizer(f);
+  assert.equal(b.account(2).organizer_auto_renew, false);
+  assert.throws(() => b.setAutoRenew({ userId: 2, enabled: true, priceCents: 800 }));
+  b.setAutoRenew({ userId: 2, enabled: true, priceCents: 900 });
+  b.subscribe({ userId: 2, role: 'organizer', idempotencyKey: 'manual' });
+  f.set('2027-01-01T00:00:00Z');
+  b.renewDue();
+  assert.equal(b.account(2).balance_cents, 1800);
+  f.set('2027-02-01T00:00:00Z');
+  createOrganizerBilling(opts).renewDue();
+  b.renewDue();
+  assert.equal(b.account(2).balance_cents, 900);
+  assert.equal(b.account(2).memberships.organizer.expires_at, '2027-03-01T00:00:00.000Z');
+  assert.equal(b.account(2).memberships.contributor.active, false);
+  b.setAutoRenew({ userId: 2, enabled: false });
+  f.set('2027-03-01T00:00:00Z');
+  b.renewDue();
+  assert.equal(b.account(2).balance_cents, 900);
+});
+
+test('insufficient credits stop renewal without collecting later deposits', () => {
+  const f = fixture(), b = createOrganizerBilling({ db: f.db, now: f.now, mode: 'enforce' });
+  grantOrganizer(f);
+  b.setAutoRenew({ userId: 2, enabled: true, priceCents: 900 });
+  f.set('2027-01-01T00:00:00Z');
+  b.renewDue();
+  assert.equal(b.account(2).organizer_auto_renew, false);
+  fund(b, 900); b.renewDue();
+  assert.equal(b.account(2).balance_cents, 900);
+  assert.equal(b.account(2).memberships.organizer.active, false);
+});
+
+test('renewal preferences are restricted to the signed-in active Organizer', async () => {
+  const f = fixture(), billing = createOrganizerBilling({ db: f.db, now: f.now, mode: 'enforce' });
+  const route = createOrganizerBillingRoutes({ db: f.db, billing, requireUser: () => ({ id: 2 }),
+    readBody: req => req.body, json: (res, status, value) => { res.value = value; } });
+  const post = body => route({ method: 'POST', body }, {}, { pathname: '/api/marketplace/billing/auto-renew' });
+  const consent = { enabled: true, priceCents: 900 };
+  await assert.rejects(post(consent), { code: 'membership_required' });
+  grantOrganizer(f);
+  await assert.rejects(post({ ...consent, userId: 3 }), /Unexpected request field/);
+  await assert.rejects(post({ enabled: 'false' }), /Choose whether/);
+  await post(consent);
+  assert.equal(billing.account(2).organizer_auto_renew, true);
+  assert.equal(billing.account(3).organizer_auto_renew, false);
+});
+
+test('failed Organizer grant rolls back the renewal and permits a single retry', t => {
+  const f = fixture(), opts = { db: f.db, now: f.now, mode: 'enforce' };
+  const b = createOrganizerBilling({ ...opts, onOrganizerMembership() { throw Error('grant failed'); } });
+  t.mock.method(console, 'error', () => {});
+  grantOrganizer(f); fund(b, 1800);
+  b.setAutoRenew({ userId: 2, enabled: true, priceCents: 900 });
+  f.set('2027-01-01T00:00:00Z');
+  b.renewDue();
+  assert.equal(b.account(2).balance_cents, 1800);
+  assert.equal(b.account(2).memberships.organizer.active, false);
+  createOrganizerBilling(opts).renewDue();
+  assert.equal(b.account(2).balance_cents, 900);
+  assert.equal(b.history(2).filter(row => row.kind === 'membership').length, 1);
 });
