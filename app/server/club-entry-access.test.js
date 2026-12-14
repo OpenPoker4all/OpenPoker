@@ -69,6 +69,7 @@ for (const [received,net] of [[1,1],[4,1],[4,4]]) test('a free request and optio
     assert.deepEqual({...db.prepare('select creator_net_cents,platform_retained_cents,organizer_bonus_chips from club_entry_payments').get()},{creator_net_cents:16,platform_retained_cents:20,organizer_bonus_chips:0});
     assert.equal(db.prepare("select sum(amount) n from organizer_chip_journals where kind='club_entry_bonus'").get().n,null);
     assert.equal(db.prepare('select sum(amount_cents) n from organizer_fee_credit_movements').get().n,64);
+    assert.equal(db.prepare("SELECT coalesce(sum(amount_cents),0) n FROM organizer_billing_ledger WHERE user_id=2 AND kind='house_credit'").get().n,net===4?100:0);
     const path='/api/club-entry/coupons';
     assert.equal((await s.get(path,{token:guest.token})).status,403);
     const list=()=>s.get(path,{token}).then(r=>r.data.coupons);

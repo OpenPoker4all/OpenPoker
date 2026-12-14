@@ -53,3 +53,8 @@
 .mf-root button:focus-visible, .mf-root input:focus-visible, .mf-root select:focus-visible, .mf-root summary:focus-visible { outline: 2px solid #e0bf79; outline-offset: 3px; }
 @media (max-width: 900px) { .mf-layout { grid-template-columns: 1fr; } .mf-side { max-height: 260px; } }
 @media (max-width: 560px) { .mf-economics, .mf-form-grid { grid-template-columns: 1fr; } .mf-economics > div { padding: 14px; } .mf-economics strong { font-size: 20px; } .mf-panel { padding: 16px; } .mf-heading { align-items: flex-start; } .mf-balances { grid-template-columns: 1fr; } .mf-balances > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .mf-balances strong { margin-top: 0; } }
+.mf-promotions form { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); gap:14px; align-items:end; }
+.mf-promotions article { margin-top:14px; border-top:1px solid #554630; padding:16px 0; }
+.mf-promotions code { display:block; user-select:all; color:#ffe1a3; overflow-wrap:anywhere; }
+.mf-promotions button { background:#31281e; border:1px solid #816438; color:#ffe1a3; border-radius:8px; padding:10px 14px; min-height:44px; margin:8px 8px 0 0; }
+.mf-promotions form button { background:#ffda8b; color:#281a0b; font-weight:700; }

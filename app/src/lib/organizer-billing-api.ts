@@ -54,7 +54,17 @@ export type WalletPage = {
   balance_cents:number; more:boolean;
   entries:Array<Pick<BillingLedgerEntry,'id'|'kind'|'amount_cents'|'created_at'> & {role:string|null}>;
 };
+export type PromoAudience = 'organizer' | 'creator' | 'both';
+export type CreditPromo = { code:string; audience:PromoAudience; amount_cents:number; claim_limit:number; claimed:number; expires_at:string; stopped_at:string|null };
+export type WelcomeCoupon = {role:'organizer'|'contributor';amount_cents:number;expires_at:string};
+const promoAdmin = '/api/admin/marketplace/billing/promotions';
 export const organizerBillingApi = {
+  promotions: () => request<{promotions:CreditPromo[]}>('',undefined,promoAdmin),
+  createPromo: (body:{code:string;audience:PromoAudience;amountCents:number;limit:number;expiresAt:string}) => request('',body,promoAdmin),
+  stopPromo: (code:string) => request('/stop',{code},promoAdmin),
+  claimPromo: (code:string) => request<{amountCents:number}>('/promotions/claim',{code}),
+  welcome: () => request<{coupons:WelcomeCoupon[]}>('/welcome'),
+  claimWelcome: (role:WelcomeCoupon['role']) => request<{amountCents:number}>('/welcome',{role}),
   wallet: (before?:number) => request<WalletPage>('/wallet' + (before ? '?before=' + before : '')),
   config: () => request<OrganizerBillingConfig>(),
   mine: () => request<OrganizerBillingAccount>('/me'),

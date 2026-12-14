@@ -40,6 +40,19 @@ function transaction(db, fn) {
 export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrganizerMembership = null }) {
   if (!['off', 'enforce'].includes(mode)) fail('Billing mode must be off or enforce.');
   db.exec(`
+    CREATE TABLE IF NOT EXISTS welcome_coupons (
+      user_id INTEGER NOT NULL REFERENCES users(id), role TEXT NOT NULL, amount_cents INTEGER NOT NULL,
+      expires_at TEXT NOT NULL, claimed_at TEXT, PRIMARY KEY(user_id,role)
+    );
+    CREATE TABLE IF NOT EXISTS credit_promotions (
+      code TEXT PRIMARY KEY, audience TEXT NOT NULL, amount_cents INTEGER NOT NULL,
+      claim_limit INTEGER NOT NULL, expires_at TEXT NOT NULL, created_by INTEGER NOT NULL REFERENCES users(id),
+      created_at TEXT NOT NULL, stopped_at TEXT
+    );
+    CREATE TABLE IF NOT EXISTS credit_promo_claims (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL REFERENCES credit_promotions(code), user_id INTEGER NOT NULL REFERENCES users(id),
+      claimed_at TEXT NOT NULL, UNIQUE(code,user_id)
+    );
     CREATE TABLE IF NOT EXISTS organizer_fee_credit_movements (reference TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), amount_cents INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS organizer_fee_credit_user ON organizer_fee_credit_movements(user_id);
     CREATE TABLE IF NOT EXISTS organizer_billing_accounts (user_id INTEGER PRIMARY KEY REFERENCES users(id), balance_cents INTEGER NOT NULL DEFAULT 0 CHECK(balance_cents >= 0));
@@ -268,12 +281,18 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     const old = operation(userId, k, 'subscribe', role);
     if (old) return old;
     const current = access(userId, role);
+    const firstPurchase = !current.active && !db.prepare(`SELECT 1 FROM organizer_billing_ledger
+      WHERE user_id=? AND kind='membership' AND json_extract(metadata,'$.role')=? LIMIT 1`).get(userId,role);
     const periodStart = current.active ? Date.parse(current.expires_at) : now();
     const expires_at = nextMonth(periodStart);
     debit(userId, ORGANIZER_TARIFFS.membership, 'membership', `membership:${userId}:${k}`, null, { role });
     db.prepare('INSERT INTO organizer_billing_memberships VALUES (?,?,1,?) ON CONFLICT(user_id,role) DO UPDATE SET active=1,expires_at=excluded.expires_at').run(userId, role, expires_at);
     if (role === 'organizer') db.prepare('UPDATE organizer_auto_renewals SET due_at=? WHERE user_id=?').run(expires_at, userId);
     if (role === 'organizer' && onOrganizerMembership) onOrganizerMembership({ organizerId: userId, reference: `membership:${userId}:${k}`, availableAt: new Date(periodStart).toISOString() });
+    if (firstPurchase) {
+      db.prepare('INSERT OR IGNORE INTO welcome_coupons VALUES (?,?,?,?,NULL)')
+        .run(userId,role,300,new Date(now()+30*24*HOUR).toISOString());
+    }
     return record(userId, k, 'subscribe', role, { role, expires_at });
   });
   function squeeze3dAccount(id) {
@@ -479,14 +498,85 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
       return { charged: true, replayed: false, rate_cents: rateCents, fee_cents: rateCents };
     });
   };
+  function welcome(id) {
+    user(id);
+    if (mode !== 'enforce') return [];
+    return db.prepare('SELECT role, amount_cents, expires_at FROM welcome_coupons WHERE user_id=? AND claimed_at IS NULL AND expires_at>?').all(id,stamp());
+  }
+  const claimWelcome = (id,role) => transaction(db, () => {
+    user(id); enabled();
+    if (!['organizer','contributor'].includes(role)) fail('Invalid membership role.');
+    const ts = stamp();
+    const row = db.prepare(`UPDATE welcome_coupons SET claimed_at=? WHERE user_id=? AND role=?
+      AND claimed_at IS NULL AND expires_at>? RETURNING amount_cents`).get(ts,id,role,ts);
+    if (!row) fail('Welcome Coupon expired or already used.',409);
+    addCredits(id,row.amount_cents,'welcome:' + id + ':' + role,'welcome_credit');
+    return {amountCents:row.amount_cents};
+  });
+  function promoCode(raw) {
+    const code = boundedText(raw,'Coupon code',32).toUpperCase();
+    if (!/^[A-F0-9]{32}$/.test(code)) fail('Invalid promotional code.');
+    return code;
+  }
+  function listPromos(actor) {
+    operator(actor);
+    return db.prepare(`SELECT p.*, (SELECT count(*) FROM credit_promo_claims c WHERE c.code=p.code) AS claimed
+      FROM credit_promotions p ORDER BY p.created_at DESC`).all();
+  }
+  function auditPromo(actor, action, detail) {
+    db.prepare('INSERT INTO audit_log(actor,action,detail) VALUES (?,?,?)').run(String(actor),action,JSON.stringify(detail));
+  }
+  const createPromo = (actor,{code:raw,audience,amountCents,limit,expiresAt}) => transaction(db, () => {
+    operator(actor); enabled();
+    const code = promoCode(raw);
+    if (!['organizer','creator','both'].includes(audience)) fail('Invalid audience.');
+    if (!Number.isSafeInteger(limit) || limit < 1 || !Number.isSafeInteger(amountCents) || amountCents < 1 ||
+        amountCents > Math.floor(MAX_CENTS / limit)) fail('Invalid credit amount or redemption limit.');
+    if (typeof expiresAt !== 'string' || !(Date.parse(expiresAt)>now())) fail('Choose a future expiry.');
+    const result = db.prepare('INSERT OR IGNORE INTO credit_promotions VALUES (?,?,?,?,?,?,?,NULL)')
+      .run(code,audience,amountCents,limit,new Date(expiresAt).toISOString(),actor,stamp());
+    if (!result.changes) fail('Code already exists. Refresh the campaign list.',409);
+    auditPromo(actor,'credit_promotion_created',{suffix:code.slice(-8),audience,amountCents,limit,expiresAt});
+    return {code};
+  });
+  const stopPromo = (actor,raw) => transaction(db, () => {
+    operator(actor);
+    const code = promoCode(raw);
+    const result = db.prepare('UPDATE credit_promotions SET stopped_at=? WHERE code=? AND stopped_at IS NULL').run(stamp(),code);
+    if (!result.changes) fail('Promotion unavailable.',409);
+    auditPromo(actor,'credit_promotion_stopped',{suffix:code.slice(-8)});
+    return {stopped:true};
+  });
+  const claimPromo = (id,raw) => transaction(db, () => {
+    user(id); enabled();
+    const code = promoCode(raw);
+    const promo = db.prepare('SELECT * FROM credit_promotions WHERE code=?').get(code);
+    if (!promo || promo.stopped_at || Date.parse(promo.expires_at)<=now()) fail('Invalid or inactive code.',409);
+    const eligible = (promo.audience !== 'creator' && access(id,'organizer').active) ||
+      (promo.audience !== 'organizer' && access(id,'contributor').active);
+    if (!eligible) fail('An active membership matching this promotion is required.',403);
+    if (db.prepare('SELECT 1 FROM credit_promo_claims WHERE code=? AND user_id=?').get(code,id))
+      fail('Already redeemed. Check your credit history.',409);
+    if (db.prepare('SELECT count(*) AS n FROM credit_promo_claims WHERE code=?').get(code).n >= promo.claim_limit)
+      fail('Redemption limit reached.',409);
+    const claim = db.prepare('INSERT INTO credit_promo_claims(code,user_id,claimed_at) VALUES (?,?,?)').run(code,id,stamp());
+    addCredits(id,promo.amount_cents,'promo:' + claim.lastInsertRowid,'promotional_credit');
+    return {amountCents:promo.amount_cents};
+  });
+  function grantHouse(organizerId,playerId) {
+    if (mode === 'enforce') addCredits(organizerId,100,'first-paid-entry:' + uid(playerId),'house_credit');
+  }
   function redeemCredit(id, cents, reference) {
+    addCredits(id,cents,reference,'coupon_credit');
+  }
+  function addCredits(id, cents, reference, kind) {
     enabled();
     user(id);
     if (!db.isTransaction || !Number.isSafeInteger(cents) || cents <= 0 || balance(id) > MAX_CENTS - cents)
       fail('Cannot add this coupon to your credit balance.');
     ensure(id);
     db.prepare('UPDATE organizer_billing_accounts SET balance_cents=balance_cents+? WHERE user_id=?').run(cents,id);
-    journal(id, 'coupon_credit', cents, reference, null);
+    journal(id, kind, cents, reference, null);
   }
   function wallet(id, before) {
     user(id);
@@ -501,5 +591,5 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     user(id);
     return db.prepare('SELECT * FROM organizer_billing_ledger WHERE user_id=? ORDER BY id DESC LIMIT 100').all(id);
   }
-  return { wallet, redeemCredit, membershipActive: (id, role) => access(id, role).active, grantEntryFeeCredit, mode, tariffs: ORGANIZER_TARIFFS, ecosystemTariffs: ECOSYSTEM_TARIFFS, account, credit, reserveCreditRefund, markCreditRefundPaid, cancelCreditRefund, getCreditRefund, listCreditRefunds, setAutoRenew, renewDue, subscribe, squeeze3dAccount, purchaseSqueeze3d, requireMembership, setup, replay, replayTableEdit, cashSession, startCash, canStartCashOnFirstDeal, startCashOnFirstDeal, editCashTable, chargeTournamentEntrants, chargeTournamentEntry, stopCash, tickCash, canDeal, reschedule, history };
+  return { grantHouse, welcome, claimWelcome, createPromo, listPromos, claimPromo, stopPromo, wallet, redeemCredit, membershipActive: (id, role) => access(id, role).active, grantEntryFeeCredit, mode, tariffs: ORGANIZER_TARIFFS, ecosystemTariffs: ECOSYSTEM_TARIFFS, account, credit, reserveCreditRefund, markCreditRefundPaid, cancelCreditRefund, getCreditRefund, listCreditRefunds, setAutoRenew, renewDue, subscribe, squeeze3dAccount, purchaseSqueeze3d, requireMembership, setup, replay, replayTableEdit, cashSession, startCash, canStartCashOnFirstDeal, startCashOnFirstDeal, editCashTable, chargeTournamentEntrants, chargeTournamentEntry, stopCash, tickCash, canDeal, reschedule, history };
 }

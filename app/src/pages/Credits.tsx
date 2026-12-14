@@ -7,6 +7,7 @@ import { useApp } from '../lib/store';
 import './credits.css';
 
 const names: Record<string,string> = {
+  promotional_credit:'Promotional coupon', welcome_credit:'Welcome Coupon', house_credit:'First paid Club entry bonus',
   coupon_credit:'Coupon redeemed', credit_topup:'Credits added',
   credit_refund_reserved:'Refund reserved', credit_refund_cancelled:'Refund cancelled',
   squeeze_3d:'3D Squeeze', setup:'Game setup', cash_hour:'Table hosting',
@@ -57,6 +58,7 @@ function Balance() {
     </section>
     {error && <button onClick={refresh}>Balance may be out of date. Tap to refresh</button>}
     <ClubCoupons onRedeemed={() => { setPage(undefined); refresh(); }} />
+    <PromoClaim onClaim={() => { setPage(undefined); refresh(); }} />
     <h2>Transaction history</h2>
     {!error && page && !page.entries.length && <p>Your first credit or payment will appear here.</p>}
     {page?.entries.map(row => <div className="op-movement" key={row.id}>
@@ -69,4 +71,29 @@ function Balance() {
     {loading && <p role="status">Loading credits…</p>}
     {!loading && !error && page?.more && <button onClick={() => setBefore(page.entries[page.entries.length-1].id)}>Show older transactions</button>}
   </>;
+}
+
+function PromoClaim({onClaim}:{onClaim:()=>void}) {
+  const [code,setCode] = useState('');
+  const [busy,setBusy] = useState(false);
+  const [message,setMessage] = useState('');
+  return <form className="op-promo" onSubmit={async e => {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    try {
+      const result = await organizerBillingApi.claimPromo(code.trim());
+      setMessage(credits(result.amountCents)+' added to your wallet.');
+      setCode('');
+      onClaim();
+    } catch (error) { setMessage(error instanceof Error ? error.message : 'Please try again.'); }
+    finally { setBusy(false); }
+  }}>
+    <label>Promotional code<input value={code} maxLength={64} enterKeyHint="go" onChange={e=>{
+      setCode(e.target.value);
+      setMessage('');
+    }} placeholder="Paste your code" autoComplete="off" spellCheck={false} required /></label>
+    <button type="submit" disabled={busy || !code.trim()}>{busy?'Redeeming…':'Redeem code'}</button>
+    {message && <p role="status">{message}</p>}
+  </form>;
 }

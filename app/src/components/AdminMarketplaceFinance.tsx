@@ -1,7 +1,7 @@
 import { FormEvent, ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { marketplaceCommerceApi, type CommerceAdminData, type CommerceOrder, type PaymentProof, type PublisherStatus } from '../lib/marketplace-commerce-api';
 import { MANAGEMENT_PRODUCT_IDS, marketplacePrice, type MarketplaceProduct } from '../lib/marketplace-api';
-import { organizerBillingApi, type ServiceCreditRefund } from '../lib/organizer-billing-api';
+import { organizerBillingApi, type ServiceCreditRefund, type PromoAudience, type CreditPromo } from '../lib/organizer-billing-api';
 import '../marketplace-finance.css';
 
 const dollars = (cents: number) => new Intl.NumberFormat('ro-RO', { style: 'currency', currency: 'USD' }).format(cents / 100);
@@ -141,6 +141,7 @@ export function AdminMarketplaceFinance({ products, onDirtyChange, initialOrder 
     <div className="mf-economics"><div><strong>100%</strong><span>din plata cumpărătorului ajunge direct la editor</span></div><div><strong>20%</strong><span>comision rezervat din creditele editorului</span></div><div><strong>Separat</strong><span>de jetoane, taxe NervixPay și soldurile jucătorilor</span></div></div>
     {error && <div className="ma-notice ma-notice-error" role="alert">{error}</div>}
     {notice && <div className="ma-notice ma-notice-success" role="status">{notice}</div>}
+    <CreditPromotions />
     <details className="mf-panel mf-organizer-credits"><summary>Credite pentru servicii de organizator</summary><p className="mf-help">Înregistrează numai finanțare USD verificată independent. Referința trebuie să fie chitanța unică a furnizorului. Formularul nu transferă bani și nu efectuează rambursări.</p><form onSubmit={(event) => { event.preventDefault(); void run('organizer-credit', async () => { if (!organizerCredit.verified) throw new Error('Confirmă verificarea independentă a finanțării.'); await organizerBillingApi.credit(Number(organizerCredit.userId), centsFromInput(organizerCredit.amount), organizerCredit.reference.trim()); setOrganizerCredit({ userId: '', amount: '', reference: '', verified: false }); }, 'Creditele de servicii ale organizatorului au fost înregistrate.'); }}>
       <div className="mf-form-grid"><Field label="ID utilizator"><input type="number" min={1} step={1} required value={organizerCredit.userId} onChange={(event) => setOrganizerCredit((value) => ({ ...value, userId: event.target.value, verified: false }))} /></Field><Field label="Suma verificată în USD"><input required inputMode="decimal" placeholder="100.00" value={organizerCredit.amount} onChange={(event) => setOrganizerCredit((value) => ({ ...value, amount: event.target.value, verified: false }))} /></Field></div>
       <Field label="Referința unică a chitanței furnizorului"><input required maxLength={160} value={organizerCredit.reference} onChange={(event) => setOrganizerCredit((value) => ({ ...value, reference: event.target.value, verified: false }))} /></Field>
@@ -203,4 +204,75 @@ export function AdminMarketplaceFinance({ products, onDirtyChange, initialOrder 
       </div></div>}
     </>}
   </fieldset></section>;
+}
+
+function CreditPromotions() {
+  const [rows,setRows] = useState<CreditPromo[]>([]);
+  const [audience,setAudience] = useState<PromoAudience>('both');
+  const [amount,setAmount] = useState('3');
+  const [limit,setLimit] = useState('1');
+  const [expiry,setExpiry] = useState('');
+  const [busy,setBusy] = useState(false);
+  const [message,setMessage] = useState('');
+  const code = useRef('');
+  const labels = { organizer:'Organizatori', creator:'Creatori', both:'Organizatori și creatori' };
+  const display = (cents:number) => (cents/100).toLocaleString('ro-RO');
+  const total = Number(amount.replace(',','.')) * Number(limit);
+  async function refresh() {
+    try { setRows((await organizerBillingApi.promotions()).promotions); }
+    catch { setMessage('Lista nu s-a încărcat. Reîncarcă înainte de a crea alt cod.'); }
+  }
+  async function create(event:FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    try {
+      if (!/^\d{1,7}([.,]\d{1,2})?$/.test(amount.trim())) throw new Error('Introdu numărul de credite cu maximum două zecimale.');
+      const amountCents = centsFromInput(amount);
+      const expiresAt = new Date(expiry).toISOString();
+      if (!window.confirm('Creezi un cod pentru '+labels[audience]+' cu un buget maxim de '+display(amountCents*Number(limit))+' credite?')) return;
+      code.current ||= crypto.randomUUID().replaceAll('-','').toUpperCase();
+      await organizerBillingApi.createPromo({code:code.current,audience,amountCents,limit:Number(limit),expiresAt});
+      code.current = '';
+      setMessage('Cupon creat. Copiază codul și trimite-l participanților.');
+      await refresh();
+    } catch (error) { setMessage(error instanceof Error ? error.message : 'Crearea a eșuat.'); }
+    finally { setBusy(false); }
+  }
+  return <details className="mf-panel mf-promotions" onToggle={event=>{ if(event.currentTarget.open) void refresh(); }}>
+    <summary>Cupoane promoționale · OpenPlayers Credits</summary>
+    <p className="mf-help">Un singur cupon per cont pentru fiecare cod. Participanții au nevoie de un abonament activ și introduc codul în OpenPlayers Credits.</p>
+    <form onSubmit={create}>
+      <Field label="Cine poate folosi codul?"><select value={audience} onChange={e=>setAudience(e.target.value as PromoAudience)}>
+        {Object.entries(labels).map(([id,label])=><option key={id} value={id}>{label}</option>)}
+      </select></Field>
+      <Field label="Credite per cont"><input required inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)} /></Field>
+      <Field label="Număr maxim de conturi"><input required type="number" min="1" value={limit} onChange={e=>setLimit(e.target.value)} /></Field>
+      <Field label="Expiră la ora locală"><input required type="datetime-local" value={expiry} onChange={e=>setExpiry(e.target.value)} /></Field>
+      <strong>Buget maxim · {Number.isFinite(total)&&total>0?display(Math.round(total*100)):'—'} credite</strong>
+      <button disabled={busy}>Creează cupon</button>
+    </form>
+    {message && <p role="status">{message}</p>}
+    <button type="button" onClick={()=>void refresh()}>Reîncarcă lista</button>
+    {rows.map(row=>{
+      const active = !row.stopped_at && Date.parse(row.expires_at)>Date.now() && row.claimed<row.claim_limit;
+      return <article key={row.code}>
+        <strong>{labels[row.audience]} · {display(row.amount_cents)} credite per cont</strong>
+        <p>{row.claimed} din {row.claim_limit} utilizări · {display(row.claimed*row.amount_cents)} credite acordate</p>
+        <p>{row.stopped_at?'Oprit':row.claimed>=row.claim_limit?'Epuizat':active?'Activ până la':'Expirat la'} {row.stopped_at || row.claimed>=row.claim_limit ? '' : dates(row.expires_at)}</p>
+        <code>{row.code}</code>
+        {active && <><button type="button" onClick={async()=>{
+          try { await navigator.clipboard.writeText(row.code); setMessage('Cod copiat.'); }
+          catch { setMessage('Selectează codul și copiază-l manual.'); }
+        }}>Copiază codul</button>
+        <button type="button" disabled={busy} onClick={async()=>{
+          if (!window.confirm('Oprești codul? Creditele deja acordate rămân în conturi.')) return;
+          setBusy(true);
+          try { await organizerBillingApi.stopPromo(row.code); setMessage('Cod oprit.'); await refresh(); }
+          catch { setMessage('Verifică starea codului și încearcă din nou.'); }
+          finally { setBusy(false); }
+        }}>Oprește</button></>}
+      </article>;
+    })}
+  </details>;
 }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { createClubEntryLedger } from './club-entry-ledger.js';
 
-function fixture({ failBonus = false } = {}) {
+function fixture({ failBonus = false, grantHouse = undefined } = {}) {
   const db = new DatabaseSync(':memory:');
   db.exec(`
     PRAGMA foreign_keys=ON;
@@ -27,7 +27,7 @@ function fixture({ failBonus = false } = {}) {
     db.prepare('INSERT INTO test_bonus VALUES(?,?,?,?)').run(organizerId, amountCents, reference, nonredeemable ? 1 : 0);
   };
   let time = Date.parse('2026-02-01T00:00:00.000Z');
-  const ledger = createClubEntryLedger({ db, clubs, grantBonus, publisherUserId: 3, merchantId: 'trusted-merchant', now: () => time });
+  const ledger = createClubEntryLedger({ db, clubs, grantBonus, grantHouse, publisherUserId: 3, merchantId: 'trusted-merchant', now: () => time });
   return { db, clubs, ledger, advance: (ms) => { time += ms; } };
 }
 const receipt = (order, suffix = '1') => ({ orderId: order.id, providerOrderId: `provider-${suffix}`, paidAt: order.createdAt, transactionId: `tx-${suffix}`, network: 'Polygon', token: 'USDC', amountBaseUnits: '1000000' });
@@ -203,4 +203,15 @@ test('late payments and recognition fractions cannot fund coupons',()=>{
   const late=f.ledger.settle({...receipt(order),amountBaseUnits:'4000000',excessCents:300,paidAt:order.expiresAt});
   assert.equal(late.order.status,'refund_required');
   assert.deepEqual(f.ledger.coupons(2),[]);
+});
+
+test('only the first external paid entry rewards its host across clubs and retries', () => {
+  const rewards = [];
+  const {ledger} = fixture({grantHouse:(...args)=>rewards.push(args)});
+  for (const organizerId of [1,4]) {
+    const order = ledger.create({ organizerId, userId:2, quotedFeeCents:100, paymentLinkId:'link-'+organizerId, idempotencyKey:'entry-'+organizerId });
+    ledger.settle(receipt(order,String(organizerId)));
+    ledger.settle(receipt(order,String(organizerId)));
+  }
+  assert.deepEqual(rewards,[[1,2]]);
 });

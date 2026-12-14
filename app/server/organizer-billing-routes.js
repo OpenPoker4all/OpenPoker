@@ -56,6 +56,17 @@ export function createOrganizerBillingRoutes({ db, billing, tenantSubdomains, js
     }
     if (p.startsWith('/api/admin/marketplace/billing/')) {
       const actor = requireAdmin(req, res); if (!actor) return true;
+      if (p === '/api/admin/marketplace/billing/promotions') {
+        res.setHeader('Cache-Control','private, no-store');
+        if (req.method === 'GET') json(res,200,{promotions:billing.listPromos(actor.id)});
+        else if (req.method === 'POST') json(res,200,billing.createPromo(actor.id,fields(await readBody(req),['code','amountCents','audience','limit','expiresAt'])));
+        else fail('Method not allowed.',405);
+        return true;
+      }
+      if (p === '/api/admin/marketplace/billing/promotions/stop' && req.method === 'POST') {
+        json(res,200,billing.stopPromo(actor.id,fields(await readBody(req),['code']).code));
+        return true;
+      }
       if (p === '/api/admin/marketplace/billing/refunds') {
         if (req.method === 'GET') { json(res, 200, { refunds: billing.listCreditRefunds() }); return true; }
         if (req.method !== 'POST') fail('Method not allowed.', 405);
@@ -72,6 +83,17 @@ export function createOrganizerBillingRoutes({ db, billing, tenantSubdomains, js
         : billing.cancelCreditRefund({ ...b, requestId, actor: actor.id })); return true;
     }
     const user = requireUser(req, res); if (!user) return true;
+    if (p === '/api/marketplace/billing/welcome') {
+      res.setHeader('Cache-Control','private, no-store');
+      if (req.method === 'GET') json(res,200,{coupons:billing.welcome(user.id)});
+      else if (req.method === 'POST') json(res,200,billing.claimWelcome(user.id,fields(await readBody(req),['role']).role));
+      else fail('Method not allowed.',405);
+      return true;
+    }
+    if (p === '/api/marketplace/billing/promotions/claim' && req.method === 'POST') {
+      json(res,200,billing.claimPromo(user.id,fields(await readBody(req),['code']).code));
+      return true;
+    }
     if (p === '/api/marketplace/billing/wallet' && req.method === 'GET') {
       res.setHeader('Cache-Control','private, no-store');
       json(res,200,billing.wallet(user.id,url.searchParams.get('before')));

@@ -231,3 +231,31 @@ test('only private finance admins can reserve, cancel or record externally paid 
     assert.equal((await srv.get(`${BILLING}/me`, { token: owner.token })).data.balance_cents, 0);
   } finally { await srv.stop(); }
 });
+
+test('Admin campaign, both paid roles, wallet claims and campaign stop stay account scoped', async () => {
+  const srv = await startServer({env:{GGPOKER_USAGE_BILLING:'enforce'}});
+  try {
+    const admin = await srv.login('admin','admin123');
+    const member = await register(srv,'welcome_member');
+    const token = member.token;
+    const campaign = '/api/admin/marketplace/billing/promotions';
+    const code = 'A1'.repeat(16);
+    const body = {code,amountCents:250,audience:'both',limit:2,expiresAt:future(24)};
+    assert.equal((await srv.post(campaign,{token,body})).status,403);
+    assert.equal((await srv.get(campaign,{token})).status,403);
+    await postOk(srv,campaign,admin,body);
+    await postOk(srv,'/api/admin/marketplace/billing/credits',admin,{userId:member.user.id,amountCents:1800,reference:'test-subscriptions'});
+    for (const role of ['organizer','contributor']) {
+      await postOk(srv,BILLING+'/subscribe',token,{role,idempotencyKey:'welcome-'+role});
+      const gifts = (await srv.get(BILLING+'/welcome',{token})).data.coupons;
+      assert.equal(gifts.length,1);
+      assert.equal(gifts[0].role,role);
+      assert.equal((await postOk(srv,BILLING+'/welcome',token,{role})).amountCents,300);
+    }
+    await postOk(srv,BILLING+'/promotions/claim',token,{code});
+    assert.equal((await srv.get(BILLING+'/wallet',{token})).data.balance_cents,850);
+    assert.equal((await srv.get(campaign,{token:admin})).data.promotions[0].claimed,1);
+    await postOk(srv,campaign+'/stop',admin,{code});
+    assert.equal((await srv.post(BILLING+'/promotions/claim',{token,body:{code}})).status,409);
+  } finally { await srv.stop(); }
+});
