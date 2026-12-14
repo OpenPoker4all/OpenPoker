@@ -386,3 +386,15 @@ test('legacy chip purchases cannot leave a phantom restriction on a later paid t
   b.reserveCreditRefund({userId:2,actor:1,reason:'test',originalReference:'later-paid',amountCents:100,requestId:'paid-only'});
   assert.equal(b.account(2).balance_cents,0);
 });
+
+test('cancelling a legacy refund restores the restricted part of that reservation', () => {
+  const f = fixture();
+  const b = createOrganizerBilling({db:f.db,now:f.now,mode:'enforce'});
+  fund(b,900,'spent');
+  b.subscribe({userId:2,role:'organizer',idempotencyKey:'paid'});
+  b.claimWelcome(2,'organizer');
+  f.db.exec(`INSERT INTO organizer_billing_ledger(user_id,kind,amount_cents,reference,created_at) VALUES
+    (2,'credit_refund_reserved',-300,'credit-refund:legacy:reserve','2026-02-01'),
+    (2,'credit_refund_cancelled',300,'credit-refund:legacy:cancel','2026-02-02')`);
+  assert.throws(()=>b.reserveCreditRefund({userId:2,actor:1,reason:'test',originalReference:'spent',amountCents:1,requestId:'blocked'}),/paid service credits/);
+});

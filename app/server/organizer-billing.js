@@ -46,11 +46,18 @@ export function serviceOnlyCents(db,id) {
   let running = db.prepare(`SELECT balance_cents - COALESCE(
     (SELECT SUM(amount_cents) FROM organizer_billing_ledger WHERE user_id=?),0
   ) AS opening FROM organizer_billing_accounts WHERE user_id=?`).get(id,id)?.opening ?? 0;
-  const rows = db.prepare('SELECT kind,amount_cents FROM organizer_billing_ledger WHERE user_id=? ORDER BY id');
-  for (const {kind,amount_cents} of rows.iterate(id)) {
+  const held = new Map();
+  const rows = db.prepare('SELECT kind,amount_cents,reference FROM organizer_billing_ledger WHERE user_id=? ORDER BY id');
+  for (const {kind,amount_cents,reference} of rows.iterate(id)) {
     running += amount_cents;
     if (['coupon_credit','promotional_credit','welcome_credit','house_credit'].includes(kind)) restricted += amount_cents;
-    else if (amount_cents < 0 && kind !== 'credit_refund_reserved' && kind !== 'chip_pack')
+    else if (kind === 'credit_refund_reserved') {
+      held.set(reference, Math.max(0,restricted - Math.max(0,running)));
+    } else if (kind === 'credit_refund_cancelled') {
+      const reserve = reference.replace(/:cancel$/,':reserve');
+      restricted += held.get(reserve) ?? 0;
+      held.delete(reserve);
+    } else if (amount_cents < 0 && kind !== 'chip_pack')
       restricted = Math.max(0,restricted + amount_cents);
     restricted = Math.min(restricted,Math.max(0,running));
   }
