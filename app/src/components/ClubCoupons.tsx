@@ -4,7 +4,7 @@ import { organizersApi, type ClubCoupon, type OrganizerClub } from '../lib/organ
 import { useApp } from '../lib/store';
 import './club-coupons.css';
 
-export const credits = (cents:number) => (cents/100).toLocaleString(appLocale(),{maximumFractionDigits:2}) + (cents===100?' credit':' credits');
+export const credits = (cents:number) => (cents/100).toLocaleString(appLocale(),{maximumFractionDigits:2}) + (Math.abs(cents)===100?' credit':' credits');
 
 
 export function ClubCoupons({ club, onJoined, highlight, onRedeemed }: { onRedeemed?: () => void; highlight?: string; club?: OrganizerClub; onJoined?: () => Promise<void> }) {

@@ -1,3 +1,4 @@
+import { credits } from './ClubCoupons';
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../lib/store';
 import { usePref } from '../lib/usePref';
@@ -62,7 +63,7 @@ export function SqueezePlugin() {
       <article><h3>3D Card Squeeze</h3><strong>$1 / month or $10 lifetime</strong><p>Peel two overlapping cards with a curved surface, attached card faces, lighting and shadows. Available for two-card hands in cash games and tournaments. Unsupported devices automatically use the free renderer.</p><p>Free previews in Play Money. Cash Chip tables require active access for your player account. Purchasing is optional and does not grant an advantage.</p>
         {user ? <>
           <p role="status">{account ? account.entitlement.active ? lifetime ? 'Lifetime access active' : `Access active until ${new Date(account.entitlement.expires_at!).toLocaleString(appLocale())}` : 'No active paid access — Play Money preview available' : 'Loading access…'}</p>
-          {account && <p>Service credits: ${(account.service_credit_balance_cents / 100).toFixed(2)}. Cash Chips are never charged.</p>}
+          {account && <p>Service credits: {credits(account.service_credit_balance_cents)}. Cash Chips are never charged.</p>}
           <button type="button" className="mp-button mp-button-secondary" aria-pressed={enabled} onClick={() => select(true)}>{account?.entitlement.active ? 'Use 3D squeeze' : 'Enable free Play Money preview'}</button>{' '}
           <button type="button" className="mp-button mp-button-secondary" onClick={() => { select(true); navigate('/'); }}>Try in Play Money</button>
           {(!lifetime || pending.current) && <p><button type="button" className="mp-button mp-button-primary" disabled={!account?.purchases_enabled || busy || (pending.current !== null && pending.current.plan !== 'monthly')} onClick={() => void purchase('monthly')}>{busy ? 'Processing…' : account?.entitlement.active ? 'Renew one month — $1' : 'Buy one month — $1'}</button>{' '}<button type="button" className="mp-button mp-button-secondary" disabled={!account?.purchases_enabled || busy || (pending.current !== null && pending.current.plan !== 'lifetime')} onClick={() => void purchase('lifetime')}>{pending.current?.plan === 'lifetime' ? 'Confirm lifetime purchase' : 'Buy lifetime — $10'}</button></p>}
