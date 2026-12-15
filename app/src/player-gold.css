@@ -1,0 +1,98 @@
+/* Player account surfaces share the workspace palette. */
+.player-profile :is(.profile-head, .card), .mpp .mpp-head,
+.settings-window .settings-pane .card, .txp .txp-table-wrap {
+  background: var(--op-panel);
+  border: 1px solid var(--op-edge);
+  border-radius: 16px;
+  color: #fff6e6;
+}
+.mpp .mpp-head { padding: 16px; }
+.player-profile .profile-head > div, .player-profile input, .mpp .mpp-nick {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.player-profile .stat-big, .txp .txp-table { font-variant-numeric: tabular-nums; }
+.player-profile .panel-title, .settings-window .panel-title, .mpp .account-eyebrow,
+.settings-window .settings-title { color: #f2dba8; }
+.settings-window .settings-hint, .player-profile .muted, .settings-window .muted { color: #c9c1b2; }
+.settings-window .settings-actions, .txp .txp-tabs {
+  background: #100f0e;
+  border-color: var(--op-edge);
+}
+.txp .txp-tabs { padding: 5px; gap: 5px; border-radius: 15px; }
+.txp .txp-tab, .mpp .mpp-chip, .settings-window .mp-menu-item,
+:is(.settings-window, .player-profile) .btn:not(.btn-gold):not(.btn-danger) {
+  color: #f2dba8;
+  background: #191818;
+  border: 1px solid var(--op-edge);
+  border-radius: 10px;
+  min-height: 44px;
+}
+.txp .txp-tab.on, .mpp .mpp-chip.on, .mpp .mpp-apply,
+.settings-window .mp-menu-item.on, :is(.settings-window, .player-profile) .btn-gold {
+  background: var(--op-champagne);
+  color: #241a0b;
+  border-radius: 10px;
+  font-weight: 700;
+  min-height: 44px;
+}
+.txp .txp-avail span { display: none; }
+@media (max-width: 760px) {
+  .settings-window .settings-actions { flex-wrap: wrap; }
+  .settings-window .settings-actions .btn { flex: 1; }
+  .settings-window .settings-actions .muted { width: 100%; }
+  .settings-window .settings-actions .grow { display: none; }
+  .player-profile .profile-head .row { flex-wrap: wrap; }
+  .player-profile .profile-head > .row .btn { flex: 1; }
+  .txp .txp-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .txp .txp-tab { height: auto; padding: 8px; white-space: normal; }
+  .txp .txp-table-wrap { background: none; border: 0; }
+  .txp .txp-table tbody tr {
+    background: var(--op-panel);
+    border: 1px solid var(--op-edge);
+    border-radius: 15px;
+    padding: 14px;
+    margin-top: 10px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+  }
+  .txp .txp-table td { min-width: 0; overflow-wrap: anywhere; color: #ccc4b6; }
+  .txp .txp-table .txp-desc { color: #fff6e6; }
+  .txp .txp-amount.up { color: #86dfb5; }
+  .txp .txp-amount.down { color: #ffaaa0; }
+  .txp .txp-cat { grid-row: 3; }
+  .txp .txp-avail span { display: block; }
+  .txp .txp-empty { grid-column: 1 / -1; }
+}
+.player-section { display: none; }
+.mp-pane:has(> .mpp) .orank { background: var(--op-panel, #201e19); border-color: #695333; }
+.mp-pane:has(> .mpp) .orank-top small, .mp-pane:has(> .mpp) .orank-next { color: #efd9ad; }
+.mp-pane:has(> .mpp) .orank-bar { background: #463925; }
+.mp-pane:has(> .mpp) .orank-bar i { background: #e4c07c; }
+.settings-window .switch-row input[type=checkbox]:checked { background: #e5bf76; }
+.settings-window .switch-row input[type=checkbox]:checked::after { background: #241a0b; }
+@media (max-width: 760px) {
+  .settings-window .player-section {
+    align-items: center; color: #e8c788; font-weight: 600;
+    display: flex;
+    gap: 6px;
+    padding: 6px 12px;
+    background: #0c0b0a;
+  }
+  .player-section select {
+    flex: 1; min-width: 0; min-height: 44px; margin-left: 8px; padding: 0 12px;
+    background: #1d1b18; border: 1px solid #80673f; border-radius: 11px; color: #fff6e6;
+  }
+  .pshell .settings-window .mp-body { padding-bottom: calc(var(--ph-nav-h, 64px) + 22px + env(safe-area-inset-bottom, 0px)); }
+  .pshell .settings-window .settings-actions { margin-top: 12px; }
+  .pshell .mp-pane:has(> :is(.mpp,.txp)), .pshell .page.player-profile {
+    padding-bottom: calc(var(--ph-nav-h, 64px) + 30px + env(safe-area-inset-bottom, 0px));
+  }
+  .pshell .txp .txp-table td { padding: 0; }
+}
+.settings-window input[type=range] { accent-color: #e4c07c; }
+.page.player-profile .btn.btn-red {
+  background: var(--op-champagne);
+  color: #241a0b;
+  box-shadow: none;
+}

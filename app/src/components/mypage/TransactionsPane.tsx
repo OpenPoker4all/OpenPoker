@@ -76,7 +76,7 @@ export function TransactionsPane() {
                   <td className="txp-when">{fmtWhen(t.created_at)}</td>
                   <td className="txp-desc">{t.memo || CATEGORY[t.kind] || t.kind}</td>
                   <td className={'txp-amount ' + (positive ? 'up' : 'down')}>{positive ? '+' : '-'}{format(t, t.amount)}</td>
-                  <td className="txp-avail">{format(t, t.balance_after ?? 0)}</td>
+                  <td className="txp-avail"><span>Balance after </span>{format(t, t.balance_after ?? 0)}</td>
                   <td className="txp-cat">{CATEGORY[t.kind] || t.kind}</td>
                 </tr>
               );
