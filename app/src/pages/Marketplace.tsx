@@ -420,7 +420,7 @@ export function Marketplace() {
         <section ref={dialogRef} className="mp-modal" role="dialog" aria-modal="true" aria-labelledby={dialogTitle}>
           <button type="button" data-dialog-close className="mp-modal-close mp-round-button" onClick={closeProduct} aria-label="Close details"><Icon name="close" /></button>
           <div className="mp-modal-heading"><span className="mp-product-symbol"><Icon name={CATEGORY_ICONS[selected.category]} /></span><span className="mp-eyebrow">{MARKETPLACE_DELIVERY_LABELS[selected.delivery]}</span><h2 id={dialogTitle}>{marketplaceProductLabel(selected)}</h2><p>{selected.summary}</p></div>
-          <div className="mp-modal-price"><strong>{marketplacePrice(selected)}</strong><span className={`mp-status ${selected.status === 'available' ? 'mp-status-ready' : ''}`}><span />{selected.status === 'available' ? 'Available' : 'Coming soon'}</span></div>
+          <div className="mp-modal-price"><div><strong>{marketplacePrice(selected)}</strong>{selected.pricing === 'one_time' && selected.price_cents !== null && <small>One-time purchase</small>}</div><span className={`mp-status ${selected.status === 'available' ? 'mp-status-ready' : ''}`}><span />{selected.status === 'available' ? 'Available' : 'Coming soon'}</span></div>
           <p className="mp-product-description">{selected.description}</p>
           {selected.id === 'gamingo-casino-manager' && <section aria-label="Gamingo connection status">
             <h3>Organizer connection setup</h3>

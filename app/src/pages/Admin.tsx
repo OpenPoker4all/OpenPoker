@@ -1,3 +1,4 @@
+import { WorkspaceMark } from '../components/WorkspaceMark';
 import { localDateTime } from '../lib/localDateTime';
 import { tournamentMoney } from '../lib/tournamentMoney';
 import React, { useEffect, useRef, useState } from 'react';
@@ -28,25 +29,31 @@ import {
 import { appLocale } from '../lib/appLocale';
 
 const SECTIONS = [
-  { key: 'dashboard', label: 'Dashboard', icon: '📊' },
-  { key: 'marketplace', label: 'Marketplace', icon: '◈' },
-  { key: 'platform', label: 'Platform', icon: '🖥️' },
-  { key: 'users', label: 'Users', icon: '👥' },
-  { key: 'tables', label: 'Cash tables', icon: '🃏' },
-  { key: 'tournaments', label: 'Tournaments', icon: '🏆' },
-  { key: 'waitlists', label: 'Wait lists', icon: '⏳' },
-  { key: 'banners', label: 'Promotions', icon: '🎁' },
-  { key: 'branding', label: 'Branding', icon: '🎨' },
-  { key: 'reports', label: 'Player reports', icon: '🚩' },
-  { key: 'chatmod', label: 'Chat moderation', icon: '💬' },
-  { key: 'missions', label: 'Missions', icon: '📋' },
-  { key: 'settings', label: 'Game settings', icon: '⚙️' },
-  { key: 'snapshots', label: 'Snapshots', icon: '💾' },
-  { key: 'stuck', label: 'Stuck flows', icon: '🧯' },
-  { key: 'transactions', label: 'Transactions', icon: '💳' },
-  { key: 'audit', label: 'Audit log', icon: '📜' },
-  { key: 'chat', label: 'Announcements', icon: '📣' },
+  { key: 'dashboard', label: 'Dashboard', icon: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z' },
+  { key: 'marketplace', label: 'Marketplace', icon: 'M3 10l2-6h14l2 6a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0M5 13v7h14v-7' },
+  { key: 'platform', label: 'Platform', icon: 'M3 4h18v13H3zM12 17v4M8 21h8' },
+  { key: 'users', label: 'Users', icon: 'M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 20v-1a6 5 0 0 1 14 0v1M16 5a4 4 0 0 1 0 7m2 3q4 1 4 5' },
+  { key: 'tables', label: 'Cash tables', icon: 'M8 3h13v17H8zM5 6H3v16h11M14 8l3 4-3 4-3-4z' },
+  { key: 'tournaments', label: 'Tournaments', icon: 'M6 3h12v5a6 6 0 0 1-12 0zM6 5H2q0 7 5 7m11-7h4q0 7-5 7M12 14v6m-5 1h10' },
+  { key: 'waitlists', label: 'Wait lists', icon: 'M5 3h14M5 21h14M7 3v4l10 10v4M17 3v4L7 17v4' },
+  { key: 'banners', label: 'Promotions', icon: 'M3 9h18v4H3zM5 13v8h14v-8M12 9v12M12 9C-1 9 8-4 12 9c13 0 4-13 0 0' },
+  { key: 'branding', label: 'Branding', icon: 'M4 20l5-1L21 7l-4-4L5 15zM14 6l4 4M5 15l4 4' },
+  { key: 'reports', label: 'Player reports', icon: 'M5 21V3c6-4 9 5 15 1v10c-6 4-9-5-15-1' },
+  { key: 'chatmod', label: 'Chat moderation', icon: 'M3 4h18v13H9l-6 4zM7 9h10m-10 4h6' },
+  { key: 'missions', label: 'Missions', icon: 'M8 5H4v16h16V5h-4M8 3h8v4H8zM8 14l3 3 5-6' },
+  { key: 'settings', label: 'Game settings', icon: 'M3 7h3m4 0h11M3 17h11m4 0h3M10 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0m8 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0' },
+  { key: 'snapshots', label: 'Snapshots', icon: 'M3 6h18v15H3zM6 3h12M7 10h10v7H7z' },
+  { key: 'stuck', label: 'Stuck flows', icon: 'M12 3L2 21h20zM12 10v4m0 3v.2' },
+  { key: 'transactions', label: 'Transactions', icon: 'M3 7h17m-4-4 4 4-4 4M21 17H4l4 4m-4-4 4-4' },
+  { key: 'audit', label: 'Audit log', icon: 'M4 3h16v18H4zM8 8h8m-8 4h8m-8 4h5' },
+  { key: 'chat', label: 'Announcements', icon: 'M3 9h5l12-5v16L8 15H3zM8 9v6m-3 0 2 6h4l-2-5' },
 ];
+
+function AreaIcon({ path }: { path: string }) {
+  return <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
+    <path d={path} />
+  </svg>;
+}
 
 const AREA_DESCRIPTIONS: Record<string, string> = {
   marketplace: 'Catalog, prețuri, solicitări, acces și conținut public.',
@@ -140,6 +147,7 @@ export function Admin() {
     return () => window.removeEventListener('dangg:before-navigate', beforeNavigate);
   }, [marketplaceDirty, section]);
 
+  const visibleAreas = SECTIONS.filter((item) => item.key !== 'dashboard' && `${item.label} ${AREA_DESCRIPTIONS[item.key] || ''}`.toLocaleLowerCase('ro-RO').includes(areaQuery.toLocaleLowerCase('ro-RO').trim()));
   const openSection = (key: string) => {
     navigate(`/admin?section=${encodeURIComponent(key)}`);
   };
@@ -408,11 +416,17 @@ export function Admin() {
   return (
     <PageShell activeTop="poker">
       <div className="admin-shell">
+        <label className="admin-mobile-picker">
+          <WorkspaceMark name="admin" />
+          <select aria-label="Secțiune de administrare" value={section} onChange={(event) => openSection(event.target.value)}>
+            {SECTIONS.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
+          </select>
+        </label>
         <nav className="admin-nav">
-          <div className="brand">OpenPlayers<small>ADMINISTRATION</small></div>
+          <div className="brand"><WorkspaceMark name="admin" />OpenPlayers<small>ADMINISTRATION</small></div>
           {SECTIONS.map((s) => (
             <button key={s.key} aria-current={section === s.key ? 'page' : undefined} className={section === s.key ? 'on' : ''} onClick={() => openSection(s.key)}>
-              <span style={{ marginRight: 8 }}>{s.icon}</span>{s.label}
+              <AreaIcon path={s.icon} />{s.label}
             </button>
           ))}
           <div style={{ flex: 1 }} />
@@ -426,8 +440,9 @@ export function Admin() {
               <section className="admin-owner-overview" aria-labelledby="admin-owner-title">
                 <div className="admin-owner-heading"><div><span className="admin-owner-eyebrow">OPENPLAYERS CONTROL CENTER</span><h1 id="admin-owner-title">Platforma ta, într-un singur loc.</h1><p>Administrează jocurile, comunitatea, conținutul și serviciile Marketplace.</p></div><a className="admin-public-link" href="/marketplace" target="_blank" rel="noopener noreferrer">Vezi Marketplace ↗</a></div>
                 <label className="admin-area-search"><span>Caută o zonă de administrare</span><input value={areaQuery} onChange={(event) => setAreaQuery(event.target.value)} placeholder="Mese, utilizatori, branding…" type="search" /></label>
+                {!visibleAreas.length && <p role="status">Nicio secțiune găsită. Încearcă alt termen.</p>}
                 <div className="admin-area-grid">
-                  {SECTIONS.filter((item) => item.key !== 'dashboard' && `${item.label} ${AREA_DESCRIPTIONS[item.key] || ''}`.toLocaleLowerCase('ro-RO').includes(areaQuery.toLocaleLowerCase('ro-RO').trim())).map((item) => <button type="button" key={item.key} className={'admin-area-card' + (item.key === 'marketplace' ? ' is-featured' : '')} onClick={() => openSection(item.key)}><span className="admin-area-icon" aria-hidden="true">{item.icon}</span><strong>{item.label}</strong><span>{AREA_DESCRIPTIONS[item.key]}</span><small>Deschide →</small></button>)}
+                  {visibleAreas.map((item) => <button type="button" key={item.key} className={'admin-area-card' + (item.key === 'marketplace' ? ' is-featured' : '')} onClick={() => openSection(item.key)}><span className="admin-area-icon" aria-hidden="true"><AreaIcon path={item.icon} /></span><strong>{item.label}</strong><span>{AREA_DESCRIPTIONS[item.key]}</span><small>Deschide →</small></button>)}
                 </div>
               </section>
               <div className="between">
