@@ -192,7 +192,7 @@ try {
     }
     return request.continue();
   });
-  await button(adminPage, '.ma-tabs', 'Pluginuri');
+  await button(adminPage, '.ma-tabs', 'Plugins');
   await adminPage.waitForSelector('section[aria-label="Contributor review queue"]');
   const field = '.contributor-workspace article fieldset';
   await adminPage.waitForSelector(field);
