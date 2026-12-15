@@ -1766,5 +1766,33 @@
   "Open →": {
     "en": "Open →",
     "ro": "Deschide →"
+  },
+  "“{product}” was saved.": {
+    "en": "“{product}” was saved.",
+    "ro": "„{product}” a fost salvat."
+  },
+  "Archive “{product}”? This hides the product from the public and preserves requests and existing access.": {
+    "en": "Archive “{product}”? This hides the product from the public and preserves requests and existing access.",
+    "ro": "Arhivezi „{product}”? Produsul va fi ascuns publicului. Solicitările și accesul acordat se păstrează."
+  },
+  "Revoke access to “{product}” for {user}? The record remains in history.": {
+    "en": "Revoke access to “{product}” for {user}? The record remains in history.",
+    "ro": "Revoci accesul la „{product}” pentru {user}? Înregistrarea rămâne în istoric."
+  },
+  "Reserve {amount} from the available credits of user #{id} before issuing an external refund?": {
+    "en": "Reserve {amount} from the available credits of user #{id} before issuing an external refund?",
+    "ro": "Rezervi {amount} din creditele disponibile ale utilizatorului #{id} înainte de rambursarea externă?"
+  },
+  "Confirm that external refund {ref} was paid and independently verified? This action does not send money.": {
+    "en": "Confirm that external refund {ref} was paid and independently verified? This action does not send money.",
+    "ro": "Confirmi că rambursarea externă {ref} a fost plătită și verificată independent? Această acțiune nu trimite bani."
+  },
+  "Cancel request {id} and restore {amount} to available credits?": {
+    "en": "Cancel request {id} and restore {amount} to available credits?",
+    "ro": "Anulezi cererea {id} și restabilești {amount} în creditele disponibile?"
+  },
+  "Create a code for {audience} with a maximum budget of {amount} credits?": {
+    "en": "Create a code for {audience} with a maximum budget of {amount} credits?",
+    "ro": "Creezi un cod pentru {audience} cu un buget maxim de {amount} credite?"
   }
 }

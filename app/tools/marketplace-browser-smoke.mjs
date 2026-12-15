@@ -351,7 +351,7 @@ async function run() {
   await preview.close(); await owner.bringToFront();
   const backDialog = new Promise((resolve) => owner.once('dialog', async (dialog) => { const text = dialog.message(); await dialog.dismiss(); resolve(text); }));
   await owner.evaluate(() => history.back());
-  assert.match(await Promise.race([backDialog, pause(10000).then(() => { throw new Error('Dirty Back guard did not ask before navigation.'); })]), /nesalvate/i);
+  assert.match(await Promise.race([backDialog, pause(10000).then(() => { throw new Error('Dirty Back guard did not ask before navigation.'); })]), /unsaved/i);
   await owner.waitForSelector('.ma-content-form', { visible: true });
   assert.equal(await owner.$eval('.ma-content-form input', (element) => element.value), 'Unsaved browser draft');
   await fillField(owner, 'Page title', 'CI verified marketplace');

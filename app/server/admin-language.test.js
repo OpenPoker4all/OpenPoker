@@ -29,3 +29,15 @@ test('Marketplace and finance controls use English source text and locale-aware 
     assert.deepEqual(source.match(/[ăâîșț]|ro-RO/giu) || [], [], component);
   }
 });
+
+test('native Admin dialogs and product notices use complete translations', () => {
+  for (const component of ['AdminMarketplace', 'AdminMarketplaceFinance']) {
+    const source = read('components/' + component + '.tsx');
+    assert.equal(/window\.confirm\((?!t\()/.test(source), false);
+    for (const [, key] of source.matchAll(/(?:window\.confirm|setNotice)\(t\('([^']+)'\)/g)) {
+      assert.ok(dictionary[key]?.ro, key);
+      const placeholders = text => (text.match(/\{\w+\}/g) || []).sort();
+      assert.deepEqual(placeholders(dictionary[key].ro), placeholders(key));
+    }
+  }
+});

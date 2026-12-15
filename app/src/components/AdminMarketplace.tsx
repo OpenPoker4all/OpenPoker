@@ -1,3 +1,4 @@
+import { useI18n } from '../lib/i18n';
 import { FormEvent, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../lib/api';
 import {
@@ -60,6 +61,7 @@ function ProductEditor({ product, onClose, onSaved, onDirtyChange }: {
   product?: MarketplaceProduct; onClose: () => void; onSaved: (product: MarketplaceProduct) => void;
   onDirtyChange: (dirty: boolean) => void;
 }) {
+  const { t } = useI18n();
   const initial = useMemo(() => productInput(product), [product]);
   const [saved, setSaved] = useState(initial);
   const [draft, setDraft] = useState(initial);
@@ -90,7 +92,7 @@ function ProductEditor({ product, onClose, onSaved, onDirtyChange }: {
     const features = featureText.split('\n').map((line) => line.trim()).filter(Boolean);
     if (features.length > 12) { setError('You can add up to 12 benefits, one per line.'); return; }
     if (features.some((line) => line.length > 160)) { setError('Each benefit can contain up to 160 characters.'); return; }
-    if (draft.status === 'archived' && product?.status !== 'archived' && !window.confirm('Archive this product? It will disappear from the public catalog. Requests and access history are retained.')) return;
+    if (draft.status === 'archived' && product?.status !== 'archived' && !window.confirm(t('Archive this product? It will disappear from the public catalog. Requests and access history are retained.'))) return;
     setSaving(true);
     try {
       const payload: MarketplaceProductInput = {
@@ -170,6 +172,7 @@ function AccessPanel({ products, entitlements, seed, onRefresh, onDirtyChange, o
   products: MarketplaceProduct[]; entitlements: MarketplaceEntitlement[]; seed: AccessSeed | null;
   onRefresh: () => Promise<void>; onDirtyChange: (dirty: boolean) => void; onNotice: (message: string) => void;
 }) {
+  const { t } = useI18n();
   const available = products.filter((product) => product.status === 'available' && !MANAGEMENT_PRODUCT_IDS.has(product.id));
   const [choice, setChoice] = useState<UserChoice | null>(seed?.user || null);
   const [query, setQuery] = useState(seed?.user.nick || '');
@@ -215,7 +218,7 @@ function AccessPanel({ products, entitlements, seed, onRefresh, onDirtyChange, o
     finally { setBusy(null); }
   };
   const revoke = async (entry: MarketplaceEntitlement) => {
-    if (!window.confirm(`Revoke access for ${entry.user_nick || `user #${entry.user_id}`} to “${entry.product_name}”? The record remains in history.`)) return;
+    if (!window.confirm(t('Revoke access to “{product}” for {user}? The record remains in history.').replace('{product}', () => String(entry.product_name)).replace('{user}', () => String(entry.user_nick || `#${entry.user_id}`)))) return;
     setError(''); setBusy(`revoke-${entry.id}`);
     try { await marketplaceApi.admin.revokeAccess(entry.id); onNotice('Access revoked.'); await onRefresh(); }
     catch (failure) { setError(errorText(failure)); }
@@ -246,6 +249,7 @@ function AccessPanel({ products, entitlements, seed, onRefresh, onDirtyChange, o
 function ContentPanel({ settings, onSaved, onDirtyChange }: {
   settings: MarketplaceSettings; onSaved: (settings: MarketplaceSettings) => void; onDirtyChange: (dirty: boolean) => void;
 }) {
+  const { t } = useI18n();
   const [draft, setDraft] = useState(settings);
   const [saved, setSaved] = useState(settings);
   const [saving, setSaving] = useState(false);
@@ -274,7 +278,7 @@ function ContentPanel({ settings, onSaved, onDirtyChange }: {
         <Field label="Introduction"><textarea rows={4} maxLength={1000} value={draft.subtitle} onChange={(event) => setDraft((current) => ({ ...current, subtitle: event.target.value }))} /></Field>
         <Field label="Request instructions"><textarea rows={4} maxLength={1000} value={draft.contact_note} onChange={(event) => setDraft((current) => ({ ...current, contact_note: event.target.value }))} /></Field>
         <label className="ma-check ma-requests-switch"><input type="checkbox" checked={draft.requests_enabled} onChange={(event) => setDraft((current) => ({ ...current, requests_enabled: event.target.checked }))} /><span><strong>Receive new requests</strong><small>Pause the form while keeping the catalog and existing requests available.</small></span></label>
-        <div className="ma-form-actions"><button type="button" className="ma-button ma-button-secondary" disabled={!dirty || saving} onClick={() => { if (window.confirm('Discard unsaved page changes?')) setDraft(saved); }}>Reset</button><button type="submit" className="ma-button ma-button-primary" disabled={!dirty || saving}>{saving ? 'Saving…' : 'Save content'}</button></div>
+        <div className="ma-form-actions"><button type="button" className="ma-button ma-button-secondary" disabled={!dirty || saving} onClick={() => { if (window.confirm(t('Discard unsaved page changes?'))) setDraft(saved); }}>Reset</button><button type="submit" className="ma-button ma-button-primary" disabled={!dirty || saving}>{saving ? 'Saving…' : 'Save content'}</button></div>
       </fieldset>
     </form>
     <aside className="ma-panel ma-content-help">
@@ -292,6 +296,7 @@ function ContentPanel({ settings, onSaved, onDirtyChange }: {
 
 /** Persistent owner controls. All mutations use the existing private /api/admin boundary. */
 export function AdminMarketplace({ onDirtyChange }: { onDirtyChange?: (dirty: boolean) => void }) {
+  const { t } = useI18n();
   const [data, setData] = useState<MarketplaceAdminData | null>(null);
   const [tab, setTab] = useState<Tab>('catalog');
   const [loading, setLoading] = useState(true);
@@ -329,7 +334,7 @@ export function AdminMarketplace({ onDirtyChange }: { onDirtyChange?: (dirty: bo
     window.addEventListener('beforeunload', preventLoss);
     return () => window.removeEventListener('beforeunload', preventLoss);
   }, [dirty]);
-  const canDiscard = () => !dirty || window.confirm('Discard unsaved changes?');
+  const canDiscard = () => !dirty || window.confirm(t('Discard unsaved changes?'));
   const switchTab = (next: Tab) => {
     if (next === tab || !canDiscard()) return;
     setDirty(false); setEditor(null); setSeed(null); setTab(next); setError(''); setNotice('');
@@ -339,10 +344,10 @@ export function AdminMarketplace({ onDirtyChange }: { onDirtyChange?: (dirty: bo
     setDirty(false); setEditor(product); setError(''); setNotice('');
   };
   const productSaved = (product: MarketplaceProduct) => {
-    setDirty(false); setEditor(null); setNotice(`„${product.name}” was saved.`); void load();
+    setDirty(false); setEditor(null); setNotice(t('“{product}” was saved.').replace('{product}', () => String(product.name))); void load();
   };
   const archive = async (product: MarketplaceProduct) => {
-    if (!canDiscard() || !window.confirm(`Archive “${product.name}”? This hides the product from the public and preserves requests and existing access.`)) return;
+    if (!canDiscard() || !window.confirm(t('Archive “{product}”? This hides the product from the public and preserves requests and existing access.').replace('{product}', () => String(product.name)))) return;
     setArchiving(product.id); setError('');
     try { await marketplaceApi.admin.updateProduct(product.id, { status: 'archived' }); setEditor(null); setDirty(false); setNotice('Product archived.'); await load(); }
     catch (failure) { setError(errorText(failure)); }
