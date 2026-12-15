@@ -1,4 +1,4 @@
-:is(.platform-workspace,.op-wallet,.marketplace,.op-club-site,.admin-shell,.player-profile,.mpp,.settings-window,.txp,.cashier-page,.ocean-window,.msgs,.player-notices) {
+:is(.platform-workspace,.op-wallet,.marketplace,.op-club-site,.admin-shell,.player-profile,.mpp,.settings-window,.txp,.cashier-page,.ocean-window,.msgs,.player-notices,.mg,.mt-list,.me,.mc,.tref,.casino-section,.table-list,.gg-lobby,.lobby-main) {
   --op-champagne: linear-gradient(135deg,#f2dba8,#d8b36b);
   --op-panel: linear-gradient(140deg,#23221f,#161618 72%);
   --op-edge: #494236;
