@@ -62,7 +62,7 @@ export function CreatorStudioOverview({ userId }: { userId: number }) {
       </div>
 
       {rows.length > 0 && (
-        <div className="th-table-wrap">
+        <div className="th-table-wrap op-releases">
           <table className="th-table">
             <thead>
               <tr>
@@ -75,10 +75,10 @@ export function CreatorStudioOverview({ userId }: { userId: number }) {
             <tbody>
               {rows.map((row) => (
                 <tr key={row.id}>
-                  <td><strong>{row.plugin_id}</strong></td>
-                  <td><span className={statusBadgeClass(row.status)}>{row.status}</span></td>
-                  <td>#{row.pr_number}</td>
-                  <td>{row.installed ? 'Live in build' : 'Pending release'}</td>
+                  <td data-label="Plugin"><strong>{row.plugin_id}</strong></td>
+                  <td data-label="Status"><span className={statusBadgeClass(row.status)}>{row.status}</span></td>
+                  <td data-label="PR">#{row.pr_number}</td>
+                  <td data-label="Release">{row.installed ? 'Live in build' : 'Pending release'}</td>
                 </tr>
               ))}
             </tbody>

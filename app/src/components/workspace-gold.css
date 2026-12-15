@@ -124,3 +124,44 @@
   .op-club-site .th-share-row .th-url-pill { font-size:12px; }
   .op-club-site .th-share-row .th-copy-btn { padding-inline:7px; }
 }
+
+/* Shared workspace controls retain their original primary/secondary hierarchy. */
+.platform-workspace .ow-site-actions button:first-child,
+.op-wallet .coupon-actions button:last-child {
+  background:var(--op-champagne); color:#211a0e; border:1px solid #e6c785;
+  border-radius:11px; min-height:46px;
+}
+.platform-workspace .ow-site-actions button + button,
+.platform-workspace .ow-shortcuts button + button,
+.platform-workspace .th-actions .th-btn:not(.th-btn-primary),
+:is(.platform-workspace,.marketplace) .mp-button.mp-button-secondary,
+.op-wallet .coupon-actions button:not(:last-child),
+.op-wallet > button {
+  background:var(--op-panel); border:1px solid #76603d; color:#f2dba8;
+  border-radius:11px; min-height:46px; font-weight:650;
+}
+.platform-workspace .mp-account-grid article strong,
+.platform-workspace .club-shelf li strong { overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+@media (max-width:600px) {
+  .platform-workspace :is(.ow-card,.th-setup-banner,.mp-account-panel),
+  .marketplace .mp-product, .op-wallet :is(.op-balance,.op-promo) {
+    border-radius:16px; border-color:var(--op-edge);
+  }
+  .platform-workspace :is(.mp-account-panel,.ow-card),
+  .marketplace .mp-role-intro .mp-explanation-grid article,
+  .op-wallet .op-promo { padding:16px; }
+  .platform-workspace .op-releases { border:0; background:none; overflow:visible; }
+  .op-releases .th-table, .op-releases tbody { display:block; }
+  .op-releases thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .op-releases tbody tr {
+    display:grid; gap:10px; padding:16px; background:var(--op-panel);
+    border:1px solid var(--op-edge); border-radius:16px;
+  }
+  .op-releases tr + tr { margin-top:12px; }
+  .op-releases .th-table td {
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    padding:0; border:0; text-align:right; color:#fff6e6; overflow-wrap:anywhere;
+  }
+  .op-releases td::before { content:attr(data-label); color:#d5cbbd; flex:none; }
+  .op-releases td strong { color:#f2dba8; font-size:16px; min-width:0; }
+}
