@@ -1,3 +1,4 @@
+import { useI18n } from '../lib/i18n';
 import { WorkspaceMark } from '../components/WorkspaceMark';
 import { localDateTime } from '../lib/localDateTime';
 import { tournamentMoney } from '../lib/tournamentMoney';
@@ -56,23 +57,23 @@ function AreaIcon({ path }: { path: string }) {
 }
 
 const AREA_DESCRIPTIONS: Record<string, string> = {
-  marketplace: 'Catalog, prețuri, solicitări, acces și conținut public.',
-  platform: 'Starea serverului, conexiuni, mese active și capacitate.',
-  users: 'Conturi, roluri, solduri virtuale și restricții.',
-  tables: 'Configurarea meselor, mizelor virtuale și variantelor de joc.',
-  tournaments: 'Evenimente, structuri de blinduri și desfășurare.',
-  waitlists: 'Cozi de așteptare, locuri rezervate și jucători în așteptare.',
-  banners: 'Bannerele și promoțiile afișate în aplicație.',
-  branding: 'Logo, imagini și identitatea vizuală OpenPlayers.',
-  reports: 'Sesizările jucătorilor și soluționarea lor.',
-  chatmod: 'Moderarea conversațiilor de la mese.',
-  missions: 'Misiuni și recompense în jetoane virtuale.',
-  settings: 'Opțiunile jocului și configurarea platformei.',
-  snapshots: 'Copii de siguranță și restaurare controlată.',
-  stuck: 'Spin și Cash Chip blocate, cu ruta care le rezolvă.',
-  transactions: 'Istoricul operațiunilor cu solduri virtuale.',
-  audit: 'Cine a făcut modificări și când.',
-  chat: 'Anunțuri către comunitatea OpenPlayers.',
+  marketplace: 'Manage the catalog, prices, requests, access and public listings.',
+  platform: 'Check server health, connections, active tables and capacity.',
+  users: 'Manage accounts, roles, virtual balances and restrictions.',
+  tables: 'Set up tables, virtual stakes and game variants.',
+  tournaments: 'Manage events, blind structures and tournament progress.',
+  waitlists: 'Review waiting players and reserved seats.',
+  banners: 'Manage in-app banners and promotions.',
+  branding: 'Update the OpenPlayers logo, images and visual identity.',
+  reports: 'Review player reports and track resolutions.',
+  chatmod: 'Moderate table chat.',
+  missions: 'Set up missions and virtual chip rewards.',
+  settings: 'Configure game options and platform settings.',
+  snapshots: 'Create backups and restore saved data.',
+  stuck: 'Find stalled Spin and Cash Chip sessions and see how to resolve them.',
+  transactions: 'Review changes to virtual balances.',
+  audit: 'See who changed what and when.',
+  chat: 'Send announcements to the OpenPlayers community.',
 };
 
 function sectionFromRoute(route: string): string {
@@ -95,6 +96,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 export function Admin() {
+  const { t } = useI18n();
   const { user, toast, meta, brand, refreshBrand, refreshUser, route, navigate } = useApp();
   const [section, setSection] = useState(() => sectionFromRoute(route));
   const [marketplaceDirty, setMarketplaceDirty] = useState(false);
@@ -141,13 +143,18 @@ export function Admin() {
     const beforeNavigate = (event: Event) => {
       const target = (event as CustomEvent<{ to: string }>).detail?.to;
       if (!marketplaceDirty || section !== 'marketplace' || target === '/admin?section=marketplace') return;
-      if (!window.confirm('Ai modificări nesalvate în Marketplace. Părăsești această secțiune?')) event.preventDefault();
+      if (!window.confirm(t('You have unsaved Marketplace changes. Leave this section?'))) event.preventDefault();
     };
     window.addEventListener('dangg:before-navigate', beforeNavigate);
     return () => window.removeEventListener('dangg:before-navigate', beforeNavigate);
-  }, [marketplaceDirty, section]);
+  }, [marketplaceDirty, section, t]);
 
-  const visibleAreas = SECTIONS.filter((item) => item.key !== 'dashboard' && `${item.label} ${AREA_DESCRIPTIONS[item.key] || ''}`.toLocaleLowerCase('ro-RO').includes(areaQuery.toLocaleLowerCase('ro-RO').trim()));
+  const query = areaQuery.trim().toLocaleLowerCase(appLocale());
+  const visibleAreas = SECTIONS.filter((item) => {
+    if (item.key === 'dashboard') return false;
+    const terms = [item.label, t(item.label), t(AREA_DESCRIPTIONS[item.key] || '')];
+    return terms.some((term) => term.toLocaleLowerCase(appLocale()).includes(query));
+  });
   const openSection = (key: string) => {
     navigate(`/admin?section=${encodeURIComponent(key)}`);
   };
@@ -401,12 +408,12 @@ export function Admin() {
     return (
       <PageShell activeTop="poker">
         <div className="page">
-          <h1 className="page-title">Administrare OpenPlayers</h1>
-          <p className="page-sub">Această zonă este rezervată administratorilor.</p>
+          <h1 className="page-title">OpenPlayers administration</h1>
+          <p className="page-sub">Only administrators can access this area.</p>
           <div className="card" style={{ maxWidth: 560 }}>
-            <p style={{ color: '#ddd' }}>Folosește contul tău de administrator prin conexiunea privată configurată pentru OpenPlayers.</p>
-            <button className="btn btn-red" style={{ marginTop: 12 }} onClick={() => navigate('/login')}>Autentificare</button>
-            <button className="btn btn-ghost" style={{ marginTop: 12 }} onClick={() => navigate('/marketplace')}>Deschide Marketplace</button>
+            <p style={{ color: '#ddd' }}>Sign in with your administrator account through the private OpenPlayers connection.</p>
+            <button className="btn btn-red" style={{ marginTop: 12 }} onClick={() => navigate('/login')}>Sign in</button>
+            <button className="btn btn-ghost" style={{ marginTop: 12 }} onClick={() => navigate('/marketplace')}>Open Marketplace</button>
           </div>
         </div>
       </PageShell>
@@ -418,7 +425,7 @@ export function Admin() {
       <div className="admin-shell">
         <label className="admin-mobile-picker">
           <WorkspaceMark name="admin" />
-          <select aria-label="Secțiune de administrare" value={section} onChange={(event) => openSection(event.target.value)}>
+          <select aria-label="Admin section" value={section} onChange={(event) => openSection(event.target.value)}>
             {SECTIONS.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
           </select>
         </label>
@@ -433,16 +440,16 @@ export function Admin() {
           <div style={{ padding: '10px 12px', fontSize: 11, color: '#6f7484' }}>v{APP_VERSION} · {buildLabel(APP_BUILD)}<br />{meta.online.toLocaleString(appLocale())} online</div>
         </nav>
         <div className="admin-main">
-          {loadError && <div className="admin-access-error" role="alert"><strong>Conexiunea de administrare nu este disponibilă.</strong><p>{loadError}</p><p>Folosește accesul privat existent și un cont de administrator.</p><button className="btn btn-ghost btn-sm" onClick={loadCore}>Reîncearcă</button></div>}
+          {loadError && <div className="admin-access-error" role="alert"><strong>Admin connection unavailable.</strong><p>{loadError}</p><p>Use your private connection and an administrator account.</p><button className="btn btn-ghost btn-sm" onClick={loadCore}>Retry</button></div>}
           {section === 'marketplace' && <AdminMarketplace onDirtyChange={setMarketplaceDirty} />}
           {section === 'dashboard' && (
             <>
               <section className="admin-owner-overview" aria-labelledby="admin-owner-title">
-                <div className="admin-owner-heading"><div><span className="admin-owner-eyebrow">OPENPLAYERS CONTROL CENTER</span><h1 id="admin-owner-title">Platforma ta, într-un singur loc.</h1><p>Administrează jocurile, comunitatea, conținutul și serviciile Marketplace.</p></div><a className="admin-public-link" href="/marketplace" target="_blank" rel="noopener noreferrer">Vezi Marketplace ↗</a></div>
-                <label className="admin-area-search"><span>Caută o zonă de administrare</span><input value={areaQuery} onChange={(event) => setAreaQuery(event.target.value)} placeholder="Mese, utilizatori, branding…" type="search" /></label>
-                {!visibleAreas.length && <p role="status">Nicio secțiune găsită. Încearcă alt termen.</p>}
+                <div className="admin-owner-heading"><div><span className="admin-owner-eyebrow">OPENPLAYERS CONTROL CENTER</span><h1 id="admin-owner-title">Your platform at a glance</h1><p>Manage games, community, content and Marketplace services.</p></div><a className="admin-public-link" href="/marketplace" target="_blank" rel="noopener noreferrer">View Marketplace ↗</a></div>
+                <label className="admin-area-search"><span>Search admin areas</span><input value={areaQuery} onChange={(event) => setAreaQuery(event.target.value)} placeholder="Tables, users, branding…" type="search" /></label>
+                {!visibleAreas.length && <p role="status">No matching areas. Try another search.</p>}
                 <div className="admin-area-grid">
-                  {visibleAreas.map((item) => <button type="button" key={item.key} className={'admin-area-card' + (item.key === 'marketplace' ? ' is-featured' : '')} onClick={() => openSection(item.key)}><span className="admin-area-icon" aria-hidden="true"><AreaIcon path={item.icon} /></span><strong>{item.label}</strong><span>{AREA_DESCRIPTIONS[item.key]}</span><small>Deschide →</small></button>)}
+                  {visibleAreas.map((item) => <button type="button" key={item.key} className={'admin-area-card' + (item.key === 'marketplace' ? ' is-featured' : '')} onClick={() => openSection(item.key)}><span className="admin-area-icon" aria-hidden="true"><AreaIcon path={item.icon} /></span><strong>{item.label}</strong><span>{AREA_DESCRIPTIONS[item.key]}</span><small>Open →</small></button>)}
                 </div>
               </section>
               <div className="between">

@@ -87,7 +87,7 @@ test('visible admin, Player Care and translated labels use the OpenPlayers name'
     assert.doesNotMatch(read('lib', file), /dangg/i, `${file} still translates the retired name`);
   }
   assert.match(read('pages', 'Admin.tsx'), />OPENPLAYERS CONTROL CENTER</);
-  assert.match(read('components', 'AdminMarketplace.tsx'), />OPENPLAYERS · CONTROL COMERCIAL</);
+  assert.match(read('components', 'AdminMarketplace.tsx'), />OPENPLAYERS · SALES MANAGEMENT</);
   assert.match(read('pages', 'Ocean.tsx'), />#THANKSOPENPLAYERS</);
 });
 
