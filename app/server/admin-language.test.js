@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 
 const read = path => readFileSync(new URL('../src/' + path, import.meta.url), 'utf8');
 const admin = read('pages/Admin.tsx');
-const dictionary = JSON.parse(read('lib/i18n-dict-screens.json'));
+const dictionary = JSON.parse(read('lib/i18n-admin.json'));
 
 test('Admin starts in English and retains Romanian dashboard translations', () => {
   const descriptions = [...admin.split('const AREA_DESCRIPTIONS')[1].split('};')[0].matchAll(/\w+: '([^']+)'/g)].map(match => match[1]);
