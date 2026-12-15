@@ -1,4 +1,4 @@
-:is(.platform-workspace,.op-wallet,.marketplace) {
+:is(.platform-workspace,.op-wallet,.marketplace,.op-club-site,.admin-shell) {
   --op-champagne: linear-gradient(135deg,#f2dba8,#d8b36b);
   --op-panel: linear-gradient(140deg,#23221f,#161618 72%);
   --op-edge: #494236;
@@ -56,3 +56,71 @@
 .marketplace #marketplace-catalog .mp-search { min-height:48px; border-radius:11px; }
 .marketplace #marketplace-catalog .mp-search input { font-size:16px; }
 .marketplace #marketplace-catalog .mp-search input::placeholder { color:#bab5ab; }
+
+/* Shared club, catalog and operator surfaces. Club badges retain the owner's palette. */
+.op-club-site .th-hero {
+  background:radial-gradient(ellipse at 98% 0%,color-mix(in srgb,var(--club-primary) 24%,transparent),transparent 65%),var(--op-panel);
+  border-radius:20px;
+}
+.op-club-site .th-hero h1 { font-size:clamp(26px,5vw,42px); line-height:1.12; letter-spacing:-.035em; overflow-wrap:anywhere; }
+.op-club-site .th-hero-main > p,.op-club-site .th-card p { color:#d5cfc4; font-size:14px; line-height:1.55; }
+.op-club-site .th-card,.admin-shell .admin-area-card { background:var(--op-panel); border:1px solid var(--op-edge); border-radius:16px; }
+.op-club-site .th-card h3 { color:#fff3dc; overflow-wrap:anywhere; }
+.op-club-site :is(.th-btn,.th-copy-btn),.club-jump button,.marketplace .mp-modal .mp-button {
+  min-height:46px; border-radius:11px; font-size:14px; font-weight:650;
+}
+.op-club-site .th-btn-primary,.marketplace .mp-modal .mp-button-primary,.admin-shell .admin-nav button.on,.admin-shell .admin-public-link {
+  background:var(--op-champagne); border:1px solid #e6c785; color:#211a0e;
+}
+.club-jump { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; padding:5px; border:1px solid var(--op-edge); background:#141518; border-radius:16px; margin-bottom:24px; }
+.club-jump button { background:#242220; color:#f6d692; border:1px solid transparent; padding:6px 2px; overflow-wrap:anywhere; }
+.club-jump button:hover,.admin-shell .admin-area-card:hover { border-color:#deb86c; }
+.op-club-site .th-section-head h2 { scroll-margin-block:90px; font-size:clamp(19px,3vw,24px); color:#fff3dc; }
+.op-club-site .th-section-head { flex-wrap:wrap; gap:5px; }
+.op-club-site .th-hero > .th-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-content:center; flex:1 1 270px; }
+.op-club-site .th-hero > .th-actions .th-btn-primary { grid-column:1/-1; }
+.op-club-site .th-hero > .th-actions button { padding:9px; white-space:normal; }
+.op-club-site .th-hero > .th-actions button:last-child:nth-child(even) { grid-column:1/-1; }
+.marketplace .mp-modal { background:radial-gradient(ellipse at 0 0,#3b3021,transparent 380px),#151517; border-color:#856838; border-radius:20px; }
+.marketplace .mp-modal .mp-modal-close { width:44px; height:44px; border-radius:50%; }
+.marketplace .mp-modal-heading { padding-right:40px; }
+.marketplace .mp-modal-heading > .mp-product-symbol { border-radius:50%; background:#231e16; color:#f2dba8; margin-bottom:14px; }
+.marketplace .mp-modal-heading > .mp-eyebrow { font-size:11px; color:#f2dba8; }
+.marketplace .mp-modal :is(.mp-modal-heading p,.mp-product-description,.mp-feature-list li,.mp-delivery-explanation p,.mp-modal-signin p,.mp-modal-requested p) {
+  font-size:14px; line-height:1.55; color:#dbd6cd; overflow-wrap:anywhere;
+}
+.marketplace .mp-modal-price { background:#0e0e10; padding:14px; border:1px solid var(--op-edge); border-radius:14px; flex-wrap:wrap; gap:8px; }
+.marketplace .mp-modal-price strong { color:#f5d99e; font-size:22px; line-height:1.25; }
+.marketplace .mp-modal-price small { display:block; font-size:13px; color:#d5cfc4; }
+.marketplace .mp-modal-price .mp-status { font-size:12px; }
+.admin-mobile-picker { display:none; }
+.admin-shell .admin-nav .brand .op-mark { display:block; margin-bottom:10px; }
+.admin-shell .op-mark { box-sizing:border-box; width:38px; height:38px; padding:7px; color:#f2dba8; border:1px solid #785d32; border-radius:50%; background:#282116; }
+.admin-shell .admin-nav { background:#111113; border-color:var(--op-edge); }
+.admin-shell .admin-nav button { border-radius:10px; min-height:44px; }
+.admin-shell .admin-area-card.is-featured { border-color:#97743c; background:linear-gradient(130deg,#382c1b,#1a1918); }
+.admin-shell .admin-area-card strong { font-size:16px; }
+.admin-shell .admin-area-card > span:not(.admin-area-icon),.admin-shell .admin-area-card small { font-size:13px; }
+.admin-shell .admin-area-search input { font-size:16px; min-height:46px; }
+.admin-shell .admin-public-link { display:inline-flex; align-items:center; min-height:44px; font-size:14px; font-weight:650; border-radius:11px; }
+@media(max-width:760px) {
+  .admin-shell { flex-direction:column; }
+  .admin-shell .admin-nav { display:none; }
+  .admin-mobile-picker { display:flex; gap:10px; align-items:center; margin:10px 12px 0; }
+  .admin-mobile-picker select { flex:1; min-width:0; min-height:46px; font-size:16px; border:1px solid #806638; border-radius:11px; background:#1b1916; color:#ffe4ad; padding:0 12px; }
+  .admin-shell .admin-main,.op-club-site.th-shell { padding-bottom:calc(120px + env(safe-area-inset-bottom)); }
+  .club-jump button { font-size:13px; }
+}
+.op-club-site .th-share-row .th-url-pill { min-width:0; flex:1 1 130px; overflow-wrap:anywhere; background:transparent; padding:0; border:none; }
+.op-club-site .th-share-row .th-copy-btn { padding:6px 12px; }
+.admin-shell .admin-nav button { display:flex; align-items:center; gap:9px; box-shadow:none; }
+.admin-shell .admin-area-icon,.admin-shell .admin-nav button:not(.on) svg { color:#e7c582; }
+.admin-shell .admin-nav button svg { flex:none; }
+.marketplace #squeeze-3d-plugin .mp-account-grid article { background:var(--op-panel); border:1px solid var(--op-edge); border-radius:16px; }
+.marketplace #squeeze-3d-plugin .mp-account-grid p { font-size:14px; line-height:1.55; color:#d5cfc4; }
+.marketplace #squeeze-3d-plugin .mp-button { min-height:46px; border-radius:11px; font-size:14px; }
+.marketplace #squeeze-3d-plugin .mp-button-primary { background:var(--op-champagne); color:#211a0e; }
+@media(max-width:350px) {
+  .op-club-site .th-share-row .th-url-pill { font-size:12px; }
+  .op-club-site .th-share-row .th-copy-btn { padding-inline:7px; }
+}

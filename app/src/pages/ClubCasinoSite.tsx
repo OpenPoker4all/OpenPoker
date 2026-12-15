@@ -86,7 +86,7 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
 
   return (
     <PageShell activeTop="organizers" title={casino?.name || 'Club Casino'}>
-      <main className="th-shell" style={themeStyle} aria-label="Organizer Casino Website">
+      <main className="th-shell op-club-site" style={themeStyle} aria-label="Organizer Casino Website">
         {loading ? (
           <section className="th-hero"><div><p className="th-eyebrow">OPENPLAYERS CASINO</p><h1>Loading casino…</h1></div></section>
         ) : error || !casino ? (
@@ -129,7 +129,7 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
                   <ClubChipBadge badge={resolvedBadge} organizerId={casino.ownerId} clubName={casino.name} size={46} />
                   <Avatar name={casino.ownerNick} src={casino.ownerAvatar} size={38} />
                   <div>
-                    <p className="th-eyebrow">INDEPENDENT ORGANIZER CASINO{casino.country ? ` · ${casino.country}` : ''}</p>
+                    <p className="th-eyebrow">OPENPLAYERS CLUB{casino.country ? ` · ${casino.country}` : ''}</p>
                     <span className="th-section-sub">Hosted by {casino.ownerNick}</span>
                   </div>
                 </div>
@@ -138,7 +138,7 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
                 <div className="th-pills">
                   <span className="th-pill th-pill-accent">{chipUnit} Cash Chips</span>
                   <span className="th-pill">{(casino.memberCount ?? 0).toLocaleString(appLocale())} {(casino.memberCount ?? 0) === 1 ? 'member' : 'members'}</span>
-                  <span className="th-pill">{casino.entryFeeCents ? `${usd(casino.entryFeeCents)} entry` : 'Free Knock Knock'}</span>
+                  <span className="th-pill">{casino.entryFeeCents ? `${usd(casino.entryFeeCents)} entry` : 'Free request'}</span>
                   {casino.reputation?.votes ? (
                     <span className="th-pill">★ {casino.reputation.stars}/5 ({casino.reputation.votes})</span>
                   ) : null}
@@ -148,9 +148,9 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
                 </div>
                 {casino.chipUnitNote && <p style={{ marginTop: 8, fontSize: 12 }}>{casino.chipUnitNote}</p>}
                 <div className="th-share-row">
-                  <span className="th-url-pill">{casino.url}</span>
-                  <button type="button" className="th-copy-btn" onClick={() => void copyLink()}>
-                    {copied ? 'Link Copied ✓' : 'Copy Casino Link'}
+                  <span className="th-url-pill">{shareUrl.replace(/^https?:\/\//, '')}</span>
+                  <button type="button" className="th-copy-btn" aria-label="Copy Casino Link" onClick={() => void copyLink()}>
+                    {copied ? 'Copied ✓' : 'Copy link'}
                   </button>
                 </div>
                 {joinNotice && <p role="status" style={{ marginTop: 10, color: '#86efac', fontSize: 13 }}>{joinNotice}</p>}
@@ -179,10 +179,15 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
                 <button type="button" className="th-btn" onClick={() => navigate('/organizers')}>All Clubs</button>
               </div>
             </header>
+            <nav className="club-jump" aria-label="Club sections">
+              <button onClick={() => document.getElementById('club-tables')?.focus()}>Cash tables</button>
+              <button onClick={() => document.getElementById('club-events')?.focus()}>Tournaments</button>
+              <button onClick={() => document.getElementById('club-plugins')?.focus()}>Plugins</button>
+            </nav>
 
             <section style={{ marginBottom: 22 }}>
               <div className="th-section-head">
-                <h2>Live Cash Tables ({cashTables.length})</h2>
+                <h2 tabIndex={-1} id="club-tables">Live Cash Tables ({cashTables.length})</h2>
                 <span className="th-section-sub">{chipUnit} stakes</span>
               </div>
               {!cashTables.length ? (
@@ -228,7 +233,7 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
 
             <section style={{ marginBottom: 22 }}>
               <div className="th-section-head">
-                <h2>Club Tournaments ({casino.liveTournaments?.length || 0})</h2>
+                <h2 tabIndex={-1} id="club-events">Club Tournaments ({casino.liveTournaments?.length || 0})</h2>
                 <span className="th-section-sub">Private club events</span>
               </div>
               {!casino.liveTournaments?.length ? (
@@ -283,7 +288,7 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
 
             <section>
               <div className="th-section-head">
-                <h2>Enabled Club Plugins ({casino.plugins?.length || 0})</h2>
+                <h2 tabIndex={-1} id="club-plugins">Enabled Club Plugins ({casino.plugins?.length || 0})</h2>
                 <span className="th-section-sub">Powered by OpenPlayers Marketplace</span>
               </div>
               {!casino.plugins?.length ? (
