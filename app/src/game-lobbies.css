@@ -1,0 +1,116 @@
+/* Keep artwork, table categories and tournament status cues visible. */
+.mg .mg-row, .mt-list .mt-row, .me-list .me-row, .mc .mc-row,
+.casino-section .casino-card, .gg-lobby .gg-grid button {
+  background: var(--op-panel);
+  border: 1px solid var(--op-edge);
+  border-radius: 16px;
+  color: #fff6e6;
+}
+.mg .mg-row {
+  width: calc(100% - 24px);
+  margin: 10px 12px;
+  padding: 14px;
+}
+.mg .mg-top { gap: 14px; }
+.mg .mg-top b, .mc .mc-copy b {
+  font-size: clamp(20px, 5.7vw, 25px);
+  color: #fff6e6;
+  line-height: 1.15;
+  letter-spacing: -.025em;
+}
+.mg .mg-pills { flex-wrap: wrap; }
+.mg .mg-pills i { font-size: 13px; padding: 0 10px; }
+.mg .mg-perk, .me .me-tool, .mt-list .mt-chip {
+  background: #171512;
+  border: 1px solid #665537;
+  color: #f2dba8;
+}
+.mt-list .mt-row { min-height: 76px; }
+.mt-list .mt-buyin small, .me .me-prize small, .me .me-meta { color: #d3c8b6; }
+.mt-list .mt-buyin b, .me .me-prize b, .table-list .table-row .c-buyin {
+  color: #f4d28e;
+  font-variant-numeric: tabular-nums;
+}
+.mt-list .mt-stakes { color: #fff6e6; }
+.me .me-hero, .mc .mc-hero {
+  margin: 10px 12px;
+  border-radius: 18px;
+  border: 1px solid #77613c;
+  overflow: hidden;
+}
+.me .me-head h1, .casino-section .casino-hub-head h2 { color: #fff6e6; }
+.me .me-prize { border-color: #725a34; background: #171410; border-radius: 11px; }
+.me .me-tile.on { border-color: #edca82; box-shadow: inset 0 0 0 1px #edca82; }
+.me-list .me-row { border-left: 3px solid var(--me-accent); }
+.mc .mc-art::after {
+  background: linear-gradient(90deg, #0b0908 0%, rgba(12,10,9,.88) 35%, rgba(12,10,9,.55) 58%, transparent 85%);
+}
+.mc .mc-copy small { color: #e4dace; font-size: 14px; line-height: 1.35; }
+.mc .mc-tags { flex-wrap: wrap; }
+.mc .mc-tags i { color: #f2dba8; background: #211c15; border-color: #695333; }
+.mc .mc-pill, .me .me-tool.on, .tref .tref-chip.on {
+  background: var(--op-champagne);
+  color: #241a0b;
+  border: 1px solid #e6bf77;
+  border-radius: 10px;
+  font-weight: 700;
+}
+.mc .mc-pill { min-height: 36px; }
+:is(.mg-row,.mt-row,.me-row,.mc-row):focus-visible {
+  outline: 2px solid #f2dba8;
+  outline-offset: 2px;
+}
+@media (min-width: 761px) {
+  .tref .tref-row, .table-list .lob-grow, .table-list .table-row { border-bottom-color: var(--op-edge); }
+  .table-list .lob-grow:hover, .table-list .lob-grow.selected, .tref .tref-row:hover, .table-list .table-row:hover, .table-list .table-row.selected {
+    background: linear-gradient(100deg,#362b19,#191817);
+    box-shadow: inset 3px 0 #e4c07c;
+  }
+  .casino-section .casino-card:hover { border-color: #e4c07c; }
+}
+.me .me-hero { width: calc(100% - 24px); }
+.gg-lobby .gg-heading { color: #fff6e6; }
+.gg-lobby .gg-hero-copy button, .lobby-main .filter-bar .host-table-btn {
+  background: var(--op-champagne);
+  color: #241a0b;
+  border-radius: 10px;
+  font-weight: 700;
+}
+.lobby-main .filter-bar .lob-filters-btn {
+  background: #1d1b18;
+  color: #f2dba8;
+  border: 1px solid #665537;
+  border-radius: 10px;
+}
+@media (max-width: 760px) {
+  .lobby-main .filter-bar:has(.host-table-btn) { height: auto; min-height: 56px; }
+  .lobby-main .filter-bar :is(.host-table-btn,.lob-filters-btn) { min-height: 44px; padding: 0 12px; }
+}
+.me-list .me-title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+.me-list .me-title.banner-gold { background: var(--op-champagne); color: #241a0b; }
+.me .me-hero-copy span {
+  color: #f2dba8;
+  background: #191510;
+  border-color: #80673f;
+}
+.gg-lobby .gg-hero { background: var(--op-panel); border-color: #80673f; }
+.gg-lobby .gg-hero::after {
+  background: linear-gradient(90deg, #100e0b 12%, rgba(16,14,11,.88) 40%, rgba(16,14,11,.18) 90%);
+}
+.gg-lobby .gg-heading span {
+  padding: 3px 9px;
+  background: #251f16;
+  border: 1px solid #665537;
+  border-radius: 999px;
+  color: #f2dba8;
+}
+@media (max-width: 360px) {
+  .me-list .me-row { grid-template-columns: 76px minmax(0,1fr) auto; column-gap: 6px; }
+  .me-list .me-title { font-size: 15px; }
+  .me-list .me-prize { min-width: 76px; padding-inline: 5px; }
+}
