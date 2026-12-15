@@ -50,7 +50,7 @@ export function Profile() {
 
   return (
     <PageShell activeTop="poker">
-      <div className="page">
+      <div className="page player-profile">
         <div className="profile-head">
           <div className="avatar-ring" style={{ width: 92, height: 92 }}>
             <div className="inner"><Avatar name={user?.nick || '?'} src={user?.avatar} size={86} /></div>

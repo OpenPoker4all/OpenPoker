@@ -205,7 +205,8 @@ export function Settings() {
   });
   const [draftState, dispatch] = useReducer(draftReducer, EMPTY_DRAFT);
   const [formKey, setFormKey] = useState(0);
-  const [page, setPage] = useState('language');
+  const [page, setPage] = useState(() => tab === 'general' ? 'language' :
+    SETTINGS_PAGES.find(section => section.tab === tab)?.key || 'language');
   const dirty = isDirty(draftState.draft, readSetting);
   const stage = useCallback((key: string, value: string | null) => dispatch({ type: 'stage', key, value }), []);
 
@@ -266,6 +267,15 @@ export function Settings() {
           <button type="button" className="mp-close" aria-label="Close settings" onClick={() => navigate('/')}>✕</button>
         </div>
         <div className="mp-body">
+          <label className="player-section">
+            Section
+            <select value={page} onChange={event => {
+              const section = SETTINGS_PAGES.find(item => item.key === event.target.value);
+              if (section) { setPage(section.key); setTab(section.tab); }
+            }}>
+              {SETTINGS_PAGES.map(section => <option key={section.key} value={section.key}>{section.label}</option>)}
+            </select>
+          </label>
           <aside className="mp-menu" aria-label="Settings sections">
             {SETTINGS_PAGES.map((p) => (
               <button
