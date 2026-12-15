@@ -1,0 +1,72 @@
+.cashier-page .cashier-win, .ocean-window .ocean-pane, .mp-pane .msgs,
+.modal.player-notices { background: #0c0b0b; color: #fff6e6; }
+.cashier-page :is(.cashier-top,.cashier-ledgers article,.cashier-card,.cashier-hist-row),
+.ocean-window :is(.ocean-tiers,.ocean-about,.pmx-card,.ts-card),
+.msgs .msgs-row, .player-notices .list-row {
+  background: var(--op-panel);
+  border: 1px solid var(--op-edge);
+  border-radius: 16px;
+  color: #fff6e6;
+}
+.cashier-page .cashier-win, .mp-pane .msgs, .modal.player-notices {
+  border: 1px solid var(--op-edge);
+  border-radius: 18px;
+}
+.cashier-page .cashier-top { border: 0; border-radius: 0; }
+.cashier-page :is(.cashier-brand b,.cashier-balance strong,.cashier-kicker,.cashier-ledgers a),
+.ocean-window :is(.ocean-caption b,.ocean-more button,.ocean-hero-copy p,.ocean-cashback),
+.player-notices h3, .msgs .msgs-title { color: #efd39a; }
+.cashier-page .cashier-tabs, .msgs .msgs-head, .player-notices .modal-head {
+  background: #100f0e; border-color: var(--op-edge); padding: 10px; gap: 6px;
+}
+.cashier-page .cashier-tabs button, .cashier-page .cashier-amounts button,
+.cashier-page .cashier-export, .msgs .msgs-range button, .ocean-window .ocean-back {
+  background: #1c1a17; color: #efd9ad; border: 1px solid var(--op-edge);
+  border-radius: 10px; min-height: 44px;
+}
+.cashier-page .cashier-tabs button.on, .cashier-page .cashier-amounts button.on,
+.cashier-page .cashier-next, .pshell .ocean-window .mp-menu-item.on, .msgs .msgs-mark {
+  background: var(--op-champagne); color: #241a0b; border: 1px solid #e6c785;
+  border-radius: 10px; min-height: 44px; font-weight: 700; box-shadow: none;
+}
+.cashier-page .cashier-hist-row { margin-top: 8px; padding: 12px; }
+.cashier-page .cashier-hist-desc { overflow-wrap: anywhere; white-space: normal; }
+.ocean-window .ocean-hero {
+  border-radius: 16px; border-color: #80673f;
+  background: radial-gradient(ellipse at 50% 30%, #564121, #211c15 48%, #111012 80%);
+}
+.ocean-window .ocean-hero::before { background: none; }
+.ocean-window .ocean-progress { background: #151312; border-color: #907344; }
+.ocean-window .ocean-progress-fill { background: linear-gradient(90deg,#70511b,#a77825); }
+.ocean-window .ocean-tier-row > span { color: #e8dfd0; }
+.ocean-window .ocean-tier-row > span.on { color: #ffe3a3; background: #45351d; }
+.mp-pane .msgs { overflow: hidden; }
+.msgs .msgs-heading { margin: 18px 14px 6px; font-size: 22px; }
+.msgs .msgs-head { flex-wrap: wrap; }
+.msgs .msgs-range button { width: 44px; }
+.msgs .msgs-list, .player-notices .modal-body { display: grid; gap: 8px; }
+.msgs .msgs-list { padding: 10px; }
+.msgs .msgs-row { padding: 14px; text-align: left; }
+.msgs .msgs-title { white-space: normal; overflow-wrap: anywhere; }
+.msgs .msgs-row.read .msgs-title, .msgs .msgs-date, .msgs .msgs-note { color: #c9c1b2; }
+.msgs .msgs-row:not(.read) { border-left: 3px solid #e6bf77; }
+@media (max-width: 760px) {
+  .pshell .cashier-page, .pshell .ocean-window .ocean-pane, .pshell .mp-pane:has(.msgs) {
+    padding-bottom: calc(var(--ph-nav-h,64px) + 32px + env(safe-area-inset-bottom,0px));
+  }
+  .cashier-page .cashier-tabs, .pshell .ocean-window .mp-menu {
+    display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; padding: 8px;
+  }
+  .pshell .ocean-window .mp-menu-item, .cashier-page .cashier-tabs button {
+    white-space: normal; height: auto; min-height: 44px; padding: 6px;
+  }
+  .msgs .msgs-row { grid-template-columns: auto minmax(0,1fr); gap: 6px 12px; }
+  .msgs .msgs-date { grid-column: 2; text-align: left; }
+}
+.cashier-page .cashier-amounts button small { color: #d7cdbb; }
+.cashier-page .cashier-amounts button.on small { color: #493416; }
+.ocean-window .otc-card { background: var(--op-panel); border-color: var(--op-edge); }
+.ocean-window .otc-card.is-current { border-color: #e6bf77; background: linear-gradient(150deg,#46351c,#181614); }
+.ocean-window .ocean-bubble { background: #f2dba8; color: #241a0b; }
+.ocean-window .ocean-bubble::after { border-right-color: #f2dba8; }
+.pshell .ocean-window .mp-menu-item { text-align: center; justify-content: center; border-radius: 10px; }

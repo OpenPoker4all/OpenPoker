@@ -655,8 +655,8 @@ export function Lobby() {
 
       {notifOpen && (
         <div className="modal-backdrop" onClick={() => setNotifOpen(false)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-head"><h3>Notifications</h3><button className="title-icon" onClick={() => setNotifOpen(false)}>✕</button></div>
+          <div className="modal player-notices" role="dialog" aria-label="Notifications" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-head"><h3>Notifications</h3><button aria-label="Close notifications" className="title-icon" onClick={() => setNotifOpen(false)}>✕</button></div>
             <div className="modal-body" style={{ padding: 0 }}>
               {notifItems.map((n: any, idx: number) => (
                 <div key={n.kind + idx} className="list-row" style={{ borderRadius: 0 }} onClick={() => { setNotifOpen(false); navigate(n.link || '/'); }}>

@@ -55,9 +55,10 @@ export function MessagesPane() {
 
   return (
     <div className="msgs">
+      <h2 className="msgs-heading">Notifications</h2>
       <div className="msgs-head">
         <button type="button" className="msgs-mark" onClick={markAll} disabled={busy || unread === 0}>
-          <span aria-hidden="true">✉</span> Mark All as Read
+          <span aria-hidden="true">✉</span> Mark all as read
         </button>
         <div className="msgs-range">
           <span>{sorted.length ? `${(current - 1) * PAGE + 1}-${Math.min(current * PAGE, sorted.length)} of ${sorted.length}` : '0 of 0'}</span>
@@ -74,11 +75,11 @@ export function MessagesPane() {
             <span className="msgs-date">{fmtDate(item.created_at)}</span>
           </button>
         ))}
-        {items && !slice.length && <div className="msgs-empty">No messages.</div>}
-        {!items && <div className="msgs-empty">Loading messages…</div>}
+        {items && !slice.length && <div className="msgs-empty">No notifications yet.</div>}
+        {!items && <div className="msgs-empty">Loading notifications…</div>}
       </div>
 
-      <div className="msgs-note">If there are more than 200 messages or if messages are older than 6 months, the oldest messages will be deleted.</div>
+      <div className="msgs-note">Open Direct messages below to read and reply to players.</div>
     </div>
   );
 }
