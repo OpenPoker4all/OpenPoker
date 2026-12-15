@@ -278,6 +278,6 @@ test('phone table toasts sit along the top header bar clear of seat 3', () => {
 
 test('PageShell includes mobile back-bar titles for /rewards and /responsible-gaming', () => {
   const shell = read('../src/components/PageShell.tsx');
-  assert.match(shell, /'\/rewards':\s*'OpenPlayers Rewards'/);
+  assert.match(shell, /'\/rewards':\s*'Rewards'/);
   assert.match(shell, /'\/responsible-gaming':\s*'Responsible gaming'/);
 });

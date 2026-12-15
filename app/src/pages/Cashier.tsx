@@ -1,3 +1,4 @@
+import { transactionLabel } from '../lib/transactionLabel';
 import React, { useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api';
 import { useApp } from '../lib/store';
@@ -17,7 +18,7 @@ type Tab = (typeof TABS)[number][0];
 const initialTab = (): Tab => location.hash.includes('tab=clubs') ? 'clubs' : 'play';
 const playMoney = (value: number) => `${(Math.max(0, value || 0) / 100).toLocaleString(appLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Play Money`;
 const ledgerCurrency = (currency?: string) => currency === 'USD' || currency === 'PLAY' ? 'Play Money' : currency || 'units';
-const ledgerMemo = (entry: any) => entry.kind === 'withdraw' ? 'Legacy simulated withdrawal — no money sent' : entry.kind === 'deposit' ? 'Free Play Money top-up' : entry.memo || String(entry.kind).replace(/_/g, ' ');
+const ledgerMemo = (entry: any) => entry.kind === 'withdraw' ? 'Legacy simulated withdrawal — no money sent' : entry.kind === 'deposit' ? 'Free Play Money top-up' : entry.memo || transactionLabel(entry.kind);
 const ledgerValue = (value: number, currency?: string) => currency === 'TICKET' || currency === 'GEM' || currency === 'PLAY' ? value : value / 100;
 const ledgerAmount = (value: number, currency?: string) => `${Math.abs(ledgerValue(value, currency)).toLocaleString(appLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${ledgerCurrency(currency)}`;
 

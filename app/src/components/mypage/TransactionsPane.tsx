@@ -1,3 +1,4 @@
+import { transactionLabel } from '../../lib/transactionLabel';
 import {playMoney} from '../../lib/tournamentMoney';
 import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../../lib/api';
@@ -10,12 +11,6 @@ const CURRENCIES = [
   { key: 'TICKET', label: 'Tickets' },
   { key: 'GEM', label: 'Gems' },
 ] as const;
-
-const CATEGORY: Record<string, string> = {
-  cash_out: 'Cash-out', buy_in: 'Buy-in', bonus: 'Bonus', deposit: 'Deposit',
-  withdraw: 'Withdrawal', rake: 'Rake', tournament: 'Tournament', shop: 'Shop',
-  transfer: 'Transfer', stake: 'Staking', refund: 'Refund',
-};
 
 const PAGE = 10;
 
@@ -74,10 +69,10 @@ export function TransactionsPane() {
               return (
                 <tr key={t.id}>
                   <td className="txp-when">{fmtWhen(t.created_at)}</td>
-                  <td className="txp-desc">{t.memo || CATEGORY[t.kind] || t.kind}</td>
+                  <td className="txp-desc">{t.memo || transactionLabel(t.kind)}</td>
                   <td className={'txp-amount ' + (positive ? 'up' : 'down')}>{positive ? '+' : '-'}{format(t, t.amount)}</td>
                   <td className="txp-avail"><span>Balance after </span>{format(t, t.balance_after ?? 0)}</td>
-                  <td className="txp-cat">{CATEGORY[t.kind] || t.kind}</td>
+                  <td className="txp-cat">{transactionLabel(t.kind)}</td>
                 </tr>
               );
             })}

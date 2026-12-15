@@ -20,7 +20,7 @@ export function PageShell({ activeTop, title: explicitTitle, children, subnav }:
       '/cashier': 'Cashier', '/missions': 'Missions', '/dangg-pass': 'OpenPlayers Pass', '/leaderboard': 'Leaderboard',
       '/tournaments': 'Tournaments', '/slots': 'Slots', '/settings': 'Settings', '/promotions': 'Promotions',
       '/organizers': 'Organizers', '/organiser': 'Organizer', '/creators': 'Creators', '/contributor': 'Creator Studio',
-      '/marketplace': 'Marketplace', '/rewards': 'OpenPlayers Rewards', '/responsible-gaming': 'Responsible gaming',
+      '/marketplace': 'Marketplace', '/rewards': 'Rewards', '/responsible-gaming': 'Responsible gaming',
       '/elo': 'ELO', '/support': 'Support', '/profile': 'Profile', '/hand-history': 'Hand history',
       '/propbet': 'Prop bet', '/ocean': 'OpenPlayers Rewards', '/ggcare': 'Player Care', '/honeymoon': 'Honeymoon', '/admin': 'Admin',
     };
