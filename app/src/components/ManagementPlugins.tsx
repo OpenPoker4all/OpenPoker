@@ -1,12 +1,13 @@
+import { appLocale } from '../lib/appLocale';
 import { useEffect, useState } from 'react';
 import { marketplaceApi, type ManagementAccount, type ManagementAccess, type ManagementMode } from '../lib/marketplace-api';
 import '../management-plugins.css';
 
 const modeLabels: Record<ManagementMode, string> = {
-  off: 'Acces comunitar', observe: 'Pregătire pentru activare', enforce: 'Acces plătit obligatoriu',
+  off: 'Community access', observe: 'Preparing for activation', enforce: 'Paid access required',
 };
 
-function dateLabel(value: string, locale = 'ro-RO') {
+function dateLabel(value: string, locale = appLocale()) {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(date);
 }
@@ -25,37 +26,37 @@ export function ManagementPlugins({ userId, admin = false, onSelect }: {
     setLoading(true); setData(null); setError('');
     const request = userId ? marketplaceApi.managementMine() : marketplaceApi.management().then((catalog) => ({ ...catalog, access: [] }));
     request.then((result) => { if (!cancelled) setData(result); })
-      .catch((failure: unknown) => { if (!cancelled) setError(failure instanceof Error ? failure.message : 'Nu am putut încărca pluginurile.'); })
+      .catch((failure: unknown) => { if (!cancelled) setError(failure instanceof Error ? failure.message : 'Unable to load plugins.'); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [userId, retry]);
 
-  return <section className={`mg-section${admin ? ' mg-section-admin' : ''}`} aria-label="Pluginuri pentru organizatori">
+  return <section className={`mg-section${admin ? ' mg-section-admin' : ''}`} aria-label="Organizer plugins">
     <div className="mg-heading">
-      <div><span className="mg-eyebrow">INSTRUMENTELE ORGANIZATORULUI</span><h3>{admin ? 'Politica pluginurilor' : 'Alegi ce vrei să organizezi.'}</h3></div>
-      <button type="button" className="mg-link" disabled={loading} onClick={() => setRetry((value) => value + 1)}>{loading ? 'Se încarcă…' : 'Actualizează'}</button>
+      <div><span className="mg-eyebrow">ORGANIZER TOOLS</span><h3>{admin ? 'Plugin policy' : 'Choose what to host.'}</h3></div>
+      <button type="button" className="mg-link" disabled={loading} onClick={() => setRetry((value) => value + 1)}>{loading ? 'Loading…' : 'Refresh'}</button>
     </div>
-    <p className="mg-intro">Pluginurile activează administrarea meselor și evenimentelor pe serviciul găzduit. Participarea jucătorilor și jetoanele virtuale sunt separate de aceste licențe.</p>
+    <p className="mg-intro">Plugins let organizers manage tables and events on the hosted service. These licenses are separate from player participation and virtual chips.</p>
     {error && <p className="mg-error" role="alert">{error}</p>}
-    {loading && <p className="mg-loading" role="status">Verificăm disponibilitatea și accesul…</p>}
+    {loading && <p className="mg-loading" role="status">Checking availability and access…</p>}
     {data && <>
-      {admin && <div className="mg-policy"><strong>{modeLabels[data.mode]}</strong><p>{data.mode === 'enforce' ? 'Serverul cere acces plătit activ pentru operațiunile de organizare protejate.' : data.mode === 'observe' ? 'Serverul urmărește operațiunile care vor necesita acces plătit, fără a bloca organizatorii.' : 'Verificarea comercială este oprită pentru această instalare. Publicarea ofertelor nu activează automat restricțiile.'} Politica se configurează la nivelul instalării. Cumpărarea unui plugin nu acordă drepturi de administrator.</p></div>}
+      {admin && <div className="mg-policy"><strong>{modeLabels[data.mode]}</strong><p>{data.mode === 'enforce' ? 'Protected organizer actions require active paid access.' : data.mode === 'observe' ? 'The server tracks actions that will require paid access. Organizers can still use them.' : 'Payment checks are off for this installation. Publishing offers does not enable restrictions.'} This policy applies to the whole installation. Buying a plugin does not grant administrator privileges.</p></div>}
       <div className="mg-grid">
         {data.plugins.map((plugin) => {
           const access = data.access.find((entry) => entry.product_id === plugin.id);
           const available = plugin.implemented;
-          const status = !available ? 'În dezvoltare' : access?.active ? 'Acces plătit activ' : access?.can_manage ? 'Disponibil în această instalare' : data.mode === 'enforce' ? 'Necesită activare' : 'Administrare implementată';
+          const status = !available ? 'In development' : access?.active ? 'Paid access active' : access?.can_manage ? 'Available on this installation' : data.mode === 'enforce' ? 'Activation required' : 'Management supported';
           return <article key={plugin.id} className={`mg-plugin${!available ? ' mg-plugin-planned' : ''}`}>
             <div className="mg-plugin-top"><span className={`mg-status${access?.active ? ' mg-status-active' : ''}`}>{status}</span><span className="mg-plugin-symbol" aria-hidden="true">{plugin.id === 'cash-games-manager' ? '♠' : plugin.id === 'tournaments-manager' ? '♜' : plugin.id === 'spin-and-go-manager' ? '◉' : '◇'}</span></div>
             <h4>{plugin.name}</h4><p>{plugin.summary}</p>
             {plugin.capabilities.length > 0 && <ul>{plugin.capabilities.map((capability) => <li key={capability}>{capability}</li>)}</ul>}
-            {access?.active && <p className="mg-validity">{access.expires_at ? `Valabil până la ${dateLabel(access.expires_at)}` : 'Fără dată de expirare'}</p>}
-            {onSelect && <button className="mg-link" type="button" onClick={() => onSelect(plugin.id)}>{available ? 'Vezi oferta și condițiile' : 'Urmărește disponibilitatea'} <span aria-hidden="true">→</span></button>}
+            {access?.active && <p className="mg-validity">{access.expires_at ? `Valid until ${dateLabel(access.expires_at)}` : 'No expiration date'}</p>}
+            {onSelect && <button className="mg-link" type="button" onClick={() => onSelect(plugin.id)}>{available ? 'View offer and terms' : 'Check availability'} <span aria-hidden="true">→</span></button>}
           </article>;
         })}
       </div>
-      <div className="mg-principles"><p><strong>Perioada plătită este protejată.</strong> Un sold insuficient al editorului oprește vânzările noi, fără să anuleze accesul deja plătit.</p><p><strong>Codul rămâne deschis.</strong> Condițiile serviciului găzduit nu schimbă drepturile AGPL asupra codului OpenPoker.</p></div>
-      {admin && <p className="mg-footnote">Accesul manual din fila „Acces” nu este dovadă de plată. Activarea comercială trebuie legată de o comandă verificată. Încasarea online este încă neactivată.</p>}
+      <div className="mg-principles"><p><strong>Paid access is protected.</strong> If a publisher runs out of credit, new sales pause. Existing paid access continues.</p><p><strong>The code stays open source.</strong> Hosted service terms do not change your AGPL rights to the OpenPoker code.</p></div>
+      {admin && <p className="mg-footnote">Manual access does not prove payment. Link each commercial activation to a verified order. Online payment collection is currently disabled.</p>}
     </>}
   </section>;
 }

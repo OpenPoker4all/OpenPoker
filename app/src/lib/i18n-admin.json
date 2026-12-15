@@ -1,0 +1,1798 @@
+{
+  "Quote on request": {
+    "en": "Quote on request",
+    "ro": "Ofertă la cerere"
+  },
+  "The operation failed. Try again.": {
+    "en": "The operation failed. Try again.",
+    "ro": "Operațiunea nu a reușit. Încearcă din nou."
+  },
+  "Enter a valid price greater than zero. For a free offer, select “Free” pricing.": {
+    "en": "Enter a valid price greater than zero. For a free offer, select “Free” pricing.",
+    "ro": "Introdu un preț valid, mai mare decât zero. Pentru o ofertă gratuită, selectează tarifarea „Gratuit”."
+  },
+  "You can add up to 12 benefits, one per line.": {
+    "en": "You can add up to 12 benefits, one per line.",
+    "ro": "Poți adăuga maximum 12 beneficii, fiecare pe un rând separat."
+  },
+  "Archive this product? It will disappear from the public catalog. Requests and access history are retained.": {
+    "en": "Archive this product? It will disappear from the public catalog. Requests and access history are retained.",
+    "ro": "Arhivezi acest produs? Va dispărea din catalogul public. Solicitările și istoricul accesului se păstrează."
+  },
+  "EDIT PRODUCT": {
+    "en": "EDIT PRODUCT",
+    "ro": "EDITEAZĂ PRODUSUL"
+  },
+  "NEW PRODUCT": {
+    "en": "NEW PRODUCT",
+    "ro": "PRODUS NOU"
+  },
+  "Build your offer": {
+    "en": "Build your offer",
+    "ro": "Construiește oferta"
+  },
+  "Close editor": {
+    "en": "Close editor",
+    "ro": "Închide editorul"
+  },
+  "Product name": {
+    "en": "Product name",
+    "ro": "Numele produsului"
+  },
+  "Public identifier": {
+    "en": "Public identifier",
+    "ro": "Identificator public"
+  },
+  "Lowercase letters, numbers, and hyphens.": {
+    "en": "Lowercase letters, numbers, and hyphens.",
+    "ro": "Litere mici, cifre și cratime."
+  },
+  "Short description": {
+    "en": "Short description",
+    "ro": "Descriere scurtă"
+  },
+  "Full description": {
+    "en": "Full description",
+    "ro": "Descriere completă"
+  },
+  "Product access": {
+    "en": "Product access",
+    "ro": "Acces produs"
+  },
+  "Organizer · active subscription": {
+    "en": "Organizer · active subscription",
+    "ro": "Organizator · abonament activ"
+  },
+  "Player · no organizer subscription": {
+    "en": "Player · no organizer subscription",
+    "ro": "Jucător · fără abonament de organizator"
+  },
+  "Category": {
+    "en": "Category",
+    "ro": "Categorie"
+  },
+  "Product type": {
+    "en": "Product type",
+    "ro": "Tipul produsului"
+  },
+  "Visibility": {
+    "en": "Visibility",
+    "ro": "Vizibilitate"
+  },
+  "Catalog position": {
+    "en": "Catalog position",
+    "ro": "Poziție în catalog"
+  },
+  "Lower numbers appear first.": {
+    "en": "Lower numbers appear first.",
+    "ro": "Numerele mai mici apar primele."
+  },
+  "Pricing": {
+    "en": "Pricing",
+    "ro": "Modalitate de tarifare"
+  },
+  "Admin plugins use a quote or paid pricing.": {
+    "en": "Admin plugins use a quote or paid pricing.",
+    "ro": "Pluginurile de administrare folosesc o ofertă la cerere sau un tarif plătit."
+  },
+  "Plugin orders and commission credits are recorded in USD.": {
+    "en": "Plugin orders and commission credits are recorded in USD.",
+    "ro": "Comenzile de pluginuri și creditele de comision se înregistrează în USD."
+  },
+  "Displayed price": {
+    "en": "Displayed price",
+    "ro": "Preț afișat"
+  },
+  "The displayed value does not enable online payments.": {
+    "en": "The displayed value does not enable online payments.",
+    "ro": "Valoarea afișată nu activează încasarea online."
+  },
+  "Included benefits": {
+    "en": "Included benefits",
+    "ro": "Beneficii incluse"
+  },
+  "One benefit per line, up to 12.": {
+    "en": "One benefit per line, up to 12.",
+    "ro": "Un beneficiu pe rând, maximum 12."
+  },
+  "Feature this product in the catalog": {
+    "en": "Feature this product in the catalog",
+    "ro": "Evidențiază produsul în catalog"
+  },
+  "Drafts and archived products are visible only to admins. Publish as “Available” only an offer you can deliver.": {
+    "en": "Drafts and archived products are visible only to admins. Publish as “Available” only an offer you can deliver.",
+    "ro": "Ciornele și produsele arhivate sunt vizibile doar în admin. Publică drept „Disponibil” numai o ofertă pe care o poți furniza."
+  },
+  "Saving…": {
+    "en": "Saving…",
+    "ro": "Se salvează…"
+  },
+  "Save product": {
+    "en": "Save product",
+    "ro": "Salvează produsul"
+  },
+  "Create product": {
+    "en": "Create product",
+    "ro": "Creează produsul"
+  },
+  "Write a response to the user before making a decision.": {
+    "en": "Write a response to the user before making a decision.",
+    "ro": "Scrie un răspuns pentru utilizator înainte de a lua decizia."
+  },
+  "The decision was saved. The user can see it in their requests.": {
+    "en": "The decision was saved. The user can see it in their requests.",
+    "ro": "Decizia a fost salvată. Utilizatorul o poate vedea în solicitările sale."
+  },
+  "Marketplace requests": {
+    "en": "Marketplace requests",
+    "ro": "Solicitări marketplace"
+  },
+  "Search requests": {
+    "en": "Search requests",
+    "ro": "Caută în solicitări"
+  },
+  "Search for a user, product, or message…": {
+    "en": "Search for a user, product, or message…",
+    "ro": "Caută utilizator, produs sau mesaj…"
+  },
+  "Filter request status": {
+    "en": "Filter request status",
+    "ro": "Filtrează starea solicitării"
+  },
+  "All requests": {
+    "en": "All requests",
+    "ro": "Toate solicitările"
+  },
+  "The response is visible to the requester. Approving a request does not charge a payment or automatically grant service access.": {
+    "en": "The response is visible to the requester. Approving a request does not charge a payment or automatically grant service access.",
+    "ro": "Răspunsul este vizibil pentru solicitant. Aprobarea unei cereri nu încasează o plată și nu acordă automat acces la un serviciu."
+  },
+  "No requests in this list": {
+    "en": "No requests in this list",
+    "ro": "Nicio solicitare în această listă"
+  },
+  "Requests submitted from the public page appear here.": {
+    "en": "Requests submitted from the public page appear here.",
+    "ro": "Cererile trimise din pagina publică apar aici."
+  },
+  "REQUEST #": {
+    "en": "REQUEST #",
+    "ro": "SOLICITAREA #"
+  },
+  "The user requested information without an additional message.": {
+    "en": "The user requested information without an additional message.",
+    "ro": "Utilizatorul a solicitat informații fără un mesaj suplimentar."
+  },
+  "Response to user": {
+    "en": "Response to user",
+    "ro": "Răspuns pentru utilizator"
+  },
+  "Explain availability and next steps…": {
+    "en": "Explain availability and next steps…",
+    "ro": "Explică disponibilitatea și pașii următori…"
+  },
+  "Decline request": {
+    "en": "Decline request",
+    "ro": "Refuză cererea"
+  },
+  "Save response": {
+    "en": "Save response",
+    "ro": "Salvează răspunsul"
+  },
+  "Approve request": {
+    "en": "Approve request",
+    "ro": "Aprobă cererea"
+  },
+  "Prepare order ↗": {
+    "en": "Prepare order ↗",
+    "ro": "Pregătește comanda ↗"
+  },
+  "Prepare access ↗": {
+    "en": "Prepare access ↗",
+    "ro": "Pregătește accesul ↗"
+  },
+  "Select an existing user from the search results.": {
+    "en": "Select an existing user from the search results.",
+    "ro": "Selectează un utilizator existent din rezultatele căutării."
+  },
+  "Select an available product.": {
+    "en": "Select an available product.",
+    "ro": "Selectează un produs disponibil."
+  },
+  "The expiration date must be in the future.": {
+    "en": "The expiration date must be in the future.",
+    "ro": "Data expirării trebuie să fie în viitor."
+  },
+  "Service access was recorded. No payment was charged.": {
+    "en": "Service access was recorded. No payment was charged.",
+    "ro": "Accesul la serviciu a fost înregistrat. Nicio plată nu a fost încasată."
+  },
+  "Revoke access for": {
+    "en": "Revoke access for",
+    "ro": "Revoci accesul pentru"
+  },
+  "user #": {
+    "en": "user #",
+    "ro": "utilizatorul #"
+  },
+  "”? The record remains in history.": {
+    "en": "”? The record remains in history.",
+    "ro": "”? Înregistrarea rămâne în istoric."
+  },
+  "MANUAL ACCESS": {
+    "en": "MANUAL ACCESS",
+    "ro": "ACCES MANUAL"
+  },
+  "Grant access to a service": {
+    "en": "Grant access to a service",
+    "ro": "Acordă acces la un serviciu"
+  },
+  "Record access rights for an available offer. Service delivery follows the offer; this operation does not install modules or charge money.": {
+    "en": "Record access rights for an available offer. Service delivery follows the offer; this operation does not install modules or charge money.",
+    "ro": "Înregistrează dreptul de acces pentru o ofertă disponibilă. Furnizarea serviciului se face conform ofertei; această operațiune nu instalează module și nu încasează bani."
+  },
+  "Admin plugins are activated through a verified paid order in the “Finance and activations” tab. Manual access does not unlock them.": {
+    "en": "Admin plugins are activated through a verified paid order in the “Finance and activations” tab. Manual access does not unlock them.",
+    "ro": "Pluginurile de administrare se activează printr-o comandă plătită verificată în fila „Finanțe și activări”. Accesul manual nu le deblochează."
+  },
+  "Existing user": {
+    "en": "Existing user",
+    "ro": "Utilizator existent"
+  },
+  "Search by name or account, at least two characters.": {
+    "en": "Search by name or account, at least two characters.",
+    "ro": "Caută după nume sau cont, minimum două caractere."
+  },
+  "Search for a user…": {
+    "en": "Search for a user…",
+    "ro": "Caută un utilizator…"
+  },
+  "Change": {
+    "en": "Change",
+    "ro": "Schimbă"
+  },
+  "Searching…": {
+    "en": "Searching…",
+    "ro": "Se caută…"
+  },
+  "No active users found.": {
+    "en": "No active users found.",
+    "ro": "Niciun utilizator activ găsit."
+  },
+  "Available product": {
+    "en": "Available product",
+    "ro": "Produs disponibil"
+  },
+  "Select product": {
+    "en": "Select product",
+    "ro": "Selectează produsul"
+  },
+  "First publish an offer as “Available”. Coming-soon products cannot receive active access.": {
+    "en": "First publish an offer as “Available”. Coming-soon products cannot receive active access.",
+    "ro": "Publică mai întâi o ofertă drept „Disponibil”. Produsele în pregătire nu pot primi acces activ."
+  },
+  "Expires at (local time)": {
+    "en": "Expires at (local time)",
+    "ro": "Expiră la (ora locală)"
+  },
+  "Leave blank for access without an expiration.": {
+    "en": "Leave blank for access without an expiration.",
+    "ro": "Lasă necompletat pentru acces fără termen."
+  },
+  "Internal note": {
+    "en": "Internal note",
+    "ro": "Notă internă"
+  },
+  "Visible only to administrators.": {
+    "en": "Visible only to administrators.",
+    "ro": "Vizibilă doar administratorilor."
+  },
+  "Granting access…": {
+    "en": "Granting access…",
+    "ro": "Se acordă accesul…"
+  },
+  "Grant access": {
+    "en": "Grant access",
+    "ro": "Acordă acces"
+  },
+  "Access register": {
+    "en": "Access register",
+    "ro": "Registrul de acces"
+  },
+  "All records": {
+    "en": "All records",
+    "ro": "Toate înregistrările"
+  },
+  "Revoked": {
+    "en": "Revoked",
+    "ro": "Revocat"
+  },
+  "No records": {
+    "en": "No records",
+    "ro": "Nicio înregistrare"
+  },
+  "Manually granted access appears here with its status and expiration.": {
+    "en": "Manually granted access appears here with its status and expiration.",
+    "ro": "Accesul acordat manual va apărea aici, împreună cu starea și termenul său."
+  },
+  "Granted": {
+    "en": "Granted",
+    "ro": "Acordat"
+  },
+  "Expiration": {
+    "en": "Expiration",
+    "ro": "Expirare"
+  },
+  "Revoke access": {
+    "en": "Revoke access",
+    "ro": "Revocă accesul"
+  },
+  "PUBLIC PAGE": {
+    "en": "PUBLIC PAGE",
+    "ro": "PAGINA PUBLICĂ"
+  },
+  "Marketplace message": {
+    "en": "Marketplace message",
+    "ro": "Mesajul marketplace-ului"
+  },
+  "Request instructions": {
+    "en": "Request instructions",
+    "ro": "Instrucțiuni pentru solicitări"
+  },
+  "Receive new requests": {
+    "en": "Receive new requests",
+    "ro": "Primește solicitări noi"
+  },
+  "Save content": {
+    "en": "Save content",
+    "ro": "Salvează conținutul"
+  },
+  "Organize offers, respond to the community, and manage access.": {
+    "en": "Organize offers, respond to the community, and manage access.",
+    "ro": "Organizează ofertele, răspunde comunității și administrează accesul."
+  },
+  "View page ↗": {
+    "en": "View page ↗",
+    "ro": "Vezi pagina ↗"
+  },
+  "Save or cancel changes before reloading.": {
+    "en": "Save or cancel changes before reloading.",
+    "ro": "Salvează sau anulează modificările înainte de reîncărcare."
+  },
+  "Reload data": {
+    "en": "Reload data",
+    "ro": "Reîncarcă datele"
+  },
+  "Data could not be loaded or saved.": {
+    "en": "Data could not be loaded or saved.",
+    "ro": "Datele nu au putut fi încărcate sau salvate."
+  },
+  "Administration requires an administrator account and the configured private OpenPlayers connection.": {
+    "en": "Administration requires an administrator account and the configured private OpenPlayers connection.",
+    "ro": "Administrarea necesită un cont de administrator și conexiunea privată configurată pentru OpenPlayers."
+  },
+  "Try again": {
+    "en": "Try again",
+    "ro": "Încearcă din nou"
+  },
+  "Loading marketplace administration…": {
+    "en": "Loading marketplace administration…",
+    "ro": "Se încarcă administrarea marketplace-ului…"
+  },
+  "in the admin catalog": {
+    "en": "in the admin catalog",
+    "ro": "în catalogul de administrare"
+  },
+  "visible to the community": {
+    "en": "visible to the community",
+    "ro": "vizibile comunității"
+  },
+  "need a response": {
+    "en": "need a response",
+    "ro": "necesită un răspuns"
+  },
+  "Unexpired manual records": {
+    "en": "Unexpired manual records",
+    "ro": "Înregistrări manuale neexpirate"
+  },
+  "Search catalog": {
+    "en": "Search catalog",
+    "ro": "Caută în catalog"
+  },
+  "Search for a product…": {
+    "en": "Search for a product…",
+    "ro": "Caută un produs…"
+  },
+  "All statuses": {
+    "en": "All statuses",
+    "ro": "Toate stările"
+  },
+  "＋ Add product": {
+    "en": "＋ Add product",
+    "ro": "＋ Adaugă produs"
+  },
+  "No products found": {
+    "en": "No products found",
+    "ro": "Niciun produs găsit"
+  },
+  "Add a new offer or change the filters.": {
+    "en": "Add a new offer or change the filters.",
+    "ro": "Adaugă o ofertă nouă sau schimbă filtrele."
+  },
+  "★ Featured": {
+    "en": "★ Featured",
+    "ro": "★ Evidențiat"
+  },
+  "Archiving…": {
+    "en": "Archiving…",
+    "ro": "Se arhivează…"
+  },
+  "Archive": {
+    "en": "Archive",
+    "ro": "Arhivează"
+  },
+  "Public content was saved.": {
+    "en": "Public content was saved.",
+    "ro": "Conținutul public a fost salvat."
+  },
+  "Changes are stored in the database and admin log.": {
+    "en": "Changes are stored in the database and admin log.",
+    "ro": "Modificările sunt păstrate în baza de date și în jurnalul de administrare."
+  },
+  "Online payments: disabled": {
+    "en": "Online payments: disabled",
+    "ro": "Plăți online: neactivate"
+  },
+  "credits?": {
+    "en": "credits?",
+    "ro": "credite?"
+  },
+  "credits": {
+    "en": "credits",
+    "ro": "credite"
+  },
+  "Requests": {
+    "en": "Requests",
+    "ro": "Solicitări"
+  },
+  "Manual access": {
+    "en": "Manual access",
+    "ro": "Acces manual"
+  },
+  "Content": {
+    "en": "Content",
+    "ro": "Conținut"
+  },
+  "Plugins": {
+    "en": "Plugins",
+    "ro": "Pluginuri"
+  },
+  "Finance and activations": {
+    "en": "Finance and activations",
+    "ro": "Finanțe și activări"
+  },
+  "Draft": {
+    "en": "Draft",
+    "ro": "Ciornă"
+  },
+  "Coming soon": {
+    "en": "Coming soon",
+    "ro": "În pregătire"
+  },
+  "Archived": {
+    "en": "Archived",
+    "ro": "Arhivat"
+  },
+  "Pending": {
+    "en": "Pending",
+    "ro": "În așteptare"
+  },
+  "Approved": {
+    "en": "Approved",
+    "ro": "Aprobat"
+  },
+  "Declined": {
+    "en": "Declined",
+    "ro": "Refuzată"
+  },
+  "One-time payment": {
+    "en": "One-time payment",
+    "ro": "Plată unică"
+  },
+  "Monthly": {
+    "en": "Monthly",
+    "ro": "Lunar"
+  },
+  "Yearly": {
+    "en": "Yearly",
+    "ro": "Anual"
+  },
+  "No expiration": {
+    "en": "No expiration",
+    "ro": "Fără expirare"
+  },
+  "Date unavailable": {
+    "en": "Date unavailable",
+    "ro": "Dată indisponibilă"
+  },
+  "Each benefit can contain up to 160 characters.": {
+    "en": "Each benefit can contain up to 160 characters.",
+    "ro": "Fiecare beneficiu poate avea maximum 160 de caractere."
+  },
+  "User #": {
+    "en": "User #",
+    "ro": "Utilizator #"
+  },
+  "Request #": {
+    "en": "Request #",
+    "ro": "Solicitarea #"
+  },
+  "to “": {
+    "en": "to “",
+    "ro": "la „"
+  },
+  "Access revoked.": {
+    "en": "Access revoked.",
+    "ro": "Accesul a fost revocat."
+  },
+  "Service access": {
+    "en": "Service access",
+    "ro": "Acces la servicii"
+  },
+  "Filter access": {
+    "en": "Filter access",
+    "ro": "Filtrează accesul"
+  },
+  "Active": {
+    "en": "Active",
+    "ro": "Activ"
+  },
+  "Revoking…": {
+    "en": "Revoking…",
+    "ro": "Se revocă…"
+  },
+  "Page title": {
+    "en": "Page title",
+    "ro": "Titlul paginii"
+  },
+  "Introduction": {
+    "en": "Introduction",
+    "ro": "Introducere"
+  },
+  "Pause the form while keeping the catalog and existing requests available.": {
+    "en": "Pause the form while keeping the catalog and existing requests available.",
+    "ro": "Poți opri temporar formularul. Catalogul și solicitările existente rămân disponibile."
+  },
+  "Discard unsaved page changes?": {
+    "en": "Discard unsaved page changes?",
+    "ro": "Renunți la modificările nesalvate ale paginii?"
+  },
+  "OFFER VISIBILITY": {
+    "en": "OFFER VISIBILITY",
+    "ro": "CUM APARE OFERTA"
+  },
+  "How offers appear to the community": {
+    "en": "How offers appear to the community",
+    "ro": "Un catalog clar pentru comunitate"
+  },
+  "Prepare the offer privately.": {
+    "en": "Prepare the offer privately.",
+    "ro": "Pregătești oferta în privat."
+  },
+  "People can preview the offer and express interest.": {
+    "en": "People can preview the offer and express interest.",
+    "ro": "Oamenii pot vedea direcția și își pot exprima interesul."
+  },
+  "Receive requests and grant access to this service.": {
+    "en": "Receive requests and grant access to this service.",
+    "ro": "Poți primi cereri și acorda acces la serviciul oferit."
+  },
+  "Hide the offer from the catalog and retain its history.": {
+    "en": "Hide the offer from the catalog and retain its history.",
+    "ro": "Oferta dispare din catalog; istoricul se păstrează."
+  },
+  "Prices describe each offer. Online payments are disabled in this version of Marketplace.": {
+    "en": "Prices describe each offer. Online payments are disabled in this version of Marketplace.",
+    "ro": "Prețurile descriu oferta. Încasarea online nu este activată în această versiune a marketplace-ului."
+  },
+  "Discard unsaved changes?": {
+    "en": "Discard unsaved changes?",
+    "ro": "Ai modificări nesalvate. Renunți la ele?"
+  },
+  "” was saved.": {
+    "en": "” was saved.",
+    "ro": "” a fost salvat."
+  },
+  "Archive “": {
+    "en": "Archive “",
+    "ro": "Arhivezi „"
+  },
+  "”? This hides the product from the public and preserves requests and existing access.": {
+    "en": "”? This hides the product from the public and preserves requests and existing access.",
+    "ro": "”? Produsul va fi ascuns publicului; solicitările și accesul acordat se păstrează."
+  },
+  "Product archived.": {
+    "en": "Product archived.",
+    "ro": "Produsul a fost arhivat."
+  },
+  "OPENPLAYERS · SALES MANAGEMENT": {
+    "en": "OPENPLAYERS · SALES MANAGEMENT",
+    "ro": "OPENPLAYERS · CONTROL COMERCIAL"
+  },
+  "Reload": {
+    "en": "Reload",
+    "ro": "Reîncarcă"
+  },
+  "Close confirmation": {
+    "en": "Close confirmation",
+    "ro": "Închide confirmarea"
+  },
+  "Products": {
+    "en": "Products",
+    "ro": "Produse"
+  },
+  "Published": {
+    "en": "Published",
+    "ro": "Publicate"
+  },
+  "Pending requests": {
+    "en": "Pending requests",
+    "ro": "Solicitări în așteptare"
+  },
+  "Active manual access": {
+    "en": "Active manual access",
+    "ro": "Acces manual activ"
+  },
+  "Marketplace administration": {
+    "en": "Marketplace administration",
+    "ro": "Administrare marketplace"
+  },
+  "Filter product visibility": {
+    "en": "Filter product visibility",
+    "ro": "Filtrează vizibilitatea produselor"
+  },
+  "Under review": {
+    "en": "Under review",
+    "ro": "În evaluare"
+  },
+  "Suspended": {
+    "en": "Suspended",
+    "ro": "Suspendat"
+  },
+  "Rejected": {
+    "en": "Rejected",
+    "ro": "Respins"
+  },
+  "Awaiting payment": {
+    "en": "Awaiting payment",
+    "ro": "Așteaptă plata"
+  },
+  "Paid": {
+    "en": "Paid",
+    "ro": "Plătită"
+  },
+  "Expired": {
+    "en": "Expired",
+    "ro": "Expirată"
+  },
+  "Cancelled": {
+    "en": "Cancelled",
+    "ro": "Anulată"
+  },
+  "Payment under review": {
+    "en": "Payment under review",
+    "ro": "Plată în verificare"
+  },
+  "Refunded": {
+    "en": "Refunded",
+    "ro": "Rambursată"
+  },
+  "Operation failed.": {
+    "en": "Operation failed.",
+    "ro": "Operațiunea nu a reușit."
+  },
+  "Enter a positive USD amount with up to two decimal places.": {
+    "en": "Enter a positive USD amount with up to two decimal places.",
+    "ro": "Introdu o sumă USD pozitivă, cu maximum două zecimale."
+  },
+  "The amount must be greater than zero.": {
+    "en": "The amount must be greater than zero.",
+    "ro": "Suma trebuie să fie mai mare decât zero."
+  },
+  "Saved, but the list did not refresh. Select Refresh to check the result.": {
+    "en": "Saved, but the list did not refresh. Select Refresh to check the result.",
+    "ro": "Operațiunea a fost înregistrată, dar lista nu s-a actualizat. Apasă „Actualizează” pentru a verifica rezultatul."
+  },
+  "Discard unsaved payment details and open another order?": {
+    "en": "Discard unsaved payment details and open another order?",
+    "ro": "Renunți la datele de plată nesalvate pentru a deschide altă comandă?"
+  },
+  "Discard unsaved changes for this publisher?": {
+    "en": "Discard unsaved changes for this publisher?",
+    "ro": "Renunți la datele nesalvate pentru editorul selectat?"
+  },
+  "Publisher created. Review the account and link its offers next.": {
+    "en": "Publisher created. Review the account and link its offers next.",
+    "ro": "Editorul a fost creat. Urmează evaluarea contului și asocierea ofertelor."
+  },
+  "Order reserved. Commission credits are on hold. Verify the buyer’s payment before activation.": {
+    "en": "Order reserved. Commission credits are on hold. Verify the buyer’s payment before activation.",
+    "ro": "Comanda a fost rezervată. Comisionul este blocat în credite; plata cumpărătorului trebuie verificată înainte de activare."
+  },
+  "Marketplace finance": {
+    "en": "Marketplace finance",
+    "ro": "Finanțe marketplace"
+  },
+  "PAYMENTS AND ACTIVATIONS": {
+    "en": "PAYMENTS AND ACTIVATIONS",
+    "ro": "PLĂȚI ȘI ACTIVĂRI"
+  },
+  "Sales management": {
+    "en": "Sales management",
+    "ro": "Controlul comercial"
+  },
+  "Record publishers, commission credits and verified orders. Verify payments in NervixPay before recording them here. These controls do not transfer funds or issue refunds.": {
+    "en": "Record publishers, commission credits and verified orders. Verify payments in NervixPay before recording them here. These controls do not transfer funds or issue refunds.",
+    "ro": "Înregistrează editorii, creditele de comision și comenzile verificate. În această etapă verifici plățile în NervixPay și înregistrezi rezultatul aici. Aceste operațiuni nu transferă bani și nu trimit rambursări."
+  },
+  "of the buyer’s payment goes directly to the publisher": {
+    "en": "of the buyer’s payment goes directly to the publisher",
+    "ro": "din plata cumpărătorului ajunge direct la editor"
+  },
+  "commission reserved from publisher credits": {
+    "en": "commission reserved from publisher credits",
+    "ro": "comision rezervat din creditele editorului"
+  },
+  "Separate": {
+    "en": "Separate",
+    "ro": "Separat"
+  },
+  "from chips, NervixPay fees and player balances": {
+    "en": "from chips, NervixPay fees and player balances",
+    "ro": "de jetoane, taxe NervixPay și soldurile jucătorilor"
+  },
+  "Organizer service credits": {
+    "en": "Organizer service credits",
+    "ro": "Credite pentru servicii de organizator"
+  },
+  "Record only independently verified USD funding. Use the provider’s unique receipt reference. This form does not transfer funds or issue refunds.": {
+    "en": "Record only independently verified USD funding. Use the provider’s unique receipt reference. This form does not transfer funds or issue refunds.",
+    "ro": "Înregistrează numai finanțare USD verificată independent. Referința trebuie să fie chitanța unică a furnizorului. Formularul nu transferă bani și nu efectuează rambursări."
+  },
+  "Confirm that you independently verified the funding.": {
+    "en": "Confirm that you independently verified the funding.",
+    "ro": "Confirmă verificarea independentă a finanțării."
+  },
+  "Organizer service credits recorded.": {
+    "en": "Organizer service credits recorded.",
+    "ro": "Creditele de servicii ale organizatorului au fost înregistrate."
+  },
+  "User ID": {
+    "en": "User ID",
+    "ro": "ID utilizator"
+  },
+  "Verified amount in USD": {
+    "en": "Verified amount in USD",
+    "ro": "Suma verificată în USD"
+  },
+  "Unique provider receipt reference": {
+    "en": "Unique provider receipt reference",
+    "ro": "Referința unică a chitanței furnizorului"
+  },
+  "I independently verified the USD funding, user, amount and provider receipt.": {
+    "en": "I independently verified the USD funding, user, amount and provider receipt.",
+    "ro": "Am verificat independent finanțarea USD, utilizatorul, suma și chitanța furnizorului."
+  },
+  "Recording…": {
+    "en": "Recording…",
+    "ro": "Se înregistrează…"
+  },
+  "Record organizer credits": {
+    "en": "Record organizer credits",
+    "ro": "Înregistrează creditele organizatorului"
+  },
+  "Manual service credit refunds": {
+    "en": "Manual service credit refunds",
+    "ro": "Rambursări manuale ale creditelor de servicii"
+  },
+  "Reserve the refund before paying externally. This immediately reduces available credits. Mark it paid only after independently verifying the external payment. Cancel only unpaid refunds to restore reserved credits. This process does not transfer funds or automatically refund used services, Cash Chips or subscriptions.": {
+    "en": "Reserve the refund before paying externally. This immediately reduces available credits. Mark it paid only after independently verifying the external payment. Cancel only unpaid refunds to restore reserved credits. This process does not transfer funds or automatically refund used services, Cash Chips or subscriptions.",
+    "ro": "Rezervă rambursarea înainte de plata externă: suma este scoasă imediat din creditele disponibile. Confirmă „plătită” numai după verificarea independentă a plății externe. Anularea este permisă numai cât timp rambursarea externă nu a fost plătită și restabilește creditele rezervate. Acest flux nu rambursează automat servicii consumate, Cash Chips sau abonamente și nu transferă bani."
+  },
+  "Confirm that you reviewed the request before reserving credits.": {
+    "en": "Confirm that you reviewed the request before reserving credits.",
+    "ro": "Confirmă verificarea cererii înainte de rezervare."
+  },
+  "Reserve": {
+    "en": "Reserve",
+    "ro": "Rezervi"
+  },
+  "from the available credits of user #": {
+    "en": "from the available credits of user #",
+    "ro": "din creditele disponibile ale utilizatorului #"
+  },
+  "before issuing an external refund?": {
+    "en": "before issuing an external refund?",
+    "ro": ", înainte de orice rambursare externă?"
+  },
+  "Refund reserved. Pay externally and confirm only after verification.": {
+    "en": "Refund reserved. Pay externally and confirm only after verification.",
+    "ro": "Rambursarea a fost rezervată. Efectuează separat plata externă și confirm-o numai după verificare."
+  },
+  "Amount to reserve in USD": {
+    "en": "Amount to reserve in USD",
+    "ro": "Suma de rezervat în USD"
+  },
+  "Original funding receipt": {
+    "en": "Original funding receipt",
+    "ro": "Chitanța originală a finanțării"
+  },
+  "Refund reason": {
+    "en": "Refund reason",
+    "ro": "Motivul rambursării"
+  },
+  "I verified the user, original receipt, amount and reason. Reserving credits reduces the available balance without sending money.": {
+    "en": "I verified the user, original receipt, amount and reason. Reserving credits reduces the available balance without sending money.",
+    "ro": "Am verificat utilizatorul, chitanța originală, suma și motivul. Înțeleg că rezervarea reduce creditele disponibile, dar nu trimite bani."
+  },
+  "Reserving…": {
+    "en": "Reserving…",
+    "ro": "Se rezervă…"
+  },
+  "Reserve refund before external payment": {
+    "en": "Reserve refund before external payment",
+    "ro": "Rezervă rambursarea înainte de plata externă"
+  },
+  "Recent refunds": {
+    "en": "Recent refunds",
+    "ro": "Rambursări recente"
+  },
+  "No service credit refunds.": {
+    "en": "No service credit refunds.",
+    "ro": "Nicio rambursare de credite servicii."
+  },
+  "· user #": {
+    "en": "· user #",
+    "ro": "· utilizator #"
+  },
+  "Funding": {
+    "en": "Funding",
+    "ro": "Finanțare:"
+  },
+  "· request": {
+    "en": "· request",
+    "ro": "· cerere"
+  },
+  "Reason": {
+    "en": "Reason",
+    "ro": "Motiv:"
+  },
+  "External payment": {
+    "en": "External payment",
+    "ro": "Plată externă:"
+  },
+  "Confirm that you verified the external payment.": {
+    "en": "Confirm that you verified the external payment.",
+    "ro": "Confirmă verificarea plății externe."
+  },
+  "Confirm that external refund": {
+    "en": "Confirm that external refund",
+    "ro": "Confirmi că rambursarea externă"
+  },
+  "was paid and independently verified? This action does not send money.": {
+    "en": "was paid and independently verified? This action does not send money.",
+    "ro": "a fost plătită și verificată independent? Această acțiune nu trimite bani."
+  },
+  "Verified external refund marked as paid.": {
+    "en": "Verified external refund marked as paid.",
+    "ro": "Rambursarea externă verificată a fost marcată ca plătită."
+  },
+  "External payment reference": {
+    "en": "External payment reference",
+    "ro": "Referința plății externe"
+  },
+  "I independently verified the external payment to the user. This form only records proof.": {
+    "en": "I independently verified the external payment to the user. This form only records proof.",
+    "ro": "Am verificat independent plata externă către utilizator. Formularul doar înregistrează dovada."
+  },
+  "Record verified external payment": {
+    "en": "Record verified external payment",
+    "ro": "Marchează plata externă verificată"
+  },
+  "Confirm that the external refund remains unpaid.": {
+    "en": "Confirm that the external refund remains unpaid.",
+    "ro": "Confirmă că rambursarea externă nu a fost plătită."
+  },
+  "Cancel request": {
+    "en": "Cancel request",
+    "ro": "Anulezi cererea"
+  },
+  "and restore": {
+    "en": "and restore",
+    "ro": "și restabilești"
+  },
+  "to available credits?": {
+    "en": "to available credits?",
+    "ro": "în creditele disponibile?"
+  },
+  "Unpaid reservation cancelled and credits restored.": {
+    "en": "Unpaid reservation cancelled and credits restored.",
+    "ro": "Rezervarea extern neplătită a fost anulată, iar creditele au fost restabilite."
+  },
+  "Cancellation reason": {
+    "en": "Cancellation reason",
+    "ro": "Motivul anulării"
+  },
+  "I confirm that no external refund was paid and I verified the cancellation reason.": {
+    "en": "I confirm that no external refund was paid and I verified the cancellation reason.",
+    "ro": "Confirm că nu a fost efectuată nicio rambursare externă și că motivul anulării este verificat."
+  },
+  "Cancel unpaid reservation": {
+    "en": "Cancel unpaid reservation",
+    "ro": "Anulează rezervarea neplătită"
+  },
+  "Loading sales records…": {
+    "en": "Loading sales records…",
+    "ro": "Se încarcă registrele comerciale…"
+  },
+  "Financial data unavailable. Try reloading.": {
+    "en": "Financial data unavailable. Try reloading.",
+    "ro": "Datele financiare nu sunt disponibile. Reîncearcă încărcarea."
+  },
+  "Sales management steps": {
+    "en": "Sales management steps",
+    "ro": "Etapele administrării comerciale"
+  },
+  "Publishers and credits": {
+    "en": "Publishers and credits",
+    "ro": "Editori și credite"
+  },
+  "Offers": {
+    "en": "Offers",
+    "ro": "Oferte"
+  },
+  "Orders and activations": {
+    "en": "Orders and activations",
+    "ro": "Comenzi și activări"
+  },
+  "Registered publishers": {
+    "en": "Registered publishers",
+    "ro": "Editorii înregistrați"
+  },
+  "No publishers yet. Create the first publisher account.": {
+    "en": "No publishers yet. Create the first publisher account.",
+    "ro": "Niciun editor. Creează primul cont comercial."
+  },
+  "Company": {
+    "en": "Company",
+    "ro": "Companie"
+  },
+  "Individual": {
+    "en": "Individual",
+    "ro": "Persoană"
+  },
+  "Balance unavailable": {
+    "en": "Balance unavailable",
+    "ro": "Sold indisponibil"
+  },
+  "Register a publisher": {
+    "en": "Register a publisher",
+    "ro": "Înregistrează un editor"
+  },
+  "Owner user ID": {
+    "en": "Owner user ID",
+    "ro": "ID-ul utilizatorului proprietar"
+  },
+  "Publisher type": {
+    "en": "Publisher type",
+    "ro": "Tipul editorului"
+  },
+  "Public name": {
+    "en": "Public name",
+    "ro": "Numele public"
+  },
+  "NervixPay merchant ID": {
+    "en": "NervixPay merchant ID",
+    "ro": "Merchant ID NervixPay"
+  },
+  "Use the verified merchant ID. Never enter secret keys.": {
+    "en": "Use the verified merchant ID. Never enter secret keys.",
+    "ro": "Identificatorul comerciantului verificat. Nu introduce chei secrete."
+  },
+  "Creating…": {
+    "en": "Creating…",
+    "ro": "Se creează…"
+  },
+  "Create publisher": {
+    "en": "Create publisher",
+    "ro": "Creează editorul"
+  },
+  "Recorded balance": {
+    "en": "Recorded balance",
+    "ro": "Sold înregistrat"
+  },
+  "Reserved": {
+    "en": "Reserved",
+    "ro": "Rezervat"
+  },
+  "Publisher status updated.": {
+    "en": "Publisher status updated.",
+    "ro": "Starea editorului a fost actualizată."
+  },
+  "Review decision": {
+    "en": "Review decision",
+    "ro": "Decizia evaluării"
+  },
+  "Approve": {
+    "en": "Approve",
+    "ro": "Aprobă"
+  },
+  "Suspend sales": {
+    "en": "Suspend sales",
+    "ro": "Suspendă vânzările"
+  },
+  "Reject": {
+    "en": "Reject",
+    "ro": "Respinge"
+  },
+  "Reason for decision": {
+    "en": "Reason for decision",
+    "ro": "Motivul deciziei"
+  },
+  "Record decision": {
+    "en": "Record decision",
+    "ro": "Înregistrează decizia"
+  },
+  "Approving a publisher does not automatically approve a plugin. Suspending sales preserves paid orders.": {
+    "en": "Approving a publisher does not automatically approve a plugin. Suspending sales preserves paid orders.",
+    "ro": "Aprobarea editorului nu aprobă automat un plugin. Suspendarea vânzărilor nu anulează comenzile deja plătite."
+  },
+  "Record commission credits": {
+    "en": "Record commission credits",
+    "ro": "Înregistrează credite de comision"
+  },
+  "Verify the top-up first. A unique reference prevents duplicate entries.": {
+    "en": "Verify the top-up first. A unique reference prevents duplicate entries.",
+    "ro": "Confirmă mai întâi încasarea alimentării. O referință unică protejează împotriva înregistrării repetate."
+  },
+  "Confirm that you verified the top-up or adjustment.": {
+    "en": "Confirm that you verified the top-up or adjustment.",
+    "ro": "Confirmă verificarea alimentării sau ajustării."
+  },
+  "Credits recorded in the publisher ledger.": {
+    "en": "Credits recorded in the publisher ledger.",
+    "ro": "Creditele au fost înregistrate în registrul editorului."
+  },
+  "Amount in USD": {
+    "en": "Amount in USD",
+    "ro": "Suma în USD"
+  },
+  "Entry type": {
+    "en": "Entry type",
+    "ro": "Tipul înregistrării"
+  },
+  "Confirmed top-up": {
+    "en": "Confirmed top-up",
+    "ro": "Alimentare confirmată"
+  },
+  "Documented adjustment": {
+    "en": "Documented adjustment",
+    "ro": "Ajustare justificată"
+  },
+  "Unique receipt or adjustment reference": {
+    "en": "Unique receipt or adjustment reference",
+    "ro": "Referința unică a încasării sau ajustării"
+  },
+  "I verified proof of payment or the reason for the adjustment. This entry does not request payment.": {
+    "en": "I verified proof of payment or the reason for the adjustment. This entry does not request payment.",
+    "ro": "Am verificat dovada încasării sau justificarea ajustării. Această înregistrare nu reprezintă o cerere de plată."
+  },
+  "Record credits": {
+    "en": "Record credits",
+    "ro": "Înregistrează creditele"
+  },
+  "Linked offers": {
+    "en": "Linked offers",
+    "ro": "Oferte asociate"
+  },
+  "No linked offers.": {
+    "en": "No linked offers.",
+    "ro": "Nicio ofertă comercială asociată."
+  },
+  "Link a product to a publisher": {
+    "en": "Link a product to a publisher",
+    "ro": "Asociază produsul cu editorul"
+  },
+  "Set an available product’s fixed USD price in Catalog. This price is independent of game stakes and buy-ins.": {
+    "en": "Set an available product’s fixed USD price in Catalog. This price is independent of game stakes and buy-ins.",
+    "ro": "Configurează în fila Catalog un produs disponibil, cu un preț fix în USD. Prețul rămâne separat de orice miză sau buy-in din joc."
+  },
+  "Offer linked to publisher.": {
+    "en": "Offer linked to publisher.",
+    "ro": "Oferta a fost asociată editorului."
+  },
+  "Product": {
+    "en": "Product",
+    "ro": "Produsul"
+  },
+  "Choose an eligible offer": {
+    "en": "Choose an eligible offer",
+    "ro": "Alege o ofertă eligibilă"
+  },
+  "Approved publisher": {
+    "en": "Approved publisher",
+    "ro": "Editorul aprobat"
+  },
+  "Choose a publisher": {
+    "en": "Choose a publisher",
+    "ro": "Alege editorul"
+  },
+  "Link offer": {
+    "en": "Link offer",
+    "ro": "Asociază oferta"
+  },
+  "No eligible products yet. Set prices in Catalog before creating orders.": {
+    "en": "No eligible products yet. Set prices in Catalog before creating orders.",
+    "ro": "Nu există încă produse eligibile. Stabilește prețurile în Catalog înainte de a crea comenzi."
+  },
+  "Orders": {
+    "en": "Orders",
+    "ro": "Comenzi"
+  },
+  "No reserved orders.": {
+    "en": "No reserved orders.",
+    "ro": "Nu au fost rezervate comenzi."
+  },
+  "Reserve an order": {
+    "en": "Reserve an order",
+    "ro": "Rezervă o comandă"
+  },
+  "Reserve the commission before the organizer pays. The server verifies the offer price and publisher credits.": {
+    "en": "Reserve the commission before the organizer pays. The server verifies the offer price and publisher credits.",
+    "ro": "Rezervă comisionul înainte ca organizatorul să plătească. Serverul verifică prețul ofertei și creditele editorului."
+  },
+  "Buyer user ID": {
+    "en": "Buyer user ID",
+    "ro": "ID-ul utilizatorului cumpărător"
+  },
+  "Choose a product": {
+    "en": "Choose a product",
+    "ro": "Alege produsul"
+  },
+  "Payment to publisher": {
+    "en": "Payment to publisher",
+    "ro": "Plata către editor:"
+  },
+  "· Reserved credits": {
+    "en": "· Reserved credits",
+    "ro": "· Credite rezervate:"
+  },
+  "Reserve commission and order": {
+    "en": "Reserve commission and order",
+    "ro": "Rezervă comisionul și comanda"
+  },
+  "Order": {
+    "en": "Order",
+    "ro": "Comandă"
+  },
+  "Buyer #": {
+    "en": "Buyer #",
+    "ro": "Cumpărător #"
+  },
+  "· Commission": {
+    "en": "· Commission",
+    "ro": "· Comision"
+  },
+  "Reservation expires": {
+    "en": "Reservation expires",
+    "ro": "Rezervarea expiră la"
+  },
+  "1. NervixPay order": {
+    "en": "1. NervixPay order",
+    "ro": "1. Comanda NervixPay"
+  },
+  "Copy the payment quote for this order and merchant. Use the exact token amount from NervixPay.": {
+    "en": "Copy the payment quote for this order and merchant. Use the exact token amount from NervixPay.",
+    "ro": "Copiază oferta de plată creată pentru această comandă și comerciant. Suma în unități de token trebuie preluată exact din NervixPay."
+  },
+  "NervixPay order linked. Confirm only after verifying final payment.": {
+    "en": "NervixPay order linked. Confirm only after verifying final payment.",
+    "ro": "Comanda NervixPay a fost asociată. Confirmă numai după verificarea plății finale."
+  },
+  "NervixPay order ID": {
+    "en": "NervixPay order ID",
+    "ro": "Order ID NervixPay"
+  },
+  "Recipient merchant ID": {
+    "en": "Recipient merchant ID",
+    "ro": "Merchant ID destinatar"
+  },
+  "Network": {
+    "en": "Network",
+    "ro": "Rețea"
+  },
+  "Exact value from NervixPay": {
+    "en": "Exact value from NervixPay",
+    "ro": "Valoarea exactă din NervixPay"
+  },
+  "Token amount in base units": {
+    "en": "Token amount in base units",
+    "ro": "Suma tokenului în unități de bază"
+  },
+  "Enter a whole number without decimals. This is separate from the USD amount and is never recalculated here.": {
+    "en": "Enter a whole number without decimals. This is separate from the USD amount and is never recalculated here.",
+    "ro": "Număr întreg, fără zecimale. Nu este suma USD și nu se recalculează în acest formular."
+  },
+  "Linked order": {
+    "en": "Linked order",
+    "ro": "Comandă asociată"
+  },
+  "Link order evidence": {
+    "en": "Link order evidence",
+    "ro": "Asociază dovada comenzii"
+  },
+  "2. Confirm verified payment": {
+    "en": "2. Confirm verified payment",
+    "ro": "2. Confirmă plata verificată"
+  },
+  "Verify payment in NervixPay before confirming.": {
+    "en": "Verify payment in NervixPay before confirming.",
+    "ro": "Verifică plata în NervixPay înainte de confirmare."
+  },
+  "Payment recorded. Check the order status for activation details.": {
+    "en": "Payment recorded. Check the order status for activation details.",
+    "ro": "Plata a fost înregistrată. Verifică starea comenzii pentru rezultatul activării."
+  },
+  "Unique payment or transaction ID": {
+    "en": "Unique payment or transaction ID",
+    "ro": "ID-ul unic al plății / tranzacției"
+  },
+  "Confirmed payment date and time": {
+    "en": "Confirmed payment date and time",
+    "ro": "Data și ora plății confirmate"
+  },
+  "Enter local time. The form submits it in UTC.": {
+    "en": "Enter local time. The form submits it in UTC.",
+    "ro": "Ora locală; formularul transmite momentul în UTC."
+  },
+  "I verified the final NervixPay payment, recipient, network, token and exact amount. Confirmation records commission and eligible paid access.": {
+    "en": "I verified the final NervixPay payment, recipient, network, token and exact amount. Confirmation records commission and eligible paid access.",
+    "ro": "Am verificat plata finală în NervixPay, destinatarul, rețeaua, tokenul și suma exactă. Confirmarea va înregistra comisionul și accesul plătit eligibil."
+  },
+  "Confirm verified payment": {
+    "en": "Confirm verified payment",
+    "ro": "Confirmă încasarea verificată"
+  },
+  "Release an unpaid reservation": {
+    "en": "Release an unpaid reservation",
+    "ro": "Eliberează o rezervare neplătită"
+  },
+  "Unpaid reservation released.": {
+    "en": "Unpaid reservation released.",
+    "ro": "Rezervarea neplătită a fost eliberată."
+  },
+  "Release reason": {
+    "en": "Release reason",
+    "ro": "Motivul eliberării"
+  },
+  "Release reserved credits": {
+    "en": "Release reserved credits",
+    "ro": "Eliberează creditele rezervate"
+  },
+  "Payment recorded. The server verifies access for the purchased term. Later changes to the publisher balance do not affect that access.": {
+    "en": "Payment recorded. The server verifies access for the purchased term. Later changes to the publisher balance do not affect that access.",
+    "ro": "Plata este înregistrată. Accesul organizatorului se verifică pe server, conform perioadei cumpărate. Soldul ulterior al editorului nu anulează acest drept."
+  },
+  "Record a completed refund": {
+    "en": "Record a completed refund",
+    "ro": "Înregistrează o rambursare deja efectuată"
+  },
+  "Issue and verify the refund through the payment provider. Recording it reverses the commission and revokes access linked to this order.": {
+    "en": "Issue and verify the refund through the payment provider. Recording it reverses the commission and revokes access linked to this order.",
+    "ro": "Efectuează și verifică rambursarea prin canalul de plată. Înregistrarea de aici inversează comisionul și revocă accesul legat de această comandă."
+  },
+  "Confirm proof of refund.": {
+    "en": "Confirm proof of refund.",
+    "ro": "Confirmă dovada rambursării."
+  },
+  "Refund recorded. Commission and order access adjusted.": {
+    "en": "Refund recorded. Commission and order access adjusted.",
+    "ro": "Rambursarea a fost înregistrată. Comisionul și accesul comenzii au fost ajustate."
+  },
+  "Refund reference": {
+    "en": "Refund reference",
+    "ro": "Referința rambursării"
+  },
+  "I verified the full refund to the buyer.": {
+    "en": "I verified the full refund to the buyer.",
+    "ro": "Am verificat rambursarea integrală către cumpărător."
+  },
+  "Record refund": {
+    "en": "Record refund",
+    "ro": "Înregistrează rambursarea"
+  },
+  "Payment needs review. Do not collect another payment or grant manual access to bypass verification. Match the order against the NervixPay receipt.": {
+    "en": "Payment needs review. Do not collect another payment or grant manual access to bypass verification. Match the order against the NervixPay receipt.",
+    "ro": "Plata necesită analiză. Nu încasa din nou și nu crea o activare manuală pentru a ocoli verificarea. Reconciliază comanda și dovada din NervixPay."
+  },
+  "Creators": {
+    "en": "Creators",
+    "ro": "Creatori"
+  },
+  "Organizers and creators": {
+    "en": "Organizers and creators",
+    "ro": "Organizatori și creatori"
+  },
+  "Coupon created. Check the list before creating another.": {
+    "en": "Coupon created. Check the list before creating another.",
+    "ro": "Cuponul a fost creat. Verifică lista înainte să creezi altul."
+  },
+  "Unable to load the list. Reload before creating another code.": {
+    "en": "Unable to load the list. Reload before creating another code.",
+    "ro": "Lista nu s-a încărcat. Reîncarcă înainte de a crea alt cod."
+  },
+  "Enter credits with up to two decimal places.": {
+    "en": "Enter credits with up to two decimal places.",
+    "ro": "Introdu numărul de credite cu maximum două zecimale."
+  },
+  "Create a code for": {
+    "en": "Create a code for",
+    "ro": "Creezi un cod pentru"
+  },
+  "with a maximum budget of": {
+    "en": "with a maximum budget of",
+    "ro": "cu un buget maxim de"
+  },
+  "Coupon created. Copy the code and share it with participants.": {
+    "en": "Coupon created. Copy the code and share it with participants.",
+    "ro": "Cupon creat. Copiază codul și trimite-l participanților."
+  },
+  "Creation failed.": {
+    "en": "Creation failed.",
+    "ro": "Crearea a eșuat."
+  },
+  "Promotional coupons · OpenPlayers Credits": {
+    "en": "Promotional coupons · OpenPlayers Credits",
+    "ro": "Cupoane promoționale · OpenPlayers Credits"
+  },
+  "Each account can use each code once. Participants need an active subscription and enter the code in OpenPlayers Credits.": {
+    "en": "Each account can use each code once. Participants need an active subscription and enter the code in OpenPlayers Credits.",
+    "ro": "Un singur cupon per cont pentru fiecare cod. Participanții au nevoie de un abonament activ și introduc codul în OpenPlayers Credits."
+  },
+  "Who can use this code?": {
+    "en": "Who can use this code?",
+    "ro": "Cine poate folosi codul?"
+  },
+  "Credits per account": {
+    "en": "Credits per account",
+    "ro": "Credite per cont"
+  },
+  "Maximum accounts": {
+    "en": "Maximum accounts",
+    "ro": "Număr maxim de conturi"
+  },
+  "Expires at local time": {
+    "en": "Expires at local time",
+    "ro": "Expiră la ora locală"
+  },
+  "Maximum budget ·": {
+    "en": "Maximum budget ·",
+    "ro": "Buget maxim ·"
+  },
+  "Create coupon": {
+    "en": "Create coupon",
+    "ro": "Creează cupon"
+  },
+  "Reload list": {
+    "en": "Reload list",
+    "ro": "Reîncarcă lista"
+  },
+  "credits per account": {
+    "en": "credits per account",
+    "ro": "credite per cont"
+  },
+  "redemptions ·": {
+    "en": "redemptions ·",
+    "ro": "utilizări ·"
+  },
+  "credits granted": {
+    "en": "credits granted",
+    "ro": "credite acordate"
+  },
+  "Stopped": {
+    "en": "Stopped",
+    "ro": "Oprit"
+  },
+  "Fully redeemed": {
+    "en": "Fully redeemed",
+    "ro": "Epuizat"
+  },
+  "Active until": {
+    "en": "Active until",
+    "ro": "Activ până la"
+  },
+  "Expired on": {
+    "en": "Expired on",
+    "ro": "Expirat la"
+  },
+  "Code copied.": {
+    "en": "Code copied.",
+    "ro": "Cod copiat."
+  },
+  "Select the code and copy it manually.": {
+    "en": "Select the code and copy it manually.",
+    "ro": "Selectează codul și copiază-l manual."
+  },
+  "Copy code": {
+    "en": "Copy code",
+    "ro": "Copiază codul"
+  },
+  "Stop this code? Credits already granted will stay in recipients’ accounts.": {
+    "en": "Stop this code? Credits already granted will stay in recipients’ accounts.",
+    "ro": "Oprești codul? Creditele deja acordate rămân în conturi."
+  },
+  "Code stopped.": {
+    "en": "Code stopped.",
+    "ro": "Cod oprit."
+  },
+  "Check the code status and try again.": {
+    "en": "Check the code status and try again.",
+    "ro": "Verifică starea codului și încearcă din nou."
+  },
+  "Stop": {
+    "en": "Stop",
+    "ro": "Oprește"
+  },
+  "Community access": {
+    "en": "Community access",
+    "ro": "Acces comunitar"
+  },
+  "Preparing for activation": {
+    "en": "Preparing for activation",
+    "ro": "Pregătire pentru activare"
+  },
+  "Paid access required": {
+    "en": "Paid access required",
+    "ro": "Acces plătit obligatoriu"
+  },
+  "Unable to load plugins.": {
+    "en": "Unable to load plugins.",
+    "ro": "Nu am putut încărca pluginurile."
+  },
+  "Organizer plugins": {
+    "en": "Organizer plugins",
+    "ro": "Pluginuri pentru organizatori"
+  },
+  "ORGANIZER TOOLS": {
+    "en": "ORGANIZER TOOLS",
+    "ro": "INSTRUMENTELE ORGANIZATORULUI"
+  },
+  "Plugin policy": {
+    "en": "Plugin policy",
+    "ro": "Politica pluginurilor"
+  },
+  "Choose what to host.": {
+    "en": "Choose what to host.",
+    "ro": "Alegi ce vrei să organizezi."
+  },
+  "Loading…": {
+    "en": "Loading…",
+    "ro": "Se încarcă…"
+  },
+  "Plugins let organizers manage tables and events on the hosted service. These licenses are separate from player participation and virtual chips.": {
+    "en": "Plugins let organizers manage tables and events on the hosted service. These licenses are separate from player participation and virtual chips.",
+    "ro": "Pluginurile activează administrarea meselor și evenimentelor pe serviciul găzduit. Participarea jucătorilor și jetoanele virtuale sunt separate de aceste licențe."
+  },
+  "Checking availability and access…": {
+    "en": "Checking availability and access…",
+    "ro": "Verificăm disponibilitatea și accesul…"
+  },
+  "Protected organizer actions require active paid access.": {
+    "en": "Protected organizer actions require active paid access.",
+    "ro": "Serverul cere acces plătit activ pentru operațiunile de organizare protejate."
+  },
+  "The server tracks actions that will require paid access. Organizers can still use them.": {
+    "en": "The server tracks actions that will require paid access. Organizers can still use them.",
+    "ro": "Serverul urmărește operațiunile care vor necesita acces plătit, fără a bloca organizatorii."
+  },
+  "Payment checks are off for this installation. Publishing offers does not enable restrictions.": {
+    "en": "Payment checks are off for this installation. Publishing offers does not enable restrictions.",
+    "ro": "Verificarea comercială este oprită pentru această instalare. Publicarea ofertelor nu activează automat restricțiile."
+  },
+  "This policy applies to the whole installation. Buying a plugin does not grant administrator privileges.": {
+    "en": "This policy applies to the whole installation. Buying a plugin does not grant administrator privileges.",
+    "ro": "Politica se configurează la nivelul instalării. Cumpărarea unui plugin nu acordă drepturi de administrator."
+  },
+  "In development": {
+    "en": "In development",
+    "ro": "În dezvoltare"
+  },
+  "Paid access active": {
+    "en": "Paid access active",
+    "ro": "Acces plătit activ"
+  },
+  "Available on this installation": {
+    "en": "Available on this installation",
+    "ro": "Disponibil în această instalare"
+  },
+  "Activation required": {
+    "en": "Activation required",
+    "ro": "Necesită activare"
+  },
+  "Management supported": {
+    "en": "Management supported",
+    "ro": "Administrare implementată"
+  },
+  "No expiration date": {
+    "en": "No expiration date",
+    "ro": "Fără dată de expirare"
+  },
+  "View offer and terms": {
+    "en": "View offer and terms",
+    "ro": "Vezi oferta și condițiile"
+  },
+  "Check availability": {
+    "en": "Check availability",
+    "ro": "Urmărește disponibilitatea"
+  },
+  "Paid access is protected.": {
+    "en": "Paid access is protected.",
+    "ro": "Perioada plătită este protejată."
+  },
+  "If a publisher runs out of credit, new sales pause. Existing paid access continues.": {
+    "en": "If a publisher runs out of credit, new sales pause. Existing paid access continues.",
+    "ro": "Un sold insuficient al editorului oprește vânzările noi, fără să anuleze accesul deja plătit."
+  },
+  "The code stays open source.": {
+    "en": "The code stays open source.",
+    "ro": "Codul rămâne deschis."
+  },
+  "Hosted service terms do not change your AGPL rights to the OpenPoker code.": {
+    "en": "Hosted service terms do not change your AGPL rights to the OpenPoker code.",
+    "ro": "Condițiile serviciului găzduit nu schimbă drepturile AGPL asupra codului OpenPoker."
+  },
+  "Manual access does not prove payment. Link each commercial activation to a verified order. Online payment collection is currently disabled.": {
+    "en": "Manual access does not prove payment. Link each commercial activation to a verified order. Online payment collection is currently disabled.",
+    "ro": "Accesul manual din fila „Acces” nu este dovadă de plată. Activarea comercială trebuie legată de o comandă verificată. Încasarea online este încă neactivată."
+  },
+  "Dashboard": {
+    "en": "Dashboard",
+    "ro": "Panou de control"
+  },
+  "Platform": {
+    "en": "Platform",
+    "ro": "Platformă"
+  },
+  "Users": {
+    "en": "Users",
+    "ro": "Utilizatori"
+  },
+  "Cash tables": {
+    "en": "Cash tables",
+    "ro": "Mese cash"
+  },
+  "Wait lists": {
+    "en": "Wait lists",
+    "ro": "Liste de așteptare"
+  },
+  "Branding": {
+    "en": "Branding",
+    "ro": "Identitate vizuală"
+  },
+  "Player reports": {
+    "en": "Player reports",
+    "ro": "Sesizările jucătorilor"
+  },
+  "Chat moderation": {
+    "en": "Chat moderation",
+    "ro": "Moderare chat"
+  },
+  "Snapshots": {
+    "en": "Snapshots",
+    "ro": "Copii de siguranță"
+  },
+  "Stuck flows": {
+    "en": "Stuck flows",
+    "ro": "Operațiuni blocate"
+  },
+  "Audit log": {
+    "en": "Audit log",
+    "ro": "Jurnal de audit"
+  },
+  "Announcements": {
+    "en": "Announcements",
+    "ro": "Anunțuri"
+  },
+  "ADMINISTRATION": {
+    "en": "ADMINISTRATION",
+    "ro": "ADMINISTRARE"
+  },
+  "OPENPLAYERS CONTROL CENTER": {
+    "en": "OPENPLAYERS CONTROL CENTER",
+    "ro": "CENTRUL DE CONTROL OPENPLAYERS"
+  },
+  "Manage the catalog, prices, requests, access and public listings.": {
+    "en": "Manage the catalog, prices, requests, access and public listings.",
+    "ro": "Catalog, prețuri, solicitări, acces și conținut public."
+  },
+  "Check server health, connections, active tables and capacity.": {
+    "en": "Check server health, connections, active tables and capacity.",
+    "ro": "Starea serverului, conexiuni, mese active și capacitate."
+  },
+  "Manage accounts, roles, virtual balances and restrictions.": {
+    "en": "Manage accounts, roles, virtual balances and restrictions.",
+    "ro": "Conturi, roluri, solduri virtuale și restricții."
+  },
+  "Set up tables, virtual stakes and game variants.": {
+    "en": "Set up tables, virtual stakes and game variants.",
+    "ro": "Configurarea meselor, mizelor virtuale și variantelor de joc."
+  },
+  "Manage events, blind structures and tournament progress.": {
+    "en": "Manage events, blind structures and tournament progress.",
+    "ro": "Evenimente, structuri de blinduri și desfășurare."
+  },
+  "Review waiting players and reserved seats.": {
+    "en": "Review waiting players and reserved seats.",
+    "ro": "Cozi de așteptare, locuri rezervate și jucători în așteptare."
+  },
+  "Manage in-app banners and promotions.": {
+    "en": "Manage in-app banners and promotions.",
+    "ro": "Bannerele și promoțiile afișate în aplicație."
+  },
+  "Update the OpenPlayers logo, images and visual identity.": {
+    "en": "Update the OpenPlayers logo, images and visual identity.",
+    "ro": "Logo, imagini și identitatea vizuală OpenPlayers."
+  },
+  "Review player reports and track resolutions.": {
+    "en": "Review player reports and track resolutions.",
+    "ro": "Sesizările jucătorilor și soluționarea lor."
+  },
+  "Moderate table chat.": {
+    "en": "Moderate table chat.",
+    "ro": "Moderarea conversațiilor de la mese."
+  },
+  "Set up missions and virtual chip rewards.": {
+    "en": "Set up missions and virtual chip rewards.",
+    "ro": "Misiuni și recompense în jetoane virtuale."
+  },
+  "Configure game options and platform settings.": {
+    "en": "Configure game options and platform settings.",
+    "ro": "Opțiunile jocului și configurarea platformei."
+  },
+  "Create backups and restore saved data.": {
+    "en": "Create backups and restore saved data.",
+    "ro": "Copii de siguranță și restaurare controlată."
+  },
+  "Find stalled Spin and Cash Chip sessions and see how to resolve them.": {
+    "en": "Find stalled Spin and Cash Chip sessions and see how to resolve them.",
+    "ro": "Spin și Cash Chip blocate, cu ruta care le rezolvă."
+  },
+  "Review changes to virtual balances.": {
+    "en": "Review changes to virtual balances.",
+    "ro": "Istoricul operațiunilor cu solduri virtuale."
+  },
+  "See who changed what and when.": {
+    "en": "See who changed what and when.",
+    "ro": "Cine a făcut modificări și când."
+  },
+  "Send announcements to the OpenPlayers community.": {
+    "en": "Send announcements to the OpenPlayers community.",
+    "ro": "Anunțuri către comunitatea OpenPlayers."
+  },
+  "You have unsaved Marketplace changes. Leave this section?": {
+    "en": "You have unsaved Marketplace changes. Leave this section?",
+    "ro": "Ai modificări nesalvate în Marketplace. Părăsești această secțiune?"
+  },
+  "OpenPlayers administration": {
+    "en": "OpenPlayers administration",
+    "ro": "Administrare OpenPlayers"
+  },
+  "Only administrators can access this area.": {
+    "en": "Only administrators can access this area.",
+    "ro": "Această zonă este rezervată administratorilor."
+  },
+  "Sign in with your administrator account through the private OpenPlayers connection.": {
+    "en": "Sign in with your administrator account through the private OpenPlayers connection.",
+    "ro": "Folosește contul tău de administrator prin conexiunea privată configurată pentru OpenPlayers."
+  },
+  "Sign in": {
+    "en": "Sign in",
+    "ro": "Autentificare"
+  },
+  "Open Marketplace": {
+    "en": "Open Marketplace",
+    "ro": "Deschide Marketplace"
+  },
+  "Admin section": {
+    "en": "Admin section",
+    "ro": "Secțiune de administrare"
+  },
+  "Admin connection unavailable.": {
+    "en": "Admin connection unavailable.",
+    "ro": "Conexiunea de administrare nu este disponibilă."
+  },
+  "Use your private connection and an administrator account.": {
+    "en": "Use your private connection and an administrator account.",
+    "ro": "Folosește accesul privat existent și un cont de administrator."
+  },
+  "Retry": {
+    "en": "Retry",
+    "ro": "Reîncearcă"
+  },
+  "Your platform at a glance": {
+    "en": "Your platform at a glance",
+    "ro": "Platforma ta, într-un singur loc."
+  },
+  "Manage games, community, content and Marketplace services.": {
+    "en": "Manage games, community, content and Marketplace services.",
+    "ro": "Administrează jocurile, comunitatea, conținutul și serviciile Marketplace."
+  },
+  "View Marketplace ↗": {
+    "en": "View Marketplace ↗",
+    "ro": "Vezi Marketplace ↗"
+  },
+  "Search admin areas": {
+    "en": "Search admin areas",
+    "ro": "Caută o zonă de administrare"
+  },
+  "Tables, users, branding…": {
+    "en": "Tables, users, branding…",
+    "ro": "Mese, utilizatori, branding…"
+  },
+  "No matching areas. Try another search.": {
+    "en": "No matching areas. Try another search.",
+    "ro": "Nicio secțiune găsită. Încearcă alt termen."
+  },
+  "Open →": {
+    "en": "Open →",
+    "ro": "Deschide →"
+  },
+  "“{product}” was saved.": {
+    "en": "“{product}” was saved.",
+    "ro": "„{product}” a fost salvat."
+  },
+  "Archive “{product}”? This hides the product from the public and preserves requests and existing access.": {
+    "en": "Archive “{product}”? This hides the product from the public and preserves requests and existing access.",
+    "ro": "Arhivezi „{product}”? Produsul va fi ascuns publicului. Solicitările și accesul acordat se păstrează."
+  },
+  "Revoke access to “{product}” for {user}? The record remains in history.": {
+    "en": "Revoke access to “{product}” for {user}? The record remains in history.",
+    "ro": "Revoci accesul la „{product}” pentru {user}? Înregistrarea rămâne în istoric."
+  },
+  "Reserve {amount} from the available credits of user #{id} before issuing an external refund?": {
+    "en": "Reserve {amount} from the available credits of user #{id} before issuing an external refund?",
+    "ro": "Rezervi {amount} din creditele disponibile ale utilizatorului #{id} înainte de rambursarea externă?"
+  },
+  "Confirm that external refund {ref} was paid and independently verified? This action does not send money.": {
+    "en": "Confirm that external refund {ref} was paid and independently verified? This action does not send money.",
+    "ro": "Confirmi că rambursarea externă {ref} a fost plătită și verificată independent? Această acțiune nu trimite bani."
+  },
+  "Cancel request {id} and restore {amount} to available credits?": {
+    "en": "Cancel request {id} and restore {amount} to available credits?",
+    "ro": "Anulezi cererea {id} și restabilești {amount} în creditele disponibile?"
+  },
+  "Create a code for {audience} with a maximum budget of {amount} credits?": {
+    "en": "Create a code for {audience} with a maximum budget of {amount} credits?",
+    "ro": "Creezi un cod pentru {audience} cu un buget maxim de {amount} credite?"
+  }
+}
