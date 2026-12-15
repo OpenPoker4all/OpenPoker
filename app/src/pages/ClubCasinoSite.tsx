@@ -86,7 +86,7 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
 
   return (
     <PageShell activeTop="organizers" title={casino?.name || 'Club Casino'}>
-      <main className="th-shell op-club-site" style={themeStyle} aria-label="Organizer Casino Website">
+      <main className="page th-shell op-club-site" style={themeStyle} aria-label="Organizer Casino Website">
         {loading ? (
           <section className="th-hero"><div><p className="th-eyebrow">OPENPLAYERS CASINO</p><h1>Loading casino…</h1></div></section>
         ) : error || !casino ? (

@@ -15,6 +15,7 @@ const clubCasinoSource = readFileSync(new URL('../src/pages/ClubCasinoSite.tsx',
 const organizerBillingSource = readFileSync(new URL('../src/components/OrganizerBilling.tsx', import.meta.url), 'utf8');
 
 test('public club casino renders owned plugins and a Marketplace journey', () => {
+  assert.match(clubCasinoSource, /<main className="page th-shell op-club-site"/, "Use the scrollable page inside both app shells");
   assert.match(clubCasinoSource, /casino\.plugins/);
   assert.match(clubCasinoSource, /Marketplace/);
   assert.match(clubCasinoSource, /navigate\('\/marketplace'\)/);
