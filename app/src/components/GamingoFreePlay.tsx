@@ -19,6 +19,7 @@ type DesktopGameBridge = { openGame?: (url: string, title?: string) => Promise<u
 const desktopBridge = () => (typeof window !== 'undefined' ? (window as unknown as { ggDesktop?: DesktopGameBridge }).ggDesktop : undefined);
 
 export function GamingoFreePlay({manage=false}:{manage?:boolean}) {
+  const [featuredId,setFeaturedId]=useState('');
   const [data,setData]=useState<Awaited<ReturnType<typeof api.freeGamingo>>>();
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
@@ -94,12 +95,26 @@ export function GamingoFreePlay({manage=false}:{manage?:boolean}) {
   }
   if(!data || (manage?!data.canManage:!data.installed))return error?<p role="alert">{error}</p>:null;
   if(manage)return <section><h3>Gamingo · Free Play Money</h3>{data.platformPublished&&<p>The platform operator has enabled free demos for everyone.</p>}<button disabled={busy} onClick={install}>{data.organizerInstalled?'Remove organizer activation':'Add to Play Money for everyone'}</button>{error&&<p role="alert">{error}</p>}</section>;
-  const feature=data.games.find(g=>g.id==='astro-orbit-2099'&&g.cover)??data.games.find(g=>g.cover);
+  const picks = ['cauldron-of-chaos','golden-peaks-of-kunlun','monkey-feast','red-horizon','strata'];
+  const rank = (id:string) => picks.includes(id) ? picks.indexOf(id) : picks.length;
+  const featured = data.games.filter(g=>g.cover).sort((a,b)=>rank(a.id)-rank(b.id)).slice(0,5);
+  const feature = featured.find(game => game.id === featuredId) ?? featured[0];
   return <section className="gg-lobby" aria-label="Gamingo Play Money">
     <header className="gg-hero">
-      <ProtectedImage className="gg-hero-art" src="/assets/gamingo/emerald-orbit.webp" alt="" fetchPriority="high" />
-      <div className="gg-hero-copy"><small>OpenPlayers Casino · Play Money</small><h2>Gamingo</h2><p>Free games. No deposits or cash prizes.</p>
-      {feature&&<button onClick={()=>launch(feature.id,feature.title)}><GoldSurfaceLabel>▶ Play {feature.title}</GoldSurfaceLabel></button>}</div>
+      <ProtectedImage className="gg-hero-art" key={feature?.id} src={feature?.cover ?? '/assets/gamingo/emerald-orbit.webp'} alt="" fetchPriority="high" />
+      <div className="gg-hero-copy"><small>Gamingo · Play Money</small>
+        <h2 aria-live="polite">
+          {featured.length ? featured.map(game => (
+            <span key={game.id} aria-hidden={game.id !== feature?.id}>{game.title}</span>
+          )) : 'Gamingo'}
+        </h2><p>Free games. No deposits or cash prizes.</p>
+      {feature&&<button aria-label={'Play featured game: '+feature.title} onClick={()=>launch(feature.id,feature.title)}><GoldSurfaceLabel>▶ Play now</GoldSurfaceLabel></button>}</div>
+      {featured.length > 1 && <div className="gg-picks" role="group" aria-label="Choose featured game">
+        {featured.map(game => <button key={game.id} aria-label={'Show '+game.title}
+          aria-pressed={game.id === feature?.id} onClick={()=>setFeaturedId(game.id)}>
+          <ProtectedImage src={game.cover!} alt="" />
+        </button>)}
+      </div>}
     </header>
     <h3 className="gg-heading">All games <span>{data.games.length}</span></h3>
     {error&&<p role="alert">{error}</p>}

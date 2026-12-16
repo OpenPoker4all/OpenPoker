@@ -3,6 +3,9 @@
 const PROMOS = '/assets/ui/promos';
 
 export const PROMO_ART = Object.freeze({
+  casinoSlots: '/assets/ui/casino-games/hero-slots.webp',
+  casinoCrash: '/assets/ui/casino-games/hero-crash.webp',
+  casinoFreebie: '/assets/ui/casino-games/hero-freebie.webp',
   flipout: `${PROMOS}/promo-flipout.webp`,
   wheel: `${PROMOS}/promo-wheel.webp`,
   wheelPlatinum: `${PROMOS}/promo-wheel-platinum.webp`,

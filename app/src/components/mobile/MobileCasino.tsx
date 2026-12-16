@@ -25,7 +25,7 @@ export function MobileCasino({ top }: { readonly top?: React.ReactNode } = {}) {
     <div className="mc">
       {top}
       <div className="mc-hero">
-        <ProtectedImage src={PROMO_ART.casino} alt="" />
+        <ProtectedImage src={PROMO_ART.casinoSlots} alt="" />
         <span><small>Play-money casino</small><b>Pick a game.<br />Take a seat.</b><em>18+ · chips have no cash value</em></span>
       </div>
       <h1 className="sr-only">Casino</h1>
