@@ -20,7 +20,7 @@ const RETURN_PAGES = {
 };
 
 const ROOT = '/api/marketplace/gamingo';
-const illustratedGames = new Set(['astro-orbit-2099','casino-island','emerald-fortune','exit-wins','gold-rush-gulch','kitsune-lanterns','lucky-pig','neon-drift','outback-gold','pharaohs-final-bet','pharaohs-pyramid','rockfall-riches','shadows-of-the-carpathians','skyward-bust','valkyries-thunder']);
+const illustratedGames = new Set(['astro-orbit-2099', 'casino-island', 'cauldron-of-chaos', 'corebreach', 'emerald-fortune', 'exit-wins', 'gold-rush-gulch', 'golden-peaks-of-kunlun', 'kitsune-lanterns', 'lucky-pig', 'monkey-feast', 'neon-drift', 'nice-try', 'outback-gold', 'pharaohs-final-bet', 'pharaohs-pyramid', 'red-horizon', 'rockfall-riches', 'shadows-of-the-carpathians', 'skyward-bust', 'strata', 'tartarus-shattered', 'valkyries-thunder', 'velvet-climax']);
 
 function requestOrigin(req) {
   if (req.headers?.origin !== undefined) return req.headers.origin;

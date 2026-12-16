@@ -9,9 +9,11 @@ import {gamingoReturnRoute,gamingoReturnUrlRoute} from '../src/lib/gamingoReturn
 test('organizer installs for all players; only fun sessions are signed; expiry and removal stop play', async()=>{
   let member=true, installed=false, user=46, body, status, data, realReply=false;
   const calls=[];
+  const covers = ['cauldron-of-chaos', 'corebreach', 'golden-peaks-of-kunlun', 'monkey-feast', 'nice-try', 'red-horizon', 'strata', 'tartarus-shattered', 'velvet-climax'];
   const provider=createGamingoFunProvider({operatorId:'test',keyId:'key_1234567890abcdef',secret:'test-only',fetchImpl:async(url,init)=>{
     calls.push([url,init]);return {ok:true,json:async()=>init.method==='POST'?{mode:realReply?'real':'fun',currency:'G',launch_url:'https://games.gamingo.partners/play/neon-drift/?session=s1&launch=test-only',embed_url:'https://rgs.gamingo.partners/embed/v1/play?launch=test-only',embedding:{embeddable:true,allowed_origins:['https://dangg.live','https://*.casino.example']}}:
-    {sandbox:true,test_operator:true,games:[{game_id:'neon-drift',title:'Example',enabled:true,maintenance:false,assets:{cover:{url:'https://games.gamingo.partners/img/example.webp'}}}]}};
+    {sandbox:true,test_operator:true,games:[{game_id:'neon-drift',title:'Example',enabled:true,maintenance:false,assets:{cover:{url:'https://games.gamingo.partners/img/example.webp'}}},
+      ...covers.map(game_id => ({game_id,title:game_id,enabled:true,maintenance:false}))]}};
   }});
   const fn=createGamingoRoutes({catalogOwner:'46',funJurisdiction:'intl',getSetting:()=>installed,setSetting:(_,v)=>{installed=v},
     funProvider:()=>provider,requireUser:()=>({id:user}),readBody:()=>body,gamingo:{readiness:()=>({organizer_membership_active:member})},json:(_,s,d)=>{status=s;data=d}});
@@ -21,7 +23,12 @@ test('organizer installs for all players; only fun sessions are signed; expiry a
   assert.equal(await req(12,'POST',{gameId:'neon-drift'},'/launch'),403);
   assert.equal(calls.length,0);
   assert.equal(await req(46,'PUT',{installed:true}),200);
-  assert.equal(await req(12,'GET'),200);assert.deepEqual(data.games,[{id:'neon-drift',title:'Example',cover:'/assets/gamingo/games/neon-drift.webp'}]);
+  assert.equal(await req(12,'GET'),200);assert.deepEqual(data.games.slice(0,1),[{id:'neon-drift',title:'Example',cover:'/assets/gamingo/games/neon-drift.webp'}]);
+  for (const id of covers) {
+    const cover = data.games.find(game => game.id === id)?.cover;
+    assert.equal(cover, '/assets/gamingo/games/' + id + '.webp');
+    assert.equal(readFileSync(new URL('../public' + cover, import.meta.url)).toString('ascii', 8, 12), 'WEBP');
+  }
   assert.equal(await req(12,'POST',{gameId:'neon-drift',mode:'real'},'/launch'),400);
   assert.equal(await req(12,'POST',{gameId:'absent'},'/launch'),404);
   assert.equal(await req(12,'POST',{gameId:'neon-drift'},'/launch'),200);
