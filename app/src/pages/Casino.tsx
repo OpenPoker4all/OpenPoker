@@ -16,7 +16,7 @@ import { AgeNotice } from '../components/AgeNotice';
 import { WinnersTicker } from '../components/WinnersTicker';
 import { loadSlotGames, loadWinners, type WinnerRow } from '../lib/slotGames';
 import { gamesLabel, hubGameCount, slotsWording } from '../lib/casinoHub';
-import { CASINO_ART, PROMO_ART } from '../lib/promoArt';
+import { CASINO_ART } from '../lib/promoArt';
 
 const CASINO_NAV = [
   { key: 'lobby', label: 'Lobby' }, { key: 'roulette', label: 'Roulette' }, { key: 'blackjack', label: 'Blackjack' },
@@ -383,9 +383,9 @@ const HUB_SECTIONS = [
   { key: 'poker', label: 'Poker', keys: ['holdem'] },
 ];
 const HUB_SLIDES = [
-  { key: 'slots', accent: '#f2c45c', art: CASINO_ART.slots, kicker: 'Only on OpenPlayers', title: '', sub: 'Wilds, wheels and clover cash — every one a real playable game.', cta: 'Browse slots', to: '/slots' },
-  { key: 'crash', accent: '#48c8e0', art: CASINO_ART.crash, kicker: 'Crash', title: 'Cash out before it pops.', sub: 'The multiplier climbs until it does not. You decide when to leave.', cta: 'Play Crash', tab: 'crash' },
-  { key: 'freebie', accent: '#c05cff', art: PROMO_ART.freebie, portrait: true, kicker: 'Every day', title: 'Free play chips.', sub: 'Claim the daily freebie and take it straight to the reels.', cta: 'Claim now', to: '/rewards' },
+  { key: 'slots', accent: '#f2c45c', art: '/assets/ui/casino-games/hero-slots.webp', kicker: 'Only on OpenPlayers', title: '', sub: 'Explore the reels with play chips.', cta: 'Browse slots', to: '/slots' },
+  { key: 'crash', accent: '#48c8e0', art: '/assets/ui/casino-games/hero-crash.webp', kicker: 'Crash', title: 'Cash out before it pops.', sub: 'The multiplier climbs until it does not. You decide when to leave.', cta: 'Play Crash', tab: 'crash' },
+  { key: 'freebie', accent: '#c05cff', art: '/assets/ui/casino-games/hero-freebie.webp', kicker: 'Every day', title: 'Free play chips.', sub: 'Claim the daily freebie and take it straight to the reels.', cta: 'Claim now', to: '/rewards' },
 ];
 const KIND_LABEL: Record<string, string> = { slots: 'Slots', roulette: 'Roulette', crash_win: 'Crash', blackjack: 'Blackjack' };
 
@@ -409,6 +409,7 @@ export function Casino() {
     return () => { cancelled = true; };
   }, []);
   useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const id = window.setInterval(() => setSlide((s) => (s + 1) % HUB_SLIDES.length), 6500);
     return () => window.clearInterval(id);
   }, []);
@@ -439,7 +440,7 @@ export function Casino() {
         {access.showGamingo && user && <GamingoFreePlay key={user.id} />}
         <div className="casino-hero" aria-roledescription="carousel" aria-label="Casino highlights">
           {slides.map((s, i) => (
-            <div key={s.key} data-slide={s.key} className={'casino-hero-slide' + (i === slide ? ' on' : '') + (s.portrait ? ' is-portrait' : '')} style={{ ['--accent' as any]: s.accent }} aria-hidden={i !== slide}>
+            <div key={s.key} data-slide={s.key} className={'casino-hero-slide' + (i === slide ? ' on' : '')} style={{ ['--accent' as any]: s.accent }} aria-hidden={i !== slide}>
               <img className="casino-hero-backdrop" src={s.art} alt="" aria-hidden="true" />
               <img className="casino-hero-art" src={s.art} alt="" />
               <div className="casino-hero-copy">
