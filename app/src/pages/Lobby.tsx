@@ -701,7 +701,7 @@ export function Lobby() {
             <span className="sheet-grip" aria-hidden="true" />
             <div className="modal-head">
               <h3>Buy-in · {buyinTable.name}</h3>
-              <button className="title-icon" onClick={() => setBuyinTable(null)}>✕</button>
+              <button className="title-icon" aria-label="Close buy-in" onClick={() => setBuyinTable(null)}>✕</button>
             </div>
             <div className="modal-body">
               <div className="between" style={{ marginBottom: 12 }}>
@@ -726,9 +726,9 @@ export function Lobby() {
                 <label className="field-check"><input type="checkbox" checked={insuredSpin} onChange={e => setInsuredSpin(e.target.checked)} /> Add Spin insurance · {spinChips(buyin)}</label>
                 <p>On ×2, your entry and insurance cost are returned immediately. You still play for the prize. Other multipliers pay no insurance refund.</p>
               </div> : <>              <div className="field">
-                <label>Buy-in amount</label>
+                <label htmlFor="table-buyin">Buy-in amount</label>
                 <input
-                  type="range"
+                  id="table-buyin" type="range"
                   min={buyinTable.min_buyin}
                   max={Math.min(buyinTable.max_buyin, Math.max(buyinTable.chip_economy ? (buyinTable.organizer_balance ?? buyinTable.max_buyin) : (user?.balance ?? buyinTable.min_buyin), buyinTable.min_buyin))}
                   step={buyinTable.chip_economy ? 1 : buyinStep(buyinTable)}

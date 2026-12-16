@@ -126,6 +126,7 @@ import './desktop-casino-fixes.css';
 import './player-gold.css';
 import './player-services.css';
 import './game-lobbies.css';
+import './game-dialogs.css';
 
 // Remove credentials retained by older clients, even for already signed-in users.
 try { localStorage.removeItem('ggpoker.rememberPassword'); } catch { /* storage unavailable */ }

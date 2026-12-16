@@ -82,6 +82,14 @@ function LateRegRings({ endsAt }: { endsAt: number }) {
   );
 }
 
+// Only shorten exact multiples so the clock never rounds a blind or ante.
+function clockChips(value: number) {
+  for (const [unit, suffix] of [[1e9, 'B'], [1e6, 'M']] as const) {
+    if (value >= unit && value % unit === 0) return (value / unit).toLocaleString(appLocale()) + suffix;
+  }
+  return value.toLocaleString(appLocale());
+}
+
 function ClockRing({ t, d }: { t: any; d: TournamentDetail | null }) {
   const clock = d?.clock;
   const late = Boolean(d?.lateReg.open && d.lateReg.endsAt);
@@ -92,9 +100,9 @@ function ClockRing({ t, d }: { t: any; d: TournamentDetail | null }) {
         {late && <LateRegRings endsAt={d!.lateReg.endsAt!} />}
         <small>{d?.lateReg.open ? 'Late Reg.' : 'Level'}</small>
         <b>{clock.level}</b>
-        <span>{clock.sb.toLocaleString(appLocale())}/{clock.bb.toLocaleString(appLocale())}</span>
+        <span>{clockChips(clock.sb)}/<wbr />{clockChips(clock.bb)}</span>
         {d?.breaks?.nextBreakAt && <em>{d.breaks.onBreak ? 'Break ends' : 'Break in'} <Countdown to={new Date(d.breaks.breakEndsAt ?? d.breaks.nextBreakAt).toISOString()} /></em>}
-        {clock.ante > 0 && <small>BB ante {clock.ante.toLocaleString(appLocale())}</small>}
+        {clock.ante > 0 && <small>BB ante {clockChips(clock.ante)}</small>}
         {!d?.breaks?.onBreak && clock.levelEndsAt && <em>Next <Countdown to={new Date(clock.levelEndsAt).toISOString()} /></em>}
       </div>
     );
