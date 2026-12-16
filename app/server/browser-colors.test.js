@@ -31,3 +31,9 @@ test('Samsung browser prize amounts remain readable without clipped gradients', 
   const css = await readFile(new URL('../src/components/browser-surface.css', import.meta.url), 'utf8');
   assert.ok(/\.me:has\(\.browser-image\) \.me-prize b\s*\{\s*background: none; color: #fff3cc;/.test(css));
 });
+
+test('Casino featured selectors size the Samsung canvas like the original cover', async () => {
+  const { readFileSync } = await import('node:fs');
+  const css = readFileSync(new URL('../src/game-lobbies.css', import.meta.url), 'utf8');
+  assert.match(css, /\.gg-picks :is\(img, canvas\.browser-image\)\s*\{[^}]*width:100%; height:100%; object-fit:cover/);
+});
