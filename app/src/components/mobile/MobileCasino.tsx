@@ -5,7 +5,7 @@ import { loadSlotGames, loadWinners, type WinnerRow } from '../../lib/slotGames'
 import { slotsWording } from '../../lib/casinoHub';
 import { WinnersTicker } from '../WinnersTicker';
 import { CASINO_GAMES } from './casinoGames';
-import { CASINO_ART } from '../../lib/promoArt';
+import { CASINO_ART, PROMO_ART } from '../../lib/promoArt';
 
 const KIND_LABEL: Record<string, string> = { slots: 'Slots', roulette: 'Roulette', crash_win: 'Crash', blackjack: 'Blackjack' };
 
@@ -25,7 +25,7 @@ export function MobileCasino({ top }: { readonly top?: React.ReactNode } = {}) {
     <div className="mc">
       {top}
       <div className="mc-hero">
-        <ProtectedImage src="/assets/ui/casino-games/hero-slots.webp" alt="" />
+        <ProtectedImage src={PROMO_ART.casinoSlots} alt="" />
         <span><small>Play-money casino</small><b>Pick a game.<br />Take a seat.</b><em>18+ · chips have no cash value</em></span>
       </div>
       <h1 className="sr-only">Casino</h1>

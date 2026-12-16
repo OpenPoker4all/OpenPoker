@@ -16,7 +16,7 @@ import { AgeNotice } from '../components/AgeNotice';
 import { WinnersTicker } from '../components/WinnersTicker';
 import { loadSlotGames, loadWinners, type WinnerRow } from '../lib/slotGames';
 import { gamesLabel, hubGameCount, slotsWording } from '../lib/casinoHub';
-import { CASINO_ART } from '../lib/promoArt';
+import { CASINO_ART, PROMO_ART } from '../lib/promoArt';
 
 const CASINO_NAV = [
   { key: 'lobby', label: 'Lobby' }, { key: 'roulette', label: 'Roulette' }, { key: 'blackjack', label: 'Blackjack' },
@@ -383,9 +383,9 @@ const HUB_SECTIONS = [
   { key: 'poker', label: 'Poker', keys: ['holdem'] },
 ];
 const HUB_SLIDES = [
-  { key: 'slots', accent: '#f2c45c', art: '/assets/ui/casino-games/hero-slots.webp', kicker: 'Only on OpenPlayers', title: '', sub: 'Explore the reels with play chips.', cta: 'Browse slots', to: '/slots' },
-  { key: 'crash', accent: '#48c8e0', art: '/assets/ui/casino-games/hero-crash.webp', kicker: 'Crash', title: 'Cash out before it pops.', sub: 'The multiplier climbs until it does not. You decide when to leave.', cta: 'Play Crash', tab: 'crash' },
-  { key: 'freebie', accent: '#c05cff', art: '/assets/ui/casino-games/hero-freebie.webp', kicker: 'Every day', title: 'Free play chips.', sub: 'Claim the daily freebie and take it straight to the reels.', cta: 'Claim now', to: '/rewards' },
+  { key: 'slots', accent: '#f2c45c', art: PROMO_ART.casinoSlots, kicker: 'Only on OpenPlayers', title: '', sub: 'Explore the reels with play chips.', cta: 'Browse slots', to: '/slots' },
+  { key: 'crash', accent: '#48c8e0', art: PROMO_ART.casinoCrash, kicker: 'Crash', title: 'Cash out before it pops.', sub: 'The multiplier climbs until it does not. You decide when to leave.', cta: 'Play Crash', tab: 'crash' },
+  { key: 'freebie', accent: '#c05cff', art: PROMO_ART.casinoFreebie, kicker: 'Every day', title: 'Free play chips.', sub: 'Claim the daily freebie and take it straight to the reels.', cta: 'Claim now', to: '/rewards' },
 ];
 const KIND_LABEL: Record<string, string> = { slots: 'Slots', roulette: 'Roulette', crash_win: 'Crash', blackjack: 'Blackjack' };
 
