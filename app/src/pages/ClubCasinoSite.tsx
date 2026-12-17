@@ -70,7 +70,10 @@ function CrownSpotlight({ casino, now }: { casino: TenantCasino; now: number }) 
           <span aria-hidden="true">♛</span><bdi>{nick}</bdi>
           <time dateTime={start}>{new Date(start).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'Europe/Bucharest'})}</time>
         </li>)}</ol>
-        {limit < champions.length && <button type="button" className="th-btn" onClick={()=>setLimit(n=>n+10)}>Earlier champions</button>}
+        {champions.length > 5 && <button type="button" className="th-btn" aria-expanded={limit > 5}
+          onClick={()=>setLimit(limit >= champions.length ? 5 : limit+10)}>
+          {limit >= champions.length ? 'Show latest five' : 'Earlier champions'}
+        </button>}
       </> : <p>Win Sunday Crown to earn a permanent profile badge and a place here.</p>}
     </section>
   </section>;
@@ -104,7 +107,7 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
     return () => { live = false; };
   }, [slug, user?.id]);
 
-  const hasCrown = Boolean(casino?.crownChampions?.length || casino?.crownBoard || casino?.liveTournaments?.some(t => t.clubInvite));
+  const hasCrown = Boolean(casino?.crownChampions != null || casino?.crownBoard || casino?.liveTournaments?.some(t => t.clubInvite));
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     if (!hasCrown) return;

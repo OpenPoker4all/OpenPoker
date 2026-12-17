@@ -63,11 +63,13 @@ export function initSundayCrown(db) {
 
 // Titles outlive tournament cleanup. Resolve display names at read time.
 export function crownChampions(db, owner) {
-  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE name='sunday_crown_titles'").get()) return [];
-  return db.prepare(`SELECT c.start_at AS start,
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE name='sunday_crown_titles'").get()) return null;
+  const titles = db.prepare(`SELECT c.start_at AS start,
     CASE WHEN u.deleted_at IS NULL AND u.banned=0 THEN u.nick ELSE 'Player' END AS nick
     FROM sunday_crown_titles c LEFT JOIN users u ON u.id=c.user_id
     WHERE c.owner_id=? ORDER BY c.start_at DESC`).all(owner);
+  return titles.length || db.prepare('SELECT 1 FROM sunday_crown_series WHERE owner_id=? AND enabled=1').get(owner)
+    ? titles : null;
 }
 
 export function crownWins(db, id) {

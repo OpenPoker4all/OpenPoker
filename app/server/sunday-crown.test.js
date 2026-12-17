@@ -75,6 +75,7 @@ test('Club publishes only its weekly free entry, survives retries and accepts gu
     for (let n=0;n<2;n++) recordCrownPlaces(db,second.id,players[0].id,[runnerUp,{id:999,place:11}]);
     assert.equal(crownLeaderboard(db,user.id),null);
     assert.equal(crownWins(db,players[0].id),0);
+    assert.deepEqual(crownChampions(db,user.id),[]);
     db.prepare("UPDATE tournaments SET status='completed' WHERE id=?").run(second.id);
     const board=(await srv.get('/api/tenant?slug='+slug)).data.casino.crownBoard;
     assert.deepEqual(board.places,players.map(({id},i)=>({place:i+1,nick:db.prepare('SELECT nick FROM users WHERE id=?').get(id).nick})));
@@ -82,7 +83,7 @@ test('Club publishes only its weekly free entry, survives retries and accepts gu
     initSundayCrown(db);
     assert.equal(crownWins(db,players[0].id),1);
     assert.equal(crownWins(db,players[1].id),0);
-    assert.deepEqual(crownChampions(db,user.id+1),[]);
+    assert.equal(crownChampions(db,user.id+1),null);
     assert.equal((await srv.get('/api/users/'+players[0].id+'/profile',{token})).data.crownWins,1);
     assert.equal((await srv.get('/api/me/crown',{token})).data.wins,0);
     publishSundayCrowns(db,Date.parse(second.start_at));
