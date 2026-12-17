@@ -78,5 +78,10 @@ test('Club publishes only its weekly free entry, survives retries and accepts gu
     const board=(await srv.get('/api/tenant?slug='+slug)).data.casino.crownBoard;
     assert.deepEqual(board.places,players.map(({id},i)=>({place:i+1,nick:db.prepare('SELECT nick FROM users WHERE id=?').get(id).nick})));
     assert.equal(crownLeaderboard(db,user.id+1),null);
+    publishSundayCrowns(db,Date.parse(second.start_at));
+    const [next]=await listed();
+    db.prepare("UPDATE tournaments SET status='completed',enabled=0 WHERE id=?").run(next.id);
+    assert.deepEqual(await listed(),[]);
+    assert.deepEqual((await srv.get('/api/tenant?slug='+slug)).data.casino.crownBoard,board);
   } finally { db?.close();await srv.stop(); }
 });

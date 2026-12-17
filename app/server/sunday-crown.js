@@ -111,7 +111,9 @@ export function crownLeaderboard(db, owner) {
   const event = db.prepare(`SELECT e.tournament_id,e.start_at FROM sunday_crown_events e
     JOIN tournaments t ON t.id=e.tournament_id AND t.owner_id=e.owner_id
     WHERE e.owner_id=? AND t.status='completed' AND t.play_money=1 AND t.private=1
-    AND t.chip_economy=0 AND t.buyin=0 AND t.fee=0 ORDER BY e.start_at DESC LIMIT 1`).get(owner);
+    AND t.chip_economy=0 AND t.buyin=0 AND t.fee=0
+    AND EXISTS (SELECT 1 FROM sunday_crown_places p WHERE p.tournament_id=e.tournament_id)
+    ORDER BY e.start_at DESC LIMIT 1`).get(owner);
   if (!event) return null;
   const places = db.prepare(`SELECT p.place, CASE WHEN u.deleted_at IS NULL AND u.banned=0
     THEN u.nick ELSE 'Player' END AS nick FROM sunday_crown_places p

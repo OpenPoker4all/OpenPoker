@@ -48,7 +48,7 @@ function CrownSpotlight({ casino, now }: { casino: TenantCasino; now: number }) 
       <p>Free entry · 20:00 Bucharest</p>
       {seconds > 0 ? <div className="crown-clock" role="timer" aria-label="Time until Sunday Crown">
         {['Days','Hours','Min','Sec'].map((unit,i) => <div key={unit}><b>{String(parts[i]).padStart(2,'0')}</b>{unit}</div>)}
-      </div> : <strong>{event ? 'Registration closed' : 'In play'}</strong>}
+      </div> : <strong>{event ? 'Registration closed' : casino.liveTournaments?.some(t => t.clubInvite && t.status === 'running') ? 'In play' : 'Next date to be confirmed'}</strong>}
       {event?.clubInvite && seconds > 0 && <button className="th-btn th-btn-primary" type="button"
         onClick={() => navigate('/tournaments?' + new URLSearchParams({id:event.id,invite:event.clubInvite!}))}>View free tournament</button>}
     </div>
@@ -92,7 +92,7 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
     return () => { live = false; };
   }, [slug, user?.id]);
 
-  const hasCrown = casino?.liveTournaments?.some(t => t.clubInvite);
+  const hasCrown = Boolean(casino?.crownBoard || casino?.liveTournaments?.some(t => t.clubInvite));
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     if (!hasCrown) return;
@@ -311,7 +311,7 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
             )}
 
             <section style={{ marginBottom: 22 }}>
-              {casino.liveTournaments?.some(t => t.clubInvite) ? <CrownSpotlight casino={casino} now={now} /> :
+              {hasCrown ? <CrownSpotlight casino={casino} now={now} /> :
               <div className="club-marquee club-events-art">
                 <ClubScene art="creatives/tourn-masters" />
                 <span>Private club events</span>
