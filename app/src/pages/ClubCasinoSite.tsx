@@ -100,7 +100,7 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
     return () => window.clearInterval(timer);
   }, [hasCrown]);
   useEffect(() => {
-    if (!hasCrown) return;
+    if (!hasCrown || joinBusy || loading) return;
     let active = true;
     let latest = 0;
     const timer = window.setInterval(async () => {
@@ -109,13 +109,13 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
       try {
         const { casino: fresh } = await tenantApi.current(slug);
         if (!active || request !== latest || !fresh) return;
-        setCasino(previous => previous?.ownerId === fresh.ownerId ? {
-          ...previous, liveTournaments: fresh.liveTournaments, crownBoard: fresh.crownBoard,
-        } : previous);
+        if (fresh.ownerId !== casino?.ownerId) return;
+        if (fresh.membershipStatus !== casino.membershipStatus) setJoinNotice('');
+        setCasino(fresh);
       } catch { /* Keep the last confirmed edition during a network interruption. */ }
     }, 30000);
     return () => { active = false; window.clearInterval(timer); };
-  }, [hasCrown, slug, user?.id]);
+  }, [hasCrown, slug, user?.id, joinBusy, loading, casino?.ownerId, casino?.membershipStatus]);
 
   const isOwner = Boolean(user && casino && user.id === casino.ownerId);
   const chipUnit = casino?.chipUnit || 'PTS';
