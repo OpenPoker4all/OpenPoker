@@ -1,3 +1,4 @@
+import { MyChampionBadge } from '../ChampionBadge';
 import { playMoney } from '../../lib/tournamentMoney';
 import React, { useMemo, useRef, useState } from 'react';
 import { api } from '../../lib/api';
@@ -95,6 +96,7 @@ export function ProfilePane() {
         <h2>Your avatar and nickname</h2>
         <p>Choose a portrait or upload a PNG, JPEG or WebP under 8 MB. Uploaded images are centre-cropped to a square. Preview your choice, then select Apply to save.</p>
       </header>
+      <MyChampionBadge key={user?.id} />
       <div className="mpp-head">
         <div className="mpp-portrait">
           <img src={selected || '/assets/avatars/gg-05.jpg'} alt="Selected avatar preview" />

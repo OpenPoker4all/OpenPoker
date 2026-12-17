@@ -55,6 +55,7 @@ export type TenantCasino = {
     rake_percent: number;
     rake_cap: number;
   }>;
+  crownChampions?: Array<{start:string; nick:string}> | null;
   crownBoard?: { start: string; places: Array<{ place: number; nick: string }> } | null;
   liveTournaments?: Array<{
     play_money?: number;

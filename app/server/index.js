@@ -145,7 +145,7 @@ import { createWorldBridge } from './world-bridge.js';
 import { createClubSubscriptions } from './club-subscriptions.js';
 import { SHOWCASE_FORMATS, SHOWCASE_RULES, isShowcaseId, planShowcase, showcaseRegistrants } from './showcase-tournaments.js';
 import { pickTvTables, tvView } from './tv.js';
-import { initSundayCrown, publishSundayCrowns, enableSundayCrown, recordCrownPlaces } from './sunday-crown.js';
+import { crownWins, initSundayCrown, publishSundayCrowns, enableSundayCrown, recordCrownPlaces } from './sunday-crown.js';
 import { canTopUpWithBots, houseEventAction, isHouseEvent, nextDailyStart } from './tournament-recurrence.js';
 import { isMysteryBattle, mysteryBattleDescriptor, tagMysteryBattleHand, mysteryBattleBountyActive, settledBattleBounty, MYSTERY_BATTLE_ENVELOPES, MYSTERY_BATTLE_RULES } from './mystery-battle-runtime.js';
 import { mysteryBattleAwards } from './mystery-battle-settlement.js';
@@ -3570,6 +3570,10 @@ const server = http.createServer(async (req, res) => {
     }
 
     // ---------- me ----------
+    if (p === '/api/me/crown' && req.method === 'GET') {
+      const u = requireUser(req, res); if (!u) return;
+      return json(res,200,{wins:crownWins(db,u.id)});
+    }
     if (p === '/api/me') {
       const reqToken = tokenFrom(req);
       const u = requireUser(req, res); if (!u) return;
@@ -5233,6 +5237,7 @@ const server = http.createServer(async (req, res) => {
       const pending = db.prepare("SELECT 1 FROM friend_requests WHERE from_id = ? AND to_id = ? AND status = 'pending'").get(viewer.id, id);
       return json(res, 200, {
         user: { id: target.id, nick: target.nick, avatar: target.avatar, vip_level: target.vip_level, country: target.country, created_at: target.created_at },
+        crownWins: crownWins(db, id),
         stats: { played, won, biggest },
         ...(PUBLIC_PROFILE_STATS.read(id)||{}),
         friend: !!friend, pending: !!pending,

@@ -39,7 +39,41 @@ export function initSundayCrown(db) {
     tournament_id TEXT NOT NULL REFERENCES sunday_crown_events(tournament_id) ON DELETE CASCADE,
     place INTEGER NOT NULL CHECK(place BETWEEN 1 AND 10), user_id INTEGER NOT NULL,
     PRIMARY KEY(tournament_id,place)
-  )`);
+  );
+  CREATE TABLE IF NOT EXISTS sunday_crown_titles (
+    owner_id INTEGER NOT NULL, start_at TEXT NOT NULL, user_id INTEGER NOT NULL,
+    PRIMARY KEY(owner_id,start_at)
+  );
+  CREATE INDEX IF NOT EXISTS crown_winners ON sunday_crown_titles(user_id,start_at);
+  CREATE VIEW IF NOT EXISTS sunday_crown_verified AS
+    SELECT e.owner_id,e.start_at,p.user_id,t.id FROM sunday_crown_events e
+    JOIN tournaments t ON t.id=e.tournament_id AND t.owner_id=e.owner_id
+    JOIN sunday_crown_places p ON p.tournament_id=t.id AND p.place=1
+    WHERE t.status='completed' AND t.private=1 AND t.play_money=1
+      AND t.chip_economy=0 AND t.buyin=0 AND t.fee=0;
+  CREATE TRIGGER IF NOT EXISTS award_sunday_crown AFTER UPDATE OF status ON tournaments
+    WHEN NEW.status='completed' AND NEW.private=1 AND NEW.play_money=1
+    BEGIN
+      INSERT INTO sunday_crown_titles SELECT owner_id,start_at,user_id FROM sunday_crown_verified
+        WHERE id=NEW.id ON CONFLICT(owner_id,start_at) DO NOTHING;
+    END;
+  INSERT INTO sunday_crown_titles SELECT owner_id,start_at,user_id FROM sunday_crown_verified
+    WHERE 1 ON CONFLICT(owner_id,start_at) DO NOTHING;`);
+}
+
+// Titles outlive tournament cleanup. Resolve display names at read time.
+export function crownChampions(db, owner) {
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE name='sunday_crown_titles'").get()) return null;
+  const titles = db.prepare(`SELECT c.start_at AS start,
+    CASE WHEN u.deleted_at IS NULL AND u.banned=0 THEN u.nick ELSE 'Player' END AS nick
+    FROM sunday_crown_titles c LEFT JOIN users u ON u.id=c.user_id
+    WHERE c.owner_id=? ORDER BY c.start_at DESC`).all(owner);
+  return titles.length || db.prepare('SELECT 1 FROM sunday_crown_series WHERE owner_id=? AND enabled=1').get(owner)
+    ? titles : null;
+}
+
+export function crownWins(db, id) {
+  return db.prepare('SELECT count(*) AS wins FROM sunday_crown_titles WHERE user_id=?').get(id).wins;
 }
 
 // Operator opt-in. No series is seeded by deployment.

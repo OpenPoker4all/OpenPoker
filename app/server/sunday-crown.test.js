@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { startServer,openFixtureDb } from './test-helpers.js';
-import { recordCrownPlaces, crownLeaderboard, enableSundayCrown, nextSundayCrown, publishSundayCrowns, publicSundayCrowns } from './sunday-crown.js';
+import { initSundayCrown, crownWins, crownChampions, recordCrownPlaces, crownLeaderboard, enableSundayCrown, nextSundayCrown, publishSundayCrowns, publicSundayCrowns } from './sunday-crown.js';
 
 test('Sunday Crown keeps Bucharest 20:00 through both clock changes and skips missed editions', () => {
   const next = now => nextSundayCrown('2026-12-20',Date.parse(now));
@@ -74,14 +74,26 @@ test('Club publishes only its weekly free entry, survives retries and accepts gu
     const runnerUp={id:players[1].id,place:2};
     for (let n=0;n<2;n++) recordCrownPlaces(db,second.id,players[0].id,[runnerUp,{id:999,place:11}]);
     assert.equal(crownLeaderboard(db,user.id),null);
+    assert.equal(crownWins(db,players[0].id),0);
+    assert.deepEqual(crownChampions(db,user.id),[]);
     db.prepare("UPDATE tournaments SET status='completed' WHERE id=?").run(second.id);
     const board=(await srv.get('/api/tenant?slug='+slug)).data.casino.crownBoard;
     assert.deepEqual(board.places,players.map(({id},i)=>({place:i+1,nick:db.prepare('SELECT nick FROM users WHERE id=?').get(id).nick})));
     assert.equal(crownLeaderboard(db,user.id+1),null);
+    initSundayCrown(db);
+    assert.equal(crownWins(db,players[0].id),1);
+    assert.equal(crownWins(db,players[1].id),0);
+    assert.equal(crownChampions(db,user.id+1),null);
+    assert.equal((await srv.get('/api/users/'+players[0].id+'/profile',{token})).data.crownWins,1);
+    assert.equal((await srv.get('/api/me/crown',{token})).data.wins,0);
     publishSundayCrowns(db,Date.parse(second.start_at));
     const [next]=await listed();
     db.prepare("UPDATE tournaments SET status='completed',enabled=0 WHERE id=?").run(next.id);
     assert.deepEqual(await listed(),[]);
-    assert.deepEqual((await srv.get('/api/tenant?slug='+slug)).data.casino.crownBoard,board);
+    const club=(await srv.get('/api/tenant?slug='+slug)).data.casino;
+    assert.deepEqual(club.crownBoard,board);
+    assert.deepEqual(club.crownChampions,[{nick:board.places[0].nick,start:second.start_at}]);
+    db.prepare('DELETE FROM sunday_crown_events WHERE tournament_id=?').run(second.id);
+    assert.equal(crownWins(db,players[0].id),1);
   } finally { db?.close();await srv.stop(); }
 });
