@@ -8,7 +8,7 @@ const dictionary = JSON.parse(read('lib/i18n-admin.json'));
 
 test('Admin starts in English and retains Romanian dashboard translations', () => {
   const descriptions = [...admin.split('const AREA_DESCRIPTIONS')[1].split('};')[0].matchAll(/\w+: '([^']+)'/g)].map(match => match[1]);
-  assert.equal(descriptions.length, 17);
+  assert.equal(descriptions.length, 21);
   for (const text of ['Your platform at a glance', 'Search admin areas', 'Open →', ...descriptions]) {
     assert.ok(admin.includes(text), text);
     assert.equal(dictionary[text]?.en, text);

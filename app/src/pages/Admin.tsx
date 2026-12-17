@@ -3,7 +3,7 @@ import { WorkspaceMark } from '../components/WorkspaceMark';
 import { localDateTime } from '../lib/localDateTime';
 import { tournamentMoney } from '../lib/tournamentMoney';
 import React, { useEffect, useRef, useState } from 'react';
-import { api, money, User, AdminUserStatus } from '../lib/api';
+import { api, getToken, money, User, AdminUserStatus } from '../lib/api';
 import { useApp } from '../lib/store';
 import { ADMIN_PRIVATE_URL, isPrivateAdminRefusal } from '../lib/adminAccess';
 import { sound } from '../lib/sound';
@@ -20,34 +20,54 @@ import { AdminSnapshots } from '../components/AdminSnapshots';
 import { AdminStuckFlows } from '../components/AdminStuckFlows';
 import { AdminGrantDialog } from '../components/AdminGrantDialog';
 import { AdminMarketplace } from '../components/AdminMarketplace';
+import { AdminOrganizers } from '../components/AdminOrganizers';
+import { AdminCreators } from '../components/AdminCreators';
+import { AdminNervixPay } from '../components/AdminNervixPay';
+import { AdminCasino } from '../components/AdminCasino';
+import { AdminPlayerDrawer } from '../components/AdminPlayerDrawer';
 import { FlipGoPrizeTablesEditor, validateFlipGoPrizeTables } from '../components/admin/FlipGoPrizeTablesEditor';
 import { StartupCardSeconds } from '../components/admin/StartupCardSeconds';
 import '../admin-overview.css';
+import '../admin-owner.css';
+import { adminOwnerApi, type AdminAttention, fmtLocalDate } from '../lib/admin-owner-api';
 import {
   CASHDROP_AMOUNT_BB_KEY, CASHDROP_DEFAULT_AMOUNT_BB, CASHDROP_DEFAULT_RATE, CASHDROP_KEYS, CASHDROP_RATE_KEY,
   CASHDROP_RULE_LABEL, cashDropFieldErrors, cashDropRateLabel,
 } from '../lib/cashDrop';
 import { appLocale } from '../lib/appLocale';
 
+const NAV_GROUPS = [
+  'Overview',
+  'Ecosystem & Support',
+  'Commerce & Payments',
+  'Games & Floors',
+  'Community & Content',
+  'Safety & Recovery',
+] as const;
+
 const SECTIONS = [
-  { key: 'dashboard', label: 'Dashboard', icon: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z' },
-  { key: 'marketplace', label: 'Marketplace', icon: 'M3 10l2-6h14l2 6a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0M5 13v7h14v-7' },
-  { key: 'platform', label: 'Platform', icon: 'M3 4h18v13H3zM12 17v4M8 21h8' },
-  { key: 'users', label: 'Users', icon: 'M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 20v-1a6 5 0 0 1 14 0v1M16 5a4 4 0 0 1 0 7m2 3q4 1 4 5' },
-  { key: 'tables', label: 'Cash tables', icon: 'M8 3h13v17H8zM5 6H3v16h11M14 8l3 4-3 4-3-4z' },
-  { key: 'tournaments', label: 'Tournaments', icon: 'M6 3h12v5a6 6 0 0 1-12 0zM6 5H2q0 7 5 7m11-7h4q0 7-5 7M12 14v6m-5 1h10' },
-  { key: 'waitlists', label: 'Wait lists', icon: 'M5 3h14M5 21h14M7 3v4l10 10v4M17 3v4L7 17v4' },
-  { key: 'banners', label: 'Promotions', icon: 'M3 9h18v4H3zM5 13v8h14v-8M12 9v12M12 9C-1 9 8-4 12 9c13 0 4-13 0 0' },
-  { key: 'branding', label: 'Branding', icon: 'M4 20l5-1L21 7l-4-4L5 15zM14 6l4 4M5 15l4 4' },
-  { key: 'reports', label: 'Player reports', icon: 'M5 21V3c6-4 9 5 15 1v10c-6 4-9-5-15-1' },
-  { key: 'chatmod', label: 'Chat moderation', icon: 'M3 4h18v13H9l-6 4zM7 9h10m-10 4h6' },
-  { key: 'missions', label: 'Missions', icon: 'M8 5H4v16h16V5h-4M8 3h8v4H8zM8 14l3 3 5-6' },
-  { key: 'settings', label: 'Game settings', icon: 'M3 7h3m4 0h11M3 17h11m4 0h3M10 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0m8 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0' },
-  { key: 'snapshots', label: 'Snapshots', icon: 'M3 6h18v15H3zM6 3h12M7 10h10v7H7z' },
-  { key: 'stuck', label: 'Stuck flows', icon: 'M12 3L2 21h20zM12 10v4m0 3v.2' },
-  { key: 'transactions', label: 'Transactions', icon: 'M3 7h17m-4-4 4 4-4 4M21 17H4l4 4m-4-4 4-4' },
-  { key: 'audit', label: 'Audit log', icon: 'M4 3h16v18H4zM8 8h8m-8 4h8m-8 4h5' },
-  { key: 'chat', label: 'Announcements', icon: 'M3 9h5l12-5v16L8 15H3zM8 9v6m-3 0 2 6h4l-2-5' },
+  { key: 'dashboard', group: 'Overview', label: 'Dashboard', icon: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z' },
+  { key: 'platform', group: 'Overview', label: 'Platform', icon: 'M3 4h18v13H3zM12 17v4M8 21h8' },
+  { key: 'organizers', group: 'Ecosystem & Support', label: 'Organizers', icon: 'M3 10l9-6 9 6-9 6-9-6zM5 13v6l7 4 7-4v-6' },
+  { key: 'creators', group: 'Ecosystem & Support', label: 'Creators', icon: 'M12 3l2.6 5.3L20 9l-4 3.9.9 5.5L12 15.8l-4.9 2.6.9-5.5L4 9l5.4-.7z' },
+  { key: 'users', group: 'Ecosystem & Support', label: 'Users', icon: 'M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 20v-1a6 5 0 0 1 14 0v1M16 5a4 4 0 0 1 0 7m2 3q4 1 4 5' },
+  { key: 'reports', group: 'Ecosystem & Support', label: 'Player reports', icon: 'M5 21V3c6-4 9 5 15 1v10c-6 4-9-5-15-1' },
+  { key: 'chatmod', group: 'Ecosystem & Support', label: 'Chat moderation', icon: 'M3 4h18v13H9l-6 4zM7 9h10m-10 4h6' },
+  { key: 'marketplace', group: 'Commerce & Payments', label: 'Marketplace', icon: 'M3 10l2-6h14l2 6a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0M5 13v7h14v-7' },
+  { key: 'nervixpay', group: 'Commerce & Payments', label: 'NervixPay', icon: 'M3 7h18v10H3zM7 12h4m4 0h2' },
+  { key: 'transactions', group: 'Commerce & Payments', label: 'Transactions', icon: 'M3 7h17m-4-4 4 4-4 4M21 17H4l4 4m-4-4 4-4' },
+  { key: 'tables', group: 'Games & Floors', label: 'Cash tables', icon: 'M8 3h13v17H8zM5 6H3v16h11M14 8l3 4-3 4-3-4z' },
+  { key: 'tournaments', group: 'Games & Floors', label: 'Tournaments', icon: 'M6 3h12v5a6 6 0 0 1-12 0zM6 5H2q0 7 5 7m11-7h4q0 7-5 7M12 14v6m-5 1h10' },
+  { key: 'waitlists', group: 'Games & Floors', label: 'Wait lists', icon: 'M5 3h14M5 21h14M7 3v4l10 10v4M17 3v4L7 17v4' },
+  { key: 'casino', group: 'Games & Floors', label: 'Casino', icon: 'M4 5h16v14H4zM8.5 9.5a.5.5 0 1 0 0 .01M15.5 9.5a.5.5 0 1 0 0 .01M12 12a.5.5 0 1 0 0 .01M8.5 14.5a.5.5 0 1 0 0 .01M15.5 14.5a.5.5 0 1 0 0 .01' },
+  { key: 'settings', group: 'Games & Floors', label: 'Game settings', icon: 'M3 7h3m4 0h11M3 17h11m4 0h3M10 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0m8 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0' },
+  { key: 'banners', group: 'Community & Content', label: 'Promotions', icon: 'M3 9h18v4H3zM5 13v8h14v-8M12 9v12M12 9C-1 9 8-4 12 9c13 0 4-13 0 0' },
+  { key: 'missions', group: 'Community & Content', label: 'Missions', icon: 'M8 5H4v16h16V5h-4M8 3h8v4H8zM8 14l3 3 5-6' },
+  { key: 'branding', group: 'Community & Content', label: 'Branding', icon: 'M4 20l5-1L21 7l-4-4L5 15zM14 6l4 4M5 15l4 4' },
+  { key: 'chat', group: 'Community & Content', label: 'Announcements', icon: 'M3 9h5l12-5v16L8 15H3zM8 9v6m-3 0 2 6h4l-2-5' },
+  { key: 'stuck', group: 'Safety & Recovery', label: 'Stuck flows', icon: 'M12 3L2 21h20zM12 10v4m0 3v.2' },
+  { key: 'snapshots', group: 'Safety & Recovery', label: 'Snapshots', icon: 'M3 6h18v15H3zM6 3h12M7 10h10v7H7z' },
+  { key: 'audit', group: 'Safety & Recovery', label: 'Audit log', icon: 'M4 3h16v18H4zM8 8h8m-8 4h8m-8 4h5' },
 ];
 
 function AreaIcon({ path }: { path: string }) {
@@ -57,12 +77,16 @@ function AreaIcon({ path }: { path: string }) {
 }
 
 const AREA_DESCRIPTIONS: Record<string, string> = {
+  organizers: 'Support club owners, memberships, Cash Chips, subdomains and Sunday Crown.',
+  creators: 'Support creators, NervixPay merchant IDs, plugin approvals and payouts.',
   marketplace: 'Manage the catalog, prices, requests, access and public listings.',
+  nervixpay: 'Configure Marketplace merchant checkout, reconcile payments and review orders.',
   platform: 'Check server health, connections, active tables and capacity.',
   users: 'Manage accounts, roles, virtual balances and restrictions.',
   tables: 'Set up tables, virtual stakes and game variants.',
   tournaments: 'Manage events, blind structures and tournament progress.',
   waitlists: 'Review waiting players and reserved seats.',
+  casino: 'Control house casino games, bet limits, slots, stuck rounds and Gamingo.',
   banners: 'Manage in-app banners and promotions.',
   branding: 'Update the OpenPlayers logo, images and visual identity.',
   reports: 'Review player reports and track resolutions.',
@@ -84,6 +108,8 @@ function sectionFromRoute(route: string): string {
 const USER_STATUSES: { value: AdminUserStatus; label: string }[] = [
   { value: 'all', label: 'All users' },
   { value: 'active', label: 'Active' },
+  { value: 'organizer', label: 'Organizers' },
+  { value: 'creator', label: 'Creators' },
   { value: 'admin', label: 'Admins' },
   { value: 'banned', label: 'Banned' },
   { value: 'muted', label: 'Chat muted' },
@@ -130,6 +156,24 @@ export function Admin() {
   const [notice, setNotice] = useState('');
   const [provision, setProvision] = useState({ role: 'organizer', login: '', nick: '', password: '', description: '', entryFee: '1.00', nervixpayMerchantId: '' });
   const [provisionBusy, setProvisionBusy] = useState(false);
+  const [attention, setAttention] = useState<AdminAttention | null>(null);
+  const [playerDrawerId, setPlayerDrawerId] = useState<number | null>(null);
+  const [tableQuery, setTableQuery] = useState('');
+  const [tableScope, setTableScope] = useState<'all' | 'public' | 'private' | 'chip' | 'live'>('all');
+  const [tableGame, setTableGame] = useState('all');
+  const [liveTableModal, setLiveTableModal] = useState<any | null>(null);
+  const [liveTableReason, setLiveTableReason] = useState('');
+  const [liveTableNotice, setLiveTableNotice] = useState('');
+  const [tourneyQuery, setTourneyQuery] = useState('');
+  const [tourneyStatus, setTourneyStatus] = useState('all');
+  const [tourneyScope, setTourneyScope] = useState<'all' | 'public' | 'private' | 'chip'>('all');
+  const [tourneyControlModal, setTourneyControlModal] = useState<any | null>(null);
+  const [tourneyPauseReason, setTourneyPauseReason] = useState('');
+  const [tourneyNotice, setTourneyNotice] = useState('');
+  const [tourneyUnregReason, setTourneyUnregReason] = useState('');
+  const [sundayCrown, setSundayCrown] = useState<{ series: any[]; events: any[] } | null>(null);
+  const [showSundayCrown, setShowSundayCrown] = useState(false);
+  const [opsBusy, setOpsBusy] = useState(false);
 
   const isAdmin = !!user?.is_admin;
 
@@ -219,13 +263,15 @@ export function Admin() {
   const loadCore = async () => {
     if (!isAdmin) return;
     try {
-      const [s, p, t, tt, b, m, st, tx, rp] = await Promise.all([
+      const [s, p, t, tt, b, m, st, tx, rp, attn] = await Promise.all([
         api.admin.stats(), api.admin.platform(), api.admin.tables(), api.admin.tournaments(),
         api.admin.banners(), api.admin.missions(), api.admin.settings(), api.admin.transactions(), api.admin.reports(),
+        adminOwnerApi.attention().catch(() => null),
       ]);
       setStats(s); setPlatform(p); setTables(t.tables); setTourneys(tt.tournaments); setPaidFlipEnabled(Boolean((tt as any).paidFlipEnabled));
       setBanners(b.banners); setMissions(m.missions); setSettings(st.settings);
       setTransactions(tx.transactions); setReports(rp.reports || []);
+      if (attn) setAttention(attn);
       setLoadError('');
     } catch (e: any) {
       if (isPrivateAdminRefusal(e)) { setPrivateOnly(true); return; }
@@ -236,6 +282,11 @@ export function Admin() {
   const loadAll = async () => { await Promise.all([loadCore(), loadUsers()]); };
 
   useEffect(() => { loadCore(); }, [isAdmin]);
+
+  useEffect(() => {
+    if (section !== 'tournaments' || !isAdmin) return;
+    adminOwnerApi.sundayCrownOverview().then(setSundayCrown).catch(() => undefined);
+  }, [section, isAdmin]);
 
   useEffect(() => {
     if (section !== 'platform' || !isAdmin) return;
@@ -370,8 +421,33 @@ export function Admin() {
   const saveSettings = async () => {
     const invalid = Object.values(cashDropErrors);
     if (invalid.length) { toast({ kind: 'error', title: 'Invalid settings', body: invalid.join(' ') }); return; }
-    try { await api.admin.saveSettings(settings); await loadAll(); toast({ kind: 'success', title: 'Settings saved' }); }
+    const filtered = Object.fromEntries(
+      Object.entries(settings).filter(([k]) => k !== 'casino_config' && k !== 'marketplace_auto_checkout' && !k.startsWith('nervixpay_')),
+    );
+    try { await api.admin.saveSettings(filtered); await loadAll(); toast({ kind: 'success', title: 'Settings saved' }); }
     catch (e: any) { toast({ kind: 'error', title: 'Failed', body: e.message }); }
+  };
+
+  const openLiveTableControl = async (tableId: string) => {
+    setOpsBusy(true);
+    try {
+      setLiveTableModal(await adminOwnerApi.tableLive(tableId));
+    } catch (e: any) {
+      toast({ kind: 'error', title: 'Live table inspect failed', body: e?.message });
+    } finally {
+      setOpsBusy(false);
+    }
+  };
+
+  const openTourneyControl = async (id: string) => {
+    setOpsBusy(true);
+    try {
+      setTourneyControlModal(await adminOwnerApi.tournamentControl(id));
+    } catch (e: any) {
+      toast({ kind: 'error', title: 'Tournament control failed', body: e?.message });
+    } finally {
+      setOpsBusy(false);
+    }
   };
 
   // Owner grants open a dialog that asks for a reason; the dialog owns the idempotency key.
@@ -431,19 +507,54 @@ export function Admin() {
         </label>
         <nav className="admin-nav">
           <div className="brand"><WorkspaceMark name="admin" />OpenPlayers<small>ADMINISTRATION</small></div>
-          {SECTIONS.map((s) => (
-            <button key={s.key} aria-current={section === s.key ? 'page' : undefined} className={section === s.key ? 'on' : ''} onClick={() => openSection(s.key)}>
-              <AreaIcon path={s.icon} />{s.label}
-            </button>
+          {NAV_GROUPS.map((grp) => (
+            <React.Fragment key={grp}>
+              <div className="admin-nav-group">{grp}</div>
+              {SECTIONS.filter((s) => s.group === grp).map((s) => (
+                <button key={s.key} aria-current={section === s.key ? 'page' : undefined} className={section === s.key ? 'on' : ''} onClick={() => openSection(s.key)}>
+                  <AreaIcon path={s.icon} />{s.label}
+                </button>
+              ))}
+            </React.Fragment>
           ))}
           <div style={{ flex: 1 }} />
           <div style={{ padding: '10px 12px', fontSize: 11, color: '#6f7484' }}>v{APP_VERSION} · {buildLabel(APP_BUILD)}<br />{meta.online.toLocaleString(appLocale())} online</div>
         </nav>
         <div className="admin-main">
           {loadError && <div className="admin-access-error" role="alert"><strong>Admin connection unavailable.</strong><p>{loadError}</p><p>Use your private connection and an administrator account.</p><button className="btn btn-ghost btn-sm" onClick={loadCore}>Retry</button></div>}
-          {section === 'marketplace' && <AdminMarketplace onDirtyChange={setMarketplaceDirty} />}
+          {section === 'marketplace' && <AdminMarketplace onDirtyChange={setMarketplaceDirty} onOpenNervixPay={() => openSection('nervixpay')} />}
+          {section === 'organizers' && <AdminOrganizers onSelectUser={(uid) => setPlayerDrawerId(uid)} />}
+          {section === 'creators' && <AdminCreators onSelectUser={(uid) => setPlayerDrawerId(uid)} />}
+          {section === 'nervixpay' && <AdminNervixPay onOpenMarketplace={() => openSection('marketplace')} />}
+          {section === 'casino' && <AdminCasino />}
           {section === 'dashboard' && (
             <>
+              {attention && (
+                <div className="admin-attention-bar" aria-label="Owner Attention Queue">
+                  <span className="admin-attention-title">Owner Attention Queue</span>
+                  <button type="button" className={`admin-attn-pill${attention.openReports > 0 ? ' is-alert' : ''}`} onClick={() => openSection('reports')}>
+                    <b>{attention.openReports}</b> Open reports
+                  </button>
+                  <button type="button" className={`admin-attn-pill${attention.pendingMarketplaceRequests > 0 ? ' is-alert' : ''}`} onClick={() => openSection('marketplace')}>
+                    <b>{attention.pendingMarketplaceRequests}</b> Marketplace requests
+                  </button>
+                  <button type="button" className={`admin-attn-pill${(attention.pendingCreatorSubmissions + attention.pendingPublishers) > 0 ? ' is-alert' : ''}`} onClick={() => openSection('creators')}>
+                    <b>{attention.pendingCreatorSubmissions + attention.pendingPublishers}</b> Creator reviews
+                  </button>
+                  <button type="button" className={`admin-attn-pill${(attention.paymentReviewOrders + attention.clubRefundReviewOrders + attention.erroredNervixPayConnections) > 0 ? ' is-alert' : ''}`} onClick={() => openSection('nervixpay')}>
+                    <b>{attention.paymentReviewOrders + attention.clubRefundReviewOrders + attention.erroredNervixPayConnections}</b> NervixPay &amp; orders
+                  </button>
+                  <button type="button" className={`admin-attn-pill${attention.pendingClubMembers > 0 ? ' is-alert' : ''}`} onClick={() => openSection('organizers')}>
+                    <b>{attention.pendingClubMembers}</b> Club requests ({attention.activeOrganizers} clubs)
+                  </button>
+                  <button type="button" className={`admin-attn-pill${attention.stuckFlowsTotal > 0 ? ' is-alert' : ''}`} onClick={() => openSection('stuck')}>
+                    <b>{attention.stuckFlowsTotal}</b> Stuck flows
+                  </button>
+                  <button type="button" className={`admin-attn-pill${(attention.activeBlackjackHands + attention.activeCrashRounds) > 0 ? ' is-alert' : ''}`} onClick={() => openSection('casino')}>
+                    <b>{attention.activeBlackjackHands + attention.activeCrashRounds}</b> Live casino rounds
+                  </button>
+                </div>
+              )}
               <section className="admin-owner-overview" aria-labelledby="admin-owner-title">
                 <div className="admin-owner-heading"><div><span className="admin-owner-eyebrow">OPENPLAYERS CONTROL CENTER</span><h1 id="admin-owner-title">Your platform at a glance</h1><p>Manage games, community, content and Marketplace services.</p></div><a className="admin-public-link" href="/marketplace" target="_blank" rel="noopener noreferrer">View Marketplace ↗</a></div>
                 <label className="admin-area-search"><span>Search admin areas</span><input value={areaQuery} onChange={(event) => setAreaQuery(event.target.value)} placeholder="Tables, users, branding…" type="search" /></label>
@@ -690,9 +801,10 @@ export function Admin() {
                         <td><div className="row" style={{ gap: 3 }}>{u.banned ? <span className="tag red">Banned</span> : u.chat_muted ? <span className="tag red">Chat muted</span> : <span className="tag live">Active</span>}{u.is_admin && <span className="tag gtd">Admin</span>}</div></td>
                         <td>
                           <div className="row" style={{ gap: 3 }}>
+                            <button className="btn btn-gold btn-sm" onClick={() => setPlayerDrawerId(u.id)}>Support 360°</button>
                             <button className="btn btn-ghost btn-sm" onClick={() => quickCredit(u, 100000)}>+$1k</button>
                             <button className="btn btn-ghost btn-sm" onClick={() => quickCredit(u, -100000)}>-$1k</button>
-                            <button className="btn btn-ghost btn-sm" onClick={() => setEditing({ kind: 'user', data: u })}>Edit</button>
+                            <button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'user', data: u }); setLocal({ data: { ...u } }); }}>Edit</button>
                             <button className="btn btn-ghost btn-sm" onClick={async () => { await api.admin.userAction(u.id, { action: u.chat_muted ? 'unmute' : 'mute' }); loadAll(); toast({ kind: 'success', title: u.chat_muted ? 'Chat unmuted' : 'Chat muted', body: u.nick }); }}>{u.chat_muted ? 'Unmute' : 'Mute'}</button>
                             {u.id !== user?.id && <button className="btn btn-ghost btn-sm" onClick={() => toggleBan(u)}>{u.banned ? 'Unban' : 'Ban'}</button>}
                             {!isLastAdmin(u) && <button className="btn btn-ghost btn-sm" onClick={() => toggleAdmin(u)}>{u.is_admin ? 'Revoke admin' : 'Make admin'}</button>}
@@ -714,27 +826,67 @@ export function Admin() {
             </>
           )}
 
-          {section === 'tables' && (
+          {section === 'tables' && (() => {
+            const liveMap = new Map((stats?.live || []).map((l: any) => [l.id, l]));
+            const gamesList = [...new Set(tables.map((t) => String(t.game || '')).filter(Boolean))];
+            const filteredTables = tables.filter((t) => {
+              if (tableQuery && !`${t.id} ${t.name} ${t.owner_id || ''}`.toLowerCase().includes(tableQuery.toLowerCase())) return false;
+              if (tableGame !== 'all' && t.game !== tableGame) return false;
+              if (tableScope === 'public' && (t.private || t.owner_id)) return false;
+              if (tableScope === 'private' && !t.private && !t.owner_id) return false;
+              if (tableScope === 'chip' && !t.chip_economy) return false;
+              if (tableScope === 'live' && !liveMap.has(t.id)) return false;
+              return true;
+            });
+            return (
             <>
               <div className="between" style={{ marginBottom: 10 }}>
-                <h2 className="admin-title" style={{ margin: 0 }}>Cash tables</h2>
+                <h2 className="admin-title" style={{ margin: 0 }}>Cash tables ({filteredTables.length}/{tables.length})</h2>
                 <button className="btn btn-red btn-sm" onClick={() => { setEditing({ kind: 'table' }); setLocal({ name: 'New Table', game: 'holdem', category: 'Gold', sb: 500, bb: 1000, ante: 0, min_buyin: 20000, max_buyin: 100000, seats: 6, speed: 'Normal', enabled: true }); }}>+ New table</button>
+              </div>
+              <div className="own-toolbar">
+                <input className="admin-input" placeholder="Search table name, ID or owner…" value={tableQuery} onChange={(e) => setTableQuery(e.target.value)} />
+                <select className="admin-input" aria-label="Filter table scope" value={tableScope} onChange={(e) => setTableScope(e.target.value as any)}>
+                  <option value="all">All scopes</option>
+                  <option value="public">Public platform tables</option>
+                  <option value="private">Private / Organizer clubs</option>
+                  <option value="chip">Cash Chip tables</option>
+                  <option value="live">Live running now</option>
+                </select>
+                <select className="admin-input" aria-label="Filter table game" value={tableGame} onChange={(e) => setTableGame(e.target.value)}>
+                  <option value="all">All games</option>
+                  {gamesList.map((g) => <option key={g} value={g}>{g}</option>)}
+                </select>
               </div>
               <div className="admin-card" style={{ padding: 0 }}>
                 <table className="admin-table">
-                  <thead><tr><th>ID</th><th>Name</th><th>Game</th><th>Stakes</th><th>Seats</th><th>Featured</th><th>Enabled</th><th>Actions</th></tr></thead>
+                  <thead><tr><th>ID</th><th>Name</th><th>Game &amp; Scope</th><th>Stakes</th><th>Seats</th><th>Live</th><th>Enabled</th><th>Actions</th></tr></thead>
                   <tbody>
-                    {tables.map((t) => (
+                    {filteredTables.length === 0 && <tr><td colSpan={8} className="muted" style={{ textAlign: 'center', padding: 14 }}>No cash tables match these filters.</td></tr>}
+                    {filteredTables.map((t) => {
+                      const live = liveMap.get(t.id) as any;
+                      return (
                       <tr key={t.id}>
                         <td className="muted">{t.id}</td>
-                        <td>{t.name}</td>
-                        <td style={{ textTransform: 'capitalize' }}>{t.game}</td>
+                        <td>
+                          <strong>{t.name}</strong>
+                          {t.featured ? <span style={{ marginLeft: 6, color: '#f5d27b' }}>★</span> : null}
+                        </td>
+                        <td>
+                          <span style={{ textTransform: 'capitalize' }}>{t.game}</span>
+                          <div className="own-item-meta">
+                            {t.owner_id ? <span className="own-badge">Owner #{t.owner_id}</span> : null}
+                            {t.private ? <span className="own-badge warn">Private</span> : null}
+                            {t.chip_economy ? <span className="own-badge ok">Cash Chip</span> : null}
+                          </div>
+                        </td>
                         <td>{money(t.sb)} / {money(t.bb)}</td>
                         <td>{t.seats}</td>
-                        <td>{t.featured ? '★' : '—'}</td>
+                        <td>{live ? <span className="own-badge ok">{live.players} seated · H#{live.hand}</span> : <span className="muted">Idle</span>}</td>
                         <td>{t.enabled ? <span className="tag live">On</span> : <span className="tag red">Off</span>}</td>
                         <td>
                           <div className="row" style={{ gap: 3 }}>
+                            <button className="btn btn-gold btn-sm" disabled={opsBusy} onClick={() => void openLiveTableControl(t.id)}>Live</button>
                             <button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'table' }); setLocal({ ...t, enabled: !!t.enabled, featured: !!t.featured }); }}>Edit</button>
                             <button className="btn btn-ghost btn-sm" onClick={async () => { await api.admin.saveTable({ ...t, enabled: !t.enabled }); loadAll(); }}>{t.enabled ? 'Disable' : 'Enable'}</button>
                             <button className="btn btn-ghost btn-sm" onClick={async () => { try { const c = await api.admin.duplicateTable(t.id); toast({ kind: 'success', title: 'Table duplicated', body: `${c.name} is disabled; edit and enable it when ready` }); loadAll(); } catch (e: any) { toast({ kind: 'error', title: 'Duplicate failed', body: e.message }); } }}>Duplicate</button>
@@ -742,26 +894,97 @@ export function Admin() {
                           </div>
                         </td>
                       </tr>
-                    ))}
+                    );})}
                   </tbody>
                 </table>
               </div>
             </>
-          )}
+            );
+          })()}
 
-          {section === 'tournaments' && (
+          {section === 'tournaments' && (() => {
+            const filteredTourneys = tourneys.filter((t) => {
+              if (tourneyQuery && !`${t.id} ${t.name} ${t.owner_id || ''}`.toLowerCase().includes(tourneyQuery.toLowerCase())) return false;
+              if (tourneyStatus !== 'all' && t.status !== tourneyStatus) return false;
+              if (tourneyScope === 'public' && (t.private || t.owner_id)) return false;
+              if (tourneyScope === 'private' && !t.private && !t.owner_id) return false;
+              if (tourneyScope === 'chip' && !t.chip_economy) return false;
+              return true;
+            });
+            return (
             <>
               <div className="between" style={{ marginBottom: 10 }}>
-                <h2 className="admin-title" style={{ margin: 0 }}>Tournaments</h2>
-                <div className="row"><button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'tourney', preset: 'play_flip_go' }); setLocal({ preset: 'play_flip_go', buyin: 100, fee: 0, gtd: 0, max_players: 18, name: 'Flip & Go · Play Money', start_at: localDateTime(Date.now() + 3600000) }); }}>+ Play Money Flip &amp; Go</button><button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'tourney', preset: 'play_mystery_battle' }); setLocal({ preset: 'play_mystery_battle', name: 'Mystery Battle Royale · Play Money', start_at: localDateTime(Date.now() + 3600000) }); }}>+ Play Money Mystery Battle</button><button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'tourney', preset: 'play_short_deck_pko' }); setLocal({ preset: 'play_short_deck_pko', name: 'Short Deck Bounty · Play Money', start_at: localDateTime(Date.now() + 3600000) }); }}>+ Play Money Short Deck Bounty</button>{paidFlipEnabled && <button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'tourney', preset: 'play_holdem_pko' }); setLocal({ preset: 'play_holdem_pko', fill_with_bots: true, name: 'Progressive Knockout · Play Money', start_at: localDateTime(Date.now() + 3600000) }); }}>+ Play Money PKO</button>}<button className="btn btn-red btn-sm" onClick={() => { setEditing({ kind: 'tourney' }); setLocal({ name: 'New Tournament', game: 'holdem', buyin: 1000, fee: 100, gtd: 10000, starting_stack: 10000, blind_speed: 8, late_reg: 90, mode: 'STANDARD', bounty: 0, ticket: '', entrants: 0, status: 'registering', format: 'NLH', start_at: localDateTime(Date.now() + 3600000) }); }}>+ New tournament</button></div>
+                <h2 className="admin-title" style={{ margin: 0 }}>Tournaments ({filteredTourneys.length}/{tourneys.length})</h2>
+                <div className="row"><button className="btn btn-ghost btn-sm" onClick={() => setShowSundayCrown((v) => !v)}>Sunday Crown ({sundayCrown?.series?.length ?? 0})</button><button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'tourney', preset: 'play_flip_go' }); setLocal({ preset: 'play_flip_go', buyin: 100, fee: 0, gtd: 0, max_players: 18, name: 'Flip & Go · Play Money', start_at: localDateTime(Date.now() + 3600000) }); }}>+ Play Money Flip &amp; Go</button><button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'tourney', preset: 'play_mystery_battle' }); setLocal({ preset: 'play_mystery_battle', name: 'Mystery Battle Royale · Play Money', start_at: localDateTime(Date.now() + 3600000) }); }}>+ Play Money Mystery Battle</button><button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'tourney', preset: 'play_short_deck_pko' }); setLocal({ preset: 'play_short_deck_pko', name: 'Short Deck Bounty · Play Money', start_at: localDateTime(Date.now() + 3600000) }); }}>+ Play Money Short Deck Bounty</button>{paidFlipEnabled && <button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'tourney', preset: 'play_holdem_pko' }); setLocal({ preset: 'play_holdem_pko', fill_with_bots: true, name: 'Progressive Knockout · Play Money', start_at: localDateTime(Date.now() + 3600000) }); }}>+ Play Money PKO</button>}<button className="btn btn-red btn-sm" onClick={() => { setEditing({ kind: 'tourney' }); setLocal({ name: 'New Tournament', game: 'holdem', buyin: 1000, fee: 100, gtd: 10000, starting_stack: 10000, blind_speed: 8, late_reg: 90, mode: 'STANDARD', bounty: 0, ticket: '', entrants: 0, status: 'registering', format: 'NLH', start_at: localDateTime(Date.now() + 3600000) }); }}>+ New tournament</button></div>
+              </div>
+              {showSundayCrown && (
+                <div className="own-card" style={{ marginBottom: 12 }}>
+                  <div className="between" style={{ marginBottom: 8 }}>
+                    <div>
+                      <h4 style={{ margin: 0 }}>Sunday Crown Recurring Series</h4>
+                      <div className="muted small">{sundayCrown?.series?.length ?? 0} organizer series configured · {sundayCrown?.events?.length ?? 0} generated events</div>
+                    </div>
+                    <button type="button" className="btn btn-gold btn-sm" disabled={opsBusy} onClick={async () => {
+                      setOpsBusy(true);
+                      try {
+                        await adminOwnerApi.sundayCrownPublish();
+                        setSundayCrown(await adminOwnerApi.sundayCrownOverview());
+                        await loadAll();
+                        toast({ kind: 'success', title: 'Sunday Crown events published' });
+                      } catch (e: any) { toast({ kind: 'error', title: 'Publish failed', body: e?.message }); }
+                      finally { setOpsBusy(false); }
+                    }}>Publish due Sunday Crowns</button>
+                  </div>
+                  <table className="admin-table">
+                    <thead><tr><th>Organizer</th><th>Club</th><th>Slug</th><th>Enabled</th><th>First Sunday</th></tr></thead>
+                    <tbody>
+                      {!(sundayCrown?.series || []).length && <tr><td colSpan={5} className="muted" style={{ textAlign: 'center', padding: 10 }}>No Sunday Crown series enabled.</td></tr>}
+                      {(sundayCrown?.series || []).map((s: any) => (
+                        <tr key={s.owner_id}>
+                          <td>#{s.owner_id} · {s.nick || s.login}</td>
+                          <td>{s.club_name || '—'}</td>
+                          <td><code>{s.slug || '—'}</code></td>
+                          <td>{s.enabled ? <span className="own-badge ok">Enabled</span> : <span className="own-badge">Off</span>}</td>
+                          <td className="muted small">{s.first_sunday || '—'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              <div className="own-toolbar">
+                <input className="admin-input" placeholder="Search tournament name, ID or owner…" value={tourneyQuery} onChange={(e) => setTourneyQuery(e.target.value)} />
+                <select className="admin-input" aria-label="Filter tournament status" value={tourneyStatus} onChange={(e) => setTourneyStatus(e.target.value)}>
+                  <option value="all">All statuses</option>
+                  <option value="registering">Registering</option>
+                  <option value="running">Running</option>
+                  <option value="paused">Paused</option>
+                  <option value="completed">Completed</option>
+                  <option value="cancelled">Cancelled</option>
+                </select>
+                <select className="admin-input" aria-label="Filter tournament scope" value={tourneyScope} onChange={(e) => setTourneyScope(e.target.value as any)}>
+                  <option value="all">All scopes</option>
+                  <option value="public">Public platform</option>
+                  <option value="private">Private / Club</option>
+                  <option value="chip">Cash Chip</option>
+                </select>
               </div>
               <div className="admin-card" style={{ padding: 0 }}>
                 <table className="admin-table">
                   <thead><tr><th>Name</th><th>Buy-in</th><th>GTD</th><th>Entrants</th><th>Start</th><th>Status</th><th>Actions</th></tr></thead>
                   <tbody>
-                    {tourneys.map((t) => (
+                    {filteredTourneys.length === 0 && <tr><td colSpan={7} className="muted" style={{ textAlign: 'center', padding: 14 }}>No tournaments match these filters.</td></tr>}
+                    {filteredTourneys.map((t) => (
                       <tr key={t.id} data-tournament-id={t.id}>
-                        <td>{t.name}</td>
+                        <td>
+                          <strong>{t.name}</strong>
+                          <div className="own-item-meta">
+                            {t.owner_id ? <span className="own-badge">Owner #{t.owner_id}</span> : null}
+                            {t.private ? <span className="own-badge warn">Private</span> : null}
+                            {t.chip_economy ? <span className="own-badge ok">Cash Chip</span> : null}
+                            {t.play_money ? <span className="own-badge">Play Money</span> : null}
+                          </div>
+                        </td>
                         <td className="gold">{t.play_money ? tournamentMoney(t, t.buyin + t.fee) : money(t.buyin + t.fee)}</td>
                         <td>{t.play_money ? tournamentMoney(t, t.gtd, true) : money(t.gtd, true)}</td>
                         <td>{t.entrants}</td>
@@ -769,6 +992,7 @@ export function Admin() {
                         <td><span className={'tag ' + (t.status === 'running' ? 'live' : 'reg')}>{t.status}</span></td>
                         <td>
                           <div className="row" style={{ gap: 3 }}>
+                            <button className="btn btn-gold btn-sm" disabled={opsBusy} onClick={() => void openTourneyControl(t.id)}>Control</button>
                             <button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'tourney' }); setLocal({ ...t, start_at: localDateTime(t.start_at) }); }}>Edit</button>
                             {canCancelTournament(t) && <button className="btn btn-ghost btn-sm" onClick={() => cancelTournament(t)}>Cancel &amp; refund</button>}
                             {t.managed_rotation_format === 'target' && <button className="btn btn-ghost btn-sm" title={t.status !== 'registering' || Number(t.entrants) !== 0 || Date.parse(t.start_at) <= Date.now() ? 'Locked after booking or start' : 'Bind an eligible future Play Money target'} disabled={t.status !== 'registering' || Number(t.entrants) !== 0 || Date.parse(t.start_at) <= Date.now()} onClick={() => { setEditing({ kind: 'satelliteTarget', source: t }); setLocal({ source_id: t.id, source_name: t.name, target_tournament_id: t.target_tournament_id || '' }); }}>{t.target_tournament_id ? 'Change target' : 'Set target'}</button>}
@@ -781,7 +1005,8 @@ export function Admin() {
                 </table>
               </div>
             </>
-          )}
+            );
+          })()}
 
           {section === 'waitlists' && <AdminWaitlists />}
 
@@ -907,7 +1132,7 @@ export function Admin() {
                     <label key={k}><input type="checkbox" checked={settings[k] === true} onChange={e => setSettings({ ...settings, [k]: e.target.checked })} /> Publish Gamingo free Play Money demos for everyone (organizer {k.split('_').at(-1)})</label>)}
                   {'showcase_tournaments' in settings &&
                     <label><input type="checkbox" checked={settings.showcase_tournaments === true} onChange={e => setSettings({ ...settings, showcase_tournaments: e.target.checked })} /> Run the always-on showcase tournaments (one bot event every :00 and :30)</label>}
-                  {Object.entries(settings).filter(([k]) => !k.startsWith('gamingo_platform_demo_') && k !== 'showcase_tournaments' && !CASHDROP_KEYS.includes(k)).map(([k, v]) => (
+                  {Object.entries(settings).filter(([k]) => !k.startsWith('gamingo_platform_demo_') && k !== 'showcase_tournaments' && k !== 'casino_config' && k !== 'marketplace_auto_checkout' && !k.startsWith('nervixpay_') && !CASHDROP_KEYS.includes(k)).map(([k, v]) => (
                     <Field key={k} label={k}>
                       <input
                         className="admin-input" style={{ width: '100%' }}
@@ -922,7 +1147,11 @@ export function Admin() {
                     </Field>
                   ))}
                 </div>
-                <button className="btn btn-red" style={{ marginTop: 14 }} onClick={saveSettings}>Save settings</button>
+                <div className="row" style={{ marginTop: 14, gap: 8, flexWrap: 'wrap' }}>
+                  <button className="btn btn-red" onClick={saveSettings}>Save settings</button>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => openSection('nervixpay')}>Configure NervixPay →</button>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => openSection('casino')}>Configure Casino →</button>
+                </div>
               </div>
               <h3 className="admin-title" style={{ fontSize: 16, marginTop: 18 }}>
                 Fast Fold Cash Drop <span className="pill" title="Not yet confirmed by a native capture">{CASHDROP_RULE_LABEL}</span>
@@ -1069,6 +1298,7 @@ export function Admin() {
               {editing.kind === 'user' && (
                 <div className="admin-form">
                   <Field label="Nickname"><input className="admin-input" value={local.data?.nick || ''} onChange={(e) => setLocal({ ...local, data: { ...local.data, nick: e.target.value } })} /></Field>
+                  <Field label="Email"><input className="admin-input" type="email" value={local.data?.email || ''} onChange={(e) => setLocal({ ...local, data: { ...local.data, email: e.target.value } })} /></Field>
                   <Field label="Balance (cents)"><input className="admin-input" type="number" value={local.data?.balance ?? 0} onChange={(e) => setLocal({ ...local, data: { ...local.data, balance: Number(e.target.value) } })} /></Field>
 
                   <Field label="Tickets"><input className="admin-input" type="number" value={local.data?.tickets ?? 0} onChange={(e) => setLocal({ ...local, data: { ...local.data, tickets: Number(e.target.value) } })} /></Field>
@@ -1157,7 +1387,7 @@ export function Admin() {
                 className="btn btn-red"
                 onClick={() => {
                   if (editing.kind === 'user') {
-                    userAction(local.data.id, { action: 'set', balance: local.data.balance, tickets: local.data.tickets, vip_level: local.data.vip_level })
+                    userAction(local.data.id, { action: 'set', nick: local.data.nick, email: local.data.email, balance: local.data.balance, tickets: local.data.tickets, vip_level: local.data.vip_level })
                       .then(() => { if (local.password) return api.admin.userAction(local.data.id, { action: 'resetpw', password: local.password }); })
                       .then(() => { setEditing(null); setLocal({}); });
                   } else if (editing.kind === 'table') saveTable();
@@ -1171,6 +1401,226 @@ export function Admin() {
           </div>
         </div>
       )}
+      {liveTableModal && (
+        <div className="modal-backdrop" onClick={() => setLiveTableModal(null)}>
+          <div className="modal wide" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-head">
+              <h3>Live Table Control · {liveTableModal.table?.name || liveTableModal.table?.id}</h3>
+              <button className="title-icon" onClick={() => setLiveTableModal(null)}>✕</button>
+            </div>
+            <div className="modal-body">
+              <div className="own-kpis">
+                <div className="own-kpi"><span>Status</span><b>{liveTableModal.live?.running ? 'Running' : 'Idle'}</b></div>
+                <div className="own-kpi"><span>Hand / Street</span><b>#{liveTableModal.live?.handNo ?? 0} · {liveTableModal.live?.street || 'idle'}</b></div>
+                <div className="own-kpi"><span>Pot</span><b>{money(liveTableModal.live?.pot || 0)}</b></div>
+                <div className="own-kpi"><span>Connections</span><b>{liveTableModal.live?.connections ?? 0}</b></div>
+              </div>
+              {liveTableModal.table?.financialError || liveTableModal.live?.financialError ? (
+                <div className="own-notice err">Financial error: {liveTableModal.table?.financialError || liveTableModal.live?.financialError}</div>
+              ) : null}
+              {liveTableModal.reconcile && (
+                <div className="own-notice ok">Cash Chip Reconciliation · In play: {liveTableModal.reconcile.inPlay ?? 0} · Discrepancy: {liveTableModal.reconcile.discrepancy ?? 0}</div>
+              )}
+              <div className="own-card" style={{ padding: 0, marginBottom: 10 }}>
+                <div className="between" style={{ padding: '8px 12px' }}>
+                  <strong>Seated Players ({liveTableModal.live?.seated?.length || 0})</strong>
+                  <input className="admin-input" placeholder="Kick audit reason…" value={liveTableReason} onChange={(e) => setLiveTableReason(e.target.value)} />
+                </div>
+                <table className="admin-table">
+                  <thead><tr><th>Seat</th><th>Player</th><th>Stack</th><th>State</th><th>Action</th></tr></thead>
+                  <tbody>
+                    {!(liveTableModal.live?.seated || []).length && <tr><td colSpan={5} className="muted" style={{ textAlign: 'center', padding: 10 }}>No seated players.</td></tr>}
+                    {(liveTableModal.live?.seated || []).map((s: any) => (
+                      <tr key={s.seat}>
+                        <td>#{s.seat}</td>
+                        <td>{s.nick} {s.isBot ? <span className="own-badge">Bot</span> : <span className="muted small">(#{s.id})</span>}</td>
+                        <td>{money(s.stack || 0)}</td>
+                        <td className="muted small">{s.inHand ? 'In hand' : s.sittingOut ? 'Sitting out' : s.away ? 'Away' : 'Ready'}</td>
+                        <td>
+                          <button type="button" className="btn btn-ghost btn-sm" disabled={opsBusy} onClick={async () => {
+                            setOpsBusy(true);
+                            try {
+                              await adminOwnerApi.tableKick(liveTableModal.table.id, s.id, liveTableReason || 'Admin seat removal');
+                              setLiveTableReason('');
+                              toast({ kind: 'success', title: 'Player removed from table', body: s.nick });
+                              setLiveTableModal(await adminOwnerApi.tableLive(liveTableModal.table.id));
+                              await loadAll();
+                            } catch (e: any) { toast({ kind: 'error', title: 'Kick failed', body: e?.message }); }
+                            finally { setOpsBusy(false); }
+                          }}>Kick seat</button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="own-actions" style={{ justifyContent: 'space-between' }}>
+                <div className="row" style={{ flex: 1 }}>
+                  <input className="admin-input" style={{ flex: 1 }} placeholder="Send table announcement…" value={liveTableNotice} onChange={(e) => setLiveTableNotice(e.target.value)} />
+                  <button type="button" className="btn btn-gold btn-sm" disabled={opsBusy || !liveTableModal.live?.running || !liveTableNotice.trim()} onClick={async () => {
+                    setOpsBusy(true);
+                    try {
+                      await adminOwnerApi.tableAnnounce(liveTableModal.table.id, liveTableNotice.trim());
+                      setLiveTableNotice('');
+                      toast({ kind: 'success', title: 'Table announcement sent' });
+                    } catch (e: any) { toast({ kind: 'error', title: 'Announce failed', body: e?.message }); }
+                    finally { setOpsBusy(false); }
+                  }}>Announce</button>
+                </div>
+                {liveTableModal.live?.running && (
+                  <button type="button" className="btn btn-red btn-sm" disabled={opsBusy} onClick={async () => {
+                    if (!window.confirm(`Close live table "${liveTableModal.table.name}" and cash out every player?`)) return;
+                    setOpsBusy(true);
+                    try {
+                      const tok = getToken();
+                      const res = await fetch(`/api/admin/live/${encodeURIComponent(liveTableModal.table.id)}/close`, {
+                        method: 'POST',
+                        headers: tok ? { authorization: `Bearer ${tok}` } : {},
+                      });
+                      if (!res.ok) throw new Error(`Close failed (${res.status})`);
+                      toast({ kind: 'success', title: 'Live table closed' });
+                      setLiveTableModal(null);
+                      await loadAll();
+                    } catch (e: any) { toast({ kind: 'error', title: 'Close failed', body: e?.message }); }
+                    finally { setOpsBusy(false); }
+                  }}>Close live table</button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tourneyControlModal && (
+        <div className="modal-backdrop" onClick={() => setTourneyControlModal(null)}>
+          <div className="modal wide" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-head">
+              <h3>Tournament Control · {tourneyControlModal.tournament?.name}</h3>
+              <button className="title-icon" onClick={() => setTourneyControlModal(null)}>✕</button>
+            </div>
+            <div className="modal-body">
+              <div className="own-kpis">
+                <div className="own-kpi"><span>Status</span><b>{tourneyControlModal.tournament?.status}</b></div>
+                <div className="own-kpi"><span>Room</span><b>{tourneyControlModal.room?.running ? (tourneyControlModal.room.paused ? 'PAUSED' : 'Running') : 'Not running'}</b></div>
+                <div className="own-kpi"><span>Level / Players left</span><b>L{tourneyControlModal.room?.level ?? 0} · {tourneyControlModal.room?.playersLeft ?? 0}</b></div>
+                <div className="own-kpi"><span>Flights / Finished</span><b>{tourneyControlModal.room?.flights?.length ?? 0} · {tourneyControlModal.room?.finished ?? 0}</b></div>
+              </div>
+              {tourneyControlModal.room?.paused && tourneyControlModal.room?.pauseReason && (
+                <div className="own-notice err">Paused at {fmtLocalDate(tourneyControlModal.room.pausedAt)}: {tourneyControlModal.room.pauseReason}</div>
+              )}
+              {tourneyControlModal.room?.running && (
+                <div className="own-card" style={{ marginBottom: 10 }}>
+                  <h4>Live Room Actions</h4>
+                  <div className="own-actions">
+                    {!tourneyControlModal.room.paused ? (
+                      <>
+                        <input className="admin-input" placeholder="Pause reason…" value={tourneyPauseReason} onChange={(e) => setTourneyPauseReason(e.target.value)} />
+                        <button type="button" className="btn btn-gold btn-sm" disabled={opsBusy} onClick={async () => {
+                          setOpsBusy(true);
+                          try {
+                            await adminOwnerApi.tournamentPause(tourneyControlModal.tournament.id, tourneyPauseReason || 'Paused by operator');
+                            setTourneyPauseReason('');
+                            toast({ kind: 'success', title: 'Tournament paused' });
+                            setTourneyControlModal(await adminOwnerApi.tournamentControl(tourneyControlModal.tournament.id));
+                          } catch (e: any) { toast({ kind: 'error', title: 'Pause failed', body: e?.message }); }
+                          finally { setOpsBusy(false); }
+                        }}>Pause hands</button>
+                      </>
+                    ) : (
+                      <button type="button" className="btn btn-gold btn-sm" disabled={opsBusy} onClick={async () => {
+                        setOpsBusy(true);
+                        try {
+                          await adminOwnerApi.tournamentResume(tourneyControlModal.tournament.id);
+                          toast({ kind: 'success', title: 'Tournament resumed' });
+                          setTourneyControlModal(await adminOwnerApi.tournamentControl(tourneyControlModal.tournament.id));
+                        } catch (e: any) { toast({ kind: 'error', title: 'Resume failed', body: e?.message }); }
+                        finally { setOpsBusy(false); }
+                      }}>Resume tournament</button>
+                    )}
+                    <button type="button" className="btn btn-ghost btn-sm" disabled={opsBusy} onClick={async () => {
+                      setOpsBusy(true);
+                      try {
+                        const r = await api.admin.advanceTournamentLevel(tourneyControlModal.tournament.id);
+                        toast({ kind: r.ok ? 'success' : 'info', title: r.ok ? `Level ${r.level}` : (r.reason || 'Unchanged') });
+                        setTourneyControlModal(await adminOwnerApi.tournamentControl(tourneyControlModal.tournament.id));
+                      } catch (e: any) { toast({ kind: 'error', title: 'Level advance failed', body: e?.message }); }
+                      finally { setOpsBusy(false); }
+                    }}>Level +1</button>
+                    <button type="button" className="btn btn-ghost btn-sm" disabled={opsBusy} onClick={async () => {
+                      setOpsBusy(true);
+                      try {
+                        const r = await api.admin.snapshotTournament(tourneyControlModal.tournament.id);
+                        toast({ kind: r.ok ? 'success' : 'info', title: r.ok ? 'Snapshot saved' : (r.reason || 'Skipped') });
+                      } catch (e: any) { toast({ kind: 'error', title: 'Snapshot failed', body: e?.message }); }
+                      finally { setOpsBusy(false); }
+                    }}>Snapshot</button>
+                  </div>
+                  <div className="own-actions" style={{ marginTop: 8 }}>
+                    <input className="admin-input" style={{ flex: 1 }} placeholder="Broadcast announcement to all tournament flights…" value={tourneyNotice} onChange={(e) => setTourneyNotice(e.target.value)} />
+                    <button type="button" className="btn btn-primary btn-sm" disabled={opsBusy || !tourneyNotice.trim()} onClick={async () => {
+                      setOpsBusy(true);
+                      try {
+                        await adminOwnerApi.tournamentAnnounce(tourneyControlModal.tournament.id, tourneyNotice.trim());
+                        setTourneyNotice('');
+                        toast({ kind: 'success', title: 'Announcement delivered' });
+                      } catch (e: any) { toast({ kind: 'error', title: 'Announce failed', body: e?.message }); }
+                      finally { setOpsBusy(false); }
+                    }}>Broadcast</button>
+                  </div>
+                </div>
+              )}
+
+              <div className="own-card" style={{ padding: 0 }}>
+                <div className="between" style={{ padding: '8px 12px' }}>
+                  <strong>Registered Entrants ({tourneyControlModal.entrants?.length || 0})</strong>
+                  {tourneyControlModal.tournament?.status === 'registering' && !tourneyControlModal.tournament?.chip_economy && (
+                    <input className="admin-input" placeholder="Unregister & refund reason…" value={tourneyUnregReason} onChange={(e) => setTourneyUnregReason(e.target.value)} />
+                  )}
+                </div>
+                <table className="admin-table">
+                  <thead><tr><th>Player</th><th>Entry ID</th><th>Registered</th><th>Action</th></tr></thead>
+                  <tbody>
+                    {!(tourneyControlModal.entrants || []).length && <tr><td colSpan={4} className="muted" style={{ textAlign: 'center', padding: 10 }}>No entrants.</td></tr>}
+                    {(tourneyControlModal.entrants || []).map((e: any) => (
+                      <tr key={`${e.user_id}-${e.created_at}`}>
+                        <td><button type="button" className="ma-text-button" onClick={() => setPlayerDrawerId(e.user_id)}>#{e.user_id} · {e.nick || e.login}</button></td>
+                        <td className="muted small">{e.entry_id || '—'}</td>
+                        <td className="muted small">{fmtLocalDate(e.created_at)}</td>
+                        <td>
+                          {tourneyControlModal.tournament?.status === 'registering' && !tourneyControlModal.tournament?.chip_economy && (
+                            <button type="button" className="btn btn-ghost btn-sm" disabled={opsBusy} onClick={async () => {
+                              setOpsBusy(true);
+                              try {
+                                await adminOwnerApi.tournamentUnregister(tourneyControlModal.tournament.id, e.user_id, tourneyUnregReason || 'Admin unregister & refund');
+                                setTourneyUnregReason('');
+                                toast({ kind: 'success', title: 'Entrant unregistered & refunded' });
+                                setTourneyControlModal(await adminOwnerApi.tournamentControl(tourneyControlModal.tournament.id));
+                                await loadAll();
+                              } catch (err: any) { toast({ kind: 'error', title: 'Unregister failed', body: err?.message }); }
+                              finally { setOpsBusy(false); }
+                            }}>Unregister &amp; refund</button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {playerDrawerId !== null && (
+        <AdminPlayerDrawer
+          userId={playerDrawerId}
+          tournaments={tourneys}
+          onClose={() => setPlayerDrawerId(null)}
+          onInspectHand={setHandView}
+          onRefreshUsers={loadUsers}
+        />
+      )}
+
       {grant && (
         <AdminGrantDialog user={grant.user} amount={grant.amount} onDone={grantDone} onCancel={() => setGrant(null)}
           onError={(message) => toast({ kind: 'error', title: 'Failed', body: message })} />

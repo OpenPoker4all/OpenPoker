@@ -22,7 +22,7 @@ function identifier(value) {
   return value;
 }
 
-export function createManagementRoutes({ db, commerce, policy, billing, json, requireUser, requireAdmin, readBody }) {
+export function createManagementRoutes({ db, commerce, policy, billing, json, requireUser, requireAdmin, readBody, autoCheckoutEnabled = () => false }) {
   const method = (req, expected) => { if (req.method !== expected) fail('Method not allowed.', 405); };
   const implemented = (productId) => {
     const plugin = managementPlugin(productId);
@@ -52,7 +52,7 @@ export function createManagementRoutes({ db, commerce, policy, billing, json, re
           const publisher = commerce.publisherForUser(user.id);
           const health = publisher ? commerce.publisherOfferHealth(publisher.id) : null;
           json(res, 200, { publisher, balance: health ? health.balance : null, offers: health ? health.offers : [],
-            submission_enabled: true, checkout_enabled: false });
+            submission_enabled: true, checkout_enabled: Boolean(autoCheckoutEnabled()) });
           return true;
         }
         method(req, 'POST');
@@ -68,7 +68,7 @@ export function createManagementRoutes({ db, commerce, policy, billing, json, re
         method(req, 'GET');
         const bindings = new Map(db.prepare('SELECT * FROM marketplace_payment_bindings').all().map((binding) => [binding.order_id, binding]));
         json(res, 200, {
-          checkout_enabled: false, settlement_mode: 'operator_verified', commission_bps: 2000,
+          checkout_enabled: Boolean(autoCheckoutEnabled()), settlement_mode: 'operator_verified', commission_bps: 2000,
           publishers: commerce.listPublishers().map((publisher) => ({ ...publisher, balance: commerce.balance(publisher.id) })),
           orders: commerce.listOrders().map((order) => ({ ...order, payment_binding: bindings.get(order.id) || null })),
           offers: db.prepare('SELECT * FROM marketplace_commerce_offers ORDER BY product_id').all(),
