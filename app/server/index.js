@@ -145,7 +145,7 @@ import { createWorldBridge } from './world-bridge.js';
 import { createClubSubscriptions } from './club-subscriptions.js';
 import { SHOWCASE_FORMATS, SHOWCASE_RULES, isShowcaseId, planShowcase, showcaseRegistrants } from './showcase-tournaments.js';
 import { pickTvTables, tvView } from './tv.js';
-import { initSundayCrown, publishSundayCrowns, enableSundayCrown } from './sunday-crown.js';
+import { initSundayCrown, publishSundayCrowns, enableSundayCrown, recordCrownPlaces } from './sunday-crown.js';
 import { canTopUpWithBots, houseEventAction, isHouseEvent, nextDailyStart } from './tournament-recurrence.js';
 import { isMysteryBattle, mysteryBattleDescriptor, tagMysteryBattleHand, mysteryBattleBountyActive, settledBattleBounty, MYSTERY_BATTLE_ENVELOPES, MYSTERY_BATTLE_RULES } from './mystery-battle-runtime.js';
 import { mysteryBattleAwards } from './mystery-battle-settlement.js';
@@ -2610,6 +2610,7 @@ function makeTournamentRoom(t) {
             {tournamentId:t.id,reference:`win:${t.id}`,onDuplicate:'skip'});
           else if(!room.goDeal?.completed) recordTournamentPrize(u.id, t.id, 'tourney_win', prize, `Tournament win: ${t.name}`);
         }
+        if (t.private && t.play_money) recordCrownPlaces(db, t.id, playerId, room.finished);
         db.prepare("UPDATE tournaments SET status = 'completed' WHERE id = ?").run(t.id);
         db.prepare('DELETE FROM tourney_regs WHERE tournament_id = ?').run(t.id);
         // Only what this final took when it started: a flight that concluded while it ran keeps
