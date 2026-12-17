@@ -52,6 +52,8 @@ export function createMarketplaceAutomation({
     );
   `);
 
+  const currentReceiptMerchant = () => (typeof receiptMerchant === 'function' ? receiptMerchant() : receiptMerchant) || '';
+
   function creatorPurchases(buyerUserId) {
     const active = commerce.listPaidAccess(buyerUserId)
       .filter(row => row.product_id.startsWith('contrib-') && row.status === 'active' && commerce.hasPaidAccess(buyerUserId,row.product_id))
@@ -80,9 +82,10 @@ export function createMarketplaceAutomation({
     const expired = db.prepare(`SELECT COALESCE(SUM(commission_cents),0) AS cents FROM marketplace_orders
       WHERE publisher_id=? AND status='awaiting_payment' AND expires_at<=?`);
     const stamp = new Date(now()).toISOString();
+    const activeReceiptMerchant = currentReceiptMerchant();
     return offers.filter(row => {
       if (row.access_scope !== 'player' && !billing.membershipActive(buyerUserId,'organizer')) return false;
-      const canReadReceipts = receiptMerchant && receiptMerchant === row.nervixpay_merchant_id && row.price_cents <= 100000;
+      const canReadReceipts = activeReceiptMerchant && activeReceiptMerchant === row.nervixpay_merchant_id && row.price_cents <= 100000;
       if (!canReadReceipts && !merchantWebhookSecret(row.nervixpay_merchant_id)) return false;
       if (commerce.hasPaidAccess(buyerUserId,row.id) || !billing.membershipActive(row.owner_user_id,'contributor')
         || commerce.balance(row.publisher_id).available_cents + expired.get(row.publisher_id,stamp).cents < marketplaceCommissionCents(row.price_cents)) return false;
@@ -182,17 +185,18 @@ export function createMarketplaceAutomation({
   // The merchant may already use its single webhook for another project.
   // Read only bound Creator orders and keep late receipts in the ledger's review flow.
   async function reconcileCreatorPayments() {
-    if (!receiptMerchant) return 0;
+    const activeReceiptMerchant = currentReceiptMerchant();
+    if (!activeReceiptMerchant) return 0;
     const orders = db.prepare(`SELECT o.price_cents, o.created_at AS ordered_at, p.owner_user_id, b.*
       FROM marketplace_orders o JOIN marketplace_payment_bindings b ON b.order_id=o.id
       JOIN marketplace_publishers p ON p.id=o.publisher_id
       WHERE b.provider='nervixpay' AND b.merchant_id=? AND p.nervixpay_merchant_id=b.merchant_id
         AND o.product_id LIKE 'contrib-%' AND o.status IN ('awaiting_payment','expired','cancelled')
-        AND o.expires_at>?`).all(receiptMerchant,new Date(now()-86400000).toISOString());
+        AND o.expires_at>?`).all(activeReceiptMerchant,new Date(now()-86400000).toISOString());
     if (!orders.length) return 0;
     const owners = new Set(orders.map(row => row.owner_user_id));
     const connection = Array.from(owners, id => resolvePublisherConnection(id))
-      .find(conn => conn?.token && conn.merchantId === receiptMerchant);
+      .find(conn => conn?.token && conn.merchantId === activeReceiptMerchant);
     if (!connection) return 0;
     const provider = createClubEntryProvider({...connection,fetchImpl});
     const byLink = new Map(orders.map(row=>[row.provider_order_id,row]));
@@ -207,7 +211,7 @@ export function createMarketplaceAutomation({
           feeCents:row.price_cents,expectedToken:row.token,expectedNetwork:row.network},payment);
       } catch { continue; }
       const result = commerce.settleOrder({providerOrderId:row.provider_order_id,paymentId:payment.id,
-        transactionId:payment.transactionId,merchantId:receiptMerchant,network:row.network,token:row.token,
+        transactionId:payment.transactionId,merchantId:activeReceiptMerchant,network:row.network,token:row.token,
         amountBaseUnits:row.amount_base_units,paidAt:payment.paidAt,actor:'nervixpay-receipt'});
       byLink.delete(row.provider_order_id);
       if (!result.replayed && result.order.status==='paid') settled++;

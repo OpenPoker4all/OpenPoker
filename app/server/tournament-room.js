@@ -88,6 +88,9 @@ export class TournamentRoom {
     this.flipBank = [];
     this.goPlaces = 0;
     this.roundDue = null; // null outside the bubble; otherwise flights still owed a deal
+    this.adminPaused = false;
+    this.adminPausedAt = null;
+    this.adminPauseReason = '';
   }
 
   /* ------------------------------ inventory ------------------------------ */
@@ -706,7 +709,38 @@ export class TournamentRoom {
    * scheduled start. Every flight shares the descriptor, so one clock rules all.
    */
   syncLevel(now = Date.now()) {
+    if (this.adminPaused) return false;
     return syncBlindClock(this.tournament, now);
+  }
+
+  pauseByAdmin(reason = '', now = Date.now()) {
+    if (this.winner) return { ok: false, reason: 'finished' };
+    if (!this.adminPaused) {
+      this.adminPaused = true;
+      this.adminPausedAt = now;
+    }
+    this.adminPauseReason = String(reason || '').trim().slice(0, 500);
+    this.tournament.adminPaused = true;
+    this.tournament.adminPauseReason = this.adminPauseReason;
+    for (const f of this.flights) this.ops.broadcast?.(f.id);
+    return { ok: true, paused: true, pausedAt: this.adminPausedAt, reason: this.adminPauseReason };
+  }
+
+  resumeByAdmin(now = Date.now()) {
+    if (this.winner) return { ok: false, reason: 'finished' };
+    if (this.adminPaused && Number.isFinite(this.adminPausedAt) && Number.isFinite(this.tournament.levelStartedAt)) {
+      this.tournament.levelStartedAt += Math.max(0, now - this.adminPausedAt);
+    }
+    this.adminPaused = false;
+    this.adminPausedAt = null;
+    this.adminPauseReason = '';
+    delete this.tournament.adminPaused;
+    delete this.tournament.adminPauseReason;
+    for (const f of this.flights) {
+      this.ops.table?.(f.id)?.maybeStart?.();
+      this.ops.broadcast?.(f.id);
+    }
+    return { ok: true, paused: false };
   }
 
   /**
@@ -741,7 +775,7 @@ export class TournamentRoom {
     const table = this.ops.createTable({ tableId, index, tournament: this.tournament, room: this,
       finalTable: this.finalTable || finalTable, seats: goFinal ? GO_FINAL_SEATS : this.finalTable || finalTable ? this.finalSeats() : this.seats });
     if (!table) return null;
-    table.roomPaused = () => this.dealPaused || this.mttDealHolds() || !!this.reseating;
+    table.roomPaused = () => this.dealPaused || this.mttDealHolds() || !!this.reseating || !!this.adminPaused;
     if (this.goPlaces) table.flip = false;
     table.canDealRound = () => this.canDeal(tableId);
     table.canClearBusts = () => !this.refreshBubble() || this.roundFinished() ||

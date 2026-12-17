@@ -1,10 +1,10 @@
 /**
  * Admin users list: search, status filter and pagination.
  *
- *   GET /api/admin/users?q=&status=all|active|admin|banned|muted&limit=50&offset=0
+ *   GET /api/admin/users?q=&status=all|active|admin|organizer|creator|banned|muted&limit=50&offset=0
  *
  * `q` is a case-insensitive substring of login, nick or email (`%` and `_` are literal).
- * `status`: `all` (default), `active` (not banned), `admin`, `banned` or `muted` (chat muted).
+ * `status`: `all` (default), `active` (not banned), `admin`, `organizer`, `creator`, `banned` or `muted` (chat muted).
  * `limit` defaults to 50 and is clamped to 200; `offset` defaults to 0. Deleted accounts are
  * never listed. Rows come ordered by id and are mapped through `publicUser`, so password
  * hashes and other private columns never leave the server. The response carries `users`,
@@ -17,12 +17,14 @@ const ROUTE = '/api/admin/users';
 export const DEFAULT_LIMIT = 50;
 export const MAX_LIMIT = 200;
 export const MAX_QUERY_CHARS = 200;
-export const STATUSES = Object.freeze(['all', 'active', 'admin', 'banned', 'muted']);
+export const STATUSES = Object.freeze(['all', 'active', 'admin', 'organizer', 'creator', 'banned', 'muted']);
 
 const STATUS_SQL = Object.freeze({
   all: null,
   active: 'banned = 0',
   admin: 'is_admin = 1',
+  organizer: "(EXISTS(SELECT 1 FROM organizer_billing_memberships m WHERE m.user_id = users.id AND m.role = 'organizer') OR EXISTS(SELECT 1 FROM organizer_club_profiles p WHERE p.owner_id = users.id))",
+  creator: "(EXISTS(SELECT 1 FROM organizer_billing_memberships m WHERE m.user_id = users.id AND m.role = 'contributor') OR EXISTS(SELECT 1 FROM marketplace_publishers p WHERE p.owner_user_id = users.id))",
   banned: 'banned = 1',
   muted: 'chat_muted = 1',
 });

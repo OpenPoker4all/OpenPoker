@@ -140,12 +140,12 @@ import {
 import { commitCancellation, legacyDealSettlement, runningCancellationRefunds } from './tournament-cancel.js';
 import { ecosystemSnapshot } from './ecosystem-plugins.js';
 import { createMarketplaceAutomation } from './marketplace-automation.js';
-import { getSlotPlugin, listSlotPlugins, spinSlotPlugin } from './slot-plugin-sdk.js';
+import { getSlotPlugin, listSlotPlugins, spinSlotPlugin, verifySlotPluginRtp } from './slot-plugin-sdk.js';
 import { createWorldBridge } from './world-bridge.js';
 import { createClubSubscriptions } from './club-subscriptions.js';
 import { SHOWCASE_FORMATS, SHOWCASE_RULES, isShowcaseId, planShowcase, showcaseRegistrants } from './showcase-tournaments.js';
 import { pickTvTables, tvView } from './tv.js';
-import { initSundayCrown, publishSundayCrowns } from './sunday-crown.js';
+import { initSundayCrown, publishSundayCrowns, enableSundayCrown } from './sunday-crown.js';
 import { canTopUpWithBots, houseEventAction, isHouseEvent, nextDailyStart } from './tournament-recurrence.js';
 import { isMysteryBattle, mysteryBattleDescriptor, tagMysteryBattleHand, mysteryBattleBountyActive, settledBattleBounty, MYSTERY_BATTLE_ENVELOPES, MYSTERY_BATTLE_RULES } from './mystery-battle-runtime.js';
 import { mysteryBattleAwards } from './mystery-battle-settlement.js';
@@ -153,6 +153,11 @@ import { mysteryBattleAwards } from './mystery-battle-settlement.js';
 import { createAdminTransactionsRoute } from './admin-transactions.js';
 import { createAdminUsersListRoute } from './admin-users-list.js';
 import { createAdminProvisioningRoute } from './admin-provisioning.js';
+import { createAdminNervixPayRoutes, readNervixPayRuntimeConfig } from './admin-nervixpay.js';
+import { createAdminOrganizersRoutes } from './admin-organizers.js';
+import { createAdminCreatorsRoutes } from './admin-creators.js';
+import { createAdminCasinoRoutes, checkCasinoGameAllowed } from './admin-casino.js';
+import { createAdminSupportRoutes } from './admin-support.js';
 import { createMarketplaceRoutes } from './marketplace.js';
 import { createGitHubStarRoutes } from './github-star.js';
 import { createMarketplaceCommerce } from './marketplace-commerce.js';
@@ -938,6 +943,26 @@ function clubLedger() {
   if (!creator || !clubMerchant) throw Object.assign(new Error('Paid club entry is not configured.'),{status:503});
   return entryLedger ||= createClubEntryLedger({db,clubs:organizerClubs,grantHouse:organizerBilling.grantHouse,grantCredit:organizerBilling.redeemCredit,grantBonus:organizerBilling.grantEntryFeeCredit,publisherUserId:creator.owner_user_id,merchantId:clubMerchant});
 }
+async function reconcileClubEntries() {
+  if (!(clubMerchant && process.env.NERVIXPAY_CLUB_TOKEN && process.env.DANGG_CLUB_ENTRY_PUBLISHER_ID)) return 0;
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='club_entry_orders'").get()) return 0;
+  const orders = clubLedger().reconciliationOrders();
+  if (!orders.length || !await clubProvider.ready()) return 0;
+  const open = new Map(orders.map(row => [row.reference, row]));
+  let settled = 0;
+  for (const payment of await clubProvider.recentPayments()) {
+    const row = open.get(payment.customerReference);
+    if (!row || payment.status !== 'paid' || payment.test !== false) continue;
+    try {
+      const ledger = clubLedger();
+      const order = ledger.get(row.id, row.user_id);
+      const result = ledger.settle(verifyClubEntryPayment(order, payment, { clubCoupons: true }));
+      open.delete(row.reference);
+      if (result.applied && result.order?.status === 'settled') settled++;
+    } catch { console.warn('Club payment requires review'); }
+  }
+  return settled;
+}
 // A hosted payment page can close before the user returns. Only settle receipts
 // the merchant API has already matched to an open order on this installation.
 if (clubMerchant && process.env.NERVIXPAY_CLUB_TOKEN && process.env.DANGG_CLUB_ENTRY_PUBLISHER_ID) {
@@ -945,24 +970,10 @@ if (clubMerchant && process.env.NERVIXPAY_CLUB_TOKEN && process.env.DANGG_CLUB_E
   setInterval(async () => {
     if (checking) return;
     checking = true;
-    try {
-      if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='club_entry_orders'").get()) return;
-      const orders = clubLedger().reconciliationOrders();
-      if (!orders.length || !await clubProvider.ready()) return;
-      const open = new Map(orders.map(row=>[row.reference,row]));
-      for (const payment of await clubProvider.recentPayments()) {
-        const row = open.get(payment.customerReference);
-        if (!row || payment.status !== 'paid' || payment.test !== false) continue;
-        try {
-          const ledger = clubLedger();
-          const order = ledger.get(row.id,row.user_id);
-          ledger.settle(verifyClubEntryPayment(order,payment,{clubCoupons:true}));
-          open.delete(row.reference);
-        } catch { console.warn('Club payment requires review'); }
-      }
-    } catch { console.warn('Club payment check unavailable'); }
+    try { await reconcileClubEntries(); }
+    catch { console.warn('Club payment check unavailable'); }
     finally { checking = false; }
-  },30000).unref();
+  }, 30000).unref();
 }
 function clubBlocksTable(row,userId) {
   return row?.private && !row.play_money && db.prepare('SELECT 1 FROM organizer_club_profiles WHERE owner_id=?').get(row.owner_id) && !organizerClubs.canEnter(row.owner_id,userId);
@@ -1030,7 +1041,10 @@ function addManagementListings(plugins, owner, { publicSite = false, ownerView =
     plugins.set(plugin.id, item);
   }
 }
-const handleManagementRoute = createManagementRoutes({ db, commerce: marketplaceCommerce, policy: managementPolicy, billing: organizerBilling, json, requireUser, requireAdmin, readBody });
+const handleManagementRoute = createManagementRoutes({
+  db, commerce: marketplaceCommerce, policy: managementPolicy, billing: organizerBilling, json, requireUser, requireAdmin, readBody,
+  autoCheckoutEnabled: () => readNervixPayRuntimeConfig(getSetting).marketplace_auto_checkout,
+});
 const gamingo = createGamingo({ db, billing: organizerBilling, commerce: marketplaceCommerce,
   connections: process.env.GGPOKER_GAMINGO_CONNECTIONS || '{}' });
 const handleGamingoRoute = createGamingoRoutes({ gamingo, requireUser, readBody, json,
@@ -1051,6 +1065,8 @@ const marketplaceAutomation = createMarketplaceAutomation({
   commerce: marketplaceCommerce,
   billing: organizerBilling,
   resolvePublisherConnection: (uid) => nervixPayConnections.status(uid).hasRecord ? nervixPayConnections.connectionFor(uid) : null,
+  autoCheckoutEnabled: () => readNervixPayRuntimeConfig(getSetting).marketplace_auto_checkout,
+  receiptMerchant: () => readNervixPayRuntimeConfig(getSetting).nervixpay_receipt_merchant,
 });
 if (process.env.OPENPLAYERS_MARKETPLACE_RECEIPT_MERCHANT) {
   setInterval(() => {
@@ -2646,6 +2662,35 @@ function ensureTournamentRoom(t) {
 }
 function disposeTournamentRoom(tournamentId, options = {}) { return ROOM_OWNER.dispose(tournamentId, options); }
 
+const handleAdminNervixPayRoute = createAdminNervixPayRoutes({
+  db, getSetting, setSetting, nervixPayConnections, marketplaceAutomation, clubProvider, organizerClubs,
+  reconcileClubEntries, billing: organizerBilling, json, requireAdmin, readBody,
+});
+const handleAdminOrganizersRoute = createAdminOrganizersRoutes({
+  db, billing: organizerBilling, organizerClubs, organizerChips, tenantSubdomains, nervixPayConnections,
+  publishSundayCrowns, enableSundayCrown, liveTables: LIVE_TABLES, json, requireAdmin, readBody,
+});
+const handleAdminCreatorsRoute = createAdminCreatorsRoutes({
+  db, billing: organizerBilling, commerce: marketplaceCommerce, nervixPayConnections, getSetting,
+  json, requireAdmin, readBody,
+});
+const handleAdminCasinoRoute = createAdminCasinoRoutes({
+  db, getSetting, setSetting, bjHands: BJ_HANDS, crashRounds: CRASH_ROUNDS, addTransaction,
+  slotCatalog, listSlotPlugins, getSlotPlugin, verifySlotPluginRtp, gamingo,
+  funProvider: () => createGamingoFunProvider({ operatorId: process.env.GAMINGO_OPERATOR_ID, keyId: process.env.GAMINGO_KEY_ID, secret: process.env.GAMINGO_KEY_SECRET, aggregatorId: process.env.GAMINGO_AGGREGATOR_ID }),
+  catalogOwner: process.env.GAMINGO_CATALOG_ORGANIZER_ID,
+  platformDemoOwner: process.env.GAMINGO_PLATFORM_DEMO_OWNER,
+  funJurisdiction: process.env.GAMINGO_FUN_JURISDICTION,
+  json, requireAdmin, readBody,
+});
+const handleAdminSupportRoute = createAdminSupportRoutes({
+  db, publicUser, liveTables: LIVE_TABLES, tournamentRooms: TOURNAMENT_ROOMS, roomOwner: ROOM_OWNER,
+  cashOutSeat, refundTournamentEntry, bountyMode, bounties, chatService, notifyUser,
+  billing: organizerBilling, organizerChips, organizerFunding, organizerFundingProviders, organizerChipSpin,
+  nervixPayConnections, publishSundayCrowns, bjHands: BJ_HANDS, crashRounds: CRASH_ROUNDS,
+  json, requireAdmin, readBody,
+});
+
 /**
  * Flip a tournament from registering to running and seat its whole field.
  * Every registrant gets a seat, online or not; whoever is not at the table yet
@@ -3381,6 +3426,8 @@ const server = http.createServer(async (req, res) => {
       if (!manifest) return json(res, 404, { error: 'Slot plugin not found.' });
       const body = await readBody(req);
       const bet = Math.round(Number(body.bet));
+      const gate = checkCasinoGameAllowed(getSetting, 'slots', bet, { pluginSlug: slotSpinMatch[1] });
+      if (!gate.ok) return json(res, gate.status, { error: gate.error });
       const fresh = db.prepare('SELECT balance FROM users WHERE id=?').get(actor.id);
       if (!fresh || fresh.balance < bet) return json(res, 400, { error: 'Insufficient Play Money balance.' });
       const outcome = spinSlotPlugin(manifest, { bet });
@@ -4829,6 +4876,8 @@ const server = http.createServer(async (req, res) => {
       const now = Date.now();
       if (b.action === 'start') {
         const bet = Math.round(Number(b.bet));
+        const gate = checkCasinoGameAllowed(getSetting, 'crash', bet);
+        if (!gate.ok) return json(res, gate.status, { error: gate.error });
         if (!Number.isFinite(bet) || bet < 100 || bet > 500000) return json(res, 400, { error: 'Bet must be between $1 and $5,000' });
         const fresh = db.prepare('SELECT balance FROM users WHERE id = ?').get(u.id);
         if (!fresh || fresh.balance < bet) return json(res, 400, { error: 'Insufficient balance' });
@@ -4913,6 +4962,8 @@ const server = http.createServer(async (req, res) => {
       const bet = parseBet(body.bet);
       const game = slotGame(String(body.game || 'olympus-gold'));
       if (!game) return json(res, 400, { error: 'Unknown game' });
+      const gate = checkCasinoGameAllowed(getSetting, 'slots', bet, { slotId: game.id });
+      if (!gate.ok) return json(res, gate.status, { error: gate.error });
       if (!game.bets.includes(bet)) return json(res, 400, { error: `Choose a stake: ${game.bets.join(', ')}` });
       if (u.balance < bet) return json(res, 400, { error: 'Insufficient balance' });
       const { grid, lines, win } = spinSlots(bet, undefined, game.id);
@@ -4924,6 +4975,8 @@ const server = http.createServer(async (req, res) => {
       const u = requireUser(req, res); if (!u) return;
       const body = await readBody(req);
       const bet = parseBet(body.bet);
+      const gate = checkCasinoGameAllowed(getSetting, 'roulette', bet);
+      if (!gate.ok) return json(res, gate.status, { error: gate.error });
       if (u.balance < bet) return json(res, 400, { error: 'Insufficient balance' });
       const kind = String(body.kind || 'red');
       const ROULETTE_KINDS = ['red', 'black', 'even', 'odd', 'low', 'high', 'dozen1', 'dozen2', 'dozen3', 'column1', 'column2', 'column3', 'number'];
@@ -4960,6 +5013,8 @@ const server = http.createServer(async (req, res) => {
       if (action === 'deal') {
         if (BJ_HANDS.has(u.id)) return json(res, 400, { error: 'Finish the current hand first' });
         const bet = parseBet(body.bet);
+        const gate = checkCasinoGameAllowed(getSetting, 'blackjack', bet);
+        if (!gate.ok) return json(res, gate.status, { error: gate.error });
         if (u.balance < bet) return json(res, 400, { error: 'Insufficient balance' });
         const sessionId = randomUUID();
         const after = settleWager(u.id, 'blackjack', bet, 0, 'Blackjack bet', { sessionId, reference: 'bj:stake:' + sessionId });
@@ -5020,6 +5075,8 @@ const server = http.createServer(async (req, res) => {
       };
       if (!PICKS[game]) return json(res, 400, { error: 'unknown game' });
       if (!PICKS[game].test(pick)) return json(res, 400, { error: 'Choose a valid bet' });
+      const gate = checkCasinoGameAllowed(getSetting, game, bet);
+      if (!gate.ok) return json(res, gate.status, { error: gate.error });
       if (u.balance < bet) return json(res, 400, { error: 'Insufficient balance' });
       const deck = shuffle(makeDeck(false));
       const rank = (c) => c.v;
@@ -5071,6 +5128,8 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/propbets' && req.method === 'POST') {
       const u = requireUser(req, res); if (!u) return;
+      const gate = checkCasinoGameAllowed(getSetting, 'propbet', null);
+      if (!gate.ok) return json(res, gate.status, { error: gate.error });
       const body = await readBody(req);
       try {
         return json(res, 200, { bet: PROP_BETS.create(u.id, body), balance: db.prepare('SELECT balance FROM users WHERE id = ?').get(u.id).balance });
@@ -5100,6 +5159,8 @@ const server = http.createServer(async (req, res) => {
       const u = requireUser(req, res); if (!u) return;
       const body = await readBody(req);
       const stake = parseBet(body.stake);
+      const gate = checkCasinoGameAllowed(getSetting, 'propbet', stake);
+      if (!gate.ok) return json(res, gate.status, { error: gate.error });
       if (u.balance < stake) return json(res, 400, { error: 'Insufficient balance' });
       const markets = {
         coinflip: { percent: 50, mult: 1.96 },
@@ -5538,6 +5599,11 @@ const server = http.createServer(async (req, res) => {
     }
 
     /* ---------------- admin ---------------- */
+    if (await handleAdminSupportRoute(req, res, url)) return;
+    if (await handleAdminNervixPayRoute(req, res, url)) return;
+    if (await handleAdminOrganizersRoute(req, res, url)) return;
+    if (await handleAdminCreatorsRoute(req, res, url)) return;
+    if (await handleAdminCasinoRoute(req, res, url)) return;
     if (await handleAdminWaitlistRoute(req, res, p)) return;
     if (await handleAdminBackupRoute(req, res, url)) return;
     if (await handleAdminRestoreRoute(req, res, url)) return;
@@ -5732,7 +5798,32 @@ const server = http.createServer(async (req, res) => {
           if (next === null) return json(res, 400, { error: `Invalid value for ${field}` });
           db.prepare(`UPDATE users SET ${field} = ? WHERE id = ?`).run(next, id);
         }
+        if (body.nick != null) {
+          const nick = String(body.nick).trim();
+          if (nick.length < 2 || nick.length > 24 || /[\u0000-\u001f]/.test(nick)) return json(res, 400, { error: 'Nickname must be 2 to 24 characters' });
+          db.prepare('UPDATE users SET nick = ? WHERE id = ?').run(nick, id);
+        }
+        if (body.email != null) {
+          const email = String(body.email).trim();
+          if (email.length > 120 || /[\u0000-\u001f]/.test(email)) return json(res, 400, { error: 'Email must be at most 120 characters' });
+          db.prepare('UPDATE users SET email = ? WHERE id = ?').run(email, id);
+        }
         db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, 'set', `user ${id} ${JSON.stringify(body)}`);
+        return json(res, 200, { ok: true });
+      }
+      if (body.action === 'revoke_sessions') {
+        const revoked = revokeSessions('user_id = ?', id);
+        for (const client of wss.clients) {
+          if (client.userId === id) {
+            try { client.close(4002, 'Sessions revoked by admin'); } catch { /* ignore */ }
+          }
+        }
+        db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, 'revoke_sessions', `user ${id}: ${revoked} sessions`);
+        return json(res, 200, { ok: true, revoked });
+      }
+      if (body.action === 'kick_tables') {
+        removeFromLiveTables(id, 'Removed from live tables by admin');
+        db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, 'kick_tables', `user ${id}`);
         return json(res, 200, { ok: true });
       }
       if (body.action === 'mute' || body.action === 'unmute') {

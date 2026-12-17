@@ -16,7 +16,7 @@ export type CommerceOrder = {
   status: 'awaiting_payment' | 'paid' | 'expired' | 'cancelled' | 'payment_review' | 'refunded';
   expires_at: string; created_at: string; updated_at: string; payment_binding?: PaymentBinding | null;
 };
-export type CommerceAdminData = { publishers: MarketplacePublisher[]; offers: CommerceOffer[]; orders: CommerceOrder[] };
+export type CommerceAdminData = { publishers: MarketplacePublisher[]; offers: CommerceOffer[]; orders: CommerceOrder[]; checkout_enabled?: boolean };
 export type PaymentProof = { providerOrderId: string; merchantId: string; network: string; token: string; amountBaseUnits: string };
 
 const ROOT = '/api/admin/marketplace/commerce';

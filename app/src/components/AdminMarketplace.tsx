@@ -10,6 +10,7 @@ import '../admin-marketplace.css';
 import { ManagementPlugins } from './ManagementPlugins';
 import { AdminMarketplaceFinance } from './AdminMarketplaceFinance';
 import { ContributorWorkspace } from './ContributorWorkspace';
+import { marketplaceCommerceApi } from '../lib/marketplace-commerce-api';
 import { appLocale } from '../lib/appLocale';
 
 type Tab = 'catalog' | 'requests' | 'access' | 'content' | 'plugins' | 'finance';
@@ -295,9 +296,10 @@ function ContentPanel({ settings, onSaved, onDirtyChange }: {
 }
 
 /** Persistent owner controls. All mutations use the existing private /api/admin boundary. */
-export function AdminMarketplace({ onDirtyChange }: { onDirtyChange?: (dirty: boolean) => void }) {
+export function AdminMarketplace({ onDirtyChange, onOpenNervixPay }: { onDirtyChange?: (dirty: boolean) => void; onOpenNervixPay?: () => void }) {
   const { t } = useI18n();
   const [data, setData] = useState<MarketplaceAdminData | null>(null);
+  const [checkoutEnabled, setCheckoutEnabled] = useState(false);
   const [tab, setTab] = useState<Tab>('catalog');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -316,8 +318,12 @@ export function AdminMarketplace({ onDirtyChange }: { onDirtyChange?: (dirty: bo
   const load = useCallback(async () => {
     setLoading(true); setError('');
     try {
-      const refreshed = await marketplaceApi.admin.get();
+      const [refreshed, commerce] = await Promise.all([
+        marketplaceApi.admin.get(),
+        marketplaceCommerceApi.get().catch(() => null),
+      ]);
       setData(refreshed);
+      if (commerce) setCheckoutEnabled(Boolean(commerce.checkout_enabled));
       setEditor((current) => {
         if (dirtyRef.current || !current || current === 'new') return current;
         return refreshed.products.find((product) => product.id === current.id) || null;
@@ -377,7 +383,13 @@ export function AdminMarketplace({ onDirtyChange }: { onDirtyChange?: (dirty: bo
         {tab === 'plugins' && <><ManagementPlugins admin /><ContributorWorkspace admin /></>}
         {tab === 'finance' && <AdminMarketplaceFinance products={data.products} onDirtyChange={setDirty} initialOrder={seed ? { buyerUserId: seed.user.id, productId: seed.productId } : undefined} />}
       </div>
-      <footer className="ma-footer"><span>Changes are stored in the database and admin log.</span><span>Online payments: disabled</span></footer>
+      <footer className="ma-footer">
+        <span>Changes are stored in the database and admin log.</span>
+        <span>
+          {checkoutEnabled ? 'Online payments: active via NervixPay' : 'Online payments: manual operator verification'}
+          {onOpenNervixPay && <> · <button type="button" className="ma-text-button" onClick={onOpenNervixPay}>Configure NervixPay →</button></>}
+        </span>
+      </footer>
     </>}
   </div>;
 }

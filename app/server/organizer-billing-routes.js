@@ -4,13 +4,15 @@ import { isPaymentUuid } from './club-entry-provider.js';
 import { organizerSpinOutcome } from './organizer-spin-prizes.js';
 import { ECOSYSTEM_TARIFFS, ORGANIZER_TARIFFS } from './organizer-billing.js';
 import { cashRakeConfig, validateCashRake } from './cash-rake.js';
+import { readNervixPayRuntimeConfig } from './admin-nervixpay.js';
 
-function manualFundingConfig(mode, env) {
+function manualFundingConfig(mode, env, getSetting) {
   const disabled = { enabled: false, links: [] };
-  if (mode !== 'enforce' || env.GGPOKER_NERVIXPAY_MANUAL_FUNDING !== 'on') return disabled;
-  const ids = [env.GGPOKER_FUNDING_LINK_900, env.GGPOKER_FUNDING_LINK_1000];
-  const merchant = env.GGPOKER_FUNDING_MERCHANT?.trim();
-  const account = env.GGPOKER_FUNDING_ACCOUNT?.trim();
+  const cfg = readNervixPayRuntimeConfig(getSetting, env);
+  if (mode !== 'enforce' || !cfg.nervixpay_manual_funding_enabled) return disabled;
+  const ids = [cfg.nervixpay_funding_link_900, cfg.nervixpay_funding_link_1000];
+  const merchant = cfg.nervixpay_funding_merchant?.trim();
+  const account = cfg.nervixpay_funding_account?.trim();
   if (!merchant || !account || ids.some(id => !isPaymentUuid(id)) || ids[0].toLowerCase() === ids[1].toLowerCase()) return disabled;
   return { enabled: true, merchant_display: merchant, settlement_account_display: account,
     assets: ['USDC on Polygon', 'USDT on BNB Chain'],
@@ -42,7 +44,7 @@ export function createOrganizerBillingRoutes({ db, billing, tenantSubdomains, js
     const p = url.pathname;
     if (!p.startsWith('/api/marketplace/billing') && !p.startsWith('/api/admin/marketplace/billing/')) return false;
     if (p === '/api/marketplace/billing' && req.method === 'GET') {
-      const manualFunding = manualFundingConfig(billing.mode, process.env);
+      const manualFunding = manualFundingConfig(billing.mode, process.env, getSetting);
       json(res, 200, {
         mode: billing.mode, chip_mode: process.env.GGPOKER_ORGANIZER_CHIPS === 'enforce' ? 'enforce' : 'off', tariffs: ORGANIZER_TARIFFS, ecosystem_tariffs: ECOSYSTEM_TARIFFS, checkout_enabled: false,
         manual_funding: manualFunding,

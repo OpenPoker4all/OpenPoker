@@ -1,0 +1,194 @@
+import { getToken } from './api';
+import { appLocale } from './appLocale';
+
+export function usd(cents: number): string {
+  return new Intl.NumberFormat(appLocale(), { style: 'currency', currency: 'USD' }).format((Number(cents) || 0) / 100);
+}
+
+export function fmtLocalDate(value?: string | null): string {
+  if (!value) return '—';
+  const iso = value.includes('T') ? value : `${value.replace(' ', 'T')}Z`;
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? String(value) : new Intl.DateTimeFormat(appLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(d);
+}
+
+async function req<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const headers: Record<string, string> = { ...(options.headers as Record<string, string>) };
+  if (options.body && !headers['content-type']) headers['content-type'] = 'application/json';
+  const token = getToken();
+  if (token) headers.authorization = `Bearer ${token}`;
+  const res = await fetch(path, { ...options, headers });
+  const text = await res.text();
+  let data: any = null;
+  try { data = text ? JSON.parse(text) : null; } catch { data = { error: text }; }
+  if (!res.ok) {
+    const err = new Error(data?.error || `Request failed (${res.status})`);
+    (err as any).status = res.status;
+    throw err;
+  }
+  return data as T;
+}
+
+export type AdminAttention = {
+  checkedAt: string;
+  openReports: number;
+  pendingMarketplaceRequests: number;
+  pendingCreatorSubmissions: number;
+  pendingPublishers: number;
+  paymentReviewOrders: number;
+  clubRefundReviewOrders: number;
+  stuckFlowsTotal: number;
+  erroredNervixPayConnections: number;
+  activeBlackjackHands: number;
+  activeCrashRounds: number;
+  sundayCrownSeriesCount: number;
+  activeOrganizers: number;
+  activeCreators: number;
+  pendingClubMembers: number;
+};
+
+export type NervixPayRuntimeConfig = {
+  marketplace_auto_checkout: boolean;
+  nervixpay_marketplace_merchant_id: string;
+  nervixpay_receipt_merchant: string;
+  nervixpay_default_network: 'polygon' | 'bnb' | 'base' | 'arbitrum';
+  nervixpay_default_token: 'USDC' | 'USDT';
+  nervixpay_manual_funding_enabled: boolean;
+  nervixpay_funding_merchant: string;
+  nervixpay_funding_account: string;
+  nervixpay_funding_link_900: string;
+  nervixpay_funding_link_1000: string;
+};
+
+export type NervixPayOverview = {
+  runtimeConfig: NervixPayRuntimeConfig;
+  secretsStatus: {
+    connectionKeyConfigured: boolean;
+    webhookSecretConfigured: boolean;
+    merchantSecretsCount: number;
+    clubTokenConfigured: boolean;
+    clubMerchantConfigured: boolean;
+    clubEntryPublisherId: string | null;
+    organizerLegacyCount: number;
+  };
+  connections: any[];
+  marketplaceOrders: any[];
+  clubEntryOrders: any[];
+  webhookReceipts: any[];
+  commerceEvents: any[];
+  orderCounts: {
+    marketplacePaymentReview: number;
+    marketplaceAwaitingPayment: number;
+    clubRefundRequired: number;
+    clubPending: number;
+  };
+  adminConnection: any;
+};
+
+export type CasinoGameConfig = { enabled: boolean; minBet: number; maxBet: number };
+export type CasinoConfig = {
+  enabled: boolean;
+  maintenanceMessage: string;
+  games: Record<string, CasinoGameConfig>;
+  disabledSlots: string[];
+  disabledSlotPlugins: string[];
+};
+
+export const adminOwnerApi = {
+  attention: () => req<AdminAttention>('/api/admin/attention'),
+
+  // Organizers
+  organizers: (q = '', status = 'all') =>
+    req<{ organizers: any[] }>(`/api/admin/organizers?${new URLSearchParams({ ...(q ? { q } : {}), ...(status !== 'all' ? { status } : {}) })}`),
+  organizerDetail: (id: number) => req<any>(`/api/admin/organizers/${id}`),
+  organizerMembership: (id: number, body: { action: 'grant' | 'extend' | 'suspend' | 'disable_autorenew'; days?: number; reason: string }) =>
+    req<any>(`/api/admin/organizers/${id}/membership`, { method: 'POST', body: JSON.stringify(body) }),
+  organizerClubUpdate: (id: number, body: { name?: string; description?: string; entryFeeCents?: number; chipUnit?: string; chipUnitNote?: string; slug?: string; reason: string }) =>
+    req<any>(`/api/admin/organizers/${id}/club`, { method: 'POST', body: JSON.stringify(body) }),
+  organizerMemberDecision: (id: number, userId: number, body: { decision: 'approve' | 'reject' | 'remove'; reason: string }) =>
+    req<any>(`/api/admin/organizers/${id}/members/${userId}`, { method: 'POST', body: JSON.stringify(body) }),
+  organizerSundayCrown: (id: number, body: { enabled: boolean; firstSunday?: string; publishNow?: boolean; reason: string }) =>
+    req<any>(`/api/admin/organizers/${id}/sunday-crown`, { method: 'POST', body: JSON.stringify(body) }),
+
+  // Creators
+  creators: (q = '', status = 'all') =>
+    req<{ creators: any[] }>(`/api/admin/creators?${new URLSearchParams({ ...(q ? { q } : {}), ...(status !== 'all' ? { status } : {}) })}`),
+  creatorDetail: (id: number) => req<any>(`/api/admin/creators/${id}`),
+  creatorMembership: (id: number, body: { action: 'grant' | 'extend' | 'suspend'; days?: number; reason: string }) =>
+    req<any>(`/api/admin/creators/${id}/membership`, { method: 'POST', body: JSON.stringify(body) }),
+  creatorPublisherUpdate: (id: number, body: { displayName?: string; kind?: 'individual' | 'company'; nervixpayMerchantId?: string; status?: 'approved' | 'suspended' | 'rejected' | 'pending'; reason: string }) =>
+    req<any>(`/api/admin/creators/${id}/publisher`, { method: 'POST', body: JSON.stringify(body) }),
+  creatorOfferRevoke: (id: number, productId: string, reason: string) =>
+    req<any>(`/api/admin/creators/${id}/offers/${encodeURIComponent(productId)}/revoke`, { method: 'POST', body: JSON.stringify({ reason }) }),
+
+  // NervixPay
+  nervixPayOverview: () => req<NervixPayOverview>('/api/admin/nervixpay/overview'),
+  nervixPaySaveSettings: (body: Partial<NervixPayRuntimeConfig>) =>
+    req<{ ok: boolean; runtimeConfig: NervixPayRuntimeConfig }>('/api/admin/nervixpay/settings', { method: 'POST', body: JSON.stringify(body) }),
+  nervixPayHealth: () => req<any>('/api/admin/nervixpay/health', { method: 'POST', body: '{}' }),
+  nervixPayReconcile: () => req<any>('/api/admin/nervixpay/reconcile', { method: 'POST', body: '{}' }),
+  nervixPayDisconnect: (userId: number, reason: string) =>
+    req<any>(`/api/admin/nervixpay/connections/${userId}/disconnect`, { method: 'POST', body: JSON.stringify({ reason }) }),
+  nervixPayResolveClubOrder: (orderId: string, body: { resolution: 'mark_refunded' | 'approve_membership'; reference: string; reason: string }) =>
+    req<any>(`/api/admin/nervixpay/club-orders/${encodeURIComponent(orderId)}/resolve-review`, { method: 'POST', body: JSON.stringify(body) }),
+
+  // Casino & Gamingo
+  casinoOverview: () => req<any>('/api/admin/casino/overview'),
+  casinoSaveConfig: (body: Partial<CasinoConfig>) =>
+    req<{ ok: boolean; config: CasinoConfig }>('/api/admin/casino/config', { method: 'POST', body: JSON.stringify(body) }),
+  casinoClearBlackjack: (userId: number, body: { refund: boolean; reason: string }) =>
+    req<any>(`/api/admin/casino/blackjack/${userId}/clear`, { method: 'POST', body: JSON.stringify(body) }),
+  casinoClearCrash: (roundId: string, body: { refund: boolean; reason: string }) =>
+    req<any>(`/api/admin/casino/crash/${encodeURIComponent(roundId)}/clear`, { method: 'POST', body: JSON.stringify(body) }),
+  casinoVerifySlotPluginRtp: (slug: string) =>
+    req<any>(`/api/admin/casino/slot-plugins/${encodeURIComponent(slug)}/verify-rtp`, { method: 'POST', body: '{}' }),
+  casinoGamingoAction: (body: { platformDemoEnabled?: boolean; organizerFunInstalled?: boolean; probeCatalog?: boolean }) =>
+    req<any>('/api/admin/casino/gamingo', { method: 'POST', body: JSON.stringify(body) }),
+
+  // Player 360 Support
+  userDetails: (id: number) => req<any>(`/api/admin/users/${id}/details`),
+  userTickets: (id: number, body: { action: 'grant' | 'revoke'; kind?: 'value' | 'seat'; value?: number; targetTournamentId?: string; expiresAt?: string; ticketId?: number; reason: string }) =>
+    req<any>(`/api/admin/users/${id}/tickets`, { method: 'POST', body: JSON.stringify(body) }),
+  userMessage: (id: number, message: string) =>
+    req<any>(`/api/admin/users/${id}/message`, { method: 'POST', body: JSON.stringify({ message }) }),
+
+  // Live Cash Table & Tournament Rescue
+  tableLive: (id: string) => req<any>(`/api/admin/tables/${encodeURIComponent(id)}/live`),
+  tableKick: (id: string, userId: number | string, reason: string) =>
+    req<any>(`/api/admin/live/${encodeURIComponent(id)}/kick`, { method: 'POST', body: JSON.stringify({ userId, reason }) }),
+  tableAnnounce: (id: string, message: string) =>
+    req<any>(`/api/admin/live/${encodeURIComponent(id)}/announce`, { method: 'POST', body: JSON.stringify({ message }) }),
+
+  tournamentControl: (id: string) => req<any>(`/api/admin/tournaments/${encodeURIComponent(id)}/control`),
+  tournamentPause: (id: string, reason: string) =>
+    req<any>(`/api/admin/tournaments/${encodeURIComponent(id)}/pause`, { method: 'POST', body: JSON.stringify({ reason }) }),
+  tournamentResume: (id: string) =>
+    req<any>(`/api/admin/tournaments/${encodeURIComponent(id)}/resume`, { method: 'POST', body: '{}' }),
+  tournamentAnnounce: (id: string, message: string) =>
+    req<any>(`/api/admin/tournaments/${encodeURIComponent(id)}/announce`, { method: 'POST', body: JSON.stringify({ message }) }),
+  tournamentUnregister: (id: string, userId: number, reason: string) =>
+    req<any>(`/api/admin/tournaments/${encodeURIComponent(id)}/unregister`, { method: 'POST', body: JSON.stringify({ userId, reason }) }),
+
+  sundayCrownOverview: () => req<{ series: any[]; events: any[] }>('/api/admin/sunday-crown'),
+  sundayCrownPublish: () => req<{ ok: boolean }>('/api/admin/sunday-crown/publish', { method: 'POST', body: '{}' }),
+
+  // Stuck Flow Resolution
+  stuckResolveBuyback: (id: string, resolution: 'confirm_paid' | 'return_to_requester', reason: string) =>
+    req<any>(`/api/admin/marketplace/chips/buybacks/${encodeURIComponent(id)}/resolve`, { method: 'POST', body: JSON.stringify({ resolution, reason }) }),
+  stuckInspectTournament: (id: string) =>
+    req<any>(`/api/admin/marketplace/chips/tournaments/${encodeURIComponent(id)}`),
+  stuckResolveTournament: (id: string, awards: any[], reason: string) =>
+    req<any>(`/api/admin/marketplace/chips/tournaments/${encodeURIComponent(id)}/resolve`, { method: 'POST', body: JSON.stringify({ awards, reason }) }),
+  stuckInspectSpin: (roundId: string) =>
+    req<any>(`/api/admin/marketplace/chips/spin/${encodeURIComponent(roundId)}`),
+  stuckResolveSpin: (roundId: string, body: { userId: number; place: number; reason: string }) =>
+    req<any>(`/api/admin/marketplace/chips/spin/${encodeURIComponent(roundId)}/resolve`, { method: 'POST', body: JSON.stringify(body) }),
+  stuckAbortSpin: (roundId: string, reason: string) =>
+    req<any>(`/api/admin/marketplace/chips/spin/${encodeURIComponent(roundId)}/abort`, { method: 'POST', body: JSON.stringify({ reason }) }),
+  stuckCloseChipSession: (sessionId: string, reason: string) =>
+    req<any>(`/api/admin/marketplace/chips/sessions/${encodeURIComponent(sessionId)}/close`, { method: 'POST', body: JSON.stringify({ reason }) }),
+  stuckResolveSessionCredit: (id: string, action: 'cancel' | 'mark_settled', reason: string) =>
+    req<any>(`/api/admin/marketplace/chips/session-credits/${encodeURIComponent(id)}/resolve`, { method: 'POST', body: JSON.stringify({ action, reason }) }),
+  stuckCancelFunding: (id: string, reason: string) =>
+    req<any>(`/api/admin/marketplace/chips/funding/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: JSON.stringify({ reason }) }),
+};

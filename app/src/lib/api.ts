@@ -186,7 +186,7 @@ export function transactionsQuery(filters: Partial<AdminTransactionFilters>, for
 }
 
 /** Admin users list (GET /api/admin/users) status filter. */
-export type AdminUserStatus = 'all' | 'active' | 'admin' | 'banned' | 'muted';
+export type AdminUserStatus = 'all' | 'active' | 'admin' | 'organizer' | 'creator' | 'banned' | 'muted';
 
 /** Users-list filters. `limit` is clamped server-side to 1..200 (default 50); `offset` is 0-based. */
 export type AdminUserFilters = { q: string; status: AdminUserStatus; limit: number; offset: number };

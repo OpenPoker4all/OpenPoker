@@ -1794,5 +1794,33 @@
   "Create a code for {audience} with a maximum budget of {amount} credits?": {
     "en": "Create a code for {audience} with a maximum budget of {amount} credits?",
     "ro": "Creezi un cod pentru {audience} cu un buget maxim de {amount} credite?"
+  },
+  "Organizers": {
+    "en": "Organizers",
+    "ro": "Organizatori"
+  },
+  "NervixPay": {
+    "en": "NervixPay",
+    "ro": "NervixPay"
+  },
+  "Casino": {
+    "en": "Casino",
+    "ro": "Cazinou"
+  },
+  "Support club owners, memberships, Cash Chips, subdomains and Sunday Crown.": {
+    "en": "Support club owners, memberships, Cash Chips, subdomains and Sunday Crown.",
+    "ro": "Gestionează organizatorii de cluburi, abonamentele, Cash Chips, subdomeniile și Sunday Crown."
+  },
+  "Support creators, NervixPay merchant IDs, plugin approvals and payouts.": {
+    "en": "Support creators, NervixPay merchant IDs, plugin approvals and payouts.",
+    "ro": "Gestionează creatorii, ID-urile de comerciant NervixPay, aprobările de pluginuri și plățile."
+  },
+  "Configure Marketplace merchant checkout, reconcile payments and review orders.": {
+    "en": "Configure Marketplace merchant checkout, reconcile payments and review orders.",
+    "ro": "Configurează checkout-ul NervixPay pentru Marketplace, reconciliază plățile și verifică comenzile."
+  },
+  "Control house casino games, bet limits, slots, stuck rounds and Gamingo.": {
+    "en": "Control house casino games, bet limits, slots, stuck rounds and Gamingo.",
+    "ro": "Controlează jocurile de cazinou, limitele de pariere, sloturile, rundele blocate și Gamingo."
   }
 }
