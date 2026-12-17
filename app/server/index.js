@@ -145,7 +145,7 @@ import { createWorldBridge } from './world-bridge.js';
 import { createClubSubscriptions } from './club-subscriptions.js';
 import { SHOWCASE_FORMATS, SHOWCASE_RULES, isShowcaseId, planShowcase, showcaseRegistrants } from './showcase-tournaments.js';
 import { pickTvTables, tvView } from './tv.js';
-import { crownWins, initSundayCrown, publishSundayCrowns, enableSundayCrown, recordCrownPlaces } from './sunday-crown.js';
+import { crownCertificates, crownWins, initSundayCrown, publishSundayCrowns, enableSundayCrown, recordCrownPlaces } from './sunday-crown.js';
 import { canTopUpWithBots, houseEventAction, isHouseEvent, nextDailyStart } from './tournament-recurrence.js';
 import { isMysteryBattle, mysteryBattleDescriptor, tagMysteryBattleHand, mysteryBattleBountyActive, settledBattleBounty, MYSTERY_BATTLE_ENVELOPES, MYSTERY_BATTLE_RULES } from './mystery-battle-runtime.js';
 import { mysteryBattleAwards } from './mystery-battle-settlement.js';
@@ -2583,6 +2583,9 @@ function makeTournamentRoom(t) {
             { tournamentId: t.id, reference: `unclaimed-bounty:${t.id}${ggRunKey(t)}`, onDuplicate: 'skip' });
           room.tournament.unclaimedBounty = 0;
         }
+        const crownEdition = t.private && t.play_money && db.prepare(
+          'SELECT start_at,owner_id FROM sunday_crown_events WHERE tournament_id=? AND owner_id=?'
+        ).get(t.id,t.owner_id);
         const table = LIVE_TABLES.get(tableId)?.table;
         if (table) {
           const seat = table.seatOf(playerId);
@@ -2600,7 +2603,7 @@ function makeTournamentRoom(t) {
           table.tournament.winner = { nick, id: playerId, prize, ...(room.deal?.status === 'made' ? {dealMade:true} : {}) };
           table.street = 'ended';
           table.nextHandAt = 0;
-          table.emit({ type: 'tourney_win', nick, id: playerId, prize, tableName: table.cfg.name, playChips: isShortDeckBounty(t) || usesFormatPlayWallet(t), ...ggFinishBounty(table, playerId) });
+          if (!crownEdition) table.emit({ type: 'tourney_win', nick, id: playerId, prize, tableName: table.cfg.name, playChips: isShortDeckBounty(t) || usesFormatPlayWallet(t), ...ggFinishBounty(table, playerId) });
         }
         const u = db.prepare('SELECT * FROM users WHERE id = ?').get(playerId);
         if (u && !t.chip_economy && t.mode === 'SATELLITE' && !room.tournament.targetStack) {
@@ -2612,6 +2615,11 @@ function makeTournamentRoom(t) {
         }
         if (t.private && t.play_money) recordCrownPlaces(db, t.id, playerId, room.finished);
         db.prepare("UPDATE tournaments SET status = 'completed' WHERE id = ?").run(t.id);
+        if (table && crownEdition) {
+          const certificate = crownCertificates(db,playerId,crownEdition)[0];
+          table.emit({ type:'tourney_win', id:playerId, nick, prize, tableName:table.cfg.name, playChips:true,
+            ...(certificate ? { crownCertificate: certificate } : {}) });
+        }
         db.prepare('DELETE FROM tourney_regs WHERE tournament_id = ?').run(t.id);
         // Only what this final took when it started: a flight that concluded while it ran keeps
         // its qualifiers and its money for the next final.
@@ -3572,7 +3580,8 @@ const server = http.createServer(async (req, res) => {
     // ---------- me ----------
     if (p === '/api/me/crown' && req.method === 'GET') {
       const u = requireUser(req, res); if (!u) return;
-      return json(res,200,{wins:crownWins(db,u.id)});
+      const certificates = crownCertificates(db,u.id);
+      return json(res,200,{wins:certificates.length,certificates});
     }
     if (p === '/api/me') {
       const reqToken = tokenFrom(req);

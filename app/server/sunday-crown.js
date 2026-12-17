@@ -154,3 +154,16 @@ export function crownLeaderboard(db, owner) {
     LEFT JOIN users u ON u.id=p.user_id WHERE p.tournament_id=? ORDER BY p.place LIMIT 10`).all(event.tournament_id);
   return places.length ? {start:event.start_at, places} : null;
 }
+
+// Resolve the current nickname and Club name, just like the Hall of Champions.
+// The title itself survives deletion of the tournament and its invitation.
+export function crownCertificates(db, userId, edition = null) {
+  return db.prepare(`SELECT t.start_at AS start, w.nick,
+    COALESCE(NULLIF(p.name,''),o.nick || ' Club','OpenPlayers') AS club
+    FROM sunday_crown_titles t JOIN users w ON w.id=t.user_id
+    LEFT JOIN organizer_club_profiles p ON p.owner_id=t.owner_id
+    LEFT JOIN users o ON o.id=t.owner_id
+    WHERE t.user_id=? AND w.deleted_at IS NULL AND w.banned=0
+      AND (? IS NULL OR (t.owner_id=? AND t.start_at=?))
+    ORDER BY t.start_at DESC,t.owner_id`).all(userId,edition?.owner_id ?? null,edition?.owner_id ?? null,edition?.start_at ?? null);
+}

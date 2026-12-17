@@ -1,3 +1,4 @@
+import { CrownCelebration } from '../components/CrownCelebration';
 import { BrowserSurface, PhoneMenuIcon, PhoneRail } from '../components/BrowserSurface';
 import {BountyReveal,type BountyAward} from '../components/BountyReveal';
 import {GoDealPanel} from '../components/GoDealPanel';
@@ -2235,7 +2236,9 @@ export function TablePage({ tableId }: { tableId: string }) {
         <ReentryPrompt offer={reentry} walletKind={state?.walletKind} onClose={() => setReentry(null)}
           onSeated={(tableId) => { setReentry(null); navigate(`/table/${tableId}`); }} />
       )}
-      {tourneyWin && (
+      {tourneyWin?.crownCertificate && user && Number(tourneyWin.id) === user.id
+        ? <CrownCelebration certificate={tourneyWin.crownCertificate} close={() => navigate('/')} atTable />
+        : tourneyWin && (
         <div className="spin-overlay win">
           <div className="spin-title">{finishTitle(tourneyWin.place)}</div>
           <div style={{ fontSize: 60, margin: '10px 0' }}>{!tourneyWin.place || tourneyWin.place === 1 ? '🏆' : '🏅'}</div>

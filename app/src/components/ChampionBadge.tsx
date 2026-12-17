@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { api } from '../lib/api';
+import { CrownCelebration, crownDate } from './CrownCelebration';
+import { api, type CrownCertificate } from '../lib/api';
 import { ProtectedImage } from './BrowserSurface';
 import './champion.css';
 
@@ -12,11 +13,22 @@ export function ChampionBadge({ wins }: { wins: number }) {
 }
 
 export function MyChampionBadge() {
-  const [wins, setWins] = useState(0);
+  const [titles, setTitles] = useState<CrownCertificate[]>([]);
+  const [selected, select] = useState<CrownCertificate>();
   useEffect(() => {
     let active = true;
-    api.myCrown().then(result => { if (active) setWins(result.wins); }).catch(() => {});
+    api.myCrown().then(result => { if (active) setTitles(result.certificates || []); }).catch(() => {});
     return () => { active = false; };
   }, []);
-  return <ChampionBadge wins={wins} />;
+  if (!titles.length) return null;
+  return <>
+    <ChampionBadge wins={titles.length} />
+    <details className="sc-collection">
+      <summary>My winner certificates ({titles.length})</summary>
+      {titles.map((title,i)=><button type="button" className="btn btn-dark" key={i} onClick={()=>select(title)}>
+        {crownDate(title.start)} · {title.club}
+      </button>)}
+    </details>
+    {selected && <CrownCelebration certificate={selected} close={()=>select(undefined)} />}
+  </>;
 }
