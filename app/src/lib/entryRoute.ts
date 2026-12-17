@@ -1,3 +1,5 @@
+import { CASINO_PLUGINS } from './casinoPlugins.ts';
+
 const CLUB_CASINO_PATH = /^\/c\/[a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9])$/;
 const CLUB_CASINO_RETURN = /^c\/[a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9])$/;
 
@@ -21,6 +23,7 @@ export function resolveEntryRoute(hash: string, pathname: string, search: string
 /** Only known internal destinations can be resumed after authentication. */
 export function marketplaceAuthDestination(route: string): string | null {
   const [path, query = ''] = route.split('?');
+  if (path === '/casino' && Object.values(CASINO_PLUGINS).some(game => game.launchPath === route)) return route;
   if (path === '/admin') return route;
   if (['/marketplace', '/contributor', '/creators', '/organiser'].includes(path) || CLUB_CASINO_PATH.test(path)) return path;
   const params = new URLSearchParams(query);

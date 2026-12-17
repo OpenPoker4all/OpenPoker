@@ -398,3 +398,44 @@
   .th-actions .th-btn { flex: 1 1 auto; }
   .th-slug-input input { width: 110px; }
 }
+
+.club-gallery { margin: 24px 0 32px; color: #fff3da; }
+.club-gallery header { margin-bottom: 16px; }
+.club-gallery header span {
+  color: #e5bf74; font: 700 11px/1.5 system-ui;
+  letter-spacing: .16em; text-transform: uppercase;
+}
+.club-gallery h2 { margin: 4px 0; font: 600 clamp(28px,4vw,40px)/1.1 Georgia,serif; }
+.club-gallery header p { margin: 0; font-size: 13px; color: #d3c8b6; }
+.club-gallery strong { color: #ffda92; }
+.club-game-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 18px; }
+.club-game {
+  position: relative; isolation: isolate; overflow: hidden; border-radius: 17px;
+  width:100%; min-width:0; box-sizing:border-box; min-height: 210px; aspect-ratio: 1.25; display: flex; flex-direction: column;
+  justify-content: flex-end; align-items: center; padding: 14px;
+  border: 1px solid #977039; background: #100e0b; box-shadow: 0 7px 18px #0005;
+}
+.club-game :is(img,canvas),.club-game::after {
+  position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position: 85% 38%;
+  z-index:-2; transition:transform .35s ease;
+}
+.club-game::after {
+  content:''; z-index:-1;
+  background: linear-gradient(180deg,transparent 28%,#09070530 45%,#090705ed 76%,#090705);
+}
+.club-game h3 { margin:0 0 10px; font:600 clamp(19px,2.2vw,27px)/1.12 Georgia,serif; text-align:center; text-shadow:0 2px 6px black; color:#fff5da; }
+.club-game .th-plugin-launch {
+  display:flex; align-items:center; justify-content:center; gap:7px; width:100%; max-width:210px;
+  min-height:44px; margin:0; border-radius:10px; background:linear-gradient(#ffe6a9,#dba94e);
+  border:1px solid #fdda8c; color:#221507; font:750 15px system-ui; text-decoration:none;
+}
+.club-game .th-plugin-launch::after { content:''; position:absolute; inset:0; }
+.club-game:focus-within { outline:3px solid #ffe4a0; outline-offset:3px; }
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .club-game:hover :is(img,canvas) { transform:scale(1.05); }
+}
+@media (max-width:760px) {
+  .club-game-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+  .club-game { aspect-ratio:.77; min-height:195px; padding:9px; border-radius:14px; }
+  .club-game h3 { font-size:clamp(16px,4.6vw,22px); }
+}

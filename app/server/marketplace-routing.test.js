@@ -59,3 +59,13 @@ test('public club links open directly but authentication falls back to the poker
     assert.equal(marketplaceAuthDestination(route), null);
   }
 });
+
+test('guest entry keeps the exact Club game, without arbitrary redirects', () => {
+  for (const game of ['blackjack','roulette','baccarat','dragontiger','sicbo','crash']) {
+    const route = '/casino?game=' + game;
+    assert.equal(marketplaceAuthDestination(route), route);
+  }
+  for (const route of ['/casino','/casino?game=other','/casino?game=crash&next=external','/login?returnTo=casino']) {
+    assert.equal(marketplaceAuthDestination(route), null);
+  }
+});
