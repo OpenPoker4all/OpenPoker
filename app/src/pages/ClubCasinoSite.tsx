@@ -1,4 +1,5 @@
 import React, { useEffect, useState, type CSSProperties } from 'react';
+import { ProtectedImage } from '../components/BrowserSurface';
 import { PageShell } from '../components/PageShell';
 import { ClubChipBadge } from '../components/ClubChipBadge';
 import { Avatar } from '../components/Avatar';
@@ -53,6 +54,8 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
   } as CSSProperties;
 
   const shareUrl = casino ? (casino.url || clubCasinoShareUrl(casino.slug)) : '';
+  const games = (casino?.plugins || []).filter(p => casinoPluginMeta(p.id));
+  const tools = (casino?.plugins || []).filter(p => !casinoPluginMeta(p.id));
   const cashTables = (casino?.liveTables || []).filter((t) => t.game !== 'spingold');
   const spinTables = (casino?.liveTables || []).filter((t) => t.game === 'spingold');
 
@@ -183,7 +186,7 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
             <nav className="club-jump" aria-label="Club sections">
               <button onClick={() => document.getElementById('club-tables')?.focus()}>Cash tables</button>
               <button onClick={() => document.getElementById('club-events')?.focus()}>Tournaments</button>
-              <button onClick={() => document.getElementById('club-plugins')?.focus()}>Plugins</button>
+              <button onClick={() => document.getElementById('club-plugins')?.focus()}>{games.length ? 'Casino' : 'Plugins'}</button>
             </nav>
 
             <section style={{ marginBottom: 22 }}>
@@ -288,10 +291,29 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
             )}
 
             <section>
-              <div className="th-section-head">
-                <h2 tabIndex={-1} id="club-plugins">Enabled Club Plugins ({casino.plugins?.length || 0})</h2>
-                <span className="th-section-sub">Powered by OpenPlayers Marketplace</span>
-              </div>
+              {games.length > 0 && <div className="club-gallery">
+                <header>
+                  <span>Play money · 18+</span>
+                  <h2 id="club-plugins" tabIndex={-1}>Club Casino</h2>
+                  <p>Free games by <strong>DansiDanutz</strong></p>
+                </header>
+                <div className="club-game-grid">
+                  {games.map(game => (
+                    <article key={game.id} className="club-game">
+                      <ProtectedImage src={`/assets/ui/casino-games/${game.id}.webp`} alt="" loading="lazy" />
+                      <h3>{game.name}</h3>
+                      <a className="th-plugin-launch" href={`#${casinoPluginMeta(game.id)!.launchPath}`} aria-label={`Play ${game.name}`}>
+                        <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M3 1l11 7-11 7Z" /></svg>
+                        Play
+                      </a>
+                    </article>
+                  ))}
+                </div>
+              </div>}
+              {(tools.length > 0 || !games.length) && <div className="th-section-head">
+                <h2 tabIndex={-1} id={games.length ? 'club-tools' : 'club-plugins'}>Club plugins ({tools.length})</h2>
+                <span className="th-section-sub">OpenPlayers Marketplace</span>
+              </div>}
               {!casino.plugins?.length ? (
                 <div className="th-card">
                   <p>This club is using OpenPlayers core tables.{isOwner ? ' Visit the Marketplace to activate 3D Card Squeeze, extra managers, or creator extensions.' : ''}</p>
@@ -303,15 +325,13 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
                 </div>
               ) : (
                 <div className="th-grid">
-                  {casino.plugins.map((p) => {
-                    const casinoPlugin = casinoPluginMeta(p.id);
-                    const launchPath = p.play_path || casinoPlugin?.launchPath;
+                  {tools.map((p) => {
+                    const launchPath = p.play_path;
                     return <article key={p.id} className="th-card">
                       <div className="th-setup-top">
                         <h3>{p.name}</h3>
                         <span className="th-badge th-badge-live">{p.category}</span>
                       </div>
-                      {casinoPlugin && <p className="th-plugin-creator">Free plugin by <strong>{p.creator || casinoPlugin.creator}</strong></p>}
                       <p>{p.summary}</p>
                       {launchPath && <a className="th-btn th-btn-primary th-plugin-launch" href={`#${launchPath}`}>Launch {p.name} →</a>}
                     </article>
