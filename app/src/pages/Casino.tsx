@@ -1,3 +1,4 @@
+import { pockets, step, nextAngle } from '../lib/rouletteWheel';
 import { playMoney } from '../lib/tournamentMoney';
 import { GamingoFreePlay } from '../components/GamingoFreePlay';
 import { CasinoAccessBanner } from '../components/CasinoAccessBanner';
@@ -27,6 +28,20 @@ const CASINO_NAV = [
 
 const RED = new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
 
+const wheelColors = pockets.map((n, i) => {
+  const color = n === 0 ? '#13764e' : RED.has(n) ? '#b62131' : '#17151a';
+  return `${color} ${i * step}deg ${(i+1) * step}deg`;
+}).join(',');
+
+function Chips({bet, select, disabled, amounts = [50, 100, 500, 1000]}: {
+  bet: number; select: (amount: number) => void; disabled: boolean; amounts?: number[];
+}) {
+  return <div className="room-chips" role="group" aria-label="Bet amount">
+    {amounts.map(amount => <button key={amount} aria-pressed={bet === amount}
+      disabled={disabled} onClick={() => select(amount)}>{playMoney(amount)}</button>)}
+  </div>;
+}
+
 export function Roulette({ onTab }: { onTab?: (key: string) => void }) {
   const { user, refreshUser, toast, navigate } = useApp();
   const [bet, setBet] = useState(100);
@@ -48,8 +63,7 @@ export function Roulette({ onTab }: { onTab?: (key: string) => void }) {
         body: JSON.stringify({ bet, kind, value }),
       }).then((r) => r.json());
       if (res.error) throw new Error(res.error);
-      const target = res.number * (360 / 37) + 720 * 3;
-      setAngle((a) => a + target);
+      setAngle((a) => nextAngle(a, res.number));
       await new Promise((r) => setTimeout(r, 2600));
       setResult(res.number);
       setPayout(res.payout);
@@ -69,41 +83,42 @@ export function Roulette({ onTab }: { onTab?: (key: string) => void }) {
 
   return (
     <PageShell activeTop="casino" subnav={<SubNav items={CASINO_NAV} active="roulette" onChange={(k) => onTab?.(k)} />}>
-      <div className="page">
-        <h1 className="page-title">Roulette</h1>
-        <p className="page-sub">European single-zero wheel · play money</p>
+      <div className="page casino-room room-roulette">
+        <header className="room-heading" style={{ backgroundImage: "linear-gradient(90deg,#100f10 20%,#100f10cf 54%,transparent),url(/assets/ui/casino-games/casino-roulette.webp)" }}>
+          <small>DansiDanutz · Play money</small>
+          <h1 className="page-title">Roulette</h1>
+          <p className="page-sub">European single-zero wheel</p>
+        </header>
         <AgeNotice />
         <div className="roulette-wrap">
           <div className="roulette-wheel-holder">
-            <div className="roulette-wheel" style={{ transform: `rotate(${angle}deg)` }}>
-              {Array.from({ length: 37 }).map((_, n) => (
-                <div key={n} className="roulette-num" style={{ transform: `rotate(${n * (360 / 37)}deg) translateY(-118px)` }}>{n}</div>
-              ))}
-              <div className="roulette-center">{result ?? '—'}</div>
+            <div className="roulette-wheel" style={{ transform: `rotate(${angle}deg)`, background: `conic-gradient(from ${-step/2}deg, ${wheelColors})` }}>
+              {pockets.map((n, i) => <div key={n} className="roulette-num" style={{ transform: `rotate(${i * step}deg)` }}>{n}</div>)}
             </div>
+            <div className="roulette-center">{spinning ? '…' : result ?? '♠'}</div>
           </div>
           <div className="roulette-board">
             <div className="num-grid">
-              <div className="rnum zero" onClick={() => { setKind('number'); setValue(0); }}>0</div>
+              <button disabled={spinning} aria-pressed={value === 0} className="rnum zero" onClick={() => { setKind('number'); setValue(0); }}>0</button>
               {Array.from({ length: 36 }).map((_, i) => {
                 const n = i + 1;
-                return <div key={n} className={'rnum ' + (RED.has(n) ? 'red' : 'black')} onClick={() => { setKind('number'); setValue(n); }}>{n}</div>;
+                return <button disabled={spinning} aria-pressed={value === n} key={n} className={'rnum ' + (RED.has(n) ? 'red' : 'black')} onClick={() => { setKind('number'); setValue(n); }}>{n}</button>;
               })}
             </div>
             <div className="outside-grid">
               {outside.map(([k, label, mult]) => (
-                <button key={k} className={'outside ' + (kind === k ? 'on' : '')} onClick={() => { setKind(k); setValue(null); }}>
-                  {label}<small>pays {mult}:1</small>
+                <button disabled={spinning} aria-pressed={kind === k} key={k} className={'outside ' + (kind === k ? 'on' : '')} onClick={() => { setKind(k); setValue(null); }}>
+                  {label}<small>{mult}× return</small>
                 </button>
               ))}
             </div>
             <div className="row" style={{ marginTop: 12 }}>
               <span className="muted small">Bet</span>
-              {[50, 100, 500, 1000].map((b) => <button key={b} className={'btn btn-sm ' + (bet === b ? 'btn-gold' : 'btn-ghost')} onClick={() => setBet(b)}>{playMoney(b)}</button>)}
+              <Chips bet={bet} select={setBet} disabled={spinning} />
               <div style={{ flex: 1 }} />
-              <button className="btn btn-gold" style={{ height: 42, minWidth: 150 }} disabled={spinning} onClick={spin}>{spinning ? 'Spinning…' : 'Spin'}</button>
+              <button className="btn btn-gold" style={{ height: 42, minWidth: 150 }} disabled={spinning} onClick={spin}>{spinning ? 'Spinning…' : `Spin · ${value ?? outside.find(([k]) => k === kind)?.[1]} · ${playMoney(bet)}` }</button>
             </div>
-            {result != null && (
+            {!spinning && result != null && (
               <div className="card" style={{ marginTop: 12 }}>
                 <div className="between">
                   <span>Result: <b style={{ color: RED.has(result) ? '#ff7a7a' : '#ddd' }}>{result} {result === 0 ? '' : RED.has(result) ? 'Red' : 'Black'}</b></span>
@@ -199,9 +214,12 @@ export function Blackjack({ onTab }: { onTab?: (key: string) => void }) {
 
   return (
     <PageShell activeTop="casino" subnav={<SubNav items={CASINO_NAV} active="blackjack" onChange={(k) => onTab?.(k)} />}>
-      <div className="page">
-        <h1 className="page-title">Blackjack</h1>
-        <p className="page-sub">Classic 21 · dealer stands on 17 · blackjack pays 3:2</p>
+      <div className="page casino-room room-blackjack">
+        <header className="room-heading" style={{ backgroundImage: "linear-gradient(90deg,#100f10 20%,#100f10cf 54%,transparent),url(/assets/ui/casino-games/casino-blackjack.webp)" }}>
+          <small>DansiDanutz · Play money</small>
+          <h1 className="page-title">Blackjack</h1>
+          <p className="page-sub">Classic 21 · dealer stands on 17 · blackjack pays 3:2</p>
+        </header>
         <AgeNotice />
         <div className="bj-table">
           <div className="bj-side">
@@ -218,7 +236,7 @@ export function Blackjack({ onTab }: { onTab?: (key: string) => void }) {
           <div className="bj-controls">
             <div className="panel-title">Bet</div>
             <div className="row" style={{ flexWrap: 'wrap' }}>
-              {[50, 100, 500, 1000].map((b) => <button key={b} className={'btn btn-sm ' + (bet === b ? 'btn-gold' : 'btn-ghost')} onClick={() => setBet(b)}>{playMoney(b)}</button>)}
+              <Chips bet={bet} select={setBet} disabled={phase === 'playing'} />
             </div>
             <button className="btn btn-red btn-block" style={{ marginTop: 14, height: 42 }} onClick={deal} disabled={phase === 'playing'}>Deal</button>
             <button className="btn btn-gold btn-block" style={{ marginTop: 8, height: 42 }} onClick={hit} disabled={phase !== 'playing'}>Hit</button>
@@ -322,9 +340,12 @@ export function Crash({ onTab }: { onTab?: (key: string) => void }) {
 
   return (
     <PageShell activeTop="casino" subnav={<SubNav items={CASINO_NAV} active="crash" onChange={(k) => onTab?.(k)} />}>
-      <div className="page">
-        <h1 className="page-title">Crash</h1>
-        <p className="page-sub">Ride the multiplier · cash out before the crash</p>
+      <div className="page casino-room room-crash">
+        <header className="room-heading" style={{ backgroundImage: "linear-gradient(90deg,#100f10 20%,#100f10cf 54%,transparent),url(/assets/ui/casino-games/casino-crash.webp)" }}>
+          <small>DansiDanutz · Play money</small>
+          <h1 className="page-title">Crash</h1>
+          <p className="page-sub">Ride the multiplier · cash out before the crash</p>
+        </header>
         <AgeNotice />
         <div className="crash-table">
           <div className={'crash-stage ' + phase}>
@@ -339,9 +360,9 @@ export function Crash({ onTab }: { onTab?: (key: string) => void }) {
           </div>
           <div className="crash-controls">
             <div className="between"><span className="muted small">Bet</span><b className="gold">{playMoney(bet)}</b></div>
-            <input type="range" min={100} max={10000} step={100} value={bet} onChange={(e) => setBet(Number(e.target.value))} disabled={phase === 'live' || busy} />
+            <input aria-label="Bet amount" type="range" min={100} max={10000} step={100} value={bet} onChange={(e) => setBet(Number(e.target.value))} disabled={phase === 'live' || busy} />
             <div className="row" style={{ gap: 6 }}>
-              {[100, 500, 1000, 5000].map((v) => <button key={v} className="btn btn-ghost btn-sm" disabled={phase === 'live' || busy} onClick={() => setBet(v)}>{playMoney(v)}</button>)}
+              <Chips bet={bet} select={setBet} disabled={phase === 'live' || busy} amounts={[100, 500, 1000, 5000]} />
             </div>
             {phase === 'live' ? (
               <button className="btn btn-gold" style={{ width: '100%', height: 46, fontSize: 15 }} disabled={busy} onClick={cashout}>Cash out {playMoney(Math.floor(bet * Math.round(multiplier * 100) / 100))}</button>
@@ -554,9 +575,12 @@ export function Baccarat({ onTab }: { onTab?: (key: string) => void }) {
   const r = g.res?.result;
   return (
     <PageShell activeTop="casino" subnav={<SubNav items={CASINO_NAV} active="baccarat" onChange={(k) => onTab?.(k)} />}>
-      <div className="page">
-        <h1 className="page-title">Baccarat</h1>
-        <p className="page-sub">Punto Banco · play money</p>
+      <div className="page casino-room room-baccarat">
+        <header className="room-heading" style={{ backgroundImage: "linear-gradient(90deg,#100f10 20%,#100f10cf 54%,transparent),url(/assets/ui/casino-games/casino-baccarat.webp)" }}>
+          <small>DansiDanutz · Play money</small>
+          <h1 className="page-title">Baccarat</h1>
+          <p className="page-sub">Punto Banco</p>
+        </header>
         <AgeNotice />
         <div className="bj-table">
           <div className="bj-side">
@@ -569,11 +593,11 @@ export function Baccarat({ onTab }: { onTab?: (key: string) => void }) {
           <div className="bj-controls">
             <div className="panel-title">Bet</div>
             <div className="row" style={{ flexWrap: 'wrap', marginBottom: 10 }}>
-              {[50, 100, 500, 1000].map((b) => <button key={b} className={'btn btn-sm ' + (g.bet === b ? 'btn-gold' : 'btn-ghost')} onClick={() => g.setBet(b)}>{playMoney(b)}</button>)}
+              <Chips bet={g.bet} select={g.setBet} disabled={g.busy} />
             </div>
             {[['player', 'Player', '1:1'], ['banker', 'Banker', '0.95:1'], ['tie', 'Tie', '8:1']].map(([k, label, odds]) => (
               <button key={k} className={'btn btn-block ' + (g.pick === k ? 'btn-gold' : 'btn-dark')} style={{ marginBottom: 6 }} onClick={() => { g.setPick(k); g.play(k); }} disabled={g.busy}>
-                {label} <span className="muted small" style={{ marginLeft: 6 }}>{odds}</span>
+                Bet on {label} <span className="muted small" style={{ marginLeft: 6 }}>{odds}</span>
               </button>
             ))}
             <div className="kv" style={{ marginTop: 10 }}><span>Balance</span><b>{playMoney(g.user?.balance ?? 0)}</b></div>
@@ -589,9 +613,12 @@ export function DragonTiger({ onTab }: { onTab?: (key: string) => void }) {
   const r = g.res?.result;
   return (
     <PageShell activeTop="casino" subnav={<SubNav items={CASINO_NAV} active="dragontiger" onChange={(k) => onTab?.(k)} />}>
-      <div className="page">
-        <h1 className="page-title">Dragon Tiger</h1>
-        <p className="page-sub">One card each — highest wins · ties pay 8:1</p>
+      <div className="page casino-room room-dragontiger">
+        <header className="room-heading" style={{ backgroundImage: "linear-gradient(90deg,#100f10 20%,#100f10cf 54%,transparent),url(/assets/ui/casino-games/casino-dragontiger.webp)" }}>
+          <small>DansiDanutz · Play money</small>
+          <h1 className="page-title">Dragon Tiger</h1>
+          <p className="page-sub">One card each — highest wins · ties pay 8:1</p>
+        </header>
         <AgeNotice />
         <div className="bj-table">
           <div className="bj-side">
@@ -604,11 +631,11 @@ export function DragonTiger({ onTab }: { onTab?: (key: string) => void }) {
           <div className="bj-controls">
             <div className="panel-title">Bet</div>
             <div className="row" style={{ flexWrap: 'wrap', marginBottom: 10 }}>
-              {[50, 100, 500, 1000].map((b) => <button key={b} className={'btn btn-sm ' + (g.bet === b ? 'btn-gold' : 'btn-ghost')} onClick={() => g.setBet(b)}>{playMoney(b)}</button>)}
+              <Chips bet={g.bet} select={g.setBet} disabled={g.busy} />
             </div>
             {[['dragon', 'Dragon', '1:1'], ['tiger', 'Tiger', '1:1'], ['tie', 'Tie', '8:1']].map(([k, label, odds]) => (
               <button key={k} className={'btn btn-block ' + (g.pick === k ? 'btn-gold' : 'btn-dark')} style={{ marginBottom: 6 }} onClick={() => { g.setPick(k); g.play(k); }} disabled={g.busy}>
-                {label} <span className="muted small" style={{ marginLeft: 6 }}>{odds}</span>
+                Bet on {label} <span className="muted small" style={{ marginLeft: 6 }}>{odds}</span>
               </button>
             ))}
             <div className="kv" style={{ marginTop: 10 }}><span>Balance</span><b>{playMoney(g.user?.balance ?? 0)}</b></div>
@@ -625,31 +652,39 @@ export function SicBo({ onTab }: { onTab?: (key: string) => void }) {
   const totals = Array.from({ length: 14 }, (_, i) => i + 4);
   return (
     <PageShell activeTop="casino" subnav={<SubNav items={CASINO_NAV} active="sicbo" onChange={(k) => onTab?.(k)} />}>
-      <div className="page">
-        <h1 className="page-title">Sic Bo</h1>
-        <p className="page-sub">Three dice · bet on big, small, triples or exact totals</p>
+      <div className="page casino-room room-sicbo">
+        <header className="room-heading" style={{ backgroundImage: "linear-gradient(90deg,#100f10 20%,#100f10cf 54%,transparent),url(/assets/ui/casino-games/casino-sicbo.webp)" }}>
+          <small>DansiDanutz · Play money</small>
+          <h1 className="page-title">Sic Bo</h1>
+          <p className="page-sub">Three dice · bet on big, small, triples or exact totals</p>
+        </header>
         <AgeNotice />
         <div className="bj-table">
           <div className="bj-side">
             <div className="dice-row">
-              {(r?.dice || [1, 1, 1]).map((d: number, i: number) => <div key={i} className="die">{['⚀','⚁','⚂','⚃','⚄','⚅'][d - 1]}</div>)}
+              {r ? r.dice.map((d: number, i: number) => (
+                <div key={i} className="room-die" role="img" aria-label={String(d)}>
+                  {[[5],[1,9],[1,5,9],[1,3,7,9],[1,3,5,7,9],[1,3,4,6,7,9]][d-1].map(cell =>
+                    <i key={cell} style={{gridArea: `${Math.ceil(cell/3)} / ${(cell-1)%3+1}`}} />)}
+                </div>
+              )) : <strong>Choose a bet to roll</strong>}
             </div>
             {r && <div className="bj-msg">Total {r.sum}{r.triple ? ' · Triple!' : ''} · {g.res.payout ? `+${playMoney(g.res.payout)}` : 'No win'}</div>}
           </div>
           <div className="bj-controls" style={{ width: 340, flex: '0 0 340px' }}>
             <div className="panel-title">Bet</div>
             <div className="row" style={{ flexWrap: 'wrap', marginBottom: 10 }}>
-              {[50, 100, 500, 1000].map((b) => <button key={b} className={'btn btn-sm ' + (g.bet === b ? 'btn-gold' : 'btn-ghost')} onClick={() => g.setBet(b)}>{playMoney(b)}</button>)}
+              <Chips bet={g.bet} select={g.setBet} disabled={g.busy} />
             </div>
             <div className="row" style={{ flexWrap: 'wrap', gap: 4 }}>
               {[['small', 'Small 4-10'], ['big', 'Big 11-17'], ['triple', 'Any triple']].map(([k, label]) => (
-                <button key={k} className={'btn btn-sm ' + (g.pick === k ? 'btn-gold' : 'btn-ghost')} onClick={() => { g.setPick(k); g.play(k); }}>{label}</button>
+                <button disabled={g.busy} key={k} className={'btn btn-sm ' + (g.pick === k ? 'btn-gold' : 'btn-ghost')} onClick={() => { g.setPick(k); g.play(k); }}>{label}</button>
               ))}
             </div>
             <div className="muted small" style={{ marginTop: 10 }}>Exact total</div>
             <div className="row" style={{ flexWrap: 'wrap', gap: 3 }}>
               {totals.map((t) => (
-                <button key={t} className="btn btn-ghost btn-sm" style={{ minWidth: 34 }} onClick={() => { g.setPick('total' + t); g.play('total' + t); }}>{t}</button>
+                <button disabled={g.busy} key={t} className="btn btn-ghost btn-sm" style={{ minWidth: 34 }} onClick={() => { g.setPick('total' + t); g.play('total' + t); }}>{t}</button>
               ))}
             </div>
             <div className="kv" style={{ marginTop: 10 }}><span>Balance</span><b>{playMoney(g.user?.balance ?? 0)}</b></div>

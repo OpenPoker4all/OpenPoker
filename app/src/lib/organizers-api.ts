@@ -38,7 +38,7 @@ export const organizersApi = {
   coupons: () => request<{coupons:ClubCoupon[]; walletEnabled?:boolean}>('/api/club-entry/coupons'),
   redeemCoupon: (body:{target?:'wallet'; code:string; amountCents:number; organizerId:number|null; key:string}) =>
     request<{coupons:ClubCoupon[]}>('/api/club-entry/coupons','POST',body),
-  library: (id:number) => request<{plugins:{id:string;name:string;summary:string;category:string;visible?:boolean}[]}>(`/api/organizers/${id}/library`),
+  library: (id:number) => request<{plugins:{id:string;name:string;summary:string;category:string;creator?:string;play_path?:string;visible?:boolean}[]}>(`/api/organizers/${id}/library`),
   showPlugin: (productId: string, visible: boolean) => request<{visible:boolean}>('/api/organizers/me/public-plugin', 'POST', {productId,visible}),
   pluginOrders: () => request<{orders:{id:string;name:string;status:string;price_cents:number;currency:string;created_at:string}[]}>('/api/organizers/me/plugin-orders'),
   list: (search = '', sort: 'rank' | 'newest' = 'rank', offset = 0, limit = 20) => request<{ clubs: OrganizerClub[]; total: number; offset: number; limit: number }>(`/api/organizers?search=${encodeURIComponent(search)}&sort=${sort}&offset=${offset}&limit=${limit}`),

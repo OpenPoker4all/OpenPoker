@@ -433,3 +433,4 @@
   margin-top: auto;
   padding-top: 0.35rem;
 }
+.mp-product-cover .mp-game-cover { object-fit: cover; object-position: center 42%; opacity: 1; }

@@ -21,6 +21,7 @@ import { EcosystemShowcase } from '../components/EcosystemShowcase';
 import { ProfileWorkspaceTabs } from '../components/ProfileWorkspaceTabs';
 import { Avatar } from '../components/Avatar';
 import { appLocale } from '../lib/appLocale';
+import { casinoPluginMeta } from '../lib/casinoPlugins';
 
 type IconName = 'arrow' | 'code' | 'server' | 'layers' | 'check' | 'search' | 'close' | 'spark' | 'clock' | 'shield' | 'external' | 'grid';
 
@@ -105,11 +106,14 @@ function ProductCard({ product, contributor, onOpen, requested, active }: {
   product: MarketplaceProduct; contributor?: PublicContributor; onOpen: (product: MarketplaceProduct) => void; requested: boolean; active: boolean;
 }) {
   const productName = marketplaceProductLabel(product);
+  const creatorName = contributor?.display_name || casinoPluginMeta(product.id)?.creator;
   return (
     <article id={`product-${encodeURIComponent(product.id)}`} className={`mp-product ${product.featured ? 'mp-product-featured' : ''}`}>
       <BrowserSurface panel />
       <div className={`mp-product-cover mp-cover-${product.category}`}>
-        <ProductArtwork product={product} />
+        {casinoPluginMeta(product.id)
+          ? <ProtectedImage className="mp-product-art mp-game-cover" src={`/assets/ui/casino-games/${product.id}.webp`} alt="" loading="lazy" />
+          : <ProductArtwork product={product} />}
         <span className="mp-product-symbol"><Icon name={CATEGORY_ICONS[product.category]} /></span>
         <span className={`mp-status ${product.status === 'available' ? 'mp-status-ready' : ''}`}>
           <span />{product.status === 'available' ? 'Available' : 'Coming soon'}
@@ -119,7 +123,8 @@ function ProductCard({ product, contributor, onOpen, requested, active }: {
       <div className="mp-product-body">
         <span className="mp-eyebrow mp-product-delivery">{MARKETPLACE_DELIVERY_LABELS[product.delivery]}</span>
         <h3><button type="button" onClick={() => onOpen(product)}>{productName}</button></h3>
-        {contributor && <button type="button" className="mp-product-creator" onClick={() => scrollToSection(`contributor-${encodeURIComponent(contributor.id)}`)}>By {contributor.display_name}</button>}
+        {contributor ? <button type="button" className="mp-product-creator" onClick={() => scrollToSection(`contributor-${encodeURIComponent(contributor.id)}`)}>By {creatorName}</button>
+          : creatorName && <span className="mp-product-creator">By {creatorName}</span>}
         <p>{product.summary}</p>
         {product.features.length > 0 && <ul className="mp-feature-list">{product.features.slice(0, 3).map((feature, i) => <li key={`${feature}-${i}`}><Icon name="check" /><span>{feature}</span></li>)}</ul>}
         <div className="mp-product-bottom">
@@ -432,6 +437,7 @@ export function Marketplace() {
           <div className="mp-delivery-explanation"><Icon name="shield" /><p>{selected.delivery === 'hosted_service' ? 'A service provided by OpenPlayers under the confirmed offer. Service access is separate from the right to install the Community edition.' : selected.delivery === 'open_source_extension' ? 'An open-source extension. The applicable license and installation instructions are provided before delivery; payment does not remove the rights granted by the license.' : 'A commercial module. Licensing terms, compatibility, and delivery are confirmed before any purchase.'}</p></div>
           {requestError && <div className="mp-notice mp-notice-error" role="alert">{requestError}</div>}
           {selected.id === 'club-entry' ? <div className="mp-modal-signin"><p>Club Entry is an admission service, not a software purchase. Choose a club to see its free or paid entry terms. Paid access is granted only after server-side payment verification.</p><button type="button" className="mp-button mp-button-primary" onClick={() => { closeProduct(); navigate('/organizers'); }}>Choose a club<Icon name="arrow" /></button></div>
+            : casinoPluginMeta(selected.id) ? <div className="mp-modal-signin"><p>Free Marketplace plugin by <strong>{casinoPluginMeta(selected.id)?.creator}</strong>. Organizers can enable or disable it for each club from Club plugins. Once enabled, players can launch it from that club's public page.</p><button type="button" className="mp-button mp-button-primary" onClick={() => { closeProduct(); navigate(user && !user.is_guest ? '/organiser' : '/login?returnTo=organiser'); }}>{user && !user.is_guest ? 'Manage club plugins' : 'Sign in as an organizer'}<Icon name="arrow" /></button></div>
             : user && selected.id.startsWith('contrib-') && accountLoading ? <p role="status">Checking your license…</p>
             : user && selected.id.startsWith('contrib-') && accountError ? <div className="mp-modal-requested"><p role="alert">Could not check your license.</p>
               <button type="button" className="mp-button mp-button-secondary" onClick={() => setAccountRetry(n => n + 1)}>Try again</button></div>

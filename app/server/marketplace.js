@@ -3,6 +3,7 @@
 // Commercial settlement and hosted management policy live in separate modules.
 import { randomUUID } from 'node:crypto';
 import { managementPlugin, seedManagementProducts } from './management-plugins.js';
+import { CASINO_MARKETPLACE_PLUGINS, casinoMarketplacePlugin } from './casino-marketplace-plugins.js';
 
 const PUBLIC_ROOT = '/api/marketplace';
 const ADMIN_ROOT = '/api/admin/marketplace';
@@ -45,6 +46,13 @@ const LEGACY_SEEDS = [
     features: ['Propuneri de extensii', 'Evaluarea compatibilității', 'Integrare și suport la cerere'] },
 ];
 const SEEDS = [
+  ...CASINO_MARKETPLACE_PLUGINS.map((plugin) => ({
+    id: plugin.id, slug: plugin.id, name: plugin.name, summary: plugin.summary,
+    category: 'extensions', delivery: 'open_source_extension', featured: false,
+    status: 'available', pricing: 'free', price_cents: 0, currency: 'USD',
+    description: `${plugin.summary} Free Play Money game plugin created by ${plugin.creator}.`,
+    features: ['Free Play Money', `Created by ${plugin.creator}`, 'Club-controlled public listing'],
+  })),
   { id: 'squeeze-3d', access_scope: 'player', slug: 'squeeze-3d', name: '3D Card Squeeze', summary: 'Peel your hole cards with the optional 3D squeeze on Play Money or with paid access.', category: 'customization', delivery: 'open_source_extension', featured: true, status: 'available', pricing: 'monthly', price_cents: 100, currency: 'USD',
     description: 'Play Money preview is free. Paid tables require manual service-credit access: $1 per calendar month or $10 for lifetime access. Monthly access never renews automatically.',
     features: ['Free Play Money preview', '$1 manual monthly renewal', '$10 lifetime access'] },
@@ -161,11 +169,13 @@ function normalizeProduct(body, previous = null) {
 function productFrom(row) {
   if (!row) return null;
   // Explicit projection: no operator-only fields are accidentally published.
+  const casinoPlugin = casinoMarketplacePlugin(row.id);
   return {
     id: row.id, access_scope: row.access_scope, slug: row.slug, name: row.name, summary: row.summary, description: row.description,
     category: row.category, delivery: row.delivery, status: row.status, pricing: row.pricing,
     price_cents: row.price_cents, currency: row.currency, features: JSON.parse(row.features_json),
     featured: !!row.featured, sort_order: row.sort_order, created_at: row.created_at, updated_at: row.updated_at,
+    ...(casinoPlugin ? { creator: casinoPlugin.creator, play_path: casinoPlugin.play_path } : {}),
   };
 }
 
