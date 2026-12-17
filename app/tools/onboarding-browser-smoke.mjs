@@ -77,12 +77,28 @@ try {
     }, {timeout: 8000}, button);
     await button.click();
   };
+  const dismissConfirmation = async (button, label) => {
+    const dialog = new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error('Missing confirmation for ' + label)), 8000);
+      page.once('dialog', async d => {
+        clearTimeout(timeout);
+        await d.dismiss();
+        resolve(d.message());
+      });
+    });
+    const [message] = await Promise.all([dialog, clickReady(button)]);
+    return message;
+  };
   await clickReady(deleteButtons[0]);
   await page.waitForFunction(() => document.querySelector('.toasts')?.textContent.includes('settlement controls'),{timeout:3000});
   assert.doesNotMatch(await page.$eval('.toasts', el => el.innerText), /Play Money/);
   await clickReady(deleteButtons[1]);
   await page.waitForFunction(() => document.querySelector('.toasts')?.innerText.includes('return your Play Money'));
-  console.log('Paid and free deletion guidance passed');
+  // Another player settles while this dialog remains open. Stop at confirmation.
+  fixtures['/api/tables/host'].tables[0].fundedSeats = [];
+  assert.match(await dismissConfirmation(deleteButtons[0], 'settled table'), /Delete this private table/);
+  await page.waitForFunction(() => document.querySelector('.host-row')?.innerText.includes('empty'));
+  console.log('Paid and free deletion guidance and live seat refresh passed');
   await clickReady(await page.$('input[name="host-economy"][value="organizer"]'));
   for (const [tab, gross, covered, debit] of [['Tournament','10.00','3.00','7.00'],['Spin & Go','2.00','2.00','0.00']]) {
     const handle = (await page.$$('.modal button'));
@@ -90,25 +106,20 @@ try {
     assert.ok(button,tab);
     await clickReady(button);
     await page.waitForSelector('[aria-label="Paid hosting cost review"]');
-    const dialog = new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => reject(new Error('Missing confirmation for ' + tab)), 5000);
-      page.once('dialog', async d => {
-        clearTimeout(timeout);
-        await d.dismiss();
-        resolve(d.message());
-      });
-    });
-    const [message] = await Promise.all([dialog, clickReady(await page.$('.modal-foot .btn-gold'))]);
+    const message = await dismissConfirmation(await page.$('.modal-foot .btn-gold'), tab);
     for (const part of ['Setup tariff: $'+gross,'fee credits cover $'+covered,'service-credit balance debit: $'+debit]) assert.ok(message.includes(part),message);
     console.log(tab, 'confirmation passed');
   }
   await page.locator('.modal-foot .btn-dark').click();
   await open('/contributor');
   const selector = '.creator-journey select';
-  await page.waitForSelector(selector);
   for (const width of [1280,390]) {
     await page.setViewport({width,height:950});
-    await page.waitForFunction(() => document.querySelectorAll(".creator-journey select option").length === 3);
+    // A resize replaces PageShell's subtree. Don't read the outgoing desktop selector.
+    await page.waitForFunction((selector, phone) => {
+      const picker = document.querySelector(selector);
+      return picker?.options.length === 3 && Boolean(picker.closest('.pshell')) === phone;
+    }, {}, selector, width === 390);
     for (const id of ['a','b','c']) {
       await page.select(selector,id);
       const text = await page.$eval('.creator-journey ol', el => el.innerText);

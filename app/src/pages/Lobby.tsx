@@ -307,20 +307,35 @@ export function Lobby() {
   };
 
   const deleteHost = async (id: string) => {
-    const table = myHosts.find((entry) => entry.id === id);
-    const funded = table?.fundedSeats?.length || 0;
-    if (funded) {
-      toast({
-        kind: 'error', title: 'Resolve funded seats first',
-        body: canCleanTest(table)
-          ? 'Finish the hand and ask other players to leave. Use “Resolve funded seats” to return your Play Money and remove practice bots before deletion.'
-          : settlementGuidance,
-      });
-      return;
-    }
-    if (!window.confirm('Delete this private table? Game balances are not discarded.')) return;
-    try { await api.deleteHostTable(id); setMyHosts((rows) => rows.filter((r) => r.id !== id)); toast({ kind: 'success', title: 'Private table deleted' }); await load(); }
-    catch (e: any) { toast({ kind: 'error', title: 'Cannot delete table', body: e.message }); }
+    if (hostBusy) return;
+    setHostBusy(true);
+    try {
+      // Seats can change while the dialog is open. The DELETE endpoint still
+      // enforces settlement if another player sits down after confirmation.
+      const { tables } = await api.hostTables();
+      setMyHosts(tables);
+      const table = tables.find(entry => entry.id === id);
+      if (!table) {
+        toast({ kind: 'info', title: 'This table is no longer available' });
+        return;
+      }
+      if (table.fundedSeats?.length) {
+        toast({
+          kind: 'error', title: 'Resolve funded seats first',
+          body: canCleanTest(table)
+            ? 'Finish the hand and ask other players to leave. Use “Resolve funded seats” to return your Play Money and remove practice bots before deletion.'
+            : settlementGuidance,
+        });
+        return;
+      }
+      if (!window.confirm('Delete this private table? Game balances are not discarded.')) return;
+      await api.deleteHostTable(id);
+      setMyHosts(rows => rows.filter(row => row.id !== id));
+      toast({ kind: 'success', title: 'Private table deleted' });
+      await load();
+    } catch (e: any) {
+      toast({ kind: 'error', title: 'Cannot delete table', body: e.message });
+    } finally { setHostBusy(false); }
   };
 
   const cleanupHost = async (id: string) => {
@@ -828,7 +843,7 @@ export function Lobby() {
                         {t.fundedSeats?.length > 0 && (canCleanTest(t) ?
                           <button className="btn btn-ghost btn-sm" disabled={hostBusy} onClick={() => void cleanupHost(t.id)}>Resolve funded seats</button>
                           : <small className="host-settlement">{settlementGuidance}</small>)}
-                        <button className="btn btn-ghost btn-sm" onClick={() => deleteHost(t.id)}>Delete</button>
+                        <button className="btn btn-ghost btn-sm" disabled={hostBusy} onClick={() => deleteHost(t.id)}>Delete</button>
                       </div>
                     ))}
                     <div style={{ height: 10 }} />
@@ -911,7 +926,7 @@ export function Lobby() {
                   {myHosts.filter((entry) => entry.game === 'spingold').map((table) => <div key={table.id} className="host-row">
                     <div><b>{table.name}</b><span>3 players · {Number(table.min_buyin).toLocaleString('en-GB')} {table.play_money ? 'play chips' : 'Cash Chips'}</span></div>
                     <button className="btn btn-ghost btn-sm" onClick={() => copyHostLink(table.id)}>Copy invite</button>
-                    <button className="btn btn-ghost btn-sm" onClick={() => deleteHost(table.id)}>Delete</button>
+                    <button className="btn btn-ghost btn-sm" disabled={hostBusy} onClick={() => deleteHost(table.id)}>Delete</button>
                   </div>)}
                 </div>}
                 <div className="mg-host-spin-details"><div><strong>3</strong><span>players per game</span></div><div><strong>Fixed</strong><span>play-chip buy-in</span></div><div><strong>Auto</strong><span>start when full</span></div></div>
