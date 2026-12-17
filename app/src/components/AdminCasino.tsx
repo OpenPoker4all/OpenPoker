@@ -260,7 +260,9 @@ export function AdminCasino() {
                     <td>{r.ageSec}s</td>
                     <td>
                       <div className="row" style={{ gap: 4 }}>
-                        <button type="button" className="btn btn-gold btn-sm" disabled={busy} onClick={() => void run('Crash round cleared & refunded', async () => { await adminOwnerApi.casinoClearCrash(r.roundId, { refund: true, reason: clearReason || 'Admin stuck round refund' }); setClearReason(''); })}>Clear &amp; refund</button>
+                        {r.status === 'live' && (
+                          <button type="button" className="btn btn-gold btn-sm" disabled={busy} onClick={() => void run('Crash round cleared & refunded', async () => { await adminOwnerApi.casinoClearCrash(r.roundId, { refund: true, reason: clearReason || 'Admin stuck round refund' }); setClearReason(''); })}>Clear &amp; refund</button>
+                        )}
                         <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void run('Crash round cleared', async () => { await adminOwnerApi.casinoClearCrash(r.roundId, { refund: false, reason: clearReason || 'Admin stuck round clear' }); setClearReason(''); })}>Clear only</button>
                       </div>
                     </td>

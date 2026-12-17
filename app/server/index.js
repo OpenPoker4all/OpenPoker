@@ -1068,11 +1068,9 @@ const marketplaceAutomation = createMarketplaceAutomation({
   autoCheckoutEnabled: () => readNervixPayRuntimeConfig(getSetting).marketplace_auto_checkout,
   receiptMerchant: () => readNervixPayRuntimeConfig(getSetting).nervixpay_receipt_merchant,
 });
-if (process.env.OPENPLAYERS_MARKETPLACE_RECEIPT_MERCHANT) {
-  setInterval(() => {
-    marketplaceAutomation.reconcileCreatorPayments().catch(() => console.error('Creator payment verification failed'));
-  }, 30000).unref();
-}
+setInterval(() => {
+  marketplaceAutomation.reconcileCreatorPayments().catch(() => console.error('Creator payment verification failed'));
+}, 30000).unref();
 const worldBridge = createWorldBridge({ db });
 const clubSubscriptions = createClubSubscriptions({ db, clubs: organizerClubs });
 const organizerFunding = createOrganizerFunding({ db, chips: organizerChips });

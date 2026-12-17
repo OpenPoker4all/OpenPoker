@@ -243,6 +243,7 @@ export function createAdminCasinoRoutes({
               nick: u?.nick || `User #${r.userId}`,
               bet: r.bet,
               status: r.status,
+              refundable: r.status === 'live',
               startedAt: r.startedAt,
               ageSec: Math.max(0, Math.round((now() - r.startedAt) / 1000)),
             });
@@ -391,11 +392,24 @@ export function createAdminCasinoRoutes({
         const refund = Boolean(body?.refund);
         if (!crashRounds?.has(roundId)) fail('Active crash round not found.', 404);
         const round = crashRounds.get(roundId);
+        if (refund) {
+          if (round.status !== 'live') {
+            fail('Only unsettled live crash rounds can be refunded. Use Clear only for already settled rounds.', 409, 'crash_round_settled');
+          }
+          const settled = safeGet(
+            db,
+            "SELECT 1 FROM transactions WHERE session_id = ? AND kind IN ('crash_win','crash_loss','crash_refund') LIMIT 1",
+            round.id,
+          );
+          if (settled) {
+            fail('This crash round already has a settlement or refund recorded.', 409, 'crash_round_settled');
+          }
+        }
         let balance = null;
         if (refund && round.bet > 0 && addTransaction) {
           balance = addTransaction(round.userId, 'crash_refund', round.bet, `Admin crash refund: ${reason}`, 'USD', {
             sessionId: round.id,
-            reference: `crash:admin_refund:${round.id}`,
+            reference: `crash:end:${round.id}`,
           });
         }
         crashRounds.delete(roundId);

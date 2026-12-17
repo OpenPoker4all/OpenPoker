@@ -30,6 +30,7 @@ function makeHarness(t) {
     CREATE TABLE transactions (
       id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL,
       kind TEXT NOT NULL, amount INTEGER NOT NULL, memo TEXT,
+      session_id TEXT, reference TEXT,
       created_at TEXT DEFAULT (datetime('now'))
     );
     CREATE TABLE organizer_billing_memberships (
@@ -41,9 +42,10 @@ function makeHarness(t) {
       (3, 'org1', 'Organizer One', 50000, 0);
     INSERT INTO organizer_billing_memberships (user_id, role, active, expires_at)
       VALUES (3, 'organizer', 1, '2027-01-01T00:00:00.000Z');
-    INSERT INTO transactions (user_id, kind, amount, memo) VALUES
-      (2, 'roulette', -100, 'Bet'),
-      (2, 'roulette', 50, 'Partial win');
+    INSERT INTO transactions (user_id, kind, amount, memo, session_id, reference) VALUES
+      (2, 'roulette', -100, 'Bet', NULL, NULL),
+      (2, 'roulette', 50, 'Partial win', NULL, NULL),
+      (2, 'crash_win', 2000, 'Cashout', 'crash-already-paid-1', 'crash:end:crash-already-paid-1');
   `);
 
   const settings = new Map();
@@ -51,12 +53,17 @@ function makeHarness(t) {
   const setSetting = (k, v) => settings.set(k, v);
 
   const bjHands = new Map([[2, { bet: 500, sessionId: 'bj-sess-1', player: [{ r: 'A', s: 's' }, { r: '9', s: 'h' }], dealer: [{ r: 'K', s: 'd' }] }]]);
-  const crashRounds = new Map([['crash-rnd-1', { id: 'crash-rnd-1', userId: 2, bet: 1000, status: 'live', startedAt: nowMs - 45_000 }]]);
+  const crashRounds = new Map([
+    ['crash-rnd-1', { id: 'crash-rnd-1', userId: 2, bet: 1000, status: 'live', startedAt: nowMs - 45_000 }],
+    ['crash-cashed-1', { id: 'crash-cashed-1', userId: 2, bet: 1000, status: 'cashed', startedAt: nowMs - 20_000 }],
+    ['crash-already-paid-1', { id: 'crash-already-paid-1', userId: 2, bet: 1000, status: 'live', startedAt: nowMs - 15_000 }],
+  ]);
   const creditedTx = [];
   const addTransaction = (userId, kind, amount, memo, currency, opts) => {
     creditedTx.push({ userId, kind, amount, memo, currency, opts });
     db.prepare('UPDATE users SET balance = balance + ? WHERE id = ?').run(amount, userId);
-    db.prepare('INSERT INTO transactions (user_id, kind, amount, memo) VALUES (?, ?, ?, ?)').run(userId, kind, amount, memo);
+    db.prepare('INSERT INTO transactions (user_id, kind, amount, memo, session_id, reference) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(userId, kind, amount, memo, opts?.sessionId || null, opts?.reference || null);
     return db.prepare('SELECT balance FROM users WHERE id = ?').get(userId).balance;
   };
 
@@ -155,7 +162,9 @@ test('admin casino overview maps slotPlugins by id without leaking secrets and s
   assert.ok(!JSON.stringify(ov.data).includes(FAKE_GAMINGO_SECRET), 'Must never leak GAMINGO_KEY_SECRET');
   assert.equal(ov.data.stats.roulette.houseNet, 50);
   assert.equal(ov.data.activeBlackjack.length, 1);
-  assert.equal(ov.data.activeCrash.length, 1);
+  assert.equal(ov.data.activeCrash.length, 3);
+  assert.equal(ov.data.activeCrash.find((r) => r.roundId === 'crash-rnd-1').refundable, true);
+  assert.equal(ov.data.activeCrash.find((r) => r.roundId === 'crash-cashed-1').refundable, false);
   const emerald = ov.data.slotPlugins.find((pl) => pl.id === 'emerald-orbit-slots');
   assert.ok(emerald);
   assert.equal(emerald.enabled, true);
@@ -188,11 +197,29 @@ test('emergency round clear + refund, 50k RTP verification, and Gamingo controls
   assert.equal(bj.data.amount, 500);
   assert.equal(h.bjHands.has(2), false);
 
-  // Clear + refund Crash
+  // Clear + refund unsettled Crash round succeeds
   const cr = await h.call('POST', '/api/admin/casino/crash/crash-rnd-1/clear', { refund: true, reason: 'Stuck round recovery' });
   assert.equal(cr.status, 200);
   assert.equal(cr.data.amount, 1000);
   assert.equal(h.crashRounds.has('crash-rnd-1'), false);
+  assert.equal(h.db.prepare('SELECT balance FROM users WHERE id = 2').get().balance, 51500);
+
+  // Already-cashed Crash round refuses stake refund (409), allows clear without refund
+  const crCashedRefund = await h.call('POST', '/api/admin/casino/crash/crash-cashed-1/clear', { refund: true, reason: 'Double credit attempt' });
+  assert.equal(crCashedRefund.status, 409);
+  assert.equal(crCashedRefund.data.code, 'crash_round_settled');
+  assert.equal(h.crashRounds.has('crash-cashed-1'), true);
+  assert.equal(h.db.prepare('SELECT balance FROM users WHERE id = 2').get().balance, 51500);
+
+  const crDbPaidRefund = await h.call('POST', '/api/admin/casino/crash/crash-already-paid-1/clear', { refund: true, reason: 'Already settled in DB' });
+  assert.equal(crDbPaidRefund.status, 409);
+  assert.equal(crDbPaidRefund.data.code, 'crash_round_settled');
+
+  const crCashedClearOnly = await h.call('POST', '/api/admin/casino/crash/crash-cashed-1/clear', { refund: false, reason: 'Remove settled display entry' });
+  assert.equal(crCashedClearOnly.status, 200);
+  assert.equal(crCashedClearOnly.data.refunded, false);
+  assert.equal(crCashedClearOnly.data.amount, 0);
+  assert.equal(h.crashRounds.has('crash-cashed-1'), false);
   assert.equal(h.db.prepare('SELECT balance FROM users WHERE id = 2').get().balance, 51500);
 
   // Verify Emerald Orbit 50k-spin RTP

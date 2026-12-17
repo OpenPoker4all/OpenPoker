@@ -2235,7 +2235,9 @@ export class PokerTable {
     if (this.tournament) {
       const breakEnd = Math.max(Number(this.tournament.activeBreak?.endAt) || 0, Number(this.tournament.goBreak?.until) || 0);
       const onBreak = breakEnd > now;
-      if (onBreak) {
+      if (this.tournament.adminPaused) {
+        // Blind clock remains frozen while an administrator pauses the tournament.
+      } else if (onBreak) {
         if (this.tournament._breakPausedAt) {
           const delta = Math.max(0, now - this.tournament._breakPausedAt);
           this.tournament.levelStartedAt = (Number(this.tournament.levelStartedAt) || now) + delta;

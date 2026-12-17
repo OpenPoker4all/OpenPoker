@@ -709,7 +709,7 @@ export class TournamentRoom {
    * scheduled start. Every flight shares the descriptor, so one clock rules all.
    */
   syncLevel(now = Date.now()) {
-    if (this.adminPaused) return false;
+    if (this.adminPaused) return Number(this.tournament.level) || 1;
     return syncBlindClock(this.tournament, now);
   }
 
@@ -729,7 +729,7 @@ export class TournamentRoom {
   resumeByAdmin(now = Date.now()) {
     if (this.winner) return { ok: false, reason: 'finished' };
     if (this.adminPaused && Number.isFinite(this.adminPausedAt) && Number.isFinite(this.tournament.levelStartedAt)) {
-      this.tournament.levelStartedAt += Math.max(0, now - this.adminPausedAt);
+      this.tournament.levelStartedAt = resumeLevelStart(this.tournament, this.tournament.levelStartedAt, this.adminPausedAt, now);
     }
     this.adminPaused = false;
     this.adminPausedAt = null;

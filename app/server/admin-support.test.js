@@ -11,6 +11,8 @@ import { createOrganizerChipSpin } from './organizer-chip-spin.js';
 import { createOrganizerSessionCredit } from './organizer-session-credit.js';
 import { ensureMarketplaceSchema } from './marketplace.js';
 import { initSundayCrown } from './sunday-crown.js';
+import { PokerTable } from './table.js';
+import { syncBlindClock } from './tournament-clock.js';
 import { TournamentRoom } from './tournament-room.js';
 
 class FakeFlightTable {
@@ -300,20 +302,34 @@ test('live cash table control kicks players and broadcasts table announcements',
 test('TournamentRoom pauseByAdmin/resumeByAdmin holds table, shifts level clock, and tournament control routes work', async (t) => {
   const h = makeHarness(t);
 
-  // Direct room pause/resume + clock shift check
+  // Direct room pause/resume + clock shift + PokerTable.tick freeze check
+  h.room.tournament.level = 7;
+  h.room.tournament.blindEvery = 1;
+  const tbl = new PokerTable({ id: 'tr-run:f99', name: 'Tick Check', game: 'holdem', sb: 10, bb: 20, min_buyin: 1000, max_buyin: 1000, seats: 6, speed: 'Normal' });
+  tbl.tournament = h.room.tournament;
+
   const beforeStart = h.room.tournament.levelStartedAt;
   const paused = await h.call('POST', '/api/admin/tournaments/tr-run/pause', { reason: 'Investigating hand disconnect' });
   assert.equal(paused.status, 200);
   assert.equal(h.room.adminPaused, true);
   assert.equal(h.flightTable.roomPaused(), true);
 
-  // Advancing 30s while paused then resuming shifts levelStartedAt by +30s
-  h.advanceMs(30_000);
+  // Advancing 2 minutes (past 2 level intervals) must freeze blind level & keep numeric return value 7
+  h.advanceMs(120_000);
+  const pausedNow = h.getNow();
+  assert.equal(h.room.syncLevel(pausedNow), 7);
+  assert.equal(syncBlindClock(h.room.tournament, pausedNow), 7);
+  tbl.tick(pausedNow);
+  assert.equal(h.room.tournament.level, 7);
+  assert.equal(h.room.tournament.levelStartedAt, beforeStart);
+
+  // Resuming shifts levelStartedAt by +120s so remaining time in level 7 is preserved
   const resumed = await h.call('POST', '/api/admin/tournaments/tr-run/resume');
   assert.equal(resumed.status, 200);
   assert.equal(h.room.adminPaused, false);
   assert.equal(h.flightTable.roomPaused(), false);
-  assert.equal(h.room.tournament.levelStartedAt, beforeStart + 30_000);
+  assert.equal(h.room.tournament.level, 7);
+  assert.equal(h.room.tournament.levelStartedAt, beforeStart + 120_000);
 
   // Control inspect, announce, and single-player unregister on registering tournament
   const ctrl = await h.call('GET', '/api/admin/tournaments/tr-reg/control');
