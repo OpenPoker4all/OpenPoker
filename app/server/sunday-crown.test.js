@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { startServer,openFixtureDb } from './test-helpers.js';
-import { enableSundayCrown, nextSundayCrown, publishSundayCrowns, publicSundayCrowns } from './sunday-crown.js';
+import { recordCrownPlaces, crownLeaderboard, enableSundayCrown, nextSundayCrown, publishSundayCrowns, publicSundayCrowns } from './sunday-crown.js';
 
 test('Sunday Crown keeps Bucharest 20:00 through both clock changes and skips missed editions', () => {
   const next = now => nextSundayCrown('2026-12-20',Date.parse(now));
@@ -69,5 +69,14 @@ test('Club publishes only its weekly free entry, survives retries and accepts gu
     publishSundayCrowns(db,Date.parse(event.start_at)+1000);
     assert.equal((await listed()).length,1);
     assert.equal(credits(),before);
+    const players=db.prepare('SELECT user_id AS id FROM tourney_regs WHERE tournament_id=? ORDER BY user_id').all(second.id);
+    assert.equal(players.length,2);
+    const runnerUp={id:players[1].id,place:2};
+    for (let n=0;n<2;n++) recordCrownPlaces(db,second.id,players[0].id,[runnerUp,{id:999,place:11}]);
+    assert.equal(crownLeaderboard(db,user.id),null);
+    db.prepare("UPDATE tournaments SET status='completed' WHERE id=?").run(second.id);
+    const board=(await srv.get('/api/tenant?slug='+slug)).data.casino.crownBoard;
+    assert.deepEqual(board.places,players.map(({id},i)=>({place:i+1,nick:db.prepare('SELECT nick FROM users WHERE id=?').get(id).nick})));
+    assert.equal(crownLeaderboard(db,user.id+1),null);
   } finally { db?.close();await srv.stop(); }
 });

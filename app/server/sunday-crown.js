@@ -34,6 +34,11 @@ export function initSundayCrown(db) {
     tournament_id TEXT PRIMARY KEY REFERENCES tournaments(id) ON DELETE CASCADE,
     owner_id INTEGER NOT NULL REFERENCES sunday_crown_series(owner_id),
     start_at TEXT NOT NULL, UNIQUE(owner_id,start_at)
+  );
+  CREATE TABLE IF NOT EXISTS sunday_crown_places (
+    tournament_id TEXT NOT NULL REFERENCES sunday_crown_events(tournament_id) ON DELETE CASCADE,
+    place INTEGER NOT NULL CHECK(place BETWEEN 1 AND 10), user_id INTEGER NOT NULL,
+    PRIMARY KEY(tournament_id,place)
   )`);
 }
 
@@ -90,4 +95,26 @@ export function publicSundayCrowns(db, owner) {
     JOIN tournament_invites i ON i.tournament_id=t.id
     WHERE e.owner_id=? AND t.enabled=1 AND t.private=1 AND t.play_money=1 AND t.chip_economy=0
     AND t.buyin=0 AND t.fee=0 AND t.status IN ('registering','running')`).all(owner);
+}
+
+// Called at the managed room's final hand. Only scheduled editions can publish results.
+export function recordCrownPlaces(db, id, winner, finished) {
+  if (!db.prepare('SELECT 1 FROM sunday_crown_events WHERE tournament_id=?').get(id)) return;
+  const rows = [{id:winner, place:1}, ...finished.filter(p => p.place >= 2 && p.place <= 10)];
+  const values = rows.map(() => '(?,?,?)').join(',');
+  db.prepare('INSERT INTO sunday_crown_places(tournament_id,place,user_id) VALUES ' + values +
+    ' ON CONFLICT(tournament_id,place) DO NOTHING').run(...rows.flatMap(p => [id,p.place,p.id]));
+}
+
+export function crownLeaderboard(db, owner) {
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sunday_crown_places'").get()) return null;
+  const event = db.prepare(`SELECT e.tournament_id,e.start_at FROM sunday_crown_events e
+    JOIN tournaments t ON t.id=e.tournament_id AND t.owner_id=e.owner_id
+    WHERE e.owner_id=? AND t.status='completed' AND t.play_money=1 AND t.private=1
+    AND t.chip_economy=0 AND t.buyin=0 AND t.fee=0 ORDER BY e.start_at DESC LIMIT 1`).get(owner);
+  if (!event) return null;
+  const places = db.prepare(`SELECT p.place, CASE WHEN u.deleted_at IS NULL AND u.banned=0
+    THEN u.nick ELSE 'Player' END AS nick FROM sunday_crown_places p
+    LEFT JOIN users u ON u.id=p.user_id WHERE p.tournament_id=? ORDER BY p.place LIMIT 10`).all(event.tournament_id);
+  return places.length ? {start:event.start_at, places} : null;
 }
