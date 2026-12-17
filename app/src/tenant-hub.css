@@ -439,3 +439,73 @@
   .club-game { aspect-ratio:.77; min-height:195px; padding:9px; border-radius:14px; }
   .club-game h3 { font-size:clamp(16px,4.6vw,22px); }
 }
+
+/* Club-only scenes use the same protected art on Samsung Internet and Chrome. */
+.op-club-site .th-hero.club-front,
+.club-marquee {
+  position:relative; isolation:isolate; overflow:hidden;
+  border:1px solid #977039; background:#0d0b09;
+  box-shadow:0 10px 24px #0005;
+}
+.club-scene {
+  position:absolute; inset:0 0 auto auto; z-index:-2;
+  width:100%; height:100%; object-fit:cover; object-position:80% center;
+}
+.club-front .club-scene { width:68%; object-position:80% 47%; }
+.club-front::before,.club-marquee::before {
+  content:''; position:absolute; inset:0; z-index:-1;
+  background:linear-gradient(90deg,#0d0b09 30%,#0d0b09e8 48%,#0d0b0926),
+    linear-gradient(0deg,#0d0b09 0%,transparent 80%);
+}
+.op-club-site .club-front h1,.club-marquee h2 {
+  font:600 clamp(28px,4vw,44px)/1.08 Georgia,serif;
+  letter-spacing:-.025em; color:#fff1cf; text-shadow:0 2px 6px #000;
+  margin:10px 0 12px;
+}
+.op-club-site .club-front .th-hero-main > p { color:#e7dfd1; overflow-wrap:anywhere; }
+.club-front .th-hero-brand { text-shadow:0 1px 5px #000; }
+.op-club-site .club-front .th-actions { align-self:flex-end; }
+.op-club-site .club-front .th-btn:not(.th-btn-primary) { background:#15120ff2; border-color:#795c35; color:#ffe1a3; }
+.op-club-site .club-jump { background:#100e0b; border-color:#68502d; }
+.op-club-site .club-jump button { background:linear-gradient(#2c251b,#181510); color:#ffe0a2; border-color:#574429; }
+.club-marquee {
+  display:flex; flex-direction:column; justify-content:center;
+  padding:18px 14px; min-height:128px; margin-bottom:12px; border-radius:17px;
+}
+.club-marquee .club-scene { width:72%; }
+.club-events-art .club-scene { transform:scaleX(-1); object-position:18% center; }
+.club-marquee::before { background:linear-gradient(90deg,#0d0b09 29%,#0d0b09c4 48%,transparent 83%); }
+.club-marquee span { font:700 11px/1.4 system-ui; text-transform:uppercase; letter-spacing:.13em; color:#f1c778; }
+.club-marquee h2 { margin:4px 0; font-size:clamp(25px,3vw,34px); scroll-margin-top:135px; }
+.club-marquee p { margin:0; color:#f1e7d4; font-size:14px; }
+.op-club-site :is(.club-lineup .th-card,.club-empty) {
+  background:linear-gradient(145deg,#241e15,#100f0e 62%); border:1px solid #705431;
+  padding:16px; gap:14px; min-width:0;
+}
+.op-club-site .club-lineup { grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); }
+.op-club-site .club-lineup h3 { font:600 21px/1.2 Georgia,serif; color:#ffe5ad; min-width:0; }
+.club-lineup .th-kv { margin:0; }
+.club-lineup .th-kv div { border-color:#ffffff18; gap:10px; }
+.club-lineup .th-kv dt { color:#cfc4b0; }
+.club-lineup .th-kv dd { color:#fff4dc; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.club-lineup .th-btn { margin-top:auto; }
+.club-lineup .th-setup-top { flex-wrap:wrap; }
+.club-lineup .th-badge { text-transform:capitalize; }
+@media(max-width:760px) {
+  .club-front .club-scene { width:100%; height:205px; object-position:75% center; }
+  .club-front::before {
+    background:linear-gradient(0deg,#0d0b09 calc(100% - 205px),transparent calc(100% - 55px)),
+      linear-gradient(90deg,#0d0b09ee,#0d0b0959 60%,transparent);
+  }
+  .op-club-site .club-front h1 { margin-top:42px; }
+  .club-marquee .club-scene { width:100%; object-position:73% center; }
+  .club-events-art .club-scene { object-position:23% center; }
+  .op-club-site .club-jump button { font-size:clamp(11px,3.3vw,14px); }
+}
+.club-lineup .club-start { grid-column:1/-1; }
+.club-lineup .th-kv dd { white-space:normal; }
+.club-marquee,.club-gallery { scroll-margin-block-start:12px; }
+.club-front .th-hero-brand > div:last-child {
+  padding:6px 9px; border-radius:9px; background:#0b0908d9; min-width:0; overflow-wrap:anywhere;
+}
+.club-front .th-hero-brand .th-section-sub { color:#eee0ca; }
