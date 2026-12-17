@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { crownLeaderboard, publicSundayCrowns } from './sunday-crown.js';
+import { crownChampions, crownLeaderboard, publicSundayCrowns } from './sunday-crown.js';
 import { ensureOrganizerBadge } from './organizer-chip-badges.js';
 import { CASINO_MARKETPLACE_PLUGIN_IDS, casinoMarketplacePlugin } from './casino-marketplace-plugins.js';
 
@@ -423,6 +423,7 @@ export function createTenantSubdomains({
       memberCount,
       liveTables,
       liveTournaments,
+      crownChampions: crownChampions(db, ownerId),
       crownBoard: crownLeaderboard(db, ownerId),
       expiresAt: membership.expires_at,
     };

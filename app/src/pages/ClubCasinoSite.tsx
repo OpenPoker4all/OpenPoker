@@ -36,6 +36,8 @@ function eventTime(value: string) {
 function CrownSpotlight({ casino, now }: { casino: TenantCasino; now: number }) {
   const event = casino.liveTournaments?.find(t => t.clubInvite && t.status === 'registering');
   const board = casino.crownBoard;
+  const champions = casino.crownChampions || [];
+  const [limit, setLimit] = useState(5);
   const { navigate } = useApp();
   const [expanded, setExpanded] = useState(false);
   const seconds = event ? Math.ceil((Date.parse(event.start_at) - now) / 1000) : 0;
@@ -61,6 +63,16 @@ function CrownSpotlight({ casino, now }: { casino: TenantCasino; now: number }) 
           onClick={() => setExpanded(!expanded)}>{expanded ? 'Show podium' : 'Show top ' + board.places.length}</button>}
       </> : <p>The top 10 appear here after the first final table finishes.</p>}
     </div>
+    <section className="crown-hall" aria-label="Hall of Champions">
+      <h3>Hall of Champions</h3>
+      {champions.length ? <>
+        <ol>{champions.slice(0,limit).map(({start,nick}) => <li key={start}>
+          <span aria-hidden="true">♛</span><bdi>{nick}</bdi>
+          <time dateTime={start}>{new Date(start).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'Europe/Bucharest'})}</time>
+        </li>)}</ol>
+        {limit < champions.length && <button type="button" className="th-btn" onClick={()=>setLimit(n=>n+10)}>Earlier champions</button>}
+      </> : <p>Win Sunday Crown to earn a permanent profile badge and a place here.</p>}
+    </section>
   </section>;
 }
 
@@ -92,7 +104,7 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
     return () => { live = false; };
   }, [slug, user?.id]);
 
-  const hasCrown = Boolean(casino?.crownBoard || casino?.liveTournaments?.some(t => t.clubInvite));
+  const hasCrown = Boolean(casino?.crownChampions?.length || casino?.crownBoard || casino?.liveTournaments?.some(t => t.clubInvite));
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     if (!hasCrown) return;

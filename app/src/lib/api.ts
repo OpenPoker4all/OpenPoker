@@ -348,6 +348,7 @@ export const api = {
   reportPlayer: (targetId: number, reason: string, detail: string, handId?: string) => request<any>('/api/reports', { method: 'POST', body: JSON.stringify({ targetId, reason, detail, handId }) }),
   markNotificationsRead: (keys: string[]) => request<any>('/api/notifications/read', { method: 'POST', body: JSON.stringify({ keys }) }),
   messages: () => request<{ threads: any[] }>('/api/messages'),
+  myCrown: () => request<{wins:number}>('/api/me/crown'),
   userProfile: (id: number) => request<any>(`/api/users/${id}/profile`),
   addFriend: (nick: string) => request<any>('/api/friends/requests', { method: 'POST', body: JSON.stringify({ nick }) }),
   friendRequests: () => request<{ incoming: any[]; outgoing: any[] }>('/api/friends/requests'),
