@@ -258,9 +258,10 @@ for (const settlement of ['webhook', 'receipt']) test(`creator checkout requires
   assert.equal(commerce.balance(pub.id).posted_cents,0);
   db.exec("CREATE TABLE organizer_billing_memberships(user_id INTEGER,role TEXT,active INTEGER,expires_at TEXT); INSERT INTO organizer_billing_memberships VALUES(2,'organizer',1,'2099-01-01')");
   const tenant = createTenantSubdomains({db,now:f.now});
-  assert.equal(tenant.marketPlugins(2)[0].visible,0);
+  assert.equal(tenant.marketPlugins(2).find(p => p.id === buy.productId).visible,0);
   tenant.setPluginVisibility(2,buy.productId,true);
-  assert.equal(tenant.marketPlugins(2)[0].visible,1);
-  assert.deepEqual(tenant.marketPlugins(4),[]);
+  assert.equal(tenant.marketPlugins(2).find(p => p.id === buy.productId).visible,1);
+  assert.equal(tenant.marketPlugins(4).some(p => p.id === buy.productId), false);
+  assert.ok(tenant.marketPlugins(4).every(p => p.creator === 'DansiDanutz' && !p.visible));
   db.close();
 });

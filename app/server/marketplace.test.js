@@ -90,7 +90,7 @@ test('public catalog has honest seeded products, safe settings and no checkout',
   const result = await srv.get('/api/marketplace');
   assert.equal(result.status, 200);
   assert.equal(result.data.checkout_enabled, false);
-  assert.equal(result.data.products.length, 12);
+  assert.equal(result.data.products.length, 18);
   const gamingo = result.data.products.find((product) => product.id === 'gamingo-casino-manager');
   assert.equal(gamingo.status, 'coming_soon');
   assert.equal(gamingo.price_cents, null);
@@ -98,12 +98,13 @@ test('public catalog has honest seeded products, safe settings and no checkout',
   assert.deepEqual({ status: clubEntry.status, pricing: clubEntry.pricing, price_cents: clubEntry.price_cents, currency: clubEntry.currency }, { status: 'available', pricing: 'one_time', price_cents: 100, currency: 'USD' });
   const squeeze = result.data.products.find((product) => product.id === 'squeeze-3d');
   assert.deepEqual({ status: squeeze.status, pricing: squeeze.pricing, price_cents: squeeze.price_cents, currency: squeeze.currency }, { status: 'available', pricing: 'monthly', price_cents: 100, currency: 'USD' });
-  assert.ok(result.data.products.filter((product) => !['club-entry', 'squeeze-3d'].includes(product.id)).every((product) => product.pricing === 'quote' && product.price_cents === null));
-  const implemented = new Set(['club-entry', 'squeeze-3d', 'cash-games-manager', 'tournaments-manager', 'spin-and-go-manager']);
+  const casinoIds = new Set(['casino-blackjack', 'casino-roulette', 'casino-baccarat', 'casino-dragontiger', 'casino-sicbo', 'casino-crash']);
+  assert.ok(result.data.products.filter((product) => !['club-entry', 'squeeze-3d'].includes(product.id) && !casinoIds.has(product.id)).every((product) => product.pricing === 'quote' && product.price_cents === null));
+  const implemented = new Set(['club-entry', 'squeeze-3d', 'cash-games-manager', 'tournaments-manager', 'spin-and-go-manager', ...casinoIds]);
   assert.ok(result.data.products.every((product) => product.status === (implemented.has(product.id) ? 'available' : 'coming_soon')));
   assert.deepEqual(Object.keys(result.data).sort(), ['checkout_enabled', 'products', 'settings']);
   assert.deepEqual(Object.keys(result.data.settings).sort(), ['contact_note', 'requests_enabled', 'subtitle', 'title']);
-  assert.deepEqual(Object.keys(result.data.products[0]).sort(), ['access_scope', 'category', 'created_at', 'currency', 'delivery', 'description', 'featured', 'features', 'id', 'name', 'price_cents', 'pricing', 'slug', 'sort_order', 'status', 'summary', 'updated_at']);
+  assert.deepEqual(Object.keys(result.data.products.find((product) => product.id === 'casino-blackjack')).sort(), ['access_scope', 'category', 'created_at', 'creator', 'currency', 'delivery', 'description', 'featured', 'features', 'id', 'name', 'play_path', 'price_cents', 'pricing', 'slug', 'sort_order', 'status', 'summary', 'updated_at']);
   assert.equal((await srv.get('/api/marketplace/me')).status, 401);
   assert.equal((await srv.post('/api/marketplace/requests', { body: { product_id: 'club-hosting' } })).status, 401);
 });

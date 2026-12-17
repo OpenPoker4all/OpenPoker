@@ -5,6 +5,7 @@ import {organizersApi} from '../lib/organizers-api';
 import {organizerBillingApi} from '../lib/organizer-billing-api';
 import '../club-library.css';
 import { appLocale } from '../lib/appLocale';
+import { casinoPluginMeta } from '../lib/casinoPlugins';
 
 export function ClubLibrary({owner}:{owner:number}){
   const [items,set]=useState<Awaited<ReturnType<typeof organizersApi.library>>['plugins']|null>(null);
@@ -26,9 +27,10 @@ export function ClubLibrary({owner}:{owner:number}){
   useEffect(()=>{let live=true;set(null);fail(false);organizersApi.library(owner).then(v=>live&&set(v.plugins)).catch(()=>live&&fail(true));return()=>{live=false}},[owner]);
   return <section className="club-shelf"><header><small>CLUB COLLECTION</small><h3>Club plugins</h3><p>Included in this organizer’s collection. Hosting and management tools are operated by the organizer.</p></header>
   {saveError && <p role="alert">{saveError}</p>}
-  {failed?<p role="alert">Club collection unavailable.</p>:!items?<p>Loading collection…</p>:items.length?<ul>{items.map(p=><li key={p.id}><small>{p.category}</small><strong>{p.name}</strong><p>{p.summary}</p>
-    {typeof p.visible === 'boolean' && <label><input type="checkbox" checked={p.visible} disabled={saving} onChange={e => void toggle(p.id,e.target.checked)} /> Show on public casino</label>}
-    </li>)}</ul>:<p>No active marketplace plugins in this club yet.</p>}</section>
+  {failed?<p role="alert">Club collection unavailable.</p>:!items?<p>Loading collection…</p>:items.length?<ul>{items.map(p=>{const casinoPlugin=casinoPluginMeta(p.id);const launchPath=p.play_path||casinoPlugin?.launchPath;return <li key={p.id}><small>{p.category}{casinoPlugin ? ' · Free' : ''}</small><strong>{p.name}</strong>{casinoPlugin && <span className="club-plugin-creator">By {p.creator||casinoPlugin.creator}</span>}<p>{p.summary}</p>
+    {typeof p.visible === 'boolean' && <label><input type="checkbox" checked={p.visible} disabled={saving} onChange={e => void toggle(p.id,e.target.checked)} /> Enabled for this club</label>}
+    {launchPath && p.visible && <a className="club-plugin-launch" href={`#${launchPath}`}>Launch preview →</a>}
+    </li>})}</ul>:<p>No active marketplace plugins in this club yet.</p>}</section>
 }
 
 export function ClubPayments(){

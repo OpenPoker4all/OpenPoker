@@ -5,3 +5,4 @@
 .org-modal .club-shelf{background:#000;border-color:#514a3a}.org-modal .club-shelf li{background:#0b0b0b}
 
 .org-modal{background:#000!important}.club-games a{display:block;padding:12px;border:1px solid #73603c;border-radius:8px;background:#13251b;color:#f1d59a}.club-games li small{display:block;margin-top:7px;font-size:11px}
+.club-plugin-creator{display:block;color:#d9bd82;font-size:.82rem;margin:-2px 0 8px}.club-shelf .club-plugin-launch{display:inline-block;margin-top:8px}.club-shelf label{display:flex;align-items:center;gap:8px;color:#f5f0e6;font-weight:650}.club-shelf label input{accent-color:#dbb875}

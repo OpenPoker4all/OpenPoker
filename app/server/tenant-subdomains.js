@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { ensureOrganizerBadge } from './organizer-chip-badges.js';
+import { CASINO_MARKETPLACE_PLUGIN_IDS, casinoMarketplacePlugin } from './casino-marketplace-plugins.js';
 
 export const DEFAULT_TENANT_DOMAIN = (process.env.OPENPLAYERS_TENANT_DOMAIN || 'openplayers.live').trim().toLowerCase();
 export const DEFAULT_SLUG_RENAME_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
@@ -157,6 +158,10 @@ export function createTenantSubdomains({
   function marketPlugins(ownerId) {
     if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='marketplace_paid_access'").get()) return [];
     const at = stamp();
+    const productColumns = new Set(db.prepare('PRAGMA table_info(marketplace_products)').all().map((column) => column.name));
+    const freeCasinoAccess = ['pricing', 'access_scope'].every((column) => productColumns.has(column))
+      ? `status='available' AND pricing='free' AND access_scope='organizer' AND id IN (${CASINO_MARKETPLACE_PLUGIN_IDS.map(() => '?').join(',')})`
+      : '0';
     return db.prepare(`WITH grants AS (
       SELECT product_id, 'manual:' || updated_at AS access_key, 0 AS is_paid
       FROM marketplace_entitlements
@@ -166,13 +171,21 @@ export function createTenantSubdomains({
       FROM marketplace_paid_access a JOIN marketplace_orders o ON o.id=a.order_id
       WHERE a.user_id=? AND a.status='active' AND o.status='paid'
         AND julianday(a.starts_at)<=julianday(?) AND (a.expires_at IS NULL OR julianday(a.expires_at)>julianday(?))
+      UNION ALL
+      SELECT id, 'free:v1', 0 AS is_paid
+      FROM marketplace_products
+      WHERE ${freeCasinoAccess}
     )
     SELECT p.id, p.slug, p.name, p.summary, p.category,
       COALESCE(MIN(CASE WHEN g.is_paid=1 THEN g.access_key END), MIN(g.access_key)) AS accessKey,
       MAX(CASE WHEN v.access_key=g.access_key THEN 1 ELSE 0 END) AS visible
     FROM marketplace_products p JOIN grants g ON g.product_id=p.id
     LEFT JOIN organizer_public_plugins v ON v.owner_id=? AND v.product_id=p.id
-    GROUP BY p.id HAVING p.status='available' OR MAX(g.is_paid)=1 ORDER BY p.name, p.id`).all(ownerId, at, ownerId, at, at, ownerId);
+    GROUP BY p.id HAVING p.status='available' OR MAX(g.is_paid)=1 ORDER BY p.name, p.id`).all(ownerId, at, ownerId, at, at, ...(freeCasinoAccess === '0' ? [] : CASINO_MARKETPLACE_PLUGIN_IDS), ownerId)
+      .map((product) => {
+        const plugin = casinoMarketplacePlugin(product.id);
+        return plugin ? { ...product, creator: plugin.creator, play_path: plugin.play_path } : product;
+      });
   }
 
   function setPluginVisibility(ownerId, productId, visible) {

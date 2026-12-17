@@ -3,6 +3,7 @@ import { PageShell } from '../components/PageShell';
 import { ClubChipBadge } from '../components/ClubChipBadge';
 import { Avatar } from '../components/Avatar';
 import { BADGE_PALETTE_MAP, fallbackClubBadge } from '../lib/clubChipBadge';
+import { casinoPluginMeta } from '../lib/casinoPlugins';
 import { organizersApi } from '../lib/organizers-api';
 import { useApp } from '../lib/store';
 import { tenantApi, clubCasinoShareUrl, type TenantCasino } from '../lib/tenant-api';
@@ -302,15 +303,19 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
                 </div>
               ) : (
                 <div className="th-grid">
-                  {casino.plugins.map((p) => (
-                    <article key={p.id} className="th-card">
+                  {casino.plugins.map((p) => {
+                    const casinoPlugin = casinoPluginMeta(p.id);
+                    const launchPath = p.play_path || casinoPlugin?.launchPath;
+                    return <article key={p.id} className="th-card">
                       <div className="th-setup-top">
                         <h3>{p.name}</h3>
                         <span className="th-badge th-badge-live">{p.category}</span>
                       </div>
+                      {casinoPlugin && <p className="th-plugin-creator">Free plugin by <strong>{p.creator || casinoPlugin.creator}</strong></p>}
                       <p>{p.summary}</p>
+                      {launchPath && <a className="th-btn th-btn-primary th-plugin-launch" href={`#${launchPath}`}>Launch {p.name} →</a>}
                     </article>
-                  ))}
+                  })}
                 </div>
               )}
             </section>

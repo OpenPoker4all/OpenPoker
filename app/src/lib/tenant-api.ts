@@ -17,6 +17,8 @@ export type TenantCasinoPlugin = {
   name: string;
   summary: string;
   category: string;
+  creator?: string;
+  play_path?: string;
 };
 
 export type TenantCasino = {
