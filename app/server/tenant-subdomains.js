@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { publicSundayCrowns } from './sunday-crown.js';
 import { ensureOrganizerBadge } from './organizer-chip-badges.js';
 import { CASINO_MARKETPLACE_PLUGIN_IDS, casinoMarketplacePlugin } from './casino-marketplace-plugins.js';
 
@@ -365,6 +366,8 @@ export function createTenantSubdomains({
         return db.prepare("SELECT id, name, mode, buyin, fee, starting_stack, status, start_at, entrants FROM tournaments WHERE owner_id=? AND private=1 AND enabled=1 AND COALESCE(play_money,0)=0 AND status IN ('registering','running','late_reg','upcoming') ORDER BY start_at ASC LIMIT 50").all(ownerId);
       } catch { return []; }
     })();
+    liveTournaments.push(...publicSundayCrowns(db, ownerId));
+    liveTournaments.sort((a,b) => Date.parse(a.start_at) - Date.parse(b.start_at));
     const plugins = marketPlugins(ownerId).filter(p => p.visible)
       .map(({ visible, accessKey, ...plugin }) => plugin);
     const memberCount = (() => {

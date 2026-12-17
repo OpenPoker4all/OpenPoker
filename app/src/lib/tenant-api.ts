@@ -56,6 +56,8 @@ export type TenantCasino = {
     rake_cap: number;
   }>;
   liveTournaments?: Array<{
+    play_money?: number;
+    clubInvite?: string;
     id: string;
     name: string;
     mode: string;

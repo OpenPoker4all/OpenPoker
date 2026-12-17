@@ -275,6 +275,8 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
                 <div className="th-grid club-lineup">
                   {casino.liveTournaments.map((t) => {
                     const totalCost = (t.buyin || 0) + (t.fee || 0);
+                    const destination = new URLSearchParams({ id: t.id });
+                    if (t.clubInvite) destination.set('invite', t.clubInvite);
                     return (
                       <article key={t.id} className="th-card">
                         <div className="th-setup-top">
@@ -282,13 +284,14 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
                           <span className="th-badge th-badge-live">{t.status === 'late_reg' ? 'Late registration' : t.status.replaceAll('_', ' ')}</span>
                         </div>
                         <dl className="th-kv">
+                          {t.clubInvite && <div className="club-start"><dt>Weekly · Play Money</dt><dd>Sundays at 20:00 · Bucharest</dd></div>}
                           <div className="club-start"><dt>Start time</dt><dd>{eventTime(t.start_at)}</dd></div>
-                          <div><dt>Format</dt><dd>{t.mode.replaceAll('_', ' ')}</dd></div>
+                          <div><dt>Format</dt><dd>{t.clubInvite ? 'NL Hold’em' : t.mode.replaceAll('_', ' ')}</dd></div>
                           <div><dt>Ticket</dt><dd>{totalCost === 0 ? 'Freeroll' : `${totalCost.toLocaleString(appLocale())} ${chipUnit}`}</dd></div>
                           <div><dt>Starting stack</dt><dd>{(t.starting_stack || 0).toLocaleString(appLocale())}</dd></div>
                           <div><dt>Entrants</dt><dd>{t.entrants.toLocaleString(appLocale())}</dd></div>
                         </dl>
-                        <button type="button" className="th-btn th-btn-primary" onClick={() => navigate(`/tournaments?id=${encodeURIComponent(t.id)}`)}>View tournament</button>
+                        <button type="button" className="th-btn th-btn-primary" onClick={() => navigate(`/tournaments?${destination}`)}>View tournament</button>
                       </article>
                     );
                   })}

@@ -145,6 +145,7 @@ import { createWorldBridge } from './world-bridge.js';
 import { createClubSubscriptions } from './club-subscriptions.js';
 import { SHOWCASE_FORMATS, SHOWCASE_RULES, isShowcaseId, planShowcase, showcaseRegistrants } from './showcase-tournaments.js';
 import { pickTvTables, tvView } from './tv.js';
+import { initSundayCrown, publishSundayCrowns } from './sunday-crown.js';
 import { canTopUpWithBots, houseEventAction, isHouseEvent, nextDailyStart } from './tournament-recurrence.js';
 import { isMysteryBattle, mysteryBattleDescriptor, tagMysteryBattleHand, mysteryBattleBountyActive, settledBattleBounty, MYSTERY_BATTLE_ENVELOPES, MYSTERY_BATTLE_RULES } from './mystery-battle-runtime.js';
 import { mysteryBattleAwards } from './mystery-battle-settlement.js';
@@ -922,6 +923,8 @@ function payFundedBounty(t, userId, amount, source) {
 const organizerChips = createOrganizerChips({ db });
 const organizerClubs = createOrganizerClubs({ db });
 const tenantSubdomains = createTenantSubdomains({ db });
+initSundayCrown(db);
+let nextCrownCheck = 0;
 const handleAdminProvisioningRoute = createAdminProvisioningRoute({ db, json, requireAdmin, readBody, tenantSubdomains });
 const diamonds = createDiamonds({ db, chips: organizerChips, clubs: organizerClubs, enabled: chipEconomyEnabled,
   assertMovementAllowed: ({ organizerId, userId }) => organizerChips.assertSessionCreditUnlocked(organizerId, userId, organizerId) });
@@ -6653,6 +6656,11 @@ setInterval(() => {
   try {
     if (shuttingDown || startupMaintenance() || !startupTournamentRoomsRestored) return;
     const now=Date.now(),slot=Math.floor(now/1800000);
+    if (now >= nextCrownCheck) {
+      nextCrownCheck = now + 60000;
+      try { publishSundayCrowns(db, now); }
+      catch (error) { console.error('Sunday Crown publication deferred', error.message); }
+    }
     if(rotationEnabled && slot!==rotationPublishedAt){
       try { rotation.publish(now); rotationPublishedAt=slot; }
       catch(error){ console.warn(`Play rotation publish deferred: ${error.message}`); rotationPublishedAt=slot; }
@@ -6668,6 +6676,11 @@ setInterval(() => {
       }
       if (isShowcaseId(t.id)) continue; // only the showcase keeper starts these, with bots
       if (isHouseEvent(t)) { applyHouseEvent(t); continue; }
+      if (t.private && t.play_money && t.entrants < 2 && Date.parse(t.start_at) <= now &&
+          db.prepare('SELECT 1 FROM sunday_crown_events WHERE tournament_id=?').get(t.id)) {
+        cancelUnderfilledTournament(t, now);
+        continue;
+      }
       if (isStaleEmptyEvent(t, now)) {
         // A Cash Chip event may hold issued tickets: cancelEvent refunds them; a bare status
         // change would leave their chips in ticket:<id> with no way back.
