@@ -4,8 +4,21 @@ import assert from 'node:assert/strict';
 import { rm } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import path from 'node:path';
-import { startServer, seatHumans } from './test-helpers.js';
+import { seatHumans, startServer } from './test-helpers.js';
 import { CONTRIBUTOR_PLUGINS } from './contributor-plugins.js';
+
+async function foldToEnd(observer, socketsById, tableId, initialState) {
+  let state = initialState;
+  for (let turn = 0; turn < 12 && !['ended', 'idle'].includes(state.street); turn++) {
+    const actor = socketsById.get(state.actor);
+    if (actor) actor.send({ type: 'action', tableId, action: 'fold', amount: 0, handNo: state.handNo, turnNo: state.turnNo });
+    const previousTurn = state.turnNo;
+    state = (await observer.next((message) => message.type === 'state' && message.state?.id === tableId && message.state.handNo === initialState.handNo
+      && (['ended', 'idle'].includes(message.state.street) || message.state.turnNo !== previousTurn), 10000)).state;
+  }
+  assert.ok(['ended', 'idle'].includes(state.street), `hand ${initialState.handNo} did not finish`);
+  return state;
+}
 
 test('free Play Money hosting works under paid enforcement without spending or creating Cash Chips', async (t) => {
   const srv = await startServer({ env: { GGPOKER_BIND: '127.0.0.1', GGPOKER_MARKETPLACE_ENFORCEMENT: 'enforce', GGPOKER_USAGE_BILLING: 'enforce', GGPOKER_ORGANIZER_CHIPS: 'enforce' } });
@@ -39,9 +52,64 @@ test('free Play Money hosting works under paid enforcement without spending or c
   const sockets = users.map((user) => srv.socket(user.token));
   t.after(async () => { for (const socket of sockets) if (socket.ws.readyState < 2) await socket.close(); });
   await Promise.all(sockets.map((socket) => socket.opened));
-  await seatHumans(sockets, id, 5000);
+  sockets[0].send({ type: 'join_table', tableId: id, buyin: 5000 });
+  await sockets[0].next((message) => message.type === 'joined' && message.tableId === id && message.seat != null);
   const state = await sockets[0].next((message) => message.type === 'state' && message.state?.players?.filter((p) => p.inHand).length === 2);
   assert.ok(state.state.players.some((player) => player.id === users[0].user.id));
+  const hosted = await srv.get('/api/tables/host', { token });
+  const funded = hosted.data.tables.find((table) => table.id === id).fundedSeats;
+  assert.ok(funded.some((seat) => seat.userId === users[0].user.id && !seat.isBot));
+  assert.ok(funded.some((seat) => seat.isBot), 'a seated free test may contain funded practice bots');
+  const activeBalances = db.prepare('SELECT id,balance FROM users ORDER BY id').all();
+  const activeGuard = await srv.post(`/api/tables/host/${id}/cleanup`, { token, body: {} });
+  assert.equal(activeGuard.status, 409); assert.match(activeGuard.data.error, /hand is in progress/i);
+  assert.deepEqual(db.prepare('SELECT id,balance FROM users ORDER BY id').all(), activeBalances, 'active-hand rejection changes no wallet');
+  assert.deepEqual((await srv.get('/api/tables/host', { token })).data.tables.find((table) => table.id === id).fundedSeats, funded, 'active-hand rejection changes no seat');
+  sockets[0].send({ type: 'sit_out', tableId: id, value: true });
+  await foldToEnd(sockets[0], new Map([[users[0].user.id, sockets[0]]]), id, state.state);
+  const settledSeats = (await srv.get('/api/tables/host', { token })).data.tables.find((table) => table.id === id).fundedSeats;
+  const humanStack = settledSeats.filter((seat) => !seat.isBot).reduce((sum, seat) => sum + seat.stack, 0);
+  const botStack = settledSeats.filter((seat) => seat.isBot).reduce((sum, seat) => sum + seat.stack, 0);
+  const walletBeforeCleanup = db.prepare('SELECT SUM(balance) total FROM users').get().total;
+  const cleanup = await srv.post(`/api/tables/host/${id}/cleanup`, { token, body: {} });
+  assert.equal(cleanup.status, 200, JSON.stringify(cleanup.data));
+  assert.equal(cleanup.data.seatsResolved, settledSeats.length);
+  assert.equal(cleanup.data.chipsReturned, humanStack, 'human accounting returns only the human stack');
+  assert.equal(cleanup.data.practiceChipsRemoved, botStack, 'bot accounting removes only synthetic practice chips');
+  assert.equal(db.prepare('SELECT SUM(balance) total FROM users').get().total - walletBeforeCleanup, humanStack, 'wallet plus seated human chips is conserved');
+  assert.deepEqual((await srv.get('/api/tables/host', { token })).data.tables.find((table) => table.id === id).fundedSeats, []);
+  const repeatedCleanup = await srv.post(`/api/tables/host/${id}/cleanup`, { token, body: {} });
+  assert.deepEqual(repeatedCleanup.data, { ok: true, seatsResolved: 0, chipsReturned: 0, practiceChipsRemoved: 0 });
+  const shared = await srv.post('/api/tables/host', { token, body: { ...tableBody, name: 'Shared free test' } });
+  assert.equal(shared.status, 200, JSON.stringify(shared.data));
+  await seatHumans(sockets, shared.data.id, 5000);
+  const sharedState = await sockets[0].next((message) => message.type === 'state' && message.state?.id === shared.data.id && message.state.players?.filter((player) => player.inHand).length === 2);
+  for (const socket of sockets) socket.send({ type: 'sit_out', tableId: shared.data.id, value: true });
+  await foldToEnd(sockets[0], new Map(users.map((user, index) => [user.user.id, sockets[index]])), shared.data.id, sharedState.state);
+  const sharedBefore = (await srv.get('/api/tables/host', { token })).data.tables.find((table) => table.id === shared.data.id).fundedSeats;
+  const sharedBalances = db.prepare('SELECT id,balance FROM users ORDER BY id').all();
+  const otherHumanGuard = await srv.post(`/api/tables/host/${shared.data.id}/cleanup`, { token, body: {} });
+  assert.equal(otherHumanGuard.status, 409); assert.match(otherHumanGuard.data.error, /other player.*must leave/i);
+  assert.deepEqual(db.prepare('SELECT id,balance FROM users ORDER BY id').all(), sharedBalances, 'other-human rejection changes no wallet');
+  assert.deepEqual((await srv.get('/api/tables/host', { token })).data.tables.find((table) => table.id === shared.data.id).fundedSeats, sharedBefore, 'other-human rejection changes no seat');
+  sockets[1].send({ type: 'leave_table', tableId: shared.data.id });
+  await sockets[0].next((message) => message.type === 'state' && message.state?.id === shared.data.id && !message.state.players.some((player) => player.id === users[1].user.id));
+  const ownerOnly = (await srv.get('/api/tables/host', { token })).data.tables.find((table) => table.id === shared.data.id).fundedSeats;
+  const ownerWalletBefore = db.prepare('SELECT balance FROM users WHERE id=?').get(users[0].user.id).balance;
+  const sharedCleanup = await srv.post(`/api/tables/host/${shared.data.id}/cleanup`, { token, body: {} });
+  assert.equal(sharedCleanup.status, 200, JSON.stringify(sharedCleanup.data));
+  assert.equal(sharedCleanup.data.chipsReturned, ownerOnly[0].stack);
+  assert.equal(db.prepare('SELECT balance FROM users WHERE id=?').get(users[0].user.id).balance - ownerWalletBefore, ownerOnly[0].stack, 'retry conserves the organizer wallet and stack');
+  assert.equal((await srv.del(`/api/tables/host/${shared.data.id}`, { token })).status, 200);
+  db.prepare('UPDATE tables SET play_money=0,chip_economy=1 WHERE id=?').run(id);
+  assert.equal((await srv.get('/api/tables/host', { token })).data.tables.find((table) => table.id === id).play_money, 0, 'inactive tables report the persisted economy flag');
+  const paidGuard = await srv.post(`/api/tables/host/${id}/cleanup`, { token, body: {} });
+  assert.equal(paidGuard.status, 409); assert.match(paidGuard.data.error, /only available for free Play Money/i);
+  const spinGuard = await srv.post(`/api/tables/host/${spin.data.id}/cleanup`, { token, body: {} });
+  assert.equal(spinGuard.status, 409); assert.match(spinGuard.data.error, /Spin tables/i);
+  db.prepare('UPDATE tables SET play_money=1,chip_economy=0 WHERE id=?').run(id);
+  assert.equal((await srv.del(`/api/tables/host/${id}`, { token })).status, 200);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM tables WHERE id=?').get(id).n, 0);
   assert.equal(db.prepare('SELECT COUNT(*) n FROM organizer_billing_ledger').get().n, 0);
   assert.equal(db.prepare('SELECT COUNT(*) n FROM organizer_chip_journals').get().n, 0);
   const billing = await srv.get('/api/marketplace/billing/me', { token });

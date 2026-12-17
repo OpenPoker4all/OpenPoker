@@ -6,18 +6,22 @@ Build, brand, and operate your entire private poker & casino club inside your **
 
 ## 1. Activate Membership & Receive Your Organizer Card
 
-1. Sign in to **OpenPlayers.live** and top up **Organizer Service Credits** via the **NervixPay** plugin.
-2. Activate the **$9/month Organizer Membership** in **Organizer → Management**.
+1. Sign in to **OpenPlayers.live** and open **Organizer → Overview**. The Start Here checklist reads current account state and links to the next control.
+2. Add **Service Credits** in **Organizer → Payments**, then activate the **$9/calendar-month Organizer Membership** in **Organizer → Membership**.
 3. You immediately receive:
    - Your **Organizer Card** (public club profile at `#/organizers?club=<your-id>` + private **My Casino** workspace)
    - **100,000 Starter Cash Chips** in your isolated per-organizer chip ledger (credited every monthly membership period!)
-   - Access to install Marketplace plugins into your club
+   - Access to eligible Marketplace management plugins; plugins are not purchased or approved automatically
+
+Service Credits, Organizer Cash Chips and Play Money are three separate balances. Service
+Credits pay platform fees. Organizer Cash Chips are isolated virtual club units. Play Money
+is the free practice wallet. The interface shows all three together; none converts into another.
 
 ---
 
 ## 2. Build Your Club Inside Your Organizer Card
 
-Install any approved plugin from the **OpenPlayers.live Marketplace**:
+Review eligible plugins in the **OpenPlayers.live Marketplace**, then manage approved access from **Organizer → Overview**:
 - **Cash Table Manager** (`DansiDanutz`) — Hold'em, PLO 4/5/6, Short Deck cash tables
 - **Tournaments Manager** (`DansiDanutz`) — Standard, Bounty, Mystery Bounty, Satellite & Flip & Go MTTs
 - **Spin & Go Manager** (`DansiDanutz`) — 3-max Jackpot SNG tables
@@ -29,7 +33,11 @@ Install any approved plugin from the **OpenPlayers.live Marketplace**:
 
 ## 3. Cash Game Table Lifecycle (Immutable Table IDs & First-Card-Dealt Billing)
 
-Every Cash Game table inside your Organizer Card follows strict, player-trusted rules:
+Before creating any game, choose **Free Play Money test** or **Paid Organizer hosting**.
+The confirmation reads the current service-credit balance and server tariff. Do not rely on
+the examples below if the live confirmation differs.
+
+Every paid Cash Game table inside your Organizer Card follows strict, player-trusted rules:
 
 1. **Create Table (`$10` setup credits):**
    - Choose game type, blinds (`SB`/`BB`), min/max buy-in, seats (`2–9`), and rake (`2%`, `3%`, `4%`, or `5%` + whole-chip cap).
@@ -46,6 +54,17 @@ Every Cash Game table inside your Organizer Card follows strict, player-trusted 
      - Hours `201–500`: **`$2/hr`**
      - Hours `501+`: **`$1/hr`**
    - **Keep Credits Topped Up:** If your balance reaches zero at an hour boundary, the **current hand always finishes cleanly** and player chips stay safe, then the table pauses until you top up Credits.
+   - **Pause and resume:** pausing prevents future hourly renewal but does not refund the current prepaid window. Resuming inside that window is free.
+
+### Free Play Money tests
+
+Free tests charge no membership, service credits or Organizer Cash Chips. New cash tests open
+watch-only and do not auto-seat the creator or bots. If a human later takes a seat, practice
+bots may fill seats. Games then shows the funded seats. Finish any active hand and ask other
+humans to leave so they cash out their own stacks. **Resolve funded seats** then returns the
+organizer's remaining stack and explicitly removes synthetic bot practice chips before deletion.
+It rejects before changing anything if a hand is active or another human remains. That guided
+cleanup is unavailable to paid/Cash Chip tables and never alters their balances or lifecycle.
 
 ---
 

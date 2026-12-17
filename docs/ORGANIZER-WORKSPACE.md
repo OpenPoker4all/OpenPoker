@@ -6,15 +6,16 @@ Guests see a sign-in prompt.
 
 | Section | What the organizer can do |
 | --- | --- |
-| How it works | Follow the first-game checklist and understand service credits, organizer Cash Chips, Play Money, tickets, rake and prepaid hours. |
+| Overview | Follow the prominent Start Here checklist, see progress and open the next required control. |
+| Guide | Read the longer first-game explanation and understand service credits, Organizer Cash Chips, Play Money, tickets, rake and prepaid hours. |
 | Transfers | Use the existing organizer-scoped wallets, Cash Chip transfers, ticket transfers and manual buyback workflow. Drafts survive section changes. |
-| NervixPay | Open configured service-credit top-ups, read receipt-verification instructions and inspect the service-credit ledger. |
-| Management | Check membership, expiry and balance; explicitly activate or renew and navigate to club/game management. |
-| My Tables | Open cash/tournament/Spin setup and manage existing games, schedules, cash sessions and permitted rake settings. |
-| My Casino | Edit the public poker club, set its existing entry policy, share its link and approve/reject pending member requests. |
+| Payments | Open configured service-credit top-ups, read receipt-verification instructions and inspect the service-credit ledger. |
+| Membership | Check membership, expiry and balance; explicitly activate or renew and navigate to club/game management. |
+| Games | Choose free testing or paid hosting before setup, review authoritative charges, and manage games, schedules, cash sessions and permitted rake settings. |
+| Members | Edit the public poker club, set its existing entry policy, share its link and approve/reject pending member requests. |
 
 The selected section is stored in the URL, for example
-`#/organiser?tab=my-tables`. Unknown sections fall back to How it works.
+`#/organiser?tab=my-tables`. Unknown sections fall back to Overview.
 A public club link uses `#/organizers?club=<owner ID>`.
 
 ## Payment and chip boundaries
@@ -34,6 +35,22 @@ transfer chips or purchase tickets.
 onboarding, automatic player withdrawals and new casino games are outside this
 release. The existing paid club-entry checkout still requires server configuration
 and verified payment.
+
+## Free test lifecycle and cleanup
+
+The host dialog makes **Free Play Money test** and **Paid Organizer hosting** an
+explicit choice. A newly created free cash test opens watch-only, so merely creating
+it does not seat the creator account or seed practice bots. If a person later takes a
+seat, the normal practice-bot fill may add synthetic bot seats.
+
+Games lists every funded seat and stack. **Resolve funded seats** is available only
+for free Play Money cash tests. It first rejects without mutation if a hand is active or
+another human remains seated; other players must leave and cash out themselves. After
+explicit confirmation it returns the organizer's remaining stack, reports and removes
+synthetic bot chips (which have no wallet), and keeps the table configuration until the
+organizer separately deletes it. Paid, Organizer Cash Chip, Spin and tournament tables
+cannot use this shortcut; their existing settlement and reconciliation controls remain
+authoritative. No setup, prepaid-hour or rescheduling fee is silently refunded.
 
 ## Verification
 

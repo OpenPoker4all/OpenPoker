@@ -1,21 +1,21 @@
 # OpenPlayers.live — Creator & Plugin Builder Guide
 
-> **Build it. Test it in Play Money. Merge to OpenPoker. Earn directly via NervixPay.**
+> **Build it. Test it in Play Money. Submit an exact verified release. Listing and paid offers are separate approvals.**
 
-OpenPlayers.live turns open-source game development into a direct, self-running creator economy. Whether you build a **new slot game**, a **poker variant**, a **tournament manager**, a **custom table theme / 3D animation**, or an **ecosystem integration** like **NervixPay** or **Nervix World**, you keep direct payment ownership of your work.
+OpenPoker accepts ordinary open-source contributions under its published contribution and licence terms. OpenPlayers additionally supports official Marketplace listings and optional paid offers. These paths share source and tests, but a merged PR is not automatically a listing, deployment, paid offer, sale or guarantee of earnings.
 
 ---
 
 ## How Creator Earnings Work (Direct NervixPay + Royalty Credits)
 
 1. **Zero Platform Custody — You Get Paid Directly**
-   - Connect your own **NervixPay** merchant account (`Cashier → NervixPay`) using device authorization.
+   - Register your own **NervixPay merchant ID** in the Publisher Profile. Never paste passwords, API keys or private keys into the form.
    - When an Organizer licenses your plugin on the **OpenPlayers.live Marketplace**, their payment settles **directly into your NervixPay wallet** (Polygon USDC / BNB Chain USDT or USDC). OpenPlayers.live never holds your sales proceeds.
 
 2. **Prepaid Royalty Credits (20% Platform Commission)**
-   - Before publishing paid offers, top up **Royalty Credits** in your Creator account.
+   - A paid offer is optional and is configured only by a separate admin action after the free listing is published. Before eligible sales, top up **Royalty Credits** in your Creator account.
    - On every paid plugin order, OpenPlayers.live atomically reserves and deducts its **20% platform royalty** (rounded up to the next USD cent) from your prepaid Royalty Credit balance.
-   - Example: You sell a **$25/month** slot plugin to an Organizer → Organizer pays **$25** directly to your NervixPay wallet → OpenPlayers deducts **$5** from your Royalty Credits → You keep **$20 net** (minus NervixPay's 0.2% network/merchant fee).
+   - Example only: for an explicitly configured **$25 one-time offer**, a completed eligible checkout carries a **$5** (20%) platform commission, leaving **$20** before provider fees and taxes. The live offer shows its actual price and terms.
 
 3. **Automatic Pause & Auto-Resume on Low Credits**
    - If your available Royalty Credit balance drops below the commission required for one sale of your plugin, OpenPlayers **automatically pauses new sales** (`paused_low_credits`) so you never accumulate debt.
@@ -54,12 +54,18 @@ OpenPlayers.live turns open-source game development into a direct, self-running 
 3. **Open a Pull Request on `OpenPoker4all/OpenPoker`**
    - Sign off every commit with DCO (`git commit -s`), confirming 100% original code/art or compatible open licenses.
    - Pass all automated CI checks (server tests, TypeScript check, build, source notices, and Chrome smoke tests).
-   - Once OpenPoker maintainers merge your PR to `main`, it deploys to **OpenPlayers.live** and goes **live immediately in Play Money preview** so Organizers can test it!
+   - Merge does not deploy automatically. A release operator must deploy source containing the matching plugin ID and PR registration; Creator Studio shows whether that registration is in the running release.
 
-4. **Activate Commercial Listing on OpenPlayers.live**
-   - Activate the **$9/month Creator Membership** (not required for ordinary open-source PRs — only for commercial Marketplace listings).
-   - Register and get your **Publisher Profile** approved with your **NervixPay merchant ID**.
-   - Fund your **Royalty Credits** balance so your offer activates immediately.
+4. **Request an official free listing on OpenPlayers.live**
+   - Activate the **$9/calendar-month Creator Membership** (not required for ordinary open-source PRs or local tests).
+   - Register and receive approval for a **Publisher Profile** with your **NervixPay merchant ID**.
+   - Submit the exact ready PR head after CI passes. Maintainers/admins separately own source review, merge, release deployment and listing publication.
+   - Publication creates a free/quote listing only after the matching registration is in the running release.
+
+5. **Optional paid offer**
+   - Only after publication, an admin may explicitly record an eligible price and bind it to the publisher captured on the submission.
+   - Royalty Credits cover the configured 20% platform commission. Insufficient credits pause new eligible sales; they do not erase existing settled access.
+   - Approval, publication, paid-offer setup, sales and earnings are never guaranteed.
 
 ---
 
