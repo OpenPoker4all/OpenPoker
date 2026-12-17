@@ -509,3 +509,27 @@
   padding:6px 9px; border-radius:9px; background:#0b0908d9; min-width:0; overflow-wrap:anywhere;
 }
 .club-front .th-hero-brand .th-section-sub { color:#eee0ca; }
+
+.crown-feature {
+  background:#0b0a09; color:#fff1cd; overflow:hidden; border:1px solid #84612f;
+  border-radius:18px; margin-bottom:14px; scroll-margin-top:10px;
+}
+.crown-art { position:relative; isolation:isolate; padding:24px 16px 16px; background:#080706; }
+.crown-art .club-scene { transform:scaleX(-1); object-position:20% center; width:80%; }
+.crown-art::before { content:""; position:absolute; inset:0; z-index:-1;
+  background:linear-gradient(90deg,#080706 5%,#080706db 29%,transparent 86%),linear-gradient(transparent 46%,#0b0a09); }
+.crown-art span,.crown-clock { color:#efc575; text-transform:uppercase; font:700 10px/1.3 system-ui; letter-spacing:1.2px; }
+.crown-feature .crown-art h2 { font:700 clamp(32px,6vw,58px)/1 Georgia,serif; color:#ffe0a2; margin:9px 0; max-width:6em; scroll-margin-top:140px; }
+.crown-feature p { color:#e4d8c3; margin:6px 0 0; font-size:13px; line-height:1.5; }
+.crown-clock { display:flex; gap:6px; margin-top:18px; text-align:center; }
+.crown-clock div { flex:1; max-width:72px; border:1px solid #72552b; background:#130f09ed; border-radius:9px; padding:7px 0; }
+.crown-clock b { display:block; font:700 24px/1.2 system-ui; font-variant-numeric:tabular-nums; color:#ffebbe; }
+.crown-results { padding:14px 16px 16px; border-top:1px solid #44351f; background:linear-gradient(110deg,#1d1710,#0b0a09); }
+.crown-results h3 { font:700 21px Georgia,serif; color:#ffe4ad; margin:0; }
+.crown-results time { color:#cfba96; font-size:12px; }
+.crown-results ol { margin:10px 0 0; padding:0; }
+.crown-results li { display:flex; gap:10px; padding:9px 4px; border-top:1px solid #ffffff18; overflow-wrap:anywhere; }
+.crown-results li b { min-width:32px; color:#e7bf74; }
+.crown-results li:first-child { color:#ffdb83; font-weight:bold; background:#f6c56312; }
+@media(min-width:740px) { .crown-art .club-scene { width:62%; object-position:20% 47%; } .crown-feature .crown-art h2 { max-width:none; } }
+.crown-feature .th-btn { margin-top:12px; width:100%; }

@@ -18,7 +18,7 @@ const usd = (cents: number) =>
 function showClubSection(id: string) {
   const title = document.getElementById(id);
   title?.focus({ preventScroll: true });
-  const section = title?.closest('.club-marquee, .club-gallery') ?? title;
+  const section = title?.closest('.club-marquee, .club-gallery, .crown-feature') ?? title;
   section?.scrollIntoView({ block: 'start' });
 }
 
@@ -31,6 +31,37 @@ function eventTime(value: string) {
   return Number.isFinite(date.getTime()) ? date.toLocaleString(appLocale(), {
     month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
   }) : 'To be confirmed';
+}
+
+function CrownSpotlight({ casino, now }: { casino: TenantCasino; now: number }) {
+  const event = casino.liveTournaments?.find(t => t.clubInvite && t.status === 'registering');
+  const board = casino.crownBoard;
+  const { navigate } = useApp();
+  const [expanded, setExpanded] = useState(false);
+  const seconds = event ? Math.ceil((Date.parse(event.start_at) - now) / 1000) : 0;
+  const parts = [Math.floor(seconds / 86400), Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60, seconds % 60];
+  return <section className="crown-feature">
+    <div className="crown-art">
+      <ClubScene art="creatives/tourn-masters" />
+      <span>Sunday series · Play Money</span>
+      <h2 tabIndex={-1} id="club-events">Sunday Crown</h2>
+      <p>Free entry · 20:00 Bucharest</p>
+      {seconds > 0 ? <div className="crown-clock" role="timer" aria-label="Time until Sunday Crown">
+        {['Days','Hours','Min','Sec'].map((unit,i) => <div key={unit}><b>{String(parts[i]).padStart(2,'0')}</b>{unit}</div>)}
+      </div> : <strong>{event ? 'Registration closed' : casino.liveTournaments?.some(t => t.clubInvite && t.status === 'running') ? 'In play' : 'Next date to be confirmed'}</strong>}
+      {event?.clubInvite && seconds > 0 && <button className="th-btn th-btn-primary" type="button"
+        onClick={() => navigate('/tournaments?' + new URLSearchParams({id:event.id,invite:event.clubInvite!}))}>View free tournament</button>}
+    </div>
+    <div className="crown-results">
+      <h3>Weekly leaderboard</h3>
+      {board ? <>
+        <time dateTime={board.start}>{new Date(board.start).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'Europe/Bucharest'})}</time>
+        <ol>{board.places.slice(0,expanded ? 10 : 3).map(p => <li key={p.place}><b>#{p.place}</b><bdi>{p.nick}</bdi></li>)}</ol>
+        {board.places.length > 3 && <button className="th-btn" type="button" aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}>{expanded ? 'Show podium' : 'Show top ' + board.places.length}</button>}
+      </> : <p>The top 10 appear here after the first final table finishes.</p>}
+    </div>
+  </section>;
 }
 
 export function ClubCasinoSite({ slug }: { slug: string }) {
@@ -60,6 +91,31 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
       });
     return () => { live = false; };
   }, [slug, user?.id]);
+
+  const hasCrown = Boolean(casino?.crownBoard || casino?.liveTournaments?.some(t => t.clubInvite));
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!hasCrown) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [hasCrown]);
+  useEffect(() => {
+    if (!hasCrown || joinBusy || loading) return;
+    let active = true;
+    let latest = 0;
+    const timer = window.setInterval(async () => {
+      if (document.hidden) return;
+      const request = ++latest;
+      try {
+        const { casino: fresh } = await tenantApi.current(slug);
+        if (!active || request !== latest || !fresh) return;
+        if (fresh.ownerId !== casino?.ownerId) return;
+        if (fresh.membershipStatus !== casino.membershipStatus) setJoinNotice('');
+        setCasino(fresh);
+      } catch { /* Keep the last confirmed edition during a network interruption. */ }
+    }, 30000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [hasCrown, slug, user?.id, joinBusy, loading, casino?.ownerId, casino?.membershipStatus]);
 
   const isOwner = Boolean(user && casino && user.id === casino.ownerId);
   const chipUnit = casino?.chipUnit || 'PTS';
@@ -260,12 +316,13 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
             )}
 
             <section style={{ marginBottom: 22 }}>
+              {hasCrown ? <CrownSpotlight casino={casino} now={now} /> :
               <div className="club-marquee club-events-art">
                 <ClubScene art="creatives/tourn-masters" />
                 <span>Private club events</span>
                 <h2 tabIndex={-1} id="club-events">Tournaments</h2>
                 <p>{casino.liveTournaments?.length || 0} {casino.liveTournaments?.length === 1 ? 'event' : 'events'}</p>
-              </div>
+              </div>}
               {!casino.liveTournaments?.length ? (
                 <div className="th-card club-empty">
                   <p>No tournaments scheduled right now.</p>
@@ -281,7 +338,7 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
                       <article key={t.id} className="th-card">
                         <div className="th-setup-top">
                           <h3>{t.name}</h3>
-                          <span className="th-badge th-badge-live">{t.status === 'late_reg' ? 'Late registration' : t.status.replaceAll('_', ' ')}</span>
+                          <span className="th-badge th-badge-live">{t.clubInvite && t.status === 'registering' && Date.parse(t.start_at) <= now ? 'Registration closed' : t.status === 'late_reg' ? 'Late registration' : t.status.replaceAll('_', ' ')}</span>
                         </div>
                         <dl className="th-kv">
                           {t.clubInvite && <div className="club-start"><dt>Weekly · Play Money</dt><dd>Sundays at 20:00 · Bucharest</dd></div>}
