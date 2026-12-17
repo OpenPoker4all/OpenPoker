@@ -102,11 +102,16 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
   useEffect(() => {
     if (!hasCrown) return;
     let active = true;
+    let latest = 0;
     const timer = window.setInterval(async () => {
       if (document.hidden) return;
+      const request = ++latest;
       try {
-        const info = await tenantApi.current(slug);
-        if (active && info.casino) setCasino(info.casino);
+        const { casino: fresh } = await tenantApi.current(slug);
+        if (!active || request !== latest || !fresh) return;
+        setCasino(previous => previous?.ownerId === fresh.ownerId ? {
+          ...previous, liveTournaments: fresh.liveTournaments, crownBoard: fresh.crownBoard,
+        } : previous);
       } catch { /* Keep the last confirmed edition during a network interruption. */ }
     }, 30000);
     return () => { active = false; window.clearInterval(timer); };
