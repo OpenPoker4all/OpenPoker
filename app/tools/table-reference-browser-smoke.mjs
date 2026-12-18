@@ -461,7 +461,9 @@ try {
   browser = phone ? await puppeteer.connect({browserURL:'http://127.0.0.1:9223',defaultViewport:null}) : await puppeteer.launch({
     executablePath: chromePath(), headless: true, pipe: true,
     userDataDir: path.join(sandbox.directory, 'reference-browser'),
-    args: ['--disable-dev-shm-usage', '--no-first-run', ...(process.env.CI ? ['--no-sandbox'] : [])],
+    // The local fixture requires WebGL for both reveals, including on GPU-less CI runners.
+    args: ['--disable-dev-shm-usage', '--no-first-run', ...(process.env.CI
+      ? ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [])],
   });
   page = await browser.newPage();
   page.setDefaultTimeout(20000);
