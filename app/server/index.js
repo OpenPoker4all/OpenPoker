@@ -159,7 +159,7 @@ import { createAdminCreatorsRoutes } from './admin-creators.js';
 import { createAdminCasinoRoutes, checkCasinoGameAllowed } from './admin-casino.js';
 import { createAdminSupportRoutes } from './admin-support.js';
 import { createSupportRequestRoutes } from './support-requests.js';
-import { readDirectThread } from './direct-messages.js';
+import { listDirectThreads, parseBeforeParam, readDirectThread } from './direct-messages.js';
 import { createMarketplaceRoutes } from './marketplace.js';
 import { createGitHubStarRoutes } from './github-star.js';
 import { createMarketplaceCommerce } from './marketplace-commerce.js';
@@ -5573,17 +5573,7 @@ const server = http.createServer(async (req, res) => {
 
     if (p === '/api/messages' && req.method === 'GET') {
       const u = requireUser(req, res); if (!u) return;
-      const rows = db.prepare(`SELECT m.*, uf.nick AS from_nick, ut.nick AS to_nick
-        FROM direct_messages m JOIN users uf ON uf.id = m.from_id JOIN users ut ON ut.id = m.to_id
-        WHERE m.from_id = ? OR m.to_id = ? ORDER BY m.id DESC LIMIT 200`).all(u.id, u.id);
-      const threads = new Map();
-      for (const m of rows) {
-        const peer = m.from_id === u.id ? m.to_id : m.from_id;
-        const t = threads.get(peer) || { peer_id: peer, nick: m.from_id === u.id ? m.to_nick : m.from_nick, last: m.body, at: m.created_at, unread: 0 };
-        if (m.to_id === u.id && !m.read_at) t.unread++;
-        threads.set(peer, t);
-      }
-      return json(res, 200, { threads: [...threads.values()] });
+      return json(res, 200, { threads: listDirectThreads(db, u.id) });
     }
 
     if (p === '/api/messages' && req.method === 'POST') {
@@ -5605,7 +5595,9 @@ const server = http.createServer(async (req, res) => {
       const u = requireUser(req, res); if (!u) return;
       const peer = Number(p.split('/')[3]);
       if (!peer) return json(res, 400, { error: 'invalid peer' });
-      return json(res, 200, { messages: readDirectThread(db, u.id, peer) });
+      const page = parseBeforeParam(url.searchParams.get('before'));
+      if (page.error) return json(res, 400, { error: page.error });
+      return json(res, 200, readDirectThread(db, u.id, peer, { before: page.before }));
     }
 
     if (await handleSupportRequestRoute(req, res, url)) return;

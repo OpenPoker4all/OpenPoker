@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { api, type SupportRequestSummary } from '../lib/api';
 import { useApp } from '../lib/store';
+import { clearIfUnchanged } from '../lib/drafts';
 
 const SUBJECT_MAX = 120;
 const MESSAGE_MIN = 10;
@@ -38,13 +39,13 @@ export function SupportContact() {
     if (!ready) return;
     setSending(true);
     try {
-      const sentSubject = subject.trim();
-      const sentMessage = message.trim();
-      const { id } = await api.support.send(sentSubject, sentMessage);
+      const draftSubject = subject;
+      const draftMessage = message;
+      const { id } = await api.support.send(draftSubject.trim(), draftMessage.trim());
       toast({ kind: 'success', title: `Request #${id} sent`, body: 'Support will reply in your Messages.' });
       // Clear only what was sent: anything typed while it was sending stays.
-      setSubject((current) => (current.trim() === sentSubject ? '' : current));
-      setMessage((current) => (current.trim() === sentMessage ? '' : current));
+      setSubject(clearIfUnchanged(draftSubject));
+      setMessage(clearIfUnchanged(draftMessage));
       await loadRequests();
     } catch (error: unknown) {
       toast({ kind: 'error', title: 'Message not sent', body: error instanceof Error ? error.message : 'Try again in a moment.' });

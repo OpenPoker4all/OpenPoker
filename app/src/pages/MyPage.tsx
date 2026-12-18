@@ -3,6 +3,7 @@ import { DEFAULT_NOTE_COLOR, noteColorHex, noteColorTitle, normalizeLabels } fro
 import { NoteColorPicker } from '../components/NoteColorPicker';
 import { NoteLabelEditor } from '../components/NoteLabelEditor';
 import { api } from '../lib/api';
+import { EMPTY_DM_THREAD, toDmThread, withEarlierPage, withNewestPage, type DmThread } from '../lib/dmThread';
 import { useApp } from '../lib/store';
 import { sound } from '../lib/sound';
 import { PageShell } from '../components/PageShell';
@@ -59,7 +60,9 @@ export function MyPage() {
   const [messages, setMessages] = useState<any[]>([]);
   const [dms, setDms] = useState<any[]>([]);
   const [dmPeer, setDmPeer] = useState<any>(null);
-  const [dmThread, setDmThread] = useState<any[]>([]);
+  const [dmView, setDmView] = useState<DmThread>(EMPTY_DM_THREAD);
+  const dmThread: any[] = dmView.messages;
+  const [dmEarlierBusy, setDmEarlierBusy] = useState(false);
   const [dmText, setDmText] = useState('');
   const [dmBusy, setDmBusy] = useState(false);
   const [notes, setNotes] = useState<any[]>([]);
@@ -76,12 +79,24 @@ export function MyPage() {
   const loadDms = async () => { try { const r = await api.messages(); setDms(r.threads || []); } catch { /* ignore */ } };
   const openDm = async (peer: any) => {
     setDmPeer(peer);
-    try { const r = await api.messageThread(peer.peer_id || peer.id); setDmThread(r.messages || []); await loadDms(); } catch { setDmThread([]); }
+    try { const r = await api.messageThread(peer.peer_id || peer.id); setDmView(toDmThread(r)); await loadDms(); } catch { setDmView(EMPTY_DM_THREAD); }
+  };
+  // Older messages load a page at a time, so every message in a long conversation can be read.
+  const loadEarlierDms = async () => {
+    const first = dmThread[0];
+    if (!dmPeer || !first || dmEarlierBusy) return;
+    setDmEarlierBusy(true);
+    try {
+      const r = await api.messageThread(dmPeer.peer_id || dmPeer.id, first.id);
+      setDmView((view) => withEarlierPage(view, toDmThread(r)));
+      await loadDms();
+    } catch (e: any) { toast({ kind: 'error', title: 'Earlier messages', body: e.message }); }
+    finally { setDmEarlierBusy(false); }
   };
   const sendDm = async () => {
     if (!dmPeer || !dmText.trim() || dmBusy) return;
     setDmBusy(true);
-    try { await api.sendMessage(dmPeer.peer_id || dmPeer.id, dmText.trim()); setDmText(''); const r = await api.messageThread(dmPeer.peer_id || dmPeer.id); setDmThread(r.messages || []); await loadDms(); }
+    try { await api.sendMessage(dmPeer.peer_id || dmPeer.id, dmText.trim()); setDmText(''); const r = await api.messageThread(dmPeer.peer_id || dmPeer.id); setDmView((view) => withNewestPage(view, toDmThread(r))); await loadDms(); }
     catch (e: any) { toast({ kind: 'error', title: 'Message not sent', body: e.message }); }
     finally { setDmBusy(false); }
   };
@@ -91,7 +106,7 @@ export function MyPage() {
       const detail = (event as CustomEvent).detail;
       if (!detail) return;
       if (detail.type === 'dm' && dmPeer && Number(detail.from_id) === Number(dmPeer.peer_id)) {
-        api.messageThread(dmPeer.peer_id).then((r) => setDmThread(r.messages || [])).catch(() => {});
+        api.messageThread(dmPeer.peer_id).then((r) => setDmView((view) => withNewestPage(view, toDmThread(r)))).catch(() => {});
         loadDms();
       }
       if (detail.type === 'friend' || detail.type === 'friend_accept') loadFriendReqs();
@@ -279,6 +294,12 @@ export function MyPage() {
               {dmPeer ? (<>
                 <div className="panel-title">Chat with {dmPeer.nick}</div>
                 <div className="dm-log">
+                  {dmView.hasEarlier && (
+                    <button type="button" className="btn btn-ghost btn-sm" style={{ alignSelf: 'center', flexShrink: 0, marginBottom: 6 }}
+                      disabled={dmEarlierBusy} onClick={() => void loadEarlierDms()}>
+                      {dmEarlierBusy ? 'Loading…' : 'Show earlier messages'}
+                    </button>
+                  )}
                   {dmThread.map((m) => (
                     <div key={m.id} className={'dm-bubble' + (m.from_id === user?.id ? ' me' : '')}>
                       <span>{m.body}</span><small>{m.created_at?.slice(11, 16)}</small>

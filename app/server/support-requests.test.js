@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { createSupportRequestRoutes, SUPPORT_LIMITS } from './support-requests.js';
+import { clearIfUnchanged } from '../src/lib/drafts.ts';
 
 const PLAYER = { id: 7, login: 'ana', nick: 'Ana' };
 const OTHER = { id: 8, login: 'bo', nick: 'Bo' };
@@ -14,7 +15,8 @@ function makeHarness(t) {
   const db = new DatabaseSync(':memory:');
   t.after(() => db.close());
   db.exec(`
-    CREATE TABLE users (id INTEGER PRIMARY KEY, login TEXT, nick TEXT, is_admin INTEGER DEFAULT 0, deleted_at TEXT);
+    CREATE TABLE users (id INTEGER PRIMARY KEY, login TEXT, nick TEXT, is_admin INTEGER DEFAULT 0, deleted_at TEXT,
+      banned INTEGER DEFAULT 0, chat_muted INTEGER DEFAULT 0);
     CREATE TABLE audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, actor TEXT, action TEXT, detail TEXT);
     CREATE TABLE direct_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, from_id INTEGER NOT NULL, to_id INTEGER NOT NULL,
       body TEXT NOT NULL, created_at TEXT DEFAULT (datetime('now')), read_at TEXT);
@@ -22,13 +24,18 @@ function makeHarness(t) {
   for (const u of [PLAYER, OTHER, ADMIN]) db.prepare('INSERT INTO users (id, login, nick, is_admin) VALUES (?, ?, ?, ?)').run(u.id, u.login, u.nick, u.is_admin || 0);
   const notified = [];
   const json = (res, status, body) => { res.status = status; res.body = body; };
+  const current = (req) => (req.user ? db.prepare('SELECT * FROM users WHERE id = ? AND deleted_at IS NULL').get(req.user.id) : null);
   const handle = createSupportRequestRoutes({
     db,
     json,
     // beforeBody stands in for whatever lands while the request body is still arriving.
     readBody: async (req) => { await req.beforeBody?.(); return req.body; },
-    requireUser: (req, res) => req.user || (json(res, 401, { error: 'unauthorized' }), null),
-    requireAdmin: (req, res) => (req.user?.is_admin ? req.user : (json(res, 403, { error: 'admin only' }), null)),
+    // Like the server, each check reads the account as it is now.
+    requireUser: (req, res) => current(req) || (json(res, 401, { error: 'unauthorized' }), null),
+    requireAdmin: (req, res) => {
+      const user = current(req);
+      return user?.is_admin ? user : (json(res, 403, { error: 'admin only' }), null);
+    },
     notifyUser: (id, event) => notified.push({ id, event }),
   });
   const call = async (method, path, user, body, { beforeBody } = {}) => {
@@ -137,14 +144,55 @@ test('a close that lands while a reply is arriving wins, and no message is sent'
 test('a chat-muted staff account cannot reply, as in Messages', async (t) => {
   const { db, call, notified } = makeHarness(t);
   const id = (await call('POST', '/api/support', PLAYER, good)).body.id;
-  const out = await call('POST', `/api/admin/support/${id}`, { ...ADMIN, chat_muted: 1 }, { action: 'reply', message: 'Muted but trying.' });
+  db.prepare('UPDATE users SET chat_muted = 1 WHERE id = ?').run(ADMIN.id);
+  const out = await call('POST', `/api/admin/support/${id}`, ADMIN, { action: 'reply', message: 'Muted but trying.' });
   assert.equal(out.status, 403);
   assert.match(out.body.error, /muted/i);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM direct_messages').get().n, 0);
   assert.deepEqual(notified, []);
   assert.equal(db.prepare('SELECT status FROM support_requests WHERE id = ?').get(id).status, 'open');
-  assert.equal((await call('POST', `/api/admin/support/${id}`, { ...ADMIN, chat_muted: 1 }, { action: 'close' })).status, 200,
+  assert.equal((await call('POST', `/api/admin/support/${id}`, ADMIN, { action: 'close' })).status, 200,
     'closing sends nothing, so a muted account may still close');
+});
+
+test('staff rights are checked again once the body arrives', async (t) => {
+  const { db, call, notified } = makeHarness(t);
+  const id = (await call('POST', '/api/support', PLAYER, good)).body.id;
+
+  const muteDuringBody = () => { db.prepare('UPDATE users SET chat_muted = 1 WHERE id = ?').run(ADMIN.id); };
+  const muted = await call('POST', `/api/admin/support/${id}`, ADMIN, { action: 'reply', message: 'Sent as I was muted.' }, { beforeBody: muteDuringBody });
+  assert.equal(muted.status, 403, 'muted while the reply arrived');
+  db.prepare('UPDATE users SET chat_muted = 0 WHERE id = ?').run(ADMIN.id);
+
+  const revokeDuringBody = () => { db.prepare('UPDATE users SET is_admin = 0 WHERE id = ?').run(ADMIN.id); };
+  for (const body of [{ action: 'reply', message: 'Sent as I lost staff rights.' }, { action: 'close' }]) {
+    db.prepare('UPDATE users SET is_admin = 1 WHERE id = ?').run(ADMIN.id);
+    const out = await call('POST', `/api/admin/support/${id}`, ADMIN, body, { beforeBody: revokeDuringBody });
+    assert.equal(out.status, 403, `${body.action}: staff rights removed while the body arrived`);
+  }
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM direct_messages').get().n, 0);
+  assert.deepEqual(notified, []);
+  assert.equal(db.prepare('SELECT status FROM support_requests WHERE id = ?').get(id).status, 'open');
+});
+
+test('a reply to a banned player is refused, as in Messages', async (t) => {
+  const { db, call, notified } = makeHarness(t);
+  const id = (await call('POST', '/api/support', PLAYER, good)).body.id;
+  db.prepare('UPDATE users SET banned = 1 WHERE id = ?').run(PLAYER.id);
+  const out = await call('POST', `/api/admin/support/${id}`, ADMIN, { action: 'reply', message: 'Hello?' });
+  assert.equal(out.status, 409);
+  assert.match(out.body.error, /banned/i);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM direct_messages').get().n, 0);
+  assert.deepEqual(notified, []);
+  assert.equal(db.prepare('SELECT status FROM support_requests WHERE id = ?').get(id).status, 'open');
+  assert.equal((await call('POST', `/api/admin/support/${id}`, ADMIN, { action: 'close' })).status, 200, 'staff can still close it');
+});
+
+test('a sent draft clears only if it still holds exactly what was sent', () => {
+  assert.equal(clearIfUnchanged('Cash-out')('Cash-out'), '');
+  assert.equal(clearIfUnchanged('Cash-out')('Cash-out '), 'Cash-out ', 'a space typed while sending is kept');
+  assert.equal(clearIfUnchanged('Cash-out')('Cash-out question'), 'Cash-out question');
+  assert.equal(clearIfUnchanged(' padded ')(' padded '), '', 'the untrimmed draft is what is compared');
 });
 
 test('staff close a request, and a closed request takes no reply', async (t) => {
@@ -192,8 +240,9 @@ test('the Help page sends the contact form to the server', () => {
   assert.match(form, /#\/my-page\?tab=messages/, 'the form says where replies arrive');
   assert.match(form, /htmlFor="support-subject"/);
   assert.match(form, /htmlFor="support-message"/);
-  assert.match(form, /setSubject\(\(current\) => \(current\.trim\(\) === sentSubject \? '' : current\)\)/, 'an edit made while sending is kept');
-  assert.match(form, /setMessage\(\(current\) => \(current\.trim\(\) === sentMessage \? '' : current\)\)/);
+  assert.match(form, /setSubject\(clearIfUnchanged\(draftSubject\)\)/, 'an edit made while sending is kept');
+  assert.match(form, /setMessage\(clearIfUnchanged\(draftMessage\)\)/);
+  assert.match(form, /api\.support\.send\(draftSubject\.trim\(\), draftMessage\.trim\(\)\)/);
 });
 
 test('the staff pane keeps edits made while sending, and waits for one action at a time', () => {
@@ -202,6 +251,7 @@ test('the staff pane keeps edits made while sending, and waits for one action at
   assert.match(pane, /const busy = busyId !== null;/, 'every action button waits while any action runs');
   assert.doesNotMatch(pane, /busyId === request\.id/);
   assert.match(pane, /onOpenCountRef\.current\?\.\(openCount\)/, 'the waiting count is reported each time the list loads');
+  assert.equal((pane.match(/if \(turn !== loadTurn\.current\) return;/g) || []).length, 2, 'an older load never overwrites a newer one');
 });
 
 test('the server mounts the routes and the owner queue counts open requests', () => {
@@ -213,7 +263,8 @@ test('the server mounts the routes and the owner queue counts open requests', ()
   const admin = read('../src/pages/Admin.tsx');
   assert.match(admin, /key: 'support'/);
   assert.match(admin, /section === 'support' && <AdminSupportRequests onOpenCount=\{setSupportWaiting\} \/>/);
-  assert.match(admin, /setAttention\(\(current\) => \(current \? \{ \.\.\.current, openSupportRequests: count \} : current\)\)/,
-    'a reply or close updates the queue pill');
-  assert.match(admin, /attention\.openSupportRequests/);
+  assert.match(admin, /setSupportCount\(\(current\) => \(current && current\.turn > turn \? current : \{ count, turn \}\)\)/,
+    'a reply or close updates the queue pill, and an older dashboard load never replaces it');
+  assert.match(admin, /reportSupportCount\(attn\.openSupportRequests, turn\)/);
+  assert.match(admin, /<b>\{supportWaiting\}<\/b> Support requests/);
 });

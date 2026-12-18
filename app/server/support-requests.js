@@ -116,8 +116,10 @@ export function createSupportRequestRoutes({ db, json, readBody, requireUser, re
     if (request.status === 'closed') return json(res, 409, { error: 'This request is closed.' });
     const reply = cleanText(text, 'Reply', 1, SUPPORT_LIMITS.replyMax, { multiline: true });
     if (reply.error) return json(res, 400, { error: reply.error });
-    const player = db.prepare('SELECT id FROM users WHERE id = ? AND deleted_at IS NULL').get(request.user_id);
+    const player = db.prepare('SELECT id, banned FROM users WHERE id = ? AND deleted_at IS NULL').get(request.user_id);
     if (!player) return json(res, 410, { error: 'This player has deleted their account.' });
+    // Messages delivers nothing to a banned player, and neither does a reply.
+    if (player.banned) return json(res, 409, { error: 'This player is banned, so a reply cannot be sent. Close the request instead.' });
     const messageId = atomic(db, () => {
       const info = db.prepare('INSERT INTO direct_messages (from_id, to_id, body) VALUES (?, ?, ?)')
         .run(admin.id, request.user_id, replyBody(request.subject, reply.text));
@@ -139,9 +141,11 @@ export function createSupportRequestRoutes({ db, json, readBody, requireUser, re
   }
 
   async function act(req, res, id) {
+    if (!requireAdmin(req, res)) return;
+    const body = await readBody(req);
+    // Check the account again once the body is in: it may have been revoked or muted meanwhile.
     const admin = requireAdmin(req, res);
     if (!admin) return;
-    const body = await readBody(req);
     // Read the request only once the body is in: another action (a close) may have landed while it arrived.
     const request = db.prepare('SELECT * FROM support_requests WHERE id = ?').get(id);
     if (!request) return json(res, 404, { error: 'Support request not found.' });
