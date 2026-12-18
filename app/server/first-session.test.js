@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { PROMO_CARDS, homeSeat } from '../src/lib/homeContent.ts';
-import { ENTRIES_CHANGED_EVENT, announceEntriesChanged, routeWithoutTournament, crownCountdownLabel, crownSeatsLabel, crownTournamentPath, pickNetworkCrown } from '../src/lib/crownSpotlight.ts';
+import { ENTRIES_CHANGED_EVENT, announceEntriesChanged, linkedTournamentId, routeWithoutTournament, crownCountdownLabel, crownSeatsLabel, crownTournamentPath, pickNetworkCrown } from '../src/lib/crownSpotlight.ts';
 
 const SRC = path.resolve(import.meta.dirname, '../src');
 const table = (id, over = {}) => ({ id, game: 'holdem', players: 3, seats: 6, running: true, avgPot: 10, ...over });
@@ -96,7 +96,7 @@ test('a tournament invitation can be dismissed without registering', () => {
   const page = fs.readFileSync(path.join(SRC, 'pages/Tournaments.tsx'), 'utf8');
   const offer = page.slice(page.indexOf('className="tourney-invite"'), page.indexOf('</section>', page.indexOf('className="tourney-invite"')));
   assert.match(offer, />Not now</);
-  assert.match(page, /const dismissOffer = useCallback\(\(\) => \{\s*setOffer\(null\);\s*closeDetail\(\);/);
+  assert.match(page, /const dismissOffer = useCallback\(\(\) => \{\s*const dismissed = offer\?\.id;\s*setOffer\(null\);/);
 });
 
 test('a registration is announced before the optional lobby lookup, and the invitation cannot be dismissed mid-registration', () => {
@@ -116,7 +116,9 @@ test('only the latest spotlight refresh may update the card', () => {
 
 test('the phone events header measures from an anchor that follows the spotlight', () => {
   const events = fs.readFileSync(path.join(SRC, 'components/mobile/MobileEvents.tsx'), 'utf8');
-  assert.match(events, /const threshold = anchor\.offsetTop;/);
+  assert.match(events, /new IntersectionObserver\(/, 'layout changes update the header, not only scrolling');
+  assert.match(events, /watcher\.observe\(anchor\);/);
+  assert.match(events, /watcher\.disconnect\(\);/);
   assert.match(events, /<div ref=\{stickyAnchor\} aria-hidden="true" \/>\n\s+<div className=\{'me-sticky'/);
   assert.doesNotMatch(events, /stickyBar/);
 });
@@ -133,4 +135,25 @@ test('Samsung gold on tournament prizes keeps the GTD badge dark and zero prizes
   const ledger = fs.readFileSync(path.join(SRC, 'desktop-tournament-ledger.css'), 'utf8');
   assert.match(ledger, /\.tref-rows \.tref-prize-gtd \{[^}]*-webkit-text-fill-color: currentColor;/);
   assert.match(ledger, /\.tref-prize\.empty \.tref-prize-amount \{[^}]*-webkit-text-fill-color: #77736b !important;/);
+});
+
+test('a route names the tournament it links to', () => {
+  assert.equal(linkedTournamentId('/tournaments?id=crown-2&invite=abc'), 'crown-2');
+  assert.equal(linkedTournamentId('/tournaments?tab=mine'), null);
+  assert.equal(linkedTournamentId('/tournaments'), null);
+});
+
+test('a linked invitation survives closing the lobby, and dismissing one never clears another link', () => {
+  const page = fs.readFileSync(path.join(SRC, 'pages/Tournaments.tsx'), 'utf8');
+  assert.match(page, /if \(invite\) linkedInvite\.current = \{ id, invite \};/);
+  assert.match(page, /await api\.registerTourney\(t\.id, inviteFor\(t\.id\), entry, startStacks\);/);
+  assert.match(page, /const invite = inviteFor\(t\.id\);/, 'signing in keeps the invitation too');
+  assert.doesNotMatch(page, /params\.get\('invite'\)/, 'registration no longer depends on the address');
+  assert.match(page, /if \(dismissed && linkedTournamentId\(route\) === dismissed\) closeDetail\(\);/);
+  assert.match(page, /setOffer\(\(current\) => \(current && current\.id !== id \? null : current\)\);/, 'a new link drops an older invitation');
+});
+
+test('the spotlight starts empty for each account', () => {
+  const spotlight = fs.readFileSync(path.join(SRC, 'components/CrownSpotlight.tsx'), 'utf8');
+  assert.match(spotlight, /useEffect\(\(\) => \{\n\s+\/\/ Registration badges belong to the account that fetched them; start empty for a new one\.\n\s+setEditions\(\[\]\);/);
 });

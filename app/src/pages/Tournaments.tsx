@@ -9,7 +9,7 @@ import { sound } from '../lib/sound';
 import { Countdown, PageShell } from '../components/PageShell';
 import { MobileEvents } from '../components/mobile/MobileEvents';
 import { CrownSpotlight } from '../components/CrownSpotlight';
-import { announceEntriesChanged, routeWithoutTournament } from '../lib/crownSpotlight';
+import { announceEntriesChanged, linkedTournamentId, routeWithoutTournament } from '../lib/crownSpotlight';
 import { MobileShell } from '../components/mobile/MobileShell';
 import { useIsPhone } from '../lib/useIsPhone';
 import { TournamentReferenceList } from '../components/tournaments/TournamentReferenceList';
@@ -50,6 +50,9 @@ export function Tournaments() {
   const flipOpen = useRef<string|null>(null);
   const flipTimer = useRef<number | null>(null);
   const ticketKeys = useRef(new Map<string, string>());
+  // Closing a linked lobby clears the address, so the invitation is kept here for later registrations.
+  const linkedInvite = useRef<{ id: string; invite: string } | null>(null);
+  const inviteFor = (id: string) => (linkedInvite.current?.id === id ? linkedInvite.current.invite : undefined);
   // An entry, booking or stack-choice dialog belongs to the tournament it was opened from. When another
   // tournament is opened (or the lobby closes) it must not stay on top: its Register button would
   // enter the player in the event they left.
@@ -74,6 +77,9 @@ export function Tournaments() {
     const id = new URLSearchParams(location.hash.split('?')[1] || '').get('id');
     if (!id) return;
     const invite = new URLSearchParams(location.hash.split('?')[1]).get('invite');
+    if (invite) linkedInvite.current = { id, invite };
+    // An invitation from an earlier link no longer applies.
+    setOffer((current) => (current && current.id !== id ? null : current));
     // Ignore answers that arrive after the player closed the lobby or followed another link.
     let live = true;
     const open = (r: { tournament: any }) => { if (live) setDetail(r.tournament); };
@@ -106,7 +112,7 @@ export function Tournaments() {
 
   const register = async (t: any, entry?: {flight?:number;flights?:number[];stacks:number}, startStacks?: number) => {
     if (!user) {
-      const invite = new URLSearchParams(location.hash.split('?')[1]).get('invite');
+      const invite = inviteFor(t.id);
       navigate(offer?.id === t.id && invite ? '/login?' + new URLSearchParams({ returnTo: 'tournaments', id: t.id, invite }) : '/login');
       return;
     }
@@ -128,8 +134,7 @@ export function Tournaments() {
         }
         await organizerChipsApi.redeemTicket(ticket.id);
       } else {
-        const params = new URLSearchParams(location.hash.split('?')[1]);
-        await api.registerTourney(t.id, params.get('id') === t.id ? params.get('invite') || undefined : undefined, entry, startStacks);
+        await api.registerTourney(t.id, inviteFor(t.id), entry, startStacks);
         if (entry) { setEntryEvent(null); setBookingEvent(null); }
         if (startStacks) setStackEvent(null);
       }
@@ -224,9 +229,11 @@ export function Tournaments() {
     if (unlinked !== route) navigate(unlinked);
   }, [route, navigate]);
   const dismissOffer = useCallback(() => {
+    const dismissed = offer?.id;
     setOffer(null);
-    closeDetail();
-  }, [closeDetail]);
+    // A newer link may already be open; clear the address only when it is this invitation's.
+    if (dismissed && linkedTournamentId(route) === dismissed) closeDetail();
+  }, [offer, route, closeDetail]);
   const lobbyError = useCallback((message: string) => toast({ kind: 'error', title: 'Tournament', body: message }), [toast]);
   const detailChipEvent = chipAccount?.tournaments.find((row) => row.id === liveDetail?.id);
   const detailOrganizerId = detailChipEvent?.owner_id ?? liveDetail?.owner_id;

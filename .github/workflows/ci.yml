@@ -249,6 +249,10 @@ jobs:
         timeout-minutes: 3
         run: node tools/organizer-workspace-browser-smoke.mjs
 
+      - name: Verify the phone Tournaments header follows layout changes in Chrome
+        timeout-minutes: 3
+        run: node tools/phone-events-sticky-browser-smoke.mjs
+
       - name: Verify shown cards rest in front of each player and cover nothing in Chrome
         timeout-minutes: 8
         run: node tools/show-cards-centre-browser-smoke.mjs

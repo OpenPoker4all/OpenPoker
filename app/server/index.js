@@ -6456,7 +6456,7 @@ wss.on('connection', (ws, req) => {
       entry.clients.add(ws);
       ws.tables.add(msg.tableId);
       table.maybeStart();
-      ws.send(JSON.stringify({ type: 'joined', tableId: msg.tableId, seat: table.seatOf(u.id)?.index ?? null }));
+      ws.send(JSON.stringify({ type: 'joined', tableId: msg.tableId, seat: table.seatOf(u.id)?.index ?? null, userId: u.id }));
       chatService.sendHistory(ws, msg.tableId);
       broadcastState(table);
       return;

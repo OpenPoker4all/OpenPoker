@@ -140,22 +140,24 @@ export function MobileEvents({ list, featured, heroArt, filters, onFilters, onRe
     const anchor = stickyAnchor.current;
     if (!root || !anchor) return undefined;
     let frame = 0;
-    const update = () => {
+    const paint = () => {
       frame = 0;
-      // The anchor never sticks, so it tracks content added above the header,
-      // such as the Sunday Crown card that appears after its fetch.
-      const threshold = anchor.offsetTop;
       const top = root.scrollTop;
       root.style.setProperty('--me-s', String(Math.min(320, top)));
       root.style.setProperty('--me-p', String(Math.min(1, Math.max(0, (top - 70) / 130))));
-      const next = root.scrollTop >= threshold - 1;
-      setStuck((current) => (current === next ? current : next));
     };
-    const onScroll = () => { if (!frame) frame = requestAnimationFrame(update); };
-    update();
+    const onScroll = () => { if (!frame) frame = requestAnimationFrame(paint); };
+    // The header is stuck once its anchor, which never sticks, has passed the top of the page.
+    // Watching the anchor rather than the scroll also catches layout above it changing with no
+    // scroll at all, such as the Sunday Crown card appearing or resizing after its fetch.
+    const watcher = new IntersectionObserver(([entry]) => {
+      const next = !entry.isIntersecting && entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0);
+      setStuck((current) => (current === next ? current : next));
+    }, { root, rootMargin: '-1px 0px 0px 0px' });
+    watcher.observe(anchor);
+    paint();
     root.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll);
-    return () => { root.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onScroll); cancelAnimationFrame(frame); };
+    return () => { watcher.disconnect(); root.removeEventListener('scroll', onScroll); cancelAnimationFrame(frame); };
   }, []);
   const isFreeOpen = (t: any) => t.status !== 'completed' && t.phase_type !== 'final' && Number(t.buyin) === 0 && Number(t.fee || 0) === 0;
   const promo = orderedEvents.find((t) => isFreeOpen(t) && (Number(t.gtd) > 0 || Number(t.prizePool) > 0))

@@ -19,6 +19,8 @@ export function CrownSpotlight({ compact = false, banner = false }: { readonly c
   const headingId = useId();
 
   useEffect(() => {
+    // Registration badges belong to the account that fetched them; start empty for a new one.
+    setEditions([]);
     let live = true;
     let latest = 0;
     const load = () => {

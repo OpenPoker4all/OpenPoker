@@ -23,6 +23,11 @@ export function announceEntriesChanged(target: EventTarget = window): void {
 
 const LINKED_TOURNAMENT_PARAMS = ['id', 'invite'] as const;
 
+/** The tournament a route links to, if any. */
+export function linkedTournamentId(route: string): string | null {
+  return new URLSearchParams(route.split('?')[1] || '').get('id');
+}
+
 /** The same route without a linked tournament, so following that link again reopens its lobby. */
 export function routeWithoutTournament(route: string): string {
   const [path, query = ''] = route.split('?');

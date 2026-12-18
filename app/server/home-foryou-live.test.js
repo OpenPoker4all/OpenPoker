@@ -72,7 +72,7 @@ test('pickLiveSeries takes the biggest guarantee within a day, else the soonest'
 
 test('the table page remembers seats, not watching', () => {
   const src = readFileSync(new URL('../src/pages/TablePage.tsx', import.meta.url), 'utf8');
-  assert.match(src, /if \(!msg\.observe\) \{ markSeatedHere\(tableId\); rememberRecentTable\(tableId, user\?\.id\); \}/);
+  assert.match(src, /if \(!msg\.observe\) \{ markSeatedHere\(tableId\); rememberRecentTable\(tableId, msg\.userId\); \}/);
 });
 
 test('pickLiveSeries compares guarantees in one unit', () => {
