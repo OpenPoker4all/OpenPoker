@@ -3,6 +3,7 @@
 // Runs the contributor's local source, not uploaded third-party code on a shared host.
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { rmSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -21,11 +22,27 @@ export function sandboxEnvironment(dataDir, password) {
   };
 }
 
-export async function startSandbox({ onBrowserReserved } = {}) {
+/**
+ * `signal` stops the sandbox at once, during or after startup: the backend runs in its own
+ * process group, so a caller that is then force-killed (CI's grace period, Puppeteer's exit on
+ * Ctrl-C) cannot rely on close() finishing. The caller still calls close() for the rest.
+ */
+export async function startSandbox({ onBrowserReserved, signal } = {}) {
+  signal?.throwIfAborted();
   const directory = await mkdtemp(path.join(tmpdir(), 'openpoker-contributor-'));
   const password = randomBytes(18).toString('base64url');
   let child, web, browser, closing;
+  // Synchronous, so it completes inside the caller's signal handler.
+  const stopNow = () => {
+    if (child?.pid) {
+      try { process.kill(-child.pid, 'SIGKILL'); } catch { /* the backend has already exited */ }
+    }
+    rmSync(directory, { recursive: true, force: true });
+  };
+  signal?.addEventListener('abort', stopNow, { once: true });
+  if (signal?.aborted) stopNow();
   const close = () => closing ||= (async () => {
+    signal?.removeEventListener('abort', stopNow);
     await web?.close();
     if (child?.pid && child.exitCode === null && child.signalCode === null) {
       await new Promise((resolve) => {
@@ -54,12 +71,14 @@ export async function startSandbox({ onBrowserReserved } = {}) {
     const webPort = browser.address().port;
     const url = `http://127.0.0.1:${webPort}`;
     await onBrowserReserved?.({ port: webPort, url });
+    signal?.throwIfAborted();
     child = spawn(process.execPath, ['server/index.js'], { cwd: app, env: { ...sandboxEnvironment(path.join(directory, 'data'), password), GGPOKER_PUBLIC_ORIGIN: url }, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
     const port = await new Promise((resolve, reject) => {
       let output = '';
       const timer = setTimeout(() => reject(new Error('Sandbox startup timed out.')), 20000);
       child.once('error', (error) => { clearTimeout(timer); reject(error); });
       child.once('exit', (code) => { clearTimeout(timer); reject(new Error(`Sandbox server exited (${code}).`)); });
+      signal?.addEventListener('abort', () => { clearTimeout(timer); reject(signal.reason); }, { once: true });
       child.stdout.on('data', (chunk) => {
         output = (output + chunk).slice(-4000);
         const match = output.match(/LISTENING (\d+)/);
@@ -72,6 +91,7 @@ export async function startSandbox({ onBrowserReserved } = {}) {
     web = await createServer({ root: app, configFile: path.join(app, 'vite.config.ts'), envDir: directory, cacheDir: path.join(directory, 'vite'),
       optimizeDeps: { noDiscovery: true, include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime'] },
       server: { middlewareMode: { server: browser }, hmr: { server: browser }, host: '127.0.0.1', port: webPort, strictPort: true, open: false, proxy: { '/api': { target: api, changeOrigin: true }, '/ws': { target: api.replace('http:', 'ws:'), ws: true, changeOrigin: true } } } });
+    signal?.throwIfAborted();
     return { url, api, directory, password, close, child };
   } catch (error) { await close(); throw error; }
 }

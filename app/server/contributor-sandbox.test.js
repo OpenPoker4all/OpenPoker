@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { access } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { access, readdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createServer as createNetServer } from 'node:net';
@@ -107,4 +109,26 @@ for (const signal of ['SIGINT', 'SIGTERM']) test(`sandbox command cleans up on t
   await assert.rejects(fetch(url));
   await assert.rejects(fetch(api));
   await assert.rejects(access(directory));
+});
+
+test('stopping a started sandbox kills its backend and removes its data before the signal handler returns', async () => {
+  const stopping = new AbortController();
+  const sandbox = await startSandbox({ signal: stopping.signal });
+  try {
+    const exited = once(sandbox.child, 'exit');
+    stopping.abort();
+    // Nothing is awaited between the abort and this check: a caller force-killed next loses nothing.
+    assert.equal(existsSync(sandbox.directory), false);
+    const [, signal] = await exited;
+    assert.equal(signal, 'SIGKILL');
+  } finally { await sandbox.close(); }
+});
+
+test('stopping a sandbox while it starts rejects and leaves no data behind', async () => {
+  const ours = async () => (await readdir(tmpdir())).filter((name) => name.startsWith('openpoker-contributor-'));
+  const before = new Set(await ours());
+  const stopping = new AbortController();
+  // The backend is starting 200 ms after the browser port is reserved.
+  await assert.rejects(startSandbox({ signal: stopping.signal, onBrowserReserved: () => { setTimeout(() => stopping.abort(), 200); } }), { name: 'AbortError' });
+  assert.deepEqual((await ours()).filter((name) => !before.has(name)), []);
 });

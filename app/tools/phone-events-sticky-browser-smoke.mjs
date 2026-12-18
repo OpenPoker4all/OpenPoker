@@ -12,18 +12,22 @@ const SPACER = 240;
 
 let browser;
 let closing;
-// Kept before it is awaited, so a signal during startup still waits for the sandbox and closes
-// it: its backend runs in its own process group and outlives this one.
-const starting = startSandbox();
+const stopping = new AbortController();
+// Kept before it is awaited, so cleanup can still close a sandbox that was starting.
+const starting = startSandbox({ signal: stopping.signal });
 const cleanup = () => (closing ||= (async () => {
   await browser?.close().catch(() => {});
   // A failed start has already removed what it made.
   const started = await starting.catch(() => null);
   await started?.close();
 })());
-// A CI timeout or Ctrl-C skips finally, so signals take the same cleanup path.
+// A CI timeout or Ctrl-C skips finally. The backend runs in its own process group, so it is
+// stopped at once: CI force-kills this group 5 s later, and Puppeteer exits on Ctrl-C.
 for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) {
-  process.once(signal, () => { void cleanup().finally(() => process.exit(code)); });
+  process.once(signal, () => {
+    stopping.abort();
+    void cleanup().finally(() => process.exit(code));
+  });
 }
 const sandbox = await starting;
 try {

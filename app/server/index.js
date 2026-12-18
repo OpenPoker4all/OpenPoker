@@ -4099,6 +4099,9 @@ const server = http.createServer(async (req, res) => {
       const enteredBefore = !!getReentryRecord(db, id, u.id) || admittedBySatellite(db, id, u.id);
       if (t.private && t.owner_id !== u.id && !reentryInviteWaived({ enteredBefore, reentryMax: t.reentry_max })) {
         const invite = body?.invite;
+        // The page sends the account it kept the invitation for. Another tab may have signed in to a
+        // different account since, and these credentials are that account's: it must not use it.
+        if (body?.inviteHolder !== undefined && body.inviteHolder !== u.id) return json(res, 409, { error: 'You are signed in to another account in another tab. Reload this page to continue.' });
         if (typeof invite !== 'string' || !db.prepare('SELECT 1 FROM tournament_invites WHERE tournament_id=? AND token=?').get(id, invite)) return json(res, 403, { error: 'A tournament invitation is required' });
       }
       if(isMysteryBattle(t)&&(t.status!=='registering'||t.entrants>=18))return json(res,409,{error:'Mystery Battle field closed'});

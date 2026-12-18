@@ -55,6 +55,27 @@ test('unreadable or full storage never breaks registration', () => {
   assert.doesNotThrow(() => rememberInvite(7, 'crown-2', 'tok-a', full));
 });
 
+test('an invitation the storage refuses to save is still sent from this page', () => {
+  const values = new Map();
+  let full = true;
+  const storage = { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => { if (full) throw new Error('QuotaExceededError'); values.set(key, value); } };
+  rememberInvite(7, 'crown-2', 'tok-a', storage);
+  assert.equal(keptInvite(7, 'crown-2', storage), 'tok-a', 'Register still sends the link it was opened with');
+  assert.equal(keptInvite(8, 'crown-2', storage), undefined, 'and only for that account');
+  full = false;
+  rememberInvite(7, 'crown-2', 'tok-b', storage);
+  assert.equal(keptInvite(7, 'crown-2', storage), 'tok-b', 'a newer link saved later wins');
+  assert.equal(keptInvite(7, 'crown-2', tabStorage(Object.fromEntries(values))), 'tok-b', 'and survives a reload');
+});
+
+test('Tournaments sends the account an invitation was kept for, so the server can refuse another', () => {
+  const page = fs.readFileSync(path.join(SRC, 'pages/Tournaments.tsx'), 'utf8');
+  const api = fs.readFileSync(path.join(SRC, 'lib/api.ts'), 'utf8');
+  assert.match(page, /await api\.registerTourney\(t\.id, invite \? \{ token: invite, holder: user\.id \} : undefined, entry, startStacks\);/);
+  assert.match(api, /registerTourney: \(id: string, invite\?: \{ token: string; holder: number \}/);
+  assert.match(api, /\.\.\.\(invite \? \{ invite: invite\.token, inviteHolder: invite\.holder \} : \{\}\)/);
+});
+
 test('Tournaments keeps invitations per account instead of in one shared slot', () => {
   const page = fs.readFileSync(path.join(SRC, 'pages/Tournaments.tsx'), 'utf8');
   assert.doesNotMatch(page, /linkedInvite/);

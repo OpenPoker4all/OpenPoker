@@ -139,7 +139,9 @@ export function Tournaments() {
         }
         await organizerChipsApi.redeemTicket(ticket.id);
       } else {
-        await api.registerTourney(t.id, inviteFor(t.id), entry, startStacks);
+        const invite = inviteFor(t.id);
+        // Another tab may have signed in to a different account since: the server then refuses it.
+        await api.registerTourney(t.id, invite ? { token: invite, holder: user.id } : undefined, entry, startStacks);
         if (entry) { setEntryEvent(null); setBookingEvent(null); }
         if (startStacks) setStackEvent(null);
       }

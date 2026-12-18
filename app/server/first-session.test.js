@@ -148,7 +148,7 @@ test('a route names the tournament it links to', () => {
 test('a linked invitation survives closing the lobby, and dismissing one never clears another link', () => {
   const page = fs.readFileSync(path.join(SRC, 'pages/Tournaments.tsx'), 'utf8');
   assert.match(page, /if \(id && invite\) rememberInvite\(user\?\.id \?\? null, id, invite\);/);
-  assert.match(page, /await api\.registerTourney\(t\.id, inviteFor\(t\.id\), entry, startStacks\);/);
+  assert.match(page, /const invite = inviteFor\(t\.id\);[\s\S]*?await api\.registerTourney\(t\.id, invite \? \{ token: invite, holder: user\.id \} : undefined, entry, startStacks\);/);
   assert.match(page, /const invite = inviteFor\(t\.id\);/, 'signing in keeps the invitation too');
   assert.doesNotMatch(page, /params\.get\('invite'\)/, 'registration no longer depends on the address');
   assert.match(page, /if \(id && linkedTournamentId\(route\) === id\) navigate\(routeWithoutTournament\(route\)\);/, 'only the closed or dismissed tournament is unlinked');
@@ -164,9 +164,10 @@ test('the spotlight starts empty for each account', () => {
 
 test('the sticky-header smoke cleans up a sandbox that is still starting when it is stopped', () => {
   const smoke = fs.readFileSync(path.join(SRC, '..', 'tools', 'phone-events-sticky-browser-smoke.mjs'), 'utf8');
-  const starting = smoke.indexOf('const starting = startSandbox();');
-  assert.ok(starting > 0, 'startup is kept as a promise');
+  const starting = smoke.indexOf('const starting = startSandbox({ signal: stopping.signal });');
+  assert.ok(starting > 0, 'startup is kept as a promise and can be stopped');
   assert.ok(starting < smoke.indexOf("process.once(signal"), 'before any signal can arrive');
+  assert.match(smoke, /process\.once\(signal, \(\) => \{\s*stopping\.abort\(\);\s*void cleanup\(\)/, 'a signal stops the backend at once, before the slower cleanup');
   assert.match(smoke, /const started = await starting\.catch\(\(\) => null\);\s*await started\?\.close\(\);/, 'cleanup waits for startup, then closes it');
   assert.doesNotMatch(smoke, /await sandbox\?\.close\(\)/, 'cleanup never depends on startup having finished');
 });

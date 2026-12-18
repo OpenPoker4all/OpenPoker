@@ -331,7 +331,8 @@ export const api = {
     return `${location.origin}/#/tournaments?${new URLSearchParams({ id, invite })}`;
   },
   flipFlights: (id: string,invite?:string) => request<{ flights: { flight: number; open: boolean; stacks: number; closesAt:number; phase:'registering'|'running'|'completed'|'closed'; qualifiedPlayers:{rank:number;id:number;nick:string;country:string;chips:number}[]; summary:{players:number;stackPurchases:number;playersLeft:number;qualifiers:number;qualifyingChips:number;stacks:{largest:number;smallest:number;average:number;total:number}|null} }[] }>(`/api/tournaments/${id}/flip-flights`,{headers:invite?{'x-tournament-invite':invite}:{}}),
-  registerTourney: (id: string, invite?: string, entry?: {flight?:number;flights?:number[];stacks?:number}, startStacks?: number) => request(`/api/tournaments/${id}/register`, { method: 'POST', body: JSON.stringify({ invite, ...entry, ...(startStacks ? { startStacks } : {}) }) }),
+  // `holder` is the account the page kept the invitation for: the server refuses it for any other.
+  registerTourney: (id: string, invite?: { token: string; holder: number }, entry?: {flight?:number;flights?:number[];stacks?:number}, startStacks?: number) => request(`/api/tournaments/${id}/register`, { method: 'POST', body: JSON.stringify({ ...(invite ? { invite: invite.token, inviteHolder: invite.holder } : {}), ...entry, ...(startStacks ? { startStacks } : {}) }) }),
   unregisterTourney: (id: string, flight?: number) => request(`/api/tournaments/${id}/unregister`, { method: 'POST', body: JSON.stringify(flight == null ? {} : { flight }) }),
   mttDeal: (id: string, action: 'request' | 'withdraw' | 'accept' | 'reject') =>
     request<{ ok: boolean; deal: any; accepted?: boolean; declined?: boolean }>(`/api/tournaments/${encodeURIComponent(id)}/deal`, { method: 'POST', body: JSON.stringify({ action }) }),
