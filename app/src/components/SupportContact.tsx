@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api, type SupportRequestSummary } from '../lib/api';
 import { useApp } from '../lib/store';
 import { clearIfUnchanged } from '../lib/drafts';
@@ -22,13 +22,18 @@ export function SupportContact() {
   const [requestsFailed, setRequestsFailed] = useState(false);
   const userId = user?.id;
 
+  // Each load takes a turn; only the newest may change the list, so a slow first load cannot hide a new request.
+  const loadTurn = useRef(0);
   const loadRequests = useCallback(async () => {
     if (!userId) return;
+    const turn = ++loadTurn.current;
     try {
-      setRequests((await api.support.mine()).requests);
+      const { requests: loaded } = await api.support.mine();
+      if (turn !== loadTurn.current) return;
+      setRequests(loaded);
       setRequestsFailed(false);
     } catch {
-      setRequestsFailed(true);
+      if (turn === loadTurn.current) setRequestsFailed(true);
     }
   }, [userId]);
   useEffect(() => { void loadRequests(); }, [loadRequests]);

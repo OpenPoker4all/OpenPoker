@@ -7,15 +7,20 @@ const REPLY_MAX = 400;
 const STATUS_LABEL: Record<AdminSupportRequest['status'], string> = { open: 'Open', answered: 'Answered', closed: 'Closed' };
 const STATUS_TAG: Record<AdminSupportRequest['status'], string> = { open: 'red', answered: 'live', closed: '' };
 
-/**
- * Admin console "Support requests": what players sent from Help & Support, answered as a direct message.
- * onOpenCount hears the number still waiting each time the list loads, so the console's badge stays true.
- */
-export function AdminSupportRequests({ onOpenCount }: { onOpenCount?: (count: number) => void } = {}) {
+type SupportCountHooks = {
+  /** Takes the count's turn when a load starts, shared with the console's own dashboard load. */
+  claimCountTurn?: () => number;
+  /** Hears the number still waiting, with the turn taken when that load started. */
+  onOpenCount?: (count: number, turn: number) => void;
+};
+
+/** Admin console "Support requests": what players sent from Help & Support, answered as a direct message. */
+export function AdminSupportRequests({ claimCountTurn, onOpenCount }: SupportCountHooks = {}) {
   const { toast } = useApp();
-  const onOpenCountRef = useRef(onOpenCount);
-  useEffect(() => { onOpenCountRef.current = onOpenCount; }, [onOpenCount]);
+  const countHooks = useRef<SupportCountHooks>({ claimCountTurn, onOpenCount });
+  useEffect(() => { countHooks.current = { claimCountTurn, onOpenCount }; }, [claimCountTurn, onOpenCount]);
   const [requests, setRequests] = useState<AdminSupportRequest[] | null>(null);
+  const [openCount, setOpenCount] = useState<number | null>(null);
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const [busyId, setBusyId] = useState<number | null>(null);
 
@@ -23,11 +28,13 @@ export function AdminSupportRequests({ onOpenCount }: { onOpenCount?: (count: nu
   const loadTurn = useRef(0);
   const load = useCallback(async () => {
     const turn = ++loadTurn.current;
+    const countTurn = countHooks.current.claimCountTurn?.();
     try {
-      const { requests: loaded, openCount } = await adminOwnerApi.supportRequests();
+      const { requests: loaded, openCount: waiting } = await adminOwnerApi.supportRequests();
       if (turn !== loadTurn.current) return;
       setRequests(loaded);
-      onOpenCountRef.current?.(openCount);
+      setOpenCount(waiting);
+      if (countTurn !== undefined) countHooks.current.onOpenCount?.(waiting, countTurn);
     } catch (e: unknown) {
       if (turn !== loadTurn.current) return;
       toast(actionFailedToast('Load support requests', e));
@@ -36,6 +43,8 @@ export function AdminSupportRequests({ onOpenCount }: { onOpenCount?: (count: nu
   }, [toast]);
 
   useEffect(() => { void load(); }, [load]);
+  // Leaving the pane drops any load still on its way, so it cannot report afterwards.
+  useEffect(() => () => { loadTurn.current += 1; }, []);
 
   const run = async (id: number, label: string, work: () => Promise<unknown>) => {
     if (busyId !== null) return;
@@ -62,7 +71,8 @@ export function AdminSupportRequests({ onOpenCount }: { onOpenCount?: (count: nu
     });
   });
 
-  const open = requests?.filter((r) => r.status === 'open').length ?? 0;
+  // The full count from the server: the list itself stops at the oldest requests that fit.
+  const open = openCount ?? 0;
   return (
     <>
       <div className="between">

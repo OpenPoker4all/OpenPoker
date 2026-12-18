@@ -72,9 +72,11 @@ export function createSupportRequestRoutes({ db, json, readBody, requireUser, re
     db.prepare('INSERT INTO audit_log (actor, action, detail) VALUES (?, ?, ?)').run(actor, action, JSON.stringify(detail));
 
   async function fileRequest(req, res) {
+    if (!requireUser(req, res)) return;
+    const body = await readBody(req);
+    // Check the account again once the body is in: a ban or deletion may have landed meanwhile.
     const user = requireUser(req, res);
     if (!user) return;
-    const body = await readBody(req);
     const subject = cleanText(body?.subject, 'Subject', 1, SUPPORT_LIMITS.subjectMax);
     if (subject.error) return json(res, 400, { error: subject.error });
     const message = cleanText(body?.message, 'Message', SUPPORT_LIMITS.messageMin, SUPPORT_LIMITS.messageMax, { multiline: true });
@@ -104,7 +106,8 @@ export function createSupportRequestRoutes({ db, json, readBody, requireUser, re
     const admin = requireAdmin(req, res);
     if (!admin) return;
     const requests = db.prepare(`SELECT s.*, u.nick, u.login FROM support_requests s LEFT JOIN users u ON u.id = s.user_id
-      ORDER BY CASE s.status WHEN 'open' THEN 0 WHEN 'answered' THEN 1 ELSE 2 END, s.id DESC LIMIT ?`).all(SUPPORT_LIMITS.listAdmin);
+      ORDER BY CASE s.status WHEN 'open' THEN 0 WHEN 'answered' THEN 1 ELSE 2 END,
+        CASE WHEN s.status = 'open' THEN s.id ELSE -s.id END LIMIT ?`).all(SUPPORT_LIMITS.listAdmin);
     // The full count, not just the open rows that fit in the list, so the admin badge can be refreshed from here.
     const openCount = db.prepare("SELECT COUNT(*) AS n FROM support_requests WHERE status = 'open'").get().n;
     return json(res, 200, { requests, openCount });
