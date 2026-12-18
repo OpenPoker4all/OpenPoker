@@ -8,6 +8,8 @@ import { useApp } from '../lib/store';
 import { sound } from '../lib/sound';
 import { Countdown, PageShell } from '../components/PageShell';
 import { MobileEvents } from '../components/mobile/MobileEvents';
+import { CrownSpotlight } from '../components/CrownSpotlight';
+import { announceEntriesChanged, routeWithoutTournament } from '../lib/crownSpotlight';
 import { MobileShell } from '../components/mobile/MobileShell';
 import { useIsPhone } from '../lib/useIsPhone';
 import { TournamentReferenceList } from '../components/tournaments/TournamentReferenceList';
@@ -72,11 +74,15 @@ export function Tournaments() {
     const id = new URLSearchParams(location.hash.split('?')[1] || '').get('id');
     if (!id) return;
     const invite = new URLSearchParams(location.hash.split('?')[1]).get('invite');
+    // Ignore answers that arrive after the player closed the lobby or followed another link.
+    let live = true;
+    const open = (r: { tournament: any }) => { if (live) setDetail(r.tournament); };
     if (invite) {
-      api.tournament(id).then(r => setDetail(r.tournament)).catch(() => api.invitationTerms(id, invite).then(setOffer).catch(e => toast({ kind: 'error', title: 'Invitation', body: e.message })));
-      return;
+      api.tournament(id).then(open).catch(() => api.invitationTerms(id, invite).then((terms) => { if (live) setOffer(terms); }).catch(e => { if (live) toast({ kind: 'error', title: 'Invitation', body: e.message }); }));
+      return () => { live = false; };
     }
-    api.tournament(id).then((r) => setDetail(r.tournament)).catch((e) => toast({ kind: 'error', title: 'Tournament', body: e.message }));
+    api.tournament(id).then(open).catch((e) => { if (live) toast({ kind: 'error', title: 'Tournament', body: e.message }); });
+    return () => { live = false; };
   }, [route]);
 
   const registered: string[] = data?.registered || [];
@@ -129,6 +135,7 @@ export function Tournaments() {
       }
       if (offer?.id === t.id) { setOffer(null); setDetail((await api.tournament(t.id)).tournament); }
       sound.play('coin');
+      announceEntriesChanged();
       toast({ kind: 'success', title: 'Registered', body: `${t.name} · ${chipEvent ? cashChips(chipEvent.buyin + chipEvent.fee) : tournamentMoney(t, (t.buyin + t.fee) * (entry?.stacks ?? 1) * (entry?.flights?.length ?? 1))}` });
       await load();
       await refreshUser();
@@ -193,6 +200,7 @@ export function Tournaments() {
     setBusy(t.id);
     try {
       await api.unregisterTourney(t.id);
+      announceEntriesChanged();
       toast({ kind: 'info', title: 'Unregistered', body: t.name });
       await load(); await refreshUser();
     } catch (e: any) {
@@ -205,7 +213,15 @@ export function Tournaments() {
   // Keep the open lobby in step with the list's latest row (entrants, status).
   const liveDetail = detail ? (data?.tournaments || []).find((t: any) => t.id === detail.id) || detail : null;
   const openDetail = (t: any) => setDetail(t);
-  const closeDetail = useCallback(() => setDetail(null), []);
+  const closeDetail = useCallback(() => {
+    setDetail(null);
+    const unlinked = routeWithoutTournament(route);
+    if (unlinked !== route) navigate(unlinked);
+  }, [route, navigate]);
+  const dismissOffer = useCallback(() => {
+    setOffer(null);
+    closeDetail();
+  }, [closeDetail]);
   const lobbyError = useCallback((message: string) => toast({ kind: 'error', title: 'Tournament', body: message }), [toast]);
   const detailChipEvent = chipAccount?.tournaments.find((row) => row.id === liveDetail?.id);
   const detailOrganizerId = detailChipEvent?.owner_id ?? liveDetail?.owner_id;
@@ -214,7 +230,7 @@ export function Tournaments() {
 
   return (
     <>
-    {offer && <section className="tourney-invite" aria-label="Tournament invitation"><span className="tourney-invite-kicker">Private invitation</span><strong>{offer.name}</strong><p>Entry {offer.chip_economy ? cashChips(offer.buyin + offer.fee) : tournamentMoney(offer,offer.buyin + offer.fee)}</p><button className="btn btn-gold" disabled={!!busy} onClick={() => void register(offer)}>Register</button></section>}
+    {offer && <section className="tourney-invite" aria-label="Tournament invitation"><span className="tourney-invite-kicker">{offer.buyin + offer.fee === 0 ? 'Club invitation · Free entry' : 'Private invitation'}</span><strong>{offer.name}</strong><p>{offer.buyin + offer.fee === 0 ? (offer.chip_economy ? 'Free entry · Cash Chips event' : 'Free entry · Play Money') : <>Entry {offer.chip_economy ? cashChips(offer.buyin + offer.fee) : tournamentMoney(offer,offer.buyin + offer.fee)}</>}</p><button className="btn btn-gold" disabled={!!busy} onClick={() => void register(offer)}>Register</button><button type="button" className="btn btn-ghost" onClick={dismissOffer}>Not now</button></section>}
     {isPhone ? (
       <MobileShell showBrand><MobileEvents
         list={list}
@@ -228,6 +244,7 @@ export function Tournaments() {
       /></MobileShell>
     ) : (
     <PageShell activeTop="tournaments">
+      <CrownSpotlight banner />
       <TournamentReferenceList
         list={list}
         registered={registered}

@@ -1,0 +1,95 @@
+/* Sunday Crown on the network lobby. Solid text colours only: Samsung Internet's
+   night filter darkens gradient-clipped text until it is unreadable. Selectors are
+   scoped under .crown-spot so page-level button rules cannot restyle the actions. */
+.crown-spot {
+  position: relative; isolation: isolate; overflow: hidden;
+  margin: 12px 10px 14px; border-radius: 18px;
+  border: 1px solid #8a6630; background: #0d0a07; color: #fff1cd;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 224, 162, .12);
+}
+.crown-spot.is-compact { margin: 0 0 10px; }
+.crown-spot::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(circle at 86% 16%, rgba(232, 185, 85, .26), transparent 40%),
+    linear-gradient(160deg, #19120a 0%, #0d0a07 58%);
+}
+.crown-spot .crown-spot-art {
+  position: absolute; top: 12px; right: 10px; z-index: 0; width: 104px; height: auto;
+  object-fit: contain; filter: drop-shadow(0 8px 18px rgba(0, 0, 0, .55)); pointer-events: none;
+}
+@media (max-width: 760px) {
+  .crown-spot .crown-spot-art { width: 84px; }
+  .crown-spot .crown-spot-kicker,
+  .crown-spot h2, .crown-spot h3 { padding-right: 88px; }
+  .crown-spot h2 { font-size: 30px; }
+  .crown-spot .crown-spot-when { padding-right: 0; }
+}
+.crown-spot .crown-spot-copy { position: relative; z-index: 1; display: grid; gap: 6px; padding: 18px 16px 14px; }
+.crown-spot .crown-spot-kicker,
+.crown-spot h2, .crown-spot h3,
+.crown-spot .crown-spot-when { padding-right: 104px; }
+.crown-spot .crown-spot-kicker {
+  color: #efc575; font: 800 10.5px/1.3 system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase;
+}
+.crown-spot h2, .crown-spot h3 {
+  margin: 2px 0 0; color: #ffe0a2; font: 700 32px/1.05 Georgia, 'Times New Roman', serif; letter-spacing: -.01em;
+}
+.crown-spot.is-compact h3 { font-size: 28px; }
+.crown-spot .crown-spot-when { margin: 0; color: #e4d8c3; font-size: 13px; line-height: 1.45; }
+.crown-spot .crown-spot-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 2px; }
+.crown-spot .crown-spot-meta b {
+  padding: 5px 10px; border-radius: 999px; border: 1px solid #72552b; background: #17110a;
+  color: #ffebbe; font: 800 13px/1.2 system-ui, sans-serif; font-variant-numeric: tabular-nums;
+}
+.crown-spot .crown-spot-meta span { color: #cfba96; font-size: 12.5px; }
+.crown-spot .crown-spot-meta .crown-spot-registered { color: #8fe3a4; font: 800 12.5px/1.2 system-ui, sans-serif; font-style: normal; }
+.crown-spot .crown-spot-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.crown-spot .crown-spot-actions button {
+  min-height: 46px; padding: 0 18px; border-radius: 12px; cursor: pointer;
+  font: 800 14.5px/1 system-ui, sans-serif; letter-spacing: .01em; box-shadow: none; text-shadow: none;
+}
+.crown-spot .crown-spot-actions .crown-spot-primary { flex: 1 1 180px; border: 1px solid #f4d48a; background: #e8b955; color: #1a1206; }
+.crown-spot .crown-spot-actions .crown-spot-primary:hover { background: #f2c766; }
+.crown-spot .crown-spot-actions .crown-spot-secondary { flex: 0 1 auto; border: 1px solid #8a6630; background: #15100a; color: #f2d58a; }
+.crown-spot .crown-spot-actions .crown-spot-secondary:hover { background: #21180e; }
+.crown-spot .crown-spot-actions button:focus-visible { outline: 3px solid #ffe0a2; outline-offset: 2px; }
+.crown-spot .crown-spot-terms { color: #a8987c; font-size: 11.5px; line-height: 1.45; }
+
+@media (min-width: 761px) {
+  .crown-spot { margin: 0 0 18px; }
+  .crown-spot .crown-spot-copy { padding: 26px 28px 22px; }
+  .crown-spot .crown-spot-art { top: 18px; right: 26px; width: 168px; }
+  .crown-spot .crown-spot-kicker,
+  .crown-spot h2, .crown-spot h3,
+  .crown-spot .crown-spot-when { padding-right: 190px; }
+  .crown-spot h2 { font-size: 44px; }
+  .crown-spot .crown-spot-actions .crown-spot-primary { flex: 0 1 auto; }
+}
+/* Desktop Tournaments is a fixed-height app layout: a slim banner that never shrinks. */
+@media (min-width: 761px) {
+  .crown-spot.is-banner { flex-shrink: 0; display: flex; align-items: center; gap: 20px; margin: 0 0 10px; padding: 12px 24px; }
+  .crown-spot.is-banner .crown-spot-art { position: static; width: 76px; flex: none; }
+  .crown-spot.is-banner .crown-spot-copy {
+    flex: 1; padding: 0; column-gap: 28px; row-gap: 2px; align-items: center;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'kicker meta' 'title actions' 'when actions' 'terms terms';
+  }
+  .crown-spot.is-banner .crown-spot-kicker,
+  .crown-spot.is-banner h2,
+  .crown-spot.is-banner .crown-spot-when { padding-right: 0; }
+  .crown-spot.is-banner .crown-spot-kicker { grid-area: kicker; }
+  .crown-spot.is-banner h2 { grid-area: title; font-size: 30px; }
+  .crown-spot.is-banner .crown-spot-when { grid-area: when; }
+  .crown-spot.is-banner .crown-spot-meta { grid-area: meta; justify-content: flex-end; margin: 0; }
+  .crown-spot.is-banner .crown-spot-actions { grid-area: actions; justify-content: flex-end; flex-wrap: nowrap; margin: 0; }
+  .crown-spot.is-banner .crown-spot-actions button { min-height: 42px; }
+  .crown-spot.is-banner .crown-spot-terms { grid-area: terms; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .crown-spot .crown-spot-actions button { transition: background-color .15s ease; }
+}
+
+/* Samsung's night filter repaints button fills; the shared canvas surface keeps the authored colours. */
+@media (display-mode: browser) and (forced-colors: none) and (max-width: 760px) {
+  .crown-spot .crown-spot-actions button:has(> .browser-surface) { isolation: isolate; position: relative; }
+}

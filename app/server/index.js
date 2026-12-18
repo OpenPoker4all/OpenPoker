@@ -145,7 +145,7 @@ import { createWorldBridge } from './world-bridge.js';
 import { createClubSubscriptions } from './club-subscriptions.js';
 import { SHOWCASE_FORMATS, SHOWCASE_RULES, isShowcaseId, planShowcase, showcaseRegistrants } from './showcase-tournaments.js';
 import { pickTvTables, tvView } from './tv.js';
-import { crownCertificates, crownWins, initSundayCrown, publishSundayCrowns, enableSundayCrown, recordCrownPlaces } from './sunday-crown.js';
+import { crownCertificates, crownWins, initSundayCrown, publishSundayCrowns, enableSundayCrown, recordCrownPlaces, upcomingSundayCrowns } from './sunday-crown.js';
 import { canTopUpWithBots, houseEventAction, isHouseEvent, nextDailyStart } from './tournament-recurrence.js';
 import { isMysteryBattle, mysteryBattleDescriptor, tagMysteryBattleHand, mysteryBattleBountyActive, settledBattleBounty, MYSTERY_BATTLE_ENVELOPES, MYSTERY_BATTLE_RULES } from './mystery-battle-runtime.js';
 import { mysteryBattleAwards } from './mystery-battle-settlement.js';
@@ -3575,6 +3575,16 @@ const server = http.createServer(async (req, res) => {
         user: publicUser(u),
         settings: us ? JSON.parse(us.json) : {},
       });
+    }
+
+    if (p === '/api/sunday-crown/upcoming' && req.method === 'GET') {
+      const viewer = userByToken(tokenFrom(req));
+      const entered = viewer ? db.prepare('SELECT 1 FROM tourney_regs WHERE tournament_id=? AND user_id=?') : null;
+      const editions = upcomingSundayCrowns(db).map(({ club, ...edition }) => ({
+        ...edition, registered: Boolean(entered?.get(edition.id, viewer.id)),
+        club: { ...club, url: `https://${club.slug}.${tenantSubdomains.baseDomain}` },
+      }));
+      return json(res, 200, { editions });
     }
 
     // ---------- me ----------

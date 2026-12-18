@@ -20,7 +20,8 @@ import { SpinInfoPanel } from '../components/SpinInfoPanel';
 import { visiblePools } from '../lib/rushPools';
 import { previewSeats } from '../lib/lobbyPreview';
 import { CASHDROP_RULE_LABEL, cashDropRateLabel } from '../lib/cashDrop';
-import { HERO_INTERVAL_MS, HERO_SLIDES, HomeTarget, PROMO_CARDS, stepSlide, suggestedTable } from '../lib/homeContent';
+import { HERO_INTERVAL_MS, HERO_SLIDES, HomeTarget, PROMO_CARDS, homeSeat, stepSlide } from '../lib/homeContent';
+import { readRecentTable } from '../lib/forYou';
 import { useIsPhone } from '../lib/useIsPhone';
 import { MOBILE_GAMES } from '../lib/mobileLobby';
 import { MobileHome } from '../components/mobile/MobileHome';
@@ -232,7 +233,7 @@ export function Lobby() {
     });
   };
 
-  const jumpBackIn = useMemo(() => (data ? suggestedTable<LobbyTable>(data.tables) : null), [data]);
+  const jumpBackIn = useMemo(() => (data ? homeSeat<LobbyTable>(data.tables, readRecentTable()) : null), [data]);
 
   const openHomeTarget = (target: HomeTarget) => {
     sound.play('click', { volume: .6 });

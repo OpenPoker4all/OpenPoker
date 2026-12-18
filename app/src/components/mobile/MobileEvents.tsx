@@ -11,6 +11,7 @@ import { MobileFilterSheet } from './MobileFilterSheet';
 import { NavGlyph } from './PhoneIcons';
 import { HeroCarousel } from './HeroCarousel';
 import { setRevealOrigin } from '../../lib/revealOrigin';
+import { CrownSpotlight } from '../CrownSpotlight';
 import { appLocale } from '../../lib/appLocale';
 
 const CLOCK_TICK_MS = 1000;
@@ -183,6 +184,8 @@ export function MobileEvents({ list, featured, heroArt, filters, onFilters, onRe
           </span>
         </button>
       </HeroCarousel>
+
+      <CrownSpotlight />
 
       <div className="me-tiles">
         {FORMAT_TILES.map((tile) => (
