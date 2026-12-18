@@ -14,8 +14,12 @@ const BETWEEN = '((m.from_id = ? AND m.to_id = ?) OR (m.from_id = ? AND m.to_id 
  */
 export function readDirectThread(db, me, peer, { before = null, limit = DM_THREAD_LIMIT } = {}) {
   const upTo = before ?? Number.MAX_SAFE_INTEGER;
-  const newestFirst = db.prepare(`SELECT m.*, uf.nick AS from_nick FROM direct_messages m JOIN users uf ON uf.id = m.from_id
-    WHERE ${BETWEEN} AND m.id < ? ORDER BY m.id DESC LIMIT ?`).all(me, peer, peer, me, upTo, limit);
+  // Each direction reads at most one page through idx_dm_sent (from_id, to_id, then id), so a long conversation costs one page.
+  const newestFirst = db.prepare(`SELECT m.*, uf.nick AS from_nick FROM (
+      SELECT * FROM (SELECT * FROM direct_messages WHERE from_id = ? AND to_id = ? AND id < ? ORDER BY id DESC LIMIT ?)
+      UNION ALL
+      SELECT * FROM (SELECT * FROM direct_messages WHERE from_id = ? AND to_id = ? AND id < ? ORDER BY id DESC LIMIT ?)
+    ) m JOIN users uf ON uf.id = m.from_id ORDER BY m.id DESC LIMIT ?`).all(me, peer, upTo, limit, peer, me, upTo, limit, limit);
   const messages = [...newestFirst].reverse();
   if (messages.length === 0) return { messages, hasEarlier: false };
   const oldest = messages[0].id;

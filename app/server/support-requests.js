@@ -30,16 +30,18 @@ export function ensureSupportRequestTable(db) {
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     answered_at TEXT,
     closed_at TEXT,
-    closed_by TEXT,
-    reply_key TEXT,
-    reply_message_id INTEGER
+    closed_by TEXT
   );
   CREATE INDEX IF NOT EXISTS support_requests_status ON support_requests(status, id);
-  CREATE INDEX IF NOT EXISTS support_requests_user ON support_requests(user_id, status);`);
-  // A table made before replies carried a key gains the two columns.
-  const columns = new Set(db.prepare('PRAGMA table_info(support_requests)').all().map((c) => c.name));
-  if (!columns.has('reply_key')) db.exec('ALTER TABLE support_requests ADD COLUMN reply_key TEXT');
-  if (!columns.has('reply_message_id')) db.exec('ALTER TABLE support_requests ADD COLUMN reply_message_id INTEGER');
+  CREATE INDEX IF NOT EXISTS support_requests_user ON support_requests(user_id, status);
+  -- One receipt per reply sent with a key, so a retry of any of them, not only the latest, sends nothing again.
+  CREATE TABLE IF NOT EXISTS support_reply_receipts (
+    request_id INTEGER NOT NULL,
+    reply_key TEXT NOT NULL,
+    message_id INTEGER NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (request_id, reply_key)
+  );`);
 }
 
 const REPLY_KEY = /^[A-Za-z0-9-]{8,64}$/;
@@ -139,7 +141,7 @@ export function createSupportRequestRoutes({ db, json, readBody, requireUser, re
     const page = rows.slice(0, limit);
     const last = page.at(-1);
     const nextAfter = rows.length > limit && last ? `${last.queue_group}:${last.queue_rank}` : null;
-    const requests = page.map(({ queue_group: _group, queue_rank: _rank, reply_key: _key, ...request }) => request);
+    const requests = page.map(({ queue_group: _group, queue_rank: _rank, ...request }) => request);
     // The full count, not just the open rows that fit in the list, so the admin badge can be refreshed from here.
     const openCount = db.prepare("SELECT COUNT(*) AS n FROM support_requests WHERE status = 'open'").get().n;
     return json(res, 200, { requests, openCount, nextAfter });
@@ -150,7 +152,10 @@ export function createSupportRequestRoutes({ db, json, readBody, requireUser, re
     if (admin.chat_muted) return json(res, 403, { error: 'Chat is muted for this account, so it cannot send replies.' });
     // A retry of a reply that already went through (its answer was lost on the way) sends nothing again.
     const replyKey = typeof key === 'string' && REPLY_KEY.test(key) ? key : null;
-    if (replyKey && request.reply_key === replyKey) return json(res, 200, { ok: true, messageId: request.reply_message_id, repeated: true });
+    const receipt = replyKey
+      ? db.prepare('SELECT message_id FROM support_reply_receipts WHERE request_id = ? AND reply_key = ?').get(request.id, replyKey)
+      : null;
+    if (receipt) return json(res, 200, { ok: true, messageId: receipt.message_id, repeated: true });
     if (request.status === 'closed') return json(res, 409, { error: 'This request is closed.' });
     const reply = cleanText(text, 'Reply', 1, SUPPORT_LIMITS.replyMax, { multiline: true });
     if (reply.error) return json(res, 400, { error: reply.error });
@@ -162,8 +167,10 @@ export function createSupportRequestRoutes({ db, json, readBody, requireUser, re
       const info = db.prepare('INSERT INTO direct_messages (from_id, to_id, body) VALUES (?, ?, ?)')
         .run(admin.id, request.user_id, replyBody(request.subject, reply.text));
       const dmId = Number(info.lastInsertRowid);
-      db.prepare("UPDATE support_requests SET status = 'answered', answered_at = datetime('now'), reply_key = ?, reply_message_id = ? WHERE id = ?")
-        .run(replyKey, dmId, request.id);
+      db.prepare("UPDATE support_requests SET status = 'answered', answered_at = datetime('now') WHERE id = ?").run(request.id);
+      if (replyKey) {
+        db.prepare('INSERT INTO support_reply_receipts (request_id, reply_key, message_id) VALUES (?, ?, ?)').run(request.id, replyKey, dmId);
+      }
       audit(admin.login, 'support_reply', { requestId: request.id, messageId: dmId });
       return dmId;
     });

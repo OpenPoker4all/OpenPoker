@@ -6,6 +6,7 @@ import { api } from '../lib/api';
 import { EMPTY_DM_THREAD, toDmThread, withEarlierPage, withNewestPage, type DmThread } from '../lib/dmThread';
 import { EMPTY_DM_INBOX, toDmInboxPage, withNewestConversations, withOlderConversations, type DmInbox } from '../lib/dmInbox';
 import { clearIfUnchanged } from '../lib/drafts';
+import { usePageVisible } from '../lib/pageVisible';
 import { useApp } from '../lib/store';
 import { sound } from '../lib/sound';
 import { PageShell } from '../components/PageShell';
@@ -49,10 +50,15 @@ const PANE_TITLES: Record<string, string> = {
   promo: 'My Promo', tickets: 'Tickets', leaders: 'Leaderboard', stakers: 'Current Stakers', sellers: 'Sellers you follow',
 };
 
+// A failed read mark is tried again up to three times, 2, 4 and 6 seconds apart.
+const DM_READ_RETRY_LIMIT = 3;
+const DM_READ_RETRY_MS = 2000;
+
 export function MyPage() {
   const { user, refreshUser, toast, navigate, logout, route } = useApp();
   const [tab, setTab] = useState('overview');
   const isPhone = useIsPhone();
+  const pageVisible = usePageVisible();
   // Phones open on the account hub; a deep link with ?tab= goes straight to that pane.
   const [hub, setHub] = useState(() => !new URLSearchParams(location.hash.split('?')[1] || '').get('tab'));
   const openPane = (key: string) => { setTab(key); setHub(false); };
@@ -64,6 +70,7 @@ export function MyPage() {
   const dms = dmInbox.threads;
   const [dmOlderBusy, setDmOlderBusy] = useState(false);
   const [dmPeer, setDmPeer] = useState<any>(null);
+  const [dmsOpen, setDmsOpen] = useState(false);
   const [dmView, setDmView] = useState<DmThread>(EMPTY_DM_THREAD);
   const dmThread: any[] = dmView.messages;
   const [dmEarlierBusy, setDmEarlierBusy] = useState(false);
@@ -104,29 +111,60 @@ export function MyPage() {
   const dmPeerId = useRef<number | null>(null);
   // Messages already marked read for this conversation, so each is marked once.
   const dmMarked = useRef<Set<number>>(new Set());
+  // A failed read mark is tried again a few times, further apart each time.
+  const [dmReadRetry, setDmReadRetry] = useState(0);
+  const dmReadFailures = useRef(0);
+  const dmReadTimer = useRef<number | undefined>(undefined);
+  const resetDmReadRetry = () => {
+    window.clearTimeout(dmReadTimer.current);
+    dmReadFailures.current = 0;
+  };
   const openDm = async (peer: any) => {
     const peerId = Number(peer.peer_id || peer.id);
     dmPeerId.current = peerId;
     dmMarked.current = new Set();
+    resetDmReadRetry();
     setDmPeer(peer);
     setDmView(EMPTY_DM_THREAD);
+    setDmsOpen(true);
     try {
       const r = await api.messageThread(peerId);
+      if (dmPeerId.current !== peerId) return;
       // Merged, not replaced: a newer page from a live message may have arrived first.
-      if (dmPeerId.current === peerId) setDmView((view) => withNewestPage(view, toDmThread(r)));
-    } catch { /* keep any newer view a live message already loaded */ }
+      setDmView((view) => withNewestPage(view, toDmThread(r)));
+    } catch { return; /* keep any newer view a live message already loaded */ }
+    // Refreshed even when nothing needs marking: messages read elsewhere clear a stale count.
+    loadDms();
   };
-  // A message is marked read only once it is on screen, so a page dropped on the way leaves it unread.
+  // The conversation is on screen only on the Messages pane, with Direct messages open, past the phone hub,
+  // and while the page itself is visible.
+  const dmOnScreen = tab === 'messages' && dmsOpen && !(isPhone && hub) && pageVisible;
+  // A message is marked read only once it is on screen, so a page dropped or hidden on the way leaves it unread.
   useEffect(() => {
     const peerId = dmPeerId.current;
-    if (peerId === null) return;
+    if (peerId === null || !dmOnScreen) return;
     const shown = dmView.messages.filter((m) => Number(m.from_id) === peerId && !m.read_at && !dmMarked.current.has(m.id)).map((m) => Number(m.id));
     if (shown.length === 0) return;
     dmMarked.current = new Set([...dmMarked.current, ...shown]);
     api.markMessagesRead(peerId, Math.min(...shown), Math.max(...shown))
-      .then(() => loadDms())
-      .catch(() => { dmMarked.current = new Set([...dmMarked.current].filter((id) => !shown.includes(id))); });
-  }, [dmView]);
+      .then(() => {
+        if (dmPeerId.current === peerId) dmReadFailures.current = 0;
+        loadDms();
+      })
+      .catch(() => {
+        // A conversation switched away from (or a page left) has reset its marks and retries already.
+        if (dmPeerId.current !== peerId) return;
+        dmMarked.current = new Set([...dmMarked.current].filter((id) => !shown.includes(id)));
+        if (dmReadFailures.current >= DM_READ_RETRY_LIMIT) return;
+        dmReadFailures.current += 1;
+        window.clearTimeout(dmReadTimer.current);
+        dmReadTimer.current = window.setTimeout(() => setDmReadRetry((n) => n + 1), DM_READ_RETRY_MS * dmReadFailures.current);
+      });
+  }, [dmView, dmOnScreen, dmReadRetry]);
+  useEffect(() => () => {
+    dmPeerId.current = null;
+    window.clearTimeout(dmReadTimer.current);
+  }, []);
   // Older messages load a page at a time, so every message in a long conversation can be read.
   const loadEarlierDms = async () => {
     const first = dmThread[0];
@@ -331,7 +369,7 @@ export function MyPage() {
         {tab === 'messages' && (
           <>
             <MessagesPane />
-            <details className="msgs-dms">
+            <details className="msgs-dms" open={dmsOpen} onToggle={(e) => setDmsOpen(e.currentTarget.open)}>
               <summary>Direct messages</summary>
               <div className="grid g2" style={{ alignItems: 'start' }}>
             <div className="card" style={{ padding: 0 }}>
