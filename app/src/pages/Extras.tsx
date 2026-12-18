@@ -72,7 +72,7 @@ export function Profile() {
           </div>
         </div>
 
-      <MyChampionBadge key={user?.id} />
+      <MyChampionBadge key={`${user?.id}:${user?.nick}`} />
         <div className="grid g4 profile-stats" style={{ marginTop: 18 }}>
           <div className="card"><div className="muted small">Balance</div><div className="stat-big">{playMoney(user?.balance ?? 0)}</div></div>
           <div className="card"><div className="muted small">Hands recorded</div><div className="stat-big">{stats.hands}</div></div>
