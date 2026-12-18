@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { quotedRakeFrom, quotedRakeQuery } from '../src/lib/tableRake.ts';
+import { currentRakeNotice, quotedRakeFrom, quotedRakeQuery, shownRakeTerms } from '../src/lib/tableRake.ts';
 import { rakeAboveQuote } from './cash-rake.js';
 import { startServer } from './test-helpers.js';
 
@@ -21,6 +21,9 @@ test('a Club card links to its table with the rake it showed, and the table read
   assert.deepEqual(quotedRakeFrom(new URLSearchParams('rake=5')), { percent: 5, cap: 0 });
   assert.equal(quotedRakeFrom(new URLSearchParams('buyin=100')), null);
   assert.equal(quotedRakeFrom(new URLSearchParams('rake=abc&cap=1')), null);
+  assert.equal(quotedRakeFrom(new URLSearchParams('rake=&cap=200')), null, 'a blank rake is no quote, not "no rake"');
+  assert.equal(quotedRakeFrom(new URLSearchParams('rake=%20&cap=200')), null);
+  assert.deepEqual(quotedRakeFrom(new URLSearchParams('rake=0&cap=0')), { percent: 0, cap: 0 }, 'an explicit no-rake quote stays');
   assert.match(read('pages/ClubCasinoSite.tsx'),
     /navigate\(`\/table\/\$\{encodeURIComponent\(t\.id\)\}\$\{quotedRakeQuery\(t\.rake_percent, t\.rake_cap\)\}`\)/);
 });
@@ -40,6 +43,24 @@ test('a seat is held back only when the table takes more than the quote', () => 
     assert.equal(rakeAboveQuote({ rakePercent: 5, rakeCap: 300 }, bad), null, `an unreadable quote: ${JSON.stringify(bad)}`);
   }
   assert.equal(rakeAboveQuote({}, quote), null, 'a table without cash rake');
+  assert.equal(
+    rakeAboveQuote({ rakePercent: 5, rakeCap: 300 }, { percent: 3, cap: 200, from: 'table' }),
+    'The rake changed again and is now 5%, cap 300. You were shown 3%, cap 200. Taking a seat accepts the current rake.',
+    'a confirmation the table refuses names the terms the player was shown',
+  );
+});
+
+test('a rake notice stays only while it describes the live table, and a seat request carries what was shown', () => {
+  const notice = { text: 'The rake here is now 5%, cap 300.', percent: 5, cap: 300 };
+  assert.equal(currentRakeNotice(null, { rakePercent: 5, rakeCap: 300 }), null);
+  assert.equal(currentRakeNotice(notice, null), notice, 'kept until the table state arrives');
+  assert.equal(currentRakeNotice(notice, { rakePercent: 5, rakeCap: 300 }), notice);
+  assert.equal(currentRakeNotice(notice, { rakePercent: 6, rakeCap: 300 }), null, 'a replaced table makes it stale');
+  assert.equal(currentRakeNotice(notice, { rakePercent: 5, rakeCap: 400 }), null);
+  const card = { percent: 3, cap: 200 };
+  assert.deepEqual(shownRakeTerms(notice, card), { percent: 5, cap: 300, from: 'table' }, 'the notice the player accepted');
+  assert.deepEqual(shownRakeTerms(null, card), card, 'otherwise the Club card quote');
+  assert.equal(shownRakeTerms(null, null), null, 'a table opened without a quote sends none');
 });
 
 test('joining with a lower quote watches and explains; a matching quote seats', { timeout: 60000 }, async () => {
@@ -57,8 +78,22 @@ test('joining with a lower quote watches and explains; a matching quote seats', 
     const notice = await sock.nextType('rake_notice');
     assert.equal(notice.tableId, TABLE);
     assert.match(notice.notice, new RegExp(`now ${rakePercent}%, cap ${rakeCap}\\. The Club page showed ${rakePercent - 1}%`));
+    assert.deepEqual([notice.rakePercent, notice.rakeCap], [rakePercent, rakeCap], 'the notice names the terms it describes');
     const after = await sock.next((m) => m.type === 'state', 5000);
     assert.ok(!after.state.players.some((p) => p.isMe), 'the player is not seated at the higher rake');
+
+    // A buy-in confirmation carries the terms the dialog showed. If the table takes more, it is refused.
+    sock.send({ type: 'join_table', tableId: TABLE, buyin: watched.state.minBuyin, quotedRake: { percent: rakePercent - 1, cap: rakeCap, from: 'table' } });
+    const again = await sock.nextType('rake_notice');
+    assert.match(again.notice, new RegExp(`^The rake changed again and is now ${rakePercent}%`));
+    const refused = await sock.next((m) => m.type === 'state', 5000);
+    assert.ok(!refused.state.players.some((p) => p.isMe), 'a refused confirmation takes no seat');
+
+    // A reconnect whose seat is gone watches, and still checks the quote against this table.
+    sock.send({ type: 'join_table', tableId: TABLE, rejoin: true, quotedRake: { percent: rakePercent - 1, cap: rakeCap } });
+    const refreshed = await sock.nextType('rake_notice');
+    assert.match(refreshed.notice, /The Club page showed/);
+    assert.deepEqual([refreshed.rakePercent, refreshed.rakeCap], [rakePercent, rakeCap]);
 
     sock.send({ type: 'join_table', tableId: TABLE, quotedRake: { percent: rakePercent, cap: rakeCap } });
     await sock.next((m) => m.type === 'state' && m.state.players.some((p) => p.isMe), 10000);
@@ -69,13 +104,17 @@ test('joining with a lower quote watches and explains; a matching quote seats', 
   }
 });
 
-test('the table sends the quote once, and shows the notice on arrival and in the buy-in', () => {
+test('the table sends the quote with every seat request, and shows only a current notice', () => {
   const page = read('pages/TablePage.tsx');
   assert.match(page, /const quotedRake = quotedRakeFrom\(query\);/);
   assert.match(page, /type: 'join_table', tableId, buyin, observe, rejoin, \.\.\.\(quotedRake && !observe \? \{ quotedRake \} : \{\}\)/);
-  assert.match(page, /msg\.type === 'rake_notice'\) \{\s*setRakeNotice\(msg\.notice\);\s*toast\(\{ kind: 'info', title: 'The rake changed', body: msg\.notice \}\);/);
-  assert.match(page, /<BuyInDialog[^/]*notice=\{rakeNotice\}/);
-  assert.match(page, /: rakeNotice\s*\?\s*rakeNotice\s*:\s*'You are observing this table/, 'the watching bar keeps the reason after the notice fades');
+  assert.match(page, /msg\.type === 'rake_notice'\) \{[^}]*setRakeNotice\(\{ text: msg\.notice, percent: Number\(msg\.rakePercent\), cap: Number\(msg\.rakeCap\) \|\| 0 \}\)/);
+  assert.match(page, /const shownNotice = currentRakeNotice\(rakeNotice, state\);/);
+  assert.match(page, /const seatTerms = \(\) => \{\s*const terms = shownRakeTerms\(shownNotice, quotedRake\);/);
+  assert.match(page, /const sitIn = \(\) => \{\s*send\(\{ type: 'join_table'[^;]*\.\.\.seatTerms\(\) \}\);/, 'the bottom-bar seat carries the terms');
+  assert.match(page, /onBuyIn=\{\(amount\) => \{ send\(\{ type: 'join_table'[^;]*\.\.\.seatTerms\(\) \}\);/, 'the buy-in confirmation carries the terms');
+  assert.match(page, /<BuyInDialog[^/]*notice=\{shownNotice\?\.text\}/);
+  assert.match(page, /: shownNotice\s*\?\s*shownNotice\.text\s*:\s*'You are observing this table/, 'the watching bar keeps the reason after the notice fades');
   const dialog = read('components/TakeSeat.tsx');
   assert.match(dialog, /\{notice && <p role="alert" className="buyin-notice[^"]*"[^>]*>\{notice\}<\/p>\}/);
   assert.ok(dialog.indexOf('buyin-notice') < dialog.indexOf('aria-label="Buy-in amount"'), 'the notice comes before the amount');

@@ -18,9 +18,10 @@ export function cashRakeConfig(row, getSetting) {
 const rakeTerms = (percent, cap) => (percent <= 0 ? 'no rake' : `${percent}%${cap > 0 ? `, cap ${cap}` : ''}`);
 
 /**
- * A Club card quoted a cash table's rake ({ percent, cap }, cap 0 = uncapped). When the table now
- * takes more than that quote, the reason the player is not seated unasked; otherwise null. An
- * unreadable quote is ignored, like a link that carries none.
+ * A Club card quoted a cash table's rake ({ percent, cap }, cap 0 = uncapped), or a buy-in
+ * confirmation carries the terms its notice showed ({ ..., from: 'table' }). When the table now
+ * takes more than those terms, the reason the player is not seated; otherwise null. An unreadable
+ * quote is ignored, like a link that carries none.
  */
 export function rakeAboveQuote({ rakePercent, rakeCap }, quote) {
   const shownPercent = Number(quote?.percent), shownCap = Number(quote?.cap ?? 0);
@@ -30,5 +31,14 @@ export function rakeAboveQuote({ rakePercent, rakeCap }, quote) {
   // A capped quote is beaten by a higher cap; an uncapped one never is.
   const capRaised = percent > 0 && shownCap > 0 && (cap <= 0 || cap > shownCap);
   if (percent <= shownPercent && !capRaised) return null;
+  if (quote.from === 'table') {
+    return `The rake changed again and is now ${rakeTerms(percent, cap)}. You were shown ${rakeTerms(shownPercent, shownCap)}. Taking a seat accepts the current rake.`;
+  }
   return `The rake here is now ${rakeTerms(percent, cap)}. The Club page showed ${rakeTerms(shownPercent, shownCap)}. Taking a seat accepts the current rake.`;
+}
+
+/** The rake_notice fields for a seat held back by rakeAboveQuote, naming the live terms; null when none. */
+export function rakeNoticeFor(table, quote) {
+  const notice = rakeAboveQuote(table, quote);
+  return notice ? { notice, rakePercent: Number(table.rakePercent), rakeCap: Number(table.rakeCap) || 0 } : null;
 }

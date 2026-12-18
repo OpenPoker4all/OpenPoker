@@ -172,7 +172,7 @@ import { createManagementRoutes } from './management-routes.js';
 import { createOrganizerBilling } from './organizer-billing.js';
 import { createSqueeze3dRoutes } from './squeeze-3d.js';
 import { createOrganizerBillingRoutes } from './organizer-billing-routes.js';
-import { cashRakeConfig, rakeAboveQuote, validateCashRake } from './cash-rake.js';
+import { cashRakeConfig, rakeNoticeFor, validateCashRake } from './cash-rake.js';
 import { validExchangeTotal } from './club-entry-price.js';
 import { createClubEntryProvider, verifyClubEntryPayment, clubEntryCheckoutUrl } from './club-entry-provider.js';
 import { createClubEntryLedger } from './club-entry-ledger.js';
@@ -6388,6 +6388,10 @@ wss.on('connection', (ws, req) => {
         entry.clients.add(ws);
         ws.tables.add(msg.tableId);
         ws.send(JSON.stringify({ type: 'joined', tableId: msg.tableId, seat: null, observe: true }));
+        // A reconnect may find a replaced table: check its quote again, so the notice the player
+        // sees (and later confirms) describes this table, not the one before the drop.
+        const rakeHold = rejoinedEmpty && msg.quotedRake && !table.spin ? rakeNoticeFor(table, msg.quotedRake) : null;
+        if (rakeHold) ws.send(JSON.stringify({ type: 'rake_notice', tableId: msg.tableId, ...rakeHold }));
         chatService.sendHistory(ws, msg.tableId);
         broadcastState(table);
         return;
@@ -6429,14 +6433,15 @@ wss.on('connection', (ws, req) => {
         if (getSetting('maintenance', false) && !u.is_admin) {
           return ws.send(JSON.stringify({ type: 'error', error: 'Tables are closed for maintenance' }));
         }
-        // A Club card quoted this table's rake. If it now takes more (the default rose and the idle
-        // table restarted), watch and say why rather than seat the player at terms they never saw.
-        const rakeNotice = msg.quotedRake && !table.spin ? rakeAboveQuote(table, msg.quotedRake) : null;
-        if (rakeNotice) {
+        // A seat request carries the rake the player was shown: a Club card's quote, or the notice a
+        // buy-in confirmed. If the table now takes more (the default rose and the idle table
+        // restarted, again), watch and say why rather than seat the player at terms they never saw.
+        const rakeHold = msg.quotedRake && !table.spin ? rakeNoticeFor(table, msg.quotedRake) : null;
+        if (rakeHold) {
           entry.clients.add(ws);
           ws.tables.add(msg.tableId);
           ws.send(JSON.stringify({ type: 'joined', tableId: msg.tableId, seat: null, observe: true }));
-          ws.send(JSON.stringify({ type: 'rake_notice', tableId: msg.tableId, notice: rakeNotice }));
+          ws.send(JSON.stringify({ type: 'rake_notice', tableId: msg.tableId, ...rakeHold }));
           chatService.sendHistory(ws, msg.tableId);
           broadcastState(table);
           return;
