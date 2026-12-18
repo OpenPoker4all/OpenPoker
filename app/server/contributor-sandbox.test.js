@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
 import { access, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { spawn } from 'node:child_process';
@@ -131,4 +131,30 @@ test('stopping a sandbox while it starts rejects and leaves no data behind', asy
   // The backend is starting 200 ms after the browser port is reserved.
   await assert.rejects(startSandbox({ signal: stopping.signal, onBrowserReserved: () => { setTimeout(() => stopping.abort(), 200); } }), { name: 'AbortError' });
   assert.deepEqual((await ours()).filter((name) => !before.has(name)), []);
+});
+
+test('a sandbox owner that crashes still stops the backend and removes its data', async () => {
+  // Ctrl-C reaches Vite's esbuild child too, and its client can then throw in the owner before any
+  // signal handler runs. The backend runs in its own process group, so only the owner can stop it.
+  const sandboxModule = new URL('../tools/contributor-sandbox.mjs', import.meta.url).href;
+  const owner = spawn(process.execPath, ['--input-type=module', '-e', `
+    import { startSandbox } from ${JSON.stringify(sandboxModule)};
+    const sandbox = await startSandbox();
+    console.log('SANDBOX ' + JSON.stringify({ directory: sandbox.directory, pid: sandbox.child.pid }));
+    setTimeout(() => { throw new TypeError('callback is not a function'); }, 50);
+  `], { cwd: fileURLToPath(new URL('../', import.meta.url)), stdio: ['ignore', 'pipe', 'ignore'] });
+  let output = '';
+  owner.stdout.on('data', (chunk) => { output += chunk; });
+  const [code] = await once(owner, 'exit');
+  const { directory, pid } = JSON.parse(output.split('SANDBOX ')[1]);
+  const alive = () => { try { process.kill(pid, 0); return true; } catch { return false; } };
+  try {
+    assert.equal(code, 1, 'the owner crashed');
+    assert.equal(existsSync(directory), false);
+    for (let i = 0; i < 40 && alive(); i += 1) await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(alive(), false);
+  } finally {
+    if (alive()) process.kill(-pid, 'SIGKILL');
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
