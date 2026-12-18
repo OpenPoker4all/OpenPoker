@@ -4,7 +4,8 @@ import { paint, samsungPaintEnabled } from './BrowserSurface';
 // turns brown on the phone. brand-colors.css marks those fills with --op-fill;
 // each one gets the decorative canvas the login's guest button already uses.
 // Labels stay native white text, which the filter leaves alone.
-const CONTROLS = 'button, a, [role="button"], [role="tab"]';
+// Pills drawn inside a larger card button (Join, Play now) are painted as controls too.
+const CONTROLS = 'button, a, [role="button"], [role="tab"], .p-jump-go, .mc-pill';
 const SURFACE_CLASS = 'op-auto-surface';
 
 function ownSurface(control: Element) {

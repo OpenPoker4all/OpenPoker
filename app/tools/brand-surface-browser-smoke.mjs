@@ -14,18 +14,26 @@ const SETTLE_MS = 400;
 // The canvas samples a gradient, so allow a few levels either side of the stop colour.
 const near = (actual, expected, message) => assert.ok(actual.every((value, i) => Math.abs(value - expected[i]) <= 6), `${message}: got ${actual}`);
 
-let sandbox;
 let browser;
 let closing;
+const stopping = new AbortController();
+// Kept before it is awaited, so cleanup can still close a sandbox that was starting.
+const starting = startSandbox({ signal: stopping.signal });
 const cleanup = () => (closing ||= (async () => {
   await browser?.close().catch(() => {});
-  await sandbox?.close();
+  // A failed start has already removed what it made.
+  const started = await starting.catch(() => null);
+  await started?.close();
 })());
-// A CI timeout or Ctrl-C skips finally, so signals take the same cleanup path.
+// A CI timeout or Ctrl-C skips finally. The backend runs in its own process group, so it is
+// stopped at once: CI force-kills this group 5 s later, and Puppeteer exits on Ctrl-C.
 for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) {
-  process.once(signal, () => { void cleanup().finally(() => process.exit(code)); });
+  process.once(signal, () => {
+    stopping.abort();
+    void cleanup().finally(() => process.exit(code));
+  });
 }
-sandbox = await startSandbox();
+const sandbox = await starting;
 try {
   const register = await fetch(sandbox.api + '/api/auth/register', {
     method: 'POST', headers: { 'content-type': 'application/json' },

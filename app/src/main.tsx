@@ -130,6 +130,7 @@ import './game-dialogs.css';
 import './casino-rooms.css';
 // Brand colours stay last so they win over every older page skin.
 import './brand-colors.css';
+import './phone-clarity.css';
 import { installAutoSurfaces } from './components/autoSurfaces';
 
 // Remove credentials retained by older clients, even for already signed-in users.

@@ -16,8 +16,9 @@ const brightness = (hex) => {
 const token = (name) => css.match(new RegExp(`--${name}:\\s*(#[0-9a-f]{6})`, 'i'))?.[1];
 
 test('brand colours load after every page skin and start the Samsung painter', () => {
-  const imports = [...main.matchAll(/^import '\.\/[^']+\.css';$/gm)].map((match) => match.index);
-  assert.equal(main.lastIndexOf("import './brand-colors.css';"), imports.at(-1));
+  // Only the phone clarity layer (phone-clarity.css) may load after it.
+  const imports = [...main.matchAll(/^import '\.\/([^']+\.css)';$/gm)].map((match) => match[1]);
+  assert.deepEqual(imports.slice(-2), ['brand-colors.css', 'phone-clarity.css']);
   assert.match(main, /\);\ninstallAutoSurfaces\(\);\n/);
 });
 
@@ -86,4 +87,13 @@ test('painted controls keep their own positioning and white labels stay readable
     assert.ok(middle, `${name} has a middle stop`);
     assert.ok(1.05 / (luminance(middle) + 0.05) >= 4.5, `${name} middle ${middle} keeps white text readable`);
   }
+});
+
+test('the colour smoke cleans up a sandbox that is still starting when it is stopped', () => {
+  const smoke = read('../tools/brand-surface-browser-smoke.mjs');
+  const starting = smoke.indexOf('const starting = startSandbox({ signal: stopping.signal });');
+  assert.ok(starting > 0, 'startup is kept as a promise and can be stopped');
+  assert.ok(starting < smoke.indexOf("process.once(signal"), 'before any signal can arrive');
+  assert.match(smoke, /process\.once\(signal, \(\) => \{\s*stopping\.abort\(\);\s*void cleanup\(\)/, 'a signal stops the backend at once, before the slower cleanup');
+  assert.match(smoke, /const started = await starting\.catch\(\(\) => null\);\s*await started\?\.close\(\);/, 'cleanup waits for startup, then closes it');
 });

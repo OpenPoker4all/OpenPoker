@@ -39,7 +39,7 @@
   .platform-workspace .ow-site-actions button:first-child,
   .platform-workspace .ow-shortcuts button:first-child,
   .cashier-next, .op-promo > button, .mpp-apply, .profile-role-featured > button,
-  .pc-empty button
+  .pc-empty button, .phome .p-jump-go, .mc-row .mc-pill
 ) {
   --op-fill: red;
   background: var(--brand-red);
