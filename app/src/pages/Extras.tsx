@@ -250,7 +250,7 @@ export function Support() {
           <div className="card">
             <div className="panel-title">Contact support</div>
             <div className="field"><label>Subject</label><input placeholder="How can we help?" /></div>
-            <div className="field"><label>Message</label><textarea rows={5} placeholder="Describe the issue…" style={{ width: '100%', background: '#121212', border: '1px solid #343434', borderRadius: 5, color: '#eee', padding: 10 }} /></div>
+            <div className="field"><label>Message</label><textarea rows={5} placeholder="Describe the issue…" style={{ width: '100%', padding: 10 }} /></div>
             <button className="btn btn-red" onClick={() => toast({ kind: 'success', title: 'Message sent', body: 'Support usually replies within 24h.' })}>Send message</button>
             <div className="panel-title" style={{ marginTop: 18 }}>Responsible gaming</div>
             <p className="muted small">Account breaks and session reminders are not available. See Settings → Responsible gaming for details.</p>

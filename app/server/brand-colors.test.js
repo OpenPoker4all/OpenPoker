@@ -1,0 +1,89 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+const css = read('../src/brand-colors.css');
+const main = read('../src/main.tsx');
+const painter = read('../src/components/autoSurfaces.ts');
+
+// Samsung Internet's night filter rewrites text darker than about this brightness.
+const SAMSUNG_SAFE_TEXT = 210;
+const brightness = (hex) => {
+  const [r, g, b] = hex.match(/[0-9a-f]{2}/gi).map((part) => parseInt(part, 16));
+  return 0.299 * r + 0.587 * g + 0.114 * b;
+};
+const token = (name) => css.match(new RegExp(`--${name}:\\s*(#[0-9a-f]{6})`, 'i'))?.[1];
+
+test('brand colours load after every page skin and start the Samsung painter', () => {
+  const imports = [...main.matchAll(/^import '\.\/[^']+\.css';$/gm)].map((match) => match.index);
+  assert.equal(main.lastIndexOf("import './brand-colors.css';"), imports.at(-1));
+  assert.match(main, /\);\ninstallAutoSurfaces\(\);\n/);
+});
+
+test('every brand fill names its colour for the Samsung painter', () => {
+  for (const colour of ['red', 'green', 'orange']) {
+    const rule = css.match(new RegExp(`--op-fill: ${colour};[^}]*`))?.[0];
+    assert.ok(rule, `${colour} fill rule`);
+    assert.match(rule, new RegExp(`background: var\\(--brand-${colour}\\)`));
+  }
+  assert.match(css, /@property --op-fill \{ syntax: '\*'; inherits: false; \}/);
+  assert.doesNotMatch(css, /background: var\(--brand-gold\)/, 'gold is an outline, never a fill');
+});
+
+test('brand text colours stay bright enough for Samsung night mode', () => {
+  const textColours = [...css.matchAll(/(?<![-\w])color:\s*(#[0-9a-f]{6})/gi)].map((match) => match[1]);
+  for (const name of ['brand-text', 'brand-text-soft', 'brand-label', 'brand-gold-text']) textColours.push(token(name));
+  assert.ok(textColours.length > 6);
+  for (const colour of textColours) {
+    assert.ok(brightness(colour) >= SAMSUNG_SAFE_TEXT, `${colour} is ${brightness(colour).toFixed(0)}`);
+  }
+});
+
+test('the Samsung painter only adds canvases to marked brand fills', () => {
+  assert.match(painter, /getPropertyValue\('--op-fill'\)/);
+  assert.match(painter, /if \(!samsungPaintEnabled \|\| !root\) return;/);
+  assert.match(painter, /if \(canvas\.dataset\.fill === fill\) return;/, 'unchanged fills are not repainted');
+  assert.match(painter, /existing\?\.remove\(\);/, 'a control that loses its fill loses its canvas');
+  assert.match(painter, /if \(style\.position === 'static'\) \(control as HTMLElement\)\.dataset\.opSurface = 'static';/);
+  assert.match(painter, /canvas\.setAttribute\('aria-hidden', 'true'\)/);
+  assert.match(painter, /droppedSurface\(record\.removedNodes\)/);
+});
+
+test('Club request and paid entry buttons carry their meaning', () => {
+  const organizers = read('../src/pages/Organizers.tsx');
+  assert.match(organizers, /className="org-approve" disabled=\{Boolean\(busy\)\} onClick=\{\(\) => void act\(`approve:/);
+  assert.match(organizers, /className="org-reject" disabled=\{Boolean\(busy\)\} onClick=\{\(\) => void act\(`reject:/);
+  assert.equal(organizers.match(/className="org-primary org-pay"/g)?.length, 2);
+  assert.match(css, /\.org-requests \.org-approve/);
+  assert.match(css, /\.org-primary\.org-pay \{\n  --op-fill: orange;/);
+});
+
+test('table empty states span their columns', () => {
+  assert.match(css, /td\.empty-state \{ display: table-cell;/);
+});
+
+test('on phones Approve and Reject share their row equally', () => {
+  assert.match(css, /@media \(max-width: 620px\) \{\n  :not\(#_\) :is\(\.org-page, \.org-modal\) \.org-requests article \{ display: flex; flex-wrap: wrap;/);
+  assert.match(css, /\.org-requests article > button \{ flex: 1 1 0; min-height: 44px; \}/);
+});
+
+test('payments outrank the red main-action list', () => {
+  assert.match(css, /:not\(#_\):not\(#_\) :is\(\.org-page, \.org-modal\) \.org-primary\.org-pay \{/);
+});
+
+test('painted controls keep their own positioning and white labels stay readable', () => {
+  assert.match(css, /\[data-op-surface="static"\]:has\(> canvas\.op-auto-surface\) \{ position: relative; \}/);
+  assert.doesNotMatch(css, /:has\(> canvas\.op-auto-surface\) \{ isolation: isolate; position: relative; \}/);
+  // White on each middle stop must reach 4.5:1.
+  const luminance = (hex) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  for (const name of ['red', 'green', 'orange']) {
+    const middle = css.match(new RegExp(`--brand-${name}: linear-gradient\\(180deg, #[0-9a-f]{6} 0%, (#[0-9a-f]{6}) 48%`))?.[1];
+    assert.ok(middle, `${name} has a middle stop`);
+    assert.ok(1.05 / (luminance(middle) + 0.05) >= 4.5, `${name} middle ${middle} keeps white text readable`);
+  }
+});

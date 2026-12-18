@@ -1,4 +1,3 @@
-import { GoldSurfaceLabel } from './BrowserSurface';
 import { useApp } from '../lib/store';
 
 const WORKSPACES = [
@@ -19,7 +18,6 @@ export function ProfileWorkspaceTabs({ active }: { active?: 'contributor' | 'org
       className={activeRoute === workspace.route ? 'active' : undefined}
       aria-current={activeRoute === workspace.route ? 'page' : undefined}
       onClick={() => navigate(workspace.route)}
-    >{active === 'marketplace' && activeRoute === workspace.route
-      ? <GoldSurfaceLabel>{workspace.label}</GoldSurfaceLabel> : workspace.label}</button>)}
+    >{workspace.label}</button>)}
   </nav>;
 }

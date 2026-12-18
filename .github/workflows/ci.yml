@@ -249,6 +249,10 @@ jobs:
         timeout-minutes: 3
         run: node tools/organizer-workspace-browser-smoke.mjs
 
+      - name: Verify Samsung brand fills are painted in Chrome
+        timeout-minutes: 3
+        run: node tools/brand-surface-browser-smoke.mjs
+
       - name: Verify shown cards rest in front of each player and cover nothing in Chrome
         timeout-minutes: 8
         run: node tools/show-cards-centre-browser-smoke.mjs

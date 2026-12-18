@@ -128,6 +128,9 @@ import './player-services.css';
 import './game-lobbies.css';
 import './game-dialogs.css';
 import './casino-rooms.css';
+// Brand colours stay last so they win over every older page skin.
+import './brand-colors.css';
+import { installAutoSurfaces } from './components/autoSurfaces';
 
 // Remove credentials retained by older clients, even for already signed-in users.
 try { localStorage.removeItem('ggpoker.rememberPassword'); } catch { /* storage unavailable */ }
@@ -144,6 +147,7 @@ createRoot(document.getElementById('root')!).render(
     </I18nProvider>
   </VersionGate>
 );
+installAutoSurfaces();
 
 // Production only: the service worker makes the phone client installable and
 // keeps the shell available on a weak connection. It stays out of the Vite dev
