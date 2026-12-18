@@ -158,6 +158,7 @@ import { createAdminOrganizersRoutes } from './admin-organizers.js';
 import { createAdminCreatorsRoutes } from './admin-creators.js';
 import { createAdminCasinoRoutes, checkCasinoGameAllowed } from './admin-casino.js';
 import { createAdminSupportRoutes } from './admin-support.js';
+import { createSupportRequestRoutes } from './support-requests.js';
 import { createMarketplaceRoutes } from './marketplace.js';
 import { createGitHubStarRoutes } from './github-star.js';
 import { createMarketplaceCommerce } from './marketplace-commerce.js';
@@ -2699,6 +2700,7 @@ const handleAdminSupportRoute = createAdminSupportRoutes({
   nervixPayConnections, publishSundayCrowns, bjHands: BJ_HANDS, crashRounds: CRASH_ROUNDS,
   json, requireAdmin, readBody,
 });
+const handleSupportRequestRoute = createSupportRequestRoutes({ db, json, readBody, requireUser, requireAdmin, notifyUser });
 
 /**
  * Flip a tournament from registering to running and seat its whole field.
@@ -5607,6 +5609,8 @@ const server = http.createServer(async (req, res) => {
         WHERE (m.from_id = ? AND m.to_id = ?) OR (m.from_id = ? AND m.to_id = ?) ORDER BY m.id ASC LIMIT 200`).all(u.id, peer, peer, u.id);
       return json(res, 200, { messages: rows });
     }
+
+    if (await handleSupportRequestRoute(req, res, url)) return;
 
     if (p === '/api/chat') {
       const rows = db.prepare(`SELECT * FROM chat_messages WHERE channel='lobby' ORDER BY id DESC LIMIT 50`).all().reverse();

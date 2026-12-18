@@ -7,6 +7,7 @@ import { sound } from '../lib/sound';
 import { PageShell, SubNav } from '../components/PageShell';
 import { Avatar } from '../components/Avatar';
 import { HandDetailModal } from '../components/HandDetailModal';
+import { SupportContact } from '../components/SupportContact';
 import { avatarChoices, fileToAvatar } from '../lib/avatar';
 import { appLocale } from '../lib/appLocale';
 
@@ -223,7 +224,6 @@ export function HandHistory() {
 }
 
 export function Support() {
-  const { toast } = useApp();
   const [open, setOpen] = useState(0);
   const faq = [
     ['Which balance am I using?', 'Free demo balances have no cash value. Paid service credits and organizer Cash Chips are separate when enabled. Cash Chips work only with their issuing organizer, who sets and fulfills any external payment or buyback terms.'],
@@ -249,9 +249,7 @@ export function Support() {
           </div>
           <div className="card">
             <div className="panel-title">Contact support</div>
-            <div className="field"><label>Subject</label><input placeholder="How can we help?" /></div>
-            <div className="field"><label>Message</label><textarea rows={5} placeholder="Describe the issue…" style={{ width: '100%', padding: 10 }} /></div>
-            <button className="btn btn-red" onClick={() => toast({ kind: 'success', title: 'Message sent', body: 'Support usually replies within 24h.' })}>Send message</button>
+            <SupportContact />
             <div className="panel-title" style={{ marginTop: 18 }}>Responsible gaming</div>
             <p className="muted small">Account breaks and session reminders are not available. See Settings → Responsible gaming for details.</p>
           </div>

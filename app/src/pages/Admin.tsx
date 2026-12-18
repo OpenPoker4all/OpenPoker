@@ -18,6 +18,7 @@ import { AdminTransactions } from '../components/AdminTransactions';
 import { AdminRestore } from '../components/AdminRestore';
 import { AdminSnapshots } from '../components/AdminSnapshots';
 import { AdminStuckFlows } from '../components/AdminStuckFlows';
+import { AdminSupportRequests } from '../components/AdminSupportRequests';
 import { AdminGrantDialog } from '../components/AdminGrantDialog';
 import { AdminMarketplace } from '../components/AdminMarketplace';
 import { AdminOrganizers } from '../components/AdminOrganizers';
@@ -51,6 +52,7 @@ const SECTIONS = [
   { key: 'organizers', group: 'Ecosystem & Support', label: 'Organizers', icon: 'M3 10l9-6 9 6-9 6-9-6zM5 13v6l7 4 7-4v-6' },
   { key: 'creators', group: 'Ecosystem & Support', label: 'Creators', icon: 'M12 3l2.6 5.3L20 9l-4 3.9.9 5.5L12 15.8l-4.9 2.6.9-5.5L4 9l5.4-.7z' },
   { key: 'users', group: 'Ecosystem & Support', label: 'Users', icon: 'M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 20v-1a6 5 0 0 1 14 0v1M16 5a4 4 0 0 1 0 7m2 3q4 1 4 5' },
+  { key: 'support', group: 'Ecosystem & Support', label: 'Support requests', icon: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5' },
   { key: 'reports', group: 'Ecosystem & Support', label: 'Player reports', icon: 'M5 21V3c6-4 9 5 15 1v10c-6 4-9-5-15-1' },
   { key: 'chatmod', group: 'Ecosystem & Support', label: 'Chat moderation', icon: 'M3 4h18v13H9l-6 4zM7 9h10m-10 4h6' },
   { key: 'marketplace', group: 'Commerce & Payments', label: 'Marketplace', icon: 'M3 10l2-6h14l2 6a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0M5 13v7h14v-7' },
@@ -89,6 +91,7 @@ const AREA_DESCRIPTIONS: Record<string, string> = {
   casino: 'Control house casino games, bet limits, slots, stuck rounds and Gamingo.',
   banners: 'Manage in-app banners and promotions.',
   branding: 'Update the OpenPlayers logo, images and visual identity.',
+  support: 'Answer what players send from Help & Support; replies arrive in their Messages.',
   reports: 'Review player reports and track resolutions.',
   chatmod: 'Moderate table chat.',
   missions: 'Set up missions and virtual chip rewards.',
@@ -534,6 +537,9 @@ export function Admin() {
                   <span className="admin-attention-title">Owner Attention Queue</span>
                   <button type="button" className={`admin-attn-pill${attention.openReports > 0 ? ' is-alert' : ''}`} onClick={() => openSection('reports')}>
                     <b>{attention.openReports}</b> Open reports
+                  </button>
+                  <button type="button" className={`admin-attn-pill${attention.openSupportRequests > 0 ? ' is-alert' : ''}`} onClick={() => openSection('support')}>
+                    <b>{attention.openSupportRequests}</b> Support requests
                   </button>
                   <button type="button" className={`admin-attn-pill${attention.pendingMarketplaceRequests > 0 ? ' is-alert' : ''}`} onClick={() => openSection('marketplace')}>
                     <b>{attention.pendingMarketplaceRequests}</b> Marketplace requests
@@ -1226,6 +1232,7 @@ export function Admin() {
           {section === 'audit' && <AdminAuditLog />}
           {section === 'snapshots' && <AdminSnapshots />}
           {section === 'stuck' && <AdminStuckFlows />}
+          {section === 'support' && <AdminSupportRequests />}
 
           {section === 'chat' && (
             <>
