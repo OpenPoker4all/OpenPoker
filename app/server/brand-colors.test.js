@@ -57,10 +57,19 @@ test('a selected gold choice stays visibly different from the quiet choices besi
     assert.notEqual(value(ghost.body, property), value(gold.body, property), `${property} differs`);
   }
   assert.match(value(gold.body, 'border'), /var\(--brand-gold-edge\)/, 'the selected choice keeps the gold outline');
-  for (const [file, pattern] of [
-    ['../src/pages/Slots.tsx', /aria-pressed=\{bet === b\}/],
-    ['../src/pages/Casino.tsx', /aria-pressed=\{g\.pick === k\}/],
-  ]) assert.match(read(file), pattern, `${file} announces the chosen option`);
+  assert.match(read('../src/pages/Slots.tsx'), /aria-pressed=\{bet === b\}/, 'the chosen Slots bet is announced');
+});
+
+test('a table-game pick places a bet at once: gold when last chosen, quiet otherwise, never a toggle', () => {
+  const casino = read('../src/pages/Casino.tsx');
+  assert.equal((casino.match(/g\.pick === k \? 'btn-gold' : 'btn-ghost'/g) || []).length, 3,
+    'Baccarat, Dragon Tiger and Sic Bo picks: the gold outline marks the chosen one, the rest are quiet');
+  assert.match(casino, /g\.pick === 'total' \+ t \? 'btn-gold' : 'btn-ghost'/, 'an exact Sic Bo total is marked the same way');
+  assert.doesNotMatch(casino, /g\.pick === k \? 'btn-gold' : 'btn-dark'/, 'gold and dark share one outline, so a dark pick looks chosen');
+  assert.doesNotMatch(casino, /aria-pressed=\{g\.pick/, 'a bet button is an action, not a toggle');
+  assert.equal((casino.match(/<LastBet bet=\{g\.lastBet\}/g) || []).length, 3, 'each table game announces its last bet');
+  assert.match(casino, /function LastBet\([^)]*\)[\s\S]{0,400}aria-live="polite"/, 'the last bet is read out when it changes');
+  assert.match(casino, /setLastBet\(\{ pick: p, amount: bet \}\)/, 'only a placed bet is announced');
 });
 
 test('a disabled gold, dark or quiet button fades like a disabled main action', () => {

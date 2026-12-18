@@ -550,6 +550,8 @@ function useTableGame(game: string) {
   const [pick, setPick] = useState('player');
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState<any>(null);
+  // The last bet the server took: the pick buttons place a bet at once, so this says what was bet.
+  const [lastBet, setLastBet] = useState<LastBetPlaced | null>(null);
   const play = async (choice?: string) => {
     if (!user) { navigate('/login'); return; }
     const p = choice ?? pick;
@@ -561,13 +563,26 @@ function useTableGame(game: string) {
       }).then((x) => x.json());
       if (r.error) throw new Error(r.error);
       setRes(r);
+      setLastBet({ pick: p, amount: bet });
       sound.play(r.payout ? 'win' : 'fold', { volume: r.payout ? .9 : .45 });
       if (r.payout) toast({ kind: 'reward', title: 'You win!', body: playMoney(r.payout) });
       await refreshUser();
     } catch (e: any) { toast({ kind: 'error', title: 'Game', body: e.message }); }
     finally { setBusy(false); }
   };
-  return { user, bet, setBet, pick, setPick, busy, res, play };
+  return { user, bet, setBet, pick, setPick, busy, res, play, lastBet };
+}
+
+type LastBetPlaced = { pick: string; amount: number };
+
+/** Reads out each bet a pick button placed ("Last bet: 100 on Banker"); the buttons are actions, not toggles. */
+function LastBet({ bet, labels }: { bet: LastBetPlaced | null; labels: Record<string, string> }) {
+  const label = bet ? labels[bet.pick] ?? (bet.pick.startsWith('total') ? `Total ${bet.pick.slice(5)}` : bet.pick) : '';
+  return (
+    <div className="muted small" aria-live="polite" style={{ marginTop: 6, minHeight: '1.2em' }}>
+      {bet ? `Last bet: ${playMoney(bet.amount)} on ${label}` : ''}
+    </div>
+  );
 }
 
 export function Baccarat({ onTab }: { onTab?: (key: string) => void }) {
@@ -596,10 +611,11 @@ export function Baccarat({ onTab }: { onTab?: (key: string) => void }) {
               <Chips bet={g.bet} select={g.setBet} disabled={g.busy} />
             </div>
             {[['player', 'Player', '1:1'], ['banker', 'Banker', '0.95:1'], ['tie', 'Tie', '8:1']].map(([k, label, odds]) => (
-              <button key={k} className={'btn btn-block ' + (g.pick === k ? 'btn-gold' : 'btn-dark')} style={{ marginBottom: 6 }} onClick={() => { g.setPick(k); g.play(k); }} disabled={g.busy}>
+              <button key={k} className={'btn btn-block ' + (g.pick === k ? 'btn-gold' : 'btn-ghost')} style={{ marginBottom: 6 }} onClick={() => { g.setPick(k); g.play(k); }} disabled={g.busy}>
                 Bet on {label} <span className="muted small" style={{ marginLeft: 6 }}>{odds}</span>
               </button>
             ))}
+            <LastBet bet={g.lastBet} labels={{ player: 'Player', banker: 'Banker', tie: 'Tie' }} />
             <div className="kv" style={{ marginTop: 10 }}><span>Balance</span><b>{playMoney(g.user?.balance ?? 0)}</b></div>
           </div>
         </div>
@@ -634,10 +650,11 @@ export function DragonTiger({ onTab }: { onTab?: (key: string) => void }) {
               <Chips bet={g.bet} select={g.setBet} disabled={g.busy} />
             </div>
             {[['dragon', 'Dragon', '1:1'], ['tiger', 'Tiger', '1:1'], ['tie', 'Tie', '8:1']].map(([k, label, odds]) => (
-              <button key={k} className={'btn btn-block ' + (g.pick === k ? 'btn-gold' : 'btn-dark')} style={{ marginBottom: 6 }} onClick={() => { g.setPick(k); g.play(k); }} disabled={g.busy}>
+              <button key={k} className={'btn btn-block ' + (g.pick === k ? 'btn-gold' : 'btn-ghost')} style={{ marginBottom: 6 }} onClick={() => { g.setPick(k); g.play(k); }} disabled={g.busy}>
                 Bet on {label} <span className="muted small" style={{ marginLeft: 6 }}>{odds}</span>
               </button>
             ))}
+            <LastBet bet={g.lastBet} labels={{ dragon: 'Dragon', tiger: 'Tiger', tie: 'Tie' }} />
             <div className="kv" style={{ marginTop: 10 }}><span>Balance</span><b>{playMoney(g.user?.balance ?? 0)}</b></div>
           </div>
         </div>
@@ -678,15 +695,16 @@ export function SicBo({ onTab }: { onTab?: (key: string) => void }) {
             </div>
             <div className="row" style={{ flexWrap: 'wrap', gap: 4 }}>
               {[['small', 'Small 4-10'], ['big', 'Big 11-17'], ['triple', 'Any triple']].map(([k, label]) => (
-                <button disabled={g.busy} key={k} className={'btn btn-sm ' + (g.pick === k ? 'btn-gold' : 'btn-ghost')} aria-pressed={g.pick === k} onClick={() => { g.setPick(k); g.play(k); }}>{label}</button>
+                <button disabled={g.busy} key={k} className={'btn btn-sm ' + (g.pick === k ? 'btn-gold' : 'btn-ghost')} onClick={() => { g.setPick(k); g.play(k); }}>{label}</button>
               ))}
             </div>
             <div className="muted small" style={{ marginTop: 10 }}>Exact total</div>
             <div className="row" style={{ flexWrap: 'wrap', gap: 3 }}>
               {totals.map((t) => (
-                <button disabled={g.busy} key={t} className="btn btn-ghost btn-sm" style={{ minWidth: 34 }} onClick={() => { g.setPick('total' + t); g.play('total' + t); }}>{t}</button>
+                <button disabled={g.busy} key={t} className={'btn btn-sm ' + (g.pick === 'total' + t ? 'btn-gold' : 'btn-ghost')} style={{ minWidth: 34 }} onClick={() => { g.setPick('total' + t); g.play('total' + t); }}>{t}</button>
               ))}
             </div>
+            <LastBet bet={g.lastBet} labels={{ small: 'Small 4-10', big: 'Big 11-17', triple: 'Any triple' }} />
             <div className="kv" style={{ marginTop: 10 }}><span>Balance</span><b>{playMoney(g.user?.balance ?? 0)}</b></div>
           </div>
         </div>
