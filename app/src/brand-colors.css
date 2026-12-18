@@ -92,7 +92,8 @@
   .marketplace .mp-product .mp-card-cta,
   .platform-workspace .ow-site-actions button + button,
   .platform-workspace .ow-shortcuts button + button,
-  .ma-cashier, .pc-tools button
+  .ma-cashier, .pc-tools button,
+  .op-club-site :is(.club-front, .club-invite) .th-btn:not(.th-btn-primary), .op-club-site .club-share
 ) {
   background: var(--brand-gold-wash);
   border: 1.5px solid var(--brand-gold-edge);
