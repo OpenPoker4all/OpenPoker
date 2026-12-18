@@ -25,14 +25,15 @@ function makeHarness(t) {
   const handle = createSupportRequestRoutes({
     db,
     json,
-    readBody: async (req) => req.body,
+    // beforeBody stands in for whatever lands while the request body is still arriving.
+    readBody: async (req) => { await req.beforeBody?.(); return req.body; },
     requireUser: (req, res) => req.user || (json(res, 401, { error: 'unauthorized' }), null),
     requireAdmin: (req, res) => (req.user?.is_admin ? req.user : (json(res, 403, { error: 'admin only' }), null)),
     notifyUser: (id, event) => notified.push({ id, event }),
   });
-  const call = async (method, path, user, body) => {
+  const call = async (method, path, user, body, { beforeBody } = {}) => {
     const res = {};
-    const handled = await handle({ method, user, body }, res, new URL(path, 'http://x'));
+    const handled = await handle({ method, user, body, beforeBody }, res, new URL(path, 'http://x'));
     return { handled, ...res };
   };
   return { db, call, notified };
@@ -100,6 +101,7 @@ test('staff see open requests first and answer them as a direct message', async 
   const queue = await call('GET', '/api/admin/support', ADMIN);
   assert.equal(queue.status, 200);
   assert.deepEqual(queue.body.requests.map((r) => r.id), [second, first]);
+  assert.equal(queue.body.openCount, 2, 'the queue reports how many are waiting');
   assert.equal(queue.body.requests[1].nick, PLAYER.nick);
   assert.equal(queue.body.requests[1].body, good.message);
 
@@ -118,6 +120,31 @@ test('staff see open requests first and answer them as a direct message', async 
 
   const after = await call('GET', '/api/admin/support', ADMIN);
   assert.deepEqual(after.body.requests.map((r) => [r.id, r.status]), [[second, 'open'], [first, 'answered']]);
+  assert.equal(after.body.openCount, 1, 'an answered request no longer counts as waiting');
+});
+
+test('a close that lands while a reply is arriving wins, and no message is sent', async (t) => {
+  const { db, call, notified } = makeHarness(t);
+  const id = (await call('POST', '/api/support', PLAYER, good)).body.id;
+  const closeDuringBody = () => call('POST', `/api/admin/support/${id}`, ADMIN, { action: 'close' });
+  const out = await call('POST', `/api/admin/support/${id}`, ADMIN, { action: 'reply', message: 'Here is your answer.' }, { beforeBody: closeDuringBody });
+  assert.equal(out.status, 409);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM direct_messages').get().n, 0);
+  assert.deepEqual(notified, []);
+  assert.equal(db.prepare('SELECT status FROM support_requests WHERE id = ?').get(id).status, 'closed');
+});
+
+test('a chat-muted staff account cannot reply, as in Messages', async (t) => {
+  const { db, call, notified } = makeHarness(t);
+  const id = (await call('POST', '/api/support', PLAYER, good)).body.id;
+  const out = await call('POST', `/api/admin/support/${id}`, { ...ADMIN, chat_muted: 1 }, { action: 'reply', message: 'Muted but trying.' });
+  assert.equal(out.status, 403);
+  assert.match(out.body.error, /muted/i);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM direct_messages').get().n, 0);
+  assert.deepEqual(notified, []);
+  assert.equal(db.prepare('SELECT status FROM support_requests WHERE id = ?').get(id).status, 'open');
+  assert.equal((await call('POST', `/api/admin/support/${id}`, { ...ADMIN, chat_muted: 1 }, { action: 'close' })).status, 200,
+    'closing sends nothing, so a muted account may still close');
 });
 
 test('staff close a request, and a closed request takes no reply', async (t) => {
@@ -165,6 +192,16 @@ test('the Help page sends the contact form to the server', () => {
   assert.match(form, /#\/my-page\?tab=messages/, 'the form says where replies arrive');
   assert.match(form, /htmlFor="support-subject"/);
   assert.match(form, /htmlFor="support-message"/);
+  assert.match(form, /setSubject\(\(current\) => \(current\.trim\(\) === sentSubject \? '' : current\)\)/, 'an edit made while sending is kept');
+  assert.match(form, /setMessage\(\(current\) => \(current\.trim\(\) === sentMessage \? '' : current\)\)/);
+});
+
+test('the staff pane keeps edits made while sending, and waits for one action at a time', () => {
+  const pane = read('../src/components/AdminSupportRequests.tsx');
+  assert.match(pane, /if \(\(all\[request\.id\] \|\| ''\) !== sent\) return all;/, 'a draft changed while sending is not cleared');
+  assert.match(pane, /const busy = busyId !== null;/, 'every action button waits while any action runs');
+  assert.doesNotMatch(pane, /busyId === request\.id/);
+  assert.match(pane, /onOpenCountRef\.current\?\.\(openCount\)/, 'the waiting count is reported each time the list loads');
 });
 
 test('the server mounts the routes and the owner queue counts open requests', () => {
@@ -175,6 +212,8 @@ test('the server mounts the routes and the owner queue counts open requests', ()
   assert.match(queue, /openSupportRequests: safeCount\(db, "SELECT COUNT\(\*\) AS n FROM support_requests WHERE status = 'open'"\)/);
   const admin = read('../src/pages/Admin.tsx');
   assert.match(admin, /key: 'support'/);
-  assert.match(admin, /section === 'support' && <AdminSupportRequests \/>/);
+  assert.match(admin, /section === 'support' && <AdminSupportRequests onOpenCount=\{setSupportWaiting\} \/>/);
+  assert.match(admin, /setAttention\(\(current\) => \(current \? \{ \.\.\.current, openSupportRequests: count \} : current\)\)/,
+    'a reply or close updates the queue pill');
   assert.match(admin, /attention\.openSupportRequests/);
 });

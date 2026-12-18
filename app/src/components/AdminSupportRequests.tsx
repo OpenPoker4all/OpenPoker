@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { adminOwnerApi, fmtLocalDate, type AdminSupportRequest } from '../lib/admin-owner-api';
 import { useApp } from '../lib/store';
 import { actionFailedToast } from '../lib/adminActionToast';
@@ -7,15 +7,24 @@ const REPLY_MAX = 400;
 const STATUS_LABEL: Record<AdminSupportRequest['status'], string> = { open: 'Open', answered: 'Answered', closed: 'Closed' };
 const STATUS_TAG: Record<AdminSupportRequest['status'], string> = { open: 'red', answered: 'live', closed: '' };
 
-/** Admin console "Support requests": what players sent from Help & Support, answered as a direct message. */
-export function AdminSupportRequests() {
+/**
+ * Admin console "Support requests": what players sent from Help & Support, answered as a direct message.
+ * onOpenCount hears the number still waiting each time the list loads, so the console's badge stays true.
+ */
+export function AdminSupportRequests({ onOpenCount }: { onOpenCount?: (count: number) => void } = {}) {
   const { toast } = useApp();
+  const onOpenCountRef = useRef(onOpenCount);
+  useEffect(() => { onOpenCountRef.current = onOpenCount; }, [onOpenCount]);
   const [requests, setRequests] = useState<AdminSupportRequest[] | null>(null);
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const [busyId, setBusyId] = useState<number | null>(null);
 
   const load = useCallback(async () => {
-    try { setRequests((await adminOwnerApi.supportRequests()).requests); }
+    try {
+      const { requests: loaded, openCount } = await adminOwnerApi.supportRequests();
+      setRequests(loaded);
+      onOpenCountRef.current?.(openCount);
+    }
     catch (e: unknown) { toast(actionFailedToast('Load support requests', e)); setRequests([]); }
   }, [toast]);
 
@@ -36,8 +45,14 @@ export function AdminSupportRequests() {
   };
 
   const sendReply = (request: AdminSupportRequest) => run(request.id, 'Reply sent to ' + (request.nick || 'the player'), async () => {
-    await adminOwnerApi.supportReply(request.id, drafts[request.id] || '');
-    setDrafts(({ [request.id]: _sent, ...rest }) => rest);
+    const sent = drafts[request.id] || '';
+    await adminOwnerApi.supportReply(request.id, sent);
+    // Clear the draft only if it is still what was sent: an edit made while sending stays.
+    setDrafts((all) => {
+      if ((all[request.id] || '') !== sent) return all;
+      const { [request.id]: _sent, ...rest } = all;
+      return rest;
+    });
   });
 
   const open = requests?.filter((r) => r.status === 'open').length ?? 0;
@@ -54,7 +69,8 @@ export function AdminSupportRequests() {
       {requests?.length === 0 && <div className="admin-card"><div className="empty-state">No support requests yet.</div></div>}
       {requests?.map((request) => {
         const draft = drafts[request.id] || '';
-        const busy = busyId === request.id;
+        // One action runs at a time, so every button waits while any request is being sent.
+        const busy = busyId !== null;
         return (
           <article key={request.id} className="admin-card" aria-labelledby={`support-${request.id}-subject`}>
             <div className="between">

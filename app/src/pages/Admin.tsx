@@ -2,7 +2,7 @@ import { useI18n } from '../lib/i18n';
 import { WorkspaceMark } from '../components/WorkspaceMark';
 import { localDateTime } from '../lib/localDateTime';
 import { tournamentMoney } from '../lib/tournamentMoney';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api, getToken, money, User, AdminUserStatus } from '../lib/api';
 import { useApp } from '../lib/store';
 import { ADMIN_PRIVATE_URL, isPrivateAdminRefusal } from '../lib/adminAccess';
@@ -160,6 +160,8 @@ export function Admin() {
   const [provision, setProvision] = useState({ role: 'organizer', login: '', nick: '', password: '', description: '', entryFee: '1.00', nervixpayMerchantId: '' });
   const [provisionBusy, setProvisionBusy] = useState(false);
   const [attention, setAttention] = useState<AdminAttention | null>(null);
+  // The Support requests pane reports the waiting count whenever it loads, so the queue pill follows replies and closes.
+  const setSupportWaiting = useCallback((count: number) => setAttention((current) => (current ? { ...current, openSupportRequests: count } : current)), []);
   const [playerDrawerId, setPlayerDrawerId] = useState<number | null>(null);
   const [tableQuery, setTableQuery] = useState('');
   const [tableScope, setTableScope] = useState<'all' | 'public' | 'private' | 'chip' | 'live'>('all');
@@ -1232,7 +1234,7 @@ export function Admin() {
           {section === 'audit' && <AdminAuditLog />}
           {section === 'snapshots' && <AdminSnapshots />}
           {section === 'stuck' && <AdminStuckFlows />}
-          {section === 'support' && <AdminSupportRequests />}
+          {section === 'support' && <AdminSupportRequests onOpenCount={setSupportWaiting} />}
 
           {section === 'chat' && (
             <>

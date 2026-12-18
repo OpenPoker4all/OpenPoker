@@ -547,7 +547,8 @@ function GameCardRow({ cards }: { cards: string[] }) {
 function useTableGame(game: string) {
   const { user, refreshUser, toast, navigate } = useApp();
   const [bet, setBet] = useState(100);
-  const [pick, setPick] = useState('player');
+  // No pick until the player bets, so no button looks chosen on arrival.
+  const [pick, setPick] = useState('');
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState<any>(null);
   // The last bet the server took: the pick buttons place a bet at once, so this says what was bet.
