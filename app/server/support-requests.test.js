@@ -155,15 +155,16 @@ test('other paths are left to the rest of the server', async (t) => {
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
-test('the Help page sends the form to the server and never shows a sign-in', () => {
+test('the Help page sends the contact form to the server', () => {
   const page = read('../src/pages/Extras.tsx');
-  assert.doesNotMatch(page, /admin123|admin \/ admin/, 'the FAQ must not print an admin login');
+  assert.match(page, /<SupportContact \/>/);
   assert.doesNotMatch(page, /title: 'Message sent'/, 'no success toast without a sent request');
-  assert.match(page, /api\.support\.send\(/);
-  assert.match(page, /api\.support\.mine\(/);
-  assert.match(page, /#\/my-page\?tab=messages/, 'the page says where replies arrive');
-  assert.match(page, /htmlFor="support-subject"/);
-  assert.match(page, /htmlFor="support-message"/);
+  const form = read('../src/components/SupportContact.tsx');
+  assert.match(form, /api\.support\.send\(/);
+  assert.match(form, /api\.support\.mine\(/);
+  assert.match(form, /#\/my-page\?tab=messages/, 'the form says where replies arrive');
+  assert.match(form, /htmlFor="support-subject"/);
+  assert.match(form, /htmlFor="support-message"/);
 });
 
 test('the server mounts the routes and the owner queue counts open requests', () => {

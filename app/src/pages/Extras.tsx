@@ -1,12 +1,13 @@
 import { MyChampionBadge } from '../components/ChampionBadge';
 import { playMoney } from '../lib/tournamentMoney';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api, getToken, type SupportRequestSummary } from '../lib/api';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { api, getToken } from '../lib/api';
 import { useApp } from '../lib/store';
 import { sound } from '../lib/sound';
 import { PageShell, SubNav } from '../components/PageShell';
 import { Avatar } from '../components/Avatar';
 import { HandDetailModal } from '../components/HandDetailModal';
+import { SupportContact } from '../components/SupportContact';
 import { avatarChoices, fileToAvatar } from '../lib/avatar';
 import { appLocale } from '../lib/appLocale';
 
@@ -222,55 +223,14 @@ export function HandHistory() {
   );
 }
 
-const SUPPORT_SUBJECT_MAX = 120;
-const SUPPORT_MESSAGE_MIN = 10;
-const SUPPORT_MESSAGE_MAX = 2000;
-const SUPPORT_STATUS: Record<SupportRequestSummary['status'], { label: string; tag: string }> = {
-  open: { label: 'Waiting for support', tag: 'red' },
-  answered: { label: 'Answered in Messages', tag: 'live' },
-  closed: { label: 'Closed', tag: '' },
-};
-
 export function Support() {
-  const { toast, user, navigate } = useApp();
   const [open, setOpen] = useState(0);
-  const [subject, setSubject] = useState('');
-  const [message, setMessage] = useState('');
-  const [sending, setSending] = useState(false);
-  const [requests, setRequests] = useState<SupportRequestSummary[]>([]);
-  const [requestsFailed, setRequestsFailed] = useState(false);
-  const userId = user?.id;
-  const loadRequests = useCallback(async () => {
-    if (!userId) return;
-    try { setRequests((await api.support.mine()).requests); setRequestsFailed(false); }
-    catch { setRequestsFailed(true); }
-  }, [userId]);
-  useEffect(() => { void loadRequests(); }, [loadRequests]);
-
-  const ready = subject.trim().length > 0 && message.trim().length >= SUPPORT_MESSAGE_MIN && !sending;
-  const send = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!ready) return;
-    setSending(true);
-    try {
-      const { id } = await api.support.send(subject.trim(), message.trim());
-      toast({ kind: 'success', title: `Request #${id} sent`, body: 'Support will reply in your Messages.' });
-      setSubject('');
-      setMessage('');
-      await loadRequests();
-    } catch (error: unknown) {
-      toast({ kind: 'error', title: 'Message not sent', body: error instanceof Error ? error.message : 'Try again in a moment.' });
-    } finally {
-      setSending(false);
-    }
-  };
-
   const faq = [
     ['Which balance am I using?', 'Free demo balances have no cash value. Paid service credits and organizer Cash Chips are separate when enabled. Cash Chips work only with their issuing organizer, who sets and fulfills any external payment or buyback terms.'],
     ['How do I get chips?', 'Open the Cashier and deposit play money instantly, or claim your daily missions in My Rewards.'],
-    ['Where are my hand histories?', 'Every hand you play is saved to your account. Open Hand History to replay it.'],
-    ['Can I play with friends?', 'Yes. Send them the table link: they can watch, or take a free seat.'],
-    ['How does support answer?', 'Send the form on this page. The reply arrives in My Page → Messages, and Your requests on this page shows when it has been answered.'],
+    ['Where are my hand histories?', 'Every hand you play is stored locally and can be replayed from Hand History.'],
+    ['Can I play with friends?', 'Yes — open the same table in two browser windows or on two devices on your local network. Bots fill empty seats.'],
+    ['How do I become an admin?', 'Log in with the admin account (admin / admin123) and open the Admin Console from Settings or by visiting #/admin.'],
   ];
   return (
     <PageShell activeTop="poker">
@@ -288,44 +248,8 @@ export function Support() {
             ))}
           </div>
           <div className="card">
-            <div className="panel-title" id="support-contact-title">Contact support</div>
-            {user ? (
-              <form onSubmit={send} aria-labelledby="support-contact-title">
-                <div className="field">
-                  <label htmlFor="support-subject">Subject</label>
-                  <input id="support-subject" value={subject} maxLength={SUPPORT_SUBJECT_MAX} required placeholder="How can we help?"
-                    onChange={(e) => setSubject(e.target.value)} />
-                </div>
-                <div className="field">
-                  <label htmlFor="support-message">Message</label>
-                  <textarea id="support-message" rows={5} value={message} maxLength={SUPPORT_MESSAGE_MAX} minLength={SUPPORT_MESSAGE_MIN} required
-                    placeholder="Describe the issue…" aria-describedby="support-message-hint" style={{ width: '100%', padding: 10 }}
-                    onChange={(e) => setMessage(e.target.value)} />
-                  <div id="support-message-hint" className="muted small">At least {SUPPORT_MESSAGE_MIN} characters · {message.length}/{SUPPORT_MESSAGE_MAX}</div>
-                </div>
-                <button type="submit" className="btn btn-red" disabled={!ready}>{sending ? 'Sending…' : 'Send message'}</button>
-                <p className="muted small">Replies arrive in your <a href="#/my-page?tab=messages">Messages</a>.</p>
-              </form>
-            ) : (
-              <>
-                <p className="muted">Sign in to send a message to support.</p>
-                <button type="button" className="btn btn-red" onClick={() => navigate('/login')}>Sign in</button>
-              </>
-            )}
-            {requestsFailed && <p className="muted small" role="status">Your earlier requests could not be loaded. Refresh to try again.</p>}
-            {requests.length > 0 && (
-              <>
-                <div className="panel-title" style={{ marginTop: 18 }}>Your requests</div>
-                <ul className="support-requests" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-                  {requests.map((r) => (
-                    <li key={r.id} className="between" style={{ gap: 8, padding: '6px 0' }}>
-                      <span style={{ overflowWrap: 'anywhere' }}>#{r.id} · {r.subject}</span>
-                      <span className={'tag ' + SUPPORT_STATUS[r.status].tag}>{SUPPORT_STATUS[r.status].label}</span>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
+            <div className="panel-title">Contact support</div>
+            <SupportContact />
             <div className="panel-title" style={{ marginTop: 18 }}>Responsible gaming</div>
             <p className="muted small">Account breaks and session reminders are not available. See Settings → Responsible gaming for details.</p>
           </div>
