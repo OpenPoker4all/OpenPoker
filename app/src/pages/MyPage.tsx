@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { DEFAULT_NOTE_COLOR, noteColorHex, noteColorTitle, normalizeLabels } from '../lib/noteColors';
 import { NoteColorPicker } from '../components/NoteColorPicker';
 import { NoteLabelEditor } from '../components/NoteLabelEditor';
 import { api } from '../lib/api';
 import { EMPTY_DM_THREAD, toDmThread, withEarlierPage, withNewestPage, type DmThread } from '../lib/dmThread';
+import { EMPTY_DM_INBOX, toDmInboxPage, withNewestConversations, withOlderConversations, type DmInbox } from '../lib/dmInbox';
 import { useApp } from '../lib/store';
 import { sound } from '../lib/sound';
 import { PageShell } from '../components/PageShell';
@@ -58,7 +59,9 @@ export function MyPage() {
   const [tx, setTx] = useState<any[]>([]);
   const [leaders, setLeaders] = useState<any[]>([]);
   const [messages, setMessages] = useState<any[]>([]);
-  const [dms, setDms] = useState<any[]>([]);
+  const [dmInbox, setDmInbox] = useState<DmInbox>(EMPTY_DM_INBOX);
+  const dms = dmInbox.threads;
+  const [dmOlderBusy, setDmOlderBusy] = useState(false);
   const [dmPeer, setDmPeer] = useState<any>(null);
   const [dmView, setDmView] = useState<DmThread>(EMPTY_DM_THREAD);
   const dmThread: any[] = dmView.messages;
@@ -76,19 +79,44 @@ export function MyPage() {
   const [pwdNew, setPwdNew] = useState('');
   const [pwdBusy, setPwdBusy] = useState(false);
 
-  const loadDms = async () => { try { const r = await api.messages(); setDms(r.threads || []); } catch { /* ignore */ } };
+  const loadDms = async () => {
+    try { const r = await api.messages(); setDmInbox((inbox) => withNewestConversations(inbox, toDmInboxPage(r))); } catch { /* ignore */ }
+  };
+  // Older conversations load a page at a time, so every conversation can be opened.
+  const loadOlderDms = async () => {
+    const before = dmInbox.olderBefore;
+    if (before === null || dmOlderBusy) return;
+    setDmOlderBusy(true);
+    try {
+      const r = await api.messages(before);
+      setDmInbox((inbox) => withOlderConversations(inbox, toDmInboxPage(r), before));
+    } catch (e: any) { toast({ kind: 'error', title: 'Older conversations', body: e.message }); }
+    finally { setDmOlderBusy(false); }
+  };
+  // Every page answers for one person: a page that arrives after the reader switched conversation is dropped.
+  const dmPeerId = useRef<number | null>(null);
   const openDm = async (peer: any) => {
+    const peerId = Number(peer.peer_id || peer.id);
+    dmPeerId.current = peerId;
     setDmPeer(peer);
-    try { const r = await api.messageThread(peer.peer_id || peer.id); setDmView(toDmThread(r)); await loadDms(); } catch { setDmView(EMPTY_DM_THREAD); }
+    setDmView(EMPTY_DM_THREAD);
+    try {
+      const r = await api.messageThread(peerId);
+      if (dmPeerId.current !== peerId) return;
+      setDmView(toDmThread(r));
+      await loadDms();
+    } catch { if (dmPeerId.current === peerId) setDmView(EMPTY_DM_THREAD); }
   };
   // Older messages load a page at a time, so every message in a long conversation can be read.
   const loadEarlierDms = async () => {
     const first = dmThread[0];
     if (!dmPeer || !first || dmEarlierBusy) return;
+    const peerId = Number(dmPeer.peer_id || dmPeer.id);
     setDmEarlierBusy(true);
     try {
-      const r = await api.messageThread(dmPeer.peer_id || dmPeer.id, first.id);
-      setDmView((view) => withEarlierPage(view, toDmThread(r)));
+      const r = await api.messageThread(peerId, first.id);
+      if (dmPeerId.current !== peerId) return;
+      setDmView((view) => withEarlierPage(view, toDmThread(r), first.id));
       await loadDms();
     } catch (e: any) { toast({ kind: 'error', title: 'Earlier messages', body: e.message }); }
     finally { setDmEarlierBusy(false); }
@@ -96,7 +124,14 @@ export function MyPage() {
   const sendDm = async () => {
     if (!dmPeer || !dmText.trim() || dmBusy) return;
     setDmBusy(true);
-    try { await api.sendMessage(dmPeer.peer_id || dmPeer.id, dmText.trim()); setDmText(''); const r = await api.messageThread(dmPeer.peer_id || dmPeer.id); setDmView((view) => withNewestPage(view, toDmThread(r))); await loadDms(); }
+    const peerId = Number(dmPeer.peer_id || dmPeer.id);
+    try {
+      await api.sendMessage(peerId, dmText.trim());
+      setDmText('');
+      const r = await api.messageThread(peerId);
+      if (dmPeerId.current === peerId) setDmView((view) => withNewestPage(view, toDmThread(r)));
+      await loadDms();
+    }
     catch (e: any) { toast({ kind: 'error', title: 'Message not sent', body: e.message }); }
     finally { setDmBusy(false); }
   };
@@ -106,7 +141,8 @@ export function MyPage() {
       const detail = (event as CustomEvent).detail;
       if (!detail) return;
       if (detail.type === 'dm' && dmPeer && Number(detail.from_id) === Number(dmPeer.peer_id)) {
-        api.messageThread(dmPeer.peer_id).then((r) => setDmView((view) => withNewestPage(view, toDmThread(r)))).catch(() => {});
+        const peerId = Number(dmPeer.peer_id);
+        api.messageThread(peerId).then((r) => { if (dmPeerId.current === peerId) setDmView((view) => withNewestPage(view, toDmThread(r))); }).catch(() => {});
         loadDms();
       }
       if (detail.type === 'friend' || detail.type === 'friend_accept') loadFriendReqs();
@@ -281,6 +317,11 @@ export function MyPage() {
                   {d.unread > 0 && <span className="dm-unread">{d.unread}</span>}
                 </div>
               ))}
+              {dmInbox.olderBefore !== null && (
+                <button type="button" className="btn btn-ghost btn-sm" style={{ margin: '6px 12px' }} onClick={() => void loadOlderDms()} disabled={dmOlderBusy}>
+                  {dmOlderBusy ? 'Loading…' : 'Show older conversations'}
+                </button>
+              )}
               {!dms.length && <div className="empty-state">No direct messages. Open a friend to start one.</div>}
               <div className="panel-title" style={{ padding: '12px 12px 6px', borderTop: '1px solid #242424' }}>Lobby feed</div>
               {messages.slice(-8).map((m: any) => (

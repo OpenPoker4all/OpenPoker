@@ -353,7 +353,9 @@ export const api = {
   elo: (game: string = 'all') => request<{ leaders: any[]; me: any; game: string }>(`/api/elo${game === 'all' ? '' : '?game=' + encodeURIComponent(game)}`),
   reportPlayer: (targetId: number, reason: string, detail: string, handId?: string) => request<any>('/api/reports', { method: 'POST', body: JSON.stringify({ targetId, reason, detail, handId }) }),
   markNotificationsRead: (keys: string[]) => request<any>('/api/notifications/read', { method: 'POST', body: JSON.stringify({ keys }) }),
-  messages: () => request<{ threads: any[] }>('/api/messages'),
+  // One page of the conversation list: the newest, or those whose last message comes before message `before`.
+  messages: (before?: number) =>
+    request<{ threads: any[]; olderBefore?: number | null }>(`/api/messages${before ? `?before=${before}` : ''}`),
   support: {
     mine: () => request<{ requests: SupportRequestSummary[] }>('/api/support'),
     send: (subject: string, message: string) => request<{ ok: true; id: number }>('/api/support', { method: 'POST', body: JSON.stringify({ subject, message }) }),

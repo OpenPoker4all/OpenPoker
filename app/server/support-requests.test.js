@@ -31,7 +31,12 @@ function makeHarness(t) {
     // beforeBody stands in for whatever lands while the request body is still arriving.
     readBody: async (req) => { await req.beforeBody?.(); return req.body; },
     // Like the server, each check reads the account as it is now.
-    requireUser: (req, res) => current(req) || (json(res, 401, { error: 'unauthorized' }), null),
+    requireUser: (req, res) => {
+      const user = current(req);
+      if (!user) return json(res, 401, { error: 'unauthorized' }), null;
+      if (user.banned) return json(res, 403, { error: 'account banned' }), null;
+      return user;
+    },
     requireAdmin: (req, res) => {
       const user = current(req);
       return user?.is_admin ? user : (json(res, 403, { error: 'admin only' }), null);
@@ -107,10 +112,10 @@ test('staff see open requests first and answer them as a direct message', async 
   assert.equal((await call('GET', '/api/admin/support', PLAYER)).status, 403, 'players cannot read the queue');
   const queue = await call('GET', '/api/admin/support', ADMIN);
   assert.equal(queue.status, 200);
-  assert.deepEqual(queue.body.requests.map((r) => r.id), [second, first]);
+  assert.deepEqual(queue.body.requests.map((r) => r.id), [first, second], 'the request waiting longest comes first');
   assert.equal(queue.body.openCount, 2, 'the queue reports how many are waiting');
-  assert.equal(queue.body.requests[1].nick, PLAYER.nick);
-  assert.equal(queue.body.requests[1].body, good.message);
+  assert.equal(queue.body.requests[0].nick, PLAYER.nick);
+  assert.equal(queue.body.requests[0].body, good.message);
 
   const reply = await call('POST', `/api/admin/support/${first}`, ADMIN, { action: 'reply', message: 'It is on its way.' });
   assert.equal(reply.status, 200);
@@ -128,6 +133,42 @@ test('staff see open requests first and answer them as a direct message', async 
   const after = await call('GET', '/api/admin/support', ADMIN);
   assert.deepEqual(after.body.requests.map((r) => [r.id, r.status]), [[second, 'open'], [first, 'answered']]);
   assert.equal(after.body.openCount, 1, 'an answered request no longer counts as waiting');
+});
+
+test('a long queue shows the requests waiting longest, and every one comes up in turn', async (t) => {
+  const { db, call } = makeHarness(t);
+  const file = db.prepare("INSERT INTO support_requests (user_id, subject, body) VALUES (?, 'Old', 'Waiting a while.')");
+  const total = SUPPORT_LIMITS.listAdmin + 1;
+  for (let i = 0; i < total; i++) file.run(PLAYER.id);
+
+  const before = (await call('GET', '/api/admin/support', ADMIN)).body;
+  assert.equal(before.openCount, total, 'the count covers every waiting request');
+  assert.equal(before.requests.length, SUPPORT_LIMITS.listAdmin);
+  assert.deepEqual([before.requests[0].id, before.requests.at(-1).id], [1, SUPPORT_LIMITS.listAdmin], 'oldest first');
+
+  assert.equal((await call('POST', '/api/admin/support/1', ADMIN, { action: 'close' })).status, 200);
+  const after = (await call('GET', '/api/admin/support', ADMIN)).body;
+  assert.equal(after.requests.at(-1).id, total, 'closing the oldest brings the newest into view');
+  assert.ok(after.requests.every((r) => r.status === 'open'), 'open requests fill the list before closed ones');
+
+  db.prepare("UPDATE support_requests SET status = 'closed', closed_at = datetime('now') WHERE id > 3").run();
+  const settled = (await call('GET', '/api/admin/support', ADMIN)).body;
+  assert.deepEqual(settled.requests.slice(0, 4).map((r) => [r.id, r.status]), [[2, 'open'], [3, 'open'], [total, 'closed'], [total - 1, 'closed']],
+    'after the open requests, the rest come newest first');
+});
+
+test('a filing is refused if the account is banned or deleted while the body arrives', async (t) => {
+  const { db, call } = makeHarness(t);
+  const banned = await call('POST', '/api/support', PLAYER, good, {
+    beforeBody: () => db.prepare('UPDATE users SET banned = 1 WHERE id = ?').run(PLAYER.id),
+  });
+  assert.equal(banned.status, 403);
+  const deleted = await call('POST', '/api/support', OTHER, good, {
+    beforeBody: () => db.prepare("UPDATE users SET deleted_at = datetime('now') WHERE id = ?").run(OTHER.id),
+  });
+  assert.equal(deleted.status, 401);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM support_requests').get().n, 0, 'no request was filed');
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'support_request'").get().n, 0);
 });
 
 test('a close that lands while a reply is arriving wins, and no message is sent', async (t) => {
@@ -243,6 +284,8 @@ test('the Help page sends the contact form to the server', () => {
   assert.match(form, /setSubject\(clearIfUnchanged\(draftSubject\)\)/, 'an edit made while sending is kept');
   assert.match(form, /setMessage\(clearIfUnchanged\(draftMessage\)\)/);
   assert.match(form, /api\.support\.send\(draftSubject\.trim\(\), draftMessage\.trim\(\)\)/);
+  assert.match(form, /if \(turn !== loadTurn\.current\) return;/, 'a slow first load cannot hide a request just sent');
+  assert.match(form, /if \(turn === loadTurn\.current\) setRequestsFailed\(true\);/);
 });
 
 test('the staff pane keeps edits made while sending, and waits for one action at a time', () => {
@@ -250,7 +293,11 @@ test('the staff pane keeps edits made while sending, and waits for one action at
   assert.match(pane, /if \(\(all\[request\.id\] \|\| ''\) !== sent\) return all;/, 'a draft changed while sending is not cleared');
   assert.match(pane, /const busy = busyId !== null;/, 'every action button waits while any action runs');
   assert.doesNotMatch(pane, /busyId === request\.id/);
-  assert.match(pane, /onOpenCountRef\.current\?\.\(openCount\)/, 'the waiting count is reported each time the list loads');
+  assert.match(pane, /const countTurn = countHooks\.current\.claimCountTurn\?\.\(\);\n    try \{\n      const \{ requests: loaded, openCount: waiting \} = await/,
+    'the count takes its turn when the load starts');
+  assert.match(pane, /countHooks\.current\.onOpenCount\?\.\(waiting, countTurn\)/, 'the waiting count is reported each time the list loads');
+  assert.match(pane, /useEffect\(\(\) => \(\) => \{ loadTurn\.current \+= 1; \}, \[\]\);/, 'leaving the pane drops loads still on their way');
+  assert.match(pane, /const open = openCount \?\? 0;/, 'the summary uses the full count, not the rows that fit');
   assert.equal((pane.match(/if \(turn !== loadTurn\.current\) return;/g) || []).length, 2, 'an older load never overwrites a newer one');
 });
 
@@ -262,7 +309,8 @@ test('the server mounts the routes and the owner queue counts open requests', ()
   assert.match(queue, /openSupportRequests: safeCount\(db, "SELECT COUNT\(\*\) AS n FROM support_requests WHERE status = 'open'"\)/);
   const admin = read('../src/pages/Admin.tsx');
   assert.match(admin, /key: 'support'/);
-  assert.match(admin, /section === 'support' && <AdminSupportRequests onOpenCount=\{setSupportWaiting\} \/>/);
+  assert.match(admin, /section === 'support' && <AdminSupportRequests claimCountTurn=\{claimSupportTurn\} onOpenCount=\{reportSupportCount\} \/>/);
+  assert.match(admin, /const turn = claimSupportTurn\(\);/, 'the dashboard takes its turn from the same counter when it starts');
   assert.match(admin, /setSupportCount\(\(current\) => \(current && current\.turn > turn \? current : \{ count, turn \}\)\)/,
     'a reply or close updates the queue pill, and an older dashboard load never replaces it');
   assert.match(admin, /reportSupportCount\(attn\.openSupportRequests, turn\)/);

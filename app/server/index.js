@@ -5571,7 +5571,9 @@ const server = http.createServer(async (req, res) => {
 
     if (p === '/api/messages' && req.method === 'GET') {
       const u = requireUser(req, res); if (!u) return;
-      return json(res, 200, { threads: listDirectThreads(db, u.id) });
+      const page = parseBeforeParam(url.searchParams.get('before'));
+      if (page.error) return json(res, 400, { error: page.error });
+      return json(res, 200, listDirectThreads(db, u.id, { before: page.before }));
     }
 
     if (p === '/api/messages' && req.method === 'POST') {

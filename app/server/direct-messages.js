@@ -26,19 +26,34 @@ export function readDirectThread(db, me, peer, { before = null, limit = DM_THREA
 }
 
 /**
- * The conversation list: one row per person, newest conversation first, with its last message and every
- * unread message counted, however old.
+ * One page of the conversation list: one row per person, newest conversation first, each with its last
+ * message and every unread message counted, however old.
+ * - The newest page (no `before`) holds the `limit` most recent conversations and, beyond them, every
+ *   conversation that still has an unread message, so nothing unread is ever left out.
+ * - An older page holds the `limit` conversations whose last message comes before message `before`.
+ * `olderBefore` is where the next older page starts, or null when no conversation is left.
  */
-export function listDirectThreads(db, me, limit = DM_INBOX_LIMIT) {
-  return db.prepare(`SELECT t.peer AS peer_id, u.nick, m.body AS last, m.created_at AS at, t.unread
+export function listDirectThreads(db, me, { before = null, limit = DM_INBOX_LIMIT } = {}) {
+  const newestPage = before === null;
+  const rows = db.prepare(`SELECT t.peer AS peer_id, u.nick, m.body AS last, m.created_at AS at, t.unread, t.last_id,
+      t.place, t.total
     FROM (
-      SELECT CASE WHEN from_id = ? THEN to_id ELSE from_id END AS peer, MAX(id) AS last_id,
-        SUM(CASE WHEN to_id = ? AND read_at IS NULL THEN 1 ELSE 0 END) AS unread
-      FROM direct_messages WHERE from_id = ? OR to_id = ? GROUP BY peer
+      SELECT peer, last_id, unread, ROW_NUMBER() OVER (ORDER BY last_id DESC) AS place, COUNT(*) OVER () AS total
+      FROM (
+        SELECT CASE WHEN from_id = ? THEN to_id ELSE from_id END AS peer, MAX(id) AS last_id,
+          SUM(CASE WHEN to_id = ? AND read_at IS NULL THEN 1 ELSE 0 END) AS unread
+        FROM direct_messages WHERE from_id = ? OR to_id = ? GROUP BY peer
+      )
+      WHERE last_id < ?
     ) t
     JOIN direct_messages m ON m.id = t.last_id
     JOIN users u ON u.id = t.peer
-    ORDER BY t.last_id DESC LIMIT ?`).all(me, me, me, me, limit);
+    WHERE t.place <= ? OR (? = 1 AND t.unread > 0)
+    ORDER BY t.last_id DESC`).all(me, me, me, me, before ?? Number.MAX_SAFE_INTEGER, limit, newestPage ? 1 : 0);
+  const total = Number(rows[0]?.total ?? 0);
+  const lastInOrder = rows.filter((row) => row.place <= limit).at(-1);
+  const olderBefore = total > rows.length && lastInOrder ? lastInOrder.last_id : null;
+  return { threads: rows.map(({ place: _place, total: _total, ...thread }) => thread), olderBefore };
 }
 
 /** The `before` query value: absent is the newest page; anything but a positive whole number is refused. */
