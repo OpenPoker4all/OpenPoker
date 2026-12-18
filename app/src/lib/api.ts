@@ -363,7 +363,9 @@ export const api = {
   addFriend: (nick: string) => request<any>('/api/friends/requests', { method: 'POST', body: JSON.stringify({ nick }) }),
   friendRequests: () => request<{ incoming: any[]; outgoing: any[] }>('/api/friends/requests'),
   respondFriendRequest: (fromId: number, action: 'accept' | 'decline') => request<any>(`/api/friends/requests/${fromId}`, { method: 'POST', body: JSON.stringify({ action }) }),
-  messageThread: (peerId: number) => request<{ messages: any[] }>(`/api/messages/${peerId}`),
+  // One page of a conversation: the newest messages, or those before message `before`.
+  messageThread: (peerId: number, before?: number) =>
+    request<{ messages: any[]; hasEarlier?: boolean }>(`/api/messages/${peerId}${before ? `?before=${before}` : ''}`),
   sendMessage: (peerId: number, message: string) => request<any>('/api/messages', { method: 'POST', body: JSON.stringify({ peerId, message }) }),
   claimBonus: (id: string) => request<any>('/api/cashier/bonus', { method: 'POST', body: JSON.stringify({ id }) }),
   deposit: (amount: number, method?: string, key?: string) => request<any>('/api/cashier/deposit', { method: 'POST', headers: key ? { 'idempotency-key': key } : {}, body: JSON.stringify({ amount, method }) }),

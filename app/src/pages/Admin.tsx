@@ -160,8 +160,14 @@ export function Admin() {
   const [provision, setProvision] = useState({ role: 'organizer', login: '', nick: '', password: '', description: '', entryFee: '1.00', nervixpayMerchantId: '' });
   const [provisionBusy, setProvisionBusy] = useState(false);
   const [attention, setAttention] = useState<AdminAttention | null>(null);
-  // The Support requests pane reports the waiting count whenever it loads, so the queue pill follows replies and closes.
-  const setSupportWaiting = useCallback((count: number) => setAttention((current) => (current ? { ...current, openSupportRequests: count } : current)), []);
+  // The waiting count comes from the dashboard load and from the Support requests pane, whichever is newer.
+  // Each report takes a turn; a dashboard load that started before the pane's latest report never replaces it.
+  const supportTurn = useRef(0);
+  const [supportCount, setSupportCount] = useState<{ count: number; turn: number } | null>(null);
+  const reportSupportCount = useCallback((count: number, turn: number) =>
+    setSupportCount((current) => (current && current.turn > turn ? current : { count, turn })), []);
+  const setSupportWaiting = useCallback((count: number) => reportSupportCount(count, ++supportTurn.current), [reportSupportCount]);
+  const supportWaiting = supportCount?.count ?? 0;
   const [playerDrawerId, setPlayerDrawerId] = useState<number | null>(null);
   const [tableQuery, setTableQuery] = useState('');
   const [tableScope, setTableScope] = useState<'all' | 'public' | 'private' | 'chip' | 'live'>('all');
@@ -267,6 +273,7 @@ export function Admin() {
 
   const loadCore = async () => {
     if (!isAdmin) return;
+    const turn = ++supportTurn.current;
     try {
       const [s, p, t, tt, b, m, st, tx, rp, attn] = await Promise.all([
         api.admin.stats(), api.admin.platform(), api.admin.tables(), api.admin.tournaments(),
@@ -276,7 +283,7 @@ export function Admin() {
       setStats(s); setPlatform(p); setTables(t.tables); setTourneys(tt.tournaments); setPaidFlipEnabled(Boolean((tt as any).paidFlipEnabled));
       setBanners(b.banners); setMissions(m.missions); setSettings(st.settings);
       setTransactions(tx.transactions); setReports(rp.reports || []);
-      if (attn) setAttention(attn);
+      if (attn) { setAttention(attn); reportSupportCount(attn.openSupportRequests, turn); }
       setLoadError('');
     } catch (e: any) {
       if (isPrivateAdminRefusal(e)) { setPrivateOnly(true); return; }
@@ -540,8 +547,8 @@ export function Admin() {
                   <button type="button" className={`admin-attn-pill${attention.openReports > 0 ? ' is-alert' : ''}`} onClick={() => openSection('reports')}>
                     <b>{attention.openReports}</b> Open reports
                   </button>
-                  <button type="button" className={`admin-attn-pill${attention.openSupportRequests > 0 ? ' is-alert' : ''}`} onClick={() => openSection('support')}>
-                    <b>{attention.openSupportRequests}</b> Support requests
+                  <button type="button" className={`admin-attn-pill${supportWaiting > 0 ? ' is-alert' : ''}`} onClick={() => openSection('support')}>
+                    <b>{supportWaiting}</b> Support requests
                   </button>
                   <button type="button" className={`admin-attn-pill${attention.pendingMarketplaceRequests > 0 ? ' is-alert' : ''}`} onClick={() => openSection('marketplace')}>
                     <b>{attention.pendingMarketplaceRequests}</b> Marketplace requests

@@ -19,13 +19,20 @@ export function AdminSupportRequests({ onOpenCount }: { onOpenCount?: (count: nu
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const [busyId, setBusyId] = useState<number | null>(null);
 
+  // Each load takes a turn; only the newest load may change the list or the count.
+  const loadTurn = useRef(0);
   const load = useCallback(async () => {
+    const turn = ++loadTurn.current;
     try {
       const { requests: loaded, openCount } = await adminOwnerApi.supportRequests();
+      if (turn !== loadTurn.current) return;
       setRequests(loaded);
       onOpenCountRef.current?.(openCount);
+    } catch (e: unknown) {
+      if (turn !== loadTurn.current) return;
+      toast(actionFailedToast('Load support requests', e));
+      setRequests([]);
     }
-    catch (e: unknown) { toast(actionFailedToast('Load support requests', e)); setRequests([]); }
   }, [toast]);
 
   useEffect(() => { void load(); }, [load]);
