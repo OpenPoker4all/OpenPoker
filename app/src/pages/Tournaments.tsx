@@ -3,7 +3,7 @@ import {FlipTableScene} from '../components/tournaments/FlipTableScene';
 import {FlipParticipantTable} from '../components/tournaments/FlipParticipantTable';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../lib/api';
-import { tournamentMoney, usesWholePlayChips } from '../lib/tournamentMoney';
+import { playName, tournamentMoney, usesWholePlayChips } from '../lib/tournamentMoney';
 import { useApp } from '../lib/store';
 import { sound } from '../lib/sound';
 import { Countdown, PageShell } from '../components/PageShell';
@@ -129,7 +129,7 @@ export function Tournaments() {
       }
       if (offer?.id === t.id) { setOffer(null); setDetail((await api.tournament(t.id)).tournament); }
       sound.play('coin');
-      toast({ kind: 'success', title: 'Registered', body: `${t.name} · ${chipEvent ? cashChips(chipEvent.buyin + chipEvent.fee) : tournamentMoney(t, (t.buyin + t.fee) * (entry?.stacks ?? 1) * (entry?.flights?.length ?? 1))}` });
+      toast({ kind: 'success', title: 'Registered', body: `${playName(t.name)} · ${chipEvent ? cashChips(chipEvent.buyin + chipEvent.fee) : tournamentMoney(t, (t.buyin + t.fee) * (entry?.stacks ?? 1) * (entry?.flights?.length ?? 1))}` });
       await load();
       await refreshUser();
     } catch (e: any) {

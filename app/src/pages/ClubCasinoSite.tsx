@@ -10,6 +10,7 @@ import { useApp } from '../lib/store';
 import { tenantApi, clubCasinoShareUrl, type TenantCasino } from '../lib/tenant-api';
 import { copyToClipboard } from '../lib/clipboard';
 import { appLocale } from '../lib/appLocale';
+import { tableRakeLabel } from '../lib/tableRake';
 import '../tenant-hub.css';
 
 const usd = (cents: number) =>
@@ -300,7 +301,7 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
                         <div><dt>Game</dt><dd>{t.game === 'holdem' ? "Hold’em" : t.game.toUpperCase()}</dd></div>
                         <div><dt>Blinds</dt><dd>{t.sb}/{t.bb} {chipUnit}</dd></div>
                         <div><dt>Buy-in</dt><dd>{t.min_buyin.toLocaleString(appLocale())}{t.max_buyin > t.min_buyin ? `–${t.max_buyin.toLocaleString(appLocale())}` : ''} {chipUnit}</dd></div>
-                        <div><dt>Table</dt><dd>{t.seats}-max · {t.rake_percent}% (cap {t.rake_cap})</dd></div>
+                        <div><dt>Table</dt><dd>{tableRakeLabel(t.seats, t.rake_percent, t.rake_cap)}</dd></div>
                       </dl>
                       <button type="button" className="th-btn th-btn-primary" onClick={() => navigate(`/table/${encodeURIComponent(t.id)}`)}>Open table</button>
                     </article>
@@ -321,7 +322,7 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
                       <h3>{t.name}</h3>
                       <dl className="th-kv">
                         <div><dt>Buy-in</dt><dd>{t.min_buyin.toLocaleString(appLocale())} {chipUnit}</dd></div>
-                        <div><dt>Seats</dt><dd>{t.seats}-max · {t.rake_percent}% rake</dd></div>
+                        <div><dt>Seats</dt><dd>{tableRakeLabel(t.seats, t.rake_percent)}</dd></div>
                       </dl>
                       <button type="button" className="th-btn th-btn-primary" onClick={() => navigate(`/table/${encodeURIComponent(t.id)}`)}>Play Spin &amp; Go</button>
                     </article>

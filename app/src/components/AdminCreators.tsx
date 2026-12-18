@@ -68,7 +68,7 @@ export function AdminCreators({ onSelectUser }: { onSelectUser?: (userId: number
       await loadList();
       if (selectedId) await loadDetail(selectedId);
     } catch (e: any) {
-      toast({ kind: 'error', title: label, body: e?.message || 'Operation failed' });
+      toast({ kind: 'error', title: 'Action failed', body: e?.message || `${label} did not complete.` });
     } finally {
       setBusy(false);
     }
