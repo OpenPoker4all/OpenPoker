@@ -10,7 +10,7 @@ import { useApp } from '../lib/store';
 import { tenantApi, clubCasinoShareUrl, type TenantCasino } from '../lib/tenant-api';
 import { copyToClipboard } from '../lib/clipboard';
 import { appLocale } from '../lib/appLocale';
-import { tableRakeLabel } from '../lib/tableRake';
+import { quotedRakeQuery, tableRakeLabel } from '../lib/tableRake';
 import '../tenant-hub.css';
 
 const usd = (cents: number) =>
@@ -303,7 +303,7 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
                         <div><dt>Buy-in</dt><dd>{t.min_buyin.toLocaleString(appLocale())}{t.max_buyin > t.min_buyin ? `–${t.max_buyin.toLocaleString(appLocale())}` : ''} {chipUnit}</dd></div>
                         <div><dt>Table</dt><dd>{tableRakeLabel(t.seats, t.rake_percent, t.rake_cap)}</dd></div>
                       </dl>
-                      <button type="button" className="th-btn th-btn-primary" onClick={() => navigate(`/table/${encodeURIComponent(t.id)}`)}>Open table</button>
+                      <button type="button" className="th-btn th-btn-primary" onClick={() => navigate(`/table/${encodeURIComponent(t.id)}${quotedRakeQuery(t.rake_percent, t.rake_cap)}`)}>Open table</button>
                     </article>
                   ))}
                 </div>
