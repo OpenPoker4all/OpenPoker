@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  agoLabel, durationLabel, nextUtcMidnight, pickLiveSeries, readRecentTable, rememberRecentTable,
+  agoLabel, durationLabel, nextUtcMidnight, pickLiveSeries, readOwnRecentTable, readRecentTable, rememberRecentTable,
 } from '../src/lib/forYou.ts';
 
 const NOW = Date.UTC(2026, 11, 6, 19, 16, 0);
@@ -14,13 +14,23 @@ const memory = () => {
 test('the recent table round-trips through storage and ignores junk', () => {
   const s = memory();
   assert.equal(readRecentTable(s), null);
-  rememberRecentTable('nlh-diamond-02', NOW, s);
+  rememberRecentTable('nlh-diamond-02', undefined, NOW, s);
   assert.deepEqual(readRecentTable(s), { id: 'nlh-diamond-02', at: NOW });
   s.setItem('op.recentTable', '{bad');
   assert.equal(readRecentTable(s), null);
   s.setItem('op.recentTable', JSON.stringify({ id: 5, at: NOW }));
   assert.equal(readRecentTable(s), null);
   assert.equal(readRecentTable(null), null);
+});
+
+test('a seat is remembered for the account that took it, not for the next one on this browser', () => {
+  const s = memory();
+  rememberRecentTable('nlh-diamond-02', 41, NOW, s);
+  assert.deepEqual(readOwnRecentTable(41, s), { id: 'nlh-diamond-02', at: NOW, owner: 41 });
+  assert.equal(readOwnRecentTable(42, s), null, 'another account sees no Jump back in');
+  assert.equal(readOwnRecentTable(undefined, s), null, 'signed-out visitors see none');
+  rememberRecentTable('plo-ruby-01', undefined, NOW, s);
+  assert.equal(readOwnRecentTable(41, s), null, 'a seat with no known account is nobody\'s');
 });
 
 test('agoLabel and durationLabel read like a person would say them', () => {
@@ -62,7 +72,7 @@ test('pickLiveSeries takes the biggest guarantee within a day, else the soonest'
 
 test('the table page remembers seats, not watching', () => {
   const src = readFileSync(new URL('../src/pages/TablePage.tsx', import.meta.url), 'utf8');
-  assert.match(src, /if \(!msg\.observe\) \{ markSeatedHere\(tableId\); rememberRecentTable\(tableId\); \}/);
+  assert.match(src, /if \(!msg\.observe\) \{ markSeatedHere\(tableId\); rememberRecentTable\(tableId, user\?\.id\); \}/);
 });
 
 test('pickLiveSeries compares guarantees in one unit', () => {

@@ -228,9 +228,9 @@ export function Support() {
   const faq = [
     ['Which balance am I using?', 'Free demo balances have no cash value. Paid service credits and organizer Cash Chips are separate when enabled. Cash Chips work only with their issuing organizer, who sets and fulfills any external payment or buyback terms.'],
     ['How do I get chips?', 'Open the Cashier and deposit play money instantly, or claim your daily missions in My Rewards.'],
-    ['Where are my hand histories?', 'Every hand you play is saved to your account. Replay any of them from Hand History.'],
+    ['Where are my hand histories?', 'Every hand you play is saved to your account. Hand History shows your latest 60; open one to replay the board and every action.'],
     ['Can I play with friends?', 'Yes. Join a Club to play its private tables and tournaments with other members, or meet at any open table in the lobby. Bots fill empty seats.'],
-    ['How do I host my own games?', 'Open Organizers and choose Start your club. Club owners run private tables and tournaments for their members.'],
+    ['How do I host my own games?', 'Open Organizers, choose Launch My Casino, then Review membership. Club owners run private tables and tournaments for their members.'],
   ];
   return (
     <PageShell activeTop="poker">

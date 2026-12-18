@@ -21,7 +21,7 @@ import { visiblePools } from '../lib/rushPools';
 import { previewSeats } from '../lib/lobbyPreview';
 import { CASHDROP_RULE_LABEL, cashDropRateLabel } from '../lib/cashDrop';
 import { HERO_INTERVAL_MS, HERO_SLIDES, HomeTarget, PROMO_CARDS, homeSeat, stepSlide } from '../lib/homeContent';
-import { readRecentTable } from '../lib/forYou';
+import { readOwnRecentTable } from '../lib/forYou';
 import { useIsPhone } from '../lib/useIsPhone';
 import { MOBILE_GAMES } from '../lib/mobileLobby';
 import { MobileHome } from '../components/mobile/MobileHome';
@@ -233,7 +233,7 @@ export function Lobby() {
     });
   };
 
-  const jumpBackIn = useMemo(() => (data ? homeSeat<LobbyTable>(data.tables, readRecentTable()) : null), [data]);
+  const jumpBackIn = useMemo(() => (data ? homeSeat<LobbyTable>(data.tables, readOwnRecentTable(user?.id)) : null), [data, user?.id]);
 
   const openHomeTarget = (target: HomeTarget) => {
     sound.play('click', { volume: .6 });

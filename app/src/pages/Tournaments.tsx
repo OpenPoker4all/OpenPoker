@@ -133,10 +133,15 @@ export function Tournaments() {
         if (entry) { setEntryEvent(null); setBookingEvent(null); }
         if (startStacks) setStackEvent(null);
       }
-      if (offer?.id === t.id) { setOffer(null); setDetail((await api.tournament(t.id)).tournament); }
-      sound.play('coin');
+      // The seat is committed: announce it before any optional lookup can fail.
       announceEntriesChanged();
+      sound.play('coin');
       toast({ kind: 'success', title: 'Registered', body: `${t.name} · ${chipEvent ? cashChips(chipEvent.buyin + chipEvent.fee) : tournamentMoney(t, (t.buyin + t.fee) * (entry?.stacks ?? 1) * (entry?.flights?.length ?? 1))}` });
+      if (offer?.id === t.id) {
+        setOffer(null);
+        try { setDetail((await api.tournament(t.id)).tournament); }
+        catch { toast({ kind: 'error', title: 'Tournament', body: 'You are registered. The lobby did not open; find the tournament in the list.' }); }
+      }
       await load();
       await refreshUser();
     } catch (e: any) {
@@ -230,7 +235,7 @@ export function Tournaments() {
 
   return (
     <>
-    {offer && <section className="tourney-invite" aria-label="Tournament invitation"><span className="tourney-invite-kicker">{offer.buyin + offer.fee === 0 ? 'Club invitation · Free entry' : 'Private invitation'}</span><strong>{offer.name}</strong><p>{offer.buyin + offer.fee === 0 ? (offer.chip_economy ? 'Free entry · Cash Chips event' : 'Free entry · Play Money') : <>Entry {offer.chip_economy ? cashChips(offer.buyin + offer.fee) : tournamentMoney(offer,offer.buyin + offer.fee)}</>}</p><button className="btn btn-gold" disabled={!!busy} onClick={() => void register(offer)}>Register</button><button type="button" className="btn btn-ghost" onClick={dismissOffer}>Not now</button></section>}
+    {offer && <section className="tourney-invite" aria-label="Tournament invitation"><span className="tourney-invite-kicker">{offer.buyin + offer.fee === 0 ? 'Club invitation · Free entry' : 'Private invitation'}</span><strong>{offer.name}</strong><p>{offer.buyin + offer.fee === 0 ? (offer.chip_economy ? 'Free entry · Cash Chips event' : 'Free entry · Play Money') : <>Entry {offer.chip_economy ? cashChips(offer.buyin + offer.fee) : tournamentMoney(offer,offer.buyin + offer.fee)}</>}</p><button className="btn btn-gold" disabled={!!busy} onClick={() => void register(offer)}>Register</button><button type="button" className="btn btn-ghost" disabled={busy === offer.id} onClick={dismissOffer}>Not now</button></section>}
     {isPhone ? (
       <MobileShell showBrand><MobileEvents
         list={list}

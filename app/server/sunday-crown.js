@@ -131,6 +131,7 @@ export function publicSundayCrowns(db, owner) {
     AND t.buyin=0 AND t.fee=0 AND t.status IN ('registering','running')`).all(owner);
 }
 
+// Open editions come first, so finals in progress cannot fill the list and hide them.
 const NETWORK_CROWN_LIMIT = 5;
 // A final still marked running this long after its start is stuck, not live.
 const NETWORK_CROWN_RUNNING_DAYS = 0.5;
@@ -156,7 +157,7 @@ export function upcomingSundayCrowns(db, now = Date.now()) {
     WHERE t.enabled=1 AND t.private=1 AND t.play_money=1 AND t.chip_economy=0 AND t.buyin=0 AND t.fee=0
       AND ((t.status='registering' AND julianday(t.start_at)>julianday(?))
         OR (t.status='running' AND julianday(t.start_at)>julianday(?)-?))
-    ORDER BY t.start_at ASC LIMIT ?`).all(stamp, stamp, stamp, NETWORK_CROWN_RUNNING_DAYS, NETWORK_CROWN_LIMIT);
+    ORDER BY t.status='registering' DESC, t.start_at ASC LIMIT ?`).all(stamp, stamp, stamp, NETWORK_CROWN_RUNNING_DAYS, NETWORK_CROWN_LIMIT);
   return rows.map((row) => ({
     id: row.id, name: row.name, status: row.status, startAt: row.start_at,
     entrants: Number(row.entrants) || 0, maxPlayers: Number(row.max_players) || 100, clubInvite: row.clubInvite,

@@ -20,10 +20,13 @@ export function CrownSpotlight({ compact = false, banner = false }: { readonly c
 
   useEffect(() => {
     let live = true;
+    let latest = 0;
     const load = () => {
       if (typeof document !== 'undefined' && document.hidden) return;
+      // An older refresh can finish after a newer one; only the latest may update the card.
+      const request = ++latest;
       api.sundayCrownUpcoming()
-        .then(({ editions: next }) => { if (live) setEditions(Array.isArray(next) ? next : []); })
+        .then(({ editions: next }) => { if (live && request === latest) setEditions(Array.isArray(next) ? next : []); })
         .catch(() => { /* Keep the last confirmed edition during a network interruption. */ });
     };
     load();

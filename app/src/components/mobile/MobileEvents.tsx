@@ -127,7 +127,7 @@ export function MobileEvents({ list, featured, heroArt, filters, onFilters, onRe
   const [filtersOpen, setFiltersOpen] = useState(false);
   const activeFilters = tournamentFilterCount(filters);
   const page = useRef<HTMLDivElement>(null);
-  const stickyBar = useRef<HTMLDivElement>(null);
+  const stickyAnchor = useRef<HTMLDivElement>(null);
   const [stuck, setStuck] = useState(false);
   const [tapped, setTapped] = useState<string | null>(null);
   const [completedLimit, setCompletedLimit] = useState(COMPLETED_INITIAL);
@@ -137,13 +137,14 @@ export function MobileEvents({ list, featured, heroArt, filters, onFilters, onRe
   // only cross-fades between the title and an inline Search field, so sticking never moves the content.
   useEffect(() => {
     const root = page.current;
-    const bar = stickyBar.current;
-    if (!root || !bar) return undefined;
-    let threshold = 0;
+    const anchor = stickyAnchor.current;
+    if (!root || !anchor) return undefined;
     let frame = 0;
-    const measure = () => { threshold = bar.offsetTop; };
     const update = () => {
       frame = 0;
+      // The anchor never sticks, so it tracks content added above the header,
+      // such as the Sunday Crown card that appears after its fetch.
+      const threshold = anchor.offsetTop;
       const top = root.scrollTop;
       root.style.setProperty('--me-s', String(Math.min(320, top)));
       root.style.setProperty('--me-p', String(Math.min(1, Math.max(0, (top - 70) / 130))));
@@ -151,11 +152,10 @@ export function MobileEvents({ list, featured, heroArt, filters, onFilters, onRe
       setStuck((current) => (current === next ? current : next));
     };
     const onScroll = () => { if (!frame) frame = requestAnimationFrame(update); };
-    measure();
     update();
     root.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', measure);
-    return () => { root.removeEventListener('scroll', onScroll); window.removeEventListener('resize', measure); cancelAnimationFrame(frame); };
+    window.addEventListener('resize', onScroll);
+    return () => { root.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onScroll); cancelAnimationFrame(frame); };
   }, []);
   const isFreeOpen = (t: any) => t.status !== 'completed' && t.phase_type !== 'final' && Number(t.buyin) === 0 && Number(t.fee || 0) === 0;
   const promo = orderedEvents.find((t) => isFreeOpen(t) && (Number(t.gtd) > 0 || Number(t.prizePool) > 0))
@@ -196,7 +196,8 @@ export function MobileEvents({ list, featured, heroArt, filters, onFilters, onRe
         ))}
       </div>
 
-      <div ref={stickyBar} className={'me-sticky' + (stuck ? ' is-stuck' : '')}>
+      <div ref={stickyAnchor} aria-hidden="true" />
+      <div className={'me-sticky' + (stuck ? ' is-stuck' : '')}>
       <header className="me-head">
         <h1>Upcoming Events</h1>
         <label className="me-search-inline">

@@ -98,3 +98,39 @@ test('a tournament invitation can be dismissed without registering', () => {
   assert.match(offer, />Not now</);
   assert.match(page, /const dismissOffer = useCallback\(\(\) => \{\s*setOffer\(null\);\s*closeDetail\(\);/);
 });
+
+test('a registration is announced before the optional lobby lookup, and the invitation cannot be dismissed mid-registration', () => {
+  const page = fs.readFileSync(path.join(SRC, 'pages/Tournaments.tsx'), 'utf8');
+  const announced = page.indexOf('announceEntriesChanged();\n      sound.play(\'coin\');');
+  const lookup = page.indexOf('setDetail((await api.tournament(t.id)).tournament)');
+  assert.ok(announced > 0 && lookup > announced, 'the announcement precedes the detail lookup');
+  assert.match(page, /try \{ setDetail\(\(await api\.tournament\(t\.id\)\)\.tournament\); \}\n\s+catch \{ toast\(\{ kind: 'error', title: 'Tournament', body: 'You are registered\./);
+  assert.match(page, /disabled=\{busy === offer\.id\} onClick=\{dismissOffer\}>Not now/);
+});
+
+test('only the latest spotlight refresh may update the card', () => {
+  const spotlight = fs.readFileSync(path.join(SRC, 'components/CrownSpotlight.tsx'), 'utf8');
+  assert.match(spotlight, /const request = \+\+latest;/);
+  assert.match(spotlight, /if \(live && request === latest\) setEditions/);
+});
+
+test('the phone events header measures from an anchor that follows the spotlight', () => {
+  const events = fs.readFileSync(path.join(SRC, 'components/mobile/MobileEvents.tsx'), 'utf8');
+  assert.match(events, /const threshold = anchor\.offsetTop;/);
+  assert.match(events, /<div ref=\{stickyAnchor\} aria-hidden="true" \/>\n\s+<div className=\{'me-sticky'/);
+  assert.doesNotMatch(events, /stickyBar/);
+});
+
+test('Home reads only the signed-in account\'s last seat', () => {
+  const lobby = fs.readFileSync(path.join(SRC, 'pages/Lobby.tsx'), 'utf8');
+  assert.match(lobby, /homeSeat<LobbyTable>\(data\.tables, readOwnRecentTable\(user\?\.id\)\) : null\), \[data, user\?\.id\]\)/);
+  const forYou = fs.readFileSync(path.join(SRC, 'components/home/ForYouRow.tsx'), 'utf8');
+  assert.match(forYou, /const recent = readOwnRecentTable\(user\?\.id\);/);
+  assert.doesNotMatch(forYou, /readRecentTable\(\)/);
+});
+
+test('Samsung gold on tournament prizes keeps the GTD badge dark and zero prizes grey', () => {
+  const ledger = fs.readFileSync(path.join(SRC, 'desktop-tournament-ledger.css'), 'utf8');
+  assert.match(ledger, /\.tref-rows \.tref-prize-gtd \{[^}]*-webkit-text-fill-color: currentColor;/);
+  assert.match(ledger, /\.tref-prize\.empty \.tref-prize-amount \{[^}]*-webkit-text-fill-color: #77736b !important;/);
+});

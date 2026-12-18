@@ -102,7 +102,15 @@ test('stale editions never crowd the next Sunday Crown off the network', async (
     const [stuck, live] = all.slice(0, 2);
     db.prepare("UPDATE tournaments SET status='running', start_at=? WHERE id=?").run(new Date(now - 3 * 24 * 3600 * 1000).toISOString(), stuck.id);
     db.prepare("UPDATE tournaments SET status='running', start_at=? WHERE id=?").run(new Date(now - 3600 * 1000).toISOString(), live.id);
-    assert.deepEqual((await upcoming()).map((e) => [e.id, e.status]), [[live.id, 'running'], [next.id, 'registering']]);
+    assert.deepEqual((await upcoming()).map((e) => [e.id, e.status]), [[next.id, 'registering'], [live.id, 'running']]);
+
+    // Five finals in progress still leave room for the next open edition.
+    for (const edition of all.slice(0, 5)) {
+      db.prepare("UPDATE tournaments SET status='running', start_at=? WHERE id=?").run(new Date(now - 3600 * 1000).toISOString(), edition.id);
+    }
+    const crowded = await upcoming();
+    assert.equal(crowded.length, 5);
+    assert.deepEqual([crowded[0].id, crowded[0].status], [next.id, 'registering'], 'the open edition is listed before finals in progress');
 
     // Two active Clubs are both on the network; a banned owner's Club is not.
     enableSundayCrown(db, second.user.id, '2020-01-05', now);
