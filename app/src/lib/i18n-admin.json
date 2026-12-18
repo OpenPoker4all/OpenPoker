@@ -1822,5 +1822,13 @@
   "Control house casino games, bet limits, slots, stuck rounds and Gamingo.": {
     "en": "Control house casino games, bet limits, slots, stuck rounds and Gamingo.",
     "ro": "Controlează jocurile de cazinou, limitele de pariere, sloturile, rundele blocate și Gamingo."
+  },
+  "Support requests": {
+    "en": "Support requests",
+    "ro": "Cereri de asistență"
+  },
+  "Answer what players send from Help & Support; replies arrive in their Messages.": {
+    "en": "Answer what players send from Help & Support; replies arrive in their Messages.",
+    "ro": "Răspunde la ce trimit jucătorii din Ajutor și asistență; răspunsurile ajung în Mesajele lor."
   }
 }

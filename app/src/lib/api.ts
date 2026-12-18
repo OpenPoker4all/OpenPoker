@@ -118,6 +118,11 @@ export type MyTicket = {
   id: number; kind: 'seat' | 'value'; state: 'issued' | 'redeemed' | 'expired' | 'paid_out'; value: number | null;
   expiresAt: string | null; targetName: string | null; sourceReference: string;
 };
+/** A request sent from Help & Support. Staff answer it in the player's Messages. */
+export type SupportRequestSummary = {
+  id: number; subject: string; status: 'open' | 'answered' | 'closed';
+  created_at: string; answered_at: string | null; closed_at: string | null;
+};
 export type WaitlistOffer = { tableId: string; tableName: string; seat: number; deadline: number; holdMs: number };
 
 export type MyWaitlists = { queues: WaitlistQueue[]; offers: WaitlistOffer[] };
@@ -349,6 +354,10 @@ export const api = {
   reportPlayer: (targetId: number, reason: string, detail: string, handId?: string) => request<any>('/api/reports', { method: 'POST', body: JSON.stringify({ targetId, reason, detail, handId }) }),
   markNotificationsRead: (keys: string[]) => request<any>('/api/notifications/read', { method: 'POST', body: JSON.stringify({ keys }) }),
   messages: () => request<{ threads: any[] }>('/api/messages'),
+  support: {
+    mine: () => request<{ requests: SupportRequestSummary[] }>('/api/support'),
+    send: (subject: string, message: string) => request<{ ok: true; id: number }>('/api/support', { method: 'POST', body: JSON.stringify({ subject, message }) }),
+  },
   myCrown: () => request<{wins:number; certificates:CrownCertificate[]}>('/api/me/crown'),
   userProfile: (id: number) => request<any>(`/api/users/${id}/profile`),
   addFriend: (nick: string) => request<any>('/api/friends/requests', { method: 'POST', body: JSON.stringify({ nick }) }),

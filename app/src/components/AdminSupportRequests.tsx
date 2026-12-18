@@ -1,0 +1,87 @@
+import { useCallback, useEffect, useState } from 'react';
+import { adminOwnerApi, fmtLocalDate, type AdminSupportRequest } from '../lib/admin-owner-api';
+import { useApp } from '../lib/store';
+import { actionFailedToast } from '../lib/adminActionToast';
+
+const REPLY_MAX = 400;
+const STATUS_LABEL: Record<AdminSupportRequest['status'], string> = { open: 'Open', answered: 'Answered', closed: 'Closed' };
+const STATUS_TAG: Record<AdminSupportRequest['status'], string> = { open: 'red', answered: 'live', closed: '' };
+
+/** Admin console "Support requests": what players sent from Help & Support, answered as a direct message. */
+export function AdminSupportRequests() {
+  const { toast } = useApp();
+  const [requests, setRequests] = useState<AdminSupportRequest[] | null>(null);
+  const [drafts, setDrafts] = useState<Record<number, string>>({});
+  const [busyId, setBusyId] = useState<number | null>(null);
+
+  const load = useCallback(async () => {
+    try { setRequests((await adminOwnerApi.supportRequests()).requests); }
+    catch (e: unknown) { toast(actionFailedToast('Load support requests', e)); setRequests([]); }
+  }, [toast]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const run = async (id: number, label: string, work: () => Promise<unknown>) => {
+    if (busyId !== null) return;
+    setBusyId(id);
+    try {
+      await work();
+      toast({ kind: 'success', title: label });
+      await load();
+    } catch (e: unknown) {
+      toast(actionFailedToast(label, e));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const sendReply = (request: AdminSupportRequest) => run(request.id, 'Reply sent to ' + (request.nick || 'the player'), async () => {
+    await adminOwnerApi.supportReply(request.id, drafts[request.id] || '');
+    setDrafts(({ [request.id]: _sent, ...rest }) => rest);
+  });
+
+  const open = requests?.filter((r) => r.status === 'open').length ?? 0;
+  return (
+    <>
+      <div className="between">
+        <h2 className="admin-title" style={{ margin: 0 }}>Support requests</h2>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => void load()}>Refresh</button>
+      </div>
+      <p className="muted small">
+        {requests === null ? 'Loading…' : open ? `${open} waiting for an answer. ` : 'Nothing is waiting. '}
+        A reply goes to the player as a direct message and appears in their Messages.
+      </p>
+      {requests?.length === 0 && <div className="admin-card"><div className="empty-state">No support requests yet.</div></div>}
+      {requests?.map((request) => {
+        const draft = drafts[request.id] || '';
+        const busy = busyId === request.id;
+        return (
+          <article key={request.id} className="admin-card" aria-labelledby={`support-${request.id}-subject`}>
+            <div className="between">
+              <strong id={`support-${request.id}-subject`}>#{request.id} · {request.subject}</strong>
+              <span className={'tag ' + STATUS_TAG[request.status]}>{STATUS_LABEL[request.status]}</span>
+            </div>
+            <p className="muted small">
+              From <b>{request.nick || 'a deleted account'}</b> · {fmtLocalDate(request.created_at)}
+              {request.answered_at && <> · answered {fmtLocalDate(request.answered_at)}</>}
+              {request.closed_at && <> · closed {fmtLocalDate(request.closed_at)}{request.closed_by ? ` by ${request.closed_by}` : ''}</>}
+            </p>
+            <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{request.body}</p>
+            {request.status !== 'closed' && (
+              <div className="field">
+                <label htmlFor={`support-${request.id}-reply`}>Reply to {request.nick || 'the player'}</label>
+                <textarea id={`support-${request.id}-reply`} rows={3} maxLength={REPLY_MAX} value={draft} style={{ width: '100%', padding: 10 }}
+                  onChange={(e) => { const value = e.target.value; setDrafts((all) => ({ ...all, [request.id]: value })); }} />
+                <div className="row" style={{ gap: 6, marginTop: 6 }}>
+                  <button type="button" className="btn btn-gold btn-sm" disabled={busy || !draft.trim() || !request.nick} onClick={() => void sendReply(request)}>Send reply</button>
+                  <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void run(request.id, `Request #${request.id} closed`, () => adminOwnerApi.supportClose(request.id))}>Close request</button>
+                  <span className="muted small">{draft.length}/{REPLY_MAX}</span>
+                </div>
+              </div>
+            )}
+          </article>
+        );
+      })}
+    </>
+  );
+}

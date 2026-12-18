@@ -1,0 +1,157 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Help & Support requests. The contact form files a request here. Staff answer it with a direct
+// message, so the reply arrives in the player's Messages, and close it when it is done. Open
+// requests count in the Owner Attention Queue, so a message never waits unseen.
+
+export const SUPPORT_LIMITS = Object.freeze({
+  subjectMax: 120,
+  messageMin: 10,
+  messageMax: 2000,
+  replyMax: 400,
+  // The Messages inbox keeps 500 characters a message; a reply plus its "Re:" line fits.
+  messageBodyMax: 500,
+  replySubjectMax: 80,
+  openPerPlayer: 3,
+  listMine: 20,
+  listAdmin: 200,
+});
+
+const SINGLE_LINE_UNSAFE = /[\u0000-\u001f\u007f]/;
+// Line breaks and tabs are fine inside a message; other control characters are not.
+const MULTI_LINE_UNSAFE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
+
+export function ensureSupportRequestTable(db) {
+  db.exec(`CREATE TABLE IF NOT EXISTS support_requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    subject TEXT NOT NULL,
+    body TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','answered','closed')),
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    answered_at TEXT,
+    closed_at TEXT,
+    closed_by TEXT
+  );
+  CREATE INDEX IF NOT EXISTS support_requests_status ON support_requests(status, id);
+  CREATE INDEX IF NOT EXISTS support_requests_user ON support_requests(user_id, status);`);
+}
+
+function cleanText(value, label, min, max, { multiline = false } = {}) {
+  const text = typeof value === 'string' ? value.trim() : '';
+  if (!text) return { error: `${label} is required.` };
+  if (text.length < min) return { error: `${label} needs at least ${min} characters.` };
+  if (text.length > max) return { error: `${label} can be at most ${max} characters.` };
+  if ((multiline ? MULTI_LINE_UNSAFE : SINGLE_LINE_UNSAFE).test(text)) return { error: `${label} contains characters that cannot be sent.` };
+  return { text };
+}
+
+function replyBody(subject, reply) {
+  const shortSubject = subject.length > SUPPORT_LIMITS.replySubjectMax
+    ? `${subject.slice(0, SUPPORT_LIMITS.replySubjectMax - 1)}…`
+    : subject;
+  return `Re: ${shortSubject} — ${reply}`;
+}
+
+// SAVEPOINT nests inside a caller's transaction and also works on its own.
+function atomic(db, work) {
+  db.exec('SAVEPOINT support_request');
+  try {
+    const out = work();
+    db.exec('RELEASE support_request');
+    return out;
+  } catch (error) {
+    db.exec('ROLLBACK TO support_request');
+    db.exec('RELEASE support_request');
+    throw error;
+  }
+}
+
+export function createSupportRequestRoutes({ db, json, readBody, requireUser, requireAdmin, notifyUser }) {
+  ensureSupportRequestTable(db);
+  const audit = (actor, action, detail) =>
+    db.prepare('INSERT INTO audit_log (actor, action, detail) VALUES (?, ?, ?)').run(actor, action, JSON.stringify(detail));
+
+  async function fileRequest(req, res) {
+    const user = requireUser(req, res);
+    if (!user) return;
+    const body = await readBody(req);
+    const subject = cleanText(body?.subject, 'Subject', 1, SUPPORT_LIMITS.subjectMax);
+    if (subject.error) return json(res, 400, { error: subject.error });
+    const message = cleanText(body?.message, 'Message', SUPPORT_LIMITS.messageMin, SUPPORT_LIMITS.messageMax, { multiline: true });
+    if (message.error) return json(res, 400, { error: message.error });
+    const open = Number(db.prepare("SELECT COUNT(*) AS n FROM support_requests WHERE user_id = ? AND status = 'open'").get(user.id).n);
+    if (open >= SUPPORT_LIMITS.openPerPlayer) {
+      return json(res, 429, { error: `You already have ${open} open requests. Support will answer those first.` });
+    }
+    const id = atomic(db, () => {
+      const info = db.prepare('INSERT INTO support_requests (user_id, subject, body) VALUES (?, ?, ?)').run(user.id, subject.text, message.text);
+      const requestId = Number(info.lastInsertRowid);
+      audit(user.login, 'support_request', { requestId });
+      return requestId;
+    });
+    return json(res, 200, { ok: true, id });
+  }
+
+  function listMine(req, res) {
+    const user = requireUser(req, res);
+    if (!user) return;
+    const requests = db.prepare(`SELECT id, subject, status, created_at, answered_at, closed_at
+      FROM support_requests WHERE user_id = ? ORDER BY id DESC LIMIT ?`).all(user.id, SUPPORT_LIMITS.listMine);
+    return json(res, 200, { requests });
+  }
+
+  function listAll(req, res) {
+    const admin = requireAdmin(req, res);
+    if (!admin) return;
+    const requests = db.prepare(`SELECT s.*, u.nick, u.login FROM support_requests s LEFT JOIN users u ON u.id = s.user_id
+      ORDER BY CASE s.status WHEN 'open' THEN 0 WHEN 'answered' THEN 1 ELSE 2 END, s.id DESC LIMIT ?`).all(SUPPORT_LIMITS.listAdmin);
+    return json(res, 200, { requests });
+  }
+
+  function reply(res, admin, request, text) {
+    if (request.status === 'closed') return json(res, 409, { error: 'This request is closed.' });
+    const reply = cleanText(text, 'Reply', 1, SUPPORT_LIMITS.replyMax, { multiline: true });
+    if (reply.error) return json(res, 400, { error: reply.error });
+    const player = db.prepare('SELECT id FROM users WHERE id = ? AND deleted_at IS NULL').get(request.user_id);
+    if (!player) return json(res, 410, { error: 'This player has deleted their account.' });
+    const messageId = atomic(db, () => {
+      const info = db.prepare('INSERT INTO direct_messages (from_id, to_id, body) VALUES (?, ?, ?)')
+        .run(admin.id, request.user_id, replyBody(request.subject, reply.text));
+      db.prepare("UPDATE support_requests SET status = 'answered', answered_at = datetime('now') WHERE id = ?").run(request.id);
+      const dmId = Number(info.lastInsertRowid);
+      audit(admin.login, 'support_reply', { requestId: request.id, messageId: dmId });
+      return dmId;
+    });
+    notifyUser?.(request.user_id, { type: 'dm', from_id: admin.id, nick: admin.nick, messageId });
+    return json(res, 200, { ok: true, messageId });
+  }
+
+  function close(res, admin, request) {
+    atomic(db, () => {
+      db.prepare("UPDATE support_requests SET status = 'closed', closed_at = datetime('now'), closed_by = ? WHERE id = ?").run(admin.login, request.id);
+      audit(admin.login, 'support_close', { requestId: request.id });
+    });
+    return json(res, 200, { ok: true });
+  }
+
+  async function act(req, res, id) {
+    const admin = requireAdmin(req, res);
+    if (!admin) return;
+    const request = db.prepare('SELECT * FROM support_requests WHERE id = ?').get(id);
+    if (!request) return json(res, 404, { error: 'Support request not found.' });
+    const body = await readBody(req);
+    if (body?.action === 'reply') return reply(res, admin, request, body.message);
+    if (body?.action === 'close') return close(res, admin, request);
+    return json(res, 400, { error: 'Action must be reply or close.' });
+  }
+
+  return async function handleSupportRequestRoute(req, res, url) {
+    const p = url.pathname;
+    if (p === '/api/support' && req.method === 'POST') { await fileRequest(req, res); return true; }
+    if (p === '/api/support' && req.method === 'GET') { listMine(req, res); return true; }
+    if (p === '/api/admin/support' && req.method === 'GET') { listAll(req, res); return true; }
+    const match = /^\/api\/admin\/support\/(\d+)$/.exec(p);
+    if (match && req.method === 'POST') { await act(req, res, Number(match[1])); return true; }
+    return false;
+  };
+}
