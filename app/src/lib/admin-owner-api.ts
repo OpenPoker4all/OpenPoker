@@ -160,9 +160,12 @@ export const adminOwnerApi = {
     req<any>(`/api/admin/users/${id}/message`, { method: 'POST', body: JSON.stringify({ message }) }),
 
   // Help & Support requests
-  supportRequests: () => req<{ requests: AdminSupportRequest[]; openCount: number }>('/api/admin/support'),
-  supportReply: (id: number, message: string) =>
-    req<{ ok: true; messageId: number }>(`/api/admin/support/${id}`, { method: 'POST', body: JSON.stringify({ action: 'reply', message }) }),
+  // One page of the queue; `after` is the nextAfter of the page before.
+  supportRequests: (after?: string) =>
+    req<{ requests: AdminSupportRequest[]; openCount: number; nextAfter: string | null }>(`/api/admin/support${after ? `?after=${encodeURIComponent(after)}` : ''}`),
+  // replyKey makes a retry of the same reply safe: the server sends it once.
+  supportReply: (id: number, message: string, replyKey: string) =>
+    req<{ ok: true; messageId: number; repeated?: boolean }>(`/api/admin/support/${id}`, { method: 'POST', body: JSON.stringify({ action: 'reply', message, replyKey }) }),
   supportClose: (id: number) =>
     req<{ ok: true }>(`/api/admin/support/${id}`, { method: 'POST', body: JSON.stringify({ action: 'close' }) }),
 

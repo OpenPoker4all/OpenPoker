@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { createSupportRequestRoutes, SUPPORT_LIMITS } from './support-requests.js';
+import { createSupportRequestRoutes, ensureSupportRequestTable, parseQueueCursor, SUPPORT_LIMITS } from './support-requests.js';
 import { clearIfUnchanged } from '../src/lib/drafts.ts';
 
 const PLAYER = { id: 7, login: 'ana', nick: 'Ana' };
@@ -135,26 +135,76 @@ test('staff see open requests first and answer them as a direct message', async 
   assert.equal(after.body.openCount, 1, 'an answered request no longer counts as waiting');
 });
 
-test('a long queue shows the requests waiting longest, and every one comes up in turn', async (t) => {
+test('the staff queue pages through every request: open oldest first, then the rest newest first', async (t) => {
   const { db, call } = makeHarness(t);
   const file = db.prepare("INSERT INTO support_requests (user_id, subject, body) VALUES (?, 'Old', 'Waiting a while.')");
-  const total = SUPPORT_LIMITS.listAdmin + 1;
-  for (let i = 0; i < total; i++) file.run(PLAYER.id);
+  const open = SUPPORT_LIMITS.listAdmin + 5;
+  for (let i = 0; i < open + 3; i++) file.run(PLAYER.id);
+  db.prepare("UPDATE support_requests SET status = 'answered', answered_at = datetime('now') WHERE id = ?").run(open + 1);
+  db.prepare("UPDATE support_requests SET status = 'closed', closed_at = datetime('now') WHERE id > ?").run(open + 1);
 
-  const before = (await call('GET', '/api/admin/support', ADMIN)).body;
-  assert.equal(before.openCount, total, 'the count covers every waiting request');
-  assert.equal(before.requests.length, SUPPORT_LIMITS.listAdmin);
-  assert.deepEqual([before.requests[0].id, before.requests.at(-1).id], [1, SUPPORT_LIMITS.listAdmin], 'oldest first');
+  const first = (await call('GET', '/api/admin/support', ADMIN)).body;
+  assert.equal(first.openCount, open, 'the count covers every waiting request');
+  assert.equal(first.requests.length, SUPPORT_LIMITS.listAdmin);
+  assert.deepEqual([first.requests[0].id, first.requests.at(-1).id], [1, SUPPORT_LIMITS.listAdmin], 'oldest open first');
+  assert.ok(first.nextAfter, 'more requests are waiting');
+  assert.equal(first.requests[0].reply_key, undefined, 'the retry key stays on the server');
 
-  assert.equal((await call('POST', '/api/admin/support/1', ADMIN, { action: 'close' })).status, 200);
-  const after = (await call('GET', '/api/admin/support', ADMIN)).body;
-  assert.equal(after.requests.at(-1).id, total, 'closing the oldest brings the newest into view');
-  assert.ok(after.requests.every((r) => r.status === 'open'), 'open requests fill the list before closed ones');
+  const second = (await call('GET', `/api/admin/support?after=${encodeURIComponent(first.nextAfter)}`, ADMIN)).body;
+  assert.deepEqual(second.requests.map((r) => [r.id, r.status]), [
+    ...[1, 2, 3, 4, 5].map((n) => [SUPPORT_LIMITS.listAdmin + n, 'open']),
+    [open + 1, 'answered'], [open + 3, 'closed'], [open + 2, 'closed'],
+  ], 'the rest of the open requests, then answered, then closed, each newest first');
+  assert.equal(second.nextAfter, null, 'nothing is left');
 
-  db.prepare("UPDATE support_requests SET status = 'closed', closed_at = datetime('now') WHERE id > 3").run();
-  const settled = (await call('GET', '/api/admin/support', ADMIN)).body;
-  assert.deepEqual(settled.requests.slice(0, 4).map((r) => [r.id, r.status]), [[2, 'open'], [3, 'open'], [total, 'closed'], [total - 1, 'closed']],
-    'after the open requests, the rest come newest first');
+  assert.equal((await call('GET', '/api/admin/support?after=x', ADMIN)).status, 400);
+  assert.deepEqual(parseQueueCursor(null), { after: [-1, 0] });
+  assert.deepEqual(parseQueueCursor('2:-17'), { after: [2, -17] });
+  for (const bad of ['3:1', '1', '1:2:3', '0:abc', '']) assert.ok(parseQueueCursor(bad).error, bad);
+});
+
+test('a player sees every open request of theirs, however many have come since', async (t) => {
+  const { db, call } = makeHarness(t);
+  const oldest = (await call('POST', '/api/support', PLAYER, good)).body.id;
+  const file = db.prepare("INSERT INTO support_requests (user_id, subject, body, status) VALUES (?, 'Later', 'Already settled.', 'closed')");
+  for (let i = 0; i < SUPPORT_LIMITS.listMine + 5; i++) file.run(PLAYER.id);
+  const mine = (await call('GET', '/api/support', PLAYER)).body.requests;
+  assert.equal(mine.length, SUPPORT_LIMITS.listMine + 1);
+  assert.deepEqual([mine.at(-1).id, mine.at(-1).status], [oldest, 'open'], 'the old open request is still listed');
+});
+
+test('a retried reply is sent once, and a second close keeps who closed it', async (t) => {
+  const { db, call } = makeHarness(t);
+  db.prepare('UPDATE users SET is_admin = 1 WHERE id = ?').run(OTHER.id);
+  const id = (await call('POST', '/api/support', PLAYER, good)).body.id;
+  const body = { action: 'reply', message: 'It is on its way.', replyKey: 'retry-key-123' };
+  const sent = await call('POST', `/api/admin/support/${id}`, ADMIN, body);
+  const again = await call('POST', `/api/admin/support/${id}`, ADMIN, body);
+  assert.equal(again.status, 200);
+  assert.deepEqual([again.body.repeated, again.body.messageId], [true, sent.body.messageId], 'the retry reports the reply already sent');
+  const messages = () => db.prepare('SELECT COUNT(*) AS n FROM direct_messages').get().n;
+  assert.equal(messages(), 1, 'one message reaches the player');
+  assert.equal((await call('POST', `/api/admin/support/${id}`, ADMIN, { ...body, replyKey: 'another-key-456', message: 'One more thing.' })).status, 200);
+  assert.equal(messages(), 2, 'a new reply with its own key is sent');
+
+  assert.equal((await call('POST', `/api/admin/support/${id}`, ADMIN, { action: 'close' })).status, 200);
+  const closedAt = db.prepare('SELECT closed_at, closed_by FROM support_requests WHERE id = ?').get(id);
+  const twice = await call('POST', `/api/admin/support/${id}`, { id: OTHER.id }, { action: 'close' });
+  assert.deepEqual([twice.status, twice.body.alreadyClosed], [200, true]);
+  assert.deepEqual(db.prepare('SELECT closed_at, closed_by FROM support_requests WHERE id = ?').get(id), closedAt, 'the first closer stays');
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'support_close'").get().n, 1);
+});
+
+test('a support table made before reply keys gains the new columns', (t) => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  db.exec(`CREATE TABLE support_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, subject TEXT NOT NULL,
+    body TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'open', created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    answered_at TEXT, closed_at TEXT, closed_by TEXT)`);
+  ensureSupportRequestTable(db);
+  ensureSupportRequestTable(db);
+  const columns = db.prepare('PRAGMA table_info(support_requests)').all().map((c) => c.name);
+  assert.ok(columns.includes('reply_key') && columns.includes('reply_message_id'));
 });
 
 test('a filing is refused if the account is banned or deleted while the body arrives', async (t) => {
@@ -293,11 +343,17 @@ test('the staff pane keeps edits made while sending, and waits for one action at
   assert.match(pane, /if \(\(all\[request\.id\] \|\| ''\) !== sent\) return all;/, 'a draft changed while sending is not cleared');
   assert.match(pane, /const busy = busyId !== null;/, 'every action button waits while any action runs');
   assert.doesNotMatch(pane, /busyId === request\.id/);
-  assert.match(pane, /const countTurn = countHooks\.current\.claimCountTurn\?\.\(\);\n    try \{\n      const \{ requests: loaded, openCount: waiting \} = await/,
-    'the count takes its turn when the load starts');
+  const claim = pane.indexOf('const countTurn = countHooks.current.claimCountTurn?.();');
+  assert.ok(claim > 0 && claim < pane.indexOf('await adminOwnerApi.supportRequests('), 'the count takes its turn when the load starts');
+  assert.match(pane, /for \(let page = 0; page < pagesShown\.current; page \+= 1\)/, 'a refresh reloads every page opened');
+  assert.match(pane, /Show more requests/);
+  assert.match(pane, /const key = earlier && earlier\.text === sent \? earlier\.key : newReplyKey\(\);/, 'a retry of the same text reuses its key');
+  assert.match(pane, /adminOwnerApi\.supportReply\(request\.id, sent, key\)/);
   assert.match(pane, /countHooks\.current\.onOpenCount\?\.\(waiting, countTurn\)/, 'the waiting count is reported each time the list loads');
   assert.match(pane, /useEffect\(\(\) => \(\) => \{ loadTurn\.current \+= 1; \}, \[\]\);/, 'leaving the pane drops loads still on their way');
-  assert.match(pane, /const open = openCount \?\? 0;/, 'the summary uses the full count, not the rows that fit');
+  assert.match(pane, /const summary = openCount === null\n    \? \(loadFailed \? 'The queue could not be loaded\. Use Refresh to try again\. ' : 'Loading… '\)/,
+    'an unknown count is never shown as zero');
+  assert.doesNotMatch(pane, /setRequests\(\[\]\)/, 'a failed load never empties the list');
   assert.equal((pane.match(/if \(turn !== loadTurn\.current\) return;/g) || []).length, 2, 'an older load never overwrites a newer one');
 });
 

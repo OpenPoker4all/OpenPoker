@@ -30,10 +30,26 @@ export function ensureSupportRequestTable(db) {
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     answered_at TEXT,
     closed_at TEXT,
-    closed_by TEXT
+    closed_by TEXT,
+    reply_key TEXT,
+    reply_message_id INTEGER
   );
   CREATE INDEX IF NOT EXISTS support_requests_status ON support_requests(status, id);
   CREATE INDEX IF NOT EXISTS support_requests_user ON support_requests(user_id, status);`);
+  // A table made before replies carried a key gains the two columns.
+  const columns = new Set(db.prepare('PRAGMA table_info(support_requests)').all().map((c) => c.name));
+  if (!columns.has('reply_key')) db.exec('ALTER TABLE support_requests ADD COLUMN reply_key TEXT');
+  if (!columns.has('reply_message_id')) db.exec('ALTER TABLE support_requests ADD COLUMN reply_message_id INTEGER');
+}
+
+const REPLY_KEY = /^[A-Za-z0-9-]{8,64}$/;
+const QUEUE_CURSOR = /^([0-2]):(-?\d{1,15})$/;
+
+/** Where the next page of the staff queue starts: after the given place, or from the top. */
+export function parseQueueCursor(value) {
+  if (value === null || value === undefined) return { after: [-1, 0] };
+  const match = QUEUE_CURSOR.exec(String(value));
+  return match ? { after: [Number(match[1]), Number(match[2])] } : { error: 'after must be a queue position' };
 }
 
 function cleanText(value, label, min, max, { multiline = false } = {}) {
@@ -97,25 +113,44 @@ export function createSupportRequestRoutes({ db, json, readBody, requireUser, re
   function listMine(req, res) {
     const user = requireUser(req, res);
     if (!user) return;
+    // Every open request, however old, and the most recent ones besides.
     const requests = db.prepare(`SELECT id, subject, status, created_at, answered_at, closed_at
-      FROM support_requests WHERE user_id = ? ORDER BY id DESC LIMIT ?`).all(user.id, SUPPORT_LIMITS.listMine);
+      FROM support_requests WHERE user_id = ? AND (status = 'open'
+        OR id IN (SELECT id FROM support_requests WHERE user_id = ? ORDER BY id DESC LIMIT ?))
+      ORDER BY id DESC`).all(user.id, user.id, SUPPORT_LIMITS.listMine);
     return json(res, 200, { requests });
   }
 
-  function listAll(req, res) {
+  /**
+   * One page of the staff queue: open requests oldest first, then answered, then closed, each newest first.
+   * A place in that order is "group:rank"; nextAfter is where the next page starts, or null at the end.
+   */
+  function listAll(req, res, url) {
     const admin = requireAdmin(req, res);
     if (!admin) return;
-    const requests = db.prepare(`SELECT s.*, u.nick, u.login FROM support_requests s LEFT JOIN users u ON u.id = s.user_id
-      ORDER BY CASE s.status WHEN 'open' THEN 0 WHEN 'answered' THEN 1 ELSE 2 END,
-        CASE WHEN s.status = 'open' THEN s.id ELSE -s.id END LIMIT ?`).all(SUPPORT_LIMITS.listAdmin);
+    const cursor = parseQueueCursor(url.searchParams.get('after'));
+    if (cursor.error) return json(res, 400, { error: cursor.error });
+    const limit = SUPPORT_LIMITS.listAdmin;
+    const rows = db.prepare(`SELECT * FROM (
+        SELECT s.*, u.nick, u.login, CASE s.status WHEN 'open' THEN 0 WHEN 'answered' THEN 1 ELSE 2 END AS queue_group,
+          CASE WHEN s.status = 'open' THEN s.id ELSE -s.id END AS queue_rank
+        FROM support_requests s LEFT JOIN users u ON u.id = s.user_id
+      ) WHERE (queue_group, queue_rank) > (?, ?) ORDER BY queue_group, queue_rank LIMIT ?`).all(...cursor.after, limit + 1);
+    const page = rows.slice(0, limit);
+    const last = page.at(-1);
+    const nextAfter = rows.length > limit && last ? `${last.queue_group}:${last.queue_rank}` : null;
+    const requests = page.map(({ queue_group: _group, queue_rank: _rank, reply_key: _key, ...request }) => request);
     // The full count, not just the open rows that fit in the list, so the admin badge can be refreshed from here.
     const openCount = db.prepare("SELECT COUNT(*) AS n FROM support_requests WHERE status = 'open'").get().n;
-    return json(res, 200, { requests, openCount });
+    return json(res, 200, { requests, openCount, nextAfter });
   }
 
-  function reply(res, admin, request, text) {
+  function reply(res, admin, request, text, key) {
     // A reply is a direct message, so it follows the Messages rule: a chat-muted account sends none.
     if (admin.chat_muted) return json(res, 403, { error: 'Chat is muted for this account, so it cannot send replies.' });
+    // A retry of a reply that already went through (its answer was lost on the way) sends nothing again.
+    const replyKey = typeof key === 'string' && REPLY_KEY.test(key) ? key : null;
+    if (replyKey && request.reply_key === replyKey) return json(res, 200, { ok: true, messageId: request.reply_message_id, repeated: true });
     if (request.status === 'closed') return json(res, 409, { error: 'This request is closed.' });
     const reply = cleanText(text, 'Reply', 1, SUPPORT_LIMITS.replyMax, { multiline: true });
     if (reply.error) return json(res, 400, { error: reply.error });
@@ -126,8 +161,9 @@ export function createSupportRequestRoutes({ db, json, readBody, requireUser, re
     const messageId = atomic(db, () => {
       const info = db.prepare('INSERT INTO direct_messages (from_id, to_id, body) VALUES (?, ?, ?)')
         .run(admin.id, request.user_id, replyBody(request.subject, reply.text));
-      db.prepare("UPDATE support_requests SET status = 'answered', answered_at = datetime('now') WHERE id = ?").run(request.id);
       const dmId = Number(info.lastInsertRowid);
+      db.prepare("UPDATE support_requests SET status = 'answered', answered_at = datetime('now'), reply_key = ?, reply_message_id = ? WHERE id = ?")
+        .run(replyKey, dmId, request.id);
       audit(admin.login, 'support_reply', { requestId: request.id, messageId: dmId });
       return dmId;
     });
@@ -136,6 +172,8 @@ export function createSupportRequestRoutes({ db, json, readBody, requireUser, re
   }
 
   function close(res, admin, request) {
+    // Closing twice changes nothing, so the queue still shows who closed it first.
+    if (request.status === 'closed') return json(res, 200, { ok: true, alreadyClosed: true });
     atomic(db, () => {
       db.prepare("UPDATE support_requests SET status = 'closed', closed_at = datetime('now'), closed_by = ? WHERE id = ?").run(admin.login, request.id);
       audit(admin.login, 'support_close', { requestId: request.id });
@@ -152,7 +190,7 @@ export function createSupportRequestRoutes({ db, json, readBody, requireUser, re
     // Read the request only once the body is in: another action (a close) may have landed while it arrived.
     const request = db.prepare('SELECT * FROM support_requests WHERE id = ?').get(id);
     if (!request) return json(res, 404, { error: 'Support request not found.' });
-    if (body?.action === 'reply') return reply(res, admin, request, body.message);
+    if (body?.action === 'reply') return reply(res, admin, request, body.message, body.replyKey);
     if (body?.action === 'close') return close(res, admin, request);
     return json(res, 400, { error: 'Action must be reply or close.' });
   }
@@ -161,7 +199,7 @@ export function createSupportRequestRoutes({ db, json, readBody, requireUser, re
     const p = url.pathname;
     if (p === '/api/support' && req.method === 'POST') { await fileRequest(req, res); return true; }
     if (p === '/api/support' && req.method === 'GET') { listMine(req, res); return true; }
-    if (p === '/api/admin/support' && req.method === 'GET') { listAll(req, res); return true; }
+    if (p === '/api/admin/support' && req.method === 'GET') { listAll(req, res, url); return true; }
     const match = /^\/api\/admin\/support\/(\d+)$/.exec(p);
     if (match && req.method === 'POST') { await act(req, res, Number(match[1])); return true; }
     return false;

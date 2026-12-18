@@ -428,6 +428,9 @@ function init() {
   db.exec("DELETE FROM sessions WHERE julianday(expires_at) <= julianday('now')");
   db.exec('CREATE INDEX IF NOT EXISTS idx_transactions_user ON transactions(user_id, id)');
   db.exec('CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id)');
+  // Messages reads one person's conversations through these: what they sent and what they received.
+  db.exec('CREATE INDEX IF NOT EXISTS idx_dm_sent ON direct_messages(from_id, to_id)');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_dm_received ON direct_messages(to_id, from_id, read_at)');
   // Lobby AvgPot/VPIP/H-hr read the newest hands per table (table-stats.js).
   db.exec('CREATE INDEX IF NOT EXISTS idx_hands_table ON hands(table_id, id)');
   db.exec('CREATE INDEX IF NOT EXISTS idx_hands_tournament ON hands(tournament_id, id)');

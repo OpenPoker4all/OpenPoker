@@ -21,9 +21,14 @@ const newestFirst = (a: any, b: any) => Number(b.last_id) - Number(a.last_id);
  * The newest page replaces those people's rows. Once the reader has opened older pages, every other row
  * stays, so none falls between pages. The newest page holds every conversation with something unread,
  * so a row it does not hold has nothing unread.
+ * A conversation can only move up, so the shown rows and the page together miss nothing as long as the
+ * page reaches down to the newest row shown. If it stops short, conversations may sit between the two,
+ * and the page replaces the list, so "Show older conversations" can reach them.
  */
 export function withNewestConversations(inbox: DmInbox, page: DmInboxPage): DmInbox {
-  if (!inbox.olderLoaded) return { ...page, olderLoaded: false };
+  if (!inbox.olderLoaded || page.olderBefore === null) return { ...page, olderLoaded: false };
+  const shownNewest = Math.max(...inbox.threads.map((t) => Number(t.last_id)));
+  if (!(page.olderBefore <= shownNewest)) return { ...page, olderLoaded: false };
   const fresh = new Set(page.threads.map((t) => t.peer_id));
   const kept = inbox.threads.filter((t) => !fresh.has(t.peer_id)).map((t) => ({ ...t, unread: 0 }));
   return { threads: [...page.threads, ...kept].sort(newestFirst), olderBefore: inbox.olderBefore, olderLoaded: true };

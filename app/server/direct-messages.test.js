@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { DM_THREAD_LIMIT, listDirectThreads, parseBeforeParam, readDirectThread } from './direct-messages.js';
+import { DM_THREAD_LIMIT, listDirectThreads, markDirectRead, parseBeforeParam, parseReadRange, readDirectThread } from './direct-messages.js';
 import { EMPTY_DM_THREAD, withEarlierPage, withNewestPage } from '../src/lib/dmThread.ts';
 import { EMPTY_DM_INBOX, withNewestConversations, withOlderConversations } from '../src/lib/dmInbox.ts';
 
@@ -43,18 +43,37 @@ test('a long conversation opens on its newest messages, oldest first', (t) => {
   assert.equal(page.messages.at(-1).from_nick, 'Owner');
 });
 
-test('earlier pages reach every message and mark only what they show', (t) => {
+test('earlier pages reach every message, and reading marks nothing until the app shows it', (t) => {
   const db = makeDb(t);
   for (let i = 1; i <= DM_THREAD_LIMIT + 3; i += 1) send(db, PEER, ME, `message ${i}`);
   send(db, OTHER, ME, 'from someone else');
 
   const newest = readDirectThread(db, ME, PEER);
+  assert.equal(unreadBodies(db).length, DM_THREAD_LIMIT + 4, 'a page on its way is not yet read');
+  const shown = { oldest: newest.messages[0].id, newest: newest.messages.at(-1).id };
+  assert.equal(markDirectRead(db, ME, PEER, shown), DM_THREAD_LIMIT, 'the app marks what it shows');
   assert.deepEqual(unreadBodies(db), ['message 1', 'message 2', 'message 3', 'from someone else'], 'older unread stay unread until shown');
 
   const earlier = readDirectThread(db, ME, PEER, { before: newest.messages[0].id });
   assert.deepEqual(earlier.messages.map((m) => m.body), ['message 1', 'message 2', 'message 3']);
   assert.equal(earlier.hasEarlier, false);
+  assert.equal(unreadBodies(db).length, 4, 'a dropped earlier page leaves its messages unread');
+  markDirectRead(db, ME, PEER, { oldest: earlier.messages[0].id, newest: earlier.messages.at(-1).id });
   assert.deepEqual(unreadBodies(db), ['from someone else'], 'showing the earlier page acknowledges it');
+});
+
+test('a read mark covers only messages from that person to the reader', (t) => {
+  const db = makeDb(t);
+  send(db, PEER, ME, 'to me');
+  send(db, OTHER, ME, 'from someone else');
+  send(db, PEER, OTHER, 'not to me');
+  assert.equal(markDirectRead(db, ME, PEER, { oldest: 1, newest: 3 }), 1);
+  assert.deepEqual(unreadBodies(db), ['from someone else']);
+  assert.equal(db.prepare('SELECT read_at FROM direct_messages WHERE body = ?').get('not to me').read_at, null);
+  assert.deepEqual(parseReadRange({ oldest: 2, newest: 5 }), { oldest: 2, newest: 5 });
+  for (const bad of [{}, { oldest: 5, newest: 2 }, { oldest: 0, newest: 1 }, { oldest: 1.5, newest: 2 }, { oldest: '1', newest: 'x' }]) {
+    assert.ok(parseReadRange(bad).error, JSON.stringify(bad));
+  }
 });
 
 test('an empty conversation is empty and marks nothing', (t) => {
@@ -166,9 +185,27 @@ test('a late newest page never hides newer messages or a gap', () => {
     'a page with no overlap replaces the view, so message 3 stays reachable through Show earlier messages');
 });
 
+test('a refresh that stops short of the shown conversations starts the list again from it', () => {
+  const row = (peer, lastId) => ({ peer_id: peer, last_id: lastId, unread: 0 });
+  const all = withOlderConversations(
+    withNewestConversations(EMPTY_DM_INBOX, { threads: [row(1, 90), row(2, 80)], olderBefore: 80 }),
+    { threads: [row(3, 70)], olderBefore: null }, 80);
+  assert.deepEqual([all.threads.length, all.olderBefore], [3, null], 'everything shown');
+
+  // Two new conversations, but the page holds one, so a conversation may sit between it and what is shown.
+  const short = withNewestConversations(all, { threads: [row(9, 120)], olderBefore: 120 });
+  assert.deepEqual(short, { threads: [row(9, 120)], olderBefore: 120, olderLoaded: false });
+
+  const reaching = withNewestConversations(all, { threads: [row(9, 120), row(1, 90)], olderBefore: 90 });
+  assert.deepEqual(reaching.threads.map((x) => x.peer_id), [9, 1, 2, 3], 'a page that reaches the shown rows merges');
+  assert.equal(reaching.olderBefore, null);
+  assert.deepEqual(withNewestConversations(all, { threads: [row(9, 120)], olderBefore: null }).threads.map((x) => x.peer_id), [9],
+    'a complete page is the whole list');
+});
+
 test('the Messages routes use the paged helpers, and My Page offers earlier messages', () => {
   const server = readFileSync(new URL('./index.js', import.meta.url), 'utf8');
-  assert.match(server, /import \{ listDirectThreads, parseBeforeParam, readDirectThread \} from '\.\/direct-messages\.js';/);
+  assert.match(server, /import \{ listDirectThreads, markDirectRead, parseBeforeParam, parseReadRange, readDirectThread \} from '\.\/direct-messages\.js';/);
   assert.match(server, /listDirectThreads\(db, u\.id, \{ before: page\.before \}\)/);
   assert.match(server, /readDirectThread\(db, u\.id, peer, \{ before: page\.before \}\)/);
   assert.doesNotMatch(server, /ORDER BY m\.id ASC LIMIT 200/, 'the oldest-200 query is gone');
@@ -177,9 +214,21 @@ test('the Messages routes use the paged helpers, and My Page offers earlier mess
   assert.match(page, /alignSelf: 'center', flexShrink: 0/, 'the button keeps its height inside the scrolling conversation');
   assert.match(page, /api\.messageThread\(peerId, first\.id\)/);
   assert.match(page, /withEarlierPage\(view, toDmThread\(r\), first\.id\)/);
+  assert.match(page, /if \(dmPeerId\.current === peerId\) setDmView\(\(view\) => withNewestPage\(view, toDmThread\(r\)\)\);\n    \} catch \{ \/\* keep any newer view/,
+    'the opening page merges, and a failed one keeps a newer view');
+  assert.match(page, /api\.markMessagesRead\(peerId, Math\.min\(\.\.\.shown\), Math\.max\(\.\.\.shown\)\)/, 'messages are marked read once shown');
+  assert.match(page, /if \(turn === dmInboxTurn\.current\) setDmInbox/, 'an older list load never replaces a newer one');
+  assert.match(page, /setDmText\(clearIfUnchanged\(draft\)\)/, 'text typed while sending is kept');
+  assert.match(page, /toast\(\{ kind: 'error', title: 'Message not sent', body: e\.message \}\);\n      setDmBusy\(false\);\n      return;/,
+    'only a failed send says the message was not sent');
+  const server2 = readFileSync(new URL('./index.js', import.meta.url), 'utf8');
+  assert.match(server2, /markDirectRead\(db, u\.id, Number\(readMark\[1\]\), range\)/);
+  const schema = readFileSync(new URL('./db.js', import.meta.url), 'utf8');
+  assert.match(schema, /idx_dm_sent ON direct_messages\(from_id, to_id\)/);
+  assert.match(schema, /idx_dm_received ON direct_messages\(to_id, from_id, read_at\)/);
   assert.match(page, /Show older conversations/);
   assert.match(page, /withOlderConversations\(inbox, toDmInboxPage\(r\), before\)/);
   // Every page answers for the person it was asked about.
-  assert.equal((page.match(/dmPeerId\.current !== peerId\) return;/g) || []).length, 2, 'opening and earlier pages');
-  assert.equal((page.match(/if \(dmPeerId\.current === peerId\) setDmView\(\(view\) => withNewestPage/g) || []).length, 2, 'send and live refresh');
+  assert.equal((page.match(/dmPeerId\.current !== peerId\) return;/g) || []).length, 1, 'earlier pages');
+  assert.equal((page.match(/if \(dmPeerId\.current === peerId\) setDmView\(\(view\) => withNewestPage/g) || []).length, 3, 'opening, send and live refresh');
 });

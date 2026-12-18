@@ -4,6 +4,10 @@ import { useApp } from '../lib/store';
 import { actionFailedToast } from '../lib/adminActionToast';
 
 const REPLY_MAX = 400;
+
+/** A key for one reply, so a retry after a lost answer is not sent twice. */
+const newReplyKey = (): string =>
+  globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 const STATUS_LABEL: Record<AdminSupportRequest['status'], string> = { open: 'Open', answered: 'Answered', closed: 'Closed' };
 const STATUS_TAG: Record<AdminSupportRequest['status'], string> = { open: 'red', answered: 'live', closed: '' };
 
@@ -21,26 +25,50 @@ export function AdminSupportRequests({ claimCountTurn, onOpenCount }: SupportCou
   useEffect(() => { countHooks.current = { claimCountTurn, onOpenCount }; }, [claimCountTurn, onOpenCount]);
   const [requests, setRequests] = useState<AdminSupportRequest[] | null>(null);
   const [openCount, setOpenCount] = useState<number | null>(null);
+  const [nextAfter, setNextAfter] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const [busyId, setBusyId] = useState<number | null>(null);
+  // The draft each key was made for: a retry of the same text reuses the key.
+  const replyKeys = useRef<Record<number, { text: string; key: string }>>({});
 
   // Each load takes a turn; only the newest load may change the list or the count.
+  // A load reads as many pages as the reader has opened, so a refresh keeps them.
   const loadTurn = useRef(0);
+  const pagesShown = useRef(1);
   const load = useCallback(async () => {
     const turn = ++loadTurn.current;
     const countTurn = countHooks.current.claimCountTurn?.();
+    setLoading(true);
     try {
-      const { requests: loaded, openCount: waiting } = await adminOwnerApi.supportRequests();
+      let loaded: AdminSupportRequest[] = [];
+      let after: string | null = null;
+      let waiting = 0;
+      for (let page = 0; page < pagesShown.current; page += 1) {
+        const result = await adminOwnerApi.supportRequests(after ?? undefined);
+        const seen = new Set(loaded.map((request) => request.id));
+        loaded = [...loaded, ...result.requests.filter((request) => !seen.has(request.id))];
+        waiting = result.openCount;
+        after = result.nextAfter;
+        if (after === null) break;
+      }
       if (turn !== loadTurn.current) return;
       setRequests(loaded);
+      setNextAfter(after);
       setOpenCount(waiting);
+      setLoadFailed(false);
       if (countTurn !== undefined) countHooks.current.onOpenCount?.(waiting, countTurn);
     } catch (e: unknown) {
       if (turn !== loadTurn.current) return;
+      // Keep whatever was shown: an unknown queue is not an empty one.
       toast(actionFailedToast('Load support requests', e));
-      setRequests([]);
+      setLoadFailed(true);
+    } finally {
+      if (turn === loadTurn.current) setLoading(false);
     }
   }, [toast]);
+  const showMore = () => { pagesShown.current += 1; void load(); };
 
   useEffect(() => { void load(); }, [load]);
   // Leaving the pane drops any load still on its way, so it cannot report afterwards.
@@ -62,7 +90,12 @@ export function AdminSupportRequests({ claimCountTurn, onOpenCount }: SupportCou
 
   const sendReply = (request: AdminSupportRequest) => run(request.id, 'Reply sent to ' + (request.nick || 'the player'), async () => {
     const sent = drafts[request.id] || '';
-    await adminOwnerApi.supportReply(request.id, sent);
+    const earlier = replyKeys.current[request.id];
+    const key = earlier && earlier.text === sent ? earlier.key : newReplyKey();
+    replyKeys.current = { ...replyKeys.current, [request.id]: { text: sent, key } };
+    await adminOwnerApi.supportReply(request.id, sent, key);
+    const { [request.id]: _used, ...unusedKeys } = replyKeys.current;
+    replyKeys.current = unusedKeys;
     // Clear the draft only if it is still what was sent: an edit made while sending stays.
     setDrafts((all) => {
       if ((all[request.id] || '') !== sent) return all;
@@ -71,8 +104,10 @@ export function AdminSupportRequests({ claimCountTurn, onOpenCount }: SupportCou
     });
   });
 
-  // The full count from the server: the list itself stops at the oldest requests that fit.
-  const open = openCount ?? 0;
+  // The full count from the server, which covers requests on pages not opened yet.
+  const summary = openCount === null
+    ? (loadFailed ? 'The queue could not be loaded. Use Refresh to try again. ' : 'Loading… ')
+    : `${loadFailed ? 'The last refresh failed, so this is the list from before. ' : ''}${openCount ? `${openCount} waiting for an answer. ` : 'Nothing is waiting. '}`;
   return (
     <>
       <div className="between">
@@ -80,7 +115,7 @@ export function AdminSupportRequests({ claimCountTurn, onOpenCount }: SupportCou
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => void load()}>Refresh</button>
       </div>
       <p className="muted small">
-        {requests === null ? 'Loading…' : open ? `${open} waiting for an answer. ` : 'Nothing is waiting. '}
+        {summary}
         A reply goes to the player as a direct message and appears in their Messages.
       </p>
       {requests?.length === 0 && <div className="admin-card"><div className="empty-state">No support requests yet.</div></div>}
@@ -115,6 +150,11 @@ export function AdminSupportRequests({ claimCountTurn, onOpenCount }: SupportCou
           </article>
         );
       })}
+      {nextAfter !== null && (
+        <button type="button" className="btn btn-ghost btn-sm" disabled={loading} onClick={showMore}>
+          {loading ? 'Loading…' : 'Show more requests'}
+        </button>
+      )}
     </>
   );
 }

@@ -369,6 +369,9 @@ export const api = {
   messageThread: (peerId: number, before?: number) =>
     request<{ messages: any[]; hasEarlier?: boolean }>(`/api/messages/${peerId}${before ? `?before=${before}` : ''}`),
   sendMessage: (peerId: number, message: string) => request<any>('/api/messages', { method: 'POST', body: JSON.stringify({ peerId, message }) }),
+  // Marks read what My Page has shown of a conversation: messages from oldest to newest.
+  markMessagesRead: (peerId: number, oldest: number, newest: number) =>
+    request<{ ok: true; marked: number }>(`/api/messages/${peerId}/read`, { method: 'POST', body: JSON.stringify({ oldest, newest }) }),
   claimBonus: (id: string) => request<any>('/api/cashier/bonus', { method: 'POST', body: JSON.stringify({ id }) }),
   deposit: (amount: number, method?: string, key?: string) => request<any>('/api/cashier/deposit', { method: 'POST', headers: key ? { 'idempotency-key': key } : {}, body: JSON.stringify({ amount, method }) }),
   withdraw: (amount: number, method?: string, key?: string) => request<any>('/api/cashier/withdraw', { method: 'POST', headers: key ? { 'idempotency-key': key } : {}, body: JSON.stringify({ amount, method }) }),

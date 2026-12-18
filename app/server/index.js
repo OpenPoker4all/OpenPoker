@@ -159,7 +159,7 @@ import { createAdminCreatorsRoutes } from './admin-creators.js';
 import { createAdminCasinoRoutes, checkCasinoGameAllowed } from './admin-casino.js';
 import { createAdminSupportRoutes } from './admin-support.js';
 import { createSupportRequestRoutes } from './support-requests.js';
-import { listDirectThreads, parseBeforeParam, readDirectThread } from './direct-messages.js';
+import { listDirectThreads, markDirectRead, parseBeforeParam, parseReadRange, readDirectThread } from './direct-messages.js';
 import { createMarketplaceRoutes } from './marketplace.js';
 import { createGitHubStarRoutes } from './github-star.js';
 import { createMarketplaceCommerce } from './marketplace-commerce.js';
@@ -5589,6 +5589,15 @@ const server = http.createServer(async (req, res) => {
       const info = db.prepare('INSERT INTO direct_messages (from_id,to_id,body) VALUES (?,?,?)').run(u.id, peer.id, text);
       notifyUser(peer.id, { type: 'dm', from_id: u.id, nick: u.nick, messageId: Number(info.lastInsertRowid) });
       return json(res, 200, { ok: true, id: Number(info.lastInsertRowid), peer });
+    }
+
+    // My Page marks a conversation's messages read once it shows them.
+    const readMark = /^\/api\/messages\/(\d+)\/read$/.exec(p);
+    if (readMark && req.method === 'POST') {
+      const u = requireUser(req, res); if (!u) return;
+      const range = parseReadRange(await readBody(req));
+      if (range.error) return json(res, 400, { error: range.error });
+      return json(res, 200, { ok: true, marked: markDirectRead(db, u.id, Number(readMark[1]), range) });
     }
 
     if (p.startsWith('/api/messages/') && req.method === 'GET') {
