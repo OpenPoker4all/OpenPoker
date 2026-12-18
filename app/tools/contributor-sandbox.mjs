@@ -3,8 +3,8 @@
 // Runs the contributor's local source, not uploaded third-party code on a shared host.
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { rmSync } from 'node:fs';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createServer as createHttpServer } from 'node:http';
@@ -41,7 +41,8 @@ export function stopOnSignals() {
  */
 export async function startSandbox({ onBrowserReserved, signal } = {}) {
   signal?.throwIfAborted();
-  const directory = await mkdtemp(path.join(tmpdir(), 'openpoker-contributor-'));
+  // Created synchronously: a Ctrl-C during startup must find both the folder and its cleanup.
+  const directory = mkdtempSync(path.join(tmpdir(), 'openpoker-contributor-'));
   const password = randomBytes(18).toString('base64url');
   let child, web, browser, closing;
   // Synchronous, so it completes inside the caller's signal handler. Once the backend has exited,

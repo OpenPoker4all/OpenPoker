@@ -87,6 +87,8 @@ export function createTenantSubdomains({
   now = Date.now,
   baseDomain = DEFAULT_TENANT_DOMAIN,
   renameCooldownMs = DEFAULT_SLUG_RENAME_COOLDOWN_MS,
+  // The rake a running table charges ({ rakePercent, rakeCap }), or null when it is not running.
+  liveTableRake = () => null,
 }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS organizer_public_plugins (
@@ -368,11 +370,13 @@ export function createTenantSubdomains({
         const enabled = columns.has('enabled') ? ' AND COALESCE(enabled,1)=1' : '';
         const sql = `SELECT id, name, game, sb, bb, min_buyin, max_buyin, seats, rake_percent, rake_cap, ${economy} AS chip_economy FROM tables WHERE owner_id=? AND private=1 AND COALESCE(play_money,0)=0${enabled} ORDER BY id DESC LIMIT 50`;
         const setting = (key, fallback) => siteSetting(db, key, fallback);
-        // Show the rake the table engine takes: a cash table without its own terms pays the site
-        // rake. Spin & Go tables keep their stored entry rake.
+        // Show the rake the table engine takes. A running table keeps the rake it started with; any
+        // other cash table without its own terms will pay the current site rake. Spin & Go tables
+        // keep their stored entry rake.
         return db.prepare(sql).all(ownerId).map(({ chip_economy, ...table }) => {
           if (table.game === 'spingold') return table;
-          const { rakePercent, rakeCap } = cashRakeConfig({ ...table, private: 1, owner_id: ownerId, chip_economy, play_money: 0 }, setting);
+          const { rakePercent, rakeCap } = liveTableRake(table.id)
+            ?? cashRakeConfig({ ...table, private: 1, owner_id: ownerId, chip_economy, play_money: 0 }, setting);
           return { ...table, rake_percent: rakePercent, rake_cap: rakeCap };
         });
       } catch { return []; }
