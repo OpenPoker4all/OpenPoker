@@ -12,9 +12,34 @@ export function quotedRakeQuery(percent?: number | null, cap?: number | null): s
   return `?rake=${Number(percent)}&cap=${Number(cap) > 0 ? Number(cap) : 0}`;
 }
 
-/** The rake quote a table link carries (from quotedRakeQuery), or null when there is none or it cannot be read. */
-export function quotedRakeFrom(query: URLSearchParams): { percent: number; cap: number } | null {
-  if (!query.has('rake')) return null;
-  const percent = Number(query.get('rake')), cap = Number(query.get('cap') || 0);
+export type RakeQuote = { percent: number; cap: number; from?: 'table' };
+/** Why the server held back a seat, and the live terms (percent, cap) that reason describes. */
+export type RakeNotice = { text: string; percent: number; cap: number };
+
+/**
+ * The rake quote a table link carries (from quotedRakeQuery), or null when there is none or it
+ * cannot be read. A blank rake is unreadable, not "no rake"; an explicit rake=0 is a quote.
+ */
+export function quotedRakeFrom(query: URLSearchParams): RakeQuote | null {
+  const raw = query.get('rake');
+  if (raw === null || raw.trim() === '') return null;
+  const percent = Number(raw), cap = Number(query.get('cap') || 0);
   return Number.isFinite(percent) && Number.isFinite(cap) ? { percent, cap } : null;
+}
+
+/** The notice while it still describes the live table; null once a replaced table changed the terms. */
+export function currentRakeNotice(
+  notice: RakeNotice | null, live?: { rakePercent?: number | null; rakeCap?: number | null } | null,
+): RakeNotice | null {
+  if (!notice) return null;
+  if (live?.rakePercent === undefined || live.rakePercent === null) return notice;
+  return Number(live.rakePercent) === notice.percent && (Number(live.rakeCap) || 0) === notice.cap ? notice : null;
+}
+
+/**
+ * The terms a seat request carries, so the server never seats a player above them: the notice the
+ * player was shown, otherwise the Club card's quote, otherwise none.
+ */
+export function shownRakeTerms(notice: RakeNotice | null, quote: RakeQuote | null): RakeQuote | null {
+  return notice ? { percent: notice.percent, cap: notice.cap, from: 'table' } : quote;
 }
