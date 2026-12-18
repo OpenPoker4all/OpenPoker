@@ -3663,7 +3663,10 @@ const server = http.createServer(async (req, res) => {
       if (live.table.humans().length) return json(res, 409, { error: 'The organizer seat could not cash out safely. Retry without deleting the table.' });
       for (const seat of seats.filter((candidate) => candidate.isBot)) practiceChipsRemoved += live.table.stand(seat.userId, { tableClosing: true }).stack;
       if (live.table.occupiedSeats().length) return json(res, 409, { error: 'Cleanup could not finish safely. Retry without deleting the table.' });
-      clearInterval(live.timer); LIVE_TABLES.delete(id); CUSTOM_CFG.delete(id);
+      // Cleanup resolves seats, not subscriptions. Keep the same table and timer
+      // for connected clients until the last viewer leaves or the host deletes it.
+      if (live.clients.size) broadcastState(live.table);
+      else clearTable(id);
       db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(u.login, 'cleanup_play_money_host_table', JSON.stringify({ id, seatsResolved: seats.length, chipsReturned, practiceChipsRemoved }));
       return json(res, 200, { ok: true, seatsResolved: seats.length, chipsReturned, practiceChipsRemoved });
     }

@@ -119,3 +119,46 @@ test('free Play Money hosting works under paid enforcement without spending or c
   assert.equal((await srv.post('/api/marketplace/contributor', { token, body: { pluginId: 'test-plugin', prUrl: 'https://github.com/OpenPoker4all/OpenPoker/pull/1', notes: 'Local tests passed.' } })).status, 402);
   assert.deepEqual((await srv.get('/api/marketplace/contributor/plugins')).data.plugins, CONTRIBUTOR_PLUGINS.map(plugin => ({ ...plugin, play_money_free: true })));
 });
+
+test('free seat cleanup keeps spectators subscribed to the empty table and subsequent joins', async (t) => {
+  const srv = await startServer({ env: { GGPOKER_BIND: '127.0.0.1' } });
+  const sockets = [];
+  t.after(async () => {
+    for (const socket of sockets) if (socket.ws.readyState < 2) await socket.close();
+    await srv.stop();
+    await rm(srv.dataDir, { recursive: true, force: true });
+  });
+  const users = [];
+  for (const login of ['cleanup_owner', 'cleanup_watcher', 'cleanup_next']) {
+    const result = await srv.post('/api/auth/register', { body: { login, nick: login, password: 'sandbox-password' } });
+    assert.equal(result.status, 200);
+    users.push(result.data);
+    sockets.push(srv.socket(result.data.token));
+  }
+  await Promise.all(sockets.map(socket => socket.opened));
+  const [owner, watcher, newcomer] = sockets;
+  const token = users[0].token;
+  const created = await srv.post('/api/tables/host', { token, body: {
+    name: 'Observer test', economy: 'play_money', game: 'holdem', seats: 2,
+    sb: 50, bb: 100, min_buyin: 5000, max_buyin: 5000,
+  } });
+  assert.equal(created.status, 200);
+  const tableId = created.data.id;
+  const stateForTable = m => m.type === 'state' && m.state?.id === tableId;
+  owner.send({ type: 'join_table', tableId, buyin: 5000 });
+  const deal = await owner.next(m => stateForTable(m) && m.state.players.filter(p => p.inHand).length === 2);
+  owner.send({ type: 'sit_out', tableId, value: true });
+  await foldToEnd(owner, new Map([[users[0].user.id, owner]]), tableId, deal.state);
+  watcher.send({ type: 'join_table', tableId, observe: true });
+  await watcher.next(m => stateForTable(m) && m.state.players.some(p => p.id === users[0].user.id));
+  const cleanup = await srv.post(`/api/tables/host/${tableId}/cleanup`, { token, body: {} });
+  assert.equal(cleanup.status, 200);
+  assert.ok(cleanup.data.seatsResolved > 0);
+  await watcher.next(m => stateForTable(m) && m.state.players.length === 2 && m.state.players.every(p => p.empty));
+  // Neither existing connection sends another join request.
+  newcomer.send({ type: 'join_table', tableId, buyin: 5000 });
+  for (const client of [watcher, owner]) {
+    const update = await client.next(m => stateForTable(m) && m.state.players.some(p => p.id === users[2].user.id));
+    assert.ok(!update.state.players.some(p => p.id === users[0].user.id));
+  }
+});
