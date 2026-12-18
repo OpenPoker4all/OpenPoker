@@ -678,7 +678,7 @@ export function SicBo({ onTab }: { onTab?: (key: string) => void }) {
             </div>
             <div className="row" style={{ flexWrap: 'wrap', gap: 4 }}>
               {[['small', 'Small 4-10'], ['big', 'Big 11-17'], ['triple', 'Any triple']].map(([k, label]) => (
-                <button disabled={g.busy} key={k} className={'btn btn-sm ' + (g.pick === k ? 'btn-gold' : 'btn-ghost')} onClick={() => { g.setPick(k); g.play(k); }}>{label}</button>
+                <button disabled={g.busy} key={k} className={'btn btn-sm ' + (g.pick === k ? 'btn-gold' : 'btn-ghost')} aria-pressed={g.pick === k} onClick={() => { g.setPick(k); g.play(k); }}>{label}</button>
               ))}
             </div>
             <div className="muted small" style={{ marginTop: 10 }}>Exact total</div>
