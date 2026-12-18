@@ -36,12 +36,13 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
-/** The next edition still open for registration, otherwise one already in play. */
+/** The next edition still open for registration, otherwise one in play that the player entered.
+ *  Sunday Crown is private with no late registration, so outsiders can neither watch nor join it. */
 export function pickNetworkCrown(editions: readonly NetworkCrown[], now: number): NetworkCrown | null {
   const open = editions
     .filter((e) => e.status === 'registering' && Date.parse(e.startAt) > now)
     .sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt));
-  return open[0] ?? editions.find((e) => e.status === 'running') ?? null;
+  return open[0] ?? editions.find((e) => e.status === 'running' && e.registered) ?? null;
 }
 
 /** "2d 16h", "3h 12m", "13m"; under a minute rounds up to "1m"; zero or less is "now". */

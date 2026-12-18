@@ -60,7 +60,7 @@ export function CrownSpotlight({ compact = false, banner = false }: { readonly c
         </div>
         <div className="crown-spot-actions">
           <button type="button" className="crown-spot-primary" onClick={() => navigate(crownTournamentPath(edition))}>
-            <GoldSurfaceLabel>{running ? (edition.registered ? 'Open my tournament' : 'Watch the final') : edition.registered ? 'View my entry' : full ? 'View tournament' : 'View & register free'}</GoldSurfaceLabel>
+            <GoldSurfaceLabel>{running ? 'Open my tournament' : edition.registered ? 'View my entry' : full ? 'View tournament' : 'View & register free'}</GoldSurfaceLabel>
           </button>
           {!compact && edition.club.slug && (
             <button type="button" className="crown-spot-secondary" onClick={() => navigate(`/c/${edition.club.slug}`)}><BrowserSurface />Visit the Club</button>

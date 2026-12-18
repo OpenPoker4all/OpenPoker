@@ -37,14 +37,21 @@ test('Play Money promotions never promise real prizes', () => {
   }
 });
 
-test('the network spotlight picks the next open edition, then a running one', () => {
+test('the network spotlight picks the next open edition, then a running one the player is in', () => {
   const now = Date.parse('2026-12-18T02:00:00Z');
-  const edition = (id, startAt, status = 'registering') => ({ id, startAt, status, entrants: 0, maxPlayers: 100, clubInvite: 'i-' + id, name: 'Sunday Crown', club: { ownerId: 2, ownerNick: 'Host', slug: 'host', name: 'Host Club', url: 'https://host.example' } });
+  const edition = (id, startAt, status = 'registering', registered = false) => ({ id, startAt, status, registered, entrants: 0, maxPlayers: 100, clubInvite: 'i-' + id, name: 'Sunday Crown', club: { ownerId: 2, ownerNick: 'Host', slug: 'host', name: 'Host Club', url: 'https://host.example' } });
   assert.equal(pickNetworkCrown([], now), null);
   assert.equal(pickNetworkCrown([edition('late', '2026-12-27T18:00:00Z'), edition('next', '2026-12-20T18:00:00Z')], now).id, 'next');
   // Registration closes at the start: a past registering edition is not offered.
   assert.equal(pickNetworkCrown([edition('past', '2026-12-17T18:00:00Z')], now), null);
-  assert.equal(pickNetworkCrown([edition('live', '2026-12-17T18:00:00Z', 'running')], now).id, 'live');
+  assert.equal(pickNetworkCrown([edition('live', '2026-12-17T18:00:00Z', 'running', true)], now).id, 'live');
+  // Sunday Crown is private with no late registration: outsiders can neither watch nor join a running edition.
+  assert.equal(pickNetworkCrown([edition('live', '2026-12-17T18:00:00Z', 'running')], now), null);
+});
+
+test('the spotlight never offers to watch a private final', () => {
+  const spotlight = fs.readFileSync(path.join(SRC, 'components/CrownSpotlight.tsx'), 'utf8');
+  assert.doesNotMatch(spotlight, /Watch the final/);
 });
 
 test('countdown and seats read naturally', () => {
