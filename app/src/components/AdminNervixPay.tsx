@@ -1,6 +1,7 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { adminOwnerApi, fmtLocalDate, NervixPayOverview, NervixPayRuntimeConfig, usd } from '../lib/admin-owner-api';
 import { useApp } from '../lib/store';
+import { actionFailedToast, reconcileFailure } from '../lib/adminActionToast';
 import { NervixPayConnection } from './NervixPayConnection';
 
 export function AdminNervixPay({ onOpenMarketplace }: { onOpenMarketplace?: () => void }) {
@@ -34,7 +35,7 @@ export function AdminNervixPay({ onOpenMarketplace }: { onOpenMarketplace?: () =
       toast({ kind: 'success', title: label });
       await load();
     } catch (e: any) {
-      toast({ kind: 'error', title: label, body: e?.message || 'Operation failed' });
+      toast(actionFailedToast(label, e));
     } finally {
       setBusy(false);
     }
@@ -66,8 +67,10 @@ export function AdminNervixPay({ onOpenMarketplace }: { onOpenMarketplace?: () =
   const reconcileNow = async () => {
     await run('Payment reconciliation completed', async () => {
       const res = await adminOwnerApi.nervixPayReconcile();
+      const failure = reconcileFailure(res);
+      if (failure) throw new Error(failure);
       toast({
-        kind: res.ok ? 'success' : 'info',
+        kind: 'success',
         title: 'Reconciliation summary',
         body: `Creator orders settled: ${res.creatorSettled} · Club orders settled: ${res.clubSettled}`,
       });

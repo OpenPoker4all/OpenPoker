@@ -591,8 +591,11 @@ export function Admin() {
                         <div className="muted small">{l.players} seated · hand #{l.hand} · {l.street}</div>
                       </div>
                       <button className="btn btn-ghost btn-sm" onClick={async () => {
-                        try { await fetch(`/api/admin/live/${l.id}/close`, { method: 'POST', headers: { authorization: `Bearer ${localStorage.getItem('ggpoker.token')}` } }); await loadAll(); toast({ kind: 'info', title: 'Table closed', body: l.name }); }
-                        catch (e: any) { toast({ kind: 'error', title: 'Failed', body: e.message }); }
+                        try {
+                          const res = await fetch(`/api/admin/live/${l.id}/close`, { method: 'POST', headers: { authorization: `Bearer ${localStorage.getItem('ggpoker.token')}` } });
+                          if (!res.ok) throw new Error(`Close failed (${res.status})`);
+                          await loadAll(); toast({ kind: 'info', title: 'Table closed', body: l.name });
+                        } catch (e: any) { toast({ kind: 'error', title: 'Close failed', body: e.message }); }
                       }}>Close</button>
                     </div>
                   ))}

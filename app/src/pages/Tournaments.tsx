@@ -193,7 +193,7 @@ export function Tournaments() {
     setBusy(t.id);
     try {
       await api.unregisterTourney(t.id);
-      toast({ kind: 'info', title: 'Unregistered', body: t.name });
+      toast({ kind: 'info', title: 'Unregistered', body: playName(t.name) });
       await load(); await refreshUser();
     } catch (e: any) {
       toast({ kind: 'error', title: 'Failed', body: e.message });

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, type AdminStuckFlows as StuckFlows } from '../lib/api';
 import { adminOwnerApi } from '../lib/admin-owner-api';
 import { useApp } from '../lib/store';
+import { actionFailedToast } from '../lib/adminActionToast';
 import { appLocale } from '../lib/appLocale';
 
 /** What each group is and where it is resolved. */
@@ -46,7 +47,7 @@ export function AdminStuckFlows() {
       setReason('');
       await load();
     } catch (e: unknown) {
-      toast({ kind: 'error', title: label, body: e instanceof Error ? e.message : 'Resolution failed' });
+      toast(actionFailedToast(label, e));
     } finally {
       setBusy(false);
     }
