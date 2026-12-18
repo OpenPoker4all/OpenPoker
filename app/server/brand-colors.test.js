@@ -63,6 +63,17 @@ test('a selected gold choice stays visibly different from the quiet choices besi
   ]) assert.match(read(file), pattern, `${file} announces the chosen option`);
 });
 
+test('a disabled gold, dark or quiet button fades like a disabled main action', () => {
+  // SPIN while the reels turn, and a rebuy or add-on choice that cannot be taken, must not look tappable.
+  const disabledRules = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter(([, selectors]) => selectors.includes(':disabled'));
+  for (const selector of ['.page .btn-gold', '.page .btn-dark', '.page .btn-ghost']) {
+    const rule = disabledRules.find(([, selectors]) => selectors.includes(selector));
+    assert.ok(rule, `${selector} has a disabled rule`);
+    const opacity = Number(rule[2].match(/opacity:\s*([\d.]+)/)?.[1]);
+    assert.ok(opacity > 0 && opacity < 1, `${selector} fades when disabled (opacity ${opacity})`);
+  }
+});
+
 test('the Samsung painter only adds canvases to marked brand fills', () => {
   assert.match(painter, /getPropertyValue\('--op-fill'\)/);
   assert.match(painter, /if \(!samsungPaintEnabled \|\| !root\) return;/);

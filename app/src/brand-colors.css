@@ -113,6 +113,10 @@
   box-shadow: none;
 }
 
+/* A disabled gold, dark or quiet button (SPIN while the reels turn, a rebuy that cannot be
+   taken) fades like a disabled main action, so it never looks tappable. */
+:not(#_) :is(.page .btn-gold, .page .btn-dark, .page .btn-ghost):disabled { opacity: .55; cursor: not-allowed; }
+
 /* Reject: red outline. */
 :not(#_) .org-requests .org-reject {
   background: rgba(216, 43, 51, .12);
