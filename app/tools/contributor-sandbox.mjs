@@ -41,8 +41,10 @@ export async function startSandbox({ onBrowserReserved, signal } = {}) {
   };
   signal?.addEventListener('abort', stopNow, { once: true });
   if (signal?.aborted) stopNow();
+  // Also when the owner exits before close() is done: a crash or a process.exit() from a signal
+  // handler (Puppeteer's on Ctrl-C) still runs exit listeners.
+  process.on('exit', stopNow);
   const close = () => closing ||= (async () => {
-    signal?.removeEventListener('abort', stopNow);
     await web?.close();
     if (child?.pid && child.exitCode === null && child.signalCode === null) {
       await new Promise((resolve) => {
@@ -53,6 +55,8 @@ export async function startSandbox({ onBrowserReserved, signal } = {}) {
     }
     if (browser) await new Promise(resolve => { browser.close(resolve); browser.closeAllConnections(); });
     await rm(directory, { recursive: true, force: true });
+    signal?.removeEventListener('abort', stopNow);
+    process.off('exit', stopNow);
   })();
   try {
     // Hold the browser origin continuously: probing then reopening the port lets the backend
