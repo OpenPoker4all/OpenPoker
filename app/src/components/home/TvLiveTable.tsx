@@ -3,6 +3,7 @@ import { api } from '../../lib/api';
 import { useApp } from '../../lib/store';
 import { PlayingCard } from '../Card';
 import { seatSpot, tvAmount, tvStatus, type TvSeat, type TvTable } from '../../lib/tvTable';
+import { playName } from '../../lib/tournamentMoney';
 
 const POLL_MS = 2000;
 const TONES = ['green', 'blue', 'violet', 'red'] as const;
@@ -97,7 +98,7 @@ export function TvLiveTable({ table, slot }: { table: TvTable; slot: number }) {
       type="button"
       className={`hf-tv tvl tone-${TONES[slot % TONES.length]}`}
       onClick={() => navigate(`/table/${encodeURIComponent(table.id)}?observe=1`)}
-      aria-label={`Watch ${table.name} live, ${status}, ${seated} of ${table.seats} seated`}
+      aria-label={`Watch ${playName(table.name)} live, ${status}, ${seated} of ${table.seats} seated`}
     >
       <span className="tvl-stage" aria-hidden="true">
         <span className="tvl-felt">
@@ -118,7 +119,7 @@ export function TvLiveTable({ table, slot }: { table: TvTable; slot: number }) {
         <span className="tvl-hand">Hand #{table.handNo}</span>
       </span>
       <span className="hf-tv-body">
-        <b>{table.event || table.name}</b>
+        <b>{playName(table.event || table.name)}</b>
         <span className="hf-tv-meta">
           <i className="hf-tv-stakes">{tvAmount(table.kind, table.sb)}/{tvAmount(table.kind, table.bb)}</i>
           <small className="tvl-status">{status}</small>

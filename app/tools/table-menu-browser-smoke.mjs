@@ -6,10 +6,10 @@ import { existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import puppeteer from 'puppeteer-core';
-import { startSandbox } from './contributor-sandbox.mjs';
+import { startSandbox, stopOnSignals } from './contributor-sandbox.mjs';
 const artifacts=path.resolve(process.env.ARTIFACTS_DIR || 'artifacts/table-menu');
 await mkdir(artifacts,{recursive:true});
-const sandbox=await startSandbox();
+const sandbox=await startSandbox({ signal: stopOnSignals() });
 let browser;
 try {
   const response=await fetch(sandbox.api+'/api/auth/register',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({login:`boards${Date.now()}`,nick:'Board Test',password:'disposable-board-test'})});

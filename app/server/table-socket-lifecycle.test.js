@@ -33,13 +33,13 @@ test('the current table socket reports disconnect and retries only while still c
 
 test('a delayed open from a retired socket cannot mark the table connected or join it', () => {
   const body = source.match(/ws\.onopen = \(\) => \{([\s\S]*?)\n    \};/)[1];
-  const open = compileFunction(body, ['ws', 'wsRef', 'setConnected', 'tableId', 'buyin', 'observe', 'everJoined', 'wasSeatedHere', 'seatParam', 'joinWaitRef', 'window']);
+  const open = compileFunction(body, ['ws', 'wsRef', 'setConnected', 'tableId', 'buyin', 'observe', 'everJoined', 'wasSeatedHere', 'seatParam', 'joinWaitRef', 'window', 'quotedRake']);
   const messages = [], states = [];
   const ws = {send: raw => messages.push(JSON.parse(raw))};
   const ref = {current: {}};
-  const notify = () => open(ws, ref, value => states.push(value), 'fixture', 100, false, {current:false}, () => false, null, {current:false}, {
+  const notify = (observe = false, quotedRake = null) => open(ws, ref, value => states.push(value), 'fixture', 100, observe, {current:false}, () => false, null, {current:false}, {
     location: {href: 'https://example.test/#/table/fixture'},
-  });
+  }, quotedRake);
   notify();
   assert.deepEqual(states, []);
   assert.deepEqual(messages, []);
@@ -47,4 +47,11 @@ test('a delayed open from a retired socket cannot mark the table connected or jo
   notify();
   assert.deepEqual(states, [true]);
   assert.deepEqual(messages.map(m => [m.type,m.tableId]), [['join_table','fixture']]);
+  assert.equal(messages[0].quotedRake, undefined, 'a link without a quote sends none');
+
+  // A Club card's rake quote goes with a join, and not with a watch-only open.
+  notify(false, {percent: 3, cap: 200});
+  assert.deepEqual(messages[1].quotedRake, {percent: 3, cap: 200});
+  notify(true, {percent: 3, cap: 200});
+  assert.equal(messages[2].quotedRake, undefined);
 });

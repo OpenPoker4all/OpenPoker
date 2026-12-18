@@ -2,6 +2,7 @@ import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { adminOwnerApi, fmtLocalDate, usd } from '../lib/admin-owner-api';
 import { marketplaceCommerceApi } from '../lib/marketplace-commerce-api';
 import { useApp } from '../lib/store';
+import { actionFailedToast } from '../lib/adminActionToast';
 
 export function AdminCreators({ onSelectUser }: { onSelectUser?: (userId: number) => void }) {
   const { toast } = useApp();
@@ -68,7 +69,7 @@ export function AdminCreators({ onSelectUser }: { onSelectUser?: (userId: number
       await loadList();
       if (selectedId) await loadDetail(selectedId);
     } catch (e: any) {
-      toast({ kind: 'error', title: 'Action failed', body: e?.message || `${label} did not complete.` });
+      toast(actionFailedToast(label, e));
     } finally {
       setBusy(false);
     }

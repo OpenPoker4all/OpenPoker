@@ -139,7 +139,7 @@ export function HomeFeed({ tables, online, onTarget, onJoin }: Props) {
             { art: 'feature-time-bank.webp', label: 'Time Bank Card', sub: 'Extra seconds for the hard spots', to: '/settings' },
             { art: 'feature-run-it-twice.webp', label: 'Run It Twice', sub: 'Two boards when you are all-in', to: '/settings' },
             { art: 'feature-social.webp', label: 'Social Features', sub: 'Chat and reactions at the table', to: '/support' },
-            { art: 'feature-hand-history.webp', label: 'Hand History', sub: 'Replay every hand you played', to: '/hand-history' },
+            { art: 'feature-hand-history.webp', label: 'Hand History', sub: 'Your recent hands and results', to: '/hand-history' },
           ].map((f) => (
             <button key={f.art} type="button" className="hf-card hf-feature tilt" onClick={() => navigate(f.to)} aria-label={f.label}>
               <img src={`${CREATIVE}/${f.art}`} alt="" />

@@ -3,6 +3,7 @@ import { api } from '../lib/api';
 import { adminOwnerApi, fmtLocalDate, usd } from '../lib/admin-owner-api';
 import { appLocale } from '../lib/appLocale';
 import { useApp } from '../lib/store';
+import { actionFailedToast } from '../lib/adminActionToast';
 import { playMoney } from '../lib/tournamentMoney';
 
 export function AdminPlayerDrawer({
@@ -45,7 +46,7 @@ export function AdminPlayerDrawer({
       await load();
       onRefreshUsers?.();
     } catch (e: any) {
-      toast({ kind: 'error', title: label, body: e?.message || 'Failed' });
+      toast(actionFailedToast(label, e));
     } finally {
       setBusy(false);
     }

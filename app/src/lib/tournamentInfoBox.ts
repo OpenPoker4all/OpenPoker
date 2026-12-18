@@ -1,4 +1,5 @@
 import { appLocale } from './appLocale.ts';
+import { freerollWithoutPool } from './tournamentPrizes.ts';
 type PayoutRow = { place: number; amount: number; ticket?: string };
 
 export type InfoBoxTournament = {
@@ -9,6 +10,9 @@ export type InfoBoxTournament = {
   payouts?: readonly PayoutRow[];
   playersLeft?: number | null;
   prizePool?: number;
+  buyin?: number | null;
+  fee?: number | null;
+  mode?: string;
   /** The satellite line ("2 / 2 Tickets") from satelliteTicketsLabel, or null for a cash prize. */
   tickets?: string | null;
 };
@@ -52,9 +56,11 @@ export function infoBoxRows(t: InfoBoxTournament, now: number, walletKind: strin
   const first = payouts.find((row) => row.place === 1);
   const prize = tickets
     ? { prizeLabel: 'Prize', prize: tickets }
-    : first
-      ? { prizeLabel: '1st Prize', prize: amount(Number(first.amount) || 0) }
-      : { prizeLabel: 'Prize pool', prize: amount(Number(t.prizePool) || 0) };
+    : freerollWithoutPool(t, t.prizePool)
+      ? { prizeLabel: 'Prize pool', prize: '—' }
+      : first
+        ? { prizeLabel: '1st Prize', prize: amount(Number(first.amount) || 0) }
+        : { prizeLabel: 'Prize pool', prize: amount(Number(t.prizePool) || 0) };
   return {
     level: `Level ${t.level ?? 1}`,
     clock: clockText(onBreak ? t.breakUntil : t.nextBlindAt, now),

@@ -172,7 +172,7 @@ import { createManagementRoutes } from './management-routes.js';
 import { createOrganizerBilling } from './organizer-billing.js';
 import { createSqueeze3dRoutes } from './squeeze-3d.js';
 import { createOrganizerBillingRoutes } from './organizer-billing-routes.js';
-import { cashRakeConfig, validateCashRake } from './cash-rake.js';
+import { cashRakeConfig, rakeAboveQuote, validateCashRake } from './cash-rake.js';
 import { validExchangeTotal } from './club-entry-price.js';
 import { createClubEntryProvider, verifyClubEntryPayment, clubEntryCheckoutUrl } from './club-entry-provider.js';
 import { createClubEntryLedger } from './club-entry-ledger.js';
@@ -929,7 +929,7 @@ function payFundedBounty(t, userId, amount, source) {
 
 const organizerChips = createOrganizerChips({ db });
 const organizerClubs = createOrganizerClubs({ db });
-const tenantSubdomains = createTenantSubdomains({ db });
+const tenantSubdomains = createTenantSubdomains({ db, liveTableRake: (id) => { const table = LIVE_TABLES.get(id)?.table; return table ? { rakePercent: table.rakePercent, rakeCap: table.rakeCap } : null; } });
 initSundayCrown(db);
 let nextCrownCheck = 0;
 const handleAdminProvisioningRoute = createAdminProvisioningRoute({ db, json, requireAdmin, readBody, tenantSubdomains });
@@ -6428,6 +6428,18 @@ wss.on('connection', (ws, req) => {
         }
         if (getSetting('maintenance', false) && !u.is_admin) {
           return ws.send(JSON.stringify({ type: 'error', error: 'Tables are closed for maintenance' }));
+        }
+        // A Club card quoted this table's rake. If it now takes more (the default rose and the idle
+        // table restarted), watch and say why rather than seat the player at terms they never saw.
+        const rakeNotice = msg.quotedRake && !table.spin ? rakeAboveQuote(table, msg.quotedRake) : null;
+        if (rakeNotice) {
+          entry.clients.add(ws);
+          ws.tables.add(msg.tableId);
+          ws.send(JSON.stringify({ type: 'joined', tableId: msg.tableId, seat: null, observe: true }));
+          ws.send(JSON.stringify({ type: 'rake_notice', tableId: msg.tableId, notice: rakeNotice }));
+          chatService.sendHistory(ws, msg.tableId);
+          broadcastState(table);
+          return;
         }
         const held = heldSeatFor(msg.tableId, u.id);
         const hasRoom = held || evictableBotSeat(table) || table.freeSeatFor(u.id);

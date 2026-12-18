@@ -3,6 +3,7 @@ import { adminOwnerApi, fmtLocalDate, usd } from '../lib/admin-owner-api';
 import { appLocale } from '../lib/appLocale';
 import { organizerBillingApi } from '../lib/organizer-billing-api';
 import { useApp } from '../lib/store';
+import { actionFailedToast } from '../lib/adminActionToast';
 import { playMoney } from '../lib/tournamentMoney';
 
 export function AdminOrganizers({ onSelectUser }: { onSelectUser?: (userId: number) => void }) {
@@ -76,7 +77,7 @@ export function AdminOrganizers({ onSelectUser }: { onSelectUser?: (userId: numb
       await loadList();
       if (selectedId) await loadDetail(selectedId);
     } catch (e: any) {
-      toast({ kind: 'error', title: label, body: e?.message || 'Operation failed' });
+      toast(actionFailedToast(label, e));
     } finally {
       setBusy(false);
     }

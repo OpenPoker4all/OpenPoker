@@ -3,11 +3,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import puppeteer from 'puppeteer-core';
-import {startSandbox} from './contributor-sandbox.mjs';
+import { startSandbox, stopOnSignals } from './contributor-sandbox.mjs';
 import {openFixtureDb} from '../server/test-helpers.js';
 import {createFlipSessionStore} from '../server/flip-session.js';
 const artifacts=path.resolve(process.env.ARTIFACTS_DIR||'artifacts/flip-entry');fs.mkdirSync(artifacts,{recursive:true});
-const sandbox=await startSandbox();let browser,db;
+const sandbox=await startSandbox({ signal: stopOnSignals() });let browser,db;
 const request=async(route,token,body)=>{const response=await fetch(sandbox.api+route,{method:body===undefined?'GET':'POST',headers:{'content-type':'application/json',...(token?{authorization:`Bearer ${token}`}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});const data=await response.json();assert.ok(response.ok,JSON.stringify(data));return data;};
 try{
  const auth=await request('/api/auth/register',null,{login:'flightbrowser',nick:'Flight browser',password:'disposable-browser-pass'});

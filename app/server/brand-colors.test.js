@@ -41,6 +41,39 @@ test('brand text colours stay bright enough for Samsung night mode', () => {
   }
 });
 
+test('a selected gold choice stays visibly different from the quiet choices beside it', () => {
+  // Slots bets, Casino table-game picks, My Page claims and the Lobby builder tabs mark the
+  // chosen option btn-gold and the others btn-ghost, so the two must never share one look.
+  const ruleFor = (selector) => {
+    const rule = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].find(([, selectors]) => selectors.includes(selector));
+    assert.ok(rule, `${selector} has a brand rule`);
+    return { selectors: rule[1], body: rule[2] };
+  };
+  const gold = ruleFor('.page .btn-gold');
+  const ghost = ruleFor('.page .btn-ghost');
+  assert.doesNotMatch(gold.selectors, /\.page \.btn-ghost/, 'selected and quiet choices have separate rules');
+  const value = (body, property) => body.match(new RegExp(`(?:^|[;\\s])${property}:\\s*([^;]+);`))?.[1].trim();
+  for (const property of ['background', 'border', 'color']) {
+    assert.notEqual(value(ghost.body, property), value(gold.body, property), `${property} differs`);
+  }
+  assert.match(value(gold.body, 'border'), /var\(--brand-gold-edge\)/, 'the selected choice keeps the gold outline');
+  for (const [file, pattern] of [
+    ['../src/pages/Slots.tsx', /aria-pressed=\{bet === b\}/],
+    ['../src/pages/Casino.tsx', /aria-pressed=\{g\.pick === k\}/],
+  ]) assert.match(read(file), pattern, `${file} announces the chosen option`);
+});
+
+test('a disabled gold, dark or quiet button fades like a disabled main action', () => {
+  // SPIN while the reels turn, and a rebuy or add-on choice that cannot be taken, must not look tappable.
+  const disabledRules = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter(([, selectors]) => selectors.includes(':disabled'));
+  for (const selector of ['.page .btn-gold', '.page .btn-dark', '.page .btn-ghost']) {
+    const rule = disabledRules.find(([, selectors]) => selectors.includes(selector));
+    assert.ok(rule, `${selector} has a disabled rule`);
+    const opacity = Number(rule[2].match(/opacity:\s*([\d.]+)/)?.[1]);
+    assert.ok(opacity > 0 && opacity < 1, `${selector} fades when disabled (opacity ${opacity})`);
+  }
+});
+
 test('the Samsung painter only adds canvases to marked brand fills', () => {
   assert.match(painter, /getPropertyValue\('--op-fill'\)/);
   assert.match(painter, /if \(!samsungPaintEnabled \|\| !root\) return;/);

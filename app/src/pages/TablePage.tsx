@@ -83,11 +83,12 @@ import type { QuickFoldState } from '../game/fastFold';
 import FastFoldButton from '../components/table/FastFoldButton';
 import { BuyInDialog, TakeSeatControl, type Reservation } from '../components/TakeSeat';
 import { NATIVE_TABLE_WIDTH, PAYOUT_EASING, PAYOUT_FADE_MS, PAYOUT_HOLD_MS, PAYOUT_STOP_PX, PAYOUT_TRANSFER_MS, payoutShares, potOffset, stopShort, type PayoutShare } from '../game/payoutMotion';
-import { finishBreakdown, finishPrizeText, finishTitle, finishToast, ordinal, PayoutRow, tablePrizeText } from '../lib/tournamentPrizes';
+import { finishBreakdown, finishPrizeText, finishTitle, finishToast, freerollWithoutPool, ordinal, PayoutRow, tablePrizeText } from '../lib/tournamentPrizes';
 import { FinishPrizeSplit } from '../components/table/FinishPrizeSplit';
 import { cashChips, organizerChipsApi } from '../lib/organizer-chips-api';
 import { appLocale } from '../lib/appLocale';
 import { playMoney } from '../lib/tournamentMoney';
+import { quotedRakeFrom } from '../lib/tableRake';
 
 type PlayerState = {
   seat: number; id?: string; nick?: string; country?: string; avatar?: string; stack?: number; bet?: number; totalBet?: number;
@@ -227,12 +228,14 @@ export function TablePage({ tableId }: { tableId: string }) {
   const offerLive = !!offerHere && offerSeconds > 0;
   const dismissOfferRef = useRef<(id: string) => void>(() => {});
   dismissOfferRef.current = (id: string) => { if (seatOffer?.tableId === id) dismissOffer(); };
+  // Why the server held back a seat: the rake rose above what the Club card showed.
+  const [rakeNotice, setRakeNotice] = useState<string | null>(null);
   const waitBannerText = offerLive && offerHere ? (
     <><b>Seat available.</b> Seat {offerHere.seat + 1} is held for you{' '}
       <span aria-hidden="true" style={{ fontVariantNumeric: 'tabular-nums' }}>· {formatCountdown(offerSeconds)}</span></>
   ) : myTableQueue
     ? `You are ${queuePositionLabel(myTableQueue)} on the waiting list. We will hold the next open seat for you.`
-    : 'You are observing this table. Take a seat to join the action.';
+    : rakeNotice ? rakeNotice : 'You are observing this table. Take a seat to join the action.';
   const [rebuyOpen, setRebuyOpen] = useState(false);
   const [reservation, setReservation] = useState<Reservation | null>(null);
   const [rebuyAmount, setRebuyAmount] = useState(0);
@@ -473,6 +476,7 @@ export function TablePage({ tableId }: { tableId: string }) {
   const buyin = Number(query.get('buyin') || 0);
   const observe = query.get('observe') === '1';
   const seatParam = query.get('seat');
+  const quotedRake = quotedRakeFrom(query);
 
   useEffect(() => {
     if (!user) { navigate('/login'); }
@@ -505,7 +509,7 @@ export function TablePage({ tableId }: { tableId: string }) {
           ws.close(); navigate('/lobby?game=spin'); return;
         }
       }
-      ws.send(JSON.stringify({ type: 'join_table', tableId, buyin, observe, rejoin, ...(spinInsurance && !observe ? {spinInsurance:true} : {}), seat: seatParam != null ? Number(seatParam) : null, waitForBlinds: joinWaitRef.current }));
+      ws.send(JSON.stringify({ type: 'join_table', tableId, buyin, observe, rejoin, ...(quotedRake && !observe ? { quotedRake } : {}), ...(spinInsurance && !observe ? {spinInsurance:true} : {}), seat: seatParam != null ? Number(seatParam) : null, waitForBlinds: joinWaitRef.current }));
     };
     ws.onmessage = (ev) => {
       if (wsRef.current !== ws) return;
@@ -552,6 +556,9 @@ export function TablePage({ tableId }: { tableId: string }) {
         // Sitting down accepts a seat held for us here.
         if (!msg.observe) dismissOfferRef.current(tableId);
         setOpeningTable(null);
+      } else if (msg.type === 'rake_notice') {
+        setRakeNotice(msg.notice);
+        toast({ kind: 'info', title: 'The rake changed', body: msg.notice });
       } else if (msg.type === 'waitlist') {
         refreshWaitlist();
         setObserving(true);
@@ -1514,7 +1521,7 @@ export function TablePage({ tableId }: { tableId: string }) {
             : <span className="pill" title="Cash-table rake is burned on every raked pot after the flop">Rake {state.rakePercent}% burned · Cap {Math.max(1, Math.round(state.rakeCap / 100)).toLocaleString(appLocale())} Play/hand</span>
         )}
         {state?.spin && (state.spin.payoutModel === 'pooled' ? <span className="pill" style={{ color: '#ffd98a' }}>Pooled prize {cashChips(state.spin.prize || (state.spin.entryTotal || 0) - (state.spin.rakeAmount || 0))} · Rake {state.spin.rakePercent}%</span> : state.spin.multiplier ? <span className="pill" style={{ color: '#ffd98a' }}>Spin {state.spin.multiplier}x · {spinChips(state.spin.prize)}</span> : null)}
-        {state?.tournament && <span className={state.tournament.mysteryBattleStage ? 'pill' : 'pill tt-topbar-status'} style={{ color: '#ffd98a' }}>{state.tournament.mysteryBattleStage ? ({rush:'Rush',shootout:'Last-seat shootout',final:'Final table'} as Record<string,string>)[state.tournament.mysteryBattleStage]+' · ' : ''}Level {state.tournament.level}{state.tournament.nextBlindAt ? ` · ${Math.max(0, Math.floor((state.tournament.nextBlindAt - now) / 1000 / 60))}m ${Math.max(0, Math.floor((state.tournament.nextBlindAt - now) / 1000) % 60).toString().padStart(2, '0')}s` : ''} · Prize {tablePrizeText(state.tournament, state.walletKind, playMoney)}</span>}
+        {state?.tournament && <span className={state.tournament.mysteryBattleStage ? 'pill' : 'pill tt-topbar-status'} style={{ color: '#ffd98a' }}>{state.tournament.mysteryBattleStage ? ({rush:'Rush',shootout:'Last-seat shootout',final:'Final table'} as Record<string,string>)[state.tournament.mysteryBattleStage]+' · ' : ''}Level {state.tournament.level}{state.tournament.nextBlindAt ? ` · ${Math.max(0, Math.floor((state.tournament.nextBlindAt - now) / 1000 / 60))}m ${Math.max(0, Math.floor((state.tournament.nextBlindAt - now) / 1000) % 60).toString().padStart(2, '0')}s` : ''}{freerollWithoutPool(state.tournament, state.tournament.prizePool) ? '' : ` · Prize ${tablePrizeText(state.tournament, state.walletKind, playMoney)}`}</span>}
         {state?.tournament && (state.tournament.tables || 1) > 1 && (
           <span className="pill tt-title-dup" style={{ color: '#ffd98a' }}>
             Table {state.tournament.tableIndex || 1}/{state.tournament.tables}
@@ -2326,6 +2333,7 @@ export function TablePage({ tableId }: { tableId: string }) {
 
       {reservation && state && (
         <BuyInDialog reservation={reservation} now={serverNow} format={chip}
+          notice={rakeNotice}
           ticketValue={state.spinTicketValue} balance={organizerChips ? state.organizerBalance : user?.balance} scale={state.tournament || organizerChips ? 1 : 100}
           min={state.minBuyin || state.bb * 20} max={state.maxBuyin || state.bb * 100} step={Math.max(chipStep, state.bb || chipStep)}
           onCancel={() => { send({ type: 'cancel_reservation' }); setReservation(null); }}
