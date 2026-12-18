@@ -38,10 +38,13 @@ export function SupportContact() {
     if (!ready) return;
     setSending(true);
     try {
-      const { id } = await api.support.send(subject.trim(), message.trim());
+      const sentSubject = subject.trim();
+      const sentMessage = message.trim();
+      const { id } = await api.support.send(sentSubject, sentMessage);
       toast({ kind: 'success', title: `Request #${id} sent`, body: 'Support will reply in your Messages.' });
-      setSubject('');
-      setMessage('');
+      // Clear only what was sent: anything typed while it was sending stays.
+      setSubject((current) => (current.trim() === sentSubject ? '' : current));
+      setMessage((current) => (current.trim() === sentMessage ? '' : current));
       await loadRequests();
     } catch (error: unknown) {
       toast({ kind: 'error', title: 'Message not sent', body: error instanceof Error ? error.message : 'Try again in a moment.' });

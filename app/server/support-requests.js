@@ -105,10 +105,14 @@ export function createSupportRequestRoutes({ db, json, readBody, requireUser, re
     if (!admin) return;
     const requests = db.prepare(`SELECT s.*, u.nick, u.login FROM support_requests s LEFT JOIN users u ON u.id = s.user_id
       ORDER BY CASE s.status WHEN 'open' THEN 0 WHEN 'answered' THEN 1 ELSE 2 END, s.id DESC LIMIT ?`).all(SUPPORT_LIMITS.listAdmin);
-    return json(res, 200, { requests });
+    // The full count, not just the open rows that fit in the list, so the admin badge can be refreshed from here.
+    const openCount = db.prepare("SELECT COUNT(*) AS n FROM support_requests WHERE status = 'open'").get().n;
+    return json(res, 200, { requests, openCount });
   }
 
   function reply(res, admin, request, text) {
+    // A reply is a direct message, so it follows the Messages rule: a chat-muted account sends none.
+    if (admin.chat_muted) return json(res, 403, { error: 'Chat is muted for this account, so it cannot send replies.' });
     if (request.status === 'closed') return json(res, 409, { error: 'This request is closed.' });
     const reply = cleanText(text, 'Reply', 1, SUPPORT_LIMITS.replyMax, { multiline: true });
     if (reply.error) return json(res, 400, { error: reply.error });
@@ -137,9 +141,10 @@ export function createSupportRequestRoutes({ db, json, readBody, requireUser, re
   async function act(req, res, id) {
     const admin = requireAdmin(req, res);
     if (!admin) return;
+    const body = await readBody(req);
+    // Read the request only once the body is in: another action (a close) may have landed while it arrived.
     const request = db.prepare('SELECT * FROM support_requests WHERE id = ?').get(id);
     if (!request) return json(res, 404, { error: 'Support request not found.' });
-    const body = await readBody(req);
     if (body?.action === 'reply') return reply(res, admin, request, body.message);
     if (body?.action === 'close') return close(res, admin, request);
     return json(res, 400, { error: 'Action must be reply or close.' });

@@ -159,6 +159,7 @@ import { createAdminCreatorsRoutes } from './admin-creators.js';
 import { createAdminCasinoRoutes, checkCasinoGameAllowed } from './admin-casino.js';
 import { createAdminSupportRoutes } from './admin-support.js';
 import { createSupportRequestRoutes } from './support-requests.js';
+import { readDirectThread } from './direct-messages.js';
 import { createMarketplaceRoutes } from './marketplace.js';
 import { createGitHubStarRoutes } from './github-star.js';
 import { createMarketplaceCommerce } from './marketplace-commerce.js';
@@ -5604,10 +5605,7 @@ const server = http.createServer(async (req, res) => {
       const u = requireUser(req, res); if (!u) return;
       const peer = Number(p.split('/')[3]);
       if (!peer) return json(res, 400, { error: 'invalid peer' });
-      db.prepare("UPDATE direct_messages SET read_at = datetime('now') WHERE from_id = ? AND to_id = ? AND read_at IS NULL").run(peer, u.id);
-      const rows = db.prepare(`SELECT m.*, uf.nick AS from_nick FROM direct_messages m JOIN users uf ON uf.id = m.from_id
-        WHERE (m.from_id = ? AND m.to_id = ?) OR (m.from_id = ? AND m.to_id = ?) ORDER BY m.id ASC LIMIT 200`).all(u.id, peer, peer, u.id);
-      return json(res, 200, { messages: rows });
+      return json(res, 200, { messages: readDirectThread(db, u.id, peer) });
     }
 
     if (await handleSupportRequestRoute(req, res, url)) return;

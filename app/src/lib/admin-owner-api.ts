@@ -160,7 +160,7 @@ export const adminOwnerApi = {
     req<any>(`/api/admin/users/${id}/message`, { method: 'POST', body: JSON.stringify({ message }) }),
 
   // Help & Support requests
-  supportRequests: () => req<{ requests: AdminSupportRequest[] }>('/api/admin/support'),
+  supportRequests: () => req<{ requests: AdminSupportRequest[]; openCount: number }>('/api/admin/support'),
   supportReply: (id: number, message: string) =>
     req<{ ok: true; messageId: number }>(`/api/admin/support/${id}`, { method: 'POST', body: JSON.stringify({ action: 'reply', message }) }),
   supportClose: (id: number) =>

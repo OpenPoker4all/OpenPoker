@@ -67,6 +67,7 @@ test('a table-game pick places a bet at once: gold when last chosen, quiet other
   assert.match(casino, /g\.pick === 'total' \+ t \? 'btn-gold' : 'btn-ghost'/, 'an exact Sic Bo total is marked the same way');
   assert.doesNotMatch(casino, /g\.pick === k \? 'btn-gold' : 'btn-dark'/, 'gold and dark share one outline, so a dark pick looks chosen');
   assert.doesNotMatch(casino, /aria-pressed=\{g\.pick/, 'a bet button is an action, not a toggle');
+  assert.match(casino, /const \[pick, setPick\] = useState\(''\);/, 'no pick looks chosen before the player bets');
   assert.equal((casino.match(/<LastBet bet=\{g\.lastBet\}/g) || []).length, 3, 'each table game announces its last bet');
   assert.match(casino, /function LastBet\([^)]*\)[\s\S]{0,400}aria-live="polite"/, 'the last bet is read out when it changes');
   assert.match(casino, /setLastBet\(\(prev\) => \(\{ pick: p, amount: bet, count: \(prev\?\.count \?\? 0\) \+ 1 \}\)\)/,
