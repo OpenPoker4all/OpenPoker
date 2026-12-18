@@ -60,8 +60,10 @@ export async function startSandbox({ onBrowserReserved, signal } = {}) {
   // Also when the owner exits before close() is done: a crash or a process.exit() from a signal
   // handler (Puppeteer's on Ctrl-C) still runs exit listeners.
   process.on('exit', stopNow);
-  const close = () => closing ||= (async () => {
-    await web?.close();
+  // Each step runs once. If one fails, a later close() retries what is left; the stop and exit
+  // listeners stay until the data is gone, because they are its last cleanup.
+  const closeOnce = async () => {
+    if (web) { await web.close(); web = undefined; }
     if (child?.pid && child.exitCode === null && child.signalCode === null) {
       await new Promise((resolve) => {
         const timer = setTimeout(() => child.kill('SIGKILL'), 3000);
@@ -69,11 +71,17 @@ export async function startSandbox({ onBrowserReserved, signal } = {}) {
         child.kill('SIGTERM');
       });
     }
-    if (browser) await new Promise(resolve => { browser.close(resolve); browser.closeAllConnections(); });
+    if (browser) {
+      const server = browser;
+      browser = undefined;
+      await new Promise(resolve => { server.close(resolve); server.closeAllConnections(); });
+    }
     await rm(directory, { recursive: true, force: true });
     signal?.removeEventListener('abort', stopNow);
     process.off('exit', stopNow);
-  })();
+  };
+  // The reset runs in a later microtask, after `closing` holds this attempt.
+  const close = () => closing ||= closeOnce().catch((error) => { closing = undefined; throw error; });
   try {
     // Hold the browser origin continuously: probing then reopening the port lets the backend
     // or another local process claim it between allocation and Vite startup.

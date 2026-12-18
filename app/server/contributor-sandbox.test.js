@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, existsSync, readdirSync, rmSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { access, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { spawn } from 'node:child_process';
 import { getEventListeners, once } from 'node:events';
 import { createServer as createNetServer } from 'node:net';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sandboxEnvironment, startSandbox } from '../tools/contributor-sandbox.mjs';
 
@@ -211,6 +212,28 @@ test('a closed sandbox leaves no listener on a reused stop signal or on process 
   } finally { await sandbox.close(); }
   assert.equal(getEventListeners(stopping.signal, 'abort').length, 0);
   assert.equal(process.listenerCount('exit'), exitListeners);
+});
+
+test('a close() whose removal failed can be retried, and keeps the exit cleanup until the data is gone', { skip: process.getuid?.() === 0 && 'root can remove an unreadable folder, so removal cannot fail' }, async () => {
+  const exitListeners = process.listenerCount('exit');
+  const sandbox = await startSandbox();
+  const locked = path.join(sandbox.directory, 'locked');
+  try {
+    mkdirSync(locked);
+    writeFileSync(path.join(locked, 'file'), '');
+    chmodSync(locked, 0);
+    await assert.rejects(sandbox.close(), /EACCES|EPERM/);
+    assert.ok(existsSync(sandbox.directory));
+    assert.equal(process.listenerCount('exit'), exitListeners + 1, 'the data still needs its exit cleanup');
+    chmodSync(locked, 0o700);
+    await sandbox.close();
+    assert.equal(existsSync(sandbox.directory), false, 'the retry removed the data');
+    assert.equal(process.listenerCount('exit'), exitListeners);
+  } finally {
+    if (existsSync(locked)) chmodSync(locked, 0o700);
+    await sandbox.close().catch(() => {});
+    rmSync(sandbox.directory, { recursive: true, force: true });
+  }
 });
 
 test('a sandbox can be cleaned up on exit from the moment it has data', async () => {
