@@ -147,7 +147,7 @@ test('a route names the tournament it links to', () => {
 
 test('a linked invitation survives closing the lobby, and dismissing one never clears another link', () => {
   const page = fs.readFileSync(path.join(SRC, 'pages/Tournaments.tsx'), 'utf8');
-  assert.match(page, /if \(invite\) linkedInvite\.current = \{ id, invite \};/);
+  assert.match(page, /if \(id && invite\) rememberInvite\(user\?\.id \?\? null, id, invite\);/);
   assert.match(page, /await api\.registerTourney\(t\.id, inviteFor\(t\.id\), entry, startStacks\);/);
   assert.match(page, /const invite = inviteFor\(t\.id\);/, 'signing in keeps the invitation too');
   assert.doesNotMatch(page, /params\.get\('invite'\)/, 'registration no longer depends on the address');
@@ -160,4 +160,13 @@ test('the spotlight starts empty for each account', () => {
   const spotlight = fs.readFileSync(path.join(SRC, 'components/CrownSpotlight.tsx'), 'utf8');
   assert.match(spotlight, /useEffect\(\(\) => \{\n\s+\/\/ Registration badges belong to the account that fetched them; start empty for a new one\.\n\s+setEditions\(\[\]\);/);
   assert.match(spotlight, /if \(live && request === latest && viewerId === viewer\) setEditions/, 'answers for another account are ignored');
+});
+
+test('the sticky-header smoke cleans up a sandbox that is still starting when it is stopped', () => {
+  const smoke = fs.readFileSync(path.join(SRC, '..', 'tools', 'phone-events-sticky-browser-smoke.mjs'), 'utf8');
+  const starting = smoke.indexOf('const starting = startSandbox();');
+  assert.ok(starting > 0, 'startup is kept as a promise');
+  assert.ok(starting < smoke.indexOf("process.once(signal"), 'before any signal can arrive');
+  assert.match(smoke, /const started = await starting\.catch\(\(\) => null\);\s*await started\?\.close\(\);/, 'cleanup waits for startup, then closes it');
+  assert.doesNotMatch(smoke, /await sandbox\?\.close\(\)/, 'cleanup never depends on startup having finished');
 });

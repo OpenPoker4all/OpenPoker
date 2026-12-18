@@ -18,7 +18,9 @@ test('each help question is a real button that reports whether it is open', () =
 });
 
 test('help answers name the controls that exist', () => {
-  assert.match(extras, /Hand History shows your latest 60 from the last year; choose All time for older ones\. Open a hand to see its board, pot, result and winner\./);
+  assert.match(extras, /Hand History shows your 60 most recent hands; Last 1 Year hides any of them older than a year\. Open a hand to see its board, pot, result and winner\./);
+  // The server returns only the latest 60 hands, so no filter can reach an older one.
+  assert.doesNotMatch(extras, /All time for older/);
   assert.match(extras, /choose Launch My Casino, then Review membership\./);
   // /hand-history renders PokerCraft, which lists hands without a replay.
   assert.doesNotMatch(extras, /Replay any of them|replay the board|choose Start your club/);

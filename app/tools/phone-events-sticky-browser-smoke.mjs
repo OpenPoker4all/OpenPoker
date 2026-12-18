@@ -10,18 +10,22 @@ import { startSandbox } from './contributor-sandbox.mjs';
 const PHONE = { width: 390, height: 844, isMobile: true, hasTouch: true };
 const SPACER = 240;
 
-let sandbox;
 let browser;
 let closing;
+// Kept before it is awaited, so a signal during startup still waits for the sandbox and closes
+// it: its backend runs in its own process group and outlives this one.
+const starting = startSandbox();
 const cleanup = () => (closing ||= (async () => {
   await browser?.close().catch(() => {});
-  await sandbox?.close();
+  // A failed start has already removed what it made.
+  const started = await starting.catch(() => null);
+  await started?.close();
 })());
 // A CI timeout or Ctrl-C skips finally, so signals take the same cleanup path.
 for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) {
   process.once(signal, () => { void cleanup().finally(() => process.exit(code)); });
 }
-sandbox = await startSandbox();
+const sandbox = await starting;
 try {
   const register = await fetch(sandbox.api + '/api/auth/register', {
     method: 'POST', headers: { 'content-type': 'application/json' },

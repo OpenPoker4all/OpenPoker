@@ -10,6 +10,7 @@ import { Countdown, PageShell } from '../components/PageShell';
 import { MobileEvents } from '../components/mobile/MobileEvents';
 import { CrownSpotlight } from '../components/CrownSpotlight';
 import { announceEntriesChanged, linkedTournamentId, routeWithoutTournament } from '../lib/crownSpotlight';
+import { keptInvite, rememberInvite } from '../lib/tournamentInvites';
 import { MobileShell } from '../components/mobile/MobileShell';
 import { useIsPhone } from '../lib/useIsPhone';
 import { TournamentReferenceList } from '../components/tournaments/TournamentReferenceList';
@@ -50,9 +51,8 @@ export function Tournaments() {
   const flipOpen = useRef<string|null>(null);
   const flipTimer = useRef<number | null>(null);
   const ticketKeys = useRef(new Map<string, string>());
-  // Closing a linked lobby clears the address, so the invitation is kept here for later registrations.
-  const linkedInvite = useRef<{ id: string; invite: string } | null>(null);
-  const inviteFor = (id: string) => (linkedInvite.current?.id === id ? linkedInvite.current.invite : undefined);
+  // Closing a linked lobby clears the address, so invitations are kept per account for later registrations.
+  const inviteFor = (id: string) => keptInvite(user?.id ?? null, id);
   // An entry, booking or stack-choice dialog belongs to the tournament it was opened from. When another
   // tournament is opened (or the lobby closes) it must not stay on top: its Register button would
   // enter the player in the event they left.
@@ -73,11 +73,16 @@ export function Tournaments() {
     } catch (e: any) { toast({ kind: 'error', title: 'Tournaments', body: e.message }); }
   };
   useEffect(() => { load(); const t = setInterval(load, 30000); return () => clearInterval(t); }, []);
+  // Keep a linked invitation for whoever is signed in when it is shown, including after signing in from it.
+  useEffect(() => {
+    const linked = new URLSearchParams(location.hash.split('?')[1] || '');
+    const id = linked.get('id'), invite = linked.get('invite');
+    if (id && invite) rememberInvite(user?.id ?? null, id, invite);
+  }, [route, user?.id]);
   useEffect(() => {
     const id = new URLSearchParams(location.hash.split('?')[1] || '').get('id');
     if (!id) return;
     const invite = new URLSearchParams(location.hash.split('?')[1]).get('invite');
-    if (invite) linkedInvite.current = { id, invite };
     // An invitation from an earlier link no longer applies.
     setOffer((current) => (current && current.id !== id ? null : current));
     // Ignore answers that arrive after the player closed the lobby or followed another link.
