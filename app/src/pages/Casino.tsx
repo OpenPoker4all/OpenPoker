@@ -563,7 +563,7 @@ function useTableGame(game: string) {
       }).then((x) => x.json());
       if (r.error) throw new Error(r.error);
       setRes(r);
-      setLastBet({ pick: p, amount: bet });
+      setLastBet((prev) => ({ pick: p, amount: bet, count: (prev?.count ?? 0) + 1 }));
       sound.play(r.payout ? 'win' : 'fold', { volume: r.payout ? .9 : .45 });
       if (r.payout) toast({ kind: 'reward', title: 'You win!', body: playMoney(r.payout) });
       await refreshUser();
@@ -573,14 +573,15 @@ function useTableGame(game: string) {
   return { user, bet, setBet, pick, setPick, busy, res, play, lastBet };
 }
 
-type LastBetPlaced = { pick: string; amount: number };
+// count numbers each placed bet, so the same bet placed again still changes the announcement.
+type LastBetPlaced = { pick: string; amount: number; count: number };
 
-/** Reads out each bet a pick button placed ("Last bet: 100 on Banker"); the buttons are actions, not toggles. */
+/** Reads out each bet a pick button placed ("Bet 3 placed: 1.00 on Banker"); the buttons are actions, not toggles. */
 function LastBet({ bet, labels }: { bet: LastBetPlaced | null; labels: Record<string, string> }) {
   const label = bet ? labels[bet.pick] ?? (bet.pick.startsWith('total') ? `Total ${bet.pick.slice(5)}` : bet.pick) : '';
   return (
     <div className="muted small" aria-live="polite" style={{ marginTop: 6, minHeight: '1.2em' }}>
-      {bet ? `Last bet: ${playMoney(bet.amount)} on ${label}` : ''}
+      {bet ? `Bet ${bet.count} placed: ${playMoney(bet.amount)} on ${label}` : ''}
     </div>
   );
 }

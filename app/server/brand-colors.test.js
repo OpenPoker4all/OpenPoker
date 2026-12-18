@@ -69,7 +69,10 @@ test('a table-game pick places a bet at once: gold when last chosen, quiet other
   assert.doesNotMatch(casino, /aria-pressed=\{g\.pick/, 'a bet button is an action, not a toggle');
   assert.equal((casino.match(/<LastBet bet=\{g\.lastBet\}/g) || []).length, 3, 'each table game announces its last bet');
   assert.match(casino, /function LastBet\([^)]*\)[\s\S]{0,400}aria-live="polite"/, 'the last bet is read out when it changes');
-  assert.match(casino, /setLastBet\(\{ pick: p, amount: bet \}\)/, 'only a placed bet is announced');
+  assert.match(casino, /setLastBet\(\(prev\) => \(\{ pick: p, amount: bet, count: \(prev\?\.count \?\? 0\) \+ 1 \}\)\)/,
+    'only a placed bet is announced, and each one is numbered');
+  assert.match(casino, /`Bet \$\{bet\.count\} placed: \$\{playMoney\(bet\.amount\)\} on \$\{label\}`/,
+    'the same bet placed again still changes the text, so it is read out again');
 });
 
 test('a disabled gold, dark or quiet button fades like a disabled main action', () => {
