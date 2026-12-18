@@ -65,6 +65,7 @@ import { mttDealAward } from './mtt-deal.js';
 import { bubblePlace, flightTableId, ordinal, paidPlaces, payoutTable, prizePoolOf, tournamentTableIds } from './tournament.js';
 import * as waitlist from './waitlist.js';
 import { ensureWaitlistTable, loadWaitlist, saveWaitlist } from './waitlist-store.js';
+import { createWaitlistQuotes, waitsFor } from './waitlist-quotes.js';
 import { botFillCount, evictableBotSeat, holdsLiveCards, releaseBotsForWaiting, waitingFor } from './bot-seats.js';
 import { staleHandError, staleTurnError } from './action-version.js';
 import { clockLowEnough } from './timeBankCards.js';
@@ -652,6 +653,9 @@ const TOURNAMENT_ROOMS = new Map(); // tournamentId -> TournamentRoom (multi-tab
 ensureWaitlistTable(db);
 // Pure wait-list model state (see waitlist.js), restored from SQLite so queues survive a restart.
 let waitState = loadWaitlist(db);
+// The rake each queued player was quoted, for the seat they are offered (see waitlist-quotes.js).
+const waitQuotes = createWaitlistQuotes(db);
+waitQuotes.prune((tableId, userId) => waitsFor(waitState, tableId, userId));
 let waitSince = Object.freeze({}); // `queueKey|userId` -> join time, for the admin monitor
 const BJ_HANDS = new Map(); // userId -> { deck, player, dealer, bet }
 const sessionConnections = new Map();
@@ -734,6 +738,7 @@ function setWaitlist(next) {
   const touched = new Set([...before.offers, ...next.offers].map((o) => o.tableId));
   waitState = next;
   try { saveWaitlist(db, next); } catch (err) { console.error('waitlist save', err); }
+  try { waitQuotes.prune((tableId, userId) => waitsFor(next, tableId, userId)); } catch (err) { console.error('waitlist quotes', err); }
   waitSince = adminWaitlist.trackJoinTimes(waitSince, before, next, Date.now());
   for (const tableId of touched) {
     const table = LIVE_TABLES.get(tableId)?.table;
@@ -6425,9 +6430,12 @@ wss.on('connection', (ws, req) => {
           return ws.send(JSON.stringify({ type: 'error', error: 'Tables are closed for maintenance' }));
         }
         // A seat request carries the rake the player was shown: a Club card's quote, or the notice a
-        // buy-in confirmed. If the table now takes more (the default rose and the idle table
-        // restarted, again), watch and say why rather than seat the player at terms they never saw.
-        const rakeHold = msg.quotedRake && !table.spin ? rakeNoticeFor(table, msg.quotedRake) : null;
+        // buy-in confirmed. A player taking a seat they waited for comes from the offer's plain table
+        // link, so the quote they joined the queue with stands in. If the table now takes more (the
+        // default rose and the idle table restarted, again), watch and say why rather than seat the
+        // player at terms they never saw.
+        const shownQuote = msg.quotedRake ?? (waitsFor(waitState, msg.tableId, u.id) ? waitQuotes.quoteFor(msg.tableId, u.id) : null);
+        const rakeHold = shownQuote && !table.spin ? rakeNoticeFor(table, shownQuote) : null;
         if (rakeHold) {
           entry.clients.add(ws);
           ws.tables.add(msg.tableId);
@@ -6445,6 +6453,8 @@ wss.on('connection', (ws, req) => {
             const error = queued.status === 'full' ? 'The waiting list is full' : 'You are on too many waiting lists';
             return ws.send(JSON.stringify({ type: 'error', error }));
           }
+          // The seat offer will open the plain table link: keep the quote the player queued with.
+          if (msg.quotedRake && !table.spin) waitQuotes.remember(msg.tableId, u.id, msg.quotedRake);
           entry.clients.add(ws);
           ws.tables.add(msg.tableId);
           ws.send(JSON.stringify({ type: 'joined', tableId: msg.tableId, seat: null, observe: true, waitlist: queued.position }));

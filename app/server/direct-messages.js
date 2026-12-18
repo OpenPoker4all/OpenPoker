@@ -18,7 +18,7 @@ export function readDirectThread(db, me, peer, { before = null, limit = DM_THREA
   const newestFirst = db.prepare(`SELECT m.*, uf.nick AS from_nick FROM (
       SELECT * FROM (SELECT * FROM direct_messages WHERE from_id = ? AND to_id = ? AND id < ? ORDER BY id DESC LIMIT ?)
       UNION ALL
-      SELECT * FROM (SELECT * FROM direct_messages WHERE from_id = ? AND to_id = ? AND id < ? ORDER BY id DESC LIMIT ?)
+      SELECT * FROM (SELECT * FROM direct_messages WHERE from_id = ? AND to_id = ? AND from_id <> to_id AND id < ? ORDER BY id DESC LIMIT ?)
     ) m JOIN users uf ON uf.id = m.from_id ORDER BY m.id DESC LIMIT ?`).all(me, peer, upTo, limit, peer, me, upTo, limit, limit);
   const messages = [...newestFirst].reverse();
   if (messages.length === 0) return { messages, hasEarlier: false };
