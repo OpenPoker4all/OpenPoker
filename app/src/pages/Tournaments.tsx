@@ -223,17 +223,18 @@ export function Tournaments() {
   // Keep the open lobby in step with the list's latest row (entrants, status).
   const liveDetail = detail ? (data?.tournaments || []).find((t: any) => t.id === detail.id) || detail : null;
   const openDetail = (t: any) => setDetail(t);
-  const closeDetail = useCallback(() => {
-    setDetail(null);
-    const unlinked = routeWithoutTournament(route);
-    if (unlinked !== route) navigate(unlinked);
+  // Clear the address only when it links this tournament: a newer link may still be loading.
+  const unlinkTournament = useCallback((id: string | undefined) => {
+    if (id && linkedTournamentId(route) === id) navigate(routeWithoutTournament(route));
   }, [route, navigate]);
+  const closeDetail = useCallback(() => {
+    unlinkTournament(detail?.id);
+    setDetail(null);
+  }, [detail?.id, unlinkTournament]);
   const dismissOffer = useCallback(() => {
-    const dismissed = offer?.id;
+    unlinkTournament(offer?.id);
     setOffer(null);
-    // A newer link may already be open; clear the address only when it is this invitation's.
-    if (dismissed && linkedTournamentId(route) === dismissed) closeDetail();
-  }, [offer, route, closeDetail]);
+  }, [offer?.id, unlinkTournament]);
   const lobbyError = useCallback((message: string) => toast({ kind: 'error', title: 'Tournament', body: message }), [toast]);
   const detailChipEvent = chipAccount?.tournaments.find((row) => row.id === liveDetail?.id);
   const detailOrganizerId = detailChipEvent?.owner_id ?? liveDetail?.owner_id;

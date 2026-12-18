@@ -10,8 +10,18 @@ import { startSandbox } from './contributor-sandbox.mjs';
 const PHONE = { width: 390, height: 844, isMobile: true, hasTouch: true };
 const SPACER = 240;
 
-const sandbox = await startSandbox();
+let sandbox;
 let browser;
+let closing;
+const cleanup = () => (closing ||= (async () => {
+  await browser?.close().catch(() => {});
+  await sandbox?.close();
+})());
+// A CI timeout or Ctrl-C skips finally, so signals take the same cleanup path.
+for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) {
+  process.once(signal, () => { void cleanup().finally(() => process.exit(code)); });
+}
+sandbox = await startSandbox();
 try {
   const register = await fetch(sandbox.api + '/api/auth/register', {
     method: 'POST', headers: { 'content-type': 'application/json' },
@@ -74,9 +84,28 @@ try {
   assert.equal(now.scrolls, 0, 'the layout change fired no scroll event');
   assert.equal(now.stuck, false, 'the header unpins when content above it grows');
 
+  // One scroll step straight past the anchor, from below the view to above it, never crosses
+  // the view, so only the scroll path can pin the header.
+  await page.evaluate(() => {
+    const root = document.querySelector('div.me');
+    document.getElementById('sticky-smoke-block').style.height = `${root.clientHeight * 2}px`;
+    root.scrollTop = 0;
+  });
+  await frames();
+  assert.equal((await state()).stuck, false, 'the header starts below the view');
+  await page.evaluate(() => {
+    const root = document.querySelector('div.me');
+    const anchor = root.querySelector('.me-sticky').previousElementSibling;
+    root.scrollTop += anchor.getBoundingClientRect().top - root.getBoundingClientRect().top + root.clientHeight;
+  });
+  await frames();
+  assert.equal((await state()).stuck, true, 'a jump past the anchor pins the header');
+  await page.evaluate(() => { document.querySelector('div.me').scrollTop = 0; });
+  await frames();
+  assert.equal((await state()).stuck, false, 'a jump back to the top unpins it');
+
   assert.deepEqual(errors, []);
   console.log(JSON.stringify({ ok: true }));
 } finally {
-  await browser?.close();
-  await sandbox.close();
+  await cleanup();
 }

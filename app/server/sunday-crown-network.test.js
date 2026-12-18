@@ -55,6 +55,10 @@ test('the network lobby lists only published Sunday Crown editions of active Clu
 
     // The invitation registers a guest exactly as the Club website does.
     const guest = (await srv.post('/api/auth/guest', { body: {} })).data.token;
+    // The answer names the account its registration flags belong to.
+    assert.equal((await srv.get('/api/sunday-crown/upcoming')).data.viewerId, null, 'signed-out answers name nobody');
+    const guestId = (await srv.get('/api/me', { token: guest })).data.user.id;
+    assert.equal((await srv.get('/api/sunday-crown/upcoming', { token: guest })).data.viewerId, guestId);
     const entry = await srv.post('/api/tournaments/' + edition.id + '/register', { token: guest, body: { invite: edition.clubInvite } });
     assert.equal(entry.status, 200, JSON.stringify(entry.data));
     assert.equal((await upcoming())[0].entrants, 1);

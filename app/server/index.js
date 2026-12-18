@@ -3584,7 +3584,8 @@ const server = http.createServer(async (req, res) => {
         ...edition, registered: Boolean(entered?.get(edition.id, viewer.id)),
         club: { ...club, url: `https://${club.slug}.${tenantSubdomains.baseDomain}` },
       }));
-      return json(res, 200, { editions });
+      // The shared sign-in can change in another tab, so say whose registrations these are.
+      return json(res, 200, { editions, viewerId: viewer?.id ?? null });
     }
 
     // ---------- me ----------

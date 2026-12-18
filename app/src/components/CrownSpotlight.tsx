@@ -21,6 +21,7 @@ export function CrownSpotlight({ compact = false, banner = false }: { readonly c
   useEffect(() => {
     // Registration badges belong to the account that fetched them; start empty for a new one.
     setEditions([]);
+    const viewer = user?.id ?? null;
     let live = true;
     let latest = 0;
     const load = () => {
@@ -28,7 +29,10 @@ export function CrownSpotlight({ compact = false, banner = false }: { readonly c
       // An older refresh can finish after a newer one; only the latest may update the card.
       const request = ++latest;
       api.sundayCrownUpcoming()
-        .then(({ editions: next }) => { if (live && request === latest) setEditions(Array.isArray(next) ? next : []); })
+        .then(({ editions: next, viewerId }) => {
+          // Another tab may have signed in as someone else; keep only answers for the account shown here.
+          if (live && request === latest && viewerId === viewer) setEditions(Array.isArray(next) ? next : []);
+        })
         .catch(() => { /* Keep the last confirmed edition during a network interruption. */ });
     };
     load();

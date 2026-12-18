@@ -140,20 +140,22 @@ export function MobileEvents({ list, featured, heroArt, filters, onFilters, onRe
     const anchor = stickyAnchor.current;
     if (!root || !anchor) return undefined;
     let frame = 0;
+    // The header is stuck once its anchor, which never sticks, has passed the top of the page.
+    const pin = () => {
+      const next = anchor.getBoundingClientRect().top < root.getBoundingClientRect().top + 1;
+      setStuck((current) => (current === next ? current : next));
+    };
     const paint = () => {
       frame = 0;
       const top = root.scrollTop;
       root.style.setProperty('--me-s', String(Math.min(320, top)));
       root.style.setProperty('--me-p', String(Math.min(1, Math.max(0, (top - 70) / 130))));
+      pin();
     };
     const onScroll = () => { if (!frame) frame = requestAnimationFrame(paint); };
-    // The header is stuck once its anchor, which never sticks, has passed the top of the page.
-    // Watching the anchor rather than the scroll also catches layout above it changing with no
-    // scroll at all, such as the Sunday Crown card appearing or resizing after its fetch.
-    const watcher = new IntersectionObserver(([entry]) => {
-      const next = !entry.isIntersecting && entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0);
-      setStuck((current) => (current === next ? current : next));
-    }, { root, rootMargin: '-1px 0px 0px 0px' });
+    // Scrolling covers jumps straight past the anchor. The observer covers layout above it
+    // changing with no scroll, such as the Sunday Crown card appearing after its fetch.
+    const watcher = new IntersectionObserver(pin, { root, rootMargin: '-1px 0px 0px 0px' });
     watcher.observe(anchor);
     paint();
     root.addEventListener('scroll', onScroll, { passive: true });
