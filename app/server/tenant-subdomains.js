@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { crownChampions, crownLeaderboard, publicSundayCrowns } from './sunday-crown.js';
 import { ensureOrganizerBadge } from './organizer-chip-badges.js';
+import { cashRakeConfig } from './cash-rake.js';
 import { CASINO_MARKETPLACE_PLUGIN_IDS, casinoMarketplacePlugin } from './casino-marketplace-plugins.js';
 
 export const DEFAULT_TENANT_DOMAIN = (process.env.OPENPLAYERS_TENANT_DOMAIN || 'openplayers.live').trim().toLowerCase();
@@ -71,6 +72,14 @@ export function parseTenantHost(rawHost, baseDomain = DEFAULT_TENANT_DOMAIN) {
 export function isAllowedTenantHost(rawHost, baseDomain = DEFAULT_TENANT_DOMAIN) {
   const parsed = parseTenantHost(rawHost, baseDomain);
   return parsed.kind === 'creator' || parsed.kind === 'casino';
+}
+
+// A site-wide setting as db.js getSetting reads it, but from the database this module was given.
+function siteSetting(db, key, fallback) {
+  try {
+    const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key);
+    return row ? JSON.parse(row.value) : fallback;
+  } catch { return fallback; }
 }
 
 export function createTenantSubdomains({
@@ -354,11 +363,18 @@ export function createTenantSubdomains({
     })();
     const liveTables = (() => {
       try {
-        const hasEnabled = db.prepare('PRAGMA table_info(tables)').all().some((col) => col.name === 'enabled');
-        const sql = hasEnabled
-          ? 'SELECT id, name, game, sb, bb, min_buyin, max_buyin, seats, rake_percent, rake_cap FROM tables WHERE owner_id=? AND private=1 AND COALESCE(play_money,0)=0 AND COALESCE(enabled,1)=1 ORDER BY id DESC LIMIT 50'
-          : 'SELECT id, name, game, sb, bb, min_buyin, max_buyin, seats, rake_percent, rake_cap FROM tables WHERE owner_id=? AND private=1 AND COALESCE(play_money,0)=0 ORDER BY id DESC LIMIT 50';
-        return db.prepare(sql).all(ownerId);
+        const columns = new Set(db.prepare('PRAGMA table_info(tables)').all().map((col) => col.name));
+        const economy = columns.has('chip_economy') ? 'COALESCE(chip_economy,0)' : '0';
+        const enabled = columns.has('enabled') ? ' AND COALESCE(enabled,1)=1' : '';
+        const sql = `SELECT id, name, game, sb, bb, min_buyin, max_buyin, seats, rake_percent, rake_cap, ${economy} AS chip_economy FROM tables WHERE owner_id=? AND private=1 AND COALESCE(play_money,0)=0${enabled} ORDER BY id DESC LIMIT 50`;
+        const setting = (key, fallback) => siteSetting(db, key, fallback);
+        // Show the rake the table engine takes: a cash table without its own terms pays the site
+        // rake. Spin & Go tables keep their stored entry rake.
+        return db.prepare(sql).all(ownerId).map(({ chip_economy, ...table }) => {
+          if (table.game === 'spingold') return table;
+          const { rakePercent, rakeCap } = cashRakeConfig({ ...table, private: 1, owner_id: ownerId, chip_economy, play_money: 0 }, setting);
+          return { ...table, rake_percent: rakePercent, rake_cap: rakeCap };
+        });
       } catch { return []; }
     })();
     const liveTournaments = (() => {

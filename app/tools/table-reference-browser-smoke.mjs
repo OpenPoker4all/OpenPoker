@@ -7,7 +7,7 @@ import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import puppeteer from 'puppeteer-core';
 import WebSocket from 'ws';
-import { startSandbox } from './contributor-sandbox.mjs';
+import { startSandbox, stopOnSignals } from './contributor-sandbox.mjs';
 import { writeFixture } from '../server/test-helpers.js';
 
 assert.equal(process.argv.length, 2, 'No URL or command-line arguments are accepted.');
@@ -16,7 +16,7 @@ const artifacts = path.resolve(process.env.ARTIFACTS_DIR || 'artifacts/table-ref
 await mkdir(artifacts, { recursive: true });
 await rm(path.join(artifacts, 'failure.png'), { force: true });
 
-const sandbox = await startSandbox();
+const sandbox = await startSandbox({ signal: stopOnSignals() });
 const sockets = [];
 const pageErrors = [];
 const checks = [];

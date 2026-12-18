@@ -286,3 +286,34 @@ test('setClubSlug enforces 7-day rename cooldown, prevents alias hijacking, and 
   assert.equal(tenants.resolveSlugRedirect('royal-aces'), null);
   assert.equal(tenants.resolveSlugRedirect('royal-crown')?.toSlug, 'royal-aces');
 });
+
+test('a Club casino card shows the rake its cash table really takes', () => {
+  // A table without its own rake terms pays the site rake (cash-rake.js), not "no rake".
+  const db = new DatabaseSync(':memory:');
+  db.exec(`
+    CREATE TABLE users(id INTEGER PRIMARY KEY, nick TEXT, avatar TEXT, country TEXT, banned INTEGER DEFAULT 0, deleted_at TEXT);
+    CREATE TABLE organizer_billing_memberships(user_id INTEGER, role TEXT, active INTEGER, expires_at TEXT, PRIMARY KEY(user_id, role));
+    CREATE TABLE organizer_club_profiles(owner_id INTEGER PRIMARY KEY, name TEXT, description TEXT, entry_fee_cents INTEGER DEFAULT 100);
+    CREATE TABLE settings(key TEXT PRIMARY KEY, value TEXT);
+    CREATE TABLE tables(id TEXT PRIMARY KEY, name TEXT, game TEXT, sb INTEGER, bb INTEGER, min_buyin INTEGER, max_buyin INTEGER, seats INTEGER, rake_percent INTEGER, rake_cap INTEGER, owner_id INTEGER, private INTEGER, play_money INTEGER, enabled INTEGER, chip_economy INTEGER);
+    CREATE TABLE marketplace_products(id TEXT PRIMARY KEY, slug TEXT, name TEXT, summary TEXT, category TEXT, status TEXT);
+    CREATE TABLE marketplace_entitlements(product_id TEXT, user_id INTEGER, status TEXT, expires_at TEXT, updated_at TEXT DEFAULT CURRENT_TIMESTAMP);
+    CREATE TABLE marketplace_orders(id TEXT PRIMARY KEY, status TEXT);
+    CREATE TABLE marketplace_paid_access(order_id TEXT, product_id TEXT, user_id INTEGER, status TEXT, starts_at TEXT, expires_at TEXT);
+    INSERT INTO users VALUES (1, 'Dan', '', 'RO', 0, NULL);
+    INSERT INTO organizer_billing_memberships VALUES (1, 'organizer', 1, '2099-01-01T00:00:00Z');
+    INSERT INTO organizer_club_profiles VALUES (1, 'Rake Club', '', 0);
+    INSERT INTO settings VALUES ('rake_percent', '3'), ('rake_cap', '200');
+    INSERT INTO tables VALUES
+      ('own-terms', 'Own terms', 'holdem', 1, 2, 20, 200, 6, 2, 150, 1, 1, 0, 1, 1),
+      ('site-terms', 'Site terms', 'holdem', 1, 2, 20, 200, 9, NULL, NULL, 1, 1, 0, 1, 0);
+  `);
+  const tenants = createTenantSubdomains({ db, baseDomain: 'openplayers.live' });
+  tenants.ensureClubSlug(1, 'Rake Club');
+  const rake = Object.fromEntries(tenants.resolveCasinoBySlug('rake-club').liveTables
+    .map((table) => [table.id, [table.rake_percent, table.rake_cap]]));
+  assert.deepEqual(rake, { 'own-terms': [2, 150], 'site-terms': [3, 200] });
+  db.exec("DELETE FROM settings");
+  const defaults = tenants.resolveCasinoBySlug('rake-club').liveTables.find((table) => table.id === 'site-terms');
+  assert.deepEqual([defaults.rake_percent, defaults.rake_cap], [5, 300]);
+});

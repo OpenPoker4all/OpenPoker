@@ -5,11 +5,11 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import puppeteer from 'puppeteer-core';
-import { startSandbox } from './contributor-sandbox.mjs';
+import { startSandbox, stopOnSignals } from './contributor-sandbox.mjs';
 
 const artifacts = path.resolve('artifacts/marketplace-browser');
 await mkdir(artifacts, { recursive: true });
-const sandbox = await startSandbox();
+const sandbox = await startSandbox({ signal: stopOnSignals() });
 let browser, currentPage;
 const errors = [], checks = [];
 const call = async (route, body) => {

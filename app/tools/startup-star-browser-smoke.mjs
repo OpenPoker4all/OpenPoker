@@ -6,11 +6,11 @@ import {existsSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import path from 'node:path';
 import puppeteer from 'puppeteer-core';
-import {startSandbox} from './contributor-sandbox.mjs';
+import { startSandbox, stopOnSignals } from './contributor-sandbox.mjs';
 assert.equal(process.argv.length, 2);
 const artifacts=path.resolve(process.env.ARTIFACTS_DIR || 'artifacts/startup-star');
 await mkdir(artifacts,{recursive:true});
-const sandbox=await startSandbox(); let browser;
+const sandbox=await startSandbox({ signal: stopOnSignals() }); let browser;
 const errors=[]; const results=[];
 try {
   const mac='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';

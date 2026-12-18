@@ -68,5 +68,7 @@ test('registration toast drops the dollar sign from tournament names', () => {
 
 test('the phone account page shows the role guide before Sign out', () => {
   const hub = read('components/mobile/MobileAccountHub.tsx');
-  assert.ok(hub.indexOf('<ProfileRoleGuide') < hub.indexOf('ma-signout'));
+  const guide = hub.indexOf('<ProfileRoleGuide'), signOut = hub.indexOf('ma-signout');
+  assert.ok(guide >= 0 && signOut >= 0, 'the role guide and Sign out are both on the page');
+  assert.ok(guide < signOut);
 });
