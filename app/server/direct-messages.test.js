@@ -43,6 +43,27 @@ test('a long conversation opens on its newest messages, oldest first', (t) => {
   assert.equal(page.messages.at(-1).from_nick, 'Owner');
 });
 
+test('a conversation mostly one way still pages in order, each direction read one page at a time', (t) => {
+  const db = makeDb(t);
+  send(db, PEER, ME, 'first from peer');
+  for (let i = 1; i <= 250; i += 1) send(db, ME, PEER, `mine ${i}`);
+  send(db, PEER, ME, 'second from peer');
+  for (let i = 251; i <= 260; i += 1) send(db, ME, PEER, `mine ${i}`);
+  send(db, OTHER, ME, 'from someone else');
+
+  const newest = readDirectThread(db, ME, PEER);
+  const earlier = readDirectThread(db, ME, PEER, { before: newest.messages[0].id });
+  const all = [...earlier.messages, ...newest.messages];
+  assert.equal(newest.messages.length, DM_THREAD_LIMIT);
+  assert.ok(newest.messages.some((m) => m.body === 'second from peer'));
+  assert.deepEqual([all.length, new Set(all.map((m) => m.id)).size], [262, 262], 'every message once');
+  assert.ok(all.every((m, i) => i === 0 || m.id > all[i - 1].id), 'in order across the pages');
+  assert.deepEqual([all[0].body, earlier.hasEarlier], ['first from peer', false]);
+  const source = readFileSync(new URL('./direct-messages.js', import.meta.url), 'utf8');
+  assert.equal((source.match(/WHERE from_id = \? AND to_id = \? AND id < \? ORDER BY id DESC LIMIT \?\)/g) || []).length, 2,
+    'each direction is limited to one page before the two are merged');
+});
+
 test('earlier pages reach every message, and reading marks nothing until the app shows it', (t) => {
   const db = makeDb(t);
   for (let i = 1; i <= DM_THREAD_LIMIT + 3; i += 1) send(db, PEER, ME, `message ${i}`);
@@ -214,9 +235,19 @@ test('the Messages routes use the paged helpers, and My Page offers earlier mess
   assert.match(page, /alignSelf: 'center', flexShrink: 0/, 'the button keeps its height inside the scrolling conversation');
   assert.match(page, /api\.messageThread\(peerId, first\.id\)/);
   assert.match(page, /withEarlierPage\(view, toDmThread\(r\), first\.id\)/);
-  assert.match(page, /if \(dmPeerId\.current === peerId\) setDmView\(\(view\) => withNewestPage\(view, toDmThread\(r\)\)\);\n    \} catch \{ \/\* keep any newer view/,
-    'the opening page merges, and a failed one keeps a newer view');
+  assert.match(page, /setDmView\(\(view\) => withNewestPage\(view, toDmThread\(r\)\)\);\n    \} catch \{ return; \/\* keep any newer view a live message already loaded \*\/ \}\n    \/\/ Refreshed even when nothing needs marking: messages read elsewhere clear a stale count\.\n    loadDms\(\);/,
+    'the opening page merges, a failed one keeps a newer view, and a good one refreshes the counts');
   assert.match(page, /api\.markMessagesRead\(peerId, Math\.min\(\.\.\.shown\), Math\.max\(\.\.\.shown\)\)/, 'messages are marked read once shown');
+  // Shown means on screen: the Messages pane, Direct messages open, past the phone hub, and the page visible.
+  assert.match(page, /const dmOnScreen = tab === 'messages' && dmsOpen && !\(isPhone && hub\) && pageVisible;/);
+  assert.match(page, /if \(peerId === null \|\| !dmOnScreen\) return;/);
+  assert.match(page, /\}, \[dmView, dmOnScreen, dmReadRetry\]\);/, 'the check runs again when the conversation comes on screen');
+  assert.match(page, /<details className="msgs-dms" open=\{dmsOpen\} onToggle=\{\(e\) => setDmsOpen\(e\.currentTarget\.open\)\}>/);
+  // A failed mark is tried again, a bounded number of times, and never for a conversation left or a page closed.
+  assert.match(page, /if \(dmReadFailures\.current >= DM_READ_RETRY_LIMIT\) return;/);
+  assert.match(page, /dmReadTimer\.current = window\.setTimeout\(\(\) => setDmReadRetry\(\(n\) => n \+ 1\), DM_READ_RETRY_MS \* dmReadFailures\.current\);/);
+  assert.match(page, /resetDmReadRetry\(\);\n    setDmPeer\(peer\);/, 'opening a conversation cancels a pending retry');
+  assert.match(page, /useEffect\(\(\) => \(\) => \{\n    dmPeerId\.current = null;\n    window\.clearTimeout\(dmReadTimer\.current\);/, 'leaving My Page cancels it too');
   assert.match(page, /if \(turn === dmInboxTurn\.current\) setDmInbox/, 'an older list load never replaces a newer one');
   assert.match(page, /setDmText\(clearIfUnchanged\(draft\)\)/, 'text typed while sending is kept');
   assert.match(page, /toast\(\{ kind: 'error', title: 'Message not sent', body: e\.message \}\);\n      setDmBusy\(false\);\n      return;/,
@@ -229,6 +260,6 @@ test('the Messages routes use the paged helpers, and My Page offers earlier mess
   assert.match(page, /Show older conversations/);
   assert.match(page, /withOlderConversations\(inbox, toDmInboxPage\(r\), before\)/);
   // Every page answers for the person it was asked about.
-  assert.equal((page.match(/dmPeerId\.current !== peerId\) return;/g) || []).length, 1, 'earlier pages');
-  assert.equal((page.match(/if \(dmPeerId\.current === peerId\) setDmView\(\(view\) => withNewestPage/g) || []).length, 3, 'opening, send and live refresh');
+  assert.equal((page.match(/dmPeerId\.current !== peerId\) return;/g) || []).length, 3, 'opening, earlier pages and a failed read mark');
+  assert.equal((page.match(/if \(dmPeerId\.current === peerId\) setDmView\(\(view\) => withNewestPage/g) || []).length, 2, 'send and live refresh');
 });

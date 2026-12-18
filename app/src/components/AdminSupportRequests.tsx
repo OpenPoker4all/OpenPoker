@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { adminOwnerApi, fmtLocalDate, type AdminSupportRequest } from '../lib/admin-owner-api';
 import { useApp } from '../lib/store';
 import { actionFailedToast } from '../lib/adminActionToast';
+import { withQueuePage } from '../lib/supportQueue';
 
 const REPLY_MAX = 400;
 
@@ -47,8 +48,7 @@ export function AdminSupportRequests({ claimCountTurn, onOpenCount }: SupportCou
       let waiting = 0;
       for (let page = 0; page < pagesShown.current; page += 1) {
         const result = await adminOwnerApi.supportRequests(after ?? undefined);
-        const seen = new Set(loaded.map((request) => request.id));
-        loaded = [...loaded, ...result.requests.filter((request) => !seen.has(request.id))];
+        loaded = withQueuePage(loaded, result.requests);
         waiting = result.openCount;
         after = result.nextAfter;
         if (after === null) break;

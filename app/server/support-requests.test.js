@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { createSupportRequestRoutes, ensureSupportRequestTable, parseQueueCursor, SUPPORT_LIMITS } from './support-requests.js';
+import { withQueuePage } from '../src/lib/supportQueue.ts';
 import { clearIfUnchanged } from '../src/lib/drafts.ts';
 
 const PLAYER = { id: 7, login: 'ana', nick: 'Ana' };
@@ -163,6 +164,18 @@ test('the staff queue pages through every request: open oldest first, then the r
   for (const bad of ['3:1', '1', '1:2:3', '0:abc', '']) assert.ok(parseQueueCursor(bad).error, bad);
 });
 
+test('a request that changed while the staff pages loaded shows its later version, in its later place', () => {
+  const open = (id) => ({ id, status: 'open' });
+  const first = [open(1), open(2), open(3)];
+  // Request 1 was closed by someone else before the second page loaded, so it comes back with the closed ones.
+  const merged = withQueuePage(first, [open(4), { id: 1, status: 'closed' }]);
+  assert.deepEqual(merged.map((r) => [r.id, r.status]), [[2, 'open'], [3, 'open'], [4, 'open'], [1, 'closed']]);
+  assert.deepEqual(first.map((r) => r.id), [1, 2, 3], 'the loaded list is not changed in place');
+  assert.deepEqual(withQueuePage([], [open(5)]), [open(5)]);
+  const pane = readFileSync(new URL('../src/components/AdminSupportRequests.tsx', import.meta.url), 'utf8');
+  assert.match(pane, /loaded = withQueuePage\(loaded, result\.requests\);/);
+});
+
 test('a player sees every open request of theirs, however many have come since', async (t) => {
   const { db, call } = makeHarness(t);
   const oldest = (await call('POST', '/api/support', PLAYER, good)).body.id;
@@ -173,19 +186,23 @@ test('a player sees every open request of theirs, however many have come since',
   assert.deepEqual([mine.at(-1).id, mine.at(-1).status], [oldest, 'open'], 'the old open request is still listed');
 });
 
-test('a retried reply is sent once, and a second close keeps who closed it', async (t) => {
+test('a retried reply is sent once, even after another reply, and a second close keeps who closed it', async (t) => {
   const { db, call } = makeHarness(t);
   db.prepare('UPDATE users SET is_admin = 1 WHERE id = ?').run(OTHER.id);
   const id = (await call('POST', '/api/support', PLAYER, good)).body.id;
-  const body = { action: 'reply', message: 'It is on its way.', replyKey: 'retry-key-123' };
-  const sent = await call('POST', `/api/admin/support/${id}`, ADMIN, body);
-  const again = await call('POST', `/api/admin/support/${id}`, ADMIN, body);
-  assert.equal(again.status, 200);
-  assert.deepEqual([again.body.repeated, again.body.messageId], [true, sent.body.messageId], 'the retry reports the reply already sent');
-  const messages = () => db.prepare('SELECT COUNT(*) AS n FROM direct_messages').get().n;
-  assert.equal(messages(), 1, 'one message reaches the player');
-  assert.equal((await call('POST', `/api/admin/support/${id}`, ADMIN, { ...body, replyKey: 'another-key-456', message: 'One more thing.' })).status, 200);
-  assert.equal(messages(), 2, 'a new reply with its own key is sent');
+  const fromA = { action: 'reply', message: 'It is on its way.', replyKey: 'retry-key-aaa' };
+  const fromB = { action: 'reply', message: 'One more thing.', replyKey: 'retry-key-bbb' };
+  const sentA = await call('POST', `/api/admin/support/${id}`, ADMIN, fromA);
+  const sentB = await call('POST', `/api/admin/support/${id}`, { id: OTHER.id }, fromB);
+  const counts = () => [db.prepare('SELECT COUNT(*) AS n FROM direct_messages').get().n,
+    db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'support_reply'").get().n];
+  assert.deepEqual(counts(), [2, 2], 'two replies, each with its own key, both go');
+  for (const [body, sent, who] of [[fromA, sentA, ADMIN], [fromB, sentB, { id: OTHER.id }], [fromA, sentA, ADMIN]]) {
+    const again = await call('POST', `/api/admin/support/${id}`, who, body);
+    assert.equal(again.status, 200);
+    assert.deepEqual([again.body.repeated, again.body.messageId], [true, sent.body.messageId], 'a retry reports its own reply');
+  }
+  assert.deepEqual(counts(), [2, 2], 'retries send nothing and log nothing');
 
   assert.equal((await call('POST', `/api/admin/support/${id}`, ADMIN, { action: 'close' })).status, 200);
   const closedAt = db.prepare('SELECT closed_at, closed_by FROM support_requests WHERE id = ?').get(id);
@@ -193,9 +210,11 @@ test('a retried reply is sent once, and a second close keeps who closed it', asy
   assert.deepEqual([twice.status, twice.body.alreadyClosed], [200, true]);
   assert.deepEqual(db.prepare('SELECT closed_at, closed_by FROM support_requests WHERE id = ?').get(id), closedAt, 'the first closer stays');
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'support_close'").get().n, 1);
+  const retryAfterClose = await call('POST', `/api/admin/support/${id}`, ADMIN, fromA);
+  assert.deepEqual([retryAfterClose.status, retryAfterClose.body.repeated], [200, true], 'a late retry still gets its receipt');
 });
 
-test('a support table made before reply keys gains the new columns', (t) => {
+test('a support table made before reply receipts gains the receipt table', (t) => {
   const db = new DatabaseSync(':memory:');
   t.after(() => db.close());
   db.exec(`CREATE TABLE support_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, subject TEXT NOT NULL,
@@ -203,8 +222,8 @@ test('a support table made before reply keys gains the new columns', (t) => {
     answered_at TEXT, closed_at TEXT, closed_by TEXT)`);
   ensureSupportRequestTable(db);
   ensureSupportRequestTable(db);
-  const columns = db.prepare('PRAGMA table_info(support_requests)').all().map((c) => c.name);
-  assert.ok(columns.includes('reply_key') && columns.includes('reply_message_id'));
+  const columns = db.prepare('PRAGMA table_info(support_reply_receipts)').all().map((c) => c.name);
+  assert.deepEqual(columns, ['request_id', 'reply_key', 'message_id', 'created_at']);
 });
 
 test('a filing is refused if the account is banned or deleted while the body arrives', async (t) => {
