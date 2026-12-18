@@ -79,3 +79,15 @@ test('the club app button installs in one tap where the browser allows it, and e
   assert.match(install, /Install app/);
   assert.doesNotMatch(install, /th-btn-primary/, 'the app is a secondary action beside the red main one');
 });
+
+test('club cash tables name their game the way the lobby tabs do', async () => {
+  const { cashGameLabel } = await import('../src/lib/cashGameLabel.ts');
+  assert.equal(cashGameLabel('holdem'), 'Hold’em');
+  assert.equal(cashGameLabel('omaha'), 'PLO');
+  assert.equal(cashGameLabel('shortdeck'), 'Short Deck');
+  assert.equal(cashGameLabel('rush'), 'Fast Fold');
+  assert.equal(cashGameLabel('newgame'), 'Newgame', 'an unknown game reads as a word, not shouted');
+  const page = readFileSync(new URL('../src/pages/ClubCasinoSite.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(page, /\.game\.toUpperCase\(\)/);
+  assert.match(page, /<dd>\{cashGameLabel\(t\.game\)\}<\/dd>/);
+});

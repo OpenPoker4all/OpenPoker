@@ -9,6 +9,7 @@ import { organizersApi } from '../lib/organizers-api';
 import { useApp } from '../lib/store';
 import { tenantApi, clubCasinoShareUrl, type TenantCasino } from '../lib/tenant-api';
 import { onClubHost, routeAsksInstall } from '../lib/clubLink';
+import { cashGameLabel } from '../lib/cashGameLabel';
 import { ClubAppInstall, ClubAppInvite, ClubShareButton } from '../components/ClubAppInstall';
 import { appLocale } from '../lib/appLocale';
 import { tableRakeLabel } from '../lib/tableRake';
@@ -299,7 +300,7 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
                     <article key={t.id} className="th-card">
                       <h3>{t.name}</h3>
                       <dl className="th-kv">
-                        <div><dt>Game</dt><dd>{t.game === 'holdem' ? "Hold’em" : t.game.toUpperCase()}</dd></div>
+                        <div><dt>Game</dt><dd>{cashGameLabel(t.game)}</dd></div>
                         <div><dt>Blinds</dt><dd>{t.sb}/{t.bb} {chipUnit}</dd></div>
                         <div><dt>Buy-in</dt><dd>{t.min_buyin.toLocaleString(appLocale())}{t.max_buyin > t.min_buyin ? `–${t.max_buyin.toLocaleString(appLocale())}` : ''} {chipUnit}</dd></div>
                         <div><dt>Table</dt><dd>{tableRakeLabel(t.seats, t.rake_percent, t.rake_cap)}</dd></div>
