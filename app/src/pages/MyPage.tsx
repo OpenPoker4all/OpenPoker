@@ -5,6 +5,7 @@ import { NoteLabelEditor } from '../components/NoteLabelEditor';
 import { api } from '../lib/api';
 import { EMPTY_DM_THREAD, toDmThread, withEarlierPage, withNewestPage, type DmThread } from '../lib/dmThread';
 import { EMPTY_DM_INBOX, toDmInboxPage, withNewestConversations, withOlderConversations, type DmInbox } from '../lib/dmInbox';
+import { clearIfUnchanged } from '../lib/drafts';
 import { useApp } from '../lib/store';
 import { sound } from '../lib/sound';
 import { PageShell } from '../components/PageShell';
@@ -79,8 +80,14 @@ export function MyPage() {
   const [pwdNew, setPwdNew] = useState('');
   const [pwdBusy, setPwdBusy] = useState(false);
 
+  // Each list load takes a turn; only the newest may change the list.
+  const dmInboxTurn = useRef(0);
   const loadDms = async () => {
-    try { const r = await api.messages(); setDmInbox((inbox) => withNewestConversations(inbox, toDmInboxPage(r))); } catch { /* ignore */ }
+    const turn = ++dmInboxTurn.current;
+    try {
+      const r = await api.messages();
+      if (turn === dmInboxTurn.current) setDmInbox((inbox) => withNewestConversations(inbox, toDmInboxPage(r)));
+    } catch { /* the list stays as it was */ }
   };
   // Older conversations load a page at a time, so every conversation can be opened.
   const loadOlderDms = async () => {
@@ -95,18 +102,31 @@ export function MyPage() {
   };
   // Every page answers for one person: a page that arrives after the reader switched conversation is dropped.
   const dmPeerId = useRef<number | null>(null);
+  // Messages already marked read for this conversation, so each is marked once.
+  const dmMarked = useRef<Set<number>>(new Set());
   const openDm = async (peer: any) => {
     const peerId = Number(peer.peer_id || peer.id);
     dmPeerId.current = peerId;
+    dmMarked.current = new Set();
     setDmPeer(peer);
     setDmView(EMPTY_DM_THREAD);
     try {
       const r = await api.messageThread(peerId);
-      if (dmPeerId.current !== peerId) return;
-      setDmView(toDmThread(r));
-      await loadDms();
-    } catch { if (dmPeerId.current === peerId) setDmView(EMPTY_DM_THREAD); }
+      // Merged, not replaced: a newer page from a live message may have arrived first.
+      if (dmPeerId.current === peerId) setDmView((view) => withNewestPage(view, toDmThread(r)));
+    } catch { /* keep any newer view a live message already loaded */ }
   };
+  // A message is marked read only once it is on screen, so a page dropped on the way leaves it unread.
+  useEffect(() => {
+    const peerId = dmPeerId.current;
+    if (peerId === null) return;
+    const shown = dmView.messages.filter((m) => Number(m.from_id) === peerId && !m.read_at && !dmMarked.current.has(m.id)).map((m) => Number(m.id));
+    if (shown.length === 0) return;
+    dmMarked.current = new Set([...dmMarked.current, ...shown]);
+    api.markMessagesRead(peerId, Math.min(...shown), Math.max(...shown))
+      .then(() => loadDms())
+      .catch(() => { dmMarked.current = new Set([...dmMarked.current].filter((id) => !shown.includes(id))); });
+  }, [dmView]);
   // Older messages load a page at a time, so every message in a long conversation can be read.
   const loadEarlierDms = async () => {
     const first = dmThread[0];
@@ -117,7 +137,6 @@ export function MyPage() {
       const r = await api.messageThread(peerId, first.id);
       if (dmPeerId.current !== peerId) return;
       setDmView((view) => withEarlierPage(view, toDmThread(r), first.id));
-      await loadDms();
     } catch (e: any) { toast({ kind: 'error', title: 'Earlier messages', body: e.message }); }
     finally { setDmEarlierBusy(false); }
   };
@@ -125,14 +144,21 @@ export function MyPage() {
     if (!dmPeer || !dmText.trim() || dmBusy) return;
     setDmBusy(true);
     const peerId = Number(dmPeer.peer_id || dmPeer.id);
+    const draft = dmText;
     try {
-      await api.sendMessage(peerId, dmText.trim());
-      setDmText('');
+      await api.sendMessage(peerId, draft.trim());
+    } catch (e: any) {
+      toast({ kind: 'error', title: 'Message not sent', body: e.message });
+      setDmBusy(false);
+      return;
+    }
+    // Sent: clear the box only if it still holds what was sent, then show the new message.
+    setDmText(clearIfUnchanged(draft));
+    try {
       const r = await api.messageThread(peerId);
       if (dmPeerId.current === peerId) setDmView((view) => withNewestPage(view, toDmThread(r)));
       await loadDms();
-    }
-    catch (e: any) { toast({ kind: 'error', title: 'Message not sent', body: e.message }); }
+    } catch { /* the message went; the conversation refreshes with the next message */ }
     finally { setDmBusy(false); }
   };
 
