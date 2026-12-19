@@ -58,6 +58,10 @@ test('organizer tournament economics: 11-chip ticket (10 pool + 1 burned rake), 
     }
     assert.equal(chipBal(`event:${created.id}`), 33);
 
+    // An organizer event breaks for five minutes at :55 of every hour and deals no hand meanwhile.
+    // This one has no break, so a run in those minutes still plays past its first hand.
+    db.prepare('UPDATE tournaments SET break_len_min=0 WHERE id=?').run(created.id);
+
     // Trigger tournament start.
     db.prepare('UPDATE tournaments SET start_at=? WHERE id=?').run(new Date(Date.now() - 1000).toISOString(), created.id);
     await srv.get(`/api/tournaments/${created.id}`, { token: owner.token });
