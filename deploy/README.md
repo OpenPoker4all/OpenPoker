@@ -134,6 +134,16 @@ deploy/deploy.sh --allow-older <sha>
 the older commit understands the settings now in `~/dangro/deploy/.env`, because a
 rollback does not change them.
 
+A build from before the Organizer free week (first released 2026-12-19) does not read the
+`organizer_free_weeks` table. With `GGPOKER_USAGE_BILLING=enforce` it charges the setup
+fees and table hours that a running free week waives, and it counts the waived table hours
+already in the ledger as paid hours when it picks an organizer's hourly rate. Do not roll
+back to such a build while a free week is running. This query counts the running ones:
+
+```sql
+SELECT COUNT(*) FROM organizer_free_weeks WHERE expires_at > strftime('%Y-%m-%dT%H:%M:%fZ','now');
+```
+
 Alternatively restore the latest verified SQLite backup into the volume. Keep the
 failed database for analysis before overwriting it.
 

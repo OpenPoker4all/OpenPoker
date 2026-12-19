@@ -20,7 +20,7 @@ function manualFundingConfig(mode, env, getSetting) {
     links: ids.map((id, i) => ({ amount_cents: [900, 1000][i], url: 'https://nervixpay.live/l/' + id })) };
 }
 
-function fail(message, status = 400) { throw Object.assign(new Error(message), { status }); }
+function fail(message, status = 400, code) { throw Object.assign(new Error(message), { status }, code ? { code } : null); }
 function fields(body, allowed) {
   if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).some((key) => !allowed.includes(key))) fail('Unexpected request field.');
   return body;

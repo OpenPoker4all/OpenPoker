@@ -130,6 +130,36 @@ test('a paid month that ends during the free week runs on until the week ends', 
   assert.equal(f.billing.account(2).organizer_free_week.active, false);
 });
 
+test('a free week does not revive a renewal whose paid month lapsed more than a day ago', () => {
+  const f = fixture();
+  f.billing.credit({ userId: 2, amountCents: 1800, reference: 'top-up-lapsed', actor: 1 });
+  const paid = f.billing.subscribe({ userId: 2, role: 'organizer', idempotencyKey: 'paid-lapsed' });
+  f.billing.setAutoRenew({ userId: 2, enabled: true, priceCents: 900 });
+  // The renewal worker did not run while the month ended, so the plan is still stored.
+  f.advance(Date.parse(paid.expires_at) - Date.parse('2026-12-19T12:00:00Z') + 25 * HOUR);
+  f.billing.startFreeWeek({ userId: 2 });
+  assert.equal(f.db.prepare('SELECT COUNT(*) n FROM organizer_auto_renewals WHERE user_id=2').get().n, 0, 'the lapsed consent is cancelled, not moved');
+  assert.equal(JSON.parse(f.db.prepare("SELECT detail FROM audit_log WHERE action='organizer_auto_renew' ORDER BY rowid DESC LIMIT 1").get().detail).reason, 'authorization_expired');
+  f.advance(7 * DAY + HOUR);
+  f.billing.renewDue();
+  assert.equal(balance(f), 900, 'nothing is debited when the free week ends');
+  assert.equal(f.billing.account(2).memberships.organizer.active, false);
+});
+
+test('a renewal still inside its day of grace waits for the free week to end', () => {
+  const f = fixture();
+  f.billing.credit({ userId: 2, amountCents: 1800, reference: 'top-up-grace', actor: 1 });
+  const paid = f.billing.subscribe({ userId: 2, role: 'organizer', idempotencyKey: 'paid-grace' });
+  f.billing.setAutoRenew({ userId: 2, enabled: true, priceCents: 900 });
+  f.advance(Date.parse(paid.expires_at) - Date.parse('2026-12-19T12:00:00Z') + 2 * HOUR);
+  const week = f.billing.startFreeWeek({ userId: 2 });
+  assert.equal(f.db.prepare('SELECT due_at FROM organizer_auto_renewals WHERE user_id=2').get()?.due_at, week.expires_at, 'renewal waits for the week to end');
+  f.advance(7 * DAY + HOUR);
+  f.billing.renewDue();
+  assert.equal(balance(f), 0, 'the month the organizer agreed to is charged once the week ends');
+  assert.equal(f.billing.account(2).memberships.organizer.active, true);
+});
+
 test('one free week per account, and none once 500 have been claimed', () => {
   const f = fixture({ users: 503 });
   f.billing.startFreeWeek({ userId: 2 });

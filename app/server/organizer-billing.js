@@ -303,15 +303,18 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     return { enabled: optIn };
   });
 
+  // A renewal plan is consent to one debit at the end of the paid term it was given for. It lapses
+  // with that term: a day after the due date, or once the membership, due date or price differ.
+  const organizerMember = (userId) => db.prepare("SELECT * FROM organizer_billing_memberships WHERE user_id=? AND role='organizer'").get(userId);
+  const renewalAuthorized = (plan, member) => activeUser(plan.user_id) && Boolean(member?.active) && member.expires_at === plan.due_at &&
+    plan.price_cents === ORGANIZER_TARIFFS.membership && !(now() - Date.parse(plan.due_at) > 24 * HOUR);
+
   // Called under the billing lock. A grant failure must abort the entire transaction.
   function renewOrganizerIfDue(userId) {
     // Recheck consent and prepaid expiry under the same lock as the debit.
     const plan = db.prepare('SELECT * FROM organizer_auto_renewals WHERE user_id=? AND due_at<=?').get(userId, stamp());
     if (!plan) return;
-    const member = db.prepare("SELECT * FROM organizer_billing_memberships WHERE user_id=? AND role='organizer'").get(userId);
-    if (!activeUser(userId) || !member?.active || member.expires_at !== plan.due_at ||
-        plan.price_cents !== ORGANIZER_TARIFFS.membership || now() - Date.parse(plan.due_at) > 24 * HOUR)
-      return stopRenewal(userId, 'authorization_expired');
+    if (!renewalAuthorized(plan, organizerMember(userId))) return stopRenewal(userId, 'authorization_expired');
     if (balance(userId) < plan.price_cents) return stopRenewal(userId, 'insufficient_credit');
     subscribe({ userId, role: 'organizer', idempotencyKey: 'auto-renew:' + randomUUID() });
     renewalAudit(userId, 'renewed');
@@ -335,6 +338,10 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     if (!freeWeek(userId).remaining) fail(`All ${ORGANIZER_FREE_WEEK.limit} free weeks have been claimed.`, 409, 'free_week_sold_out');
     const startedAt = stamp(), expiresAt = new Date(now() + ORGANIZER_FREE_WEEK.days * 24 * HOUR).toISOString();
     db.prepare('INSERT INTO organizer_free_weeks VALUES (?,?,?)').run(userId, startedAt, expiresAt);
+    // The week moves a renewal that is still authorized to its end. It must not revive one whose
+    // term lapsed while the renewal worker was not running: that consent ended with the paid month.
+    const plan = db.prepare('SELECT * FROM organizer_auto_renewals WHERE user_id=?').get(userId);
+    if (plan && !renewalAuthorized(plan, organizerMember(userId))) stopRenewal(userId, 'authorization_expired');
     const membership = access(userId, 'organizer');
     if (!membership.active) {
       db.prepare("INSERT INTO organizer_billing_memberships VALUES (?,'organizer',1,?) ON CONFLICT(user_id,role) DO UPDATE SET active=1,expires_at=excluded.expires_at").run(userId, expiresAt);

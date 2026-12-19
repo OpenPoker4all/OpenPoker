@@ -3,6 +3,7 @@ import {organizerChipsApi} from '../lib/organizer-chips-api';
 import {useEffect,useState} from 'react';
 import {organizersApi} from '../lib/organizers-api';
 import {organizerBillingApi} from '../lib/organizer-billing-api';
+import {FREE_WEEK_STARTED_EVENT} from '../lib/hostFreeWeek';
 import '../club-library.css';
 import { appLocale } from '../lib/appLocale';
 import { casinoPluginMeta } from '../lib/casinoPlugins';
@@ -45,7 +46,10 @@ export function ClubPayments(){
 export function ClubServices(){
   const [account,set]=useState<Awaited<ReturnType<typeof organizerBillingApi.mine>>|null>(null);
   const [failed,fail]=useState(false);
-  useEffect(()=>{let current=true;organizerBillingApi.mine().then(a=>current&&set(a)).catch(()=>current&&fail(true));return()=>{current=false}},[]);
+  const [reload,setReload]=useState(0);
+  useEffect(()=>{let current=true;organizerBillingApi.mine().then(a=>current&&set(a)).catch(()=>current&&fail(true));return()=>{current=false}},[reload]);
+  // A free week started on this page makes the membership active: show it without a reopen.
+  useEffect(()=>{const refresh=()=>setReload(count=>count+1);window.addEventListener(FREE_WEEK_STARTED_EVENT,refresh);return()=>window.removeEventListener(FREE_WEEK_STARTED_EVENT,refresh)},[]);
   const membership=account?.memberships.organizer;
   return <section className="club-shelf"><header><small>CLUB SERVICES</small><h3>Membership &amp; hosting</h3></header>{!account?<p>{failed?'Service details unavailable.':'Loading services…'}</p>:<ul>
   <li><small>Organizer membership</small><strong>{membership?.active?'Active':'Inactive'}</strong><p>{membership?.active&&membership.expires_at?'Valid until '+new Date(membership.expires_at).toLocaleDateString(appLocale()):'Open Membership to see your plan.'}</p></li>

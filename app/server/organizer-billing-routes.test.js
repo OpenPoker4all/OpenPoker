@@ -169,6 +169,17 @@ test('enforced organizer billing covers funding, memberships, setup, sessions, r
   } finally { await srv.stop(); }
 });
 
+test('a guest who asks for the free week is refused with a code the app can act on', async () => {
+  const srv = await startServer({ env: { GGPOKER_USAGE_BILLING: 'enforce', GGPOKER_NERVIXPAY_MANUAL_FUNDING: 'off' } });
+  try {
+    const guest = (await srv.post('/api/auth/guest', { body: {} })).data;
+    const refused = await srv.post(`${BILLING}/free-week`, { token: guest.token, body: {} });
+    assert.equal(refused.status, 403, JSON.stringify(refused.data));
+    assert.equal(refused.data.code, 'guest_account');
+    assert.match(refused.data.error, /Create a free account/);
+  } finally { await srv.stop(); }
+});
+
 test('manual NervixPay funding links require both explicit opt-in and enforced billing', async () => {
   const unconfigured = await startServer({ env: { GGPOKER_USAGE_BILLING: 'enforce', GGPOKER_NERVIXPAY_MANUAL_FUNDING: 'on', GGPOKER_FUNDING_LINK_900: '' } });
   try { assert.deepEqual((await unconfigured.get(BILLING)).data.manual_funding, { enabled: false, links: [] }); }

@@ -2,7 +2,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { FREE_WEEK_EDIT_LABEL, FREE_WEEK_HOST_NOTE, FREE_WEEK_HOURS_NOTE, FREE_WEEK_RESCHEDULE_LABEL, FREE_WEEK_START_LABEL, freeWeekCoversHosting, freeWeekTableStatus, freeWeekEditConfirm, freeWeekHostConfirm, freeWeekRescheduleConfirm, freeWeekStartConfirm } from '../src/lib/hostFreeWeek.ts';
+import {
+  FREE_WEEK_ACCESS_NOTE, FREE_WEEK_CLAIM_CONFIRM, FREE_WEEK_EDIT_CONFIRM, FREE_WEEK_EDIT_LABEL, FREE_WEEK_EDIT_NOTE, FREE_WEEK_EDIT_SAVE_LABEL,
+  FREE_WEEK_HOST_CONFIRM, FREE_WEEK_HOST_NOTE, FREE_WEEK_HOURS_NOTE, FREE_WEEK_RESCHEDULE_AT_CONFIRM, FREE_WEEK_RESCHEDULE_CONFIRM,
+  FREE_WEEK_RESCHEDULE_LABEL, FREE_WEEK_START_CONFIRM, FREE_WEEK_START_LABEL, FREE_WEEK_STARTED_EVENT, confirmFreeOrPaid, freeWeekAccessNote,
+  freeWeekClaimConfirm, freeWeekCoversHosting, freeWeekEditConfirm, freeWeekHostConfirm, freeWeekRescheduleConfirm, freeWeekStartConfirm,
+  freeWeekTableStatus, freeWeekTimeLeft,
+} from '../src/lib/hostFreeWeek.ts';
+import { lookupTranslation } from '../src/lib/i18nTemplate.ts';
 
 const week = (overrides = {}) => ({ days: 7, limit: 500, remaining: 498, available: false, used: true, active: true, started_at: '2026-12-19T12:00:00Z', expires_at: '2026-12-26T12:00:00Z', ...overrides });
 const NOW = Date.parse('2026-12-20T09:00:00Z');
@@ -38,16 +45,16 @@ test('editing and rescheduling during the free week quote no fee', () => {
   assert.equal(freeWeekRescheduleConfirm('Friday Game', '20 Dec, 21:00'), 'Reschedule “Friday Game” to 20 Dec, 21:00? It is free during your Organizer free week.');
   const billing = fs.readFileSync(new URL('../src/components/OrganizerBilling.tsx', import.meta.url), 'utf8');
   assert.match(billing, /freeWeekOn \? FREE_WEEK_EDIT_LABEL : 'Edit table \(\$2 · New ID\)'/);
-  assert.match(billing, /freeWeekOn \? freeWeekEditConfirm\(table\.name, table\.id\)/);
-  assert.match(billing, /freeWeekOn \? freeWeekRescheduleConfirm\(table\.name\)/);
-  assert.match(billing, /freeWeekOn \? freeWeekRescheduleConfirm\(tournament\.name, when\(startAt\)\)/);
+  assert.match(billing, /freeOrPaid\(freeWeekEditConfirm\(table\.name, table\.id, t\), `Edit “\$\{table\.name\}” for \$2\.00/);
+  assert.match(billing, /freeOrPaid\(freeWeekRescheduleConfirm\(table\.name, undefined, t\), `Reschedule “/);
+  assert.match(billing, /freeOrPaid\(freeWeekRescheduleConfirm\(tournament\.name, when\(startAt\), t\), `Confirm /);
   assert.equal(billing.match(/freeWeekOn \? FREE_WEEK_RESCHEDULE_LABEL/g)?.length, 2, 'both Reschedule buttons');
 });
 
 test('starting a cash table during the free week shows no hourly price', () => {
   const billing = fs.readFileSync(new URL('../src/components/OrganizerBilling.tsx', import.meta.url), 'utf8');
-  assert.match(billing, /const freeWeekOn = freeWeekCoversHosting\(account\?\.organizer_free_week\);/);
-  assert.match(billing, /freeWeekOn \? freeWeekStartConfirm\(table\.name\) : `Start “\$\{table\.name\}” and prepay/);
+  assert.match(billing, /const freeWeekOn = useFreeWeekCovers\(account\?\.organizer_free_week\);/);
+  assert.match(billing, /freeOrPaid\(freeWeekStartConfirm\(table\.name, t\), `Start “\$\{table\.name\}” and prepay/);
   assert.match(billing, /freeWeekOn \? FREE_WEEK_START_LABEL : `Start \(\$\{usd\(hourPrice\)\}\)`/);
 });
 
@@ -81,7 +88,9 @@ test('during the free week the plugin access notice says it is included, not pai
   const plugins = fs.readFileSync(new URL('../src/components/ManagementPlugins.tsx', import.meta.url), 'utf8');
   assert.match(lobby, /<ManagementAccessNotice [^>]*freeWeekUntil=\{hostFree \? hostFreeWeek\?\.expires_at : null\}/);
   assert.match(plugins, /freeWeekUntil\?: string \| null/);
-  assert.match(plugins, /Included in your Organizer free week until \$\{dateLabel\(freeWeekUntil, 'en-GB'\)\}\./);
+  assert.match(plugins, /freeWeekUntil \? freeWeekAccessNote\(dateLabel\(freeWeekUntil\), t\)/, 'translated first, then the date in the player\'s locale');
+  assert.doesNotMatch(plugins, /dateLabel\(freeWeekUntil, 'en-GB'\)/);
+  assert.equal(freeWeekAccessNote('26 Dec 2026'), 'Included in your Organizer free week until 26 Dec 2026.');
   assert.match(plugins, /Paid management access active/, 'paying organizers keep the paid wording');
 });
 
@@ -93,4 +102,110 @@ test('during the free week the table list quotes no hourly price', () => {
   for (const text of texts) assert.doesNotMatch(text, /\$|USD|charges? Hour|paid/i, text);
   const onboarding = JSON.parse(fs.readFileSync(new URL('../src/lib/i18n-dict-onboarding.json', import.meta.url), 'utf8'));
   for (const text of texts) assert.equal(Object.keys(onboarding[text] ?? {}).length, 30, text);
+});
+
+const read = (path) => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
+// The club dictionary is at its size cap; these entries live beside the other free-week texts.
+const freeWeekTexts = () => JSON.parse(read('../src/lib/i18n-dict-onboarding.json'));
+
+test('the time left in the free week is known, and none once it has ended', () => {
+  assert.equal(freeWeekTimeLeft(week(), NOW), Date.parse('2026-12-26T12:00:00Z') - NOW);
+  assert.equal(freeWeekTimeLeft(week(), Date.parse('2026-12-26T12:00:00Z')), null);
+  assert.equal(freeWeekTimeLeft(week({ active: false }), NOW), null);
+  assert.equal(freeWeekTimeLeft(week({ expires_at: 'soon' }), NOW), null);
+  assert.equal(freeWeekTimeLeft(null, NOW), null);
+});
+
+test('an open page stops promising free actions when the week ends', () => {
+  const hook = read('../src/lib/useFreeWeekCovers.ts');
+  assert.match(hook, /window\.setTimeout\(/, 'the component renders again at expiry');
+  assert.match(hook, /window\.clearTimeout\(/);
+  assert.match(hook, /freeWeekTimeLeft\(week\)/);
+  assert.match(read('../src/components/OrganizerFreeWeek.tsx'), /useFreeWeekCovers\(week\)/, 'the offer card');
+  assert.match(read('../src/components/OrganizerBilling.tsx'), /const freeWeekOn = useFreeWeekCovers\(account\?\.organizer_free_week\);/, 'the table list');
+  assert.match(read('../src/pages/Lobby.tsx'), /const hostFree = useFreeWeekCovers\(hostFreeWeek\);/, 'the host form');
+});
+
+test('a free question is followed by the paid one when the week ended while it was open', () => {
+  const END = Date.parse('2026-12-26T12:00:00Z');
+  const asked = [];
+  const ask = (answer) => (question) => { asked.push(question); return answer; };
+  assert.equal(confirmFreeOrPaid(week(), 'free?', 'pay $1?', ask(true), () => NOW), true);
+  assert.deepEqual(asked.splice(0), ['free?'], 'during the week only the free question');
+  assert.equal(confirmFreeOrPaid(week(), 'free?', 'pay $1?', ask(true), () => END + 1), true);
+  assert.deepEqual(asked.splice(0), ['pay $1?'], 'after the week only the paid question');
+  assert.equal(confirmFreeOrPaid(week(), 'free?', 'pay $1?', ask(false), () => NOW), false);
+  assert.deepEqual(asked.splice(0), ['free?'], 'a refusal is final');
+  const clock = [NOW, END + 1];
+  assert.equal(confirmFreeOrPaid(week(), 'free?', 'pay $1?', ask(true), () => clock.shift()), true);
+  assert.deepEqual(asked.splice(0), ['free?', 'pay $1?'], 'the price is confirmed before a charged action is sent');
+  const late = [NOW, END + 1];
+  let answers = [true, false];
+  assert.equal(confirmFreeOrPaid(week(), 'free?', 'pay $1?', (question) => { asked.push(question); return answers.shift(); }, () => late.shift()), false, 'declining the price cancels');
+  assert.equal(confirmFreeOrPaid(null, 'free?', 'pay $1?', ask(true), () => NOW), true);
+  assert.equal(asked.at(-1), 'pay $1?', 'no free week, paid question');
+});
+
+test('every hosting action rechecks the free week when it runs', () => {
+  const lobby = read('../src/pages/Lobby.tsx');
+  for (const kind of ['cash', 'tournament', 'spin']) assert.ok(lobby.includes(`confirmFreeOrPaid(hostFreeWeek, freeWeekHostConfirm('${kind}', `), `${kind} confirmation`);
+  assert.equal(lobby.match(/, t\), `Create /g)?.length, 3, 'each question is translated and followed by its paid wording');
+  assert.doesNotMatch(lobby, /window\.confirm\(hostFree \?/);
+  const billing = read('../src/components/OrganizerBilling.tsx');
+  assert.match(billing, /const freeOrPaid = \(free: string, paid: string\) => \(\) => confirmFreeOrPaid\(account\?\.organizer_free_week, free, paid\);/);
+  assert.doesNotMatch(billing, /freeWeekOn \? freeWeek\w+Confirm\(/, 'no confirmation is chosen from the rendered value');
+});
+
+test('the table edit form quotes no fee during the free week', () => {
+  for (const text of [FREE_WEEK_EDIT_NOTE, FREE_WEEK_EDIT_SAVE_LABEL]) assert.doesNotMatch(text, /\$|USD|credits|charges/, text);
+  assert.match(FREE_WEEK_EDIT_NOTE, /new immutable Table ID/, 'the Table ID warning stays');
+  const billing = read('../src/components/OrganizerBilling.tsx');
+  assert.match(billing, /freeWeekOn \? FREE_WEEK_EDIT_NOTE : <>Editing settings charges <strong>\$2\.00<\/strong>/);
+  assert.match(billing, /freeWeekOn \? FREE_WEEK_EDIT_SAVE_LABEL : <>Save &amp; mint new Table ID \(\$2\.00\)<\/>/);
+  const dictionary = freeWeekTexts();
+  for (const text of [FREE_WEEK_EDIT_NOTE, FREE_WEEK_EDIT_SAVE_LABEL]) assert.equal(Object.keys(dictionary[text] ?? {}).length, 30, text);
+});
+
+test('the free-week questions and the access notice are shown in the player\'s language', () => {
+  const dictionary = freeWeekTexts();
+  const templates = [...Object.values(FREE_WEEK_HOST_CONFIRM), FREE_WEEK_START_CONFIRM, FREE_WEEK_EDIT_CONFIRM, FREE_WEEK_RESCHEDULE_CONFIRM, FREE_WEEK_RESCHEDULE_AT_CONFIRM, FREE_WEEK_CLAIM_CONFIRM, FREE_WEEK_ACCESS_NOTE];
+  assert.equal(new Set(templates).size, 9);
+  for (const template of templates) {
+    const entry = dictionary[template] ?? {};
+    assert.equal(Object.keys(entry).length, 30, template);
+    assert.equal(entry.en, template);
+    const slots = template.match(/\{\w+\}/g) ?? [];
+    for (const [lang, text] of Object.entries(entry)) {
+      assert.deepEqual((text.match(/\{\w+\}/g) ?? []).sort(), [...slots].sort(), `${lang} keeps the placeholders of: ${template}`);
+      assert.doesNotMatch(text, /\$|USD/, `${lang}: ${template}`);
+    }
+  }
+  const german = (text) => lookupTranslation(dictionary, text, 'de') ?? text;
+  const asked = freeWeekHostConfirm('cash', 'Friday Game', german);
+  assert.equal(asked, dictionary[FREE_WEEK_HOST_CONFIRM.cash].de.replace('{name}', 'Friday Game'));
+  assert.notEqual(asked, freeWeekHostConfirm('cash', 'Friday Game'));
+  assert.match(freeWeekEditConfirm('Friday Game', 'home-2-abc', german), /Friday Game.*home-2-abc|home-2-abc.*Friday Game/);
+  assert.equal(freeWeekRescheduleConfirm('Friday Game', '20.12., 21:00', german), dictionary[FREE_WEEK_RESCHEDULE_AT_CONFIRM].de.replace('{name}', 'Friday Game').replace('{when}', '20.12., 21:00'));
+  assert.equal(freeWeekStartConfirm('Friday Game', german), dictionary[FREE_WEEK_START_CONFIRM].de.replace('{name}', 'Friday Game'));
+  assert.equal(freeWeekAccessNote('26.12.2026', german), dictionary[FREE_WEEK_ACCESS_NOTE].de.replace('{date}', '26.12.2026'));
+  assert.equal(freeWeekClaimConfirm(7), 'Start your free Organizer week now? It lasts 7 days and costs nothing.');
+  assert.equal(freeWeekClaimConfirm(7, german), dictionary[FREE_WEEK_CLAIM_CONFIRM].de.replace('{n}', '7'));
+  // A table name is text: it is never read as a template or a replacement pattern.
+  assert.equal(freeWeekHostConfirm('cash', '{name} $& {id}'), 'Create table “{name} $& {id}”? It is free during your Organizer free week.');
+  for (const [file, call] of [['../src/components/OrganizerBilling.tsx', /freeWeekClaimConfirm\(account\.organizer_free_week\?\.days \?\? 7, t\)/], ['../src/components/OrganizerSuperAdminBanner.tsx', /freeWeekClaimConfirm\(freeWeek\.days, t\)/]]) {
+    assert.match(read(file), /const \{ t \} = useI18n\(\);/, file);
+    assert.match(read(file), call, file);
+  }
+  assert.match(read('../src/pages/Lobby.tsx'), /const \{ t \} = useI18n\(\);/);
+});
+
+test('starting the free week refreshes the membership status shown beside it', () => {
+  assert.equal(FREE_WEEK_STARTED_EVENT, 'organizer-free-week-started');
+  for (const file of ['../src/components/OrganizerSuperAdminBanner.tsx', '../src/components/OrganizerBilling.tsx']) {
+    assert.match(read(file), /window\.dispatchEvent\(new Event\(FREE_WEEK_STARTED_EVENT\)\)/, file);
+  }
+  const library = read('../src/components/ClubLibrary.tsx');
+  assert.match(library, /window\.addEventListener\(FREE_WEEK_STARTED_EVENT,/, 'Club services listens');
+  assert.match(library, /window\.removeEventListener\(FREE_WEEK_STARTED_EVENT,/);
+  assert.doesNotMatch(read('../src/components/OrganizerSuperAdminBanner.tsx'), /new Event\('membership-paid'\)/, 'a free week is not a purchase: no welcome gift');
 });
