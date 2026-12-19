@@ -99,6 +99,7 @@ import { createAdminTableDuplicateRoute } from './admin-table-duplicate.js';
 import { buildHealthSummary, buildPlatformReport } from './admin-platform.js';
 import { normalizeStartupGrace, startupDeadline, startupHoldConfigured, startupHoldReleased } from './startup-grace.js';
 import { advanceRoomLevel } from './tournament-controls.js';
+import { createStartAttempts } from './tournament-start-attempts.js';
 import { TournamentRoomOwner } from './tournament-room-owner.js';
 import { commitMysteryDraw, deleteRoomSnapshot, loadRoomSnapshot, oneStep, saveRoomSnapshot } from './tournament-state.js';
 import { breakSchedule, breakState } from './tournament-clock.js';
@@ -6875,6 +6876,7 @@ setInterval(flushRushQueue, 900).unref();
 
 // Scheduled tournaments move out of registration on their own start time and
 // open their room, so every flight shares one blind clock from that moment.
+const attemptScheduledStart = createStartAttempts();
 setInterval(() => {
   try {
     if (shuttingDown || startupMaintenance() || !startupTournamentRoomsRestored) return;
@@ -6917,7 +6919,7 @@ setInterval(() => {
         const ready = t.phase_type === 'final' && t.phase_group
           ? loadResolvedPhaseQualifiers(db, t.phase_group, t.day1_carry_mode || 'best').length > 0
           : (Number(t.entrants) >= 2 || (isFlipGo(t) && Number(t.entrants) === 1));
-        if (ready) startTournament(t);
+        if (ready) attemptScheduledStart(t.id, () => startTournament(t));
       }
     }
     if(rotationEnabled){
