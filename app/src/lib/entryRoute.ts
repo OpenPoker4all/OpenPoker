@@ -21,6 +21,13 @@ export function resolveEntryRoute(hash: string, pathname: string, search: string
 }
 
 /** Only known internal destinations can be resumed after authentication. */
+/** True when sign-in was opened from a club page's "Request to join". */
+export function signInJoinsClub(route: string): boolean {
+  const [path, query = ''] = route.split('?');
+  const destination = new URLSearchParams(query).get('returnTo');
+  return path === '/login' && !!destination && CLUB_CASINO_RETURN.test(destination);
+}
+
 export function marketplaceAuthDestination(route: string): string | null {
   const [path, query = ''] = route.split('?');
   if (path === '/casino' && Object.values(CASINO_PLUGINS).some(game => game.launchPath === route)) return route;

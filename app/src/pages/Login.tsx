@@ -7,7 +7,7 @@ import { APP_BUILD, APP_VERSION, buildLabel } from '../lib/version';
 import { ensureCurrentVersion } from '../lib/versionCheck';
 import { useIsPhone } from '../lib/useIsPhone';
 import { LoginHero } from '../components/login/LoginHero';
-import { marketplaceAuthDestination } from '../lib/entryRoute';
+import { marketplaceAuthDestination, signInJoinsClub } from '../lib/entryRoute';
 import { landingRoute } from '../lib/phoneNav';
 import { appOfferCaption, detectPlatform, isStandalone } from '../lib/install';
 import { InstallApp } from './InstallApp';
@@ -150,6 +150,7 @@ export function Login() {
   const openHelp = () => { setHelpOpen(true); sound.play('click', { volume: .4 }); };
 
   const splash = isPhone && !phoneForm;
+  const joiningClub = signInJoinsClub(route);
   const openPhoneForm = (next: 'login' | 'register') => { switchMode(next); setPhoneForm(true); sound.play('click', { volume: .4 }); };
 
   if (showInstall) return <InstallApp onClose={() => setShowInstall(false)} />;
@@ -185,6 +186,7 @@ export function Login() {
         <div className="login2-splash-body">
           <img className="login2-splash-logo" src={brand.logo} alt="OpenPlayers" />
           <p className="login2-splash-tag">Free poker · No signup needed</p>
+          {joiningClub && <p className="login2-club-note" role="status">Log in or create a free account to join this club.</p>}
           <div className="login2-splash-actions">
             <button type="button" className="login2-splash-guest" onClick={playAsGuest}><BrowserSurface />Play as guest</button>
             <button type="button" className="login2-splash-login" onClick={() => openPhoneForm('login')}>Log in</button>
@@ -213,7 +215,7 @@ export function Login() {
 
           <div className="login2-head">
             <h2>{registering ? 'Create your account' : 'Welcome back'}</h2>
-            <p>{registering ? 'Start with free demo games. Organizer services are separate.' : 'Play free as a guest or log in to join a club.'}</p>
+            <p>{joiningClub ? 'Log in or create a free account to join this club.' : registering ? 'Start with free demo games. Organizer services are separate.' : 'Play free as a guest or log in to join a club.'}</p>
           </div>
 
           {err && <div className="login2-error" role="alert">{err}</div>}
