@@ -317,6 +317,26 @@ export function createTenantSubdomains({
     } catch { return false; }
   };
 
+  /** Name and address of a club's own link, for its page head and install manifest; null when no club owns it. */
+  function describeClubSite(rawSlug) {
+    const check = validateClubSlug(rawSlug);
+    if (!check.ok) return null;
+    const row = findBySlug(check.slug);
+    if (!row) return null;
+    const owner = db.prepare('SELECT nick FROM users WHERE id=? AND banned=0 AND deleted_at IS NULL').get(row.owner_id);
+    if (!owner) return null;
+    const profile = hasTable('organizer_club_profiles')
+      ? db.prepare('SELECT name, description FROM organizer_club_profiles WHERE owner_id=?').get(row.owner_id)
+      : null;
+    return {
+      slug: row.slug,
+      name: profile?.name || `${owner.nick} Club`,
+      description: profile?.description || '',
+      ownerNick: owner.nick,
+      url: `https://${row.slug}.${baseDomain}`,
+    };
+  }
+
   function resolveCasinoBySlug(rawSlug, { viewerId = null } = {}) {
     const check = validateClubSlug(rawSlug);
     if (!check.ok) return null;
@@ -512,6 +532,7 @@ export function createTenantSubdomains({
     marketPlugins,
     setPluginVisibility,
     resolveCasinoBySlug,
+    describeClubSite,
     listCreators,
   };
 }

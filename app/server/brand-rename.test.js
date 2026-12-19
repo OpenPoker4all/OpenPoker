@@ -83,7 +83,7 @@ test('brand rename migrates DanGG-era names and site name to OpenPlayers', () =>
 test('visible admin, Player Care and translated labels use the OpenPlayers name', () => {
   const read = (...parts) => fs.readFileSync(path.join(serverDir, '..', 'src', ...parts), 'utf8');
   // The dictionaries hold only on-screen text, so any match here is a label a player can see.
-  for (const file of ['i18n-dict.json', 'i18n-dict-screens.json']) {
+  for (const file of ['i18n-dict.json', 'i18n-dict-screens.json', 'i18n-dict-clubs.json', 'i18n-dict-onboarding.json']) {
     assert.doesNotMatch(read('lib', file), /dangg/i, `${file} still translates the retired name`);
   }
   assert.match(read('pages', 'Admin.tsx'), />OPENPLAYERS CONTROL CENTER</);
