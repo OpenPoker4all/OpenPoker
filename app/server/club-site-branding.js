@@ -15,9 +15,21 @@ const HTML_ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'
 const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => HTML_ESCAPES[char]);
 const oneLine = (value) => String(value || '').replace(/\s+/g, ' ').trim();
 
+const GRAPHEMES = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+
+/** The longest start of `text` within `maxUnits` UTF-16 units that ends between whole characters. */
+function sliceWhole(text, maxUnits) {
+  let end = 0;
+  for (const { segment } of GRAPHEMES.segment(text)) {
+    if (end + segment.length > maxUnits) break;
+    end += segment.length;
+  }
+  return text.slice(0, end);
+}
+
 function clip(text, max) {
   if (text.length <= max) return text;
-  const cut = text.slice(0, max - 1);
+  const cut = sliceWhole(text, max - 1);
   const lastSpace = cut.lastIndexOf(' ');
   return `${(lastSpace > max / 2 ? cut.slice(0, lastSpace) : cut).replace(/[\s,.;:–—-]+$/, '')}…`;
 }
@@ -33,7 +45,7 @@ export function clubShortName(name) {
     if (next.length > SHORT_NAME_MAX) break;
     label = next;
   }
-  return label || trimmed.slice(0, SHORT_NAME_MAX);
+  return label || sliceWhole(trimmed, SHORT_NAME_MAX) || [...GRAPHEMES.segment(trimmed)][0].segment;
 }
 
 /** Title, description and names for a club's own link; `site` comes from describeClubSite(). */

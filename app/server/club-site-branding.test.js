@@ -66,6 +66,13 @@ test('the home-screen label drops a trailing "Club" and keeps whole words', () =
   assert.equal(clubShortName("Player's Poker Club"), "Player's");
   assert.equal(clubShortName('Club'), 'Club');
   assert.equal(clubShortName('Supercalifragilistic'), 'Supercalifra');
+  // Cuts fall between whole characters: an emoji is kept whole or left out, never split in half.
+  assert.equal(clubShortName('ABCDEFGHIJK😀 Club'), 'ABCDEFGHIJK');
+  assert.equal(clubShortName('ABCDEFGHIJ😀 Club'), 'ABCDEFGHIJ😀');
+  assert.equal(clubShortName('👨‍👩‍👧‍👦👨‍👩‍👧‍👦 Club'), '👨‍👩‍👧‍👦');
+  const emojiAtCut = clubSiteMeta({ ...site, description: `${'x'.repeat(198)}😀 and more` }).description;
+  assert.equal(emojiAtCut, `${'x'.repeat(198)}…`);
+  assert.ok(emojiAtCut.isWellFormed() && emojiAtCut.length <= 200);
   assert.equal(clubShortName('  Aces   Casino '), 'Aces');
 });
 
