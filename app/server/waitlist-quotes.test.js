@@ -61,8 +61,24 @@ test('a place and its quote are saved in one row and read back together', (t) =>
   assert.deepEqual(quoteFor(loadWaitlist(db), TABLE, 7), { percent: 3, cap: 200 }, 'kept across a restart');
 
   // An offer held at shutdown comes back as the head of its queue, with its quote.
-  saveWaitlist(db, waitlist.offer(state, TABLE, 1, 1000).state);
+  saveWaitlist(db, waitlist.offer(state, TABLE, 1, 1000).state, 1000);
   assert.deepEqual(quoteFor(loadWaitlist(db), TABLE, 7), { percent: 3, cap: 200 });
+});
+
+test('an offer that had expired when the list was saved brings back neither its place nor its quote', (t) => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  ensureWaitlistTable(db);
+  let state = queued(queued(waitlist.createWaitlist(), 7), 9);
+  state = withQuote(withQuote(state, TABLE, 7, { percent: 3, cap: 200 }), TABLE, 9, { percent: 2, cap: 100 });
+  state = waitlist.offer(state, TABLE, 1, 1000).state;
+  const { deadline } = state.offers[0];
+  saveWaitlist(db, state, deadline);
+  const back = loadWaitlist(db);
+  assert.equal(quoteFor(back, TABLE, 7), null, 'the expired offer\'s quote is gone');
+  assert.deepEqual(quoteFor(back, TABLE, 9), { percent: 2, cap: 100 }, 'the player still queued keeps theirs');
+  saveWaitlist(db, state, deadline - 1);
+  assert.deepEqual(quoteFor(loadWaitlist(db), TABLE, 7), { percent: 3, cap: 200 }, 'an offer open when saved comes back with its quote');
 });
 
 test('a row saved by a server without quotes brings none back, so no quote outlives a changed wait', (t) => {

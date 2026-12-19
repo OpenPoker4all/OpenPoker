@@ -6789,7 +6789,8 @@ wss.on('connection', (ws, req) => {
           seat.player.disconnected = true;
           seat.player.disconnectedAt = Date.now();
         }
-      } else {
+      } else if (!hasLiveSocket(entry, ws.userId)) {
+        // Closing one tab is not leaving the queue while another tab of the player still has the table open.
         waitlistLeave(id, ws.userId);
       }
       broadcastState(table);
@@ -6947,6 +6948,8 @@ function shutdown(signal) {
   if (shuttingDown) return;
   shuttingDown = true;
   stopHeartbeat();
+  // Date the saved wait list: an offer already past its deadline now comes back expired after the restart.
+  try { saveWaitlist(db, waitState); } catch (e) { console.error('shutdown waitlist save', e); }
   // Snapshot tournament rooms before the live tables are closed underneath them. A hand
   // still running is voided in the snapshot, so every seated player returns after the restart.
   // Settle what the last finished hands decided first (a deploy must not lose a knockout's bounty).
