@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { subscribePrefs } from './prefsSync';
 import { setAppLanguage } from './appLocale';
-import { lookupTranslation } from './i18nTemplate';
+import { isTranslationOf, lookupTranslation, mergeDictionaries } from './i18nTemplate';
 
 export const LANGS: { code: string; label: string }[] = [
   { code: 'en', label: 'English' }, { code: 'ro', label: 'Română' }, { code: 'de', label: 'Deutsch' },
@@ -37,7 +37,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     if (lang === 'en' || dictionary) return;
     let active = true;
     Promise.all([import('./i18n-dict.json'), import('./i18n-dict-screens.json'), import('./i18n-dict-clubs.json'), import('./i18n-dict-onboarding.json'), import('./i18n-admin.json')]).then(([core, screens, clubs, onboarding, admin]) => {
-      if (active) setDictionary({ ...core.default, ...screens.default, ...clubs.default, ...onboarding.default, ...admin.default });
+      if (active) setDictionary(mergeDictionaries(core.default, screens.default, clubs.default, onboarding.default, admin.default));
     }).catch(() => { /* Keep the English UI available offline. */ });
     return () => { active = false; };
   }, [lang, dictionary]);
@@ -76,16 +76,15 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
       const val = el.getAttribute(attr);
       const key = `data-i18n-${attr}`;
       const previous = el.getAttribute(key);
-      if (previous && dictionary?.[previous]?.[langRef.current] === val) continue;
+      if (previous && isTranslationOf(dictionary, previous, val ?? '', langRef.current)) continue;
       el.removeAttribute(key);
       if (!val) continue;
-      const entry = dictionary?.[val];
-      if (!entry) continue;
+      if (!lookupTranslation(dictionary, val, 'en')) continue;
       if (langRef.current === 'en') {
         const orig = el.getAttribute(key);
         if (orig != null) { el.setAttribute(attr, orig); el.removeAttribute(key); }
       } else {
-        const translated = entry[langRef.current];
+        const translated = lookupTranslation(dictionary, val, langRef.current);
         if (translated && translated !== val) {
           el.setAttribute(key, val);
           el.setAttribute(attr, translated);
@@ -159,7 +158,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     for (let next = walker.nextNode(); next; next = walker.nextNode()) {
       const node = next as Text;
       const orig = originals.get(node);
-      if (orig != null && node.nodeValue?.trim() === dictionary?.[orig.trim()]?.[previousLang]) node.nodeValue = orig;
+      if (orig != null && isTranslationOf(dictionary, orig, node.nodeValue ?? '', previousLang)) node.nodeValue = orig;
       originals.delete(node);
     }
     document.querySelectorAll('[data-i18n-placeholder],[data-i18n-title],[data-i18n-aria-label]').forEach((el) => {
@@ -167,7 +166,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
         const key = `data-i18n-${attr}`;
         const orig = el.getAttribute(key);
         if (orig != null) {
-          if (el.getAttribute(attr) === dictionary?.[orig]?.[previousLang]) el.setAttribute(attr, orig);
+          if (isTranslationOf(dictionary, orig, el.getAttribute(attr) ?? '', previousLang)) el.setAttribute(attr, orig);
           el.removeAttribute(key);
         }
       }
@@ -176,7 +175,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
 
   const t = useCallback((text: string) => {
     if (lang === 'en') return text;
-    return dictionary?.[text]?.[lang] || text;
+    return lookupTranslation(dictionary, text, lang) || text;
   }, [lang, dictionary]);
 
   // A language restored from the account or chosen in another window applies here too.

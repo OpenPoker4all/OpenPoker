@@ -20,3 +20,18 @@ export function lookupTranslation(dictionary: Dictionary | null | undefined, tex
   let next = 0;
   return template.replace(PLACEHOLDER, () => numbers[next++]);
 }
+
+/** One dictionary from several: a later file adds or replaces languages of an entry and keeps the others. */
+export function mergeDictionaries(...dictionaries: readonly Dictionary[]): Dictionary {
+  const merged: Dictionary = {};
+  for (const dictionary of dictionaries) {
+    for (const [key, languages] of Object.entries(dictionary)) merged[key] = { ...merged[key], ...languages };
+  }
+  return merged;
+}
+
+/** Whether `shown` is still the `lang` translation of `original`, from an exact entry or a {n} template. */
+export function isTranslationOf(dictionary: Dictionary | null | undefined, original: string, shown: string, lang: string): boolean {
+  const translated = lookupTranslation(dictionary, original.trim(), lang);
+  return translated !== undefined && translated === shown.trim();
+}

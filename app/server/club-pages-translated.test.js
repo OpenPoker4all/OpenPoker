@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { lookupTranslation, mergeDictionaries } from '../src/lib/i18nTemplate.ts';
 
 const APP = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(path.join(APP, 'package.json'));
@@ -17,7 +18,9 @@ const OWN_DICTIONARIES = ['clubs', 'onboarding'].map((name) => {
   const raw = read(`lib/i18n-dict-${name}.json`);
   return { name, raw, entries: JSON.parse(raw) };
 });
-const dictionary = Object.assign({}, core, screens, ...OWN_DICTIONARIES.map((own) => own.entries));
+const admin = JSON.parse(read('lib/i18n-admin.json'));
+// The dictionary the app uses: each later file adds languages to an entry and never removes them.
+const dictionary = mergeDictionaries(core, screens, ...OWN_DICTIONARIES.map((own) => own.entries), admin);
 const LANGUAGES = Object.keys(dictionary.Previous);
 
 // The pages players see when they find, open and join a club, the sign-in page they are sent to,
@@ -131,4 +134,29 @@ test('the install captions picked in code are translated too', () => {
   assert.ok(captions.length >= 8, `found ${captions.length} captions`);
   const missing = captions.flatMap((text) => LANGUAGES.filter((lang) => !dictionary[text]?.[lang]).slice(0, 1).map((lang) => `${text} (${lang})`));
   assert.deepEqual(missing, []);
+});
+
+test('the app merges the admin wording into club entries without dropping their languages', () => {
+  const full = [core, screens, ...OWN_DICTIONARIES.map((own) => own.entries)];
+  const shared = Object.keys(admin).filter((key) => full.some((other) => Object.keys(other[key] ?? {}).length === LANGUAGES.length));
+  assert.ok(shared.includes('Sign in'), 'the admin dictionary shares wording with the club pages');
+  for (const key of shared) assert.equal(Object.keys(dictionary[key]).length, LANGUAGES.length, key);
+  assert.match(read('lib/i18n.tsx'), /setDictionary\(mergeDictionaries\(core\.default, screens\.default, clubs\.default, onboarding\.default, admin\.default\)\)/);
+});
+
+test('sentences rendered with numbers find their translation, numbers in the same order', () => {
+  for (const lang of LANGUAGES.filter((code) => code !== 'en')) {
+    const rate = lookupTranslation(dictionary, 'Rate 3 out of 5', lang);
+    assert.ok(rate && rate.indexOf('3') < rate.indexOf('5'), `${lang}: ${rate}`);
+    assert.match(lookupTranslation(dictionary, '★ 4.5/5 · 12 votes', lang) ?? '', /4\.5\/5[^]*12/, lang);
+    assert.match(lookupTranslation(dictionary, 'Show top 10', lang) ?? '', /10/, lang);
+  }
+});
+
+test('labels and language switches use the same numeric-template lookup as page text', () => {
+  const provider = read('lib/i18n.tsx');
+  assert.doesNotMatch(provider, /dictionary\?\.\[/, 'no exact-only lookups are left');
+  assert.match(provider, /isTranslationOf\(dictionary, orig, node\.nodeValue \?\? '', previousLang\)/, 'text restores from a template');
+  assert.match(provider, /isTranslationOf\(dictionary, orig, el\.getAttribute\(attr\) \?\? '', previousLang\)/, 'labels restore from a template');
+  assert.match(provider, /const translated = lookupTranslation\(dictionary, val, langRef\.current\)/, 'labels translate from a template');
 });
