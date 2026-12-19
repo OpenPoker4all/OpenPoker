@@ -96,18 +96,32 @@ test('organizer tournament economics: 11-chip ticket (10 pool + 1 burned rake), 
     assert.equal((await srv.get(`${BILLING}/me`, { token: owner.token })).data.balance_cents, 0, '4th bullet metered at 35c -> 0 cents remaining');
 
     // Play out all-in to completion and verify winners receive all 40 Cash Chips while organizer keeps the 4 rake.
+    // All-in every hand ends the event once a short stack loses, but a run of short-stack wins and split pots
+    // can last many hands of about 6 s each and outrun the wait below. After MAX_ALLIN_HANDS hands, everyone
+    // but the chip leader leaves the event: a forfeit that ends it like a bust, with the pool still paid by place.
+    const MAX_ALLIN_HANDS = 3;
     const [tableId] = [...tableIds];
-    const acted = new Set(), left = new Set();
+    const acted = new Set(), left = new Set(), endedHands = new Set(), serverErrors = [];
+    let lastTable = '';
     for (const sock of sockets) {
       sock.ws.on('message', (raw) => {
         const msg = JSON.parse(String(raw));
+        if (msg.type === 'error') serverErrors.push(msg.error);
         if (msg.type !== 'state' || msg.state.id !== tableId) return;
         const s = msg.state;
         const me = s.players.find((pl) => pl.isMe);
         if (!me) return;
-        if (s.street === 'ended' && me.stack === 0 && !me.pendingChips && !left.has(me.id)) {
-          left.add(me.id);
-          sock.send({ type: 'leave_table', tableId });
+        const withChips = s.players.filter((pl) => pl.id != null && pl.stack > 0);
+        lastTable = `hand ${s.handNo} ${s.street}, stacks ${withChips.map((pl) => pl.stack).join('/')}`;
+        if (s.street === 'ended') {
+          endedHands.add(s.handId);
+          const [leader] = [...withChips].sort((a, b) => b.stack - a.stack || a.id - b.id);
+          const busted = me.stack === 0 && !me.pendingChips;
+          const forfeits = endedHands.size >= MAX_ALLIN_HANDS && leader && leader.id !== me.id;
+          if ((busted || forfeits) && !left.has(me.id)) {
+            left.add(me.id);
+            sock.send({ type: 'leave_table', tableId });
+          }
           return;
         }
         const key = `${s.handId}:${s.turnNo}`;
@@ -123,7 +137,7 @@ test('organizer tournament economics: 11-chip ticket (10 pool + 1 burned rake), 
       if (finished === 'completed') break;
       await new Promise((r) => setTimeout(r, 100));
     }
-    assert.equal(finished, 'completed');
+    assert.equal(finished, 'completed', `after ${endedHands.size} hands (${lastTable}); server errors: ${serverErrors.join('; ') || 'none'}`);
 
     // Total Cash Chips: 3 players started with 300, spent 44 (4 tickets), won 40 prize pool -> 296 total (organizer owes 296 instead of 300 -> +4 real-money profit).
     // 4 Cash Chips were burned (4 x 1 fee), organizer wallet = 99,700. 99,700 + 296 + 4 burned = 100,000 exact!
