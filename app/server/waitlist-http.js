@@ -14,6 +14,7 @@
  */
 import * as waitlist from './waitlist.js';
 import { parseTableId, parseGroupKey } from './validate.js';
+import { WAITLIST_NOT_SAVED, WaitlistNotSavedError } from './waitlist-store.js';
 
 const TABLE_ROUTE = /^\/api\/tables\/([^/]+)\/waitlist$/;
 const GROUP_ROUTE = /^\/api\/lobby\/groups\/([^/]+)\/waitlist$/;
@@ -37,8 +38,8 @@ export function queueTarget(queueKey) {
  *   db: any,
  *   liveTables: Map<string, { table: any, clients: Set<any> }>,
  *   getState: () => any,
- *   commit: (state: any) => void,                                   saves, then applies; throws if it cannot save
- *   leaveQueue: (queueKey: string, userId: number) => boolean,      the same: throws, changing nothing, if it cannot save
+ *   commit: (state: any) => void,                                   saves, then applies; throws WaitlistNotSavedError, changing nothing, if it cannot save
+ *   leaveQueue: (queueKey: string, userId: number) => boolean,      the same
  * }} deps
  */
 export function createWaitlistRoutes(deps) {
@@ -62,16 +63,18 @@ export function createWaitlistRoutes(deps) {
   }
 
   /**
-   * Runs a change that commit/leaveQueue save before making it. When the save fails nothing
-   * changed: answer 503 so the player tries again, never a success a restart would undo.
+   * Runs a change that commit/leaveQueue save before making it. A refused save changed nothing:
+   * answer 503 so the player tries again. Any other failure may come after the change was made,
+   * so it is answered as a plain error, never as "nothing changed" or as a success.
    */
   function saved(res, change) {
     try {
       change();
       return true;
     } catch (err) {
-      console.error('waitlist save', err);
-      json(res, 503, { error: 'The waiting list could not be saved just now. Nothing changed: please try again.' });
+      console.error('waitlist change', err);
+      if (err instanceof WaitlistNotSavedError) json(res, 503, { error: WAITLIST_NOT_SAVED });
+      else json(res, 500, { error: 'internal error' });
       return false;
     }
   }

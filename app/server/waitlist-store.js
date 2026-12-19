@@ -23,6 +23,17 @@ export function ensureWaitlistTable(db) {
   )`);
 }
 
+/** What a player or admin is told when a change they asked for could not be saved. */
+export const WAITLIST_NOT_SAVED = 'The waiting list could not be saved just now. Nothing changed: please try again.';
+
+/** A wait-list change refused because it could not be saved: nothing changed, so it can be tried again. */
+export class WaitlistNotSavedError extends Error {
+  constructor(cause) {
+    super('The waiting list could not be saved', { cause });
+    this.name = 'WaitlistNotSavedError';
+  }
+}
+
 export function saveWaitlist(db, state, now = Date.now()) {
   // Club rake quotes ride in the same row, so a queue entry and its quote are saved together.
   // savedAt dates the snapshot, so a restart can tell an offer that had already expired.
