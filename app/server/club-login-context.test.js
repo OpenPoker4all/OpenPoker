@@ -31,3 +31,14 @@ test('the club note is readable on a phone, not the small capitals tagline style
   assert.doesNotMatch(rule[1], /text-transform:\s*uppercase/);
   assert.match(rule[1], /font-size:\s*(1[4-9]|2\d)px/);
 });
+
+test('on phones the language menu opens above the start screen, so every language can be tapped', () => {
+  // The menu lives in the header. Header and body each make a stacking layer; with equal layers the
+  // later body covered the menu, the club note and the logo included, and swallowed taps on it.
+  const css = fs.readFileSync(new URL('../src/phone-shell.css', import.meta.url), 'utf8');
+  const layer = (selector) => Number(css.match(new RegExp(`${selector.replace(/\./g, '\\.')}\\s*\\{[^}]*z-index:\\s*(\\d+)`))?.[1]);
+  const header = layer('.login2-splash .login2-top');
+  const body = layer('.login2-splash-body');
+  assert.ok(Number.isFinite(header) && Number.isFinite(body), 'both layers are set');
+  assert.ok(header > body, `header layer ${header} must sit above body layer ${body}`);
+});
