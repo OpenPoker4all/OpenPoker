@@ -871,3 +871,11 @@ body.electron .app-window::before { display: none; }
   .hist-filters .admin-input { width: 100% !important; }
 }
 .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.host-mode-choice { display:grid; gap:8px; margin:14px 0; padding:12px; border:1px solid #596272; border-radius:12px; }
+.host-mode-choice label { display:flex; gap:10px; align-items:flex-start; min-height:44px; padding:10px; border:1px solid #414a59; border-radius:9px; cursor:pointer; }
+.host-mode-choice input { margin-top:4px; accent-color:#e4bd6f; }
+.host-mode-choice span,.host-mode-choice small,.host-cost-review span { display:block; }
+.host-mode-choice small,.host-cost-review span { color:#c8ced8; line-height:1.45; }
+.host-cost-review { display:grid; gap:5px; margin:12px 0; padding:12px; border-left:4px solid #e4bd6f; background:#171d27; overflow-wrap:anywhere; }
+
+.host-row .host-settlement { grid-column: 1 / -1; grid-row: 2; color: #d3dacd; }

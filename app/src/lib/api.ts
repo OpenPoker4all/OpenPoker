@@ -284,7 +284,7 @@ function readFileBase64(file: Blob): Promise<string> {
 export const api = {
   hostTable: (data: { name: string; game: string; seats: number; sb: number; bb: number; min_buyin: number; max_buyin: number; bombPot?: boolean; start_at?: string; idempotencyKey?: string; economy?: 'play_money' | 'organizer' }) =>
     request<{ id: string }>('/api/tables/host', { method: 'POST', body: JSON.stringify(data) }),
-  hostTables: () => request<{ tables: any[] }>('/api/tables/host'),
+  hostTables: () => request<{ tables: Array<any & { play_money?: number; fundedSeats?: Array<{ userId: number; nick: string; stack: number; isBot: boolean; inHand: boolean }> }> }>('/api/tables/host'),
   joinTableWaitlist: (tableId: string) =>
     request<WaitlistJoinResult>(`/api/tables/${encodeURIComponent(tableId)}/waitlist`, { method: 'POST' }),
   leaveTableWaitlist: (tableId: string) =>
@@ -302,6 +302,7 @@ export const api = {
     return request<TournamentDetail>(`/api/tournaments/${encodeURIComponent(id)}${query}`);
   },
   deleteHostTable: (id: string) => request<any>(`/api/tables/host/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  cleanupHostTable: (id: string) => request<{ ok: true; seatsResolved: number; chipsReturned: number; practiceChipsRemoved: number }>(`/api/tables/host/${encodeURIComponent(id)}/cleanup`, { method: 'POST', body: '{}' }),
   hostMutes: (id: string) => request<{ muted: any[] }>(`/api/tables/host/${encodeURIComponent(id)}/mutes`),
   muteHostPlayer: (id: string, userId: number, muted: boolean) => request<any>(`/api/tables/host/${encodeURIComponent(id)}/mutes`, { method: 'POST', body: JSON.stringify({ userId, muted }) }),
   login: (login: string, password: string) =>

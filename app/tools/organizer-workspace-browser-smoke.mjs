@@ -96,14 +96,22 @@ try {
  await page.click('.ow-profile-form button');await page.waitForFunction(()=>document.querySelector('[aria-label="My Casino club settings"]')?.textContent.includes('has been saved'));
  const club=await request(`/api/organizers/${owner.user.id}`,owner.token);assert.equal(club.name,'Emerald test club');assert.equal(club.entryFeeCents,0);
  await request(`/api/organizers/${owner.user.id}/knock`,member.token,{message:'Please let me join.'});
- await page.click('.ow-section-top button');await page.waitForFunction(()=>document.querySelector('.ow-members')?.textContent.includes('Future member'));
- await page.$eval('.ow-members button', button => button.scrollIntoView({block:'center', behavior:'instant'}));
- assert.ok(await page.$eval('.ow-members button', button => {
+ const clubSettings = 'section[aria-label="My Casino club settings"]';
+ const refreshClub = clubSettings + ' .ow-section-top button';
+ assert.equal(await page.$eval(refreshClub, button => button.textContent.trim()), 'Refresh club');
+ await page.locator(refreshClub).click();
+ const members = clubSettings + ' .ow-members';
+ await page.waitForFunction(selector => document.querySelector(selector)?.textContent.includes('Future member'), {}, members);
+ const approve = members + ' button';
+ await page.$eval(approve, button => button.scrollIntoView({block:'center', behavior:'instant'}));
+ assert.ok(await page.$eval(approve, button => {
    const r=button.getBoundingClientRect();
    return button.textContent==='Approve' && document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===button;
  }), 'The approval control must be visible and reachable');
  await page.screenshot({path:path.join(artifacts,'member-request.png')});
- page.on('dialog',d=>d.accept());await page.click('.ow-members button');await page.waitForFunction(()=>document.querySelector('.ow-members')?.textContent.includes('approved'));
+ page.on('dialog',d=>d.accept());
+ await page.click(approve);
+ await page.waitForFunction(selector => document.querySelector(selector)?.textContent.includes('approved'), {}, members);
  assert.equal((await request(`/api/organizers/${owner.user.id}`,member.token)).membershipStatus,'approved');
  writeFixture(dataDir,fixture=>{
   const product=fixture.prepare("SELECT id,name FROM marketplace_products WHERE status='available' LIMIT 1").get();

@@ -3697,8 +3697,47 @@ const server = http.createServer(async (req, res) => {
 
     if (p === '/api/tables/host' && req.method === 'GET') {
       const u = requireUser(req, res); if (!u) return;
-      const rows = db.prepare('SELECT id,name,game,sb,bb,min_buyin,max_buyin,seats,bomb_pot,chip_economy,owner_id FROM tables WHERE owner_id = ? AND private = 1 AND enabled = 1 ORDER BY rowid DESC').all(u.id);
-      return json(res, 200, { tables: rows });
+      const rows = db.prepare('SELECT id,name,game,sb,bb,min_buyin,max_buyin,seats,bomb_pot,play_money,chip_economy,owner_id FROM tables WHERE owner_id = ? AND private = 1 AND enabled = 1 ORDER BY rowid DESC').all(u.id);
+      return json(res, 200, { tables: rows.map((row) => {
+        const table = LIVE_TABLES.get(row.id)?.table;
+        const fundedSeats = table ? table.occupiedSeats().map(({ player }) => ({
+          userId: player.id, nick: player.nick, stack: player.stack, isBot: !!player.isBot, inHand: !!player.inHand,
+        })) : [];
+        return { ...row, play_money: Number(row.play_money), fundedSeats };
+      }) });
+    }
+
+    if (p.startsWith('/api/tables/host/') && p.endsWith('/cleanup') && req.method === 'POST') {
+      const u = requireUser(req, res); if (!u) return;
+      const id = decodeURIComponent(p.slice('/api/tables/host/'.length, -'/cleanup'.length));
+      const t = db.prepare('SELECT * FROM tables WHERE id = ? AND owner_id = ? AND private = 1').get(id, u.id);
+      if (!t) return json(res, 404, { error: 'not found' });
+      // The persisted economy is authoritative even when the table is not currently live.
+      if (Number(t.play_money) !== 1 || Number(t.chip_economy) !== 0 || t.game === 'spingold') return json(res, 409, { error: 'Guided cleanup is only available for free Play Money cash-table tests. Paid and Spin tables keep their normal settlement controls.' });
+      const live = LIVE_TABLES.get(id);
+      if (!live) return json(res, 200, { ok: true, seatsResolved: 0, chipsReturned: 0, practiceChipsRemoved: 0 });
+      if (live.table.tournament || live.table.spin) return json(res, 409, { error: 'Tournament and Spin seats must use their normal event settlement controls.' });
+      // stand() folds a player. Complete every safety check before touching any seat.
+      if (live.table.handInProgress()) return json(res, 409, { error: 'A hand is in progress. Let it finish before resolving this free test.' });
+      const seats = live.table.occupiedSeats().map(({ player }) => ({ userId: player.id, stack: player.stack, isBot: !!player.isBot }));
+      const otherHumans = seats.filter((seat) => !seat.isBot && seat.userId !== u.id);
+      if (otherHumans.length) return json(res, 409, { error: `${otherHumans.length} other player${otherHumans.length === 1 ? '' : 's'} must leave and cash out their own Play Money before the organizer can finish cleanup.` });
+      let chipsReturned = 0, practiceChipsRemoved = 0;
+      for (const seat of seats.filter((candidate) => !candidate.isBot)) {
+        const before = db.prepare('SELECT balance FROM users WHERE id=?').get(seat.userId)?.balance || 0;
+        cashOutSeat(live.table, seat.userId, `Organizer ended free test ${live.table.cfg.name}`, { tableClosing: true });
+        const after = db.prepare('SELECT balance FROM users WHERE id=?').get(seat.userId)?.balance || 0;
+        chipsReturned += after - before;
+      }
+      if (live.table.humans().length) return json(res, 409, { error: 'The organizer seat could not cash out safely. Retry without deleting the table.' });
+      for (const seat of seats.filter((candidate) => candidate.isBot)) practiceChipsRemoved += live.table.stand(seat.userId, { tableClosing: true }).stack;
+      if (live.table.occupiedSeats().length) return json(res, 409, { error: 'Cleanup could not finish safely. Retry without deleting the table.' });
+      // Cleanup resolves seats, not subscriptions. Keep the same table and timer
+      // for connected clients until the last viewer leaves or the host deletes it.
+      if (live.clients.size) broadcastState(live.table);
+      else clearTable(id);
+      db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(u.login, 'cleanup_play_money_host_table', JSON.stringify({ id, seatsResolved: seats.length, chipsReturned, practiceChipsRemoved }));
+      return json(res, 200, { ok: true, seatsResolved: seats.length, chipsReturned, practiceChipsRemoved });
     }
 
     if (p.startsWith('/api/tables/host/') && req.method === 'DELETE') {
