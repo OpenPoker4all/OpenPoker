@@ -10,7 +10,11 @@ const APP = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(path.join(APP, 'package.json'));
 const ts = require('typescript');
 const read = (file) => fs.readFileSync(path.join(APP, 'src', file), 'utf8');
-const dictionary = { ...JSON.parse(read('lib/i18n-dict.json')), ...JSON.parse(read('lib/i18n-dict-screens.json')) };
+const core = JSON.parse(read('lib/i18n-dict.json'));
+const screens = JSON.parse(read('lib/i18n-dict-screens.json'));
+const clubsRaw = read('lib/i18n-dict-clubs.json');
+const clubs = JSON.parse(clubsRaw);
+const dictionary = { ...core, ...screens, ...clubs };
 const LANGUAGES = Object.keys(dictionary.Previous);
 
 // The pages players see when they find, open and join a club, the sign-in page they are sent to,
@@ -91,4 +95,17 @@ test('a translation keeps its {n} numbers and the arrows and symbols people tap'
       if (/→$/.test(english)) assert.match(text, /→$/, `${lang} keeps the arrow: ${english}`);
     }
   }
+});
+
+// Club and Organizer text has its own dictionary, as the screen text has, so each file keeps a size cap.
+test('the club dictionary is original, loaded with the others and covers every language', () => {
+  assert.ok(Buffer.byteLength(clubsRaw, 'utf8') < 409600, 'club dictionary should stay under 400 KB');
+  assert.equal(/com\.nsus|string_table|GGPoker/i.test(clubsRaw), false, 'club dictionary must not contain third-party client strings');
+  assert.equal(LANGUAGES.length, 30);
+  for (const [key, entry] of Object.entries(clubs)) {
+    assert.equal(key in core || key in screens, false, `${key} is already in another dictionary`);
+    assert.equal(entry.en, key);
+    for (const lang of LANGUAGES) assert.ok(typeof entry[lang] === 'string' && entry[lang].length > 0, `missing ${lang} translation for ${key}`);
+  }
+  assert.match(read('lib/i18n.tsx'), /import\('\.\/i18n-dict-clubs\.json'\)/);
 });
