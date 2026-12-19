@@ -11,6 +11,7 @@ import { MobileFilterSheet } from './MobileFilterSheet';
 import { NavGlyph } from './PhoneIcons';
 import { HeroCarousel } from './HeroCarousel';
 import { setRevealOrigin } from '../../lib/revealOrigin';
+import { CrownSpotlight } from '../CrownSpotlight';
 import { appLocale } from '../../lib/appLocale';
 
 const CLOCK_TICK_MS = 1000;
@@ -126,7 +127,7 @@ export function MobileEvents({ list, featured, heroArt, filters, onFilters, onRe
   const [filtersOpen, setFiltersOpen] = useState(false);
   const activeFilters = tournamentFilterCount(filters);
   const page = useRef<HTMLDivElement>(null);
-  const stickyBar = useRef<HTMLDivElement>(null);
+  const stickyAnchor = useRef<HTMLDivElement>(null);
   const [stuck, setStuck] = useState(false);
   const [tapped, setTapped] = useState<string | null>(null);
   const [completedLimit, setCompletedLimit] = useState(COMPLETED_INITIAL);
@@ -136,25 +137,29 @@ export function MobileEvents({ list, featured, heroArt, filters, onFilters, onRe
   // only cross-fades between the title and an inline Search field, so sticking never moves the content.
   useEffect(() => {
     const root = page.current;
-    const bar = stickyBar.current;
-    if (!root || !bar) return undefined;
-    let threshold = 0;
+    const anchor = stickyAnchor.current;
+    if (!root || !anchor) return undefined;
     let frame = 0;
-    const measure = () => { threshold = bar.offsetTop; };
-    const update = () => {
+    // The header is stuck once its anchor, which never sticks, has passed the top of the page.
+    const pin = () => {
+      const next = anchor.getBoundingClientRect().top < root.getBoundingClientRect().top + 1;
+      setStuck((current) => (current === next ? current : next));
+    };
+    const paint = () => {
       frame = 0;
       const top = root.scrollTop;
       root.style.setProperty('--me-s', String(Math.min(320, top)));
       root.style.setProperty('--me-p', String(Math.min(1, Math.max(0, (top - 70) / 130))));
-      const next = root.scrollTop >= threshold - 1;
-      setStuck((current) => (current === next ? current : next));
+      pin();
     };
-    const onScroll = () => { if (!frame) frame = requestAnimationFrame(update); };
-    measure();
-    update();
+    const onScroll = () => { if (!frame) frame = requestAnimationFrame(paint); };
+    // Scrolling covers jumps straight past the anchor. The observer covers layout above it
+    // changing with no scroll, such as the Sunday Crown card appearing after its fetch.
+    const watcher = new IntersectionObserver(pin, { root, rootMargin: '-1px 0px 0px 0px' });
+    watcher.observe(anchor);
+    paint();
     root.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', measure);
-    return () => { root.removeEventListener('scroll', onScroll); window.removeEventListener('resize', measure); cancelAnimationFrame(frame); };
+    return () => { watcher.disconnect(); root.removeEventListener('scroll', onScroll); cancelAnimationFrame(frame); };
   }, []);
   const isFreeOpen = (t: any) => t.status !== 'completed' && t.phase_type !== 'final' && Number(t.buyin) === 0 && Number(t.fee || 0) === 0;
   const promo = orderedEvents.find((t) => isFreeOpen(t) && (Number(t.gtd) > 0 || Number(t.prizePool) > 0))
@@ -184,6 +189,8 @@ export function MobileEvents({ list, featured, heroArt, filters, onFilters, onRe
         </button>
       </HeroCarousel>
 
+      <CrownSpotlight />
+
       <div className="me-tiles">
         {FORMAT_TILES.map((tile) => (
           <button key={tile.key} type="button" className={'me-tile tone-' + tile.tone + (filters.category === tile.key ? ' on' : '')} onClick={() => { setTapped(tile.key); onFilters({ category: filters.category === tile.key ? 'all' : tile.key }); }}>
@@ -193,7 +200,8 @@ export function MobileEvents({ list, featured, heroArt, filters, onFilters, onRe
         ))}
       </div>
 
-      <div ref={stickyBar} className={'me-sticky' + (stuck ? ' is-stuck' : '')}>
+      <div ref={stickyAnchor} aria-hidden="true" />
+      <div className={'me-sticky' + (stuck ? ' is-stuck' : '')}>
       <header className="me-head">
         <h1>Upcoming Events</h1>
         <label className="me-search-inline">

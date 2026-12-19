@@ -185,9 +185,11 @@
   .tref-rows .tref-prize-gtd {
     display: grid; place-items: center; height: 15px; padding: 0 5px; border-radius: 999px;
     font-size: 7.5px; font-weight: 900; letter-spacing: .1em; line-height: 1; color: #2a1a03;
+    /* Samsung's gold fill on .tref-prize is inherited; keep the badge's dark lettering. */
+    -webkit-text-fill-color: currentColor;
     background: linear-gradient(180deg, #ffe79a, #c9962f); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 0 6px rgba(242, 196, 92, .35);
   }
-  .tref-rows .tref-prize.empty .tref-prize-amount { background: none; color: #77736b; -webkit-text-fill-color: #77736b; filter: none; }
+  .tref-rows .tref-prize.empty .tref-prize-amount { background: none; color: #77736b; -webkit-text-fill-color: #77736b !important; filter: none; }
   .tref-main > .tref-head > span:nth-child(5) { justify-content: flex-end; padding-right: 4px; }
 
   /* Headline events: a brushed-gold ticket plaque behind the event name. */

@@ -1,4 +1,5 @@
 import type { TvTable } from './tvTable';
+import type { NetworkCrown } from './crownSpotlight';
 import type { LeaderMetric, LeaderboardResponse } from './leaderboard';
 import { appLocale } from './appLocale.ts';
 export type CrownCertificate = { start: string; club: string; nick: string };
@@ -328,13 +329,15 @@ export const api = {
   tv: () => request<{ tables: TvTable[] }>('/api/tv'),
   brand: () => request<{ logo?: string; promo?: string; intro?: string; introWide?: string; introSeconds?: number }>('/api/brand'),
   tournaments: () => request<{ tournaments: any[]; registered: string[] }>('/api/tournaments'),
+  sundayCrownUpcoming: () => request<{ editions: NetworkCrown[]; viewerId: number | null }>('/api/sunday-crown/upcoming'),
   invitationTerms: (id: string, invite: string) => request<{ id: string; name: string; buyin: number; fee: number; chip_economy: number; n_stacks: number; starting_stack: number }>(`/api/tournaments/${id}/invitation`, { method: 'POST', body: JSON.stringify({ invite }) }),
   tournamentInviteLink: async (id: string) => {
     const { invite } = await request<{ invite: string }>(`/api/tournaments/${id}/invite`, { method: 'POST' });
     return `${location.origin}/#/tournaments?${new URLSearchParams({ id, invite })}`;
   },
   flipFlights: (id: string,invite?:string) => request<{ flights: { flight: number; open: boolean; stacks: number; closesAt:number; phase:'registering'|'running'|'completed'|'closed'; qualifiedPlayers:{rank:number;id:number;nick:string;country:string;chips:number}[]; summary:{players:number;stackPurchases:number;playersLeft:number;qualifiers:number;qualifyingChips:number;stacks:{largest:number;smallest:number;average:number;total:number}|null} }[] }>(`/api/tournaments/${id}/flip-flights`,{headers:invite?{'x-tournament-invite':invite}:{}}),
-  registerTourney: (id: string, invite?: string, entry?: {flight?:number;flights?:number[];stacks?:number}, startStacks?: number) => request(`/api/tournaments/${id}/register`, { method: 'POST', body: JSON.stringify({ invite, ...entry, ...(startStacks ? { startStacks } : {}) }) }),
+  // `holder` is the account the page kept the invitation for: the server refuses it for any other.
+  registerTourney: (id: string, invite?: { token: string; holder: number }, entry?: {flight?:number;flights?:number[];stacks?:number}, startStacks?: number) => request(`/api/tournaments/${id}/register`, { method: 'POST', body: JSON.stringify({ ...(invite ? { invite: invite.token, inviteHolder: invite.holder } : {}), ...entry, ...(startStacks ? { startStacks } : {}) }) }),
   unregisterTourney: (id: string, flight?: number) => request(`/api/tournaments/${id}/unregister`, { method: 'POST', body: JSON.stringify(flight == null ? {} : { flight }) }),
   mttDeal: (id: string, action: 'request' | 'withdraw' | 'accept' | 'reject') =>
     request<{ ok: boolean; deal: any; accepted?: boolean; declined?: boolean }>(`/api/tournaments/${encodeURIComponent(id)}/deal`, { method: 'POST', body: JSON.stringify({ action }) }),
