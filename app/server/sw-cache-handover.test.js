@@ -10,8 +10,10 @@ import vm from 'node:vm';
 
 const SOURCE = fs.readFileSync(path.join(import.meta.dirname, '..', 'public', 'sw.js'), 'utf8');
 const ORIGIN = 'https://golden-aces.openplayers.live';
+const OLDER_CACHE = 'dangro-20251201000000';
 const OLD_CACHE = 'dangro-20260101000000';
 const NEW_CACHE = 'dangro-20260202000000';
+const LATER_CACHE = 'dangro-20260303000000';
 
 const page = (body) => ({ ok: true, body, headers: { get: () => 'text/html; charset=utf-8' }, clone() { return this; } });
 const failure = () => ({ ok: false, body: 'error', headers: { get: () => 'application/json' }, clone() { return this; } });
@@ -44,17 +46,19 @@ function cacheStorage(fetchPath) {
   };
 }
 
-/** Load sw.js as build `NEW_CACHE` over the caches a previous build left behind. */
-async function updatedWorker({ serverHealthy }) {
+/** Load sw.js as build `NEW_CACHE` over the caches other builds left behind, oldest first. */
+async function updatedWorker({ serverHealthy, kept = [OLD_CACHE] }) {
   const server = { healthy: serverHealthy, online: true };
   const fetchPath = async (pathname) => {
     if (!server.online) throw new TypeError('offline');
     return server.healthy ? page(`new build ${pathname}`) : failure();
   };
   const caches = cacheStorage(fetchPath);
-  const previous = await caches.open(OLD_CACHE);
-  await previous.put('/', page('previous build shell'));
-  await previous.put('/assets/app-old.js', page('previous build script'));
+  for (const name of kept) {
+    const other = await caches.open(name);
+    await other.put('/', page(`${name} shell`));
+    await other.put(`/assets/${name}.js`, page(`${name} script`));
+  }
 
   const listeners = new Map();
   const self = {
@@ -92,15 +96,33 @@ test('an update that cannot fetch its page keeps the previous build for offline 
 
   assert.deepEqual(await caches.keys(), [OLD_CACHE, NEW_CACHE], 'the previous build is kept while this one has no shell');
   server.online = false;
-  assert.equal((await navigate()).body, 'previous build shell', 'an offline launch still opens');
-  assert.equal((await caches.match('/assets/app-old.js')).body, 'previous build script', 'with the script that page needs');
+  assert.equal((await navigate()).body, `${OLD_CACHE} shell`, 'an offline launch still opens');
+  assert.equal((await caches.match(`/assets/${OLD_CACHE}.js`)).body, `${OLD_CACHE} script`, 'with the script that page needs');
 
   // The server recovers: the next page that loads becomes this build's shell, also offline.
   server.online = true;
   server.healthy = true;
   assert.equal((await navigate()).body, 'new build /');
+  assert.deepEqual(await caches.keys(), [NEW_CACHE], 'and the previous build is dropped then, not at some later update');
   server.online = false;
-  assert.equal((await navigate()).body, 'new build /', 'this build’s shell wins over the previous one');
+  assert.equal((await navigate()).body, 'new build /');
+});
+
+test('with several builds kept, an offline launch opens the most recent one', async () => {
+  const { server, navigate } = await updatedWorker({ serverHealthy: false, kept: [OLDER_CACHE, OLD_CACHE] });
+
+  server.online = false;
+  assert.equal((await navigate()).body, `${OLD_CACHE} shell`);
+});
+
+test('a later build’s cache is left for its own worker', async () => {
+  const { caches, server, navigate } = await updatedWorker({ serverHealthy: true, kept: [OLD_CACHE, LATER_CACHE] });
+
+  assert.deepEqual(await caches.keys(), [LATER_CACHE, NEW_CACHE], 'only the earlier build is dropped');
+  assert.equal((await navigate()).body, 'new build /');
+  assert.deepEqual(await caches.keys(), [LATER_CACHE, NEW_CACHE], 'a page load does not drop it either');
+  server.online = false;
+  assert.equal((await navigate()).body, 'new build /', 'and this worker still opens its own shell');
 });
 
 test('a healthy update drops the previous build and keeps its own shell', async () => {
