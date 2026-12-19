@@ -114,6 +114,22 @@ test('an organizer who already pays also gets the free week, without changing th
   assert.equal(balance(f), ORGANIZER_TARIFFS.tournament_setup, 'the setup fee was waived');
 });
 
+test('a paid month that ends during the free week runs on until the week ends', () => {
+  const f = fixture();
+  f.billing.credit({ userId: 2, amountCents: 900 + ORGANIZER_TARIFFS.tournament_setup, reference: 'top-up-4', actor: 1 });
+  const paid = f.billing.subscribe({ userId: 2, role: 'organizer', idempotencyKey: 'paid-ends-soon' });
+  f.billing.setAutoRenew({ userId: 2, enabled: true, priceCents: 900 });
+  f.advance(Date.parse(paid.expires_at) - Date.parse('2026-12-19T12:00:00Z') - 2 * DAY);
+  const week = f.billing.startFreeWeek({ userId: 2 });
+  assert.equal(f.billing.account(2).memberships.organizer.expires_at, week.expires_at, 'access lasts the whole free week');
+  assert.equal(f.db.prepare('SELECT due_at FROM organizer_auto_renewals WHERE user_id=2').get()?.due_at, week.expires_at, 'renewal waits for the week to end');
+  f.advance(4 * DAY);
+  f.billing.setup({ userId: 2, kind: 'tournament', resourceId: 't-after-paid-month', idempotencyKey: 'after-paid-month', create: () => ({ id: 't-after-paid-month' }) });
+  assert.equal(balance(f), ORGANIZER_TARIFFS.tournament_setup, 'still free after the paid month would have ended');
+  f.advance(4 * DAY);
+  assert.equal(f.billing.account(2).organizer_free_week.active, false);
+});
+
 test('one free week per account, and none once 500 have been claimed', () => {
   const f = fixture({ users: 503 });
   f.billing.startFreeWeek({ userId: 2 });

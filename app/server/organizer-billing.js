@@ -335,10 +335,15 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     if (!freeWeek(userId).remaining) fail(`All ${ORGANIZER_FREE_WEEK.limit} free weeks have been claimed.`, 409, 'free_week_sold_out');
     const startedAt = stamp(), expiresAt = new Date(now() + ORGANIZER_FREE_WEEK.days * 24 * HOUR).toISOString();
     db.prepare('INSERT INTO organizer_free_weeks VALUES (?,?,?)').run(userId, startedAt, expiresAt);
-    if (!access(userId, 'organizer').active) {
+    const membership = access(userId, 'organizer');
+    if (!membership.active) {
       db.prepare("INSERT INTO organizer_billing_memberships VALUES (?,'organizer',1,?) ON CONFLICT(user_id,role) DO UPDATE SET active=1,expires_at=excluded.expires_at").run(userId, expiresAt);
       db.prepare('UPDATE organizer_auto_renewals SET due_at=? WHERE user_id=?').run(expiresAt, userId);
       if (onOrganizerMembership) onOrganizerMembership({ organizerId: userId, reference: `free-week:${userId}`, availableAt: startedAt, freeWeek: true });
+    } else if (Date.parse(membership.expires_at) < Date.parse(expiresAt)) {
+      // A paid month that would end during the free week runs on until the week ends, and renewal waits for it.
+      db.prepare("UPDATE organizer_billing_memberships SET expires_at=? WHERE user_id=? AND role='organizer'").run(expiresAt, userId);
+      db.prepare('UPDATE organizer_auto_renewals SET due_at=? WHERE user_id=?').run(expiresAt, userId);
     }
     db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(String(userId), 'organizer_free_week_started', JSON.stringify({ expires_at: expiresAt }));
     return freeWeek(userId);
