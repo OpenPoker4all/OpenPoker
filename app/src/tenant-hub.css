@@ -548,7 +548,9 @@
   background-color: #0b0908e6; cursor: pointer;
 }
 .club-share-notice {
-  position: absolute; top: calc(100% + 6px); right: 0; z-index: 2; white-space: nowrap;
+  /* The fallback notice is the club's whole link: it wraps anywhere inside the hero instead of running off it. */
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 2;
+  width: max-content; max-width: min(260px, 70vw); overflow-wrap: anywhere;
   font-size: 12px; color: #f4ead8; background: #0b0908f2; border: 1px solid #6d5330; padding: 4px 8px; border-radius: 8px;
 }
 .club-stats {
@@ -581,7 +583,7 @@ p.club-app-steps { padding-left: 12px; overflow-wrap: anywhere; }
   margin: 0; padding: 10px 12px; border: 1px solid #2f8f57; border-radius: 12px;
   background: #0c1f14; color: #c9f7d8; font-size: 13px; line-height: 1.5;
 }
-.club-marquee .club-chip-note { margin-top: 4px; font-size: 12px; color: #e6dccb; max-width: 62%; }
+.club-marquee .club-chip-note { margin-top: 4px; font-size: 12px; color: #e6dccb; max-width: 62%; overflow-wrap: anywhere; }
 
 /* The owner's casino link, and the app link that installs it for members. */
 .club-invite {
