@@ -9,6 +9,7 @@ import { HeroSparks } from './HeroSparks';
 import { menuIconSrc } from '../../lib/menuIcons';
 import { PHONE_MENU_EMBLEM } from '../../lib/menuArt';
 import { CASINO_GAMES } from './casinoGames';
+import { CrownSpotlight } from '../CrownSpotlight';
 
 const LIVE_ROW_SIZE = 5;
 
@@ -16,7 +17,7 @@ type Props = {
   tables: readonly LobbyTable[];
   online: number;
   jackpot: number;
-  jumpBackIn: LobbyTable | null;
+  jumpBackIn: { table: LobbyTable; recent: boolean } | null;
   gameLabel: (t: LobbyTable) => string;
   onJoin: (t: LobbyTable) => void;
   onTarget: (target: HomeTarget) => void;
@@ -93,16 +94,17 @@ export function MobileHome({ tables, jackpot, jumpBackIn, gameLabel, onJoin, onT
         <section className="p-section" aria-labelledby="p-foryou">
           <div className="p-head"><h2 id="p-foryou">For You</h2></div>
           <div className="p-feed">
-            {jumpBackIn && (
-              <button type="button" className="p-jump" onClick={() => onJoin(jumpBackIn)}>
+            <CrownSpotlight compact />
+            {jumpBackIn && (({ table, recent }) => (
+              <button type="button" className="p-jump" onClick={() => onJoin(table)}>
                 <span className="p-jump-copy">
-                  <small>Jump back in</small>
-                  <b>{jumpBackIn.name}</b>
-                  <em>{gameLabel(jumpBackIn)} · {jumpBackIn.players}/{jumpBackIn.seats} seated</em>
+                  <small>{recent ? 'Jump back in' : 'Open seat now'}</small>
+                  <b>{table.name}</b>
+                  <em>{gameLabel(table)} · {table.players}/{table.seats} seated</em>
                 </span>
-                <span className="p-jump-go">Join</span>
+                <span className="p-jump-go">{recent ? 'Rejoin' : 'Join'}</span>
               </button>
-            )}
+            ))(jumpBackIn)}
             <div className="p-rail" role="list" aria-label="Promotions">
               {PROMO_CARDS.map((c) => (
                 <button key={c.key} type="button" role="listitem" className="p-rail-card" onClick={() => onTarget(c.target)}>

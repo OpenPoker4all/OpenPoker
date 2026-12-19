@@ -146,7 +146,7 @@ import { createWorldBridge } from './world-bridge.js';
 import { createClubSubscriptions } from './club-subscriptions.js';
 import { SHOWCASE_FORMATS, SHOWCASE_RULES, isShowcaseId, planShowcase, showcaseRegistrants } from './showcase-tournaments.js';
 import { pickTvTables, tvView } from './tv.js';
-import { crownCertificates, crownWins, initSundayCrown, publishSundayCrowns, enableSundayCrown, recordCrownPlaces } from './sunday-crown.js';
+import { crownCertificates, crownWins, initSundayCrown, publishSundayCrowns, enableSundayCrown, recordCrownPlaces, upcomingSundayCrowns } from './sunday-crown.js';
 import { canTopUpWithBots, houseEventAction, isHouseEvent, nextDailyStart } from './tournament-recurrence.js';
 import { isMysteryBattle, mysteryBattleDescriptor, tagMysteryBattleHand, mysteryBattleBountyActive, settledBattleBounty, MYSTERY_BATTLE_ENVELOPES, MYSTERY_BATTLE_RULES } from './mystery-battle-runtime.js';
 import { mysteryBattleAwards } from './mystery-battle-settlement.js';
@@ -3633,6 +3633,17 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+    if (p === '/api/sunday-crown/upcoming' && req.method === 'GET') {
+      const viewer = userByToken(tokenFrom(req));
+      const entered = viewer ? db.prepare('SELECT 1 FROM tourney_regs WHERE tournament_id=? AND user_id=?') : null;
+      const editions = upcomingSundayCrowns(db).map(({ club, ...edition }) => ({
+        ...edition, registered: Boolean(entered?.get(edition.id, viewer.id)),
+        club: { ...club, url: `https://${club.slug}.${tenantSubdomains.baseDomain}` },
+      }));
+      // The shared sign-in can change in another tab, so say whose registrations these are.
+      return json(res, 200, { editions, viewerId: viewer?.id ?? null });
+    }
+
     // ---------- me ----------
     if (p === '/api/me/crown' && req.method === 'GET') {
       const u = requireUser(req, res); if (!u) return;
@@ -4144,6 +4155,9 @@ const server = http.createServer(async (req, res) => {
       const enteredBefore = !!getReentryRecord(db, id, u.id) || admittedBySatellite(db, id, u.id);
       if (t.private && t.owner_id !== u.id && !reentryInviteWaived({ enteredBefore, reentryMax: t.reentry_max })) {
         const invite = body?.invite;
+        // The page sends the account it kept the invitation for. Another tab may have signed in to a
+        // different account since, and these credentials are that account's: it must not use it.
+        if (body?.inviteHolder !== undefined && body.inviteHolder !== u.id) return json(res, 409, { error: 'You are signed in to another account in another tab. Reload this page to continue.' });
         if (typeof invite !== 'string' || !db.prepare('SELECT 1 FROM tournament_invites WHERE tournament_id=? AND token=?').get(id, invite)) return json(res, 403, { error: 'A tournament invitation is required' });
       }
       if(isMysteryBattle(t)&&(t.status!=='registering'||t.entrants>=18))return json(res,409,{error:'Mystery Battle field closed'});
@@ -6545,7 +6559,7 @@ wss.on('connection', (ws, req) => {
       entry.clients.add(ws);
       ws.tables.add(msg.tableId);
       table.maybeStart();
-      ws.send(JSON.stringify({ type: 'joined', tableId: msg.tableId, seat: table.seatOf(u.id)?.index ?? null }));
+      ws.send(JSON.stringify({ type: 'joined', tableId: msg.tableId, seat: table.seatOf(u.id)?.index ?? null, userId: u.id }));
       chatService.sendHistory(ws, msg.tableId);
       broadcastState(table);
       return;

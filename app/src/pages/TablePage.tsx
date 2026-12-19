@@ -548,7 +548,7 @@ export function TablePage({ tableId }: { tableId: string }) {
         setReservation({ seat: msg.seat, until: msg.until });
       } else if (msg.type === 'joined') {
         everJoined.current = true;
-        if (!msg.observe) { markSeatedHere(tableId); rememberRecentTable(tableId); }
+        if (!msg.observe) { markSeatedHere(tableId); rememberRecentTable(tableId, msg.userId); }
         setMySeat(msg.seat);
         if (msg.observe) setObserving(true); else {
           setObserving(false);
