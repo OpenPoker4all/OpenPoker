@@ -126,7 +126,13 @@ export function createAdminWaitlistRoutes(deps) {
     const target = parseClearTarget(body);
     if (target.error) return json(res, 400, { error: target.error });
     if (!isActive(target.queueKey)) return json(res, 404, { error: 'No such wait list' });
-    const result = clear(target.queueKey, admin);
+    let result;
+    try {
+      result = clear(target.queueKey, admin);
+    } catch (err) {
+      console.error('waitlist clear', err);
+      return json(res, 503, { error: 'The waiting list could not be saved just now. Nothing changed: please try again.' });
+    }
     return json(res, 200, {
       ok: true, queueKey: target.queueKey, ...queueTarget(target.queueKey),
       removed: result.removed.length, released: result.released.length,

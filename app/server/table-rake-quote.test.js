@@ -249,6 +249,10 @@ test('closing one tab keeps the queue place and its quote while another tab has 
         store.close();
       }
     };
+    // Tab A leaves the table page, then closes: tab B still shows the table.
+    tabA.send({ type: 'leave_table', tableId: TWO_TABS });
+    await sleep(300);
+    assert.equal(await waiting(), true, 'leaving the page in one tab keeps the place');
     await tabA.close();
     await sleep(500);
     assert.equal(await waiting(), true, 'the second tab keeps the place');
@@ -274,11 +278,14 @@ test('the server keeps a queued player\'s quote for the seat they are offered', 
   assert.match(server, /const shownQuote = msg\.quotedRake \?\? quoteFor\(waitState, msg\.tableId, u\.id\);/);
   assert.match(server, /const rakeHold = shownQuote && !table\.spin \? rakeNoticeFor\(table, shownQuote\) : null;/);
   assert.match(server, /const reconnectQuote = msg\.quotedRake \?\? quoteFor\(waitState, msg\.tableId, u\.id\);/, 'a reconnect checks the kept quote too');
-  assert.match(server, /const queued = waitlistJoin\(msg\.tableId, u\.id, table\.spin \? null : msg\.quotedRake\);/);
-  assert.match(server, /setWaitlist\(res\.status === 'queued' && quote \? withQuote\(res\.state, tableId, userId, quote\) : res\.state\);/,
-    'the place and its quote are one change, saved in one write');
+  assert.match(server, /queued = waitlistJoin\(msg\.tableId, u\.id, table\.spin \? null : msg\.quotedRake\);/);
+  assert.match(server, /commitWaitlist\(res\.status === 'queued' && quote \? withQuote\(res\.state, tableId, userId, quote\) : res\.state\);/,
+    'the place and its quote are one change, saved in one write before the player is told');
   assert.match(server, /const next = keepWaitingQuotes\(change\);/, 'a quote goes once its player stops waiting');
   assert.match(server, /\} else if \(!hasLiveSocket\(entry, ws\.userId\)\) \{\n[^\n]*\n\s*waitlistLeave\(id, ws\.userId\);/, 'only the last tab closing leaves the queue');
+  const http = readFileSync(new URL('./waitlist-http.js', import.meta.url), 'utf8');
+  assert.equal((http.match(/if \(!saved\(res, \(\) => /g) || []).length, 4, 'every HTTP join and leave is answered only once saved');
+  assert.match(server, /\} else if \(!hadSeat && !hasLiveSocket\(entry, ws\.userId\)\) \{\n[^\n]*\n\s*waitlistLeave\(msg\.tableId, ws\.userId\);/, 'and only the last page leaving it');
   assert.ok(/stopHeartbeat\(\);\n[^\n]*\n\s*try \{ saveWaitlist\(db, waitState\); \}/.test(server), 'a shutdown dates the saved wait list');
   assert.ok(server.indexOf('const rakeHold = shownQuote') < server.indexOf('const held = heldSeatFor(msg.tableId, u.id);'),
     'the quote is checked before the held seat is taken, so a refused seat stays held');
