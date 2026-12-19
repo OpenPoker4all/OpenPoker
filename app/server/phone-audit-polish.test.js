@@ -50,7 +50,8 @@ test('the Cashier shows the Play Money balance once and a styled refresh button'
 
 test('phone home shows one online figure: the feed reads the same meta.online as the top bar', () => {
   assert.match(read('../src/pages/Lobby.tsx'), /const online = Number\(meta\?\.online\) \|\| data\?\.online \|\| 0;/);
-  assert.match(read('../src/components/mobile/MobileTopBar.tsx'), /const online = Number\(meta\?\.online\) \|\| 0;/);
+  // The top bar still reads meta.online; it shows the figure only from the threshold in lib/onlineCount.ts up.
+  assert.match(read('../src/components/mobile/MobileTopBar.tsx'), /const onlineShown = shownOnline\(meta\?\.online\);/);
 });
 
 test('Organizers on the phone: compact rows and metric labels that never wrap', () => {

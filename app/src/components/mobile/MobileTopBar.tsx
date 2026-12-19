@@ -5,6 +5,7 @@ import { Avatar } from '../Avatar';
 import { NavGlyph } from './PhoneIcons';
 import { landingRoute } from '../../lib/phoneNav';
 import { appLocale } from '../../lib/appLocale';
+import { shownOnline } from '../../lib/onlineCount';
 
 /**
  * Phone chrome: one 54px bar replacing the desktop title bar, tabs and account rail.
@@ -13,7 +14,7 @@ import { appLocale } from '../../lib/appLocale';
  */
 export function MobileTopBar({ title, showBrand = false }: { title?: string; showBrand?: boolean }) {
   const { user, navigate, brand, route, dmUnread, meta } = useApp();
-  const online = Number(meta?.online) || 0;
+  const onlineShown = shownOnline(meta?.online);
   const path = route.split('?')[0];
   const isRoot = ['/', '/casino', '/rewards', '/my-page'].includes(path) || route.includes('play=1');
   const showBack = Boolean(title) || ['/contributor', '/organiser'].includes(path);
@@ -33,7 +34,7 @@ export function MobileTopBar({ title, showBrand = false }: { title?: string; sho
         {title ? <b className="p-topbar-title">{title}</b> : showBrand ? (
           <button type="button" className="p-topbar-home" aria-label="OpenPlayers home" onClick={() => navigate(landingRoute(true))}>
             <img src={brand.logo} alt="" className="p-topbar-logo" />
-            {online > 0 && <span className="p-online"><i aria-hidden="true" />{online.toLocaleString(appLocale())} online</span>}
+            {onlineShown !== null && <span className="p-online"><i aria-hidden="true" />{onlineShown.toLocaleString(appLocale())} online</span>}
           </button>
         ) : <span />}
       </div>

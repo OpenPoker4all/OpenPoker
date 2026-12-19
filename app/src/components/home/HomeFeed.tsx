@@ -8,6 +8,7 @@ import { TvLiveTable, useTvTables } from './TvLiveTable';
 import { ForYouRow } from './ForYouRow';
 import { HeroCarousel } from './HeroCarousel';
 import { seasonFor } from '../../lib/season';
+import { shownOnline } from '../../lib/onlineCount';
 import { desktopHeroSlides } from '../../lib/desktopHero';
 import { appLocale } from '../../lib/appLocale';
 import { playMoney } from '../../lib/tournamentMoney';
@@ -40,6 +41,7 @@ const CASINO_GAMES = [
 /** The reference Poker Home: hero, For You, TV, Tournaments For You, Special Features, Casino. */
 export function HomeFeed({ tables, online, onTarget, onJoin }: Props) {
   const { navigate, brand, meta } = useApp();
+  const onlineShown = shownOnline(online);
   const feedRef = useRef<HTMLDivElement>(null);
   const tvRowRef = useRef<HTMLDivElement>(null);
   const live = useTvTables(tvRowRef);
@@ -170,7 +172,7 @@ export function HomeFeed({ tables, online, onTarget, onJoin }: Props) {
 
       <footer className="hf-foot">
         <img className="hf-foot-logo" src={brand.logo} alt="" />
-        <span className="hf-foot-online">{online.toLocaleString(appLocale())} online</span>
+        {onlineShown !== null && <span className="hf-foot-online">{onlineShown.toLocaleString(appLocale())} online</span>}
         <span className="hf-foot-note">Play money only · no cash value</span>
         <button type="button" onClick={() => navigate('/support')}>Security and Ecology Policy</button>
         <button type="button" onClick={() => navigate('/support')}>help@dangg.live</button>

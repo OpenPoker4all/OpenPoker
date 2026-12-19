@@ -4,6 +4,7 @@ import { sound } from '../lib/sound';
 import { useI18n } from '../lib/i18n';
 import { DesktopUpdateButton } from './DesktopUpdateButton';
 import { appLocale } from '../lib/appLocale';
+import { shownOnline } from '../lib/onlineCount';
 
 export function Icon({ name, size = 17 }: { name: string; size?: number }) {
   const common = { width: size, height: size, viewBox: '0 0 24 24', fill: 'currentColor' } as const;
@@ -69,6 +70,7 @@ export function TitleBar({ online, onOpenChat, onOpenSettings, onOpenNotificatio
   const { navigate, soundOn, toggleSound } = useApp();
   const { lang, setLang, languages } = useI18n();
   const [langOpen, setLangOpen] = useState(false);
+  const onlineShown = shownOnline(online);
   return (
     <div className="titlebar">
       <div className="traffic">
@@ -76,7 +78,7 @@ export function TitleBar({ online, onOpenChat, onOpenSettings, onOpenNotificatio
         <button className="y" title="Minimize" aria-label="Minimize window" onClick={() => (window as any).ggDesktop?.minimize()} />
         <button className="g" title="Zoom" aria-label="Zoom window" onClick={() => (window as any).ggDesktop?.maximize()} />
       </div>
-      <div className="online-pill"><span className="dot" />{online.toLocaleString(appLocale())} Online</div>
+      {onlineShown !== null && <div className="online-pill"><span className="dot" />{onlineShown.toLocaleString(appLocale())} Online</div>}
       <DesktopUpdateButton />
       <div className="spacer" />
       <div className="title-icons">
