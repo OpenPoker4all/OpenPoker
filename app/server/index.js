@@ -64,7 +64,7 @@ import { addonBreak, addonPurchasable, commitReload, reloadDescriptor, reloadOff
 import { mttDealAward } from './mtt-deal.js';
 import { bubblePlace, flightTableId, ordinal, paidPlaces, payoutTable, prizePoolOf, tournamentTableIds } from './tournament.js';
 import * as waitlist from './waitlist.js';
-import { ensureWaitlistTable, loadWaitlist, saveWaitlist } from './waitlist-store.js';
+import { ensureWaitlistTable, loadWaitlist, saveWaitlist, WAITLIST_NOT_SAVED, WaitlistNotSavedError } from './waitlist-store.js';
 import { keepWaitingQuotes, quoteFor, withQuote } from './waitlist-quotes.js';
 import { botFillCount, evictableBotSeat, holdsLiveCards, releaseBotsForWaiting, waitingFor } from './bot-seats.js';
 import { staleHandError, staleTurnError } from './action-version.js';
@@ -381,7 +381,6 @@ export const startupAwaitingRelease = () => startupHoldConfigured(STARTUP_HOLD_F
 // Seat-offer hold for wait-listed players (OpenPlayers design: 30 s). Tests shorten it.
 const WAITLIST_HOLD_MS = Number(process.env.GGPOKER_WAITLIST_HOLD_MS || waitlist.HOLD_MS);
 const WAITLIST_SWEEP_MS = 1000;
-const WAITLIST_UNSAVED = 'The waiting list could not be saved just now. Nothing changed: please try again.';
 const HAND_HISTORY_LIMIT = 60;
 const MAX_BET = 1_000_000;
 const MIN_BET = 10;
@@ -736,12 +735,22 @@ let waitlistUnsaved = false;
 
 /**
  * A change a player or admin is answered about (joining, leaving, clearing a queue) is saved
- * first, so an answer never reports a change a restart would undo. If the save fails nothing
- * changes and this throws: the caller says so, and the player can try again.
+ * first, so an answer never reports a change a restart would undo. `alsoWrite` (an admin clear's
+ * audit row) goes in the same transaction. If the write fails nothing changes and this throws
+ * WaitlistNotSavedError: only then may the answer say nothing changed.
  */
-function commitWaitlist(change) {
+function commitWaitlist(change, alsoWrite = null) {
   const next = keepWaitingQuotes(change);
-  saveWaitlist(db, next);
+  const ownTransaction = !db.isTransaction;
+  try {
+    if (ownTransaction) db.exec('BEGIN IMMEDIATE');
+    saveWaitlist(db, next);
+    alsoWrite?.();
+    if (ownTransaction) db.exec('COMMIT');
+  } catch (err) {
+    if (ownTransaction && db.isTransaction) db.exec('ROLLBACK');
+    throw new WaitlistNotSavedError(err);
+  }
   waitlistUnsaved = false;
   applyWaitlist(next);
 }
@@ -907,13 +916,13 @@ const handleWaitlistRoute = createWaitlistRoutes({
  */
 function clearWaitlistQueue(queueKey, admin) {
   const res = adminWaitlist.clearQueue(waitState, queueKey);
-  commitWaitlist(res.state);
+  // The clear and its audit row are one write: if either fails, nothing changed and the admin can retry.
+  commitWaitlist(res.state, () => db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(
+    admin.login, 'waitlist_clear', `${queueKey} · ${res.removed.length} waiting · ${res.released.length} held released`));
   for (const old of res.released) {
     announceExpired(old, 'cleared');
     offerSeat(old.tableId, old.seat);
   }
-  db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(admin.login, 'waitlist_clear',
-    `${queueKey} · ${res.removed.length} waiting · ${res.released.length} held released`);
   return res;
 }
 
@@ -6490,8 +6499,9 @@ wss.on('connection', (ws, req) => {
           try {
             queued = waitlistJoin(msg.tableId, u.id, table.spin ? null : msg.quotedRake);
           } catch (err) {
+            if (!(err instanceof WaitlistNotSavedError)) throw err;
             console.error('waitlist join', err);
-            return ws.send(JSON.stringify({ type: 'error', error: WAITLIST_UNSAVED }));
+            return ws.send(JSON.stringify({ type: 'error', error: WAITLIST_NOT_SAVED }));
           }
           if (queued.status !== 'queued') {
             const error = queued.status === 'full' ? 'The waiting list is full' : 'You are on too many waiting lists';
