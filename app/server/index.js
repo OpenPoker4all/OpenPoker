@@ -1040,7 +1040,8 @@ const organizerBilling = createOrganizerBilling({ db, mode: process.env.GGPOKER_
     db.prepare('INSERT OR IGNORE INTO organizer_club_profiles(owner_id,name,description,entry_fee_cents,created_at,updated_at) VALUES(?,?,\'\',0,?,?)')
       .run(grant.organizerId, owner?.nick || `Organizer ${grant.organizerId}`, at, at);
     tenantSubdomains.ensureClubSlug(grant.organizerId, owner?.nick || '');
-    if (chipEconomyEnabled) organizerChips.grantMembership(grant);
+    // The paid membership's Cash Chips are not part of the free week.
+    if (chipEconomyEnabled && !grant.freeWeek) organizerChips.grantMembership(grant);
   } });
 const usageBilling = organizerBilling.mode === 'enforce';
 const marketplaceCommerce = createMarketplaceCommerce({ db, membershipActive: usageBilling ? organizerBilling.membershipActive : undefined });
