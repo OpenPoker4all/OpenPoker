@@ -383,6 +383,7 @@ export const startupAwaitingRelease = () => startupHoldConfigured(STARTUP_HOLD_F
 // Seat-offer hold for wait-listed players (OpenPlayers design: 30 s). Tests shorten it.
 const WAITLIST_HOLD_MS = Number(process.env.GGPOKER_WAITLIST_HOLD_MS || waitlist.HOLD_MS);
 const WAITLIST_SWEEP_MS = 1000;
+const WAITLIST_UNSAVED = 'The waiting list could not be saved just now. Nothing changed: please try again.';
 const HAND_HISTORY_LIMIT = 60;
 const MAX_BET = 1_000_000;
 const MIN_BET = 10;
@@ -732,13 +733,39 @@ setInterval(() => {
 
 const holdsFor = (tableId) => waitState.offers.filter((o) => o.tableId === tableId).map((o) => [o.seat, o.userId]);
 
+// Set when a change the server made on its own could not be saved; the sweep saves again.
+let waitlistUnsaved = false;
+
+/**
+ * A change a player or admin is answered about (joining, leaving, clearing a queue) is saved
+ * first, so an answer never reports a change a restart would undo. If the save fails nothing
+ * changes and this throws: the caller says so, and the player can try again.
+ */
+function commitWaitlist(change) {
+  const next = keepWaitingQuotes(change);
+  saveWaitlist(db, next);
+  waitlistUnsaved = false;
+  applyWaitlist(next);
+}
+
+/** A change the server makes on its own (offers, expiry, a closed tab) goes ahead; a failed save is retried. */
 function setWaitlist(change) {
-  const before = waitState;
   // A Club rake quote lasts as long as its wait (see waitlist-quotes.js).
   const next = keepWaitingQuotes(change);
+  try {
+    saveWaitlist(db, next);
+    waitlistUnsaved = false;
+  } catch (err) {
+    waitlistUnsaved = true;
+    console.error('waitlist save', err);
+  }
+  applyWaitlist(next);
+}
+
+function applyWaitlist(next) {
+  const before = waitState;
   const touched = new Set([...before.offers, ...next.offers].map((o) => o.tableId));
   waitState = next;
-  try { saveWaitlist(db, next); } catch (err) { console.error('waitlist save', err); }
   waitSince = adminWaitlist.trackJoinTimes(waitSince, before, next, Date.now());
   for (const tableId of touched) {
     const table = LIVE_TABLES.get(tableId)?.table;
@@ -787,18 +814,21 @@ function announceExpired(offer, reason) {
   notifyUser(offer.userId, event);
 }
 
-/** Join a table's queue. A Club rake quote is kept with the place, in the same write. */
+/** Join a table's queue. A Club rake quote is kept with the place, in the same write; throws if it cannot be saved. */
 function waitlistJoin(tableId, userId, quote = null) {
   const res = waitlist.join(waitState, userId, { tableId });
-  setWaitlist(res.status === 'queued' && quote ? withQuote(res.state, tableId, userId, quote) : res.state);
+  commitWaitlist(res.status === 'queued' && quote ? withQuote(res.state, tableId, userId, quote) : res.state);
   return res;
 }
 
-/** Leave a queue; a seat the player was holding is passed to the next player. */
-function waitlistLeaveQueue(queueKey, userId) {
+/**
+ * Leave a queue; a seat the player was holding is passed to the next player. `answered`: the player
+ * is told they left, so the change is saved first and this throws if it cannot be.
+ */
+function waitlistLeaveQueue(queueKey, userId, { answered = false } = {}) {
   const wasQueued = waitlist.position(waitState, userId, queueKey) > 0;
   const res = waitlist.leave(waitState, userId, queueKey);
-  setWaitlist(res.state);
+  (answered ? commitWaitlist : setWaitlist)(res.state);
   for (const released of res.released) offerSeat(released.tableId, released.seat);
   return wasQueued || res.released.length > 0;
 }
@@ -833,6 +863,12 @@ function heldSeatFor(tableId, userId, now = Date.now()) {
 }
 
 function sweepWaitlists(now = Date.now()) {
+  if (waitlistUnsaved) {
+    try {
+      saveWaitlist(db, waitState);
+      waitlistUnsaved = false;
+    } catch (err) { console.error('waitlist save retry', err); }
+  }
   const res = waitlist.expire(waitState, now);
   if (!res.expired.length) return;
   setWaitlist(res.state);
@@ -862,7 +898,8 @@ const flipEvents=createFlipEvents(db);
 const goPrizeTables=createGoPrizeTables(db);
 const handleWaitlistRoute = createWaitlistRoutes({
   json, requireUser, limiter: waitlistLimiter, db, liveTables: LIVE_TABLES,
-  getState: () => waitState, commit: setWaitlist, leaveQueue: waitlistLeaveQueue,
+  getState: () => waitState, commit: commitWaitlist,
+  leaveQueue: (queueKey, userId) => waitlistLeaveQueue(queueKey, userId, { answered: true }),
 });
 
 /**
@@ -872,7 +909,7 @@ const handleWaitlistRoute = createWaitlistRoutes({
  */
 function clearWaitlistQueue(queueKey, admin) {
   const res = adminWaitlist.clearQueue(waitState, queueKey);
-  setWaitlist(res.state);
+  commitWaitlist(res.state);
   for (const old of res.released) {
     announceExpired(old, 'cleared');
     offerSeat(old.tableId, old.seat);
@@ -6463,7 +6500,13 @@ wss.on('connection', (ws, req) => {
         const hasRoom = held || evictableBotSeat(table) || table.freeSeatFor(u.id);
         if (!hasRoom) {
           // The seat offer will open the plain table link: the place keeps the quote the player queued with.
-          const queued = waitlistJoin(msg.tableId, u.id, table.spin ? null : msg.quotedRake);
+          let queued;
+          try {
+            queued = waitlistJoin(msg.tableId, u.id, table.spin ? null : msg.quotedRake);
+          } catch (err) {
+            console.error('waitlist join', err);
+            return ws.send(JSON.stringify({ type: 'error', error: WAITLIST_UNSAVED }));
+          }
           if (queued.status !== 'queued') {
             const error = queued.status === 'full' ? 'The waiting list is full' : 'You are on too many waiting lists';
             return ws.send(JSON.stringify({ type: 'error', error }));
@@ -6559,7 +6602,8 @@ wss.on('connection', (ws, req) => {
             Object.assign(player,awayChanges(player,{live:table.handInProgress()}));
           } else cashOutSeat(table, ws.userId, `Cash-out ${table.cfg.name}`);
           notifyWaitlist(msg.tableId);
-        } else if (!hadSeat) {
+        } else if (!hadSeat && !hasLiveSocket(entry, ws.userId)) {
+          // Leaving the page is not leaving the queue while another tab of the player still shows the table.
           waitlistLeave(msg.tableId, ws.userId);
         }
         broadcastState(table);
