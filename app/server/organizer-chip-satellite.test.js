@@ -181,7 +181,9 @@ test('live Cash Chip satellite enforces GG funding, pays bubble remainder, locks
     }
     db = new DatabaseSync(join(srv.dataDir, 'ggpoker.db'));
     db.exec('PRAGMA busy_timeout = 5000');
-    db.prepare('UPDATE tournaments SET start_at=? WHERE id=?').run(iso(-1000), satellite.id);
+    // The hosted satellite would break at :55 like any organizer event. With a chopped first hand, a run in
+    // those minutes outlasts the 60 s wait below, so this satellite has no break.
+    db.prepare('UPDATE tournaments SET start_at=?, break_len_min=0 WHERE id=?').run(iso(-1000), satellite.id);
     const play = await post(`/api/tournaments/${satellite.id}/play`, first.token, {});
     assert.ok(play.tableId);
 
