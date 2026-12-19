@@ -161,9 +161,12 @@ export function createOrganizerChips({ db, now = Date.now }) {
     if (!userIds.length || !db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='organizer_session_credits'").get()) return;
     for (const id of userIds) if (db.prepare("SELECT 1 FROM organizer_session_credits WHERE organizer_id=? AND user_id=? AND state IN ('active','awaiting_payment')").get(organizerId, id)) fail('Ticket and event movements are locked during session credit.', 409, 'session_credit_locked');
   }
-  function requireMembership(organizerId) {
+  function organizerMember(organizerId) {
     const membership = db.prepare("SELECT expires_at FROM organizer_billing_memberships WHERE user_id=? AND role='organizer' AND active=1").get(organizerId);
-    if (!membership || Date.parse(membership.expires_at) <= now()) fail('Active organizer membership required.', 402, 'membership_required');
+    return !!membership && Date.parse(membership.expires_at) > now();
+  }
+  function requireMembership(organizerId) {
+    if (!organizerMember(organizerId)) fail('Active organizer membership required.', 402, 'membership_required');
   }
   // Called by billing.subscribe while its transaction is open, so the chips and paid membership commit together.
   function grantMembership({ organizerId, reference, availableAt = stamp() }) {
@@ -217,7 +220,11 @@ export function createOrganizerChips({ db, now = Date.now }) {
   function balance(organizerId, id) { return rawBalance(orgId(organizerId), `wallet:${userId(id)}`); }
   function account(id) {
     userId(id);
-    return db.prepare("SELECT organizer_id,balance FROM organizer_chip_accounts WHERE account_key=? ORDER BY organizer_id").all(`wallet:${id}`);
+    const stored = db.prepare("SELECT organizer_id,balance FROM organizer_chip_accounts WHERE account_key=? ORDER BY organizer_id").all(`wallet:${id}`);
+    // An organizer on the free week has no membership grant, so no row for their own club yet. List the
+    // club at zero so they can still buy packs for it. Nothing is stored or granted.
+    return stored.some(row => row.organizer_id === id) || !organizerMember(id) ? stored
+      : [...stored, { organizer_id: id, balance: 0 }].sort((a, b) => a.organizer_id - b.organizer_id);
   }
   const openSeat = ({ organizerId, userId: id, tableId, sessionId, amount }) => transaction(db, () => {
     organizerId = ensureOrganizer(organizerId); ensureUser(id); tableId = chipTable(organizerId, tableId); sessionId = text(sessionId, 'sessionId'); amount = integer(amount, 'amount');

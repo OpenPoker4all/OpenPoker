@@ -182,12 +182,13 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     db.prepare('INSERT INTO organizer_billing_ledger(user_id,kind,amount_cents,reference,resource_id,metadata,created_at) VALUES (?,?,?,?,?,?,?)')
       .run(id, kind, amount, reference, resource || null, JSON.stringify(metadata), stamp());
   }
-  // freeWeekOnly: the organizer confirmed this action as free. If the week no longer waives it, refuse
-  // instead of charging a fee they have not been shown; the app then confirms the fee and sends it again.
+  // freeWeekOnly: the organizer confirmed this action without a fee (the free week, or a resume inside
+  // an hour already paid). If it would now be charged, refuse instead of charging a fee they have not
+  // been shown; the app then confirms the fee and sends it again.
   function debit(id, amount, kind, reference, resource, metadata, { freeWeekOnly = false } = {}) {
     ensure(id);
     const waived = PLUGIN_FEE_KINDS.includes(kind) && onFreeWeek(id);
-    if (freeWeekOnly && !waived) fail('Your Organizer free week has ended, so this action now has a fee.', 409, 'free_week_ended');
+    if (freeWeekOnly && !waived) fail('This action is no longer free. Confirm its fee to continue.', 409, 'free_week_ended');
     if (waived) {
       journal(id, kind, 0, reference, resource, { ...metadata, free_week: true, waived_cents: amount });
       return;

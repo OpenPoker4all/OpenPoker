@@ -158,6 +158,19 @@ SELECT COUNT(*) FROM organizer_billing_ledger WHERE kind='cash_hour' AND json_ex
 
 If either returns more, fix the problem in a new build instead.
 
+A build older than `8a5106cf` (released 2026-12-19, 22:11 UTC) also has no free-only
+confirmation: the app marks an action the organizer confirmed as free, and billing refuses
+it uncharged if the free week has ended by the time it arrives. An older build ignores
+that mark. On such a build an action confirmed as free just before the week ends, or from
+a page left open across its end, is charged without the paid question when the organizer
+has paid access and credit. The earliest end of any free week is the answer to this query;
+before that time a rollback to such a build cannot do this, and after it roll back only to
+a build that contains `8a5106cf`:
+
+```sql
+SELECT MIN(expires_at) FROM organizer_free_weeks;
+```
+
 Alternatively restore the latest verified SQLite backup into the volume. Keep the
 failed database for analysis before overwriting it.
 
