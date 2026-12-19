@@ -4,8 +4,10 @@
  * keep their place across a restart.
  *
  * Seat offers are not restored as offers: a restart cashes every seat out and closes the
- * live tables, so a held seat no longer exists. Each holder goes back to the head of the
- * queue the offer came from and is offered a seat again when the table next runs.
+ * live tables, so a held seat no longer exists. Each holder of an offer still open when the
+ * list was last saved goes back to the head of the queue the offer came from and is offered a
+ * seat again when the table next runs. An offer already past its deadline then had expired on
+ * the live server, which drops its holder: it comes back expired, with no place and no quote.
  */
 import * as waitlist from './waitlist.js';
 import { restoreQuotes } from './waitlist-quotes.js';
@@ -21,9 +23,10 @@ export function ensureWaitlistTable(db) {
   )`);
 }
 
-export function saveWaitlist(db, state) {
+export function saveWaitlist(db, state, now = Date.now()) {
   // Club rake quotes ride in the same row, so a queue entry and its quote are saved together.
-  const json = JSON.stringify({ queues: state.queues, offers: state.offers, quotes: state.quotes || {} });
+  // savedAt dates the snapshot, so a restart can tell an offer that had already expired.
+  const json = JSON.stringify({ queues: state.queues, offers: state.offers, quotes: state.quotes || {}, savedAt: now });
   db.prepare(`INSERT INTO waitlist_state (id, state, updated_at) VALUES (1, ?, datetime('now'))
     ON CONFLICT(id) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at`).run(json);
 }
@@ -38,7 +41,9 @@ export function restoreWaitlist(raw) {
     queues[key] = [...new Set(merged.filter(isUserId))];
   };
   for (const [key, ids] of Object.entries(raw?.queues || {})) add(key, ids);
-  const offers = Array.isArray(raw?.offers) ? raw.offers : [];
+  const savedAt = Number(raw?.savedAt);
+  const expiredBySave = (o) => Number.isFinite(savedAt) && Number(o?.deadline) <= savedAt;
+  const offers = (Array.isArray(raw?.offers) ? raw.offers : []).filter((o) => !expiredBySave(o));
   for (const o of [...offers].reverse()) add(String(o?.queueKey || ''), [o?.userId], true);
   const frozen = Object.fromEntries(
     Object.entries(queues).filter(([, ids]) => ids.length).map(([key, ids]) => [key, Object.freeze(ids)]),

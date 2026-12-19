@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { currentRakeNotice, quotedRakeFrom, quotedRakeQuery, shownRakeTerms } from '../src/lib/tableRake.ts';
 import { rakeAboveQuote } from './cash-rake.js';
-import { startServer } from './test-helpers.js';
+import { sleep, startServer } from './test-helpers.js';
 import { DatabaseSync } from 'node:sqlite';
 import path from 'node:path';
 
@@ -203,6 +203,72 @@ test('a player who queued from a Club card is held to its quote when the offered
   }
 });
 
+test('closing one tab keeps the queue place and its quote while another tab has the table open', { timeout: 90000 }, async () => {
+  const TWO_TABS = 'rq-two-tabs';
+  const srv = await startServer();
+  const sockets = [];
+  const open = async (token) => {
+    const sock = srv.socket(token);
+    await sock.opened;
+    sockets.push(sock);
+    return sock;
+  };
+  try {
+    const admin = await srv.login('admin', 'admin123');
+    assert.equal((await srv.post('/api/admin/settings', { token: admin, body: { rake_percent: 3, rake_cap: 200 } })).status, 200);
+    const created = await srv.post('/api/admin/tables', {
+      token: admin,
+      body: { id: TWO_TABS, name: 'Two Tabs Heads-Up', game: 'holdem', sb: 50, bb: 100, min_buyin: 2000, max_buyin: 4000, seats: 2, sort: 0 },
+    });
+    assert.equal(created.status, 200);
+    const register = async (login) => {
+      const res = await srv.post('/api/auth/register', { body: { login, nick: `Nick ${login}`, password: 'disposable-quote-pass' } });
+      assert.equal(res.status, 200, JSON.stringify(res.data));
+      return { token: res.data.token, id: res.data.user.id };
+    };
+    const [b, c] = [await register('rq_tabs_b'), await register('rq_tabs_c')];
+    const bSock = await open(b.token);
+    bSock.send({ type: 'join_table', tableId: TWO_TABS, buyin: 2000 });
+    await bSock.next((m) => m.type === 'state' && m.state.id === TWO_TABS && m.state.actor === b.id && m.state.street === 'preflop', 10000);
+
+    // C queues from a Club card in one tab, then opens the table in a second tab.
+    const tabA = await open(c.token);
+    tabA.send({ type: 'join_table', tableId: TWO_TABS, buyin: 2000, quotedRake: { percent: 3, cap: 200 } });
+    assert.equal((await tabA.nextType('waitlist')).position, 1);
+    const tabB = await open(c.token);
+    tabB.send({ type: 'join_table', tableId: TWO_TABS, observe: true });
+    await tabB.next((m) => m.type === 'joined' && m.tableId === TWO_TABS);
+
+    const waiting = async () => (await srv.get('/api/waitlists/me', { token: c.token })).data.queues
+      .some((q) => q.queueKey === `t:${TWO_TABS}`);
+    const quoted = () => {
+      const store = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'), { readOnly: true });
+      try {
+        return JSON.parse(store.prepare('SELECT state FROM waitlist_state WHERE id = 1').get().state).quotes[`t:${TWO_TABS}`]?.[c.id] ?? null;
+      } finally {
+        store.close();
+      }
+    };
+    await tabA.close();
+    await sleep(500);
+    assert.equal(await waiting(), true, 'the second tab keeps the place');
+    assert.deepEqual(quoted(), { percent: 3, cap: 200 }, 'and the quote with it');
+
+    // Closing the last tab still leaves the queue, as before.
+    await tabB.close();
+    let still = true;
+    for (let i = 0; i < 30 && still; i += 1) {
+      still = await waiting();
+      if (still) await sleep(100);
+    }
+    assert.equal(still, false);
+    assert.equal(quoted(), null);
+  } finally {
+    await Promise.all(sockets.map((s) => s.close()));
+    await srv.stop();
+  }
+});
+
 test('the server keeps a queued player\'s quote for the seat they are offered', () => {
   const server = readFileSync(new URL('./index.js', import.meta.url), 'utf8');
   assert.match(server, /const shownQuote = msg\.quotedRake \?\? quoteFor\(waitState, msg\.tableId, u\.id\);/);
@@ -212,6 +278,8 @@ test('the server keeps a queued player\'s quote for the seat they are offered', 
   assert.match(server, /setWaitlist\(res\.status === 'queued' && quote \? withQuote\(res\.state, tableId, userId, quote\) : res\.state\);/,
     'the place and its quote are one change, saved in one write');
   assert.match(server, /const next = keepWaitingQuotes\(change\);/, 'a quote goes once its player stops waiting');
+  assert.match(server, /\} else if \(!hasLiveSocket\(entry, ws\.userId\)\) \{\n[^\n]*\n\s*waitlistLeave\(id, ws\.userId\);/, 'only the last tab closing leaves the queue');
+  assert.ok(/stopHeartbeat\(\);\n[^\n]*\n\s*try \{ saveWaitlist\(db, waitState\); \}/.test(server), 'a shutdown dates the saved wait list');
   assert.ok(server.indexOf('const rakeHold = shownQuote') < server.indexOf('const held = heldSeatFor(msg.tableId, u.id);'),
     'the quote is checked before the held seat is taken, so a refused seat stays held');
 });
