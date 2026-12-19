@@ -8,6 +8,7 @@
  * queue the offer came from and is offered a seat again when the table next runs.
  */
 import * as waitlist from './waitlist.js';
+import { restoreQuotes } from './waitlist-quotes.js';
 
 const QUEUE_KEY = /^[tg]:.{1,200}$/;
 const isUserId = (v) => Number.isSafeInteger(v) && v > 0;
@@ -21,7 +22,8 @@ export function ensureWaitlistTable(db) {
 }
 
 export function saveWaitlist(db, state) {
-  const json = JSON.stringify({ queues: state.queues, offers: state.offers });
+  // Club rake quotes ride in the same row, so a queue entry and its quote are saved together.
+  const json = JSON.stringify({ queues: state.queues, offers: state.offers, quotes: state.quotes || {} });
   db.prepare(`INSERT INTO waitlist_state (id, state, updated_at) VALUES (1, ?, datetime('now'))
     ON CONFLICT(id) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at`).run(json);
 }
@@ -41,7 +43,7 @@ export function restoreWaitlist(raw) {
   const frozen = Object.fromEntries(
     Object.entries(queues).filter(([, ids]) => ids.length).map(([key, ids]) => [key, Object.freeze(ids)]),
   );
-  return Object.freeze({ ...waitlist.createWaitlist(), queues: Object.freeze(frozen) });
+  return restoreQuotes(Object.freeze({ ...waitlist.createWaitlist(), queues: Object.freeze(frozen) }), raw?.quotes);
 }
 
 /** The saved wait list, or an empty one when nothing (or nothing valid) is stored. */
