@@ -28,3 +28,15 @@ export const FREE_WEEK_START_LABEL = 'Start · free this week';
 export function freeWeekStartConfirm(name: string): string {
   return `Start “${name}”? Table hours are free during your Organizer free week.`;
 }
+
+export const FREE_WEEK_EDIT_LABEL = 'Edit table (free this week · New ID)';
+
+export function freeWeekEditConfirm(name: string, tableId: string): string {
+  return `Edit “${name}”? It is free during your Organizer free week. This retires Table ID ${tableId} and mints a NEW immutable Table ID.`;
+}
+
+export const FREE_WEEK_RESCHEDULE_LABEL = 'Reschedule (free this week)';
+
+export function freeWeekRescheduleConfirm(name: string, when?: string): string {
+  return `Reschedule “${name}”${when ? ` to ${when}` : ''}? It is free during your Organizer free week.`;
+}
