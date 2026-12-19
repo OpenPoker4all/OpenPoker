@@ -36,8 +36,9 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(VERSION);
-    // Install fetches the shell; try once more when that failed (offline, or the server answered with an error).
-    if (!(await cache.match(SHELL))) await cache.addAll([SHELL, '/manifest.webmanifest']).catch(() => undefined);
+    // Fetch the shell again: install may have failed to, or stored it from a release the server no longer
+    // runs (a rollback in between). addAll stores nothing when a request fails, so an install-time shell stays.
+    await cache.addAll([SHELL, '/manifest.webmanifest']).catch(() => undefined);
     // Earlier builds go only once this build has a shell of its own: until then the previous build is
     // what an offline launch opens, and the first page that loads finishes the cleanup.
     if (await cache.match(SHELL)) await dropEarlierCaches();
@@ -62,7 +63,8 @@ self.addEventListener('fetch', (event) => {
           // Only a real app page may become the offline shell, never a file or an error page.
           if (response.ok && (response.headers.get('content-type') || '').includes('text/html')) {
             const copy = response.clone();
-            caches.open(VERSION).then((cache) => cache.put(SHELL, copy)).then(dropEarlierCaches).catch(() => undefined);
+            // waitUntil keeps the worker alive until the shell is stored and earlier builds are dropped.
+            event.waitUntil(caches.open(VERSION).then((cache) => cache.put(SHELL, copy)).then(dropEarlierCaches).catch(() => undefined));
           }
           return response;
         })

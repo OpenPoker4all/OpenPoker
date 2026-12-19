@@ -47,11 +47,11 @@ function cacheStorage(fetchPath) {
 }
 
 /** Load sw.js as build `NEW_CACHE` over the caches other builds left behind, oldest first. */
-async function updatedWorker({ serverHealthy, kept = [OLD_CACHE] }) {
-  const server = { healthy: serverHealthy, online: true };
+async function updatedWorker({ serverHealthy, kept = [OLD_CACHE], beforeActivate = () => undefined }) {
+  const server = { healthy: serverHealthy, online: true, release: 'new build' };
   const fetchPath = async (pathname) => {
     if (!server.online) throw new TypeError('offline');
-    return server.healthy ? page(`new build ${pathname}`) : failure();
+    return server.healthy ? page(`${server.release} ${pathname}`) : failure();
   };
   const caches = cacheStorage(fetchPath);
   for (const name of kept) {
@@ -77,15 +77,19 @@ async function updatedWorker({ serverHealthy, kept = [OLD_CACHE] }) {
     await done;
   };
   await lifecycle('install');
+  beforeActivate(server);
   await lifecycle('activate');
+  /** One page load. Like the browser, it waits only for work the worker handed to waitUntil. */
   const navigate = async () => {
     let answer;
+    const extended = [];
     listeners.get('fetch')({
       request: { method: 'GET', mode: 'navigate', url: `${ORIGIN}/`, destination: 'document' },
       respondWith: (promise) => { answer = promise; },
+      waitUntil: (promise) => { extended.push(promise); },
     });
     const response = await answer;
-    await new Promise((resolve) => setImmediate(resolve));
+    await Promise.all(extended);
     return response;
   };
   return { caches, server, navigate };
@@ -123,6 +127,21 @@ test('a later build’s cache is left for its own worker', async () => {
   assert.deepEqual(await caches.keys(), [LATER_CACHE, NEW_CACHE], 'a page load does not drop it either');
   server.online = false;
   assert.equal((await navigate()).body, 'new build /', 'and this worker still opens its own shell');
+});
+
+test('a server rolled back between install and activation is what opens offline', async () => {
+  const { server, navigate } = await updatedWorker({ serverHealthy: true, beforeActivate: (server) => { server.release = 'restored build'; } });
+
+  server.online = false;
+  assert.equal((await navigate()).body, 'restored build /', 'not the page of the release that was withdrawn');
+});
+
+test('an activation that cannot fetch the page again keeps the one install stored', async () => {
+  const { caches, server, navigate } = await updatedWorker({ serverHealthy: true, beforeActivate: (server) => { server.healthy = false; } });
+
+  assert.deepEqual(await caches.keys(), [NEW_CACHE], 'this build has a shell, so the previous build goes');
+  server.online = false;
+  assert.equal((await navigate()).body, 'new build /');
 });
 
 test('a healthy update drops the previous build and keeps its own shell', async () => {
