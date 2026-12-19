@@ -1,6 +1,8 @@
 import { appLocale } from '../lib/appLocale';
 import { useEffect, useState } from 'react';
 import { marketplaceApi, type ManagementAccount, type ManagementAccess, type ManagementMode } from '../lib/marketplace-api';
+import { freeWeekAccessNote } from '../lib/hostFreeWeek';
+import { useI18n } from '../lib/i18n';
 import '../management-plugins.css';
 
 const modeLabels: Record<ManagementMode, string> = {
@@ -67,7 +69,9 @@ export function ManagementAccessNotice({ name, access, mode, loading, error, onM
   /** End of the Organizer free week, when it covers this access: then nothing was paid for it. */
   freeWeekUntil?: string | null;
 }) {
-  const activeText = freeWeekUntil ? `Included in your Organizer free week until ${dateLabel(freeWeekUntil, 'en-GB')}.`
+  const { t } = useI18n();
+  // The page translator cannot match a sentence with a date in it, so this one is translated here.
+  const activeText = freeWeekUntil ? freeWeekAccessNote(dateLabel(freeWeekUntil), t)
     : `Paid management access active${access?.expires_at ? ` until ${dateLabel(access.expires_at, 'en-GB')}` : ''}.`;
   return <div className={`mg-host-access${access?.active ? ' mg-host-access-active' : ''}`} aria-live="polite">
     <div><strong>{name}</strong><span>{loading ? 'Checking your management access…' : error ? 'Access could not be checked.' : access?.active ? activeText : access?.can_manage && mode !== 'enforce' ? 'Management is available on this installation. Commercial activation is being prepared.' : 'An active paid plugin is required to create this game.'}</span></div>

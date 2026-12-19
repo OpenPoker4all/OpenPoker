@@ -3811,7 +3811,7 @@ const server = http.createServer(async (req, res) => {
       // Preserve the host API's Hold'em fallback and authorize the actual format.
       const game = ['holdem', 'omaha', 'omaha5', 'omaha6', 'shortdeck', 'spingold'].includes(b.game) ? b.game : 'holdem';
       if (!playMoney && !requireManagement(u, tableManagementProduct(game), 'host_table_create', res)) return;
-      const setupPayload = JSON.stringify(b);
+      const setupPayload = JSON.stringify({ ...b, freeWeekOnly: undefined });
       if (usageBilling && !playMoney) { const previous = organizerBilling.replay(u.id, b.idempotencyKey, setupPayload); if (previous) return json(res, 200, { ok: true, ...previous }); }
       const count = db.prepare('SELECT COUNT(*) AS n FROM tables WHERE owner_id = ? AND private = 1').get(u.id).n;
       if (count >= 8) return json(res, 400, { error: 'You already have 8 private tables' });
@@ -3823,7 +3823,7 @@ const server = http.createServer(async (req, res) => {
         const name = String(b.name || `${u.nick}'s Jackpot SNG`).trim().slice(0, 40) || 'Private Jackpot SNG';
         const launch = b.start_at ? Date.parse(b.start_at) : Date.now();
         if (!Number.isFinite(launch) || (b.start_at && launch <= Date.now())) return json(res, 400, { error: 'Choose a future Spin launch time.' });
-        const created = setup({ userId: u.id, kind: 'spin', idempotencyKey: b.idempotencyKey, payload: setupPayload, resourceId: id, create: () => {
+        const created = setup({ userId: u.id, kind: 'spin', idempotencyKey: b.idempotencyKey, payload: setupPayload, resourceId: id, freeWeekOnly: b.freeWeekOnly === true, create: () => {
         if (db.prepare('SELECT COUNT(*) AS n FROM tables WHERE owner_id=? AND private=1').get(u.id).n >= 8) throw Object.assign(new Error('You already have 8 private tables'), { status: 400 });
         db.prepare(`INSERT INTO tables (id,name,game,category,sb,bb,ante,min_buyin,max_buyin,seats,speed,featured,enabled,sort,owner_id,private,bomb_pot)
           VALUES (?,?,?,'Private',?,?,0,?,?,?, ?,0,1,0,?,1,0)`)
@@ -3845,7 +3845,7 @@ const server = http.createServer(async (req, res) => {
       const rake = (playMoney || chipEconomyEnabled) ? validateCashRake({ rakePercent: b.rakePercent === undefined ? 5 : b.rakePercent, rakeCap: b.rakeCap === undefined ? 300 : b.rakeCap }) : null;
       const name = String(b.name || `${u.nick}'s table`).trim().slice(0, 40) || `${u.nick}'s table`;
       const id = `home-${u.id}-${randomBytes(16).toString('base64url')}`;
-      const created = setup({ userId: u.id, kind: 'cash', idempotencyKey: b.idempotencyKey, payload: setupPayload, resourceId: id, create: () => {
+      const created = setup({ userId: u.id, kind: 'cash', idempotencyKey: b.idempotencyKey, payload: setupPayload, resourceId: id, freeWeekOnly: b.freeWeekOnly === true, create: () => {
         if (db.prepare('SELECT COUNT(*) AS n FROM tables WHERE owner_id=? AND private=1').get(u.id).n >= 8) throw Object.assign(new Error('You already have 8 private tables'), { status: 400 });
       db.prepare(`INSERT INTO tables (id,name,game,category,sb,bb,ante,min_buyin,max_buyin,seats,speed,featured,enabled,sort,owner_id,private,bomb_pot)
         VALUES (?,?,?,?,?,?,0,?,?,?, 'Normal',0,1,0,?,1,?)`)
@@ -3937,7 +3937,7 @@ const server = http.createServer(async (req, res) => {
       const hasReloads = Object.values(rules).some(Boolean);
       const setup = playMoney ? playMoneySetup : (options) => organizerBilling.setup(options);
       if (!playMoney && !requireManagement(u, 'tournaments-manager', 'host_tournament_create', res)) return;
-      const setupPayload = JSON.stringify(b);
+      const setupPayload = JSON.stringify({ ...b, freeWeekOnly: undefined });
       if (usageBilling && !playMoney) { const previous = organizerBilling.replay(u.id, b.idempotencyKey, setupPayload); if (previous) return json(res, 200, { ok: true, ...previous }); }
       const activeTournaments = db.prepare("SELECT COUNT(*) AS n FROM tournaments WHERE owner_id=? AND private=1 AND status NOT IN ('completed','cancelled')");
       const count = activeTournaments.get(u.id).n;
@@ -3987,7 +3987,7 @@ const server = http.createServer(async (req, res) => {
         ? (String(b.ticket || '').trim().slice(0, 80) || (RESERVED_TICKET_LABEL.test(String(chipSatelliteTarget.name || '')) ? 'Target Seat' : chipSatelliteTarget.name))
         : String(b.ticket || '').slice(0, 80);
       const id = `home-t-${u.id}-${randomBytes(16).toString('base64url')}`;
-      const created = setup({ userId: u.id, kind: 'tournament', idempotencyKey: b.idempotencyKey, payload: setupPayload, resourceId: id, create: () => {
+      const created = setup({ userId: u.id, kind: 'tournament', idempotencyKey: b.idempotencyKey, payload: setupPayload, resourceId: id, freeWeekOnly: b.freeWeekOnly === true, create: () => {
         if (activeTournaments.get(u.id).n >= 8) throw Object.assign(new Error('You already have 8 active private tournaments'), { status: 400 });
       db.prepare(`INSERT INTO tournaments (id,name,game,buyin,fee,gtd,start_at,status,max_players,entrants,starting_stack,blind_speed,late_reg,format,mode,bounty,ticket,enabled,owner_id,private)
         VALUES (?,?,?,?,?,0,?, 'registering', ?, 0, ?, ?, ?, ?, ?, ?, ?, 1, ?, 1)`)

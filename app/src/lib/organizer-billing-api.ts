@@ -40,6 +40,9 @@ export type ServiceCreditRefund = {
   status: string; external_reference: string | null; reason: string; created_at?: string; updated_at?: string;
 };
 
+/** Sent only when set: an action confirmed with its fee stays the request it always was. */
+export const freeOnly = (freeWeekOnly?: boolean) => (freeWeekOnly ? { freeWeekOnly: true as const } : {});
+
 async function request<T>(path = '', body?: unknown, root = '/api/marketplace/billing'): Promise<T> {
   const token = getToken();
   const response = await fetch(`${root}${path}`, {
@@ -48,7 +51,7 @@ async function request<T>(path = '', body?: unknown, root = '/api/marketplace/bi
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || data.message || `Cererea nu a reușit (${response.status}).`);
+  if (!response.ok) throw Object.assign(new Error(data.error || data.message || `Cererea nu a reușit (${response.status}).`), { status: response.status, code: data.code });
   return data as T;
 }
 
@@ -73,13 +76,13 @@ export const organizerBillingApi = {
   autoRenew: (enabled: boolean, priceCents: number) => request('/auto-renew', { enabled, priceCents }),
   subscribe: (role: 'organizer' | 'contributor', idempotencyKey: string) => request('/subscribe', { role, idempotencyKey }),
   startFreeWeek: () => request<OrganizerFreeWeekStatus>('/free-week', {}),
-  startCash: (id: string, idempotencyKey: string) => request(`/cash/${encodeURIComponent(id)}/start`, { idempotencyKey }),
+  startCash: (id: string, idempotencyKey: string, freeWeekOnly = false) => request(`/cash/${encodeURIComponent(id)}/start`, { idempotencyKey, ...freeOnly(freeWeekOnly) }),
   stopCash: (id: string) => request(`/cash/${encodeURIComponent(id)}/stop`, {}),
-  editCashTable: (id: string, body: { name?: string; sb?: number; bb?: number; min_buyin?: number; max_buyin?: number; seats?: number; rakePercent?: number; rakeCap?: number; bombPot?: boolean; idempotencyKey: string }) =>
-    request<{ ok: true; oldTableId: string; id: string; table: BillingTable }>(`/cash/${encodeURIComponent(id)}/edit`, body),
+  editCashTable: (id: string, body: { name?: string; sb?: number; bb?: number; min_buyin?: number; max_buyin?: number; seats?: number; rakePercent?: number; rakeCap?: number; bombPot?: boolean; idempotencyKey: string }, freeWeekOnly = false) =>
+    request<{ ok: true; oldTableId: string; id: string; table: BillingTable }>(`/cash/${encodeURIComponent(id)}/edit`, { ...body, ...freeOnly(freeWeekOnly) }),
   setCashRake: (id: string, rakePercent: number, rakeCap: number) => request(`/cash/${encodeURIComponent(id)}/rake`, { rakePercent, rakeCap }),
   setSpinRake: (id: string, rakePercent: number) => request(`/spin/${encodeURIComponent(id)}/rake`, { rakePercent }),
-  reschedule: (kind: 'spin' | 'tournament', id: string, startAt: string, idempotencyKey: string) => request(`/${kind}/${encodeURIComponent(id)}/reschedule`, { startAt, idempotencyKey }),
+  reschedule: (kind: 'spin' | 'tournament', id: string, startAt: string, idempotencyKey: string, freeWeekOnly = false) => request(`/${kind}/${encodeURIComponent(id)}/reschedule`, { startAt, idempotencyKey, ...freeOnly(freeWeekOnly) }),
   credit: (userId: number, amountCents: number, reference: string) => request('', { userId, amountCents, reference }, '/api/admin/marketplace/billing/credits'),
   refunds: () => request<{ refunds: ServiceCreditRefund[] }>('', undefined, '/api/admin/marketplace/billing/refunds'),
   reserveRefund: (body: { userId: number; originalReference: string; amountCents: number; requestId: string; reason: string }) => request('', body, '/api/admin/marketplace/billing/refunds'),

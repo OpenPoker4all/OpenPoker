@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { OrganizerFreeWeekStatus } from '../lib/organizer-billing-api';
 import { appLocale } from '../lib/appLocale';
+import { useFreeWeekCovers } from '../lib/useFreeWeekCovers';
 
 const endDay = (iso: string) => new Date(iso).toLocaleDateString(appLocale(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 /** Launch offer: the first organizers use every plugin free for a week, with no payment. */
 export function OrganizerFreeWeek({ week, busy, onStart }: { week: OrganizerFreeWeekStatus; busy: boolean; onStart: () => void }) {
-  if (week.active && week.expires_at) {
+  // The status is a snapshot: the card must stop saying "free" the moment the week ends.
+  const covers = useFreeWeekCovers(week);
+  if (covers && week.expires_at) {
     return (
       <article className="mp-free-week mp-free-week-on" aria-label="Organizer free week">
         <span className="mp-eyebrow">FREE WEEK</span>

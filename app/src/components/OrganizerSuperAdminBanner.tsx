@@ -5,10 +5,13 @@ import { clubCasinoShareUrl, tenantApi } from '../lib/tenant-api';
 import { copyToClipboard } from '../lib/clipboard';
 import { organizerBillingApi, type OrganizerFreeWeekStatus } from '../lib/organizer-billing-api';
 import { OrganizerFreeWeek } from './OrganizerFreeWeek';
+import { FREE_WEEK_STARTED_EVENT, freeWeekClaimConfirm } from '../lib/hostFreeWeek';
+import { useI18n } from '../lib/i18n';
 import '../tenant-hub.css';
 
 export function OrganizerSuperAdminBanner({ userId, onNavigateTab }: { userId: number; onNavigateTab: (tab: 'management' | 'my-casino' | 'my-tables' | 'transfers' | 'nervixpay') => void }) {
   const { navigate } = useApp();
+  const { t } = useI18n();
   const [slug, setSlug] = useState('');
   const [draftSlug, setDraftSlug] = useState('');
   const [casinoUrl, setCasinoUrl] = useState('');
@@ -57,12 +60,14 @@ export function OrganizerSuperAdminBanner({ userId, onNavigateTab }: { userId: n
   }, [userId, reload]);
 
   const startFreeWeek = async () => {
-    if (!freeWeek || !window.confirm(`Start your free Organizer week now? It lasts ${freeWeek.days} days and costs nothing.`)) return;
+    if (!freeWeek || !window.confirm(freeWeekClaimConfirm(freeWeek.days, t))) return;
     setStartingWeek(true);
     setWeekError('');
     try {
       setFreeWeek(await organizerBillingApi.startFreeWeek());
       setReload((count) => count + 1);
+      // Club services beside this banner shows the membership too.
+      window.dispatchEvent(new Event(FREE_WEEK_STARTED_EVENT));
     } catch (failure) {
       setWeekError(failure instanceof Error ? failure.message : 'Could not start your free week. Try again.');
     } finally {

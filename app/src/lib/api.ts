@@ -244,6 +244,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   if (!res.ok) {
     const err = new Error(data?.error || `Request failed (${res.status})`);
     (err as any).status = res.status;
+    (err as any).code = data?.code;
     throw err;
   }
   return data as T;
@@ -287,7 +288,7 @@ function readFileBase64(file: Blob): Promise<string> {
 }
 
 export const api = {
-  hostTable: (data: { name: string; game: string; seats: number; sb: number; bb: number; min_buyin: number; max_buyin: number; bombPot?: boolean; start_at?: string; idempotencyKey?: string; economy?: 'play_money' | 'organizer' }) =>
+  hostTable: (data: { name: string; game: string; seats: number; sb: number; bb: number; min_buyin: number; max_buyin: number; bombPot?: boolean; start_at?: string; idempotencyKey?: string; freeWeekOnly?: boolean; economy?: 'play_money' | 'organizer' }) =>
     request<{ id: string }>('/api/tables/host', { method: 'POST', body: JSON.stringify(data) }),
   hostTables: () => request<{ tables: any[] }>('/api/tables/host'),
   joinTableWaitlist: (tableId: string) =>
