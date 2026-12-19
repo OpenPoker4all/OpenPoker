@@ -99,7 +99,7 @@ import { createAdminTableDuplicateRoute } from './admin-table-duplicate.js';
 import { buildHealthSummary, buildPlatformReport } from './admin-platform.js';
 import { normalizeStartupGrace, startupDeadline, startupHoldConfigured, startupHoldReleased } from './startup-grace.js';
 import { advanceRoomLevel } from './tournament-controls.js';
-import { createStartAttempts } from './tournament-start-attempts.js';
+import { createSweepAttempts } from './tournament-sweep-attempts.js';
 import { TournamentRoomOwner } from './tournament-room-owner.js';
 import { commitMysteryDraw, deleteRoomSnapshot, loadRoomSnapshot, oneStep, saveRoomSnapshot } from './tournament-state.js';
 import { breakSchedule, breakState } from './tournament-clock.js';
@@ -6876,7 +6876,38 @@ setInterval(flushRushQueue, 900).unref();
 
 // Scheduled tournaments move out of registration on their own start time and
 // open their room, so every flight shares one blind clock from that moment.
-const attemptScheduledStart = createStartAttempts();
+// One registering event's share of a scheduler sweep. It throws when its work cannot be done; the
+// sweep reports that and moves on to the next event.
+function sweepScheduledEvent(t, now) {
+  if(t.id.startsWith('play-rotation-') || t.ruleset==='play_holdem_pko' || (isFlipGo(t) && fundedCustomFlip(t.id))){
+    if(!rotationEnabled || Date.parse(t.start_at)>now)return;
+    rotation.fillDue(t,now);
+    startTournament(db.prepare('SELECT * FROM tournaments WHERE id=?').get(t.id));return;
+  }
+  if (isShowcaseId(t.id)) return; // only the showcase keeper starts these, with bots
+  if (isHouseEvent(t)) { applyHouseEvent(t); return; }
+  if (t.private && t.play_money && t.entrants < 2 && Date.parse(t.start_at) <= now &&
+      db.prepare('SELECT 1 FROM sunday_crown_events WHERE tournament_id=?').get(t.id)) {
+    cancelUnderfilledTournament(t, now);
+    return;
+  }
+  if (isStaleEmptyEvent(t, now)) {
+    // A Cash Chip event may hold issued tickets: cancelEvent refunds them; a bare status
+    // change would leave their chips in ticket:<id> with no way back.
+    if (t.chip_economy) {
+      try { cancelUnderfilledTournament(t, now); } catch (error) { console.error('stale Cash Chip event not cancelled', t.id, error); }
+    } else db.prepare("UPDATE tournaments SET enabled=0,status='cancelled' WHERE id=? AND status='registering' AND entrants=0").run(t.id);
+    return;
+  }
+  const start = Date.parse(t.start_at);
+  if (Number.isFinite(start) && start <= Date.now()) {
+    const ready = t.phase_type === 'final' && t.phase_group
+      ? loadResolvedPhaseQualifiers(db, t.phase_group, t.day1_carry_mode || 'best').length > 0
+      : (Number(t.entrants) >= 2 || (isFlipGo(t) && Number(t.entrants) === 1));
+    if (ready) startTournament(t);
+  }
+}
+const scheduledEvents = createSweepAttempts();
 setInterval(() => {
   try {
     if (shuttingDown || startupMaintenance() || !startupTournamentRoomsRestored) return;
@@ -6893,35 +6924,8 @@ setInterval(() => {
     if (showcaseEnabled()) keepShowcaseTournaments();
     else closeShowcaseTournaments();
     const rows = db.prepare("SELECT * FROM tournaments WHERE status = 'registering' AND enabled = 1").all();
-    for (const t of rows) {
-      if(t.id.startsWith('play-rotation-') || t.ruleset==='play_holdem_pko' || (isFlipGo(t) && fundedCustomFlip(t.id))){
-        if(!rotationEnabled || Date.parse(t.start_at)>now)continue;
-        rotation.fillDue(t,now);
-        startTournament(db.prepare('SELECT * FROM tournaments WHERE id=?').get(t.id));continue;
-      }
-      if (isShowcaseId(t.id)) continue; // only the showcase keeper starts these, with bots
-      if (isHouseEvent(t)) { applyHouseEvent(t); continue; }
-      if (t.private && t.play_money && t.entrants < 2 && Date.parse(t.start_at) <= now &&
-          db.prepare('SELECT 1 FROM sunday_crown_events WHERE tournament_id=?').get(t.id)) {
-        cancelUnderfilledTournament(t, now);
-        continue;
-      }
-      if (isStaleEmptyEvent(t, now)) {
-        // A Cash Chip event may hold issued tickets: cancelEvent refunds them; a bare status
-        // change would leave their chips in ticket:<id> with no way back.
-        if (t.chip_economy) {
-          try { cancelUnderfilledTournament(t, now); } catch (error) { console.error('stale Cash Chip event not cancelled', t.id, error); }
-        } else db.prepare("UPDATE tournaments SET enabled=0,status='cancelled' WHERE id=? AND status='registering' AND entrants=0").run(t.id);
-        continue;
-      }
-      const start = Date.parse(t.start_at);
-      if (Number.isFinite(start) && start <= Date.now()) {
-        const ready = t.phase_type === 'final' && t.phase_group
-          ? loadResolvedPhaseQualifiers(db, t.phase_group, t.day1_carry_mode || 'best').length > 0
-          : (Number(t.entrants) >= 2 || (isFlipGo(t) && Number(t.entrants) === 1));
-        if (ready) attemptScheduledStart(t.id, () => startTournament(t));
-      }
-    }
+    for (const t of rows) scheduledEvents.attempt(t.id, () => sweepScheduledEvent(t, now));
+    scheduledEvents.forgetExcept(rows.map((t) => t.id));
     if(rotationEnabled){
       const coverage=rotation.ensureCoverage(now,t=>{
         const room=TOURNAMENT_ROOMS.get(t.id);
