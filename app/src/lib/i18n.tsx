@@ -36,8 +36,8 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (lang === 'en' || dictionary) return;
     let active = true;
-    Promise.all([import('./i18n-dict.json'), import('./i18n-dict-screens.json'), import('./i18n-admin.json')]).then(([core, screens, admin]) => {
-      if (active) setDictionary({ ...core.default, ...screens.default, ...admin.default });
+    Promise.all([import('./i18n-dict.json'), import('./i18n-dict-screens.json'), import('./i18n-dict-clubs.json'), import('./i18n-admin.json')]).then(([core, screens, clubs, admin]) => {
+      if (active) setDictionary({ ...core.default, ...screens.default, ...clubs.default, ...admin.default });
     }).catch(() => { /* Keep the English UI available offline. */ });
     return () => { active = false; };
   }, [lang, dictionary]);
