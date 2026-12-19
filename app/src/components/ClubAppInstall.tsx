@@ -34,10 +34,11 @@ function ShareGlyph() {
   );
 }
 
-function caption(platform: Platform, onClubHost: boolean, promptReady: boolean, clubName: string): string {
+function caption(platform: Platform, onClubHost: boolean, promptReady: boolean): string {
   if (!onClubHost) return 'Opens the club’s own link to install';
-  if (platform === 'ios') return `Adds ${clubName} to your Home Screen`;
-  if (platform === 'android') return promptReady ? 'One tap · no app store needed' : `Adds ${clubName} to your home screen`;
+  // Whole sentences without the club name, so the app translates them.
+  if (platform === 'ios') return 'Adds the club to your Home Screen';
+  if (platform === 'android') return promptReady ? 'One tap · no app store needed' : 'Adds the club to your home screen';
   return promptReady ? 'Installs on this computer' : 'Best on your phone';
 }
 
@@ -97,7 +98,7 @@ export function ClubAppInstall({ clubName, shareUrl, onClubHost, spotlight }: In
           <button type="button" className="th-btn club-app-btn" onClick={() => void install()} disabled={busy} aria-expanded={help ? true : undefined}>
             <PhoneGlyph /> {busy ? 'Opening the installer…' : 'Download the club app'}
           </button>
-          <p className="club-app-note">{caption(platform, onClubHost, promptReady, clubName)}</p>
+          <p className="club-app-note">{caption(platform, onClubHost, promptReady)}</p>
         </>
       )}
       {help === 'ios' && !installed && (
