@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { FREE_WEEK_EDIT_LABEL, FREE_WEEK_HOST_NOTE, FREE_WEEK_RESCHEDULE_LABEL, FREE_WEEK_START_LABEL, freeWeekCoversHosting, freeWeekEditConfirm, freeWeekHostConfirm, freeWeekRescheduleConfirm, freeWeekStartConfirm } from '../src/lib/hostFreeWeek.ts';
+import { FREE_WEEK_EDIT_LABEL, FREE_WEEK_HOST_NOTE, FREE_WEEK_HOURS_NOTE, FREE_WEEK_RESCHEDULE_LABEL, FREE_WEEK_START_LABEL, freeWeekCoversHosting, freeWeekTableStatus, freeWeekEditConfirm, freeWeekHostConfirm, freeWeekRescheduleConfirm, freeWeekStartConfirm } from '../src/lib/hostFreeWeek.ts';
 
 const week = (overrides = {}) => ({ days: 7, limit: 500, remaining: 498, available: false, used: true, active: true, started_at: '2026-12-19T12:00:00Z', expires_at: '2026-12-26T12:00:00Z', ...overrides });
 const NOW = Date.parse('2026-12-20T09:00:00Z');
@@ -63,4 +63,34 @@ test('the free-week host wording is translated', () => {
   for (const text of [...Object.values(FREE_WEEK_HOST_NOTE), FREE_WEEK_START_LABEL, FREE_WEEK_EDIT_LABEL, FREE_WEEK_RESCHEDULE_LABEL]) {
     assert.equal(Object.keys(dictionary[text] ?? {}).length, 30, text);
   }
+});
+
+test('a new organizer sees the free week offer on Overview and can start it there', () => {
+  const banner = fs.readFileSync(new URL('../src/components/OrganizerSuperAdminBanner.tsx', import.meta.url), 'utf8');
+  assert.match(banner, /import \{ OrganizerFreeWeek \} from '\.\/OrganizerFreeWeek'/);
+  assert.match(banner, /organizerBillingApi\.mine\(\)/, 'Overview loads the free week status');
+  assert.match(banner, /<OrganizerFreeWeek week=\{freeWeek\}/, 'Overview shows the same offer card as Membership');
+  assert.match(banner, /organizerBillingApi\.startFreeWeek\(\)/, 'the offer starts from Overview');
+  assert.match(banner, /setReload\(/, 'starting the week refreshes the club status');
+  assert.match(banner, /console\.warn\('Cannot load the organizer free week'/, 'a failed status load is logged, not swallowed');
+  assert.match(banner, /role="alert"/, 'a failed start is shown to the organizer');
+});
+
+test('during the free week the plugin access notice says it is included, not paid', () => {
+  const lobby = fs.readFileSync(new URL('../src/pages/Lobby.tsx', import.meta.url), 'utf8');
+  const plugins = fs.readFileSync(new URL('../src/components/ManagementPlugins.tsx', import.meta.url), 'utf8');
+  assert.match(lobby, /<ManagementAccessNotice [^>]*freeWeekUntil=\{hostFree \? hostFreeWeek\?\.expires_at : null\}/);
+  assert.match(plugins, /freeWeekUntil\?: string \| null/);
+  assert.match(plugins, /Included in your Organizer free week until \$\{dateLabel\(freeWeekUntil, 'en-GB'\)\}\./);
+  assert.match(plugins, /Paid management access active/, 'paying organizers keep the paid wording');
+});
+
+test('during the free week the table list quotes no hourly price', () => {
+  const billing = fs.readFileSync(new URL('../src/components/OrganizerBilling.tsx', import.meta.url), 'utf8');
+  assert.match(billing, /freeWeekOn \? <p aria-label="Cash hourly rate">\{FREE_WEEK_HOURS_NOTE\}<\/p>/);
+  assert.match(billing, /freeWeekOn \? freeWeekTableStatus\(table\.session\?\.active \? 'active' : paid \? 'stopped' : 'ready'\)/);
+  const texts = [FREE_WEEK_HOURS_NOTE, ...['active', 'stopped', 'ready'].map(freeWeekTableStatus)];
+  for (const text of texts) assert.doesNotMatch(text, /\$|USD|charges? Hour|paid/i, text);
+  const onboarding = JSON.parse(fs.readFileSync(new URL('../src/lib/i18n-dict-onboarding.json', import.meta.url), 'utf8'));
+  for (const text of texts) assert.equal(Object.keys(onboarding[text] ?? {}).length, 30, text);
 });

@@ -40,3 +40,11 @@ export const FREE_WEEK_RESCHEDULE_LABEL = 'Reschedule (free this week)';
 export function freeWeekRescheduleConfirm(name: string, when?: string): string {
   return `Reschedule “${name}”${when ? ` to ${when}` : ''}? It is free during your Organizer free week.`;
 }
+
+/** The cash hourly summary while the week covers table hours: no price until the week ends. */
+export const FREE_WEEK_HOURS_NOTE = 'Table hours are free during your Organizer free week. Hourly charges start only after it ends.';
+
+/** A cash table's state in the hosted list while the week covers its hours. */
+export function freeWeekTableStatus(state: 'active' | 'stopped' | 'ready'): string {
+  return `${state} (free this week)`;
+}

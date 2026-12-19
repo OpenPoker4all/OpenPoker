@@ -3,6 +3,8 @@ import { useApp } from '../lib/store';
 import { getToken } from '../lib/api';
 import { clubCasinoShareUrl, tenantApi } from '../lib/tenant-api';
 import { copyToClipboard } from '../lib/clipboard';
+import { organizerBillingApi, type OrganizerFreeWeekStatus } from '../lib/organizer-billing-api';
+import { OrganizerFreeWeek } from './OrganizerFreeWeek';
 import '../tenant-hub.css';
 
 export function OrganizerSuperAdminBanner({ userId, onNavigateTab }: { userId: number; onNavigateTab: (tab: 'management' | 'my-casino' | 'my-tables' | 'transfers' | 'nervixpay') => void }) {
@@ -16,6 +18,10 @@ export function OrganizerSuperAdminBanner({ userId, onNavigateTab }: { userId: n
   const [copied, setCopied] = useState(false);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
+  const [freeWeek, setFreeWeek] = useState<OrganizerFreeWeekStatus | null>(null);
+  const [startingWeek, setStartingWeek] = useState(false);
+  const [weekError, setWeekError] = useState('');
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     let live = true;
@@ -38,7 +44,31 @@ export function OrganizerSuperAdminBanner({ userId, onNavigateTab }: { userId: n
       })
       .catch(() => { if (live) setErr('Could not load your club. Reopen Overview to try again.'); });
     return () => { live = false; };
-  }, [userId]);
+  }, [userId, reload]);
+
+  // The launch offer for new organizers. Only the offer card depends on it: without it, Overview
+  // shows the regular membership pitch.
+  useEffect(() => {
+    let live = true;
+    organizerBillingApi.mine()
+      .then((account) => { if (live) setFreeWeek(account.organizer_free_week ?? null); })
+      .catch((error) => console.warn('Cannot load the organizer free week', error));
+    return () => { live = false; };
+  }, [userId, reload]);
+
+  const startFreeWeek = async () => {
+    if (!freeWeek || !window.confirm(`Start your free Organizer week now? It lasts ${freeWeek.days} days and costs nothing.`)) return;
+    setStartingWeek(true);
+    setWeekError('');
+    try {
+      setFreeWeek(await organizerBillingApi.startFreeWeek());
+      setReload((count) => count + 1);
+    } catch (failure) {
+      setWeekError(failure instanceof Error ? failure.message : 'Could not start your free week. Try again.');
+    } finally {
+      setStartingWeek(false);
+    }
+  };
 
   const saveSlug = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -74,6 +104,8 @@ export function OrganizerSuperAdminBanner({ userId, onNavigateTab }: { userId: n
     <section className="th-setup-banner ow-site" aria-label="Club website">
       <div className="ow-site-label">{active ? 'Membership active' : 'Organizer membership'}</div>
       <h2>{active ? name || 'Your club website' : 'Start your club'}</h2>
+      {freeWeek && <OrganizerFreeWeek week={freeWeek} busy={startingWeek} onStart={() => void startFreeWeek()} />}
+      {weekError && <span role="alert">{weekError}</span>}
       {active && slug ? <>
         <p className="ow-address">{casinoUrl || clubCasinoShareUrl(slug)}</p>
         <div className="ow-site-actions">
