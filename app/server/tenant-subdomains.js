@@ -317,7 +317,13 @@ export function createTenantSubdomains({
     } catch { return false; }
   };
 
-  /** Name and address of a club's own link, for its page head and install manifest; null when no club owns it. */
+  /** The organizer's paid or free-week membership while it runs; without one the club's casino is paused. */
+  const activeOrganizerMembership = (ownerId) => db.prepare("SELECT expires_at FROM organizer_billing_memberships WHERE user_id=? AND role='organizer' AND active=1 AND julianday(expires_at)>julianday(?)").get(ownerId, stamp());
+
+  /**
+   * Name and address of a club's own link, for its page head and install manifest; null when no club owns it.
+   * A paused casino keeps its name but stops publishing its saved description, as its casino page does.
+   */
   function describeClubSite(rawSlug) {
     const check = validateClubSlug(rawSlug);
     if (!check.ok) return null;
@@ -331,7 +337,7 @@ export function createTenantSubdomains({
     return {
       slug: row.slug,
       name: profile?.name || `${owner.nick} Club`,
-      description: profile?.description || '',
+      description: activeOrganizerMembership(row.owner_id) ? profile?.description || '' : '',
       ownerNick: owner.nick,
       url: `https://${row.slug}.${baseDomain}`,
     };
@@ -352,7 +358,7 @@ export function createTenantSubdomains({
     const ownerId = row.owner_id;
     const user = db.prepare('SELECT id, nick, avatar, country FROM users WHERE id=? AND banned=0 AND deleted_at IS NULL').get(ownerId);
     if (!user) return null;
-    const membership = db.prepare("SELECT expires_at FROM organizer_billing_memberships WHERE user_id=? AND role='organizer' AND active=1 AND julianday(expires_at)>julianday(?)").get(ownerId, stamp());
+    const membership = activeOrganizerMembership(ownerId);
     const profile = (() => {
       try { return db.prepare('SELECT name, description, entry_fee_cents FROM organizer_club_profiles WHERE owner_id=?').get(ownerId); } catch { return null; }
     })();

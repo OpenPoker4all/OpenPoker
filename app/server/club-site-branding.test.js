@@ -112,9 +112,11 @@ test('describeClubSite names the club of a slug, and nothing for an unknown slug
   db.exec(`
     CREATE TABLE users(id INTEGER PRIMARY KEY, nick TEXT, avatar TEXT, country TEXT, banned INTEGER DEFAULT 0, deleted_at TEXT);
     CREATE TABLE organizer_club_profiles(owner_id INTEGER PRIMARY KEY, name TEXT, description TEXT, entry_fee_cents INTEGER DEFAULT 100);
-    INSERT INTO users VALUES (1, 'Dan', '', 'RO', 0, NULL), (2, 'Alex', '', 'RO', 0, NULL), (3, 'Gone', '', 'RO', 1, NULL);
-    INSERT INTO organizer_club_profiles VALUES (1, 'Dan Royal Club', 'Nightly poker room', 0);
+    CREATE TABLE organizer_billing_memberships(user_id INTEGER, role TEXT, active INTEGER, expires_at TEXT);
+    INSERT INTO users VALUES (1, 'Dan', '', 'RO', 0, NULL), (2, 'Alex', '', 'RO', 0, NULL), (3, 'Gone', '', 'RO', 1, NULL), (4, 'Mira', '', 'RO', 0, NULL);
+    INSERT INTO organizer_club_profiles VALUES (1, 'Dan Royal Club', 'Nightly poker room', 0), (4, 'Mira Club', 'Weekend freerolls', 0);
   `);
+  db.prepare("INSERT INTO organizer_billing_memberships VALUES (1, 'organizer', 1, ?)").run(new Date(Date.now() + 86400000).toISOString());
   const tenants = createTenantSubdomains({ db, baseDomain: 'openplayers.live' });
   tenants.ensureClubSlug(1, 'Dan Royal Club');
   tenants.ensureClubSlug(2, 'Alex');
@@ -127,6 +129,12 @@ test('describeClubSite names the club of a slug, and nothing for an unknown slug
   assert.equal(tenants.describeClubSite('gone'), null);
   assert.equal(tenants.describeClubSite('nobody-here'), null);
   assert.equal(tenants.describeClubSite('Not A Slug!'), null);
+  tenants.ensureClubSlug(4, 'Mira Club');
+  assert.deepEqual(
+    (({ name, description }) => ({ name, description }))(tenants.describeClubSite('mira-club')),
+    { name: 'Mira Club', description: '' },
+    'a paused club keeps its name but stops publishing its saved description',
+  );
 });
 
 function getWithHost(base, route, host, method = 'GET') {
@@ -169,6 +177,32 @@ test("the server installs a club's own link as the club's app, and the main site
       const other = await getWithHost(server.base, '/manifest.webmanifest', host);
       assert.doesNotMatch(other.body, /Golden Aces/, `${host} keeps the platform app`);
     }
+  } finally {
+    await server.stop();
+  }
+});
+
+test('a paused club link does not publish its saved description, and a broken profile never takes other files offline', async () => {
+  const server = await startServer();
+  try {
+    const owner = (await server.post('/api/auth/register', { body: { login: `pause${Date.now()}`, nick: 'Ioana', password: 'disposable-club-pass' } })).data;
+    writeFixture(server.dataDir, (db) => {
+      db.prepare("INSERT INTO organizer_billing_memberships(user_id,role,active,expires_at) VALUES(?,'organizer',1,?)")
+        .run(owner.user.id, new Date(Date.now() + 86400000).toISOString());
+    });
+    assert.equal((await server.post('/api/organizers/me/profile', { token: owner.token, body: { name: 'Lucky Nines', description: 'Members-only Friday game.', entryFeeCents: 0 } })).status, 200);
+    assert.equal((await server.post('/api/organizers/me/slug', { token: owner.token, body: { slug: 'lucky-nines' } })).status, 200);
+    const description = async () => JSON.parse((await getWithHost(server.base, '/manifest.webmanifest', 'lucky-nines.openplayers.live')).body).description;
+    assert.equal(await description(), 'Members-only Friday game.');
+
+    writeFixture(server.dataDir, (db) => db.prepare('UPDATE organizer_billing_memberships SET active=0 WHERE user_id=?').run(owner.user.id));
+    assert.doesNotMatch(await description(), /Members-only/, 'the paused casino stops publishing its saved description');
+
+    // A profile that can no longer be read must not take down files that carry no branding.
+    const platform = await getWithHost(server.base, '/sw.js', new URL(server.base).host);
+    writeFixture(server.dataDir, (db) => db.exec('ALTER TABLE organizer_club_profiles RENAME COLUMN description TO description_unreadable'));
+    const club = await getWithHost(server.base, '/sw.js', 'lucky-nines.openplayers.live');
+    assert.equal(club.status, platform.status, 'the club link serves the same file as the platform');
   } finally {
     await server.stop();
   }
