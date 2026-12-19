@@ -22,16 +22,23 @@ export function readQuote(quote) {
   return Object.freeze(quote.from === 'table' ? { percent, cap, from: 'table' } : { percent, cap });
 }
 
-/** Whether the player waits for this table: in its own queue, or holding a seat offered from it. */
-export function waitsFor(state, tableId, userId) {
+/**
+ * Whether the player waits for this table: in its own queue, or holding a seat offered from it.
+ * Given `now`, an offer counts only before its deadline, the rule `waitlist.accept` uses for the seat.
+ */
+export function waitsFor(state, tableId, userId, now = null) {
   const queueKey = tableQueue(tableId);
   return (state.queues[queueKey] || []).includes(userId)
-    || state.offers.some((o) => o.tableId === tableId && o.userId === userId && o.queueKey === queueKey);
+    || state.offers.some((o) => o.tableId === tableId && o.userId === userId && o.queueKey === queueKey
+      && (now === null || now < o.deadline));
 }
 
-/** The quote the player is waiting with for this table, or null. */
-export function quoteFor(state, tableId, userId) {
-  if (!waitsFor(state, tableId, userId)) return null;
+/**
+ * The quote the player is waiting with for this table, or null. An offer past its deadline no longer
+ * carries its quote, even before the sweep drops it: the seat can no longer be taken from it either.
+ */
+export function quoteFor(state, tableId, userId, now = Date.now()) {
+  if (!waitsFor(state, tableId, userId, now)) return null;
   return state.quotes?.[tableQueue(tableId)]?.[userId] ?? null;
 }
 

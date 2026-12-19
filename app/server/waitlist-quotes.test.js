@@ -39,7 +39,13 @@ test('the quote is part of the wait: it follows the offer and goes when the wait
   assert.equal(keepWaitingQuotes(quoted), quoted, 'nothing to drop: the same state');
 
   const offered = keepWaitingQuotes(waitlist.offer(quoted, TABLE, 2, 1000).state);
-  assert.deepEqual(quoteFor(offered, TABLE, 7), { percent: 3, cap: 200 }, 'the offered seat keeps the quote');
+  assert.deepEqual(quoteFor(offered, TABLE, 7, 1500), { percent: 3, cap: 200 }, 'the offered seat keeps the quote');
+  // Past the deadline the seat can no longer be taken, so the quote no longer counts, even before the sweep.
+  const { deadline } = offered.offers[0];
+  assert.deepEqual(quoteFor(offered, TABLE, 7, deadline - 1), { percent: 3, cap: 200 });
+  assert.equal(waitlist.accept(offered, 7, TABLE, deadline).status, 'expired');
+  assert.equal(quoteFor(offered, TABLE, 7, deadline), null, 'the same deadline rule as taking the seat');
+  assert.equal(waitsFor(offered, TABLE, 7), true, 'the offer itself stays until the sweep passes the seat on');
   const seated = keepWaitingQuotes(waitlist.accept(offered, 7, TABLE, 1500).state);
   assert.equal(quoteFor(seated, TABLE, 7), null);
   assert.deepEqual(Object.keys(seated.quotes[`t:${TABLE}`]), ['9'], 'only the seated player\'s quote goes');
