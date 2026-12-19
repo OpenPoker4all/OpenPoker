@@ -167,7 +167,7 @@ export function HandHistory() {
     <PageShell activeTop="poker">
       <div className="page">
         <h1 className="page-title">Hand History</h1>
-        <p className="page-sub">Every hand you played is stored locally and can be replayed</p>
+        <p className="page-sub">Each hand you stay seated for until it ends is saved to your account and can be replayed</p>
         <div className="row hist-filters" style={{ marginBottom: 10 }}>
           <input className="admin-input" style={{ width: 260 }} placeholder="Search table or game…" value={q} onChange={(e) => setQ(e.target.value)} />
           <select className="admin-select" value={resFilter} onChange={(e) => setResFilter(e.target.value)}>
@@ -228,9 +228,9 @@ export function Support() {
   const faq = [
     ['Which balance am I using?', 'Free demo balances have no cash value. Paid service credits and organizer Cash Chips are separate when enabled. Cash Chips work only with their issuing organizer, who sets and fulfills any external payment or buyback terms.'],
     ['How do I get chips?', 'Open the Cashier and deposit play money instantly, or claim your daily missions in My Rewards.'],
-    ['Where are my hand histories?', 'Every hand you play is stored locally and can be replayed from Hand History.'],
-    ['Can I play with friends?', 'Yes — open the same table in two browser windows or on two devices on your local network. Bots fill empty seats.'],
-    ['How do I become an admin?', 'Log in with the admin account (admin / admin123) and open the Admin Console from Settings or by visiting #/admin.'],
+    ['Where are my hand histories?', 'A hand is saved to your account when you stay seated until it ends. Hand History shows your 60 most recent hands; Last 1 Year hides any of them older than a year. Open a hand to see its board, pot, result and winner.'],
+    ['Can I play with friends?', 'Yes. Join a Club to play its private tables and tournaments with other members, or meet at any open table in the lobby. Bots fill empty seats.'],
+    ['How do I host my own games?', 'Open Organizers, choose Launch My Casino, then Review membership. Club owners run private tables and tournaments for their members.'],
   ];
   return (
     <PageShell activeTop="poker">
@@ -241,8 +241,8 @@ export function Support() {
           <div className="card">
             <div className="panel-title">FAQ</div>
             {faq.map(([q, a], i) => (
-              <div key={q} className="faq-item" onClick={() => setOpen(i)}>
-                <div className="faq-q">{q}<span>{open === i ? '−' : '+'}</span></div>
+              <div key={q} className="faq-item">
+                <button type="button" className="faq-q" aria-expanded={open === i} onClick={() => setOpen((current) => (current === i ? -1 : i))}>{q}<span aria-hidden="true">{open === i ? '−' : '+'}</span></button>
                 {open === i && <div className="faq-a">{a}</div>}
               </div>
             ))}

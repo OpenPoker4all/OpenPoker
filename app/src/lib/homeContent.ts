@@ -65,7 +65,7 @@ export const HERO_SLIDES: readonly HeroSlide[] = Object.freeze([
 
 export const PROMO_CARDS: readonly PromoCard[] = Object.freeze([
   { key: 'freebie', title: 'Daily Freebie', sub: 'A free gift every day', art: '/assets/promo/freebie.webp', target: { route: '/rewards' } },
-  { key: 'freeroll', title: 'Weekly Freeroll', sub: 'Free entry, real prizes', art: '/assets/promo/freeroll.webp', target: { route: '/tournaments' } },
+  { key: 'freeroll', title: 'Free Tournaments', sub: 'Free entry · Play Money', art: '/assets/promo/freeroll.webp', target: { route: '/tournaments' } },
   { key: 'welcome', title: 'Welcome Bonus', sub: 'New player welcome package', art: '/assets/promo/welcome.webp', target: { route: '/promotions' } },
   { key: 'wheel', title: 'Prize Wheel', sub: 'Spin to win up to 100,000x', art: '/assets/promo/wheel.webp', target: { route: '/rewards' } },
   { key: 'ocean', title: 'OpenPlayers Rewards', sub: 'Collect gems, climb the reef', art: '/assets/promo/rewards.webp', target: { route: '/ocean' } },
@@ -88,9 +88,20 @@ type HomeTable = { id: string; players: number; seats: number; running: boolean;
 /** Games that are tournaments or pools, not sit-down tables you can join from Home. */
 const NOT_WATCHABLE = new Set(['spingold', 'battleroyale', 'flipandgo', 'rush', 'rushplo']);
 
-/** A table with a free seat to suggest under "Jump back in": busiest first, never full. */
+const joinable = <T extends HomeTable>(t: T) => !t.private && !NOT_WATCHABLE.has(t.game) && t.players < t.seats;
+
+/** A table with a free seat to suggest on Home: busiest first, never full. */
 export function suggestedTable<T extends HomeTable>(tables: readonly T[]): T | null {
-  const open = tables.filter((t) => !t.private && !NOT_WATCHABLE.has(t.game) && t.players < t.seats);
+  const open = tables.filter(joinable);
   if (!open.length) return null;
   return open.slice().sort((a, b) => b.players - a.players || b.avgPot - a.avgPot)[0];
+}
+
+/** The Home seat card: the table the player last sat at when it still has a free seat
+ *  ("Jump back in"), otherwise an honest suggestion ("Open seat now"). */
+export function homeSeat<T extends HomeTable>(tables: readonly T[], recent: { id: string } | null): { table: T; recent: boolean } | null {
+  const mine = recent ? tables.find((t) => t.id === recent.id && joinable(t)) : undefined;
+  if (mine) return { table: mine, recent: true };
+  const suggestion = suggestedTable(tables);
+  return suggestion ? { table: suggestion, recent: false } : null;
 }

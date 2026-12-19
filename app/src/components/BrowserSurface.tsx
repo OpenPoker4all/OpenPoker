@@ -1,13 +1,11 @@
 import React from 'react';
-import { artworkSize, useSamsungPaint } from '../lib/browserColors';
+import { artworkSize, samsungPaintActive } from '../lib/browserColors';
 import './browser-surface.css';
 
 // Samsung's night filter changes CSS and image pixels even with color-scheme:
 // dark. A small decorative canvas keeps the authored colors in both modes.
 // Leave native controls, labels, hit targets and accessibility semantics intact.
-const enabled = typeof window !== 'undefined' && !(navigator as Navigator & { standalone?: boolean }).standalone && useSamsungPaint(navigator.userAgent,
-  window.matchMedia('(display-mode: browser)').matches,
-  window.matchMedia('(forced-colors: active)').matches);
+const enabled = samsungPaintActive();
 
 function paint(canvas: HTMLCanvasElement | null) {
   if (!canvas?.parentElement) return;

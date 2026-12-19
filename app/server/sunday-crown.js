@@ -131,6 +131,40 @@ export function publicSundayCrowns(db, owner) {
     AND t.buyin=0 AND t.fee=0 AND t.status IN ('registering','running')`).all(owner);
 }
 
+// Open editions come first, so finals in progress cannot fill the list and hide them.
+const NETWORK_CROWN_LIMIT = 5;
+// A final still marked running this long after its start is stuck, not live.
+const NETWORK_CROWN_RUNNING_DAYS = 0.5;
+const hasTable = (db, name) => Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name));
+
+// The network lobby shows the same published freerolls that each active Club website
+// already distributes, so a player can find Sunday Crown without knowing the Club first.
+export function upcomingSundayCrowns(db, now = Date.now()) {
+  if (!['sunday_crown_events', 'organizer_club_slugs', 'organizer_billing_memberships'].every((t) => hasTable(db, t))) return [];
+  const profiles = hasTable(db, 'organizer_club_profiles');
+  const stamp = new Date(now).toISOString();
+  const rows = db.prepare(`SELECT t.id,t.name,t.status,t.start_at,t.entrants,t.max_players,i.token AS clubInvite,
+      e.owner_id,u.nick,sl.slug${profiles ? ',cp.name AS club_name' : ''}
+    FROM sunday_crown_events e
+    JOIN sunday_crown_series s ON s.owner_id=e.owner_id AND s.enabled=1
+    JOIN tournaments t ON t.id=e.tournament_id AND t.owner_id=e.owner_id
+    JOIN tournament_invites i ON i.tournament_id=t.id
+    JOIN users u ON u.id=e.owner_id AND u.banned=0 AND u.deleted_at IS NULL
+    JOIN organizer_billing_memberships m ON m.user_id=e.owner_id AND m.role='organizer' AND m.active=1
+      AND julianday(m.expires_at)>julianday(?)
+    JOIN organizer_club_slugs sl ON sl.owner_id=e.owner_id
+    ${profiles ? 'LEFT JOIN organizer_club_profiles cp ON cp.owner_id=e.owner_id' : ''}
+    WHERE t.enabled=1 AND t.private=1 AND t.play_money=1 AND t.chip_economy=0 AND t.buyin=0 AND t.fee=0
+      AND ((t.status='registering' AND julianday(t.start_at)>julianday(?))
+        OR (t.status='running' AND julianday(t.start_at)>julianday(?)-?))
+    ORDER BY t.status='registering' DESC, t.start_at ASC LIMIT ?`).all(stamp, stamp, stamp, NETWORK_CROWN_RUNNING_DAYS, NETWORK_CROWN_LIMIT);
+  return rows.map((row) => ({
+    id: row.id, name: row.name, status: row.status, startAt: row.start_at,
+    entrants: Number(row.entrants) || 0, maxPlayers: Number(row.max_players) || 100, clubInvite: row.clubInvite,
+    club: { ownerId: row.owner_id, ownerNick: row.nick, slug: row.slug, name: row.club_name || `${row.nick} Club` },
+  }));
+}
+
 // Called at the managed room's final hand. Only scheduled editions can publish results.
 export function recordCrownPlaces(db, id, winner, finished) {
   if (!db.prepare('SELECT 1 FROM sunday_crown_events WHERE tournament_id=?').get(id)) return;

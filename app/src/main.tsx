@@ -5,6 +5,7 @@ import { AppProvider } from './lib/store';
 import { WaitlistProvider } from './lib/waitlistState';
 import { I18nProvider } from './lib/i18n';
 import { VersionGate } from './components/VersionGate';
+import { markSamsungPaint } from './lib/browserColors';
 import './styles.css';
 import './design-v2.css';
 import './vivid.css';
@@ -128,11 +129,13 @@ import './player-services.css';
 import './game-lobbies.css';
 import './game-dialogs.css';
 import './casino-rooms.css';
+import './samsung-gradient-text.css';
 
 // Remove credentials retained by older clients, even for already signed-in users.
 try { localStorage.removeItem('ggpoker.rememberPassword'); } catch { /* storage unavailable */ }
 try { sessionStorage.removeItem('ggpoker.pendingLogin'); } catch { /* storage unavailable */ }
 
+markSamsungPaint();
 createRoot(document.getElementById('root')!).render(
   <VersionGate>
     <I18nProvider>
