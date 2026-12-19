@@ -127,6 +127,7 @@ test('a player who queued from a Club card is held to its quote when the offered
   const PASSWORD = 'disposable-quote-pass';
   const srv = await startServer();
   const sockets = [];
+  let again = null;
   try {
     const admin = await srv.login('admin', 'admin123');
     assert.equal((await srv.post('/api/admin/settings', { token: admin, body: { rake_percent: 3, rake_cap: 200 } })).status, 200);
@@ -156,46 +157,61 @@ test('a player who queued from a Club card is held to its quote when the offered
     assert.equal((await cSock.nextType('waitlist')).position, 1, 'the Club card quoted 3%, the table takes 3%: C queues');
 
     // The default rake rises and the server restarts: the table comes back at 5%, and C still waits.
+    // The server stops while C is still connected (a dropped socket on a running server leaves the queue).
     assert.equal((await srv.post('/api/admin/settings', { token: admin, body: { rake_percent: 5 } })).status, 200);
-    await Promise.all(sockets.splice(0).map((s) => s.close()));
     await srv.stop('SIGTERM');
-    const again = await startServer({ dataDir: srv.dataDir });
-    try {
-      const token = await again.login(c.login, PASSWORD);
-      const sock = again.socket(token);
-      await sock.opened;
-      // The seat offer opens the plain table link, with no quote: the one C queued with stands in.
-      sock.send({ type: 'join_table', tableId: WAIT_TABLE, buyin: 2000 });
-      const notice = await sock.nextType('rake_notice');
-      assert.match(notice.notice, /now 5%, cap 200\. The Club page showed 3%, cap 200\./);
-      const watching = await sock.next((m) => m.type === 'state' && m.state.id === WAIT_TABLE, 5000);
-      assert.ok(!watching.state.players.some((p) => p.isMe), 'C is not seated at the higher rake');
-
-      // Confirming the terms the notice showed seats C, and the kept quote goes.
-      sock.send({ type: 'join_table', tableId: WAIT_TABLE, buyin: 2000, quotedRake: { percent: 5, cap: 200, from: 'table' } });
-      await sock.next((m) => m.type === 'state' && m.state.id === WAIT_TABLE && m.state.players.some((p) => p.isMe), 10000);
+    await Promise.all(sockets.splice(0).map((s) => s.close()));
+    const saved = () => {
       const store = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'), { readOnly: true });
       try {
-        assert.equal(store.prepare('SELECT COUNT(*) AS n FROM waitlist_rake_quotes').get().n, 0, 'a seated player keeps no quote');
+        return JSON.parse(store.prepare('SELECT state FROM waitlist_state WHERE id = 1').get().state);
       } finally {
         store.close();
       }
-      sock.send({ type: 'leave_table', tableId: WAIT_TABLE });
-      await sock.close();
-    } finally {
-      await again.stop();
-    }
+    };
+    const queueKey = `t:${WAIT_TABLE}`;
+    const before = saved();
+    assert.deepEqual(before.queues[queueKey], [c.id], 'C still waits');
+    assert.deepEqual(before.quotes[queueKey], { [c.id]: { percent: 3, cap: 200 } }, 'the quote is saved with the place, in the same row');
+
+    again = await startServer({ dataDir: srv.dataDir });
+    const token = await again.login(c.login, PASSWORD);
+    const sock = again.socket(token);
+    await sock.opened;
+    sockets.push(sock);
+    // The tab reconnects with no quote of its own: it watches, and the kept quote explains the new rake.
+    sock.send({ type: 'join_table', tableId: WAIT_TABLE, buyin: 2000, rejoin: true });
+    const reconnectNotice = await sock.nextType('rake_notice');
+    assert.match(reconnectNotice.notice, /now 5%, cap 200\. The Club page showed 3%, cap 200\./);
+    // The seat offer opens the plain table link, with no quote: the one C queued with stands in.
+    sock.send({ type: 'join_table', tableId: WAIT_TABLE, buyin: 2000 });
+    const notice = await sock.nextType('rake_notice');
+    assert.match(notice.notice, /now 5%, cap 200\. The Club page showed 3%, cap 200\./);
+    const watching = await sock.next((m) => m.type === 'state' && m.state.id === WAIT_TABLE, 5000);
+    assert.ok(!watching.state.players.some((p) => p.isMe), 'C is not seated at the higher rake');
+
+    // Confirming the terms the notice showed seats C, and the kept quote goes with the wait.
+    sock.send({ type: 'join_table', tableId: WAIT_TABLE, buyin: 2000, quotedRake: { percent: 5, cap: 200, from: 'table' } });
+    await sock.next((m) => m.type === 'state' && m.state.id === WAIT_TABLE && m.state.players.some((p) => p.isMe), 10000);
+    sock.send({ type: 'leave_table', tableId: WAIT_TABLE });
+    await again.stop('SIGTERM');
+    assert.deepEqual(saved().quotes, {}, 'a seated player keeps no quote');
   } finally {
     await Promise.all(sockets.map((s) => s.close()));
+    await again?.stop();
+    await srv.stop();
   }
 });
 
 test('the server keeps a queued player\'s quote for the seat they are offered', () => {
   const server = readFileSync(new URL('./index.js', import.meta.url), 'utf8');
-  assert.match(server, /const shownQuote = msg\.quotedRake \?\? \(waitsFor\(waitState, msg\.tableId, u\.id\) \? waitQuotes\.quoteFor\(msg\.tableId, u\.id\) : null\);/);
+  assert.match(server, /const shownQuote = msg\.quotedRake \?\? quoteFor\(waitState, msg\.tableId, u\.id\);/);
   assert.match(server, /const rakeHold = shownQuote && !table\.spin \? rakeNoticeFor\(table, shownQuote\) : null;/);
-  assert.match(server, /if \(msg\.quotedRake && !table\.spin\) waitQuotes\.remember\(msg\.tableId, u\.id, msg\.quotedRake\);/);
-  assert.match(server, /waitQuotes\.prune\(\(tableId, userId\) => waitsFor\(next, tableId, userId\)\)/, 'a quote goes once its player stops waiting');
+  assert.match(server, /const reconnectQuote = msg\.quotedRake \?\? quoteFor\(waitState, msg\.tableId, u\.id\);/, 'a reconnect checks the kept quote too');
+  assert.match(server, /const queued = waitlistJoin\(msg\.tableId, u\.id, table\.spin \? null : msg\.quotedRake\);/);
+  assert.match(server, /setWaitlist\(res\.status === 'queued' && quote \? withQuote\(res\.state, tableId, userId, quote\) : res\.state\);/,
+    'the place and its quote are one change, saved in one write');
+  assert.match(server, /const next = keepWaitingQuotes\(change\);/, 'a quote goes once its player stops waiting');
   assert.ok(server.indexOf('const rakeHold = shownQuote') < server.indexOf('const held = heldSeatFor(msg.tableId, u.id);'),
     'the quote is checked before the held seat is taken, so a refused seat stays held');
 });

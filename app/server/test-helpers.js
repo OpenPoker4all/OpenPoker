@@ -152,7 +152,12 @@ function openSocket(port, token) {
     send: (msg) => ws.send(JSON.stringify(msg)),
     next,
     nextType: (type, timeoutMs) => next((m) => m.type === type, timeoutMs),
-    close: () => new Promise((resolve) => { ws.once('close', resolve); ws.terminate(); }),
+    // Resolves at once for a socket the server already closed (its close event has been and gone).
+    close: () => new Promise((resolve) => {
+      if (ws.readyState === WebSocket.CLOSED) return resolve();
+      ws.once('close', resolve);
+      ws.terminate();
+    }),
   };
 }
 
