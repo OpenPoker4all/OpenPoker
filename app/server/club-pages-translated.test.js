@@ -13,8 +13,9 @@ const read = (file) => fs.readFileSync(path.join(APP, 'src', file), 'utf8');
 const dictionary = { ...JSON.parse(read('lib/i18n-dict.json')), ...JSON.parse(read('lib/i18n-dict-screens.json')) };
 const LANGUAGES = Object.keys(dictionary.Previous);
 
-// The pages players see when they find, open and join a club, and the sign-in page they are sent to.
-const PLAYER_PAGES = ['pages/Organizers.tsx', 'pages/ClubCasinoSite.tsx', 'components/ClubAppInstall.tsx', 'components/ClubCoupons.tsx', 'pages/Login.tsx'];
+// The pages players see when they find, open and join a club, the sign-in page they are sent to,
+// and the free week offer that makes them an Organizer.
+const PLAYER_PAGES = ['pages/Organizers.tsx', 'pages/ClubCasinoSite.tsx', 'components/ClubAppInstall.tsx', 'components/ClubCoupons.tsx', 'pages/Login.tsx', 'components/OrganizerFreeWeek.tsx'];
 
 // Stays in English on purpose: payment instructions and fee splits, legal terms (the English wording is
 // authoritative), brand names and units, addresses, and the demo-only shortcut.
