@@ -180,6 +180,8 @@ test('a dropped connection keeps the seat; leaving cashes out exactly once', asy
   first.send({ type: 'join_table', tableId: TABLE, buyin: MIN_BUYIN });
   const joined = await first.nextType('joined');
   assert.equal(typeof joined.seat, 'number');
+  // The seat names the account the server seated, which Home uses for Jump back in.
+  assert.equal(joined.userId, (await srv.get('/api/me', { token: player })).data.user.id);
   assert.equal(await srv.balance(player), start - MIN_BUYIN);
 
   await first.close();

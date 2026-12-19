@@ -5,6 +5,7 @@ import { AppProvider } from './lib/store';
 import { WaitlistProvider } from './lib/waitlistState';
 import { I18nProvider } from './lib/i18n';
 import { VersionGate } from './components/VersionGate';
+import { markSamsungPaint } from './lib/browserColors';
 import './styles.css';
 import './design-v2.css';
 import './vivid.css';
@@ -128,6 +129,9 @@ import './player-services.css';
 import './game-lobbies.css';
 import './game-dialogs.css';
 import './casino-rooms.css';
+// Solid text under Samsung's night filter. Its rules only apply there and are !important,
+// so they hold over the brand colours that follow.
+import './samsung-gradient-text.css';
 // Brand colours stay last so they win over every older page skin.
 import './brand-colors.css';
 import './phone-clarity.css';
@@ -137,6 +141,7 @@ import { installAutoSurfaces } from './components/autoSurfaces';
 try { localStorage.removeItem('ggpoker.rememberPassword'); } catch { /* storage unavailable */ }
 try { sessionStorage.removeItem('ggpoker.pendingLogin'); } catch { /* storage unavailable */ }
 
+markSamsungPaint();
 createRoot(document.getElementById('root')!).render(
   <VersionGate>
     <I18nProvider>

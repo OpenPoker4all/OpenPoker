@@ -5,7 +5,7 @@ import { useApp } from '../../lib/store';
 import type { HomeTarget } from '../../lib/homeContent';
 import { playMoney, playName, tournamentMoney, usesWholePlayChips } from '../../lib/tournamentMoney';
 import {
-  agoLabel, durationLabel, nextUtcMidnight, pickLiveSeries, readRecentTable, type SeriesEvent,
+  agoLabel, durationLabel, nextUtcMidnight, pickLiveSeries, readOwnRecentTable, type SeriesEvent,
 } from '../../lib/forYou';
 import { appLocale } from '../../lib/appLocale';
 
@@ -96,7 +96,7 @@ export function ForYouRow({ tables, busiest, onTarget, onJoin }: Props) {
   const { user } = useApp();
   const { now, daily, ocean, events } = useForYouData(user?.id ?? null);
 
-  const recent = readRecentTable();
+  const recent = readOwnRecentTable(user?.id);
   const recentTable = recent ? tables.find((t) => t.id === recent.id && !t.private) : undefined;
   const seatTable = recentTable || busiest[0];
   const series = pickLiveSeries(events, now, guaranteeCents);
