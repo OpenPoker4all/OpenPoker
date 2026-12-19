@@ -100,15 +100,20 @@ export const FREE_WEEK_HOST_CONFIRM: Readonly<Record<HostKind, string>> = Object
   spin: 'Create Spin & Go “{name}”? It is free during your Organizer free week.',
 });
 
+// A table made or started free keeps running after the week, and each hour is then charged without
+// another question. The free confirmation is the one moment the organizer is asked, so it says so.
+export const FREE_WEEK_HOURS_AFTER = 'After the free week ends, each hour a table runs is charged upfront, automatically, from your service credits.';
+
 export function freeWeekHostConfirm(kind: HostKind, name: string, t: Translate = untranslated): string {
-  return fill(t(FREE_WEEK_HOST_CONFIRM[kind]), { name });
+  const question = fill(t(FREE_WEEK_HOST_CONFIRM[kind]), { name });
+  return kind === 'cash' ? `${question} ${t(FREE_WEEK_HOURS_AFTER)}` : question;
 }
 
 export const FREE_WEEK_START_LABEL = 'Start · free this week';
 export const FREE_WEEK_START_CONFIRM = 'Start “{name}”? Table hours are free during your Organizer free week.';
 
 export function freeWeekStartConfirm(name: string, t: Translate = untranslated): string {
-  return fill(t(FREE_WEEK_START_CONFIRM), { name });
+  return `${fill(t(FREE_WEEK_START_CONFIRM), { name })} ${t(FREE_WEEK_HOURS_AFTER)}`;
 }
 
 export const FREE_WEEK_EDIT_LABEL = 'Edit table (free this week · New ID)';

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
   FREE_WEEK_ACCESS_NOTE, FREE_WEEK_CLAIM_CONFIRM, FREE_WEEK_EDIT_CONFIRM, FREE_WEEK_EDIT_LABEL, FREE_WEEK_EDIT_NOTE, FREE_WEEK_EDIT_SAVE_LABEL,
-  FREE_WEEK_HOST_CONFIRM, FREE_WEEK_HOST_NOTE, FREE_WEEK_HOURS_NOTE, FREE_WEEK_RESCHEDULE_AT_CONFIRM, FREE_WEEK_RESCHEDULE_CONFIRM,
+  FREE_WEEK_HOST_CONFIRM, FREE_WEEK_HOST_NOTE, FREE_WEEK_HOURS_AFTER, FREE_WEEK_HOURS_NOTE, FREE_WEEK_RESCHEDULE_AT_CONFIRM, FREE_WEEK_RESCHEDULE_CONFIRM,
   FEE_DECLINED, FREE_WEEK_ENDED_CODE, FREE_WEEK_RESCHEDULE_LABEL, FREE_WEEK_START_CONFIRM, FREE_WEEK_START_LABEL, FREE_WEEK_STARTED_EVENT, confirmFreeOrPaid, freeWeekAccessNote,
   freeWeekClaimConfirm, freeWeekCoversHosting, freeWeekEditConfirm, freeWeekHostConfirm, freeWeekRescheduleConfirm, freeWeekStartConfirm,
   askFeeQuestion, freeWeekTableStatus, freeWeekTimeLeft, paidQuestionOf, sendWithFeeConsent,
@@ -35,7 +35,7 @@ test('during the free week the host form and its confirmation promise no charge'
   }
   assert.ok(Object.isFrozen(FREE_WEEK_HOST_NOTE));
   assert.doesNotMatch(FREE_WEEK_START_LABEL, /\$|USD/);
-  assert.match(freeWeekStartConfirm('Friday Game'), /^Start “Friday Game”\? Table hours are free during your Organizer free week\.$/);
+  assert.equal(freeWeekStartConfirm('Friday Game'), `Start “Friday Game”? Table hours are free during your Organizer free week. ${FREE_WEEK_HOURS_AFTER}`);
 });
 
 test('editing and rescheduling during the free week quote no fee', () => {
@@ -235,21 +235,43 @@ test('the free-week questions and the access notice are shown in the player\'s l
   }
   const german = (text) => lookupTranslation(dictionary, text, 'de') ?? text;
   const asked = freeWeekHostConfirm('cash', 'Friday Game', german);
-  assert.equal(asked, dictionary[FREE_WEEK_HOST_CONFIRM.cash].de.replace('{name}', 'Friday Game'));
+  assert.equal(asked, `${dictionary[FREE_WEEK_HOST_CONFIRM.cash].de.replace('{name}', 'Friday Game')} ${dictionary[FREE_WEEK_HOURS_AFTER].de}`);
   assert.notEqual(asked, freeWeekHostConfirm('cash', 'Friday Game'));
   assert.match(freeWeekEditConfirm('Friday Game', 'home-2-abc', german), /Friday Game.*home-2-abc|home-2-abc.*Friday Game/);
   assert.equal(freeWeekRescheduleConfirm('Friday Game', '20.12., 21:00', german), dictionary[FREE_WEEK_RESCHEDULE_AT_CONFIRM].de.replace('{name}', 'Friday Game').replace('{when}', '20.12., 21:00'));
-  assert.equal(freeWeekStartConfirm('Friday Game', german), dictionary[FREE_WEEK_START_CONFIRM].de.replace('{name}', 'Friday Game'));
+  assert.equal(freeWeekStartConfirm('Friday Game', german), `${dictionary[FREE_WEEK_START_CONFIRM].de.replace('{name}', 'Friday Game')} ${dictionary[FREE_WEEK_HOURS_AFTER].de}`);
   assert.equal(freeWeekAccessNote('26.12.2026', german), dictionary[FREE_WEEK_ACCESS_NOTE].de.replace('{date}', '26.12.2026'));
   assert.equal(freeWeekClaimConfirm(7), 'Start your free Organizer week now? It lasts 7 days and costs nothing.');
   assert.equal(freeWeekClaimConfirm(7, german), dictionary[FREE_WEEK_CLAIM_CONFIRM].de.replace('{n}', '7'));
   // A table name is text: it is never read as a template or a replacement pattern.
-  assert.equal(freeWeekHostConfirm('cash', '{name} $& {id}'), 'Create table “{name} $& {id}”? It is free during your Organizer free week.');
+  assert.equal(freeWeekHostConfirm('cash', '{name} $& {id}'), `Create table “{name} $& {id}”? It is free during your Organizer free week. ${FREE_WEEK_HOURS_AFTER}`);
   for (const [file, call] of [['../src/components/OrganizerBilling.tsx', /freeWeekClaimConfirm\(account\.organizer_free_week\?\.days \?\? 7, t\)/], ['../src/components/OrganizerSuperAdminBanner.tsx', /freeWeekClaimConfirm\(freeWeek\.days, t\)/]]) {
     assert.match(read(file), /const \{ t \} = useI18n\(\);/, file);
     assert.match(read(file), call, file);
   }
   assert.match(read('../src/pages/Lobby.tsx'), /const \{ t \} = useI18n\(\);/);
+});
+
+// A table made or started free keeps running after the week, and then each hour is charged without
+// another question. The free confirmation is the one moment the organizer is asked, so it says so.
+test('a free cash table\'s confirmations say its hours are charged once the week ends', () => {
+  assert.match(FREE_WEEK_HOURS_AFTER, /^After the free week ends, each hour a table runs is charged upfront, automatically, from your service credits\.$/);
+  assert.ok(freeWeekHostConfirm('cash', 'Friday Game').endsWith(` ${FREE_WEEK_HOURS_AFTER}`), 'creating a cash table');
+  assert.ok(freeWeekStartConfirm('Friday Game').endsWith(` ${FREE_WEEK_HOURS_AFTER}`), 'starting a cash table');
+  for (const kind of ['tournament', 'spin']) {
+    assert.doesNotMatch(freeWeekHostConfirm(kind, 'Friday Game'), /each hour/, `${kind}: no table hours to charge`);
+  }
+  // A table called after the sentence's own words is still only a name.
+  assert.equal(freeWeekStartConfirm('{name}').split('{name}').length, 2);
+
+  const translations = freeWeekTexts()[FREE_WEEK_HOURS_AFTER] ?? {};
+  assert.equal(Object.keys(translations).length, 30);
+  assert.equal(translations.en, FREE_WEEK_HOURS_AFTER);
+  for (const [language, text] of Object.entries(translations)) {
+    assert.ok(text.trim().length > 20, language);
+    if (language !== 'en') assert.notEqual(text, FREE_WEEK_HOURS_AFTER, `${language} is translated`);
+    assert.doesNotMatch(text, /\{|\}/, `${language} has no placeholder`);
+  }
 });
 
 test('starting the free week refreshes the membership status shown beside it', () => {
