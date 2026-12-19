@@ -40,7 +40,8 @@ import { gameRules } from '../lib/gameRules';
 import { PROMO_ART } from '../lib/promoArt';
 import { marketplaceApi, type ManagementAccount } from '../lib/marketplace-api';
 import { ManagementAccessNotice } from '../components/ManagementPlugins';
-import { organizerBillingApi, type OrganizerBillingConfig } from '../lib/organizer-billing-api';
+import { organizerBillingApi, type OrganizerBillingConfig, type OrganizerFreeWeekStatus } from '../lib/organizer-billing-api';
+import { FREE_WEEK_HOST_NOTE, freeWeekCoversHosting, freeWeekHostConfirm } from '../lib/hostFreeWeek';
 import { cashChips } from '../lib/organizer-chips-api';
 import { tableStakes } from '../lib/tableStakes';
 import { playMoney } from '../lib/tournamentMoney';
@@ -136,6 +137,7 @@ export function Lobby() {
   const [hostKind, setHostKind] = useState<'cash' | 'tournament' | 'spin'>(hostQuery === 'spin' || hostQuery === 'tournament' ? hostQuery : 'cash');
   const [hostSpinForm, setHostSpinForm] = useState({ name: '', stake: 5000, rakePercent: 5, start_at: '' });
   const [hostBilling, setHostBilling] = useState<OrganizerBillingConfig | null>(null);
+  const [hostFreeWeek, setHostFreeWeek] = useState<OrganizerFreeWeekStatus | null>(null);
   const hostKeys = useRef(new Map<string, string>());
   const [hostManagement, setHostManagement] = useState<ManagementAccount | null>(null);
   const [hostAccessLoading, setHostAccessLoading] = useState(false);
@@ -261,9 +263,12 @@ export function Lobby() {
     if (!hostOpen) return;
     let cancelled = false;
     setHostAccessLoading(true); setHostManagement(null); setHostAccessError(''); setHostListError('');
-    setMyHosts([]); setMyTourneys([]); setHostBilling(null);
+    setMyHosts([]); setMyTourneys([]); setHostBilling(null); setHostFreeWeek(null);
     organizerBillingApi.config().then((result) => { if (!cancelled) setHostBilling(result); })
       .catch(() => { if (!cancelled) { setHostBilling(null); setHostAccessError('Cannot load service prices. Retry before creating a resource.'); } });
+    // Only the wording depends on this: if it cannot load, the form shows the normal prices and the server still waives them.
+    organizerBillingApi.mine().then((result) => { if (!cancelled) setHostFreeWeek(result.organizer_free_week ?? null); })
+      .catch((error: unknown) => { if (!cancelled) { setHostFreeWeek(null); console.warn('Cannot load the organizer free week', error); } });
     marketplaceApi.managementMine().then((result) => { if (!cancelled) setHostManagement(result); })
       .catch((error: unknown) => { if (!cancelled) setHostAccessError(error instanceof Error ? error.message : 'Cannot check management access.'); })
       .finally(() => { if (!cancelled) setHostAccessLoading(false); });
@@ -279,6 +284,7 @@ export function Lobby() {
   const hostAccess = hostManagement?.access.find((entry) => entry.product_id === hostProductId);
   const hostCanManage = hostPlayMoney || !hostAccessLoading && !hostAccessError && hostBilling !== null && Boolean(hostAccess?.can_manage);
   const hostUsesChips = !hostPlayMoney && hostBilling?.chip_mode === 'enforce';
+  const hostFree = freeWeekCoversHosting(hostFreeWeek);
 
   const requestKey = (payload: object) => {
     const identity = JSON.stringify(payload);
@@ -340,7 +346,7 @@ export function Lobby() {
   const createHost = async () => {
     if (hostBusy || !hostCanManage) return;
     const payload = { economy: hostEconomy, ...hostForm, ...((hostPlayMoney || hostUsesChips) ? hostRake : {}), name: hostForm.name.trim() || `${user?.nick || 'My'} table` };
-    if (!hostPlayMoney && hostBilling?.mode === 'enforce' && !window.confirm(`Create “${payload.name}” paused and debit $${(hostBilling.tariffs.cash_setup / 100).toFixed(2)} setup credits? Active hours cost $5 down to $1, paid upfront, based on your lifetime paid table-hours. Check your next-hour price in Organiser.`)) return;
+    if (!hostPlayMoney && hostBilling?.mode === 'enforce' && !window.confirm(hostFree ? freeWeekHostConfirm('cash', payload.name) : `Create “${payload.name}” paused and debit $${(hostBilling.tariffs.cash_setup / 100).toFixed(2)} setup credits? Active hours cost $5 down to $1, paid upfront, based on your lifetime paid table-hours. Check your next-hour price in Organiser.`)) return;
     const replay = requestKey(payload);
     setHostBusy(true);
     try {
@@ -383,7 +389,7 @@ export function Lobby() {
     if (!hostPlayMoney && hostUsesChips && hostTourneyForm.mode === 'SATELLITE' && !hostTourneyForm.target_tournament_id) { toast({ kind: 'error', title: 'Choose the target tournament', body: 'Select one of your future Cash Chip standard tournaments.' }); return; }
     if (!Number.isFinite(Date.parse(hostTourneyForm.start_at))) { toast({ kind: 'error', title: 'Choose a valid tournament start time' }); return; }
     const payload = { economy: hostEconomy, ...hostTourneyForm, start_at: new Date(hostTourneyForm.start_at).toISOString() };
-    if (!hostPlayMoney && hostBilling?.mode === 'enforce' && !window.confirm(`Create tournament “${payload.name || `${user?.nick || 'My'} tournament`}” and debit $${(hostBilling.tariffs.tournament_setup / 100).toFixed(2)} setup credits?`)) return;
+    if (!hostPlayMoney && hostBilling?.mode === 'enforce' && !window.confirm(hostFree ? freeWeekHostConfirm('tournament', payload.name || `${user?.nick || 'My'} tournament`) : `Create tournament “${payload.name || `${user?.nick || 'My'} tournament`}” and debit $${(hostBilling.tariffs.tournament_setup / 100).toFixed(2)} setup credits?`)) return;
     const replay = requestKey(payload);
     setHostBusy(true);
     try {
@@ -401,7 +407,7 @@ export function Lobby() {
     if (hostBusy || !hostCanManage) return;
     if (hostSpinForm.start_at && !Number.isFinite(Date.parse(hostSpinForm.start_at))) { toast({ kind: 'error', title: 'Choose a valid Spin start time' }); return; }
     const payload = { economy: hostEconomy, name: hostSpinForm.name.trim() || `${user?.nick || 'My'} Spin & Go`, game: 'spingold', seats: 3, sb: 10, bb: 20, min_buyin: hostSpinForm.stake, max_buyin: hostSpinForm.stake, rakePercent: hostSpinForm.rakePercent, ...(hostSpinForm.start_at ? { start_at: new Date(hostSpinForm.start_at).toISOString() } : {}) };
-    if (!hostPlayMoney && hostBilling?.mode === 'enforce' && !window.confirm(`Create Spin & Go “${payload.name}” and debit $${(hostBilling.tariffs.spin_setup / 100).toFixed(2)} setup credits${hostSpinForm.start_at ? ` for ${new Date(hostSpinForm.start_at).toLocaleString(appLocale())}` : ''}?`)) return;
+    if (!hostPlayMoney && hostBilling?.mode === 'enforce' && !window.confirm(hostFree ? freeWeekHostConfirm('spin', payload.name) : `Create Spin & Go “${payload.name}” and debit $${(hostBilling.tariffs.spin_setup / 100).toFixed(2)} setup credits${hostSpinForm.start_at ? ` for ${new Date(hostSpinForm.start_at).toLocaleString(appLocale())}` : ''}?`)) return;
     const replay = requestKey(payload);
     setHostBusy(true);
     try {
@@ -776,7 +782,8 @@ export function Lobby() {
               </div>
               <label className="admin-label" htmlFor="host-economy">Game economy</label><select id="host-economy" className="admin-select" value={hostEconomy} onChange={(e) => setHostEconomy(e.target.value as 'play_money' | 'organizer')}><option value="play_money">Play Money · free testing</option><option value="organizer">Organiser · paid services</option></select>
               {hostPlayMoney ? <p role="status">Free Play Money testing. No membership, service credits or organizer Cash Chips are used.</p> : <ManagementAccessNotice name={hostKind === 'cash' ? 'Cash Games Manager' : hostKind === 'spin' ? 'Spin & Go Manager' : 'Tournaments Manager'} access={hostAccess} mode={hostManagement?.mode} loading={hostAccessLoading} error={hostAccessError} onRetry={() => setHostAccessRetry((value) => value + 1)} onMarketplace={() => { setHostOpen(false); navigate('/marketplace'); }} />}
-              {!hostPlayMoney && (hostBilling?.mode === 'enforce' ? <p className="muted small">Service-credit setup fee: {hostKind === 'cash' ? `$${(hostBilling.tariffs.cash_setup / 100).toFixed(2)}; the table is created paused, then costs $5 down to $1 per active hour, paid upfront, based on your lifetime paid table-hours.` : hostKind === 'tournament' ? `$${(hostBilling.tariffs.tournament_setup / 100).toFixed(2)}; later rescheduling costs $${(hostBilling.tariffs.reschedule / 100).toFixed(2)}.` : `$${(hostBilling.tariffs.spin_setup / 100).toFixed(2)}; later rescheduling costs $${(hostBilling.tariffs.reschedule / 100).toFixed(2)}.`} Manage the resource and balance in Marketplace.</p> : <p className="muted small">Service-credit billing is inactive on this installation; legacy hosting remains available.</p>)}
+              {!hostPlayMoney && hostBilling?.mode === 'enforce' && hostFree && <p className="muted small mp-free-week-note">{FREE_WEEK_HOST_NOTE[hostKind]}</p>}
+              {!hostPlayMoney && !hostFree && (hostBilling?.mode === 'enforce' ? <p className="muted small">Service-credit setup fee: {hostKind === 'cash' ? `$${(hostBilling.tariffs.cash_setup / 100).toFixed(2)}; the table is created paused, then costs $5 down to $1 per active hour, paid upfront, based on your lifetime paid table-hours.` : hostKind === 'tournament' ? `$${(hostBilling.tariffs.tournament_setup / 100).toFixed(2)}; later rescheduling costs $${(hostBilling.tariffs.reschedule / 100).toFixed(2)}.` : `$${(hostBilling.tariffs.spin_setup / 100).toFixed(2)}; later rescheduling costs $${(hostBilling.tariffs.reschedule / 100).toFixed(2)}.`} Manage the resource and balance in Marketplace.</p> : <p className="muted small">Service-credit billing is inactive on this installation; legacy hosting remains available.</p>)}
               {hostListError && <p className="mg-error" role="alert">{hostListError} <button type="button" className="mg-link" onClick={() => setHostAccessRetry((value) => value + 1)}>Try again</button></p>}
               {hostKind === 'cash' && (<>
                 <p className="muted small" style={{ marginTop: 0 }}>{hostUsesChips ? 'Organizer Cash Chips only. Rake is deducted from eligible pots and burned; the cap is per hand.' : 'Local play-money table.'} Only you and players with the table link can see it.</p>

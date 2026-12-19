@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// While an organizer's free week runs, the server waives every setup fee and table hour.
+// The host form says so in place of the prices, which would otherwise promise a charge
+// that is never made. The server alone decides what is charged.
+import type { OrganizerFreeWeekStatus } from './organizer-billing-api';
+
+export type HostKind = 'cash' | 'tournament' | 'spin';
+
+export function freeWeekCoversHosting(week: OrganizerFreeWeekStatus | null | undefined, now = Date.now()): boolean {
+  if (!week?.active || !week.expires_at) return false;
+  return Date.parse(week.expires_at) > now;
+}
+
+export const FREE_WEEK_HOST_NOTE: Readonly<Record<HostKind, string>> = Object.freeze({
+  cash: 'Free during your Organizer free week: no setup fee and no hourly charge. The table is created paused; start it in Organiser.',
+  tournament: 'Free during your Organizer free week: no setup or rescheduling fee.',
+  spin: 'Free during your Organizer free week: no setup or rescheduling fee.',
+});
+
+const WHAT: Readonly<Record<HostKind, string>> = Object.freeze({ cash: 'table', tournament: 'tournament', spin: 'Spin & Go' });
+
+export function freeWeekHostConfirm(kind: HostKind, name: string): string {
+  return `Create ${WHAT[kind]} “${name}”? It is free during your Organizer free week.`;
+}
+
+export const FREE_WEEK_START_LABEL = 'Start · free this week';
+
+export function freeWeekStartConfirm(name: string): string {
+  return `Start “${name}”? Table hours are free during your Organizer free week.`;
+}

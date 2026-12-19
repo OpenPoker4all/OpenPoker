@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { FREE_WEEK_HOST_NOTE, FREE_WEEK_START_LABEL, freeWeekCoversHosting, freeWeekHostConfirm, freeWeekStartConfirm } from '../src/lib/hostFreeWeek.ts';
+
+const week = (overrides = {}) => ({ days: 7, limit: 500, remaining: 498, available: false, used: true, active: true, started_at: '2026-12-19T12:00:00Z', expires_at: '2026-12-26T12:00:00Z', ...overrides });
+const NOW = Date.parse('2026-12-20T09:00:00Z');
+
+test('only an active, unexpired free week makes hosting free', () => {
+  assert.equal(freeWeekCoversHosting(week(), NOW), true);
+  assert.equal(freeWeekCoversHosting(week({ active: false }), NOW), false);
+  assert.equal(freeWeekCoversHosting(week(), Date.parse('2026-12-26T12:00:01Z')), false);
+  assert.equal(freeWeekCoversHosting(week({ expires_at: null }), NOW), false);
+  assert.equal(freeWeekCoversHosting(null, NOW), false);
+  assert.equal(freeWeekCoversHosting(undefined, NOW), false);
+});
+
+test('during the free week the host form and its confirmation promise no charge', () => {
+  for (const kind of ['cash', 'tournament', 'spin']) {
+    assert.match(FREE_WEEK_HOST_NOTE[kind], /free week/);
+    assert.doesNotMatch(FREE_WEEK_HOST_NOTE[kind], /\$|debit/);
+    const ask = freeWeekHostConfirm(kind, 'Friday Game');
+    assert.match(ask, /“Friday Game”/);
+    assert.match(ask, /free during your Organizer free week/);
+    assert.doesNotMatch(ask, /\$|debit/);
+  }
+  assert.ok(Object.isFrozen(FREE_WEEK_HOST_NOTE));
+  assert.doesNotMatch(FREE_WEEK_START_LABEL, /\$|USD/);
+  assert.match(freeWeekStartConfirm('Friday Game'), /^Start “Friday Game”\? Table hours are free during your Organizer free week\.$/);
+});
+
+test('starting a cash table during the free week shows no hourly price', () => {
+  const billing = fs.readFileSync(new URL('../src/components/OrganizerBilling.tsx', import.meta.url), 'utf8');
+  assert.match(billing, /const freeWeekOn = freeWeekCoversHosting\(account\?\.organizer_free_week\);/);
+  assert.match(billing, /freeWeekOn \? freeWeekStartConfirm\(table\.name\) : `Start “\$\{table\.name\}” and prepay/);
+  assert.match(billing, /freeWeekOn \? FREE_WEEK_START_LABEL : `Start \(\$\{usd\(hourPrice\)\}\)`/);
+});
+
+test('the host form uses the free-week wording for every game it creates', () => {
+  const lobby = fs.readFileSync(new URL('../src/pages/Lobby.tsx', import.meta.url), 'utf8');
+  assert.match(lobby, /organizerBillingApi\.mine\(\)/, 'the form loads the organizer free week');
+  for (const kind of ['cash', 'tournament', 'spin']) assert.match(lobby, new RegExp(`freeWeekHostConfirm\\('${kind}'`), `${kind} confirmation`);
+  assert.match(lobby, /FREE_WEEK_HOST_NOTE\[hostKind\]/, 'the fee note');
+});
+
+test('the free-week host wording is translated', () => {
+  const dictionary = JSON.parse(fs.readFileSync(new URL('../src/lib/i18n-dict-clubs.json', import.meta.url), 'utf8'));
+  for (const text of [...Object.values(FREE_WEEK_HOST_NOTE), FREE_WEEK_START_LABEL]) {
+    assert.equal(Object.keys(dictionary[text] ?? {}).length, 30, text);
+  }
+});
