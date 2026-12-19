@@ -77,3 +77,31 @@ test('the scheduler runs every event\'s whole step in isolation: rotation, house
   assert.match(step, /if \(ready\) startTournament\(t\);/, 'organizer event start');
   assert.doesNotMatch(step, /\bcontinue\b/, 'the step returns, it is no longer a loop body');
 });
+
+// With no rotation event running, the sweep tries the pending coverage event once more after the loop.
+test('a pending rotation coverage event that still cannot fill does not stop the upkeep after it', () => {
+  const reports = [];
+  const { attempt, forgetExcept } = createSweepAttempts({ report: (...line) => reports.push(line) });
+  const fill = () => { throw new Error('no bots to seat'); };
+  const upkeep = [];
+
+  attempt('play-rotation-cover-1', fill); // its turn in the loop
+  forgetExcept(['play-rotation-cover-1']);
+  const retried = attempt('play-rotation-cover-1', fill); // the coverage retry
+  upkeep.push('ran');
+
+  assert.equal(retried, false, 'the retry fails without throwing');
+  assert.deepEqual(upkeep, ['ran']);
+  assert.equal(reports.length, 1, 'failing twice in one sweep for the same reason is one report');
+});
+
+test('the scheduler retries the rotation coverage event through the same isolating call', () => {
+  const server = fs.readFileSync(new URL('./index.js', import.meta.url), 'utf8');
+  assert.match(server, /if\(coverage\.created\|\|coverage\.reason==='pending'\) scheduledEvents\.attempt\(coverage\.id, \(\) => startRotationCoverage\(coverage\.id, now\)\);/);
+  const retry = server.slice(server.indexOf('function startRotationCoverage(eventId, now) {'), server.indexOf('const scheduledEvents = createSweepAttempts();'));
+  assert.match(retry, /rotation\.fillDue\(t,now\);\s+startTournament\(/);
+  // Every rotation fill sits in a function the sweep runs in isolation: the event's step and this retry.
+  const sweep = server.slice(server.indexOf('const scheduledEvents = createSweepAttempts();'));
+  assert.doesNotMatch(sweep, /rotation\.fillDue\(/);
+  assert.equal(server.match(/rotation\.fillDue\(/g).length, 2);
+});

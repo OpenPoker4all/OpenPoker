@@ -6907,6 +6907,14 @@ function sweepScheduledEvent(t, now) {
     if (ready) startTournament(t);
   }
 }
+// With no rotation event running, the sweep fills and starts the coverage event after the loop. It
+// runs in isolation like every event's step, so a coverage event that cannot fill leaves the upkeep
+// after it running.
+function startRotationCoverage(eventId, now) {
+  const t=db.prepare('SELECT * FROM tournaments WHERE id=?').get(eventId);
+  rotation.fillDue(t,now);
+  startTournament(db.prepare('SELECT * FROM tournaments WHERE id=?').get(t.id));
+}
 const scheduledEvents = createSweepAttempts();
 setInterval(() => {
   try {
@@ -6939,11 +6947,7 @@ setInterval(() => {
           )`).all(t.id,t.id).map(({state})=>state):[];
         return rotationGameplayActive({ruleset:t.ruleset,roomAlive,sessionStates});
       });
-      if(coverage.created||coverage.reason==='pending'){
-        const t=db.prepare('SELECT * FROM tournaments WHERE id=?').get(coverage.id);
-        rotation.fillDue(t,now);
-        startTournament(db.prepare('SELECT * FROM tournaments WHERE id=?').get(t.id));
-      }
+      if(coverage.created||coverage.reason==='pending') scheduledEvents.attempt(coverage.id, () => startRotationCoverage(coverage.id, now));
     }
     for(const t of db.prepare("SELECT * FROM tournaments WHERE status='running' AND ruleset='play_flip_go' AND chip_economy=0").all()){
       flipEvents.tick(t,(event,field,{skippedFlip})=>{
