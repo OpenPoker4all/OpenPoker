@@ -5,9 +5,9 @@ import fs from 'node:fs';
 import {
   FREE_WEEK_ACCESS_NOTE, FREE_WEEK_CLAIM_CONFIRM, FREE_WEEK_EDIT_CONFIRM, FREE_WEEK_EDIT_LABEL, FREE_WEEK_EDIT_NOTE, FREE_WEEK_EDIT_SAVE_LABEL,
   FREE_WEEK_HOST_CONFIRM, FREE_WEEK_HOST_NOTE, FREE_WEEK_HOURS_NOTE, FREE_WEEK_RESCHEDULE_AT_CONFIRM, FREE_WEEK_RESCHEDULE_CONFIRM,
-  FREE_WEEK_RESCHEDULE_LABEL, FREE_WEEK_START_CONFIRM, FREE_WEEK_START_LABEL, FREE_WEEK_STARTED_EVENT, confirmFreeOrPaid, freeWeekAccessNote,
+  FEE_DECLINED, FREE_WEEK_ENDED_CODE, FREE_WEEK_RESCHEDULE_LABEL, FREE_WEEK_START_CONFIRM, FREE_WEEK_START_LABEL, FREE_WEEK_STARTED_EVENT, confirmFreeOrPaid, freeWeekAccessNote,
   freeWeekClaimConfirm, freeWeekCoversHosting, freeWeekEditConfirm, freeWeekHostConfirm, freeWeekRescheduleConfirm, freeWeekStartConfirm,
-  freeWeekTableStatus, freeWeekTimeLeft,
+  freeWeekTableStatus, freeWeekTimeLeft, sendWithFeeConsent,
 } from '../src/lib/hostFreeWeek.ts';
 import { lookupTranslation } from '../src/lib/i18nTemplate.ts';
 
@@ -121,6 +121,8 @@ test('an open page stops promising free actions when the week ends', () => {
   assert.match(hook, /window\.setTimeout\(/, 'the component renders again at expiry');
   assert.match(hook, /window\.clearTimeout\(/);
   assert.match(hook, /freeWeekTimeLeft\(week\)/);
+  assert.match(hook, /if \(left === null\) \{\n(\s+\/\/.*\n)?\s+if \(covers\) setChecks\(/, 'a week that ended between the render and its effect is cleared at once');
+  assert.match(hook, /\}, \[week, checks, covers\]\);\n\s+return covers;/);
   assert.match(read('../src/components/OrganizerFreeWeek.tsx'), /useFreeWeekCovers\(week\)/, 'the offer card');
   assert.match(read('../src/components/OrganizerBilling.tsx'), /const freeWeekOn = useFreeWeekCovers\(account\?\.organizer_free_week\);/, 'the table list');
   assert.match(read('../src/pages/Lobby.tsx'), /const hostFree = useFreeWeekCovers\(hostFreeWeek\);/, 'the host form');
@@ -130,30 +132,79 @@ test('a free question is followed by the paid one when the week ended while it w
   const END = Date.parse('2026-12-26T12:00:00Z');
   const asked = [];
   const ask = (answer) => (question) => { asked.push(question); return answer; };
-  assert.equal(confirmFreeOrPaid(week(), 'free?', 'pay $1?', ask(true), () => NOW), true);
+  assert.equal(confirmFreeOrPaid(week(), 'free?', 'pay $1?', ask(true), () => NOW), 'free');
   assert.deepEqual(asked.splice(0), ['free?'], 'during the week only the free question');
-  assert.equal(confirmFreeOrPaid(week(), 'free?', 'pay $1?', ask(true), () => END + 1), true);
+  assert.equal(confirmFreeOrPaid(week(), 'free?', 'pay $1?', ask(true), () => END + 1), 'paid');
   assert.deepEqual(asked.splice(0), ['pay $1?'], 'after the week only the paid question');
-  assert.equal(confirmFreeOrPaid(week(), 'free?', 'pay $1?', ask(false), () => NOW), false);
+  assert.equal(confirmFreeOrPaid(week(), 'free?', 'pay $1?', ask(false), () => NOW), null);
   assert.deepEqual(asked.splice(0), ['free?'], 'a refusal is final');
   const clock = [NOW, END + 1];
-  assert.equal(confirmFreeOrPaid(week(), 'free?', 'pay $1?', ask(true), () => clock.shift()), true);
+  assert.equal(confirmFreeOrPaid(week(), 'free?', 'pay $1?', ask(true), () => clock.shift()), 'paid');
   assert.deepEqual(asked.splice(0), ['free?', 'pay $1?'], 'the price is confirmed before a charged action is sent');
   const late = [NOW, END + 1];
   let answers = [true, false];
-  assert.equal(confirmFreeOrPaid(week(), 'free?', 'pay $1?', (question) => { asked.push(question); return answers.shift(); }, () => late.shift()), false, 'declining the price cancels');
-  assert.equal(confirmFreeOrPaid(null, 'free?', 'pay $1?', ask(true), () => NOW), true);
+  assert.equal(confirmFreeOrPaid(week(), 'free?', 'pay $1?', (question) => { asked.push(question); return answers.shift(); }, () => late.shift()), null, 'declining the price cancels');
+  assert.equal(confirmFreeOrPaid(null, 'free?', 'pay $1?', ask(true), () => NOW), 'paid');
   assert.equal(asked.at(-1), 'pay $1?', 'no free week, paid question');
+});
+
+test('an action confirmed as free is sent as free-only, and the fee is confirmed if billing refuses it', async () => {
+  const refusal = () => Object.assign(new Error('The free week has ended.'), { status: 409, code: FREE_WEEK_ENDED_CODE });
+  const asked = [];
+  const ask = (answer) => (question) => { asked.push(question); return answer; };
+  const sender = (failFreeOnly) => { const sent = []; return { sent, send: async (freeWeekOnly) => { sent.push(freeWeekOnly); if (freeWeekOnly && failFreeOnly) throw failFreeOnly(); return 'done'; } }; };
+
+  const paid = sender();
+  assert.equal(await sendWithFeeConsent('paid', 'pay $1?', paid.send, ask(true)), 'done');
+  assert.deepEqual([paid.sent, asked], [[false], []], 'a confirmed fee is sent once, with no further question');
+
+  const free = sender();
+  assert.equal(await sendWithFeeConsent('free', 'pay $1?', free.send, ask(true)), 'done');
+  assert.deepEqual([free.sent, asked], [[true], []], 'a free confirmation tells billing it must stay free');
+
+  const ended = sender(refusal);
+  assert.equal(await sendWithFeeConsent('free', 'pay $1?', ended.send, ask(true)), 'done');
+  assert.deepEqual([ended.sent, asked.splice(0)], [[true, false], ['pay $1?']], 'refused as no longer free: the fee is confirmed, then it is sent again');
+
+  const declined = sender(refusal);
+  assert.equal(await sendWithFeeConsent('free', 'pay $1?', declined.send, ask(false)), FEE_DECLINED);
+  assert.deepEqual([declined.sent, asked.splice(0)], [[true], ['pay $1?']], 'declining the fee sends nothing more');
+
+  const broken = sender(() => Object.assign(new Error('Insufficient service credits.'), { status: 402, code: 'insufficient_credit' }));
+  await assert.rejects(sendWithFeeConsent('free', 'pay $1?', broken.send, ask(true)), /Insufficient service credits/);
+  assert.deepEqual([broken.sent, asked], [[true], []], 'any other failure is reported as it is');
 });
 
 test('every hosting action rechecks the free week when it runs', () => {
   const lobby = read('../src/pages/Lobby.tsx');
   for (const kind of ['cash', 'tournament', 'spin']) assert.ok(lobby.includes(`confirmFreeOrPaid(hostFreeWeek, freeWeekHostConfirm('${kind}', `), `${kind} confirmation`);
-  assert.equal(lobby.match(/, t\), `Create /g)?.length, 3, 'each question is translated and followed by its paid wording');
+  assert.equal(lobby.match(/, t\), paidQuestion\) : 'paid';/g)?.length, 3, 'each question is translated and followed by its paid wording');
   assert.doesNotMatch(lobby, /window\.confirm\(hostFree \?/);
   const billing = read('../src/components/OrganizerBilling.tsx');
-  assert.match(billing, /const freeOrPaid = \(free: string, paid: string\) => \(\) => confirmFreeOrPaid\(account\?\.organizer_free_week, free, paid\);/);
+  assert.match(billing, /const freeOrPaid = \(free: string, paid: string\) => \(\{ free, paid \}\);/);
+  assert.match(billing, /confirmFreeOrPaid\(account\?\.organizer_free_week, confirmation\.free, confirmation\.paid\)/);
   assert.doesNotMatch(billing, /freeWeekOn \? freeWeek\w+Confirm\(/, 'no confirmation is chosen from the rendered value');
+});
+
+test('billing is told which actions were confirmed as free, on every route that can charge', () => {
+  const lobby = read('../src/pages/Lobby.tsx');
+  assert.equal(lobby.match(/await sendWithFeeConsent\(consent, paidQuestion, \(freeWeekOnly\) => api\.host(Table|Tournament)\(/g)?.length, 3, 'table, tournament and Spin & Go setup');
+  assert.equal(lobby.match(/=== FEE_DECLINED\) return;/g)?.length, 3);
+  assert.equal(lobby.match(/idempotencyKey: replay\.key, \.\.\.freeOnly\(freeWeekOnly\) \}\)\);/g)?.length, 3);
+  const billing = read('../src/components/OrganizerBilling.tsx');
+  assert.match(billing, /sendWithFeeConsent\(consent, paidQuestion, \(freeWeekOnly\) => action\(key, freeWeekOnly\)\)/);
+  assert.match(billing, /organizerBillingApi\.startCash\(table\.id, key, freeWeekOnly\)/);
+  assert.match(billing, /\}, freeWeekOnly\), 'Table edited/, 'table edit');
+  assert.equal(billing.match(/organizerBillingApi\.reschedule\('(spin|tournament)', \w+\.id, startAt, key, freeWeekOnly\)/g)?.length, 2);
+  const client = read('../src/lib/organizer-billing-api.ts');
+  assert.match(client, /code: data\.code/, 'the refusal code reaches the page');
+  assert.equal(client.match(/\.\.\.freeOnly\(freeWeekOnly\)/g)?.length, 3, 'start, edit and reschedule');
+  assert.match(read('../src/lib/api.ts'), /\(err as any\)\.code = data\?\.code;/);
+  const routes = read('./organizer-billing-routes.js');
+  assert.equal(routes.match(/freeWeekOnly: b\.freeWeekOnly === true/g)?.length, 3, 'start, edit and reschedule');
+  const server = read('./index.js');
+  assert.equal(server.match(/freeWeekOnly: b\.freeWeekOnly === true/g)?.length, 3, 'cash, Spin & Go and tournament setup');
+  assert.equal(server.match(/const setupPayload = JSON\.stringify\(\{ \.\.\.b, freeWeekOnly: undefined \}\);/g)?.length, 2, 'the flag is not part of what a retry must repeat');
 });
 
 test('the table edit form quotes no fee during the free week', () => {
@@ -204,8 +255,9 @@ test('starting the free week refreshes the membership status shown beside it', (
   for (const file of ['../src/components/OrganizerSuperAdminBanner.tsx', '../src/components/OrganizerBilling.tsx']) {
     assert.match(read(file), /window\.dispatchEvent\(new Event\(FREE_WEEK_STARTED_EVENT\)\)/, file);
   }
-  const library = read('../src/components/ClubLibrary.tsx');
-  assert.match(library, /window\.addEventListener\(FREE_WEEK_STARTED_EVENT,/, 'Club services listens');
-  assert.match(library, /window\.removeEventListener\(FREE_WEEK_STARTED_EVENT,/);
+  for (const [file, what] of [['../src/components/ClubLibrary.tsx', 'Club services'], ['../src/components/OrganizerBilling.tsx', 'the hidden Management panel']]) {
+    assert.match(read(file), /window\.addEventListener\(FREE_WEEK_STARTED_EVENT,/, `${what} listens`);
+    assert.match(read(file), /window\.removeEventListener\(FREE_WEEK_STARTED_EVENT,/, what);
+  }
   assert.doesNotMatch(read('../src/components/OrganizerSuperAdminBanner.tsx'), /new Event\('membership-paid'\)/, 'a free week is not a purchase: no welcome gift');
 });

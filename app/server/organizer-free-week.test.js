@@ -160,6 +160,29 @@ test('a renewal still inside its day of grace waits for the free week to end', (
   assert.equal(f.billing.account(2).memberships.organizer.active, true);
 });
 
+test('an action confirmed as free is refused, not charged, once the week has ended', () => {
+  const f = fixture();
+  f.billing.credit({ userId: 2, amountCents: 5000, reference: 'top-up-free-only', actor: 1 });
+  f.billing.subscribe({ userId: 2, role: 'organizer', idempotencyKey: 'paid-free-only' });
+  f.billing.startFreeWeek({ userId: 2 });
+  let made = 0;
+  const create = () => ({ id: `made-${++made}` });
+  f.billing.setup({ userId: 2, kind: 'cash', resourceId: 'cash-in-week', idempotencyKey: 'in-week', freeWeekOnly: true, create });
+  assert.equal(balance(f), 5000 - ORGANIZER_TARIFFS.membership, 'during the week a free-only action is waived');
+  f.advance(7 * DAY + 1);
+  const before = { balance: balance(f), entries: f.billing.history(2).length, made };
+  const ended = (error) => error.status === 409 && error.code === 'free_week_ended';
+  assert.throws(() => f.billing.setup({ userId: 2, kind: 'tournament', resourceId: 't-late', idempotencyKey: 'late-setup', freeWeekOnly: true, create }), ended);
+  assert.throws(() => f.billing.startCash({ userId: 2, tableId: 'cash-in-week', idempotencyKey: 'late-start', freeWeekOnly: true }), ended);
+  assert.throws(() => f.billing.reschedule({ userId: 2, kind: 'tournament', resourceId: 't-late', idempotencyKey: 'late-move', startAt: '2026-12-30T18:00:00Z', freeWeekOnly: true, change: create }), ended);
+  assert.throws(() => f.billing.editCashTable({ userId: 2, oldTableId: 'cash-in-week', idempotencyKey: 'late-edit', payload: 'p', freeWeekOnly: true, edit: create }), ended);
+  assert.deepEqual({ balance: balance(f), entries: f.billing.history(2).length, made }, before, 'nothing was charged, recorded or created');
+  f.billing.setup({ userId: 2, kind: 'tournament', resourceId: 't-late', idempotencyKey: 'late-setup', create });
+  assert.equal(balance(f), before.balance - ORGANIZER_TARIFFS.tournament_setup, 'the same request goes through once the fee is confirmed');
+  f.billing.startCash({ userId: 2, tableId: 'cash-in-week', idempotencyKey: 'late-start' });
+  assert.doesNotThrow(() => f.billing.startCash({ userId: 2, tableId: 'cash-in-week', idempotencyKey: 'resume', freeWeekOnly: true }), 'resuming inside a paid hour costs nothing, so it is never refused');
+});
+
 test('one free week per account, and none once 500 have been claimed', () => {
   const f = fixture({ users: 503 });
   f.billing.startFreeWeek({ userId: 2 });

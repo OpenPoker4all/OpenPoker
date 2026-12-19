@@ -133,10 +133,10 @@ export function createOrganizerBillingRoutes({ db, billing, tenantSubdomains, js
     const [, kind, encodedId, operation] = action;
     const id = decodeURIComponent(encodedId);
     const b = fields(await readBody(req), operation === 'edit'
-      ? ['name', 'sb', 'bb', 'min_buyin', 'max_buyin', 'seats', 'rakePercent', 'rakeCap', 'bombPot', 'idempotencyKey']
+      ? ['name', 'sb', 'bb', 'min_buyin', 'max_buyin', 'seats', 'rakePercent', 'rakeCap', 'bombPot', 'idempotencyKey', 'freeWeekOnly']
       : operation === 'rake' ? (kind === 'spin' ? ['rakePercent'] : ['rakePercent', 'rakeCap'])
-        : operation === 'reschedule' ? ['startAt', 'idempotencyKey']
-          : operation === 'start' ? ['idempotencyKey'] : []);
+        : operation === 'reschedule' ? ['startAt', 'idempotencyKey', 'freeWeekOnly']
+          : operation === 'start' ? ['idempotencyKey', 'freeWeekOnly'] : []);
     if (kind === 'cash' && operation === 'edit' && b.idempotencyKey) {
       const replayedEdit = billing.replayTableEdit({ userId: user.id, oldTableId: id, idempotencyKey: b.idempotencyKey });
       if (replayedEdit) {
@@ -171,7 +171,7 @@ export function createOrganizerBillingRoutes({ db, billing, tenantSubdomains, js
       const newId = `home-${user.id}-${randomBytes(16).toString('base64url')}`;
       const editPayload = JSON.stringify({ name, sb, bb, minBuyin, maxBuyin, seats, rake, bombPot });
       const edited = billing.editCashTable({
-        userId: user.id, oldTableId: id, idempotencyKey: b.idempotencyKey, payload: editPayload,
+        userId: user.id, oldTableId: id, idempotencyKey: b.idempotencyKey, payload: editPayload, freeWeekOnly: b.freeWeekOnly === true,
         edit: () => {
           db.prepare(`INSERT INTO tables (id,name,game,category,sb,bb,ante,min_buyin,max_buyin,seats,speed,featured,enabled,sort,owner_id,private,bomb_pot,chip_economy,rake_percent,rake_cap,play_money)
             VALUES (?,?,?,?,?,?,0,?,?,?,?,0,1,0,?,1,?,?,?,?,0)`)
@@ -209,7 +209,7 @@ export function createOrganizerBillingRoutes({ db, billing, tenantSubdomains, js
       json(res, 200, { ok: true, ...rake }); return true;
     }
     if (kind === 'cash' && operation === 'start') {
-      json(res, 200, billing.startCash({ userId: user.id, tableId: id, idempotencyKey: b.idempotencyKey })); return true;
+      json(res, 200, billing.startCash({ userId: user.id, tableId: id, idempotencyKey: b.idempotencyKey, freeWeekOnly: b.freeWeekOnly === true })); return true;
     }
     if (kind === 'cash' && operation === 'stop') {
       json(res, 200, billing.stopCash({ userId: user.id, tableId: id })); return true;
@@ -226,7 +226,7 @@ export function createOrganizerBillingRoutes({ db, billing, tenantSubdomains, js
       fail('Only an unstarted event without Spin seats can be rescheduled.', 409);
     }
     if (schedule.start_at === startAt) { json(res, 200, { ok: true, unchanged: true }); return true; }
-    const result = billing.reschedule({ userId: user.id, kind, resourceId: id, idempotencyKey: b.idempotencyKey, startAt,
+    const result = billing.reschedule({ userId: user.id, kind, resourceId: id, idempotencyKey: b.idempotencyKey, startAt, freeWeekOnly: b.freeWeekOnly === true,
       change: () => {
         if (kind === 'tournament') db.prepare('UPDATE tournaments SET start_at=? WHERE id=?').run(startAt, id);
         else db.prepare('UPDATE organizer_spin_schedule SET start_at=? WHERE table_id=?').run(startAt, id);

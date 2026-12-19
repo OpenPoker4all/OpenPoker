@@ -26,15 +26,43 @@ export function freeWeekCoversHosting(week: Week, now = Date.now()): boolean {
   return freeWeekTimeLeft(week, now) !== null;
 }
 
+/** What the organizer agreed to: an action that costs nothing, or its quoted fee. */
+export type FeeConsent = 'free' | 'paid';
+type Ask = (question: string) => boolean;
+const confirmInBrowser: Ask = (question) => window.confirm(question);
+
 /**
  * Asks the free question while the week covers the action. The server charges from the moment
  * the week ends, so if it ended while that question was open, the price is confirmed as well.
+ * Returns what was agreed to, or `null` when the organizer said no.
  */
 export function confirmFreeOrPaid(week: Week, freeQuestion: string, paidQuestion: string,
-  ask: (question: string) => boolean = (question) => window.confirm(question), now: () => number = Date.now): boolean {
-  if (!freeWeekCoversHosting(week, now())) return ask(paidQuestion);
-  if (!ask(freeQuestion)) return false;
-  return freeWeekCoversHosting(week, now()) || ask(paidQuestion);
+  ask: Ask = confirmInBrowser, now: () => number = Date.now): FeeConsent | null {
+  if (!freeWeekCoversHosting(week, now())) return ask(paidQuestion) ? 'paid' : null;
+  if (!ask(freeQuestion)) return null;
+  if (freeWeekCoversHosting(week, now())) return 'free';
+  return ask(paidQuestion) ? 'paid' : null;
+}
+
+/** The code billing answers with when an action confirmed as free would now be charged. */
+export const FREE_WEEK_ENDED_CODE = 'free_week_ended';
+/** What `sendWithFeeConsent` resolves to when the organizer declines the fee. */
+export const FEE_DECLINED = Symbol('fee declined');
+
+/**
+ * Sends an action the organizer confirmed. This page's clock decides which question was asked, but
+ * billing decides the charge with its own, so a free confirmation is sent as free-only: if the week
+ * ended on the way, billing refuses it uncharged, and the fee is confirmed before it is sent again.
+ */
+export async function sendWithFeeConsent<T>(consent: FeeConsent, paidQuestion: string,
+  send: (freeWeekOnly: boolean) => Promise<T>, ask: Ask = confirmInBrowser): Promise<T | typeof FEE_DECLINED> {
+  if (consent === 'paid') return send(false);
+  try {
+    return await send(true);
+  } catch (failure) {
+    if ((failure as { code?: unknown } | null)?.code !== FREE_WEEK_ENDED_CODE) throw failure;
+  }
+  return ask(paidQuestion) ? send(false) : FEE_DECLINED;
 }
 
 /** Sent on the window when an organizer starts the free week, so every open status reloads. */

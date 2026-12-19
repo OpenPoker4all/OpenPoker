@@ -6,7 +6,7 @@ import { organizerChipsApi, cashChips } from '../lib/organizer-chips-api';
 import { organizerBillingApi, type OrganizerBillingAccount, type OrganizerBillingConfig } from '../lib/organizer-billing-api';
 import { appLocale } from '../lib/appLocale';
 import { OrganizerFreeWeek } from './OrganizerFreeWeek';
-import { FREE_WEEK_EDIT_LABEL, FREE_WEEK_EDIT_NOTE, FREE_WEEK_EDIT_SAVE_LABEL, FREE_WEEK_HOURS_NOTE, FREE_WEEK_RESCHEDULE_LABEL, FREE_WEEK_START_LABEL, FREE_WEEK_STARTED_EVENT, confirmFreeOrPaid, freeWeekClaimConfirm, freeWeekEditConfirm, freeWeekRescheduleConfirm, freeWeekStartConfirm, freeWeekTableStatus } from '../lib/hostFreeWeek';
+import { FREE_WEEK_EDIT_LABEL, FREE_WEEK_EDIT_NOTE, FREE_WEEK_EDIT_SAVE_LABEL, FREE_WEEK_HOURS_NOTE, FREE_WEEK_RESCHEDULE_LABEL, FREE_WEEK_START_LABEL, FEE_DECLINED, FREE_WEEK_STARTED_EVENT, confirmFreeOrPaid, freeWeekClaimConfirm, freeWeekEditConfirm, freeWeekRescheduleConfirm, freeWeekStartConfirm, freeWeekTableStatus, sendWithFeeConsent } from '../lib/hostFreeWeek';
 import { useFreeWeekCovers } from '../lib/useFreeWeekCovers';
 import { useI18n } from '../lib/i18n';
 import { useApp } from '../lib/store';
@@ -14,6 +14,8 @@ import { useApp } from '../lib/store';
 const usd = (cents: number) => new Intl.NumberFormat(appLocale(), { style: 'currency', currency: 'USD' }).format(cents / 100);
 const when = (value: string | null | undefined) => value ? new Date(value).toLocaleString(appLocale()) : '—';
 const errorText = (error: unknown) => error instanceof Error ? error.message : 'The request failed.';
+/** The two questions for an action the free week waives: which one is asked is decided when it runs. */
+type FreeOrPaid = { free: string; paid: string };
 
 export function OrganizerBilling({ userId, role, view = 'all' }: { userId?: number; role?: 'organizer' | 'contributor'; view?: 'all' | 'membership' | 'funding' | 'resources' }) {
   const { navigate } = useApp();
@@ -47,15 +49,22 @@ export function OrganizerBilling({ userId, role, view = 'all' }: { userId?: numb
 
   useEffect(() => {
     const refresh = () => { void load(); };
+    // This panel stays mounted, hidden, while Overview is open: a week started there must show here too.
     window.addEventListener('welcome-redeemed',refresh);
-    return () => window.removeEventListener('welcome-redeemed',refresh);
+    window.addEventListener(FREE_WEEK_STARTED_EVENT, refresh);
+    return () => { window.removeEventListener('welcome-redeemed',refresh); window.removeEventListener(FREE_WEEK_STARTED_EVENT, refresh); };
   },[load]);
   const { t } = useI18n();
-  const run = async (identity: string, confirmation: string | (() => boolean), action: (key: string) => Promise<unknown>, success: string) => {
-    if (busy || !(typeof confirmation === 'string' ? window.confirm(confirmation) : confirmation())) return;
+  const run = async (identity: string, confirmation: string | FreeOrPaid, action: (key: string, freeWeekOnly: boolean) => Promise<unknown>, success: string) => {
+    if (busy) return;
+    const paidQuestion = typeof confirmation === 'string' ? confirmation : confirmation.paid;
+    const consent = typeof confirmation !== 'string' ? confirmFreeOrPaid(account?.organizer_free_week, confirmation.free, confirmation.paid)
+      : window.confirm(confirmation) ? 'paid' : null;
+    if (!consent) return;
     const key = keys.current.get(identity) || crypto.randomUUID();
     keys.current.set(identity, key); setBusy(identity); setError(''); setNotice('');
-    try { await action(key);
+    try {
+      if (await sendWithFeeConsent(consent, paidQuestion, (freeWeekOnly) => action(key, freeWeekOnly)) === FEE_DECLINED) return;
       if (identity.startsWith('subscribe:')) window.dispatchEvent(new Event('membership-paid'));
       if (identity === 'free-week') window.dispatchEvent(new Event(FREE_WEEK_STARTED_EVENT));
       keys.current.delete(identity); setNotice(success); try { await load(); } catch { setError('The action succeeded, but the data did not reload. Select Refresh.'); } }
@@ -66,8 +75,8 @@ export function OrganizerBilling({ userId, role, view = 'all' }: { userId?: numb
   const tariffs = config?.tariffs;
   const hourPrice = account?.cash_usage?.next_hour_cents ?? tariffs?.cash_hour ?? 500;
   const freeWeekOn = useFreeWeekCovers(account?.organizer_free_week);
-  // The rendered value can be stale by the time a button is pressed: each action rechecks the week.
-  const freeOrPaid = (free: string, paid: string) => () => confirmFreeOrPaid(account?.organizer_free_week, free, paid);
+  // The rendered value can be stale by the time a button is pressed: `run` rechecks the week for each action.
+  const freeOrPaid = (free: string, paid: string) => ({ free, paid });
   const fundingReference = userId ? `openpoker:user:${userId}` : '';
   const openFunding = (url: string, amountCents: number) => {
     if (!userId || !config?.manual_funding.enabled) return;
@@ -129,17 +138,17 @@ export function OrganizerBilling({ userId, role, view = 'all' }: { userId?: numb
       {account.cash_usage && (freeWeekOn ? <p aria-label="Cash hourly rate">{FREE_WEEK_HOURS_NOTE}</p> : <p aria-label="Cash hourly rate">Paid hours: <strong>{account.cash_usage.paid_hours}</strong> · Next hour (#{account.cash_usage.next_hour}): <strong>{usd(hourPrice)}</strong>{account.cash_tier?.hours_until_next_discount && account.cash_tier.next_discount_cents ? <> · <strong>{account.cash_tier.hours_until_next_discount}</strong> hour(s) until {usd(account.cash_tier.next_discount_cents)}/hr</> : account.cash_tier?.at_floor ? <> · At hard minimum floor ({usd(account.cash_tier.floor_cents)}/hr)</> : null}. Resuming within an already-paid period is free.</p>)}
       <h3>Hosted resources</h3>
       {!account.tables.some(table => table.game !== 'spingold') ? <p>You do not have any private tables yet.</p> : <ul className="mp-account-list">
-        {account.tables.filter(table => table.game !== 'spingold').map((table) => { const rake = rakes[table.id] || { rakePercent: table.rakePercent, rakeCap: String(table.rakeCap) }; const paid = !table.session?.active && Date.parse(table.session?.paid_until || '') > Date.now(); const editDraft = editingTable[table.id]; return <li key={table.id}><div><strong>{table.name}</strong><p>Table ID: <code>{table.id}</code> · Cash · {freeWeekOn ? freeWeekTableStatus(table.session?.active ? 'active' : paid ? 'stopped' : 'ready') : table.session?.active ? `active, paid until ${when(table.session.paid_until)}` : paid ? `stopped, paid until ${when(table.session?.paid_until)}` : 'ready (charges Hour 1 on first card dealt or Start)'}</p></div><button type="button" className="mp-button mp-button-secondary" disabled={!enforced || Boolean(busy)} onClick={() => table.session?.active ? void run(`cash-stop:${table.id}`, `Stop “${table.name}”? There are no refunds; paid time remains available until ${when(table.session.paid_until)}.`, () => organizerBillingApi.stopCash(table.id), 'Table stopped.') : void run(`cash-start:${table.id}`, paid ? `Resume “${table.name}” free within the paid period ending ${when(table.session?.paid_until)}?` : freeOrPaid(freeWeekStartConfirm(table.name, t), `Start “${table.name}” and prepay ${usd(hourPrice)} for the next hour?`), (key) => organizerBillingApi.startCash(table.id, key), 'Table started.')}>{table.session?.active ? 'Stop' : paid ? 'Resume free' : freeWeekOn ? FREE_WEEK_START_LABEL : `Start (${usd(hourPrice)})`}</button>
+        {account.tables.filter(table => table.game !== 'spingold').map((table) => { const rake = rakes[table.id] || { rakePercent: table.rakePercent, rakeCap: String(table.rakeCap) }; const paid = !table.session?.active && Date.parse(table.session?.paid_until || '') > Date.now(); const editDraft = editingTable[table.id]; return <li key={table.id}><div><strong>{table.name}</strong><p>Table ID: <code>{table.id}</code> · Cash · {freeWeekOn ? freeWeekTableStatus(table.session?.active ? 'active' : paid ? 'stopped' : 'ready') : table.session?.active ? `active, paid until ${when(table.session.paid_until)}` : paid ? `stopped, paid until ${when(table.session?.paid_until)}` : 'ready (charges Hour 1 on first card dealt or Start)'}</p></div><button type="button" className="mp-button mp-button-secondary" disabled={!enforced || Boolean(busy)} onClick={() => table.session?.active ? void run(`cash-stop:${table.id}`, `Stop “${table.name}”? There are no refunds; paid time remains available until ${when(table.session.paid_until)}.`, () => organizerBillingApi.stopCash(table.id), 'Table stopped.') : void run(`cash-start:${table.id}`, paid ? `Resume “${table.name}” free within the paid period ending ${when(table.session?.paid_until)}?` : freeOrPaid(freeWeekStartConfirm(table.name, t), `Start “${table.name}” and prepay ${usd(hourPrice)} for the next hour?`), (key, freeWeekOnly) => organizerBillingApi.startCash(table.id, key, freeWeekOnly), 'Table started.')}>{table.session?.active ? 'Stop' : paid ? 'Resume free' : freeWeekOn ? FREE_WEEK_START_LABEL : `Start (${usd(hourPrice)})`}</button>
           <button type="button" className="mp-button mp-button-secondary" disabled={!enforced || Boolean(busy) || Boolean(table.session?.active)} onClick={() => setEditingTable((cur) => cur[table.id] ? (() => { const copy = { ...cur }; delete copy[table.id]; return copy; })() : { ...cur, [table.id]: { name: table.name, sb: String(table.sb ?? 50), bb: String(table.bb ?? 100), min_buyin: String(table.min_buyin), max_buyin: String(table.max_buyin ?? table.min_buyin * 5), seats: String(table.seats), rakePercent: table.rakePercent, rakeCap: String(table.rakeCap) } })}>{editDraft ? 'Cancel edit' : freeWeekOn ? FREE_WEEK_EDIT_LABEL : 'Edit table ($2 · New ID)'}</button>
           {editDraft && <form aria-label={`Edit ${table.name}`} className="mp-rake-form" onSubmit={(event) => {
             event.preventDefault();
             void run(`cash-edit:${table.id}:${editDraft.name}:${editDraft.sb}:${editDraft.bb}:${editDraft.min_buyin}:${editDraft.max_buyin}:${editDraft.seats}:${editDraft.rakePercent}:${editDraft.rakeCap}`,
               freeOrPaid(freeWeekEditConfirm(table.name, table.id, t), `Edit “${table.name}” for $2.00 in service credits? This retires Table ID ${table.id} and mints a NEW immutable Table ID.`),
-              (key) => organizerBillingApi.editCashTable(table.id, {
+              (key, freeWeekOnly) => organizerBillingApi.editCashTable(table.id, {
                 name: editDraft.name, sb: Number(editDraft.sb), bb: Number(editDraft.bb),
                 min_buyin: Number(editDraft.min_buyin), max_buyin: Number(editDraft.max_buyin),
                 seats: Number(editDraft.seats), rakePercent: editDraft.rakePercent, rakeCap: Number(editDraft.rakeCap), idempotencyKey: key,
-              }), 'Table edited and new immutable Table ID issued.');
+              }, freeWeekOnly), 'Table edited and new immutable Table ID issued.');
           }}>
             <p>{freeWeekOn ? FREE_WEEK_EDIT_NOTE : <>Editing settings charges <strong>$2.00</strong> in credits and mints a <strong>new immutable Table ID</strong>.</>}</p>
             <label>Name<input className="admin-input" required maxLength={40} value={editDraft.name} onChange={(e) => setEditingTable((c) => ({ ...c, [table.id]: { ...editDraft, name: e.target.value } }))} /></label>
@@ -189,7 +198,7 @@ export function OrganizerBilling({ userId, role, view = 'all' }: { userId?: numb
             </form>
             <a className="mp-button mp-button-secondary" href={link}>Open Spin table</a>
             <label>Invite link<input className="admin-input" aria-label={`Invite for ${table.name}`} readOnly value={`${location.origin}/${link}`} onFocus={event => event.target.select()} /></label>
-            <form onSubmit={event => { event.preventDefault(); const time = Date.parse(start); if (!Number.isFinite(time) || time <= Date.now()) { setError('Choose a future Spin launch time.'); return; } const startAt = new Date(time).toISOString(); void run(`spin:${table.id}:${startAt}`, freeOrPaid(freeWeekRescheduleConfirm(table.name, undefined, t), `Reschedule “${table.name}” for ${usd(tariffs?.reschedule ?? 100)}?`), key => organizerBillingApi.reschedule('spin', table.id, startAt, key), 'Spin launch rescheduled.'); }}>
+            <form onSubmit={event => { event.preventDefault(); const time = Date.parse(start); if (!Number.isFinite(time) || time <= Date.now()) { setError('Choose a future Spin launch time.'); return; } const startAt = new Date(time).toISOString(); void run(`spin:${table.id}:${startAt}`, freeOrPaid(freeWeekRescheduleConfirm(table.name, undefined, t), `Reschedule “${table.name}” for ${usd(tariffs?.reschedule ?? 100)}?`), (key, freeWeekOnly) => organizerBillingApi.reschedule('spin', table.id, startAt, key, freeWeekOnly), 'Spin launch rescheduled.'); }}>
               <input className="admin-input" type="datetime-local" aria-label={`New start for ${table.name}`} required value={start} disabled={!canReschedule || Boolean(busy)} onChange={event => setStarts(current => ({ ...current, [`spin:${table.id}`]: event.target.value }))} />
               <button className="mp-button mp-button-secondary" disabled={!canReschedule || Boolean(busy)}>{freeWeekOn ? FREE_WEEK_RESCHEDULE_LABEL : `Reschedule (${usd(tariffs?.reschedule ?? 100)})`}</button>
             </form>
@@ -224,7 +233,7 @@ export function OrganizerBilling({ userId, role, view = 'all' }: { userId?: numb
               event.preventDefault(); const time = Date.parse(start);
               if (!Number.isFinite(time) || time <= Date.now()) { setError('Choose a future tournament start time.'); return; }
               const startAt = new Date(time).toISOString();
-              void run(`tournament:${tournament.id}:${startAt}`, freeOrPaid(freeWeekRescheduleConfirm(tournament.name, when(startAt), t), `Confirm ${usd(tariffs?.reschedule ?? 100)} to reschedule “${tournament.name}” to ${when(startAt)}?`), key => organizerBillingApi.reschedule('tournament', tournament.id, startAt, key), 'Tournament rescheduled.');
+              void run(`tournament:${tournament.id}:${startAt}`, freeOrPaid(freeWeekRescheduleConfirm(tournament.name, when(startAt), t), `Confirm ${usd(tariffs?.reschedule ?? 100)} to reschedule “${tournament.name}” to ${when(startAt)}?`), (key, freeWeekOnly) => organizerBillingApi.reschedule('tournament', tournament.id, startAt, key, freeWeekOnly), 'Tournament rescheduled.');
             }}><input aria-label={`New start for ${tournament.name}`} className="admin-input" type="datetime-local" required value={start} disabled={!canReschedule || Boolean(busy)} onChange={event => setStarts(current => ({ ...current, [`tournament:${tournament.id}`]: event.target.value }))} /><button className="mp-button mp-button-secondary" disabled={!canReschedule || Boolean(busy)}>{freeWeekOn ? FREE_WEEK_RESCHEDULE_LABEL : `Reschedule (${usd(tariffs?.reschedule ?? 100)})`}</button></form>
             <button type="button" className="mp-button mp-button-secondary" disabled={Boolean(busy) || tournament.status !== 'registering'} onClick={() => void run(`cancel-tournament:${tournament.id}`, `Cancel “${tournament.name}”? Issued and registered Cash Chip tickets are refunded to their current holders. Setup and rescheduling service fees are not automatically refunded.`, () => api.deleteHostTournament(tournament.id), 'Tournament cancelled. Refresh the Cash Chips panel to see ticket refunds.')}>Cancel tournament</button>
           </li>;

@@ -40,8 +40,8 @@ import { gameRules } from '../lib/gameRules';
 import { PROMO_ART } from '../lib/promoArt';
 import { marketplaceApi, type ManagementAccount } from '../lib/marketplace-api';
 import { ManagementAccessNotice } from '../components/ManagementPlugins';
-import { organizerBillingApi, type OrganizerBillingConfig, type OrganizerFreeWeekStatus } from '../lib/organizer-billing-api';
-import { FREE_WEEK_HOST_NOTE, confirmFreeOrPaid, freeWeekHostConfirm } from '../lib/hostFreeWeek';
+import { freeOnly, organizerBillingApi, type OrganizerBillingConfig, type OrganizerFreeWeekStatus } from '../lib/organizer-billing-api';
+import { FEE_DECLINED, FREE_WEEK_HOST_NOTE, confirmFreeOrPaid, freeWeekHostConfirm, sendWithFeeConsent } from '../lib/hostFreeWeek';
 import { useFreeWeekCovers } from '../lib/useFreeWeekCovers';
 import { useI18n } from '../lib/i18n';
 import { cashChips } from '../lib/organizer-chips-api';
@@ -349,11 +349,15 @@ export function Lobby() {
   const createHost = async () => {
     if (hostBusy || !hostCanManage) return;
     const payload = { economy: hostEconomy, ...hostForm, ...((hostPlayMoney || hostUsesChips) ? hostRake : {}), name: hostForm.name.trim() || `${user?.nick || 'My'} table` };
-    if (!hostPlayMoney && hostBilling?.mode === 'enforce' && !confirmFreeOrPaid(hostFreeWeek, freeWeekHostConfirm('cash', payload.name, t), `Create “${payload.name}” paused and debit $${(hostBilling.tariffs.cash_setup / 100).toFixed(2)} setup credits? Active hours cost $5 down to $1, paid upfront, based on your lifetime paid table-hours. Check your next-hour price in Organiser.`)) return;
+    const billed = !hostPlayMoney && hostBilling?.mode === 'enforce';
+    const paidQuestion = billed ? `Create “${payload.name}” paused and debit $${(hostBilling.tariffs.cash_setup / 100).toFixed(2)} setup credits? Active hours cost $5 down to $1, paid upfront, based on your lifetime paid table-hours. Check your next-hour price in Organiser.` : '';
+    const consent = billed ? confirmFreeOrPaid(hostFreeWeek, freeWeekHostConfirm('cash', payload.name, t), paidQuestion) : 'paid';
+    if (!consent) return;
     const replay = requestKey(payload);
     setHostBusy(true);
     try {
-      const r = await api.hostTable({ ...payload, idempotencyKey: replay.key });
+      const r = await sendWithFeeConsent(consent, paidQuestion, (freeWeekOnly) => api.hostTable({ ...payload, idempotencyKey: replay.key, ...freeOnly(freeWeekOnly) }));
+      if (r === FEE_DECLINED) return;
       hostKeys.current.delete(replay.identity);
       toast({ kind: 'success', title: 'Private table created', body: !hostPlayMoney && hostBilling?.mode === 'enforce' ? 'The table is paused. Start and manage billing in Organiser.' : 'Share the table link or take a seat now.' });
       setHostOpen(false);
@@ -392,11 +396,15 @@ export function Lobby() {
     if (!hostPlayMoney && hostUsesChips && hostTourneyForm.mode === 'SATELLITE' && !hostTourneyForm.target_tournament_id) { toast({ kind: 'error', title: 'Choose the target tournament', body: 'Select one of your future Cash Chip standard tournaments.' }); return; }
     if (!Number.isFinite(Date.parse(hostTourneyForm.start_at))) { toast({ kind: 'error', title: 'Choose a valid tournament start time' }); return; }
     const payload = { economy: hostEconomy, ...hostTourneyForm, start_at: new Date(hostTourneyForm.start_at).toISOString() };
-    if (!hostPlayMoney && hostBilling?.mode === 'enforce' && !confirmFreeOrPaid(hostFreeWeek, freeWeekHostConfirm('tournament', payload.name || `${user?.nick || 'My'} tournament`, t), `Create tournament “${payload.name || `${user?.nick || 'My'} tournament`}” and debit $${(hostBilling.tariffs.tournament_setup / 100).toFixed(2)} setup credits?`)) return;
+    const billed = !hostPlayMoney && hostBilling?.mode === 'enforce';
+    const paidQuestion = billed ? `Create tournament “${payload.name || `${user?.nick || 'My'} tournament`}” and debit $${(hostBilling.tariffs.tournament_setup / 100).toFixed(2)} setup credits?` : '';
+    const consent = billed ? confirmFreeOrPaid(hostFreeWeek, freeWeekHostConfirm('tournament', payload.name || `${user?.nick || 'My'} tournament`, t), paidQuestion) : 'paid';
+    if (!consent) return;
     const replay = requestKey(payload);
     setHostBusy(true);
     try {
-      const r = await api.hostTournament({ ...payload, idempotencyKey: replay.key });
+      const r = await sendWithFeeConsent(consent, paidQuestion, (freeWeekOnly) => api.hostTournament({ ...payload, idempotencyKey: replay.key, ...freeOnly(freeWeekOnly) }));
+      if (r === FEE_DECLINED) return;
       hostKeys.current.delete(replay.identity);
       toast({ kind: 'success', title: 'Private tournament created', body: 'Copy the invite link or open the event.' });
       setHostOpen(false);
@@ -410,11 +418,15 @@ export function Lobby() {
     if (hostBusy || !hostCanManage) return;
     if (hostSpinForm.start_at && !Number.isFinite(Date.parse(hostSpinForm.start_at))) { toast({ kind: 'error', title: 'Choose a valid Spin start time' }); return; }
     const payload = { economy: hostEconomy, name: hostSpinForm.name.trim() || `${user?.nick || 'My'} Spin & Go`, game: 'spingold', seats: 3, sb: 10, bb: 20, min_buyin: hostSpinForm.stake, max_buyin: hostSpinForm.stake, rakePercent: hostSpinForm.rakePercent, ...(hostSpinForm.start_at ? { start_at: new Date(hostSpinForm.start_at).toISOString() } : {}) };
-    if (!hostPlayMoney && hostBilling?.mode === 'enforce' && !confirmFreeOrPaid(hostFreeWeek, freeWeekHostConfirm('spin', payload.name, t), `Create Spin & Go “${payload.name}” and debit $${(hostBilling.tariffs.spin_setup / 100).toFixed(2)} setup credits${hostSpinForm.start_at ? ` for ${new Date(hostSpinForm.start_at).toLocaleString(appLocale())}` : ''}?`)) return;
+    const billed = !hostPlayMoney && hostBilling?.mode === 'enforce';
+    const paidQuestion = billed ? `Create Spin & Go “${payload.name}” and debit $${(hostBilling.tariffs.spin_setup / 100).toFixed(2)} setup credits${hostSpinForm.start_at ? ` for ${new Date(hostSpinForm.start_at).toLocaleString(appLocale())}` : ''}?` : '';
+    const consent = billed ? confirmFreeOrPaid(hostFreeWeek, freeWeekHostConfirm('spin', payload.name, t), paidQuestion) : 'paid';
+    if (!consent) return;
     const replay = requestKey(payload);
     setHostBusy(true);
     try {
-      const result = await api.hostTable({ ...payload, idempotencyKey: replay.key });
+      const result = await sendWithFeeConsent(consent, paidQuestion, (freeWeekOnly) => api.hostTable({ ...payload, idempotencyKey: replay.key, ...freeOnly(freeWeekOnly) }));
+      if (result === FEE_DECLINED) return;
       hostKeys.current.delete(replay.identity);
       toast({ kind: 'success', title: 'Private Spin & Go created', body: hostUsesChips ? 'Open entries and invite three players.' : 'Invite three players to start the play-money game.' });
       setHostOpen(false);

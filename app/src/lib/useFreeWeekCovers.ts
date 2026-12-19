@@ -12,11 +12,16 @@ const LONGEST_TIMER_MS = 2 ** 31 - 1;
  */
 export function useFreeWeekCovers(week: OrganizerFreeWeekStatus | null | undefined): boolean {
   const [checks, setChecks] = useState(0);
+  const covers = freeWeekTimeLeft(week) !== null;
   useEffect(() => {
     const left = freeWeekTimeLeft(week);
-    if (left === null) return undefined;
+    if (left === null) {
+      // The week can end between the render and this effect: render again now, there is no timer to wait for.
+      if (covers) setChecks((count) => count + 1);
+      return undefined;
+    }
     const timer = window.setTimeout(() => setChecks((count) => count + 1), Math.min(left, LONGEST_TIMER_MS));
     return () => window.clearTimeout(timer);
-  }, [week, checks]);
-  return freeWeekTimeLeft(week) !== null;
+  }, [week, checks, covers]);
+  return covers;
 }
