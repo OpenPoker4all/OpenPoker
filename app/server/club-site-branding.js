@@ -45,7 +45,8 @@ export function clubShortName(name) {
     if (next.length > SHORT_NAME_MAX) break;
     label = next;
   }
-  return label || sliceWhole(trimmed, SHORT_NAME_MAX) || [...GRAPHEMES.segment(trimmed)][0].segment;
+  // One character longer than the whole label (a family emoji with skin tones) keeps its first code point.
+  return label || sliceWhole(trimmed, SHORT_NAME_MAX) || [...trimmed][0];
 }
 
 /** Title, description and names for a club's own link; `site` comes from describeClubSite(). */

@@ -17,12 +17,16 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
-    // Drop every cache, including hashed assets from the previous build, so a
-    // long-lived installed app does not accumulate old bundles forever.
-    const keys = await caches.keys();
-    await Promise.all(keys.map((key) => caches.delete(key)));
     const cache = await caches.open(VERSION);
-    await cache.addAll([SHELL, '/manifest.webmanifest']).catch(() => undefined);
+    // Install fetches the shell; try once more when that failed (offline, or the server answered with an error).
+    if (!(await cache.match(SHELL))) await cache.addAll([SHELL, '/manifest.webmanifest']).catch(() => undefined);
+    // Drop every other cache, including hashed assets from the previous build, so a long-lived installed
+    // app does not accumulate old bundles forever. They go only once this build has a shell of its own:
+    // until then the previous build is what an offline launch opens.
+    if (await cache.match(SHELL)) {
+      const keys = await caches.keys();
+      await Promise.all(keys.filter((key) => key !== VERSION).map((key) => caches.delete(key)));
+    }
     await self.clients.claim();
   })());
 });
@@ -48,7 +52,11 @@ self.addEventListener('fetch', (event) => {
           }
           return response;
         })
-        .catch(() => caches.match(SHELL).then((hit) => hit || Response.error()))
+        // Offline: this build's shell, else the previous build's while its caches are still kept.
+        .catch(() => caches.open(VERSION)
+          .then((cache) => cache.match(SHELL))
+          .then((own) => own || caches.match(SHELL))
+          .then((hit) => hit || Response.error()))
     );
     return;
   }
