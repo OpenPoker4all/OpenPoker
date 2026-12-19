@@ -1040,7 +1040,8 @@ const organizerBilling = createOrganizerBilling({ db, mode: process.env.GGPOKER_
     db.prepare('INSERT OR IGNORE INTO organizer_club_profiles(owner_id,name,description,entry_fee_cents,created_at,updated_at) VALUES(?,?,\'\',0,?,?)')
       .run(grant.organizerId, owner?.nick || `Organizer ${grant.organizerId}`, at, at);
     tenantSubdomains.ensureClubSlug(grant.organizerId, owner?.nick || '');
-    if (chipEconomyEnabled) organizerChips.grantMembership(grant);
+    // The paid membership's Cash Chips are not part of the free week.
+    if (chipEconomyEnabled && !grant.freeWeek) organizerChips.grantMembership(grant);
   } });
 const usageBilling = organizerBilling.mode === 'enforce';
 const marketplaceCommerce = createMarketplaceCommerce({ db, membershipActive: usageBilling ? organizerBilling.membershipActive : undefined });
@@ -6307,8 +6308,9 @@ const server = http.createServer(async (req, res) => {
     /* ---------------- static ---------------- */
     if (p.startsWith('/api/')) return json(res, 404, { error: 'not found' });
 
-    // A club's own link carries the club's name in its page head and install manifest.
-    let clubSite = null;
+    // A club's own link carries the club's name in its page head and install manifest. Only those two
+    // files read the club's profile, so a profile that cannot be read never takes other files offline.
+    let clubSlug = null;
     if ((req.method === 'GET' || req.method === 'HEAD') && !p.startsWith('/assets/') && p !== '/healthz') {
       const hostTenant = parseTenantHost(req.headers.host, tenantSubdomains.baseDomain);
       if (hostTenant.kind === 'casino' && hostTenant.subdomain) {
@@ -6318,18 +6320,20 @@ const server = http.createServer(async (req, res) => {
           res.writeHead(302, { ...SECURITY_HEADERS, location: target, 'cache-control': 'no-store' });
           return res.end();
         }
-        clubSite = tenantSubdomains.describeClubSite(hostTenant.subdomain);
+        clubSlug = hostTenant.subdomain;
       }
     }
+    const clubSiteFor = () => (clubSlug ? tenantSubdomains.describeClubSite(clubSlug) : null);
     const sendClubSite = ({ headers, body }) => {
       res.writeHead(200, { ...headers, 'content-length': Buffer.byteLength(body) });
       return res.end(req.method === 'HEAD' ? undefined : body);
     };
 
     const isFile = (candidate) => !!candidate && fs.existsSync(candidate) && fs.statSync(candidate).isFile();
-    if (clubSite && p === '/manifest.webmanifest') {
+    const clubManifest = p === '/manifest.webmanifest' ? clubSiteFor() : null;
+    if (clubManifest) {
       const manifestFile = [path.join(DIST, 'manifest.webmanifest'), path.join(PUBLIC, 'manifest.webmanifest')].find(isFile);
-      if (manifestFile) return sendClubSite(CLUB_SITE.manifest(manifestFile, clubSite));
+      if (manifestFile) return sendClubSite(CLUB_SITE.manifest(manifestFile, clubManifest));
     }
     let file = null;
     const sitePoster = path.join(DATA_DIR, 'branding', 'startup-portrait.png');
@@ -6346,7 +6350,8 @@ const server = http.createServer(async (req, res) => {
       else if (!path.extname(p)) file = path.join(DIST, 'index.html');
     }
     if (!file && fs.existsSync(path.join(PUBLIC, 'index.html'))) file = path.join(PUBLIC, 'index.html');
-    if (clubSite && file && path.basename(file) === 'index.html' && isFile(file)) return sendClubSite(CLUB_SITE.page(file, clubSite));
+    const clubPage = file && path.basename(file) === 'index.html' && isFile(file) ? clubSiteFor() : null;
+    if (clubPage) return sendClubSite(CLUB_SITE.page(file, clubPage));
     if (file && fs.existsSync(file)) return serveFile(req, res, file);
     res.writeHead(404, { 'content-type': 'text/plain' });
     res.end('Not found');

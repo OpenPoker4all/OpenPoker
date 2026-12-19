@@ -27,8 +27,12 @@ test('SuperAdmin regular Holdem PKO: one funded human and the scheduled bots rea
     const registered = await srv.post(`/api/tournaments/${id}/register`, { token: human });
     assert.equal(registered.status, 200, JSON.stringify(registered.data));
     const due = new Date(Date.now() - 60000).toISOString();
+    // Both start times move in one transaction. A scheduler tick between two separate writes saw the
+    // event due while its rotation slot was not, started it without its bots and cancelled it.
+    db.exec('BEGIN IMMEDIATE');
     db.prepare('UPDATE tournaments SET start_at=? WHERE id=?').run(due, id);
     db.prepare('UPDATE play_rotation_slots SET start_at=? WHERE id=?').run(due, id);
+    db.exec('COMMIT');
     const status = () => db.prepare('SELECT status FROM tournaments WHERE id=?').get(id)?.status;
     let sock;
     for (let i = 0; i < 200 && status() !== 'running'; i++) await sleep(50);

@@ -98,6 +98,8 @@ test('club cash tables name their game the way the lobby tabs do', async () => {
   assert.equal(cashGameLabel('omaha'), 'PLO');
   assert.equal(cashGameLabel('shortdeck'), 'Short Deck');
   assert.equal(cashGameLabel('rush'), 'Fast Fold');
+  assert.equal(cashGameLabel('omaha5'), 'PLO-5', 'as the lobby names five-card Omaha');
+  assert.equal(cashGameLabel('omaha6'), 'PLO-6');
   assert.equal(cashGameLabel('newgame'), 'Newgame', 'an unknown game reads as a word, not shouted');
   const page = readFileSync(new URL('../src/pages/ClubCasinoSite.tsx', import.meta.url), 'utf8');
   assert.doesNotMatch(page, /\.game\.toUpperCase\(\)/);

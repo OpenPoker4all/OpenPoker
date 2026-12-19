@@ -131,7 +131,7 @@ export function ClubShareButton({ clubName, shareUrl }: ShareProps) {
   };
   return (
     <span className="club-share-wrap">
-      <button type="button" className="club-share" onClick={() => void share()} aria-label={`Share ${clubName}`}>
+      <button type="button" className="club-share" onClick={() => void share()} aria-label="Share this club">
         <ShareGlyph />
       </button>
       {notice && <span className="club-share-notice" role="status">{notice}</span>}
@@ -142,14 +142,19 @@ export function ClubShareButton({ clubName, shareUrl }: ShareProps) {
 /** The owner's card: their casino link and the app link that installs it for members. */
 export function ClubAppInvite({ clubName, shareUrl }: ShareProps) {
   const [notice, setNotice] = useState('');
+  // Shown after the message when the link could not be shared or copied, so the owner can copy it by hand.
+  const [manualLink, setManualLink] = useState('');
   const appLink = clubAppLink(shareUrl);
-  const send = async (url: string, what: string, text: string) => {
+  // Each message is a whole sentence, so the page translator finds it; the link is shown beside it.
+  const send = async (url: string, link: 'app' | 'casino', text: string) => {
     const outcome = await shareLink({ title: clubName, text, url });
+    const app = link === 'app';
     setNotice(
-      outcome === 'copied' ? `${what} copied. Paste it in your members’ group.`
-        : outcome === 'failed' ? `Copy this ${what.toLowerCase()}: ${url}`
-          : outcome === 'shared' ? `${what} shared.` : '',
+      outcome === 'copied' ? (app ? 'App link copied. Paste it in your members’ group.' : 'Casino link copied. Paste it in your members’ group.')
+        : outcome === 'failed' ? (app ? 'Copy this app link:' : 'Copy this casino link:')
+          : outcome === 'shared' ? (app ? 'App link shared.' : 'Casino link shared.') : '',
     );
+    setManualLink(outcome === 'failed' ? url : '');
   };
   return (
     <section className="club-invite" aria-labelledby="club-invite-title">
@@ -160,14 +165,14 @@ export function ClubAppInvite({ clubName, shareUrl }: ShareProps) {
       </div>
       <div className="club-invite-links">
         <span className="th-url-pill">{displayLink(shareUrl)}</span>
-        <button type="button" className="th-btn" onClick={() => void send(appLink, 'App link', `Install the ${clubName} app:`)}>
+        <button type="button" className="th-btn" onClick={() => void send(appLink, 'app', `Install the ${clubName} app:`)}>
           Share the app link
         </button>
-        <button type="button" className="th-btn" onClick={() => void send(shareUrl, 'Casino link', `Join ${clubName} on OpenPlayers:`)}>
+        <button type="button" className="th-btn" onClick={() => void send(shareUrl, 'casino', `Join ${clubName} on OpenPlayers:`)}>
           Share the casino link
         </button>
       </div>
-      {notice && <p className="club-invite-notice" role="status">{notice}</p>}
+      {notice && <p className="club-invite-notice" role="status">{notice}{manualLink && <> <span className="club-invite-manual-link">{manualLink}</span></>}</p>}
     </section>
   );
 }

@@ -61,12 +61,16 @@ export function ManagementPlugins({ userId, admin = false, onSelect }: {
   </section>;
 }
 
-export function ManagementAccessNotice({ name, access, mode, loading, error, onMarketplace, onRetry }: {
+export function ManagementAccessNotice({ name, access, mode, loading, error, onMarketplace, onRetry, freeWeekUntil }: {
   name: string; access?: ManagementAccess; mode?: ManagementMode; loading: boolean; error: string;
   onMarketplace: () => void; onRetry: () => void;
+  /** End of the Organizer free week, when it covers this access: then nothing was paid for it. */
+  freeWeekUntil?: string | null;
 }) {
+  const activeText = freeWeekUntil ? `Included in your Organizer free week until ${dateLabel(freeWeekUntil, 'en-GB')}.`
+    : `Paid management access active${access?.expires_at ? ` until ${dateLabel(access.expires_at, 'en-GB')}` : ''}.`;
   return <div className={`mg-host-access${access?.active ? ' mg-host-access-active' : ''}`} aria-live="polite">
-    <div><strong>{name}</strong><span>{loading ? 'Checking your management access…' : error ? 'Access could not be checked.' : access?.active ? `Paid management access active${access.expires_at ? ` until ${dateLabel(access.expires_at, 'en-GB')}` : ''}.` : access?.can_manage && mode !== 'enforce' ? 'Management is available on this installation. Commercial activation is being prepared.' : 'An active paid plugin is required to create this game.'}</span></div>
+    <div><strong>{name}</strong><span>{loading ? 'Checking your management access…' : error ? 'Access could not be checked.' : access?.active ? activeText : access?.can_manage && mode !== 'enforce' ? 'Management is available on this installation. Commercial activation is being prepared.' : 'An active paid plugin is required to create this game.'}</span></div>
     {error ? <><p role="alert">{error}</p><button type="button" className="mg-link" onClick={onRetry}>Try again</button></> : !loading && !access?.active && <button type="button" className="mg-link" onClick={onMarketplace}>View Marketplace →</button>}
     <small>Existing games, invitations and safe cleanup remain available. Players do not need this management plugin.</small>
   </div>;

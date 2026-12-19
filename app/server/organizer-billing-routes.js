@@ -5,6 +5,7 @@ import { organizerSpinOutcome } from './organizer-spin-prizes.js';
 import { ECOSYSTEM_TARIFFS, ORGANIZER_TARIFFS } from './organizer-billing.js';
 import { cashRakeConfig, validateCashRake } from './cash-rake.js';
 import { readNervixPayRuntimeConfig } from './admin-nervixpay.js';
+import { guestLogin } from './guest-login.js';
 
 function manualFundingConfig(mode, env, getSetting) {
   const disabled = { enabled: false, links: [] };
@@ -118,6 +119,10 @@ export function createOrganizerBillingRoutes({ db, billing, tenantSubdomains, js
     if (p === '/api/marketplace/billing/auto-renew') {
       const b = fields(await readBody(req), ['enabled', 'priceCents']);
       json(res, 200, billing.setAutoRenew({ ...b, userId: user.id })); return true;
+    }
+    if (p === '/api/marketplace/billing/free-week') {
+      if (guestLogin.test(user.login)) fail('Create a free account to start your Organizer free week.', 403, 'guest_account');
+      json(res, 200, billing.startFreeWeek({ userId: user.id })); return true;
     }
     if (p === '/api/marketplace/billing/subscribe') {
       const b = fields(await readBody(req), ['role', 'idempotencyKey']);

@@ -10,6 +10,10 @@ export const ORGANIZER_TARIFFS = Object.freeze({ membership: 900, cash_setup: 10
 });
 export { ECOSYSTEM_TARIFFS };
 export const SQUEEZE_3D_PRICES = Object.freeze({ monthly: 100, lifetime: 1000 });
+// Launch offer: the first 500 organizers use every plugin free for 7 days, with no payment.
+export const ORGANIZER_FREE_WEEK = Object.freeze({ days: 7, limit: 500 });
+// Fees for using the organizer plugins. Fee credit and the free week cover only these.
+const PLUGIN_FEE_KINDS = Object.freeze(['setup', 'cash_hour', 'reschedule', 'table_edit', 'tournament_entrants']);
 const HOUR = 3600000;
 const MAX_CENTS = 9_000_000_000;
 function fail(message, status = 400, code = 'organizer_billing_invalid') {
@@ -98,6 +102,9 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
       user_id INTEGER PRIMARY KEY REFERENCES users(id), due_at TEXT NOT NULL, price_cents INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS organizer_renewal_due ON organizer_auto_renewals(due_at);
+    CREATE TABLE IF NOT EXISTS organizer_free_weeks (user_id INTEGER PRIMARY KEY REFERENCES users(id), started_at TEXT NOT NULL, expires_at TEXT NOT NULL);
+    CREATE TRIGGER IF NOT EXISTS organizer_free_weeks_no_update BEFORE UPDATE ON organizer_free_weeks BEGIN SELECT RAISE(ABORT,'immutable free week'); END;
+    CREATE TRIGGER IF NOT EXISTS organizer_free_weeks_no_delete BEFORE DELETE ON organizer_free_weeks BEGIN SELECT RAISE(ABORT,'immutable free week'); END;
     CREATE TRIGGER IF NOT EXISTS organizer_billing_ledger_no_update BEFORE UPDATE ON organizer_billing_ledger BEGIN SELECT RAISE(ABORT,'immutable billing ledger'); END;
     CREATE TRIGGER IF NOT EXISTS organizer_billing_ledger_no_delete BEFORE DELETE ON organizer_billing_ledger BEGIN SELECT RAISE(ABORT,'immutable billing ledger'); END;
     CREATE INDEX IF NOT EXISTS organizer_billing_paid_hours ON organizer_billing_ledger(user_id,kind);
@@ -142,16 +149,30 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
   function account(id) {
     user(id);
     const tier = cashTier(id);
-    return { mode, organizer_auto_renew: !!db.prepare('SELECT 1 FROM organizer_auto_renewals WHERE user_id=?').get(id), balance_cents: balance(id), fee_credit_cents: feeCredit(id), cash_usage: { paid_hours: tier.paid_hours, next_hour: tier.next_hour, next_hour_cents: tier.next_hour_cents }, cash_tier: tier, memberships: { organizer: access(id, 'organizer'), contributor: access(id, 'contributor') } };
+    return { mode, organizer_auto_renew: !!db.prepare('SELECT 1 FROM organizer_auto_renewals WHERE user_id=?').get(id), balance_cents: balance(id), fee_credit_cents: feeCredit(id), cash_usage: { paid_hours: tier.paid_hours, next_hour: tier.next_hour, next_hour_cents: tier.next_hour_cents }, cash_tier: tier, memberships: { organizer: access(id, 'organizer'), contributor: access(id, 'contributor') }, organizer_free_week: freeWeek(id) };
+  }
+  const freeWeekRow = (id) => db.prepare('SELECT started_at,expires_at FROM organizer_free_weeks WHERE user_id=?').get(id);
+  function onFreeWeek(id) {
+    const row = freeWeekRow(id);
+    return !!row && Date.parse(row.expires_at) > now();
+  }
+  function freeWeek(id) {
+    const row = freeWeekRow(id);
+    const remaining = Math.max(0, ORGANIZER_FREE_WEEK.limit - db.prepare('SELECT COUNT(*) n FROM organizer_free_weeks').get().n);
+    return { ...ORGANIZER_FREE_WEEK, remaining, available: mode === 'enforce' && !row && remaining > 0, used: !!row,
+      active: !!row && Date.parse(row.expires_at) > now(), started_at: row?.started_at || null, expires_at: row?.expires_at || null };
   }
   function cashTier(id) {
     // The immutable ledger also includes hours paid before tiered pricing launched.
-    const paid_hours = db.prepare("SELECT COUNT(*) n FROM organizer_billing_ledger WHERE user_id=? AND kind='cash_hour'").get(id).n;
+    const paid_hours = db.prepare("SELECT COUNT(*) n FROM organizer_billing_ledger WHERE user_id=? AND kind='cash_hour' AND json_extract(metadata,'$.free_week') IS NULL").get(id).n;
     return cashHourTierSummary(paid_hours);
   }
   function cashUsage(id) {
     const tier = cashTier(id);
     return { paid_hours: tier.paid_hours, next_hour: tier.next_hour, next_hour_cents: tier.next_hour_cents };
+  }
+  function canPayCashHour(id) {
+    return onFreeWeek(id) || balance(id) + feeCredit(id) >= cashUsage(id).next_hour_cents;
   }
   function chargeCashHour(id, reference, tableId) {
     const usage = cashUsage(id);
@@ -163,7 +184,11 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
   }
   function debit(id, amount, kind, reference, resource, metadata) {
     ensure(id);
-    const covered = ['setup', 'cash_hour', 'reschedule', 'table_edit', 'tournament_entrants'].includes(kind) ? Math.min(amount, feeCredit(id)) : 0;
+    if (PLUGIN_FEE_KINDS.includes(kind) && onFreeWeek(id)) {
+      journal(id, kind, 0, reference, resource, { ...metadata, free_week: true, waived_cents: amount });
+      return;
+    }
+    const covered = PLUGIN_FEE_KINDS.includes(kind) ? Math.min(amount, feeCredit(id)) : 0;
     if (covered) {
       feeMovement(id, reference, -covered);
       metadata = { ...metadata, fee_credit_cents: covered };
@@ -304,13 +329,32 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     }
   }
 
+  const startFreeWeek = ({ userId }) => transaction(db, () => {
+    enabled(); user(userId);
+    if (freeWeekRow(userId)) fail('Your free week has already been used.', 409, 'free_week_used');
+    if (!freeWeek(userId).remaining) fail(`All ${ORGANIZER_FREE_WEEK.limit} free weeks have been claimed.`, 409, 'free_week_sold_out');
+    const startedAt = stamp(), expiresAt = new Date(now() + ORGANIZER_FREE_WEEK.days * 24 * HOUR).toISOString();
+    db.prepare('INSERT INTO organizer_free_weeks VALUES (?,?,?)').run(userId, startedAt, expiresAt);
+    const membership = access(userId, 'organizer');
+    if (!membership.active) {
+      db.prepare("INSERT INTO organizer_billing_memberships VALUES (?,'organizer',1,?) ON CONFLICT(user_id,role) DO UPDATE SET active=1,expires_at=excluded.expires_at").run(userId, expiresAt);
+      db.prepare('UPDATE organizer_auto_renewals SET due_at=? WHERE user_id=?').run(expiresAt, userId);
+      if (onOrganizerMembership) onOrganizerMembership({ organizerId: userId, reference: `free-week:${userId}`, availableAt: startedAt, freeWeek: true });
+    } else if (Date.parse(membership.expires_at) < Date.parse(expiresAt)) {
+      // A paid month that would end during the free week runs on until the week ends, and renewal waits for it.
+      db.prepare("UPDATE organizer_billing_memberships SET expires_at=? WHERE user_id=? AND role='organizer'").run(expiresAt, userId);
+      db.prepare('UPDATE organizer_auto_renewals SET due_at=? WHERE user_id=?').run(expiresAt, userId);
+    }
+    db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(String(userId), 'organizer_free_week_started', JSON.stringify({ expires_at: expiresAt }));
+    return freeWeek(userId);
+  });
   const subscribe = ({ userId, role, idempotencyKey: k }) => transaction(db, () => {
     enabled(); user(userId);
     if (!['organizer', 'contributor'].includes(role)) fail('Invalid membership role.');
     const old = operation(userId, k, 'subscribe', role);
     if (old) return old;
     const current = access(userId, role);
-    const firstPurchase = !current.active && !db.prepare(`SELECT 1 FROM organizer_billing_ledger
+    const firstPurchase = (!current.active || (role === 'organizer' && onFreeWeek(userId))) && !db.prepare(`SELECT 1 FROM organizer_billing_ledger
       WHERE user_id=? AND kind='membership' AND json_extract(metadata,'$.role')=? LIMIT 1`).get(userId,role);
     const periodStart = current.active ? Date.parse(current.expires_at) : now();
     const expires_at = nextMonth(periodStart);
@@ -400,7 +444,7 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     const paid = Date.parse(session.paid_until);
     if (!access(session.user_id, 'organizer').active) renewOrganizerIfDue(session.user_id);
     const eligible = activeUser(session.user_id) && access(session.user_id, 'organizer').active;
-    if (!eligible || !Number.isFinite(paid) || time - paid >= HOUR || (paid <= time && balance(session.user_id) + feeCredit(session.user_id) < cashUsage(session.user_id).next_hour_cents)) {
+    if (!eligible || !Number.isFinite(paid) || time - paid >= HOUR || (paid <= time && !canPayCashHour(session.user_id))) {
       db.prepare('UPDATE organizer_cash_sessions SET active=0 WHERE table_id=?').run(session.table_id);
       return false;
     }
@@ -435,7 +479,7 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     if (!activeUser(userId) || !access(userId, 'organizer').active) return false;
     const existing = cashSession(userId, tableId);
     if (existing && Date.parse(existing.paid_until) > now()) return true;
-    return balance(userId) + feeCredit(userId) >= cashUsage(userId).next_hour_cents;
+    return canPayCashHour(userId);
   }
   const startCashOnFirstDeal = ({ userId, tableId }) => {
     if (mode !== 'enforce') return { ok: true, charged: false, session: null };
@@ -450,7 +494,7 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
         return { ok: true, charged: false, session: cashSession(userId, tableId) };
       }
       const usage = cashUsage(userId);
-      if (balance(userId) + feeCredit(userId) < usage.next_hour_cents) {
+      if (!canPayCashHour(userId)) {
         return { ok: false, charged: false, code: 'insufficient_credit', session: existing };
       }
       const ref = `cash-first-deal:${tableId}:${time}`;
@@ -623,5 +667,5 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     user(id);
     return db.prepare('SELECT * FROM organizer_billing_ledger WHERE user_id=? ORDER BY id DESC LIMIT 100').all(id);
   }
-  return { grantHouse, welcome, claimWelcome, createPromo, listPromos, claimPromo, stopPromo, wallet, redeemCredit, membershipActive: (id, role) => access(id, role).active, grantEntryFeeCredit, mode, tariffs: ORGANIZER_TARIFFS, ecosystemTariffs: ECOSYSTEM_TARIFFS, account, credit, reserveCreditRefund, markCreditRefundPaid, cancelCreditRefund, getCreditRefund, listCreditRefunds, setAutoRenew, renewDue, subscribe, squeeze3dAccount, purchaseSqueeze3d, requireMembership, setup, replay, replayTableEdit, cashSession, startCash, canStartCashOnFirstDeal, startCashOnFirstDeal, editCashTable, chargeTournamentEntrants, chargeTournamentEntry, stopCash, tickCash, canDeal, reschedule, history };
+  return { startFreeWeek, grantHouse, welcome, claimWelcome, createPromo, listPromos, claimPromo, stopPromo, wallet, redeemCredit, membershipActive: (id, role) => access(id, role).active, grantEntryFeeCredit, mode, tariffs: ORGANIZER_TARIFFS, ecosystemTariffs: ECOSYSTEM_TARIFFS, account, credit, reserveCreditRefund, markCreditRefundPaid, cancelCreditRefund, getCreditRefund, listCreditRefunds, setAutoRenew, renewDue, subscribe, squeeze3dAccount, purchaseSqueeze3d, requireMembership, setup, replay, replayTableEdit, cashSession, startCash, canStartCashOnFirstDeal, startCashOnFirstDeal, editCashTable, chargeTournamentEntrants, chargeTournamentEntry, stopCash, tickCash, canDeal, reschedule, history };
 }

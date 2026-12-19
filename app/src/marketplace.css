@@ -434,3 +434,13 @@
   padding-top: 0.35rem;
 }
 .mp-product-cover .mp-game-cover { object-fit: cover; object-position: center 42%; opacity: 1; }
+
+/* Organizer free week: gold while on offer, green while running. */
+.mp-free-week { display: grid; gap: 8px; justify-items: start; margin: 0 0 18px; padding: 18px 20px; border: 1px solid rgba(225, 177, 76, .55); border-radius: 10px; background: linear-gradient(135deg, rgba(225, 177, 76, .14), rgba(20, 21, 25, .9)); }
+.mp-free-week h3 { margin: 0; color: #ffe3a3; font-size: 20px; line-height: 1.25; }
+.mp-free-week p { margin: 0; color: #f1ead9; font-size: 14px; line-height: 1.5; }
+.mp-free-week small { color: #d8c79f; font-size: 13px; font-weight: 600; }
+.mp-free-week-on { border-color: rgba(76, 196, 120, .6); background: linear-gradient(135deg, rgba(46, 160, 90, .18), rgba(20, 21, 25, .9)); }
+.mp-free-week-on h3 { color: #9ff0b8; }
+.mp-free-week-until b { color: #ffffff; }
+@media (max-width: 620px) { .mp-free-week { padding: 16px; } .mp-free-week .mp-button { width: 100%; } }
