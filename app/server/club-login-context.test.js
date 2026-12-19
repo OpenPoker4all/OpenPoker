@@ -42,3 +42,17 @@ test('on phones the language menu opens above the start screen, so every languag
   assert.ok(Number.isFinite(header) && Number.isFinite(body), 'both layers are set');
   assert.ok(header > body, `header layer ${header} must sit above body layer ${body}`);
 });
+
+test('closing the app install step keeps the page the new player was going to', () => {
+  // Sign-up already sends a phone player to their page (a club, or Poker). If they then open
+  // another page, the install step shows in front of it; installing or continuing in the browser
+  // must reveal that page, not jump to Poker. Only the sign-in screen falls back to the landing.
+  const store = fs.readFileSync(new URL('../src/lib/store.tsx', import.meta.url), 'utf8');
+  for (const name of ['finishInstall', 'dismissInstall']) {
+    const body = store.match(new RegExp(`const ${name} = useCallback\\(\\(\\) => \\{([\\s\\S]*?)\\n  \\}, `))?.[1];
+    assert.ok(body, `${name} exists`);
+    assert.doesNotMatch(body, /navigate\(landing\(\)\)/, `${name} must not always jump to the landing page`);
+    assert.match(body, /leaveInstall\(\)/, `${name} closes the step through leaveInstall`);
+  }
+  assert.match(store, /const leaveInstall = useCallback\(\(\) => \{\n    setInstallGate\(false\);\n    if \(currentRoute\(\)\.split\('\?'\)\[0\] === '\/login'\) navigate\(landing\(\)\);\n  \}, \[navigate\]\);/);
+});

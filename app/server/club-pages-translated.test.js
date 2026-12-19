@@ -12,14 +12,17 @@ const ts = require('typescript');
 const read = (file) => fs.readFileSync(path.join(APP, 'src', file), 'utf8');
 const core = JSON.parse(read('lib/i18n-dict.json'));
 const screens = JSON.parse(read('lib/i18n-dict-screens.json'));
-const clubsRaw = read('lib/i18n-dict-clubs.json');
-const clubs = JSON.parse(clubsRaw);
-const dictionary = { ...core, ...screens, ...clubs };
+// Clubs and the app install step have their own dictionaries, each kept under the same size cap.
+const OWN_DICTIONARIES = ['clubs', 'onboarding'].map((name) => {
+  const raw = read(`lib/i18n-dict-${name}.json`);
+  return { name, raw, entries: JSON.parse(raw) };
+});
+const dictionary = Object.assign({}, core, screens, ...OWN_DICTIONARIES.map((own) => own.entries));
 const LANGUAGES = Object.keys(dictionary.Previous);
 
 // The pages players see when they find, open and join a club, the sign-in page they are sent to,
-// and the free week offer that makes them an Organizer.
-const PLAYER_PAGES = ['pages/Organizers.tsx', 'pages/ClubCasinoSite.tsx', 'components/ClubAppInstall.tsx', 'components/ClubCoupons.tsx', 'pages/Login.tsx', 'components/OrganizerFreeWeek.tsx'];
+// the app install step a new phone player sees, and the free week offer that makes them an Organizer.
+const PLAYER_PAGES = ['pages/Organizers.tsx', 'pages/ClubCasinoSite.tsx', 'components/ClubAppInstall.tsx', 'components/ClubCoupons.tsx', 'pages/Login.tsx', 'pages/InstallApp.tsx', 'components/OrganizerFreeWeek.tsx'];
 
 // Stays in English on purpose: payment instructions and fee splits, legal terms (the English wording is
 // authoritative), brand names and units, addresses, and the demo-only shortcut.
@@ -98,14 +101,34 @@ test('a translation keeps its {n} numbers and the arrows and symbols people tap'
 });
 
 // Club and Organizer text has its own dictionary, as the screen text has, so each file keeps a size cap.
-test('the club dictionary is original, loaded with the others and covers every language', () => {
-  assert.ok(Buffer.byteLength(clubsRaw, 'utf8') < 409600, 'club dictionary should stay under 400 KB');
-  assert.equal(/com\.nsus|string_table|GGPoker/i.test(clubsRaw), false, 'club dictionary must not contain third-party client strings');
-  assert.equal(LANGUAGES.length, 30);
-  for (const [key, entry] of Object.entries(clubs)) {
-    assert.equal(key in core || key in screens, false, `${key} is already in another dictionary`);
-    assert.equal(entry.en, key);
-    for (const lang of LANGUAGES) assert.ok(typeof entry[lang] === 'string' && entry[lang].length > 0, `missing ${lang} translation for ${key}`);
-  }
-  assert.match(read('lib/i18n.tsx'), /import\('\.\/i18n-dict-clubs\.json'\)/);
+for (const own of OWN_DICTIONARIES) {
+  test(`the ${own.name} dictionary is original, loaded with the others and covers every language`, () => {
+    assert.ok(Buffer.byteLength(own.raw, 'utf8') < 409600, `${own.name} dictionary should stay under 400 KB`);
+    assert.equal(/com\.nsus|string_table|GGPoker/i.test(own.raw), false, `${own.name} dictionary must not contain third-party client strings`);
+    assert.equal(LANGUAGES.length, 30);
+    const others = [core, screens, ...OWN_DICTIONARIES.filter((other) => other !== own).map((other) => other.entries)];
+    for (const [key, entry] of Object.entries(own.entries)) {
+      assert.equal(others.some((other) => key in other), false, `${key} is already in another dictionary`);
+      assert.equal(entry.en, key);
+      for (const lang of LANGUAGES) assert.ok(typeof entry[lang] === 'string' && entry[lang].length > 0, `missing ${lang} translation for ${key}`);
+    }
+    assert.match(read('lib/i18n.tsx'), new RegExp(`import\\('\\./i18n-dict-${own.name}\\.json'\\)`));
+  });
+}
+
+// Captions chosen in code rather than written in JSX: the club app button and the sign-in "Get the app" button.
+test('the install captions picked in code are translated too', () => {
+  const pick = (file, start, end) => {
+    const source = read(file);
+    const from = source.indexOf(start);
+    assert.ok(from >= 0, `${start} in ${file}`);
+    return [...source.slice(from, source.indexOf(end, from)).matchAll(/'([^'\n]+)'/g)].map((m) => m[1]).filter((text) => /\s/.test(text));
+  };
+  const captions = [
+    ...pick('components/ClubAppInstall.tsx', 'function caption(', '\n}'),
+    ...pick('lib/install.ts', 'const OFFER_CAPTION', '};'),
+  ];
+  assert.ok(captions.length >= 8, `found ${captions.length} captions`);
+  const missing = captions.flatMap((text) => LANGUAGES.filter((lang) => !dictionary[text]?.[lang]).slice(0, 1).map((lang) => `${text} (${lang})`));
+  assert.deepEqual(missing, []);
 });

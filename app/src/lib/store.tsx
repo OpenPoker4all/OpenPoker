@@ -347,17 +347,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [toast]);
 
+  // Sign-up already sent the player to their page; the install step only covers it. Closing the
+  // step reveals that page (or one they opened since). Only the sign-in screen goes to the landing.
+  const leaveInstall = useCallback(() => {
+    setInstallGate(false);
+    if (currentRoute().split('?')[0] === '/login') navigate(landing());
+  }, [navigate]);
+
   const finishInstall = useCallback(() => {
     completeInstall();
-    setInstallGate(false);
-    navigate(landing());
-  }, [navigate]);
+    leaveInstall();
+  }, [leaveInstall]);
 
   const dismissInstall = useCallback(() => {
     skipInstall();
-    setInstallGate(false);
-    navigate(landing());
-  }, [navigate]);
+    leaveInstall();
+  }, [leaveInstall]);
 
   const dismissFirstLaunch = useCallback(() => {
     localStorage.setItem('ggpoker.welcomeSeen', '1');
