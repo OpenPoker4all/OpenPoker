@@ -61,7 +61,7 @@ test("sharing uses the phone's share sheet, and copies the link where there is n
 test("a club's page keeps visitors in the club: no All Clubs, and the cashier only for members and the owner", () => {
   assert.doesNotMatch(site, /All Clubs/);
   const actions = site.slice(site.indexOf('className="th-actions club-actions"'), site.indexOf('</header>', site.indexOf('club-actions')));
-  const visitor = actions.slice(actions.indexOf("!casino.entryFeeCents && casino.membershipStatus !== 'pending' ?"), actions.indexOf('<ClubAppInstall'));
+  const visitor = actions.slice(actions.indexOf("casino.membershipStatus === 'pending' ?"), actions.indexOf('<ClubAppInstall'));
   assert.ok(visitor.length > 0);
   assert.doesNotMatch(visitor, /cashier/i, 'a visitor has no club chips to manage');
   assert.equal(actions.match(/navigate\('\/cashier\?tab=clubs'\)/g)?.length, 2, 'the owner and approved members reach the cashier');
@@ -69,6 +69,18 @@ test("a club's page keeps visitors in the club: no All Clubs, and the cashier on
     'everyone is offered the app, highlighted when opened from the app link');
   assert.match(site, /\{isOwner && <ClubAppInvite clubName=\{casino\.name\} shareUrl=\{shareUrl\} \/>\}/, 'only the owner gets the app link to post');
   assert.match(site, /document\.title = `\$\{casino\.name\} · Poker club`/);
+});
+
+test('a request waiting for the owner reads as a status, not as a red button to press again', () => {
+  const actions = site.slice(site.indexOf('className="th-actions club-actions"'), site.indexOf('<ClubAppInstall', site.indexOf('club-actions')));
+  const pending = actions.match(/\) : casino\.membershipStatus === 'pending' \? \(\s*(<button[^>]*>[^<]*<\/button>)\s*\) :/);
+  assert.ok(pending, 'a pending request has its own branch');
+  assert.match(pending[1], /className="th-btn"/, 'a secondary button');
+  assert.doesNotMatch(pending[1], /th-btn-primary/);
+  assert.match(pending[1], /onClick=\{\(\) => navigate\(`\/organizers\?club=\$\{casino\.ownerId\}`\)\}>Club hub<\/button>/);
+  assert.match(site, /\{!isOwner && casino\.membershipStatus === 'pending' && <span className="th-pill">Request Pending<\/span>\}/,
+    'the pill still names the state');
+  assert.doesNotMatch(actions, /'Request Pending'/, 'the state is not repeated as a button label');
 });
 
 test('the club app button installs in one tap where the browser allows it, and explains the rest', () => {

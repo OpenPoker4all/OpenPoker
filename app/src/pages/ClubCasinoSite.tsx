@@ -262,13 +262,15 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
                       <button type="button" className="th-btn" onClick={() => navigate(`/organizers?club=${casino.ownerId}`)}>Club hub</button>
                     </div>
                   </>
-                ) : !casino.entryFeeCents && casino.membershipStatus !== 'pending' ? (
+                ) : casino.membershipStatus === 'pending' ? (
+                  <button type="button" className="th-btn" onClick={() => navigate(`/organizers?club=${casino.ownerId}`)}>Club hub</button>
+                ) : !casino.entryFeeCents ? (
                   <button type="button" className="th-btn th-btn-primary" disabled={joinBusy} onClick={() => void quickKnock()}>
                     {joinBusy ? 'Sending…' : 'Request to join for free'}
                   </button>
                 ) : (
                   <button type="button" className="th-btn th-btn-primary" onClick={() => navigate(`/organizers?club=${casino.ownerId}`)}>
-                    {casino.membershipStatus === 'pending' ? 'Request Pending' : `Join Club (${usd(casino.entryFeeCents || 100)}) →`}
+                    {`Join Club (${usd(casino.entryFeeCents || 100)}) →`}
                   </button>
                 )}
                 <ClubAppInstall clubName={casino.name} shareUrl={shareUrl} onClubHost={onClubHost(shareUrl)} spotlight={routeAsksInstall(route)} />
