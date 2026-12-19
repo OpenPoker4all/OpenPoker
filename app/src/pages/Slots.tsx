@@ -184,7 +184,7 @@ export function Slots() {
               <div className="row">
                 <span className="muted small">Bet</span>
                 {active.bets.map((b) => (
-                  <button key={b} className={'btn btn-sm ' + (bet === b ? 'btn-gold' : 'btn-ghost')} onClick={() => setBet(b)}>{playMoney(b)}</button>
+                  <button key={b} className={'btn btn-sm ' + (bet === b ? 'btn-gold' : 'btn-ghost')} aria-pressed={bet === b} onClick={() => setBet(b)}>{playMoney(b)}</button>
                 ))}
               </div>
               <button className="btn btn-gold slot-spin" disabled={spinning || !user} onClick={spin}>

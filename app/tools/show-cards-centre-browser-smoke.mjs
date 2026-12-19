@@ -9,14 +9,14 @@ import { existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import puppeteer from 'puppeteer-core';
-import { startSandbox } from './contributor-sandbox.mjs';
+import { startSandbox, stopOnSignals } from './contributor-sandbox.mjs';
 import { PokerTable } from '../server/table.js';
 
 const artifacts = path.resolve(process.env.ARTIFACTS_DIR || 'artifacts/show-cards-centre');
 const REPORT_ONLY = process.env.REPORT_ONLY === '1';
 const ONLY = process.env.ONLY || ''; // run only scenarios whose name contains this text (debugging)
 await mkdir(artifacts, { recursive: true });
-const sandbox = await startSandbox();
+const sandbox = await startSandbox({ signal: stopOnSignals() });
 let browser;
 const card = (s) => ({ r: s[0], s: s[1], v: '23456789TJQKA'.indexOf(s[0]) + 2 });
 const HOLES = [['Ah', 'Ad'], ['Kh', 'Kd'], ['Qh', 'Qd'], ['Jh', 'Jd'], ['Th', 'Td'], ['9h', '9d'], ['8h', '8d'], ['7h', '7d'], ['6h', '6d']];

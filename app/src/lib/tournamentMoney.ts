@@ -1,5 +1,5 @@
-import { money } from './api';
-import { appLocale } from './appLocale';
+import { money } from './api.ts';
+import { appLocale } from './appLocale.ts';
 
 /** Tournament amounts are Play Money, so they carry no currency sign. */
 export function playMoney(cents: number | null | undefined, compact = false): string {

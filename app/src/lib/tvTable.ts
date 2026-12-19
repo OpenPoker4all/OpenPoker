@@ -39,14 +39,14 @@ function round(v: number): number {
   return Math.round(v * 10) / 10;
 }
 
-/** Cash tables count cents and show dollars; tournament tables show whole chips. */
+/** Cash tables count Play Money cents (never "$"); tournament tables show whole chips. */
 export function tvAmount(kind: TvTable['kind'], raw: number): string {
   const v = Number(raw) || 0;
   if (kind === 'cash') {
     const d = v / 100;
-    if (d >= 10_000) return `$${(d / 1000).toFixed(1).replace(/\.0$/, '')}K`;
-    // Small amounts keep cents, like the lobby ($0.50/$1.00); larger ones drop them.
-    return '$' + d.toLocaleString(appLocale(), d < 100 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 });
+    if (d >= 10_000) return `${(d / 1000).toFixed(1).replace(/\.0$/, '')}K`;
+    // Small amounts keep cents, like the lobby (0.50/1.00); larger ones drop them.
+    return d.toLocaleString(appLocale(), d < 100 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 });
   }
   if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
   if (v >= 10_000) return `${(v / 1000).toFixed(1).replace(/\.0$/, '')}K`;
@@ -57,7 +57,7 @@ const STREET_LABEL: Record<string, string> = {
   preflop: 'Pre-flop', flop: 'Flop', turn: 'Turn', river: 'River', showdown: 'Showdown', ended: 'Hand over', idle: 'Next hand',
 };
 
-/** The line under the table name: "Flop · Pot $9", or "Next hand" between hands. */
+/** The line under the table name: "Flop · Pot 9.00", or "Next hand" between hands. */
 export function tvStatus(t: Pick<TvTable, 'kind' | 'street' | 'pot'>): string {
   const label = STREET_LABEL[t.street] || 'Live';
   return t.pot > 0 && t.street !== 'idle' ? `${label} · Pot ${tvAmount(t.kind, t.pot)}` : label;

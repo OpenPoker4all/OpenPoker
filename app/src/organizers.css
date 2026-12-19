@@ -33,8 +33,9 @@
 /* Phone: compact hero and club rows (ClubGG-like), so a screen shows several clubs instead of most of one. */
 @media(max-width:620px){
   .org-hero{gap:12px;padding:14px 0 16px}.org-hero h1{margin:6px 0 8px;font-size:30px;line-height:1.02;letter-spacing:-1px}
-  .org-hero p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin:0;font-size:13px;line-height:1.5}
-  .org-hero .org-ranking p{display:block;-webkit-line-clamp:unset;overflow:visible;margin:8px 0 0;font-size:12px}
+  .org-hero p{margin:0;font-size:13px;line-height:1.5}
+  .org-hero .org-ranking p{margin:8px 0 0;font-size:12px}
+  .org-toolbar.org-pager{flex-direction:row;align-items:center}
   .org-grid{gap:10px}.org-card{border-radius:13px;box-shadow:none}
   .org-cover{height:auto;display:flex;gap:6px;flex-wrap:wrap;padding:10px 12px 0;background:none}.org-card-art{display:none}
   .org-rank,.org-entry{position:static;font-size:8.5px;padding:4px 8px}

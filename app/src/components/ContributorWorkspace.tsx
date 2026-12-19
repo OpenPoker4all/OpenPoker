@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { contributorApi, type Contribution } from '../lib/contributor-api';
 import { useApp } from '../lib/store';
+import { PLUGIN_ID_PATTERN } from '../lib/contributorRules';
 import '../contributor.css';
 
 const REPO = 'https://github.com/OpenPoker4all/OpenPoker';
@@ -53,7 +54,7 @@ export function ContributorWorkspace({ admin = false }: { admin?: boolean }) {
       <form onSubmit={(event) => { event.preventDefault(); void action(() => contributorApi.submit(form), 'Commit submitted for review.'); }}>
         <fieldset disabled={busy}>
           <legend>Submit a tested contribution</legend>
-          <label>Plugin ID<input required pattern="[a-z][a-z0-9-]{2,60}" maxLength={61} value={form.pluginId} onChange={(e) => setForm({ ...form, pluginId: e.target.value })} /></label>
+          <label>Plugin ID<input required pattern={PLUGIN_ID_PATTERN} title="Lowercase letters, numbers and hyphens, starting with a letter" maxLength={61} value={form.pluginId} onChange={(e) => setForm({ ...form, pluginId: e.target.value })} /></label>
           <label>OpenPlayers pull request URL<input required type="url" maxLength={160} placeholder={`${REPO}/pull/123`} value={form.prUrl} onChange={(e) => setForm({ ...form, prUrl: e.target.value })} /></label>
           <label>Testing instructions and results<textarea required maxLength={4000} rows={4} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></label>
           <button className="mp-button mp-button-primary" type="submit">Submit for approval</button>
@@ -76,7 +77,7 @@ export function ContributorWorkspace({ admin = false }: { admin?: boolean }) {
           <label className="contributor-check"><input type="checkbox" checked={offerConfirmed[row.id] || false} onChange={(e) => setOfferConfirmed({ ...offerConfirmed, [row.id]: e.target.checked })} />I explicitly authorize a one-time USD offer assigned to the publisher recorded on this submission. This does not promise a sale or earnings.</label>
         </>}
         <div className="contributor-actions">
-          {row.status === 'submitted' && ['approve', 'reject'].map((operation) => <button type="button" key={operation} disabled={!reasons[row.id]?.trim() || (operation === 'approve' && !confirmed[row.id])} onClick={() => void action(() => contributorApi.review(row.id, { action: operation as 'approve' | 'reject', reason: reasons[row.id], authorConfirmed: !!confirmed[row.id] }), `Review action recorded: ${operation}.`)}>{operation}</button>)}
+          {row.status === 'submitted' && ([['approve', 'Approve'], ['reject', 'Reject']] as const).map(([operation, label]) => <button type="button" key={operation} disabled={!reasons[row.id]?.trim() || (operation === 'approve' && !confirmed[row.id])} onClick={() => void action(() => contributorApi.review(row.id, { action: operation as 'approve' | 'reject', reason: reasons[row.id], authorConfirmed: !!confirmed[row.id] }), operation === 'approve' ? 'Submission approved.' : 'Submission rejected.')}>{label}</button>)}
           {row.status === 'approved' && <button type="button" disabled={!reasons[row.id]?.trim()} onClick={() => void action(() => contributorApi.review(row.id, { action: 'publish', reason: reasons[row.id], authorConfirmed: false }), 'Free listing published. Paid offers require a separate action.')}>Publish free listing</button>}
           {row.status === 'published' && <>
             <button type="button" disabled={!reasons[row.id]?.trim() || !offerConfirmed[row.id] || offerCents(offerPrices[row.id] || '') === null} onClick={() => {

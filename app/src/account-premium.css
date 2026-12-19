@@ -104,7 +104,9 @@
 .txp-pager button { min-width: 44px; }
 .ma .ma-wallet-top button { min-height: 44px; color: #e6c785 !important; }
 .ma :is(.ma-balance small,.ma-wallet-row small,.ma-row-copy small) { color: #bcb8af; }
-.ma :is(.ma-cashier,.ma-cta) { background: linear-gradient(135deg,#f2dba8,#d8b36b) !important; color: #211a0e !important; box-shadow: none; }
+/* Brand colours (brand-colors.css): gold outline for Cashier, red pill for the main call to action. */
+.ma .ma-cashier { background: var(--brand-gold-wash) !important; border: 1.5px solid var(--brand-gold-edge); color: var(--brand-gold-text) !important; box-shadow: none; }
+.ma .ma-cta { --op-fill: red; background: var(--brand-red) !important; color: #fff !important; box-shadow: none; }
 @media (max-width:420px) {
   .wallet-cards { grid-template-columns: 1fr; }
   .txp-tabs { grid-template-columns: repeat(2,minmax(0,1fr)); }

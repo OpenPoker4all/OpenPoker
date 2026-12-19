@@ -11,6 +11,7 @@ import { marketplaceAuthDestination, resolveEntryRoute } from './entryRoute';
 import { isPhoneLayout } from './useIsPhone';
 import { completeInstall, installPending, isPhone, isStandalone, markInstallPending, skipInstall, subscribeInstall } from './install';
 import { isPrizeEvent, prizeToast } from './prizeToast';
+import { isTournamentStarted, tournamentStartedToast } from './tournamentStartedToast';
 
 export type Toast = {
   id: number;
@@ -22,8 +23,6 @@ export type Toast = {
   linkLabel?: string;
 };
 
-type TournamentStarted = { type: 'tournament_started'; id: string; name?: string; tableId: string; index?: number };
-
 const TOAST_MS = 4200;
 /** Dan's animated OpenPlayers wordmark (a light sheen across it, 4 s loop); an admin brand upload still overrides it. */
 /** Dan's OpenPoker card after the logo at startup; Branding in the admin can replace it and set its seconds. */
@@ -31,23 +30,6 @@ const DEFAULT_INTRO = '/assets/brand/openpoker-intro-card.webp';
 const BRAND_LOGO = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? '/assets/brand/openplayers-wordmark.png' : '/assets/brand/openplayers-wordmark.webp';
 const DEFAULT_BRAND = { logo: BRAND_LOGO, promo: '/assets/chrome/promo.png', intro: DEFAULT_INTRO, introWide: '', introSeconds: 5 };
 const LINK_TOAST_MS = 15000;
-
-function isTournamentStarted(detail: unknown): detail is TournamentStarted {
-  const d = detail as Partial<TournamentStarted> | null;
-  return !!d && d.type === 'tournament_started' && typeof d.id === 'string' && typeof d.tableId === 'string';
-}
-
-/** The toast for a registrant whose tournament started; it opens their real flight. */
-export function tournamentStartedToast(evt: TournamentStarted): Omit<Toast, 'id'> {
-  const flight = evt.index && evt.index > 1 ? ` · Table ${evt.index}` : '';
-  return {
-    kind: 'reward',
-    title: 'Your tournament started',
-    body: `${evt.name || 'Tournament'}${flight}`,
-    link: `/table/${encodeURIComponent(evt.tableId)}`,
-    linkLabel: 'Go to table',
-  };
-}
 
 type AppState = {
   user: User | null;

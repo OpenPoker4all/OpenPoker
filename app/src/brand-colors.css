@@ -1,0 +1,225 @@
+/* OpenPlayers brand colours: the last stylesheet, over every older page skin.
+   The login and the Poker lobby set the style:
+   - red pill: the main action on a screen (the login's "Play as guest");
+   - green: approve, create or confirm;
+   - orange: payments and pending states;
+   - gold outline with gold text: selected tabs and chips, secondary actions.
+   Samsung Internet's night filter turns light CSS fills brown and dims grey
+   text, so gold is never a fill here and every text colour stays above the
+   brightness the filter rewrites. Red, green and orange fills set --op-fill;
+   components/autoSurfaces.ts paints them on a canvas there, like the login.
+   The :not(#_) prefix lifts this layer above older class-only skins. */
+@property --op-fill { syntax: '*'; inherits: false; }
+
+:root {
+  --brand-red: linear-gradient(180deg, #ff5a52 0%, #d82b33 48%, #a5121f 100%);
+  /* Middle stops keep white labels at 4.5:1 or better. */
+  --brand-green: linear-gradient(180deg, #27b463 0%, #147f42 48%, #0d5c30 100%);
+  --brand-orange: linear-gradient(180deg, #f07a24 0%, #c4520a 48%, #93380a 100%);
+  --brand-gold: #f5b52a;
+  --brand-gold-edge: #e0a526;
+  --brand-gold-text: #ffe2a6;
+  --brand-gold-wash: linear-gradient(180deg, rgba(255, 214, 140, .13), rgba(255, 214, 140, .04));
+  --brand-gold-on: linear-gradient(180deg, rgba(245, 181, 42, .26), rgba(245, 181, 42, .09));
+  --brand-panel: linear-gradient(140deg, #23221f, #161618 72%);
+  --brand-edge: #494236;
+  --brand-field: #121214;
+  --brand-field-edge: #5a4a2e;
+  --brand-text: #f4eee4;
+  --brand-text-soft: #e6e0d4;
+  --brand-label: #f2dba8;
+}
+
+/* Main action: red pill. */
+:not(#_) :is(
+  .page .btn-red, .page .btn-primary,
+  .org-page .org-primary, .org-modal .org-primary,
+  .marketplace .mp-button-primary, .platform-workspace .mp-button-primary,
+  .platform-workspace .th-btn-primary, .op-club-site .th-btn-primary,
+  .platform-workspace .ow-site-actions button:first-child,
+  .platform-workspace .ow-shortcuts button:first-child,
+  .cashier-next, .op-promo > button, .mpp-apply, .profile-role-featured > button,
+  .pc-empty button, .phome .p-jump-go, .mc-row .mc-pill
+) {
+  --op-fill: red;
+  background: var(--brand-red);
+  border: 1px solid rgba(255, 170, 150, .55);
+  border-radius: 999px;
+  color: #fff;
+  font-weight: 800;
+  box-shadow: 0 6px 16px rgba(216, 43, 51, .28), inset 0 1px rgba(255, 255, 255, .22);
+}
+
+/* Approve or create: green. */
+:not(#_) :is(.org-requests .org-approve, .pb-create) {
+  --op-fill: green;
+  background: var(--brand-green);
+  border: 1px solid rgba(150, 240, 185, .5);
+  border-radius: 999px;
+  color: #fff;
+  font-weight: 800;
+  box-shadow: 0 6px 16px rgba(20, 127, 66, .28), inset 0 1px rgba(255, 255, 255, .22);
+}
+
+/* Phones: Approve and Reject share their row equally, so Reject is never the bigger target. */
+@media (max-width: 620px) {
+  :not(#_) :is(.org-page, .org-modal) .org-requests article { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  :not(#_) :is(.org-page, .org-modal) .org-requests article > :first-child { flex: none; }
+  :not(#_) :is(.org-page, .org-modal) .org-requests article > div { flex: 1 1 calc(100% - 48px); min-width: 0; }
+  :not(#_) :is(.org-page, .org-modal) .org-requests article > button { flex: 1 1 0; min-height: 44px; }
+}
+
+/* Payments: orange. :is() takes its strongest selector's weight, so the red list above
+   counts as (1,3,1); a second id guard keeps payments above every red main action. */
+:not(#_):not(#_) :is(.org-page, .org-modal) .org-primary.org-pay {
+  --op-fill: orange;
+  background: var(--brand-orange);
+  border-color: rgba(255, 196, 140, .55);
+  box-shadow: 0 6px 16px rgba(196, 82, 10, .3), inset 0 1px rgba(255, 255, 255, .22);
+}
+
+:not(#_) :is(
+  .page .btn-red, .page .btn-primary, .org-primary, .org-approve, .pb-create,
+  .mp-button-primary, .th-btn-primary, .cashier-next, .op-promo > button, .mpp-apply
+):disabled { opacity: .55; }
+
+/* Secondary actions and the selected choice: gold outline, gold text. */
+:not(#_) :is(
+  .page .btn-gold, .page .btn-dark,
+  .org-page .org-secondary, .org-modal .org-secondary,
+  .org-owner-actions button, .org-tables button, .org-quick-links button,
+  .org-join button:not(.org-primary):not([aria-label^="Rate"]),
+  .marketplace .mp-product .mp-card-cta,
+  .platform-workspace .ow-site-actions button + button,
+  .platform-workspace .ow-shortcuts button + button,
+  .ma-cashier, .pc-tools button
+) {
+  background: var(--brand-gold-wash);
+  border: 1.5px solid var(--brand-gold-edge);
+  border-radius: 999px;
+  color: var(--brand-gold-text);
+  font-weight: 750;
+  box-shadow: none;
+}
+
+/* Quiet choices: the options beside a selected btn-gold (Slots bets, Casino picks, Lobby
+   tabs). A faint edge and light neutral text keep the gold outline for the chosen one. */
+:not(#_) .page .btn-ghost {
+  background: rgba(255, 255, 255, .03);
+  border: 1.5px solid rgba(224, 165, 38, .3);
+  border-radius: 999px;
+  color: #e4dccd;
+  font-weight: 650;
+  box-shadow: none;
+}
+
+/* A disabled gold, dark or quiet button (SPIN while the reels turn, a rebuy that cannot be
+   taken) fades like a disabled main action, so it never looks tappable. */
+:not(#_) :is(.page .btn-gold, .page .btn-dark, .page .btn-ghost):disabled { opacity: .55; cursor: not-allowed; }
+
+/* Reject: red outline. */
+:not(#_) .org-requests .org-reject {
+  background: rgba(216, 43, 51, .12);
+  border: 1.5px solid #e2474f;
+  border-radius: 999px;
+  color: #ffd0cd;
+  font-weight: 750;
+}
+
+/* Tabs and chips: gold outline when selected, quiet glass otherwise. */
+:not(#_) :is(
+  .page .seg button, .pb-filters button:not(.pb-create), .pc-range button,
+  [aria-label="Sort organizers"] button
+):not(.on) {
+  background: rgba(255, 255, 255, .04);
+  border: 1px solid rgba(255, 255, 255, .16);
+  color: #ece6da;
+}
+:not(#_) :is(
+  .page .seg button.on, .pb-filters button.on, .pc-range button.on,
+  [aria-label="Sort organizers"] button.on,
+  .elo-tabs button.on, .promo-cats button.on, .mpp-chip.on,
+  .cashier-tabs button.on, .cashier-amounts button.on, .mp-menu-item.on,
+  .platform-workspace .ow-workspace .ow-tabs a[aria-current],
+  .profile-workspace-tabs button.active
+) {
+  background: var(--brand-gold-on);
+  border: 1.5px solid var(--brand-gold-edge);
+  color: #ffe7b0;
+  box-shadow: none;
+}
+:not(#_) .page .seg { background: transparent; border: 0; padding: 0; gap: 8px; flex-wrap: wrap; }
+:not(#_) .page .seg button { border-radius: 999px; min-height: 38px; padding: 0 14px; white-space: nowrap; }
+
+/* Older pages: lobby cards, readable text, dark fields with a gold focus. */
+:not(#_) .page .card {
+  background: var(--brand-panel);
+  border-color: var(--brand-edge);
+  border-radius: 16px;
+  color: var(--brand-text-soft);
+}
+:not(#_) .page :is(.panel-title, .faq-q) { color: #fff; }
+:not(#_) .page :is(.page-sub, .muted, .faq-a, .card p, .admin-table td) { color: var(--brand-text-soft); }
+:not(#_) .page :is(.field label, .admin-table th, legend) { color: var(--brand-label); }
+:not(#_) .page :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]), select, textarea) {
+  background: var(--brand-field);
+  border: 1px solid var(--brand-field-edge);
+  border-radius: 10px;
+  color: var(--brand-text);
+}
+:not(#_) .page :is(input, select, textarea):focus-visible {
+  border-color: var(--brand-gold-edge);
+  outline: 2px solid var(--brand-gold-edge);
+  outline-offset: 1px;
+}
+:not(#_) .page input:is([type="checkbox"], [type="radio"]) { accent-color: var(--brand-gold); }
+/* The shared empty state is a grid; inside a table it must stay a cell to span its columns. */
+:not(#_) .page td.empty-state { display: table-cell; padding: 28px 16px; text-align: center; }
+:not(#_) .page fieldset {
+  background: var(--brand-panel);
+  border: 1px solid var(--brand-edge);
+  border-radius: 14px;
+}
+
+:not(#_) .cashier-amounts button.on small { color: var(--brand-label); }
+:not(#_) .marketplace :is(.mp-role-intro, .mp-explanation-grid) article p { color: var(--brand-text-soft); }
+/* Long values (Player Care's qualifying hand) must not run into their label. */
+:not(#_) .page .kv { gap: 14px; }
+:not(#_) .page .kv > b { text-align: right; }
+:not(#_) .page .kv > span { color: var(--brand-text-soft); }
+
+/* Organizers and the Club dialog: lobby panels in place of the plum skin. */
+:not(#_) .org-modal {
+  background: radial-gradient(ellipse at 0 0, #3b3021, transparent 380px), #151517;
+  border: 1px solid #856838;
+  color: var(--brand-text-soft);
+}
+:not(#_) .org-page .org-card { background: var(--brand-panel); border-color: var(--brand-edge); }
+:not(#_) :is(.org-page, .org-modal) :is(
+  .org-profile-copy, .org-description, .org-card-body p, .org-hero p, .org-join p,
+  .org-economics, .org-economics p, .org-tables span, .org-requests span, .org-empty, .org-entry
+) { color: var(--brand-text-soft); }
+:not(#_) :is(.org-page, .org-modal) :is(.org-kicker, .org-metric span, .org-toolbar label span) { color: var(--brand-label); }
+:not(#_) .org-hero h1 em { color: var(--brand-gold-text); }
+:not(#_) :is(.org-page, .org-modal) .org-metric strong { color: #fff; }
+:not(#_) :is(.org-page, .org-modal) .org-alert {
+  background: rgba(31, 157, 85, .14);
+  border: 1px solid rgba(63, 209, 122, .45);
+  color: #c9f5d8;
+}
+:not(#_) :is(.org-page, .org-modal) .org-alert.org-error {
+  background: rgba(216, 43, 51, .14);
+  border-color: rgba(255, 90, 82, .5);
+  color: #ffd0cd;
+}
+:not(#_) :is(.org-toolbar, .pb-search) :is(input, select) {
+  background: var(--brand-field);
+  border: 1px solid var(--brand-field-edge);
+  color: var(--brand-text);
+}
+
+@media (display-mode: browser) and (forced-colors: none) and (max-width: 760px) {
+  :not(#_) :has(> canvas.op-auto-surface) { isolation: isolate; }
+  /* Only controls that were static need a containing block for the canvas. */
+  :not(#_) [data-op-surface="static"]:has(> canvas.op-auto-surface) { position: relative; }
+}

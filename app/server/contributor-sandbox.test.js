@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, rmSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { access, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { spawn } from 'node:child_process';
-import { once } from 'node:events';
+import { getEventListeners, once } from 'node:events';
 import { createServer as createNetServer } from 'node:net';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sandboxEnvironment, startSandbox } from '../tools/contributor-sandbox.mjs';
 
@@ -128,8 +129,9 @@ test('stopping a sandbox while it starts rejects and leaves no data behind', asy
   const ours = async () => (await readdir(tmpdir())).filter((name) => name.startsWith('openpoker-contributor-'));
   const before = new Set(await ours());
   const stopping = new AbortController();
-  // The backend is starting 200 ms after the browser port is reserved.
-  await assert.rejects(startSandbox({ signal: stopping.signal, onBrowserReserved: () => { setTimeout(() => stopping.abort(), 200); } }), { name: 'AbortError' });
+  // setImmediate runs after the backend is spawned and before it can report it is listening, so the
+  // abort always lands while the backend starts.
+  await assert.rejects(startSandbox({ signal: stopping.signal, onBrowserReserved: () => { setImmediate(() => stopping.abort()); } }), { name: 'AbortError' });
   assert.deepEqual((await ours()).filter((name) => !before.has(name)), []);
 });
 
@@ -156,5 +158,136 @@ test('a sandbox owner that crashes still stops the backend and removes its data'
   } finally {
     if (alive()) process.kill(-pid, 'SIGKILL');
     rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+// Starts an owner process with `body` after the sandbox module is imported, and returns its exit and
+// the JSON it printed after "SANDBOX ".
+async function runOwner(body, { imports = 'startSandbox', onReady } = {}) {
+  const sandboxModule = new URL('../tools/contributor-sandbox.mjs', import.meta.url).href;
+  const owner = spawn(process.execPath, ['--input-type=module', '-e', `
+    import { ${imports} } from ${JSON.stringify(sandboxModule)};
+    ${body}
+  `], { cwd: fileURLToPath(new URL('../', import.meta.url)), stdio: ['ignore', 'pipe', 'ignore'] });
+  let output = '';
+  owner.stdout.on('data', (chunk) => {
+    output += chunk;
+    if (onReady && output.includes('SANDBOX ')) { const ready = onReady; onReady = null; ready(owner); }
+  });
+  const [code, signal] = await once(owner, 'exit');
+  const printed = output.split('SANDBOX ')[1];
+  return { code, signal, printed: printed ? JSON.parse(printed) : null };
+}
+
+const processAlive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+async function waitForExit(pid) {
+  for (let i = 0; i < 40 && processAlive(pid); i += 1) await new Promise((resolve) => setTimeout(resolve, 50));
+  return !processAlive(pid);
+}
+
+test('a sandbox whose backend has exited never signals that process group again', async () => {
+  // Once the backend is gone its process-group ID can be reused by an unrelated process.
+  const stopping = new AbortController();
+  const sandbox = await startSandbox({ signal: stopping.signal });
+  const kill = process.kill;
+  const signalled = [];
+  try {
+    const exited = once(sandbox.child, 'exit');
+    process.kill(-sandbox.child.pid, 'SIGKILL');
+    await exited;
+    process.kill = (pid, signal) => { signalled.push(pid); return kill.call(process, pid, signal); };
+    stopping.abort();
+    assert.deepEqual(signalled, []);
+    assert.equal(existsSync(sandbox.directory), false);
+  } finally { process.kill = kill; await sandbox.close(); }
+});
+
+test('a closed sandbox leaves no listener on a reused stop signal or on process exit', async () => {
+  const stopping = new AbortController();
+  const exitListeners = process.listenerCount('exit');
+  const sandbox = await startSandbox({ signal: stopping.signal });
+  try {
+    // The startup wait has settled: only the stop itself stays attached while the sandbox runs.
+    assert.equal(getEventListeners(stopping.signal, 'abort').length, 1);
+  } finally { await sandbox.close(); }
+  assert.equal(getEventListeners(stopping.signal, 'abort').length, 0);
+  assert.equal(process.listenerCount('exit'), exitListeners);
+});
+
+test('a close() whose removal failed can be retried, and keeps the exit cleanup until the data is gone', { skip: process.getuid?.() === 0 && 'root can remove an unreadable folder, so removal cannot fail' }, async () => {
+  const exitListeners = process.listenerCount('exit');
+  const sandbox = await startSandbox();
+  const locked = path.join(sandbox.directory, 'locked');
+  try {
+    mkdirSync(locked);
+    writeFileSync(path.join(locked, 'file'), '');
+    chmodSync(locked, 0);
+    await assert.rejects(sandbox.close(), /EACCES|EPERM/);
+    assert.ok(existsSync(sandbox.directory));
+    assert.equal(process.listenerCount('exit'), exitListeners + 1, 'the data still needs its exit cleanup');
+    chmodSync(locked, 0o700);
+    await sandbox.close();
+    assert.equal(existsSync(sandbox.directory), false, 'the retry removed the data');
+    assert.equal(process.listenerCount('exit'), exitListeners);
+  } finally {
+    if (existsSync(locked)) chmodSync(locked, 0o700);
+    await sandbox.close().catch(() => {});
+    rmSync(sandbox.directory, { recursive: true, force: true });
+  }
+});
+
+test('a sandbox can be cleaned up on exit from the moment it has data', async () => {
+  // A Ctrl-C during startup ends the owner before any await resumes, so the data folder and its exit
+  // cleanup must both exist before startSandbox() first waits.
+  const ours = () => readdirSync(tmpdir()).filter((name) => name.startsWith('openpoker-contributor-'));
+  const before = new Set(ours());
+  const exitListeners = process.listenerCount('exit');
+  const starting = startSandbox();
+  try {
+    // Checked without awaiting anything, as a signal handler would see it.
+    const created = ours().filter((name) => !before.has(name));
+    assert.equal(created.length, 1, 'the data folder exists when startSandbox() returns its promise');
+    assert.equal(process.listenerCount('exit'), exitListeners + 1);
+  } finally { await (await starting).close(); }
+});
+
+test("one sandbox's failed removal does not stop another sandbox's exit cleanup", { skip: process.getuid?.() === 0 && 'root can remove an unreadable folder, so removal cannot fail' }, async () => {
+  const { printed } = await runOwner(`
+    import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
+    const first = await startSandbox();
+    const second = await startSandbox();
+    // A folder the owner cannot read makes removing the first sandbox's data fail.
+    const locked = first.directory + '/locked';
+    mkdirSync(locked); writeFileSync(locked + '/file', ''); chmodSync(locked, 0);
+    console.log('SANDBOX ' + JSON.stringify({ first: first.directory, locked, second: second.directory, pid: second.child.pid, firstPid: first.child.pid }));
+    process.exit(0);
+  `);
+  assert.ok(printed, 'the owner started both sandboxes');
+  try {
+    assert.equal(existsSync(printed.second), false);
+    assert.equal(await waitForExit(printed.pid), true);
+    assert.equal(await waitForExit(printed.firstPid), true);
+  } finally {
+    if (existsSync(printed.locked)) chmodSync(printed.locked, 0o700);
+    for (const pid of [printed.pid, printed.firstPid]) if (processAlive(pid)) process.kill(-pid, 'SIGKILL');
+    for (const directory of [printed.first, printed.second]) rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('an owner with no signal handlers of its own still stops its sandbox when CI stops it', async () => {
+  // Without a handler, SIGTERM ends Node without running exit listeners.
+  const { code, printed } = await runOwner(`
+    const sandbox = await startSandbox({ signal: stopOnSignals() });
+    console.log('SANDBOX ' + JSON.stringify({ directory: sandbox.directory, pid: sandbox.child.pid }));
+    setInterval(() => {}, 1000);
+  `, { imports: 'startSandbox, stopOnSignals', onReady: (owner) => owner.kill('SIGTERM') });
+  assert.ok(printed, 'the owner started its sandbox');
+  try {
+    assert.equal(code, 143);
+    assert.equal(existsSync(printed.directory), false);
+    assert.equal(await waitForExit(printed.pid), true);
+  } finally {
+    if (processAlive(printed.pid)) process.kill(-printed.pid, 'SIGKILL');
+    rmSync(printed.directory, { recursive: true, force: true });
   }
 });

@@ -11,6 +11,7 @@
 import { tableQueue, groupQueue } from './waitlist.js';
 import { parseTableId, parseGroupKey } from './validate.js';
 import { queueTarget } from './waitlist-http.js';
+import { WAITLIST_NOT_SAVED, WaitlistNotSavedError } from './waitlist-store.js';
 
 const LIST_ROUTE = '/api/admin/waitlists';
 const CLEAR_ROUTE = '/api/admin/waitlists/clear';
@@ -112,7 +113,7 @@ export function parseClearTarget(body) {
  *   readBody: (req: any) => Promise<any>,
  *   summarize: () => object,
  *   isActive: (queueKey: string) => boolean,
- *   clear: (queueKey: string, admin: any) => { removed: number[], released: object[] },
+ *   clear: (queueKey: string, admin: any) => { removed: number[], released: object[] },  saves the clear and its audit row together; throws WaitlistNotSavedError if it cannot
  * }} deps
  */
 export function createAdminWaitlistRoutes(deps) {
@@ -126,7 +127,15 @@ export function createAdminWaitlistRoutes(deps) {
     const target = parseClearTarget(body);
     if (target.error) return json(res, 400, { error: target.error });
     if (!isActive(target.queueKey)) return json(res, 404, { error: 'No such wait list' });
-    const result = clear(target.queueKey, admin);
+    let result;
+    try {
+      result = clear(target.queueKey, admin);
+    } catch (err) {
+      console.error('waitlist clear', err);
+      // Only a refused save means nothing changed; any other failure may come after the clear was saved.
+      if (err instanceof WaitlistNotSavedError) return json(res, 503, { error: WAITLIST_NOT_SAVED });
+      return json(res, 500, { error: 'The clear may have been made. Reload the list before trying again.' });
+    }
     return json(res, 200, {
       ok: true, queueKey: target.queueKey, ...queueTarget(target.queueKey),
       removed: result.removed.length, released: result.released.length,

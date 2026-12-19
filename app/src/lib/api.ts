@@ -119,6 +119,11 @@ export type MyTicket = {
   id: number; kind: 'seat' | 'value'; state: 'issued' | 'redeemed' | 'expired' | 'paid_out'; value: number | null;
   expiresAt: string | null; targetName: string | null; sourceReference: string;
 };
+/** A request sent from Help & Support. Staff answer it in the player's Messages. */
+export type SupportRequestSummary = {
+  id: number; subject: string; status: 'open' | 'answered' | 'closed';
+  created_at: string; answered_at: string | null; closed_at: string | null;
+};
 export type WaitlistOffer = { tableId: string; tableName: string; seat: number; deadline: number; holdMs: number };
 
 export type MyWaitlists = { queues: WaitlistQueue[]; offers: WaitlistOffer[] };
@@ -351,14 +356,25 @@ export const api = {
   elo: (game: string = 'all') => request<{ leaders: any[]; me: any; game: string }>(`/api/elo${game === 'all' ? '' : '?game=' + encodeURIComponent(game)}`),
   reportPlayer: (targetId: number, reason: string, detail: string, handId?: string) => request<any>('/api/reports', { method: 'POST', body: JSON.stringify({ targetId, reason, detail, handId }) }),
   markNotificationsRead: (keys: string[]) => request<any>('/api/notifications/read', { method: 'POST', body: JSON.stringify({ keys }) }),
-  messages: () => request<{ threads: any[] }>('/api/messages'),
+  // One page of the conversation list: the newest, or those whose last message comes before message `before`.
+  messages: (before?: number) =>
+    request<{ threads: any[]; olderBefore?: number | null }>(`/api/messages${before ? `?before=${before}` : ''}`),
+  support: {
+    mine: () => request<{ requests: SupportRequestSummary[] }>('/api/support'),
+    send: (subject: string, message: string) => request<{ ok: true; id: number }>('/api/support', { method: 'POST', body: JSON.stringify({ subject, message }) }),
+  },
   myCrown: () => request<{wins:number; certificates:CrownCertificate[]}>('/api/me/crown'),
   userProfile: (id: number) => request<any>(`/api/users/${id}/profile`),
   addFriend: (nick: string) => request<any>('/api/friends/requests', { method: 'POST', body: JSON.stringify({ nick }) }),
   friendRequests: () => request<{ incoming: any[]; outgoing: any[] }>('/api/friends/requests'),
   respondFriendRequest: (fromId: number, action: 'accept' | 'decline') => request<any>(`/api/friends/requests/${fromId}`, { method: 'POST', body: JSON.stringify({ action }) }),
-  messageThread: (peerId: number) => request<{ messages: any[] }>(`/api/messages/${peerId}`),
+  // One page of a conversation: the newest messages, or those before message `before`.
+  messageThread: (peerId: number, before?: number) =>
+    request<{ messages: any[]; hasEarlier?: boolean }>(`/api/messages/${peerId}${before ? `?before=${before}` : ''}`),
   sendMessage: (peerId: number, message: string) => request<any>('/api/messages', { method: 'POST', body: JSON.stringify({ peerId, message }) }),
+  // Marks read what My Page has shown of a conversation: messages from oldest to newest.
+  markMessagesRead: (peerId: number, oldest: number, newest: number) =>
+    request<{ ok: true; marked: number }>(`/api/messages/${peerId}/read`, { method: 'POST', body: JSON.stringify({ oldest, newest }) }),
   claimBonus: (id: string) => request<any>('/api/cashier/bonus', { method: 'POST', body: JSON.stringify({ id }) }),
   deposit: (amount: number, method?: string, key?: string) => request<any>('/api/cashier/deposit', { method: 'POST', headers: key ? { 'idempotency-key': key } : {}, body: JSON.stringify({ amount, method }) }),
   withdraw: (amount: number, method?: string, key?: string) => request<any>('/api/cashier/withdraw', { method: 'POST', headers: key ? { 'idempotency-key': key } : {}, body: JSON.stringify({ amount, method }) }),

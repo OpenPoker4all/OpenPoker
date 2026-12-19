@@ -38,6 +38,22 @@ test('a held seat comes back as the head of its queue (the live table is gone af
   assert.deepEqual(back.queues['t:a'], [1, 2]);
 });
 
+test('an offer already past its deadline when the list was saved comes back expired; an open one at its queue head', () => {
+  let s = waitlist.createWaitlist();
+  for (const id of [1, 2, 3]) s = waitlist.join(s, id, { tableId: 'a' }).state;
+  s = waitlist.offer(s, 'a', 4, 1000).state; // player 1 holds seat 4
+  s = waitlist.offer(s, 'a', 5, 9000).state; // player 2 holds seat 5, player 3 waits
+  const [early, late] = s.offers;
+  const db = memoryDb();
+  saveWaitlist(db, s, late.deadline - 1); // saved after the first offer expired, while the second was open
+  const back = loadWaitlist(db);
+  assert.ok(early.deadline <= late.deadline - 1);
+  assert.deepEqual(back.queues['t:a'], [2, 3], 'the expired holder is dropped, as the live server would');
+  saveWaitlist(db, s, early.deadline - 1); // both still open when saved
+  assert.deepEqual(loadWaitlist(db).queues['t:a'], [1, 2, 3]);
+  assert.equal(JSON.parse(db.prepare('SELECT state FROM waitlist_state WHERE id = 1').get().state).savedAt, early.deadline - 1);
+});
+
 test('a malformed or hostile row is ignored instead of crashing the boot', () => {
   const db = memoryDb();
   db.prepare('INSERT INTO waitlist_state (id, state) VALUES (1, ?)').run('{not json');

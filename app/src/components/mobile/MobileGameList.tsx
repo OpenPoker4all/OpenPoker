@@ -11,12 +11,6 @@ export function MobileGameList({ tables, onPick }: { tables: readonly LobbyTable
   return (
     <div className="mg">
       <h1 className="sr-only">Poker games</h1>
-      <nav className="network-links" aria-label="More games">
-        <a href="#/tournaments">Tournaments</a>
-        <a href="#/casino">Casino</a>
-        <a href="#/slots">Slots</a>
-        <a href="#/organizers">Clubs</a>
-      </nav>
       {MOBILE_GAMES.map((g) => (
         <button key={g.key} type="button" className="mg-row" onClick={() => onPick(g.key)}>
           <span className="mg-top">

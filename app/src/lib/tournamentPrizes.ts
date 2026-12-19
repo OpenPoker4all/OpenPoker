@@ -81,6 +81,18 @@ export function satelliteTicketsLabel(payouts: readonly PayoutRow[], playersLeft
   return `${left} / ${total} ${total === 1 ? 'Ticket' : 'Tickets'}`;
 }
 
+/**
+ * A freeroll with nothing guaranteed or collected has no prize pool, so it shows none instead of
+ * "0.00". A paid event still shows 0 before its first entry; satellites pay seats, not a pool.
+ */
+export function freerollWithoutPool(
+  t: { buyin?: unknown; fee?: unknown; mode?: unknown } | null | undefined,
+  pool: unknown,
+): boolean {
+  if (!t || t.buyin == null || Number(t.buyin) > 0 || Number(t.fee) > 0) return false;
+  return String(t.mode ?? '').toUpperCase() !== 'SATELLITE' && !(Number(pool) > 0);
+}
+
 /** The table's prize text: a satellite's tickets, Play Money chips, or money for other wallets. */
 export function tablePrizeText(
   tournament: { payouts?: readonly PayoutRow[]; playersLeft?: number | null; prizePool?: number },

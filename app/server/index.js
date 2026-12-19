@@ -64,7 +64,8 @@ import { addonBreak, addonPurchasable, commitReload, reloadDescriptor, reloadOff
 import { mttDealAward } from './mtt-deal.js';
 import { bubblePlace, flightTableId, ordinal, paidPlaces, payoutTable, prizePoolOf, tournamentTableIds } from './tournament.js';
 import * as waitlist from './waitlist.js';
-import { ensureWaitlistTable, loadWaitlist, saveWaitlist } from './waitlist-store.js';
+import { ensureWaitlistTable, loadWaitlist, saveWaitlist, WAITLIST_NOT_SAVED, WaitlistNotSavedError } from './waitlist-store.js';
+import { keepWaitingQuotes, quoteFor, withQuote } from './waitlist-quotes.js';
 import { botFillCount, evictableBotSeat, holdsLiveCards, releaseBotsForWaiting, waitingFor } from './bot-seats.js';
 import { staleHandError, staleTurnError } from './action-version.js';
 import { clockLowEnough } from './timeBankCards.js';
@@ -158,6 +159,8 @@ import { createAdminOrganizersRoutes } from './admin-organizers.js';
 import { createAdminCreatorsRoutes } from './admin-creators.js';
 import { createAdminCasinoRoutes, checkCasinoGameAllowed } from './admin-casino.js';
 import { createAdminSupportRoutes } from './admin-support.js';
+import { createSupportRequestRoutes } from './support-requests.js';
+import { listDirectThreads, markDirectRead, parseBeforeParam, parseReadRange, readDirectThread } from './direct-messages.js';
 import { createMarketplaceRoutes } from './marketplace.js';
 import { createGitHubStarRoutes } from './github-star.js';
 import { createMarketplaceCommerce } from './marketplace-commerce.js';
@@ -172,7 +175,7 @@ import { createManagementRoutes } from './management-routes.js';
 import { createOrganizerBilling } from './organizer-billing.js';
 import { createSqueeze3dRoutes } from './squeeze-3d.js';
 import { createOrganizerBillingRoutes } from './organizer-billing-routes.js';
-import { cashRakeConfig, validateCashRake } from './cash-rake.js';
+import { cashRakeConfig, rakeNoticeFor, validateCashRake } from './cash-rake.js';
 import { validExchangeTotal } from './club-entry-price.js';
 import { createClubEntryProvider, verifyClubEntryPayment, clubEntryCheckoutUrl } from './club-entry-provider.js';
 import { createClubEntryLedger } from './club-entry-ledger.js';
@@ -727,11 +730,49 @@ setInterval(() => {
 
 const holdsFor = (tableId) => waitState.offers.filter((o) => o.tableId === tableId).map((o) => [o.seat, o.userId]);
 
-function setWaitlist(next) {
+// Set when a change the server made on its own could not be saved; the sweep saves again.
+let waitlistUnsaved = false;
+
+/**
+ * A change a player or admin is answered about (joining, leaving, clearing a queue) is saved
+ * first, so an answer never reports a change a restart would undo. `alsoWrite` (an admin clear's
+ * audit row) goes in the same transaction. If the write fails nothing changes and this throws
+ * WaitlistNotSavedError: only then may the answer say nothing changed.
+ */
+function commitWaitlist(change, alsoWrite = null) {
+  const next = keepWaitingQuotes(change);
+  const ownTransaction = !db.isTransaction;
+  try {
+    if (ownTransaction) db.exec('BEGIN IMMEDIATE');
+    saveWaitlist(db, next);
+    alsoWrite?.();
+    if (ownTransaction) db.exec('COMMIT');
+  } catch (err) {
+    if (ownTransaction && db.isTransaction) db.exec('ROLLBACK');
+    throw new WaitlistNotSavedError(err);
+  }
+  waitlistUnsaved = false;
+  applyWaitlist(next);
+}
+
+/** A change the server makes on its own (offers, expiry, a closed tab) goes ahead; a failed save is retried. */
+function setWaitlist(change) {
+  // A Club rake quote lasts as long as its wait (see waitlist-quotes.js).
+  const next = keepWaitingQuotes(change);
+  try {
+    saveWaitlist(db, next);
+    waitlistUnsaved = false;
+  } catch (err) {
+    waitlistUnsaved = true;
+    console.error('waitlist save', err);
+  }
+  applyWaitlist(next);
+}
+
+function applyWaitlist(next) {
   const before = waitState;
   const touched = new Set([...before.offers, ...next.offers].map((o) => o.tableId));
   waitState = next;
-  try { saveWaitlist(db, next); } catch (err) { console.error('waitlist save', err); }
   waitSince = adminWaitlist.trackJoinTimes(waitSince, before, next, Date.now());
   for (const tableId of touched) {
     const table = LIVE_TABLES.get(tableId)?.table;
@@ -780,17 +821,21 @@ function announceExpired(offer, reason) {
   notifyUser(offer.userId, event);
 }
 
-function waitlistJoin(tableId, userId) {
+/** Join a table's queue. A Club rake quote is kept with the place, in the same write; throws if it cannot be saved. */
+function waitlistJoin(tableId, userId, quote = null) {
   const res = waitlist.join(waitState, userId, { tableId });
-  setWaitlist(res.state);
+  commitWaitlist(res.status === 'queued' && quote ? withQuote(res.state, tableId, userId, quote) : res.state);
   return res;
 }
 
-/** Leave a queue; a seat the player was holding is passed to the next player. */
-function waitlistLeaveQueue(queueKey, userId) {
+/**
+ * Leave a queue; a seat the player was holding is passed to the next player. `answered`: the player
+ * is told they left, so the change is saved first and this throws if it cannot be.
+ */
+function waitlistLeaveQueue(queueKey, userId, { answered = false } = {}) {
   const wasQueued = waitlist.position(waitState, userId, queueKey) > 0;
   const res = waitlist.leave(waitState, userId, queueKey);
-  setWaitlist(res.state);
+  (answered ? commitWaitlist : setWaitlist)(res.state);
   for (const released of res.released) offerSeat(released.tableId, released.seat);
   return wasQueued || res.released.length > 0;
 }
@@ -825,6 +870,12 @@ function heldSeatFor(tableId, userId, now = Date.now()) {
 }
 
 function sweepWaitlists(now = Date.now()) {
+  if (waitlistUnsaved) {
+    try {
+      saveWaitlist(db, waitState);
+      waitlistUnsaved = false;
+    } catch (err) { console.error('waitlist save retry', err); }
+  }
   const res = waitlist.expire(waitState, now);
   if (!res.expired.length) return;
   setWaitlist(res.state);
@@ -854,7 +905,8 @@ const flipEvents=createFlipEvents(db);
 const goPrizeTables=createGoPrizeTables(db);
 const handleWaitlistRoute = createWaitlistRoutes({
   json, requireUser, limiter: waitlistLimiter, db, liveTables: LIVE_TABLES,
-  getState: () => waitState, commit: setWaitlist, leaveQueue: waitlistLeaveQueue,
+  getState: () => waitState, commit: commitWaitlist,
+  leaveQueue: (queueKey, userId) => waitlistLeaveQueue(queueKey, userId, { answered: true }),
 });
 
 /**
@@ -864,13 +916,13 @@ const handleWaitlistRoute = createWaitlistRoutes({
  */
 function clearWaitlistQueue(queueKey, admin) {
   const res = adminWaitlist.clearQueue(waitState, queueKey);
-  setWaitlist(res.state);
+  // The clear and its audit row are one write: if either fails, nothing changed and the admin can retry.
+  commitWaitlist(res.state, () => db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(
+    admin.login, 'waitlist_clear', `${queueKey} · ${res.removed.length} waiting · ${res.released.length} held released`));
   for (const old of res.released) {
     announceExpired(old, 'cleared');
     offerSeat(old.tableId, old.seat);
   }
-  db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(admin.login, 'waitlist_clear',
-    `${queueKey} · ${res.removed.length} waiting · ${res.released.length} held released`);
   return res;
 }
 
@@ -927,7 +979,7 @@ function payFundedBounty(t, userId, amount, source) {
 
 const organizerChips = createOrganizerChips({ db });
 const organizerClubs = createOrganizerClubs({ db });
-const tenantSubdomains = createTenantSubdomains({ db });
+const tenantSubdomains = createTenantSubdomains({ db, liveTableRake: (id) => { const table = LIVE_TABLES.get(id)?.table; return table ? { rakePercent: table.rakePercent, rakeCap: table.rakeCap } : null; } });
 initSundayCrown(db);
 let nextCrownCheck = 0;
 const handleAdminProvisioningRoute = createAdminProvisioningRoute({ db, json, requireAdmin, readBody, tenantSubdomains });
@@ -2697,6 +2749,7 @@ const handleAdminSupportRoute = createAdminSupportRoutes({
   nervixPayConnections, publishSundayCrowns, bjHands: BJ_HANDS, crashRounds: CRASH_ROUNDS,
   json, requireAdmin, readBody,
 });
+const handleSupportRequestRoute = createSupportRequestRoutes({ db, json, readBody, requireUser, requireAdmin, notifyUser });
 
 /**
  * Flip a tournament from registering to running and seat its whole field.
@@ -5582,17 +5635,9 @@ const server = http.createServer(async (req, res) => {
 
     if (p === '/api/messages' && req.method === 'GET') {
       const u = requireUser(req, res); if (!u) return;
-      const rows = db.prepare(`SELECT m.*, uf.nick AS from_nick, ut.nick AS to_nick
-        FROM direct_messages m JOIN users uf ON uf.id = m.from_id JOIN users ut ON ut.id = m.to_id
-        WHERE m.from_id = ? OR m.to_id = ? ORDER BY m.id DESC LIMIT 200`).all(u.id, u.id);
-      const threads = new Map();
-      for (const m of rows) {
-        const peer = m.from_id === u.id ? m.to_id : m.from_id;
-        const t = threads.get(peer) || { peer_id: peer, nick: m.from_id === u.id ? m.to_nick : m.from_nick, last: m.body, at: m.created_at, unread: 0 };
-        if (m.to_id === u.id && !m.read_at) t.unread++;
-        threads.set(peer, t);
-      }
-      return json(res, 200, { threads: [...threads.values()] });
+      const page = parseBeforeParam(url.searchParams.get('before'));
+      if (page.error) return json(res, 400, { error: page.error });
+      return json(res, 200, listDirectThreads(db, u.id, { before: page.before }));
     }
 
     if (p === '/api/messages' && req.method === 'POST') {
@@ -5610,15 +5655,25 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { ok: true, id: Number(info.lastInsertRowid), peer });
     }
 
+    // My Page marks a conversation's messages read once it shows them.
+    const readMark = /^\/api\/messages\/(\d+)\/read$/.exec(p);
+    if (readMark && req.method === 'POST') {
+      const u = requireUser(req, res); if (!u) return;
+      const range = parseReadRange(await readBody(req));
+      if (range.error) return json(res, 400, { error: range.error });
+      return json(res, 200, { ok: true, marked: markDirectRead(db, u.id, Number(readMark[1]), range) });
+    }
+
     if (p.startsWith('/api/messages/') && req.method === 'GET') {
       const u = requireUser(req, res); if (!u) return;
       const peer = Number(p.split('/')[3]);
       if (!peer) return json(res, 400, { error: 'invalid peer' });
-      db.prepare("UPDATE direct_messages SET read_at = datetime('now') WHERE from_id = ? AND to_id = ? AND read_at IS NULL").run(peer, u.id);
-      const rows = db.prepare(`SELECT m.*, uf.nick AS from_nick FROM direct_messages m JOIN users uf ON uf.id = m.from_id
-        WHERE (m.from_id = ? AND m.to_id = ?) OR (m.from_id = ? AND m.to_id = ?) ORDER BY m.id ASC LIMIT 200`).all(u.id, peer, peer, u.id);
-      return json(res, 200, { messages: rows });
+      const page = parseBeforeParam(url.searchParams.get('before'));
+      if (page.error) return json(res, 400, { error: page.error });
+      return json(res, 200, readDirectThread(db, u.id, peer, { before: page.before }));
     }
+
+    if (await handleSupportRequestRoute(req, res, url)) return;
 
     if (p === '/api/chat') {
       const rows = db.prepare(`SELECT * FROM chat_messages WHERE channel='lobby' ORDER BY id DESC LIMIT 50`).all().reverse();
@@ -6388,6 +6443,11 @@ wss.on('connection', (ws, req) => {
         entry.clients.add(ws);
         ws.tables.add(msg.tableId);
         ws.send(JSON.stringify({ type: 'joined', tableId: msg.tableId, seat: null, observe: true }));
+        // A reconnect may find a replaced table: check its quote again, so the notice the player
+        // sees (and later confirms) describes this table, not the one before the drop.
+        const reconnectQuote = msg.quotedRake ?? quoteFor(waitState, msg.tableId, u.id);
+        const rakeHold = rejoinedEmpty && reconnectQuote && !table.spin ? rakeNoticeFor(table, reconnectQuote) : null;
+        if (rakeHold) ws.send(JSON.stringify({ type: 'rake_notice', tableId: msg.tableId, ...rakeHold }));
         chatService.sendHistory(ws, msg.tableId);
         broadcastState(table);
         return;
@@ -6429,10 +6489,34 @@ wss.on('connection', (ws, req) => {
         if (getSetting('maintenance', false) && !u.is_admin) {
           return ws.send(JSON.stringify({ type: 'error', error: 'Tables are closed for maintenance' }));
         }
+        // A seat request carries the rake the player was shown: a Club card's quote, or the notice a
+        // buy-in confirmed. A player taking a seat they waited for comes from the offer's plain table
+        // link, so the quote they joined the queue with stands in. If the table now takes more (the
+        // default rose and the idle table restarted, again), watch and say why rather than seat the
+        // player at terms they never saw.
+        const shownQuote = msg.quotedRake ?? quoteFor(waitState, msg.tableId, u.id);
+        const rakeHold = shownQuote && !table.spin ? rakeNoticeFor(table, shownQuote) : null;
+        if (rakeHold) {
+          entry.clients.add(ws);
+          ws.tables.add(msg.tableId);
+          ws.send(JSON.stringify({ type: 'joined', tableId: msg.tableId, seat: null, observe: true }));
+          ws.send(JSON.stringify({ type: 'rake_notice', tableId: msg.tableId, ...rakeHold }));
+          chatService.sendHistory(ws, msg.tableId);
+          broadcastState(table);
+          return;
+        }
         const held = heldSeatFor(msg.tableId, u.id);
         const hasRoom = held || evictableBotSeat(table) || table.freeSeatFor(u.id);
         if (!hasRoom) {
-          const queued = waitlistJoin(msg.tableId, u.id);
+          // The seat offer will open the plain table link: the place keeps the quote the player queued with.
+          let queued;
+          try {
+            queued = waitlistJoin(msg.tableId, u.id, table.spin ? null : msg.quotedRake);
+          } catch (err) {
+            if (!(err instanceof WaitlistNotSavedError)) throw err;
+            console.error('waitlist join', err);
+            return ws.send(JSON.stringify({ type: 'error', error: WAITLIST_NOT_SAVED }));
+          }
           if (queued.status !== 'queued') {
             const error = queued.status === 'full' ? 'The waiting list is full' : 'You are on too many waiting lists';
             return ws.send(JSON.stringify({ type: 'error', error }));
@@ -6528,7 +6612,8 @@ wss.on('connection', (ws, req) => {
             Object.assign(player,awayChanges(player,{live:table.handInProgress()}));
           } else cashOutSeat(table, ws.userId, `Cash-out ${table.cfg.name}`);
           notifyWaitlist(msg.tableId);
-        } else if (!hadSeat) {
+        } else if (!hadSeat && !hasLiveSocket(entry, ws.userId)) {
+          // Leaving the page is not leaving the queue while another tab of the player still shows the table.
           waitlistLeave(msg.tableId, ws.userId);
         }
         broadcastState(table);
@@ -6758,7 +6843,8 @@ wss.on('connection', (ws, req) => {
           seat.player.disconnected = true;
           seat.player.disconnectedAt = Date.now();
         }
-      } else {
+      } else if (!hasLiveSocket(entry, ws.userId)) {
+        // Closing one tab is not leaving the queue while another tab of the player still has the table open.
         waitlistLeave(id, ws.userId);
       }
       broadcastState(table);
@@ -6916,6 +7002,8 @@ function shutdown(signal) {
   if (shuttingDown) return;
   shuttingDown = true;
   stopHeartbeat();
+  // Date the saved wait list: an offer already past its deadline now comes back expired after the restart.
+  try { saveWaitlist(db, waitState); } catch (e) { console.error('shutdown waitlist save', e); }
   // Snapshot tournament rooms before the live tables are closed underneath them. A hand
   // still running is voided in the snapshot, so every seated player returns after the restart.
   // Settle what the last finished hands decided first (a deploy must not lose a knockout's bounty).

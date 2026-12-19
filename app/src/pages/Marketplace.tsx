@@ -7,6 +7,7 @@ import {
   MARKETPLACE_CATEGORY_LABELS, MARKETPLACE_DELIVERY_LABELS, marketplaceApi, marketplacePrice,
   type MarketplaceAccount, type MarketplaceCatalog, type MarketplaceCategory, type MarketplaceProduct,
 } from '../lib/marketplace-api';
+import { freeToTryListing } from '../lib/contributorRules';
 import '../marketplace.css';
 import '../profile-roles.css';
 import { ManagementPlugins } from '../components/ManagementPlugins';
@@ -128,7 +129,7 @@ function ProductCard({ product, contributor, onOpen, requested, active }: {
         <p>{product.summary}</p>
         {product.features.length > 0 && <ul className="mp-feature-list">{product.features.slice(0, 3).map((feature, i) => <li key={`${feature}-${i}`}><Icon name="check" /><span>{feature}</span></li>)}</ul>}
         <div className="mp-product-bottom">
-          <div className="mp-price"><strong>{marketplacePrice(product)}</strong><span>{product.pricing === 'quote' ? 'Quote confirmed individually' : product.status === 'coming_soon' ? 'Availability in preparation' : 'Review the service terms'}</span></div>
+          <div className="mp-price"><strong>{marketplacePrice(product)}</strong><span>{freeToTryListing(product) ? 'Paid use by quote' : product.pricing === 'quote' ? 'Quote confirmed individually' : product.status === 'coming_soon' ? 'Availability in preparation' : 'Review the service terms'}</span></div>
           <button type="button" className="mp-card-cta" onClick={() => onOpen(product)} aria-label={`View details: ${productName}`}><BrowserSurface />View details<Icon name="arrow" /></button>
         </div>
         {(active || requested) && <div className="mp-product-account"><Icon name={active ? 'shield' : 'clock'} />{active ? 'Access recorded in your account' : 'Request under review'}</div>}
@@ -425,7 +426,7 @@ export function Marketplace() {
         <section ref={dialogRef} className="mp-modal" role="dialog" aria-modal="true" aria-labelledby={dialogTitle}>
           <button type="button" data-dialog-close className="mp-modal-close mp-round-button" onClick={closeProduct} aria-label="Close details"><Icon name="close" /></button>
           <div className="mp-modal-heading"><span className="mp-product-symbol"><Icon name={CATEGORY_ICONS[selected.category]} /></span><span className="mp-eyebrow">{MARKETPLACE_DELIVERY_LABELS[selected.delivery]}</span><h2 id={dialogTitle}>{marketplaceProductLabel(selected)}</h2><p>{selected.summary}</p></div>
-          <div className="mp-modal-price"><div><strong>{marketplacePrice(selected)}</strong>{selected.pricing === 'one_time' && selected.price_cents !== null && <small>One-time purchase</small>}</div><span className={`mp-status ${selected.status === 'available' ? 'mp-status-ready' : ''}`}><span />{selected.status === 'available' ? 'Available' : 'Coming soon'}</span></div>
+          <div className="mp-modal-price"><div><strong>{marketplacePrice(selected)}</strong>{selected.pricing === 'one_time' && selected.price_cents !== null && <small>One-time purchase</small>}{freeToTryListing(selected) && <small>Paid use by quote</small>}</div><span className={`mp-status ${selected.status === 'available' ? 'mp-status-ready' : ''}`}><span />{selected.status === 'available' ? 'Available' : 'Coming soon'}</span></div>
           <p className="mp-product-description">{selected.description}</p>
           {selected.id === 'gamingo-casino-manager' && <section aria-label="Gamingo connection status">
             <h3>Organizer connection setup</h3>

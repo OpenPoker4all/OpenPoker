@@ -2,7 +2,7 @@ import { useI18n } from '../lib/i18n';
 import { WorkspaceMark } from '../components/WorkspaceMark';
 import { localDateTime } from '../lib/localDateTime';
 import { tournamentMoney } from '../lib/tournamentMoney';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api, getToken, money, User, AdminUserStatus } from '../lib/api';
 import { useApp } from '../lib/store';
 import { ADMIN_PRIVATE_URL, isPrivateAdminRefusal } from '../lib/adminAccess';
@@ -18,6 +18,7 @@ import { AdminTransactions } from '../components/AdminTransactions';
 import { AdminRestore } from '../components/AdminRestore';
 import { AdminSnapshots } from '../components/AdminSnapshots';
 import { AdminStuckFlows } from '../components/AdminStuckFlows';
+import { AdminSupportRequests } from '../components/AdminSupportRequests';
 import { AdminGrantDialog } from '../components/AdminGrantDialog';
 import { AdminMarketplace } from '../components/AdminMarketplace';
 import { AdminOrganizers } from '../components/AdminOrganizers';
@@ -51,6 +52,7 @@ const SECTIONS = [
   { key: 'organizers', group: 'Ecosystem & Support', label: 'Organizers', icon: 'M3 10l9-6 9 6-9 6-9-6zM5 13v6l7 4 7-4v-6' },
   { key: 'creators', group: 'Ecosystem & Support', label: 'Creators', icon: 'M12 3l2.6 5.3L20 9l-4 3.9.9 5.5L12 15.8l-4.9 2.6.9-5.5L4 9l5.4-.7z' },
   { key: 'users', group: 'Ecosystem & Support', label: 'Users', icon: 'M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 20v-1a6 5 0 0 1 14 0v1M16 5a4 4 0 0 1 0 7m2 3q4 1 4 5' },
+  { key: 'support', group: 'Ecosystem & Support', label: 'Support requests', icon: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5' },
   { key: 'reports', group: 'Ecosystem & Support', label: 'Player reports', icon: 'M5 21V3c6-4 9 5 15 1v10c-6 4-9-5-15-1' },
   { key: 'chatmod', group: 'Ecosystem & Support', label: 'Chat moderation', icon: 'M3 4h18v13H9l-6 4zM7 9h10m-10 4h6' },
   { key: 'marketplace', group: 'Commerce & Payments', label: 'Marketplace', icon: 'M3 10l2-6h14l2 6a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0M5 13v7h14v-7' },
@@ -89,6 +91,7 @@ const AREA_DESCRIPTIONS: Record<string, string> = {
   casino: 'Control house casino games, bet limits, slots, stuck rounds and Gamingo.',
   banners: 'Manage in-app banners and promotions.',
   branding: 'Update the OpenPlayers logo, images and visual identity.',
+  support: 'Answer what players send from Help & Support; replies arrive in their Messages.',
   reports: 'Review player reports and track resolutions.',
   chatmod: 'Moderate table chat.',
   missions: 'Set up missions and virtual chip rewards.',
@@ -157,6 +160,14 @@ export function Admin() {
   const [provision, setProvision] = useState({ role: 'organizer', login: '', nick: '', password: '', description: '', entryFee: '1.00', nervixpayMerchantId: '' });
   const [provisionBusy, setProvisionBusy] = useState(false);
   const [attention, setAttention] = useState<AdminAttention | null>(null);
+  // The waiting count comes from the dashboard load and from the Support requests pane, whichever is newer.
+  // Each load takes a turn when it starts; a load that started earlier never replaces a newer one's count.
+  const supportTurn = useRef(0);
+  const [supportCount, setSupportCount] = useState<{ count: number; turn: number } | null>(null);
+  const claimSupportTurn = useCallback(() => ++supportTurn.current, []);
+  const reportSupportCount = useCallback((count: number, turn: number) =>
+    setSupportCount((current) => (current && current.turn > turn ? current : { count, turn })), []);
+  const supportWaiting = supportCount?.count ?? 0;
   const [playerDrawerId, setPlayerDrawerId] = useState<number | null>(null);
   const [tableQuery, setTableQuery] = useState('');
   const [tableScope, setTableScope] = useState<'all' | 'public' | 'private' | 'chip' | 'live'>('all');
@@ -262,6 +273,7 @@ export function Admin() {
 
   const loadCore = async () => {
     if (!isAdmin) return;
+    const turn = claimSupportTurn();
     try {
       const [s, p, t, tt, b, m, st, tx, rp, attn] = await Promise.all([
         api.admin.stats(), api.admin.platform(), api.admin.tables(), api.admin.tournaments(),
@@ -271,7 +283,7 @@ export function Admin() {
       setStats(s); setPlatform(p); setTables(t.tables); setTourneys(tt.tournaments); setPaidFlipEnabled(Boolean((tt as any).paidFlipEnabled));
       setBanners(b.banners); setMissions(m.missions); setSettings(st.settings);
       setTransactions(tx.transactions); setReports(rp.reports || []);
-      if (attn) setAttention(attn);
+      if (attn) { setAttention(attn); reportSupportCount(attn.openSupportRequests, turn); }
       setLoadError('');
     } catch (e: any) {
       if (isPrivateAdminRefusal(e)) { setPrivateOnly(true); return; }
@@ -535,6 +547,9 @@ export function Admin() {
                   <button type="button" className={`admin-attn-pill${attention.openReports > 0 ? ' is-alert' : ''}`} onClick={() => openSection('reports')}>
                     <b>{attention.openReports}</b> Open reports
                   </button>
+                  <button type="button" className={`admin-attn-pill${supportWaiting > 0 ? ' is-alert' : ''}`} onClick={() => openSection('support')}>
+                    <b>{supportWaiting}</b> Support requests
+                  </button>
                   <button type="button" className={`admin-attn-pill${attention.pendingMarketplaceRequests > 0 ? ' is-alert' : ''}`} onClick={() => openSection('marketplace')}>
                     <b>{attention.pendingMarketplaceRequests}</b> Marketplace requests
                   </button>
@@ -591,8 +606,11 @@ export function Admin() {
                         <div className="muted small">{l.players} seated · hand #{l.hand} · {l.street}</div>
                       </div>
                       <button className="btn btn-ghost btn-sm" onClick={async () => {
-                        try { await fetch(`/api/admin/live/${l.id}/close`, { method: 'POST', headers: { authorization: `Bearer ${localStorage.getItem('ggpoker.token')}` } }); await loadAll(); toast({ kind: 'info', title: 'Table closed', body: l.name }); }
-                        catch (e: any) { toast({ kind: 'error', title: 'Failed', body: e.message }); }
+                        try {
+                          const res = await fetch(`/api/admin/live/${l.id}/close`, { method: 'POST', headers: { authorization: `Bearer ${localStorage.getItem('ggpoker.token')}` } });
+                          if (!res.ok) throw new Error(`Close failed (${res.status})`);
+                          await loadAll(); toast({ kind: 'info', title: 'Table closed', body: l.name });
+                        } catch (e: any) { toast({ kind: 'error', title: 'Close failed', body: e.message }); }
                       }}>Close</button>
                     </div>
                   ))}
@@ -1223,6 +1241,7 @@ export function Admin() {
           {section === 'audit' && <AdminAuditLog />}
           {section === 'snapshots' && <AdminSnapshots />}
           {section === 'stuck' && <AdminStuckFlows />}
+          {section === 'support' && <AdminSupportRequests claimCountTurn={claimSupportTurn} onOpenCount={reportSupportCount} />}
 
           {section === 'chat' && (
             <>

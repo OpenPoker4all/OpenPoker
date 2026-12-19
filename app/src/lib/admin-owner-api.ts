@@ -45,6 +45,13 @@ export type AdminAttention = {
   activeOrganizers: number;
   activeCreators: number;
   pendingClubMembers: number;
+  openSupportRequests: number;
+};
+
+/** A Help & Support request as staff see it. */
+export type AdminSupportRequest = {
+  id: number; user_id: number; nick: string | null; login: string | null; subject: string; body: string;
+  status: 'open' | 'answered' | 'closed'; created_at: string; answered_at: string | null; closed_at: string | null; closed_by: string | null;
 };
 
 export type NervixPayRuntimeConfig = {
@@ -151,6 +158,16 @@ export const adminOwnerApi = {
     req<any>(`/api/admin/users/${id}/tickets`, { method: 'POST', body: JSON.stringify(body) }),
   userMessage: (id: number, message: string) =>
     req<any>(`/api/admin/users/${id}/message`, { method: 'POST', body: JSON.stringify({ message }) }),
+
+  // Help & Support requests
+  // One page of the queue; `after` is the nextAfter of the page before.
+  supportRequests: (after?: string) =>
+    req<{ requests: AdminSupportRequest[]; openCount: number; nextAfter: string | null }>(`/api/admin/support${after ? `?after=${encodeURIComponent(after)}` : ''}`),
+  // replyKey makes a retry of the same reply safe: the server sends it once.
+  supportReply: (id: number, message: string, replyKey: string) =>
+    req<{ ok: true; messageId: number; repeated?: boolean }>(`/api/admin/support/${id}`, { method: 'POST', body: JSON.stringify({ action: 'reply', message, replyKey }) }),
+  supportClose: (id: number) =>
+    req<{ ok: true }>(`/api/admin/support/${id}`, { method: 'POST', body: JSON.stringify({ action: 'close' }) }),
 
   // Live Cash Table & Tournament Rescue
   tableLive: (id: string) => req<any>(`/api/admin/tables/${encodeURIComponent(id)}/live`),

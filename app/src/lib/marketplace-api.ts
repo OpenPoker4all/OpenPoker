@@ -1,6 +1,7 @@
 import { getToken } from './api';
 import type { MarketplacePublisher, PublisherBalance } from './marketplace-commerce-api';
 import { appLocale } from './appLocale';
+import { freeToTryListing } from './contributorRules';
 
 export type MarketplaceCategory = 'hosting' | 'tools' | 'customization' | 'extensions';
 export type MarketplaceDelivery = 'hosted_service' | 'open_source_extension' | 'commercial_module';
@@ -274,8 +275,9 @@ export const MARKETPLACE_DELIVERY_LABELS: Record<MarketplaceDelivery, string> = 
   hosted_service: 'OpenPlayers service', open_source_extension: 'Open-source extension', commercial_module: 'Commercial module',
 };
 
-export function marketplacePrice(product: Pick<MarketplaceProduct, 'pricing' | 'price_cents' | 'currency'>): string {
+export function marketplacePrice(product: Pick<MarketplaceProduct, 'pricing' | 'price_cents' | 'currency'> & Partial<Pick<MarketplaceProduct, 'delivery'>>): string {
   if (product.pricing === 'free') return 'Free';
+  if (freeToTryListing(product)) return 'Free in Play Money';
   if (product.pricing === 'quote' || product.price_cents === null) return 'Request a quote';
   const amount = new Intl.NumberFormat(appLocale(), { style: 'currency', currency: product.currency }).format(product.price_cents / 100);
   return amount + (product.pricing === 'monthly' ? ' / month' : product.pricing === 'yearly' ? ' / year' : '');

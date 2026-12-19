@@ -249,6 +249,9 @@ jobs:
         timeout-minutes: 3
         run: node tools/organizer-workspace-browser-smoke.mjs
 
+      - name: Verify Samsung brand fills are painted in Chrome
+        timeout-minutes: 3
+        run: node tools/brand-surface-browser-smoke.mjs
       - name: Verify the phone Tournaments header follows layout changes in Chrome
         timeout-minutes: 3
         run: node tools/phone-events-sticky-browser-smoke.mjs

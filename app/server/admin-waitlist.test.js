@@ -2,8 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as waitlist from './waitlist.js';
-import { trackJoinTimes, summarizeQueues, clearQueue, parseClearTarget, groupName } from './admin-waitlist.js';
-import { startServer, nextSseEvent, seatHumans, sleep } from './test-helpers.js';
+import { trackJoinTimes, summarizeQueues, clearQueue, parseClearTarget, groupName, createAdminWaitlistRoutes } from './admin-waitlist.js';
+import { WaitlistNotSavedError } from './waitlist-store.js';
+import { startServer, nextSseEvent, seatHumans, sleep, openFixtureDb } from './test-helpers.js';
 
 /* ------------------------------ pure helpers ------------------------------ */
 
@@ -68,6 +69,30 @@ test('parseClearTarget accepts exactly one valid target', () => {
 });
 
 /* ------------------------------ HTTP routes ------------------------------ */
+
+test('an admin clear says nothing changed only when its save was refused', async () => {
+  const answerTo = async (failure) => {
+    let answer;
+    const handle = createAdminWaitlistRoutes({
+      json: (_res, status, body) => { answer = { status, body }; },
+      requireAdmin: () => ({ login: 'admin' }),
+      readBody: async () => ({ tableId: 'nlh-1' }),
+      summarize: () => ({}),
+      isActive: () => true,
+      clear: () => { throw failure; },
+    });
+    await handle({ method: 'POST' }, {}, '/api/admin/waitlists/clear');
+    return answer;
+  };
+  const refused = await answerTo(new WaitlistNotSavedError(new Error('disk full')));
+  assert.equal(refused.status, 503);
+  assert.match(refused.body.error, /Nothing changed/);
+  // A failure that may come after the clear was saved (passing a released seat on) promises nothing.
+  const after = await answerTo(new Error('offer failed'));
+  assert.equal(after.status, 500);
+  assert.doesNotMatch(after.body.error, /Nothing changed/);
+  assert.match(after.body.error, /Reload the list/);
+});
 
 const register = async (srv, login) => {
   const res = await srv.post('/api/auth/register', { body: { login, nick: `Nick ${login}`, password: 'secret12' } });
@@ -168,6 +193,68 @@ test('admin wait-list routes: list counts and positions, clear releases held sea
     assert.equal(log[0].actor, 'admin');
     assert.match(log[0].detail, new RegExp(`^t:${tableId} · 1 waiting · 1 held released$`));
     assert.match(log[1].detail, /^g:holdem:50\/100:2 · 1 waiting · 0 held released$/);
+  } finally {
+    await Promise.all(sockets.map((s) => s.close()));
+    await srv.stop();
+  }
+});
+
+test('an admin clear and its audit row are saved together: when the audit cannot be written, nothing changed', async () => {
+  const srv = await startServer();
+  const sockets = [];
+  const failAudit = (fail) => {
+    const db = openFixtureDb(srv.dataDir);
+    try {
+      db.exec(fail
+        ? "CREATE TRIGGER aw_no_audit BEFORE INSERT ON audit_log WHEN NEW.action = 'waitlist_clear' BEGIN SELECT RAISE(ABORT, 'disk full'); END;"
+        : 'DROP TRIGGER aw_no_audit;');
+    } finally {
+      db.close();
+    }
+  };
+  const savedQueue = (queueKey) => {
+    const db = openFixtureDb(srv.dataDir);
+    try {
+      return JSON.parse(db.prepare('SELECT state FROM waitlist_state WHERE id = 1').get().state).queues[queueKey];
+    } finally {
+      db.close();
+    }
+  };
+  try {
+    const admin = await srv.login('admin', 'admin123');
+    const tableId = 'aw-audit-clear';
+    const queueKey = `t:${tableId}`;
+    const created = await srv.post('/api/admin/tables', {
+      token: admin,
+      body: { id: tableId, name: 'AW Audit Clear', game: 'holdem', sb: 50, bb: 100, min_buyin: 2000, max_buyin: 4000, seats: 2, sort: 0 },
+    });
+    assert.equal(created.status, 200);
+    const [a, b, c] = await Promise.all(['awa_a', 'awa_b', 'awa_c'].map((l) => register(srv, l)));
+    for (const u of [a, b]) {
+      const sock = srv.socket(u.token);
+      sockets.push(sock);
+      await sock.opened;
+    }
+    await seatHumans(sockets, tableId, 2000);
+    assert.equal((await srv.post(tableRoute(tableId), { token: c.token })).data.status, 'queued');
+    const clearLog = async () => (await srv.get('/api/admin/audit', { token: admin })).data.log.filter((r) => r.action === 'waitlist_clear');
+
+    failAudit(true);
+    const refused = await srv.post('/api/admin/waitlists/clear', { token: admin, body: { tableId } });
+    assert.equal(refused.status, 503);
+    assert.match(refused.data.error, /Nothing changed/);
+    // True: the player still waits, in memory and in the saved row, and no clear was logged.
+    assert.equal((await srv.get('/api/waitlists/me', { token: c.token })).data.queues.length, 1);
+    assert.deepEqual((await srv.get('/api/admin/waitlists', { token: admin })).data.totals, { queues: 1, waiting: 1, held: 0 });
+    assert.deepEqual(savedQueue(queueKey), [c.id]);
+    assert.equal((await clearLog()).length, 0);
+
+    failAudit(false);
+    const cleared = await srv.post('/api/admin/waitlists/clear', { token: admin, body: { tableId } });
+    assert.equal(cleared.status, 200);
+    assert.equal(cleared.data.removed, 1);
+    assert.equal(savedQueue(queueKey), undefined);
+    assert.equal((await clearLog()).length, 1);
   } finally {
     await Promise.all(sockets.map((s) => s.close()));
     await srv.stop();

@@ -5,6 +5,7 @@ import { Countdown } from '../PageShell';
 import { buyinBandOf, GAME_OPTIONS, phaseOf, PHASE_LABEL, SPEED_OPTIONS, type TournamentFilters } from '../../lib/tournamentFilters';
 import { tournamentFormatBadges } from '../../lib/tournamentBadges';
 import { cashChips } from '../../lib/organizer-chips-api';
+import { freerollWithoutPool } from '../../lib/tournamentPrizes';
 import { setRevealOrigin } from '../../lib/revealOrigin';
 import { appLocale } from '../../lib/appLocale';
 
@@ -210,7 +211,7 @@ export function TournamentReferenceList({ list, registered, busy, filters, onCha
                     {fill != null && <i className={'tref-seat-fill heat-' + seatHeat(fill)} style={{ '--fill': fill + '%' } as React.CSSProperties} aria-hidden="true" />}
                   </div>
                   <div className={'tref-prize' + (prizePoolAmount(t) > 0 ? '' : ' empty')}>
-                    <span className="tref-prize-amount">{eventMoney(t, prizePoolAmount(t))}</span>
+                    <span className="tref-prize-amount">{freerollWithoutPool(t, prizePoolAmount(t)) ? '—' : eventMoney(t, prizePoolAmount(t))}</span>
                     {Number(t.gtd) > 0 && <small className="tref-prize-gtd">GTD</small>}
                   </div>
                 </div>
@@ -279,11 +280,11 @@ export function TournamentReferenceList({ list, registered, busy, filters, onCha
                 </div>
                 <div className="tref-detail-hero">
                   <DetailClock t={selected} phase={phaseOf(selected, now)} />
-                  <div className="tref-detail-prize">
+                  {!freerollWithoutPool(selected, prizePoolAmount(selected)) && <div className="tref-detail-prize">
                     <small>Prize pool</small>
                     <b>{eventMoney(selected, prizePoolAmount(selected))}</b>
                     {Number(selected.gtd) > 0 && <em>Guaranteed</em>}
-                  </div>
+                  </div>}
                 </div>
                 <div className="tref-detail-status">{statusText(selected, now)} · starts {new Date(selected.start_at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</div>
                 <div className="tref-side-card">
