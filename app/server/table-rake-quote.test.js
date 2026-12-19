@@ -7,6 +7,8 @@ import { readFileSync } from 'node:fs';
 import { currentRakeNotice, quotedRakeFrom, quotedRakeQuery, shownRakeTerms } from '../src/lib/tableRake.ts';
 import { rakeAboveQuote } from './cash-rake.js';
 import { startServer } from './test-helpers.js';
+import { DatabaseSync } from 'node:sqlite';
+import path from 'node:path';
 
 const read = (file) => readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
 const TABLE = 'nlh-diamond-01';
@@ -118,4 +120,82 @@ test('the table sends the quote with every seat request, and shows only a curren
   const dialog = read('components/TakeSeat.tsx');
   assert.match(dialog, /\{notice && <p role="alert" className="buyin-notice[^"]*"[^>]*>\{notice\}<\/p>\}/);
   assert.ok(dialog.indexOf('buyin-notice') < dialog.indexOf('aria-label="Buy-in amount"'), 'the notice comes before the amount');
+});
+
+test('a player who queued from a Club card is held to its quote when the offered seat opens from the plain link', { timeout: 90000 }, async () => {
+  const WAIT_TABLE = 'rq-heads-up';
+  const PASSWORD = 'disposable-quote-pass';
+  const srv = await startServer();
+  const sockets = [];
+  try {
+    const admin = await srv.login('admin', 'admin123');
+    assert.equal((await srv.post('/api/admin/settings', { token: admin, body: { rake_percent: 3, rake_cap: 200 } })).status, 200);
+    const created = await srv.post('/api/admin/tables', {
+      token: admin,
+      body: { id: WAIT_TABLE, name: 'Quote Heads-Up', game: 'holdem', sb: 50, bb: 100, min_buyin: 2000, max_buyin: 4000, seats: 2, sort: 0 },
+    });
+    assert.equal(created.status, 200);
+    const register = async (login) => {
+      const res = await srv.post('/api/auth/register', { body: { login, nick: `Nick ${login}`, password: PASSWORD } });
+      assert.equal(res.status, 200, JSON.stringify(res.data));
+      return { login, token: res.data.token, id: res.data.user.id };
+    };
+    const [b, c] = [await register('rq_b'), await register('rq_c')];
+
+    // B sits and a bot takes the other chair; while the bot holds live cards, C waits in line.
+    const bSock = srv.socket(b.token);
+    await bSock.opened;
+    sockets.push(bSock);
+    bSock.send({ type: 'join_table', tableId: WAIT_TABLE, buyin: 2000 });
+    const live = await bSock.next((m) => m.type === 'state' && m.state.id === WAIT_TABLE && m.state.actor === b.id && m.state.street === 'preflop', 10000);
+    assert.deepEqual([live.state.rakePercent, live.state.rakeCap], [3, 200]);
+    const cSock = srv.socket(c.token);
+    await cSock.opened;
+    sockets.push(cSock);
+    cSock.send({ type: 'join_table', tableId: WAIT_TABLE, buyin: 2000, quotedRake: { percent: 3, cap: 200 } });
+    assert.equal((await cSock.nextType('waitlist')).position, 1, 'the Club card quoted 3%, the table takes 3%: C queues');
+
+    // The default rake rises and the server restarts: the table comes back at 5%, and C still waits.
+    assert.equal((await srv.post('/api/admin/settings', { token: admin, body: { rake_percent: 5 } })).status, 200);
+    await Promise.all(sockets.splice(0).map((s) => s.close()));
+    await srv.stop('SIGTERM');
+    const again = await startServer({ dataDir: srv.dataDir });
+    try {
+      const token = await again.login(c.login, PASSWORD);
+      const sock = again.socket(token);
+      await sock.opened;
+      // The seat offer opens the plain table link, with no quote: the one C queued with stands in.
+      sock.send({ type: 'join_table', tableId: WAIT_TABLE, buyin: 2000 });
+      const notice = await sock.nextType('rake_notice');
+      assert.match(notice.notice, /now 5%, cap 200\. The Club page showed 3%, cap 200\./);
+      const watching = await sock.next((m) => m.type === 'state' && m.state.id === WAIT_TABLE, 5000);
+      assert.ok(!watching.state.players.some((p) => p.isMe), 'C is not seated at the higher rake');
+
+      // Confirming the terms the notice showed seats C, and the kept quote goes.
+      sock.send({ type: 'join_table', tableId: WAIT_TABLE, buyin: 2000, quotedRake: { percent: 5, cap: 200, from: 'table' } });
+      await sock.next((m) => m.type === 'state' && m.state.id === WAIT_TABLE && m.state.players.some((p) => p.isMe), 10000);
+      const store = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'), { readOnly: true });
+      try {
+        assert.equal(store.prepare('SELECT COUNT(*) AS n FROM waitlist_rake_quotes').get().n, 0, 'a seated player keeps no quote');
+      } finally {
+        store.close();
+      }
+      sock.send({ type: 'leave_table', tableId: WAIT_TABLE });
+      await sock.close();
+    } finally {
+      await again.stop();
+    }
+  } finally {
+    await Promise.all(sockets.map((s) => s.close()));
+  }
+});
+
+test('the server keeps a queued player\'s quote for the seat they are offered', () => {
+  const server = readFileSync(new URL('./index.js', import.meta.url), 'utf8');
+  assert.match(server, /const shownQuote = msg\.quotedRake \?\? \(waitsFor\(waitState, msg\.tableId, u\.id\) \? waitQuotes\.quoteFor\(msg\.tableId, u\.id\) : null\);/);
+  assert.match(server, /const rakeHold = shownQuote && !table\.spin \? rakeNoticeFor\(table, shownQuote\) : null;/);
+  assert.match(server, /if \(msg\.quotedRake && !table\.spin\) waitQuotes\.remember\(msg\.tableId, u\.id, msg\.quotedRake\);/);
+  assert.match(server, /waitQuotes\.prune\(\(tableId, userId\) => waitsFor\(next, tableId, userId\)\)/, 'a quote goes once its player stops waiting');
+  assert.ok(server.indexOf('const rakeHold = shownQuote') < server.indexOf('const held = heldSeatFor(msg.tableId, u.id);'),
+    'the quote is checked before the held seat is taken, so a refused seat stays held');
 });

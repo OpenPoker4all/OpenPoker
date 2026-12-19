@@ -60,8 +60,17 @@ test('a conversation mostly one way still pages in order, each direction read on
   assert.ok(all.every((m, i) => i === 0 || m.id > all[i - 1].id), 'in order across the pages');
   assert.deepEqual([all[0].body, earlier.hasEarlier], ['first from peer', false]);
   const source = readFileSync(new URL('./direct-messages.js', import.meta.url), 'utf8');
-  assert.equal((source.match(/WHERE from_id = \? AND to_id = \? AND id < \? ORDER BY id DESC LIMIT \?\)/g) || []).length, 2,
+  assert.equal((source.match(/AND id < \? ORDER BY id DESC LIMIT \?\)/g) || []).length, 2,
     'each direction is limited to one page before the two are merged');
+});
+
+test('a message to yourself is read once, not once for each direction', (t) => {
+  const db = makeDb(t);
+  send(db, ME, ME, 'a note to self');
+  send(db, ME, PEER, 'to the peer');
+  const page = readDirectThread(db, ME, ME);
+  assert.deepEqual(page.messages.map((m) => m.body), ['a note to self']);
+  assert.equal(page.hasEarlier, false);
 });
 
 test('earlier pages reach every message, and reading marks nothing until the app shows it', (t) => {
@@ -246,7 +255,11 @@ test('the Messages routes use the paged helpers, and My Page offers earlier mess
   // A failed mark is tried again, a bounded number of times, and never for a conversation left or a page closed.
   assert.match(page, /if \(dmReadFailures\.current >= DM_READ_RETRY_LIMIT\) return;/);
   assert.match(page, /dmReadTimer\.current = window\.setTimeout\(\(\) => setDmReadRetry\(\(n\) => n \+ 1\), DM_READ_RETRY_MS \* dmReadFailures\.current\);/);
-  assert.match(page, /resetDmReadRetry\(\);\n    setDmPeer\(peer\);/, 'opening a conversation cancels a pending retry');
+  assert.match(page, /resetDmReadRetry\(\);\n.*\n    setDmPeer\(\{ \.\.\.peer, peer_id: peerId \}\);/, 'opening a conversation cancels a pending retry');
+  // A friend card's person (id) and an inbox row (peer_id) match live messages the same way.
+  assert.match(page, /const peerId = Number\(dmPeer\?\.peer_id\);\n        if \(dmPeer && Number\(detail\.from_id\) === peerId\) \{/);
+  // Every new message refreshes the list, even from someone not open or not loaded yet.
+  assert.match(page, /if \(detail\.type === 'dm'\) \{[\s\S]{0,420}?\n        \}\n        \/\/ Any new message refreshes the list[^\n]*\n        loadDms\(\);\n      \}/);
   assert.match(page, /useEffect\(\(\) => \(\) => \{\n    dmPeerId\.current = null;\n    window\.clearTimeout\(dmReadTimer\.current\);/, 'leaving My Page cancels it too');
   assert.match(page, /if \(turn === dmInboxTurn\.current\) setDmInbox/, 'an older list load never replaces a newer one');
   assert.match(page, /setDmText\(clearIfUnchanged\(draft\)\)/, 'text typed while sending is kept');

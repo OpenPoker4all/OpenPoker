@@ -157,6 +157,10 @@ export function createSupportRequestRoutes({ db, json, readBody, requireUser, re
       : null;
     if (receipt) return json(res, 200, { ok: true, messageId: receipt.message_id, repeated: true });
     if (request.status === 'closed') return json(res, 409, { error: 'This request is closed.' });
+    // Messages sends nothing to yourself, and neither does a reply: another staff member answers it.
+    if (Number(request.user_id) === Number(admin.id)) {
+      return json(res, 409, { error: 'This is your own request, so another staff member needs to answer it. You can close it.' });
+    }
     const reply = cleanText(text, 'Reply', 1, SUPPORT_LIMITS.replyMax, { multiline: true });
     if (reply.error) return json(res, 400, { error: reply.error });
     const player = db.prepare('SELECT id, banned FROM users WHERE id = ? AND deleted_at IS NULL').get(request.user_id);

@@ -124,7 +124,8 @@ export function MyPage() {
     dmPeerId.current = peerId;
     dmMarked.current = new Set();
     resetDmReadRetry();
-    setDmPeer(peer);
+    // A friend card names the person by id, an inbox row by peer_id: keep both, so every match uses peer_id.
+    setDmPeer({ ...peer, peer_id: peerId });
     setDmView(EMPTY_DM_THREAD);
     setDmsOpen(true);
     try {
@@ -204,9 +205,12 @@ export function MyPage() {
     const onNotify = (event: Event) => {
       const detail = (event as CustomEvent).detail;
       if (!detail) return;
-      if (detail.type === 'dm' && dmPeer && Number(detail.from_id) === Number(dmPeer.peer_id)) {
-        const peerId = Number(dmPeer.peer_id);
-        api.messageThread(peerId).then((r) => { if (dmPeerId.current === peerId) setDmView((view) => withNewestPage(view, toDmThread(r))); }).catch(() => {});
+      if (detail.type === 'dm') {
+        const peerId = Number(dmPeer?.peer_id);
+        if (dmPeer && Number(detail.from_id) === peerId) {
+          api.messageThread(peerId).then((r) => { if (dmPeerId.current === peerId) setDmView((view) => withNewestPage(view, toDmThread(r))); }).catch(() => {});
+        }
+        // Any new message refreshes the list, so a conversation not loaded yet comes to the top.
         loadDms();
       }
       if (detail.type === 'friend' || detail.type === 'friend_accept') loadFriendReqs();

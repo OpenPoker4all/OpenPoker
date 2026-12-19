@@ -214,6 +214,17 @@ test('a retried reply is sent once, even after another reply, and a second close
   assert.deepEqual([retryAfterClose.status, retryAfterClose.body.repeated], [200, true], 'a late retry still gets its receipt');
 });
 
+test('staff cannot answer their own request, as Messages sends nothing to yourself', async (t) => {
+  const { db, call } = makeHarness(t);
+  const id = (await call('POST', '/api/support', ADMIN, good)).body.id;
+  const own = await call('POST', `/api/admin/support/${id}`, ADMIN, { action: 'reply', message: 'Answering myself.', replyKey: 'self-key-123' });
+  assert.equal(own.status, 409);
+  assert.match(own.body.error, /another staff member/);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM direct_messages').get().n, 0, 'nothing is sent');
+  assert.equal(db.prepare('SELECT status FROM support_requests WHERE id = ?').get(id).status, 'open');
+  assert.equal((await call('POST', `/api/admin/support/${id}`, ADMIN, { action: 'close' })).status, 200, 'it can still be closed');
+});
+
 test('a support table made before reply receipts gains the receipt table', (t) => {
   const db = new DatabaseSync(':memory:');
   t.after(() => db.close());
