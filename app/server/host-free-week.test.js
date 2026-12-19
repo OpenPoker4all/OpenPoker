@@ -7,8 +7,9 @@ import {
   FREE_WEEK_HOST_CONFIRM, FREE_WEEK_HOST_NOTE, FREE_WEEK_HOURS_NOTE, FREE_WEEK_RESCHEDULE_AT_CONFIRM, FREE_WEEK_RESCHEDULE_CONFIRM,
   FEE_DECLINED, FREE_WEEK_ENDED_CODE, FREE_WEEK_RESCHEDULE_LABEL, FREE_WEEK_START_CONFIRM, FREE_WEEK_START_LABEL, FREE_WEEK_STARTED_EVENT, confirmFreeOrPaid, freeWeekAccessNote,
   freeWeekClaimConfirm, freeWeekCoversHosting, freeWeekEditConfirm, freeWeekHostConfirm, freeWeekRescheduleConfirm, freeWeekStartConfirm,
-  freeWeekTableStatus, freeWeekTimeLeft, sendWithFeeConsent,
+  askFeeQuestion, freeWeekTableStatus, freeWeekTimeLeft, paidQuestionOf, sendWithFeeConsent,
 } from '../src/lib/hostFreeWeek.ts';
+import { newestRequest } from '../src/lib/newestRequest.ts';
 import { lookupTranslation } from '../src/lib/i18nTemplate.ts';
 
 const week = (overrides = {}) => ({ days: 7, limit: 500, remaining: 498, available: false, used: true, active: true, started_at: '2026-12-19T12:00:00Z', expires_at: '2026-12-26T12:00:00Z', ...overrides });
@@ -54,7 +55,8 @@ test('editing and rescheduling during the free week quote no fee', () => {
 test('starting a cash table during the free week shows no hourly price', () => {
   const billing = fs.readFileSync(new URL('../src/components/OrganizerBilling.tsx', import.meta.url), 'utf8');
   assert.match(billing, /const freeWeekOn = useFreeWeekCovers\(account\?\.organizer_free_week\);/);
-  assert.match(billing, /freeOrPaid\(freeWeekStartConfirm\(table\.name, t\), `Start “\$\{table\.name\}” and prepay/);
+  assert.match(billing, /freeOrPaid\(freeWeekStartConfirm\(table\.name, t\), startFee\)/);
+  assert.match(billing, /const startFee = `Start “\$\{table\.name\}” and prepay \$\{usd\(hourPrice\)\} for the next hour\?`;/);
   assert.match(billing, /freeWeekOn \? FREE_WEEK_START_LABEL : `Start \(\$\{usd\(hourPrice\)\}\)`/);
 });
 
@@ -182,7 +184,7 @@ test('every hosting action rechecks the free week when it runs', () => {
   assert.doesNotMatch(lobby, /window\.confirm\(hostFree \?/);
   const billing = read('../src/components/OrganizerBilling.tsx');
   assert.match(billing, /const freeOrPaid = \(free: string, paid: string\) => \(\{ free, paid \}\);/);
-  assert.match(billing, /confirmFreeOrPaid\(account\?\.organizer_free_week, confirmation\.free, confirmation\.paid\)/);
+  assert.match(billing, /askFeeQuestion\(confirmation, account\?\.organizer_free_week\)/);
   assert.doesNotMatch(billing, /freeWeekOn \? freeWeek\w+Confirm\(/, 'no confirmation is chosen from the rendered value');
 });
 
@@ -192,7 +194,7 @@ test('billing is told which actions were confirmed as free, on every route that 
   assert.equal(lobby.match(/=== FEE_DECLINED\) return;/g)?.length, 3);
   assert.equal(lobby.match(/idempotencyKey: replay\.key, \.\.\.freeOnly\(freeWeekOnly\) \}\)\);/g)?.length, 3);
   const billing = read('../src/components/OrganizerBilling.tsx');
-  assert.match(billing, /sendWithFeeConsent\(consent, paidQuestion, \(freeWeekOnly\) => action\(key, freeWeekOnly\)\)/);
+  assert.match(billing, /sendWithFeeConsent\(consent, paidQuestionOf\(confirmation\), \(freeWeekOnly\) => action\(key, freeWeekOnly\)\)/);
   assert.match(billing, /organizerBillingApi\.startCash\(table\.id, key, freeWeekOnly\)/);
   assert.match(billing, /\}, freeWeekOnly\), 'Table edited/, 'table edit');
   assert.equal(billing.match(/organizerBillingApi\.reschedule\('(spin|tournament)', \w+\.id, startAt, key, freeWeekOnly\)/g)?.length, 2);
@@ -260,4 +262,43 @@ test('starting the free week refreshes the membership status shown beside it', (
     assert.match(read(file), /window\.removeEventListener\(FREE_WEEK_STARTED_EVENT,/, what);
   }
   assert.doesNotMatch(read('../src/components/OrganizerSuperAdminBanner.tsx'), /new Event\('membership-paid'\)/, 'a free week is not a purchase: no welcome gift');
+});
+
+test('a resume inside a paid hour is asked as free whatever the week says, and can fall back to the hour price', () => {
+  const asked = [];
+  const yes = (question) => { asked.push(question); return true; };
+  const resume = { noFee: 'Resume free?', paid: 'Prepay the next hour?' };
+  assert.equal(askFeeQuestion(resume, null, yes), 'free', 'no free week is needed: the hour is already paid');
+  assert.equal(askFeeQuestion(resume, week(), yes), 'free');
+  assert.deepEqual(asked, ['Resume free?', 'Resume free?']);
+  assert.equal(askFeeQuestion(resume, null, () => false), null);
+  assert.equal(paidQuestionOf(resume), 'Prepay the next hour?');
+  assert.equal(askFeeQuestion('Stop the table?', week(), yes), 'paid', 'a plain question is sent as it always was');
+  assert.equal(askFeeQuestion('Stop the table?', week(), () => false), null);
+  assert.equal(paidQuestionOf('Stop the table?'), 'Stop the table?');
+  assert.equal(askFeeQuestion({ free: 'Free?', paid: 'Paid?' }, week(), yes, () => NOW), 'free');
+  assert.equal(askFeeQuestion({ free: 'Free?', paid: 'Paid?' }, null, yes, () => NOW), 'paid');
+  assert.equal(asked.at(-1), 'Paid?');
+  const billing = read('../src/components/OrganizerBilling.tsx');
+  assert.match(billing, /const consent = askFeeQuestion\(confirmation, account\?\.organizer_free_week\);/);
+  assert.match(billing, /sendWithFeeConsent\(consent, paidQuestionOf\(confirmation\), \(freeWeekOnly\) => action\(key, freeWeekOnly\)\)/);
+  assert.match(billing, /paid \? noFee\(`Resume “\$\{table\.name\}” free within the paid period ending \$\{when\(table\.session\?\.paid_until\)\}\?`, startFee\) : freeOrPaid\(freeWeekStartConfirm\(table\.name, t\), startFee\)/);
+});
+
+test('a slow account load cannot replace a newer one', () => {
+  const begin = newestRequest();
+  const first = begin();
+  assert.equal(first(), true);
+  const second = begin();
+  assert.equal(first(), false, 'the older load is no longer the newest');
+  assert.equal(second(), true);
+  newestRequest()();
+  assert.equal(second(), true, 'each panel counts its own loads');
+  const billing = read('../src/components/OrganizerBilling.tsx');
+  const load = billing.slice(billing.indexOf('const load = useCallback'), billing.indexOf('useEffect(() => { void load(); }, [load, view]);'));
+  assert.match(load, /const newest = beginLoad\(\);/);
+  assert.match(load, /if \(!newest\(\)\) return;\s+setConfig\(nextConfig\);/);
+  assert.match(load, /if \(newest\(\)\) setAccount\(nextAccount\);/);
+  assert.match(load, /catch \(failure\) \{ if \(newest\(\)\) setError\(errorText\(failure\)\); \}/);
+  assert.match(load, /finally \{ if \(newest\(\)\) setLoading\(false\); \}/);
 });

@@ -45,6 +45,20 @@ export function confirmFreeOrPaid(week: Week, freeQuestion: string, paidQuestion
 }
 
 /** The code billing answers with when an action confirmed as free would now be charged. */
+// What an organizer is asked before an action. A plain question quotes its own fee, if any.
+// `free`/`paid` asks the free question while the free week covers the action. `noFee` is asked
+// whatever the week says, for an action that costs nothing if it arrives in time: a resume inside an
+// hour already paid.
+export type FeeQuestion = string | { free: string; paid: string } | { noFee: string; paid: string };
+
+export function askFeeQuestion(question: FeeQuestion, week: Week, ask: Ask = confirmInBrowser, now: () => number = Date.now): FeeConsent | null {
+  if (typeof question === 'string') return ask(question) ? 'paid' : null;
+  if ('noFee' in question) return ask(question.noFee) ? 'free' : null;
+  return confirmFreeOrPaid(week, question.free, question.paid, ask, now);
+}
+
+export const paidQuestionOf = (question: FeeQuestion): string => (typeof question === 'string' ? question : question.paid);
+
 export const FREE_WEEK_ENDED_CODE = 'free_week_ended';
 /** What `sendWithFeeConsent` resolves to when the organizer declines the fee. */
 export const FEE_DECLINED = Symbol('fee declined');

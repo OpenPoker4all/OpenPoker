@@ -216,3 +216,20 @@ test('the route refuses guests and starts the week for a signed-in player', () =
   assert.match(route.slice(0, 400), /guestLogin\.test\(user\.login\)/);
   assert.match(route.slice(0, 400), /billing\.startFreeWeek\(\{ userId: user\.id \}\)/);
 });
+
+test('a resume confirmed as free is refused, not charged, once its paid hour has ended', () => {
+  const f = fixture();
+  f.billing.credit({ userId: 2, amountCents: 5000, reference: 'top-up-resume', actor: 1 });
+  f.billing.subscribe({ userId: 2, role: 'organizer', idempotencyKey: 'paid-resume' });
+  f.billing.setup({ userId: 2, kind: 'cash', resourceId: 'cash-resume', idempotencyKey: 'make-resume', create: () => ({ id: 'cash-resume' }) });
+  f.billing.startCash({ userId: 2, tableId: 'cash-resume', idempotencyKey: 'first-hour' });
+  f.billing.stopCash({ userId: 2, tableId: 'cash-resume' });
+  f.advance(HOUR + 1);
+  const before = { balance: balance(f), entries: f.billing.history(2).length };
+  assert.throws(() => f.billing.startCash({ userId: 2, tableId: 'cash-resume', idempotencyKey: 'late-resume', freeWeekOnly: true }),
+    (error) => error.status === 409 && error.code === 'free_week_ended' && !/free week/i.test(error.message),
+    'refused, and the message names no free week: this organizer never had one');
+  assert.deepEqual({ balance: balance(f), entries: f.billing.history(2).length }, before, 'nothing was charged or recorded');
+  f.billing.startCash({ userId: 2, tableId: 'cash-resume', idempotencyKey: 'late-resume' });
+  assert.ok(balance(f) < before.balance, 'the same request is charged once the hour price is confirmed');
+});
