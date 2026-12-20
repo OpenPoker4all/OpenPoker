@@ -125,6 +125,14 @@ export function createPlayRotation(db,{createBot,registerBot,releasedFormats=rot
  const tableCols=new Set(db.prepare('PRAGMA table_info(tournaments)').all().map(c=>c.name));
  const activeExtCols=EXTENDED_COLUMNS.map(([col])=>col).filter(col=>tableCols.has(col));
  const hasTargetCol=tableCols.has('target_tournament_id');
+ // Respect the same booking history as the managed satellite editor, even
+ // after withdrawal removes the live registration. Small fixtures omit these tables.
+ const hasTable=name=>db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name);
+ const booked=hasTable('transactions') && db.prepare("SELECT 1 FROM transactions WHERE tournament_id=? AND kind='tourney_buyin' LIMIT 1");
+ const awarded=hasTable('tourney_award_entries') && db.prepare('SELECT 1 FROM tourney_award_entries WHERE tournament_id=? AND entry_id IS NOT NULL LIMIT 1');
+ const managed=hasTable('audit_log') && db.prepare(`SELECT 1 FROM audit_log WHERE action='bind_satellite_target'
+   AND json_extract(CASE WHEN json_valid(detail) THEN detail END,'$.source_tournament_id')=? LIMIT 1`);
+ const locked=id=>booked?.get(id)||awarded?.get(id)||managed?.get(id);
  const insertCols=['id','name','game','format','mode','ruleset','ticket','start_at','late_reg','max_players','starting_stack','blind_speed','buyin','fee','gtd','play_money','enabled',...activeExtCols];
  const put=db.prepare(`INSERT INTO tournaments(${insertCols.join(',')}) VALUES(${insertCols.map(()=>'?').join(',')})`);
  const updateCols=['name','game','format','mode','ruleset','ticket','start_at','late_reg','max_players','starting_stack','blind_speed','buyin','fee','gtd',...activeExtCols];
@@ -152,6 +160,7 @@ export function createPlayRotation(db,{createBot,registerBot,releasedFormats=rot
        (SELECT COUNT(*) FROM tourney_regs r WHERE r.tournament_id=t.id) AS entrants
        FROM tournaments t WHERE t.id=?`).get(f.id);
      if(!source||source.status!=='registering'||source.enabled!==1||Date.parse(source.start_at)<=now||source.entrants>0)continue;
+     if(f.key==='target' && (source.target_tournament_id || locked(source.id)))continue;
      const targetId='play-rotation-'+(Number(match[1])+f.targetOffset);
      const plannedTarget=desiredById.get(targetId);
      if(f.targetKey&&plannedTarget&&plannedTarget.key!==f.targetKey)continue;
@@ -196,7 +205,7 @@ export function createPlayRotation(db,{createBot,registerBot,releasedFormats=rot
      for(const f of toPublish){
        const old=db.prepare('SELECT s.format,s.start_at,t.status,t.enabled,(SELECT COUNT(*) FROM tourney_regs r WHERE r.tournament_id=t.id) AS entrants FROM play_rotation_slots s JOIN tournaments t ON t.id=s.id WHERE s.id=?').get(f.id);
        const eligible=old&&old.status==='registering'&&old.enabled===1&&Date.parse(old.start_at)>now;
-       if(old&&old.format!==f.key&&eligible&&(old.entrants>0||protectedTargets.has(f.id)))conflicts.push(f.id);
+       if(old&&old.format!==f.key&&eligible&&(old.entrants>0||protectedTargets.has(f.id)||(old.format==='target'&&locked(f.id))))conflicts.push(f.id);
      }
      if(conflicts.length)throw Error(`Cannot cut over rotation; booked future slots: ${conflicts.join(', ')}`);
      for(const f of toPublish){

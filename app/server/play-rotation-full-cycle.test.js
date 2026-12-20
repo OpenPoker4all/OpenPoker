@@ -216,6 +216,7 @@ test('trailing satellite at end of 48-slot horizon publishes its dependent targe
       target_tournament_id TEXT
     );
   `);
+  db.exec(`CREATE TABLE transactions(tournament_id,kind); CREATE TABLE audit_log(action,detail);`);
   // Choose a slot boundary where index 47 (first + 47) is sat_masters (slot % 16 === 2 -> first % 16 === 3).
   const HALF = 30 * 60_000;
   const now = (100 * 16 + 3) * HALF;
@@ -234,6 +235,20 @@ test('trailing satellite at end of 48-slot horizon publishes its dependent targe
   db.prepare('INSERT INTO tourney_regs VALUES(?, 42)').run(sat.id);
   rotation.publish(now + 3600_000);
   assert.equal(db.prepare('SELECT target_tournament_id FROM tournaments WHERE id=?').get(sat.id).target_tournament_id, target.id);
+  const expanded=createPlayRotation(db,{releasedFormats:'audit',createBot:()=>1,registerBot:()=>{}});
+  const future=now+100*HALF;
+  expanded.publish(future);
+  const classic=db.prepare("SELECT id FROM play_rotation_slots WHERE format='target' ORDER BY start_at LIMIT 1").get().id;
+  const destination=()=>db.prepare('SELECT target_tournament_id dest FROM tournaments WHERE id=?').get(classic).dest;
+  assert.ok(destination());
+  db.prepare('UPDATE tournaments SET target_tournament_id=NULL WHERE id=?').run(classic);
+  db.prepare("INSERT INTO transactions VALUES (?,'tourney_buyin'),(?,'tourney_refund')").run(classic,classic);
+  expanded.publish(future);
+  assert.equal(destination(),null,'a withdrawal does not unlock previously sold terms');
+  db.exec('DELETE FROM transactions');
+  db.prepare("INSERT INTO audit_log VALUES ('bind_satellite_target',?)").run(JSON.stringify({source_tournament_id:classic,target_tournament_id:null}));
+  expanded.publish(future);
+  assert.equal(destination(),null,'a manual unbinding is respected');
   db.prepare("UPDATE tournaments SET status='running' WHERE id=?").run(sat.id);
   const audit = createPlayRotation(db, { releasedFormats: 'audit' });
   assert.throws(() => audit.publish((satSlot + 1) * HALF), /booked future slots/);
