@@ -55,7 +55,7 @@ export function DailyLeaderboardRibbon({ tableId, stake, refreshKey }: Props) {
           {board.top.map((r) => (
             <li key={r.rank}>
               <span className="rank">{r.rank}</span>
-              <span className="nick">{r.nick}</span>
+              <span className="nick" translate="no">{r.nick}</span>
               <span className="pts">{r.points}</span>
               <span className="prize">{playMoney(r.prize)}</span>
             </li>

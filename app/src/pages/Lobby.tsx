@@ -50,6 +50,7 @@ import { playMoney } from '../lib/tournamentMoney';
 import { CoreTournamentBuilder } from '../components/CoreTournamentBuilder';
 import { corePayload, defaultCoreForm, type CoreForm } from '../lib/coreTournament';
 import { appLocale } from '../lib/appLocale';
+import { seatedLabel } from '../lib/seatedLabel';
 
 const PREVIEW_SEATS = [
   { x: 50, y: 8 }, { x: 10, y: 30 }, { x: 90, y: 30 },
@@ -639,7 +640,7 @@ export function Lobby() {
                   <span className="side-table-meta">
                     <i>{fmtStakes(table)}</i>
                     <em>{GAME_LABEL[table.game]} · {table.speed}</em>
-                    <small>{table.players}/{table.seats} seated</small>
+                    <small>{seatedLabel(table)}</small>
                   </span>
                 </div>
               )}

@@ -64,6 +64,9 @@ try {
   await click(ownerPage,'Save Diamond price');
   await ownerPage.waitForFunction(()=>document.querySelector('.diamond-workspace [role="status"]')?.textContent.includes('saved'));
   const playerPage = await makePage(member.token, '/marketplace');
+  // On a phone the Diamonds panel sits in a folded Marketplace section: open it as a player would.
+  await (await playerPage.waitForSelector('details.mp-fold:has(.diamond-workspace) > summary')).click();
+  await playerPage.waitForSelector('details.mp-fold[open] .diamond-workspace');
   await playerPage.select('.diamond-workspace select', String(owner.user.id));
   await playerPage.$eval('.diamond-workspace input', node => { const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set; set.call(node,'2'); node.dispatchEvent(new Event('input',{bubbles:true})); });
   await click(playerPage,'Request organizer approval');

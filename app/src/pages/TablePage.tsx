@@ -1978,7 +1978,7 @@ export function TablePage({ tableId }: { tableId: string }) {
             <div className="plate">
               <div className="nm" title={p.nick || undefined}>
                 {p.isBot && <span className="bot-badge" title="Computer player" aria-label="Bot">BOT</span>}
-                <span className="nm-text">{seatNick(p.nick)}</span>{p.nick ? <span className="seat-flag" aria-hidden="true">{seatFlag(p.nick, p.country)}</span> : null}
+                <span className="nm-text" translate="no">{seatNick(p.nick)}</span>{p.nick ? <span className="seat-flag" aria-hidden="true">{seatFlag(p.nick, p.country)}</span> : null}
               </div>
               <div className={'st' + (isAllInStatus(p) ? ' st-allin' : '')} onClick={(e) => { e.stopPropagation(); cycleStackMode(); }} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); cycleStackMode(); } }} title="Toggle amounts and big blinds">
                 {isAllInStatus(p) ? 'All-In' : stackLabel(runHeld ? (p.stack ?? 0) - (p.winAmount || 0) : p.stack)}
@@ -2057,7 +2057,7 @@ export function TablePage({ tableId }: { tableId: string }) {
           <div className="confetti">{Array.from({ length: 18 }).map((_, i) => <i key={i} style={{ left: `${(i * 53) % 100}%`, animationDelay: `${(i % 9) * 0.08}s`, background: ['#ffd76a', '#ff6b6b', '#6bd6ff', '#9dff8a'][i % 4] }} />)}</div>
           <div className="win-title">WIN</div>
           <div className="win-amount-big">{chip(winFx.amount)}</div>
-          <div className="win-nick">{winFx.nick}</div>
+          <div className="win-nick" translate="no">{winFx.nick}</div>
         </div>
       )}
 
@@ -2356,7 +2356,7 @@ export function TablePage({ tableId }: { tableId: string }) {
               <p className="muted small" style={{ marginTop: 0 }}>Muted players can still bet and sit; they cannot send table chat.</p>
               {(state.players || []).filter((p) => p && !p.empty && Number(p.id) !== user?.id).map((p) => (
                 <div key={p.seat} className="mute-row">
-                  <div><b>{p.nick}</b><span>Seat {p.seat + 1}</span></div>
+                  <div><b translate="no">{p.nick}</b><span>Seat {p.seat + 1}</span></div>
                   <button className={'btn btn-sm ' + (mutes.includes(Number(p.id)) ? 'btn-red' : 'btn-ghost')} onClick={async () => { const muted = !mutes.includes(Number(p.id)); await api.muteHostPlayer(tableId, Number(p.id), muted); setMutes((xs) => muted ? [...xs, Number(p.id)] : xs.filter((x) => x !== Number(p.id))); }}>{mutes.includes(Number(p.id)) ? 'Unmute' : 'Mute'}</button>
                 </div>
               ))}
@@ -2375,7 +2375,7 @@ export function TablePage({ tableId }: { tableId: string }) {
                 <div className="player-profile-card">
                   <Avatar name={playerProfile.user.nick} src={playerProfile.user.avatar} size={52} />
                   <div>
-                    <b>{playerProfile.user.nick}</b>
+                    <b translate="no">{playerProfile.user.nick}</b>
                     <span>VIP {playerProfile.user.vip_level} · {playerProfile.user.country || 'Local'} · {playerProfile.online ? 'At a table' : 'Offline'}</span>
                   </div>
                   <div className="row" style={{ marginLeft: 'auto' }}>

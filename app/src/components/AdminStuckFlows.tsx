@@ -15,11 +15,12 @@ const GROUPS: { key: string; title: string; fix: string }[] = [
   { key: 'waitingBuybacks', title: 'Buybacks waiting on the organizer', fix: 'Reported or disputed buybacks can be confirmed paid or returned to the requester.' },
   { key: 'openSessionCredits', title: 'Session credit lines still open', fix: 'The borrower wallet is locked until settled or cancelled & reclaimed.' },
   { key: 'offeredFunding', title: 'Funding offers with checkout started', fix: 'Chips wait on payment-provider clearance; cancel once confirmed unpaid.' },
+  { key: 'stalePlayMoneyEvents', title: 'Play Money events running for over 12 hours', fix: 'Usually its tables ended without finishing it. Check first: a long event can still be live. Cancel & refund runs the standard admin cancel, which closes the event and refunds players under its cancellation rules.' },
 ];
 
 const cell = (value: unknown) => (value == null ? '—' : String(value));
 
-/** Admin console "Stuck flows": Cash Chip and Spin states that hold chips, with actionable resolution tools. */
+/** Admin console "Stuck flows": Cash Chip and Spin states that hold chips and long-running Play Money events, with actionable resolution tools. */
 export function AdminStuckFlows() {
   const { toast } = useApp();
   const [data, setData] = useState<StuckFlows | null>(null);
@@ -112,6 +113,9 @@ export function AdminStuckFlows() {
           <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void run('Session credit cancelled', async () => { await adminOwnerApi.stuckResolveSessionCredit(row.id, 'cancel', reason); })}>Cancel &amp; unlock</button>
         </div>
       );
+    }
+    if (key === 'stalePlayMoneyEvents') {
+      return <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => { if (window.confirm(`Cancel the Play Money event "${row.name}"? Players are refunded under its cancellation rules.`)) void run('Event cancelled & refunded', async () => { await api.admin.cancelTournament(row.id); }); }}>Cancel &amp; refund</button>;
     }
     if (key === 'offeredFunding') {
       return <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void run('Funding cancelled', async () => { await adminOwnerApi.stuckCancelFunding(row.id, reason); })}>Cancel offer</button>;

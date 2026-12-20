@@ -62,6 +62,7 @@ export function eventClock(t: TournamentLike, nowMs: number): EventClock {
 }
 
 type PrizeSource = {
+  readonly status?: string | null;
   readonly mode?: string | null;
   readonly gtd?: number | null;
   readonly entrants?: number | null;
@@ -85,6 +86,8 @@ export type PrizeShown =
   | { readonly kind: 'none' };
 
 export function prizeShown(t: PrizeSource): PrizeShown {
+  // A cancelled event has no prizes left to win, whatever guarantee or ticket its row still carries.
+  if (t.status === 'cancelled') return { kind: 'none' };
   const entrants = Number(t.entrants) || 0;
   if (t.chip_economy) return { kind: 'chips', amount: Number(t.prizePool ?? entrants * (Number(t.buyin) || 0)) || 0 };
   if (String(t.mode || '').toUpperCase() === 'SATELLITE') return { kind: 'ticket' };

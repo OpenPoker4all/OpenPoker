@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { subscribePrefs } from './prefsSync';
 import { setAppLanguage } from './appLocale';
-import { isTranslationOf, lookupTranslation, mergeDictionaries } from './i18nTemplate';
+import { isTranslationOf, languageEntries, lookupTranslation, mergeDictionaries } from './i18nTemplate';
 
 export const LANGS: { code: string; label: string }[] = [
   { code: 'en', label: 'English' }, { code: 'ro', label: 'Română' }, { code: 'de', label: 'Deutsch' },
@@ -18,6 +18,10 @@ export const LANGS: { code: string; label: string }[] = [
 
 type Dict = Record<string, Record<string, string>>;
 
+/** Play-page text is kept one file per language, so a player downloads only the language they use. */
+const PLAY_DICTIONARIES = import.meta.glob<{ default: Record<string, string> }>('./i18n-play/*.json');
+type PlayDictionary = { langs: readonly string[]; entries: Dict };
+
 type Ctx = {
   lang: string;
   setLang: (code: string) => void;
@@ -28,19 +32,45 @@ type Ctx = {
 const I18nCtx = createContext<Ctx | null>(null);
 
 const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'CODE', 'PRE']);
+// What a person typed (a name, a chat line) carries translate="no": a nickname "Friend" is not the word "Friend".
+const SKIP_SELECTOR = 'script,style,textarea,code,pre,[translate="no"]';
+const skipped = (el: Element) => SKIP_TAGS.has(el.tagName) || el.getAttribute('translate') === 'no';
+
+/** Leaves the current node's whole subtree: its next sibling, or the next sibling of the nearest ancestor that has one. */
+function afterSubtree(walker: TreeWalker): Node | null {
+  for (;;) {
+    const sibling = walker.nextSibling();
+    if (sibling) return sibling;
+    if (!walker.parentNode()) return null;
+  }
+}
 const ATTRS = ['placeholder', 'title', 'aria-label'];
 
 export function I18nProvider({ children }: { children: React.ReactNode }) {
   const [lang, setLangState] = useState<string>(() => localStorage.getItem('ggpoker.language') || 'en');
-  const [dictionary, setDictionary] = useState<Dict | null>(null);
+  const [shared, setDictionary] = useState<Dict | null>(null);
+  const [play, setPlay] = useState<PlayDictionary>({ langs: [], entries: {} });
   useEffect(() => {
-    if (lang === 'en' || dictionary) return;
+    if (lang === 'en' || shared) return;
     let active = true;
     Promise.all([import('./i18n-dict.json'), import('./i18n-dict-screens.json'), import('./i18n-dict-clubs.json'), import('./i18n-dict-onboarding.json'), import('./i18n-admin.json')]).then(([core, screens, clubs, onboarding, admin]) => {
       if (active) setDictionary(mergeDictionaries(core.default, screens.default, clubs.default, onboarding.default, admin.default));
     }).catch(() => { /* Keep the English UI available offline. */ });
     return () => { active = false; };
-  }, [lang, dictionary]);
+  }, [lang, shared]);
+  useEffect(() => {
+    const load = PLAY_DICTIONARIES[`./i18n-play/${lang}.json`];
+    if (!load || play.langs.includes(lang)) return;
+    let active = true;
+    // Languages already used stay loaded: switching back needs them to recognise its own text.
+    load().then((file) => {
+      if (active) setPlay((current) => (current.langs.includes(lang) ? current : { langs: [...current.langs, lang], entries: mergeDictionaries(current.entries, languageEntries(lang, file.default)) }));
+    }).catch(() => { /* Keep the English UI available offline. */ });
+    return () => { active = false; };
+  }, [lang, play.langs]);
+  // Shared files win where both translate a text: a label already on screen then never changes when a
+  // play file arrives later, so the scanner still recognises it and can restore its English original.
+  const dictionary = useMemo(() => (shared ? mergeDictionaries(play.entries, shared) : null), [shared, play.entries]);
   const originals = useRef(new WeakMap<Text, string>()).current;
   const applying = useRef(false);
   const langRef = useRef(lang);
@@ -71,7 +101,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   }, [dictionary, originals]);
 
   const translateAttrs = useCallback((el: Element) => {
-    if (SKIP_TAGS.has(el.tagName)) return;
+    if (skipped(el)) return;
     for (const attr of ATTRS) {
       const val = el.getAttribute(attr);
       const key = `data-i18n-${attr}`;
@@ -102,7 +132,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
         translateText(root as Text);
       } else if (root.nodeType === Node.ELEMENT_NODE) {
         const el = root as Element;
-        if (SKIP_TAGS.has(el.tagName)) return;
+        if (skipped(el)) return;
         translateAttrs(el);
         const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
         let n: Node | null = walker.currentNode;
@@ -110,7 +140,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
           if (n.nodeType === Node.TEXT_NODE) translateText(n as Text);
           else if (n.nodeType === Node.ELEMENT_NODE) {
             const e2 = n as Element;
-            if (SKIP_TAGS.has(e2.tagName)) { n = walker.nextSibling(); continue; }
+            if (skipped(e2)) { n = afterSubtree(walker); continue; }
             translateAttrs(e2);
           }
           n = walker.nextNode();
@@ -134,11 +164,11 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
         else if (record.type === 'characterData') roots.add(record.target);
         else {
           const el = record.target as Element;
-          if (el.isConnected && !el.closest('script,style,textarea,code,pre')) translateAttrs(el);
+          if (el.isConnected && !el.closest(SKIP_SELECTOR)) translateAttrs(el);
         }
       }
       for (const node of roots) {
-        if (!node.parentElement?.closest('script,style,textarea,code,pre')) scan(node);
+        if (!node.parentElement?.closest(SKIP_SELECTOR)) scan(node);
       }
     });
     obs.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });

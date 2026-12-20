@@ -188,16 +188,31 @@ export function filterTournaments<T extends TournamentLike>(list: readonly T[], 
     && (!needle || t.name.toLowerCase().includes(needle)));
 }
 
-/** Active games first, then the next starts, then newest history. */
-export function orderTournamentLobby<T extends TournamentLike>(list: readonly T[]): T[] {
-  const group = (t: T) => t.status === 'running' ? 0 : t.status === 'registering' ? 1 : 2;
+/**
+ * A "running" event that started longer ago than this no longer leads the list. The list rows
+ * carry no live field (players left, open tables), so the start time is the only signal.
+ */
+export const STALE_RUNNING_AFTER_MS = 12 * 60 * MINUTE_MS;
+
+const LobbyGroup = { Running: 0, Registering: 1, StaleRunning: 2, History: 3 } as const;
+
+function lobbyGroup(t: TournamentLike, nowMs: number): number {
+  if (t.status === 'registering') return LobbyGroup.Registering;
+  if (t.status !== 'running') return LobbyGroup.History;
+  const start = Date.parse(t.start_at);
+  return Number.isFinite(start) && nowMs - start > STALE_RUNNING_AFTER_MS ? LobbyGroup.StaleRunning : LobbyGroup.Running;
+}
+
+/** Active games first, then the next starts, then long-running events (newest first), then newest history. */
+export function orderTournamentLobby<T extends TournamentLike>(list: readonly T[], nowMs: number): T[] {
   return [...list].sort((a, b) => {
-    const status = group(a) - group(b);
+    const groupA = lobbyGroup(a, nowMs);
+    const status = groupA - lobbyGroup(b, nowMs);
     if (status) return status;
     const left = Date.parse(a.start_at), right = Date.parse(b.start_at);
     if (!Number.isFinite(left)) return Number.isFinite(right) ? 1 : 0;
     if (!Number.isFinite(right)) return -1;
-    return group(a) === 2 ? right - left : left - right;
+    return groupA >= LobbyGroup.StaleRunning ? right - left : left - right;
   });
 }
 

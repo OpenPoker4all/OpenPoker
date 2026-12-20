@@ -8,6 +8,7 @@ import {
   agoLabel, durationLabel, nextUtcMidnight, pickLiveSeries, readOwnRecentTable, type SeriesEvent,
 } from '../../lib/forYou';
 import { appLocale } from '../../lib/appLocale';
+import { seatedLabel } from '../../lib/seatedLabel';
 
 const CREATIVE = '/assets/ui/creatives';
 const CLOCK_MS = 30_000;
@@ -107,7 +108,7 @@ export function ForYouRow({ tables, busiest, onTarget, onJoin }: Props) {
       label: recentTable ? 'Recent game' : 'Busiest table',
       sub: seatTable ? `${seatTable.name}${recentTable && recent ? ` · ${agoLabel(recent.at, now)}` : ''}` : 'Jump back to a live table',
       cta: recentTable ? 'Rejoin' : 'Join',
-      fact: seatTable ? <Fact kicker={<>{`${seatTable.players}/${seatTable.seats}`} {'seated'}</>} value={tableStakes(seatTable)} /> : null,
+      fact: seatTable ? <Fact kicker={seatedLabel(seatTable)} value={tableStakes(seatTable)} /> : null,
       onClick: () => (seatTable ? onJoin(seatTable) : onTarget({ route: '/?play=1' })),
     },
     {

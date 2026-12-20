@@ -165,10 +165,10 @@
   .me-hero--promo .me-hero-copy > :nth-child(2) { animation-delay: .08s; }
   .me-hero--promo .me-hero-copy > :nth-child(3) { animation-delay: .16s; }
   .me-hero--promo .me-hero-copy > :nth-child(4) { animation-delay: .26s; }
-  .me-hero--promo .me-hero-copy small { font-size: 10px; letter-spacing: 1.1px; }
+  .me-hero--promo .me-hero-copy small { font-size: 12px; letter-spacing: .8px; }
   .me-hero--promo .me-hero-copy b { font-size: 21px; }
   .me-hero--promo .me-hero-copy strong { font-size: 25px; }
-  .me-hero--promo .me-hero-copy span { margin-top: 3px; padding: 3px 10px; font-size: 11px; }
+  .me-hero--promo .me-hero-copy span { margin-top: 3px; padding: 3px 10px; font-size: 12px; }
   .me-hero--promo .me-hero-copy span { background: rgba(60, 18, 78, .8); border-color: #c9a24f; color: #fff1d4; }
   @keyframes me-hero-drift { from { transform: translate3d(8px, 0, 0) scale(1); } to { transform: translate3d(4px, -2px, 0) scale(1.04); } }
   @keyframes me-hero-pulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }

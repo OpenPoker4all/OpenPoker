@@ -71,3 +71,4 @@
 @media (max-width: 900px) { .mg-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 760px) { .mg-publisher { grid-template-columns: 1fr; gap: 24px; } }
 @media (max-width: 560px) { .mg-grid, .mg-principles { grid-template-columns: 1fr; } .mg-heading { align-items: flex-start; } .mg-heading h3 { font-size: 24px; } .mg-plugin { padding: 18px; } .mg-publisher-account { padding: 20px; } }
+.mg-publisher-fields .mg-field-hint { color: #f2b4aa; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }

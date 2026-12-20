@@ -158,7 +158,7 @@ export function Admin() {
   const [editing, setEditing] = useState<any>(null);
   const [local, setLocal] = useState<any>({});
   const [notice, setNotice] = useState('');
-  const [provision, setProvision] = useState({ role: 'organizer', login: '', nick: '', password: '', description: '', entryFee: '1.00', nervixpayMerchantId: '' });
+  const [provision, setProvision] = useState({ role: 'organizer', login: '', nick: '', password: '', description: '', entryFee: '0.00', nervixpayMerchantId: '' });
   const [provisionBusy, setProvisionBusy] = useState(false);
   const [attention, setAttention] = useState<AdminAttention | null>(null);
   // The waiting count comes from the dashboard load and from the Support requests pane, whichever is newer.

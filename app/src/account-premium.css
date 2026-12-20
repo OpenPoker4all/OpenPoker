@@ -181,3 +181,5 @@
 .platform-workspace[data-workspace="organiser"] :is(.club-shelf,.ow-card,.mp-account-panel,.ow-tabs) { background: #101010; border-color:#353535; }
 .platform-workspace[data-workspace="organiser"] .club-shelf li { background-color:#171717; }
 .platform-workspace[data-workspace="organiser"] .club-payments header { background: #101010; }
+.mp-account-panel .mp-charge-note { font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.mp-account-panel .mp-charge-note.is-short { color: #ebc6c1; }

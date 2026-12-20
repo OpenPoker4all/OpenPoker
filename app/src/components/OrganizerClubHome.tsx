@@ -8,6 +8,8 @@ const message = (error: unknown) => error instanceof Error ? error.message : 'Un
 export function OrganizerClubHome({ userId, active, onMembership }: { userId: number; active: boolean; onMembership: () => void }) {
   const [club, setClub] = useState<OrganizerClub | null>(null);
   const [requests, setRequests] = useState<ClubRequest[]>([]);
+  // From the server: the list below is one page of the Club, so counting its rows could miss a request.
+  const [pendingCount, setPendingCount] = useState(0);
   const [tiers, setTiers] = useState<ClubSubscriptionTier[]>([]);
   const [draft, setDraft] = useState({ name: '', description: '', fee: '0' });
   const [chipDraft, setChipDraft] = useState({ chipUnit: 'PTS', chipUnitNote: '' });
@@ -20,7 +22,7 @@ export function OrganizerClubHome({ userId, active, onMembership }: { userId: nu
       setClub(profile); setDraft({ name: profile.name, description: profile.description, fee: (profile.entryFeeCents / 100).toFixed(2) });
       setChipDraft({ chipUnit: profile.chipUnit || 'PTS', chipUnitNote: profile.chipUnitNote || '' });
       const [reqs, tierList] = await Promise.all([organizersApi.requests(), organizersApi.tiers(userId)]);
-      setRequests(reqs.requests);
+      setRequests(reqs.requests); setPendingCount(reqs.pending);
       setTiers(tierList.tiers);
     } catch (failure) { setError(message(failure)); }
     finally { setLoading(false); }
@@ -72,7 +74,7 @@ export function OrganizerClubHome({ userId, active, onMembership }: { userId: nu
   const respond = async (request: ClubRequest, decision: 'approved' | 'rejected') => {
     if (busy || !window.confirm(`${decision === 'approved' ? 'Approve' : 'Reject'} the club entry request from ${request.nick} (#${request.userId})?`)) return;
     setBusy(true); setError(''); setNotice('');
-    try { await organizersApi.respond(request.userId, decision); setRequests((await organizersApi.requests()).requests); setNotice(`Entry request ${decision}.`); }
+    try { await organizersApi.respond(request.userId, decision); const fresh = await organizersApi.requests(); setRequests(fresh.requests); setPendingCount(fresh.pending); setNotice(`Entry request ${decision}.`); }
     catch (failure) { setError(message(failure)); }
     finally { setBusy(false); }
   };
@@ -86,8 +88,8 @@ export function OrganizerClubHome({ userId, active, onMembership }: { userId: nu
     </div>
     {error && (club || error !== 'Active organizer membership required.') && <div className="mp-notice mp-notice-error" role="alert">{error}</div>}{notice && <div className="mp-notice mp-notice-success" role="status">{notice}</div>}
     {loading ? <p role="status">Loading your club…</p> : !club ? <div><p>An active Organizer membership is required to publish and manage your club profile.</p><button onClick={onMembership}>Check my membership</button></div> : <>
-      <h3>Member requests</h3><p>Approval gives access to your club. Chips and tickets are separate.</p>
-      {!requests.some(r => r.status === 'pending') && <p className="ow-empty">No requests waiting.</p>}
+      <h3>Member requests{pendingCount > 0 && <span className="org-count">{pendingCount}</span>}</h3><p>Approval gives access to your club. Chips and tickets are separate.</p>
+      {!pendingCount && <p className="ow-empty">No requests waiting.</p>}
       <ul className="ow-members">{[...requests].sort((a,b) => Number(b.status === 'pending') - Number(a.status === 'pending')).map(request => <li key={request.userId}><div><strong>{request.nick}</strong><span>Account #{request.userId} · {request.status}</span>{request.message && <p>{request.message}</p>}</div>{request.status === 'pending' && <div className="ow-actions"><button disabled={busy} onClick={() => void respond(request, 'approved')}>Approve</button><button disabled={busy} onClick={() => void respond(request, 'rejected')}>Reject</button></div>}</li>)}</ul>
       <h3>Public club page</h3>
       <div className="ow-actions">

@@ -93,6 +93,76 @@ export function freerollWithoutPool(
   return String(t.mode ?? '').toUpperCase() !== 'SATELLITE' && !(Number(pool) > 0);
 }
 
+/**
+ * The pool an event's row, panel or lobby shows. A cancelled event has no prizes left to win, so it
+ * shows none, whatever guarantee or entries its row still carries.
+ */
+export function advertisedPrizePool(t: { status?: unknown } | null | undefined, pool: unknown): number {
+  return String(t?.status ?? '') === 'cancelled' ? 0 : Number(pool) || 0;
+}
+
+/** The guarantee a page may quote for an event. A cancelled event guarantees nothing, as it pays nothing. */
+export function advertisedGuarantee(t: { status?: unknown; gtd?: unknown } | null | undefined): number {
+  return advertisedPrizePool(t, t?.gtd);
+}
+
+type ListedEvent = {
+  status?: unknown; prizePool?: unknown; ruleset?: unknown; payout_curve?: unknown; mode?: unknown;
+  bounty?: unknown; buyin?: unknown; gtd?: unknown; entrants?: unknown;
+};
+
+/** The pool of a tournament list row: the server's figure when it sends one, else the guarantee or the entries collected. */
+export function listedPrizePool(t: ListedEvent): number {
+  if (t.prizePool != null) return advertisedPrizePool(t, t.prizePool);
+  const buyin = Number(t.buyin) || 0;
+  const bountyDeduction = (t.ruleset === 'play_short_deck_pko' || (t.payout_curve === 'gg' && (t.mode === 'BOUNTY' || t.mode === 'MYSTERY')))
+    ? Math.min(Number(t.bounty) || Math.floor(buyin / 2), buyin)
+    : 0;
+  return advertisedPrizePool(t, Math.max(Number(t.gtd) || 0, (Number(t.entrants) || 0) * Math.max(0, buyin - bountyDeduction)));
+}
+
+export const POOL_GROWS_TEXT = 'Grows as players register';
+export const NO_POOL_TEXT = 'No prize pool';
+export const BOUNTIES_ONLY_TEXT = 'Bounties only';
+
+
+/**
+ * A bounty event outside the GG engine whose bounty takes the whole buy-in: each entry adds
+ * nothing to the regular pool (server/funded-bounties.js, bountyPart). The GG engine splits
+ * such a buy-in in half instead, so its pool does grow.
+ */
+function entryPaysOnlyBounties(t: { buyin?: unknown; bounty?: unknown; mode?: unknown; payout_curve?: unknown }): boolean {
+  const mode = String(t.mode ?? '').toUpperCase();
+  if ((mode !== 'BOUNTY' && mode !== 'MYSTERY') || t.payout_curve === 'gg') return false;
+  const buyin = Number(t.buyin) || 0;
+  return buyin > 0 && Number(t.bounty) >= buyin;
+}
+
+/**
+ * What a paid event shows instead of "0.00" while its pool is empty: that it has none once it
+ * is cancelled or over, its guarantee, that entries pay only bounties, or that the pool grows
+ * with each entry. The server pool is at least the guarantee, so the guarantee line only
+ * appears when a caller holds the event row without a computed pool. Null when the pool has an
+ * amount, for freerolls (see freerollWithoutPool) and for satellites, which pay seats.
+ */
+export function emptyPrizePoolText(
+  t: { buyin?: unknown; fee?: unknown; gtd?: unknown; mode?: unknown; status?: unknown; bounty?: unknown; payout_curve?: unknown } | null | undefined,
+  pool: unknown,
+  formatMoney: (amount: number) => string,
+): string | null {
+  if (!t || Number(pool) > 0) return null;
+  const status = String(t.status ?? '');
+  // Nothing is left to win at a cancelled event, whether it charged an entry, paid seats or was free.
+  if (status === 'cancelled') return NO_POOL_TEXT;
+  if (!(Number(t.buyin) > 0 || Number(t.fee) > 0)) return null;
+  if (String(t.mode ?? '').toUpperCase() === 'SATELLITE') return null;
+  // A finished event takes no more entries: an empty pool there will not grow.
+  if (status === 'completed') return NO_POOL_TEXT;
+  const guarantee = Number(t.gtd) || 0;
+  if (guarantee > 0) return `${formatMoney(guarantee)} guaranteed`;
+  return entryPaysOnlyBounties(t) ? BOUNTIES_ONLY_TEXT : POOL_GROWS_TEXT;
+}
+
 /** The table's prize text: a satellite's tickets, Play Money chips, or money for other wallets. */
 export function tablePrizeText(
   tournament: { payouts?: readonly PayoutRow[]; playersLeft?: number | null; prizePool?: number },

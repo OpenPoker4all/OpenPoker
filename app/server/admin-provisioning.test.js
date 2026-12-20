@@ -29,7 +29,7 @@ test('superadmin can provision organizer and creator; ordinary users cannot', as
   } finally { await s.stop(); }
 });
 
-test('organizer provisioning keeps a free entry, defaults to $1 and rejects fees off the 25-cent grid', async () => {
+test('organizer provisioning keeps a free entry, defaults to free and rejects fees off the 25-cent grid', async () => {
   const s = await startServer();
   try {
     const admin = await s.login('admin', 'admin123');
@@ -42,7 +42,7 @@ test('organizer provisioning keeps a free entry, defaults to $1 and rejects fees
     const db = await import('node:sqlite').then(({ DatabaseSync }) => new DatabaseSync(`${s.dataDir}/ggpoker.db`));
     const fee = (login) => db.prepare('SELECT p.entry_fee_cents fee FROM organizer_club_profiles p JOIN users u ON u.id=p.owner_id WHERE u.login=?').get(login)?.fee;
     assert.equal(fee('org_free'), 0);
-    assert.equal(fee('org_default'), 100);
+    assert.equal(fee('org_default'), 0);
     assert.equal(db.prepare('SELECT 1 FROM users WHERE login=?').get('org_odd'), undefined, 'a rejected fee creates no account');
     db.close();
   } finally { await s.stop(); }
