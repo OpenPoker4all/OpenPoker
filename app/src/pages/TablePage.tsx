@@ -1144,17 +1144,24 @@ export function TablePage({ tableId }: { tableId: string }) {
     else navigate('/');
   };
 
-  /** The window's close button: a seated player confirms leaving first, anyone else just closes. */
+  /**
+   * The window's close button: a seated player confirms leaving first. Anyone else closes a table in
+   * its own window, and goes back to the lobby in the lobby window, as Leave does: table windows
+   * opened from the lobby window are its children and would close with it.
+   */
   const closeWindow = () => {
     if (me && !observing) setConfirmLeave(true);
-    else desktopWindow()?.close?.();
+    else if (openedByAnotherWindow()) desktopWindow()?.close?.();
+    else navigate('/');
   };
 
-  // The desktop app brings this window to the front when the player must act on it.
+  // The desktop app brings this window to the front when the player must act on it. A table that
+  // lost its connection cannot take an action and its last state may be out of date, so it stops asking.
+  const needsPlayer = myTurn && connected;
   useEffect(() => {
-    reportTableTurn(myTurn);
-    return () => { if (myTurn) reportTableTurn(false); };
-  }, [myTurn]);
+    reportTableTurn(needsPlayer);
+    return () => { if (needsPlayer) reportTableTurn(false); };
+  }, [needsPlayer]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
