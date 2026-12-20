@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, Menu, shell, dialog, session } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu, shell, dialog, session, screen } = require('electron');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
@@ -17,7 +17,10 @@ const {
   applyAppCspHeaders,
   guardRedirects,
 } = require('./origin.cjs');
+const { TABLE_WINDOW, isTableUrl, fitBounds, tileBounds, cascadeBounds, nextWindowBounds, createTurnQueue } = require('./windows.cjs');
 const gameReturnTargets = new WeakMap();
+// The lobby window as it first opens; it is shrunk to the screen when the screen is smaller.
+const MAIN_WINDOW = Object.freeze({ x: 80, y: 60, width: 1200, height: 961, minWidth: 360, minHeight: 640 });
 
 
 const ROOT = path.join(__dirname, '..');
@@ -124,10 +127,10 @@ async function startServer() {
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 1200,
-    height: 961,
-    minWidth: 360,
-    minHeight: 640,
+    width: MAIN_WINDOW.width,
+    height: MAIN_WINDOW.height,
+    minWidth: MAIN_WINDOW.minWidth,
+    minHeight: MAIN_WINDOW.minHeight,
     frame: false,
     transparent: false,
     backgroundColor: '#0a0a0b',
@@ -144,7 +147,8 @@ function createWindow() {
     },
   });
   win.loadURL(URL);
-  win.setPosition(80, 60);
+  // A 961 px window on a laptop screen would open with its action buttons below the screen edge.
+  win.setBounds(fitBounds(screen.getPrimaryDisplay().workArea, MAIN_WINDOW));
   win.show();
   win.setAlwaysOnTop(true);
   win.focus();
@@ -175,6 +179,111 @@ ipcMain.handle('win:maximize', (event) => {
   if (target.isMaximized()) target.unmaximize();
   else target.maximize();
 });
+
+/** Every open window that is showing a table, oldest first. */
+function tableWindows() {
+  return BrowserWindow.getAllWindows()
+    .filter((window) => !window.isDestroyed() && window !== gameWin && isTableUrl(window.webContents.getURL()))
+    .sort((a, b) => a.id - b.id);
+}
+
+/** Options for a window the app opens itself: a table opens table-sized on the next free cascade slot. */
+function appWindowOptions(url, opener) {
+  const shared = {
+    frame: false, transparent: false, backgroundColor: '#0a0a0b', hasShadow: true, title: 'OpenPlayers',
+    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+  };
+  if (!isTableUrl(url)) {
+    return { width: MAIN_WINDOW.width, height: MAIN_WINDOW.height, minWidth: MAIN_WINDOW.minWidth, minHeight: MAIN_WINDOW.minHeight, ...shared };
+  }
+  const owner = BrowserWindow.fromWebContents(opener);
+  const display = owner && !owner.isDestroyed() ? screen.getDisplayMatching(owner.getBounds()) : screen.getPrimaryDisplay();
+  const bounds = nextWindowBounds(display.workArea, tableWindows().map((window) => window.getBounds()));
+  return { ...bounds, minWidth: TABLE_WINDOW.minWidth, minHeight: TABLE_WINDOW.minHeight, ...shared };
+}
+
+// Turn order across tables: each table window reports when the player must act on it.
+const turns = createTurnQueue();
+
+/** Tables whose taskbar button is flashing for attention. */
+const flashing = new WeakSet();
+
+/** The player is in another app: ask for attention, never take the screen from it. */
+function askForAttention(target) {
+  if (process.platform === 'darwin') {
+    app.dock?.bounce('informational');
+    return;
+  }
+  if (flashing.has(target)) return;
+  flashing.add(target);
+  target.flashFrame(true);
+  target.once('focus', () => {
+    flashing.delete(target);
+    target.flashFrame(false);
+  });
+}
+
+/** Bring the longest-waiting table to the front, unless the player is already acting on the front one. */
+function bringForwardWaitingTable() {
+  const focused = BrowserWindow.getFocusedWindow();
+  const id = turns.next(focused ? focused.id : null);
+  if (id == null) return;
+  const target = BrowserWindow.fromId(id);
+  if (!target || target.isDestroyed()) {
+    turns.set(id, false);
+    return;
+  }
+  if (!focused) {
+    askForAttention(target);
+    return;
+  }
+  if (target.isMinimized()) target.restore();
+  target.show();
+  target.focus();
+}
+
+/** Tile or cascade every open table across the screen the asking window is on. Returns how many moved. */
+function arrangeTables(mode, anchor) {
+  const tables = tableWindows();
+  if (!tables.length) return 0;
+  const reference = anchor && !anchor.isDestroyed() ? anchor : tables[0];
+  const area = screen.getDisplayMatching(reference.getBounds()).workArea;
+  const cells = mode === 'cascade' ? cascadeBounds(area, tables.length) : tileBounds(area, tables.length);
+  tables.forEach((table, index) => {
+    const place = () => {
+      if (table.isDestroyed()) return;
+      if (table.isMaximized()) table.unmaximize();
+      if (table.isMinimized()) table.restore();
+      table.setMinimumSize(TABLE_WINDOW.minWidth, TABLE_WINDOW.minHeight);
+      table.setBounds(cells[index]);
+      table.moveTop();
+    };
+    if (!table.isFullScreen()) return place();
+    // Leaving full screen is animated; the window takes its new place only once that is over.
+    table.once('leave-full-screen', place);
+    table.setFullScreen(false);
+  });
+  const waiting = turns.next(null);
+  const front = tables.find((table) => table.id === waiting) ?? (mode === 'cascade' ? tables[tables.length - 1] : reference);
+  front.focus();
+  return tables.length;
+}
+
+ipcMain.handle('win:arrange', (event, mode) => arrangeTables(mode === 'cascade' ? 'cascade' : 'tile', senderWindow(event)));
+ipcMain.handle('table:turn', (event, acting) => {
+  const target = senderWindow(event);
+  if (!target) return;
+  // Only a table can wait for the player; any window may say it no longer does.
+  turns.set(target.id, acting === true && tableWindows().includes(target));
+  bringForwardWaitingTable();
+});
+app.on('browser-window-created', (_event, window) => {
+  const { id } = window;
+  window.on('closed', () => turns.set(id, false));
+});
+// Coming back to the app from another one lands on the table that is waiting, not on a random window.
+app.on('did-become-active', () => setImmediate(bringForwardWaitingTable));
+
 // Update: the built-in copy offers an update when openplayers.live runs a different build.
 async function desktopUpdateStatus() {
   if (DEV || REMOTE) return { outdated: false };
@@ -290,15 +399,7 @@ app.on('web-contents-created', (_event, contents) => {
 
   contents.setWindowOpenHandler(({ url }) => {
     if (isAllowedAppUrl(url, URL)) {
-      return {
-        action: 'allow',
-        overrideBrowserWindowOptions: {
-          width: 1200, height: 961, minWidth: 360, minHeight: 640,
-          frame: false, transparent: false, backgroundColor: '#0a0a0b',
-          hasShadow: true, title: 'OpenPlayers',
-          webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true },
-        },
-      };
+      return { action: 'allow', overrideBrowserWindowOptions: appWindowOptions(url, contents) };
     }
     if (!isGamingoDomain(url)) openExternalSafely(url);
     return { action: 'deny' };
@@ -338,7 +439,15 @@ app.whenReady().then(async () => {
           { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' },
         ],
       },
-      { role: 'windowMenu' },
+      {
+        role: 'window',
+        submenu: [
+          { role: 'minimize' }, { role: 'zoom' }, { type: 'separator' },
+          { label: 'Tile Tables', accelerator: 'CmdOrCtrl+Alt+T', click: () => arrangeTables('tile', BrowserWindow.getFocusedWindow()) },
+          { label: 'Cascade Tables', accelerator: 'CmdOrCtrl+Alt+C', click: () => arrangeTables('cascade', BrowserWindow.getFocusedWindow()) },
+          { type: 'separator' }, { role: 'front' },
+        ],
+      },
     ]));
   }
   session.fromPartition('gamingo').setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
