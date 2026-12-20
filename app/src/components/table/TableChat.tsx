@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  CHAT_MAX_CHARS, chatCounter, chatLineClass, linesForView, senderRole,
+  CHAT_MAX_CHARS, chatCounter, chatLineClass, linesForView, senderRole, typedByPlayer,
   type ChatLine, type ChatView, type ReactionId, type SenderRole,
 } from '../../lib/tableChat';
 import { useTableChat, type TableChatStore } from '../../lib/useTableChat';
@@ -33,13 +33,14 @@ type LineProps = {
 
 function ChatLogLine({ line, role, active, onToggle, onMute, onReport }: LineProps) {
   const canModerate = role === 'other';
+  const translate = typedByPlayer(line) ? 'no' : undefined;
   return (
     <li className={chatLineClass(line, active)}
       onClick={() => canModerate && onToggle(line.id)}>
-      <span className={`tchat-nick tchat-${role}`}>{line.nick}</span>
+      <span className={`tchat-nick tchat-${role}`} translate={translate}>{line.nick}</span>
       {line.kind === 'reaction' && line.reactionId
         ? <span className="tchat-text"><ReactionArt id={line.reactionId} label={line.text} size="inline" /></span>
-        : <span className="tchat-text">{line.text}</span>}
+        : <span className="tchat-text" translate={translate}>{line.text}</span>}
       {canModerate && (
         <span className="tchat-line-actions">
           <button type="button" onClick={(e) => { e.stopPropagation(); onMute(line); }}

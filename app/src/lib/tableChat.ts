@@ -82,6 +82,11 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
   }
 }
 
+/** A player's name and words stay as typed. The dealer's name and lines are the app's own text and follow the language. */
+export function typedByPlayer(line: Pick<ChatLine, 'kind'>): boolean {
+  return line.kind !== 'dealer';
+}
+
 /** Server `chat` event or `chat_history` row → a chat line. Null for malformed input. */
 export function chatLineFrom(raw: any): ChatLine | null {
   if (!raw || typeof raw.message !== 'string' || raw.id == null) return null;

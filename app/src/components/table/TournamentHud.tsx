@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { freerollWithoutPool, satelliteTicketsLabel, tablePrizeText, type PayoutRow } from '../../lib/tournamentPrizes';
+import { emptyPrizePoolText, freerollWithoutPool, satelliteTicketsLabel, tablePrizeText, type PayoutRow } from '../../lib/tournamentPrizes';
 import { infoBoxRows } from '../../lib/tournamentInfoBox';
 import { BubbleChip } from './BubbleChip';
 import { hudBounty, hudModeLabel } from '../../lib/seatBounty';
@@ -32,6 +32,8 @@ type T = {
 export function TournamentHud({ tournament, sb, bb, ante, walletKind }: { tournament: T; sb: number; bb: number; ante: number; walletKind?: string }) {
   const blinds = tournament.clockBlinds ?? { sb, bb, ante };
   const amount = (value: number) => walletKind === 'play_money' ? value.toLocaleString(appLocale()) + ' chips' : playMoney(value);
+  // A paid event with nothing collected yet: a short line across the row instead of a zero.
+  const emptyPool = emptyPrizePoolText(tournament, tournament.prizePool, amount);
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -92,7 +94,7 @@ export function TournamentHud({ tournament, sb, bb, ante, walletKind }: { tourna
         {breakSeconds>0 ? <div><span>Break remaining</span><b>{Math.floor(breakSeconds/60)}:{String(breakSeconds%60).padStart(2,'0')}</b></div> : <div><span>Next level</span><b>{left != null ? `${mm}:${String(ss).padStart(2, '0')}` : '—'}</b></div>}
         {!breakSeconds && tournament.nextBreakAt && <div><span>Break in</span><b>{Math.max(0, Math.ceil((tournament.nextBreakAt - now) / 60000))}m</b></div>}
         <div><span>Players left</span><b>{tournament.playersLeft != null ? tournament.playersLeft.toLocaleString(appLocale()) : '—'}</b></div>
-        {!freerollWithoutPool(tournament, tournament.prizePool) && <div className={tickets ? 'tt-hud-pool tt-hud-tickets' : 'tt-hud-pool'}><span>{tickets ? 'Prize' : 'Prize pool'}</span><b className="gold">{tablePrizeText(tournament, walletKind, playMoney)}</b></div>}
+        {!freerollWithoutPool(tournament, tournament.prizePool) && <div className={tickets ? 'tt-hud-pool tt-hud-tickets' : 'tt-hud-pool'} style={emptyPool ? { gridColumn: '1 / -1' } : undefined}><span>{tickets ? 'Prize' : 'Prize pool'}</span><b className="gold">{emptyPool ?? tablePrizeText(tournament, walletKind, playMoney)}</b></div>}
         {nextBreakMin != null && nextBreakMin <= 60 && breakSeconds === 0 && (
           <div><span>Next break</span><b>{nextBreakMin}m</b></div>
         )}

@@ -10,6 +10,7 @@ import { menuIconSrc } from '../../lib/menuIcons';
 import { PHONE_MENU_EMBLEM } from '../../lib/menuArt';
 import { CASINO_GAMES } from './casinoGames';
 import { CrownSpotlight } from '../CrownSpotlight';
+import { seatedLabel } from '../../lib/seatedLabel';
 
 const LIVE_ROW_SIZE = 5;
 
@@ -100,7 +101,7 @@ export function MobileHome({ tables, jackpot, jumpBackIn, gameLabel, onJoin, onT
                 <span className="p-jump-copy">
                   <small>{recent ? 'Jump back in' : 'Open seat now'}</small>
                   <b>{table.name}</b>
-                  <em>{gameLabel(table)} · {table.players}/{table.seats} seated</em>
+                  <em>{gameLabel(table)} · {seatedLabel(table)}</em>
                 </span>
                 <span className="p-jump-go">{recent ? 'Rejoin' : 'Join'}</span>
               </button>

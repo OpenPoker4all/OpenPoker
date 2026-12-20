@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react';
 import { type TournamentDetail } from '../../lib/api';
 import { eventPlayMoney, playMoney, playName, tournamentMoney } from '../../lib/tournamentMoney';
-import { formatSatelliteTicket, freerollWithoutPool, ordinal, prizeText } from '../../lib/tournamentPrizes';
+import { advertisedPrizePool, formatSatelliteTicket, freerollWithoutPool, NO_POOL_TEXT, ordinal, prizeText } from '../../lib/tournamentPrizes';
 import { cashChips } from '../../lib/organizer-chips-api';
 import { seatFlag } from '../../lib/seatFlag';
 import { gameRules } from '../../lib/gameRules';
@@ -82,7 +82,9 @@ export function PrizePanel({ d, chipEconomy = false, targetName }: { d: Tourname
   if (!d) return <p className="tl-empty">Loading prizes…</p>;
   const preview=d.tournament.flipEntries && d.tournament.flipEntries.goQualifiers==null;
   const fmt = (n: number) => chipEconomy ? cashChips(n) : eventPlayMoney(d.tournament, n);
-  if (freerollWithoutPool(d.tournament, d.prizePool) && !d.mysteryPool) return <p className="tl-empty">This freeroll has no prize pool.</p>;
+  if (freerollWithoutPool(d.tournament, advertisedPrizePool(d.tournament, d.prizePool)) && !d.mysteryPool) return <p className="tl-empty">This freeroll has no prize pool.</p>;
+  // The planned payout table of a cancelled event would promise prizes that are no longer on offer.
+  if (d.tournament.status === 'cancelled') return <p className="tl-empty">{NO_POOL_TEXT}</p>;
   if(d.settledAwards) return <><div className="tl-prize-head"><span>Prize Pool</span><b>{fmt(d.prizePool)}</b><small>Final payouts</small></div>
     <table className="tl-grid"><thead><tr><th>Place</th><th>Player</th><th>Paid</th></tr></thead><tbody>
       {d.settledAwards.map(p=><tr key={p.id}><td>{p.place==null?'—':ordinal(p.place)}</td><td>{p.nick}</td><td className="gold">{fmt(p.amount)}</td></tr>)}

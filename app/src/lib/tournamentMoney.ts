@@ -23,3 +23,9 @@ export function eventPlayMoney(t: any, amount: number | null | undefined, compac
   if (!usesWholePlayChips(t)) return playMoney(value, compact);
   return compact ? playMoney(value * 100, true) : value.toLocaleString(appLocale());
 }
+
+/** An entry cost as the registration toast says it: whole-chip Play Money events name their unit. */
+export function registrationAmountText(t: any, amount: number | null | undefined): string {
+  const text = tournamentMoney(t, amount);
+  return usesWholePlayChips(t) ? `${text} Play Money chips` : text;
+}

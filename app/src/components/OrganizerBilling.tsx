@@ -1,6 +1,6 @@
 import { credits } from './ClubCoupons';
 import { localDateTime } from '../lib/localDateTime';
-import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api';
 import { organizerChipsApi, cashChips } from '../lib/organizer-chips-api';
 import { organizerBillingApi, type OrganizerBillingAccount, type OrganizerBillingConfig } from '../lib/organizer-billing-api';
@@ -10,12 +10,20 @@ import { FREE_WEEK_EDIT_LABEL, FREE_WEEK_EDIT_NOTE, FREE_WEEK_EDIT_SAVE_LABEL, F
 import { useFreeWeekCovers } from '../lib/useFreeWeekCovers';
 import { newestRequest } from '../lib/newestRequest';
 import { useI18n } from '../lib/i18n';
+import { SERVICE_CREDITS_DEFINITION, membershipButtonLabel, membershipCharge, type MembershipCharge } from '../lib/moneyClarity';
 import { useApp } from '../lib/store';
 
 const usd = (cents: number) => new Intl.NumberFormat(appLocale(), { style: 'currency', currency: 'USD' }).format(cents / 100);
 const when = (value: string | null | undefined) => value ? new Date(value).toLocaleString(appLocale()) : '—';
 const errorText = (error: unknown) => error instanceof Error ? error.message : 'The request failed.';
 /** The two questions for an action the free week waives: which one is asked is decided when it runs. */
+const TOP_UP_SECTION_ID = 'service-credit-top-up';
+
+/** Says what a membership click will take from service credits, or what is missing, before the click. */
+function MembershipChargeNote({ charge, price, balanceCents, topUp }: { charge: MembershipCharge; price: string; balanceCents: number; topUp: ReactNode }) {
+  if (charge.affordable) return <p className="mp-charge-note">Charges {price} from your service credits: {credits(balanceCents)} now, {credits(charge.afterCents)} after.</p>;
+  return <><p className="mp-charge-note is-short" role="status">Not enough service credits: you have {credits(balanceCents)} and this costs {price}. Add at least {credits(charge.shortCents)} first.</p>{topUp}</>;
+}
 
 export function OrganizerBilling({ userId, role, view = 'all' }: { userId?: number; role?: 'organizer' | 'contributor'; view?: 'all' | 'membership' | 'funding' | 'resources' }) {
   const { navigate } = useApp();
@@ -78,6 +86,8 @@ export function OrganizerBilling({ userId, role, view = 'all' }: { userId?: numb
   const enforced = config?.mode === 'enforce';
   const tariffs = config?.tariffs;
   const hourPrice = account?.cash_usage?.next_hour_cents ?? tariffs?.cash_hour ?? 500;
+  const membershipPrice = tariffs?.membership || 900;
+  const charge = account ? membershipCharge(membershipPrice, account.balance_cents) : null;
   const freeWeekOn = useFreeWeekCovers(account?.organizer_free_week);
   // The rendered value can be stale by the time a button is pressed: `run` rechecks the week for each action.
   const freeOrPaid = (free: string, paid: string) => ({ free, paid });
@@ -88,27 +98,32 @@ export function OrganizerBilling({ userId, role, view = 'all' }: { userId?: numb
     const checkout = new URL(url);
     checkout.searchParams.set('ref', fundingReference);
     window.open(checkout.toString(), '_blank', 'noopener,noreferrer');
-    setNotice(`Checkout opened for ${usd(amountCents)}. After payment, the operator verifies the receipt before adding credits. Opening, returning from, or closing NervixPay does not confirm payment or credit the account automatically.`);
+    setNotice(`Checkout opened for ${usd(amountCents)}. After payment, the operator verifies the receipt before adding service credits. Opening, returning from, or closing NervixPay does not confirm payment or credit the account automatically.`);
   };
+  // Membership is only shown without the top-up section in the Organizer workspace, where top-ups have their own tab.
+  const topUpControl = !config?.manual_funding.enabled ? <p>Top-ups are not configured here. Contact <a href="#/support">Support</a> about adding service credits.</p>
+    : fundingView ? <button type="button" className="mp-button mp-button-secondary" onClick={() => document.getElementById(TOP_UP_SECTION_ID)?.scrollIntoView({ block: 'start' })}>Add service credits</button>
+    : <a className="mp-button mp-button-secondary" href="#/organiser?tab=nervixpay">Add service credits</a>;
 
   if (loading && !config) return <section className="mp-account-panel" aria-busy="true"><p>Loading membership and service credits…</p></section>;
-  return <section className="mp-account-panel" aria-label={contributorOnly ? "Contributor membership and credits" : "Organizer credits and services"}>
-    <div className="mp-section-heading"><div><span className="mp-eyebrow">{contributorOnly ? 'CONTRIBUTOR MEMBERSHIP' : 'ORGANIZER SERVICES'}</span><h2>{view === 'funding' ? 'Service credits & payment history' : view === 'resources' ? 'Your games & table controls' : view === 'membership' ? 'Your plan' : contributorOnly ? 'Membership and service credits' : 'Credits, memberships, and resources'}</h2></div><button type="button" className="mp-button mp-button-secondary" disabled={loading || Boolean(busy)} onClick={() => void load()}>{loading ? 'Refreshing…' : 'Refresh'}</button></div>
-    {contributorOnly && config && <p>Contributor membership costs {usd(config.tariffs.membership)} for one calendar month, renewed manually. Build and test locally for free; membership and an approved publisher profile are required for marketplace submission. Publisher commission credits are managed separately below.</p>}
-    {!contributorOnly && view !== 'funding' && config && <details open={view !== 'membership'}><summary>Membership and game fees</summary><p>Cash {usd(config.tariffs.cash_setup)} setup + $5–$1/hour while the table is active; tournament {usd(config.tariffs.tournament_setup)} setup + {usd(config.tariffs.reschedule)} rescheduling; Spin &amp; Go {usd(config.tariffs.spin_setup)} setup + {usd(config.tariffs.reschedule)} rescheduling. Membership costs {usd(config.tariffs.membership)} per calendar month.</p></details>}
-    {!enforced && <div className="mp-notice" role="status">Credit billing is not active on this installation. Debit controls are disabled and existing hosting continues in legacy mode.</div>}
+  return <section id={contributorOnly ? 'creator-membership' : undefined} className="mp-account-panel" aria-label={contributorOnly ? "Contributor membership and credits" : "Organizer credits and services"}>
+    <div className="mp-section-heading"><div><span className="mp-eyebrow">{contributorOnly ? 'CONTRIBUTOR MEMBERSHIP' : 'ORGANIZER SERVICES'}</span><h2>{view === 'funding' ? 'Service credits & payment history' : view === 'resources' ? 'Your games & table controls' : view === 'membership' ? 'Your plan' : contributorOnly ? 'Membership and service credits' : 'Service credits, memberships, and resources'}</h2></div><button type="button" className="mp-button mp-button-secondary" disabled={loading || Boolean(busy)} onClick={() => void load()}>{loading ? 'Refreshing…' : 'Refresh'}</button></div>
+    {contributorOnly && config && <p>Contributor membership costs {usd(config.tariffs.membership)} for one calendar month, renewed manually. Build and test locally for free; membership and an approved publisher profile are required for marketplace submission. Publisher commission credits, in your publisher profile below, are a separate balance.</p>}
+    {!contributorOnly && view !== 'funding' && config && <details open><summary>Membership and game fees</summary><p>Cash {usd(config.tariffs.cash_setup)} setup + $5–$1/hour while the table is active; tournament {usd(config.tariffs.tournament_setup)} setup + {usd(config.tariffs.reschedule)} rescheduling; Spin &amp; Go {usd(config.tariffs.spin_setup)} setup + {usd(config.tariffs.reschedule)} rescheduling. Membership costs {usd(config.tariffs.membership)} per calendar month.</p></details>}
+    {!enforced && <div className="mp-notice" role="status">Service credit billing is not active on this installation. Debit controls are disabled and existing hosting continues in legacy mode.</div>}
     {error && <div className="mp-notice mp-notice-error" role="alert">{error}</div>}
     {notice && <div className="mp-notice mp-notice-success" role="status">{notice}</div>}
     {!userId ? <p>Sign in to view your balance and resources.</p> : account && <>
       {!contributorOnly && membershipView && account.organizer_free_week && <OrganizerFreeWeek week={account.organizer_free_week} busy={busy === 'free-week'}
         onStart={() => void run('free-week', freeWeekClaimConfirm(account.organizer_free_week?.days ?? 7, t), () => organizerBillingApi.startFreeWeek(), 'Your free week has started. Every plugin is free for 7 days.')} />}
-      <div className="mp-account-grid"><article><strong>{credits(account.balance_cents)}</strong><p>service credit balance</p></article>{account.fee_credit_cents > 0 && <article><strong>{credits(account.fee_credit_cents)}</strong><p>organizer fee credit · setup, hourly hosting and rescheduling only</p></article>}{membershipView && (role ? [role] : ['organizer', 'contributor'] as const).map((role) => <article key={role}><strong>{role === 'organizer' ? 'Organizer' : 'Creator'}</strong><p>{account.memberships[role].active ? `Active until ${when(account.memberships[role].expires_at)}` : 'Inactive'}</p><button type="button" className="mp-button mp-button-secondary" disabled={!enforced || Boolean(busy)} onClick={() => void run(`subscribe:${role}`, `Charge ${usd(tariffs?.membership || 900)} for one month of ${role} membership?`, (key) => organizerBillingApi.subscribe(role, key), 'Membership updated.')}>{busy === `subscribe:${role}` ? 'Processing…' : account.memberships[role].active ? 'Renew' : 'Activate'}</button>
+      <div className="mp-account-grid"><article><strong>{credits(account.balance_cents)}</strong><p>Your service credits</p><p>{SERVICE_CREDITS_DEFINITION}</p></article>{account.fee_credit_cents > 0 && <article><strong>{credits(account.fee_credit_cents)}</strong><p>Hosting fee allowance · used before service credits for setup, hourly hosting, rescheduling, table edits and tournament player fees. It does not pay for membership.</p></article>}{membershipView && (role ? [role] : ['organizer', 'contributor'] as const).map((role) => <article key={role}><strong>{role === 'organizer' ? 'Organizer' : 'Creator'}</strong><p>{account.memberships[role].active ? `Active until ${when(account.memberships[role].expires_at)}` : 'Inactive'}</p>{enforced && charge && <MembershipChargeNote charge={charge} price={usd(membershipPrice)} balanceCents={account.balance_cents} topUp={topUpControl} />}
+        <button type="button" className="mp-button mp-button-secondary" disabled={!enforced || Boolean(busy) || !charge?.affordable} onClick={() => void run(`subscribe:${role}`, `Charge ${usd(membershipPrice)} for one month of ${role} membership?`, (key) => organizerBillingApi.subscribe(role, key), 'Membership updated.')}>{busy === `subscribe:${role}` ? 'Processing…' : membershipButtonLabel(account.memberships[role].active, usd(membershipPrice))}</button>
         {role === 'organizer' && (account.memberships.organizer.active || account.organizer_auto_renew) && <>
-          <p>Auto-renewal is {account.organizer_auto_renew ? 'on' : 'off'}. Each month costs {usd(tariffs?.membership || 900)} in service credits at expiry. Insufficient credits stop renewal.</p>
+          <p>Auto-renewal is {account.organizer_auto_renew ? 'on' : 'off'}. Each month costs {usd(membershipPrice)} in service credits at expiry. If your service credits are too low then, renewal stops.</p>
           <button type="button" className="mp-button mp-button-secondary" disabled={!enforced || Boolean(busy)}
             onClick={() => void run('auto-renew', account.organizer_auto_renew ? 'Stop automatic renewal? Your prepaid time stays active.' :
-              `Renew Organizer every month for ${usd(tariffs?.membership || 900)} from service credits at expiry? No external payment will be taken.`,
-              () => organizerBillingApi.autoRenew(!account.organizer_auto_renew, tariffs?.membership || 900), 'Renewal preference updated.')}>
+              `Renew Organizer every month for ${usd(membershipPrice)} from service credits at expiry? No external payment will be taken.`,
+              () => organizerBillingApi.autoRenew(!account.organizer_auto_renew, membershipPrice), 'Renewal preference updated.')}>
             {account.organizer_auto_renew ? 'Turn off auto-renewal' : 'Turn on auto-renewal'}
           </button>
         </>}
@@ -130,7 +145,7 @@ export function OrganizerBilling({ userId, role, view = 'all' }: { userId?: numb
           <button type="button" className="mp-button mp-button-secondary" onClick={() => navigate(account.casino!.marketplacePath)}>Browse Marketplace</button>
         </div>
       </section>}
-      {fundingView && config?.manual_funding.enabled && <section aria-label="Manual service credit funding">
+      {fundingView && config?.manual_funding.enabled && <section id={TOP_UP_SECTION_ID} aria-label="Manual service credit funding">
         <h3>Add service credits through NervixPay</h3>
         <p>The operator verifies payment manually; the account is not credited automatically. Service credits are not player deposits or Cash Chips. After verification, activate the membership separately; there is no automatic renewal.</p>
         <p>Displayed merchant: <strong>{config.manual_funding.merchant_display}</strong> (shared account {config.manual_funding.settlement_account_display}). Accepted assets: {config.manual_funding.assets?.join(' or ')}. Reference sent to NervixPay: <code>{fundingReference}</code>. Your email address is not sent.</p>
@@ -155,7 +170,7 @@ export function OrganizerBilling({ userId, role, view = 'all' }: { userId?: numb
                 seats: Number(editDraft.seats), rakePercent: editDraft.rakePercent, rakeCap: Number(editDraft.rakeCap), idempotencyKey: key,
               }, freeWeekOnly), 'Table edited and new immutable Table ID issued.');
           }}>
-            <p>{freeWeekOn ? FREE_WEEK_EDIT_NOTE : <>Editing settings charges <strong>$2.00</strong> in credits and mints a <strong>new immutable Table ID</strong>.</>}</p>
+            <p>{freeWeekOn ? FREE_WEEK_EDIT_NOTE : <>Editing settings charges <strong>$2.00</strong> in service credits and mints a <strong>new immutable Table ID</strong>.</>}</p>
             <label>Name<input className="admin-input" required maxLength={40} value={editDraft.name} onChange={(e) => setEditingTable((c) => ({ ...c, [table.id]: { ...editDraft, name: e.target.value } }))} /></label>
             <label>Small Blind<input className="admin-input" type="number" min={1} required value={editDraft.sb} onChange={(e) => setEditingTable((c) => ({ ...c, [table.id]: { ...editDraft, sb: e.target.value } }))} /></label>
             <label>Big Blind<input className="admin-input" type="number" min={1} required value={editDraft.bb} onChange={(e) => setEditingTable((c) => ({ ...c, [table.id]: { ...editDraft, bb: e.target.value } }))} /></label>
@@ -245,7 +260,7 @@ export function OrganizerBilling({ userId, role, view = 'all' }: { userId?: numb
         })}</ul>}
       </section>
       </>}
-      {fundingView && <><h3>Credit history</h3>
+      {fundingView && <><h3>Service credit history</h3>
       {!account.ledger?.length ? <p>No recorded transactions.</p> : <ul className="mp-account-list">{account.ledger.map((entry) => <li key={entry.id}><div className="mp-account-row"><strong>{entry.kind}</strong><strong>{entry.amount_cents > 0 ? '+' : ''}{credits(entry.amount_cents)}</strong></div><time>{when(entry.created_at)}{entry.resource_id ? ` · ${entry.resource_id}` : ''}</time></li>)}</ul>}
       </>}
     </>}

@@ -10,7 +10,8 @@ test('club visitors see membership options before chip controls and a matching-a
   assert.ok(join < page.indexOf('<OrganizerCashOut'));
   assert.ok(page.includes('Request to join for free'));
   assert.ok(page.includes('matching decimal'));
-  assert.ok(page.includes('!selected.verifiedMembershipAvailable'));
+  // A free Club folds the verified membership away and shows it only when checkout can open.
+  assert.ok(page.includes('selected.verifiedMembershipAvailable && <details className="org-optional">'));
 });
 
 test('checkout preserves verification retry and redirects only after server settlement', () => {

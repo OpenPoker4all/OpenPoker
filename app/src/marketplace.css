@@ -444,3 +444,13 @@
 .mp-free-week-on h3 { color: #9ff0b8; }
 .mp-free-week-until b { color: #ffffff; }
 @media (max-width: 620px) { .mp-free-week { padding: 16px; } .mp-free-week .mp-button { width: 100%; } }
+
+/* Secondary sections fold on a phone (Marketplace.tsx InfoFold); wide screens open them and hide the open summary. */
+.mp-fold > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 12px 2px; border-top: 1px solid var(--mp-line); color: var(--mp-text); font-size: 15px; font-weight: 700; line-height: 1.3; cursor: pointer; list-style: none; }
+.mp-fold > summary::-webkit-details-marker { display: none; }
+.mp-fold > summary::after { content: '+'; flex: 0 0 auto; color: var(--mp-gold); font-size: 20px; font-weight: 400; line-height: 1; }
+.mp-fold[open] > summary::after { content: '\2212'; }
+.mp-fold > summary:focus-visible { outline: 2px solid var(--mp-gold); outline-offset: 2px; }
+.mp-role-intro .mp-fold { margin-top: 22px; }
+.mp-role-intro .mp-fold > summary { width: 100%; }
+@media (min-width: 761px) { .mp-fold[open] > summary { display: none; } .mp-role-intro .mp-fold { margin-top: 0; } }

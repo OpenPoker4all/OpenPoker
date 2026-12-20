@@ -21,6 +21,11 @@ export function lookupTranslation(dictionary: Dictionary | null | undefined, tex
   return template.replace(PLACEHOLDER, () => numbers[next++]);
 }
 
+/** One language's own file (English text to its translation) as dictionary entries, each with its English. */
+export function languageEntries(lang: string, translations: Readonly<Record<string, string>>): Dictionary {
+  return Object.fromEntries(Object.entries(translations).map(([english, translated]) => [english, { en: english, [lang]: translated }]));
+}
+
 /** One dictionary from several: a later file adds or replaces languages of an entry and keeps the others. */
 export function mergeDictionaries(...dictionaries: readonly Dictionary[]): Dictionary {
   const merged: Dictionary = {};

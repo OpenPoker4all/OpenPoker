@@ -4,10 +4,10 @@ import { validClubEntryFee } from './club-entry-price.js';
 
 const ROUTES = new Set(['/api/admin/organizers', '/api/admin/creators']);
 const text = (v, max) => String(v ?? '').trim().slice(0, max);
-const DEFAULT_ENTRY_FEE_CENTS = 100;
+const DEFAULT_ENTRY_FEE_CENTS = 0;
 const MERCHANT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Absent means the $1 default; anything given must be a valid club fee, including 0 for free entry. */
+/** Absent means a free Club; anything given must be a valid club fee, including 0 for free entry. */
 const entryFee = (value) => {
   if (value === undefined || value === null || value === '') return DEFAULT_ENTRY_FEE_CENTS;
   const cents = Number(value);

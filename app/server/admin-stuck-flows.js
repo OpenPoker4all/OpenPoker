@@ -1,8 +1,11 @@
 // SuperAdmin "Stuck flows": Cash Chip and Spin states that hold chips and that nothing
-// resolves automatically while the server keeps running (mapped 2026-12-06). Read-only: each
-// row names the existing route or workflow that resolves it.
+// resolves automatically while the server keeps running (mapped 2026-12-06), plus Play Money
+// events left "running" for half a day. Read-only: each row names the existing route or
+// workflow that resolves it.
 
 export const STUCK_AFTER_MS = 6 * 60 * 60 * 1000;
+/** Same limit as the player list (src/lib/tournamentFilters.ts STALE_RUNNING_AFTER_MS). */
+export const STALE_PLAY_MONEY_AFTER_MS = 12 * 60 * 60 * 1000;
 export const STUCK_ROW_LIMIT = 50;
 
 const iso = (ms) => new Date(ms).toISOString();
@@ -32,21 +35,28 @@ const QUERIES = Object.freeze({
   // Funding offers whose checkout started; the ticket chips wait on provider clearance.
   offeredFunding: `SELECT id, organizer_id, user_id, amount, state, updated_at FROM organizer_funding_requests
     WHERE state = 'offered' AND checkout_started = 1 AND updated_at < ? ORDER BY updated_at LIMIT ?`,
+  // A Play Money event still "running" half a day after its start: its rooms usually ended
+  // without completing it. The admin tournament cancel route closes and refunds it.
+  // The start is compared as an instant: an admin save keeps the text as typed, offset included.
+  stalePlayMoneyEvents: `SELECT id, name, 'Play Money' AS wallet, entrants, start_at FROM tournaments
+    WHERE COALESCE(chip_economy, 0) = 0 AND status = 'running' AND julianday(start_at) < julianday(?) ORDER BY julianday(start_at) LIMIT ?`,
 });
 
 const AGED = new Set(['committedSpinRounds', 'chipEventsPastStart', 'openChipSessions', 'waitingBuybacks', 'openSessionCredits', 'offeredFunding']);
 
 /** Every stuck-flow group with its rows; a group whose table is missing is reported, not thrown. */
-export function listStuckFlows(db, nowMs, { stuckAfterMs = STUCK_AFTER_MS, limit = STUCK_ROW_LIMIT } = {}) {
+export function listStuckFlows(db, nowMs, { stuckAfterMs = STUCK_AFTER_MS, staleRunningAfterMs = STALE_PLAY_MONEY_AFTER_MS, limit = STUCK_ROW_LIMIT } = {}) {
   if (!Number.isFinite(nowMs)) throw new TypeError('nowMs must be a finite timestamp');
   const cutoff = iso(nowMs - stuckAfterMs);
+  const argsFor = (name) => name === 'chipEventsPastStart' ? [iso(nowMs), limit]
+    : name === 'stalePlayMoneyEvents' ? [iso(nowMs - staleRunningAfterMs), limit]
+      : AGED.has(name) ? [cutoff, limit] : [limit];
   const groups = {};
   const errors = {};
   for (const [name, sql] of Object.entries(QUERIES)) {
-    const args = name === 'chipEventsPastStart' ? [iso(nowMs), limit] : AGED.has(name) ? [cutoff, limit] : [limit];
-    try { groups[name] = db.prepare(sql).all(...args); }
+    try { groups[name] = db.prepare(sql).all(...argsFor(name)); }
     catch (error) { groups[name] = []; errors[name] = error.message; }
   }
   const total = Object.values(groups).reduce((sum, rows) => sum + rows.length, 0);
-  return { checkedAt: iso(nowMs), stuckAfterHours: stuckAfterMs / 3600000, total, groups, errors };
+  return { checkedAt: iso(nowMs), stuckAfterHours: stuckAfterMs / 3600000, stalePlayMoneyAfterHours: staleRunningAfterMs / 3600000, total, groups, errors };
 }

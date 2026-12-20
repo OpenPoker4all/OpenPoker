@@ -57,6 +57,7 @@ test('free joins are pending and idempotent, owners approve, leave removes, and 
 
 test('paid clubs require settlement and cannot be manually approved', () => {
   const f = fixture();
+  f.clubs.updateProfile({ ownerId: 1, actorId: 1, name: 'Paid', entryFeeCents: 100 });
   assert.throws(() => f.clubs.requestJoin({ organizerId: 1, userId: 3 }), (e) => e.code === 'payment_required');
   f.db.prepare("INSERT INTO organizer_club_members VALUES(1,3,'pending','',?,?)").run('2026-02-01T00:00:00.000Z', '2026-02-01T00:00:00.000Z');
   assert.throws(() => f.clubs.respond({ organizerId: 1, actorId: 1, userId: 3, decision: 'approve' }), (e) => e.code === 'payment_required');
@@ -68,6 +69,7 @@ test('paid clubs require settlement and cannot be manually approved', () => {
 test('verified receipt unlocks the paying member only and applies the split once', () => {
   const { db, clubs } = fixture();
   const bonuses = [];
+  clubs.updateProfile({ ownerId: 1, actorId: 1, name: 'Paid', entryFeeCents: 100 });
   const ledger = createClubEntryLedger({db,clubs,merchantId:'dedicated',publisherUserId:2,grantBonus: b => bonuses.push(b)});
   const order = ledger.create({organizerId:1,userId:3,quotedFeeCents:100,paymentLinkId:'fixture-link',idempotencyKey:'knock'});
   const paid = {id:'22222222-2222-4222-8222-222222222222',status:'paid',test:false,customerReference:order.reference,paymentLinkId:order.paymentLinkId,network:'polygon',currencyToken:'USDC',amountBaseUnits:'1000000',amountReceivedBaseUnits:'1000000',transactionId:'fixture-tx',paidAt:order.createdAt,recipientWallet:'fixture-wallet'};
