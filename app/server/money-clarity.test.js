@@ -64,3 +64,14 @@ test('club plugins, publisher and creator forms use the clarity helpers', () => 
   assert.ok(creator.indexOf('Before you can submit') > -1 && creator.indexOf('Before you can submit') < creator.indexOf('<form'), 'the requirements come before the form');
   assert.match(creator, /className=\{operation === 'approve' \? 'btn btn-gold btn-sm' : 'btn btn-red btn-sm'\}/);
 });
+
+test('no page builds a regular expression with the v flag, which Safari 16 and Chrome 111 reject', () => {
+  // A module that throws while loading stops the whole app on those browsers, not only its own field.
+  const src = new URL('../src/', import.meta.url);
+  const files = fs.readdirSync(src, { recursive: true }).filter((file) => /\.tsx?$/.test(String(file)));
+  assert.ok(files.length > 100, 'the client source was scanned');
+  for (const file of files) {
+    assert.doesNotMatch(fs.readFileSync(new URL(String(file), src), 'utf8'), /new RegExp\([^\n]*,\s*['"`][a-z]*v[a-z]*['"`]\s*\)/, String(file));
+  }
+  assert.equal(merchantIdHint('123e4567-e89b-42d3-a456-426614174000x'), MERCHANT_ID_HINT, 'the whole value must still match');
+});

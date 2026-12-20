@@ -19,8 +19,9 @@ export const pluginToggleLabel = (enabled: boolean) => (enabled ? 'Enabled for t
 
 export const MERCHANT_ID_HINT = 'This is not a valid merchant ID. It is a UUID of 36 characters, such as 123e4567-e89b-42d3-a456-426614174000.';
 
-// Browsers compile `pattern` with the `v` flag against the whole value: check it the same way.
-const MERCHANT_ID = new RegExp(`^(?:${MERCHANT_ID_PATTERN})$`, 'v');
+// The whole value must match, as the field's `pattern` requires. No flag: the pattern is plain ASCII,
+// and the `v` flag is a syntax error in Safari 16 and Chrome 111, where it would stop the app loading.
+const MERCHANT_ID = new RegExp(`^(?:${MERCHANT_ID_PATTERN})$`);
 
 /** The inline message for a merchant ID being typed: empty while the field is empty or valid. */
 export const merchantIdHint = (value: string) => (value && !MERCHANT_ID.test(value) ? MERCHANT_ID_HINT : '');
