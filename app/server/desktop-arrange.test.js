@@ -242,6 +242,30 @@ test('Cascade keeps the table waiting for you on top of one that was full screen
   assert.equal(d.onTop(), first, 'the table placed late does not cover the one to act on');
 });
 
+test('a turn that moves on while a table leaves full screen decides which table ends on top', async () => {
+  const d = desktop();
+  const [first, second, third] = [d.open('/table/a'), d.open('/table/b'), d.open('/table/c')];
+  second.fullScreen = true;
+  d.handlers['table:turn'](d.from(first), true);
+  await d.handlers['win:arrange'](d.from(third), 'cascade');
+  assert.equal(d.onTop(), first);
+  d.handlers['table:turn'](d.from(first), false);
+  d.handlers['table:turn'](d.from(third), true);
+  d.leftFullScreen(second);
+  assert.equal(d.onTop(), third, 'the table that needs you now is not covered by the one that did before');
+});
+
+test('a table you are acting on stays on top when another starts waiting during a full-screen exit', async () => {
+  const d = desktop();
+  const [first, second, third] = [d.open('/table/a'), d.open('/table/b'), d.open('/table/c')];
+  second.fullScreen = true;
+  d.handlers['table:turn'](d.from(first), true);
+  await d.handlers['win:arrange'](d.from(third), 'cascade');
+  d.handlers['table:turn'](d.from(third), true);
+  d.leftFullScreen(second);
+  assert.equal(d.onTop(), first);
+});
+
 test('on Windows the flashing stops when the table no longer needs you', () => {
   const d = desktop('win32');
   const [first, second] = [d.open('/table/a'), d.open('/table/b')];

@@ -265,10 +265,19 @@ function arrangeTables(mode, anchor) {
   const waiting = turns.next(null);
   const front = tables.find((table) => table.id === waiting) ?? (mode === 'cascade' ? tables[tables.length - 1] : reference);
   // Later tables lie on earlier ones, and the table to act on lies on all of them.
-  const stack = () => {
-    for (const table of [...tables.filter((other) => other !== front), front]) {
+  const stack = (top) => {
+    for (const table of [...tables.filter((other) => other !== top), top]) {
       if (!table.isDestroyed() && !table.isFullScreen()) table.moveTop();
     }
+  };
+  // A turn can move on while a window leaves full screen, so the table on top is looked up again
+  // at that moment: the one waiting, else the one in use.
+  const frontNow = () => {
+    const focused = BrowserWindow.getFocusedWindow();
+    const id = turns.next(focused ? focused.id : null);
+    const waitingNow = id == null ? null : tables.find((table) => table.id === id && !table.isDestroyed());
+    if (waitingNow) return waitingNow;
+    return focused && tables.includes(focused) ? focused : front;
   };
   tables.forEach((table, index) => {
     const place = () => {
@@ -281,10 +290,10 @@ function arrangeTables(mode, anchor) {
     if (!table.isFullScreen()) return place();
     // Leaving full screen is animated; the window takes its new place only once that is over, and by
     // then the others are stacked, so it is put back in its place among them.
-    table.once('leave-full-screen', () => { place(); stack(); });
+    table.once('leave-full-screen', () => { place(); stack(frontNow()); });
     table.setFullScreen(false);
   });
-  stack();
+  stack(front);
   front.focus();
   return tables.length;
 }
