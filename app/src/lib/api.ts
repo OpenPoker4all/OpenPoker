@@ -4,6 +4,7 @@ import type { LeaderMetric, LeaderboardResponse } from './leaderboard';
 import { appLocale } from './appLocale.ts';
 export type CrownCertificate = { start: string; club: string; nick: string };
 export type User = {
+  clubs?: { slug: string; name: string }[];
   id: number;
   login: string;
   nick: string;

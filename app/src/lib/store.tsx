@@ -155,6 +155,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  // Only a bare launch may resume a Club. Refreshes and explicit links keep their destination.
+  const resumeClub = useRef(!window.location.hash && window.location.pathname === '/' &&
+    !window.location.search && currentRoute() === landing());
+  useEffect(() => {
+    if (loading || !resumeClub.current) return;
+    resumeClub.current = false;
+    const club = user?.clubs?.[0];
+    if (club && !guest && !window.location.hash) navigate(`/c/${club.slug}`);
+  }, [loading, user, guest, navigate]);
+
   const refreshUser = useCallback(async (attempts = 1) => {
     let lastError: any = null;
     for (let attempt = 0; attempt < Math.max(1, attempts); attempt++) {
@@ -391,7 +401,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     api.me().then((me) => restoreAccountSettings(me.settings))
       .catch((error) => console.warn('Could not load account settings', error));
     if (returnTo) navigate(returnTo);
-    else navigate(landing());
+    else navigate(res.user.clubs?.length ? `/c/${res.user.clubs[0].slug}` : landing());
   }, [navigate]);
 
   const register = useCallback(async (data: { login: string; nick: string; password: string; email?: string }) => {

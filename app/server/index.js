@@ -982,6 +982,8 @@ function payFundedBounty(t, userId, amount, source) {
 
 const organizerChips = createOrganizerChips({ db });
 const organizerClubs = createOrganizerClubs({ db });
+// Never put private Club affiliations in a public player profile.
+const signedInUser = user => ({ ...publicUser(user), clubs: organizerClubs.signInClubs(user.id) });
 const tenantSubdomains = createTenantSubdomains({ db, liveTableRake: (id) => { const table = LIVE_TABLES.get(id)?.table; return table ? { rakePercent: table.rakePercent, rakeCap: table.rakeCap } : null; } });
 initSundayCrown(db);
 let nextCrownCheck = 0;
@@ -3568,7 +3570,7 @@ const server = http.createServer(async (req, res) => {
       db.prepare('UPDATE users SET last_login = datetime(\'now\') WHERE id = ?').run(user.id);
       const token = newSession(user.id, req.headers['user-agent'] || '');
       setAuthSessionCookie(req, res, token);
-      return json(res, 200, { token, user: publicUser(user) });
+      return json(res, 200, { token, user: signedInUser(user) });
     }
 
     if (p === '/api/auth/register' && req.method === 'POST') {
@@ -3636,7 +3638,7 @@ const server = http.createServer(async (req, res) => {
       const us = db.prepare('SELECT json FROM user_settings WHERE user_id = ?').get(u.id);
       return json(res, 200, {
         authenticated: true,
-        user: publicUser(u),
+        user: signedInUser(u),
         settings: us ? JSON.parse(us.json) : {},
       });
     }
@@ -3663,7 +3665,7 @@ const server = http.createServer(async (req, res) => {
       const u = requireUser(req, res); if (!u) return;
       if (reqToken && requestCookieToken(req) !== reqToken) setAuthSessionCookie(req, res, reqToken);
       const us = db.prepare('SELECT json FROM user_settings WHERE user_id = ?').get(u.id);
-      return json(res, 200, { user: publicUser(u), settings: us ? JSON.parse(us.json) : {} });
+      return json(res, 200, { user: signedInUser(u), settings: us ? JSON.parse(us.json) : {} });
     }
 
     // The player's own typed tickets; expired ones are written off first.
