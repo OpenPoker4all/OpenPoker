@@ -1,4 +1,5 @@
-import { nextBreakWindow } from './gg-tournament-rules.js';
+import { prizePoolOf } from './tournament.js';
+import { nextBreakWindow, ggPrizePool } from './gg-tournament-rules.js';
 import { breakSchedule, breakState } from './tournament-clock.js';
 import { flipFlightClosesAt, flipGoStartsAt } from './flip-flight-clock.js';
 
@@ -19,7 +20,8 @@ export function issue(t, now) {
   if (t.ruleset === 'play_flip_go' && t.stacks) {
     // Solo flights qualify without a deal. Use only multi-player flight deadlines
     // and the Go start to distinguish scheduled waits from a stuck game.
-    const expected = [...t.dealFlights.map(f => flipFlightClosesAt(t, f)), flipGoStartsAt(t)];
+    const expected = t.directGo ? [flipFlightClosesAt(t,8)] :
+      [...t.dealFlights.map(f => flipFlightClosesAt(t, f)), flipGoStartsAt(t)];
     const pending = expected.find(at => at > (t.lastHand ?? 0));
     if (pending && now < pending + 5 * minute && (!t.lastHand || t.flightIdle)) return null;
   }
@@ -58,6 +60,9 @@ export function rotationHealth(db, now = Date.now()) {
         GROUP BY flight ORDER BY flight`).all(t.id);
       t.stacks = flights.reduce((sum,f) => sum + f.stacks, 0);
       t.dealFlights = flights.filter(f=>f.players>=2).map(f=>f.flight);
+      if (t.status === 'running') {
+        t.directGo = db.prepare('SELECT stage FROM flip_event_state WHERE event=?').get(t.id)?.stage === 'go_skipped';
+      }
       if (t.status === 'running' && t.lastHand && now < flipGoStartsAt(t) + 5 * minute) {
         t.flightIdle = !db.prepare(`SELECT 1 FROM flip_event_tables f JOIN flip_sessions s ON s.id=f.session
           WHERE f.event=? AND s.state NOT IN ('finalized','cancelled') LIMIT 1`).get(t.id);
@@ -68,7 +73,9 @@ export function rotationHealth(db, now = Date.now()) {
       Object.assign(t,row);
       // Ocean KO uses multiplier subsidies. Target Stack qualifies on chips and may
       // retire surplus, so check seat delivery instead of imposing a cash pool.
-      const overlay = t.stacks ? Math.max(0, (t.gtd || 0) - t.stacks*t.buyin) : 0;
+      const pool = t.payout_curve === 'gg' ? ggPrizePool : prizePoolOf;
+      const funded = t.stacks ? t.stacks*t.buyin : pool({...t,gtd:0});
+      const overlay = Math.max(0, (t.gtd || 0) - funded);
       t.mismatch = t.bounty_variant !== 'ocean_ko' && t.ruleset !== 'play_target_satellite' && row.net + t.fee*(t.stacks || t.entrants) !== overlay;
     }
     const reason = issue(t,now);

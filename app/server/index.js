@@ -4,7 +4,7 @@ import { bountyWonInRun, fixedKnockoutReference, isFixedGgKnockout, reportsFinis
 import {createPublicProfileStats} from './public-profile.js';
 import {completedTournamentResults,completedTargetStackResults} from './completed-tournament-results.js';
 import {flipHistoryPot} from './flip.js';
-import {flipFlightClosesAt,flipGoStartsAt} from './flip-flight-clock.js';
+import {flipFlightClosesAt,projectedGoStart} from './flip-flight-clock.js';
 import {flipSpectator,flipLobbyTables} from './flip-spectator.js';
 import { holdForGoBreak } from './flip-go-break.js';
 import {GoDeal} from './flip-go-deal.js';
@@ -4075,7 +4075,7 @@ const server = http.createServer(async (req, res) => {
       const u=requireUser(req,res);if(!u)return;
       const id=p.split('/')[3],t=db.prepare('SELECT * FROM tournaments WHERE id=? AND enabled=1').get(id);
       if(!isFlipGo(t) || (t.private&&!canViewTournament(id,u.id) && !db.prepare('SELECT 1 FROM tournament_invites WHERE tournament_id=? AND token=?').get(id,req.headers['x-tournament-invite']||'')))return json(res,404,{error:'Tournament not found'});
-      return json(res,200,{flights:flipFlights(db,id,u.id),goAt:flipEntrySummary(db,t)?.directGo ? flipFlightClosesAt(t,8) : flipGoStartsAt(t)});
+      return json(res,200,{flights:flipFlights(db,id,u.id),goAt:projectedGoStart(db,t)});
     }
     if (req.method === 'GET' && /^\/api\/tournaments\/[^/]+$/.test(p)) {
       const id = decodeURIComponent(p.slice('/api/tournaments/'.length));
@@ -4143,7 +4143,7 @@ const server = http.createServer(async (req, res) => {
       const matched=search ? lobbyPlayers.filter(p=>p.nick.toLowerCase().includes(search)) : lobbyPlayers;
       return json(res, 200, {
         tournament: isShortDeckBounty(t) ? {...t,...entryCounts(db,t), activeEntries:db.prepare('SELECT COUNT(*) n FROM tourney_regs WHERE tournament_id=?').get(id).n,
-          myEntries:playEntry(db,t,userByToken(tokenFrom(req))?.id || 0)?.entries || 0} : isFlipGo(t)?{...t,flipEntries,flightClock,go_starts_at:flipEntries?.directGo?flipFlightClosesAt(t,8):flipGoStartsAt(t),entry_closes_at:flipFlightClosesAt(t,8)}:t,
+          myEntries:playEntry(db,t,userByToken(tokenFrom(req))?.id || 0)?.entries || 0} : isFlipGo(t)?{...t,flipEntries,flightClock,go_starts_at:projectedGoStart(db,t),entry_closes_at:flipFlightClosesAt(t,8)}:t,
         prizePool: tournamentPrizePool(t),
         payouts,
         placesPaid: payouts.length,

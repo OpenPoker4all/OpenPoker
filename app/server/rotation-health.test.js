@@ -18,6 +18,8 @@ test('health distinguishes flight waits, breaks, stalls and missing awards',asyn
  assert.match(issue(t,now),/hand/i);
  assert.equal(issue({...t,ruleset:'play_flip_go',lastHand:now-540000,stacks:2,dealFlights:[1],flightIdle:true},now),null);
  assert.match(issue({...t,ruleset:'play_flip_go'},now),/hand/i);
+ assert.match(issue({...t,ruleset:'play_flip_go',directGo:true,flightIdle:true,stacks:9,dealFlights:[8],
+   lastHand:Date.parse(t.start_at)+55.5*60000},Date.parse(t.start_at)+61*60000),/hand/i);
  assert.equal(issue({...t,ruleset:'play_flip_go',stacks:2,dealFlights:[]},now),null);
  assert.match(issue({...t,ruleset:'play_flip_go',stacks:2,dealFlights:[]},now+56*60000),/hand/i);
  assert.equal(issue({...t,ruleset:'play_flip_go',stacks:2,dealFlights:[2]},now),null);
@@ -64,7 +66,24 @@ test('settlement checks ticket references, direct payouts and recovery',async()=
     UPDATE tournaments SET fee=10 WHERE id='target';
     UPDATE transactions SET currency='PLAY',amount=-420,kind='tourney_buyin' WHERE reference='ticket:redeem:active'`);
   assert.deepEqual(check(),[]);
+  db.exec("UPDATE tournaments SET ruleset='',fee=0,buyin=420 WHERE id='target'");
+  assert.deepEqual(check(),[]);
   db.exec("UPDATE transactions SET amount=501 WHERE reference='d'");
   assert.equal(check()[0].reason,'Check payout total');
+ } finally {db.close();}
+});
+
+test('nine players only in H project direct Go until a booking changes',async()=>{
+ const { DatabaseSync } = await import('node:sqlite');
+ const { projectedGoStart } = await import('./flip-flight-clock.js');
+ const db=new DatabaseSync(':memory:');
+ try {
+  db.exec(`CREATE TABLE flip_event_state(event,stage); CREATE TABLE flip_event_tables(event);
+   CREATE TABLE flip_event_flights(event); CREATE TABLE flip_play_entries(tournament_id,flight,user_id,status);`);
+  const t={id:'flight',start_at:'2026-12-20T12:00:00Z'};
+  for(let i=1;i<=9;i++)db.prepare("INSERT INTO flip_play_entries VALUES (?,8,?,'paid')").run(t.id,i);
+  assert.equal(projectedGoStart(db,t),Date.parse(t.start_at)+55*60000);
+  db.exec("UPDATE flip_play_entries SET flight=7 WHERE user_id=1");
+  assert.equal(projectedGoStart(db,t),Date.parse(t.start_at)+60*60000);
  } finally {db.close();}
 });
