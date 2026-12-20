@@ -129,6 +129,8 @@ import './player-services.css';
 import './game-lobbies.css';
 import './game-dialogs.css';
 import './casino-rooms.css';
+// The desktop table: the last page skin, under the brand colours and the phone layer.
+import './table-desktop-pro.css';
 // Solid text under Samsung's night filter. Its rules only apply there and are !important,
 // so they hold over the brand colours that follow.
 import './samsung-gradient-text.css';

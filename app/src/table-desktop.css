@@ -103,8 +103,6 @@
 
 /* Compact desktop windows keep the same rail and widgets. */
 @media (max-width: 500px) {
-  .table-screen:has(.stage-wide)[class] .table-stage.stage-wide .seat { scale: .65; }
-  .table-screen:has(.stage-wide)[class] .table-stage.stage-wide .table-center { scale: .65; }
   .table-screen:has(.stage-wide)[class] .action-bar .main-actions { width: calc(100% - 40px); gap: 4px; }
   .table-screen:has(.stage-wide)[class] .action-bar .main-actions .bet-step { flex-basis: 20px; width: 20px; }
   .table-screen:has(.stage-wide)[class] .action-bar .main-actions .tb-btn { width: 32px; height: 32px; }
@@ -130,10 +128,6 @@
 .table-screen[class] .stage-wide .pcard.art-official.mini .rank { font-size: 20px; }
 .table-screen[class] .stage-wide .pcard.art-official.mini .suit { top: 24px; font-size: 12px; }
 .table-screen[class] .stage-wide .pcard.art-official.mini .big-suit { font-size: 24px; }
-
-@media (min-width: 501px) and (max-width: 900px) {
-  .table-screen:has(.stage-wide)[class] .table-stage.stage-wide .seat { scale: .85; }
-}
 
 /* Awards stay below the identity plate instead of covering the revealed hand. */
 .table-screen[class] .table-stage.stage-wide .seat .win-amount { top: calc(100% + 4px); bottom: auto; font-size: 14px; animation: none; }
