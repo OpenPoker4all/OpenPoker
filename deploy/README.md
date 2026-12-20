@@ -81,14 +81,31 @@ Dry runs do not take the lock or create host staging directories.
 
 ### Play Money audit rotation
 
-For a rolling upgrade, set `DANGG_PLAY_ROTATION_FORMATS=all,battle,target,pko`
-on the host. This expands to the same 19 ordered presets as `audit` on this
-release and is understood by the previous 16-format-capable image. Keep the
-expanded setting unchanged during rollback. Check both images support it before
-changing the host. Do not revert to `all` while a satellite or its target is
-booked, running or awaiting an award. An older publisher can otherwise replace a
-qualified event even though its ID stays the same. If the rollback image does not
-support the exact list, leave rotation disabled until a compatible image is ready.
+Before switching, record the exact original format list and keep a rollback
+image that supports **both** lists. Test the expanded value
+`DANGG_PLAY_ROTATION_FORMATS=all,battle,target,pko` on both images with
+a disposable copy. It selects the same 19 ordered presets as `audit` on
+this release. Never put the new alias on a host with an older rollback image.
+
+1. With new registrations paused, verify no active human play, direct bookings
+   or outstanding satellite qualifications for slots that would change. Keep
+   the existing schedule if any conflict exists. Let those events and their
+   targets settle normally and retry in a later maintenance window. Never
+   delete registrations or rewrite a target to force the change.
+2. Run the new publisher and verify the committed schedule in
+   `play_rotation_slots` joined to `tournaments`. Compare the next 48
+   half-hour IDs, format keys and satellite bindings against the expected
+   rotation before reopening registration. A deferred publication is not
+   a successful change. The publisher retries on the next half hour.
+3. Before restarting any rollback image, check the database again. If the
+   cutover transaction never committed, restore the original list. If it
+   committed, keep the expanded list. Never infer the schedule from the
+   environment alone. If uncertain, keep the current service in place until
+   the committed schedule is established.
+4. Only use an image verified to support the committed schedule. If none is
+   available, roll forward with a compatible build. Do not disable rotation
+   or remove formats to make an incompatible image start. Doing so can
+   strand entries and change prizes.
 
 ### The older-commit check
 

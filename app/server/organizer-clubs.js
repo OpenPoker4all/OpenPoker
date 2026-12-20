@@ -131,7 +131,7 @@ export function createOrganizerClubs({ db, now = Date.now }) {
   function approvePaid({ organizerId, userId }) {
     organizerId = id(organizerId, 'organizerId'); userId = id(userId); activeOrganizer(organizerId); activeUser(userId) || fail('Active user required.', 403, 'user_inactive');
     if (organizerId === userId) return { status: 'owner' }; const ts = stamp();
-    db.prepare(`INSERT INTO organizer_club_members VALUES(?,?,'approved','',?,?) ON CONFLICT(organizer_id,user_id) DO UPDATE SET status='approved',updated_at=excluded.updated_at`).run(organizerId, userId, ts, ts); return { status: 'approved' };
+    db.prepare(`INSERT INTO organizer_club_members VALUES(?,?,'approved','',?,?) ON CONFLICT(organizer_id,user_id) DO UPDATE SET status='approved',updated_at=excluded.updated_at WHERE organizer_club_members.status<>'approved'`).run(organizerId, userId, ts, ts); return { status: 'approved' };
   }
   function leave({ organizerId, userId }) {
     organizerId = id(organizerId, 'organizerId'); userId = id(userId); if (organizerId === userId) fail('Club owners cannot leave their own club.', 409, 'owner_member');

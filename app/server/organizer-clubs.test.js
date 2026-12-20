@@ -121,6 +121,9 @@ test('sign-in Clubs include only approved, active memberships in newest-first or
   advance(1000);
   clubs.approvePaid({ organizerId: 2, userId: 3 });
   assert.deepEqual(clubs.signInClubs(3).map(c => c.name), ['Second Club','Host Club']);
+  advance(1000);
+  clubs.approvePaid({ organizerId: 1, userId: 3 });
+  assert.equal(clubs.signInClubs(3)[0].name, 'Second Club', 'renewal is not a new approval');
   assert.deepEqual(clubs.signInClubs(1), []);
   db.exec("UPDATE organizer_club_members SET status='pending' WHERE organizer_id=2");
   assert.equal(clubs.signInClubs(3).length, 1);
