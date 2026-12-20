@@ -27,34 +27,55 @@ function fitBounds(area, bounds) {
   return { x, y, width, height };
 }
 
-/** Columns and rows for `count` windows: the split whose cells are closest to a table's shape. */
-function tileGrid(area, count) {
-  let best = { columns: 1, rows: Math.max(1, count), distance: Infinity };
+/** The smallest size a window takes on a screen: its own, or the screen's where the screen is smaller. */
+function fitMinimum(area, size) {
+  return { minWidth: Math.min(size.minWidth, area.width), minHeight: Math.min(size.minHeight, area.height) };
+}
+const NO_MINIMUM = Object.freeze({ minWidth: 0, minHeight: 0 });
+
+/**
+ * Columns and rows for `count` windows: the split whose cells are closest to a table's shape, among the
+ * splits whose cells are no smaller than a window may be, or among all of them where none is.
+ */
+function tileGrid(area, count, minimum = NO_MINIMUM) {
+  let best = { columns: 1, rows: Math.max(1, count), distance: Infinity, fits: false };
   for (let columns = 1; columns <= count; columns++) {
     const rows = Math.ceil(count / columns);
-    const ratio = (area.width / columns) / (area.height / rows);
-    const distance = Math.abs(Math.log(ratio / TABLE_RATIO));
-    if (distance < best.distance) best = { columns, rows, distance };
+    const width = area.width / columns;
+    const height = area.height / rows;
+    const fits = width >= minimum.minWidth && height >= minimum.minHeight;
+    const distance = Math.abs(Math.log(width / height / TABLE_RATIO));
+    if ((fits && !best.fits) || (fits === best.fits && distance < best.distance)) best = { columns, rows, distance, fits };
   }
   return { columns: best.columns, rows: best.rows };
 }
 
-/** One rectangle per window, filling the area row by row with no gaps and no overlap. */
-function tileBounds(area, count) {
+/**
+ * Where each of `parts` windows starts along one side of the screen and how long it is there. Parts that
+ * fit share the side exactly. Parts that would fall below `least` keep that length and overlap evenly.
+ */
+function spans(start, size, parts, least) {
+  const edge = (index) => start + Math.round((size * index) / parts);
+  if (size / parts >= least) return Array.from({ length: parts }, (_, index) => ({ at: edge(index), size: edge(index + 1) - edge(index) }));
+  const length = Math.min(least, size);
+  const step = parts > 1 ? (size - length) / (parts - 1) : 0;
+  return Array.from({ length: parts }, (_, index) => ({ at: start + Math.round(step * index), size: length }));
+}
+
+/**
+ * One rectangle per window, row by row, all inside the area. They fill it with no gaps and no overlap
+ * while each stays at least `minimum`; on a screen too small for that they keep that size and overlap.
+ */
+function tileBounds(area, count, minimum = NO_MINIMUM) {
   if (count < 1) return [];
-  const { columns, rows } = tileGrid(area, count);
-  const edge = (start, size, parts, index) => start + Math.round((size * index) / parts);
+  const least = fitMinimum(area, minimum);
+  const { columns, rows } = tileGrid(area, count, least);
+  const across = spans(area.x, area.width, columns, least.minWidth);
+  const down = spans(area.y, area.height, rows, least.minHeight);
   return Array.from({ length: count }, (_, index) => {
-    const column = index % columns;
-    const row = Math.floor(index / columns);
-    const x = edge(area.x, area.width, columns, column);
-    const y = edge(area.y, area.height, rows, row);
-    return {
-      x,
-      y,
-      width: edge(area.x, area.width, columns, column + 1) - x,
-      height: edge(area.y, area.height, rows, row + 1) - y,
-    };
+    const column = across[index % columns];
+    const row = down[Math.floor(index / columns)];
+    return { x: column.at, y: row.at, width: column.size, height: row.size };
   });
 }
 
@@ -111,4 +132,4 @@ function createTurnQueue() {
   };
 }
 
-module.exports = { TABLE_WINDOW, CASCADE_STEP, isTableUrl, fitBounds, tileGrid, tileBounds, cascadeBounds, nextWindowBounds, createTurnQueue };
+module.exports = { TABLE_WINDOW, CASCADE_STEP, isTableUrl, fitBounds, fitMinimum, tileGrid, tileBounds, cascadeBounds, nextWindowBounds, createTurnQueue };

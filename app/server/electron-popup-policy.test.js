@@ -15,7 +15,11 @@ test('new lobby and table contents route external HTTPS to the OS only', () => {
     requestSingleInstanceLock: () => true, whenReady: () => new Promise(() => {}),
   });
   const handedOff = [];
-  const electron = { app, ipcMain: { handle() {} }, shell: { openExternal: url => handedOff.push(url) } };
+  const electron = {
+    app, ipcMain: { handle() {} }, shell: { openExternal: url => handedOff.push(url) },
+    // A window the app opens is sized to the screen it opens on.
+    screen: { getPrimaryDisplay: () => ({ workArea: { x: 0, y: 25, width: 1440, height: 815 } }) },
+  };
   const origin = 'https://lobby.example';
   const load = id => id === 'electron' ? electron : id === 'node:fs' ? { mkdirSync() {} } : require(id);
   compileFunction(readFileSync(entry, 'utf8'), ['require', '__dirname', 'process'])(

@@ -11,7 +11,7 @@ import { compileFunction } from 'node:vm';
 const ORIGIN = 'https://lobby.example';
 const AREA = { x: 0, y: 25, width: 1920, height: 1055 };
 
-function desktop(platform = 'darwin') {
+function desktop(platform = 'darwin', area = AREA) {
   const entry = fileURLToPath(new URL('../electron/main.cjs', import.meta.url));
   const require = createRequire(entry);
   const app = Object.assign(new EventEmitter(), {
@@ -21,6 +21,9 @@ function desktop(platform = 'darwin') {
   });
   const windows = [];
   let focused = null;
+  /** Back to front, as the windows are stacked on screen. */
+  let stack = [];
+  const raise = (win) => { stack = [...stack.filter((other) => other !== win), win]; };
   class BrowserWindow extends EventEmitter {
     static getAllWindows = () => windows.filter((w) => !w.destroyed);
     static getFocusedWindow = () => focused;
@@ -36,10 +39,16 @@ function desktop(platform = 'darwin') {
       // As in the app: leaving full screen is animated, and the window only takes new bounds once it is over.
       setFullScreen(on) { this.leaving = !on; },
       flashFrame(on) { this.flashes.push(on); },
-      isMinimized() { return this.minimized; }, restore() { this.minimized = false; }, show() {}, moveTop() {},
-      setMinimumSize() {}, getBounds() { return this.bounds; },
-      setBounds(next) { if (this.leaving) return; this.bounds = next; this.moves += 1; },
-      focus() { focused = this; this.emit('focus'); },
+      isMinimized() { return this.minimized; }, restore() { this.minimized = false; }, show() {}, moveTop() { raise(this); },
+      least: { width: 0, height: 0 },
+      setMinimumSize(width, height) { this.least = { width, height }; }, getBounds() { return this.bounds; },
+      // As in the app: a window never takes a size below its minimum, whatever it is asked for.
+      setBounds(next) {
+        if (this.leaving) return;
+        this.bounds = { ...next, width: Math.max(next.width, this.least.width), height: Math.max(next.height, this.least.height) };
+        this.moves += 1;
+      },
+      focus() { focused = this; raise(this); this.emit('focus'); },
     });
     windows.push(win);
     app.emit('browser-window-created', {}, win);
@@ -49,7 +58,7 @@ function desktop(platform = 'darwin') {
   const electron = {
     app, BrowserWindow, shell: { openExternal() {} },
     ipcMain: { handle: (name, handler) => { handlers[name] = handler; } },
-    screen: { getDisplayMatching: () => ({ workArea: AREA }), getPrimaryDisplay: () => ({ workArea: AREA }) },
+    screen: { getDisplayMatching: () => ({ workArea: area }), getPrimaryDisplay: () => ({ workArea: area }) },
   };
   const load = (id) => (id === 'electron' ? electron : id === 'node:fs' ? { mkdirSync() {} } : require(id));
   compileFunction(readFileSync(entry, 'utf8'), ['require', '__dirname', 'process'])(
@@ -60,6 +69,9 @@ function desktop(platform = 'darwin') {
     app, open, handlers, from,
     focus: (win) => { focused = win; },
     focused: () => focused,
+    onTop: () => stack[stack.length - 1] ?? null,
+    leaveApp: (win) => { focused = null; app.emit('browser-window-blur', {}, win); },
+    click: (win, from) => { focused = win; raise(win); if (from) app.emit('browser-window-blur', {}, from); win.emit('focus'); app.emit('browser-window-focus', {}, win); },
     leftFullScreen: (win) => { win.fullScreen = false; win.leaving = false; win.emit('leave-full-screen'); },
     close: (win) => { win.destroyed = true; if (focused === win) focused = null; win.emit('closed'); },
   };
@@ -194,4 +206,80 @@ test('on Windows the taskbar button flashes once until the table is looked at', 
   assert.equal(d.focused(), null, 'the screen is not taken from the other app');
   first.focus();
   assert.deepEqual(first.flashes, [true, false], 'and stops when the table is in front');
+});
+
+const LAPTOP = { x: 0, y: 25, width: 1440, height: 815 };
+const later = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+test('Tile keeps six tables on a laptop screen inside it, none below its smallest size', async () => {
+  const d = desktop('darwin', LAPTOP);
+  const tables = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => d.open(`/table/${id}`));
+  await d.handlers['win:arrange'](d.from(tables[0]), 'tile');
+  for (const { bounds } of tables) {
+    assert.ok(bounds.width >= 520 && bounds.height >= 380, 'a table stays readable');
+    assert.ok(bounds.x >= LAPTOP.x && bounds.y >= LAPTOP.y && bounds.x + bounds.width <= LAPTOP.x + LAPTOP.width && bounds.y + bounds.height <= LAPTOP.y + LAPTOP.height, 'and on the screen');
+  }
+  assert.equal(new Set(tables.map(({ bounds }) => `${bounds.x},${bounds.y}`)).size, 6, 'each in its own place');
+});
+
+test('a screen smaller than a table lets the table shrink to it', async () => {
+  const small = { x: 0, y: 0, width: 480, height: 320 };
+  const d = desktop('darwin', small);
+  const table = d.open('/table/a');
+  await d.handlers['win:arrange'](d.from(table), 'tile');
+  assert.deepEqual(table.bounds, small);
+});
+
+test('Cascade keeps the table waiting for you on top of one that was full screen', async () => {
+  const d = desktop();
+  const [first, second, third] = [d.open('/table/a'), d.open('/table/b'), d.open('/table/c')];
+  second.fullScreen = true;
+  d.handlers['table:turn'](d.from(first), true);
+  await d.handlers['win:arrange'](d.from(third), 'cascade');
+  assert.equal(d.onTop(), first);
+  d.leftFullScreen(second);
+  assert.equal(second.moves, 1);
+  assert.equal(d.onTop(), first, 'the table placed late does not cover the one to act on');
+});
+
+test('on Windows the flashing stops when the table no longer needs you', () => {
+  const d = desktop('win32');
+  const [first, second] = [d.open('/table/a'), d.open('/table/b')];
+  d.handlers['table:turn'](d.from(first), true);
+  assert.deepEqual(first.flashes, [true]);
+  d.handlers['table:turn'](d.from(first), false);
+  assert.deepEqual(first.flashes, [true, false], 'a turn that timed out no longer asks for attention');
+  first.focus();
+  assert.deepEqual(first.flashes, [true, false], 'and looking at the table later changes nothing');
+  d.focus(null);
+  d.handlers['table:turn'](d.from(second), true);
+  d.handlers['table:turn'](d.from(first), true);
+  d.handlers['table:turn'](d.from(first), false);
+  assert.deepEqual(second.flashes, [true], 'a table still waiting keeps flashing');
+});
+
+test('on Windows, coming back to the app lands on the table that is waiting', async () => {
+  const d = desktop('win32');
+  const [lobby, table] = [d.open('/'), d.open('/table/a')];
+  d.focus(lobby);
+  d.leaveApp(lobby);
+  await later(250);
+  table.minimized = true;
+  d.handlers['table:turn'](d.from(table), true);
+  assert.equal(d.focused(), null, 'the other app keeps the screen');
+  d.click(lobby);
+  await later(20);
+  assert.equal(table.minimized, false);
+  assert.equal(d.focused(), table);
+});
+
+test('on Windows, moving between the app\'s own windows does not pull the waiting table back', async () => {
+  const d = desktop('win32');
+  const [lobby, table] = [d.open('/'), d.open('/table/a')];
+  d.focus(lobby);
+  d.handlers['table:turn'](d.from(table), true);
+  assert.equal(d.focused(), table);
+  d.click(lobby, table);
+  await later(250);
+  assert.equal(d.focused(), lobby, 'the player may look at the lobby while a table waits');
 });
