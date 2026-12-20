@@ -79,6 +79,53 @@ The script:
 See [watchdog installation](ALWAYS-ON.md#watchdog) before the first locked rollout.
 Dry runs do not take the lock or create host staging directories.
 
+### Existing Club memberships
+
+Before rollout, count accounts with multiple approved Clubs. Older renewals
+could overwrite the last approval timestamp. Check those accounts against
+retained approval and payment history when available. Do not invent historical
+join dates. Where approval history is missing, the switcher uses the most
+recent recorded approval update with organizer ID as a deterministic tie-breaker.
+Renewals preserve that order going forward.
+
+### Play Money audit rotation
+
+Before switching, record the exact original format list and keep a rollback
+image that supports **both** lists. Test the expanded value
+`DANGG_PLAY_ROTATION_FORMATS=all,battle,target,pko` on both images with
+a disposable copy. It selects the same 19 ordered presets as `audit` on
+this release. Never put the new alias on a host with an older rollback image.
+
+1. With new registrations paused, verify no active human play, direct bookings
+   or outstanding satellite qualifications for slots that would change. Keep
+   the existing schedule if any conflict exists. Let those events and their
+   targets settle normally and retry in a later maintenance window. Never
+   delete registrations or rewrite a target to force the change.
+2. Stop the previous publisher under the maintenance lock. Set
+   `DANGG_PLAY_ROTATION_FORMATS=all,battle,target,pko` in the host
+   `deploy/.env` and recreate the game service with the tested image.
+   Verify the effective variable in the new container. Check the committed schedule in
+   `play_rotation_slots` joined to `tournaments`. Compare the next 48
+   half-hour IDs, format keys and satellite bindings against the expected
+   rotation before reopening registration. A deferred publication is not
+   a successful change. The publisher retries on the next half hour.
+3. Stop the game service under the maintenance lock before inspecting
+   the database for rollback. Confirm the publisher is stopped so a retry
+   cannot race this check. If the
+   cutover transaction never committed, restore the original list. If it
+   committed, keep the expanded list. Never infer the schedule from the
+   environment alone. If uncertain, keep the current service in place until
+   the committed schedule is established.
+4. Recreate the service using the verified rollback image and selected
+   setting. Recheck the effective configuration, all 48 slots, bindings,
+   outstanding entries and health before restoring public access. Keep
+   registration closed on a discrepancy.
+
+Only use an image verified to support the committed schedule. If none is
+   available, roll forward with a compatible build. Do not disable rotation
+   or remove formats to make an incompatible image start. Doing so can
+   strand entries and change prizes.
+
 ### The older-commit check
 
 The host settings in `deploy/.env` are kept across rollouts, so an older commit can meet

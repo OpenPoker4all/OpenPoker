@@ -93,6 +93,7 @@ function resolveTenantSubdomain(): string | null {
 
 function isPublicTenantPath(tenantSubdomain: string | null, route: string): boolean {
   const path = route.split('?')[0];
+  if (path === '/' && new URLSearchParams(route.split('?')[1]).get('play') === '1') return false;
   if (!tenantSubdomain) return path === '/creators' || path === '/organizers' || path.startsWith('/c/');
   return path === '' || path === '/' || path === '/organizers' || path === '/creators' || path.startsWith('/c/');
 }
@@ -119,6 +120,7 @@ function AppContent() {
     const [path] = route.split('?');
     const parts = path.split('/').filter(Boolean);
     if (parts.length === 0) {
+      if (new URLSearchParams(route.split('?')[1]).get('play') === '1') return <Lobby />;
       if (tenantSubdomain === 'creator' || tenantSubdomain === 'creators') return <CreatorSubdomainLanding />;
       if (tenantSubdomain) return <ClubCasinoSite slug={tenantSubdomain} />;
       return <Lobby />;
@@ -126,7 +128,7 @@ function AppContent() {
     if (parts[0] === 'login') return <Login />;
     if (parts[0] === 'table') return <TablePage key={parts[1]} tableId={parts[1]} />;
     switch (parts[0]) {
-      case 'c': return <ClubCasinoSite slug={parts[1] || ''} />;
+      case 'c': return <ClubCasinoSite key={parts[1]} slug={parts[1] || ''} />;
       case 'creators': return <Creators />;
       case 'rake-lab': return <RakeLab />;
       case 'contributor': return <PlatformWorkspace kind="contributor" />;

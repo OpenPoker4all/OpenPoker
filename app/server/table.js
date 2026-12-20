@@ -361,14 +361,15 @@ export class PokerTable {
   }
 
   /** Seat up to `count` bots; `names` (optional) gives their nicknames in order. */
-  fillBots(count, names = []) {
+  fillBots(count, names = [], startSeat = 0) {
     // Target-stack tickets are backed by registered stacks, including sponsored
     // scheduler entrants. A room join or socket reconnect must not mint more.
     if (this.tournament?.targetStack || this.cfg.chip_economy || (this.spin && this.cfg.private)) return 0;
     // Seat everyone first so the opening hand is dealt to the whole table, not just the first two.
     this.holdStart = true;
     let added = 0;
-    for (let i = 0; i < this.seats.length && added < count; i++) {
+    for (let offset = 0; offset < this.seats.length && added < count; offset++) {
+      const i = (startSeat + offset) % this.seats.length;
       const s = this.seats[i];
       // A seat held for a wait-listed player is never given to a bot.
       if (!s.player && !this.holds.has(i) && !this.reservations.has(i)) {
@@ -406,8 +407,10 @@ export class PokerTable {
    */
   releaseWaitersIfShort() {
     const waiters = this.occupiedSeats().filter((s) => this.waitsForBigBlind(s.player));
-    if (!waiters.length || this.readySeats().length >= 2) return;
-    if (this.readySeats().length + waiters.length < 2) return;
+    if (!waiters.length) return;
+    const ready = this.readySeats();
+    if (ready.length >= 2 && (!this.cfg.requireHuman || ready.some(s => !s.player.isBot))) return;
+    if (ready.length + waiters.length < 2) return;
     for (const s of waiters) s.player.waitForBlinds = false;
   }
 
@@ -686,7 +689,7 @@ export class PokerTable {
     const ready = this.readySeats().filter(s=>!this.battleDealSeats||this.battleDealSeats.has(s.index));
     if (this.spin && this.handNo > 0 && ready.length === 1) { this.awardSpinWinner(); return; }
     if (this.tournament && this.handNo > 0 && ready.length === 1) { this.awardTournamentWinner(); return; }
-    if (ready.length < 2) { this.street = 'idle'; return; }
+    if (ready.length < 2 || (this.cfg.requireHuman && !ready.some(s => !s.player.isBot))) { this.street = 'idle'; return; }
     if (this.spin && this.handNo === 0) {
       // A Spin deals only at an observed stake and with all three seats filled.
       if (!this.spinStakeValid() || ready.length < SPIN_SEATS) { this.street = 'idle'; return; }
@@ -2132,6 +2135,9 @@ export class PokerTable {
     this.rebuyHoldUntil = 0;
     const stillWaiting = this.humans().some((p) => p.stack <= 0 && p.rebuyPrompted);
     if (stillWaiting) return;
+    if (this.cfg.requireHuman && !this.nextHandAt && this.street === 'idle' && seat?.player?.stack > 0) {
+      this.nextHandAt = Math.max(Date.now() + 1500, this.handClearAt || 0);
+    }
     if (this.nextHandAt && (this.street === 'ended' || this.street === 'idle')) {
       // Sooner, but never before the last hand has cleared off the table.
       this.nextHandAt = Math.min(this.nextHandAt, Math.max(Date.now() + 1500, this.handClearAt || 0));

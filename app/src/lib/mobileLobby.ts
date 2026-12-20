@@ -25,12 +25,13 @@ export const MOBILE_GAMES: readonly MobileGame[] = Object.freeze([
   { key: 'spin', label: 'Jackpot SNG', icon: 'spin', perk: 'Up to 20,000x', games: ['spingold'] },
 ]);
 
-type SeatedTable = { readonly game: string; readonly players: number };
+type SeatedTable = { readonly game: string; readonly players: number; readonly bots?: number };
 
 /** Seated players per phone game row, from the live lobby tables. Capture-gated formats have no row. */
-export function gameSummaries(tables: readonly SeatedTable[]): { key: string; players: number }[] {
+export function gameSummaries(tables: readonly SeatedTable[]): { key: string; players: number; bots: number }[] {
   return MOBILE_GAMES.map((g) => ({
     key: g.key,
+    bots: tables.reduce((sum, t) => sum + (g.games.includes(t.game) ? t.bots || 0 : 0), 0),
     players: tables.reduce((sum, t) => sum + (g.games.includes(t.game) ? Number(t.players) || 0 : 0), 0),
   }));
 }

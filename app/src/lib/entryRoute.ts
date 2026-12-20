@@ -13,6 +13,7 @@ export function resolveEntryRoute(hash: string, pathname: string, search: string
   const hashRoute = hash.replace(/^#/, '');
   if (hashRoute) return hashRoute;
   const path = pathname.replace(/\/+$/, '') || '/';
+  if (path === '/' && new URLSearchParams(search).get('play') === '1') return '/' + search;
   if (path === '/organizers') return clubDirectory(search);
   if (['/marketplace', '/contributor', '/creators', '/organiser', '/presentation'].includes(path) || CLUB_CASINO_PATH.test(path)) return path;
   if (path === '/marketplace/admin') return '/admin?section=marketplace';
@@ -34,6 +35,7 @@ export function marketplaceAuthDestination(route: string): string | null {
   if (path === '/admin') return route;
   if (['/marketplace', '/contributor', '/creators', '/organiser'].includes(path) || CLUB_CASINO_PATH.test(path)) return path;
   const params = new URLSearchParams(query);
+  if (path === '/' && params.get('play') === '1') return route;
   const destination = params.get('returnTo');
   const id = params.get('id'), invite = params.get('invite');
   if ((path === '/tournaments' || (path === '/login' && destination === 'tournaments')) && id && !invite) return '/tournaments?' + new URLSearchParams({ id });

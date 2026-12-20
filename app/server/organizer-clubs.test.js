@@ -112,3 +112,22 @@ test('only current approved members count once toward reputation',()=>{
  assert.throws(()=>clubs.vote({organizerId:1,userId:1,stars:5}));
  clubs.leave({organizerId:1,userId:3}); assert.equal(clubs.profile(1).reputation.votes,0);
 });
+
+test('sign-in Clubs include only approved, active memberships in newest-first order', () => {
+  const {db, clubs, advance} = fixture();
+  clubs.directory();
+  assert.deepEqual(clubs.signInClubs(3), []);
+  clubs.approvePaid({ organizerId: 1, userId: 3 });
+  advance(1000);
+  clubs.approvePaid({ organizerId: 2, userId: 3 });
+  assert.deepEqual(clubs.signInClubs(3).map(c => c.name), ['Second Club','Host Club']);
+  advance(1000);
+  clubs.approvePaid({ organizerId: 1, userId: 3 });
+  assert.equal(clubs.signInClubs(3)[0].name, 'Second Club', 'renewal is not a new approval');
+  assert.deepEqual(clubs.signInClubs(1), []);
+  db.exec("UPDATE organizer_club_members SET status='pending' WHERE organizer_id=2");
+  assert.equal(clubs.signInClubs(3).length, 1);
+  advance(31 * 86400000);
+  assert.deepEqual(clubs.signInClubs(3), []);
+  db.close();
+});

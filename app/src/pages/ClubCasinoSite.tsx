@@ -169,7 +169,7 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
     setJoinNotice('');
     try {
       const res = await organizersApi.knock(casino.ownerId, '');
-      setCasino((prev) => prev ? { ...prev, membershipStatus: res.status as TenantCasino['membershipStatus'] } : prev);
+      setCasino((prev) => prev?.ownerId === casino.ownerId ? { ...prev, membershipStatus: res.status as TenantCasino['membershipStatus'] } : prev);
       setJoinNotice(res.status === 'approved' ? 'You are now a member of this club.' : 'Membership request sent to the club owner.');
     } catch (e) {
       setJoinNotice(e instanceof Error ? e.message : 'Could not send request.');
@@ -181,6 +181,16 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
   return (
     <PageShell activeTop="organizers" title={casino?.name || 'Club Casino'}>
       <main className="page th-shell op-club-site" style={themeStyle} aria-label="Organizer Casino Website">
+        <nav className="th-actions" aria-label="Club navigation">
+          <button type="button" className="th-btn" onClick={() => navigate('/?play=1')}>Explore OpenPlayers</button>
+          {user?.clubs && user.clubs.length > 1 && (
+            <select className="th-btn" aria-label="Switch Club" disabled={joinBusy} value={slug}
+              onChange={event => navigate('/c/' + event.target.value)}>
+              {!user.clubs.some(c => c.slug === slug) && <option value={slug}>My Clubs</option>}
+              {user.clubs.map(c => <option key={c.slug} value={c.slug}>{c.name}</option>)}
+            </select>
+          )}
+        </nav>
         {loading ? (
           <section className="th-hero"><div><p className="th-eyebrow">OPENPLAYERS CASINO</p><h1>Loading casino…</h1></div></section>
         ) : error || !casino ? (

@@ -131,7 +131,7 @@ export function createOrganizerClubs({ db, now = Date.now }) {
   function approvePaid({ organizerId, userId }) {
     organizerId = id(organizerId, 'organizerId'); userId = id(userId); activeOrganizer(organizerId); activeUser(userId) || fail('Active user required.', 403, 'user_inactive');
     if (organizerId === userId) return { status: 'owner' }; const ts = stamp();
-    db.prepare(`INSERT INTO organizer_club_members VALUES(?,?,'approved','',?,?) ON CONFLICT(organizer_id,user_id) DO UPDATE SET status='approved',updated_at=excluded.updated_at`).run(organizerId, userId, ts, ts); return { status: 'approved' };
+    db.prepare(`INSERT INTO organizer_club_members VALUES(?,?,'approved','',?,?) ON CONFLICT(organizer_id,user_id) DO UPDATE SET status='approved',updated_at=excluded.updated_at WHERE organizer_club_members.status<>'approved'`).run(organizerId, userId, ts, ts); return { status: 'approved' };
   }
   function leave({ organizerId, userId }) {
     organizerId = id(organizerId, 'organizerId'); userId = id(userId); if (organizerId === userId) fail('Club owners cannot leave their own club.', 409, 'owner_member');
@@ -167,5 +167,16 @@ export function createOrganizerClubs({ db, now = Date.now }) {
       .run(ownerId, unit, note, stamp());
     return { ownerId, chipUnit: unit, chipUnitNote: note };
   }
-  return { vote, directory, profile, updateProfile, setChipUnit, requestJoin, respond, approvePaid, leave, members, canEnter };
+  function signInClubs(userId) {
+    return db.prepare(`SELECT s.slug, COALESCE(NULLIF(p.name,''),u.nick || ' Club') AS name
+      FROM organizer_club_members m
+      JOIN users u ON u.id=m.organizer_id
+      JOIN organizer_billing_memberships b ON b.user_id=u.id AND b.role='organizer'
+      JOIN organizer_club_slugs s ON s.owner_id=u.id
+      LEFT JOIN organizer_club_profiles p ON p.owner_id=u.id
+      WHERE m.user_id=? AND m.status='approved' AND m.organizer_id<>m.user_id
+        AND u.banned=0 AND u.deleted_at IS NULL AND b.active=1 AND julianday(b.expires_at)>julianday(?)
+      ORDER BY m.updated_at DESC, m.organizer_id`).all(userId, stamp());
+  }
+  return { signInClubs, vote, directory, profile, updateProfile, setChipUnit, requestJoin, respond, approvePaid, leave, members, canEnter };
 }

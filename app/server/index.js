@@ -66,7 +66,7 @@ import { bubblePlace, flightTableId, ordinal, paidPlaces, payoutTable, prizePool
 import * as waitlist from './waitlist.js';
 import { ensureWaitlistTable, loadWaitlist, saveWaitlist, WAITLIST_NOT_SAVED, WaitlistNotSavedError } from './waitlist-store.js';
 import { keepWaitingQuotes, quoteFor, withQuote } from './waitlist-quotes.js';
-import { botFillCount, evictableBotSeat, holdsLiveCards, releaseBotsForWaiting, waitingFor } from './bot-seats.js';
+import { publicCash, seedCashBots, botFillCount, evictableBotSeat, holdsLiveCards, releaseBotsForWaiting, waitingFor } from './bot-seats.js';
 import { staleHandError, staleTurnError } from './action-version.js';
 import { clockLowEnough } from './timeBankCards.js';
 import { canCloseIdleTable } from './idle-close.js';
@@ -621,7 +621,7 @@ function lobbyTables(userId = null) {
   // Battle Royale is capture-gated (B0): never listed for join, even if a row is re-enabled.
   const rows = db.prepare('SELECT * FROM tables WHERE enabled = 1 AND game != ? AND (COALESCE(private,0) = 0 OR owner_id = ?) ORDER BY sort ASC').all(BATTLE_ROYALE_GAME, userId);
   return rows.map((t) => {
-    // Keep the original demo counts until a live table can provide real seat occupancy.
+    if (!LIVE_TABLES.has(t.id) && publicCash(t) && !startupMaintenance() && !shuttingDown) getLiveTable(t.id);
     const { players, bots, seated } = lobbyOccupancy(LIVE_TABLES.get(t.id)?.table, t);
     const stats = TABLE_STATS(t.id);
     return {
@@ -982,6 +982,15 @@ function payFundedBounty(t, userId, amount, source) {
 
 const organizerChips = createOrganizerChips({ db });
 const organizerClubs = createOrganizerClubs({ db });
+// Never put private Club affiliations in a public player profile.
+function signedInUser(user) {
+  const account = publicUser(user);
+  try { return { ...account, clubs: organizerClubs.signInClubs(user.id) }; }
+  catch (error) {
+    console.warn('Club navigation unavailable at sign-in', error.code);
+    return { ...account, clubs: [] };
+  }
+}
 const tenantSubdomains = createTenantSubdomains({ db, liveTableRake: (id) => { const table = LIVE_TABLES.get(id)?.table; return table ? { rakePercent: table.rakePercent, rakeCap: table.rakeCap } : null; } });
 initSundayCrown(db);
 let nextCrownCheck = 0;
@@ -1324,6 +1333,20 @@ function tableRow(id) {
   return db.prepare('SELECT * FROM tables WHERE id = ?').get(id);
 }
 
+// Do not recycle a table under a player, observer or reserved seat.
+function idleCash(entry) {
+  const { table } = entry;
+  return !entry.clients.size && !table.handInProgress() && !table.humans().length
+    && !table.reservations.size && !table.holds.size && !waitingFor(waitState, table.cfg);
+}
+
+function invalidateCash(id) {
+  const entry = LIVE_TABLES.get(id);
+  if (!entry || !publicCash(entry.table.cfg)) return;
+  if (idleCash(entry)) clearTable(id);
+  else entry.refreshWhenIdle = true;
+}
+
 function getLiveTable(id) {
   if (LIVE_TABLES.has(id)) return LIVE_TABLES.get(id).table;
   const row = CUSTOM_CFG.get(id) || tableRow(id);
@@ -1331,6 +1354,7 @@ function getLiveTable(id) {
   if (!row || isBattleRoyale(row.game)) return null;
   const cfg = {
     ...row,
+    requireHuman: publicCash(row),
     botSpeed: getSetting('bot_speed_ms', 900),
     seats: row.seats,
     ...cashRakeConfig(row, getSetting),
@@ -1687,6 +1711,11 @@ function getLiveTable(id) {
   entry.timer = setInterval(() => {
     try {
       if (startupMaintenance()) return;
+      if (publicCash(cfg) && idleCash(entry)) {
+        if (entry.refreshWhenIdle) return clearTable(id);
+        seedCashBots(table, 0);
+        return;
+      }
       // A lapsed Take Seat reservation frees its seat for the wait list.
       if (table.expireReservations()) notifyWaitlist(id);
       releaseSeatsToWaitlist(table);
@@ -1715,6 +1744,7 @@ function getLiveTable(id) {
   table.setHolds(holdsFor(id));
   // Players still queued (e.g. restored after a restart) get the free seats before anyone else.
   notifyWaitlist(id);
+  if (publicCash(cfg)) seedCashBots(table, waitingFor(waitState, cfg));
   return table;
 }
 
@@ -3561,7 +3591,7 @@ const server = http.createServer(async (req, res) => {
       db.prepare('UPDATE users SET last_login = datetime(\'now\') WHERE id = ?').run(user.id);
       const token = newSession(user.id, req.headers['user-agent'] || '');
       setAuthSessionCookie(req, res, token);
-      return json(res, 200, { token, user: publicUser(user) });
+      return json(res, 200, { token, user: signedInUser(user) });
     }
 
     if (p === '/api/auth/register' && req.method === 'POST') {
@@ -3629,7 +3659,7 @@ const server = http.createServer(async (req, res) => {
       const us = db.prepare('SELECT json FROM user_settings WHERE user_id = ?').get(u.id);
       return json(res, 200, {
         authenticated: true,
-        user: publicUser(u),
+        user: signedInUser(u),
         settings: us ? JSON.parse(us.json) : {},
       });
     }
@@ -3656,7 +3686,7 @@ const server = http.createServer(async (req, res) => {
       const u = requireUser(req, res); if (!u) return;
       if (reqToken && requestCookieToken(req) !== reqToken) setAuthSessionCookie(req, res, reqToken);
       const us = db.prepare('SELECT json FROM user_settings WHERE user_id = ?').get(u.id);
-      return json(res, 200, { user: publicUser(u), settings: us ? JSON.parse(us.json) : {} });
+      return json(res, 200, { user: signedInUser(u), settings: us ? JSON.parse(us.json) : {} });
     }
 
     // The player's own typed tickets; expired ones are written off first.
@@ -5963,6 +5993,7 @@ const server = http.createServer(async (req, res) => {
         if (owned?.owner_id) organizerBilling.stopCash({ userId: owned.owner_id, tableId: b.id });
         db.prepare('DELETE FROM organizer_spin_schedule WHERE table_id=?').run(b.id);
         db.prepare('DELETE FROM tables WHERE id = ?').run(b.id);
+        invalidateCash(b.id);
         return json(res, 200, { ok: true });
       }
       const parsed = parseTableConfig(b);
@@ -5982,6 +6013,7 @@ const server = http.createServer(async (req, res) => {
         seats=excluded.seats, speed=excluded.speed, featured=excluded.featured, enabled=excluded.enabled`)
         .run(id, t.name, t.game, t.category, t.sb, t.bb, t.ante, t.min_buyin, t.max_buyin, t.seats, t.speed, t.featured, t.enabled, t.sort);
       db.prepare('UPDATE tables SET action_seconds = ? WHERE id = ?').run(t.action_seconds, id);
+      invalidateCash(id);
       // A running table picks the new action length up from its next decision.
       const live = LIVE_TABLES.get(id)?.table;
       if (live) live.actionTimeMs = (t.action_seconds || ACTION_SECONDS.default) * 1000;
@@ -6267,6 +6299,9 @@ const server = http.createServer(async (req, res) => {
         return json(res, 400, { error: `${SHOWCASE_SETTING} must be true or false` });
       }
       for (const [k, v] of Object.entries(b)) setSetting(k, v);
+      if (['rake_percent', 'rake_cap', 'bot_speed_ms'].some(key => key in b)) {
+        for (const id of LIVE_TABLES.keys()) invalidateCash(id);
+      }
       db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, 'settings', JSON.stringify(b));
       return json(res, 200, { ok: true });
     }
@@ -6429,7 +6464,11 @@ wss.on('connection', (ws, req) => {
       }
       if (clubBlocksTable(tableRow(msg.tableId),ws.userId)) return ws.send(JSON.stringify({type:'error',error:'Club membership required.'}));
       if (table.tournament || table.spin) return ws.send(JSON.stringify({ type: 'error', error: 'seats are assigned at this table' }));
-      const res = table.reserveSeat(toInt(msg.seat, { min: 0, max: table.cfg.seats - 1 }) ?? -1, ws.userId);
+      const seatIndex = toInt(msg.seat, { min: 0, max: table.cfg.seats - 1 }) ?? -1;
+      const occupant = table.seats[seatIndex]?.player;
+      if (publicCash(table.cfg) && occupant?.isBot && !table.handInProgress() &&
+          !table.seatOf(ws.userId) && !waitingFor(waitState, table.cfg)) table.stand(occupant.id);
+      const res = table.reserveSeat(seatIndex, ws.userId);
       if (!res.ok) return ws.send(JSON.stringify({ type: 'error', error: res.error }));
       ws.send(JSON.stringify({ type: 'seat_reserved', tableId: msg.tableId, seat: res.seat, until: res.until }));
       broadcastState(table);
@@ -6559,8 +6598,14 @@ wss.on('connection', (ws, req) => {
       }
       // Fill part of the table with bots, always leaving the choice of seats to humans; no
       // bot sits down while anyone is waiting for this table or its group.
-      const bots = usesOrganizerChips(table) ? 0 : botFillCount(table, waitingFor(waitState, table.cfg));
-      if (bots) table.fillBots(bots);
+      if (!usesOrganizerChips(table)) {
+        const waiting = waitingFor(waitState, table.cfg);
+        if (publicCash(table.cfg)) seedCashBots(table, waiting);
+        else {
+          const bots = botFillCount(table, waiting);
+          if (bots) table.fillBots(bots);
+        }
+      }
       entry.clients.add(ws);
       ws.tables.add(msg.tableId);
       table.maybeStart();
@@ -7074,6 +7119,11 @@ function restoreRunningTournamentRooms() {
     });
     const restored = ROOM_OWNER.restoreRunning(safeRows);
     startupTournamentRoomsRestored = true;
+    if (rotationEnabled) {
+      for (const row of db.prepare('SELECT * FROM tables WHERE enabled=1 AND private=0').all()) {
+        if (publicCash(row)) getLiveTable(row.id);
+      }
+    }
     if (restored) console.log(`tournament rooms restored: ${restored}`);
   } catch (err) { console.error('tournament boot restore', err); }
 }

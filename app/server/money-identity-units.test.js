@@ -88,11 +88,11 @@ test('occupancyOf counts seated players and bots from the live table', () => {
   });
 });
 
-test('lobbyOccupancy restores stable demo counts only until a table is live', () => {
+test('lobbyOccupancy reports no seats without a live table', () => {
   const cfg = { id: 'bronze-1', name: 'Bronze 1', game: 'holdem', seats: 6 };
   const first = lobbyOccupancy(null, cfg);
-  assert.ok(first.players >= 1 && first.players <= 6);
-  assert.deepEqual(lobbyOccupancy(null, cfg), first, 'the demo count is stable across polls');
+  assert.deepEqual(first, { players: 0, bots: 0, seated: [] });
+  assert.deepEqual(lobbyOccupancy(null, cfg), first, 'the count is stable across polls');
   assert.deepEqual(lobbyOccupancy({ occupiedSeats: () => [] }, cfg), { players: 0, bots: 0, seated: [] }, 'real occupancy wins once the table is live');
   assert.ok(lobbyOccupancy(null, { ...cfg, id: 'spin-1', game: 'spingold' }).players <= 2);
 });
