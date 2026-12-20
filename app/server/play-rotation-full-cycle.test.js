@@ -236,3 +236,42 @@ test('trailing satellite at end of 48-slot horizon publishes its dependent targe
   assert.equal(db.prepare('SELECT target_tournament_id FROM tournaments WHERE id=?').get(sat.id).target_tournament_id, target.id);
   db.close();
 });
+
+test('audit cycle keeps the three classic formats alongside the full late-entry schedule', () => {
+  const keys = [...FULL_CYCLE_FORMAT_KEYS, 'battle', 'target', 'pko'];
+  const slots = rotationRows(Date.UTC(2026, 11, 20, 23, 55), { releasedFormats: 'audit' });
+  assert.deepEqual(new Set(slots.slice(0, keys.length).map(s => s.key)), new Set(keys));
+  for (const [i, slot] of slots.entries()) {
+    if (i) assert.equal(Date.parse(slot.start_at) - Date.parse(slots[i-1].start_at), 1800000);
+    if (i >= keys.length) assert.equal(slot.key, slots[i-keys.length].key);
+    if (slot.targetKey && slots[i+slot.targetOffset]) assert.equal(slots[i+slot.targetOffset].key, slot.targetKey);
+    assert.ok(botField(slot) >= 2);
+  }
+});
+
+test('audit server publishes all formats and seats real opponents at every public cash table', async () => {
+  const srv = await startServer({ env: { DANGG_PLAY_ROTATION: '1', DANGG_PLAY_ROTATION_FORMATS: 'audit', GGPOKER_FLIP_LIVE_ENABLED: '1', GGPOKER_TOURNEY_SCHEDULER_MS: '100' } });
+  try {
+    const { data: { tables } } = await srv.get('/api/lobby');
+    const cash = tables.filter(t => t.game !== 'spingold' && !t.private);
+    assert.ok(cash.length);
+    for (const t of cash) {
+      assert.ok(t.bots > 0 && t.bots < t.seats, t.id);
+      assert.equal(t.players, t.seated.length);
+      assert.ok(t.seated.every(p => p.bot && p.stack > 0));
+    }
+    const db = openFixtureDb(srv.dataDir);
+    try {
+      for (let i=0; i<60; i++) {
+        const slots = db.prepare("SELECT s.format, t.play_money, t.start_at FROM play_rotation_slots s JOIN tournaments t USING(id) WHERE s.id NOT LIKE 'play-rotation-cover-%' ORDER BY t.start_at").all();
+        if (slots.length >= 48) {
+          assert.equal(new Set(slots.map(s => s.format)).size, 19);
+          assert.ok(slots.every(s => s.play_money === 1));
+          return;
+        }
+        await sleep(100);
+      }
+      assert.fail('Missing half-hour audit schedule');
+    } finally { db.close(); }
+  } finally { await srv.stop(); }
+});

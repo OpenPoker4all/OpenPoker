@@ -113,3 +113,19 @@ test('spin and tournament tables never release bots for the wait list', () => {
   t.spin = true;
   assert.equal(releaseBotsForWaiting(t, 2), 0);
 });
+
+test('public cash seats real opponents, waits for a human and never fills a queued seat', async () => {
+  const { publicCash, seedCashBots } = await import('./bot-seats.js');
+  for (const game of ['holdem','omaha','omaha5','omaha6','rush','rushplo','shortdeck','aof']) {
+    const t = new PokerTable(cfg({game, seats: 6}), { canStartHand: table => table.humans().length > 0 });
+    assert.equal(seedCashBots(t, 1), 0);
+    assert.equal(seedCashBots(t, 0), 3);
+    assert.equal(seedCashBots(t, 0), 0);
+    assert.equal(t.handInProgress(), false);
+    assert.ok(t.occupiedSeats().every(s => s.player.isBot));
+    t.sit({id:'person',nick:'Player'}, 4, 3000);
+    assert.ok(t.handInProgress(), game);
+  }
+  for (const patch of [{private:1},{owner_id:2},{chip_economy:1},{game:'spingold'},{tournamentId:'event'},{game:'unknown'}])
+    assert.equal(publicCash(cfg(patch)), false);
+});

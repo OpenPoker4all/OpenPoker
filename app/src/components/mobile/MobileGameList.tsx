@@ -7,7 +7,7 @@ import { appLocale } from '../../lib/appLocale';
 
 /** Phone Poker tab: one row per game type with live player counts; a tap opens that game's tables. */
 export function MobileGameList({ tables, onPick }: { tables: readonly LobbyTable[]; onPick: (tab: string) => void }) {
-  const players = Object.fromEntries(gameSummaries(tables).map((g) => [g.key, g.players]));
+  const counts = Object.fromEntries(gameSummaries(tables).map((g) => [g.key, g]));
   return (
     <div className="mg">
       <h1 className="sr-only">Poker games</h1>
@@ -18,7 +18,9 @@ export function MobileGameList({ tables, onPick }: { tables: readonly LobbyTable
             <b>{g.key === 'plo' ? 'Omaha (PLO)' : g.label}</b>
           </span>
           <span className="mg-pills">
-            <i className="mg-players"><NavGlyph name="people" size={18} />{(players[g.key] || 0).toLocaleString(appLocale())}</i>
+            <i className="mg-players"><NavGlyph name="people" size={18} />{counts[g.key].bots === counts[g.key].players && counts[g.key].bots > 0
+              ? `${counts[g.key].bots} bots`
+              : <>{counts[g.key].players.toLocaleString(appLocale())}{!!counts[g.key].bots && ` · ${counts[g.key].bots} bots`}</>}</i>
             <i className="mg-perk"><NavGlyph name="gift" size={18} />{g.perk}</i>
           </span>
         </button>

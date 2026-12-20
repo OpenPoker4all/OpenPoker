@@ -59,3 +59,17 @@ export function releaseBotsForWaiting(table, waiting) {
   }
   return released;
 }
+
+// Legacy public tables use the platform Play Money balance. The play_money
+// column distinguishes private Club economies and is unset on these tables.
+const publicGames = new Set(['holdem', 'omaha', 'omaha5', 'omaha6', 'shortdeck', 'rush', 'rushplo', 'aof']);
+export function publicCash(cfg) {
+  return publicGames.has(cfg.game) && !cfg.private && !cfg.owner_id && !cfg.chip_economy && !cfg.tournamentId;
+}
+
+export function seedCashBots(table, waiting) {
+  if (!publicCash(table.cfg) || table.handInProgress() || table.financialError) return 0;
+  const target = Math.min(table.cfg.seats - 1, botFillCount(table, waiting));
+  const count = target - table.occupiedSeats().filter(s => s.player.isBot).length;
+  return count > 0 ? table.fillBots(count) : 0;
+}

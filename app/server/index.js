@@ -66,7 +66,7 @@ import { bubblePlace, flightTableId, ordinal, paidPlaces, payoutTable, prizePool
 import * as waitlist from './waitlist.js';
 import { ensureWaitlistTable, loadWaitlist, saveWaitlist, WAITLIST_NOT_SAVED, WaitlistNotSavedError } from './waitlist-store.js';
 import { keepWaitingQuotes, quoteFor, withQuote } from './waitlist-quotes.js';
-import { botFillCount, evictableBotSeat, holdsLiveCards, releaseBotsForWaiting, waitingFor } from './bot-seats.js';
+import { publicCash, seedCashBots, botFillCount, evictableBotSeat, holdsLiveCards, releaseBotsForWaiting, waitingFor } from './bot-seats.js';
 import { staleHandError, staleTurnError } from './action-version.js';
 import { clockLowEnough } from './timeBankCards.js';
 import { canCloseIdleTable } from './idle-close.js';
@@ -621,7 +621,7 @@ function lobbyTables(userId = null) {
   // Battle Royale is capture-gated (B0): never listed for join, even if a row is re-enabled.
   const rows = db.prepare('SELECT * FROM tables WHERE enabled = 1 AND game != ? AND (COALESCE(private,0) = 0 OR owner_id = ?) ORDER BY sort ASC').all(BATTLE_ROYALE_GAME, userId);
   return rows.map((t) => {
-    // Keep the original demo counts until a live table can provide real seat occupancy.
+    if (!LIVE_TABLES.has(t.id) && publicCash(t) && !startupMaintenance() && !shuttingDown) getLiveTable(t.id);
     const { players, bots, seated } = lobbyOccupancy(LIVE_TABLES.get(t.id)?.table, t);
     const stats = TABLE_STATS(t.id);
     return {
@@ -1339,6 +1339,7 @@ function getLiveTable(id) {
   const table = new PokerTable(cfg, {
     onAddonBreak: (table) => scheduleTournamentRoomSave(TOURNAMENT_ROOMS.get(table.cfg.tournamentId)),
     canStartHand: (table) => {
+      if (publicCash(table.cfg) && !table.humans().some(p => !p.sittingOut && p.stack > 0)) return false;
       const t = table.tournament;
       if (usesLegacyAddonBreak(t)) {
         const room = TOURNAMENT_ROOMS.get(table.cfg.tournamentId);
@@ -1687,6 +1688,11 @@ function getLiveTable(id) {
   entry.timer = setInterval(() => {
     try {
       if (startupMaintenance()) return;
+      if (publicCash(cfg) && !entry.clients.size && !table.handInProgress() && !table.humans().length
+          && !table.reservations.size && !table.holds.size && !waitingFor(waitState, cfg)) {
+        seedCashBots(table, 0);
+        return;
+      }
       // A lapsed Take Seat reservation frees its seat for the wait list.
       if (table.expireReservations()) notifyWaitlist(id);
       releaseSeatsToWaitlist(table);
@@ -1715,6 +1721,7 @@ function getLiveTable(id) {
   table.setHolds(holdsFor(id));
   // Players still queued (e.g. restored after a restart) get the free seats before anyone else.
   notifyWaitlist(id);
+  if (publicCash(cfg)) seedCashBots(table, waitingFor(waitState, cfg));
   return table;
 }
 
@@ -6429,7 +6436,11 @@ wss.on('connection', (ws, req) => {
       }
       if (clubBlocksTable(tableRow(msg.tableId),ws.userId)) return ws.send(JSON.stringify({type:'error',error:'Club membership required.'}));
       if (table.tournament || table.spin) return ws.send(JSON.stringify({ type: 'error', error: 'seats are assigned at this table' }));
-      const res = table.reserveSeat(toInt(msg.seat, { min: 0, max: table.cfg.seats - 1 }) ?? -1, ws.userId);
+      const seatIndex = toInt(msg.seat, { min: 0, max: table.cfg.seats - 1 }) ?? -1;
+      const occupant = table.seats[seatIndex]?.player;
+      if (publicCash(table.cfg) && occupant?.isBot && !table.handInProgress() &&
+          !table.seatOf(ws.userId) && !waitingFor(waitState, table.cfg)) table.stand(occupant.id);
+      const res = table.reserveSeat(seatIndex, ws.userId);
       if (!res.ok) return ws.send(JSON.stringify({ type: 'error', error: res.error }));
       ws.send(JSON.stringify({ type: 'seat_reserved', tableId: msg.tableId, seat: res.seat, until: res.until }));
       broadcastState(table);
@@ -6559,8 +6570,14 @@ wss.on('connection', (ws, req) => {
       }
       // Fill part of the table with bots, always leaving the choice of seats to humans; no
       // bot sits down while anyone is waiting for this table or its group.
-      const bots = usesOrganizerChips(table) ? 0 : botFillCount(table, waitingFor(waitState, table.cfg));
-      if (bots) table.fillBots(bots);
+      if (!usesOrganizerChips(table)) {
+        const waiting = waitingFor(waitState, table.cfg);
+        if (publicCash(table.cfg)) seedCashBots(table, waiting);
+        else {
+          const bots = botFillCount(table, waiting);
+          if (bots) table.fillBots(bots);
+        }
+      }
       entry.clients.add(ws);
       ws.tables.add(msg.tableId);
       table.maybeStart();
@@ -7074,6 +7091,11 @@ function restoreRunningTournamentRooms() {
     });
     const restored = ROOM_OWNER.restoreRunning(safeRows);
     startupTournamentRoomsRestored = true;
+    if (rotationEnabled) {
+      for (const row of db.prepare('SELECT * FROM tables WHERE enabled=1 AND private=0').all()) {
+        if (publicCash(row)) getLiveTable(row.id);
+      }
+    }
     if (restored) console.log(`tournament rooms restored: ${restored}`);
   } catch (err) { console.error('tournament boot restore', err); }
 }

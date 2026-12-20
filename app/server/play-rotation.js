@@ -67,7 +67,9 @@ export function scheduledFlipFlight(rows){
 export function releasedRotationFormats(releasedFormats=rotationFormats.map(format=>format.key)){
  const raw=typeof releasedFormats==='string'?releasedFormats.split(',').map(key=>key.trim()).filter(Boolean):releasedFormats;
  if(!Array.isArray(raw)||!raw.length)throw Error('At least one released rotation format is required');
- const expanded=raw.flatMap(key=>key==='all'?FULL_CYCLE_FORMAT_KEYS:[key]);
+ // Preserve 'all' for deployments that promise late entry at every start.
+ const expanded=raw.flatMap(key=>key==='audit' ? [...FULL_CYCLE_FORMAT_KEYS, 'battle', 'target', 'pko']
+   : key==='all'?FULL_CYCLE_FORMAT_KEYS:[key]);
  const uniqueKeys=[...new Set(expanded)];
  const formats=uniqueKeys.map(key=>formatByKey.get(key));
  if(formats.some(format=>!format))throw Error('Unknown released format in rotation configuration');
