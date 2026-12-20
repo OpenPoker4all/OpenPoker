@@ -114,7 +114,8 @@ test('a table that turns compact drops the steps measured for the larger table',
 test('leaving a table in the lobby window returns to the lobby and leaves that window open', () => {
   // Table windows are children of the window that opened them: closing the lobby window would close them all.
   const page = read('src/pages/TablePage.tsx');
-  assert.match(page, /const closeWindow = \(\) => \{\s*if \(me && !observing\) setConfirmLeave\(true\);/);
+  assert.match(page, /const closeWindow = \(\) => \{\s*if \(me && !observing\) setConfirmLeave\(true\);\s*else if \(openedByAnotherWindow\(\)\) desktopWindow\(\)\?\.close\?\.\(\);\s*else navigate\('\/'\);\s*\};/,
+    'the close button of a table watched in the lobby window goes back to the lobby too');
   assert.match(page, /if \(openedByAnotherWindow\(\)\) window\.setTimeout\(\(\) => window\.close\(\), LEAVE_SEND_MS\);\s*(\/\/[^\n]*\n\s*)*else navigate\('\/'\);/);
   assert.doesNotMatch(page, /closeRequested/);
 });
@@ -159,7 +160,8 @@ test('the table offers Tile and Cascade and tells the desktop app when it is you
   const page = read('src/pages/TablePage.tsx');
   assert.match(page, /arrangeTables\('tile'\)/);
   assert.match(page, /arrangeTables\('cascade'\)/);
-  assert.match(page, /reportTableTurn\(myTurn\)/);
+  // A table that lost its connection stops asking for the player: its last state may be out of date.
+  assert.match(page, /const needsPlayer = myTurn && connected;\s*useEffect\(\(\) => \{\s*reportTableTurn\(needsPlayer\);\s*return \(\) => \{ if \(needsPlayer\) reportTableTurn\(false\); \};\s*\}, \[needsPlayer\]\);/);
   const preload = read('electron/preload.cjs');
   assert.match(preload, /arrange: \(mode\) => ipcRenderer\.invoke\('win:arrange', mode\)/);
   assert.match(preload, /tableTurn: \(acting\) => ipcRenderer\.invoke\('table:turn', acting === true\)/);
