@@ -71,11 +71,16 @@ export function OrganizerClubHome({ userId, active, onMembership }: { userId: nu
     } catch (failure) { setError(message(failure)); }
     finally { setBusy(false); }
   };
+  const showRequests = async () => { const fresh = await organizersApi.requests(); setRequests(fresh.requests); setPendingCount(fresh.pending); };
   const respond = async (request: ClubRequest, decision: 'approved' | 'rejected') => {
     if (busy || !window.confirm(`${decision === 'approved' ? 'Approve' : 'Reject'} the club entry request from ${request.nick} (#${request.userId})?`)) return;
     setBusy(true); setError(''); setNotice('');
-    try { await organizersApi.respond(request.userId, decision); const fresh = await organizersApi.requests(); setRequests(fresh.requests); setPendingCount(fresh.pending); setNotice(`Entry request ${decision}.`); }
-    catch (failure) { setError(message(failure)); }
+    try { await organizersApi.respond(request.userId, decision, request.updatedAt); await showRequests(); setNotice(`Entry request ${decision}.`); }
+    catch (failure) {
+      setError(message(failure));
+      // The request is no longer the one on screen (withdrawn and sent again, or already answered): show it as it is now.
+      if ((failure as { status?: number }).status === 409) await showRequests().catch((reloadFailure) => setError(message(reloadFailure)));
+    }
     finally { setBusy(false); }
   };
   return <section className="ow-card" aria-label="My Casino club settings">

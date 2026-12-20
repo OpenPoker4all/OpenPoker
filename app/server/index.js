@@ -3405,7 +3405,7 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/organizers/me/chip-unit') return json(res,200,organizerClubs.setChipUnit({ownerId:actor.id,actorId:actor.id,chipUnit:body.chipUnit,chipUnitNote:body.chipUnitNote}));
       if (p === '/api/organizers/me/tiers') return json(res,200,{tier:clubSubscriptions.upsertTier({organizerId:actor.id,actorId:actor.id,...body})});
       const reply = p.match(/^\/api\/organizers\/me\/requests\/(\d+)\/respond$/);
-      if (reply) return json(res,200,organizerClubs.respond({organizerId:actor.id,actorId:actor.id,userId:Number(reply[1]),decision:({approved:'approve',rejected:'reject'})[body.decision]}));
+      if (reply) return json(res,200,organizerClubs.respond({organizerId:actor.id,actorId:actor.id,userId:Number(reply[1]),decision:({approved:'approve',rejected:'reject'})[body.decision],reviewedAt:body.reviewedAt}));
       if (match?.[2] === 'vote') return json(res,200,organizerClubs.vote({organizerId:Number(match[1]),userId:actor.id,stars:body.stars}));
       if (match?.[2] === 'knock') return json(res,200,organizerClubs.requestJoin({organizerId:Number(match[1]),userId:actor.id,message:body.message}));
       if (match?.[2] === 'leave') return json(res,200,organizerClubs.leave({organizerId:Number(match[1]),userId:actor.id}));

@@ -2,6 +2,7 @@ import { verifyClubEntryPayment } from './club-entry-provider.js';
 import { createClubEntryLedger } from './club-entry-ledger.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { createOrganizerClubs } from './organizer-clubs.js';
 
@@ -132,4 +133,35 @@ test('sign-in Clubs include only approved, active memberships in newest-first or
   advance(31 * 86400000);
   assert.deepEqual(clubs.signInClubs(3), []);
   db.close();
+});
+
+test("an owner's answer applies to the request they read, not to one sent after it was withdrawn", () => {
+  const f = fixture();
+  const listed = () => f.clubs.members({ organizerId: 1, actorId: 1 }).find((member) => member.userId === 3);
+  f.clubs.requestJoin({ organizerId: 1, userId: 3, message: 'first request' });
+  const read = listed();
+
+  // The player withdraws and asks again before the owner's answer arrives.
+  f.advance(1000); f.clubs.leave({ organizerId: 1, userId: 3 });
+  f.advance(1000); f.clubs.requestJoin({ organizerId: 1, userId: 3, message: 'second request' });
+  for (const decision of ['approve', 'reject']) {
+    assert.throws(() => f.clubs.respond({ organizerId: 1, actorId: 1, userId: 3, decision, reviewedAt: read.updatedAt }),
+      (error) => error.code === 'request_changed' && error.status === 409, decision);
+  }
+  const current = listed();
+  assert.deepEqual([current.status, current.message], ['pending', 'second request'], 'the new request is untouched: no access, no cooldown');
+
+  // The owner reads the new request and answers that one.
+  assert.deepEqual(f.clubs.respond({ organizerId: 1, actorId: 1, userId: 3, decision: 'approve', reviewedAt: current.updatedAt }), { status: 'approved' });
+});
+
+test('the owner page says which request it answers, and shows the current one when the answer is refused', () => {
+  const read = (file) => fs.readFileSync(new URL(file, import.meta.url), 'utf8');
+  assert.match(read('./index.js'), /organizerClubs\.respond\(\{organizerId:actor\.id,actorId:actor\.id,userId:Number\(reply\[1\]\),decision:\(\{approved:'approve',rejected:'reject'\}\)\[body\.decision\],reviewedAt:body\.reviewedAt\}\)/);
+  assert.match(read('../src/lib/organizers-api.ts'), /respond: \(userId: number, decision: 'approved' \| 'rejected', reviewedAt: string\) => request<\{ status: string \}>\(`\/api\/organizers\/me\/requests\/\$\{userId\}\/respond`, 'POST', \{ decision, reviewedAt \}\)/);
+  const page = read('../src/components/OrganizerClubHome.tsx');
+  assert.match(page, /await organizersApi\.respond\(request\.userId, decision, request\.updatedAt\);/);
+  assert.match(page, /if \(\(failure as \{ status\?: number \}\)\.status === 409\) await showRequests\(\)/, 'a request that changed or was already answered is shown as it is now');
+  const clubPage = read('../src/pages/Organizers.tsx');
+  for (const decision of ['approved', 'rejected']) assert.ok(clubPage.includes(`organizersApi.respond(request.userId, '${decision}', request.updatedAt)`), decision);
 });

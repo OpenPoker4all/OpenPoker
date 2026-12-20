@@ -131,13 +131,16 @@ export function createOrganizerClubs({ db, now = Date.now }) {
     const ts = stamp(); db.prepare(`INSERT INTO organizer_club_members VALUES(?,?,'pending',?,?,?) ON CONFLICT(organizer_id,user_id) DO UPDATE SET status='pending',message=excluded.message,updated_at=excluded.updated_at`).run(organizerId, userId, message, ts, ts);
     return { status: 'pending' };
   }
-  function respond({ organizerId, actorId, userId, decision }) {
+  function respond({ organizerId, actorId, userId, decision, reviewedAt }) {
     organizerId = id(organizerId, 'organizerId'); if (id(actorId, 'actorId') !== organizerId) fail('Only the club owner can respond.', 403, 'owner_required'); activeOrganizer(organizerId); userId = id(userId);
     if (!['approve', 'reject'].includes(decision)) fail('Decision must be approve or reject.');
     const club = publicInfo(organizerId); if (decision === 'approve' && club.entryFeeCents > 0) fail('Paid membership requires settled payment.', 402, 'payment_required');
-    const row = db.prepare('SELECT status FROM organizer_club_members WHERE organizer_id=? AND user_id=?').get(organizerId, userId);
+    const row = db.prepare('SELECT status,updated_at FROM organizer_club_members WHERE organizer_id=? AND user_id=?').get(organizerId, userId);
     if (decision === 'approve' && row?.status === 'approved') return { status: 'approved' };
     if (!row || row.status !== 'pending') fail('A pending request is required.', 409, 'request_not_pending');
+    // The owner answers the request they read. One withdrawn and sent again is a new request, with its own
+    // message: an answer to the old one must not approve it or start its cooldown.
+    if (reviewedAt != null && String(reviewedAt) !== row.updated_at) fail('This request has changed since you opened it. Read it again before you answer.', 409, 'request_changed');
     const status = decision === 'approve' ? 'approved' : 'rejected'; db.prepare('UPDATE organizer_club_members SET status=?,updated_at=? WHERE organizer_id=? AND user_id=?').run(status, stamp(), organizerId, userId); return { status };
   }
   function approvePaid({ organizerId, userId }) {
