@@ -101,6 +101,11 @@ export function advertisedPrizePool(t: { status?: unknown } | null | undefined, 
   return String(t?.status ?? '') === 'cancelled' ? 0 : Number(pool) || 0;
 }
 
+/** The guarantee a page may quote for an event. A cancelled event guarantees nothing, as it pays nothing. */
+export function advertisedGuarantee(t: { status?: unknown; gtd?: unknown } | null | undefined): number {
+  return advertisedPrizePool(t, t?.gtd);
+}
+
 type ListedEvent = {
   status?: unknown; prizePool?: unknown; ruleset?: unknown; payout_curve?: unknown; mode?: unknown;
   bounty?: unknown; buyin?: unknown; gtd?: unknown; entrants?: unknown;

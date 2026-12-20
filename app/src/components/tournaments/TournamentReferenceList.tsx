@@ -5,7 +5,7 @@ import { Countdown } from '../PageShell';
 import { buyinBandOf, GAME_OPTIONS, phaseOf, PHASE_LABEL, SPEED_OPTIONS, type TournamentFilters } from '../../lib/tournamentFilters';
 import { tournamentFormatBadges } from '../../lib/tournamentBadges';
 import { cashChips } from '../../lib/organizer-chips-api';
-import { emptyPrizePoolText, freerollWithoutPool, listedPrizePool } from '../../lib/tournamentPrizes';
+import { advertisedGuarantee, emptyPrizePoolText, freerollWithoutPool, listedPrizePool } from '../../lib/tournamentPrizes';
 import { setRevealOrigin } from '../../lib/revealOrigin';
 import { appLocale } from '../../lib/appLocale';
 
@@ -118,7 +118,7 @@ export function TournamentReferenceList({ list, registered, busy, filters, onCha
   const pko = selected?.ruleset === 'play_short_deck_pko';
   const entryClosed = pko && (!['registering','running'].includes(selected.status) || now >= (selected.registration_closed_at || Date.parse(selected.start_at) + selected.late_reg * 60000));
   const isReg = selected ? registered.includes(selected.id) : false;
-  const totalGtd = list.filter((t) => !t.chip_economy).reduce((n, t) => n + (t.gtd || 0) * (usesWholePlayChips(t) ? 100 : 1), 0);
+  const totalGtd = list.filter((t) => !t.chip_economy).reduce((n, t) => n + advertisedGuarantee(t) * (usesWholePlayChips(t) ? 100 : 1), 0);
 
   return (
     <div className="tref">
@@ -215,7 +215,7 @@ export function TournamentReferenceList({ list, registered, busy, filters, onCha
                   </div>
                   <div className={'tref-prize' + (prizePoolAmount(t) > 0 ? '' : ' empty')}>
                     <span className="tref-prize-amount">{noPrizeYet(t) ? '—' : eventMoney(t, prizePoolAmount(t))}</span>
-                    {Number(t.gtd) > 0 && <small className="tref-prize-gtd">GTD</small>}
+                    {advertisedGuarantee(t) > 0 && <small className="tref-prize-gtd">GTD</small>}
                   </div>
                 </div>
               );
@@ -286,14 +286,14 @@ export function TournamentReferenceList({ list, registered, busy, filters, onCha
                   {!freerollWithoutPool(selected, prizePoolAmount(selected)) && <div className="tref-detail-prize">
                     <small>Prize pool</small>
                     <DetailPool t={selected} />
-                    {Number(selected.gtd) > 0 && <em>Guaranteed</em>}
+                    {advertisedGuarantee(selected) > 0 && <em>Guaranteed</em>}
                   </div>}
                 </div>
                 <div className="tref-detail-status">{statusText(selected, now)} · starts {new Date(selected.start_at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</div>
                 <div className="tref-side-card">
                   <div className="tref-kv"><span>Buy-in</span><b>{selected.buyin === 0 ? 'Freeroll' : eventMoney(selected, selected.buyin + selected.fee)}</b></div>
-                  {!selected.chip_economy && <div className="tref-kv"><span>Guarantee</span><b className="gold">{tournamentMoney(selected,selected.gtd || 0,true)}</b></div>}
-                  {!selected.chip_economy && <div className="tref-kv"><span>Overlay</span><b>{tournamentMoney(selected,Math.max(0,(selected.gtd || 0) - (selected.entrants || 0) * (selected.buyin - (pko ? selected.bounty : 0))),true)}</b></div>}
+                  {!selected.chip_economy && <div className="tref-kv"><span>Guarantee</span><b className="gold">{tournamentMoney(selected,advertisedGuarantee(selected),true)}</b></div>}
+                  {!selected.chip_economy && <div className="tref-kv"><span>Overlay</span><b>{tournamentMoney(selected,Math.max(0,advertisedGuarantee(selected) - (selected.entrants || 0) * (selected.buyin - (pko ? selected.bounty : 0))),true)}</b></div>}
                   <div className="tref-kv"><span>Players</span><b>{(selected.flipEntries?.players ?? selected.entrants ?? 0).toLocaleString(appLocale())}</b></div>
                   <div className="tref-kv"><span>Starting stack</span><b>{(selected.starting_stack || 0).toLocaleString(appLocale())} tournament chips</b></div>
                   <div className="tref-kv"><span>Blind interval</span><b>{selected.blind_speed || 0} min</b></div>

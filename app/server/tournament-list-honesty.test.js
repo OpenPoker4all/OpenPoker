@@ -9,7 +9,7 @@ import path from 'node:path';
 import * as filters from '../src/lib/tournamentFilters.ts';
 import { registrationAmountText } from '../src/lib/tournamentMoney.ts';
 import { setAppLanguage } from '../src/lib/appLocale.ts';
-import { advertisedPrizePool, emptyPrizePoolText, listedPrizePool, NO_POOL_TEXT, POOL_GROWS_TEXT } from '../src/lib/tournamentPrizes.ts';
+import { advertisedGuarantee, advertisedPrizePool, emptyPrizePoolText, listedPrizePool, NO_POOL_TEXT, POOL_GROWS_TEXT } from '../src/lib/tournamentPrizes.ts';
 import { prizeShown } from '../src/lib/mobileLobby.ts';
 import { seatedLabel } from '../src/lib/seatedLabel.ts';
 
@@ -145,11 +145,13 @@ test('a cancelled event shows no prize, whatever guarantee or entries its row st
   assert.equal(emptyPrizePoolText({ ...row, mode: 'SATELLITE' }, 0, String), NO_POOL_TEXT, 'never "0.00" for a cancelled satellite');
   assert.equal(emptyPrizePoolText({ status: 'cancelled', buyin: 0, fee: 0, mode: 'SATELLITE' }, 0, String), NO_POOL_TEXT);
   assert.equal(advertisedPrizePool({ status: 'cancelled' }, 5000), 0);
+  assert.equal(advertisedGuarantee(row), 0, 'and it guarantees nothing');
 
   // Every other status keeps the figure it had.
   for (const status of ['registering', 'running', 'completed']) {
     assert.equal(listedPrizePool({ ...row, status }), 100_000, status);
     assert.equal(advertisedPrizePool({ status }, 5000), 5000, status);
+    assert.equal(advertisedGuarantee({ ...row, status }), 100_000, status);
     assert.deepEqual(prizeShown({ ...row, status }), { kind: 'money', amount: 100_000 }, status);
   }
   assert.equal(listedPrizePool({ status: 'registering', buyin: 1000, entrants: 3 }), 3000);
@@ -157,9 +159,18 @@ test('a cancelled event shows no prize, whatever guarantee or entries its row st
   assert.equal(emptyPrizePoolText({ status: 'registering', buyin: 0, fee: 0 }, 0, String), null, 'a freeroll is still left to its own rule');
 
   // The list, the lobby header and the Prizes tab all go through the same rule.
-  assert.match(read('components/tournaments/TournamentReferenceList.tsx'), /const prizePoolAmount = listedPrizePool;/);
+  const list = read('components/tournaments/TournamentReferenceList.tsx');
+  assert.match(list, /const prizePoolAmount = listedPrizePool;/);
+  assert.equal(advertisedGuarantee({ status: 'registering' }), 0);
+  assert.equal(advertisedGuarantee(null), 0);
+  // The GTD tag on the row, the "Guaranteed" mark, the Guarantee and Overlay rows and the Guarantees total.
+  assert.doesNotMatch(list, /\.gtd\b/, 'the list quotes a guarantee only through the shared rule');
+  assert.match(list, /\{advertisedGuarantee\(t\) > 0 && <small className="tref-prize-gtd">GTD<\/small>\}/);
+  assert.match(list, /\{advertisedGuarantee\(selected\) > 0 && <em>Guaranteed<\/em>\}/);
+  assert.match(list, /reduce\(\(n, t\) => n \+ advertisedGuarantee\(t\) \* /);
   const lobby = read('components/tournaments/TournamentLobby.tsx');
   assert.match(lobby, /const pool = advertisedPrizePool\(live, d\?\.prizePool \?\? /);
-  assert.match(lobby, /<dd>\{live\.gtd && !cancelled \? financial\(live\.gtd\) : '—'\}<\/dd>/, 'no guarantee is quoted either');
+  assert.match(lobby, /const guarantee = advertisedGuarantee\(live\);/);
+  assert.match(lobby, /<dd>\{guarantee \? financial\(guarantee\) : '—'\}<\/dd>/, 'no guarantee is quoted either');
   assert.match(read('components/tournaments/TournamentLobbyPanels.tsx'), /if \(d\.tournament\.status === 'cancelled'\) return <p className="tl-empty">\{NO_POOL_TEXT\}<\/p>;/);
 });

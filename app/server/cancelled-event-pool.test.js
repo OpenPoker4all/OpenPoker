@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import { startServer } from './test-helpers.js';
-import { advertisedPrizePool, emptyPrizePoolText, listedPrizePool, NO_POOL_TEXT } from '../src/lib/tournamentPrizes.ts';
+import { advertisedGuarantee, advertisedPrizePool, emptyPrizePoolText, listedPrizePool, NO_POOL_TEXT } from '../src/lib/tournamentPrizes.ts';
 import { prizeShown } from '../src/lib/mobileLobby.ts';
 
 const GUARANTEE = 100_000;
@@ -31,11 +31,13 @@ test('a cancelled event with a guarantee is listed with no prize, and an open on
     assert.equal(listedPrizePool(cancelled), 0, 'the list row and the detail panel show no amount');
     assert.equal(emptyPrizePoolText(cancelled, listedPrizePool(cancelled), String), NO_POOL_TEXT);
     assert.deepEqual(prizeShown(cancelled), { kind: 'none' }, 'the phone row shows a dash');
+    assert.equal(advertisedGuarantee(cancelled), 0, 'no GTD tag, no Guarantee row, nothing added to the Guarantees total');
 
     const open = row('pool-open');
     assert.equal(listedPrizePool(open), GUARANTEE);
     assert.equal(emptyPrizePoolText(open, listedPrizePool(open), String), null, 'an open event shows its guarantee as the pool');
     assert.deepEqual(prizeShown(open), { kind: 'money', amount: GUARANTEE });
+    assert.equal(advertisedGuarantee(open), GUARANTEE, 'an open event keeps its guarantee');
 
     // The lobby reads the detail endpoint, which still reports the guarantee as the pool.
     const detail = await srv.get('/api/tournaments/pool-cancelled');
@@ -44,6 +46,7 @@ test('a cancelled event with a guarantee is listed with no prize, and an open on
     assert.equal(detail.data.prizePool, GUARANTEE);
     const shown = advertisedPrizePool(detail.data.tournament, detail.data.prizePool);
     assert.equal(shown, 0);
+    assert.equal(advertisedGuarantee(detail.data.tournament), 0, 'the lobby quotes no guarantee');
     assert.equal(emptyPrizePoolText(detail.data.tournament, shown, String), NO_POOL_TEXT, 'the lobby header says so');
   } finally { await srv.stop(); }
 });
