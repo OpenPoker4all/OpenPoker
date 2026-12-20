@@ -1,6 +1,6 @@
 import { nextBreakWindow } from './gg-tournament-rules.js';
 import { breakSchedule, breakState } from './tournament-clock.js';
-import { flipGoStartsAt } from './flip-flight-clock.js';
+import { flipFlightClosesAt, flipGoStartsAt } from './flip-flight-clock.js';
 
 const minute = 60000;
 
@@ -16,7 +16,10 @@ export function issue(t, now) {
   if (t.status === 'registering') return now > start + 2 * minute ? 'Start overdue' : null;
   if (t.status !== 'running') return 'Unexpected tournament status';
   if (now - (t.lastHand ?? start) < 5 * minute) return null;
-  if (!t.lastHand) return 'No first hand';
+  if (!t.lastHand) {
+    if (t.firstFlight && now < flipFlightClosesAt(t,t.firstFlight) + 5 * minute) return null;
+    return 'No first hand';
+  }
   // Flip flights can be 15 minutes apart. Once Go begins use the normal grace period.
   if (t.ruleset === 'play_flip_go' && now < flipGoStartsAt(t) + 5 * minute) {
     return now - t.lastHand > 18 * minute ? 'Flight overdue' : null;
@@ -49,12 +52,20 @@ export function rotationHealth(db, now = Date.now()) {
     FROM transactions x WHERE tournament_id=?`);
   const alerts = [];
   for (const t of events) {
+    if (t.status === 'running' && !t.lastHand && t.ruleset === 'play_flip_go') {
+      t.firstFlight = db.prepare("SELECT min(flight) first FROM flip_play_entries WHERE tournament_id=? AND status IN ('paid','consumed')").get(t.id).first;
+    }
     if (t.status === 'completed') {
       const row = settlement.get(t.destination,t.buyin+t.fee,t.seatPrice || 0,t.buyin,t.id);
       Object.assign(t,row);
       // Ocean KO uses multiplier subsidies. Target Stack qualifies on chips and may
       // retire surplus, so check seat delivery instead of imposing a cash pool.
-      t.mismatch = t.bounty_variant !== 'ocean_ko' && t.ruleset !== 'play_target_satellite' && row.net + t.fee*t.entrants !== 0;
+      let overlay = 0;
+      if (t.ruleset === 'play_flip_go' && t.gtd > 0) {
+        const {n} = db.prepare("SELECT count(*) n FROM flip_play_entries WHERE tournament_id=? AND status IN ('paid','consumed')").get(t.id);
+        if (n) overlay = Math.max(0, t.gtd - n*t.buyin);
+      }
+      t.mismatch = t.bounty_variant !== 'ocean_ko' && t.ruleset !== 'play_target_satellite' && row.net + t.fee*t.entrants !== overlay;
     }
     const reason = issue(t,now);
     if (reason) alerts.push({id:t.id,name:t.name,reason});

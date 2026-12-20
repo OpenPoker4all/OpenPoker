@@ -18,6 +18,8 @@ test('health distinguishes flight waits, breaks, stalls and missing awards',asyn
  assert.match(issue(t,now),/hand/i);
  assert.equal(issue({...t,ruleset:'play_flip_go',lastHand:now-540000},now),null);
  assert.match(issue({...t,ruleset:'play_flip_go'},now),/hand/i);
+ assert.equal(issue({...t,ruleset:'play_flip_go',firstFlight:2},now),null);
+ assert.match(issue({...t,ruleset:'play_flip_go',firstFlight:2},now+301000),/hand/i);
  assert.equal(issue({...t,payout_curve:'gg',lastHand:now+45*60000},now+49*60000),null);
  assert.match(issue({...t,status:'completed',awards:0},now),/award/i);
  assert.match(issue({...t,mode:'SATELLITE'},now),/destination/i);
@@ -50,5 +52,13 @@ test('settlement checks ticket references, direct payouts and recovery',async()=
   assert.deepEqual(check(),[]);
   db.exec("ALTER TABLE tournaments ADD COLUMN ruleset; UPDATE tournaments SET ruleset='play_target_satellite' WHERE id='source'; UPDATE transactions SET amount=-300 WHERE reference='a'");
   assert.deepEqual(check(),[]);
+  db.exec(`ALTER TABLE tournaments ADD COLUMN gtd;
+    CREATE TABLE flip_play_entries(tournament_id,flight,status);
+    INSERT INTO flip_play_entries VALUES ('target',2,'paid');
+    UPDATE tournaments SET ruleset='play_flip_go',gtd=500 WHERE id='target';
+    UPDATE transactions SET amount=500 WHERE reference='d'`);
+  assert.deepEqual(check(),[]);
+  db.exec("UPDATE transactions SET amount=501 WHERE reference='d'");
+  assert.equal(check()[0].reason,'Check payout total');
  } finally {db.close();}
 });
