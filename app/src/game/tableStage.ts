@@ -32,6 +32,55 @@ const PADS = {
   short: { x: () => 90, top: 34, bottom: 16 },
 } as const;
 
+/** Seat art is drawn for a rail this wide. Desktop seats, cards and pot follow the rail from there. */
+const SEAT_REFERENCE_WIDTH = 760;
+const SEAT_MAX_SCALE = 1.6;
+/** A short desktop window (several tables tiled on one screen) may shrink its seats this far. */
+const SEAT_MIN_SCALE = 0.6;
+/** A desktop seat reaches this far above and below its spot on the rail, at scale 1, plus a gap. */
+const SEAT_HALF_HEIGHT = 56;
+const SEAT_GAP = 6;
+/** Screens up to these widths draw seats at a fixed step (the pre-existing compact desktop sizes). */
+const COMPACT_STEPS = [[500, 0.65], [900, 0.85]] as const;
+
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+const hundredths = (value: number) => Math.round(value * 100) / 100;
+
+/**
+ * How large the seats (avatar, plate, hole cards) are drawn on a wide rail, as a multiple of their
+ * drawn size. A large desktop window grows them with the rail, so a 1920 px window no longer shows
+ * the same 48 px cards as a 900 px one; a short desktop window shrinks them so they clear the board.
+ */
+export function wideScale(stageWidth: number, screen: { width: number; height: number }, desktop = false): number {
+  const step = COMPACT_STEPS.find(([maxWidth]) => screen.width <= maxWidth)?.[1] ?? 1;
+  if (!desktop) return step;
+  const proportional = stageWidth / SEAT_REFERENCE_WIDTH;
+  if (screen.height < SHORT_SCREEN) return hundredths(clamp(proportional, SEAT_MIN_SCALE, step));
+  return step < 1 ? step : hundredths(clamp(proportional, 1, SEAT_MAX_SCALE));
+}
+
+/** The board and pot grow at half the seats' rate: five cards must still fit between the side seats. */
+export function centerScale(seatScale: number, screenWidth: number): number {
+  if (seatScale > 1) return hundredths(1 + (seatScale - 1) / 2);
+  return screenWidth <= COMPACT_STEPS[0][0] ? COMPACT_STEPS[0][1] : 1;
+}
+
+/** The top edge of the hero's cards above the hero's spot, at scale 1, with the taller all-in plate. */
+const HERO_HAND_REACH = 92;
+/** Each stacked run needs this much beside its cards: the row's padding and the gap to the next row. */
+const RUN_ROW_EXTRA = 12;
+const RUN_CARD_HEIGHTS = { min: 24, max: 84 } as const;
+
+/**
+ * Card height for a hand run two or three times, so the stacked boards fit between the top seat's
+ * plate and the hero's cards instead of running over both. In px before the centre's own scale.
+ */
+export function runCardHeight(stageHeight: number, runs: number, seatScale: number, centreScale: number): number {
+  const band = stageHeight - seatScale * (SEAT_HALF_HEIGHT + HERO_HAND_REACH) - 2 * SEAT_GAP;
+  const perRun = (band / centreScale - runs * RUN_ROW_EXTRA) / Math.max(1, runs);
+  return Math.floor(clamp(perRun, RUN_CARD_HEIGHTS.min, RUN_CARD_HEIGHTS.max));
+}
+
 export function stageMode(width: number, height: number, desktop = false): StageMode {
   return !desktop && width <= PORTRAIT_MAX_WIDTH && height > width ? 'portrait' : 'wide';
 }
@@ -42,9 +91,34 @@ export function stageBox(opts: { width: number; height: number; topBar: number; 
   return mode === 'portrait' ? portraitBox(opts) : wideBox(opts);
 }
 
+type WideOpts = { width: number; height: number; topBar: number; actionBar: number; wideRatio?: number; desktop?: boolean };
+
 /** Wide screens: the largest rail box between the bars, with room for seats around it. */
-function wideBox({ width, height, topBar, actionBar, wideRatio = RAIL_RATIO }: { width: number; height: number; topBar: number; actionBar: number; wideRatio?: number }): StageBox {
-  const pads = height < SHORT_SCREEN ? PADS.short : wideRatio === EMERALD_RAIL_RATIO ? { ...PADS.wide, top: 70, bottom: 65 } : PADS.wide;
+function wideBox(opts: WideOpts): StageBox {
+  if (!opts.desktop) return railBox(opts, 1);
+  // Larger seats need more room above and below the rail, which narrows the rail and so the seats:
+  // settle the two together. Each round moves the scale less than the one before.
+  let box = railBox(opts, 1);
+  for (let round = 0; round < 4; round++) box = railBox(opts, wideScale(box.width, opts, true));
+  return box;
+}
+
+/** Room above and below the rail for seats drawn at `scale`. */
+function seatPads(opts: WideOpts, scale: number): { top: number; bottom: number } {
+  const emerald = opts.wideRatio === EMERALD_RAIL_RATIO;
+  if (opts.height >= SHORT_SCREEN) {
+    const drawn = emerald ? { top: 70, bottom: 65 } : PADS.wide;
+    return { top: drawn.top * Math.max(1, scale), bottom: drawn.bottom * Math.max(1, scale) };
+  }
+  if (!opts.desktop) return PADS.short;
+  // Desktop seats keep their avatar and plate in a short window, so they need their real height.
+  const reach = SEAT_HALF_HEIGHT * scale + SEAT_GAP;
+  return { top: reach, bottom: reach };
+}
+
+function railBox(opts: WideOpts, scale: number): StageBox {
+  const { width, height, topBar, actionBar, wideRatio = RAIL_RATIO } = opts;
+  const pads = { x: (height < SHORT_SCREEN ? PADS.short : PADS.wide).x, ...seatPads(opts, scale) };
   const padX = wideRatio === EMERALD_RAIL_RATIO ? Math.max(60, Math.min(pads.x(width), width * 0.12)) : pads.x(width);
   const availW = Math.max(MIN_STAGE_SIDE, width - 2 * padX);
   const availH = Math.max(MIN_STAGE_SIDE, height - topBar - actionBar - pads.top - pads.bottom);
@@ -117,6 +191,15 @@ export function inward(spot: Spot, box: { width: number; height: number }, dist:
   const py = sy + uy * dist + ux * side;
   const round = (v: number) => Math.round(v * 10) / 10;
   return [round((px / box.width) * 100), round((py / box.height) * 100)];
+}
+
+/** A point from `inward`, moved a further `dist` px toward the middle of the felt and `side` px to its right. */
+export function further(at: [number, number], spot: Spot, box: { width: number; height: number }, dist: number, side = 0): [number, number] {
+  if (!dist && !side) return at;
+  const [x, y] = inward(spot, box, dist, side);
+  const [x0, y0] = inward(spot, box, 0);
+  const round = (v: number) => Math.round(v * 10) / 10;
+  return [round(at[0] + x - x0), round(at[1] + y - y0)];
 }
 
 // Match the inner line in phone-table-3d.svg, in its 400 × 720 viewBox.

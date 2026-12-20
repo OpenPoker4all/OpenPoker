@@ -66,10 +66,14 @@ import { useTableChatStore } from '../lib/useTableChat';
 import type { ChatLine, ReactionId } from '../lib/tableChat';
 import { sitOutClock, straddlePrompt, type StraddleAsk } from '../game/straddlePrompt';
 import { runChoice, runsLabel, runsShort, type RunAsk } from '../game/runChoice';
-import { inward, seatLayout, phoneBlindSpot, type Spot } from '../game/tableStage';
+import { further, inward, seatLayout, phoneBlindSpot, runCardHeight, type Spot } from '../game/tableStage';
 import { placeShownCards } from '../game/placeShownCards';
 import { placeDealerButton } from '../game/placeDealerButton';
+import { placeMarkers } from '../game/placeMarkers';
+import { placeRunBoards } from '../game/placeRunBoards';
 import { TableOptionsSheet } from '../components/table/TableOptionsSheet';
+import { WindowControls } from '../components/WindowControls';
+import { arrangeTables, canArrangeTables, desktopWindow, openedByAnotherWindow, reportTableTurn } from '../lib/desktopWindow';
 import { useHoldTips } from '../lib/holdTips';
 import { SeatDock } from '../components/table/SeatDock';
 import { dockItems, seatStatusArt, type DockKey } from '../game/tableArt';
@@ -154,6 +158,30 @@ const DEFAULT_ACTION_TIME_MS = 15000;
 const PKO_SEAT_KNOCKOUT_MS = 2200;
 /** How long the action bar ignores taps after the squeeze closes (a tap on Open must not reach Raise). */
 const SQUEEZE_SETTLE_MS = 450;
+/** Wide tables: px from a seat toward the felt centre (and to its right) for its bet, dealer disc and blind. */
+const SEAT_MARKERS = { bet: 120, dealer: 92, dealerSide: 46, blind: 72, blindSide: -42 } as const;
+/** A touch screen, and a window no wider than a phone, keep your cards above your portrait and your
+ *  markers where every seat's are. */
+const PLAIN_HERO_MARKERS = { heroBet: SEAT_MARKERS.bet, heroBetSide: 0, heroDealer: SEAT_MARKERS.dealer, heroDealerSide: SEAT_MARKERS.dealerSide, heroBlind: SEAT_MARKERS.blind, heroBlindSide: SEAT_MARKERS.blindSide } as const;
+/** The top edge of your cards above your spot on a wide table, at seat scale 1 (table-desktop-pro.css). */
+const HERO_HAND_RISE = 72;
+/** Half the width of the hand name shown under the board ("Two Pair"), at centre scale 1. */
+const HAND_NAME_HALF = 78;
+/** Half the width of your hand at seat scale 1: 60 px cards, an Omaha hand fanned to show half of each. */
+const heroHandHalf = (cards: number) => (cards >= 4 ? 15 * (cards + 1) : 31 * cards);
+/** Your cards stand over your portrait on a wide table, so your markers sit around them, whatever the
+ *  hand's width: the bet above their left corner, clear of the board and of the hand name, the blind
+ *  beside them on the left and the dealer disc beside them on the right. */
+const heroMarkers = (handHalf: number, scale: number, centreScale: number) => ({
+  heroBet: (HERO_HAND_RISE + 40) * scale, heroBetSide: -(Math.max(handHalf, HAND_NAME_HALF * centreScale) + 36),
+  heroDealer: HERO_HAND_RISE * scale - 6, heroDealerSide: handHalf + 8,
+  heroBlind: HERO_HAND_RISE * scale - 14, heroBlindSide: -(handHalf + 14),
+});
+/** Bet, dealer and blind marker distances drawn for seats at scale 1, moved out with larger seats. */
+const scaledReach = <T extends Record<string, number>>(reach: T, scale: number): T =>
+  Object.fromEntries(Object.entries(reach).map(([key, px]) => [key, Math.round(px * scale)])) as T;
+/** Time for the leave message to reach the server before a table's own window closes. */
+const LEAVE_SEND_MS = 150;
 const HOTKEY_HINT_KEYS = ['ggpoker.hotkeyHints'];
 const HOTKEY_MAP_KEYS = [HOTKEYS_KEY];
 const STACK_MODE_KEYS = ['ggpoker.stackMode'];
@@ -1110,8 +1138,22 @@ export function TablePage({ tableId }: { tableId: string }) {
     everJoined.current = false;
     clearSeatedHere(tableId);
     sound.play('click');
-    navigate('/');
+    // A table in its own window closes with the seat; the lobby window it came from is still open.
+    if (openedByAnotherWindow()) window.setTimeout(() => window.close(), LEAVE_SEND_MS);
+    else navigate('/');
   };
+
+  /** The window's close button: a seated player confirms leaving first, anyone else just closes. */
+  const closeWindow = () => {
+    if (me && !observing) setConfirmLeave(true);
+    else desktopWindow()?.close?.();
+  };
+
+  // The desktop app brings this window to the front when the player must act on it.
+  useEffect(() => {
+    reportTableTurn(myTurn);
+    return () => { if (myTurn) reportTableTurn(false); };
+  }, [myTurn]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -1216,12 +1258,23 @@ export function TablePage({ tableId }: { tableId: string }) {
     if (!el) return;
     // The dealer disc steps off the board first: shown cards then avoid it where it ends up.
     const place = () => { setDealerShift(placeDealerButton(el)); placeShownCards(el); };
-    place();
+    // A desktop table first fits a hand run several times between the seats, then steps every bet and
+    // marker off the pot and the board, so the shown cards settle around where those end up. The dealer
+    // disc takes its step off the board before its sideways step off the pot label is measured.
+    const settle = (seatsResized = false) => {
+      if (stage.mode === 'wide' && stage.desktop && !stage.compact) {
+        placeRunBoards(el, `${state?.handNo}:${stage.width}x${stage.height}`, seatsResized);
+        placeDealerButton(el);
+        placeMarkers(el);
+      }
+      place();
+    };
+    settle();
     // Seats ease their scale over 200 ms when the screen changes shape: place again once they settle.
-    const settled = (e: TransitionEvent) => { if (e.propertyName === 'transform' && (e.target as Element).closest('.seat')) place(); };
+    const settled = (e: TransitionEvent) => { if (e.propertyName === 'transform' && (e.target as Element).closest('.seat')) settle(true); };
     el.addEventListener('transitionend', settled);
     // Board cards deal in with an animation: the dealer disc is checked again where they come to rest.
-    const dealt = (e: AnimationEvent) => { if ((e.target as Element).closest('.table-center')) place(); };
+    const dealt = (e: AnimationEvent) => { if ((e.target as Element).closest('.table-center')) settle(); };
     el.addEventListener('animationend', dealt);
     return () => { el.removeEventListener('transitionend', settled); el.removeEventListener('animationend', dealt); };
   }, [shownFx, state?.handNo, state?.players, state?.board, state?.boards, state?.pot, state?.button, stage]);
@@ -1232,10 +1285,11 @@ export function TablePage({ tableId }: { tableId: string }) {
   // steps further in and less to the side so it does not cover the plaque.
   const knockoutSeats = !!state?.players?.some((p) => Number(p.bounty) > 0);
   const reach = stage.mode === 'portrait'
-    ? { bet: 74, heroBet: 128, dealer: knockoutSeats ? 84 : 48, dealerSide: knockoutSeats ? 8 : 40, blind: 50, blindSide: -34, heroDealer: 100, heroDealerSide: -40, heroBlindSide: 86 }
-    : stage.short
-      ? { bet: 54, heroBet: 54, dealer: 40, heroDealer: 40, dealerSide: 34, blind: 34, blindSide: -30, heroDealerSide: 34, heroBlindSide: -30 }
-      : { bet: 120, heroBet: 120, dealer: 92, heroDealer: 92, dealerSide: 46, blind: 72, blindSide: -42, heroDealerSide: 46, heroBlindSide: -42 };
+    ? { bet: 74, heroBet: 128, heroBetSide: 0, dealer: knockoutSeats ? 84 : 48, dealerSide: knockoutSeats ? 8 : 40, blind: 50, heroBlind: 50, blindSide: -34, heroDealer: 100, heroDealerSide: -40, heroBlindSide: 86 }
+    : stage.short && !stage.fitted
+      ? { bet: 54, heroBet: 54, heroBetSide: 0, dealer: 40, heroDealer: 40, dealerSide: 34, blind: 34, heroBlind: 34, blindSide: -30, heroDealerSide: 34, heroBlindSide: -30 }
+      : !stage.desktop || stage.compact ? { ...SEAT_MARKERS, ...PLAIN_HERO_MARKERS }
+      : { ...scaledReach(SEAT_MARKERS, stage.fitted ? stage.seatScale : 1), ...heroMarkers(heroHandHalf(me?.cards?.length || 2) * stage.seatScale, stage.seatScale, stage.centerScale) };
   /** Your cards are large on a phone, so markers at your seat step out to either side of them. */
   const markerSide = (seat: number, side: number, heroSide: number) => (me?.seat === seat ? heroSide : side);
   const seatPos = (seat: number) => {
@@ -1518,9 +1572,10 @@ export function TablePage({ tableId }: { tableId: string }) {
     : null;
 
   return (
-    <div ref={tableRef} onWheel={onShuffleWheel} className={`table-screen theme-${theme.toLowerCase()}${state?.tournament ? ' table-tournament' : ''}${fourColor ? ' four-color' : ''}${animOff ? ' anim-off' : ''} layout-${buttonLayout} cards-${cardAnim} back-skin-${cardBack} front-${cardFront} room-bg-${roomBg}`} style={{ '--deal-speed': `${[0,.7,.58,.42,.32,.25][dealSpeed]}s` } as React.CSSProperties}>
+    <div ref={tableRef} onWheel={onShuffleWheel} className={`table-screen theme-${theme.toLowerCase()}${state?.tournament ? ' table-tournament' : ''}${fourColor ? ' four-color' : ''}${animOff ? ' anim-off' : ''} layout-${buttonLayout} cards-${cardAnim} back-skin-${cardBack} front-${cardFront} room-bg-${roomBg}${myTurn ? ' my-turn' : ''}`} style={{ '--deal-speed': `${[0,.7,.58,.42,.32,.25][dealSpeed]}s` } as React.CSSProperties}>
       {stage.mode === 'portrait' && <BrowserSurface panel />}
       <div className="table-topbar">
+        <WindowControls onClose={closeWindow} />
         <span className={state?.tournament ? 'name tt-title-name' : 'name'}>{state?.name || 'Table'}</span>
         {state?.tournament && <span className="name tt-title-line">{tableTitleLine({ name: state.name || 'Table', buyin: state.tournament.buyin, fee: state.tournament.fee, sb: state.sb, bb: state.bb, tableIndex: state.tournament.tableIndex }, state.walletKind, playMoney)}</span>}
         <span className="pill">{state ? `${state.seats}-max` : ''}</span>
@@ -1569,6 +1624,14 @@ export function TablePage({ tableId }: { tableId: string }) {
         </button>
         </div>
         <button className="popout-btn" onClick={() => window.open(location.href, '_blank', 'width=1200,height=961')} title="Open in a new window">Pop out</button>
+        {canArrangeTables() && <>
+          <button type="button" className="table-arrange-btn" aria-label="Tile tables" data-tip="Tile tables" onClick={() => arrangeTables('tile')}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="8" height="7" rx="1.5" /><rect x="13" y="4" width="8" height="7" rx="1.5" /><rect x="3" y="13" width="8" height="7" rx="1.5" /><rect x="13" y="13" width="8" height="7" rx="1.5" /></svg>
+          </button>
+          <button type="button" className="table-arrange-btn" aria-label="Cascade tables" data-tip="Cascade tables" onClick={() => arrangeTables('cascade')}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="12" height="10" rx="1.5" /><rect x="6" y="7" width="12" height="10" rx="1.5" /><rect x="9" y="11" width="12" height="10" rx="1.5" /></svg>
+          </button>
+        </>}
 
         <button type="button" className="table-menu-btn" aria-label="Table menu" data-tip="Menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)}>{stage.mode === 'portrait' && <PhoneMenuIcon />}<span className="menu-text">Menu</span></button>
         <button className="table-leave-btn" onClick={() => setConfirmLeave(true)}>Leave table</button>
@@ -1711,7 +1774,7 @@ export function TablePage({ tableId }: { tableId: string }) {
         </div>
       </div>
       <div className="room-floor" />
-      <div ref={stageRef} className={`table-stage stage-${stage.mode}${stage.short ? ' stage-short' : ''}`} style={{ left: stage.left, top: stage.top, width: stage.width, height: stage.height }}>
+      <div ref={stageRef} className={`table-stage stage-${stage.mode}${stage.short ? ' stage-short' : ''}${stage.fitted ? ' stage-fit' : ''}${stage.desktop ? ' stage-desktop' : ''}`} style={{ left: stage.left, top: stage.top, width: stage.width, height: stage.height, '--seat-scale': stage.seatScale, '--center-scale': stage.centerScale, '--run-card-h': `${runCardHeight(stage.height, state?.boards?.length ?? 1, stage.seatScale, stage.centerScale)}px` } as React.CSSProperties}>
       {stage.mode === 'portrait' && <PhoneRail />}
       <div className="felt" />
       {state?.tournament && <BreakCard breakUntil={state.tournament.breakUntil} level={state.tournament.level} sb={state.sb} bb={state.bb} />}
@@ -1950,12 +2013,13 @@ export function TablePage({ tableId }: { tableId: string }) {
         if (seat == null || seat < 0) return null;
         // Phone blinds stay on the painted inner line as the stage resizes.
         const [dx, dy] = stage.mode === 'portrait' ? phoneBlindSpot(seatPos(seat), stage)
-          : inward(seatPos(seat), stage, reach.blind, markerSide(seat, reach.blindSide, reach.heroBlindSide));
+          : further(inward(seatPos(seat), stage, reach.blind, markerSide(seat, reach.blindSide, reach.heroBlindSide)), seatPos(seat), stage, me?.seat === seat ? reach.heroBlind - reach.blind : 0);
         return <div key={label} className={`blind-marker ${label.toLowerCase()}`} style={{ left: `${dx}%`, top: `${dy}%` }} aria-label={label === 'SB' ? 'Small blind' : 'Big blind'} title={label === 'SB' ? 'Small blind' : 'Big blind'} />;
       })}
 
       {(state?.players || []).filter((p) => p && !p.empty && (p.bet || 0) > 0).map((p) => {
-        const [bx, by] = inward(seatPos(p.seat!), stage, p.seat === me?.seat ? reach.heroBet : reach.bet);
+        // On a desktop table your bet also steps aside, clear of the name of your hand.
+        const [bx, by] = further(inward(seatPos(p.seat!), stage, p.seat === me?.seat ? reach.heroBet : reach.bet), seatPos(p.seat!), stage, 0, p.seat === me?.seat ? reach.heroBetSide : 0);
         const betCols = potChipLayout(p.bet || 0, state?.bb || 1, 4);
         return (
           <div key={'bet' + p.seat} className="table-bet" style={{ left: `${bx}%`, top: `${by}%` }}>
