@@ -8,6 +8,8 @@ const message = (error: unknown) => error instanceof Error ? error.message : 'Un
 export function OrganizerClubHome({ userId, active, onMembership }: { userId: number; active: boolean; onMembership: () => void }) {
   const [club, setClub] = useState<OrganizerClub | null>(null);
   const [requests, setRequests] = useState<ClubRequest[]>([]);
+  // From the server: the list below is one page of the Club, so counting its rows could miss a request.
+  const [pendingCount, setPendingCount] = useState(0);
   const [tiers, setTiers] = useState<ClubSubscriptionTier[]>([]);
   const [draft, setDraft] = useState({ name: '', description: '', fee: '0' });
   const [chipDraft, setChipDraft] = useState({ chipUnit: 'PTS', chipUnitNote: '' });
@@ -20,7 +22,7 @@ export function OrganizerClubHome({ userId, active, onMembership }: { userId: nu
       setClub(profile); setDraft({ name: profile.name, description: profile.description, fee: (profile.entryFeeCents / 100).toFixed(2) });
       setChipDraft({ chipUnit: profile.chipUnit || 'PTS', chipUnitNote: profile.chipUnitNote || '' });
       const [reqs, tierList] = await Promise.all([organizersApi.requests(), organizersApi.tiers(userId)]);
-      setRequests(reqs.requests);
+      setRequests(reqs.requests); setPendingCount(reqs.pending);
       setTiers(tierList.tiers);
     } catch (failure) { setError(message(failure)); }
     finally { setLoading(false); }
@@ -72,11 +74,10 @@ export function OrganizerClubHome({ userId, active, onMembership }: { userId: nu
   const respond = async (request: ClubRequest, decision: 'approved' | 'rejected') => {
     if (busy || !window.confirm(`${decision === 'approved' ? 'Approve' : 'Reject'} the club entry request from ${request.nick} (#${request.userId})?`)) return;
     setBusy(true); setError(''); setNotice('');
-    try { await organizersApi.respond(request.userId, decision); setRequests((await organizersApi.requests()).requests); setNotice(`Entry request ${decision}.`); }
+    try { await organizersApi.respond(request.userId, decision); const fresh = await organizersApi.requests(); setRequests(fresh.requests); setPendingCount(fresh.pending); setNotice(`Entry request ${decision}.`); }
     catch (failure) { setError(message(failure)); }
     finally { setBusy(false); }
   };
-  const pendingCount = requests.filter(request => request.status === 'pending').length;
   return <section className="ow-card" aria-label="My Casino club settings">
     <div className="ow-section-top">
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>

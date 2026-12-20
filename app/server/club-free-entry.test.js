@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { createOrganizerClubs } from './organizer-clubs.js';
+import { createTenantSubdomains } from './tenant-subdomains.js';
 
 const DAY = 86_400_000;
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
@@ -98,4 +99,48 @@ test('owners see how many people are waiting', () => {
   assert.match(read('src/pages/Organizers.tsx'), /<h3>Requests to join\{pendingCount > 0 && <span className="org-count">\{pendingCount\}<\/span>\}<\/h3>/);
   assert.match(read('src/components/OrganizerClubHome.tsx'), /<h3>Member requests\{pendingCount > 0 && <span className="org-count">\{pendingCount\}<\/span>\}<\/h3>/);
   assert.match(read('src/organizers.css'), /\.org-count \{/);
+});
+
+test("a Club's own site quotes the same fee as the Club dialog: free with no saved profile, a saved fee kept", () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec(`
+    CREATE TABLE users(id INTEGER PRIMARY KEY, nick TEXT, avatar TEXT, country TEXT, banned INTEGER DEFAULT 0, deleted_at TEXT);
+    CREATE TABLE organizer_billing_memberships(user_id INTEGER, role TEXT, active INTEGER, expires_at TEXT, PRIMARY KEY(user_id, role));
+    CREATE TABLE organizer_club_profiles(owner_id INTEGER PRIMARY KEY, name TEXT, description TEXT, entry_fee_cents INTEGER);
+    INSERT INTO users VALUES (1, 'Host', '', 'RO', 0, NULL), (2, 'Paid', '', 'RO', 0, NULL);
+    INSERT INTO organizer_billing_memberships VALUES (1, 'organizer', 1, '2099-01-01T00:00:00Z'), (2, 'organizer', 1, '2099-01-01T00:00:00Z');
+    INSERT INTO organizer_club_profiles VALUES (2, 'Paid Club', '', 250);
+  `);
+  const tenants = createTenantSubdomains({ db, baseDomain: 'openplayers.live' });
+  const free = tenants.ensureClubSlug(1, 'Host Club');
+  const paid = tenants.ensureClubSlug(2, 'Paid Club');
+  assert.equal(tenants.resolveCasinoBySlug(free).entryFeeCents, 0);
+  assert.equal(tenants.resolveCasinoBySlug(paid).entryFeeCents, 250);
+});
+
+test('a profile save that leaves the fee out keeps the saved fee, and a free fee can still be set', () => {
+  const { clubs } = fixture();
+  clubs.updateProfile({ ownerId: 2, actorId: 2, name: 'Paid Club', entryFeeCents: 125 });
+  assert.equal(clubs.updateProfile({ ownerId: 2, actorId: 2, name: 'Renamed Club' }).entryFeeCents, 125, 'renaming does not make a paid Club free');
+  assert.equal(clubs.profile(2, 3).name, 'Renamed Club');
+  assert.equal(clubs.updateProfile({ ownerId: 2, actorId: 2, name: 'Renamed Club', entryFeeCents: 0 }).entryFeeCents, 0, 'an explicit free fee is saved');
+  assert.equal(clubs.updateProfile({ ownerId: 2, actorId: 2, name: 'Renamed Club' }).entryFeeCents, 0);
+});
+
+test('requests still waiting are listed first and counted apart from the page of members', () => {
+  const { clubs, advance } = fixture();
+  assert.deepEqual(clubs.requestJoin({ organizerId: 1, userId: 3 }), { status: 'pending' });
+  advance(60_000);
+  assert.deepEqual(clubs.requestJoin({ organizerId: 1, userId: 4 }), { status: 'pending' });
+  advance(60_000);
+  clubs.respond({ organizerId: 1, actorId: 1, userId: 4, decision: 'approve' });
+  // The newest row is an approved member: the request that still waits comes before it.
+  assert.deepEqual(clubs.members({ organizerId: 1, actorId: 1 }).map((row) => [row.userId, row.status]), [[3, 'pending'], [4, 'approved']]);
+  assert.deepEqual(clubs.members({ organizerId: 1, actorId: 1, limit: 1 }).map((row) => row.userId), [3], 'a short page still shows it');
+  assert.equal(clubs.pendingCount({ organizerId: 1, actorId: 1 }), 1);
+  assert.throws(() => clubs.pendingCount({ organizerId: 1, actorId: 3 }), (e) => e.code === 'owner_required');
+  const panel = read('src/components/OrganizerClubHome.tsx');
+  assert.match(panel, /setRequests\(reqs\.requests\); setPendingCount\(reqs\.pending\);/);
+  assert.doesNotMatch(panel, /const pendingCount = requests\.filter/);
+  assert.match(read('server/index.js'), /pending:organizerClubs\.pendingCount\(\{organizerId:actor\.id,actorId:actor\.id\}\)/);
 });

@@ -50,7 +50,7 @@ export const organizersApi = {
     request<{ tier: ClubSubscriptionTier }>('/api/organizers/me/tiers', 'POST', body),
   vote: (id: number, stars: number) => request<{stars:number}>(`/api/organizers/${id}/vote`, 'POST', {stars}),
   knock: (id: number, message: string) => request<{ status: string }>(`/api/organizers/${id}/knock`, 'POST', { message }),
-  requests: () => request<{ requests: ClubRequest[] }>('/api/organizers/me/requests'),
+  requests: () => request<{ requests: ClubRequest[]; pending: number }>('/api/organizers/me/requests'),
   respond: (userId: number, decision: 'approved' | 'rejected') => request<{ status: string }>(`/api/organizers/me/requests/${userId}/respond`, 'POST', { decision }),
   leave: (id: number) => request<{ status: string }>(`/api/organizers/${id}/leave`, 'POST', {}),
   entry: (id: number, membership?: 'verified', checkoutCents?: number) => request<{ order: ClubOrder; paymentReady: boolean }>(`/api/organizers/${id}/entry`, 'POST', membership ? { membership, checkoutCents } : {}),

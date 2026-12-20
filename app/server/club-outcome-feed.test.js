@@ -1,23 +1,23 @@
 // The bell tells a player what the Club owner decided about a request to join.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
-import { startServer } from './test-helpers.js';
+import { startServer, writeFixture } from './test-helpers.js';
 
 test('the bell lists a Club owner\'s answer to a request to join, and it can be marked read', async () => {
   const server = await startServer();
   try {
     const token = await server.login('DansiDanutz', 'ggpoker');
-    const db = new DatabaseSync(path.join(server.dataDir, 'ggpoker.db'));
-    const player = db.prepare('SELECT id FROM users WHERE nick = ?').get('DansiDanutz').id;
-    const owners = db.prepare('SELECT id, nick FROM users WHERE id <> ? ORDER BY id LIMIT 2').all(player);
-    assert.equal(owners.length, 2, 'the seeded data has two other accounts to own Clubs');
     const decided = new Date(Date.now() - 60_000).toISOString();
-    const add = db.prepare('INSERT INTO organizer_club_members (organizer_id,user_id,status,created_at,updated_at) VALUES (?,?,?,?,?)');
-    add.run(owners[0].id, player, 'approved', decided, decided);
-    add.run(owners[1].id, player, 'rejected', decided, decided);
-    db.close();
+    // The server writes to the same file: the helper waits for its writers instead of failing on a lock.
+    const owners = writeFixture(server.dataDir, (db) => {
+      const player = db.prepare('SELECT id FROM users WHERE nick = ?').get('DansiDanutz').id;
+      const others = db.prepare('SELECT id, nick FROM users WHERE id <> ? ORDER BY id LIMIT 2').all(player);
+      assert.equal(others.length, 2, 'the seeded data has two other accounts to own Clubs');
+      const add = db.prepare('INSERT INTO organizer_club_members (organizer_id,user_id,status,created_at,updated_at) VALUES (?,?,?,?,?)');
+      add.run(others[0].id, player, 'approved', decided, decided);
+      add.run(others[1].id, player, 'rejected', decided, decided);
+      return others;
+    });
 
     const first = (await server.get('/api/notifications', { token })).data;
     const news = first.items.filter((item) => item.kind === 'club');

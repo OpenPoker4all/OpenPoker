@@ -455,7 +455,7 @@ export function createTenantSubdomains({
       previewPath: `/c/${row.slug}`,
       name: clubName,
       description: profile?.description || '',
-      entryFeeCents: profile?.entry_fee_cents ?? 100,
+      entryFeeCents: profile?.entry_fee_cents ?? 0,
       chipUnit: chipSettings?.chip_unit || 'PTS',
       chipUnitNote: chipSettings?.chip_unit_note || '',
       badge,

@@ -3386,7 +3386,7 @@ const server = http.createServer(async (req, res) => {
       }
       const actor = requireUser(req, res); if (!actor) return;
       if (publicUser(actor).is_guest) return json(res, 403, {error:'Sign in to manage club membership.'});
-      if (p === '/api/organizers/me/requests' && req.method === 'GET') return json(res,200,{requests:organizerClubs.members({organizerId:actor.id,actorId:actor.id})});
+      if (p === '/api/organizers/me/requests' && req.method === 'GET') return json(res,200,{requests:organizerClubs.members({organizerId:actor.id,actorId:actor.id}),pending:organizerClubs.pendingCount({organizerId:actor.id,actorId:actor.id})});
       if (req.method !== 'POST') return json(res,405,{error:'Method not allowed.'});
       const body = await readBody(req);
       if (p === '/api/organizers/me/profile') return json(res,200,organizerClubs.updateProfile({ownerId:actor.id,actorId:actor.id,name:body.name,description:body.description,entryFeeCents:body.entryFeeCents}));

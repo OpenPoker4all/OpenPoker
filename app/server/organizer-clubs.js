@@ -6,6 +6,8 @@ import { ensureOrganizerBadge } from './organizer-chip-badges.js';
 const NON_GUEST = `(length(login)<>18 OR substr(login,1,6)<>'guest_' OR substr(login,15,1)<>'-' OR lower(substr(login,7,8) || substr(login,16,3)) NOT GLOB '${'[0-9a-f]'.repeat(11)}')`;
 
 const NOTICE_DAYS = 14;
+// The feed marks at most 50 keys read in one request: Club answers stay well inside that.
+const NOTICE_LIMIT = 20;
 const outcomeNotice = ({ organizerId, status, updatedAt, name }) => ({
   key: `club:${organizerId}:${status}:${updatedAt}`, kind: 'club', icon: status === 'approved' ? '✅' : '✉️',
   title: status === 'approved' ? `You are now a member of ${name}` : `${name} declined your request to join`,
@@ -107,10 +109,12 @@ export function createOrganizerClubs({ db, now = Date.now }) {
     const membershipStatus = viewerId == null || viewerId === ownerId ? null : db.prepare('SELECT status FROM organizer_club_members WHERE organizer_id=? AND user_id=?').get(ownerId, id(viewerId))?.status || null;
     return { ...club, membershipStatus };
   }
-  function updateProfile({ ownerId, actorId, name, description = '', entryFeeCents = 0 }) {
+  function updateProfile({ ownerId, actorId, name, description = '', entryFeeCents }) {
     ownerId = id(ownerId, 'ownerId'); actorId = id(actorId, 'actorId');
     if (actorId !== ownerId) fail('Only the club owner can update this profile.', 403, 'owner_required');
     activeOrganizer(ownerId); name = text(name, 'name', 120); description = text(description, 'description', 1000, { optional: true });
+    // A save that leaves the fee out keeps the saved one: only a Club with no profile yet starts free.
+    if (entryFeeCents === undefined) entryFeeCents = db.prepare('SELECT entry_fee_cents fee FROM organizer_club_profiles WHERE owner_id=?').get(ownerId)?.fee ?? 0;
     if (!validClubEntryFee(entryFeeCents)) fail('Set a free entry or use $0.25 increments up to $1000.');
     const ts = stamp();
     db.prepare(`INSERT INTO organizer_club_profiles(owner_id,name,description,entry_fee_cents,created_at,updated_at) VALUES(?,?,?,?,?,?)
@@ -150,8 +154,14 @@ export function createOrganizerClubs({ db, now = Date.now }) {
   function members({ organizerId, actorId, limit = 50, offset = 0 }) {
     organizerId = id(organizerId, 'organizerId'); if (id(actorId, 'actorId') !== organizerId) fail('Only the club owner can list members.', 403, 'owner_required'); activeOrganizer(organizerId);
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100 || !Number.isSafeInteger(offset) || offset < 0) fail('Invalid pagination.');
+    // Requests still waiting come first, so the owner sees them however many members the Club has.
     return db.prepare(`SELECT m.user_id userId,u.nick,u.avatar,u.country,m.status,m.message,m.created_at createdAt,m.updated_at updatedAt
-      FROM organizer_club_members m JOIN users u ON u.id=m.user_id WHERE m.organizer_id=? ORDER BY m.updated_at DESC,m.user_id LIMIT ? OFFSET ?`).all(organizerId, limit, offset);
+      FROM organizer_club_members m JOIN users u ON u.id=m.user_id WHERE m.organizer_id=? ORDER BY (m.status='pending') DESC,m.updated_at DESC,m.user_id LIMIT ? OFFSET ?`).all(organizerId, limit, offset);
+  }
+  /** How many requests wait for the owner. Counted on its own: the member list is one page of the Club. */
+  function pendingCount({ organizerId, actorId }) {
+    organizerId = id(organizerId, 'organizerId'); if (id(actorId, 'actorId') !== organizerId) fail('Only the club owner can list members.', 403, 'owner_required'); activeOrganizer(organizerId);
+    return db.prepare("SELECT COUNT(*) n FROM organizer_club_members WHERE organizer_id=? AND status='pending'").get(organizerId).n;
   }
   function canEnter(organizerId, userId) {
     try { activeOrganizer(id(organizerId, 'organizerId')); activeUser(id(userId)) || fail('inactive'); } catch { return false; }
@@ -192,7 +202,7 @@ export function createOrganizerClubs({ db, now = Date.now }) {
     return db.prepare(`SELECT m.organizer_id organizerId, m.status, m.updated_at updatedAt, COALESCE(NULLIF(p.name,''),u.nick || ' Club') name
       FROM organizer_club_members m JOIN users u ON u.id=m.organizer_id LEFT JOIN organizer_club_profiles p ON p.owner_id=m.organizer_id
       WHERE m.user_id=? AND m.organizer_id<>m.user_id AND m.status IN ('approved','rejected') AND m.updated_at>=?
-      ORDER BY m.updated_at DESC, m.organizer_id`).all(id(userId), since).map(outcomeNotice);
+      ORDER BY m.updated_at DESC, m.organizer_id LIMIT ?`).all(id(userId), since, NOTICE_LIMIT).map(outcomeNotice);
   }
-  return { signInClubs, outcomeNotices, vote, directory, profile, updateProfile, setChipUnit, requestJoin, respond, approvePaid, leave, members, canEnter };
+  return { signInClubs, outcomeNotices, vote, directory, profile, updateProfile, setChipUnit, requestJoin, respond, approvePaid, leave, members, pendingCount, canEnter };
 }
