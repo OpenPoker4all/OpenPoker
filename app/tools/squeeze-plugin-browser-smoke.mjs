@@ -36,11 +36,20 @@ try {
     localStorage.setItem('ggpoker.token', token); localStorage.setItem('ggpoker.welcomeSeen', '1'); sessionStorage.setItem('ggpoker.entered', '1');
   }, player.token);
   await page.setViewport({ width: 390, height: 844 });
+  // On a phone the plugin sits in a folded Marketplace section: open it as a player would, after every load.
+  const fold = 'details.mp-fold:has(#squeeze-3d-plugin)';
+  const openFold = async () => {
+    await page.waitForSelector(fold);
+    if (!await page.$eval(fold, details => details.open)) await page.click(`${fold} > summary`);
+    await page.waitForSelector(`${fold}[open] #squeeze-3d-plugin`, { visible: true });
+  };
   await page.goto(sandbox.url + '/#/marketplace');
+  await openFold();
   await page.waitForFunction(() => document.querySelector('#squeeze-3d-plugin')?.textContent.includes('Service credits: 10 credits'));
   const click = text => page.evaluate(text => {
     const button = [...document.querySelectorAll('#squeeze-3d-plugin button')].find(b => b.textContent.includes(text));
     if (!button || button.disabled) throw Error(`Button unavailable: ${text}`);
+    if (button.getClientRects().length === 0) throw Error(`Button hidden: ${text}`);
     button.click();
   }, text);
   assert.equal(await page.$eval('#squeeze-3d-plugin button[aria-pressed="true"]', b => b.textContent), 'Use free default');
@@ -51,6 +60,7 @@ try {
   await page.waitForFunction(() => document.querySelector('#squeeze-3d-plugin [role="alert"]'));
   assert.equal(purchases.length, 1);
   await page.reload();
+  await openFold();
   await page.waitForFunction(() => document.querySelector('#squeeze-3d-plugin')?.textContent.includes('Service credits: 9 credits'));
   await click('Renew one month');
   await page.waitForFunction(() => document.querySelector('#squeeze-3d-plugin [role="alert"]')?.textContent.includes('Authentication expired'));
@@ -71,6 +81,7 @@ try {
   await click('Buy lifetime');
   await page.waitForFunction(() => document.querySelector('#squeeze-3d-plugin [role="alert"]'));
   await page.reload();
+  await openFold();
   await page.waitForFunction(() => document.querySelector('#squeeze-3d-plugin')?.textContent.includes('Lifetime access active'));
   await click('Confirm lifetime purchase');
   await page.waitForFunction(() => document.querySelector('#squeeze-3d-plugin')?.textContent.includes('purchased and selected'));
@@ -81,6 +92,7 @@ try {
   await page.removeScriptToEvaluateOnNewDocument(authScript.identifier);
   await page.evaluate(token => { localStorage.setItem('ggpoker.token', token); }, otherToken);
   await page.reload();
+  await openFold();
   await page.waitForFunction(() => document.querySelector('#squeeze-3d-plugin')?.textContent.includes('Service credits: 0 credits'));
   assert.equal(await page.$eval('#squeeze-3d-plugin button[aria-pressed="true"]', b => b.textContent), 'Use free default', 'Second account does not inherit paid selection');
   assert.ok(await page.$eval('#squeeze-3d-plugin', n => n.textContent.includes('No active paid access')));
