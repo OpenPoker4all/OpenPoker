@@ -281,6 +281,10 @@ jobs:
         timeout-minutes: 3
         run: node tools/tournament-roster-browser-smoke.mjs
 
+      - name: Verify a cancelled event shows no prize or guarantee in Chrome
+        timeout-minutes: 3
+        run: node tools/cancelled-event-browser-smoke.mjs
+
       - name: Organizer player funding browser smoke
         timeout-minutes: 3
         working-directory: app
