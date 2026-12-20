@@ -1,0 +1,47 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {rotationRows} from './play-rotation.js';
+
+test('classic Target Stack binds a funded Deepstack seat in the expanded rotation',()=>{
+ const rows=rotationRows(Date.UTC(2026,11,20),{releasedFormats:'all,battle,target,pko'});
+ const i=rows.findIndex(r=>r.key==='target'), source=rows[i];
+ assert.equal(source.targetKey,'deepstack_nlh');
+ const target=rows[i+source.targetOffset];
+ assert.equal(target.key,source.targetKey);
+ assert.equal(source.buyin*6,target.buyin*3);
+});
+
+test('health distinguishes flight waits, breaks, stalls and missing awards',async()=>{
+ const {issue}=await import('./rotation-health.js');
+ const t={status:'running',start_at:'2026-12-20T12:00:00Z',lastHand:null};
+ const now=Date.parse(t.start_at)+600000;
+ assert.match(issue(t,now),/hand/i);
+ assert.equal(issue({...t,ruleset:'play_flip_go',lastHand:now-540000},now),null);
+ assert.match(issue({...t,ruleset:'play_flip_go'},now),/hand/i);
+ assert.equal(issue({...t,payout_curve:'gg',lastHand:now+45*60000},now+49*60000),null);
+ assert.match(issue({...t,status:'completed',awards:0},now),/award/i);
+ assert.match(issue({...t,mode:'SATELLITE'},now),/destination/i);
+});
+
+test('settlement checks ticket references, direct payouts and recovery',async()=>{
+ const { DatabaseSync } = await import('node:sqlite');
+ const { rotationHealth } = await import('./rotation-health.js');
+ const db = new DatabaseSync(':memory:');
+ try {
+  db.exec(`CREATE TABLE tournaments(id, name, mode, start_at, enabled, play_money, target_tournament_id, buyin, fee, entrants, status, bounty_variant);
+    CREATE TABLE play_rotation_slots(id,start_at);
+    CREATE TABLE hands(id,created_at,tournament_id);
+    CREATE TABLE transactions(tournament_id,kind,user_id,reference,currency,amount);
+    CREATE TABLE user_tickets(original_target_tournament_id,user_id,source_reference);
+    INSERT INTO tournaments VALUES ('source','Satellite','SATELLITE','2026-12-20T05:00:00Z',1,1,'target',100,0,2,'completed',null),
+      ('target','Target','STANDARD','2026-12-20T06:00:00Z',1,1,null,200,0,1,'completed',null);
+    INSERT INTO play_rotation_slots SELECT id,start_at FROM tournaments;
+    INSERT INTO transactions VALUES ('source','tourney_buyin',1,'a','PLAY',-200),('source','satellite_win',1,'b','TICKET',1),
+      ('target','satellite_target_redeem',1,'c','TICKET',-1),('target','tourney_win',1,'d','PLAY',199);
+    INSERT INTO user_tickets VALUES ('target',1,'wrong');`);
+  const check=()=>rotationHealth(db,Date.parse('2026-12-20T07:00:00Z')).alerts;
+  assert.deepEqual(check().map(a=>a.reason),['Check payout total','Ticket without a usable seat record']);
+  db.exec("UPDATE user_tickets SET source_reference='b'; UPDATE transactions SET amount=200 WHERE reference='d'");
+  assert.deepEqual(check(),[]);
+ } finally {db.close();}
+});

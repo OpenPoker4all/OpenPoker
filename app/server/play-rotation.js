@@ -85,9 +85,14 @@ export function rotationGameplayActive({ruleset,roomAlive=false,sessionStates=[]
 export function rotationRows(now,{releasedFormats=rotationFormats.map(format=>format.key)}={}){
  const first=Math.ceil(now/HALF);
  const formats=releasedRotationFormats(releasedFormats);
+ // Classic Target Stack seats cost 200 chips. Reuse the scheduled Deepstack
+ // destination only where the release actually includes it.
+ const deepstack=formats.findIndex(f=>f.key==='deepstack_nlh');
+ const distance=(deepstack-formats.findIndex(f=>f.key==='target')+formats.length)%formats.length;
  return Array.from({length:48},(_,i)=>{
    const slot=first+i,f=formats[slot%formats.length];
-   return {...f,id:'play-rotation-'+slot,start_at:new Date(slot*HALF).toISOString()};
+   const link=f.key==='target' && deepstack>=0 && distance>=2 ? {targetKey:'deepstack_nlh',targetOffset:distance} : {};
+   return {...f,...link,id:'play-rotation-'+slot,start_at:new Date(slot*HALF).toISOString()};
  });
 }
 function formatColumns(f,name){

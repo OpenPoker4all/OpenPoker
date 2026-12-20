@@ -406,6 +406,7 @@ export const api = {
     reports: () => request<{ reports: any[] }>('/api/admin/reports'),
     hand: (id: string) => request<{ hand: any }>(`/api/admin/hands/${encodeURIComponent(id)}`),
     reportAction: (id: number, action: 'resolve' | 'dismiss') => request<any>(`/api/admin/reports/${id}`, { method: 'POST', body: JSON.stringify({ action }) }),
+    rotationHealth: () => request<any>('/api/admin/rotation-health'),
     stats: () => request<any>('/api/admin/stats'),
     platform: () => request<any>('/api/admin/platform'),
     tournamentsLive: () => request<any>('/api/admin/tournaments/live'),

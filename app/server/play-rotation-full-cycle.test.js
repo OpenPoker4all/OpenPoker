@@ -271,6 +271,18 @@ test('audit server publishes all formats and seats real opponents at every publi
         if (slots.length >= 48) {
           assert.equal(new Set(slots.map(s => s.format)).size, 19);
           assert.ok(slots.every(s => s.play_money === 1));
+          const targets = db.prepare(`SELECT d.buyin, d.mode, d.start_at > t.start_at future
+            FROM play_rotation_slots s JOIN tournaments t USING(id)
+            LEFT JOIN tournaments d ON d.id=t.target_tournament_id WHERE s.format='target'
+            AND s.id NOT LIKE 'play-rotation-cover-%'`).all();
+          assert.ok(targets.length && targets.every(d=>d.future && d.buyin===200 && d.mode!=='SATELLITE'));
+          const route = '/api/admin/rotation-health';
+          assert.equal((await srv.get(route)).status,401);
+          const token = await srv.login('admin','admin123');
+          const health = await srv.get(route,{token});
+          assert.equal(health.status,200);
+          assert.deepEqual(health.data.alerts,[]);
+          assert.ok(health.data.checked >= 47);
           return;
         }
         await sleep(100);
