@@ -43,5 +43,12 @@ test('settlement checks ticket references, direct payouts and recovery',async()=
   assert.deepEqual(check().map(a=>a.reason),['Check payout total','Ticket without a usable seat record']);
   db.exec("UPDATE user_tickets SET source_reference='b'; UPDATE transactions SET amount=200 WHERE reference='d'");
   assert.deepEqual(check(),[]);
+  db.exec(`UPDATE transactions SET kind='ticket_redeem',reference='ticket:redeem:active' WHERE reference='c';
+    INSERT INTO transactions VALUES ('target','bubble_protection',2,'promo','PLAY',200),
+      ('target','ticket_redeem',3,'ticket:redeem:old','TICKET',-1),
+      (null,'ticket_restore',3,'ticket:restore:old','TICKET',1);`);
+  assert.deepEqual(check(),[]);
+  db.exec("ALTER TABLE tournaments ADD COLUMN ruleset; UPDATE tournaments SET ruleset='play_target_satellite' WHERE id='source'; UPDATE transactions SET amount=-300 WHERE reference='a'");
+  assert.deepEqual(check(),[]);
  } finally {db.close();}
 });

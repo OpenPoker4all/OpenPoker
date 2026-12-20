@@ -6,7 +6,7 @@ const minute = 60000;
 
 export function issue(t, now) {
   const start = Date.parse(t.start_at);
-  if (t.mode === 'SATELLITE' && !t.destination) return 'Missing satellite destination';
+  if (t.mode === 'SATELLITE' && !t.destination && !t.standalone) return 'Missing satellite destination';
   if (t.status === 'completed') {
     if (!t.awards) return 'Missing prize or ticket award';
     if (t.missingSeats) return 'Ticket without a usable seat record';
@@ -39,17 +39,22 @@ export function rotationHealth(db, now = Date.now()) {
   const settlement = db.prepare(`SELECT
     count(*) FILTER(WHERE kind IN ('tourney_win','tourney_payout','tourney_deal','satellite_win') AND amount>0) awards,
     count(*) FILTER(WHERE kind='satellite_win' AND NOT EXISTS
+      (SELECT 1 FROM transactions c WHERE c.user_id=x.user_id AND c.reference='satellite-cashout:'||x.reference||':ticket') AND NOT EXISTS
       (SELECT 1 FROM user_tickets y WHERE y.original_target_tournament_id=? AND y.user_id=x.user_id AND y.source_reference=x.reference)) missingSeats,
-    sum(CASE WHEN kind='bot_entry_grant' THEN 0 WHEN currency='PLAY' THEN amount
+    sum(CASE WHEN kind IN ('bot_entry_grant','bubble_protection') THEN 0
+      WHEN kind='ticket_redeem' AND NOT EXISTS (SELECT 1 FROM transactions r
+        WHERE r.user_id=x.user_id AND r.reference='ticket:restore:'||substr(x.reference,length('ticket:redeem:')+1))
+        THEN -? WHEN currency='PLAY' THEN amount
       WHEN kind='satellite_win' THEN ? WHEN kind='satellite_target_redeem' THEN -? ELSE 0 END) net
     FROM transactions x WHERE tournament_id=?`);
   const alerts = [];
   for (const t of events) {
     if (t.status === 'completed') {
-      const row = settlement.get(t.destination,t.seatPrice || 0,t.buyin,t.id);
+      const row = settlement.get(t.destination,t.buyin+t.fee,t.seatPrice || 0,t.buyin,t.id);
       Object.assign(t,row);
-      // Ocean KO has a variable multiplier subsidy, so an entry sum is not its prize budget.
-      t.mismatch = t.bounty_variant !== 'ocean_ko' && row.net + t.fee*t.entrants !== 0;
+      // Ocean KO uses multiplier subsidies. Target Stack qualifies on chips and may
+      // retire surplus, so check seat delivery instead of imposing a cash pool.
+      t.mismatch = t.bounty_variant !== 'ocean_ko' && t.ruleset !== 'play_target_satellite' && row.net + t.fee*t.entrants !== 0;
     }
     const reason = issue(t,now);
     if (reason) alerts.push({id:t.id,name:t.name,reason});
