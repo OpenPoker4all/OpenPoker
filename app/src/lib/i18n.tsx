@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { subscribePrefs } from './prefsSync';
 import { setAppLanguage } from './appLocale';
-import { isTranslationOf, lookupTranslation, mergeDictionaries } from './i18nTemplate';
+import { isTranslationOf, languageEntries, lookupTranslation, mergeDictionaries } from './i18nTemplate';
 
 export const LANGS: { code: string; label: string }[] = [
   { code: 'en', label: 'English' }, { code: 'ro', label: 'Română' }, { code: 'de', label: 'Deutsch' },
@@ -18,6 +18,10 @@ export const LANGS: { code: string; label: string }[] = [
 
 type Dict = Record<string, Record<string, string>>;
 
+/** Play-page text is kept one file per language, so a player downloads only the language they use. */
+const PLAY_DICTIONARIES = import.meta.glob<{ default: Record<string, string> }>('./i18n-play/*.json');
+type PlayDictionary = { langs: readonly string[]; entries: Dict };
+
 type Ctx = {
   lang: string;
   setLang: (code: string) => void;
@@ -32,15 +36,27 @@ const ATTRS = ['placeholder', 'title', 'aria-label'];
 
 export function I18nProvider({ children }: { children: React.ReactNode }) {
   const [lang, setLangState] = useState<string>(() => localStorage.getItem('ggpoker.language') || 'en');
-  const [dictionary, setDictionary] = useState<Dict | null>(null);
+  const [shared, setDictionary] = useState<Dict | null>(null);
+  const [play, setPlay] = useState<PlayDictionary>({ langs: [], entries: {} });
   useEffect(() => {
-    if (lang === 'en' || dictionary) return;
+    if (lang === 'en' || shared) return;
     let active = true;
     Promise.all([import('./i18n-dict.json'), import('./i18n-dict-screens.json'), import('./i18n-dict-clubs.json'), import('./i18n-dict-onboarding.json'), import('./i18n-admin.json')]).then(([core, screens, clubs, onboarding, admin]) => {
       if (active) setDictionary(mergeDictionaries(core.default, screens.default, clubs.default, onboarding.default, admin.default));
     }).catch(() => { /* Keep the English UI available offline. */ });
     return () => { active = false; };
-  }, [lang, dictionary]);
+  }, [lang, shared]);
+  useEffect(() => {
+    const load = PLAY_DICTIONARIES[`./i18n-play/${lang}.json`];
+    if (!load || play.langs.includes(lang)) return;
+    let active = true;
+    // Languages already used stay loaded: switching back needs them to recognise its own text.
+    load().then((file) => {
+      if (active) setPlay((current) => (current.langs.includes(lang) ? current : { langs: [...current.langs, lang], entries: mergeDictionaries(current.entries, languageEntries(lang, file.default)) }));
+    }).catch(() => { /* Keep the English UI available offline. */ });
+    return () => { active = false; };
+  }, [lang, play.langs]);
+  const dictionary = useMemo(() => (shared ? mergeDictionaries(shared, play.entries) : null), [shared, play.entries]);
   const originals = useRef(new WeakMap<Text, string>()).current;
   const applying = useRef(false);
   const langRef = useRef(lang);
