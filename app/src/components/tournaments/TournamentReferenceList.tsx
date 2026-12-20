@@ -5,7 +5,7 @@ import { Countdown } from '../PageShell';
 import { buyinBandOf, GAME_OPTIONS, phaseOf, PHASE_LABEL, SPEED_OPTIONS, type TournamentFilters } from '../../lib/tournamentFilters';
 import { tournamentFormatBadges } from '../../lib/tournamentBadges';
 import { cashChips } from '../../lib/organizer-chips-api';
-import { freerollWithoutPool } from '../../lib/tournamentPrizes';
+import { emptyPrizePoolText, freerollWithoutPool } from '../../lib/tournamentPrizes';
 import { setRevealOrigin } from '../../lib/revealOrigin';
 import { appLocale } from '../../lib/appLocale';
 
@@ -17,6 +17,9 @@ const prizePoolAmount = (t: any) => {
     : 0;
   return Math.max(Number(t.gtd) || 0, (Number(t.entrants) || 0) * Math.max(0, (Number(t.buyin) || 0) - bountyDeduction));
 };
+
+/** A freeroll with no pool, or a paid event nobody has entered yet: the cell shows a dash, never a zero. */
+const noPrizeYet = (t: any) => freerollWithoutPool(t, prizePoolAmount(t)) || emptyPrizePoolText(t, prizePoolAmount(t), String) !== null;
 
 /** Headline events get the gold plaque row: a prize of 75,000 Play Money or more. */
 const FEATURED_PRIZE = 75_000;
@@ -211,7 +214,7 @@ export function TournamentReferenceList({ list, registered, busy, filters, onCha
                     {fill != null && <i className={'tref-seat-fill heat-' + seatHeat(fill)} style={{ '--fill': fill + '%' } as React.CSSProperties} aria-hidden="true" />}
                   </div>
                   <div className={'tref-prize' + (prizePoolAmount(t) > 0 ? '' : ' empty')}>
-                    <span className="tref-prize-amount">{freerollWithoutPool(t, prizePoolAmount(t)) ? '—' : eventMoney(t, prizePoolAmount(t))}</span>
+                    <span className="tref-prize-amount">{noPrizeYet(t) ? '—' : eventMoney(t, prizePoolAmount(t))}</span>
                     {Number(t.gtd) > 0 && <small className="tref-prize-gtd">GTD</small>}
                   </div>
                 </div>

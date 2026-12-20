@@ -76,6 +76,7 @@ export function OrganizerClubHome({ userId, active, onMembership }: { userId: nu
     catch (failure) { setError(message(failure)); }
     finally { setBusy(false); }
   };
+  const pendingCount = requests.filter(request => request.status === 'pending').length;
   return <section className="ow-card" aria-label="My Casino club settings">
     <div className="ow-section-top">
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -86,8 +87,8 @@ export function OrganizerClubHome({ userId, active, onMembership }: { userId: nu
     </div>
     {error && (club || error !== 'Active organizer membership required.') && <div className="mp-notice mp-notice-error" role="alert">{error}</div>}{notice && <div className="mp-notice mp-notice-success" role="status">{notice}</div>}
     {loading ? <p role="status">Loading your club…</p> : !club ? <div><p>An active Organizer membership is required to publish and manage your club profile.</p><button onClick={onMembership}>Check my membership</button></div> : <>
-      <h3>Member requests</h3><p>Approval gives access to your club. Chips and tickets are separate.</p>
-      {!requests.some(r => r.status === 'pending') && <p className="ow-empty">No requests waiting.</p>}
+      <h3>Member requests{pendingCount > 0 && <span className="org-count">{pendingCount}</span>}</h3><p>Approval gives access to your club. Chips and tickets are separate.</p>
+      {!pendingCount && <p className="ow-empty">No requests waiting.</p>}
       <ul className="ow-members">{[...requests].sort((a,b) => Number(b.status === 'pending') - Number(a.status === 'pending')).map(request => <li key={request.userId}><div><strong>{request.nick}</strong><span>Account #{request.userId} · {request.status}</span>{request.message && <p>{request.message}</p>}</div>{request.status === 'pending' && <div className="ow-actions"><button disabled={busy} onClick={() => void respond(request, 'approved')}>Approve</button><button disabled={busy} onClick={() => void respond(request, 'rejected')}>Reject</button></div>}</li>)}</ul>
       <h3>Public club page</h3>
       <div className="ow-actions">

@@ -195,6 +195,8 @@ try {
   checks.push('Session terms accepted explicitly; 10,000 lent, 7,000 returned, $3 due; retries and provider failure preserve all 100,000 chips');
   for (const width of [320,390,1280]) {
     await borrowerPage.setViewport({width,height:950});
+    // A former member's panel is drawn once its data has loaded, and a new width can mount the page again.
+    await borrowerPage.waitForSelector('.session-credit-panel');
     await borrowerPage.$eval('.session-credit-panel',node=>node.scrollIntoView({block:'start'}));
     assert.ok(await borrowerPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     await borrowerPage.screenshot({path:path.join(artifacts,`session-${width}.png`),fullPage:true});

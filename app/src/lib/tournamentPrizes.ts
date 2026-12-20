@@ -93,6 +93,25 @@ export function freerollWithoutPool(
   return String(t.mode ?? '').toUpperCase() !== 'SATELLITE' && !(Number(pool) > 0);
 }
 
+export const POOL_GROWS_TEXT = 'Grows as players register';
+
+/**
+ * What a paid event shows instead of "0.00" while its pool is empty: its guarantee, or that the
+ * pool grows with each entry. The server pool is at least the guarantee, so the guarantee line
+ * only appears when a caller holds the event row without a computed pool. Null when the pool
+ * has an amount, for freerolls (see freerollWithoutPool) and for satellites, which pay seats.
+ */
+export function emptyPrizePoolText(
+  t: { buyin?: unknown; fee?: unknown; gtd?: unknown; mode?: unknown } | null | undefined,
+  pool: unknown,
+  formatMoney: (amount: number) => string,
+): string | null {
+  if (!t || !(Number(t.buyin) > 0 || Number(t.fee) > 0) || Number(pool) > 0) return null;
+  if (String(t.mode ?? '').toUpperCase() === 'SATELLITE') return null;
+  const guarantee = Number(t.gtd) || 0;
+  return guarantee > 0 ? `${formatMoney(guarantee)} guaranteed` : POOL_GROWS_TEXT;
+}
+
 /** The table's prize text: a satellite's tickets, Play Money chips, or money for other wallets. */
 export function tablePrizeText(
   tournament: { payouts?: readonly PayoutRow[]; playersLeft?: number | null; prizePool?: number },

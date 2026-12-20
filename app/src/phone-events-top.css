@@ -31,7 +31,7 @@
   .me-tile-emblem { width: 48px; height: 48px; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .6)) drop-shadow(0 0 10px color-mix(in srgb, var(--tile-accent) 55%, transparent)); }
   .me-tile b {
     max-width: 100%; white-space: normal; line-height: 1.1;
-    padding: 2px 6px; border-radius: 8px; font-size: 10px;
+    padding: 2px 5px; border-radius: 8px; font-size: 12px; letter-spacing: -.01em;
     background: rgba(0, 0, 0, .38); border: 1px solid rgba(255, 255, 255, .1);
   }
   .me-tile.on { border-color: var(--ph-gold); box-shadow: 0 0 0 1px var(--ph-gold), 0 0 22px -4px rgba(242, 196, 92, .7), inset 0 1px 0 rgba(255, 255, 255, .1); }
@@ -67,7 +67,7 @@
   }
   .me .series-chip.has-art::before { background: linear-gradient(180deg, transparent 55%, rgba(10, 3, 16, .55)); }
   .me .series-chip.has-art .series-chip-label {
-    padding: 1px 7px; border-radius: 999px; font-size: 10px; line-height: 1.35; letter-spacing: .01em;
+    padding: 1px 6px; border-radius: 999px; font-size: 12px; line-height: 1.35; letter-spacing: 0;
     background: rgba(10, 4, 16, .72); border: 1px solid rgba(242, 196, 92, .35);
     text-shadow: none; box-shadow: 0 2px 6px rgba(0, 0, 0, .5);
   }

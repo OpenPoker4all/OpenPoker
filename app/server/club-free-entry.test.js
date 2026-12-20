@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { createOrganizerClubs } from './organizer-clubs.js';
+
+const DAY = 86_400_000;
+const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+
+function fixture() {
+  const db = new DatabaseSync(':memory:');
+  db.exec(`
+    CREATE TABLE users(id INTEGER PRIMARY KEY,login TEXT,nick TEXT,avatar TEXT,country TEXT,banned INTEGER DEFAULT 0,deleted_at TEXT,email TEXT);
+    INSERT INTO users VALUES (1,'host','Host','','RO',0,NULL,''),(2,'other','Other','','US',0,NULL,''),(3,'player','Player','','GB',0,NULL,''),(4,'friend','Friend','','CA',0,NULL,'');
+    CREATE TABLE organizer_billing_memberships(user_id INTEGER,role TEXT,active INTEGER,expires_at TEXT,PRIMARY KEY(user_id,role));
+    INSERT INTO organizer_billing_memberships VALUES (1,'organizer',1,'2026-03-01T00:00:00.000Z'),(2,'organizer',1,'2026-03-01T00:00:00.000Z');
+    CREATE TABLE tables(id TEXT PRIMARY KEY,owner_id INTEGER,private INTEGER,play_money INTEGER);
+    CREATE TABLE hands(id INTEGER PRIMARY KEY,table_id TEXT,created_at TEXT);
+    CREATE TABLE tournaments(id TEXT PRIMARY KEY,owner_id INTEGER,private INTEGER,play_money INTEGER,start_at TEXT,entrants INTEGER,status TEXT);
+    CREATE TABLE organizer_chip_journals(id INTEGER PRIMARY KEY,organizer_id INTEGER,kind TEXT,amount INTEGER,created_at TEXT);
+  `);
+  let time = Date.parse('2026-02-01T00:00:00.000Z');
+  return { db, clubs: createOrganizerClubs({ db, now: () => time }), advance: (ms) => { time += ms; } };
+}
+
+test('a Club with no saved profile is free, so a player can ask to join', () => {
+  const { clubs } = fixture();
+  assert.equal(clubs.profile(1, 3).entryFeeCents, 0);
+  assert.equal(clubs.directory().clubs.find((club) => club.ownerId === 1).entryFeeCents, 0);
+  assert.deepEqual(clubs.requestJoin({ organizerId: 1, userId: 3 }), { status: 'pending' });
+});
+
+test('saving a profile without a fee makes the Club free; a saved fee is kept exactly', () => {
+  const { clubs, db } = fixture();
+  assert.equal(clubs.updateProfile({ ownerId: 1, actorId: 1, name: 'Free Club' }).entryFeeCents, 0);
+  assert.equal(clubs.updateProfile({ ownerId: 2, actorId: 2, name: 'Paid Club', entryFeeCents: 125 }).entryFeeCents, 125);
+  assert.equal(clubs.profile(2, 3).entryFeeCents, 125);
+  assert.throws(() => clubs.requestJoin({ organizerId: 2, userId: 3 }), (e) => e.code === 'payment_required');
+  // A row written without a fee (as older code paths might) starts free in a new database.
+  db.prepare("INSERT INTO organizer_club_profiles(owner_id,name,created_at,updated_at) VALUES(3,'Bare','x','x')").run();
+  assert.equal(db.prepare('SELECT entry_fee_cents fee FROM organizer_club_profiles WHERE owner_id=3').get().fee, 0);
+});
+
+test('admin provisioning and both owner forms start a new Club at $0', () => {
+  assert.match(read('server/admin-provisioning.js'), /const DEFAULT_ENTRY_FEE_CENTS = 0;/);
+  assert.match(read('src/pages/Admin.tsx'), /description: '', entryFee: '0\.00', nervixpayMerchantId/);
+  const page = read('src/pages/Organizers.tsx');
+  assert.match(page, /useState\(\{ name: '', description: '', entryFeeCents: 0 \}\)/);
+  assert.doesNotMatch(page, /The default is \$1/);
+  assert.match(page, /New Clubs start free/);
+});
+
+test('a player learns that the owner approved or declined the request', () => {
+  const f = fixture();
+  f.clubs.updateProfile({ ownerId: 1, actorId: 1, name: 'Free Club', entryFeeCents: 0 });
+  f.clubs.requestJoin({ organizerId: 1, userId: 3 });
+  f.clubs.requestJoin({ organizerId: 1, userId: 4 });
+  assert.deepEqual(f.clubs.outcomeNotices(3), [], 'a waiting request is not news yet');
+  f.advance(1000); f.clubs.respond({ organizerId: 1, actorId: 1, userId: 3, decision: 'approve' });
+  f.advance(1000); f.clubs.respond({ organizerId: 1, actorId: 1, userId: 4, decision: 'reject' });
+  const [approved] = f.clubs.outcomeNotices(3);
+  assert.equal(approved.kind, 'club');
+  assert.equal(approved.title, 'You are now a member of Free Club');
+  assert.equal(approved.link, '/organizers?club=1');
+  assert.match(approved.key, /^club:1:approved:/);
+  const [declined] = f.clubs.outcomeNotices(4);
+  assert.equal(declined.title, 'Free Club declined your request to join');
+  assert.equal(declined.link, '/organizers?club=1');
+  assert.notEqual(declined.key, approved.key);
+  // A new decision is a new notice; old news fades after two weeks; leaving is not news.
+  f.advance(15 * DAY); assert.deepEqual(f.clubs.outcomeNotices(4), []);
+  f.clubs.leave({ organizerId: 1, userId: 3 }); assert.deepEqual(f.clubs.outcomeNotices(3), []);
+});
+
+test('the Club dialog shows money panels only to people with a stake and states a declined request', () => {
+  const page = read('src/pages/Organizers.tsx');
+  assert.match(page, /<OrganizerFunding [^>]*hideWhenEmpty=\{!isOwner && !isMember\}/);
+  assert.match(page, /<OrganizerCashOut [^>]*hideWhenEmpty=\{!isMember\}/);
+  assert.match(page, /selected\.membershipStatus === 'rejected' && <p>The Organizer declined your last request\. You can ask again after 24 hours\.<\/p>/);
+  const funding = read('src/components/OrganizerFunding.tsx');
+  assert.match(funding, /if \(hideWhenEmpty && !error && !hasStake\) return null;/);
+  const cashOut = read('src/components/OrganizerCashOut.tsx');
+  assert.match(cashOut, /if \(hideWhenEmpty && !error && !\(balance > 0 \|\| rows\.length\)\) return null;/);
+});
+
+test('a free Club leads with the free request and shows one error', () => {
+  const page = read('src/pages/Organizers.tsx');
+  const join = page.slice(page.indexOf('className="org-join"'), page.indexOf(') : null;', page.indexOf('className="org-join"')));
+  assert.doesNotMatch(join, /\{error && <p role="alert">/);
+  const free = join.slice(join.indexOf("selected.entryFeeCents === 0 ?"), join.indexOf("selected.membershipStatus === 'pending' ? <p>Your request to join is waiting"));
+  assert.ok(free.indexOf('Request to join for free') < free.indexOf('<details className="org-optional">'));
+  assert.match(free, /<details className="org-optional"><summary>Optional verified membership<\/summary>/);
+  assert.equal((free.match(/className="org-primary"/g) || []).length, 1, 'one primary action');
+});
+
+test('owners see how many people are waiting', () => {
+  assert.match(read('src/pages/Organizers.tsx'), /<h3>Requests to join\{pendingCount > 0 && <span className="org-count">\{pendingCount\}<\/span>\}<\/h3>/);
+  assert.match(read('src/components/OrganizerClubHome.tsx'), /<h3>Member requests\{pendingCount > 0 && <span className="org-count">\{pendingCount\}<\/span>\}<\/h3>/);
+  assert.match(read('src/organizers.css'), /\.org-count \{/);
+});

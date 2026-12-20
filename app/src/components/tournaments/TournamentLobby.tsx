@@ -13,7 +13,7 @@ import {
   InfoPanel, InfoTip, PlayersPanel, PrizePanel, PropBetPanel, RulesPanel, SatellitesPanel, StructurePanel, TablesPanel,
 } from './TournamentLobbyPanels';
 import { appLocale } from '../../lib/appLocale';
-import { formatSatelliteTicket, freerollWithoutPool } from '../../lib/tournamentPrizes';
+import { emptyPrizePoolText, formatSatelliteTicket, freerollWithoutPool } from '../../lib/tournamentPrizes';
 
 const REFRESH_MS = 10_000;
 type LeftTab = 'rules' | 'satellites' | 'propbet';
@@ -279,6 +279,7 @@ export function TournamentLobby(props: Props) {
   const field=live.flipEntries?.goQualifiers ?? live.flipEntries?.players ?? live.entrants;
   const left_ = live.status === 'running' && d?.playersLeft ? `${d.playersLeft.toLocaleString(appLocale())} / ${Number(field).toLocaleString(appLocale())}` : Number(field).toLocaleString(appLocale());
   const pool = d?.prizePool ?? (chipEvent ? Number(live.entrants || 0) * Number(live.buyin || 0) : Math.max(live.gtd || 0, 0));
+  const emptyPool = emptyPrizePoolText(live, pool, financial);
 
   // Portalled to <body> so it sits above the desktop page shell and the phone shell alike.
   return createPortal(
@@ -294,7 +295,7 @@ export function TournamentLobby(props: Props) {
           </div>
           <div className="tl-pool">
             {live.mode === 'SATELLITE' ? <><small>Prize Pool</small><b>{formatSatelliteTicket(live.ticket, satelliteTarget?.name)}</b></>
-              : !freerollWithoutPool(live, pool) && <><small>Prize Pool</small><b>{financial(pool)}</b></>}
+              : !freerollWithoutPool(live, pool) && <><small>Prize Pool</small>{emptyPool ? <small>{emptyPool}</small> : <b>{financial(pool)}</b>}</>}
             <dl>
               <div><dt>Buy-in</dt><dd>{live.buyin + live.fee ? financial(live.buyin + live.fee) : 'Freeroll'}</dd></div>
               {!chipEvent && <div><dt>Guaranteed</dt><dd>{live.gtd ? financial(live.gtd) : '—'}</dd></div>}

@@ -5,6 +5,14 @@ import { createTenantSubdomains } from './tenant-subdomains.js';
 import { ensureOrganizerBadge } from './organizer-chip-badges.js';
 const NON_GUEST = `(length(login)<>18 OR substr(login,1,6)<>'guest_' OR substr(login,15,1)<>'-' OR lower(substr(login,7,8) || substr(login,16,3)) NOT GLOB '${'[0-9a-f]'.repeat(11)}')`;
 
+const NOTICE_DAYS = 14;
+const outcomeNotice = ({ organizerId, status, updatedAt, name }) => ({
+  key: `club:${organizerId}:${status}:${updatedAt}`, kind: 'club', icon: status === 'approved' ? '✅' : '✉️',
+  title: status === 'approved' ? `You are now a member of ${name}` : `${name} declined your request to join`,
+  body: status === 'approved' ? 'Open the Club to see its tables.' : 'You can ask again after 24 hours.',
+  link: `/organizers?club=${organizerId}`, created_at: updatedAt,
+});
+
 function fail(message, status = 400, code = 'organizer_club_invalid') {
   throw Object.assign(new Error(message), { status, code });
 }
@@ -24,7 +32,7 @@ export function createOrganizerClubs({ db, now = Date.now }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS organizer_club_profiles (
       owner_id INTEGER PRIMARY KEY REFERENCES users(id), name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '',
-      entry_fee_cents INTEGER NOT NULL DEFAULT 100 CHECK(entry_fee_cents BETWEEN 0 AND 100000),
+      entry_fee_cents INTEGER NOT NULL DEFAULT 0 CHECK(entry_fee_cents BETWEEN 0 AND 100000),
       created_at TEXT NOT NULL, updated_at TEXT NOT NULL
     );
     CREATE TABLE IF NOT EXISTS organizer_club_members (
@@ -83,7 +91,7 @@ export function createOrganizerClubs({ db, now = Date.now }) {
     const casinoUrl = slug ? `https://${slug}.${tenants.baseDomain}` : '';
     const previewPath = slug ? `/c/${slug}` : '';
     const badge = ensureOrganizerBadge(db, ownerId, clubName);
-    return { ownerId, membershipActive: true, nick: user.nick, avatar: user.avatar || '', country: user.country || '', name: clubName, slug, casinoUrl, previewPath, description: profile?.description || '', entryFeeCents: profile?.entry_fee_cents ?? 100, chipUnit: chipSettings?.chip_unit || 'PTS', chipUnitNote: chipSettings?.chip_unit_note || '', badge, memberCount, hands30d, tournamentEntrants30d: tourneys.entrants, maxTournamentEntrants: tourneys.maximum, cashChipRake30d: rake30d, score, reputation, pluginsUsed, breakdown };
+    return { ownerId, membershipActive: true, nick: user.nick, avatar: user.avatar || '', country: user.country || '', name: clubName, slug, casinoUrl, previewPath, description: profile?.description || '', entryFeeCents: profile?.entry_fee_cents ?? 0, chipUnit: chipSettings?.chip_unit || 'PTS', chipUnitNote: chipSettings?.chip_unit_note || '', badge, memberCount, hands30d, tournamentEntrants30d: tourneys.entrants, maxTournamentEntrants: tourneys.maximum, cashChipRake30d: rake30d, score, reputation, pluginsUsed, breakdown };
   };
   function directory({ limit = 20, offset = 0, search = '', rank = true } = {}) {
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100 || !Number.isSafeInteger(offset) || offset < 0) fail('Invalid pagination.');
@@ -99,7 +107,7 @@ export function createOrganizerClubs({ db, now = Date.now }) {
     const membershipStatus = viewerId == null || viewerId === ownerId ? null : db.prepare('SELECT status FROM organizer_club_members WHERE organizer_id=? AND user_id=?').get(ownerId, id(viewerId))?.status || null;
     return { ...club, membershipStatus };
   }
-  function updateProfile({ ownerId, actorId, name, description = '', entryFeeCents = 100 }) {
+  function updateProfile({ ownerId, actorId, name, description = '', entryFeeCents = 0 }) {
     ownerId = id(ownerId, 'ownerId'); actorId = id(actorId, 'actorId');
     if (actorId !== ownerId) fail('Only the club owner can update this profile.', 403, 'owner_required');
     activeOrganizer(ownerId); name = text(name, 'name', 120); description = text(description, 'description', 1000, { optional: true });
@@ -178,5 +186,13 @@ export function createOrganizerClubs({ db, now = Date.now }) {
         AND u.banned=0 AND u.deleted_at IS NULL AND b.active=1 AND julianday(b.expires_at)>julianday(?)
       ORDER BY m.updated_at DESC, m.organizer_id`).all(userId, stamp());
   }
-  return { signInClubs, vote, directory, profile, updateProfile, setChipUnit, requestJoin, respond, approvePaid, leave, members, canEnter };
+  // The notifications feed reads these, so a player hears the owner's answer without reopening the Club.
+  function outcomeNotices(userId, { days = NOTICE_DAYS } = {}) {
+    const since = new Date(now() - days * DAY).toISOString();
+    return db.prepare(`SELECT m.organizer_id organizerId, m.status, m.updated_at updatedAt, COALESCE(NULLIF(p.name,''),u.nick || ' Club') name
+      FROM organizer_club_members m JOIN users u ON u.id=m.organizer_id LEFT JOIN organizer_club_profiles p ON p.owner_id=m.organizer_id
+      WHERE m.user_id=? AND m.organizer_id<>m.user_id AND m.status IN ('approved','rejected') AND m.updated_at>=?
+      ORDER BY m.updated_at DESC, m.organizer_id`).all(id(userId), since).map(outcomeNotice);
+  }
+  return { signInClubs, outcomeNotices, vote, directory, profile, updateProfile, setChipUnit, requestJoin, respond, approvePaid, leave, members, canEnter };
 }

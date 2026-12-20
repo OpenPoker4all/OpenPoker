@@ -5638,6 +5638,7 @@ const server = http.createServer(async (req, res) => {
       const prizes = db.prepare(`SELECT id, amount, memo, created_at FROM transactions
         WHERE user_id = ? AND kind = 'daily_leaderboard' AND created_at >= datetime('now', ?) ORDER BY id DESC LIMIT 10`).all(u.id, `-${NOTICE_DAYS} days`);
       for (const row of prizes) items.push(prizeNoticeItem(row));
+      for (const item of organizerClubs.outcomeNotices(u.id)) items.push(item);
       if (!dailyClaimed) items.push({ key: `bonus:daily:${new Date().toISOString().slice(0, 10)}`, kind: 'bonus', icon: '🎁', title: 'Daily freebie is ready', body: 'Claim it in the Cashier.', link: '/cashier', created_at: new Date().toISOString() });
       const read = new Set(db.prepare('SELECT item_key FROM notification_reads WHERE user_id = ?').all(u.id).map((r) => r.item_key));
       const withRead = items.map((i) => ({ ...i, read: read.has(i.key) }));

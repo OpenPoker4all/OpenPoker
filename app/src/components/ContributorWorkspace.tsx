@@ -6,6 +6,20 @@ import '../contributor.css';
 
 const REPO = 'https://github.com/OpenPoker4all/OpenPoker';
 const MAX_OFFER_CENTS = 9_000_000_000;
+// Both targets are sibling panels on the Creator Studio page, the only place this workspace is shown to creators.
+const showPanel = (id: string) => document.getElementById(id)?.scrollIntoView({ block: 'start' });
+
+/** The server refuses a submission without both; say so before the creator fills in the form. */
+function SubmissionRequirements() {
+  return <section className="contributor-steps" aria-labelledby="contributor-steps-title">
+    <h3 id="contributor-steps-title">Before you can submit</h3>
+    <ol>
+      <li><strong>Creator membership.</strong> Activate it with service credits. <button type="button" className="mp-button mp-button-secondary" onClick={() => showPanel('creator-membership')}>Go to membership</button></li>
+      <li><strong>Approved publisher profile.</strong> Register it, then wait for the team to approve it. <button type="button" className="mp-button mp-button-secondary" onClick={() => showPanel('marketplace-publisher-title')}>Go to publisher profile</button></li>
+      <li><strong>A tested pull request.</strong> Then submit it with the form below. Submitting is free.</li>
+    </ol>
+  </section>;
+}
 
 function offerCents(value: string) {
   if (!/^\d+(?:\.\d{1,2})?$/.test(value)) return null;
@@ -47,6 +61,7 @@ export function ContributorWorkspace({ admin = false }: { admin?: boolean }) {
   return <section id={admin ? undefined : 'creator-submissions'} className="contributor-workspace" aria-label={admin ? 'Contributor review queue' : 'Contributor workspace'}>
     <h2>{admin ? 'Contributor review queue' : 'Build and test in Play Money'}</h2>
     {!admin && <>
+      <SubmissionRequirements />
       <p>Develop browser features, server rules and new games in your own clone. Local development and Play Money testing are free. Submitting for official review requires an active $9/month Contributor membership and an approved publisher profile registered to this account.</p>
       <ol><li>Clone OpenPlayers, install its dependencies and run <code>cd app && pnpm sandbox</code>.</li><li>Implement your feature, add tests and a free Play Money entry point.</li><li>Open a ready-for-review GitHub PR targeting OpenPoker <code>main</code>. Submit the exact commit only after its PR CI passes.</li><li>After the PR is merged, its plugin registration must be included in the running release before an admin can publish the free listing.</li></ol>
       <p><a href={`${REPO}/blob/main/docs/CONTRIBUTOR_SANDBOX.md`} target="_blank" rel="noreferrer">Contributor guide</a> · <a href={`${REPO}/compare`} target="_blank" rel="noreferrer">Open a pull request</a></p>
@@ -77,16 +92,16 @@ export function ContributorWorkspace({ admin = false }: { admin?: boolean }) {
           <label className="contributor-check"><input type="checkbox" checked={offerConfirmed[row.id] || false} onChange={(e) => setOfferConfirmed({ ...offerConfirmed, [row.id]: e.target.checked })} />I explicitly authorize a one-time USD offer assigned to the publisher recorded on this submission. This does not promise a sale or earnings.</label>
         </>}
         <div className="contributor-actions">
-          {row.status === 'submitted' && ([['approve', 'Approve'], ['reject', 'Reject']] as const).map(([operation, label]) => <button type="button" key={operation} disabled={!reasons[row.id]?.trim() || (operation === 'approve' && !confirmed[row.id])} onClick={() => void action(() => contributorApi.review(row.id, { action: operation as 'approve' | 'reject', reason: reasons[row.id], authorConfirmed: !!confirmed[row.id] }), operation === 'approve' ? 'Submission approved.' : 'Submission rejected.')}>{label}</button>)}
-          {row.status === 'approved' && <button type="button" disabled={!reasons[row.id]?.trim()} onClick={() => void action(() => contributorApi.review(row.id, { action: 'publish', reason: reasons[row.id], authorConfirmed: false }), 'Free listing published. Paid offers require a separate action.')}>Publish free listing</button>}
+          {row.status === 'submitted' && ([['approve', 'Approve'], ['reject', 'Reject']] as const).map(([operation, label]) => <button type="button" key={operation} className={operation === 'approve' ? 'btn btn-gold btn-sm' : 'btn btn-red btn-sm'} disabled={!reasons[row.id]?.trim() || (operation === 'approve' && !confirmed[row.id])} onClick={() => void action(() => contributorApi.review(row.id, { action: operation as 'approve' | 'reject', reason: reasons[row.id], authorConfirmed: !!confirmed[row.id] }), operation === 'approve' ? 'Submission approved.' : 'Submission rejected.')}>{label}</button>)}
+          {row.status === 'approved' && <button type="button" className="btn btn-gold btn-sm" disabled={!reasons[row.id]?.trim()} onClick={() => void action(() => contributorApi.review(row.id, { action: 'publish', reason: reasons[row.id], authorConfirmed: false }), 'Free listing published. Paid offers require a separate action.')}>Publish free listing</button>}
           {row.status === 'published' && <>
-            <button type="button" disabled={!reasons[row.id]?.trim() || !offerConfirmed[row.id] || offerCents(offerPrices[row.id] || '') === null} onClick={() => {
+            <button type="button" className="btn btn-gold btn-sm" disabled={!reasons[row.id]?.trim() || !offerConfirmed[row.id] || offerCents(offerPrices[row.id] || '') === null} onClick={() => {
               const priceCents = offerCents(offerPrices[row.id] || '');
               if (priceCents === null) return;
               setOfferConfirmed({ ...offerConfirmed, [row.id]: false });
               void action(() => contributorApi.review(row.id, { action: 'offer', reason: reasons[row.id], authorConfirmed: false, priceCents }), 'One-time offer recorded for the submission publisher.');
             }}>Create one-time offer</button>
-            <button type="button" disabled={!reasons[row.id]?.trim()} onClick={() => void action(() => contributorApi.review(row.id, { action: 'revoke', reason: reasons[row.id], authorConfirmed: false }), 'Published listing revoked.')}>Revoke listing</button>
+            <button type="button" className="btn btn-red btn-sm" disabled={!reasons[row.id]?.trim()} onClick={() => void action(() => contributorApi.review(row.id, { action: 'revoke', reason: reasons[row.id], authorConfirmed: false }), 'Published listing revoked.')}>Revoke listing</button>
           </>}
         </div>
       </fieldset>}

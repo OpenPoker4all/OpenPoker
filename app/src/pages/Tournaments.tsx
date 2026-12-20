@@ -3,7 +3,7 @@ import {FlipTableScene} from '../components/tournaments/FlipTableScene';
 import {FlipParticipantTable} from '../components/tournaments/FlipParticipantTable';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../lib/api';
-import { playName, tournamentMoney, usesWholePlayChips } from '../lib/tournamentMoney';
+import { playName, registrationAmountText, tournamentMoney, usesWholePlayChips } from '../lib/tournamentMoney';
 import { useApp } from '../lib/store';
 import { sound } from '../lib/sound';
 import { Countdown, PageShell } from '../components/PageShell';
@@ -97,10 +97,11 @@ export function Tournaments() {
   }, [route]);
 
   const registered: string[] = data?.registered || [];
-  const list = useMemo(
-    () => (data ? orderTournamentLobby(filterTournaments(data.tournaments.map((t: any) => chipAccount?.tournaments.some((row) => row.id === t.id) ? { ...t, chip_economy: true } : t), { ...filters, registered: data.registered || [], nowMs: Date.now() })) : []),
-    [data, filters, chipAccount],
-  );
+  const list = useMemo(() => {
+    if (!data) return [];
+    const nowMs = Date.now();
+    return orderTournamentLobby(filterTournaments(data.tournaments.map((t: any) => chipAccount?.tournaments.some((row) => row.id === t.id) ? { ...t, chip_economy: true } : t), { ...filters, registered: data.registered || [], nowMs }), nowMs);
+  }, [data, filters, chipAccount]);
 
   const updateFilters = (patch: Partial<TournamentFilters>) => {
     setFilters((prev) => {
@@ -148,7 +149,7 @@ export function Tournaments() {
       // The seat is committed: announce it before any optional lookup can fail.
       announceEntriesChanged();
       sound.play('coin');
-      toast({ kind: 'success', title: 'Registered', body: `${playName(t.name)} · ${chipEvent ? cashChips(chipEvent.buyin + chipEvent.fee) : tournamentMoney(t, (t.buyin + t.fee) * (entry?.stacks ?? 1) * (entry?.flights?.length ?? 1))}` });
+      toast({ kind: 'success', title: 'Registered', body: `${playName(t.name)} · ${chipEvent ? cashChips(chipEvent.buyin + chipEvent.fee) : registrationAmountText(t, (t.buyin + t.fee) * (entry?.stacks ?? 1) * (entry?.flights?.length ?? 1))}` });
       if (offer?.id === t.id) {
         setOffer(null);
         try { setDetail((await api.tournament(t.id)).tournament); }
