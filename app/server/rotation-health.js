@@ -16,14 +16,14 @@ export function issue(t, now) {
   if (t.status === 'registering') return now > start + 2 * minute ? 'Start overdue' : null;
   if (t.status !== 'running') return 'Unexpected tournament status';
   if (now - (t.lastHand ?? start) < 5 * minute) return null;
-  if (!t.lastHand) {
-    if (t.firstFlight && now < flipFlightClosesAt(t,t.firstFlight) + 5 * minute) return null;
-    return 'No first hand';
+  if (t.ruleset === 'play_flip_go' && t.stacks) {
+    // Solo flights qualify without a deal. Use only multi-player flight deadlines
+    // and the Go start to distinguish scheduled waits from a stuck game.
+    const expected = [...t.dealFlights.map(f => flipFlightClosesAt(t, f)), flipGoStartsAt(t)];
+    const pending = expected.find(at => at > (t.lastHand ?? 0));
+    if (pending && now < pending + 5 * minute && (!t.lastHand || t.flightIdle)) return null;
   }
-  // Flip flights can be 15 minutes apart. Once Go begins use the normal grace period.
-  if (t.ruleset === 'play_flip_go' && now < flipGoStartsAt(t) + 5 * minute) {
-    return now - t.lastHand > 18 * minute ? 'Flight overdue' : null;
-  }
+  if (!t.lastHand) return 'No first hand';
   const schedule = breakSchedule(t);
   const resting = time => t.payout_curve === 'gg'
     ? nextBreakWindow({...t,...schedule}, time)?.active : breakState(schedule,time).onBreak;
@@ -52,20 +52,24 @@ export function rotationHealth(db, now = Date.now()) {
     FROM transactions x WHERE tournament_id=?`);
   const alerts = [];
   for (const t of events) {
-    if (t.status === 'running' && !t.lastHand && t.ruleset === 'play_flip_go') {
-      t.firstFlight = db.prepare("SELECT min(flight) first FROM flip_play_entries WHERE tournament_id=? AND status IN ('paid','consumed')").get(t.id).first;
+    if (t.ruleset === 'play_flip_go' && ['running','completed'].includes(t.status)) {
+      const flights = db.prepare(`SELECT flight, count(*) stacks, count(DISTINCT user_id) players
+        FROM flip_play_entries WHERE tournament_id=? AND status IN ('paid','consumed')
+        GROUP BY flight ORDER BY flight`).all(t.id);
+      t.stacks = flights.reduce((sum,f) => sum + f.stacks, 0);
+      t.dealFlights = flights.filter(f=>f.players>=2).map(f=>f.flight);
+      if (t.status === 'running' && t.lastHand && now < flipGoStartsAt(t) + 5 * minute) {
+        t.flightIdle = !db.prepare(`SELECT 1 FROM flip_event_tables f JOIN flip_sessions s ON s.id=f.session
+          WHERE f.event=? AND s.state NOT IN ('finalized','cancelled') LIMIT 1`).get(t.id);
+      }
     }
     if (t.status === 'completed') {
       const row = settlement.get(t.destination,t.buyin+t.fee,t.seatPrice || 0,t.buyin,t.id);
       Object.assign(t,row);
       // Ocean KO uses multiplier subsidies. Target Stack qualifies on chips and may
       // retire surplus, so check seat delivery instead of imposing a cash pool.
-      let overlay = 0;
-      if (t.ruleset === 'play_flip_go' && t.gtd > 0) {
-        const {n} = db.prepare("SELECT count(*) n FROM flip_play_entries WHERE tournament_id=? AND status IN ('paid','consumed')").get(t.id);
-        if (n) overlay = Math.max(0, t.gtd - n*t.buyin);
-      }
-      t.mismatch = t.bounty_variant !== 'ocean_ko' && t.ruleset !== 'play_target_satellite' && row.net + t.fee*t.entrants !== overlay;
+      const overlay = t.stacks ? Math.max(0, (t.gtd || 0) - t.stacks*t.buyin) : 0;
+      t.mismatch = t.bounty_variant !== 'ocean_ko' && t.ruleset !== 'play_target_satellite' && row.net + t.fee*(t.stacks || t.entrants) !== overlay;
     }
     const reason = issue(t,now);
     if (reason) alerts.push({id:t.id,name:t.name,reason});
