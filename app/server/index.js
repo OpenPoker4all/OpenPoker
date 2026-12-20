@@ -982,6 +982,8 @@ function payFundedBounty(t, userId, amount, source) {
 
 const organizerChips = createOrganizerChips({ db });
 const organizerClubs = createOrganizerClubs({ db });
+// Paid Club entry needs a profile the owner saved: the offer and the checkout ask the same question.
+const clubProfileSaved = (ownerId) => !!db.prepare('SELECT 1 FROM organizer_club_profiles WHERE owner_id=?').get(ownerId);
 // Never put private Club affiliations in a public player profile.
 function signedInUser(user) {
   const account = publicUser(user);
@@ -3380,7 +3382,7 @@ const server = http.createServer(async (req, res) => {
         const membershipLink = process.env.DANGG_FREE_CLUB_USDT_LINK || '';
         const publisherApproved = !!db.prepare("SELECT 1 FROM marketplace_publishers WHERE id=? AND status='approved'").get(process.env.DANGG_CLUB_ENTRY_PUBLISHER_ID || '');
         const eligible = viewerUser && !viewerUser.banned && !publicUser(viewerUser).is_guest && viewer !== club.ownerId && !['approved','rejected'].includes(club.membershipStatus);
-        club.verifiedMembershipAvailable = !!eligible && publisherApproved && club.entryFeeCents === 0 && await clubProvider.linkSupports(membershipLink,100,'bnb','USDT');
+        club.verifiedMembershipAvailable = !!eligible && publisherApproved && club.entryFeeCents === 0 && clubProfileSaved(club.ownerId) && await clubProvider.linkSupports(membershipLink,100,'bnb','USDT');
         if (viewer && organizerClubs.canEnter(club.ownerId,viewer)) club.tables = db.prepare('SELECT id,name,game,seats FROM tables WHERE private=1 AND play_money=0 AND enabled=1 AND owner_id=?').all(club.ownerId);
         return json(res,200,club);
       }
@@ -3410,7 +3412,7 @@ const server = http.createServer(async (req, res) => {
       if (match?.[2] === 'entry') {
         const organizerId = Number(match[1]), club = organizerClubs.profile(organizerId,actor.id);
         if (organizerClubs.canEnter(organizerId,actor.id)) return json(res,409,{error:'You already have access.'});
-        if (!db.prepare('SELECT 1 FROM organizer_club_profiles WHERE owner_id=?').get(organizerId)) return json(res,409,{error:'The organizer must configure this club first.'});
+        if (!clubProfileSaved(organizerId)) return json(res,409,{error:'The organizer must configure this club first.'});
         const freeClubMembership = club.entryFeeCents === 0 && body.membership === 'verified';
         if (club.entryFeeCents === 0 && !freeClubMembership) return json(res,409,{error:'Free clubs use a request to join unless verified membership is explicitly selected.'});
         const quotedFeeCents = freeClubMembership ? 100 : club.entryFeeCents;

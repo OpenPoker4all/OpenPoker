@@ -20,6 +20,7 @@ function fixture() {
     CREATE TABLE hands(id INTEGER PRIMARY KEY,table_id TEXT,created_at TEXT);
     CREATE TABLE tournaments(id TEXT PRIMARY KEY,owner_id INTEGER,private INTEGER,play_money INTEGER,start_at TEXT,entrants INTEGER,status TEXT);
     CREATE TABLE organizer_chip_journals(id INTEGER PRIMARY KEY,organizer_id INTEGER,kind TEXT,amount INTEGER,created_at TEXT);
+    CREATE TABLE notification_reads(user_id INTEGER NOT NULL,item_key TEXT NOT NULL,PRIMARY KEY(user_id,item_key));
   `);
   let time = Date.parse('2026-02-01T00:00:00.000Z');
   return { db, clubs: createOrganizerClubs({ db, now: () => time }), advance: (ms) => { time += ms; } };
@@ -143,4 +144,22 @@ test('requests still waiting are listed first and counted apart from the page of
   assert.match(panel, /setRequests\(reqs\.requests\); setPendingCount\(reqs\.pending\);/);
   assert.doesNotMatch(panel, /const pendingCount = requests\.filter/);
   assert.match(read('server/index.js'), /pending:organizerClubs\.pendingCount\(\{organizerId:actor\.id,actorId:actor\.id\}\)/);
+});
+
+test('an unread Club answer is never hidden behind 20 answers the player already read', () => {
+  const f = fixture();
+  const rows = f.db.prepare("INSERT INTO users VALUES (?,?,?,'','RO',0,NULL,'')");
+  const member = f.db.prepare("INSERT INTO organizer_club_members VALUES(?,3,'approved','',?,?)");
+  f.clubs.outcomeNotices(3); // creates the Club tables
+  // 22 Clubs answered player 3: the oldest answer is unread, the 21 newer ones are read.
+  for (let n = 0; n < 22; n += 1) {
+    const owner = 100 + n, at = new Date(Date.parse('2026-01-31T00:00:00.000Z') + n * 60_000).toISOString();
+    rows.run(owner, `host${n}`, `Host ${n}`); member.run(owner, at, at);
+    if (n > 0) f.db.prepare('INSERT INTO notification_reads VALUES(3,?)').run(`club:${owner}:approved:${at}`);
+  }
+  const notices = f.clubs.outcomeNotices(3);
+  assert.equal(notices.length, 20, 'the feed still takes at most 20 answers');
+  assert.equal(notices[0].link, '/organizers?club=100', 'the unread answer comes first, however old it is');
+  assert.match(notices[0].key, /^club:100:approved:2026-01-31T00:00:00\.000Z$/, 'the key is the one the feed marks as read');
+  assert.equal(notices[1].link, '/organizers?club=121', 'answers already read follow, newest first');
 });

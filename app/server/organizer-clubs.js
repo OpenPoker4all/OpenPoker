@@ -8,8 +8,8 @@ const NON_GUEST = `(length(login)<>18 OR substr(login,1,6)<>'guest_' OR substr(l
 const NOTICE_DAYS = 14;
 // The feed marks at most 50 keys read in one request: Club answers stay well inside that.
 const NOTICE_LIMIT = 20;
-const outcomeNotice = ({ organizerId, status, updatedAt, name }) => ({
-  key: `club:${organizerId}:${status}:${updatedAt}`, kind: 'club', icon: status === 'approved' ? '✅' : '✉️',
+const outcomeNotice = ({ key, organizerId, status, updatedAt, name }) => ({
+  key, kind: 'club', icon: status === 'approved' ? '✅' : '✉️',
   title: status === 'approved' ? `You are now a member of ${name}` : `${name} declined your request to join`,
   body: status === 'approved' ? 'Open the Club to see its tables.' : 'You can ask again after 24 hours.',
   link: `/organizers?club=${organizerId}`, created_at: updatedAt,
@@ -197,12 +197,18 @@ export function createOrganizerClubs({ db, now = Date.now }) {
       ORDER BY m.updated_at DESC, m.organizer_id`).all(userId, stamp());
   }
   // The notifications feed reads these, so a player hears the owner's answer without reopening the Club.
+  // Answers the player has not read come first, so the limit never keeps an unseen answer behind ones already read.
+  // The key is built here once: it is what the feed stores in notification_reads when the player reads the notice.
   function outcomeNotices(userId, { days = NOTICE_DAYS } = {}) {
     const since = new Date(now() - days * DAY).toISOString();
-    return db.prepare(`SELECT m.organizer_id organizerId, m.status, m.updated_at updatedAt, COALESCE(NULLIF(p.name,''),u.nick || ' Club') name
-      FROM organizer_club_members m JOIN users u ON u.id=m.organizer_id LEFT JOIN organizer_club_profiles p ON p.owner_id=m.organizer_id
-      WHERE m.user_id=? AND m.organizer_id<>m.user_id AND m.status IN ('approved','rejected') AND m.updated_at>=?
-      ORDER BY m.updated_at DESC, m.organizer_id LIMIT ?`).all(id(userId), since, NOTICE_LIMIT).map(outcomeNotice);
+    return db.prepare(`SELECT a.key, a.organizerId, a.status, a.updatedAt, COALESCE(NULLIF(p.name,''),u.nick || ' Club') name
+      FROM (SELECT m.organizer_id organizerId, m.user_id userId, m.status, m.updated_at updatedAt,
+          'club:' || m.organizer_id || ':' || m.status || ':' || m.updated_at key
+        FROM organizer_club_members m
+        WHERE m.user_id=? AND m.organizer_id<>m.user_id AND m.status IN ('approved','rejected') AND m.updated_at>=?) a
+      JOIN users u ON u.id=a.organizerId LEFT JOIN organizer_club_profiles p ON p.owner_id=a.organizerId
+      LEFT JOIN notification_reads r ON r.user_id=a.userId AND r.item_key=a.key
+      ORDER BY (r.item_key IS NOT NULL), a.updatedAt DESC, a.organizerId LIMIT ?`).all(id(userId), since, NOTICE_LIMIT).map(outcomeNotice);
   }
   return { signInClubs, outcomeNotices, vote, directory, profile, updateProfile, setChipUnit, requestJoin, respond, approvePaid, leave, members, pendingCount, canEnter };
 }

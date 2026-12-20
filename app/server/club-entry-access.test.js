@@ -39,6 +39,12 @@ for (const [received,net] of [[1,1],[4,1],[4,4]]) test('a free request and optio
     assert.equal((await s.get('/api/organizers/2',{token})).data.verifiedMembershipAvailable,false,'publisher approval gates advertising');
     db.prepare("UPDATE marketplace_publishers SET status='approved' WHERE id='creator'").run();
     assert.equal((await s.get('/api/organizers/2',{token})).data.verifiedMembershipAvailable,true);
+    // A Club with no saved profile is free as well, but its checkout refuses: the offer follows the checkout.
+    db.prepare('DELETE FROM organizer_club_profiles WHERE owner_id=2').run();
+    assert.equal((await s.get('/api/organizers/2',{token})).data.verifiedMembershipAvailable,false,'no offer that the checkout would refuse');
+    assert.match((await s.post('/api/organizers/2/entry',{token,body:{membership:'verified'}})).data.error,/configure this club first/);
+    db.prepare("INSERT INTO organizer_club_profiles VALUES(2,'Fixture club','',0,'','')").run();
+    assert.equal((await s.get('/api/organizers/2',{token})).data.verifiedMembershipAvailable,true);
     const guest=(await s.post('/api/auth/guest',{body:{}})).data;
     assert.equal(guest.user.is_guest,true);
     assert.equal((await s.get('/api/organizers/2',{token:guest.token})).data.verifiedMembershipAvailable,false);
