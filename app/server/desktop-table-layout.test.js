@@ -183,6 +183,20 @@ test('a hand run several times is measured on desktop tables only, before the be
   assert.match(read('src/game/placeDealerButton.ts'), /left: r\.left - \(aside \|\| 0\)/, 'the disc is measured against the board from its home spot');
   const fitter = read('src/game/placeRunBoards.ts');
   assert.match(fitter, /if \(!again && centre\.dataset\.runFit === fitted\) return;/, 'the boards stay put while a hand is paid');
+});
+
+test('the desktop styles follow the table\'s own desktop flag, not what the browser says about its pointer', () => {
+  // A machine that reports no mouse (a remote session, a build server) still runs the desktop app: the layout
+  // code and the stylesheet must agree there, so both read one flag.
   const css = read('src/table-desktop-pro.css');
-  assert.ok(!/@media \(min-width: 501px\) \{/.test(css), 'every desktop rule also asks for a mouse-driven screen');
+  assert.doesNotMatch(css, /hover:\s*hover|pointer:\s*fine/, 'no rule asks the browser about its pointer');
+  assert.match(read('src/pages/TablePage.tsx'), /\$\{stage\.desktop \? ' stage-desktop' : ''\}/, 'the stage says when it is a desktop table');
+  const queries = css.split('@media').slice(1).map((block) => block.slice(0, block.indexOf('\n}') + 2));
+  const wide = queries.filter((block) => /^ \(min-width: (501|901)px\) \{/.test(block));
+  assert.equal(wide.length, 3);
+  for (const block of wide) {
+    const rules = block.split('\n').filter((line) => line.trim().startsWith('.table-screen') && !line.includes('.table-arrange-btn'));
+    assert.ok(rules.length > 0);
+    for (const rule of rules) assert.ok(rule.includes('.stage-desktop'), `only a desktop table takes this rule: ${rule.trim().slice(0, 90)}`);
+  }
 });

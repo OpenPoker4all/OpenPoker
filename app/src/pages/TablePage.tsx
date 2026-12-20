@@ -1774,7 +1774,7 @@ export function TablePage({ tableId }: { tableId: string }) {
         </div>
       </div>
       <div className="room-floor" />
-      <div ref={stageRef} className={`table-stage stage-${stage.mode}${stage.short ? ' stage-short' : ''}${stage.fitted ? ' stage-fit' : ''}`} style={{ left: stage.left, top: stage.top, width: stage.width, height: stage.height, '--seat-scale': stage.seatScale, '--center-scale': stage.centerScale, '--run-card-h': `${runCardHeight(stage.height, state?.boards?.length ?? 1, stage.seatScale, stage.centerScale)}px` } as React.CSSProperties}>
+      <div ref={stageRef} className={`table-stage stage-${stage.mode}${stage.short ? ' stage-short' : ''}${stage.fitted ? ' stage-fit' : ''}${stage.desktop ? ' stage-desktop' : ''}`} style={{ left: stage.left, top: stage.top, width: stage.width, height: stage.height, '--seat-scale': stage.seatScale, '--center-scale': stage.centerScale, '--run-card-h': `${runCardHeight(stage.height, state?.boards?.length ?? 1, stage.seatScale, stage.centerScale)}px` } as React.CSSProperties}>
       {stage.mode === 'portrait' && <PhoneRail />}
       <div className="felt" />
       {state?.tournament && <BreakCard breakUntil={state.tournament.breakUntil} level={state.tournament.level} sb={state.sb} bb={state.bb} />}

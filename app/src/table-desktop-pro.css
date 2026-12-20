@@ -1,5 +1,7 @@
-/* Desktop tables: the window bar, and seats, cards and pot that follow the size of the rail. A desktop is a
-   mouse-driven screen, as useTableStage reads it: phones and tablets keep their own table. */
+/* Desktop tables: the window bar, and seats, cards and pot that follow the size of the rail. useTableStage
+   decides what a desktop is (the desktop app, or a mouse-driven browser) and the stage then carries
+   `stage-desktop`. No rule here asks the browser about its pointer: a machine that reports no mouse still
+   runs the desktop app. Phones and tablets keep their own table. */
 
 /* --- Window bar. The desktop app has no native frame, so the table's top bar moves the window. --- */
 body.electron .table-topbar { -webkit-app-region: drag; }
@@ -27,15 +29,15 @@ body.electron .table-topbar :is(button, a, input, select, [role="button"], .traf
 
 /* The table's own controls read as buttons, and leaving is the one red control in the bar. A window no wider
    than a phone keeps its plain bar: there the wider buttons would wrap it onto a second row. */
-@media (min-width: 501px) and (hover: hover) and (pointer: fine) {
-  .table-screen:has(.stage-wide)[class] .table-topbar :is(.table-menu-btn, .popout-btn) { border: 1px solid #3a3f3c; border-radius: 6px; padding: 5px 12px; color: #e6e2d6; }
-  .table-screen:has(.stage-wide)[class] .table-topbar :is(.table-menu-btn, .popout-btn):hover { border-color: #d8b15f; color: #fff; }
-  .table-screen:has(.stage-wide)[class] .table-topbar .table-leave-btn { border: 1px solid #b3403f; border-radius: 6px; padding: 5px 12px; background: rgba(120, 22, 22, .3); color: #ffb9b2; font-weight: 700; }
-  .table-screen:has(.stage-wide)[class] .table-topbar .table-leave-btn:hover { background: #a32a2a; border-color: #d2504e; color: #fff; }
+@media (min-width: 501px) {
+  .table-screen:has(.stage-wide.stage-desktop)[class] .table-topbar :is(.table-menu-btn, .popout-btn) { border: 1px solid #3a3f3c; border-radius: 6px; padding: 5px 12px; color: #e6e2d6; }
+  .table-screen:has(.stage-wide.stage-desktop)[class] .table-topbar :is(.table-menu-btn, .popout-btn):hover { border-color: #d8b15f; color: #fff; }
+  .table-screen:has(.stage-wide.stage-desktop)[class] .table-topbar .table-leave-btn { border: 1px solid #b3403f; border-radius: 6px; padding: 5px 12px; background: rgba(120, 22, 22, .3); color: #ffb9b2; font-weight: 700; }
+  .table-screen:has(.stage-wide.stage-desktop)[class] .table-topbar .table-leave-btn:hover { background: #a32a2a; border-color: #d2504e; color: #fff; }
   .table-screen[class] .table-topbar .table-arrange-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 28px; padding: 4px; border: 1px solid #3a3f3c; border-radius: 6px; background: transparent; color: #d8b15f; }
   .table-screen[class] .table-topbar .table-arrange-btn:hover { border-color: #d8b15f; color: #f6d58c; }
   .table-screen[class] .table-topbar .table-arrange-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; }
-  .table-screen:has(.stage-wide)[class] .table-topbar :is(.table-menu-btn, .popout-btn, .table-leave-btn, .table-arrange-btn):focus-visible { outline: 2px solid #f2c45c; outline-offset: 2px; }
+  .table-screen:has(.stage-wide.stage-desktop)[class] .table-topbar :is(.table-menu-btn, .popout-btn, .table-leave-btn, .table-arrange-btn):focus-visible { outline: 2px solid #f2c45c; outline-offset: 2px; }
 }
 /* With several tables open, the one waiting for you carries a gold line along its top edge. */
 .table-screen.my-turn:has(.stage-wide) .table-topbar { box-shadow: inset 0 2px 0 #f2c45c; }
@@ -47,36 +49,36 @@ body.electron .table-topbar :is(button, a, input, select, [role="button"], .traf
 .table-screen[class] .table-stage.stage-wide.stage-fit :is(.seat, .table-center) { transform-origin: 0 0; }
 
 /* --- Your own cards: whole cards, larger than anyone else's, in front of your portrait. --- */
-@media (min-width: 501px) and (hover: hover) and (pointer: fine) {
+@media (min-width: 501px) {
   /* They stand over the portrait, down to the name plate: nothing of the board is given up for them. */
-  .table-screen[class] .table-stage.stage-wide[class] .seat.me[class] > .cards { top: -12px; z-index: 6; }
-  .table-screen:has(.stage-wide)[class] .table-stage.stage-wide .seat.me:has(> .cards .pcard) .turn-badge { top: auto; bottom: 6px; left: auto; right: calc(100% + 6px); }
-  .table-screen:has(.stage-wide)[class] .table-stage.stage-wide .seat.me .cards .pcard.mini { width: 60px; height: 84px; }
-  .table-screen[class] .table-stage.stage-wide[class] .seat.me[class] .cards:is([data-count="4"],[data-count="5"],[data-count="6"]) { --hole-width: 60px; }
-  .table-screen[class] .table-stage.stage-wide[class] .seat.me[class] .cards:is([data-count="4"],[data-count="5"],[data-count="6"]) .pcard.mini { height: 84px; }
+  .table-screen[class] .table-stage.stage-wide.stage-desktop .seat.me[class] > .cards { top: -12px; z-index: 6; }
+  .table-screen:has(.stage-wide)[class] .table-stage.stage-wide.stage-desktop .seat.me:has(> .cards .pcard) .turn-badge { top: auto; bottom: 6px; left: auto; right: calc(100% + 6px); }
+  .table-screen:has(.stage-wide)[class] .table-stage.stage-wide.stage-desktop .seat.me .cards .pcard.mini { width: 60px; height: 84px; }
+  .table-screen[class] .table-stage.stage-wide.stage-desktop .seat.me[class] .cards:is([data-count="4"],[data-count="5"],[data-count="6"]) { --hole-width: 60px; }
+  .table-screen[class] .table-stage.stage-wide.stage-desktop .seat.me[class] .cards:is([data-count="4"],[data-count="5"],[data-count="6"]) .pcard.mini { height: 84px; }
   /* Half of each Omaha card shows, so the rank and the suit are both read at a glance. */
-  .table-screen[class] .table-stage.stage-wide[class] .seat.me[class] .cards:is([data-count="4"],[data-count="5"],[data-count="6"]) > .card-slot + .card-slot { margin-left: calc(var(--hole-width) * -.5); }
-  .table-screen[class] .table-stage.stage-wide[class] .seat.me[class] .cards:is([data-count="4"],[data-count="5"],[data-count="6"]) .rank { left: 4px; top: 4px; font-size: 21px; }
-  .table-screen[class] .table-stage.stage-wide[class] .seat.me[class] .cards:is([data-count="4"],[data-count="5"],[data-count="6"]) .suit { left: 4px; top: 28px; font-size: 22px; }
+  .table-screen[class] .table-stage.stage-wide.stage-desktop .seat.me[class] .cards:is([data-count="4"],[data-count="5"],[data-count="6"]) > .card-slot + .card-slot { margin-left: calc(var(--hole-width) * -.5); }
+  .table-screen[class] .table-stage.stage-wide.stage-desktop .seat.me[class] .cards:is([data-count="4"],[data-count="5"],[data-count="6"]) .rank { left: 4px; top: 4px; font-size: 21px; }
+  .table-screen[class] .table-stage.stage-wide.stage-desktop .seat.me[class] .cards:is([data-count="4"],[data-count="5"],[data-count="6"]) .suit { left: 4px; top: 28px; font-size: 22px; }
 
   /* --- A hand run two or three times: the boards fit between the top seat and your cards. --- */
-  .table-screen[class] .table-stage.stage-wide[class] .table-center.multi-board-center:has(.multi-boards[aria-label]) { top: var(--run-top, calc(56px * var(--seat-scale, 1) + 6px)); transform: translateX(-50%); gap: 0; }
-  .table-screen[class] .table-stage.stage-wide[class] .multi-board { min-height: calc(var(--run-card-h, 48px) + 8px); }
-  .table-screen[class] .table-stage.stage-wide[class] .multi-board .pcard.mini { width: calc(var(--run-card-h, 48px) * .71); height: var(--run-card-h, 48px); }
-  .table-screen[class] .table-stage.stage-wide[class] .multi-board .pcard.mini .rank { top: calc(var(--run-card-h, 48px) * .05); left: calc(var(--run-card-h, 48px) * .07); font-size: calc(var(--run-card-h, 48px) * .31); }
-  .table-screen[class] .table-stage.stage-wide[class] .multi-board .pcard.mini .suit { top: calc(var(--run-card-h, 48px) * .39); left: calc(var(--run-card-h, 48px) * .07); font-size: calc(var(--run-card-h, 48px) * .29); }
+  .table-screen[class] .table-stage.stage-wide.stage-desktop .table-center.multi-board-center:has(.multi-boards[aria-label]) { top: var(--run-top, calc(56px * var(--seat-scale, 1) + 6px)); transform: translateX(-50%); gap: 0; }
+  .table-screen[class] .table-stage.stage-wide.stage-desktop .multi-board { min-height: calc(var(--run-card-h, 48px) + 8px); }
+  .table-screen[class] .table-stage.stage-wide.stage-desktop .multi-board .pcard.mini { width: calc(var(--run-card-h, 48px) * .71); height: var(--run-card-h, 48px); }
+  .table-screen[class] .table-stage.stage-wide.stage-desktop .multi-board .pcard.mini .rank { top: calc(var(--run-card-h, 48px) * .05); left: calc(var(--run-card-h, 48px) * .07); font-size: calc(var(--run-card-h, 48px) * .31); }
+  .table-screen[class] .table-stage.stage-wide.stage-desktop .multi-board .pcard.mini .suit { top: calc(var(--run-card-h, 48px) * .39); left: calc(var(--run-card-h, 48px) * .07); font-size: calc(var(--run-card-h, 48px) * .29); }
   /* The pot stands beside the boards when the felt has the room there (game/placeRunBoards.ts measures
      it): above them it sat on the top player's name and stack. */
-  .table-screen[class] .table-stage.stage-wide[class] .multi-board-center:not([data-pot="above"]) .pot-stack { position: absolute; top: 50%; left: calc(50% + var(--run-card-h, 48px) * 1.775 + 26px); translate: 0 -50%; width: max-content; }
-  .table-screen[class] .table-stage.stage-wide[class] .multi-board-center .pot-chips { display: none; }
+  .table-screen[class] .table-stage.stage-wide.stage-desktop .multi-board-center:not([data-pot="above"]) .pot-stack { position: absolute; top: 50%; left: calc(50% + var(--run-card-h, 48px) * 1.775 + 26px); translate: 0 -50%; width: max-content; }
+  .table-screen[class] .table-stage.stage-wide.stage-desktop .multi-board-center .pot-chips { display: none; }
 }
 
 /* A window this wide has the chat buttons beside the betting controls, so the row under them is the table's. */
-@media (min-width: 901px) and (hover: hover) and (pointer: fine) {
-  .table-screen:has(.stage-wide)[class] .action-bar { padding-bottom: 10px; }
+@media (min-width: 901px) {
+  .table-screen:has(.stage-wide.stage-desktop)[class] .action-bar { padding-bottom: 10px; }
   /* With that row gone, "Show your cards?" stands by its buttons, clear of the chat buttons in the corner. */
-  .table-screen:has(.stage-wide)[class] .action-bar .show-row { gap: 12px; }
-  .table-screen:has(.stage-wide)[class] .action-bar .show-row > .grow { order: -1; }
+  .table-screen:has(.stage-wide.stage-desktop)[class] .action-bar .show-row { gap: 12px; }
+  .table-screen:has(.stage-wide.stage-desktop)[class] .action-bar .show-row > .grow { order: -1; }
 }
 
 /* --- A short desktop window (tables tiled on one screen): one compact row of betting controls. --- */
