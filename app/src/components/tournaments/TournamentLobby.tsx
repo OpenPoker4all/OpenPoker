@@ -4,6 +4,7 @@ import { api, type TournamentDetail } from '../../lib/api';
 import { eventPlayMoney, playMoney, playName } from '../../lib/tournamentMoney';
 import { Countdown } from '../PageShell';
 import { explainers, gameName, lobbyTheme, modeName, statusLabel } from '../../lib/tournamentLobby';
+import { retainedDetail } from '../../lib/lobbyDetail';
 import { cashChips } from '../../lib/organizer-chips-api';
 import { formatRemaining, lateRegRings } from '../../lib/lateRegRings';
 import { useParticleReveal } from '../../lib/useParticleReveal';
@@ -242,7 +243,7 @@ export function TournamentLobby(props: Props) {
         .catch((e) => { settled=true;if (!cancelled && request===latest) errorRef.current(e.message || 'Could not load the tournament'); })
         .finally(()=>{if(!cancelled && request===latest && settled)setLoadingPlayers(false);});
     };
-    setD(previous=>previous?.tournament.id===t.id ? previous : null);
+    setD((previous) => retainedDetail(previous, t));
     load();
     const timer = window.setInterval(load, REFRESH_MS);
     return () => { cancelled = true; window.clearInterval(timer); };
