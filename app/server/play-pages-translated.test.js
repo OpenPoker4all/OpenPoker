@@ -107,11 +107,23 @@ test('names and chat lines at the table are never run through the page translato
   assert.doesNotMatch(scanner, /n = walker\.nextSibling\(\); continue;/, 'the next sibling alone ends the walk at a last child');
   assert.equal((scanner.match(/closest\(SKIP_SELECTOR\)/g) || []).length, 2, 'changes inside marked text are ignored too');
   const chat = source('components/table/TableChat.tsx');
-  assert.match(chat, /className=\{`tchat-nick tchat-\$\{role\}`\} translate="no">\{line\.nick\}/);
-  assert.match(chat, /className="tchat-text" translate="no">\{line\.text\}/);
+  assert.match(chat, /const translate = typedByPlayer\(line\) \? 'no' : undefined;/);
+  assert.match(chat, /className=\{`tchat-nick tchat-\$\{role\}`\} translate=\{translate\}>\{line\.nick\}/);
+  assert.match(chat, /className="tchat-text" translate=\{translate\}>\{line\.text\}/);
   const table = source('pages/TablePage.tsx');
   assert.match(table, /className="nm-text" translate="no">\{seatNick\(p\.nick\)\}/);
   assert.match(table, /className="win-nick" translate="no">\{winFx\.nick\}/);
   assert.match(source('components/table/CashDropBanner.tsx'), /className="cashdrop-nick" translate="no"/);
   assert.match(source('components/table/DailyLeaderboardRibbon.tsx'), /className="nick" translate="no"/);
+});
+
+test('the dealer keeps its translated name in the chat; players keep the names and words they typed', async () => {
+  const { typedByPlayer, chatLineFrom } = await import('../src/lib/tableChat.ts');
+  const dealer = chatLineFrom({ id: 1, kind: 'dealer', message: 'New hand' });
+  assert.equal(dealer.nick, 'Dealer');
+  assert.equal(typedByPlayer(dealer), false, '"Dealer" is the app\'s own label and follows the language');
+  assert.equal(typedByPlayer(chatLineFrom({ id: 2, userId: 7, nick: 'Dealer', message: 'Check' })), true, 'a player named Dealer is still a player');
+  assert.equal(typedByPlayer({ kind: 'reaction' }), true);
+  const shared = JSON.parse(fs.readFileSync(new URL('../src/lib/i18n-dict.json', import.meta.url), 'utf8'));
+  assert.equal(shared.Dealer.de, 'Geber');
 });
