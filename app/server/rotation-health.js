@@ -1,3 +1,4 @@
+import { isMysteryBattle } from './mystery-battle-runtime.js';
 import { prizePoolOf } from './tournament.js';
 import { nextBreakWindow, ggPrizePool } from './gg-tournament-rules.js';
 import { breakSchedule, breakState } from './tournament-clock.js';
@@ -75,7 +76,8 @@ export function rotationHealth(db, now = Date.now()) {
       // retire surplus, so check seat delivery instead of imposing a cash pool.
       const pool = t.payout_curve === 'gg' ? ggPrizePool : prizePoolOf;
       const funded = t.stacks ? t.stacks*t.buyin : pool({...t,gtd:0});
-      const overlay = Math.max(0, (t.gtd || 0) - funded);
+      // Battle's fixed prize and envelope pools together consume all net entries.
+      const overlay = isMysteryBattle(t) ? 0 : Math.max(0, (t.gtd || 0) - funded);
       t.mismatch = t.bounty_variant !== 'ocean_ko' && t.ruleset !== 'play_target_satellite' && row.net + t.fee*(t.stacks || t.entrants) !== overlay;
     }
     const reason = issue(t,now);

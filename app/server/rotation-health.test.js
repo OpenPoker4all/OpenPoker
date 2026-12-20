@@ -70,6 +70,13 @@ test('settlement checks ticket references, direct payouts and recovery',async()=
   assert.deepEqual(check(),[]);
   db.exec("UPDATE transactions SET amount=501 WHERE reference='d'");
   assert.equal(check()[0].reason,'Check payout total');
+  db.exec(`UPDATE tournaments SET ruleset='play_mystery_battle',mode='MYSTERY',buyin=92,fee=8,gtd=900,entrants=18 WHERE id='target';
+    UPDATE transactions SET amount=-1800 WHERE reference='ticket:redeem:active';
+    UPDATE transactions SET amount=900 WHERE reference='d';
+    INSERT INTO transactions VALUES ('target','mystery_bounty',1,'battle','PLAY',756)`);
+  assert.deepEqual(check(),[]);
+  db.exec("UPDATE transactions SET amount=755 WHERE reference='battle'");
+  assert.equal(check()[0].reason,'Check payout total');
  } finally {db.close();}
 });
 
@@ -85,5 +92,9 @@ test('nine players only in H project direct Go until a booking changes',async()=
   assert.equal(projectedGoStart(db,t),Date.parse(t.start_at)+55*60000);
   db.exec("UPDATE flip_play_entries SET flight=7 WHERE user_id=1");
   assert.equal(projectedGoStart(db,t),Date.parse(t.start_at)+60*60000);
+  db.exec("DELETE FROM flip_play_entries; INSERT INTO flip_event_state VALUES ('flight','skip')");
+  assert.equal(projectedGoStart(db,t),Date.parse(t.start_at));
+  db.exec("UPDATE flip_event_state SET stage='go'");
+  assert.equal(projectedGoStart(db,t),Date.parse(t.start_at));
  } finally {db.close();}
 });
