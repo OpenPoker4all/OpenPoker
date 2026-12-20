@@ -904,6 +904,7 @@ const rotation=createPlayRotation(db,{releasedFormats:configuredRotationFormats,
   }
 });
 renameLegacyRotationBots(db);
+let rotationPublishedAt=-1;
 let rotationSnapshot = null;
 function checkRotation() {
   try { rotationSnapshot = rotationHealth(db); }
@@ -913,7 +914,6 @@ function checkRotation() {
   }
 }
 if (rotationEnabled) setInterval(checkRotation, 30000).unref();
-let rotationPublishedAt=-1;
 const flipEvents=createFlipEvents(db);
 const goPrizeTables=createGoPrizeTables(db);
 const handleWaitlistRoute = createWaitlistRoutes({
