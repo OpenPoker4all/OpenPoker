@@ -86,3 +86,32 @@ test('the page loads only the play dictionary of the language in use, and each s
     assert.ok(bytes < LANGUAGE_FILE_LIMIT_BYTES, `${lang}.json is ${bytes} bytes`);
   }
 });
+
+test('"Reload" names only the chip top-up at the table, never a button that refreshes data', () => {
+  // The page translator works by English text, so two buttons with one label share one translation.
+  // "Reload" is translated as adding chips; a data button with that label would say "add chips" too.
+  const source = (file) => fs.readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
+  assert.match(source('pages/TablePage.tsx'), /\{rebuyOffer \? 'Reload' : 'Add Chips'\}/);
+  const admin = source('components/AdminMarketplace.tsx');
+  assert.doesNotMatch(admin, />\s*Reload\s*<|'Reload'/);
+  assert.match(admin, /\{loading \? 'Loading…' : 'Refresh'\}/);
+});
+
+test('names and chat lines at the table are never run through the page translator', () => {
+  // The translator matches whole text nodes, so a nickname or a chat line that equals a dictionary
+  // text ("Friend", "Check") would be shown translated. Marked text is left as the person typed it.
+  const source = (file) => fs.readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
+  const scanner = source('lib/i18n.tsx');
+  assert.match(scanner, /const skipped = \(el: Element\) => SKIP_TAGS\.has\(el\.tagName\) \|\| el\.getAttribute\('translate'\) === 'no';/);
+  assert.match(scanner, /if \(skipped\(e2\)\) \{ n = afterSubtree\(walker\); continue; \}/, 'a skipped subtree does not end the walk');
+  assert.doesNotMatch(scanner, /n = walker\.nextSibling\(\); continue;/, 'the next sibling alone ends the walk at a last child');
+  assert.equal((scanner.match(/closest\(SKIP_SELECTOR\)/g) || []).length, 2, 'changes inside marked text are ignored too');
+  const chat = source('components/table/TableChat.tsx');
+  assert.match(chat, /className=\{`tchat-nick tchat-\$\{role\}`\} translate="no">\{line\.nick\}/);
+  assert.match(chat, /className="tchat-text" translate="no">\{line\.text\}/);
+  const table = source('pages/TablePage.tsx');
+  assert.match(table, /className="nm-text" translate="no">\{seatNick\(p\.nick\)\}/);
+  assert.match(table, /className="win-nick" translate="no">\{winFx\.nick\}/);
+  assert.match(source('components/table/CashDropBanner.tsx'), /className="cashdrop-nick" translate="no"/);
+  assert.match(source('components/table/DailyLeaderboardRibbon.tsx'), /className="nick" translate="no"/);
+});

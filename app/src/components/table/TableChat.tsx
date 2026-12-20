@@ -36,10 +36,10 @@ function ChatLogLine({ line, role, active, onToggle, onMute, onReport }: LinePro
   return (
     <li className={chatLineClass(line, active)}
       onClick={() => canModerate && onToggle(line.id)}>
-      <span className={`tchat-nick tchat-${role}`}>{line.nick}</span>
+      <span className={`tchat-nick tchat-${role}`} translate="no">{line.nick}</span>
       {line.kind === 'reaction' && line.reactionId
         ? <span className="tchat-text"><ReactionArt id={line.reactionId} label={line.text} size="inline" /></span>
-        : <span className="tchat-text">{line.text}</span>}
+        : <span className="tchat-text" translate="no">{line.text}</span>}
       {canModerate && (
         <span className="tchat-line-actions">
           <button type="button" onClick={(e) => { e.stopPropagation(); onMute(line); }}

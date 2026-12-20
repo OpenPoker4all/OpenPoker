@@ -106,6 +106,25 @@ try {
   assert.deepEqual(fetched, ['ro'], 'only the Romanian play dictionary was fetched');
   checks.push(`Romanian lobby shows ${first.ro.length} play texts in Romanian after fetching the Romanian file alone`);
 
+  // Text a person typed carries translate="no" and stays as typed, and marked text that ends its
+  // parent does not stop the translator before the text that follows it.
+  const typed = Object.keys(romanian).find((english) => /^[A-Z][a-z]+$/.test(english) && romanian[english] !== english);
+  assert.ok(typed, 'the Romanian file translates at least one single word');
+  await page.evaluate((word) => {
+    const probe = document.createElement('div');
+    probe.id = 'language-probe';
+    probe.innerHTML = '<p><span translate="no"></span></p><p></p>';
+    probe.querySelector('span').textContent = word;
+    probe.lastElementChild.textContent = word;
+    document.body.append(probe);
+  }, typed);
+  await page.waitForFunction((word) => document.querySelector('#language-probe > p:last-child')?.textContent !== word, { timeout: 15000, polling: POLL_MS }, typed);
+  const probe = await page.evaluate(() => ({ kept: document.querySelector('#language-probe span').textContent, translated: document.querySelector('#language-probe > p:last-child').textContent }));
+  assert.equal(probe.kept, typed, 'marked text stays as typed');
+  assert.notEqual(probe.translated, typed, 'the text after marked text is translated');
+  await page.evaluate(() => document.querySelector('#language-probe').remove());
+  checks.push(`A name spelled like the word "${typed}" stays as typed, and the text after it is still translated`);
+
   // Another window of the same player changes the language, as the language menu does.
   const other = await browser.newPage();
   await other.goto(`${sandbox.url}/version.json`, { waitUntil: 'domcontentloaded' });

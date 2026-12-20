@@ -32,6 +32,18 @@ type Ctx = {
 const I18nCtx = createContext<Ctx | null>(null);
 
 const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'CODE', 'PRE']);
+// What a person typed (a name, a chat line) carries translate="no": a nickname "Friend" is not the word "Friend".
+const SKIP_SELECTOR = 'script,style,textarea,code,pre,[translate="no"]';
+const skipped = (el: Element) => SKIP_TAGS.has(el.tagName) || el.getAttribute('translate') === 'no';
+
+/** Leaves the current node's whole subtree: its next sibling, or the next sibling of the nearest ancestor that has one. */
+function afterSubtree(walker: TreeWalker): Node | null {
+  for (;;) {
+    const sibling = walker.nextSibling();
+    if (sibling) return sibling;
+    if (!walker.parentNode()) return null;
+  }
+}
 const ATTRS = ['placeholder', 'title', 'aria-label'];
 
 export function I18nProvider({ children }: { children: React.ReactNode }) {
@@ -89,7 +101,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   }, [dictionary, originals]);
 
   const translateAttrs = useCallback((el: Element) => {
-    if (SKIP_TAGS.has(el.tagName)) return;
+    if (skipped(el)) return;
     for (const attr of ATTRS) {
       const val = el.getAttribute(attr);
       const key = `data-i18n-${attr}`;
@@ -120,7 +132,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
         translateText(root as Text);
       } else if (root.nodeType === Node.ELEMENT_NODE) {
         const el = root as Element;
-        if (SKIP_TAGS.has(el.tagName)) return;
+        if (skipped(el)) return;
         translateAttrs(el);
         const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
         let n: Node | null = walker.currentNode;
@@ -128,7 +140,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
           if (n.nodeType === Node.TEXT_NODE) translateText(n as Text);
           else if (n.nodeType === Node.ELEMENT_NODE) {
             const e2 = n as Element;
-            if (SKIP_TAGS.has(e2.tagName)) { n = walker.nextSibling(); continue; }
+            if (skipped(e2)) { n = afterSubtree(walker); continue; }
             translateAttrs(e2);
           }
           n = walker.nextNode();
@@ -152,11 +164,11 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
         else if (record.type === 'characterData') roots.add(record.target);
         else {
           const el = record.target as Element;
-          if (el.isConnected && !el.closest('script,style,textarea,code,pre')) translateAttrs(el);
+          if (el.isConnected && !el.closest(SKIP_SELECTOR)) translateAttrs(el);
         }
       }
       for (const node of roots) {
-        if (!node.parentElement?.closest('script,style,textarea,code,pre')) scan(node);
+        if (!node.parentElement?.closest(SKIP_SELECTOR)) scan(node);
       }
     });
     obs.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
