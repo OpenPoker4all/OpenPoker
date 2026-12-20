@@ -21,7 +21,7 @@ export function FlipSpectator({event,onClose,onGo,onChooseFlights}:{event:{id:st
    let active=true;
    const refresh=async()=>{try{
      const result=await api.flipFlights(event.id,new URLSearchParams(location.hash.split('?')[1]).get('invite')??undefined);
-     if(active){setFlights(result.flights);setGoAt(result.goAt ?? event.go_starts_at);}
+     if(active){setFlights(result.legacy ? [] : result.flights);setGoAt(result.goAt === undefined ? event.go_starts_at : result.goAt ?? undefined);}
    }catch{if(active)setFlights([]);}};
    void refresh();const timer=window.setInterval(refresh,5000);
    return ()=>{active=false;window.clearInterval(timer);};

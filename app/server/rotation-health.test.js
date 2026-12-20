@@ -85,16 +85,22 @@ test('nine players only in H project direct Go until a booking changes',async()=
  const { projectedGoStart } = await import('./flip-flight-clock.js');
  const db=new DatabaseSync(':memory:');
  try {
-  db.exec(`CREATE TABLE flip_event_state(event,stage); CREATE TABLE flip_event_tables(event);
+  db.exec(`CREATE TABLE tourney_regs(tournament_id,user_id); CREATE TABLE flip_event_state(event,stage); CREATE TABLE flip_event_tables(event);
    CREATE TABLE flip_event_flights(event); CREATE TABLE flip_play_entries(tournament_id,flight,user_id,status);`);
   const t={id:'flight',start_at:'2026-12-20T12:00:00Z'};
   for(let i=1;i<=9;i++)db.prepare("INSERT INTO flip_play_entries VALUES (?,8,?,'paid')").run(t.id,i);
   assert.equal(projectedGoStart(db,t),Date.parse(t.start_at)+55*60000);
   db.exec("UPDATE flip_play_entries SET flight=7 WHERE user_id=1");
   assert.equal(projectedGoStart(db,t),Date.parse(t.start_at)+60*60000);
-  db.exec("DELETE FROM flip_play_entries; INSERT INTO flip_event_state VALUES ('flight','skip')");
+  db.exec("INSERT INTO tourney_regs SELECT tournament_id,user_id FROM flip_play_entries; DELETE FROM flip_play_entries");
+  assert.equal(projectedGoStart(db,t),Date.parse(t.start_at));
+  db.exec("INSERT INTO tourney_regs VALUES ('flight',10)");
+  assert.equal(projectedGoStart(db,t),null);
+  db.exec("DELETE FROM tourney_regs WHERE user_id=10; INSERT INTO flip_event_state VALUES ('flight','skip')");
   assert.equal(projectedGoStart(db,t),Date.parse(t.start_at));
   db.exec("UPDATE flip_event_state SET stage='go'");
   assert.equal(projectedGoStart(db,t),Date.parse(t.start_at));
+  db.exec("INSERT INTO flip_event_flights VALUES ('flight')");
+  assert.equal(projectedGoStart(db,t),null);
  } finally {db.close();}
 });

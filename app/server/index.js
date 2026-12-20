@@ -4075,7 +4075,8 @@ const server = http.createServer(async (req, res) => {
       const u=requireUser(req,res);if(!u)return;
       const id=p.split('/')[3],t=db.prepare('SELECT * FROM tournaments WHERE id=? AND enabled=1').get(id);
       if(!isFlipGo(t) || (t.private&&!canViewTournament(id,u.id) && !db.prepare('SELECT 1 FROM tournament_invites WHERE tournament_id=? AND token=?').get(id,req.headers['x-tournament-invite']||'')))return json(res,404,{error:'Tournament not found'});
-      return json(res,200,{flights:flipFlights(db,id,u.id),goAt:projectedGoStart(db,t)});
+      const goAt=projectedGoStart(db,t);
+      return json(res,200,{flights:flipFlights(db,id,u.id),goAt,legacy:goAt===null || goAt===Date.parse(t.start_at)});
     }
     if (req.method === 'GET' && /^\/api\/tournaments\/[^/]+$/.test(p)) {
       const id = decodeURIComponent(p.slice('/api/tournaments/'.length));
