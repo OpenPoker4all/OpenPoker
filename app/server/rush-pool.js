@@ -238,10 +238,10 @@ export function createRushPool(deps) {
     if (entry) setQueue(entry.pool.key, queueFor(entry.pool.key).filter((w) => w.userId !== userId));
   }
 
-  function enqueue({ user, stack, pool, fromTable }) {
+  function enqueue({ user, stack, pool, fromTable, sessionId }) {
     dequeue(user.id);
     const entry = Object.freeze({
-      userId: user.id, user, stack, pool, fromTable, since: now(), seq: arrivals++, passes: 0,
+      userId: user.id, user, stack, pool, fromTable, sessionId, since: now(), seq: arrivals++, passes: 0,
     });
     setQueue(pool.key, [...queueFor(pool.key), entry].sort(byArrival));
   }
@@ -258,7 +258,7 @@ export function createRushPool(deps) {
       if (id === excludeId) continue;
       const candidate = deps.getLiveTable(id);
       const occupied = candidate ? candidate.occupiedSeats().length : 0;
-      if (candidate && stack >= (Number(candidate.cfg.min_buyin) || 0) && occupied < candidate.cfg.seats && occupied < targetCount) { target = candidate; targetCount = occupied; }
+      if (candidate && poolOf(candidate).key === pool.key && stack >= (Number(candidate.cfg.min_buyin) || 0) && occupied < candidate.cfg.seats && occupied < targetCount) { target = candidate; targetCount = occupied; }
     }
     return target;
   }
@@ -281,11 +281,11 @@ export function createRushPool(deps) {
     }
     const waiting = findWaiting(userId);
     // Already queued from this table: keep their place; flush() serves the queue in order.
-    if (waiting && waiting.pool.key === pool.key && waiting.fromTable === table.cfg.id) return 'waiting';
+    if (waiting && waiting.pool.key === pool.key && waiting.fromTable === table.cfg.id && waiting.sessionId === seat.player.sessionId) return 'waiting';
     // Nobody may take a seat ahead of players already waiting in this pool.
     const target = queueFor(pool.key).length ? null : pickTarget(pool, table.cfg.id, stack);
     if (!target) {
-      enqueue({ user, stack, pool, fromTable: table.cfg.id });
+      enqueue({ user, stack, pool, fromTable: table.cfg.id, sessionId: seat.player.sessionId });
       seat.player.rushQueued = true;
       seat.player.sittingOut = true;
       notifyClient(deps.getEntry(table.cfg.id), userId, { type: 'rush_queued' });
@@ -340,7 +340,7 @@ export function createRushPool(deps) {
     const fromEntry = deps.getEntry(wait.fromTable);
     const from = fromEntry?.table.seatOf(wait.userId)?.player;
     // Gone, or leaving after the hand (the leave sweep cashes them out): drop from the queue.
-    if (!from || from.leaveAfterHand) return { state: 'stale' };
+    if (!from || from.leaveAfterHand || from.sessionId !== wait.sessionId || poolOf(fromEntry.table).key !== wait.pool.key) return { state: 'stale' };
     const foldedThisHand = from.inHand && from.folded;
     if (!SETTLED_STREETS.includes(fromEntry.table.street) && !foldedThisHand) return { state: 'busy', fromEntry };
     return { state: 'ready', fromEntry };
