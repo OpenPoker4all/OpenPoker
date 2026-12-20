@@ -103,6 +103,12 @@ async function finished(srv, id, { onTick = async () => {}, timeoutMs = 150_000 
   assert.fail(`${id} did not finish`);
 }
 
+/** Wait a bounded time for `condition()` to hold. It never fails: the assertions after it decide. */
+async function waitUntil(condition, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  while (!condition() && Date.now() < deadline) await wait(FINISH_MESSAGE_POLL_MS);
+}
+
 /** Pool chips collected (buy-in share of entries, rebuys, add-ons) and paid (prizes, bounties). */
 function ledger(srv, id) {
   const rows = read(srv, 'SELECT kind, amount, user_id, reference FROM transactions WHERE tournament_id=? ORDER BY id', id);
@@ -121,6 +127,9 @@ function ledger(srv, id) {
 // trying to buy: long enough to wait for the next minute's break and buy inside it.
 const BREAK_MARGIN_MS = 40_000;
 const ADDON_POLLS = 200;
+// How long a run waits for the champion's finish message after the event is marked completed.
+const FINISH_MESSAGE_WAIT_MS = 5_000;
+const FINISH_MESSAGE_POLL_MS = 50;
 
 async function runType(tag, body, { reload } = {}) {
   const { srv, organizer, players } = await world(tag);
@@ -170,6 +179,9 @@ async function runType(tag, body, { reload } = {}) {
       }
     } : undefined;
     await finished(srv, id, { onTick: reenter });
+    // The room sends the champion's finish message in the same step that marks the event completed,
+    // so the status can be read here before that message has reached a socket: wait for it.
+    await waitUntil(() => [...finishes.keys()].some((key) => key.startsWith('tourney_win:')), FINISH_MESSAGE_WAIT_MS);
     if (reload === 'reentry') assert.equal(bought.reentry, 1, 'one busted player re-entered');
     const t = read(srv, 'SELECT * FROM tournaments WHERE id=?', id)[0];
     const l = ledger(srv, id);
