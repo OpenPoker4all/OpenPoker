@@ -123,7 +123,8 @@ test('public cash seats real opponents, waits for a human and never fills a queu
     assert.equal(seedCashBots(t, 0), 0);
     assert.equal(t.handInProgress(), false);
     assert.ok(t.occupiedSeats().every(s => s.player.isBot));
-    t.sit({id:'person',nick:'Player'}, 4, 3000);
+    assert.equal(t.seats[0].player, null);
+    t.sit({id:'person',nick:'Player'}, 0, 3000);
     assert.ok(t.handInProgress(), game);
   }
   for (const patch of [{private:1},{owner_id:2},{chip_economy:1},{game:'spingold'},{tournamentId:'event'},{game:'unknown'}])

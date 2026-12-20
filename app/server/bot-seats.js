@@ -71,5 +71,6 @@ export function seedCashBots(table, waiting) {
   if (!publicCash(table.cfg) || table.handInProgress() || table.financialError) return 0;
   const target = Math.min(table.cfg.seats - 1, botFillCount(table, waiting));
   const count = target - table.occupiedSeats().filter(s => s.player.isBot).length;
-  return count > 0 ? table.fillBots(count) : 0;
+  // Keep the default human seat open, as when bots were added after the first join.
+  return count > 0 ? table.fillBots(count, [], 1) : 0;
 }

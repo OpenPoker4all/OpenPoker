@@ -361,14 +361,15 @@ export class PokerTable {
   }
 
   /** Seat up to `count` bots; `names` (optional) gives their nicknames in order. */
-  fillBots(count, names = []) {
+  fillBots(count, names = [], startSeat = 0) {
     // Target-stack tickets are backed by registered stacks, including sponsored
     // scheduler entrants. A room join or socket reconnect must not mint more.
     if (this.tournament?.targetStack || this.cfg.chip_economy || (this.spin && this.cfg.private)) return 0;
     // Seat everyone first so the opening hand is dealt to the whole table, not just the first two.
     this.holdStart = true;
     let added = 0;
-    for (let i = 0; i < this.seats.length && added < count; i++) {
+    for (let offset = 0; offset < this.seats.length && added < count; offset++) {
+      const i = (startSeat + offset) % this.seats.length;
       const s = this.seats[i];
       // A seat held for a wait-listed player is never given to a bot.
       if (!s.player && !this.holds.has(i) && !this.reservations.has(i)) {
