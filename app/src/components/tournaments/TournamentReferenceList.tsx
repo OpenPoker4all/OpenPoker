@@ -5,18 +5,12 @@ import { Countdown } from '../PageShell';
 import { buyinBandOf, GAME_OPTIONS, phaseOf, PHASE_LABEL, SPEED_OPTIONS, type TournamentFilters } from '../../lib/tournamentFilters';
 import { tournamentFormatBadges } from '../../lib/tournamentBadges';
 import { cashChips } from '../../lib/organizer-chips-api';
-import { emptyPrizePoolText, freerollWithoutPool } from '../../lib/tournamentPrizes';
+import { emptyPrizePoolText, freerollWithoutPool, listedPrizePool } from '../../lib/tournamentPrizes';
 import { setRevealOrigin } from '../../lib/revealOrigin';
 import { appLocale } from '../../lib/appLocale';
 
 const eventMoney = (t: any, amount: number) => t?.chip_economy ? cashChips(amount) : tournamentMoney(t, amount);
-const prizePoolAmount = (t: any) => {
-  if (t.prizePool != null) return t.prizePool;
-  const bountyDeduction = (t.ruleset === 'play_short_deck_pko' || (t.payout_curve === 'gg' && (t.mode === 'BOUNTY' || t.mode === 'MYSTERY')))
-    ? Math.min(Number(t.bounty) || Math.floor((Number(t.buyin) || 0) / 2), Number(t.buyin) || 0)
-    : 0;
-  return Math.max(Number(t.gtd) || 0, (Number(t.entrants) || 0) * Math.max(0, (Number(t.buyin) || 0) - bountyDeduction));
-};
+const prizePoolAmount = listedPrizePool;
 
 /** A freeroll with no pool, or a paid event nobody has entered yet: the cell shows a dash, never a zero. */
 const noPrizeYet = (t: any) => freerollWithoutPool(t, prizePoolAmount(t)) || emptyPrizePoolText(t, prizePoolAmount(t), String) !== null;

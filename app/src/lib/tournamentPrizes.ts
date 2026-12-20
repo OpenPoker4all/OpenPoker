@@ -93,12 +93,33 @@ export function freerollWithoutPool(
   return String(t.mode ?? '').toUpperCase() !== 'SATELLITE' && !(Number(pool) > 0);
 }
 
+/**
+ * The pool an event's row, panel or lobby shows. A cancelled event has no prizes left to win, so it
+ * shows none, whatever guarantee or entries its row still carries.
+ */
+export function advertisedPrizePool(t: { status?: unknown } | null | undefined, pool: unknown): number {
+  return String(t?.status ?? '') === 'cancelled' ? 0 : Number(pool) || 0;
+}
+
+type ListedEvent = {
+  status?: unknown; prizePool?: unknown; ruleset?: unknown; payout_curve?: unknown; mode?: unknown;
+  bounty?: unknown; buyin?: unknown; gtd?: unknown; entrants?: unknown;
+};
+
+/** The pool of a tournament list row: the server's figure when it sends one, else the guarantee or the entries collected. */
+export function listedPrizePool(t: ListedEvent): number {
+  if (t.prizePool != null) return advertisedPrizePool(t, t.prizePool);
+  const buyin = Number(t.buyin) || 0;
+  const bountyDeduction = (t.ruleset === 'play_short_deck_pko' || (t.payout_curve === 'gg' && (t.mode === 'BOUNTY' || t.mode === 'MYSTERY')))
+    ? Math.min(Number(t.bounty) || Math.floor(buyin / 2), buyin)
+    : 0;
+  return advertisedPrizePool(t, Math.max(Number(t.gtd) || 0, (Number(t.entrants) || 0) * Math.max(0, buyin - bountyDeduction)));
+}
+
 export const POOL_GROWS_TEXT = 'Grows as players register';
 export const NO_POOL_TEXT = 'No prize pool';
 export const BOUNTIES_ONLY_TEXT = 'Bounties only';
 
-/** An event nobody can enter any more: an empty pool there will not grow. */
-const CLOSED_STATUSES: ReadonlySet<string> = new Set(['cancelled', 'completed']);
 
 /**
  * A bounty event outside the GG engine whose bounty takes the whole buy-in: each entry adds
@@ -124,9 +145,14 @@ export function emptyPrizePoolText(
   pool: unknown,
   formatMoney: (amount: number) => string,
 ): string | null {
-  if (!t || !(Number(t.buyin) > 0 || Number(t.fee) > 0) || Number(pool) > 0) return null;
+  if (!t || Number(pool) > 0) return null;
+  const status = String(t.status ?? '');
+  // Nothing is left to win at a cancelled event, whether it charged an entry, paid seats or was free.
+  if (status === 'cancelled') return NO_POOL_TEXT;
+  if (!(Number(t.buyin) > 0 || Number(t.fee) > 0)) return null;
   if (String(t.mode ?? '').toUpperCase() === 'SATELLITE') return null;
-  if (CLOSED_STATUSES.has(String(t.status ?? ''))) return NO_POOL_TEXT;
+  // A finished event takes no more entries: an empty pool there will not grow.
+  if (status === 'completed') return NO_POOL_TEXT;
   const guarantee = Number(t.gtd) || 0;
   if (guarantee > 0) return `${formatMoney(guarantee)} guaranteed`;
   return entryPaysOnlyBounties(t) ? BOUNTIES_ONLY_TEXT : POOL_GROWS_TEXT;

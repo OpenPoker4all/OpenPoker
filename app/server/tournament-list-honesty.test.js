@@ -9,7 +9,8 @@ import path from 'node:path';
 import * as filters from '../src/lib/tournamentFilters.ts';
 import { registrationAmountText } from '../src/lib/tournamentMoney.ts';
 import { setAppLanguage } from '../src/lib/appLocale.ts';
-import { emptyPrizePoolText, POOL_GROWS_TEXT } from '../src/lib/tournamentPrizes.ts';
+import { advertisedPrizePool, emptyPrizePoolText, listedPrizePool, NO_POOL_TEXT, POOL_GROWS_TEXT } from '../src/lib/tournamentPrizes.ts';
+import { prizeShown } from '../src/lib/mobileLobby.ts';
 import { seatedLabel } from '../src/lib/seatedLabel.ts';
 
 const SRC = path.join(import.meta.dirname, '../src');
@@ -130,4 +131,35 @@ test('the seat label and the empty-pool line are translated in every language', 
     }
     assert.ok(screens[POOL_GROWS_TEXT]?.[lang], `${lang} has "${POOL_GROWS_TEXT}"`);
   }
+});
+
+test('a cancelled event shows no prize, whatever guarantee or entries its row still carries', () => {
+  // As the list sends it: an underfilled event is cancelled with its guarantee still on the row.
+  const row = { status: 'cancelled', buyin: 1000, fee: 100, gtd: 100_000, entrants: 2 };
+  assert.equal(listedPrizePool(row), 0);
+  assert.equal(listedPrizePool({ ...row, prizePool: 100_000 }), 0, 'also when the server sends its own figure');
+  assert.equal(emptyPrizePoolText(row, listedPrizePool(row), String), NO_POOL_TEXT);
+  assert.deepEqual(prizeShown(row), { kind: 'none' }, 'the phone row shows a dash');
+  assert.deepEqual(prizeShown({ ...row, mode: 'SATELLITE' }), { kind: 'none' }, 'a cancelled satellite awards no ticket');
+  assert.deepEqual(prizeShown({ ...row, chip_economy: 1 }), { kind: 'none' });
+  assert.equal(emptyPrizePoolText({ ...row, mode: 'SATELLITE' }, 0, String), NO_POOL_TEXT, 'never "0.00" for a cancelled satellite');
+  assert.equal(emptyPrizePoolText({ status: 'cancelled', buyin: 0, fee: 0, mode: 'SATELLITE' }, 0, String), NO_POOL_TEXT);
+  assert.equal(advertisedPrizePool({ status: 'cancelled' }, 5000), 0);
+
+  // Every other status keeps the figure it had.
+  for (const status of ['registering', 'running', 'completed']) {
+    assert.equal(listedPrizePool({ ...row, status }), 100_000, status);
+    assert.equal(advertisedPrizePool({ status }, 5000), 5000, status);
+    assert.deepEqual(prizeShown({ ...row, status }), { kind: 'money', amount: 100_000 }, status);
+  }
+  assert.equal(listedPrizePool({ status: 'registering', buyin: 1000, entrants: 3 }), 3000);
+  assert.equal(listedPrizePool({ status: 'registering', buyin: 1000, entrants: 4, payout_curve: 'gg', mode: 'BOUNTY' }), 2000, 'half of a GG bounty buy-in is the bounty');
+  assert.equal(emptyPrizePoolText({ status: 'registering', buyin: 0, fee: 0 }, 0, String), null, 'a freeroll is still left to its own rule');
+
+  // The list, the lobby header and the Prizes tab all go through the same rule.
+  assert.match(read('components/tournaments/TournamentReferenceList.tsx'), /const prizePoolAmount = listedPrizePool;/);
+  const lobby = read('components/tournaments/TournamentLobby.tsx');
+  assert.match(lobby, /const pool = advertisedPrizePool\(live, d\?\.prizePool \?\? /);
+  assert.match(lobby, /<dd>\{live\.gtd && !cancelled \? financial\(live\.gtd\) : '—'\}<\/dd>/, 'no guarantee is quoted either');
+  assert.match(read('components/tournaments/TournamentLobbyPanels.tsx'), /if \(d\.tournament\.status === 'cancelled'\) return <p className="tl-empty">\{NO_POOL_TEXT\}<\/p>;/);
 });
