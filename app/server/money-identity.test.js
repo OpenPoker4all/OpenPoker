@@ -197,3 +197,16 @@ test('an Add Chips retry with the same key debits once', async () => {
     await ws.close();
   } finally { await srv.stop(); }
 });
+
+test('unavailable Club navigation does not prevent sign-in or session refresh', async () => {
+  const srv = await startServer();
+  try {
+    await register(srv, 'offline_clubs');
+    withDb(srv, db => db.exec('ALTER TABLE organizer_club_slugs RENAME TO unavailable_slugs'));
+    const token = await srv.login('offline_clubs', 'secret12');
+    const me = await srv.get('/api/me', {token});
+    assert.equal(me.status, 200);
+    assert.deepEqual(me.data.user.clubs, []);
+    assert.equal(me.data.user.login, 'offline_clubs');
+  } finally { await srv.stop(); }
+});

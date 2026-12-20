@@ -161,3 +161,24 @@ test('deferred sit-outs and departures cannot start a bot-only deal', () => {
     assert.equal(table.handNo, 0, flag);
   }
 });
+
+test('a lone human waiting for blinds can start a seeded game', () => {
+  const t = fullTable();
+  t.cfg.requireHuman = true;
+  Object.assign(t.seatOf('h1').player, { missedBlinds: true, waitForBlinds: true });
+  t.nextHandAt = 0;
+  t.maybeStart();
+  assert.ok(t.handInProgress());
+  assert.ok(t.seatOf('h1').player.inHand);
+});
+
+test('a late cash reload restarts a stopped table after the previous hand clears', () => {
+  const t = fullTable();
+  t.cfg.requireHuman = true;
+  t.nextHandAt = 0;
+  t.handClearAt = Date.now() + 2000;
+  t.clearRebuyHold('h1');
+  assert.ok(t.nextHandAt >= t.handClearAt);
+  t.tick(t.nextHandAt + 1);
+  assert.ok(t.handInProgress());
+});

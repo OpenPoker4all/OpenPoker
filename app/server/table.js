@@ -407,8 +407,10 @@ export class PokerTable {
    */
   releaseWaitersIfShort() {
     const waiters = this.occupiedSeats().filter((s) => this.waitsForBigBlind(s.player));
-    if (!waiters.length || this.readySeats().length >= 2) return;
-    if (this.readySeats().length + waiters.length < 2) return;
+    if (!waiters.length) return;
+    const ready = this.readySeats();
+    if (ready.length >= 2 && (!this.cfg.requireHuman || ready.some(s => !s.player.isBot))) return;
+    if (ready.length + waiters.length < 2) return;
     for (const s of waiters) s.player.waitForBlinds = false;
   }
 
@@ -2133,6 +2135,9 @@ export class PokerTable {
     this.rebuyHoldUntil = 0;
     const stillWaiting = this.humans().some((p) => p.stack <= 0 && p.rebuyPrompted);
     if (stillWaiting) return;
+    if (this.cfg.requireHuman && !this.nextHandAt && this.street === 'idle' && seat?.player?.stack > 0) {
+      this.nextHandAt = Math.max(Date.now() + 1500, this.handClearAt || 0);
+    }
     if (this.nextHandAt && (this.street === 'ended' || this.street === 'idle')) {
       // Sooner, but never before the last hand has cleared off the table.
       this.nextHandAt = Math.min(this.nextHandAt, Math.max(Date.now() + 1500, this.handClearAt || 0));

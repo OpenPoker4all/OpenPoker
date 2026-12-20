@@ -983,7 +983,14 @@ function payFundedBounty(t, userId, amount, source) {
 const organizerChips = createOrganizerChips({ db });
 const organizerClubs = createOrganizerClubs({ db });
 // Never put private Club affiliations in a public player profile.
-const signedInUser = user => ({ ...publicUser(user), clubs: organizerClubs.signInClubs(user.id) });
+function signedInUser(user) {
+  const account = publicUser(user);
+  try { return { ...account, clubs: organizerClubs.signInClubs(user.id) }; }
+  catch (error) {
+    console.warn('Club navigation unavailable at sign-in', error.code);
+    return { ...account, clubs: [] };
+  }
+}
 const tenantSubdomains = createTenantSubdomains({ db, liveTableRake: (id) => { const table = LIVE_TABLES.get(id)?.table; return table ? { rakePercent: table.rakePercent, rakeCap: table.rakeCap } : null; } });
 initSundayCrown(db);
 let nextCrownCheck = 0;

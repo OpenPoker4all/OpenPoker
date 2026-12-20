@@ -159,11 +159,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const resumeClub = useRef(!window.location.hash && window.location.pathname === '/' &&
     !window.location.search && currentRoute() === landing());
   useEffect(() => {
-    if (loading || !resumeClub.current) return;
+    if (loading || authOffline || !resumeClub.current) return;
     resumeClub.current = false;
     const club = user?.clubs?.[0];
     if (club && !guest && !window.location.hash) navigate(`/c/${club.slug}`);
-  }, [loading, user, guest, navigate]);
+  }, [loading, authOffline, user, guest, navigate]);
 
   const refreshUser = useCallback(async (attempts = 1) => {
     let lastError: any = null;

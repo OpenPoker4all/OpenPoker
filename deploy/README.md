@@ -79,6 +79,17 @@ The script:
 See [watchdog installation](ALWAYS-ON.md#watchdog) before the first locked rollout.
 Dry runs do not take the lock or create host staging directories.
 
+### Play Money audit rotation
+
+For a rolling upgrade, set `DANGG_PLAY_ROTATION_FORMATS=all,battle,target,pko`
+on the host. This expands to the same 19 ordered presets as `audit` on this
+release and is understood by the previous 16-format-capable image. Keep the
+expanded setting unchanged during rollback. Check both images support it before
+changing the host. Do not revert to `all` while a satellite or its target is
+booked, running or awaiting an award. An older publisher can otherwise replace a
+qualified event even though its ID stays the same. If the rollback image does not
+support the exact list, leave rotation disabled until a compatible image is ready.
+
 ### The older-commit check
 
 The host settings in `deploy/.env` are kept across rollouts, so an older commit can meet
