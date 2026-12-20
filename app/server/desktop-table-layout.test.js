@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { EMERALD_RAIL_RATIO, stageBox, wideScale, centerScale, runCardHeight } from '../src/game/tableStage.ts';
-import { bounds, centreStep } from '../src/game/placeMarkers.ts';
+import { bounds, centreStep, clearMarkers } from '../src/game/placeMarkers.ts';
 
 const root = path.resolve(import.meta.dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
@@ -81,6 +81,42 @@ test('a bet from the seat above the board backs up off the cards and steps right
 test('a bet from a seat beside the board steps sideways, toward its own seat', () => {
   assert.deepEqual(centreStep({ left: 380, top: 340, right: 436, bottom: 392 }, board, pot, centre), { dx: -42, dy: 0 });
   assert.deepEqual(centreStep({ left: 770, top: 340, right: 826, bottom: 392 }, board, pot, centre), { dx: 36, dy: 0 });
+});
+
+test('a bet that steps off the board into the pot label beside it goes round the label, not back onto the board', () => {
+  // The pot label of a wide desktop table sits 26 px right of the board: a 56 px bet cannot stand between them.
+  const potBeside = { left: 826, top: 330, right: 926, bottom: 390 };
+  const bet = { left: 780, top: 334, right: 836, bottom: 386 };
+  const step = centreStep(bet, board, potBeside, centre);
+  const placed = { left: bet.left + step.dx, right: bet.right + step.dx, top: bet.top + step.dy, bottom: bet.bottom + step.dy };
+  assert.deepEqual(step, { dx: 152, dy: 0 });
+  assert.ok(placed.left >= potBeside.right + 6, 'right of the pot label');
+  assert.ok(placed.left >= board.right + 6, 'and off the board');
+});
+
+test('a table that turns compact drops the steps measured for the larger table', () => {
+  const marker = () => {
+    const set = new Map([['--centre-dx', '12px'], ['--centre-dy', '-8px']]);
+    return { dataset: { centreDx: '12', centreDy: '-8', seat: '3' }, style: { removeProperty: (name) => set.delete(name) }, set };
+  };
+  const markers = [marker(), marker()];
+  let asked = '';
+  clearMarkers({ querySelectorAll: (selector) => { asked = selector; return markers; } });
+  assert.match(asked, /\.table-bet, \.blind-marker, \.dealer-btn/);
+  for (const node of markers) {
+    assert.equal(node.set.size, 0);
+    assert.deepEqual(node.dataset, { seat: '3' });
+  }
+  const page = read('src/pages/TablePage.tsx');
+  assert.match(page, /placeMarkers\(el\);\s*\} else clearMarkers\(el\);/);
+});
+
+test('leaving a table in the lobby window returns to the lobby and leaves that window open', () => {
+  // Table windows are children of the window that opened them: closing the lobby window would close them all.
+  const page = read('src/pages/TablePage.tsx');
+  assert.match(page, /const closeWindow = \(\) => \{\s*if \(me && !observing\) setConfirmLeave\(true\);/);
+  assert.match(page, /if \(openedByAnotherWindow\(\)\) window\.setTimeout\(\(\) => window\.close\(\), LEAVE_SEND_MS\);\s*(\/\/[^\n]*\n\s*)*else navigate\('\/'\);/);
+  assert.doesNotMatch(page, /closeRequested/);
 });
 
 test('a bet from below the board steps down, and one that covers nothing stays where it is', () => {
@@ -179,7 +215,7 @@ test('with no room at all the boards are drawn at the smallest readable size', (
 
 test('a hand run several times is measured on desktop tables only, before the bets and the dealer disc', () => {
   const page = read('src/pages/TablePage.tsx');
-  assert.match(page, /if \(stage\.mode === 'wide' && stage\.desktop && !stage\.compact\) \{\s+placeRunBoards\(el, [^;]+\);\s+placeDealerButton\(el\);\s+placeMarkers\(el\);\s+\}\s+place\(\);/);
+  assert.match(page, /if \(stage\.mode === 'wide' && stage\.desktop && !stage\.compact\) \{\s+placeRunBoards\(el, [^;]+\);\s+placeDealerButton\(el\);\s+placeMarkers\(el\);\s+\} else clearMarkers\(el\);\s+place\(\);/);
   assert.match(read('src/game/placeDealerButton.ts'), /left: r\.left - \(aside \|\| 0\)/, 'the disc is measured against the board from its home spot');
   const fitter = read('src/game/placeRunBoards.ts');
   assert.match(fitter, /if \(!again && centre\.dataset\.runFit === fitted\) return;/, 'the boards stay put while a hand is paid');

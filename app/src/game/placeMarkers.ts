@@ -25,8 +25,9 @@ export function bounds(rects: Rect[]): Rect | null {
 /**
  * The step that takes a bet, a blind marker or the dealer disc off the middle of the felt. It first backs
  * away from the community cards toward its own seat (up or down for a seat above or below the board,
- * sideways for a seat beside it), then steps to the side of the pot label. So a bet stays in front of the
- * player who made it, and the pot and the board are never covered.
+ * sideways for a seat beside it), then steps to the side of the pot label: the nearer side, unless that
+ * would put it back on the board. So a bet stays in front of the player who made it, and the pot and the
+ * board are never covered.
  */
 export function centreStep(marker: Rect, board: Rect | null, pot: Rect | null, centre: { x: number; y: number }, gap = CENTRE_GAP): Step {
   let dx = 0;
@@ -39,9 +40,18 @@ export function centreStep(marker: Rect, board: Rect | null, pot: Rect | null, c
     else dx = offX <= 0 ? board.left - gap - marker.right : board.right + gap - marker.left;
   }
   const clear = moved(marker, dx, dy);
-  if (pot && overlaps(clear, pot)) dx += middle(clear).x < middle(pot).x - CENTRED_WITHIN ? pot.left - gap - clear.right : pot.right + gap - clear.left;
+  if (pot && overlaps(clear, pot)) {
+    const toLeft = pot.left - gap - clear.right;
+    const toRight = pot.right + gap - clear.left;
+    const [nearer, farther] = middle(clear).x < middle(pot).x - CENTRED_WITHIN ? [toLeft, toRight] : [toRight, toLeft];
+    const ontoBoard = (step: number) => !!board && overlaps(moved(clear, step, 0), board);
+    dx += ontoBoard(nearer) && !ontoBoard(farther) ? farther : nearer;
+  }
   return { dx: Math.round(dx), dy: Math.round(dy) };
 }
+
+/** Everything on the felt that takes a step off its middle. */
+const MARKERS = '.table-bet, .blind-marker, .dealer-btn';
 
 const rectOf = (node: Element): Rect => {
   const r = node.getBoundingClientRect();
@@ -60,7 +70,7 @@ export function placeMarkers(stage: HTMLElement): void {
   const label = stage.querySelector('.table-center .pot-label');
   const pot = label && drawn(rectOf(label)) ? rectOf(label) : null;
   const centre = middle(rectOf(stage));
-  for (const node of stage.querySelectorAll<HTMLElement>('.table-bet, .blind-marker, .dealer-btn')) {
+  for (const node of stage.querySelectorAll<HTMLElement>(MARKERS)) {
     const disc = node.classList.contains('dealer-btn');
     const appliedX = Number(node.dataset.centreDx) || 0;
     const appliedY = disc ? 0 : Number(node.dataset.centreDy) || 0;
@@ -71,5 +81,18 @@ export function placeMarkers(stage: HTMLElement): void {
     if (disc) continue;
     node.dataset.centreDy = String(step.dy);
     node.style.setProperty('--centre-dy', `${step.dy}px`);
+  }
+}
+
+/**
+ * Take every measured step off again. A table that has turned compact places its markers by fixed rules,
+ * and a step measured on the larger table would move them off those places.
+ */
+export function clearMarkers(stage: Pick<HTMLElement, 'querySelectorAll'>): void {
+  for (const node of stage.querySelectorAll<HTMLElement>(MARKERS)) {
+    node.style.removeProperty('--centre-dx');
+    node.style.removeProperty('--centre-dy');
+    delete node.dataset.centreDx;
+    delete node.dataset.centreDy;
   }
 }

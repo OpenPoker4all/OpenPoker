@@ -69,7 +69,7 @@ import { runChoice, runsLabel, runsShort, type RunAsk } from '../game/runChoice'
 import { further, inward, seatLayout, phoneBlindSpot, runCardHeight, type Spot } from '../game/tableStage';
 import { placeShownCards } from '../game/placeShownCards';
 import { placeDealerButton } from '../game/placeDealerButton';
-import { placeMarkers } from '../game/placeMarkers';
+import { clearMarkers, placeMarkers } from '../game/placeMarkers';
 import { placeRunBoards } from '../game/placeRunBoards';
 import { TableOptionsSheet } from '../components/table/TableOptionsSheet';
 import { WindowControls } from '../components/WindowControls';
@@ -1140,6 +1140,7 @@ export function TablePage({ tableId }: { tableId: string }) {
     sound.play('click');
     // A table in its own window closes with the seat; the lobby window it came from is still open.
     if (openedByAnotherWindow()) window.setTimeout(() => window.close(), LEAVE_SEND_MS);
+    // The lobby window stays open: table windows opened from it are its children and close with it.
     else navigate('/');
   };
 
@@ -1266,7 +1267,7 @@ export function TablePage({ tableId }: { tableId: string }) {
         placeRunBoards(el, `${state?.handNo}:${stage.width}x${stage.height}`, seatsResized);
         placeDealerButton(el);
         placeMarkers(el);
-      }
+      } else clearMarkers(el);
       place();
     };
     settle();

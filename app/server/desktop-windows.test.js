@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { TABLE_WINDOW, CASCADE_STEP, isTableUrl, fitBounds, tileGrid, tileBounds, cascadeBounds, nextWindowBounds, createTurnQueue } = require('../electron/windows.cjs');
+const { TABLE_WINDOW, CASCADE_STEP, isTableUrl, fitBounds, fitMinimum, tileGrid, tileBounds, cascadeBounds, nextWindowBounds, createTurnQueue } = require('../electron/windows.cjs');
 
 const LAPTOP = { x: 0, y: 25, width: 1440, height: 815 };
 const WIDE_MONITOR = { x: 1440, y: 0, width: 2560, height: 1400 };
@@ -125,4 +125,36 @@ test('a table the player is acting on is never pushed behind another', () => {
   turns.set(7, false);
   assert.equal(turns.next(9), null);
   assert.deepEqual(turns.list(), []);
+});
+
+test('tiling keeps every table at its smallest size or larger, overlapping evenly where the screen is too small', () => {
+  // Six tables of 520 x 380 need more room than a 1440 x 815 screen has.
+  const cells = tileBounds(LAPTOP, 6, TABLE_WINDOW);
+  assert.equal(cells.length, 6);
+  for (const cell of cells) {
+    assert.ok(cell.width >= TABLE_WINDOW.minWidth && cell.height >= TABLE_WINDOW.minHeight);
+    assert.ok(inside(LAPTOP, cell));
+  }
+  assert.deepEqual(cells.slice(0, 3).map((cell) => cell.x), [0, 460, 920], 'three columns spread evenly across the screen');
+  assert.deepEqual([cells[0].y, cells[3].y], [25, 433], 'two rows that fit keep their exact halves');
+});
+
+test('tiling prefers a grid whose tables fit at their smallest size', () => {
+  // Two columns of 515 px are too narrow; two rows of 400 px are not.
+  const area = { x: 0, y: 0, width: 1030, height: 800 };
+  assert.deepEqual(tileGrid(area, 2), { columns: 1, rows: 2 });
+  assert.deepEqual(tileGrid({ x: 0, y: 0, width: 3200, height: 600 }, 6, TABLE_WINDOW), { columns: 6, rows: 1 }, 'a short, very wide screen lines the tables up');
+  const cells = tileBounds({ x: 0, y: 0, width: 3200, height: 600 }, 6, TABLE_WINDOW);
+  for (const [i, a] of cells.entries()) for (const b of cells.slice(i + 1)) assert.ok(!overlap(a, b));
+});
+
+test('tables that fit are tiled exactly as before, whatever the smallest size', () => {
+  for (const count of [1, 2, 3, 4]) assert.deepEqual(tileBounds(LAPTOP, count, TABLE_WINDOW), tileBounds(LAPTOP, count));
+  for (const count of [1, 2, 4, 6, 9]) assert.deepEqual(tileBounds(WIDE_MONITOR, count, TABLE_WINDOW), tileBounds(WIDE_MONITOR, count));
+});
+
+test('a screen smaller than a window\'s smallest size lowers that size to the screen', () => {
+  assert.deepEqual(fitMinimum(LAPTOP, TABLE_WINDOW), { minWidth: 520, minHeight: 380 });
+  assert.deepEqual(fitMinimum({ x: 0, y: 0, width: 910, height: 512 }, { minWidth: 360, minHeight: 640 }), { minWidth: 360, minHeight: 512 });
+  assert.deepEqual(tileBounds({ x: 0, y: 0, width: 480, height: 320 }, 1, TABLE_WINDOW), [{ x: 0, y: 0, width: 480, height: 320 }]);
 });

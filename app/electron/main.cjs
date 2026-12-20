@@ -17,7 +17,7 @@ const {
   applyAppCspHeaders,
   guardRedirects,
 } = require('./origin.cjs');
-const { TABLE_WINDOW, isTableUrl, fitBounds, tileBounds, cascadeBounds, nextWindowBounds, createTurnQueue } = require('./windows.cjs');
+const { TABLE_WINDOW, isTableUrl, fitBounds, fitMinimum, tileBounds, cascadeBounds, nextWindowBounds, createTurnQueue } = require('./windows.cjs');
 const gameReturnTargets = new WeakMap();
 // The lobby window as it first opens; it is shrunk to the screen when the screen is smaller.
 const MAIN_WINDOW = Object.freeze({ x: 80, y: 60, width: 1200, height: 961, minWidth: 360, minHeight: 640 });
@@ -126,11 +126,12 @@ async function startServer() {
 }
 
 function createWindow() {
+  const { workArea } = screen.getPrimaryDisplay();
   win = new BrowserWindow({
     width: MAIN_WINDOW.width,
     height: MAIN_WINDOW.height,
-    minWidth: MAIN_WINDOW.minWidth,
-    minHeight: MAIN_WINDOW.minHeight,
+    // On a screen shorter than the window's smallest size, that size would keep it from fitting.
+    ...fitMinimum(workArea, MAIN_WINDOW),
     frame: false,
     transparent: false,
     backgroundColor: '#0a0a0b',
@@ -148,7 +149,7 @@ function createWindow() {
   });
   win.loadURL(URL);
   // A 961 px window on a laptop screen would open with its action buttons below the screen edge.
-  win.setBounds(fitBounds(screen.getPrimaryDisplay().workArea, MAIN_WINDOW));
+  win.setBounds(fitBounds(workArea, MAIN_WINDOW));
   win.show();
   win.setAlwaysOnTop(true);
   win.focus();
@@ -194,19 +195,31 @@ function appWindowOptions(url, opener) {
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   };
   if (!isTableUrl(url)) {
-    return { width: MAIN_WINDOW.width, height: MAIN_WINDOW.height, minWidth: MAIN_WINDOW.minWidth, minHeight: MAIN_WINDOW.minHeight, ...shared };
+    return { width: MAIN_WINDOW.width, height: MAIN_WINDOW.height, ...fitMinimum(screen.getPrimaryDisplay().workArea, MAIN_WINDOW), ...shared };
   }
   const owner = BrowserWindow.fromWebContents(opener);
   const display = owner && !owner.isDestroyed() ? screen.getDisplayMatching(owner.getBounds()) : screen.getPrimaryDisplay();
   const bounds = nextWindowBounds(display.workArea, tableWindows().map((window) => window.getBounds()));
-  return { ...bounds, minWidth: TABLE_WINDOW.minWidth, minHeight: TABLE_WINDOW.minHeight, ...shared };
+  return { ...bounds, ...fitMinimum(display.workArea, TABLE_WINDOW), ...shared };
 }
 
 // Turn order across tables: each table window reports when the player must act on it.
 const turns = createTurnQueue();
+/** With no window of the app focused for this long, the player is in another app. */
+const AWAY_AFTER_MS = 150;
 
-/** Tables whose taskbar button is flashing for attention. */
-const flashing = new WeakSet();
+/** Tables whose taskbar button is flashing for attention, each with what stops it once the table is looked at. */
+const flashing = new WeakMap();
+
+/** The table is in front, or no longer waits: its taskbar button stops flashing. */
+function stopAttention(target) {
+  const onFocus = flashing.get(target);
+  if (!onFocus) return;
+  flashing.delete(target);
+  if (target.isDestroyed()) return;
+  target.removeListener('focus', onFocus);
+  target.flashFrame(false);
+}
 
 /** The player is in another app: ask for attention, never take the screen from it. */
 function askForAttention(target) {
@@ -215,12 +228,10 @@ function askForAttention(target) {
     return;
   }
   if (flashing.has(target)) return;
-  flashing.add(target);
+  const onFocus = () => stopAttention(target);
+  flashing.set(target, onFocus);
   target.flashFrame(true);
-  target.once('focus', () => {
-    flashing.delete(target);
-    target.flashFrame(false);
-  });
+  target.once('focus', onFocus);
 }
 
 /** Bring the longest-waiting table to the front, unless the player is already acting on the front one. */
@@ -248,23 +259,41 @@ function arrangeTables(mode, anchor) {
   if (!tables.length) return 0;
   const reference = anchor && !anchor.isDestroyed() ? anchor : tables[0];
   const area = screen.getDisplayMatching(reference.getBounds()).workArea;
-  const cells = mode === 'cascade' ? cascadeBounds(area, tables.length) : tileBounds(area, tables.length);
+  // A window is never set smaller than its minimum, so the cells are laid out around that minimum.
+  const least = fitMinimum(area, TABLE_WINDOW);
+  const cells = mode === 'cascade' ? cascadeBounds(area, tables.length) : tileBounds(area, tables.length, least);
+  const waiting = turns.next(null);
+  const front = tables.find((table) => table.id === waiting) ?? (mode === 'cascade' ? tables[tables.length - 1] : reference);
+  // Later tables lie on earlier ones, and the table to act on lies on all of them.
+  const stack = (top, open = tables) => {
+    for (const table of [...open.filter((other) => other !== top), top]) {
+      if (!table.isDestroyed() && !table.isFullScreen()) table.moveTop();
+    }
+  };
+  // A turn can move on, and a table can open, while a window leaves full screen. The table on top is
+  // looked up again at that moment among the tables open then: the one waiting, else the one in use.
+  const frontNow = (open) => {
+    const focused = BrowserWindow.getFocusedWindow();
+    const id = turns.next(focused ? focused.id : null);
+    const waitingNow = id == null ? null : open.find((table) => table.id === id);
+    if (waitingNow) return waitingNow;
+    return focused && open.includes(focused) ? focused : front;
+  };
   tables.forEach((table, index) => {
     const place = () => {
       if (table.isDestroyed()) return;
       if (table.isMaximized()) table.unmaximize();
       if (table.isMinimized()) table.restore();
-      table.setMinimumSize(TABLE_WINDOW.minWidth, TABLE_WINDOW.minHeight);
+      table.setMinimumSize(least.minWidth, least.minHeight);
       table.setBounds(cells[index]);
-      table.moveTop();
     };
     if (!table.isFullScreen()) return place();
-    // Leaving full screen is animated; the window takes its new place only once that is over.
-    table.once('leave-full-screen', place);
+    // Leaving full screen is animated; the window takes its new place only once that is over, and by
+    // then the others are stacked, so it is put back in its place among them.
+    table.once('leave-full-screen', () => { place(); const open = tableWindows(); stack(frontNow(open), open); });
     table.setFullScreen(false);
   });
-  const waiting = turns.next(null);
-  const front = tables.find((table) => table.id === waiting) ?? (mode === 'cascade' ? tables[tables.length - 1] : reference);
+  stack(front);
   front.focus();
   return tables.length;
 }
@@ -274,7 +303,10 @@ ipcMain.handle('table:turn', (event, acting) => {
   const target = senderWindow(event);
   if (!target) return;
   // Only a table can wait for the player; any window may say it no longer does.
-  turns.set(target.id, acting === true && tableWindows().includes(target));
+  const waits = acting === true && tableWindows().includes(target);
+  turns.set(target.id, waits);
+  // A turn that timed out while the player was away must not leave the taskbar button flashing.
+  if (!waits) stopAttention(target);
   bringForwardWaitingTable();
 });
 app.on('browser-window-created', (_event, window) => {
@@ -283,6 +315,17 @@ app.on('browser-window-created', (_event, window) => {
 });
 // Coming back to the app from another one lands on the table that is waiting, not on a random window.
 app.on('did-become-active', () => setImmediate(bringForwardWaitingTable));
+// Only macOS says when the app is back. Elsewhere it is back when one of its windows takes the focus
+// after none had it for a moment; a click from one of its windows to another is not a return.
+if (process.platform !== 'darwin') {
+  let away = false;
+  app.on('browser-window-blur', () => setTimeout(() => { if (!BrowserWindow.getFocusedWindow()) away = true; }, AWAY_AFTER_MS));
+  app.on('browser-window-focus', () => {
+    if (!away) return;
+    away = false;
+    setImmediate(bringForwardWaitingTable);
+  });
+}
 
 // Update: the built-in copy offers an update when openplayers.live runs a different build.
 async function desktopUpdateStatus() {
