@@ -181,7 +181,9 @@ async function runType(tag, body, { reload } = {}) {
     await finished(srv, id, { onTick: reenter });
     // The room sends the champion's finish message in the same step that marks the event completed,
     // so the status can be read here before that message has reached a socket: wait for it.
-    await waitUntil(() => [...finishes.keys()].some((key) => key.startsWith('tourney_win:')), FINISH_MESSAGE_WAIT_MS);
+    const championTold = () => [...finishes.keys()].some((key) => key.startsWith('tourney_win:'));
+    await waitUntil(championTold, FINISH_MESSAGE_WAIT_MS);
+    assert.ok(championTold(), `${tag}: the champion got a finish message`);
     if (reload === 'reentry') assert.equal(bought.reentry, 1, 'one busted player re-entered');
     const t = read(srv, 'SELECT * FROM tournaments WHERE id=?', id)[0];
     const l = ledger(srv, id);
@@ -191,6 +193,12 @@ async function runType(tag, body, { reload } = {}) {
     try {
       for (const userId of new Set(l.rows.map((r) => r.user_id))) bountyWon.set(userId, bountyWonInRun(h, { tournamentId: id, userId, runKey: ':' + t.start_at }));
     } finally { h.close(); }
+    // Each finish message travels on its own player's socket, so the runner-up's can land after the
+    // champion's: wait until every bounty winner has been told, then the checks judge what they heard.
+    // An event that takes further buy-ins settles its busts at the end and sends them no finish message,
+    // so there is nothing to wait for there.
+    const told = (userId) => [...finishes.values()].some((e) => String(e.id ?? e.winnerId ?? e.userId) === String(userId));
+    if (!reload) await waitUntil(() => [...bountyWon].every(([userId, won]) => !(won > 0) || told(userId)), FINISH_MESSAGE_WAIT_MS);
     return { srv, id, t, l, bought, players, bountyWon, finishes: [...finishes.values()], hands: handsOf(srv, id) };
   } finally {
     for (const s of sockets) await s.close().catch(() => {});
