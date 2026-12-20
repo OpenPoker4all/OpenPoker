@@ -69,7 +69,7 @@ import { runChoice, runsLabel, runsShort, type RunAsk } from '../game/runChoice'
 import { further, inward, seatLayout, phoneBlindSpot, runCardHeight, type Spot } from '../game/tableStage';
 import { placeShownCards } from '../game/placeShownCards';
 import { placeDealerButton } from '../game/placeDealerButton';
-import { placeMarkers } from '../game/placeMarkers';
+import { clearMarkers, placeMarkers } from '../game/placeMarkers';
 import { placeRunBoards } from '../game/placeRunBoards';
 import { TableOptionsSheet } from '../components/table/TableOptionsSheet';
 import { WindowControls } from '../components/WindowControls';
@@ -226,6 +226,8 @@ export function TablePage({ tableId }: { tableId: string }) {
   const [winFx, setWinFx] = useState<{ id: number; amount: number; nick: string } | null>(null);
   const [cashDrop, setCashDrop] = useState<CashDropEvent | null>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
+  /** True while the leave question was opened by the window's close button. */
+  const closeRequested = useRef(false);
   const [spinShow, setSpinShow] = useState(false);
   const [spinWin, setSpinWin] = useState<any>(null);
   const [tourneyWin, setTourneyWin] = useState<any>(null);
@@ -1140,14 +1142,20 @@ export function TablePage({ tableId }: { tableId: string }) {
     sound.play('click');
     // A table in its own window closes with the seat; the lobby window it came from is still open.
     if (openedByAnotherWindow()) window.setTimeout(() => window.close(), LEAVE_SEND_MS);
+    // The lobby window showing a table closes too when its close button is what asked to leave.
+    else if (closeRequested.current) window.setTimeout(() => { void desktopWindow()?.close?.(); }, LEAVE_SEND_MS);
     else navigate('/');
   };
 
   /** The window's close button: a seated player confirms leaving first, anyone else just closes. */
   const closeWindow = () => {
-    if (me && !observing) setConfirmLeave(true);
+    if (me && !observing) { closeRequested.current = true; setConfirmLeave(true); }
     else desktopWindow()?.close?.();
   };
+  // Stay, Escape or a click outside the question: the window is no longer asked to close.
+  useEffect(() => {
+    if (!confirmLeave) closeRequested.current = false;
+  }, [confirmLeave]);
 
   // The desktop app brings this window to the front when the player must act on it.
   useEffect(() => {
@@ -1266,7 +1274,7 @@ export function TablePage({ tableId }: { tableId: string }) {
         placeRunBoards(el, `${state?.handNo}:${stage.width}x${stage.height}`, seatsResized);
         placeDealerButton(el);
         placeMarkers(el);
-      }
+      } else clearMarkers(el);
       place();
     };
     settle();
