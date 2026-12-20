@@ -1326,6 +1326,20 @@ function tableRow(id) {
   return db.prepare('SELECT * FROM tables WHERE id = ?').get(id);
 }
 
+// Do not recycle a table under a player, observer or reserved seat.
+function idleCash(entry) {
+  const { table } = entry;
+  return !entry.clients.size && !table.handInProgress() && !table.humans().length
+    && !table.reservations.size && !table.holds.size && !waitingFor(waitState, table.cfg);
+}
+
+function invalidateCash(id) {
+  const entry = LIVE_TABLES.get(id);
+  if (!entry || !publicCash(entry.table.cfg)) return;
+  if (idleCash(entry)) clearTable(id);
+  else entry.refreshWhenIdle = true;
+}
+
 function getLiveTable(id) {
   if (LIVE_TABLES.has(id)) return LIVE_TABLES.get(id).table;
   const row = CUSTOM_CFG.get(id) || tableRow(id);
@@ -1690,8 +1704,8 @@ function getLiveTable(id) {
   entry.timer = setInterval(() => {
     try {
       if (startupMaintenance()) return;
-      if (publicCash(cfg) && !entry.clients.size && !table.handInProgress() && !table.humans().length
-          && !table.reservations.size && !table.holds.size && !waitingFor(waitState, cfg)) {
+      if (publicCash(cfg) && idleCash(entry)) {
+        if (entry.refreshWhenIdle) return clearTable(id);
         seedCashBots(table, 0);
         return;
       }
@@ -5972,6 +5986,7 @@ const server = http.createServer(async (req, res) => {
         if (owned?.owner_id) organizerBilling.stopCash({ userId: owned.owner_id, tableId: b.id });
         db.prepare('DELETE FROM organizer_spin_schedule WHERE table_id=?').run(b.id);
         db.prepare('DELETE FROM tables WHERE id = ?').run(b.id);
+        invalidateCash(b.id);
         return json(res, 200, { ok: true });
       }
       const parsed = parseTableConfig(b);
@@ -5991,6 +6006,7 @@ const server = http.createServer(async (req, res) => {
         seats=excluded.seats, speed=excluded.speed, featured=excluded.featured, enabled=excluded.enabled`)
         .run(id, t.name, t.game, t.category, t.sb, t.bb, t.ante, t.min_buyin, t.max_buyin, t.seats, t.speed, t.featured, t.enabled, t.sort);
       db.prepare('UPDATE tables SET action_seconds = ? WHERE id = ?').run(t.action_seconds, id);
+      invalidateCash(id);
       // A running table picks the new action length up from its next decision.
       const live = LIVE_TABLES.get(id)?.table;
       if (live) live.actionTimeMs = (t.action_seconds || ACTION_SECONDS.default) * 1000;
@@ -6276,6 +6292,9 @@ const server = http.createServer(async (req, res) => {
         return json(res, 400, { error: `${SHOWCASE_SETTING} must be true or false` });
       }
       for (const [k, v] of Object.entries(b)) setSetting(k, v);
+      if (['rake_percent', 'rake_cap', 'bot_speed_ms'].some(key => key in b)) {
+        for (const id of LIVE_TABLES.keys()) invalidateCash(id);
+      }
       db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, 'settings', JSON.stringify(b));
       return json(res, 200, { ok: true });
     }

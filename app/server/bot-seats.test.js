@@ -130,3 +130,22 @@ test('public cash seats real opponents, waits for a human and never fills a queu
   for (const patch of [{private:1},{owner_id:2},{chip_economy:1},{game:'spingold'},{tournamentId:'event'},{game:'unknown'}])
     assert.equal(publicCash(cfg(patch)), false);
 });
+
+test('editing a seeded idle table refreshes the real opponents and buy-in limits', async () => {
+  const {startServer} = await import('./test-helpers.js');
+  const srv = await startServer();
+  try {
+    const token = await srv.login('admin', 'admin123');
+    const id = 'seed-refresh';
+    for (const max_buyin of [4000, 8000]) {
+      const result = await srv.post('/api/admin/tables', {token, body: {
+        id, name:'Refresh', game:'holdem', sb:50, bb:100, min_buyin:2000, max_buyin, seats:6,
+      }});
+      assert.equal(result.status, 200);
+      const table = (await srv.get('/api/lobby')).data.tables.find(t => t.id === id);
+      assert.equal(table.max_buyin, max_buyin);
+      assert.equal(table.bots, 3);
+      assert.ok(table.seated.every(p => p.bot && p.stack === max_buyin));
+    }
+  } finally { await srv.stop(); }
+});
