@@ -94,22 +94,42 @@ export function freerollWithoutPool(
 }
 
 export const POOL_GROWS_TEXT = 'Grows as players register';
+export const NO_POOL_TEXT = 'No prize pool';
+export const BOUNTIES_ONLY_TEXT = 'Bounties only';
+
+/** An event nobody can enter any more: an empty pool there will not grow. */
+const CLOSED_STATUSES: ReadonlySet<string> = new Set(['cancelled', 'completed']);
 
 /**
- * What a paid event shows instead of "0.00" while its pool is empty: its guarantee, or that the
- * pool grows with each entry. The server pool is at least the guarantee, so the guarantee line
- * only appears when a caller holds the event row without a computed pool. Null when the pool
- * has an amount, for freerolls (see freerollWithoutPool) and for satellites, which pay seats.
+ * A bounty event outside the GG engine whose bounty takes the whole buy-in: each entry adds
+ * nothing to the regular pool (server/funded-bounties.js, bountyPart). The GG engine splits
+ * such a buy-in in half instead, so its pool does grow.
+ */
+function entryPaysOnlyBounties(t: { buyin?: unknown; bounty?: unknown; mode?: unknown; payout_curve?: unknown }): boolean {
+  const mode = String(t.mode ?? '').toUpperCase();
+  if ((mode !== 'BOUNTY' && mode !== 'MYSTERY') || t.payout_curve === 'gg') return false;
+  const buyin = Number(t.buyin) || 0;
+  return buyin > 0 && Number(t.bounty) >= buyin;
+}
+
+/**
+ * What a paid event shows instead of "0.00" while its pool is empty: that it has none once it
+ * is cancelled or over, its guarantee, that entries pay only bounties, or that the pool grows
+ * with each entry. The server pool is at least the guarantee, so the guarantee line only
+ * appears when a caller holds the event row without a computed pool. Null when the pool has an
+ * amount, for freerolls (see freerollWithoutPool) and for satellites, which pay seats.
  */
 export function emptyPrizePoolText(
-  t: { buyin?: unknown; fee?: unknown; gtd?: unknown; mode?: unknown } | null | undefined,
+  t: { buyin?: unknown; fee?: unknown; gtd?: unknown; mode?: unknown; status?: unknown; bounty?: unknown; payout_curve?: unknown } | null | undefined,
   pool: unknown,
   formatMoney: (amount: number) => string,
 ): string | null {
   if (!t || !(Number(t.buyin) > 0 || Number(t.fee) > 0) || Number(pool) > 0) return null;
   if (String(t.mode ?? '').toUpperCase() === 'SATELLITE') return null;
+  if (CLOSED_STATUSES.has(String(t.status ?? ''))) return NO_POOL_TEXT;
   const guarantee = Number(t.gtd) || 0;
-  return guarantee > 0 ? `${formatMoney(guarantee)} guaranteed` : POOL_GROWS_TEXT;
+  if (guarantee > 0) return `${formatMoney(guarantee)} guaranteed`;
+  return entryPaysOnlyBounties(t) ? BOUNTIES_ONLY_TEXT : POOL_GROWS_TEXT;
 }
 
 /** The table's prize text: a satellite's tickets, Play Money chips, or money for other wallets. */

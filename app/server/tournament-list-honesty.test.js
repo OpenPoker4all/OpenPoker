@@ -61,6 +61,19 @@ test('a paid event with nothing collected shows its guarantee or that the pool g
   assert.equal(emptyPrizePoolText({ buyin: 0, fee: 0 }, 0, money), null, 'a freeroll keeps its own rule');
   assert.equal(emptyPrizePoolText({ buyin: 1000, fee: 0, mode: 'SATELLITE' }, 0, money), null, 'satellites pay seats');
   assert.equal(emptyPrizePoolText(null, 0, money), null);
+  // An event nobody can enter any more never promises growth or a guarantee.
+  assert.equal(emptyPrizePoolText({ buyin: 1000, fee: 100, status: 'cancelled' }, 0, money), 'No prize pool');
+  assert.equal(emptyPrizePoolText({ buyin: 1000, fee: 0, gtd: 50000, status: 'cancelled' }, 0, money), 'No prize pool');
+  assert.equal(emptyPrizePoolText({ buyin: 1000, fee: 0, status: 'completed' }, 0, money), 'No prize pool');
+  assert.equal(emptyPrizePoolText({ buyin: 1000, fee: 0, status: 'registering' }, 0, money), 'Grows as players register');
+  assert.equal(emptyPrizePoolText({ buyin: 1000, fee: 0, status: 'running' }, 0, money), 'Grows as players register');
+  // A bounty that takes the whole buy-in adds nothing to the regular pool, except on the GG engine, which splits it.
+  assert.equal(emptyPrizePoolText({ buyin: 1000, fee: 100, mode: 'BOUNTY', bounty: 1000 }, 0, money), 'Bounties only');
+  assert.equal(emptyPrizePoolText({ buyin: 1000, fee: 0, mode: 'MYSTERY', bounty: 1500 }, 0, money), 'Bounties only');
+  assert.equal(emptyPrizePoolText({ buyin: 1000, fee: 0, mode: 'BOUNTY', bounty: 500 }, 0, money), 'Grows as players register');
+  assert.equal(emptyPrizePoolText({ buyin: 1000, fee: 0, mode: 'BOUNTY', bounty: 0 }, 0, money), 'Grows as players register');
+  assert.equal(emptyPrizePoolText({ buyin: 1000, fee: 0, mode: 'BOUNTY', bounty: 1000, payout_curve: 'gg' }, 0, money), 'Grows as players register');
+  assert.equal(emptyPrizePoolText({ buyin: 1000, fee: 0, mode: 'STANDARD', bounty: 1000 }, 0, money), 'Grows as players register');
   assert.match(read('components/tournaments/TournamentLobby.tsx'), /emptyPrizePoolText\(live, pool, financial\)/);
   assert.match(read('components/table/TournamentHud.tsx'), /emptyPrizePoolText\(tournament, tournament\.prizePool,/);
   // The panel beside the list explains an empty pool as the list row does, instead of showing 0.00.
