@@ -46,12 +46,15 @@ try {
   await page.goto(sandbox.url + '/#/marketplace');
   await openFold();
   await page.waitForFunction(() => document.querySelector('#squeeze-3d-plugin')?.textContent.includes('Service credits: 10 credits'));
-  const click = text => page.evaluate(text => {
-    const button = [...document.querySelectorAll('#squeeze-3d-plugin button')].find(b => b.textContent.includes(text));
-    if (!button || button.disabled) throw Error(`Button unavailable: ${text}`);
-    if (button.getClientRects().length === 0) throw Error(`Button hidden: ${text}`);
-    button.click();
-  }, text);
+  // Pressed as a player presses it: the button must be shown, and the pointer must reach it.
+  const click = async text => {
+    const found = await page.evaluateHandle(text => [...document.querySelectorAll('#squeeze-3d-plugin button')].find(b => b.textContent.includes(text)) ?? null, text);
+    const button = found.asElement();
+    if (!button || await button.evaluate(b => b.disabled)) throw Error(`Button unavailable: ${text}`);
+    if (!await button.isVisible()) throw Error(`Button hidden: ${text}`);
+    await button.click();
+    await button.dispose();
+  };
   assert.equal(await page.$eval('#squeeze-3d-plugin button[aria-pressed="true"]', b => b.textContent), 'Use free default');
   await click('Enable free Play Money preview');
   assert.equal(purchases.length, 0, 'Preview never purchases');
