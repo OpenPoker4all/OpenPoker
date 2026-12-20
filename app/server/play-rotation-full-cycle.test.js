@@ -234,6 +234,10 @@ test('trailing satellite at end of 48-slot horizon publishes its dependent targe
   db.prepare('INSERT INTO tourney_regs VALUES(?, 42)').run(sat.id);
   rotation.publish(now + 3600_000);
   assert.equal(db.prepare('SELECT target_tournament_id FROM tournaments WHERE id=?').get(sat.id).target_tournament_id, target.id);
+  db.prepare("UPDATE tournaments SET status='running' WHERE id=?").run(sat.id);
+  const audit = createPlayRotation(db, { releasedFormats: 'audit' });
+  assert.throws(() => audit.publish((satSlot + 1) * HALF), /booked future slots/);
+  assert.equal(db.prepare('SELECT name FROM tournaments WHERE id=?').get(target.id).name, target.name);
   db.close();
 });
 

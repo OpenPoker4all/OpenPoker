@@ -389,7 +389,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [installGate]);
 
   const login = useCallback(async (loginId: string, pw: string) => {
-    const returnTo = marketplaceAuthDestination(currentRoute());
+    const explicitRoute = resolveEntryRoute(window.location.hash, window.location.pathname, window.location.search, '/');
+    const returnTo = marketplaceAuthDestination(explicitRoute);
     const res = await api.login(loginId, pw);
     markEntered();
     setToken(res.token);

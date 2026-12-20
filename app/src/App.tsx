@@ -128,7 +128,7 @@ function AppContent() {
     if (parts[0] === 'login') return <Login />;
     if (parts[0] === 'table') return <TablePage key={parts[1]} tableId={parts[1]} />;
     switch (parts[0]) {
-      case 'c': return <ClubCasinoSite slug={parts[1] || ''} />;
+      case 'c': return <ClubCasinoSite key={parts[1]} slug={parts[1] || ''} />;
       case 'creators': return <Creators />;
       case 'rake-lab': return <RakeLab />;
       case 'contributor': return <PlatformWorkspace kind="contributor" />;

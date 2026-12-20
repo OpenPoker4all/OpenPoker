@@ -687,7 +687,7 @@ export class PokerTable {
     const ready = this.readySeats().filter(s=>!this.battleDealSeats||this.battleDealSeats.has(s.index));
     if (this.spin && this.handNo > 0 && ready.length === 1) { this.awardSpinWinner(); return; }
     if (this.tournament && this.handNo > 0 && ready.length === 1) { this.awardTournamentWinner(); return; }
-    if (ready.length < 2) { this.street = 'idle'; return; }
+    if (ready.length < 2 || (this.cfg.requireHuman && !ready.some(s => !s.player.isBot))) { this.street = 'idle'; return; }
     if (this.spin && this.handNo === 0) {
       // A Spin deals only at an observed stake and with all three seats filled.
       if (!this.spinStakeValid() || ready.length < SPIN_SEATS) { this.street = 'idle'; return; }

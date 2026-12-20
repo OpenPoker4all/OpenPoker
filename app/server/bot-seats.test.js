@@ -149,3 +149,15 @@ test('editing a seeded idle table refreshes the real opponents and buy-in limits
     }
   } finally { await srv.stop(); }
 });
+
+test('deferred sit-outs and departures cannot start a bot-only deal', () => {
+  for (const flag of ['sitOutNextHand','leaveAfterHand','sitOutNextBigBlind']) {
+    const table = fullTable();
+    table.cfg.requireHuman = true;
+    table.button = flag === 'sitOutNextBigBlind' ? 0 : -1;
+    table.seatOf('h1').player[flag] = true;
+    table.nextHandAt = 0;
+    table.startHand();
+    assert.equal(table.handNo, 0, flag);
+  }
+});

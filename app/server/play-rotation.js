@@ -183,10 +183,15 @@ export function createPlayRotation(db,{createBot,registerBot,releasedFormats=rot
    db.exec('BEGIN IMMEDIATE');
    const conflicts=[];
    try{
+     // A qualified seat is a booking even before the target receives a direct entry.
+     const protectedTargets = hasTargetCol ? new Set(db.prepare(`SELECT t.target_tournament_id AS id
+       FROM tournaments t WHERE t.target_tournament_id IS NOT NULL AND t.target_tournament_id<>''
+       AND (t.status IN ('running','completed') OR EXISTS (
+         SELECT 1 FROM tourney_regs r WHERE r.tournament_id=t.id))`).all().map(row => row.id)) : new Set();
      for(const f of toPublish){
        const old=db.prepare('SELECT s.format,s.start_at,t.status,t.enabled,(SELECT COUNT(*) FROM tourney_regs r WHERE r.tournament_id=t.id) AS entrants FROM play_rotation_slots s JOIN tournaments t ON t.id=s.id WHERE s.id=?').get(f.id);
        const eligible=old&&old.status==='registering'&&old.enabled===1&&Date.parse(old.start_at)>now;
-       if(old&&old.format!==f.key&&eligible&&old.entrants>0)conflicts.push(f.id);
+       if(old&&old.format!==f.key&&eligible&&(old.entrants>0||protectedTargets.has(f.id)))conflicts.push(f.id);
      }
      if(conflicts.length)throw Error(`Cannot cut over rotation; booked future slots: ${conflicts.join(', ')}`);
      for(const f of toPublish){

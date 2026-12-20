@@ -69,3 +69,10 @@ test('guest entry keeps the exact Club game, without arbitrary redirects', () =>
     assert.equal(marketplaceAuthDestination(route), null);
   }
 });
+
+test('explicit Poker links survive direct visits and sign-in while ordinary login has no forced destination', () => {
+  const poker = '/?play=1&game=plo';
+  assert.equal(resolveEntryRoute('', '/', '?play=1&game=plo', '/'), poker);
+  assert.equal(marketplaceAuthDestination(poker), poker);
+  assert.equal(marketplaceAuthDestination('/login'), null);
+});

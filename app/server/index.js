@@ -1347,6 +1347,7 @@ function getLiveTable(id) {
   if (!row || isBattleRoyale(row.game)) return null;
   const cfg = {
     ...row,
+    requireHuman: publicCash(row),
     botSpeed: getSetting('bot_speed_ms', 900),
     seats: row.seats,
     ...cashRakeConfig(row, getSetting),
@@ -1355,7 +1356,6 @@ function getLiveTable(id) {
   const table = new PokerTable(cfg, {
     onAddonBreak: (table) => scheduleTournamentRoomSave(TOURNAMENT_ROOMS.get(table.cfg.tournamentId)),
     canStartHand: (table) => {
-      if (publicCash(table.cfg) && !table.humans().some(p => !p.sittingOut && p.stack > 0)) return false;
       const t = table.tournament;
       if (usesLegacyAddonBreak(t)) {
         const room = TOURNAMENT_ROOMS.get(table.cfg.tournamentId);
