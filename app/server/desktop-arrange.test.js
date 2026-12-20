@@ -266,6 +266,28 @@ test('a table you are acting on stays on top when another starts waiting during 
   assert.equal(d.onTop(), first);
 });
 
+test('a table opened while another leaves full screen ends on top when it is the one waiting', async () => {
+  const d = desktop();
+  const [first, second] = [d.open('/table/a'), d.open('/table/b')];
+  second.fullScreen = true;
+  await d.handlers['win:arrange'](d.from(first), 'cascade');
+  const third = d.open('/table/c');
+  d.handlers['table:turn'](d.from(third), true);
+  d.leftFullScreen(second);
+  assert.equal(d.onTop(), third, 'the tables of the moment are stacked, not the ones open when Cascade was pressed');
+});
+
+test('a table opened during a full-screen exit stays under the table that is waiting', async () => {
+  const d = desktop();
+  const [first, second] = [d.open('/table/a'), d.open('/table/b')];
+  second.fullScreen = true;
+  d.handlers['table:turn'](d.from(first), true);
+  await d.handlers['win:arrange'](d.from(first), 'cascade');
+  d.open('/table/c');
+  d.leftFullScreen(second);
+  assert.equal(d.onTop(), first);
+});
+
 test('on Windows the flashing stops when the table no longer needs you', () => {
   const d = desktop('win32');
   const [first, second] = [d.open('/table/a'), d.open('/table/b')];
