@@ -56,7 +56,9 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     }).catch(() => { /* Keep the English UI available offline. */ });
     return () => { active = false; };
   }, [lang, play.langs]);
-  const dictionary = useMemo(() => (shared ? mergeDictionaries(shared, play.entries) : null), [shared, play.entries]);
+  // Shared files win where both translate a text: a label already on screen then never changes when a
+  // play file arrives later, so the scanner still recognises it and can restore its English original.
+  const dictionary = useMemo(() => (shared ? mergeDictionaries(play.entries, shared) : null), [shared, play.entries]);
   const originals = useRef(new WeakMap<Text, string>()).current;
   const applying = useRef(false);
   const langRef = useRef(lang);

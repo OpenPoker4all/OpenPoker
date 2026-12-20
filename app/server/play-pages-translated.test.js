@@ -65,6 +65,18 @@ test('one language file becomes entries the page translator can use', () => {
   assert.equal(lookupTranslation(both, 'Reset filters', 'en'), 'Reset filters');
 });
 
+test('a shared translation is kept where a player-page file translates the same text', () => {
+  // A label already on screen must not change when a play file arrives later: the page translator
+  // would no longer recognise it and could not restore its English original.
+  const shared = { Paid: { en: 'Paid', ro: 'Plătită' } };
+  const play = languageEntries('ro', { Paid: 'Plătit', 'Reset filters': 'Resetează filtrele' });
+  const dictionary = mergeDictionaries(play, shared);
+  assert.equal(lookupTranslation(dictionary, 'Paid', 'ro'), 'Plătită');
+  assert.equal(lookupTranslation(dictionary, 'Reset filters', 'ro'), 'Resetează filtrele', 'a text only the play file has is still translated');
+  const provider = fs.readFileSync(new URL('../src/lib/i18n.tsx', import.meta.url), 'utf8');
+  assert.match(provider, /shared \? mergeDictionaries\(play\.entries, shared\) : null/);
+});
+
 test('the page loads only the play dictionary of the language in use, and each stays small', () => {
   assert.match(provider, /import\.meta\.glob<.+>\('\.\/i18n-play\/\*\.json'\)/);
   assert.doesNotMatch(provider, /import\('\.\/i18n-play\//);
