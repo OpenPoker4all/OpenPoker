@@ -70,6 +70,7 @@ function desktop(platform = 'darwin', area = AREA) {
     focus: (win) => { focused = win; },
     focused: () => focused,
     onTop: () => stack[stack.length - 1] ?? null,
+    order: () => [...stack],
     leaveApp: (win) => { focused = null; app.emit('browser-window-blur', {}, win); },
     click: (win, from) => { focused = win; raise(win); if (from) app.emit('browser-window-blur', {}, from); win.emit('focus'); app.emit('browser-window-focus', {}, win); },
     leftFullScreen: (win) => { win.fullScreen = false; win.leaving = false; win.emit('leave-full-screen'); },
@@ -286,6 +287,18 @@ test('a table opened during a full-screen exit stays under the table that is wai
   d.open('/table/c');
   d.leftFullScreen(second);
   assert.equal(d.onTop(), first);
+});
+
+test('with another app in front, a table leaving full screen takes its place and raises no window', async () => {
+  const d = desktop();
+  const [first, second] = [d.open('/table/a'), d.open('/table/b'), d.open('/table/c')];
+  second.fullScreen = true;
+  await d.handlers['win:arrange'](d.from(first), 'cascade');
+  d.leaveApp(first);
+  const [order, moves] = [d.order(), second.moves];
+  d.leftFullScreen(second);
+  assert.deepEqual(d.order(), order, 'raising a table would lift it above the other app');
+  assert.equal(second.moves, moves + 1, 'the window still takes its place');
 });
 
 test('on Windows the flashing stops when the table no longer needs you', () => {

@@ -289,8 +289,14 @@ function arrangeTables(mode, anchor) {
     };
     if (!table.isFullScreen()) return place();
     // Leaving full screen is animated; the window takes its new place only once that is over, and by
-    // then the others are stacked, so it is put back in its place among them.
-    table.once('leave-full-screen', () => { place(); const open = tableWindows(); stack(frontNow(open), open); });
+    // then the others are stacked, so it is put back in its place among them. With another app in
+    // front the tables keep their order behind it: moveTop would lift them above that app's windows.
+    table.once('leave-full-screen', () => {
+      place();
+      if (!BrowserWindow.getFocusedWindow()) return;
+      const open = tableWindows();
+      stack(frontNow(open), open);
+    });
     table.setFullScreen(false);
   });
   stack(front);
