@@ -67,10 +67,12 @@ function searchText(value: string): string {
 }
 
 // On a phone the catalog comes first: secondary sections start folded there and open on wider screens.
-const PHONE_WIDTH = typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 760px)').matches;
+// Read when a section mounts, not when the app loads: the window may have been resized since.
+const phoneWidth = () => typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 760px)').matches;
 
 function InfoFold({ title, children }: { title: string; children: React.ReactNode }) {
-  return <details className="mp-fold" open={!PHONE_WIDTH}><summary className="mp-container">{title}</summary>{children}</details>;
+  const [startOpen] = useState(() => !phoneWidth());
+  return <details className="mp-fold" open={startOpen}><summary className="mp-container">{title}</summary>{children}</details>;
 }
 
 function scrollToSection(id: string) {

@@ -37,8 +37,9 @@ const QUERIES = Object.freeze({
     WHERE state = 'offered' AND checkout_started = 1 AND updated_at < ? ORDER BY updated_at LIMIT ?`,
   // A Play Money event still "running" half a day after its start: its rooms usually ended
   // without completing it. The admin tournament cancel route closes and refunds it.
+  // The start is compared as an instant: an admin save keeps the text as typed, offset included.
   stalePlayMoneyEvents: `SELECT id, name, 'Play Money' AS wallet, entrants, start_at FROM tournaments
-    WHERE COALESCE(chip_economy, 0) = 0 AND status = 'running' AND start_at < ? ORDER BY start_at LIMIT ?`,
+    WHERE COALESCE(chip_economy, 0) = 0 AND status = 'running' AND julianday(start_at) < julianday(?) ORDER BY julianday(start_at) LIMIT ?`,
 });
 
 const AGED = new Set(['committedSpinRounds', 'chipEventsPastStart', 'openChipSessions', 'waitingBuybacks', 'openSessionCredits', 'offeredFunding']);

@@ -64,11 +64,14 @@ test('Play Money events running for more than 12 hours are listed and marked as 
     ['p-dead', 'Dead', null, 9, hoursAgo(72), 'running', 0], ['p-null', 'No flag', null, 3, hoursAgo(13), 'running', null],
     ['p-fresh', 'Fresh', null, 9, hoursAgo(11), 'running', 0], ['p-done', 'Done', null, 9, hoursAgo(72), 'completed', 0],
     ['c-dead', 'Chip running', 2, 9, hoursAgo(72), 'running', 1],
+    // Saved with a time-zone offset: ten hours old, though its text sorts before the cutoff.
+    ['p-offset', 'Offset', null, 9, new Date(NOW - 10 * 3600_000 - 5 * 3600_000).toISOString().replace('.000Z', '-05:00'), 'running', 0],
+    ['p-offset-dead', 'Offset dead', null, 9, new Date(NOW - 20 * 3600_000 + 2 * 3600_000).toISOString().replace('.000Z', '+02:00'), 'running', 0],
   ]) st.run(...row);
   const { groups, stalePlayMoneyAfterHours } = listStuckFlows(db, NOW);
   assert.equal(STALE_PLAY_MONEY_AFTER_MS, 12 * 3600_000);
   assert.equal(stalePlayMoneyAfterHours, 12);
-  assert.deepEqual(ids(groups.stalePlayMoneyEvents), ['p-dead', 'p-null']);
+  assert.deepEqual(ids(groups.stalePlayMoneyEvents), ['p-dead', 'p-offset-dead', 'p-null'], 'oldest first, by instant');
   assert.ok(groups.stalePlayMoneyEvents.every((row) => row.wallet === 'Play Money'));
   const panel = readFileSync(new URL('../src/components/AdminStuckFlows.tsx', import.meta.url), 'utf8');
   assert.match(panel, /key: 'stalePlayMoneyEvents', title: 'Play Money events running for over 12 hours'/);

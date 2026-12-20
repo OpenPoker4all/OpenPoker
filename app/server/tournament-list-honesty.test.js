@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as filters from '../src/lib/tournamentFilters.ts';
 import { registrationAmountText } from '../src/lib/tournamentMoney.ts';
+import { setAppLanguage } from '../src/lib/appLocale.ts';
 import { emptyPrizePoolText, POOL_GROWS_TEXT } from '../src/lib/tournamentPrizes.ts';
 import { seatedLabel } from '../src/lib/seatedLabel.ts';
 
@@ -41,7 +42,12 @@ test('a running event exactly at the limit still counts as fresh, and none is hi
 
 test('the registration toast names Play Money chips and leaves other amounts as they were', () => {
   const play = { ruleset: 'play_mystery_battle', buyin: 30000, fee: 0 };
-  assert.equal(registrationAmountText(play, 30000), `${(30000).toLocaleString()} Play Money chips`);
+  // The app formats with the language chosen in it, not with the locale of the machine running the test.
+  setAppLanguage('en');
+  assert.equal(registrationAmountText(play, 30000), '30,000 Play Money chips');
+  setAppLanguage('de');
+  assert.equal(registrationAmountText(play, 30000), '30.000 Play Money chips');
+  setAppLanguage('en');
   const legacy = { ruleset: null, buyin: 1000, fee: 100 };
   assert.equal(registrationAmountText(legacy, 1100), '11.00');
   assert.match(read('pages/Tournaments.tsx'), /registrationAmountText\(t, \(t\.buyin \+ t\.fee\)/);
@@ -57,6 +63,10 @@ test('a paid event with nothing collected shows its guarantee or that the pool g
   assert.equal(emptyPrizePoolText(null, 0, money), null);
   assert.match(read('components/tournaments/TournamentLobby.tsx'), /emptyPrizePoolText\(live, pool, financial\)/);
   assert.match(read('components/table/TournamentHud.tsx'), /emptyPrizePoolText\(tournament, tournament\.prizePool,/);
+  // The panel beside the list explains an empty pool as the list row does, instead of showing 0.00.
+  const list = read('components/tournaments/TournamentReferenceList.tsx');
+  assert.match(list, /const note = emptyPrizePoolText\(t, prizePoolAmount\(t\), \(amount\) => eventMoney\(t, amount\)\);\s*return note \? <span className="tref-detail-prize-note">\{note\}<\/span> : <b>/);
+  assert.match(list, /<small>Prize pool<\/small>\s*<DetailPool t=\{selected\} \/>/);
 });
 
 test('seated counts separate players from bots', () => {
@@ -73,8 +83,9 @@ test('seated counts separate players from bots', () => {
 
 test('the phone Marketplace folds secondary sections and keeps every section', () => {
   const page = read('pages/Marketplace.tsx');
-  assert.match(page, /const PHONE_WIDTH = typeof window !== 'undefined' && !!window\.matchMedia\?\.\('\(max-width: 760px\)'\)\.matches;/);
-  assert.match(page, /<details className="mp-fold" open=\{!PHONE_WIDTH\}>/);
+  // The width is read when a section mounts: the module loads with the app, long before the page opens.
+  assert.match(page, /const phoneWidth = \(\) => typeof window !== 'undefined' && !!window\.matchMedia\?\.\('\(max-width: 760px\)'\)\.matches;/);
+  assert.match(page, /const \[startOpen\] = useState\(\(\) => !phoneWidth\(\)\);\s*return <details className="mp-fold" open=\{startOpen\}>/);
   const catalog = page.indexOf('id="marketplace-catalog"');
   const before = page.slice(page.indexOf('<main>'), catalog);
   assert.ok(catalog > 0, 'the catalog section is rendered');

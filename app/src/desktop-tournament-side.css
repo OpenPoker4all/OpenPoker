@@ -98,6 +98,7 @@
     background: linear-gradient(180deg, #fff6d6 5%, #f8d97c 50%, #c9962f 100%);
     -webkit-background-clip: text; background-clip: text; color: transparent;
   }
+  .tref-side .tref-detail-prize-note { font-size: 12px; font-weight: 700; line-height: 1.25; color: #e8c97a; }
   .tref-side .tref-detail-prize em {
     align-self: flex-start; padding: 0 5px; border-radius: 3px; border: 1px solid rgba(242, 196, 92, .45);
     font-style: normal; font-size: 8.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; line-height: 14px; color: #e8c97a;

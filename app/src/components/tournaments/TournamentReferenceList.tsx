@@ -88,6 +88,12 @@ const statusText = (t: any, now: number) => {
 };
 
 /** The details view's countdown: time to the start, time left in late registration, or the state. */
+/** The detail panel's pool: a short line while a paid event has collected nothing, as in the list, else the amount. */
+function DetailPool({ t }: { t: any }) {
+  const note = emptyPrizePoolText(t, prizePoolAmount(t), (amount) => eventMoney(t, amount));
+  return note ? <span className="tref-detail-prize-note">{note}</span> : <b>{eventMoney(t, prizePoolAmount(t))}</b>;
+}
+
 function DetailClock({ t, phase }: { t: any; phase: string }) {
   const label = phase === 'registering' ? 'Starts in' : phase === 'late' ? 'Late reg ends in' : 'Status';
   const value = phase === 'registering' ? <Countdown to={t.start_at} />
@@ -285,7 +291,7 @@ export function TournamentReferenceList({ list, registered, busy, filters, onCha
                   <DetailClock t={selected} phase={phaseOf(selected, now)} />
                   {!freerollWithoutPool(selected, prizePoolAmount(selected)) && <div className="tref-detail-prize">
                     <small>Prize pool</small>
-                    <b>{eventMoney(selected, prizePoolAmount(selected))}</b>
+                    <DetailPool t={selected} />
                     {Number(selected.gtd) > 0 && <em>Guaranteed</em>}
                   </div>}
                 </div>
