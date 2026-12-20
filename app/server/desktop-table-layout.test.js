@@ -111,11 +111,12 @@ test('a table that turns compact drops the steps measured for the larger table',
   assert.match(page, /placeMarkers\(el\);\s*\} else clearMarkers\(el\);/);
 });
 
-test('the close button of the lobby window still closes it once a seated player has confirmed leaving', () => {
+test('leaving a table in the lobby window returns to the lobby and leaves that window open', () => {
+  // Table windows are children of the window that opened them: closing the lobby window would close them all.
   const page = read('src/pages/TablePage.tsx');
-  assert.match(page, /const closeWindow = \(\) => \{\s*if \(me && !observing\) \{ closeRequested\.current = true; setConfirmLeave\(true\); \}/);
-  assert.match(page, /else if \(closeRequested\.current\) window\.setTimeout\(\(\) => \{ void desktopWindow\(\)\?\.close\?\.\(\); \}, LEAVE_SEND_MS\);\s*else navigate\('\/'\);/);
-  assert.match(page, /if \(!confirmLeave\) closeRequested\.current = false;/, 'Stay, Escape or a click outside forget the close');
+  assert.match(page, /const closeWindow = \(\) => \{\s*if \(me && !observing\) setConfirmLeave\(true\);/);
+  assert.match(page, /if \(openedByAnotherWindow\(\)\) window\.setTimeout\(\(\) => window\.close\(\), LEAVE_SEND_MS\);\s*(\/\/[^\n]*\n\s*)*else navigate\('\/'\);/);
+  assert.doesNotMatch(page, /closeRequested/);
 });
 
 test('a bet from below the board steps down, and one that covers nothing stays where it is', () => {

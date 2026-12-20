@@ -226,8 +226,6 @@ export function TablePage({ tableId }: { tableId: string }) {
   const [winFx, setWinFx] = useState<{ id: number; amount: number; nick: string } | null>(null);
   const [cashDrop, setCashDrop] = useState<CashDropEvent | null>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
-  /** True while the leave question was opened by the window's close button. */
-  const closeRequested = useRef(false);
   const [spinShow, setSpinShow] = useState(false);
   const [spinWin, setSpinWin] = useState<any>(null);
   const [tourneyWin, setTourneyWin] = useState<any>(null);
@@ -1142,20 +1140,15 @@ export function TablePage({ tableId }: { tableId: string }) {
     sound.play('click');
     // A table in its own window closes with the seat; the lobby window it came from is still open.
     if (openedByAnotherWindow()) window.setTimeout(() => window.close(), LEAVE_SEND_MS);
-    // The lobby window showing a table closes too when its close button is what asked to leave.
-    else if (closeRequested.current) window.setTimeout(() => { void desktopWindow()?.close?.(); }, LEAVE_SEND_MS);
+    // The lobby window stays open: table windows opened from it are its children and close with it.
     else navigate('/');
   };
 
   /** The window's close button: a seated player confirms leaving first, anyone else just closes. */
   const closeWindow = () => {
-    if (me && !observing) { closeRequested.current = true; setConfirmLeave(true); }
+    if (me && !observing) setConfirmLeave(true);
     else desktopWindow()?.close?.();
   };
-  // Stay, Escape or a click outside the question: the window is no longer asked to close.
-  useEffect(() => {
-    if (!confirmLeave) closeRequested.current = false;
-  }, [confirmLeave]);
 
   // The desktop app brings this window to the front when the player must act on it.
   useEffect(() => {
