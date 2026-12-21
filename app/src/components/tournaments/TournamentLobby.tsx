@@ -1,3 +1,4 @@
+import { FlightClock } from './FlightClock';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { api, type TournamentDetail } from '../../lib/api';
@@ -294,6 +295,7 @@ export function TournamentLobby(props: Props) {
             <span className="tl-status">{statusLabel(live, d)}</span>
             <h2>{playName(t.name)}</h2>
             <p>{gameName(t)} · {modeName(t)}{modeTip && <InfoTip explain={modeTip} />}</p>
+            {goPending && live.flightClock && <FlightClock flights={live.flightClock} goAt={live.go_starts_at} />}
             <ActionButton {...props} t={live} d={d} />
           </div>
           <div className="tl-pool">

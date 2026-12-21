@@ -393,6 +393,7 @@ function init() {
   const refIndex = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'idx_transactions_reference'").get();
   if (refIndex && /WHERE/i.test(refIndex.sql || '')) db.exec('DROP INDEX idx_transactions_reference');
   db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_reference ON transactions(user_id, reference)");
+  db.exec('CREATE INDEX IF NOT EXISTS idx_transactions_tournament ON transactions(tournament_id,kind,user_id) WHERE tournament_id IS NOT NULL');
   db.exec("CREATE INDEX IF NOT EXISTS idx_transactions_session ON transactions(session_id)");
   db.exec(`CREATE TABLE IF NOT EXISTS player_claims (
     user_id INTEGER NOT NULL,

@@ -337,7 +337,7 @@ export const api = {
     const { invite } = await request<{ invite: string }>(`/api/tournaments/${id}/invite`, { method: 'POST' });
     return `${location.origin}/#/tournaments?${new URLSearchParams({ id, invite })}`;
   },
-  flipFlights: (id: string,invite?:string) => request<{ flights: { flight: number; open: boolean; stacks: number; closesAt:number; phase:'registering'|'running'|'completed'|'closed'; qualifiedPlayers:{rank:number;id:number;nick:string;country:string;chips:number}[]; summary:{players:number;stackPurchases:number;playersLeft:number;qualifiers:number;qualifyingChips:number;stacks:{largest:number;smallest:number;average:number;total:number}|null} }[] }>(`/api/tournaments/${id}/flip-flights`,{headers:invite?{'x-tournament-invite':invite}:{}}),
+  flipFlights: (id: string,invite?:string) => request<{ goAt?: number | null; legacy?: boolean; flights: { flight: number; open: boolean; stacks: number; closesAt:number; phase:'registering'|'running'|'completed'|'closed'; qualifiedPlayers:{rank:number;id:number;nick:string;country:string;chips:number}[]; summary:{players:number;stackPurchases:number;playersLeft:number;qualifiers:number;qualifyingChips:number;stacks:{largest:number;smallest:number;average:number;total:number}|null} }[] }>(`/api/tournaments/${id}/flip-flights`,{headers:invite?{'x-tournament-invite':invite}:{}}),
   // `holder` is the account the page kept the invitation for: the server refuses it for any other.
   registerTourney: (id: string, invite?: { token: string; holder: number }, entry?: {flight?:number;flights?:number[];stacks?:number}, startStacks?: number) => request(`/api/tournaments/${id}/register`, { method: 'POST', body: JSON.stringify({ ...(invite ? { invite: invite.token, inviteHolder: invite.holder } : {}), ...entry, ...(startStacks ? { startStacks } : {}) }) }),
   unregisterTourney: (id: string, flight?: number) => request(`/api/tournaments/${id}/unregister`, { method: 'POST', body: JSON.stringify(flight == null ? {} : { flight }) }),
@@ -406,6 +406,7 @@ export const api = {
     reports: () => request<{ reports: any[] }>('/api/admin/reports'),
     hand: (id: string) => request<{ hand: any }>(`/api/admin/hands/${encodeURIComponent(id)}`),
     reportAction: (id: number, action: 'resolve' | 'dismiss') => request<any>(`/api/admin/reports/${id}`, { method: 'POST', body: JSON.stringify({ action }) }),
+    rotationHealth: () => request<any>('/api/admin/rotation-health'),
     stats: () => request<any>('/api/admin/stats'),
     platform: () => request<any>('/api/admin/platform'),
     tournamentsLive: () => request<any>('/api/admin/tournaments/live'),

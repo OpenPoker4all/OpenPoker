@@ -1,0 +1,5 @@
+.rotation-health,.rotation-clock{background:linear-gradient(115deg,#211c12,#101012 64%);border:1px solid #66512a;border-radius:12px;color:#f6eddc;padding:14px 16px;margin:10px 0;overflow-wrap:anywhere}
+.rotation-health strong,.rotation-clock b{color:#ffda8b;font-variant-numeric:tabular-nums}
+.rotation-health p{margin:6px 0;color:#d9d3c7}
+.rotation-health b{color:#ffb188}
+.rotation-clock{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;padding:8px 10px}
