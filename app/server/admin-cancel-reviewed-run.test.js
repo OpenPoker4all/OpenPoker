@@ -4,10 +4,31 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
 import { startServer, writeFixture } from './test-helpers.js';
 
 const HOUR_MS = 3_600_000;
 const EVENT = 'reviewed-run';
+const HELD = 'held-open-cancel';
+
+/** A cancel whose body arrives in two parts: `between` runs once the server has the headers and the first part. */
+function cancelInTwoParts(srv, token, id, body, between) {
+  return new Promise((resolve, reject) => {
+    const text = JSON.stringify(body);
+    const request = http.request(`${srv.base}/api/admin/tournaments/${id}/cancel`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}`, 'content-length': Buffer.byteLength(text) },
+    }, (response) => {
+      let answer = '';
+      response.on('data', (chunk) => { answer += chunk; });
+      response.on('end', () => resolve({ status: response.statusCode, data: JSON.parse(answer) }));
+    });
+    request.on('error', reject);
+    request.write(text.slice(0, 5), async () => {
+      try { await between(); request.end(text.slice(5)); } catch (error) { request.destroy(); reject(error); }
+    });
+  });
+}
 
 test('an admin cancel that names an earlier run of the event is refused, and nobody is refunded', { timeout: 60000 }, async () => {
   const srv = await startServer();
@@ -42,6 +63,33 @@ test('an admin cancel that names an earlier run of the event is refused, and nob
     assert.equal(current.status, 200, JSON.stringify(current.data));
     assert.notEqual(event().status, 'registering', 'the run is closed');
     assert.equal(await chips(), before, 'the entry came back');
+  } finally { await srv.stop(); }
+});
+
+test('an admin who is signed out while the cancel request is still arriving cancels nothing', { timeout: 60000 }, async () => {
+  const srv = await startServer();
+  try {
+    const admin = await srv.login('admin', 'admin123');
+    const startAt = new Date(Date.now() + HOUR_MS).toISOString();
+    const made = await srv.post('/api/admin/tournaments', { token: admin, body: {
+      id: HELD, name: 'Held open', mode: 'STANDARD', buyin: 1000, fee: 100, gtd: 0, status: 'registering', max_players: 9,
+      starting_stack: 10000, blind_speed: 8, late_reg: 0, play_money: 1, start_at: startAt,
+    } });
+    assert.equal(made.status, 200, JSON.stringify(made.data));
+    const player = (await srv.post('/api/auth/register', { body: { login: 'held_open_1', nick: 'Held 1', password: 'secret12' } })).data;
+    const chips = async () => (await srv.get('/api/me', { token: player.token })).data.user.play_chips;
+    assert.equal((await srv.post(`/api/tournaments/${HELD}/register`, { token: player.token })).status, 200);
+    const paid = await chips();
+    const status = () => writeFixture(srv.dataDir, (db) => db.prepare('SELECT status FROM tournaments WHERE id = ?').get(HELD).status);
+
+    // The request is accepted with a valid session, and its body is still on the way when the session ends.
+    const answer = await cancelInTwoParts(srv, admin, HELD, { startAt }, async () => {
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      assert.equal((await srv.post('/api/auth/logout', { token: admin })).status, 200);
+    });
+    assert.equal(answer.status, 401, JSON.stringify(answer.data));
+    assert.equal(status(), 'registering', 'the event is still open');
+    assert.equal(await chips(), paid, 'its entrant was not refunded');
   } finally { await srv.stop(); }
 });
 
