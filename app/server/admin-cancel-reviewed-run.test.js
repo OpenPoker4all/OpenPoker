@@ -11,6 +11,8 @@ const HOUR_MS = 3_600_000;
 const EVENT = 'reviewed-run';
 const HELD = 'held-open-cancel';
 const REOPENED = 'reopened-run';
+const MOVED = 'moved-run';
+const TWICE = 'cancelled-twice';
 const WAIT_FOR_ANSWER_MS = 10_000;
 
 /**
@@ -167,6 +169,62 @@ test('a cancel that names the run before the event was reopened is refused, and 
     assert.equal(current.status, 200, JSON.stringify(current.data));
     assert.notEqual((await listed()).status, 'registering', 'the run is closed');
     assert.equal(await chips(), before, 'the entry came back');
+  } finally { await srv.stop(); }
+});
+
+test('a cancel that names only the run is refused once the event has moved to another start time', { timeout: 60000 }, async () => {
+  const srv = await startServer();
+  try {
+    const admin = await srv.login('admin', 'admin123');
+    const made = await srv.post('/api/admin/tournaments', { token: admin, body: {
+      id: MOVED, name: 'Moved', mode: 'STANDARD', buyin: 1000, fee: 100, gtd: 0, status: 'registering', max_players: 9,
+      starting_stack: 10000, blind_speed: 8, late_reg: 0, play_money: 1, start_at: new Date(Date.now() + HOUR_MS).toISOString(),
+    } });
+    assert.equal(made.status, 200, JSON.stringify(made.data));
+    const listed = async () => (await srv.get('/api/admin/tournaments', { token: admin })).data.tournaments.find((t) => t.id === MOVED);
+    const reviewed = await listed();
+
+    // A house event that does not fill moves to its next daily start with this statement; its status stays as it was.
+    const next = new Date(Date.now() + 25 * HOUR_MS).toISOString();
+    writeFixture(srv.dataDir, (db) => db.prepare("UPDATE tournaments SET start_at=? WHERE id=? AND status='registering'").run(next, MOVED));
+    assert.notEqual((await listed()).run_id, reviewed.run_id, 'an event at another start time is another run');
+
+    const stale = await srv.post(`/api/admin/tournaments/${MOVED}/cancel`, { token: admin, body: { run: reviewed.run_id } });
+    assert.equal(stale.status, 409, JSON.stringify(stale.data));
+    assert.equal(stale.data.code, 'event_changed');
+    assert.equal((await listed()).status, 'registering', 'the event is still open');
+  } finally { await srv.stop(); }
+});
+
+test('an event cancelled, opened again with the same start time and cancelled again refunds its entrant both times', { timeout: 60000 }, async () => {
+  const srv = await startServer();
+  try {
+    const admin = await srv.login('admin', 'admin123');
+    const event = {
+      id: TWICE, name: 'Cancelled twice', mode: 'STANDARD', buyin: 1000, fee: 100, gtd: 0, status: 'registering', max_players: 9,
+      starting_stack: 10000, blind_speed: 8, late_reg: 0, play_money: 0, start_at: new Date(Date.now() + HOUR_MS).toISOString(),
+    };
+    // This prize structure refunds a cancellation through references made for the run, not for the entry.
+    const open = async () => {
+      const saved = await srv.post('/api/admin/tournaments', { token: admin, body: event });
+      assert.equal(saved.status, 200, JSON.stringify(saved.data));
+      writeFixture(srv.dataDir, (db) => db.prepare("UPDATE tournaments SET payout_curve='gg' WHERE id=?").run(TWICE));
+    };
+    const listed = async () => (await srv.get('/api/admin/tournaments', { token: admin })).data.tournaments.find((t) => t.id === TWICE);
+    const player = (await srv.post('/api/auth/register', { body: { login: 'cancelled_twice_1', nick: 'Twice 1', password: 'secret12' } })).data;
+    const chips = () => srv.balance(player.token);
+    const before = await chips();
+    const enterAndCancel = async (label) => {
+      await open();
+      assert.equal((await srv.post(`/api/tournaments/${TWICE}/register`, { token: player.token })).status, 200, label);
+      assert.ok(await chips() < before, `${label}: the entry was paid for`);
+      const run = await listed();
+      const cancelled = await srv.post(`/api/admin/tournaments/${TWICE}/cancel`, { token: admin, body: { startAt: run.start_at, run: run.run_id } });
+      assert.equal(cancelled.status, 200, `${label}: ${JSON.stringify(cancelled.data)}`);
+      assert.equal(await chips(), before, `${label}: the entry came back`);
+    };
+    await enterAndCancel('first run');
+    await enterAndCancel('second run, same start time');
   } finally { await srv.stop(); }
 });
 

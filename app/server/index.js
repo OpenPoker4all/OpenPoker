@@ -4615,9 +4615,10 @@ const server = http.createServer(async (req, res) => {
       }
       // The refunds, the registrations, the phase entries and the event's status change together
       // or not at all, and each refund is keyed to this run: a cancellation that failed part-way
-      // and is tried again pays nobody twice.
+      // and is tried again pays nobody twice. The key is the run's own name, not its start time: an
+      // event opened again with the same start is another run, and its entrants are owed their own refund.
       commitCancellation(db, {
-        tournamentId: id, run: t.start_at || '', refunds,
+        tournamentId: id, run: t.run_id || t.start_at || '', refunds,
         credit: (r, reference) => addTransactionEx(r.id, 'tourney_cancel_refund', r.totalRefund, `Cancelled: ${t.name}`, cur,
           { tournamentId: id, reference, onDuplicate: 'skip' }),
         finish: () => {

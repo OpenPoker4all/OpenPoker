@@ -338,13 +338,17 @@ function init() {
         OR EXISTS (SELECT 1 FROM tourney_award_entries WHERE tournament_id=OLD.id AND entry_id IS NOT NULL);
     END`);
   // An event opened again keeps its ID, and can keep its start time. Each run carries a name of its own,
-  // given when the row is made and again whenever a finished event is opened, whichever statement does it.
-  // An action that names the run it was decided on is refused once that run is over.
+  // given when the row is made, again whenever a finished event is opened, and again whenever its start
+  // moves (a house event that does not fill goes to its next daily start with its status unchanged),
+  // whichever statement does it. An action that names the run it was decided on is refused once that run is over.
   if (!tournamentColumns.has('run_id')) db.exec("ALTER TABLE tournaments ADD COLUMN run_id TEXT NOT NULL DEFAULT ''");
   db.exec(`CREATE TRIGGER IF NOT EXISTS tournament_run_named AFTER INSERT ON tournaments
     BEGIN UPDATE tournaments SET run_id=lower(hex(randomblob(8))) WHERE id=NEW.id; END;
     CREATE TRIGGER IF NOT EXISTS tournament_run_renamed AFTER UPDATE OF status ON tournaments
     WHEN OLD.status IN ('completed','cancelled') AND NEW.status IN ('registering','running')
+    BEGIN UPDATE tournaments SET run_id=lower(hex(randomblob(8))) WHERE id=NEW.id; END;
+    CREATE TRIGGER IF NOT EXISTS tournament_run_moved AFTER UPDATE OF start_at ON tournaments
+    WHEN OLD.start_at IS NOT NEW.start_at
     BEGIN UPDATE tournaments SET run_id=lower(hex(randomblob(8))) WHERE id=NEW.id; END`);
   db.exec("UPDATE tournaments SET run_id=lower(hex(randomblob(8))) WHERE run_id=''");
   // Recurrence and admin reopen reuse the event ID. Reset the prior run atomically
