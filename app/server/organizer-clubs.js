@@ -57,24 +57,28 @@ export function createOrganizerClubs({ db, now = Date.now }) {
     CREATE TABLE IF NOT EXISTS organizer_club_request_times (
       organizer_id INTEGER NOT NULL, user_id INTEGER NOT NULL, at TEXT NOT NULL, issued INTEGER NOT NULL, PRIMARY KEY(organizer_id,user_id)
     );
-    CREATE TRIGGER IF NOT EXISTS organizer_club_request_written AFTER INSERT ON organizer_club_members WHEN NEW.status='pending'
-    BEGIN UPDATE organizer_club_request_times SET issued=0 WHERE organizer_id=NEW.organizer_id AND user_id=NEW.user_id; END;
-    CREATE TRIGGER IF NOT EXISTS organizer_club_request_rewritten AFTER UPDATE ON organizer_club_members WHEN NEW.status='pending'
-    BEGIN UPDATE organizer_club_request_times SET issued=0 WHERE organizer_id=NEW.organizer_id AND user_id=NEW.user_id; END;
+    CREATE TRIGGER IF NOT EXISTS organizer_club_request_time_kept AFTER INSERT ON organizer_club_members WHEN NEW.status='pending'
+    BEGIN INSERT INTO organizer_club_request_times VALUES(NEW.organizer_id,NEW.user_id,NEW.updated_at,0)
+      ON CONFLICT(organizer_id,user_id) DO UPDATE SET at=MAX(at,excluded.at),issued=0; END;
+    CREATE TRIGGER IF NOT EXISTS organizer_club_request_time_kept_again AFTER UPDATE ON organizer_club_members WHEN NEW.status='pending'
+    BEGIN INSERT INTO organizer_club_request_times VALUES(NEW.organizer_id,NEW.user_id,NEW.updated_at,0)
+      ON CONFLICT(organizer_id,user_id) DO UPDATE SET at=MAX(at,excluded.at),issued=0; END;
     CREATE INDEX IF NOT EXISTS organizer_club_hands_activity ON hands(table_id,created_at);
     CREATE INDEX IF NOT EXISTS organizer_club_tables_owner ON tables(owner_id,private,play_money);
     CREATE INDEX IF NOT EXISTS organizer_club_tournaments_owner ON tournaments(owner_id,private,play_money,status,start_at);
     CREATE INDEX IF NOT EXISTS organizer_club_chip_activity ON organizer_chip_journals(organizer_id,kind,created_at);
   `);
-  // Which waiting requests carry a time this service gave them. The database clears the note whenever a row is
-  // written as a request, whichever build writes it; only this service sets it again, after its own write.
+  // The database keeps two things for each player and Club, whichever build writes the row as a request: the
+  // latest time any of that player's requests has carried, and whether the request now waiting carries a time this
+  // service gave it. The triggers above keep the first and clear the second; only this service sets the second
+  // again, after its own write.
   const issued = (organizerId, userId, at) => db.prepare(`INSERT INTO organizer_club_request_times VALUES(?,?,?,1)
-    ON CONFLICT(organizer_id,user_id) DO UPDATE SET at=excluded.at,issued=1`).run(organizerId, userId, at);
+    ON CONFLICT(organizer_id,user_id) DO UPDATE SET at=MAX(at,excluded.at),issued=1`).run(organizerId, userId, at);
   // A waiting request without the note was written by another build on this database: the one that ran before
   // these notes were kept, or the build before this one after a rollback. That build times a request by the clock
   // alone, so the time can be one an earlier request of the same player carried, which an owner's page may still
-  // hold. Each such request takes the instant after its own time and after the last time this service gave that
-  // player's requests, so it is still read as sent when it was and no page that holds an earlier time answers it.
+  // hold. Each such request takes the instant after its own time and after the latest time kept for that player,
+  // which covers the requests that build wrote and withdrew as well. No page that holds an earlier time answers it.
   for (const row of db.prepare(`SELECT m.organizer_id,m.user_id,m.updated_at,t.at FROM organizer_club_members m
       LEFT JOIN organizer_club_request_times t ON t.organizer_id=m.organizer_id AND t.user_id=m.user_id
       WHERE m.status='pending' AND COALESCE(t.issued,0)=0 ORDER BY m.updated_at,m.organizer_id,m.user_id`).all()) {
@@ -86,7 +90,10 @@ export function createOrganizerClubs({ db, now = Date.now }) {
   }
   // The times given out are kept from here on. A database that had member rows before they were kept starts
   // from the latest time on those rows, so none of theirs is given again; a later time already kept stays.
-  db.exec(`INSERT INTO organizer_club_member_clock SELECT 1, latest FROM (SELECT MAX(updated_at) AS latest FROM organizer_club_members)
+  // The latest request time kept for any player counts too: it holds a request another build wrote, even one
+  // whose row has since been deleted, so the next request this service times is later than that one as well.
+  db.exec(`INSERT INTO organizer_club_member_clock SELECT 1, latest FROM (SELECT MAX(latest) AS latest FROM
+      (SELECT MAX(updated_at) AS latest FROM organizer_club_members UNION ALL SELECT MAX(at) FROM organizer_club_request_times))
     WHERE latest IS NOT NULL ON CONFLICT(id) DO UPDATE SET last=MAX(last, excluded.last)`);
   const tenants = createTenantSubdomains({ db, now });
   const stamp = () => new Date(now()).toISOString();

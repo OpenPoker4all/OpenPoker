@@ -254,6 +254,55 @@ test('a request the build before this one wrote on this database takes a time of
   assert.deepEqual(clubs.respond({ organizerId: 1, actorId: 1, userId: 3, decision: 'approve', reviewedAt: listed.updatedAt }), { status: 'approved' });
 });
 
+test('a request written during a rollback never takes, when this build starts again, the time of another one written during it', () => {
+  const f = fixture();
+  const time = (userId) => f.db.prepare('SELECT updated_at FROM organizer_club_members WHERE organizer_id=1 AND user_id=?').get(userId).updated_at;
+  // The statements of the build before this one, which times its writes by the clock alone.
+  const earlierBuild = {
+    request: (userId, message, at) => f.db.prepare(`INSERT INTO organizer_club_members VALUES(1,?,'pending',?,?,?)
+      ON CONFLICT(organizer_id,user_id) DO UPDATE SET status='pending',message=excluded.message,updated_at=excluded.updated_at`).run(userId, message, at, at),
+    withdraw: (userId, at) => f.db.prepare("UPDATE organizer_club_members SET status='removed',updated_at=? WHERE organizer_id=1 AND user_id=?").run(at, userId),
+  };
+  f.clubs.requestJoin({ organizerId: 1, userId: 3, message: 'first request' });
+  const kept = time(3), after = (ms) => new Date(Date.parse(kept) + ms).toISOString();
+
+  // That build runs on the same database. The player asks again, and the owner's page, still open, reads request A.
+  earlierBuild.withdraw(3, kept); earlierBuild.request(3, 'request A', after(1));
+  // The player withdraws A, the clock moves back, and the request sent after it is timed before it.
+  earlierBuild.withdraw(3, after(1)); earlierBuild.request(3, 'request B', kept);
+  // The same for a player whose first request ever is written by that build.
+  earlierBuild.request(2, 'request A', after(1)); earlierBuild.withdraw(2, after(1)); earlierBuild.request(2, 'request B', kept);
+
+  const clubs = createOrganizerClubs({ db: f.db, now: () => Date.parse(kept) });
+  for (const userId of [3, 2]) {
+    assert.ok(time(userId) > after(1), 'request B is later than every request of this player written before it');
+    for (const reviewedAt of [after(1), kept]) {
+      assert.throws(() => clubs.respond({ organizerId: 1, actorId: 1, userId, decision: 'approve', reviewedAt }),
+        (error) => error.code === 'request_changed' && error.status === 409, 'an answer to request A, or to the first one, is refused');
+    }
+  }
+  const listed = clubs.members({ organizerId: 1, actorId: 1 }).find((member) => member.userId === 3);
+  assert.equal(listed.message, 'request B');
+  assert.deepEqual(clubs.respond({ organizerId: 1, actorId: 1, userId: 3, decision: 'approve', reviewedAt: listed.updatedAt }), { status: 'approved' });
+});
+
+test('after a rollback this build gives no request the time of one written during it, even when that row is gone', () => {
+  const f = fixture();
+  const time = () => f.db.prepare('SELECT updated_at FROM organizer_club_members WHERE organizer_id=1 AND user_id=3').get().updated_at;
+  f.clubs.requestJoin({ organizerId: 1, userId: 3, message: 'first request' });
+  const kept = time(), read = new Date(Date.parse(kept) + 1).toISOString();
+  // The build before this one: the player asks again, the owner's page reads that request, and the row is then deleted.
+  f.db.prepare("UPDATE organizer_club_members SET status='removed',updated_at=? WHERE organizer_id=1 AND user_id=3").run(kept);
+  f.db.prepare("UPDATE organizer_club_members SET status='pending',message='request A',updated_at=? WHERE organizer_id=1 AND user_id=3").run(read);
+  f.db.prepare('DELETE FROM organizer_club_members WHERE organizer_id=1 AND user_id=3').run();
+
+  const clubs = createOrganizerClubs({ db: f.db, now: () => Date.parse(kept) });
+  clubs.requestJoin({ organizerId: 1, userId: 3, message: 'request B' });
+  assert.ok(time() > read, 'request B is later than request A');
+  assert.throws(() => clubs.respond({ organizerId: 1, actorId: 1, userId: 3, decision: 'approve', reviewedAt: read }),
+    (error) => error.code === 'request_changed' && error.status === 409);
+});
+
 test('starting again leaves a request this build wrote with the time it has', () => {
   const f = fixture();
   const time = () => f.db.prepare('SELECT updated_at FROM organizer_club_members WHERE organizer_id=1 AND user_id=3').get().updated_at;
