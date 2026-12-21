@@ -11,6 +11,7 @@ import { registrationAmountText } from '../src/lib/tournamentMoney.ts';
 import { setAppLanguage } from '../src/lib/appLocale.ts';
 import { advertisedGuarantee, advertisedPrizePool, emptyPrizePoolText, listedPrizePool, NO_POOL_TEXT, POOL_GROWS_TEXT } from '../src/lib/tournamentPrizes.ts';
 import { prizeShown } from '../src/lib/mobileLobby.ts';
+import { retainedDetail } from '../src/lib/lobbyDetail.ts';
 import { seatedLabel } from '../src/lib/seatedLabel.ts';
 
 const SRC = path.join(import.meta.dirname, '../src');
@@ -173,4 +174,14 @@ test('a cancelled event shows no prize, whatever guarantee or entries its row st
   assert.match(lobby, /const guarantee = advertisedGuarantee\(live\);/);
   assert.match(lobby, /<dd>\{guarantee \? financial\(guarantee\) : '—'\}<\/dd>/, 'no guarantee is quoted either');
   assert.match(read('components/tournaments/TournamentLobbyPanels.tsx'), /if \(d\.tournament\.status === 'cancelled'\) return <p className="tl-empty">\{NO_POOL_TEXT\}<\/p>;/);
+});
+
+test('the lobby drops a detail it read before the event changed state', () => {
+  const detail = { tournament: { id: 'a', status: 'registering' }, prizePool: 100_000 };
+  assert.equal(retainedDetail(detail, { id: 'a', status: 'registering' }), detail, 'the same event in the same state keeps its detail while the next one loads');
+  assert.equal(retainedDetail(detail, { id: 'a', status: 'cancelled' }), null, 'a cancelled event is not shown with the prize and guarantee it had while open');
+  assert.equal(retainedDetail({ tournament: { id: 'a', status: 'cancelled' } }, { id: 'a', status: 'registering' }), null, 'nor a reopened event with the empty pool of its cancelled run');
+  assert.equal(retainedDetail(detail, { id: 'b', status: 'registering' }), null);
+  assert.equal(retainedDetail(null, { id: 'a', status: 'registering' }), null);
+  assert.match(read('components/tournaments/TournamentLobby.tsx'), /setD\(\(previous\) => retainedDetail\(previous, t\)\);/);
 });

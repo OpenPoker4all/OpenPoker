@@ -49,6 +49,8 @@ export function AdminStuckFlows() {
       await load();
     } catch (e: unknown) {
       toast(actionFailedToast(label, e));
+      // A refused cancel means the row is out of date: show the list as it is now.
+      if ((e as { code?: string }).code === 'event_changed') await load();
     } finally {
       setBusy(false);
     }
@@ -93,7 +95,7 @@ export function AdminStuckFlows() {
       return <button type="button" className="btn btn-gold btn-sm" disabled={busy} onClick={() => void openEventInspector(row.id)}>Inspect &amp; resolve</button>;
     }
     if (key === 'chipEventsPastStart') {
-      return <button type="button" className="btn btn-gold btn-sm" disabled={busy} onClick={() => { if (window.confirm(`Cancel "${row.name}" and refund every entry?`)) void run('Event cancelled & refunded', async () => { await api.admin.cancelTournament(row.id); }); }}>Cancel &amp; refund</button>;
+      return <button type="button" className="btn btn-gold btn-sm" disabled={busy} onClick={() => { if (window.confirm(`Cancel "${row.name}" and refund every entry?`)) void run('Event cancelled & refunded', async () => { await api.admin.cancelTournament(row.id, row.start_at); }); }}>Cancel &amp; refund</button>;
     }
     if (key === 'openChipSessions') {
       return <button type="button" className="btn btn-gold btn-sm" disabled={busy} onClick={() => void run('Chip session closed', async () => { await adminOwnerApi.stuckCloseChipSession(row.session_id, reason); })}>Close &amp; return chips</button>;
@@ -115,7 +117,7 @@ export function AdminStuckFlows() {
       );
     }
     if (key === 'stalePlayMoneyEvents') {
-      return <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => { if (window.confirm(`Cancel the Play Money event "${row.name}"? Players are refunded under its cancellation rules.`)) void run('Event cancelled & refunded', async () => { await api.admin.cancelTournament(row.id); }); }}>Cancel &amp; refund</button>;
+      return <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => { if (window.confirm(`Cancel the Play Money event "${row.name}"? Players are refunded under its cancellation rules.`)) void run('Event cancelled & refunded', async () => { await api.admin.cancelTournament(row.id, row.start_at); }); }}>Cancel &amp; refund</button>;
     }
     if (key === 'offeredFunding') {
       return <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void run('Funding cancelled', async () => { await adminOwnerApi.stuckCancelFunding(row.id, reason); })}>Cancel offer</button>;

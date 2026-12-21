@@ -3415,7 +3415,7 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/organizers/me/chip-unit') return json(res,200,organizerClubs.setChipUnit({ownerId:actor.id,actorId:actor.id,chipUnit:body.chipUnit,chipUnitNote:body.chipUnitNote}));
       if (p === '/api/organizers/me/tiers') return json(res,200,{tier:clubSubscriptions.upsertTier({organizerId:actor.id,actorId:actor.id,...body})});
       const reply = p.match(/^\/api\/organizers\/me\/requests\/(\d+)\/respond$/);
-      if (reply) return json(res,200,organizerClubs.respond({organizerId:actor.id,actorId:actor.id,userId:Number(reply[1]),decision:({approved:'approve',rejected:'reject'})[body.decision]}));
+      if (reply) return json(res,200,organizerClubs.respond({organizerId:actor.id,actorId:actor.id,userId:Number(reply[1]),decision:({approved:'approve',rejected:'reject'})[body.decision],reviewedAt:body.reviewedAt}));
       if (match?.[2] === 'vote') return json(res,200,organizerClubs.vote({organizerId:Number(match[1]),userId:actor.id,stars:body.stars}));
       if (match?.[2] === 'knock') return json(res,200,organizerClubs.requestJoin({organizerId:Number(match[1]),userId:actor.id,message:body.message}));
       if (match?.[2] === 'leave') return json(res,200,organizerClubs.leave({organizerId:Number(match[1]),userId:actor.id}));
@@ -4522,8 +4522,14 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/api/admin/tournaments/') && p.endsWith('/cancel') && req.method === 'POST') {
       const admin = requireAdmin(req, res); if (!admin) return;
       const id = decodeURIComponent(p.slice('/api/admin/tournaments/'.length, -'/cancel'.length));
+      const reviewedStart = (await readBody(req)).startAt;
       const t = db.prepare('SELECT * FROM tournaments WHERE id = ?').get(id);
       if (!t) return json(res, 404, { error: 'not found' });
+      // The Admin page names the run it showed. A house event comes back to registration under the same id
+      // with a new start time, and a cancel refunds whoever is entered now: never the run after the one reviewed.
+      if (reviewedStart != null && String(reviewedStart) !== String(t.start_at)) {
+        return json(res, 409, { error: 'This event has changed since you opened it. Check it again before you cancel.', code: 'event_changed' });
+      }
       if (t.status === 'completed') return json(res, 409, { error: 'Tournament already completed' });
       // Cash Chip events are backed by organizer tickets; refunding them through the wallet
       // would leave the tickets locked and create an unrelated credit.

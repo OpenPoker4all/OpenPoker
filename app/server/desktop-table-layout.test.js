@@ -161,7 +161,12 @@ test('the table offers Tile and Cascade and tells the desktop app when it is you
   assert.match(page, /arrangeTables\('tile'\)/);
   assert.match(page, /arrangeTables\('cascade'\)/);
   // A table that lost its connection stops asking for the player: its last state may be out of date.
-  assert.match(page, /const needsPlayer = myTurn && connected;\s*useEffect\(\(\) => \{\s*reportTableTurn\(needsPlayer\);\s*return \(\) => \{ if \(needsPlayer\) reportTableTurn\(false\); \};\s*\}, \[needsPlayer\]\);/);
+  // After a reconnect it still holds that state until the server answers, so it waits for a state from
+  // the connection that is open now: the turn may have passed during the outage.
+  assert.match(page, /ws\.onopen = \(\) => \{\s*if \(wsRef\.current !== ws\) return;\s*setStateIsCurrent\(false\);\s*setConnected\(true\);/);
+  assert.match(page, /setState\(s\);\s*setStateIsCurrent\(true\);/);
+  assert.equal(page.match(/setStateIsCurrent\(true\)/g).length, 1, 'only a table state from the server makes it current');
+  assert.match(page, /const needsPlayer = myTurn && connected && stateIsCurrent;\s*useEffect\(\(\) => \{\s*reportTableTurn\(needsPlayer\);\s*return \(\) => \{ if \(needsPlayer\) reportTableTurn\(false\); \};\s*\}, \[needsPlayer\]\);/);
   const preload = read('electron/preload.cjs');
   assert.match(preload, /arrange: \(mode\) => ipcRenderer\.invoke\('win:arrange', mode\)/);
   assert.match(preload, /tableTurn: \(acting\) => ipcRenderer\.invoke\('table:turn', acting === true\)/);

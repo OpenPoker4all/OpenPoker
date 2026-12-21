@@ -395,11 +395,15 @@ export function Admin() {
   const cancelTournament = async (t: any) => {
     if (!window.confirm(`Cancel "${t.name}" and refund every entry? A hand in play is void and refunded. This cannot be undone.`)) return;
     try {
-      await api.admin.cancelTournament(t.id);
+      await api.admin.cancelTournament(t.id, t.start_at);
       sound.play('click');
       toast({ kind: 'success', title: 'Tournament cancelled', body: `${t.name}: entries refunded` });
       await loadAll();
-    } catch (e: any) { toast({ kind: 'error', title: 'Cancel failed', body: e.message }); }
+    } catch (e: any) {
+      toast({ kind: 'error', title: 'Cancel failed', body: e.message });
+      // The event restarted since this list was loaded: show it as it is now before anything is cancelled.
+      if (e.code === 'event_changed') await loadAll().catch((reloadError: any) => toast({ kind: 'error', title: 'Reload failed', body: reloadError.message }));
+    }
   };
 
   const saveTable = async () => {
