@@ -4522,7 +4522,7 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/api/admin/tournaments/') && p.endsWith('/cancel') && req.method === 'POST') {
       if (!requireAdmin(req, res)) return;
       const id = decodeURIComponent(p.slice('/api/admin/tournaments/'.length, -'/cancel'.length));
-      const reviewedStart = (await readBody(req)).startAt;
+      const reviewedStart = (await readBody(req))?.startAt;
       // The body arrives when its sender chooses. The authority that counts is the one held now, when the
       // cancel is decided: a session signed out or demoted while the body was on its way cancels nothing.
       const admin = requireAdmin(req, res); if (!admin) return;

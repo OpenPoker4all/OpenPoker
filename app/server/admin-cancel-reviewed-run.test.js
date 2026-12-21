@@ -93,6 +93,17 @@ test('an admin who is signed out while the cancel request is still arriving canc
   } finally { await srv.stop(); }
 });
 
+test('a cancel whose body is the JSON value null is read as a cancel that names no run', { timeout: 60000 }, async () => {
+  const srv = await startServer();
+  try {
+    const admin = await srv.login('admin', 'admin123');
+    const answer = await fetch(`${srv.base}/api/admin/tournaments/no-such-event/cancel`, {
+      method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${admin}` }, body: 'null',
+    });
+    assert.equal(answer.status, 404, await answer.text());
+  } finally { await srv.stop(); }
+});
+
 test('the Admin page names the run it showed when it cancels, and reloads the list when that run is gone', () => {
   const read = (file) => fs.readFileSync(new URL(file, import.meta.url), 'utf8');
   assert.match(read('../src/lib/api.ts'), /cancelTournament: \(id: string, startAt: string\) => request<\{ ok: boolean; refunds\?: unknown\[\] \}>\(`\/api\/admin\/tournaments\/\$\{encodeURIComponent\(id\)\}\/cancel`, \{ method: 'POST', body: JSON\.stringify\(\{ startAt \}\) \}\)/);
