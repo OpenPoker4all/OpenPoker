@@ -244,6 +244,24 @@ test('a rejection is timed by the clock: the wait to apply again is 24 hours eve
   assert.deepEqual(f.clubs.requestJoin({ organizerId: 1, userId: 3, message: 'a day later' }), { status: 'pending' });
 });
 
+test('only a join request takes its time from the kept record: an answer, a paid approval and a removal are timed by the clock', () => {
+  const f = fixture();
+  const time = (organizerId) => f.db.prepare('SELECT updated_at FROM organizer_club_members WHERE organizer_id=? AND user_id=3').get(organizerId).updated_at;
+  f.clubs.requestJoin({ organizerId: 1, userId: 3, message: 'first request' });
+  const first = time(1);
+  // The clock is set back an hour. Request times keep going forward, so they now run an hour ahead of it.
+  f.advance(-3_600_000);
+  const clock = new Date(Date.parse(first) - 3_600_000).toISOString();
+  f.clubs.leave({ organizerId: 1, userId: 3 });
+  assert.equal(time(1), clock, 'a removal');
+  f.clubs.requestJoin({ organizerId: 1, userId: 3, message: 'second request' });
+  assert.ok(time(1) > first, 'a request is later than the request before it, whatever the clock says');
+  f.clubs.respond({ organizerId: 1, actorId: 1, userId: 3, decision: 'approve', reviewedAt: time(1) });
+  assert.equal(time(1), clock, 'an approval');
+  f.clubs.approvePaid({ organizerId: 2, userId: 3 });
+  assert.equal(time(2), clock, 'a paid approval in another Club');
+});
+
 test('the owner page says which request it answers, and shows the current one when the answer is refused', () => {
   const read = (file) => fs.readFileSync(new URL(file, import.meta.url), 'utf8');
   assert.match(read('./index.js'), /organizerClubs\.respond\(\{organizerId:actor\.id,actorId:actor\.id,userId:Number\(reply\[1\]\),decision:\(\{approved:'approve',rejected:'reject'\}\)\[body\.decision\],reviewedAt:body\.reviewedAt\}\)/);

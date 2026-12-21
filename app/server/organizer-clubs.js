@@ -66,12 +66,13 @@ export function createOrganizerClubs({ db, now = Date.now }) {
   const tenants = createTenantSubdomains({ db, now });
   const stamp = () => new Date(now()).toISOString();
   /**
-   * The time for a write to a member row: later than every time given to a member row before, and than `prior`.
-   * A join request is known by its time. The last time given out is kept in the database, so a withdrawal,
-   * a row removed outright, a restart or a clock set back cannot bring a request's time back for another request.
-   * These times can run ahead of the clock, so nothing is counted from them: a rejection takes the clock's time.
+   * The time for a row that becomes a join request: later than every time given to a request before, and than `prior`.
+   * A join request is known by its time. The last one given out is kept in the database, so a withdrawal, a row
+   * removed outright, a restart or a clock set back cannot bring a request's time back for another request.
+   * These times can run ahead of the clock, so nothing else takes one. An answer, a paid approval and a removal are
+   * timed by the clock: the notices and the wait to apply again are counted from them.
    */
-  const memberStamp = (prior) => {
+  const requestStamp = (prior) => {
     const last = db.prepare('SELECT last FROM organizer_club_member_clock WHERE id=1').get()?.last;
     const floor = [last, prior].filter(Boolean).sort().at(-1);
     const ts = stamp();
@@ -147,7 +148,7 @@ export function createOrganizerClubs({ db, now = Date.now }) {
     message = text(message, 'message', 500, { optional: true }); const old = db.prepare('SELECT * FROM organizer_club_members WHERE organizer_id=? AND user_id=?').get(organizerId, userId);
     if (old?.status === 'pending' || old?.status === 'approved') return { status: old.status };
     if (old?.status === 'rejected' && now() - Date.parse(old.updated_at) < DAY) fail('Wait 24 hours before applying again.', 429, 'join_cooldown');
-    const ts = memberStamp(old?.updated_at); db.prepare(`INSERT INTO organizer_club_members VALUES(?,?,'pending',?,?,?) ON CONFLICT(organizer_id,user_id) DO UPDATE SET status='pending',message=excluded.message,updated_at=excluded.updated_at`).run(organizerId, userId, message, ts, ts);
+    const ts = requestStamp(old?.updated_at); db.prepare(`INSERT INTO organizer_club_members VALUES(?,?,'pending',?,?,?) ON CONFLICT(organizer_id,user_id) DO UPDATE SET status='pending',message=excluded.message,updated_at=excluded.updated_at`).run(organizerId, userId, message, ts, ts);
     return { status: 'pending' };
   }
   function respond({ organizerId, actorId, userId, decision, reviewedAt }) {
@@ -160,20 +161,18 @@ export function createOrganizerClubs({ db, now = Date.now }) {
     // The owner answers the request they read. One withdrawn and sent again is a new request, with its own
     // message: an answer to the old one must not approve it or start its cooldown.
     if (reviewedAt != null && String(reviewedAt) !== row.updated_at) fail('This request has changed since you opened it. Read it again before you answer.', 409, 'request_changed');
-    // The wait to apply again is counted from a rejection, so a rejection is timed by the clock and by nothing else.
-    const status = decision === 'approve' ? 'approved' : 'rejected', ts = status === 'rejected' ? stamp() : memberStamp(row.updated_at);
-    db.prepare('UPDATE organizer_club_members SET status=?,updated_at=? WHERE organizer_id=? AND user_id=?').run(status, ts, organizerId, userId); return { status };
+    const status = decision === 'approve' ? 'approved' : 'rejected'; db.prepare('UPDATE organizer_club_members SET status=?,updated_at=? WHERE organizer_id=? AND user_id=?').run(status, stamp(), organizerId, userId); return { status };
   }
   function approvePaid({ organizerId, userId }) {
     organizerId = id(organizerId, 'organizerId'); userId = id(userId); activeOrganizer(organizerId); activeUser(userId) || fail('Active user required.', 403, 'user_inactive');
-    if (organizerId === userId) return { status: 'owner' }; const ts = memberStamp();
+    if (organizerId === userId) return { status: 'owner' }; const ts = stamp();
     db.prepare(`INSERT INTO organizer_club_members VALUES(?,?,'approved','',?,?) ON CONFLICT(organizer_id,user_id) DO UPDATE SET status='approved',updated_at=excluded.updated_at WHERE organizer_club_members.status<>'approved'`).run(organizerId, userId, ts, ts); return { status: 'approved' };
   }
   function leave({ organizerId, userId }) {
     organizerId = id(organizerId, 'organizerId'); userId = id(userId); if (organizerId === userId) fail('Club owners cannot leave their own club.', 409, 'owner_member');
-    const row = db.prepare('SELECT status,updated_at FROM organizer_club_members WHERE organizer_id=? AND user_id=?').get(organizerId, userId);
+    const row = db.prepare('SELECT status FROM organizer_club_members WHERE organizer_id=? AND user_id=?').get(organizerId, userId);
     if (!row || !['pending','approved'].includes(row.status)) return { status: row?.status || null };
-    db.prepare("UPDATE organizer_club_members SET status='removed',updated_at=? WHERE organizer_id=? AND user_id=?").run(memberStamp(row.updated_at), organizerId, userId); return { status: 'removed' };
+    db.prepare("UPDATE organizer_club_members SET status='removed',updated_at=? WHERE organizer_id=? AND user_id=?").run(stamp(), organizerId, userId); return { status: 'removed' };
   }
   function members({ organizerId, actorId, limit = 50, offset = 0 }) {
     organizerId = id(organizerId, 'organizerId'); if (id(actorId, 'actorId') !== organizerId) fail('Only the club owner can list members.', 403, 'owner_required'); activeOrganizer(organizerId);
