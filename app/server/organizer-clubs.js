@@ -54,11 +54,36 @@ export function createOrganizerClubs({ db, now = Date.now }) {
     );
     CREATE INDEX IF NOT EXISTS organizer_club_members_status ON organizer_club_members(organizer_id,status,updated_at);
     CREATE TABLE IF NOT EXISTS organizer_club_member_clock (id INTEGER PRIMARY KEY CHECK(id=1), last TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS organizer_club_request_times (
+      organizer_id INTEGER NOT NULL, user_id INTEGER NOT NULL, at TEXT NOT NULL, issued INTEGER NOT NULL, PRIMARY KEY(organizer_id,user_id)
+    );
+    CREATE TRIGGER IF NOT EXISTS organizer_club_request_written AFTER INSERT ON organizer_club_members WHEN NEW.status='pending'
+    BEGIN UPDATE organizer_club_request_times SET issued=0 WHERE organizer_id=NEW.organizer_id AND user_id=NEW.user_id; END;
+    CREATE TRIGGER IF NOT EXISTS organizer_club_request_rewritten AFTER UPDATE ON organizer_club_members WHEN NEW.status='pending'
+    BEGIN UPDATE organizer_club_request_times SET issued=0 WHERE organizer_id=NEW.organizer_id AND user_id=NEW.user_id; END;
     CREATE INDEX IF NOT EXISTS organizer_club_hands_activity ON hands(table_id,created_at);
     CREATE INDEX IF NOT EXISTS organizer_club_tables_owner ON tables(owner_id,private,play_money);
     CREATE INDEX IF NOT EXISTS organizer_club_tournaments_owner ON tournaments(owner_id,private,play_money,status,start_at);
     CREATE INDEX IF NOT EXISTS organizer_club_chip_activity ON organizer_chip_journals(organizer_id,kind,created_at);
   `);
+  // Which waiting requests carry a time this service gave them. The database clears the note whenever a row is
+  // written as a request, whichever build writes it; only this service sets it again, after its own write.
+  const issued = (organizerId, userId, at) => db.prepare(`INSERT INTO organizer_club_request_times VALUES(?,?,?,1)
+    ON CONFLICT(organizer_id,user_id) DO UPDATE SET at=excluded.at,issued=1`).run(organizerId, userId, at);
+  // A waiting request without the note was written by another build on this database: the one that ran before
+  // these notes were kept, or the build before this one after a rollback. That build times a request by the clock
+  // alone, so the time can be one an earlier request of the same player carried, which an owner's page may still
+  // hold. Each such request takes the instant after its own time and after the last time this service gave that
+  // player's requests, so it is still read as sent when it was and no page that holds an earlier time answers it.
+  for (const row of db.prepare(`SELECT m.organizer_id,m.user_id,m.updated_at,t.at FROM organizer_club_members m
+      LEFT JOIN organizer_club_request_times t ON t.organizer_id=m.organizer_id AND t.user_id=m.user_id
+      WHERE m.status='pending' AND COALESCE(t.issued,0)=0 ORDER BY m.updated_at,m.organizer_id,m.user_id`).all()) {
+    const latest = Date.parse([row.updated_at, row.at].filter(Boolean).sort().at(-1));
+    if (!Number.isFinite(latest)) continue;
+    const at = new Date(latest + 1).toISOString();
+    db.prepare('UPDATE organizer_club_members SET updated_at=? WHERE organizer_id=? AND user_id=?').run(at, row.organizer_id, row.user_id);
+    issued(row.organizer_id, row.user_id, at);
+  }
   // The times given out are kept from here on. A database that had member rows before they were kept starts
   // from the latest time on those rows, so none of theirs is given again; a later time already kept stays.
   db.exec(`INSERT INTO organizer_club_member_clock SELECT 1, latest FROM (SELECT MAX(updated_at) AS latest FROM organizer_club_members)
@@ -149,6 +174,7 @@ export function createOrganizerClubs({ db, now = Date.now }) {
     if (old?.status === 'pending' || old?.status === 'approved') return { status: old.status };
     if (old?.status === 'rejected' && now() - Date.parse(old.updated_at) < DAY) fail('Wait 24 hours before applying again.', 429, 'join_cooldown');
     const ts = requestStamp(old?.updated_at); db.prepare(`INSERT INTO organizer_club_members VALUES(?,?,'pending',?,?,?) ON CONFLICT(organizer_id,user_id) DO UPDATE SET status='pending',message=excluded.message,updated_at=excluded.updated_at`).run(organizerId, userId, message, ts, ts);
+    issued(organizerId, userId, ts);
     return { status: 'pending' };
   }
   function respond({ organizerId, actorId, userId, decision, reviewedAt }) {

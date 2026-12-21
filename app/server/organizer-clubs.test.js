@@ -229,6 +229,55 @@ test('a database that had member rows before the times were kept does not give o
     (error) => error.code === 'request_changed');
 });
 
+test('a request the build before this one wrote on this database takes a time of its own when this build starts again', () => {
+  const f = fixture();
+  const time = () => f.db.prepare('SELECT updated_at FROM organizer_club_members WHERE organizer_id=1 AND user_id=3').get().updated_at;
+  f.clubs.requestJoin({ organizerId: 1, userId: 3, message: 'first request' });
+  const read = time(); // the owner's page keeps this
+
+  // The build before this one runs on the same database. It times its writes by the clock alone, and the clock
+  // gives the request the player sends again the time the first one carried.
+  f.db.prepare("UPDATE organizer_club_members SET status='removed',updated_at=? WHERE organizer_id=1 AND user_id=3").run(read);
+  f.db.prepare(`INSERT INTO organizer_club_members VALUES(1,3,'pending','second request',?,?)
+    ON CONFLICT(organizer_id,user_id) DO UPDATE SET status='pending',message=excluded.message,updated_at=excluded.updated_at`).run(read, read);
+  assert.equal(time(), read, 'as that build leaves it');
+
+  // This build starts again, and the owner's page, open since the first request, answers.
+  const clubs = createOrganizerClubs({ db: f.db, now: () => Date.parse(read) });
+  assert.equal(Date.parse(time()), Date.parse(read) + 1, 'the request this build did not write has a time of its own');
+  assert.throws(() => clubs.respond({ organizerId: 1, actorId: 1, userId: 3, decision: 'approve', reviewedAt: read }),
+    (error) => error.code === 'request_changed' && error.status === 409);
+  assert.throws(() => clubs.respond({ organizerId: 1, actorId: 1, userId: 3, decision: 'reject', reviewedAt: read }),
+    (error) => error.code === 'request_changed');
+  const listed = clubs.members({ organizerId: 1, actorId: 1 }).find((member) => member.userId === 3);
+  assert.equal(listed.message, 'second request');
+  assert.deepEqual(clubs.respond({ organizerId: 1, actorId: 1, userId: 3, decision: 'approve', reviewedAt: listed.updatedAt }), { status: 'approved' });
+});
+
+test('starting again leaves a request this build wrote with the time it has', () => {
+  const f = fixture();
+  const time = () => f.db.prepare('SELECT updated_at FROM organizer_club_members WHERE organizer_id=1 AND user_id=3').get().updated_at;
+  f.clubs.requestJoin({ organizerId: 1, userId: 3, message: 'first request' });
+  const read = time();
+  const clubs = createOrganizerClubs({ db: f.db, now: () => Date.parse(read) + 5000 });
+  assert.equal(time(), read);
+  assert.deepEqual(clubs.respond({ organizerId: 1, actorId: 1, userId: 3, decision: 'approve', reviewedAt: read }), { status: 'approved' });
+});
+
+test('a request that waited before this build is moved by one millisecond, once', () => {
+  const f = fixture();
+  const time = () => f.db.prepare('SELECT updated_at FROM organizer_club_members WHERE organizer_id=1 AND user_id=3').get().updated_at;
+  f.clubs.requestJoin({ organizerId: 1, userId: 3, message: 'first request' });
+  const written = time();
+  // As a database is before this build: the request on its row, and no note of who wrote it.
+  f.db.exec('DELETE FROM organizer_club_request_times');
+  createOrganizerClubs({ db: f.db, now: () => Date.parse(written) + 86_400_000 });
+  assert.equal(Date.parse(time()), Date.parse(written) + 1, 'the owner still reads when it was sent');
+  const moved = time();
+  createOrganizerClubs({ db: f.db, now: () => Date.parse(written) + 2 * 86_400_000 });
+  assert.equal(time(), moved, 'and it is not moved again');
+});
+
 test('a rejection is timed by the clock: the wait to apply again is 24 hours even when request times run ahead of it', () => {
   const f = fixture();
   const listed = () => f.clubs.members({ organizerId: 1, actorId: 1 }).find((member) => member.userId === 3);
