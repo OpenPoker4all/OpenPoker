@@ -65,7 +65,9 @@ export async function ensureCurrentVersion(): Promise<boolean> {
 export async function confirmSameBuild(): Promise<void> {
   const server = await readServerVersion();
   if (!server) throw new Error('The server did not confirm its version, so nothing was sent. Try again.');
-  if (isCurrentVersion(server)) return;
+  // Both names must be the page's own. isCurrentVersion is the update gate's question: it also lets through a
+  // server that cannot name its build, so that no page is locked on one. Here such an answer confirms nothing.
+  if (server.version === APP_VERSION && server.build === APP_BUILD) return;
   await dropStaleCaches();
   reloadForBuild(server);
   throw new Error('This page is from another version of the app and is being reloaded. Nothing was sent.');

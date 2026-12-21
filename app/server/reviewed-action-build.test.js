@@ -2,11 +2,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { confirmSameBuild } from '../src/lib/versionCheck.ts';
-import { APP_BUILD, APP_VERSION } from '../src/lib/version.ts';
+
+// The page is a built one. The bundler writes these two values into it; here they are set before the module loads.
+const PAGE = { version: '1.4.0', build: '20261221070000' };
+globalThis.__APP_VERSION__ = PAGE.version;
+globalThis.__APP_BUILD__ = PAGE.build;
+const { confirmSameBuild } = await import('../src/lib/versionCheck.ts');
 
 const read = (rel) => fs.readFileSync(new URL(rel, import.meta.url), 'utf8');
-const ROLLED_BACK = { version: APP_VERSION, build: '20261220040227' };
+const ROLLED_BACK = { version: PAGE.version, build: '20261220040227' };
+// What a server answers when it cannot read the version its own bundle was built with.
+const UNNAMED = { version: PAGE.version, build: 'dev', time: null };
 
 /** A page whose server answers the version question with `answer` (null: it does not answer). */
 async function onPage(answer, run) {
@@ -23,7 +29,7 @@ async function onPage(answer, run) {
 }
 
 test('a server of this build is confirmed and the page stays', async () => {
-  const { result, asked, replaced } = await onPage({ version: APP_VERSION, build: APP_BUILD }, confirmSameBuild);
+  const { result, asked, replaced } = await onPage({ ...PAGE }, confirmSameBuild);
   assert.equal(result, 'confirmed');
   assert.equal(asked.length, 1);
   assert.match(asked[0], /^\/api\/version\?t=\d+$/);
@@ -36,6 +42,21 @@ test('a server of another build is not confirmed, and the page is replaced by th
   assert.match(result.message, /Nothing was sent/);
   assert.equal(replaced.length, 1);
   assert.equal(new URL(replaced[0]).searchParams.get('v'), ROLLED_BACK.build);
+});
+
+test('a server of this build under another version number is not confirmed', async () => {
+  const { result, replaced } = await onPage({ version: '1.3.9', build: PAGE.build }, confirmSameBuild);
+  assert.ok(result instanceof Error, 'the action is not sent');
+  assert.equal(replaced.length, 1);
+});
+
+test('a server that cannot name its own build is not confirmed: the update gate lets it pass, this does not', async () => {
+  const { isCurrentVersion } = await import('../src/lib/versionCheck.ts');
+  assert.equal(isCurrentVersion(UNNAMED), true, 'the update gate never locks a page on such a server');
+  const { result, replaced } = await onPage(UNNAMED, confirmSameBuild);
+  assert.ok(result instanceof Error, 'the action is not sent');
+  assert.match(result.message, /Nothing was sent/);
+  assert.equal(replaced.length, 1, 'the page is replaced by whatever that server serves');
 });
 
 test('a server that does not answer is not confirmed, and the page stays', async () => {
