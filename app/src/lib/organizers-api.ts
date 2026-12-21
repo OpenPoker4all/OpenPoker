@@ -1,4 +1,4 @@
-import { getToken } from './api';
+import { getToken, toSameBuild } from './api';
 import type { ClubChipBadgeSpec } from './clubChipBadge';
 
 export type ClubMembershipStatus = 'pending' | 'approved' | 'rejected' | 'removed' | null;
@@ -51,7 +51,7 @@ export const organizersApi = {
   vote: (id: number, stars: number) => request<{stars:number}>(`/api/organizers/${id}/vote`, 'POST', {stars}),
   knock: (id: number, message: string) => request<{ status: string }>(`/api/organizers/${id}/knock`, 'POST', { message }),
   requests: () => request<{ requests: ClubRequest[]; pending: number }>('/api/organizers/me/requests'),
-  respond: (userId: number, decision: 'approved' | 'rejected', reviewedAt: string) => request<{ status: string }>(`/api/organizers/me/requests/${userId}/respond`, 'POST', { decision, reviewedAt }),
+  respond: (userId: number, decision: 'approved' | 'rejected', reviewedAt: string) => toSameBuild(() => request<{ status: string }>(`/api/organizers/me/requests/${userId}/respond`, 'POST', { decision, reviewedAt })),
   leave: (id: number) => request<{ status: string }>(`/api/organizers/${id}/leave`, 'POST', {}),
   entry: (id: number, membership?: 'verified', checkoutCents?: number) => request<{ order: ClubOrder; paymentReady: boolean }>(`/api/organizers/${id}/entry`, 'POST', membership ? { membership, checkoutCents } : {}),
   order: (id: string) => request<{ order: ClubOrder; membership?: { status: string } | null }>(`/api/club-entry/orders/${encodeURIComponent(id)}`),

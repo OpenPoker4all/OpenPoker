@@ -241,7 +241,8 @@ test('a cancel whose body is the JSON value null is read as a cancel that names 
 
 test('the Admin page names the run it showed when it cancels, and reloads the list when that run is gone', () => {
   const read = (file) => fs.readFileSync(new URL(file, import.meta.url), 'utf8');
-  assert.match(read('../src/lib/api.ts'), /cancelTournament: \(id: string, startAt: string, run\?: string\) => request<\{ ok: boolean; refunds\?: unknown\[\] \}>\(`\/api\/admin\/tournaments\/\$\{encodeURIComponent\(id\)\}\/cancel`, \{ method: 'POST', body: JSON\.stringify\(\{ startAt, run \}\) \}\)/);
+  // The check is this build's: the call goes only to a server that has said it is this build (reviewed-action-build.test.js).
+  assert.match(read('../src/lib/api.ts'), /cancelTournament: \(id: string, startAt: string, run\?: string\) => toSameBuild\(\(\) => request<\{ ok: boolean; refunds\?: unknown\[\] \}>\(`\/api\/admin\/tournaments\/\$\{encodeURIComponent\(id\)\}\/cancel`, \{ method: 'POST', body: JSON\.stringify\(\{ startAt, run \}\) \}\)\)/);
   const page = read('../src/pages/Admin.tsx');
   assert.match(page, /await api\.admin\.cancelTournament\(t\.id, t\.start_at, t\.run_id\);/);
   assert.match(page, /if \(e\.code === 'event_changed'\) await loadAll\(\)/);

@@ -11,7 +11,7 @@ const admin = read('../src/pages/Admin.tsx');
 
 test('the admin client can cancel a tournament through the refunding route', () => {
   // The call names the run the page showed, so a cancel cannot land on the event's next run.
-  assert.match(api, /cancelTournament: \(id: string, startAt: string, run\?: string\) => request<[^>]+>\(`\/api\/admin\/tournaments\/\$\{encodeURIComponent\(id\)\}\/cancel`, \{ method: 'POST', body: JSON\.stringify\(\{ startAt, run \}\) \}\)/);
+  assert.match(api, /cancelTournament: \(id: string, startAt: string, run\?: string\) => toSameBuild\(\(\) => request<[^>]+>\(`\/api\/admin\/tournaments\/\$\{encodeURIComponent\(id\)\}\/cancel`, \{ method: 'POST', body: JSON\.stringify\(\{ startAt, run \}\) \}\)\)/);
 });
 
 test('an unfinished Play Money tournament has a confirmed Cancel & refund button', () => {

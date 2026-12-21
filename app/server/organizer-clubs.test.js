@@ -247,7 +247,7 @@ test('a rejection is timed by the clock: the wait to apply again is 24 hours eve
 test('the owner page says which request it answers, and shows the current one when the answer is refused', () => {
   const read = (file) => fs.readFileSync(new URL(file, import.meta.url), 'utf8');
   assert.match(read('./index.js'), /organizerClubs\.respond\(\{organizerId:actor\.id,actorId:actor\.id,userId:Number\(reply\[1\]\),decision:\(\{approved:'approve',rejected:'reject'\}\)\[body\.decision\],reviewedAt:body\.reviewedAt\}\)/);
-  assert.match(read('../src/lib/organizers-api.ts'), /respond: \(userId: number, decision: 'approved' \| 'rejected', reviewedAt: string\) => request<\{ status: string \}>\(`\/api\/organizers\/me\/requests\/\$\{userId\}\/respond`, 'POST', \{ decision, reviewedAt \}\)/);
+  assert.match(read('../src/lib/organizers-api.ts'), /respond: \(userId: number, decision: 'approved' \| 'rejected', reviewedAt: string\) => toSameBuild\(\(\) => request<\{ status: string \}>\(`\/api\/organizers\/me\/requests\/\$\{userId\}\/respond`, 'POST', \{ decision, reviewedAt \}\)\)/);
   const page = read('../src/components/OrganizerClubHome.tsx');
   assert.match(page, /await organizersApi\.respond\(request\.userId, decision, request\.updatedAt\);/);
   assert.match(page, /if \(\(failure as \{ status\?: number \}\)\.status === 409\) await showRequests\(\)/, 'a request that changed or was already answered is shown as it is now');
