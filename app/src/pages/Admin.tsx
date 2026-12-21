@@ -395,7 +395,7 @@ export function Admin() {
   const cancelTournament = async (t: any) => {
     if (!window.confirm(`Cancel "${t.name}" and refund every entry? A hand in play is void and refunded. This cannot be undone.`)) return;
     try {
-      await api.admin.cancelTournament(t.id, t.start_at);
+      await api.admin.cancelTournament(t.id, t.start_at, t.run_id);
       sound.play('click');
       toast({ kind: 'success', title: 'Tournament cancelled', body: `${t.name}: entries refunded` });
       await loadAll();

@@ -2,6 +2,7 @@ import type { TvTable } from './tvTable';
 import type { NetworkCrown } from './crownSpotlight';
 import type { LeaderMetric, LeaderboardResponse } from './leaderboard';
 import { appLocale } from './appLocale.ts';
+import { confirmSameBuild } from './versionCheck.ts';
 export type CrownCertificate = { start: string; club: string; nick: string };
 export type User = {
   clubs?: { slug: string; name: string }[];
@@ -233,6 +234,12 @@ export function hasAuthSession() {
   return Boolean(getToken()) || cookieSessionActive;
 }
 
+/**
+ * Sends an action that names what was reviewed, and only to a server of this build (see confirmSameBuild).
+ * The development server hands out a build of its own on every start, so it is not asked.
+ */
+export const toSameBuild = <T>(send: () => Promise<T>): Promise<T> => (import.meta.env.DEV ? send() : confirmSameBuild().then(send));
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers: Record<string, string> = { ...(options.headers as any) };
   if (options.body && !headers['content-type']) headers['content-type'] = 'application/json';
@@ -426,7 +433,7 @@ export const api = {
     tournaments: () => request<{ tournaments: any[] }>('/api/admin/tournaments'),
     saveTournament: (body: any) => request('/api/admin/tournaments', { method: 'POST', body: JSON.stringify(body) }),
     stuckFlows: () => request<AdminStuckFlows>('/api/admin/stuck-flows'),
-    cancelTournament: (id: string, startAt: string) => request<{ ok: boolean; refunds?: unknown[] }>(`/api/admin/tournaments/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: JSON.stringify({ startAt }) }),
+    cancelTournament: (id: string, startAt: string, run?: string) => toSameBuild(() => request<{ ok: boolean; refunds?: unknown[] }>(`/api/admin/tournaments/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: JSON.stringify({ startAt, run }) })),
     bindSatelliteTarget: (id: string, target_tournament_id: string | null) => request(`/api/admin/tournaments/${encodeURIComponent(id)}/satellite-target`, { method: 'POST', body: JSON.stringify({ target_tournament_id }) }),
     banners: () => request<{ banners: any[] }>('/api/admin/banners'),
     saveBanner: (body: any) => request('/api/admin/banners', { method: 'POST', body: JSON.stringify(body) }),

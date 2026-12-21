@@ -119,6 +119,21 @@ test("a Club's own site quotes the same fee as the Club dialog: free with no sav
   assert.equal(tenants.resolveCasinoBySlug(paid).entryFeeCents, 250);
 });
 
+test('an approval notice carries the time of the approval and fades two weeks after it, even when request times run ahead of the clock', () => {
+  const f = fixture();
+  f.clubs.updateProfile({ ownerId: 1, actorId: 1, name: 'Free Club', entryFeeCents: 0 });
+  f.clubs.requestJoin({ organizerId: 1, userId: 3 });
+  // The clock is set back an hour. Request times keep going forward, so the next one runs an hour ahead of it.
+  f.advance(-3_600_000);
+  f.clubs.leave({ organizerId: 1, userId: 3 });
+  f.clubs.requestJoin({ organizerId: 1, userId: 3 });
+  f.clubs.respond({ organizerId: 1, actorId: 1, userId: 3, decision: 'approve' });
+  const approvedAt = new Date(Date.parse('2026-02-01T00:00:00.000Z') - 3_600_000).toISOString();
+  assert.equal(f.clubs.outcomeNotices(3)[0].created_at, approvedAt);
+  f.advance(14 * DAY + 1);
+  assert.deepEqual(f.clubs.outcomeNotices(3), [], 'two weeks after the approval it is old news');
+});
+
 test('a profile save that leaves the fee out keeps the saved fee, and a free fee can still be set', () => {
   const { clubs } = fixture();
   clubs.updateProfile({ ownerId: 2, actorId: 2, name: 'Paid Club', entryFeeCents: 125 });
