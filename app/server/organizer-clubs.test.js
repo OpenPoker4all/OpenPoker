@@ -169,6 +169,50 @@ test('a request withdrawn and sent again within the same millisecond is still a 
   assert.equal(listed().message, 'second request');
 });
 
+test('requests withdrawn and sent again, time after time with no time passing, are each a different request', () => {
+  const f = fixture();
+  const listed = () => f.clubs.members({ organizerId: 1, actorId: 1 }).find((member) => member.userId === 3);
+  const messages = ['first request', 'second request', 'third request', 'fourth request'];
+  const seen = [];
+  for (const message of messages) {
+    if (seen.length) f.clubs.leave({ organizerId: 1, userId: 3 });
+    f.clubs.requestJoin({ organizerId: 1, userId: 3, message });
+    seen.push(listed().updatedAt);
+  }
+  assert.equal(new Set(seen).size, seen.length, 'no two requests carry the same time');
+  for (const earlier of seen.slice(0, -1)) {
+    assert.throws(() => f.clubs.respond({ organizerId: 1, actorId: 1, userId: 3, decision: 'approve', reviewedAt: earlier }),
+      (error) => error.code === 'request_changed');
+  }
+  assert.equal(listed().message, 'fourth request');
+});
+
+test('a request sent again after the clock was set back does not carry the time of the one before it', () => {
+  const f = fixture();
+  const listed = () => f.clubs.members({ organizerId: 1, actorId: 1 }).find((member) => member.userId === 3);
+  f.clubs.requestJoin({ organizerId: 1, userId: 3, message: 'first request' });
+  const read = listed();
+  f.advance(-1);
+  f.clubs.leave({ organizerId: 1, userId: 3 });
+  f.clubs.requestJoin({ organizerId: 1, userId: 3, message: 'second request' });
+  assert.ok(listed().updatedAt > read.updatedAt, 'the second request carries a later time');
+  assert.throws(() => f.clubs.respond({ organizerId: 1, actorId: 1, userId: 3, decision: 'reject', reviewedAt: read.updatedAt }),
+    (error) => error.code === 'request_changed');
+});
+
+test('a request sent again after its row was removed outright does not carry a time used before', () => {
+  const f = fixture();
+  const listed = () => f.clubs.members({ organizerId: 1, actorId: 1 }).find((member) => member.userId === 3);
+  f.clubs.requestJoin({ organizerId: 1, userId: 3, message: 'first request' });
+  const read = listed();
+  // Admin support removes a member row outright; nothing of the row is left, and no time passes.
+  f.db.prepare('DELETE FROM organizer_club_members WHERE organizer_id=1 AND user_id=3').run();
+  f.clubs.requestJoin({ organizerId: 1, userId: 3, message: 'second request' });
+  assert.ok(listed().updatedAt > read.updatedAt, 'the second request carries a later time');
+  assert.throws(() => f.clubs.respond({ organizerId: 1, actorId: 1, userId: 3, decision: 'approve', reviewedAt: read.updatedAt }),
+    (error) => error.code === 'request_changed');
+});
+
 test('the owner page says which request it answers, and shows the current one when the answer is refused', () => {
   const read = (file) => fs.readFileSync(new URL(file, import.meta.url), 'utf8');
   assert.match(read('./index.js'), /organizerClubs\.respond\(\{organizerId:actor\.id,actorId:actor\.id,userId:Number\(reply\[1\]\),decision:\(\{approved:'approve',rejected:'reject'\}\)\[body\.decision\],reviewedAt:body\.reviewedAt\}\)/);
