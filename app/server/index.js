@@ -4522,15 +4522,18 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/api/admin/tournaments/') && p.endsWith('/cancel') && req.method === 'POST') {
       if (!requireAdmin(req, res)) return;
       const id = decodeURIComponent(p.slice('/api/admin/tournaments/'.length, -'/cancel'.length));
-      const reviewedStart = (await readBody(req))?.startAt;
+      const reviewed = await readBody(req);
+      const reviewedStart = reviewed?.startAt, reviewedRun = reviewed?.run;
       // The body arrives when its sender chooses. The authority that counts is the one held now, when the
       // cancel is decided: a session signed out or demoted while the body was on its way cancels nothing.
       const admin = requireAdmin(req, res); if (!admin) return;
       const t = db.prepare('SELECT * FROM tournaments WHERE id = ?').get(id);
       if (!t) return json(res, 404, { error: 'not found' });
       // The Admin page names the run it showed. A house event comes back to registration under the same id
-      // with a new start time, and a cancel refunds whoever is entered now: never the run after the one reviewed.
-      if (reviewedStart != null && String(reviewedStart) !== String(t.start_at)) {
+      // with a new start time, and a finished event can be opened again with the start time it had; a cancel
+      // refunds whoever is entered now: never the run after the one reviewed. A caller that names no run is
+      // answered as before.
+      if ((reviewedStart != null && String(reviewedStart) !== String(t.start_at)) || (reviewedRun != null && String(reviewedRun) !== t.run_id)) {
         return json(res, 409, { error: 'This event has changed since you opened it. Check it again before you cancel.', code: 'event_changed' });
       }
       if (t.status === 'completed') return json(res, 409, { error: 'Tournament already completed' });

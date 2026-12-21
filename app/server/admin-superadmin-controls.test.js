@@ -11,14 +11,14 @@ const admin = read('../src/pages/Admin.tsx');
 
 test('the admin client can cancel a tournament through the refunding route', () => {
   // The call names the run the page showed, so a cancel cannot land on the event's next run.
-  assert.match(api, /cancelTournament: \(id: string, startAt: string\) => request<[^>]+>\(`\/api\/admin\/tournaments\/\$\{encodeURIComponent\(id\)\}\/cancel`, \{ method: 'POST', body: JSON\.stringify\(\{ startAt \}\) \}\)/);
+  assert.match(api, /cancelTournament: \(id: string, startAt: string, run\?: string\) => request<[^>]+>\(`\/api\/admin\/tournaments\/\$\{encodeURIComponent\(id\)\}\/cancel`, \{ method: 'POST', body: JSON\.stringify\(\{ startAt, run \}\) \}\)/);
 });
 
 test('an unfinished Play Money tournament has a confirmed Cancel & refund button', () => {
   assert.match(admin, /canCancelTournament\(t\) && <button[^>]*onClick=\{\(\) => cancelTournament\(t\)\}>Cancel &amp; refund<\/button>/);
   assert.match(admin, /const canCancelTournament = \(t: any\) => t\.chip_economy \? t\.status === 'registering' : t\.status !== 'completed' && t\.status !== 'cancelled';/);
   assert.match(admin, /window\.confirm\(`Cancel "\$\{t\.name\}" and refund every entry\?/);
-  assert.match(admin, /await api\.admin\.cancelTournament\(t\.id, t\.start_at\)/);
+  assert.match(admin, /await api\.admin\.cancelTournament\(t\.id, t\.start_at, t\.run_id\)/);
 });
 
 test('a user can be banned and unbanned from the users list, with a confirm before a ban', () => {

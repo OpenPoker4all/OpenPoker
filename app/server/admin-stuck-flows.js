@@ -21,7 +21,7 @@ const QUERIES = Object.freeze({
   pausedChipEvents: `SELECT id, name, owner_id, entrants, start_at FROM tournaments
     WHERE chip_economy = 1 AND status = 'paused' ORDER BY start_at LIMIT ?`,
   // Past its start with too few players: the scheduler waits for two. Cancel & refund.
-  chipEventsPastStart: `SELECT id, name, owner_id, entrants, start_at FROM tournaments
+  chipEventsPastStart: `SELECT id, name, owner_id, entrants, start_at, run_id FROM tournaments
     WHERE chip_economy = 1 AND status = 'registering' AND start_at < ? ORDER BY start_at LIMIT ?`,
   // Seats still holding chips long after they opened (the table usually hit a financial error).
   openChipSessions: `SELECT session_id, organizer_id, user_id, table_id, held, opened_at FROM organizer_chip_sessions
@@ -38,7 +38,7 @@ const QUERIES = Object.freeze({
   // A Play Money event still "running" half a day after its start: its rooms usually ended
   // without completing it. The admin tournament cancel route closes and refunds it.
   // The start is compared as an instant: an admin save keeps the text as typed, offset included.
-  stalePlayMoneyEvents: `SELECT id, name, 'Play Money' AS wallet, entrants, start_at FROM tournaments
+  stalePlayMoneyEvents: `SELECT id, name, 'Play Money' AS wallet, entrants, start_at, run_id FROM tournaments
     WHERE COALESCE(chip_economy, 0) = 0 AND status = 'running' AND julianday(start_at) < julianday(?) ORDER BY julianday(start_at) LIMIT ?`,
 });
 

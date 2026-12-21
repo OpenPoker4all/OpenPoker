@@ -10,6 +10,7 @@ import { startServer, writeFixture } from './test-helpers.js';
 const HOUR_MS = 3_600_000;
 const EVENT = 'reviewed-run';
 const HELD = 'held-open-cancel';
+const REOPENED = 'reopened-run';
 const WAIT_FOR_ANSWER_MS = 10_000;
 
 /**
@@ -124,6 +125,51 @@ test('a caller with no admin authority is refused before the body of the cancel 
   } finally { await srv.stop(); }
 });
 
+test('a cancel that names the run before the event was reopened is refused, and the reopened run keeps its entrant', { timeout: 60000 }, async () => {
+  const srv = await startServer();
+  try {
+    const admin = await srv.login('admin', 'admin123');
+    const startAt = new Date(Date.now() + HOUR_MS).toISOString();
+    const save = async (status) => {
+      const saved = await srv.post('/api/admin/tournaments', { token: admin, body: {
+        id: REOPENED, name: 'Reopened', mode: 'STANDARD', buyin: 1000, fee: 100, gtd: 0, status, max_players: 9,
+        starting_stack: 10000, blind_speed: 8, late_reg: 0, play_money: 1, start_at: startAt,
+      } });
+      assert.equal(saved.status, 200, JSON.stringify(saved.data));
+    };
+    const listed = async () => (await srv.get('/api/admin/tournaments', { token: admin })).data.tournaments.find((t) => t.id === REOPENED);
+    const cancel = (body) => srv.post(`/api/admin/tournaments/${REOPENED}/cancel`, { token: admin, body });
+    await save('registering');
+    const reviewed = await listed();
+    assert.ok(reviewed.run_id, 'the list names the run it shows');
+
+    // The run the admin read ends, and the event is opened again under the same ID and the same start time.
+    await save('completed');
+    await save('registering');
+    const reopened = await listed();
+    assert.equal(reopened.start_at, reviewed.start_at);
+    assert.notEqual(reopened.run_id, reviewed.run_id, 'a reopened event is a new run');
+    const player = (await srv.post('/api/auth/register', { body: { login: 'reopened_run_1', nick: 'Reopened 1', password: 'secret12' } })).data;
+    const chips = async () => (await srv.get('/api/me', { token: player.token })).data.user.play_chips;
+    const before = await chips();
+    assert.equal((await srv.post(`/api/tournaments/${REOPENED}/register`, { token: player.token })).status, 200);
+    const paid = await chips();
+    assert.ok(paid < before, 'the entry was paid for');
+
+    const stale = await cancel({ startAt: reviewed.start_at, run: reviewed.run_id });
+    assert.equal(stale.status, 409, JSON.stringify(stale.data));
+    assert.equal(stale.data.code, 'event_changed');
+    assert.equal((await listed()).status, 'registering', 'the reopened run is still open');
+    assert.equal(await chips(), paid, 'its entrant was not refunded');
+
+    // Naming the run that is open now cancels it and refunds the entry.
+    const current = await cancel({ startAt: reopened.start_at, run: reopened.run_id });
+    assert.equal(current.status, 200, JSON.stringify(current.data));
+    assert.notEqual((await listed()).status, 'registering', 'the run is closed');
+    assert.equal(await chips(), before, 'the entry came back');
+  } finally { await srv.stop(); }
+});
+
 test('a cancel whose body is the JSON value null is read as a cancel that names no run', { timeout: 60000 }, async () => {
   const srv = await startServer();
   try {
@@ -137,12 +183,14 @@ test('a cancel whose body is the JSON value null is read as a cancel that names 
 
 test('the Admin page names the run it showed when it cancels, and reloads the list when that run is gone', () => {
   const read = (file) => fs.readFileSync(new URL(file, import.meta.url), 'utf8');
-  assert.match(read('../src/lib/api.ts'), /cancelTournament: \(id: string, startAt: string\) => request<\{ ok: boolean; refunds\?: unknown\[\] \}>\(`\/api\/admin\/tournaments\/\$\{encodeURIComponent\(id\)\}\/cancel`, \{ method: 'POST', body: JSON\.stringify\(\{ startAt \}\) \}\)/);
+  assert.match(read('../src/lib/api.ts'), /cancelTournament: \(id: string, startAt: string, run\?: string\) => request<\{ ok: boolean; refunds\?: unknown\[\] \}>\(`\/api\/admin\/tournaments\/\$\{encodeURIComponent\(id\)\}\/cancel`, \{ method: 'POST', body: JSON\.stringify\(\{ startAt, run \}\) \}\)/);
   const page = read('../src/pages/Admin.tsx');
-  assert.match(page, /await api\.admin\.cancelTournament\(t\.id, t\.start_at\);/);
+  assert.match(page, /await api\.admin\.cancelTournament\(t\.id, t\.start_at, t\.run_id\);/);
   assert.match(page, /if \(e\.code === 'event_changed'\) await loadAll\(\)/);
   // Stuck flows has its own Cancel & refund for the events it lists, with the start time of the row it showed.
   const stuck = read('../src/components/AdminStuckFlows.tsx');
-  assert.equal(stuck.match(/await api\.admin\.cancelTournament\(row\.id, row\.start_at\);/g)?.length, 2);
+  assert.equal(stuck.match(/await api\.admin\.cancelTournament\(row\.id, row\.start_at, row\.run_id\);/g)?.length, 2);
+  // The lists behind those two buttons carry the run with the row.
+  assert.equal(read('./admin-stuck-flows.js').match(/SELECT id, name, [^`]*start_at, run_id FROM tournaments/g)?.length, 2);
   assert.match(stuck, /if \(\(e as \{ code\?: string \}\)\.code === 'event_changed'\) await load\(\);/);
 });
