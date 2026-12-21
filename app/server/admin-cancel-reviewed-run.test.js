@@ -10,22 +10,38 @@ import { startServer, writeFixture } from './test-helpers.js';
 const HOUR_MS = 3_600_000;
 const EVENT = 'reviewed-run';
 const HELD = 'held-open-cancel';
+const WAIT_FOR_ANSWER_MS = 10_000;
 
-/** A cancel whose body arrives in two parts: `between` runs once the server has the headers and the first part. */
-function cancelInTwoParts(srv, token, id, body, between) {
+/**
+ * Sends the cancel's headers and asks the server to say when it wants the body (Expect: 100-continue).
+ * The server says so as it hands the request to its handler, so `whileHeld` runs with the request taken
+ * and its body unsent. `answeredBeforeBody` tells which side of the body the answer came from.
+ */
+function cancelHoldingBody(srv, token, id, body, whileHeld) {
   return new Promise((resolve, reject) => {
     const text = JSON.stringify(body);
+    let bodySent = false;
+    let answeredBeforeBody = false;
+    let markAnswered;
+    const answered = new Promise((done) => { markAnswered = done; });
     const request = http.request(`${srv.base}/api/admin/tournaments/${id}/cancel`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}`, 'content-length': Buffer.byteLength(text) },
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}`, 'content-length': Buffer.byteLength(text), expect: '100-continue' },
     }, (response) => {
+      answeredBeforeBody = !bodySent;
+      markAnswered();
       let answer = '';
       response.on('data', (chunk) => { answer += chunk; });
-      response.on('end', () => resolve({ status: response.statusCode, data: JSON.parse(answer) }));
+      response.on('end', () => { request.destroy(); resolve({ status: response.statusCode, data: JSON.parse(answer), answeredBeforeBody }); });
     });
     request.on('error', reject);
-    request.write(text.slice(0, 5), async () => {
-      try { await between(); request.end(text.slice(5)); } catch (error) { request.destroy(); reject(error); }
+    request.on('continue', async () => {
+      try {
+        await whileHeld(answered);
+        if (answeredBeforeBody) return;
+        bodySent = true;
+        request.end(text);
+      } catch (error) { request.destroy(); reject(error); }
     });
   });
 }
@@ -82,14 +98,29 @@ test('an admin who is signed out while the cancel request is still arriving canc
     const paid = await chips();
     const status = () => writeFixture(srv.dataDir, (db) => db.prepare('SELECT status FROM tournaments WHERE id = ?').get(HELD).status);
 
-    // The request is accepted with a valid session, and its body is still on the way when the session ends.
-    const answer = await cancelInTwoParts(srv, admin, HELD, { startAt }, async () => {
-      await new Promise((resolve) => setTimeout(resolve, 150));
+    // The server has taken the request with a valid session and waits for its body when the session ends.
+    const answer = await cancelHoldingBody(srv, admin, HELD, { startAt }, async () => {
       assert.equal((await srv.post('/api/auth/logout', { token: admin })).status, 200);
+      // One more full exchange with the server: a refusal by the first check would have arrived by now.
+      assert.equal((await srv.get('/healthz')).status, 200);
     });
+    assert.equal(answer.answeredBeforeBody, false, 'the first check let the request in: the server was still waiting for its body');
     assert.equal(answer.status, 401, JSON.stringify(answer.data));
     assert.equal(status(), 'registering', 'the event is still open');
     assert.equal(await chips(), paid, 'its entrant was not refunded');
+  } finally { await srv.stop(); }
+});
+
+test('a caller with no admin authority is refused before the body of the cancel is sent', { timeout: 60000 }, async () => {
+  const srv = await startServer();
+  try {
+    const player = (await srv.post('/api/auth/register', { body: { login: 'no_authority_1', nick: 'No authority', password: 'secret12' } })).data;
+    // The body is held back until the server answers. This is the answer the test above must not get.
+    const answer = await cancelHoldingBody(srv, player.token, HELD, { startAt: 'never read' }, (answered) => Promise.race([
+      answered, new Promise((resolve) => setTimeout(resolve, WAIT_FOR_ANSWER_MS)),
+    ]));
+    assert.equal(answer.status, 403, JSON.stringify(answer.data));
+    assert.equal(answer.answeredBeforeBody, true, 'the first check answers without waiting for the body');
   } finally { await srv.stop(); }
 });
 
