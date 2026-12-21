@@ -213,6 +213,37 @@ test('a request sent again after its row was removed outright does not carry a t
     (error) => error.code === 'request_changed');
 });
 
+test('a database that had member rows before the times were kept does not give one of their times again', () => {
+  const f = fixture();
+  f.clubs.requestJoin({ organizerId: 1, userId: 3, message: 'first request' });
+  const read = f.clubs.members({ organizerId: 1, actorId: 1 }).find((member) => member.userId === 3);
+  // As the build before this one left it: the request on its row, and no record of the times given out.
+  f.db.exec('DELETE FROM organizer_club_member_clock');
+  // This build starts on that database. Support removes the row outright, and the clock reads what it read then.
+  const clubs = createOrganizerClubs({ db: f.db, now: () => Date.parse(read.updatedAt) });
+  f.db.prepare('DELETE FROM organizer_club_members WHERE organizer_id=1 AND user_id=3').run();
+  clubs.requestJoin({ organizerId: 1, userId: 3, message: 'second request' });
+  const listed = clubs.members({ organizerId: 1, actorId: 1 }).find((member) => member.userId === 3);
+  assert.ok(listed.updatedAt > read.updatedAt, 'the second request carries a later time');
+  assert.throws(() => clubs.respond({ organizerId: 1, actorId: 1, userId: 3, decision: 'approve', reviewedAt: read.updatedAt }),
+    (error) => error.code === 'request_changed');
+});
+
+test('a rejection is timed by the clock: the wait to apply again is 24 hours even when request times run ahead of it', () => {
+  const f = fixture();
+  const listed = () => f.clubs.members({ organizerId: 1, actorId: 1 }).find((member) => member.userId === 3);
+  f.clubs.requestJoin({ organizerId: 1, userId: 3, message: 'first request' });
+  // The clock is set back an hour. Request times keep going forward, so they now run an hour ahead of it.
+  f.advance(-3_600_000);
+  f.clubs.leave({ organizerId: 1, userId: 3 });
+  f.clubs.requestJoin({ organizerId: 1, userId: 3, message: 'second request' });
+  f.clubs.respond({ organizerId: 1, actorId: 1, userId: 3, decision: 'reject', reviewedAt: listed().updatedAt });
+  f.advance(86_400_000 - 1);
+  assert.throws(() => f.clubs.requestJoin({ organizerId: 1, userId: 3, message: 'too soon' }), (error) => error.code === 'join_cooldown');
+  f.advance(2);
+  assert.deepEqual(f.clubs.requestJoin({ organizerId: 1, userId: 3, message: 'a day later' }), { status: 'pending' });
+});
+
 test('the owner page says which request it answers, and shows the current one when the answer is refused', () => {
   const read = (file) => fs.readFileSync(new URL(file, import.meta.url), 'utf8');
   assert.match(read('./index.js'), /organizerClubs\.respond\(\{organizerId:actor\.id,actorId:actor\.id,userId:Number\(reply\[1\]\),decision:\(\{approved:'approve',rejected:'reject'\}\)\[body\.decision\],reviewedAt:body\.reviewedAt\}\)/);

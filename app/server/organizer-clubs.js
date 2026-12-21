@@ -59,12 +59,17 @@ export function createOrganizerClubs({ db, now = Date.now }) {
     CREATE INDEX IF NOT EXISTS organizer_club_tournaments_owner ON tournaments(owner_id,private,play_money,status,start_at);
     CREATE INDEX IF NOT EXISTS organizer_club_chip_activity ON organizer_chip_journals(organizer_id,kind,created_at);
   `);
+  // The times given out are kept from here on. A database that had member rows before they were kept starts
+  // from the latest time on those rows, so none of theirs is given again; a later time already kept stays.
+  db.exec(`INSERT INTO organizer_club_member_clock SELECT 1, latest FROM (SELECT MAX(updated_at) AS latest FROM organizer_club_members)
+    WHERE latest IS NOT NULL ON CONFLICT(id) DO UPDATE SET last=MAX(last, excluded.last)`);
   const tenants = createTenantSubdomains({ db, now });
   const stamp = () => new Date(now()).toISOString();
   /**
    * The time for a write to a member row: later than every time given to a member row before, and than `prior`.
    * A join request is known by its time. The last time given out is kept in the database, so a withdrawal,
    * a row removed outright, a restart or a clock set back cannot bring a request's time back for another request.
+   * These times can run ahead of the clock, so nothing is counted from them: a rejection takes the clock's time.
    */
   const memberStamp = (prior) => {
     const last = db.prepare('SELECT last FROM organizer_club_member_clock WHERE id=1').get()?.last;
@@ -155,7 +160,9 @@ export function createOrganizerClubs({ db, now = Date.now }) {
     // The owner answers the request they read. One withdrawn and sent again is a new request, with its own
     // message: an answer to the old one must not approve it or start its cooldown.
     if (reviewedAt != null && String(reviewedAt) !== row.updated_at) fail('This request has changed since you opened it. Read it again before you answer.', 409, 'request_changed');
-    const status = decision === 'approve' ? 'approved' : 'rejected'; db.prepare('UPDATE organizer_club_members SET status=?,updated_at=? WHERE organizer_id=? AND user_id=?').run(status, memberStamp(row.updated_at), organizerId, userId); return { status };
+    // The wait to apply again is counted from a rejection, so a rejection is timed by the clock and by nothing else.
+    const status = decision === 'approve' ? 'approved' : 'rejected', ts = status === 'rejected' ? stamp() : memberStamp(row.updated_at);
+    db.prepare('UPDATE organizer_club_members SET status=?,updated_at=? WHERE organizer_id=? AND user_id=?').run(status, ts, organizerId, userId); return { status };
   }
   function approvePaid({ organizerId, userId }) {
     organizerId = id(organizerId, 'organizerId'); userId = id(userId); activeOrganizer(organizerId); activeUser(userId) || fail('Active user required.', 403, 'user_inactive');
