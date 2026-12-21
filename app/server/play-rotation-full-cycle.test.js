@@ -216,6 +216,7 @@ test('trailing satellite at end of 48-slot horizon publishes its dependent targe
       target_tournament_id TEXT
     );
   `);
+  db.exec(`CREATE TABLE transactions(tournament_id,kind); CREATE TABLE audit_log(action,detail);`);
   // Choose a slot boundary where index 47 (first + 47) is sat_masters (slot % 16 === 2 -> first % 16 === 3).
   const HALF = 30 * 60_000;
   const now = (100 * 16 + 3) * HALF;
@@ -234,6 +235,20 @@ test('trailing satellite at end of 48-slot horizon publishes its dependent targe
   db.prepare('INSERT INTO tourney_regs VALUES(?, 42)').run(sat.id);
   rotation.publish(now + 3600_000);
   assert.equal(db.prepare('SELECT target_tournament_id FROM tournaments WHERE id=?').get(sat.id).target_tournament_id, target.id);
+  const expanded=createPlayRotation(db,{releasedFormats:'audit',createBot:()=>1,registerBot:()=>{}});
+  const future=now+100*HALF;
+  expanded.publish(future);
+  const classic=db.prepare("SELECT id FROM play_rotation_slots WHERE format='target' ORDER BY start_at LIMIT 1").get().id;
+  const destination=()=>db.prepare('SELECT target_tournament_id dest FROM tournaments WHERE id=?').get(classic).dest;
+  assert.ok(destination());
+  db.prepare('UPDATE tournaments SET target_tournament_id=NULL WHERE id=?').run(classic);
+  db.prepare("INSERT INTO transactions VALUES (?,'tourney_buyin'),(?,'tourney_refund')").run(classic,classic);
+  expanded.publish(future);
+  assert.equal(destination(),null,'a withdrawal does not unlock previously sold terms');
+  db.exec('DELETE FROM transactions');
+  db.prepare("INSERT INTO audit_log VALUES ('bind_satellite_target',?)").run(JSON.stringify({source_tournament_id:classic,target_tournament_id:null}));
+  expanded.publish(future);
+  assert.equal(destination(),null,'a manual unbinding is respected');
   db.prepare("UPDATE tournaments SET status='running' WHERE id=?").run(sat.id);
   const audit = createPlayRotation(db, { releasedFormats: 'audit' });
   assert.throws(() => audit.publish((satSlot + 1) * HALF), /booked future slots/);
@@ -271,6 +286,18 @@ test('audit server publishes all formats and seats real opponents at every publi
         if (slots.length >= 48) {
           assert.equal(new Set(slots.map(s => s.format)).size, 19);
           assert.ok(slots.every(s => s.play_money === 1));
+          const targets = db.prepare(`SELECT d.buyin, d.mode, d.start_at > t.start_at future
+            FROM play_rotation_slots s JOIN tournaments t USING(id)
+            LEFT JOIN tournaments d ON d.id=t.target_tournament_id WHERE s.format='target'
+            AND s.id NOT LIKE 'play-rotation-cover-%'`).all();
+          assert.ok(targets.length && targets.every(d=>d.future && d.buyin===200 && d.mode!=='SATELLITE'));
+          const route = '/api/admin/rotation-health';
+          assert.equal((await srv.get(route)).status,401);
+          const token = await srv.login('admin','admin123');
+          const health = await srv.get(route,{token});
+          assert.equal(health.status,200);
+          assert.deepEqual(health.data.alerts,[]);
+          assert.ok(health.data.checked >= 47);
           return;
         }
         await sleep(100);

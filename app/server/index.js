@@ -1,9 +1,10 @@
+import { rotationHealth } from './rotation-health.js';
 import { awaySeatAnnouncements } from './away-seats.js';
 import { bountyWonInRun, fixedKnockoutReference, isFixedGgKnockout, reportsFinishBounty } from './pko-bounty-won.js';
 import {createPublicProfileStats} from './public-profile.js';
 import {completedTournamentResults,completedTargetStackResults} from './completed-tournament-results.js';
 import {flipHistoryPot} from './flip.js';
-import {flipFlightClosesAt,flipGoStartsAt} from './flip-flight-clock.js';
+import {flipFlightClosesAt,projectedGoStart} from './flip-flight-clock.js';
 import {flipSpectator,flipLobbyTables} from './flip-spectator.js';
 import { holdForGoBreak } from './flip-go-break.js';
 import {GoDeal} from './flip-go-deal.js';
@@ -904,6 +905,15 @@ const rotation=createPlayRotation(db,{releasedFormats:configuredRotationFormats,
 });
 renameLegacyRotationBots(db);
 let rotationPublishedAt=-1;
+let rotationSnapshot = null;
+function checkRotation() {
+  try { rotationSnapshot = rotationHealth(db); }
+  catch (error) {
+    rotationSnapshot = null;
+    console.error('Tournament health unavailable', error.message);
+  }
+}
+if (rotationEnabled) setInterval(checkRotation, 30000).unref();
 const flipEvents=createFlipEvents(db);
 const goPrizeTables=createGoPrizeTables(db);
 const handleWaitlistRoute = createWaitlistRoutes({
@@ -4065,7 +4075,8 @@ const server = http.createServer(async (req, res) => {
       const u=requireUser(req,res);if(!u)return;
       const id=p.split('/')[3],t=db.prepare('SELECT * FROM tournaments WHERE id=? AND enabled=1').get(id);
       if(!isFlipGo(t) || (t.private&&!canViewTournament(id,u.id) && !db.prepare('SELECT 1 FROM tournament_invites WHERE tournament_id=? AND token=?').get(id,req.headers['x-tournament-invite']||'')))return json(res,404,{error:'Tournament not found'});
-      return json(res,200,{flights:flipFlights(db,id,u.id)});
+      const goAt=projectedGoStart(db,t);
+      return json(res,200,{flights:flipFlights(db,id,u.id),goAt,legacy:goAt===null || goAt===Date.parse(t.start_at)});
     }
     if (req.method === 'GET' && /^\/api\/tournaments\/[^/]+$/.test(p)) {
       const id = decodeURIComponent(p.slice('/api/tournaments/'.length));
@@ -4098,8 +4109,10 @@ const server = http.createServer(async (req, res) => {
       const counts = new Map(db.prepare('SELECT user_id,entry_count FROM tourney_award_entries WHERE tournament_id=? AND entry_id IS NOT NULL')
         .all(id).map(r => [r.user_id,r.entry_count]));
       const lobby = tournamentLobby({ t, room, full: tournamentIsFull(t, room), registrants, countryOf: (uid) => countryOf.get(uid)?.country || '' });
+      let flightClock;
       if(isFlipGo(t) && !t.chip_economy && ['registering','running'].includes(t.status) && !hasLegacyFlipEntries(t.id)){
         const flights=flipFlights(db,id,null);
+        flightClock=flights.filter(f=>f.phase==='registering').map(({flight,closesAt})=>({flight,closesAt}));
         if(!room && t.status==='running'){
           lobby.players=flipRunningLobby(db,id,uid=>rotation.isBot(uid));
           lobby.playersLeft=lobby.players.filter(p=>p.flipStatus!=='Eliminated').length;
@@ -4131,7 +4144,7 @@ const server = http.createServer(async (req, res) => {
       const matched=search ? lobbyPlayers.filter(p=>p.nick.toLowerCase().includes(search)) : lobbyPlayers;
       return json(res, 200, {
         tournament: isShortDeckBounty(t) ? {...t,...entryCounts(db,t), activeEntries:db.prepare('SELECT COUNT(*) n FROM tourney_regs WHERE tournament_id=?').get(id).n,
-          myEntries:playEntry(db,t,userByToken(tokenFrom(req))?.id || 0)?.entries || 0} : isFlipGo(t)?{...t,flipEntries,go_starts_at:flipEntries?.directGo?flipFlightClosesAt(t,8):flipGoStartsAt(t),entry_closes_at:flipFlightClosesAt(t,8)}:t,
+          myEntries:playEntry(db,t,userByToken(tokenFrom(req))?.id || 0)?.entries || 0} : isFlipGo(t)?{...t,flipEntries,flightClock,go_starts_at:projectedGoStart(db,t),entry_closes_at:flipFlightClosesAt(t,8)}:t,
         prizePool: tournamentPrizePool(t),
         payouts,
         placesPaid: payouts.length,
@@ -5828,6 +5841,11 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { tournament, hands, walletEntries, goDeal:dealRow?JSON.parse(dealRow.receipt):null, paging: { limit, offset, total }, walletPaging: { limit: walletLimit, offset: walletOffset, total: walletTotal } });
     }
 
+    if (p === '/api/admin/rotation-health' && req.method === 'GET') {
+      if (!requireAdmin(req, res)) return;
+      if (!rotationSnapshot || Date.now() - rotationSnapshot.checkedAt >= 30000) checkRotation();
+      return rotationSnapshot ? json(res, 200, rotationSnapshot) : json(res, 503, {error:'Monitoring unavailable'});
+    }
     if (p === '/api/admin/stats') {
       const a = requireAdmin(req, res); if (!a) return;
       const users = db.prepare('SELECT COUNT(*) c FROM users WHERE deleted_at IS NULL').get().c;

@@ -1,3 +1,4 @@
+import { RotationHealth } from '../components/tournaments/RotationHealth';
 import { useI18n } from '../lib/i18n';
 import { WorkspaceMark } from '../components/WorkspaceMark';
 import { localDateTime } from '../lib/localDateTime';
@@ -539,6 +540,7 @@ export function Admin() {
           {section === 'creators' && <AdminCreators onSelectUser={(uid) => setPlayerDrawerId(uid)} />}
           {section === 'nervixpay' && <AdminNervixPay onOpenMarketplace={() => openSection('marketplace')} />}
           {section === 'casino' && <AdminCasino />}
+          {(section === 'dashboard' || section === 'tournaments') && <RotationHealth />}
           {section === 'dashboard' && (
             <>
               {attention && (
