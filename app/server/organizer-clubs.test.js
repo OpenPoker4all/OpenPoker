@@ -155,6 +155,20 @@ test("an owner's answer applies to the request they read, not to one sent after 
   assert.deepEqual(f.clubs.respond({ organizerId: 1, actorId: 1, userId: 3, decision: 'approve', reviewedAt: current.updatedAt }), { status: 'approved' });
 });
 
+test('a request withdrawn and sent again within the same millisecond is still a different request', () => {
+  const f = fixture();
+  const listed = () => f.clubs.members({ organizerId: 1, actorId: 1 }).find((member) => member.userId === 3);
+  f.clubs.requestJoin({ organizerId: 1, userId: 3, message: 'first request' });
+  const read = listed();
+  // No time passes between the three writes.
+  f.clubs.leave({ organizerId: 1, userId: 3 });
+  f.clubs.requestJoin({ organizerId: 1, userId: 3, message: 'second request' });
+  assert.notEqual(listed().updatedAt, read.updatedAt);
+  assert.throws(() => f.clubs.respond({ organizerId: 1, actorId: 1, userId: 3, decision: 'approve', reviewedAt: read.updatedAt }),
+    (error) => error.code === 'request_changed');
+  assert.equal(listed().message, 'second request');
+});
+
 test('the owner page says which request it answers, and shows the current one when the answer is refused', () => {
   const read = (file) => fs.readFileSync(new URL(file, import.meta.url), 'utf8');
   assert.match(read('./index.js'), /organizerClubs\.respond\(\{organizerId:actor\.id,actorId:actor\.id,userId:Number\(reply\[1\]\),decision:\(\{approved:'approve',rejected:'reject'\}\)\[body\.decision\],reviewedAt:body\.reviewedAt\}\)/);

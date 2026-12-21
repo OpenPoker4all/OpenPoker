@@ -60,6 +60,8 @@ export function createOrganizerClubs({ db, now = Date.now }) {
   `);
   const tenants = createTenantSubdomains({ db, now });
   const stamp = () => new Date(now()).toISOString();
+  /** A time strictly after `prior`: a request sent again never carries the time of the one before it. */
+  const stampAfter = (prior) => { const ts = stamp(); return prior && ts <= prior ? new Date(Date.parse(prior) + 1).toISOString() : ts; };
   const cutoff = () => new Date(now() - 30 * DAY).toISOString();
   const activeUser = (userId) => db.prepare(`SELECT id,nick,avatar,country FROM users WHERE id=? AND banned=0 AND deleted_at IS NULL AND ${NON_GUEST}`).get(id(userId));
   const activeOrganizer = (ownerId) => {
@@ -128,7 +130,7 @@ export function createOrganizerClubs({ db, now = Date.now }) {
     message = text(message, 'message', 500, { optional: true }); const old = db.prepare('SELECT * FROM organizer_club_members WHERE organizer_id=? AND user_id=?').get(organizerId, userId);
     if (old?.status === 'pending' || old?.status === 'approved') return { status: old.status };
     if (old?.status === 'rejected' && now() - Date.parse(old.updated_at) < DAY) fail('Wait 24 hours before applying again.', 429, 'join_cooldown');
-    const ts = stamp(); db.prepare(`INSERT INTO organizer_club_members VALUES(?,?,'pending',?,?,?) ON CONFLICT(organizer_id,user_id) DO UPDATE SET status='pending',message=excluded.message,updated_at=excluded.updated_at`).run(organizerId, userId, message, ts, ts);
+    const ts = stampAfter(old?.updated_at); db.prepare(`INSERT INTO organizer_club_members VALUES(?,?,'pending',?,?,?) ON CONFLICT(organizer_id,user_id) DO UPDATE SET status='pending',message=excluded.message,updated_at=excluded.updated_at`).run(organizerId, userId, message, ts, ts);
     return { status: 'pending' };
   }
   function respond({ organizerId, actorId, userId, decision, reviewedAt }) {
