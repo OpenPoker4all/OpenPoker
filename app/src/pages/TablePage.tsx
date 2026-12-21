@@ -213,6 +213,9 @@ export function TablePage({ tableId }: { tableId: string }) {
   const { user, navigate, toast, setOpeningTable, refreshUser } = useApp();
   const [state, setState] = useState<TableState | null>(null);
   const [connected, setConnected] = useState(false);
+  // True once the connection that is open now has delivered a table state. After a reconnect the page
+  // still holds the state from before the outage until the server answers.
+  const [stateIsCurrent, setStateIsCurrent] = useState(false);
   const [mySeat, setMySeat] = useState<number | null>(null);
   const [raiseTo, setRaiseTo] = useState(0);
   // Chat lives in its own store so incoming lines never re-render this page (C3).
@@ -524,6 +527,7 @@ export function TablePage({ tableId }: { tableId: string }) {
     wsRef.current = ws;
     ws.onopen = () => {
       if (wsRef.current !== ws) return;
+      setStateIsCurrent(false);
       setConnected(true);
       const rejoin = everJoined.current || wasSeatedHere(tableId);
       const url = new URL(window.location.href);
@@ -555,6 +559,7 @@ export function TablePage({ tableId }: { tableId: string }) {
         stateRef.current = s;
         collected.forEach((w) => collectWager(w.seat));
         setState(s);
+        setStateIsCurrent(true);
         clockOffset.current = s.now - Date.now();
         const mine = s.players.find((p) => p.isMe);
         if (mine) { mySeatRef.current = mine.seat; setMySeat(mine.seat); }
@@ -1157,7 +1162,7 @@ export function TablePage({ tableId }: { tableId: string }) {
 
   // The desktop app brings this window to the front when the player must act on it. A table that
   // lost its connection cannot take an action and its last state may be out of date, so it stops asking.
-  const needsPlayer = myTurn && connected;
+  const needsPlayer = myTurn && connected && stateIsCurrent;
   useEffect(() => {
     reportTableTurn(needsPlayer);
     return () => { if (needsPlayer) reportTableTurn(false); };

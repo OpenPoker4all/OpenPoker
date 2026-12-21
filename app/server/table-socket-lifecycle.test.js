@@ -33,19 +33,21 @@ test('the current table socket reports disconnect and retries only while still c
 
 test('a delayed open from a retired socket cannot mark the table connected or join it', () => {
   const body = source.match(/ws\.onopen = \(\) => \{([\s\S]*?)\n    \};/)[1];
-  const open = compileFunction(body, ['ws', 'wsRef', 'setConnected', 'tableId', 'buyin', 'observe', 'everJoined', 'wasSeatedHere', 'seatParam', 'joinWaitRef', 'window', 'quotedRake']);
-  const messages = [], states = [];
+  const open = compileFunction(body, ['ws', 'wsRef', 'setConnected', 'tableId', 'buyin', 'observe', 'everJoined', 'wasSeatedHere', 'seatParam', 'joinWaitRef', 'window', 'quotedRake', 'setStateIsCurrent']);
+  const messages = [], states = [], current = [];
   const ws = {send: raw => messages.push(JSON.parse(raw))};
   const ref = {current: {}};
   const notify = (observe = false, quotedRake = null) => open(ws, ref, value => states.push(value), 'fixture', 100, observe, {current:false}, () => false, null, {current:false}, {
     location: {href: 'https://example.test/#/table/fixture'},
-  }, quotedRake);
+  }, quotedRake, value => current.push(value));
   notify();
   assert.deepEqual(states, []);
+  assert.deepEqual(current, [], 'nor does it touch what the live connection has delivered');
   assert.deepEqual(messages, []);
   ref.current = ws;
   notify();
   assert.deepEqual(states, [true]);
+  assert.deepEqual(current, [false], 'the state held from the connection before is not this connection\'s state');
   assert.deepEqual(messages.map(m => [m.type,m.tableId]), [['join_table','fixture']]);
   assert.equal(messages[0].quotedRake, undefined, 'a link without a quote sends none');
 
