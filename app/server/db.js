@@ -447,6 +447,8 @@ function init() {
   // Messages reads one person's conversations through these: what they sent and what they received.
   db.exec('CREATE INDEX IF NOT EXISTS idx_dm_sent ON direct_messages(from_id, to_id)');
   db.exec('CREATE INDEX IF NOT EXISTS idx_dm_received ON direct_messages(to_id, from_id, read_at)');
+  // The lobby's recent winners (recent-winners.js) read the newest tournament wins.
+  db.exec("CREATE INDEX IF NOT EXISTS idx_transactions_tourney_win ON transactions(id) WHERE kind='tourney_win'");
   // Lobby AvgPot/VPIP/H-hr read the newest hands per table (table-stats.js).
   db.exec('CREATE INDEX IF NOT EXISTS idx_hands_table ON hands(table_id, id)');
   db.exec('CREATE INDEX IF NOT EXISTS idx_hands_tournament ON hands(tournament_id, id)');

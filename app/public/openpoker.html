@@ -3,21 +3,339 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>OpenPlayers — a clear, local-first model</title>
-  <meta name="description" content="A plain-English explainer for how OpenPlayers works, who pays, and what the model does not promise." />
-  <style>
-    :root{--ink:#18211d;--muted:#66726b;--paper:#f4f0e7;--card:#fffdf8;--line:#d8d6ca;--green:#245b45;--gold:#d6a84e;--soft:#e4eee7;--red:#985447}*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}a{color:inherit} .wrap{width:min(1080px,calc(100% - 32px));margin:auto}.top{padding:20px 0;border-bottom:1px solid var(--line)}nav{display:flex;justify-content:space-between;align-items:center;gap:16px}.brand{font-weight:800;letter-spacing:-.03em}.navlinks{display:flex;gap:18px;font-size:.86rem;color:var(--muted)}.navlinks a{text-decoration:none}.hero{padding:54px 0 30px;display:grid;grid-template-columns:1.05fr .95fr;gap:42px;align-items:center}.eyebrow,.kicker{font:700 .74rem/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;text-transform:uppercase;letter-spacing:.12em;color:var(--green)}h1,h2,h3{margin:0 0 14px;letter-spacing:-.045em;line-height:1.05}h1{font-size:clamp(2.65rem,7vw,5.4rem);max-width:720px}h2{font-size:clamp(1.8rem,4vw,3.1rem)}h3{font-size:1.15rem}.lede{font-size:1.16rem;color:var(--muted);max-width:590px}.actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:24px}.btn{display:inline-flex;align-items:center;justify-content:center;padding:11px 16px;border-radius:999px;border:1px solid var(--green);text-decoration:none;font-weight:750}.primary{background:var(--green);color:white}.secondary{background:transparent;color:var(--green)}.hero-art{background:var(--soft);border:1px solid #c9d8cd;border-radius:28px;padding:18px;min-height:280px;display:grid;place-items:center}.hero-art img{width:100%;max-height:680px;object-fit:contain}.art-note{font-size:.78rem;color:var(--muted);text-align:center;margin-top:8px}.section{padding:54px 0;border-top:1px solid var(--line)}.intro{max-width:650px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:24px}.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:21px}.card p{margin:0;color:var(--muted)}.pill{display:inline-block;background:var(--soft);color:var(--green);font-size:.76rem;font-weight:800;padding:4px 9px;border-radius:999px;margin-bottom:12px}.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:25px}.step{padding:18px 15px;background:var(--card);border:1px solid var(--line);border-radius:16px;position:relative}.step strong{display:block;font-size:1.05rem}.step small{display:block;color:var(--muted);margin-top:6px}.step:not(:last-child)::after{content:"→";position:absolute;right:-15px;top:35%;color:var(--gold);font-weight:900;z-index:1}.money{background:var(--green);color:white;border-radius:24px;padding:28px}.money .kicker{color:#dcebdd}.money p{color:#dcebdd}.calc{background:#fdfbf5;color:var(--ink);border-radius:18px;padding:18px;margin-top:18px;display:grid;grid-template-columns:1fr 1fr;gap:15px;align-items:end}.field label{display:block;font-size:.76rem;color:var(--muted);font-weight:700;margin-bottom:6px}.field input{width:100%;font:inherit;border:1px solid var(--line);border-radius:10px;padding:10px;background:white}.result{font:700 1.25rem ui-monospace,SFMono-Regular,Menlo,monospace}.result span{color:var(--green)}.notice{border-left:4px solid var(--gold);padding:3px 0 3px 15px;color:var(--muted)}.two{display:grid;grid-template-columns:1fr 1fr;gap:18px}.muted{color:var(--muted)}footer{padding:28px 0 46px;color:var(--muted);font-size:.88rem}footer a{color:var(--green);font-weight:700}@media(max-width:760px){.navlinks{display:none}.hero{grid-template-columns:1fr;padding-top:38px}.hero-art{min-height:210px}.grid,.two{grid-template-columns:1fr}.flow{grid-template-columns:1fr 1fr}.step:not(:last-child)::after{content:"↓";right:48%;top:auto;bottom:-18px}.step:nth-child(2)::after{display:none}.calc{grid-template-columns:1fr}.section{padding:40px 0}}
-  </style>
+  <title>Everyone who makes it deserves a slice | OpenPlayers</title>
+  <meta name="description" content="Open-source poker built, run and played by a community. Creators, organizers and the platform each get a share, and every share grows with the whole." />
+  <meta name="theme-color" content="#0b0a0c" />
+  <link rel="canonical" href="https://openplayers.live/openpoker" />
+  <link rel="icon" type="image/png" href="/assets/brand/favicon.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="OpenPlayers" />
+  <meta property="og:url" content="https://openplayers.live/openpoker" />
+  <meta property="og:title" content="Everyone who makes it deserves a slice." />
+  <meta property="og:description" content="Open-source poker built, run and played by a community. The bigger it grows, the more there is to share." />
+  <meta property="og:image" content="https://openplayers.live/assets/openpoker/share.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="A tiered cake built from thousands of ivory, gold and green poker chips, crowned with a gold spade, beside the words: Everyone who makes it deserves a slice." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="stylesheet" href="/openpoker.css" />
 </head>
 <body>
-  <header class="top"><div class="wrap"><nav aria-label="Primary"><a class="brand" href="#top">OpenPlayers</a><div class="navlinks"><a href="#model">Model</a><a href="#money">The $1 example</a><a href="#limits">Boundaries</a></div></nav></div></header>
-  <main id="top">
-    <section class="wrap hero" aria-labelledby="title"><div><div class="eyebrow">OpenPoker × OpenPlayers</div><h1 id="title">Build a plugin. Earn when clubs use it.</h1><p class="lede">OpenPoker supplies the open-source poker software. On OpenPlayers, a contributor can publish a plugin, an organizer can use it in a club, and players can choose that club. The public Contributors directory shows who made the work.</p><div class="actions"><a class="btn primary" href="/">Open the live app</a><a class="btn secondary" href="https://github.com/OpenPoker4all/OpenPoker">View the source</a></div></div><div class="hero-art"><div><a href="/openpoker-model.svg"><img src="/openpoker-model.svg" alt="Accessible diagram showing players, organizers, creators, OpenPoker, OpenPlayers, and NervixPay connected by a transparent value flow"><span class="art-note">Open full-size model illustration</span></a></div></div></section>
-    <section class="section" id="model"><div class="wrap"><div class="intro"><div class="kicker">01 / Who gets what</div><h2>Where does a $1 Club Entry go?</h2><p class="muted">Players can test locally and play ordinary Play Money games for free. An organizer can also offer paid club admission. In this example, the player spends $1 on access, not a table buy-in. The organizer starts with 80¢ and the Club Entry plugin creator with 20¢. Each pays the platform 20% of their portion.</p></div><div class="grid"><article class="card"><span class="pill">Organizer</span><h3>Gets 64¢ in hosting credit</h3><p>The organizer gets 64¢ toward setup, hourly hosting, or rescheduling. This credit cannot buy chips or membership, be transferred, or be withdrawn.</p></article><article class="card"><span class="pill">Creator</span><h3>Gets $0.16</h3><p>The Club Entry creator keeps 16¢: the original 20¢ share less a 4¢ platform royalty. Other plugins have their own offer terms.</p></article><article class="card"><span class="pill">Platform</span><h3>Gets $0.20</h3><p>The OpenPlayers platform is allocated $0.20 total: $0.16 platform royalty from the organizer and $0.04 from the creator share.</p></article></div><div class="flow" aria-label="Contribution review and attribution flow"><div class="step"><strong>Build</strong><small>Build and test a plugin locally. Cash Table and Tournaments are examples by DansiDanutz.</small></div><div class="step"><strong>Review</strong><small>Submit the code for review. Paid publication also requires publisher and listing approval.</small></div><div class="step"><strong>Directory</strong><small>Clubs find approved offers in Marketplace and see who built them in Contributors.</small></div><div class="step"><strong>Revenue, not equity</strong><small>Conditional royalty only. No ownership is promised.</small></div></div></div></section>
-    <section class="section" id="money"><div class="wrap"><div class="money"><div class="kicker">02 / Interactive volume example</div><h2>What if 100 players join?</h2><p>Enter the number of verified $1 club admissions. Each entry allocates 64¢ in hosting credit for the organizer, $0.16 for the creator, and $0.20 for the platform.</p><div class="calc"><div class="field"><label for="entries">Verified $1 entries</label><input id="entries" type="number" min="0" step="1" value="100" inputmode="numeric"></div><div class="result" aria-live="polite">Organizer hosting credit: <span id="hostingOut">$64.00</span><br>Creator: <span id="creatorOut">$16.00</span><br>Platform: <span id="platformOut">$20.00</span></div></div><p class="notice" style="margin:18px 0 0"><strong>At 100 entries:</strong> $64.00 in organizer hosting credit · $16.00 creator royalty · $20.00 platform royalty. The platform amount is $0.16 from the organizer plus $0.04 from the creator per verified entry.</p></div></div></section>
-    <section class="section" id="limits"><div class="wrap"><div class="two"><div><div class="kicker">03 / Who operates what</div><h2>Why a separate reseller is optional</h2><p>A creator can reach organizers through Marketplace without selling the plugin to a distributor. An organizer runs the club and earns its reputation with members. Players find clubs in Organizers, where subscription status, plugin use, activity and member ratings influence discovery. OpenPlayers hosts the marketplace and charges the stated royalty; NervixPay verifies payment.</p></div><div class="card"><h3>Does contributing make me a shareholder?</h3><p>No. An approved paid plugin can earn its creator a share of sales under its published terms. That gives the creator a financial stake in the success of their work, not shares, dividends or voting rights in OpenPlayers. No sales means no sales revenue. The $1 example shows the configured split; end-to-end settlement has been tested with a simulated payment only.</p></div></div></div></section>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top wrap">
+    <a href="/" aria-label="OpenPlayers, open the app"><img src="/assets/openpoker/wordmark.webp" alt="OpenPlayers" width="480" height="160" /></a>
+    <nav aria-label="On this page">
+      <a href="#idea">The idea</a>
+      <a href="#roles">Your place</a>
+      <a href="#plugins">Plugins</a>
+      <a href="#model">How to start</a>
+      <a href="#limits">Questions</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <div class="epic">
+      <div class="stage" aria-hidden="true"><canvas></canvas></div>
+      <section class="hero wrap" aria-labelledby="title">
+      <h1 id="title">Everyone who makes it deserves <em>a slice.</em></h1>
+      <p>OpenPlayers is open-source poker, built, run and played by a community. The bigger we make it, the more there is to share.</p>
+      <div class="actions">
+        <a class="btn btn-main" href="https://github.com/OpenPoker4all/OpenPoker/blob/main/docs/FOR-CREATORS.md">Start building</a>
+        <a class="btn" href="#roles">Find your place</a>
+      </div>
+    </section>
+
+      <section class="cut" aria-labelledby="cut-title">
+        <div class="wrap">
+          <div class="cut-words">
+            <h2 id="cut-title">Cut out in <em>the open.</em></h2>
+            <p>Sixty-four, sixteen, twenty. The rule that splits every Club Entry dollar is written in public code, and anyone can read it.</p>
+          </div>
+        </div>
+        <div class="tags" aria-hidden="true">
+          <p data-slice="organizer"><b>64¢</b>Club organizer</p>
+          <p data-slice="creator"><b>16¢</b>Plugin creator</p>
+          <p data-slice="platform"><b>20¢</b>OpenPlayers</p>
+        </div>
+      </section>
+
+      <section class="table-top" id="money" aria-labelledby="money-title">
+      <div class="wrap">
+        <svg class="cake" viewBox="40 80 920 532" role="img" aria-label="A cake cut into three slices: 64 percent for the club organizer, 16 percent for the plugin creator and 20 percent for OpenPlayers">
+<defs><linearGradient id="wall" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".34"/><stop offset=".45" stop-color="#fff" stop-opacity=".12"/><stop offset="1" stop-color="#000" stop-opacity=".4"/></linearGradient><linearGradient id="sheen" x1="0" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".38"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".16"/></linearGradient><linearGradient id="plate" x1="0" x2="1"><stop offset="0" stop-color="#6d4f1e"/><stop offset=".35" stop-color="#ffe3a0"/><stop offset=".7" stop-color="#b98a35"/><stop offset="1" stop-color="#5b4218"/></linearGradient></defs>
+<g class="cake-body"><ellipse cx="500" cy="424" rx="450" ry="180" fill="url(#plate)"/><ellipse cx="500" cy="415" rx="446" ry="176" fill="#141013"/><ellipse cx="500" cy="415" rx="420" ry="160" fill="none" stroke="#b98a35" stroke-opacity=".55" stroke-width="1.5"/>
+<g class="slice slice-org"><path fill="#e6dac1" d="M500.0 236.0L799.1 296.0L799.1 322.0L500.0 262.0Z"/><path fill="#4a2a1c" d="M500.0 262.0L799.1 322.0L799.1 356.0L500.0 296.0Z"/><path fill="#f0dfba" d="M500.0 296.0L799.1 356.0L799.1 366.0L500.0 306.0Z"/><path fill="#4a2a1c" d="M500.0 306.0L799.1 366.0L799.1 400.0L500.0 340.0Z"/><path fill="#cdbd9d" d="M500.0 340.0L799.1 400.0L799.1 416.0L500.0 356.0Z"/><path fill="#000" opacity="0.3" d="M500.0 236.0L799.1 296.0L799.1 416.0L500.0 356.0Z"/><path fill="#e6dac1" d="M500.0 236.0L201.9 296.9L201.9 322.9L500.0 262.0Z"/><path fill="#4a2a1c" d="M500.0 262.0L201.9 322.9L201.9 356.9L500.0 296.0Z"/><path fill="#f0dfba" d="M500.0 296.0L201.9 356.9L201.9 366.9L500.0 306.0Z"/><path fill="#4a2a1c" d="M500.0 306.0L201.9 366.9L201.9 400.9L500.0 340.0Z"/><path fill="#cdbd9d" d="M500.0 340.0L201.9 400.9L201.9 416.9L500.0 356.0Z"/><path fill="#000" opacity="0.16" d="M500.0 236.0L201.9 296.9L201.9 416.9L500.0 356.0Z"/><path fill="#e6dac1" d="M201.9 296.9A330 142 0 0 1 170.0 236.0L170.0 262.0A330 142 0 0 0 201.9 322.9Z"/><path fill="#e6dac1" d="M201.9 322.9A330 142 0 0 1 170.0 262.0L170.0 296.0A330 142 0 0 0 201.9 356.9Z"/><path fill="#e6dac1" d="M201.9 356.9A330 142 0 0 1 170.0 296.0L170.0 306.0A330 142 0 0 0 201.9 366.9Z"/><path fill="#e6dac1" d="M201.9 366.9A330 142 0 0 1 170.0 306.0L170.0 340.0A330 142 0 0 0 201.9 400.9Z"/><path fill="#cdbd9d" d="M201.9 400.9A330 142 0 0 1 170.0 340.0L170.0 356.0A330 142 0 0 0 201.9 416.9Z"/><path fill="url(#wall)" d="M201.9 296.9A330 142 0 0 1 170.0 236.0L170.0 356.0A330 142 0 0 0 201.9 416.9Z"/><path fill="#e6dac1" d="M830.0 236.0A330 142 0 0 1 799.1 296.0L799.1 322.0A330 142 0 0 0 830.0 262.0Z"/><path fill="#e6dac1" d="M830.0 262.0A330 142 0 0 1 799.1 322.0L799.1 356.0A330 142 0 0 0 830.0 296.0Z"/><path fill="#e6dac1" d="M830.0 296.0A330 142 0 0 1 799.1 356.0L799.1 366.0A330 142 0 0 0 830.0 306.0Z"/><path fill="#e6dac1" d="M830.0 306.0A330 142 0 0 1 799.1 366.0L799.1 400.0A330 142 0 0 0 830.0 340.0Z"/><path fill="#cdbd9d" d="M830.0 340.0A330 142 0 0 1 799.1 400.0L799.1 416.0A330 142 0 0 0 830.0 356.0Z"/><path fill="url(#wall)" d="M830.0 236.0A330 142 0 0 1 799.1 296.0L799.1 416.0A330 142 0 0 0 830.0 356.0Z"/><path fill="#f6efe0" d="M500.0 236.0L201.9 296.9A330 142 0 1 1 799.1 296.0Z"/><path fill="url(#sheen)" d="M500.0 236.0L201.9 296.9A330 142 0 1 1 799.1 296.0Z"/><path fill="none" stroke="#fffaf0" stroke-width="3" stroke-linejoin="round" d="M500.0 236.0L201.9 296.9A330 142 0 1 1 799.1 296.0Z"/><path fill="none" stroke="#b98a35" stroke-opacity=".75" stroke-width="2" d="M237.2 282.1A283.8 122.1 0 1 1 763.5 281.4"/></g><g class="slice slice-plat"><path fill="#2e7f53" d="M857.1 358.0A330 142 0 0 1 517.8 438.9L517.8 464.9A330 142 0 0 0 857.1 384.0Z"/><path fill="#2e7f53" d="M857.1 384.0A330 142 0 0 1 517.8 464.9L517.8 498.9A330 142 0 0 0 857.1 418.0Z"/><path fill="#2e7f53" d="M857.1 418.0A330 142 0 0 1 517.8 498.9L517.8 508.9A330 142 0 0 0 857.1 428.0Z"/><path fill="#2e7f53" d="M857.1 428.0A330 142 0 0 1 517.8 508.9L517.8 542.9A330 142 0 0 0 857.1 462.0Z"/><path fill="#1f6340" d="M857.1 462.0A330 142 0 0 1 517.8 542.9L517.8 558.9A330 142 0 0 0 857.1 478.0Z"/><path fill="url(#wall)" d="M857.1 358.0A330 142 0 0 1 517.8 438.9L517.8 558.9A330 142 0 0 0 857.1 478.0Z"/><circle cx="852.0" cy="475.5" r="5" fill="#a5e0bd"/><circle cx="842.0" cy="483.3" r="5" fill="#a5e0bd"/><circle cx="830.9" cy="490.8" r="5" fill="#a5e0bd"/><circle cx="818.8" cy="498.0" r="5" fill="#a5e0bd"/><circle cx="805.5" cy="504.9" r="5" fill="#a5e0bd"/><circle cx="791.3" cy="511.4" r="5" fill="#a5e0bd"/><circle cx="776.2" cy="517.5" r="5" fill="#a5e0bd"/><circle cx="760.3" cy="523.2" r="5" fill="#a5e0bd"/><circle cx="743.5" cy="528.4" r="5" fill="#a5e0bd"/><circle cx="726.0" cy="533.2" r="5" fill="#a5e0bd"/><circle cx="707.8" cy="537.5" r="5" fill="#a5e0bd"/><circle cx="689.1" cy="541.3" r="5" fill="#a5e0bd"/><circle cx="669.8" cy="544.6" r="5" fill="#a5e0bd"/><circle cx="650.1" cy="547.4" r="5" fill="#a5e0bd"/><circle cx="630.0" cy="549.6" r="5" fill="#a5e0bd"/><circle cx="609.6" cy="551.3" r="5" fill="#a5e0bd"/><circle cx="589.1" cy="552.4" r="5" fill="#a5e0bd"/><circle cx="568.4" cy="552.9" r="5" fill="#a5e0bd"/><circle cx="547.6" cy="552.9" r="5" fill="#a5e0bd"/><circle cx="526.9" cy="552.4" r="5" fill="#a5e0bd"/><path fill="#3f9a68" d="M558.0 298.0L857.1 358.0A330 142 0 0 1 517.8 438.9Z"/><path fill="url(#sheen)" d="M558.0 298.0L857.1 358.0A330 142 0 0 1 517.8 438.9Z"/><path fill="none" stroke="#a5e0bd" stroke-width="3" stroke-linejoin="round" d="M558.0 298.0L857.1 358.0A330 142 0 0 1 517.8 438.9Z"/><path fill="none" stroke="#b98a35" stroke-opacity=".75" stroke-width="2" d="M808.1 355.7A283.8 122.1 0 0 1 539.2 419.9"/></g><g class="slice slice-cre"><path fill="#d79f37" d="M442.0 302.0L401.8 442.9L401.8 468.9L442.0 328.0Z"/><path fill="#4a2a1c" d="M442.0 328.0L401.8 468.9L401.8 502.9L442.0 362.0Z"/><path fill="#f0dfba" d="M442.0 362.0L401.8 502.9L401.8 512.9L442.0 372.0Z"/><path fill="#4a2a1c" d="M442.0 372.0L401.8 512.9L401.8 546.9L442.0 406.0Z"/><path fill="#b37d22" d="M442.0 406.0L401.8 546.9L401.8 562.9L442.0 422.0Z"/><path fill="#000" opacity="0.16" d="M442.0 302.0L401.8 442.9L401.8 562.9L442.0 422.0Z"/><path fill="#d79f37" d="M401.8 442.9A330 142 0 0 1 143.9 362.9L143.9 388.9A330 142 0 0 0 401.8 468.9Z"/><path fill="#d79f37" d="M401.8 468.9A330 142 0 0 1 143.9 388.9L143.9 422.9A330 142 0 0 0 401.8 502.9Z"/><path fill="#d79f37" d="M401.8 502.9A330 142 0 0 1 143.9 422.9L143.9 432.9A330 142 0 0 0 401.8 512.9Z"/><path fill="#d79f37" d="M401.8 512.9A330 142 0 0 1 143.9 432.9L143.9 466.9A330 142 0 0 0 401.8 546.9Z"/><path fill="#b37d22" d="M401.8 546.9A330 142 0 0 1 143.9 466.9L143.9 482.9A330 142 0 0 0 401.8 562.9Z"/><path fill="url(#wall)" d="M401.8 442.9A330 142 0 0 1 143.9 362.9L143.9 482.9A330 142 0 0 0 401.8 562.9Z"/><circle cx="390.4" cy="555.3" r="5" fill="#ffe6a8"/><circle cx="370.0" cy="553.6" r="5" fill="#ffe6a8"/><circle cx="349.9" cy="551.4" r="5" fill="#ffe6a8"/><circle cx="330.2" cy="548.6" r="5" fill="#ffe6a8"/><circle cx="310.9" cy="545.3" r="5" fill="#ffe6a8"/><circle cx="292.2" cy="541.5" r="5" fill="#ffe6a8"/><circle cx="274.0" cy="537.2" r="5" fill="#ffe6a8"/><circle cx="256.5" cy="532.4" r="5" fill="#ffe6a8"/><circle cx="239.7" cy="527.2" r="5" fill="#ffe6a8"/><circle cx="223.8" cy="521.5" r="5" fill="#ffe6a8"/><circle cx="208.7" cy="515.4" r="5" fill="#ffe6a8"/><circle cx="194.5" cy="508.9" r="5" fill="#ffe6a8"/><circle cx="181.2" cy="502.0" r="5" fill="#ffe6a8"/><circle cx="169.1" cy="494.8" r="5" fill="#ffe6a8"/><circle cx="158.0" cy="487.3" r="5" fill="#ffe6a8"/><circle cx="148.0" cy="479.5" r="5" fill="#ffe6a8"/><path fill="#edbd55" d="M442.0 302.0L401.8 442.9A330 142 0 0 1 143.9 362.9Z"/><path fill="url(#sheen)" d="M442.0 302.0L401.8 442.9A330 142 0 0 1 143.9 362.9Z"/><path fill="none" stroke="#ffe6a8" stroke-width="3" stroke-linejoin="round" d="M442.0 302.0L401.8 442.9A330 142 0 0 1 143.9 362.9Z"/><path fill="none" stroke="#b98a35" stroke-opacity=".75" stroke-width="2" d="M391.7 422.2A283.8 122.1 0 0 1 192.8 360.5"/></g>
+<path class="spade" fill="#b98a35" transform="translate(500 164) scale(1.25 .62)" d="M0-46C12-26 44-10 44 14 44 32 20 38 7 24 8 38 14 46 22 50H-22C-14 46-8 38-7 24-20 38-44 32-44 14-44-10-12-26 0-46Z"/></g></svg>
+        <h2 id="money-title">Same slices. Bigger cake.</h2>
+        <p class="lead">Take one plugin, Club Entry. A player pays $1 to join a club, and the organizer, the creator and the platform each get a share. Add entries and watch every slice grow.</p>
+        <div class="control">
+          <label for="entries">Number of $1 entries</label>
+          <input id="entriesRange" type="range" min="0" max="1000" step="10" value="100" aria-label="Number of $1 entries, slider" aria-describedby="money-title" />
+          <input id="entries" type="number" min="0" max="1000000" step="1" value="100" inputmode="numeric" />
+        </div>
+        <dl class="shares">
+          <div class="s-org"><dt>Club organizer</dt><dd><b id="hostingOut">$64.00</b><span>64¢ of each entry, as hosting credit</span></dd></div>
+          <div class="s-cre"><dt>Plugin creator</dt><dd><b id="creatorOut">$16.00</b><span>16¢ of each entry, after commission</span></dd></div>
+          <div class="s-plat"><dt>OpenPlayers</dt><dd><b id="platformOut">$20.00</b><span>20¢ of each entry, to run the platform</span></dd></div>
+        </dl>
+        <p class="fine">An example, not a forecast. Entry is admission to a club, not a table buy-in. Other plugins set their own price. This split has been tested end to end with a simulated payment only, and payment-provider fees are not included.</p>
+      </div>
+    </section>
+    </div>
+
+    <section class="wrap block follow" aria-labelledby="follow-title">
+      <div class="head">
+        <h2 id="follow-title">Follow one dollar</h2>
+        <p>Every stream is drawn to scale, so what you see is what each person gets.</p>
+      </div>
+      <figure>
+        <svg class="flow flow-wide" viewBox="0 0 1320 590" role="img" aria-label="One dollar of club entry, drawn to scale. 80 cents go to the organizer’s side and 20 cents to the creator’s side. OpenPlayers takes a fifth of each. The organizer ends with 64 cents of hosting credit, the creator with 16 cents and OpenPlayers with 20 cents."><defs><linearGradient id="wa" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffe3a0"/><stop offset="1" stop-color="#f4e9d3"/></linearGradient><linearGradient id="wb" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffe3a0"/><stop offset="1" stop-color="#e9b54f"/></linearGradient><linearGradient id="wc" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f4e9d3"/><stop offset="1" stop-color="#f4e9d3"/></linearGradient><linearGradient id="wd" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f4e9d3"/><stop offset="1" stop-color="#45a271"/></linearGradient><linearGradient id="we" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e9b54f"/><stop offset="1" stop-color="#45a271"/></linearGradient><linearGradient id="wf" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e9b54f"/><stop offset="1" stop-color="#e9b54f"/></linearGradient><radialGradient id="wcoin" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#fff1c9"/><stop offset=".55" stop-color="#e7b64b"/><stop offset="1" stop-color="#94651b"/></radialGradient><marker id="warr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#ffdf9a"/></marker></defs><g class="streams"><path fill="url(#wa)" d="M190.0 210.0C330.0 210.0 330.0 170.0 470.0 170.0L470.0 362.0C330.0 362.0 330.0 402.0 190.0 402.0Z"/><path fill="url(#wb)" d="M190.0 402.0C330.0 402.0 330.0 420.0 470.0 420.0L470.0 468.0C330.0 468.0 330.0 450.0 190.0 450.0Z"/><path fill="url(#wc)" d="M470.0 170.0C535.0 170.0 535.0 170.0 600.0 170.0L600.0 362.0C535.0 362.0 535.0 362.0 470.0 362.0Z"/><path fill="url(#wf)" d="M470.0 420.0C535.0 420.0 535.0 420.0 600.0 420.0L600.0 468.0C535.0 468.0 535.0 468.0 470.0 468.0Z"/><path fill="url(#wc)" d="M600.0 170.0C752.5 170.0 752.5 120.0 905.0 120.0L905.0 273.6C752.5 273.6 752.5 323.6 600.0 323.6Z"/><path fill="url(#wd)" d="M600.0 323.6C752.5 323.6 752.5 330.0 905.0 330.0L905.0 368.4C752.5 368.4 752.5 362.0 600.0 362.0Z"/><path fill="url(#we)" d="M600.0 420.0C752.5 420.0 752.5 368.4 905.0 368.4L905.0 378.0C752.5 378.0 752.5 429.6 600.0 429.6Z"/><path fill="url(#wf)" d="M600.0 429.6C752.5 429.6 752.5 456.0 905.0 456.0L905.0 494.4C752.5 494.4 752.5 468.0 600.0 468.0Z"/><rect x="904" y="120" width="18" height="153.6" fill="#f4e9d3"/><rect x="904" y="330" width="18" height="48.0" fill="#45a271"/><rect x="904" y="456" width="18" height="38.4" fill="#e9b54f"/></g><circle cx="112" cy="330" r="92" fill="url(#wcoin)"/><circle cx="112" cy="330" r="84" fill="none" stroke="#7b5316" stroke-width="7" stroke-dasharray="21.991" opacity=".55"/><circle cx="112" cy="330" r="74" fill="#f0c565" stroke="#8a5d18" stroke-width="1.5"/><text x="112" y="352.08" font-size="66" fill="#3a2608" font-family="Iowan Old Style, Palatino, Palatino Linotype, Georgia, serif" text-anchor="middle" font-weight="600" >$1</text><text x="112" y="456" font-size="19" fill="#f4efe4" font-family="Roboto, Helvetica Neue, Arial, sans-serif" text-anchor="middle" font-weight="700" >One club entry</text><text x="112" y="480" font-size="15.5" fill="#c4bbab" font-family="Roboto, Helvetica Neue, Arial, sans-serif" text-anchor="middle" font-weight="400" >a player joins a club</text><g class="notes"><text x="535" y="258" font-size="40" fill="#17120c" font-family="Iowan Old Style, Palatino, Palatino Linotype, Georgia, serif" text-anchor="middle" font-weight="600" >80¢</text><text x="535" y="284" font-size="17" fill="#17120c" font-family="Roboto, Helvetica Neue, Arial, sans-serif" text-anchor="middle" font-weight="500" >the club’s side</text><text x="535" y="451" font-size="17" fill="#17120c" font-family="Roboto, Helvetica Neue, Arial, sans-serif" text-anchor="middle" font-weight="600" >20¢, the plugin’s side</text><text x="948" y="211" font-size="46" fill="#f4e9d3" font-family="Iowan Old Style, Palatino, Palatino Linotype, Georgia, serif" text-anchor="start" font-weight="500" >64¢</text><text x="1050" y="193" font-size="20" fill="#f4efe4" font-family="Roboto, Helvetica Neue, Arial, sans-serif" text-anchor="start" font-weight="700" >Club organizer</text><text x="1050" y="216" font-size="15.5" fill="#c4bbab" font-family="Roboto, Helvetica Neue, Arial, sans-serif" text-anchor="start" font-weight="400" >hosting credit for the next games</text><text x="948" y="368" font-size="46" fill="#8fd6ac" font-family="Iowan Old Style, Palatino, Palatino Linotype, Georgia, serif" text-anchor="start" font-weight="500" >20¢</text><text x="1050" y="350" font-size="20" fill="#f4efe4" font-family="Roboto, Helvetica Neue, Arial, sans-serif" text-anchor="start" font-weight="700" >OpenPlayers</text><text x="1050" y="373" font-size="15.5" fill="#c4bbab" font-family="Roboto, Helvetica Neue, Arial, sans-serif" text-anchor="start" font-weight="400" >16¢ + 4¢, one fifth of each side</text><text x="948" y="489" font-size="46" fill="#e9b54f" font-family="Iowan Old Style, Palatino, Palatino Linotype, Georgia, serif" text-anchor="start" font-weight="500" >16¢</text><text x="1050" y="471" font-size="20" fill="#f4efe4" font-family="Roboto, Helvetica Neue, Arial, sans-serif" text-anchor="start" font-weight="700" >Plugin creator</text><text x="1050" y="494" font-size="15.5" fill="#c4bbab" font-family="Roboto, Helvetica Neue, Arial, sans-serif" text-anchor="start" font-weight="400" >for the plugin that opened the door</text><path d="M914 106C914 40 860 34 800 34H230C160 34 118 70 112 196" fill="none" stroke="#ffdf9a" stroke-width="2" stroke-dasharray="2 8" stroke-linecap="round" marker-end="url(#warr)"/><rect x="328" y="16" width="390" height="36" fill="#0b0a0c"/><text x="523" y="41" font-size="20" fill="#ffdf9a" font-family="Iowan Old Style, Palatino, Palatino Linotype, Georgia, serif" text-anchor="middle" font-weight="400" font-style="italic">hosting credit pays for the next game</text></g></svg>
+        <svg class="flow flow-tall" viewBox="0 0 390 646" role="img" aria-label="One dollar of club entry, drawn to scale. 80 cents go to the organizer’s side and 20 cents to the creator’s side. OpenPlayers takes a fifth of each. The organizer ends with 64 cents of hosting credit, the creator with 16 cents and OpenPlayers with 20 cents."><defs><linearGradient id="ta" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe3a0"/><stop offset="1" stop-color="#f4e9d3"/></linearGradient><linearGradient id="tb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe3a0"/><stop offset="1" stop-color="#e9b54f"/></linearGradient><linearGradient id="tc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4e9d3"/><stop offset="1" stop-color="#f4e9d3"/></linearGradient><linearGradient id="td" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4e9d3"/><stop offset="1" stop-color="#45a271"/></linearGradient><linearGradient id="te" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9b54f"/><stop offset="1" stop-color="#45a271"/></linearGradient><linearGradient id="tf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9b54f"/><stop offset="1" stop-color="#e9b54f"/></linearGradient><radialGradient id="tcoin" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#fff1c9"/><stop offset=".55" stop-color="#e7b64b"/><stop offset="1" stop-color="#94651b"/></radialGradient><marker id="tarr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#ffdf9a"/></marker></defs><g class="streams"><path fill="url(#ta)" d="M75.0 150.0C75.0 220.0 14.0 220.0 14.0 290.0L206.0 290.0C206.0 220.0 267.0 220.0 267.0 150.0Z"/><path fill="url(#tb)" d="M267.0 150.0C267.0 220.0 312.0 220.0 312.0 290.0L360.0 290.0C360.0 220.0 315.0 220.0 315.0 150.0Z"/><path fill="url(#tc)" d="M14.0 290.0C14.0 331.0 14.0 331.0 14.0 372.0L206.0 372.0C206.0 331.0 206.0 331.0 206.0 290.0Z"/><path fill="url(#tf)" d="M312.0 290.0C312.0 331.0 312.0 331.0 312.0 372.0L360.0 372.0C360.0 331.0 360.0 331.0 360.0 290.0Z"/><path fill="url(#tc)" d="M14.0 372.0C14.0 456.0 6.0 456.0 6.0 540.0L159.6 540.0C159.6 456.0 167.6 456.0 167.6 372.0Z"/><path fill="url(#td)" d="M167.6 372.0C167.6 456.0 200.0 456.0 200.0 540.0L238.4 540.0C238.4 456.0 206.0 456.0 206.0 372.0Z"/><path fill="url(#te)" d="M312.0 372.0C312.0 456.0 238.4 456.0 238.4 540.0L248.0 540.0C248.0 456.0 321.6 456.0 321.6 372.0Z"/><path fill="url(#tf)" d="M321.6 372.0C321.6 456.0 326.0 456.0 326.0 540.0L364.4 540.0C364.4 456.0 360.0 456.0 360.0 372.0Z"/><rect x="6" y="539" width="153.6" height="13" fill="#f4e9d3"/><rect x="200" y="539" width="48.0" height="13" fill="#45a271"/><rect x="326" y="539" width="38.4" height="13" fill="#e9b54f"/></g><circle cx="195" cy="92" r="76" fill="url(#tcoin)"/><circle cx="195" cy="92" r="68" fill="none" stroke="#7b5316" stroke-width="7" stroke-dasharray="17.802" opacity=".55"/><circle cx="195" cy="92" r="58" fill="#f0c565" stroke="#8a5d18" stroke-width="1.5"/><text x="195" y="110.24" font-size="55" fill="#3a2608" font-family="Iowan Old Style, Palatino, Palatino Linotype, Georgia, serif" text-anchor="middle" font-weight="600" >$1</text><g class="notes"><text x="110" y="334" font-size="32" fill="#17120c" font-family="Iowan Old Style, Palatino, Palatino Linotype, Georgia, serif" text-anchor="middle" font-weight="600" >80¢</text><text x="110" y="356" font-size="14" fill="#17120c" font-family="Roboto, Helvetica Neue, Arial, sans-serif" text-anchor="middle" font-weight="500" >the club’s side</text><text x="336" y="334" font-size="21" fill="#17120c" font-family="Iowan Old Style, Palatino, Palatino Linotype, Georgia, serif" text-anchor="middle" font-weight="600" >20¢</text><text x="83" y="592" font-size="34" fill="#f4e9d3" font-family="Iowan Old Style, Palatino, Palatino Linotype, Georgia, serif" text-anchor="middle" font-weight="500" >64¢</text><text x="83" y="616" font-size="14.5" fill="#f4efe4" font-family="Roboto, Helvetica Neue, Arial, sans-serif" text-anchor="middle" font-weight="700" >Club</text><text x="83" y="634" font-size="14.5" fill="#f4efe4" font-family="Roboto, Helvetica Neue, Arial, sans-serif" text-anchor="middle" font-weight="700" >organizer</text><text x="224" y="592" font-size="34" fill="#8fd6ac" font-family="Iowan Old Style, Palatino, Palatino Linotype, Georgia, serif" text-anchor="middle" font-weight="500" >20¢</text><text x="224" y="616" font-size="14.5" fill="#f4efe4" font-family="Roboto, Helvetica Neue, Arial, sans-serif" text-anchor="middle" font-weight="700" >OpenPlayers</text><text x="345" y="592" font-size="34" fill="#e9b54f" font-family="Iowan Old Style, Palatino, Palatino Linotype, Georgia, serif" text-anchor="middle" font-weight="500" >16¢</text><text x="345" y="616" font-size="14.5" fill="#f4efe4" font-family="Roboto, Helvetica Neue, Arial, sans-serif" text-anchor="middle" font-weight="700" >Plugin</text><text x="345" y="634" font-size="14.5" fill="#f4efe4" font-family="Roboto, Helvetica Neue, Arial, sans-serif" text-anchor="middle" font-weight="700" >creator</text></g></svg>
+        <figcaption>One $1 Club Entry. The organizer’s 64¢ is credit for running tables, so it goes straight back into the next game.</figcaption>
+      </figure>
+    </section>
+
+    <section class="wrap block idea" id="idea" aria-labelledby="idea-title">
+      <div class="head"><h2 id="idea-title">Two names, one idea</h2></div>
+      <div class="names">
+        <div><h3>OpenPoker</h3><p class="is">is the software.</p><p>The tables, the dealing, the tournaments and the slots. All of it is public, so anyone can read it, run it and improve it.</p></div>
+        <div><h3>OpenPlayers</h3><p class="is">is the live service.</p><p>The site at openplayers.live, running that software. People play here, clubs open their doors here, and the Marketplace is here.</p></div>
+      </div>
+      <table class="earn">
+        <caption>Who earns, and how</caption>
+        <thead><tr><th scope="col">Who</th><th scope="col">What they do</th><th scope="col">What they get</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Creators</th><td>Build plugins and set the price</td><td><b>80% of every sale</b>Paid straight to their own account, before the payment provider’s fee.</td></tr>
+          <tr><th scope="row">Organizers</th><td>Run a club and bring its players</td><td><b>64¢ of each $1 Club Entry</b>As credit that pays for their tables. It is not cash.</td></tr>
+          <tr><th scope="row">OpenPlayers</th><td>Runs the site, the hosting and the Marketplace</td><td><b>20% of every sale</b>Plus $9-a-month memberships and the fees for running tables and tournaments.</td></tr>
+          <tr><th scope="row">Players</th><td>Play</td><td><b>Free games</b>Play Money costs nothing and has no cash value.</td></tr>
+          <tr><th scope="row">Helpers</th><td>Fix, translate and improve</td><td><b>Their name on the work</b>Fixes are not paid.</td></tr>
+        </tbody>
+      </table>
+      <div class="whys">
+        <div><h3>What is the Marketplace?</h3><p>The shop inside OpenPlayers. Creators list plugins, clubs and players choose the ones they want, and new ones can be tried free in Play Money first.</p></div>
+        <div><h3>Where is the business?</h3><p>In the service, not in the code. Copying the software is easy. Running it every day, for clubs that rely on it, is what people pay for.</p></div>
+        <div><h3>Why is it open source?</h3><p>So nobody has to take our word for it: you can read how the cards are shuffled and how each dollar is split. And because many people build more than one company can. Anyone who offers a changed version to others must share their changes with them, so the engine stays open.</p></div>
+      </div>
+    </section>
+
+    <section class="wrap block proof" id="proof" aria-labelledby="proof-title">
+      <div class="head"><h2 id="proof-title">Don’t trust the shuffle. <em>Test it.</em></h2><p>For a player, open source means transparency. These are the lines that shuffle the cards at our poker tables, copied from <a href="https://github.com/OpenPoker4all/OpenPoker/blob/main/app/server/poker.js">app/server/poker.js</a>.</p></div>
+      <pre class="lines" tabindex="0" aria-label="The shuffle code"><code>const cryptoRng = () =&gt; randomInt(0, 2 ** 32) / 2 ** 32;
+
+export function shuffle(deck, rng = cryptoRng) {
+  for (let i = deck.length - 1; i &gt; 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return deck;
+}</code></pre>
+      <div class="trial" id="shuffleTest" hidden>
+        <canvas width="572" height="572" role="img" aria-label="A map of 52 cards by 52 places in the deck. It turns an even gold as the shuffles add up."></canvas>
+        <div>
+          <p class="tally"><b id="shuffleCount">0</b> shuffles in your browser</p>
+          <p>Each row is a card, each column a place in the deck. Dark means too rarely, pale means too often. Even gold means fair.</p>
+          <p id="shuffleResult">Press the button and watch the noise settle.</p>
+          <button type="button">Shuffle 100,000 decks</button>
+          <p class="note">Your browser runs the same steps with its own cryptographic random numbers. It shows that the method is even. It does not inspect our live server, and it is not a laboratory certificate.</p>
+          <p class="said" id="shuffleSaid" role="status"></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap block" id="roles" aria-labelledby="roles-title">
+      <div class="head">
+        <h2 id="roles-title">There is a place for you</h2>
+        <p>A great cake needs more than one pair of hands. Pick yours and see how it works, step by step, with real prices.</p>
+      </div>
+      <div class="tabs" role="tablist" aria-label="Your place" hidden>
+        <button type="button" role="tab" id="tab-creators" aria-controls="creators"><b>Creators</b><span>build it</span></button>
+        <button type="button" role="tab" id="tab-organizers" aria-controls="organizers"><b>Organizers</b><span>host it</span></button>
+        <button type="button" role="tab" id="tab-players" aria-controls="players"><b>Players</b><span>play it</span></button>
+        <button type="button" role="tab" id="tab-helpers" aria-controls="helpers"><b>Helpers</b><span>improve it</span></button>
+      </div>
+      <div class="panels">
+        <section class="panel" id="creators" aria-labelledby="tab-creators">
+          <div class="story">
+            <h3>Say you build a slot game</h3>
+            <p>You have a theme in mind. The hard parts, from fair spins to chip handling, are already written.</p>
+            <ol class="path">
+              <li><h4>Start from a working game</h4><p>Emerald Orbit Slots is live and open source. Copy it, and you have a five-reel slot on your own computer.</p></li>
+              <li><h4>Make it yours</h4><p>Choose the symbols, the paylines and what each win pays, then add your own art.</p></li>
+              <li><h4>Prove it plays fair</h4><p>A built-in test spins your game 100,000 times. It must pay back between 88% and 97%.</p></li>
+              <li><h4>Send it in</h4><p>Open a pull request. Once a maintainer merges it and it goes live, clubs can try your game in Play Money.</p></li>
+              <li><h4>Set your price</h4><p>Clubs pay your own NervixPay account directly. OpenPlayers never holds your sales.</p></li>
+            </ol>
+          </div>
+          <div class="bill">
+            <table>
+              <caption>If 10 clubs pay you $25 a month</caption>
+              <tbody>
+                <tr><th scope="row">Clubs pay you<small>10 × $25</small></th><td>$250.00</td></tr>
+                <tr><th scope="row">OpenPlayers commission<small>20% of each sale</small></th><td>−$50.00</td></tr>
+                <tr><th scope="row">Creator membership<small>one month</small></th><td>−$9.00</td></tr>
+              </tbody>
+              <tfoot><tr><th scope="row">You keep</th><td>$191.00</td></tr></tfoot>
+            </table>
+            <p class="fine">An example, not a forecast. NervixPay’s fee comes off this. You top up the commission in advance; if it runs out, new sales pause and your current clubs keep their access.</p>
+          </div>
+          <div class="more"><p>Not a slot person? <b>3D Card Squeeze</b> is a small extra for players at $1 a month, and <b>Rake Lab</b> is a calculator that came from the community.</p><a class="btn" href="https://github.com/OpenPoker4all/OpenPoker/blob/main/docs/FOR-CREATORS.md">Read the Creator guide</a></div>
+        </section>
+        <section class="panel" id="organizers" aria-labelledby="tab-organizers">
+          <div class="story">
+            <h3>Say you host a Friday club</h3>
+            <p>You already have the people. OpenPlayers gives them tables, a club page and a dealer who never gets tired.</p>
+            <ol class="path">
+              <li><h4>Open your club</h4><p>The Organizer membership is $9 a month and includes 100,000 Cash Chips each month for your members to play with.</p></li>
+              <li><h4>Choose the door</h4><p>Let people knock and approve them for free, or set an entry price from 25¢.</p></li>
+              <li><h4>Set the table</h4><p>Pick Hold’em, Omaha or Short Deck, then the blinds, seats and rake. Setup is $10, once per table.</p></li>
+              <li><h4>Deal</h4><p>The hourly fee starts with the first card, not when you open the table. It begins at $5 and falls as your club plays more, down to $1.</p></li>
+            </ol>
+          </div>
+          <div class="bill">
+            <table>
+              <caption>Your first month: one table, four Fridays, four hours each</caption>
+              <tbody>
+                <tr><th scope="row">Organizer membership</th><td>$9.00</td></tr>
+                <tr><th scope="row">Table setup<small>paid once</small></th><td>$10.00</td></tr>
+                <tr><th scope="row">16 hours of play<small>16 × $5</small></th><td>$80.00</td></tr>
+                <tr><th scope="row">Hosting credit from 100 entries<small>100 × 64¢, for table costs only</small></th><td>−$64.00</td></tr>
+              </tbody>
+              <tfoot><tr><th scope="row">You pay</th><td>$35.00</td></tr></tfoot>
+            </table>
+            <p class="fine">An example, not a forecast. Without paid entries the same month is $99. Cash Chips are virtual, have no cash value and cannot be cashed out on OpenPlayers.</p>
+          </div>
+          <div class="more"><p>Prefer a big night? A 40-player tournament is $5 to set up plus 35¢ a player: <b>$19 in all</b>. From 100 players it drops to 25¢ each.</p><a class="btn" href="https://github.com/OpenPoker4all/OpenPoker/blob/main/docs/FOR-ORGANIZERS.md">Read the Organizer guide</a></div>
+        </section>
+        <section class="panel" id="players" aria-labelledby="tab-players">
+          <div class="story">
+            <h3>Say it is your first evening</h3>
+            <p>No download, no deposit. You sit down, play, and find people you want to play with again.</p>
+            <ol class="path">
+              <li><h4>Take a seat</h4><p>Open the app in your browser and join a Play Money table. Computer players are always marked BOT.</p></li>
+              <li><h4>Try everything</h4><p>Hold’em, Omaha, Short Deck, tournaments, three-player Spin &amp; Go and slots, all in Play Money.</p></li>
+              <li><h4>Knock on a door</h4><p>Find a club you like and ask to join. In a free club the organizer simply lets you in.</p></li>
+              <li><h4>Check before you sit</h4><p>Every club table shows its blinds and rake. The rake cannot change while anyone is seated, and new blinds open a new table.</p></li>
+            </ol>
+          </div>
+          <div class="bill">
+            <table>
+              <caption>What the evening costs</caption>
+              <tbody>
+                <tr><th scope="row">Play Money tables</th><td>$0.00</td></tr>
+                <tr><th scope="row">Joining a free club</th><td>$0.00</td></tr>
+                <tr><th scope="row">Tournaments and slots<small>in Play Money</small></th><td>$0.00</td></tr>
+              </tbody>
+              <tfoot><tr><th scope="row">You pay</th><td>$0.00</td></tr></tfoot>
+            </table>
+            <p class="fine">Optional extras: some clubs charge an entry, such as $1, and 3D Card Squeeze is $1 a month. Play Money has no cash value.</p>
+          </div>
+          <div class="more"><p>Your slice is the game itself: more creators means more to play, and more clubs means more tables to choose from.</p><a class="btn" href="/">Open the live app</a></div>
+        </section>
+        <section class="panel" id="helpers" aria-labelledby="tab-helpers">
+          <div class="story">
+            <h3>Say a word is wrong in your language</h3>
+            <p>You notice it in the middle of a hand. You can be the person who fixes it for everyone.</p>
+            <ol class="path">
+              <li><h4>Find the word</h4><p>The app speaks 29 languages besides English, and each one is a plain text file you can read.</p></li>
+              <li><h4>Change it</h4><p>Edit the line, start the sandbox and see your wording on a real table.</p></li>
+              <li><h4>Send it in</h4><p>Open a pull request, sign it off and accept the license agreement. You keep the copyright, and the project may also license your work, including commercially.</p></li>
+              <li><h4>See it live</h4><p>A maintainer reviews it. After the next release, players everywhere read your words.</p></li>
+            </ol>
+          </div>
+          <div class="bill">
+            <table>
+              <caption>What it takes, and what you get</caption>
+              <tbody>
+                <tr><th scope="row">Membership<small>helping is free</small></th><td>None</td></tr>
+                <tr><th scope="row">Your copyright<small>the project may license it too</small></th><td>Yours</td></tr>
+                <tr><th scope="row">Your name<small>in the public project history</small></th><td>On record</td></tr>
+              </tbody>
+              <tfoot><tr><th scope="row">Payment for the fix</th><td>$0.00</td></tr></tfoot>
+            </table>
+            <p class="fine">We would rather say it plainly: fixes are not paid. Income comes from offering a plugin of your own.</p>
+          </div>
+          <div class="more"><p>Words are only one way in. A bug report, a clearer guide or a better button all make the cake bigger.</p><a class="btn" href="https://github.com/OpenPoker4all/OpenPoker/blob/main/CONTRIBUTING.md">See how to help</a></div>
+        </section>
+      </div>
+    </section>
+
+    <section class="showcase" aria-labelledby="show-title">
+      <div class="wrap head">
+        <h2 id="show-title">And it is already worth sharing</h2>
+        <p>Cash games, tournaments and clubs, on desktop and phone. This is the real table, running today.</p>
+      </div>
+      <div class="shots">
+        <img class="shot-table" src="/assets/openpoker/table.webp" width="1680" height="1120" alt="A six-player Hold’em table in the OpenPlayers desktop app, with a flop on the board and the Fold, Check and Bet buttons" loading="lazy" />
+        <img class="shot-phone" src="/assets/openpoker/table-phone.webp" width="585" height="1266" alt="The same poker table on a phone" loading="lazy" />
+      </div>
+    </section>
+
+    <section class="wrap block" id="plugins" aria-labelledby="plugins-title">
+      <div class="head">
+        <h2 id="plugins-title">The first slices are served</h2>
+        <p>These run on OpenPlayers today. The first ones come from the project’s founder and community, and every one is open source, so you can read how it was made.</p>
+      </div>
+      <ul class="lineup">
+        <li><a href="/marketplace"><strong>3D Card Squeeze</strong><span class="what">Peel your hole cards by hand, in 3D.</span><span class="who">DansiDanutz</span><span class="price">Free in Play Money, then $1 a month or $10 for life</span></a></li>
+        <li><a href="/marketplace"><strong>Tournaments Manager</strong><span class="what">Bounty, satellite and Flip &amp; Go events for a club.</span><span class="who">DansiDanutz</span><span class="price">$5 per tournament, plus a fee per player</span></a></li>
+        <li><a href="/marketplace"><strong>Cash Table Manager</strong><span class="what">Private Hold’em, Omaha and Short Deck tables.</span><span class="who">DansiDanutz</span><span class="price">$10 per table, plus hourly hosting</span></a></li>
+        <li><a href="/#/casino"><strong>Emerald Orbit Slots</strong><span class="what">A five-reel slot, and the template for building yours.</span><span class="who">DansiDanutz</span><span class="price">Free in Play Money</span></a></li>
+        <li><a href="/#/rake-lab"><strong>Rake Lab</strong><span class="what">Try rake and caps on virtual chips before you open a table.</span><span class="who">OpenPoker community</span><span class="price">Free in Play Money</span></a></li>
+      </ul>
+      <p class="next">The next line could be yours. <a href="/marketplace">Browse the full Marketplace</a></p>
+    </section>
+
+    <section class="wrap block" id="model" aria-labelledby="model-title">
+      <div class="head">
+        <h2 id="model-title">Add your own layer</h2>
+        <p>From an idea to a plugin that clubs can use, in three steps.</p>
+      </div>
+      <ol class="steps">
+        <li>
+          <h3>Build it free</h3>
+          <p>Three commands give you a full poker site on your own computer, with disposable Play Money data.</p>
+          <pre tabindex="0" aria-label="Setup commands"><code>git clone https://github.com/OpenPoker4all/OpenPoker.git
+cd OpenPoker &amp;&amp; node openpoker.mjs setup
+node openpoker.mjs sandbox</code></pre>
+        </li>
+        <li>
+          <h3>Get it approved</h3>
+          <p>Open a pull request. Automated tests run, then a maintainer reviews the code. Approved plugins can be tried on OpenPlayers in Play Money.</p>
+        </li>
+        <li>
+          <h3>Offer it to clubs</h3>
+          <p>To charge for it, you need a $9-a-month Creator membership and an approved publisher profile. OpenPlayers takes 20% commission on each sale.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="wrap block" id="limits" aria-labelledby="limits-title">
+      <div class="head"><h2 id="limits-title">Straight answers</h2></div>
+      <div class="faq">
+        <details open><summary>Is a slice guaranteed?</summary><p>No. You earn only when customers pay for your plugin. No sales means no income, and approval does not promise sales.</p></details>
+        <details><summary>Do I become a shareholder?</summary><p>No. A paid plugin can earn you a share of its sales. It does not give you shares, dividends or voting rights in OpenPlayers.</p></details>
+        <details><summary>Do I have to pay to contribute?</summary><p>No. Building, testing and contributing open-source code are free. The $9-a-month Creator membership is only for selling on the Marketplace.</p></details>
+        <details><summary>Can an organizer withdraw hosting credit?</summary><p>No. It pays for setup, hourly hosting or rescheduling. It cannot buy chips or membership, and it cannot be transferred or withdrawn.</p></details>
+        <details><summary>Who handles the payments?</summary><p>NervixPay verifies them. When a club buys a plugin, the money goes from the club to the creator’s own account. OpenPlayers never holds it.</p></details>
+      </div>
+    </section>
+
+    <section class="close wrap" aria-labelledby="close-title"><div class="finale-stage" aria-hidden="true"></div>
+      <h2 id="close-title">Let’s make it <em>bigger.</em></h2>
+      <p>One chip is small. Look what thousands can do together.</p>
+      <a class="btn btn-main" href="https://github.com/OpenPoker4all/OpenPoker/blob/main/docs/FOR-CREATORS.md">Start building</a>
+    </section>
   </main>
-  <footer><div class="wrap"><p><strong>OpenPoker</strong> is the software; OpenPlayers is the operator; NervixPay verifies admissions.</p><p><a href="/openpoker-model.excalidraw" download>Download the model source (.excalidraw)</a> · <a href="https://github.com/OpenPoker4all/OpenPoker">Source on GitHub</a> · <a href="/">Live app</a></p></div></footer>
+
+  <footer class="wrap">
+    <a href="https://github.com/OpenPoker4all/OpenPoker">Source on GitHub</a>
+    <a href="/openpoker-model.svg">Model diagram</a>
+    <a href="/">Open the live app</a>
+  </footer>
   <script src="/openpoker-calculator.js" defer></script>
+  <script src="/openpoker-tabs.js" defer></script>
+  <script src="/openpoker-shuffle.js" type="module"></script>
+  <script src="/openpoker-story.js" type="module"></script>
 </body>
 </html>

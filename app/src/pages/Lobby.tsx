@@ -663,7 +663,7 @@ export function Lobby() {
             <div className="muted small">Bad beat · Play Money, house-funded</div>
             {(data?.recentWinners || []).length > 0 && <div className="mini-stats-label">Recent winners</div>}
             {(data?.recentWinners || []).slice(0, 3).map((w: any, i: number) => (
-              <div key={i} className="between"><span className="muted small">{w.nick}</span><span className="small">{playMoney(w.amount)}</span></div>
+              <div key={i} className="between"><span className="muted small">{w.isBot && <span className="bot-badge" title="Computer player" aria-label="Bot">BOT</span>}{w.nick}</span><span className="small">{playMoney(w.amount)}</span></div>
             ))}
           </div>}
           <div style={{ flex: 1 }} />

@@ -10,6 +10,12 @@ The platform and desktop app are now called OpenPlayers (previously DanGG). Exis
 - Fields read "2 + 118 BOT", and bots are labelled in player lists, the Fast Fold leaderboard and
   ELO. Help explains why there are bots, and the jackpot says it is house-funded Play Money.
 
+## Real recent winners in the lobby
+
+The cash lobby's Recent winners used to be generated names and amounts. They are now the newest
+recorded wins in public tournaments from the last 30 days, with a BOT tag on computer players.
+The block is hidden when there are none.
+
 ## Gamingo sandbox catalog
 
 ## 2026-11-20 — Gamingo organizer integration contract
