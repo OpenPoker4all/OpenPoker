@@ -8,6 +8,13 @@ Two house satellites can lead to the same event, so one player can win both seat
 used to stay a ticket for an event the player was already in, and was worthless once it had run.
 It now becomes a value ticket worth that event's entry, usable in other events of the same price.
 
+## Bots that explain and learn
+
+- After a hand, the "BOT ?" button at the table shows each bot's estimated win chance, the price of the
+  call and the reason for its move. Hidden cards stay hidden.
+- Bots compare their estimates with how often they really won and correct them. They learn only from
+  hands dealt to bots alone; nothing about a person's play is stored.
+
 ## Faster bot decisions
 
 Bots estimate their chances many times faster, so large bot fields no longer slow the server down.

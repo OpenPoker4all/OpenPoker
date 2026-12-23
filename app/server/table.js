@@ -10,6 +10,8 @@ import { TB_CARD_SECONDS, TB_START_CARDS, canSpendCard, refillAfterHand } from '
 import {
   makeDeck, shuffle, cardStr, bestHoldem, bestOmaha, compareScores, estimateEquity, allInEquity,
 } from './poker.js';
+import { decideBotMove, moveNote, withNote } from './bot-brain.js';
+import { showdownLessons, spotKey } from './bot-learning.js';
 import { randomInt } from 'node:crypto';
 import { FOLD_WIN_BOT_MS, FOLD_WIN_MS, SHOWDOWN_CLEAR_MS, runPresentationMs } from './handPacing.js';
 import { mysteryBountyAmounts, payoutFor, payoutTable, ticketFor } from './tournament.js';
@@ -724,6 +726,7 @@ export class PokerTable {
     this.log = [];
     this.handId = `${this.cfg.id}-${Date.now()}-${this.handNo}`;
     this.handStartStack = {};
+    this.botHand = null;
     this.ghosts = [];
     this.rake = 0;
     // Blinds in force at the deal; a tournament level change mid-hand must not rewrite this hand's record.
@@ -762,6 +765,8 @@ export class PokerTable {
     inHand = this.seats.filter((s) => s.player && s.player.inHand);
     // Who was dealt this hand, so rewards still reach players who leave it (Rush fast folders).
     this.dealtIds = inHand.map((s) => s.player.id);
+    // Bots learn only from hands no person was dealt into.
+    this.botHand = { notes: [], calls: [], botsOnly: inHand.every((s) => s.player.isBot) };
     // empty seats are skipped
     const order = (from, pred = (s) => s.player && s.player.inHand) => {
       const out = [];
@@ -2649,48 +2654,36 @@ export class PokerTable {
         equity = estimateEquity(p.cards, this.board, Math.max(1, opponents), this.shortDeck, this.botIterations || 180);
       }
     } catch { equity = 0.45; }
-    const rnd = Math.random();
-    const potOdds = call > 0 ? call / (pot + call) : 0;
-    const aggression = 0.55 + ((p.nick.length * 7) % 30) / 100; // stable personality
-    let action = 'check';
-    let amount = 0;
-
-    if (this.aof) {
-      // all-in or fold; the big blind takes a free showdown when nobody shoved
-      const play = equity > 0.5 + (rnd - 0.5) * 0.2;
-      const res = this.act(p.id, play ? 'allin' : call > 0 ? 'fold' : 'check');
-      if (!res.ok) this.act(p.id, 'fold');
-      return;
+    const spot = spotKey({ game: this.omaha ? 'omaha' : this.shortDeck ? 'short' : 'holdem', street: this.street, opponents });
+    // Learned from showdowns after a bet, so it corrects only a bot that faces one.
+    const learned = call > 0 && !this.aof ? this.hooks.botLearning?.correction(spot) || 0 : 0;
+    const chance = Math.max(0, Math.min(1, equity + learned));
+    const move = decideBotMove({
+      equity: chance, call, pot, bb: this.bb, minRaise: this.minRaise, currentBet: this.currentBet, bet: p.bet, stack: p.stack,
+      aggression: 0.55 + ((p.nick.length * 7) % 30) / 100, // stable personality
+      rnd: Math.random(), aof: this.aof,
+    });
+    // Recorded before acting: the last call or fold ends the hand inside act().
+    const before = this.botHand;
+    if (before) {
+      const note = moveNote({ seat: seat.index, nick: p.nick, street: this.street, move, equity: chance, learned, call, pot });
+      const stays = call > 0 && move.action !== 'fold' && !this.aof;
+      this.botHand = { ...before, notes: withNote(before.notes, note), calls: stays ? [...before.calls, { seat: seat.index, spot, expected: equity }] : before.calls };
     }
-
-    if (call > 0) {
-      if (equity > Math.min(0.82, potOdds + 0.28) && equity > 0.55) {
-        const size = Math.round((this.currentBet + Math.max(this.minRaise, pot * 0.55)) / this.bb) * this.bb;
-        action = 'raise';
-        amount = Math.min(p.bet + p.stack, Math.max(this.currentBet + this.minRaise, size));
-        if (amount >= p.bet + p.stack) action = 'allin';
-      } else if (equity > potOdds + 0.05 || rnd < 0.08) {
-        action = 'call';
-      } else {
-        action = 'fold';
-      }
-    } else {
-      if (equity > 0.62 + (1 - aggression) * 0.12 || rnd < 0.10) {
-        action = 'raise';
-        const size = Math.round((pot * (0.45 + rnd * 0.5)) / this.bb) * this.bb + this.bb;
-        amount = Math.max(this.bb, Math.min(p.bet + p.stack, size));
-        if (amount >= p.bet + p.stack) action = 'allin';
-      } else {
-        action = 'check';
-      }
-    }
-    if (action === 'raise' && amount <= this.currentBet) action = 'call';
-    const res = this.act(p.id, action, amount);
+    const res = this.act(p.id, move.action, move.amount);
     if (!res.ok) {
-      // fallback to a legal action
-      if (call > 0) this.act(p.id, 'fold');
-      else this.act(p.id, 'check');
+      // fallback to a legal action, which these numbers did not choose: it is not explained
+      this.botHand = before;
+      this.act(p.id, call > 0 ? 'fold' : 'check');
     }
+  }
+
+  /** Bots compare their estimates with this showdown. A hand with a person in it teaches nothing. */
+  learnFromHand(result) {
+    const hand = this.botHand;
+    if (!hand?.botsOnly || !this.hooks.botLearning || this.cfg.chip_economy || this.cfg.private) return;
+    const players = this.seats.filter((s) => s.player?.inHand).map((s) => ({ seat: s.index, totalBet: s.player.totalBet, winAmount: s.player.winAmount }));
+    for (const lesson of showdownLessons(hand.calls, result, players)) this.hooks.botLearning.record(lesson.spot, lesson.expected, lesson.won);
   }
 
   /* ------------------------------ serialization ------------------------------ */
@@ -2743,6 +2736,8 @@ export class PokerTable {
       now,
       botActAt: this.botActAt,
       result: this.result,
+      // Why each bot moved as it did: numbers only, and only once the hand is over.
+      ...(this.street === 'ended' && this.botHand?.notes.length ? { botNotes: this.botHand.notes } : {}),
       allInEquity: this.allInEquity,
       players: this.seats.map((s) => {
         if (!s.player) {
@@ -2905,7 +2900,7 @@ export class PokerTable {
     evt.tableEpoch = this.tableEpoch;
     evt.tableVersion = this.tableVersion;
     evt.at = Date.now();
-    if (evt.type === 'win') this.lastResult = evt;
+    if (evt.type === 'win') { this.lastResult = evt; this.learnFromHand(evt); }
     for (const fn of this.listeners) {
       try { fn(evt); } catch { /* noop */ }
     }

@@ -37,6 +37,11 @@ import {
   carriesBounty,
 } from './db.js';
 const PUBLIC_PROFILE_STATS=createPublicProfileStats(db);
+const BOT_LEARNING = createStoredBotLearning(db);
+const BOT_LEARNING_FLUSH_MS = 60_000;
+setInterval(() => {
+  try { BOT_LEARNING.flush(); } catch (err) { console.error('bot learning not saved, will retry', err); }
+}, BOT_LEARNING_FLUSH_MS).unref();
 import { createProductEvents, isBotOnlyHand } from './product-events.js';
 import { createHandRetention, BOT_HAND_PRUNE_EVERY_MS } from './hand-retention.js';
 import { isStaleEmptyEvent } from './stale-empty-event.js';
@@ -50,6 +55,7 @@ import {
   resolveInside, SECURITY_HEADERS, HTML_CSP, createRateLimiter,
 } from './security.js';
 import { toInt, toStrictInt, cleanNick, cleanGrantReason, GRANT_REASON, parseTableConfig, parseTableId, parseGroupKey, isRushGame, ACTION_SECONDS } from './validate.js';
+import { createStoredBotLearning } from './bot-learning.js';
 import { createHandHistoryStore } from './hand-history-store.js';
 import { spinSlots, slotGame, slotCatalog } from './slots.js';
 import { slotBestToday } from './slot-best-today.js';
@@ -1372,6 +1378,7 @@ function getLiveTable(id) {
     ...(row.game === 'spingold' && row.chip_economy ? { rakePercent: row.rake_percent ?? 5 } : {}),
   };
   const table = new PokerTable(cfg, {
+    botLearning: BOT_LEARNING,
     onAddonBreak: (table) => scheduleTournamentRoomSave(TOURNAMENT_ROOMS.get(table.cfg.tournamentId)),
     canStartHand: (table) => {
       const t = table.tournament;

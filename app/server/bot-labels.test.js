@@ -32,7 +32,8 @@ test('a bot on the Fast Fold leaderboard is marked as one', () => {
 test('help explains the bots without promising what they do not do', () => {
   const help = source('pages/Extras.tsx');
   assert.match(help, /Why are there bots\?/);
-  // table.js botAct weighs equity against pot odds from its own cards; it stores nothing between hands.
+  // bot-brain.js weighs equity against pot odds; bot-learning.js records bot-only hands.
   assert.match(help, /compares its chance of winning with the price of a call/);
-  assert.match(help, /fixed rules and do not learn from the hands they play/);
+  assert.match(help, /do not learn from your hands/);
+  assert.match(help, /learn from hands played only by bots/);
 });
