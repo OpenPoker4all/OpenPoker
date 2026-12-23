@@ -2,6 +2,11 @@
 
 The platform and desktop app are now called OpenPlayers (previously DanGG). Existing promo banners and a site name still set to DanGG are renamed on the next start. Both dangg.live and openplayers.live now serve the app directly at their own addresses.
 
+## Faster bot decisions
+
+Bots estimate their chances many times faster, so large bot fields no longer slow the server down.
+They reach exactly the same estimates as before, and showdowns are ranked and paid by the same code.
+
 ## Real bot fields in the daily events
 
 - The 22 seeded daily events no longer advertise a made-up entrant count. Labelled bots enter them
