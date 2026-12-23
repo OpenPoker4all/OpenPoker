@@ -8,23 +8,38 @@ import {tmpdir} from 'node:os';
 import {startServer,sleep} from './test-helpers.js';
 import {createPlayRotation} from './play-rotation.js';
 
+// A Flip table that has not opened its discard round stays playable and cannot resolve.
+const HELD_OPENING='9999-12-31T00:00:00.000Z';
+
+/** Publish the calendar while startup is held and switch it off, so no real :00/:30 event joins the test. */
+function publishDisabledCalendar(db){
+ createPlayRotation(db,{
+  createBot:()=>{throw Error('calendar publication must not create bots');},
+  registerBot:()=>{throw Error('calendar publication must not register bots');},
+ }).publish(Date.now());
+ db.prepare("UPDATE tournaments SET enabled=0 WHERE id LIKE 'play-rotation-%' AND id NOT LIKE 'play-rotation-cover-%'").run();
+}
+
 test('a paid guest joins an open future flight after twelve bots start genuine gap coverage',async()=>{
- const env={DANGG_PLAY_ROTATION:'1',GGPOKER_TOURNEY_SCHEDULER_MS:'100',NODE_OPTIONS:'--require='+JSON.stringify(fileURLToPath(new URL('./fixtures/flip-integration-clock.cjs',import.meta.url)))};
+ const hold=join(tmpdir(),`rotation-guest-flight-${process.pid}-${Date.now()}`);
+ const env={DANGG_PLAY_ROTATION:'1',GGPOKER_TOURNEY_SCHEDULER_MS:'100',GGPOKER_TOURNEY_STARTUP_GRACE_MS:'100',GGPOKER_TOURNEY_STARTUP_HOLD_FILE:hold,NODE_OPTIONS:'--require='+JSON.stringify(fileURLToPath(new URL('./fixtures/flip-integration-clock.cjs',import.meta.url)))};
  let srv=await startServer({env});
  const db=new DatabaseSync(srv.dataDir+'/ggpoker.db');
  db.exec('PRAGMA busy_timeout=5000');
  try{
+  // Keep the long disposable lifecycle isolated from the real half-hour cadence.
+  publishDisabledCalendar(db);
+  // The first tables can finish in one round, and a finished flight rightly gets a cover of
+  // its own. Hold them open from the moment they are dealt, until the storm check is done.
+  db.exec(`CREATE TRIGGER hold_flip_tables AFTER INSERT ON flip_sessions WHEN NEW.state='discard'
+   BEGIN UPDATE flip_sessions SET discard_opens_at='${HELD_OPENING}' WHERE id=NEW.id; END`);
+  fs.writeFileSync(hold,'released\n');
   let cover;
   for(let n=0;n<50&&!cover;n++){
    cover=db.prepare("SELECT * FROM tournaments WHERE id LIKE 'play-rotation-cover-%' AND status='running'").get();
    if(!cover)await sleep(100);
   }
   assert.ok(cover,'the scheduler starts one off-cadence coverage event');
-  // Keep the long disposable lifecycle isolated from the real half-hour
-  // cadence.  The server publishes the next 48 canonical rows at startup;
-  // disabling those rows prevents a :00/:30 event from legitimately becoming
-  // the active coverage successor while this test advances the cover event.
-  db.prepare("UPDATE tournaments SET enabled=0 WHERE id LIKE 'play-rotation-%' AND id NOT LIKE 'play-rotation-cover-%'").run();
   assert.equal(db.prepare('SELECT COUNT(*) n FROM tourney_regs WHERE tournament_id=?').get(cover.id).n,12);
   const botLedger=db.prepare("SELECT kind,COUNT(*) n,SUM(amount) amount FROM transactions WHERE tournament_id=? AND kind IN ('bot_entry_grant','tourney_buyin') GROUP BY kind ORDER BY kind").all(cover.id).map(r=>({...r}));
   assert.deepEqual(botLedger,[
@@ -45,7 +60,11 @@ test('a paid guest joins an open future flight after twelve bots start genuine g
   const edited=await srv.post('/api/admin/tournaments',{token:guest.data.token,body:{id:cover.id,name:'Changed',delete:true}});
   assert.equal(edited.status,409,'managed rotation history cannot be edited or deleted');
   assert.equal(db.prepare('SELECT status FROM tournaments WHERE id=?').get(cover.id).status,'running');
+  const tableStates=()=>db.prepare('SELECT s.state FROM flip_sessions s JOIN flip_event_tables f ON f.session=s.id WHERE f.event=?').all(cover.id).map(r=>r.state);
+  for(let n=0;n<50&&!tableStates().length;n++)await sleep(100);
   await sleep(350);
+  const held=tableStates();
+  assert.ok(held.length&&held.every(state=>state==='discard'),'the first flight is still being played: '+held);
   assert.equal(db.prepare("SELECT COUNT(*) n FROM tournaments WHERE id LIKE 'play-rotation-cover-%'").get().n,1,'an active Flip state prevents an event storm');
   // Admission above is a normal paid guest flow. Mark only this disposable fixture
   // as scheduled after purchase so the existing bot actor can drive every Go hand.
@@ -53,6 +72,8 @@ test('a paid guest joins an open future flight after twelve bots start genuine g
   const past=new Date(Date.now()-61*60_000).toISOString();
   db.prepare('UPDATE tournaments SET start_at=? WHERE id=?').run(past,cover.id);
   db.prepare('UPDATE play_rotation_slots SET start_at=? WHERE id=?').run(past,cover.id);
+  // From here the loop below opens and closes each round itself.
+  db.exec('DROP TRIGGER hold_flip_tables');
   for(let n=0;n<600&&db.prepare('SELECT stage FROM flip_event_state WHERE event=?').get(cover.id)?.stage!=='go';n++){
    db.prepare("UPDATE flip_sessions SET deadline=datetime('now','-1 second'),discard_opens_at=CASE WHEN discard_opens_at IS NULL THEN NULL ELSE datetime('now','-1 second') END WHERE state='discard'").run();
    await sleep(100);
@@ -110,7 +131,7 @@ test('a paid guest joins an open future flight after twelve bots start genuine g
   const successorRoom=platform.data?.tournaments?.items?.find(r=>r.id===successor.id);
   assert.ok(successorRoom?.tables>0,'the successor has a restored live Battle table, not only a running DB row');
   assert.deepEqual({hands:db.prepare('SELECT COUNT(*) n FROM hands WHERE tournament_id=?').get(cover.id).n,receipts:db.prepare('SELECT COUNT(*) n FROM transactions WHERE tournament_id=?').get(cover.id).n},evidence,'completed hands and receipts survive restart');
- }finally{db.close();await srv.stop();fs.rmSync(srv.dataDir,{recursive:true,force:true});}
+ }finally{db.close();await srv.stop();fs.rmSync(srv.dataDir,{recursive:true,force:true});fs.rmSync(hold,{force:true});}
 });
 
 test('startup maintenance holds gap coverage until the server is explicitly released',async()=>{
@@ -133,12 +154,8 @@ test('a real paid Flip waiting after restart is replaced by one funded Battle co
  let srv=await startServer({env});
  const db=new DatabaseSync(srv.dataDir+'/ggpoker.db');db.exec('PRAGMA busy_timeout=5000');
  try{
-  createPlayRotation(db,{
-   createBot:()=>{throw Error('calendar publication must not create bots');},
-   registerBot:()=>{throw Error('calendar publication must not register bots');},
-  }).publish(Date.now());
   // Isolate this disposable lifecycle from an actual :00/:30 boundary.
-  db.prepare("UPDATE tournaments SET enabled=0 WHERE id LIKE 'play-rotation-%' AND id NOT LIKE 'play-rotation-cover-%'").run();
+  publishDisabledCalendar(db);
   const canonical=db.prepare("SELECT id,start_at,enabled FROM tournaments WHERE id NOT LIKE 'play-rotation-cover-%' AND id LIKE 'play-rotation-%'").all();
   assert.equal(canonical.length,48,'the protected calendar is present before startup release');
   fs.writeFileSync(hold,'released\n');
