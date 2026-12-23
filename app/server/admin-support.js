@@ -3,6 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { staffDossier } from './admin-staff.js';
 import { listStuckFlows } from './admin-stuck-flows.js';
+import { changeEntry, isShortDeckBounty } from './short-deck-bounty.js';
 import { ensureTicketTable } from './typed-tickets.js';
 
 function fail(message, status = 400, code = 'admin_support_invalid') {
@@ -236,10 +237,12 @@ export function createAdminSupportRoutes({
         const recentHands = safeAll(db, `
           SELECT hand_id, hand_no, table_id, table_name, game, board, pot, result, created_at
           FROM hands
-          WHERE players LIKE ?
+          WHERE players LIKE ? AND EXISTS (
+            SELECT 1 FROM json_each(CASE WHEN json_valid(players) THEN players ELSE '[]' END)
+            WHERE json_extract(value, '$.id') = ?)
           ORDER BY id DESC
           LIMIT 20
-        `, `%"id":${userId}%`);
+        `, `%"id":${userId}%`, userId);
         const reports = safeAll(db, `
           SELECT r.*, ru.nick AS reporter_nick, tu.nick AS target_nick
           FROM reports r
@@ -504,7 +507,7 @@ export function createAdminSupportRoutes({
           const reason = op === 'pause' ? reqText(body?.reason || 'Paused by operator', 'Reason', 3, 500) : String(body?.reason || '').trim();
           const result = op === 'pause' ? room.pauseByAdmin(reason, now()) : room.resumeByAdmin(now());
           if (!result.ok) fail(`Cannot ${op} tournament: ${result.reason}`, 409);
-          try { roomOwner?.save?.(room); } catch { /* best effort */ }
+          try { roomOwner?.save?.(room); } catch (error) { console.error(`tournament ${id} ${op} could not be saved`, error); }
           db.prepare('INSERT INTO audit_log (actor, action, detail) VALUES (?, ?, ?)')
             .run(actor.login, `admin_tournament_${op}`, JSON.stringify({ id, reason }));
           json(res, 200, result);
@@ -540,7 +543,10 @@ export function createAdminSupportRoutes({
           const reg = safeGet(db, 'SELECT * FROM tourney_regs WHERE tournament_id = ? AND user_id = ?', id, userId);
           if (!reg) fail('Player is not registered in this tournament.', 404);
 
-          refundTournamentEntry(userId, t, bountyMode?.(t) && bounties ? { bounty: (uid) => bounties.withdraw(t, uid) } : {});
+          // Short Deck Bounty keeps its own entry record, so its own cancellation refunds it.
+          if (isShortDeckBounty(t)) {
+            try { changeEntry(db, t, userId, { cancel: true }); } catch (error) { fail(error.message, 409); }
+          } else refundTournamentEntry(userId, t, bountyMode?.(t) && bounties ? { bounty: (uid) => bounties.withdraw(t, uid) } : {});
           try { db.prepare('DELETE FROM tournament_reentries WHERE tournament_id = ? AND user_id = ?').run(id, userId); } catch { /* ignore */ }
           db.prepare('INSERT INTO audit_log (actor, action, detail) VALUES (?, ?, ?)')
             .run(actor.login, 'admin_tournament_unregister', JSON.stringify({ id, userId, reason }));

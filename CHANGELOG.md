@@ -1,3 +1,12 @@
+## Fixes from the admin review
+
+- **A paused tournament stays paused after a restart**, with the blind time it had left. Before, the
+  server could start dealing again.
+- **Prop bets follow the casino switches and limits** when they are created and joined. Bets already
+  running still settle.
+- **Player details list only that player's hands.** Player 1 no longer shows hands of players 12 or 100.
+- **Short Deck Bounty players can be unregistered and refunded** from Admin.
+
 ## A safer admin console
 
 - **Saving no longer undoes play.** Game settings sends only what you changed, so the jackpot keeps
