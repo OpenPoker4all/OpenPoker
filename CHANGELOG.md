@@ -2,6 +2,14 @@
 
 The platform and desktop app are now called OpenPlayers (previously DanGG). Existing promo banners and a site name still set to DanGG are renamed on the next start. Both dangg.live and openplayers.live now serve the app directly at their own addresses.
 
+## Real bot fields in the daily events
+
+- The 22 seeded daily events no longer advertise a made-up entrant count. Labelled bots enter them
+  ahead of the start: 120 in the five biggest, 54 in fourteen others and 6 in each Sunday Major
+  satellite. A bot gives up its place when the event is full and a person registers.
+- Fields read "2 + 118 BOT", and bots are labelled in player lists, the Fast Fold leaderboard and
+  ELO. Help explains why there are bots, and the jackpot says it is house-funded Play Money.
+
 ## Real recent winners in the lobby
 
 The cash lobby's Recent winners used to be generated names and amounts. They are now the newest

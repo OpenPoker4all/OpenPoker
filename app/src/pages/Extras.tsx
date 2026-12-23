@@ -227,6 +227,7 @@ export function Support() {
   const [open, setOpen] = useState(0);
   const faq = [
     ['Which balance am I using?', 'Free demo balances have no cash value. Paid service credits and organizer Cash Chips are separate when enabled. Cash Chips work only with their issuing organizer, who sets and fulfills any external payment or buyback terms.'],
+    ['Why are there bots?', 'So there is always a game to practise in. Bots fill empty seats and tournament places, carry a BOT label at the tables and in player lists, play for Play Money only and make room when people need the places. A bot sees only its own cards, compares its chance of winning with the price of a call, and sometimes bluffs: the same decision a new player learns to make. Bots follow fixed rules and do not learn from the hands they play.'],
     ['How do I get chips?', 'Open the Cashier and deposit play money instantly, or claim your daily missions in My Rewards.'],
     ['Where are my hand histories?', 'A hand is saved to your account when you stay seated until it ends. Hand History shows your 60 most recent hands; Last 1 Year hides any of them older than a year. Open a hand to see its board, pot, result and winner.'],
     ['Can I play with friends?', 'Yes. Join a Club to play its private tables and tournaments with other members, or meet at any open table in the lobby. Bots fill empty seats.'],

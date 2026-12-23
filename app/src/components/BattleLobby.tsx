@@ -1,3 +1,4 @@
+import { fieldLabel } from '../lib/fieldCount';
 import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../lib/api';
 import { useApp } from '../lib/store';
@@ -59,12 +60,13 @@ export function BattleLobby() {
         {groups.map(([buyin, list]) => {
           const upTo = Math.max(...list.map((t) => t.gtd || 0));
           const entrants = list.reduce((n, t) => n + (t.entrants || 0), 0);
+          const bots = list.reduce((n, t) => n + (t.bots || 0), 0);
           return (
             <button key={buyin} type="button" className="battle-tile" onClick={() => navigate(`/tournaments?id=${encodeURIComponent(list[0].id)}`)}>
               <span className="battle-buy">Buy-in {playMoney(buyin)}</span>
               <span className="battle-up">up to</span>
               <b>{playMoney(upTo, true)}</b>
-              <span className="battle-players">♟ {entrants.toLocaleString(appLocale())}</span>
+              <span className="battle-players">♟ {fieldLabel({ entrants, bots })}</span>
             </button>
           );
         })}

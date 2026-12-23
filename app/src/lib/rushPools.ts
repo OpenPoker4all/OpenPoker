@@ -64,7 +64,7 @@ export function countryFlag(code: string | null | undefined): string {
   return String.fromCodePoint(...[...cc].map((c) => REGIONAL_A + c.charCodeAt(0) - 65));
 }
 
-export type LeaderboardRow = { readonly key: string; readonly rank: number; readonly flag: string; readonly nick: string; readonly chips: string; readonly isMe: boolean };
+export type LeaderboardRow = { readonly key: string; readonly rank: number; readonly flag: string; readonly nick: string; readonly chips: string; readonly isBot: boolean; readonly isMe: boolean };
 
 /** Display rows for the Rush leaderboard panel (Flag / Player / Chips won). */
 export function leaderboardRows(rows: readonly RushLeaderRow[] | null | undefined, myId?: number | null): LeaderboardRow[] {
@@ -74,6 +74,7 @@ export function leaderboardRows(rows: readonly RushLeaderRow[] | null | undefine
     flag: countryFlag(r.country),
     nick: r.nick,
     chips: chipsWonLabel(r.won),
+    isBot: !!r.isBot,
     isMe: myId != null && Number(myId) === Number(r.userId),
   }));
 }

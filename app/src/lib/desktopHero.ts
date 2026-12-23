@@ -34,7 +34,7 @@ export function desktopHeroSlides({ month, ends, jackpot }: Live): readonly Desk
     },
     {
       key: 'bad-beat', art: '/assets/ui/creatives/cash-badbeat.webp', fit: 'cover',
-      kicker: 'Bad Beat Jackpot', title: [jackpot], sub: 'Lose with quad 8s or better and the table shares it',
+      kicker: 'Bad Beat Jackpot', title: [jackpot], sub: 'Play Money, house-funded. Lose with quad 8s or better and the table shares it',
       cta: "Play Hold'em", target: { tab: 'holdem' },
     },
     {

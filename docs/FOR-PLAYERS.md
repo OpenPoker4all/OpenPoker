@@ -52,3 +52,5 @@ OpenPlayers.live connects directly to the **OpenPoker Salon (`bld_dangg`)** in *
 - Every deck shuffle, hand evaluation, side-pot calculation, and slot spin runs **server-side** using cryptographic randomness.
 - The exact source code running on OpenPlayers.live is publicly inspectable at [`OpenPoker4all/OpenPoker`](https://github.com/OpenPoker4all/OpenPoker).
 - Every bot seat in Play Money lobbies is transparently labelled with a **BOT** badge and automatically yields to real human players.
+- **Why bots?** So there is always a game to practise in. A bot sees only its own cards, compares its chance of winning with the price of a call, and sometimes bluffs. Bots follow fixed rules; they do not learn from the hands they play.
+- **Tournament fields count real entries only.** Bots enter the daily events ahead of the start, and the lobby shows them apart: "2 + 118 BOT". They play for the same Play Money prizes, and one gives up its place when the event is full and a person registers.

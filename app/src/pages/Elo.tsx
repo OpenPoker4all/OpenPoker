@@ -78,7 +78,7 @@ export function Elo() {
             <div key={l.id} className="card" style={{ textAlign: 'center', borderColor: i === 0 ? '#6b5320' : '#2a2a2a' }}>
               <div style={{ fontSize: 26 }}>{['🥇', '🥈', '🥉'][i]}</div>
               <div style={{ margin: '8px auto', width: 54 }}><Avatar name={l.nick} src={l.avatar} size={54} /></div>
-              <b style={{ color: '#fff' }}>{l.nick}</b>
+              <b style={{ color: '#fff' }}>{!!l.isBot && <span className="bot-badge" title="Computer player">BOT</span>}{l.nick}</b>
               <div style={{ color: tier(Number(l.elo)).color, fontWeight: 900, fontFamily: 'var(--head-font)' }}>{Number(l.elo).toLocaleString(appLocale())} ELO</div>
               <span className="muted small">{tier(Number(l.elo)).name}</span>
             </div>
@@ -94,7 +94,7 @@ export function Elo() {
                 {leaders.map((l, i) => (
                   <tr key={l.id} style={l.id === user?.id ? { background: '#2a2311' } : undefined}>
                     <td>{i + 1}</td>
-                    <td><div className="row"><Avatar name={l.nick} src={l.avatar} size={22} />{l.nick}</div></td>
+                    <td><div className="row"><Avatar name={l.nick} src={l.avatar} size={22} />{!!l.isBot && <span className="bot-badge" title="Computer player">BOT</span>}{l.nick}</div></td>
                     <td style={{ color: tier(Number(l.elo)).color }}>{tier(Number(l.elo)).name}</td>
                     <td className="gold">{Number(l.elo).toLocaleString(appLocale())}</td>
                   </tr>

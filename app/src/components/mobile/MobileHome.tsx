@@ -1,3 +1,4 @@
+import { TableCrowd } from '../TableCrowd';
 import React, { useEffect, useRef, useState } from 'react';
 import { type LobbyTable } from '../../lib/api';
 import { tableStakes } from '../../lib/tableStakes';
@@ -77,6 +78,7 @@ export function MobileHome({ tables, jackpot, jumpBackIn, gameLabel, onJoin, onT
           <span>BAD BEAT JACKPOT</span>
           <b>{playMoney(jackpot)}</b>
         </button>
+        <TableCrowd tables={tables} />
 
         <nav className="p-actions" aria-label="Quick actions">
           <button type="button" onClick={() => navigate('/?play=1')}><img className="p-action-ico" src={PHONE_MENU_EMBLEM.poker} alt="" />Poker</button>

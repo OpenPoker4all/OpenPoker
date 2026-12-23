@@ -101,6 +101,8 @@ export type RushLeaderRow = {
   userId: number;
   nick: string;
   country: string;
+  /** The account is one of the scheduled bots. */
+  isBot?: boolean;
   won: number;
 };
 

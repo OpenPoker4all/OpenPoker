@@ -1,3 +1,4 @@
+import { fieldLabel } from '../../lib/fieldCount';
 import { FlightClock } from './FlightClock';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -279,7 +280,7 @@ export function TournamentLobby(props: Props) {
   const financial = (amount: number) => chipEvent ? cashChips(amount) : eventPlayMoney(live, amount);
   const goPending=live.flipEntries && live.flipEntries.goQualifiers==null;
   const field=live.flipEntries?.goQualifiers ?? live.flipEntries?.players ?? live.entrants;
-  const left_ = live.status === 'running' && d?.playersLeft ? `${d.playersLeft.toLocaleString(appLocale())} / ${Number(field).toLocaleString(appLocale())}` : Number(field).toLocaleString(appLocale());
+  const left_ = live.status === 'running' && d?.playersLeft ? `${d.playersLeft.toLocaleString(appLocale())} / ${Number(field).toLocaleString(appLocale())}` : fieldLabel({ entrants: field, bots: live.bots });
   const cancelled = live.status === 'cancelled';
   const guarantee = advertisedGuarantee(live);
   const pool = advertisedPrizePool(live, d?.prizePool ?? (chipEvent ? Number(live.entrants || 0) * Number(live.buyin || 0) : Math.max(live.gtd || 0, 0)));
