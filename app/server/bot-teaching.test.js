@@ -93,6 +93,27 @@ test('only a clean showdown teaches something', () => {
   assert.deepEqual(showdownLessons(calls, result, [{ ...players[0], totalBet: 200 }, players[1]]), [], 'side pots are left out');
 });
 
+test('a move at a price just below the estimate is never called too expensive', () => {
+  const pot = 1000;
+  const seen = new Set();
+  for (let call = 50; call <= 1500; call += 50) {
+    for (let chance = 5; chance <= 60; chance += 1) {
+      for (const rnd of [0.01, 0.5]) {
+        const spot = { equity: chance / 100, call, pot, bb: 100, minRaise: 100, currentBet: call, bet: 0, stack: 20000, aggression: 0.5, rnd };
+        const move = decideBotMove(spot);
+        if (!['price_bad', 'gamble'].includes(move.reason)) continue;
+        const note = moveNote({ seat: 0, nick: 'Bot', street: 'flop', move, equity: spot.equity, learned: 0, call, pot });
+        const close = note.win >= note.price;
+        const text = moveReason(note);
+        assert.equal(/Too expensive|Not a good price/.test(text), !close, text);
+        assert.equal(/about 5 points to spare/.test(text), close, text);
+        seen.add(`${move.reason}:${close}`);
+      }
+    }
+  }
+  assert.equal(seen.size, 4, 'folds and loose calls, each at a close and at a bad price');
+});
+
 /** Plays hands to the end with every seat acting as a bot does; returns the snapshots at each hand's end. */
 function playHands(kinds, hands, cfg = {}) {
   const recorded = [];

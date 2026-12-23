@@ -19,15 +19,19 @@ export function moveTitle(note: BotNote): string {
   return `${STREETS[note.street] || note.street}: ${action}`;
 }
 
-/** The numbers and the rule behind one move, in one or two short sentences. */
+/** Bots call only with a margin over the price (CALL_MARGIN in server/bot-brain.js), so they can pass up a fair price. */
+const MARGIN = 'bots want about 5 points to spare';
+
+/** The numbers and the rule behind one move, in two or three short sentences. */
 export function moveReason({ reason, win, price }: BotNote): string {
   const chance = `Estimated win chance ${win}%.`;
   const cost = `Estimated win chance ${win}%, and a call needed ${price ?? 0}%.`;
+  const close = price !== null && win >= price;
   switch (reason) {
     case 'value': return `${price === null ? chance : cost} Strong enough to put more chips in.`;
     case 'price_good': return `${cost} The price was good.`;
-    case 'price_bad': return `${cost} Too expensive to continue.`;
-    case 'gamble': return `${cost} Not a good price: bots sometimes call anyway, so they are harder to read.`;
+    case 'price_bad': return `${cost} ${close ? `Too close: ${MARGIN}.` : 'Too expensive to continue.'}`;
+    case 'gamble': return `${cost} ${close ? `A close call: ${MARGIN}, but they sometimes` : 'Not a good price: bots sometimes'} call anyway, so they are harder to read.`;
     case 'bluff': return `${chance} A bluff: betting can win when everyone folds.`;
     case 'shove': return `${chance} Good enough to go all-in.`;
     case 'no_shove': return `${chance} Not enough to go all-in.`;

@@ -14,6 +14,8 @@ It now becomes a value ticket worth that event's entry, usable in other events o
   call and the reason for its move. Hidden cards stay hidden.
 - Bots compare their estimates with how often they really won and correct them. They learn only from
   hands dealt to bots alone; nothing about a person's play is stored.
+- When a bot passes up a price just below its estimate, the note says it was too close (bots want about
+  5 points to spare) instead of calling it too expensive.
 
 ## Faster bot decisions
 
