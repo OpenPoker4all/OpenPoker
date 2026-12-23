@@ -1,17 +1,18 @@
 /**
  * Admin transactions: filtering, distinct kinds and CSV export.
  *
- *   GET /api/admin/transactions?q=&kind=&limit=300&format=csv
+ *   GET /api/admin/transactions?q=&kind=&limit=300&before=&format=csv
  *   GET /api/admin/transactions/kinds
  *
  * `q` is a case-insensitive substring of the user's login or nick or the memo (`%` and `_`
  * are literal), `kind` matches exactly. `limit` defaults to 300 and is clamped to 1000.
  * Filters combine with AND and rows come newest first. The JSON keeps `transactions`
  * (every transactions column plus `login` and `nick`) and adds the applied `filters`.
+ * `before` is a row id: only older rows are returned, and `hasMore` says whether another page follows.
  * `format=csv` answers `transactions.csv` instead. Admin-only; the `/api/admin` network
  * gate in index.js runs first.
  */
-import { csvField } from './admin-audit.js';
+import { csvField, parseBefore } from './admin-audit.js';
 
 const ROUTE = '/api/admin/transactions';
 const KINDS_ROUTE = '/api/admin/transactions/kinds';
@@ -43,16 +44,19 @@ export function parseTransactionsQuery(searchParams) {
   const rawFormat = searchParams.get('format');
   const format = rawFormat === null || rawFormat === '' ? 'json' : rawFormat;
   if (format !== 'json' && format !== 'csv') return { ok: false, error: 'format must be json or csv' };
-  return { ok: true, filters: { ...text, limit: parseLimit(searchParams.get('limit')), format } };
+  const before = parseBefore(searchParams.get('before'));
+  if (before === undefined) return { ok: false, error: 'before must be a row id' };
+  return { ok: true, before, filters: { ...text, limit: parseLimit(searchParams.get('limit')), format } };
 }
 
 const escapeLike = (s) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 /** Transactions matching the filters, newest first, joined to users. Every value is a bound parameter. */
-export function listTransactions(db, { q, kind, limit }) {
+export function listTransactions(db, { q, kind, limit, before = null }) {
   const where = [];
   const params = [];
   if (kind) { where.push('t.kind = ?'); params.push(kind); }
+  if (before) { where.push('t.id < ?'); params.push(before); }
   if (q) {
     where.push("(u.login LIKE ? ESCAPE '\\' OR u.nick LIKE ? ESCAPE '\\' OR t.memo LIKE ? ESCAPE '\\')");
     const pattern = `%${escapeLike(q)}%`;
@@ -100,9 +104,10 @@ export function createAdminTransactionsRoute({ db, json, requireAdmin }) {
     const parsed = parseTransactionsQuery(url.searchParams);
     if (!parsed.ok) { json(res, 400, { error: parsed.error }); return true; }
     const { format, ...filters } = parsed.filters;
-    const rows = listTransactions(db, filters);
+    const found = listTransactions(db, { ...filters, before: parsed.before, limit: filters.limit + 1 });
+    const rows = found.slice(0, filters.limit);
     if (format === 'csv') { sendCsv(res, rows); return true; }
-    json(res, 200, { transactions: rows, filters });
+    json(res, 200, { transactions: rows, filters, hasMore: found.length > rows.length });
     return true;
   };
 }

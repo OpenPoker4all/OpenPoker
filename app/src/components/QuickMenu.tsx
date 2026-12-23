@@ -1,3 +1,4 @@
+import { canOpenAdmin } from '../lib/adminForms';
 import {useWalletTotals} from '../lib/useWalletTotals';
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../lib/store';
@@ -107,7 +108,7 @@ export function QuickMenu() {
           {LINKS.map((l) => (
             <button key={l.to} onClick={() => go(l.to)}><span><Icon name={l.icon} size={15} /></span>{l.label}</button>
           ))}
-          {user?.is_admin && <button onClick={() => go('/admin')}><span><Icon name="gear" size={15} /></span>Admin OpenPlayers</button>}
+          {canOpenAdmin(user) && <button onClick={() => go('/admin')}><span><Icon name="gear" size={15} /></span>Admin OpenPlayers</button>}
         </div>
         <button className="quick-ggpass" onClick={() => go('/dangg-pass')}>★ OpenPlayers Pass</button>
       </aside>

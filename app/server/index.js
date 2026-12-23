@@ -48,7 +48,7 @@ import { isStaleEmptyEvent } from './stale-empty-event.js';
 import { listStuckFlows } from './admin-stuck-flows.js';
 import { PokerTable } from './table.js';
 import { normalizeAvatar } from './avatar.js';
-import { BRAND_SLOTS, STARTUP_CARD_SECONDS_SETTING, isValidStartupCardSeconds, startupCardSeconds } from './startup-card.js';
+import { BRAND_SLOTS, startupCardSeconds } from './startup-card.js';
 import { rotationBotProfile, renameLegacyRotationBots } from './rotation-bot-profile.js';
 import { makeDeck, shuffle, cardStr } from './poker.js';
 import {
@@ -102,7 +102,7 @@ import { createAdminChatRoutes } from './admin-chat.js';
 import { createAdminAuditRoute, csvField } from './admin-audit.js';
 import { createAdminBackupRoute } from './admin-backup.js';
 import { createAdminRestoreRoute } from './admin-restore.js';
-import { createAdminSnapshotRoutes, isValidRetention, RETENTION_SETTING } from './admin-snapshots.js';
+import { createAdminSnapshotRoutes, DEFAULT_RETENTION, RETENTION_SETTING } from './admin-snapshots.js';
 import { createAdminTableDuplicateRoute } from './admin-table-duplicate.js';
 import { buildHealthSummary, buildPlatformReport } from './admin-platform.js';
 import { normalizeStartupGrace, startupDeadline, startupHoldConfigured, startupHoldReleased } from './startup-grace.js';
@@ -162,7 +162,8 @@ import { isMysteryBattle, mysteryBattleDescriptor, tagMysteryBattleHand, mystery
 import { mysteryBattleAwards } from './mystery-battle-settlement.js';
 
 import { createAdminTransactionsRoute } from './admin-transactions.js';
-import { createAdminUsersListRoute } from './admin-users-list.js';
+import { createAdminUsersListRoute, parseLimit as usersPageLimit, parseOffset as usersPageOffset } from './admin-users-list.js';
+import { createAdminSettingsRoute } from './admin-settings.js';
 import { createAdminProvisioningRoute } from './admin-provisioning.js';
 import { createAdminNervixPayRoutes, readNervixPayRuntimeConfig } from './admin-nervixpay.js';
 import { createAdminOrganizersRoutes } from './admin-organizers.js';
@@ -221,8 +222,10 @@ import { flipEntrySummary, flipFlights, paidFlipPrizePool, registerFlipPlayStack
 import { chipEventRevision, canRestoreChipEvent, pauseChipEvent } from './organizer-chip-checkpoint.js';
 import * as adminWaitlist from './admin-waitlist.js';
 import { setAdminRole } from './admin-roles.js';
+import { mayModerate, setStaffRole, STAFF_REFUSED, staffHand, staffMayAct, staffMayCall } from './admin-staff.js';
+import { setUserFields } from './admin-user-edit.js';
 import { BATTLE_ROYALE_GAME, BATTLE_ROYALE_UNAVAILABLE, isBattleRoyale } from './battleroyale.js';
-import { CASHDROP_SETTING_KEYS, createCashDropLedger, createRushPool, readCashDropConfig, rushSeatElsewhere, validateCashDropSettings } from './rush-pool.js';
+import { CASHDROP_SETTING_KEYS, createCashDropLedger, createRushPool, readCashDropConfig, rushSeatElsewhere } from './rush-pool.js';
 import { JACKPOT_SEED, jackpotAccrual } from './badBeat.js';
 import { countOnline, createPresence } from './online-count.js';
 import { parseByteRange } from './byte-range.js';
@@ -505,8 +508,11 @@ function requireAdmin(req, res) {
   if (!adminNetworkAllowed(req)) { json(res, 403, { error: 'Admin access is restricted' }); return null; }
   const u = requireUser(req, res, { allowCookie: false });
   if (!u) return null;
-  if (!u.is_admin) { json(res, 403, { error: 'admin only' }); return null; }
-  return u;
+  if (u.is_admin) return u;
+  if (!u.staff_role) { json(res, 403, { error: 'admin only' }); return null; }
+  if (staffMayCall(u.staff_role, req.method, new URL(req.url, 'http://localhost').pathname)) return u;
+  json(res, 403, { error: STAFF_REFUSED });
+  return null;
 }
 
 const MIME = {
@@ -962,6 +968,29 @@ const handleAdminChatRoute = createAdminChatRoutes({
 });
 
 const handleAdminAuditRoute = createAdminAuditRoute({ db, json, requireAdmin });
+const handleAdminSettingsRoute = createAdminSettingsRoute({
+  db, json, requireAdmin, readBody, getSetting, setSetting, jackpotSeed: JACKPOT_SEED,
+  defaults: () => {
+    const cashDrop = readCashDropConfig(getSetting);
+    const deposits = depositLimits(getSetting);
+    // Only expose the configured organizer's sandbox switch on the operator listener.
+    const owner = process.env.GAMINGO_CATALOG_ORGANIZER_ID;
+    const hasDemo = process.env.GAMINGO_FUN_JURISDICTION && /^[1-9][0-9]*$/.test(owner || '');
+    return {
+      [SHOWCASE_SETTING]: SHOWCASE_ENV_DEFAULT,
+      deposit_max: deposits.max,
+      deposit_daily_max: deposits.dailyMax,
+      [RETENTION_SETTING]: DEFAULT_RETENTION,
+      [CASHDROP_SETTING_KEYS.rate]: cashDrop.rate,
+      [CASHDROP_SETTING_KEYS.amountBb]: cashDrop.amountBb,
+      ...(hasDemo ? { [`gamingo_platform_demo_${owner}`]: process.env.GAMINGO_PLATFORM_DEMO_OWNER === owner } : {}),
+    };
+  },
+  onSaved: (keys) => {
+    if (!keys.some((key) => ['rake_percent', 'rake_cap', 'bot_speed_ms'].includes(key))) return;
+    for (const id of LIVE_TABLES.keys()) invalidateCash(id);
+  },
+});
 const handleAdminTransactionsRoute = createAdminTransactionsRoute({ db, json, requireAdmin });
 const handleAdminUsersListRoute = createAdminUsersListRoute({ db, json, requireAdmin, publicUser });
 const handleMarketplaceRoute = createMarketplaceRoutes({ db, json, requireUser, requireAdmin, readBody, creatorOffers: id => marketplaceAutomation.creatorOffers(id),
@@ -5887,22 +5916,33 @@ const server = http.createServer(async (req, res) => {
       let players = []; let result = {};
       try { players = JSON.parse(row.players || '[]'); } catch { /* ignore */ }
       try { result = JSON.parse(row.result || '{}'); } catch { /* ignore */ }
-      return json(res, 200, { hand: { ...row, players, result } });
+      const hand = { ...row, players, result };
+      return json(res, 200, { hand: a.is_admin ? hand : staffHand(hand) });
     }
 
     if (p === '/api/admin/reports' && req.method === 'GET') {
       const a = requireAdmin(req, res); if (!a) return;
-      const rows = db.prepare(`SELECT r.*, ur.nick AS reporter_nick, ut.nick AS target_nick
-        FROM reports r JOIN users ur ON ur.id = r.reporter_id JOIN users ut ON ut.id = r.target_id
-        ORDER BY CASE r.status WHEN 'open' THEN 0 ELSE 1 END, r.id DESC LIMIT 200`).all();
-      return json(res, 200, { reports: rows });
+      const status = url.searchParams.get('status') || 'all';
+      if (!['all', 'open', 'resolved', 'dismissed'].includes(status)) return json(res, 400, { error: 'Unknown report status' });
+      const limit = usersPageLimit(url.searchParams.get('limit'));
+      const offset = usersPageOffset(url.searchParams.get('offset'));
+      const matching = `FROM reports r JOIN users ur ON ur.id = r.reporter_id JOIN users ut ON ut.id = r.target_id
+        WHERE (? = 'all' OR r.status = ?)`;
+      const rows = db.prepare(`SELECT r.*, ur.nick AS reporter_nick, ut.nick AS target_nick ${matching}
+        ORDER BY CASE r.status WHEN 'open' THEN 0 ELSE 1 END, r.id DESC LIMIT ? OFFSET ?`).all(status, status, limit, offset);
+      return json(res, 200, { reports: rows, total: db.prepare(`SELECT COUNT(*) n ${matching}`).get(status, status).n });
     }
     if (p.startsWith('/api/admin/reports/') && req.method === 'POST') {
-      const a = requireAdmin(req, res); if (!a) return;
+      if (!requireAdmin(req, res)) return;
       const id = Number(p.split('/')[4]);
       const b = await readBody(req);
+      const a = requireAdmin(req, res); if (!a) return; // The role may have been taken away while the body arrived.
       const status = b.action === 'resolve' ? 'resolved' : b.action === 'dismiss' ? 'dismissed' : null;
       if (!status) return json(res, 400, { error: 'Unknown action' });
+      const report = db.prepare('SELECT r.status, u.id, u.is_admin, u.staff_role FROM reports r LEFT JOIN users u ON u.id = r.target_id WHERE r.id = ?').get(id);
+      if (!report) return json(res, 404, { error: 'Report not found' });
+      if (!mayModerate(a, report)) return json(res, 403, { error: STAFF_REFUSED });
+      if (report.status !== 'open') return json(res, 409, { error: `This report is already ${report.status}.` });
       db.prepare("UPDATE reports SET status = ?, resolved_at = datetime('now') WHERE id = ?").run(status, id);
       db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, 'report_' + status, `report ${id}`);
       return json(res, 200, { ok: true });
@@ -5912,9 +5952,17 @@ const server = http.createServer(async (req, res) => {
     if (await handleAdminProvisioningRoute(req, res, url)) return;
 
     if (p.startsWith('/api/admin/users/') && req.method === 'POST') {
-      const a = requireAdmin(req, res); if (!a) return;
+      if (!requireAdmin(req, res)) return;
       const id = Number(p.split('/')[4]);
       const body = await readBody(req);
+      const a = requireAdmin(req, res); if (!a) return; // The role may have been taken away while the body arrived.
+      if (!a.is_admin && !staffMayAct(a, body.action, db.prepare('SELECT is_admin, staff_role FROM users WHERE id = ?').get(id))) {
+        return json(res, 403, { error: STAFF_REFUSED });
+      }
+      if (body.action === 'set_staff') {
+        const result = setStaffRole(a, id, body.role ?? null);
+        return json(res, result.status, result.body);
+      }
       if (body.action === 'set_admin') {
         const result = setAdminRole(a, id, body.admin);
         return json(res, result.status, result.body);
@@ -5942,33 +5990,8 @@ const server = http.createServer(async (req, res) => {
         return json(res, 200, { ok: true, balance: award.balance, replayed: !award.applied });
       }
       if (body.action === 'set') {
-        const currency = { balance: 'USD', play_chips: 'PLAY', tickets: 'TICKET', gems: 'GEM' };
-        for (const [field, cur] of Object.entries(currency)) {
-          if (body[field] == null) continue;
-          if (field === 'play_chips' && body.balance != null) continue; // Old clients submit both aliases; balance is canonical.
-          const next = toInt(body[field], { min: 0, max: 1e13 });
-          if (next === null) return json(res, 400, { error: `Invalid value for ${field}` });
-          const delta = field === 'play_chips' ? next * 100 - target.balance : next - Number(target[field] || 0);
-          if (delta !== 0) addTransaction(id, 'admin_set', delta, `Admin set ${field} by ${a.login}`, field === 'play_chips' ? 'USD' : cur);
-        }
-        for (const field of ['xp', 'vip_level', 'vip_points']) {
-          if (body[field] == null) continue;
-          const next = toInt(body[field], { min: 0, max: 1e12 });
-          if (next === null) return json(res, 400, { error: `Invalid value for ${field}` });
-          db.prepare(`UPDATE users SET ${field} = ? WHERE id = ?`).run(next, id);
-        }
-        if (body.nick != null) {
-          const nick = String(body.nick).trim();
-          if (nick.length < 2 || nick.length > 24 || /[\u0000-\u001f]/.test(nick)) return json(res, 400, { error: 'Nickname must be 2 to 24 characters' });
-          db.prepare('UPDATE users SET nick = ? WHERE id = ?').run(nick, id);
-        }
-        if (body.email != null) {
-          const email = String(body.email).trim();
-          if (email.length > 120 || /[\u0000-\u001f]/.test(email)) return json(res, 400, { error: 'Email must be at most 120 characters' });
-          db.prepare('UPDATE users SET email = ? WHERE id = ?').run(email, id);
-        }
-        db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, 'set', `user ${id} ${JSON.stringify(body)}`);
-        return json(res, 200, { ok: true });
+        const result = setUserFields({ db, addTransaction }, a, target, body);
+        return json(res, result.status, result.body);
       }
       if (body.action === 'revoke_sessions') {
         const revoked = revokeSessions('user_id = ?', id);
@@ -6014,7 +6037,7 @@ const server = http.createServer(async (req, res) => {
         revokeSessions('user_id = ?', id);
         db.prepare('DELETE FROM tourney_regs WHERE user_id=? AND tournament_id IN (SELECT id FROM tournaments WHERE chip_economy=0)').run(id);
         db.prepare('DELETE FROM friends WHERE user_id = ? OR friend_id = ?').run(id, id);
-        db.prepare(`UPDATE users SET banned = 1, deleted_at = datetime('now'),
+        db.prepare(`UPDATE users SET banned = 1, staff_role = NULL, deleted_at = datetime('now'),
           login = ?, nick = ?, email = '' WHERE id = ?`).run(`deleted:${id}:${target.login}`, `Deleted ${id}`, id);
         for (const client of wss.clients) {
           if (client.userId === id) {
@@ -6036,6 +6059,7 @@ const server = http.createServer(async (req, res) => {
         if (owned?.owner_id) organizerBilling.stopCash({ userId: owned.owner_id, tableId: b.id });
         db.prepare('DELETE FROM organizer_spin_schedule WHERE table_id=?').run(b.id);
         db.prepare('DELETE FROM tables WHERE id = ?').run(b.id);
+        db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, 'delete_table', String(b.id));
         invalidateCash(b.id);
         return json(res, 200, { ok: true });
       }
@@ -6115,6 +6139,7 @@ const server = http.createServer(async (req, res) => {
         if (event && (usesFormatPlayWallet(event) || isShortDeckBounty(event)))
           db.prepare("UPDATE tournaments SET enabled=0,status=CASE WHEN status IN ('registering','running') THEN 'cancelled' ELSE status END WHERE id=?").run(b.id);
         else db.prepare('DELETE FROM tournaments WHERE id = ?').run(b.id);
+        db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, 'delete_tournament', `${b.id}${event ? `: ${event.name}` : ''}`);
         return json(res, 200, { ok: true });
       }
       if (!requireManagement(a, 'tournaments-manager', 'admin_tournament_configure', res)) return;
@@ -6259,6 +6284,7 @@ const server = http.createServer(async (req, res) => {
         disposeTournamentRoom(id, { force: true });
       if (!saved.enabled && saved.status === 'registering') refundCancelledTournament(saved, 'Tournament cancelled');
       db.prepare('UPDATE tournaments SET target_tournament_id=?,play_money=? WHERE id=?').run(targetId||null,b.play_money||targetId?1:0,id);
+      db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, 'save_tournament', `${id}: ${saved.name}`);
       return json(res, 200, { ok: true, id });
     }
 
@@ -6272,7 +6298,11 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/admin/banners' && req.method === 'POST') {
       const a = requireAdmin(req, res); if (!a) return;
       const b = await readBody(req);
-      if (b.delete) { db.prepare('DELETE FROM banners WHERE id = ?').run(b.id); return json(res, 200, { ok: true }); }
+      if (b.delete) {
+        db.prepare('DELETE FROM banners WHERE id = ?').run(b.id);
+        db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, 'delete_banner', String(b.id));
+        return json(res, 200, { ok: true });
+      }
       if (b.id) {
         db.prepare('UPDATE banners SET slot=?,title=?,subtitle=?,image=?,link=?,enabled=?,sort=? WHERE id=?')
           .run(b.slot || 'home', b.title || '', b.subtitle || '', b.image || '', b.link || '', b.enabled === false ? 0 : 1, Number(b.sort) || 0, b.id);
@@ -6280,6 +6310,7 @@ const server = http.createServer(async (req, res) => {
         db.prepare('INSERT INTO banners (slot,title,subtitle,image,link,enabled,sort) VALUES (?,?,?,?,?,?,?)')
           .run(b.slot || 'home', b.title || '', b.subtitle || '', b.image || '', b.link || '', b.enabled === false ? 0 : 1, Number(b.sort) || 0);
       }
+      db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, 'save_banner', `${b.id || 'new'}: ${b.title || ''}${b.enabled === false ? ' (off)' : ''}`);
       return json(res, 200, { ok: true });
     }
 
@@ -6291,17 +6322,24 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/admin/missions' && req.method === 'POST') {
       const a = requireAdmin(req, res); if (!a) return;
       const b = await readBody(req);
-      if (b.delete) { db.prepare('DELETE FROM missions WHERE id = ?').run(b.id); return json(res, 200, { ok: true }); }
-      if (b.reset) {
-        db.prepare("DELETE FROM player_claims WHERE kind = 'mission' AND period_key LIKE ?").run(`mission:${b.id}:%`);
+      if (b.delete) {
+        db.prepare('DELETE FROM missions WHERE id = ?').run(b.id);
+        db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, 'delete_mission', String(b.id));
         return json(res, 200, { ok: true });
       }
+      if (b.reset) {
+        db.prepare("DELETE FROM player_claims WHERE kind = 'mission' AND period_key LIKE ?").run(`mission:${b.id}:%`);
+        db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, 'reset_mission', String(b.id));
+        return json(res, 200, { ok: true });
+      }
+      const missionId = b.id || `m${Date.now()}`;
       db.prepare(`INSERT INTO missions (id,title,description,goal,reward,reward_kind,active,sort)
         VALUES (?,?,?,?,?,?,?,?)
         ON CONFLICT(id) DO UPDATE SET title=excluded.title, description=excluded.description, goal=excluded.goal,
         reward=excluded.reward, reward_kind=excluded.reward_kind, active=excluded.active, sort=excluded.sort`)
-        .run(b.id || `m${Date.now()}`, b.title || 'Mission', b.description || '', Number(b.goal) || 1,
+        .run(missionId, b.title || 'Mission', b.description || '', Number(b.goal) || 1,
           Number(b.reward) || 100, b.reward_kind || 'USD', b.active === false ? 0 : 1, Number(b.sort) || 0);
+      db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, 'save_mission', `${missionId}: ${b.title || 'Mission'}, ${Number(b.reward) || 100} ${b.reward_kind || 'USD'}${b.active === false ? ' (off)' : ''}`);
       return json(res, 200, { ok: true });
     }
 
@@ -6326,49 +6364,11 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { ok: true });
     }
 
-    if (p === '/api/admin/settings' && req.method === 'POST') {
-      const a = requireAdmin(req, res); if (!a) return;
-      const b = await readBody(req);
-      if (!b || typeof b !== 'object' || Array.isArray(b)) return json(res, 400, { error: 'Settings must be an object' });
-      const invalid = validateCashDropSettings(b);
-      if (invalid.length) return json(res, 400, { error: invalid.join('; '), errors: invalid });
-      if (RETENTION_SETTING in b && !isValidRetention(b[RETENTION_SETTING])) {
-        return json(res, 400, { error: `${RETENTION_SETTING} must be a whole number from 1 to 50` });
-      }
-      if (STARTUP_CARD_SECONDS_SETTING in b && !isValidStartupCardSeconds(b[STARTUP_CARD_SECONDS_SETTING])) {
-        return json(res, 400, { error: `${STARTUP_CARD_SECONDS_SETTING} must be a whole number of seconds from 3 to 15` });
-      }
-      if (SHOWCASE_SETTING in b && typeof b[SHOWCASE_SETTING] !== 'boolean') {
-        return json(res, 400, { error: `${SHOWCASE_SETTING} must be true or false` });
-      }
-      for (const [k, v] of Object.entries(b)) setSetting(k, v);
-      if (['rake_percent', 'rake_cap', 'bot_speed_ms'].some(key => key in b)) {
-        for (const id of LIVE_TABLES.keys()) invalidateCash(id);
-      }
-      db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, 'settings', JSON.stringify(b));
-      return json(res, 200, { ok: true });
-    }
+    if (await handleAdminSettingsRoute(req, res, url)) return;
 
     if (p === '/api/admin/stuck-flows' && req.method === 'GET') {
       const a = requireAdmin(req, res); if (!a) return;
       return json(res, 200, listStuckFlows(db, Date.now()));
-    }
-
-    if (p === '/api/admin/settings') {
-      const a = requireAdmin(req, res); if (!a) return;
-      const rows = db.prepare('SELECT * FROM settings').all();
-      const out = {};
-      for (const r of rows) { try { out[r.key] = JSON.parse(r.value); } catch { out[r.key] = r.value; } }
-      // Only expose the configured organizer's sandbox switch on the operator listener.
-      const owner = process.env.GAMINGO_CATALOG_ORGANIZER_ID;
-      if (process.env.GAMINGO_FUN_JURISDICTION && /^[1-9][0-9]*$/.test(owner || '')) {
-        out['gamingo_platform_demo_' + owner] ??= process.env.GAMINGO_PLATFORM_DEMO_OWNER === owner;
-      }
-      out[SHOWCASE_SETTING] ??= SHOWCASE_ENV_DEFAULT;
-      const cashDrop = readCashDropConfig(getSetting);
-      out[CASHDROP_SETTING_KEYS.rate] ??= cashDrop.rate;
-      out[CASHDROP_SETTING_KEYS.amountBb] ??= cashDrop.amountBb;
-      return json(res, 200, { settings: out });
     }
 
     if (handleAdminAuditRoute(req, res, url)) return;
@@ -6381,6 +6381,7 @@ const server = http.createServer(async (req, res) => {
       const announcement = String(b.message || '').slice(0, 500);
       if (!announcement.trim()) return json(res, 400, { error: 'empty' });
       db.prepare('INSERT INTO chat_messages (user_id,nick,channel,message) VALUES (?,?,?,?)').run(a.id, a.nick, String(b.channel || 'lobby').slice(0, 30), announcement);
+      db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, 'announcement', announcement);
       return json(res, 200, { ok: true });
     }
 

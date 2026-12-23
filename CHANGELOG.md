@@ -1,3 +1,25 @@
+## A safer admin console
+
+- **Saving no longer undoes play.** Game settings sends only what you changed, so the jackpot keeps
+  what it earned while the page was open. The jackpot is now changed by an amount, with a reason.
+  Editing a player sends only the edited fields, and a balance change is refused if the balance moved
+  meanwhile.
+- **Settings are checked.** Each one has a plain name and a range; unknown names are refused.
+- **Every change is in the audit log**, now including announcements, promotions, missions, tournaments
+  and deleted tables.
+- **Support staff.** Users → More → Make support staff lets someone answer requests, handle reports and
+  chat, mute or sign out players, and read player accounts. They see hands without private cards, and
+  cannot act on reports or chat lines about administrators or other staff. Money, games, settings and roles stay with
+  administrators. Staff use the same private operator connection as administrators.
+- **An unreadable waiting count shows "?"** instead of 0.
+- **Finding things.** Users can be searched by ID. Reports, transactions and the audit log page back to
+  the oldest entry; tables and tournaments show 25 at a time.
+- Delete, ban, refund and role buttons moved under "More", the dashboard is shorter, and tables stack
+  into labelled cards on phones.
+
+API: `GET/POST /api/admin/settings` no longer returns or accepts counters such as `jackpot`; use
+`POST /api/admin/jackpot` with `amount` and `reason`.
+
 ## OpenPlayers rename
 
 The platform and desktop app are now called OpenPlayers (previously DanGG). Existing promo banners and a site name still set to DanGG are renamed on the next start. Both dangg.live and openplayers.live now serve the app directly at their own addresses.

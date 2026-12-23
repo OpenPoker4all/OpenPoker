@@ -58,3 +58,31 @@
   .own-split { grid-template-columns: 1fr; }
   .own-list { max-height: 320px; }
 }
+
+/* Long details (audit JSON, memos) wrap inside their column instead of pushing the last one off screen. */
+.admin-main .admin-table td { overflow-wrap: anywhere; }
+.admin-main .admin-table td .btn, .admin-main .admin-table td .tag { overflow-wrap: normal; white-space: nowrap; }
+.admin-root { display: contents; }
+.admin-pager { margin-top: 10px; }
+.admin-check { display: flex; gap: 8px; align-items: center; margin-top: 12px; color: #c9ccd6; font-size: 13px; }
+.admin-form label > .admin-input { width: 100%; }
+.admin-form label > small { display: block; margin-top: 4px; }
+details.admin-card > summary { cursor: pointer; color: #f6ead1; font-weight: 600; }
+.admin-more > summary { list-style: none; cursor: pointer; }
+.admin-more > summary::-webkit-details-marker { display: none; }
+.admin-main td > .row { flex-wrap: wrap; }
+.admin-more[open] { flex-basis: 100%; }
+.admin-more[open] > .row { flex-wrap: wrap; gap: 3px; margin-top: 4px; }
+
+/* Phones: each table row becomes a card of "heading: value" lines (headings from useTableLabels). */
+@media (max-width: 760px) {
+  .admin-root .admin-form { grid-template-columns: minmax(0, 1fr); }
+  .admin-root .admin-table thead { display: none; }
+  .admin-root .admin-table, .admin-root .admin-table tbody, .admin-root .admin-table tr { display: block; width: 100%; }
+  .admin-root .admin-table tr { padding: 9px 10px; border-bottom: 1px solid #2a2c35; box-sizing: border-box; }
+  .admin-root .admin-table td { display: block; padding: 3px 0; border: 0; overflow-wrap: anywhere; }
+  .admin-root .admin-table td[data-label] { position: relative; min-height: 18px; padding-left: 104px; }
+  .admin-root .admin-table td[data-label]::before { content: attr(data-label); position: absolute; left: 0; top: 5px; width: 96px; color: #8b90a0; font-size: 11px; }
+  .admin-main .row { flex-wrap: wrap; }
+  .admin-main .row > *, .admin-main .own-card > * { min-width: 0; max-width: 100%; }
+}

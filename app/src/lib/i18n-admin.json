@@ -1830,5 +1830,137 @@
   "Answer what players send from Help & Support; replies arrive in their Messages.": {
     "en": "Answer what players send from Help & Support; replies arrive in their Messages.",
     "ro": "Răspunde la ce trimit jucătorii din Ajutor și asistență; răspunsurile ajung în Mesajele lor."
+  },
+  "Support staff": {
+    "en": "Support staff",
+    "ro": "Echipa de suport"
+  },
+  "Make support staff": {
+    "en": "Make support staff",
+    "ro": "Adaugă la suport"
+  },
+  "Remove support staff": {
+    "en": "Remove support staff",
+    "ro": "Scoate de la suport"
+  },
+  "More": {
+    "en": "More",
+    "ro": "Mai mult"
+  },
+  "Search ID, login, nickname or email…": {
+    "en": "Search ID, login, nickname or email…",
+    "ro": "Caută după ID, login, poreclă sau email…"
+  },
+  "Cash table fee (%)": {
+    "en": "Cash table fee (%)",
+    "ro": "Taxa la mesele cash (%)"
+  },
+  "Share of each pot, 0 to 10.": {
+    "en": "Share of each pot, 0 to 10.",
+    "ro": "Partea din fiecare pot, de la 0 la 10."
+  },
+  "Highest fee per pot (cents)": {
+    "en": "Highest fee per pot (cents)",
+    "ro": "Taxa maximă pe pot (cenți)"
+  },
+  "300 means 3.00.": {
+    "en": "300 means 3.00.",
+    "ro": "300 înseamnă 3,00."
+  },
+  "Bot thinking time (milliseconds)": {
+    "en": "Bot thinking time (milliseconds)",
+    "ro": "Timpul de gândire al boților (milisecunde)"
+  },
+  "100 to 10,000. 1,000 is one second.": {
+    "en": "100 to 10,000. 1,000 is one second.",
+    "ro": "De la 100 la 10.000. 1.000 înseamnă o secundă."
+  },
+  "Starting balance for new players (cents)": {
+    "en": "Starting balance for new players (cents)",
+    "ro": "Soldul de început pentru jucătorii noi (cenți)"
+  },
+  "100,000 means 1,000 Play Money.": {
+    "en": "100,000 means 1,000 Play Money.",
+    "ro": "100.000 înseamnă 1.000 Play Money."
+  },
+  "Welcome bonus for new players (cents)": {
+    "en": "Welcome bonus for new players (cents)",
+    "ro": "Bonus de bun venit pentru jucătorii noi (cenți)"
+  },
+  "Added to the starting balance.": {
+    "en": "Added to the starting balance.",
+    "ro": "Se adaugă la soldul de început."
+  },
+  "Snapshots to keep": {
+    "en": "Snapshots to keep",
+    "ro": "Copii de siguranță păstrate"
+  },
+  "1 to 50. Older ones are removed.": {
+    "en": "1 to 50. Older ones are removed.",
+    "ro": "De la 1 la 50. Cele mai vechi sunt șterse."
+  },
+  "Site name": {
+    "en": "Site name",
+    "ro": "Numele site-ului"
+  },
+  "Maintenance mode: only administrators can use the site": {
+    "en": "Maintenance mode: only administrators can use the site",
+    "ro": "Mod de întreținere: doar administratorii pot folosi site-ul"
+  },
+  "Save settings": {
+    "en": "Save settings",
+    "ro": "Salvează setările"
+  },
+  "Undo changes": {
+    "en": "Undo changes",
+    "ro": "Anulează modificările"
+  },
+  "Change jackpot": {
+    "en": "Change jackpot",
+    "ro": "Modifică jackpotul"
+  },
+  "It grows as hands are played. Enter how much to add, or a minus amount to take away.": {
+    "en": "It grows as hands are played. Enter how much to add, or a minus amount to take away.",
+    "ro": "Crește pe măsură ce se joacă mâini. Introdu cât adaugi sau o sumă cu minus ca să scazi."
+  },
+  "Only the fields you change are saved. If the player won or spent chips while this was open, a balance change is refused.": {
+    "en": "Only the fields you change are saved. If the player won or spent chips while this was open, a balance change is refused.",
+    "ro": "Se salvează doar câmpurile modificate. Dacă jucătorul a câștigat sau a cheltuit jetoane între timp, schimbarea soldului este refuzată."
+  },
+  "Create organizer or creator": {
+    "en": "Create organizer or creator",
+    "ro": "Creează organizator sau creator"
+  },
+  "No open reports.": {
+    "en": "No open reports.",
+    "ro": "Nicio raportare deschisă."
+  },
+  "‹ Newer": {
+    "en": "‹ Newer",
+    "ro": "‹ Mai noi"
+  },
+  "Older ›": {
+    "en": "Older ›",
+    "ro": "Mai vechi ›"
+  },
+  "Export this page": {
+    "en": "Export this page",
+    "ro": "Exportă pagina"
+  },
+  "Largest single deposit (cents)": {
+    "en": "Largest single deposit (cents)",
+    "ro": "Cea mai mare depunere (cenți)"
+  },
+  "Most deposited per player per day (cents)": {
+    "en": "Most deposited per player per day (cents)",
+    "ro": "Depunerea maximă pe jucător pe zi (cenți)"
+  },
+  "Counted per UTC day.": {
+    "en": "Counted per UTC day.",
+    "ro": "Se numără pe zi UTC."
+  },
+  "Enter a site name.": {
+    "en": "Enter a site name.",
+    "ro": "Introdu numele site-ului."
   }
 }

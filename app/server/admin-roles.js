@@ -30,7 +30,7 @@ export function setAdminRole(actor, targetId, admin) {
       db.exec('ROLLBACK');
       return { status: 409, body: { error: LAST_ADMIN_ERROR } };
     }
-    db.prepare('UPDATE users SET is_admin = ? WHERE id = ?').run(admin ? 1 : 0, targetId);
+    db.prepare('UPDATE users SET is_admin = ?, staff_role = NULL WHERE id = ?').run(admin ? 1 : 0, targetId);
     db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)')
       .run(actor.login, admin ? 'grant_admin' : 'revoke_admin', `user ${targetId} (${target.login})`);
     db.exec('COMMIT');

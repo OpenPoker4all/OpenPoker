@@ -17,12 +17,13 @@ const ROUTE = '/api/admin/users';
 export const DEFAULT_LIMIT = 50;
 export const MAX_LIMIT = 200;
 export const MAX_QUERY_CHARS = 200;
-export const STATUSES = Object.freeze(['all', 'active', 'admin', 'organizer', 'creator', 'banned', 'muted']);
+export const STATUSES = Object.freeze(['all', 'active', 'admin', 'staff', 'organizer', 'creator', 'banned', 'muted']);
 
 const STATUS_SQL = Object.freeze({
   all: null,
   active: 'banned = 0',
   admin: 'is_admin = 1',
+  staff: 'staff_role IS NOT NULL',
   organizer: "(EXISTS(SELECT 1 FROM organizer_billing_memberships m WHERE m.user_id = users.id AND m.role = 'organizer') OR EXISTS(SELECT 1 FROM organizer_club_profiles p WHERE p.owner_id = users.id))",
   creator: "(EXISTS(SELECT 1 FROM organizer_billing_memberships m WHERE m.user_id = users.id AND m.role = 'contributor') OR EXISTS(SELECT 1 FROM marketplace_publishers p WHERE p.owner_user_id = users.id))",
   banned: 'banned = 1',
@@ -60,6 +61,8 @@ export function parseUsersQuery(searchParams) {
   };
 }
 
+const EXACT_ID = /^#?(\d{1,15})$/; // Players are told to send their account ID, often as "#123".
+const exactId = (q) => Number(EXACT_ID.exec(q)?.[1] ?? 0);
 const escapeLike = (s) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 function whereClause({ q, status }) {
@@ -67,7 +70,9 @@ function whereClause({ q, status }) {
   const params = [];
   if (STATUS_SQL[status]) where.push(STATUS_SQL[status]);
   if (q) {
-    where.push("(login LIKE ? ESCAPE '\\' OR nick LIKE ? ESCAPE '\\' OR COALESCE(email, '') LIKE ? ESCAPE '\\')");
+    const id = exactId(q);
+    if (id) params.push(id);
+    where.push(`(${id ? 'id = ? OR ' : ''}login LIKE ? ESCAPE '\\' OR nick LIKE ? ESCAPE '\\' OR COALESCE(email, '') LIKE ? ESCAPE '\\')`);
     const pattern = `%${escapeLike(q)}%`;
     params.push(pattern, pattern, pattern);
   }
@@ -81,7 +86,7 @@ function whereClause({ q, status }) {
 export function listUsers(db, filters) {
   const { sql, params } = whereClause(filters);
   const total = db.prepare(`SELECT COUNT(*) AS n FROM users ${sql}`).get(...params).n;
-  const rows = db.prepare(`SELECT * FROM users ${sql} ORDER BY id LIMIT ? OFFSET ?`).all(...params, filters.limit, filters.offset);
+  const rows = db.prepare(`SELECT * FROM users ${sql} ORDER BY (id = ?) DESC, id LIMIT ? OFFSET ?`).all(...params, exactId(filters.q), filters.limit, filters.offset);
   return { rows, total: Number(total) };
 }
 

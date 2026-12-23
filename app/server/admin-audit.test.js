@@ -60,7 +60,7 @@ test('parseLimit and parseAuditQuery validate input', () => {
   assert.equal(parseLimit('5'), 5);
   assert.equal(parseLimit('99999'), MAX_LIMIT);
   const ok = parseAuditQuery(new URLSearchParams('actor=%20bob%20&format=csv'));
-  assert.deepEqual(ok, { ok: true, filters: { actor: 'bob', action: '', q: '', limit: DEFAULT_LIMIT, format: 'csv' } });
+  assert.deepEqual(ok, { ok: true, before: null, filters: { actor: 'bob', action: '', q: '', limit: DEFAULT_LIMIT, format: 'csv' } });
   assert.equal(parseAuditQuery(new URLSearchParams('format=xml')).ok, false);
   assert.equal(parseAuditQuery(new URLSearchParams(`q=${'x'.repeat(201)}`)).ok, false);
 });
