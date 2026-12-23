@@ -119,6 +119,30 @@
       </div>
     </section>
 
+    <section class="wrap block proof" id="proof" aria-labelledby="proof-title">
+      <div class="head"><h2 id="proof-title">Don’t trust the shuffle. <em>Test it.</em></h2><p>For a player, open source means transparency. These are the lines that shuffle the cards at our poker tables, copied from <a href="https://github.com/OpenPoker4all/OpenPoker/blob/main/app/server/poker.js">app/server/poker.js</a>.</p></div>
+      <pre class="lines" tabindex="0" aria-label="The shuffle code"><code>const cryptoRng = () =&gt; randomInt(0, 2 ** 32) / 2 ** 32;
+
+export function shuffle(deck, rng = cryptoRng) {
+  for (let i = deck.length - 1; i &gt; 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return deck;
+}</code></pre>
+      <div class="trial" id="shuffleTest" hidden>
+        <canvas width="572" height="572" role="img" aria-label="A map of 52 cards by 52 places in the deck. It turns an even gold as the shuffles add up."></canvas>
+        <div>
+          <p class="tally"><b id="shuffleCount">0</b> shuffles in your browser</p>
+          <p>Each row is a card, each column a place in the deck. Dark means too rarely, pale means too often. Even gold means fair.</p>
+          <p id="shuffleResult">Press the button and watch the noise settle.</p>
+          <button type="button">Shuffle 100,000 decks</button>
+          <p class="note">Your browser runs the same steps with its own cryptographic random numbers. It shows that the method is even. It does not inspect our live server, and it is not a laboratory certificate.</p>
+          <p class="said" id="shuffleSaid" role="status"></p>
+        </div>
+      </div>
+    </section>
+
     <section class="wrap block" id="roles" aria-labelledby="roles-title">
       <div class="head">
         <h2 id="roles-title">There is a place for you</h2>
@@ -311,6 +335,7 @@ node openpoker.mjs sandbox</code></pre>
   </footer>
   <script src="/openpoker-calculator.js" defer></script>
   <script src="/openpoker-tabs.js" defer></script>
+  <script src="/openpoker-shuffle.js" type="module"></script>
   <script src="/openpoker-story.js" type="module"></script>
 </body>
 </html>

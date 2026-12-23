@@ -107,6 +107,21 @@ h3 { font-size: 1.3rem; line-height: 1.25; }
 .earn td { padding: 23px 24px 20px 0; color: var(--soft); vertical-align: top; }
 .earn td:last-child { width: 45%; padding-right: 0; }
 .earn b { display: block; color: var(--gold-light); font-size: 1.1rem; }
+.proof em { font-style: italic; }
+.lines { margin: 44px 0 0; padding: 26px 30px; overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); font: .98rem/1.7 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+.trial { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; align-items: center; margin-top: 44px; }
+.trial[hidden] { display: none; }
+.trial canvas { display: block; outline: 1px solid var(--line); width: 100%; height: auto; border-radius: 8px; }
+.trial p { margin-top: 18px; }
+.trial .tally { margin-top: 0; font-size: 1.2rem; }
+.trial .tally b { display: block; color: var(--gold-light); font: 500 clamp(2.8rem, 6.4vw, 5rem)/1 var(--display); font-variant-numeric: tabular-nums; }
+.trial #shuffleResult { min-height: 3.2em; }
+.trial button { margin-top: 24px; padding: 15px 26px; border: 0; border-radius: 8px; background: var(--red); color: #fff; font-family: inherit; font-size: 1.05rem; font-weight: 600; line-height: 1.2; cursor: pointer; }
+.trial button:hover { background: #dd2f3a; }
+.trial button:focus-visible { outline: 3px solid var(--gold-light); outline-offset: 3px; }
+.trial button:disabled { background: #4a3a30; cursor: default; }
+.trial .note { color: var(--soft); font-size: .95rem; }
+.said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .whys { display: grid; grid-template-columns: 1fr 1fr 1.35fr; gap: 48px; margin-top: 64px; }
 .whys p { margin-top: 12px; color: var(--soft); }
 
@@ -219,7 +234,7 @@ footer a { padding-block: 8px; }
   .bill { max-width: 560px; width: 100%; }
   .shot-phone { right: -10px; }
   .lineup a { grid-template-columns: 1fr 1fr; gap: 6px 24px; }
-  .steps, .whys { grid-template-columns: 1fr; gap: 36px; }
+  .steps, .whys, .trial { grid-template-columns: 1fr; gap: 36px; }
   .names { gap: 0 36px; }
   .names > div + div { padding-left: 36px; }
   #limits { grid-template-columns: 1fr; gap: 0; }

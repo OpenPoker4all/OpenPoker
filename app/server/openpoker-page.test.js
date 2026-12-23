@@ -5,6 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { marketplaceCommissionCents } from './marketplace-commerce.js';
 import { ORGANIZER_TARIFFS } from './organizer-billing.js';
+import { browserRng, countShuffles, furthest, shade, shuffle as pageShuffle, CARDS } from '../public/openpoker-shuffle.js';
+import { shuffle } from './poker.js';
 import { chips, SLICES } from '../public/openpoker-stage.js';
 import { ECOSYSTEM_TARIFFS, tournamentPlayerFeeCents } from './ecosystem-plugins.js';
 
@@ -39,6 +41,34 @@ test('who earns what matches the commission and the membership price', () => {
   assert.ok(idea.includes(`$${ORGANIZER_TARIFFS.membership / 100}-a-month`));
   assert.match(idea, /It is not cash/);
   assert.match(idea, /Fixes are not paid/);
+});
+
+const seeded = (seed) => () => { seed = seed * 16807 % 2147483647; return seed / 2147483647; };
+const freshDeck = () => Array.from({ length: CARDS }, (_, i) => i);
+
+test('the shuffle test follows the server shuffle step for step', () => {
+  for (const seed of [1, 77, 90210]) assert.deepEqual(pageShuffle(freshDeck(), seeded(seed)), shuffle(freshDeck(), seeded(seed)));
+});
+
+test('the shuffle lines on the page are the server lines', () => {
+  const shown = html.match(/<pre class="lines"[^>]*><code>([\s\S]*?)<\/code>/)[1].replaceAll('&gt;', '>');
+  const server = fs.readFileSync(path.join(import.meta.dirname, 'poker.js'), 'utf8');
+  for (const part of shown.split('\n\n')) assert.ok(server.includes(part), part);
+});
+
+test('the shuffle count adds up and measures how uneven it is', () => {
+  const counts = new Uint32Array(CARDS * CARDS);
+  countShuffles(counts, 200, seeded(5));
+  for (let c = 0; c < CARDS; c++) assert.equal(counts.slice(c * CARDS, (c + 1) * CARDS).reduce((a, b) => a + b), 200);
+  assert.equal(furthest(new Uint32Array(CARDS * CARDS).fill(10), 520), 0);
+  assert.equal(furthest(new Uint32Array(CARDS * CARDS).fill(10).with(3, 15), 520), 50);
+  assert.equal(shade(1), 'rgb(231 182 75)');
+});
+
+test('the browser random source stays from 0 up to, not including, 1', () => {
+  const fill = (value) => ({ getRandomValues: (words) => words.fill(value) });
+  assert.equal(browserRng(fill(0))(), 0);
+  assert.ok(browserRng(fill(2 ** 32 - 1))() < 1);
 });
 
 test('every local file and section the page names exists', () => {
