@@ -195,13 +195,14 @@ test('a full target still converts the entry of a winner who is already in it', 
   } finally { db.close(); }
 });
 
-test('when the earlier entry cannot be refunded it stands and the ticket stays issued', () => {
+test('when the earlier entry cannot be refunded it stands and the ticket becomes a value ticket', () => {
   for (const refundPriorEntry of [undefined, () => false]) {
     const db = fixture();
     try {
       alreadyEntered(db);
-      assert.deepEqual(registerSatelliteTarget(db, { userId: 1, sourceTournamentId: 'sat', refundPriorEntry }), { status: 'already_registered', targetTournamentId: 'major' });
+      assert.deepEqual(registerSatelliteTarget(db, { userId: 1, sourceTournamentId: 'sat', refundPriorEntry }), { status: 'converted', targetTournamentId: 'major' });
       assert.equal(db.prepare('SELECT entry_id FROM tourney_regs WHERE tournament_id=? AND user_id=1').get('major').entry_id, 'paid-entry');
+      assert.equal(seat(db).kind, 'value');
       assert.equal(db.prepare('SELECT tickets FROM users WHERE id=1').get().tickets, 1);
     } finally { db.close(); }
   }
@@ -213,7 +214,7 @@ test('a seat already won through another satellite is not refunded', () => {
     alreadyEntered(db, 'satellite:other:1');
     let asked = 0;
     const result = registerSatelliteTarget(db, { userId: 1, sourceTournamentId: 'sat', refundPriorEntry: () => { asked += 1; return true; } });
-    assert.deepEqual(result, { status: 'already_registered', targetTournamentId: 'major' });
+    assert.deepEqual(result, { status: 'converted', targetTournamentId: 'major' });
     assert.equal(asked, 0, 'there is no paid entry to give back');
     assert.equal(db.prepare('SELECT tickets FROM users WHERE id=1').get().tickets, 1);
   } finally { db.close(); }
@@ -266,6 +267,30 @@ for (const [label, target] of [
     } finally { db.close(); }
   });
 }
+
+// Two house satellites can feed one event, so the same player may win both.
+test('a second house seat in the same target becomes a value ticket and the first seat stands', () => {
+  const db = fixture();
+  try {
+    db.prepare(`INSERT INTO tournaments SELECT 'sat2',target_tournament_id,mode,status,enabled,chip_economy,play_money,private,ruleset,
+      start_at,max_players,entrants,buyin,fee,starting_stack,name,owner_id FROM tournaments WHERE id='sat'`).run();
+    assert.equal(registerSatelliteTarget(db, { userId: 1, sourceTournamentId: 'sat' }).status, 'registered');
+    db.prepare('UPDATE users SET tickets=tickets+1 WHERE id=1').run();
+    db.prepare(`INSERT INTO transactions(user_id,kind,currency,amount,balance_after,memo,session_id,reference,tournament_id)
+      VALUES(1,'satellite_win','TICKET',1,1,'Satellite ticket','source-entry-2','satellite:ticket:sat2','sat2')`).run();
+
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      assert.deepEqual(registerSatelliteTarget(db, { userId: 1, sourceTournamentId: 'sat2' }), { status: 'converted', targetTournamentId: 'major' });
+    }
+
+    const spare = db.prepare("SELECT kind,state,value FROM user_tickets WHERE source_reference='satellite:ticket:sat2'").get();
+    assert.deepEqual({ ...spare }, { kind: 'value', state: 'issued', value: 1100 });
+    assert.equal(seat(db).state, 'redeemed');
+    assert.equal(db.prepare('SELECT entry_id FROM tourney_regs WHERE user_id=1').get().entry_id, 'satellite:sat:1');
+    assert.equal(db.prepare('SELECT tickets FROM users WHERE id=1').get().tickets, 1, 'the player keeps the spare ticket');
+    assert.equal(db.prepare("SELECT entrants FROM tournaments WHERE id='major'").get().entrants, 3, 'one player, one entry');
+  } finally { db.close(); }
+});
 
 test('a seat for a USD target never converts', () => {
   const db = fixture({ status: 'running' });

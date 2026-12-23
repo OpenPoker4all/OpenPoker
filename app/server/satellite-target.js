@@ -88,7 +88,11 @@ export function registerSatelliteTarget(db, { userId, sourceTournamentId, runKey
     if (target && (registered || Number(target.entrants) < Number(target.max_players))) {
       const paidForIt = registered && !String(registered.entry_id || '').startsWith('satellite:');
       if (paidForIt && refundPriorEntry?.(target) === true) registered = null;
-      if (registered) {
+      // A house satellite's spare seat is worth its value at once: the player cannot sit twice, and
+      // the ticket would be useless once this target has run. An organizer's is paid out instead.
+      if (registered && source.owner_id == null && convertSeatTicket(db, { userId, sourceReference: ticketReference, tournament: target })) {
+        status = 'converted'; detail = 'Winner already held a seat in the target; the spare seat became a value ticket.';
+      } else if (registered) {
         status = 'already_registered'; detail = 'Winner was already registered; awarded ticket remains issued.';
       } else {
         const wallet = db.prepare('SELECT tickets FROM users WHERE id=?').get(userId);
