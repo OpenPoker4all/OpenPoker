@@ -493,7 +493,7 @@ export class TournamentRoom {
       for (const [i,p] of field.entries()) {
         const flightCount = Math.ceil(field.length / this.seats);
         const t = this.ensureFlight(1 + i % flightCount);
-        const result = t.sit(p,null,p.stack);
+        const result = t.sit({...p,isBot:!!(p.isBot || p.scheduleBot)},null,p.stack);
         if (!result.ok) throw new Error(result.error);
         if (!p.isBot) this.ops.notifyPlayer(p.id,{type:'table_move',tableId:t.cfg.id,reason:repeat?'flip':'go'});
       }
@@ -895,7 +895,7 @@ export class TournamentRoom {
     if (!this.flipping || this.flipRound !== 1) return;
     for (const {player} of table.occupiedSeats()) {
       if (!player.isBot || this.flipRoster.some(p => p.id === player.id)) continue;
-      this.flipRoster.push({id:player.id, nick:player.nick, isBot:true, stack:table.cfg.max_buyin, index:this.flightIndexOf(table.cfg.id)});
+      this.flipRoster.push({id:player.id, nick:player.nick, isBot:true, scheduleBot:!!player.scheduleBot, stack:table.cfg.max_buyin, index:this.flightIndexOf(table.cfg.id)});
     }
   }
 
@@ -993,7 +993,7 @@ export class TournamentRoom {
       result = table.sit({ id: player.id, nick: player.nick, avatar: player.avatar || '', isBot:!!player.scheduleBot, scheduleBot:!!player.scheduleBot }, drawSeat(table, null, avoid), stack);
     } finally { table.holdStart = hold; }
     if (!result.ok) return { ok: false, response: result };
-    if (this.flipping) this.flipRoster.push({id:player.id,nick:player.nick,avatar:player.avatar,stack:stack ?? table.cfg.max_buyin,index});
+    if (this.flipping) this.flipRoster.push({id:player.id,nick:player.nick,avatar:player.avatar,scheduleBot:!!player.scheduleBot,stack:stack ?? table.cfg.max_buyin,index});
     return { ok: true, table, response: { ok: true, tableId: table.cfg.id, index, seat: result.seat } };
   }
 
@@ -1191,7 +1191,7 @@ export class TournamentRoom {
         const p = seat.player;
         if (!p) continue;
         if (handLive || hasChipsBehind(p)) {
-          alive.push({ id: p.id, nick: p.nick, isBot: !!p.isBot, stack: p.stack, bounty: p.bounty, tableId: flight.id, index: flight.index });
+          alive.push({ id: p.id, nick: p.nick, isBot: !!p.isBot, scheduleBot: !!p.scheduleBot, stack: p.stack, bounty: p.bounty, tableId: flight.id, index: flight.index });
         }
       }
     }

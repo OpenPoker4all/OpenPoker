@@ -1782,3 +1782,24 @@ test('voiding a live hand keeps its number and dealer on repeated restarts', () 
   assert.equal(second.handNo, 2);
   assert.notEqual(second.button, button);
 });
+
+for (const flipStages of [1, 2]) test(`scheduled bots keep their identity from Flip to Go (${flipStages} stage)`, () => {
+  const {room,tables} = liveHarness({seats:2,mode:'FLIP',settleRoom:true});
+  room.tournament.flipStages = flipStages;
+  room.seatRegistrants(field(4).map(p => ({...p, scheduleBot:true})), {stack:1500});
+  const seated = () => [...tables.values()].flatMap(t => t.occupiedSeats().map(s => s.player));
+  const checked = new Set();
+  let now = Date.now();
+  for(let i=0;i<30000 && !room.goPlaces;i++) {
+    now += 1000;
+    for(const table of [...tables.values()]) table.tick(now);
+    room.sweep();
+    if (checked.has(room.flipRound)) continue;
+    checked.add(room.flipRound);
+    assert.ok(seated().every(p => p.isBot && p.scheduleBot), `round ${room.flipRound}`);
+  }
+  assert.ok(room.goPlaces >= 2);
+  assert.ok(seated().length >= 2);
+  assert.ok(seated().every(p => p.isBot && p.scheduleBot), 'Go seats');
+  assert.ok(room.alivePlayers().every(p => p.scheduleBot));
+});
