@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { marketplaceAuthDestination, resolveEntryRoute } from '../src/lib/entryRoute.ts';
+import { readFileSync } from 'node:fs';
+import { isTableDestination, marketplaceAuthDestination, resolveEntryRoute } from '../src/lib/entryRoute.ts';
 
 test('clean marketplace and owner URLs survive a direct visit or refresh', () => {
   assert.equal(resolveEntryRoute('', '/marketplace', '', '/'), '/marketplace');
@@ -75,4 +76,22 @@ test('explicit Poker links survive direct visits and sign-in while ordinary logi
   assert.equal(resolveEntryRoute('', '/', '?play=1&game=plo', '/'), poker);
   assert.equal(marketplaceAuthDestination(poker), poker);
   assert.equal(marketplaceAuthDestination('/login'), null);
+});
+
+test('a shared table link keeps its table through guest entry, log in and sign-up, only to watch', () => {
+  assert.equal(marketplaceAuthDestination('/table/nlh-gold-01?observe=1'), '/table/nlh-gold-01?observe=1');
+  assert.equal(marketplaceAuthDestination('/table/nlh-gold-01'), '/table/nlh-gold-01?observe=1');
+  // A link must not spend a newcomer's balance: its buy-in, seat and entry intent are not carried over.
+  assert.equal(marketplaceAuthDestination('/table/nlh-gold-01?buyin=5000&seat=2&spinEntry=x'), '/table/nlh-gold-01?observe=1');
+  for (const route of ['/table', '/table/', '/table/a/b', '/table/..%2Fadmin', '/table/' + 'a'.repeat(121), '/login?returnTo=table']) {
+    assert.equal(marketplaceAuthDestination(route), null, route);
+  }
+  assert.equal(isTableDestination('/table/nlh-gold-01?observe=1'), true);
+  for (const route of [null, '/', '/tournaments?id=cup']) assert.equal(isTableDestination(route), false);
+});
+
+test('a visitor who could not get a guest account is not sent to a table that needs one', () => {
+  const login = readFileSync(new URL('../src/pages/Login.tsx', import.meta.url), 'utf8');
+  assert.match(login, /const entered = await enterGuest\(\);/);
+  assert.match(login, /entered \|\| !isTableDestination\(target\) \? target : null/);
 });

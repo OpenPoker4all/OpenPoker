@@ -52,6 +52,8 @@ export function createManagementRoutes({ db, commerce, policy, billing, json, re
           const publisher = commerce.publisherForUser(user.id);
           const health = publisher ? commerce.publisherOfferHealth(publisher.id) : null;
           json(res, 200, { publisher, balance: health ? health.balance : null, offers: health ? health.offers : [],
+            sales: publisher ? commerce.publisherSales(publisher.id) : null,
+            membership_active: billing ? billing.account(user.id).memberships.contributor.active : true,
             submission_enabled: true, checkout_enabled: Boolean(autoCheckoutEnabled()) });
           return true;
         }

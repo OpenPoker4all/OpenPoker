@@ -110,7 +110,7 @@ export function EcosystemShowcase({ onNavigate, onSelectProduct }: {
             <div className="mp-eco-card-head">
               <span className="mp-eyebrow">{plugin.tier.toUpperCase()} · {plugin.creator_name}</span>
               <span className={`mp-eco-status ${plugin.paused_low_credits ? 'mp-eco-paused' : 'mp-eco-live'}`}>
-                {plugin.paused_low_credits ? 'Paused (Low Creator Credits)' : plugin.play_money_free ? 'Play Money Free' : 'Organizer Asset'}
+                {plugin.availability_state === 'paused_membership' ? 'Sales paused (Creator membership expired)' : plugin.paused_low_credits ? 'Paused (Low Creator Credits)' : plugin.play_money_free ? 'Play Money Free' : 'Organizer Asset'}
               </span>
             </div>
             <h3>{plugin.name}</h3>

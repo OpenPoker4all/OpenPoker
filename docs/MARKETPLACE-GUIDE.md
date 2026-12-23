@@ -75,7 +75,7 @@ Every plugin merged into `OpenPoker` can be tested **100% free in Play Money** b
 
 ## Creator offers and Organizer websites
 
-1. A Creator with an active Contributor membership and approved publisher profile submits a tested OpenPoker pull request in Creator Studio. Include the plugin ID and reproduction steps.
+1. A Creator with an active Creator membership and approved publisher profile submits a tested OpenPoker pull request in Creator Studio. Include the plugin ID and reproduction steps.
 2. In Admin Marketplace → Plugins, verify authorship, the merged commit and CI. Deploy its matching reviewed plugin registration before publishing. Each newly published version starts at **Request a quote**.
 3. For a paid license, review the recorded publisher, enter a one-time USD price and reason, confirm, then select **Create one-time offer**. This binds the publisher to the product. A listing alone does not charge a buyer.
 4. Configure the Creator’s live NervixPay connection and commission credits. For a signed webhook, register the HTTPS endpoint `/api/webhooks/nervixpay/marketplace` for [NervixPay payment.paid](https://nervixpay.live/docs/integrations/webhooks). Keep the signing secret in the server secret store. Supply `OPENPLAYERS_MARKETPLACE_MERCHANT_SECRETS` as a JSON object keyed by merchant ID, with each merchant’s own signing secret as its value. Never share operator webhook credentials with a Creator.

@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { contributorApi, type Contribution } from '../lib/contributor-api';
 import { useApp } from '../lib/store';
+import type { PublisherAccount } from '../lib/marketplace-api';
+import { useCreatorAccount } from '../lib/useCreatorAccount';
 import { PLUGIN_ID_PATTERN } from '../lib/contributorRules';
 import '../contributor.css';
 
@@ -9,14 +11,31 @@ const MAX_OFFER_CENTS = 9_000_000_000;
 // Both targets are sibling panels on the Creator Studio page, the only place this workspace is shown to creators.
 const showPanel = (id: string) => document.getElementById(id)?.scrollIntoView({ block: 'start' });
 
-/** The server refuses a submission without both; say so before the creator fills in the form. */
-function SubmissionRequirements() {
+type StepState = { done: boolean; label: string };
+function Step({ title, state, children }: { title: string; state?: StepState; children: ReactNode }) {
+  return <li className={state?.done ? 'is-done' : undefined}>
+    <strong>{title}</strong> {state && <span className="contributor-step-state">{state.done && <span aria-hidden="true">✓ </span>}{state.label}</span>} {children}
+  </li>;
+}
+
+const PUBLISHER_STEP: Record<NonNullable<PublisherAccount['publisher']>['status'], string> = {
+  pending: 'Waiting for the team', approved: 'Approved', suspended: 'Suspended', rejected: 'Rejected',
+};
+
+/** The server refuses a submission without the first two; show where the creator stands before they fill in the form. */
+function SubmissionRequirements({ userId, submitted }: { userId: number; submitted: boolean }) {
+  const { account } = useCreatorAccount(userId);
+  const status = account?.publisher?.status;
+  // No status is shown until the account has loaded: an unknown step is not an open one.
+  const membership = account ? { done: account.membership_active, label: account.membership_active ? 'Active' : 'Not active' } : undefined;
+  const publisher = account ? { done: status === 'approved', label: status ? PUBLISHER_STEP[status] : 'Not registered' } : undefined;
+  const ready = !!membership?.done && !!publisher?.done;
   return <section className="contributor-steps" aria-labelledby="contributor-steps-title">
-    <h3 id="contributor-steps-title">Before you can submit</h3>
+    <h3 id="contributor-steps-title">{ready ? 'You can submit' : 'Before you can submit'}</h3>
     <ol>
-      <li><strong>Creator membership.</strong> Activate it with service credits. <button type="button" className="mp-button mp-button-secondary" onClick={() => showPanel('creator-membership')}>Go to membership</button></li>
-      <li><strong>Approved publisher profile.</strong> Register it, then wait for the team to approve it. <button type="button" className="mp-button mp-button-secondary" onClick={() => showPanel('marketplace-publisher-title')}>Go to publisher profile</button></li>
-      <li><strong>A tested pull request.</strong> Then submit it with the form below. Submitting is free.</li>
+      <Step title="Creator membership." state={membership}>{!membership?.done && <>Activate it with service credits. <button type="button" className="mp-button mp-button-secondary" onClick={() => showPanel('creator-membership')}>Go to membership</button></>}</Step>
+      <Step title="Approved publisher profile." state={publisher}>{!publisher?.done && <>{status ? '' : 'Register it, then wait for the team to approve it. '}<button type="button" className="mp-button mp-button-secondary" onClick={() => showPanel('marketplace-publisher-title')}>Go to publisher profile</button></>}</Step>
+      <Step title="A tested pull request." state={submitted ? { done: true, label: 'Submitted' } : undefined}>{!submitted && 'Then submit it with the form below. Submitting is free.'}</Step>
     </ol>
   </section>;
 }
@@ -57,14 +76,14 @@ export function ContributorWorkspace({ admin = false }: { admin?: boolean }) {
     catch (e) { setError(e instanceof Error ? e.message : 'Request failed.'); }
     finally { lock.current = false; setBusy(false); }
   }
-  if (!user || user.is_guest) return <p>Sign in to a registered account to view your Contributor workspace.</p>;
-  return <section id={admin ? undefined : 'creator-submissions'} className="contributor-workspace" aria-label={admin ? 'Contributor review queue' : 'Contributor workspace'}>
-    <h2>{admin ? 'Contributor review queue' : 'Build and test in Play Money'}</h2>
+  if (!user || user.is_guest) return <p>Sign in to a registered account to view your Creator workspace.</p>;
+  return <section id={admin ? undefined : 'creator-submissions'} className="contributor-workspace" aria-label={admin ? 'Creator review queue' : 'Creator workspace'}>
+    <h2>{admin ? 'Creator review queue' : 'Build and test in Play Money'}</h2>
     {!admin && <>
-      <SubmissionRequirements />
-      <p>Develop browser features, server rules and new games in your own clone. Local development and Play Money testing are free. Submitting for official review requires an active $9/month Contributor membership and an approved publisher profile registered to this account.</p>
+      <SubmissionRequirements userId={user.id} submitted={rows.some((row) => ['submitted', 'approved', 'published'].includes(row.status))} />
+      <p>Develop browser features, server rules and new games in your own clone. Local development and Play Money testing are free. Submitting for official review requires an active $9/month Creator membership and an approved publisher profile registered to this account.</p>
       <ol><li>Clone OpenPlayers, install its dependencies and run <code>cd app && pnpm sandbox</code>.</li><li>Implement your feature, add tests and a free Play Money entry point.</li><li>Open a ready-for-review GitHub PR targeting OpenPoker <code>main</code>. Submit the exact commit only after its PR CI passes.</li><li>After the PR is merged, its plugin registration must be included in the running release before an admin can publish the free listing.</li></ol>
-      <p><a href={`${REPO}/blob/main/docs/CONTRIBUTOR_SANDBOX.md`} target="_blank" rel="noreferrer">Contributor guide</a> · <a href={`${REPO}/compare`} target="_blank" rel="noreferrer">Open a pull request</a></p>
+      <p><a href={`${REPO}/blob/main/docs/CONTRIBUTOR_SANDBOX.md`} target="_blank" rel="noreferrer">Creator guide</a> · <a href={`${REPO}/compare`} target="_blank" rel="noreferrer">Open a pull request</a></p>
       <p>Local testing, PR merge, release registration, listing publication, and any paid offer are separate decisions. None guarantees a sale or earnings. These records belong to this installation.</p>
       <form onSubmit={(event) => { event.preventDefault(); void action(() => contributorApi.submit(form), 'Commit submitted for review.'); }}>
         <fieldset disabled={busy}>
@@ -86,7 +105,7 @@ export function ContributorWorkspace({ admin = false }: { admin?: boolean }) {
       <p className="contributor-notes">{row.notes}</p>{row.reason && <p><strong>Review:</strong> {row.reason}</p>}
       {admin && ['submitted', 'approved', 'published'].includes(row.status) && <fieldset disabled={busy}>
         <label>Review reason<textarea maxLength={2000} value={reasons[row.id] || ''} onChange={(e) => setReasons({ ...reasons, [row.id]: e.target.value })} /></label>
-        {row.status === 'submitted' && <label className="contributor-check"><input type="checkbox" checked={confirmed[row.id] || false} onChange={(e) => setConfirmed({ ...confirmed, [row.id]: e.target.checked })} />I verified that the PR author owns this contributor account and reviewed the implementation.</label>}
+        {row.status === 'submitted' && <label className="contributor-check"><input type="checkbox" checked={confirmed[row.id] || false} onChange={(e) => setConfirmed({ ...confirmed, [row.id]: e.target.checked })} />I verified that the PR author owns this Creator account and reviewed the implementation.</label>}
         {row.status === 'published' && <>
           <label>One-time offer price (USD)<input type="number" min="0.01" max="90000000" step="0.01" inputMode="decimal" required value={offerPrices[row.id] || ''} onChange={(e) => { setOfferConfirmed({ ...offerConfirmed, [row.id]: false }); setOfferPrices({ ...offerPrices, [row.id]: e.target.value }); }} /></label>
           <label className="contributor-check"><input type="checkbox" checked={offerConfirmed[row.id] || false} onChange={(e) => setOfferConfirmed({ ...offerConfirmed, [row.id]: e.target.checked })} />I explicitly authorize a one-time USD offer assigned to the publisher recorded on this submission. This does not promise a sale or earnings.</label>

@@ -44,7 +44,7 @@ try {
   const guestPage = await pageFor(guest.token, '/?game=holdem');
   await guestPage.waitForSelector('.game-tabs,.mobile-shell');
   assert.equal(await guestPage.$('.platform-tabs'), null);
-  checks.push('Guest Play Money session has no Contributor, Organiser or Marketplace tabs.');
+  checks.push('Guest Play Money session has no Creator, Organizer or Marketplace tabs.');
   const member = await call('/api/auth/register', { login: 'contributor_browser', nick: 'Contributor Browser', password: 'browser-test-password' });
   const page = await pageFor(member.token, '/contributor');
   await page.goto(sandbox.url + '/#/my-page?tab=overview'); await page.waitForSelector('.ls-content:not([inert])');
@@ -73,9 +73,9 @@ try {
   await page.waitForSelector('.mpp-portrait');
   await page.setViewport({ width: 1440, height: 1000 });
   await page.waitForFunction(() => !document.querySelector('.pshell'));
-  await button(page, '.profile-role-guide', 'Open Contributor workspace');
-  await page.waitForSelector('section[aria-label="Contributor membership and credits"]');
-  assert.equal(await page.$('section[aria-label="Contributor membership and credits"] [aria-label="Cash hourly rate"]'), null);
+  await button(page, '.profile-role-guide', 'Open Creator workspace');
+  await page.waitForSelector('section[aria-label="Creator membership and credits"]');
+  assert.equal(await page.$('section[aria-label="Creator membership and credits"] [aria-label="Cash hourly rate"]'), null);
   await page.goto(sandbox.url + '/#/organiser?tab=my-tables'); await page.waitForSelector('.ls-content:not([inert])');
   await page.waitForSelector('section[aria-label="Organizer workspace"]');
   await button(page, 'section[aria-label="Organizer workspace"]', 'Create tournament');
@@ -84,23 +84,23 @@ try {
   assert.match(await page.$eval('#host-dialog-title', node => node.textContent), /tournament/);
   await page.goto(sandbox.url + '/#/contributor'); await page.waitForSelector('.ls-content:not([inert])');
   checks.push('Profile guides all three roles, uploaded avatar previews and persists, and management stays inside each workspace.');
-  await page.waitForSelector('section[aria-label="Contributor workspace"] form');
+  await page.waitForSelector('section[aria-label="Creator workspace"] form');
   assert.equal(await page.$('.platform-tabs'), null, 'Workspace tabs must not sit above the app chrome');
   await page.evaluate(() => window.dispatchEvent(new Event('gg:quickmenu')));
   await page.waitForSelector('.quick-workspace');
-  assert.deepEqual(await page.$$eval('.quick-workspace b', (nodes) => nodes.map((n) => n.textContent)), ['Marketplace', 'Contributor', 'Organiser']);
+  assert.deepEqual(await page.$$eval('.quick-workspace b', (nodes) => nodes.map((n) => n.textContent)), ['Marketplace', 'Creator', 'Organizer']);
   await page.evaluate(() => document.querySelector('.quick-close')?.click());
   await page.waitForFunction(() => !document.querySelector('.quick-menu'));
   assert.match(await page.$eval('.contributor-workspace', (node) => node.textContent), /pnpm sandbox/);
-  for (const [selector, value] of [['input[pattern]', 'test-plugin'], ['input[type=url]', 'https://github.com/OpenPoker4all/OpenPoker/pull/219'], ['textarea', 'Tested both browser and server changes in Play Money.']]) await page.type(`section[aria-label="Contributor workspace"] ${selector}`, value);
-  await button(page, 'section[aria-label="Contributor workspace"]', 'Submit for approval');
-  await page.waitForFunction(() => [...document.querySelectorAll('[role=alert]')].some(node => node.textContent.includes('Contributor membership required')));
+  for (const [selector, value] of [['input[pattern]', 'test-plugin'], ['input[type=url]', 'https://github.com/OpenPoker4all/OpenPoker/pull/219'], ['textarea', 'Tested both browser and server changes in Play Money.']]) await page.type(`section[aria-label="Creator workspace"] ${selector}`, value);
+  await button(page, 'section[aria-label="Creator workspace"]', 'Submit for approval');
+  await page.waitForFunction(() => [...document.querySelectorAll('[role=alert]')].some(node => node.textContent.includes('Creator membership required')));
   checks.push('Registered account sees all three workspaces; free account submission is rejected without a charge.');
   const ax = await page.accessibility.snapshot();
   assert.match(JSON.stringify(ax), /Submit for approval/);
   for (const width of [320, 375, 768, 1024, 1440]) {
     await page.setViewport({ width, height: 1000 });
-    await page.waitForSelector('section[aria-label="Contributor workspace"]');
+    await page.waitForSelector('section[aria-label="Creator workspace"]');
     assert.ok(await page.$eval('.contributor-workspace', (node) => node.scrollWidth <= node.clientWidth + 1), `Workspace overflow at ${width}`);
     // Phones hide the desktop account menu; their entry point is the My Page hub,
     // checked below. Only desktop widths owe an account-menu layout.
@@ -193,7 +193,7 @@ try {
     return request.continue();
   });
   await button(adminPage, '.ma-tabs', 'Plugins');
-  await adminPage.waitForSelector('section[aria-label="Contributor review queue"]');
+  await adminPage.waitForSelector('section[aria-label="Creator review queue"]');
   const field = '.contributor-workspace article fieldset';
   await adminPage.waitForSelector(field);
   await adminPage.type(field+' textarea','Reviewed offer');

@@ -12,6 +12,11 @@ test('club visitors see membership options before chip controls and a matching-a
   assert.ok(page.includes('matching decimal'));
   // A free Club folds the verified membership away and shows it only when checkout can open.
   assert.ok(page.includes('selected.verifiedMembershipAvailable && <details className="org-optional">'));
+  // A paid Club says entry is closed instead of offering a checkout that cannot open.
+  const closed = page.indexOf('!selected.paidEntryAvailable ?');
+  assert.ok(closed > 0 && closed < page.indexOf('Continue to verified'));
+  // A declined player reads only the Organizer's answer, not that entry is closed as well.
+  assert.ok(page.includes("selected.membershipStatus === 'rejected' ? null : !selected.paidEntryAvailable ?"));
 });
 
 test('checkout preserves verification retry and redirects only after server settlement', () => {

@@ -174,7 +174,16 @@ export type PublisherOfferHealth = {
   required_commission_cents: number;
   available_cents: number;
 };
-export type PublisherAccount = { publisher: MarketplacePublisher | null; balance: PublisherBalance | null; offers?: PublisherOfferHealth[]; submission_enabled: boolean; checkout_enabled: false };
+export type PublisherSale = {
+  product_id: string; product_name: string; status: 'paid' | 'payment_review' | 'refunded';
+  price_cents: number; commission_cents: number; paid_at: string;
+};
+export type PublisherSales = {
+  paid_count: number; gross_cents: number; commission_cents: number; net_cents: number;
+  refunded_count: number; refunded_cents: number; review_count: number; review_cents: number;
+  recent: PublisherSale[];
+};
+export type PublisherAccount = { publisher: MarketplacePublisher | null; balance: PublisherBalance | null; offers?: PublisherOfferHealth[]; sales: PublisherSales | null; membership_active: boolean; submission_enabled: boolean; checkout_enabled: false };
 
 async function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   const token = getToken();

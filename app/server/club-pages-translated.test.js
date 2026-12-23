@@ -136,6 +136,14 @@ test('the install captions picked in code are translated too', () => {
   assert.deepEqual(missing, []);
 });
 
+test('the role guide keeps its Creator wording translated', () => {
+  const guide = read('components/ProfileRoleGuide.tsx');
+  for (const text of ['Sign in to create', 'A $9 monthly Creator membership is required only for official marketplace submission.']) {
+    assert.ok(guide.includes(text), `the role guide no longer says: ${text}`);
+    assert.deepEqual(LANGUAGES.filter((lang) => !dictionary[text]?.[lang]), [], text);
+  }
+});
+
 test('the app merges the admin wording into club entries without dropping their languages', () => {
   const full = [core, screens, ...OWN_DICTIONARIES.map((own) => own.entries)];
   const shared = Object.keys(admin).filter((key) => full.some((other) => Object.keys(other[key] ?? {}).length === LANGUAGES.length));

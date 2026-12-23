@@ -132,7 +132,7 @@ ship in production needs its own reviewed public change before that release.
 customisation.** This is the standing contributor message.
 
 Recognize accepted authors in Git history and their publisher listing. Local
-creation and Play Money testing stay free. The $9 Contributor membership applies
+creation and Play Money testing stay free. The $9 Creator membership applies
 to official marketplace submission, not ordinary open-source contributions.
 
 Code approval and commercial publication are distinct. Follow the

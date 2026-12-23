@@ -19,7 +19,7 @@ async function request<T>(admin: boolean, path = '', body?: unknown): Promise<T>
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error || 'Contributor request failed.');
+  if (!response.ok) throw new Error(data.error || 'Creator request failed.');
   return data as T;
 }
 export const contributorApi = {

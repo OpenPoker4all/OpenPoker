@@ -39,8 +39,8 @@ export const CREATOR_NEWS = Object.freeze({
   paragraphs: Object.freeze([
     'OpenPlayers is built on OpenPoker, the open-source platform. Read, use and improve its code under the published licence. Local development and Play Money testing are free.',
     'Organizer services and configured marketplace offers are paid separately. Each offer explains its creator, availability and terms; game chips and service credits remain separate.',
-    'Build it. Test it. Get approved. Earn when customers pay to use your plugin or customisation. Contributor approval does not guarantee income, company equity or automatic royalties.',
-    'Open Profile to find Contributor, Organizer and Marketplace. See the public Contributors directory for approved publishers and their published work.',
+    'Build it. Test it. Get approved. Earn when customers pay to use your plugin or customisation. Creator approval does not guarantee income, company equity or automatic royalties.',
+    'Open Profile to find Creator, Organizer and Marketplace. See the public Creators directory for approved publishers and their published work.',
   ]),
   badge: 'Star on GitHub',
   signature: '— DansiDanutz',

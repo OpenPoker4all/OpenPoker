@@ -26,8 +26,8 @@ const LINKS = [
 // its single title bar free of a second row of navigation.
 const WORKSPACES = [
   { icon: '◈', label: 'Marketplace', to: '/marketplace' },
-  { icon: '⌘', label: 'Contributor', to: '/contributor' },
-  { icon: '♠', label: 'Organiser', to: '/organiser' },
+  { icon: '⌘', label: 'Creator', to: '/contributor' },
+  { icon: '♠', label: 'Organizer', to: '/organiser' },
 ];
 
 const shown = (value: number | null) => value === null ? '—' : value.toLocaleString(appLocale());

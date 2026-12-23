@@ -395,7 +395,7 @@ export function createMarketplaceCommerce({ db, now = Date.now, membershipActive
       const publisher = getPublisher(offer.publisher_id);
       if (publisher.status !== 'approved') fail('This publisher is not accepting new purchases.', 409, 'publisher_unavailable');
       activeUser(publisher.owner_user_id);
-      if (!membershipActive(publisher.owner_user_id, 'contributor')) fail('Contributor membership expired.', 402, 'publisher_membership_required');
+      if (!membershipActive(publisher.owner_user_id, 'contributor')) fail('Creator membership expired.', 402, 'publisher_membership_required');
       if (offer.access_scope !== 'player' && !membershipActive(buyerUserId, 'organizer')) fail('Organizer membership required.', 402, 'membership_required');
       expirePublisherOrders(publisher.id);
       const fee = marketplaceCommissionCents(offer.price_cents);
@@ -525,6 +525,23 @@ export function createMarketplaceCommerce({ db, now = Date.now, membershipActive
     });
   }
 
+  /** What a publisher sold, from recorded payments only. Never carries who bought. */
+  function publisherSales(publisherId) {
+    getPublisher(publisherId);
+    const state = (status) => db.prepare(`SELECT COUNT(*) AS count,COALESCE(SUM(price_cents),0) AS gross_cents,
+      COALESCE(SUM(commission_cents),0) AS commission_cents FROM marketplace_orders WHERE publisher_id = ? AND status = ?`).get(publisherId, status);
+    const paid = state('paid'), refunded = state('refunded'), review = state('payment_review');
+    const recent = db.prepare(`SELECT o.product_id,p.name AS product_name,o.status,o.price_cents,o.commission_cents,m.paid_at
+      FROM marketplace_orders o JOIN marketplace_payments m ON m.order_id = o.id JOIN marketplace_products p ON p.id = o.product_id
+      WHERE o.publisher_id = ? ORDER BY m.paid_at DESC,o.id LIMIT 20`).all(publisherId).map((row) => ({ ...row }));
+    return {
+      paid_count: paid.count, gross_cents: paid.gross_cents, commission_cents: paid.commission_cents,
+      net_cents: paid.gross_cents - paid.commission_cents,
+      refunded_count: refunded.count, refunded_cents: refunded.gross_cents,
+      review_count: review.count, review_cents: review.gross_cents, recent,
+    };
+  }
+
   function hasPaidAccess(id, productId, time = now()) {
     userId(id); const product = text(productId, 'product ID'); const stamp = iso(time);
     const license = db.prepare(`SELECT p.access_scope FROM marketplace_paid_access a JOIN marketplace_orders o ON o.id = a.order_id
@@ -542,7 +559,7 @@ export function createMarketplaceCommerce({ db, now = Date.now, membershipActive
 
   return {
     registerPublisher, reviewPublisher, bindOffer, revokeOffer, creditPublisher, balance, reserveOrder, bindPayment,
-    settleOrder, releaseOrder, refundOrder, hasPaidAccess, listPaidAccess, getPublisher, getOrder,
+    settleOrder, releaseOrder, refundOrder, publisherSales, hasPaidAccess, listPaidAccess, getPublisher, getOrder,
     getPaymentBinding: (orderId) => { getOrder(orderId); const row = db.prepare('SELECT * FROM marketplace_payment_bindings WHERE order_id = ?').get(orderId); return row ? { ...row } : null; },
     getPayment: (orderId) => { getOrder(orderId); const row = db.prepare('SELECT * FROM marketplace_payments WHERE order_id = ?').get(orderId); return row ? { ...row } : null; },
     listOffers: () => db.prepare('SELECT * FROM marketplace_commerce_offers ORDER BY created_at DESC LIMIT 500').all().map((row) => ({ ...row })),

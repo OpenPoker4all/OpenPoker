@@ -59,7 +59,9 @@ OpenPlayers.live turns open-source game development into a direct, self-running 
 4. **Activate Commercial Listing on OpenPlayers.live**
    - Activate the **$9/month Creator Membership** (not required for ordinary open-source PRs — only for commercial Marketplace listings).
    - Register and get your **Publisher Profile** approved with your **NervixPay merchant ID**.
-   - Fund your **Royalty Credits** balance so your offer activates immediately.
+   - Submit the plugin ID, public OpenPoker PR link and testing notes in the Creator workspace. If the commit changes, rerun CI and submit the new version.
+   - An administrator checks the author and publisher, approves the version and publishes the registered listing. Creating a paid offer requires separate confirmation of its price and owner.
+   - Fund **Royalty Credits** before selling. If the balance cannot cover the commission, check the funding status and replenish credits before accepting another order.
 
 ---
 
