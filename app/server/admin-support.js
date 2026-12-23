@@ -21,6 +21,12 @@ function safeCount(db, sql, ...params) {
   return Number(row?.n || 0);
 }
 
+/** A count for the attention queue: null when it cannot be read, because 0 would mean "nothing waiting". */
+function countOrUnknown(db, sql, ...params) {
+  try { return Number(db.prepare(sql).get(...params).n); }
+  catch (error) { console.error('admin attention count failed', error); return null; }
+}
+
 function reqText(value, label, min = 3, max = 500) {
   if (typeof value !== 'string') fail(`${label} is required.`);
   const clean = value.trim();
@@ -113,12 +119,14 @@ export function createAdminSupportRoutes({
         const nowMs = now();
         const nowIso = new Date(nowMs).toISOString();
         const stuck = listStuckFlows(db, nowMs);
-        const clubRefundReviewOrders = safeCount(db, `
+        // The entry-order table exists only once a club takes online entries; without it nothing can be waiting.
+        const hasClubOrders = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'club_entry_orders'").get();
+        const clubRefundReviewOrders = !hasClubOrders ? 0 : countOrUnknown(db, `
           SELECT COUNT(*) AS n FROM club_entry_orders o
           LEFT JOIN club_entry_order_resolutions r ON r.order_id = o.id
           WHERE o.status = 'refund_required' AND r.order_id IS NULL
         `);
-        const erroredNervixPayConnections = safeCount(db, `
+        const erroredNervixPayConnections = countOrUnknown(db, `
           SELECT COUNT(*) AS n FROM nervixpay_user_connections
           WHERE status IN ('error','denied','expired')
              OR (status = 'verified' AND credential_expires_at IS NOT NULL AND julianday(credential_expires_at) <= julianday(?))
@@ -126,21 +134,21 @@ export function createAdminSupportRoutes({
 
         json(res, 200, {
           checkedAt: nowIso,
-          openReports: safeCount(db, "SELECT COUNT(*) AS n FROM reports WHERE status = 'open'"),
-          pendingMarketplaceRequests: safeCount(db, "SELECT COUNT(*) AS n FROM marketplace_requests WHERE status = 'pending'"),
-          pendingCreatorSubmissions: safeCount(db, "SELECT COUNT(*) AS n FROM contributor_submissions WHERE status = 'submitted'"),
-          pendingPublishers: safeCount(db, "SELECT COUNT(*) AS n FROM marketplace_publishers WHERE status = 'pending'"),
-          paymentReviewOrders: safeCount(db, "SELECT COUNT(*) AS n FROM marketplace_orders WHERE status = 'payment_review'"),
+          openReports: countOrUnknown(db, "SELECT COUNT(*) AS n FROM reports WHERE status = 'open'"),
+          pendingMarketplaceRequests: countOrUnknown(db, "SELECT COUNT(*) AS n FROM marketplace_requests WHERE status = 'pending'"),
+          pendingCreatorSubmissions: countOrUnknown(db, "SELECT COUNT(*) AS n FROM contributor_submissions WHERE status = 'submitted'"),
+          pendingPublishers: countOrUnknown(db, "SELECT COUNT(*) AS n FROM marketplace_publishers WHERE status = 'pending'"),
+          paymentReviewOrders: countOrUnknown(db, "SELECT COUNT(*) AS n FROM marketplace_orders WHERE status = 'payment_review'"),
           clubRefundReviewOrders,
-          stuckFlowsTotal: stuck.total,
+          stuckFlowsTotal: Object.keys(stuck.errors).length ? null : stuck.total,
           erroredNervixPayConnections,
           activeBlackjackHands: bjHands ? bjHands.size : 0,
           activeCrashRounds: crashRounds ? [...crashRounds.values()].filter((r) => r.status === 'live').length : 0,
-          sundayCrownSeriesCount: safeCount(db, 'SELECT COUNT(*) AS n FROM sunday_crown_series WHERE enabled = 1'),
-          activeOrganizers: safeCount(db, "SELECT COUNT(*) AS n FROM organizer_billing_memberships WHERE role = 'organizer' AND active = 1 AND julianday(expires_at) > julianday(?)", nowIso),
-          activeCreators: safeCount(db, "SELECT COUNT(*) AS n FROM organizer_billing_memberships WHERE role = 'contributor' AND active = 1 AND julianday(expires_at) > julianday(?)", nowIso),
-          pendingClubMembers: safeCount(db, "SELECT COUNT(*) AS n FROM organizer_club_members WHERE status = 'pending'"),
-          openSupportRequests: safeCount(db, "SELECT COUNT(*) AS n FROM support_requests WHERE status = 'open'"),
+          sundayCrownSeriesCount: countOrUnknown(db, 'SELECT COUNT(*) AS n FROM sunday_crown_series WHERE enabled = 1'),
+          activeOrganizers: countOrUnknown(db, "SELECT COUNT(*) AS n FROM organizer_billing_memberships WHERE role = 'organizer' AND active = 1 AND julianday(expires_at) > julianday(?)", nowIso),
+          activeCreators: countOrUnknown(db, "SELECT COUNT(*) AS n FROM organizer_billing_memberships WHERE role = 'contributor' AND active = 1 AND julianday(expires_at) > julianday(?)", nowIso),
+          pendingClubMembers: countOrUnknown(db, "SELECT COUNT(*) AS n FROM organizer_club_members WHERE status = 'pending'"),
+          openSupportRequests: countOrUnknown(db, "SELECT COUNT(*) AS n FROM support_requests WHERE status = 'open'"),
         });
         return true;
       }
@@ -344,6 +352,9 @@ export function createAdminSupportRoutes({
       if (matchUserMessage && req.method === 'POST') {
         const userId = Number(matchUserMessage[1]);
         const body = await readBody(req);
+        const sender = requireAdmin(req, res); // The role may have been taken away while the body arrived.
+        if (!sender) return true;
+        if (sender.chat_muted) fail('Chat is muted for this account, so it cannot send messages.', 403);
         const text = reqText(body?.message, 'Message', 1, 500);
         const target = safeGet(db, 'SELECT id, nick, deleted_at FROM users WHERE id = ?', userId);
         if (!target || target.deleted_at) fail('Recipient not found.', 404);

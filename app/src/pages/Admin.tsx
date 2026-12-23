@@ -28,14 +28,18 @@ import { AdminNervixPay } from '../components/AdminNervixPay';
 import { AdminCasino } from '../components/AdminCasino';
 import { AdminPlayerDrawer } from '../components/AdminPlayerDrawer';
 import { FlipGoPrizeTablesEditor, validateFlipGoPrizeTables } from '../components/admin/FlipGoPrizeTablesEditor';
+import { AdminAttentionBar } from '../components/admin/AdminAttentionBar';
+import { AdminGameSettings } from '../components/admin/AdminGameSettings';
+import { AdminReports } from '../components/admin/AdminReports';
+import { AdminUserEdit } from '../components/admin/AdminUserEdit';
+import { MoreActions } from '../components/admin/MoreActions';
+import { Pager } from '../components/admin/Pager';
 import { StartupCardSeconds } from '../components/admin/StartupCardSeconds';
 import '../admin-overview.css';
 import '../admin-owner.css';
 import { adminOwnerApi, type AdminAttention, fmtLocalDate } from '../lib/admin-owner-api';
-import {
-  CASHDROP_AMOUNT_BB_KEY, CASHDROP_DEFAULT_AMOUNT_BB, CASHDROP_DEFAULT_RATE, CASHDROP_KEYS, CASHDROP_RATE_KEY,
-  CASHDROP_RULE_LABEL, cashDropFieldErrors, cashDropRateLabel,
-} from '../lib/cashDrop';
+import { adminSections, pageOf } from '../lib/adminForms';
+import { useTableLabels } from '../lib/useTableLabels';
 import { appLocale } from '../lib/appLocale';
 
 const NAV_GROUPS = [
@@ -115,11 +119,15 @@ const USER_STATUSES: { value: AdminUserStatus; label: string }[] = [
   { value: 'organizer', label: 'Organizers' },
   { value: 'creator', label: 'Creators' },
   { value: 'admin', label: 'Admins' },
+  { value: 'staff', label: 'Support staff' },
   { value: 'banned', label: 'Banned' },
   { value: 'muted', label: 'Chat muted' },
 ];
 const USER_PAGE_SIZES = [25, 50, 100];
 const USER_SEARCH_DEBOUNCE_MS = 250;
+const FLOOR_PAGE_SIZE = 25;
+const LIVE_PREVIEW = 5;
+const RECENT_TRANSACTIONS = 8;
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return <div><label className="admin-label">{label}</label>{children}</div>;
@@ -128,7 +136,14 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 export function Admin() {
   const { t } = useI18n();
   const { user, toast, meta, brand, refreshBrand, refreshUser, route, navigate } = useApp();
-  const [section, setSection] = useState(() => sectionFromRoute(route));
+  const isAdmin = !!user?.is_admin;
+  // null: an administrator, who has every area. Staff see only the areas the server lets them use.
+  const allowed = adminSections(user);
+  const hasConsole = allowed === null || allowed.length > 0;
+  const areas = allowed ? SECTIONS.filter((item) => allowed.includes(item.key)) : SECTIONS;
+  const [requested, setSection] = useState(() => sectionFromRoute(route));
+  const section = !allowed || allowed.includes(requested) ? requested : allowed[0];
+  const root = useRef<HTMLDivElement>(null);
   const [marketplaceDirty, setMarketplaceDirty] = useState(false);
   const [areaQuery, setAreaQuery] = useState('');
   const [loadError, setLoadError] = useState('');
@@ -142,9 +157,7 @@ export function Admin() {
   const [tourneys, setTourneys] = useState<any[]>([]);
   const [banners, setBanners] = useState<any[]>([]);
   const [missions, setMissions] = useState<any[]>([]);
-  const [settings, setSettings] = useState<any>({});
   const [transactions, setTransactions] = useState<any[]>([]);
-  const [reports, setReports] = useState<any[]>([]);
   const [handView, setHandView] = useState<any>(null);
   const [handReplay, setHandReplay] = useState(0);
   const [handPlaying, setHandPlaying] = useState(false);
@@ -164,11 +177,17 @@ export function Admin() {
   // The waiting count comes from the dashboard load and from the Support requests pane, whichever is newer.
   // Each load takes a turn when it starts; a load that started earlier never replaces a newer one's count.
   const supportTurn = useRef(0);
-  const [supportCount, setSupportCount] = useState<{ count: number; turn: number } | null>(null);
+  const [supportCount, setSupportCount] = useState<{ count: number | null; turn: number } | null>(null);
   const claimSupportTurn = useCallback(() => ++supportTurn.current, []);
-  const reportSupportCount = useCallback((count: number, turn: number) =>
+  const reportSupportCount = useCallback((count: number | null, turn: number) =>
     setSupportCount((current) => (current && current.turn > turn ? current : { count, turn })), []);
-  const supportWaiting = supportCount?.count ?? 0;
+  // "?" is a count that could not be read.
+  const supportWaiting = supportCount ? supportCount.count ?? '?' : 0;
+  const [attentionFailed, setAttentionFailed] = useState(false);
+  const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [showAllLive, setShowAllLive] = useState(false);
+  const [tableOffset, setTableOffset] = useState(0);
+  const [tourneyOffset, setTourneyOffset] = useState(0);
   const [playerDrawerId, setPlayerDrawerId] = useState<number | null>(null);
   const [tableQuery, setTableQuery] = useState('');
   const [tableScope, setTableScope] = useState<'all' | 'public' | 'private' | 'chip' | 'live'>('all');
@@ -187,7 +206,7 @@ export function Admin() {
   const [showSundayCrown, setShowSundayCrown] = useState(false);
   const [opsBusy, setOpsBusy] = useState(false);
 
-  const isAdmin = !!user?.is_admin;
+  useTableLabels(root, hasConsole && !privateOnly);
 
   useEffect(() => {
     setSection(sectionFromRoute(route));
@@ -206,8 +225,8 @@ export function Admin() {
   }, [marketplaceDirty, section, t]);
 
   const query = areaQuery.trim().toLocaleLowerCase(appLocale());
-  const visibleAreas = SECTIONS.filter((item) => {
-    if (item.key === 'dashboard') return false;
+  const visibleAreas = areas.filter((item) => {
+    if (item.key === 'dashboard' || !query) return false;
     const terms = [item.label, t(item.label), t(AREA_DESCRIPTIONS[item.key] || '')];
     return terms.some((term) => term.toLocaleLowerCase(appLocale()).includes(query));
   });
@@ -255,7 +274,7 @@ export function Admin() {
 
   // One page of users for the current search, status and page; stale responses are ignored.
   const loadUsers = async () => {
-    if (!isAdmin) return;
+    if (!hasConsole) return;
     const requestId = ++usersRequest.current;
     try {
       const page = await api.admin.users({ q, status: userStatus, limit: userLimit, offset: userOffset });
@@ -272,19 +291,30 @@ export function Admin() {
     }
   };
 
-  const loadCore = async () => {
-    if (!isAdmin) return;
+  // A failed queue keeps its last counts and says so; it never looks like nothing is waiting.
+  const loadAttention = async () => {
     const turn = claimSupportTurn();
     try {
-      const [s, p, t, tt, b, m, st, tx, rp, attn] = await Promise.all([
+      const attn = await adminOwnerApi.attention();
+      setAttention(attn); setAttentionFailed(false);
+      reportSupportCount(attn.openSupportRequests, turn);
+    } catch (e: any) {
+      if (isPrivateAdminRefusal(e)) { setPrivateOnly(true); return; }
+      setAttentionFailed(true);
+    }
+  };
+
+  const loadCore = async () => {
+    if (!hasConsole) return;
+    if (!isAdmin) { await loadAttention(); return; }
+    try {
+      const [s, p, t, tt, b, m, tx] = await Promise.all([
         api.admin.stats(), api.admin.platform(), api.admin.tables(), api.admin.tournaments(),
-        api.admin.banners(), api.admin.missions(), api.admin.settings(), api.admin.transactions(), api.admin.reports(),
-        adminOwnerApi.attention().catch(() => null),
+        api.admin.banners(), api.admin.missions(), api.admin.transactions({ limit: RECENT_TRANSACTIONS }), loadAttention(),
       ]);
       setStats(s); setPlatform(p); setTables(t.tables); setTourneys(tt.tournaments); setPaidFlipEnabled(Boolean((tt as any).paidFlipEnabled));
-      setBanners(b.banners); setMissions(m.missions); setSettings(st.settings);
-      setTransactions(tx.transactions); setReports(rp.reports || []);
-      if (attn) { setAttention(attn); reportSupportCount(attn.openSupportRequests, turn); }
+      setBanners(b.banners); setMissions(m.missions);
+      setTransactions(tx.transactions);
       setLoadError('');
     } catch (e: any) {
       if (isPrivateAdminRefusal(e)) { setPrivateOnly(true); return; }
@@ -294,7 +324,7 @@ export function Admin() {
 
   const loadAll = async () => { await Promise.all([loadCore(), loadUsers()]); };
 
-  useEffect(() => { loadCore(); }, [isAdmin]);
+  useEffect(() => { loadCore(); }, [isAdmin, hasConsole]);
 
   useEffect(() => {
     if (section !== 'tournaments' || !isAdmin) return;
@@ -312,7 +342,7 @@ export function Admin() {
   useEffect(() => {
     const timer = window.setTimeout(() => { loadUsers(); }, USER_SEARCH_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
-  }, [isAdmin, q, userStatus, userLimit, userOffset]);
+  }, [hasConsole, q, userStatus, userLimit, userOffset]);
 
   useEffect(() => {
     if (!handView) return;
@@ -326,20 +356,11 @@ export function Admin() {
     return () => window.clearInterval(timer);
   }, [handView, handPlaying]);
 
-  const exportReports = () => {
-    const rows: any[][] = [['id', 'reporter', 'target', 'reason', 'detail', 'hand_id', 'status', 'created_at', 'resolved_at'], ...reports.map((r) => [r.id, r.reporter_nick, r.target_nick, r.reason, r.detail, r.hand_id, r.status, r.created_at, r.resolved_at])];
-    const csv = rows.map((row: any[]) => row.map((v: any) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
-    const url = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }));
-    const a = document.createElement('a'); a.href = url; a.download = 'dangro-player-reports.csv'; a.click(); URL.revokeObjectURL(url);
-  };
-
-  const userAction = async (id: number, body: any) => {
-    try {
-      await api.admin.userAction(id, body);
-      sound.play('click');
-      await loadAll();
-      toast({ kind: 'success', title: 'User updated' });
-    } catch (e: any) { toast({ kind: 'error', title: 'Failed', body: e.message }); }
+  /** Runs one admin action and reloads; a refusal is always shown. */
+  const attempt = async (title: string, work: () => Promise<unknown>) => {
+    try { await work(); toast({ kind: 'success', title }); }
+    catch (e: any) { toast({ kind: 'error', title: 'Failed', body: e.message }); }
+    await loadAll();
   };
 
   // Mirrors the server's last-admin guard (active = admin and not banned) so the button is never offered.
@@ -361,6 +382,14 @@ export function Admin() {
       if (self && !grant) { await refreshUser(); return; }
       await loadAll();
     } catch (e: any) { toast({ kind: 'error', title: 'Failed', body: e.message }); }
+  };
+
+  const toggleStaff = async (u: User) => {
+    const role = u.staff_role ? null : 'support';
+    if (!confirm(role
+      ? `Make ${u.nick} (${u.login}) support staff? They can answer support requests, handle reports and chat, and read player accounts, including email and transactions. They cannot see private cards or change money, games or settings.`
+      : `Remove ${u.nick} (${u.login}) from support staff?`)) return;
+    await attempt(role ? 'Support staff added' : 'Support staff removed', () => api.admin.userAction(u.id, { action: 'set_staff', role }));
   };
 
   const toggleBan = async (u: User) => {
@@ -434,17 +463,6 @@ export function Admin() {
     try { await api.admin.saveMission(local); setEditing(null); setLocal({}); await loadAll(); toast({ kind: 'success', title: 'Mission saved' }); }
     catch (e: any) { toast({ kind: 'error', title: 'Failed', body: e.message }); }
   };
-  const cashDropErrors = cashDropFieldErrors(settings);
-  const saveSettings = async () => {
-    const invalid = Object.values(cashDropErrors);
-    if (invalid.length) { toast({ kind: 'error', title: 'Invalid settings', body: invalid.join(' ') }); return; }
-    const filtered = Object.fromEntries(
-      Object.entries(settings).filter(([k]) => k !== 'casino_config' && k !== 'marketplace_auto_checkout' && !k.startsWith('nervixpay_')),
-    );
-    try { await api.admin.saveSettings(filtered); await loadAll(); toast({ kind: 'success', title: 'Settings saved' }); }
-    catch (e: any) { toast({ kind: 'error', title: 'Failed', body: e.message }); }
-  };
-
   const openLiveTableControl = async (tableId: string) => {
     setOpsBusy(true);
     try {
@@ -497,7 +515,7 @@ export function Admin() {
     );
   }
 
-  if (!isAdmin) {
+  if (!hasConsole) {
     return (
       <PageShell activeTop="poker">
         <div className="page">
@@ -515,19 +533,20 @@ export function Admin() {
 
   return (
     <PageShell activeTop="poker">
+      <div className="admin-root" ref={root}>
       <div className="admin-shell">
         <label className="admin-mobile-picker">
           <WorkspaceMark name="admin" />
           <select aria-label="Admin section" value={section} onChange={(event) => openSection(event.target.value)}>
-            {SECTIONS.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
+            {areas.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
           </select>
         </label>
         <nav className="admin-nav">
           <div className="brand"><WorkspaceMark name="admin" />OpenPlayers<small>ADMINISTRATION</small></div>
-          {NAV_GROUPS.map((grp) => (
+          {NAV_GROUPS.filter((grp) => areas.some((item) => item.group === grp)).map((grp) => (
             <React.Fragment key={grp}>
               <div className="admin-nav-group">{grp}</div>
-              {SECTIONS.filter((s) => s.group === grp).map((s) => (
+              {areas.filter((s) => s.group === grp).map((s) => (
                 <button key={s.key} aria-current={section === s.key ? 'page' : undefined} className={section === s.key ? 'on' : ''} onClick={() => openSection(s.key)}>
                   <AreaIcon path={s.icon} />{s.label}
                 </button>
@@ -547,42 +566,21 @@ export function Admin() {
           {(section === 'dashboard' || section === 'tournaments') && <RotationHealth />}
           {section === 'dashboard' && (
             <>
+              {attentionFailed && <div className="own-notice err" role="alert">The waiting queue could not be loaded{attention ? ', so these counts may be old' : ''}. <button type="button" className="btn btn-ghost btn-sm" onClick={() => void loadAttention()}>Retry</button></div>}
               {attention && (
-                <div className="admin-attention-bar" aria-label="Owner Attention Queue">
-                  <span className="admin-attention-title">Owner Attention Queue</span>
-                  <button type="button" className={`admin-attn-pill${attention.openReports > 0 ? ' is-alert' : ''}`} onClick={() => openSection('reports')}>
-                    <b>{attention.openReports}</b> Open reports
-                  </button>
-                  <button type="button" className={`admin-attn-pill${supportWaiting > 0 ? ' is-alert' : ''}`} onClick={() => openSection('support')}>
+                <AdminAttentionBar attention={attention} onOpen={openSection}>
+                  <button type="button" className={`admin-attn-pill${supportWaiting === 0 ? '' : ' is-alert'}`} onClick={() => openSection('support')}>
                     <b>{supportWaiting}</b> Support requests
                   </button>
-                  <button type="button" className={`admin-attn-pill${attention.pendingMarketplaceRequests > 0 ? ' is-alert' : ''}`} onClick={() => openSection('marketplace')}>
-                    <b>{attention.pendingMarketplaceRequests}</b> Marketplace requests
-                  </button>
-                  <button type="button" className={`admin-attn-pill${(attention.pendingCreatorSubmissions + attention.pendingPublishers) > 0 ? ' is-alert' : ''}`} onClick={() => openSection('creators')}>
-                    <b>{attention.pendingCreatorSubmissions + attention.pendingPublishers}</b> Creator reviews
-                  </button>
-                  <button type="button" className={`admin-attn-pill${(attention.paymentReviewOrders + attention.clubRefundReviewOrders + attention.erroredNervixPayConnections) > 0 ? ' is-alert' : ''}`} onClick={() => openSection('nervixpay')}>
-                    <b>{attention.paymentReviewOrders + attention.clubRefundReviewOrders + attention.erroredNervixPayConnections}</b> NervixPay &amp; orders
-                  </button>
-                  <button type="button" className={`admin-attn-pill${attention.pendingClubMembers > 0 ? ' is-alert' : ''}`} onClick={() => openSection('organizers')}>
-                    <b>{attention.pendingClubMembers}</b> Club requests ({attention.activeOrganizers} clubs)
-                  </button>
-                  <button type="button" className={`admin-attn-pill${attention.stuckFlowsTotal > 0 ? ' is-alert' : ''}`} onClick={() => openSection('stuck')}>
-                    <b>{attention.stuckFlowsTotal}</b> Stuck flows
-                  </button>
-                  <button type="button" className={`admin-attn-pill${(attention.activeBlackjackHands + attention.activeCrashRounds) > 0 ? ' is-alert' : ''}`} onClick={() => openSection('casino')}>
-                    <b>{attention.activeBlackjackHands + attention.activeCrashRounds}</b> Live casino rounds
-                  </button>
-                </div>
+                </AdminAttentionBar>
               )}
               <section className="admin-owner-overview" aria-labelledby="admin-owner-title">
                 <div className="admin-owner-heading"><div><span className="admin-owner-eyebrow">OPENPLAYERS CONTROL CENTER</span><h1 id="admin-owner-title">Your platform at a glance</h1><p>Manage games, community, content and Marketplace services.</p></div><a className="admin-public-link" href="/marketplace" target="_blank" rel="noopener noreferrer">View Marketplace ↗</a></div>
                 <label className="admin-area-search"><span>Search admin areas</span><input value={areaQuery} onChange={(event) => setAreaQuery(event.target.value)} placeholder="Tables, users, branding…" type="search" /></label>
-                {!visibleAreas.length && <p role="status">No matching areas. Try another search.</p>}
-                <div className="admin-area-grid">
+                {query && !visibleAreas.length && <p role="status">No matching areas. Try another search.</p>}
+                {query && <div className="admin-area-grid">
                   {visibleAreas.map((item) => <button type="button" key={item.key} className={'admin-area-card' + (item.key === 'marketplace' ? ' is-featured' : '')} onClick={() => openSection(item.key)}><span className="admin-area-icon" aria-hidden="true"><AreaIcon path={item.icon} /></span><strong>{item.label}</strong><span>{AREA_DESCRIPTIONS[item.key]}</span><small>Open →</small></button>)}
-                </div>
+                </div>}
               </section>
               <div className="between">
                 <h2 className="admin-title" style={{ margin: 0 }}>Dashboard</h2>
@@ -605,13 +603,14 @@ export function Admin() {
               <div className="grid g2">
                 <div className="admin-card">
                   <div className="panel-title">Live tables <small>{stats?.live?.length ?? 0} running</small></div>
-                  {(stats?.live || []).map((l: any) => (
+                  {(stats?.live || []).slice(0, showAllLive ? undefined : LIVE_PREVIEW).map((l: any) => (
                     <div key={l.id} className="between" style={{ padding: '6px 0', borderBottom: '1px solid #23252b' }}>
                       <div>
                         <b style={{ color: '#e8e8ee' }}>{l.name}</b>
                         <div className="muted small">{l.players} seated · hand #{l.hand} · {l.street}</div>
                       </div>
                       <button className="btn btn-ghost btn-sm" onClick={async () => {
+                        if (!window.confirm(`Close "${l.name}" and cash out every player?`)) return;
                         try {
                           const res = await fetch(`/api/admin/live/${l.id}/close`, { method: 'POST', headers: { authorization: `Bearer ${localStorage.getItem('ggpoker.token')}` } });
                           if (!res.ok) throw new Error(`Close failed (${res.status})`);
@@ -620,6 +619,7 @@ export function Admin() {
                       }}>Close</button>
                     </div>
                   ))}
+                  {(stats?.live?.length ?? 0) > LIVE_PREVIEW && <button type="button" className="btn btn-ghost btn-sm" style={{ marginTop: 8 }} onClick={() => setShowAllLive((v) => !v)}>{showAllLive ? 'Show fewer' : `Show all ${stats.live.length}`}</button>}
                   {!stats?.live?.length && <div className="muted small">No live tables right now. Join one from the lobby.</div>}
                 </div>
                 <div className="admin-card">
@@ -636,7 +636,7 @@ export function Admin() {
                 <table className="admin-table">
                   <thead><tr><th>#</th><th>Player</th><th>Type</th><th>Amount</th><th>When</th></tr></thead>
                   <tbody>
-                    {transactions.slice(0, 8).map((t: any) => (
+                    {transactions.map((t: any) => (
                       <tr key={t.id}><td>{t.id}</td><td>{t.nick || t.login || t.user_id}</td><td style={{ textTransform: 'capitalize' }}>{t.kind.replace(/_/g, ' ')}</td>
                         <td style={{ color: t.amount >= 0 ? '#7fe0a0' : '#ff9a9a' }}>{money(t.amount)}</td><td className="muted">{t.created_at}</td></tr>
                     ))}
@@ -781,8 +781,8 @@ export function Admin() {
 
           {section === 'users' && (
             <>
-              <div className="admin-card" style={{ marginBottom: 12 }}>
-                <h3 style={{ marginTop: 0 }}>Create organizer or creator</h3>
+              {isAdmin && <details className="admin-card" style={{ marginBottom: 12 }}>
+                <summary>Create organizer or creator</summary>
                 <p className="muted">Creates a new identity and its role profile. Existing logins are never overwritten.</p>
                 <form className="row" onSubmit={async (e) => { e.preventDefault(); setProvisionBusy(true); try { const fn = provision.role === 'organizer' ? api.admin.provisionOrganizer : api.admin.provisionCreator; const { entryFee, nervixpayMerchantId, ...identity } = provision; await fn(provision.role === 'organizer' ? { ...identity, entryFeeCents: Math.round(Number(entryFee) * 100) } : { ...identity, nervixpayMerchantId: nervixpayMerchantId.trim() }); toast({ kind: 'success', title: 'Account created', body: `${provision.nick} is ready` }); setProvision({ ...provision, login: '', nick: '', password: '', description: '', nervixpayMerchantId: '' }); await loadUsers(); } catch (err: any) { toast({ kind: 'error', title: 'Creation failed', body: err.message }); } finally { setProvisionBusy(false); } }}>
                   <select className="admin-input" value={provision.role} onChange={(e) => setProvision({ ...provision, role: e.target.value })} aria-label="Provision role"><option value="organizer">Organizer</option><option value="creator">Creator</option></select>
@@ -794,12 +794,12 @@ export function Admin() {
                   {provision.role === 'creator' && <input className="admin-input" required placeholder="NervixPay merchant ID" autoCapitalize="none" spellCheck={false} maxLength={36} pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" title="The creator's NervixPay merchant ID. It cannot be changed after the account is created." value={provision.nervixpayMerchantId} onChange={(e) => setProvision({ ...provision, nervixpayMerchantId: e.target.value })} />}
                   <button className="btn btn-primary btn-sm" disabled={provisionBusy}>{provisionBusy ? 'Creating…' : 'Create'}</button>
                 </form>
-              </div>
+              </details>}
               <div className="between" style={{ marginBottom: 10 }}>
                 <h2 className="admin-title" style={{ margin: 0 }}>Users</h2>
                 <div className="row">
-                  <button className="btn btn-ghost btn-sm" onClick={() => api.admin.exportCsv('users')}>⤓ CSV</button>
-                  <input className="admin-input" aria-label="Search users" placeholder="Search login, nickname or email…" value={q} onChange={(e) => { setQ(e.target.value); setUserOffset(0); }} />
+                  {isAdmin && <button className="btn btn-ghost btn-sm" onClick={async () => { try { await api.admin.exportCsv('users'); } catch (e: any) { toast({ kind: 'error', title: 'Export failed', body: e.message }); } }}>⤓ CSV</button>}
+                  <input className="admin-input" aria-label="Search users" placeholder="Search ID, login, nickname or email…" value={q} onChange={(e) => { setQ(e.target.value); setUserOffset(0); }} />
                   <select className="admin-input" aria-label="User status" value={userStatus} onChange={(e) => { setUserStatus(e.target.value as AdminUserStatus); setUserOffset(0); }}>
                     {USER_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
                   </select>
@@ -822,17 +822,20 @@ export function Admin() {
                         <td>{(u.play_chips).toLocaleString(appLocale())}</td>
                         <td>{(u.tickets ?? 0).toLocaleString(appLocale())}</td>
                         <td>VIP {u.vip_level}</td>
-                        <td><div className="row" style={{ gap: 3 }}>{u.banned ? <span className="tag red">Banned</span> : u.chat_muted ? <span className="tag red">Chat muted</span> : <span className="tag live">Active</span>}{u.is_admin && <span className="tag gtd">Admin</span>}</div></td>
+                        <td><div className="row" style={{ gap: 3 }}>{u.banned ? <span className="tag red">Banned</span> : u.chat_muted ? <span className="tag red">Chat muted</span> : <span className="tag live">Active</span>}{u.is_admin && <span className="tag gtd">Admin</span>}{u.staff_role && <span className="tag gtd">Support staff</span>}</div></td>
                         <td>
                           <div className="row" style={{ gap: 3 }}>
                             <button className="btn btn-gold btn-sm" onClick={() => setPlayerDrawerId(u.id)}>Support 360°</button>
-                            <button className="btn btn-ghost btn-sm" onClick={() => quickCredit(u, 100000)}>+$1k</button>
-                            <button className="btn btn-ghost btn-sm" onClick={() => quickCredit(u, -100000)}>-$1k</button>
-                            <button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'user', data: u }); setLocal({ data: { ...u } }); }}>Edit</button>
-                            <button className="btn btn-ghost btn-sm" onClick={async () => { await api.admin.userAction(u.id, { action: u.chat_muted ? 'unmute' : 'mute' }); loadAll(); toast({ kind: 'success', title: u.chat_muted ? 'Chat unmuted' : 'Chat muted', body: u.nick }); }}>{u.chat_muted ? 'Unmute' : 'Mute'}</button>
-                            {u.id !== user?.id && <button className="btn btn-ghost btn-sm" onClick={() => toggleBan(u)}>{u.banned ? 'Unban' : 'Ban'}</button>}
-                            {!isLastAdmin(u) && <button className="btn btn-ghost btn-sm" onClick={() => toggleAdmin(u)}>{u.is_admin ? 'Revoke admin' : 'Make admin'}</button>}
-                            {canDeleteUser(u) && <button className="btn btn-ghost btn-sm" onClick={() => deleteUser(u)}>Delete</button>}
+                            {isAdmin && <button className="btn btn-ghost btn-sm" onClick={() => setEditingUser(u)}>Edit</button>}
+                            {(isAdmin || (!u.is_admin && !u.staff_role)) && <button className="btn btn-ghost btn-sm" onClick={() => attempt(u.chat_muted ? 'Chat unmuted' : 'Chat muted', () => api.admin.userAction(u.id, { action: u.chat_muted ? 'unmute' : 'mute' }))}>{u.chat_muted ? 'Unmute' : 'Mute'}</button>}
+                            {isAdmin && <MoreActions>
+                              <button className="btn btn-ghost btn-sm" onClick={() => quickCredit(u, 100000)}>+$1k</button>
+                              <button className="btn btn-ghost btn-sm" onClick={() => quickCredit(u, -100000)}>-$1k</button>
+                              {u.id !== user?.id && <button className="btn btn-ghost btn-sm" onClick={() => toggleBan(u)}>{u.banned ? 'Unban' : 'Ban'}</button>}
+                              {!u.is_admin && <button className="btn btn-ghost btn-sm" onClick={() => toggleStaff(u)}>{u.staff_role ? 'Remove support staff' : 'Make support staff'}</button>}
+                              {!isLastAdmin(u) && <button className="btn btn-ghost btn-sm" onClick={() => toggleAdmin(u)}>{u.is_admin ? 'Revoke admin' : 'Make admin'}</button>}
+                              {canDeleteUser(u) && <button className="btn btn-ghost btn-sm" onClick={() => deleteUser(u)}>Delete</button>}
+                            </MoreActions>}
                           </div>
                         </td>
                       </tr>
@@ -862,6 +865,7 @@ export function Admin() {
               if (tableScope === 'live' && !liveMap.has(t.id)) return false;
               return true;
             });
+            const shown = pageOf(filteredTables, tableOffset, FLOOR_PAGE_SIZE);
             return (
             <>
               <div className="between" style={{ marginBottom: 10 }}>
@@ -869,15 +873,15 @@ export function Admin() {
                 <button className="btn btn-red btn-sm" onClick={() => { setEditing({ kind: 'table' }); setLocal({ name: 'New Table', game: 'holdem', category: 'Gold', sb: 500, bb: 1000, ante: 0, min_buyin: 20000, max_buyin: 100000, seats: 6, speed: 'Normal', enabled: true }); }}>+ New table</button>
               </div>
               <div className="own-toolbar">
-                <input className="admin-input" placeholder="Search table name, ID or owner…" value={tableQuery} onChange={(e) => setTableQuery(e.target.value)} />
-                <select className="admin-input" aria-label="Filter table scope" value={tableScope} onChange={(e) => setTableScope(e.target.value as any)}>
+                <input className="admin-input" placeholder="Search table name, ID or owner…" value={tableQuery} onChange={(e) => { setTableQuery(e.target.value); setTableOffset(0); }} />
+                <select className="admin-input" aria-label="Filter table scope" value={tableScope} onChange={(e) => { setTableScope(e.target.value as any); setTableOffset(0); }}>
                   <option value="all">All scopes</option>
                   <option value="public">Public platform tables</option>
                   <option value="private">Private / Organizer clubs</option>
                   <option value="chip">Cash Chip tables</option>
                   <option value="live">Live running now</option>
                 </select>
-                <select className="admin-input" aria-label="Filter table game" value={tableGame} onChange={(e) => setTableGame(e.target.value)}>
+                <select className="admin-input" aria-label="Filter table game" value={tableGame} onChange={(e) => { setTableGame(e.target.value); setTableOffset(0); }}>
                   <option value="all">All games</option>
                   {gamesList.map((g) => <option key={g} value={g}>{g}</option>)}
                 </select>
@@ -887,7 +891,7 @@ export function Admin() {
                   <thead><tr><th>ID</th><th>Name</th><th>Game &amp; Scope</th><th>Stakes</th><th>Seats</th><th>Live</th><th>Enabled</th><th>Actions</th></tr></thead>
                   <tbody>
                     {filteredTables.length === 0 && <tr><td colSpan={8} className="muted" style={{ textAlign: 'center', padding: 14 }}>No cash tables match these filters.</td></tr>}
-                    {filteredTables.map((t) => {
+                    {shown.rows.map((t) => {
                       const live = liveMap.get(t.id) as any;
                       return (
                       <tr key={t.id}>
@@ -912,9 +916,11 @@ export function Admin() {
                           <div className="row" style={{ gap: 3 }}>
                             <button className="btn btn-gold btn-sm" disabled={opsBusy} onClick={() => void openLiveTableControl(t.id)}>Live</button>
                             <button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'table' }); setLocal({ ...t, enabled: !!t.enabled, featured: !!t.featured }); }}>Edit</button>
-                            <button className="btn btn-ghost btn-sm" onClick={async () => { await api.admin.saveTable({ ...t, enabled: !t.enabled }); loadAll(); }}>{t.enabled ? 'Disable' : 'Enable'}</button>
+                            <button className="btn btn-ghost btn-sm" onClick={() => attempt(t.enabled ? 'Table disabled' : 'Table enabled', () => api.admin.saveTable({ ...t, enabled: !t.enabled }))}>{t.enabled ? 'Disable' : 'Enable'}</button>
+                            <MoreActions>
                             <button className="btn btn-ghost btn-sm" onClick={async () => { try { const c = await api.admin.duplicateTable(t.id); toast({ kind: 'success', title: 'Table duplicated', body: `${c.name} is disabled; edit and enable it when ready` }); loadAll(); } catch (e: any) { toast({ kind: 'error', title: 'Duplicate failed', body: e.message }); } }}>Duplicate</button>
-                            <button className="btn btn-ghost btn-sm" onClick={async () => { if (confirm('Delete table ' + t.name + '?')) { await api.admin.saveTable({ delete: true, id: t.id }); loadAll(); } }}>Delete</button>
+                            <button className="btn btn-ghost btn-sm" onClick={() => { if (confirm('Delete table ' + t.name + '?')) void attempt('Table deleted', () => api.admin.saveTable({ delete: true, id: t.id })); }}>Delete</button>
+                            </MoreActions>
                           </div>
                         </td>
                       </tr>
@@ -922,6 +928,7 @@ export function Admin() {
                   </tbody>
                 </table>
               </div>
+              <Pager offset={shown.offset} size={FLOOR_PAGE_SIZE} total={filteredTables.length} noun="tables" onOffset={setTableOffset} />
             </>
             );
           })()}
@@ -935,6 +942,7 @@ export function Admin() {
               if (tourneyScope === 'chip' && !t.chip_economy) return false;
               return true;
             });
+            const shown = pageOf(filteredTourneys, tourneyOffset, FLOOR_PAGE_SIZE);
             return (
             <>
               <div className="between" style={{ marginBottom: 10 }}>
@@ -977,8 +985,8 @@ export function Admin() {
                 </div>
               )}
               <div className="own-toolbar">
-                <input className="admin-input" placeholder="Search tournament name, ID or owner…" value={tourneyQuery} onChange={(e) => setTourneyQuery(e.target.value)} />
-                <select className="admin-input" aria-label="Filter tournament status" value={tourneyStatus} onChange={(e) => setTourneyStatus(e.target.value)}>
+                <input className="admin-input" placeholder="Search tournament name, ID or owner…" value={tourneyQuery} onChange={(e) => { setTourneyQuery(e.target.value); setTourneyOffset(0); }} />
+                <select className="admin-input" aria-label="Filter tournament status" value={tourneyStatus} onChange={(e) => { setTourneyStatus(e.target.value); setTourneyOffset(0); }}>
                   <option value="all">All statuses</option>
                   <option value="registering">Registering</option>
                   <option value="running">Running</option>
@@ -986,7 +994,7 @@ export function Admin() {
                   <option value="completed">Completed</option>
                   <option value="cancelled">Cancelled</option>
                 </select>
-                <select className="admin-input" aria-label="Filter tournament scope" value={tourneyScope} onChange={(e) => setTourneyScope(e.target.value as any)}>
+                <select className="admin-input" aria-label="Filter tournament scope" value={tourneyScope} onChange={(e) => { setTourneyScope(e.target.value as any); setTourneyOffset(0); }}>
                   <option value="all">All scopes</option>
                   <option value="public">Public platform</option>
                   <option value="private">Private / Club</option>
@@ -998,7 +1006,7 @@ export function Admin() {
                   <thead><tr><th>Name</th><th>Buy-in</th><th>GTD</th><th>Entrants</th><th>Start</th><th>Status</th><th>Actions</th></tr></thead>
                   <tbody>
                     {filteredTourneys.length === 0 && <tr><td colSpan={7} className="muted" style={{ textAlign: 'center', padding: 14 }}>No tournaments match these filters.</td></tr>}
-                    {filteredTourneys.map((t) => (
+                    {shown.rows.map((t) => (
                       <tr key={t.id} data-tournament-id={t.id}>
                         <td>
                           <strong>{t.name}</strong>
@@ -1018,9 +1026,11 @@ export function Admin() {
                           <div className="row" style={{ gap: 3 }}>
                             <button className="btn btn-gold btn-sm" disabled={opsBusy} onClick={() => void openTourneyControl(t.id)}>Control</button>
                             <button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'tourney' }); setLocal({ ...t, start_at: localDateTime(t.start_at) }); }}>Edit</button>
+                            <MoreActions>
                             {canCancelTournament(t) && <button className="btn btn-ghost btn-sm" onClick={() => cancelTournament(t)}>Cancel &amp; refund</button>}
                             {t.managed_rotation_format === 'target' && <button className="btn btn-ghost btn-sm" title={t.status !== 'registering' || Number(t.entrants) !== 0 || Date.parse(t.start_at) <= Date.now() ? 'Locked after booking or start' : 'Bind an eligible future Play Money target'} disabled={t.status !== 'registering' || Number(t.entrants) !== 0 || Date.parse(t.start_at) <= Date.now()} onClick={() => { setEditing({ kind: 'satelliteTarget', source: t }); setLocal({ source_id: t.id, source_name: t.name, target_tournament_id: t.target_tournament_id || '' }); }}>{t.target_tournament_id ? 'Change target' : 'Set target'}</button>}
-                            <button className="btn btn-ghost btn-sm" onClick={async () => { try { const audit = await api.admin.tournamentAudit(t.id); setEditing({ kind: 'tourneyAudit', data: audit }); } catch (e: any) { toast({ kind: 'error', title: 'Audit failed', body: e.message }); } }}>Audit</button><button className="btn btn-ghost btn-sm" onClick={async () => { if (confirm('Delete ' + t.name + '?')) { await api.admin.saveTournament({ delete: true, id: t.id }); loadAll(); } }}>Delete</button>
+                            <button className="btn btn-ghost btn-sm" onClick={async () => { try { const audit = await api.admin.tournamentAudit(t.id); setEditing({ kind: 'tourneyAudit', data: audit }); } catch (e: any) { toast({ kind: 'error', title: 'Audit failed', body: e.message }); } }}>Audit</button><button className="btn btn-ghost btn-sm" onClick={() => { if (confirm('Delete ' + t.name + '?')) void attempt('Tournament deleted', () => api.admin.saveTournament({ delete: true, id: t.id })); }}>Delete</button>
+                            </MoreActions>
                           </div>
                         </td>
                       </tr>
@@ -1028,6 +1038,7 @@ export function Admin() {
                   </tbody>
                 </table>
               </div>
+              <Pager offset={shown.offset} size={FLOOR_PAGE_SIZE} total={filteredTourneys.length} noun="tournaments" onOffset={setTourneyOffset} />
             </>
             );
           })()}
@@ -1055,7 +1066,7 @@ export function Admin() {
                         <td>
                           <div className="row" style={{ gap: 3 }}>
                             <button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'banner' }); setLocal({ ...b, enabled: !!b.enabled }); }}>Edit</button>
-                            <button className="btn btn-ghost btn-sm" onClick={async () => { await api.admin.saveBanner({ ...b, enabled: !b.enabled }); loadAll(); }}>Toggle</button>
+                            <button className="btn btn-ghost btn-sm" onClick={() => attempt(b.enabled ? 'Promotion turned off' : 'Promotion turned on', () => api.admin.saveBanner({ ...b, enabled: !b.enabled }))}>Toggle</button>
                           </div>
                         </td>
                       </tr>
@@ -1085,7 +1096,7 @@ export function Admin() {
                         <td>
                           <div className="row" style={{ gap: 3 }}>
                             <button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'mission' }); setLocal({ ...m, active: !!m.active }); }}>Edit</button>
-                            <button className="btn btn-ghost btn-sm" onClick={async () => { await api.admin.saveMission({ id: m.id, reset: true }); loadAll(); }}>Reset</button>
+                            <button className="btn btn-ghost btn-sm" onClick={() => { if (confirm(`Reset "${m.title}"? Every player can claim it again.`)) void attempt('Mission reset', () => api.admin.saveMission({ id: m.id, reset: true })); }}>Reset</button>
                           </div>
                         </td>
                       </tr>
@@ -1147,102 +1158,11 @@ export function Admin() {
             </>
           )}
 
-          {section === 'settings' && (
-            <>
-              <h2 className="admin-title">Game settings</h2>
-              <div className="admin-card">
-                <div className="admin-form">
-                  {Object.keys(settings).filter(k => /^gamingo_platform_demo_[1-9][0-9]*$/.test(k)).map(k =>
-                    <label key={k}><input type="checkbox" checked={settings[k] === true} onChange={e => setSettings({ ...settings, [k]: e.target.checked })} /> Publish Gamingo free Play Money demos for everyone (organizer {k.split('_').at(-1)})</label>)}
-                  {'showcase_tournaments' in settings &&
-                    <label><input type="checkbox" checked={settings.showcase_tournaments === true} onChange={e => setSettings({ ...settings, showcase_tournaments: e.target.checked })} /> Run the always-on showcase tournaments (one bot event every :00 and :30)</label>}
-                  {Object.entries(settings).filter(([k]) => !k.startsWith('gamingo_platform_demo_') && k !== 'showcase_tournaments' && k !== 'casino_config' && k !== 'marketplace_auto_checkout' && !k.startsWith('nervixpay_') && !CASHDROP_KEYS.includes(k)).map(([k, v]) => (
-                    <Field key={k} label={k}>
-                      <input
-                        className="admin-input" style={{ width: '100%' }}
-                        value={typeof v === 'object' ? JSON.stringify(v) : String(v)}
-                        onChange={(e) => {
-                          let val: any = e.target.value;
-                          if (val === 'true') val = true; else if (val === 'false') val = false;
-                          else if (!isNaN(Number(val)) && val.trim() !== '') val = Number(val);
-                          setSettings({ ...settings, [k]: val });
-                        }}
-                      />
-                    </Field>
-                  ))}
-                </div>
-                <div className="row" style={{ marginTop: 14, gap: 8, flexWrap: 'wrap' }}>
-                  <button className="btn btn-red" onClick={saveSettings}>Save settings</button>
-                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => openSection('nervixpay')}>Configure NervixPay →</button>
-                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => openSection('casino')}>Configure Casino →</button>
-                </div>
-              </div>
-              <h3 className="admin-title" style={{ fontSize: 16, marginTop: 18 }}>
-                Fast Fold Cash Drop <span className="pill" title="Not yet confirmed by a native capture">{CASHDROP_RULE_LABEL}</span>
-              </h3>
-              <div className="admin-card">
-                <div className="admin-form">
-                  <Field label={`Drop chance per Rush hand (0–1) · now ${cashDropRateLabel(settings[CASHDROP_RATE_KEY] ?? CASHDROP_DEFAULT_RATE)}`}>
-                    <input
-                      className="admin-input" style={{ width: '100%' }} type="number" min={0} max={1} step={0.01}
-                      aria-invalid={!!cashDropErrors[CASHDROP_RATE_KEY]}
-                      value={settings[CASHDROP_RATE_KEY] ?? CASHDROP_DEFAULT_RATE}
-                      onChange={(e) => setSettings({ ...settings, [CASHDROP_RATE_KEY]: e.target.value === '' ? '' : Number(e.target.value) })}
-                    />
-                    {cashDropErrors[CASHDROP_RATE_KEY] && <small style={{ color: '#ff8a80' }}>{cashDropErrors[CASHDROP_RATE_KEY]}</small>}
-                  </Field>
-                  <Field label="Drop amount (big blinds, flat per stake)">
-                    <input
-                      className="admin-input" style={{ width: '100%' }} type="number" min={0} max={1000} step={1}
-                      aria-invalid={!!cashDropErrors[CASHDROP_AMOUNT_BB_KEY]}
-                      value={settings[CASHDROP_AMOUNT_BB_KEY] ?? CASHDROP_DEFAULT_AMOUNT_BB}
-                      onChange={(e) => setSettings({ ...settings, [CASHDROP_AMOUNT_BB_KEY]: e.target.value === '' ? '' : Number(e.target.value) })}
-                    />
-                    {cashDropErrors[CASHDROP_AMOUNT_BB_KEY] && <small style={{ color: '#ff8a80' }}>{cashDropErrors[CASHDROP_AMOUNT_BB_KEY]}</small>}
-                  </Field>
-                </div>
-                <p style={{ color: '#9a9a9a', fontSize: 12, marginTop: 10 }}>
-                  {CASHDROP_RULE_LABEL}: a drop pays one human player at the table big blind × this multiple, never a share of the pot. Saved with “Save settings”.
-                </p>
-              </div>
-            </>
-          )}
+          {section === 'settings' && <AdminGameSettings onOpen={openSection} />}
 
           {section === 'transactions' && <AdminTransactions />}
 
-          {section === 'reports' && (
-            <>
-              <div className="between">
-                <h2 className="admin-title" style={{ margin: 0 }}>Player reports</h2>
-                <div className="row">
-                  <button className="btn btn-ghost btn-sm" onClick={exportReports} disabled={!reports.length}>Export CSV</button>
-                  <button className="btn btn-ghost btn-sm" onClick={async () => { try { const d = await api.admin.reports(); setReports(d.reports || []); } catch { /* ignore */ } }}>Refresh</button>
-                </div>
-              </div>
-              <div className="admin-card" style={{ padding: 0 }}>
-                <table className="admin-table">
-                  <thead><tr><th>#</th><th>Reporter</th><th>Target</th><th>Reason</th><th>Details</th><th>Hand</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead>
-                  <tbody>
-                    {reports.map((r) => (
-                      <tr key={r.id}>
-                        <td>{r.id}</td><td>{r.reporter_nick}</td><td><b>{r.target_nick}</b></td><td>{r.reason}</td>
-                        <td className="muted" style={{ maxWidth: 260 }}>{r.detail}</td>
-                        <td className="muted small">{r.hand_id || '—'}</td>
-                        <td><span className={'tag ' + (r.status === 'open' ? 'red' : r.status === 'resolved' ? 'live' : '')}>{r.status}</span></td>
-                        <td className="muted">{r.created_at?.slice(0, 16)}</td>
-                        <td><div className="row" style={{ gap: 3 }}>
-                          {r.hand_id && <button className="btn btn-ghost btn-sm" onClick={async () => { try { const d = await api.admin.hand(r.hand_id); setHandView(d.hand); } catch (e: any) { toast({ kind: 'error', title: 'Hand unavailable', body: e.message }); } }}>Hand</button>}
-                          {r.status === 'open' && <button className="btn btn-gold btn-sm" onClick={async () => { await api.admin.reportAction(r.id, 'resolve'); const d = await api.admin.reports(); setReports(d.reports || []); toast({ kind: 'success', title: 'Report resolved' }); }}>Resolve</button>}
-                          {r.status === 'open' && <button className="btn btn-ghost btn-sm" onClick={async () => { await api.admin.reportAction(r.id, 'dismiss'); const d = await api.admin.reports(); setReports(d.reports || []); }}>Dismiss</button>}
-                        </div></td>
-                      </tr>
-                    ))}
-                    {!reports.length && <tr><td colSpan={9}><div className="empty-state">No reports.</div></td></tr>}
-                  </tbody>
-                </table>
-              </div>
-            </>
-          )}
+          {section === 'reports' && <AdminReports onHand={setHandView} onChanged={() => void loadAttention()} />}
 
           {section === 'audit' && <AdminAuditLog />}
           {section === 'snapshots' && <AdminSnapshots />}
@@ -1256,7 +1176,7 @@ export function Admin() {
                 <p className="muted small">Send a message to the lobby chat or the table chat of a running table.</p>
                 <div className="row">
                   <input className="admin-input" style={{ flex: 1 }} placeholder="Announcement text…" value={notice} onChange={(e) => setNotice(e.target.value)} />
-                  <button className="btn btn-red" onClick={async () => { if (!notice.trim()) return; await api.admin.chat(notice); setNotice(''); toast({ kind: 'success', title: 'Announcement sent' }); }}>Send</button>
+                  <button className="btn btn-red" onClick={async () => { if (!notice.trim()) return; try { await api.admin.chat(notice); setNotice(''); toast({ kind: 'success', title: 'Announcement sent' }); } catch (e: any) { toast({ kind: 'error', title: 'Announcement not sent', body: e.message }); } }}>Send</button>
                 </div>
               </div>
             </>
@@ -1315,22 +1235,13 @@ export function Admin() {
         </div>
       )}
 
+      {editingUser && <AdminUserEdit user={editingUser} onClose={() => setEditingUser(null)} onSaved={async () => { setEditingUser(null); toast({ kind: 'success', title: 'User updated' }); await loadAll(); }} />}
+
       {editing && (
         <div className={"modal-backdrop" + (editing.preset === 'play_flip_go' ? ' flip-go-create-backdrop' : '')} onClick={() => setEditing(null)}>
           <div className={"modal wide" + (editing.kind === 'satelliteTarget' ? ' satellite-target-modal' : '') + (editing.preset === 'play_flip_go' ? ' flip-go-create-modal' : '')} onClick={(e) => e.stopPropagation()}>
             <div className="modal-head"><h3>{editing.kind === 'satelliteTarget' ? 'Satellite destination' : `Edit ${editing.kind}`}</h3><button className="title-icon" onClick={() => setEditing(null)}>✕</button></div>
             <div className="modal-body">
-              {editing.kind === 'user' && (
-                <div className="admin-form">
-                  <Field label="Nickname"><input className="admin-input" value={local.data?.nick || ''} onChange={(e) => setLocal({ ...local, data: { ...local.data, nick: e.target.value } })} /></Field>
-                  <Field label="Email"><input className="admin-input" type="email" value={local.data?.email || ''} onChange={(e) => setLocal({ ...local, data: { ...local.data, email: e.target.value } })} /></Field>
-                  <Field label="Balance (cents)"><input className="admin-input" type="number" value={local.data?.balance ?? 0} onChange={(e) => setLocal({ ...local, data: { ...local.data, balance: Number(e.target.value) } })} /></Field>
-
-                  <Field label="Tickets"><input className="admin-input" type="number" value={local.data?.tickets ?? 0} onChange={(e) => setLocal({ ...local, data: { ...local.data, tickets: Number(e.target.value) } })} /></Field>
-                  <Field label="VIP level"><input className="admin-input" type="number" value={local.data?.vip_level ?? 1} onChange={(e) => setLocal({ ...local, data: { ...local.data, vip_level: Number(e.target.value) } })} /></Field>
-                  <Field label="New password"><input className="admin-input" placeholder="leave blank to keep" onChange={(e) => setLocal({ ...local, password: e.target.value })} /></Field>
-                </div>
-              )}
               {editing.kind === 'table' && (
                 <div className="admin-form">
                   {['name', 'category', 'speed'].map((f) => (
@@ -1411,11 +1322,7 @@ export function Admin() {
               <button
                 className="btn btn-red"
                 onClick={() => {
-                  if (editing.kind === 'user') {
-                    userAction(local.data.id, { action: 'set', nick: local.data.nick, email: local.data.email, balance: local.data.balance, tickets: local.data.tickets, vip_level: local.data.vip_level })
-                      .then(() => { if (local.password) return api.admin.userAction(local.data.id, { action: 'resetpw', password: local.password }); })
-                      .then(() => { setEditing(null); setLocal({}); });
-                  } else if (editing.kind === 'table') saveTable();
+                  if (editing.kind === 'table') saveTable();
                   else if (editing.kind === 'tourney') saveTourney();
                   else if (editing.kind === 'satelliteTarget') bindSatelliteTarget();
                   else if (editing.kind === 'banner') saveBanner();
@@ -1650,6 +1557,7 @@ export function Admin() {
         <AdminGrantDialog user={grant.user} amount={grant.amount} onDone={grantDone} onCancel={() => setGrant(null)}
           onError={(message) => toast({ kind: 'error', title: 'Failed', body: message })} />
       )}
+      </div>
     </PageShell>
   );
 }

@@ -69,7 +69,7 @@ test('parseLimit and parseTransactionsQuery validate input', () => {
   assert.equal(parseLimit('5'), 5);
   assert.equal(parseLimit('99999'), MAX_LIMIT);
   const ok = parseTransactionsQuery(new URLSearchParams('q=%20bob%20&kind=deposit&format=csv'));
-  assert.deepEqual(ok, { ok: true, filters: { q: 'bob', kind: 'deposit', limit: DEFAULT_LIMIT, format: 'csv' } });
+  assert.deepEqual(ok, { ok: true, before: null, filters: { q: 'bob', kind: 'deposit', limit: DEFAULT_LIMIT, format: 'csv' } });
   assert.equal(parseTransactionsQuery(new URLSearchParams('format=xml')).ok, false);
   assert.equal(parseTransactionsQuery(new URLSearchParams(`kind=${'x'.repeat(201)}`)).ok, false);
 });

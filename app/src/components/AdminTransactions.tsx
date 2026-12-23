@@ -1,6 +1,7 @@
-import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, money, AdminTransactionFilters, AdminTransactionRow } from '../lib/api';
 import { useApp } from '../lib/store';
+import { LogPager } from './admin/Pager';
 
 const LIMIT_OPTIONS = [50, 100, 300, 500, 1000] as const;
 const DEFAULT_FILTERS: AdminTransactionFilters = Object.freeze({ q: '', kind: '', limit: 300 });
@@ -16,14 +17,22 @@ export function AdminTransactions() {
   const [applied, setApplied] = useState<AdminTransactionFilters>(DEFAULT_FILTERS);
   const [rows, setRows] = useState<AdminTransactionRow[] | null>(null);
   const [serverKinds, setServerKinds] = useState<string[] | null>(null);
+  const [hasMore, setHasMore] = useState(false);
+  const [cursors, setCursors] = useState<number[]>([]);
   const [isExporting, setIsExporting] = useState(false);
 
+  const latest = useRef(0); // Only the newest load may fill the page.
   const load = useCallback(async (filters: AdminTransactionFilters) => {
-    try { setRows((await api.admin.transactions(filters)).transactions); }
+    const turn = ++latest.current;
+    try {
+      const page = await api.admin.transactions(filters);
+      if (turn !== latest.current) return;
+      setRows(page.transactions); setHasMore(page.hasMore);
+    }
     catch (e: unknown) { toast({ kind: 'error', title: 'Transactions', body: errorText(e, 'Failed to load') }); }
   }, [toast]);
 
-  useEffect(() => { load(applied); }, [load, applied]);
+  useEffect(() => { load({ ...applied, before: cursors.at(-1) }); }, [load, applied, cursors]);
   useEffect(() => {
     // The kinds list is a convenience; on failure the dropdown falls back to the loaded rows.
     api.admin.transactionKinds().then((r) => setServerKinds(r.kinds), () => setServerKinds(null));
@@ -35,13 +44,13 @@ export function AdminTransactions() {
   }, [serverKinds, rows, draft.kind]);
 
   const edit = (key: keyof AdminTransactionFilters, value: string | number) => setDraft((d) => ({ ...d, [key]: value }));
-  const apply = (e: FormEvent) => { e.preventDefault(); setApplied({ ...draft }); };
-  const reset = () => { setDraft(DEFAULT_FILTERS); setApplied({ ...DEFAULT_FILTERS }); };
+  const apply = (e: FormEvent) => { e.preventDefault(); setCursors([]); setApplied({ ...draft }); };
+  const reset = () => { setDraft(DEFAULT_FILTERS); setCursors([]); setApplied({ ...DEFAULT_FILTERS }); };
 
   const exportCsv = async () => {
     setIsExporting(true);
     try {
-      await api.admin.transactionsCsv(applied);
+      await api.admin.transactionsCsv({ ...applied, before: cursors.at(-1) });
       toast({ kind: 'success', title: 'Export ready', body: 'transactions.csv' });
     } catch (e: unknown) {
       toast({ kind: 'error', title: 'Export failed', body: errorText(e, 'Unknown error') });
@@ -61,11 +70,11 @@ export function AdminTransactions() {
           {kinds.map((k) => <option key={k} value={k} style={{ textTransform: 'capitalize' }}>{kindLabel(k)}</option>)}
         </select>
         <select className="admin-input" aria-label="Limit" value={draft.limit} onChange={(e) => edit('limit', Number(e.target.value))}>
-          {LIMIT_OPTIONS.map((n) => <option key={n} value={n}>Last {n}</option>)}
+          {LIMIT_OPTIONS.map((n) => <option key={n} value={n}>{n} / page</option>)}
         </select>
         <button type="submit" className="btn btn-gold btn-sm">Apply</button>
         <button type="button" className="btn btn-ghost btn-sm" onClick={reset}>Reset</button>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={exportCsv} disabled={isExporting}>⤓ Export CSV</button>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={exportCsv} disabled={isExporting}>⤓ Export this page</button>
       </form>
       <div className="admin-card" style={{ padding: 0 }}>
         <table className="admin-table admin-transactions-table">
@@ -84,6 +93,7 @@ export function AdminTransactions() {
           </tbody>
         </table>
       </div>
+      <LogPager cursors={cursors} lastId={rows?.at(-1)?.id} hasMore={hasMore} onCursors={setCursors} />
     </>
   );
 }

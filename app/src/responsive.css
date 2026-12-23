@@ -255,21 +255,6 @@ body.electron .app-window::before { display: none; }
   .admin-nav { width: 100%; flex: 0 0 auto; flex-direction: row; flex-wrap: wrap; overflow: visible; padding: 6px; gap: 4px; }
   .admin-nav .brand { display: none; }
   .admin-nav button { white-space: nowrap; padding: 8px 10px; flex: 0 0 auto; }
-  .admin-users-table th:nth-child(4), .admin-users-table td:nth-child(4),
-  .admin-users-table th:nth-child(5), .admin-users-table td:nth-child(5),
-  .admin-users-table th:nth-child(6), .admin-users-table td:nth-child(6),
-  .admin-users-table th:nth-child(7), .admin-users-table td:nth-child(7) { display: none; }
-  .admin-users-table thead { display: none; }
-  .admin-users-table, .admin-users-table tbody, .admin-users-table tr, .admin-users-table td { display: block; width: 100%; }
-  .admin-users-table tr { padding: 9px 0; border-bottom: 1px solid #23252b; }
-  .admin-users-table td { padding: 2px 0; border: 0; }
-  .admin-users-table td:nth-child(1), .admin-users-table td:nth-child(3) { display: none; }
-  .admin-users-table td:last-child .row { flex-wrap: wrap; gap: 4px; }
-  .admin-transactions-table thead { display: none; }
-  .admin-transactions-table, .admin-transactions-table tbody, .admin-transactions-table tr, .admin-transactions-table td { display: block; width: 100%; }
-  .admin-transactions-table tr { padding: 9px 0; border-bottom: 1px solid #23252b; }
-  .admin-transactions-table td { padding: 2px 0; border: 0; }
-  .admin-transactions-table td:nth-child(4), .admin-transactions-table td:nth-child(6), .admin-transactions-table td:nth-child(7) { display: none; }
   .admin-main { padding: 10px 10px 80px; overflow-x: hidden; }
   .admin-main .between { flex-wrap: wrap; gap: 8px; }
   .admin-main .between .row { flex-wrap: wrap; }

@@ -1,11 +1,12 @@
 /**
  * Admin audit log: filtering and CSV export.
  *
- *   GET /api/admin/audit?actor=&action=&q=&limit=200&format=csv
+ *   GET /api/admin/audit?actor=&action=&q=&limit=200&before=&format=csv
  *
  * `actor` and `action` match exactly, `q` is a case-insensitive substring of `detail`
  * (`%` and `_` are literal). `limit` defaults to 200 and is clamped to 1000. Filters combine
- * with AND and rows come newest first. `format=csv` answers `audit.csv` instead of JSON.
+ * with AND and rows come newest first. `before` is a row id: only older rows are returned, and
+ * `hasMore` says whether another page follows. `format=csv` answers `audit.csv` instead of JSON.
  * Admin-only; the `/api/admin` network gate in index.js runs first.
  */
 
@@ -25,6 +26,13 @@ export function parseLimit(raw) {
   return Math.min(n, MAX_LIMIT);
 }
 
+/** The `before` row id for the next, older page: null when absent, undefined when invalid. */
+export function parseBefore(raw) {
+  if (raw === null || raw === '') return null;
+  const n = Number(raw);
+  return Number.isSafeInteger(n) && n > 0 ? n : undefined;
+}
+
 /**
  * Read and validate the query string.
  * @returns {{ ok: true, filters: { actor: string, action: string, q: string, limit: number, format: 'json'|'csv' } } | { ok: false, error: string }}
@@ -39,17 +47,20 @@ export function parseAuditQuery(searchParams) {
   const rawFormat = searchParams.get('format');
   const format = rawFormat === null || rawFormat === '' ? 'json' : rawFormat;
   if (format !== 'json' && format !== 'csv') return { ok: false, error: 'format must be json or csv' };
-  return { ok: true, filters: { ...text, limit: parseLimit(searchParams.get('limit')), format } };
+  const before = parseBefore(searchParams.get('before'));
+  if (before === undefined) return { ok: false, error: 'before must be a row id' };
+  return { ok: true, before, filters: { ...text, limit: parseLimit(searchParams.get('limit')), format } };
 }
 
 const escapeLike = (s) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 /** Audit rows matching the filters, newest first. Every value is a bound parameter. */
-export function listAudit(db, { actor, action, q, limit }) {
+export function listAudit(db, { actor, action, q, limit, before = null }) {
   const where = [];
   const params = [];
   if (actor) { where.push('actor = ?'); params.push(actor); }
   if (action) { where.push('action = ?'); params.push(action); }
+  if (before) { where.push('id < ?'); params.push(before); }
   if (q) { where.push("detail LIKE ? ESCAPE '\\'"); params.push(`%${escapeLike(q)}%`); }
   const clause = where.length ? `WHERE ${where.join(' AND ')}` : '';
   return db.prepare(`SELECT id, actor, action, detail, created_at FROM audit_log ${clause} ORDER BY id DESC LIMIT ?`)
@@ -89,7 +100,8 @@ export function createAdminAuditRoute({ db, json, requireAdmin }) {
     const parsed = parseAuditQuery(url.searchParams);
     if (!parsed.ok) { json(res, 400, { error: parsed.error }); return true; }
     const { format, ...filters } = parsed.filters;
-    const rows = listAudit(db, filters);
+    const found = listAudit(db, { ...filters, before: parsed.before, limit: filters.limit + 1 });
+    const rows = found.slice(0, filters.limit);
     if (format === 'csv') {
       res.writeHead(200, {
         'content-type': 'text/csv; charset=utf-8',
@@ -99,7 +111,7 @@ export function createAdminAuditRoute({ db, json, requireAdmin }) {
       res.end(`\uFEFF${toAuditCsv(rows)}`);
       return true;
     }
-    json(res, 200, { log: rows, filters });
+    json(res, 200, { log: rows, filters, hasMore: found.length > rows.length });
     return true;
   };
 }

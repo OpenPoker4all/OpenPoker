@@ -29,23 +29,24 @@ async function req<T>(path: string, options: RequestInit = {}): Promise<T> {
   return data as T;
 }
 
+/** Waiting counts; null means the count could not be read. */
 export type AdminAttention = {
   checkedAt: string;
-  openReports: number;
-  pendingMarketplaceRequests: number;
-  pendingCreatorSubmissions: number;
-  pendingPublishers: number;
-  paymentReviewOrders: number;
-  clubRefundReviewOrders: number;
-  stuckFlowsTotal: number;
-  erroredNervixPayConnections: number;
-  activeBlackjackHands: number;
-  activeCrashRounds: number;
-  sundayCrownSeriesCount: number;
-  activeOrganizers: number;
-  activeCreators: number;
-  pendingClubMembers: number;
-  openSupportRequests: number;
+  openReports: number | null;
+  pendingMarketplaceRequests: number | null;
+  pendingCreatorSubmissions: number | null;
+  pendingPublishers: number | null;
+  paymentReviewOrders: number | null;
+  clubRefundReviewOrders: number | null;
+  stuckFlowsTotal: number | null;
+  erroredNervixPayConnections: number | null;
+  activeBlackjackHands: number | null;
+  activeCrashRounds: number | null;
+  sundayCrownSeriesCount: number | null;
+  activeOrganizers: number | null;
+  activeCreators: number | null;
+  pendingClubMembers: number | null;
+  openSupportRequests: number | null;
 };
 
 /** A Help & Support request as staff see it. */

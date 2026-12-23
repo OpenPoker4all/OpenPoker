@@ -22,6 +22,7 @@ export type User = {
   vip_points: number;
   elo?: number;
   is_admin: boolean;
+  staff_role?: 'support' | null;
   is_guest?: boolean;
   banned: boolean;
   chat_muted?: boolean;
@@ -158,9 +159,17 @@ export type AdminChatFeed = { messages: AdminChatLine[]; tables: AdminChatTable[
 export type AdminAuditRow = { id: number; actor: string | null; action: string; detail: string | null; created_at: string };
 
 /** Audit filters; empty strings mean "any". `limit` is clamped server-side to 1..1000. */
-export type AdminAuditFilters = { actor: string; action: string; q: string; limit: number };
+export type AdminAuditFilters = { actor: string; action: string; q: string; limit: number; before?: number };
 
-export type AdminAuditPage = { log: AdminAuditRow[]; filters: AdminAuditFilters };
+export type AdminAuditPage = { log: AdminAuditRow[]; filters: AdminAuditFilters; hasMore: boolean };
+
+export type AdminReportStatus = 'all' | 'open' | 'resolved' | 'dismissed';
+
+/** A player report with both nicknames (GET /api/admin/reports). */
+export type AdminReport = {
+  id: number; reporter_id: number; target_id: number; reporter_nick: string; target_nick: string; reason: string; detail: string | null;
+  hand_id: string | null; status: Exclude<AdminReportStatus, 'all'>; created_at: string; resolved_at: string | null;
+};
 
 /** Query string for the audit route; blank filters are left out. */
 export function auditQuery(filters: Partial<AdminAuditFilters>, format?: 'csv'): string {
@@ -169,6 +178,7 @@ export function auditQuery(filters: Partial<AdminAuditFilters>, format?: 'csv'):
     ['action', filters.action?.trim() ?? ''],
     ['q', filters.q?.trim() ?? ''],
     ['limit', filters.limit ? String(filters.limit) : ''],
+    ['before', filters.before ? String(filters.before) : ''],
     ['format', format ?? ''],
   ].filter(([, value]) => value !== '');
   return new URLSearchParams(entries).toString();
@@ -181,9 +191,9 @@ export type AdminTransactionRow = {
 };
 
 /** Transaction filters; empty strings mean "any". `limit` is clamped server-side to 1..1000. */
-export type AdminTransactionFilters = { q: string; kind: string; limit: number };
+export type AdminTransactionFilters = { q: string; kind: string; limit: number; before?: number };
 
-export type AdminTransactionPage = { transactions: AdminTransactionRow[]; filters: AdminTransactionFilters };
+export type AdminTransactionPage = { transactions: AdminTransactionRow[]; filters: AdminTransactionFilters; hasMore: boolean };
 
 /** Query string for the transactions route; blank filters are left out. */
 export function transactionsQuery(filters: Partial<AdminTransactionFilters>, format?: 'csv'): string {
@@ -191,13 +201,14 @@ export function transactionsQuery(filters: Partial<AdminTransactionFilters>, for
     ['q', filters.q?.trim() ?? ''],
     ['kind', filters.kind?.trim() ?? ''],
     ['limit', filters.limit ? String(filters.limit) : ''],
+    ['before', filters.before ? String(filters.before) : ''],
     ['format', format ?? ''],
   ].filter(([, value]) => value !== '');
   return new URLSearchParams(entries).toString();
 }
 
 /** Admin users list (GET /api/admin/users) status filter. */
-export type AdminUserStatus = 'all' | 'active' | 'admin' | 'organizer' | 'creator' | 'banned' | 'muted';
+export type AdminUserStatus = 'all' | 'active' | 'admin' | 'staff' | 'organizer' | 'creator' | 'banned' | 'muted';
 
 /** Users-list filters. `limit` is clamped server-side to 1..200 (default 50); `offset` is 0-based. */
 export type AdminUserFilters = { q: string; status: AdminUserStatus; limit: number; offset: number };
@@ -412,7 +423,8 @@ export const api = {
   rewardsDaily: () => request<{ claimed: boolean; amount: number }>('/api/rewards/daily'),
   spin: () => request<any>('/api/rewards/spin', { method: 'POST' }),
   admin: {
-    reports: () => request<{ reports: any[] }>('/api/admin/reports'),
+    reports: ({ status, limit, offset }: { status: AdminReportStatus; limit: number; offset: number }) =>
+      request<{ reports: AdminReport[]; total: number }>(`/api/admin/reports?status=${status}&limit=${limit}&offset=${offset}`),
     hand: (id: string) => request<{ hand: any }>(`/api/admin/hands/${encodeURIComponent(id)}`),
     reportAction: (id: number, action: 'resolve' | 'dismiss') => request<any>(`/api/admin/reports/${id}`, { method: 'POST', body: JSON.stringify({ action }) }),
     rotationHealth: () => request<any>('/api/admin/rotation-health'),
@@ -443,6 +455,7 @@ export const api = {
     saveMission: (body: any) => request('/api/admin/missions', { method: 'POST', body: JSON.stringify(body) }),
     settings: () => request<{ settings: any }>('/api/admin/settings'),
     saveSettings: (body: any) => request('/api/admin/settings', { method: 'POST', body: JSON.stringify(body) }),
+    adjustJackpot: (amount: number, reason: string, reference: string) => request<{ ok: true; jackpot: number }>('/api/admin/jackpot', { method: 'POST', body: JSON.stringify({ amount, reason, reference }) }),
     audit: (filters: Partial<AdminAuditFilters> = {}) => {
       const query = auditQuery(filters);
       return request<AdminAuditPage>(`/api/admin/audit${query ? `?${query}` : ''}`);

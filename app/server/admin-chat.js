@@ -9,6 +9,7 @@
  * Muting reuses the existing POST /api/admin/users/:id { action: 'mute' } route.
  */
 import { tableChannel } from './chat.js';
+import { mayModerate, STAFF_REFUSED } from './admin-staff.js';
 import { parseTableId } from './validate.js';
 
 const LIST_ROUTE = '/api/admin/chat';
@@ -69,6 +70,9 @@ export function createAdminChatRoutes({ db, json, requireAdmin, tableNameOf, onD
   function handleDelete(res, admin, id) {
     const row = db.prepare('SELECT id, channel, user_id, nick, message FROM chat_messages WHERE id = ?').get(id);
     if (!row) return json(res, 404, { error: 'Message not found' });
+    if (!mayModerate(admin, db.prepare('SELECT id, is_admin, staff_role FROM users WHERE id = ?').get(row.user_id))) {
+      return json(res, 403, { error: STAFF_REFUSED });
+    }
     db.exec('BEGIN IMMEDIATE');
     try {
       db.prepare('DELETE FROM chat_messages WHERE id = ?').run(id);

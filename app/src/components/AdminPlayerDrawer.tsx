@@ -19,7 +19,8 @@ export function AdminPlayerDrawer({
   onInspectHand?: (hand: any) => void;
   onRefreshUsers?: () => void;
 }) {
-  const { toast } = useApp();
+  const { toast, user: viewer } = useApp();
+  const isAdmin = !!viewer?.is_admin;
   const [data, setData] = useState<any | null>(null);
   const [tab, setTab] = useState<'overview' | 'tickets' | 'activity' | 'reports'>('overview');
   const [busy, setBusy] = useState(false);
@@ -74,6 +75,7 @@ export function AdminPlayerDrawer({
                       <span className="muted">@{u.login}</span>
                       <span className="muted small">{u.email || 'no email'}</span>
                       {u.is_admin && <span className="own-badge warn">Admin</span>}
+                      {u.staff_role && <span className="own-badge warn">Support staff</span>}
                       {u.is_organizer && <span className="own-badge ok">Organizer</span>}
                       {u.is_creator && <span className="own-badge ok">Creator</span>}
                       {u.banned && <span className="own-badge err">Banned</span>}
@@ -171,7 +173,7 @@ export function AdminPlayerDrawer({
 
               {tab === 'tickets' && (
                 <>
-                  <div className="own-card" style={{ marginBottom: 10 }}>
+                  {isAdmin && <div className="own-card" style={{ marginBottom: 10 }}>
                     <h4>Grant Typed Ticket</h4>
                     <form onSubmit={(e: FormEvent) => {
                       e.preventDefault();
@@ -210,12 +212,12 @@ export function AdminPlayerDrawer({
                       </div>
                       <div className="own-actions"><button type="submit" className="btn btn-gold btn-sm" disabled={busy}>Grant ticket</button></div>
                     </form>
-                  </div>
+                  </div>}
 
                   <div className="own-card" style={{ padding: 0, marginBottom: 10 }}>
                     <div className="between" style={{ padding: '8px 12px' }}>
                       <strong>Typed Tickets ({data.tickets?.length || 0})</strong>
-                      <input className="admin-input" placeholder="Revoke reason…" value={revokeReason} onChange={(e) => setRevokeReason(e.target.value)} />
+                      {isAdmin && <input className="admin-input" placeholder="Revoke reason…" value={revokeReason} onChange={(e) => setRevokeReason(e.target.value)} />}
                     </div>
                     <table className="admin-table">
                       <thead><tr><th>ID</th><th>Kind</th><th>Value / Target</th><th>State</th><th>Expires</th><th>Actions</th></tr></thead>
@@ -228,7 +230,7 @@ export function AdminPlayerDrawer({
                             <td>{tk.kind === 'value' ? playMoney(tk.value || 0) : (tk.target_name || tk.target_tournament_id)}</td>
                             <td><span className={`own-badge ${tk.state === 'issued' ? 'ok' : ''}`}>{tk.state}</span></td>
                             <td className="muted small">{tk.expires_at ? fmtLocalDate(tk.expires_at) : 'No expiry'}</td>
-                            <td>{tk.state === 'issued' && <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void run('Ticket revoked', async () => { await adminOwnerApi.userTickets(userId, { action: 'revoke', ticketId: tk.id, reason: revokeReason || 'Revoked by support' }); setRevokeReason(''); })}>Revoke</button>}</td>
+                            <td>{isAdmin && tk.state === 'issued' && <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void run('Ticket revoked', async () => { await adminOwnerApi.userTickets(userId, { action: 'revoke', ticketId: tk.id, reason: revokeReason || 'Revoked by support' }); setRevokeReason(''); })}>Revoke</button>}</td>
                           </tr>
                         ))}
                       </tbody>

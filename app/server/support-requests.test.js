@@ -392,7 +392,7 @@ test('the server mounts the routes and the owner queue counts open requests', ()
   assert.match(index, /createSupportRequestRoutes\(\{/);
   assert.match(index, /await handleSupportRequestRoute\(req, res, url\)/);
   const queue = read('./admin-support.js');
-  assert.match(queue, /openSupportRequests: safeCount\(db, "SELECT COUNT\(\*\) AS n FROM support_requests WHERE status = 'open'"\)/);
+  assert.match(queue, /openSupportRequests: countOrUnknown\(db, "SELECT COUNT\(\*\) AS n FROM support_requests WHERE status = 'open'"\)/);
   const admin = read('../src/pages/Admin.tsx');
   assert.match(admin, /key: 'support'/);
   assert.match(admin, /section === 'support' && <AdminSupportRequests claimCountTurn=\{claimSupportTurn\} onOpenCount=\{reportSupportCount\} \/>/);
