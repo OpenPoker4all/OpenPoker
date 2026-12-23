@@ -133,6 +133,7 @@ export class TournamentRoom {
       roundDue: this.roundDue && [...new Set([...this.roundDue, ...this.flights
         .filter(f => this.ops.table(f.id)?.handInProgress()).map(f => f.id)])],
       savedAt: Date.now(),
+      ...(this.adminPaused ? { adminPause: { at: this.adminPausedAt, reason: this.adminPauseReason } } : {}),
       level: Number(this.tournament.level) || 1,
       levelStartedAt: Number(this.tournament.levelStartedAt) || null,
       ...(this.tournament.levelEveryHands ? { levelEveryHands: this.tournament.levelEveryHands, levelHandBase: this.tournament.levelHandBase || 0, levelBase: this.tournament.levelBase || Number(this.tournament.level) || 1 } : {}),
@@ -248,6 +249,7 @@ export class TournamentRoom {
     if (brk?.active) this.tournament.activeBreak = brk;
     this.tournament.level = level;
     this.tournament.levelStartedAt = resumedLevelStart(this.tournament, snapshot, now);
+    if (snapshot.adminPause) this.restoreAdminPause(snapshot, now);
     if (snapshot.levelEveryHands) {
       this.tournament.levelEveryHands = Number(snapshot.levelEveryHands) || 0;
       this.tournament.levelHandBase = Number(snapshot.levelHandBase) || 0;
@@ -724,6 +726,17 @@ export class TournamentRoom {
     this.tournament.adminPauseReason = this.adminPauseReason;
     for (const f of this.flights) this.ops.broadcast?.(f.id);
     return { ok: true, paused: true, pausedAt: this.adminPausedAt, reason: this.adminPauseReason };
+  }
+
+  /** A restart keeps the hold. The clock keeps the time played before the pause, and counts on from the resume. */
+  restoreAdminPause(snapshot, now) {
+    this.adminPaused = true;
+    this.adminPausedAt = now;
+    this.adminPauseReason = String(snapshot.adminPause.reason || '');
+    this.tournament.adminPaused = true;
+    this.tournament.adminPauseReason = this.adminPauseReason;
+    const startedAt = Number(snapshot.levelStartedAt);
+    if (startedAt) this.tournament.levelStartedAt = resumeLevelStart(this.tournament, startedAt, Number(snapshot.adminPause.at), now);
   }
 
   resumeByAdmin(now = Date.now()) {

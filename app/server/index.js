@@ -5315,9 +5315,11 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/propbets' && req.method === 'POST') {
       const u = requireUser(req, res); if (!u) return;
-      const gate = checkCasinoGameAllowed(getSetting, 'propbet', null);
-      if (!gate.ok) return json(res, gate.status, { error: gate.error });
       const body = await readBody(req);
+      // A stake that is not a whole number is left to PROP_BETS.create, which names the problem.
+      const stake = Number.isInteger(Number(body?.amount)) ? Number(body.amount) : null;
+      const gate = checkCasinoGameAllowed(getSetting, 'propbet', stake);
+      if (!gate.ok) return json(res, gate.status, { error: gate.error });
       try {
         return json(res, 200, { bet: PROP_BETS.create(u.id, body), balance: db.prepare('SELECT balance FROM users WHERE id = ?').get(u.id).balance });
       } catch (e) {
@@ -5333,6 +5335,8 @@ const server = http.createServer(async (req, res) => {
       }
       if (m && req.method === 'POST' && m[2]) {
         const u = requireUser(req, res); if (!u) return;
+        const gate = checkCasinoGameAllowed(getSetting, 'propbet', PROP_BETS.detail(m[1])?.amount ?? null);
+        if (!gate.ok) return json(res, gate.status, { error: gate.error });
         try {
           return json(res, 200, { bet: PROP_BETS.join(u.id, m[1]), balance: db.prepare('SELECT balance FROM users WHERE id = ?').get(u.id).balance });
         } catch (e) {
