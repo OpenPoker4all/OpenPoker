@@ -1,0 +1,8 @@
+/* The "BOT ?" button under the table icons: opens the bots' reasons for the last finished hand. */
+.bot-moves-btn { position: absolute; z-index: 30; top: 132px; right: 8px; min-width: 44px; min-height: 44px; padding: 0 6px; border: 1px solid rgba(255, 210, 120, .45); border-radius: 12px; background: rgba(12, 12, 14, .82); color: var(--gold); font-family: inherit; font-size: 12px; font-weight: 800; white-space: nowrap; cursor: pointer; }
+.bot-moves section { margin: 14px 0; }
+.bot-moves h3 { margin: 0 0 6px; font-size: 15px; }
+.bot-moves ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.bot-moves li { display: grid; gap: 2px; padding: 8px 10px; border-radius: 10px; background: rgba(255, 255, 255, .05); font-size: 14px; line-height: 1.4; }
+.bot-moves li small { color: #9fe3b4; font-size: 13px; }
+.bot-moves-intro { margin: 6px 0; color: #c9c9cf; font-size: 13px; line-height: 1.45; }

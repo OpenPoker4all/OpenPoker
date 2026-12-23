@@ -2,6 +2,13 @@
 
 The platform and desktop app are now called OpenPlayers (previously DanGG). Existing promo banners and a site name still set to DanGG are renamed on the next start. Both dangg.live and openplayers.live now serve the app directly at their own addresses.
 
+## Bots that explain and learn
+
+- After a hand, the "BOT ?" button at the table shows each bot's estimated win chance, the price of the
+  call and the reason for its move. Hidden cards stay hidden.
+- Bots compare their estimates with how often they really won and correct them. They learn only from
+  hands dealt to bots alone; nothing about a person's play is stored.
+
 ## Faster bot decisions
 
 Bots estimate their chances many times faster, so large bot fields no longer slow the server down.

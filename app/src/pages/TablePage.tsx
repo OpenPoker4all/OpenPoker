@@ -72,6 +72,8 @@ import { placeDealerButton } from '../game/placeDealerButton';
 import { clearMarkers, placeMarkers } from '../game/placeMarkers';
 import { placeRunBoards } from '../game/placeRunBoards';
 import { TableOptionsSheet } from '../components/table/TableOptionsSheet';
+import { BotMoves } from '../components/table/BotMoves';
+import type { BotNote } from '../lib/botNotes';
 import { WindowControls } from '../components/WindowControls';
 import { arrangeTables, canArrangeTables, desktopWindow, openedByAnotherWindow, reportTableTurn } from '../lib/desktopWindow';
 import { useHoldTips } from '../lib/holdTips';
@@ -113,7 +115,7 @@ type TableState = {
   icmDeal?: {id:string; status:string; amount:number; reserve:number; accepted:boolean; endsAt:number};
   id: string; tableEpoch?: string; tableVersion?: number; name: string; game: string; sb: number; bb: number; ante: number; seats: number;
   button: number; sbSeat?: number; bbSeat?: number; handNo: number; turnNo?: number; street: string; board: string[]; pot: number; currentBet: number;
-  minRaise: number; actor: string | null; actionEndsAt: number; now: number; result: any;
+  minRaise: number; actor: string | null; actionEndsAt: number; now: number; result: any; botNotes?: readonly BotNote[];
   timeBankUsed?: number[];
   chessClock?: { playerId: number | string; startedAt: number } | null;
   allInEquity?: { handNo: number; board: string[]; estimated: boolean; samples: number; decimalPlaces?: number; players: { seat: number; percent: number }[] } | null;
@@ -2065,6 +2067,8 @@ export function TablePage({ tableId }: { tableId: string }) {
           <div className="win-nick" translate="no">{winFx.nick}</div>
         </div>
       )}
+
+      <BotMoves state={state} busy={myTurn} />
 
       <TableChat store={chatStore} selfId={user?.id ?? null} readOnly={observing} bettingActive={myTurn}
         onBetPresets={() => setOptionsOpen(true)} onSend={sendChat} onReact={sendReaction} onMute={muteChatLine} onReport={reportChatLine} />
