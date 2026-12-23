@@ -251,6 +251,14 @@ export function createPlayRotation(db,{createBot,registerBot,releasedFormats=rot
      db.exec('COMMIT');return {created:true,id};
    }catch(e){db.exec('ROLLBACK');throw e;}
  }
+ /** The bot account at `k` in the shared pool, created the first time it is needed. */
+ function botAt(k){
+   const known=botLookup.get(k)?.user_id;
+   if(known)return known;
+   const uid=createBot(k);
+   saveBot.run(k,uid);
+   return uid;
+ }
  function fillDue(t,now){
    const slot=db.prepare('SELECT format,start_at FROM play_rotation_slots WHERE id=?').get(t.id);
    if(!slot||Date.parse(slot.start_at)>now||t.status!=='registering')return;
@@ -258,10 +266,9 @@ export function createPlayRotation(db,{createBot,registerBot,releasedFormats=rot
    const count=()=>db.prepare('SELECT count(*) n FROM tourney_regs WHERE tournament_id=?').get(t.id).n;
    const target=botField(f);
    for(let k=0;k<target && count()<target;k++){
-     let uid=botLookup.get(k)?.user_id;
-     if(!uid){uid=createBot(k);saveBot.run(k,uid);}
+     const uid=botAt(k);
      if(!db.prepare('SELECT 1 FROM tourney_regs WHERE tournament_id=? AND user_id=?').get(t.id,uid))registerBot(uid,t);
    }
  }
- return {publish,ensureCoverage,fillDue,isBot:uid=>!!db.prepare('SELECT 1 FROM play_rotation_bots WHERE user_id=?').get(uid)};
+ return {publish,ensureCoverage,fillDue,botAt,isBot:uid=>!!db.prepare('SELECT 1 FROM play_rotation_bots WHERE user_id=?').get(uid)};
 }

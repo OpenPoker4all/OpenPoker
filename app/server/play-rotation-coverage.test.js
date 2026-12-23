@@ -49,7 +49,7 @@ test('a paid guest joins an open future flight after twelve bots start genuine g
   assert.equal(db.prepare("SELECT COUNT(*) n FROM tournaments WHERE id LIKE 'play-rotation-cover-%'").get().n,1,'an active Flip state prevents an event storm');
   // Admission above is a normal paid guest flow. Mark only this disposable fixture
   // as scheduled after purchase so the existing bot actor can drive every Go hand.
-  db.prepare('INSERT INTO play_rotation_bots(position,user_id) VALUES(99,?)').run(guest.data.user.id);
+  db.prepare('INSERT INTO play_rotation_bots(position,user_id) VALUES(999,?)').run(guest.data.user.id);
   const past=new Date(Date.now()-61*60_000).toISOString();
   db.prepare('UPDATE tournaments SET start_at=? WHERE id=?').run(past,cover.id);
   db.prepare('UPDATE play_rotation_slots SET start_at=? WHERE id=?').run(past,cover.id);

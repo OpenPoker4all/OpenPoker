@@ -59,7 +59,7 @@ export function AppHeader({ online, jackpot, user, activeTop = 'poker' }: { onli
         <span className="sep" />
         {tab('casino', 'Casino', '/casino', 'roulette')}
       </nav>
-      <button type="button" className="jackpot-banner" onClick={() => go('/tournaments')} title="Bad Beat Jackpot" aria-label="Bad Beat Jackpot">
+      <button type="button" className="jackpot-banner" onClick={() => go('/tournaments')} title="Bad Beat Jackpot (Play Money, house-funded)" aria-label="Bad Beat Jackpot (Play Money, house-funded)">
         <div className="jackpot-label"><b>BAD BEAT</b><span>JACKPOT</span></div>
         <div className="jackpot-amount">{playMoney(Math.round(jackpotShown))}</div>
       </button>

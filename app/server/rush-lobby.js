@@ -4,7 +4,7 @@
  * `buildRushPools` folds the lobby table list into one row per Rush pool (game + sb + bb,
  * the same key `rush-pool.js` moves players within). `createRushLobby(db)` adds the two
  * real metrics the rows and the side panel need: hands played in the last hour per pool
- * table, and today's Rush leaderboard (Cash Drop credits + Rush pot wins, real players only).
+ * table, and today's Rush leaderboard (Cash Drop credits + Rush pot wins, accounts only; a bot's account is marked).
  */
 import { isRushGame, RUSH_GAMES } from './validate.js';
 import { CASHDROP_KIND, poolKeyOf } from './rush-pool.js';
@@ -81,7 +81,7 @@ export function mergeLeaderboard({ cashdrops, wins, users }, limit = LEADERBOARD
   for (const row of cashdrops) add(row.user_id, row.amount);
   for (const w of wins) add(w.id, w.amount);
   return [...totals]
-    .map(([userId, won]) => ({ userId, nick: users.get(userId).nick, country: users.get(userId).country || '', won }))
+    .map(([userId, won]) => ({ userId, nick: users.get(userId).nick, country: users.get(userId).country || '', isBot: !!users.get(userId).isBot, won }))
     .sort((a, b) => b.won - a.won || a.nick.localeCompare(b.nick))
     .slice(0, limit)
     .map((row, i) => Object.freeze({ rank: i + 1, ...row }));
@@ -104,7 +104,9 @@ export function createRushLobby(db) {
   const cashdropsToday = db.prepare(`SELECT user_id, SUM(amount) AS amount FROM transactions
     WHERE kind = ? AND created_at >= date('now') GROUP BY user_id`);
   const handsToday = db.prepare(`SELECT result FROM hands WHERE game IN (${rushIn}) AND created_at >= date('now')`);
-  const userById = db.prepare('SELECT id, nick, country FROM users WHERE id = ? AND deleted_at IS NULL');
+  const hasBots = !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='play_rotation_bots'").get();
+  const userById = db.prepare(`SELECT id, nick, country, ${hasBots ? 'EXISTS(SELECT 1 FROM play_rotation_bots b WHERE b.user_id=users.id)' : '0'} AS isBot
+    FROM users WHERE id = ? AND deleted_at IS NULL`);
 
   function handsPerHourByTable() {
     return new Map(handsLastHour.all(...RUSH_GAMES).map((r) => [r.table_id, Number(r.n)]));

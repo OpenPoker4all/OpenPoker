@@ -1,3 +1,4 @@
+import { fieldLabel } from '../../lib/fieldCount';
 import {LateRegistrationClock} from './LateRegistrationClock';
 import React, { useMemo, useState } from 'react';
 import { usesWholePlayChips, tournamentMoney, playMoney, playName } from '../../lib/tournamentMoney';
@@ -210,7 +211,7 @@ export function TournamentReferenceList({ list, registered, busy, filters, onCha
                     {t.buyin === 0 ? <span className="tref-free">Freeroll</span> : <><i className="tref-chip-mark" aria-hidden="true" /><span>{eventMoney(t, t.buyin + t.fee)}</span></>}
                   </div>
                   <div className={'tref-players' + (players === 0 ? ' empty' : '')}>
-                    <span className="tref-players-count">{players.toLocaleString(appLocale())}{Number(t.max_players) > 0 && <small>/{Number(t.max_players).toLocaleString(appLocale())}</small>}</span>
+                    <span className="tref-players-count">{fieldLabel({ entrants: players, bots: t.bots })}{Number(t.max_players) > 0 && <small>/{Number(t.max_players).toLocaleString(appLocale())}</small>}</span>
                     {fill != null && <i className={'tref-seat-fill heat-' + seatHeat(fill)} style={{ '--fill': fill + '%' } as React.CSSProperties} aria-hidden="true" />}
                   </div>
                   <div className={'tref-prize' + (prizePoolAmount(t) > 0 ? '' : ' empty')}>
@@ -294,7 +295,7 @@ export function TournamentReferenceList({ list, registered, busy, filters, onCha
                   <div className="tref-kv"><span>Buy-in</span><b>{selected.buyin === 0 ? 'Freeroll' : eventMoney(selected, selected.buyin + selected.fee)}</b></div>
                   {!selected.chip_economy && <div className="tref-kv"><span>Guarantee</span><b className="gold">{tournamentMoney(selected,advertisedGuarantee(selected),true)}</b></div>}
                   {!selected.chip_economy && <div className="tref-kv"><span>Overlay</span><b>{tournamentMoney(selected,Math.max(0,advertisedGuarantee(selected) - (selected.entrants || 0) * (selected.buyin - (pko ? selected.bounty : 0))),true)}</b></div>}
-                  <div className="tref-kv"><span>Players</span><b>{(selected.flipEntries?.players ?? selected.entrants ?? 0).toLocaleString(appLocale())}</b></div>
+                  <div className="tref-kv"><span>Players</span><b>{fieldLabel({ entrants: selected.flipEntries?.players ?? selected.entrants, bots: selected.bots })}</b></div>
                   <div className="tref-kv"><span>Starting stack</span><b>{(selected.starting_stack || 0).toLocaleString(appLocale())} tournament chips</b></div>
                   <div className="tref-kv"><span>Blind interval</span><b>{selected.blind_speed || 0} min</b></div>
                   <div className="tref-kv"><span>{selected.ruleset === 'play_flip_go' ? 'Flight entry ends' : 'Late reg ends'}</span><b>{new Date(selected.entry_closes_at || selected.registration_closed_at || (new Date(selected.start_at).getTime() + (selected.late_reg || 0) * 60000)).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</b></div>

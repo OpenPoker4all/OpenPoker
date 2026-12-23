@@ -28,7 +28,7 @@ export function RushSidePanel({ leaderboard, myId, onShowInfo }: Props) {
           {rows.map((r) => (
             <tr key={r.key} className={r.isMe ? 'me' : undefined}>
               <td><span className="rush-rank">{r.rank}</span><span aria-hidden="true">{r.flag}</span></td>
-              <td className="rush-nick">{r.nick}</td>
+              <td className="rush-nick">{r.isBot && <span className="bot-badge" title="Computer player">BOT</span>}{r.nick}</td>
               <td className="gold">{r.chips}</td>
             </tr>
           ))}

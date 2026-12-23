@@ -111,6 +111,7 @@ import './desktop-promotions.css';
 import './desktop-op-pass.css';
 import './desktop-topnav.css';
 import './desktop-jackpot.css';
+import './table-crowd.css';
 import './desktop-home-hero.css';
 import './desktop-home-hero-carousel.css';
 import './desktop-home-season.css';

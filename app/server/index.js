@@ -149,6 +149,7 @@ import { createClubSubscriptions } from './club-subscriptions.js';
 import { SHOWCASE_FORMATS, SHOWCASE_RULES, isShowcaseId, planShowcase, showcaseRegistrants } from './showcase-tournaments.js';
 import { pickTvTables, tvView } from './tv.js';
 import { crownCertificates, crownWins, initSundayCrown, publishSundayCrowns, enableSundayCrown, recordCrownPlaces, upcomingSundayCrowns } from './sunday-crown.js';
+import { createHouseBots, houseBotTarget } from './house-bots.js';
 import { canTopUpWithBots, houseEventAction, isHouseEvent, nextDailyStart } from './tournament-recurrence.js';
 import { isMysteryBattle, mysteryBattleDescriptor, tagMysteryBattleHand, mysteryBattleBountyActive, settledBattleBounty, MYSTERY_BATTLE_ENVELOPES, MYSTERY_BATTLE_RULES } from './mystery-battle-runtime.js';
 import { mysteryBattleAwards } from './mystery-battle-settlement.js';
@@ -889,11 +890,13 @@ function sweepWaitlists(now = Date.now()) {
 setInterval(sweepWaitlists, WAITLIST_SWEEP_MS).unref();
 
 const rotationEnabled=process.env.DANGG_PLAY_ROTATION==='1';
+// Not a salted hash, so checkPassword always refuses it: nobody signs in as a bot.
+const BOT_PASSWORD='bot-no-login';
 const configuredRotationFormats=Object.prototype.hasOwnProperty.call(process.env,'DANGG_PLAY_ROTATION_FORMATS')
   ? process.env.DANGG_PLAY_ROTATION_FORMATS : undefined;
 function hasLegacyFlipEntries(id){return !!db.prepare("SELECT 1 FROM tourney_regs WHERE tournament_id=? AND entry_id NOT LIKE 'flip:%'").get(id);}
 const rotation=createPlayRotation(db,{releasedFormats:configuredRotationFormats,
-  createBot:k=>{const bot=rotationBotProfile(k);return Number(db.prepare('INSERT INTO users(login,nick,password,balance,play_chips,country) VALUES(?,?,?,0,0,?)').run('rotation_'+randomUUID(),bot.nick,hashPassword(randomUUID()),bot.country).lastInsertRowid);},
+  createBot:k=>{const bot=rotationBotProfile(k);return Number(db.prepare('INSERT INTO users(login,nick,password,balance,play_chips,country) VALUES(?,?,?,0,0,?)').run('rotation_'+randomUUID(),bot.nick,BOT_PASSWORD,bot.country).lastInsertRowid);},
   registerBot:(id,t)=>{
     if(!isFlipGo(t)||hasLegacyFlipEntries(t.id))return registerTournamentEntry(id,t,randomUUID(),true);
     const counts=db.prepare("SELECT flight,COUNT(DISTINCT user_id) n FROM flip_play_entries WHERE tournament_id=? AND status='paid' GROUP BY flight").all(t.id);
@@ -3016,7 +3019,7 @@ function tournamentIsFull(t, room) {
   return Math.max(room.playersRemaining(), realRegistrants(t.id)) >= seats;
 }
 
-/** Real registrants of an event (seed rows carry display-only entrant counts). */
+/** Registrations an event holds now, bots included. */
 function realRegistrants(id) {
   return db.prepare('SELECT COUNT(*) n FROM tourney_regs WHERE tournament_id=?').get(id).n;
 }
@@ -3095,7 +3098,8 @@ function repairStuckHouseEvents(now = Date.now()) {
   for (const t of db.prepare("SELECT * FROM tournaments WHERE status IN ('running','completed') AND enabled=1").all()) {
     if (!isHouseEvent(t)) continue;
     const room = TOURNAMENT_ROOMS.get(t.id);
-    const humansSeated = room?.alivePlayers().filter((p) => !p.isBot).length || 0;
+    // Bots entered in a house event are its field: they play on after the last person is out.
+    const humansSeated = room?.alivePlayers().filter((p) => !p.isBot || (houseBotTarget(t) && p.scheduleBot)).length || 0;
     const action = houseEventAction(t, {
       now, registrants: realRegistrants(t.id), humansSeated, hadHumans: houseEventHadHumans(t.id), roomLoaded: !!room,
     });
@@ -3110,7 +3114,7 @@ function repairStuckHouseEvents(now = Date.now()) {
 /** A demo event's bot-only flight stays open while the event is still being played. */
 function keepsShowcaseFlight(table) {
   const id = table.cfg.tournamentId;
-  return ((showcaseEnabled() && isShowcaseId(id)) || (id?.startsWith('play-rotation-') || fundedCustomFlip(id))) && !TOURNAMENT_ROOMS.get(id)?.winner;
+  return ((showcaseEnabled() && isShowcaseId(id)) || (id?.startsWith('play-rotation-') || fundedCustomFlip(id)) || table.occupiedSeats().some((s) => s.player?.scheduleBot)) && !TOURNAMENT_ROOMS.get(id)?.winner;
 }
 
 /** Start a demo event: seat any registered humans, then fill the flights with bots. */
@@ -3939,7 +3943,8 @@ const server = http.createServer(async (req, res) => {
         }
       }
       const regs = [...regSet];
-      return json(res, 200, { tournaments: visible.map(t => isFlipGo(t) || isShortDeckBounty(t) ? {...t,prizePool:tournamentPrizePool(t),...(isFlipGo(t)?{flipEntries:flipEntrySummary(db,t),entry_closes_at:flipFlightClosesAt(t,8)}:{})} : t), registered: regs });
+      const bots = botEntrants();
+      return json(res, 200, { tournaments: visible.map(t => withBotCount(t, bots)).map(t => isFlipGo(t) || isShortDeckBounty(t) ? {...t,prizePool:tournamentPrizePool(t),...(isFlipGo(t)?{flipEntries:flipEntrySummary(db,t),entry_closes_at:flipFlightClosesAt(t,8)}:{})} : t), registered: regs });
     }
 
     if (p === '/api/tournaments/host' && req.method === 'GET') {
@@ -4102,7 +4107,7 @@ const server = http.createServer(async (req, res) => {
         ? ggPayoutTable(t.entrants, tournamentPrizePool(t), { mode: t.mode, ticket: t.ticket, targetBuyin: t.target_buyin || 0 })
         : payoutTable(t.entrants, tournamentPrizePool(t), { mode: t.mode, ticket: t.ticket, ticketValue: satelliteTicketValue(t) }));
       const registrants = t.status === 'registering'
-        ? [...db.prepare(`SELECT u.id, u.nick, u.country FROM tourney_regs r JOIN users u ON u.id = r.user_id
+        ? [...db.prepare(`SELECT u.id, u.nick, u.country, EXISTS(SELECT 1 FROM play_rotation_bots b WHERE b.user_id=u.id) AS isBot FROM tourney_regs r JOIN users u ON u.id = r.user_id
             WHERE r.tournament_id = ? ORDER BY r.created_at, r.rowid`).all(id), ...showcaseRegistrants(t)]
         : [];
       const countryOf = db.prepare('SELECT country FROM users WHERE id = ?');
@@ -4144,7 +4149,7 @@ const server = http.createServer(async (req, res) => {
       const matched=search ? lobbyPlayers.filter(p=>p.nick.toLowerCase().includes(search)) : lobbyPlayers;
       return json(res, 200, {
         tournament: isShortDeckBounty(t) ? {...t,...entryCounts(db,t), activeEntries:db.prepare('SELECT COUNT(*) n FROM tourney_regs WHERE tournament_id=?').get(id).n,
-          myEntries:playEntry(db,t,userByToken(tokenFrom(req))?.id || 0)?.entries || 0} : isFlipGo(t)?{...t,flipEntries,flightClock,go_starts_at:projectedGoStart(db,t),entry_closes_at:flipFlightClosesAt(t,8)}:t,
+          myEntries:playEntry(db,t,userByToken(tokenFrom(req))?.id || 0)?.entries || 0} : isFlipGo(t)?{...withBotCount(t, botEntrants()),flipEntries,flightClock,go_starts_at:projectedGoStart(db,t),entry_closes_at:flipFlightClosesAt(t,8)}:withBotCount(t, botEntrants()),
         prizePool: tournamentPrizePool(t),
         payouts,
         placesPaid: payouts.length,
@@ -4262,6 +4267,10 @@ const server = http.createServer(async (req, res) => {
       if (t.itm_closed || room?.tournament.itm_closed) return json(res,400,{error:'Registration closed: field in the money'});
       if (isShowcaseId(id) && liveRoom?.isFinished(u.id)) return json(res, 400, { error: 'You already played this demo tournament' });
       if (!t.enabled || !['registering', 'running'].includes(t.status)) return json(res, 400, { error: 'Registration is closed' });
+      if (rotationEnabled && t.status === 'registering' && houseBotTarget(t) && tournamentIsFull(t, room)) {
+        houseBots.reconcile(t, { reserve: 1, limit: 0 });
+        t = db.prepare('SELECT * FROM tournaments WHERE id = ?').get(id);
+      }
       if (tournamentIsFull(t, room)) return json(res, 400, { error: 'Tournament is full' });
       const startAt = Date.parse(t.start_at);
       const lateEnd = registrationClosedAt || (Number.isFinite(startAt) ? startAt + (Number(t.late_reg) || 0) * 60000 : null);
@@ -4956,10 +4965,10 @@ const server = http.createServer(async (req, res) => {
       const game = eloGame(url.searchParams.get('game') || 'all');
       const selected = url.searchParams.get('game') || 'all';
       const rows = selected === 'all'
-        ? db.prepare('SELECT id,nick,avatar,vip_level,elo FROM users WHERE deleted_at IS NULL AND banned = 0 ORDER BY elo DESC, nick LIMIT 50').all()
-        : db.prepare(`SELECT u.id,u.nick,u.avatar,u.vip_level,COALESCE(e.elo,1000) AS elo
+        ? db.prepare(`SELECT id,nick,avatar,vip_level,elo,EXISTS(SELECT 1 FROM play_rotation_bots b WHERE b.user_id=users.id) AS isBot FROM users WHERE deleted_at IS NULL AND banned = 0 ORDER BY elo DESC, isBot, nick LIMIT 50`).all()
+        : db.prepare(`SELECT u.id,u.nick,u.avatar,u.vip_level,COALESCE(e.elo,1000) AS elo,EXISTS(SELECT 1 FROM play_rotation_bots b WHERE b.user_id=u.id) AS isBot
             FROM users u LEFT JOIN elo_ratings e ON e.user_id = u.id AND e.game = ?
-            WHERE u.deleted_at IS NULL AND u.banned = 0 ORDER BY elo DESC, u.nick LIMIT 50`).all(game);
+            WHERE u.deleted_at IS NULL AND u.banned = 0 ORDER BY elo DESC, isBot, u.nick LIMIT 50`).all(game);
       const rank = u ? rows.findIndex((r) => r.id === u.id) + 1 : 0;
       const mine = u && selected !== 'all' ? db.prepare('SELECT elo FROM elo_ratings WHERE user_id = ? AND game = ?').get(u.id, game) : null;
       const history = u
@@ -6995,6 +7004,47 @@ function startRotationCoverage(eventId, now) {
   startTournament(db.prepare('SELECT * FROM tournaments WHERE id=?').get(t.id));
 }
 const scheduledEvents = createSweepAttempts();
+const BOT_REGS=`FROM tourney_regs r JOIN play_rotation_bots b ON b.user_id=r.user_id WHERE r.tournament_id=?`;
+const houseBots=createHouseBots({
+  seats: TOURNAMENT_SEAT_CAPACITY,
+  counts: (id) => {
+    const bots = db.prepare(`SELECT COUNT(*) n ${BOT_REGS}`).get(id).n;
+    return { bots, humans: realRegistrants(id) - bots };
+  },
+  syncEntrants: (id) => db.prepare(`UPDATE tournaments SET entrants=(SELECT COUNT(*) FROM tourney_regs WHERE tournament_id=tournaments.id)
+    WHERE id=? AND status='registering' AND entrants<>(SELECT COUNT(*) FROM tourney_regs WHERE tournament_id=tournaments.id)`).run(id),
+  botAt: (position) => rotation.botAt(position),
+  isEntered: (id, userId) => !!db.prepare('SELECT 1 FROM tourney_regs WHERE tournament_id=? AND user_id=?').get(id, userId),
+  enter: (userId, t) => registerTournamentEntry(userId, t, randomUUID(), true),
+  // A seat won in a satellite is never taken back.
+  lastBots: (id, n) => db.prepare(`SELECT r.user_id ${BOT_REGS} AND r.entry_id NOT LIKE 'satellite:%' ORDER BY r.rowid DESC LIMIT ?`).all(id, n).map((r) => r.user_id),
+  withdraw: (userId, t) => refundTournamentEntry(userId, t),
+});
+/** New bot entries per scheduler sweep, so filling every event never holds up the tables. */
+const HOUSE_BOT_ENTRIES_PER_SWEEP = 60;
+const houseBotFills = createSweepAttempts();
+function fillHouseEvents(rows, now) {
+  let left = HOUSE_BOT_ENTRIES_PER_SWEEP;
+  for (const t of rows) {
+    if (!houseBotTarget(t)) continue;
+    // A due event is completed at once: it starts in this sweep.
+    const due = Date.parse(t.start_at) <= now;
+    if (left > 0 || due) houseBotFills.attempt(t.id, () => { left -= houseBots.reconcile(t, due ? {} : { limit: left }); });
+  }
+  houseBotFills.forgetExcept(rows.map((t) => t.id));
+}
+/** Entries held by bots, per event. Seat-taking removes registrations, not these award entries. */
+function botEntrants() {
+  return new Map(db.prepare(`SELECT a.tournament_id id, COUNT(*) n FROM tourney_award_entries a
+    JOIN play_rotation_bots b ON b.user_id=a.user_id WHERE a.entry_id IS NOT NULL GROUP BY a.tournament_id`).all().map((r) => [r.id, r.n]));
+}
+/** The event with how many of its advertised entrants are bots. */
+function withBotCount(t, bots) {
+  const people = isShowcaseId(t.id)
+    ? db.prepare('SELECT COUNT(*) n FROM tourney_award_entries WHERE tournament_id=? AND entry_id IS NOT NULL').get(t.id).n : 0;
+  const n = isShowcaseId(t.id) ? Number(t.entrants) - people : bots.get(t.id) || 0;
+  return { ...t, bots: Math.max(0, Math.min(Number(t.entrants) || 0, n)) };
+}
 setInterval(() => {
   try {
     if (shuttingDown || startupMaintenance() || !startupTournamentRoomsRestored) return;
@@ -7010,7 +7060,9 @@ setInterval(() => {
     }
     if (showcaseEnabled()) keepShowcaseTournaments();
     else closeShowcaseTournaments();
-    const rows = db.prepare("SELECT * FROM tournaments WHERE status = 'registering' AND enabled = 1").all();
+    const registering = db.prepare("SELECT * FROM tournaments WHERE status = 'registering' AND enabled = 1");
+    if (rotationEnabled) fillHouseEvents(registering.all(), now);
+    const rows = registering.all();
     for (const t of rows) scheduledEvents.attempt(t.id, () => sweepScheduledEvent(t, now));
     scheduledEvents.forgetExcept(rows.map((t) => t.id));
     if(rotationEnabled){

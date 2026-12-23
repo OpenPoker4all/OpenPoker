@@ -783,8 +783,8 @@ test('rush leaderboard rows: rank, flag, nick, chips won, and the viewer marked'
     { rank: 2, userId: 9, nick: 'Ben', country: '', won: 3000 },
   ], 9);
   assert.deepEqual(rows, [
-    { key: '1-7', rank: 1, flag: '🇷🇴', nick: 'Ana', chips: '9,000', isMe: false },
-    { key: '2-9', rank: 2, flag: '🏳️', nick: 'Ben', chips: '30', isMe: true },
+    { key: '1-7', rank: 1, flag: '🇷🇴', nick: 'Ana', chips: '9,000', isBot: false, isMe: false },
+    { key: '2-9', rank: 2, flag: '🏳️', nick: 'Ben', chips: '30', isBot: false, isMe: true },
   ]);
   assert.deepEqual(leaderboardRows(undefined), []);
 });

@@ -1,3 +1,4 @@
+import { houseBotTarget } from './house-bots.js';
 import { migratePlayWallet, usesFormatPlayWallet } from './play-wallet.js';
 import { installPlayBounty } from './short-deck-bounty.js';
 import { seedGgTournaments } from './gg-tournament-catalog.js';
@@ -611,7 +612,7 @@ function ensureSeries() {
     ['wsop-express-2', 'Live Series $30K', 3000, 300, 30000, 10, 'NLH'],
   ]) {
     if (!db.prepare('SELECT 1 FROM tournaments WHERE id = ?').get(id)) {
-      tins.run(id, name, buyin, fee, gtd * 100, new Date(Date.now() + hours * 3600_000).toISOString(), 300 + (gtd % 400), fmt);
+      tins.run(id, name, buyin, fee, gtd * 100, new Date(Date.now() + hours * 3600_000).toISOString(), 0, fmt);
     }
   }
   for (const [id, name, buyin, hours] of [
@@ -620,25 +621,25 @@ function ensureSeries() {
     ['sat-high', '$25 Step to Sunday Major', 25000, 4],
   ]) {
     if (!db.prepare('SELECT 1 FROM tournaments WHERE id = ?').get(id)) {
-      tins.run(id, name, buyin, Math.round(buyin * 0.1), 0, new Date(Date.now() + hours * 3600_000).toISOString(), 120, 'NLH');
+      tins.run(id, name, buyin, Math.round(buyin * 0.1), 0, new Date(Date.now() + hours * 3600_000).toISOString(), 0, 'NLH');
       db.prepare("UPDATE tournaments SET mode='SATELLITE', ticket='Sunday Major $250K' WHERE id=?").run(id);
     }
   }
   db.exec("UPDATE tournaments SET target_tournament_id='t9' WHERE id IN ('sat-sunday','sat-mid','sat-high') AND target_tournament_id IS NULL AND EXISTS(SELECT 1 FROM tournaments WHERE id='t9')");
   // Battle Royale tiers (reference 11): seeded once, then left alone.
-  for (const [id, name, buyin, gtd, hours, entrants] of [
-    ['mbr-1', 'Battle Royale $5K', 25, 5000, 1.5, 1841],
-    ['mbr-2', 'Battle Royale $10K', 100, 10000, 3, 1622],
-    ['mbr-3', 'Battle Royale $30K', 300, 30000, 5, 1408],
-    ['mbr-4', 'Battle Royale $100K', 1000, 100000, 8, 977],
-    ['mbr-5', 'Battle Royale $250K', 2500, 250000, 12, 412],
+  for (const [id, name, buyin, gtd, hours] of [
+    ['mbr-1', 'Battle Royale $5K', 25, 5000, 1.5],
+    ['mbr-2', 'Battle Royale $10K', 100, 10000, 3],
+    ['mbr-3', 'Battle Royale $30K', 300, 30000, 5],
+    ['mbr-4', 'Battle Royale $100K', 1000, 100000, 8],
+    ['mbr-5', 'Battle Royale $250K', 2500, 250000, 12],
   ]) {
     if (!db.prepare('SELECT 1 FROM tournaments WHERE id = ?').get(id)) {
-      tins.run(id, name, buyin, 0, gtd * 100, new Date(Date.now() + hours * 3600_000).toISOString(), entrants, 'NLH');
+      tins.run(id, name, buyin, 0, gtd * 100, new Date(Date.now() + hours * 3600_000).toISOString(), 0, 'NLH');
     }
   }
   db.exec("UPDATE tournaments SET mode='MYSTERY', bounty=MAX(1, buyin/2), blind_speed=3 WHERE id LIKE 'mbr-%'");
-  // The tiers seed up to 1,841 entrants, so the field cap must hold them (the default is 1,000).
+  // The tiers advertise room for more than the default 1,000 entries.
   db.prepare("UPDATE tournaments SET max_players = ? WHERE id LIKE 'mbr-%' AND max_players < ?")
     .run(BATTLE_ROYALE_MAX_PLAYERS, BATTLE_ROYALE_MAX_PLAYERS);
   fixSeedFormats();
@@ -725,7 +726,7 @@ function seed() {
   let ti = 0;
   for (const [name, buyin, fee, gtd, hours, format] of tourneys) {
     ti++;
-    tins.run(`t${ti}`, name, buyin, fee, gtd * 100, new Date(now + hours * 3600_000).toISOString(), 120 + ((ti * 337) % 800), format);
+    tins.run(`t${ti}`, name, buyin, fee, gtd * 100, new Date(now + hours * 3600_000).toISOString(), 0, format);
   }
 
   for (const [id, name, buyin, fee, gtd, hours, fmt] of [
@@ -733,7 +734,7 @@ function seed() {
     ['wsop-express-2', 'Live Series $30K', 3000, 300, 30000, 10, 'NLH'],
   ]) {
     if (!db.prepare('SELECT 1 FROM tournaments WHERE id = ?').get(id)) {
-      tins.run(id, name, buyin, fee, gtd * 100, new Date(Date.now() + hours * 3600_000).toISOString(), 300 + gtd % 400, fmt);
+      tins.run(id, name, buyin, fee, gtd * 100, new Date(Date.now() + hours * 3600_000).toISOString(), 0, fmt);
     }
   }
 
@@ -890,9 +891,13 @@ export function registerTournamentEntry(userId, t, entryId, afterEntryOrSponsor=
   if (!Number.isSafeInteger(total) || total < 0) throw new Error('Invalid tournament entry price');
   walletWrite(() => {
     if(sponsorBot){
-      if(!usesFormatPlayWallet(t)||!db.prepare('SELECT 1 FROM play_rotation_bots WHERE user_id=?').get(userId))throw Error('Not a scheduled Play Money bot');
-      const missing=Math.ceil(total-db.prepare('SELECT balance FROM users WHERE id=?').get(userId).balance/100);
-      if(missing>0)recordWalletEntry(userId,'bot_entry_grant',missing,t.name,'PLAY',{tournamentId:t.id,reference:'bot-grant:'+t.id});
+      const houseEvent=houseBotTarget(t)>0;
+      if((!usesFormatPlayWallet(t)&&!houseEvent)||!db.prepare('SELECT 1 FROM play_rotation_bots WHERE user_id=?').get(userId))throw Error('Not a scheduled Play Money bot');
+      const balance=db.prepare('SELECT balance FROM users WHERE id=?').get(userId).balance;
+      const missing=Math.ceil(total-(houseEvent?balance:balance/100));
+      // A house event repeats daily under one ID, so each entry has a grant reference of its own.
+      if(missing>0)recordWalletEntry(userId,'bot_entry_grant',missing,t.name,houseEvent?'USD':'PLAY',
+        {tournamentId:t.id,reference:'bot-grant:'+t.id+(houseEvent?':'+entryId:'')});
     }
     db.prepare('INSERT INTO tourney_regs(tournament_id,user_id,entry_id) VALUES(?,?,?)').run(t.id,userId,entryId);
     // Awards may arrive after seat cleanup has removed the registration.

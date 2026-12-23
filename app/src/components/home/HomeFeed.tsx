@@ -8,6 +8,7 @@ import { TvLiveTable, useTvTables } from './TvLiveTable';
 import { ForYouRow } from './ForYouRow';
 import { HeroCarousel } from './HeroCarousel';
 import { seasonFor } from '../../lib/season';
+import { TableCrowd } from '../TableCrowd';
 import { shownOnline } from '../../lib/onlineCount';
 import { desktopHeroSlides } from '../../lib/desktopHero';
 import { appLocale } from '../../lib/appLocale';
@@ -173,6 +174,7 @@ export function HomeFeed({ tables, online, onTarget, onJoin }: Props) {
       <footer className="hf-foot">
         <img className="hf-foot-logo" src={brand.logo} alt="" />
         {onlineShown !== null && <span className="hf-foot-online">{onlineShown.toLocaleString(appLocale())} online</span>}
+        <TableCrowd tables={tables} />
         <span className="hf-foot-note">Play money only · no cash value</span>
         <button type="button" onClick={() => navigate('/support')}>Security and Ecology Policy</button>
         <button type="button" onClick={() => navigate('/support')}>help@dangg.live</button>

@@ -5,6 +5,7 @@ import { type TournamentDetail } from './api';
 import { eventPlayMoney } from './tournamentMoney';
 import { cashChips } from './organizer-chips-api';
 import { appLocale } from './appLocale';
+import { fieldLabel } from './fieldCount';
 
 const financial = (t: any, amount: number) => t.chip_economy ? cashChips(amount) : eventPlayMoney(t, amount);
 import { formatSatelliteTicket, ordinal } from './tournamentPrizes';
@@ -157,7 +158,7 @@ export function infoRows(t: any, d: TournamentDetail | null, targetName?: unknow
     const counts=t.flipEntries;
     rows.push({label:'Unique players',value:Number(counts.players).toLocaleString(appLocale())},{label:'Stack purchases',value:Number(counts.stacks).toLocaleString(appLocale())},{label:'Flight entries',value:Number(counts.flightRegistrations).toLocaleString(appLocale())});
     rows.push({label:counts.goQualifiers!=null?'Go qualifiers':'Qualified so far',value:Number(counts.goQualifiers ?? counts.qualifiedPlayers).toLocaleString(appLocale())});
-  }else rows.push({ label: 'Entries', value: flip ? `${Number(t.entrants).toLocaleString(appLocale())} entries · 1–5 stacks per flight` : `${Number(t.entrants).toLocaleString(appLocale())} · one stack per registration` });
+  }else rows.push({ label: 'Entries', value: flip ? `${Number(t.entrants).toLocaleString(appLocale())} entries · 1–5 stacks per flight` : `${fieldLabel(t)} · one stack per registration` });
   if(t.ruleset==='play_flip_go')rows.push({label:'Stages',value:'Discard one of three cards · two boards · flight qualifiers play Go'});
   if(t.ruleset==='play_mystery_battle')rows.push({label:'Field',value:'18 players · five-handed Rush · nine-seat final; bounties only at the final table'});
   if(t.ruleset==='play_target_satellite')rows.push({label:'Qualifying stack',value:Number(String(t.ticket).split(':')[1]).toLocaleString(appLocale())+' tournament chips'});
