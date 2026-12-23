@@ -2,6 +2,12 @@
 
 The platform and desktop app are now called OpenPlayers (previously DanGG). Existing promo banners and a site name still set to DanGG are renamed on the next start. Both dangg.live and openplayers.live now serve the app directly at their own addresses.
 
+## Spare satellite seats keep their value
+
+Two house satellites can lead to the same event, so one player can win both seats. The second seat
+used to stay a ticket for an event the player was already in, and was worthless once it had run.
+It now becomes a value ticket worth that event's entry, usable in other events of the same price.
+
 ## Bots that explain and learn
 
 - After a hand, the "BOT ?" button at the table shows each bot's estimated win chance, the price of the
