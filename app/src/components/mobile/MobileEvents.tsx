@@ -162,7 +162,7 @@ export function MobileEvents({ list, featured, heroArt, filters, onFilters, onRe
     root.addEventListener('scroll', onScroll, { passive: true });
     return () => { watcher.disconnect(); root.removeEventListener('scroll', onScroll); cancelAnimationFrame(frame); };
   }, []);
-  const isFreeOpen = (t: any) => t.status !== 'completed' && t.phase_type !== 'final' && Number(t.buyin) === 0 && Number(t.fee || 0) === 0;
+  const isFreeOpen = (t: any) => (t.status === 'registering' || t.status === 'running') && t.phase_type !== 'final' && Number(t.buyin) === 0 && Number(t.fee || 0) === 0;
   const promo = orderedEvents.find((t) => isFreeOpen(t) && (Number(t.gtd) > 0 || Number(t.prizePool) > 0))
     ?? orderedEvents.find(isFreeOpen);
   const activeEvents = orderedEvents.filter((t) => t.status === 'running' || t.status === 'registering');

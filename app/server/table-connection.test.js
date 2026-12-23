@@ -35,7 +35,7 @@ test('while seated, the saved Auto-post choice follows the seat (switch, Post no
 
 test('a reconnect never buys in again after the seat was cashed out (EGM round 3)', () => {
   const index = fs.readFileSync(path.join(import.meta.dirname, 'index.js'), 'utf8');
-  assert.match(page, /type: 'join_table', tableId, buyin, observe, rejoin,/);
+  assert.match(page, /type: 'join_table', tableId, buyin, observe: watching, rejoin,/);
   assert.match(index, /const rejoinedEmpty = !msg\.observe && msg\.rejoin === true && !table\.tournament && !table\.seatOf\(ws\.userId\);/);
   assert.match(index, /const watchOnly = msg\.observe \|\| rejoinedEmpty;/);
   assert.match(index, /if \(watchOnly\) \{/);

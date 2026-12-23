@@ -26,7 +26,7 @@ CI runs the endpoint tests, existing full suite, TypeScript/build checks and Con
 ## Submit on the official service
 
 1. Wait for this PR's latest CI to pass and mark the PR ready for review. Capture its exact head; later source changes require a new submission.
-2. The submitting account needs an active Contributor membership and an approved publisher profile with its actual NervixPay merchant ID. Never substitute a fixture or grant test credits in production. Ordinary source review and local testing stay free.
+2. The submitting account needs an active Creator membership and an approved publisher profile with its actual NervixPay merchant ID. Never substitute a fixture or grant test credits in production. Ordinary source review and local testing stay free.
 3. In Contributor, enter `rake-lab`, the PR URL above and the testing notes below. Submission itself does not charge credits.
 4. After maintainer review and an explicitly authorized merge, the administrator confirms authorship and approves the submitted commit. This does not publish a listing.
 5. After an explicitly authorized deployment containing the registration, “Publish and activate” creates the listing and records the release against the contributor account. Verify the free route, listing and owner record, plus unchanged service-credit/Cash Chip balances around these actions.

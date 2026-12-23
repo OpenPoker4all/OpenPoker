@@ -42,6 +42,6 @@ export function RakeLab() {
       <p>{result.rakePercent}% rake, capped at {result.rakeCap.toLocaleString(appLocale())} chips. Fractional chips are rounded down. No rake is taken before the flop.</p>
     </article>}</div>
     <p>Learning example for a single cash-game pot only. It does not simulate side pots, tournament fees or Spin &amp; Go payouts.</p>
-    <a href="#/contributor">Back to Contributor</a>
+    <a href="#/contributor">Back to Creator Studio</a>
   </main></PageShell>;
 }

@@ -1,8 +1,8 @@
 # Contributor Play Money workflow
 
-Anyone can clone OpenPoker and change browser UI, server game rules, or both. Local development and Play Money testing are free. A $9/month Contributor membership is required to submit a plugin for official marketplace listing and revenue participation; ordinary open-source PRs do not require a subscription.
+Anyone can clone OpenPoker and change browser UI, server game rules, or both. Local development and Play Money testing are free. A $9/month Creator membership is required to submit a plugin for official marketplace listing and revenue participation; ordinary open-source PRs do not require a subscription.
 
-Guests see the free game experience. Signed-in accounts also have Contributor, Organiser and Marketplace workspaces. The Marketplace and Contributor workspace link to free Play Money trials for the three implemented management plugins and all shipped contributor registrations. Planned products are not executable trials.
+Guests see the free game experience. Signed-in accounts also have Contributor, Organiser and Marketplace workspaces. The Marketplace and Creator workspace link to free Play Money trials for the three implemented management plugins and all shipped contributor registrations. Planned products are not executable trials.
 
 ## Run the full app locally
 
@@ -46,7 +46,7 @@ Include tests for the behavior your plugin changes: authorization, invalid input
 ## Submit, review, merge and activate
 
 1. Open a ready-for-review PR targeting `OpenPoker4all/OpenPoker:main`. The latest **CI** workflow must succeed on its exact head commit. Failed, pending, missing or unavailable GitHub verification blocks submission.
-2. On the official installation, activate Contributor membership and get the publisher profile approved. In Contributor, submit the plugin ID, upstream PR URL and test notes. Local testing stays free; there is no automatic charge for submitting.
+2. On the official installation, activate Creator membership and get the publisher profile approved. In Contributor, submit the plugin ID, upstream PR URL and test notes. Local testing stays free; there is no automatic charge for submitting.
 3. Maintainers review source and tests using the normal GitHub process and merge accepted work. The application never merges a PR automatically. A changed PR head needs a new submission; old records cannot silently approve new code.
 4. In Admin → Marketplace → Pluginuri, an administrator verifies the PR author's ownership of the contributor account and records an approval reason. Approval requires a merged PR and successful CI on the submitted head.
 5. Deploy the reviewed source through the normal release process. **Publish and activate** checks GitHub again and requires the matching plugin ID/PR registration in the running release. It publishes the marketplace listing and records that version against the contributor account in one transaction. Approval alone does not publish.

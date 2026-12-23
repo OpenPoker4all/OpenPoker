@@ -57,3 +57,17 @@ test('a delayed open from a retired socket cannot mark the table connected or jo
   notify(true, {percent: 3, cap: 200});
   assert.equal(messages[2].quotedRake, undefined);
 });
+
+test('a watch link stops asking to watch once this tab took a seat there', () => {
+  const body = source.match(/ws\.onopen = \(\) => \{([\s\S]*?)\n    \};/)[1];
+  const open = compileFunction(body, ['ws', 'wsRef', 'setConnected', 'tableId', 'buyin', 'observe', 'everJoined', 'wasSeatedHere', 'seatParam', 'joinWaitRef', 'window', 'quotedRake', 'setStateIsCurrent']);
+  const joinSent = (seated) => {
+    const sent = [], ws = { send: (raw) => sent.push(JSON.parse(raw)) };
+    open(ws, { current: ws }, () => {}, 'fixture', 0, true, { current: true }, () => seated, null, { current: false },
+      { location: { href: 'https://example.test/#/table/fixture?observe=1' } }, null, () => {});
+    return sent[0];
+  };
+  assert.equal(joinSent(false).observe, true, 'a visitor who only watches keeps watching after a dropped connection');
+  // The rejoin mark makes the server return the seat, or watch when it is gone: it never buys in again.
+  assert.deepEqual([joinSent(true).observe, joinSent(true).rejoin], [false, true]);
+});

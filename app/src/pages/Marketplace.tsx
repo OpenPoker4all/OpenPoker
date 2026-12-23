@@ -327,7 +327,7 @@ export function Marketplace() {
           <nav className="mp-navigation" aria-label="Marketplace navigation">
             <button type="button" onClick={() => scrollToSection('marketplace-catalog')}>Catalog</button>
             <button type="button" onClick={() => scrollToSection('marketplace-ecosystem')}>Founding Plugins</button>
-            <button type="button" onClick={() => scrollToSection('marketplace-contributors')}>Contributors</button>
+            <button type="button" onClick={() => scrollToSection('marketplace-contributors')}>Creators</button>
             <button type="button" onClick={() => scrollToSection('marketplace-management')}>Organizers</button>
             <button type="button" onClick={() => scrollToSection('marketplace-how')}>How it works</button>
             {user && <button type="button" onClick={() => scrollToSection('marketplace-account')}>My account</button>}
@@ -376,7 +376,7 @@ export function Marketplace() {
           <div className="mp-catalog-note"><Icon name="shield" /><p>{catalog?.settings.contact_note || 'Requests are reviewed by the OpenPlayers team. This page does not process payments; price and delivery are confirmed before activation.'}</p></div>
         </section>
 
-        <InfoFold title="Contributors"><ContributorDirectory onContributors={receiveContributors} onProductSelect={showContributorProduct} /></InfoFold>
+        <InfoFold title="Creators"><ContributorDirectory onContributors={receiveContributors} onProductSelect={showContributorProduct} /></InfoFold>
 
         <InfoFold title="Plugins for organizers">
         <section id="marketplace-management" className="mp-section mp-container" aria-label="Plugin management">

@@ -189,7 +189,7 @@ import { createSqueeze3dRoutes } from './squeeze-3d.js';
 import { createOrganizerBillingRoutes } from './organizer-billing-routes.js';
 import { cashRakeConfig, rakeNoticeFor, validateCashRake } from './cash-rake.js';
 import { validExchangeTotal } from './club-entry-price.js';
-import { createClubEntryProvider, verifyClubEntryPayment, clubEntryCheckoutUrl } from './club-entry-provider.js';
+import { createClubEntryProvider, isPaymentUuid, verifyClubEntryPayment, clubEntryCheckoutUrl } from './club-entry-provider.js';
 import { createClubEntryLedger } from './club-entry-ledger.js';
 import { randomUUID as clubOrderKey } from 'node:crypto';
 import { createOrganizerClubs } from './organizer-clubs.js';
@@ -1192,6 +1192,15 @@ setInterval(() => {
 const worldBridge = createWorldBridge({ db });
 const clubSubscriptions = createClubSubscriptions({ db, clubs: organizerClubs });
 const organizerFunding = createOrganizerFunding({ db, chips: organizerChips });
+/** The operator's payment link for a paid Club entry price, or undefined when that price has none. */
+function paidClubEntryLink(cents) {
+  // A setting that cannot be read, or a link that is not a payment id, closes paid entry;
+  // it must not take the Club's public page down with it or offer a checkout that cannot open.
+  try {
+    const link = JSON.parse(process.env.DANGG_VERIFIED_CLUB_LINKS || '{}')[cents];
+    return isPaymentUuid(link) ? link : undefined;
+  } catch { return undefined; }
+}
 const organizerFundingProviders = createOrganizerFundingProviders({ connections: process.env.ORGANIZER_NERVIXPAY_CONNECTIONS || '{}',
   resolveConnection: (id, legacy) => nervixPayConnections.status(Number(id)).hasRecord ? nervixPayConnections.connectionFor(Number(id)) : legacy });
 const organizerSessionCredit = createOrganizerSessionCredit({ db, chips: organizerChips, funding: organizerFunding });
@@ -3437,6 +3446,8 @@ const server = http.createServer(async (req, res) => {
         const publisherApproved = !!db.prepare("SELECT 1 FROM marketplace_publishers WHERE id=? AND status='approved'").get(process.env.DANGG_CLUB_ENTRY_PUBLISHER_ID || '');
         const eligible = viewerUser && !viewerUser.banned && !publicUser(viewerUser).is_guest && viewer !== club.ownerId && !['approved','rejected'].includes(club.membershipStatus);
         club.verifiedMembershipAvailable = !!eligible && publisherApproved && club.entryFeeCents === 0 && clubProfileSaved(club.ownerId) && await clubProvider.linkSupports(membershipLink,100,'bnb','USDT');
+        club.paidEntryAvailable = !!eligible && publisherApproved && club.entryFeeCents > 0 && clubProfileSaved(club.ownerId)
+          && !!paidClubEntryLink(club.entryFeeCents) && await clubProvider.ready();
         if (viewer && organizerClubs.canEnter(club.ownerId,viewer)) club.tables = db.prepare('SELECT id,name,game,seats FROM tables WHERE private=1 AND play_money=0 AND enabled=1 AND owner_id=?').all(club.ownerId);
         return json(res,200,club);
       }
@@ -3473,8 +3484,7 @@ const server = http.createServer(async (req, res) => {
         const checkoutCents = body.checkoutCents === undefined ? quotedFeeCents : body.checkoutCents;
         const exchange = checkoutCents !== quotedFeeCents;
         if (exchange && (!freeClubMembership || !validExchangeTotal(checkoutCents))) return json(res,400,{error:'Choose a net amount from 2 to 10 whole USDT.'});
-        const links = JSON.parse(process.env.DANGG_VERIFIED_CLUB_LINKS || '{}');
-        let link = freeClubMembership ? process.env.DANGG_FREE_CLUB_USDT_LINK : links[quotedFeeCents];
+        let link = freeClubMembership ? process.env.DANGG_FREE_CLUB_USDT_LINK : paidClubEntryLink(quotedFeeCents);
         const configured = freeClubMembership ? await clubProvider.linkSupports(link,100,'bnb','USDT') : link && await clubProvider.ready();
         if (!configured) return json(res,503,{error:freeClubMembership?'Verified 1 USDT membership is not available for this club.':'Paid club entry is not configured for this price.'});
         if (exchange) {

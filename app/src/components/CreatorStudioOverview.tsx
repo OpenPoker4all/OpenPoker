@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { contributorApi, type Contribution } from '../lib/contributor-api';
 import { useApp } from '../lib/store';
+import { CreatorSales } from './CreatorSales';
 import '../tenant-hub.css';
 
 function statusBadgeClass(status: string) {
@@ -60,6 +61,8 @@ export function CreatorStudioOverview({ userId }: { userId: number }) {
           <p>Activate membership → register and receive publisher approval → submit a tested PR targeting <code>main</code> → merge it → deploy its plugin registration → admin publication.</p>
         </article>
       </div>
+
+      <CreatorSales userId={userId} />
 
       {rows.length > 0 && (
         <div className="th-table-wrap op-releases">

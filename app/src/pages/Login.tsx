@@ -7,7 +7,7 @@ import { APP_BUILD, APP_VERSION, buildLabel } from '../lib/version';
 import { ensureCurrentVersion } from '../lib/versionCheck';
 import { useIsPhone } from '../lib/useIsPhone';
 import { LoginHero } from '../components/login/LoginHero';
-import { marketplaceAuthDestination, signInJoinsClub } from '../lib/entryRoute';
+import { isTableDestination, marketplaceAuthDestination, signInJoinsClub } from '../lib/entryRoute';
 import { landingRoute } from '../lib/phoneNav';
 import { appOfferCaption, detectPlatform, isStandalone } from '../lib/install';
 import { InstallApp } from './InstallApp';
@@ -60,8 +60,10 @@ export function Login() {
   const isPhone = useIsPhone();
   const playAsGuest = async () => {
     const target = marketplaceAuthDestination(route);
-    await enterGuest();
-    navigate(target ?? landingRoute(isPhone, route));
+    const entered = await enterGuest();
+    // A table needs an account even to watch, so a visitor who can only browse goes to the lobby.
+    const reachable = entered || !isTableDestination(target) ? target : null;
+    navigate(reachable ?? landingRoute(isPhone, route));
   };
   const [phoneForm, setPhoneForm] = useState(false);
   // "Get the app" opens the install screen over the splash; hidden when already running as the app.

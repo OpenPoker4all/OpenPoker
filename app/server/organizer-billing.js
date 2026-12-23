@@ -134,7 +134,7 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
   function requireMembership(id, role) {
     user(id);
     const membership = access(id, role);
-    if (mode === 'enforce' && !membership.active) fail(`Active ${role} membership required.`, 402, 'membership_required');
+    if (mode === 'enforce' && !membership.active) fail(`Active ${role === 'contributor' ? 'Creator' : role} membership required.`, 402, 'membership_required');
     return membership;
   }
   const feeCredit = id => db.prepare('SELECT COALESCE(SUM(amount_cents),0) AS cents FROM organizer_fee_credit_movements WHERE user_id=?').get(id).cents;

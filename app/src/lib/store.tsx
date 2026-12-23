@@ -34,7 +34,8 @@ const LINK_TOAST_MS = 15000;
 type AppState = {
   user: User | null;
   guest: boolean;
-  enterGuest: () => Promise<void>;
+  /** Resolves false when no guest account could be created and the visitor only browses. */
+  enterGuest: () => Promise<boolean>;
   loading: boolean;
   route: string;
   navigate: (to: string) => void;
@@ -348,12 +349,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       localStorage.removeItem('ggpoker.guest');
       setGuest(false);
       setUser(res.user);
+      return true;
     } catch (error) {
       // Server refused (rate limit or offline): browse the lobby read-only instead.
       console.warn('Guest account unavailable, browsing only', error);
       localStorage.setItem('ggpoker.guest', '1');
       setGuest(true);
       toast({ kind: 'info', title: 'Browsing only', body: 'We couldn’t start a Play Money guest session. You can watch tournaments. To register, log in or try guest entry again later.' });
+      return false;
     }
   }, [toast]);
 

@@ -319,3 +319,27 @@ test('one chain transaction cannot settle two independently bound marketplace or
   assert.equal(service.hasPaidAccess(3,'test-manager'),false);
   assert.equal(db.prepare('SELECT count(*) AS n FROM marketplace_payments').get().n,1);
 });
+
+test('publisher sales count verified payments only and never carry the buyer', (t) => {
+  const { service, publisher, reserve, bind, proof, purchase, setTime } = fixture(t);
+  const empty = { paid_count: 0, gross_cents: 0, commission_cents: 0, net_cents: 0, refunded_count: 0, refunded_cents: 0, review_count: 0, review_cents: 0, recent: [] };
+  assert.deepEqual(service.publisherSales(publisher.id), empty);
+  const reserved = reserve();
+  assert.deepEqual(service.publisherSales(publisher.id), empty, 'an unpaid reservation is not a sale');
+  service.releaseOrder({ orderId: reserved.id, reason: 'Buyer left', actor: 'operator:1' });
+  purchase();
+  const sold = service.publisherSales(publisher.id);
+  assert.deepEqual([sold.paid_count, sold.gross_cents, sold.commission_cents, sold.net_cents], [1, 10_000, 2_000, 8_000]);
+  assert.deepEqual(Object.keys(sold.recent[0]).sort(), ['commission_cents', 'paid_at', 'price_cents', 'product_id', 'product_name', 'status']);
+  const refunded = purchase({ buyerUserId: 3 });
+  service.refundOrder({ orderId: refunded.order.id, refundReference: 'refund-1', actor: 'operator:1' });
+  const late = reserve({ buyerUserId: 3 });
+  bind(late);
+  setTime(Date.parse(late.expires_at) + 60_000);
+  service.settleOrder({ ...proof(late), paidAt: new Date(Date.parse(late.expires_at) + 60_000).toISOString() });
+  const after = service.publisherSales(publisher.id);
+  assert.deepEqual([after.paid_count, after.net_cents, after.refunded_count, after.refunded_cents, after.review_count, after.review_cents], [1, 8_000, 1, 10_000, 1, 10_000]);
+  assert.deepEqual(after.recent.map((row) => row.status).sort(), ['paid', 'payment_review', 'refunded']);
+  const other = service.registerPublisher({ ownerUserId: 4, displayName: 'Other Studio', kind: 'company', nervixpayMerchantId: 'merchant-4' });
+  assert.deepEqual(service.publisherSales(other.id), empty, 'one publisher never sees the sales of another');
+});

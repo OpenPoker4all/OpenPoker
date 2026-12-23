@@ -37,6 +37,7 @@ import { Pager } from '../components/admin/Pager';
 import { StartupCardSeconds } from '../components/admin/StartupCardSeconds';
 import '../admin-overview.css';
 import '../admin-owner.css';
+import '../admin-login-style.css';
 import { adminOwnerApi, type AdminAttention, fmtLocalDate } from '../lib/admin-owner-api';
 import { adminSections, pageOf } from '../lib/adminForms';
 import { useTableLabels } from '../lib/useTableLabels';
@@ -554,7 +555,7 @@ export function Admin() {
             </React.Fragment>
           ))}
           <div style={{ flex: 1 }} />
-          <div style={{ padding: '10px 12px', fontSize: 11, color: '#6f7484' }}>v{APP_VERSION} · {buildLabel(APP_BUILD)}<br />{meta.online.toLocaleString(appLocale())} online</div>
+          <div className="admin-version">v{APP_VERSION} · {buildLabel(APP_BUILD)}<br />{meta.online.toLocaleString(appLocale())} online</div>
         </nav>
         <div className="admin-main">
           {loadError && <div className="admin-access-error" role="alert"><strong>Admin connection unavailable.</strong><p>{loadError}</p><p>Use your private connection and an administrator account.</p><button className="btn btn-ghost btn-sm" onClick={loadCore}>Retry</button></div>}
@@ -784,7 +785,7 @@ export function Admin() {
               {isAdmin && <details className="admin-card" style={{ marginBottom: 12 }}>
                 <summary>Create organizer or creator</summary>
                 <p className="muted">Creates a new identity and its role profile. Existing logins are never overwritten.</p>
-                <form className="row" onSubmit={async (e) => { e.preventDefault(); setProvisionBusy(true); try { const fn = provision.role === 'organizer' ? api.admin.provisionOrganizer : api.admin.provisionCreator; const { entryFee, nervixpayMerchantId, ...identity } = provision; await fn(provision.role === 'organizer' ? { ...identity, entryFeeCents: Math.round(Number(entryFee) * 100) } : { ...identity, nervixpayMerchantId: nervixpayMerchantId.trim() }); toast({ kind: 'success', title: 'Account created', body: `${provision.nick} is ready` }); setProvision({ ...provision, login: '', nick: '', password: '', description: '', nervixpayMerchantId: '' }); await loadUsers(); } catch (err: any) { toast({ kind: 'error', title: 'Creation failed', body: err.message }); } finally { setProvisionBusy(false); } }}>
+                <form className="row admin-provision" onSubmit={async (e) => { e.preventDefault(); setProvisionBusy(true); try { const fn = provision.role === 'organizer' ? api.admin.provisionOrganizer : api.admin.provisionCreator; const { entryFee, nervixpayMerchantId, ...identity } = provision; await fn(provision.role === 'organizer' ? { ...identity, entryFeeCents: Math.round(Number(entryFee) * 100) } : { ...identity, nervixpayMerchantId: nervixpayMerchantId.trim() }); toast({ kind: 'success', title: 'Account created', body: `${provision.nick} is ready` }); setProvision({ ...provision, login: '', nick: '', password: '', description: '', nervixpayMerchantId: '' }); await loadUsers(); } catch (err: any) { toast({ kind: 'error', title: 'Creation failed', body: err.message }); } finally { setProvisionBusy(false); } }}>
                   <select className="admin-input" value={provision.role} onChange={(e) => setProvision({ ...provision, role: e.target.value })} aria-label="Provision role"><option value="organizer">Organizer</option><option value="creator">Creator</option></select>
                   <input className="admin-input" required placeholder="Login" value={provision.login} onChange={(e) => setProvision({ ...provision, login: e.target.value })} />
                   <input className="admin-input" required placeholder="Display name" value={provision.nick} onChange={(e) => setProvision({ ...provision, nick: e.target.value })} />
@@ -797,7 +798,7 @@ export function Admin() {
               </details>}
               <div className="between" style={{ marginBottom: 10 }}>
                 <h2 className="admin-title" style={{ margin: 0 }}>Users</h2>
-                <div className="row">
+                <div className="row admin-tools">
                   {isAdmin && <button className="btn btn-ghost btn-sm" onClick={async () => { try { await api.admin.exportCsv('users'); } catch (e: any) { toast({ kind: 'error', title: 'Export failed', body: e.message }); } }}>⤓ CSV</button>}
                   <input className="admin-input" aria-label="Search users" placeholder="Search ID, login, nickname or email…" value={q} onChange={(e) => { setQ(e.target.value); setUserOffset(0); }} />
                   <select className="admin-input" aria-label="User status" value={userStatus} onChange={(e) => { setUserStatus(e.target.value as AdminUserStatus); setUserOffset(0); }}>

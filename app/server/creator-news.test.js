@@ -11,7 +11,7 @@ test('the news card distinguishes open source and free testing from paid partici
   assert.match(text, /Play Money testing are free/);
   assert.match(text, /offers are paid separately/);
   assert.match(text, /does not guarantee income/);
-  assert.match(text, /Contributor, Organizer and Marketplace/);
+  assert.match(text, /Creator, Organizer and Marketplace/);
   assert.equal(CREATOR_NEWS.signature, '— DansiDanutz');
   assert.ok(Object.isFrozen(CREATOR_NEWS) && Object.isFrozen(CREATOR_NEWS.paragraphs));
 });

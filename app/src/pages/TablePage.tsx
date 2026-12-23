@@ -532,6 +532,9 @@ export function TablePage({ tableId }: { tableId: string }) {
       setStateIsCurrent(false);
       setConnected(true);
       const rejoin = everJoined.current || wasSeatedHere(tableId);
+      // A shared link keeps observe=1 in the address after its visitor sits down: a reconnect then
+      // asks for that seat back instead of turning the player into a spectator.
+      const watching = observe && !wasSeatedHere(tableId);
       const url = new URL(window.location.href);
       const [route, search] = url.hash.split('?');
       const params = new URLSearchParams(search);
@@ -541,12 +544,12 @@ export function TablePage({ tableId }: { tableId: string }) {
         params.delete('spinEntry');
         history.replaceState(history.state,'',route+'?'+params);
         spinInsurance = consumeSpinIntent(intent,tableId,Number(userKey),buyin);
-        if (!spinInsurance && !rejoin && !observe) {
+        if (!spinInsurance && !rejoin && !watching) {
           toast({kind:'error',title:'Spin entry expired',body:'Choose your entry again in the lobby.'});
           ws.close(); navigate('/lobby?game=spin'); return;
         }
       }
-      ws.send(JSON.stringify({ type: 'join_table', tableId, buyin, observe, rejoin, ...(quotedRake && !observe ? { quotedRake } : {}), ...(spinInsurance && !observe ? {spinInsurance:true} : {}), seat: seatParam != null ? Number(seatParam) : null, waitForBlinds: joinWaitRef.current }));
+      ws.send(JSON.stringify({ type: 'join_table', tableId, buyin, observe: watching, rejoin, ...(quotedRake && !watching ? { quotedRake } : {}), ...(spinInsurance && !watching ? {spinInsurance:true} : {}), seat: seatParam != null ? Number(seatParam) : null, waitForBlinds: joinWaitRef.current }));
     };
     ws.onmessage = (ev) => {
       if (wsRef.current !== ws) return;

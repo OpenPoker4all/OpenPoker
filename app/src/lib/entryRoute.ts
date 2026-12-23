@@ -1,6 +1,7 @@
 import { CASINO_PLUGINS } from './casinoPlugins.ts';
 
 const CLUB_CASINO_PATH = /^\/c\/[a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9])$/;
+const TABLE_PATH = /^\/table\/[A-Za-z0-9_-]{1,120}$/;
 const CLUB_CASINO_RETURN = /^c\/[a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9])$/;
 
 function clubDirectory(search: string): string {
@@ -21,7 +22,6 @@ export function resolveEntryRoute(hash: string, pathname: string, search: string
   return fallback;
 }
 
-/** Only known internal destinations can be resumed after authentication. */
 /** True when sign-in was opened from a club page's "Request to join". */
 export function signInJoinsClub(route: string): boolean {
   const [path, query = ''] = route.split('?');
@@ -29,10 +29,19 @@ export function signInJoinsClub(route: string): boolean {
   return path === '/login' && !!destination && CLUB_CASINO_RETURN.test(destination);
 }
 
+/** True for a table a newcomer can only open once an account, guest or registered, exists. */
+export function isTableDestination(route: string | null): boolean {
+  return !!route && TABLE_PATH.test(route.split('?')[0]);
+}
+
+/** Only known internal destinations can be resumed after authentication. */
 export function marketplaceAuthDestination(route: string): string | null {
   const [path, query = ''] = route.split('?');
   if (path === '/casino' && Object.values(CASINO_PLUGINS).some(game => game.launchPath === route)) return route;
   if (path === '/admin') return route;
+  // A shared table link opens that table to watch. Its buy-in and seat are left out, so a link never spends
+  // the balance of someone who has just signed in: they choose a seat there themselves.
+  if (TABLE_PATH.test(path)) return `${path}?observe=1`;
   if (['/marketplace', '/contributor', '/creators', '/organiser'].includes(path) || CLUB_CASINO_PATH.test(path)) return path;
   const params = new URLSearchParams(query);
   if (path === '/' && params.get('play') === '1') return route;

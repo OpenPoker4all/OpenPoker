@@ -120,13 +120,27 @@ test('the original paid-only club entry still accepts its verified Polygon USDC 
     const db=new DatabaseSync(process.env.GGPOKER_DATA+'/ggpoker.db');const {reference}=db.prepare('select reference from club_entry_orders order by rowid desc limit 1').get();db.close();
     return Response.json({payment:{id:'${paymentId}',paymentLinkId:'${link}',customerReference:reference,status:'paid',test:false,network:'polygon',currencyToken:'USDC',amountBaseUnits:'1000000',amountReceivedBaseUnits:'1000000',transactionId:'paid-only-tx',paidAt:new Date().toISOString(),recipientWallet:'fixture-wallet'}});
   }`;
-  const s=await startServer({env:{NODE_OPTIONS:'--import=data:text/javascript;base64,'+Buffer.from(mock).toString('base64'),NERVIXPAY_CLUB_MERCHANT_ID:'fixture',NERVIXPAY_CLUB_TOKEN:'fixture',DANGG_CLUB_ENTRY_PUBLISHER_ID:'creator',DANGG_VERIFIED_CLUB_LINKS:JSON.stringify({100:link})}});
+  const s=await startServer({env:{NODE_OPTIONS:'--import=data:text/javascript;base64,'+Buffer.from(mock).toString('base64'),NERVIXPAY_CLUB_MERCHANT_ID:'fixture',NERVIXPAY_CLUB_TOKEN:'fixture',DANGG_CLUB_ENTRY_PUBLISHER_ID:'creator',DANGG_VERIFIED_CLUB_LINKS:JSON.stringify({100:link,300:'not-a-payment-id'})}});
   const db=new DatabaseSync(s.dataDir+'/ggpoker.db');
   try{
     db.exec(`INSERT INTO organizer_billing_memberships VALUES(2,'organizer',1,'2099-01-01');
       INSERT INTO organizer_club_profiles VALUES(2,'Paid fixture club','',100,'','');
       INSERT INTO marketplace_publishers(id,owner_user_id,display_name,kind,nervixpay_merchant_id,status,created_at,updated_at) VALUES('creator',1,'DansiDanutz','individual','fixture','approved','','');`);
     const token=await s.login('DansiDanutz','ggpoker');
+    // The page offers paid entry only while its checkout can open.
+    const offered=async auth=>(await s.get('/api/organizers/2',{token:auth})).data.paidEntryAvailable;
+    assert.equal(await offered(token),true);
+    assert.equal(await offered(undefined),false,'anonymous profiles never probe payment capability');
+    db.prepare('UPDATE organizer_club_profiles SET entry_fee_cents=200 WHERE owner_id=2').run();
+    assert.equal(await offered(token),false,'this price has no payment link');
+    assert.equal((await s.post('/api/organizers/2/entry',{token,body:{}})).status,503);
+    db.prepare('UPDATE organizer_club_profiles SET entry_fee_cents=300 WHERE owner_id=2').run();
+    assert.equal(await offered(token),false,'a setting that is not a payment link is no offer');
+    assert.equal((await s.post('/api/organizers/2/entry',{token,body:{}})).status,503);
+    db.prepare('UPDATE organizer_club_profiles SET entry_fee_cents=100 WHERE owner_id=2').run();
+    db.prepare("UPDATE marketplace_publishers SET status='pending' WHERE id='creator'").run();
+    assert.equal(await offered(token),false,'publisher approval gates the offer');
+    db.prepare("UPDATE marketplace_publishers SET status='approved' WHERE id='creator'").run();
     const entry=await s.post('/api/organizers/2/entry',{token,body:{}});assert.equal(entry.status,200,JSON.stringify(entry.data));
     const verified=await s.post('/api/club-entry/orders/'+entry.data.order.id+'/verify',{token,body:{paymentId}});assert.equal(verified.status,200,JSON.stringify(verified.data));
     assert.equal(db.prepare('select expected_network from club_entry_orders where id=?').get(entry.data.order.id).expected_network,null,'legacy paid-only quotes remain asset-flexible');

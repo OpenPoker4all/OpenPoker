@@ -109,7 +109,7 @@ test('joining with a lower quote watches and explains; a matching quote seats', 
 test('the table sends the quote with every seat request, and shows only a current notice', () => {
   const page = read('pages/TablePage.tsx');
   assert.match(page, /const quotedRake = quotedRakeFrom\(query\);/);
-  assert.match(page, /type: 'join_table', tableId, buyin, observe, rejoin, \.\.\.\(quotedRake && !observe \? \{ quotedRake \} : \{\}\)/);
+  assert.match(page, /type: 'join_table', tableId, buyin, observe: watching, rejoin, \.\.\.\(quotedRake && !watching \? \{ quotedRake \} : \{\}\)/);
   assert.match(page, /msg\.type === 'rake_notice'\) \{[^}]*setRakeNotice\(\{ text: msg\.notice, percent: Number\(msg\.rakePercent\), cap: Number\(msg\.rakeCap\) \|\| 0 \}\)/);
   assert.match(page, /const shownNotice = currentRakeNotice\(rakeNotice, state\);/);
   assert.match(page, /const seatTerms = \(\) => \{\s*const terms = shownRakeTerms\(shownNotice, quotedRake\);/);

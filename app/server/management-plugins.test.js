@@ -104,6 +104,11 @@ test('only the private administrator can configure verified payments and credit 
   publisher = (await success('/publishers', { ownerUserId: adminId, displayName: 'Fixture Publisher', kind: 'company', nervixpayMerchantId: 'merchant-fixture' })).publisher;
   await success(`/publishers/${publisher.id}/review`, { status: 'approved', reason: 'Merchant ownership verified in test fixture' });
   await success(`/publishers/${publisher.id}/credits`, { amountCents: 2000, reference: 'topup-fixture-1', kind: 'confirmed_topup' });
+  // The creator's own page reads its sales here; an account without a publisher profile has none.
+  const mine = (await srv.get('/api/marketplace/publisher', { token: admin })).data;
+  assert.equal(mine.sales.paid_count, 0);
+  assert.equal(typeof mine.membership_active, 'boolean');
+  assert.equal((await srv.get('/api/marketplace/publisher', { token: alice })).data.sales, null);
   for (const productId of [CASH, TOURNEY, SPIN]) {
     assert.equal((await call('PATCH', `/api/admin/marketplace/products/${productId}`, admin, { pricing: 'monthly', price_cents: 10000 })).status, 200);
     await success('/offers', { productId, publisherId: publisher.id });

@@ -35,7 +35,7 @@ test('the merchant ID hint appears only for a non-empty value that is not a UUID
 test('the membership button shows the same price the confirmation charges', () => {
   const billing = read('OrganizerBilling.tsx');
   assert.match(billing, /const membershipPrice = tariffs\?\.membership \|\| 900;/);
-  assert.match(billing, /`Charge \$\{usd\(membershipPrice\)\} for one month of \$\{role\} membership\?`/);
+  assert.match(billing, /`Charge \$\{usd\(membershipPrice\)\} for one month of \$\{role === 'organizer' \? 'Organizer' : 'Creator'\} membership\?`/);
   assert.match(billing, /membershipButtonLabel\(account\.memberships\[role\]\.active, usd\(membershipPrice\)\)/);
   assert.match(billing, /membershipCharge\(membershipPrice, account\.balance_cents\)/);
   assert.doesNotMatch(billing, /\? 'Renew' : 'Activate'/);
