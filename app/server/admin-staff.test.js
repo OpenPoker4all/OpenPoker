@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { startServer, openFixtureDb } from './test-helpers.js';
-import { staffMayCall, staffMayAct } from './admin-staff.js';
+import { staffDossier, staffMayCall, staffMayAct } from './admin-staff.js';
 
 let srv, db, owner, staff, player;
 const guest = async () => (await srv.post('/api/auth/guest', { body: {} })).data;
@@ -123,7 +123,7 @@ test('a muted Support member cannot message players', async () => {
 });
 
 test('Support sees a hand without any private cards', async () => {
-  const players = [{ id: 1, seat: 0, nick: 'A', stack: 100, cards: ['As', 'Kd'] }];
+  const players = [{ id: player.user.id, seat: 0, nick: 'A', stack: 100, cards: ['As', 'Kd'] }];
   db.prepare(`INSERT INTO hands (hand_id,hand_no,table_id,table_name,game,players,board,pot,result,hero_cards,actions,meta)
     VALUES ('staff-hand',1,'t','T','holdem',?,'2c 3c 4c',50,?,'As Kd','[{"type":"show","cards":["As","Kd"]}]','{"deck":["As","Kd"]}')`)
     .run(JSON.stringify(players), JSON.stringify({ winners: [{ seat: 0, cards: ['As', 'Kd'] }] }));
@@ -132,6 +132,11 @@ test('Support sees a hand without any private cards', async () => {
   assert.equal(seen.data.hand.players[0].nick, 'A');
   assert.doesNotMatch(JSON.stringify(seen.data), /As|Kd/);
   assert.deepEqual((await as(owner).get('hands/staff-hand')).data.hand.players, players);
+  const dossier = `users/${player.user.id}/details`;
+  const recent = (await as(staff.token).get(dossier)).data.recentHands;
+  assert.deepEqual([recent[0].hand_id, recent[0].pot], ['staff-hand', 50]);
+  assert.doesNotMatch(JSON.stringify(recent), /As|Kd/);
+  assert.match((await as(owner).get(dossier)).data.recentHands[0].result, /Kd/, 'administrators still see the result');
 });
 
 test('a role taken away while a request is arriving stops that request', async () => {
@@ -147,4 +152,14 @@ test('a role taken away while a request is arriving stops that request', async (
   request.end('"mute"}');
   assert.equal(await answer, 403);
   assert.equal(db.prepare('SELECT chat_muted FROM users WHERE id=?').get(player.user.id).chat_muted, 0);
+});
+
+test('a player\'s details reach Support without payout details or codes', () => {
+  const seen = staffDossier({
+    user: { id: 1 }, recentHands: [], buybacks: [{ id: 'b', state: 'paid', payment_details: 'PRIVATE', report_details: 'PRIVATE' }],
+    clubCoupons: [{ code: 'PRIVATE', remaining_cents: 5 }], nervixPayConnection: { status: 'pending', userCode: 'PRIVATE', verificationUri: 'PRIVATE' },
+  });
+  assert.doesNotMatch(JSON.stringify(seen), /PRIVATE/);
+  assert.deepEqual([seen.user.id, seen.buybacks[0].state, seen.clubCoupons[0].remaining_cents, seen.nervixPayConnection.status], [1, 'paid', 5, 'pending']);
+  assert.equal(staffDossier({ recentHands: [], buybacks: [], clubCoupons: [], nervixPayConnection: null }).nervixPayConnection, null);
 });

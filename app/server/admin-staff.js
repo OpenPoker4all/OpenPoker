@@ -54,6 +54,17 @@ export const staffHand = (hand) => ({
   result: {},
 });
 
+const without = (row, fields) => Object.fromEntries(Object.entries(row).filter(([key]) => !fields.includes(key)));
+
+/** A player's details as staff see them: no private cards, payout details, coupon codes or connection code. */
+export const staffDossier = (dossier) => ({
+  ...dossier,
+  recentHands: dossier.recentHands.map((hand) => pick(hand, STAFF_HAND_FIELDS)),
+  buybacks: dossier.buybacks.map((row) => without(row, ['payment_details', 'report_details'])),
+  clubCoupons: dossier.clubCoupons.map((row) => without(row, ['code'])),
+  nervixPayConnection: dossier.nervixPayConnection && without(dossier.nervixPayConnection, ['userCode', 'verificationUri']),
+});
+
 /** Give or take away a staff role. Returns `{ status, body }` for the HTTP layer. */
 export function setStaffRole(actor, targetId, role) {
   if (role !== null && !STAFF_ROLES.includes(role)) return { status: 400, body: { error: `role must be ${STAFF_ROLES.join(', ')} or null` } };

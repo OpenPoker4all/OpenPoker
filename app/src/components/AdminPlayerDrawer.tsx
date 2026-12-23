@@ -243,7 +243,7 @@ export function AdminPlayerDrawer({
                       <thead><tr><th>Code / Role</th><th>Issued</th><th>Remaining / Status</th><th>Created / Expires</th></tr></thead>
                       <tbody>
                         {(data.clubCoupons || []).map((c: any) => (
-                          <tr key={c.code}><td><code>{c.code}</code></td><td>{usd(c.issued_cents)}</td><td>{usd(c.remaining_cents)}</td><td className="muted small">{fmtLocalDate(c.created_at)}</td></tr>
+                          <tr key={c.source_order}><td><code>{c.code || '—'}</code></td><td>{usd(c.issued_cents)}</td><td>{usd(c.remaining_cents)}</td><td className="muted small">{fmtLocalDate(c.created_at)}</td></tr>
                         ))}
                         {(data.welcomeCoupons || []).map((w: any) => (
                           <tr key={w.role}><td>Welcome ({w.role})</td><td>{usd(w.amount_cents)}</td><td>{w.claimed_at ? 'Claimed' : 'Unclaimed'}</td><td className="muted small">{fmtLocalDate(w.expires_at)}</td></tr>

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Super Admin Player 360°, Live Table & Tournament Rescue, Sunday Crown, Attention Queue, and Stuck Flows Resolution.
 import { randomUUID } from 'node:crypto';
+import { staffDossier } from './admin-staff.js';
 import { listStuckFlows } from './admin-stuck-flows.js';
 import { ensureTicketTable } from './typed-tickets.js';
 
@@ -250,7 +251,7 @@ export function createAdminSupportRoutes({
         `, userId, userId);
         const nervixPayConnection = nervixPayConnections ? (() => { try { return nervixPayConnections.status(userId); } catch { return null; } })() : null;
 
-        json(res, 200, {
+        const dossier = {
           user: {
             ...publicUser(row),
             is_organizer: Boolean(orgMem && orgMem.active === 1 && Date.parse(orgMem.expires_at) > now()),
@@ -273,7 +274,8 @@ export function createAdminSupportRoutes({
           recentHands,
           reports,
           nervixPayConnection,
-        });
+        };
+        json(res, 200, actor.is_admin ? dossier : staffDossier(dossier));
         return true;
       }
 
