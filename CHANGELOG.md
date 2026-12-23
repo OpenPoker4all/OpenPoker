@@ -2,6 +2,12 @@
 
 The platform and desktop app are now called OpenPlayers (previously DanGG). Existing promo banners and a site name still set to DanGG are renamed on the next start. Both dangg.live and openplayers.live now serve the app directly at their own addresses.
 
+## Real recent winners in the lobby
+
+The cash lobby's Recent winners used to be generated names and amounts. They are now the newest
+recorded wins in public tournaments from the last 30 days, with a BOT tag on computer players.
+The block is hidden when there are none.
+
 ## Gamingo sandbox catalog
 
 ## 2026-11-20 — Gamingo organizer integration contract

@@ -41,7 +41,7 @@ import { createProductEvents, isBotOnlyHand } from './product-events.js';
 import { createHandRetention, BOT_HAND_PRUNE_EVERY_MS } from './hand-retention.js';
 import { isStaleEmptyEvent } from './stale-empty-event.js';
 import { listStuckFlows } from './admin-stuck-flows.js';
-import { PokerTable, botName } from './table.js';
+import { PokerTable } from './table.js';
 import { normalizeAvatar } from './avatar.js';
 import { BRAND_SLOTS, STARTUP_CARD_SECONDS_SETTING, isValidStartupCardSeconds, startupCardSeconds } from './startup-card.js';
 import { rotationBotProfile, renameLegacyRotationBots } from './rotation-bot-profile.js';
@@ -76,6 +76,7 @@ import { awayChanges, shouldSitBackIn } from './away.js';
 import { waitingForTable } from './sitOut.js';
 import { RESERVATION_KINDS, pendingLeaves, sitOutEverywhere } from './reservations.js';
 import { buildRushPools, createRushLobby } from './rush-lobby.js';
+import { createRecentWinners } from './recent-winners.js';
 import { createTableStats } from './table-stats.js';
 import { createDailyLeaderboard, leaderboardStake, pointEarners } from './dailyLeaderboard.js';
 import { NOTICE_DAYS, prizeEvent, prizeNoticeItem } from './daily-leaderboard-notice.js';
@@ -576,12 +577,6 @@ function serveFile(req, res, file) {
 /* ------------------------------------------------------------------ */
 /* lobby data                                                          */
 /* ------------------------------------------------------------------ */
-
-function hashStr(str) {
-  let h = 2166136261;
-  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
-  return Math.abs(h);
-}
 
 function lobbyMissions(user) {
   const defs = db.prepare('SELECT * FROM missions WHERE active = 1 ORDER BY sort').all();
@@ -1256,6 +1251,7 @@ const LEADERBOARD = createLeaderboard(db);
 // Rush pools (rush-pool.js): fold-and-move queue per pool (game + sb + bb) and the Cash Drop.
 // Rush pool lobby (rush-lobby.js): real hands/hr per pool table and today's Rush leaderboard.
 const RUSH_LOBBY = createRushLobby(db);
+const RECENT_WINNERS = createRecentWinners(db);
 const TABLE_STATS = createTableStats(db);
 const DAILY_LEADERBOARD = createDailyLeaderboard(db, {
   pay: (userId, amount, memo, reference) => {
@@ -3768,10 +3764,7 @@ const server = http.createServer(async (req, res) => {
         online: countOnline(wss.clients, PRESENCE.recent()),
         jackpot: getSetting('jackpot', JACKPOT_SEED),
         rushCashDrop: readCashDropConfig(getSetting),
-        recentWinners: Array.from({ length: 5 }, (_, i) => ({
-          nick: botName((hashStr('winner' + i) + i) % 100),
-          amount: 500 + ((hashStr('amount' + i) + i * 733) % 9000),
-        })),
+        recentWinners: RECENT_WINNERS.list(),
         user: publicUser(u),
         missions: lobbyMissions(u),
         // Offer the demo shortcut only when the advertised credentials actually
