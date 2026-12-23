@@ -9,6 +9,7 @@ import { browserRng, countShuffles, furthest, shade, shuffle as pageShuffle, CAR
 import { shuffle } from './poker.js';
 import { chips, SLICES } from '../public/openpoker-stage.js';
 import { ECOSYSTEM_TARIFFS, tournamentPlayerFeeCents } from './ecosystem-plugins.js';
+import { startServer } from './test-helpers.js';
 
 const publicDir = path.resolve(import.meta.dirname, '../public');
 const read = (name) => fs.readFileSync(path.join(publicDir, name), 'utf8');
@@ -143,4 +144,26 @@ test('the 3D cake is cut in the same proportions as the money', () => {
 test('the drawn cake stays on the page for visitors without 3D', () => {
   assert.match(html, /<svg class="cake"/);
   assert.match(read('openpoker.css'), /\.stage, \.cut \{ display: none; \}/);
+});
+
+test('the trailer opens the page, waits for the visitor and warns about flashing first', () => {
+  const film = html.match(/<section class="film"[\s\S]*?<\/section>/)?.[0];
+  assert.ok(film && html.indexOf(film) < html.indexOf('<h1'));
+  assert.match(film, /<video controls playsinline preload="none"/);
+  assert.doesNotMatch(film, /autoplay/);
+  assert.match(film, /flashing lights/);
+  const poster = film.match(/poster="([^"]+)"/)[1];
+  assert.ok(fs.existsSync(path.join(publicDir, poster)), poster);
+});
+
+test('the server sends the trailer as video, in parts, which Safari requires', async () => {
+  const srv = await startServer();
+  try {
+    const res = await fetch(`${srv.base}/assets/openpoker/trailer.mp4`, { headers: { range: 'bytes=0-1023' } });
+    const part = Buffer.from(await res.arrayBuffer());
+    assert.equal(res.status, 206);
+    assert.equal(res.headers.get('content-type'), 'video/mp4');
+    assert.equal(part.length, 1024);
+    assert.equal(part.toString('latin1', 4, 8), 'ftyp');
+  } finally { await srv.stop(); }
 });
