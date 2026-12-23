@@ -85,7 +85,9 @@ test('at most five recent winners are sent', async () => {
 
 test('the lobby shows the BOT tag on a bot winner and no heading without winners', () => {
   const src = fs.readFileSync(path.join(import.meta.dirname, '../src/pages/Lobby.tsx'), 'utf8');
-  const block = src.slice(src.indexOf('Last jackpot'), src.indexOf('Last jackpot') + 1200);
+  const start = src.indexOf('(data?.recentWinners || []).length');
+  assert.ok(start >= 0, 'the heading depends on there being winners');
+  const block = src.slice(start, start + 800);
   assert.match(block, /recentWinners \|\| \[\]\)\.length > 0 && <div className="mini-stats-label">Recent winners/);
   assert.match(block, /w\.isBot && <span className="bot-badge"/);
 });
