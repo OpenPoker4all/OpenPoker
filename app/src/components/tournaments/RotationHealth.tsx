@@ -19,11 +19,11 @@ export function RotationHealth() {
     return () => { active = false; window.clearTimeout(timer); };
   }, []);
   return <section className="rotation-health" aria-label="Tournament health">
-    <strong>Play Money tournament health</strong>
+    <strong>Tournament health</strong>
     {!health ? <p>{health === null ? 'Monitoring unavailable · retrying' : 'Checking rotation…'}</p> :
-      <><p>{health.checked} scheduled events · {health.running} live · Checked {new Date(health.checkedAt).toLocaleTimeString(appLocale())}</p>
+      <><p>{health.checked} tournaments · {health.running} live · Checked {new Date(health.checkedAt).toLocaleTimeString(appLocale())}</p>
         <div role="status">{health.alerts.length ? health.alerts.map(a =>
           <p key={a.id}><b>{a.reason}</b> · {a.name} <small>{a.id}</small></p>) :
-          health.checked ? 'No alerts · Past and next 24 hours' : 'No scheduled events found'}</div></>}
+          health.checked ? 'No alerts · Past and next 24 hours' : 'No tournaments found'}</div></>}
   </section>;
 }
