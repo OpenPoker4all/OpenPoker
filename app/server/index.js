@@ -1,3 +1,4 @@
+import { tournamentRecovery } from './tournament-recovery.js';
 import { rotationHealth } from './rotation-health.js';
 import { awaySeatAnnouncements } from './away-seats.js';
 import { bountyWonInRun, fixedKnockoutReference, isFixedGgKnockout, reportsFinishBounty } from './pko-bounty-won.js';
@@ -923,7 +924,14 @@ function checkRotation() {
     console.error('Tournament health unavailable', error.message);
   }
 }
-if (rotationEnabled) setInterval(checkRotation, 30000).unref();
+const retryIdleFlights = tournamentRecovery();
+setInterval(() => {
+  if (shuttingDown || startupMaintenance() || !startupTournamentRoomsRestored) return;
+  checkRotation();
+  if (!rotationSnapshot) return;
+  const attempts = retryIdleFlights(rotationSnapshot.alerts, id => ROOM_OWNER.get(id));
+  for (const attempt of attempts) console.info('Tournament idle deal retry', attempt);
+}, 30000).unref();
 const flipEvents=createFlipEvents(db);
 const goPrizeTables=createGoPrizeTables(db);
 const handleWaitlistRoute = createWaitlistRoutes({

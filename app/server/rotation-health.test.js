@@ -17,6 +17,10 @@ test('health distinguishes flight waits, breaks, stalls and missing awards',asyn
  const now=Date.parse(t.start_at)+600000;
  assert.match(issue(t,now),/hand/i);
  assert.equal(issue({...t,ruleset:'play_flip_go',lastHand:now-540000,stacks:2,dealFlights:[1],flightIdle:true},now),null);
+ const transition={...t,ruleset:'play_flip_go',lastHand:now-540000,stacks:12,dealFlights:[1,2],activeFlight:2};
+ assert.equal(issue(transition,now+30000),null);
+ assert.match(issue(transition,now+301000),/hand/i);
+ assert.match(issue({...transition,activeFlight:1},now+30000),/hand/i);
  assert.match(issue({...t,ruleset:'play_flip_go'},now),/hand/i);
  assert.match(issue({...t,ruleset:'play_flip_go',directGo:true,flightIdle:true,stacks:9,dealFlights:[8],
    lastHand:Date.parse(t.start_at)+55.5*60000},Date.parse(t.start_at)+61*60000),/hand/i);
@@ -29,18 +33,51 @@ test('health distinguishes flight waits, breaks, stalls and missing awards',asyn
  assert.match(issue({...t,mode:'SATELLITE'},now),/destination/i);
 });
 
+test('health covers every tournament while avoiding cancelled, idle showcase, Club and legacy false positives',async()=>{
+ const { DatabaseSync } = await import('node:sqlite');
+ const { rotationHealth } = await import('./rotation-health.js');
+ const db = new DatabaseSync(':memory:');
+ const now = Date.parse('2026-12-20T12:10:00Z');
+ try {
+  db.exec(`CREATE TABLE tournaments(id, name, mode, ruleset, start_at, enabled, play_money, chip_economy, owner_id, private, target_tournament_id, buyin, fee, entrants, status, bounty_variant);
+    CREATE TABLE play_rotation_slots(id,start_at);
+    CREATE TABLE hands(id,created_at,tournament_id);
+    CREATE TABLE transactions(tournament_id,kind,user_id,reference,currency,amount);
+    CREATE TABLE user_tickets(original_target_tournament_id,user_id,source_reference);
+    CREATE TABLE tourney_state(tournament_id,state);
+    INSERT INTO tournaments VALUES
+      ('typed','Typed public','STANDARD','play_holdem_pko','2026-12-20T12:00:00Z',1,1,0,null,0,null,100,0,2,'running',null),
+      ('play-rotation-cover-1','Cover Battle','MYSTERY','play_mystery_battle','2026-12-20T12:00:00Z',1,1,0,null,0,null,100,0,2,'running',null),
+      ('cancelled','Cancelled','STANDARD','play_holdem_pko','2026-12-20T12:00:00Z',1,1,0,null,0,null,100,0,2,'cancelled',null),
+      ('showcase-nlh-1','Showcase','STANDARD','play_holdem_pko','2026-12-20T12:00:00Z',1,1,0,null,0,null,100,0,2,'running',null),
+      ('club','Club','STANDARD','play_holdem_pko','2026-12-20T12:00:00Z',1,1,1,7,1,null,100,0,2,'completed',null),
+      ('legacy','Legacy','STANDARD',null,'2026-12-20T12:00:00Z',1,1,0,null,0,null,100,0,2,'completed',null),
+      ('paid','Paid public','STANDARD',null,'2026-12-20T12:00:00Z',1,0,0,null,0,null,100,0,2,'running',null);
+    INSERT INTO play_rotation_slots VALUES ('play-rotation-cover-1','2026-12-20T12:00:00Z');
+    INSERT INTO tourney_state VALUES ('play-rotation-cover-1','{"entrants":2,"finished":[],"flights":[{"players":[{"id":1,"stack":100}]}]}');`);
+  const health = rotationHealth(db,now);
+  assert.equal(health.checked,6);
+  assert.deepEqual(health.alerts.map(a=>[a.id,a.reason]),[
+    ['play-rotation-cover-1','Incomplete Battle snapshot'],
+    ['typed','No first hand'],
+    ['paid','No first hand'],
+  ]);
+ } finally { db.close(); }
+});
+
 test('settlement checks ticket references, direct payouts and recovery',async()=>{
  const { DatabaseSync } = await import('node:sqlite');
  const { rotationHealth } = await import('./rotation-health.js');
  const db = new DatabaseSync(':memory:');
  try {
-  db.exec(`CREATE TABLE tournaments(id, name, mode, start_at, enabled, play_money, target_tournament_id, buyin, fee, entrants, status, bounty_variant);
+  db.exec(`CREATE TABLE tournaments(id, name, mode, ruleset, start_at, enabled, play_money, chip_economy, owner_id, private, target_tournament_id, buyin, fee, entrants, status, bounty_variant);
     CREATE TABLE play_rotation_slots(id,start_at);
     CREATE TABLE hands(id,created_at,tournament_id);
     CREATE TABLE transactions(tournament_id,kind,user_id,reference,currency,amount);
     CREATE TABLE user_tickets(original_target_tournament_id,user_id,source_reference);
-    INSERT INTO tournaments VALUES ('source','Satellite','SATELLITE','2026-12-20T05:00:00Z',1,1,'target',100,0,2,'completed',null),
-      ('target','Target','STANDARD','2026-12-20T06:00:00Z',1,1,null,200,0,1,'completed',null);
+    CREATE TABLE tourney_state(tournament_id,state);
+    INSERT INTO tournaments VALUES ('source','Satellite','SATELLITE',null,'2026-12-20T05:00:00Z',1,1,0,null,0,'target',100,0,2,'completed',null),
+      ('target','Target','STANDARD',null,'2026-12-20T06:00:00Z',1,1,0,null,0,null,200,0,1,'completed',null);
     INSERT INTO play_rotation_slots SELECT id,start_at FROM tournaments;
     INSERT INTO transactions VALUES ('source','tourney_buyin',1,'a','PLAY',-200),('source','satellite_win',1,'b','TICKET',1),
       ('target','satellite_target_redeem',1,'c','TICKET',-1),('target','tourney_win',1,'d','PLAY',199);
@@ -54,7 +91,7 @@ test('settlement checks ticket references, direct payouts and recovery',async()=
       ('target','ticket_redeem',3,'ticket:redeem:old','TICKET',-1),
       (null,'ticket_restore',3,'ticket:restore:old','TICKET',1);`);
   assert.deepEqual(check(),[]);
-  db.exec("ALTER TABLE tournaments ADD COLUMN ruleset; UPDATE tournaments SET ruleset='play_target_satellite' WHERE id='source'; UPDATE transactions SET amount=-300 WHERE reference='a'");
+  db.exec("UPDATE tournaments SET ruleset='play_target_satellite' WHERE id='source'; UPDATE transactions SET amount=-300 WHERE reference='a'");
   assert.deepEqual(check(),[]);
   db.exec(`ALTER TABLE tournaments ADD COLUMN gtd;
     CREATE TABLE flip_play_entries(tournament_id,flight,status,user_id);
