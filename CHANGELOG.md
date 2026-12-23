@@ -9,6 +9,11 @@ The platform and desktop app are now called OpenPlayers (previously DanGG). Exis
 - Bots compare their estimates with how often they really won and correct them. They learn only from
   hands dealt to bots alone; nothing about a person's play is stored.
 
+## Faster bot decisions
+
+Bots estimate their chances many times faster, so large bot fields no longer slow the server down.
+They reach exactly the same estimates as before, and showdowns are ranked and paid by the same code.
+
 ## Real bot fields in the daily events
 
 - The 22 seeded daily events no longer advertise a made-up entrant count. Labelled bots enter them

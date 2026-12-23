@@ -34,6 +34,17 @@
   </header>
 
   <main id="main">
+    <section class="film" aria-label="The trailer">
+      <div class="screen">
+        <video controls playsinline preload="none" width="1280" height="720" poster="/assets/openpoker/trailer.webp" aria-label="All in, the OpenPlayers trailer" aria-describedby="film-about">
+          <source src="/assets/openpoker/trailer.mp4" type="video/mp4" />
+        </video>
+        <button type="button" hidden><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M7 4.2v15.6L20 12z"/></svg>Watch the trailer</button>
+      </div>
+      <p class="film-note">86 seconds, with music. Contains flashing lights and fast motion.</p>
+      <p class="said" id="film-about">An animated film with music and on-screen words, no speech. It puts you at the poker table as the player, the competitor, the creator, the organizer and the licence holder, and ends with the words: Take your seat.</p>
+    </section>
+
     <div class="epic">
       <div class="stage" aria-hidden="true"><canvas></canvas></div>
       <section class="hero wrap" aria-labelledby="title">
@@ -333,6 +344,7 @@ node openpoker.mjs sandbox</code></pre>
     <a href="/openpoker-model.svg">Model diagram</a>
     <a href="/">Open the live app</a>
   </footer>
+  <script src="/openpoker-film.js" type="module"></script>
   <script src="/openpoker-calculator.js" defer></script>
   <script src="/openpoker-tabs.js" defer></script>
   <script src="/openpoker-shuffle.js" type="module"></script>
