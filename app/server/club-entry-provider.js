@@ -58,9 +58,10 @@ const NEW_PRICES_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 const REFUSED_LINK_RETRY_MS = 10 * 60 * 1000;
 const FAILED_LINK_RETRY_MS = 60 * 1000;
 
-function newPriceAllowed(db, organizerId, at) {
+/** Whether this club may open this price; retries of a price it already opened do not count again. */
+function newPriceAllowed(db, organizerId, feeCents, at) {
   db.exec('CREATE TABLE IF NOT EXISTS club_entry_link_openings(organizer_id INTEGER NOT NULL,fee_cents INTEGER NOT NULL,opened_at INTEGER NOT NULL)');
-  return db.prepare('SELECT COUNT(*) n FROM club_entry_link_openings WHERE organizer_id=? AND opened_at>?').get(organizerId, at - NEW_PRICES_WINDOW_MS).n < NEW_PRICES_PER_CLUB;
+  return db.prepare('SELECT COUNT(DISTINCT fee_cents) n FROM club_entry_link_openings WHERE organizer_id=? AND fee_cents<>? AND opened_at>?').get(organizerId, feeCents, at - NEW_PRICES_WINDOW_MS).n < NEW_PRICES_PER_CLUB;
 }
 
 /** A live, active link that charges exactly this fee in the accepted stablecoins. */
@@ -135,7 +136,7 @@ export function createClubEntryProvider({ token, merchantId, fetchImpl = fetch, 
     if (!validClubEntryFee(feeCents) || feeCents === 0 || !(await connection())?.managed) return false;
     const linksExist = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='club_entry_provider_links'").get();
     const saved = linksExist && db.prepare('SELECT link_id id FROM club_entry_provider_links WHERE merchant_id=? AND fee_cents=?').get(merchantId, feeCents);
-    if (!saved) return now() >= creationBlockedUntil && newPriceAllowed(db, organizerId, now());
+    if (!saved) return now() >= creationBlockedUntil && newPriceAllowed(db, organizerId, feeCents, now());
     return cachedCapability(`saved:${saved.id}:${feeCents}`, async () =>
       validFeeLink((await request(`/payment-links?id=${encodeURIComponent(saved.id)}`)).items?.find(link => link.id === saved.id), feeCents));
   }
@@ -175,16 +176,24 @@ export function createClubEntryProvider({ token, merchantId, fetchImpl = fetch, 
       }
       const itemName = exchange ? `OpenPlayers Club USDT ${price(feeCents)}` : `OpenPlayers Club Entry USD ${price(feeCents)}`;
       const existing = (await request('/payment-links')).items?.find(link => link.itemName === itemName && valid(link));
-      if (!existing && !exchange && organizerId && !newPriceAllowed(db, organizerId, now())) fail('This club has opened too many new entry prices. Ask the organizer to use an earlier price.', 429);
+      const counted = !existing && !exchange && !!organizerId;
+      if (counted) {
+        if (!newPriceAllowed(db, organizerId, feeCents, now())) fail('This club has opened too many new entry prices. Ask the organizer to use an earlier price.', 429);
+        // Take the place before the request, so checkouts for several prices cannot pass the limit together.
+        db.prepare('INSERT INTO club_entry_link_openings VALUES(?,?,?)').run(organizerId, feeCents, now());
+      }
       const link = existing || await createLink({
         linkType: 'embed', itemName, displayTitle: 'OpenPlayers · Club Entry',
         description: exchange ? '1 USDT for Club entry. Verified excess becomes an account coupon for Club entry or Organizer fees. No withdrawals.' : 'One-time club admission. Access opens after server verification. This payment does not buy player chips. Network fees are separate.',
         theme: 'dark', accentColor: '#e8c46c', backgroundColor: '#160b1e', showBranding: true, showMerchantChip: true, showExactAmountBox: true,
       }, exchange ? [{ network: 'bnb', currencyToken: 'USDT', amount: price(feeCents), pricingMode: 'fixed' }]
-        : [{ network: 'bnb', currencyToken: 'USDC', amount: price(feeCents), pricingMode: 'fixed' }, { network: 'polygon', currencyToken: 'USDC', amount: price(feeCents), pricingMode: 'fixed' }]);
+        : [{ network: 'bnb', currencyToken: 'USDC', amount: price(feeCents), pricingMode: 'fixed' }, { network: 'polygon', currencyToken: 'USDC', amount: price(feeCents), pricingMode: 'fixed' }]).catch(error => {
+        // A refusal created nothing. After a lost reply the link may exist, so its place stays taken.
+        if (counted && error.providerStatus >= 400 && error.providerStatus < 500) db.prepare('DELETE FROM club_entry_link_openings WHERE organizer_id=? AND fee_cents=?').run(organizerId, feeCents);
+        throw error;
+      });
       if (!valid(link)) fail('NervixPay did not return a valid live entry link.', 503);
       db.prepare(`INSERT INTO ${table} VALUES(?,?,?)`).run(merchantId, feeCents, link.id);
-      if (!existing && !exchange && organizerId) db.prepare('INSERT INTO club_entry_link_openings VALUES(?,?,?)').run(organizerId, feeCents, now());
       return link.id;
     })();
     pendingLinks.set(key, task);

@@ -194,3 +194,12 @@ test('one club cannot use up the merchant links by changing its price',async()=>
   assert.equal(await f.provider.canLinkFee(f.db,50,2),true,'earlier prices stay open');assert.equal(await f.provider.canLinkFee(f.db,150,3),true,'other clubs are unaffected');
   f.time=31*86400000;assert.equal(await f.provider.canLinkFee(f.db,150,2),true);f.db.close();
 });
+test('quick price changes cannot pass the limit together, and a failed link gives its place back',async t=>{
+  t.mock.method(console,'error',()=>{});
+  const f=linkFixture(),prices=[25,50,75,100,125,150,175,200];
+  const results=await Promise.allSettled(prices.map(cents=>f.provider.linkForFee(f.db,cents,false,2)));
+  assert.equal(results.filter(r=>r.status==='fulfilled').length,5);assert.equal(f.posts.length,5);f.db.close();
+  let refuse=403;const g=linkFixture(()=>refuse);
+  for(let i=0;i<6;i++){await assert.rejects(g.provider.linkForFee(g.db,100,false,2));g.time+=10*60000+1;}
+  refuse=0;await g.provider.linkForFee(g.db,100,false,2);assert.equal(g.db.prepare('SELECT COUNT(*) n FROM club_entry_link_openings').get().n,1);g.db.close();
+});
