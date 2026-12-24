@@ -74,7 +74,8 @@ export function createNervixPayRenewal({ db, encrypt, decrypt, request, now, val
   }
 
   function view(connection) {
-    const row = rowFor(connection);
+    // Until NervixPay has issued a key there is nothing to renew, only an approval to ask for again.
+    const row = connection?.credential_expires_at ? rowFor(connection) : null;
     return {
       automaticRenewal: !!row,
       renewalEndsAt: row ? new Date(familyEnd(row)).toISOString() : null,

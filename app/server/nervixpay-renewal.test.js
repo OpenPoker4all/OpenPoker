@@ -203,6 +203,19 @@ test('a declined approval ends the request and a test grant never becomes live',
   assert.equal(f.db.prepare('SELECT COUNT(*) n FROM nervixpay_renewals').get().n, 0);
 });
 
+test('an approval code that timed out offers a new request instead of waiting for a renewal', async () => {
+  const f = fixture(); await f.start();
+  f.remote.fail = path => path.endsWith('/token') ? refuse(410, 'device_code_expired') : null;
+  f.advance(700000); const expired = await f.service.poll(1);
+  assert.equal(expired.status, 'expired');
+  assert.equal(expired.automaticRenewal, false, 'nothing was approved, so nothing renews');
+  f.remote.fail = null;
+  assert.equal((await f.connect()).status, 'verified');
+  f.advance(8 * DAY);
+  const lapsed = f.service.status(1);
+  assert.equal(lapsed.status, 'expired'); assert.equal(lapsed.automaticRenewal, true, 'an approved connection still recovers by itself');
+});
+
 test('after 90 days renewal stops and asks for a new approval', async () => {
   const f = fixture(); await f.connect();
   for (let day = 0; day < 89; day++) { f.advance(DAY); await f.service.renewDue(); }
