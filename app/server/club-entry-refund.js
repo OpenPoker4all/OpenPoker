@@ -62,10 +62,11 @@ export function refundClubEntry({ db, clubs, billing, orderId, amountCents, refe
     const credit = payment.organizer_fee_credit_cents || 0;
     const reversed = credit ? billing.reverseEntryFeeCredit({ organizerId: order.organizer_id, reference: order.reference, amountCents: credit }) : 0;
     // A normal entry can only be paid while not a member, so an earlier one was given up and gives no access now.
-    // Only a later payment, or the original behind an approved duplicate, still stands.
+    // Only a later payment, or the original behind a duplicate approved while a member, still stands.
+    const duplicate = !!db.prepare('SELECT was_member FROM club_entry_order_resolutions WHERE order_id=?').get(orderId)?.was_member;
     const paidAgain = db.prepare(`SELECT 1 FROM club_entry_orders o JOIN club_entry_payments p ON p.order_id=o.id
-      WHERE o.organizer_id=? AND o.user_id=? AND o.id<>? AND o.status='settled' AND (p.id>? OR ?='refund_required')
-      AND NOT EXISTS (SELECT 1 FROM club_entry_refunds r WHERE r.order_id=o.id)`).get(order.organizer_id, order.user_id, orderId, payment.id, payment.outcome);
+      WHERE o.organizer_id=? AND o.user_id=? AND o.id<>? AND o.status='settled' AND (p.id>? OR ?=1)
+      AND NOT EXISTS (SELECT 1 FROM club_entry_refunds r WHERE r.order_id=o.id)`).get(order.organizer_id, order.user_id, orderId, payment.id, duplicate ? 1 : 0);
     const member = db.prepare("SELECT 1 FROM organizer_club_members WHERE organizer_id=? AND user_id=? AND status='approved'").get(order.organizer_id, order.user_id);
     const removed = !!member && !paidAgain && clubs.leave({ organizerId: order.organizer_id, userId: order.user_id }).status === 'removed';
     db.prepare('INSERT INTO club_entry_refunds VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').run(orderId, amountCents, reference, reason, actor,

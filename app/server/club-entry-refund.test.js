@@ -134,6 +134,23 @@ test('a duplicate payment approved from review can be refunded in full without l
   assert.equal((await f.refund(open[0], { reference: '0xsecond' })).status, 200); assert.equal(f.clubs.canEnter(2, 3), false);
 });
 
+test('refunding an approved late payment ends the access it gave after the player had left', async () => {
+  const f = fixture(), late = f.ledger.create({ organizerId: 2, userId: 3, quotedFeeCents: 500, paymentLinkId: 'late', idempotencyKey: 'late' });
+  f.pay(); // makes the player a member, so the other checkout can only land in review
+  f.ledger.settle({ orderId: late.id, providerOrderId: 'late', transactionId: '0xlate', network: 'bnb', token: 'USDT', amountBaseUnits: '5000000000000000000', paidAt: late.createdAt });
+  f.clubs.leave({ organizerId: 2, userId: 3 });
+  assert.equal((await f.call('POST', `/api/admin/nervixpay/club-orders/${late.id}/resolve-review`, { resolution: 'approve_membership', reference: 'let in', reason: 'Player asked' })).status, 200);
+  assert.equal(f.clubs.canEnter(2, 3), true);
+  assert.equal((await f.refund(late)).data.refund.membership_removed, 1); assert.equal(f.clubs.canEnter(2, 3), false);
+});
+
+test('a review list from an older version gains the new column and keeps its rows', () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec("CREATE TABLE club_entry_order_resolutions(order_id TEXT PRIMARY KEY,resolution TEXT NOT NULL,reference TEXT NOT NULL,reason TEXT NOT NULL,actor TEXT NOT NULL,resolved_at TEXT NOT NULL); INSERT INTO club_entry_order_resolutions VALUES('old','mark_refunded','ref','reason','admin','')");
+  for (let i = 0; i < 2; i++) createAdminNervixPayRoutes({ db, getSetting: (_k, fallback) => fallback, env: {} });
+  assert.deepEqual({ ...db.prepare('SELECT order_id,was_member FROM club_entry_order_resolutions').get() }, { order_id: 'old', was_member: null });
+});
+
 test('one refund transaction cannot also close a payment in review', async () => {
   const f = fixture(), open = [1, 2, 3].map(i => f.ledger.create({ organizerId: 2, userId: 3, quotedFeeCents: 500, paymentLinkId: `r${i}`, idempotencyKey: `r${i}` }));
   open.forEach((order, i) => f.ledger.settle({ orderId: order.id, providerOrderId: `r${i}`, transactionId: `0xrev${i}`, network: 'bnb', token: 'USDT', amountBaseUnits: '5000000000000000000', paidAt: order.createdAt }));
