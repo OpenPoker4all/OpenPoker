@@ -130,13 +130,15 @@ export const adminOwnerApi = {
     req<any>(`/api/admin/creators/${id}/offers/${encodeURIComponent(productId)}/revoke`, { method: 'POST', body: JSON.stringify({ reason }) }),
 
   // NervixPay
-  nervixPayOverview: () => req<NervixPayOverview>('/api/admin/nervixpay/overview'),
+  nervixPayOverview: (clubSearch = '') => req<NervixPayOverview>(`/api/admin/nervixpay/overview${clubSearch ? `?club_search=${encodeURIComponent(clubSearch)}` : ''}`),
   nervixPaySaveSettings: (body: Partial<NervixPayRuntimeConfig>) =>
     req<{ ok: boolean; runtimeConfig: NervixPayRuntimeConfig }>('/api/admin/nervixpay/settings', { method: 'POST', body: JSON.stringify(body) }),
   nervixPayHealth: () => req<any>('/api/admin/nervixpay/health', { method: 'POST', body: '{}' }),
   nervixPayReconcile: () => req<any>('/api/admin/nervixpay/reconcile', { method: 'POST', body: '{}' }),
   nervixPayDisconnect: (userId: number, reason: string) =>
     req<any>(`/api/admin/nervixpay/connections/${userId}/disconnect`, { method: 'POST', body: JSON.stringify({ reason }) }),
+  nervixPayRefundClubOrder: (orderId: string, body: { amountCents: number; reference: string; reason: string; sent: boolean }) =>
+    req<any>(`/api/admin/nervixpay/club-orders/${encodeURIComponent(orderId)}/refund`, { method: 'POST', body: JSON.stringify(body) }),
   nervixPayResolveClubOrder: (orderId: string, body: { resolution: 'mark_refunded' | 'approve_membership'; reference: string; reason: string }) =>
     req<any>(`/api/admin/nervixpay/club-orders/${encodeURIComponent(orderId)}/resolve-review`, { method: 'POST', body: JSON.stringify(body) }),
 

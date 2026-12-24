@@ -3550,6 +3550,7 @@ const server = http.createServer(async (req, res) => {
       const receipt=verifyClubEntryPayment(order,await clubProvider.payment(body.paymentId),{clubCoupons:true});
       const settled=ledger.settle(receipt);
       if (settled.order.status!=='settled') return json(res,409,{error:'Payment received; refund review required.'});
+      if (settled.order.refunded) return json(res,409,{error:'This payment was refunded.'});
       return json(res,200,{order:{id:order.id,status:'settled',amountCents:order.feeCents,checkoutUrl:null},membership:{status:'approved'}});
     }
     if (await handleNervixPayConnectionRoute(req, res, url)) return;

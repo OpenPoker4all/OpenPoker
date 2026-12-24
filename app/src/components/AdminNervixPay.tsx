@@ -1,8 +1,9 @@
-import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { adminOwnerApi, fmtLocalDate, NervixPayOverview, NervixPayRuntimeConfig, usd } from '../lib/admin-owner-api';
 import { useApp } from '../lib/store';
 import { actionFailedToast, reconcileFailure } from '../lib/adminActionToast';
 import { NervixPayConnection } from './NervixPayConnection';
+import { AdminClubRefund } from './AdminClubRefund';
 
 export function AdminNervixPay({ onOpenMarketplace }: { onOpenMarketplace?: () => void }) {
   const { toast } = useApp();
@@ -12,12 +13,13 @@ export function AdminNervixPay({ onOpenMarketplace }: { onOpenMarketplace?: () =
   const [orderFilter, setOrderFilter] = useState<'all' | 'review' | 'pending' | 'settled'>('all');
   const [busy, setBusy] = useState(false);
   const [healthResult, setHealthResult] = useState<any | null>(null);
+  const clubSearch = useRef<HTMLInputElement>(null);
   const [disconnectReason, setDisconnectReason] = useState('');
   const [clubResolve, setClubResolve] = useState<Record<string, { resolution: 'mark_refunded' | 'approve_membership'; reference: string; reason: string }>>({});
 
   const load = useCallback(async () => {
     try {
-      const ov = await adminOwnerApi.nervixPayOverview();
+      const ov = await adminOwnerApi.nervixPayOverview(clubSearch.current?.value.trim());
       setData(ov);
       setCfg(ov.runtimeConfig);
     } catch (e: any) {
@@ -287,6 +289,10 @@ export function AdminNervixPay({ onOpenMarketplace }: { onOpenMarketplace?: () =
               <option value="pending">Awaiting payment</option>
               <option value="settled">Settled / Paid</option>
             </select>
+            <form className="own-actions" style={{ marginTop: 0 }} onSubmit={(e) => { e.preventDefault(); void load(); }}>
+              <input className="admin-input" aria-label="Find a club entry order" placeholder="Player, order or transaction" ref={clubSearch} />
+              <button type="submit" className="btn btn-ghost btn-sm" disabled={busy}>Find club order</button>
+            </form>
             {onOpenMarketplace && <button type="button" className="btn btn-ghost btn-sm" onClick={onOpenMarketplace}>Manage Marketplace Orders →</button>}
           </div>
 
@@ -306,7 +312,9 @@ export function AdminNervixPay({ onOpenMarketplace }: { onOpenMarketplace?: () =
                       <td><span className={`own-badge ${o.effective_status === 'settled' ? 'ok' : o.effective_status === 'refund_required' ? 'err' : 'warn'}`}>{o.effective_status}</span></td>
                       <td className="muted small">{o.network ? `${o.network}/${o.token} · ${o.transaction_id?.slice(0, 12)}` : 'No receipt'}</td>
                       <td>
-                        {o.admin_resolution ? (
+                        {o.refunded_at ? (
+                          <span className="muted small">Refunded {usd(o.refund_cents)} on {fmtLocalDate(o.refunded_at)} ({o.refund_ref}){o.refund_fee_credit_spent_cents > 0 && `. ${usd(o.refund_fee_credit_spent_cents)} of fee credit was already used.`}{o.refund_overpaid_cents > 0 && `. ${usd(o.refund_overpaid_cents)} more than was due: the player used a coupon first.`}{o.refund_bonus_chips_kept > 0 && `. The organizer kept ${o.refund_bonus_chips_kept} bonus chips.`}{!o.refund_membership_removed && '. Club access was not changed.'}</span>
+                        ) : o.admin_resolution && !o.refundable ? (
                           <span className="muted small">{o.admin_resolution} ({o.admin_resolution_ref})</span>
                         ) : o.effective_status === 'refund_required' ? (
                           <div className="own-actions" style={{ marginTop: 0 }}>
@@ -318,7 +326,7 @@ export function AdminNervixPay({ onOpenMarketplace }: { onOpenMarketplace?: () =
                             <input className="admin-input" placeholder="Reason" value={form.reason} onChange={(e) => setClubResolve({ ...clubResolve, [o.id]: { ...form, reason: e.target.value } })} />
                             <button type="button" className="btn btn-gold btn-sm" disabled={busy} onClick={() => void run('Club order resolved', async () => { await adminOwnerApi.nervixPayResolveClubOrder(o.id, form); })}>Resolve</button>
                           </div>
-                        ) : '—'}
+                        ) : o.refundable ? <AdminClubRefund order={o} busy={busy} run={run} /> : '—'}
                       </td>
                     </tr>
                   );

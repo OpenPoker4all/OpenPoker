@@ -3,6 +3,7 @@
 // Manages creator memberships, publisher review/NervixPay Merchant ID repair, offers & checkout diagnostics.
 import { marketplaceCommissionCents } from './marketplace-commerce.js';
 import { readNervixPayRuntimeConfig } from './admin-nervixpay.js';
+import { ensureClubEntryRefunds } from './club-entry-refund.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -111,6 +112,7 @@ export function createAdminCreatorsRoutes({
   env = process.env,
   now = Date.now,
 }) {
+  ensureClubEntryRefunds(db);
   function listCreatorIds() {
     const ids = new Set();
     for (const r of safeAll(db, "SELECT user_id AS id FROM organizer_billing_memberships WHERE role = 'contributor'")) ids.add(Number(r.id));
@@ -156,7 +158,7 @@ export function createAdminCreatorsRoutes({
              COALESCE(SUM(platform_commission_cents), 0) AS platformCommissionCents,
              COALESCE(SUM(net_cents), 0) AS netCents,
              COUNT(*) AS orders
-      FROM club_creator_earnings WHERE creator_user_id = ?
+      FROM club_creator_earnings WHERE creator_user_id = ? AND order_id NOT IN (SELECT order_id FROM club_entry_refunds)
     `, id) || { grossCents: 0, platformCommissionCents: 0, netCents: 0, orders: 0 };
 
     const runtimeCfg = readNervixPayRuntimeConfig(getSetting, env);
@@ -275,8 +277,9 @@ export function createAdminCreatorsRoutes({
         `, pubId) : [];
         const clubEarningsEntries = safeAll(db, `
           SELECT e.order_id, e.gross_cents, e.platform_commission_cents, e.net_cents, e.created_at,
-                 co.organizer_id, u.nick AS organizer_nick
+                 co.organizer_id, u.nick AS organizer_nick, r.created_at AS refunded_at
           FROM club_creator_earnings e
+          LEFT JOIN club_entry_refunds r ON r.order_id = e.order_id
           LEFT JOIN club_entry_orders co ON co.id = e.order_id
           LEFT JOIN users u ON u.id = co.organizer_id
           WHERE e.creator_user_id = ?

@@ -1,0 +1,226 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { createOrganizerBilling } from './organizer-billing.js';
+import { createOrganizerClubs } from './organizer-clubs.js';
+import { createClubEntryLedger } from './club-entry-ledger.js';
+import { createClubSubscriptions } from './club-subscriptions.js';
+import { createAdminNervixPayRoutes } from './admin-nervixpay.js';
+
+const REFUND = '0xrefund-transaction-1';
+
+function fixture(tick = 1) {
+  const db = new DatabaseSync(':memory:');
+  db.exec(`PRAGMA foreign_keys=ON;
+    CREATE TABLE users(id INTEGER PRIMARY KEY,login TEXT,nick TEXT,avatar TEXT,country TEXT,is_admin INTEGER DEFAULT 0,banned INTEGER DEFAULT 0,deleted_at TEXT);
+    INSERT INTO users(id,login,nick,is_admin) VALUES(1,'admin','Admin',1),(2,'host','Host',0),(3,'player','Player',0),(4,'creator','Creator',0);
+    CREATE TABLE audit_log(id INTEGER PRIMARY KEY,actor TEXT,action TEXT,detail TEXT,created_at TEXT DEFAULT (datetime('now')));
+    CREATE TABLE tables(id TEXT PRIMARY KEY,owner_id INTEGER,private INTEGER,play_money INTEGER);
+    CREATE TABLE tournaments(id TEXT PRIMARY KEY,owner_id INTEGER,private INTEGER,play_money INTEGER,status TEXT,start_at TEXT,entrants INTEGER);
+    CREATE TABLE hands(id INTEGER PRIMARY KEY,table_id TEXT,created_at TEXT);
+    CREATE TABLE organizer_chip_journals(id INTEGER PRIMARY KEY,organizer_id INTEGER,kind TEXT,amount INTEGER,created_at TEXT);`);
+  let time = Date.parse('2026-12-24T12:00:00Z');
+  const now = () => (time += tick);
+  const billing = createOrganizerBilling({ db, now, mode: 'enforce' }), clubs = createOrganizerClubs({ db, now });
+  db.exec(`INSERT INTO organizer_billing_memberships VALUES(2,'organizer',1,'2099-01-01');
+    INSERT INTO organizer_club_profiles(owner_id,name,description,entry_fee_cents,created_at,updated_at) VALUES(2,'Club','',500,'','')`);
+  const ledger = createClubEntryLedger({ db, clubs, grantHouse: billing.grantHouse, grantCredit: billing.redeemCredit, grantBonus: billing.grantEntryFeeCredit, publisherUserId: 4, merchantId: 'merchant', now });
+  let reply;
+  const handler = createAdminNervixPayRoutes({ db, getSetting: (_k, fallback) => fallback, setSetting() {}, organizerClubs: clubs, billing, env: {}, now,
+    json: (_res, status, data) => { reply = { status, data }; }, requireAdmin: () => ({ id: 1, login: 'admin' }), readBody: async req => req.body });
+  let n = 0;
+  const f = { db, now, billing, clubs, ledger, wait: (ms = 3600000) => { time += ms; },
+    pay({ excessCents = 0, fee = 500 } = {}) {
+      f.wait();
+      const id = ++n, free = excessCents > 0;
+      if (free) db.exec('UPDATE organizer_club_profiles SET entry_fee_cents=0');
+      const cents = free ? 100 : fee;
+      const order = ledger.create({ organizerId: 2, userId: 3, quotedFeeCents: cents, checkoutCents: cents + excessCents, paymentLinkId: `link-${id}`, idempotencyKey: `key-${id}`,
+        ...(free ? { freeClubMembership: true, expectedNetwork: 'bnb', expectedToken: 'USDT' } : {}) });
+      ledger.settle({ orderId: order.id, providerOrderId: `pay-${id}`, transactionId: `0xpayment-${id}`, network: 'bnb', token: 'USDT', amountBaseUnits: String(BigInt(cents + excessCents) * 10n ** 16n), paidAt: order.createdAt, excessCents });
+      return order;
+    },
+    call: async (method, path, body) => { f.wait(); reply = null; await handler({ method, body }, {}, new URL('http://local' + path)); return reply; },
+    refund: (order, body = {}) => f.call('POST', `/api/admin/nervixpay/club-orders/${order.id}/refund`, { sent: true, amountCents: 500, reference: REFUND, reason: 'Player asked', ...body }),
+    listed: async order => (await f.call('GET', '/api/admin/nervixpay/overview')).data.clubEntryOrders.find(o => o.id === order.id),
+    feeCredit: () => billing.account(2).fee_credit_cents,
+  };
+  return f;
+}
+
+test('a refund ends access, takes back the shares and keeps the payment history', async () => {
+  const f = fixture(), order = f.pay();
+  assert.equal(f.clubs.canEnter(2, 3), true); assert.ok(f.feeCredit() > 0); assert.ok(f.ledger.earnings(4).netCents > 0);
+  const before = await f.listed(order);
+  assert.equal(before.refundable, true); assert.equal(before.refund_due_cents, 500);
+  const done = await f.refund(order);
+  assert.equal(done.status, 200, JSON.stringify(done.data));
+  assert.equal(f.clubs.canEnter(2, 3), false); assert.equal(f.feeCredit(), 0);
+  assert.equal(order.refunded, false); assert.equal(f.ledger.get(order.id, 3).refunded, true);
+  const earnings = f.ledger.earnings(4);
+  assert.equal(earnings.netCents, 0); assert.equal(earnings.orders, 0); assert.equal(earnings.entries[0].refunded, true);
+  assert.equal(f.db.prepare('SELECT COUNT(*) n FROM club_entry_payments').get().n, 1);
+  const after = await f.listed(order);
+  assert.equal(after.effective_status, 'refunded'); assert.equal(after.refundable, false); assert.equal(after.refund_ref, REFUND);
+  assert.equal(f.db.prepare("SELECT COUNT(*) n FROM audit_log WHERE action='admin_club_order_refunded'").get().n, 1);
+});
+
+test('the same refund sent twice counts once and a second refund is refused', async () => {
+  const f = fixture(), order = f.pay(); await f.refund(order);
+  const again = await f.refund(order); assert.equal(again.status, 200); assert.equal(again.data.refund.replayed, true);
+  assert.equal(f.feeCredit(), 0);
+  assert.equal((await f.refund(order, { reference: '0xanother' })).status, 409);
+  const second = f.pay(); assert.equal(f.clubs.canEnter(2, 3), true, 'the player can pay and join again');
+  assert.equal((await f.refund(second)).status, 409, 'one transaction cannot refund two orders');
+  assert.equal(f.clubs.canEnter(2, 3), true);
+});
+
+test('nothing changes unless the money was sent, the amount fits and the transaction is a new one', async () => {
+  const f = fixture(), order = f.pay();
+  for (const body of [{ sent: undefined }, { amountCents: 501 }, { amountCents: 499 }, { amountCents: 0 }, { amountCents: '500' }, { reference: '0xPAYMENT-1' }, { reference: '' }, { reason: '' }])
+    assert.equal((await f.refund(order, body)).status, 400, JSON.stringify(body));
+  assert.equal((await f.refund({ id: 'missing' })).status, 404);
+  assert.equal(f.clubs.canEnter(2, 3), true); assert.equal(f.db.prepare('SELECT COUNT(*) n FROM club_entry_refunds').get().n, 0);
+});
+
+test('fee credit the organizer already used stays used and is reported', async () => {
+  const f = fixture(), order = f.pay(), credit = f.feeCredit();
+  f.db.prepare("INSERT INTO organizer_fee_credit_movements VALUES('spent',2,?)").run(-(credit - 10));
+  const { refund } = (await f.refund(order)).data;
+  assert.equal(refund.fee_credit_reversed_cents, 10); assert.equal(refund.fee_credit_spent_cents, credit - 10); assert.equal(f.feeCredit(), 0);
+});
+
+test('an unused coupon is refunded and voided, a used part is not due', async () => {
+  const f = fixture(), order = f.pay({ excessCents: 200 });
+  assert.equal((await f.listed(order)).refund_due_cents, 300);
+  f.db.prepare('UPDATE club_coupons SET remaining_cents=50').run();
+  assert.equal((await f.listed(order)).refund_due_cents, 150);
+  assert.equal((await f.refund(order, { amountCents: 150 })).status, 200);
+  assert.equal(f.ledger.coupons(3)[0].remainingCents, 0);
+});
+
+test('an overpayment that never became a coupon is refunded in full', async () => {
+  const f = fixture(), order = f.ledger.create({ organizerId: 2, userId: 3, quotedFeeCents: 500, paymentLinkId: 'link', idempotencyKey: 'over' });
+  f.ledger.settle({ orderId: order.id, providerOrderId: 'over', transactionId: '0xover', network: 'bnb', token: 'USDT', amountBaseUnits: '8000100000000000000', paidAt: order.createdAt });
+  assert.equal((await f.listed(order)).refund_due_cents, 800);
+  assert.equal((await f.refund(order, { amountCents: 500 })).status, 400);
+  assert.equal((await f.refund(order, { amountCents: 800 })).status, 200);
+});
+
+test('a coupon spent after the money left is reported as overpaid', async () => {
+  const f = fixture(), order = f.pay({ excessCents: 200 });
+  f.db.prepare('UPDATE club_coupons SET remaining_cents=0').run();
+  const { refund } = (await f.refund(order, { amountCents: 300 })).data;
+  assert.equal(refund.overpaid_cents, 200); assert.equal(refund.coupon_voided_cents, 0);
+  assert.equal((await f.listed(order)).refund_overpaid_cents, 200);
+});
+
+test('an entry given up earlier does not keep access after a refund', async () => {
+  const f = fixture(); f.pay(); f.clubs.leave({ organizerId: 2, userId: 3 });
+  const { refund } = (await f.refund(f.pay())).data;
+  assert.equal(refund.membership_removed, 1); assert.equal(f.clubs.canEnter(2, 3), false);
+});
+
+test('refunding an old entry keeps the access of a later one', async () => {
+  const f = fixture(), old = f.pay(); f.clubs.leave({ organizerId: 2, userId: 3 }); f.pay();
+  assert.equal((await f.refund(old)).data.refund.membership_removed, 0); assert.equal(f.clubs.canEnter(2, 3), true);
+});
+
+test('a duplicate payment approved from review can be refunded in full without losing the original access', async () => {
+  const f = fixture(), open = [1, 2].map(i => f.ledger.create({ organizerId: 2, userId: 3, quotedFeeCents: 500, paymentLinkId: `d${i}`, idempotencyKey: `d${i}` }));
+  open.forEach((order, i) => f.ledger.settle({ orderId: order.id, providerOrderId: `d${i}`, transactionId: `0xdup${i}`, network: 'bnb', token: 'USDT', amountBaseUnits: String((i ? 700n : 500n) * 10n ** 16n), paidAt: order.createdAt }));
+  assert.equal((await f.call('POST', `/api/admin/nervixpay/club-orders/${open[1].id}/resolve-review`, { resolution: 'approve_membership', reference: 'kept', reason: 'Player asked' })).status, 200);
+  assert.equal((await f.listed(open[1])).refund_due_cents, 700);
+  assert.equal((await f.refund(open[1], { amountCents: 700 })).status, 200);
+  assert.equal(f.clubs.canEnter(2, 3), true); assert.equal((await f.listed(open[1])).effective_status, 'refunded');
+  assert.equal((await f.refund(open[0], { reference: '0xsecond' })).status, 200); assert.equal(f.clubs.canEnter(2, 3), false);
+});
+
+test('refunding an approved late payment ends the access it gave after the player had left', async () => {
+  const f = fixture(), late = f.ledger.create({ organizerId: 2, userId: 3, quotedFeeCents: 500, paymentLinkId: 'late', idempotencyKey: 'late' });
+  f.pay(); // makes the player a member, so the other checkout can only land in review
+  f.ledger.settle({ orderId: late.id, providerOrderId: 'late', transactionId: '0xlate', network: 'bnb', token: 'USDT', amountBaseUnits: '5000000000000000000', paidAt: late.createdAt });
+  f.clubs.leave({ organizerId: 2, userId: 3 });
+  assert.equal((await f.call('POST', `/api/admin/nervixpay/club-orders/${late.id}/resolve-review`, { resolution: 'approve_membership', reference: 'let in', reason: 'Player asked' })).status, 200);
+  assert.equal(f.clubs.canEnter(2, 3), true);
+  assert.equal((await f.refund(late)).data.refund.membership_removed, 1); assert.equal(f.clubs.canEnter(2, 3), false);
+});
+
+test('access rests on the payments behind the current membership, in the order they were granted', async () => {
+  const leave = f => f.clubs.leave({ organizerId: 2, userId: 3 }), approve = (f, order) => f.call('POST', `/api/admin/nervixpay/club-orders/${order.id}/resolve-review`, { resolution: 'approve_membership', reference: 'let in', reason: 'Player asked' });
+  const inReview = f => { const order = f.ledger.create({ organizerId: 2, userId: 3, quotedFeeCents: 500, paymentLinkId: 'late', idempotencyKey: 'late' }); return { order, arrive: () => f.ledger.settle({ orderId: order.id, providerOrderId: 'late', transactionId: '0xlate', network: 'bnb', token: 'USDT', amountBaseUnits: '5000000000000000000', paidAt: '2020-01-01T00:00:00Z' }) }; };
+  // Received first, approved last: it alone gave the current access.
+  const f = fixture(), late = inReview(f); late.arrive(); const paid = f.pay(); leave(f); await approve(f, late.order);
+  assert.equal((await f.refund(paid)).data.refund.membership_removed, 0); assert.equal(f.clubs.canEnter(2, 3), true);
+  assert.equal((await f.refund(late.order, { reference: '0xlast' })).data.refund.membership_removed, 1);
+  // An entry given up before the current one never backs it, even behind an approved duplicate.
+  const g = fixture(), dup = inReview(g); g.pay(); leave(g); const current = g.pay(); dup.arrive(); await approve(g, dup.order);
+  assert.equal((await g.refund(current)).data.refund.membership_removed, 0);
+  assert.equal((await g.refund(dup.order, { reference: '0xlast' })).data.refund.membership_removed, 1); assert.equal(g.clubs.canEnter(2, 3), false);
+});
+
+test('access given without a payment is never taken away by a refund', async () => {
+  const f = fixture(), paid = f.pay(); f.clubs.leave({ organizerId: 2, userId: 3 });
+  f.db.exec('UPDATE organizer_club_profiles SET entry_fee_cents=0'); f.wait(); f.clubs.requestJoin({ organizerId: 2, userId: 3, message: 'Hello' });
+  f.wait(); f.clubs.respond({ organizerId: 2, actorId: 2, userId: 3, decision: 'approve' });
+  assert.equal((await f.refund(paid)).data.refund.membership_removed, 0); assert.equal(f.clubs.canEnter(2, 3), true);
+});
+
+test('a free approval seconds after a paid entry was given up is not mistaken for it', async () => {
+  const f = fixture(), paid = f.pay(); f.wait(1000); f.clubs.leave({ organizerId: 2, userId: 3 });
+  f.db.exec('UPDATE organizer_club_profiles SET entry_fee_cents=0'); f.clubs.requestJoin({ organizerId: 2, userId: 3, message: 'Hello' });
+  f.clubs.respond({ organizerId: 2, actorId: 2, userId: 3, decision: 'approve' });
+  assert.equal((await f.refund(paid)).data.refund.membership_removed, 0); assert.equal(f.clubs.canEnter(2, 3), true);
+});
+
+test('a payment and the access it started share one moment, however slow the server is', async () => {
+  const f = fixture(1000), paid = f.pay();
+  assert.equal(f.db.prepare('SELECT updated_at at FROM organizer_club_members WHERE user_id=3').get().at, f.db.prepare('SELECT received_at at FROM club_entry_payments').get().at);
+  assert.equal((await f.refund(paid)).data.refund.membership_removed, 1);
+});
+
+test('a running club subscription keeps access when an entry payment is refunded', async () => {
+  for (const [days, removed] of [[0, 0], [31, 1]]) {
+    const f = fixture(), paid = f.pay(), subscriptions = createClubSubscriptions({ db: f.db, clubs: f.clubs, now: f.now });
+    const tier = subscriptions.upsertTier({ organizerId: 2, actorId: 2, slug: 'monthly', name: 'Monthly pass', period: 'monthly', priceCents: 500 });
+    subscriptions.activateSubscription({ tierId: tier.id, userId: 3, paymentReference: 'sub-1' });
+    f.wait(days * 86400000);
+    assert.equal((await f.refund(paid)).data.refund.membership_removed, removed);
+  }
+});
+
+test('one refund transaction cannot also close a payment in review', async () => {
+  const f = fixture(), open = [1, 2, 3].map(i => f.ledger.create({ organizerId: 2, userId: 3, quotedFeeCents: 500, paymentLinkId: `r${i}`, idempotencyKey: `r${i}` }));
+  open.forEach((order, i) => f.ledger.settle({ orderId: order.id, providerOrderId: `r${i}`, transactionId: `0xrev${i}`, network: 'bnb', token: 'USDT', amountBaseUnits: '5000000000000000000', paidAt: order.createdAt }));
+  const resolve = (order, reference) => f.call('POST', `/api/admin/nervixpay/club-orders/${order.id}/resolve-review`, { resolution: 'mark_refunded', reference, reason: 'Late payment' });
+  assert.equal((await resolve(open[1], '0xused')).status, 200);
+  assert.equal((await f.refund(open[0], { reference: '0xUSED' })).status, 409);
+  assert.equal((await f.refund(open[0], { reference: '0xrev2' })).status, 400, 'another player payment is not a refund');
+  assert.equal((await f.refund(open[0])).status, 200); assert.equal((await resolve(open[2], REFUND)).status, 409);
+});
+
+test('a failure part way leaves everything as it was', async () => {
+  const f = fixture(), order = f.pay({ excessCents: 200 }), credit = f.feeCredit(); f.db.exec('DROP TABLE audit_log');
+  await assert.rejects(f.refund(order, { amountCents: 300 }));
+  assert.equal(f.feeCredit(), credit); assert.equal(f.clubs.canEnter(2, 3), true); assert.equal(f.ledger.coupons(3)[0].remainingCents, 200);
+});
+
+test('an older order can be found by player, order or transaction', async () => {
+  const f = fixture(), order = f.pay(); const find = async q => (await f.call('GET', `/api/admin/nervixpay/overview?club_search=${q}`)).data.clubEntryOrders.length;
+  for (const q of ['PLAY', order.id, '0xpayment-1']) assert.equal(await find(q), 1);
+  assert.equal(await find('nobody'), 0);
+});
+
+test('an entry paid by coupon, an unpaid order and a payment in review have no refund here', async () => {
+  const f = fixture(), order = f.ledger.create({ organizerId: 2, userId: 3, quotedFeeCents: 500, paymentLinkId: 'link', idempotencyKey: 'open' });
+  assert.equal((await f.refund(order)).status, 409);
+  f.ledger.settle({ orderId: order.id, providerOrderId: 'internal', transactionId: 'internal', network: 'internal', token: 'COUPON_USD_CENTS', amountBaseUnits: '500', paidAt: order.createdAt });
+  assert.equal((await f.refund(order)).status, 409); assert.equal((await f.listed(order)).refundable, false);
+});
+
+test('a refund works after the organizer membership ended', async () => {
+  const f = fixture(), order = f.pay(); f.db.exec("UPDATE organizer_billing_memberships SET expires_at='2020-01-01'");
+  assert.equal((await f.refund(order)).status, 200);
+  assert.equal(f.db.prepare('SELECT status FROM organizer_club_members WHERE user_id=3').get().status, 'removed');
+});

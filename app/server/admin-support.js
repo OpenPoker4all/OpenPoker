@@ -5,6 +5,7 @@ import { staffDossier } from './admin-staff.js';
 import { listStuckFlows } from './admin-stuck-flows.js';
 import { changeEntry, isShortDeckBounty } from './short-deck-bounty.js';
 import { ensureTicketTable } from './typed-tickets.js';
+import { ensureClubEntryRefunds } from './club-entry-refund.js';
 
 function fail(message, status = 400, code = 'admin_support_invalid') {
   throw Object.assign(new Error(message), { status, code });
@@ -87,6 +88,7 @@ export function createAdminSupportRoutes({
   readBody,
   now = Date.now,
 }) {
+  ensureClubEntryRefunds(db);
   return async function handleAdminSupport(req, res, url) {
     const p = url.pathname;
     if (!p.startsWith('/api/admin/')) return false;
@@ -222,7 +224,8 @@ export function createAdminSupportRoutes({
         const fundingRequests = safeAll(db, 'SELECT * FROM organizer_funding_requests WHERE user_id = ? ORDER BY updated_at DESC LIMIT 30', userId);
         const sessionCredits = safeAll(db, 'SELECT * FROM organizer_session_credits WHERE user_id = ? ORDER BY updated_at DESC LIMIT 30', userId);
         const clubEntryOrders = safeAll(db, `
-          SELECT o.*, cp.name AS club_name, res.resolution AS admin_resolution
+          SELECT o.*, cp.name AS club_name,
+                 CASE WHEN EXISTS (SELECT 1 FROM club_entry_refunds r WHERE r.order_id = o.id) THEN 'refunded' ELSE res.resolution END AS admin_resolution
           FROM club_entry_orders o
           LEFT JOIN organizer_club_profiles cp ON cp.owner_id = o.organizer_id
           LEFT JOIN club_entry_order_resolutions res ON res.order_id = o.id
