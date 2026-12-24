@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {existsSync,readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import {startServer} from './test-helpers.js';
 
@@ -144,5 +145,54 @@ test('the original paid-only club entry still accepts its verified Polygon USDC 
     const entry=await s.post('/api/organizers/2/entry',{token,body:{}});assert.equal(entry.status,200,JSON.stringify(entry.data));
     const verified=await s.post('/api/club-entry/orders/'+entry.data.order.id+'/verify',{token,body:{paymentId}});assert.equal(verified.status,200,JSON.stringify(verified.data));
     assert.equal(db.prepare('select expected_network from club_entry_orders where id=?').get(entry.data.order.id).expected_network,null,'legacy paid-only quotes remain asset-flexible');
+  }finally{db.close();await s.stop();}
+});
+
+test('an approved self-renewing connection opens paid entry for any club price without configured links',async()=>{
+  const merchant='11111111-1111-4111-8111-111111111111',link='33333333-3333-4333-8333-333333333333',paymentId='44444444-4444-4444-8444-444444444444';
+  const mock=`import {DatabaseSync} from 'node:sqlite';import {appendFileSync} from 'node:fs';
+  const scopes=['integrations:verify','payment_links:read','payment_links:write','payments:read'];let enrollment,made=null;
+  const expiresAt=()=>new Date(Date.now()+7*86400000).toISOString();
+  globalThis.fetch=async(url,init)=>{
+    const body=init.body?JSON.parse(init.body):null;
+    if(url.endsWith('/device/request')){enrollment=body;return Response.json({deviceCode:'device-secret-that-is-long-enough',userCode:'ABCD-EFGH',verificationUri:'https://nervixpay.live/integrations',expiresAt:new Date(Date.now()+600000).toISOString(),interval:5,mode:'live',scopes});}
+    if(url.endsWith('/device/token'))return Response.json({ok:true,credentialId:enrollment.credentialId,merchantId:'${merchant}',mode:'live',scopes,expiresAt:expiresAt()});
+    if(!init.headers.authorization.startsWith('Bearer nvp.'+enrollment?.credentialId+'.'))return Response.json({error:{code:'token_expired'}},{status:401});
+    if(init.method==='DELETE')return Response.json({ok:true});
+    if(url.endsWith('/verify'))return Response.json({merchant:{id:'${merchant}',onboardingCompleted:true,blocked:false},credential:{id:enrollment.credentialId,mode:'live',scopes,expiresAt:expiresAt()}});
+    if(url.includes('/payment-links')){
+      if(init.method==='POST'){appendFileSync(process.env.GGPOKER_DATA+'/links.txt',body.prices.map(p=>p.amount).join()+'\\n');made={...body,id:'${link}',mode:'live',active:true};return Response.json({paymentLink:made});}
+      return Response.json({items:made?[made]:[]});
+    }
+    if(!url.endsWith('/payments/${paymentId}'))return Response.json({items:[]});
+    const db=new DatabaseSync(process.env.GGPOKER_DATA+'/ggpoker.db');const {reference}=db.prepare('select reference from club_entry_orders order by rowid desc limit 1').get();db.close();
+    return Response.json({payment:{id:'${paymentId}',paymentLinkId:'${link}',customerReference:reference,status:'paid',test:false,network:'bnb',currencyToken:'USDC',amountBaseUnits:'2250000000000000000',amountReceivedBaseUnits:'2250000000000000000',transactionId:'auto-tx',paidAt:new Date().toISOString(),recipientWallet:'fixture-wallet'}});
+  }`;
+  const s=await startServer({env:{NODE_OPTIONS:'--import=data:text/javascript;base64,'+Buffer.from(mock).toString('base64'),NERVIXPAY_CONNECTION_KEY:Buffer.alloc(32,7).toString('base64'),NERVIXPAY_CLUB_MERCHANT_ID:merchant,NERVIXPAY_CLUB_TOKEN:'expired-environment-key',DANGG_CLUB_ENTRY_PUBLISHER_ID:'creator'}});
+  const db=new DatabaseSync(s.dataDir+'/ggpoker.db');db.exec('PRAGMA busy_timeout = 5000');
+  const created=()=>existsSync(s.dataDir+'/links.txt')?readFileSync(s.dataDir+'/links.txt','utf8').trim().split('\n'):[];
+  try{
+    const token=await s.login('DansiDanutz','ggpoker'),me=db.prepare("SELECT id FROM users WHERE login='DansiDanutz'").get()?.id??1;
+    db.exec(`INSERT INTO organizer_billing_memberships VALUES(2,'organizer',1,'2099-01-01');
+      INSERT INTO organizer_club_profiles VALUES(2,'Paid fixture club','',225,'','');
+      INSERT INTO marketplace_publishers(id,owner_user_id,display_name,kind,nervixpay_merchant_id,status,created_at,updated_at) VALUES('creator',${me},'DansiDanutz','individual','${merchant}','approved','','');`);
+    const offered=async()=>(await s.get('/api/organizers/2',{token})).data.paidEntryAvailable;
+    const enter=()=>s.post('/api/organizers/2/entry',{token,body:{}});
+    assert.equal(await offered(),false,'an expired environment key opens nothing');
+    assert.equal((await enter()).status,503);
+    const account='/api/account/nervixpay';
+    assert.equal((await s.post(account+'/connect',{token,body:{merchantId:merchant,mode:'live',renewable:true}})).data.status,'pending');
+    db.exec('UPDATE nervixpay_user_connections SET next_poll_at=0');
+    const connected=(await s.post(account+'/poll',{token,body:{}})).data;
+    assert.equal(connected.status,'verified',JSON.stringify(connected));assert.equal(connected.automaticRenewal,true);
+    assert.equal(await offered(),true);assert.deepEqual(created(),[],'viewing a club creates no link');
+    db.prepare("INSERT INTO organizer_club_members(organizer_id,user_id,status,message,created_at,updated_at) VALUES(2,?,'rejected','','','')").run(me);
+    assert.equal((await enter()).status,403);assert.deepEqual(created(),[],'a declined member creates no link');
+    db.prepare('DELETE FROM organizer_club_members WHERE user_id=?').run(me);
+    const entry=await enter();assert.equal(entry.status,200,JSON.stringify(entry.data));
+    assert.equal(new URL(entry.data.order.checkoutUrl).pathname,'/l/'+link);assert.equal(entry.data.order.amountCents,225);
+    assert.equal((await enter()).status,200);assert.deepEqual(created(),['2.25,2.25'],'the link is reused');
+    const paid=await s.post('/api/club-entry/orders/'+db.prepare('SELECT id FROM club_entry_orders ORDER BY rowid DESC').get().id+'/verify',{token,body:{paymentId}});
+    assert.equal(paid.status,200,JSON.stringify(paid.data));assert.equal(paid.data.membership.status,'approved');
   }finally{db.close();await s.stop();}
 });

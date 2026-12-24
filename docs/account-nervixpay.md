@@ -14,6 +14,18 @@ The browser receives only the user code, `https://nervixpay.live/integrations`, 
 
 After exchange, the server stores the one-time bearer token before verification so a temporary verification outage is recoverable. It then verifies the exact merchant, requested mode, required scopes, onboarding state, block state and credential expiry. A mismatch is revoked and discarded. Ordinary credentials expire after seven days and require the user to reconnect.
 
+## Automatic renewal
+
+The connection form asks NervixPay for a renewable approval unless the user clears that choice. NervixPay shows its own separate consent for unattended renewal. The server creates the access key and refresh secret, stores them encrypted in `nervixpay_renewals`, and sends only their SHA-256 hashes.
+
+From four days before expiry the server checks every five minutes and swaps the key with `POST /api/agent/renew`. The successor key is saved before the request, so a crash or lost reply repeats the same request. A temporary failure is retried after ten minutes and a refusal after six hours; the current key keeps working until it expires. A connection that NervixPay reports as revoked is closed. NervixPay ends every renewable connection 90 days after its approval, and the owner must disconnect and approve again.
+
+Disconnect deletes the renewal secrets at once and revokes the whole credential family, including a successor whose reply was lost. Revocations that could not be delivered are retried every five minutes. If the access key had already expired, NervixPay cannot accept its revocation; the connection can no longer be used from here, but it may stay listed in NervixPay Agents until it is removed there.
+
+## Club entry
+
+Paid club entry and the optional verified membership use the connection of the approved Club Entry publisher's owner (`DANGG_CLUB_ENTRY_PUBLISHER_ID`) when it belongs to `NERVIXPAY_CLUB_MERCHANT_ID`. `NERVIXPAY_CLUB_TOKEN` is the operator's own fallback whenever that connection is missing, disconnected or refused by NervixPay; remove it to make the owner's Disconnect stop club payments. Through the owner's connection, the payment link for a club's price is created at the first checkout and reused; nobody needs to list it. The merchant needs a verified BNB receiving wallet (Polygon is added when it has one too). One club can open five new prices in 30 days, and when NervixPay refuses a link, clubs without one stop offering paid entry for ten minutes and the server log says why. A link in `DANGG_VERIFIED_CLUB_LINKS` still wins for its price, and an unreadable setting or invalid link closes paid entry. With only the environment token, each price needs a link there.
+
 ## Encryption and operations
 
 Set `NERVIXPAY_CONNECTION_KEY` to exactly 32 random bytes encoded as base64. Back it up in the operator's secret manager: losing it makes saved credentials unreadable. Rotate it only with a migration that decrypts every row under the old key and re-encrypts under the new key; changing the environment value alone disconnects users.

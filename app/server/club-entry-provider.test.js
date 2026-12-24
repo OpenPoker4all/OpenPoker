@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { verifyClubEntryPayment, clubEntryCheckoutUrl, createClubEntryProvider } from './club-entry-provider.js';
+import { verifyClubEntryPayment, clubEntryCheckoutUrl, clubEntryConnections, createClubEntryProvider } from './club-entry-provider.js';
 const order={id:'local-order',reference:'club-entry:opaque-reference',feeCents:100,paymentLinkId:'11111111-1111-4111-8111-111111111111'};
 const paid={id:'22222222-2222-4222-8222-222222222222',status:'paid',test:false,customerReference:order.reference,paymentLinkId:order.paymentLinkId,network:'polygon',currencyToken:'USDC',amountBaseUnits:'1000007',amountReceivedBaseUnits:'1000007',transactionId:'0xreceipt',paidAt:'2026-11-18T00:00:00Z',recipientWallet:'0xmerchant'};
 test('Club Entry verifies exact server quote, account binding and final stablecoin receipt',()=>{
@@ -116,4 +116,81 @@ test('exchange quotes require the bound asset, amount and reference before coupo
     assert.throws(() => verify(patch));
   }
   assert.throws(() => verifyClubEntryPayment(exchange,receipt));
+});
+
+const readyReply=()=>Response.json({merchant:{id:'merchant',blocked:false},credential:{mode:'live',scopes:['integrations:verify','payment_links:read','payment_links:write','payments:read']}});
+test('the owner connection is read on every use, so a renewed key is used and a removed one closes at once',async()=>{
+  let current=[{token:'first',managed:true}];const used=[];
+  const provider=createClubEntryProvider({merchantId:'merchant',resolveConnections:()=>current,fetchImpl:async(_url,init)=>{used.push(init.headers.authorization);return readyReply();}});
+  assert.equal(await provider.ready(),true);
+  current=[{token:'second',managed:true}];assert.equal(await provider.ready(),true);
+  assert.deepEqual(used,['Bearer first','Bearer second']);
+  current=[];assert.equal(await provider.ready(),false);assert.equal(provider.configured(),false);
+});
+test('a price is offered through an approved connection until its saved link stops working',async()=>{
+  const db=new DatabaseSync(':memory:');let link,active=true,time=0,creates=0,managed=true;
+  const provider=createClubEntryProvider({merchantId:'merchant',now:()=>time,resolveConnections:()=>[{token:'fixture',managed}],fetchImpl:async(url,init)=>{
+    if(url.endsWith('/verify'))return readyReply();
+    if(init.method==='POST'){creates++;link={...JSON.parse(init.body),id:order.paymentLinkId,mode:'live',active:true};return Response.json({paymentLink:link});}
+    return Response.json({items:link?[{...link,active}]:[]});
+  }});
+  assert.equal(await provider.canLinkFee(db,100,2),true);assert.equal(creates,0,'looking at a club creates nothing');
+  await provider.linkForFee(db,100);assert.equal(await provider.canLinkFee(db,100,2),true);
+  active=false;time=60001;assert.equal(await provider.canLinkFee(db,100,2),false,'a link the merchant switched off');
+  assert.equal(await provider.canLinkFee(db,110,2),false,'not a club price');
+  managed=false;active=true;time=200000;assert.equal(await provider.canLinkFee(db,200,2),false,'an environment token needs explicit links');
+  db.close();
+});
+test('club entry prefers the publisher owner connection and keeps the operator token as fallback',()=>{
+  const db=new DatabaseSync(':memory:');
+  db.exec("CREATE TABLE marketplace_publishers(id TEXT,owner_user_id INTEGER,status TEXT);INSERT INTO marketplace_publishers VALUES('creator',2,'approved')");
+  let connection={merchantId:'merchant',token:'owner'};
+  const connections={connectionFor:id=>(assert.equal(id,2),connection)};
+  const read=()=>clubEntryConnections({db,connections,merchantId:'merchant',publisherId:'creator',token:'environment'});
+  const environment={token:'environment',managed:false};
+  assert.deepEqual(read(),[{token:'owner',managed:true},environment]);
+  connection={merchantId:'another',token:'owner'};assert.deepEqual(read(),[environment]);
+  connection=null;assert.deepEqual(read(),[environment],'expired, disconnected or banned');
+  connection={merchantId:'merchant',token:'owner'};db.exec("UPDATE marketplace_publishers SET status='pending'");assert.deepEqual(read(),[environment]);
+  db.close();
+});
+test('a revoked owner connection falls back to the operator token, which must also belong to the merchant',async()=>{
+  let environmentMerchant='merchant';const posts=[];
+  const make=()=>createClubEntryProvider({merchantId:'merchant',resolveConnections:()=>[{token:'owner',managed:true},{token:'environment',managed:false}],fetchImpl:async(url,init)=>{
+    const bearer=init.headers.authorization;if(bearer==='Bearer owner')return Response.json({},{status:401});
+    if(url.endsWith('/verify'))return Response.json({...await readyReply().json(),merchant:{id:environmentMerchant,blocked:false}});
+    posts.push(bearer);return Response.json({items:[]});
+  }});
+  const provider=make();assert.equal(await provider.ready(),true);await provider.recentPayments();assert.deepEqual(posts,['Bearer environment']);
+  environmentMerchant='someone-else';const wrong=make();assert.equal(await wrong.ready(),false);await assert.rejects(wrong.recentPayments());assert.equal(posts.length,1);
+});
+function linkFixture(reply){
+  const db=new DatabaseSync(':memory:');const f={db,time:0,posts:[]};const links=[];
+  f.provider=createClubEntryProvider({merchantId:'merchant',now:()=>f.time,resolveConnections:()=>[{token:'fixture',managed:true}],fetchImpl:async(url,init)=>{
+    if(url.endsWith('/verify'))return readyReply();
+    if(init.method!=='POST')return Response.json({items:links});
+    const body=JSON.parse(init.body);f.posts.push(body.prices.map(p=>p.network).join());
+    const refused=reply?.(body);if(refused)return Response.json({},{status:refused});
+    const link={...body,id:order.paymentLinkId.slice(0,-3)+String(100+links.length),mode:'live',active:true};links.push(link);return Response.json({paymentLink:link});
+  }});
+  return f;
+}
+test('a refused link closes the offer for a while instead of failing every checkout',async t=>{
+  t.mock.method(console,'error',()=>{});
+  let refuse=403;const f=linkFixture(()=>refuse);
+  assert.equal(await f.provider.canLinkFee(f.db,100,2),true);
+  await assert.rejects(f.provider.linkForFee(f.db,100,false,2));await assert.rejects(f.provider.linkForFee(f.db,100,false,2));
+  assert.equal(f.posts.length,1,'no repeated requests');assert.equal(await f.provider.canLinkFee(f.db,125,3),false);
+  refuse=0;f.time=10*60000+1;assert.equal(await f.provider.canLinkFee(f.db,100,2),true);await f.provider.linkForFee(f.db,100,false,2);f.db.close();
+});
+test('a merchant without a Polygon wallet still gets a BNB link',async()=>{
+  const f=linkFixture(body=>body.prices.length>1?400:0);await f.provider.linkForFee(f.db,100,false,2);
+  assert.deepEqual(f.posts,['bnb,polygon','bnb']);assert.equal(await f.provider.canLinkFee(f.db,100,2),true);f.db.close();
+});
+test('one club cannot use up the merchant links by changing its price',async()=>{
+  const f=linkFixture();
+  for(const cents of [25,50,75,100,125])await f.provider.linkForFee(f.db,cents,false,2);
+  assert.equal(await f.provider.canLinkFee(f.db,150,2),false);await assert.rejects(f.provider.linkForFee(f.db,150,false,2),/too many/);
+  assert.equal(await f.provider.canLinkFee(f.db,50,2),true,'earlier prices stay open');assert.equal(await f.provider.canLinkFee(f.db,150,3),true,'other clubs are unaffected');
+  f.time=31*86400000;assert.equal(await f.provider.canLinkFee(f.db,150,2),true);f.db.close();
 });

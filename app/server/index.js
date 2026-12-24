@@ -189,7 +189,7 @@ import { createSqueeze3dRoutes } from './squeeze-3d.js';
 import { createOrganizerBillingRoutes } from './organizer-billing-routes.js';
 import { cashRakeConfig, rakeNoticeFor, validateCashRake } from './cash-rake.js';
 import { validExchangeTotal } from './club-entry-price.js';
-import { createClubEntryProvider, isPaymentUuid, verifyClubEntryPayment, clubEntryCheckoutUrl } from './club-entry-provider.js';
+import { clubEntryConnections, createClubEntryProvider, isPaymentUuid, verifyClubEntryPayment, clubEntryCheckoutUrl } from './club-entry-provider.js';
 import { createClubEntryLedger } from './club-entry-ledger.js';
 import { randomUUID as clubOrderKey } from 'node:crypto';
 import { createOrganizerClubs } from './organizer-clubs.js';
@@ -1052,7 +1052,16 @@ const diamonds = createDiamonds({ db, chips: organizerChips, clubs: organizerClu
   assertMovementAllowed: ({ organizerId, userId }) => organizerChips.assertSessionCreditUnlocked(organizerId, userId, organizerId) });
 const handleDiamondRoute = createDiamondRoutes({ diamonds, json, requireUser, readBody });
 const clubMerchant = process.env.NERVIXPAY_CLUB_MERCHANT_ID;
-const clubProvider = createClubEntryProvider({token:process.env.NERVIXPAY_CLUB_TOKEN,merchantId:clubMerchant});
+const nervixPayConnections = createNervixPayConnections({ db });
+// Approved connections last seven days; this swaps their keys well before that.
+const NERVIXPAY_RENEWAL_CHECK_MS = 5 * 60 * 1000;
+const renewNervixPayConnections = () => nervixPayConnections.renewDue().catch(() => console.error('NervixPay connection renewal failed'));
+setTimeout(renewNervixPayConnections, 5000).unref();
+setInterval(renewNervixPayConnections, NERVIXPAY_RENEWAL_CHECK_MS).unref();
+const clubProvider = createClubEntryProvider({ merchantId: clubMerchant, resolveConnections: () => clubEntryConnections({
+  db, connections: nervixPayConnections, merchantId: clubMerchant,
+  publisherId: process.env.DANGG_CLUB_ENTRY_PUBLISHER_ID, token: process.env.NERVIXPAY_CLUB_TOKEN,
+}) });
 const clubVerificationLimiter = createRateLimiter({limit:20,windowMs:60000});
 let entryLedger;
 function clubLedger() {
@@ -1061,7 +1070,7 @@ function clubLedger() {
   return entryLedger ||= createClubEntryLedger({db,clubs:organizerClubs,grantHouse:organizerBilling.grantHouse,grantCredit:organizerBilling.redeemCredit,grantBonus:organizerBilling.grantEntryFeeCredit,publisherUserId:creator.owner_user_id,merchantId:clubMerchant});
 }
 async function reconcileClubEntries() {
-  if (!(clubMerchant && process.env.NERVIXPAY_CLUB_TOKEN && process.env.DANGG_CLUB_ENTRY_PUBLISHER_ID)) return 0;
+  if (!process.env.DANGG_CLUB_ENTRY_PUBLISHER_ID || !clubProvider.configured()) return 0;
   if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='club_entry_orders'").get()) return 0;
   const orders = clubLedger().reconciliationOrders();
   if (!orders.length || !await clubProvider.ready()) return 0;
@@ -1082,7 +1091,7 @@ async function reconcileClubEntries() {
 }
 // A hosted payment page can close before the user returns. Only settle receipts
 // the merchant API has already matched to an open order on this installation.
-if (clubMerchant && process.env.NERVIXPAY_CLUB_TOKEN && process.env.DANGG_CLUB_ENTRY_PUBLISHER_ID) {
+if (clubMerchant && process.env.DANGG_CLUB_ENTRY_PUBLISHER_ID) {
   let checking = false;
   setInterval(async () => {
     if (checking) return;
@@ -1176,7 +1185,6 @@ const contributorSubmissions = createContributorSubmissions({ db, commerce: mark
 const handleContributorRoute = createContributorRoutes({ submissions: contributorSubmissions, json, requireUser, requireAdmin, readBody });
 const handleOrganizerBillingRoute = createOrganizerBillingRoutes({ db, billing: organizerBilling, tenantSubdomains, json, requireUser, requireAdmin, readBody, liveTables: LIVE_TABLES, getSetting, broadcastState });
 const handleSqueeze3dRoute = createSqueeze3dRoutes({ db, billing: organizerBilling, liveTables: LIVE_TABLES, json, requireUser, readBody });
-const nervixPayConnections = createNervixPayConnections({ db });
 const handleNervixPayConnectionRoute = createNervixPayConnectionRoutes({ connections: nervixPayConnections, requireUser, readBody, json, isGuestUser: user => /^guest_[0-9a-f]{8}-[0-9a-f]{3}$/.test(user.login) });
 const marketplaceAutomation = createMarketplaceAutomation({
   db,
@@ -1192,14 +1200,17 @@ setInterval(() => {
 const worldBridge = createWorldBridge({ db });
 const clubSubscriptions = createClubSubscriptions({ db, clubs: organizerClubs });
 const organizerFunding = createOrganizerFunding({ db, chips: organizerChips });
-/** The operator's payment link for a paid Club entry price, or undefined when that price has none. */
-function paidClubEntryLink(cents) {
+/**
+ * How a paid Club entry price is collected: { link } the operator set for it, { automatic: true } when
+ * the approved NervixPay connection makes the link at checkout, or null when paid entry is closed.
+ */
+async function paidClubEntry(cents, organizerId) {
   // A setting that cannot be read, or a link that is not a payment id, closes paid entry;
   // it must not take the Club's public page down with it or offer a checkout that cannot open.
-  try {
-    const link = JSON.parse(process.env.DANGG_VERIFIED_CLUB_LINKS || '{}')[cents];
-    return isPaymentUuid(link) ? link : undefined;
-  } catch { return undefined; }
+  let links;
+  try { links = JSON.parse(process.env.DANGG_VERIFIED_CLUB_LINKS || '{}') || {}; } catch { return null; }
+  if (Object.hasOwn(links, cents)) return isPaymentUuid(links[cents]) && await clubProvider.ready() ? { link: links[cents] } : null;
+  return await clubProvider.canLinkFee(db, cents, organizerId) ? { automatic: true } : null;
 }
 const organizerFundingProviders = createOrganizerFundingProviders({ connections: process.env.ORGANIZER_NERVIXPAY_CONNECTIONS || '{}',
   resolveConnection: (id, legacy) => nervixPayConnections.status(Number(id)).hasRecord ? nervixPayConnections.connectionFor(Number(id)) : legacy });
@@ -3447,7 +3458,7 @@ const server = http.createServer(async (req, res) => {
         const eligible = viewerUser && !viewerUser.banned && !publicUser(viewerUser).is_guest && viewer !== club.ownerId && !['approved','rejected'].includes(club.membershipStatus);
         club.verifiedMembershipAvailable = !!eligible && publisherApproved && club.entryFeeCents === 0 && clubProfileSaved(club.ownerId) && await clubProvider.linkSupports(membershipLink,100,'bnb','USDT');
         club.paidEntryAvailable = !!eligible && publisherApproved && club.entryFeeCents > 0 && clubProfileSaved(club.ownerId)
-          && !!paidClubEntryLink(club.entryFeeCents) && await clubProvider.ready();
+          && !!await paidClubEntry(club.entryFeeCents, club.ownerId);
         if (viewer && organizerClubs.canEnter(club.ownerId,viewer)) club.tables = db.prepare('SELECT id,name,game,seats FROM tables WHERE private=1 AND play_money=0 AND enabled=1 AND owner_id=?').all(club.ownerId);
         return json(res,200,club);
       }
@@ -3475,6 +3486,8 @@ const server = http.createServer(async (req, res) => {
       if (match?.[2] === 'knock') return json(res,200,organizerClubs.requestJoin({organizerId:Number(match[1]),userId:actor.id,message:body.message}));
       if (match?.[2] === 'leave') return json(res,200,organizerClubs.leave({organizerId:Number(match[1]),userId:actor.id}));
       if (match?.[2] === 'entry') {
+        if (clubVerificationLimiter.isBlocked(actor.id)) return json(res,429,{error:'Try again shortly.'});
+        clubVerificationLimiter.record(actor.id);
         const organizerId = Number(match[1]), club = organizerClubs.profile(organizerId,actor.id);
         if (organizerClubs.canEnter(organizerId,actor.id)) return json(res,409,{error:'You already have access.'});
         if (!clubProfileSaved(organizerId)) return json(res,409,{error:'The organizer must configure this club first.'});
@@ -3484,13 +3497,14 @@ const server = http.createServer(async (req, res) => {
         const checkoutCents = body.checkoutCents === undefined ? quotedFeeCents : body.checkoutCents;
         const exchange = checkoutCents !== quotedFeeCents;
         if (exchange && (!freeClubMembership || !validExchangeTotal(checkoutCents))) return json(res,400,{error:'Choose a net amount from 2 to 10 whole USDT.'});
-        let link = freeClubMembership ? process.env.DANGG_FREE_CLUB_USDT_LINK : paidClubEntryLink(quotedFeeCents);
-        const configured = freeClubMembership ? await clubProvider.linkSupports(link,100,'bnb','USDT') : link && await clubProvider.ready();
+        const paid = freeClubMembership ? null : await paidClubEntry(quotedFeeCents, organizerId);
+        let link = freeClubMembership ? process.env.DANGG_FREE_CLUB_USDT_LINK : paid?.link;
+        const configured = freeClubMembership ? await clubProvider.linkSupports(link,100,'bnb','USDT') : !!paid;
         if (!configured) return json(res,503,{error:freeClubMembership?'Verified 1 USDT membership is not available for this club.':'Paid club entry is not configured for this price.'});
-        if (exchange) {
+        if (exchange || paid?.automatic) {
           if (club.membershipStatus === 'rejected') return json(res,403,{error:'Membership declined.'});
           clubLedger(); // Require an approved publisher before creating a merchant link.
-          link = await clubProvider.linkForFee(db, checkoutCents, true);
+          link = await clubProvider.linkForFee(db, checkoutCents, exchange, organizerId);
         }
         const order = clubLedger().create({organizerId,userId:actor.id,quotedFeeCents,checkoutCents,paymentLinkId:link,idempotencyKey:clubOrderKey(),freeClubMembership,...(freeClubMembership?{expectedNetwork:'bnb',expectedToken:'USDT'}:{})});
         return json(res,200,{paymentReady:true,order:{id:order.id,status:order.status,amountCents:order.feeCents,checkoutCents:order.checkoutCents,expiresAt:order.expiresAt,checkoutUrl:clubEntryCheckoutUrl(order,freeClubMembership?'bnb:USDT':'bnb:USDC')}});
