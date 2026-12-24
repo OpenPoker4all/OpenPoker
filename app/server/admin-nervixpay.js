@@ -70,13 +70,8 @@ function ensureResolutionTable(db) {
     reference TEXT NOT NULL,
     reason TEXT NOT NULL,
     actor TEXT NOT NULL,
-    resolved_at TEXT NOT NULL,
-    was_member INTEGER
+    resolved_at TEXT NOT NULL
   )`);
-  // Whether approval only confirmed access the player already had; a later refund must not end that access.
-  if (!db.prepare("SELECT 1 FROM pragma_table_info('club_entry_order_resolutions') WHERE name='was_member'").get()) {
-    db.exec('ALTER TABLE club_entry_order_resolutions ADD COLUMN was_member INTEGER');
-  }
 }
 
 /** Non-secret runtime NervixPay configuration (DB settings override env fallbacks). */
@@ -452,14 +447,13 @@ export function createAdminNervixPayRoutes({
           if (resolution === 'mark_refunded' && db.prepare('SELECT 1 FROM club_entry_refunds WHERE reference = ?').get(reference)) fail('That refund transaction is already recorded for another order.', 409);
 
           const ts = new Date(now()).toISOString();
-          const wasMember = !!safeGet(db, "SELECT 1 FROM organizer_club_members WHERE organizer_id = ? AND user_id = ? AND status = 'approved'", order.organizer_id, order.user_id);
           if (resolution === 'approve_membership') {
             if (!organizerClubs?.approvePaid) fail('Club service unavailable.', 503);
             organizerClubs.approvePaid({ organizerId: order.organizer_id, userId: order.user_id });
             db.prepare("UPDATE club_entry_orders SET status = 'settled', updated_at = ? WHERE id = ?").run(ts, orderId);
           }
-          db.prepare(`INSERT INTO club_entry_order_resolutions (order_id, resolution, reference, reason, actor, resolved_at, was_member)
-            VALUES (?, ?, ?, ?, ?, ?, ?)`).run(orderId, resolution, reference, reason, actor.login, ts, wasMember ? 1 : 0);
+          db.prepare(`INSERT INTO club_entry_order_resolutions (order_id, resolution, reference, reason, actor, resolved_at)
+            VALUES (?, ?, ?, ?, ?, ?)`).run(orderId, resolution, reference, reason, actor.login, ts);
           db.prepare('INSERT INTO audit_log (actor, action, detail) VALUES (?, ?, ?)')
             .run(actor.login, 'admin_club_order_review_resolved', JSON.stringify({ orderId, resolution, reference, reason }));
           if (ownTx) db.exec('COMMIT');

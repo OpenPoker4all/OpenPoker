@@ -34,6 +34,26 @@ export function clubRefundAmounts(order, payment, coupon) {
   return { paidCents, dueCents: paidCents };
 }
 
+// Settling or approving a payment starts the membership in the same step, moments after the payment is stamped.
+const SAME_STEP_MS = 5000;
+
+/**
+ * Whether the current access rests on this payment alone. A membership row keeps the time its access began:
+ * the payment made then started it and later ones add to it. Earlier entries were given up, and access that
+ * began without a payment was given freely, so a refund never ends it.
+ */
+function losesAccess(db, order) {
+  const member = db.prepare("SELECT updated_at began FROM organizer_club_members WHERE organizer_id=? AND user_id=? AND status='approved'").get(order.organizer_id, order.user_id);
+  if (!member) return false;
+  const began = Date.parse(member.began);
+  const payments = db.prepare(`SELECT o.id, COALESCE(res.resolved_at,p.received_at) at, EXISTS(SELECT 1 FROM club_entry_refunds r WHERE r.order_id=o.id) refunded
+    FROM club_entry_orders o JOIN club_entry_payments p ON p.order_id=o.id LEFT JOIN club_entry_order_resolutions res ON res.order_id=o.id
+    WHERE o.organizer_id=? AND o.user_id=? AND o.status='settled'`).all(order.organizer_id, order.user_id)
+    .filter(payment => Date.parse(payment.at) >= began - SAME_STEP_MS);
+  const paidStart = payments.some(payment => Date.parse(payment.at) <= began);
+  return paidStart && payments.some(payment => payment.id === order.id) && payments.every(payment => payment.id === order.id || payment.refunded);
+}
+
 /**
  * amountCents is what the merchant sent. It may exceed what is due when the player spent a coupon after the
  * money left; the difference is recorded as overpaid.
@@ -61,14 +81,7 @@ export function refundClubEntry({ db, clubs, billing, orderId, amountCents, refe
     if (coupon) db.prepare('UPDATE club_coupons SET remaining_cents=0 WHERE code=?').run(coupon.code);
     const credit = payment.organizer_fee_credit_cents || 0;
     const reversed = credit ? billing.reverseEntryFeeCredit({ organizerId: order.organizer_id, reference: order.reference, amountCents: credit }) : 0;
-    // A normal entry can only be paid while not a member, so an earlier one was given up and gives no access now.
-    // Only a later payment, or the original behind a duplicate approved while a member, still stands.
-    const duplicate = !!db.prepare('SELECT was_member FROM club_entry_order_resolutions WHERE order_id=?').get(orderId)?.was_member;
-    const paidAgain = db.prepare(`SELECT 1 FROM club_entry_orders o JOIN club_entry_payments p ON p.order_id=o.id
-      WHERE o.organizer_id=? AND o.user_id=? AND o.id<>? AND o.status='settled' AND (p.id>? OR ?=1)
-      AND NOT EXISTS (SELECT 1 FROM club_entry_refunds r WHERE r.order_id=o.id)`).get(order.organizer_id, order.user_id, orderId, payment.id, duplicate ? 1 : 0);
-    const member = db.prepare("SELECT 1 FROM organizer_club_members WHERE organizer_id=? AND user_id=? AND status='approved'").get(order.organizer_id, order.user_id);
-    const removed = !!member && !paidAgain && clubs.leave({ organizerId: order.organizer_id, userId: order.user_id }).status === 'removed';
+    const removed = losesAccess(db, order) && clubs.leave({ organizerId: order.organizer_id, userId: order.user_id }).status === 'removed';
     db.prepare('INSERT INTO club_entry_refunds VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').run(orderId, amountCents, reference, reason, actor,
       reversed, credit - reversed, coupon?.remaining_cents || 0, removed ? 1 : 0, amountCents - dueCents, payment.organizer_bonus_chips || 0, new Date(now()).toISOString());
     db.prepare('INSERT INTO audit_log (actor, action, detail) VALUES (?, ?, ?)')
