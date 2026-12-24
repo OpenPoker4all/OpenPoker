@@ -26,13 +26,12 @@ function transaction(db, fn) {
 
 /** What the player paid, and what is still owed back: a coupon they already spent is no longer due. */
 export function clubRefundAmounts(order, payment, coupon) {
-  if (payment.outcome === 'refund_required') {
-    // A payment approved from review never became a coupon, so all of it is due.
-    const unitsPerCent = { bnb: 10n ** 16n, polygon: 10000n }[payment.network];
-    const paid = unitsPerCent ? Number(BigInt(payment.amount_base_units) / unitsPerCent) : order.fee_cents;
-    return { paidCents: paid, dueCents: paid };
-  }
-  return { paidCents: order.fee_cents + (coupon?.issued_cents || 0), dueCents: order.fee_cents + (coupon?.remaining_cents || 0) };
+  if (coupon) return { paidCents: order.fee_cents + coupon.issued_cents, dueCents: order.fee_cents + coupon.remaining_cents };
+  // Without a coupon nothing above the fee was given back, so everything received is due.
+  const unitsPerCent = { bnb: 10n ** 16n, polygon: 10000n }[payment.network];
+  const received = unitsPerCent ? Number(BigInt(payment.amount_base_units) / unitsPerCent) : 0;
+  const paidCents = Math.max(order.fee_cents, received);
+  return { paidCents, dueCents: paidCents };
 }
 
 /**

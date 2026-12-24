@@ -97,6 +97,14 @@ test('an unused coupon is refunded and voided, a used part is not due', async ()
   assert.equal(f.ledger.coupons(3)[0].remainingCents, 0);
 });
 
+test('an overpayment that never became a coupon is refunded in full', async () => {
+  const f = fixture(), order = f.ledger.create({ organizerId: 2, userId: 3, quotedFeeCents: 500, paymentLinkId: 'link', idempotencyKey: 'over' });
+  f.ledger.settle({ orderId: order.id, providerOrderId: 'over', transactionId: '0xover', network: 'bnb', token: 'USDT', amountBaseUnits: '8000100000000000000', paidAt: order.createdAt });
+  assert.equal((await f.listed(order)).refund_due_cents, 800);
+  assert.equal((await f.refund(order, { amountCents: 500 })).status, 400);
+  assert.equal((await f.refund(order, { amountCents: 800 })).status, 200);
+});
+
 test('a coupon spent after the money left is reported as overpaid', async () => {
   const f = fixture(), order = f.pay({ excessCents: 200 });
   f.db.prepare('UPDATE club_coupons SET remaining_cents=0').run();
