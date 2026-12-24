@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 const QUOTE_MS = 24 * 60 * 60 * 1000;
 
 import { validClubEntryFee, validExchangeTotal } from './club-entry-price.js';
+import { ensureClubEntryRefunds } from './club-entry-refund.js';
 const NON_GUEST = `(length(login)<>18 OR substr(login,1,6)<>'guest_' OR substr(login,15,1)<>'-' OR lower(substr(login,7,8) || substr(login,16,3)) NOT GLOB '${'[0-9a-f]'.repeat(11)}')`;
 
 function fail(message, status = 400, code = 'club_entry_invalid') {
@@ -64,6 +65,7 @@ export function createClubEntryLedger({ db, clubs, grantBonus, grantCredit, gran
     CREATE TRIGGER IF NOT EXISTS club_creator_earnings_no_update BEFORE UPDATE ON club_creator_earnings BEGIN SELECT RAISE(ABORT,'immutable club creator earning'); END;
     CREATE TRIGGER IF NOT EXISTS club_creator_earnings_no_delete BEFORE DELETE ON club_creator_earnings BEGIN SELECT RAISE(ABORT,'immutable club creator earning'); END;
   `);
+  ensureClubEntryRefunds(db);
   const stamp = () => new Date(now()).toISOString();
   if (!db.prepare("SELECT 1 FROM pragma_table_info('club_entry_orders') WHERE name='expires_at'").get()) {
     transaction(db, () => {
@@ -75,7 +77,7 @@ export function createClubEntryLedger({ db, clubs, grantBonus, grantCredit, gran
   db.exec(`CREATE INDEX IF NOT EXISTS club_entry_pending_recent ON club_entry_orders(organizer_id,user_id,expires_at DESC) WHERE status='pending';
     DROP INDEX IF EXISTS club_entry_pending_pair;`);
   const activeUser = (userId) => db.prepare(`SELECT id FROM users WHERE id=? AND banned=0 AND deleted_at IS NULL AND ${NON_GUEST}`).get(integer(userId, 'userId'));
-  const safeOrder = (row) => row && ({ id: row.id, reference: row.reference, organizerId: row.organizer_id, userId: row.user_id, feeCents: row.fee_cents, checkoutCents: row.checkout_cents ?? row.fee_cents, paymentLinkId: row.payment_link_id, expectedNetwork: row.expected_network || null, expectedToken: row.expected_token || null, status: row.status === 'pending' && now() >= Date.parse(row.expires_at) ? 'expired' : row.status, expiresAt: row.expires_at, createdAt: row.created_at, updatedAt: row.updated_at });
+  const safeOrder = (row) => row && ({ id: row.id, reference: row.reference, organizerId: row.organizer_id, userId: row.user_id, feeCents: row.fee_cents, checkoutCents: row.checkout_cents ?? row.fee_cents, paymentLinkId: row.payment_link_id, expectedNetwork: row.expected_network || null, expectedToken: row.expected_token || null, status: row.status === 'pending' && now() >= Date.parse(row.expires_at) ? 'expired' : row.status, expiresAt: row.expires_at, createdAt: row.created_at, updatedAt: row.updated_at, refunded: !!db.prepare('SELECT 1 FROM club_entry_refunds WHERE order_id=?').get(row.id) });
   if (!db.prepare("SELECT 1 FROM pragma_table_info('club_entry_payments') WHERE name='organizer_fee_credit_cents'").get()) {
     db.exec('ALTER TABLE club_entry_payments ADD COLUMN organizer_fee_credit_cents INTEGER NOT NULL DEFAULT 0');
   }
@@ -174,8 +176,8 @@ export function createClubEntryLedger({ db, clubs, grantBonus, grantCredit, gran
   const paymentResult = (row) => ({ outcome: row.outcome, feeCents: row.fee_cents, creatorGross20: row.creator_gross_cents, platformCommission4: row.platform_commission_cents, creatorNet16: row.creator_net_cents, platformRoyaltyCents: row.platform_retained_cents, organizerBonusChips: row.organizer_bonus_chips, organizerFeeCreditCents: row.organizer_fee_credit_cents, receivedAt: row.received_at });
   function earnings(creatorId) {
     creatorId = integer(creatorId, 'creatorId');
-    const totals = db.prepare('SELECT COALESCE(SUM(gross_cents),0) grossCents,COALESCE(SUM(platform_commission_cents),0) platformCommissionCents,COALESCE(SUM(net_cents),0) netCents,COUNT(*) orders FROM club_creator_earnings WHERE creator_user_id=?').get(creatorId);
-    return { creatorId, ...totals, entries: db.prepare('SELECT order_id orderId,gross_cents grossCents,platform_commission_cents platformCommissionCents,net_cents netCents,created_at createdAt FROM club_creator_earnings WHERE creator_user_id=? ORDER BY id DESC LIMIT 100').all(creatorId) };
+    const totals = db.prepare('SELECT COALESCE(SUM(gross_cents),0) grossCents,COALESCE(SUM(platform_commission_cents),0) platformCommissionCents,COALESCE(SUM(net_cents),0) netCents,COUNT(*) orders FROM club_creator_earnings WHERE creator_user_id=? AND order_id NOT IN (SELECT order_id FROM club_entry_refunds)').get(creatorId);
+    return { creatorId, ...totals, entries: db.prepare('SELECT order_id orderId,gross_cents grossCents,platform_commission_cents platformCommissionCents,net_cents netCents,created_at createdAt,EXISTS(SELECT 1 FROM club_entry_refunds r WHERE r.order_id=club_creator_earnings.order_id) refunded FROM club_creator_earnings WHERE creator_user_id=? ORDER BY id DESC LIMIT 100').all(creatorId).map(entry => ({ ...entry, refunded: !!entry.refunded })) };
   }
   function coupons(userId) {
     return db.prepare(`SELECT code,issued_cents issuedCents,remaining_cents remainingCents,created_at createdAt

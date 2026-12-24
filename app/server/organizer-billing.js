@@ -146,6 +146,13 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     requireMembership(organizerId, 'organizer');
     feeMovement(organizerId, 'entry:' + reference, amountCents);
   }
+  /** Take back an entry's fee credit after a refund. Returns what was still unspent; credit already used on fees stays used. */
+  function reverseEntryFeeCredit({ organizerId, reference, amountCents }) {
+    if (!db.isTransaction || !Number.isSafeInteger(amountCents) || amountCents <= 0) fail('Invalid entry fee credit reversal.');
+    const available = Math.max(0, Math.min(amountCents, feeCredit(organizerId)));
+    if (available) feeMovement(organizerId, 'entry-refund:' + reference, -available);
+    return available;
+  }
   function account(id) {
     user(id);
     const tier = cashTier(id);
@@ -679,5 +686,5 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     user(id);
     return db.prepare('SELECT * FROM organizer_billing_ledger WHERE user_id=? ORDER BY id DESC LIMIT 100').all(id);
   }
-  return { startFreeWeek, grantHouse, welcome, claimWelcome, createPromo, listPromos, claimPromo, stopPromo, wallet, redeemCredit, membershipActive: (id, role) => access(id, role).active, grantEntryFeeCredit, mode, tariffs: ORGANIZER_TARIFFS, ecosystemTariffs: ECOSYSTEM_TARIFFS, account, credit, reserveCreditRefund, markCreditRefundPaid, cancelCreditRefund, getCreditRefund, listCreditRefunds, setAutoRenew, renewDue, subscribe, squeeze3dAccount, purchaseSqueeze3d, requireMembership, setup, replay, replayTableEdit, cashSession, startCash, canStartCashOnFirstDeal, startCashOnFirstDeal, editCashTable, chargeTournamentEntrants, chargeTournamentEntry, stopCash, tickCash, canDeal, reschedule, history };
+  return { startFreeWeek, grantHouse, welcome, claimWelcome, createPromo, listPromos, claimPromo, stopPromo, wallet, redeemCredit, membershipActive: (id, role) => access(id, role).active, grantEntryFeeCredit, reverseEntryFeeCredit, mode, tariffs: ORGANIZER_TARIFFS, ecosystemTariffs: ECOSYSTEM_TARIFFS, account, credit, reserveCreditRefund, markCreditRefundPaid, cancelCreditRefund, getCreditRefund, listCreditRefunds, setAutoRenew, renewDue, subscribe, squeeze3dAccount, purchaseSqueeze3d, requireMembership, setup, replay, replayTableEdit, cashSession, startCash, canStartCashOnFirstDeal, startCashOnFirstDeal, editCashTable, chargeTournamentEntrants, chargeTournamentEntry, stopCash, tickCash, canDeal, reschedule, history };
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Super Admin Organizers Support & Rescue routes.
 // Manages organizer memberships, auto-renewals, club profiles/subdomains, members, Cash Chips & Sunday Crown.
+import { ensureClubEntryRefunds } from './club-entry-refund.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -48,6 +49,7 @@ export function createAdminOrganizersRoutes({
   readBody,
   now = Date.now,
 }) {
+  ensureClubEntryRefunds(db);
   function listOrganizerIds() {
     const ids = new Set();
     for (const r of safeAll(db, "SELECT user_id AS id FROM organizer_billing_memberships WHERE role = 'organizer'")) ids.add(Number(r.id));
@@ -254,8 +256,9 @@ export function createAdminOrganizersRoutes({
           LIMIT 50
         `, organizerId);
         const clubEntryOrders = safeAll(db, `
-          SELECT o.*, u.login AS user_login, u.nick AS user_nick
+          SELECT o.*, u.login AS user_login, u.nick AS user_nick, r.created_at AS refunded_at
           FROM club_entry_orders o
+          LEFT JOIN club_entry_refunds r ON r.order_id = o.id
           LEFT JOIN users u ON u.id = o.user_id
           WHERE o.organizer_id = ?
           ORDER BY o.created_at DESC

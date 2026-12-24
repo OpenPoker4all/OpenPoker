@@ -341,7 +341,7 @@ export function AdminCreators({ onSelectUser }: { onSelectUser?: (userId: number
                           <td>{usd(e.gross_cents)}</td>
                           <td>{usd(e.platform_commission_cents)}</td>
                           <td className="gold">{usd(e.net_cents)}</td>
-                          <td className="muted small">{fmtLocalDate(e.created_at)}</td>
+                          <td className="muted small">{fmtLocalDate(e.created_at)}{e.refunded_at && ' · Refunded'}</td>
                         </tr>
                       ))}
                     </tbody>
