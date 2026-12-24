@@ -5,11 +5,12 @@ import { DatabaseSync } from 'node:sqlite';
 import { createOrganizerBilling } from './organizer-billing.js';
 import { createOrganizerClubs } from './organizer-clubs.js';
 import { createClubEntryLedger } from './club-entry-ledger.js';
+import { createClubSubscriptions } from './club-subscriptions.js';
 import { createAdminNervixPayRoutes } from './admin-nervixpay.js';
 
 const REFUND = '0xrefund-transaction-1';
 
-function fixture() {
+function fixture(tick = 1) {
   const db = new DatabaseSync(':memory:');
   db.exec(`PRAGMA foreign_keys=ON;
     CREATE TABLE users(id INTEGER PRIMARY KEY,login TEXT,nick TEXT,avatar TEXT,country TEXT,is_admin INTEGER DEFAULT 0,banned INTEGER DEFAULT 0,deleted_at TEXT);
@@ -20,7 +21,7 @@ function fixture() {
     CREATE TABLE hands(id INTEGER PRIMARY KEY,table_id TEXT,created_at TEXT);
     CREATE TABLE organizer_chip_journals(id INTEGER PRIMARY KEY,organizer_id INTEGER,kind TEXT,amount INTEGER,created_at TEXT);`);
   let time = Date.parse('2026-12-24T12:00:00Z');
-  const now = () => (time += 1);
+  const now = () => (time += tick);
   const billing = createOrganizerBilling({ db, now, mode: 'enforce' }), clubs = createOrganizerClubs({ db, now });
   db.exec(`INSERT INTO organizer_billing_memberships VALUES(2,'organizer',1,'2099-01-01');
     INSERT INTO organizer_club_profiles(owner_id,name,description,entry_fee_cents,created_at,updated_at) VALUES(2,'Club','',500,'','')`);
@@ -29,7 +30,7 @@ function fixture() {
   const handler = createAdminNervixPayRoutes({ db, getSetting: (_k, fallback) => fallback, setSetting() {}, organizerClubs: clubs, billing, env: {}, now,
     json: (_res, status, data) => { reply = { status, data }; }, requireAdmin: () => ({ id: 1, login: 'admin' }), readBody: async req => req.body });
   let n = 0;
-  const f = { db, billing, clubs, ledger, wait: () => { time += 3600000; },
+  const f = { db, now, billing, clubs, ledger, wait: (ms = 3600000) => { time += ms; },
     pay({ excessCents = 0, fee = 500 } = {}) {
       f.wait();
       const id = ++n, free = excessCents > 0;
@@ -164,6 +165,29 @@ test('access given without a payment is never taken away by a refund', async () 
   f.db.exec('UPDATE organizer_club_profiles SET entry_fee_cents=0'); f.wait(); f.clubs.requestJoin({ organizerId: 2, userId: 3, message: 'Hello' });
   f.wait(); f.clubs.respond({ organizerId: 2, actorId: 2, userId: 3, decision: 'approve' });
   assert.equal((await f.refund(paid)).data.refund.membership_removed, 0); assert.equal(f.clubs.canEnter(2, 3), true);
+});
+
+test('a free approval seconds after a paid entry was given up is not mistaken for it', async () => {
+  const f = fixture(), paid = f.pay(); f.wait(1000); f.clubs.leave({ organizerId: 2, userId: 3 });
+  f.db.exec('UPDATE organizer_club_profiles SET entry_fee_cents=0'); f.clubs.requestJoin({ organizerId: 2, userId: 3, message: 'Hello' });
+  f.clubs.respond({ organizerId: 2, actorId: 2, userId: 3, decision: 'approve' });
+  assert.equal((await f.refund(paid)).data.refund.membership_removed, 0); assert.equal(f.clubs.canEnter(2, 3), true);
+});
+
+test('a payment and the access it started share one moment, however slow the server is', async () => {
+  const f = fixture(1000), paid = f.pay();
+  assert.equal(f.db.prepare('SELECT updated_at at FROM organizer_club_members WHERE user_id=3').get().at, f.db.prepare('SELECT received_at at FROM club_entry_payments').get().at);
+  assert.equal((await f.refund(paid)).data.refund.membership_removed, 1);
+});
+
+test('a running club subscription keeps access when an entry payment is refunded', async () => {
+  for (const [days, removed] of [[0, 0], [31, 1]]) {
+    const f = fixture(), paid = f.pay(), subscriptions = createClubSubscriptions({ db: f.db, clubs: f.clubs, now: f.now });
+    const tier = subscriptions.upsertTier({ organizerId: 2, actorId: 2, slug: 'monthly', name: 'Monthly pass', period: 'monthly', priceCents: 500 });
+    subscriptions.activateSubscription({ tierId: tier.id, userId: 3, paymentReference: 'sub-1' });
+    f.wait(days * 86400000);
+    assert.equal((await f.refund(paid)).data.refund.membership_removed, removed);
+  }
 });
 
 test('one refund transaction cannot also close a payment in review', async () => {

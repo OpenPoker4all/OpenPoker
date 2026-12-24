@@ -162,7 +162,7 @@ export function createClubEntryLedger({ db, clubs, grantBonus, grantCredit, gran
         const code = 'OP-' + randomUUID().replaceAll('-','').slice(0,16).toUpperCase();
         db.prepare('INSERT INTO club_coupons VALUES(?,?,?,?,?,?)').run(code,order.id,order.user_id,excessCents,excessCents,ts);
       }
-      clubs.approvePaid({ organizerId: order.organizer_id, userId: order.user_id });
+      clubs.approvePaid({ organizerId: order.organizer_id, userId: order.user_id, at: ts });
       // Include historical settlements at every club, even if the player later left.
       if (grantHouse && network !== 'internal' && order.user_id !== order.organizer_id &&
           !db.prepare(`SELECT 1 FROM club_entry_orders o JOIN club_entry_payments p ON p.order_id=o.id

@@ -196,9 +196,10 @@ export function createOrganizerClubs({ db, now = Date.now }) {
     if (reviewedAt != null && String(reviewedAt) !== row.updated_at) fail('This request has changed since you opened it. Read it again before you answer.', 409, 'request_changed');
     const status = decision === 'approve' ? 'approved' : 'rejected'; db.prepare('UPDATE organizer_club_members SET status=?,updated_at=? WHERE organizer_id=? AND user_id=?').run(status, stamp(), organizerId, userId); return { status };
   }
-  function approvePaid({ organizerId, userId }) {
+  /** `at` is the payment's own time, so a refund can tell which payment started this access. */
+  function approvePaid({ organizerId, userId, at = null }) {
     organizerId = id(organizerId, 'organizerId'); userId = id(userId); activeOrganizer(organizerId); activeUser(userId) || fail('Active user required.', 403, 'user_inactive');
-    if (organizerId === userId) return { status: 'owner' }; const ts = stamp();
+    if (organizerId === userId) return { status: 'owner' }; const ts = at || stamp();
     db.prepare(`INSERT INTO organizer_club_members VALUES(?,?,'approved','',?,?) ON CONFLICT(organizer_id,user_id) DO UPDATE SET status='approved',updated_at=excluded.updated_at WHERE organizer_club_members.status<>'approved'`).run(organizerId, userId, ts, ts); return { status: 'approved' };
   }
   function leave({ organizerId, userId }) {

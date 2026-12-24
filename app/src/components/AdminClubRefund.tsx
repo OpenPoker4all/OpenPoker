@@ -17,7 +17,7 @@ export function AdminClubRefund({ order, busy, run }: { order: Order; busy: bool
       });
     }}>
       <p><strong>1. Send {amount} in {asset}</strong> from your own wallet. This page cannot send it. Ask {order.buyer_nick} for a receiving address: an exchange may not accept money sent back to it.</p>
-      <p><strong>2. Record it here.</strong> {order.buyer_nick} loses access to {order.club_name || order.organizer_nick} unless another payment or a free approval still stands, and the creator share and the organizer's unused fee credit are taken back. This cannot be undone.</p>
+      <p><strong>2. Record it here.</strong> {order.buyer_nick} loses access to {order.club_name || order.organizer_nick} unless another payment, a subscription or a free approval still stands, and the creator share and the organizer's unused fee credit are taken back. This cannot be undone.</p>
       {order.refund_due_cents !== due && <p role="alert">The player used a coupon since you opened this. {usd(order.refund_due_cents)} is due now. If you have not sent the money yet, cancel and open the refund again.</p>}
       <label>Refund transaction<input className="admin-input" required minLength={3} maxLength={160} value={reference} onChange={(e) => setReference(e.target.value)} /></label>
       <label>Reason<input className="admin-input" required minLength={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /></label>

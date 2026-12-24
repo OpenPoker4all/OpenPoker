@@ -34,22 +34,26 @@ export function clubRefundAmounts(order, payment, coupon) {
   return { paidCents, dueCents: paidCents };
 }
 
-// Settling or approving a payment starts the membership in the same step, moments after the payment is stamped.
-const SAME_STEP_MS = 5000;
+// A payment and the access it starts share one time. Rows from older versions differ by the few milliseconds
+// between two statements, far less than leaving, asking again and being approved can take.
+const OLD_ROW_GAP_MS = 50;
 
 /**
  * Whether the current access rests on this payment alone. A membership row keeps the time its access began:
  * the payment made then started it and later ones add to it. Earlier entries were given up, and access that
  * began without a payment was given freely, so a refund never ends it.
  */
-function losesAccess(db, order) {
+function losesAccess(db, order, at) {
   const member = db.prepare("SELECT updated_at began FROM organizer_club_members WHERE organizer_id=? AND user_id=? AND status='approved'").get(order.organizer_id, order.user_id);
   if (!member) return false;
+  const subscribed = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='club_member_subscriptions'").get()
+    && db.prepare("SELECT 1 FROM club_member_subscriptions WHERE organizer_id=? AND user_id=? AND status='active' AND expires_at>?").get(order.organizer_id, order.user_id, at);
+  if (subscribed) return false;
   const began = Date.parse(member.began);
   const payments = db.prepare(`SELECT o.id, COALESCE(res.resolved_at,p.received_at) at, EXISTS(SELECT 1 FROM club_entry_refunds r WHERE r.order_id=o.id) refunded
     FROM club_entry_orders o JOIN club_entry_payments p ON p.order_id=o.id LEFT JOIN club_entry_order_resolutions res ON res.order_id=o.id
     WHERE o.organizer_id=? AND o.user_id=? AND o.status='settled'`).all(order.organizer_id, order.user_id)
-    .filter(payment => Date.parse(payment.at) >= began - SAME_STEP_MS);
+    .filter(payment => Date.parse(payment.at) >= began - OLD_ROW_GAP_MS);
   const paidStart = payments.some(payment => Date.parse(payment.at) <= began);
   return paidStart && payments.some(payment => payment.id === order.id) && payments.every(payment => payment.id === order.id || payment.refunded);
 }
@@ -81,9 +85,10 @@ export function refundClubEntry({ db, clubs, billing, orderId, amountCents, refe
     if (coupon) db.prepare('UPDATE club_coupons SET remaining_cents=0 WHERE code=?').run(coupon.code);
     const credit = payment.organizer_fee_credit_cents || 0;
     const reversed = credit ? billing.reverseEntryFeeCredit({ organizerId: order.organizer_id, reference: order.reference, amountCents: credit }) : 0;
-    const removed = losesAccess(db, order) && clubs.leave({ organizerId: order.organizer_id, userId: order.user_id }).status === 'removed';
+    const ts = new Date(now()).toISOString();
+    const removed = losesAccess(db, order, ts) && clubs.leave({ organizerId: order.organizer_id, userId: order.user_id }).status === 'removed';
     db.prepare('INSERT INTO club_entry_refunds VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').run(orderId, amountCents, reference, reason, actor,
-      reversed, credit - reversed, coupon?.remaining_cents || 0, removed ? 1 : 0, amountCents - dueCents, payment.organizer_bonus_chips || 0, new Date(now()).toISOString());
+      reversed, credit - reversed, coupon?.remaining_cents || 0, removed ? 1 : 0, amountCents - dueCents, payment.organizer_bonus_chips || 0, ts);
     db.prepare('INSERT INTO audit_log (actor, action, detail) VALUES (?, ?, ?)')
       .run(actor, 'admin_club_order_refunded', JSON.stringify({ orderId, amountCents, reference, reason, feeCreditReversedCents: reversed, feeCreditSpentCents: credit - reversed, overpaidCents: amountCents - dueCents, membershipRemoved: removed, bonusChipsKept: payment.organizer_bonus_chips || 0 }));
     return { ...db.prepare('SELECT * FROM club_entry_refunds WHERE order_id=?').get(orderId), replayed: false };

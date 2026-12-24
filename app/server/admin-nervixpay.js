@@ -449,7 +449,7 @@ export function createAdminNervixPayRoutes({
           const ts = new Date(now()).toISOString();
           if (resolution === 'approve_membership') {
             if (!organizerClubs?.approvePaid) fail('Club service unavailable.', 503);
-            organizerClubs.approvePaid({ organizerId: order.organizer_id, userId: order.user_id });
+            organizerClubs.approvePaid({ organizerId: order.organizer_id, userId: order.user_id, at: ts });
             db.prepare("UPDATE club_entry_orders SET status = 'settled', updated_at = ? WHERE id = ?").run(ts, orderId);
           }
           db.prepare(`INSERT INTO club_entry_order_resolutions (order_id, resolution, reference, reason, actor, resolved_at)
