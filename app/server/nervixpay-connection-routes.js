@@ -10,7 +10,7 @@ export function createNervixPayConnectionRoutes({connections,requireUser,readBod
   if(isGuestUser(user))fail('Sign in with a permanent account to connect NervixPay.',403);
   if(url.pathname===base&&req.method==='GET'){json(res,200,connections.status(user.id));return true;}
   if(url.pathname===base&&req.method==='DELETE'){json(res,200,await connections.disconnect(user.id));return true;}
-  if(url.pathname===base+'/connect'&&req.method==='POST'){const body=fields(await readBody(req),['merchantId','mode']);json(res,200,await connections.start({userId:user.id,merchantId:body.merchantId,mode:body.mode}));return true;}
+  if(url.pathname===base+'/connect'&&req.method==='POST'){const body=fields(await readBody(req),['merchantId','mode','renewable']);json(res,200,await connections.start({userId:user.id,merchantId:body.merchantId,mode:body.mode,...(body.renewable===undefined?{}:{renewable:body.renewable})}));return true;}
   if(url.pathname===base+'/poll'&&req.method==='POST'){fields(await readBody(req),[]);json(res,200,await connections.poll(user.id));return true;}
   if([base,base+'/connect',base+'/poll'].includes(url.pathname))fail('Method not allowed.',405);
   fail('NervixPay connection route not found.',404);
