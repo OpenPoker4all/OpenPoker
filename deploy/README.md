@@ -249,6 +249,49 @@ From the operator's Mac, run `./deploy/open-admin-tunnel.sh <ssh-host>`. Open **
 
 Rehearse locally before rollout: ordinary game traffic should still work. Public admin traffic should be refused by the edge; direct HTTP on the game port must return 403 even with an admin token. Through the TLS tunnel, missing or unrelated client keys must fail the handshake. With the operator key, signed-out admin requests return 401; signed-in admin requests return 200. A forwarded IP or another local OS account does not grant access.
 
+### Support helpers
+
+A support helper never gets a copy of the operator key. Each one has their own key, tied to their account:
+
+- It works only with that account's login, and only while the account is support staff. An administrator's login is refused on it.
+- Cancelling it takes effect within a few seconds, closes that helper's open connections, and changes nobody else's key. No restart is needed.
+
+Set up a helper:
+
+1. In Admin, choose **Users → More → Make support staff** and note the helper's user ID.
+2. The helper runs `./deploy/staff-key.sh create <user-id>` on their own computer, opens the `.p12` file to import it into their keychain, then deletes the `.p12` and `.key` files. They send you only the `.pem` file.
+3. Check with the helper that the fingerprint matches, then run `./deploy/staff-key.sh add <ssh-host> <user-id> <file.pem>`.
+4. Give the helper a tunnel that can reach only the admin port. Never share your own SSH login: it controls the whole server. Set this up once on the server:
+
+   ```bash
+   sudo useradd --system --create-home --shell /usr/sbin/nologin openplayers-support
+   ```
+
+   Save this as `/etc/ssh/sshd_config.d/60-openplayers-support.conf`, run `sudo sshd -t`, and reload SSH only if that prints nothing. Keep your current SSH session open until a new one works.
+
+   ```text
+   Match User openplayers-support
+       AuthenticationMethods publickey
+       AuthorizedKeysFile /etc/ssh/openplayers-support.keys
+       AllowTcpForwarding local
+       PermitOpen 127.0.0.1:5197
+       AllowStreamLocalForwarding no
+       AllowAgentForwarding no
+       X11Forwarding no
+       PermitTunnel no
+       PermitTTY no
+       ForceCommand /usr/sbin/nologin
+   Match all
+   ```
+
+   Put one line per helper in `/etc/ssh/openplayers-support.keys` (owned by root, mode 644): `restrict,port-forwarding ssh-ed25519 AAAA... helper-name`. The rules must be in the SSH configuration: a key line alone does not stop a helper from opening ports on the server.
+
+   The helper then runs `ssh -N -L 127.0.0.1:5197:127.0.0.1:5197 openplayers-support@<ssh-host>`, trusts the server's CA certificate (public file only) and opens **https://localhost:5197**.
+
+`./deploy/staff-key.sh list <ssh-host>` shows the installed keys and when they expire. To end access, run `./deploy/staff-key.sh cancel <ssh-host> <user-id>`, choose **Remove support staff** in Admin, and delete the helper's line from `/etc/ssh/openplayers-support.keys`. Removing that line does not end a tunnel that is already open, but the cancelled key no longer works through it.
+
+Staging mounts the same directory, where the same user ID can be a different account. That account still needs its own login and the support role on staging.
+
 ## Environment (`deploy/.env`)
 
 | Key | Purpose |

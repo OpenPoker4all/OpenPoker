@@ -21,8 +21,6 @@ import { withFlipFlightFinishes, completedGoResults, settledGoLadder } from './f
 import { deckSeatLimit } from './runItMulti.js';
 import { blackjackTotal, baccaratTotal, finishBaccarat } from './casino-scores.js';
 import http from 'node:http';
-import https from 'node:https';
-import { X509Certificate } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -100,6 +98,7 @@ import { createWaitlistRoutes, queueTarget } from './waitlist-http.js';
 import { createChatService, createChatStore, dealerActionText, dealerBoardTexts, dealerResultText, dealerStartText } from './chat.js';
 import { runResultAt } from './handPacing.js';
 import { createAdminChatRoutes } from './admin-chat.js';
+import { createOperatorListener } from './operator-listener.js';
 import { createAdminAuditRoute, csvField } from './admin-audit.js';
 import { createAdminBackupRoute } from './admin-backup.js';
 import { createAdminRestoreRoute } from './admin-restore.js';
@@ -223,7 +222,7 @@ import { flipEntrySummary, flipFlights, paidFlipPrizePool, registerFlipPlayStack
 import { chipEventRevision, canRestoreChipEvent, pauseChipEvent } from './organizer-chip-checkpoint.js';
 import * as adminWaitlist from './admin-waitlist.js';
 import { setAdminRole } from './admin-roles.js';
-import { mayModerate, setStaffRole, STAFF_REFUSED, staffHand, staffMayAct, staffMayCall } from './admin-staff.js';
+import { mayModerate, setStaffRole, STAFF_KEY_REFUSED, STAFF_REFUSED, staffHand, staffMayAct, staffMayCall, staffMayUseKey } from './admin-staff.js';
 import { setUserFields } from './admin-user-edit.js';
 import { BATTLE_ROYALE_GAME, BATTLE_ROYALE_UNAVAILABLE, isBattleRoyale } from './battleroyale.js';
 import { CASHDROP_SETTING_KEYS, createCashDropLedger, createRushPool, readCashDropConfig, rushSeatElsewhere } from './rush-pool.js';
@@ -340,9 +339,9 @@ function ipMatches(ip, rule) {
 }
 
 const operatorTlsDir = process.env.GGPOKER_ADMIN_TLS_DIR;
-let operatorServer;
+let operatorListener;
 function adminNetworkAllowed(req) {
-  if (operatorTlsDir) return req.socket.server === operatorServer && req.socket.authorized === true;
+  if (operatorTlsDir) return Boolean(operatorListener?.holderOf(req));
   if (process.env.NODE_ENV === 'production') return false;
   const rules = String(process.env.GGPOKER_ADMIN_ALLOW || '').split(',').map(s => s.trim()).filter(Boolean);
   if (!rules.length) return true;
@@ -509,6 +508,8 @@ function requireAdmin(req, res) {
   if (!adminNetworkAllowed(req)) { json(res, 403, { error: 'Admin access is restricted' }); return null; }
   const u = requireUser(req, res, { allowCookie: false });
   if (!u) return null;
+  const key = operatorListener?.holderOf(req);
+  if (key && !key.owner && !staffMayUseKey(u, key.userId)) { json(res, 403, { error: STAFF_KEY_REFUSED }); return null; }
   if (u.is_admin) return u;
   if (!u.staff_role) { json(res, 403, { error: 'admin only' }); return null; }
   if (staffMayCall(u.staff_role, req.method, new URL(req.url, 'http://localhost').pathname)) return u;
@@ -3362,6 +3363,8 @@ const server = http.createServer(async (req, res) => {
     }
     if (await handleGitHubStarRoute(req, res, url)) return;
     if (p.startsWith('/api/admin') && !adminNetworkAllowed(req)) return json(res, 403, { error: 'Admin access is restricted' });
+    // A support key is checked here for every admin address, not only where a route asks.
+    if (p.startsWith('/api/admin') && operatorListener?.holderOf(req)?.owner === false && !requireAdmin(req, res)) return;
     if (p === '/api/plugins/rake-lab') {
       if (req.method !== 'GET') return json(res, 405, { error: 'Use GET for the read-only Rake Lab preview.' });
       return json(res, 200, previewRake(url.searchParams));
@@ -7225,7 +7228,7 @@ function shutdown(signal) {
   }
   console.log(`SHUTDOWN ${signal}`);
   for (const client of wss.clients) client.terminate();
-  operatorServer?.close();
+  operatorListener?.close();
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 1500).unref();
 }
@@ -7277,23 +7280,9 @@ function waitForStartupRelease() {
 if (STARTUP_GRACE_MS > 0 || startupHoldConfigured(STARTUP_HOLD_FILE)) waitForStartupRelease();
 else restoreRunningTournamentRooms();
 if (operatorTlsDir) {
-  const read = name => fs.readFileSync(path.join(operatorTlsDir, name));
-  const origin = new URL(process.env.GGPOKER_ADMIN_ORIGIN);
-  if (origin.protocol !== 'https:') throw new Error('Operator origin must use HTTPS');
-  const operator = read('operator.pem');
-  const pin = new X509Certificate(operator).fingerprint256;
-  const admitted = req => req.socket.authorized && req.socket.getPeerCertificate().fingerprint256 === pin
-    && req.headers.host === origin.host && (!req.headers.origin || req.headers.origin === origin.origin);
-  operatorServer = https.createServer({ key: read('server.key'), cert: read('server.pem'), ca: operator,
-    requestCert: true, rejectUnauthorized: true, minVersion: 'TLSv1.3' }, (req, res) => {
-    if (!admitted(req)) return json(res, 403, { error: 'Operator identity or origin refused' });
-    server.emit('request', req, res);
-  });
-  operatorServer.on('upgrade', (req, socket, head) => {
-    if (!admitted(req)) return socket.destroy();
-    server.emit('upgrade', req, socket, head);
-  });
-  operatorServer.listen(Number(process.env.GGPOKER_ADMIN_TLS_PORT || 5197), process.env.GGPOKER_BIND || '127.0.0.1');
+  operatorListener = createOperatorListener({ dir: operatorTlsDir, adminOrigin: process.env.GGPOKER_ADMIN_ORIGIN, server,
+    refuse: (res) => json(res, 403, { error: 'Operator identity or origin refused' }) });
+  operatorListener.listen(Number(process.env.GGPOKER_ADMIN_TLS_PORT || 5197), process.env.GGPOKER_BIND || '127.0.0.1');
 }
 server.listen(PORT, process.env.GGPOKER_BIND || '127.0.0.1', () => {
   const port = server.address().port;

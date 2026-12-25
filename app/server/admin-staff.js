@@ -31,6 +31,11 @@ const USER_ACTIONS = new Map([['support', ['mute', 'unmute', 'revoke_sessions', 
 export const STAFF_ROLES = Object.freeze([...REQUESTS.keys()]);
 export const STAFF_REFUSED = 'Your staff role does not include this. Ask an administrator.';
 
+export const STAFF_KEY_REFUSED = 'This access key works only with its own support account.';
+
+/** Whether this person may use the private connection with the key issued to `keyUserId`: never an administrator. */
+export const staffMayUseKey = (person, keyUserId) => person.id === keyUserId && !person.is_admin && Boolean(person.staff_role);
+
 /** Whether this role may send this request at all. */
 export const staffMayCall = (role, method, pathname) =>
   (REQUESTS.get(role) ?? []).some((rule) => rule.method === method && rule.pattern.test(pathname));
