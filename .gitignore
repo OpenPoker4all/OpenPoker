@@ -38,3 +38,6 @@ app/server/data-dev/
 .ghcache/
 app/artifacts/
 tools/person_mask
+
+# Support helper keys made by deploy/staff-key.sh
+openplayers-support-*

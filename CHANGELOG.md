@@ -1,3 +1,13 @@
+## Separate access keys for support helpers
+
+- **Each support helper has their own key** for the private admin connection, tied to their account.
+  It works only with that account's login and only while they are support staff. An administrator's
+  login is refused on it.
+- **Cancel one key without touching the others.** It stops within a few seconds, closes that helper's
+  open connections and needs no restart.
+- `deploy/staff-key.sh` creates, adds, lists and cancels keys. See "Support helpers" in
+  `deploy/README.md`. The owner's key works as before.
+
 ## Fixes from the admin review
 
 - **A paused tournament stays paused after a restart**, with the blind time it had left. Before, the
