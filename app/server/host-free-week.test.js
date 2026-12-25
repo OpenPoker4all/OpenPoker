@@ -241,7 +241,7 @@ test('the free-week questions and the access notice are shown in the player\'s l
   assert.equal(freeWeekRescheduleConfirm('Friday Game', '20.12., 21:00', german), dictionary[FREE_WEEK_RESCHEDULE_AT_CONFIRM].de.replace('{name}', 'Friday Game').replace('{when}', '20.12., 21:00'));
   assert.equal(freeWeekStartConfirm('Friday Game', german), `${dictionary[FREE_WEEK_START_CONFIRM].de.replace('{name}', 'Friday Game')} ${dictionary[FREE_WEEK_HOURS_AFTER].de}`);
   assert.equal(freeWeekAccessNote('26.12.2026', german), dictionary[FREE_WEEK_ACCESS_NOTE].de.replace('{date}', '26.12.2026'));
-  assert.equal(freeWeekClaimConfirm(7), 'Start your free Organizer week now? It lasts 7 days and costs nothing.');
+  assert.equal(freeWeekClaimConfirm(7), 'Start your free week now? It lasts 7 days and costs nothing.');
   assert.equal(freeWeekClaimConfirm(7, german), dictionary[FREE_WEEK_CLAIM_CONFIRM].de.replace('{n}', '7'));
   // A table name is text: it is never read as a template or a replacement pattern.
   assert.equal(freeWeekHostConfirm('cash', '{name} $& {id}'), `Create table “{name} $& {id}”? It is free during your Organizer free week. ${FREE_WEEK_HOURS_AFTER}`);
