@@ -25,7 +25,7 @@ const LANGUAGES = Object.keys(dictionary.Previous);
 
 // The pages players see when they find, open and join a club, the sign-in page they are sent to,
 // the app install step a new phone player sees, and the free week offer that makes them an Organizer.
-const PLAYER_PAGES = ['pages/Organizers.tsx', 'pages/ClubCasinoSite.tsx', 'components/ClubAppInstall.tsx', 'components/ClubCoupons.tsx', 'pages/Login.tsx', 'pages/InstallApp.tsx', 'components/OrganizerFreeWeek.tsx'];
+const PLAYER_PAGES = ['pages/Organizers.tsx', 'pages/ClubCasinoSite.tsx', 'components/ClubAppInstall.tsx', 'components/ClubCoupons.tsx', 'components/ClubFreeWeek.tsx', 'pages/Login.tsx', 'pages/InstallApp.tsx', 'components/OrganizerFreeWeek.tsx'];
 
 // Stays in English on purpose: payment instructions and fee splits, legal terms (the English wording is
 // authoritative), brand names and units, addresses, and the demo-only shortcut.

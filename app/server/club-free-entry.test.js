@@ -48,7 +48,7 @@ test('admin provisioning and both owner forms start a new Club at $0', () => {
   assert.match(read('server/admin-provisioning.js'), /const DEFAULT_ENTRY_FEE_CENTS = 0;/);
   assert.match(read('src/pages/Admin.tsx'), /description: '', entryFee: '0\.00', nervixpayMerchantId/);
   const page = read('src/pages/Organizers.tsx');
-  assert.match(page, /useState\(\{ name: '', description: '', entryFeeCents: 0 \}\)/);
+  assert.match(page, /useState\(\{ name: '', description: '', entryFeeCents: 0(?:, freeWeekEnabled: false)? \}\)/);
   assert.doesNotMatch(page, /The default is \$1/);
   assert.match(page, /New Clubs start free/);
 });

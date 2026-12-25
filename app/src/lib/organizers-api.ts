@@ -7,8 +7,15 @@ export type OrganizerClub = {
   slug?: string; casinoUrl?: string; previewPath?: string; badge?: ClubChipBadgeSpec | null;
   entryFeeCents: number; verifiedMembershipAvailable?: boolean; paidEntryAvailable?: boolean; chipUnit?: string; chipUnitNote?: string; memberCount: number; hands30d: number; tournamentEntrants30d: number;
   maxTournamentEntrants: number; cashChipRake30d: number; score: number; pluginsUsed: number; reputation: { votes: number; stars: number | null }; membershipStatus?: ClubMembershipStatus;
+  /** The Club lets new members in free for a week. */
+  freeWeekOffered?: boolean;
+  /** Owner only: the saved choice, also while entry is free and the offer has no use. */
+  freeWeekEnabled?: boolean;
+  /** Signed-in players only. */
+  freeWeek?: ClubFreeWeek;
   tables?: Array<{ id: string; name: string; game: string; seats: number; minBuyin?: number }>;
 };
+export type ClubFreeWeek = { available: boolean; active: boolean; used: boolean; expiresAt: string | null };
 export type ClubRequest = { userId: number; nick: string; avatar: string; country: string; status: string; message: string; createdAt: string; updatedAt: string };
 export type ClubOrder = { organizerId?: number; couponCode?: string; couponCents?: number; id: string; status: string; amountCents: number; expiresAt?: string; checkoutUrl: string | null };
 export type ClubSubscriptionTier = {
@@ -43,7 +50,7 @@ export const organizersApi = {
   pluginOrders: () => request<{orders:{id:string;name:string;status:string;price_cents:number;currency:string;created_at:string}[]}>('/api/organizers/me/plugin-orders'),
   list: (search = '', sort: 'rank' | 'newest' = 'rank', offset = 0, limit = 20) => request<{ clubs: OrganizerClub[]; total: number; offset: number; limit: number }>(`/api/organizers?search=${encodeURIComponent(search)}&sort=${sort}&offset=${offset}&limit=${limit}`),
   profile: (id: number) => request<OrganizerClub>(`/api/organizers/${id}`),
-  saveProfile: (body: { name: string; description: string; entryFeeCents: number }) => request<OrganizerClub>('/api/organizers/me/profile', 'POST', body),
+  saveProfile: (body: { name: string; description: string; entryFeeCents: number; freeWeekEnabled?: boolean }) => request<OrganizerClub>('/api/organizers/me/profile', 'POST', body),
   setChipUnit: (body: { chipUnit: string; chipUnitNote?: string }) => request<{ ownerId: number; chipUnit: string; chipUnitNote: string }>('/api/organizers/me/chip-unit', 'POST', body),
   tiers: (id: number) => request<{ tiers: ClubSubscriptionTier[] }>(`/api/organizers/${id}/tiers`),
   upsertTier: (body: { slug: string; name: string; description?: string; period: 'weekly' | 'monthly'; priceCents: number; includedClubChips?: number; includesWorldSalon?: boolean }) =>
@@ -52,6 +59,7 @@ export const organizersApi = {
   knock: (id: number, message: string) => request<{ status: string }>(`/api/organizers/${id}/knock`, 'POST', { message }),
   requests: () => request<{ requests: ClubRequest[]; pending: number }>('/api/organizers/me/requests'),
   respond: (userId: number, decision: 'approved' | 'rejected', reviewedAt: string) => toSameBuild(() => request<{ status: string }>(`/api/organizers/me/requests/${userId}/respond`, 'POST', { decision, reviewedAt })),
+  startFreeWeek: (id: number) => request<ClubFreeWeek>(`/api/organizers/${id}/free-week`, 'POST', {}),
   leave: (id: number) => request<{ status: string }>(`/api/organizers/${id}/leave`, 'POST', {}),
   entry: (id: number, membership?: 'verified', checkoutCents?: number) => request<{ order: ClubOrder; paymentReady: boolean }>(`/api/organizers/${id}/entry`, 'POST', membership ? { membership, checkoutCents } : {}),
   order: (id: string) => request<{ order: ClubOrder; membership?: { status: string } | null }>(`/api/club-entry/orders/${encodeURIComponent(id)}`),
