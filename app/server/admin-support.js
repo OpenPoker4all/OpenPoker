@@ -130,6 +130,8 @@ export function createAdminSupportRoutes({
           LEFT JOIN club_entry_order_resolutions r ON r.order_id = o.id
           WHERE o.status = 'refund_required' AND r.order_id IS NULL
         `);
+        const hasPaymentReviews = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'club_payment_reviews'").get();
+        const clubPaymentReviews = !hasPaymentReviews ? 0 : countOrUnknown(db, 'SELECT COUNT(*) AS n FROM club_payment_reviews WHERE resolved_at IS NULL');
         const erroredNervixPayConnections = countOrUnknown(db, `
           SELECT COUNT(*) AS n FROM nervixpay_user_connections
           WHERE status IN ('error','denied','expired')
@@ -144,6 +146,7 @@ export function createAdminSupportRoutes({
           pendingPublishers: countOrUnknown(db, "SELECT COUNT(*) AS n FROM marketplace_publishers WHERE status = 'pending'"),
           paymentReviewOrders: countOrUnknown(db, "SELECT COUNT(*) AS n FROM marketplace_orders WHERE status = 'payment_review'"),
           clubRefundReviewOrders,
+          clubPaymentReviews,
           stuckFlowsTotal: Object.keys(stuck.errors).length ? null : stuck.total,
           erroredNervixPayConnections,
           activeBlackjackHands: bjHands ? bjHands.size : 0,

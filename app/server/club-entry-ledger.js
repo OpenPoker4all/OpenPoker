@@ -223,8 +223,9 @@ export function createClubEntryLedger({ db, clubs, grantBonus, grantCredit, gran
     });
   }
   // Allow one day for delayed verification. Only paidAt determines quote eligibility.
+  // Settled orders stay in the list for that time, so a second payment of the same checkout is seen.
   const reconciliationOrders = () => db.prepare(
-    "SELECT id,user_id,reference FROM club_entry_orders WHERE merchant_id=? AND status='pending' AND expires_at>?"
+    "SELECT id,user_id,reference FROM club_entry_orders WHERE merchant_id=? AND payment_link_id NOT LIKE 'coupon:%' AND expires_at>?"
   ).all(merchantId, new Date(now() - QUOTE_MS).toISOString());
   return { create, get, settle, earnings, coupons, redeem, reconciliationOrders };
 }

@@ -76,7 +76,8 @@ export function refundClubEntry({ db, clubs, billing, orderId, amountCents, refe
     if (payment.network === 'internal') fail('This entry was paid with a coupon, so there is no money to send back.', 409);
     if (db.prepare('SELECT 1 FROM club_entry_payments WHERE transaction_id=? COLLATE NOCASE').get(reference)) fail('That is a player\'s payment. Enter the transaction of the refund you sent.');
     if (db.prepare('SELECT 1 FROM club_entry_refunds WHERE reference=?').get(reference)
-      || db.prepare("SELECT 1 FROM club_entry_order_resolutions WHERE resolution='mark_refunded' AND reference=? COLLATE NOCASE").get(reference)) fail('That refund transaction is already recorded for another order.', 409);
+      || db.prepare("SELECT 1 FROM club_entry_order_resolutions WHERE resolution='mark_refunded' AND reference=? COLLATE NOCASE").get(reference)
+      || db.prepare('SELECT 1 FROM club_payment_reviews WHERE reference=?').get(reference)) fail('That refund transaction is already recorded for another order.', 409);
     const coupon = db.prepare('SELECT * FROM club_coupons WHERE source_order=?').get(orderId);
     const { paidCents, dueCents } = clubRefundAmounts(order, payment, coupon);
     if (!Number.isSafeInteger(amountCents) || amountCents < dueCents) fail('The refund must cover the full amount due.');

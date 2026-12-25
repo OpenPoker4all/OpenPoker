@@ -4,6 +4,7 @@ import { useApp } from '../lib/store';
 import { actionFailedToast, reconcileFailure } from '../lib/adminActionToast';
 import { NervixPayConnection } from './NervixPayConnection';
 import { AdminClubRefund } from './AdminClubRefund';
+import { AdminClubPaymentReviews } from './AdminClubPaymentReviews';
 
 export function AdminNervixPay({ onOpenMarketplace }: { onOpenMarketplace?: () => void }) {
   const { toast } = useApp();
@@ -131,7 +132,7 @@ export function AdminNervixPay({ onOpenMarketplace }: { onOpenMarketplace?: () =
           </div>
           <div className="own-kpi">
             <span>Review queue</span>
-            <b>{data.orderCounts.marketplacePaymentReview + data.orderCounts.clubRefundRequired}</b>
+            <b>{data.orderCounts.marketplacePaymentReview + data.orderCounts.clubRefundRequired + data.orderCounts.clubPaymentReview}</b>
           </div>
         </div>
       )}
@@ -285,7 +286,7 @@ export function AdminNervixPay({ onOpenMarketplace }: { onOpenMarketplace?: () =
           <div className="own-toolbar">
             <select className="admin-input" value={orderFilter} onChange={(e) => setOrderFilter(e.target.value as any)}>
               <option value="all">All orders</option>
-              <option value="review">Needs review ({(data?.orderCounts.marketplacePaymentReview || 0) + (data?.orderCounts.clubRefundRequired || 0)})</option>
+              <option value="review">Needs review ({(data?.orderCounts.marketplacePaymentReview || 0) + (data?.orderCounts.clubRefundRequired || 0) + (data?.orderCounts.clubPaymentReview || 0)})</option>
               <option value="pending">Awaiting payment</option>
               <option value="settled">Settled / Paid</option>
             </select>
@@ -295,6 +296,8 @@ export function AdminNervixPay({ onOpenMarketplace }: { onOpenMarketplace?: () =
             </form>
             {onOpenMarketplace && <button type="button" className="btn btn-ghost btn-sm" onClick={onOpenMarketplace}>Manage Marketplace Orders →</button>}
           </div>
+
+          <AdminClubPaymentReviews reviews={data?.clubPaymentReviews || []} busy={busy} run={run} />
 
           <div className="own-card" style={{ padding: 0 }}>
             <div style={{ padding: '10px 14px' }}><strong>Club Entry Orders ({clubOrders.length})</strong></div>
