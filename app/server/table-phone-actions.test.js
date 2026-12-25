@@ -63,6 +63,7 @@ test('phone: time bank is a small round button clear of the bet rows, the leader
   assert.match(tb, /bottom:\s*calc\(100% \+ 10px\)/, 'sits in the empty pre-action slot, not on the presets');
   assert.match(css, /\.main-actions \.tb-btn \.tb-label \{[^}]*display:\s*none/);
   assert.match(css, /\.daily-lb:not\(\.open\) \.daily-lb-ribbon \{[^}]*background:\s*none/);
+  assert.match(css, /\.daily-lb:not\(\.open\) \.daily-lb-full \{ display: none; \}/, 'the full title does not fit under the table name');
   assert.match(css, /\.table-topbar \.name \{[^}]*align-self:\s*flex-start/);
   const page = fs.readFileSync(path.join(root, 'src/pages/TablePage.tsx'), 'utf8');
   assert.match(page, /<span className="tb-label">⏱ \{tbUsed && !tbCards \? 'No cards' : tbUsed \? 'Used' : 'Time bank'\}<\/span>/);

@@ -127,6 +127,10 @@ function ledger(srv, id) {
 // trying to buy: long enough to wait for the next minute's break and buy inside it.
 const BREAK_MARGIN_MS = 40_000;
 const ADDON_POLLS = 200;
+// A rebuy + add-on event still has its one-minute break ahead when play is timed, and each round of
+// knockouts waits out the 30-second rebuy offer. Five rounds, the most six players can need, take
+// 150 of these seconds.
+const ADDON_FINISH_MS = 270_000;
 // How long a run waits for the champion's finish message after the event is marked completed.
 const FINISH_MESSAGE_WAIT_MS = 5_000;
 const FINISH_MESSAGE_POLL_MS = 50;
@@ -178,7 +182,7 @@ async function runType(tag, body, { reload } = {}) {
         if (r.status === 200) { bought.reentry++; await autoplay(srv, id, p, sockets, { finishes }); return; }
       }
     } : undefined;
-    await finished(srv, id, { onTick: reenter });
+    await finished(srv, id, { onTick: reenter, ...(reload === 'addon' ? { timeoutMs: ADDON_FINISH_MS } : {}) });
     // The room sends the champion's finish message in the same step that marks the event completed,
     // so the status can be read here before that message has reached a socket: wait for it.
     const championTold = () => [...finishes.keys()].some((key) => key.startsWith('tourney_win:'));
@@ -264,7 +268,7 @@ test('Re-entry sells a second entry to a busted player and pays it out', { timeo
   assertReconciled(r, 're-entry'); assertPrizeRecipients(r, 're-entry'); record('reentry', r);
 });
 
-test('Rebuy + Add-on sells both and pays them out', { timeout: 260_000 }, async () => {
+test('Rebuy + Add-on sells both and pays them out', { timeout: 420_000 }, async () => {
   const r = await runType('rb', { type: 'rebuy_addon', rebuy_max: 2, rebuy_until_level: 1, rebuy_cost: 1000, rebuy_chips: 1000, addon_chips: 1500, addon_cost: 500 }, { reload: 'addon' });
   assertReconciled(r, 'rebuy + add-on'); assertPrizeRecipients(r, 'rebuy + add-on'); record('rebuy_addon', r);
 });
