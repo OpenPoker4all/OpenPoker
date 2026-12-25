@@ -6501,6 +6501,8 @@ const wss = new WebSocketServer({
 const stopHeartbeat = startHeartbeat(wss);
 
 wss.on('connection', (ws, req) => {
+  // Connection errors are logged here; ws closes the connection itself.
+  ws.on('error', (err) => console.error('ws connection error', err?.message || err));
   const url = URL.parse(req.url, 'http://localhost');
   if (!url) { ws.close(1008, 'Invalid request URL'); return; }
   // Browser WebSocket cannot set Authorization. Only the fixed protocol is echoed.
