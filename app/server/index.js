@@ -188,6 +188,7 @@ import { createSqueeze3dRoutes } from './squeeze-3d.js';
 import { createOrganizerBillingRoutes } from './organizer-billing-routes.js';
 import { cashRakeConfig, rakeNoticeFor, validateCashRake } from './cash-rake.js';
 import { validExchangeTotal } from './club-entry-price.js';
+import { hasOpenClubPaymentReview, reconcileClubPayments } from './club-payment-review.js';
 import { clubEntryConnections, createClubEntryProvider, isPaymentUuid, verifyClubEntryPayment, clubEntryCheckoutUrl } from './club-entry-provider.js';
 import { createClubEntryLedger } from './club-entry-ledger.js';
 import { randomUUID as clubOrderKey } from 'node:crypto';
@@ -1073,22 +1074,7 @@ function clubLedger() {
 async function reconcileClubEntries() {
   if (!process.env.DANGG_CLUB_ENTRY_PUBLISHER_ID || !clubProvider.configured()) return 0;
   if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='club_entry_orders'").get()) return 0;
-  const orders = clubLedger().reconciliationOrders();
-  if (!orders.length || !await clubProvider.ready()) return 0;
-  const open = new Map(orders.map(row => [row.reference, row]));
-  let settled = 0;
-  for (const payment of await clubProvider.recentPayments()) {
-    const row = open.get(payment.customerReference);
-    if (!row || payment.status !== 'paid' || payment.test !== false) continue;
-    try {
-      const ledger = clubLedger();
-      const order = ledger.get(row.id, row.user_id);
-      const result = ledger.settle(verifyClubEntryPayment(order, payment, { clubCoupons: true }));
-      open.delete(row.reference);
-      if (result.applied && result.order?.status === 'settled') settled++;
-    } catch { console.warn('Club payment requires review'); }
-  }
-  return settled;
+  return reconcileClubPayments({ db, ledger: clubLedger(), provider: clubProvider });
 }
 // A hosted payment page can close before the user returns. Only settle receipts
 // the merchant API has already matched to an open order on this installation.
@@ -3538,7 +3524,7 @@ const server = http.createServer(async (req, res) => {
       const order = clubLedger().get(clubReceipt[1], actor.id);
       const coupon = db.prepare('SELECT issued_cents,code FROM club_coupons WHERE source_order=? AND user_id=?').get(order.id, actor.id);
       return json(res, 200, { order: {
-        id: order.id, status: order.status, amountCents: order.feeCents,
+        id: order.id, status: ['pending','expired'].includes(order.status) && hasOpenClubPaymentReview(db, order.id) ? 'payment_review' : order.status, amountCents: order.feeCents,
         organizerId: order.organizerId, couponCode: coupon?.code, couponCents: coupon?.issued_cents ?? 0, checkoutUrl: null,
       } });
     }

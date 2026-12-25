@@ -2,6 +2,7 @@
 // Super Admin NervixPay Merchant & Marketplace Operations Console.
 // Stores only non-secret runtime settings in SQLite; never reads or exposes secret keys/tokens.
 import { clubRefundAmounts, ensureClubEntryRefunds, refundClubEntry } from './club-entry-refund.js';
+import { ensureClubPaymentReviews, receivedCents, resolveClubPaymentReview } from './club-payment-review.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const NETWORKS = new Set(['polygon', 'bnb', 'base', 'arbitrum']);
@@ -64,6 +65,7 @@ function safeGet(db, sql, ...params) {
 
 function ensureResolutionTable(db) {
   ensureClubEntryRefunds(db);
+  ensureClubPaymentReviews(db);
   db.exec(`CREATE TABLE IF NOT EXISTS club_entry_order_resolutions (
     order_id TEXT PRIMARY KEY,
     resolution TEXT NOT NULL CHECK(resolution IN ('mark_refunded', 'approve_membership')),
@@ -255,6 +257,19 @@ export function createAdminNervixPayRoutes({
             : (o.status === 'pending' && o.expires_at && Date.parse(o.expires_at) <= now() ? 'expired' : o.status),
         }));
 
+        // Every open review is listed; closed ones are kept as recent history. The order table exists only once a
+        // club takes online entries; without it there is nothing to review.
+        const hasClubOrders = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'club_entry_orders'").get();
+        const clubPaymentReviews = !hasClubOrders ? [] : db.prepare(`
+          SELECT r.*, o.user_id, o.organizer_id, o.fee_cents, bu.login AS buyer_login, bu.nick AS buyer_nick, cp.name AS club_name
+          FROM club_payment_reviews r
+          LEFT JOIN club_entry_orders o ON o.id = r.order_id
+          LEFT JOIN users bu ON bu.id = o.user_id
+          LEFT JOIN organizer_club_profiles cp ON cp.owner_id = o.organizer_id
+          WHERE r.resolved_at IS NULL OR r.provider_order_id IN (SELECT provider_order_id FROM club_payment_reviews WHERE resolved_at IS NOT NULL ORDER BY resolved_at DESC LIMIT 20)
+          ORDER BY r.resolved_at IS NOT NULL, r.found_at DESC
+        `).all().map((r) => ({ ...r, received_cents: receivedCents(r) }));
+
         const webhookReceipts = safeAll(db, 'SELECT * FROM marketplace_webhook_receipts ORDER BY processed_at DESC LIMIT 50');
         const commerceEvents = safeAll(db, 'SELECT * FROM marketplace_commerce_events ORDER BY id DESC LIMIT 50');
 
@@ -273,6 +288,7 @@ export function createAdminNervixPayRoutes({
           connections,
           marketplaceOrders,
           clubEntryOrders,
+          clubPaymentReviews,
           webhookReceipts,
           commerceEvents,
           orderCounts: {
@@ -280,6 +296,7 @@ export function createAdminNervixPayRoutes({
             marketplaceAwaitingPayment: mktAwaitingCount,
             clubRefundRequired: clubReviewCount,
             clubPending: clubPendingCount,
+            clubPaymentReview: clubPaymentReviews.filter((r) => !r.resolved_at).length,
           },
           adminConnection: nervixPayConnections ? nervixPayConnections.status(actor.id) : null,
         });
@@ -423,6 +440,19 @@ export function createAdminNervixPayRoutes({
         return true;
       }
 
+      const paymentReviewMatch = p.match(/^\/api\/admin\/nervixpay\/club-payments\/([0-9a-f-]{36})\/resolve$/i);
+      if (paymentReviewMatch && req.method === 'POST') {
+        const body = await readBody(req);
+        const refunded = body?.resolution === 'refunded';
+        if (refunded && body.sent !== true) fail('Send the money first, then confirm it here.');
+        const review = resolveClubPaymentReview({
+          db, paymentId: paymentReviewMatch[1], resolution: body?.resolution, actor: actor.login, now,
+          reference: refunded ? reqReason(body.reference, 'Refund transaction', 3, 160) : null, reason: reqReason(body?.reason, 'Reason', 3, 500),
+        });
+        json(res, 200, { ok: true, review });
+        return true;
+      }
+
       const clubResolveMatch = p.match(/^\/api\/admin\/nervixpay\/club-orders\/([^/]+)\/resolve-review$/);
       if (clubResolveMatch && req.method === 'POST') {
         const orderId = decodeURIComponent(clubResolveMatch[1]);
@@ -444,7 +474,8 @@ export function createAdminNervixPayRoutes({
           const existingRes = safeGet(db, 'SELECT * FROM club_entry_order_resolutions WHERE order_id = ?', orderId);
           if (existingRes) fail('This club entry order was already resolved.', 409);
 
-          if (resolution === 'mark_refunded' && db.prepare('SELECT 1 FROM club_entry_refunds WHERE reference = ?').get(reference)) fail('That refund transaction is already recorded for another order.', 409);
+          if (resolution === 'mark_refunded' && (db.prepare('SELECT 1 FROM club_entry_refunds WHERE reference = ?').get(reference)
+            || db.prepare('SELECT 1 FROM club_payment_reviews WHERE reference = ?').get(reference))) fail('That refund transaction is already recorded for another order.', 409);
 
           const ts = new Date(now()).toISOString();
           if (resolution === 'approve_membership') {

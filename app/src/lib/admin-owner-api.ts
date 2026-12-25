@@ -38,6 +38,7 @@ export type AdminAttention = {
   pendingPublishers: number | null;
   paymentReviewOrders: number | null;
   clubRefundReviewOrders: number | null;
+  clubPaymentReviews: number | null;
   stuckFlowsTotal: number | null;
   erroredNervixPayConnections: number | null;
   activeBlackjackHands: number | null;
@@ -68,6 +69,14 @@ export type NervixPayRuntimeConfig = {
   nervixpay_funding_link_1000: string;
 };
 
+/** Money received for a club order that could not be applied to it. */
+export type ClubPaymentReview = {
+  provider_order_id: string; order_id: string; transaction_id: string; network: string; token: string; amount_base_units: string;
+  received_cents: number | null; fee_cents: number; problem: 'second_payment' | 'wrong_payment'; paid_at: string;
+  user_id: number; buyer_nick: string | null; buyer_login: string | null; club_name: string | null;
+  resolution: 'refunded' | 'dismissed' | null; reference: string | null; reason: string | null; resolved_at: string | null;
+};
+
 export type NervixPayOverview = {
   runtimeConfig: NervixPayRuntimeConfig;
   secretsStatus: {
@@ -82,6 +91,7 @@ export type NervixPayOverview = {
   connections: any[];
   marketplaceOrders: any[];
   clubEntryOrders: any[];
+  clubPaymentReviews: ClubPaymentReview[];
   webhookReceipts: any[];
   commerceEvents: any[];
   orderCounts: {
@@ -89,6 +99,7 @@ export type NervixPayOverview = {
     marketplaceAwaitingPayment: number;
     clubRefundRequired: number;
     clubPending: number;
+    clubPaymentReview: number;
   };
   adminConnection: any;
 };
@@ -139,6 +150,8 @@ export const adminOwnerApi = {
     req<any>(`/api/admin/nervixpay/connections/${userId}/disconnect`, { method: 'POST', body: JSON.stringify({ reason }) }),
   nervixPayRefundClubOrder: (orderId: string, body: { amountCents: number; reference: string; reason: string; sent: boolean }) =>
     req<any>(`/api/admin/nervixpay/club-orders/${encodeURIComponent(orderId)}/refund`, { method: 'POST', body: JSON.stringify(body) }),
+  nervixPayReviewClubPayment: (paymentId: string, body: { resolution: 'refunded' | 'dismissed'; reference?: string; reason: string; sent?: boolean }) =>
+    req<any>(`/api/admin/nervixpay/club-payments/${encodeURIComponent(paymentId)}/resolve`, { method: 'POST', body: JSON.stringify(body) }),
   nervixPayResolveClubOrder: (orderId: string, body: { resolution: 'mark_refunded' | 'approve_membership'; reference: string; reason: string }) =>
     req<any>(`/api/admin/nervixpay/club-orders/${encodeURIComponent(orderId)}/resolve-review`, { method: 'POST', body: JSON.stringify(body) }),
 

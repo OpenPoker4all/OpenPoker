@@ -154,7 +154,7 @@ export function Organizers() {
             void refreshSelected().catch(() => setError('Reopen the Club to refresh your membership.'));
             navigate('/organizers?club=' + receipt.organizerId);
           }
-        } else if (receipt.status === 'refund_required' || receipt.status === 'expired') {
+        } else if (receipt.status === 'refund_required' || receipt.status === 'expired' || receipt.status === 'payment_review') {
           setPaymentNote('This checkout has ended. If you paid, do not send another payment. Contact support for review.');
         } else {
           setPaymentNote('');
