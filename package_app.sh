@@ -38,6 +38,9 @@ verify_framework() {
     return 1
   fi
 }
+# Electron no longer downloads its binary during pnpm install, and a first require('electron')
+# would print download progress into the path read below. Fetch the runtime explicitly first.
+node node_modules/electron/install.js
 runtime_dist=$(node -p "require('node:path').resolve(require('electron'), '../../../..')")
 runtime_app="$runtime_dist/Electron.app"
 verify_framework "$runtime_app"

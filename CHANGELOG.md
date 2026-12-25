@@ -1,3 +1,10 @@
+## Newer Electron for the desktop app
+
+- **The desktop app now runs on Electron 45** (was 38, which no longer gets security fixes). It needs
+  macOS 13 or later.
+- Packaging downloads the Electron runtime itself, since installing dependencies no longer does.
+  Move the old app bundle aside before the first build; see `docs/RELEASE.md`.
+
 ## Separate access keys for support helpers
 
 - **Each support helper has their own key** for the private admin connection, tied to their account.
