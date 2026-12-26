@@ -39,6 +39,14 @@ OpenPoker. Play there, or run your own copy.
 
 See the [feature tour](docs/FEATURES.md) for the full list.
 
+## Watch: OpenPoker in 60 seconds
+
+[![Watch "Who Owns the Table?", OpenPoker in 60 seconds, on YouTube](https://i.ytimg.com/vi/X2RLSVUiIIM/hqdefault.jpg)](https://youtu.be/X2RLSVUiIIM)
+
+**[Who Owns the Table?](https://youtu.be/X2RLSVUiIIM)** Open your own poker club, under your own name.
+We built it, and we want your feedback: [tell us what's missing](https://github.com/OpenPoker4all/OpenPoker/issues).
+Images are AI-generated and the narration is an AI version of the founder's voice. 18+.
+
 ## See it in action
 
 | Lobby | Tournaments |
