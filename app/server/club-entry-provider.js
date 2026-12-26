@@ -16,7 +16,8 @@ export function clubEntryCheckoutUrl(order, preferredAsset = 'bnb:USDC') {
   url.searchParams.set('ref', order.reference);
   return url.toString();
 }
-export function verifyClubEntryPayment(order, payment, { clubCoupons = false } = {}) {
+// clubCoupons turns excess into a coupon; allowExtra accepts it and reports it. Otherwise a payment must match the price.
+export function verifyClubEntryPayment(order, payment, { clubCoupons = false, allowExtra = false } = {}) {
   if (!payment || payment.status !== 'paid' || payment.test !== false || payment.customerReference !== order.reference || payment.paymentLinkId !== order.paymentLinkId) fail('This payment does not settle your club entry.');
   uuid(payment.id);
   const decimals = payment.network === 'polygon' && payment.currencyToken === 'USDC' ? 6 : payment.network === 'bnb' && ['USDT', 'USDC'].includes(payment.currencyToken) ? 18 : null;
@@ -30,11 +31,11 @@ export function verifyClubEntryPayment(order, payment, { clubCoupons = false } =
   const total = order.checkoutCents ?? order.feeCents;
   if (total !== order.feeCents && (!clubCoupons || !validExchangeTotal(total) || order.feeCents !== 100 || order.expectedNetwork !== 'bnb' || order.expectedToken !== 'USDT')) fail('Invalid exchange quote.');
   const requested = BigInt(total) * cent;
-  if (quoted < requested || quoted >= requested + cent || received < requested || (!clubCoupons && received >= expected + cent)) fail('The settled amount does not match the entry price.');
+  if (quoted < requested || quoted >= requested + cent || received < requested || (!clubCoupons && !allowExtra && received >= expected + cent)) fail('The settled amount does not match the entry price.');
   if (typeof payment.transactionId !== 'string' || !payment.transactionId || payment.transactionId.length > 200 || !payment.paidAt || !Number.isFinite(Date.parse(payment.paidAt)) || typeof payment.recipientWallet !== 'string' || !payment.recipientWallet) fail('The payment has no final settlement evidence.');
   const excess = (received - expected) / cent;
   if (excess > BigInt(Number.MAX_SAFE_INTEGER)) fail('Overpayment requires review.');
-  return { ...(clubCoupons ? { excessCents: Number(excess) } : {}), orderId: order.id, providerOrderId: payment.id, paidAt: payment.paidAt, transactionId: payment.transactionId, network: payment.network, token: payment.currencyToken, amountBaseUnits: payment.amountReceivedBaseUnits };
+  return { ...(clubCoupons || allowExtra ? { excessCents: Number(excess) } : {}), orderId: order.id, providerOrderId: payment.id, paidAt: payment.paidAt, transactionId: payment.transactionId, network: payment.network, token: payment.currencyToken, amountBaseUnits: payment.amountReceivedBaseUnits };
 }
 
 /**

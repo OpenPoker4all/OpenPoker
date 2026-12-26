@@ -352,6 +352,18 @@ function init() {
     WHEN OLD.start_at IS NOT NEW.start_at
     BEGIN UPDATE tournaments SET run_id=lower(hex(randomblob(8))) WHERE id=NEW.id; END`);
   db.exec("UPDATE tournaments SET run_id=lower(hex(randomblob(8))) WHERE run_id=''");
+  // Awards are paid once per key, and their keys carry the run's start time. A run that could have a start an
+  // earlier one had (opened again unmoved, or moved back after paying something) also carries award_run. Every other run keeps the
+  // plain key, so an event in play across an update is never paid twice. Do not go back to an older build while
+  // an event opened again is in play: that build would not know the longer keys.
+  if (!tournamentColumns.has('award_run')) db.exec("ALTER TABLE tournaments ADD COLUMN award_run TEXT NOT NULL DEFAULT ''");
+  db.exec(`CREATE TRIGGER IF NOT EXISTS tournament_award_run_reopened AFTER UPDATE OF status ON tournaments
+    WHEN OLD.status IN ('completed','cancelled') AND NEW.status IN ('registering','running') AND NEW.start_at IS OLD.start_at
+    BEGIN UPDATE tournaments SET award_run=lower(hex(randomblob(4))) WHERE id=NEW.id; END;
+    CREATE TRIGGER IF NOT EXISTS tournament_award_run_moved_back AFTER UPDATE OF start_at ON tournaments
+    WHEN NEW.status='registering' AND julianday(NEW.start_at) < julianday(OLD.start_at)
+      AND EXISTS (SELECT 1 FROM transactions WHERE tournament_id=NEW.id AND amount>0)
+    BEGIN UPDATE tournaments SET award_run=lower(hex(randomblob(4))) WHERE id=NEW.id; END`);
   // Recurrence and admin reopen reuse the event ID. Reset the prior run atomically
   // with the status change; its immutable wallet receipts remain available.
   db.exec(`CREATE TRIGGER IF NOT EXISTS tournament_new_run AFTER UPDATE OF status ON tournaments
@@ -1125,6 +1137,9 @@ function refundEntryReplacedByTicket(userId, target) {
   return true;
 }
 
+/** What names one run of an event in its award keys. See award_run. */
+export const awardRunStamp = (event) => event.award_run ? `${event.start_at}#${event.award_run}` : `${event.start_at}`;
+
 export function awardSatelliteTicket(userId, tournamentId, memo) {
   return walletWrite(() => {
     const sessionId = tournamentAwardSession(userId, tournamentId);
@@ -1138,7 +1153,7 @@ export function awardSatelliteTicket(userId, tournamentId, memo) {
     // are keyed to the run, or a player who wins it again on another day would be skipped as a
     // duplicate. Other satellites keep their original references.
     const source = tournamentId ? db.prepare('SELECT * FROM tournaments WHERE id=?').get(tournamentId) : null;
-    const runKey = source?.payout_curve === 'gg' && source.start_at ? ':' + source.start_at : '';
+    const runKey = source?.payout_curve === 'gg' && source.start_at ? ':' + awardRunStamp(source) : '';
     const award = recordWalletEntry(userId, 'satellite_win', 1, memo, 'TICKET', {
       sessionId, tournamentId, reference: tournamentId ? 'satellite:ticket:' + tournamentId + runKey : null, onDuplicate: 'skip',
     });
@@ -1201,7 +1216,8 @@ export function recordTournamentPrize(userId, tournamentId, kind, amount, memo, 
     // on, and without a reference nothing stopped the same finish being credited again after a
     // restart. A player finishes once per run: the event, its run and the player are the key.
     if (!reference && tournamentId && (kind === 'tourney_payout' || kind === 'tourney_win')) {
-      const run = db.prepare('SELECT start_at FROM tournaments WHERE id=?').get(tournamentId)?.start_at || '';
+      const event = db.prepare('SELECT start_at,award_run FROM tournaments WHERE id=?').get(tournamentId);
+      const run = event?.start_at ? awardRunStamp(event) : '';
       reference = `prize:run:${tournamentId}:${run}:${userId}`;
     }
     if (reference) {
