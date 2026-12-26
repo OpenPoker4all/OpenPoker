@@ -1,115 +1,118 @@
 # Feature tour
 
-What the OpenPoker client and server do today. To try it, run the
-[local sandbox](CLI.md) or open [OpenPlayers.live](https://openplayers.live).
+What OpenPoker does today, area by area. To try it, open
+[OpenPlayers.live](https://openplayers.live) or run the [local sandbox](CLI.md).
+
+**On this page:** [Lobby](#lobby) · [Poker tables](#poker-tables) · [Tournaments](#tournaments) ·
+[Casino and slots](#casino-and-slots) · [Clubs](#clubs) · [Account and rewards](#account-and-rewards) ·
+[Settings](#settings) · [Administration](#administration) · [Phone and desktop](#phone-and-desktop)
 
 ## Lobby
-- Frameless macOS window with the client's title bar, traffic lights, online counter and
-  icon strip.
-- Original POKER / TOURNAMENTS / SLOTS / CASINO header pills and Bad Beat Jackpot ticker.
-- Game tabs built from the client's tab artwork: **Home, All-in or Fold, Rush & Cash,
-  Hold'em, PLO/PLO5/PLO6, Short Deck, Spin & Gold, Mystery Battle Royale**.
-- Promotional carousel (Flipout banner), live lobby chat, notifications, guest browsing.
-- Cash-game table list with stake/seat/speed filters, search, favourites, sortable
-  columns, animated mini-table preview, buy-in range, Join/Open, Table View / Group View.
-- On phones the list scrolls with momentum and a single tap opens the buy-in sheet.
+
+![Poker lobby: game tabs at the top, five Hold'em stakes in the middle, and a preview of the selected table on the right](images/lobby.webp)
+
+- **Tabs for each game:** All-in or Fold, Fast Fold, Hold'em, PLO, Short Deck, Jackpot SNG and
+  Battle Royale.
+- **Stakes at a glance:** blinds, buy-in, and how many people and bots are seated.
+- **Table preview:** see who is playing before you join, or watch without taking a seat.
+- **Find a table:** filter and search the list, or press **Seat me** to go straight to a chair.
 
 ## Poker tables
-- Server-authoritative No-Limit Hold'em engine: blinds, antes, betting rounds, min-raise
-  rules, all-in and side pots, showdown, split pots, hand evaluation, dealer button,
-  turn timers and time banks.
-- Variants: **Hold'em, PLO/PLO5/PLO6 (2+3 rule), Short Deck (36 cards), All-in or Fold,
-  Rush & Cash, Spin & Gold SNG, Mystery Battle Royale**.
-- Bot opponents with Monte-Carlo equity fill empty seats; stacks persist across hands.
-- Buy-in modal (min/max, percentage presets, seat choice), cash-out on leave, rebuy and
-  auto-rebuy, spectating, private tables and bomb pots (admin/host options).
-- Bet sizing with presets, a slider, a number field and **− / +** steppers (one big blind
-  per press); Enter bets the amount on screen, optionally with **Always confirm**.
-- A cash-table bust holds the next hand for about ten seconds and offers a **Reload**
-  prompt with a live countdown; reloading deals as soon as everyone is ready.
-- The chip pile in the middle of the felt decomposes the pot into native-style 1/5/25/100
-  big-blind denominations with per-column caps, so every betting round visibly adds money.
-- **Chip Shuffle**: the table menu plays the reference clone's native shuffle sprite (with
-  its Up/Combine sounds) over the pot for everyone at the table.
-- **Show one card or both** after the hand: tap hole cards, press Show (or Show all), and
-  the table sees exactly those cards; folded players cannot show.
-- **Showdown sequencing**: revealed hands turn in seat order before the win badge and pot
-  move; anticipatory Fold/Check-Fold/Check/Call use the native reserved-action artwork.
-- **Native turn clock** on the acting player, and a table that fits portrait phones
-  (390×844), landscape phones (844×390) and tablets (768×1024) without overflow.
-- **Versioned builds with forced updates**: every deploy has a numeric build id and the
-  client refuses to run a stale build (it clears caches and reloads, or blocks with an
-  Update required screen). The version is shown in the login footer and the table menu.
-- **Platform console**: the admin **Platform** section shows the live server process,
-  WebSocket connections, tables, tournament rooms and SQLite storage, with a JSON download.
-  `GET /api/admin/platform` and `/api/admin/tournaments/live` are admin-only and read-only.
-- **Welcome and login**: the Poker Lounge design with the lounge hero art on desktop and a
-  full-width mobile hero, account/password fields with show-hide, remember me (saved
-  credentials), guest play, language menu and terms/privacy dialogs. Every fresh app open
-  starts at login, and pressing Log in verifies the build and updates before entering.
-- **Card Squeeze**: optional peel of your hole cards on a fresh deal, using the reference
-  clone's native 61-frame compositor for Hold'em and PLO4/5/6 (wheel, hover, drag or Open;
-  actions lock until revealed; reconnects skip it).
-- **Table menu**: sit out next hand, rebuy and auto-rebuy, rabbit hunt, shuffle chips, card animation
-  (deal/flip/slide/off), button layout (bottom/side/floating), straddle, auto-muck,
-  run it twice, four-colour deck, animation toggle, hand history, table settings and the
-  official FX preview.
-- Rake (5%, capped) on cash pots; tournaments and Spin & Gold are rake-free.
-- Player notes, friends list, four-colour deck, animations, all-in flash, hand-strength
-  label, win overlay, chip/card animations, rabbit hunt, sit-out, table chat and emotes,
-  hand-history link, ten table themes.
-- Multiple humans can join the same table from different devices; bots fill the rest.
-- **Spectating**: watch any live table from the lobby (**Watch**) or any running tournament
-  (**Watch live**) without taking a seat. A watcher sees the public hand, board, stacks and
-  results, never live hole cards, and cannot bet, change table options or rabbit-hunt;
-  watching a table never adds bots or starts a hand. If the watched tournament table breaks,
-  the view follows the field to the next flight.
+
+![Hold'em table with six players on the flop, the pot, the player's cards and the betting buttons](images/table.webp)
+
+**Games.** No-Limit Hold'em, Pot-Limit Omaha with four, five or six cards, Short Deck, Fast Fold,
+All-in or Fold, Jackpot SNG and Battle Royale.
+
+**Betting.** Ready-made bet sizes, a slider, a number field and − / + steps. You can require a
+confirmation before each bet, or choose your next action early.
+
+**During a hand**
+- The name of your best hand, updated with each card
+- Main and side pots, split pots, and the option to run the board more than once
+- A turn clock with a time bank
+- An optional card squeeze that reveals your cards by hand
+
+**After a hand**
+- Show one card, both, or none
+- See the cards that would have come next (rabbit hunt)
+- Open the hand history and replay it
+
+**At the table.** Chat and reactions, player notes, sitting out, automatic rebuy, straddle and ten
+table colours. You can keep several tables open.
+
+**Watching.** Spectators see the board, stacks and results, never the players' hidden cards, and
+cannot act.
+
+**Bots.** Bots fill empty seats at public tables, always with a **BOT** badge. The
+[player guide](FOR-PLAYERS.md#bots) explains how they play.
+
+**Rake.** Cash pots carry a capped rake, shown at the top of the table. The raked chips are removed
+from play.
 
 ## Tournaments
-- Seeded tournament list with buy-in, guaranteed prize pool, entrants, status and filters.
-- Detail view with overview, blind structure and prize table; registration/unregistration
-  debits and refunds through the ledger.
-- Playable events: 6-max tables, starting stack, blind levels on a real clock, late
-  registration, eliminations, top-3 payouts and a winner presentation.
-- **Live multi-table events.** The seating engine (`app/server/tournament.js`) plans flights,
-  balancing moves and table breaks with chip conservation, and the tournament room
-  (`app/server/tournament-room.js`) drives it against the live tables:
-  - humans fill flight 1 before flight 2 opens, and a bot steps aside for a human;
-  - finish places and payouts are computed across the whole field (a 20-player event
-    pays 20th … 1st, not 6th … 1st);
-  - players are never pulled out of a running hand: balancing and breaks wait for an
-    idle seat, run every 2 s, and move the stack and connection state with the player;
-  - a moved player gets a `table_move` event and the table view follows automatically;
-    a stale flight link redirects to their real table;
-  - every flight shares one blind level and clock, and a flight opened later starts on
-    the current level;
-  - unregistration is checked against every flight.
-- Private host tournaments with invite links; Spin & Gold with a prize wheel.
+
+![Tournament list with start times, buy-ins, entries and guaranteed prizes, beside the filters](images/tournaments.webp)
+
+- **Formats:** standard, progressive and mystery bounties, rebuy and add-on, satellites,
+  shootouts, flipouts, Flip & Go, and events played over several days.
+- **Before you enter:** the blind structure, prizes, entries and late-registration time are on the
+  event page. People and bots are counted separately.
+- **While you play:** tables are balanced as players leave, and your seat, stack and view move
+  with you. A running hand is never interrupted.
+- **Private events:** hosts can invite players with a link.
+
+Details: [tournament manager](TOURNAMENT_MANAGER.md), [blind structures](TOURNAMENT-BLINDS.md),
+[table rules](tournament-table-rules.md), [Flip & Go and deals](TOURNAMENT-FLIP-AND-DEALS.md).
 
 ## Casino and slots
-- Slots (5×3, 10 paylines, server-authoritative payouts), roulette (single-zero, full bet
-  set), blackjack (3:2, hidden dealer card), baccarat, Dragon Tiger, Sic Bo, Crash and
-  Prop Bet markets with server-side settlement.
 
-## Cashier, rewards and profile
-- USD / P$ / T$ / Gem balances, deposit/withdraw, payment methods, full transaction
-  ledger and bonus offers.
-- Daily freebie, GGPass, 10-step reward track, daily missions, Fish Buffet wheel,
-  leaderboards, VIP benefits, Ocean Rewards gem store, GG Care, Honeymoon.
-- Hand history with filters and replay, My Page hub, profile stats, avatar picker,
-  nickname change, security settings, responsible-gaming limits.
-- Identity verification submission and review.
+![Casino lobby with the latest wins and the table games](images/casino.webp)
+
+- **Table games:** single-zero roulette, blackjack, baccarat, Dragon Tiger and Sic Bo
+- **Crash:** cash out before the multiplier stops
+- **Slots:** six games with five reels and ten paylines
+- **Prop Bet:** back yourself against another player in a tournament, or take quick predictions at
+  fixed odds
+
+The server decides every result.
+
+## Clubs
+
+![Three clubs in the organizer directory, each with its host, rating and member count](images/organizers.webp)
+
+- **Directory:** find a club by name, organizer or country.
+- **Club page:** each club has its own address, members, games and chips.
+- **Organizer workspace:** members, games, transfers, payments and membership in one place.
+- **Plugins:** clubs can add games and tools from the [marketplace](MARKETPLACE-GUIDE.md).
+
+The [organizer guide](FOR-ORGANIZERS.md) covers setup and prices.
+
+## Account and rewards
+
+- **My Page:** profile, statistics, friends, player notes, messages, tickets and hand history
+- **Rewards:** OpenPlayers Pass, daily and weekly missions, leaderboards and OpenPlayers Rewards
+- **Cashier:** balances and a full transaction history
+- **Safety:** play limits and breaks, password and session management
 
 ## Settings
-Language (30 languages), sound channels and volume, animations, run-it-twice, auto-muck,
-four-colour deck, time bank, table themes, card backs/fronts and room backgrounds,
-betting shortcuts, stack display, auto top-up, hotkeys, **Betting controls** (mouse-wheel
-direction, big/small-blind step, Enter Always/Never confirm) and password/session
-management.
 
-## Admin console (`#/admin`)
-Dashboard (users, hands, tables, tournaments, live tables, turnover, jackpot, online,
-recent transactions), user management (balances, credit/debit, ban, reset password,
-delete), cash-table and tournament editors, promotions/banners, missions, game settings,
-branding uploads, verification review, CSV exports, transaction ledger, audit log and
-lobby announcements.
+- **Language:** 30 to choose from. Some newer screens are still in English
+- **Table look:** table, room and card designs, and a four-colour deck
+- **Play:** bet-size shortcuts, hotkeys, bet confirmation, automatic top-up and buy-in defaults
+- **Sound and motion:** separate volume channels, and animations you can turn off
+
+## Administration
+
+The admin console is for whoever runs the server. It covers users and balances, tables and
+tournaments, promotions, game settings, marketplace reviews and support requests. It also has
+exports, an audit log and a live view of the server. See [configuration](CONFIGURATION.md) and
+[monitoring](../deploy/MONITORING.md).
+
+## Phone and desktop
+
+![Three phones showing the poker lobby, a table and the tournament list](images/phones.webp)
+
+- **Phone:** use the browser or install the app. Tables fit portrait and landscape screens.
+- **Desktop:** any modern browser, or the macOS app.
+- **Updates:** the app checks its version when it opens and updates itself when needed.

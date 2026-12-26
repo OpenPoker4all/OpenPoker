@@ -5,6 +5,14 @@
   the page gives the support email to people who can't sign in.
 - **The documentation, examples and deployment templates use openplayers.live.** The old address
   dangg.live keeps redirecting, and older desktop apps still work on it.
+- **A clearer README and guides.** The README opens with what OpenPoker is and who it is for, then
+  explains each screen beside a large picture, with diagrams of the marketplace and the server. The
+  player guide, platform overview and feature tour are rewritten in plain words with current names
+  and prices.
+- **New screenshots.** Tables are full, clubs have members, tournaments have entries and the film has
+  a proper poster.
+- **The tournament page uses its full width.** An empty strip beside the filters is gone, and the
+  "Shootout & N-Stack" tab label is no longer cut off.
 - **A shorter README.** The feature tour moved to `docs/FEATURES.md`, and environment variables and
   local accounts moved to `docs/CONFIGURATION.md`.
 

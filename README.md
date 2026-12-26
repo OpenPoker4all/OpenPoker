@@ -1,7 +1,7 @@
 <h1 align="center">OpenPoker</h1>
 
-<p align="center"><b>Open-source poker, slots and club platform.</b><br>
-Play free, run your own club, or build for one.</p>
+<p align="center"><b>The open-source platform for poker, casino games and private clubs.</b><br>
+Play free, run your own club, or build a game for one.</p>
 
 <p align="center">
   <a href="https://github.com/OpenPoker4all/OpenPoker/actions/workflows/ci.yml"><img src="https://github.com/OpenPoker4all/OpenPoker/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
@@ -19,82 +19,113 @@ Play free, run your own club, or build for one.</p>
 </p>
 
 <p align="center">
-  <a href="https://openplayers.live"><img src="docs/images/hero.webp" alt="A Hold'em hand on the flop, on the desktop app and on a phone"></a>
+  <a href="https://openplayers.live"><img src="docs/images/hero.webp" alt="A full six-player Hold'em table on a computer, with a second table on a phone in front of it"></a>
 </p>
 
-OpenPoker is an open-source poker, slots and club platform. It includes the game server,
-the web and phone client, and the macOS desktop app. Everything can be played with free
-Play Money.
+OpenPoker is everything needed to run an online poker room: the game server, the web and phone
+app, and the macOS desktop app. **[OpenPlayers.live](https://openplayers.live)** is the official
+service built on it. Every game can be played with free Play Money.
 
-**[OpenPlayers.live](https://openplayers.live)** is the official hosted service built on
-OpenPoker. Play there, or run your own copy.
+| I want to | What you get | Start here |
+| --- | --- | --- |
+| **Play** | Poker, tournaments and casino games, free, in the browser or on a phone | [Play now](https://openplayers.live) · [Player guide](docs/FOR-PLAYERS.md) |
+| **Run a club** | A club page, members, private games and club chips | [Organizer guide](docs/FOR-ORGANIZERS.md) |
+| **Build** | A free local copy to change, and a marketplace for your plugins | [Quick start](#quick-start) · [Creator guide](docs/FOR-CREATORS.md) |
 
-- **Poker:** Hold'em, PLO 4/5/6, Short Deck and All-in or Fold cash tables, multi-table
-  tournaments, Spin and Mystery Battle Royale.
-- **Casino:** slots, roulette, blackjack, baccarat, Dragon Tiger, Sic Bo and Crash.
-- **Clubs:** organizers run their own tables and events with club-only Cash Chips.
-- **Plugins:** creators build games, themes and tools, and submit them for review.
-- **Fair by design:** the server deals every card and settles every bet; the client never
-  decides an outcome.
+## The idea in 60 seconds
 
-See the [feature tour](docs/FEATURES.md) for the full list.
+<p align="center">
+  <a href="https://youtu.be/X2RLSVUiIIM"><img src="docs/images/film.jpg" alt="Watch the 60-second film: Who owns the table?"></a>
+</p>
 
-## Watch: OpenPoker in 60 seconds
+Open your own poker club, under your own name. After watching,
+[tell us what's missing](https://github.com/OpenPoker4all/OpenPoker/issues).
+<sub>The film's images are AI-generated and its narration is an AI version of the founder's voice. 18+.</sub>
 
-[![Watch "Who Owns the Table?", OpenPoker in 60 seconds, on YouTube](https://i.ytimg.com/vi/X2RLSVUiIIM/hqdefault.jpg)](https://youtu.be/X2RLSVUiIIM)
+## Take a tour
 
-**[Who Owns the Table?](https://youtu.be/X2RLSVUiIIM)** Open your own poker club, under your own name.
-We built it, and we want your feedback: [tell us what's missing](https://github.com/OpenPoker4all/OpenPoker/issues).
-Images are AI-generated and the narration is an AI version of the founder's voice. 18+.
+### Choose a game
 
-## See it in action
+The lobby lists every stake with its buy-in and how many people and bots are playing. **Seat me**
+finds you a chair, and **Watch** lets you look first. Bots fill empty seats so there is always a
+game, and they are always labelled.
 
-| Lobby | Tournaments |
+![Poker lobby: game tabs at the top, five Hold'em stakes in the middle, and a preview of the selected table on the right](docs/images/lobby.webp)
+
+### Play a hand
+
+Hold'em, Pot-Limit Omaha with four, five or six cards, Short Deck, Fast Fold and All-in or Fold.
+The table names your hand as the cards arrive and offers ready-made bet sizes. The server deals
+every card and settles every pot, so the app never decides a result.
+
+![Pot-Limit Omaha table on the flop: four hole cards, the pot in the middle and the Fold, Check and Bet buttons](docs/images/omaha-table.webp)
+
+### Enter a tournament
+
+Events run through the day, with the start time, buy-in, entries and guaranteed prize on one line.
+Formats include bounties, mystery bounties, rebuys, satellites, shootouts and Flip & Go. Entries
+from bots are counted separately.
+
+![Tournament list with start times, buy-ins, entries and guaranteed prizes, beside the filters](docs/images/tournaments.webp)
+
+### Visit the casino
+
+Roulette, blackjack, baccarat, Dragon Tiger, Sic Bo, Crash and six slot games, all with the same
+Play Money balance.
+
+![Casino lobby with the latest wins and the table games](docs/images/casino.webp)
+
+| Roulette | Slots |
 | --- | --- |
-| ![Lobby with Hold'em stakes and a live table preview](docs/images/lobby.webp) | ![Tournament list with buy-ins, prizes and filters](docs/images/tournaments.webp) |
-| **Hold'em** | **Pot-Limit Omaha** |
-| ![Hold'em table on the flop with bet sizes and Fold, Check and Bet buttons](docs/images/table.webp) | ![Omaha table with four hole cards on the flop](docs/images/omaha-table.webp) |
-| **Slots** | **Roulette** |
-| ![Olympus Gold slot with five reels and a Spin button](docs/images/slots.webp) | ![Roulette wheel, betting board and chips](docs/images/roulette.webp) |
-| **Casino** | **Club directory** |
-| ![Casino with table games and slots](docs/images/casino.webp) | ![Directory where players find an organizer's club](docs/images/organizers.webp) |
+| ![Roulette with the wheel on the left and the betting board on the right](docs/images/roulette.webp) | ![Olympus Gold slot after a spin](docs/images/slots.webp) |
 
-The same account works on a phone, in the browser or as an installed app.
+### Take it with you
 
-![Phone lobby, poker table and tournament list](docs/images/phones.webp)
+The same account works in a phone browser or as an installed app, with controls placed for one
+hand.
 
-All screenshots use local demo data.
+![Three phones showing the poker lobby, a table and the tournament list](docs/images/phones.webp)
 
-## Organizers, creators and the marketplace
+<sub>Every screenshot shows the real app with demo players and Play Money.</sub>
 
-Players can play free without any of this. OpenPlayers.live adds three connected parts for people
-who want to run a club or build for one.
+## Clubs, creators and the marketplace
+
+OpenPlayers.live connects three groups of people. Playing free needs none of this.
+
+```mermaid
+flowchart LR
+  C["<b>Creators</b><br>build games and tools"] -->|submit a plugin| M["<b>Marketplace</b><br>reviews and lists it"]
+  M -->|add it to a club| O["<b>Organizers</b><br>run the clubs"]
+  O -->|host private games| P["<b>Players</b><br>join and play"]
+```
 
 ### Organizers run clubs
 
-An organizer gets a club page, approves members, and hosts private cash tables, tournaments and
-Spin & Go games. Each club has its own Cash Chips, which work only in that club. Membership is
-$9 a month, and the app shows each hosting fee before you confirm.
-**[Read the organizer guide](docs/FOR-ORGANIZERS.md)**
+An organizer gets a club page with its own web address, approves members, and hosts private cash
+tables, tournaments and Spin & Go games. Each club has its own Cash Chips, which work only there.
 
-![Organizer workspace with club overview, members, games, transfers and payments](docs/images/organizer-workspace.webp)
+![A club's public page with its members, rating and buttons to play or open the club cashier](docs/images/club-page.webp)
+
+Everything is run from one workspace. Membership is $9 a month, and the app shows each hosting
+fee before you confirm it. **[Read the organizer guide](docs/FOR-ORGANIZERS.md)**
+
+![Organizer workspace with tabs for members, games, transfers, payments and membership](docs/images/organizer-workspace.webp)
 
 ### Creators build plugins
 
 A creator builds a game, theme or tool, tests it free with Play Money, and opens a pull request.
 Contributing is free. An official listing needs a $9 a month Creator membership and a review.
-Creators who sell a plugin are paid directly by the organizer; OpenPlayers takes a 20% commission.
+Organizers pay the creator directly, and OpenPlayers takes a 20% commission.
 **[Read the creator guide](docs/FOR-CREATORS.md)**
 
-![Creator Studio with plugin submission and release requirements](docs/images/creator-workspace.webp)
+![Creator Studio with the Submit a plugin button and the steps to a release](docs/images/creator-workspace.webp)
 
 ### The marketplace connects them
 
-Organizers browse reviewed plugins and services, see who made each one and what it costs, and
-choose what to add to their club. Browsing is free, and sending a request does not charge anyone.
-**[Read the marketplace guide](docs/MARKETPLACE-GUIDE.md)**
+Each listing says what it does, who made it and what it costs. Browsing is free, and sending a
+request charges nothing. **[Read the marketplace guide](docs/MARKETPLACE-GUIDE.md)**
 
-![Marketplace catalog with organizer tools and extensions](docs/images/marketplace.webp)
+![Marketplace catalog with categories, search and cards for three services](docs/images/marketplace.webp)
 
 ## Quick start
 
@@ -136,14 +167,16 @@ Environment variables, local demo accounts, and the desktop and phone clients ar
 
 ## Architecture
 
-```text
-Browser / installed PWA ──┐
-Desktop shell (Electron) ─┼── HTTPS/WSS ── Traefik ── game server (:5198)
-Other players ────────────┘                           │
-                                                      ├─ HTTP API (JSON)
-                                                      ├─ WebSocket rooms per table
-                                                      └─ SQLite (node:sqlite)
+```mermaid
+flowchart LR
+  A["Browser or<br>installed app"] --> T["Traefik<br>(HTTPS and WebSocket)"]
+  B["macOS app<br>(Electron)"] --> T
+  T --> S["Game server<br>(Node.js)"]
+  S --- D[("SQLite")]
 ```
+
+The server deals the cards, runs the games and moves the balances. Clients send actions and draw
+what the server reports, over a JSON API and one WebSocket room per table.
 
 The client is React 19 and TypeScript, built with Vite. The server is Node.js with SQLite
 in WAL mode. Every balance change goes through a transactional ledger. SQLite has a single
@@ -168,7 +201,7 @@ the [scale plan](deploy/SCALE-PLAN.md) and [architecture](docs/ARCHITECTURE.md).
 | Creators | [Creator guide](docs/FOR-CREATORS.md), [marketplace guide](docs/MARKETPLACE-GUIDE.md) |
 | Contributors | [Contributing](CONTRIBUTING.md), [open-source guide](docs/OPENPOKER-OPENSOURCE.md), [CI](docs/CI.md) |
 | Operators | [Deployment](deploy/README.md), [configuration](docs/CONFIGURATION.md), [monitoring](deploy/MONITORING.md), [releases](docs/RELEASE.md) |
-| Everyone | [All documentation](docs/README.md), [platform overview](docs/OPENPLAYERS.md), [business model](docs/BUSINESS.md), [roadmap](docs/ROADMAP.md), [changelog](CHANGELOG.md) |
+| Everyone | [All documentation](docs/README.md), [feature tour](docs/FEATURES.md), [platform overview](docs/OPENPLAYERS.md), [business model](docs/BUSINESS.md), [changelog](CHANGELOG.md) |
 
 ## Money and balances
 

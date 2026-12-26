@@ -14,8 +14,9 @@ const WINDOW = { width: 1600, height: 1040 };
 const HERO = { width: 1800, height: 1080 };
 const PHONES = { width: 1600, height: 1040 };
 const SOCIAL = { width: 1280, height: 640 };
+const FILM = { width: 1600, height: 900 };
 const WINDOWS = ['table', 'omaha-table', 'lobby', 'tournaments', 'casino', 'slots', 'roulette', 'marketplace',
-  'organizers', 'organizer-workspace', 'organizer-games', 'creator-workspace'];
+  'organizers', 'club-page', 'organizer-workspace', 'organizer-games', 'creator-workspace'];
 
 const STYLE = `
   * { box-sizing: border-box; margin: 0 }
@@ -34,6 +35,14 @@ const STYLE = `
   .copy .logo { width: 330px; margin-bottom: 34px }
   h1 { font-size: 56px; line-height: 1.06; letter-spacing: -.025em; font-weight: 800 }
   h1 em { font-style: normal; color: #f2c45c }
+  .film { position: absolute; inset: 0; background: #020705 }
+  .film .art { position: absolute; right: 0; top: 0; width: 980px; height: 100%; object-fit: cover; object-position: 50% 34% }
+  .film .shade { position: absolute; inset: 0; background: linear-gradient(90deg, #020705 39%, rgba(2, 7, 5, .55) 56%, transparent 74%) }
+  .film .copy { left: 90px; width: 640px }
+  .film h1 { font-size: 92px }
+  .play { display: inline-flex; align-items: center; gap: 22px; margin-top: 46px; font-size: 30px; font-weight: 700 }
+  .play i { display: grid; place-items: center; width: 92px; height: 92px; border-radius: 50%; background: #f2c45c; box-shadow: 0 14px 40px rgba(242, 196, 92, .35) }
+  .play i::before { content: ''; margin-left: 8px; border-style: solid; border-width: 19px 0 19px 31px; border-color: transparent transparent transparent #14100a }
   p { margin-top: 22px; font-size: 23px; line-height: 1.42; color: #cfc6b4 }`;
 
 const [folder] = process.argv.slice(2);
@@ -49,9 +58,10 @@ const windowAt = (src, style) => `<div class="window" style="${style}"><img src=
 const phoneAt = (src, style) => `<div class="phone" style="${style}"><img src="${src}"></div>`;
 
 async function scenes() {
-  const [table, phoneTable, phoneLobby, phoneEvents, logo] = await Promise.all([
+  const [table, phoneTable, phoneLobby, phoneEvents, logo, door] = await Promise.all([
     shot('table'), shot('phone-table'), shot('phone-lobby'), shot('phone-tournaments'),
     dataUrl(path.join(brand, 'openplayers-wordmark.webp'), 'image/webp'),
+    dataUrl(path.join(output, 'source/film-door.jpg'), 'image/jpeg'),
   ]);
   const windows = await Promise.all(WINDOWS.map(async (name) => ({
     name, size: WINDOW, html: windowAt(await shot(name), 'left:80px;top:70px;width:1440px;height:900px'),
@@ -62,6 +72,9 @@ async function scenes() {
     { name: 'phones', size: PHONES,
       html: phoneAt(phoneLobby, 'left:140px;top:120px;width:400px') + phoneAt(phoneEvents, 'right:140px;top:120px;width:400px')
         + phoneAt(phoneTable, 'left:582px;top:46px;width:436px') },
+    { name: 'film', size: FILM, type: 'jpeg',
+      html: `<div class="film"><img class="art" src="${door}"><div class="shade"></div><div class="copy"><img class="logo" src="${logo}">`
+        + '<h1>Who owns<br><em>the table?</em></h1><div class="play"><i></i>Watch the 60-second film</div></div></div>' },
     { name: 'social-preview', size: SOCIAL, type: 'jpeg',
       html: `<div class="copy"><img class="logo" src="${logo}"><h1>Open-source<br><em>poker, slots<br>and clubs</em></h1>`
         + '<p>Play free, run your own club, or build for one.</p></div>'
