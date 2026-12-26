@@ -404,6 +404,10 @@ const MIN_BET = 10;
 const SICBO_TOTAL_PAYS = Object.freeze({
   4: 61, 17: 61, 5: 31, 16: 31, 6: 18, 15: 18, 7: 13, 14: 13, 8: 9, 13: 9, 9: 7, 12: 7, 10: 7, 11: 7,
 });
+// Sign-in and sign-up need only a few short fields.
+const REGISTER_BODY_MAX_BYTES = 16 * 1024;
+const LOGIN_BODY_MAX_BYTES = 4 * 1024;
+const LOGIN_NAME_MAX_LENGTH = 64;
 const loginLimiter = createRateLimiter({ limit: 10, windowMs: 10 * 60_000 });
 // Per-IP limits on the public auth routes: sign-ups mint a welcome balance, and failed logins
 // spread across many accounts would otherwise never trip the per-account limiter.
@@ -3648,21 +3652,26 @@ const server = http.createServer(async (req, res) => {
 
     // ---------- auth ----------
     if (p === '/api/auth/login' && req.method === 'POST') {
-      const body = await readBody(req, 4 * 1024);
-      const login = String(body?.login || '');
-      const loginKey = login.trim().toLowerCase();
-      if (login.length > 64 || loginKey.length > 64) {
+      const { login, password } = (await readBody(req, LOGIN_BODY_MAX_BYTES)) ?? {};
+      const wellFormed = typeof login === 'string' && typeof password === 'string';
+      const loginKey = wellFormed ? login.trim().toLowerCase() : '';
+      if (wellFormed && (login.length > LOGIN_NAME_MAX_LENGTH || loginKey.length > LOGIN_NAME_MAX_LENGTH)) {
         return json(res, 400, { error: 'Invalid account ID or password' });
       }
       const clientKey = abuseClientKey(req);
       if (clientKey && loginIpLimiter.isBlocked(clientKey)) {
         return json(res, 429, { error: 'Too many failed sign-in attempts from your network. Try again in 15 minutes.' });
       }
+      // Validate the fields before any account lookup or per-account limit.
+      if (!wellFormed) {
+        if (clientKey) loginIpLimiter.record(clientKey);
+        return json(res, 400, { error: 'Invalid account ID or password' });
+      }
       if (loginLimiter.isBlocked(loginKey)) return json(res, 429, { error: 'Too many failed attempts. Try again in a few minutes.' });
       // Exact account ID wins over a nickname match so a look-alike nickname cannot shadow an account.
       const user = db.prepare('SELECT * FROM users WHERE lower(login) = ? AND deleted_at IS NULL').get(loginKey)
         || db.prepare('SELECT * FROM users WHERE lower(nick) = ? AND deleted_at IS NULL').get(loginKey);
-      if (!user || !checkPassword(body.password || '', user.password)) {
+      if (!user || !checkPassword(password, user.password)) {
         loginLimiter.record(loginKey);
         // Never reset on success: one valid account must not wipe the IP's failure count.
         if (clientKey) loginIpLimiter.record(clientKey);
@@ -3680,7 +3689,7 @@ const server = http.createServer(async (req, res) => {
       const clientKey = abuseClientKey(req);
       const tooManyAccounts = () => json(res, 429, { error: 'Too many new accounts from your network. Try again in an hour.' });
       if (clientKey && registerLimiter.isBlocked(clientKey)) return tooManyAccounts();
-      const body = await readBody(req);
+      const body = await readBody(req, REGISTER_BODY_MAX_BYTES);
       // Check again after the await: concurrent requests from one IP all passed the first
       // check while their bodies were read. From here to record() the handler is synchronous.
       if (clientKey && registerLimiter.isBlocked(clientKey)) return tooManyAccounts();
