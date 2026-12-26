@@ -3438,7 +3438,7 @@ const server = http.createServer(async (req, res) => {
         if (req.method !== 'GET') return json(res, 405, { error: 'Method not allowed.' });
         return json(res, 200, { tiers: clubSubscriptions.listTiers(Number(clubTiersMatch[1])) });
       }
-      const match = p.match(/^\/api\/organizers\/(\d+)(?:\/(knock|leave|entry|vote))?$/);
+      const match = p.match(/^\/api\/organizers\/(\d+)(?:\/(knock|leave|entry|vote|free-week))?$/);
       if (match && !match[2] && req.method === 'GET') {
         const viewerUser = userByToken(tokenFrom(req)), viewer = viewerUser?.id;
         const club = organizerClubs.profile(Number(match[1]), viewer);
@@ -3456,7 +3456,7 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/organizers/me/requests' && req.method === 'GET') return json(res,200,{requests:organizerClubs.members({organizerId:actor.id,actorId:actor.id}),pending:organizerClubs.pendingCount({organizerId:actor.id,actorId:actor.id})});
       if (req.method !== 'POST') return json(res,405,{error:'Method not allowed.'});
       const body = await readBody(req);
-      if (p === '/api/organizers/me/profile') return json(res,200,organizerClubs.updateProfile({ownerId:actor.id,actorId:actor.id,name:body.name,description:body.description,entryFeeCents:body.entryFeeCents}));
+      if (p === '/api/organizers/me/profile') return json(res,200,organizerClubs.updateProfile({ownerId:actor.id,actorId:actor.id,name:body.name,description:body.description,entryFeeCents:body.entryFeeCents,freeWeekEnabled:body.freeWeekEnabled}));
       if (p === '/api/organizers/me/public-plugin') {
         const { productId, visible } = body;
         if (usageBilling && managementPolicy.account(actor.id).access.some(a => a.product_id === productId && a.active)) {
@@ -3473,12 +3473,14 @@ const server = http.createServer(async (req, res) => {
       if (reply) return json(res,200,organizerClubs.respond({organizerId:actor.id,actorId:actor.id,userId:Number(reply[1]),decision:({approved:'approve',rejected:'reject'})[body.decision],reviewedAt:body.reviewedAt}));
       if (match?.[2] === 'vote') return json(res,200,organizerClubs.vote({organizerId:Number(match[1]),userId:actor.id,stars:body.stars}));
       if (match?.[2] === 'knock') return json(res,200,organizerClubs.requestJoin({organizerId:Number(match[1]),userId:actor.id,message:body.message}));
+      if (match?.[2] === 'free-week') return json(res,200,organizerClubs.startFreeWeek({organizerId:Number(match[1]),userId:actor.id}));
       if (match?.[2] === 'leave') return json(res,200,organizerClubs.leave({organizerId:Number(match[1]),userId:actor.id}));
       if (match?.[2] === 'entry') {
         if (clubVerificationLimiter.isBlocked(actor.id)) return json(res,429,{error:'Try again shortly.'});
         clubVerificationLimiter.record(actor.id);
         const organizerId = Number(match[1]), club = organizerClubs.profile(organizerId,actor.id);
-        if (organizerClubs.canEnter(organizerId,actor.id)) return json(res,409,{error:'You already have access.'});
+        // A player on the free week can pay before it ends, so nothing interrupts their membership.
+        if (organizerId === actor.id || club.membershipStatus === 'approved') return json(res,409,{error:'You already have access.'});
         if (!clubProfileSaved(organizerId)) return json(res,409,{error:'The organizer must configure this club first.'});
         const freeClubMembership = club.entryFeeCents === 0 && body.membership === 'verified';
         if (club.entryFeeCents === 0 && !freeClubMembership) return json(res,409,{error:'Free clubs use a request to join unless verified membership is explicitly selected.'});

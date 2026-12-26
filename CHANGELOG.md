@@ -5,6 +5,15 @@
 - Packaging downloads the Electron runtime itself, since installing dependencies no longer does.
   Move the old app bundle aside before the first build; see `docs/RELEASE.md`.
 
+## A free first week for new club members
+
+- **A club with a paid entry can let new members in free for 7 days.** The owner switches it on in
+  "Edit public profile"; it is off until then.
+- **Once per account and club**, with no payment details. Members on the free week have a member's access:
+  tables, the club cashier and club games. Rating the club stays with approved members.
+- **Nothing is charged when it ends.** The player pays the normal entry to stay, and can pay before the
+  week is over. Chips they hold stay theirs.
+
 ## Separate access keys for support helpers
 
 - **Each support helper has their own key** for the private admin connection, tied to their account.

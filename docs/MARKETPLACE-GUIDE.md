@@ -40,6 +40,8 @@ Every plugin merged into `OpenPoker` can be tested **100% free in Play Money** b
 | **Rake Lab** (`rake-lab`) | `OpenPoker Community` | Free | Free open-source reference plugin (PR #224) | `$0` — open-source contributor template |
 | **3rd-Party Creator Slots / Games** | Approved Creators | Free | Creator sets price — **minus `20%` Platform Royalty** from Creator Credits | `$0.75` per `1,000` slot spins (or hourly table meter) |
 
+**Free week.** The first 500 members can start one free week per account. For 7 days it includes Organizer and Creator membership, every platform hosting fee and 3D Card Squeeze, with no payment. It does not include Cash Chip grants, club entry fees or plugins that creators sell at their own price.
+
 ---
 
 ## How Marketplace Automation Works (Like a Machine)

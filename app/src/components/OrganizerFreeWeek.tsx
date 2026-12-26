@@ -5,7 +5,7 @@ import { useFreeWeekCovers } from '../lib/useFreeWeekCovers';
 
 const endDay = (iso: string) => new Date(iso).toLocaleDateString(appLocale(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
-/** Launch offer: the first organizers use every plugin free for a week, with no payment. */
+/** Launch offer: the first members get Organizer and Creator membership and every plugin free for a week, with no payment. */
 export function OrganizerFreeWeek({ week, busy, onStart }: { week: OrganizerFreeWeekStatus; busy: boolean; onStart: () => void }) {
   // The status is a snapshot: the card must stop saying "free" the moment the week ends.
   const covers = useFreeWeekCovers(week);
@@ -22,9 +22,9 @@ export function OrganizerFreeWeek({ week, busy, onStart }: { week: OrganizerFree
   if (!week.available) return null;
   return (
     <article className="mp-free-week" aria-label="Organizer free week">
-      <span className="mp-eyebrow">{`FIRST ${week.limit} ORGANIZERS`}</span>
+      <span className="mp-eyebrow">{`FIRST ${week.limit} MEMBERS`}</span>
       <h3>{`${week.days} days free, every plugin included`}</h3>
-      <p>{`Become an Organizer now. Cash tables, tournaments and Spin & Go have no fees for ${week.days} days. No payment needed.`}</p>
+      <p>{`Organizer and Creator membership, game hosting and 3D Card Squeeze are free for ${week.days} days. No payment needed.`}</p>
       <button type="button" className="mp-button mp-button-primary mp-button-large" disabled={busy} onClick={onStart}>
         {busy ? 'Starting…' : 'Start my free week'}
       </button>
