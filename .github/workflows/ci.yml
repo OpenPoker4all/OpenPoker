@@ -304,6 +304,7 @@ jobs:
         run: node tools/contributor-browser-smoke.mjs
 
       - name: Verify password reset with a recovery code in Chrome
+        timeout-minutes: 5
         run: node tools/account-recovery-browser-smoke.mjs
 
       - name: Verify startup and voluntary GitHub consent in Chrome
