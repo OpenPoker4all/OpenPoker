@@ -27,7 +27,7 @@ jobs:
       run:
         working-directory: app
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Verify private admin tunnel settings offline
         run: bash ../deploy/admin-tunnel.test.sh
@@ -35,11 +35,11 @@ jobs:
       - name: Verify deploy refuses a commit older than the live one offline
         run: bash ../deploy/deploy-older-commit.test.sh
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           version: 10.32.1
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '26'
           cache: pnpm
@@ -64,7 +64,7 @@ jobs:
 
       - name: Save bound satellite hands and ticket evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: satellite-bound-guest-replay
           path: ${{ runner.temp }}/satellite-bound.json*
@@ -72,7 +72,7 @@ jobs:
 
       - name: Save seven-player satellite hands and wallet evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: satellite-paid-guest-replay
           path: ${{ runner.temp }}/satellite-paid-guest.json*
@@ -99,7 +99,7 @@ jobs:
           node ../research/tournament-audit/flip-nine-paid.mjs "$RUNNER_TEMP/flip-nine-paid.json"
 
       - name: Save nine-entrant hands and wallet evidence
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: flip-nine-paid-replay
           path: ${{ runner.temp }}/flip-nine-paid.json
@@ -155,7 +155,7 @@ jobs:
 
       - name: Save large-field hand histories and wallet evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: flip-go-large-field-replays
           path: ${{ runner.temp }}/flip-field*.json
@@ -168,7 +168,7 @@ jobs:
       run:
         working-directory: app
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Test private-preview bundle and admission boundaries
         if: github.repository == 'DansiDanutz/DanGG'
@@ -178,11 +178,11 @@ jobs:
           python3 -m unittest discover -s ../research/private-preview -p 'test_*.py'
           python3 -m unittest discover -s ../deploy -p '*_test.py'
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           version: 10.32.1
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '26'
           cache: pnpm
@@ -208,7 +208,7 @@ jobs:
 
       - name: Save bound satellite phone screenshots
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: bound-satellite-phone-${{ github.run_id }}
           path: ${{ runner.temp }}/bound-satellite-browser
@@ -230,7 +230,7 @@ jobs:
           node tools/verify-flip-spectator-browser.mjs
 
       - name: Upload tournament card review captures
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: tournament-card-review-${{ github.run_id }}
           path: app/artifacts/flip-entry/*-event-*.png
@@ -334,7 +334,7 @@ jobs:
 
       - name: Upload marketplace browser screenshots
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: marketplace-browser-${{ github.run_id }}
           path: |
@@ -374,7 +374,7 @@ jobs:
 
       - name: Upload private-preview runtime
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'DansiDanutz/DanGG'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: private-preview-runtime-${{ github.sha }}
           path: ${{ runner.temp }}/runtime-bundle.tar.gz
