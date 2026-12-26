@@ -97,6 +97,26 @@ test('a refund never takes credit the organizer paid for', () => {
   assert.equal(f.balance(), 1000, 'only the 30 cents of bonus still unspent are taken back');
 });
 
+test('one charge uses up one bonus, not every bonus before it', () => {
+  const f = fixture();
+  const orders = [f.pay(FIRST_PLAYER, 500), f.pay(FIRST_PLAYER + 1, 500)];
+  f.spend(100);
+  for (const order of orders) f.refund(order, 500);
+  assert.equal(f.balance(), 0, 'both entries were refunded, so the unspent bonus goes back');
+});
+
+test('a bonus earned after a charge is still taken back in full', () => {
+  const f = fixture();
+  const spent = f.pay(FIRST_PLAYER, 500);
+  f.spend(100);
+  const later = f.pay(FIRST_PLAYER + 1, 500);
+  f.topUp(300);
+  f.refund(later, 500);
+  assert.equal(f.balance(), 300);
+  f.refund(spent, 500);
+  assert.equal(f.balance(), 300);
+});
+
 test('a refund never takes a coupon the organizer redeemed after spending the bonus', () => {
   const f = fixture();
   const order = f.pay(FIRST_PLAYER, 500);

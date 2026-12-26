@@ -669,17 +669,21 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     const cents = Math.min(FIRST_ENTRY_BONUS_MAX_CENTS, platformShareCents);
     if (mode === 'enforce' && cents > 0) addCredits(organizerId,cents,'first-paid-entry:' + uid(playerId),'house_credit',orderId);
   }
-  /**
-   * Take back an entry's bonus after a refund. Service charges since the bonus count as spending it first,
-   * so credit from anywhere else, such as a coupon redeemed later, is never touched. Returns what was taken.
-   */
+  /** First-entry bonuses not used up yet: each service charge uses the bonuses held at that moment first. */
+  function unspentBonusCents(id) {
+    let unspent = 0;
+    for (const { kind, amount_cents } of db.prepare('SELECT kind,amount_cents FROM organizer_billing_ledger WHERE user_id=? ORDER BY id').iterate(id)) {
+      if (kind === 'house_credit') unspent += amount_cents;
+      else if (amount_cents < 0 && !['chip_pack','credit_refund_reserved'].includes(kind)) unspent = Math.max(0, unspent + amount_cents);
+    }
+    return unspent;
+  }
+  /** Take back an entry's bonus after a refund, but no other credit, such as a coupon redeemed later. Returns what was taken. */
   function reverseHouse({ organizerId, orderId }) {
     if (!db.isTransaction) fail('Invalid entry bonus reversal.');
-    const bonus = db.prepare("SELECT id,amount_cents,reference FROM organizer_billing_ledger WHERE user_id=? AND kind='house_credit' AND resource_id=?").get(organizerId,orderId);
+    const bonus = db.prepare("SELECT amount_cents,reference FROM organizer_billing_ledger WHERE user_id=? AND kind='house_credit' AND resource_id=?").get(organizerId,orderId);
     if (!bonus) return 0;
-    const spent = db.prepare(`SELECT COALESCE(-SUM(amount_cents),0) cents FROM organizer_billing_ledger WHERE user_id=? AND id>? AND amount_cents<0
-      AND kind NOT IN ('chip_pack','credit_refund_reserved','house_credit_reversed')`).get(organizerId,bonus.id).cents;
-    const cents = Math.min(bonus.amount_cents - spent, serviceOnlyCents(db,organizerId));
+    const cents = Math.min(bonus.amount_cents, unspentBonusCents(organizerId), serviceOnlyCents(db,organizerId));
     if (cents > 0) {
       db.prepare('UPDATE organizer_billing_accounts SET balance_cents=balance_cents-? WHERE user_id=?').run(cents,organizerId);
       journal(organizerId,'house_credit_reversed',-cents,bonus.reference + ':reversed',orderId);
