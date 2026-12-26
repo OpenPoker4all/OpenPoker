@@ -32,6 +32,57 @@ See the [feature tour](docs/FEATURES.md) for the full list.
 We built it, and we want your feedback: [tell us what's missing](https://github.com/OpenPoker4all/OpenPoker/issues).
 Images are AI-generated and the narration is an AI version of the founder's voice. 18+.
 
+## See it in action
+
+![Poker table with the player to act, bet sizes and Fold, Call and Raise buttons](docs/images/table.webp)
+
+| Lobby | Tournaments |
+| --- | --- |
+| ![Lobby with Hold'em stakes and a live table preview](docs/images/lobby.webp) | ![Tournament list with buy-ins, prizes and filters](docs/images/tournaments.webp) |
+| **Casino** | **Club directory** |
+| ![Casino with table games and slots](docs/images/casino.webp) | ![Directory where players find an organizer's club](docs/images/organizers.webp) |
+
+The same account works on a phone, in the browser or as an installed app.
+
+<p align="center">
+  <img src="docs/images/phone-lobby.webp" alt="Phone lobby with a card for each poker game" width="240">
+  <img src="docs/images/phone-table.webp" alt="Phone poker table in portrait with betting controls" width="240">
+  <img src="docs/images/phone-tournaments.webp" alt="Phone tournament list with a registration card" width="240">
+</p>
+
+All screenshots use local demo data.
+
+## Organizers, creators and the marketplace
+
+Players can play free without any of this. OpenPlayers.live adds three connected parts for people
+who want to run a club or build for one.
+
+### Organizers run clubs
+
+An organizer gets a club page, approves members, and hosts private cash tables, tournaments and
+Spin & Go games. Each club has its own Cash Chips, which work only in that club. Membership is
+$9 a month, and the app shows each hosting fee before you confirm.
+**[Read the organizer guide](docs/FOR-ORGANIZERS.md)**
+
+![Organizer workspace with club overview, members, games, transfers and payments](docs/images/organizer-workspace.webp)
+
+### Creators build plugins
+
+A creator builds a game, theme or tool, tests it free with Play Money, and opens a pull request.
+Contributing is free. An official listing needs a $9 a month Creator membership and a review.
+Creators who sell a plugin are paid directly by the organizer; OpenPlayers takes a 20% commission.
+**[Read the creator guide](docs/FOR-CREATORS.md)**
+
+![Creator Studio with plugin submission and release requirements](docs/images/creator-workspace.webp)
+
+### The marketplace connects them
+
+Organizers browse reviewed plugins and services, see who made each one and what it costs, and
+choose what to add to their club. Browsing is free, and sending a request does not charge anyone.
+**[Read the marketplace guide](docs/MARKETPLACE-GUIDE.md)**
+
+![Marketplace catalog with organizer tools and extensions](docs/images/marketplace.webp)
+
 ## Quick start
 
 You need [Node.js 26+](https://nodejs.org/en/download) and

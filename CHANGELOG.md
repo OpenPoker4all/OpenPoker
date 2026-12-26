@@ -6,6 +6,14 @@
 - **A shorter README.** The feature tour moved to `docs/FEATURES.md`, and environment variables and
   local accounts moved to `docs/CONFIGURATION.md`.
 
+## Screenshots and clearer guides
+
+- **The README now shows the app** on desktop and phone, and introduces organizers, creators and
+  the marketplace.
+- **The organizer, creator and marketplace guides are rewritten** to match what the service does
+  today, including which steps the team confirms by hand.
+- `app/tools/capture-docs-screenshots.mjs` retakes the screenshots from local demo data.
+
 ## Newer Electron for the desktop app
 
 - **The desktop app now runs on Electron 45** (was 38, which no longer gets security fixes). It needs
