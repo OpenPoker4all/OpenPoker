@@ -43,6 +43,8 @@ function transaction(db, fn) {
   catch (error) { db.exec('ROLLBACK'); throw error; }
 }
 
+const FIRST_ENTRY_BONUS_MAX_CENTS = 100;
+
 // Replay only on refund/pack requests. Service charges use grants first, in ledger order.
 // A later grant cannot restore paid funds that were already spent.
 export function serviceOnlyCents(db,id) {
@@ -662,20 +664,39 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     addCredits(id,promo.amount_cents,'promo:' + claim.lastInsertRowid,'promotional_credit');
     return {amountCents:promo.amount_cents};
   });
-  function grantHouse(organizerId,playerId) {
-    if (mode === 'enforce') addCredits(organizerId,100,'first-paid-entry:' + uid(playerId),'house_credit');
+  /** A player's first paid entry earns its organizer the platform's share of it, never more: a larger bonus could be farmed. */
+  function grantHouse({ organizerId, playerId, orderId, platformShareCents }) {
+    const cents = Math.min(FIRST_ENTRY_BONUS_MAX_CENTS, platformShareCents);
+    if (mode === 'enforce' && cents > 0) addCredits(organizerId,cents,'first-paid-entry:' + uid(playerId),'house_credit',orderId);
+  }
+  /**
+   * Take back an entry's bonus after a refund. Service charges since the bonus count as spending it first,
+   * so credit from anywhere else, such as a coupon redeemed later, is never touched. Returns what was taken.
+   */
+  function reverseHouse({ organizerId, orderId }) {
+    if (!db.isTransaction) fail('Invalid entry bonus reversal.');
+    const bonus = db.prepare("SELECT id,amount_cents,reference FROM organizer_billing_ledger WHERE user_id=? AND kind='house_credit' AND resource_id=?").get(organizerId,orderId);
+    if (!bonus) return 0;
+    const spent = db.prepare(`SELECT COALESCE(-SUM(amount_cents),0) cents FROM organizer_billing_ledger WHERE user_id=? AND id>? AND amount_cents<0
+      AND kind NOT IN ('chip_pack','credit_refund_reserved','house_credit_reversed')`).get(organizerId,bonus.id).cents;
+    const cents = Math.min(bonus.amount_cents - spent, serviceOnlyCents(db,organizerId));
+    if (cents > 0) {
+      db.prepare('UPDATE organizer_billing_accounts SET balance_cents=balance_cents-? WHERE user_id=?').run(cents,organizerId);
+      journal(organizerId,'house_credit_reversed',-cents,bonus.reference + ':reversed',orderId);
+    }
+    return cents;
   }
   function redeemCredit(id, cents, reference) {
     addCredits(id,cents,reference,'coupon_credit');
   }
-  function addCredits(id, cents, reference, kind) {
+  function addCredits(id, cents, reference, kind, resource = null) {
     enabled();
     user(id);
     if (!db.isTransaction || !Number.isSafeInteger(cents) || cents <= 0 || balance(id) > MAX_CENTS - cents)
       fail('Cannot add this coupon to your credit balance.');
     ensure(id);
     db.prepare('UPDATE organizer_billing_accounts SET balance_cents=balance_cents+? WHERE user_id=?').run(cents,id);
-    journal(id, kind, cents, reference, null);
+    journal(id, kind, cents, reference, resource);
   }
   function wallet(id, before) {
     user(id);
@@ -693,5 +714,5 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     user(id);
     return db.prepare('SELECT * FROM organizer_billing_ledger WHERE user_id=? ORDER BY id DESC LIMIT 100').all(id);
   }
-  return { startFreeWeek, grantHouse, welcome, claimWelcome, createPromo, listPromos, claimPromo, stopPromo, wallet, redeemCredit, membershipActive: (id, role) => access(id, role).active, grantEntryFeeCredit, reverseEntryFeeCredit, mode, tariffs: ORGANIZER_TARIFFS, ecosystemTariffs: ECOSYSTEM_TARIFFS, account, credit, reserveCreditRefund, markCreditRefundPaid, cancelCreditRefund, getCreditRefund, listCreditRefunds, setAutoRenew, renewDue, subscribe, squeeze3dAccount, purchaseSqueeze3d, requireMembership, setup, replay, replayTableEdit, cashSession, startCash, canStartCashOnFirstDeal, startCashOnFirstDeal, editCashTable, chargeTournamentEntrants, chargeTournamentEntry, stopCash, tickCash, canDeal, reschedule, history };
+  return { startFreeWeek, grantHouse, reverseHouse, welcome, claimWelcome, createPromo, listPromos, claimPromo, stopPromo, wallet, redeemCredit, membershipActive: (id, role) => access(id, role).active, grantEntryFeeCredit, reverseEntryFeeCredit, mode, tariffs: ORGANIZER_TARIFFS, ecosystemTariffs: ECOSYSTEM_TARIFFS, account, credit, reserveCreditRefund, markCreditRefundPaid, cancelCreditRefund, getCreditRefund, listCreditRefunds, setAutoRenew, renewDue, subscribe, squeeze3dAccount, purchaseSqueeze3d, requireMembership, setup, replay, replayTableEdit, cashSession, startCash, canStartCashOnFirstDeal, startCashOnFirstDeal, editCashTable, chargeTournamentEntrants, chargeTournamentEntry, stopCash, tickCash, canDeal, reschedule, history };
 }

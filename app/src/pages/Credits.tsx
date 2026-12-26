@@ -9,6 +9,7 @@ import './credits.css';
 
 const names: Record<string,string> = {
   promotional_credit:'Promotional coupon', welcome_credit:'Welcome Coupon', house_credit:'First paid Club entry bonus',
+  house_credit_reversed:'Entry bonus returned after a refund',
   coupon_credit:'Coupon redeemed', credit_topup:'Credits added',
   credit_refund_reserved:'Refund reserved', credit_refund_cancelled:'Refund cancelled',
   squeeze_3d:'3D Squeeze', setup:'Game setup', cash_hour:'Table hosting',
