@@ -26,6 +26,7 @@ import { GGCare } from './pages/Ocean';
 import { Honeymoon } from './pages/Honeymoon';
 import { MobileNav } from './components/MobileNav';
 import { InstallApp } from './pages/InstallApp';
+import { SignupRecovery } from './components/SignupRecovery';
 import { LoadingScreen } from './components/splash/LoadingScreen';
 import { Reconnect } from './pages/Reconnect';
 import { FirstLaunch } from './components/FirstLaunch';
@@ -106,7 +107,7 @@ export default function App() {
 }
 
 function AppContent() {
-  const { route, navigate, toasts, dismissToast, loading, user, guest, splashDone, meta, installGate, authOffline, firstLaunch } = useApp();
+  const { route, navigate, toasts, dismissToast, loading, user, guest, splashDone, meta, installGate, authOffline, firstLaunch, signupCode } = useApp();
   const { lang } = useI18n();
   const tenantSubdomain = useMemo(() => resolveTenantSubdomain(), []);
 
@@ -191,7 +192,8 @@ function AppContent() {
   if (installGate && !publicTenant) {
     return (
       <ScaleStage>
-        <InstallApp />
+        {/* The code first: installing leaves this page, and the code with it. */}
+        {signupCode ? <SignupRecovery /> : <InstallApp />}
       </ScaleStage>
     );
   }
@@ -199,7 +201,7 @@ function AppContent() {
   return (
     <ScaleStage>
       {page}
-      {firstLaunch && !publicTenant && <FirstLaunch />}
+      {signupCode ? <SignupRecovery /> : firstLaunch && !publicTenant && <FirstLaunch />}
       <MobileNav />
       <QuickMenu />
       {user && <SeatOfferModal />}

@@ -41,6 +41,9 @@ type AppState = {
   navigate: (to: string) => void;
   login: (login: string, pw: string) => Promise<void>;
   acceptSession: (res: { token: string; user: User }) => void;
+  /** The recovery code of an account made just now, until the player says they kept it. */
+  signupCode: string;
+  dismissSignupCode: () => void;
   register: (data: { login: string; nick: string; password: string; email?: string }) => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: (attempts?: number) => Promise<void>;
@@ -411,11 +414,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const login = useCallback(async (loginId: string, pw: string) => { acceptSession(await api.login(loginId, pw)); }, [acceptSession]);
 
+  const [signupCode, setSignupCode] = useState('');
+  const dismissSignupCode = useCallback(() => setSignupCode(''), []);
   const register = useCallback(async (data: { login: string; nick: string; password: string; email?: string }) => {
     const returnTo = marketplaceAuthDestination(currentRoute());
     const res = await api.register(data);
     markEntered();
     setToken(res.token);
+    // Now is when the password is known and the player is here. Without a code the account still works, and one
+    // can be made later in Account security.
+    try { setSignupCode((await api.createRecoveryCode(data.password)).code); }
+    catch (error) { console.warn('No recovery code at sign-up', error); }
     setCookieSessionActive(true);
     localStorage.removeItem('ggpoker.guest');
     setGuest(false);
@@ -438,6 +447,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem('ggpoker.guest');
     setGuest(false);
     setUser(null);
+    setSignupCode('');
     setAuthOffline(false);
     navigate('/');
   }, [navigate]);
@@ -459,12 +469,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo<AppState>(() => ({
-    user, guest, enterGuest, loading, route, navigate, login, acceptSession, register, logout, refreshUser, setUser,
+    user, guest, enterGuest, loading, route, navigate, login, acceptSession, signupCode, dismissSignupCode, register, logout, refreshUser, setUser,
     toasts, toast, dismissToast, soundOn, toggleSound, animations,
     setAnimations: (v: boolean) => { setAnimations(v); localStorage.setItem('ggpoker.animations', v ? '1' : '0'); },
     openingTable, setOpeningTable, meta, demoAccount, brand, refreshBrand, splashDone, dmUnread,
     installGate, finishInstall, dismissInstall, authOffline, firstLaunch, dismissFirstLaunch,
-  }), [user, guest, enterGuest, loading, route, navigate, login, acceptSession, register, logout, refreshUser, toasts, toast, dismissToast, soundOn, toggleSound, animations, openingTable, meta, demoAccount, brand, refreshBrand, splashDone, dmUnread, installGate, finishInstall, dismissInstall, authOffline, firstLaunch, dismissFirstLaunch]);
+  }), [user, guest, enterGuest, loading, route, navigate, login, acceptSession, signupCode, dismissSignupCode, register, logout, refreshUser, toasts, toast, dismissToast, soundOn, toggleSound, animations, openingTable, meta, demoAccount, brand, refreshBrand, splashDone, dmUnread, installGate, finishInstall, dismissInstall, authOffline, firstLaunch, dismissFirstLaunch]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

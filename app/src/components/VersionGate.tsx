@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { APP_BUILD, APP_VERSION, buildLabel } from '../lib/version';
-import { dropStaleCaches, isCurrentVersion, readServerVersion, reloadForBuild, type ServerVersion } from '../lib/versionCheck';
+import { dropStaleCaches, isCurrentVersion, readServerVersion, reloadForBuild, showsOneTimeCode, type ServerVersion } from '../lib/versionCheck';
 
 type Phase = 'checking' | 'ready' | 'updating' | 'blocked';
 
@@ -45,6 +45,10 @@ export function VersionGate({ children }: { children: React.ReactNode }) {
       return;
     }
     if (deferOnTable && isTableRoute()) {
+      lastCheck.current = 0;
+      return;
+    }
+    if (showsOneTimeCode()) {
       lastCheck.current = 0;
       return;
     }

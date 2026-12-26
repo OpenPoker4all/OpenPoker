@@ -20,16 +20,19 @@ try {
   const account = (await srv.post('/api/auth/register', { body: { login: 'forgetful', nick: 'Forgetful', password: OLD } })).data;
   const app = path.resolve(import.meta.dirname, '..');
   web = await createServer({ root: app, configFile: path.join(app, 'vite.config.ts'), envDir: srv.dataDir, cacheDir: path.join(srv.dataDir, 'vite'),
+    // An earlier build in this checkout must not make the page update itself halfway.
+    plugins: [{ name: 'dev-version', configureServer: (server) => { server.middlewares.use('/api/version', (_req, res) => { res.setHeader('content-type', 'application/json'); res.end('{"version":"dev","build":"dev"}'); }); } }],
     optimizeDeps: { noDiscovery: true, include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime'] },
     server: { host: '127.0.0.1', port: webPort, strictPort: true, open: false, proxy: { '/api': { target: srv.base, changeOrigin: true }, '/ws': { target: srv.base.replace('http:', 'ws:'), ws: true, changeOrigin: true } } } });
   await web.listen();
   const url = web.resolvedUrls.local[0], mac = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
   browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || (existsSync(mac) ? mac : execFileSync('which', ['google-chrome'], { encoding: 'utf8' }).trim()), headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
-  const open = async (route, token) => {
+  const open = async (route, token, width = 1280) => {
     page = await (await browser.createBrowserContext()).newPage();
     page.on('pageerror', (e) => errors.push(e.message));
+    // Before the page script is set: changing to a phone loads the empty page again, where storage is refused.
+    await page.setViewport({ width, height: 900, ...(width < 768 ? { isMobile: true, hasTouch: true } : {}) });
     await page.evaluateOnNewDocument((token) => { if (token) localStorage.setItem('ggpoker.token', token); sessionStorage.setItem('ggpoker.entered', '1'); localStorage.setItem('ggpoker.welcomeSeen', '1'); }, token);
-    await page.setViewport({ width: 1280, height: 900 });
     await page.goto(url + '#' + route);
     await page.waitForSelector('.ls', { hidden: true }); // The loading screen takes no typing behind it.
   };
@@ -88,6 +91,26 @@ try {
   await page.waitForFunction(() => !document.querySelector('.login2') && localStorage.getItem('ggpoker.token'), { polling: 100 });
   const signIn = async (password) => (await srv.post('/api/auth/login', { body: { login: 'forgetful', password } })).status;
   assert.deepEqual([await signIn(OLD), await signIn(NEW)], [400, 200]);
+
+  // A new account is shown its code once, before anything else, and the code works.
+  for (const [name, width] of [['desktopnew', 1280], ['phonenew', 390]]) {
+    await open('/login', null, width);
+    if (width < 768) await press('Create account');
+    else await page.evaluate(() => [...document.querySelectorAll('[role="tab"]')].find((tab) => tab.textContent.trim() === 'Create account').click());
+    await fill('#login-id', name); await fill('#login-nick', name); await fill('#login-password', OLD);
+    await press('Create account & play→');
+    await page.waitForSelector('.signup-recovery .recovery-code');
+    const first = await page.$eval('.signup-recovery .recovery-code', (e) => e.textContent);
+    // The page fades in after signing up; picture it at rest.
+    await page.waitForFunction(() => !document.documentElement.matches(':active-view-transition'), { polling: 100 });
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    await page.screenshot({ path: path.join(artifacts, `signup-${width}.png`) });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `sign-up code fits at ${width}px`);
+    await press('I have saved it, continue');
+    await page.waitForFunction(() => !document.querySelector('.signup-recovery'), { polling: 100 });
+    const back = await srv.post('/api/auth/recover', { body: { login: name, code: first, password: NEW } });
+    assert.equal(back.status, 200, JSON.stringify(back.data));
+  }
   assert.deepEqual(errors, []);
   console.log(JSON.stringify({ ok: true, artifacts }));
 } catch (error) {
@@ -96,3 +119,5 @@ try {
 } finally {
   await browser?.close(); await web?.close(); await srv?.stop();
 }
+// Only a passed run gets here. The page server can leave its compiler connected, which would keep this process open.
+process.exit(0);

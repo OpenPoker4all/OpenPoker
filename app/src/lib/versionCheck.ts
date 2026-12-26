@@ -21,6 +21,14 @@ export function isCurrentVersion(server: ServerVersion): boolean {
   return server.version === APP_VERSION && server.build === APP_BUILD;
 }
 
+/**
+ * A recovery code is on screen. It is shown only once, and a player who comes back from saving it elsewhere
+ * is just when the app looks for an update: the update waits for the next look.
+ */
+export function showsOneTimeCode(page: Pick<Document, 'querySelector'> = document): boolean {
+  return page.querySelector('.recovery-code') !== null;
+}
+
 export async function dropStaleCaches(): Promise<void> {
   try {
     if ('caches' in window) {

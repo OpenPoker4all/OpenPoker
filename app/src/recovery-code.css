@@ -5,3 +5,5 @@
 .recovery-actions .btn { min-height: 44px; }
 .recovery-support { margin-top: 16px !important; }
 .login2-modal-close.recovery-skip { width: 100%; height: 44px; margin-top: 12px; border: 1px solid #363134; background: transparent; }
+/* Above the page and its dialogs, below the loading and update screens. */
+.signup-recovery { z-index: 1500; }
