@@ -8,5 +8,5 @@
 
 ## Contributor License Agreement
 
-- [ ] I have read [docs/CLA.md](docs/CLA.md) and I sign the Contributor License
+- [ ] I have read [docs/CLA.md](https://github.com/OpenPoker4all/OpenPoker/blob/main/docs/CLA.md) and I sign the Contributor License
       Agreement for this contribution.

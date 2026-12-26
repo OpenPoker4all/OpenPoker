@@ -49,7 +49,7 @@ test('text the table, the lobby and Tournaments show is translated', () => {
 
 test('names of files, internal keys, addresses and ambiguous single words stay as they are', () => {
   const keys = Object.keys(read('ro'));
-  for (const english of ['Button', 'Main', 'Enter', 'ON', 'OFF', 'for', 'turn', 'help@dangg.live', 'room_dark.png', 'official-classic-four', '#freeroll']) {
+  for (const english of ['Button', 'Main', 'Enter', 'ON', 'OFF', 'for', 'turn', 'help@openplayers.live', 'room_dark.png', 'official-classic-four', '#freeroll']) {
     assert.ok(!keys.includes(english), `"${english}" must not be translated`);
   }
   assert.deepEqual(keys.filter((english) => /[@_]|\.png$|^#/.test(english)), []);

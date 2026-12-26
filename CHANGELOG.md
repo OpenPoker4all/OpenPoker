@@ -1,3 +1,11 @@
+## openplayers.live everywhere
+
+- **Help and support addresses now end in @openplayers.live** on the login help and the home page.
+- **The documentation, examples and deployment templates use openplayers.live.** The old address
+  dangg.live keeps redirecting, and older desktop apps still work on it.
+- **A shorter README.** The feature tour moved to `docs/FEATURES.md`, and environment variables and
+  local accounts moved to `docs/CONFIGURATION.md`.
+
 ## Newer Electron for the desktop app
 
 - **The desktop app now runs on Electron 45** (was 38, which no longer gets security fixes). It needs
@@ -318,9 +326,9 @@ The block is hidden when there are none.
 
 # Changelog
 
-Notable changes to DanGG, newest first. Dates are local (Europe/Bucharest).
+Notable changes to OpenPlayers (named DanGG until the rename), newest first. Dates are local (Europe/Bucharest).
 The project started as a local desktop clone and became the live play-money room at
-[dangg.live](https://dangg.live).
+[openplayers.live](https://openplayers.live).
 
 ## 2026-11-13
 
