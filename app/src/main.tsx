@@ -1,3 +1,4 @@
+import { showsOneTimeCode } from './lib/versionCheck';
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
@@ -167,7 +168,8 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   const hadController = Boolean(navigator.serviceWorker.controller);
   let refreshing = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController || refreshing) return;
+    // With a one-time code on screen the version check brings the update later.
+    if (!hadController || refreshing || showsOneTimeCode()) return;
     refreshing = true;
     // A new worker means a new app build; reload once so the phone leaves the
     // old cached bundle behind.
