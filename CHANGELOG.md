@@ -12,7 +12,12 @@
   the marketplace.
 - **The organizer, creator and marketplace guides are rewritten** to match what the service does
   today, including which steps the team confirms by hand.
-- `app/tools/capture-docs-screenshots.mjs` retakes the screenshots from local demo data.
+- **Framed screenshots** of the table, Omaha, slots, roulette and phones, and a social preview card.
+  `app/tools/capture-docs-screenshots.mjs` and `app/tools/frame-docs-screenshots.mjs` retake them from
+  local demo data.
+- **The repository has a security policy, code of conduct, support page, issue forms and a
+  documentation index.**
+- **The lobby's player count fits its pill** when a stake lists its bots.
 
 ## Newer Electron for the desktop app
 

@@ -1,11 +1,26 @@
+<h1 align="center">OpenPoker</h1>
+
+<p align="center"><b>Open-source poker, slots and club platform.</b><br>
+Play free, run your own club, or build for one.</p>
+
 <p align="center">
-  <a href="https://openplayers.live"><img src="app/public/assets/brand/og-card.jpg" alt="OpenPlayers: community poker with a real table feel" width="720"></a>
+  <a href="https://github.com/OpenPoker4all/OpenPoker/actions/workflows/ci.yml"><img src="https://github.com/OpenPoker4all/OpenPoker/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
+  <a href="https://github.com/OpenPoker4all/OpenPoker/releases/latest"><img src="https://img.shields.io/github/v/release/OpenPoker4all/OpenPoker?color=c9962f" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg" alt="License: AGPL-3.0-only"></a>
+  <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/pull_requests-welcome-2e8b57.svg" alt="Pull requests welcome"></a>
 </p>
 
-# OpenPoker
+<p align="center">
+  <a href="https://openplayers.live"><b>Play now</b></a> ·
+  <a href="#quick-start">Run it locally</a> ·
+  <a href="docs/README.md">Documentation</a> ·
+  <a href="CONTRIBUTING.md">Contribute</a> ·
+  <a href="SUPPORT.md">Get help</a>
+</p>
 
-[![CI](https://github.com/OpenPoker4all/OpenPoker/actions/workflows/ci.yml/badge.svg)](https://github.com/OpenPoker4all/OpenPoker/actions/workflows/ci.yml)
-[![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)](LICENSE)
+<p align="center">
+  <a href="https://openplayers.live"><img src="docs/images/hero.webp" alt="A Hold'em hand on the flop, on the desktop app and on a phone"></a>
+</p>
 
 OpenPoker is an open-source poker, slots and club platform. It includes the game server,
 the web and phone client, and the macOS desktop app. Everything can be played with free
@@ -34,21 +49,19 @@ Images are AI-generated and the narration is an AI version of the founder's voic
 
 ## See it in action
 
-![Poker table with the player to act, bet sizes and Fold, Call and Raise buttons](docs/images/table.webp)
-
 | Lobby | Tournaments |
 | --- | --- |
 | ![Lobby with Hold'em stakes and a live table preview](docs/images/lobby.webp) | ![Tournament list with buy-ins, prizes and filters](docs/images/tournaments.webp) |
+| **Hold'em** | **Pot-Limit Omaha** |
+| ![Hold'em table on the flop with bet sizes and Fold, Check and Bet buttons](docs/images/table.webp) | ![Omaha table with four hole cards on the flop](docs/images/omaha-table.webp) |
+| **Slots** | **Roulette** |
+| ![Olympus Gold slot with five reels and a Spin button](docs/images/slots.webp) | ![Roulette wheel, betting board and chips](docs/images/roulette.webp) |
 | **Casino** | **Club directory** |
 | ![Casino with table games and slots](docs/images/casino.webp) | ![Directory where players find an organizer's club](docs/images/organizers.webp) |
 
 The same account works on a phone, in the browser or as an installed app.
 
-<p align="center">
-  <img src="docs/images/phone-lobby.webp" alt="Phone lobby with a card for each poker game" width="240">
-  <img src="docs/images/phone-table.webp" alt="Phone poker table in portrait with betting controls" width="240">
-  <img src="docs/images/phone-tournaments.webp" alt="Phone tournament list with a registration card" width="240">
-</p>
+![Phone lobby, poker table and tournament list](docs/images/phones.webp)
 
 All screenshots use local demo data.
 
@@ -155,7 +168,7 @@ the [scale plan](deploy/SCALE-PLAN.md) and [architecture](docs/ARCHITECTURE.md).
 | Creators | [Creator guide](docs/FOR-CREATORS.md), [marketplace guide](docs/MARKETPLACE-GUIDE.md) |
 | Contributors | [Contributing](CONTRIBUTING.md), [open-source guide](docs/OPENPOKER-OPENSOURCE.md), [CI](docs/CI.md) |
 | Operators | [Deployment](deploy/README.md), [configuration](docs/CONFIGURATION.md), [monitoring](deploy/MONITORING.md), [releases](docs/RELEASE.md) |
-| Everyone | [Platform overview](docs/OPENPLAYERS.md), [business model](docs/BUSINESS.md), [roadmap](docs/ROADMAP.md), [changelog](CHANGELOG.md) |
+| Everyone | [All documentation](docs/README.md), [platform overview](docs/OPENPLAYERS.md), [business model](docs/BUSINESS.md), [roadmap](docs/ROADMAP.md), [changelog](CHANGELOG.md) |
 
 ## Money and balances
 
@@ -169,6 +182,9 @@ organizer and a player is the organizer's responsibility.
 Pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first; contributions need a
 DCO sign-off (`git commit -s`) and the [CLA](docs/CLA.md) checkbox. Local testing and ordinary
 contributions are free. Paid marketplace listings need a separate publisher review.
+
+Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md). Report security problems
+privately, as described in the [security policy](SECURITY.md).
 
 ## License
 
