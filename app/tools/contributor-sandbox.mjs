@@ -38,8 +38,9 @@ export function stopOnSignals() {
  * `signal` stops the sandbox at once, during or after startup: the backend runs in its own
  * process group, so a caller that is then force-killed (CI's grace period, Puppeteer's exit on
  * Ctrl-C) cannot rely on close() finishing. The caller still calls close() for the rest.
+ * `env` adds server settings for one caller, such as the bot-filled daily events.
  */
-export async function startSandbox({ onBrowserReserved, signal } = {}) {
+export async function startSandbox({ onBrowserReserved, signal, env = {} } = {}) {
   signal?.throwIfAborted();
   // Created synchronously: a Ctrl-C during startup must find both the folder and its cleanup.
   const directory = mkdtempSync(path.join(tmpdir(), 'openpoker-contributor-'));
@@ -100,7 +101,7 @@ export async function startSandbox({ onBrowserReserved, signal } = {}) {
     const url = `http://127.0.0.1:${webPort}`;
     await onBrowserReserved?.({ port: webPort, url });
     signal?.throwIfAborted();
-    child = spawn(process.execPath, ['server/index.js'], { cwd: app, env: { ...sandboxEnvironment(path.join(directory, 'data'), password), GGPOKER_PUBLIC_ORIGIN: url }, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    child = spawn(process.execPath, ['server/index.js'], { cwd: app, env: { ...sandboxEnvironment(path.join(directory, 'data'), password), GGPOKER_PUBLIC_ORIGIN: url, ...env }, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
     const port = await new Promise((resolve, reject) => {
       let output = '';
       // The wait's own abort listener goes once it settles; stopNow stays attached until close().

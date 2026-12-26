@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { isTableDestination, marketplaceAuthDestination, resolveEntryRoute } from '../src/lib/entryRoute.ts';
+import { isPublicPath, isTableDestination, marketplaceAuthDestination, resolveEntryRoute } from '../src/lib/entryRoute.ts';
 
 test('clean marketplace and owner URLs survive a direct visit or refresh', () => {
   assert.equal(resolveEntryRoute('', '/marketplace', '', '/'), '/marketplace');
@@ -94,4 +94,21 @@ test('a visitor who could not get a guest account is not sent to a table that ne
   const login = readFileSync(new URL('../src/pages/Login.tsx', import.meta.url), 'utf8');
   assert.match(login, /const entered = await enterGuest\(\);/);
   assert.match(login, /entered \|\| !isTableDestination\(target\) \? target : null/);
+});
+
+test('signed-out visitors can open Help & Support, on the main site and on a club address', () => {
+  for (const tenant of [null, 'red-aces']) {
+    assert.equal(isPublicPath(tenant, '/support'), true);
+    assert.equal(isPublicPath(tenant, '/support?from=github'), true);
+    for (const route of ['/creators', '/organizers?club=42', '/c/red-aces']) assert.equal(isPublicPath(tenant, route), true, route);
+    for (const route of ['/supporters', '/support/admin', '/cashier', '/admin', '/my-page', '/?play=1']) assert.equal(isPublicPath(tenant, route), false, route);
+  }
+  // The bare address is the lobby on the main site and the club's own page on a club address.
+  assert.equal(isPublicPath(null, '/'), false);
+  assert.equal(isPublicPath('red-aces', '/'), true);
+});
+
+test('signing in from Help & Support returns there', () => {
+  assert.equal(marketplaceAuthDestination('/login?returnTo=support'), '/support');
+  assert.equal(marketplaceAuthDestination('/support'), '/support');
 });

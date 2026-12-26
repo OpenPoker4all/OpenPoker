@@ -38,6 +38,7 @@ import { Creators } from './pages/Creators';
 import { ClubCasinoSite } from './pages/ClubCasinoSite';
 import { Presentation } from './pages/presentation/Presentation';
 import { useI18n } from './lib/i18n';
+import { isPublicPath } from './lib/entryRoute';
 
 function ScaleStage({ children }: { children: React.ReactNode }) {
   const phoneIsLandscape = () => needsPortrait(screen, window.matchMedia('(pointer: coarse)').matches);
@@ -91,13 +92,6 @@ function resolveTenantSubdomain(): string | null {
   return match[1];
 }
 
-function isPublicTenantPath(tenantSubdomain: string | null, route: string): boolean {
-  const path = route.split('?')[0];
-  if (path === '/' && new URLSearchParams(route.split('?')[1]).get('play') === '1') return false;
-  if (!tenantSubdomain) return path === '/creators' || path === '/organizers' || path.startsWith('/c/');
-  return path === '' || path === '/' || path === '/organizers' || path === '/creators' || path.startsWith('/c/');
-}
-
 function CreatorSubdomainLanding() {
   const { user } = useApp();
   return user && !user.is_guest ? <PlatformWorkspace kind="contributor" /> : <Creators />;
@@ -106,7 +100,7 @@ function CreatorSubdomainLanding() {
 export default function App() {
   const { loading, route, brand } = useApp();
   const tenantSubdomain = useMemo(() => resolveTenantSubdomain(), []);
-  const publicTenant = isPublicTenantPath(tenantSubdomain, route);
+  const publicTenant = isPublicPath(tenantSubdomain, route);
   const path = route.split('?')[0];
   return <LoadingScreen ready={!loading} card={brand.intro} cardWide={brand.introWide} cardMs={brand.introSeconds * 1000} bypass={publicTenant || ['/marketplace', '/presentation'].includes(path)}><AppContent /></LoadingScreen>;
 }
@@ -162,7 +156,7 @@ function AppContent() {
   }, [route, loading, lang]);
 
   const path = route.split('?')[0];
-  const publicTenant = isPublicTenantPath(tenantSubdomain, route);
+  const publicTenant = isPublicPath(tenantSubdomain, route);
 
   // The catalog is public and has its own layout, loading state and account controls.
   // Viewing it never creates a guest player or requires installation of the poker app.

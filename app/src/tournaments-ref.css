@@ -86,9 +86,7 @@
 
 /* The reference keeps a 112px account column; our rail lives on the lobby, so reserve
    the same width here and keep the floating account name off the tab strip. */
-.tref { padding-right: 112px; }
 .app-window:has(.tref) .account-name { display: none; }
-@media (max-width: 1180px) { .tref { padding-right: 0; } }
 
 /* GGPoker tournament format badges (desktop rows + mobile cards) */
 .tref-name-stack { display: flex; flex-direction: column; gap: 3px; min-width: 0; }

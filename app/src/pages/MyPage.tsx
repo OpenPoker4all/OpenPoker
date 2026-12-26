@@ -273,7 +273,7 @@ export function MyPage() {
         <div className="mp-body">
           <aside className="mp-menu" aria-label="Account menu">
             {[
-              { key: 'rewards', label: 'GGPass Account', go: () => navigate('/rewards'), ext: true },
+              { key: 'rewards', label: 'OpenPlayers Pass', go: () => navigate('/rewards'), ext: true },
               { key: 'voice', label: 'My Action Voice', go: () => navigate('/settings'), ext: true },
               { key: 'overview', label: 'My Game Profile', go: () => setTab('overview') },
               { key: 'wallet', label: 'My Wallet', go: () => setTab('wallet') },

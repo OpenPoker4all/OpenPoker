@@ -1,56 +1,76 @@
-# OpenPlayers.live — Player Guide
+# Player guide
 
-Welcome to **OpenPlayers.live** — the open-source social poker, slots, and casino platform built on **OpenPoker** and connected to **Nervix World**.
+How to play on [OpenPlayers.live](https://openplayers.live): the games, the balances, and what
+happens when you join a club.
 
----
+![Poker lobby: game tabs at the top, five Hold'em stakes in the middle, and a preview of the selected table on the right](images/lobby.webp)
 
-## 1. Play Everything Free in Play Money
+## Start playing
 
-You never need to spend real money to play on **OpenPlayers.live**:
-- **Poker Cash Games:** Texas Hold'em, PLO 4/5/6, Short Deck, Rush & Cash, and All-in or Fold.
-- **Tournaments & Spin & Go:** Daily freerolls, Standard MTTs, Bounty Hunters, Mystery Bounty, Satellites, Flip & Go, and 3-player Spin & Go.
-- **Casino & Slots:** Test server-authoritative slots and newly merged community Creator games in free Play Money mode.
-- **Free Reloads & Welcome Bonuses:** Claim daily and weekly Play Money reloads directly in the Cashier.
+1. Open [OpenPlayers.live](https://openplayers.live) and create an account, or enter as a guest.
+2. Choose a game. New accounts receive Play Money, and the Cashier has free reloads if you run
+   out, so there is nothing to buy.
+3. In the poker lobby, press **Seat me** to join a table or **Watch** to look first.
 
-Play Money chips are 100% virtual and have zero monetary value.
+The site works in a phone or computer browser, and you can install it as an app.
 
----
+## What you can play
 
-## 2. Joining an Organizer Club (Organizer Cards)
+| Area | Games |
+| --- | --- |
+| **Cash poker** | Hold'em, Pot-Limit Omaha with 4, 5 or 6 cards, Short Deck, Fast Fold, All-in or Fold |
+| **Tournaments** | Standard, bounty, mystery bounty, satellites, shootouts, Flip & Go, and quick Sit & Go games |
+| **Casino** | Roulette, blackjack, baccarat, Dragon Tiger, Sic Bo and Crash |
+| **Slots** | Six slot games |
 
-Independent hosts ("Organizers") build private clubs inside their **Organizer Card**:
-- Browse clubs in **Organizers** or open a direct club link (`#/organizers?club=<id>`).
-- **Free Clubs ("Knock Knock"):** Request to join and wait for the Organizer's approval.
-- **Club Membership / Subscriptions:** Some clubs offer paid Club Entry or Club Subscription access via the **NervixPay** plugin (which can also unlock the Organizer's 3D salon in **Nervix World**).
+All of them can be played with Play Money.
 
----
+## Your balances
 
-## 3. Understanding Club Cash Chips
+| Balance | Where it works | Value |
+| --- | --- | --- |
+| **Play Money** | Every public game | None: it is free practice money |
+| **Cash Chips** | Only inside the club that issued them | None on OpenPlayers.live |
 
-Inside a private Organizer Club, games may run on **Organizer Cash Chips**:
-- **Isolated per Club:** Cash Chips belonging to Club A work **only** inside Club A — they never mix with Play Money or Club B.
-- **Custom Club Display Unit:** Each Organizer can display a club unit label (such as `PTS`, `USD`, `EUR`, or `RON`) for convenience. Regardless of label, **Cash Chips are virtual club tracking units with no cash value or cashout redemption on OpenPlayers.live**.
-- **2-Way Club Transfers:**
-  - Your Organizer can **Send Cash Chips** to your club wallet so you can sit at private cash tables or buy tournament/Spin tickets.
-  - When you finish playing, you can **Return Cash Chips to Organizer** directly from your wallet.
-- **Transparent Rake & Immutable Table IDs:**
-  - Every private Cash Table has an **immutable Table ID** locked to its exact blinds, buy-in limits, and rake (`2%–5%` capped).
-  - An Organizer cannot secretly change rake mid-game — editing settings always issues a **brand-new Table ID** after hands finish cleanly.
+The two never mix, and one club's Cash Chips cannot be used in another club.
 
----
+## Join a club
 
-## 4. Connected to Nervix World
+Clubs are private communities run by independent organizers.
 
-OpenPlayers.live connects directly to the **OpenPoker Salon (`bld_dangg`)** in **Nervix World** (Fountain Square):
-- Claim **Fountain Square badges** after showcase freerolls and poker sessions.
-- Jump from OpenPlayers.live tables straight into the 3D city salon and return in one click.
+1. Open **Organizers** and choose a club, or follow a link the organizer sent you.
+2. Ask to join. The organizer approves members. Some clubs charge an entry fee, shown before you
+   pay.
+3. Once you are in, the club page lists its tables and tournaments.
 
----
+The organizer can send you Cash Chips for the club's games, and you can return unused chips from
+your wallet. The label beside them, such as `PTS`, is chosen by the club and does not give them a
+cash value. Any payment between you and an organizer is between the two of you: OpenPlayers does
+not carry it out or guarantee it.
 
-## 5. Fairness & Open-Source Transparency
+Each club cash table has a permanent Table ID, tied to its blinds, buy-in and rake. An organizer
+who changes those settings gets a new ID, so the terms cannot change silently.
 
-- Every deck shuffle, hand evaluation, side-pot calculation, and slot spin runs **server-side** using cryptographic randomness.
-- The exact source code running on OpenPlayers.live is publicly inspectable at [`OpenPoker4all/OpenPoker`](https://github.com/OpenPoker4all/OpenPoker).
-- Every bot seat in Play Money lobbies is transparently labelled with a **BOT** badge and automatically yields to real human players.
-- **Why bots?** So there is always a game to practise in. A bot sees only its own cards, compares its chance of winning with the price of a call, and sometimes bluffs. After a hand, press "BOT ?" at the table to see each bot's estimated win chance and the price it faced. Bots learn from hands played only by bots: when they win less often than they expected, they lower that estimate. They do not learn from your hands.
-- **Tournament fields count real entries only.** Bots enter the daily events ahead of the start, and the lobby shows them apart: "2 + 118 BOT". They play for the same Play Money prizes, and one gives up its place when the event is full and a person registers.
+## Bots
+
+Bots keep games running when few people are online.
+
+- They always carry a **BOT** badge.
+- At public tables they give up their seats to people.
+- In tournaments they are counted separately, for example "2 + 118 BOT", and play for the same
+  Play Money prizes. When an event is full and a person registers, a bot gives up its place.
+- A bot sees only its own cards. After a hand, press **BOT ?** to see the winning chance each bot
+  estimated and the price it was offered.
+- Bots learn only from hands played between bots, never from yours.
+
+## Is it fair?
+
+The server shuffles the cards, compares the hands, divides the pots and spins the reels, using
+cryptographic randomness. Your app only shows the result. The
+[source code](https://github.com/OpenPoker4all/OpenPoker) is public, so anyone can check how it
+works.
+
+## Get help
+
+Use the [support page](https://openplayers.live/#/support), or see [support](../SUPPORT.md) for
+the other options. OpenPlayers.live is for adults. Follow the law and age limit where you live.
