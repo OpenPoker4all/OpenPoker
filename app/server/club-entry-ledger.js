@@ -167,7 +167,7 @@ export function createClubEntryLedger({ db, clubs, grantBonus, grantCredit, gran
       if (grantHouse && network !== 'internal' && order.user_id !== order.organizer_id &&
           !db.prepare(`SELECT 1 FROM club_entry_orders o JOIN club_entry_payments p ON p.order_id=o.id
             WHERE o.user_id=? AND o.id<>? AND p.outcome='settled' AND p.network<>'internal' LIMIT 1`).get(order.user_id,order.id)) {
-        grantHouse(order.organizer_id,order.user_id);
+        grantHouse({ organizerId: order.organizer_id, playerId: order.user_id, orderId: order.id, platformShareCents: platformRetained });
       }
       db.prepare("UPDATE club_entry_orders SET status='settled',updated_at=? WHERE id=?").run(ts, order.id);
       return { order: safeOrder(orderById(order.id)), payment: paymentResult(db.prepare('SELECT * FROM club_entry_payments WHERE order_id=?').get(order.id)), applied: true };
