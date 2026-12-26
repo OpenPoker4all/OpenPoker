@@ -97,6 +97,11 @@ class BackupTest(Case):
         os.utime(marker, (NOW.timestamp() - 30 * HOUR,) * 2)
         self.assertIn('offsite-backup-late', ha.offsite_problems(marker, NOW))
 
+    def test_the_pull_script_writes_the_marker_only_after_a_good_pull(self):
+        script = (Path(__file__).parent / 'nano-backup-pull.sh').read_text()
+        self.assertIn(ha.OFFSITE_MARKER.name, script)
+        self.assertGreater(script.index('touch "$DEST/' + ha.OFFSITE_MARKER.name), script.index('FAILED"; exit 1'))
+
 
 class NotifyTest(Case):
     def test_a_problem_is_sent_once_then_daily_then_cleared(self):
@@ -114,6 +119,15 @@ class NotifyTest(Case):
         self.notify({'a': 'First.'})
         self.notify({'a': 'First.', 'b': 'Second.'}, NOW + timedelta(hours=1))
         self.assertIn('Second.', self.sent[-1])
+
+    def test_a_problem_that_returns_is_sent_again_while_another_stays_open(self):
+        self.notify({'a': 'First.', 'b': 'Second.'})
+        self.notify({'b': 'Second.'}, NOW + timedelta(hours=1))
+        self.assertEqual(len(self.sent), 1)
+        self.notify({'a': 'First.', 'b': 'Second.'}, NOW + timedelta(hours=2))
+        self.assertEqual(len(self.sent), 2)
+        self.assertIn('First.', self.sent[-1])
+        self.assertNotIn('Second.', self.sent[-1])
 
     def test_a_failed_send_is_tried_again(self):
         self.assertFalse(self.notify({'a': 'Late.'}, send=lambda message: False))

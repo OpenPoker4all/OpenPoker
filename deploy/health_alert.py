@@ -138,6 +138,9 @@ def notify(problems, state_path, now, send):
     elif known and not problems:
         message = '✅ **OpenPlayers** OK: daily check and backups are well again.'
     else:
+        # Forget what is over, so it is sent again if it comes back.
+        if known.keys() - problems.keys():
+            write_state(state_path, {key: sent for key, sent in known.items() if key in problems})
         return True
     if not send(message[:DISCORD_LIMIT]):
         return False  # The state is left alone, so the next run tries again.

@@ -28,6 +28,9 @@ rsync -az --exclude 'hourly/' \
   -e "ssh -i $KEY -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10" \
   "$HOST:$SRC" "$DEST/" || { echo "$(date -Is) FAILED"; exit 1; }
 
+# health_alert.py reads the time of this file: the last pull that finished.
+touch "$DEST/.last-verified"
+
 # Keep a month locally; Dexter keeps two weeks.
 find "$DEST" -name 'backup-*.db*' -type f -mtime +"$KEEP_DAYS" -delete
 
