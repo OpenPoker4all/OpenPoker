@@ -1,6 +1,6 @@
 # Original OpenPlayers asset set — shared brief
 
-dangg.live currently serves art, fonts and sounds extracted from the GGPoker client. Every
+The site first served art, fonts and sounds extracted from the GGPoker client. Every
 such file must be replaced with an ORIGINAL OpenPlayers asset at the SAME relative path and the
 SAME pixel size (images) so no app code changes are needed (except where a brief says so).
 

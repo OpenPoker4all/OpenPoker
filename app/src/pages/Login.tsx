@@ -317,7 +317,7 @@ export function Login() {
           <div className="login2-modal-card" onClick={(e) => e.stopPropagation()}>
             <h3>Need a hand?</h3>
             <p>OpenPlayers is a play-money poker room. If you are locked out or need a password reset, contact support and include your account ID or nickname.</p>
-            <p className="login2-modal-note">support@dangg.live</p>
+            <p className="login2-modal-note">support@openplayers.live</p>
             <button type="button" autoFocus className="login2-modal-close" onClick={() => setHelpOpen(false)}>Close</button>
           </div>
         </div>

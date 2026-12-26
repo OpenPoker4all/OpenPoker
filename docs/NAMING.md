@@ -9,6 +9,10 @@ The server startup label now says OpenPoker. Fresh desktop profiles use `OpenPla
 sessions or desktop mode. An explicit `GGPOKER_USER_DATA` path continues to take precedence.
 Current layout/engine comments describe behavior rather than calling this a GGPoker clone.
 
+The service address is `openplayers.live`. Use it in new code, documentation and examples.
+`dangg.live` is the legacy address and appears only where it has a job: routing and allowed
+hosts for older desktop apps, tests of that behaviour, and dated records of past work.
+
 Some old strings remain intentionally:
 
 - `GGPOKER_*` environment variables are deployed configuration interfaces.

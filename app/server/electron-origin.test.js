@@ -51,7 +51,7 @@ test("applyAppCspHeaders applies strict CSP only to the app origin and preserves
   assert.equal(applied["content-security-policy"], undefined);
   assert.deepEqual(applied["X-Test"], ["1"]);
 
-  const gamingoEmbedHeaders = { "Content-Security-Policy": ["frame-ancestors https://dangg.live"] };
+  const gamingoEmbedHeaders = { "Content-Security-Policy": ["frame-ancestors https://openplayers.live"] };
   assert.equal(
     applyAppCspHeaders(gamingoEmbedHeaders, "https://rgs.gamingo.partners/embed/v1/play?launch=x", "https://openplayers.live", csp),
     gamingoEmbedHeaders,
@@ -109,6 +109,7 @@ test("Electron Gamingo launch, runtime, frame, domain, and return URL guards sta
 
   assert.equal(isGamingoReturnUrl("https://openplayers.live/#/casino", "http://127.0.0.1:5198"), true);
   assert.equal(isGamingoReturnUrl("https://myclub.openplayers.live/#/cashier", "http://127.0.0.1:5198"), true);
+  // The legacy host still counts as ours: older desktop apps load it directly.
   assert.equal(isGamingoReturnUrl("https://dangg.live/#/casino", "http://127.0.0.1:5198"), true);
   assert.equal(isGamingoReturnUrl("https://evil.example/#/casino", "http://127.0.0.1:5198"), false);
   assert.equal(gamingoReturnTarget("https://openplayers.live/api/marketplace/gamingo/return?to=casino", "http://127.0.0.1:5198"), "/casino");

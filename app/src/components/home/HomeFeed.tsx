@@ -177,7 +177,7 @@ export function HomeFeed({ tables, online, onTarget, onJoin }: Props) {
         <TableCrowd tables={tables} />
         <span className="hf-foot-note">Play money only · no cash value</span>
         <button type="button" onClick={() => navigate('/support')}>Security and Ecology Policy</button>
-        <button type="button" onClick={() => navigate('/support')}>help@dangg.live</button>
+        <button type="button" onClick={() => navigate('/support')}>help@openplayers.live</button>
       </footer>
     </div>
   );

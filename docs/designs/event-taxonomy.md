@@ -56,7 +56,7 @@ daily maintenance job before this table grows without bound.
 Admin only, restricted to the configured admin network:
 
 ```bash
-curl -sS "https://dangg.live/api/admin/analytics?days=7" -H "authorization: Bearer <admin token>"
+curl -sS "https://openplayers.live/api/admin/analytics?days=7" -H "authorization: Bearer <admin token>"
 ```
 
 Response:
