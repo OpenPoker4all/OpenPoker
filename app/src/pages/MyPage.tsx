@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { RecoveryCodePanel } from '../components/RecoveryCode';
 import { DEFAULT_NOTE_COLOR, noteColorHex, noteColorTitle, normalizeLabels } from '../lib/noteColors';
 import { NoteColorPicker } from '../components/NoteColorPicker';
 import { NoteLabelEditor } from '../components/NoteLabelEditor';
@@ -86,6 +87,7 @@ export function MyPage() {
   const [pwdCur, setPwdCur] = useState('');
   const [pwdNew, setPwdNew] = useState('');
   const [pwdBusy, setPwdBusy] = useState(false);
+  const [pwdVersion, setPwdVersion] = useState(0);
 
   // Each list load takes a turn; only the newest may change the list.
   const dmInboxTurn = useRef(0);
@@ -559,13 +561,15 @@ export function MyPage() {
                   <button className="btn btn-red btn-sm" disabled={pwdBusy || !pwdCur || pwdNew.length < 6} onClick={async () => {
                     setPwdBusy(true);
                     try {
-                      await api.changePassword(pwdCur, pwdNew);
-                      toast({ kind: 'success', title: 'Password updated', body: 'Other sessions were signed out.' });
+                      const { recoveryCancelled } = await api.changePassword(pwdCur, pwdNew);
+                      setPwdVersion((n) => n + 1);
+                      toast({ kind: 'success', title: 'Password updated', body: recoveryCancelled ? 'Other sessions were signed out. Make a new recovery code: the old one was cancelled.' : 'Other sessions were signed out.' });
                       setPwdCur(''); setPwdNew('');
                       setSessions((prev) => prev.filter((session) => session.current));
                     } catch (e: any) { toast({ kind: 'error', title: 'Password change failed', body: e.message }); }
                     finally { setPwdBusy(false); }
                   }}>{pwdBusy ? 'Updating…' : 'Change password'}</button>
+                  <RecoveryCodePanel version={pwdVersion} />
                   <div className="panel-title" style={{ marginTop: 18 }}>Two-factor authentication</div>
                   <div className="kv"><span>Status</span><b>Off</b></div>
                   <p className="muted small">Two-factor authentication is not required for this local play-money instance.</p>

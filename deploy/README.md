@@ -234,6 +234,13 @@ ssh dexter 'cd ~/dangro/deploy && ./backup.sh'
 
 Decrypt on the Mac with `tools/backup-decrypt.sh <file>.db.cms` (see `ALWAYS-ON.md`).
 
+## Player password resets
+
+A player with a recovery code (My Page → Account security) resets a forgotten password from the sign-in
+page. Without one, confirm who they are, then use Admin → Users → reset password. A code works once, is
+stored only as a hash, and is cancelled by any password change. Administrator and support accounts cannot
+use one: reset those in Admin.
+
 ## Admin access
 
 Admin uses a separate TLS listener. The game port, including host loopback, refuses admin requests even with a valid admin session. Production without an operator TLS configuration disables admin access. The operator must present the pinned client certificate **and** log in as an application administrator. Root, administrators of Docker, and anyone who obtains the operator private key remain trusted.

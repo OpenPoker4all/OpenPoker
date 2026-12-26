@@ -1,4 +1,5 @@
 import { organizersApi, type ClubOrder } from '../lib/organizers-api';
+import { RecoveryCodePanel } from '../components/RecoveryCode';
 import { ClubCoupons, credits } from '../components/ClubCoupons';
 import { playMoney } from '../lib/tournamentMoney';
 import { appLocale } from '../lib/appLocale';
@@ -393,11 +394,12 @@ function SettingsForm({ tab, draft, stage }: SettingsFormProps) {
     setBettingOptions(next);
     persist('ggpoker.bettingOptions', JSON.stringify(next));
   };
+  const [passwordVersion, setPasswordVersion] = useState(0);
   const changePassword = async () => {
     try {
-      await api.changePassword(currentPw, nextPw);
-      setCurrentPw(''); setNextPw('');
-      toast({ kind: 'success', title: 'Password changed', body: 'Other sessions have been signed out.' });
+      const { recoveryCancelled } = await api.changePassword(currentPw, nextPw);
+      setCurrentPw(''); setNextPw(''); setPasswordVersion((n) => n + 1);
+      toast({ kind: 'success', title: 'Password changed', body: recoveryCancelled ? 'Other sessions were signed out. Make a new recovery code: the old one was cancelled.' : 'Other sessions have been signed out.' });
     } catch (e: any) { toast({ kind: 'error', title: 'Password not changed', body: e.message }); }
   };
 
@@ -692,8 +694,9 @@ function SettingsForm({ tab, draft, stage }: SettingsFormProps) {
             <div className="card">
               <div className="panel-title">Security</div>
               <div className="field"><label>Current password</label><input type="password" placeholder="••••••••" value={currentPw} onChange={(e) => setCurrentPw(e.target.value)} autoComplete="current-password" /></div>
-              <div className="field"><label>New password</label><input type="password" placeholder="At least 4 characters" value={nextPw} onChange={(e) => setNextPw(e.target.value)} autoComplete="new-password" /></div>
-              <button className="btn btn-red btn-sm" disabled={!currentPw || nextPw.length < 4} onClick={changePassword}>Change password</button>
+              <div className="field"><label>New password</label><input type="password" placeholder="At least 6 characters" value={nextPw} onChange={(e) => setNextPw(e.target.value)} autoComplete="new-password" /></div>
+              <button className="btn btn-red btn-sm" disabled={!currentPw || nextPw.length < 6} onClick={changePassword}>Change password</button>
+              <RecoveryCodePanel version={passwordVersion} />
               <div className="panel-title" style={{ marginTop: 20 }} data-settings-anchor="devices">Sessions</div>
               <div className="kv"><span>This device</span><b>macOS · active now</b></div>
               <button className="btn btn-ghost btn-sm" style={{ marginTop: 10 }} onClick={async () => {

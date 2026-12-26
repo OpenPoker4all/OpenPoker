@@ -40,6 +40,7 @@ type AppState = {
   route: string;
   navigate: (to: string) => void;
   login: (login: string, pw: string) => Promise<void>;
+  acceptSession: (res: { token: string; user: User }) => void;
   register: (data: { login: string; nick: string; password: string; email?: string }) => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: (attempts?: number) => Promise<void>;
@@ -391,10 +392,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
   }, [installGate]);
 
-  const login = useCallback(async (loginId: string, pw: string) => {
+  /** Take over a session the server just opened, from a sign-in or a password reset. */
+  const acceptSession = useCallback((res: { token: string; user: User }) => {
     const explicitRoute = resolveEntryRoute(window.location.hash, window.location.pathname, window.location.search, '/');
     const returnTo = marketplaceAuthDestination(explicitRoute);
-    const res = await api.login(loginId, pw);
     markEntered();
     setToken(res.token);
     setCookieSessionActive(true);
@@ -407,6 +408,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (returnTo) navigate(returnTo);
     else navigate(res.user.clubs?.length ? `/c/${res.user.clubs[0].slug}` : landing());
   }, [navigate]);
+
+  const login = useCallback(async (loginId: string, pw: string) => { acceptSession(await api.login(loginId, pw)); }, [acceptSession]);
 
   const register = useCallback(async (data: { login: string; nick: string; password: string; email?: string }) => {
     const returnTo = marketplaceAuthDestination(currentRoute());
@@ -456,12 +459,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo<AppState>(() => ({
-    user, guest, enterGuest, loading, route, navigate, login, register, logout, refreshUser, setUser,
+    user, guest, enterGuest, loading, route, navigate, login, acceptSession, register, logout, refreshUser, setUser,
     toasts, toast, dismissToast, soundOn, toggleSound, animations,
     setAnimations: (v: boolean) => { setAnimations(v); localStorage.setItem('ggpoker.animations', v ? '1' : '0'); },
     openingTable, setOpeningTable, meta, demoAccount, brand, refreshBrand, splashDone, dmUnread,
     installGate, finishInstall, dismissInstall, authOffline, firstLaunch, dismissFirstLaunch,
-  }), [user, guest, enterGuest, loading, route, navigate, login, register, logout, refreshUser, toasts, toast, dismissToast, soundOn, toggleSound, animations, openingTable, meta, demoAccount, brand, refreshBrand, splashDone, dmUnread, installGate, finishInstall, dismissInstall, authOffline, firstLaunch, dismissFirstLaunch]);
+  }), [user, guest, enterGuest, loading, route, navigate, login, acceptSession, register, logout, refreshUser, toasts, toast, dismissToast, soundOn, toggleSound, animations, openingTable, meta, demoAccount, brand, refreshBrand, splashDone, dmUnread, installGate, finishInstall, dismissInstall, authOffline, firstLaunch, dismissFirstLaunch]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
