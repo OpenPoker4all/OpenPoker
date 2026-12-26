@@ -14,12 +14,15 @@ const filled = (value, max) => typeof value === 'string' && value.trim() !== '' 
 const readable = (payment) => PAYMENT_ID.test(payment.id) && filled(payment.transactionId, 200) && filled(payment.network, 80)
   && filled(payment.currencyToken, 80) && UNITS.test(payment.amountReceivedBaseUnits) && Number.isFinite(Date.parse(payment.paidAt));
 
+// A payment that waited for delivery stays in the search until its note says what became of it.
+const UNDELIVERED = "SELECT request_id FROM organizer_payment_reviews WHERE problem='not_delivered' AND resolved_at IS NULL";
+
 function searchedRequests(db, since) {
   return [
     ...db.prepare(`SELECT id,reference,organizer_id,user_id,'funding' kind FROM organizer_funding_requests
-      WHERE payment_link_id IS NOT NULL AND (state='offered' OR (state='paid' AND updated_at>?))`).all(since),
+      WHERE payment_link_id IS NOT NULL AND (state='offered' OR (state='paid' AND updated_at>?) OR id IN (${UNDELIVERED}))`).all(since),
     ...db.prepare(`SELECT id,reference,organizer_id,user_id,'session' kind FROM organizer_session_credits
-      WHERE payment_link_id IS NOT NULL AND (state='awaiting_payment' OR (state='paid' AND updated_at>?))`).all(since),
+      WHERE payment_link_id IS NOT NULL AND (state='awaiting_payment' OR (state='paid' AND updated_at>?) OR id IN (${UNDELIVERED}))`).all(since),
   ];
 }
 

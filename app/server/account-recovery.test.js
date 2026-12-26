@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { openFixtureDb, startServer } from './test-helpers.js';
+import http from 'node:http';
+import { openFixtureDb, sleep, startServer } from './test-helpers.js';
 
 const PASSWORD = 'first-password', NEW_PASSWORD = 'second-password';
 let srv, db;
@@ -111,4 +112,23 @@ test('an administrator signing a player out everywhere also cancels the code', a
   const code = await makeCode(token);
   await ok(srv.post(`/api/admin/users/${user.id}`, { token: admin, body: { action: 'revoke_sessions' } }));
   assert.equal((await recover('signed_out', code)).status, 400);
+});
+
+// A thief with a session and the old password could send the headers, wait for the owner to reset, then the body.
+test('a request held open across a reset cannot use the old password or session', async () => {
+  for (const [login, path, body] of [
+    ['held_code', '/api/account/recovery', { password: PASSWORD }],
+    ['held_change', '/api/password', { current: PASSWORD, next: 'the-thief-has-it' }],
+  ]) {
+    const { token } = await register(login);
+    const code = await makeCode(token), text = JSON.stringify(body), target = new URL(path, srv.base);
+    const answer = new Promise((resolve, reject) => {
+      const req = http.request(target, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', 'content-length': Buffer.byteLength(text) } }, (res) => { res.resume(); res.on('end', () => resolve(res.statusCode)); });
+      req.on('error', reject);
+      req.write(text.slice(0, 5));
+      sleep(300).then(() => recover(login, code)).then((res) => { assert.equal(res.status, 200); req.end(text.slice(5)); }).catch(reject);
+    });
+    assert.equal(await answer, 401, path);
+    assert.equal(await signIn(login, NEW_PASSWORD), 200, 'the owner keeps the account');
+  }
 });
