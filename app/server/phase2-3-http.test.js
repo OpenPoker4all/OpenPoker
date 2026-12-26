@@ -56,6 +56,18 @@ test('Phase 2 & 3 HTTP APIs: signed NervixPay webhook, Tier-2 Slot Plugin Play M
   assert.equal(listedTiers.data.tiers.length, 1);
   assert.equal(listedTiers.data.tiers[0].slug, 'gold');
 
+  const player = await srv.post('/api/auth/register', {
+    body: { login: 'p23_player', nick: 'P23Player', password: 'phase23-password' },
+  });
+  assert.equal(player.status, 200);
+  const denied = await srv.post('/api/organizers/me/tiers', {
+    token: player.data.token,
+    body: { organizerId: host.user.id, actorId: host.user.id, slug: 'gold', name: 'Changed', priceCents: 100 },
+  });
+  assert.equal(denied.status, 403);
+  const after = await srv.get(`/api/organizers/${host.user.id}/tiers`);
+  assert.deepEqual(after.data.tiers, listedTiers.data.tiers);
+
   // 3. Tier-2 Slot Plugin Play Money API (Emerald Orbit)
   const slots = await srv.get('/api/plugins/slots');
   assert.equal(slots.status, 200);

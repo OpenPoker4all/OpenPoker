@@ -438,13 +438,12 @@ async function readRawBody(req, maxBytes = 1_048_576) {
   return Buffer.concat(chunks).toString('utf8');
 }
 
-async function readBody(req) {
+async function readBody(req, maxBytes = 8 * 1024 * 1024) {
   const chunks = [];
   let size = 0;
-  const MAX = 8 * 1024 * 1024;
   for await (const c of req) {
     size += c.length;
-    if (size > MAX) {
+    if (size > maxBytes) {
       const err = new Error('Request body too large');
       err.status = 413;
       throw err;
@@ -3468,7 +3467,14 @@ const server = http.createServer(async (req, res) => {
       }
       if (p === '/api/organizers/me/slug') return json(res,200,tenantSubdomains.setClubSlug({ownerId:actor.id,actorId:actor.id,slug:body.slug}));
       if (p === '/api/organizers/me/chip-unit') return json(res,200,organizerClubs.setChipUnit({ownerId:actor.id,actorId:actor.id,chipUnit:body.chipUnit,chipUnitNote:body.chipUnitNote}));
-      if (p === '/api/organizers/me/tiers') return json(res,200,{tier:clubSubscriptions.upsertTier({organizerId:actor.id,actorId:actor.id,...body})});
+      if (p === '/api/organizers/me/tiers') {
+        const { slug, name, description, period, priceCents, includedClubChips, includesWorldSalon } = body;
+        const tier = clubSubscriptions.upsertTier({
+          organizerId: actor.id, actorId: actor.id,
+          slug, name, description, period, priceCents, includedClubChips, includesWorldSalon,
+        });
+        return json(res, 200, { tier });
+      }
       const reply = p.match(/^\/api\/organizers\/me\/requests\/(\d+)\/respond$/);
       if (reply) return json(res,200,organizerClubs.respond({organizerId:actor.id,actorId:actor.id,userId:Number(reply[1]),decision:({approved:'approve',rejected:'reject'})[body.decision],reviewedAt:body.reviewedAt}));
       if (match?.[2] === 'vote') return json(res,200,organizerClubs.vote({organizerId:Number(match[1]),userId:actor.id,stars:body.stars}));
@@ -3642,8 +3648,12 @@ const server = http.createServer(async (req, res) => {
 
     // ---------- auth ----------
     if (p === '/api/auth/login' && req.method === 'POST') {
-      const body = await readBody(req);
-      const loginKey = String(body.login || '').trim().toLowerCase();
+      const body = await readBody(req, 4 * 1024);
+      const login = String(body?.login || '');
+      const loginKey = login.trim().toLowerCase();
+      if (login.length > 64 || loginKey.length > 64) {
+        return json(res, 400, { error: 'Invalid account ID or password' });
+      }
       const clientKey = abuseClientKey(req);
       if (clientKey && loginIpLimiter.isBlocked(clientKey)) {
         return json(res, 429, { error: 'Too many failed sign-in attempts from your network. Try again in 15 minutes.' });

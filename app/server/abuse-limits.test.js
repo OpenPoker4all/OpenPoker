@@ -50,6 +50,24 @@ test('rejected sign-ups do not use up the allowance', async () => {
   assert.equal((await register('after_typos', '203.0.113.30')).status, 200);
 });
 
+test('sign-in rejects bodies over 4 KiB even with a short login', async () => {
+  const body = { login: 'small', password: '' };
+  body.password = 'a'.repeat(4096 - Buffer.byteLength(JSON.stringify(body)));
+  assert.equal((await srv.post('/api/auth/login', { body })).status, 400);
+  body.password += 'a';
+  assert.equal((await srv.post('/api/auth/login', { body })).status, 413);
+});
+
+test('overlong logins are rejected before counting sign-in failures', async () => {
+  const ip = '192.0.2.86';
+  for (let i = 0; i < 11; i++) {
+    assert.equal((await badLogin('a'.repeat(65), ip)).status, 400);
+  }
+  const boundary = await badLogin('a'.repeat(64), ip);
+  assert.equal(boundary.status, 400);
+  assert.equal(boundary.data.error, 'Invalid account ID or password');
+});
+
 test('failed logins from one IP are limited across different accounts', async () => {
   for (let i = 0; i < 4; i++) {
     assert.equal((await badLogin(`spray_target_${i}`, '198.51.100.7')).status, 400);
