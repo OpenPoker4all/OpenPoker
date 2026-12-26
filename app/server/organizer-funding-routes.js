@@ -13,7 +13,7 @@ export function createOrganizerFundingRoutes({ db, funding, providers, mode, req
     if (url.pathname !== base && !url.pathname.startsWith(base + '/')) return false;
     const user = requireUser(req, res); if (!user) return true;
     if (url.pathname === base && req.method === 'GET') {
-      json(res, 200, { requests: funding.list(user.id), enabled: mode === 'enforce' }); return true;
+      json(res, 200, { requests: funding.list(user.id), reviews: funding.paymentReviews?.(user.id) ?? [], enabled: mode === 'enforce' }); return true;
     }
     if (url.pathname === base+'/settlement' && req.method === 'GET') {
       res.setHeader('Cache-Control','private, no-store');
@@ -34,6 +34,11 @@ export function createOrganizerFundingRoutes({ db, funding, providers, mode, req
     if (url.pathname === base) {
       const body = fields(await readBody(req), ['organizerId', 'amount', 'key', 'expectedCents']);
       json(res, 200, funding.create({ ...body, userId: user.id })); return true;
+    }
+    const reviewed = url.pathname.slice(base.length).match(/^\/reviews\/([0-9a-f-]{36})$/i);
+    if (reviewed) {
+      const body = fields(await readBody(req), ['resolution', 'reference']);
+      json(res, 200, funding.closePaymentReview({ ...body, organizerId: user.id, paymentId: reviewed[1] })); return true;
     }
     const match = url.pathname.slice(base.length).match(/^\/([^/]+)\/(credit|offer|reject|verify|cancel)$/);
     if (!match) fail('Request not found.', 404);

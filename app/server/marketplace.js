@@ -73,6 +73,13 @@ const SEEDS = [
     features: ['Extension proposals', 'Compatibility review', 'Integration and support on request'] },
 ];
 
+// Default copy an older install may have stored: the first Romanian text, and either text under
+// the platform name used before OpenPlayers. Only exact defaults match, so operator edits stay.
+const PREVIOUS_PLATFORM_NAME = 'DanGG';
+const previousName = (text) => text.replaceAll('OpenPlayers', PREVIOUS_PLATFORM_NAME);
+const supersededCopies = (current, legacy) => [...new Set([legacy, previousName(legacy), previousName(current)])]
+  .filter((text) => text !== current);
+
 function transaction(db, operation) {
   db.exec('BEGIN IMMEDIATE');
   try { const result = operation(); db.exec('COMMIT'); return result; }
@@ -237,7 +244,8 @@ export function ensureMarketplaceSchema(db) {
     db.prepare('INSERT OR IGNORE INTO marketplace_settings (id,title,subtitle,contact_note,requests_enabled) VALUES (1,?,?,?,?)')
       .run(DEFAULT_SETTINGS.title, DEFAULT_SETTINGS.subtitle, DEFAULT_SETTINGS.contact_note, 1);
     for (const field of ['title', 'subtitle', 'contact_note']) {
-      db.prepare(`UPDATE marketplace_settings SET ${field}=? WHERE id=1 AND ${field}=?`).run(DEFAULT_SETTINGS[field], LEGACY_SETTINGS[field]);
+      const update = db.prepare(`UPDATE marketplace_settings SET ${field}=? WHERE id=1 AND ${field}=?`);
+      for (const old of supersededCopies(DEFAULT_SETTINGS[field], LEGACY_SETTINGS[field])) update.run(DEFAULT_SETTINGS[field], old);
     }
     const insert = db.prepare(`INSERT OR IGNORE INTO marketplace_products (access_scope,id,slug,name,summary,description,category,delivery,status,pricing,price_cents,currency,features_json,featured,sort_order,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
     const now = timestamp();
@@ -246,10 +254,12 @@ export function ensureMarketplaceSchema(db) {
       const legacy = LEGACY_SEEDS.find((entry) => entry.id === item.id);
       if (!legacy) continue;
       for (const field of ['name', 'summary', 'description']) {
-        db.prepare(`UPDATE marketplace_products SET ${field}=? WHERE id=? AND ${field}=?`).run(item[field], item.id, legacy[field]);
+        const update = db.prepare(`UPDATE marketplace_products SET ${field}=? WHERE id=? AND ${field}=?`);
+        for (const old of supersededCopies(item[field], legacy[field])) update.run(item[field], item.id, old);
       }
-      db.prepare('UPDATE marketplace_products SET features_json=? WHERE id=? AND features_json=?')
-        .run(JSON.stringify(item.features), item.id, JSON.stringify(legacy.features));
+      const features = JSON.stringify(item.features);
+      const updateFeatures = db.prepare('UPDATE marketplace_products SET features_json=? WHERE id=? AND features_json=?');
+      for (const old of supersededCopies(features, JSON.stringify(legacy.features))) updateFeatures.run(features, item.id, old);
     }
     seedManagementProducts(db);
   });

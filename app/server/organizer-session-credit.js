@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { randomUUID } from 'node:crypto';
 import { verifyClubEntryPayment } from './club-entry-provider.js';
+import { createOrganizerPaymentReviews } from './organizer-payment-reviews.js';
 
 const MAX=9_000_000_000, MAX_FEE=100_000;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -25,6 +26,7 @@ export function createOrganizerSessionCredit({db,chips,funding,now=Date.now}){
  CREATE TRIGGER IF NOT EXISTS organizer_session_credit_receipts_no_update BEFORE UPDATE ON organizer_session_credit_receipts BEGIN SELECT RAISE(ABORT,'immutable session credit receipt'); END;
  CREATE TRIGGER IF NOT EXISTS organizer_session_credit_receipts_no_delete BEFORE DELETE ON organizer_session_credit_receipts BEGIN SELECT RAISE(ABORT,'immutable session credit receipt'); END;
  `);
+ const reviews=createOrganizerPaymentReviews({db,now});
  const stamp=()=>new Date(now()).toISOString(),table=(name)=>!!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name);
  const active=(id)=>{id=integer(id,'userId');if(!db.prepare('SELECT 1 FROM users WHERE id=? AND banned=0 AND deleted_at IS NULL').get(id))fail('Active user required.',403,'user_inactive');return id;};
  const raw=(id)=>db.prepare('SELECT * FROM organizer_session_credits WHERE id=?').get(uuid(id));
@@ -61,9 +63,9 @@ export function createOrganizerSessionCredit({db,chips,funding,now=Date.now}){
   const due=Number((BigInt(r.fee_cents)*BigInt(used)+BigInt(r.amount)-1n)/BigInt(r.amount)),state=due?'awaiting_payment':'paid';
   db.prepare('UPDATE organizer_session_credits SET state=?,returned_chips=?,used_chips=?,due_cents=?,updated_at=? WHERE id=?').run(state,returned,used,due,stamp(),r.id);return view(raw(r.id));});
  function attachLink({userId,id,paymentLinkId}){const r=owned(userId,id);paymentLinkId=uuid(paymentLinkId,'paymentLinkId');if(r.state!=='awaiting_payment')fail('Payment is not due.',409,'session_credit_state');if(r.payment_link_id&&r.payment_link_id!==paymentLinkId)fail('Payment link cannot change.',409,'terms_conflict');if(!r.payment_link_id)db.prepare('UPDATE organizer_session_credits SET payment_link_id=?,updated_at=? WHERE id=?').run(paymentLinkId,stamp(),r.id);return view(raw(r.id));}
- const settle=({userId,id,payment})=>transaction(db,()=>{const r=owned(userId,id),receipt=db.prepare('SELECT * FROM organizer_session_credit_receipts WHERE session_id=?').get(r.id);if(!r.payment_link_id||!r.due_cents)fail('Payment is not due.',409,'session_credit_state');const verified=verifyClubEntryPayment({id:r.id,reference:r.reference,paymentLinkId:r.payment_link_id,feeCents:r.due_cents},payment);
+ const settle=({userId,id,payment})=>transaction(db,()=>{const r=owned(userId,id),receipt=db.prepare('SELECT * FROM organizer_session_credit_receipts WHERE session_id=?').get(r.id);if(!r.payment_link_id||!r.due_cents)fail('Payment is not due.',409,'session_credit_state');const verified=verifyClubEntryPayment({id:r.id,reference:r.reference,paymentLinkId:r.payment_link_id,feeCents:r.due_cents},payment,{allowExtra:true});
   if(r.state==='paid'){if(!receipt||receipt.provider_payment_id!==verified.providerOrderId||receipt.transaction_id!==verified.transactionId||receipt.network!==verified.network||receipt.token!==verified.token||receipt.amount_base_units!==verified.amountBaseUnits)fail('Payment receipt conflicts.',409,'receipt_conflict');return view(r);}if(r.state!=='awaiting_payment')fail('Payment is not due.',409,'session_credit_state');
   for(const [name,pid,tx] of [['organizer_session_credit_receipts','provider_payment_id','transaction_id'],['organizer_funding_receipts','provider_payment_id','transaction_id'],['club_entry_payments','provider_order_id','transaction_id']])if(table(name)&&(db.prepare(`SELECT 1 FROM ${name} WHERE ${pid}=?`).get(verified.providerOrderId)||db.prepare(`SELECT 1 FROM ${name} WHERE network=? AND ${tx}=?`).get(verified.network,verified.transactionId)))fail('Payment receipt is already used.',409,'receipt_conflict');
-  db.prepare('INSERT INTO organizer_session_credit_receipts VALUES(?,?,?,?,?,?,?)').run(r.id,verified.providerOrderId,verified.transactionId,verified.network,verified.token,verified.amountBaseUnits,stamp());db.prepare("UPDATE organizer_session_credits SET state='paid',updated_at=? WHERE id=?").run(stamp(),r.id);return view(raw(r.id));});
+  db.prepare('INSERT INTO organizer_session_credit_receipts VALUES(?,?,?,?,?,?,?)').run(r.id,verified.providerOrderId,verified.transactionId,verified.network,verified.token,verified.amountBaseUnits,stamp());db.prepare("UPDATE organizer_session_credits SET state='paid',updated_at=? WHERE id=?").run(stamp(),r.id);reviews.settled(r,verified);return view(raw(r.id));});
  return {list,get,propose,accept,decline,finish,attachLink,settle};
 }
