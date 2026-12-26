@@ -3,6 +3,7 @@
 // Accept only signed events or receipts retrieved directly with the publisher credential.
 import { createClubEntryProvider, verifyClubEntryPayment } from './club-entry-provider.js';
 import { marketplaceCommissionCents, verifyMarketplaceWebhook } from './marketplace-commerce.js';
+import { findPayments } from './nervixpay-payment-search.js';
 
 const NERVIXPAY_ORIGIN = 'https://nervixpay.live';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -201,7 +202,7 @@ export function createMarketplaceAutomation({
     const provider = createClubEntryProvider({...connection,fetchImpl});
     const byLink = new Map(orders.map(row=>[row.provider_order_id,row]));
     let settled = 0;
-    for (const payment of await provider.recentPayments()) {
+    for (const payment of await findPayments(provider, orders.map(row => row.order_id), now)) {
       const row = byLink.get(payment?.paymentLinkId);
       if (!row || payment.status !== 'paid'
         || typeof payment.id !== 'string' || !UUID_RE.test(payment.id)

@@ -213,16 +213,17 @@ for (const settlement of ['webhook', 'receipt']) test(`creator checkout requires
   const nativeEvent = {event:'payment.paid',orderId:'22222222-2222-4222-8222-222222222222',
     paymentLinkId:linkId,customerReference:checkout.order.id,network:'polygon',currencyToken:'USDC',
     amountReceivedBaseUnits:'10000123',paidAt:new Date(f.now()).toISOString(),test:false,transactionId:'chain-receipt'};
-  let merchant = 'wrong', receipts = [];
+  let merchant = 'wrong', receipts = [], byReference = [];
   const reader = createMarketplaceAutomation({ db, commerce, now:f.now,
     autoCheckoutEnabled:()=>true, receiptMerchant:'merch_creator_1',
     merchantWebhookSecret:()=>'', billing:{membershipActive:()=>true},
     resolvePublisherConnection:()=>({merchantId:merchant,token:'fixture'}),
     fetchImpl:async(url, options)=>{
-      assert.equal(url,'https://nervixpay.live/api/v1/payments?limit=100');
+      const listed = 'https://nervixpay.live/api/v1/payments?limit=100', own = `${listed}&customerReference=${checkout.order.id}`;
+      assert.ok(url === listed || url === own, url);
       assert.equal(options.redirect,'error');
       assert.equal(options.headers.authorization,'Bearer fixture');
-      return Response.json({items:receipts});
+      return Response.json({items:url === own ? byReference : receipts});
     } });
   const receipt = {...nativeEvent,id:nativeEvent.orderId,status:'paid',recipientWallet:'fixture',amountBaseUnits:'10000123'};
   receipts=[receipt];
@@ -244,7 +245,9 @@ for (const settlement of ['webhook', 'receipt']) test(`creator checkout requires
   assert.throws(()=>deliver({customerReference:'other'}),/reference/);
   assert.throws(()=>deliver({currencyToken:'USDT'}),/asset/);
   if (settlement === 'receipt') {
-    receipts.push(receipt);
+    // Newer payments filled the list before this one was seen; it is found by its order.
+    receipts = Array.from({length:100},(_,n)=>({...receipt,id:`other-${n}`,paymentLinkId:'other',customerReference:'other'}));
+    byReference = [receipt];
     assert.equal(await reader.reconcileCreatorPayments(),1);
   } else {
     assert.equal(deliver().settled,true);

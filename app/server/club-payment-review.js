@@ -4,6 +4,7 @@
 // records what happened to it, so a player's money is never left unnoticed.
 import { verifyClubEntryPayment } from './club-entry-provider.js';
 import { ensureClubEntryRefunds } from './club-entry-refund.js';
+import { findPayments } from './nervixpay-payment-search.js';
 
 const PAYMENT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const UNITS_PER_CENT = { 'bnb:USDC': 10n ** 16n, 'bnb:USDT': 10n ** 16n, 'polygon:USDC': 10000n };
@@ -43,7 +44,7 @@ export async function reconcileClubPayments({ db, ledger, provider, now = Date.n
   const keep = db.prepare('INSERT OR IGNORE INTO club_payment_reviews(provider_order_id,order_id,transaction_id,network,token,amount_base_units,paid_at,problem,found_at) VALUES(?,?,?,?,?,?,?,?,?)');
   let settled = 0;
   // The oldest payment opens the club; a later one for the same checkout is the extra one.
-  const payments = (await provider.recentPayments()).filter(payment => payment?.status === 'paid' && payment.test === false && byReference.has(payment.customerReference))
+  const payments = (await findPayments(provider, [...byReference.keys()], now)).filter(payment => payment?.status === 'paid' && payment.test === false && byReference.has(payment.customerReference))
     .sort((a, b) => Date.parse(a.paidAt) - Date.parse(b.paidAt));
   for (const payment of payments) {
     const row = byReference.get(payment.customerReference);

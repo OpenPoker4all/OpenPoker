@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // NervixPay's merchant-scoped API is the authority; browser messages only request a recheck.
 import { validClubEntryFee, validExchangeTotal } from './club-entry-price.js';
+import { paymentsForPath, RECENT_PAYMENTS_PATH } from './nervixpay-payment-search.js';
 const ORIGIN = 'https://nervixpay.live';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SCOPES = ['integrations:verify', 'payment_links:read', 'payment_links:write', 'payments:read'];
@@ -201,6 +202,7 @@ export function createClubEntryProvider({ token, merchantId, fetchImpl = fetch, 
     try { return await task; } finally { pendingLinks.delete(key); }
   }
   const payment = async paymentId => (await request(`/payments/${uuid(paymentId)}`)).payment;
-  const recentPayments = async () => (await request('/payments?limit=100')).items || [];
-  return { configured: () => candidates().length > 0, ready, linkSupports, canLinkFee, linkForFee, payment, recentPayments };
+  const recentPayments = async () => (await request(RECENT_PAYMENTS_PATH)).items || [];
+  const paymentsFor = async reference => (await request(paymentsForPath(reference))).items || [];
+  return { configured: () => candidates().length > 0, ready, linkSupports, canLinkFee, linkForFee, payment, recentPayments, paymentsFor };
 }
