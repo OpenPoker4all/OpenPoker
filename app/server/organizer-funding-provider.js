@@ -130,7 +130,8 @@ export function createOrganizerFundingProviders({ connections = process.env.ORGA
       return value;
     }
 
-    const provider = { ready, linkForRequest, disableLink, clearance, payment:async id => (await request(`/payments/${uuid(id)}`)).payment };
+    const recentPayments = async () => (await request('/payments?limit=100')).items || [];
+    const provider = { ready, recentPayments, linkForRequest, disableLink, clearance, payment:async id => (await request(`/payments/${uuid(id)}`)).payment };
     providers.set(organizerId, provider);
     return provider;
   }

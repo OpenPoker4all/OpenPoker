@@ -8,6 +8,11 @@ export type FundingRequest = {
   userName?: string; organizerName?: string;
   reference: string; paymentLinkId: string | null;
 };
+export type PaymentReview = {
+  paymentId: string; requestId: string; organizerId: number; userId: number;
+  problem: 'overpaid' | 'second_payment' | 'wrong_payment' | 'not_delivered';
+  extraCents: number | null; network: string; token: string; transactionId: string; resolution: 'dismissed' | null;
+};
 async function request<T>(path = '', body?: unknown, base = '/api/marketplace/chips/funding'): Promise<T> {
   const response = await fetch(base + path, {
     method: body === undefined ? 'GET' : 'POST',
@@ -23,7 +28,8 @@ export const organizerFundingApi = {
   settlement: () => request<{players:{playerId:number;player:string;dueCents:number}[];totalDueCents:number;supplierStatus:string;months:any[]}>('/settlement'),
   clubs: () => request<{clubs: FundingClub[]}>('/clubs'),
   setPrice: (cents: number) => request('/price', { cents }),
-  list: () => request<{ requests: FundingRequest[]; enabled: boolean }>(),
+  list: () => request<{ requests: FundingRequest[]; reviews?: PaymentReview[]; enabled: boolean }>(),
+  closeReview: (paymentId: string, body: { resolution: 'refunded' | 'dismissed'; reference?: string }) => request(`/reviews/${encodeURIComponent(paymentId)}`, body),
   create: (organizerId: number, amount: number, key: string, expectedCents: number | null = null) => request<FundingRequest>('', { organizerId, amount, key, expectedCents }),
   act: (id: string, action: 'credit' | 'reject' | 'offer' | 'verify' | 'cancel', body: object = {}) => request<FundingRequest>(`/${encodeURIComponent(id)}/${action}`, body),
 };

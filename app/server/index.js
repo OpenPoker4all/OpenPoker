@@ -31,7 +31,7 @@ import net from 'node:net';
 import { WebSocketServer } from 'ws';
 import { startHeartbeat } from './websocket-heartbeat.js';
 import {
-  db, DATA_DIR, hashPassword, checkPassword, addTransaction, addTransactionEx, buyInsuredSpinSeat, spinEntryAmount, settleWager, buyOceanItem, usesFormatPlayWallet, settleGoDeal, payBattleEnvelope, buyTrophy, forgeTrophy, trophyCase, buyTournamentReload, reloadsUsed, registerTournamentEntry, refundTournamentEntry, refundTournamentEntries, refundUnderfilledTournament, forfeitTournamentEntry, recordTournamentPrize, awardSatelliteTicket, retrySatelliteSeats, createAccountWithSession, newSession, userByToken, sessionHash,
+  db, DATA_DIR, hashPassword, checkPassword, addTransaction, addTransactionEx, buyInsuredSpinSeat, spinEntryAmount, settleWager, buyOceanItem, usesFormatPlayWallet, settleGoDeal, payBattleEnvelope, buyTrophy, forgeTrophy, trophyCase, buyTournamentReload, reloadsUsed, registerTournamentEntry, refundTournamentEntry, refundTournamentEntries, refundUnderfilledTournament, forfeitTournamentEntry, recordTournamentPrize, awardRunStamp, awardSatelliteTicket, retrySatelliteSeats, createAccountWithSession, newSession, userByToken, sessionHash,
   publicUser, getSetting, setSetting, refundOpenSessions, getClaim, claimReward, bumpMission, setMissionDone, missionPeriodKey,
   carriesBounty,
 } from './db.js';
@@ -210,6 +210,7 @@ import { createNervixPayConnectionRoutes } from './nervixpay-connection-routes.j
 import { createOrganizerFunding } from './organizer-funding.js';
 import { createOrganizerFundingProviders } from './organizer-funding-provider.js';
 import { createOrganizerFundingRoutes } from './organizer-funding-routes.js';
+import { pickUpOrganizerPayments } from './organizer-payment-pickup.js';
 import { createOrganizerSessionCredit } from './organizer-session-credit.js';
 import { createOrganizerSessionCreditRoutes } from './organizer-session-credit-routes.js';
 import { createOrganizerChipEvents } from './organizer-chip-events.js';
@@ -1025,8 +1026,18 @@ const bountyMode = t => !!t && (!usesFormatPlayWallet(t) || t.ruleset === 'play_
 const bounties = bountyLedger(db);
 bounties.initializeRuns(bountyMode);
 
+/**
+ * A deal paid on cancellation, once per run. Builds before award_run used the event alone: if this run's
+ * cancel was begun by one, its reference is kept, so finishing that cancel pays nobody again.
+ */
+function dealCancelReference(t, userId) {
+  const plain = `deal-cancel:${t.id}:${userId}`;
+  const begun = !t.award_run && db.prepare('SELECT 1 FROM transactions WHERE user_id=? AND reference=? AND julianday(created_at)>=julianday(?)').get(userId, plain, t.start_at);
+  return begun ? plain : `${plain}:${awardRunStamp(t)}`;
+}
+
 function payFundedBounty(t, userId, amount, source) {
-  const reference = `bounty:${t.id}@${t.start_at}:${source}:${userId}`;
+  const reference = `bounty:${t.id}@${awardRunStamp(t)}:${source}:${userId}`;
   if (t.chip_economy) {
     organizerChips.moveInTransaction({ organizerId: t.owner_id, from: `event:${t.id}-bounty`,
       to: `wallet:${userId}`, amount, kind: 'bounty_award', reference });
@@ -1205,6 +1216,17 @@ async function paidClubEntry(cents, organizerId) {
 const organizerFundingProviders = createOrganizerFundingProviders({ connections: process.env.ORGANIZER_NERVIXPAY_CONNECTIONS || '{}',
   resolveConnection: (id, legacy) => nervixPayConnections.status(Number(id)).hasRecord ? nervixPayConnections.connectionFor(Number(id)) : legacy });
 const organizerSessionCredit = createOrganizerSessionCredit({ db, chips: organizerChips, funding: organizerFunding });
+// A player can close the payment page before coming back; deliver what they paid for anyway.
+if (chipEconomyEnabled) {
+  let checking = false;
+  setInterval(async () => {
+    if (checking) return;
+    checking = true;
+    try { await pickUpOrganizerPayments({ db, funding: organizerFunding, sessionCredit: organizerSessionCredit, providers: organizerFundingProviders }); }
+    catch (error) { console.error('Organizer payment check failed', error); }
+    finally { checking = false; }
+  }, 30000).unref();
+}
 const handleOrganizerSessionCreditRoute = createOrganizerSessionCreditRoutes({ db, sessionCredit: organizerSessionCredit, providers: organizerFundingProviders, mode: organizerChipMode,
   requireUser, readBody, json, limiter: createRateLimiter({ limit: 20, windowMs: 60000 }) });
 const handleOrganizerFundingRoute = createOrganizerFundingRoutes({ db, funding: organizerFunding, providers: organizerFundingProviders, mode: organizerChipMode,
@@ -1648,7 +1670,7 @@ function getLiveTable(id) {
     drawnBountyTotal: (table, { bustedId }) => {
       if (!table.cfg.tournamentId) return null;
       const event = db.prepare('SELECT * FROM tournaments WHERE id=?').get(table.cfg.tournamentId) || null;
-      return runReceiptAmount(db, { tournamentId: table.cfg.tournamentId, run: event?.start_at, kind: 'ocean:' + pkoReference(table.cfg.tournamentId, bustedId, null, event) });
+      return runReceiptAmount(db, { tournamentId: table.cfg.tournamentId, run: event ? awardRunStamp(event) : undefined, kind: 'ocean:' + pkoReference(table.cfg.tournamentId, bustedId, null, event) });
     },
     onUnattributedBounty: (table, { bustedId, head }) => {
       // A knockout whose pots were lost in a restart. Its cash half may already be in the
@@ -1664,7 +1686,7 @@ function getLiveTable(id) {
         .get(table.cfg.tournamentId, reference).n;
       // An Ocean KO is worth the bounty times its drawn multiplier; the total was saved with the
       // cash payment, and what is still owed is worked out from it, not from the bounty.
-      const drawnTotal = runReceiptAmount(db, { tournamentId: table.cfg.tournamentId, run: event?.start_at, kind: 'ocean:' + reference });
+      const drawnTotal = runReceiptAmount(db, { tournamentId: table.cfg.tournamentId, run: event ? awardRunStamp(event) : undefined, kind: 'ocean:' + reference });
       room.tournament.unclaimedBounty = (Number(room.tournament.unclaimedBounty) || 0) + outstandingBounty({ head, paid, drawnTotal });
       scheduleTournamentRoomSave(room);
     },
@@ -1710,7 +1732,7 @@ function getLiveTable(id) {
       if (info.oceanKo && table.cfg.tournamentId) {
         const oceanEvent = db.prepare('SELECT * FROM tournaments WHERE id=?').get(table.cfg.tournamentId) || null;
         return oneStep(db, () => {
-          recordRunReceipt(db, { tournamentId: table.cfg.tournamentId, run: oceanEvent?.start_at,
+          recordRunReceipt(db, { tournamentId: table.cfg.tournamentId, run: oceanEvent ? awardRunStamp(oceanEvent) : undefined,
             kind: 'ocean:' + pkoReference(table.cfg.tournamentId, info.bustedId, info.entryNumber, oceanEvent), amount: info.amount });
           creditShares();
         });
@@ -2440,11 +2462,11 @@ function scheduleTournamentRoomSave(room) {
  * A GG house event repeats daily under one ID, and entry numbers start again each run. Its
  * bounty receipts carry the run's start so the same knockout on another day is still paid.
  */
-const ggRunKey = t => t?.payout_curve === 'gg' ? ':' + t.start_at : '';
+const ggRunKey = t => t?.payout_curve === 'gg' ? ':' + awardRunStamp(t) : t?.award_run ? ':' + t.award_run : '';
 /** A GG-curve PKO or Mystery finish, or a Mystery Battle finish, also reports the player's bounty winnings (`bountyWon`). */
 function ggFinishBounty(table, userId) {
   if (typeof userId !== 'number') return {};
-  const t = db.prepare('SELECT id, mode, payout_curve, ruleset, start_at, bounty, bounty_variant FROM tournaments WHERE id=?').get(table.cfg.tournamentId);
+  const t = db.prepare('SELECT id, mode, payout_curve, ruleset, start_at, award_run, bounty, bounty_variant FROM tournaments WHERE id=?').get(table.cfg.tournamentId);
   // The finish message splits the bounty prize from the regular prize.
   if (!reportsFinishBounty(t, table.tournament)) return {};
   return { bountyWon: bountyWonInRun(db, { tournamentId: t.id, userId, runKey: ggRunKey(t) }) };
@@ -2585,7 +2607,7 @@ function makeTournamentRoom(t) {
       // Once per run: a room restored from before the cutoff takes the cutoff again, and must
       // find the eliminated players' bounties already in the pool.
       addToPrizePool: (_r, amount, { places } = {}) => rollIntoPoolOnce(db, {
-        tournamentId: t.id, run: t.start_at, kind: 'survival-rollover', amount, places,
+        tournamentId: t.id, run: awardRunStamp(t), kind: 'survival-rollover', amount, places,
         poolOf: () => tournamentPrizePool(db.prepare('SELECT * FROM tournaments WHERE id = ?').get(t.id)),
       }),
       onLateRegClosed: (_r, { now }) => {
@@ -2605,14 +2627,14 @@ function makeTournamentRoom(t) {
       onDay1Conclude: ({ tournamentId, phaseGroup, qualifiers }) => {
         // The flight's collected prize money plays out in the Final Phase, not here.
         const flight = db.prepare('SELECT * FROM tournaments WHERE id=?').get(tournamentId);
-        if (flight && phaseGroup) recordPhaseFunding(db, { phaseGroup, sourceTournamentId: tournamentId, sourceRun: flight.start_at,
+        if (flight && phaseGroup) recordPhaseFunding(db, { phaseGroup, sourceTournamentId: tournamentId, sourceRun: awardRunStamp(flight),
           amount: ggPrizePool(flight, { dropGuarantee: true }) });
         for (const q of qualifiers || []) {
           if (typeof q.id === 'number' && q.id > 0 && phaseGroup) {
             recordPhaseQualifier(db, {
               phaseGroup,
               sourceTournamentId: tournamentId,
-              sourceRun: flight?.start_at || '',
+              sourceRun: flight?.start_at ? awardRunStamp(flight) : '',
               userId: q.id,
               nick: q.nick || '',
               stack: q.stack,
@@ -2724,7 +2746,7 @@ function makeTournamentRoom(t) {
         const mysteryLeft = t.chip_economy || typeof playerId !== 'number' ? 0 : undrawnMysteryBounty(room.tournament);
         if (mysteryLeft > 0) {
           addTransaction(playerId, 'mystery_bounty', mysteryLeft, `${t.name} — undrawn mystery bounties`, usesFormatPlayWallet(t) ? 'PLAY' : 'USD',
-            { tournamentId: t.id, reference: `mystery-remainder:${t.id}:${t.start_at}`, onDuplicate: 'skip' });
+            { tournamentId: t.id, reference: `mystery-remainder:${t.id}:${awardRunStamp(t)}`, onDuplicate: 'skip' });
           room.tournament.mysteryPool = { envelopes: [], drawn: [...(room.tournament.mysteryPool?.drawn || []), mysteryLeft] };
         }
         // Bounties of knockouts that a restart left without their pots (see onUnattributedBounty).
@@ -4660,7 +4682,7 @@ const server = http.createServer(async (req, res) => {
           // refund below does not also hand those finalists their buy-in back.
           const settlement = legacyDealSettlement({ survivors: survivors(), tableDeal: room.deal, mttDeal: room.mttDeal });
           for (const prize of settlement.prizes) {
-            recordTournamentPrize(prize.id, id, 'tourney_payout', prize.amount, `${t.name} — ICM deal`, `deal-cancel:${id}:${prize.id}`);
+            recordTournamentPrize(prize.id, id, 'tourney_payout', prize.amount, `${t.name} — ICM deal`, dealCancelReference(t, prize.id));
           }
           refunds = settlement.refunds;
           dealAwards = settlement.prizes;
