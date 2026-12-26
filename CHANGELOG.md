@@ -1,6 +1,8 @@
 ## openplayers.live everywhere
 
 - **Help and support addresses now end in @openplayers.live** on the login help and the home page.
+- **Anyone can open Help & Support without signing in.** Sending a message still needs an account, and
+  the page gives the support email to people who can't sign in.
 - **The documentation, examples and deployment templates use openplayers.live.** The old address
   dangg.live keeps redirecting, and older desktop apps still work on it.
 - **A shorter README.** The feature tour moved to `docs/FEATURES.md`, and environment variables and

@@ -368,6 +368,13 @@ test('the Help page sends the contact form to the server', () => {
   assert.match(form, /if \(turn === loadTurn\.current\) setRequestsFailed\(true\);/);
 });
 
+test('a signed-out visitor can sign in and come back, or email support', () => {
+  const form = read('../src/components/SupportContact.tsx');
+  assert.match(form, /navigate\('\/login\?returnTo=support'\)/);
+  assert.match(form, /mailto:support@openplayers\.live/, 'someone locked out still has a way to ask');
+  assert.match(form, /if \(loading\)/, 'a signed-in player is not told to sign in while the session loads');
+});
+
 test('the staff pane keeps edits made while sending, and waits for one action at a time', () => {
   const pane = read('../src/components/AdminSupportRequests.tsx');
   assert.match(pane, /if \(\(all\[request\.id\] \|\| ''\) !== sent\) return all;/, 'a draft changed while sending is not cleared');

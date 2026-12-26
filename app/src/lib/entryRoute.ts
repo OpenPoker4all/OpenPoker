@@ -22,6 +22,14 @@ export function resolveEntryRoute(hash: string, pathname: string, search: string
   return fallback;
 }
 
+/** Pages a signed-out visitor can open. On a club address the bare path is the club's own page. */
+export function isPublicPath(tenantSubdomain: string | null, route: string): boolean {
+  const [path, query] = route.split('?');
+  if (path === '/' && new URLSearchParams(query).get('play') === '1') return false;
+  if (['/creators', '/organizers', '/support'].includes(path) || path.startsWith('/c/')) return true;
+  return !!tenantSubdomain && (path === '' || path === '/');
+}
+
 /** True when sign-in was opened from a club page's "Request to join". */
 export function signInJoinsClub(route: string): boolean {
   const [path, query = ''] = route.split('?');
@@ -42,7 +50,7 @@ export function marketplaceAuthDestination(route: string): string | null {
   // A shared table link opens that table to watch. Its buy-in and seat are left out, so a link never spends
   // the balance of someone who has just signed in: they choose a seat there themselves.
   if (TABLE_PATH.test(path)) return `${path}?observe=1`;
-  if (['/marketplace', '/contributor', '/creators', '/organiser'].includes(path) || CLUB_CASINO_PATH.test(path)) return path;
+  if (['/marketplace', '/contributor', '/creators', '/organiser', '/support'].includes(path) || CLUB_CASINO_PATH.test(path)) return path;
   const params = new URLSearchParams(query);
   if (path === '/' && params.get('play') === '1') return route;
   const destination = params.get('returnTo');
@@ -52,5 +60,5 @@ export function marketplaceAuthDestination(route: string): string | null {
     return '/tournaments?' + new URLSearchParams({ id, invite });
   }
   if (destination && CLUB_CASINO_RETURN.test(destination)) return `/${destination}`;
-  return ['marketplace', 'contributor', 'creators', 'organiser'].includes(destination || '') ? `/${destination}` : null;
+  return ['marketplace', 'contributor', 'creators', 'organiser', 'support'].includes(destination || '') ? `/${destination}` : null;
 }

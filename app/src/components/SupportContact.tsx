@@ -14,7 +14,7 @@ const STATUS: Record<SupportRequestSummary['status'], { label: string; tag: stri
 
 /** Help & Support contact form. It files a request that staff answer in the player's Messages. */
 export function SupportContact() {
-  const { toast, user, navigate } = useApp();
+  const { toast, user, loading, navigate } = useApp();
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
@@ -60,10 +60,12 @@ export function SupportContact() {
   };
 
   if (!user) {
+    if (loading) return <p className="muted" role="status">Loading…</p>;
     return (
       <>
         <p className="muted">Sign in to send a message to support.</p>
-        <button type="button" className="btn btn-red" onClick={() => navigate('/login')}>Sign in</button>
+        <button type="button" className="btn btn-red" onClick={() => navigate('/login?returnTo=support')}>Sign in</button>
+        <p className="muted small">Can’t sign in? Email <a href="mailto:support@openplayers.live">support@openplayers.live</a>.</p>
       </>
     );
   }
