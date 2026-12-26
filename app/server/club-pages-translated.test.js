@@ -33,7 +33,7 @@ const ENGLISH_ONLY = [
   /USDT/, /^This club uses verified paid entry\./, /^Club Entry terms$/, /^Organizer receives 64¢/, /^Creator allocation/, /^Platform receives 20¢/,
   /^Set \$0 for free requests/, /^Free demo balances have no cash value/, /^Organizer Cash Chips work only/, /^NervixPay service-credit funding/,
   /^You must be 18 or older/, /^Play is for entertainment/, /^We store your nickname/, /^For paid services we store/, /^Contact Support about your data/,
-  /^(DansiDanutz|OpenPlayers|PTS|support@dangg\.live|you@example\.com|· build)$/, /^Use demo account/,
+  /^(DansiDanutz|OpenPlayers|PTS|support@openplayers\.live|you@example\.com|· build)$/, /^Use demo account/,
 ];
 const ATTRIBUTES = new Set(['placeholder', 'aria-label', 'title', 'alt']);
 const MESSAGE_CALL = /^(set\w*(Notice|Error|Message|Status|Hint)|toast|setJoinNotice)$/;

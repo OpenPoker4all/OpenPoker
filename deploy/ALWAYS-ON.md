@@ -14,7 +14,7 @@ the DigitalOcean droplet `Dexter`; the Mac is not part of the serving path.
 | Loss of the droplet | `nano-backup-pull.sh` on Nano, 05:00 UTC, 30 days | host loss, disk failure |
 | Droplet / route / certificate outage | `nano-uptime-check.sh` on Nano every 5 min → Discord | anything Dexter cannot report itself |
 | TLS expiry | Let's Encrypt through Traefik, auto-renewed | certificate expiry |
-| DNS | `openplayers.live` and the legacy address `dangg.live` → the allocated droplet IPv4 at Namecheap | — |
+| DNS | `openplayers.live` (Cloudflare) and the legacy address `dangg.live` (Namecheap) → the allocated droplet IPv4 | — |
 
 The watchdog only helps while Dexter is alive. The last two rows run on the
 **other** droplet, so they still notice when Dexter is unreachable.

@@ -15,7 +15,7 @@ Play-money only. Server-authoritative. No real-money flows.
 
 ```bash
 cd app
-pnpm test                 # node --test server/*.test.js — 155 tests
+pnpm test                 # node --test server/*.test.js
 pnpm exec tsc --noEmit -p tsconfig.json
 pnpm build                # → app/dist
 pnpm smoke                # read-only API smoke against a running server

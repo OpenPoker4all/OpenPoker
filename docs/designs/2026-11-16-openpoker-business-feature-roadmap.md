@@ -4,7 +4,7 @@
 
 **Date:** 16 November 2026 · **Audit revision:** 18 November 2026 (Europe/Bucharest)
 
-**Product:** OpenPoker, with DanGG.live as the first official implementation
+**Product:** OpenPoker, with OpenPlayers.live as the first official implementation
 
 **Primary audience:** Product leadership, maintainers, designers, engineers and commercial operators
 
@@ -158,7 +158,7 @@ The core remains the adoption and credibility engine. It supplies the game engin
 
 ### 4.2 Official hosted service
 
-DanGG.live can remain the free player-facing showcase and reference implementation while offering paid organizer capabilities through the existing marketplace. It should demonstrate the exact commercial and operational behavior customers can buy.
+OpenPlayers.live can remain the free player-facing showcase and reference implementation while offering paid organizer capabilities through the existing marketplace. It should demonstrate the exact commercial and operational behavior customers can buy.
 
 ### 4.3 Managed OpenPoker hosting
 

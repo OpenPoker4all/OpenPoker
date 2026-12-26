@@ -13,8 +13,8 @@ The private `DansiDanutz/DanGG` repository is never the star target.
 Register a **GitHub App**, not a classic OAuth App:
 
 - Name: `OpenPlayers OpenPoker Stars` (choose an available equivalent if needed).
-- Homepage: `https://dangg.live`.
-- Callback: `https://dangg.live/api/github-star/callback`.
+- Homepage: `https://openplayers.live`.
+- Callback: `https://openplayers.live/api/github-star/callback`.
 - User permission: **Starring — Read and write**.
 - Repository permission: **Metadata — Read-only**. Do not request code access.
 - Allow authorization by other GitHub accounts. Keep user token expiration on.
@@ -28,7 +28,7 @@ browser bundles, screenshots or chat:
 ```dotenv
 GITHUB_STAR_CLIENT_ID=<GitHub App client ID>
 GITHUB_STAR_CLIENT_SECRET=<GitHub App client secret>
-GITHUB_STAR_ORIGIN=https://dangg.live
+GITHUB_STAR_ORIGIN=https://openplayers.live
 ```
 
 Use the canonical origin for authorization. When configured, browser document
