@@ -2,10 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { compileFunction } from 'node:vm';
+import { afterTableClose, MAX_FIRST_TRIES } from '../src/lib/tableReconnect.ts';
 
 const source = readFileSync(new URL('../src/pages/TablePage.tsx', import.meta.url), 'utf8');
 const body = source.match(/ws\.onclose = \(\) => \{([\s\S]*?)\n    \};/)[1];
-const close = compileFunction(body, ['ws', 'wsRef', 'setConnected', 'everJoined', 'retry', 'window', 'connect']);
+const run = compileFunction(body, ['ws', 'wsRef', 'setConnected', 'everJoined', 'retry', 'window', 'connect', 'leftTable', 'opened', 'firstTries', 'toast', 'afterTableClose']);
+const close = (ws, wsRef, setConnected, everJoined, retry, window, connect, { left = false, opened = true, tries = { current: 0 }, toast = () => {} } = {}) =>
+  run(ws, wsRef, setConnected, everJoined, retry, window, connect, { current: left }, opened, tries, toast, afterTableClose);
 
 test('a retired table socket cannot mark its replacement disconnected or schedule a retry', () => {
   const old = {}, replacement = {}, states = [], timers = [];
@@ -29,6 +32,25 @@ test('the current table socket reports disconnect and retries only while still c
   ref.current = {};
   timers[0]();
   assert.equal(connections, 1);
+});
+
+test('a player who left the table is never connected again', () => {
+  const ws = {}, timers = [];
+  for (const [joined, opened] of [[false, true], [false, false], [true, true], [true, false]]) {
+    close(ws, { current: ws }, () => {}, { current: joined }, {}, { setTimeout: (fn) => timers.push(fn) }, () => {}, { left: true, opened });
+  }
+  // Leaving also clears the joined mark while the connection is still open.
+  close(ws, { current: ws }, () => {}, { current: false }, {}, { setTimeout: (fn) => timers.push(fn) }, () => {}, { opened: true });
+  assert.deepEqual(timers, []);
+});
+
+test('a connection refused before it opened is tried a few times, then the player is told once', () => {
+  const ws = {}, timers = [], told = [], tries = { current: 0 };
+  for (let i = 0; i <= MAX_FIRST_TRIES; i++) {
+    close(ws, { current: ws }, () => {}, { current: false }, {}, { setTimeout: (fn) => timers.push(fn) }, () => {}, { opened: false, tries, toast: (t) => told.push(t) });
+  }
+  assert.equal(timers.length, MAX_FIRST_TRIES);
+  assert.equal(told.length, 1);
 });
 
 test('a delayed open from a retired socket cannot mark the table connected or join it', () => {

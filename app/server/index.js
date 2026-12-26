@@ -99,6 +99,8 @@ import { createChatService, createChatStore, dealerActionText, dealerBoardTexts,
 import { runResultAt } from './handPacing.js';
 import { createAdminChatRoutes } from './admin-chat.js';
 import { createOperatorListener } from './operator-listener.js';
+import { clientNetwork, createMessageBudget, createSocketCounter, LIMITS } from './request-limits.js';
+import { createAccountRecovery } from './account-recovery.js';
 import { createAdminAuditRoute, csvField } from './admin-audit.js';
 import { createAdminBackupRoute } from './admin-backup.js';
 import { createAdminRestoreRoute } from './admin-restore.js';
@@ -316,7 +318,7 @@ const LOOPBACK_ADDRESSES = new Set(['127.0.0.1', '::1']);
 function abuseClientKey(req) {
   const ip = requestIp(req);
   if (LOOPBACK_ADDRESSES.has(ip) && req.headers['x-forwarded-for'] === undefined) return null;
-  return ip || canonicalIp(req.socket.remoteAddress) || 'unknown';
+  return clientNetwork(ip || canonicalIp(req.socket.remoteAddress) || 'unknown');
 }
 
 function positiveIntEnv(name, fallback) {
@@ -408,7 +410,13 @@ const SICBO_TOTAL_PAYS = Object.freeze({
 const AUTH_BODY_MAX_BYTES = 16 * 1024;
 // The longest name an account can have: a nickname set by an administrator (admin-provisioning.js).
 const LOGIN_NAME_MAX_LENGTH = 80;
-const loginLimiter = createRateLimiter({ limit: 10, windowMs: 10 * 60_000 });
+// Failed sign-ins count for the account and the network together, so a stranger cannot lock the owner out.
+const loginLimiter = createRateLimiter(LIMITS.loginPerClient);
+const loginAccountLimiter = createRateLimiter(LIMITS.loginPerAccount);
+const passwordCheckLimiter = createRateLimiter(LIMITS.passwordCheck);
+const directMessageLimiter = createRateLimiter(LIMITS.directMessage);
+const reportLimiter = createRateLimiter(LIMITS.report);
+const profileLimiter = createRateLimiter(LIMITS.profile);
 // Per-IP limits on the public auth routes: sign-ups mint a welcome balance, and failed logins
 // spread across many accounts would otherwise never trip the per-account limiter.
 const registerLimiter = createRateLimiter({ limit: positiveIntEnv('GGPOKER_REGISTER_LIMIT_PER_HOUR', 5), windowMs: 60 * 60_000 });
@@ -1041,6 +1049,27 @@ const organizerClubs = createOrganizerClubs({ db });
 // Paid Club entry needs a profile the owner saved: the offer and the checkout ask the same question.
 const clubProfileSaved = (ownerId) => !!db.prepare('SELECT 1 FROM organizer_club_profiles WHERE owner_id=?').get(ownerId);
 // Never put private Club affiliations in a public player profile.
+const accountRecovery = createAccountRecovery({ db, isGuest: (user) => /^guest_[0-9a-f]{8}-[0-9a-f]{3}$/.test(user.login) });
+/** Set a password. Returns whether that cancelled a recovery code, so the player can be told to make a new one. */
+function setPassword(userId, password) {
+  const hadCode = accountRecovery.status({ id: userId }).active;
+  db.prepare('UPDATE users SET password = ? WHERE id = ?').run(hashPassword(password), userId);
+  return hadCode;
+}
+/** Check the signed-in player's own password. Answers the request and returns false when it is wrong or tried too often. */
+function confirmPassword(res, user, password) {
+  if (passwordCheckLimiter.isBlocked(user.id)) { json(res, 429, { error: 'Too many wrong passwords. Try again in 15 minutes.' }); return false; }
+  if (typeof password === 'string' && checkPassword(password, user.password)) return true;
+  passwordCheckLimiter.record(user.id);
+  json(res, 400, { error: 'Current password is incorrect' });
+  return false;
+}
+/** Count one request of a player's allowance. Answers it and returns false when the allowance is used up. */
+function withinLimit(res, limiter, userId, error) {
+  if (limiter.isBlocked(userId)) { json(res, 429, { error }); return false; }
+  limiter.record(userId);
+  return true;
+}
 function signedInUser(user) {
   const account = publicUser(user);
   try { return { ...account, clubs: organizerClubs.signInClubs(user.id) }; }
@@ -3659,19 +3688,42 @@ const server = http.createServer(async (req, res) => {
         if (clientKey) loginIpLimiter.record(clientKey);
         return json(res, 400, { error: 'Invalid account ID or password' });
       }
-      if (loginLimiter.isBlocked(loginKey)) return json(res, 429, { error: 'Too many failed attempts. Try again in a few minutes.' });
       // Exact account ID wins over a nickname match so a look-alike nickname cannot shadow an account.
       const user = db.prepare('SELECT * FROM users WHERE lower(login) = ? AND deleted_at IS NULL').get(loginKey)
         || db.prepare('SELECT * FROM users WHERE lower(nick) = ? AND deleted_at IS NULL').get(loginKey);
+      // An account has one allowance, whichever of its names is used.
+      const accountKey = user?.login.toLowerCase() ?? loginKey, attemptKey = `${accountKey}\n${clientKey ?? ''}`;
+      if (loginLimiter.isBlocked(attemptKey) || loginAccountLimiter.isBlocked(accountKey)) return json(res, 429, { error: 'Too many failed attempts. Try again in a few minutes.' });
       if (!user || !checkPassword(password, user.password)) {
-        loginLimiter.record(loginKey);
+        loginLimiter.record(attemptKey);
+        loginAccountLimiter.record(accountKey);
         // Never reset on success: one valid account must not wipe the IP's failure count.
         if (clientKey) loginIpLimiter.record(clientKey);
         return json(res, 400, { error: 'Invalid account ID or password' });
       }
-      loginLimiter.reset(loginKey);
+      loginLimiter.reset(attemptKey);
       if (user.banned) return json(res, 403, { error: 'This account is locked. Contact support.' });
       db.prepare('UPDATE users SET last_login = datetime(\'now\') WHERE id = ?').run(user.id);
+      const token = newSession(user.id, req.headers['user-agent'] || '');
+      setAuthSessionCookie(req, res, token);
+      return json(res, 200, { token, user: signedInUser(user) });
+    }
+
+    if (p === '/api/auth/recover' && req.method === 'POST') {
+      const { login, code, password } = (await readBody(req, AUTH_BODY_MAX_BYTES)) ?? {};
+      const clientKey = abuseClientKey(req);
+      if (clientKey && loginIpLimiter.isBlocked(clientKey)) {
+        return json(res, 429, { error: 'Too many failed attempts from your network. Try again in 15 minutes.' });
+      }
+      if (typeof password !== 'string' || password.length < accountRecovery.minPasswordLength) return json(res, 400, { error: 'Password must be at least 6 characters' });
+      const user = accountRecovery.find(login, code);
+      if (!user) {
+        if (clientKey) loginIpLimiter.record(clientKey);
+        return json(res, 400, { error: accountRecovery.wrong });
+      }
+      setPassword(user.id, password);
+      revokeSessions('user_id = ?', user.id);
+      db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(user.login, 'password_recovered', '');
       const token = newSession(user.id, req.headers['user-agent'] || '');
       setAuthSessionCookie(req, res, token);
       return json(res, 200, { token, user: signedInUser(user) });
@@ -5016,6 +5068,7 @@ const server = http.createServer(async (req, res) => {
       const target = db.prepare('SELECT id,nick FROM users WHERE id = ? AND deleted_at IS NULL').get(targetId);
       if (!target) return json(res, 404, { error: 'Player not found' });
       if (target.id === u.id) return json(res, 400, { error: 'You cannot report yourself' });
+      if (!withinLimit(res, reportLimiter, u.id, 'You have sent many reports. Try again in an hour.')) return;
       const reason = String(b.reason || '').trim().slice(0, 60) || 'Other';
       const detail = String(b.detail || '').trim().slice(0, 500);
       const handId = String(b.handId || '').slice(0, 80) || null;
@@ -5418,19 +5471,36 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { ok: true });
     }
     if (p === '/api/password' && req.method === 'POST') {
+      if (!requireUser(req, res)) return;
+      const b = await readBody(req, AUTH_BODY_MAX_BYTES);
+      // Judge the session and password as they are now.
       const u = requireUser(req, res); if (!u) return;
-      const b = await readBody(req);
-      if (!checkPassword(b.current || '', u.password)) return json(res, 400, { error: 'Current password is incorrect' });
-      if (String(b.next || '').length < 6) return json(res, 400, { error: 'New password must be at least 6 characters' });
-      db.prepare('UPDATE users SET password = ? WHERE id = ?').run(hashPassword(b.next), u.id);
+      if (!confirmPassword(res, u, b?.current)) return;
+      if (typeof b.next !== 'string' || b.next.length < accountRecovery.minPasswordLength) return json(res, 400, { error: 'New password must be at least 6 characters' });
+      const recoveryCancelled = setPassword(u.id, b.next);
       revokeSessions('user_id = ? AND token != ?', u.id, sessionHash(tokenFrom(req)));
       db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(u.login, 'password_changed', '');
-      return json(res, 200, { ok: true });
+      return json(res, 200, { ok: true, recoveryCancelled });
+    }
+
+    if (p === '/api/account/recovery') {
+      const caller = requireUser(req, res); if (!caller) return;
+      if (req.method === 'GET') return json(res, 200, accountRecovery.status(caller));
+      if (req.method !== 'POST') return json(res, 405, { error: 'method not allowed' });
+      const b = await readBody(req, AUTH_BODY_MAX_BYTES);
+      // As for a password change.
+      const u = requireUser(req, res); if (!u) return;
+      if (!accountRecovery.status(u).available) return json(res, 403, { error: 'Recovery codes are not available for this account.' });
+      if (!confirmPassword(res, u, b?.password)) return;
+      const code = accountRecovery.issue(u);
+      db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(u.login, 'recovery_code_created', '');
+      return json(res, 200, { code });
     }
 
     // ---------- friends ----------
     if (p.startsWith('/api/users/') && p.endsWith('/profile') && req.method === 'GET') {
       const viewer = requireUser(req, res); if (!viewer) return;
+      if (!withinLimit(res, profileLimiter, viewer.id, 'You are opening profiles too quickly. Try again in a minute.')) return;
       const id = Number(p.split('/')[3]);
       const target = db.prepare('SELECT * FROM users WHERE id = ? AND deleted_at IS NULL AND banned = 0').get(id);
       if (!target) return json(res, 404, { error: 'not found' });
@@ -5790,6 +5860,7 @@ const server = http.createServer(async (req, res) => {
       if (body.peerId) peer = db.prepare('SELECT id,nick FROM users WHERE id = ? AND deleted_at IS NULL AND banned = 0').get(Number(body.peerId));
       else if (body.nick) peer = db.prepare('SELECT id,nick FROM users WHERE nick = ? COLLATE NOCASE AND deleted_at IS NULL AND banned = 0').get(String(body.nick));
       if (!peer || peer.id === u.id) return json(res, 400, { error: 'Recipient not found' });
+      if (!withinLimit(res, directMessageLimiter, u.id, 'You are sending messages too quickly. Try again in a minute.')) return;
       const info = db.prepare('INSERT INTO direct_messages (from_id,to_id,body) VALUES (?,?,?)').run(u.id, peer.id, text);
       notifyUser(peer.id, { type: 'dm', from_id: u.id, nick: u.nick, messageId: Number(info.lastInsertRowid) });
       return json(res, 200, { ok: true, id: Number(info.lastInsertRowid), peer });
@@ -6034,6 +6105,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (body.action === 'revoke_sessions') {
         const revoked = revokeSessions('user_id = ?', id);
+        accountRecovery.cancel(id); // Whoever is being signed out may have made the code.
         for (const client of wss.clients) {
           if (client.userId === id) {
             try { client.close(4002, 'Sessions revoked by admin'); } catch { /* ignore */ }
@@ -6064,7 +6136,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (body.action === 'resetpw') {
         if (String(body.password || '').length < 6) return json(res, 400, { error: 'Password must be at least 6 characters' });
-        db.prepare('UPDATE users SET password = ? WHERE id = ?').run(hashPassword(String(body.password)), id);
+        setPassword(id, String(body.password));
         revokeSessions('user_id = ?', id);
         db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, 'resetpw', `user ${id}`);
         return json(res, 200, { ok: true });
@@ -6485,6 +6557,7 @@ const server = http.createServer(async (req, res) => {
 /* WebSocket                                                           */
 /* ------------------------------------------------------------------ */
 
+const openSockets = createSocketCounter();
 const wss = new WebSocketServer({
   server,
   path: '/ws',
@@ -6492,6 +6565,8 @@ const wss = new WebSocketServer({
   maxPayload: 16 * 1024,
   verifyClient: (info, cb) => {
     if (!URL.parse(info.req.url, 'http://localhost')) return cb(false, 400, 'Invalid request URL');
+    const clientKey = abuseClientKey(info.req);
+    if (clientKey && openSockets.full(clientKey)) return cb(false, 429, 'Too Many Requests');
     if (originAllowed(info.req)) cb(true);
     else cb(false, 403, 'Forbidden');
   },
@@ -6502,6 +6577,9 @@ const stopHeartbeat = startHeartbeat(wss);
 wss.on('connection', (ws, req) => {
   // Connection errors are logged here; ws closes the connection itself.
   ws.on('error', (err) => console.error('ws connection error', err?.message || err));
+  const clientKey = abuseClientKey(req);
+  if (clientKey) { openSockets.opened(clientKey); ws.on('close', () => openSockets.closed(clientKey)); }
+  const budget = createMessageBudget();
   const url = URL.parse(req.url, 'http://localhost');
   if (!url) { ws.close(1008, 'Invalid request URL'); return; }
   // Browser WebSocket cannot set Authorization. Only the fixed protocol is echoed.
@@ -6526,7 +6604,11 @@ wss.on('connection', (ws, req) => {
 
   function handleWsMessage(ws, raw) {
     let msg;
-    try { msg = JSON.parse(raw.toString()); } catch { return; }
+    try { msg = JSON.parse(raw.toString()); } catch { /* counted below, then ignored */ }
+    const verdict = budget.spend(msg?.type);
+    if (verdict === 'close') { ws.close(1008, 'too many messages'); return; }
+    if (verdict === 'warn') ws.send(JSON.stringify({ type: 'error', error: 'Too many actions at once. Wait a few seconds.' }));
+    if (verdict !== 'ok' || !msg) return;
     if (ws.userId) {
       const active = db.prepare('SELECT id FROM users WHERE id = ? AND deleted_at IS NULL AND banned = 0').get(ws.userId);
       if (!active) {

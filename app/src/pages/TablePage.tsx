@@ -1,4 +1,5 @@
 import { CrownCelebration } from '../components/CrownCelebration';
+import { afterTableClose } from '../lib/tableReconnect';
 import { BrowserSurface, PhoneMenuIcon, PhoneRail } from '../components/BrowserSurface';
 import {BountyReveal,type BountyAward} from '../components/BountyReveal';
 import {GoDealPanel} from '../components/GoDealPanel';
@@ -490,6 +491,8 @@ export function TablePage({ tableId }: { tableId: string }) {
   const fxId = useRef(1);
   const retry = useRef<number | null>(null);
   const everJoined = useRef(false);
+  const firstTries = useRef(0);
+  const leftTable = useRef(false);
   const tableEpoch = useRef<string | null>(null);
   const lastSeq = useRef(0);
 
@@ -527,6 +530,8 @@ export function TablePage({ tableId }: { tableId: string }) {
     const token = getToken();
     const ws = new WebSocket(`${proto}://${location.host}/ws`, token ? ['dangg.v1', `auth.${token}`] : ['dangg.v1']);
     wsRef.current = ws;
+    let opened = false;
+    ws.addEventListener('open', () => { opened = true; firstTries.current = 0; });
     ws.onopen = () => {
       if (wsRef.current !== ws) return;
       setStateIsCurrent(false);
@@ -586,6 +591,7 @@ export function TablePage({ tableId }: { tableId: string }) {
         setReservation({ seat: msg.seat, until: msg.until });
       } else if (msg.type === 'joined') {
         everJoined.current = true;
+        leftTable.current = false;
         if (!msg.observe) { markSeatedHere(tableId); rememberRecentTable(tableId, msg.userId); }
         setMySeat(msg.seat);
         if (msg.observe) setObserving(true); else {
@@ -662,7 +668,13 @@ export function TablePage({ tableId }: { tableId: string }) {
     ws.onclose = () => {
       if (wsRef.current !== ws) return;
       setConnected(false);
-      if (!everJoined.current) return;
+      const next = afterTableClose({ left: leftTable.current, joined: everJoined.current, opened, tries: firstTries.current });
+      if (next === 'stop') return;
+      if (next === 'give-up') {
+        toast({ kind: 'error', title: 'Could not open the table', body: 'Too many tables may be open on your network. Close some, wait a minute, then try again.' });
+        return;
+      }
+      if (!everJoined.current) firstTries.current += 1;
       retry.current = window.setTimeout(() => { if (wsRef.current === ws) connect(); }, 1600);
     };
     ws.onerror = () => { /* handled by close */ };
@@ -1146,6 +1158,7 @@ export function TablePage({ tableId }: { tableId: string }) {
   const leave = () => {
     send({ type: 'leave_table' });
     everJoined.current = false;
+    leftTable.current = true;
     clearSeatedHere(tableId);
     sound.play('click');
     // A table in its own window closes with the seat; the lobby window it came from is still open.

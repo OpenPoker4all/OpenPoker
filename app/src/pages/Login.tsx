@@ -1,4 +1,5 @@
 import { BrowserSurface } from '../components/BrowserSurface';
+import { RecoverAccount } from '../components/RecoverAccount';
 import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../lib/store';
 import { sound } from '../lib/sound';
@@ -312,16 +313,7 @@ export function Login() {
         <button type="button" onClick={() => setLegal('privacy')}>Privacy</button>
       </footer>
 
-      {helpOpen && (
-        <div className="login2-modal" role="dialog" aria-modal="true" aria-label="Help" onClick={() => setHelpOpen(false)} onKeyDown={(e) => { if (e.key === 'Escape') setHelpOpen(false); }}>
-          <div className="login2-modal-card" onClick={(e) => e.stopPropagation()}>
-            <h3>Need a hand?</h3>
-            <p>OpenPlayers is a play-money poker room. If you are locked out or need a password reset, contact support and include your account ID or nickname.</p>
-            <p className="login2-modal-note">support@openplayers.live</p>
-            <button type="button" autoFocus className="login2-modal-close" onClick={() => setHelpOpen(false)}>Close</button>
-          </div>
-        </div>
-      )}
+      {helpOpen && <RecoverAccount loginId={loginId} onClose={() => setHelpOpen(false)} />}
 
       {legal && (
         <div className="login2-modal" role="dialog" aria-modal="true" aria-label={legal === 'terms' ? 'Terms' : 'Privacy'} onClick={() => setLegal(null)} onKeyDown={(e) => { if (e.key === 'Escape') setLegal(null); }}>

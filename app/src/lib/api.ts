@@ -413,7 +413,11 @@ export const api = {
   sessions: () => request<{ sessions: any[] }>('/api/sessions'),
   revokeSession: (id: string) => request<any>(`/api/sessions/${id}`, { method: 'DELETE' }),
   revokeOtherSessions: () => request<any>('/api/sessions', { method: 'DELETE' }),
-  changePassword: (current: string, next: string) => request<any>('/api/password', { method: 'POST', body: JSON.stringify({ current, next }) }),
+  changePassword: (current: string, next: string) => request<{ ok: true; recoveryCancelled?: boolean }>('/api/password', { method: 'POST', body: JSON.stringify({ current, next }) }),
+  recoveryStatus: () => request<{ available: boolean; active: boolean; createdAt: string | null }>('/api/account/recovery'),
+  createRecoveryCode: (password: string) => request<{ code: string }>('/api/account/recovery', { method: 'POST', body: JSON.stringify({ password }) }),
+  recoverAccount: (login: string, code: string, password: string) =>
+    request<{ token: string; user: User }>('/api/auth/recover', { method: 'POST', body: JSON.stringify({ login, code, password }) }),
   friends: () => request<{ friends: any[] }>('/api/friends'),
   removeFriend: (id: number) => request<any>(`/api/friends/${id}`, { method: 'DELETE' }),
   honeymoon: () => request<any>('/api/honeymoon'),
