@@ -20,14 +20,15 @@ export const BACKUP_DIR = 'backups';
 export const RETENTION_SETTING = 'backup_retention';
 export const DEFAULT_RETENTION = 10;
 export const MAX_RETENTION = 50;
-const SNAPSHOT_RE = /^dangg-backup-(\d{8}-\d{6})(?:-(\d{1,4}))?\.db$/;
+// Snapshots saved before the rename from DanGG keep their names and stay usable.
+const SNAPSHOT_RE = /^(?:openplayers|dangg)-backup-(\d{8}-\d{6})(?:-(\d{1,4}))?\.db$/;
 const ITEM_RE = /^\/api\/admin\/backups\/([^/]+)(\/restore)?$/;
 
 class SnapshotError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
 
-/** True only for a name this module could have created, e.g. `dangg-backup-20261112-071500-2.db`. */
+/** True only for a name this module could have created, e.g. `openplayers-backup-20261112-071500-2.db`. */
 export const isSnapshotId = (id) => typeof id === 'string' && SNAPSHOT_RE.test(id);
 
 /** `{ stamp, n }` for a valid id: the UTC stamp and the same-second sequence (the bare name is 1). */
@@ -72,8 +73,8 @@ export async function listSnapshots(dir) {
  */
 export function nextSnapshotId(stamp, existingIds) {
   const sequences = existingIds.map(parseSnapshotId).filter((p) => p && p.stamp === stamp).map((p) => p.n);
-  if (!sequences.length) return `dangg-backup-${stamp}.db`;
-  return `dangg-backup-${stamp}-${Math.max(...sequences) + 1}.db`;
+  if (!sequences.length) return `openplayers-backup-${stamp}.db`;
+  return `openplayers-backup-${stamp}-${Math.max(...sequences) + 1}.db`;
 }
 
 /** Run `task` after every earlier task queued here, so two creates never choose the same id. */

@@ -110,7 +110,7 @@ export function QuickMenu() {
           ))}
           {canOpenAdmin(user) && <button onClick={() => go('/admin')}><span><Icon name="gear" size={15} /></span>Admin OpenPlayers</button>}
         </div>
-        <button className="quick-ggpass" onClick={() => go('/dangg-pass')}>★ OpenPlayers Pass</button>
+        <button className="quick-ggpass" onClick={() => go('/openplayers-pass')}>★ OpenPlayers Pass</button>
       </aside>
     </div>
   );

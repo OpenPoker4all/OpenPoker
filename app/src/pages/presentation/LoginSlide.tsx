@@ -4,10 +4,10 @@ import { GitHubMark } from '../../components/brand/CreatorNews';
 import { LoginHero } from '../../components/login/LoginHero';
 import '../../creator-credit.css';
 
-/** Where the capture was taken (CSS px) and where the credit pill sits in it. */
-const CAPTURE = { width: 412, height: 892, pill: { x: 57.77, y: 646, w: 296.45, h: 54 }, getApp: { x: 30, y: 569, w: 352, h: 59 } } as const;
+/** From tools/capture-presentation.mjs: where the capture was taken (CSS px) and where the credit pill sits in it. */
+const CAPTURE = { width: 412, height: 892, pill: { x: 57.77, y: 712, w: 296.45, h: 54 }, getApp: { x: 30, y: 635, w: 352, h: 59 } } as const;
 /** Transparent capture of the login controls only; the hero behind them is the live LoginHero. */
-const IMAGE = { src: '/assets/presentation/login-ui.webp?v=1', width: 1100, height: 2381 } as const;
+const IMAGE = { src: '/assets/presentation/login-ui.webp?v=2', width: 1100, height: 2382 } as const;
 const REST_MS = 1700;
 const SLIDE_MS = 650;
 const READ_MS = 7000;
@@ -69,7 +69,7 @@ export function LoginSlide({ active, reducedMotion }: { readonly active: boolean
       <div className="pres-phone"><div ref={stage} className="pres-stage">
         <LoginHero variant="splash" />
         <img className="pres-stage-img" src={IMAGE.src} width={IMAGE.width} height={IMAGE.height} decoding="async"
-          alt="The OpenPlayers login screen: Join, Log in, Play as guest and Get the app, under the Play-money poker room logo." />
+          alt="The OpenPlayers login screen: Play as guest, Log in, Create account and Get the app, under the OpenPlayers logo." />
         <div className="pres-app-fx" aria-hidden="true"
           style={{ left: `${(app.x / CAPTURE.width) * 100}%`, top: `${(app.y / CAPTURE.height) * 100}%`, width: app.w, height: app.h }}>
           <span className="pres-app-glow" />

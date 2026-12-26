@@ -1,3 +1,12 @@
+## OpenPlayers in every picture and download
+
+- **The presentation shows today's app.** The login slide and the Poker and Tournaments recordings
+  still carried the previous name. `app/tools/capture-presentation.mjs` retakes them from local demo data.
+- **The gray card back and the room backgrounds are redrawn** with the OpenPlayers name.
+- **OpenPlayers Pass opens at `/openplayers-pass`.** Links to `/dangg-pass` still work.
+- **Downloads and backups are named after OpenPlayers.** Backups saved under the previous name stay
+  listed and can still be restored.
+
 ## openplayers.live everywhere
 
 - **Help and support addresses now end in @openplayers.live** on the login help and the home page.

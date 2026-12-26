@@ -51,7 +51,7 @@ export function EcosystemShowcase({ onNavigate, onSelectProduct }: {
     try {
       const claim = await marketplaceApi.createWorldClaim('club_salon', 'openplayers-marketplace');
       window.open(claim.url, '_blank', 'noopener,noreferrer');
-      setActionNote('Opened Nervix World 3D Salon (bld_dangg).');
+      setActionNote('Opened Nervix World 3D Salon.');
     } catch {
       if (world.portal_url) window.open(world.portal_url, '_blank', 'noopener,noreferrer');
       else setActionNote('Sign in to claim your Nervix World 3D Salon pass.');

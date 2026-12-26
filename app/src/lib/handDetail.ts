@@ -118,5 +118,5 @@ export function handExportLines(hand: RecordedHand, { unit, viewerId, money }: {
 /** A download name with only safe characters. */
 export function handExportFileName(hand: Pick<RecordedHand, 'tableName' | 'handNo'>): string {
   const table = String(hand.tableName ?? 'table').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  return `dangg-hand-${table || 'table'}-${hand.handNo ?? 0}.png`;
+  return `openplayers-hand-${table || 'table'}-${hand.handNo ?? 0}.png`;
 }

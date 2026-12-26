@@ -86,7 +86,7 @@ export function AccountRail() {
       <button className="rail-btn tone-green" onClick={() => navigate('/missions')}><span className="ico"><Icon name="clipboard" size={14} /></span><span className="lbl">Missions</span></button>
       <button className="rail-btn tone-gold" onClick={() => navigate('/leaderboard')}><span className="ico"><Icon name="trophy" size={14} /></span><span className="lbl">Leaders</span></button>
       <div style={{ flex: 1 }} />
-      <button className="rail-btn gold tone-gold" onClick={() => navigate('/dangg-pass')} title="OpenPlayers Pass" aria-label="OpenPlayers Pass"><span className="ico"><Icon name="star" size={14} /></span><span className="lbl">OP Pass</span></button>
+      <button className="rail-btn gold tone-gold" onClick={() => navigate('/openplayers-pass')} title="OpenPlayers Pass" aria-label="OpenPlayers Pass"><span className="ico"><Icon name="star" size={14} /></span><span className="lbl">OP Pass</span></button>
     </div>
   );
 }
