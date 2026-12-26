@@ -223,7 +223,8 @@ try {
       await page.setViewport({ width, height: 950 });
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `payment notes fit at ${width}px`);
       await notesSettled(page);
-      await page.evaluate(() => document.querySelector('section[aria-label="Payments to check"]').scrollIntoView({ block: 'start' }));
+      // On a busy machine the panel can still be built again here: wait for the one that is there.
+      await page.waitForFunction(() => { const panel = document.querySelector('section[aria-label="Payments to check"]'); panel?.scrollIntoView({ block: 'start' }); return Boolean(panel); }, { polling: 100 });
       await page.screenshot({ path: path.join(artifacts, `payment-notes-${name}-${width}.png`) });
     }
   }

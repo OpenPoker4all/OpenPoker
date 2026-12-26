@@ -173,6 +173,23 @@ test('a payment waiting for delivery becomes a second payment once another one s
   assert.equal(f.playerChips(), 20_000);
 });
 
+test('a payment waiting for delivery is still cleared up when nothing was checked for days', async () => {
+  const f = fixture();
+  const row = f.offer();
+  const waiting = f.pay(OWNER, row, 2500);
+  f.db.prepare('UPDATE users SET banned=1 WHERE id=?').run(PLAYER);
+  await f.pickUp();
+  f.db.prepare('UPDATE users SET banned=0 WHERE id=?').run(PLAYER);
+  f.funding.settle({ userId: PLAYER, id: row.id, payment: f.pay(OWNER, row, 2500) });
+  f.wait(3 * 24 * 60 * 60 * 1000);
+  await f.pickUp();
+  assert.deepEqual(f.reviews(OWNER).map((r) => [r.paymentId, r.problem]), [[waiting.id, 'second_payment']]);
+  // Once cleared up, the paid request is old enough to leave the search.
+  f.asked.length = 0;
+  await f.pickUp();
+  assert.deepEqual(f.asked, []);
+});
+
 test('the organizer cannot close a payment that is still being delivered, or hide a refusal from the player', async () => {
   const f = fixture();
   const row = f.offer();
