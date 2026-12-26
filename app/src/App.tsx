@@ -161,7 +161,8 @@ function AppContent() {
 
   // The catalog is public and has its own layout, loading state and account controls.
   // Viewing it never creates a guest player or requires installation of the poker app.
-  if (path === '/marketplace') return <Marketplace />;
+  // An account made on the way back here still gets its recovery code.
+  if (path === '/marketplace') return <><Marketplace /><SignupRecovery /></>;
   // The presentation is public and standalone: no splash, no guest player, no install gate.
   if (path === '/presentation') return <Presentation />;
 

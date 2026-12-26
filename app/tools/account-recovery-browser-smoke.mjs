@@ -93,8 +93,8 @@ try {
   assert.deepEqual([await signIn(OLD), await signIn(NEW)], [400, 200]);
 
   // A new account is shown its code once, before anything else, and the code works.
-  for (const [name, width] of [['desktopnew', 1280], ['phonenew', 390]]) {
-    await open('/login', null, width);
+  for (const [name, width, from] of [['desktopnew', 1280, '/login'], ['phonenew', 390, '/login'], ['marketnew', 1280, '/login?returnTo=marketplace']]) {
+    await open(from, null, width);
     if (width < 768) await press('Create account');
     else await page.evaluate(() => [...document.querySelectorAll('[role="tab"]')].find((tab) => tab.textContent.trim() === 'Create account').click());
     await fill('#login-id', name); await fill('#login-nick', name); await fill('#login-password', OLD);
@@ -104,10 +104,11 @@ try {
     // The page fades in after signing up; picture it at rest.
     await page.waitForFunction(() => !document.documentElement.matches(':active-view-transition'), { polling: 100 });
     await new Promise((resolve) => setTimeout(resolve, 600));
-    await page.screenshot({ path: path.join(artifacts, `signup-${width}.png`) });
+    await page.screenshot({ path: path.join(artifacts, `signup-${name}.png`) });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `sign-up code fits at ${width}px`);
     await press('I have saved it, continue');
     await page.waitForFunction(() => !document.querySelector('.signup-recovery'), { polling: 100 });
+    if (from.includes('marketplace')) assert.equal(await page.evaluate(() => location.hash), '#/marketplace');
     const back = await srv.post('/api/auth/recover', { body: { login: name, code: first, password: NEW } });
     assert.equal(back.status, 200, JSON.stringify(back.data));
   }
