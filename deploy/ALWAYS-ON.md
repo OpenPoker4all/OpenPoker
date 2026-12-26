@@ -125,7 +125,7 @@ The reference deploy-user schedule is:
 ```
 
 The hourly ring lives in `backups/hourly/` with 24-hour retention (each snapshot is about
-650 MB) and stays on Dexter: it
+75 MB compressed) and stays on Dexter: it
 covers a bad deploy or corruption, where the host is still alive. The nightly copy is the
 long-tail, off-host one that Nano pulls, so data loss windows are an hour for mistakes and a
 day for losing the droplet.
@@ -157,13 +157,13 @@ The hourly ring in `backups/hourly/` is deliberately excluded from the pull: it 
 mistakes while Dexter is alive, and mirroring 24 snapshots a day off-host would need its own
 retention.
 
-Snapshots are encrypted (`backup-<stamp>.db.cms`, OpenSSL CMS, RSA-OAEP + AES-256-GCM)
+Snapshots are compressed with gzip, then encrypted (`backup-<stamp>.db.cms`, OpenSSL CMS, RSA-OAEP + AES-256-GCM)
 to `deploy/backup-recipient.pem`. The private key exists only on the Mac (Keychain item
 "DanGG backup private key", plus `~/.config/dangg/backup-key.pem`), so neither droplet
 can read the backups it holds. **Losing that key makes every backup unreadable**: keep the
 Keychain synced or exported to a second safe place.
 
-Restore: on the Mac, `tools/backup-decrypt.sh backup-<stamp>.db.cms` (decrypts and runs
+Restore: on the Mac, `tools/backup-decrypt.sh backup-<stamp>.db.cms` (decrypts, decompresses and runs
 `PRAGMA integrity_check`), copy the `.db` into the `game-data` volume as `ggpoker.db`
 and restart the container.
 

@@ -1,19 +1,21 @@
 #!/bin/bash
-# Consistent, encrypted SQLite backup from the running game container.
+# Consistent, compressed and encrypted SQLite backup from the running game container.
 # Run from the deploy/ directory.
 #
-# Snapshots are encrypted with OpenSSL CMS (RSA-OAEP + AES-256-GCM) to backup-recipient.pem.
+# Snapshots are compressed with gzip, then encrypted with OpenSSL CMS (RSA-OAEP + AES-256-GCM) to backup-recipient.pem.
 # The matching private key lives only on the operator's Mac (macOS Keychain item
 # "DanGG backup private key" and ~/.config/dangg/backup-key.pem); decrypt with
-# tools/backup-decrypt.sh. Neither droplet can read the backups it stores.
+# tools/backup-decrypt.sh, which also reads the uncompressed backups made before 2026-12-26.
+# The name stays backup-<stamp>.db.cms: Nano's pull and the freshness alert match on it.
+# Neither droplet can read the backups it stores.
 set -euo pipefail
 cd "$(dirname "$0")"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 RECIPIENT="backup-recipient.pem"
 
 # --hourly keeps a short, dense ring for "oops" recovery (bad deploy, corruption) while the
-# daily run stays the long-tail copy that Nano pulls off-host. Each snapshot is about 650 MB,
-# so hourly copies are kept for 24 hours only (David, 2026-12-05): three days filled the disk.
+# daily run stays the long-tail copy that Nano pulls off-host. Hourly copies
+# are kept for 24 hours only (David, 2026-12-05): three days of uncompressed ones filled the disk.
 if [[ "${1:-}" == "--hourly" ]]; then
   OUT_DIR="backups/hourly"
   RETENTION_MINUTES=$((24 * 60))
@@ -44,9 +46,13 @@ if [[ ! -s "$RECIPIENT" ]]; then
   echo "backup: $RECIPIENT missing; kept UNENCRYPTED $SNAPSHOT" >&2
   exit 1
 fi
-openssl cms -encrypt -binary -aes-256-gcm -recip "$RECIPIENT" -keyopt rsa_padding_mode:oaep \
-  -outform DER -in "$SNAPSHOT" -out "${SNAPSHOT}.cms"
-chmod 600 "${SNAPSHOT}.cms"
+# Write under another name first, so an interrupted run never leaves a cut-off file that looks finished.
+PARTIAL="${SNAPSHOT}.partial"
+trap 'rm -f "$PARTIAL"' EXIT
+nice -n 19 gzip -6 -c "$SNAPSHOT" | openssl cms -encrypt -binary -aes-256-gcm -recip "$RECIPIENT" \
+  -keyopt rsa_padding_mode:oaep -outform DER -out "$PARTIAL"
+chmod 600 "$PARTIAL"
+mv "$PARTIAL" "${SNAPSHOT}.cms"
 rm -f "$SNAPSHOT"
 ls -lh "${SNAPSHOT}.cms"
 
