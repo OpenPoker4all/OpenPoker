@@ -207,11 +207,11 @@ test('late payments and recognition fractions cannot fund coupons',()=>{
 
 test('only the first external paid entry rewards its host across clubs and retries', () => {
   const rewards = [];
-  const {ledger} = fixture({grantHouse:(...args)=>rewards.push(args)});
+  const {ledger} = fixture({grantHouse:reward=>rewards.push(reward)});
   for (const organizerId of [1,4]) {
     const order = ledger.create({ organizerId, userId:2, quotedFeeCents:100, paymentLinkId:'link-'+organizerId, idempotencyKey:'entry-'+organizerId });
     ledger.settle(receipt(order,String(organizerId)));
     ledger.settle(receipt(order,String(organizerId)));
   }
-  assert.deepEqual(rewards,[[1,2]]);
+  assert.deepEqual(rewards.map(({orderId,...reward})=>reward),[{organizerId:1,playerId:2,platformShareCents:20}]);
 });

@@ -43,7 +43,7 @@ setInterval(() => {
 }, BOT_LEARNING_FLUSH_MS).unref();
 import { createProductEvents, isBotOnlyHand } from './product-events.js';
 import { createHandRetention, BOT_HAND_PRUNE_EVERY_MS } from './hand-retention.js';
-import { isStaleEmptyEvent } from './stale-empty-event.js';
+import { isOverdueChipEvent, isStaleEmptyEvent } from './stale-empty-event.js';
 import { listStuckFlows } from './admin-stuck-flows.js';
 import { PokerTable } from './table.js';
 import { normalizeAvatar } from './avatar.js';
@@ -2986,21 +2986,22 @@ function overTableLimitIds(t) {
     && countUserLiveTournamentSeats(TOURNAMENT_ROOMS, LIVE_TABLES, r.id) >= MAX_CONCURRENT_TOURNAMENT_TABLES).map(r => r.id));
 }
 
+/** Cancel an unstarted Cash Chip event and return every ticket's chips to its holder. */
+function cancelChipTournament(t, action, detail) {
+  const { refunded } = organizerChipEvents.cancelEvent({ organizerId: t.owner_id, tournamentId: t.id });
+  disposeTournamentRoom(t.id, { force: true });
+  TOURNAMENT_ROOMS.delete(t.id);
+  deleteTournamentRoomState(t.id);
+  db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run('system', action, JSON.stringify({ id: t.id, refunded, ...detail }));
+}
+
 /**
  * Close an event below its minimum field and refund every entry. A house event repeats at
  * its next daily start; any other event is cancelled. Only the caller that moves the event
  * out of registration refunds, so the scheduler and /play cannot refund twice.
  */
 function cancelUnderfilledTournament(t, now = Date.now()) {
-  if (t.chip_economy) {
-    const { refunded } = organizerChipEvents.cancelEvent({ organizerId: t.owner_id, tournamentId: t.id });
-    disposeTournamentRoom(t.id, { force: true });
-    TOURNAMENT_ROOMS.delete(t.id);
-    deleteTournamentRoomState(t.id);
-    db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)')
-      .run('system', 'cancel_underfilled_tournament', JSON.stringify({ id: t.id, refunded, chipEconomy: true }));
-    return;
-  }
+  if (t.chip_economy) { cancelChipTournament(t, 'cancel_underfilled_tournament', { chipEconomy: true }); return; }
   const house = isHouseEvent(t);
   let closed = false;
   const close = () => {
@@ -7033,8 +7034,27 @@ function sweepScheduledEvent(t, now) {
     const ready = t.phase_type === 'final' && t.phase_group
       ? loadResolvedPhaseQualifiers(db, t.phase_group, t.day1_carry_mode || 'best').length > 0
       : (Number(t.entrants) >= 2 || (isFlipGo(t) && Number(t.entrants) === 1));
-    if (ready) startTournament(t);
+    // With Cash Chips switched off nothing can start, so leave waiting events for when they are back on.
+    if (chipEconomyEnabled && isOverdueChipEvent(t, now)) startOrRefundOverdueChipEvent(t, ready);
+    else if (ready) startTournament(t);
   }
+}
+/** Try once more, so an event is not lost to a server that was down at its start. If it still cannot start, refund it. */
+function startOrRefundOverdueChipEvent(t, ready) {
+  const stillWaiting = () => db.prepare('SELECT status FROM tournaments WHERE id=?').get(t.id)?.status === 'registering';
+  let reason = 'too_few_players';
+  if (ready) {
+    try {
+      startTournament(t);
+      reason = 'not_started';
+    } catch (error) {
+      // Only a refusal to start is a reason to refund. Report any other fault, or one after the start, as usual.
+      if (!error?.status || !stillWaiting()) throw error;
+      reason = error.code || 'refused';
+    }
+  }
+  if (!stillWaiting()) return;
+  cancelChipTournament(t, 'cancel_overdue_chip_tournament', { reason });
 }
 // With no rotation event running, the sweep fills and starts the coverage event after the loop. It
 // runs in isolation like every event's step, so a coverage event that cannot fill leaves the upkeep

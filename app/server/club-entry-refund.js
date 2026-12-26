@@ -86,12 +86,13 @@ export function refundClubEntry({ db, clubs, billing, orderId, amountCents, refe
     if (coupon) db.prepare('UPDATE club_coupons SET remaining_cents=0 WHERE code=?').run(coupon.code);
     const credit = payment.organizer_fee_credit_cents || 0;
     const reversed = credit ? billing.reverseEntryFeeCredit({ organizerId: order.organizer_id, reference: order.reference, amountCents: credit }) : 0;
+    const bonusReversed = billing.reverseHouse({ organizerId: order.organizer_id, orderId });
     const ts = new Date(now()).toISOString();
     const removed = losesAccess(db, order, ts) && clubs.leave({ organizerId: order.organizer_id, userId: order.user_id }).status === 'removed';
     db.prepare('INSERT INTO club_entry_refunds VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').run(orderId, amountCents, reference, reason, actor,
       reversed, credit - reversed, coupon?.remaining_cents || 0, removed ? 1 : 0, amountCents - dueCents, payment.organizer_bonus_chips || 0, ts);
     db.prepare('INSERT INTO audit_log (actor, action, detail) VALUES (?, ?, ?)')
-      .run(actor, 'admin_club_order_refunded', JSON.stringify({ orderId, amountCents, reference, reason, feeCreditReversedCents: reversed, feeCreditSpentCents: credit - reversed, overpaidCents: amountCents - dueCents, membershipRemoved: removed, bonusChipsKept: payment.organizer_bonus_chips || 0 }));
+      .run(actor, 'admin_club_order_refunded', JSON.stringify({ orderId, amountCents, reference, reason, feeCreditReversedCents: reversed, feeCreditSpentCents: credit - reversed, firstEntryBonusReversedCents: bonusReversed, overpaidCents: amountCents - dueCents, membershipRemoved: removed, bonusChipsKept: payment.organizer_bonus_chips || 0 }));
     return { ...db.prepare('SELECT * FROM club_entry_refunds WHERE order_id=?').get(orderId), replayed: false };
   });
 }
