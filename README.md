@@ -12,6 +12,14 @@
 - **Creators** build plugins, slots, themes, and integrations, test them in Play Money, get merged to `OpenPoker:main`, and earn **directly via NervixPay** (minus 20% platform royalty deducted from prepaid Creator Credits, with automatic pause/resume on low credits).
 - **Organizers** activate monthly membership, receive their **Organizer Card**, install Marketplace plugins, mint **immutable Table IDs** (`$2` edit → new ID), run **First-Card-Dealt** hourly cash tables and **per-player metered** tournaments, and operate isolated **Cash Chips** with `2%–5%` rake burn and custom display units (`PTS`, `USD`, `EUR`, `RON`).
 
+### Watch: OpenPoker in 60 seconds
+
+[![Watch "Who Owns the Table?", OpenPoker in 60 seconds, on YouTube](https://i.ytimg.com/vi/X2RLSVUiIIM/hqdefault.jpg)](https://youtu.be/X2RLSVUiIIM)
+
+**[Who Owns the Table?](https://youtu.be/X2RLSVUiIIM)** Open your own poker club, under your own name.
+We built it, and we want your feedback: [tell us what's missing](https://github.com/OpenPoker4all/OpenPoker/issues).
+Images are AI-generated and the narration is an AI version of the founder's voice. 18+.
+
 ### Documentation Hub
 
 | Audience | Guide | What You'll Learn |
