@@ -3,6 +3,8 @@
 #
 #   tools/backup-decrypt.sh <backup.db.cms> [<out.db>]
 #
+# Backups are gzip-compressed since 2026-12-26; older, uncompressed ones are recognised and still work.
+#
 # The private key comes from ~/.config/dangg/backup-key.pem, or from the macOS Keychain item
 # "DanGG backup private key" when the file is absent. The key is never written elsewhere.
 #
@@ -24,7 +26,8 @@ fi
 
 tmp_out="$(mktemp "$(dirname "$OUT")/.backup-decrypt.XXXXXX")"
 tmp_key=""
-cleanup() { rm -f "$tmp_out" ${tmp_key:+"$tmp_key"}; }
+tmp_gz=""
+cleanup() { rm -f "$tmp_out" ${tmp_gz:+"$tmp_gz"} ${tmp_key:+"$tmp_key"}; }
 trap cleanup EXIT
 
 key="$KEY_FILE"
@@ -38,6 +41,15 @@ fi
 if ! "$OPENSSL" cms -decrypt -binary -inform DER -inkey "$key" -in "$IN" -out "$tmp_out"; then
   echo "backup-decrypt: decryption failed (wrong key, or the file is damaged)" >&2
   exit 1
+fi
+
+if [[ "$(head -c 2 "$tmp_out" | od -An -tx1 | tr -d ' \n')" == 1f8b ]]; then
+  tmp_gz="$tmp_out"
+  tmp_out="$(mktemp "$(dirname "$OUT")/.backup-decrypt.XXXXXX")"
+  if ! gzip -dc < "$tmp_gz" > "$tmp_out"; then
+    echo "backup-decrypt: decompression failed (the file is damaged)" >&2
+    exit 1
+  fi
 fi
 
 result="$(sqlite3 "$tmp_out" 'PRAGMA integrity_check;' 2>&1 || true)"
