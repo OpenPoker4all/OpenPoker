@@ -121,7 +121,7 @@ export function createOrganizerBillingRoutes({ db, billing, tenantSubdomains, js
       json(res, 200, billing.setAutoRenew({ ...b, userId: user.id })); return true;
     }
     if (p === '/api/marketplace/billing/free-week') {
-      if (guestLogin.test(user.login)) fail('Create a free account to start your Organizer free week.', 403, 'guest_account');
+      if (guestLogin.test(user.login)) fail('Create a free account to start your free week.', 403, 'guest_account');
       json(res, 200, billing.startFreeWeek({ userId: user.id })); return true;
     }
     if (p === '/api/marketplace/billing/subscribe') {

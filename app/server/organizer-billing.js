@@ -10,7 +10,9 @@ export const ORGANIZER_TARIFFS = Object.freeze({ membership: 900, cash_setup: 10
 });
 export { ECOSYSTEM_TARIFFS };
 export const SQUEEZE_3D_PRICES = Object.freeze({ monthly: 100, lifetime: 1000 });
-// Launch offer: the first 500 organizers use every plugin free for 7 days, with no payment.
+// Launch offer: the first 500 members get everything the platform itself charges for free for 7 days, with
+// no payment: Organizer and Creator membership, every plugin fee and 3D Card Squeeze. Prices set by clubs
+// and creators are not part of it.
 export const ORGANIZER_FREE_WEEK = Object.freeze({ days: 7, limit: 500 });
 // Fees for using the organizer plugins. Fee credit and the free week cover only these.
 const PLUGIN_FEE_KINDS = Object.freeze(['setup', 'cash_hour', 'reschedule', 'table_edit', 'tournament_entrants']);
@@ -354,16 +356,15 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     // term lapsed while the renewal worker was not running: that consent ended with the paid month.
     const plan = db.prepare('SELECT * FROM organizer_auto_renewals WHERE user_id=?').get(userId);
     if (plan && !renewalAuthorized(plan, organizerMember(userId))) stopRenewal(userId, 'authorization_expired');
-    const membership = access(userId, 'organizer');
-    if (!membership.active) {
-      db.prepare("INSERT INTO organizer_billing_memberships VALUES (?,'organizer',1,?) ON CONFLICT(user_id,role) DO UPDATE SET active=1,expires_at=excluded.expires_at").run(userId, expiresAt);
-      db.prepare('UPDATE organizer_auto_renewals SET due_at=? WHERE user_id=?').run(expiresAt, userId);
-      if (onOrganizerMembership) onOrganizerMembership({ organizerId: userId, reference: `free-week:${userId}`, availableAt: startedAt, freeWeek: true });
-    } else if (Date.parse(membership.expires_at) < Date.parse(expiresAt)) {
+    const wasOrganizer = access(userId, 'organizer').active;
+    for (const role of ['organizer', 'contributor']) {
+      const membership = access(userId, role);
       // A paid month that would end during the free week runs on until the week ends, and renewal waits for it.
-      db.prepare("UPDATE organizer_billing_memberships SET expires_at=? WHERE user_id=? AND role='organizer'").run(expiresAt, userId);
-      db.prepare('UPDATE organizer_auto_renewals SET due_at=? WHERE user_id=?').run(expiresAt, userId);
+      if (membership.active && Date.parse(membership.expires_at) >= Date.parse(expiresAt)) continue;
+      db.prepare('INSERT INTO organizer_billing_memberships VALUES (?,?,1,?) ON CONFLICT(user_id,role) DO UPDATE SET active=1,expires_at=excluded.expires_at').run(userId, role, expiresAt);
+      if (role === 'organizer') db.prepare('UPDATE organizer_auto_renewals SET due_at=? WHERE user_id=?').run(expiresAt, userId);
     }
+    if (!wasOrganizer && onOrganizerMembership) onOrganizerMembership({ organizerId: userId, reference: `free-week:${userId}`, availableAt: startedAt, freeWeek: true });
     db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(String(userId), 'organizer_free_week_started', JSON.stringify({ expires_at: expiresAt }));
     return freeWeek(userId);
   });
@@ -373,7 +374,7 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     const old = operation(userId, k, 'subscribe', role);
     if (old) return old;
     const current = access(userId, role);
-    const firstPurchase = (!current.active || (role === 'organizer' && onFreeWeek(userId))) && !db.prepare(`SELECT 1 FROM organizer_billing_ledger
+    const firstPurchase = (!current.active || onFreeWeek(userId)) && !db.prepare(`SELECT 1 FROM organizer_billing_ledger
       WHERE user_id=? AND kind='membership' AND json_extract(metadata,'$.role')=? LIMIT 1`).get(userId,role);
     const periodStart = current.active ? Date.parse(current.expires_at) : now();
     const expires_at = nextMonth(periodStart);
@@ -390,11 +391,17 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
   function squeeze3dAccount(id) {
     user(id);
     const row = db.prepare('SELECT plan,expires_at FROM squeeze_3d_entitlements WHERE user_id=?').get(id);
+    const week = onFreeWeek(id) ? freeWeekRow(id) : null;
+    // The free week covers 3D Card Squeeze too, unless a purchase already lasts longer.
+    const weekCovers = !!week && row?.plan !== 'lifetime' && !(Date.parse(row?.expires_at) >= Date.parse(week.expires_at));
+    const entitlement = weekCovers ? { active: true, plan: 'free_week', expires_at: week.expires_at }
+      : row ? { active: row.plan === 'lifetime' || Date.parse(row.expires_at) > now(), plan: row.plan, expires_at: row.expires_at }
+        : { active: false, plan: null, expires_at: null };
     return {
       mode,
       purchases_enabled: mode === 'enforce',
       product: { id: 'squeeze-3d', prices: { monthly_cents: SQUEEZE_3D_PRICES.monthly, lifetime_cents: SQUEEZE_3D_PRICES.lifetime } },
-      entitlement: row ? { active: row.plan === 'lifetime' || Date.parse(row.expires_at) > now(), plan: row.plan, expires_at: row.expires_at } : { active: false, plan: null, expires_at: null },
+      entitlement,
       service_credit_balance_cents: balance(id),
     };
   }

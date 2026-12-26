@@ -233,3 +233,38 @@ test('a resume confirmed as free is refused, not charged, once its paid hour has
   f.billing.startCash({ userId: 2, tableId: 'cash-resume', idempotencyKey: 'late-resume' });
   assert.ok(balance(f) < before.balance, 'the same request is charged once the hour price is confirmed');
 });
+
+test('the free week also gives Creator membership and 3D Card Squeeze for the same 7 days', () => {
+  const f = fixture();
+  assert.equal(f.billing.squeeze3dAccount(2).entitlement.active, false);
+  const week = f.billing.startFreeWeek({ userId: 2 });
+  assert.deepEqual(f.billing.account(2).memberships.contributor, { active: true, expires_at: week.expires_at });
+  assert.deepEqual(f.billing.squeeze3dAccount(2).entitlement, { active: true, plan: 'free_week', expires_at: week.expires_at });
+  assert.equal(f.memberships.length, 1, 'the club is set up once');
+  assert.equal(balance(f), 0);
+  f.advance(7 * DAY);
+  assert.equal(f.billing.account(2).memberships.contributor.active, false);
+  assert.deepEqual(f.billing.squeeze3dAccount(2).entitlement, { active: false, plan: null, expires_at: null });
+});
+
+test('buying Creator membership or 3D Card Squeeze during the free week adds a full paid month after it', () => {
+  const f = fixture();
+  f.billing.credit({ userId: 2, amountCents: 1000, reference: 'top-up-creator', actor: 1 });
+  f.billing.startFreeWeek({ userId: 2 });
+  f.advance(2 * DAY);
+  assert.equal(f.billing.subscribe({ userId: 2, role: 'contributor', idempotencyKey: 'creator-1' }).expires_at, '2027-01-26T12:00:00.000Z');
+  assert.equal(f.billing.welcome(2).some((coupon) => coupon.role === 'contributor'), true, 'the first purchase still earns its welcome coupon');
+  assert.equal(f.billing.purchaseSqueeze3d({ userId: 2, plan: 'monthly', idempotencyKey: 'squeeze-1' }).entitlement.expires_at, '2027-01-26T12:00:00.000Z');
+  assert.equal(f.billing.squeeze3dAccount(2).entitlement.plan, 'monthly');
+  assert.equal(balance(f), 0);
+});
+
+test('the free week never shortens Creator membership or 3D Card Squeeze already paid for', () => {
+  const f = fixture();
+  f.billing.credit({ userId: 2, amountCents: 1900, reference: 'top-up-owned', actor: 1 });
+  const creator = f.billing.subscribe({ userId: 2, role: 'contributor', idempotencyKey: 'creator-2' });
+  f.billing.purchaseSqueeze3d({ userId: 2, plan: 'lifetime', idempotencyKey: 'squeeze-2' });
+  f.billing.startFreeWeek({ userId: 2 });
+  assert.equal(f.billing.account(2).memberships.contributor.expires_at, creator.expires_at);
+  assert.deepEqual(f.billing.squeeze3dAccount(2).entitlement, { active: true, plan: 'lifetime', expires_at: null });
+});

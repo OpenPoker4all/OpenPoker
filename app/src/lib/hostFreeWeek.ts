@@ -82,7 +82,7 @@ export async function sendWithFeeConsent<T>(consent: FeeConsent, paidQuestion: s
 /** Sent on the window when an organizer starts the free week, so every open status reloads. */
 export const FREE_WEEK_STARTED_EVENT = 'organizer-free-week-started';
 
-export const FREE_WEEK_CLAIM_CONFIRM = 'Start your free Organizer week now? It lasts {n} days and costs nothing.';
+export const FREE_WEEK_CLAIM_CONFIRM = 'Start your free week now? It lasts {n} days and costs nothing.';
 
 export function freeWeekClaimConfirm(days: number, t: Translate = untranslated): string {
   return t(FREE_WEEK_CLAIM_CONFIRM.replace('{n}', String(days)));
