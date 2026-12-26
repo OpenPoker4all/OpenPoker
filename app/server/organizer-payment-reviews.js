@@ -40,6 +40,9 @@ export function createOrganizerPaymentReviews({ db, now = Date.now }) {
   const isPayment = (transactionId) => !!db.prepare(`SELECT 1 FROM organizer_payment_reviews WHERE transaction_id=? COLLATE NOCASE
     UNION ALL SELECT 1 FROM organizer_funding_receipts WHERE transaction_id=? COLLATE NOCASE`).get(transactionId, transactionId);
 
+  /** Payments still waiting to be delivered, which the merchant's list of recent ones may no longer hold. */
+  const undelivered = (organizerId) => db.prepare("SELECT provider_payment_id id FROM organizer_payment_reviews WHERE organizer_id=? AND problem='not_delivered' AND resolved_at IS NULL").all(organizerId).map((row) => row.id);
+
   function close({ organizerId, paymentId, resolution, reference }) {
     if (!['refunded', 'dismissed'].includes(resolution)) fail('Choose refunded or dismissed.');
     const row = byId(String(paymentId));
@@ -52,5 +55,5 @@ export function createOrganizerPaymentReviews({ db, now = Date.now }) {
     db.prepare('UPDATE organizer_payment_reviews SET resolution=?,reference=?,resolved_at=? WHERE provider_payment_id=? AND resolved_at IS NULL').run(resolution, sent, stamp(), row.provider_payment_id);
     return { paymentId: row.provider_payment_id, resolution };
   }
-  return { keep, settled, open, close };
+  return { keep, settled, open, undelivered, close };
 }

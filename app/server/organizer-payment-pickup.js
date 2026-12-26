@@ -59,7 +59,10 @@ export async function pickUpOrganizerPayments({ db, funding, sessionCredit, prov
       const provider = providers.forOrganizer(organizerId);
       if (!await provider.ready()) return;
       const byReference = new Map(rows.map((row) => [row.reference, row]));
-      const payments = (await provider.recentPayments())
+      const recent = await provider.recentPayments();
+      const listed = new Set(recent.map((payment) => payment?.id));
+      const waiting = await Promise.all(reviews.undelivered(organizerId).filter((id) => !listed.has(id)).map((id) => provider.payment(id).catch(() => null)));
+      const payments = [...recent, ...waiting]
         .filter((payment) => payment?.status === 'paid' && payment.test === false && byReference.has(payment.customerReference))
         .sort((a, b) => Date.parse(a.paidAt) - Date.parse(b.paidAt));
       for (const payment of payments) {

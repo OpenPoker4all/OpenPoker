@@ -11,6 +11,7 @@ import { pickUpOrganizerPayments } from './organizer-payment-pickup.js';
 
 const OWNER = 1, PLAYER = 2, OTHER_OWNER = 4;
 const CENT = 10n ** 16n;
+const RECENT = 100; // How many payments the merchant's list returns.
 
 function fixture() {
   const db = new DatabaseSync(':memory:');
@@ -33,7 +34,8 @@ function fixture() {
   const asked = [], whileAsking = { fn: null };
   const providers = { forOrganizer: (id) => ({
     ready: async () => true,
-    recentPayments: async () => { asked.push(Number(id)); if (down.has(Number(id))) throw new Error('unreachable'); whileAsking.fn?.(); return payments.get(Number(id)); },
+    recentPayments: async () => { asked.push(Number(id)); if (down.has(Number(id))) throw new Error('unreachable'); whileAsking.fn?.(); return payments.get(Number(id)).slice(-RECENT); },
+    payment: async (paymentId) => { const found = payments.get(Number(id)).find((p) => p.id === paymentId); if (!found) throw new Error('not found'); return found; },
   }) };
   const balance = (owner, key) => db.prepare('SELECT balance FROM organizer_chip_accounts WHERE organizer_id=? AND account_key=?').get(owner, key)?.balance || 0;
   let n = 0;
@@ -187,6 +189,19 @@ test('the organizer cannot close a payment that is still being delivered, or hid
   assert.equal(f.reviews(PLAYER)[0].resolution, 'dismissed');
   f.wait(31 * 24 * 60 * 60 * 1000);
   assert.deepEqual(f.reviews(PLAYER), []);
+});
+
+test('a payment waiting for delivery is still delivered after the merchant list has moved on', async () => {
+  const f = fixture();
+  const row = f.offer();
+  f.pay(OWNER, row, 2500);
+  f.db.prepare('UPDATE users SET banned=1 WHERE id=?').run(PLAYER);
+  await f.pickUp();
+  for (let i = 0; i < RECENT; i++) f.pay(OWNER, row, 2500, { customerReference: `someone-else-${i}` });
+  f.db.prepare('UPDATE users SET banned=0 WHERE id=?').run(PLAYER);
+  assert.equal(await f.pickUp(), 1);
+  assert.equal(f.playerChips(), 20_000);
+  assert.deepEqual(f.reviews(OWNER), []);
 });
 
 test('a session settlement is picked up too', async () => {
