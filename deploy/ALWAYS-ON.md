@@ -194,7 +194,7 @@ sent, it alerts again rather than staying silent.
 | Host | Reports |
 | --- | --- |
 | Dexter (`server`) | a daily integrity check that found problems or has not finished in 26 hours; a daily backup older than 26 hours; an hourly backup older than 3 hours; a backup disk over 85% |
-| Nano (`offsite`) | an off-site copy not verified in the last 26 hours |
+| Nano (`offsite`) | an off-site copy not verified in the last 26 hours, or no backup there newer than 26 hours |
 
 A deploy puts the script on Dexter. Copy it to Nano with
 `scp deploy/health_alert.py nano:~/openplayers-health-alert.py`, then add one line per host:

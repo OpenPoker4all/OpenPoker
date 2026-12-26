@@ -89,18 +89,27 @@ class BackupTest(Case):
         self.assertIn('daily-backup-late', ha.backup_problems(self.dir, NOW, disk_percent=60))
 
     def test_the_off_site_copy_is_judged_by_its_last_verified_pull(self):
+        self.backup(self.dir, 2)
         marker = self.dir / '.last-verified'
-        self.assertIn('offsite-backup-late', ha.offsite_problems(marker, NOW))
+        self.assertEqual(set(ha.offsite_problems(self.dir, NOW)), {'offsite-backup-late'})
         marker.write_text('x')
         os.utime(marker, (NOW.timestamp() - HOUR,) * 2)
-        self.assertEqual(ha.offsite_problems(marker, NOW), {})
+        self.assertEqual(ha.offsite_problems(self.dir, NOW), {})
         os.utime(marker, (NOW.timestamp() - 30 * HOUR,) * 2)
-        self.assertIn('offsite-backup-late', ha.offsite_problems(marker, NOW))
+        self.assertEqual(set(ha.offsite_problems(self.dir, NOW)), {'offsite-backup-late'})
+
+    def test_a_good_pull_that_brings_no_new_backup_is_reported(self):
+        marker = self.dir / '.last-verified'
+        marker.write_text('x')
+        os.utime(marker, (NOW.timestamp() - HOUR,) * 2)
+        self.assertEqual(set(ha.offsite_problems(self.dir, NOW)), {'offsite-snapshot-old'})
+        self.backup(self.dir, 50)
+        self.assertEqual(set(ha.offsite_problems(self.dir, NOW)), {'offsite-snapshot-old'})
 
     def test_the_pull_script_writes_the_marker_only_after_a_good_pull(self):
         script = (Path(__file__).parent / 'nano-backup-pull.sh').read_text()
-        self.assertIn(ha.OFFSITE_MARKER.name, script)
-        self.assertGreater(script.index('touch "$DEST/' + ha.OFFSITE_MARKER.name), script.index('FAILED"; exit 1'))
+        self.assertIn(ha.OFFSITE_MARKER, script)
+        self.assertGreater(script.index('touch "$DEST/' + ha.OFFSITE_MARKER), script.index('FAILED"; exit 1'))
 
 
 class NotifyTest(Case):

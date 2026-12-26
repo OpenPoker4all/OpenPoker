@@ -2,7 +2,7 @@
 """Tell Discord when the daily integrity check fails or a database backup is late.
 
     health_alert.py server     on the game host: daily check, backups and the backup disk
-    health_alert.py offsite    on the backup host: the last verified off-site copy
+    health_alert.py offsite    on the backup host: the last verified pull and the newest off-site copy
     add --dry-run to print the message instead of sending it
 
 Runs hourly from cron. A problem is sent when it starts, once a day while it lasts, and once when
@@ -23,7 +23,8 @@ HOME = Path.home()
 APP = HOME / 'dangro'
 WEBHOOK_SOURCE = HOME / 'droplet-discord-alert.sh'
 STATE = HOME / '.openplayers-health-alert.json'
-OFFSITE_MARKER = HOME / 'dangro-backups' / '.last-verified'
+OFFSITE = HOME / 'dangro-backups'
+OFFSITE_MARKER = '.last-verified'
 
 # The daily jobs run once in 24 hours; allow two hours for a slow or delayed run.
 DAILY_LIMIT = timedelta(hours=26)
@@ -101,15 +102,20 @@ def backup_problems(folder, now, disk_percent):
     return problems
 
 
-def offsite_problems(marker, now):
+def offsite_problems(folder, now):
+    problems = {}
     try:
-        verified = modified(marker)
+        verified = modified(folder / OFFSITE_MARKER)
     except OSError:
         verified = None
-    if verified and now - verified <= DAILY_LIMIT:
-        return {}
-    last = f'{verified:%Y-%m-%d %H:%M} UTC' if verified else 'unknown'
-    return {'offsite-backup-late': f'The off-site backup copy is late. Last verified copy: {last}.'}
+    if verified is None or now - verified > DAILY_LIMIT:
+        last = f'{verified:%Y-%m-%d %H:%M} UTC' if verified else 'unknown'
+        problems['offsite-backup-late'] = f'The off-site backup copy is late. Last verified copy: {last}.'
+    # A pull can succeed while the game host has stopped making backups.
+    snapshot = late(folder, DAILY_LIMIT, now)
+    if snapshot:
+        problems['offsite-snapshot-old'] = f'The off-site copies hold no recent backup. Newest: {snapshot}.'
+    return problems
 
 
 def read_state(path):
@@ -175,7 +181,7 @@ def main(args):
         problems = {**audit_problems(APP / 'logs' / 'daily-audit.log', now),
                     **backup_problems(backups, now, disk_percent_used(backups))}
     elif modes == ['offsite']:
-        problems = offsite_problems(OFFSITE_MARKER, now)
+        problems = offsite_problems(OFFSITE, now)
     else:
         print(__doc__, file=sys.stderr)
         return 2
