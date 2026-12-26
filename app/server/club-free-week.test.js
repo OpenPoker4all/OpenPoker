@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { startServer } from './test-helpers.js';
+import { createClubFreeWeeks } from './club-free-week.js';
 
 const DAY = 86_400_000;
 
@@ -77,4 +78,17 @@ test('new members of a paid club get one free week with a member\'s access, and 
     assert.equal((await start()).status, 409);
     assert.throws(() => db.prepare("INSERT INTO organizer_club_free_weeks VALUES(2,?,'a','b')").run(player) && db.prepare("UPDATE organizer_club_free_weeks SET expires_at='c'").run(), /immutable/);
   } finally { sock?.close?.(); db.close(); await s.stop?.(); await s.close?.(); }
+});
+
+test('a former member who asks to join again is not new; a first request still waiting is', () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec(`CREATE TABLE users(id INTEGER PRIMARY KEY); INSERT INTO users VALUES(1),(2),(3);
+    CREATE TABLE organizer_club_members(organizer_id INTEGER,user_id INTEGER,status TEXT,message TEXT,created_at TEXT,updated_at TEXT,PRIMARY KEY(organizer_id,user_id));
+    INSERT INTO organizer_club_members VALUES(1,2,'pending','','2026-12-01T00:00:00.000Z','2026-12-20T00:00:00.000Z'),(1,3,'pending','','2026-12-20T00:00:00.000Z','2026-12-20T00:00:00.001Z');`);
+  const weeks = createClubFreeWeeks({ db, now: () => Date.parse('2026-12-26T00:00:00Z') });
+  weeks.setOffered(1, true);
+  assert.equal(weeks.view(1, 2, 100).available, false);
+  assert.throws(() => weeks.start(1, 2, 100), (error) => error.code === 'free_week_new_members');
+  assert.equal(weeks.view(1, 3, 100).available, true);
+  assert.equal(weeks.start(1, 3, 100).active, true);
 });

@@ -40,9 +40,17 @@ export function createClubFreeWeeks({ db, now = Date.now }) {
   };
   const hasAccess = (organizerId, userId) => db.prepare(`SELECT ${clubAccessSql('?1', '?2', '?3')} ok`).get(organizerId, userId, stamp()).ok === 1;
   const row = (organizerId, userId) => db.prepare('SELECT expires_at FROM organizer_club_free_weeks WHERE organizer_id=? AND user_id=?').get(organizerId, userId);
-  const memberStatus = (organizerId, userId) => db.prepare('SELECT status FROM organizer_club_members WHERE organizer_id=? AND user_id=?').get(organizerId, userId)?.status;
-  /** Only someone who has never belonged to this Club is new. A request still waiting is not a membership. */
-  const isNew = (organizerId, userId) => !row(organizerId, userId) && [undefined, 'pending'].includes(memberStatus(organizerId, userId));
+  const memberRow = (organizerId, userId) => db.prepare('SELECT status,created_at,updated_at FROM organizer_club_members WHERE organizer_id=? AND user_id=?').get(organizerId, userId);
+  const memberStatus = (organizerId, userId) => memberRow(organizerId, userId)?.status;
+  /**
+   * Only someone who has never belonged to this Club is new. A first request still waiting is not a membership.
+   * Asking again after leaving or a refusal reuses the row and keeps its created_at, so those times differ.
+   * One millisecond apart is still a first request: an upgrade moves waiting requests on by that much.
+   */
+  const isNew = (organizerId, userId) => {
+    const member = memberRow(organizerId, userId);
+    return !row(organizerId, userId) && (!member || (member.status === 'pending' && Date.parse(member.updated_at) - Date.parse(member.created_at) <= 1));
+  };
 
   /** What this player sees: whether they can start the week, or when theirs ends. */
   function view(organizerId, userId, entryFeeCents) {
