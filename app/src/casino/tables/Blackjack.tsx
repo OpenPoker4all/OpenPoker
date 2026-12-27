@@ -5,7 +5,7 @@ import { casinoSound } from '../audio/casinoSound';
 import { stakeOf } from '../logic/bets';
 import { canDouble, handTotal, isNatural, totalLabel } from '../logic/blackjack';
 import { CARD, OPEN_CARD_MS, READ_FLIP_MS } from '../logic/cards';
-import { GameCard } from '../ui/GameCard';
+import { CardRow } from '../ui/GameCard';
 import { GameStage, type StageHandle } from '../ui/GameStage';
 import { casinoPost, pause, useAlive, useWallet } from '../ui/useCasino';
 import { useSeenCards } from '../ui/useSeenCards';
@@ -137,23 +137,26 @@ export function Blackjack() {
   return (
     <GameStage
       ref={stage} world="salon" name="blackjack" tab="blackjack" title="Blackjack" subtitle="Blackjack pays 3 to 2. Dealer stands on 17." balance={balance} status={status} rules={<Rules />}
-      dock={phase === 'turn' || phase === 'dealer' ? (
-        <>
-          <button type="button" className="cg-act" disabled={phase !== 'turn' || waiting} onClick={() => act('stand')}>Stand</button>
-          <button type="button" className="cg-act is-main" disabled={phase !== 'turn' || waiting} onClick={() => act('hit')}>Hit</button>
-          <button type="button" className="cg-act" disabled={phase !== 'turn' || waiting || !canDouble(player, bet, balance)} onClick={() => act('double')}>Double {playMoney(bet)}</button>
-        </>
-      ) : <BetDock bets={bets} busy={busy} action="Deal" onPlay={deal} hint="Tap the betting circle" loggedIn={signedIn} />}
+      dock={(
+        <div className="cg-dock-swap">
+          <div className="cg-dock-set" inert={busy}><BetDock bets={bets} busy={busy} action="Deal" onPlay={deal} hint="Tap the betting circle" loggedIn={signedIn} /></div>
+          <div className={'cg-dock-set' + (waiting ? ' is-waiting' : '')} inert={!busy}>
+            <button type="button" className="cg-act" disabled={phase !== 'turn' || waiting} onClick={() => act('stand')}>Stand</button>
+            <button type="button" className="cg-act is-main" disabled={phase !== 'turn' || waiting} onClick={() => act('hit')}>Hit</button>
+            <button type="button" className="cg-act" disabled={phase !== 'turn' || waiting || !canDouble(player, bet, balance)} onClick={() => act('double')}>Double {playMoney(bet)}</button>
+          </div>
+        </div>
+      )}
     >
       <div className="cg-felt cg-felt-blackjack">
         <img className="cg-shoe" src="/assets/ui/casino-games/props/shoe.webp" alt="" />
         <div className="cg-hand is-dealer">
           <h2>Dealer {!!dealerShown.length && <b className="cg-total">{totalLabel(dealerShown)}</b>}</h2>
-          <div className="cg-cards">{dealer.length ? dealer.map((c, i) => <GameCard key={i} card={c} faceUp={c !== HOLE} />) : <><span className="cg-card-slot" /><span className="cg-card-slot" /></>}</div>
+          <CardRow cards={dealer} slots={2} isOpen={(i) => dealer[i] !== HOLE} />
         </div>
         <p className="cg-outcome">{outcome || (phase === 'bet' ? 'Blackjack pays 3 to 2' : '')}</p>
         <div className={'cg-hand is-you' + (outcome.includes('win') && phase === 'over' || outcome === 'Blackjack!' ? ' is-won' : '')}>
-          <div className="cg-cards">{player.length ? player.map((c, i) => <GameCard key={i} card={c} dim={mine > 21} />) : <><span className="cg-card-slot" /><span className="cg-card-slot" /></>}</div>
+          <CardRow cards={player} slots={2} dim={mine > 21} />
           <h2>You {!!seenPlayer.length && <b className={'cg-total' + (mine > 21 ? ' is-bust' : '')}>{totalLabel(seenPlayer)}</b>}</h2>
         </div>
         <BetZone spot="hand" label="Bet" odds="1:1" bets={zoneBets} busy={busy} className="is-circle" />

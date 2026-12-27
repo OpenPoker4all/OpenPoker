@@ -8,6 +8,7 @@
 .cg-scene { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; user-select: none; }
 .cg::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(rgba(0, 0, 0, .55), transparent 22% 66%, rgba(0, 0, 0, .72)); }
 .cg-fx { position: absolute; inset: 0; z-index: 3; width: 100%; height: 100%; pointer-events: none; }
+.cg-fx.is-behind { z-index: 0; }
 .cg-sr { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .cg button { font: inherit; }
 .cg :is(button, a):focus-visible, .cg-rules button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
@@ -43,14 +44,17 @@
 .cg-readout small { display: block; font-size: 11px; color: rgba(255, 255, 255, .75); }
 .cg-readout b { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 26px; font: 800 17px/1.2 var(--head-font); font-variant-numeric: tabular-nums; }
 .cg-readout img { width: 26px; height: 26px; }
-.cg-toggle, .cg-act { min-height: 48px; padding: 0 18px; border-radius: 12px; font-weight: 800 !important; color: #fff; background: rgba(6, 4, 12, .74); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22); transition: transform .1s, background .15s; }
+.cg-toggle, .cg-act { min-height: 48px; padding: 0 18px; border-radius: 12px; font-weight: 800 !important; color: #fff; background: rgba(6, 4, 12, .74); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22); transition: transform .1s, background .15s, box-shadow .15s, filter .15s, opacity .2s; }
 .cg-toggle[aria-pressed='true'] { color: #17110a; background: var(--cg-accent); }
 .cg-act { min-width: 104px; font-size: 16px !important; }
-.cg-act:hover:not(:disabled) { background: rgba(40, 34, 56, .9); }
+/* Only where a pointer can hover: on a phone the last tapped button would stay lit. */
+@media (hover: hover) {
+  .cg-act:hover:not(:disabled, .is-main, .is-cash) { background: rgba(58, 50, 74, .92); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .45); }
+  .cg-act:is(.is-main, .is-cash):hover:not(:disabled) { filter: brightness(1.08) saturate(1.06); }
+}
 .cg-act:active:not(:disabled), .cg-spin:active:not(:disabled) { transform: translateY(2px) scale(.98); }
 .cg-act:disabled { opacity: .45; cursor: default; }
 .cg-act.is-main { min-width: 170px; color: #1a1005; background: linear-gradient(#fff2bf, var(--cg-accent) 46%, color-mix(in srgb, var(--cg-accent) 68%, #6b2500)); box-shadow: 0 5px 0 color-mix(in srgb, var(--cg-accent) 42%, #2a0f00), 0 12px 22px rgba(0, 0, 0, .45); }
-.cg-act.is-main:hover:not(:disabled) { filter: brightness(1.07); }
 .cg-spin { display: grid; place-items: center; align-content: center; width: 104px; height: 104px; margin: -34px 0 -6px; border-radius: 50%; color: #1a1005; background: radial-gradient(circle at 50% 24%, #fff6d2, var(--cg-accent) 52%, color-mix(in srgb, var(--cg-accent) 60%, #5a1c00)); box-shadow: 0 0 0 5px rgba(6, 4, 12, .72), 0 0 0 7px color-mix(in srgb, var(--cg-accent) 70%, transparent), 0 12px 26px rgba(0, 0, 0, .55); transition: transform .12s, filter .15s; }
 .cg-spin:hover:not(:disabled) { filter: brightness(1.08); }
 .cg-spin svg { width: 40px; height: 40px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
@@ -58,6 +62,12 @@
 .cg-spin.is-busy { filter: saturate(.6) brightness(.82); }
 .cg-spin.is-busy svg { animation: cg-turn .7s linear infinite; }
 @keyframes cg-turn { to { transform: rotate(360deg); } }
+
+/* Two sets of buttons share one place, so switching between them never resizes the table. */
+.cg-dock-swap { display: grid; align-items: center; gap: inherit; width: 100%; }
+.cg-dock-set { grid-area: 1 / 1; display: flex; align-items: center; justify-content: center; gap: inherit; flex-wrap: wrap; min-width: 0; transition: opacity .2s; }
+.cg-dock-set[inert] { opacity: 0; visibility: hidden; transition: none; }
+.cg-dock-set.is-waiting .cg-act:disabled { opacity: .82; }
 
 /* Slots */
 .cg-cabinet { width: min(100%, 840px, calc((100vh - 370px) * 1.62)); min-width: min(100%, 520px); padding: 12px; border-radius: 22px; background: linear-gradient(160deg, color-mix(in srgb, var(--cg-accent) 92%, #fff), color-mix(in srgb, var(--cg-accent) 45%, #2a1400) 38%, var(--cg-accent) 62%, color-mix(in srgb, var(--cg-accent) 38%, #1b0c00)); box-shadow: 0 22px 50px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .6), 0 0 60px color-mix(in srgb, var(--cg-glow) 32%, transparent); }
