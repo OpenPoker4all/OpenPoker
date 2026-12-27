@@ -31,6 +31,8 @@ function keepRecord({ db, orderId, payment, actor, now = Date.now }) {
 
 /** Newest first, with who bought what from whom. A payment that was applied later is left out. */
 export function unmatchedPayments(db) {
+  // Without the marketplace there is nothing to list, and the rest of the page must still open.
+  if (db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name IN ('marketplace_commerce_events','marketplace_payments')").get().n < 2) return [];
   return db.prepare(`SELECT e.id, e.detail, e.created_at AS found_at, o.product_id, o.price_cents, u.login AS buyer_login, p.display_name AS creator_name
     FROM marketplace_commerce_events e
     LEFT JOIN marketplace_orders o ON o.id=json_extract(e.detail,'$.order_id')
