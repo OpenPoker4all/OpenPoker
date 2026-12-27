@@ -150,7 +150,7 @@ import {
   ggPayoutTable,
   ggPrizePool,
 } from './gg-tournament-rules.js';
-import { commitCancellation, legacyDealSettlement, runningCancellationRefunds } from './tournament-cancel.js';
+import { commitCancellation, legacyDealSettlement, runningCancellationRefunds, shareUnpaidBounty } from './tournament-cancel.js';
 import { ecosystemSnapshot } from './ecosystem-plugins.js';
 import { createMarketplaceAutomation } from './marketplace-automation.js';
 import { getSlotPlugin, listSlotPlugins, spinSlotPlugin, verifySlotPluginRtp } from './slot-plugin-sdk.js';
@@ -4800,16 +4800,8 @@ const server = http.createServer(async (req, res) => {
           poolFor: (inTheMoney) => ggPrizePool(t, { dropGuarantee: !inTheMoney }),
           tableDeal: room.deal, mttDeal: room.mttDeal,
         });
-        // Funded Mystery: the survivors share the envelope money nobody has drawn. It is held
-        // apart from the prize pool and no seat carries a bounty of its own to refund.
-        const mysteryLeft = undrawnMysteryBounty(room.tournament);
-        if (mysteryLeft > 0 && refunds.length) {
-          const each = Math.floor(mysteryLeft / refunds.length);
-          refunds = refunds.map((r, i) => {
-            const share = each + (i < mysteryLeft % refunds.length ? 1 : 0);
-            return { ...r, bountyRefund: (Number(r.bountyRefund) || 0) + share, totalRefund: r.totalRefund + share };
-          });
-        }
+        // Funded Mystery envelopes nobody has drawn, and what Ocean KO knockouts left in the reserve.
+        refunds = shareUnpaidBounty(refunds, undrawnMysteryBounty(room.tournament) + Math.max(0, Number(room.tournament.oceanKoReserve) || 0));
       }
       // The refunds, the registrations, the phase entries and the event's status change together
       // or not at all, and each refund is keyed to this run: a cancellation that failed part-way

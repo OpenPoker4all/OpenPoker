@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { commitCancellation, legacyDealSettlement, runningCancellationRefunds } from './tournament-cancel.js';
+import { commitCancellation, legacyDealSettlement, runningCancellationRefunds, shareUnpaidBounty } from './tournament-cancel.js';
 import { PokerTable } from './table.js';
 import { TournamentRoom } from './tournament-room.js';
 
@@ -54,6 +54,15 @@ test('before the money the pool is split without the guarantee top-up', () => {
   });
   assert.deepEqual(asked, [false]);
   assert.equal(poolShares(refunds), 6_000);
+});
+
+test('unpaid bounty money is shared evenly by the players still in, to the last chip', () => {
+  const refunds = [1, 2, 3].map((id) => ({ id, bountyRefund: 50, totalRefund: 130 }));
+  const shared = shareUnpaidBounty(refunds, 31);
+  assert.deepEqual(shared.map((r) => [r.bountyRefund, r.totalRefund]), [[61, 141], [60, 140], [60, 140]]);
+  assert.deepEqual(shareUnpaidBounty(refunds, 0), refunds);
+  assert.deepEqual(shareUnpaidBounty(refunds, -5), refunds, 'an overdrawn reserve takes nothing from a refund');
+  assert.deepEqual(shareUnpaidBounty([], 31), []);
 });
 
 test('nobody left means nothing to refund', () => {
