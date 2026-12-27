@@ -26,3 +26,10 @@ test('no style stretches the old small card pictures', () => {
     assert.doesNotMatch(read(`../src/${file}`), /cards\/faces/, file);
   }
 });
+
+test('four-colour mode recolours the default design only, never the gold or two-colour ones', () => {
+  const css = read('../src/card-art.css');
+  const recoloured = [...css.matchAll(/\.four-color ([^,{]+)/g)].map((m) => m[1].trim());
+  assert.deepEqual(recoloured, ['.pcard.art-official.s-d', '.pcard.art-official.s-c']);
+  assert.match(css, /\.card-art \{[^}]*color: var\(--ink\)/, 'the drawing takes its own ink, not the colour of the card around it');
+});
