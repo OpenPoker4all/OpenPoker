@@ -5950,7 +5950,7 @@ const server = http.createServer(async (req, res) => {
       } else {
         return json(res, 400, { error: 'unknown export' });
       }
-      res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="dangro-${kind}.csv"` });
+      res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="openplayers-${kind}.csv"` });
       return res.end('\uFEFF' + csv);
     }
 

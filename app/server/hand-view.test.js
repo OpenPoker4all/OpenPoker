@@ -56,5 +56,5 @@ test('the export lines follow the chosen unit and names', () => {
 });
 
 test('export file names are safe', () => {
-  assert.equal(handExportFileName({ tableName: 'Bronze #1 / Fast', handNo: 9 }), 'dangg-hand-Bronze-1-Fast-9.png');
+  assert.equal(handExportFileName({ tableName: 'Bronze #1 / Fast', handNo: 9 }), 'openplayers-hand-Bronze-1-Fast-9.png');
 });

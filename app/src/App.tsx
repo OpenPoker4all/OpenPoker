@@ -133,7 +133,8 @@ function AppContent() {
       case 'cashier': return <Cashier />;
       case 'rewards': return <Rewards />;
       case 'missions': return <Rewards initialTab="missions" />;
-      case 'dangg-pass': return <Rewards initialTab="ggpass" />;
+      case 'dangg-pass':
+      case 'openplayers-pass': return <Rewards initialTab="ggpass" />;
       case 'leaderboard': return <Leaderboard />;
       case 'elo': return <Elo />;
       case 'credits': return <Credits />;

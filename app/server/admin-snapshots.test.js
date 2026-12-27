@@ -14,8 +14,8 @@ import {
 
 const SQLITE_MAGIC = 'SQLite format 3\0';
 const PRE_RESTORE_RE = /^ggpoker\.db\.pre-restore-\d{8}-\d{6}(-\d+)?$/;
-const ID_RE = /^dangg-backup-\d{8}-\d{6}(-\d+)?\.db$/;
-const MISSING_ID = 'dangg-backup-20200101-000000.db';
+const ID_RE = /^openplayers-backup-\d{8}-\d{6}(-\d+)?\.db$/;
+const MISSING_ID = 'openplayers-backup-20200101-000000.db';
 const escapeRe = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 let srv;
@@ -51,6 +51,8 @@ after(async () => {
 });
 
 test('snapshot ids are exact backup filenames only', () => {
+  assert.equal(isSnapshotId('openplayers-backup-20261112-071500.db'), true);
+  assert.equal(isSnapshotId('openplayers-backup-20261112-071500-2.db'), true);
   assert.equal(isSnapshotId('dangg-backup-20261112-071500.db'), true);
   assert.equal(isSnapshotId('dangg-backup-20261112-071500-2.db'), true);
   const rejected = [

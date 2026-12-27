@@ -268,7 +268,7 @@ export function Admin() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `dangg-platform-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
+    a.download = `openplayers-platform-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
     a.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 4000);
   };

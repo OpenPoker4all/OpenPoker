@@ -72,7 +72,7 @@ export function Cashier() {
     const rows = [['id', 'kind', 'currency', 'amount', 'balance_after', 'memo', 'created_at'], ...transactions.map((t: any) => [t.id, t.kind, ledgerCurrency(t.currency), ledgerValue(t.amount, t.currency), t.balance_after == null ? '' : ledgerValue(t.balance_after, t.currency), ledgerMemo(t), t.created_at])];
     const csv = rows.map((row) => row.map((value) => `"${String(value ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
     const url = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }));
-    const link = document.createElement('a'); link.href = url; link.download = 'dangg-play-money-history.csv'; link.click(); URL.revokeObjectURL(url);
+    const link = document.createElement('a'); link.href = url; link.download = 'openplayers-play-money-history.csv'; link.click(); URL.revokeObjectURL(url);
   };
 
   return <PageShell activeTop="poker"><main className="cashier-page"><div className="cashier-win">

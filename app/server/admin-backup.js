@@ -9,15 +9,15 @@ import { pipeline } from 'node:stream/promises';
 
 export const ROUTE = '/api/admin/backup';
 export const CONTENT_TYPE = 'application/vnd.sqlite3';
-const TEMP_PREFIX = 'dangg-backup-';
+const TEMP_PREFIX = 'openplayers-backup-';
 
 const pad = (n) => String(n).padStart(2, '0');
 
-/** `dangg-backup-YYYYMMDD-HHMMSS.db` in UTC. */
+/** `openplayers-backup-YYYYMMDD-HHMMSS.db` in UTC. */
 export function backupFilename(date = new Date()) {
   const day = `${date.getUTCFullYear()}${pad(date.getUTCMonth() + 1)}${pad(date.getUTCDate())}`;
   const time = `${pad(date.getUTCHours())}${pad(date.getUTCMinutes())}${pad(date.getUTCSeconds())}`;
-  return `dangg-backup-${day}-${time}.db`;
+  return `openplayers-backup-${day}-${time}.db`;
 }
 
 /** True when `child` is `parent` or sits inside it. */

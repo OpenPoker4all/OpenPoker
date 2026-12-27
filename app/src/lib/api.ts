@@ -271,11 +271,11 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   return data as T;
 }
 
-const BACKUP_FALLBACK_NAME = 'dangg-backup.db';
+const BACKUP_FALLBACK_NAME = 'openplayers-backup.db';
 
-/** Pull a safe `dangg-backup-*.db` name out of a content-disposition header. */
+/** Pull a safe `openplayers-backup-*.db` name out of a content-disposition header. */
 export function backupFilenameFrom(disposition: string | null): string {
-  const m = disposition?.match(/filename="(dangg-backup-\d{8}-\d{6}\.db)"/);
+  const m = disposition?.match(/filename="(openplayers-backup-\d{8}-\d{6}\.db)"/);
   return m ? m[1] : BACKUP_FALLBACK_NAME;
 }
 
@@ -537,7 +537,7 @@ export const api = {
       const blob = await r.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = url; a.download = `dangro-${kind}.csv`; a.click();
+      a.href = url; a.download = `openplayers-${kind}.csv`; a.click();
       setTimeout(() => URL.revokeObjectURL(url), 4000);
     },
   },

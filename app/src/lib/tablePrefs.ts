@@ -13,7 +13,7 @@ export const CARD_BACKS = [
   { id: 'orange-pattern', label: 'Orange pattern' },
   { id: 'pink-pattern', label: 'Pink pattern' },
   { id: 'gray-pattern', label: 'Gray pattern' },
-  { id: 'gg-gray', label: 'GG gray' },
+  { id: 'gg-gray', label: 'OP gray' },
   { id: 'red-plain', label: 'Red plain' },
 ] as const;
 export type CardBack = (typeof CARD_BACKS)[number]['id'];

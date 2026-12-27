@@ -119,7 +119,7 @@ export function ForYouRow({ tables, busiest, onTarget, onJoin }: Props) {
         ? <Fact kicker="Next gift in" value={durationLabel(nextUtcMidnight(now) - now)} />
         : <Fact kicker="Today's gift" value="Ready" live />,
       // The gift is opened in Pass & Missions.
-      onClick: () => onTarget({ route: '/dangg-pass' }),
+      onClick: () => onTarget({ route: '/openplayers-pass' }),
     },
     {
       key: 'ocean', art: 'foryou-ocean.webp', tone: 'ocean', label: 'OpenPlayers Rewards',

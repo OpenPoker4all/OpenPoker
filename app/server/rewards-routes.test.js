@@ -8,10 +8,11 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 
-test('the app routes /missions and /dangg-pass to their Rewards tabs', () => {
+test('the app routes /missions and /openplayers-pass to their Rewards tabs', () => {
   const app = read('src/App.tsx');
   assert.match(app, /case 'missions': return <Rewards initialTab="missions" \/>/);
-  assert.match(app, /case 'dangg-pass': return <Rewards initialTab="ggpass" \/>/);
+  // Links saved before the rename from DanGG keep opening the Pass.
+  assert.match(app, /case 'dangg-pass':\n\s*case 'openplayers-pass': return <Rewards initialTab="ggpass" \/>/);
 });
 
 test('Rewards opens the tab section when a tab is asked for, and Ocean Level otherwise', () => {
@@ -22,12 +23,14 @@ test('Rewards opens the tab section when a tab is asked for, and Ocean Level oth
   assert.match(read('src/components/rewards/PassMissions.tsx'), /: 'ggpass'\);/);
 });
 
-test('every OpenPlayers Pass button goes to /dangg-pass and every Missions button to /missions', () => {
+test('every OpenPlayers Pass button goes to /openplayers-pass and every Missions button to /missions', () => {
   for (const rel of ['src/components/AccountRail.tsx', 'src/components/QuickMenu.tsx']) {
     const src = read(rel);
     assert.doesNotMatch(src, /\/rewards'\)\}>[^<]*OpenPlayers Pass|navigate\('\/rewards'\)\}><span className="ico">⭐/, `${rel} still sends OpenPlayers Pass to /rewards`);
-    assert.match(src, /\/dangg-pass/, `${rel} links OpenPlayers Pass`);
+    assert.match(src, /\/openplayers-pass/, `${rel} links OpenPlayers Pass`);
     assert.match(src, /\/missions/, `${rel} links Missions`);
   }
-  assert.match(read('src/components/PageShell.tsx'), /'\/dangg-pass': 'OpenPlayers Pass'/);
+  for (const route of ['openplayers-pass', 'dangg-pass']) {
+    assert.match(read('src/components/PageShell.tsx'), new RegExp(`'/${route}': 'OpenPlayers Pass'`));
+  }
 });
