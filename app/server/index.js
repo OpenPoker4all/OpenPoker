@@ -44,6 +44,8 @@ setInterval(() => {
 }, BOT_LEARNING_FLUSH_MS).unref();
 import { createProductEvents, isBotOnlyHand } from './product-events.js';
 import { createHandRetention, BOT_HAND_PRUNE_EVERY_MS } from './hand-retention.js';
+import { createBotRowRetention } from './bot-row-retention.js';
+import { createSharedSeats, SHARED_SEATS_CHECK_MS } from './shared-seats.js';
 import { isOverdueChipEvent, isStaleEmptyEvent } from './stale-empty-event.js';
 import { listStuckFlows } from './admin-stuck-flows.js';
 import { PokerTable } from './table.js';
@@ -3423,6 +3425,16 @@ function rewardHandPlayed(table, summary) {
 /* ------------------------------------------------------------------ */
 
 const productEvents = createProductEvents(db);
+const botRowRetention = createBotRowRetention(db);
+setInterval(() => {
+  try { botRowRetention.prune(Date.now()); } catch (error) { console.error('bot row prune failed', error); }
+}, BOT_HAND_PRUNE_EVERY_MS).unref();
+const SHARED_SEATS = createSharedSeats({ db, json, requireAdmin, readBody });
+setInterval(() => {
+  try {
+    SHARED_SEATS.check([...LIVE_TABLES].map(([id, { table }]) => ({ id, cashChips: !!table.cfg.chip_economy, players: table.occupiedSeats().filter((s) => !s.player.isBot).map((s) => s.player.id) })), wss.clients);
+  } catch (error) { console.error('shared seat check failed', error); }
+}, Number(process.env.GGPOKER_SHARED_SEATS_MS) || SHARED_SEATS_CHECK_MS).unref();
 
 const demoAvailable = demoAvailability(checkPassword);
 
@@ -5986,6 +5998,7 @@ const server = http.createServer(async (req, res) => {
 
     /* ---------------- admin ---------------- */
     if (await handleAdminSupportRoute(req, res, url)) return;
+    if (await SHARED_SEATS.handle(req, res, url)) return;
     if (await handleAdminNervixPayRoute(req, res, url)) return;
     if (await handleAdminOrganizersRoute(req, res, url)) return;
     if (await handleAdminCreatorsRoute(req, res, url)) return;
@@ -6698,6 +6711,9 @@ wss.on('connection', (ws, req) => {
   ws.userId = user ? user.id : null;
   if (user) trackSessionConnection(token, ws, () => ws.close(4001, 'session ended'));
   ws.nick = user ? user.nick : 'Guest';
+  // For SHARED_SEATS: kept with this connection only.
+  ws.network = requestIp(req) ? clientKey : null; // Behind an unknown proxy everyone would look alike.
+  ws.browser = String(req.headers['user-agent'] || '').slice(0, 160);
   ws.tables = new Set();
 
   ws.send(JSON.stringify({ type: 'hello', userId: ws.userId, nick: ws.nick }));

@@ -171,6 +171,12 @@ export type AdminReport = {
   hand_id: string | null; status: Exclude<AdminReportStatus, 'all'>; created_at: string; resolved_at: string | null;
 };
 
+/** Two accounts that sat at one table from the same connection. */
+export type SharedSeatPair = {
+  id: number; user_a: number; user_b: number; nick_a: string; nick_b: string; minutes: number; same_browser: number;
+  cash_chips: number; last_table: string; first_seen: string; last_seen: string;
+};
+
 /** Query string for the audit route; blank filters are left out. */
 export function auditQuery(filters: Partial<AdminAuditFilters>, format?: 'csv'): string {
   const entries = [
@@ -431,6 +437,8 @@ export const api = {
       request<{ reports: AdminReport[]; total: number }>(`/api/admin/reports?status=${status}&limit=${limit}&offset=${offset}`),
     hand: (id: string) => request<{ hand: any }>(`/api/admin/hands/${encodeURIComponent(id)}`),
     reportAction: (id: number, action: 'resolve' | 'dismiss') => request<any>(`/api/admin/reports/${id}`, { method: 'POST', body: JSON.stringify({ action }) }),
+    sharedSeats: () => request<{ pairs: SharedSeatPair[] }>('/api/admin/shared-seats'),
+    sharedSeatsReviewed: (id: number) => request<{ ok: true }>(`/api/admin/shared-seats/${id}`, { method: 'POST' }),
     rotationHealth: () => request<any>('/api/admin/rotation-health'),
     stats: () => request<any>('/api/admin/stats'),
     platform: () => request<any>('/api/admin/platform'),

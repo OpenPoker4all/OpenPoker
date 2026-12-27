@@ -31,6 +31,7 @@ import { FlipGoPrizeTablesEditor, validateFlipGoPrizeTables } from '../component
 import { AdminAttentionBar } from '../components/admin/AdminAttentionBar';
 import { AdminGameSettings } from '../components/admin/AdminGameSettings';
 import { AdminReports } from '../components/admin/AdminReports';
+import { AdminSharedSeats } from '../components/admin/AdminSharedSeats';
 import { AdminUserEdit } from '../components/admin/AdminUserEdit';
 import { MoreActions } from '../components/admin/MoreActions';
 import { Pager } from '../components/admin/Pager';
@@ -1164,6 +1165,7 @@ export function Admin() {
           {section === 'transactions' && <AdminTransactions />}
 
           {section === 'reports' && <AdminReports onHand={setHandView} onChanged={() => void loadAttention()} />}
+          {section === 'reports' && isAdmin && <AdminSharedSeats />}
 
           {section === 'audit' && <AdminAuditLog />}
           {section === 'snapshots' && <AdminSnapshots />}
