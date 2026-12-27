@@ -182,7 +182,7 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
   }
   function cashTier(id) {
     // The immutable ledger also includes hours paid before tiered pricing launched.
-    const paid_hours = db.prepare("SELECT COUNT(*) n FROM organizer_billing_ledger WHERE user_id=? AND kind='cash_hour' AND json_extract(metadata,'$.free_week') IS NULL").get(id).n;
+    const paid_hours = db.prepare("SELECT COUNT(*) n FROM organizer_billing_ledger WHERE user_id=? AND kind='cash_hour' AND json_extract(metadata,'$.free_week') IS NULL AND json_extract(metadata,'$.owner_waiver') IS NULL").get(id).n;
     return cashHourTierSummary(paid_hours);
   }
   function cashUsage(id) {

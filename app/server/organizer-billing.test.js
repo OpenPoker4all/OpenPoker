@@ -427,6 +427,8 @@ test('owner waiver covers hosting and both roles without credits, survives expir
   assert.equal(b.history(2)[0].amount_cents,0);
   assert.equal(JSON.parse(b.history(2)[0].metadata).owner_waiver,true);
   assert.equal(b.account(2).balance_cents,0);
+  b.startCash({userId:2,tableId:"owner-table",idempotencyKey:"owner-hour"});
+  assert.equal(b.account(2).cash_usage.paid_hours,0);
   assert.throws(()=>b.subscribe({userId:2,role:'organizer',idempotencyKey:'owner-subscribe'}),/covered/);
   assert.equal(b.welcome(2).length,0);
   f.db.exec('UPDATE users SET banned=1 WHERE id=2');
