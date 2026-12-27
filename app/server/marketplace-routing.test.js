@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { isPublicPath, isTableDestination, marketplaceAuthDestination, resolveEntryRoute } from '../src/lib/entryRoute.ts';
+import { signInDestination, isPublicPath, isTableDestination, marketplaceAuthDestination, resolveEntryRoute } from '../src/lib/entryRoute.ts';
 
 test('clean marketplace and owner URLs survive a direct visit or refresh', () => {
   assert.equal(resolveEntryRoute('', '/marketplace', '', '/'), '/marketplace');
@@ -111,4 +111,16 @@ test('signed-out visitors can open Help & Support, on the main site and on a clu
 test('signing in from Help & Support returns there', () => {
   assert.equal(marketplaceAuthDestination('/login?returnTo=support'), '/support');
   assert.equal(marketplaceAuthDestination('/support'), '/support');
+});
+
+test('ordinary admin sign-in opens Admin before a Club, without overriding deliberate links', () => {
+  const clubs = [{ slug: 'players-room' }, { slug: 'older' }];
+  const admin = { is_admin: true, clubs };
+  assert.equal(signInDestination('/login', admin, '/poker'), '/admin');
+  assert.equal(signInDestination('/', { is_admin: true }, '/'), '/admin');
+  assert.equal(signInDestination('/admin?section=marketplace', admin, '/'), '/admin?section=marketplace');
+  assert.equal(signInDestination('/login?returnTo=c/older', admin, '/'), '/c/older');
+  assert.equal(signInDestination('/table/demo', admin, '/'), '/table/demo?observe=1');
+  assert.equal(signInDestination('/login', { is_admin: false, clubs }, '/'), '/c/players-room');
+  assert.equal(signInDestination('/login?returnTo=admin', { is_admin: false }, '/poker'), '/poker');
 });

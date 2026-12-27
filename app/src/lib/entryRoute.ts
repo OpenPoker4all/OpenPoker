@@ -62,3 +62,11 @@ export function marketplaceAuthDestination(route: string): string | null {
   if (destination && CLUB_CASINO_RETURN.test(destination)) return `/${destination}`;
   return ['marketplace', 'contributor', 'creators', 'organiser', 'support'].includes(destination || '') ? `/${destination}` : null;
 }
+
+/** Only choose a default when sign-in did not interrupt a specific destination. */
+export function signInDestination(route: string, user: { is_admin: boolean; clubs?: { slug: string }[] }, lobby: string): string {
+  const requested = marketplaceAuthDestination(route);
+  if (requested) return requested;
+  if (user.is_admin) return '/admin';
+  return user.clubs?.length ? `/c/${user.clubs[0].slug}` : lobby;
+}

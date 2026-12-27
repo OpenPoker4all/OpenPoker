@@ -497,6 +497,7 @@ export function Admin() {
   };
 
   if (privateOnly) {
+    const club = user?.clubs?.[0];
     return (
       <PageShell activeTop="poker">
         <div className="page">
@@ -509,6 +510,9 @@ export function Admin() {
               <li>Open <a href={ADMIN_PRIVATE_URL} target="_blank" rel="noreferrer">{ADMIN_PRIVATE_URL}</a> in your browser.</li>
               <li>Choose the <b>DanGG Operator Admin</b> certificate, then log in.</li>
             </ol>
+            {club && (
+              <button className="btn btn-ghost" onClick={() => navigate(`/c/${club.slug}`)}>Open {club.name}</button>
+            )}
             <button className="btn btn-ghost" style={{ marginTop: 12 }} onClick={() => navigate('/')}>Back to the lobby</button>
           </div>
         </div>
