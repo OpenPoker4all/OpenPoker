@@ -1,0 +1,23 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copies, checks or searches a database file on its own thread, so running games never wait for it.
+import { parentPort, workerData } from 'node:worker_threads';
+import { DatabaseSync } from 'node:sqlite';
+import { searchHands } from './admin-hands.js';
+import { checkDatabaseFile } from './admin-restore.js';
+
+const BUSY_TIMEOUT_MS = 5000;
+
+function read(source, work) {
+  const db = new DatabaseSync(source, { readOnly: true });
+  try {
+    db.exec(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`);
+    return work(db);
+  } finally { db.close(); }
+}
+
+const TASKS = {
+  copy: ({ source, target }) => read(source, (db) => { db.prepare('VACUUM INTO ?').run(target); }),
+  check: ({ file }) => checkDatabaseFile(file),
+  search: ({ source, filters }) => read(source, (db) => searchHands(db, filters)),
+};
+parentPort.postMessage(TASKS[workerData.task](workerData) ?? null);

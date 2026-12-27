@@ -125,6 +125,16 @@ test('a running Last Longer preserves a legacy elimination across upgrade and se
   }
 });
 
+test('cancelling the tournament refunds a joined Last Longer at the next sweep', () => {
+  const w = world();
+  const bet = lastLonger(w);
+  w.props.join(2, bet.id);
+  w.db.prepare("UPDATE tournaments SET status = 'cancelled'").run();
+  w.props.sweep(); w.props.sweep();
+  assert.equal(w.props.detail(bet.id).status, 'refunded');
+  assert.deepEqual([w.balance(1), w.balance(2)], [10_000, 10_000]);
+});
+
 test('a Last Longer nobody joined is refunded at the start', () => {
   const w = world();
   const bet = lastLonger(w);

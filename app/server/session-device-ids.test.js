@@ -121,7 +121,7 @@ for (const action of ['logout', 'password change', 'resetpw', 'ban']) {
         assert.equal((await srv.get('/api/sessions',{token:current})).status,200);
       } else {
         const admin = await srv.login('admin','admin123');
-        response = await srv.post('/api/admin/users/'+user.id,{token:admin,body:action==='ban'?{action}:{action,password:'changed12'}});
+        response = await srv.post('/api/admin/users/'+user.id,{token:admin,body:action==='ban'?{action,reason:'test ban'}:{action,password:'changed12'}});
       }
       assert.equal(response.status,200);
       assert.equal(await closed,4001);

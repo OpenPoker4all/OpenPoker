@@ -89,13 +89,15 @@ export function toAuditCsv(rows) {
  *   db: any,
  *   json: (res: any, code: number, body: object) => void,
  *   requireAdmin: (req: any, res: any) => any,
+ *   onExport?: (admin: any) => void,
  * }} deps
  */
-export function createAdminAuditRoute({ db, json, requireAdmin }) {
+export function createAdminAuditRoute({ db, json, requireAdmin, onExport }) {
   /** Handle GET /api/admin/audit. Returns false when the request is not for it. */
   return function handle(req, res, url) {
     if (url.pathname !== ROUTE) return false;
-    if (!requireAdmin(req, res)) return true;
+    const admin = requireAdmin(req, res);
+    if (!admin) return true;
     if (req.method !== 'GET') { json(res, 405, { error: 'method not allowed' }); return true; }
     const parsed = parseAuditQuery(url.searchParams);
     if (!parsed.ok) { json(res, 400, { error: parsed.error }); return true; }
@@ -103,6 +105,7 @@ export function createAdminAuditRoute({ db, json, requireAdmin }) {
     const found = listAudit(db, { ...filters, before: parsed.before, limit: filters.limit + 1 });
     const rows = found.slice(0, filters.limit);
     if (format === 'csv') {
+      onExport?.(admin);
       res.writeHead(200, {
         'content-type': 'text/csv; charset=utf-8',
         'content-disposition': `attachment; filename="${CSV_FILENAME}"`,

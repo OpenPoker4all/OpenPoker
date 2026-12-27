@@ -208,7 +208,7 @@ export function createPropBets({ db, ledger, now = Date.now }) {
       setStatus(bet, 'running');
       bet = getBet(bet.id);
     }
-    if (!t || t.status === 'crashed' || now() - bet.start_at > LAST_LONGER_EXPIRY_MS) return refundAll(bet);
+    if (!t || ['crashed', 'cancelled'].includes(t.status) || now() - bet.start_at > LAST_LONGER_EXPIRY_MS) return refundAll(bet);
     if (t.status !== 'completed') return;
     const entries = entriesOf(bet.id);
     const ranked = rankLastLonger(entries);

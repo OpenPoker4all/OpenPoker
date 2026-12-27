@@ -21,10 +21,10 @@ test('an unfinished Play Money tournament has a confirmed Cancel & refund button
   assert.match(admin, /await api\.admin\.cancelTournament\(t\.id, t\.start_at, t\.run_id\)/);
 });
 
-test('a user can be banned and unbanned from the users list, with a confirm before a ban', () => {
+test('a user can be banned and unbanned from the users list, each with a reason', () => {
   assert.match(admin, /onClick=\{\(\) => toggleBan\(u\)\}>\{u\.banned \? 'Unban' : 'Ban'\}<\/button>/);
-  assert.match(admin, /api\.admin\.userAction\(u\.id, \{ action: u\.banned \? 'unban' : 'ban' \}\)/);
-  assert.match(admin, /if \(!u\.banned && !window\.confirm\(`Ban \$\{u\.nick\} \(\$\{u\.login\}\)\?/);
+  assert.match(admin, /api\.admin\.userAction\(u\.id, \{ action: u\.banned \? 'unban' : 'ban', reason: /);
+  assert.match(admin, /window\.prompt\(`\$\{u\.banned \? `Unban \$\{u\.nick\} \(\$\{u\.login\}\)\?` : `Ban \$\{u\.nick\}/);
 });
 
 // Delete was reachable only through the API. The server soft-deletes (cash out, sign out,

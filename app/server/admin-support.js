@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Super Admin Player 360°, Live Table & Tournament Rescue, Sunday Crown, Attention Queue, and Stuck Flows Resolution.
+import { recentHandsOf } from './admin-hands.js';
 import { randomUUID } from 'node:crypto';
 import { staffDossier } from './admin-staff.js';
 import { listStuckFlows } from './admin-stuck-flows.js';
 import { changeEntry, isShortDeckBounty } from './short-deck-bounty.js';
 import { ensureTicketTable } from './typed-tickets.js';
 import { ensureClubEntryRefunds } from './club-entry-refund.js';
+
+const RECENT_HANDS = 20;
 
 function fail(message, status = 400, code = 'admin_support_invalid') {
   throw Object.assign(new Error(message), { status, code });
@@ -86,6 +89,7 @@ export function createAdminSupportRoutes({
   json,
   requireAdmin,
   readBody,
+  readLog,
   now = Date.now,
 }) {
   ensureClubEntryRefunds(db);
@@ -240,15 +244,7 @@ export function createAdminSupportRoutes({
         const welcomeCoupons = safeAll(db, 'SELECT * FROM welcome_coupons WHERE user_id = ?', userId);
         const serviceBilling = billing ? (() => { try { return billing.account(userId); } catch { return null; } })() : null;
         const recentTransactions = safeAll(db, 'SELECT * FROM transactions WHERE user_id = ? ORDER BY id DESC LIMIT 30', userId);
-        const recentHands = safeAll(db, `
-          SELECT hand_id, hand_no, table_id, table_name, game, board, pot, result, created_at
-          FROM hands
-          WHERE players LIKE ? AND EXISTS (
-            SELECT 1 FROM json_each(CASE WHEN json_valid(players) THEN players ELSE '[]' END)
-            WHERE json_extract(value, '$.id') = ?)
-          ORDER BY id DESC
-          LIMIT 20
-        `, `%"id":${userId}%`, userId);
+        const recentHands = recentHandsOf(db, userId, RECENT_HANDS);
         const reports = safeAll(db, `
           SELECT r.*, ru.nick AS reporter_nick, tu.nick AS target_nick
           FROM reports r
@@ -284,6 +280,7 @@ export function createAdminSupportRoutes({
           reports,
           nervixPayConnection,
         };
+        readLog?.viewed(actor, 'view_player', `user ${userId}`);
         json(res, 200, actor.is_admin ? dossier : staffDossier(dossier));
         return true;
       }

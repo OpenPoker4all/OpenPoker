@@ -56,7 +56,7 @@ test('destructive row actions sit behind More, and settings come from their own 
     assert.ok(at > 0, marker);
     assert.ok(admin.lastIndexOf('<MoreActions>', at) > admin.lastIndexOf('</MoreActions>', at), marker);
   };
-  for (const marker of ['deleteUser(u)}>Delete', "attempt('Table deleted'", "attempt('Tournament deleted'", 'cancelTournament(t)}>Cancel']) inMore(marker);
+  for (const marker of ['deleteUser(u)}>Delete', "attempt('Table deleted'", "attempt('Tournament removed'", 'cancelTournament(t)}>Cancel']) inMore(marker);
   assert.doesNotMatch(admin, /saveSettings/);
   assert.match(read('../src/components/admin/AdminGameSettings.tsx'), /api\.admin\.saveSettings\(changes\)/);
 });
