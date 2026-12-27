@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { clubAccessSql, createClubFreeWeeks } from './club-free-week.js';
+import { membershipSource } from './owner-waiver.js';
 import { randomUUID } from 'node:crypto';
 import { withClubBadges } from './organizer-chip-badges.js';
 import { verifyClubEntryPayment } from './club-entry-provider.js';
@@ -74,7 +75,7 @@ export function createOrganizerFunding({ db, chips, now = Date.now }) {
     return { cents };
   };
   const clubs = actor => withClubBadges(db, db.prepare(`SELECT u.id,u.nick,p.cents,COALESCE(a.balance,0) balance FROM users u
-    JOIN organizer_billing_memberships b ON b.user_id=u.id AND b.role='organizer' AND b.active=1 AND julianday(b.expires_at)>julianday(?)
+    JOIN ${membershipSource(db)} b ON b.user_id=u.id AND b.role='organizer' AND b.active=1 AND julianday(b.expires_at)>julianday(?)
     LEFT JOIN organizer_credit_prices p ON p.organizer_id=u.id
     LEFT JOIN organizer_chip_accounts a ON a.organizer_id=u.id AND a.account_key=?
     WHERE u.banned=0 AND u.deleted_at IS NULL AND (u.id=? OR ${clubAccessSql('u.id', '?')}) ORDER BY u.nick,u.id`).all(stamp(), 'wallet:'+actor, actor, actor, actor, stamp()));
@@ -82,7 +83,7 @@ export function createOrganizerFunding({ db, chips, now = Date.now }) {
   const activeUser = (id) => db.prepare('SELECT id FROM users WHERE id=? AND banned=0 AND deleted_at IS NULL').get(userId(id));
   const activeOrganizer = (id) => {
     id = userId(id);
-    const row = activeUser(id) && db.prepare("SELECT 1 FROM organizer_billing_memberships WHERE user_id=? AND role='organizer' AND active=1 AND julianday(expires_at)>julianday(?)").get(id, stamp());
+    const row = activeUser(id) && db.prepare(`SELECT 1 FROM ${membershipSource(db)} WHERE user_id=? AND role='organizer' AND active=1 AND julianday(expires_at)>julianday(?)`).get(id, stamp());
     if (!row) fail('Active organizer membership required.', 403, 'organizer_inactive');
     return id;
   };

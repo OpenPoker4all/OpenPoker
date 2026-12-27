@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { configureOwnerWaiver, ownerCovered } from './owner-waiver.js';
 // Service credits are separate from poker chips and publisher commission credits.
 import { randomUUID } from 'node:crypto';
 import { ECOSYSTEM_TARIFFS, cashHourTierSummary, tournamentPlayerFeeCents } from './ecosystem-plugins.js';
@@ -72,7 +73,7 @@ export function serviceOnlyCents(db,id) {
   return restricted;
 }
 
-export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrganizerMembership = null }) {
+export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrganizerMembership = null, ownerWaiverId = null }) {
   if (!['off', 'enforce'].includes(mode)) fail('Billing mode must be off or enforce.');
   db.exec(`
     CREATE TABLE IF NOT EXISTS welcome_coupons (
@@ -114,6 +115,11 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     CREATE INDEX IF NOT EXISTS organizer_billing_paid_hours ON organizer_billing_ledger(user_id,kind);
   `);
   const stamp = () => new Date(now()).toISOString();
+  configureOwnerWaiver(db, mode === 'enforce' ? ownerWaiverId : null);
+  const coveredByOwnerPlan = id => ownerCovered(db, id);
+  function rejectCoveredPurchase(id) {
+    if (coveredByOwnerPlan(id)) fail('Already covered by owner access.', 409, 'owner_covered');
+  }
   // Restarted servers never charge for hours when they could not serve games.
   if (mode === 'enforce') db.prepare('UPDATE organizer_cash_sessions SET active=0 WHERE paid_until<=?').run(stamp());
   const activeUser = (id) => db.prepare('SELECT id FROM users WHERE id=? AND deleted_at IS NULL AND banned=0').get(uid(id));
@@ -132,6 +138,7 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     return value.trim();
   }
   function access(id, role) {
+    if (['organizer','contributor'].includes(role) && coveredByOwnerPlan(id)) return { active:true, expires_at:null };
     const row = db.prepare('SELECT * FROM organizer_billing_memberships WHERE user_id=? AND role=?').get(id, role);
     return { active: !!row && row.active === 1 && Date.parse(row.expires_at) > now(), expires_at: row?.expires_at || null };
   }
@@ -160,7 +167,7 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
   function account(id) {
     user(id);
     const tier = cashTier(id);
-    return { mode, organizer_auto_renew: !!db.prepare('SELECT 1 FROM organizer_auto_renewals WHERE user_id=?').get(id), balance_cents: balance(id), fee_credit_cents: feeCredit(id), cash_usage: { paid_hours: tier.paid_hours, next_hour: tier.next_hour, next_hour_cents: tier.next_hour_cents }, cash_tier: tier, memberships: { organizer: access(id, 'organizer'), contributor: access(id, 'contributor') }, organizer_free_week: freeWeek(id) };
+    return { mode, owner_waiver: coveredByOwnerPlan(id), organizer_auto_renew: !!db.prepare('SELECT 1 FROM organizer_auto_renewals WHERE user_id=?').get(id), balance_cents: balance(id), fee_credit_cents: feeCredit(id), cash_usage: { paid_hours: tier.paid_hours, next_hour: tier.next_hour, next_hour_cents: tier.next_hour_cents }, cash_tier: tier, memberships: { organizer: access(id, 'organizer'), contributor: access(id, 'contributor') }, organizer_free_week: freeWeek(id) };
   }
   const freeWeekRow = (id) => db.prepare('SELECT started_at,expires_at FROM organizer_free_weeks WHERE user_id=?').get(id);
   function onFreeWeek(id) {
@@ -183,7 +190,7 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     return { paid_hours: tier.paid_hours, next_hour: tier.next_hour, next_hour_cents: tier.next_hour_cents };
   }
   function canPayCashHour(id) {
-    return onFreeWeek(id) || balance(id) + feeCredit(id) >= cashUsage(id).next_hour_cents;
+    return coveredByOwnerPlan(id) || onFreeWeek(id) || balance(id) + feeCredit(id) >= cashUsage(id).next_hour_cents;
   }
   function chargeCashHour(id, reference, tableId, consent) {
     const usage = cashUsage(id);
@@ -198,6 +205,10 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
   // been shown; the app then confirms the fee and sends it again.
   function debit(id, amount, kind, reference, resource, metadata, { freeWeekOnly = false } = {}) {
     ensure(id);
+    if (PLUGIN_FEE_KINDS.includes(kind) && coveredByOwnerPlan(id)) {
+      journal(id, kind, 0, reference, resource, { ...metadata, owner_waiver: true, waived_cents: amount });
+      return;
+    }
     const waived = PLUGIN_FEE_KINDS.includes(kind) && onFreeWeek(id);
     if (freeWeekOnly && !waived) fail('This action is no longer free. Confirm its fee to continue.', 409, 'free_week_ended');
     if (waived) {
@@ -310,6 +321,7 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     enabled(); user(userId);
     if (typeof optIn !== 'boolean') fail('Choose whether to renew.');
     if (optIn) {
+      rejectCoveredPurchase(userId);
       const membership = requireMembership(userId, 'organizer');
       if (priceCents !== ORGANIZER_TARIFFS.membership) fail('Refresh to confirm the current monthly price.', 409);
       db.prepare(`INSERT INTO organizer_auto_renewals VALUES (?,?,?) ON CONFLICT(user_id)
@@ -330,6 +342,7 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     // Recheck consent and prepaid expiry under the same lock as the debit.
     const plan = db.prepare('SELECT * FROM organizer_auto_renewals WHERE user_id=? AND due_at<=?').get(userId, stamp());
     if (!plan) return;
+    if (coveredByOwnerPlan(userId)) return stopRenewal(userId, 'owner_covered');
     if (!renewalAuthorized(plan, organizerMember(userId))) return stopRenewal(userId, 'authorization_expired');
     if (balance(userId) < plan.price_cents) return stopRenewal(userId, 'insufficient_credit');
     subscribe({ userId, role: 'organizer', idempotencyKey: 'auto-renew:' + randomUUID() });
@@ -350,6 +363,7 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
 
   const startFreeWeek = ({ userId }) => transaction(db, () => {
     enabled(); user(userId);
+    rejectCoveredPurchase(userId);
     if (freeWeekRow(userId)) fail('Your free week has already been used.', 409, 'free_week_used');
     if (!freeWeek(userId).remaining) fail(`All ${ORGANIZER_FREE_WEEK.limit} free weeks have been claimed.`, 409, 'free_week_sold_out');
     const startedAt = stamp(), expiresAt = new Date(now() + ORGANIZER_FREE_WEEK.days * 24 * HOUR).toISOString();
@@ -375,6 +389,7 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     if (!['organizer', 'contributor'].includes(role)) fail('Invalid membership role.');
     const old = operation(userId, k, 'subscribe', role);
     if (old) return old;
+    rejectCoveredPurchase(userId);
     const current = access(userId, role);
     const firstPurchase = (!current.active || onFreeWeek(userId)) && !db.prepare(`SELECT 1 FROM organizer_billing_ledger
       WHERE user_id=? AND kind='membership' AND json_extract(metadata,'$.role')=? LIMIT 1`).get(userId,role);
@@ -403,7 +418,7 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
       mode,
       purchases_enabled: mode === 'enforce',
       product: { id: 'squeeze-3d', prices: { monthly_cents: SQUEEZE_3D_PRICES.monthly, lifetime_cents: SQUEEZE_3D_PRICES.lifetime } },
-      entitlement,
+      entitlement: coveredByOwnerPlan(id) ? { active:true, plan:'lifetime', expires_at:null, owner_waiver:true } : entitlement,
       service_credit_balance_cents: balance(id),
     };
   }
@@ -412,6 +427,7 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     if (typeof plan !== 'string' || !Object.hasOwn(SQUEEZE_3D_PRICES, plan)) fail('Plan must be monthly or lifetime.');
     const old = operation(userId, k, 'squeeze_3d_purchase', plan);
     if (old) return old;
+    rejectCoveredPurchase(userId);
     const current = squeeze3dAccount(userId).entitlement;
     if (current.plan === 'lifetime') fail('Lifetime access is already active.', 409, 'already_lifetime');
     const expires_at = plan === 'lifetime' ? null : nextMonth(current.active ? Date.parse(current.expires_at) : now());

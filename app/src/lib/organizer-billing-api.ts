@@ -26,6 +26,7 @@ export type BillingTable = {
 export type BillingTournament = { id: string; name: string; start_at: string; status: string; format: string; mode: string; buyin: number; fee: number; starting_stack: number; blind_speed: number; late_reg: number; max_players: number; entrants: number; bounty: number; chip_economy: number };
 export type OrganizerFreeWeekStatus = { days: number; limit: number; remaining: number; available: boolean; used: boolean; active: boolean; started_at: string | null; expires_at: string | null };
 export type OrganizerBillingAccount = {
+  owner_waiver?: boolean;
   mode: BillingMode; balance_cents: number; fee_credit_cents: number;
   cash_usage: { paid_hours: number; next_hour: number; next_hour_cents: number };
   cash_tier?: { paid_hours: number; next_hour: number; next_hour_cents: number; floor_cents: number; at_floor: boolean; hours_until_next_discount: number | null; next_discount_cents: number | null };

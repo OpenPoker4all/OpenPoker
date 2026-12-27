@@ -1,4 +1,5 @@
 import { serviceOnlyCents } from './organizer-billing.js';
+import { membershipSource } from './owner-waiver.js';
 import { guestLogin } from './guest-login.js';
 // SPDX-License-Identifier: AGPL-3.0-only
 const MEMBERSHIP_CHIPS = 100_000;
@@ -162,7 +163,7 @@ export function createOrganizerChips({ db, now = Date.now }) {
     for (const id of userIds) if (db.prepare("SELECT 1 FROM organizer_session_credits WHERE organizer_id=? AND user_id=? AND state IN ('active','awaiting_payment')").get(organizerId, id)) fail('Ticket and event movements are locked during session credit.', 409, 'session_credit_locked');
   }
   function organizerMember(organizerId) {
-    const membership = db.prepare("SELECT expires_at FROM organizer_billing_memberships WHERE user_id=? AND role='organizer' AND active=1").get(organizerId);
+    const membership = db.prepare(`SELECT expires_at FROM ${membershipSource(db)} WHERE user_id=? AND role='organizer' AND active=1`).get(organizerId);
     return !!membership && Date.parse(membership.expires_at) > now();
   }
   function requireMembership(organizerId) {
