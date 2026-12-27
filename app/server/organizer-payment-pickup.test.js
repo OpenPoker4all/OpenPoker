@@ -35,6 +35,7 @@ function fixture() {
   const providers = { forOrganizer: (id) => ({
     ready: async () => true,
     recentPayments: async () => { asked.push(Number(id)); if (down.has(Number(id))) throw new Error('unreachable'); whileAsking.fn?.(); return payments.get(Number(id)).slice(-RECENT); },
+    paymentsFor: async (reference) => payments.get(Number(id)).filter((p) => p.customerReference === reference),
     payment: async (paymentId) => { const found = payments.get(Number(id)).find((p) => p.id === paymentId); if (!found) throw new Error('not found'); return found; },
   }) };
   const balance = (owner, key) => db.prepare('SELECT balance FROM organizer_chip_accounts WHERE organizer_id=? AND account_key=?').get(owner, key)?.balance || 0;
@@ -70,6 +71,16 @@ test('a payment is delivered without anyone returning to the page, and only once
   assert.equal(await f.pickUp(), 0);
   assert.equal(f.playerChips(), 20_000);
   assert.deepEqual(f.reviews(OWNER), []);
+});
+
+test('a payment is delivered even when many newer ones pushed it out of the merchant list before it was seen', async () => {
+  const f = fixture();
+  const row = f.offer();
+  f.pay(OWNER, row, 2500);
+  for (let n = 0; n < RECENT; n++) f.pay(OWNER, { reference: `other-${n}`, feeCents: 100 }, 100);
+  assert.equal(await f.pickUp(), 1);
+  assert.equal(f.playerChips(), 20_000);
+  assert.equal(await f.pickUp(), 0);
 });
 
 test('paying more than the price delivers the chips and records the extra for the organizer to return', async () => {

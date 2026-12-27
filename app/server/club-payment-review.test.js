@@ -28,7 +28,8 @@ function fixture() {
     INSERT INTO organizer_club_profiles(owner_id,name,description,entry_fee_cents,created_at,updated_at) VALUES(2,'Club','',100,'','')`);
   const ledger = createClubEntryLedger({ db, clubs, grantHouse: billing.grantHouse, grantCredit: billing.redeemCredit, grantBonus: billing.grantEntryFeeCredit, publisherUserId: 4, merchantId: 'merchant', now });
   let reply; const payments = [];
-  const provider = { ready: async () => true, recentPayments: async () => payments };
+  const provider = { ready: async () => true, recentPayments: async () => payments.slice(0, 100),
+    paymentsFor: async reference => payments.filter(p => p.customerReference === reference) };
   const handler = createAdminNervixPayRoutes({ db, getSetting: (_k, fallback) => fallback, setSetting() {}, organizerClubs: clubs, billing, env: {}, now,
     json: (_res, status, data) => { reply = { status, data }; }, requireAdmin: () => ({ id: 1, login: 'admin' }), readBody: async req => req.body });
   const f = { db, clubs, ledger, payments, billing,
@@ -53,6 +54,13 @@ test('a player who closed the page after paying gets access from the next check'
   assert.equal(f.clubs.canEnter(2, 3), true); assert.deepEqual(await f.reviews(), []);
   assert.equal(await f.check(), 0, 'reading the same payment again changes nothing');
   assert.equal(f.db.prepare('SELECT COUNT(*) n FROM club_entry_payments').get().n, 1);
+});
+
+test('a payment pushed out of the merchant list before it was seen still opens the club', async () => {
+  const f = fixture(); f.pays(1);
+  for (let n = 2; n <= 101; n++) f.pays(n, { customerReference: `other-${n}` });
+  assert.equal(await f.check(), 1);
+  assert.equal(f.clubs.canEnter(2, 3), true);
 });
 
 test('a second payment of the same checkout is kept for review, in one check or a later one', async () => {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Organizer credentials remain server-side; callers receive only provider operations.
 import { createHash } from 'node:crypto';
+import { paymentsForPath, RECENT_PAYMENTS_PATH } from './nervixpay-payment-search.js';
 const ORIGIN = 'https://nervixpay.live';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SCOPES = ['integrations:verify', 'payment_links:read', 'payment_links:write', 'payments:read'];
@@ -130,8 +131,9 @@ export function createOrganizerFundingProviders({ connections = process.env.ORGA
       return value;
     }
 
-    const recentPayments = async () => (await request('/payments?limit=100')).items || [];
-    const provider = { ready, recentPayments, linkForRequest, disableLink, clearance, payment:async id => (await request(`/payments/${uuid(id)}`)).payment };
+    const recentPayments = async () => (await request(RECENT_PAYMENTS_PATH)).items || [];
+    const paymentsFor = async reference => (await request(paymentsForPath(reference))).items || [];
+    const provider = { ready, recentPayments, paymentsFor, linkForRequest, disableLink, clearance, payment:async id => (await request(`/payments/${uuid(id)}`)).payment };
     providers.set(organizerId, provider);
     return provider;
   }

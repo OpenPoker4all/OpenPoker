@@ -2,6 +2,7 @@
 // A player can pay for Cash Chips and close the page. This reads each organizer's recent payments and applies
 // the ones that belong to an open offer or session settlement, the same way "Verify payment" does.
 import { createOrganizerPaymentReviews } from './organizer-payment-reviews.js';
+import { findPayments } from './nervixpay-payment-search.js';
 
 // Paid requests stay in the search for a day, so a second payment of the same checkout is seen.
 const AFTER_PAID_MS = 24 * 60 * 60 * 1000;
@@ -62,10 +63,10 @@ export async function pickUpOrganizerPayments({ db, funding, sessionCredit, prov
       const provider = providers.forOrganizer(organizerId);
       if (!await provider.ready()) return;
       const byReference = new Map(rows.map((row) => [row.reference, row]));
-      const recent = await provider.recentPayments();
-      const listed = new Set(recent.map((payment) => payment?.id));
+      const found = await findPayments(provider, [...byReference.keys()], now);
+      const listed = new Set(found.map((payment) => payment?.id));
       const waiting = await Promise.all(reviews.undelivered(organizerId).filter((id) => !listed.has(id)).map((id) => provider.payment(id).catch(() => null)));
-      const payments = [...recent, ...waiting]
+      const payments = [...found, ...waiting]
         .filter((payment) => payment?.status === 'paid' && payment.test === false && byReference.has(payment.customerReference))
         .sort((a, b) => Date.parse(a.paidAt) - Date.parse(b.paidAt));
       for (const payment of payments) {
