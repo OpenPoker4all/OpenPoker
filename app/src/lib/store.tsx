@@ -173,7 +173,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const refreshUser = useCallback(async (attempts = 1) => {
     let lastError: any = null;
     for (let attempt = 0; attempt < Math.max(1, attempts); attempt++) {
-      const hadLocalToken = Boolean(getToken());
+      const initialToken = getToken();
+      const hadLocalToken = Boolean(initialToken);
       try {
         if (hadLocalToken) {
           const res = await api.me();
@@ -204,6 +205,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return;
       } catch (error: any) {
         lastError = error;
+        if (initialToken !== getToken()) return;
         // A rejected session is a logout; a network hiccup is not.
         if (error?.status === 401 || error?.status === 403) {
           setToken(null);
@@ -302,7 +304,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!user) { setDmUnread(0); return; }
     let stop = false;
     const poll = async () => {
-      try { const r = await api.notifications(); if (!stop) setDmUnread(Number(r.unread) || 0); } catch { /* ignore */ }
+      try { const r = await api.notifications(); if (!stop) setDmUnread(Number(r.unread) || 0); }
+      catch (error: any) {
+        if (!stop && error?.status === 401) void refreshUser();
+      }
     };
     poll();
     const timer = window.setInterval(poll, 15000);
@@ -321,7 +326,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           api.notifications().then((r) => { if (!stop) setDmUnread(Number(r.unread) || 0); }).catch(() => {});
           window.dispatchEvent(new CustomEvent('gg:notify', { detail }));
         } catch { /* ignore */ }
-    }, 5000, hasAuthSession);
+    }, 5000, hasAuthSession, () => { if (!stop) void refreshUser(); });
     return () => { stop = true; window.clearInterval(timer); unsubscribe(); };
   }, [user?.id, toast, refreshUser]);
 

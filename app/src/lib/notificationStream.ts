@@ -4,6 +4,7 @@ export function subscribeNotifications(
   notify: (data: string) => void,
   retryMs = 5000,
   hasSession: () => boolean = () => Boolean(getToken()),
+  onRejected?: () => void,
 ) {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout>;
@@ -16,7 +17,10 @@ export function subscribeNotifications(
       const response = await fetch('/api/notifications/stream', {
         headers, signal: controller.signal,
       });
-      if (response.status === 401 || response.status === 403) return;
+      if (response.status === 401 || response.status === 403) {
+        if (!controller.signal.aborted) onRejected?.();
+        return;
+      }
       if (!response.ok || !response.body) throw new Error('Notification stream unavailable');
       const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
       let pending = '';

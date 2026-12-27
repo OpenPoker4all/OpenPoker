@@ -698,11 +698,7 @@ function SettingsForm({ tab, draft, stage }: SettingsFormProps) {
               <button className="btn btn-red btn-sm" disabled={!currentPw || nextPw.length < 6} onClick={changePassword}>Change password</button>
               <RecoveryCodePanel version={passwordVersion} />
               <div className="panel-title" style={{ marginTop: 20 }} data-settings-anchor="devices">Sessions</div>
-              <div className="kv"><span>This device</span><b>macOS · active now</b></div>
-              <button className="btn btn-ghost btn-sm" style={{ marginTop: 10 }} onClick={async () => {
-                try { await api.revokeOtherSessions(); toast({ kind: 'success', title: 'Other sessions signed out' }); }
-                catch (e: any) { toast({ kind: 'error', title: 'Could not sign out sessions', body: e.message }); }
-              }}>Sign out other devices</button>
+              <p className="muted small">Only one session can be active. Signing in again signs you out here. Switching networks keeps you signed in.</p>
             </div>
           </div>
         )}

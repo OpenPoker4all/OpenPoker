@@ -34,10 +34,11 @@ test('a recovery code sets a new password, signs out every device and works once
   assert.equal(back.user.login, 'recover_me');
   assert.equal((await srv.get('/api/auth/session', { token })).data.authenticated, false);
   assert.equal(await signIn('recover_me', PASSWORD), 400);
-  assert.equal(await signIn('recover_me', NEW_PASSWORD), 200);
   assert.equal((await recover('recover_me', code)).status, 400);
   assert.equal(back.recoveryCode, undefined);
   assert.equal((await srv.get('/api/account/recovery', { token: back.token })).data.active, false, 'the used code is gone, and the player is told');
+  assert.equal(await signIn('recover_me', NEW_PASSWORD), 200);
+  assert.equal((await srv.get('/api/account/recovery', { token: back.token })).status, 401);
 });
 
 test('the nickname works in place of the account ID, as it does for signing in', async () => {
