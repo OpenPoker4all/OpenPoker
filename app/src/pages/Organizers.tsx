@@ -8,6 +8,7 @@ import { ClubChipBadge } from '../components/ClubChipBadge';
 import { PageShell } from '../components/PageShell';
 import { useApp } from '../lib/store';
 import { organizersApi, type ClubOrder, type ClubRequest, type OrganizerClub } from '../lib/organizers-api';
+import { ClubStats } from '../components/ClubStats';
 import { ClubFreeWeek } from '../components/ClubFreeWeek';
 import { clubCasinoShareUrl } from '../lib/tenant-api';
 import { copyToClipboard } from '../lib/clipboard';
@@ -238,7 +239,7 @@ export function Organizers() {
       <div ref={dialogAlert}>{error && <div className="org-alert org-error" role="alert">{error}</div>}{notice && <div className="org-alert" role="status">{notice}</div>}</div>
       {selected.membershipStatus !== 'approved' && membership}
       {selected.slug && <div className="org-modal-casino"><button type="button" className="org-primary" onClick={() => { const target = `/c/${selected.slug}`; setSelected(null); navigate(target); }}>Open Club Casino Website →</button><button type="button" className="org-secondary" onClick={() => void copyCasinoUrl(selected.slug)}>{copiedSlug === selected.slug ? 'Casino Link Copied ✓' : 'Copy Casino Link'}</button></div>}
-      <p className="org-profile-copy">{selected.description || 'This organizer has not added a club description yet.'}</p><div className="org-profile-metrics"><Metric value={selected.memberCount} label="accepted members" /><Metric value={selected.hands30d} label="commercial hands · 30d" /><Metric value={selected.tournamentEntrants30d} label="tournament entries · 30d" /><Metric value={selected.maxTournamentEntrants} label="largest tournament" /><Metric value={selected.cashChipRake30d.toLocaleString(appLocale())} label="Cash Chip rake burned · 30d" /></div>
+      <p className="org-profile-copy">{selected.description || 'This organizer has not added a club description yet.'}</p><ClubStats club={selected} />
       {user && (isOwner || isMember) && <ClubGames key={`games:${selected.ownerId}`} owner={selected.ownerId} tables={selected.tables}/>}
       {/* Visitors see the chip panels only once they have chips, a request or a debt with this Club. */}
       {user && !user.is_guest && <OrganizerFunding key={`funding:${selected.ownerId}`} userId={user.id} organizerId={selected.ownerId} canRequest={isMember} hideWhenEmpty={!isOwner && !isMember} onChange={refreshChipBalance} />}
