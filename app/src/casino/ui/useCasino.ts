@@ -12,8 +12,8 @@ export class CasinoError extends Error {
 const NO_ANSWER = 'The game server did not answer. Try again.';
 export const isGone = (e: unknown): boolean => e instanceof CasinoError && e.status === 404;
 
-export async function casinoPost<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetch(`/api/games/${path}`, {
+export async function casinoPost<T>(game: string, body: unknown): Promise<T> {
+  const res = await fetch(`/api/games/${encodeURIComponent(game)}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${getToken()}` },
     body: JSON.stringify(body),

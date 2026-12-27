@@ -25,7 +25,7 @@ function useSlotRules(id: string): SlotRules | null {
   const [rules, setRules] = useState<SlotRules | null>(null);
   useEffect(() => {
     let live = true;
-    fetch(`/api/games/slots/${id}/paytable`).then((r) => (r.ok ? r.json() : null)).then((r) => { if (live) setRules(r); }).catch(() => { /* the paytable dialog says so */ });
+    fetch(`/api/games/slots/${encodeURIComponent(id)}/paytable`).then((r) => (r.ok ? r.json() : null)).then((r) => { if (live) setRules(r); }).catch(() => { /* the paytable dialog says so */ });
     return () => { live = false; };
   }, [id]);
   return rules;
