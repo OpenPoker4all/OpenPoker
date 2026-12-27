@@ -23,11 +23,11 @@ test('plugin addresses that worked before still do, and double slashes stay refu
   }
 });
 
-test('an avatar shows only site files, uploaded pictures and secure links', () => {
-  for (const good of ['/assets/avatars/gg-01.jpg', 'https://cdn.example/a.png', 'data:image/webp;base64,AAAA', 'blob:https://openplayers.live/1']) {
+test('an avatar shows only site files and uploaded pictures', () => {
+  for (const good of ['/assets/avatars/gg-01.jpg', '/assets/avatars/dg-01.webp', 'data:image/png;base64,iVBORw0KGgo=']) {
     assert.equal(safeImageSource(good), good);
   }
-  for (const bad of [undefined, null, '', 'javascript:alert(1)', 'data:text/html;base64,AAAA', 'data:image/svg+xml;base64,AAAA', '//evil.example/a.png', '/\\evil.example/a.png', 'http://evil.example/a.png']) {
+  for (const bad of [undefined, null, '', 'javascript:alert(1)', 'data:text/html;base64,AAAA', 'data:image/svg+xml;base64,AAAA', '//evil.example/a.png', '/\\evil.example/a.png', 'http://evil.example/a.png', 'https://evil.example/a.png']) {
     assert.equal(safeImageSource(bad), undefined, String(bad));
   }
 });

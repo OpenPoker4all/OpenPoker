@@ -1,5 +1,9 @@
-/** Pictures the site shows for an account: its own files, uploaded pictures and secure links. */
-const SAFE_IMAGE = /^(?:\/(?![/\\])|https:\/\/|blob:|data:image\/(?:png|jpeg|webp|gif|avif);base64,)/i;
+const SITE_PICTURE = '/assets/';
+const UPLOADED_PICTURE = 'data:image/png;base64,';
 
-/** The address when it can only be a picture, or nothing, so the initials show instead. */
-export const safeImageSource = (src?: string | null): string | undefined => (src && SAFE_IMAGE.test(src) ? src : undefined);
+/** An account's picture is a file of this site or an uploaded PNG. Anything else gives nothing, so the initials show instead. */
+export function safeImageSource(src?: string | null): string | undefined {
+  if (src?.startsWith(SITE_PICTURE)) return `/assets/${src.slice(SITE_PICTURE.length)}`;
+  if (src?.startsWith(UPLOADED_PICTURE)) return `data:image/png;base64,${src.slice(UPLOADED_PICTURE.length)}`;
+  return undefined;
+}
