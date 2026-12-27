@@ -8,7 +8,7 @@ import { randomUUID, createHash, scryptSync, randomBytes, timingSafeEqual } from
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { migrateIdentity } from './identity-migrations.js';
-import { registerSatelliteTarget, retryStuckSatelliteSeats, refundSatelliteSeats, cashOutStrandedSatelliteSeats } from './satellite-target.js';
+import { registerSatelliteTarget, retryStuckSatelliteSeats, refundSatelliteSeats, cashOutStrandedSatelliteSeats, convertSpareHouseSeats } from './satellite-target.js';
 import { ensureTicketTable, redeemTicketForEntry, restoreTicketForEntry } from './typed-tickets.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -1146,6 +1146,11 @@ function refundEntryReplacedByTicket(userId, target) {
 /** What names one run of an event in its award keys. See award_run. */
 export const awardRunStamp = (event) => event.award_run ? `${event.start_at}#${event.award_run}` : `${event.start_at}`;
 
+function isRotationSlot(tournamentId) {
+  return !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='play_rotation_slots'").get()
+    && !!db.prepare('SELECT 1 FROM play_rotation_slots WHERE id=?').get(tournamentId);
+}
+
 export function awardSatelliteTicket(userId, tournamentId, memo) {
   return walletWrite(() => {
     const sessionId = tournamentAwardSession(userId, tournamentId);
@@ -1155,13 +1160,19 @@ export function awardSatelliteTicket(userId, tournamentId, memo) {
       if (prior && (prior.kind !== 'tourney_win' || prior.amount !== 0)) throw new Error('Conflicting tournament award; reconcile prize.');
       recordWalletEntry(userId, 'tourney_win', 0, memo, 'USD', { sessionId, tournamentId, reference, onDuplicate: 'skip' });
     }
-    // A GG house satellite repeats daily under one ID. Its ticket, redemption and target entry
-    // are keyed to the run, or a player who wins it again on another day would be skipped as a
-    // duplicate. Other satellites keep their original references.
+    // A house satellite repeats daily under one ID. Its ticket, redemption and target entry are
+    // keyed to the run, or a player who wins it again on another day would be skipped as a
+    // duplicate. An organizer's satellite and a rotation slot run once under their ID and keep
+    // their original references.
     const source = tournamentId ? db.prepare('SELECT * FROM tournaments WHERE id=?').get(tournamentId) : null;
-    const runKey = source?.payout_curve === 'gg' && source.start_at ? ':' + awardRunStamp(source) : '';
+    const repeats = source && (source.payout_curve === 'gg' || (source.owner_id == null && !isRotationSlot(source.id))) && source.start_at;
+    const base = 'satellite:ticket:' + tournamentId;
+    // The same entry awarded again keeps its first reference, also one written before runs were named.
+    const given = sessionId && db.prepare(`SELECT reference FROM transactions WHERE user_id=? AND tournament_id=?
+      AND kind='satellite_win' AND session_id=?`).get(userId, tournamentId, sessionId)?.reference;
+    const runKey = given?.startsWith(base) ? given.slice(base.length) : repeats ? ':' + awardRunStamp(source) : '';
     const award = recordWalletEntry(userId, 'satellite_win', 1, memo, 'TICKET', {
-      sessionId, tournamentId, reference: tournamentId ? 'satellite:ticket:' + tournamentId + runKey : null, onDuplicate: 'skip',
+      sessionId, tournamentId, reference: tournamentId ? base + runKey : null, onDuplicate: 'skip',
     });
     const target = registerSatelliteTarget(db, {
       userId, sourceTournamentId: tournamentId, runKey, transactionOwned: true,
@@ -1193,6 +1204,7 @@ export function retrySatelliteSeats() {
       transactionOwned: true,
       refundPriorEntryFor: (userId) => (targetEvent) => refundEntryReplacedByTicket(userId, targetEvent),
     }),
+    ...convertSpareHouseSeats(db),
     ...cashOutStrandedSatelliteSeats(db, paySatelliteSeat).map((seat) => ({ ...seat, status: 'paid_out' })),
   ]);
 }

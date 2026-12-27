@@ -15,9 +15,27 @@ DNS is hosted at **Cloudflare**.
 | A | `www` | the droplet IPv4 | Redirects to the apex |
 | A | `*` | the droplet IPv4 | Club and creator sites; see [WILDCARD-SUBDOMAINS.md](WILDCARD-SUBDOMAINS.md) |
 | MX, TXT | `@` | Cloudflare Email Routing | Mail to `@openplayers.live` |
+| TXT | `_dmarc` | `v=DMARC1; p=quarantine; adkim=s; aspf=s` | Mail pretending to come from the domain goes to spam |
 
 An address such as `support@openplayers.live` receives mail only if Cloudflare Email Routing
 has a rule for it or a catch-all rule. The app shows `support@` and `help@`.
+
+The app sends no email, so nothing legitimate fails the `_dmarc` record. Before anyone sends mail
+as an `@openplayers.live` address, set up SPF and DKIM for that sender first. No report address is
+set; the reports would need a mailbox someone reads.
+
+## Staging address
+
+Browsers send the live sign-in cookie to every `openplayers.live` subdomain, because club sites
+share it. Staging ignores that cookie, but should not receive it at all, so it belongs on
+`staging.dangg.live`:
+
+1. At Namecheap, add an A record `staging` for `dangg.live` with the droplet IPv4.
+2. On Dexter, add `STAGING_HOST=staging.dangg.live` to `~/openplayers-staging/deploy/.env`.
+3. On the operator's Mac, set `DANGG_STAGING_HEALTH_URL=https://staging.dangg.live/healthz`, then
+   run `deploy/deploy.sh --staging`.
+4. Check that `https://staging.openplayers.live` no longer answers. Keep it excluded in
+   `compose.yml`, or the club router would serve it from production.
 
 ## TLS and routing
 

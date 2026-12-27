@@ -3,29 +3,44 @@
 #
 #   deploy/deploy.sh [<sha>]        # default: public OpenPoker main
 #   deploy/deploy.sh --dry-run [<sha>]
+#   deploy/deploy.sh --staging [<sha>]     # rehearse it on staging first; required before a release
 #   deploy/deploy.sh --allow-older <sha>   # deliberate rollback to a commit older than the live one
+#   deploy/deploy.sh --skip-rehearsal [<sha>]   # urgent release that never ran on staging
 #
 # Runs on the operator's Mac. Ships exactly the committed tree (git archive), never the
 # working copy, and keeps Git and GitHub credentials off the shared host.
 set -euo pipefail
 
 HOST="${DANGG_DEPLOY_HOST:-dexter}"
-REMOTE_ROOT="${DANGG_REMOTE_ROOT:-~/dangro}"
-HEALTH_URL="${DANGG_HEALTH_URL:-https://openplayers.live/healthz}"
+STAGING_ROOT="${DANGG_STAGING_ROOT:-~/openplayers-staging}"
+STAGING_HEALTH_URL="${DANGG_STAGING_HEALTH_URL:-https://staging.openplayers.live/healthz}"
 CI_WORKFLOW="ci.yml"
 HEALTH_TIMEOUT_SEC=180
 LIVE_COMMIT_TIMEOUT_SEC=10
 
 DRY_RUN=0
 ALLOW_OLDER=0
+IS_ROLLBACK=0
+SKIP_REHEARSAL=0
+TARGET=production
 while [[ "${1:-}" == --* ]]; do
   case "$1" in
     --dry-run) DRY_RUN=1 ;;
     --allow-older) ALLOW_OLDER=1 ;;
+    --skip-rehearsal) SKIP_REHEARSAL=1 ;;
+    --staging) TARGET=staging ;;
     *) echo "deploy: unknown option $1" >&2; exit 2 ;;
   esac
   shift
 done
+
+if [[ $TARGET == staging ]]; then
+  REMOTE_ROOT="$STAGING_ROOT"
+  HEALTH_URL="$STAGING_HEALTH_URL"
+else
+  REMOTE_ROOT="${DANGG_REMOTE_ROOT:-~/dangro}"
+  HEALTH_URL="${DANGG_HEALTH_URL:-https://openplayers.live/healthz}"
+fi
 
 repo_root="$(git rev-parse --show-toplevel)"
 cd "$repo_root"
@@ -49,10 +64,10 @@ if [[ "$conclusion" != success ]]; then
 fi
 echo "deploy: CI green for $short"
 
-# The commit the live site reports, or nothing when the health URL does not answer or names none.
-live_commit() {
+# The commit a site reports, or nothing when its health URL does not answer or names none.
+site_commit() { # site_commit <health url>
   local body commit_field='"commit"[[:space:]]*:[[:space:]]*"([0-9a-f]{7,40})"'
-  body="$(curl -fsS --max-time "$LIVE_COMMIT_TIMEOUT_SEC" "$HEALTH_URL")" || return 0
+  body="$(curl -fsS --max-time "$LIVE_COMMIT_TIMEOUT_SEC" "$1")" || return 0
   if [[ "$body" =~ $commit_field ]]; then echo "${BASH_REMATCH[1]}"; fi
 }
 
@@ -61,7 +76,7 @@ live_commit() {
 # A site that is down reports no commit and stays deployable: a deploy is how it is fixed.
 refuse_older_than_live() {
   local reported live
-  reported="$(live_commit)"
+  reported="$(site_commit "$HEALTH_URL")"
   if [[ -z "$reported" ]]; then
     echo "deploy: warning, $HEALTH_URL reports no running commit; not checked that $short is at least as new as the live one" >&2
     return 0
@@ -80,6 +95,7 @@ refuse_older_than_live() {
     return 0
   fi
   if [[ $ALLOW_OLDER == 1 ]]; then
+    IS_ROLLBACK=1
     echo "deploy: warning, --allow-older: $short is older than the live commit ${live:0:12} (it does not contain it)" >&2
     return 0
   fi
@@ -87,7 +103,29 @@ refuse_older_than_live() {
   echo "deploy: deploy a commit that contains ${live:0:12}, or pass --allow-older for a deliberate rollback" >&2
   exit 1
 }
-refuse_older_than_live
+
+# A release goes live only after this exact commit started and answered on staging. A deliberate
+# rollback already ran on the live site.
+require_rehearsal() {
+  local rehearsed
+  if [[ $SKIP_REHEARSAL == 1 ]]; then
+    echo "deploy: warning, --skip-rehearsal: $short was not checked on staging" >&2
+    return 0
+  fi
+  if [[ $IS_ROLLBACK == 1 ]]; then return 0; fi
+  rehearsed="$(site_commit "$STAGING_HEALTH_URL")"
+  if [[ "$rehearsed" == "$sha" ]]; then
+    echo "deploy: staging runs $short"
+    return 0
+  fi
+  echo "deploy: refusing, staging runs ${rehearsed:-nothing that answers}, not $short" >&2
+  echo "deploy: rehearse it with deploy/deploy.sh --staging $short, or pass --skip-rehearsal when it cannot wait" >&2
+  exit 1
+}
+if [[ $TARGET == production ]]; then
+  refuse_older_than_live
+  if [[ $DRY_RUN == 0 ]]; then require_rehearsal; fi
+fi
 
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
@@ -119,41 +157,67 @@ trap cleanup EXIT
 git show HEAD:deploy/keepalive.sh > "$stage/expected-keepalive"
 rsync -az --link-dest=.. "$stage/" "$HOST:$REMOTE_ROOT/$incoming/"
 
-ssh "$HOST" "$remote_cd && bash -s -- $incoming $sha $(printf '%q' "$HEALTH_URL") $HEALTH_TIMEOUT_SEC https://github.com/$PUBLIC_REPO" <<'ROLLOUT'
+ssh "$HOST" "$remote_cd && bash -s -- $incoming $sha $(printf '%q' "$HEALTH_URL") $HEALTH_TIMEOUT_SEC https://github.com/$PUBLIC_REPO $TARGET" <<'ROLLOUT'
 set -euo pipefail
-incoming=$1 sha=$2 health_url=$3 timeout=$4 source_repository=$5
+incoming=$1 sha=$2 health_url=$3 timeout=$4 source_repository=$5 target=$6
+if [[ $target == staging ]]; then
+  compose_file=compose.staging.yml compose=(docker compose -f compose.staging.yml)
+else
+  compose_file=compose.yml compose=(docker compose)
+fi
 command -v python3 >/dev/null || { echo "deploy: python3 required on host for health verification" >&2; exit 1; }
 exec 9>>deploy/.maintenance.lock
 flock -n 9 || { echo 'deploy: cannot acquire maintenance lock; retry later' >&2; exit 1; }
-cmp -s "$incoming/expected-keepalive" deploy/keepalive.sh || {
-  echo 'deploy: install the matching OpenPlayers keepalive.sh before rollout (see ALWAYS-ON.md)' >&2
-  exit 1
-}
+# The watchdog looks after production only.
+if [[ $target == production ]]; then
+  cmp -s "$incoming/expected-keepalive" deploy/keepalive.sh || {
+    echo 'deploy: install the matching OpenPlayers keepalive.sh before rollout (see ALWAYS-ON.md)' >&2
+    exit 1
+  }
+fi
 # Only releases that mount the operator certificates need them.
-if grep -Fq '/etc/dangg/operator-tls:/run/operator-tls:ro' "$incoming/deploy/compose.yml"; then
+if grep -Fq '/etc/dangg/operator-tls:/run/operator-tls:ro' "$incoming/deploy/$compose_file"; then
   bash "$incoming/deploy/operator-tls-preflight.sh" /etc/dangg/operator-tls
 fi
-stamp="$(date +%Y%m%d-%H%M)"
-docker tag dangro-game:latest "dangro-game:rollback-$stamp"
-echo "deploy: rollback image dangro-game:rollback-$stamp"
+recovery='rehearse the previous commit again'
+if [[ $target == production ]]; then
+  rollback="dangro-game:rollback-$(date +%Y%m%d-%H%M)"
+  docker tag dangro-game:latest "$rollback"
+  recovery="rollback image: $rollback"
+  echo "deploy: $recovery"
+fi
 rsync -a --delete --filter='P /server/data/**' --filter='P /node_modules/**' --filter='P /dist/**' "$incoming/app/" app/
 rsync -a --delete "$incoming/tools/" tools/
-rsync -a --exclude=/.env --exclude=/keepalive.sh --exclude=/.maintenance.lock "$incoming/deploy/" deploy/
+rsync -a --exclude=/.env --exclude=/.env.staging --exclude=/keepalive.sh --exclude=/.maintenance.lock "$incoming/deploy/" deploy/
 rsync -a "$incoming/LICENSE" "$incoming/THIRD-PARTY-NOTICES.txt" ./
 rsync -a "$incoming/LICENSES/" LICENSES/
+if [[ $target == staging ]]; then echo "$sha" > STAGING_COMMIT; fi
 cd deploy
-GIT_SHA=$sha SOURCE_REPOSITORY=$source_repository docker compose build game
-docker compose up -d game
+GIT_SHA=$sha SOURCE_REPOSITORY=$source_repository "${compose[@]}" build game
+"${compose[@]}" up -d game
+
+# A rehearsal says less about a feature that is off on staging and on for players. These settings
+# are switches, not secrets. A difference is reported, never changed.
+compare_switches() {
+  local name live staged
+  for name in DANGG_PLAY_ROTATION DANGG_PLAY_ROTATION_FORMATS GGPOKER_FLIP_LIVE_ENABLED \
+    GGPOKER_MARKETPLACE_ENFORCEMENT GGPOKER_ORGANIZER_CHIPS GGPOKER_SHOWCASE_TOURNAMENTS GGPOKER_USAGE_BILLING; do
+    live="$(docker exec dangro-game-1 printenv "$name" </dev/null || true)"
+    staged="$("${compose[@]}" exec -T game printenv "$name" </dev/null || true)"
+    [[ "$live" == "$staged" ]] || echo "deploy: note, $name is '${staged}' on staging and '${live}' on the live site"
+  done
+}
 
 deadline=$((SECONDS + timeout))
 while (( SECONDS < deadline )); do
   running="$(curl -fsS --max-time 5 "$health_url" 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get("commit", ""))' 2>/dev/null || true)"
   if [[ "$running" == "$sha" ]]; then
     echo "deploy: $health_url reports ${sha:0:12}. Done."
+    if [[ $target == staging ]]; then compare_switches; fi
     exit 0
   fi
   sleep 5
 done
-echo "deploy: $health_url did not report ${sha:0:12} within ${timeout}s (last: ${running:-none}); rollback image: dangro-game:rollback-$stamp" >&2
+echo "deploy: $health_url did not report ${sha:0:12} within ${timeout}s (last: ${running:-none}); $recovery" >&2
 exit 1
 ROLLOUT

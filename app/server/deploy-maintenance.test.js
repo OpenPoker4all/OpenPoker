@@ -46,6 +46,8 @@ test('rollout and watchdog exclude each other through build, restart and SHA ver
   shim('curl', `if [[ "\${!#}" == 'fixture:watchdog' ]]; then
       echo probe >> "$HOST_DIR/watchdog.log"
       if [[ -f "$HOST_DIR/recovered" ]]; then echo 200; else echo 503; touch "$HOST_DIR/recovered"; fi
+    elif [[ "\${!#}" == 'fixture:staging' ]]; then
+      echo "{\\"commit\\":\\"$SHA\\"}"
     elif [[ -z "\${ON_HOST:-}" ]]; then
       # Before any upload the operator's machine asks which commit is live; here the site names none.
       echo probe >> "$HOST_DIR/live-commit.log"
@@ -66,7 +68,7 @@ except BlockingIOError: sys.exit(int(sys.argv[sys.argv.index('-E')+1]) if '-E' i
   }
   const env = { ...process.env, PATH: bin + ':' + process.env.PATH, REPO: repo, RELEASE: release, HOST_DIR: host,
     SOURCE_REPOSITORY: 'https://example.invalid/wrong-repo', WATCHDOG: watchdog, SHA: 'a'.repeat(40), DANGG_DEPLOY_HOST: 'fixture', DANGG_REMOTE_ROOT: host,
-    DANGG_HEALTH_URL: 'fixture:health', KEEPALIVE_URL: 'fixture:watchdog',
+    DANGG_HEALTH_URL: 'fixture:health', DANGG_STAGING_HEALTH_URL: 'fixture:staging', KEEPALIVE_URL: 'fixture:watchdog',
     REAL_RSYNC: execFileSync('which', ['rsync'], { encoding: 'utf8' }).trim() };
   const run = (script, expected, args = []) => {
     const result = spawnSync('bash', [script, ...args], { env, encoding: 'utf8', timeout: 20000 });

@@ -57,8 +57,15 @@ From the Mac, after the change is merged to `main` and CI is green:
 
 ```bash
 deploy/deploy.sh --dry-run      # list what would change on Dexter
+deploy/deploy.sh --staging      # rehearse it on staging (or: --staging <sha>)
 deploy/deploy.sh                # deploy origin/main (or: deploy/deploy.sh <sha>)
 ```
+
+A release is refused until staging runs that exact commit, so open staging and look at the change
+between the two commands. `--staging` also lists the switches that differ from the live site;
+paid features stay off there on purpose. `--skip-rehearsal` is for an urgent fix, or when staging
+itself is down. A deliberate rollback (`--allow-older`) needs no rehearsal. When staging moves to
+another address, set `DANGG_STAGING_HEALTH_URL` on the operator's Mac.
 
 The script:
 

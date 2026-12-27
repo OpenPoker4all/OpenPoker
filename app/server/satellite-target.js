@@ -42,7 +42,7 @@ const result = row => ({ status: row.status, targetTournamentId: row.target_tour
 // the player is not left with both a paid entry and a ticket nothing else accepts.
 export function registerSatelliteTarget(db, { userId, sourceTournamentId, runKey = '', transactionOwned = false, refundPriorEntry = null }) {
   ensureReceipts(db);
-  const source = db.prepare('SELECT target_tournament_id,mode,owner_id,private FROM tournaments WHERE id=?').get(sourceTournamentId);
+  const source = db.prepare('SELECT target_tournament_id,mode,owner_id,private,play_money FROM tournaments WHERE id=?').get(sourceTournamentId);
   const targetId = String(source?.target_tournament_id || '');
   if (!targetId || /^target_stack:\d+$/.test(targetId)) return { status: 'unbound', targetTournamentId: null };
   if (source.mode !== 'SATELLITE') throw new Error('Satellite target registration requires a satellite source.');
@@ -78,20 +78,29 @@ export function registerSatelliteTarget(db, { userId, sourceTournamentId, runKey
       return { status: used ? 'registered' : 'ticket_unavailable', targetTournamentId: targetId };
     }
     // A public target, or an organizer's own private event fed by that organizer's private satellite.
+    // A house satellite priced like the older house events (not Play Money) feeds one of them.
+    const olderHouse = source.owner_id == null && !Number(source.play_money);
     const target = db.prepare(`SELECT * FROM tournaments WHERE id=? AND enabled=1
       AND (private=0 OR (private=1 AND ?=1 AND owner_id IS NOT NULL AND owner_id=?))
-      AND chip_economy=0 AND play_money=1 AND COALESCE(ruleset,'')=''
-      AND status='registering' AND datetime(start_at)>datetime('now')`).get(targetId, Number(source.private) ? 1 : 0, source.owner_id ?? null);
+      AND chip_economy=0 AND (play_money=1 OR (?=1 AND owner_id IS NULL AND COALESCE(play_money,0)=0)) AND COALESCE(ruleset,'')=''
+      AND status='registering' AND datetime(start_at)>datetime('now')`).get(targetId, Number(source.private) ? 1 : 0, source.owner_id ?? null, olderHouse ? 1 : 0);
     let status = 'target_unavailable', detail = 'Target is not an available future Play Money tournament.', entryId = null;
     let registered = target ? db.prepare('SELECT entry_id FROM tourney_regs WHERE tournament_id=? AND user_id=?').get(targetId, userId) : null;
     // A winner who already holds a seat in the target needs no free one, even when it is full.
     if (target && (registered || Number(target.entrants) < Number(target.max_players))) {
-      const paidForIt = registered && !String(registered.entry_id || '').startsWith('satellite:');
+      // An entry another ticket paid for is not theirs to refund: swapping would only move the seat
+      // from one ticket to the other and leave the first one marked used.
+      const byTicket = registered && (String(registered.entry_id || '').startsWith('satellite:')
+        || db.prepare("SELECT 1 FROM user_tickets WHERE user_id=? AND state='redeemed' AND redeemed_entry_id=?").get(userId, registered.entry_id));
+      const paidForIt = registered && !byTicket;
       if (paidForIt && refundPriorEntry?.(target) === true) registered = null;
       // A house satellite's spare seat is worth its value at once: the player cannot sit twice, and
       // the ticket would be useless once this target has run. An organizer's is paid out instead.
       if (registered && source.owner_id == null && convertSeatTicket(db, { userId, sourceReference: ticketReference, tournament: target })) {
         status = 'converted'; detail = 'Winner already held a seat in the target; the spare seat became a value ticket.';
+      } else if (registered && olderHouse) {
+        // Its ticket never converts, but the target repeats: leave it for the retry.
+        detail = 'Winner already holds a seat in this run; the ticket waits for the next one.';
       } else if (registered) {
         status = 'already_registered'; detail = 'Winner was already registered; awarded ticket remains issued.';
       } else {
@@ -160,6 +169,30 @@ export function retryStuckSatelliteSeats(db, { transactionOwned = false, refundP
     }
   }
   return changed;
+}
+
+/**
+ * House seats left over from before a spare seat became a value ticket at once: the winner already
+ * sat in a target that has since run, so the seat buys nothing. Returns the seats converted.
+ */
+export function convertSpareHouseSeats(db) {
+  ensureReceipts(db);
+  ensureTicketTable(db);
+  const spare = db.prepare(`SELECT r.source_tournament_id, r.user_id, r.ticket_reference, r.target_tournament_id
+    FROM satellite_target_receipts r
+    JOIN tournaments s ON s.id=r.source_tournament_id AND s.owner_id IS NULL
+    WHERE r.status='already_registered' ORDER BY r.created_at`).all();
+  const converted = [];
+  for (const row of spare) {
+    const tournament = db.prepare('SELECT * FROM tournaments WHERE id=?').get(row.target_tournament_id);
+    if (!convertSeatTicket(db, { userId: row.user_id, sourceReference: row.ticket_reference, tournament })) continue;
+    db.prepare(`UPDATE satellite_target_receipts SET status='converted', detail=?, updated_at=datetime('now')
+      WHERE source_tournament_id=? AND user_id=? AND ticket_reference=?`)
+      .run('Winner already held a seat in the target; the spare seat became a value ticket.',
+        row.source_tournament_id, row.user_id, row.ticket_reference);
+    converted.push({ userId: row.user_id, sourceTournamentId: row.source_tournament_id, status: 'converted' });
+  }
+  return converted;
 }
 
 /**
