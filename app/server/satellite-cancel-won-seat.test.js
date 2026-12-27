@@ -66,3 +66,37 @@ for (const [name, target] of [['no target', null], ['a target-stack label as tar
     assert.equal(balance(other), START_BALANCE);
   });
 }
+
+// "$25 Step to Sunday Major" and its siblings repeat daily under one ID.
+test('winning the same daily house satellite again gives another ticket; one win gives one', () => {
+  const target = event();
+  const id = event({ mode: 'SATELLITE', target });
+  db.prepare("UPDATE tournaments SET play_money=0 WHERE id IN (?,?)").run(id, target);
+  const uid = player();
+  const tickets = () => db.prepare("SELECT COUNT(*) n FROM transactions WHERE user_id=? AND kind='satellite_win' AND tournament_id=?").get(uid, id).n;
+  const win = (day) => {
+    db.prepare('UPDATE tournaments SET start_at=? WHERE id=?').run(new Date(Date.now() + day * 86_400_000).toISOString(), id);
+    mod.registerTournamentEntry(uid, byId(id), `entry-day-${day}`);
+    const first = mod.awardSatelliteTicket(uid, id, 'Satellite ticket');
+    mod.awardSatelliteTicket(uid, id, 'Satellite ticket');
+    db.prepare('DELETE FROM tourney_regs WHERE tournament_id=? AND user_id=?').run(id, uid);
+    return first;
+  };
+  assert.equal(win(1).target.status, 'registered');
+  assert.equal(tickets(), 1);
+  win(2);
+  assert.equal(tickets(), 2, 'the second day pays too');
+  assert.equal(db.prepare('SELECT tickets FROM users WHERE id=?').get(uid).tickets, 1, 'one seat used, one ticket waiting');
+});
+
+test('a win recorded before runs were named is not paid again under the new name', () => {
+  const target = event();
+  const id = event({ mode: 'SATELLITE', target });
+  const uid = player();
+  mod.registerTournamentEntry(uid, byId(id), 'entry-before');
+  db.prepare(`INSERT INTO transactions(user_id,kind,currency,amount,balance_after,memo,session_id,reference,tournament_id)
+    VALUES(?,'satellite_win','TICKET',1,1,'Satellite ticket','entry-before',?,?)`).run(uid, `satellite:ticket:${id}`, id);
+  db.prepare('UPDATE users SET tickets=1 WHERE id=?').run(uid);
+  mod.awardSatelliteTicket(uid, id, 'Satellite ticket');
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM transactions WHERE user_id=? AND kind='satellite_win'").get(uid).n, 1);
+});

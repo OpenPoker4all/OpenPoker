@@ -16,6 +16,9 @@
 #
 # Always pass -f, or put COMPOSE_FILE=compose.staging.yml in that folder's .env. A plain
 # `docker compose up` there would otherwise rebuild production from the staging code.
+#
+# STAGING_HOST in that .env moves staging to another address. Use one outside openplayers.live
+# (see DNS.md): browsers send the live sign-in cookie to every openplayers.live subdomain.
 name: openplayers-staging
 
 services:
@@ -41,7 +44,7 @@ services:
     environment:
       GGPOKER_BIND: 0.0.0.0
       GGPOKER_DATA: /data
-      GGPOKER_PUBLIC_ORIGIN: https://staging.openplayers.live
+      GGPOKER_PUBLIC_ORIGIN: https://${STAGING_HOST:-staging.openplayers.live}
       # Admin uses the same operator certificate as production, on its own tunnel port.
       GGPOKER_ADMIN_TLS_DIR: /run/operator-tls
       GGPOKER_ADMIN_TLS_PORT: "5197"
@@ -56,7 +59,7 @@ services:
     labels:
       - traefik.enable=true
       - traefik.docker.network=crawdbot-worker_default
-      - traefik.http.routers.openplayers-staging.rule=Host(`staging.openplayers.live`) && !PathPrefix(`/api/admin`)
+      - traefik.http.routers.openplayers-staging.rule=Host(`${STAGING_HOST:-staging.openplayers.live}`) && !PathPrefix(`/api/admin`)
       - traefik.http.routers.openplayers-staging.entrypoints=websecure
       - traefik.http.routers.openplayers-staging.tls.certresolver=letsencrypt
       - traefik.http.routers.openplayers-staging.middlewares=openplayers-staging-headers
@@ -64,7 +67,7 @@ services:
       # HTTPS-only like production, and kept out of search results.
       - traefik.http.middlewares.openplayers-staging-headers.headers.stsSeconds=31536000
       - traefik.http.middlewares.openplayers-staging-headers.headers.customResponseHeaders.X-Robots-Tag=noindex
-      - traefik.http.routers.openplayers-staging-http.rule=Host(`staging.openplayers.live`) && !PathPrefix(`/api/admin`)
+      - traefik.http.routers.openplayers-staging-http.rule=Host(`${STAGING_HOST:-staging.openplayers.live}`) && !PathPrefix(`/api/admin`)
       - traefik.http.routers.openplayers-staging-http.entrypoints=web
       - traefik.http.routers.openplayers-staging-http.middlewares=openplayers-staging-redirect
       - traefik.http.routers.openplayers-staging-http.service=openplayers-staging
