@@ -32,7 +32,7 @@ import net from 'node:net';
 import { WebSocketServer } from 'ws';
 import { startHeartbeat } from './websocket-heartbeat.js';
 import {
-  db, DATA_DIR, hashPassword, checkPassword, addTransaction, addTransactionEx, buyInsuredSpinSeat, spinEntryAmount, settleWager, buyOceanItem, usesFormatPlayWallet, settleGoDeal, payBattleEnvelope, buyTrophy, forgeTrophy, trophyCase, buyTournamentReload, reloadsUsed, registerTournamentEntry, refundTournamentEntry, refundTournamentEntries, refundUnderfilledTournament, forfeitTournamentEntry, recordTournamentPrize, awardRunStamp, awardSatelliteTicket, retrySatelliteSeats, createAccountWithSession, newSession, userByToken, sessionHash,
+  db, DATA_DIR, checkPassword, addTransaction, addTransactionEx, buyInsuredSpinSeat, spinEntryAmount, settleWager, buyOceanItem, usesFormatPlayWallet, settleGoDeal, payBattleEnvelope, buyTrophy, forgeTrophy, trophyCase, buyTournamentReload, reloadsUsed, registerTournamentEntry, refundTournamentEntry, refundTournamentEntries, refundUnderfilledTournament, forfeitTournamentEntry, recordTournamentPrize, awardRunStamp, awardSatelliteTicket, retrySatelliteSeats, createAccountWithSession, newSession, userByToken, sessionHash,
   publicUser, getSetting, setSetting, refundOpenSessions, getClaim, claimReward, bumpMission, setMissionDone, missionPeriodKey,
   carriesBounty,
 } from './db.js';
@@ -65,7 +65,9 @@ import {
   addChipsLimits, cancelPendingTopUp, refundPendingTopUp, topUpWaitsForDeal, removeChips, setAutoReduce,
   setPendingTopUp, settleBeforeDeal, noteTopUpApplied, topUpRequestError,
 } from './chip-moves.js';
-import { TournamentRoom, MAX_FLIGHTS } from './tournament-room.js';
+import { TournamentRoom } from './tournament-room.js';
+import { checkPasswordAsync, createPasswordTurns, hashPasswordAsync } from './password-work.js';
+import { MAX_FLIGHTS, MAX_TOURNAMENT_PLAYERS, PLAYER_LIMIT_ERROR, TOURNAMENT_SEATS, playerLimit } from './tournament-capacity.js';
 import { bountyMode as genericBountyMode, bountyPart, bountyLedger, mysteryField } from './funded-bounties.js';
 import { addonBreak, addonPurchasable, commitReload, reloadDescriptor, reloadOffer, reloadRules, usesGgReloadControls, usesLegacyAddonBreak } from './tournament-reloads.js';
 import { mttDealAward } from './mtt-deal.js';
@@ -1062,16 +1064,18 @@ const organizerClubs = createOrganizerClubs({ db });
 const clubProfileSaved = (ownerId) => !!db.prepare('SELECT 1 FROM organizer_club_profiles WHERE owner_id=?').get(ownerId);
 // Never put private Club affiliations in a public player profile.
 const accountRecovery = createAccountRecovery({ db, isGuest: (user) => /^guest_[0-9a-f]{8}-[0-9a-f]{3}$/.test(user.login) });
-/** Set a password. Returns whether that cancelled a recovery code, so the player can be told to make a new one. */
-function setPassword(userId, password) {
+/** Every password check and change takes its turn here (password-work.js). */
+const passwordTurn = createPasswordTurns();
+/** Set a hashed password. Returns whether that cancelled a recovery code, so the player can be told to make a new one. */
+function setPassword(userId, hashed) {
   const hadCode = accountRecovery.status({ id: userId }).active;
-  db.prepare('UPDATE users SET password = ? WHERE id = ?').run(hashPassword(password), userId);
+  db.prepare('UPDATE users SET password = ? WHERE id = ?').run(hashed, userId);
   return hadCode;
 }
-/** Check the signed-in player's own password. Answers the request and returns false when it is wrong or tried too often. */
-function confirmPassword(res, user, password) {
+/** Check the signed-in player's own password, within a password turn. Answers the request and returns false when it is wrong or tried too often. */
+async function confirmPassword(res, user, password) {
   if (passwordCheckLimiter.isBlocked(user.id)) { json(res, 429, { error: 'Too many wrong passwords. Try again in 15 minutes.' }); return false; }
-  if (typeof password === 'string' && checkPassword(password, user.password)) return true;
+  if (typeof password === 'string' && await checkPasswordAsync(password, user.password)) return true;
   passwordCheckLimiter.record(user.id);
   json(res, 400, { error: 'Current password is incorrect' });
   return false;
@@ -2234,8 +2238,8 @@ function hostCoreTournament(u, b, res) {
   if (b.economy !== 'play_money') return json(res, 400, { error: CORE_CASH_CHIPS_CLOSED });
   const economy = 'play_money';
   if (b.table_size !== undefined && ![6, 8, 9].includes(b.table_size)) return json(res, 400, { error: 'Use 6, 8 or 9 seats per table.' });
-  const maxPlayers = b.max_players ?? 1000;
-  if (!Number.isSafeInteger(maxPlayers) || maxPlayers < 2 || maxPlayers > 1000) return json(res, 400, { error: 'Maximum players must be a whole number from 2 to 1000.' });
+  const maxPlayers = playerLimit(b.max_players);
+  if (maxPlayers === null) return json(res, 400, { error: PLAYER_LIMIT_ERROR });
   const buyin = Math.max(0, Math.round(Number(b.buyin) || 0));
   const fee = Math.max(0, Math.round(Number(b.fee) || 0));
   const startingStack = Math.max(100, Math.round(Number(b.starting_stack) || 10000));
@@ -2364,8 +2368,11 @@ function mysteryLobby(t,room,places) {
     envelopes: [...envelopes].sort((a,b)=>b-a) };
 }
 
+/** Mystery envelopes are drawn once every entry is in, so an event without re-entry that has sold its last seat stays closed. */
+const soldOut = (t, room) => !t.reentry_max && room.tournament.entrants >= t.max_players;
+
 function bountyRegistrationClosed(t,room) {
-  return !!t.chip_economy || !!room.tournament.itm_closed || (!t.reentry_max && room.tournament.entrants >= t.max_players)
+  return !!t.chip_economy || !!room.tournament.itm_closed || soldOut(t, room)
     || Date.now() > Date.parse(t.start_at) + Number(t.late_reg || 0) * 60000;
 }
 
@@ -2563,11 +2570,6 @@ function deleteTournamentRoomState(tournamentId) {
   deleteRoomSnapshot(db, tournamentId);
 }
 
-/** Seats per tournament flight. */
-const TOURNAMENT_SEATS = 6;
-/** Most players a tournament room can deal in at once (seats x flights); registration stops here. */
-const TOURNAMENT_SEAT_CAPACITY = TOURNAMENT_SEATS * MAX_FLIGHTS;
-
 function settleDeferredPrizes(t, room) {
   if (t.chip_economy || !(t.reentry_max || t.rebuy_max || t.addon_chips)) return;
   const payouts = room.payouts();
@@ -2589,7 +2591,7 @@ function makeTournamentRoom(t) {
   const room = new TournamentRoom({
     id: t.id,
     seats,
-    maxTables: Math.floor(TOURNAMENT_SEAT_CAPACITY / seats),
+    maxTables: Math.floor(MAX_TOURNAMENT_PLAYERS / seats),
     tournament: tournamentDescriptor(t),
     ops: {
       ...(isMysteryBattle(t) ? { onFinalTable: (table) => {
@@ -3167,8 +3169,9 @@ function seatLateRegistrant(id, user, { startStacks = 1 } = {}) {
  * a seat for a late entry or re-entry. Before the start every entry holds a seat.
  */
 function tournamentIsFull(t, room) {
-  const seats = Math.min(Number(t.max_players) || 0, TOURNAMENT_SEAT_CAPACITY);
-  if (!room) return t.entrants >= t.max_players || realRegistrants(t.id) >= TOURNAMENT_SEAT_CAPACITY;
+  const seats = Math.min(Number(t.max_players) || 0, MAX_TOURNAMENT_PLAYERS);
+  if (!room) return (t.status === 'registering' && t.entrants >= t.max_players) || realRegistrants(t.id) >= seats;
+  if (t.mode === 'MYSTERY' && soldOut(t, room)) return true;
   return Math.max(room.playersRemaining(), realRegistrants(t.id)) >= seats;
 }
 
@@ -3226,8 +3229,8 @@ function completeHouseEvent(t) {
  */
 function recurHouseEvent(t, now = Date.now()) {
   PROP_BETS.sweep();
-  db.prepare("UPDATE tournaments SET status='registering', start_at=?, entrants=0 WHERE id=? AND status='completed'")
-    .run(nextDailyStart(t.start_at, now), t.id);
+  db.prepare("UPDATE tournaments SET status='registering', start_at=?, entrants=0, max_players=MIN(max_players,?) WHERE id=? AND status='completed'")
+    .run(nextDailyStart(t.start_at, now), MAX_TOURNAMENT_PLAYERS, t.id);
 }
 
 /**
@@ -3749,57 +3752,68 @@ const server = http.createServer(async (req, res) => {
     // ---------- auth ----------
     if (p === '/api/auth/login' && req.method === 'POST') {
       const { login, password } = (await readBody(req, AUTH_BODY_MAX_BYTES)) ?? {};
-      const wellFormed = typeof login === 'string' && typeof password === 'string';
-      const loginName = wellFormed ? login.trim() : '';
-      const loginKey = loginName.toLowerCase();
-      const clientKey = abuseClientKey(req);
-      if (clientKey && loginIpLimiter.isBlocked(clientKey)) {
-        return json(res, 429, { error: 'Too many failed sign-in attempts from your network. Try again in 15 minutes.' });
-      }
-      // Validate the fields before any account lookup or per-account limit.
-      if (!wellFormed || loginName.length > LOGIN_NAME_MAX_LENGTH) {
-        if (clientKey) loginIpLimiter.record(clientKey);
-        return json(res, 400, { error: 'Invalid account ID or password' });
-      }
-      // Exact account ID wins over a nickname match so a look-alike nickname cannot shadow an account.
-      const user = db.prepare('SELECT * FROM users WHERE lower(login) = ? AND deleted_at IS NULL').get(loginKey)
-        || db.prepare('SELECT * FROM users WHERE lower(nick) = ? AND deleted_at IS NULL').get(loginKey);
-      // An account has one allowance, whichever of its names is used.
-      const accountKey = user?.login.toLowerCase() ?? loginKey, attemptKey = `${accountKey}\n${clientKey ?? ''}`;
-      if (loginLimiter.isBlocked(attemptKey) || loginAccountLimiter.isBlocked(accountKey)) return json(res, 429, { error: 'Too many failed attempts. Try again in a few minutes.' });
-      if (!user || !checkPassword(password, user.password)) {
-        loginLimiter.record(attemptKey);
-        loginAccountLimiter.record(accountKey);
-        // Never reset on success: one valid account must not wipe the IP's failure count.
-        if (clientKey) loginIpLimiter.record(clientKey);
-        return json(res, 400, { error: 'Invalid account ID or password' });
-      }
-      loginLimiter.reset(attemptKey);
-      if (user.banned) return json(res, 403, { error: 'This account is locked. Contact support.' });
-      db.prepare('UPDATE users SET last_login = datetime(\'now\') WHERE id = ?').run(user.id);
-      const token = newSession(user.id, req.headers['user-agent'] || '');
-      setAuthSessionCookie(req, res, token);
-      return json(res, 200, { token, user: signedInUser(user) });
+      return await passwordTurn(async () => {
+        const wellFormed = typeof login === 'string' && typeof password === 'string';
+        const loginName = wellFormed ? login.trim() : '';
+        const loginKey = loginName.toLowerCase();
+        const clientKey = abuseClientKey(req);
+        if (clientKey && loginIpLimiter.isBlocked(clientKey)) {
+          return json(res, 429, { error: 'Too many failed sign-in attempts from your network. Try again in 15 minutes.' });
+        }
+        // Validate the fields before any account lookup or per-account limit.
+        if (!wellFormed || loginName.length > LOGIN_NAME_MAX_LENGTH) {
+          if (clientKey) loginIpLimiter.record(clientKey);
+          return json(res, 400, { error: 'Invalid account ID or password' });
+        }
+        // Exact account ID wins over a nickname match so a look-alike nickname cannot shadow an account.
+        const user = db.prepare('SELECT * FROM users WHERE lower(login) = ? AND deleted_at IS NULL').get(loginKey)
+          || db.prepare('SELECT * FROM users WHERE lower(nick) = ? AND deleted_at IS NULL').get(loginKey);
+        // An account has one allowance, whichever of its names is used.
+        const accountKey = user?.login.toLowerCase() ?? loginKey, attemptKey = `${accountKey}\n${clientKey ?? ''}`;
+        if (loginLimiter.isBlocked(attemptKey) || loginAccountLimiter.isBlocked(accountKey)) return json(res, 429, { error: 'Too many failed attempts. Try again in a few minutes.' });
+        if (!user || !await checkPasswordAsync(password, user.password)) {
+          loginLimiter.record(attemptKey);
+          loginAccountLimiter.record(accountKey);
+          // Never reset on success: one valid account must not wipe the IP's failure count.
+          if (clientKey) loginIpLimiter.record(clientKey);
+          return json(res, 400, { error: 'Invalid account ID or password' });
+        }
+        loginLimiter.reset(attemptKey);
+        // Judge the account as it is now: it may have been locked or deleted during the check.
+        const current = db.prepare('SELECT * FROM users WHERE id = ? AND deleted_at IS NULL').get(user.id);
+        if (!current) return json(res, 400, { error: 'Invalid account ID or password' });
+        if (current.banned) return json(res, 403, { error: 'This account is locked. Contact support.' });
+        db.prepare('UPDATE users SET last_login = datetime(\'now\') WHERE id = ?').run(user.id);
+        const token = newSession(user.id, req.headers['user-agent'] || '');
+        setAuthSessionCookie(req, res, token);
+        return json(res, 200, { token, user: signedInUser(current) });
+      }, abuseClientKey(req));
     }
 
     if (p === '/api/auth/recover' && req.method === 'POST') {
       const { login, code, password } = (await readBody(req, AUTH_BODY_MAX_BYTES)) ?? {};
-      const clientKey = abuseClientKey(req);
-      if (clientKey && loginIpLimiter.isBlocked(clientKey)) {
-        return json(res, 429, { error: 'Too many failed attempts from your network. Try again in 15 minutes.' });
-      }
-      if (typeof password !== 'string' || password.length < accountRecovery.minPasswordLength) return json(res, 400, { error: 'Password must be at least 6 characters' });
-      const user = accountRecovery.find(login, code);
-      if (!user) {
-        if (clientKey) loginIpLimiter.record(clientKey);
-        return json(res, 400, { error: accountRecovery.wrong });
-      }
-      setPassword(user.id, password);
-      revokeSessions('user_id = ?', user.id);
-      db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(user.login, 'password_recovered', '');
-      const token = newSession(user.id, req.headers['user-agent'] || '');
-      setAuthSessionCookie(req, res, token);
-      return json(res, 200, { token, user: signedInUser(user) });
+      return await passwordTurn(async () => {
+        const clientKey = abuseClientKey(req);
+        if (clientKey && loginIpLimiter.isBlocked(clientKey)) {
+          return json(res, 429, { error: 'Too many failed attempts from your network. Try again in 15 minutes.' });
+        }
+        if (typeof password !== 'string' || password.length < accountRecovery.minPasswordLength) return json(res, 400, { error: 'Password must be at least 6 characters' });
+        const refuse = () => {
+          if (clientKey) loginIpLimiter.record(clientKey);
+          return json(res, 400, { error: accountRecovery.wrong });
+        };
+        if (!accountRecovery.find(login, code)) return refuse();
+        const hashed = await hashPasswordAsync(password);
+        // The code may have been replaced, or the account locked, while the password was hashed.
+        const user = accountRecovery.find(login, code);
+        if (!user) return refuse();
+        setPassword(user.id, hashed);
+        revokeSessions('user_id = ?', user.id);
+        db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(user.login, 'password_recovered', '');
+        const token = newSession(user.id, req.headers['user-agent'] || '');
+        setAuthSessionCookie(req, res, token);
+        return json(res, 200, { token, user: signedInUser(user) });
+      }, abuseClientKey(req));
     }
 
     if (p === '/api/auth/register' && req.method === 'POST') {
@@ -3807,38 +3821,46 @@ const server = http.createServer(async (req, res) => {
       const tooManyAccounts = () => json(res, 429, { error: 'Too many new accounts from your network. Try again in an hour.' });
       if (clientKey && registerLimiter.isBlocked(clientKey)) return tooManyAccounts();
       const body = await readBody(req, AUTH_BODY_MAX_BYTES);
-      // Check again after the await: concurrent requests from one IP all passed the first
-      // check while their bodies were read. From here to record() the handler is synchronous.
-      if (clientKey && registerLimiter.isBlocked(clientKey)) return tooManyAccounts();
-      const login = String(body.login || '').trim();
-      const nick = cleanNick(body.nick || login);
-      if (!/^[A-Za-z0-9_.\-]{3,24}$/.test(login)) return json(res, 400, { error: 'Account ID must be 3-24 letters, digits, dots, dashes or underscores' });
-      if (!nick) return json(res, 400, { error: 'Nickname must be 2-20 letters, digits, spaces, dots, dashes or underscores' });
-      if (String(body.password || '').length < 6) return json(res, 400, { error: 'Password must be at least 6 characters' });
-      if (/^guest_[0-9a-f]{8}-[0-9a-f]{3}$/.test(login)) return json(res, 400, { error: 'That account ID is reserved for guest sessions.' });
-      if (identityTaken(login) || identityTaken(nick)) return json(res, 400, { error: 'That account ID or nickname is already taken' });
-      const { user, token } = createAccountWithSession(login, nick, String(body.password), String(body.email || '').slice(0, 120), req.headers['user-agent']);
-      productEvents.record('account_created', { userId: user.id, properties: { source: 'api' } });
-      // Count only accounts actually created, so typos in the form do not use up the allowance.
-      if (clientKey) registerLimiter.record(clientKey);
-      setAuthSessionCookie(req, res, token);
-      return json(res, 200, { token, user: publicUser(user) });
+      return await passwordTurn(async () => {
+        // Check again in this request's turn: concurrent requests from one IP all passed the first
+        // check while their bodies were read, and no other account is created before record().
+        if (clientKey && registerLimiter.isBlocked(clientKey)) return tooManyAccounts();
+        const login = String(body.login || '').trim();
+        const nick = cleanNick(body.nick || login);
+        if (!/^[A-Za-z0-9_.\-]{3,24}$/.test(login)) return json(res, 400, { error: 'Account ID must be 3-24 letters, digits, dots, dashes or underscores' });
+        if (!nick) return json(res, 400, { error: 'Nickname must be 2-20 letters, digits, spaces, dots, dashes or underscores' });
+        if (String(body.password || '').length < 6) return json(res, 400, { error: 'Password must be at least 6 characters' });
+        if (/^guest_[0-9a-f]{8}-[0-9a-f]{3}$/.test(login)) return json(res, 400, { error: 'That account ID is reserved for guest sessions.' });
+        const taken = () => (identityTaken(login) || identityTaken(nick)) && (json(res, 400, { error: 'That account ID or nickname is already taken' }), true);
+        if (taken()) return;
+        const hashed = await hashPasswordAsync(String(body.password));
+        if (taken()) return; // A rename may have taken the name during the hash.
+        const { user, token } = createAccountWithSession(login, nick, hashed, String(body.email || '').slice(0, 120), req.headers['user-agent']);
+        productEvents.record('account_created', { userId: user.id, properties: { source: 'api' } });
+        // Count only accounts actually created, so typos in the form do not use up the allowance.
+        if (clientKey) registerLimiter.record(clientKey);
+        setAuthSessionCookie(req, res, token);
+        return json(res, 200, { token, user: publicUser(user) });
+      }, abuseClientKey(req));
     }
 
     // Play as guest: a throwaway play-money account so a guest can sit, spin and register
     // like everyone else. It shares the per-network account allowance with registration.
     if (p === '/api/auth/guest' && req.method === 'POST') {
       const clientKey = abuseClientKey(req);
-      if (clientKey && registerLimiter.isBlocked(clientKey)) {
-        return json(res, 429, { error: 'Too many new accounts from your network. Try again in an hour.' });
-      }
-      const nick = freeGuestNick();
-      if (!nick) return json(res, 503, { error: 'Guest seats are busy right now. Try again in a moment.' });
-      if (clientKey) registerLimiter.record(clientKey);
-      const { user, token } = createAccountWithSession(`guest_${randomUUID().slice(0, 12)}`, nick, randomUUID(), '', req.headers['user-agent']);
-      productEvents.record('guest_joined', { userId: user.id, properties: { source: 'api' } });
-      setAuthSessionCookie(req, res, token);
-      return json(res, 200, { token, user: publicUser(user) });
+      return await passwordTurn(async () => {
+        if (clientKey && registerLimiter.isBlocked(clientKey)) {
+          return json(res, 429, { error: 'Too many new accounts from your network. Try again in an hour.' });
+        }
+        const hashed = await hashPasswordAsync(randomUUID()); // Nobody signs in with it.
+        const nick = freeGuestNick();
+        if (!nick) return json(res, 503, { error: 'Guest seats are busy right now. Try again in a moment.' });
+        if (clientKey) registerLimiter.record(clientKey);
+        const { user, token } = createAccountWithSession(`guest_${randomUUID().slice(0, 12)}`, nick, hashed, '', req.headers['user-agent']);
+        productEvents.record('guest_joined', { userId: user.id, properties: { source: 'api' } });
+        setAuthSessionCookie(req, res, token);
+        return json(res, 200, { token, user: publicUser(user) });
+      }, abuseClientKey(req));
     }
 
     if (p === '/api/auth/logout' && req.method === 'POST') {
@@ -4189,10 +4211,9 @@ const server = http.createServer(async (req, res) => {
       const lateReg = !playMoney && chipEconomyEnabled && !hasReloads ? 0 : Math.max(0, Math.min(600, Math.round(Number(b.late_reg ?? 90)) || 0));
       if (b.table_size !== undefined && ![6, 8, 9].includes(b.table_size)) return json(res, 400, { error: 'Use 6, 8 or 9 seats per table.' });
       const pko = playMoney && game === 'shortdeck' && b.mode === 'BOUNTY';
-      const maxPlayers = b.max_players ?? (pko ? 144 : 1000);
-      if (!Number.isSafeInteger(maxPlayers) || maxPlayers < 2 || maxPlayers > 1000) return json(res, 400, { error: 'Maximum players must be a whole number from 2 to 1000.' });
+      const maxPlayers = playerLimit(b.max_players);
+      if (maxPlayers === null) return json(res, 400, { error: PLAYER_LIMIT_ERROR });
       const mode = ['STANDARD', 'BOUNTY', 'MYSTERY', 'SATELLITE', 'FLIP'].includes(b.mode) ? b.mode : 'STANDARD';
-      if (pko && maxPlayers > 144) return json(res,400,{error:'Short Deck Bounty supports up to 144 simultaneous seats.'});
       if (pko && (!(Number(b.bounty)>0) || Number(b.bounty)>buyin || maxPlayers<3)) return json(res,400,{error:'Configure at least three seats and a positive bounty included in the buy-in.'});
       if (!playMoney && chipEconomyEnabled && rules.reentry_max) return json(res, 400, { error: 'Re-entry is not supported on Cash Chip tournaments yet; use Rebuy/Add-on instead.' });
       if (mode === 'SATELLITE' && Object.values(rules).some(Boolean)) return json(res, 400, { error: 'Satellites do not support re-entry, rebuys or add-ons.' });
@@ -5538,14 +5559,18 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/password' && req.method === 'POST') {
       if (!requireUser(req, res)) return;
       const b = await readBody(req, AUTH_BODY_MAX_BYTES);
-      // Judge the session and password as they are now.
-      const u = requireUser(req, res); if (!u) return;
-      if (!confirmPassword(res, u, b?.current)) return;
-      if (typeof b.next !== 'string' || b.next.length < accountRecovery.minPasswordLength) return json(res, 400, { error: 'New password must be at least 6 characters' });
-      const recoveryCancelled = setPassword(u.id, b.next);
-      revokeSessions('user_id = ? AND token != ?', u.id, sessionHash(tokenFrom(req)));
-      db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(u.login, 'password_changed', '');
-      return json(res, 200, { ok: true, recoveryCancelled });
+      return await passwordTurn(async () => {
+        // Judge the session and password as they are now.
+        const u = requireUser(req, res); if (!u) return;
+        if (!await confirmPassword(res, u, b?.current)) return;
+        if (typeof b.next !== 'string' || b.next.length < accountRecovery.minPasswordLength) return json(res, 400, { error: 'New password must be at least 6 characters' });
+        const hashed = await hashPasswordAsync(b.next);
+        if (!requireUser(req, res)) return; // Signed out or locked during the checks.
+        const recoveryCancelled = setPassword(u.id, hashed);
+        revokeSessions('user_id = ? AND token != ?', u.id, sessionHash(tokenFrom(req)));
+        db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(u.login, 'password_changed', '');
+        return json(res, 200, { ok: true, recoveryCancelled });
+      }, abuseClientKey(req));
     }
 
     if (p === '/api/account/recovery') {
@@ -5553,13 +5578,16 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'GET') return json(res, 200, accountRecovery.status(caller));
       if (req.method !== 'POST') return json(res, 405, { error: 'method not allowed' });
       const b = await readBody(req, AUTH_BODY_MAX_BYTES);
-      // As for a password change.
-      const u = requireUser(req, res); if (!u) return;
-      if (!accountRecovery.status(u).available) return json(res, 403, { error: 'Recovery codes are not available for this account.' });
-      if (!confirmPassword(res, u, b?.password)) return;
-      const code = accountRecovery.issue(u);
-      db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(u.login, 'recovery_code_created', '');
-      return json(res, 200, { code });
+      return await passwordTurn(async () => {
+        // As for a password change.
+        const u = requireUser(req, res); if (!u) return;
+        if (!accountRecovery.status(u).available) return json(res, 403, { error: 'Recovery codes are not available for this account.' });
+        if (!await confirmPassword(res, u, b?.password)) return;
+        const current = requireUser(req, res); if (!current) return;
+        const code = accountRecovery.issue(current);
+        db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(u.login, 'recovery_code_created', '');
+        return json(res, 200, { code });
+      }, abuseClientKey(req));
     }
 
     // ---------- friends ----------
@@ -6201,10 +6229,18 @@ const server = http.createServer(async (req, res) => {
       }
       if (body.action === 'resetpw') {
         if (String(body.password || '').length < 6) return json(res, 400, { error: 'Password must be at least 6 characters' });
-        setPassword(id, String(body.password));
-        revokeSessions('user_id = ?', id);
-        db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, 'resetpw', `user ${id}`);
-        return json(res, 200, { ok: true });
+        return await passwordTurn(async () => {
+          const hashed = await hashPasswordAsync(String(body.password));
+          // Either account may have changed role or been deleted while this waited.
+          const actor = requireAdmin(req, res); if (!actor) return;
+          const now = db.prepare('SELECT is_admin, staff_role, deleted_at FROM users WHERE id = ?').get(id);
+          if (!actor.is_admin && !staffMayAct(actor, body.action, now)) return json(res, 403, { error: STAFF_REFUSED });
+          if (now.deleted_at !== target.deleted_at) return json(res, 409, { error: 'This account was deleted.' });
+          setPassword(id, hashed);
+          revokeSessions('user_id = ?', id);
+          db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(actor.login, 'resetpw', `user ${id}`);
+          return json(res, 200, { ok: true });
+        });
       }
       if (body.action === 'delete' && !target.is_admin) {
         for (const entry of LIVE_TABLES.values()) {
@@ -6406,6 +6442,11 @@ const server = http.createServer(async (req, res) => {
         if(b.mode!=='SATELLITE'||targetId===id||!target||!target.enabled||!target.play_money||target.chip_economy||target.private||target.ruleset||target.status!=='registering'||Date.parse(target.start_at)<=Date.now()||Date.parse(target.start_at)<=Date.parse(b.start_at))
           return json(res,400,{error:'Choose an enabled future standard Play Money target that starts after the satellite.'});
       }
+      // The form sends the saved limit back; an older event may hold more than is offered now.
+      const maxPlayers = source && b.max_players === source.max_players
+        ? (isFlipGo(source) ? source.max_players : Math.min(source.max_players, MAX_TOURNAMENT_PLAYERS))
+        : playerLimit(b.max_players);
+      if (maxPlayers === null) return json(res, 400, { error: PLAYER_LIMIT_ERROR });
       if (b.table_size !== undefined && ![6, 8, 9].includes(b.table_size)) return json(res, 400, { error: 'Use 6, 8 or 9 seats per table.' });
       if (b.table_size !== undefined) {
         const current = db.prepare('SELECT table_size,status FROM tournaments WHERE id=?').get(id);
@@ -6446,7 +6487,7 @@ const server = http.createServer(async (req, res) => {
         format=excluded.format, mode=excluded.mode, bounty=excluded.bounty, ticket=excluded.ticket, enabled=excluded.enabled`)
         .run(id, b.name || 'New Tournament', b.game || 'holdem', Number(b.buyin) || 0, Number(b.fee) || 0,
           Number(b.gtd) || 0, b.start_at || new Date().toISOString(), b.status || 'registering',
-          Number(b.max_players) || 1000, Number(b.entrants) || 0, Number(b.starting_stack) || 10000,
+          maxPlayers, Number(b.entrants) || 0, Number(b.starting_stack) || 10000,
           Number(b.blind_speed) || 8, Number(b.late_reg ?? 90) || 0, b.format || 'NLH', b.mode || 'STANDARD',
           Number(b.bounty) || 0, b.ticket || '', b.enabled === false || b.enabled === 0 ? 0 : 1);
       if (b.table_size !== undefined) db.prepare('UPDATE tournaments SET table_size=? WHERE id=?').run(b.table_size, id);
@@ -7214,7 +7255,7 @@ function startRotationCoverage(eventId, now) {
 const scheduledEvents = createSweepAttempts();
 const BOT_REGS=`FROM tourney_regs r JOIN play_rotation_bots b ON b.user_id=r.user_id WHERE r.tournament_id=?`;
 const houseBots=createHouseBots({
-  seats: TOURNAMENT_SEAT_CAPACITY,
+  seats: MAX_TOURNAMENT_PLAYERS,
   counts: (id) => {
     const bots = db.prepare(`SELECT COUNT(*) n ${BOT_REGS}`).get(id).n;
     return { bots, humans: realRegistrants(id) - bots };

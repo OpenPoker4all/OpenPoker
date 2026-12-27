@@ -8,7 +8,7 @@ test('tournament roster searches beyond row 500 and preserves global ranks acros
   try{
     const admin=await srv.login('admin','admin123');
     const id='roster-large';
-    assert.equal((await srv.post('/api/admin/tournaments',{token:admin,body:{id,name:'Roster pagination fixture',buyin:0,fee:0,gtd:0,max_players:1000,status:'registering',start_at:new Date(Date.now()+3600000).toISOString()}})).status,200);
+    assert.equal((await srv.post('/api/admin/tournaments',{token:admin,body:{id,name:'Roster pagination fixture',buyin:0,fee:0,gtd:0,max_players:144,status:'registering',start_at:new Date(Date.now()+3600000).toISOString()}})).status,200);
     db=new DatabaseSync(srv.dataDir+'/ggpoker.db');
     db.exec('PRAGMA busy_timeout = 5000');
     db.exec('BEGIN');

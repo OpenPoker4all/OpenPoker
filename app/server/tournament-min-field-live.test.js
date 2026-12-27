@@ -34,7 +34,7 @@ async function signup(login) {
   return res.data.token;
 }
 
-async function createHouseEvent(id, { buyin = 1000, fee = 100, gtd = 0, maxPlayers = 1000 } = {}) {
+async function createHouseEvent(id, { buyin = 1000, fee = 100, gtd = 0, maxPlayers = 144 } = {}) {
   const res = await srv.post('/api/admin/tournaments', {
     token: admin,
     body: { id, name: id, buyin, fee, gtd, start_at: new Date(Date.now() + 10 * H).toISOString(), status: 'registering', max_players: maxPlayers, starting_stack: 10000, blind_speed: 10, late_reg: 60, entrants: 0 },

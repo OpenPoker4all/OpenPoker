@@ -1,4 +1,5 @@
 import { houseBotTarget } from './house-bots.js';
+import { lowerOpenPlayerLimits } from './tournament-capacity.js';
 import { migratePlayWallet, usesFormatPlayWallet } from './play-wallet.js';
 import { installPlayBounty } from './short-deck-bounty.js';
 import { seedGgTournaments } from './gg-tournament-catalog.js';
@@ -31,6 +32,7 @@ const BUSY_TIMEOUT_MS = 5000;
 db.exec(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS};`);
 db.exec('PRAGMA journal_mode = WAL;');
 
+/** For seeding only: it holds the main thread. Requests use password-work.js. */
 export function hashPassword(password, salt = randomBytes(16).toString('hex')) {
   return `${salt}:${scryptSync(password, salt, 32).toString('hex')}`;
 }
@@ -656,16 +658,12 @@ function ensureSeries() {
     }
   }
   db.exec("UPDATE tournaments SET mode='MYSTERY', bounty=MAX(1, buyin/2), blind_speed=3 WHERE id LIKE 'mbr-%'");
-  // The tiers advertise room for more than the default 1,000 entries.
-  db.prepare("UPDATE tournaments SET max_players = ? WHERE id LIKE 'mbr-%' AND max_players < ?")
-    .run(BATTLE_ROYALE_MAX_PLAYERS, BATTLE_ROYALE_MAX_PLAYERS);
   fixSeedFormats();
   db.exec("UPDATE tournaments SET mode='FLIP' WHERE name LIKE 'Quick Flip%' AND mode='STANDARD'");
   db.exec("UPDATE tournaments SET mode='BOUNTY', bounty=500 WHERE name LIKE 'Bounty Hunters%' AND mode='STANDARD'");
   db.exec("UPDATE tournaments SET mode='MYSTERY', bounty=1000 WHERE name LIKE 'Mystery Bounty%' AND mode='STANDARD'");
 }
 
-const BATTLE_ROYALE_MAX_PLAYERS = 2000;
 // Seeded tournaments whose name names a game are dealt in that game (older seeds stored them as NLH).
 const SEED_FORMAT_FIXES = Object.freeze([['t6', 'Omaha Weekly%', 'PLO'], ['t7', 'Short Deck%', 'Short Deck']]);
 
@@ -787,6 +785,7 @@ function seed() {
 }
 
 init();
+lowerOpenPlayerLimits(db);
 migratePlayWallet(db);
 ensureTicketTable(db);
 
@@ -1384,8 +1383,8 @@ export function setMissionDone(userId, missionId) {
     ON CONFLICT(user_id, kind, period_key) DO UPDATE SET progress = excluded.progress, updated_at = datetime('now')`).run(userId, period, m.goal);
 }
 
-export function createAccountWithSession(login, nick, password, email, device) {
-  const hashed = hashPassword(password);
+/** `hashed` comes from hashPasswordAsync. */
+export function createAccountWithSession(login, nick, hashed, email, device) {
   return walletWrite(() => {
     const welcome = getSetting('welcome_bonus', 100000);
     const start = getSetting('default_balance', 5000) + welcome;
