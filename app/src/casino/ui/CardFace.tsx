@@ -10,7 +10,8 @@ const SHAPES: Readonly<Record<string, string>> = Object.freeze({
 const COURT_SIZE = 34;
 const PIP_SIZE = 19;
 
-function Suit({ suit, x, y, size, down }: { suit: string; x: number; y: number; size: number; down?: boolean }) {
+/** One suit mark, centred on x and y. */
+export function Suit({ suit, x, y, size, down }: { suit: string; x: number; y: number; size: number; down?: boolean }) {
   return <path d={SHAPES[suit]} transform={`translate(${x} ${y}) scale(${size / 24}) ${down ? 'rotate(180) ' : ''}translate(-12 -12)`} />;
 }
 

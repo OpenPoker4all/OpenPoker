@@ -64,6 +64,7 @@ import './table-desktop.css';
 import './table-emerald-assets.css';
 import './account-premium.css';
 import './card-polish.css';
+import './card-art.css';
 import './desktop-event-rows.css';
 import './desktop-side-panel.css';
 import './desktop-series-bar.css';

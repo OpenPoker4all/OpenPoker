@@ -117,9 +117,9 @@ try {
     { timeout: 5000 }, count);
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     const hand=await page.$$eval('.seat.me .cards .pcard',nodes=>nodes.map(n=>{
-      const r=n.getBoundingClientRect();const rank=n.querySelector('.rank');const k=rank.getBoundingClientRect();
+      const r=n.getBoundingClientRect();const rank=n.querySelector('.card-art-rank');const k=rank.getBoundingClientRect();
       const hit=document.elementFromPoint(k.left+k.width/2,k.top+k.height/2);
-      const suit=n.querySelector('.suit').getBoundingClientRect();const suitHit=document.elementFromPoint(suit.left+suit.width/2,suit.top+suit.height/2);
+      const suit=n.querySelector('.card-art-suit').getBoundingClientRect();const suitHit=document.elementFromPoint(suit.left+suit.width/2,suit.top+suit.height/2);
       return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,rankVisible:n.contains(hit)&&n.contains(suitHit)&&n.contains(document.elementFromPoint(k.right-1,k.top+k.height/2))&&n.contains(document.elementFromPoint(suit.right-1,suit.top+suit.height/2)),label:n.getAttribute('aria-label')};
     }));
     await page.screenshot({path:path.join(artifacts,`omaha-${count}-${desktop?'desktop':'phone'}-${width}.png`)});
