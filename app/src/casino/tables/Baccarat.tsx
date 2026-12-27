@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { casinoSound } from '../audio/casinoSound';
 import { CARD, READ_FLIP_MS } from '../logic/cards';
-import { GameCard } from '../ui/GameCard';
+import { CardRow } from '../ui/GameCard';
 import { GameStage } from '../ui/GameStage';
 import { pause } from '../ui/useCasino';
 import { BetDock, BetZone } from './useSpotBets';
@@ -57,9 +57,7 @@ export function Baccarat() {
         {(['player', 'banker'] as const).map((side) => (
           <div key={side} className={`cg-hand is-${side}${table.winner === side ? ' is-won' : ''}`}>
             <h2>{NAMES[side]} <b className="cg-total">{table[side].counted ? total(table[side]) : '·'}</b></h2>
-            <div className="cg-cards">{table[side].cards.length
-              ? table[side].cards.map((c, i) => <GameCard key={i} card={c} faceUp={i < table[side].open} dim={!!table.winner && table.winner !== side && table.winner !== 'tie'} />)
-              : <><span className="cg-card-slot" /><span className="cg-card-slot" /></>}</div>
+            <CardRow cards={table[side].cards} slots={2} isOpen={(i) => i < table[side].open} dim={!!table.winner && table.winner !== side && table.winner !== 'tie'} />
           </div>
         ))}
         <p className="cg-outcome">{g.outcome}</p>

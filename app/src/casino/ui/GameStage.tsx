@@ -94,6 +94,7 @@ export const GameStage = forwardRef<StageHandle, Props>(function GameStage({ wor
     <div className="page cg-page">
       <section className={`cg cg-${world} cg-game-${name}`} style={style} aria-label={title}>
         <img className="cg-scene" src={look.scene} alt="" />
+        <FxCanvas ambience={look.ambience} behind />
         <header className="cg-top">
           {back && <button type="button" className="cg-icon cg-back" onClick={() => navigate(back.to)} aria-label={back.label}><Icon d="M15 5l-7 7 7 7" /></button>}
           <div className="cg-title">
@@ -110,7 +111,7 @@ export const GameStage = forwardRef<StageHandle, Props>(function GameStage({ wor
           <button type="button" className="cg-icon" aria-label={`${title} rules and payouts`} onClick={() => dialog.current?.showModal()}><Icon d="M12 17v-6M12 7.5v.01M12 21a9 9 0 100-18 9 9 0 000 18z" /></button>
         </header>
         <div className="cg-board">{children}</div>
-        <FxCanvas ref={fx} ambience={look.ambience} />
+        <FxCanvas ref={fx} />
         <WinBanner win={win} onDone={dismiss} />
         <footer className="cg-dock">{dock}</footer>
         <p className="cg-sr" role="status" aria-live="polite">{win ? `${win.title} ${playMoney(win.payout)}` : status}</p>

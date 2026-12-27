@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { casinoSound } from '../audio/casinoSound';
 import { CARD } from '../logic/cards';
-import { GameCard } from '../ui/GameCard';
+import { CardRow } from '../ui/GameCard';
 import { GameStage } from '../ui/GameStage';
 import { pause } from '../ui/useCasino';
 import { BetDock, BetZone } from './useSpotBets';
@@ -46,7 +46,7 @@ export function DragonTiger() {
         {(['dragon', 'tiger'] as const).map((side) => (
           <div key={side} className={`cg-hand cg-beast is-${side}${table.winner === side ? ' is-won' : ''}${table.winner && table.winner !== side && table.winner !== 'tie' ? ' is-lost' : ''}`}>
             <img src={`${PROPS}/${side}.webp`} alt="" />
-            <div className="cg-cards">{table[side] ? <GameCard card={table[side]} faceUp={table.open.includes(side)} /> : <span className="cg-card-slot" />}</div>
+            <CardRow cards={table[side] ? [table[side]] : []} slots={1} isOpen={() => table.open.includes(side)} />
           </div>
         ))}
         <p className="cg-outcome">{g.outcome}</p>

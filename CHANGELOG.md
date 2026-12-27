@@ -1,3 +1,10 @@
+## Steadier casino tables, sharper cards
+
+- **Tables hold still.** Sizes and positions no longer change while cards are dealt, buttons switch or results appear.
+- **Sharp cards.** Casino cards are drawn as shapes, sit side by side when there is room, and match the shoe.
+- **Readable buttons.** Hit, Deal and Cash out keep their colour under the pointer.
+- **Less flicker.** Winning bets light up once and sparkles stay behind the table.
+
 ## A new casino floor
 
 - **Six slots with their own worlds.** Olympus Gold, Disco Cat, Robo Rush, Clover Cash, Seven Samurai and

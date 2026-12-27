@@ -15,8 +15,8 @@ const drift = (a: Ambience, w: number, h: number): Emit => (a.from === 'top'
   ? { kind: a.kind, count: 1, x: Math.random() * w * 1.1, y: -12, angle: 105, spread: 40 }
   : { kind: a.kind, count: 1, x: Math.random() * w, y: h * (0.25 + Math.random() * 0.75) });
 
-/** One transparent canvas over the stage. It stops drawing when nothing moves, the tab is hidden or motion is off. */
-export const FxCanvas = forwardRef<FxHandle, { ambience?: Ambience }>(function FxCanvas({ ambience }, ref) {
+/** One transparent canvas over the stage, or `behind` the table so drifting sparkles never cross the cards. It stops drawing when nothing moves, the tab is hidden or motion is off. */
+export const FxCanvas = forwardRef<FxHandle, { ambience?: Ambience; behind?: boolean }>(function FxCanvas({ ambience, behind }, ref) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const particles = useRef<readonly Particle[]>([]);
   const wake = useRef<() => void>(() => {});
@@ -67,5 +67,5 @@ export const FxCanvas = forwardRef<FxHandle, { ambience?: Ambience }>(function F
     return () => { cancelAnimationFrame(frame); document.removeEventListener('visibilitychange', start); wake.current = () => {}; };
   }, [ambience]);
 
-  return <canvas ref={canvas} className="cg-fx" aria-hidden="true" />;
+  return <canvas ref={canvas} className={'cg-fx' + (behind ? ' is-behind' : '')} aria-hidden="true" />;
 });

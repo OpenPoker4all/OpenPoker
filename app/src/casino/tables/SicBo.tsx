@@ -67,7 +67,7 @@ export function SicBo() {
           <img className="cg-cup" src="/assets/ui/casino-games/props/dice-cup.webp" alt="" />
         </div>
         <p className="cg-outcome">{g.outcome}</p>
-        {!!history.length && <ol className="cg-past" aria-label="Last totals">{history.map((r, i) => <li key={history.length - i} className={r.triple ? 'is-green' : r.sum > 10 ? 'is-red' : 'is-blue'}>{r.sum}</li>)}</ol>}
+        <ol className="cg-past" aria-label="Last totals">{history.map((r, i) => <li key={history.length - i} className={r.triple ? 'is-green' : r.sum > 10 ? 'is-red' : 'is-blue'}>{r.sum}</li>)}</ol>
         <div className="cg-zones">
           {zone('small', 'Small', '4 to 10 · 1:1', 'is-blue')}{zone('triple', 'Any triple', '29:1', 'is-green')}{zone('big', 'Big', '11 to 17 · 1:1', 'is-red')}
         </div>
