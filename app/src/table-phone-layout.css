@@ -30,12 +30,6 @@
     mask-image: url('/assets/tables/skins/portrait/phone-table-3d-felt.svg'); mask-size: 100% 100%; mask-repeat: no-repeat;
   }
 
-  /* Large corner indices and a single suit remain legible at phone scale. Other selected decks keep their art. */
-  .table-screen .stage-portrait .pcard.art-official { background: linear-gradient(#fff, #e8e8e8); }
-  .table-screen .stage-portrait .pcard.art-official .rank { display: block; top: 3px; left: 4px; font: 800 24px/1 Arial, sans-serif; }
-  .table-screen .stage-portrait .pcard.art-official .suit { display: block; top: 27px; left: 4px; font-size: 17px; }
-  .table-screen .stage-portrait .pcard.art-official .big-suit { display: block; right: 4px; bottom: 3px; font-size: 32px; }
-  .table-screen .stage-portrait .seat.me .pcard.art-official .big-suit { font-size: 40px; }
 
   /* ---- Board and pot in the middle of the oval, the pot pill right above the cards ---- */
   .table-screen .table-stage.stage-portrait .table-center { top: 45%; width: 94%; gap: 6px; }

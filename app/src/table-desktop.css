@@ -117,17 +117,10 @@
 .table-screen:has(.stage-wide)[class] .tchat-dock .tchat-toggle { width:34px; height:30px; }
 .table-screen:has(.stage-wide)[class] .tchat-dock .tchat-tool-label { display:none; }
 
-/* Default faces use the same readable indices as mobile, without an edge shadow. */
+/* Cards on the desktop table have no edge shadow. */
 .table-screen[class] .table-stage.stage-wide .seat .cards .pcard,
 .table-screen[class] .table-stage.stage-wide .board .pcard { box-shadow: none; }
 .table-screen[class] .stage-wide .card-slot:is(.shown,.will-show) .pcard { outline: 1px solid #dfbf77; outline-offset: 1px; }
-.table-screen[class] .stage-wide .pcard.art-official { background: #f1f1eb; }
-.table-screen[class] .stage-wide .pcard.art-official .rank { display: block; top: 3px; left: 4px; font: 800 24px/1 Arial,sans-serif; }
-.table-screen[class] .stage-wide .pcard.art-official .suit { display: block; top: 27px; left: 4px; font-size: 17px; }
-.table-screen[class] .stage-wide .pcard.art-official .big-suit { display: block; right: 4px; bottom: 3px; font-size: 32px; }
-.table-screen[class] .stage-wide .pcard.art-official.mini .rank { font-size: 20px; }
-.table-screen[class] .stage-wide .pcard.art-official.mini .suit { top: 24px; font-size: 12px; }
-.table-screen[class] .stage-wide .pcard.art-official.mini .big-suit { font-size: 24px; }
 
 /* Awards stay below the identity plate instead of covering the revealed hand. */
 .table-screen[class] .table-stage.stage-wide .seat .win-amount { top: calc(100% + 4px); bottom: auto; font-size: 14px; animation: none; }

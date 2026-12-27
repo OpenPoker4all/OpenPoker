@@ -39,10 +39,6 @@
 .four-color .pcard.s-d .rank { color: #2f7ad0; }
 .four-color .pcard.s-c .rank { color: #2f9a52; }
 
-/* Sprite fronts remain selectable and readable; only their frame/depth is
-   harmonised with the rest of the app. */
-.pcard.art-face { border-color: rgba(180, 145, 70, .7); }
-.pcard.art-face::before { border-color: rgba(255, 239, 191, .18); }
 .pcard.mini::before { border-radius: 2px; }
 
 /* Keep every selected back skin, adding a restrained OpenPlayers emerald and
