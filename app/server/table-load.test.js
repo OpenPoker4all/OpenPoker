@@ -2,6 +2,9 @@
 // The rules of the seated-player load test (tools/table-load): how it plays and how it judges a run.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { setTimeout as wait } from 'node:timers/promises';
+import { createPlayer } from '../tools/table-load/player.mjs';
 import { chooseAction, judge, LIMITS, summarize, turnFor } from '../tools/table-load/policy.mjs';
 
 const ME = 7;
@@ -53,4 +56,18 @@ test('a run passes only inside every limit', () => {
 
 test('a load generator that cannot keep up makes the figures untrustworthy', () => {
   assert.equal(judge(good({ generatorLoopP99Ms: LIMITS.generatorLoopP99Ms + 1 })).trustworthy, false);
+});
+
+test('a refused or ended notification stream counts as a failed request', async () => {
+  for (const [status, expected] of [[503, 'stream 503'], [200, 'stream ended']]) {
+    const server = createServer((req, res) => { res.writeHead(req.url.endsWith('/stream') ? status : 200); res.end('{}'); });
+    await new Promise((done) => server.listen(0, '127.0.0.1', done));
+    const metrics = { httpErrors: [], notificationsMs: [], lobbyMs: [] };
+    const player = createPlayer({ base: `http://127.0.0.1:${server.address().port}`, token: 't', user: { id: ME, nick: 'n' }, metrics, think: () => 0, streamStartMs: 0 });
+    try {
+      player.startPolling();
+      for (let i = 0; i < 100 && !metrics.httpErrors.length; i++) await wait(20);
+      assert.deepEqual(metrics.httpErrors, [expected]);
+    } finally { player.stop(); server.closeAllConnections(); server.close(); }
+  }
 });

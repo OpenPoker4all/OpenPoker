@@ -10,7 +10,7 @@ const LOST_ACTION_MS = 10_000;
 const REQUEST_TIMEOUT_MS = 30_000;
 const RELOAD_RETRY_MS = 3000;
 
-export function createPlayer({ base, token, user, metrics, think }) {
+export function createPlayer({ base, token, user, metrics, think, streamStartMs = STREAM_START_MS }) {
   let ws = null, tableId = null, seat = null, state = null, closing = false;
   let acting = null, pending = null, reloadAt = 0;
   const waiters = new Set(), timers = new Set(), streams = new AbortController();
@@ -139,9 +139,13 @@ export function createPlayer({ base, token, user, metrics, think }) {
       every('/api/notifications', NOTIFICATIONS_MS, 'notificationsMs');
       every('/api/lobby', LOBBY_MS, 'lobbyMs');
       const listen = () => fetch(`${base}/api/notifications/stream`, { headers: { authorization: `Bearer ${token}` }, signal: streams.signal })
-        .then(async (res) => { for await (const _ of res.body) { /* keep reading, as the client does */ } })
+        .then(async (res) => {
+          if (res.status !== 200) metrics.httpErrors.push(`stream ${res.status}`);
+          for await (const _ of res.body) { /* keep reading, as the client does */ }
+          if (res.status === 200 && !closing) metrics.httpErrors.push('stream ended');
+        })
         .catch((error) => { if (!closing) metrics.httpErrors.push(`stream ${error.name}`); });
-      timers.add(setTimeout(listen, Math.random() * STREAM_START_MS));
+      timers.add(setTimeout(listen, Math.random() * streamStartMs));
     },
     /** Lose the connection without saying goodbye, as a phone or a restarted server does. */
     drop() {
