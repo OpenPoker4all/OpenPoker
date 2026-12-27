@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TournamentRoom, MAX_FLIGHTS } from './tournament-room.js';
+import { TournamentRoom } from './tournament-room.js';
+import { MAX_FLIGHTS } from './tournament-capacity.js';
 import { payoutFor, payoutTable } from './tournament.js';
 import { addonBreak } from './tournament-reloads.js';
 import { PokerTable } from './table.js';

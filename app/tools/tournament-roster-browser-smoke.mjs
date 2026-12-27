@@ -16,7 +16,7 @@ const request=async(route,token,body)=>{
 try{
   const admin=await request('/api/auth/login',null,{login:'admin',password:sandbox.password});
   const id='large-roster-browser';
-  await request('/api/admin/tournaments',admin.token,{id,name:'Roster browser fixture',buyin:0,fee:0,gtd:0,max_players:1000,status:'registering',start_at:new Date(Date.now()+3600000).toISOString()});
+  await request('/api/admin/tournaments',admin.token,{id,name:'Roster browser fixture',buyin:0,fee:0,gtd:0,max_players:144,status:'registering',start_at:new Date(Date.now()+3600000).toISOString()});
   // Disposable, free-entry registration fixture: this checks real read routes,
   // pagination and rendering, not paid admission or gameplay settlement.
   writeFixture(path.join(sandbox.directory,'data'),db=>{

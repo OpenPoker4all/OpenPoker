@@ -193,7 +193,8 @@ function ActionButton({ t, d, meId, registered, busy, onRegister, onUnregister, 
     );
   }
   const open = d ? d.lateReg.open : t.status === 'registering';
-  const full = Number(t.activeEntries ?? t.entrants) >= Number(t.max_players);
+  // The server counts players, not entries: re-entries use no extra seat.
+  const full = d ? d.lateReg.full : Number(t.activeEntries ?? t.entrants) >= Number(t.max_players);
   return (
     <div className="tl-actions">
       {t.status === 'running' && <button type="button" className="tl-btn ghost" disabled={busy} onClick={() => onWatch()}>{meId ? 'Watch' : 'Sign in to watch'}</button>}

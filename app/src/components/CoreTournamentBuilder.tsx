@@ -2,7 +2,7 @@ import { useState } from 'react';
 import {
   CORE_SPEEDS, optionsOf, satelliteTargets, withOption, withSpeed,
   type CoreForm, type CoreType, type Day1CarryMode, type Reloads,
-  CORE_GAMES, withGame, tableSizesFor, bountySplit, multiDayProblem, timeLimitAllowed, timeLimitProblem, withTimeLimit, earlyBirdOn, earlyBirdStack, withEarlyBird, EARLY_BIRD_RANGE, fftOn, withFeaturedFinalTable, FFT_HANDS_RANGE, TIME_LIMIT_RANGE, SURVIVOR_RANGE, satelliteMinimumEntries, satelliteFundingProblem, reentryProblem, withBuyin, N_STACK_CHOICES,
+  CORE_GAMES, withGame, tableSizesFor, bountySplit, multiDayProblem, timeLimitAllowed, timeLimitProblem, withTimeLimit, earlyBirdOn, earlyBirdStack, withEarlyBird, EARLY_BIRD_RANGE, fftOn, withFeaturedFinalTable, FFT_HANDS_RANGE, TIME_LIMIT_RANGE, SURVIVOR_RANGE, satelliteMinimumEntries, satelliteFundingProblem, reentryProblem, withBuyin, N_STACK_CHOICES, MAX_TOURNAMENT_PLAYERS,
 } from '../lib/coreTournament';
 import { Card, NumberBox, Segmented, Slider, Stepper, Toggle } from './core-builder-controls';
 import './core-tournament-builder.css';
@@ -96,7 +96,7 @@ export function CoreTournamentBuilder({ form, onChange, support, events, playMon
       <Card title="Table Size" aside={<Stepper label="Seats" value={form.table_size} values={tableSizesFor(form)} format={(v) => `${v} Max`} onChange={(v) => set('table_size', v)} />} />
 
       <Card title="Max Players">
-        <Slider label="Maximum players" value={form.max_players} min={2} max={1000} step={1} format={chips} onChange={(v) => set('max_players', v)} />
+        <Slider label="Maximum players" value={form.max_players} min={2} max={MAX_TOURNAMENT_PLAYERS} step={1} format={chips} onChange={(v) => set('max_players', v)} />
       </Card>
 
       {opts.mode === 'aof'

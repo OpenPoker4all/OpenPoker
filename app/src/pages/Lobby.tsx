@@ -48,7 +48,7 @@ import { cashChips } from '../lib/organizer-chips-api';
 import { tableStakes } from '../lib/tableStakes';
 import { playMoney } from '../lib/tournamentMoney';
 import { CoreTournamentBuilder } from '../components/CoreTournamentBuilder';
-import { corePayload, defaultCoreForm, type CoreForm } from '../lib/coreTournament';
+import { MAX_TOURNAMENT_PLAYERS, corePayload, defaultCoreForm, type CoreForm } from '../lib/coreTournament';
 import { appLocale } from '../lib/appLocale';
 import { seatedLabel } from '../lib/seatedLabel';
 
@@ -148,7 +148,7 @@ export function Lobby() {
   const [hostAccessRetry, setHostAccessRetry] = useState(0);
   const [hostListError, setHostListError] = useState('');
   const hostDialogRef = useRef<HTMLDivElement>(null);
-  const [hostTourneyForm, setHostTourneyForm] = useState({ name: '', format: 'NLH', buyin: 1000, fee: 100, gtd: 0, starting_stack: 10000, max_players: 1000, blind_speed: 8, late_reg: 0, mode: 'STANDARD', bounty: 0, ticket: '', target_tournament_id: '', start_at: (() => { const date = new Date(Date.now() + 3600000); return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16); })() });
+  const [hostTourneyForm, setHostTourneyForm] = useState({ name: '', format: 'NLH', buyin: 1000, fee: 100, gtd: 0, starting_stack: 10000, max_players: MAX_TOURNAMENT_PLAYERS, blind_speed: 8, late_reg: 0, mode: 'STANDARD', bounty: 0, ticket: '', target_tournament_id: '', start_at: (() => { const date = new Date(Date.now() + 3600000); return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16); })() });
   const [coreForm, setCoreForm] = useState<CoreForm>(() => defaultCoreForm(hostTourneyForm.start_at));
   const [coreSupport, setCoreSupport] = useState<Record<string, Record<string, { supported: boolean; reason: string }>> | null>(null);
   const [classicBuilder, setClassicBuilder] = useState(false);
@@ -865,7 +865,7 @@ export function Lobby() {
                   <div><label className="admin-label">Fee ({hostUsesChips ? 'Cash Chips' : 'play-money cents'})</label><input className="admin-input" type="number" min={0} step={1} value={hostTourneyForm.fee} onChange={(e) => setHostTourneyForm({ ...hostTourneyForm, fee: Number(e.target.value) })} /></div>
                   <div><label className="admin-label">Starting stack</label><input className="admin-input" type="number" min={100} value={hostTourneyForm.starting_stack} onChange={(e) => setHostTourneyForm({ ...hostTourneyForm, starting_stack: Number(e.target.value) })} /></div>
                   <div><label className="admin-label">Blind speed (min)</label><input className="admin-input" type="number" min={1} max={120} value={hostTourneyForm.blind_speed} onChange={(e) => setHostTourneyForm({ ...hostTourneyForm, blind_speed: Number(e.target.value) })} /></div>
-                  <div><label className="admin-label">Maximum players</label><input aria-label="Maximum tournament players" className="admin-input" type="number" min={2} max={1000} step={1} value={hostTourneyForm.max_players} onChange={e => setHostTourneyForm({ ...hostTourneyForm, max_players: Number(e.target.value) })} /></div>
+                  <div><label className="admin-label">Maximum players</label><input aria-label="Maximum tournament players" className="admin-input" type="number" min={2} max={MAX_TOURNAMENT_PLAYERS} step={1} value={hostTourneyForm.max_players} onChange={e => setHostTourneyForm({ ...hostTourneyForm, max_players: Number(e.target.value) })} /></div>
                   <div><label className="admin-label">Late registration (min)</label><input className="admin-input" type="number" min={0} max={600} disabled={hostUsesChips} value={hostUsesChips ? 0 : hostTourneyForm.late_reg} onChange={(e) => setHostTourneyForm({ ...hostTourneyForm, late_reg: Number(e.target.value) })} /></div>
                   <div><label className="admin-label">Bounty ({hostUsesChips ? 'Cash Chips' : 'play-money cents'})</label><input className="admin-input" type="number" min={0} step={1} value={hostTourneyForm.bounty} onChange={(e) => setHostTourneyForm({ ...hostTourneyForm, bounty: Number(e.target.value) })} /></div>
                   <div><label className="admin-label">Start</label><input className="admin-input" type="datetime-local" value={hostTourneyForm.start_at} onChange={(e) => setHostTourneyForm({ ...hostTourneyForm, start_at: e.target.value })} /></div>

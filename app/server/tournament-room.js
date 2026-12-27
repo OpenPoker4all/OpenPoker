@@ -42,8 +42,8 @@ import {
 import { DEAL_VOTE_MS, createMttDeal, expireMttDeal, mttDealAward, mttDealSnapshot, respondMttDeal, settlePendingMttDeal, toggleMttDealOptIn, voidMttDealOnFieldChange } from './mtt-deal.js';
 import { breakState, resumeLevelStart, syncBlindClock } from './tournament-clock.js';
 import { TB_CARD_SECONDS } from './timeBankCards.js';
+import { MAX_FLIGHTS } from './tournament-capacity.js';
 
-export const MAX_FLIGHTS = 24;
 /** The public Go final always plays nine-handed. */
 const GO_FINAL_SEATS = 9;
 
