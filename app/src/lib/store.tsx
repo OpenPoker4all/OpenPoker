@@ -7,7 +7,7 @@ import { subscribePrefs } from './prefsSync';
 import { applyMotionPref } from './motion';
 import { restoreAccountSettings } from './settingsStore';
 import { landingRoute } from './phoneNav';
-import { marketplaceAuthDestination, resolveEntryRoute } from './entryRoute';
+import { marketplaceAuthDestination, resolveEntryRoute, signInDestination } from './entryRoute';
 import { isPhoneLayout } from './useIsPhone';
 import { completeInstall, installPending, isPhone, isStandalone, markInstallPending, skipInstall, subscribeInstall } from './install';
 import { isPrizeEvent, prizeToast } from './prizeToast';
@@ -398,7 +398,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   /** Take over a session the server just opened, from a sign-in or a password reset. */
   const acceptSession = useCallback((res: { token: string; user: User }) => {
     const explicitRoute = resolveEntryRoute(window.location.hash, window.location.pathname, window.location.search, '/');
-    const returnTo = marketplaceAuthDestination(explicitRoute);
     markEntered();
     setToken(res.token);
     setCookieSessionActive(true);
@@ -408,8 +407,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     // The account's saved settings follow the player to this device (newer copy wins).
     api.me().then((me) => restoreAccountSettings(me.settings))
       .catch((error) => console.warn('Could not load account settings', error));
-    if (returnTo) navigate(returnTo);
-    else navigate(res.user.clubs?.length ? `/c/${res.user.clubs[0].slug}` : landing());
+    navigate(signInDestination(explicitRoute, res.user, landing()));
   }, [navigate]);
 
   const login = useCallback(async (loginId: string, pw: string) => { acceptSession(await api.login(loginId, pw)); }, [acceptSession]);
