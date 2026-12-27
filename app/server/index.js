@@ -15,6 +15,7 @@ import {createPlayRotation,rotationGameplayActive,scheduledFlipFlight} from './p
 import {isFlipGo,createFlipEvents} from './flip-events.js';
 import { isShortDeckBounty, entry as playEntry, changeEntry, entryCounts, playPool, bubbleRefund, protectedPlaces, registrationEnd } from './short-deck-bounty.js';
 import { settleTargetStack } from './target-stack.js';
+import { undealtEntrants } from './target-stack-undealt.js';
 import { bindManagedSatelliteTarget } from './satellite-target-admin.js';
 import { admittedBySatellite } from './satellite-target.js';
 import { withFlipFlightFinishes, completedGoResults, settledGoLadder } from './flip-go-results.js';
@@ -110,7 +111,7 @@ import { buildHealthSummary, buildPlatformReport } from './admin-platform.js';
 import { normalizeStartupGrace, startupDeadline, startupHoldConfigured, startupHoldReleased } from './startup-grace.js';
 import { advanceRoomLevel } from './tournament-controls.js';
 import { createSweepAttempts } from './tournament-sweep-attempts.js';
-import { TournamentRoomOwner } from './tournament-room-owner.js';
+import { TournamentRoomOwner, holdsActiveFlight } from './tournament-room-owner.js';
 import { commitMysteryDraw, deleteRoomSnapshot, loadRoomSnapshot, oneStep, saveRoomSnapshot } from './tournament-state.js';
 import { breakSchedule, breakState } from './tournament-clock.js';
 import {flipRunningLobby} from './flip-running-lobby.js';
@@ -149,7 +150,7 @@ import {
   ggPayoutTable,
   ggPrizePool,
 } from './gg-tournament-rules.js';
-import { commitCancellation, legacyDealSettlement, runningCancellationRefunds } from './tournament-cancel.js';
+import { commitCancellation, legacyDealSettlement, runningCancellationRefunds, shareUnpaidBounty } from './tournament-cancel.js';
 import { ecosystemSnapshot } from './ecosystem-plugins.js';
 import { createMarketplaceAutomation } from './marketplace-automation.js';
 import { getSlotPlugin, listSlotPlugins, spinSlotPlugin, verifySlotPluginRtp } from './slot-plugin-sdk.js';
@@ -1848,7 +1849,8 @@ function getLiveTable(id) {
           if (!table.tournament) {
             if (canCloseIdleTable(table)) closeLiveTable(id, 'Table idle close');
           }
-          else if (!table.humans().length && !keepsShowcaseFlight(table)) clearTable(id);
+          else if (!table.humans().length && !keepsShowcaseFlight(table)
+            && !holdsActiveFlight(TOURNAMENT_ROOMS.get(table.cfg.tournamentId), id)) clearTable(id);
         }
       } else {
         entry.emptySince = null;
@@ -2594,7 +2596,8 @@ function makeTournamentRoom(t) {
         table.cfg.game = 'holdem'; table.game = 'holdem'; table.shortDeck = false; table.rush = false;
         table.tournament.mysteryBattleStage = 'final';table.tournament.mode='BOUNTY';table.mystery=false;table.bounty=1;
       } } : {}),
-      closeTargetSatellite: () => {
+      closeTargetSatellite: (remaining = []) => {
+        refundUndealtEntrants(t, room, remaining);
         db.prepare('DELETE FROM tourney_regs WHERE tournament_id=?').run(t.id);
         db.prepare("UPDATE tournaments SET status='completed' WHERE id=? AND status='running'").run(t.id);
         deleteTournamentRoomState(t.id);
@@ -2747,6 +2750,32 @@ function makeTournamentRoom(t) {
           entriesUsed: getReentryRecord(db, t.id, playerId)?.entries, buyin: t.buyin, fee: t.fee });
         if (offer) table.emit({ type: 'reentry_offer', playerId, tournamentId: t.id, ...offer });
       },
+      // An event that lost every seat closes without a champion (see settleEmptyField).
+      closeAbandoned: () => {
+        if (t.chip_economy) {
+          pauseChipEvent(db, t.id, LIVE_TABLES);
+          throw new Error('Organizer chip event lost its field; reconcile before closing.');
+        }
+        // A registered player who neither busted nor was paid lost their seat with the field.
+        // Closing would delete the only record of that stake, so the event is held for an
+        // operator to reconcile instead. Bots are owed nothing.
+        const finishedIds = new Set(room.finished.map((finish) => finish.id));
+        const owedPlayers = db.prepare('SELECT user_id FROM tourney_regs WHERE tournament_id=?').all(t.id)
+          .map((reg) => reg.user_id).filter((id) => !finishedIds.has(id) && !rotation.isBot(id));
+        if (owedPlayers.length) {
+          db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run('system', 'tournament_hold',
+            `${t.name} lost its field with ${owedPlayers.length} player(s) still owed (${owedPlayers.join(',')}); held for reconcile`);
+          return false;
+        }
+        // Finishes of a re-entry/rebuy/add-on event are only paid at the end: pay them now. Never
+        // while the event is held: its pool or places can still change, and a prize is paid once.
+        settleDeferredPrizes(t, room);
+        db.prepare('DELETE FROM tourney_regs WHERE tournament_id=?').run(t.id);
+        db.prepare("UPDATE tournaments SET status='completed' WHERE id=? AND status='running'").run(t.id);
+        deleteTournamentRoomState(t.id);
+        db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run('system', 'tournament_end', `${t.name} closed: no player left`);
+        return true;
+      },
       persistWinner: ({ playerId, nick, prize, tableId }) => {
         settleDeferredPrizes(t, room);
         const payChampion = () => {
@@ -2791,6 +2820,8 @@ function makeTournamentRoom(t) {
         const table = LIVE_TABLES.get(tableId)?.table;
         if (table) {
           const seat = table.seatOf(playerId);
+          // Ocean KO: what the knockouts left in the funded bounty pool is the champion's too.
+          if (seat?.player) table.claimOceanKoReserve(seat.player);
           if (seat?.player && (isShortDeckBounty(t) || room.tournament.progressiveBounty) && seat.player.bounty > 0) {
             addTransaction(playerId,'pko_winner_bounty',seat.player.bounty,t.name, (isShortDeckBounty(t) || usesFormatPlayWallet(t)) ? 'PLAY' : 'USD',
               { tournamentId:t.id,reference:`winner-head:${t.id}${ggRunKey(t)}`,onDuplicate:'skip' });
@@ -3081,11 +3112,31 @@ function refundUnseatedEntries(t, room, failed, context) {
     console.error(context, t.id, miss.id, miss.error);
     try { refundTournamentEntry(miss.id, t, bountyMode(t) ? { bounty: id => bounties.withdraw(t, id) } : {}); } catch (error) { console.error('tournament unseated refund', t.id, miss.id, error); }
   }
+  if (syncRoomField(t, room)) scheduleTournamentRoomSave(room);
+}
+
+/** Bring the live room's prize pool and entrant count, which pay the field, back in line after a refund. */
+function syncRoomField(t, room) {
   const current = db.prepare('SELECT * FROM tournaments WHERE id=?').get(t.id);
-  if (!current) return;
+  if (!current) return false;
   room.tournament.prizePool = tournamentPrizePool(current);
   room.tournament.entrants = Number(current.entrants) || 0;
-  scheduleTournamentRoomSave(room);
+  return true;
+}
+
+/**
+ * A Target Stack Satellite closes with one entrant left. One who sat down during the hand that
+ * ended it paid and was never dealt a card: give that entry back before the registrations go.
+ * A failure here is logged and never stops the close. The room is not saved: the close deletes
+ * its state next.
+ */
+function refundUndealtEntrants(t, room, remaining) {
+  try {
+    const undealt = undealtEntrants(db, t.id, remaining);
+    if (!undealt.length) return;
+    for (const player of undealt) refundTournamentEntry(player.id, t, { memo: `Not dealt in ${t.name}` });
+    syncRoomField(t, room);
+  } catch (error) { console.error('target satellite undealt refund', t.id, error); }
 }
 
 /** True when the player already held an entry that is now spent (busted or left); refunds clear it. */
@@ -4749,16 +4800,8 @@ const server = http.createServer(async (req, res) => {
           poolFor: (inTheMoney) => ggPrizePool(t, { dropGuarantee: !inTheMoney }),
           tableDeal: room.deal, mttDeal: room.mttDeal,
         });
-        // Funded Mystery: the survivors share the envelope money nobody has drawn. It is held
-        // apart from the prize pool and no seat carries a bounty of its own to refund.
-        const mysteryLeft = undrawnMysteryBounty(room.tournament);
-        if (mysteryLeft > 0 && refunds.length) {
-          const each = Math.floor(mysteryLeft / refunds.length);
-          refunds = refunds.map((r, i) => {
-            const share = each + (i < mysteryLeft % refunds.length ? 1 : 0);
-            return { ...r, bountyRefund: (Number(r.bountyRefund) || 0) + share, totalRefund: r.totalRefund + share };
-          });
-        }
+        // Funded Mystery envelopes nobody has drawn, and what Ocean KO knockouts left in the reserve.
+        refunds = shareUnpaidBounty(refunds, undrawnMysteryBounty(room.tournament) + Math.max(0, Number(room.tournament.oceanKoReserve) || 0));
       }
       // The refunds, the registrations, the phase entries and the event's status change together
       // or not at all, and each refund is keyed to this run: a cancellation that failed part-way
