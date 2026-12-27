@@ -177,7 +177,7 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
   function freeWeek(id) {
     const row = freeWeekRow(id);
     const remaining = Math.max(0, ORGANIZER_FREE_WEEK.limit - db.prepare('SELECT COUNT(*) n FROM organizer_free_weeks').get().n);
-    return { ...ORGANIZER_FREE_WEEK, remaining, available: mode === 'enforce' && !row && remaining > 0, used: !!row,
+    return { ...ORGANIZER_FREE_WEEK, remaining, available: mode === 'enforce' && !coveredByOwnerPlan(id) && !row && remaining > 0, used: !!row,
       active: !!row && Date.parse(row.expires_at) > now(), started_at: row?.started_at || null, expires_at: row?.expires_at || null };
   }
   function cashTier(id) {

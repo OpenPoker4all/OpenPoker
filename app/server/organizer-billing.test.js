@@ -422,6 +422,8 @@ test('owner waiver covers hosting and both roles without credits, survives expir
   assert.equal(b.membershipActive(2,'contributor'),true);
   assert.equal(f.db.prepare("SELECT COUNT(*) AS n FROM temp.effective_service_memberships WHERE user_id=2").get().n,2);
   assert.equal(b.membershipActive(2,'organizer'),true);
+  assert.equal(b.account(2).organizer_free_week.available,false);
+  assert.throws(()=>b.startFreeWeek({userId:2}),/covered/);
   assert.equal(b.squeeze3dAccount(2).entitlement.active,true);
   b.setup({userId:2, kind:'cash', resourceId:'owner-table', idempotencyKey:'owner-setup', create:()=>({id:'owner-table'})});
   assert.equal(b.history(2)[0].amount_cents,0);
