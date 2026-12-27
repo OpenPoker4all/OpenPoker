@@ -17,6 +17,7 @@ import fs from 'node:fs';
 import { applyPendingRestore } from './admin-restore.js';
 import { SPIN_SEATS, SPIN_STAKES, spinSmallBlinds } from './spin.js';
 import { publicSpinProduct } from './spin-products.js';
+import { RUSH_LOBBY_INDEXES } from './rush-lobby.js';
 import { disableBattleRoyaleTables } from './battleroyale.js';
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
@@ -462,6 +463,7 @@ function init() {
   db.exec('CREATE INDEX IF NOT EXISTS idx_dm_received ON direct_messages(to_id, from_id, read_at)');
   // The lobby's recent winners (recent-winners.js) read the newest tournament wins.
   db.exec("CREATE INDEX IF NOT EXISTS idx_transactions_tourney_win ON transactions(id) WHERE kind='tourney_win'");
+  for (const index of RUSH_LOBBY_INDEXES) db.exec(index);
   // Lobby AvgPot/VPIP/H-hr read the newest hands per table (table-stats.js).
   db.exec('CREATE INDEX IF NOT EXISTS idx_hands_table ON hands(table_id, id)');
   db.exec('CREATE INDEX IF NOT EXISTS idx_hands_tournament ON hands(tournament_id, id)');
