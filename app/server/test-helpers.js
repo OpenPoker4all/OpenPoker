@@ -134,7 +134,7 @@ function openSocket(port, token) {
   const waiters = [];
   ws.on('message', (raw) => {
     const msg = JSON.parse(String(raw));
-    const i = waiters.findIndex((w) => w.match(msg));
+    const i = waiters.findIndex((w) => w.accepts(msg));
     if (i >= 0) waiters.splice(i, 1)[0].resolve(msg);
     else inbox.push(msg);
   });
@@ -143,7 +143,7 @@ function openSocket(port, token) {
     if (i >= 0) return Promise.resolve(inbox.splice(i, 1)[0]);
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error('timed out waiting for a socket message')), timeoutMs);
-      waiters.push({ match, resolve: (m) => { clearTimeout(timer); resolve(m); } });
+      waiters.push({ accepts: match, resolve: (m) => { clearTimeout(timer); resolve(m); } });
     });
   };
   return {

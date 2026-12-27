@@ -343,9 +343,9 @@ export const api = {
     request<{ token: string; user: User }>('/api/auth/register', { method: 'POST', body: JSON.stringify(data) }),
   guest: () => request<{ token: string; user: User }>('/api/auth/guest', { method: 'POST', body: '{}' }),
   propBets: (type = '') => request<PropBetBoard>(`/api/propbets${type ? `?type=${encodeURIComponent(type)}` : ''}`),
-  propBet: (id: number) => request<{ bet: PropBet }>(`/api/propbets/${id}`),
+  propBet: (id: number) => request<{ bet: PropBet }>(`/api/propbets/${encodeURIComponent(id)}`),
   createPropBet: (data: PropBetDraft) => request<{ bet: PropBet; balance: number }>('/api/propbets', { method: 'POST', body: JSON.stringify(data) }),
-  joinPropBet: (id: number) => request<{ bet: PropBet; balance: number }>(`/api/propbets/${id}/join`, { method: 'POST', body: '{}' }),
+  joinPropBet: (id: number) => request<{ bet: PropBet; balance: number }>(`/api/propbets/${encodeURIComponent(id)}/join`, { method: 'POST', body: '{}' }),
   logout: () => request('/api/auth/logout', { method: 'POST' }),
   session: () => request<{ authenticated: boolean; user: User | null; settings: any }>('/api/auth/session'),
   me: () => request<{ user: User; settings: any }>('/api/me'),
@@ -358,15 +358,15 @@ export const api = {
   brand: () => request<{ logo?: string; promo?: string; intro?: string; introWide?: string; introSeconds?: number }>('/api/brand'),
   tournaments: () => request<{ tournaments: any[]; registered: string[] }>('/api/tournaments'),
   sundayCrownUpcoming: () => request<{ editions: NetworkCrown[]; viewerId: number | null }>('/api/sunday-crown/upcoming'),
-  invitationTerms: (id: string, invite: string) => request<{ id: string; name: string; buyin: number; fee: number; chip_economy: number; n_stacks: number; starting_stack: number }>(`/api/tournaments/${id}/invitation`, { method: 'POST', body: JSON.stringify({ invite }) }),
+  invitationTerms: (id: string, invite: string) => request<{ id: string; name: string; buyin: number; fee: number; chip_economy: number; n_stacks: number; starting_stack: number }>(`/api/tournaments/${encodeURIComponent(id)}/invitation`, { method: 'POST', body: JSON.stringify({ invite }) }),
   tournamentInviteLink: async (id: string) => {
-    const { invite } = await request<{ invite: string }>(`/api/tournaments/${id}/invite`, { method: 'POST' });
+    const { invite } = await request<{ invite: string }>(`/api/tournaments/${encodeURIComponent(id)}/invite`, { method: 'POST' });
     return `${location.origin}/#/tournaments?${new URLSearchParams({ id, invite })}`;
   },
-  flipFlights: (id: string,invite?:string) => request<{ goAt?: number | null; legacy?: boolean; flights: { flight: number; open: boolean; stacks: number; closesAt:number; phase:'registering'|'running'|'completed'|'closed'; qualifiedPlayers:{rank:number;id:number;nick:string;country:string;chips:number}[]; summary:{players:number;stackPurchases:number;playersLeft:number;qualifiers:number;qualifyingChips:number;stacks:{largest:number;smallest:number;average:number;total:number}|null} }[] }>(`/api/tournaments/${id}/flip-flights`,{headers:invite?{'x-tournament-invite':invite}:{}}),
+  flipFlights: (id: string,invite?:string) => request<{ goAt?: number | null; legacy?: boolean; flights: { flight: number; open: boolean; stacks: number; closesAt:number; phase:'registering'|'running'|'completed'|'closed'; qualifiedPlayers:{rank:number;id:number;nick:string;country:string;chips:number}[]; summary:{players:number;stackPurchases:number;playersLeft:number;qualifiers:number;qualifyingChips:number;stacks:{largest:number;smallest:number;average:number;total:number}|null} }[] }>(`/api/tournaments/${encodeURIComponent(id)}/flip-flights`,{headers:invite?{'x-tournament-invite':invite}:{}}),
   // `holder` is the account the page kept the invitation for: the server refuses it for any other.
-  registerTourney: (id: string, invite?: { token: string; holder: number }, entry?: {flight?:number;flights?:number[];stacks?:number}, startStacks?: number) => request(`/api/tournaments/${id}/register`, { method: 'POST', body: JSON.stringify({ ...(invite ? { invite: invite.token, inviteHolder: invite.holder } : {}), ...entry, ...(startStacks ? { startStacks } : {}) }) }),
-  unregisterTourney: (id: string, flight?: number) => request(`/api/tournaments/${id}/unregister`, { method: 'POST', body: JSON.stringify(flight == null ? {} : { flight }) }),
+  registerTourney: (id: string, invite?: { token: string; holder: number }, entry?: {flight?:number;flights?:number[];stacks?:number}, startStacks?: number) => request(`/api/tournaments/${encodeURIComponent(id)}/register`, { method: 'POST', body: JSON.stringify({ ...(invite ? { invite: invite.token, inviteHolder: invite.holder } : {}), ...entry, ...(startStacks ? { startStacks } : {}) }) }),
+  unregisterTourney: (id: string, flight?: number) => request(`/api/tournaments/${encodeURIComponent(id)}/unregister`, { method: 'POST', body: JSON.stringify(flight == null ? {} : { flight }) }),
   mttDeal: (id: string, action: 'request' | 'withdraw' | 'accept' | 'reject') =>
     request<{ ok: boolean; deal: any; accepted?: boolean; declined?: boolean }>(`/api/tournaments/${encodeURIComponent(id)}/deal`, { method: 'POST', body: JSON.stringify({ action }) }),
   /** One key per purchase decision: a retry or a second tab with the same key is charged once. */
@@ -392,24 +392,24 @@ export const api = {
     send: (subject: string, message: string) => request<{ ok: true; id: number }>('/api/support', { method: 'POST', body: JSON.stringify({ subject, message }) }),
   },
   myCrown: () => request<{wins:number; certificates:CrownCertificate[]}>('/api/me/crown'),
-  userProfile: (id: number) => request<any>(`/api/users/${id}/profile`),
+  userProfile: (id: number) => request<any>(`/api/users/${encodeURIComponent(id)}/profile`),
   addFriend: (nick: string) => request<any>('/api/friends/requests', { method: 'POST', body: JSON.stringify({ nick }) }),
   friendRequests: () => request<{ incoming: any[]; outgoing: any[] }>('/api/friends/requests'),
-  respondFriendRequest: (fromId: number, action: 'accept' | 'decline') => request<any>(`/api/friends/requests/${fromId}`, { method: 'POST', body: JSON.stringify({ action }) }),
+  respondFriendRequest: (fromId: number, action: 'accept' | 'decline') => request<any>(`/api/friends/requests/${encodeURIComponent(fromId)}`, { method: 'POST', body: JSON.stringify({ action }) }),
   // One page of a conversation: the newest messages, or those before message `before`.
   messageThread: (peerId: number, before?: number) =>
-    request<{ messages: any[]; hasEarlier?: boolean }>(`/api/messages/${peerId}${before ? `?before=${before}` : ''}`),
+    request<{ messages: any[]; hasEarlier?: boolean }>(`/api/messages/${encodeURIComponent(peerId)}${before ? `?before=${before}` : ''}`),
   sendMessage: (peerId: number, message: string) => request<any>('/api/messages', { method: 'POST', body: JSON.stringify({ peerId, message }) }),
   // Marks read what My Page has shown of a conversation: messages from oldest to newest.
   markMessagesRead: (peerId: number, oldest: number, newest: number) =>
-    request<{ ok: true; marked: number }>(`/api/messages/${peerId}/read`, { method: 'POST', body: JSON.stringify({ oldest, newest }) }),
+    request<{ ok: true; marked: number }>(`/api/messages/${encodeURIComponent(peerId)}/read`, { method: 'POST', body: JSON.stringify({ oldest, newest }) }),
   claimBonus: (id: string) => request<any>('/api/cashier/bonus', { method: 'POST', body: JSON.stringify({ id }) }),
   deposit: (amount: number, method?: string, key?: string) => request<any>('/api/cashier/deposit', { method: 'POST', headers: key ? { 'idempotency-key': key } : {}, body: JSON.stringify({ amount, method }) }),
   withdraw: (amount: number, method?: string, key?: string) => request<any>('/api/cashier/withdraw', { method: 'POST', headers: key ? { 'idempotency-key': key } : {}, body: JSON.stringify({ amount, method }) }),
   hands: () => request<{ hands: any[] }>('/api/hands'),
-  setHandHidden: (id: number, hidden: boolean) => request<{ ok: boolean; hidden: boolean }>(`/api/hands/${id}/hidden`, { method: 'POST', body: JSON.stringify({ hidden }) }),
+  setHandHidden: (id: number, hidden: boolean) => request<{ ok: boolean; hidden: boolean }>(`/api/hands/${encodeURIComponent(id)}/hidden`, { method: 'POST', body: JSON.stringify({ hidden }) }),
   missions: () => request<{ missions: any[] }>('/api/missions'),
-  claimMission: (id: string) => request<any>(`/api/missions/${id}/claim`, { method: 'POST' }),
+  claimMission: (id: string) => request<any>(`/api/missions/${encodeURIComponent(id)}/claim`, { method: 'POST' }),
   leaderboard: (metric: LeaderMetric = 'trophies') => request<LeaderboardResponse>(`/api/leaderboard?metric=${metric}`),
   ocean: () => request<any>('/api/ocean'),
   buyOcean: (item: string) => request<any>('/api/ocean/buy', { method: 'POST', body: JSON.stringify({ item }) }),
@@ -417,7 +417,7 @@ export const api = {
   buyTrophy: (id: string) => request<any>('/api/trophies/buy', { method: 'POST', body: JSON.stringify({ id }) }),
   forgeTrophy: (id: string) => request<any>('/api/trophies/forge', { method: 'POST', body: JSON.stringify({ id }) }),
   sessions: () => request<{ sessions: any[] }>('/api/sessions'),
-  revokeSession: (id: string) => request<any>(`/api/sessions/${id}`, { method: 'DELETE' }),
+  revokeSession: (id: string) => request<any>(`/api/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   revokeOtherSessions: () => request<any>('/api/sessions', { method: 'DELETE' }),
   changePassword: (current: string, next: string) => request<{ ok: true; recoveryCancelled?: boolean }>('/api/password', { method: 'POST', body: JSON.stringify({ current, next }) }),
   recoveryStatus: () => request<{ available: boolean; active: boolean; createdAt: string | null }>('/api/account/recovery'),
@@ -425,7 +425,7 @@ export const api = {
   recoverAccount: (login: string, code: string, password: string) =>
     request<{ token: string; user: User }>('/api/auth/recover', { method: 'POST', body: JSON.stringify({ login, code, password }) }),
   friends: () => request<{ friends: any[] }>('/api/friends'),
-  removeFriend: (id: number) => request<any>(`/api/friends/${id}`, { method: 'DELETE' }),
+  removeFriend: (id: number) => request<any>(`/api/friends/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   honeymoon: () => request<any>('/api/honeymoon'),
   claimHoneymoon: (step: string) => request<any>('/api/honeymoon/claim', { method: 'POST', body: JSON.stringify({ step }) }),
   ggcare: () => request<any>('/api/ggcare'),
@@ -436,9 +436,9 @@ export const api = {
     reports: ({ status, limit, offset }: { status: AdminReportStatus; limit: number; offset: number }) =>
       request<{ reports: AdminReport[]; total: number }>(`/api/admin/reports?status=${status}&limit=${limit}&offset=${offset}`),
     hand: (id: string) => request<{ hand: any }>(`/api/admin/hands/${encodeURIComponent(id)}`),
-    reportAction: (id: number, action: 'resolve' | 'dismiss') => request<any>(`/api/admin/reports/${id}`, { method: 'POST', body: JSON.stringify({ action }) }),
+    reportAction: (id: number, action: 'resolve' | 'dismiss') => request<any>(`/api/admin/reports/${encodeURIComponent(id)}`, { method: 'POST', body: JSON.stringify({ action }) }),
     sharedSeats: () => request<{ pairs: SharedSeatPair[] }>('/api/admin/shared-seats'),
-    sharedSeatsReviewed: (id: number) => request<{ ok: true }>(`/api/admin/shared-seats/${id}`, { method: 'POST' }),
+    sharedSeatsReviewed: (id: number) => request<{ ok: true }>(`/api/admin/shared-seats/${encodeURIComponent(id)}`, { method: 'POST' }),
     rotationHealth: () => request<any>('/api/admin/rotation-health'),
     stats: () => request<any>('/api/admin/stats'),
     platform: () => request<any>('/api/admin/platform'),
@@ -451,7 +451,7 @@ export const api = {
       const query = usersQuery(filters);
       return request<AdminUserPage>(`/api/admin/users${query ? `?${query}` : ''}`);
     },
-    userAction: (id: number, body: any) => request(`/api/admin/users/${id}`, { method: 'POST', body: JSON.stringify(body) }),
+    userAction: (id: number, body: any) => request(`/api/admin/users/${encodeURIComponent(id)}`, { method: 'POST', body: JSON.stringify(body) }),
     provisionOrganizer: (body: any) => request('/api/admin/organizers', { method: 'POST', body: JSON.stringify(body) }),
     provisionCreator: (body: any) => request('/api/admin/creators', { method: 'POST', body: JSON.stringify(body) }),
     tables: () => request<{ tables: any[] }>('/api/admin/tables'),
@@ -502,9 +502,9 @@ export const api = {
       return request<AdminChatFeed>(`/api/admin/chat?${query}`);
     },
     deleteChatLine: (id: number) =>
-      request<{ ok: true; id: number; channel: string }>(`/api/admin/chat/${id}/delete`, { method: 'POST' }),
+      request<{ ok: true; id: number; channel: string }>(`/api/admin/chat/${encodeURIComponent(id)}/delete`, { method: 'POST' }),
     saveBrand: (slot: string, dataUrl: string) => request('/api/admin/brand', { method: 'POST', body: JSON.stringify({ slot, dataUrl }) }),
-    resetBrand: (slot: string) => request(`/api/admin/brand/${slot}`, { method: 'DELETE' }),
+    resetBrand: (slot: string) => request(`/api/admin/brand/${encodeURIComponent(slot)}`, { method: 'DELETE' }),
     /** Download a consistent SQLite snapshot; resolves with the server-chosen filename. */
     backup: async (): Promise<string> => {
       const r = await fetch('/api/admin/backup', { headers: { authorization: `Bearer ${getToken()}` } });

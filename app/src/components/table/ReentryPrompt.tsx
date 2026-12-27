@@ -20,7 +20,7 @@ export function ReentryPrompt({ offer, walletKind, onSeated, onClose }: Props) {
     setBusy(true); setError('');
     try {
       await api.registerTourney(offer.tournamentId);
-      const r = await fetch(`/api/tournaments/${offer.tournamentId}/play`, { method: 'POST', headers: { authorization: `Bearer ${getToken()}` } }).then((x) => x.json());
+      const r = await fetch(`/api/tournaments/${encodeURIComponent(offer.tournamentId)}/play`, { method: 'POST', headers: { authorization: `Bearer ${getToken()}` } }).then((x) => x.json());
       if (r.error) throw new Error(r.error);
       onSeated(r.tableId);
     } catch (e: any) {

@@ -472,7 +472,7 @@ export function MyPage() {
                   <div className="row" style={{ marginTop: 10 }}>
                     <button className="btn btn-ghost btn-sm" onClick={() => { setTab('messages'); openDm(f); }}>Message</button>
                     <button className="btn btn-ghost btn-sm" onClick={async () => {
-                      await fetch(`/api/friends/${f.id}`, { method: 'DELETE', headers: { authorization: `Bearer ${localStorage.getItem('ggpoker.token')}` } });
+                      await fetch(`/api/friends/${encodeURIComponent(f.id)}`, { method: 'DELETE', headers: { authorization: `Bearer ${localStorage.getItem('ggpoker.token')}` } });
                       setFriends((prev) => prev.filter((x) => x.id !== f.id));
                     }}>Remove</button>
                   </div>

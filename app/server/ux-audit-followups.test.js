@@ -83,9 +83,9 @@ test('a failed admin action is titled as a failure, never with its success label
 
 test('closing a live table from the admin overview reports a refused close as a failure', () => {
   const admin = read('pages/Admin.tsx');
-  const at = admin.indexOf('`/api/admin/live/${l.id}/close`');
+  const at = admin.indexOf('`/api/admin/live/${encodeURIComponent(l.id)}/close`');
   const close = admin.slice(at - 40, admin.indexOf('}}>Close</button>', at));
-  assert.match(close, /const res = await fetch\(`\/api\/admin\/live\/\$\{l\.id\}\/close`/);
+  assert.match(close, /const res = await fetch\(`\/api\/admin\/live\/\$\{encodeURIComponent\(l\.id\)\}\/close`/);
   assert.match(close, /if \(!res\.ok\) throw new Error\(`Close failed \(\$\{res\.status\}\)`\);/);
   assert.match(close, /toast\(\{ kind: 'error', title: 'Close failed', body: e\.message \}\)/);
 });

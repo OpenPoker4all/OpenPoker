@@ -126,26 +126,26 @@ export const adminOwnerApi = {
   // Organizers
   organizers: (q = '', status = 'all') =>
     req<{ organizers: any[] }>(`/api/admin/organizers?${new URLSearchParams({ ...(q ? { q } : {}), ...(status !== 'all' ? { status } : {}) })}`),
-  organizerDetail: (id: number) => req<any>(`/api/admin/organizers/${id}`),
+  organizerDetail: (id: number) => req<any>(`/api/admin/organizers/${encodeURIComponent(id)}`),
   organizerMembership: (id: number, body: { action: 'grant' | 'extend' | 'suspend' | 'disable_autorenew'; days?: number; reason: string }) =>
-    req<any>(`/api/admin/organizers/${id}/membership`, { method: 'POST', body: JSON.stringify(body) }),
+    req<any>(`/api/admin/organizers/${encodeURIComponent(id)}/membership`, { method: 'POST', body: JSON.stringify(body) }),
   organizerClubUpdate: (id: number, body: { name?: string; description?: string; entryFeeCents?: number; chipUnit?: string; chipUnitNote?: string; slug?: string; reason: string }) =>
-    req<any>(`/api/admin/organizers/${id}/club`, { method: 'POST', body: JSON.stringify(body) }),
+    req<any>(`/api/admin/organizers/${encodeURIComponent(id)}/club`, { method: 'POST', body: JSON.stringify(body) }),
   organizerMemberDecision: (id: number, userId: number, body: { decision: 'approve' | 'reject' | 'remove'; reason: string }) =>
-    req<any>(`/api/admin/organizers/${id}/members/${userId}`, { method: 'POST', body: JSON.stringify(body) }),
+    req<any>(`/api/admin/organizers/${encodeURIComponent(id)}/members/${encodeURIComponent(userId)}`, { method: 'POST', body: JSON.stringify(body) }),
   organizerSundayCrown: (id: number, body: { enabled: boolean; firstSunday?: string; publishNow?: boolean; reason: string }) =>
-    req<any>(`/api/admin/organizers/${id}/sunday-crown`, { method: 'POST', body: JSON.stringify(body) }),
+    req<any>(`/api/admin/organizers/${encodeURIComponent(id)}/sunday-crown`, { method: 'POST', body: JSON.stringify(body) }),
 
   // Creators
   creators: (q = '', status = 'all') =>
     req<{ creators: any[] }>(`/api/admin/creators?${new URLSearchParams({ ...(q ? { q } : {}), ...(status !== 'all' ? { status } : {}) })}`),
-  creatorDetail: (id: number) => req<any>(`/api/admin/creators/${id}`),
+  creatorDetail: (id: number) => req<any>(`/api/admin/creators/${encodeURIComponent(id)}`),
   creatorMembership: (id: number, body: { action: 'grant' | 'extend' | 'suspend'; days?: number; reason: string }) =>
-    req<any>(`/api/admin/creators/${id}/membership`, { method: 'POST', body: JSON.stringify(body) }),
+    req<any>(`/api/admin/creators/${encodeURIComponent(id)}/membership`, { method: 'POST', body: JSON.stringify(body) }),
   creatorPublisherUpdate: (id: number, body: { displayName?: string; kind?: 'individual' | 'company'; nervixpayMerchantId?: string; status?: 'approved' | 'suspended' | 'rejected' | 'pending'; reason: string }) =>
-    req<any>(`/api/admin/creators/${id}/publisher`, { method: 'POST', body: JSON.stringify(body) }),
+    req<any>(`/api/admin/creators/${encodeURIComponent(id)}/publisher`, { method: 'POST', body: JSON.stringify(body) }),
   creatorOfferRevoke: (id: number, productId: string, reason: string) =>
-    req<any>(`/api/admin/creators/${id}/offers/${encodeURIComponent(productId)}/revoke`, { method: 'POST', body: JSON.stringify({ reason }) }),
+    req<any>(`/api/admin/creators/${encodeURIComponent(id)}/offers/${encodeURIComponent(productId)}/revoke`, { method: 'POST', body: JSON.stringify({ reason }) }),
 
   // NervixPay
   nervixPayOverview: (clubSearch = '') => req<NervixPayOverview>(`/api/admin/nervixpay/overview${clubSearch ? `?club_search=${encodeURIComponent(clubSearch)}` : ''}`),
@@ -154,7 +154,7 @@ export const adminOwnerApi = {
   nervixPayHealth: () => req<any>('/api/admin/nervixpay/health', { method: 'POST', body: '{}' }),
   nervixPayReconcile: () => req<any>('/api/admin/nervixpay/reconcile', { method: 'POST', body: '{}' }),
   nervixPayDisconnect: (userId: number, reason: string) =>
-    req<any>(`/api/admin/nervixpay/connections/${userId}/disconnect`, { method: 'POST', body: JSON.stringify({ reason }) }),
+    req<any>(`/api/admin/nervixpay/connections/${encodeURIComponent(userId)}/disconnect`, { method: 'POST', body: JSON.stringify({ reason }) }),
   nervixPayRefundClubOrder: (orderId: string, body: { amountCents: number; reference: string; reason: string; sent: boolean }) =>
     req<any>(`/api/admin/nervixpay/club-orders/${encodeURIComponent(orderId)}/refund`, { method: 'POST', body: JSON.stringify(body) }),
   nervixPayReviewClubPayment: (paymentId: string, body: { resolution: 'refunded' | 'dismissed'; reference?: string; reason: string; sent?: boolean }) =>
@@ -167,7 +167,7 @@ export const adminOwnerApi = {
   casinoSaveConfig: (body: Partial<CasinoConfig>) =>
     req<{ ok: boolean; config: CasinoConfig }>('/api/admin/casino/config', { method: 'POST', body: JSON.stringify(body) }),
   casinoClearBlackjack: (userId: number, body: { refund: boolean; reason: string }) =>
-    req<any>(`/api/admin/casino/blackjack/${userId}/clear`, { method: 'POST', body: JSON.stringify(body) }),
+    req<any>(`/api/admin/casino/blackjack/${encodeURIComponent(userId)}/clear`, { method: 'POST', body: JSON.stringify(body) }),
   casinoClearCrash: (roundId: string, body: { refund: boolean; reason: string }) =>
     req<any>(`/api/admin/casino/crash/${encodeURIComponent(roundId)}/clear`, { method: 'POST', body: JSON.stringify(body) }),
   casinoVerifySlotPluginRtp: (slug: string) =>
@@ -176,11 +176,11 @@ export const adminOwnerApi = {
     req<any>('/api/admin/casino/gamingo', { method: 'POST', body: JSON.stringify(body) }),
 
   // Player 360 Support
-  userDetails: (id: number) => req<any>(`/api/admin/users/${id}/details`),
+  userDetails: (id: number) => req<any>(`/api/admin/users/${encodeURIComponent(id)}/details`),
   userTickets: (id: number, body: { action: 'grant' | 'revoke'; kind?: 'value' | 'seat'; value?: number; targetTournamentId?: string; expiresAt?: string; ticketId?: number; reason: string }) =>
-    req<any>(`/api/admin/users/${id}/tickets`, { method: 'POST', body: JSON.stringify(body) }),
+    req<any>(`/api/admin/users/${encodeURIComponent(id)}/tickets`, { method: 'POST', body: JSON.stringify(body) }),
   userMessage: (id: number, message: string) =>
-    req<any>(`/api/admin/users/${id}/message`, { method: 'POST', body: JSON.stringify({ message }) }),
+    req<any>(`/api/admin/users/${encodeURIComponent(id)}/message`, { method: 'POST', body: JSON.stringify({ message }) }),
 
   // Help & Support requests
   // One page of the queue; `after` is the nextAfter of the page before.
@@ -188,9 +188,9 @@ export const adminOwnerApi = {
     req<{ requests: AdminSupportRequest[]; openCount: number; nextAfter: string | null }>(`/api/admin/support${after ? `?after=${encodeURIComponent(after)}` : ''}`),
   // replyKey makes a retry of the same reply safe: the server sends it once.
   supportReply: (id: number, message: string, replyKey: string) =>
-    req<{ ok: true; messageId: number; repeated?: boolean }>(`/api/admin/support/${id}`, { method: 'POST', body: JSON.stringify({ action: 'reply', message, replyKey }) }),
+    req<{ ok: true; messageId: number; repeated?: boolean }>(`/api/admin/support/${encodeURIComponent(id)}`, { method: 'POST', body: JSON.stringify({ action: 'reply', message, replyKey }) }),
   supportClose: (id: number) =>
-    req<{ ok: true }>(`/api/admin/support/${id}`, { method: 'POST', body: JSON.stringify({ action: 'close' }) }),
+    req<{ ok: true }>(`/api/admin/support/${encodeURIComponent(id)}`, { method: 'POST', body: JSON.stringify({ action: 'close' }) }),
 
   // Live Cash Table & Tournament Rescue
   tableLive: (id: string) => req<any>(`/api/admin/tables/${encodeURIComponent(id)}/live`),

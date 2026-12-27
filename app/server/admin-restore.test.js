@@ -162,7 +162,7 @@ test('restart applies the pending DB and keeps a pre-restore backup', async () =
 
   const kept = preRestoreFiles(dataDir);
   assert.equal(kept.length, 1, fs.readdirSync(dataDir).join(','));
-  assert.match(applied[0].detail, new RegExp(kept[0].replace(/\./g, '\\.')));
+  assert.match(applied[0].detail, new RegExp(RegExp.escape(kept[0])));
   const backup = path.join(dataDir, kept[0]);
   assert.equal(hasUser(backup, 'live_only'), true, 'pre-restore copy holds the old live data');
   assert.equal(auditRows(backup, 'restore_queued').length, 1);

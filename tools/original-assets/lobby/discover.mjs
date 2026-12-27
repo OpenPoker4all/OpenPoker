@@ -48,7 +48,7 @@ function plaque(title, kicker) {
     ? `<text x="${W / 2}" y="163" text-anchor="middle" font-family="${FONT.display}" font-weight="700" font-size="10" letter-spacing="3" fill="${PALETTE.gold}">${kicker}</text>`
     : '';
   return `${kick}<rect x="14" y="168" width="${W - 28}" height="30" rx="6" fill="url(#plaque)" stroke="${PALETTE.gold}" stroke-opacity=".8" stroke-width="1.5"/>
-    <text x="${W / 2}" y="${183 + size * 0.36}" text-anchor="middle" font-family="${FONT.display}" font-weight="800" font-size="${size.toFixed(1)}" fill="${PALETTE.goldLight}">${title.replace('&', '&amp;')}</text>`;
+    <text x="${W / 2}" y="${183 + size * 0.36}" text-anchor="middle" font-family="${FONT.display}" font-weight="800" font-size="${size.toFixed(1)}" fill="${PALETTE.goldLight}">${title.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`;
 }
 
 function tileSvg([stem, tint, title, kicker, emblem], seed) {
