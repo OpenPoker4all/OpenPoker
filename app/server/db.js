@@ -962,7 +962,7 @@ export function refundTournamentEntry(userId, t, opts = {}) {
     if (!receipt) throw Object.assign(new Error('Entry receipt unavailable; contact support for reconciliation.'), { status: 409 });
     // The bounty part leaves the bounty reserve in the same transaction, or not at all.
     opts.bounty?.(userId);
-    recordWalletEntry(userId, 'tourney_refund', -receipt.amount, `Unregistration ${t.name}`, receipt.currency, {
+    recordWalletEntry(userId, 'tourney_refund', -receipt.amount, opts.memo || `Unregistration ${t.name}`, receipt.currency, {
       sessionId: receipt.entry_id, tournamentId: t.id, reference: 'withdraw:' + receipt.entry_id,
     });
     dropRegistration(userId, t, receipt.entry_id);
@@ -1018,8 +1018,13 @@ export function refundTournamentEntries(t, memo = `Cancelled ${t.name}`, opts = 
         SELECT user_id, 1 entry_count FROM tourney_regs WHERE tournament_id=? AND entry_id IS NOT NULL
         UNION ALL SELECT user_id, entry_count FROM tourney_award_entries WHERE tournament_id=? AND entry_id IS NOT NULL)
       GROUP BY user_id`).all(t.id, t.id);
-    const cashed = db.prepare(`SELECT 1 FROM transactions WHERE user_id=? AND tournament_id=? AND id>=?
-      AND kind IN ('tourney_payout','tourney_win','tourney_deal') AND amount>0`);
+    // A satellite seat already won is a prize paid, like a cash finish: a seat in a bound target,
+    // or its value. A ticket from a satellite with no bound target buys nothing, so its winner
+    // still gets the entry back.
+    const cashed = db.prepare(`SELECT 1 FROM transactions x WHERE x.user_id=? AND x.tournament_id=? AND x.id>=? AND x.amount>0
+      AND (x.kind IN ('tourney_payout','tourney_win','tourney_deal','satellite_seat_value')
+        OR (x.kind='satellite_win' AND EXISTS (SELECT 1 FROM tournaments s WHERE s.id=x.tournament_id
+          AND COALESCE(s.target_tournament_id,'')<>'' AND s.target_tournament_id NOT LIKE 'target_stack:%')))`);
     const reloadsOf = db.prepare(`SELECT amount, reference FROM transactions WHERE user_id=? AND tournament_id=? AND id>=?
       AND kind IN ('tourney_rebuy','tourney_addon') AND currency=? AND amount<0`);
     const refund = (userId, amount, reference, sessionId = null) => recordWalletEntry(userId, 'tourney_refund', -amount, memo, currency,

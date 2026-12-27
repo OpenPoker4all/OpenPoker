@@ -23,7 +23,7 @@ import { breakState, syncBlindClock, levelDeadline } from './tournament-clock.js
 import { clampTournamentLevel, tournamentLevelBlinds } from './tournament-blinds.js';
 import { integerBounty, progressivePayout } from './progressive-bounty.js';
 import { isFlipTournament, isFlipOpeningHand } from './flip.js';
-import { BIG_MYSTERY_ENVELOPE_MULTIPLE, drawMysteryEnvelope, isBigMysteryEnvelope, mysteryPoolSummary, oceanKoPayout, oceanKoSplit, returnMysteryEnvelope, takeMysteryEnvelope } from './gg-tournament-rules.js';
+import { BIG_MYSTERY_ENVELOPE_MULTIPLE, drawMysteryEnvelope, isBigMysteryEnvelope, mysteryPoolSummary, oceanKoSettle, returnMysteryEnvelope, takeMysteryEnvelope } from './gg-tournament-rules.js';
 
 const BOT_NAMES = [
   'SpewySally', 'NitWizard', 'CallStation', 'RiverRat', 'TiltLord', 'GTOBOT', 'BluffKing',
@@ -2521,6 +2521,23 @@ export class PokerTable {
     return this.paysBounties();
   }
 
+  /** Ocean KO: the funded bounty money no knockout has paid out or carried onto a head yet. */
+  oceanKoReserve() {
+    return Math.floor(Number(this.tournament?.oceanKoReserve) || 0);
+  }
+
+  /**
+   * Ocean KO: the champion's own bounty takes in the reserve, so the event pays out exactly the
+   * bounty pool its entries funded. Returns what was moved onto the head.
+   */
+  claimOceanKoReserve(player) {
+    const reserve = this.oceanKoReserve();
+    if (this.bountyVariant !== 'ocean_ko' || !player || reserve === 0) return 0;
+    player.bounty = Math.max(0, integerBounty(player.bounty) + reserve);
+    this.tournament.oceanKoReserve = 0;
+    return reserve;
+  }
+
   payBounty(busted, seat) {
     const hasFundedMystery = !!(this.mystery && this.tournament?.mysteryFunded);
     if (!this.paysBounties()) return;
@@ -2558,6 +2575,7 @@ export class PokerTable {
       }
       let amount = 0;
       let oceanMult = null;
+      let oceanReserveChange = null;
       let pko = null;
       if (hasFundedMystery) {
         const draw = drawMysteryEnvelope(this.tournament.mysteryPool);
@@ -2569,9 +2587,11 @@ export class PokerTable {
         // Drawn once: a knockout settled again after a restart keeps the total that was saved
         // with its first payment. A fresh draw paid the carried half of a different total.
         const drawnTotal = Number(this.hooks.drawnBountyTotal?.(this, { bustedId: busted.id }));
-        const ocean = drawnTotal > 0
-          ? { multiplier: baseBounty > 0 ? Math.round(drawnTotal / baseBounty * 100) / 100 : 1, ...oceanKoSplit(drawnTotal, winners.length) }
-          : oceanKoPayout(baseBounty, winners.length);
+        // Paid from the funded pool: at most the busted head plus the shared reserve.
+        const ocean = oceanKoSettle({ head: baseBounty, reserve: this.oceanKoReserve(), winnersCount: winners.length, drawnTotal });
+        oceanReserveChange = baseBounty - ocean.amount;
+        // Taken from the reserve with the draw, so a knockout on another table cannot spend it too.
+        this.tournament.oceanKoReserve = ocean.reserve;
         oceanMult = ocean.multiplier;
         amount = ocean.amount;
         pko = ocean;
@@ -2588,7 +2608,7 @@ export class PokerTable {
         : amount >= BIG_MYSTERY_ENVELOPE_MULTIPLE * (Number(this.bounty) || Infinity));
       award = { bustedId: busted.id, bustedNick: busted.nick, amount, mystery: this.mystery, bigPrize,
         progressive: this.progressiveBounty,
-        ...(oceanMult != null ? { multiplier: oceanMult, oceanKo: true } : {}),
+        ...(oceanMult != null ? { multiplier: oceanMult, oceanKo: true, oceanReserveChange } : {}),
         ...(hasFundedMystery ? { mysterySummary: mysteryPoolSummary(this.tournament.mysteryPool) } : {}),
         cashAmount: pko?.cashAmount ?? amount,
         carryAmount: pko?.carryAmount ?? 0,
@@ -2615,6 +2635,14 @@ export class PokerTable {
       this.tournament.mysteryPool = taken;
       award.envelopeReturned = false;
     }
+    // An Ocean KO whose payout failed gave back what it took from the reserve. The retry takes it
+    // again; if another knockout spent that reserve meanwhile, this one is drawn afresh.
+    if (award.oceanReserveReturned) {
+      const reserve = this.oceanKoReserve() + award.oceanReserveChange;
+      if (reserve < 0) { this.bountyAwards.delete(busted.id); return this.payBounty(busted, seat); }
+      this.tournament.oceanKoReserve = reserve;
+      award.oceanReserveReturned = false;
+    }
     try {
       this.hooks.onBounty?.(this, award);
     } catch (error) {
@@ -2623,6 +2651,10 @@ export class PokerTable {
       if (award.mysterySummary) {
         this.tournament.mysteryPool = returnMysteryEnvelope(this.tournament.mysteryPool, award.amount);
         award.envelopeReturned = true;
+      }
+      if (award.oceanReserveChange != null) {
+        this.tournament.oceanKoReserve = this.oceanKoReserve() - award.oceanReserveChange;
+        award.oceanReserveReturned = true;
       }
       throw error;
     }

@@ -15,7 +15,8 @@ export function completedTargetStackResults(db, tournament) {
     let seats, meta;
     try { seats = JSON.parse(hand.players || '[]'); meta = JSON.parse(hand.meta || '{}'); } catch { return null; }
     if (!Array.isArray(seats)) return null;
-    for (const player of seats) players.set(player.id, player.nick);
+    // A seat that sat the hand out has not joined the field: one never dealt a hand gets its entry back.
+    for (const player of seats) if (player.inHand !== false) players.set(player.id, player.nick);
     for (const id of meta.qualification?.awards || []) qualifiers.add(id);
     const simultaneous = [];
     for (const player of seats) {

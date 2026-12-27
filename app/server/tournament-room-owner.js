@@ -144,3 +144,12 @@ export class TournamentRoomOwner {
     }
   }
 }
+
+/**
+ * Whether `tableId` is a flight of a room still being played. Such a table is never evicted
+ * for having no viewers or humans: a bot-only flight still holds the field, and clearing it
+ * left the room running with an empty flight that could never finish.
+ */
+export function holdsActiveFlight(room, tableId) {
+  return !!room && !room.winner && Array.isArray(room.flights) && room.flights.some((flight) => flight.id === tableId);
+}
