@@ -5,7 +5,7 @@ import { sound } from '../lib/sound';
 import { PageShell } from '../components/PageShell';
 import { PropBetCard, durationLabel } from '../components/propbet/PropBetCard';
 import { PropBetWizard } from '../components/propbet/PropBetWizard';
-import { PROP_TYPES, propLabel } from '../components/propbet/PropBetBadge';
+import { PROP_TYPES, PropBetBadge, propLabel } from '../components/propbet/PropBetBadge';
 import { appLocale } from '../lib/appLocale';
 import { playMoney } from '../lib/tournamentMoney';
 
@@ -67,6 +67,8 @@ export function PropBetPage() {
     return q.get('create') === 'last_longer' ? q.get('tournament') || '' : '';
   });
   const [creating, setCreating] = useState(!!preset);
+  const [startType, setStartType] = useState<PropBetType>('last_longer');
+  const startCreate = (type: PropBetType) => { if (!user) { navigate('/login'); return; } setStartType(type); setCreating(true); };
   const [joining, setJoining] = useState<number | null>(null);
   const [openId, setOpenId] = useState<number | null>(null);
   const [error, setError] = useState('');
@@ -131,13 +133,23 @@ export function PropBetPage() {
                 <button key={f.key} type="button" role="tab" aria-selected={filter === f.key} className={filter === f.key ? 'on' : ''} onClick={() => setFilter(f.key)}>{f.label}</button>
               ))}
             </div>
-            <button type="button" className="pb-create" onClick={() => (user ? setCreating(true) : navigate('/login'))}><span aria-hidden="true">＋</span> Create</button>
+            <button type="button" className="pb-create" onClick={() => startCreate('last_longer')}><span aria-hidden="true">＋</span> Create</button>
           </div>
           {error && <p className="pb-warn">{error}</p>}
           {board && !shown.length && (
             <div className="pb-empty">
               <b>No open prop bets{filter !== 'all' ? ` for ${propLabel(filter)}` : ''}.</b>
-              <p>Create one — register for a tournament for a Last Longer, or challenge your bankroll or ELO.</p>
+              <p>Be the first. Pick a challenge and other players can bet against you.</p>
+              <div className="pb-starters">
+                {PROP_TYPES.filter((t) => filter === 'all' || t.key === filter).map((t) => (
+                  <button key={t.key} type="button" className={`pb-starter is-${t.key}`} onClick={() => startCreate(t.key)}>
+                    <PropBetBadge type={t.key} size={92} glow />
+                    <b>{t.label}</b>
+                    <span>{t.blurb}</span>
+                    <i>Start this challenge</i>
+                  </button>
+                ))}
+              </div>
             </div>
           )}
           <div className="pb-grid">
@@ -147,7 +159,7 @@ export function PropBetPage() {
           </div>
         </div>
       </div>
-      {creating && board && user && <PropBetWizard board={board} tournamentId={preset} onClose={() => setCreating(false)} onCreate={create} />}
+      {creating && board && user && <PropBetWizard board={board} initialType={startType} tournamentId={preset} onClose={() => setCreating(false)} onCreate={create} />}
       {openId != null && <InfoWindow id={openId} onClose={() => setOpenId(null)} />}
     </PageShell>
   );

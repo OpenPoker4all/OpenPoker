@@ -1,0 +1,14 @@
+/* Phone casino lobby: the slot covers and the creator credit. */
+.mc-slots { margin: 0 16px; }
+.mc-slots header { display: flex; align-items: baseline; justify-content: space-between; margin: 20px 0 10px; }
+.mc-slots h2 { margin: 0; font-size: 20px; }
+.mc-slots header button { min-height: 44px; padding: 0 4px; border: 0; background: none; color: #f2c45c; font-weight: 700; font-size: 14px; }
+.mc-slots > div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mc-slot { position: relative; overflow: hidden; padding: 0; aspect-ratio: 4 / 3; border: 1px solid rgb(242 196 92 / 28%); border-radius: 16px; background: #120d1c; color: #fff; }
+.mc-slot :is(img, canvas) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.mc-slot::after { content: ''; position: absolute; inset: 40% 0 0; background: linear-gradient(transparent, rgb(5 3 10 / 88%)); }
+.mc-slot b { position: absolute; z-index: 1; left: 12px; right: 12px; bottom: 10px; text-align: left; font-size: 15px; text-shadow: 0 1px 4px #000; }
+.mc-slot:active { transform: scale(.97); }
+.mc-credit { display: flex; align-items: center; gap: 10px; width: calc(100% - 32px); min-height: 48px; margin: 16px 16px 8px; padding: 8px 12px; border: 1px solid rgb(255 255 255 / 12%); border-radius: 14px; background: rgb(255 255 255 / 4%); color: #d9d3e6; font-size: 14px; text-align: left; }
+.mc-credit :is(img, canvas) { width: 28px; height: 28px; border-radius: 50%; }
+.mc-credit b { color: #f2c45c; }

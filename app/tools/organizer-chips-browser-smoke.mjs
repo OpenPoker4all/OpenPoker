@@ -206,7 +206,7 @@ try {
   assert.equal(spinTable.rakePercent, 2);
   await ownerPage.goto(`${srv.base}/#/table/${encodeURIComponent(spinTable.id)}?observe=1`); await ownerPage.waitForSelector('.ls-content:not([inert])');
   await ownerPage.waitForFunction(() => document.body.textContent.includes('Pooled prize 14,700 Cash Chips'));
-  assert.equal(await ownerPage.$('.spin-ring'), null);
+  assert.equal(await ownerPage.$('.spin-wheel'), null);
   await ownerPage.goto(`${srv.base}/#/organiser?tab=my-tables`); await ownerPage.waitForSelector('.ls-content:not([inert])');
   await ownerPage.waitForSelector(spinManager);
   await click(ownerPage, spinManager, 'Buy entry ticket');

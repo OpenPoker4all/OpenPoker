@@ -38,40 +38,40 @@ function scalePaytable(scale) {
 
 const GAME_DEFS = [
   {
-    id: 'olympus-gold', name: 'Olympus Gold', tagline: 'Fruits, bells and one golden wild',
+    id: 'olympus-gold', name: 'Olympus Gold', tagline: 'Thunder, gold and a god who pays',
     badge: 'CLASSIC', accent: '#f2c45c', volatility: 'Medium', tags: ['classic', 'hot'],
     bets: [50, 100, 500, 1000], weights: BASE_WEIGHTS, scale: 1,
-    glyphs: { cherry: '🍒', lemon: '🍋', bell: '🔔', star: '⭐', diamond: '💎', seven: '7️⃣', clover: '🍀', wild: '🃏' },
+    glyphs: { cherry: '🏺', lemon: '🌿', bell: '🎵', star: '👟', diamond: '🦉', seven: '⚡', clover: '🛡️', wild: '👑' },
   },
   {
-    id: 'disco-cat', name: 'Disco Cat', tagline: 'Neon reels that never stop moving',
+    id: 'disco-cat', name: 'Disco Cat', tagline: 'Neon nights with the coolest cat in town',
     badge: 'NEW', accent: '#c05cff', volatility: 'Low', tags: ['new', 'hot'],
     bets: [25, 50, 100, 250], weights: [28, 25, 17, 11, 8, 6, 4, 1], scale: 0.92,
-    glyphs: { cherry: '🪩', lemon: '🎧', bell: '🔮', star: '✨', diamond: '💠', seven: '7️⃣', clover: '🐱', wild: '🃏' },
+    glyphs: { cherry: '📼', lemon: '🎧', bell: '💿', star: '🕶️', diamond: '💜', seven: '🪩', clover: '🛼', wild: '🐱' },
   },
   {
-    id: 'robo-rush', name: 'Robo Rush', tagline: 'Gears, bolts and steady small wins',
+    id: 'robo-rush', name: 'Robo Rush', tagline: 'Fast reels, big sparks, one happy robot',
     badge: 'HOT', accent: '#48c8e0', volatility: 'Low', tags: ['hot'],
     bets: [25, 50, 200, 500], weights: [30, 27, 16, 10, 7, 5, 4, 1], scale: 0.808,
-    glyphs: { cherry: '🔩', lemon: '⚙️', bell: '🔋', star: '⚡', diamond: '💎', seven: '7️⃣', clover: '🤖', wild: '🃏' },
+    glyphs: { cherry: '🔩', lemon: '⚙️', bell: '🔋', star: '🌀', diamond: '💎', seven: '☢️', clover: '🚀', wild: '🤖' },
   },
   {
-    id: 'clover-cash', name: 'Clover Cash', tagline: 'Luck of the Irish, big and rare',
+    id: 'clover-cash', name: 'Clover Cash', tagline: 'A sly fox guards the pot of gold',
     badge: 'JACKPOT', accent: '#4fd07a', volatility: 'High', tags: ['jackpot'],
     bets: [50, 250, 500, 2000], weights: [24, 22, 17, 11, 9, 7, 6, 2], scale: 0.833,
-    glyphs: { cherry: '🍒', lemon: '🍋', bell: '🔔', star: '🌟', diamond: '💎', seven: '7️⃣', clover: '🍀', wild: '🃏' },
+    glyphs: { cherry: '🧲', lemon: '🐞', bell: '🍄', star: '🎻', diamond: '💚', seven: '💰', clover: '🍀', wild: '🦊' },
   },
   {
-    id: 'seven-samurai', name: 'Seven Samurai', tagline: 'Seven-heavy reels, honour or nothing',
+    id: 'seven-samurai', name: 'Seven Samurai', tagline: 'Moonlight, steel and the oni mask',
     badge: 'HIGH', accent: '#e05c5c', volatility: 'High', tags: ['jackpot', 'hot'],
     bets: [100, 500, 1000, 2000], weights: [20, 20, 18, 12, 10, 14, 5, 1], scale: 0.642,
-    glyphs: { cherry: '🌸', lemon: '🏮', bell: '🔔', star: '⭐', diamond: '💎', seven: '7️⃣', clover: '🗡️', wild: '🃏' },
+    glyphs: { cherry: '🌸', lemon: '🏮', bell: '🪭', star: '🎏', diamond: '🟢', seven: '🪖', clover: '⚔️', wild: '👹' },
   },
   {
-    id: 'wild-jungle', name: 'Wild Jungle', tagline: 'Wilds everywhere, prizes everywhere',
+    id: 'wild-jungle', name: 'Wild Jungle', tagline: 'Follow the jaguar to the lost temple',
     badge: 'FEATURED', accent: '#8fd14f', volatility: 'Medium', tags: ['new', 'hot'],
     bets: [25, 100, 500, 1000], weights: [22, 20, 16, 11, 9, 7, 4, 4], scale: 0.546,
-    glyphs: { cherry: '🍒', lemon: '🍋', bell: '🦜', star: '🌺', diamond: '💎', seven: '🐍', clover: '🌴', wild: '🐯' },
+    glyphs: { cherry: '🌺', lemon: '🥭', bell: '🦜', star: '🦋', diamond: '🟠', seven: '🐍', clover: '🗿', wild: '🐆' },
   },
 ];
 
@@ -106,6 +106,12 @@ export function slotCatalog() {
     const { id, name, tagline, badge, accent, volatility, bets, tags, glyphs } = game;
     return { id, name, tagline, badge, accent, volatility, bets, tags, glyphs, topPrize: slotTopPrize(game) };
   });
+}
+
+/** The public rules of one game: what each symbol pays per line stake for 3, 4 and 5 in a row, and the lines. */
+export function slotRules(id) {
+  const game = slotGame(id);
+  return game && { id: game.id, paytable: game.paytable, paylines: PAYLINES, lineCount: PAYLINES.length, minMatch: MIN_MATCH };
 }
 
 function pickSymbol(random, weights, total) {

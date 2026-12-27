@@ -66,7 +66,8 @@ test('guest entry keeps the exact Club game, without arbitrary redirects', () =>
     const route = '/casino?game=' + game;
     assert.equal(marketplaceAuthDestination(route), route);
   }
-  for (const route of ['/casino','/casino?game=other','/casino?game=crash&next=external','/login?returnTo=casino']) {
+  assert.equal(marketplaceAuthDestination('/slots/disco-cat'), '/slots/disco-cat');
+  for (const route of ['/slots','/slots/other','/casino','/casino?game=other','/casino?game=crash&next=external','/login?returnTo=casino']) {
     assert.equal(marketplaceAuthDestination(route), null);
   }
 });

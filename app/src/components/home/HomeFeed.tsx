@@ -33,10 +33,10 @@ type Props = {
 
 /** Casino tiles (art 7d–7g): wordless, so the name is live text. */
 const CASINO_GAMES = [
-  { art: 'casino-olympus-gold.webp', id: 'olympus-gold', label: 'Olympus Gold', badge: 'CLASSIC', volatility: 'Medium', sub: 'Fruits, bells and one golden wild', tone: 'gold' },
-  { art: 'casino-disco-cat.webp', id: 'disco-cat', label: 'Disco Cat', badge: 'NEW', volatility: 'Low', sub: 'Neon reels that never stop moving', tone: 'violet' },
-  { art: 'casino-robo-rush.webp', id: 'robo-rush', label: 'Robo Rush', badge: 'HOT', volatility: 'Low', sub: 'Gears, bolts and steady small wins', tone: 'cyan' },
-  { art: 'casino-clover-cash.webp', id: 'clover-cash', label: 'Clover Cash', badge: 'JACKPOT', volatility: 'High', sub: 'Luck of the Irish, big and rare', tone: 'green' },
+  { art: 'casino-olympus-gold.webp', id: 'olympus-gold', label: 'Olympus Gold', badge: 'CLASSIC', volatility: 'Medium', sub: 'Thunder, gold and a god who pays', tone: 'gold' },
+  { art: 'casino-disco-cat.webp', id: 'disco-cat', label: 'Disco Cat', badge: 'NEW', volatility: 'Low', sub: 'Neon nights with the coolest cat in town', tone: 'violet' },
+  { art: 'casino-robo-rush.webp', id: 'robo-rush', label: 'Robo Rush', badge: 'HOT', volatility: 'Low', sub: 'Fast reels, big sparks, one happy robot', tone: 'cyan' },
+  { art: 'casino-clover-cash.webp', id: 'clover-cash', label: 'Clover Cash', badge: 'JACKPOT', volatility: 'High', sub: 'A sly fox guards the pot of gold', tone: 'green' },
 ] as const;
 
 /** The reference Poker Home: hero, For You, TV, Tournaments For You, Special Features, Casino. */

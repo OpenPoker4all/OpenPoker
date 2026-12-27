@@ -1,4 +1,6 @@
 import { CrownCelebration } from '../components/CrownCelebration';
+import { SpinWheel } from '../components/SpinWheel';
+import { SPIN_TURN_MS } from '../lib/spinWheel';
 import { afterTableClose } from '../lib/tableReconnect';
 import { BrowserSurface, PhoneMenuIcon, PhoneRail } from '../components/BrowserSurface';
 import {BountyReveal,type BountyAward} from '../components/BountyReveal';
@@ -154,8 +156,8 @@ type TableState = {
 };
 
 
-// Observed Jackpot SNG multipliers (server/spin.js), shown on the intro wheel.
-const SPIN_WHEEL_MULTIPLIERS = [2, 3, 4, 5, 10, 50, 100, 20000];
+/** The Jackpot intro: the wheel turns, then the prize stays up for a moment. */
+const SPIN_SHOW_MS = SPIN_TURN_MS + 1900;
 const DEFAULT_ACTION_TIME_MS = 15000;
 /** How long a progressive knockout plays on the winner's seat plaque (the CSS runs for 2s). */
 const PKO_SEAT_KNOCKOUT_MS = 2200;
@@ -583,8 +585,8 @@ export function TablePage({ tableId }: { tableId: string }) {
           setSpinShow(true);
           sound.play('wheel');
           window.setTimeout(() => sound.play('wheelTick', { volume: .5 }), 400);
-          window.setTimeout(() => sound.play('cheer', { volume: .7 }), 1800);
-          window.setTimeout(() => setSpinShow(false), 4200);
+          if (s.spin.payoutModel === 'pooled') window.setTimeout(() => sound.play('cheer', { volume: .7 }), 1800);
+          window.setTimeout(() => setSpinShow(false), SPIN_SHOW_MS);
         }
       } else if (msg.type === 'seat_reserved') {
         // Native CheckTakeSeatCommand: a successful reservation opens the buy-in popup.
@@ -2314,22 +2316,26 @@ export function TablePage({ tableId }: { tableId: string }) {
       </div>
       )}
 
-      {spinShow && state?.spin && (
+      {spinShow && state?.spin && state.spin.payoutModel !== 'pooled' && state.spin.multiplier != null && (
         <div className="spin-overlay">
-          <div className="spin-title">{state.spin.payoutModel === 'pooled' ? 'POOLED SPIN & GO' : 'JACKPOT SNG'}</div>
-          {state.spin.payoutModel === 'pooled' ? <div className="spin-center" style={{ width: 150, height: 150, fontSize: 38 }}>🏆</div> : <div className="spin-ring">
-            {SPIN_WHEEL_MULTIPLIERS.map((m, i) => (
-              <span key={m} style={{ transform: `rotate(${i * (360 / SPIN_WHEEL_MULTIPLIERS.length)}deg) translateY(-118px)` }}>{m}x</span>
-            ))}
-            <div className="spin-center">{state.spin.multiplier}x</div>
-          </div>}
+          <div className="spin-title">JACKPOT SNG</div>
+          <SpinWheel multiplier={state.spin.multiplier} onLand={() => sound.play('cheer', { volume: .7 })}>
           <div className="spin-prize">Prize pool <b>{organizerChips ? cashChips(state.spin.prize || (state.spin.entryTotal || 0) - (state.spin.rakeAmount || 0)) : spinChips(state.spin.prize)}</b></div>
           <div className="spin-sub">
-            {state.spin.payoutModel === 'pooled'
-              ? `${cashChips(state.spin.entryTotal || 0)} entries · ${cashChips(state.spin.rakeAmount || 0)} rake · winner takes all`
-              : state.spin.payouts?.some((p, i) => i > 0 && p > 0)
+            {state.spin.payouts?.some((p, i) => i > 0 && p > 0)
               ? state.spin.payouts.filter((p) => p > 0).map((p, i) => `${ordinal(i + 1)} ${organizerChips ? cashChips(p) : spinChips(p)}`).join(' · ')
               : `Good luck — ${state.seats}-handed winner takes all`}
+          </div>
+          </SpinWheel>
+        </div>
+      )}
+      {spinShow && state?.spin?.payoutModel === 'pooled' && (
+        <div className="spin-overlay">
+          <div className="spin-title">POOLED SPIN &amp; GO</div>
+          <div className="spin-center" style={{ width: 150, height: 150, fontSize: 38 }}>🏆</div>
+          <div className="spin-prize">Prize pool <b>{organizerChips ? cashChips(state.spin.prize || (state.spin.entryTotal || 0) - (state.spin.rakeAmount || 0)) : spinChips(state.spin.prize)}</b></div>
+          <div className="spin-sub">
+            {`${cashChips(state.spin.entryTotal || 0)} entries · ${cashChips(state.spin.rakeAmount || 0)} rake · winner takes all`}
           </div>
         </div>
       )}

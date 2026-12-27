@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { startServer } from './test-helpers.js';
 import { CASINO_MARKETPLACE_PLUGINS } from './casino-marketplace-plugins.js';
+import { ECOSYSTEM_PLUGINS, FOUNDING_CREATORS } from './ecosystem-plugins.js';
+import { CASINO_PLUGINS } from '../src/lib/casinoPlugins.ts';
 
-const IDS = ['casino-blackjack', 'casino-roulette', 'casino-baccarat', 'casino-dragontiger', 'casino-sicbo', 'casino-crash'];
+const IDS = ['casino-blackjack', 'casino-roulette', 'casino-baccarat', 'casino-dragontiger', 'casino-sicbo', 'casino-crash',
+  'slot-olympus-gold', 'slot-disco-cat', 'slot-robo-rush', 'slot-clover-cash', 'slot-seven-samurai', 'slot-wild-jungle'];
 
-test('six free DansiDanutz casino plugins are published as individual Marketplace products', async () => {
+test('twelve free DansiDanutz casino plugins are published as individual Marketplace products', async () => {
   const srv = await startServer();
   try {
     const response = await srv.get('/api/marketplace');
@@ -19,7 +23,7 @@ test('six free DansiDanutz casino plugins are published as individual Marketplac
       assert.equal(plugin.status, 'available');
       assert.equal(plugin.access_scope, 'organizer');
       assert.equal(plugin.creator, 'DansiDanutz');
-      assert.match(plugin.play_path, /^\/casino\?game=/);
+      assert.match(plugin.play_path, /^\/(casino\?game=|slots\/)/);
     }
   } finally { await srv.stop(); }
 });
@@ -79,4 +83,35 @@ test('an active Club owner can independently publish and hide free casino plugin
 test('casino Marketplace registry uses unique IDs and launch paths', () => {
   assert.deepEqual(CASINO_MARKETPLACE_PLUGINS.map((plugin) => plugin.id), IDS);
   assert.equal(new Set(CASINO_MARKETPLACE_PLUGINS.map((plugin) => plugin.play_path)).size, IDS.length);
+});
+
+test('the page and the server agree on every game, its creator and where it opens', () => {
+  assert.deepEqual(Object.keys(CASINO_PLUGINS), IDS);
+  for (const plugin of CASINO_MARKETPLACE_PLUGINS) {
+    const shown = CASINO_PLUGINS[plugin.id];
+    assert.deepEqual([shown.creator, shown.launchPath], [plugin.creator, plugin.play_path]);
+    assert.ok(existsSync(new URL(`../public${shown.art}`, import.meta.url)), shown.art);
+  }
+});
+
+test('DansiDanutz is tracked as the creator in the ecosystem registry and the founding creators', () => {
+  const founder = FOUNDING_CREATORS.find((c) => c.handle === 'DansiDanutz');
+  for (const id of IDS) {
+    const entry = ECOSYSTEM_PLUGINS.find((p) => p.id === id);
+    assert.equal(entry?.creator_name, 'DansiDanutz', id);
+    assert.ok(founder.plugins.includes(id), id);
+  }
+  assert.equal(ECOSYSTEM_PLUGINS.find((p) => p.id === 'rake-lab').creator_name, 'DansiDanutz');
+});
+
+test('the public Creators directory credits the built-in games, whatever nicknames accounts pick', async () => {
+  const srv = await startServer();
+  try {
+    await srv.post('/api/auth/register', { body: { login: 'credit_copycat', nick: 'DansiDanutz', password: 'copycat-test-password' } });
+    const [first, ...rest] = (await srv.get('/api/creators')).data.creators;
+    assert.deepEqual([first.name, first.verified, first.pluginCount], ['DansiDanutz', true, IDS.length]);
+    assert.deepEqual(first.plugins.map((p) => p.id), IDS);
+    assert.ok(rest.every((c) => !c.verified));
+    assert.deepEqual((await srv.get('/api/creators?offset=1')).data.creators.filter((c) => c.verified), []);
+  } finally { await srv.stop(); }
 });

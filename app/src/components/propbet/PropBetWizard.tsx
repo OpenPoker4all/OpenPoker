@@ -37,12 +37,12 @@ function Steps({ step, total }: { step: number; total: number }) {
   );
 }
 
-export function PropBetWizard({ board, onClose, onCreate, tournamentId: preset }: {
-  board: PropBetBoard; onClose: () => void; onCreate: (draft: PropBetDraft) => Promise<void>; tournamentId?: string;
+export function PropBetWizard({ board, onClose, onCreate, tournamentId: preset, initialType = 'last_longer' }: {
+  board: PropBetBoard; onClose: () => void; onCreate: (draft: PropBetDraft) => Promise<void>; tournamentId?: string; initialType?: PropBetType;
 }) {
   const presetOk = !!preset && board.eligibleTournaments.some((t) => t.id === preset);
   const [step, setStep] = useState(presetOk ? 2 : 1);
-  const [type, setType] = useState<PropBetType>('last_longer');
+  const [type, setType] = useState<PropBetType>(initialType);
   const [tournamentId, setTournamentId] = useState(presetOk ? preset! : board.eligibleTournaments[0]?.id ?? '');
   const [amount, setAmount] = useState(500);
   const [players, setPlayers] = useState(4);

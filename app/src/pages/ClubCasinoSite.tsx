@@ -420,7 +420,7 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
                 <div className="club-game-grid">
                   {games.map(game => (
                     <article key={game.id} className="club-game">
-                      <ProtectedImage src={`/assets/ui/casino-games/${game.id}.webp`} alt="" loading="lazy" />
+                      <ProtectedImage src={casinoPluginMeta(game.id)!.art} alt="" loading="lazy" />
                       <h3>{game.name}</h3>
                       <a className="th-plugin-launch" href={`#${casinoPluginMeta(game.id)!.launchPath}`} aria-label={`Play ${game.name}`}>
                         <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M3 1l11 7-11 7Z" /></svg>
