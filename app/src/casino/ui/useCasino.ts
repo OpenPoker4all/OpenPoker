@@ -35,14 +35,16 @@ export function useWallet() {
   const balance = held ?? user?.balance ?? 0;
   const latest = useRef(balance);
   latest.current = balance;
-  const stake = useCallback((amount: number) => setHeld(latest.current - amount), []);
+  const round = useRef(0);
+  const stake = useCallback((amount: number) => { round.current += 1; setHeld(latest.current - amount); }, []);
   const syncing = useRef<Promise<void>>(Promise.resolve());
   /** The server took the stake of a round that goes on: the rest of the app shows the new balance too. */
   const accepted = useCallback(() => { syncing.current = refreshUser().catch(() => { /* settling refreshes again */ }); }, [refreshUser]);
   const settle = useCallback(async (after?: number) => {
+    const mine = round.current;
     if (after !== undefined) setHeld(after);
     await syncing.current; // so an older balance never lands after the final one
-    try { await refreshUser(); } finally { setHeld(null); }
+    try { await refreshUser(); } finally { if (round.current === mine) setHeld(null); /* a newer round keeps its own balance */ }
   }, [refreshUser]);
   return { user, balance, stake, accepted, settle };
 }

@@ -5,6 +5,8 @@ const GROWTH_MS = 1800;
 /** Multiplier in hundredths after `elapsedMs` of flight. */
 export const hundredthsAt = (elapsedMs: number): number => Math.max(100, Math.floor(100 * Math.exp(Math.max(0, elapsedMs) / GROWTH_MS)));
 export const elapsedFor = (multiplier: number): number => Math.log(Math.max(1, multiplier)) * GROWTH_MS;
+/** The multiplier on screen: the server's exact figure once the round is over, the drawn curve before that. */
+export const multiplierText = (final: number | null, elapsedMs: number): string => `${(final ?? hundredthsAt(elapsedMs) / 100).toFixed(2)}×`;
 export const cashValue = (bet: number, hundredths: number): number => Math.floor((bet * hundredths) / 100);
 
 export type CrashView = Readonly<{ seconds: number; top: number }>;

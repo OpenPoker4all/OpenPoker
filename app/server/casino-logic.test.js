@@ -144,3 +144,11 @@ test('a card is slow enough to follow and its total never appears before it can 
   assert.ok(READ_FLIP_MS > CARD.flip / 2 && READ_FLIP_MS < CARD.flip, 'the total waits until the face shows');
   assert.equal(OPEN_CARD_MS, CARD.openAt + CARD.flip);
 });
+
+test('a finished Crash round shows exactly the multiplier the server paid', async () => {
+  const { multiplierText } = await import('../src/casino/logic/crash.ts');
+  for (let hundredths = 100; hundredths <= 20000; hundredths += 1) {
+    assert.equal(multiplierText(hundredths / 100, 0), `${(hundredths / 100).toFixed(2)}×`);
+  }
+  assert.equal(multiplierText(null, 0), '1.00×', 'a round in flight follows the curve');
+});

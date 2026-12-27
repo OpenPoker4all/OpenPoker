@@ -1,8 +1,8 @@
 import React, { useEffect, useRef } from 'react';
 import { isMotionOff } from '../../lib/motion';
-import { hundredthsAt, pointAt, viewFor } from '../logic/crash';
+import { elapsedFor, multiplierText, pointAt, viewFor } from '../logic/crash';
 
-export type Flight = Readonly<{ phase: 'idle' | 'live' | 'cashed' | 'crashed'; /** performance.now() when the rocket left. */ from: number; /** Fixed flight time once the round is over. */ ended: number | null }>;
+export type Flight = Readonly<{ phase: 'idle' | 'live' | 'cashed' | 'crashed'; /** performance.now() when the rocket left. */ from: number; /** The server's exact multiplier once the round is over. */ final: number | null }>;
 
 const PAD = { left: 52, right: 74, top: 96, bottom: 34 };
 const CURVE_STEPS = 60;
@@ -42,7 +42,7 @@ export function CrashPlot({ flight }: { flight: Flight }) {
       if (el.width !== Math.round(w * dpr) || el.height !== Math.round(h * dpr)) { el.width = Math.round(w * dpr); el.height = Math.round(h * dpr); }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
-      const ms = f.phase === 'idle' ? 0 : f.ended ?? Math.max(0, now - f.from);
+      const ms = f.phase === 'idle' ? 0 : f.final !== null ? elapsedFor(f.final) : Math.max(0, now - f.from);
       const view = viewFor(ms);
       grid(ctx, w, h, view.top, view.seconds);
       const at = (t: number) => { const p = pointAt(t, view); return [PAD.left + p.x * (w - PAD.left - PAD.right), h - PAD.bottom - p.y * (h - PAD.top - PAD.bottom)] as const; };
@@ -57,7 +57,7 @@ export function CrashPlot({ flight }: { flight: Flight }) {
         ctx.beginPath(); points.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
         ctx.strokeStyle = color; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.shadowColor = color; ctx.shadowBlur = 18; ctx.stroke(); ctx.shadowBlur = 0;
       }
-      if (f.ended === null) endedAt = 0; else if (!endedAt) endedAt = now;
+      if (f.final === null) endedAt = 0; else if (!endedAt) endedAt = now;
       const size = Math.min(118, w * 0.2);
       const since = endedAt ? (now - endedAt) / 1000 : 0;
       if (crashed) {
@@ -92,8 +92,8 @@ export function LiveMultiplier({ flight }: { flight: Flight }) {
   useEffect(() => {
     let frame = 0;
     const tick = (now: number) => {
-      const ms = flight.phase === 'idle' ? 0 : flight.ended ?? now - flight.from;
-      if (el.current) el.current.textContent = `${(hundredthsAt(ms) / 100).toFixed(2)}×`;
+      const ms = flight.phase === 'idle' ? 0 : now - flight.from;
+      if (el.current) el.current.textContent = multiplierText(flight.final, ms);
       if (flight.phase === 'live') frame = requestAnimationFrame(tick);
     };
     tick(performance.now());

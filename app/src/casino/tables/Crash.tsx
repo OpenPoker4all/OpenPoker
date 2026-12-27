@@ -15,7 +15,7 @@ type Past = Readonly<{ id: string; at: number; won: boolean }>;
 const SAVED = 'ggpoker.crashRound';
 const POLL_MS = 200;
 const BETS = Object.freeze([100, 500, 1000, 5000, 10000]);
-const IDLE: Flight = Object.freeze({ phase: 'idle', from: 0, ended: null });
+const IDLE: Flight = Object.freeze({ phase: 'idle', from: 0, final: null });
 const remember = (round: { roundId: string; startedAt: number } | null) => {
   try { if (round) localStorage.setItem(SAVED, JSON.stringify(round)); else localStorage.removeItem(SAVED); } catch { /* the round still plays; it just cannot resume after a reload */ }
 };
@@ -47,7 +47,7 @@ export function Crash() {
   const end = useCallback((phase: 'cashed' | 'crashed', at: number, id: string) => {
     engine.current?.stop(phase === 'crashed' ? 0.05 : 0.8); engine.current = null;
     remember(null); endedId.current = id;
-    setFlight((f) => ({ ...f, phase, ended: elapsedFor(at) }));
+    setFlight((f) => ({ ...f, phase, final: at }));
     setPast((list) => (list.some((p) => p.id === id) ? list : [{ id, at, won: phase === 'cashed' }, ...list].slice(0, 10)));
   }, []);
 
@@ -71,7 +71,7 @@ export function Crash() {
   }, [settle, toast]);
 
   const fly = useCallback((id: string, elapsed: number) => {
-    setRoundId(id); setFlight({ phase: 'live', from: performance.now() - elapsed, ended: null });
+    setRoundId(id); setFlight({ phase: 'live', from: performance.now() - elapsed, final: null });
     engine.current?.stop(0);
     engine.current = casinoSound.loop('rocket-hum', { volume: 0.6 });
   }, []);
