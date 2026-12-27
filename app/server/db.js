@@ -459,7 +459,19 @@ function init() {
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_sessions_device ON sessions(device_id)');
   db.exec("DELETE FROM sessions WHERE julianday(expires_at) <= julianday('now')");
   db.exec('CREATE INDEX IF NOT EXISTS idx_transactions_user ON transactions(user_id, id)');
-  db.exec('CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id)');
+  // Older databases allowed multiple devices. Break same-second ties by insertion order.
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_sessions_one_user'").get()) {
+    walletWrite(() => db.exec(`
+      DELETE FROM sessions WHERE rowid IN (
+        SELECT rowid FROM (
+          SELECT rowid, row_number() OVER (PARTITION BY user_id ORDER BY created_at DESC, rowid DESC) AS position
+          FROM sessions
+        ) WHERE position > 1
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_sessions_one_user ON sessions(user_id);
+      DROP INDEX IF EXISTS idx_sessions_user;
+    `));
+  }
   // Messages reads one person's conversations through these: what they sent and what they received.
   db.exec('CREATE INDEX IF NOT EXISTS idx_dm_sent ON direct_messages(from_id, to_id)');
   db.exec('CREATE INDEX IF NOT EXISTS idx_dm_received ON direct_messages(to_id, from_id, read_at)');
@@ -1411,10 +1423,16 @@ export function sessionHash(token) {
   return createHash('sha256').update(token).digest('hex');
 }
 
-export function newSession(userId, device = '') {
+export function newSession(userId, device = '', onReplaced) {
   const token = randomUUID();
   const expires = new Date(Date.now() + 1000 * 60 * 60 * 24 * 30).toISOString();
-  db.prepare('INSERT INTO sessions (token,device_id,user_id,expires_at,device) VALUES (?,?,?,?,?)').run(sessionHash(token), randomUUID(), userId, expires, String(device).slice(0, 160));
+  const previous = walletWrite(() => {
+    const removed = db.prepare('DELETE FROM sessions WHERE user_id = ? RETURNING token').all(userId);
+    db.prepare('INSERT INTO sessions (token,device_id,user_id,expires_at,device) VALUES (?,?,?,?,?)').run(sessionHash(token), randomUUID(), userId, expires, String(device).slice(0, 160));
+    return removed;
+  });
+  // Only disconnect the previous device after the replacement is durable.
+  onReplaced?.(previous);
   return token;
 }
 

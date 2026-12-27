@@ -712,10 +712,13 @@ function trackSessionConnection(token, connection, close) {
 }
 function revokeSessions(where, ...args) {
   const removed = db.prepare(`DELETE FROM sessions WHERE ${where} RETURNING token`).all(...args);
+  closeSessionConnections(removed);
+  return removed.length;
+}
+function closeSessionConnections(removed) {
   for (const {token} of removed) {
     for (const close of sessionConnections.get(token) || []) close();
   }
-  return removed.length;
 }
 
 const SSE_CLIENTS = new Map(); // userId -> Set<ServerResponse>
@@ -3798,7 +3801,7 @@ const server = http.createServer(async (req, res) => {
         if (!current) return json(res, 400, { error: 'Invalid account ID or password' });
         if (current.banned) return json(res, 403, { error: 'This account is locked. Contact support.' });
         db.prepare('UPDATE users SET last_login = datetime(\'now\') WHERE id = ?').run(user.id);
-        const token = newSession(user.id, req.headers['user-agent'] || '');
+        const token = newSession(user.id, req.headers['user-agent'] || '', closeSessionConnections);
         setAuthSessionCookie(req, res, token);
         return json(res, 200, { token, user: signedInUser(current) });
       }, abuseClientKey(req));
@@ -3824,7 +3827,7 @@ const server = http.createServer(async (req, res) => {
         setPassword(user.id, hashed);
         revokeSessions('user_id = ?', user.id);
         db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(user.login, 'password_recovered', '');
-        const token = newSession(user.id, req.headers['user-agent'] || '');
+        const token = newSession(user.id, req.headers['user-agent'] || '', closeSessionConnections);
         setAuthSessionCookie(req, res, token);
         return json(res, 200, { token, user: signedInUser(user) });
       }, abuseClientKey(req));

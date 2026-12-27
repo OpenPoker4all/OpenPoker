@@ -575,30 +575,9 @@ export function MyPage() {
                   <p className="muted small">Two-factor authentication is not required for this local play-money instance.</p>
             </div>
             <div className="card">
-              <div className="between"><div className="panel-title">Active sessions</div>
-                <button className="btn btn-ghost btn-sm" onClick={async () => {
-                  try {
-                    await api.revokeOtherSessions();
-                    setSessions((prev) => prev.filter((session) => session.current));
-                    toast({ kind: 'info', title: 'Signed out other devices' });
-                  } catch (e: any) { toast({ kind: 'error', title: 'Could not sign out other devices', body: e.message }); }
-                }}>Sign out others</button>
-              </div>
-              {sessions.map((sess) => (
-                <div key={sess.id} className="kv" style={{ alignItems: 'center' }}>
-                  <span>{sess.current ? 'This device' : (sess.device || 'Unknown device').slice(0, 46)}</span>
-                  <span className="row">
-                    <b>{sess.current ? 'active' : sess.created_at?.slice(0, 10)}</b>
-                    {!sess.current && <button className="btn btn-ghost btn-sm" onClick={async () => {
-                      try {
-                        await api.revokeSession(sess.id);
-                        setSessions((prev) => prev.filter((x) => x.id !== sess.id));
-                      } catch (e: any) { toast({ kind: 'error', title: 'Could not revoke device', body: e.message }); }
-                    }}>Revoke</button>}
-                  </span>
-                </div>
-              ))}
-              {!sessions.length && <div className="muted small">No active sessions.</div>}
+              <div className="panel-title">Active session</div>
+              {sessions.some(session => session.current) && <div className="kv"><span>This device</span><b>Active now</b></div>}
+              <p className="muted small">Only one session can be active. Signing in again signs you out here. Switching networks keeps you signed in.</p>
             </div>
           </div>
         )}
