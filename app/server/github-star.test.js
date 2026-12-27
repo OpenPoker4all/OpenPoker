@@ -68,7 +68,7 @@ test('declining GitHub consent never adds a star or reflects provider error text
   const result = await f.call(`/api/github-star/callback?state=${state}&error=%3Cscript%3E`, { headers: { cookie: started.headers['set-cookie'] } });
   assert.equal(result.status, 200);
   assert.match(result.body, /No star added/);
-  assert.doesNotMatch(result.body, /<script>/);
+  assert.doesNotMatch(result.body, /<script/i);
   assert.equal(f.calls.length, 0);
 });
 

@@ -83,7 +83,7 @@ try {
         starts++; assert.deepEqual(JSON.parse(req.postData()),{consent:true});
         if(mode==='hold') {held=req;return;}
         void req.respond({status:mode==='success'?200:503,contentType:'application/json',body:JSON.stringify(mode==='success'?{url:sandbox.url+'/#github-consent-test'}:{error:'GitHub authorization is not available yet.'})});
-      } else if(req.url().startsWith('https://github.com')) {void req.abort(); throw new Error('No real GitHub navigation is allowed in this test');}
+      } else if(new URL(req.url()).hostname==='github.com') {void req.abort(); throw new Error('No real GitHub navigation is allowed in this test');}
       else void req.continue();
     });
     await page.click('.cn-star-no'); assert.equal(starts,0);

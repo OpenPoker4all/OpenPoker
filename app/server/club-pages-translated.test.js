@@ -37,7 +37,7 @@ const ENGLISH_ONLY = [
 ];
 const ATTRIBUTES = new Set(['placeholder', 'aria-label', 'title', 'alt']);
 const MESSAGE_CALL = /^(set\w*(Notice|Error|Message|Status|Hint)|toast|setJoinNotice)$/;
-const decode = (text) => text.replace(/&amp;/g, '&').replace(/&apos;/g, "'").replace(/&quot;/g, '"');
+const decode = (text) => text.replace(/&apos;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&');
 
 /** Where a string literal ends up: shown (JSX child, label attribute, message call) or not (class names, routes, keys, comparisons). */
 function literalIsShown(node) {

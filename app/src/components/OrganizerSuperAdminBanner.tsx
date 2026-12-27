@@ -29,7 +29,7 @@ export function OrganizerSuperAdminBanner({ userId, onNavigateTab }: { userId: n
   useEffect(() => {
     let live = true;
     const token = getToken();
-    fetch(`/api/organizers/${userId}`, token ? { headers: { authorization: `Bearer ${token}` } } : undefined)
+    fetch(`/api/organizers/${encodeURIComponent(userId)}`, token ? { headers: { authorization: `Bearer ${token}` } } : undefined)
       .then((r) => {
         if (r.ok) return r.json();
         if (r.status === 403 || r.status === 404) return { membershipActive: false };

@@ -267,12 +267,12 @@ export const marketplaceApi = {
     ),
     updateSettings: (settings: MarketplaceSettings) => request<{ settings: MarketplaceSettings }>(`${ADMIN}/settings`, 'PATCH', settings),
     reviewRequest: (id: number, status: MarketplaceRequest['status'], response: string) => request<{ request: MarketplaceRequest }>(
-      `${ADMIN}/requests/${id}`, 'PATCH', { status, response },
+      `${ADMIN}/requests/${encodeURIComponent(id)}`, 'PATCH', { status, response },
     ),
     grantAccess: (body: { product_id: string; user_id: number; expires_at?: string | null; note?: string }) => request<{ entitlement: MarketplaceEntitlement }>(
       `${ADMIN}/entitlements`, 'POST', body,
     ),
-    revokeAccess: (id: number) => request<{ entitlement: MarketplaceEntitlement }>(`${ADMIN}/entitlements/${id}`, 'PATCH', { status: 'revoked' }),
+    revokeAccess: (id: number) => request<{ entitlement: MarketplaceEntitlement }>(`${ADMIN}/entitlements/${encodeURIComponent(id)}`, 'PATCH', { status: 'revoked' }),
   },
 };
 

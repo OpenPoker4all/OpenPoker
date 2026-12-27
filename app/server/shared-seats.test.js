@@ -59,7 +59,7 @@ async function open(port, token, ip) {
   const inbox = [], waiters = [];
   ws.on('message', (raw) => {
     const message = JSON.parse(String(raw));
-    const i = waiters.findIndex((w) => w.match(message));
+    const i = waiters.findIndex((w) => w.accepts(message));
     if (i >= 0) waiters.splice(i, 1)[0].resolve(message); else inbox.push(message);
   });
   await new Promise((resolve, reject) => { ws.once('open', resolve); ws.once('error', reject); });
@@ -68,7 +68,7 @@ async function open(port, token, ip) {
     next: (match) => {
       const i = inbox.findIndex(match);
       if (i >= 0) return Promise.resolve(inbox.splice(i, 1)[0]);
-      return new Promise((resolve, reject) => { waiters.push({ match, resolve }); setTimeout(() => reject(new Error(`no answer; last: ${JSON.stringify(inbox.at(-1))?.slice(0, 300)}`)), 5000).unref(); });
+      return new Promise((resolve, reject) => { waiters.push({ accepts: match, resolve }); setTimeout(() => reject(new Error(`no answer; last: ${JSON.stringify(inbox.at(-1))?.slice(0, 300)}`)), 5000).unref(); });
     },
   };
 }

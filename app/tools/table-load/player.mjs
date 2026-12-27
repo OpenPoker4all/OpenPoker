@@ -17,7 +17,7 @@ export function createPlayer({ base, token, user, metrics, think, streamStartMs 
 
   const send = (message) => ws.send(JSON.stringify(message));
   const waitFor = (match, ms = 15_000) => new Promise((resolve, reject) => {
-    const waiter = { match, resolve: (m) => { clearTimeout(timer); waiters.delete(waiter); resolve(m); } };
+    const waiter = { accepts: match, resolve: (m) => { clearTimeout(timer); waiters.delete(waiter); resolve(m); } };
     const timer = setTimeout(() => { waiters.delete(waiter); reject(new Error(`${user.nick}: no answer from the server`)); }, ms);
     waiters.add(waiter);
   });
@@ -68,7 +68,7 @@ export function createPlayer({ base, token, user, metrics, think, streamStartMs 
   function onMessage(raw) {
     const message = JSON.parse(raw);
     metrics.messages++; metrics.bytes += raw.length;
-    for (const waiter of waiters) if (waiter.match(message)) waiter.resolve(message);
+    for (const waiter of waiters) if (waiter.accepts(message)) waiter.resolve(message);
     settlePending(message);
     if (message.type === 'error') { metrics.socketErrors.push(message.error); return; }
     if (message.type === 'table_move' && message.tableId) {

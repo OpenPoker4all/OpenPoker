@@ -36,7 +36,7 @@ test('on phones the language menu opens above the start screen, so every languag
   // The menu lives in the header. Header and body each make a stacking layer; with equal layers the
   // later body covered the menu, the club note and the logo included, and swallowed taps on it.
   const css = fs.readFileSync(new URL('../src/phone-shell.css', import.meta.url), 'utf8');
-  const layer = (selector) => Number(css.match(new RegExp(`${selector.replace(/\./g, '\\.')}\\s*\\{[^}]*z-index:\\s*(\\d+)`))?.[1]);
+  const layer = (selector) => Number(css.match(new RegExp(`${RegExp.escape(selector)}\\s*\\{[^}]*z-index:\\s*(\\d+)`))?.[1]);
   const header = layer('.login2-splash .login2-top');
   const body = layer('.login2-splash-body');
   assert.ok(Number.isFinite(header) && Number.isFinite(body), 'both layers are set');

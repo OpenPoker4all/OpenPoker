@@ -634,7 +634,7 @@ export function TablePage({ tableId }: { tableId: string }) {
         // `observe` comes from the URL, so it is stable inside this closure.
         if (observe && tournamentId) {
           // A watcher follows the field to the busiest remaining flight.
-          fetch(`/api/tournaments/${tournamentId}/watch`, { headers: { authorization: `Bearer ${getToken()}` } })
+          fetch(`/api/tournaments/${encodeURIComponent(tournamentId)}/watch`, { headers: { authorization: `Bearer ${getToken()}` } })
             .then((r) => r.json())
             .then((r) => {
               if (!r.tableId || r.tableId === tableId) return;
