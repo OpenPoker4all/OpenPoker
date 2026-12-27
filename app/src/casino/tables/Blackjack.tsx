@@ -21,7 +21,7 @@ const RESULT: Readonly<Record<string, string>> = Object.freeze({ win: 'You win',
 
 export function Blackjack() {
   const { navigate, toast } = useApp();
-  const { user, balance, stake: takeStake, settle } = useWallet();
+  const { user, balance, stake: takeStake, accepted, settle } = useWallet();
   const alive = useAlive();
   const stage = useRef<StageHandle>(null);
   const [phase, setPhase] = useState<Phase>('bet');
@@ -68,7 +68,8 @@ export function Blackjack() {
     bets.restore([{ spot: 'hand', amount }]);
     if (!isNatural(r.player)) { setPhase('turn'); return true; }
     setPhase('dealing');
-    const end = await casinoPost<Reply>('blackjack', { action: 'stand' });
+    const end = await casinoPost<Reply>('blackjack', { action: 'stand' })
+      .catch((e: unknown) => { if (alive.current) setPhase('turn'); throw e; }); // the player can stand by hand
     if (alive.current) await finish(end, amount);
     return true;
   };
@@ -112,6 +113,7 @@ export function Blackjack() {
     try {
       const r = await casinoPost<Reply>('blackjack', { action: 'deal', bet: amount });
       if (!alive.current) { void settle(); return; }
+      accepted();
       await slide(setPlayer, r.player[0]); await slide(setDealer, r.dealer[0]); await slide(setPlayer, r.player[1]); await slide(setDealer, HOLE, CARD.slide + 100);
       if (!alive.current) return;
       if (isNatural(r.player)) { const end = await casinoPost<Reply>('blackjack', { action: 'stand' }); if (alive.current) await finish(end, amount); return; }

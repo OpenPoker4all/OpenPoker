@@ -36,11 +36,15 @@ export function useWallet() {
   const latest = useRef(balance);
   latest.current = balance;
   const stake = useCallback((amount: number) => setHeld(latest.current - amount), []);
+  const syncing = useRef<Promise<void>>(Promise.resolve());
+  /** The server took the stake of a round that goes on: the rest of the app shows the new balance too. */
+  const accepted = useCallback(() => { syncing.current = refreshUser().catch(() => { /* settling refreshes again */ }); }, [refreshUser]);
   const settle = useCallback(async (after?: number) => {
     if (after !== undefined) setHeld(after);
+    await syncing.current; // so an older balance never lands after the final one
     try { await refreshUser(); } finally { setHeld(null); }
   }, [refreshUser]);
-  return { user, balance, stake, settle };
+  return { user, balance, stake, accepted, settle };
 }
 
 /** False once the page is gone, so a finished request never touches an unmounted game. */

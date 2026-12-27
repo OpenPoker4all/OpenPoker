@@ -29,7 +29,7 @@ function CashValue({ bet, flight }: { bet: number; flight: Flight }) {
 
 export function Crash() {
   const { navigate, toast } = useApp();
-  const { user, balance, stake, settle } = useWallet();
+  const { user, balance, stake, accepted, settle } = useWallet();
   const alive = useAlive();
   const stage = useRef<StageHandle>(null);
   const engine = useRef<LoopHandle | null>(null);
@@ -130,6 +130,7 @@ export function Crash() {
       const r = await casinoPost<{ roundId: string; startedAt: number }>('crash', { action: 'start', bet });
       remember(r); // first, so a player who already left can still come back to it
       if (!alive.current) { void settle(); return; }
+      accepted();
       casinoSound.play('rocket-launch');
       fly(r.roundId, 0);
     } catch (e: any) {
