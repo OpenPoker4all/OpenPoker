@@ -1146,6 +1146,11 @@ function refundEntryReplacedByTicket(userId, target) {
 /** What names one run of an event in its award keys. See award_run. */
 export const awardRunStamp = (event) => event.award_run ? `${event.start_at}#${event.award_run}` : `${event.start_at}`;
 
+function isRotationSlot(tournamentId) {
+  return !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='play_rotation_slots'").get()
+    && !!db.prepare('SELECT 1 FROM play_rotation_slots WHERE id=?').get(tournamentId);
+}
+
 export function awardSatelliteTicket(userId, tournamentId, memo) {
   return walletWrite(() => {
     const sessionId = tournamentAwardSession(userId, tournamentId);
@@ -1157,9 +1162,10 @@ export function awardSatelliteTicket(userId, tournamentId, memo) {
     }
     // A house satellite repeats daily under one ID. Its ticket, redemption and target entry are
     // keyed to the run, or a player who wins it again on another day would be skipped as a
-    // duplicate. An organizer's runs once and keeps its original references.
+    // duplicate. An organizer's satellite and a rotation slot run once under their ID and keep
+    // their original references.
     const source = tournamentId ? db.prepare('SELECT * FROM tournaments WHERE id=?').get(tournamentId) : null;
-    const repeats = source && (source.payout_curve === 'gg' || source.owner_id == null) && source.start_at;
+    const repeats = source && (source.payout_curve === 'gg' || (source.owner_id == null && !isRotationSlot(source.id))) && source.start_at;
     const base = 'satellite:ticket:' + tournamentId;
     // The same entry awarded again keeps its first reference, also one written before runs were named.
     const given = sessionId && db.prepare(`SELECT reference FROM transactions WHERE user_id=? AND tournament_id=?

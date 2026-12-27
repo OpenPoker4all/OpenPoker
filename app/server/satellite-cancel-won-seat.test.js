@@ -100,3 +100,14 @@ test('a win recorded before runs were named is not paid again under the new name
   mod.awardSatelliteTicket(uid, id, 'Satellite ticket');
   assert.equal(db.prepare("SELECT COUNT(*) n FROM transactions WHERE user_id=? AND kind='satellite_win'").get(uid).n, 1);
 });
+
+test('a rotation slot runs once and keeps its original ticket reference', () => {
+  const id = event({ mode: 'SATELLITE', target: event() });
+  db.exec('CREATE TABLE IF NOT EXISTS play_rotation_slots(id TEXT PRIMARY KEY)');
+  const columns = db.prepare('PRAGMA table_info(play_rotation_slots)').all().filter((c) => c.name !== 'id' && c.notnull && c.dflt_value == null);
+  db.prepare(`INSERT INTO play_rotation_slots(id${columns.map((c) => `,${c.name}`).join('')}) VALUES(?${',1'.repeat(columns.length)})`).run(id);
+  const uid = player();
+  mod.registerTournamentEntry(uid, byId(id), 'entry-slot');
+  mod.awardSatelliteTicket(uid, id, 'Satellite ticket');
+  assert.equal(db.prepare("SELECT reference FROM transactions WHERE user_id=? AND kind='satellite_win'").get(uid).reference, `satellite:ticket:${id}`);
+});
