@@ -1,18 +1,12 @@
 // Art and live facts for the OpenPlayers Originals slot tiles.
 import type { SlotGame, WinnerRow } from './slotGames';
 
-/** The 3D casino scenes the home page's casino row uses, by game (wordless art; names are live text). */
-const SCENES: Readonly<Record<string, string>> = {
-  'olympus-gold': '/assets/ui/creatives/casino-olympus-gold.webp',
-  'disco-cat': '/assets/ui/creatives/casino-disco-cat.webp',
-  'robo-rush': '/assets/ui/creatives/casino-robo-rush.webp',
-  'clover-cash': '/assets/ui/creatives/casino-clover-cash.webp',
-};
+/** Every original slot has its own cover: its scene with its wild and two premium symbols. */
+const COVERS: ReadonlySet<string> = new Set(['olympus-gold', 'disco-cat', 'robo-rush', 'clover-cash', 'seven-samurai', 'wild-jungle']);
 
-/** A tile's art: its 3D scene when it has one, else its emblem on a lit stage. */
+/** A tile's art: its cover when it has one, else its emblem on a lit stage. */
 export function slotArt(id: string): { src: string; scene: boolean } {
-  const scene = SCENES[id];
-  return scene ? { src: scene, scene: true } : { src: `/assets/slots/${id}.svg`, scene: false };
+  return COVERS.has(id) ? { src: `/assets/slots/${id}/cover.webp`, scene: true } : { src: `/assets/slots/${id}.svg`, scene: false };
 }
 
 export type TopWinCard = { amount: string; note: string; empty: boolean };

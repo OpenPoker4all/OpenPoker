@@ -45,7 +45,7 @@ export function isTableDestination(route: string | null): boolean {
 /** Only known internal destinations can be resumed after authentication. */
 export function marketplaceAuthDestination(route: string): string | null {
   const [path, query = ''] = route.split('?');
-  if (path === '/casino' && Object.values(CASINO_PLUGINS).some(game => game.launchPath === route)) return route;
+  if (Object.values(CASINO_PLUGINS).some(game => game.launchPath === route)) return route;
   if (path === '/admin') return route;
   // A shared table link opens that table to watch. Its buy-in and seat are left out, so a link never spends
   // the balance of someone who has just signed in: they choose a seat there themselves.

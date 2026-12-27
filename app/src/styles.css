@@ -734,14 +734,11 @@ body.electron .app-window { transform: none !important; border-radius: 11px; }
 
 .spin-overlay { position: absolute; inset: 0; z-index: 60; background: radial-gradient(ellipse at 50% 40%, rgba(40,30,60,.96), rgba(5,5,8,.98)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; animation: fadeIn .25s ease both; }
 .spin-title { font-family: var(--head-font); font-size: 40px; font-weight: 900; letter-spacing: 8px; color: #ffe6a6; text-shadow: 0 0 30px rgba(255,200,80,.6), 0 4px 0 #6b4a05; }
-.spin-ring { position: relative; width: 300px; height: 300px; margin: 12px 0; border-radius: 50%; border: 6px solid #6b5320; background: conic-gradient(#7a2f8a 0 60deg, #2a4a7a 60deg 120deg, #7a2f8a 120deg 180deg, #2a4a7a 180deg 240deg, #7a2f8a 240deg 300deg, #2a4a7a 300deg 360deg); box-shadow: 0 0 0 3px #2a1f0c, 0 0 60px rgba(180,120,240,.35); animation: spinRing 2.6s cubic-bezier(.15,.7,.1,1) both; }
-.spin-ring span { position: absolute; left: 50%; top: 50%; margin: -12px 0 0 -20px; width: 40px; text-align: center; font-weight: 800; color: #ffe9b0; font-size: 15px; text-shadow: 0 2px 4px #000; }
 .spin-center { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); width: 110px; height: 110px; border-radius: 50%; background: radial-gradient(#f6e2ae, #b98a2a); display: grid; place-items: center; font-family: var(--head-font); font-size: 30px; font-weight: 900; color: #2a1c05; box-shadow: 0 0 0 4px #2a1f0c, inset 0 4px 12px rgba(255,255,255,.5); }
 .spin-prize { font-size: 18px; color: #d8d0e8; }
 .spin-prize b { color: #ffe6a6; font-size: 24px; }
 .spin-sub { color: #8f88a0; font-size: 12px; }
 .spin-overlay.win .spin-title { color: #fff; }
-@keyframes spinRing { 0% { transform: rotate(0); } 100% { transform: rotate(1440deg); } }
 .dice-row { display: flex; gap: 16px; justify-content: center; padding: 40px 0; }
 .die { width: 90px; height: 90px; border-radius: 14px; background: linear-gradient(160deg,#fdfdfb,#dcd8cc); color: #c21f2c; font-size: 72px; display: grid; place-items: center; box-shadow: 0 8px 20px rgba(0,0,0,.5), inset 0 -4px 0 rgba(0,0,0,.15); }
 

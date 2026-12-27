@@ -41,8 +41,14 @@ export function PageShell({ activeTop, title: explicitTitle, children, subnav }:
 }
 
 export function SubNav({ items, active, onChange }: { items: { key: string; label: string }[]; active: string; onChange: (k: string) => void }) {
+  const row = React.useRef<HTMLDivElement>(null);
+  // On a narrow screen the row scrolls, so the open page's button is brought into it.
+  React.useEffect(() => {
+    const on = row.current?.querySelector<HTMLElement>('.on');
+    if (row.current && on) row.current.scrollLeft = on.offsetLeft - (row.current.clientWidth - on.offsetWidth) / 2;
+  }, [active]);
   return (
-    <div className="subnav">
+    <div className="subnav" ref={row}>
       {items.map((i) => (
         <button key={i.key} className={active === i.key ? 'on' : ''} onClick={() => onChange(i.key)}>{i.label}</button>
       ))}

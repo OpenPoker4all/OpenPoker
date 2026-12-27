@@ -20,7 +20,9 @@ import { bindManagedSatelliteTarget } from './satellite-target-admin.js';
 import { admittedBySatellite } from './satellite-target.js';
 import { withFlipFlightFinishes, completedGoResults, settledGoLadder } from './flip-go-results.js';
 import { deckSeatLimit } from './runItMulti.js';
-import { blackjackTotal, baccaratTotal, finishBaccarat } from './casino-scores.js';
+import { blackjackTotal, baccaratTotal, finishBaccarat, settleBlackjack } from './casino-scores.js';
+import { firstPartyCreator } from './first-party-creator.js';
+import { isRed, parseRouletteBets, settleRoulette } from './roulette-bets.js';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -59,7 +61,7 @@ import {
 import { toInt, toStrictInt, cleanNick, cleanGrantReason, GRANT_REASON, parseTableConfig, parseTableId, parseGroupKey, isRushGame, ACTION_SECONDS } from './validate.js';
 import { createStoredBotLearning } from './bot-learning.js';
 import { createHandHistoryStore } from './hand-history-store.js';
-import { spinSlots, slotGame, slotCatalog } from './slots.js';
+import { spinSlots, slotGame, slotCatalog, slotRules } from './slots.js';
 import { slotBestToday } from './slot-best-today.js';
 import { closeSpinSession, settleSpinPayout, settleSpinInsurance, refundSpinInsurance } from './spin-ledger.js';
 import { publicSpinProduct } from './spin-products.js';
@@ -3522,13 +3524,12 @@ const server = http.createServer(async (req, res) => {
       });
     }
     if (p === '/api/creators' && req.method === 'GET') {
-      return json(res, 200, {
-        creators: tenantSubdomains.listCreators({
-          limit: Math.min(100, Math.max(1, Number(url.searchParams.get('limit') || 50))),
-          offset: Math.max(0, Number(url.searchParams.get('offset') || 0)),
-        }),
-        studioUrl: `https://creator.${tenantSubdomains.baseDomain}`,
-      });
+      const studioUrl = `https://creator.${tenantSubdomains.baseDomain}`;
+      const offset = Math.max(0, Number(url.searchParams.get('offset') || 0));
+      const creators = tenantSubdomains.listCreators({ limit: Math.min(100, Math.max(1, Number(url.searchParams.get('limit') || 50))), offset });
+      const published = db.prepare("SELECT 1 FROM marketplace_products WHERE id = ? AND status = 'available'");
+      const firstParty = offset ? [] : [firstPartyCreator({ isPublished: (id) => !!published.get(id), studioRoot: studioUrl })];
+      return json(res, 200, { creators: [...firstParty, ...creators], studioUrl });
     }
     if (p === '/api/organizers' && req.method === 'GET') {
       return json(res, 200, organizerClubs.directory({search:url.searchParams.get('search') || '', rank:url.searchParams.get('sort') !== 'newest', offset:Number(url.searchParams.get('offset') || 0), limit:Number(url.searchParams.get('limit') || 20)}));
@@ -5290,6 +5291,12 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { games: slotCatalog() });
     }
 
+    const paytableMatch = req.method === 'GET' && /^\/api\/games\/slots\/([a-z0-9-]{1,40})\/paytable$/.exec(p);
+    if (paytableMatch) {
+      const rules = slotRules(paytableMatch[1]);
+      return rules ? json(res, 200, rules) : json(res, 404, { error: 'Unknown game' });
+    }
+
     if (p === '/api/games/winners' && req.method === 'GET') {
       const limit = Math.min(20, Math.max(1, Number(url.searchParams.get('limit')) || 8));
       const kinds = ['slots', 'roulette', 'crash_win', 'blackjack'];
@@ -5340,36 +5347,16 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/games/roulette' && req.method === 'POST') {
       const u = requireUser(req, res); if (!u) return;
       const body = await readBody(req);
-      const bet = parseBet(body.bet);
-      const gate = checkCasinoGameAllowed(getSetting, 'roulette', bet);
+      const parsed = parseRouletteBets(body, { minBet: MIN_BET, maxBet: MAX_BET, singleStake: parseBet(body.bet) });
+      if (parsed.error) return json(res, 400, { error: parsed.error });
+      const { bets, stake } = parsed;
+      const gate = checkCasinoGameAllowed(getSetting, 'roulette', stake);
       if (!gate.ok) return json(res, gate.status, { error: gate.error });
-      if (u.balance < bet) return json(res, 400, { error: 'Insufficient balance' });
-      const kind = String(body.kind || 'red');
-      const ROULETTE_KINDS = ['red', 'black', 'even', 'odd', 'low', 'high', 'dozen1', 'dozen2', 'dozen3', 'column1', 'column2', 'column3', 'number'];
-      if (!ROULETTE_KINDS.includes(kind)) return json(res, 400, { error: 'Unknown bet type' });
-      const pickedNumber = kind === 'number' ? toInt(body.value, { min: 0, max: 36 }) : null;
-      if (kind === 'number' && pickedNumber === null) return json(res, 400, { error: 'Pick a number from 0 to 36' });
+      if (u.balance < stake) return json(res, 400, { error: 'Insufficient balance' });
       const number = randomInt(37);
-      const reds = new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
-      let payout = 0;
-      switch (kind) {
-        case 'red': if (number !== 0 && reds.has(number)) payout = bet * 2; break;
-        case 'black': if (number !== 0 && !reds.has(number)) payout = bet * 2; break;
-        case 'even': if (number !== 0 && number % 2 === 0) payout = bet * 2; break;
-        case 'odd': if (number % 2 === 1) payout = bet * 2; break;
-        case 'low': if (number >= 1 && number <= 18) payout = bet * 2; break;
-        case 'high': if (number >= 19) payout = bet * 2; break;
-        case 'dozen1': if (number >= 1 && number <= 12) payout = bet * 3; break;
-        case 'dozen2': if (number >= 13 && number <= 24) payout = bet * 3; break;
-        case 'dozen3': if (number >= 25 && number <= 36) payout = bet * 3; break;
-        case 'column1': if (number !== 0 && number % 3 === 1) payout = bet * 3; break;
-        case 'column2': if (number !== 0 && number % 3 === 2) payout = bet * 3; break;
-        case 'column3': if (number !== 0 && number % 3 === 0) payout = bet * 3; break;
-        case 'number': if (number === pickedNumber) payout = bet * 36; break;
-        default: break;
-      }
-      const after = settleWager(u.id, 'roulette', bet, payout, `Roulette ${number}`);
-      return json(res, 200, { number, red: reds.has(number), payout, bet, balance: after });
+      const { results, payout } = settleRoulette(bets, number);
+      const after = settleWager(u.id, 'roulette', stake, payout, `Roulette ${number}`);
+      return json(res, 200, { number, red: isRed(number), payout, bet: stake, results, balance: after });
     }
 
     if (p === '/api/games/blackjack' && req.method === 'POST') {
@@ -5403,28 +5390,38 @@ const server = http.createServer(async (req, res) => {
         });
       }
       if (!hand) return json(res, 400, { error: 'No active hand' });
+      // A blackjack is already the best hand: drawing would only throw away its 3 to 2.
+      if ((action === 'hit' || action === 'double') && hand.player.length === 2 && blackjackTotal(hand.player) === 21) {
+        return json(res, 400, { error: 'You have blackjack. Stand to be paid.' });
+      }
       if (action === 'hit') {
         hand.player.push(hand.deck.pop());
-        const pv = blackjackTotal(hand.player), dv = blackjackTotal(hand.dealer);
+        const pv = blackjackTotal(hand.player);
         if (pv > 21) {
           const fresh = addTransaction(u.id, 'blackjack', 0, 'Blackjack bust', 'USD', { sessionId: hand.sessionId, reference: 'bj:end:' + hand.sessionId });
           BJ_HANDS.delete(u.id);
-          return json(res, 200, { player: hand.player.map(cardStr), dealer: hand.dealer.map(cardStr), playerTotal: pv, bust: true, payout: 0, balance: fresh, done: true });
+          return json(res, 200, { player: hand.player.map(cardStr), dealer: hand.dealer.map(cardStr), playerTotal: pv, bust: true, result: 'bust', payout: 0, stake: hand.bet, balance: fresh, done: true });
         }
         return json(res, 200, { player: hand.player.map(cardStr), playerTotal: pv, dealer: [cardStr(hand.dealer[0]), '??'], done: false });
       }
-      if (action === 'stand') {
-        while (blackjackTotal(hand.dealer) < 17) hand.dealer.push(hand.deck.pop());
-        const pv = blackjackTotal(hand.player), dv = blackjackTotal(hand.dealer);
-        const natural = hand.player.length === 2 && pv === 21;
-        let payout = 0;
-        let result = 'lose';
-        if (pv > 21) { payout = 0; result = 'bust'; }
-        else if (dv > 21 || pv > dv) { payout = natural ? Math.floor(hand.bet * 2.5) : hand.bet * 2; result = 'win'; }
-        else if (pv === dv) { payout = hand.bet; result = 'push'; }
-        const after = addTransaction(u.id, 'blackjack', payout, `Blackjack ${result}`, 'USD', { sessionId: hand.sessionId, reference: 'bj:end:' + hand.sessionId });
+      if (action === 'double' && (hand.player.length !== 2 || u.balance < hand.bet)) {
+        return json(res, 400, { error: hand.player.length !== 2 ? 'Double is only possible on your first two cards' : 'Insufficient balance' });
+      }
+      if (action === 'double') {
+        const gate = checkCasinoGameAllowed(getSetting, 'blackjack', hand.bet * 2);
+        if (!gate.ok) return json(res, gate.status, { error: gate.error });
+      }
+      if (action === 'stand' || action === 'double') {
+        const doubled = action === 'double';
+        if (doubled) hand.player.push(hand.deck.pop());
+        const settled = settleBlackjack(hand, doubled);
+        // The second stake and the payout go in one ledger entry, so a restart still refunds exactly the first stake.
+        const { payout, result, playerTotal, dealerTotal } = settled;
+        const after = addTransaction(u.id, 'blackjack', payout - settled.extraStake, `Blackjack ${doubled ? 'double ' : ''}${result}`, 'USD', {
+          sessionId: hand.sessionId, reference: 'bj:end:' + hand.sessionId, ...(doubled ? { requiredFunds: hand.bet } : {}),
+        });
         BJ_HANDS.delete(u.id);
-        return json(res, 200, { player: hand.player.map(cardStr), dealer: hand.dealer.map(cardStr), playerTotal: pv, dealerTotal: dv, payout, result, done: true, balance: after });
+        return json(res, 200, { player: hand.player.map(cardStr), dealer: hand.dealer.map(cardStr), playerTotal, dealerTotal, payout, stake: hand.bet + settled.extraStake, result, done: true, balance: after });
       }
       return json(res, 400, { error: 'unknown action' });
     }

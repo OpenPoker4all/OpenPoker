@@ -1,7 +1,10 @@
 import { ProtectedImage } from '../BrowserSurface';
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../../lib/store';
-import { loadSlotGames, loadWinners, type WinnerRow } from '../../lib/slotGames';
+import { loadSlotGames, loadWinners, type SlotGame, type WinnerRow } from '../../lib/slotGames';
+import { slotArt } from '../../lib/slotArt';
+import { CREATOR_AVATAR, CREATOR_NAME } from '../../lib/creator';
+import '../../casino/mobile-lobby.css';
 import { slotsWording } from '../../lib/casinoHub';
 import { WinnersTicker } from '../WinnersTicker';
 import { CASINO_GAMES } from './casinoGames';
@@ -14,11 +17,11 @@ const KIND_LABEL: Record<string, string> = { slots: 'Slots', roulette: 'Roulette
 export function MobileCasino({ top }: { readonly top?: React.ReactNode } = {}) {
   const { navigate } = useApp();
   const [winners, setWinners] = useState<WinnerRow[]>([]);
-  const [slotCount, setSlotCount] = useState<number | null>(null);
+  const [slots, setSlots] = useState<readonly SlotGame[] | null>(null);
   useEffect(() => {
     let cancelled = false;
     loadWinners(10).then((feed) => { if (!cancelled) setWinners(feed.winners); }).catch(() => {});
-    loadSlotGames().then((games) => { if (!cancelled) setSlotCount(games.length); }).catch(() => {});
+    loadSlotGames().then((games) => { if (!cancelled) setSlots(games); }).catch(() => {});
     return () => { cancelled = true; };
   }, []);
   return (
@@ -43,14 +46,23 @@ export function MobileCasino({ top }: { readonly top?: React.ReactNode } = {}) {
         </button>
       ))}
       <WinnersTicker winners={winners} labelFor={(w) => KIND_LABEL[w.kind] || w.memo} empty="No casino wins yet today." />
-      <button type="button" className="mc-feature" onClick={() => navigate('/slots')}>
-        <ProtectedImage src="/assets/slots/wild-jungle.svg" alt="" />
-        <span>
-          <small>Only on OpenPlayers</small>
-          <b>{slotsWording(slotCount).title}</b>
-          <em>Wilds, wheels and clover cash — all playable now.</em>
-          <i>Browse slots →</i>
-        </span>
+      <section className="mc-slots" aria-labelledby="mc-slots-title">
+        <header>
+          <h2 id="mc-slots-title">{slotsWording(slots?.length ?? null).title}</h2>
+          <button type="button" onClick={() => navigate('/slots')}>All slots</button>
+        </header>
+        <div>
+          {(slots ?? []).map((g) => (
+            <button key={g.id} type="button" className="mc-slot" onClick={() => navigate(`/slots/${g.id}`)}>
+              <ProtectedImage src={slotArt(g.id).src} alt="" loading="lazy" decoding="async" />
+              <b>{g.name}</b>
+            </button>
+          ))}
+        </div>
+      </section>
+      <button type="button" className="mc-credit" onClick={() => navigate('/creators')}>
+        <ProtectedImage src={CREATOR_AVATAR} alt="" width={28} height={28} />
+        <span>Every game here is created by <b>{CREATOR_NAME}</b></span>
       </button>
     </div>
   );

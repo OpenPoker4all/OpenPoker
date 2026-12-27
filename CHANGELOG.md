@@ -1,3 +1,23 @@
+## A new casino floor
+
+- **Six slots with their own worlds.** Olympus Gold, Disco Cat, Robo Rush, Clover Cash, Seven Samurai and
+  Wild Jungle each have their own scene, eight illustrated symbols, music and win moments.
+- **Six rebuilt tables.** Real chips on the felt, dealt and turned cards, a wheel that stops on the server's
+  number, tumbling dice and a rocket flight.
+- **Roulette takes several bets in one spin. Blackjack can double down.**
+- **Rules and pays are one tap away** in every game.
+- **Honest wins.** Getting back the stake or less is never celebrated. Reels slow down only for a line that
+  already pays.
+- **Cards move at an unhurried pace.** They glide from the shoe, land and turn, and a total appears only once its
+  card can be read.
+- **A new Jackpot SNG wheel.** It has a slice for every prize and stops on the one the server drew. The prize
+  appears only after the wheel stops.
+- **Prop Bet's empty screen** now offers the three challenges as cards that open the right form.
+- **A lost connection no longer strands a round.** Blackjack and Crash go back to what the server says.
+- **An operator's refund of a Blackjack hand is paid once**, even if the server restarts afterwards.
+- **DansiDanutz is credited as the creator** in the Marketplace, the ecosystem registry, the Creators page,
+  club pages and each game. The six slots are now Marketplace plugins that clubs can show or hide.
+
 ## OpenPlayers in every picture and download
 
 - **The presentation shows today's app.** The login slide and the Poker and Tournaments recordings

@@ -374,7 +374,7 @@ export function createAdminCasinoRoutes({
         if (refund && hand.bet > 0 && addTransaction) {
           balance = addTransaction(targetId, 'blackjack_refund', hand.bet, `Admin blackjack refund: ${reason}`, 'USD', {
             sessionId: hand.sessionId,
-            reference: `bj:admin_refund:${hand.sessionId}`,
+            reference: `bj:end:${hand.sessionId}`, // the hand's one ending, so a restart does not refund it again,
           });
         }
         bjHands.delete(targetId);

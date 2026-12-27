@@ -94,6 +94,29 @@ A paid offer is separate from the listing: the team confirms its price and owner
 Approval, publication and sales are separate, and none of them guarantees income. Publishing makes
 you an independent publisher; it does not give you equity or voting rights in OpenPlayers.
 
+## Original casino games by `DansiDanutz`
+
+Free Play Money plugins, each with its own art, motion and sound. A club shows or hides each one.
+
+| Game | Plugin ID |
+| :--- | :--- |
+| Blackjack | `casino-blackjack` |
+| Roulette | `casino-roulette` |
+| Baccarat | `casino-baccarat` |
+| Dragon Tiger | `casino-dragontiger` |
+| Sic Bo | `casino-sicbo` |
+| Crash | `casino-crash` |
+| Olympus Gold | `slot-olympus-gold` |
+| Disco Cat | `slot-disco-cat` |
+| Robo Rush | `slot-robo-rush` |
+| Clover Cash | `slot-clover-cash` |
+| Seven Samurai | `slot-seven-samurai` |
+| Wild Jungle | `slot-wild-jungle` |
+
+The credit comes from `server/casino-marketplace-plugins.js`. From there it reaches the Marketplace, the
+ecosystem registry (`/api/marketplace/ecosystem`), the public Creators page (`/creators`), club pages and
+each game's own screen. Accounts cannot claim it by choosing the same nickname.
+
 ## Next steps
 
 - See how listings and payments work in the [marketplace guide](MARKETPLACE-GUIDE.md).

@@ -20,6 +20,7 @@ test('each consecutive roulette result aligns with the fixed pointer', () => {
 
 test('Club launch routes and attribution match the Marketplace', () => {
   for (const p of CASINO_MARKETPLACE_PLUGINS) {
-    assert.deepEqual(casinoPluginMeta(p.id), {creator:p.creator,launchPath:p.play_path});
+    const { creator, launchPath } = casinoPluginMeta(p.id);
+    assert.deepEqual({ creator, launchPath }, {creator:p.creator,launchPath:p.play_path});
   }
 });
