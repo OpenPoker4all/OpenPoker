@@ -27,11 +27,23 @@ if [ -f "$LOG" ] && [ "$(wc -c < "$LOG")" -gt 524288 ]; then
   tail -c 131072 "$LOG" > "$LOG.tmp" && mv "$LOG.tmp" "$LOG"
 fi
 
-tmp="$(mktemp)"
-trap 'rm -f "$tmp"' EXIT
-code="$(curl -s -o "$tmp" -w '%{http_code}' --max-time 15 "$URL" 2>/dev/null)" || code=000
-body="$(cat "$tmp" 2>/dev/null || true)"
-prev="$(cat "$STATE" 2>/dev/null || echo unknown)"
+# No temporary file: with a full disk here, a healthy site would look down.
+answer="$(curl -s -w '\n%{http_code}' --max-time 15 "$URL" 2>/dev/null)" || answer=$'\n000'
+code="${answer##*$'\n'}"
+body="${answer%$'\n'*}"
+prev="$(cat "$STATE" 2>/dev/null || true)"
+prev="${prev:-unknown}" # A full disk leaves an empty state file.
+
+# Save a state. A value of the same length is written over the old one, which works on a full disk.
+save() {
+  local old; old="$(cat "$1" 2>/dev/null || true)"
+  [ "$old" = "$2" ] && return 0
+  if [ "${#old}" = "${#2}" ]; then { printf '%s\n' "$2" 1<>"$1"; } 2>/dev/null; else { printf '%s\n' "$2" > "$1"; } 2>/dev/null; fi
+  [ "$(cat "$1" 2>/dev/null)" = "$2" ]
+}
+
+# True in one of the twelve checks an hour, for alerts that cannot remember they were sent.
+hourly() { [ "$((10#${DANGGRO_MINUTE:-$(date +%M)}))" -lt 5 ]; }
 
 alert() {
   local message="$1"
@@ -48,25 +60,41 @@ alert() {
   fi
 }
 
+# Report a change once. When it cannot be saved it would repeat at every check, so then only hourly.
+report_change() {
+  if save "$1" "$2"; then
+    [ -z "$3" ] || alert "$3"
+  elif hourly; then
+    alert "${3:-WARN} (the uptime check cannot save its state, so this repeats hourly)"
+  fi
+}
+
 if [ "$code" = "200" ]; then
-  if [ "$prev" != "200" ] && [ "$prev" != "unknown" ]; then
-    alert "RECOVERED — $URL is answering again"
+  if [ "$prev" != "200" ]; then
+    message="RECOVERED — $URL is answering again"
+    [ "$prev" = "unknown" ] && message=""
+    report_change "$STATE" 200 "$message"
   fi
   warnings="$(printf '%s' "$body" | python3 -c 'import json,sys; d=json.load(sys.stdin); print("; ".join(d.get("warnings") or []))' 2>/dev/null || true)"
-  prev_warn="$(cat "$STATE.warn" 2>/dev/null || true)"
-  if [ -n "$warnings" ] && [ "$warnings" != "$prev_warn" ]; then
-    alert "WARN — $warnings"
-  elif [ -z "$warnings" ] && [ -n "$prev_warn" ]; then
-    alert "OK — warnings cleared"
+  # Only a checksum of fixed length is kept; zeros mean no warnings.
+  none=0000000000
+  mark="$none"
+  [ -z "$warnings" ] || mark="$(printf '%010d' "$(printf '%s' "$warnings" | cksum | cut -d' ' -f1)")"
+  prev_mark="$(cat "$STATE.warn" 2>/dev/null || true)"
+  if [ "$mark" != "${prev_mark:-$none}" ]; then
+    message="WARN — $warnings"
+    [ -n "$warnings" ] || message="OK — warnings cleared"
+    report_change "$STATE.warn" "$mark" "$message"
   fi
-  printf '%s\n' "$warnings" > "$STATE.warn"
-  echo 200 > "$STATE"
   exit 0
 fi
 
-echo "$(date -Is) code=$code prev=$prev" >> "$LOG"
+{ echo "$(date -Is) code=$code prev=$prev" >> "$LOG"; } 2>/dev/null
 if [ "$prev" = "200" ] || [ "$prev" = "unknown" ]; then
+  # An outage is reported even when it cannot be saved: repeats are better than silence.
+  save "$STATE" "$code"
   alert "DOWN — $URL returned $code"
+else
+  save "$STATE" "$code"
 fi
-echo "$code" > "$STATE"
 exit 1

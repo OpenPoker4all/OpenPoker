@@ -6,6 +6,8 @@
 //  - only declared events and declared property keys are stored, so card content,
 //    credentials and free text cannot leak in by accident;
 //  - every summary splits human and bot activity.
+import { BOT_ROW_RETENTION_MS } from './bot-row-retention.js';
+
 export const EVENT_VERSION = 1;
 
 /** Declared events and the only property keys each may carry. */
@@ -93,7 +95,9 @@ export function createProductEvents(db) {
       if (row.is_bot) bucket.bot += row.count; else bucket.human += row.count;
       bucket.total += row.count;
     }
-    return { version: EVENT_VERSION, since, days, events };
+    // Older bot rows are gone (bot-row-retention.js), so the bot counts start later than the human ones.
+    const botSince = new Date(Math.max(Date.parse(since), now.getTime() - BOT_ROW_RETENTION_MS)).toISOString();
+    return { version: EVENT_VERSION, since, botSince, days, events };
   }
 
   function prune({ now = new Date(), retentionDays = RETENTION_DAYS } = {}) {
