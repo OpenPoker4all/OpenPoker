@@ -351,3 +351,15 @@ Use the repository containing the exact `GIT_SHA`; confirm intended recipients c
 that commit. The image build refuses an unset repository and checks the bundled source
 link and notices. It does not verify remote access or publish source.
 See [licensing](../docs/LICENSING.md) for source obligations and archive builds.
+
+### Optional owner service waiver
+
+With enforced billing, set `OWNER_SERVICE_WAIVER_USER_ID` to the verified numeric
+ID of one existing platform administrator. Leave it unset to disable. Restart
+after changing it. The waiver covers Organizer and Creator access, Squeeze 3D
+and first-party hosting fees. It creates no cash, chips, service credits,
+welcome gifts or third-party licenses. Paid records keep their original dates.
+A renewal due while covered stops without a debit. Review renewal preferences
+when removing coverage. Startup logs the waiver in audit_log and waived hosting
+fees have zero-value ledger entries with owner_waiver and waived_cents metadata.
+Authentication, operator certificates and publisher approval remain required.

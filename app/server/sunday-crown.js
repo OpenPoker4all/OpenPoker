@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { membershipSource } from './owner-waiver.js';
 import { randomUUID } from 'node:crypto';
 
 const bucharest = new Intl.DateTimeFormat('en-CA', {
@@ -92,7 +93,7 @@ export function enableSundayCrown(db, ownerId, firstSunday, now = Date.now()) {
 export function publishSundayCrowns(db, now = Date.now()) {
   const stamp = new Date(now).toISOString();
   const due = db.prepare(`SELECT s.* FROM sunday_crown_series s JOIN users u ON u.id=s.owner_id
-    JOIN organizer_billing_memberships m ON m.user_id=s.owner_id AND m.role='organizer'
+    JOIN ${membershipSource(db)} m ON m.user_id=s.owner_id AND m.role='organizer'
     WHERE s.enabled=1 AND u.banned=0 AND u.deleted_at IS NULL AND m.active=1
     AND julianday(m.expires_at)>julianday(?) AND (s.last_start IS NULL OR s.last_start<=?)`).all(stamp,stamp);
   for (const {owner_id:owner,first_sunday:first} of due) {
@@ -150,7 +151,7 @@ export function upcomingSundayCrowns(db, now = Date.now()) {
     JOIN tournaments t ON t.id=e.tournament_id AND t.owner_id=e.owner_id
     JOIN tournament_invites i ON i.tournament_id=t.id
     JOIN users u ON u.id=e.owner_id AND u.banned=0 AND u.deleted_at IS NULL
-    JOIN organizer_billing_memberships m ON m.user_id=e.owner_id AND m.role='organizer' AND m.active=1
+    JOIN ${membershipSource(db)} m ON m.user_id=e.owner_id AND m.role='organizer' AND m.active=1
       AND julianday(m.expires_at)>julianday(?)
     JOIN organizer_club_slugs sl ON sl.owner_id=e.owner_id
     ${profiles ? 'LEFT JOIN organizer_club_profiles cp ON cp.owner_id=e.owner_id' : ''}

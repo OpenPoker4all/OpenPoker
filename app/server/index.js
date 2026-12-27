@@ -1142,7 +1142,8 @@ function clubBlocksTable(row,userId) {
   return row?.private && !row.play_money && db.prepare('SELECT 1 FROM organizer_club_profiles WHERE owner_id=?').get(row.owner_id) && !organizerClubs.canEnter(row.owner_id,userId);
 }
 
-const organizerBilling = createOrganizerBilling({ db, mode: process.env.GGPOKER_USAGE_BILLING || 'off',
+const organizerBilling = createOrganizerBilling({ db,
+  ownerWaiverId: /^[1-9]\d*$/.test(process.env.OWNER_SERVICE_WAIVER_USER_ID ?? '') ? Number(process.env.OWNER_SERVICE_WAIVER_USER_ID) : null, mode: process.env.GGPOKER_USAGE_BILLING || 'off',
   onOrganizerMembership: (grant) => {
     const owner = db.prepare('SELECT nick FROM users WHERE id=?').get(grant.organizerId);
     const at = new Date().toISOString();

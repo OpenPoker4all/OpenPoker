@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { membershipSource } from './owner-waiver.js';
 import { crownChampions, crownLeaderboard, publicSundayCrowns } from './sunday-crown.js';
 import { ensureOrganizerBadge } from './organizer-chip-badges.js';
 import { cashRakeConfig } from './cash-rake.js';
@@ -201,7 +202,7 @@ export function createTenantSubdomains({
   }
 
   function setPluginVisibility(ownerId, productId, visible) {
-    const active = db.prepare("SELECT 1 FROM organizer_billing_memberships WHERE user_id=? AND role='organizer' AND active=1 AND julianday(expires_at)>julianday(?)").get(ownerId, stamp());
+    const active = db.prepare(`SELECT 1 FROM ${membershipSource(db)} WHERE user_id=? AND role='organizer' AND active=1 AND julianday(expires_at)>julianday(?)`).get(ownerId, stamp());
     if (!active) throw Object.assign(new Error('Active Organizer membership required.'), { status: 403 });
     if (typeof visible !== 'boolean' || typeof productId !== 'string') throw Object.assign(new Error('Invalid plugin selection.'), { status: 400 });
     if (visible) {
@@ -219,7 +220,7 @@ export function createTenantSubdomains({
     const actor = Math.trunc(Number(actorId));
     if (!Number.isSafeInteger(id) || id < 1) throw Object.assign(new Error('Invalid ownerId.'), { status: 400 });
     if (actor !== id) throw Object.assign(new Error('Only the club owner can change the casino website URL.'), { status: 403 });
-    const membership = db.prepare("SELECT 1 FROM organizer_billing_memberships WHERE user_id=? AND role='organizer' AND active=1 AND julianday(expires_at)>julianday(?)").get(id, stamp());
+    const membership = db.prepare(`SELECT 1 FROM ${membershipSource(db)} WHERE user_id=? AND role='organizer' AND active=1 AND julianday(expires_at)>julianday(?)`).get(id, stamp());
     if (!membership) throw Object.assign(new Error('Active Organizer membership required to configure your casino website.'), { status: 403 });
     const check = validateClubSlug(slug);
     if (!check.ok) throw Object.assign(new Error(check.error), { status: 400 });
@@ -318,7 +319,7 @@ export function createTenantSubdomains({
   };
 
   /** The organizer's paid or free-week membership while it runs; without one the club's casino is paused. */
-  const activeOrganizerMembership = (ownerId) => db.prepare("SELECT expires_at FROM organizer_billing_memberships WHERE user_id=? AND role='organizer' AND active=1 AND julianday(expires_at)>julianday(?)").get(ownerId, stamp());
+  const activeOrganizerMembership = (ownerId) => db.prepare(`SELECT expires_at FROM ${membershipSource(db)} WHERE user_id=? AND role='organizer' AND active=1 AND julianday(expires_at)>julianday(?)`).get(ownerId, stamp());
 
   /**
    * Name and address of a club's own link, for its page head and install manifest; null when no club owns it.

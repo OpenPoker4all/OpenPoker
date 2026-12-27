@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { membershipSource } from './owner-waiver.js';
 const DAY = 86_400_000;
 import { validClubEntryFee } from './club-entry-price.js';
 import { createTenantSubdomains } from './tenant-subdomains.js';
@@ -118,7 +119,7 @@ export function createOrganizerClubs({ db, now = Date.now }) {
   const activeUser = (userId) => db.prepare(`SELECT id,nick,avatar,country FROM users WHERE id=? AND banned=0 AND deleted_at IS NULL AND ${NON_GUEST}`).get(id(userId));
   const activeOrganizer = (ownerId) => {
     const user = activeUser(ownerId);
-    const membership = user && db.prepare("SELECT 1 FROM organizer_billing_memberships WHERE user_id=? AND role='organizer' AND active=1 AND julianday(expires_at)>julianday(?)").get(ownerId, stamp());
+    const membership = user && db.prepare(`SELECT 1 FROM ${membershipSource(db)} WHERE user_id=? AND role='organizer' AND active=1 AND julianday(expires_at)>julianday(?)`).get(ownerId, stamp());
     if (!membership) fail('Active organizer membership required.', 403, 'organizer_inactive');
     return user;
   };
@@ -152,7 +153,7 @@ export function createOrganizerClubs({ db, now = Date.now }) {
   function directory({ limit = 20, offset = 0, search = '', rank = true } = {}) {
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100 || !Number.isSafeInteger(offset) || offset < 0) fail('Invalid pagination.');
     search = typeof search === 'string' ? search.trim().toLowerCase().slice(0, 100) : '';
-    let rows = db.prepare(`SELECT m.user_id owner_id FROM organizer_billing_memberships m JOIN users u ON u.id=m.user_id
+    let rows = db.prepare(`SELECT m.user_id owner_id FROM ${membershipSource(db)} m JOIN users u ON u.id=m.user_id
       WHERE m.role='organizer' AND m.active=1 AND julianday(m.expires_at)>julianday(?) AND u.banned=0 AND u.deleted_at IS NULL AND ${NON_GUEST.replaceAll('login', 'u.login')}`).all(stamp()).map((row) => publicInfo(row.owner_id));
     if (search) rows = rows.filter((row) => `${row.nick} ${row.name} ${row.description} ${row.country}`.toLowerCase().includes(search));
     rows.sort((a, b) => (rank ? Number(b.pluginsUsed > 0) - Number(a.pluginsUsed > 0) || b.score - a.score : 0) || a.ownerId - b.ownerId);
@@ -264,7 +265,7 @@ export function createOrganizerClubs({ db, now = Date.now }) {
         SELECT f.organizer_id,f.user_id,f.started_at FROM organizer_club_free_weeks f WHERE NOT EXISTS
           (SELECT 1 FROM organizer_club_members n WHERE n.organizer_id=f.organizer_id AND n.user_id=f.user_id)) m
       JOIN users u ON u.id=m.organizer_id
-      JOIN organizer_billing_memberships b ON b.user_id=u.id AND b.role='organizer'
+      JOIN ${membershipSource(db)} b ON b.user_id=u.id AND b.role='organizer'
       JOIN organizer_club_slugs s ON s.owner_id=u.id
       LEFT JOIN organizer_club_profiles p ON p.owner_id=u.id
       WHERE m.user_id=? AND ${clubAccessSql('m.organizer_id', 'm.user_id')} AND m.organizer_id<>m.user_id

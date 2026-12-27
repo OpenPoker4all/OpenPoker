@@ -411,3 +411,32 @@ test('cancelling a legacy refund restores the restricted part of that reservatio
     (2,'credit_refund_cancelled',300,'credit-refund:legacy:cancel','2026-02-02')`);
   assert.throws(()=>b.reserveCreditRefund({userId:2,actor:1,reason:'test',originalReference:'spent',amountCents:1,requestId:'blocked'}),/paid service credits/);
 });
+
+test('owner waiver covers hosting and both roles without credits, survives expiry and follows admin revocation', () => {
+  const f = fixture();
+  f.db.exec('UPDATE users SET is_admin=1 WHERE id=2');
+  const options = { db:f.db, now:f.now, mode:'enforce' };
+  assert.equal(createOrganizerBilling(options).membershipActive(2,'contributor'),false);
+  const b = createOrganizerBilling({...options, ownerWaiverId:2});
+  assert.equal(b.membershipActive(1,'organizer'),false);
+  assert.equal(b.membershipActive(2,'contributor'),true);
+  assert.equal(f.db.prepare("SELECT COUNT(*) AS n FROM temp.effective_service_memberships WHERE user_id=2").get().n,2);
+  assert.equal(b.membershipActive(2,'organizer'),true);
+  assert.equal(b.account(2).organizer_free_week.available,false);
+  assert.throws(()=>b.startFreeWeek({userId:2}),/covered/);
+  assert.equal(b.squeeze3dAccount(2).entitlement.active,true);
+  b.setup({userId:2, kind:'cash', resourceId:'owner-table', idempotencyKey:'owner-setup', create:()=>({id:'owner-table'})});
+  assert.equal(b.history(2)[0].amount_cents,0);
+  assert.equal(JSON.parse(b.history(2)[0].metadata).owner_waiver,true);
+  assert.equal(b.account(2).balance_cents,0);
+  b.startCash({userId:2,tableId:"owner-table",idempotencyKey:"owner-hour"});
+  assert.equal(b.account(2).cash_usage.paid_hours,0);
+  assert.throws(()=>b.subscribe({userId:2,role:'organizer',idempotencyKey:'owner-subscribe'}),/covered/);
+  assert.equal(b.welcome(2).length,0);
+  f.db.exec('UPDATE users SET banned=1 WHERE id=2');
+  assert.equal(b.membershipActive(2,'contributor'),false);
+  assert.equal(f.db.prepare('SELECT COUNT(*) AS n FROM temp.effective_service_memberships').get().n,0);
+  f.db.exec('UPDATE users SET banned=0,is_admin=0 WHERE id=2');
+  assert.equal(b.membershipActive(2,'organizer'),false);
+  assert.equal(b.squeeze3dAccount(2).entitlement.active,false);
+});

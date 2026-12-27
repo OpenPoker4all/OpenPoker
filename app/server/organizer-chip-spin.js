@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { membershipSource } from './owner-waiver.js';
 import { spinPayouts } from './spin.js';
 import { organizerSpinOutcome } from './organizer-spin-prizes.js';
 
@@ -38,7 +39,7 @@ export function createOrganizerChipSpin({ db, chips }) {
     integer(organizerId, 'organizerId'); stake = integer(stake, 'stake');
     const cfg = table(tableId);
     if (!cfg || cfg.owner_id !== organizerId || cfg.private !== 1 || cfg.chip_economy !== 1 || cfg.game !== 'spingold' || cfg.min_buyin !== stake || cfg.max_buyin !== stake) fail('Owned private organizer-chip Spin table required.', 409, 'spin_table_ineligible');
-    const membership = db.prepare("SELECT expires_at FROM organizer_billing_memberships WHERE user_id=? AND role='organizer' AND active=1").get(organizerId);
+    const membership = db.prepare(`SELECT expires_at FROM ${membershipSource(db)} WHERE user_id=? AND role='organizer' AND active=1`).get(organizerId);
     if (!membership || Date.parse(membership.expires_at) <= Date.now()) fail('Active organizer membership required.', 402, 'membership_required');
     spinPayouts(stake);
     return cfg;
