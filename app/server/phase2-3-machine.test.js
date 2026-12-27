@@ -9,6 +9,7 @@ import { createOrganizerBilling } from './organizer-billing.js';
 import { createTenantSubdomains } from './tenant-subdomains.js';
 import { createOrganizerClubs } from './organizer-clubs.js';
 import { createMarketplaceAutomation, usdCentsToStableUnits } from './marketplace-automation.js';
+import { unmatchedPayments } from './marketplace-unmatched-payments.js';
 import { getSlotPlugin, listSlotPlugins, spinSlotPlugin, validateSlotPluginManifest, verifySlotPluginRtp } from './slot-plugin-sdk.js';
 import { createWorldBridge, normalizeWorldOrigin } from './world-bridge.js';
 import { createClubSubscriptions } from './club-subscriptions.js';
@@ -264,6 +265,19 @@ for (const settlement of ['webhook', 'receipt']) test(`creator checkout requires
   assert.equal(tenant.marketPlugins(2).find(p => p.id === buy.productId).visible,0);
   tenant.setPluginVisibility(2,buy.productId,true);
   assert.equal(tenant.marketPlugins(2).find(p => p.id === buy.productId).visible,1);
+  // Money that arrived but could not be applied is kept once; the payment that settled the order is not listed.
+  const extra = {...receipt,id:'33333333-3333-4333-8333-333333333333',transactionId:'chain-second',amountReceivedBaseUnits:'10000456'};
+  receipts=[receipt,extra,{...extra,id:'44444444-4444-4444-8444-444444444444',test:true}];
+  byReference=[];
+  f.advance(300000);
+  assert.equal(await reader.reconcileCreatorPayments(),0);
+  assert.equal(await reader.reconcileCreatorPayments(),0);
+  assert.throws(()=>deliver({orderId:extra.id,transactionId:'chain-second'}),/different details/);
+  assert.throws(()=>deliver({orderId:'55555555-5555-4555-8555-555555555555',transactionId:'chain-third',amountReceivedBaseUnits:'5000000'}),/amount/);
+  assert.deepEqual(unmatchedPayments(db).map(p=>[p.transaction_id,p.problem,p.received_cents,p.order_id,p.creator_name]),[
+    ['chain-third','second_payment',500,checkout.order.id,'CreatorLab'],['chain-second','second_payment',1000,checkout.order.id,'CreatorLab']]);
+  db.exec('DROP TABLE marketplace_commerce_events');
+  assert.throws(()=>deliver({orderId:'66666666-6666-4666-8666-666666666666',transactionId:'chain-fourth',amountReceivedBaseUnits:'5000000'}),/amount/,'a failed record keeps the answer');
   assert.equal(tenant.marketPlugins(4).some(p => p.id === buy.productId), false);
   assert.ok(tenant.marketPlugins(4).every(p => p.creator === 'DansiDanutz' && !p.visible));
   db.close();

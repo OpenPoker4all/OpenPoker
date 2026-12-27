@@ -2,6 +2,7 @@
 // Super Admin NervixPay Merchant & Marketplace Operations Console.
 // Stores only non-secret runtime settings in SQLite; never reads or exposes secret keys/tokens.
 import { clubRefundAmounts, ensureClubEntryRefunds, refundClubEntry } from './club-entry-refund.js';
+import { unmatchedPayments } from './marketplace-unmatched-payments.js';
 import { ensureClubPaymentReviews, receivedCents, resolveClubPaymentReview } from './club-payment-review.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -289,6 +290,7 @@ export function createAdminNervixPayRoutes({
           marketplaceOrders,
           clubEntryOrders,
           clubPaymentReviews,
+          unmatchedMarketplacePayments: unmatchedPayments(db),
           webhookReceipts,
           commerceEvents,
           orderCounts: {

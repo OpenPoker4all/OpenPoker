@@ -77,6 +77,12 @@ export type ClubPaymentReview = {
   resolution: 'refunded' | 'dismissed' | null; reference: string | null; reason: string | null; resolved_at: string | null;
 };
 
+export type UnmatchedMarketplacePayment = {
+  id: number; found_at: string; order_id: string; payment_id: string; transaction_id: string; network: string | null; token: string | null;
+  amount_base_units: string; paid_at: string | null; problem: 'second_payment' | 'wrong_payment'; received_cents: number | null;
+  product_id: string | null; price_cents: number | null; buyer_login: string | null; creator_name: string | null;
+};
+
 export type NervixPayOverview = {
   runtimeConfig: NervixPayRuntimeConfig;
   secretsStatus: {
@@ -92,6 +98,7 @@ export type NervixPayOverview = {
   marketplaceOrders: any[];
   clubEntryOrders: any[];
   clubPaymentReviews: ClubPaymentReview[];
+  unmatchedMarketplacePayments: UnmatchedMarketplacePayment[];
   webhookReceipts: any[];
   commerceEvents: any[];
   orderCounts: {

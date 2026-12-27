@@ -5,6 +5,7 @@ import { actionFailedToast, reconcileFailure } from '../lib/adminActionToast';
 import { NervixPayConnection } from './NervixPayConnection';
 import { AdminClubRefund } from './AdminClubRefund';
 import { AdminClubPaymentReviews } from './AdminClubPaymentReviews';
+import { AdminUnmatchedPayments } from './AdminUnmatchedPayments';
 
 export function AdminNervixPay({ onOpenMarketplace }: { onOpenMarketplace?: () => void }) {
   const { toast } = useApp();
@@ -298,6 +299,7 @@ export function AdminNervixPay({ onOpenMarketplace }: { onOpenMarketplace?: () =
           </div>
 
           <AdminClubPaymentReviews reviews={data?.clubPaymentReviews || []} busy={busy} run={run} />
+          <AdminUnmatchedPayments payments={data?.unmatchedMarketplacePayments || []} />
 
           <div className="own-card" style={{ padding: 0 }}>
             <div style={{ padding: '10px 14px' }}><strong>Club Entry Orders ({clubOrders.length})</strong></div>
