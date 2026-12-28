@@ -1970,5 +1970,437 @@
   "Find any recorded hand by player, table, tournament, date or pot.": {
     "en": "Find any recorded hand by player, table, tournament, date or pot.",
     "ro": "Găsește orice mână înregistrată după jucător, masă, turneu, dată sau pot."
+  },
+  "Open hand": {
+    "en": "Open hand",
+    "ro": "Deschide mâna"
+  },
+  "Find anything": {
+    "en": "Find anything",
+    "ro": "Caută orice"
+  },
+  "The search failed.": {
+    "en": "The search failed.",
+    "ro": "Căutarea nu a reușit."
+  },
+  "Nothing has this ID or name.": {
+    "en": "Nothing has this ID or name.",
+    "ro": "Nimic nu are acest ID sau nume."
+  },
+  "Email matches": {
+    "en": "Email matches",
+    "ro": "Emailul se potrivește"
+  },
+  "Any ID, name, login or email": {
+    "en": "Any ID, name, login or email",
+    "ro": "Orice ID, nume, cont sau email"
+  },
+  "Hand": {
+    "en": "Hand",
+    "ro": "Mână"
+  },
+  "Transaction": {
+    "en": "Transaction",
+    "ro": "Tranzacție"
+  },
+  "Marketplace order": {
+    "en": "Marketplace order",
+    "ro": "Comandă din magazin"
+  },
+  "Club entry order": {
+    "en": "Club entry order",
+    "ro": "Comandă de intrare în club"
+  },
+  "Player report": {
+    "en": "Player report",
+    "ro": "Raport despre un jucător"
+  },
+  "Support request": {
+    "en": "Support request",
+    "ro": "Cerere de ajutor"
+  },
+  "Mission": {
+    "en": "Mission",
+    "ro": "Misiune"
+  },
+  "Setting": {
+    "en": "Setting",
+    "ro": "Setare"
+  },
+  "Unknown error": {
+    "en": "Unknown error",
+    "ro": "Eroare necunoscută"
+  },
+  "Banned": {
+    "en": "Banned",
+    "ro": "Blocat"
+  },
+  "Deleted": {
+    "en": "Deleted",
+    "ro": "Șters"
+  },
+  "Put in": {
+    "en": "Put in",
+    "ro": "A pus"
+  },
+  "Won by": {
+    "en": "Won by",
+    "ro": "Câștigată de"
+  },
+  "entered the event": {
+    "en": "entered the event",
+    "ro": "s-a înscris la eveniment"
+  },
+  "reported": {
+    "en": "reported",
+    "ro": "a raportat"
+  },
+  "Asked for help": {
+    "en": "Asked for help",
+    "ro": "A cerut ajutor"
+  },
+  "Signed in": {
+    "en": "Signed in",
+    "ro": "S-a conectat"
+  },
+  "Account created": {
+    "en": "Account created",
+    "ro": "Cont creat"
+  },
+  "by": {
+    "en": "by",
+    "ro": "de"
+  },
+  "The history could not be loaded.": {
+    "en": "The history could not be loaded.",
+    "ro": "Istoricul nu a putut fi încărcat."
+  },
+  "Older hands are still being added to this list.": {
+    "en": "Older hands are still being added to this list.",
+    "ro": "Mâinile mai vechi se adaugă încă în listă."
+  },
+  "Older changes are still being added to this list.": {
+    "en": "Older changes are still being added to this list.",
+    "ro": "Modificările mai vechi se adaugă încă în listă."
+  },
+  "Nothing is recorded here.": {
+    "en": "Nothing is recorded here.",
+    "ro": "Nu este înregistrat nimic aici."
+  },
+  "Show older": {
+    "en": "Show older",
+    "ro": "Arată mai vechi"
+  },
+  "Show only": {
+    "en": "Show only",
+    "ro": "Arată doar"
+  },
+  "Money": {
+    "en": "Money",
+    "ro": "Bani"
+  },
+  "Event entries": {
+    "en": "Event entries",
+    "ro": "Înscrieri la evenimente"
+  },
+  "Reports": {
+    "en": "Reports",
+    "ro": "Rapoarte"
+  },
+  "Support": {
+    "en": "Support",
+    "ro": "Ajutor"
+  },
+  "Sign-ins": {
+    "en": "Sign-ins",
+    "ro": "Conectări"
+  },
+  "Changes and actions": {
+    "en": "Changes and actions",
+    "ro": "Modificări și acțiuni"
+  },
+  "Everything": {
+    "en": "Everything",
+    "ro": "Tot"
+  },
+  "The versions could not be loaded.": {
+    "en": "The versions could not be loaded.",
+    "ro": "Versiunile nu au putut fi încărcate."
+  },
+  "No change has been recorded yet.": {
+    "en": "No change has been recorded yet.",
+    "ro": "Nu a fost înregistrată nicio modificare."
+  },
+  "What it was before is not recorded.": {
+    "en": "What it was before is not recorded.",
+    "ro": "Valorile dinainte nu sunt înregistrate."
+  },
+  "Same as now.": {
+    "en": "Same as now.",
+    "ro": "La fel ca acum."
+  },
+  "Older versions are not recorded.": {
+    "en": "Older versions are not recorded.",
+    "ro": "Versiunile mai vechi nu sunt înregistrate."
+  },
+  "Version put back": {
+    "en": "Version put back",
+    "ro": "Versiune readusă"
+  },
+  "Not put back": {
+    "en": "Not put back",
+    "ro": "Versiunea nu a fost readusă"
+  },
+  "Versions": {
+    "en": "Versions",
+    "ro": "Versiuni"
+  },
+  "Saved": {
+    "en": "Saved",
+    "ro": "Salvat"
+  },
+  "Created": {
+    "en": "Created",
+    "ro": "Creat"
+  },
+  "Before the first recorded change": {
+    "en": "Before the first recorded change",
+    "ro": "Înainte de prima modificare înregistrată"
+  },
+  "Put this version back": {
+    "en": "Put this version back",
+    "ro": "Readu această versiune"
+  },
+  "Put this version back?": {
+    "en": "Put this version back?",
+    "ro": "Readuci această versiune?"
+  },
+  "History and versions": {
+    "en": "History and versions",
+    "ro": "Istoric și versiuni"
+  },
+  "Casino settings": {
+    "en": "Casino settings",
+    "ro": "Setări cazinou"
+  },
+  "Blinds and antes are in": {
+    "en": "Blinds and antes are in",
+    "ro": "Blindurile și ante-urile sunt puse"
+  },
+  "The hand is over": {
+    "en": "The hand is over",
+    "ro": "Mâna s-a încheiat"
+  },
+  "No board": {
+    "en": "No board",
+    "ro": "Fără cărți comune"
+  },
+  "Bot": {
+    "en": "Bot",
+    "ro": "Bot"
+  },
+  "No cards recorded": {
+    "en": "No cards recorded",
+    "ro": "Cărțile nu sunt înregistrate"
+  },
+  "Every card was dealt once": {
+    "en": "Every card was dealt once",
+    "ro": "Fiecare carte a fost împărțită o singură dată"
+  },
+  "The bets add up to the pot": {
+    "en": "The bets add up to the pot",
+    "ro": "Mizele corespund cu potul"
+  },
+  "The payout and the fee add up to the pot": {
+    "en": "The payout and the fee add up to the pot",
+    "ro": "Plata și comisionul corespund cu potul"
+  },
+  "Every action fits what the player put in": {
+    "en": "Every action fits what the player put in",
+    "ro": "Fiecare acțiune corespunde cu ce a pus jucătorul"
+  },
+  "Hand replay": {
+    "en": "Hand replay",
+    "ro": "Reluarea mâinii"
+  },
+  "One step back": {
+    "en": "One step back",
+    "ro": "Un pas înapoi"
+  },
+  "One step forward": {
+    "en": "One step forward",
+    "ro": "Un pas înainte"
+  },
+  "Step of the hand": {
+    "en": "Step of the hand",
+    "ro": "Pasul mâinii"
+  },
+  "Checks of this record": {
+    "en": "Checks of this record",
+    "ro": "Verificările acestei înregistrări"
+  },
+  "Before the flop": {
+    "en": "Before the flop",
+    "ro": "Înainte de flop"
+  },
+  "Flop": {
+    "en": "Flop",
+    "ro": "Flop"
+  },
+  "Turn": {
+    "en": "Turn",
+    "ro": "Turn"
+  },
+  "River": {
+    "en": "River",
+    "ro": "River"
+  },
+  "folds": {
+    "en": "folds",
+    "ro": "aruncă cărțile"
+  },
+  "checks": {
+    "en": "checks",
+    "ro": "dă check"
+  },
+  "calls": {
+    "en": "calls",
+    "ro": "plătește"
+  },
+  "bets": {
+    "en": "bets",
+    "ro": "pariază"
+  },
+  "raises to": {
+    "en": "raises to",
+    "ro": "ridică la"
+  },
+  "takes back": {
+    "en": "takes back",
+    "ro": "ia înapoi"
+  },
+  "Not enough recorded": {
+    "en": "Not enough recorded",
+    "ro": "Date insuficiente"
+  },
+  "Earlier versions": {
+    "en": "Earlier versions",
+    "ro": "Versiuni anterioare"
+  },
+  "Timeline": {
+    "en": "Timeline",
+    "ro": "Cronologie"
+  },
+  "Hand unavailable": {
+    "en": "Hand unavailable",
+    "ro": "Mână indisponibilă"
+  },
+  "Name": {
+    "en": "Name",
+    "ro": "Nume"
+  },
+  "Enabled": {
+    "en": "Enabled",
+    "ro": "Activ"
+  },
+  "Start at": {
+    "en": "Start at",
+    "ro": "Începe la"
+  },
+  "Max players": {
+    "en": "Max players",
+    "ro": "Jucători maximum"
+  },
+  "Table size": {
+    "en": "Table size",
+    "ro": "Mărimea mesei"
+  },
+  "Fee": {
+    "en": "Fee",
+    "ro": "Comision"
+  },
+  "Title": {
+    "en": "Title",
+    "ro": "Titlu"
+  },
+  "Rake percent": {
+    "en": "Rake percent",
+    "ro": "Procent comision"
+  },
+  "Rake cap": {
+    "en": "Rake cap",
+    "ro": "Plafon comision"
+  },
+  "Balance after": {
+    "en": "Balance after",
+    "ro": "Sold după"
+  },
+  "Players have entered or the event has started. Change it with Edit.": {
+    "en": "Players have entered or the event has started. Change it with Edit.",
+    "ro": "Jucătorii s-au înscris sau evenimentul a început. Modifică-l cu Editare."
+  },
+  "This event has fixed rules.": {
+    "en": "This event has fixed rules.",
+    "ro": "Acest eveniment are reguli fixe."
+  },
+  "This belongs to an organizer, who manages it.": {
+    "en": "This belongs to an organizer, who manages it.",
+    "ro": "Aparține unui organizator, care îl administrează."
+  },
+  "Someone saved a newer version meanwhile. Look at the list again.": {
+    "en": "Someone saved a newer version meanwhile. Look at the list again.",
+    "ro": "Între timp cineva a salvat o versiune mai nouă. Uită-te din nou la listă."
+  },
+  "Small blind": {
+    "en": "Small blind",
+    "ro": "Blind mic"
+  },
+  "Big blind": {
+    "en": "Big blind",
+    "ro": "Blind mare"
+  },
+  "Smallest buy-in": {
+    "en": "Smallest buy-in",
+    "ro": "Intrare minimă"
+  },
+  "Largest buy-in": {
+    "en": "Largest buy-in",
+    "ro": "Intrare maximă"
+  },
+  "Play the hand": {
+    "en": "Play the hand",
+    "ro": "Redă mâna"
+  },
+  "The open form has changes that are not saved. Save or undo them before putting a version back.": {
+    "en": "The open form has changes that are not saved. Save or undo them before putting a version back.",
+    "ro": "Formularul deschis are modificări nesalvate. Salvează-le sau anulează-le înainte de a reveni la o versiune."
+  },
+  "Only the end of this hand can be shown, not each step.": {
+    "en": "Only the end of this hand can be shown, not each step.",
+    "ro": "Se poate arăta doar finalul acestei mâini, nu fiecare pas."
+  },
+  "Jackpot": {
+    "en": "Jackpot",
+    "ro": "Jackpot"
+  },
+  "Every action": {
+    "en": "Every action",
+    "ro": "Fiecare acțiune"
+  },
+  "Everyone else folded": {
+    "en": "Everyone else folded",
+    "ro": "Toți ceilalți au renunțat"
+  },
+  "Showdown": {
+    "en": "Showdown",
+    "ro": "Arătarea cărților"
+  },
+  "What it was when it was removed is not recorded.": {
+    "en": "What it was when it was removed is not recorded.",
+    "ro": "Nu este înregistrat cum era când a fost eliminat."
+  },
+  "Its start time has passed. Create a new event instead.": {
+    "en": "Its start time has passed. Create a new event instead.",
+    "ro": "Ora de start a trecut. Creează un eveniment nou."
   }
 }

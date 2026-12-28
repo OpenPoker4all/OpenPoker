@@ -16,7 +16,7 @@ const GAME_LABELS: Record<string, string> = {
   propbet: 'House & Player Prop Bets',
 };
 
-export function AdminCasino() {
+export function AdminCasino({ onDirtyChange }: { onDirtyChange: (isDirty: boolean) => void }) {
   const { toast } = useApp();
   const [data, setData] = useState<any | null>(null);
   const [cfg, setCfg] = useState<CasinoConfig | null>(null);
@@ -37,6 +37,8 @@ export function AdminCasino() {
   }, [toast]);
 
   useEffect(() => { void load(); }, [load]);
+  const isDirty = cfg !== null && JSON.stringify(cfg) !== JSON.stringify(data?.config);
+  useEffect(() => { onDirtyChange(isDirty); return () => onDirtyChange(false); }, [isDirty, onDirtyChange]);
 
   const run = async (label: string, fn: () => Promise<void>) => {
     if (busy) return;

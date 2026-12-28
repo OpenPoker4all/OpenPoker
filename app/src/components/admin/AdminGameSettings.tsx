@@ -64,7 +64,7 @@ function JackpotAdjust() {
 }
 
 /** Admin console "Game settings". Saves only what was changed here, never the values it merely loaded. */
-export function AdminGameSettings({ onOpen }: { onOpen: (section: string) => void }) {
+export function AdminGameSettings({ onOpen, onDirtyChange }: { onOpen: (section: string) => void; onDirtyChange: (isDirty: boolean) => void }) {
   const { toast } = useApp();
   const [saved, setSaved] = useState<Settings | null>(null);
   const [settings, setSettings] = useState<Settings>({});
@@ -78,13 +78,14 @@ export function AdminGameSettings({ onOpen }: { onOpen: (section: string) => voi
     } catch (e: unknown) { setError(errorText(e)); }
   }, []);
   useEffect(() => { void load(); }, [load]);
+  const isDirty = saved !== null && Object.keys(changedFields(saved, settings)).length > 0;
+  useEffect(() => { onDirtyChange(isDirty); return () => onDirtyChange(false); }, [isDirty, onDirtyChange]);
 
   if (!saved) return <><h2 className="admin-title">Game settings</h2><p className="muted" role={error ? 'alert' : undefined}>{error ? `Settings could not be loaded: ${error}` : 'Loading…'}</p>{error && <button className="btn btn-ghost btn-sm" onClick={() => void load()}>Retry</button>}</>;
 
   const edit = (key: string, value: unknown) => setSettings((current) => ({ ...current, [key]: value }));
   const cashDropErrors = cashDropFieldErrors(settings);
   const changes = changedFields(saved, settings);
-  const isChanged = Object.keys(changes).length > 0;
   const save = async (event: FormEvent) => {
     event.preventDefault();
     // Only what was changed is checked: an old value outside today's limits must not block other saves.
@@ -135,8 +136,8 @@ export function AdminGameSettings({ onOpen }: { onOpen: (section: string) => voi
         </div>
         {error && <div className="own-notice err" role="alert" style={{ marginTop: 12 }}>{error}</div>}
         <div className="row" style={{ marginTop: 14, gap: 8, flexWrap: 'wrap' }}>
-          <button className="btn btn-red" disabled={busy || !isChanged}>Save settings</button>
-          <button type="button" className="btn btn-ghost btn-sm" disabled={busy || !isChanged} onClick={() => { setSettings(saved); setError(''); }}>Undo changes</button>
+          <button className="btn btn-red" disabled={busy || !isDirty}>Save settings</button>
+          <button type="button" className="btn btn-ghost btn-sm" disabled={busy || !isDirty} onClick={() => { setSettings(saved); setError(''); }}>Undo changes</button>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => onOpen('nervixpay')}>Configure NervixPay →</button>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => onOpen('casino')}>Configure Casino →</button>
         </div>

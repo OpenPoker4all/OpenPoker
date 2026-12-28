@@ -5,24 +5,29 @@ import { appLocale } from '../lib/appLocale';
 import { useApp } from '../lib/store';
 import { actionFailedToast } from '../lib/adminActionToast';
 import { playMoney } from '../lib/tournamentMoney';
+import { AdminTimeline } from './admin/AdminTimeline';
 
 export function AdminPlayerDrawer({
   userId,
   tournaments = [],
   onClose,
   onInspectHand,
+  onOpenHand,
+  onOpenRecord,
   onRefreshUsers,
 }: {
   userId: number;
   tournaments?: any[];
   onClose: () => void;
   onInspectHand?: (hand: any) => void;
+  onOpenHand?: (id: string) => void;
+  onOpenRecord?: (kind: 'table' | 'tournament', id: string) => void;
   onRefreshUsers?: () => void;
 }) {
   const { toast, user: viewer } = useApp();
   const isAdmin = !!viewer?.is_admin;
   const [data, setData] = useState<any | null>(null);
-  const [tab, setTab] = useState<'overview' | 'tickets' | 'activity' | 'reports'>('overview');
+  const [tab, setTab] = useState<'overview' | 'tickets' | 'activity' | 'reports' | 'timeline'>('overview');
   const [busy, setBusy] = useState(false);
   const [dmText, setDmText] = useState('');
   const [ticketForm, setTicketForm] = useState({ kind: 'value' as 'value' | 'seat', value: '1000', targetTournamentId: '', expiresAt: '', reason: '' });
@@ -108,6 +113,7 @@ export function AdminPlayerDrawer({
               <div className="own-tabs">
                 {([
                   ['overview', 'Overview & Clubs'],
+                  ...(isAdmin && onOpenHand ? [['timeline', 'Timeline']] as const : []),
                   ['tickets', `Tickets & Coupons (${(data.tickets?.length || 0) + (data.clubCoupons?.length || 0)})`],
                   ['activity', `Transactions & Hands (${(data.recentTransactions?.length || 0) + (data.recentHands?.length || 0)})`],
                   ['reports', `Reports & Orders (${(data.reports?.length || 0) + (data.clubEntryOrders?.length || 0)})`],
@@ -115,6 +121,8 @@ export function AdminPlayerDrawer({
                   <button key={k} type="button" className={`own-tab${tab === k ? ' is-active' : ''}`} onClick={() => setTab(k)}>{lbl}</button>
                 ))}
               </div>
+
+              {tab === 'timeline' && onOpenHand && <AdminTimeline kind="player" id={String(userId)} onHand={onOpenHand} onRecord={onOpenRecord} />}
 
               {tab === 'overview' && (
                 <>

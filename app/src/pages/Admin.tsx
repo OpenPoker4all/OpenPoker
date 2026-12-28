@@ -12,7 +12,6 @@ import { sound } from '../lib/sound';
 import { APP_BUILD, APP_VERSION, buildLabel } from '../lib/version';
 import { PageShell } from '../components/PageShell';
 import { Avatar } from '../components/Avatar';
-import { PlayingCard } from '../components/Card';
 import { AdminWaitlists } from '../components/AdminWaitlists';
 import { AdminChatModeration } from '../components/AdminChatModeration';
 import { AdminAuditLog } from '../components/AdminAuditLog';
@@ -32,7 +31,10 @@ import { FlipGoPrizeTablesEditor, validateFlipGoPrizeTables } from '../component
 import { AdminAttentionBar } from '../components/admin/AdminAttentionBar';
 import { AdminGameSettings } from '../components/admin/AdminGameSettings';
 import { ConfirmLogin } from '../components/admin/ConfirmLogin';
+import { AdminFind } from '../components/admin/AdminFind';
 import { AdminHands } from '../components/admin/AdminHands';
+import { AdminRecord, type RecordRef } from '../components/admin/AdminRecord';
+import { HandEvidence } from '../components/admin/HandEvidence';
 import { AdminReports } from '../components/admin/AdminReports';
 import { AdminSharedSeats } from '../components/admin/AdminSharedSeats';
 import { AdminUserEdit } from '../components/admin/AdminUserEdit';
@@ -41,11 +43,14 @@ import { Pager } from '../components/admin/Pager';
 import { StartupCardSeconds } from '../components/admin/StartupCardSeconds';
 import '../admin-overview.css';
 import '../admin-owner.css';
+import '../admin-find.css';
 import '../admin-login-style.css';
 import { adminOwnerApi, type AdminAttention, fmtLocalDate } from '../lib/admin-owner-api';
 import { adminSections, pageOf } from '../lib/adminForms';
 import { useTableLabels } from '../lib/useTableLabels';
 import { appLocale } from '../lib/appLocale';
+
+const VersionsButton = ({ onClick }: { onClick: () => void }) => <div className="admin-versions-link"><button type="button" className="btn btn-ghost btn-sm" onClick={onClick}>Earlier versions</button></div>;
 
 const NAV_GROUPS = [
   'Overview',
@@ -166,8 +171,9 @@ export function Admin() {
   const [missions, setMissions] = useState<any[]>([]);
   const [transactions, setTransactions] = useState<any[]>([]);
   const [handView, setHandView] = useState<any>(null);
-  const [handReplay, setHandReplay] = useState(0);
-  const [handPlaying, setHandPlaying] = useState(false);
+  const [record, setRecord] = useState<RecordRef | null>(null);
+  const [formDirty, setFormDirty] = useState(false); // Unsaved edits in the settings or casino form.
+  const [settingsShown, setSettingsShown] = useState(0); // A version put back is loaded into the open form.
   const [q, setQ] = useState('');
   const [userStatus, setUserStatus] = useState<AdminUserStatus>('all');
   const [userLimit, setUserLimit] = useState(50);
@@ -351,17 +357,12 @@ export function Admin() {
     return () => window.clearTimeout(timer);
   }, [hasConsole, q, userStatus, userLimit, userOffset]);
 
-  useEffect(() => {
-    if (!handView) return;
-    setHandReplay(0);
-    setHandPlaying(true);
-  }, [handView]);
-
-  useEffect(() => {
-    if (!handView || !handPlaying) return;
-    const timer = window.setInterval(() => setHandReplay((n) => (n >= 5 ? 5 : n + 1)), 650);
-    return () => window.clearInterval(timer);
-  }, [handView, handPlaying]);
+  const openHand = useCallback(async (id: string) => {
+    try { setHandView((await api.admin.hand(id)).hand); }
+    catch (e: any) { toast({ kind: 'error', title: 'Hand unavailable', body: e?.message }); }
+  }, [toast]);
+  /** One window at a time, so a person opened from a record is not hidden behind it. */
+  const openPlayer = useCallback((id: number) => { setRecord(null); setHandView(null); setPlayerDrawerId(id); }, []);
 
   /** Runs one admin action and reloads; a refusal is always shown. */
   const attempt = async (title: string, work: () => Promise<unknown>) => {
@@ -572,11 +573,12 @@ export function Admin() {
         </nav>
         <div className="admin-main">
           {loadError && <div className="admin-access-error" role="alert"><strong>Admin connection unavailable.</strong><p>{loadError}</p><p>Use your private connection and an administrator account.</p><button className="btn btn-ghost btn-sm" onClick={loadCore}>Retry</button></div>}
+          {isAdmin && <AdminFind onPlayer={openPlayer} onHand={openHand} onRecord={(kind, id, name) => setRecord({ kind, id, name })} />}
           {section === 'marketplace' && <AdminMarketplace onDirtyChange={setMarketplaceDirty} onOpenNervixPay={() => openSection('nervixpay')} />}
           {section === 'organizers' && <AdminOrganizers onSelectUser={(uid) => setPlayerDrawerId(uid)} />}
           {section === 'creators' && <AdminCreators onSelectUser={(uid) => setPlayerDrawerId(uid)} />}
           {section === 'nervixpay' && <AdminNervixPay onOpenMarketplace={() => openSection('marketplace')} />}
-          {section === 'casino' && <AdminCasino />}
+          {section === 'casino' && <><VersionsButton onClick={() => setRecord({ kind: 'casino', id: '' })} /><AdminCasino key={settingsShown} onDirtyChange={setFormDirty} /></>}
           {(section === 'dashboard' || section === 'tournaments') && <RotationHealth />}
           {section === 'dashboard' && (
             <>
@@ -930,6 +932,7 @@ export function Admin() {
                           <div className="row" style={{ gap: 3 }}>
                             <button className="btn btn-gold btn-sm" disabled={opsBusy} onClick={() => void openLiveTableControl(t.id)}>Live</button>
                             <button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'table' }); setLocal({ ...t, enabled: !!t.enabled, featured: !!t.featured }); }}>Edit</button>
+                            <button className="btn btn-ghost btn-sm" onClick={() => setRecord({ kind: 'table', id: t.id, name: t.name })}>History</button>
                             <button className="btn btn-ghost btn-sm" onClick={() => attempt(t.enabled ? 'Table disabled' : 'Table enabled', () => api.admin.saveTable({ ...t, enabled: !t.enabled }))}>{t.enabled ? 'Disable' : 'Enable'}</button>
                             <MoreActions>
                             <button className="btn btn-ghost btn-sm" onClick={async () => { try { const c = await api.admin.duplicateTable(t.id); toast({ kind: 'success', title: 'Table duplicated', body: `${c.name} is disabled; edit and enable it when ready` }); loadAll(); } catch (e: any) { toast({ kind: 'error', title: 'Duplicate failed', body: e.message }); } }}>Duplicate</button>
@@ -1040,6 +1043,7 @@ export function Admin() {
                           <div className="row" style={{ gap: 3 }}>
                             <button className="btn btn-gold btn-sm" disabled={opsBusy} onClick={() => void openTourneyControl(t.id)}>Control</button>
                             <button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'tourney' }); setLocal({ ...t, start_at: localDateTime(t.start_at) }); }}>Edit</button>
+                            <button className="btn btn-ghost btn-sm" onClick={() => setRecord({ kind: 'tournament', id: t.id, name: t.name })}>History</button>
                             <MoreActions>
                             {canCancelTournament(t) && <button className="btn btn-ghost btn-sm" onClick={() => cancelTournament(t)}>Cancel &amp; refund</button>}
                             {t.managed_rotation_format === 'target' && <button className="btn btn-ghost btn-sm" title={t.status !== 'registering' || Number(t.entrants) !== 0 || Date.parse(t.start_at) <= Date.now() ? 'Locked after booking or start' : 'Bind an eligible future Play Money target'} disabled={t.status !== 'registering' || Number(t.entrants) !== 0 || Date.parse(t.start_at) <= Date.now()} onClick={() => { setEditing({ kind: 'satelliteTarget', source: t }); setLocal({ source_id: t.id, source_name: t.name, target_tournament_id: t.target_tournament_id || '' }); }}>{t.target_tournament_id ? 'Change target' : 'Set target'}</button>}
@@ -1081,6 +1085,7 @@ export function Admin() {
                         <td>
                           <div className="row" style={{ gap: 3 }}>
                             <button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'banner' }); setLocal({ ...b, enabled: !!b.enabled }); }}>Edit</button>
+                            <button className="btn btn-ghost btn-sm" onClick={() => setRecord({ kind: 'banner', id: String(b.id), name: b.title })}>History</button>
                             <button className="btn btn-ghost btn-sm" onClick={() => attempt(b.enabled ? 'Promotion turned off' : 'Promotion turned on', () => api.admin.saveBanner({ ...b, enabled: !b.enabled }))}>Toggle</button>
                           </div>
                         </td>
@@ -1111,6 +1116,7 @@ export function Admin() {
                         <td>
                           <div className="row" style={{ gap: 3 }}>
                             <button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'mission' }); setLocal({ ...m, active: !!m.active }); }}>Edit</button>
+                            <button className="btn btn-ghost btn-sm" onClick={() => setRecord({ kind: 'mission', id: m.id, name: m.title })}>History</button>
                             <button className="btn btn-ghost btn-sm" onClick={() => { if (confirm(`Reset "${m.title}"? Every player can claim it again.`)) void attempt('Mission reset', () => api.admin.saveMission({ id: m.id, reset: true })); }}>Reset</button>
                           </div>
                         </td>
@@ -1173,7 +1179,7 @@ export function Admin() {
             </>
           )}
 
-          {section === 'settings' && <AdminGameSettings onOpen={openSection} />}
+          {section === 'settings' && <><VersionsButton onClick={() => setRecord({ kind: 'settings', id: '' })} /><AdminGameSettings key={settingsShown} onOpen={openSection} onDirtyChange={setFormDirty} /></>}
 
           {section === 'transactions' && <AdminTransactions />}
 
@@ -1200,57 +1206,6 @@ export function Admin() {
           )}
         </div>
       </div>
-
-      {handView && (
-        <div className="modal-backdrop" onClick={() => setHandView(null)}>
-          <div className="modal wide hand-evidence-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-head"><h3>Hand evidence · {handView.hand_id}</h3><button className="title-icon" onClick={() => setHandView(null)}>✕</button></div>
-            <div className="modal-body">
-              <div className="muted small" style={{ marginBottom: 8 }}>{handView.table_name} · {handView.game} · pot {money(handView.pot)}</div>
-              <div className="row" style={{ gap: 4, marginBottom: 12 }}>
-                {(handView.board || '').split(' ').filter(Boolean).map((c: string, i: number) => <PlayingCard key={`${c}-${i}`} card={i < handReplay ? c : '??'} size="mini" />)}
-                {!(handView.board || '').trim() && <span className="muted small">No board</span>}
-              </div>
-              <div className="row" style={{ marginBottom: 12 }}>
-                <button className="btn btn-ghost btn-sm" onClick={() => { setHandReplay(0); setHandPlaying(true); }}>Replay</button>
-                <button className="btn btn-ghost btn-sm" onClick={() => setHandPlaying((v) => !v)}>{handPlaying ? 'Pause' : 'Play'}</button>
-                <button className="btn btn-ghost btn-sm" onClick={() => setHandReplay(5)}>Show all</button>
-                <span className="muted small">Board {handReplay}/5</span>
-              </div>
-              <table className="admin-table">
-                <thead><tr><th>Player</th><th>Cards</th><th>Stack</th><th>Bet</th><th>Win</th></tr></thead>
-                <tbody>
-                  {(handView.players || []).map((p: any, i: number) => (
-                    <tr key={i}>
-                      <td>{p.nick}{p.folded ? ' (folded)' : ''}</td>
-                      <td className="muted">{(p.cards || []).join(' ') || '—'}</td>
-                      <td>{money(p.stack || 0)}</td><td>{money(p.totalBet || 0)}</td><td className="gold">{p.win ? money(p.win) : '—'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {!!(handView.actions || []).length && (
-                <>
-                  <div className="panel-title" style={{ marginTop: 16 }}>Action</div>
-                  <div className="hh-actions">
-                    {(handView.actions || []).map((a: any, i: number) => {
-                      const streetCount = a.street === 'preflop' ? 0 : a.street === 'flop' ? 3 : a.street === 'turn' ? 4 : 5;
-                      return (
-                        <div key={i} className={'hh-action' + (streetCount <= handReplay ? ' on' : '')}>
-                          <span className="hh-street">{a.street || 'preflop'}</span>
-                          <b>{a.nick}</b>
-                          <span>{a.action}{a.amount ? ` · ${money(a.amount)}` : ''}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </>
-              )}
-              <p className="muted small" style={{ marginTop: 10 }}>{(handView.actions || []).length} logged actions · {(handView.result?.reason || 'showdown')}</p>
-            </div>
-          </div>
-        </div>
-      )}
 
       {editingUser && <AdminUserEdit user={editingUser} onClose={() => setEditingUser(null)} onSaved={async () => { setEditingUser(null); toast({ kind: 'success', title: 'User updated' }); await loadAll(); }} />}
 
@@ -1562,13 +1517,19 @@ export function Admin() {
 
       {playerDrawerId !== null && (
         <AdminPlayerDrawer
+          key={playerDrawerId}
           userId={playerDrawerId}
           tournaments={tourneys}
           onClose={() => setPlayerDrawerId(null)}
           onInspectHand={setHandView}
+          onOpenHand={openHand}
+          onOpenRecord={(kind, id) => { setPlayerDrawerId(null); setRecord({ kind, id }); }}
           onRefreshUsers={loadUsers}
         />
       )}
+
+      {record && <AdminRecord key={`${record.kind}-${record.id}`} record={record} hasUnsavedForm={formDirty && record.kind === section} onClose={() => setRecord(null)} onHand={openHand} onPlayer={openPlayer} onChanged={() => { if (record.kind === section) setSettingsShown((n) => n + 1); void loadAll(); }} />}
+      {handView && <HandEvidence hand={handView} onClose={() => setHandView(null)} onPlayer={isAdmin ? openPlayer : undefined} />}
 
       {grant && (
         <AdminGrantDialog user={grant.user} amount={grant.amount} onDone={grantDone} onCancel={() => setGrant(null)}
