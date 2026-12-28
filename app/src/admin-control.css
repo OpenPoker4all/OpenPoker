@@ -1,0 +1,37 @@
+/* Admin console: daily close, approvals, fair play and sanctions. */
+.control-title { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0 0; overflow-wrap: anywhere; }
+.control-block { margin-top: 26px; }
+.control-block > h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 15px; color: #f6ead1; }
+.control-block > h3 small { font-size: 12px; font-weight: 500; color: #a9a59b; }
+.approvals { padding-top: 22px; border-top: 1px solid #2b2d34; }
+.admin-scroll { padding: 0; overflow-x: auto; }
+.close-gap { color: #ffb4a8; font-weight: 600; }
+.control-list { list-style: none; margin: 12px 0 0; padding: 0; border: 1px solid #2b2d34; border-radius: 12px; background: #131418; }
+.control-list:empty { display: none; }
+.control-list li + li { border-top: 1px solid #26272b; }
+.control-list button { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; width: 100%; min-height: 48px; padding: 11px 14px; border: 0; background: none; color: #d8d5cc; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.control-list button b { color: #f8f3e6; overflow-wrap: anywhere; }
+.control-list button:hover { background: #221f17; }
+.control-list button:focus-visible, .signal-list summary:focus-visible { outline: 2px solid #f4d68d; outline-offset: -2px; }
+.control-facts { list-style: none; margin: 10px 0 0; padding: 0; }
+.control-facts > li { padding: 12px 0; border-top: 1px solid #26272b; font-size: 13px; line-height: 1.5; color: #d8d5cc; overflow-wrap: anywhere; }
+.control-facts p { margin: 4px 0 0; }
+.control-facts blockquote { margin: 8px 0 0; padding: 8px 12px; border-left: 3px solid #a87b29; background: #1b1913; }
+.control-form { display: grid; gap: 10px; justify-items: start; margin-top: 12px; }
+.control-form > * { margin: 0; }
+.control-form .own-field, .control-form .own-form-grid, .control-form textarea { width: 100%; max-width: 640px; box-sizing: border-box; }
+.control-form > textarea { padding: 8px 10px; border: 1px solid #3c3d45; border-radius: 7px; background: #0d0e10; color: #f6f1e4; font: inherit; font-size: 13px; }
+.control-numbers { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 10px 0; }
+.control-numbers dt { font-size: 11px; color: #a9a59b; }
+.control-numbers dd { margin: 2px 0 0; font-size: 16px; font-weight: 600; color: #f5dfb0; font-variant-numeric: tabular-nums; }
+.signal-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 14px; }
+.signal-list .is-strong { border-color: #a87b29; background: #1b1812; }
+.signal-players { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; font-size: 14px; }
+.signal-hands { list-style: none; margin: 6px 0 0; padding: 0; font-size: 12.5px; color: #c8c6c0; }
+.signal-hands li { padding: 3px 0; }
+.signal-list summary, .control-facts summary, .control-block details > summary { min-height: 28px; cursor: pointer; color: #f0ece1; font-size: 13px; }
+.case-player { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.case-player .own-actions { margin: 0; }
+.case-note { white-space: pre-wrap; }
+.sanction-dialog form { display: grid; gap: 12px; }
+.sanction-dialog form > * { margin: 0; }

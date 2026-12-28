@@ -8,7 +8,7 @@
  */
 
 /** Raise this when targetsOf() learns something new: the index is then built again. */
-const PARSER_VERSION = 1;
+const PARSER_VERSION = 2;
 const STEP_ROWS = 2000;
 /** Rows one request may read before it answers: the games run on this thread too. */
 const REQUEST_STEPS = 5;
@@ -26,7 +26,7 @@ const ID_FIRST = Object.freeze({
   organizer_event_recovery_required: 'tournament',
 });
 /** Only these begin with "user <id>": elsewhere the text starts with a name or message that could imitate it. */
-const USER_FIRST = /^(credit|set|ban|unban|mute|unmute|resetpw|delete_user|revoke_sessions|kick_tables|view_player|confirm_login_failed|(grant|revoke)_(admin|staff)|admin_create_(organizer|creator))$/;
+const USER_FIRST = /^(credit|set|ban|unban|warn|mute|unmute|resetpw|delete_user|revoke_sessions|kick_tables|view_player|confirm_login_failed|(grant|revoke)_(admin|staff)|admin_create_(organizer|creator))$/;
 /** These system rows begin with the name of an event, which is not an id. */
 const NAMES_ONLY = new Set(['tournament_end', 'tournament_hold', 'tournament_cancel', 'tournament_snapshot_all']);
 

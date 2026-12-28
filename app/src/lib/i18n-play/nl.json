@@ -965,5 +965,17 @@
 "Rewards per player": "Beloningen per speler",
 "Rewards left": "Resterende beloningen",
 "This promotion is not running.": "Deze actie loopt niet.",
-"This promotion is not open to your account.": "Deze actie is niet beschikbaar voor je account."
+"This promotion is not open to your account.": "Deze actie is niet beschikbaar voor je account.",
+"This account is locked": "Dit account is geblokkeerd",
+"Locked until": "Geblokkeerd tot",
+"No end date is set.": "Er is geen einddatum.",
+"Your appeal was refused.": "Je bezwaar is afgewezen.",
+"Your appeal is waiting for an answer.": "Je bezwaar wacht op antwoord.",
+"Your appeal was sent. Sign in here again to see the answer.": "Je bezwaar is verzonden. Log hier opnieuw in om het antwoord te zien.",
+"Your appeal": "Je bezwaar",
+"Tell us what happened. You can appeal once, and a person will read it.": "Vertel ons wat er is gebeurd. Je kunt één keer bezwaar maken en iemand zal het lezen.",
+"Send appeal": "Bezwaar versturen",
+"Sign in again to send your appeal.": "Log opnieuw in om je bezwaar te versturen.",
+"You have already sent an appeal.": "Je hebt al bezwaar gemaakt.",
+"This account is open again. Sign in.": "Dit account is weer open. Log in."
 }

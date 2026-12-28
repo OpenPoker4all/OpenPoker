@@ -50,7 +50,7 @@ export function setUserFields({ db, addTransaction, issue, confirmed }, actor, t
   const plan = planUserEdit(target, body);
   if (plan.error) return { status: 400, body: { error: plan.error } };
   const amounts = plan.deltas.map(({ delta, currency }) => ({ currency, amount: delta }));
-  const refusal = issue.check(amounts, { confirmed });
+  const refusal = issue.check(actor, amounts, { confirmed });
   if (refusal) return refusal;
   const edited = [...plan.deltas.map(({ field }) => (field === 'play_chips' ? 'balance' : field)), ...plan.columns.map(([column]) => column)];
   db.exec('BEGIN IMMEDIATE');

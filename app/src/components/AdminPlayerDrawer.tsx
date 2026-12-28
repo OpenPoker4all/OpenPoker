@@ -5,6 +5,7 @@ import { appLocale } from '../lib/appLocale';
 import { useApp } from '../lib/store';
 import { actionFailedToast } from '../lib/adminActionToast';
 import { playMoney } from '../lib/tournamentMoney';
+import { PlayerSanctions } from './admin/PlayerSanctions';
 import { AdminTimeline } from './admin/AdminTimeline';
 
 export function AdminPlayerDrawer({
@@ -27,7 +28,7 @@ export function AdminPlayerDrawer({
   const { toast, user: viewer } = useApp();
   const isAdmin = !!viewer?.is_admin;
   const [data, setData] = useState<any | null>(null);
-  const [tab, setTab] = useState<'overview' | 'tickets' | 'activity' | 'reports' | 'timeline'>('overview');
+  const [tab, setTab] = useState<'overview' | 'tickets' | 'activity' | 'reports' | 'timeline' | 'sanctions'>('overview');
   const [busy, setBusy] = useState(false);
   const [dmText, setDmText] = useState('');
   const [ticketForm, setTicketForm] = useState({ kind: 'value' as 'value' | 'seat', value: '1000', targetTournamentId: '', expiresAt: '', reason: '' });
@@ -114,6 +115,7 @@ export function AdminPlayerDrawer({
                 {([
                   ['overview', 'Overview & Clubs'],
                   ...(isAdmin && onOpenHand ? [['timeline', 'Timeline']] as const : []),
+                  ...(isAdmin ? [['sanctions', 'Warnings and bans']] as const : []),
                   ['tickets', `Tickets & Coupons (${(data.tickets?.length || 0) + (data.clubCoupons?.length || 0)})`],
                   ['activity', `Transactions & Hands (${(data.recentTransactions?.length || 0) + (data.recentHands?.length || 0)})`],
                   ['reports', `Reports & Orders (${(data.reports?.length || 0) + (data.clubEntryOrders?.length || 0)})`],
@@ -123,6 +125,8 @@ export function AdminPlayerDrawer({
               </div>
 
               {tab === 'timeline' && onOpenHand && <AdminTimeline kind="player" id={String(userId)} onHand={onOpenHand} onRecord={onOpenRecord} />}
+
+              {tab === 'sanctions' && isAdmin && <PlayerSanctions player={u} isSelf={u.id === viewer?.id} onChanged={() => { void load(); onRefreshUsers?.(); }} />}
 
               {tab === 'overview' && (
                 <>

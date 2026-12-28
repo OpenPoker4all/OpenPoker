@@ -1,4 +1,6 @@
 import { BrowserSurface } from '../components/BrowserSurface';
+import { LockedAccount } from '../components/LockedAccount';
+import type { AccountLock } from '../lib/api';
 import { RecoverAccount } from '../components/RecoverAccount';
 import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../lib/store';
@@ -81,6 +83,7 @@ export function Login() {
   });
   const [showPw, setShowPw] = useState(false);
   const [err, setErr] = useState('');
+  const [lock, setLock] = useState<AccountLock | null>(null);
   const [busy, setBusy] = useState(false);
   const [langOpen, setLangOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -130,7 +133,8 @@ export function Login() {
         toast({ kind: 'reward', title: 'Welcome bonus credited', body: 'Your play balance is ready.' });
       }
     } catch (e: any) {
-      setErr(e.message || 'Something went wrong');
+      if (e.lock) setLock(e.lock);
+      else setErr(e.message || 'Something went wrong');
       sound.play('fold', { volume: .4 });
     } finally {
       setBusy(false);
@@ -313,6 +317,7 @@ export function Login() {
         <button type="button" onClick={() => setLegal('privacy')}>Privacy</button>
       </footer>
 
+      {lock && <LockedAccount lock={lock} onClose={() => setLock(null)} />}
       {helpOpen && <RecoverAccount loginId={loginId} onClose={() => setHelpOpen(false)} />}
 
       {legal && (

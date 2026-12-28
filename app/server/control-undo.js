@@ -75,7 +75,7 @@ export function createUndoRoute({ db, json, requireAdmin, addTransaction, settin
   const audit = db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)');
 
   function limited(req, actor, amounts) {
-    const refusal = issue.check(amounts, { confirmed: isConfirmed(req) });
+    const refusal = issue.check(actor, amounts, { confirmed: isConfirmed(req) });
     if (refusal) refuse(refusal.status, refusal.body.error, refusal.body.code);
     issue.record(actor, amounts, 'undo');
   }

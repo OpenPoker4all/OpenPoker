@@ -965,5 +965,17 @@
 "Rewards per player": "Apdovanojimų žaidėjui",
 "Rewards left": "Liko apdovanojimų",
 "This promotion is not running.": "Ši akcija nevyksta.",
-"This promotion is not open to your account.": "Ši akcija jūsų paskyrai neprieinama."
+"This promotion is not open to your account.": "Ši akcija jūsų paskyrai neprieinama.",
+"This account is locked": "Ši paskyra užrakinta",
+"Locked until": "Užrakinta iki",
+"No end date is set.": "Pabaigos data nenustatyta.",
+"Your appeal was refused.": "Jūsų apeliacija atmesta.",
+"Your appeal is waiting for an answer.": "Jūsų apeliacija laukia atsakymo.",
+"Your appeal was sent. Sign in here again to see the answer.": "Apeliacija išsiųsta. Norėdami pamatyti atsakymą, prisijunkite čia dar kartą.",
+"Your appeal": "Jūsų apeliacija",
+"Tell us what happened. You can appeal once, and a person will read it.": "Papasakokite, kas nutiko. Apeliaciją galite pateikti vieną kartą, ją perskaitys žmogus.",
+"Send appeal": "Siųsti apeliaciją",
+"Sign in again to send your appeal.": "Norėdami išsiųsti apeliaciją, prisijunkite dar kartą.",
+"You have already sent an appeal.": "Jau išsiuntėte apeliaciją.",
+"This account is open again. Sign in.": "Ši paskyra vėl atidaryta. Prisijunkite."
 }

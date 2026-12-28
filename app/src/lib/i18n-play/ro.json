@@ -965,5 +965,17 @@
 "Rewards per player": "Recompense per jucător",
 "Rewards left": "Recompense rămase",
 "This promotion is not running.": "Această promoție nu rulează.",
-"This promotion is not open to your account.": "Această promoție nu este deschisă contului tău."
+"This promotion is not open to your account.": "Această promoție nu este deschisă contului tău.",
+"This account is locked": "Acest cont este blocat",
+"Locked until": "Blocat până la",
+"No end date is set.": "Nu este stabilită o dată de încheiere.",
+"Your appeal was refused.": "Contestația ta a fost respinsă.",
+"Your appeal is waiting for an answer.": "Contestația ta așteaptă un răspuns.",
+"Your appeal was sent. Sign in here again to see the answer.": "Contestația ta a fost trimisă. Conectează-te din nou aici ca să vezi răspunsul.",
+"Your appeal": "Contestația ta",
+"Tell us what happened. You can appeal once, and a person will read it.": "Spune-ne ce s-a întâmplat. Poți contesta o singură dată, iar o persoană va citi mesajul.",
+"Send appeal": "Trimite contestația",
+"Sign in again to send your appeal.": "Conectează-te din nou ca să trimiți contestația.",
+"You have already sent an appeal.": "Ai trimis deja o contestație.",
+"This account is open again. Sign in.": "Acest cont este din nou deschis. Conectează-te."
 }

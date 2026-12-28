@@ -7,7 +7,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api, getToken, money, User, AdminUserStatus } from '../lib/api';
 import { useApp } from '../lib/store';
 import { ADMIN_PRIVATE_URL, isPrivateAdminRefusal } from '../lib/adminAccess';
-import { grantReasonError, normalizeGrantReason } from '../lib/grantReason';
 import { sound } from '../lib/sound';
 import { APP_BUILD, APP_VERSION, buildLabel } from '../lib/version';
 import { PageShell } from '../components/PageShell';
@@ -29,6 +28,9 @@ import { AdminCasino } from '../components/AdminCasino';
 import { AdminPlayerDrawer } from '../components/AdminPlayerDrawer';
 import { FlipGoPrizeTablesEditor, validateFlipGoPrizeTables } from '../components/admin/FlipGoPrizeTablesEditor';
 import { AdminCampaigns } from '../components/admin/AdminCampaigns';
+import { AdminDailyClose } from '../components/admin/AdminDailyClose';
+import { AdminFairPlay } from '../components/admin/AdminFairPlay';
+import { SanctionDialog } from '../components/admin/SanctionDialog';
 import { AdminAttentionBar } from '../components/admin/AdminAttentionBar';
 import { AdminGameSettings } from '../components/admin/AdminGameSettings';
 import { ConfirmLogin } from '../components/admin/ConfirmLogin';
@@ -47,6 +49,7 @@ import '../admin-owner.css';
 import '../admin-find.css';
 import '../admin-login-style.css';
 import { adminOwnerApi, type AdminAttention, fmtLocalDate } from '../lib/admin-owner-api';
+import { adminControlApi, type NewCase } from '../lib/admin-control-api';
 import { adminSections, pageOf } from '../lib/adminForms';
 import { useTableLabels } from '../lib/useTableLabels';
 import { appLocale } from '../lib/appLocale';
@@ -70,10 +73,12 @@ const SECTIONS = [
   { key: 'users', group: 'Ecosystem & Support', label: 'Users', icon: 'M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 20v-1a6 5 0 0 1 14 0v1M16 5a4 4 0 0 1 0 7m2 3q4 1 4 5' },
   { key: 'support', group: 'Ecosystem & Support', label: 'Support requests', icon: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5' },
   { key: 'reports', group: 'Ecosystem & Support', label: 'Player reports', icon: 'M5 21V3c6-4 9 5 15 1v10c-6 4-9-5-15-1' },
+  { key: 'fairplay', group: 'Ecosystem & Support', label: 'Fair play', icon: 'M12 3v18M7 21h10M5 7h14M5 7l-3 7h6zM19 7l-3 7h6z' },
   { key: 'chatmod', group: 'Ecosystem & Support', label: 'Chat moderation', icon: 'M3 4h18v13H9l-6 4zM7 9h10m-10 4h6' },
   { key: 'marketplace', group: 'Commerce & Payments', label: 'Marketplace', icon: 'M3 10l2-6h14l2 6a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0M5 13v7h14v-7' },
   { key: 'nervixpay', group: 'Commerce & Payments', label: 'NervixPay', icon: 'M3 7h18v10H3zM7 12h4m4 0h2' },
   { key: 'transactions', group: 'Commerce & Payments', label: 'Transactions', icon: 'M3 7h17m-4-4 4 4-4 4M21 17H4l4 4m-4-4 4-4' },
+  { key: 'close', group: 'Commerce & Payments', label: 'Daily close', icon: 'M5 3h14v18H5zM8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h4' },
   { key: 'tables', group: 'Games & Floors', label: 'Cash tables', icon: 'M8 3h13v17H8zM5 6H3v16h11M14 8l3 4-3 4-3-4z' },
   { key: 'hands', group: 'Games & Floors', label: 'Hands', icon: 'M4 6h9v13H4zM9 6l2-3 8 3-4 12-2-.7' },
   { key: 'tournaments', group: 'Games & Floors', label: 'Tournaments', icon: 'M6 3h12v5a6 6 0 0 1-12 0zM6 5H2q0 7 5 7m11-7h4q0 7-5 7M12 14v6m-5 1h10' },
@@ -111,11 +116,13 @@ const AREA_DESCRIPTIONS: Record<string, string> = {
   branding: 'Update the OpenPlayers logo, images and visual identity.',
   support: 'Answer what players send from Help & Support; replies arrive in their Messages.',
   reports: 'Review player reports and track resolutions.',
+  fairplay: 'Look at signals from the hands, keep cases, and answer appeals.',
   chatmod: 'Moderate table chat.',
   missions: 'Set up missions and virtual chip rewards.',
   settings: 'Configure game options and platform settings.',
   snapshots: 'Create backups and restore saved data.',
   stuck: 'Find stalled Spin and Cash Chip sessions and see how to resolve them.',
+  close: 'See that every day balances, and approve large amounts.',
   transactions: 'Review changes to virtual balances.',
   audit: 'See who changed what and when.',
   chat: 'Send announcements to the OpenPlayers community.',
@@ -200,6 +207,7 @@ export function Admin() {
   // "?" is a count that could not be read.
   const supportWaiting = supportCount ? supportCount.count ?? '?' : 0;
   const [attentionFailed, setAttentionFailed] = useState(false);
+  const [banning, setBanning] = useState<User | null>(null);
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [showAllLive, setShowAllLive] = useState(false);
   const [tableOffset, setTableOffset] = useState(0);
@@ -411,17 +419,14 @@ export function Admin() {
     await attempt(role ? 'Support staff added' : 'Support staff removed', () => api.admin.userAction(u.id, { action: 'set_staff', role }));
   };
 
-  const toggleBan = async (u: User) => {
-    const typed = window.prompt(`${u.banned ? `Unban ${u.nick} (${u.login})?` : `Ban ${u.nick} (${u.login})? They are signed out and removed from every table.`}\n\nReason (required, kept in the audit log):`);
-    if (typed == null) return;
-    const reasonError = grantReasonError(typed);
-    if (reasonError) { toast({ kind: 'error', title: 'Nothing changed', body: reasonError }); return; }
-    try {
-      await api.admin.userAction(u.id, { action: u.banned ? 'unban' : 'ban', reason: normalizeGrantReason(typed) });
-      sound.play('click');
-      toast({ kind: 'success', title: u.banned ? 'User unbanned' : 'User banned', body: u.nick });
-      await loadAll();
-    } catch (e: any) { toast({ kind: 'error', title: 'Failed', body: e.message }); }
+  /** Opens a fair play case and shows it. */
+  const isOpeningCase = useRef(false);
+  const openCase = async (body: NewCase) => {
+    if (isOpeningCase.current) return; // A second click must not open a second case.
+    isOpeningCase.current = true;
+    try { navigate(`/admin?section=fairplay&case=${(await adminControlApi.openCase(body)).id}`); }
+    catch (e: any) { toast({ kind: 'error', title: 'Failed', body: e.message }); }
+    finally { isOpeningCase.current = false; }
   };
 
   // The server soft-deletes: seats are cashed out, sessions revoked, the login and nick are
@@ -854,7 +859,7 @@ export function Admin() {
                             {isAdmin && <MoreActions>
                               <button className="btn btn-ghost btn-sm" onClick={() => quickCredit(u, 100000)}>+$1k</button>
                               <button className="btn btn-ghost btn-sm" onClick={() => quickCredit(u, -100000)}>-$1k</button>
-                              {u.id !== user?.id && <button className="btn btn-ghost btn-sm" onClick={() => toggleBan(u)}>{u.banned ? 'Unban' : 'Ban'}</button>}
+                              {u.id !== user?.id && <button className="btn btn-ghost btn-sm" onClick={() => setBanning(u)}>{u.banned ? 'Unban' : 'Ban'}</button>}
                               {!u.is_admin && <button className="btn btn-ghost btn-sm" onClick={() => toggleStaff(u)}>{u.staff_role ? 'Remove support staff' : 'Make support staff'}</button>}
                               {!isLastAdmin(u) && <button className="btn btn-ghost btn-sm" onClick={() => toggleAdmin(u)}>{u.is_admin ? 'Revoke admin' : 'Make admin'}</button>}
                               {canDeleteUser(u) && <button className="btn btn-ghost btn-sm" onClick={() => deleteUser(u)}>Delete</button>}
@@ -1159,10 +1164,13 @@ export function Admin() {
           {section === 'settings' && <><VersionsButton onClick={() => setRecord({ kind: 'settings', id: '' })} /><AdminGameSettings key={settingsShown} onOpen={openSection} onDirtyChange={setFormDirty} /></>}
 
           {section === 'transactions' && <AdminTransactions />}
+          {section === 'close' && <AdminDailyClose onPlayer={openPlayer} onChanged={() => void loadAttention()} />}
+          {section === 'fairplay' && <AdminFairPlay caseId={Number(new URLSearchParams(route.split('?')[1] || '').get('case')) || null} onCase={(id) => navigate(`/admin?section=fairplay${id ? `&case=${id}` : ''}`)}
+            onOpenCase={openCase} onHand={openHand} onPlayer={openPlayer} onChanged={() => void loadAttention()} />}
 
           {section === 'hands' && <AdminHands onHand={setHandView} />}
-          {section === 'reports' && <AdminReports onHand={setHandView} onChanged={() => void loadAttention()} />}
-          {section === 'reports' && isAdmin && <AdminSharedSeats />}
+          {section === 'reports' && <AdminReports onHand={setHandView} onChanged={() => void loadAttention()} onCase={isAdmin ? (body) => void openCase(body) : undefined} />}
+          {section === 'reports' && isAdmin && <AdminSharedSeats onCase={(body) => void openCase(body)} />}
 
           {section === 'audit' && <AdminAuditLog />}
           {section === 'snapshots' && <AdminSnapshots />}
@@ -1495,6 +1503,7 @@ export function Admin() {
       )}
 
       {record && <AdminRecord key={`${record.kind}-${record.id}`} record={record} hasUnsavedForm={formDirty && sectionOf(record.kind) === section} onClose={() => setRecord(null)} onHand={openHand} onPlayer={openPlayer} onChanged={() => { if (sectionOf(record.kind) === section) setSettingsShown((n) => n + 1); void loadAll(); }} />}
+      {banning && <SanctionDialog player={banning} action={banning.banned ? 'unban' : 'ban'} onDone={() => void loadAll()} onClose={() => setBanning(null)} />}
       {handView && <HandEvidence hand={handView} onClose={() => setHandView(null)} onPlayer={isAdmin ? openPlayer : undefined} />}
 
       {grant && (

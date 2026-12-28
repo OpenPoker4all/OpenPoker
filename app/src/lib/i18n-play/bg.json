@@ -965,5 +965,17 @@
 "Rewards per player": "Награди на играч",
 "Rewards left": "Оставащи награди",
 "This promotion is not running.": "Тази промоция не е активна.",
-"This promotion is not open to your account.": "Тази промоция не е отворена за вашия акаунт."
+"This promotion is not open to your account.": "Тази промоция не е отворена за вашия акаунт.",
+"This account is locked": "Този акаунт е заключен",
+"Locked until": "Заключен до",
+"No end date is set.": "Няма зададена крайна дата.",
+"Your appeal was refused.": "Обжалването ви беше отхвърлено.",
+"Your appeal is waiting for an answer.": "Обжалването ви чака отговор.",
+"Your appeal was sent. Sign in here again to see the answer.": "Обжалването е изпратено. Влезте тук отново, за да видите отговора.",
+"Your appeal": "Вашето обжалване",
+"Tell us what happened. You can appeal once, and a person will read it.": "Разкажете ни какво се случи. Можете да обжалвате веднъж и ще го прочете човек.",
+"Send appeal": "Изпрати обжалването",
+"Sign in again to send your appeal.": "Влезте отново, за да изпратите обжалването.",
+"You have already sent an appeal.": "Вече сте изпратили обжалване.",
+"This account is open again. Sign in.": "Този акаунт отново е отворен. Влезте."
 }

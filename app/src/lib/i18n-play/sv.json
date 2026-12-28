@@ -965,5 +965,17 @@
 "Rewards per player": "Belöningar per spelare",
 "Rewards left": "Belöningar kvar",
 "This promotion is not running.": "Den här kampanjen pågår inte.",
-"This promotion is not open to your account.": "Den här kampanjen är inte öppen för ditt konto."
+"This promotion is not open to your account.": "Den här kampanjen är inte öppen för ditt konto.",
+"This account is locked": "Det här kontot är låst",
+"Locked until": "Låst till",
+"No end date is set.": "Inget slutdatum är satt.",
+"Your appeal was refused.": "Ditt överklagande avslogs.",
+"Your appeal is waiting for an answer.": "Ditt överklagande väntar på svar.",
+"Your appeal was sent. Sign in here again to see the answer.": "Ditt överklagande har skickats. Logga in här igen för att se svaret.",
+"Your appeal": "Ditt överklagande",
+"Tell us what happened. You can appeal once, and a person will read it.": "Berätta vad som hände. Du kan överklaga en gång, och en person kommer att läsa det.",
+"Send appeal": "Skicka överklagande",
+"Sign in again to send your appeal.": "Logga in igen för att skicka ditt överklagande.",
+"You have already sent an appeal.": "Du har redan skickat ett överklagande.",
+"This account is open again. Sign in.": "Kontot är öppet igen. Logga in."
 }

@@ -1,0 +1,9 @@
+/* Sign-in page: why an account is locked, and the player's appeal. */
+.locked-account::backdrop { background: rgba(0, 0, 0, .62); backdrop-filter: blur(4px); }
+.locked-account { width: min(460px, calc(100vw - 40px)); max-height: calc(100dvh - 40px); overflow-y: auto; box-sizing: border-box; }
+.locked-account blockquote { margin: 0 0 14px; padding: 10px 14px; border-left: 3px solid #b3202e; background: #1e1819; color: #f0e8e2; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; white-space: pre-wrap; }
+.locked-account p b { color: #fff; }
+.locked-account label { display: block; margin-bottom: 4px; font-size: 14px; font-weight: 700; color: #fff; }
+.locked-account textarea { width: 100%; box-sizing: border-box; margin-bottom: 12px; padding: 10px 12px; border: 1px solid #5a5055; border-radius: 8px; background: #0e0c0d; color: #f6f1ec; font: inherit; font-size: 16px; resize: vertical; }
+.locked-account textarea:focus-visible { outline: 2px solid #ffd98a; outline-offset: 1px; }
+.locked-account .login2-cta { margin-bottom: 14px; }

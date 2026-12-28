@@ -15,6 +15,9 @@ const ROUTINE = [
   /^\/api\/admin\/backups$/, // Taking a snapshot removes nothing a person made.
   /^\/api\/admin\/banners$/,
   /^\/api\/admin\/campaigns(\/preview|\/[^/]+\/(stop|seen))?$/, // Drafts and texts pay nothing; starting one or raising its budget needs the password.
+  /^\/api\/admin\/approvals(\/\d+\/refuse)?$/, // Asking for one, and saying no.
+  /^\/api\/admin\/closes\/\d+\/explain$/,
+  /^\/api\/admin\/fair-play\/(scan|signals\/\d+\/clear|cases(\/\d+\/(items|close|reopen))?)$/, // Notes and decisions; what is done to a player has its own request.
   /^\/api\/admin\/brand(\/[^/]+)?$/,
   /^\/api\/admin\/chat(\/\d+\/delete)?$/,
   /^\/api\/admin\/live\/[^/]+\/(kick|announce|close)$/,
@@ -31,7 +34,7 @@ const ROUTINE = [
 const USER_ROUTE = /^\/api\/admin\/users\/(\d+)$/;
 const TICKETS_ROUTE = /^\/api\/admin\/users\/\d+\/tickets$/;
 /** Large credits and wallet edits are limited by control-issue.js, which knows the amount. */
-const ROUTINE_USER_ACTIONS = new Set(['credit', 'set', 'mute', 'unmute', 'ban', 'unban', 'kick_tables', 'revoke_sessions']);
+const ROUTINE_USER_ACTIONS = new Set(['credit', 'set', 'mute', 'unmute', 'ban', 'unban', 'warn', 'kick_tables', 'revoke_sessions']);
 
 /**
  * @param {(userId: number) => boolean} [isColleague] whether this account is an administrator or staff:

@@ -965,5 +965,17 @@
 "Rewards per player": "Balvas vienam spēlētājam",
 "Rewards left": "Atlikušās balvas",
 "This promotion is not running.": "Šī akcija nenotiek.",
-"This promotion is not open to your account.": "Šī akcija nav pieejama tavam kontam."
+"This promotion is not open to your account.": "Šī akcija nav pieejama tavam kontam.",
+"This account is locked": "Šis konts ir bloķēts",
+"Locked until": "Bloķēts līdz",
+"No end date is set.": "Beigu datums nav noteikts.",
+"Your appeal was refused.": "Tava apelācija tika noraidīta.",
+"Your appeal is waiting for an answer.": "Tava apelācija gaida atbildi.",
+"Your appeal was sent. Sign in here again to see the answer.": "Apelācija ir nosūtīta. Lai redzētu atbildi, piesakies šeit vēlreiz.",
+"Your appeal": "Tava apelācija",
+"Tell us what happened. You can appeal once, and a person will read it.": "Pastāsti, kas notika. Apelāciju var iesniegt vienu reizi, un to izlasīs cilvēks.",
+"Send appeal": "Nosūtīt apelāciju",
+"Sign in again to send your appeal.": "Lai nosūtītu apelāciju, piesakies vēlreiz.",
+"You have already sent an appeal.": "Tu jau esi nosūtījis apelāciju.",
+"This account is open again. Sign in.": "Šis konts atkal ir atvērts. Piesakies."
 }

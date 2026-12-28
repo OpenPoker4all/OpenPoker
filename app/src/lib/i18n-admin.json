@@ -2826,5 +2826,657 @@
   "Delete campaign": {
     "en": "Delete campaign",
     "ro": "Ștergere promoție"
+  },
+  "1 day": {
+    "en": "1 day",
+    "ro": "1 zi"
+  },
+  "1 year": {
+    "en": "1 year",
+    "ro": "1 an"
+  },
+  "14 days": {
+    "en": "14 days",
+    "ro": "14 zile"
+  },
+  "3 days": {
+    "en": "3 days",
+    "ro": "3 zile"
+  },
+  "7 days": {
+    "en": "7 days",
+    "ro": "7 zile"
+  },
+  "90 days": {
+    "en": "90 days",
+    "ro": "90 de zile"
+  },
+  "Accept and end the ban": {
+    "en": "Accept and end the ban",
+    "ro": "Acceptă și ridică blocarea"
+  },
+  "Accepted": {
+    "en": "Accepted",
+    "ro": "Acceptată"
+  },
+  "Accounts": {
+    "en": "Accounts",
+    "ro": "Conturi"
+  },
+  "Actual": {
+    "en": "Actual",
+    "ro": "În prezent"
+  },
+  "Added to the case": {
+    "en": "Added to the case",
+    "ro": "Adăugat la caz"
+  },
+  "After midnight UTC every wallet is compared with its recorded movements. A difference stays here until someone explains it.": {
+    "en": "After midnight UTC every wallet is compared with its recorded movements. A difference stays here until someone explains it.",
+    "ro": "După miezul nopții UTC, fiecare portofel este comparat cu mișcările înregistrate. O diferență rămâne aici până când o explică cineva."
+  },
+  "All administrators together, per day": {
+    "en": "All administrators together, per day",
+    "ro": "Toți administratorii împreună, pe zi"
+  },
+  "Almost always at the same table": {
+    "en": "Almost always at the same table",
+    "ro": "Aproape mereu la aceeași masă"
+  },
+  "Another administrator must approve this.": {
+    "en": "Another administrator must approve this.",
+    "ro": "Trebuie să aprobe un alt administrator."
+  },
+  "Another decision": {
+    "en": "Another decision",
+    "ro": "Altă decizie"
+  },
+  "Answered by": {
+    "en": "Answered by",
+    "ro": "Răspuns de"
+  },
+  "Appeal": {
+    "en": "Appeal",
+    "ro": "Contestație"
+  },
+  "Appeal accepted": {
+    "en": "Appeal accepted",
+    "ro": "Contestație acceptată"
+  },
+  "Appeal refused": {
+    "en": "Appeal refused",
+    "ro": "Contestație respinsă"
+  },
+  "Appeals waiting for an answer": {
+    "en": "Appeals waiting for an answer",
+    "ro": "Contestații care așteaptă răspuns"
+  },
+  "Approve for today": {
+    "en": "Approve for today",
+    "ro": "Aprobă pentru azi"
+  },
+  "Approved for today": {
+    "en": "Approved for today",
+    "ro": "Aprobat pentru azi"
+  },
+  "Ask": {
+    "en": "Ask",
+    "ro": "Cere"
+  },
+  "Ask for a larger amount today": {
+    "en": "Ask for a larger amount today",
+    "ro": "Cere o sumă mai mare pentru azi"
+  },
+  "At the end": {
+    "en": "At the end",
+    "ro": "La final"
+  },
+  "At the start": {
+    "en": "At the start",
+    "ro": "La început"
+  },
+  "Balanced": {
+    "en": "Balanced",
+    "ro": "Se potrivește"
+  },
+  "Balances that changed without a record": {
+    "en": "Balances that changed without a record",
+    "ro": "Solduri schimbate fără înregistrare"
+  },
+  "Ban": {
+    "en": "Ban",
+    "ro": "Blochează"
+  },
+  "Ban ended": {
+    "en": "Ban ended",
+    "ro": "Blocare încheiată"
+  },
+  "Ban this player": {
+    "en": "Ban this player",
+    "ro": "Blochează acest jucător"
+  },
+  "Case": {
+    "en": "Case",
+    "ro": "Caz"
+  },
+  "Case closed": {
+    "en": "Case closed",
+    "ro": "Caz închis"
+  },
+  "Case opened again": {
+    "en": "Case opened again",
+    "ro": "Caz redeschis"
+  },
+  "Cases": {
+    "en": "Cases",
+    "ro": "Cazuri"
+  },
+  "Change the ban": {
+    "en": "Change the ban",
+    "ro": "Schimbă blocarea"
+  },
+  "Check again": {
+    "en": "Check again",
+    "ro": "Verifică din nou"
+  },
+  "Check now": {
+    "en": "Check now",
+    "ro": "Verifică acum"
+  },
+  "Check today now": {
+    "en": "Check today now",
+    "ro": "Verifică ziua de azi"
+  },
+  "Chips went one way": {
+    "en": "Chips went one way",
+    "ro": "Jetoanele au mers într-o singură direcție"
+  },
+  "Choose…": {
+    "en": "Choose…",
+    "ro": "Alege…"
+  },
+  "Close case": {
+    "en": "Close case",
+    "ro": "Închide cazul"
+  },
+  "Close this case": {
+    "en": "Close this case",
+    "ro": "Închide acest caz"
+  },
+  "Closing a case does not warn or ban anyone. Use the buttons next to each player.": {
+    "en": "Closing a case does not warn or ban anyone. Use the buttons next to each player.",
+    "ro": "Închiderea unui caz nu avertizează și nu blochează pe nimeni. Folosește butoanele de lângă fiecare jucător."
+  },
+  "Daily close": {
+    "en": "Daily close",
+    "ro": "Închiderea zilei"
+  },
+  "Decision": {
+    "en": "Decision",
+    "ro": "Decizie"
+  },
+  "Difference": {
+    "en": "Difference",
+    "ro": "Diferență"
+  },
+  "Differences": {
+    "en": "Differences",
+    "ro": "Diferențe"
+  },
+  "Does not balance": {
+    "en": "Does not balance",
+    "ro": "Nu se potrivește"
+  },
+  "Does not match its records": {
+    "en": "Does not match its records",
+    "ro": "Nu corespunde cu înregistrările"
+  },
+  "End the ban": {
+    "en": "End the ban",
+    "ro": "Ridică blocarea"
+  },
+  "End this ban": {
+    "en": "End this ban",
+    "ro": "Ridică această blocare"
+  },
+  "Enter player numbers, for example 12, 45": {
+    "en": "Enter player numbers, for example 12, 45",
+    "ro": "Introdu numere de jucători, de exemplu 12, 45"
+  },
+  "Every hour the hands of the last 7 days are checked. A signal is not proof: look at the hands before you decide.": {
+    "en": "Every hour the hands of the last 7 days are checked. A signal is not proof: look at the hands before you decide.",
+    "ro": "În fiecare oră sunt verificate mâinile din ultimele 7 zile. Un semnal nu este o dovadă: uită-te la mâini înainte să decizi."
+  },
+  "Evidence and notes": {
+    "en": "Evidence and notes",
+    "ro": "Dovezi și note"
+  },
+  "Expected": {
+    "en": "Expected",
+    "ro": "Așteptat"
+  },
+  "Explained": {
+    "en": "Explained",
+    "ro": "Explicată"
+  },
+  "Explanation saved": {
+    "en": "Explanation saved",
+    "ro": "Explicație salvată"
+  },
+  "Extra amount": {
+    "en": "Extra amount",
+    "ro": "Sumă suplimentară"
+  },
+  "Fair play": {
+    "en": "Fair play",
+    "ro": "Joc corect"
+  },
+  "From players": {
+    "en": "From players",
+    "ro": "De la jucători"
+  },
+  "Hand ID": {
+    "en": "Hand ID",
+    "ro": "ID-ul mâinii"
+  },
+  "Hands checked": {
+    "en": "Hands checked",
+    "ro": "Mâini verificate"
+  },
+  "Hands to look at": {
+    "en": "Hands to look at",
+    "ro": "Mâini de verificat"
+  },
+  "Hands together": {
+    "en": "Hands together",
+    "ro": "Mâini împreună"
+  },
+  "Hands with chips between them": {
+    "en": "Hands with chips between them",
+    "ro": "Mâini cu jetoane între ei"
+  },
+  "How long": {
+    "en": "How long",
+    "ro": "Cât timp"
+  },
+  "It switches off in 24 hours": {
+    "en": "It switches off in 24 hours",
+    "ro": "Se oprește în 24 de ore"
+  },
+  "It switches off on": {
+    "en": "It switches off on",
+    "ro": "Se oprește la"
+  },
+  "Keep it on": {
+    "en": "Keep it on",
+    "ro": "Păstrează pornit"
+  },
+  "Kind": {
+    "en": "Kind",
+    "ro": "Tip"
+  },
+  "Large amounts now need a second administrator": {
+    "en": "Large amounts now need a second administrator",
+    "ro": "Sumele mari cer acum un al doilea administrator"
+  },
+  "Last check": {
+    "en": "Last check",
+    "ro": "Ultima verificare"
+  },
+  "Lost, in big blinds": {
+    "en": "Lost, in big blinds",
+    "ro": "Pierdut, în big blinds"
+  },
+  "Matches its records": {
+    "en": "Matches its records",
+    "ro": "Corespunde cu înregistrările"
+  },
+  "Message to the player": {
+    "en": "Message to the player",
+    "ro": "Mesaj către jucător"
+  },
+  "Message to the player (optional)": {
+    "en": "Message to the player (optional)",
+    "ro": "Mesaj către jucător (opțional)"
+  },
+  "Movements": {
+    "en": "Movements",
+    "ro": "Mișcări"
+  },
+  "New accounts": {
+    "en": "New accounts",
+    "ro": "Conturi noi"
+  },
+  "Newer": {
+    "en": "Newer",
+    "ro": "Mai noi"
+  },
+  "No day is closed yet. The first close comes after the next midnight UTC.": {
+    "en": "No day is closed yet. The first close comes after the next midnight UTC.",
+    "ro": "Nicio zi nu este închisă încă. Prima închidere vine după următorul miez de noapte UTC."
+  },
+  "No end": {
+    "en": "No end",
+    "ro": "Fără sfârșit"
+  },
+  "No warnings or bans.": {
+    "en": "No warnings or bans.",
+    "ro": "Niciun avertisment și nicio blocare."
+  },
+  "Not saved": {
+    "en": "Not saved",
+    "ro": "Nu s-a salvat"
+  },
+  "Nothing stands out.": {
+    "en": "Nothing stands out.",
+    "ro": "Nimic ieșit din comun."
+  },
+  "Nothing wrong": {
+    "en": "Nothing wrong",
+    "ro": "Nimic în neregulă"
+  },
+  "Older": {
+    "en": "Older",
+    "ro": "Mai vechi"
+  },
+  "One administrator, per day": {
+    "en": "One administrator, per day",
+    "ro": "Un administrator, pe zi"
+  },
+  "Open a case": {
+    "en": "Open a case",
+    "ro": "Deschide un caz"
+  },
+  "Open a new case": {
+    "en": "Open a new case",
+    "ro": "Deschide un caz nou"
+  },
+  "Open again": {
+    "en": "Open again",
+    "ro": "Redeschide"
+  },
+  "Open case": {
+    "en": "Open case",
+    "ro": "Deschide cazul"
+  },
+  "Open this case again": {
+    "en": "Open this case again",
+    "ro": "Redeschide acest caz"
+  },
+  "OpenPlayers Credits": {
+    "en": "OpenPlayers Credits",
+    "ro": "Credite OpenPlayers"
+  },
+  "Organizer accounts": {
+    "en": "Organizer accounts",
+    "ro": "Conturi de organizator"
+  },
+  "Paid in a lot, then folded": {
+    "en": "Paid in a lot, then folded",
+    "ro": "A pus mult, apoi a renunțat"
+  },
+  "Played very long without a pause": {
+    "en": "Played very long without a pause",
+    "ro": "A jucat foarte mult fără pauză"
+  },
+  "Player banned": {
+    "en": "Player banned",
+    "ro": "Jucător blocat"
+  },
+  "Player number": {
+    "en": "Player number",
+    "ro": "Număr de jucător"
+  },
+  "Player numbers": {
+    "en": "Player numbers",
+    "ro": "Numere de jucători"
+  },
+  "Reason, only for administrators": {
+    "en": "Reason, only for administrators",
+    "ro": "Motiv, doar pentru administratori"
+  },
+  "Recorded movements": {
+    "en": "Recorded movements",
+    "ro": "Mișcări înregistrate"
+  },
+  "Refuse": {
+    "en": "Refuse",
+    "ro": "Refuză"
+  },
+  "Refuse the appeal": {
+    "en": "Refuse the appeal",
+    "ro": "Respinge contestația"
+  },
+  "Refused": {
+    "en": "Refused",
+    "ro": "Refuzată"
+  },
+  "Request refused": {
+    "en": "Request refused",
+    "ro": "Cerere refuzată"
+  },
+  "Request sent": {
+    "en": "Request sent",
+    "ro": "Cerere trimisă"
+  },
+  "Same connection": {
+    "en": "Same connection",
+    "ro": "Aceeași conexiune"
+  },
+  "Save explanation": {
+    "en": "Save explanation",
+    "ro": "Salvează explicația"
+  },
+  "Second administrator for large amounts": {
+    "en": "Second administrator for large amounts",
+    "ro": "Al doilea administrator pentru sume mari"
+  },
+  "Send warning": {
+    "en": "Send warning",
+    "ro": "Trimite avertismentul"
+  },
+  "Share of their hands": {
+    "en": "Share of their hands",
+    "ro": "Din mâinile lor"
+  },
+  "Signal cleared": {
+    "en": "Signal cleared",
+    "ro": "Semnal închis"
+  },
+  "Signals": {
+    "en": "Signals",
+    "ro": "Semnale"
+  },
+  "Starting point": {
+    "en": "Starting point",
+    "ro": "Punct de pornire"
+  },
+  "Stop asking for a second administrator? It takes effect in 24 hours.": {
+    "en": "Stop asking for a second administrator? It takes effect in 24 hours.",
+    "ro": "Nu mai cerem un al doilea administrator? Se aplică în 24 de ore."
+  },
+  "Tables": {
+    "en": "Tables",
+    "ro": "Mese"
+  },
+  "The day is still running; nothing is stored.": {
+    "en": "The day is still running; nothing is stored.",
+    "ro": "Ziua este încă în curs; nu se salvează nimic."
+  },
+  "The player can sign in again at once.": {
+    "en": "The player can sign in again at once.",
+    "ro": "Jucătorul se poate conecta imediat."
+  },
+  "The player gets your message in their Messages. Nothing else changes.": {
+    "en": "The player gets your message in their Messages. Nothing else changes.",
+    "ro": "Jucătorul primește mesajul tău în Mesaje. Nu se schimbă nimic altceva."
+  },
+  "They are signed out and removed from every table. When they sign in, they see your message and can appeal once.": {
+    "en": "They are signed out and removed from every table. When they sign in, they see your message and can appeal once.",
+    "ro": "Este deconectat și scos de la toate mesele. Când se conectează, vede mesajul tău și poate contesta o singură dată."
+  },
+  "This could not be loaded.": {
+    "en": "This could not be loaded.",
+    "ro": "Nu s-a putut încărca."
+  },
+  "This is the first close. It notes what every wallet holds; from the next day on, every change must have a record.": {
+    "en": "This is the first close. It notes what every wallet holds; from the next day on, every change must have a record.",
+    "ro": "Aceasta este prima închidere. Notează cât este în fiecare portofel; de a doua zi, fiecare schimbare trebuie să aibă o înregistrare."
+  },
+  "This only records the reason. Correct a balance with a normal credit or edit.": {
+    "en": "This only records the reason. Correct a balance with a normal credit or edit.",
+    "ro": "Aici se notează doar motivul. Corectează un sold cu o creditare sau o editare obișnuită."
+  },
+  "This report was deleted.": {
+    "en": "This report was deleted.",
+    "ro": "Acest raport a fost șters."
+  },
+  "To players": {
+    "en": "To players",
+    "ro": "Către jucători"
+  },
+  "Told the player": {
+    "en": "Told the player",
+    "ro": "Mesaj trimis jucătorului"
+  },
+  "Turn off": {
+    "en": "Turn off",
+    "ro": "Oprește"
+  },
+  "Turn on": {
+    "en": "Turn on",
+    "ro": "Pornește"
+  },
+  "Waiting": {
+    "en": "Waiting",
+    "ro": "În așteptare"
+  },
+  "Warn": {
+    "en": "Warn",
+    "ro": "Avertizează"
+  },
+  "Warn this player": {
+    "en": "Warn this player",
+    "ro": "Avertizează acest jucător"
+  },
+  "Warned": {
+    "en": "Warned",
+    "ro": "Avertizat"
+  },
+  "Warning": {
+    "en": "Warning",
+    "ro": "Avertisment"
+  },
+  "Warning sent": {
+    "en": "Warning sent",
+    "ro": "Avertisment trimis"
+  },
+  "Warnings and bans": {
+    "en": "Warnings and bans",
+    "ro": "Avertismente și blocări"
+  },
+  "Went one way": {
+    "en": "Went one way",
+    "ro": "Într-o singură direcție"
+  },
+  "What caused this difference?": {
+    "en": "What caused this difference?",
+    "ro": "Ce a cauzat această diferență?"
+  },
+  "What moved": {
+    "en": "What moved",
+    "ro": "Ce s-a mișcat"
+  },
+  "What was found and decided": {
+    "en": "What was found and decided",
+    "ro": "Ce s-a constatat și s-a decis"
+  },
+  "When this is on, one administrator can create up to the first amount a day. Above it, another administrator must agree.": {
+    "en": "When this is on, one administrator can create up to the first amount a day. Above it, another administrator must agree.",
+    "ro": "Când este pornit, un administrator poate crea pe zi cel mult prima sumă. Peste ea, trebuie să fie de acord un alt administrator."
+  },
+  "Withdraw request": {
+    "en": "Withdraw request",
+    "ro": "Retrage cererea"
+  },
+  "You are the only administrator. Give someone else an administrator account first.": {
+    "en": "You are the only administrator. Give someone else an administrator account first.",
+    "ro": "Ești singurul administrator. Dă mai întâi altcuiva un cont de administrator."
+  },
+  "Your answer to the player": {
+    "en": "Your answer to the player",
+    "ro": "Răspunsul tău către jucător"
+  },
+  "← All days": {
+    "en": "← All days",
+    "ro": "← Toate zilele"
+  },
+  "← Fair play": {
+    "en": "← Fair play",
+    "ro": "← Joc corect"
+  },
+  "Look at signals from the hands, keep cases, and answer appeals.": {
+    "en": "Look at signals from the hands, keep cases, and answer appeals.",
+    "ro": "Vezi semnalele din mâini, ține cazurile și răspunde la contestații."
+  },
+  "See that every day balances, and approve large amounts.": {
+    "en": "See that every day balances, and approve large amounts.",
+    "ro": "Vezi dacă fiecare zi se potrivește și aprobă sumele mari."
+  },
+  "This case does not exist.": {
+    "en": "This case does not exist.",
+    "ro": "Acest caz nu există."
+  },
+  "This case is closed. Open it again first.": {
+    "en": "This case is closed. Open it again first.",
+    "ro": "Acest caz este închis. Redeschide-l mai întâi."
+  },
+  "This hand does not exist.": {
+    "en": "This hand does not exist.",
+    "ro": "Această mână nu există."
+  },
+  "This signal was already handled.": {
+    "en": "This signal was already handled.",
+    "ro": "Acest semnal a fost deja rezolvat."
+  },
+  "Name at least one player.": {
+    "en": "Name at least one player.",
+    "ro": "Numește cel puțin un jucător."
+  },
+  "This is already in the case.": {
+    "en": "This is already in the case.",
+    "ro": "Este deja în caz."
+  },
+  "This account was deleted.": {
+    "en": "This account was deleted.",
+    "ro": "Acest cont a fost șters."
+  },
+  "This appeal was already answered.": {
+    "en": "This appeal was already answered.",
+    "ro": "La această contestație s-a răspuns deja."
+  },
+  "This needs a second administrator with an own account.": {
+    "en": "This needs a second administrator with an own account.",
+    "ro": "Este nevoie de un al doilea administrator cu cont propriu."
+  },
+  "Your earlier request is still waiting.": {
+    "en": "Your earlier request is still waiting.",
+    "ro": "Cererea ta anterioară așteaptă încă."
+  },
+  "This request was already answered.": {
+    "en": "This request was already answered.",
+    "ro": "La această cerere s-a răspuns deja."
+  },
+  "This request was for an earlier day.": {
+    "en": "This request was for an earlier day.",
+    "ro": "Această cerere era pentru o zi anterioară."
+  },
+  "You can approve a day after you became an administrator or your password was reset.": {
+    "en": "You can approve a day after you became an administrator or your password was reset.",
+    "ro": "Poți aproba la o zi după ce ai devenit administrator sau ți s-a resetat parola."
+  },
+  "This day has nothing to explain.": {
+    "en": "This day has nothing to explain.",
+    "ro": "Această zi nu are nimic de explicat."
   }
 }

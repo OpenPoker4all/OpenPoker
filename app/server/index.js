@@ -117,6 +117,10 @@ import { createIssueLimits, dailyLimitFrom } from './control-issue.js';
 import { createJournal, JOURNAL_NAME } from './control-journal.js';
 import { CONFIRM_REFUSAL, CONFIRM_ROUTE, createConfirmLogin, createRecentLogins } from './control-login.js';
 import { eventPromise, missionPromise } from './control-promises.js';
+import { createApprovals } from './control-approvals.js';
+import { CLOSE_CHECK_MS, createDailyClose } from './daily-close.js';
+import { SCAN_EVERY_MS, createFairPlay, ensureFairPlay } from './fair-play.js';
+import { createSanctions } from './sanctions.js';
 import { createCampaigns } from './campaigns.js';
 import { createCampaignRoutes } from './campaigns-http.js';
 import { HAND_WHOLE_CHIPS } from './chip-units.js';
@@ -1030,7 +1034,8 @@ adminJournal.start({ restored: RESTORE_RESULT.applied });
 const JOURNAL_EVERY_MS = 1000;
 setInterval(() => adminJournal.seal(), JOURNAL_EVERY_MS).unref();
 process.once('exit', () => adminJournal.seal()); // What the shutdown itself recorded.
-const issueLimits = createIssueLimits({ db, dailyChips: dailyLimitFrom(process.env) });
+const issueLimits = createIssueLimits({ db, dailyChips: dailyLimitFrom(process.env), allowance: (...who) => approvals.allowance(...who) });
+const approvals = createApprovals({ db, json, readBody, requireAdmin, getSetting, setSetting, limits: issueLimits.summary() });
 const recentLogins = createRecentLogins();
 const adminTokenOf = (req) => tokenFrom(req, { allowCookie: false });
 const isConfirmed = (req) => recentLogins.isConfirmed(adminTokenOf(req));
@@ -1127,7 +1132,21 @@ const campaigns = createCampaigns({
   db, notify: notifyUser,
   pay: (userId, amount, memo, kind, reference) => addTransactionEx(userId, 'campaign', amount, memo, kind, { reference }),
 });
+const dailyClose = createDailyClose({ db, json, readBody, requireAdmin });
+setInterval(() => { dailyClose.closeWhenDue().catch((error) => console.error('daily close failed, will retry', error)); }, CLOSE_CHECK_MS).unref();
+ensureFairPlay(db);
+const sanctions = createSanctions({
+  db, json, readBody, requireAdmin,
+  lock: (userId) => { revokeSessions('user_id = ?', userId); removeFromLiveTables(userId, 'Account locked'); },
+  send: (actor, userId, text) => {
+    const { lastInsertRowid } = db.prepare('INSERT INTO direct_messages (from_id, to_id, body) VALUES (?,?,?)').run(actor.id, userId, text);
+    notifyUser(userId, { type: 'dm', from_id: actor.id, nick: actor.nick, messageId: Number(lastInsertRowid) });
+  },
+});
+const fairPlay = createFairPlay({ db, json, readBody, requireAdmin, sanctions });
+setInterval(() => { fairPlay.scan().catch((error) => console.error('fair play scan failed, will retry', error)); }, SCAN_EVERY_MS).unref();
 const CAMPAIGN_SWEEP_MS = 15_000;
+setInterval(() => { try { sanctions.sweep(); } catch (error) { console.error('ban sweep failed, will retry', error); } }, CAMPAIGN_SWEEP_MS).unref();
 setInterval(() => { try { campaigns.sweep(); } catch (error) { console.error('campaign sweep failed, will retry', error); } }, CAMPAIGN_SWEEP_MS).unref();
 const handleCampaignRoute = createCampaignRoutes({
   db, json, readBody, requireAdmin, requireUser, campaigns, issue: issueLimits, isConfirmed, viewerOf: (req) => { const user = userByToken(tokenFrom(req)); return user && !publicUser(user).is_guest ? user : null; }, // A guest sees what a visitor sees.
@@ -3501,7 +3520,8 @@ function rewardHandPlayed(table, summary) {
     const ocean = oceanPoints(table, p, summary?.rake, participants);
     const before = ocean ? db.prepare('SELECT ocean_points FROM users WHERE id = ?').get(p.id)?.ocean_points : 0;
     const gems = oceanGems(ocean, before);
-    db.prepare('UPDATE users SET xp = xp + 1, vip_points = vip_points + ?, pm_played = pm_played + ?, ocean_points = ocean_points + ?, gems = gems + ? WHERE id = ?').run(points, playMoneyBet(table, p), ocean, gems, p.id);
+    db.prepare('UPDATE users SET xp = xp + 1, vip_points = vip_points + ?, pm_played = pm_played + ?, ocean_points = ocean_points + ? WHERE id = ?').run(points, playMoneyBet(table, p), ocean, p.id);
+    if (gems) addTransaction(p.id, 'ocean_gems', gems, 'Ocean Rewards', 'GEM');
     if (points) bumpMission(p.id, 'weekly-vip', points);
   }
   // Daily Leaderboard: the same raked, chips-in hands earn one point at this stake.
@@ -3583,6 +3603,8 @@ const server = http.createServer(async (req, res) => {
     }
     if (handleUndoRoute(req, res, url) || handleAdminFindRoute(req, res, url) || handleAdminTimelineRoute(req, res, url) || handleAdminVersionsRoute(req, res, url)) return;
     if (await handleCampaignRoute(req, res, url)) return;
+    if (await approvals.handle(req, res, url) || await dailyClose.handle(req, res, url)
+      || await sanctions.handle(req, res, url) || await fairPlay.handle(req, res, url)) return;
     if (p === '/api/plugins/rake-lab') {
       if (req.method !== 'GET') return json(res, 405, { error: 'Use GET for the read-only Rake Lab preview.' });
       return json(res, 200, previewRake(url.searchParams));
@@ -3832,8 +3854,7 @@ const server = http.createServer(async (req, res) => {
       try {
         const cur = db.prepare('SELECT balance FROM users WHERE id=?').get(actor.id);
         if (!cur || cur.balance < outcome.bet) { db.exec('ROLLBACK'); return json(res, 400, { error: 'Insufficient Play Money balance.' }); }
-        const nextBalance = cur.balance + outcome.net;
-        db.prepare('UPDATE users SET balance=? WHERE id=?').run(nextBalance, actor.id);
+        const nextBalance = addTransaction(actor.id, 'slots', outcome.net, `Slots ${manifest.name ?? slotSpinMatch[1]} ${outcome.net > 0 ? `win ${outcome.net}` : 'spin'}`);
         db.exec('COMMIT');
         return json(res, 200, { ...outcome, balance: nextBalance, play_money: true });
       } catch (err) {
@@ -3904,7 +3925,7 @@ const server = http.createServer(async (req, res) => {
         // Judge the account as it is now: it may have been locked or deleted during the check.
         const current = db.prepare('SELECT * FROM users WHERE id = ? AND deleted_at IS NULL').get(user.id);
         if (!current) return json(res, 400, { error: 'Invalid account ID or password' });
-        if (current.banned) return json(res, 403, { error: 'This account is locked. Contact support.' });
+        if (current.banned) return json(res, 403, sanctions.lockedAnswer(current));
         db.prepare('UPDATE users SET last_login = datetime(\'now\') WHERE id = ?').run(user.id);
         const token = newSession(user.id, req.headers['user-agent'] || '', closeSessionConnections);
         if (current.is_admin) recentLogins.confirm(token);
@@ -6310,7 +6331,7 @@ const server = http.createServer(async (req, res) => {
           }
         }
         const amounts = [{ currency: 'USD', amount }];
-        const refusal = issueLimits.check(amounts, { confirmed: isConfirmed(req) });
+        const refusal = issueLimits.check(a, amounts, { confirmed: isConfirmed(req) });
         if (refusal) return json(res, refusal.status, refusal.body);
         const award = inAdminTransaction(() => {
           const paid = addTransactionEx(id, 'admin', amount, `Admin credit by ${a.login}: ${reason}`, 'USD', reference ? { reference, onDuplicate: 'skip' } : {});
@@ -6345,17 +6366,10 @@ const server = http.createServer(async (req, res) => {
         db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, body.action, `user ${id}${Boolean(target.chat_muted) === (body.action === 'mute') ? ' (already so)' : ' (changed)'}`);
         return json(res, 200, { ok: true });
       }
-      if (body.action === 'ban' || body.action === 'unban') {
-        if (body.action === 'ban' && target.id === a.id) return json(res, 400, { error: 'You cannot ban yourself' });
+      if (body.action === 'ban' || body.action === 'unban' || body.action === 'warn') {
         const reason = cleanGrantReason(body.reason);
         if (!reason) return json(res, 400, { error: `Give a reason of ${GRANT_REASON.min}-${GRANT_REASON.max} characters` });
-        db.prepare('UPDATE users SET banned = ? WHERE id = ?').run(body.action === 'ban' ? 1 : 0, id);
-        if (body.action === 'ban') {
-          revokeSessions('user_id = ?', id);
-          removeFromLiveTables(id, 'Account locked');
-        }
-        db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, body.action, `user ${id}${Boolean(target.banned) === (body.action === 'ban') ? ' (already so)' : ' (changed)'}: ${reason}`);
-        return json(res, 200, { ok: true });
+        return sanctions.act(res, a, target, reason, body);
       }
       if (body.action === 'resetpw') {
         if (String(body.password || '').length < 6) return json(res, 400, { error: 'Password must be at least 6 characters' });
@@ -6555,7 +6569,7 @@ const server = http.createServer(async (req, res) => {
         const start = b.start_at || new Date(Date.now() + 3600000).toISOString();
         if (!Number.isFinite(Date.parse(start)) || Date.parse(start) <= Date.now()) return json(res, 400, { error: 'Choose a future tournament start time.' });
         const promised = eventPromise(null, { gtd: guarantee, enabled: 1, ruleset: 'play_flip_go', play_money: 1 });
-        const refusal = issueLimits.check(promised, { confirmed: isConfirmed(req) });
+        const refusal = issueLimits.check(a, promised, { confirmed: isConfirmed(req) });
         if (refusal) return json(res, refusal.status, refusal.body);
         db.exec('BEGIN IMMEDIATE');
         try {
@@ -6598,7 +6612,7 @@ const server = http.createServer(async (req, res) => {
         status: source?.status === 'running' ? 'running' : b.status || 'registering', // As saved below: this form cannot stop a running event.
         enabled: b.enabled === false || b.enabled === 0 ? 0 : 1, play_money: b.play_money || targetId ? 1 : 0 };
       // Refused here, before anything below changes the event's room.
-      const early = issueLimits.check(eventPromise(source, event), { confirmed: isConfirmed(req) });
+      const early = issueLimits.check(a, eventPromise(source, event), { confirmed: isConfirmed(req) });
       if (early) return json(res, early.status, early.body);
       if (b.table_size !== undefined) {
         const current = db.prepare('SELECT table_size,status FROM tournaments WHERE id=?').get(id);

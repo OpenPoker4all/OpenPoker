@@ -965,5 +965,17 @@
 "Rewards per player": "플레이어당 보상 횟수",
 "Rewards left": "남은 보상",
 "This promotion is not running.": "이 프로모션은 진행 중이 아닙니다.",
-"This promotion is not open to your account.": "회원님의 계정은 이 프로모션에 참여할 수 없습니다."
+"This promotion is not open to your account.": "회원님의 계정은 이 프로모션에 참여할 수 없습니다.",
+"This account is locked": "이 계정은 잠겨 있습니다",
+"Locked until": "잠금 종료",
+"No end date is set.": "종료일이 정해지지 않았습니다.",
+"Your appeal was refused.": "이의 신청이 거절되었습니다.",
+"Your appeal is waiting for an answer.": "이의 신청이 답변을 기다리고 있습니다.",
+"Your appeal was sent. Sign in here again to see the answer.": "이의 신청을 보냈습니다. 답변을 보려면 여기에서 다시 로그인하세요.",
+"Your appeal": "이의 신청",
+"Tell us what happened. You can appeal once, and a person will read it.": "무슨 일이 있었는지 알려 주세요. 이의 신청은 한 번만 가능하며 담당자가 직접 읽습니다.",
+"Send appeal": "이의 신청 보내기",
+"Sign in again to send your appeal.": "이의 신청을 보내려면 다시 로그인하세요.",
+"You have already sent an appeal.": "이미 이의 신청을 보냈습니다.",
+"This account is open again. Sign in.": "이 계정이 다시 열렸습니다. 로그인하세요."
 }
