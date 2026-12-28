@@ -145,6 +145,15 @@ test('guarantees and mission rewards count in the daily limit', async () => {
     assert.equal(saved().gtd, 4_000_000 * CHIP);
     setStatus('registering');
     assert.equal((await send('/api/admin/tournaments', { id: 'gc-typed', buyin: 1000 * CHIP, entrants: 100_000, start_at: '2099-01-01T10:00:00.000Z' })).data.code, 'daily_limit', 'typed-in entrants add to the pool');
+    // An entrant brings the buy-in and the fee to the pool, and a new price holds for those already counted.
+    const typed = (extra) => send('/api/admin/tournaments', { id: 'gc-fee', name: 'With a fee', entrants: 1000, start_at: '2099-01-01T10:00:00.000Z', ...extra });
+    assert.equal((await typed({ buyin: 1000 * CHIP, fee: 9000 * CHIP })).data.code, 'daily_limit', 'the fee is part of the pool');
+    assert.equal((await typed({ buyin: 100 * CHIP, fee: 100 * CHIP, enabled: false })).status, 200);
+    assert.equal(await used(), 4_000_000, 'an event that is off promises nothing');
+    writeFixture(srv2.dataDir, (db) => db.prepare("UPDATE tournaments SET enabled=1, entrants=1000 WHERE id='gc-fee'").run());
+    assert.equal((await typed({ buyin: 100 * CHIP, fee: 9000 * CHIP })).data.code, 'daily_limit', 'a higher price raises the pool of an event with entrants');
+    assert.equal((await typed({ buyin: 100 * CHIP, fee: 0 })).status, 200);
+    assert.equal(await used(), 4_000_000, 'a lower price promises nothing new');
     // Free-play formats price in whole chips.
     assert.equal((await send('/api/admin/tournaments', { preset: 'play_flip_go', gtd: 7_000_000 })).data.code, 'daily_limit');
     assert.equal((await send('/api/admin/tournaments', { preset: 'play_flip_go', gtd: 1_000_000 })).status, 200);
@@ -157,6 +166,11 @@ test('guarantees and mission rewards count in the daily limit', async () => {
     assert.equal((await mission(3_000_000)).data.code, 'daily_limit');
     assert.equal((await mission(1_000_000, { active: false })).status, 200);
     assert.equal(await used(), 7_000_000);
+    const player = await srv2.login('gc_player', 'secret12');
+    const claim = () => srv2.post('/api/missions/gc-mission/claim', { token: player });
+    writeFixture(srv2.dataDir, (db) => db.prepare("INSERT INTO player_claims (user_id, kind, period_key, progress) SELECT id, 'mission', 'mission:gc-mission:day:' || date('now'), 1 FROM users WHERE login='gc_player'").run());
+    const off = await claim();
+    assert.deepEqual([off.status, off.data.error], [409, 'This mission is not running.'], 'a mission that is off promises nothing, so it pays nothing');
     assert.equal((await mission(1_000_000)).status, 200);
     assert.equal(await used(), 9_000_000, 'switching it on again promises it again');
     await mission(500_000);
