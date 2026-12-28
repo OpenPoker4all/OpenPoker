@@ -1,3 +1,9 @@
+## Sharper poker cards
+
+- **Poker cards are drawn as shapes.** All six picture designs fill their edge, without the old double frame.
+- **Clearer default cards.** Solid symbols on white, with the same large corner number.
+- **Tidier Omaha hands.** Overlapping cards have a visible edge and every corner stays readable.
+
 ## Steadier casino tables, sharper cards
 
 - **Tables hold still.** Sizes and positions no longer change while cards are dealt, buttons switch or results appear.

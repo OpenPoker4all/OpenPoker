@@ -582,19 +582,6 @@ body.electron .app-window::before { display: none; }
 .player-stats-row { display: flex; gap: 14px; padding: 6px 2px 10px; color: #8b978f; font-size: 10px; }
 .player-stats-row b { color: #e9d9b1; font-size: 12px; }
 
-/* Official 1586×648 card-face sprite: 13 columns × 4 suit rows. */
-.pcard.art-face {
-  background-color: transparent;
-  background-image: url('/assets/cards/faces_classic.png');
-  background-size: 1300% 400%;
-  background-repeat: no-repeat;
-  background-position: calc(var(--col) / 12 * 100%) calc(var(--row) / 3 * 100%);
-  border-radius: 6px;
-}
-.pcard.art-face.art-official-four { background-image: url('/assets/cards/faces_four.png'); }
-.pcard.art-face .rank, .pcard.art-face .suit, .pcard.art-face .big-suit { display: none; }
-.pcard.art-face.mini { border-radius: 4px; }
-
 /* Native 122×162 card-back images. */
 .back-skin-red-pattern .pcard.back, .back-skin-red-pattern .back-preview { background-image: url('/assets/cards/backs/red-pattern.png'); }
 .back-skin-blue-pattern .pcard.back, .back-skin-blue-pattern .back-preview { background-image: url('/assets/cards/backs/blue-pattern.png'); }
@@ -607,10 +594,6 @@ body.electron .app-window::before { display: none; }
 .back-skin-red-plain .pcard.back, .back-skin-red-plain .back-preview { background-image: url('/assets/cards/backs/red-plain.png'); }
 .pcard.back { background-size: 100% 100%; background-position: center; }
 .back-preview { background-size: 100% 100%; background-position: center; }
-.pcard.art-face.art-official-classic-four { background-image: url('/assets/cards/faces_classic_four.png'); }
-.pcard.art-face.art-official-gold { background-image: url('/assets/cards/faces_gold.png'); }
-.pcard.art-face.art-official-filled { background-image: url('/assets/cards/faces_filled.png'); }
-.pcard.art-face.art-official-two { background-image: url('/assets/cards/faces_two.png'); }
 .room-bg-5ring .room-mark { background-image: url('/assets/tables/table_5ring.png'); background-position: center 44%; background-size: cover; filter: brightness(1.28) contrast(1.04) saturate(.85); opacity: .96; }
 .room-bg-envelope .room-mark { background-image: url('/assets/tables/table_envelope.png'); background-position: center 44%; background-size: cover; filter: brightness(1.15) contrast(1.05) saturate(1.05); opacity: .96; }
 .cashdrop-overlay { position: absolute; left: 50%; top: 18%; transform: translateX(-50%); z-index: 70; text-align: center; pointer-events: none; animation: cashDropIn 4.4s ease both; text-shadow: 0 3px 14px #000; }

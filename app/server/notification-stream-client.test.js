@@ -4,7 +4,7 @@ import { subscribeNotifications } from '../src/lib/notificationStream.ts';
 
 test('notification client reconnects on EOF without a URL credential and stops on denial', async t => {
   const calls = [], delivered = [];
-  let finish;
+  let finish, rejected = 0;
   const denied = new Promise(resolve => { finish = resolve; });
   t.mock.method(globalThis,'fetch',async (url,options) => {
     calls.push([url,options.headers.authorization]);
@@ -14,10 +14,11 @@ test('notification client reconnects on EOF without a URL credential and stops o
       c.close();
     }}));
   });
-  const unsubscribe = subscribeNotifications(()=> 'fixture', s=>delivered.push(JSON.parse(s)),5);
+  const unsubscribe = subscribeNotifications(()=> 'fixture', s=>delivered.push(JSON.parse(s)),5,undefined,()=>{ rejected++; });
   try {
     await denied;
     await new Promise(resolve=>setTimeout(resolve,20));
+    assert.equal(rejected,1);
     assert.deepEqual(calls,Array(2).fill(['/api/notifications/stream','Bearer fixture']));
     assert.deepEqual(delivered,[{n:1}]);
   } finally { unsubscribe(); }
