@@ -14,18 +14,26 @@ const chipsOf = (value) => (Number.isFinite(Number(value)) ? Number(value) : 0);
 /** Equal shares differ by at most the odd chip of each pot and board. */
 const ODD_CHIPS = 10;
 const sameShare = (a, b) => Math.abs(a - b) <= ODD_CHIPS;
+/** Equal amounts from different pots are two wins. Hands run more than once do not record the pot, so only the amount counts there. */
+const splitTogether = (a, b) => sameShare(a.amount, b.amount)
+  && (!a.pots.size || !b.pots.size || [...a.pots].some((pot) => b.pots.has(pot)));
 
 function winningsById(result) {
   const totals = new Map();
   for (const w of Array.isArray(result?.winners) ? result.winners : []) {
-    if (w && w.id != null) totals.set(w.id, (totals.get(w.id) || 0) + chipsOf(w.amount));
+    if (!w || w.id == null) continue;
+    const known = totals.get(w.id) || { amount: 0, pots: new Set() };
+    totals.set(w.id, {
+      amount: known.amount + chipsOf(w.amount),
+      pots: Number.isInteger(w.potIndex) ? new Set([...known.pots, w.potIndex]) : known.pots,
+    });
   }
   return totals;
 }
 
 /** 'free' is a hand folded before any chips went in: it was neither won nor lost. */
-function outcomeOf(net, put, won, othersWon) {
-  if (won > 0 && othersWon.some((amount) => sameShare(amount, won))) return 'tie';
+function outcomeOf(net, put, mine, others) {
+  if (mine?.amount > 0 && others.some((other) => splitTogether(mine, other))) return 'tie';
   if (net > 0) return 'won';
   if (net < 0) return 'lost';
   return put > 0 ? 'tie' : 'free';
@@ -44,13 +52,14 @@ export function sessionHand(row, userId) {
   const me = hand?.players.find((p) => p.id === userId);
   if (!me || me.inHand !== true || !me.cards.length) return null;
   const winnings = winningsById(hand.result);
-  const won = winnings.get(userId) || 0;
+  const mine = winnings.get(userId);
+  const won = mine?.amount || 0;
   const put = Math.max(0, chipsOf(me.totalBet)) + deadAnteOf(row, userId);
-  const others = [...winnings].filter(([id]) => id !== userId).map(([, amount]) => amount);
+  const others = [...winnings].filter(([id]) => id !== userId).map(([, share]) => share);
   return {
     id: hand.id, handNo: hand.handNo, tableId: hand.tableId, at: timeOf(row), cards: me.cards,
     board: String(hand.board || '').split(' ').filter(Boolean), put, won, net: won - put,
-    outcome: outcomeOf(won - put, put, won, others),
+    outcome: outcomeOf(won - put, put, mine, others),
   };
 }
 

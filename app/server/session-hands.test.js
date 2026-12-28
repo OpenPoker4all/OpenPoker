@@ -34,6 +34,13 @@ const outcome = (players, winners) => {
   return [hand.outcome, hand.net];
 };
 
+test('equal amounts from different pots are two wins, and a shared pot is a tie', () => {
+  const players = [player(ME, { totalBet: 100 }), player(7, { totalBet: 250 }), player(8, { totalBet: 250 })];
+  const from = (id, amount, potIndex) => ({ ...winner(id, amount), potIndex });
+  assert.deepEqual(outcome(players, [from(ME, 300, 0), from(7, 300, 1)]), ['won', 200]);
+  assert.deepEqual(outcome(players, [from(ME, 150, 0), from(7, 150, 0), from(8, 300, 1)]), ['tie', 50]);
+});
+
 test('a win, a loss, a tie and a free fold are told apart', () => {
   assert.deepEqual(outcome([player(ME), player(7)], [winner(ME, 190)]), ['won', 90]);
   assert.deepEqual(outcome([player(ME), player(7)], [winner(7, 200)]), ['lost', -100]);
