@@ -977,5 +977,11 @@
 "Send appeal": "送出申訴",
 "Sign in again to send your appeal.": "請重新登入以送出申訴。",
 "You have already sent an appeal.": "您已經提交過申訴。",
-"This account is open again. Sign in.": "此帳號已重新開放，請登入。"
+"This account is open again. Sign in.": "此帳號已重新開放，請登入。",
+"My hands": "我的牌局",
+"Lost": "輸",
+"Profit": "盈虧",
+"Your finished hands will appear here.": "您完成的牌局將顯示在這裡。",
+"Your hands could not be loaded.": "無法載入您的牌局。",
+"Folded before betting": "下注前棄牌"
 }

@@ -977,5 +977,11 @@
 "Send appeal": "Nosūtīt apelāciju",
 "Sign in again to send your appeal.": "Lai nosūtītu apelāciju, piesakies vēlreiz.",
 "You have already sent an appeal.": "Tu jau esi nosūtījis apelāciju.",
-"This account is open again. Sign in.": "Šis konts atkal ir atvērts. Piesakies."
+"This account is open again. Sign in.": "Šis konts atkal ir atvērts. Piesakies.",
+"My hands": "Manas izspēles",
+"Lost": "Zaudētas",
+"Profit": "Peļņa",
+"Your finished hands will appear here.": "Šeit parādīsies tavas pabeigtās izspēles.",
+"Your hands could not be loaded.": "Tavas izspēles neizdevās ielādēt.",
+"Folded before betting": "Nomestas pirms likmes"
 }

@@ -156,7 +156,13 @@ export function Login() {
   const registering = mode === 'register';
   const openHelp = () => { setHelpOpen(true); sound.play('click', { volume: .4 }); };
 
-  const splash = isPhone && !phoneForm;
+  const directLogin = route.startsWith('/login?') && new URLSearchParams(route.split('?')[1]).get('form') === 'login';
+  useEffect(() => {
+    if (!directLogin) return;
+    setMode('login');
+    cardRef.current?.querySelector<HTMLInputElement>('#login-id')?.focus();
+  }, [directLogin]);
+  const splash = isPhone && !phoneForm && !directLogin;
   const joiningClub = signInJoinsClub(route);
   const openPhoneForm = (next: 'login' | 'register') => { switchMode(next); setPhoneForm(true); sound.play('click', { volume: .4 }); };
 

@@ -226,6 +226,9 @@ export function TablePage({ tableId }: { tableId: string }) {
   // Chat lives in its own store so incoming lines never re-render this page (C3).
   const chatStore = useTableChatStore();
   chatStore.setSelf(user?.id ?? null);
+  // Stable for the memoised chat panel; the table's own chip format is only known further down.
+  const chipRef = useRef<(amount: number) => string>(String);
+  const formatSessionChips = useCallback((amount: number) => chipRef.current(amount), []);
   const [showChatBubbles] = useState(readShowChatBubbles);
   const [showReactions] = useState(readShowReactions);
   const [chatReport, setChatReport] = useState<ChatLine | null>(null);
@@ -404,6 +407,15 @@ export function TablePage({ tableId }: { tableId: string }) {
     const id = window.setTimeout(() => setRunReleasedHand(hand), duration);
     return () => window.clearTimeout(id);
   }, [runPlan, state?.street, state?.handNo, state?.allInEquity?.handNo]);
+  // My hands may list a result once the table has finished showing it. The last hand of an event has no next hand.
+  const [resultShown, setResultShown] = useState('');
+  useEffect(() => {
+    if (state?.street !== 'ended') return;
+    const hand = `${tableId}:${state.handNo}`;
+    const shownAfter = runPlan?.done ?? showdownComplete(state.players.filter((p) => p.reveal && !p.folded).map((p) => p.seat));
+    const id = window.setTimeout(() => setResultShown(hand), shownAfter + MUCK_AFTER_PAYOUT_MS);
+    return () => window.clearTimeout(id);
+  }, [runPlan, state?.street, state?.handNo, tableId]);
   // All-in hands stay face up through the runout and the payout; once the money has reached the winner the
   // losing hands are mucked (mucksAfterPayout), and only the winners' cards stay on the table.
   const [muckedHand, setMuckedHand] = useState<number | null>(null);
@@ -1333,6 +1345,7 @@ export function TablePage({ tableId }: { tableId: string }) {
   };
 
   const chip = (v: number | undefined | null) => state?.tournament || organizerChips ? Math.round(v || 0).toLocaleString(appLocale()) : state?.spin ? spinTableChips(v, state.spin.chipUnit) : playMoney(v || 0);
+  chipRef.current = chip;
   // Chips/BB display applies to stacks, bets, pots and the bet controls; amounts sent stay in chips.
   const amountOpts = { mode: stackMode, bb: state?.bb || 0, tournament: !!state?.tournament, chipUnit: state?.spin?.chipUnit };
   const amt = (v: number | undefined | null) => amountLabel(Number(v || 0), { ...amountOpts, formatChips: chip });
@@ -2089,7 +2102,8 @@ export function TablePage({ tableId }: { tableId: string }) {
       <BotMoves state={state} busy={myTurn} />
 
       <TableChat store={chatStore} selfId={user?.id ?? null} readOnly={observing} bettingActive={myTurn}
-        onBetPresets={() => setOptionsOpen(true)} onSend={sendChat} onReact={sendReaction} onMute={muteChatLine} onReport={reportChatLine} />
+        onBetPresets={() => setOptionsOpen(true)} onSend={sendChat} onReact={sendReaction} onMute={muteChatLine} onReport={reportChatLine}
+        tableId={tableId} handOnTable={!state || state.street === 'idle' || resultShown === `${tableId}:${state.handNo}` ? null : state.handNo} formatChips={formatSessionChips} />
 
       {observing ? (
         <div className="action-bar spectator-actions">

@@ -34,6 +34,8 @@ const LINK_TOAST_MS = 15000;
 
 type AppState = {
   user: User | null;
+  sessionReplaced: boolean;
+  dismissReplacement: () => void;
   guest: boolean;
   /** Resolves false when no guest account could be created and the visitor only browses. */
   enterGuest: () => Promise<boolean>;
@@ -96,6 +98,7 @@ function clearEntered() {
 }
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
+  const [sessionReplaced, setSessionReplaced] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [guest, setGuest] = useState(() => typeof window !== 'undefined' && enteredThisSession() && localStorage.getItem('ggpoker.guest') === '1');
   const [demoAccount, setDemoAccount] = useState(false);
@@ -171,7 +174,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (club && !guest && !window.location.hash) navigate(`/c/${club.slug}`);
   }, [loading, authOffline, user, guest, navigate]);
 
-  const refreshUser = useCallback(async (attempts = 1) => {
+  const refreshUser = useCallback(async (attempts = 1, replaced = false) => {
     let lastError: any = null;
     for (let attempt = 0; attempt < Math.max(1, attempts); attempt++) {
       const initialToken = getToken();
@@ -179,6 +182,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       try {
         if (hadLocalToken) {
           const res = await api.me();
+          if (initialToken !== getToken()) return;
           setCookieSessionActive(true);
           restoreAccountSettings(res.settings);
           setUser(res.user);
@@ -192,6 +196,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           return;
         }
         const session = await api.session();
+        if (initialToken !== getToken()) return;
         if (session.authenticated && session.user) {
           setCookieSessionActive(true);
           markEntered();
@@ -201,6 +206,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           return;
         }
         setCookieSessionActive(false);
+        if (replaced) setSessionReplaced(true);
         setUser(null);
         setAuthOffline(false);
         return;
@@ -214,6 +220,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           if (hadLocalToken && localStorage.getItem('ggpoker.guest') !== '1') {
             try {
               const fallback = await api.session();
+              if (getToken()) return;
               if (fallback.authenticated && fallback.user) {
                 setCookieSessionActive(true);
                 markEntered();
@@ -224,6 +231,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               }
             } catch { /* fall through to signed-out */ }
           }
+          if (replaced && !getToken()) setSessionReplaced(true);
           setUser(null);
           setAuthOffline(false);
           return;
@@ -311,6 +319,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
     };
     poll();
+    // A suspended tab can miss the final event on its old connection.
+    const recheck = () => { if (document.visibilityState === 'visible') void poll(); };
+    document.addEventListener('visibilitychange', recheck);
+    window.addEventListener('pageshow', recheck);
     const timer = window.setInterval(poll, 15000);
     const unsubscribe = subscribeNotifications(getToken, data => {
         try {
@@ -328,8 +340,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           api.notifications().then((r) => { if (!stop) setDmUnread(Number(r.unread) || 0); }).catch(() => {});
           window.dispatchEvent(new CustomEvent('gg:notify', { detail }));
         } catch { /* ignore */ }
-    }, 5000, hasAuthSession, () => { if (!stop) void refreshUser(); });
-    return () => { stop = true; window.clearInterval(timer); unsubscribe(); };
+    }, 5000, hasAuthSession, reason => { if (!stop) void refreshUser(1, reason === 'replaced'); });
+    return () => {
+      stop = true;
+      document.removeEventListener('visibilitychange', recheck);
+      window.removeEventListener('pageshow', recheck);
+      window.clearInterval(timer);
+      unsubscribe();
+    };
   }, [user?.id, toast, refreshUser]);
 
   useEffect(() => {
@@ -474,12 +492,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo<AppState>(() => ({
+    sessionReplaced, dismissReplacement: () => setSessionReplaced(false),
     user, guest, enterGuest, loading, route, navigate, login, acceptSession, signupCode, dismissSignupCode, register, logout, refreshUser, setUser,
     toasts, toast, dismissToast, soundOn, toggleSound, animations,
     setAnimations: (v: boolean) => { setAnimations(v); localStorage.setItem('ggpoker.animations', v ? '1' : '0'); },
     openingTable, setOpeningTable, meta, demoAccount, brand, refreshBrand, splashDone, dmUnread,
     installGate, finishInstall, dismissInstall, authOffline, firstLaunch, dismissFirstLaunch,
-  }), [user, guest, enterGuest, loading, route, navigate, login, acceptSession, signupCode, dismissSignupCode, register, logout, refreshUser, toasts, toast, dismissToast, soundOn, toggleSound, animations, openingTable, meta, demoAccount, brand, refreshBrand, splashDone, dmUnread, installGate, finishInstall, dismissInstall, authOffline, firstLaunch, dismissFirstLaunch]);
+  }), [sessionReplaced, user, guest, enterGuest, loading, route, navigate, login, acceptSession, signupCode, dismissSignupCode, register, logout, refreshUser, toasts, toast, dismissToast, soundOn, toggleSound, animations, openingTable, meta, demoAccount, brand, refreshBrand, splashDone, dmUnread, installGate, finishInstall, dismissInstall, authOffline, firstLaunch, dismissFirstLaunch]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

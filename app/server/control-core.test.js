@@ -346,3 +346,9 @@ test('the running server keeps the second copy and can check it', async () => {
   assert.equal(history.check.records, read((db) => db.prepare('SELECT COUNT(*) c FROM audit_log').get().c));
   assert.equal((await srv.get('/api/admin/control', { token: player.token })).status, 403);
 });
+
+test('going back a release and applying a restore need the password; a backup does not', () => {
+  for (const name of ['rollback', 'apply-restore', 'start', 'anything']) assert.equal(needsConfirmedLogin('POST', `/api/admin/host/${name}`, {}), true, name);
+  for (const name of ['backup', 'restore-test', 'cancel']) assert.equal(needsConfirmedLogin('POST', `/api/admin/host/${name}`, {}), false, name);
+  assert.equal(needsConfirmedLogin('DELETE', '/api/admin/restore', {}), true);
+});

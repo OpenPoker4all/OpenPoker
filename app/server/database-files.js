@@ -18,6 +18,9 @@ export async function copyDatabase(db, target) {
   await runTask({ task: 'copy', source, target });
 }
 
+/** What the open database holds that `file` does not: see countNewer() in admin-restore.js. */
+export const compareDatabases = (db, file) => runTask({ task: 'compare', source: db.location(), file });
+
 /** The answer of checkDatabaseFile() for a file. */
 export const checkDatabase = (file) => runTask({ task: 'check', file });
 

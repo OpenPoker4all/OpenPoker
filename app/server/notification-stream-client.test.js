@@ -4,7 +4,7 @@ import { subscribeNotifications } from '../src/lib/notificationStream.ts';
 
 test('notification client reconnects on EOF without a URL credential and stops on denial', async t => {
   const calls = [], delivered = [];
-  let finish, rejected = 0;
+  let finish; const reasons = [];
   const denied = new Promise(resolve => { finish = resolve; });
   t.mock.method(globalThis,'fetch',async (url,options) => {
     calls.push([url,options.headers.authorization]);
@@ -14,12 +14,38 @@ test('notification client reconnects on EOF without a URL credential and stops o
       c.close();
     }}));
   });
-  const unsubscribe = subscribeNotifications(()=> 'fixture', s=>delivered.push(JSON.parse(s)),5,undefined,()=>{ rejected++; });
+  const unsubscribe = subscribeNotifications(()=> 'fixture', s=>delivered.push(JSON.parse(s)),5,undefined,reason=>reasons.push(reason));
   try {
     await denied;
     await new Promise(resolve=>setTimeout(resolve,20));
-    assert.equal(rejected,1);
+    assert.deepEqual(reasons,['unauthorized']);
     assert.deepEqual(calls,Array(2).fill(['/api/notifications/stream','Bearer fixture']));
     assert.deepEqual(delivered,[{n:1}]);
+  } finally { unsubscribe(); }
+});
+
+test('replacement immediately rechecks access without delivering a notification', async t => {
+  const reasons = [];
+  const delivered = [];
+  t.mock.method(globalThis, 'fetch', async () => new Response('event: session-replaced\ndata: {}\n\n'));
+  const unsubscribe = subscribeNotifications(() => 'fixture', data => delivered.push(data), 5000, undefined, reason => reasons.push(reason));
+  try {
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(reasons, ['replaced']);
+    assert.deepEqual(delivered, []);
+  } finally { unsubscribe(); }
+});
+
+test('a late replacement event cannot warn a newer login in the same browser', async t => {
+  let current = 'old';
+  const reasons = [];
+  t.mock.method(globalThis, 'fetch', async () => {
+    current = 'new';
+    return new Response('event: session-replaced\ndata: {}\n\n');
+  });
+  const unsubscribe = subscribeNotifications(() => current, () => {}, 5000, undefined, reason => reasons.push(reason));
+  try {
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(reasons, []);
   } finally { unsubscribe(); }
 });

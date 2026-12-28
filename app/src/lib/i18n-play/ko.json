@@ -977,5 +977,11 @@
 "Send appeal": "이의 신청 보내기",
 "Sign in again to send your appeal.": "이의 신청을 보내려면 다시 로그인하세요.",
 "You have already sent an appeal.": "이미 이의 신청을 보냈습니다.",
-"This account is open again. Sign in.": "이 계정이 다시 열렸습니다. 로그인하세요."
+"This account is open again. Sign in.": "이 계정이 다시 열렸습니다. 로그인하세요.",
+"My hands": "내 핸드",
+"Lost": "패배",
+"Profit": "손익",
+"Your finished hands will appear here.": "완료된 핸드가 여기에 표시됩니다.",
+"Your hands could not be loaded.": "핸드를 불러올 수 없습니다.",
+"Folded before betting": "베팅 전 폴드"
 }

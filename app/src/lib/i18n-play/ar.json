@@ -977,5 +977,11 @@
 "Send appeal": "إرسال الاعتراض",
 "Sign in again to send your appeal.": "سجّل الدخول مجددًا لإرسال اعتراضك.",
 "You have already sent an appeal.": "لقد أرسلت اعتراضًا من قبل.",
-"This account is open again. Sign in.": "هذا الحساب مفتوح من جديد. سجّل الدخول."
+"This account is open again. Sign in.": "هذا الحساب مفتوح من جديد. سجّل الدخول.",
+"My hands": "توزيعاتي",
+"Lost": "خسارة",
+"Profit": "الربح",
+"Your finished hands will appear here.": "ستظهر توزيعاتك المنتهية هنا.",
+"Your hands could not be loaded.": "تعذر تحميل توزيعاتك.",
+"Folded before betting": "انسحاب قبل الرهان"
 }

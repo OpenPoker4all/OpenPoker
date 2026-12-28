@@ -977,5 +977,11 @@
 "Send appeal": "Fellebbezés küldése",
 "Sign in again to send your appeal.": "A fellebbezés elküldéséhez jelentkezz be újra.",
 "You have already sent an appeal.": "Már küldtél fellebbezést.",
-"This account is open again. Sign in.": "Ez a fiók újra nyitva van. Jelentkezz be."
+"This account is open again. Sign in.": "Ez a fiók újra nyitva van. Jelentkezz be.",
+"My hands": "Leosztásaim",
+"Lost": "Vesztett",
+"Profit": "Nyereség",
+"Your finished hands will appear here.": "A befejezett leosztásaid itt jelennek meg.",
+"Your hands could not be loaded.": "A leosztásaidat nem sikerült betölteni.",
+"Folded before betting": "Tét előtt eldobva"
 }

@@ -977,5 +977,11 @@
 "Send appeal": "Wyślij odwołanie",
 "Sign in again to send your appeal.": "Zaloguj się ponownie, aby wysłać odwołanie.",
 "You have already sent an appeal.": "Odwołanie zostało już wysłane.",
-"This account is open again. Sign in.": "To konto jest znów otwarte. Zaloguj się."
+"This account is open again. Sign in.": "To konto jest znów otwarte. Zaloguj się.",
+"My hands": "Moje rozdania",
+"Lost": "Przegrane",
+"Profit": "Zysk",
+"Your finished hands will appear here.": "Tutaj pojawią się zakończone rozdania.",
+"Your hands could not be loaded.": "Nie udało się wczytać rozdań.",
+"Folded before betting": "Spasowane przed zakładem"
 }

@@ -977,5 +977,11 @@
 "Send appeal": "Отправить апелляцию",
 "Sign in again to send your appeal.": "Войдите снова, чтобы отправить апелляцию.",
 "You have already sent an appeal.": "Вы уже отправили апелляцию.",
-"This account is open again. Sign in.": "Этот аккаунт снова открыт. Войдите."
+"This account is open again. Sign in.": "Этот аккаунт снова открыт. Войдите.",
+"My hands": "Мои раздачи",
+"Lost": "Проиграно",
+"Profit": "Прибыль",
+"Your finished hands will appear here.": "Завершённые раздачи появятся здесь.",
+"Your hands could not be loaded.": "Не удалось загрузить ваши раздачи.",
+"Folded before betting": "Сброшено до ставок"
 }

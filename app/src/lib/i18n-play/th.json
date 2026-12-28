@@ -977,5 +977,11 @@
 "Send appeal": "ส่งคำอุทธรณ์",
 "Sign in again to send your appeal.": "เข้าสู่ระบบอีกครั้งเพื่อส่งคำอุทธรณ์",
 "You have already sent an appeal.": "คุณส่งคำอุทธรณ์ไปแล้ว",
-"This account is open again. Sign in.": "บัญชีนี้เปิดใช้งานอีกครั้งแล้ว กรุณาเข้าสู่ระบบ"
+"This account is open again. Sign in.": "บัญชีนี้เปิดใช้งานอีกครั้งแล้ว กรุณาเข้าสู่ระบบ",
+"My hands": "มือของฉัน",
+"Lost": "แพ้",
+"Profit": "กำไร",
+"Your finished hands will appear here.": "มือที่จบแล้วจะแสดงที่นี่",
+"Your hands could not be loaded.": "โหลดมือของคุณไม่สำเร็จ",
+"Folded before betting": "หมอบก่อนเดิมพัน"
 }

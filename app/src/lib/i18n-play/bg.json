@@ -977,5 +977,11 @@
 "Send appeal": "Изпрати обжалването",
 "Sign in again to send your appeal.": "Влезте отново, за да изпратите обжалването.",
 "You have already sent an appeal.": "Вече сте изпратили обжалване.",
-"This account is open again. Sign in.": "Този акаунт отново е отворен. Влезте."
+"This account is open again. Sign in.": "Този акаунт отново е отворен. Влезте.",
+"My hands": "Моите ръце",
+"Lost": "Загубени",
+"Profit": "Печалба",
+"Your finished hands will appear here.": "Завършените ви ръце ще се появят тук.",
+"Your hands could not be loaded.": "Ръцете ви не можаха да се заредят.",
+"Folded before betting": "Пас преди залог"
 }

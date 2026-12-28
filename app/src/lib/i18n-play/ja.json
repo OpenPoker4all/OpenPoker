@@ -977,5 +977,11 @@
 "Send appeal": "異議申し立てを送信",
 "Sign in again to send your appeal.": "異議申し立てを送信するには、再度ログインしてください。",
 "You have already sent an appeal.": "すでに異議申し立てを送信しています。",
-"This account is open again. Sign in.": "このアカウントは再び利用できます。ログインしてください。"
+"This account is open again. Sign in.": "このアカウントは再び利用できます。ログインしてください。",
+"My hands": "自分のハンド",
+"Lost": "負け",
+"Profit": "損益",
+"Your finished hands will appear here.": "終了したハンドがここに表示されます。",
+"Your hands could not be loaded.": "ハンドを読み込めませんでした。",
+"Folded before betting": "ベット前にフォールド"
 }

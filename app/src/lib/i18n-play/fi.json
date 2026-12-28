@@ -977,5 +977,11 @@
 "Send appeal": "Lähetä valitus",
 "Sign in again to send your appeal.": "Kirjaudu uudelleen lähettääksesi valituksen.",
 "You have already sent an appeal.": "Olet jo lähettänyt valituksen.",
-"This account is open again. Sign in.": "Tämä tili on taas auki. Kirjaudu sisään."
+"This account is open again. Sign in.": "Tämä tili on taas auki. Kirjaudu sisään.",
+"My hands": "Omat kädet",
+"Lost": "Hävityt",
+"Profit": "Voitto",
+"Your finished hands will appear here.": "Pelatut kätesi näkyvät täällä.",
+"Your hands could not be loaded.": "Käsiäsi ei voitu ladata.",
+"Folded before betting": "Kipattu ennen panosta"
 }

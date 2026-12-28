@@ -327,6 +327,20 @@ test('a freed name does not bring its history along, and "system" is nobody', as
   }
 });
 
+test('a player is also found by account number, unless that number is a name someone else has or had', async () => {
+  const register = async (login, nick) => (await srv.post('/api/auth/register', { body: { login, nick, password: 'secret12' } })).data.user.id;
+  const [plain, taken, freed] = [await register('fu_number', 'Number'), await register('fu_taken', 'Taken'), await register('fu_before', 'Before')];
+  const named = await register('fu_named', 'Named'), gone = await register('fu_gone', 'Gone');
+  writeFixture(srv.dataDir, (db) => {
+    db.prepare('UPDATE users SET login = ? WHERE id = ?').run(String(taken), named);
+    db.prepare('UPDATE users SET login = ? WHERE id = ?').run(`deleted:${gone}:${freed}`, gone);
+    const add = db.prepare("INSERT INTO audit_log (actor, action, detail) VALUES (?, 'organizer_free_week_started', '{}')");
+    for (const id of [plain, taken, freed]) add.run(String(id));
+  });
+  const weeks = async (id) => (await timeline('player', id, '&only=changes')).events.filter((event) => event.action === 'organizer_free_week_started').length;
+  assert.deepEqual([await weeks(plain), await weeks(taken), await weeks(freed)], [1, 0, 0]);
+});
+
 test('amounts say when they are whole chips', async () => {
   const event = await timeline('tournament', 'fu-event', '&only=hands');
   assert.equal(event.events[0].whole_chips, 1);

@@ -977,5 +977,11 @@
 "Send appeal": "Siųsti apeliaciją",
 "Sign in again to send your appeal.": "Norėdami išsiųsti apeliaciją, prisijunkite dar kartą.",
 "You have already sent an appeal.": "Jau išsiuntėte apeliaciją.",
-"This account is open again. Sign in.": "Ši paskyra vėl atidaryta. Prisijunkite."
+"This account is open again. Sign in.": "Ši paskyra vėl atidaryta. Prisijunkite.",
+"My hands": "Mano partijos",
+"Lost": "Pralaimėta",
+"Profit": "Pelnas",
+"Your finished hands will appear here.": "Čia matysite užbaigtas partijas.",
+"Your hands could not be loaded.": "Nepavyko įkelti jūsų partijų.",
+"Folded before betting": "Nusimesta prieš statymą"
 }

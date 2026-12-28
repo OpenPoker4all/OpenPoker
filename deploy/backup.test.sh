@@ -25,8 +25,9 @@ cat > "$work/bin/docker" <<'D'
 set -euo pipefail
 case "$*" in
   *"VACUUM INTO"*) name="$(grep -oE 'backup-[0-9-]+\.db' <<<"$*" | head -1)"; sqlite3 "$DATA/ggpoker.db" "VACUUM INTO '$DATA/$name'" ;;
-  "compose cp "*) cp "$DATA/$(basename "$3")" "$4" ;;
-  *"rm -f /data/backup-"*) rm -f "$DATA"/backup-*.db ;;
+  "compose exec -T game cat /data/backup-"*) cat "$DATA/$(basename "$6")" ;;
+  "compose exec -T game rm -f /data/backup-"*) rm -f "$DATA/$(basename "$7")" ;;
+  "compose exec -T game find /data "*) find "$DATA" "${@:7}" ;;
   *) echo "unexpected docker call: $*" >&2; exit 1 ;;
 esac
 D
@@ -34,7 +35,10 @@ chmod +x "$work/bin/docker"
 export PATH="$work/bin:$PATH"
 
 cd "$work/deploy"
+touch "$DATA/backup-of-another-run.db"
 ./backup.sh > /dev/null
+[[ -e "$DATA/backup-of-another-run.db" ]] || fail "it removed the file of a backup that is still running"
+rm "$DATA/backup-of-another-run.db"
 shopt -s nullglob
 made=(backups/backup-*.db.cms)
 [[ ${#made[@]} == 1 ]] || fail "expected one backup-<stamp>.db.cms, found ${#made[@]}"
@@ -54,12 +58,56 @@ openssl cms -encrypt -binary -aes-256-gcm -recip backup-recipient.pem -keyopt rs
 "$root/tools/backup-decrypt.sh" "$work/old.db.cms" "$work/old.db" > /dev/null
 [[ "$(sqlite3 "$work/old.db" 'SELECT count(*) FROM users')" == 20000 ]] || fail "an uncompressed backup is no longer readable"
 
+# The Mac-side check reads the newest backup and reports to the host, also when the backup is damaged.
+mkdir -p "$work/host/deploy/backups"
+cp "$root/deploy/host_helper.py" "$work/host/deploy/"
+cp "${made[0]}" "$work/host/deploy/backups/"
+printf '#!/usr/bin/env bash\nexec bash -c "$2"\n' > "$work/bin/ssh"
+printf '#!/usr/bin/env bash\ncp "${2#*:}" "$3"\n' > "$work/bin/rsync"
+chmod +x "$work/bin/ssh" "$work/bin/rsync"
+export DANGG_DEPLOY_HOST=stand-in DANGG_REMOTE_ROOT="$work/host"
+"$root/tools/backup-restore-test.sh" > /dev/null
+echo damaged > "$work/host/deploy/backups/backup-29990101-000000.db.cms"
+if "$root/tools/backup-restore-test.sh" > /dev/null 2>&1; then fail "a damaged backup passed the check"; fi
+python3 - "$work/host/deploy/.host-helper.json" <<'P' || fail "the check was not reported"
+import json, sys
+bad, good = json.load(open(sys.argv[1]))['restoreTests']
+assert good['ok'] and '20000 accounts' in good['message'] and not bad['ok'] and bad['kind'] == 'copy', (bad, good)
+P
+
 # A damaged backup must leave no database behind.
 head -c $((backup_size / 2)) "${made[0]}" > "$work/cut.db.cms"
 if "$root/tools/backup-decrypt.sh" "$work/cut.db.cms" "$work/cut.db" > /dev/null 2>&1; then fail "a damaged backup was accepted"; fi
 [[ ! -e "$work/cut.db" ]] || fail "a damaged backup left a database"
 leftover=("$work"/.backup-decrypt.*)
 [[ ${#leftover[@]} == 0 ]] || fail "decryption left temporary files"
+
+# Two runs that start in the same second must not touch each other's files.
+cat > "$work/bin/date" <<'D'
+#!/usr/bin/env bash
+# The first two calls say the same second.
+if mkdir "$DATA/../tick1" 2>/dev/null || mkdir "$DATA/../tick2" 2>/dev/null; then echo 20300101-000000; else exec /bin/date "$@"; fi
+D
+chmod +x "$work/bin/date"
+./backup.sh --hourly > /dev/null & one=$!
+./backup.sh --hourly > /dev/null & two=$!
+wait "$one" || fail "the first of two backups in one second failed"
+wait "$two" || fail "the second of two backups in one second failed"
+rm "$work/bin/date"
+pair=(backups/hourly/*)
+[[ ${#pair[@]} == 2 ]] || fail "two backups in one second left ${#pair[@]} files: ${pair[*]}"
+for copy in "${pair[@]}"; do
+  "$root/tools/backup-decrypt.sh" "$copy" "$work/pair.db" > /dev/null || fail "$copy cannot be read"
+  [[ "$(sqlite3 "$work/pair.db" 'SELECT count(*) FROM users')" == 20000 ]] || fail "$copy lost rows"
+  rm "$work/pair.db" "$copy"
+done
+
+# A run that fails before it has a copy leaves no empty file.
+mv "$DATA/ggpoker.db" "$work/away.db"; mkdir "$DATA/ggpoker.db"
+if ./backup.sh --hourly > /dev/null 2>&1; then fail "a failed snapshot was reported as success"; fi
+rmdir "$DATA/ggpoker.db"; mv "$work/away.db" "$DATA/ggpoker.db"
+empty=(backups/hourly/*)
+[[ ${#empty[@]} == 0 ]] || fail "a failed snapshot left ${empty[*]}"
 
 # If compression fails, the run fails and nothing that looks like a finished backup appears.
 mv "${made[0]}" "$work/first.cms"

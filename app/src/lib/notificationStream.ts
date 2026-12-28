@@ -4,7 +4,7 @@ export function subscribeNotifications(
   notify: (data: string) => void,
   retryMs = 5000,
   hasSession: () => boolean = () => Boolean(getToken()),
-  onRejected?: () => void,
+  onRejected?: (reason: 'unauthorized' | 'replaced') => void,
 ) {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout>;
@@ -18,7 +18,7 @@ export function subscribeNotifications(
         headers, signal: controller.signal,
       });
       if (response.status === 401 || response.status === 403) {
-        if (!controller.signal.aborted) onRejected?.();
+        if (!controller.signal.aborted) onRejected?.('unauthorized');
         return;
       }
       if (!response.ok || !response.body) throw new Error('Notification stream unavailable');
@@ -31,6 +31,11 @@ export function subscribeNotifications(
         const frames = pending.split(/\r?\n\r?\n/);
         pending = frames.pop()!;
         for (const frame of frames) {
+          if (/^event: session-replaced\r?$/m.test(frame)) {
+            // Revalidate the current browser session. Another tab may already have signed in.
+            if (!controller.signal.aborted && token === getToken()) onRejected?.('replaced');
+            continue;
+          }
           const data = frame.split(/\r?\n/).filter(line => line.startsWith('data:')).map(line => line.slice(5).replace(/^ /, ''));
           if (data.length) notify(data.join('\n'));
         }
