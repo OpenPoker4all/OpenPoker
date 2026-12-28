@@ -21,7 +21,7 @@ import { admittedBySatellite } from './satellite-target.js';
 import { withFlipFlightFinishes, completedGoResults, settledGoLadder } from './flip-go-results.js';
 import { deckSeatLimit } from './runItMulti.js';
 import { blackjackTotal, baccaratTotal, finishBaccarat, settleBlackjack } from './casino-scores.js';
-import { firstPartyCreator } from './first-party-creator.js';
+import { withFirstPartyCreator } from './first-party-creator.js';
 import { isRed, parseRouletteBets, settleRoulette } from './roulette-bets.js';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -3605,8 +3605,7 @@ const server = http.createServer(async (req, res) => {
       const offset = Math.max(0, Number(url.searchParams.get('offset') || 0));
       const creators = tenantSubdomains.listCreators({ limit: Math.min(100, Math.max(1, Number(url.searchParams.get('limit') || 50))), offset });
       const published = db.prepare("SELECT 1 FROM marketplace_products WHERE id = ? AND status = 'available'");
-      const firstParty = offset ? [] : [firstPartyCreator({ isPublished: (id) => !!published.get(id), studioRoot: studioUrl })];
-      return json(res, 200, { creators: [...firstParty, ...creators], studioUrl });
+      return json(res, 200, { creators: withFirstPartyCreator({ creators, offset, isPublished: (id) => !!published.get(id), studioRoot: studioUrl }), studioUrl });
     }
     if (p === '/api/organizers' && req.method === 'GET') {
       return json(res, 200, organizerClubs.directory({search:url.searchParams.get('search') || '', rank:url.searchParams.get('sort') !== 'newest', offset:Number(url.searchParams.get('offset') || 0), limit:Number(url.searchParams.get('limit') || 20)}));
