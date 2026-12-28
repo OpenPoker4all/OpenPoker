@@ -944,5 +944,11 @@
 "✓ Sitting out next hand": "✓ Pauzira sljedeću ruku",
 "🔒 Mystery unlocks at ITM": "🔒 Mystery se otključava na ITM",
 "🤝 Final table ICM deal agreed — payouts locked while play continues for rank.": "🤝 ICM dogovor za finalni sto postignut — isplate zaključane, igra se nastavlja za plasman.",
-"🤝 ICM Deal Agreed": "🤝 ICM dogovor postignut"
+"🤝 ICM Deal Agreed": "🤝 ICM dogovor postignut",
+"My hands": "Moje ruke",
+"Lost": "Izgubljeno",
+"Profit": "Dobit",
+"Your finished hands will appear here.": "Vaše završene ruke pojavit će se ovdje.",
+"Your hands could not be loaded.": "Vaše ruke nisu mogle biti učitane.",
+"Folded before betting": "Odustao prije uloga"
 }

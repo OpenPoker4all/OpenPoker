@@ -944,5 +944,11 @@
 "✓ Sitting out next hand": "✓ 下局暂离",
 "🔒 Mystery unlocks at ITM": "🔒 神秘奖励在进入奖励圈后解锁",
 "🤝 Final table ICM deal agreed — payouts locked while play continues for rank.": "🤝 决赛桌 ICM 分奖已达成 — 奖金已锁定，比赛继续争夺名次。",
-"🤝 ICM Deal Agreed": "🤝 ICM 分奖已达成"
+"🤝 ICM Deal Agreed": "🤝 ICM 分奖已达成",
+"My hands": "我的牌局",
+"Lost": "输",
+"Profit": "盈亏",
+"Your finished hands will appear here.": "您完成的牌局将显示在这里。",
+"Your hands could not be loaded.": "无法加载您的牌局。",
+"Folded before betting": "下注前弃牌"
 }

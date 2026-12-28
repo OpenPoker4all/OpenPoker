@@ -944,5 +944,11 @@
 "✓ Sitting out next hand": "✓ Εκτός στο επόμενο χέρι",
 "🔒 Mystery unlocks at ITM": "🔒 Το Mystery ξεκλειδώνει στο ITM",
 "🤝 Final table ICM deal agreed — payouts locked while play continues for rank.": "🤝 Συμφωνία ICM τελικού τραπεζιού — πληρωμές κλειδωμένες, το παιχνίδι συνεχίζεται για τη θέση.",
-"🤝 ICM Deal Agreed": "🤝 Συμφωνία ICM"
+"🤝 ICM Deal Agreed": "🤝 Συμφωνία ICM",
+"My hands": "Τα χέρια μου",
+"Lost": "Ήττες",
+"Profit": "Κέρδος",
+"Your finished hands will appear here.": "Τα ολοκληρωμένα χέρια σας θα εμφανίζονται εδώ.",
+"Your hands could not be loaded.": "Δεν ήταν δυνατή η φόρτωση των χεριών σας.",
+"Folded before betting": "Πάσο πριν το ποντάρισμα"
 }

@@ -1,4 +1,5 @@
-// Render the original OpenPlayers card art with a gesture-driven corner peel.
+// Render the player's card design with a gesture-driven corner peel.
+import { drawPeelIndex, peelLook } from './cardCanvas.ts';
 
 export type SqueezeTransform = { visible: boolean; x: number; y: number; scaleX: number; scaleY?: number; skewX: number; skewY: number };
 export type SqueezeSlot = {
@@ -7,7 +8,6 @@ export type SqueezeSlot = {
 };
 export type SqueezeData = {
   frames: string[];
-  inner: string;
   glyphs: Record<string, { x: number; y: number; w: number; h: number }>;
   slots: SqueezeSlot[];
   canvas: [number, number];
@@ -32,7 +32,7 @@ export function squeezeDragFrame(previous: number, dx: number, dy: number, hover
 export function drawSqueeze(
   ctx: CanvasRenderingContext2D,
   data: SqueezeData,
-  images: { frames: HTMLImageElement[]; inner: HTMLImageElement },
+  images: { frames: HTMLImageElement[] },
   cards: string[],
   frame: number,
 ) {
@@ -68,15 +68,20 @@ export function drawSqueeze(
       ctx.closePath();
       ctx.clip('evenodd');
     }
+    const look = peelLook(cards[i]);
+    ctx.globalCompositeOperation = 'multiply'; // the flap's own shading stays visible through the paper colour
+    ctx.fillStyle = look.paper;
+    ctx.fillRect(0, 0, data.canvas[0], data.canvas[1]);
+    ctx.globalCompositeOperation = 'source-over';
     // The lifted face follows the same perspective projection as its card art.
     ctx.transform(sx * Math.cos(y), sx * Math.sin(y), -sy * Math.sin(x), sy * Math.cos(x), t.x, t.y);
-    ctx.drawImage(images.inner, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
+    drawPeelIndex(ctx, cards[i], look);
     ctx.restore();
   }
   ctx.restore();
 }
 
-const assets = new Map<number, Promise<{ data: SqueezeData; images: { frames: HTMLImageElement[]; inner: HTMLImageElement } }>>();
+const assets = new Map<number, Promise<{ data: SqueezeData; images: { frames: HTMLImageElement[] } }>>();
 
 export function loadSqueeze(count = 2) {
   const format = ({ 2: 'holdem', 4: 'plo', 5: 'plo5', 6: 'plo6' } as Record<number, string>)[count];
@@ -92,8 +97,7 @@ export function loadSqueeze(count = 2) {
         await image.decode();
         return image;
       };
-      const [frames, inner] = await Promise.all([Promise.all(data.frames.map(load)), load(data.inner)]);
-      return { data, images: { frames, inner } };
+      return { data, images: { frames: await Promise.all(data.frames.map(load)) } };
     })().catch((error) => { assets.delete(count); throw error; }));
   }
   return assets.get(count)!;

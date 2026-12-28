@@ -944,5 +944,11 @@
 "✓ Sitting out next hand": "✓ Пауза на следващата ръка",
 "🔒 Mystery unlocks at ITM": "🔒 Mystery се отключва при ITM",
 "🤝 Final table ICM deal agreed — payouts locked while play continues for rank.": "🤝 ICM сделката на финалната маса е сключена — изплащанията са заключени, докато играта продължава за класиране.",
-"🤝 ICM Deal Agreed": "🤝 ICM сделката е сключена"
+"🤝 ICM Deal Agreed": "🤝 ICM сделката е сключена",
+"My hands": "Моите ръце",
+"Lost": "Загубени",
+"Profit": "Печалба",
+"Your finished hands will appear here.": "Завършените ви ръце ще се появят тук.",
+"Your hands could not be loaded.": "Ръцете ви не можаха да се заредят.",
+"Folded before betting": "Пас преди залог"
 }

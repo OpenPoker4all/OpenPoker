@@ -944,5 +944,11 @@
 "✓ Sitting out next hand": "✓ Vynechá další handu",
 "🔒 Mystery unlocks at ITM": "🔒 Mystery se odemkne při ITM",
 "🤝 Final table ICM deal agreed — payouts locked while play continues for rank.": "🤝 ICM dohoda u finálového stolu uzavřena — výplaty zamčeny, hra pokračuje o pořadí.",
-"🤝 ICM Deal Agreed": "🤝 ICM dohoda uzavřena"
+"🤝 ICM Deal Agreed": "🤝 ICM dohoda uzavřena",
+"My hands": "Moje handy",
+"Lost": "Prohrané",
+"Profit": "Zisk",
+"Your finished hands will appear here.": "Zde se objeví vaše dokončené handy.",
+"Your hands could not be loaded.": "Vaše handy se nepodařilo načíst.",
+"Folded before betting": "Složeno před sázkou"
 }

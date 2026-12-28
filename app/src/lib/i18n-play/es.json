@@ -944,5 +944,11 @@
 "✓ Sitting out next hand": "✓ Ausente la próxima mano",
 "🔒 Mystery unlocks at ITM": "🔒 Mystery se desbloquea en el ITM",
 "🤝 Final table ICM deal agreed — payouts locked while play continues for rank.": "🤝 Acuerdo ICM de mesa final cerrado: pagos bloqueados mientras el juego continúa por la posición.",
-"🤝 ICM Deal Agreed": "🤝 Acuerdo ICM cerrado"
+"🤝 ICM Deal Agreed": "🤝 Acuerdo ICM cerrado",
+"My hands": "Mis manos",
+"Lost": "Perdidas",
+"Profit": "Beneficio",
+"Your finished hands will appear here.": "Tus manos terminadas aparecerán aquí.",
+"Your hands could not be loaded.": "No se pudieron cargar tus manos.",
+"Folded before betting": "Retiradas antes de apostar"
 }

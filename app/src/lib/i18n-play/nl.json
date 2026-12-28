@@ -944,5 +944,11 @@
 "✓ Sitting out next hand": "✓ Volgende hand overslaan",
 "🔒 Mystery unlocks at ITM": "🔒 Mystery ontgrendelt bij ITM",
 "🤝 Final table ICM deal agreed — payouts locked while play continues for rank.": "🤝 ICM-deal finaletafel afgesproken — uitbetalingen vergrendeld terwijl het spel doorgaat voor de rangorde.",
-"🤝 ICM Deal Agreed": "🤝 ICM-deal afgesproken"
+"🤝 ICM Deal Agreed": "🤝 ICM-deal afgesproken",
+"My hands": "Mijn handen",
+"Lost": "Verloren",
+"Profit": "Winst",
+"Your finished hands will appear here.": "Je afgeronde handen verschijnen hier.",
+"Your hands could not be loaded.": "Je handen konden niet worden geladen.",
+"Folded before betting": "Gefold vóór inzet"
 }

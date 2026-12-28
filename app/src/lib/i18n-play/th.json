@@ -944,5 +944,11 @@
 "✓ Sitting out next hand": "✓ พักแฮนด์ถัดไป",
 "🔒 Mystery unlocks at ITM": "🔒 ปลดล็อกรางวัลลึกลับเมื่อเข้า ITM",
 "🤝 Final table ICM deal agreed — payouts locked while play continues for rank.": "🤝 ตกลงดีล ICM ไฟนอลเทเบิลแล้ว — ล็อกการจ่ายรางวัล เล่นต่อเพื่อชิงอันดับ",
-"🤝 ICM Deal Agreed": "🤝 ตกลงดีล ICM แล้ว"
+"🤝 ICM Deal Agreed": "🤝 ตกลงดีล ICM แล้ว",
+"My hands": "มือของฉัน",
+"Lost": "แพ้",
+"Profit": "กำไร",
+"Your finished hands will appear here.": "มือที่จบแล้วจะแสดงที่นี่",
+"Your hands could not be loaded.": "โหลดมือของคุณไม่สำเร็จ",
+"Folded before betting": "หมอบก่อนเดิมพัน"
 }
