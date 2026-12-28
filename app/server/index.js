@@ -6319,7 +6319,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (body.action === 'mute' || body.action === 'unmute') {
         db.prepare('UPDATE users SET chat_muted = ? WHERE id = ?').run(body.action === 'mute' ? 1 : 0, id);
-        db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, body.action, `user ${id}${Boolean(target.chat_muted) === (body.action === 'mute') ? ' (already so)' : ''}`);
+        db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, body.action, `user ${id}${Boolean(target.chat_muted) === (body.action === 'mute') ? ' (already so)' : ' (changed)'}`);
         return json(res, 200, { ok: true });
       }
       if (body.action === 'ban' || body.action === 'unban') {
@@ -6331,7 +6331,7 @@ const server = http.createServer(async (req, res) => {
           revokeSessions('user_id = ?', id);
           removeFromLiveTables(id, 'Account locked');
         }
-        db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, body.action, `user ${id}${Boolean(target.banned) === (body.action === 'ban') ? ' (already so)' : ''}: ${reason}`);
+        db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, body.action, `user ${id}${Boolean(target.banned) === (body.action === 'ban') ? ' (already so)' : ' (changed)'}: ${reason}`);
         return json(res, 200, { ok: true });
       }
       if (body.action === 'resetpw') {
@@ -6569,7 +6569,8 @@ const server = http.createServer(async (req, res) => {
       const guarantee = toStrictInt(b.gtd ?? 0, { min: 0, max: 1e13 });
       const typedEntrants = toStrictInt(b.entrants ?? 0, { min: 0, max: 1e6 });
       if (guarantee === null || typedEntrants === null) return json(res, 400, { error: 'The guarantee and the number of entrants must be whole numbers of zero or more.' });
-      const event = { ...source, gtd: guarantee, buyin: Number(b.buyin) || 0, typedEntrants: source ? 0 : typedEntrants, status: b.status || 'registering',
+      const event = { ...source, gtd: guarantee, buyin: Number(b.buyin) || 0, typedEntrants: source ? 0 : typedEntrants,
+        status: source?.status === 'running' ? 'running' : b.status || 'registering', // As saved below: this form cannot stop a running event.
         enabled: b.enabled === false || b.enabled === 0 ? 0 : 1, play_money: b.play_money || targetId ? 1 : 0 };
       // Refused here, before anything below changes the event's room.
       const early = issueLimits.check(eventPromise(source, event), { confirmed: isConfirmed(req) });

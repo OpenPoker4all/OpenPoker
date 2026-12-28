@@ -7,7 +7,8 @@ import { usesFormatPlayWallet } from './play-wallet.js';
 
 const CENTS_PER_CHIP = 100;
 const CLOSED = new Set(['completed', 'cancelled']);
-const isOpen = (event) => Boolean(event) && Boolean(event.enabled) && !CLOSED.has(event.status);
+/** A running event is played out and paid even when it is disabled meanwhile. */
+const isOpen = (event) => Boolean(event) && (event.status === 'running' || (Boolean(event.enabled) && !CLOSED.has(event.status)));
 
 /** Free-play formats price in whole chips, other events in hundredths. */
 const inCents = (event, amount) => amount * (usesFormatPlayWallet(event) ? CENTS_PER_CHIP : 1);
