@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes, scryptSync } from 'node:crypto';
 import { checkPasswordAsync, createPasswordTurns, hashPasswordAsync } from './password-work.js';
-import { openFixtureDb, startServer, writeFixture } from './test-helpers.js';
+import { openFixtureDb, startServer } from './test-helpers.js';
 
 const count = (answers, status) => answers.filter((a) => a.status === status).length;
 const together = (n, send) => Promise.all(Array.from({ length: n }, (_, i) => send(i)));
@@ -78,14 +78,13 @@ test('an account locked or signed out while its password is checked gets no sess
   const srv = await startServer({ env: { GGPOKER_REGISTER_LIMIT_PER_HOUR: '50' } });
   try {
     const { data } = await srv.post('/api/auth/register', { body: { login: 'locked_one', nick: 'Locked One', password: 'secret12' } });
+    const admin = await srv.login('admin', 'admin123');
     const before = passwordOf(srv, data.user.id);
     const signIns = together(12, () => srv.post('/api/auth/login', { body: { login: 'locked_one', password: 'secret12' } }));
     const change = srv.post('/api/password', { token: data.token, body: { current: 'secret12', next: 'secret13' } });
     await new Promise((resolve) => setTimeout(resolve, 60));
-    writeFixture(srv.dataDir, (db) => {
-      db.prepare('UPDATE users SET banned=1 WHERE id=?').run(data.user.id);
-      db.prepare('DELETE FROM sessions WHERE user_id=?').run(data.user.id);
-    });
+    // Through the server, as in real use. A second process could write between the server's last look at the account and the new session.
+    assert.equal((await srv.post(`/api/admin/users/${data.user.id}`, { token: admin, body: { action: 'ban', reason: 'Locked during sign-in' } })).status, 200);
     const lockedAt = Date.now();
     const answers = await signIns;
     assert.ok(count(answers, 403) > 0, `some sign-ins were still waiting ${Date.now() - lockedAt} ms after the lock`);
