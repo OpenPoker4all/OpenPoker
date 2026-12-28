@@ -20,6 +20,7 @@ import { SPIN_SEATS, SPIN_STAKES, spinSmallBlinds } from './spin.js';
 import { publicSpinProduct } from './spin-products.js';
 import { RUSH_LOBBY_INDEXES } from './rush-lobby.js';
 import { disableBattleRoyaleTables } from './battleroyale.js';
+import { ensureRouletteHistorySchema, recordRouletteSpin } from './roulette-history.js';
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
 // A restore queued from the admin console is applied here, before the live DB is opened.
@@ -459,6 +460,7 @@ function init() {
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_sessions_device ON sessions(device_id)');
   db.exec("DELETE FROM sessions WHERE julianday(expires_at) <= julianday('now')");
   db.exec('CREATE INDEX IF NOT EXISTS idx_transactions_user ON transactions(user_id, id)');
+  ensureRouletteHistorySchema(db);
   // Older databases allowed multiple devices. Break same-second ties by insertion order.
   if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_sessions_one_user'").get()) {
     walletWrite(() => db.exec(`
@@ -887,6 +889,14 @@ export function addTransactionEx(...args) {
 export function settleWager(userId, kind, stake, payout, memo, opts = {}) {
   if (!Number.isSafeInteger(stake) || stake <= 0 || !Number.isSafeInteger(payout) || payout < 0) throw new Error('Invalid wager');
   return addTransactionEx(userId, kind, payout - stake, memo, 'USD', { ...opts, requiredFunds: stake }).balance;
+}
+
+/** Settles one spin and records its stake and payout in the same write. */
+export function settleRouletteSpin(userId, { number, stake, payout }) {
+  return walletWrite(() => {
+    const balance = settleWager(userId, 'roulette', stake, payout, `Roulette ${number}`);
+    return { balance, spin: recordRouletteSpin(db, userId, { number, stake, payout }) };
+  });
 }
 
 export { usesFormatPlayWallet };

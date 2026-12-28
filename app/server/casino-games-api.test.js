@@ -141,6 +141,36 @@ test('one roulette spin settles a whole layout and charges its total once', asyn
   } finally { await srv.stop(); }
 });
 
+test('roulette history keeps what each spin cost and paid, for its own player only', async () => {
+  const srv = await startServer();
+  try {
+    const { token, id } = await player(srv, 'history_player');
+    const other = await player(srv, 'history_other');
+    const history = async (as) => (await srv.get('/api/games/roulette/history', { token: as })).data.spins;
+    assert.equal((await srv.get('/api/games/roulette/history')).status, 401);
+    assert.deepEqual(await history(token), []);
+    // Every number is covered, so each spin pays 3,600 of the 3,700 staked: a win below the stake.
+    const bets = Array.from({ length: 37 }, (_, value) => ({ kind: 'number', value, amount: 100 }));
+    const played = [];
+    for (let i = 0; i < 3; i += 1) {
+      const { data } = await srv.post('/api/games/roulette', { token, body: { bets } });
+      assert.deepEqual([data.spin.number, data.spin.stake, data.spin.payout], [data.number, 3700, 3600]);
+      played.unshift(data.spin);
+    }
+    assert.deepEqual(await history(token), played, 'newest first');
+    assert.deepEqual(await history(other.token), []);
+    const net = played.reduce((sum, s) => sum + s.payout - s.stake, 0);
+    assert.equal(net, netOf(srv, id, 'roulette'), 'the history agrees with the ledger');
+    assert.equal((await srv.post('/api/games/roulette', { token, body: { bets: [] } })).status, 400);
+    assert.equal((await history(token)).length, 3, 'a refused spin leaves no record');
+    writeFixture(srv.dataDir, (db) => {
+      const add = db.prepare('INSERT INTO roulette_spins (user_id, number, stake, payout) VALUES (?, 7, 100, 0)');
+      for (let i = 0; i < 60; i += 1) add.run(id);
+    });
+    assert.equal((await history(token)).length, 50);
+  } finally { await srv.stop(); }
+});
+
 test('the public paytable answers for each slot and 404s for anything else', async () => {
   const srv = await startServer();
   try {
