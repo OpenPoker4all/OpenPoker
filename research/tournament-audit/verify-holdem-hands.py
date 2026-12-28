@@ -66,13 +66,28 @@ def verify_qualification(players, recorded, seats, button):
                         "unassigned": unassigned, "removed": len(awards) * target}, "qualification mismatch"
 
 
+def verify_posts(players, posts, blinds, button, seats, ante):
+    """The recorded blinds: the right two players, the full amount unless it was all they had."""
+    order = sorted(players, key=lambda p: (p["seat"] - button - 1) % seats)
+    small, big = (order[-1], order[0]) if len(order) == 2 else order[:2]
+    due = {small["id"]: ("sb", small), big["id"]: ("bb", big)}
+    assert len({post["id"] for post in posts}) == len(posts) and {post["id"] for post in posts} == set(due), "posts name the wrong players"
+    for post in posts:
+        blind, player = due[post["id"]]
+        amount = post["amount"]
+        assert isinstance(amount, int) and not isinstance(amount, bool) and 0 < amount <= blinds[blind], "post is not a blind"
+        if amount < blinds[blind]:
+            paid_ante = ante.get("amount", 0) if ante.get("id") == player["id"] else 0
+            assert paid_ante == 0 and player["totalBet"] <= amount, "a short blind must be all-in"
+
+
 def verify_hand(hand):
     checks = collections.Counter()
     assert hand["game"] == "holdem", "only regular Hold'em is supported"
     saved_players = json.loads(hand["players"])
     players = [p for p in saved_players if p.get("inHand")]
     result, meta = json.loads(hand["result"]), json.loads(hand["meta"])
-    assert set(meta) <= {"button", "tableSeats", "blinds", "anteMode", "bbAnte", "qualification"}, "unsupported hand metadata"
+    assert set(meta) <= {"button", "tableSeats", "blinds", "anteMode", "bbAnte", "posts", "qualification"}, "unsupported hand metadata"
     assert set(meta["blinds"]) == {"sb", "bb", "ante"} and result.get("rake", 0) == 0
     if meta["blinds"]["ante"]:
         assert meta.get("anteMode") == "big-blind" and set(meta.get("bbAnte", {})) == {"id", "amount"}, "unknown ante metadata"
@@ -85,6 +100,9 @@ def verify_hand(hand):
     assert all(card(raw) for raw in raw_cards) and len(raw_cards) == len(set(raw_cards)), "cards must form one unique deck"
     assert hand["board"] == " ".join(result["board"]), "saved board disagrees with settlement"
     assert result["pot"] == hand["pot"] == sum(p["totalBet"] for p in players)
+    if "posts" in meta:
+        verify_posts(players, meta["posts"], meta["blinds"], meta["button"], meta["tableSeats"], meta.get("bbAnte") or {})
+        checks["blindPosts"] += len(meta["posts"])
     actual = collections.Counter()
     for winner in result["winners"]:
         assert integer(winner["amount"])
