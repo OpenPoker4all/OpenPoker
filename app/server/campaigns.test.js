@@ -126,6 +126,32 @@ test('it starts and stops on its dates, also when nobody plays', () => {
   assert.equal(s.engine.end(id, 'stopped', 'admin'), null, 'it ends once');
 });
 
+test('a hand that ends right after the start counts, before the next sweep', () => {
+  const s = site();
+  s.user(1);
+  const id = s.run({ goal: 2, starts_at: new Date(NOW + 60_000).toISOString() });
+  s.hand(1);
+  assert.equal(s.engine.byId(id).first_row, null, 'nothing counts before the start');
+  s.clock.at = NOW + 61_000;
+  s.hand(1);
+  assert.equal(s.engine.results(s.engine.byId(id)).played, 1);
+  s.hand(1);
+  assert.equal(s.paid.length, 1);
+});
+
+test('the history of a campaign whose budget ran out during a hand says what its report says', () => {
+  const s = site();
+  [1, 2, 3].forEach((id) => s.user(id));
+  const id = s.run({ goal: 1, budget: 100 });
+  s.hand([1, 2, 3]);
+  const campaign = s.engine.byId(id), { joined, played, rewarded, returned, cost } = s.engine.results(campaign);
+  const written = s.db.prepare("SELECT detail FROM audit_log WHERE action = 'end_campaign'").all().map((row) => JSON.parse(row.detail));
+  assert.equal(written.length, 1);
+  assert.equal(campaign.ended_reason, 'budget');
+  assert.deepEqual([joined, played, rewarded, cost], [3, 3, 1, 100]);
+  assert.deepEqual([written[0].joined, written[0].played, written[0].rewarded, written[0].returned, written[0].cost], [joined, played, rewarded, returned, cost]);
+});
+
 test('a failed payment leaves nothing behind', () => {
   const s = site();
   s.user(1);

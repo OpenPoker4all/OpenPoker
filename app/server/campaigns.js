@@ -58,6 +58,7 @@ export function createCampaigns({ db, pay, notify = () => {}, now = Date.now }) 
   const wasAway = db.prepare(`SELECT 1 FROM users u WHERE u.id = $id AND u.created_at < $since AND NOT ${PLAYED}`);
 
   let open = []; // Campaigns running now, so a finished hand costs nothing when there are none.
+  let nextStart = Infinity; // When the next scheduled campaign is due to open.
   let outside = new Set(); // Who was found not to belong to an automatic campaign.
 
   const inTransaction = (work) => {
@@ -109,7 +110,9 @@ export function createCampaigns({ db, pay, notify = () => {}, now = Date.now }) 
   }
 
   function refresh() {
-    open = liveRows.all().filter((campaign) => campaign.first_row !== null);
+    const live = liveRows.all();
+    open = live.filter((campaign) => campaign.first_row !== null);
+    nextStart = Math.min(...live.filter((campaign) => campaign.first_row === null).map(startOf));
     outside = new Set();
   }
 
@@ -143,7 +146,7 @@ export function createCampaigns({ db, pay, notify = () => {}, now = Date.now }) 
   const isOpen = (campaign) => { const at = new Date(now()).toISOString(); return campaign.starts_at <= at && at < campaign.ends_at; };
   const canPay = (campaign) => campaign.spent + campaign.reward <= campaign.budget;
 
-  /** Pays one reward and ends the campaign when no further one fits. Null when the budget is used up. */
+  /** Pays one reward. Null when the budget is used up. The caller then calls endIfSpent(). */
   function reward(id, userId) {
     const campaign = byId.get(id);
     if (campaign.status !== 'live' || !canPay(campaign) || !isPerson.get(userId)) return null; // Banned or made staff since they joined.
@@ -152,9 +155,11 @@ export function createCampaigns({ db, pay, notify = () => {}, now = Date.now }) 
     db.prepare('UPDATE campaigns SET spent = spent + reward WHERE id = ?').run(id);
     savePaid.run(campaign.reward, id, userId);
     pay(userId, campaign.reward, `Promotion: ${campaign.title}`, campaign.reward_kind, `campaign:${id}:${number}`);
-    if (!canPay(byId.get(id))) end(id, 'budget');
     return { type: 'campaign_reward', campaignId: id, title: campaign.title, amount: campaign.reward, kind: campaign.reward_kind };
   }
+
+  /** Called once everyone in a hand is counted, so the history says what the report says. */
+  const endIfSpent = (id) => { if (!canPay(byId.get(id))) end(id, 'budget'); };
 
   function enter(campaign, userId) {
     const since = sqlTime(startOf(campaign) - awayDays(campaign) * DAY_MS);
@@ -171,7 +176,9 @@ export function createCampaigns({ db, pay, notify = () => {}, now = Date.now }) 
       if (playerRow.get(id, userId)) return { prize: null };
       if (!isEligible(campaign, userId)) return { error: 'This promotion is not open to your account.' };
       enter(campaign, userId);
-      return { prize: campaign.goal_kind === 'join' ? reward(id, userId) : null };
+      const prize = campaign.goal_kind === 'join' ? reward(id, userId) : null;
+      if (prize) endIfSpent(id);
+      return { prize };
     });
     if (prize.prize) notify(userId, prize.prize);
     return prize;
@@ -197,12 +204,17 @@ export function createCampaigns({ db, pay, notify = () => {}, now = Date.now }) 
 
   /** Counts one finished hand for the people who were dealt in. */
   function onHand({ playerIds, winnerIds = [], tournamentId = null }) {
+    if (now() >= nextStart) sweep(); // One that was due since the last sweep counts this hand too.
     const running = open.filter((campaign) => campaign.goal_kind !== 'info' && isOpen(campaign));
     if (!running.length || !playerIds.length) return;
-    const prizes = inTransaction(() => running.flatMap((campaign) => playerIds.flatMap((userId) => {
-      const prize = countHand(campaign, userId, { winnerIds, tournamentId });
-      return prize ? [{ userId, prize }] : [];
-    })));
+    const prizes = inTransaction(() => running.flatMap((campaign) => {
+      const won = playerIds.flatMap((userId) => {
+        const prize = countHand(campaign, userId, { winnerIds, tournamentId });
+        return prize ? [{ userId, prize }] : [];
+      });
+      if (won.length) endIfSpent(campaign.id);
+      return won;
+    }));
     for (const { userId, prize } of prizes) notify(userId, prize);
   }
 
