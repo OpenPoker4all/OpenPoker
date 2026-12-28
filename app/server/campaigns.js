@@ -31,8 +31,11 @@ export function ensureCampaigns(db) {
       PRIMARY KEY (campaign_id, user_id, tournament_id)) WITHOUT ROWID;`);
 }
 
-/** `pay(userId, amount, memo, kind, reference)` credits a wallet inside the transaction it is called in. */
-export function createCampaigns({ db, pay, notify = () => {}, now = Date.now }) {
+/**
+ * `pay(userId, amount, memo, kind, reference)` credits a wallet inside the transaction it is called in.
+ * `tournamentRun(id)` names one run of a tournament: a daily event keeps its ID.
+ */
+export function createCampaigns({ db, pay, tournamentRun, notify = () => {}, now = Date.now }) {
   ensureCampaigns(db);
   const byId = db.prepare('SELECT * FROM campaigns WHERE id = ?');
   const liveRows = db.prepare("SELECT * FROM campaigns WHERE status = 'live' ORDER BY sort, ends_at, id");
@@ -196,7 +199,7 @@ export function createCampaigns({ db, pay, notify = () => {}, now = Date.now }) 
     const step = isDone ? 0
       : campaign.goal_kind === 'hands' ? 1
         : campaign.goal_kind === 'wins' ? Number(winnerIds.includes(userId))
-          : Number(Boolean(tournamentId) && addEvent.run(campaign.id, userId, String(tournamentId)).changes > 0);
+          : Number(Boolean(tournamentId) && addEvent.run(campaign.id, userId, tournamentRun(tournamentId)).changes > 0);
     const progress = player.progress + step;
     saveProgress.run(1, progress, campaign.id, userId);
     return step && progress >= campaign.goal ? reward(campaign.id, userId) : null;
