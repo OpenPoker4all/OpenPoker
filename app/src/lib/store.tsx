@@ -11,6 +11,7 @@ import { marketplaceAuthDestination, resolveEntryRoute, signInDestination } from
 import { isPhoneLayout } from './useIsPhone';
 import { completeInstall, installPending, isPhone, isStandalone, markInstallPending, skipInstall, subscribeInstall } from './install';
 import { isPrizeEvent, prizeToast } from './prizeToast';
+import { campaignToast, isCampaignPrize } from './campaigns-api';
 import { isTournamentStarted, tournamentStartedToast } from './tournamentStartedToast';
 
 export type Toast = {
@@ -335,6 +336,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           }
           // A Daily Leaderboard prize lands in the balance: announce it and show the new total.
           if (isPrizeEvent(detail)) { toast(prizeToast(detail)); void refreshUser(); }
+          if (isCampaignPrize(detail)) { toast(campaignToast(detail)); void refreshUser(); }
           api.notifications().then((r) => { if (!stop) setDmUnread(Number(r.unread) || 0); }).catch(() => {});
           window.dispatchEvent(new CustomEvent('gg:notify', { detail }));
         } catch { /* ignore */ }

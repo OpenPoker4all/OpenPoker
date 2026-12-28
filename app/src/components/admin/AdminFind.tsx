@@ -8,9 +8,9 @@ import { playMoney } from '../../lib/tournamentMoney';
 const WAIT_MS = 300;
 const KINDS: Record<FindKind, string> = {
   player: 'Player', hand: 'Hand', table: 'Table', tournament: 'Tournament', club: 'Club', transaction: 'Transaction', order: 'Marketplace order', club_order: 'Club entry order',
-  report: 'Player report', support: 'Support request', change: 'Change', mission: 'Mission', banner: 'Promotion', settings: 'Setting',
+  report: 'Player report', support: 'Support request', change: 'Change', mission: 'Mission', banner: 'Promotion', campaign: 'Promotion', settings: 'Setting',
 };
-const RECORDS: readonly FindKind[] = ['table', 'tournament', 'mission', 'banner', 'settings'];
+const RECORDS: readonly FindKind[] = ['table', 'tournament', 'mission', 'banner', 'campaign', 'settings'];
 const CENTS = new Set(['price_cents', 'fee_cents']);
 const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Unknown error');
 const canSearch = (q: string) => q.length >= 2 || /^#?\d+$/.test(q);

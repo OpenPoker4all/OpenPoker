@@ -22,6 +22,7 @@ const ORDER_KEYS = ['orderId', 'order_id'];
 const ID_FIRST = Object.freeze({
   close_table: 'table', host_table: 'table', host_spin_table: 'table', delete_host_table: 'table', table_mute: 'table', table_unmute: 'table',
   save_table: 'table', delete_table: 'table', save_mission: 'mission', delete_mission: 'mission', reset_mission: 'mission', save_banner: 'banner', delete_banner: 'banner',
+  save_campaign: 'campaign', delete_campaign: 'campaign', start_campaign: 'campaign', extend_campaign: 'campaign', end_campaign: 'campaign',
   organizer_event_recovery_required: 'tournament',
 });
 /** Only these begin with "user <id>": elsewhere the text starts with a name or message that could imitate it. */

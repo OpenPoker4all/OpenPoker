@@ -162,6 +162,7 @@ export function createAdminSupportRoutes({
           activeOrganizers: countOrUnknown(db, "SELECT COUNT(*) AS n FROM organizer_billing_memberships WHERE role = 'organizer' AND active = 1 AND julianday(expires_at) > julianday(?)", nowIso),
           activeCreators: countOrUnknown(db, "SELECT COUNT(*) AS n FROM organizer_billing_memberships WHERE role = 'contributor' AND active = 1 AND julianday(expires_at) > julianday(?)", nowIso),
           pendingClubMembers: countOrUnknown(db, "SELECT COUNT(*) AS n FROM organizer_club_members WHERE status = 'pending'"),
+          finishedCampaigns: countOrUnknown(db, "SELECT COUNT(*) AS n FROM campaigns WHERE status = 'ended' AND seen_at IS NULL"),
           openSupportRequests: countOrUnknown(db, "SELECT COUNT(*) AS n FROM support_requests WHERE status = 'open'"),
         });
         return true;

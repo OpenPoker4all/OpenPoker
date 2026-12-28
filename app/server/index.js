@@ -120,6 +120,8 @@ import { createIssueLimits, dailyLimitFrom } from './control-issue.js';
 import { createJournal, JOURNAL_NAME } from './control-journal.js';
 import { CONFIRM_REFUSAL, CONFIRM_ROUTE, createConfirmLogin, createRecentLogins } from './control-login.js';
 import { eventPromise, missionPromise } from './control-promises.js';
+import { createCampaigns } from './campaigns.js';
+import { createCampaignRoutes } from './campaigns-http.js';
 import { HAND_WHOLE_CHIPS } from './chip-units.js';
 import { createUndoRoute, withUndo } from './control-undo.js';
 import { changedFields, createReadLog, protectAuditLog, TABLE_FIELDS, TOURNAMENT_FIELDS } from './admin-history.js';
@@ -1125,6 +1127,15 @@ ensureAuditTargets(db);
 const handleAdminTimelineRoute = createAdminTimelineRoute({ db, json, requireAdmin, readLog });
 const handleAdminVersionsRoute = createAdminVersionsRoute({ db, json, requireAdmin, settings: handleAdminSettingsRoute.store, casino: () => readCasinoConfig(getSetting) });
 const handleAdminFindRoute = createAdminFindRoute({ db, json, requireAdmin, settingKeys: () => Object.keys(handleAdminSettingsRoute.store.read()) });
+const campaigns = createCampaigns({
+  db, notify: notifyUser,
+  pay: (userId, amount, memo, kind, reference) => addTransactionEx(userId, 'campaign', amount, memo, kind, { reference }),
+});
+const CAMPAIGN_SWEEP_MS = 15_000;
+setInterval(() => { try { campaigns.sweep(); } catch (error) { console.error('campaign sweep failed, will retry', error); } }, CAMPAIGN_SWEEP_MS).unref();
+const handleCampaignRoute = createCampaignRoutes({
+  db, json, readBody, requireAdmin, requireUser, campaigns, issue: issueLimits, isConfirmed, viewerOf: (req) => { const user = userByToken(tokenFrom(req)); return user && !publicUser(user).is_guest ? user : null; }, // A guest sees what a visitor sees.
+});
 /** Saves an event and counts what its guarantee adds; `{ refusal }` when that passes a limit. */
 const promiseEvent = (req, actor, before, after, save) => issueLimits.promise(
   { actor, amounts: eventPromise(before, after), source: 'guarantee', confirmed: isConfirmed(req) }, save);
@@ -1895,6 +1906,13 @@ function getLiveTable(id) {
         if (add > 0) setSetting('jackpot', (Number(getSetting('jackpot', JACKPOT_SEED)) || 0) + add);
       }
       rewardHandPlayed(table, summary);
+      if (!table.cfg.private) {
+        const playerIds = table.handParticipants().filter((player) => !player.isBot).map((player) => player.id);
+        // Who shares a pot won too; a bet that nobody called and came back is no win.
+        const winnerIds = [winner?.id, ...(summary?.winners ?? []).filter((won) => won.contested).map((won) => won.id)];
+        try { campaigns.onHand({ playerIds, winnerIds, tournamentId: table.cfg.tournamentId }); }
+        catch (error) { console.error('campaign progress not saved', error); } // The hand itself is over and paid.
+      }
       // mission progress for humans who were dealt in
       // Tournament Rush seats move only within their TournamentRoom.
       if (!isMysteryBattle(table.tournament)) moveRushPlayers(table);
@@ -3576,6 +3594,7 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { history: { ...adminJournal.status(), check }, limits: issueLimits.summary() });
     }
     if (handleUndoRoute(req, res, url) || handleAdminFindRoute(req, res, url) || handleAdminTimelineRoute(req, res, url) || handleAdminVersionsRoute(req, res, url)) return;
+    if (await handleCampaignRoute(req, res, url)) return;
     if (await handleHostRoutes(req, res, url)) return;
     if (p === '/api/plugins/rake-lab') {
       if (req.method !== 'GET') return json(res, 405, { error: 'Use GET for the read-only Rake Lab preview.' });

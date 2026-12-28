@@ -18,53 +18,28 @@ import { useI18n } from '../lib/i18n';
 import { CARD_BACKS, DEFAULT_BETS, NORMAL_CHOICES, OPENING_CHOICES, betLabel, readBetPrefs, readBettingOptions, readSqueeze, readCardBack, readStackMode, readShowChatBubbles, readShowReactions, CHAT_BUBBLES_KEY, REACTIONS_KEY, type BetPrefs, type BettingOptions, type StackMode } from '../lib/tablePrefs';
 import { TB_CARD_SECONDS, TB_CARDS_PER_ACTION, TB_MAX_CARDS, TB_REFILL_HANDS, TB_START_CARDS } from '../game/timeBankRules';
 import { PROMO_ART } from '../lib/promoArt';
-import './promo-detail.css';
+import { RunningCampaigns } from '../components/campaigns/RunningCampaigns';
+import { showFallbackArt } from '../components/campaigns/CampaignCard';
 
-const PROMO_STEPS = [
-  { title: 'Opt in', body: 'One tap here enters you. There is nothing to pay.' },
-  { title: 'Play qualifying games', body: 'Entries, rewards and leaderboard points build up as you play.' },
-  { title: 'Collect', body: 'Prizes are play money and are credited to you straight away.' },
+type Offer = { title: string; sub: string; img: string; tag: string; link: string };
+/** Parts of the site that are always there, each with the page where it really happens. */
+const ALWAYS: readonly Offer[] = [
+  { title: 'Daily Chip Flipout', sub: '#ThanksOpenPlayers · every day', img: PROMO_ART.flipout, tag: 'All-in', link: '/tournaments' },
+  { title: 'Prize Wheel', sub: 'View the play-chip prize wheel', img: PROMO_ART.wheel, tag: 'Rewards', link: '/rewards' },
+  { title: 'Player Care', sub: 'Daily play-chip bonus and bad beat jackpot rules', img: PROMO_ART.care, tag: 'Play chips', link: '/ggcare' },
+  { title: 'OpenPlayers Rewards', sub: 'Collect gems, climb the reef', img: PROMO_ART.ocean, tag: 'Rewards', link: '/ocean' },
+  { title: 'Battle Royale', sub: 'Bounty tournaments with hidden prizes', img: PROMO_ART.battle, tag: 'Tournament', link: '/tournaments' },
+  { title: 'Welcome Bonus', sub: 'New player welcome package', img: PROMO_ART.welcome, tag: 'Bonus', link: '/honeymoon' },
+  { title: 'Daily Freebie', sub: 'A free gift every day', img: PROMO_ART.freebie, tag: 'Gift', link: '/rewards' },
+  { title: 'Jackpot SNG Leaderboard', sub: 'Weekly SNG race', img: PROMO_ART.leaderboard, tag: 'Leaderboard', link: '/leaderboard' },
+  { title: 'Fast Fold Leaderboard', sub: 'Fast-fold race', img: PROMO_ART.fastfold, tag: 'Leaderboard', link: '/leaderboard' },
+  { title: 'Short Deck Leaderboard', sub: 'Six-plus race', img: PROMO_ART.leaderboard, tag: 'Leaderboard', link: '/leaderboard' },
 ];
 
-/** A promotion's details: its art as a header, how it works in three steps, and Opt in. */
-function PromoDetail({ promo, onClose, onOptIn }: { promo: any; onClose: () => void; onOptIn: () => void }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-  return (
-    <div className="promo-detail-backdrop" onClick={onClose}>
-      <section className="promo-detail" role="dialog" aria-modal="true" aria-labelledby="promo-detail-title" onClick={(e) => e.stopPropagation()}>
-        <header className="promo-detail-art">
-          <img src={promo.img} alt="" onError={(e) => { (e.target as HTMLImageElement).src = '/assets/chrome/promo.png'; }} />
-          <div className="promo-detail-titles">
-            <span className="promo-detail-tag">{promo.tag}</span>
-            <h3 id="promo-detail-title">{promo.title}</h3>
-            <p>{promo.sub}</p>
-          </div>
-          <button type="button" className="promo-detail-close" aria-label="Close" onClick={onClose}>×</button>
-        </header>
-        <div className="promo-detail-body">
-          <p className="promo-detail-live"><i aria-hidden="true" />Running now</p>
-          <ol className="promo-detail-steps">
-            {PROMO_STEPS.map((step, i) => (
-              <li key={step.title}><b>{i + 1}</b><div><strong>{step.title}</strong><span>{step.body}</span></div></li>
-            ))}
-          </ol>
-          <div className="promo-detail-actions">
-            <button type="button" className="promo-detail-later" onClick={onClose}>Not now</button>
-            <button type="button" className="promo-detail-optin" onClick={onOptIn}>Opt in</button>
-          </div>
-        </div>
-      </section>
-    </div>
-  );
-}
-
 export function Promotions() {
-  const { toast, navigate, user, route } = useApp();
-  const receiptId = new URLSearchParams(route.split('?')[1]).get('receipt');
+  const { navigate, user, route } = useApp();
+  const query = new URLSearchParams(route.split('?')[1]);
+  const receiptId = query.get('receipt');
   const [receipt, setReceipt] = useState<ClubOrder | null>(null);
   useEffect(() => {
     let current = true;
@@ -76,29 +51,10 @@ export function Promotions() {
     }
     return () => { current = false; };
   }, [receiptId, user?.id]);
-  const [banners, setBanners] = useState<any[]>([]);
-  const [detail, setDetail] = useState<any>(null);
   const [category, setCategory] = useState('All');
 
-  useEffect(() => {
-    fetch('/api/lobby').then((r) => r.json()).then((d) => setBanners(d.banners || [])).catch(() => {});
-  }, []);
-
-  const promos = [
-    { title: 'Daily Chip Flipout', sub: '#ThanksOpenPlayers · every day', img: PROMO_ART.flipout, tag: 'All-in' },
-    { title: 'Prize Wheel', sub: 'View the play-chip prize wheel', img: PROMO_ART.wheel, tag: 'Rewards', link: '/rewards' },
-    { title: 'Player Care', sub: 'Daily play-chip bonus and bad beat jackpot rules', img: PROMO_ART.care, tag: 'Play chips', link: '/ggcare' },
-    { title: 'OpenPlayers Rewards', sub: 'Collect gems, climb the reef', img: PROMO_ART.ocean, tag: 'Rewards', link: '/ocean' },
-    { title: 'Battle Royale', sub: 'Bounty tournaments with hidden prizes', img: PROMO_ART.battle, tag: 'Tournament' },
-    { title: 'Welcome Bonus', sub: 'New player welcome package', img: PROMO_ART.welcome, tag: 'Bonus' },
-    { title: 'Daily Freebie', sub: 'A free gift every day', img: PROMO_ART.freebie, tag: 'Gift' },
-    { title: 'Jackpot SNG Leaderboard', sub: 'Weekly SNG race', img: PROMO_ART.leaderboard, tag: 'Leaderboard' },
-    { title: 'Fast Fold Leaderboard', sub: 'Fast-fold race', img: PROMO_ART.fastfold, tag: 'Leaderboard' },
-    { title: 'Short Deck Leaderboard', sub: 'Six-plus race', img: PROMO_ART.leaderboard, tag: 'Leaderboard' },
-  ];
-
-  const categories = ['All', ...Array.from(new Set(promos.map((p) => p.tag)))];
-  const shown = category === 'All' ? promos : promos.filter((p) => p.tag === category);
+  const categories = ['All', ...Array.from(new Set(ALWAYS.map((p) => p.tag)))];
+  const shown = category === 'All' ? ALWAYS : ALWAYS.filter((p) => p.tag === category);
   // Desktop grid is three columns; the headline card takes four cells. A short last row is filled by
   // widening its last card (span 2 or 3), so the grid never ends on a lone card.
   const hero = category === 'All' && shown.length > 0;
@@ -118,7 +74,6 @@ export function Promotions() {
       </div>
     </PageShell>
   );
-  const open = (p: any) => { if (p.link) navigate(p.link); else setDetail(p); };
 
   return (
     <PageShell activeTop="poker">
@@ -126,36 +81,41 @@ export function Promotions() {
         <header className="promo-head">
           <div>
             <h1 className="page-title">Promotions</h1>
-            <p className="page-sub">All running offers, missions and giveaways <span className="promo-count">{promos.length} running</span></p>
-          </div>
-          <div className="promo-cats" role="tablist" aria-label="Promotion types">
-            {categories.map((c) => (
-              <button key={c} type="button" role="tab" aria-selected={category === c} className={category === c ? 'on' : ''} onClick={() => setCategory(c)}>{c}</button>
-            ))}
+            <p className="page-sub">All running offers, missions and giveaways</p>
           </div>
         </header>
         <ClubCoupons key={user?.id} />
-        <div className="promo-grid">
-          {shown.map((p, i) => (
-            <div
-              key={p.title}
-              role="button"
-              tabIndex={0}
-              className={'promo-card' + (i === 0 && hero ? ' promo-hero' : i === shown.length - 1 ? lastSpan : '')}
-              onClick={() => open(p)}
-              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(p); } }}
-            >
-              <img src={p.img} alt="" onError={(e) => { (e.target as HTMLImageElement).src = '/assets/chrome/promo.png'; }} />
-              <div className="overlay">
-                <span className="tag gtd" style={{ alignSelf: 'flex-start', marginBottom: 4 }}>{p.tag}</span>
-                <h3>{p.title}</h3>
-                <p>{p.sub}</p>
-                <span className="promo-cta" aria-hidden="true">{(p as any).link ? 'Open' : 'Details'}</span>
-              </div>
+        <RunningCampaigns wanted={query.get('campaign')} />
+        <section className="promo-always" aria-labelledby="promo-always-title">
+          <div className="promo-head">
+            <h2 id="promo-always-title">Always available</h2>
+            <div className="promo-cats" role="group" aria-label="Promotion types">
+              {categories.map((c) => (
+                <button key={c} type="button" aria-pressed={category === c} className={category === c ? 'on' : ''} onClick={() => setCategory(c)}>{c}</button>
+              ))}
             </div>
-          ))}
-        </div>
-        {detail && <PromoDetail promo={detail} onClose={() => setDetail(null)} onOptIn={() => { setDetail(null); toast({ kind: 'reward', title: 'Opted in', body: detail.title }); }} />}
+          </div>
+          <div className="promo-grid">
+            {shown.map((p, i) => (
+              <div
+                key={p.title}
+                role="button"
+                tabIndex={0}
+                className={'promo-card' + (i === 0 && hero ? ' promo-hero' : i === shown.length - 1 ? lastSpan : '')}
+                onClick={() => navigate(p.link)}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate(p.link); } }}
+              >
+                <img src={p.img} alt="" onError={showFallbackArt} />
+                <div className="overlay">
+                  <span className="tag gtd" style={{ alignSelf: 'flex-start', marginBottom: 4 }}>{p.tag}</span>
+                  <h3>{p.title}</h3>
+                  <p>{p.sub}</p>
+                  <span className="promo-cta" aria-hidden="true">Open</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
       </div>
     </PageShell>
   );
