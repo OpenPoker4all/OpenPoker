@@ -533,6 +533,7 @@ export function createAdminSupportRoutes({
         const op = matchTourneyPause[2];
         const body = await readBody(req);
         if (!requireAdmin(req, res)) return true; // The role may have been taken away while the body arrived.
+        const runOf = (eventId) => safeGet(db, 'SELECT run_id FROM tournaments WHERE id = ?', eventId)?.run_id; // Who ran it may not enter it: staffEntryRefusal.
 
         if (op === 'pause' || op === 'resume') {
           const room = tournamentRooms?.get?.(id);
@@ -542,7 +543,7 @@ export function createAdminSupportRoutes({
           if (!result.ok) fail(`Cannot ${op} tournament: ${result.reason}`, 409);
           try { roomOwner?.save?.(room); } catch (error) { console.error(`tournament ${id} ${op} could not be saved`, error); }
           db.prepare('INSERT INTO audit_log (actor, action, detail) VALUES (?, ?, ?)')
-            .run(actor.login, `admin_tournament_${op}`, JSON.stringify({ id, reason }));
+            .run(actor.login, `admin_tournament_${op}`, JSON.stringify({ id, run: runOf(id), reason }));
           json(res, 200, result);
           return true;
         }
@@ -560,7 +561,7 @@ export function createAdminSupportRoutes({
             }
           }
           db.prepare('INSERT INTO audit_log (actor, action, detail) VALUES (?, ?, ?)')
-            .run(actor.login, 'admin_tournament_announce', JSON.stringify({ id, delivered, message: msg }));
+            .run(actor.login, 'admin_tournament_announce', JSON.stringify({ id, run: runOf(id), delivered, message: msg }));
           json(res, 200, { ok: true, id, delivered });
           return true;
         }
@@ -582,7 +583,7 @@ export function createAdminSupportRoutes({
           } else refundTournamentEntry(userId, t, bountyMode?.(t) && bounties ? { bounty: (uid) => bounties.withdraw(t, uid) } : {});
           try { db.prepare('DELETE FROM tournament_reentries WHERE tournament_id = ? AND user_id = ?').run(id, userId); } catch { /* ignore */ }
           db.prepare('INSERT INTO audit_log (actor, action, detail) VALUES (?, ?, ?)')
-            .run(actor.login, 'admin_tournament_unregister', JSON.stringify({ id, userId, reason }));
+            .run(actor.login, 'admin_tournament_unregister', JSON.stringify({ id, run: t.run_id, userId, reason }));
           json(res, 200, { ok: true, id, userId });
           return true;
         }

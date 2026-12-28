@@ -134,6 +134,32 @@ test('tournament staff cannot run an event they entered', async () => {
   assert.equal((await srv.post('/api/admin/tournaments/%E0%A4%A/pause', { token, body: {} })).status, 403, 'an unreadable ID is refused');
 });
 
+test('tournament staff cannot enter an event after acting on it, until its next run', async () => {
+  const { token, user } = team.tournaments;
+  const [event, other] = db.prepare(`SELECT id, run_id FROM tournaments WHERE status = 'registering' AND enabled = 1 AND private = 0 AND play_money = 1
+    AND chip_economy = 0 AND COALESCE(ruleset, '') = '' AND COALESCE(phase_type, '') <> 'final' AND buyin + fee <= 1000 AND entrants < max_players AND datetime(start_at) > datetime('now', '+10 minutes')
+    AND id NOT IN (SELECT tournament_id FROM tourney_regs WHERE user_id = ?) ORDER BY buyin, id LIMIT 2`).all(user.id);
+  const enter = (id, as) => srv.post(`/api/tournaments/${encodeURIComponent(id)}/register`, { token: as, body: {} });
+  const guestIn = await guest();
+  assert.equal((await enter(event.id, guestIn.token)).status, 200);
+  const removed = await srv.post(`/api/admin/tournaments/${encodeURIComponent(event.id)}/unregister`, { token, body: { userId: guestIn.user.id, reason: 'Asked to leave' } });
+  assert.equal(removed.status, 200, JSON.stringify(removed.data));
+
+  const refused = await enter(event.id, token);
+  assert.equal(refused.status, 403, JSON.stringify(refused.data));
+  assert.match(refused.data.error, /You helped run this tournament/);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM tourney_regs WHERE tournament_id = ? AND user_id = ?').get(event.id, user.id).n, 0);
+  assert.equal((await enter(other.id, token)).status, 200, 'another event stays open to them');
+  assert.equal((await enter(event.id, guestIn.token)).status, 200, 'and this one to everybody else');
+
+  assert.equal((await act(owner, user.id, { action: 'set_staff', role: null })).status, 200);
+  assert.equal((await enter(event.id, token)).status, 403, 'giving the role back changes nothing');
+  assert.equal((await act(owner, user.id, { action: 'set_staff', role: 'tournaments' })).status, 200);
+
+  db.prepare("UPDATE tournaments SET run_id = 'next-run' WHERE id = ?").run(event.id);
+  assert.equal((await enter(event.id, token)).status, 200, 'a daily event keeps its ID, but tomorrow is another run');
+});
+
 test('access can have an end, which counts at once and is written down', async () => {
   const person = await guest();
   const give = (extra) => act(owner, person.user.id, { action: 'set_staff', role: 'support', ...extra });

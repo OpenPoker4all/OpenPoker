@@ -260,7 +260,7 @@ import { flipEntrySummary, flipFlights, paidFlipPrizePool, registerFlipPlayStack
 import { chipEventRevision, canRestoreChipEvent, pauseChipEvent } from './organizer-chip-checkpoint.js';
 import * as adminWaitlist from './admin-waitlist.js';
 import { setAdminRole } from './admin-roles.js';
-import { mayModerate, setStaffRole, STAFF_KEY_REFUSED, STAFF_REFUSED, staffHand, staffMayAct, staffMayCall, staffMayUseKey, isStaffExport, staffEventRefusal } from './admin-staff.js';
+import { mayModerate, setStaffRole, STAFF_KEY_REFUSED, STAFF_REFUSED, staffHand, staffMayAct, staffMayCall, staffMayUseKey, isStaffExport, staffEntryRefusal, staffEventRefusal } from './admin-staff.js';
 import { createStaffAccessRoute, endStaffAccess, staffReviewsDue } from './staff-access.js';
 import { setUserFields } from './admin-user-edit.js';
 import { BATTLE_ROYALE_GAME, BATTLE_ROYALE_UNAVAILABLE, isBattleRoyale } from './battleroyale.js';
@@ -4591,6 +4591,8 @@ const server = http.createServer(async (req, res) => {
       const id = p.split('/')[3];
       let t = db.prepare('SELECT * FROM tournaments WHERE id = ?').get(id);
       if (!t) return json(res, 404, { error: 'not found' });
+      const ranIt = staffEntryRefusal(u, t);
+      if (ranIt) return json(res, 403, { error: ranIt });
       if (t.chip_economy) {
         if (!chipEconomyEnabled) return json(res, 409, { error: 'Cash Chips are disabled.' });
         const ticket = db.prepare("SELECT id FROM organizer_chip_tickets WHERE tournament_id=? AND holder_id=? AND state='issued' ORDER BY created_at LIMIT 1").get(id, u.id);

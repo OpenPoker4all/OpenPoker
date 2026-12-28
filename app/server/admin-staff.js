@@ -65,6 +65,17 @@ export function staffEventRefusal(actor, method, pathname) {
   return db.prepare('SELECT 1 FROM tourney_regs WHERE tournament_id = ? AND user_id = ?').get(id, actor.id) ? 'You entered this tournament, so someone else must run it.' : null;
 }
 
+const wasRunBy = db.prepare(`SELECT 1 FROM audit_log WHERE actor = ?
+  AND action IN ('admin_tournament_pause', 'admin_tournament_resume', 'admin_tournament_announce', 'admin_tournament_unregister')
+  AND CASE WHEN json_valid(detail) THEN json_extract(detail, '$.id') = ? AND json_extract(detail, '$.run') = ? END LIMIT 1`);
+
+/**
+ * The other half of staffEventRefusal: why this person may not enter this event, or null. It is read from the record
+ * of what they did, so it still counts after the role is gone. A daily event keeps its ID; `run_id` names one run.
+ */
+export const staffEntryRefusal = (person, event) =>
+  (!person.is_admin && wasRunBy.get(person.login, event.id, event.run_id) ? 'You helped run this tournament, so you cannot enter it.' : null);
+
 /** Only these roles see how a player can be reached and paid: they answer about it. */
 export const seesContact = (actor) => Boolean(actor.is_admin) || ['support', 'finance'].includes(actor.staff_role);
 const withoutEmail = ({ email: _email, ...user }) => user;
