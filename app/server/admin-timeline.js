@@ -52,6 +52,9 @@ function createSources(db) {
     const isOwn = name !== 'system' && (!/^\d+$/.test(name) || name === String(id));
     return [isOwn ? name : null, from ?? '', until ?? '9999'];
   };
+  const hadName = db.prepare("SELECT 1 FROM users WHERE id <> ? AND login IN (?, 'deleted:' || id || ':' || ?)");
+  /** The account number as rows name it, or null when it is a name that someone else has or had. */
+  const numberOf = (id) => (hadName.get(id, String(id), String(id)) ? null : String(id));
   const rowOf = { table: db.prepare('SELECT * FROM tables WHERE id = ?'), tournament: db.prepare('SELECT * FROM tournaments WHERE id = ?') };
   /** Old and new prices are in the unit of the table or event they belong to. */
   const withUnit = (row) => {
@@ -62,6 +65,7 @@ function createSources(db) {
   const playerAudit = list(`SELECT * FROM (
       SELECT * FROM (${ABOUT} WHERE t.kind = 'player' AND t.target = ? AND t.audit_id < ? ORDER BY t.audit_id DESC LIMIT ?)
       UNION SELECT * FROM (SELECT ${AUDIT} FROM audit_log a WHERE a.actor = ? AND a.created_at >= ? AND a.created_at <= ? AND a.id < ? AND a.action <> 'report' ORDER BY a.id DESC LIMIT ?)
+      UNION SELECT * FROM (SELECT ${AUDIT} FROM audit_log a WHERE a.actor = ? AND a.id < ? AND a.action <> 'report' ORDER BY a.id DESC LIMIT ?)
     ) ORDER BY id DESC LIMIT ?`);
   return {
     player: {
@@ -76,7 +80,7 @@ function createSources(db) {
       support: list('SELECT s.id, s.created_at AS at, s.subject, s.status FROM support_requests s WHERE s.user_id = ? AND s.id < ? ORDER BY s.id DESC LIMIT ?'),
       sessions: list('SELECT s.rowid AS id, s.created_at AS at, s.device FROM sessions s WHERE s.user_id = ? AND s.rowid < ? ORDER BY s.rowid DESC LIMIT ?'), // Never the token.
       account: list('SELECT 1 AS id, created_at AS at, login FROM users WHERE id = ? AND 1 < ? LIMIT ?'),
-      changes: (id, before, limit) => playerAudit(String(id), before, limit, ...actorOf(id), before, limit, limit).map(withUnit),
+      changes: (id, before, limit) => playerAudit(String(id), before, limit, ...actorOf(id), before, limit, numberOf(id), before, limit, limit).map(withUnit),
     },
     table: { hands: hands('table_id'), changes: about('table') },
     tournament: { money: list(`${MONEY} WHERE x.tournament_id = ? AND x.id < ? ORDER BY x.id DESC LIMIT ?`), hands: hands('tournament_id'), entries: entries('tournament_id'), changes: about('tournament') },
