@@ -24,8 +24,11 @@ export const compareDatabases = (db, file) => runTask({ task: 'compare', source:
 /** The answer of checkDatabaseFile() for a file. */
 export const checkDatabase = (file) => runTask({ task: 'check', file });
 
-/** A search that may read every hand, on its own thread. A database held only in memory is searched here. */
-export function searchAside(db, filters, search) {
+/** A long read (a task of database-file-worker.js) on its own thread. A database held only in memory is read here. */
+export function readAside(db, task, filters, read) {
   const source = db.location();
-  return source ? runTask({ task: 'search', source, filters }) : search(db, filters);
+  return source ? runTask({ task, source, filters }) : read(db, filters);
 }
+
+/** A search that may read every hand. */
+export const searchAside = (db, filters, search) => readAside(db, 'search', filters, search);

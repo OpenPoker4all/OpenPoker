@@ -2,9 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
-import { startServer } from './test-helpers.js';
+import { openFixtureDb, startServer } from './test-helpers.js';
 
 const BILLING = '/api/marketplace/billing';
 const CHIPS = '/api/marketplace/chips';
@@ -28,7 +26,7 @@ test('organizer tournament economics: 11-chip ticket (10 pool + 1 burned rake), 
     await post('/api/admin/marketplace/billing/credits', admin, { userId: owner.user.id, amountCents: 1540, reference: 'econ-topup' });
     await post(`${BILLING}/subscribe`, owner.token, { role: 'organizer', idempotencyKey: 'econ-sub' });
 
-    db = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'));
+    db = openFixtureDb(srv.dataDir);
     const chipBal = (acct) => db.prepare('SELECT balance FROM organizer_chip_accounts WHERE organizer_id=? AND account_key=?').get(owner.user.id, acct)?.balance || 0;
     const wallet = (u) => chipBal(`wallet:${u.user.id}`);
     assert.equal(wallet(owner), 100000);
@@ -224,7 +222,7 @@ test('cash table 1% rake with min 1 Cash Chip burn and default-ON first-deal Hou
     assert.equal(billAfter.balance_cents, 0, 'Hour 1 (500c) was auto-deducted on first hand dealt');
     assert.equal(billAfter.cash_usage.paid_hours, 1);
 
-    db = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'));
+    db = openFixtureDb(srv.dataDir);
     const burned = db.prepare("SELECT balance FROM organizer_chip_accounts WHERE organizer_id=? AND account_key='burn'").get(owner.user.id)?.balance || 0;
     assert.equal(burned, endedRake, 'cash-table rake is burned');
   } finally {

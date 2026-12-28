@@ -50,7 +50,7 @@ test('the server credits GEMs per hand and the store uses the vouchers and Water
   const src = fs.readFileSync(path.join(root, 'server/index.js'), 'utf8');
   const fn = src.slice(src.indexOf('function rewardHandPlayed'), src.indexOf('function rewardHandPlayed') + 1400);
   assert.match(fn, /oceanGems\(ocean,/);
-  assert.match(fn, /gems = gems \+ \?/);
+  assert.match(fn, /if \(gems\) addTransaction\(p\.id, 'ocean_gems', gems, 'Ocean Rewards', 'GEM'\);/, 'credited together with a record');
   assert.doesNotMatch(src, /const OCEAN_ITEMS = \[/);
   assert.doesNotMatch(src, /\$25 Play Bonus|\$50 Play Bonus/);
   assert.match(src, /oceanTierFor\(u\.ocean_points/);

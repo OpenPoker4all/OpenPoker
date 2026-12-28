@@ -22,9 +22,11 @@ test('an unfinished Play Money tournament has a confirmed Cancel & refund button
 });
 
 test('a user can be banned and unbanned from the users list, each with a reason', () => {
-  assert.match(admin, /onClick=\{\(\) => toggleBan\(u\)\}>\{u\.banned \? 'Unban' : 'Ban'\}<\/button>/);
-  assert.match(admin, /api\.admin\.userAction\(u\.id, \{ action: u\.banned \? 'unban' : 'ban', reason: /);
-  assert.match(admin, /window\.prompt\(`\$\{u\.banned \? `Unban \$\{u\.nick\} \(\$\{u\.login\}\)\?` : `Ban \$\{u\.nick\}/);
+  assert.match(admin, /onClick=\{\(\) => setBanning\(u\)\}>\{u\.banned \? 'Unban' : 'Ban'\}<\/button>/);
+  assert.match(admin, /<SanctionDialog player=\{banning\} action=\{banning\.banned \? 'unban' : 'ban'\}/);
+  const dialog = readFileSync(new URL('../src/components/admin/SanctionDialog.tsx', import.meta.url), 'utf8');
+  assert.match(dialog, /adminControlApi\.sanction\(player\.id, \{ action, reason: reason\.trim\(\)/);
+  assert.match(dialog, /<input required autoFocus minLength=\{GRANT_REASON_MIN\}/);
 });
 
 // Delete was reachable only through the API. The server soft-deletes (cash out, sign out,

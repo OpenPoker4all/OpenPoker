@@ -2,9 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
-import { startServer } from './test-helpers.js';
+import { openFixtureDb, startServer } from './test-helpers.js';
 
 const BILLING = '/api/marketplace/billing';
 const CHIPS = '/api/marketplace/chips';
@@ -34,7 +32,7 @@ test('organizer runs Holdem and Omaha cash tables concurrently: setup, hourly cr
     await post('/api/admin/marketplace/billing/credits', admin, { userId: owner.user.id, amountCents: 3900, reference: 'dual-cash-topup' });
     await post(`${BILLING}/subscribe`, owner.token, { role: 'organizer', idempotencyKey: 'dual-membership' });
 
-    db = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'));
+    db = openFixtureDb(srv.dataDir);
     const chipBalance = (account) => db.prepare('SELECT balance FROM organizer_chip_accounts WHERE organizer_id=? AND account_key=?').get(owner.user.id, account)?.balance || 0;
     const walletOf = (u) => chipBalance(`wallet:${u.user.id}`);
     assert.equal(walletOf(owner), 100000);

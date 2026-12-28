@@ -1,8 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
-import { join } from 'node:path';
-import { startServer } from './test-helpers.js';
+import { openFixtureDb, startServer } from './test-helpers.js';
 import { issueSeatTicket } from './typed-tickets.js';
 
 test('a player sees only their own tickets, and expired ones are written off', async () => {
@@ -11,7 +9,7 @@ test('a player sees only their own tickets, and expired ones are written off', a
     const owner = await srv.post('/api/auth/register', { body: { login: 'ticket_owner', nick: 'Ticket Owner', password: 'secret12' } });
     const other = await srv.post('/api/auth/register', { body: { login: 'ticket_other', nick: 'Ticket Other', password: 'secret12' } });
     const uid = owner.data.user.id;
-    const db = new DatabaseSync(join(srv.dataDir, 'ggpoker.db'));
+    const db = openFixtureDb(srv.dataDir);
     let start;
     try {
       start = db.prepare('SELECT tickets FROM users WHERE id=?').get(uid).tickets;
@@ -41,20 +39,20 @@ test('a player with a matching ticket registers even without the cash price', as
     assert.equal(made.status, 200, JSON.stringify(made.data));
     const player = await srv.post('/api/auth/register', { body: { login: 'ticket_holder', nick: 'Ticket Holder', password: 'secret12' } });
     const uid = player.data.user.id;
-    const db = new DatabaseSync(join(srv.dataDir, 'ggpoker.db'));
+    const db = openFixtureDb(srv.dataDir);
     try {
       db.prepare('UPDATE users SET balance=0, tickets=tickets+1 WHERE id=?').run(uid);
       issueSeatTicket(db, { userId: uid, targetTournamentId: 'ticket-major', sourceReference: 'award:seat' });
     } finally { db.close(); }
     const reg = await srv.post('/api/tournaments/ticket-major/register', { token: player.data.token });
     assert.equal(reg.status, 200, JSON.stringify(reg.data));
-    const check = new DatabaseSync(join(srv.dataDir, 'ggpoker.db'));
+    const check = openFixtureDb(srv.dataDir);
     try {
       assert.equal(check.prepare("SELECT state FROM user_tickets WHERE user_id=? AND source_reference='award:seat'").get(uid).state, 'redeemed');
       assert.equal(check.prepare("SELECT COUNT(*) n FROM transactions WHERE user_id=? AND kind='tourney_buyin'").get(uid).n, 0);
     } finally { check.close(); }
     const broke = await srv.post('/api/auth/register', { body: { login: 'no_ticket', nick: 'No Ticket', password: 'secret12' } });
-    const db2 = new DatabaseSync(join(srv.dataDir, 'ggpoker.db'));
+    const db2 = openFixtureDb(srv.dataDir);
     try { db2.prepare('UPDATE users SET balance=0 WHERE id=?').run(broke.data.user.id); } finally { db2.close(); }
     assert.equal((await srv.post('/api/tournaments/ticket-major/register', { token: broke.data.token })).status, 400, 'no ticket and no cash is still refused');
   } finally { await srv.stop(); }

@@ -112,7 +112,7 @@ export function createAdminSettingsRoute({ db, json, requireAdmin, readBody, get
       const jackpot = before + amount;
       if (jackpot < 0) return { status: 400, body: { error: 'The jackpot cannot go below zero' } };
       const amounts = [{ currency: 'USD', amount }];
-      const refusal = issue.check(amounts, { confirmed: isConfirmed(req) });
+      const refusal = issue.check(actor, amounts, { confirmed: isConfirmed(req) });
       if (refusal) return refusal;
       setSetting('jackpot', jackpot);
       issue.record(actor, amounts, 'jackpot');

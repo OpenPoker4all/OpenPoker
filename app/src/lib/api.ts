@@ -198,6 +198,9 @@ export function auditQuery(filters: Partial<AdminAuditFilters>, format?: 'csv'):
   return new URLSearchParams(entries).toString();
 }
 
+/** Why the sign-in page refused a locked account (server/sanctions.js). `ticket` allows one appeal. */
+export type AccountLock = { until: string | null; message: string; appeal: 'open' | 'accepted' | 'refused' | null; answer: string; ticket: string | null };
+
 /** Admin transactions (GET /api/admin/transactions): every ledger column plus the user's login and nick. */
 export type AdminTransactionRow = {
   id: number; user_id: number; kind: string; currency: string; amount: number; balance_after: number;
@@ -287,6 +290,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     const err = new Error(data?.error || `Request failed (${res.status})`);
     (err as any).status = res.status;
     (err as any).code = data?.code;
+    if (data?.lock) (err as any).lock = data.lock;
     throw err;
   }
   return data as T;
@@ -416,6 +420,7 @@ export const api = {
   changePassword: (current: string, next: string) => request<{ ok: true; recoveryCancelled?: boolean }>('/api/password', { method: 'POST', body: JSON.stringify({ current, next }) }),
   recoveryStatus: () => request<{ available: boolean; active: boolean; createdAt: string | null }>('/api/account/recovery'),
   createRecoveryCode: (password: string) => request<{ code: string }>('/api/account/recovery', { method: 'POST', body: JSON.stringify({ password }) }),
+  appeal: (ticket: string, text: string) => request<{ ok: true }>('/api/auth/appeal', { method: 'POST', body: JSON.stringify({ ticket, text }) }),
   recoverAccount: (login: string, code: string, password: string) =>
     request<{ token: string; user: User }>('/api/auth/recover', { method: 'POST', body: JSON.stringify({ login, code, password }) }),
   friends: () => request<{ friends: any[] }>('/api/friends'),

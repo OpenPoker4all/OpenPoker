@@ -50,6 +50,10 @@ export type AdminAttention = {
   pendingClubMembers: number | null;
   openSupportRequests: number | null;
   finishedCampaigns: number | null;
+  unexplainedCloses?: number | null;
+  openApprovals?: number | null;
+  openAppeals?: number | null;
+  fairPlaySignals?: number | null;
 };
 
 /** A Help & Support request as staff see it. */

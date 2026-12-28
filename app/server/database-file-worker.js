@@ -3,6 +3,8 @@
 import { parentPort, workerData } from 'node:worker_threads';
 import { DatabaseSync } from 'node:sqlite';
 import { searchHands } from './admin-hands.js';
+import { readClose } from './daily-close-read.js';
+import { readFairPlay } from './fair-play-read.js';
 import { checkDatabaseFile, countNewer } from './admin-restore.js';
 
 const BUSY_TIMEOUT_MS = 5000;
@@ -20,5 +22,7 @@ const TASKS = {
   compare: ({ source, file }) => read(source, (live) => read(file, (copy) => countNewer(live, copy))),
   check: ({ file }) => checkDatabaseFile(file),
   search: ({ source, filters }) => read(source, (db) => searchHands(db, filters)),
+  close: ({ source }) => read(source, readClose),
+  fairPlay: ({ source, filters }) => read(source, (db) => readFairPlay(db, filters)),
 };
 parentPort.postMessage(TASKS[workerData.task](workerData) ?? null);

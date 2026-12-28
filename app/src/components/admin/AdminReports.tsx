@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, AdminReport, AdminReportStatus } from '../../lib/api';
+import type { NewCase } from '../../lib/admin-control-api';
 import { useApp } from '../../lib/store';
 import { Pager } from './Pager';
 
@@ -27,7 +28,7 @@ async function everyReport(status: AdminReportStatus): Promise<AdminReport[]> {
 }
 
 /** Admin console "Player reports": every report, by status, a page at a time. */
-export function AdminReports({ onHand, onChanged }: { onHand: (hand: unknown) => void; onChanged: () => void }) {
+export function AdminReports({ onHand, onChanged, onCase }: { onHand: (hand: unknown) => void; onChanged: () => void; onCase?: (body: NewCase) => void }) {
   const { toast } = useApp();
   const [status, setStatus] = useState<AdminReportStatus>('open');
   const [offset, setOffset] = useState(0);
@@ -101,6 +102,7 @@ export function AdminReports({ onHand, onChanged }: { onHand: (hand: unknown) =>
                   {r.hand_id && <button type="button" className="btn btn-ghost btn-sm" onClick={() => void openHand(r.hand_id!)}>Hand</button>}
                   {r.status === 'open' && <button type="button" className="btn btn-gold btn-sm" disabled={busy} onClick={() => void close(r, 'resolve')}>Resolve</button>}
                   {r.status === 'open' && <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void close(r, 'dismiss')}>Dismiss</button>}
+                  {onCase && r.status === 'open' && <button type="button" className="btn btn-ghost btn-sm" onClick={() => onCase({ title: `${r.target_nick} · ${r.reason}`.slice(0, 120), reportId: r.id })}>Open a case</button>}
                 </div></td>
               </tr>
             ))}

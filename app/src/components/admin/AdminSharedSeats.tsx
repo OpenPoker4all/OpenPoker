@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useCallback, useEffect, useState } from 'react';
 import { api, SharedSeatPair } from '../../lib/api';
+import type { NewCase } from '../../lib/admin-control-api';
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Unknown error');
 const time = (iso: string) => iso.slice(0, 16).replace('T', ' ');
 
 /** Admin console, under "Player reports": accounts that sat together from one connection (server/shared-seats.js). */
-export function AdminSharedSeats() {
+export function AdminSharedSeats({ onCase }: { onCase: (body: NewCase) => void }) {
   const [pairs, setPairs] = useState<SharedSeatPair[] | null>(null);
   const [error, setError] = useState('');
   const load = useCallback(async () => {
@@ -35,7 +36,7 @@ export function AdminSharedSeats() {
                 <td>{p.cash_chips ? <span className="tag red">Cash Chips</span> : 'Play Money'}</td>
                 <td>{p.same_browser ? 'Same' : 'Different'}</td><td>{p.minutes}</td>
                 <td className="muted small">{p.last_table}</td><td className="muted">{time(p.last_seen)}</td>
-                <td><button type="button" className="btn btn-ghost btn-sm" onClick={() => void reviewed(p.id)}>Mark reviewed</button></td>
+                <td><button type="button" className="btn btn-ghost btn-sm" onClick={() => void reviewed(p.id)}>Mark reviewed</button> <button type="button" className="btn btn-ghost btn-sm" onClick={() => onCase({ title: `${p.nick_a} · ${p.nick_b}`, players: [p.user_a, p.user_b] })}>Open a case</button></td>
               </tr>
             ))}
             {pairs && !pairs.length && <tr><td colSpan={7}><div className="empty-state">Nothing to review.</div></td></tr>}

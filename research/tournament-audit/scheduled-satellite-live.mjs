@@ -8,7 +8,8 @@ import {execFileSync} from 'node:child_process';
 const root=fileURLToPath(new URL('../../',import.meta.url)),out=process.argv[2];
 const boundTarget=process.argv.includes('--bound-target');
 if(boundTarget)assert.ok(out&&!out.startsWith('--'),'Provide an evidence output path for the bound-target run');
-const srv=await startServer({env:{DANGG_PLAY_ROTATION:'1',GGPOKER_TOURNEY_SCHEDULER_MS:'1000',NODE_OPTIONS:'--require='+JSON.stringify(fileURLToPath(new URL('./accelerated-clock.cjs',import.meta.url)))}});
+const clockStart=Date.now(),serverNow=()=>clockStart+(Date.now()-clockStart)*40; // accelerated-clock.cjs runs 40 times faster
+const srv=await startServer({env:{ACCELERATED_CLOCK_START:String(clockStart),DANGG_PLAY_ROTATION:'1',GGPOKER_TOURNEY_SCHEDULER_MS:'1000',NODE_OPTIONS:'--require='+JSON.stringify(fileURLToPath(new URL('./accelerated-clock.cjs',import.meta.url)))}});
 const db=new DatabaseSync(srv.dataDir+'/ggpoker.db');
 db.exec('PRAGMA busy_timeout=5000');
 const until=async(fn,label,ms=180000)=>{let end=Date.now()+ms;while(Date.now()<end){if(fn())return;await sleep(30);}throw Error(label);};
@@ -23,7 +24,7 @@ try{
  // same transaction, move every unstarted satellite a day ahead, out of that clock's reach: the bind then
  // arrives in time, and no other satellite starts by itself and hands the same six bots tickets.
  const claimSatellite=()=>{
-  const later=new Date(Date.now()+86400000).toISOString();
+  const later=new Date(serverNow()+86400000).toISOString();
   db.exec('begin immediate');
   try{
    const open=db.prepare(openSatellites).all();
@@ -49,7 +50,8 @@ try{
  const startingPlay=u.balance/100; // Use the ordinary guest welcome funds, without an admin/fixture grant.
  const beforeTickets=new Map([[u.id,u.tickets]]);
  // Isolate the selected slot from unrelated bot wallet activity in this sandbox.
- const due=new Date(Date.now()-2000).toISOString(),later=new Date(Date.now()+86400000).toISOString();
+ // By the server's clock: by this process's, a slow setup would start it with late registration already over.
+ const due=new Date(serverNow()-2000).toISOString(),later=new Date(serverNow()+86400000).toISOString();
  db.exec('begin immediate');
  for(const table of ['tournaments','play_rotation_slots']){
   db.prepare('update '+table+' set start_at=? where id like ? and id<>?').run(later,'play-rotation-%',id);
@@ -102,20 +104,27 @@ try{
  const tickets=tx.filter(x=>x.kind==='satellite_win');assert.ok(expected.size);
  for(const x of tickets){assert.equal(x.amount,1);assert.equal(x.currency,'TICKET');assert.ok(expected.has(x.user_id));}
  assert.equal(new Set(tickets.map(x=>x.user_id)).size,tickets.length);
- assert.equal(tx.filter(x=>x.kind==='tourney_buyin').length,7);assert.equal(tx.filter(x=>x.kind==='bot_entry_grant').length,6);
+ assert.equal(tx.filter(x=>x.kind==='tourney_buyin').length,7);
+ // A bot that won chips in an earlier event is granted only what its entry still lacks, so follow its whole
+ // wallet: it starts empty, and every movement up to now is recorded.
+ const wholeWallet=db.prepare("select user_id,kind,amount,currency,balance_after,tournament_id from transactions where user_id=? and currency in ('PLAY','USD') order by id");
+ const chips=x=>x.currency==='USD'?x.amount/100:x.amount;
+ db.exec('begin');
  for(const [pid,baseline] of beforeTickets){
   const wallet=db.prepare('select tickets,balance / 100 AS play_chips from users where id=?').get(pid);
   // Qualification awards one ticket and the automatic target redemption consumes it;
   // final balance must return to the exact pre-entry baseline.
   assert.equal(wallet.tickets,baseline+Number(expected.has(pid)&&!boundTarget));
-  let play=pid===u.id?startingPlay:0;
-  for(const x of tx.filter(x=>x.user_id===pid)){
-   if(x.kind==='tourney_buyin'){assert.equal(x.currency,'PLAY');assert.equal(x.amount,-100);}
-   else if(x.kind==='bot_entry_grant'){assert.equal(x.currency,'PLAY');assert.equal(x.amount,100);}
+  const isGuest=pid===u.id;let play=isGuest?startingPlay:0,granted=0;
+  for(const x of isGuest?tx.filter(x=>x.user_id===pid):wholeWallet.all(pid)){
+   if(x.tournament_id!==undefined&&x.tournament_id!==id){play+=chips(x);continue;}
+   if(x.kind==='tourney_buyin'){assert.equal(x.currency,'PLAY');assert.equal(x.amount,-100);if(!isGuest)assert.equal(granted,Math.max(0,Math.ceil(100-(play-granted))),'Bot '+pid+' is granted what it lacks');}
+   else if(x.kind==='bot_entry_grant'){assert.ok(!isGuest);assert.equal(x.currency,'PLAY');granted+=x.amount;}
    else if(x.kind!=='satellite_win'){assert.equal(x.amount,0);}
    if(x.currency==='PLAY'){play+=x.amount;assert.equal(x.balance_after,play);}
   }assert.equal(wallet.play_chips,play);
  }
+ db.exec('commit');
  const residual=[...remaining.values()].reduce((s,n)=>s+n,0);const accounted=expected.size*1800+unassigned+residual;
  assert.equal(accounted,7000,'All seven starting stacks are accounted for');
  assert.equal(new Set(hs.flatMap(h=>h.players.filter(p=>p.inHand).map(p=>p.id))).size,7);

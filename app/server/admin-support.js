@@ -163,6 +163,13 @@ export function createAdminSupportRoutes({
           activeCreators: countOrUnknown(db, "SELECT COUNT(*) AS n FROM organizer_billing_memberships WHERE role = 'contributor' AND active = 1 AND julianday(expires_at) > julianday(?)", nowIso),
           pendingClubMembers: countOrUnknown(db, "SELECT COUNT(*) AS n FROM organizer_club_members WHERE status = 'pending'"),
           finishedCampaigns: countOrUnknown(db, "SELECT COUNT(*) AS n FROM campaigns WHERE status = 'ended' AND seen_at IS NULL"),
+          // Support staff cannot open these pages.
+          ...(actor.is_admin ? {
+            unexplainedCloses: countOrUnknown(db, "SELECT COUNT(*) AS n FROM daily_closes WHERE status = 'difference' AND note IS NULL"),
+            openApprovals: countOrUnknown(db, "SELECT COUNT(*) AS n FROM approval_requests WHERE status = 'open' AND created_at >= ?", `${nowIso.slice(0, 10)}T00:00:00.000Z`),
+            openAppeals: countOrUnknown(db, "SELECT COUNT(*) AS n FROM sanctions WHERE appeal_status = 'open'"),
+            fairPlaySignals: countOrUnknown(db, "SELECT COUNT(*) AS n FROM fair_signals WHERE status = 'open' AND strength > 1"),
+          } : {}),
           openSupportRequests: countOrUnknown(db, "SELECT COUNT(*) AS n FROM support_requests WHERE status = 'open'"),
         });
         return true;
@@ -326,7 +333,7 @@ export function createAdminSupportRoutes({
           // A seat is worth its entry; free-play events price that in whole chips instead of hundredths.
           const worth = target ? (Number(target.buyin) + Number(target.fee)) * (usesFormatPlayWallet(target) ? 100 : 1) : value;
           const amounts = [{ currency: 'USD', amount: worth }];
-          const refusal = issue.check(amounts, { confirmed: isConfirmed(req) });
+          const refusal = issue.check(actor, amounts, { confirmed: isConfirmed(req) });
           if (refusal) { json(res, refusal.status, refusal.body); return true; }
           const created = runInTx(db, () => {
             issue.record(actor, amounts, 'ticket');
