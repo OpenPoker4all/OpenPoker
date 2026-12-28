@@ -25,8 +25,9 @@ cat > "$work/bin/docker" <<'D'
 set -euo pipefail
 case "$*" in
   *"VACUUM INTO"*) name="$(grep -oE 'backup-[0-9-]+\.db' <<<"$*" | head -1)"; sqlite3 "$DATA/ggpoker.db" "VACUUM INTO '$DATA/$name'" ;;
-  "compose cp "*) cp "$DATA/$(basename "$3")" "$4" ;;
-  *"rm -f /data/backup-"*) rm -f "$DATA"/backup-*.db ;;
+  "compose exec -T game cat /data/backup-"*) cat "$DATA/$(basename "$6")" ;;
+  "compose exec -T game rm -f /data/backup-"*) rm -f "$DATA/$(basename "$7")" ;;
+  "compose exec -T game find /data "*) find "$DATA" "${@:7}" ;;
   *) echo "unexpected docker call: $*" >&2; exit 1 ;;
 esac
 D
@@ -34,7 +35,10 @@ chmod +x "$work/bin/docker"
 export PATH="$work/bin:$PATH"
 
 cd "$work/deploy"
+touch "$DATA/backup-of-another-run.db"
 ./backup.sh > /dev/null
+[[ -e "$DATA/backup-of-another-run.db" ]] || fail "it removed the file of a backup that is still running"
+rm "$DATA/backup-of-another-run.db"
 shopt -s nullglob
 made=(backups/backup-*.db.cms)
 [[ ${#made[@]} == 1 ]] || fail "expected one backup-<stamp>.db.cms, found ${#made[@]}"
@@ -53,6 +57,23 @@ openssl cms -encrypt -binary -aes-256-gcm -recip backup-recipient.pem -keyopt rs
   -outform DER -in "$DATA/ggpoker.db" -out "$work/old.db.cms"
 "$root/tools/backup-decrypt.sh" "$work/old.db.cms" "$work/old.db" > /dev/null
 [[ "$(sqlite3 "$work/old.db" 'SELECT count(*) FROM users')" == 20000 ]] || fail "an uncompressed backup is no longer readable"
+
+# The Mac-side check reads the newest backup and reports to the host, also when the backup is damaged.
+mkdir -p "$work/host/deploy/backups"
+cp "$root/deploy/host_helper.py" "$work/host/deploy/"
+cp "${made[0]}" "$work/host/deploy/backups/"
+printf '#!/usr/bin/env bash\nexec bash -c "$2"\n' > "$work/bin/ssh"
+printf '#!/usr/bin/env bash\ncp "${2#*:}" "$3"\n' > "$work/bin/rsync"
+chmod +x "$work/bin/ssh" "$work/bin/rsync"
+export DANGG_DEPLOY_HOST=stand-in DANGG_REMOTE_ROOT="$work/host"
+"$root/tools/backup-restore-test.sh" > /dev/null
+echo damaged > "$work/host/deploy/backups/backup-29990101-000000.db.cms"
+if "$root/tools/backup-restore-test.sh" > /dev/null 2>&1; then fail "a damaged backup passed the check"; fi
+python3 - "$work/host/deploy/.host-helper.json" <<'P' || fail "the check was not reported"
+import json, sys
+bad, good = json.load(open(sys.argv[1]))['restoreTests']
+assert good['ok'] and '20000 accounts' in good['message'] and not bad['ok'] and bad['kind'] == 'copy', (bad, good)
+P
 
 # A damaged backup must leave no database behind.
 head -c $((backup_size / 2)) "${made[0]}" > "$work/cut.db.cms"

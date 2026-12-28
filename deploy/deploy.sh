@@ -74,9 +74,11 @@ site_commit() { # site_commit <health url>
 # Host settings (deploy/.env) outlive a rollout, so a commit older than the live one can meet
 # settings it does not understand and stop at startup. Never downgrade the site by accident.
 # A site that is down reports no commit and stays deployable: a deploy is how it is fixed.
+live_commit='' # what the site ran before this rollout, when it says so
 refuse_older_than_live() {
   local reported live
   reported="$(site_commit "$HEALTH_URL")"
+  live_commit="$(git rev-parse --verify --quiet "$reported^{commit}" 2>/dev/null || true)"
   if [[ -z "$reported" ]]; then
     echo "deploy: warning, $HEALTH_URL reports no running commit; not checked that $short is at least as new as the live one" >&2
     return 0
@@ -125,6 +127,8 @@ require_rehearsal() {
 if [[ $TARGET == production ]]; then
   refuse_older_than_live
   if [[ $DRY_RUN == 0 ]]; then require_rehearsal; fi
+else
+  live_commit="$(git rev-parse --verify --quiet "$(site_commit "$HEALTH_URL")^{commit}" 2>/dev/null || true)"
 fi
 
 stage="$(mktemp -d)"
@@ -141,6 +145,15 @@ if [[ $DRY_RUN == 1 ]]; then
   echo "deploy: dry run only; nothing changed on $HOST"
   exit 0
 fi
+
+# What the admin's Updates page shows about this rollout; host_helper.py on the host keeps it.
+kind=release rehearsal=passed
+if [[ $IS_ROLLBACK == 1 ]]; then kind=rollback rehearsal='not needed'; fi
+if [[ $SKIP_REHEARSAL == 1 ]]; then rehearsal=skipped; fi
+if [[ $TARGET == staging ]]; then kind=rehearsal rehearsal=''; fi
+who="$(git config user.name 2>/dev/null || id -un)"
+{ if [[ -n "$live_commit" && $IS_ROLLBACK == 0 ]]; then git log --first-parent --format='%s%x1f%b%x1e' "$live_commit..$sha" 2>/dev/null || true; fi; } |
+  python3 "$(dirname "${BASH_SOURCE[0]}")/../tools/release-record.py" "$sha" "$live_commit" "$kind" "$rehearsal" "$who" > "$stage/release.json"
 
 # Stage privately before taking the host lock. No live files change during upload.
 # Use the remote login directory for ~/ paths without evaluating shell input.
@@ -185,6 +198,9 @@ if [[ $target == production ]]; then
   docker tag dangro-game:latest "$rollback"
   recovery="rollback image: $rollback"
   echo "deploy: $recovery"
+elif docker image inspect openplayers-staging-game:latest >/dev/null 2>&1; then
+  rollback="openplayers-staging-game:rollback-$(date +%Y%m%d-%H%M)" # lets the admin rehearse going back
+  docker tag openplayers-staging-game:latest "$rollback"
 fi
 rsync -a --delete --filter='P /server/data/**' --filter='P /node_modules/**' --filter='P /dist/**' "$incoming/app/" app/
 rsync -a --delete "$incoming/tools/" tools/
@@ -193,6 +209,13 @@ rsync -a "$incoming/LICENSE" "$incoming/THIRD-PARTY-NOTICES.txt" ./
 rsync -a "$incoming/LICENSES/" LICENSES/
 if [[ $target == staging ]]; then echo "$sha" > STAGING_COMMIT; fi
 cd deploy
+recorded=''
+record() { # record ok|failed: a rollout never fails because it could not be written down
+  recorded=1
+  python3 host_helper.py "$target" record "../$incoming/release.json" "$1" "${rollback:-}" ||
+    echo 'deploy: warning, this rollout is missing from the Updates page' >&2
+}
+trap '[[ -n "$recorded" ]] || record failed' EXIT
 GIT_SHA=$sha SOURCE_REPOSITORY=$source_repository "${compose[@]}" build game
 "${compose[@]}" up -d game
 
@@ -213,6 +236,7 @@ while (( SECONDS < deadline )); do
   running="$(curl -fsS --max-time 5 "$health_url" 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get("commit", ""))' 2>/dev/null || true)"
   if [[ "$running" == "$sha" ]]; then
     echo "deploy: $health_url reports ${sha:0:12}. Done."
+    record ok
     if [[ $target == staging ]]; then compare_switches; fi
     exit 0
   fi
