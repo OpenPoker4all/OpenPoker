@@ -217,9 +217,13 @@ export function createAdminCreatorsRoutes({
     return { ...summary, health: creatorHealth(summary, now()) };
   }
 
-  /** Earnings by month: "in" is what the creator keeps, "out" is OpenPlayers' part. A refund is taken off in the month it was made, so an old statement never changes. */
+  /** Earnings by month: "in" is what the creator keeps, "out" is OpenPlayers' part. A sale counts when its payment was recorded and a refund when it was made, so an old statement never changes. */
   function moneyOf(creatorId, publisherId) {
-    const sales = publisherId ? safeAll(db, "SELECT created_at AS at, price_cents - commission_cents AS \"in\", commission_cents AS out FROM marketplace_orders WHERE publisher_id = ? AND status IN ('paid','refunded')\n      UNION ALL SELECT updated_at, commission_cents - price_cents, -commission_cents FROM marketplace_orders WHERE publisher_id = ? AND status = 'refunded'", publisherId, publisherId) : [];
+    // Access is recorded together with the payment, and only for a completed sale: a payment that waits for review has none.
+    const sales = publisherId ? safeAll(db, `SELECT a.created_at AS at, o.price_cents - o.commission_cents AS "in", o.commission_cents AS out
+      FROM marketplace_orders o JOIN marketplace_paid_access a ON a.order_id = o.id WHERE o.publisher_id = ?
+      UNION ALL SELECT r.created_at, o.commission_cents - o.price_cents, -o.commission_cents
+      FROM marketplace_orders o JOIN marketplace_paid_access a ON a.order_id = o.id JOIN marketplace_commerce_refunds r ON r.order_id = o.id WHERE o.publisher_id = ?`, publisherId, publisherId) : [];
     const clubs = safeAll(db, `SELECT created_at AS at, net_cents AS "in", platform_commission_cents AS out FROM club_creator_earnings WHERE creator_user_id = ?
       UNION ALL SELECT r.created_at, -e.net_cents, -e.platform_commission_cents FROM club_creator_earnings e JOIN club_entry_refunds r ON r.order_id = e.order_id WHERE e.creator_user_id = ?`, creatorId, creatorId);
     return { sales: moneyByMonth(sales), clubs: moneyByMonth(clubs) };

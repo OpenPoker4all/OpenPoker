@@ -19,16 +19,19 @@ const dayOf = (ms) => new Date(ms).toISOString().slice(0, 10);
 const mondayOf = (ms) => { const day = Math.floor(ms / DAY_MS); return (day - ((day + 3) % 7)) * DAY_MS; }; // 1 January 1970 was a Thursday.
 const numbers = (row) => Object.fromEntries(Object.entries(row).map(([key, value]) => [key, Number(value ?? 0)]));
 
+/** The report, or null while older hands it needs are still being indexed after an update. */
 export function readAnalytics(db, { days, now }) {
   const today = Math.floor(now / DAY_MS) * DAY_MS;
   const firstDay = today - (days - 1) * DAY_MS;
   const firstWeek = mondayOf(now) - (COHORT_WEEKS - 1) * 7 * DAY_MS;
   const cutoff = sqlTime(now - days * DAY_MS); // Until when the period before counts.
   const from = dayOf(Math.min(firstDay - days * DAY_MS, firstWeek));
+  const before = handRowBefore(db, Date.parse(from));
+  if (Number(db.prepare('SELECT next_row FROM hand_players_progress WHERE id = 1').get()?.next_row ?? 0) > before) return null;
   // One row per person and day; everything below is counted from it.
   const played = db.prepare(`SELECT p.user_id AS id, substr(h.created_at, 1, 10) AS day, COUNT(*) AS hands, SUM(h.created_at <= ?) AS early
     FROM users u CROSS JOIN hand_players p ON p.user_id = u.id AND p.hand_row > ? CROSS JOIN hands h ON h.id = p.hand_row
-    WHERE ${PERSON} AND h.created_at >= ? GROUP BY p.user_id, day`).all(cutoff, handRowBefore(db, Date.parse(from)), from);
+    WHERE ${PERSON} AND h.created_at >= ? GROUP BY p.user_id, day`).all(cutoff, before, from);
   const joined = db.prepare(`SELECT u.id, substr(u.created_at, 1, 10) AS day, u.created_at <= ? AS early FROM users u WHERE ${PERSON} AND u.created_at >= ?`).all(cutoff, from);
 
   const series = Array.from({ length: days }, (_, index) => ({ day: dayOf(firstDay + index * DAY_MS), joined: 0, players: 0, hands: 0 }));
@@ -77,7 +80,12 @@ export function createAnalyticsRoute({ db, json, requireAdmin, now = Date.now })
     // The minute starts when the answer is ready, so a slow read is never started twice.
     if (now() - (kept.get(asked)?.at ?? -Infinity) >= KEPT_MS) kept.set(asked, { at: Infinity, answer: Promise.resolve(readAside(db, 'analytics', { days: asked, now: now() }, readAnalytics)) });
     const entry = kept.get(asked);
-    try { const answer = await entry.answer; if (entry.at === Infinity) kept.set(asked, { ...entry, at: now() }); json(res, 200, answer); }
+    try {
+      const answer = await entry.answer;
+      if (!answer) { kept.delete(asked); json(res, 503, { error: 'The history of older hands is still being prepared. Try again in a few minutes.' }); return true; }
+      if (entry.at === Infinity) kept.set(asked, { ...entry, at: now() });
+      json(res, 200, answer);
+    }
     catch (error) { kept.delete(asked); throw error; }
     return true;
   };

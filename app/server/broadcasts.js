@@ -182,7 +182,7 @@ export function createBroadcasts({ db, json, readBody, requireAdmin, campaigns, 
     if (!actor) return undefined;
     if (pathname === `${ADMIN}/preview`) return json(res, 200, preview(body));
     const [, id, action] = ACTION.exec(pathname) ?? [];
-    if (action === 'send') { 
+    if (action === 'send') {
       const done = send(actor, byId(id), body);
       try { sweep(); } catch (error) { console.error('message sweep failed, will retry', error); } // It is scheduled, and goes out with the next sweep.
       return json(res, 200, done);

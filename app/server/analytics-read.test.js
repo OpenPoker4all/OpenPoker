@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { readAnalytics } from './analytics-read.js';
+import { createAnalyticsRoute, readAnalytics } from './analytics-read.js';
 import { ensureWalletIndex, newestOfEachWallet } from './wallet-history.js';
 
 const NOW = Date.parse('2026-12-28T12:00:00.000Z'); // A Monday.
@@ -15,6 +15,7 @@ function setup(t) {
   db.exec(`CREATE TABLE users (id INTEGER PRIMARY KEY, login TEXT, password TEXT, is_admin INTEGER DEFAULT 0, staff_role TEXT, deleted_at TEXT, created_at TEXT);
     CREATE TABLE hands (id INTEGER PRIMARY KEY, created_at TEXT);
     CREATE TABLE hand_players (user_id INTEGER, hand_row INTEGER, PRIMARY KEY (user_id, hand_row)) WITHOUT ROWID;
+    CREATE TABLE hand_players_progress (id INTEGER PRIMARY KEY, next_row INTEGER); INSERT INTO hand_players_progress VALUES (1, 0);
     CREATE TABLE product_events (id INTEGER PRIMARY KEY, name TEXT, is_bot INTEGER, created_at TEXT);
     CREATE TABLE marketplace_orders (id TEXT, buyer_user_id INTEGER, status TEXT, created_at TEXT);
     CREATE TABLE marketplace_payments (order_id TEXT, recorded_at TEXT);
@@ -51,6 +52,21 @@ test('orders, purchases and renewals are counted where they are recorded, withou
       (1, 'membership', -900, '{"role":"organizer"}', '${today}'), (1, 'membership', -900, '{"role":"contributor"}', '${today}'), (5, 'membership', -900, '{"role":"organizer"}', '${today}')`);
   const { checkouts, purchases, renewals } = readAnalytics(db, { days: 7, now: NOW });
   assert.deepEqual([checkouts, purchases, renewals], [2, 1, 1]);
+});
+
+test('no numbers are shown until the older hands they need are indexed', async (t) => {
+  const { db, user, hand } = setup(t);
+  user(1, 3); hand(300, 1); hand(1, 1);
+  const waitingFrom = (row) => db.prepare('UPDATE hand_players_progress SET next_row = ?').run(row);
+  let sent;
+  const route = createAnalyticsRoute({ db, json: (_res, status, body) => { sent = { status, body }; }, requireAdmin: () => ({ id: 9 }), now: () => NOW });
+  const ask = async () => { await route({ method: 'GET' }, {}, new URL('http://x/api/admin/analytics?days=7')); return sent; };
+  waitingFrom(2);
+  assert.equal(readAnalytics(db, { days: 7, now: NOW }), null);
+  assert.equal((await ask()).status, 503);
+  waitingFrom(1); // Only a hand from long before is still waiting; the refusal was not kept.
+  assert.equal((await ask()).status, 200);
+  assert.equal(sent.body.now.hands, 1);
 });
 
 test('steady play shows no change at any time of day', (t) => {

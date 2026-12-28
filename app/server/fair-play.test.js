@@ -4,9 +4,9 @@ import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
+import { startServer, writeFixture } from './test-helpers.js';
 import { createFairPlay, ensureFairPlay } from './fair-play.js';
 import { flowsOf, readFairPlay, RULES } from './fair-play-read.js';
-import { startServer, writeFixture } from './test-helpers.js';
 
 const NOW = Date.parse('2026-06-10T12:00:00Z');
 const stamp = (ms) => new Date(ms).toISOString().replace('T', ' ').slice(0, 19);

@@ -2,6 +2,7 @@
 // A stored hand replays to exactly what the table recorded, for hands the real table deals.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import './test-helpers.js'; // First: it gives db.js a data folder of its own.
 import { replayHand } from '../src/lib/handReplay.ts';
 import { staffHand } from './admin-staff.js';
 import { PokerTable } from './table.js';

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import './test-helpers.js'; // First: it gives db.js a data folder of its own.
 import { createIssueLimits } from './control-issue.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
