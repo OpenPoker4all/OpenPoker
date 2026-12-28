@@ -82,6 +82,33 @@ if "$root/tools/backup-decrypt.sh" "$work/cut.db.cms" "$work/cut.db" > /dev/null
 leftover=("$work"/.backup-decrypt.*)
 [[ ${#leftover[@]} == 0 ]] || fail "decryption left temporary files"
 
+# Two runs that start in the same second must not touch each other's files.
+cat > "$work/bin/date" <<'D'
+#!/usr/bin/env bash
+# The first two calls say the same second.
+if mkdir "$DATA/../tick1" 2>/dev/null || mkdir "$DATA/../tick2" 2>/dev/null; then echo 20300101-000000; else exec /bin/date "$@"; fi
+D
+chmod +x "$work/bin/date"
+./backup.sh --hourly > /dev/null & one=$!
+./backup.sh --hourly > /dev/null & two=$!
+wait "$one" || fail "the first of two backups in one second failed"
+wait "$two" || fail "the second of two backups in one second failed"
+rm "$work/bin/date"
+pair=(backups/hourly/*)
+[[ ${#pair[@]} == 2 ]] || fail "two backups in one second left ${#pair[@]} files: ${pair[*]}"
+for copy in "${pair[@]}"; do
+  "$root/tools/backup-decrypt.sh" "$copy" "$work/pair.db" > /dev/null || fail "$copy cannot be read"
+  [[ "$(sqlite3 "$work/pair.db" 'SELECT count(*) FROM users')" == 20000 ]] || fail "$copy lost rows"
+  rm "$work/pair.db" "$copy"
+done
+
+# A run that fails before it has a copy leaves no empty file.
+mv "$DATA/ggpoker.db" "$work/away.db"; mkdir "$DATA/ggpoker.db"
+if ./backup.sh --hourly > /dev/null 2>&1; then fail "a failed snapshot was reported as success"; fi
+rmdir "$DATA/ggpoker.db"; mv "$work/away.db" "$DATA/ggpoker.db"
+empty=(backups/hourly/*)
+[[ ${#empty[@]} == 0 ]] || fail "a failed snapshot left ${empty[*]}"
+
 # If compression fails, the run fails and nothing that looks like a finished backup appears.
 mv "${made[0]}" "$work/first.cms"
 printf '#!/bin/sh\necho partial\nexit 1\n' > "$work/bin/gzip"; chmod +x "$work/bin/gzip"
