@@ -137,6 +137,13 @@ test('guarantees and mission rewards count in the daily limit', async () => {
     assert.equal((await event({ gtd: 4_000_000 * CHIP })).status, 200);
     assert.equal(await used(), 4_000_000, 'only the increase counts');
     assert.equal((await event({ gtd: 1.5 })).status, 400);
+    const setStatus = (status) => writeFixture(srv2.dataDir, (db) => db.prepare("UPDATE tournaments SET status=? WHERE id='gc-event'").run(status));
+    setStatus('running');
+    for (const closing of [{ status: 'completed' }, { status: 'cancelled' }, { enabled: false }]) {
+      assert.equal((await event({ gtd: 20_000_000 * CHIP, ...closing })).data.code, 'daily_limit', `a running event keeps running and pays: ${JSON.stringify(closing)}`);
+    }
+    assert.equal(saved().gtd, 4_000_000 * CHIP);
+    setStatus('registering');
     assert.equal((await send('/api/admin/tournaments', { id: 'gc-typed', buyin: 1000 * CHIP, entrants: 100_000, start_at: '2099-01-01T10:00:00.000Z' })).data.code, 'daily_limit', 'typed-in entrants add to the pool');
     // Free-play formats price in whole chips.
     assert.equal((await send('/api/admin/tournaments', { preset: 'play_flip_go', gtd: 7_000_000 })).data.code, 'daily_limit');
@@ -236,6 +243,10 @@ test('settings, bans and mutes can be undone; other actions and old sessions can
   assert.equal(needsConfirmedLogin('POST', '/api/admin/audit/7/undo', {}), true);
   assert.equal(undoPlan({ action: 'set', detail: '{"userId":1,"changes":{"is_admin":{"from":1,"to":0}}}' }), null, 'only listed fields');
   assert.equal(undoPlan({ action: 'delete_user', detail: 'user 1' }), null);
+  // Rows from before undo existed do not say whether the player was already muted or banned.
+  for (const old of [{ action: 'mute', detail: 'user 1' }, { action: 'unmute', detail: 'user 1' }, { action: 'ban', detail: 'user 1: spam' }, { action: 'ban', detail: 'user 1: spam (changed)' }]) {
+    assert.equal(undoPlan(old), null, `${old.action} ${old.detail}`);
+  }
 });
 
 const journalFixture = () => {

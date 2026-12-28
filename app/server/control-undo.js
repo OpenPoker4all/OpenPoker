@@ -37,7 +37,7 @@ export function undoPlan({ action, detail }) {
     return match && { kind: 'jackpot', amount: -Number(match[1]) };
   }
   if (action === 'mute' || action === 'unmute' || action === 'ban') {
-    const match = /^user (\d+)(: |$)/.exec(text); // A repeated ban or mute says so here, and changed nothing.
+    const match = /^user (\d+) \(changed\)(: |$)/.exec(text); // Repeated ones changed nothing, and older rows do not say.
     const column = action === 'ban' ? 'banned' : 'chat_muted';
     return match && { kind: 'flag', userId: Number(match[1]), column, now: action === 'unmute' ? 0 : 1, group: action === 'ban' ? ['ban', 'unban'] : ['mute', 'unmute'] };
   }
