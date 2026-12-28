@@ -111,7 +111,10 @@ import { clientNetwork, createMessageBudget, createSocketCounter, LIMITS } from 
 import { createAccountRecovery } from './account-recovery.js';
 import { createAdminAuditRoute, csvField } from './admin-audit.js';
 import { createAdminBackupRoute } from './admin-backup.js';
-import { createAdminRestoreRoute } from './admin-restore.js';
+import { parseBanner, parseMission } from './admin-content.js';
+import { backfillHandIndex, createAdminHandsRoute, ensureHandIndex, storedHand } from './admin-hands.js';
+import { changedFields, createReadLog, protectAuditLog, TABLE_FIELDS, TOURNAMENT_FIELDS } from './admin-history.js';
+import { createAdminRestoreRoute, ROUTE as RESTORE_ROUTE } from './admin-restore.js';
 import { createAdminSnapshotRoutes, DEFAULT_RETENTION, RETENTION_SETTING } from './admin-snapshots.js';
 import { createAdminTableDuplicateRoute } from './admin-table-duplicate.js';
 import { buildHealthSummary, buildPlatformReport } from './admin-platform.js';
@@ -459,7 +462,11 @@ async function readRawBody(req, maxBytes = 1_048_576) {
   return Buffer.concat(chunks).toString('utf8');
 }
 
+/** Bodies of admin requests, read before the handler runs (see the /api/admin gate). */
+const ADMIN_BODIES = new WeakMap();
+
 async function readBody(req, maxBytes = 8 * 1024 * 1024) {
+  if (ADMIN_BODIES.has(req)) return ADMIN_BODIES.get(req);
   const chunks = [];
   let size = 0;
   for await (const c of req) {
@@ -473,6 +480,11 @@ async function readBody(req, maxBytes = 8 * 1024 * 1024) {
   }
   if (!chunks.length) return {};
   try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { return {}; }
+}
+
+/** Whether anyone ever entered, played or was paid by this event. */
+function hasTournamentHistory(id) {
+  return ['hands', 'transactions', 'tourney_regs', 'organizer_chip_tickets'].some((table) => db.prepare(`SELECT 1 FROM ${table} WHERE tournament_id = ? LIMIT 1`).get(id));
 }
 
 function idempotentReference(req, body, prefix) {
@@ -1001,7 +1013,11 @@ const handleAdminChatRoute = createAdminChatRoutes({
   onDeleted: ({ channel }) => { if (channel.startsWith('table:')) chatStore.forget(channel.slice('table:'.length)); },
 });
 
-const handleAdminAuditRoute = createAdminAuditRoute({ db, json, requireAdmin });
+protectAuditLog(db);
+const readLog = createReadLog(db);
+ensureHandIndex(db);
+const handleAdminAuditRoute = createAdminAuditRoute({ db, json, requireAdmin, onExport: (actor) => readLog.exported(actor, 'audit log') });
+const handleAdminHandsRoute = createAdminHandsRoute({ db, json, requireAdmin });
 const handleAdminSettingsRoute = createAdminSettingsRoute({
   db, json, requireAdmin, readBody, getSetting, setSetting, jackpotSeed: JACKPOT_SEED,
   defaults: () => {
@@ -1025,7 +1041,7 @@ const handleAdminSettingsRoute = createAdminSettingsRoute({
     for (const id of LIVE_TABLES.keys()) invalidateCash(id);
   },
 });
-const handleAdminTransactionsRoute = createAdminTransactionsRoute({ db, json, requireAdmin });
+const handleAdminTransactionsRoute = createAdminTransactionsRoute({ db, json, requireAdmin, onExport: (actor) => readLog.exported(actor, 'transactions') });
 const handleAdminUsersListRoute = createAdminUsersListRoute({ db, json, requireAdmin, publicUser });
 const handleMarketplaceRoute = createMarketplaceRoutes({ db, json, requireUser, requireAdmin, readBody, creatorOffers: id => marketplaceAutomation.creatorOffers(id),
   creatorPurchases: id => marketplaceAutomation.creatorPurchases(id) });
@@ -1407,6 +1423,12 @@ const handRetention = createHandRetention(db);
 setInterval(() => {
   try { handRetention.prune(Date.now()); } catch (error) { console.error('bot hand prune failed', error); }
 }, BOT_HAND_PRUNE_EVERY_MS).unref();
+// Hands saved before the player index existed are added a little at a time.
+const HAND_INDEX_EVERY_MS = 1000;
+const handIndexTimer = setInterval(() => {
+  try { if (!backfillHandIndex(db)) clearInterval(handIndexTimer); } catch (error) { console.error('hand index step failed', error); }
+}, HAND_INDEX_EVERY_MS);
+handIndexTimer.unref();
 // HUD subject: an explicit id, else the player seated at this table under that nick, else
 // the account currently holding it; a nick with no account (an old bot) stays a nick.
 function hudIdentity(tableId, { id, nick }) {
@@ -2940,7 +2962,7 @@ const handleAdminSupportRoute = createAdminSupportRoutes({
   cashOutSeat, refundTournamentEntry, bountyMode, bounties, chatService, notifyUser,
   billing: organizerBilling, organizerChips, organizerFunding, organizerFundingProviders, organizerChipSpin,
   nervixPayConnections, publishSundayCrowns, bjHands: BJ_HANDS, crashRounds: CRASH_ROUNDS,
-  json, requireAdmin, readBody,
+  json, requireAdmin, readBody, readLog,
 });
 const handleSupportRequestRoute = createSupportRequestRoutes({ db, json, readBody, requireUser, requireAdmin, notifyUser });
 
@@ -3480,6 +3502,12 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/api/admin') && !adminNetworkAllowed(req)) return json(res, 403, { error: 'Admin access is restricted' });
     // A support key is checked here for every admin address, not only where a route asks.
     if (p.startsWith('/api/admin') && operatorListener?.holderOf(req)?.owner === false && !requireAdmin(req, res)) return;
+    // A body arrives when its sender chooses. Read it first, so that every handler below decides with the
+    // authority held now: a role taken away in the meantime changes nothing. Restore reads its own upload.
+    if (p.startsWith('/api/admin/') && p !== RESTORE_ROUTE && !['GET', 'HEAD'].includes(req.method)) {
+      if (!requireAdmin(req, res)) return;
+      ADMIN_BODIES.set(req, await readBody(req));
+    }
     if (p === '/api/plugins/rake-lab') {
       if (req.method !== 'GET') return json(res, 405, { error: 'Use GET for the read-only Rake Lab preview.' });
       return json(res, 200, previewRake(url.searchParams));
@@ -4179,7 +4207,7 @@ const server = http.createServer(async (req, res) => {
 
     if (p === '/api/tournaments/host' && req.method === 'GET') {
       const u = requireUser(req, res); if (!u) return;
-      const rows = db.prepare('SELECT * FROM tournaments WHERE owner_id = ? AND private = 1 ORDER BY start_at').all(u.id);
+      const rows = db.prepare("SELECT * FROM tournaments WHERE owner_id = ? AND private = 1 AND NOT (enabled = 0 AND status = 'cancelled') ORDER BY start_at").all(u.id);
       const organizerTypes = Object.fromEntries(Object.entries(organizerTypeSupport('organizer')).map(([k]) => [k, { supported: false, reason: CORE_CASH_CHIPS_CLOSED }]));
       return json(res, 200, { tournaments: rows, coreTypes: { play_money: organizerTypeSupport('play_money'), organizer: organizerTypes } });
     }
@@ -4198,7 +4226,7 @@ const server = http.createServer(async (req, res) => {
       if (t.chip_economy) organizerChipEvents.cancelEvent({ organizerId: u.id, tournamentId: id });
       else refundCancelledTournament(t, `Cancelled ${t.name}`);
       disposeTournamentRoom(id, { force: true });
-      if (usesFormatPlayWallet(t) || isShortDeckBounty(t))
+      if (usesFormatPlayWallet(t) || isShortDeckBounty(t) || hasTournamentHistory(id))
         db.prepare("UPDATE tournaments SET enabled=0,status=CASE WHEN status IN ('registering','running') THEN 'cancelled' ELSE status END WHERE id=?").run(id);
       else db.prepare('DELETE FROM tournaments WHERE id = ?').run(id);
       db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(u.login, 'delete_host_tournament', id);
@@ -6049,6 +6077,7 @@ const server = http.createServer(async (req, res) => {
       } else {
         return json(res, 400, { error: 'unknown export' });
       }
+      readLog.exported(a, kind);
       res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="openplayers-${kind}.csv"` });
       return res.end('\uFEFF' + csv);
     }
@@ -6139,15 +6168,14 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { users, hands, tables, tourneys, turnover, live, online: countOnline(wss.clients, PRESENCE.recent()), jackpot: getSetting('jackpot'), mint_bot: getSetting('mint_bot_total', 0), mint_spin: getSetting('mint_spin_total', 0) });
     }
 
+    if (await handleAdminHandsRoute(req, res, url)) return;
     if (p.startsWith('/api/admin/hands/') && req.method === 'GET') {
       const a = requireAdmin(req, res); if (!a) return;
       const handId = decodeURIComponent(p.split('/')[4]);
       const row = db.prepare('SELECT * FROM hands WHERE hand_id = ? ORDER BY id DESC LIMIT 1').get(handId);
       if (!row) return json(res, 404, { error: 'Hand not found' });
-      let players = []; let result = {};
-      try { players = JSON.parse(row.players || '[]'); } catch { /* ignore */ }
-      try { result = JSON.parse(row.result || '{}'); } catch { /* ignore */ }
-      const hand = { ...row, players, result };
+      const hand = storedHand(row);
+      if (a.is_admin) readLog.viewed(a, 'view_hand', handId); // Support staff never receive the cards.
       return json(res, 200, { hand: a.is_admin ? hand : staffHand(hand) });
     }
 
@@ -6247,12 +6275,14 @@ const server = http.createServer(async (req, res) => {
       }
       if (body.action === 'ban' || body.action === 'unban') {
         if (body.action === 'ban' && target.id === a.id) return json(res, 400, { error: 'You cannot ban yourself' });
+        const reason = cleanGrantReason(body.reason);
+        if (!reason) return json(res, 400, { error: `Give a reason of ${GRANT_REASON.min}-${GRANT_REASON.max} characters` });
         db.prepare('UPDATE users SET banned = ? WHERE id = ?').run(body.action === 'ban' ? 1 : 0, id);
         if (body.action === 'ban') {
           revokeSessions('user_id = ?', id);
           removeFromLiveTables(id, 'Account locked');
         }
-        db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, body.action, `user ${id}`);
+        db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, body.action, `user ${id}: ${reason}`);
         return json(res, 200, { ok: true });
       }
       if (body.action === 'resetpw') {
@@ -6295,11 +6325,11 @@ const server = http.createServer(async (req, res) => {
       const b = await readBody(req);
       if (db.prepare('SELECT 1 FROM tables WHERE id=? AND chip_economy=1').get(b.id || '')) return json(res, 409, { error: 'Manage Cash Chip resources through their owner workflow.' });
       if (b.delete) {
-        const owned = db.prepare('SELECT owner_id FROM tables WHERE id=?').get(b.id);
+        const owned = db.prepare('SELECT * FROM tables WHERE id=?').get(b.id);
         if (owned?.owner_id) organizerBilling.stopCash({ userId: owned.owner_id, tableId: b.id });
         db.prepare('DELETE FROM organizer_spin_schedule WHERE table_id=?').run(b.id);
         db.prepare('DELETE FROM tables WHERE id = ?').run(b.id);
-        db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, 'delete_table', String(b.id));
+        db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, 'delete_table', JSON.stringify({ id: b.id, deleted: owned ?? null }));
         invalidateCash(b.id);
         return json(res, 200, { ok: true });
       }
@@ -6309,7 +6339,7 @@ const server = http.createServer(async (req, res) => {
       const id = String(b.id || `custom-${Date.now()}`).slice(0, 60);
       // Authorize the canonical values used by the upsert. Raw request coercion
       // or a truncated ID must not select a cheaper, unrelated capability.
-      const previousTable = db.prepare('SELECT game,private FROM tables WHERE id = ?').get(id);
+      const previousTable = db.prepare('SELECT * FROM tables WHERE id = ?').get(id);
       if (usageBilling && previousTable?.private) return json(res, 409, { error: 'Manage billed private resources through their owner workflow.' });
       const tableProducts = new Set([tableManagementProduct(t.game), ...(previousTable ? [tableManagementProduct(previousTable.game)] : [])]);
       for (const productId of tableProducts) if (!requireManagement(a, productId, 'admin_table_configure', res)) return;
@@ -6324,7 +6354,8 @@ const server = http.createServer(async (req, res) => {
       // A running table picks the new action length up from its next decision.
       const live = LIVE_TABLES.get(id)?.table;
       if (live) live.actionTimeMs = (t.action_seconds || ACTION_SECONDS.default) * 1000;
-      db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, 'save_table', id);
+      db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, 'save_table',
+        JSON.stringify({ id, created: !previousTable, changes: changedFields(previousTable, db.prepare('SELECT * FROM tables WHERE id = ?').get(id), TABLE_FIELDS) }));
       return json(res, 200, { ok: true, id });
     }
 
@@ -6376,11 +6407,13 @@ const server = http.createServer(async (req, res) => {
         const event=db.prepare('SELECT * FROM tournaments WHERE id=?').get(b.id || '');
         refundCancelledTournament(event, 'Tournament cancelled');
         disposeTournamentRoom(b.id, { force: true });
-        if (event && (usesFormatPlayWallet(event) || isShortDeckBounty(event)))
+        // An event anyone entered or played keeps its row: its hands, payments and results are found through it.
+        const archived = Boolean(event) && (usesFormatPlayWallet(event) || isShortDeckBounty(event) || hasTournamentHistory(b.id));
+        if (archived)
           db.prepare("UPDATE tournaments SET enabled=0,status=CASE WHEN status IN ('registering','running') THEN 'cancelled' ELSE status END WHERE id=?").run(b.id);
         else db.prepare('DELETE FROM tournaments WHERE id = ?').run(b.id);
-        db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, 'delete_tournament', `${b.id}${event ? `: ${event.name}` : ''}`);
-        return json(res, 200, { ok: true });
+        db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, archived ? 'archive_tournament' : 'delete_tournament', `${b.id}${event ? `: ${event.name}` : ''}`);
+        return json(res, 200, { ok: true, archived });
       }
       if (!requireManagement(a, 'tournaments-manager', 'admin_tournament_configure', res)) return;
       if (goPrizeTables.has(b.id || '')) return json(res,409,{error:'This event has exact prize tables. Create a new event to change its terms.'});
@@ -6529,7 +6562,8 @@ const server = http.createServer(async (req, res) => {
         disposeTournamentRoom(id, { force: true });
       if (!saved.enabled && saved.status === 'registering') refundCancelledTournament(saved, 'Tournament cancelled');
       db.prepare('UPDATE tournaments SET target_tournament_id=?,play_money=? WHERE id=?').run(targetId||null,b.play_money||targetId?1:0,id);
-      db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, 'save_tournament', `${id}: ${saved.name}`);
+      db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, 'save_tournament', JSON.stringify({ id, name: saved.name, created: !prev,
+        changes: changedFields(prev, db.prepare('SELECT * FROM tournaments WHERE id=?').get(id), TOURNAMENT_FIELDS) }));
       return json(res, 200, { ok: true, id });
     }
 
@@ -6548,15 +6582,18 @@ const server = http.createServer(async (req, res) => {
         db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, 'delete_banner', String(b.id));
         return json(res, 200, { ok: true });
       }
-      if (b.id) {
-        db.prepare('UPDATE banners SET slot=?,title=?,subtitle=?,image=?,link=?,enabled=?,sort=? WHERE id=?')
-          .run(b.slot || 'home', b.title || '', b.subtitle || '', b.image || '', b.link || '', b.enabled === false ? 0 : 1, Number(b.sort) || 0, b.id);
-      } else {
-        db.prepare('INSERT INTO banners (slot,title,subtitle,image,link,enabled,sort) VALUES (?,?,?,?,?,?,?)')
-          .run(b.slot || 'home', b.title || '', b.subtitle || '', b.image || '', b.link || '', b.enabled === false ? 0 : 1, Number(b.sort) || 0);
-      }
-      db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, 'save_banner', `${b.id || 'new'}: ${b.title || ''}${b.enabled === false ? ' (off)' : ''}`);
-      return json(res, 200, { ok: true });
+      const parsed = parseBanner(b);
+      if (parsed.error) return json(res, 400, { error: parsed.error });
+      const banner = parsed.value;
+      const previous = b.id ? db.prepare('SELECT * FROM banners WHERE id = ?').get(b.id) : null;
+      if (b.id && !previous) return json(res, 404, { error: 'not found' });
+      const values = [banner.slot, banner.title, banner.subtitle, banner.image, banner.link, banner.enabled, banner.sort];
+      let id = previous?.id;
+      if (previous) db.prepare('UPDATE banners SET slot=?,title=?,subtitle=?,image=?,link=?,enabled=?,sort=? WHERE id=?').run(...values, id);
+      else id = Number(db.prepare('INSERT INTO banners (slot,title,subtitle,image,link,enabled,sort) VALUES (?,?,?,?,?,?,?)').run(...values).lastInsertRowid);
+      db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, 'save_banner',
+        JSON.stringify({ id, title: banner.title, changes: changedFields(previous, banner, Object.keys(banner)) }));
+      return json(res, 200, { ok: true, id });
     }
 
     if (p === '/api/admin/banners') {
@@ -6577,14 +6614,18 @@ const server = http.createServer(async (req, res) => {
         db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, 'reset_mission', String(b.id));
         return json(res, 200, { ok: true });
       }
+      const parsed = parseMission(b);
+      if (parsed.error) return json(res, 400, { error: parsed.error });
+      const mission = parsed.value;
       const missionId = b.id || `m${Date.now()}`;
+      const previous = db.prepare('SELECT * FROM missions WHERE id = ?').get(missionId);
       db.prepare(`INSERT INTO missions (id,title,description,goal,reward,reward_kind,active,sort)
         VALUES (?,?,?,?,?,?,?,?)
         ON CONFLICT(id) DO UPDATE SET title=excluded.title, description=excluded.description, goal=excluded.goal,
         reward=excluded.reward, reward_kind=excluded.reward_kind, active=excluded.active, sort=excluded.sort`)
-        .run(missionId, b.title || 'Mission', b.description || '', Number(b.goal) || 1,
-          Number(b.reward) || 100, b.reward_kind || 'USD', b.active === false ? 0 : 1, Number(b.sort) || 0);
-      db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, 'save_mission', `${missionId}: ${b.title || 'Mission'}, ${Number(b.reward) || 100} ${b.reward_kind || 'USD'}${b.active === false ? ' (off)' : ''}`);
+        .run(missionId, mission.title, mission.description, mission.goal, mission.reward, mission.reward_kind, mission.active, mission.sort);
+      db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, 'save_mission',
+        JSON.stringify({ id: missionId, title: mission.title, changes: changedFields(previous, mission, Object.keys(mission)) }));
       return json(res, 200, { ok: true });
     }
 

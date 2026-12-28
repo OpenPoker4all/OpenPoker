@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
+import { checkDatabase } from './database-files.js';
 
 export const ROUTE = '/api/admin/restore';
 export const CONFIRM_WORD = 'RESTORE';
@@ -102,7 +103,7 @@ export async function stagePendingRestore(buf, { dataDir, tempRoot = os.tmpdir()
   try {
     if (snapshotPath) await fsp.copyFile(snapshotPath, temp, fs.constants.COPYFILE_EXCL);
     else await fsp.writeFile(temp, buf);
-    const check = checkDatabaseFile(temp);
+    const check = await checkDatabase(temp);
     if (!check.ok) throw new RestoreError(400, `Invalid backup: ${check.reason}`);
     const { size } = await fsp.stat(temp);
     const staging = path.join(dataDir, `.${PENDING_NAME}.${randomBytes(6).toString('hex')}.tmp`);
@@ -143,7 +144,9 @@ export function createAdminRestoreRoute({ db, json, requireAdmin, dataDir, tempR
     if (req.method !== 'POST') { json(res, 405, { error: 'method not allowed' }); return true; }
     try {
       const buf = decodeRestorePayload(await readJsonBody(req));
-      await queueRestore({ db, dataDir, tempRoot, buf, actor: admin.login });
+      const actor = requireAdmin(req, res); // The role may have been taken away while the upload arrived.
+      if (!actor) return true;
+      await queueRestore({ db, dataDir, tempRoot, buf, actor: actor.login });
       json(res, 200, { ok: true, requiresRestart: true });
     } catch (err) {
       if (err instanceof RestoreError) { json(res, err.status, { error: err.message }); return true; }

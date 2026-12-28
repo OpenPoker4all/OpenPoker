@@ -198,6 +198,13 @@ export type AdminTransactionRow = {
 };
 
 /** Transaction filters; empty strings mean "any". `limit` is clamped server-side to 1..1000. */
+/** Search fields of the admin hand list; an empty string means no filter. */
+export type AdminHandFilters = { player: string; table: string; tournament: string; game: string; from: string; to: string; minPot: string };
+export type AdminHandRow = {
+  id: number; hand_id: string | null; hand_no: number; table_id: string; table_name: string; tournament_id: string | null; game: string;
+  board: string; pot: number; created_at: string; players: { id: number | null; nick: string | null; isBot: boolean; win: number }[];
+};
+export type AdminHandsPage = { hands: AdminHandRow[]; hasMore: boolean; player: { id: number; nick: string; login: string } | null; olderHandsWaiting: number };
 export type AdminTransactionFilters = { q: string; kind: string; limit: number; before?: number };
 
 export type AdminTransactionPage = { transactions: AdminTransactionRow[]; filters: AdminTransactionFilters; hasMore: boolean };
@@ -437,6 +444,10 @@ export const api = {
   admin: {
     reports: ({ status, limit, offset }: { status: AdminReportStatus; limit: number; offset: number }) =>
       request<{ reports: AdminReport[]; total: number }>(`/api/admin/reports?status=${status}&limit=${limit}&offset=${offset}`),
+    hands: (filters: Partial<AdminHandFilters> & { before?: number; limit?: number } = {}) => {
+      const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value).map(([key, value]) => [key, String(value)]));
+      return request<AdminHandsPage>(`/api/admin/hands?${query}`);
+    },
     hand: (id: string) => request<{ hand: any }>(`/api/admin/hands/${encodeURIComponent(id)}`),
     reportAction: (id: number, action: 'resolve' | 'dismiss') => request<any>(`/api/admin/reports/${encodeURIComponent(id)}`, { method: 'POST', body: JSON.stringify({ action }) }),
     sharedSeats: () => request<{ pairs: SharedSeatPair[] }>('/api/admin/shared-seats'),

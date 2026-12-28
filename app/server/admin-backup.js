@@ -6,6 +6,7 @@ import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
+import { copyDatabase } from './database-files.js';
 
 export const ROUTE = '/api/admin/backup';
 export const CONTENT_TYPE = 'application/vnd.sqlite3';
@@ -37,7 +38,7 @@ export async function createSnapshot(db, tempRoot) {
   const dir = await fsp.mkdtemp(path.join(tempRoot, TEMP_PREFIX));
   const file = path.join(dir, 'snapshot.db');
   try {
-    db.prepare('VACUUM INTO ?').run(file);
+    await copyDatabase(db, file);
     const { size } = await fsp.stat(file);
     return { dir, file, size };
   } catch (err) {

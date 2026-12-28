@@ -13,7 +13,8 @@ import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
 import { backupFilename, CONTENT_TYPE } from './admin-backup.js';
-import { CONFIRM_WORD, checkDatabaseFile, queueRestore, RestoreError } from './admin-restore.js';
+import { CONFIRM_WORD, queueRestore, RestoreError } from './admin-restore.js';
+import { checkDatabase, copyDatabase } from './database-files.js';
 
 export const ROUTE = '/api/admin/backups';
 export const BACKUP_DIR = 'backups';
@@ -119,9 +120,9 @@ export function createAdminSnapshotRoutes(deps) {
     const id = nextSnapshotId(stamp, (await listSnapshots(dir)).map((s) => s.id));
     const temp = path.join(dir, `.${id}.${randomBytes(6).toString('hex')}.tmp`);
     try {
-      db.prepare('VACUUM INTO ?').run(temp);
+      await copyDatabase(db, temp);
       await fsp.chmod(temp, 0o600);
-      const check = checkDatabaseFile(temp);
+      const check = await checkDatabase(temp);
       if (!check.ok) throw new SnapshotError(500, `Snapshot failed integrity check: ${check.reason}`);
       await fsp.rename(temp, path.join(dir, id));
       const { size } = await fsp.stat(path.join(dir, id));

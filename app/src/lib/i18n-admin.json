@@ -1962,5 +1962,13 @@
   "Enter a site name.": {
     "en": "Enter a site name.",
     "ro": "Introdu numele site-ului."
+  },
+  "Hands": {
+    "en": "Hands",
+    "ro": "Mâini"
+  },
+  "Find any recorded hand by player, table, tournament, date or pot.": {
+    "en": "Find any recorded hand by player, table, tournament, date or pot.",
+    "ro": "Găsește orice mână înregistrată după jucător, masă, turneu, dată sau pot."
   }
 }

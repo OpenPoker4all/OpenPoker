@@ -3,6 +3,7 @@
  * The admin "set" action on one player: check every field first, then write them all together.
  * A refused edit therefore changes nothing.
  */
+import { changedFields } from './admin-history.js';
 import { toInt } from './validate.js';
 
 const WALLETS = { balance: 'USD', play_chips: 'PLAY', tickets: 'TICKET', gems: 'GEM' };
@@ -48,12 +49,14 @@ export function setUserFields({ db, addTransaction }, actor, target, body) {
   if (stale.length) return { status: 409, body: { error: `The ${stale.join(' and ')} changed while you were editing. Nothing was saved; open the player again.`, code: 'user_changed' } };
   const plan = planUserEdit(target, body);
   if (plan.error) return { status: 400, body: { error: plan.error } };
+  const edited = [...plan.deltas.map(({ field }) => (field === 'play_chips' ? 'balance' : field)), ...plan.columns.map(([column]) => column)];
   db.exec('BEGIN IMMEDIATE');
   try {
     for (const { field, delta, currency } of plan.deltas) addTransaction(target.id, 'admin_set', delta, `Admin set ${field} by ${actor.login}`, currency);
     // Column names come from the fixed lists above, never from the request.
     for (const [column, value] of plan.columns) db.prepare(`UPDATE users SET ${column} = ? WHERE id = ?`).run(value, target.id);
-    db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(actor.login, 'set', `user ${target.id} ${JSON.stringify(body)}`);
+    const changes = changedFields(target, db.prepare('SELECT * FROM users WHERE id = ?').get(target.id), edited);
+    db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(actor.login, 'set', JSON.stringify({ userId: target.id, changes }));
     db.exec('COMMIT');
   } catch (error) { db.exec('ROLLBACK'); throw error; }
   return { status: 200, body: { ok: true } };

@@ -92,13 +92,15 @@ function sendCsv(res, rows) {
  *   db: any,
  *   json: (res: any, code: number, body: object) => void,
  *   requireAdmin: (req: any, res: any) => any,
+ *   onExport?: (admin: any) => void,
  * }} deps
  */
-export function createAdminTransactionsRoute({ db, json, requireAdmin }) {
+export function createAdminTransactionsRoute({ db, json, requireAdmin, onExport }) {
   /** Handle the transactions routes. Returns false when the request is not for them. */
   return function handle(req, res, url) {
     if (url.pathname !== ROUTE && url.pathname !== KINDS_ROUTE) return false;
-    if (!requireAdmin(req, res)) return true;
+    const admin = requireAdmin(req, res);
+    if (!admin) return true;
     if (req.method !== 'GET') { json(res, 405, { error: 'method not allowed' }); return true; }
     if (url.pathname === KINDS_ROUTE) { json(res, 200, { kinds: listKinds(db) }); return true; }
     const parsed = parseTransactionsQuery(url.searchParams);
@@ -106,7 +108,7 @@ export function createAdminTransactionsRoute({ db, json, requireAdmin }) {
     const { format, ...filters } = parsed.filters;
     const found = listTransactions(db, { ...filters, before: parsed.before, limit: filters.limit + 1 });
     const rows = found.slice(0, filters.limit);
-    if (format === 'csv') { sendCsv(res, rows); return true; }
+    if (format === 'csv') { onExport?.(admin); sendCsv(res, rows); return true; }
     json(res, 200, { transactions: rows, filters, hasMore: found.length > rows.length });
     return true;
   };

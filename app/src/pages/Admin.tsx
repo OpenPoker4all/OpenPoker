@@ -7,6 +7,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api, getToken, money, User, AdminUserStatus } from '../lib/api';
 import { useApp } from '../lib/store';
 import { ADMIN_PRIVATE_URL, isPrivateAdminRefusal } from '../lib/adminAccess';
+import { grantReasonError, normalizeGrantReason } from '../lib/grantReason';
 import { sound } from '../lib/sound';
 import { APP_BUILD, APP_VERSION, buildLabel } from '../lib/version';
 import { PageShell } from '../components/PageShell';
@@ -30,6 +31,7 @@ import { AdminPlayerDrawer } from '../components/AdminPlayerDrawer';
 import { FlipGoPrizeTablesEditor, validateFlipGoPrizeTables } from '../components/admin/FlipGoPrizeTablesEditor';
 import { AdminAttentionBar } from '../components/admin/AdminAttentionBar';
 import { AdminGameSettings } from '../components/admin/AdminGameSettings';
+import { AdminHands } from '../components/admin/AdminHands';
 import { AdminReports } from '../components/admin/AdminReports';
 import { AdminSharedSeats } from '../components/admin/AdminSharedSeats';
 import { AdminUserEdit } from '../components/admin/AdminUserEdit';
@@ -66,6 +68,7 @@ const SECTIONS = [
   { key: 'nervixpay', group: 'Commerce & Payments', label: 'NervixPay', icon: 'M3 7h18v10H3zM7 12h4m4 0h2' },
   { key: 'transactions', group: 'Commerce & Payments', label: 'Transactions', icon: 'M3 7h17m-4-4 4 4-4 4M21 17H4l4 4m-4-4 4-4' },
   { key: 'tables', group: 'Games & Floors', label: 'Cash tables', icon: 'M8 3h13v17H8zM5 6H3v16h11M14 8l3 4-3 4-3-4z' },
+  { key: 'hands', group: 'Games & Floors', label: 'Hands', icon: 'M4 6h9v13H4zM9 6l2-3 8 3-4 12-2-.7' },
   { key: 'tournaments', group: 'Games & Floors', label: 'Tournaments', icon: 'M6 3h12v5a6 6 0 0 1-12 0zM6 5H2q0 7 5 7m11-7h4q0 7-5 7M12 14v6m-5 1h10' },
   { key: 'waitlists', group: 'Games & Floors', label: 'Wait lists', icon: 'M5 3h14M5 21h14M7 3v4l10 10v4M17 3v4L7 17v4' },
   { key: 'casino', group: 'Games & Floors', label: 'Casino', icon: 'M4 5h16v14H4zM8.5 9.5a.5.5 0 1 0 0 .01M15.5 9.5a.5.5 0 1 0 0 .01M12 12a.5.5 0 1 0 0 .01M8.5 14.5a.5.5 0 1 0 0 .01M15.5 14.5a.5.5 0 1 0 0 .01' },
@@ -93,6 +96,7 @@ const AREA_DESCRIPTIONS: Record<string, string> = {
   platform: 'Check server health, connections, active tables and capacity.',
   users: 'Manage accounts, roles, virtual balances and restrictions.',
   tables: 'Set up tables, virtual stakes and game variants.',
+  hands: 'Find any recorded hand by player, table, tournament, date or pot.',
   tournaments: 'Manage events, blind structures and tournament progress.',
   waitlists: 'Review waiting players and reserved seats.',
   casino: 'Control house casino games, bet limits, slots, stuck rounds and Gamingo.',
@@ -395,9 +399,12 @@ export function Admin() {
   };
 
   const toggleBan = async (u: User) => {
-    if (!u.banned && !window.confirm(`Ban ${u.nick} (${u.login})? They are signed out and removed from every table.`)) return;
+    const typed = window.prompt(`${u.banned ? `Unban ${u.nick} (${u.login})?` : `Ban ${u.nick} (${u.login})? They are signed out and removed from every table.`}\n\nReason (required, kept in the audit log):`);
+    if (typed == null) return;
+    const reasonError = grantReasonError(typed);
+    if (reasonError) { toast({ kind: 'error', title: 'Nothing changed', body: reasonError }); return; }
     try {
-      await api.admin.userAction(u.id, { action: u.banned ? 'unban' : 'ban' });
+      await api.admin.userAction(u.id, { action: u.banned ? 'unban' : 'ban', reason: normalizeGrantReason(typed) });
       sound.play('click');
       toast({ kind: 'success', title: u.banned ? 'User unbanned' : 'User banned', body: u.nick });
       await loadAll();
@@ -1027,7 +1034,7 @@ export function Admin() {
                         <td>{t.play_money ? tournamentMoney(t, t.gtd, true) : money(t.gtd, true)}</td>
                         <td>{t.entrants}</td>
                         <td className="muted">{new Date(t.start_at).toLocaleString('en-GB')}</td>
-                        <td><span className={'tag ' + (t.status === 'running' ? 'live' : 'reg')}>{t.status}</span></td>
+                        <td><span className={'tag ' + (t.status === 'running' ? 'live' : 'reg')}>{t.status}</span>{!t.enabled && <span className="tag red">Off</span>}</td>
                         <td>
                           <div className="row" style={{ gap: 3 }}>
                             <button className="btn btn-gold btn-sm" disabled={opsBusy} onClick={() => void openTourneyControl(t.id)}>Control</button>
@@ -1035,7 +1042,7 @@ export function Admin() {
                             <MoreActions>
                             {canCancelTournament(t) && <button className="btn btn-ghost btn-sm" onClick={() => cancelTournament(t)}>Cancel &amp; refund</button>}
                             {t.managed_rotation_format === 'target' && <button className="btn btn-ghost btn-sm" title={t.status !== 'registering' || Number(t.entrants) !== 0 || Date.parse(t.start_at) <= Date.now() ? 'Locked after booking or start' : 'Bind an eligible future Play Money target'} disabled={t.status !== 'registering' || Number(t.entrants) !== 0 || Date.parse(t.start_at) <= Date.now()} onClick={() => { setEditing({ kind: 'satelliteTarget', source: t }); setLocal({ source_id: t.id, source_name: t.name, target_tournament_id: t.target_tournament_id || '' }); }}>{t.target_tournament_id ? 'Change target' : 'Set target'}</button>}
-                            <button className="btn btn-ghost btn-sm" onClick={async () => { try { const audit = await api.admin.tournamentAudit(t.id); setEditing({ kind: 'tourneyAudit', data: audit }); } catch (e: any) { toast({ kind: 'error', title: 'Audit failed', body: e.message }); } }}>Audit</button><button className="btn btn-ghost btn-sm" onClick={() => { if (confirm('Delete ' + t.name + '?')) void attempt('Tournament deleted', () => api.admin.saveTournament({ delete: true, id: t.id })); }}>Delete</button>
+                            <button className="btn btn-ghost btn-sm" onClick={async () => { try { const audit = await api.admin.tournamentAudit(t.id); setEditing({ kind: 'tourneyAudit', data: audit }); } catch (e: any) { toast({ kind: 'error', title: 'Audit failed', body: e.message }); } }}>Audit</button>{(t.enabled || ['registering', 'running'].includes(t.status)) && <button className="btn btn-ghost btn-sm" onClick={() => { if (confirm('Delete ' + t.name + '? An event anyone entered is switched off and keeps its history.')) void attempt('Tournament removed', () => api.admin.saveTournament({ delete: true, id: t.id })); }}>Delete</button>}
                             </MoreActions>
                           </div>
                         </td>
@@ -1059,6 +1066,7 @@ export function Admin() {
                 <h2 className="admin-title" style={{ margin: 0 }}>Promotions & banners</h2>
                 <button className="btn btn-red btn-sm" onClick={() => { setEditing({ kind: 'banner' }); setLocal({ slot: 'home', title: 'New promotion', subtitle: '', image: '/assets/chrome/promo.png', link: '/promotions', enabled: true, sort: 0 }); }}>+ New banner</button>
               </div>
+              <div className="admin-note" role="note">Players do not see these yet: no page displays banners, and the Promotions page has its own fixed list.</div>
               <div className="admin-card" style={{ padding: 0 }}>
                 <table className="admin-table">
                   <thead><tr><th>Slot</th><th>Title</th><th>Subtitle</th><th>Image</th><th>Link</th><th>Enabled</th><th>Actions</th></tr></thead>
@@ -1168,6 +1176,7 @@ export function Admin() {
 
           {section === 'transactions' && <AdminTransactions />}
 
+          {section === 'hands' && <AdminHands onHand={setHandView} />}
           {section === 'reports' && <AdminReports onHand={setHandView} onChanged={() => void loadAttention()} />}
           {section === 'reports' && isAdmin && <AdminSharedSeats />}
 
@@ -1193,7 +1202,7 @@ export function Admin() {
 
       {handView && (
         <div className="modal-backdrop" onClick={() => setHandView(null)}>
-          <div className="modal wide" onClick={(e) => e.stopPropagation()}>
+          <div className="modal wide hand-evidence-modal" onClick={(e) => e.stopPropagation()}>
             <div className="modal-head"><h3>Hand evidence · {handView.hand_id}</h3><button className="title-icon" onClick={() => setHandView(null)}>✕</button></div>
             <div className="modal-body">
               <div className="muted small" style={{ marginBottom: 8 }}>{handView.table_name} · {handView.game} · pot {money(handView.pot)}</div>
