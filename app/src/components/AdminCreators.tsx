@@ -1,13 +1,14 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { adminOwnerApi, fmtLocalDate, usd } from '../lib/admin-owner-api';
 import { marketplaceCommerceApi } from '../lib/marketplace-commerce-api';
+import { HealthBadge, HealthCard, MoneyTable, PluginVersionList } from './admin/PartnerHealth';
 import { useApp } from '../lib/store';
 import { actionFailedToast } from '../lib/adminActionToast';
 
 export function AdminCreators({ onSelectUser }: { onSelectUser?: (userId: number) => void }) {
   const { toast } = useApp();
   const [q, setQ] = useState('');
-  const [status, setStatus] = useState<'all' | 'approved' | 'pending' | 'suspended' | 'rejected' | 'blocked'>('all');
+  const [status, setStatus] = useState<'all' | 'attention' | 'approved' | 'pending' | 'suspended' | 'rejected' | 'blocked'>('all');
   const [list, setList] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -102,6 +103,7 @@ export function AdminCreators({ onSelectUser }: { onSelectUser?: (userId: number
         <input className="admin-input" placeholder="Search creator, publisher or merchant ID…" value={q} onChange={(e) => setQ(e.target.value)} />
         <select className="admin-input" value={status} onChange={(e) => setStatus(e.target.value as any)}>
           <option value="all">All creators</option>
+          <option value="attention">Needs help</option>
           <option value="approved">Approved publisher</option>
           <option value="pending">Pending publisher</option>
           <option value="suspended">Suspended publisher</option>
@@ -119,7 +121,7 @@ export function AdminCreators({ onSelectUser }: { onSelectUser?: (userId: number
             <button key={c.userId} type="button" className={`own-item${selectedId === c.userId ? ' is-selected' : ''}`} onClick={() => setSelectedId(c.userId)}>
               <div className="own-item-top">
                 <strong>#{c.userId} · {c.publisher?.display_name || c.nick}</strong>
-                <span className={`own-badge ${c.diagnostics?.checkoutReady ? 'ok' : 'warn'}`}>{c.diagnostics?.checkoutReady ? 'Checkout ready' : 'Needs setup'}</span>
+                <HealthBadge health={c.health} />
               </div>
               <div className="own-item-meta">
                 <span>@{c.login}</span>
@@ -171,6 +173,8 @@ export function AdminCreators({ onSelectUser }: { onSelectUser?: (userId: number
                   </ul>
                 )}
               </div>
+
+              <HealthCard health={creator.health} />
 
               <div className="own-tabs">
                 {([
@@ -258,6 +262,7 @@ export function AdminCreators({ onSelectUser }: { onSelectUser?: (userId: number
                       </tbody>
                     </table>
                   </div>
+                  <PluginVersionList plugins={detail.plugins} />
                   <div className="own-card" style={{ padding: 0 }}>
                     <div style={{ padding: '10px 14px' }}><strong>Plugin Submissions ({detail.submissions?.length || 0})</strong></div>
                     <table className="admin-table">
@@ -281,6 +286,7 @@ export function AdminCreators({ onSelectUser }: { onSelectUser?: (userId: number
 
               {tab === 'ledger' && (
                 <>
+                  <MoneyTable title="Marketplace earnings by month" rows={detail.money?.sales} inLabel="Creator keeps" outLabel="OpenPlayers' part" />
                   {pub && (
                     <div className="own-card">
                       <h4>Record Commission Credits</h4>
@@ -327,6 +333,7 @@ export function AdminCreators({ onSelectUser }: { onSelectUser?: (userId: number
                 </>
               )}
 
+              {tab === 'club' && <MoneyTable title="Club earnings by month" rows={detail.money?.clubs} inLabel="Creator keeps" outLabel="OpenPlayers' part" />}
               {tab === 'club' && (
                 <div className="own-card" style={{ padding: 0 }}>
                   <div style={{ padding: '10px 14px' }}><strong>Club Entry Creator Earnings</strong></div>

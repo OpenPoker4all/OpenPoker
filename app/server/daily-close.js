@@ -31,6 +31,10 @@ export function ensureDailyClose(db) {
     CREATE TABLE IF NOT EXISTS close_wallets (user_id INTEGER PRIMARY KEY, balance INTEGER NOT NULL, tickets INTEGER NOT NULL, gems INTEGER NOT NULL);`);
 }
 
+/** Whether this person's own money is among the differences: as the club's owner or as the player who holds it. */
+const isAbout = ({ gaps, books }, userId) => gaps.some((gap) => gap.userId === userId)
+  || books.some((book) => book.gaps.some((gap) => gap.owner === userId || [`wallet:${userId}`, String(userId)].includes(gap.account)));
+
 export function createDailyClose({ db, json, readBody, requireAdmin, now = Date.now }) {
   ensureDailyClose(db);
   const newest = db.prepare('SELECT * FROM daily_closes ORDER BY id DESC LIMIT 1');
@@ -81,6 +85,9 @@ export function createDailyClose({ db, json, readBody, requireAdmin, now = Date.
     if (text.length < NOTE.min || text.length > NOTE.max) return json(res, 400, { error: `Give a reason of ${NOTE.min}-${NOTE.max} characters` });
     const close = find(id);
     if (!close) return json(res, 404, { error: 'not found' });
+    const report = JSON.parse(close.report);
+    if (!actor.is_admin && report.gapCount > report.gaps.length) return json(res, 403, { error: 'This day has more differences than are listed, so an administrator must explain it.' });
+    if (!actor.is_admin && isAbout(report, actor.id)) return json(res, 403, { error: 'This difference is in your own wallet, so someone else must explain it.' });
     if (close.status !== 'difference') return json(res, 409, { error: 'This day has nothing to explain.' });
     db.prepare('UPDATE daily_closes SET note = ?, note_by = ?, note_at = ? WHERE id = ?').run(text, actor.login, new Date(now()).toISOString(), id);
     audit(actor.login, 'explain_close', { id, day: close.day, note: text, ...(close.note ? { before: close.note } : {}) });

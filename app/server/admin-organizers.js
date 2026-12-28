@@ -2,6 +2,7 @@
 // Super Admin Organizers Support & Rescue routes.
 // Manages organizer memberships, auto-renewals, club profiles/subdomains, members, Cash Chips & Sunday Crown.
 import { ensureClubEntryRefunds } from './club-entry-refund.js';
+import { moneyByMonth, organizerHealth } from './partner-health.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -87,7 +88,7 @@ export function createAdminOrganizersRoutes({
     const nervixConn = nervixPayConnections ? (() => { try { return nervixPayConnections.status(id); } catch { return null; } })() : null;
     const sundayCrown = safeGet(db, 'SELECT first_sunday, last_start, enabled FROM sunday_crown_series WHERE owner_id = ?', id);
 
-    return {
+    const summary = {
       userId: user.id,
       login: user.login,
       nick: user.nick,
@@ -142,9 +143,18 @@ export function createAdminOrganizersRoutes({
         firstSunday: sundayCrown.first_sunday,
         lastStart: sundayCrown.last_start,
       } : { enabled: false, firstSunday: null, lastStart: null },
+      isCovered: Boolean(billingAccount?.owner_waiver),
     };
+    return { ...summary, health: organizerHealth(summary, now()) };
   }
 
+  /** What the club took in entry fees, by month, and what it paid OpenPlayers. */
+  function moneyOf(id) {
+    const entries = safeAll(db, `SELECT p.received_at AS at, p.fee_cents AS "in", 0 AS out FROM club_entry_payments p JOIN club_entry_orders o ON o.id = p.order_id WHERE o.organizer_id = ? AND p.outcome = 'settled'
+      UNION ALL SELECT r.created_at, 0, p.fee_cents FROM club_entry_refunds r JOIN club_entry_payments p ON p.order_id = r.order_id JOIN club_entry_orders o ON o.id = r.order_id WHERE o.organizer_id = ? AND p.outcome = 'settled'`, id, id);
+    const service = safeAll(db, 'SELECT created_at AS at, MAX(amount_cents, 0) AS "in", MAX(-amount_cents, 0) AS out FROM organizer_billing_ledger WHERE user_id = ?', id);
+    return { entries: moneyByMonth(entries), service: moneyByMonth(service) };
+  }
   return async function handleAdminOrganizers(req, res, url) {
     const p = url.pathname;
     if (p !== '/api/admin/organizers' && !p.startsWith('/api/admin/organizers/')) return false;
@@ -160,6 +170,7 @@ export function createAdminOrganizersRoutes({
         const status = (url.searchParams.get('status') || 'all').trim();
         let rows = listOrganizerIds().map(summarizeOrganizer).filter(Boolean);
         if (status === 'active') rows = rows.filter((r) => r.membership.active);
+        else if (status === 'attention') rows = rows.filter((r) => r.health.level !== 'good');
         else if (status === 'expired') rows = rows.filter((r) => !r.membership.active);
         if (q) {
           rows = rows.filter((r) =>
@@ -275,6 +286,7 @@ export function createAdminOrganizersRoutes({
 
         json(res, 200, {
           organizer: summary,
+          money: moneyOf(organizerId),
           billingLedger,
           members,
           tables,

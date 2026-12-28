@@ -4,6 +4,9 @@
 import { marketplaceCommissionCents } from './marketplace-commerce.js';
 import { readNervixPayRuntimeConfig } from './admin-nervixpay.js';
 import { ensureClubEntryRefunds } from './club-entry-refund.js';
+import { CONTRIBUTOR_PLUGINS } from './contributor-plugins.js';
+import { ownerCovered } from './owner-waiver.js';
+import { creatorHealth, moneyByMonth, versionsByPlugin } from './partner-health.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -176,13 +179,14 @@ export function createAdminCreatorsRoutes({
     });
 
     const pendingSubmissions = submissions.filter((s) => s.status === 'submitted').length;
-    return {
+    const summary = {
       userId: user.id,
       login: user.login,
       nick: user.nick,
       email: user.email || '',
       avatar: user.avatar || '',
       banned: Boolean(user.banned),
+      isCovered: ownerCovered(db, user.id),
       createdAt: user.created_at,
       membership: {
         active: membershipActive,
@@ -210,6 +214,15 @@ export function createAdminCreatorsRoutes({
       },
       clubEarnings,
     };
+    return { ...summary, health: creatorHealth(summary, now()) };
+  }
+
+  /** Earnings by month: "in" is what the creator keeps, "out" is OpenPlayers' part. A refund is taken off in the month it was made, so an old statement never changes. */
+  function moneyOf(creatorId, publisherId) {
+    const sales = publisherId ? safeAll(db, "SELECT created_at AS at, price_cents - commission_cents AS \"in\", commission_cents AS out FROM marketplace_orders WHERE publisher_id = ? AND status IN ('paid','refunded')\n      UNION ALL SELECT updated_at, commission_cents - price_cents, -commission_cents FROM marketplace_orders WHERE publisher_id = ? AND status = 'refunded'", publisherId, publisherId) : [];
+    const clubs = safeAll(db, `SELECT created_at AS at, net_cents AS "in", platform_commission_cents AS out FROM club_creator_earnings WHERE creator_user_id = ?
+      UNION ALL SELECT r.created_at, -e.net_cents, -e.platform_commission_cents FROM club_creator_earnings e JOIN club_entry_refunds r ON r.order_id = e.order_id WHERE e.creator_user_id = ?`, creatorId, creatorId);
+    return { sales: moneyByMonth(sales), clubs: moneyByMonth(clubs) };
   }
 
   return async function handleAdminCreators(req, res, url) {
@@ -226,7 +239,8 @@ export function createAdminCreatorsRoutes({
         const q = (url.searchParams.get('q') || '').trim().toLowerCase();
         const status = (url.searchParams.get('status') || 'all').trim();
         let rows = listCreatorIds().map(summarizeCreator).filter(Boolean);
-        if (['approved', 'pending', 'suspended', 'rejected'].includes(status)) {
+        if (status === 'attention') rows = rows.filter((r) => r.health.level !== 'good');
+        else if (['approved', 'pending', 'suspended', 'rejected'].includes(status)) {
           rows = rows.filter((r) => r.publisher?.status === status);
         } else if (status === 'blocked') {
           rows = rows.filter((r) => !r.diagnostics.checkoutReady);
@@ -289,6 +303,8 @@ export function createAdminCreatorsRoutes({
 
         json(res, 200, {
           creator,
+          money: moneyOf(creatorId, pubId),
+          plugins: versionsByPlugin(submissions, CONTRIBUTOR_PLUGINS),
           submissions,
           offers,
           commissionLedger,

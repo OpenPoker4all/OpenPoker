@@ -7,10 +7,10 @@
  * passed. Who belongs to the audience is measured at the start, so it cannot be reached by waiting.
  */
 import { DAY_MS } from './campaign-rules.js';
+import { handRowBefore, sqlTime } from './hand-rows.js';
 
 /** A player without a hand for this long before the start counts as returned when they play again. */
 export const AWAY_DAYS = 14;
-const sqlTime = (ms) => new Date(ms).toISOString().replace('T', ' ').slice(0, 19);
 
 export function ensureCampaigns(db) {
   db.exec(`CREATE TABLE IF NOT EXISTS campaigns (
@@ -45,8 +45,6 @@ export function createCampaigns({ db, pay, tournamentRun, notify = () => {}, now
   const saveProgress = db.prepare('UPDATE campaign_players SET hands = hands + ?, progress = ? WHERE campaign_id = ? AND user_id = ?');
   const savePaid = db.prepare('UPDATE campaign_players SET rewards = rewards + 1, paid = paid + ?, progress = 0 WHERE campaign_id = ? AND user_id = ?');
   const audit = db.prepare('INSERT INTO audit_log (actor, action, detail) VALUES (?,?,?)');
-  const handFrom = db.prepare('SELECT id, created_at FROM hands WHERE id >= ? ORDER BY id LIMIT 1');
-  const newestHand = db.prepare('SELECT COALESCE(MAX(id), 0) AS id FROM hands');
   const GUEST = `guest_${'[0-9a-f]'.repeat(8)}-${'[0-9a-f]'.repeat(3)}`;
   // Rewards are for players: not for bots (their password is no salted hash), not for guests (anyone can make many), nor for those who can start a campaign or help run one.
   const PERSON = `u.deleted_at IS NULL AND u.banned = 0 AND u.is_admin = 0 AND u.staff_role IS NULL AND instr(u.password, ':') > 0 AND u.login NOT GLOB '${GUEST}'`;
@@ -58,6 +56,7 @@ export function createCampaigns({ db, pay, tournamentRun, notify = () => {}, now
   };
   const isMember = Object.fromEntries(Object.entries(AUDIENCE).map(([name, sql]) => [name, db.prepare(`SELECT 1 FROM users u WHERE u.id = $id AND ${PERSON} AND ${sql}`)]));
   const members = Object.fromEntries(Object.entries(AUDIENCE).map(([name, sql]) => [name, db.prepare(`SELECT COUNT(*) AS n FROM users u WHERE ${PERSON} AND ${sql}`)]));
+  const nextMembers = Object.fromEntries(Object.entries(AUDIENCE).map(([name, sql]) => [name, db.prepare(`SELECT u.id FROM users u WHERE u.id > $id AND ${PERSON} AND ${sql} ORDER BY u.id LIMIT $limit`)]));
   const wasAway = db.prepare(`SELECT 1 FROM users u WHERE u.id = $id AND u.created_at < $since AND NOT ${PLAYED}`);
 
   let open = []; // Campaigns running now, so a finished hand costs nothing when there are none.
@@ -70,18 +69,7 @@ export function createCampaigns({ db, pay, tournamentRun, notify = () => {}, now
     try { const result = work(); db.exec('COMMIT'); return result; } catch (error) { if (db.isTransaction) db.exec('ROLLBACK'); throw error; }
   };
 
-  /** The newest hand dealt before `time`; hands are stored in the order they end. */
-  function rowBefore(time) {
-    const limit = sqlTime(time);
-    let low = 0, high = Number(newestHand.get().id) + 1; // Every hand up to `low` is older, every one from `high` is not.
-    while (high - low > 1) {
-      const middle = Math.floor((low + high) / 2);
-      const hand = handFrom.get(middle);
-      if (hand && hand.id < high && hand.created_at < limit) low = Number(hand.id);
-      else high = middle;
-    }
-    return low;
-  }
+  const rowBefore = (time) => handRowBefore(db, time);
   const startOf = (campaign) => Math.max(0, campaign.starts_at ? Date.parse(campaign.starts_at) : now());
   const awayDays = (campaign) => (campaign.audience === 'returning' ? campaign.audience_days : AWAY_DAYS);
   function placesAt(campaign, start) {
@@ -100,6 +88,10 @@ export function createCampaigns({ db, pay, tournamentRun, notify = () => {}, now
     const start = now();
     return Number(members[campaign.audience].get(valuesFor({ ...campaign, ...placesAt(campaign, start) }, start)).n);
   }
+  /** The audience fixed at one moment, for something sent to it in steps: later sign-ups and hands change nothing. */
+  const fix = (campaign, start = now()) => ({ ...campaign, starts_at: new Date(start).toISOString(), ...placesAt(campaign, start) });
+  /** The next accounts of a fixed audience, by ID. */
+  const membersAfter = (campaign, id, limit) => nextMembers[campaign.audience].all(valuesFor(campaign, startOf(campaign), { $id: id, $limit: limit })).map((row) => Number(row.id));
   /** Older hands are indexed step by step after an update; until then "has not played" cannot be known. */
   function isHistoryReady(campaign) {
     const waiting = Number(db.prepare('SELECT next_row FROM hand_players_progress WHERE id = 1').get()?.next_row ?? 0);
@@ -236,5 +228,5 @@ export function createCampaigns({ db, pay, tournamentRun, notify = () => {}, now
   }
 
   sweep();
-  return { byId: (id) => byId.get(id) ?? null, end, sweep, refresh, join, onHand, visibleTo, results, reach, isHistoryReady };
+  return { byId: (id) => byId.get(id) ?? null, end, sweep, refresh, join, onHand, visibleTo, results, reach, isHistoryReady, fix, membersAfter };
 }

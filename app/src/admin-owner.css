@@ -89,5 +89,8 @@ details.admin-card > summary { cursor: pointer; color: #f6ead1; font-weight: 600
   .admin-root .admin-table td[data-label] { position: relative; min-height: 18px; padding-left: 104px; }
   .admin-root .admin-table td[data-label]::before { content: attr(data-label); position: absolute; left: 0; top: 5px; width: 96px; color: #8b90a0; font-size: 11px; }
   .admin-main .row { flex-wrap: wrap; }
+  .admin-main :is(.own-tab, .admin-attn-pill, .own-field input, .own-field select, .own-field textarea) { min-height: 44px; }
+  .admin-main .own-field :is(input, select, textarea) { font-size: 16px; }
+  .admin-main .own-toolbar > * { flex: 1 1 180px; min-width: 0; }
   .admin-main .row > *, .admin-main .own-card > * { min-width: 0; max-width: 100%; }
 }

@@ -116,6 +116,7 @@ function CloseDetails({ which, onPlayer, onBack }: { which: number | 'now'; onPl
 
 /** Admin console "Daily close": every day the wallets balance, or the difference is named. */
 export function AdminDailyClose({ onPlayer, onChanged }: { onPlayer: (id: number) => void; onChanged: () => void }) {
+  const { user } = useApp();
   const [open, setOpen] = useState<number | 'now' | null>(null);
   const [before, setBefore] = useState<number[]>([]);
   const cursor = before.at(-1);
@@ -142,7 +143,7 @@ export function AdminDailyClose({ onPlayer, onChanged }: { onPlayer: (id: number
         {before.length > 0 && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setBefore(before.slice(0, -1))}>Newer</button>}
         {data?.hasMore && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setBefore([...before, data.closes.at(-1)!.id!])}>Older</button>}
       </div>}
-      <AdminApprovals onChanged={onChanged} />
+      {user?.is_admin && <AdminApprovals onChanged={onChanged} />}
     </>
   );
 }

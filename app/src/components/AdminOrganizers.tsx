@@ -5,11 +5,12 @@ import { organizerBillingApi } from '../lib/organizer-billing-api';
 import { useApp } from '../lib/store';
 import { actionFailedToast } from '../lib/adminActionToast';
 import { playMoney } from '../lib/tournamentMoney';
+import { HealthBadge, HealthCard, MoneyTable } from './admin/PartnerHealth';
 
 export function AdminOrganizers({ onSelectUser }: { onSelectUser?: (userId: number) => void }) {
   const { toast } = useApp();
   const [q, setQ] = useState('');
-  const [status, setStatus] = useState<'all' | 'active' | 'expired'>('all');
+  const [status, setStatus] = useState<'all' | 'attention' | 'active' | 'expired'>('all');
   const [list, setList] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -109,6 +110,7 @@ export function AdminOrganizers({ onSelectUser }: { onSelectUser?: (userId: numb
         <input className="admin-input" placeholder="Search organizer, club name or slug…" value={q} onChange={(e) => setQ(e.target.value)} />
         <select className="admin-input" value={status} onChange={(e) => setStatus(e.target.value as any)}>
           <option value="all">All organizers</option>
+          <option value="attention">Needs help</option>
           <option value="active">Active membership</option>
           <option value="expired">Expired / inactive</option>
         </select>
@@ -123,7 +125,7 @@ export function AdminOrganizers({ onSelectUser }: { onSelectUser?: (userId: numb
             <button key={o.userId} type="button" className={`own-item${selectedId === o.userId ? ' is-selected' : ''}`} onClick={() => setSelectedId(o.userId)}>
               <div className="own-item-top">
                 <strong>#{o.userId} · {o.club.name}</strong>
-                <span className={`own-badge ${o.membership.active ? 'ok' : 'err'}`}>{o.membership.active ? 'Active' : 'Expired'}</span>
+                <HealthBadge health={o.health} />
               </div>
               <div className="own-item-meta">
                 <span>@{o.login} ({o.nick})</span>
@@ -169,6 +171,8 @@ export function AdminOrganizers({ onSelectUser }: { onSelectUser?: (userId: numb
                   <div className="own-kpi"><span>NervixPay</span><b>{org.nervixPay?.status || 'unconfigured'}</b></div>
                 </div>
               </div>
+
+              <HealthCard health={org.health} />
 
               <div className="own-tabs">
                 {([
@@ -417,6 +421,8 @@ export function AdminOrganizers({ onSelectUser }: { onSelectUser?: (userId: numb
                       </tbody>
                     </table>
                   </div>
+                  <MoneyTable title="Entry fees by month" rows={detail.money?.entries} inLabel="Paid by players" outLabel="Given back" />
+                  <MoneyTable title="Credit with OpenPlayers by month" rows={detail.money?.service} inLabel="Added" outLabel="Used" />
                   <div className="own-card" style={{ padding: 0 }}>
                     <div style={{ padding: '10px 14px' }}><strong>Service Billing Ledger</strong></div>
                     <table className="admin-table">

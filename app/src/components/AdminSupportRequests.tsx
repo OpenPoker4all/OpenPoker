@@ -5,6 +5,11 @@ import { actionFailedToast } from '../lib/adminActionToast';
 import { withQueuePage } from '../lib/supportQueue';
 
 const REPLY_MAX = 400;
+/** How long a player may wait for an answer. */
+const ANSWER_WITHIN_HOURS = 24;
+const HOUR_MS = 3_600_000;
+const timeOf = (value: string) => Date.parse(value.includes('T') ? value : `${value.replace(' ', 'T')}Z`);
+const waitedHours = (request: AdminSupportRequest) => Math.floor(((request.answered_at ? timeOf(request.answered_at) : Date.now()) - timeOf(request.created_at)) / HOUR_MS);
 
 /** A key for one reply, so a retry after a lost answer is not sent twice. */
 const newReplyKey = (): string =>
@@ -116,6 +121,7 @@ export function AdminSupportRequests({ claimCountTurn, onOpenCount }: SupportCou
       </div>
       <p className="muted small">
         {summary}
+        <span>Hours to answer in</span>: {ANSWER_WITHIN_HOURS}. <span>Later ones are shown in red.</span>
         A reply goes to the player as a direct message and appears in their Messages.
       </p>
       {requests?.length === 0 && <div className="admin-card"><div className="empty-state">No support requests yet.</div></div>}
@@ -132,6 +138,7 @@ export function AdminSupportRequests({ claimCountTurn, onOpenCount }: SupportCou
             <p className="muted small">
               From <b>{request.nick || 'a deleted account'}</b> · {fmtLocalDate(request.created_at)}
               {request.answered_at && <> · answered {fmtLocalDate(request.answered_at)}</>}
+              {request.status !== 'closed' && <> · <span className={waitedHours(request) >= ANSWER_WITHIN_HOURS ? 'support-late' : ''}><span>{request.answered_at ? 'Hours until answered' : 'Hours waiting'}</span>: {waitedHours(request)}</span></>}
               {request.closed_at && <> · closed {fmtLocalDate(request.closed_at)}{request.closed_by ? ` by ${request.closed_by}` : ''}</>}
             </p>
             <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{request.body}</p>

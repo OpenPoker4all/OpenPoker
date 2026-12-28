@@ -16,8 +16,10 @@ const ROUTINE = [
   /^\/api\/admin\/host\/(backup|restore-test|cancel)$/, // None of these changes the running site.
   /^\/api\/admin\/banners$/,
   /^\/api\/admin\/campaigns(\/preview|\/[^/]+\/(stop|seen))?$/, // Drafts and texts pay nothing; starting one or raising its budget needs the password.
+  /^\/api\/admin\/messages(\/preview|\/\d+\/stop)?$/, // Drafts, and stopping; sending needs the password.
   /^\/api\/admin\/approvals(\/\d+\/refuse)?$/, // Asking for one, and saying no.
   /^\/api\/admin\/closes\/\d+\/explain$/,
+  /^\/api\/admin\/staff\/\d+\/review$/, // Keeps what is there; taking a role away has its own request.
   /^\/api\/admin\/fair-play\/(scan|signals\/\d+\/clear|cases(\/\d+\/(items|close|reopen))?)$/, // Notes and decisions; what is done to a player has its own request.
   /^\/api\/admin\/brand(\/[^/]+)?$/,
   /^\/api\/admin\/chat(\/\d+\/delete)?$/,

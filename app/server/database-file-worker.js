@@ -3,6 +3,8 @@
 import { parentPort, workerData } from 'node:worker_threads';
 import { DatabaseSync } from 'node:sqlite';
 import { searchHands } from './admin-hands.js';
+import { readAnalytics } from './analytics-read.js';
+import { readBroadcastResults } from './broadcasts.js';
 import { readClose } from './daily-close-read.js';
 import { readFairPlay } from './fair-play-read.js';
 import { checkDatabaseFile, countNewer } from './admin-restore.js';
@@ -22,6 +24,8 @@ const TASKS = {
   compare: ({ source, file }) => read(source, (live) => read(file, (copy) => countNewer(live, copy))),
   check: ({ file }) => checkDatabaseFile(file),
   search: ({ source, filters }) => read(source, (db) => searchHands(db, filters)),
+  analytics: ({ source, filters }) => read(source, (db) => readAnalytics(db, filters)),
+  broadcasts: ({ source }) => read(source, readBroadcastResults),
   close: ({ source }) => read(source, readClose),
   fairPlay: ({ source, filters }) => read(source, (db) => readFairPlay(db, filters)),
 };

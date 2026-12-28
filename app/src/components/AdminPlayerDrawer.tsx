@@ -1,7 +1,8 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
-import { api } from '../lib/api';
+import { api, type StaffRole } from '../lib/api';
 import { adminOwnerApi, fmtLocalDate, usd } from '../lib/admin-owner-api';
 import { appLocale } from '../lib/appLocale';
+import { STAFF_ROLE_NAMES, canHelp, drawerSees } from '../lib/adminForms';
 import { useApp } from '../lib/store';
 import { actionFailedToast } from '../lib/adminActionToast';
 import { playMoney } from '../lib/tournamentMoney';
@@ -60,6 +61,7 @@ export function AdminPlayerDrawer({
   };
 
   const u = data?.user;
+  const sees = drawerSees(viewer);
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -79,9 +81,9 @@ export function AdminPlayerDrawer({
                     <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
                       <strong>{u.nick}</strong>
                       <span className="muted">@{u.login}</span>
-                      <span className="muted small">{u.email || 'no email'}</span>
+                      {sees.contact && <span className="muted small">{u.email || 'no email'}</span>}
                       {u.is_admin && <span className="own-badge warn">Admin</span>}
-                      {u.staff_role && <span className="own-badge warn">Support staff</span>}
+                      {u.staff_role && <span className="own-badge warn">{STAFF_ROLE_NAMES[u.staff_role as StaffRole]}</span>}
                       {u.is_organizer && <span className="own-badge ok">Organizer</span>}
                       {u.is_creator && <span className="own-badge ok">Creator</span>}
                       {u.banned && <span className="own-badge err">Banned</span>}
@@ -92,33 +94,33 @@ export function AdminPlayerDrawer({
                     </div>
                   </div>
                   <div className="row" style={{ gap: 6 }}>
-                    <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void run('Sessions revoked', async () => { await api.admin.userAction(userId, { action: 'revoke_sessions' }); })}>Revoke all sessions</button>
-                    <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void run('Removed from live tables', async () => { await api.admin.userAction(userId, { action: 'kick_tables' }); })}>Kick from live tables</button>
+                    {canHelp(viewer, 'revoke_sessions') && <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void run('Sessions revoked', async () => { await api.admin.userAction(userId, { action: 'revoke_sessions' }); })}>Revoke all sessions</button>}
+                    {canHelp(viewer, 'kick_tables') && <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void run('Removed from live tables', async () => { await api.admin.userAction(userId, { action: 'kick_tables' }); })}>Kick from live tables</button>}
                   </div>
                 </div>
                 <div className="own-kpis" style={{ marginTop: 10, marginBottom: 0 }}>
                   <div className="own-kpi"><span>Play Money</span><b>{playMoney(u.balance)}</b></div>
                   <div className="own-kpi"><span>Tickets</span><b>{u.tickets}</b></div>
                   <div className="own-kpi"><span>Gems / VIP</span><b>{u.gems} / VIP {u.vip_level}</b></div>
-                  <div className="own-kpi"><span>OpenPlayers Credits</span><b>{usd(data.serviceBilling?.balance_cents || 0)}</b></div>
+                  {sees.contact && <div className="own-kpi"><span>OpenPlayers Credits</span><b>{usd(data.serviceBilling?.balance_cents || 0)}</b></div>}
                 </div>
               </div>
 
-              <div className="own-card" style={{ marginBottom: 12 }}>
+              {canHelp(viewer, 'message') && <div className="own-card" style={{ marginBottom: 12 }}>
                 <div className="row" style={{ gap: 8 }}>
                   <input className="admin-input" style={{ flex: 1 }} placeholder={`Send direct support message to ${u.nick}…`} value={dmText} onChange={(e) => setDmText(e.target.value)} />
                   <button type="button" className="btn btn-gold btn-sm" disabled={busy || !dmText.trim()} onClick={() => void run('Support DM sent', async () => { await adminOwnerApi.userMessage(userId, dmText); setDmText(''); })}>Send message</button>
                 </div>
-              </div>
+              </div>}
 
               <div className="own-tabs">
                 {([
                   ['overview', 'Overview & Clubs'],
                   ...(isAdmin && onOpenHand ? [['timeline', 'Timeline']] as const : []),
-                  ...(isAdmin ? [['sanctions', 'Warnings and bans']] as const : []),
-                  ['tickets', `Tickets & Coupons (${(data.tickets?.length || 0) + (data.clubCoupons?.length || 0)})`],
-                  ['activity', `Transactions & Hands (${(data.recentTransactions?.length || 0) + (data.recentHands?.length || 0)})`],
-                  ['reports', `Reports & Orders (${(data.reports?.length || 0) + (data.clubEntryOrders?.length || 0)})`],
+                  ...(sees.sanctions ? [['sanctions', 'Warnings and bans']] as const : []),
+                  ...(sees.contact ? [['tickets', `Tickets & Coupons (${(data.tickets?.length || 0) + (data.clubCoupons?.length || 0)})`]] as const : []),
+                  ...(sees.activity ? [['activity', `Transactions & Hands (${(data.recentTransactions?.length || 0) + (data.recentHands?.length || 0)})`]] as const : []),
+                  ['reports', sees.contact ? `Reports & Orders (${(data.reports?.length || 0) + (data.clubEntryOrders?.length || 0)})` : `Reports (${data.reports?.length || 0})`],
                 ] as const).map(([k, lbl]) => (
                   <button key={k} type="button" className={`own-tab${tab === k ? ' is-active' : ''}`} onClick={() => setTab(k)}>{lbl}</button>
                 ))}
@@ -126,7 +128,7 @@ export function AdminPlayerDrawer({
 
               {tab === 'timeline' && onOpenHand && <AdminTimeline kind="player" id={String(userId)} onHand={onOpenHand} onRecord={onOpenRecord} />}
 
-              {tab === 'sanctions' && isAdmin && <PlayerSanctions player={u} isSelf={u.id === viewer?.id} onChanged={() => { void load(); onRefreshUsers?.(); }} />}
+              {tab === 'sanctions' && sees.sanctions && <PlayerSanctions player={u} isSelf={u.id === viewer?.id} onChanged={() => { void load(); onRefreshUsers?.(); }} />}
 
               {tab === 'overview' && (
                 <>
@@ -163,7 +165,7 @@ export function AdminPlayerDrawer({
                         </tbody>
                       </table>
                     </div>
-                    <div className="own-card" style={{ padding: 0 }}>
+                    {sees.contact && <div className="own-card" style={{ padding: 0 }}>
                       <div style={{ padding: '8px 12px' }}><strong>Club Cash Chip Balances ({data.chipBalances?.length || 0})</strong></div>
                       <table className="admin-table">
                         <thead><tr><th>Club</th><th>Balance</th><th>Session credit lock</th></tr></thead>
@@ -178,7 +180,7 @@ export function AdminPlayerDrawer({
                           ))}
                         </tbody>
                       </table>
-                    </div>
+                    </div>}
                   </div>
                 </>
               )}
@@ -283,7 +285,7 @@ export function AdminPlayerDrawer({
                             <td>{playMoney(h.pot || 0)}</td>
                             <td className="muted small">{fmtLocalDate(h.created_at)}</td>
                             <td>
-                              {onInspectHand && (
+                              {onInspectHand && sees.hands && (
                                 <button type="button" className="btn btn-ghost btn-sm" onClick={async () => {
                                   try { const res = await api.admin.hand(h.hand_id); onInspectHand(res.hand); }
                                   catch (e: any) { toast({ kind: 'error', title: 'Hand unavailable', body: e?.message }); }
@@ -331,7 +333,7 @@ export function AdminPlayerDrawer({
                       </tbody>
                     </table>
                   </div>
-                  <div className="own-card" style={{ padding: 0 }}>
+                  {sees.contact && <div className="own-card" style={{ padding: 0 }}>
                     <div style={{ padding: '8px 12px' }}><strong>Club Entry Orders ({data.clubEntryOrders?.length || 0})</strong></div>
                     <table className="admin-table">
                       <thead><tr><th>Club</th><th>Fee</th><th>Status</th></tr></thead>
@@ -342,7 +344,7 @@ export function AdminPlayerDrawer({
                         ))}
                       </tbody>
                     </table>
-                  </div>
+                  </div>}
                 </div>
               )}
             </>

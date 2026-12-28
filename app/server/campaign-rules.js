@@ -45,6 +45,18 @@ function listedPlayers(value) {
   return ids.map(Number).sort((a, b) => a - b).join(',');
 }
 
+/** Audiences that depend on which hands someone played. */
+export const needsHistory = ({ audience }) => audience === 'returning' || audience === 'active';
+
+/** Who something is for. Throws what refuse() throws, so the caller answers with its text. */
+export function parseAudience(body) {
+  const audience = oneOf(body.audience ?? 'everyone', AUDIENCES, 'The audience');
+  return {
+    audience, audience_days: WITH_DAYS.has(audience) ? whole(body.audience_days, 1, MAX_DAYS, 'The number of days') : 0,
+    audience_players: audience === 'players' ? listedPlayers(body.audience_players) : '',
+  };
+}
+
 function parseReward(body, goalKind) {
   if (goalKind === 'info') return { goal: 1, reward: 0, reward_kind: 'PLAY', per_player: 0, budget: 0, opt_in: 0 };
   const reward = whole(body.reward, 1, MAX_REWARD, 'The reward');
@@ -62,7 +74,7 @@ function parseReward(body, goalKind) {
 export function parseCampaign(body) {
   try {
     const title = line(body.title, 80, 'The title must be at most 80 characters') || refuse('Give the promotion a title');
-    const audience = oneOf(body.audience ?? 'everyone', AUDIENCES, 'The audience');
+    const audience = parseAudience(body);
     const goalKind = oneOf(body.goal_kind ?? 'hands', GOALS, 'The goal');
     const startsAt = timeOf(body.starts_at, 'start'), endsAt = timeOf(body.ends_at, 'end');
     if (startsAt && endsAt && startsAt >= endsAt) refuse('The end must be after the start');
@@ -70,9 +82,7 @@ export function parseCampaign(body) {
       title, subtitle: line(body.subtitle, 160, 'The short text must be at most 160 characters'),
       details: line(body.details, 2000, 'The details must be at most 2,000 characters', CONTROL_EXCEPT_LINES),
       image: sitePath(body.image, 'image'), link: sitePath(body.link, 'link'), sort: whole(body.sort ?? 0, -MAX_SORT, MAX_SORT, 'The order'),
-      audience, audience_days: WITH_DAYS.has(audience) ? whole(body.audience_days, 1, MAX_DAYS, 'The number of days') : 0,
-      audience_players: audience === 'players' ? listedPlayers(body.audience_players) : '',
-      goal_kind: goalKind, ...parseReward(body, goalKind), starts_at: startsAt, ends_at: endsAt,
+      ...audience, goal_kind: goalKind, ...parseReward(body, goalKind), starts_at: startsAt, ends_at: endsAt,
     } };
   } catch (error) {
     if (!error.isInput) throw error;

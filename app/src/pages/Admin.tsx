@@ -50,7 +50,11 @@ import '../admin-find.css';
 import '../admin-login-style.css';
 import { adminOwnerApi, type AdminAttention, fmtLocalDate } from '../lib/admin-owner-api';
 import { adminControlApi, type NewCase } from '../lib/admin-control-api';
-import { adminSections, pageOf } from '../lib/adminForms';
+import { STAFF_ROLE_NAMES, adminSections, canHelp, pageOf, drawerSees } from '../lib/adminForms';
+import { AdminAnalytics } from '../components/admin/AdminAnalytics';
+import { AdminMessages } from '../components/admin/AdminMessages';
+import { AdminTeam } from '../components/admin/AdminTeam';
+import { StaffDialog } from '../components/admin/StaffDialog';
 import { useTableLabels } from '../lib/useTableLabels';
 import { appLocale } from '../lib/appLocale';
 
@@ -68,9 +72,11 @@ const NAV_GROUPS = [
 const SECTIONS = [
   { key: 'dashboard', group: 'Overview', label: 'Dashboard', icon: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z' },
   { key: 'platform', group: 'Overview', label: 'Platform', icon: 'M3 4h18v13H3zM12 17v4M8 21h8' },
+  { key: 'analytics', group: 'Overview', label: 'Analytics', icon: 'M4 20V10M10 20V4M16 20v-7M21 20H3' },
   { key: 'organizers', group: 'Ecosystem & Support', label: 'Organizers', icon: 'M3 10l9-6 9 6-9 6-9-6zM5 13v6l7 4 7-4v-6' },
   { key: 'creators', group: 'Ecosystem & Support', label: 'Creators', icon: 'M12 3l2.6 5.3L20 9l-4 3.9.9 5.5L12 15.8l-4.9 2.6.9-5.5L4 9l5.4-.7z' },
   { key: 'users', group: 'Ecosystem & Support', label: 'Users', icon: 'M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 20v-1a6 5 0 0 1 14 0v1M16 5a4 4 0 0 1 0 7m2 3q4 1 4 5' },
+  { key: 'team', group: 'Ecosystem & Support', label: 'Team', icon: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M2 21v-2a6 6 0 0 1 12 0v2M16 4a4 4 0 0 1 0 7m2 3a6 6 0 0 1 4 5v2' },
   { key: 'support', group: 'Ecosystem & Support', label: 'Support requests', icon: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5' },
   { key: 'reports', group: 'Ecosystem & Support', label: 'Player reports', icon: 'M5 21V3c6-4 9 5 15 1v10c-6 4-9-5-15-1' },
   { key: 'fairplay', group: 'Ecosystem & Support', label: 'Fair play', icon: 'M12 3v18M7 21h10M5 7h14M5 7l-3 7h6zM19 7l-3 7h6z' },
@@ -88,6 +94,7 @@ const SECTIONS = [
   { key: 'banners', group: 'Community & Content', label: 'Promotions', icon: 'M3 9h18v4H3zM5 13v8h14v-8M12 9v12M12 9C-1 9 8-4 12 9c13 0 4-13 0 0' },
   { key: 'missions', group: 'Community & Content', label: 'Missions', icon: 'M8 5H4v16h16V5h-4M8 3h8v4H8zM8 14l3 3 5-6' },
   { key: 'branding', group: 'Community & Content', label: 'Branding', icon: 'M4 20l5-1L21 7l-4-4L5 15zM14 6l4 4M5 15l4 4' },
+  { key: 'messages', group: 'Community & Content', label: 'Messages', icon: 'M3 5h18v14H3zM3 6l9 7 9-7' },
   { key: 'chat', group: 'Community & Content', label: 'Announcements', icon: 'M3 9h5l12-5v16L8 15H3zM8 9v6m-3 0 2 6h4l-2-5' },
   { key: 'stuck', group: 'Safety & Recovery', label: 'Stuck flows', icon: 'M12 3L2 21h20zM12 10v4m0 3v.2' },
   { key: 'snapshots', group: 'Safety & Recovery', label: 'Backups', icon: 'M3 6h18v15H3zM6 3h12M7 10h10v7H7z' },
@@ -115,6 +122,9 @@ const AREA_DESCRIPTIONS: Record<string, string> = {
   casino: 'Control house casino games, bet limits, slots, stuck rounds and Gamingo.',
   banners: 'Start promotions with a budget, dates and an audience, and see what they did.',
   branding: 'Update the OpenPlayers logo, images and visual identity.',
+  analytics: 'See how many people play, how many are new, and how many come back.',
+  messages: 'Write to many players at once, each in their own language, now or later.',
+  team: 'See who helps run OpenPlayers, what they may do, and when their access ends.',
   support: 'Answer what players send from Help & Support; replies arrive in their Messages.',
   reports: 'Review player reports and track resolutions.',
   fairplay: 'Look at signals from the hands, keep cases, and answer appeals.',
@@ -141,13 +151,14 @@ const USER_STATUSES: { value: AdminUserStatus; label: string }[] = [
   { value: 'organizer', label: 'Organizers' },
   { value: 'creator', label: 'Creators' },
   { value: 'admin', label: 'Admins' },
-  { value: 'staff', label: 'Support staff' },
+  { value: 'staff', label: 'Staff' },
   { value: 'banned', label: 'Banned' },
   { value: 'muted', label: 'Chat muted' },
 ];
 const USER_PAGE_SIZES = [25, 50, 100];
 const USER_SEARCH_DEBOUNCE_MS = 250;
 const FLOOR_PAGE_SIZE = 25;
+const ATTENTION_REFRESH_MS = 30_000;
 const LIVE_PREVIEW = 5;
 const RECENT_TRANSACTIONS = 8;
 
@@ -211,6 +222,7 @@ export function Admin() {
   const [attentionFailed, setAttentionFailed] = useState(false);
   const [banning, setBanning] = useState<User | null>(null);
   const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [staffing, setStaffing] = useState<User | null>(null);
   const [showAllLive, setShowAllLive] = useState(false);
   const [tableOffset, setTableOffset] = useState(0);
   const [tourneyOffset, setTourneyOffset] = useState(0);
@@ -308,7 +320,7 @@ export function Admin() {
 
   // One page of users for the current search, status and page; stale responses are ignored.
   const loadUsers = async () => {
-    if (!hasConsole) return;
+    if (!hasConsole || (allowed && !allowed.includes('users'))) return;
     const requestId = ++usersRequest.current;
     try {
       const page = await api.admin.users({ q, status: userStatus, limit: userLimit, offset: userOffset });
@@ -326,21 +338,32 @@ export function Admin() {
   };
 
   // A failed queue keeps its last counts and says so; it never looks like nothing is waiting.
+  const attentionTurn = useRef(0);
   const loadAttention = async () => {
+    const load = attentionTurn.current += 1; // A slower, older answer must not replace a newer one.
     const turn = claimSupportTurn();
     try {
       const attn = await adminOwnerApi.attention();
+      if (load !== attentionTurn.current) return;
       setAttention(attn); setAttentionFailed(false);
       reportSupportCount(attn.openSupportRequests, turn);
     } catch (e: any) {
       if (isPrivateAdminRefusal(e)) { setPrivateOnly(true); return; }
-      setAttentionFailed(true);
+      if (load === attentionTurn.current) setAttentionFailed(true);
     }
   };
 
   const loadCore = async () => {
     if (!hasConsole) return;
-    if (!isAdmin) { await loadAttention(); return; }
+    if (allowed) {
+      await loadAttention();
+      try {
+        if (allowed.includes('platform')) setPlatform(await api.admin.platform());
+        if (allowed.includes('tournaments')) setTourneys((await api.admin.tournaments()).tournaments);
+        setLoadError('');
+      } catch (e: any) { setLoadError(e.message); }
+      return;
+    }
     try {
       const [s, p, t, tt, m, tx] = await Promise.all([
         api.admin.stats(), api.admin.platform(), api.admin.tables(), api.admin.tournaments(),
@@ -365,8 +388,17 @@ export function Admin() {
     adminOwnerApi.sundayCrownOverview().then(setSundayCrown).catch(() => undefined);
   }, [section, isAdmin]);
 
+  // The waiting list keeps itself up to date while someone is looking at it.
   useEffect(() => {
-    if (section !== 'platform' || !isAdmin) return;
+    if (section !== 'dashboard' || !isAdmin) return;
+    const refresh = () => { if (!document.hidden) void loadAttention(); };
+    const timer = window.setInterval(refresh, ATTENTION_REFRESH_MS);
+    document.addEventListener('visibilitychange', refresh);
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };
+  }, [section, isAdmin]);
+
+  useEffect(() => {
+    if (section !== 'platform') return;
     const timer = window.setInterval(() => {
       api.admin.platform().then(setPlatform).catch(() => undefined);
     }, 10_000);
@@ -411,14 +443,6 @@ export function Admin() {
       if (self && !grant) { await refreshUser(); return; }
       await loadAll();
     } catch (e: any) { toast({ kind: 'error', title: 'Failed', body: e.message }); }
-  };
-
-  const toggleStaff = async (u: User) => {
-    const role = u.staff_role ? null : 'support';
-    if (!confirm(role
-      ? `Make ${u.nick} (${u.login}) support staff? They can answer support requests, handle reports and chat, and read player accounts, including email and transactions. They cannot see private cards or change money, games or settings.`
-      : `Remove ${u.nick} (${u.login}) from support staff?`)) return;
-    await attempt(role ? 'Support staff added' : 'Support staff removed', () => api.admin.userAction(u.id, { action: 'set_staff', role }));
   };
 
   /** Opens a fair play case and shows it. */
@@ -687,13 +711,13 @@ export function Admin() {
                     api.admin.platform().then((p) => { setPlatform(p); toast({ kind: 'success', title: 'Platform refreshed' }); })
                       .catch((e: any) => toast({ kind: 'error', title: 'Refresh failed', body: e.message }));
                   }}>Refresh</button>
-                  <button className="btn btn-ghost btn-sm" disabled={!platform} onClick={async () => {
+                  {isAdmin && <button className="btn btn-ghost btn-sm" disabled={!platform} onClick={async () => {
                     try {
                       const result = await api.admin.snapshotAllTournaments();
                       toast({ kind: result.saved ? 'success' : 'info', title: 'Recovery snapshots', body: `${result.saved} saved · ${result.skipped} skipped (hand in progress)` });
                       setPlatform(await api.admin.platform());
                     } catch (e: any) { toast({ kind: 'error', title: 'Snapshot failed', body: e.message }); }
-                  }}>Snapshot all</button>
+                  }}>Snapshot all</button>}
                   <button className="btn btn-ghost btn-sm" disabled={!platform} onClick={downloadPlatform}>⤓ JSON</button>
                 </div>
               </div>
@@ -759,7 +783,7 @@ export function Admin() {
                               {r.restoredAt ? <div className="muted small">restored {new Date(r.restoredAt).toLocaleTimeString(appLocale(), { hour: '2-digit', minute: '2-digit' })}</div> : null}
                             </td>
                             <td>
-                              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                              {isAdmin && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                                 <button className="btn btn-ghost btn-sm" onClick={async () => {
                                   try {
                                     const result = await api.admin.snapshotTournament(r.id);
@@ -777,7 +801,7 @@ export function Admin() {
                                     setPlatform(await api.admin.platform());
                                   } catch (e: any) { toast({ kind: 'error', title: 'Level failed', body: e.message }); }
                                 }}>Level +1</button>
-                              </div>
+                              </div>}
                             </td>
                           </tr>
                         ))}
@@ -828,7 +852,7 @@ export function Admin() {
                 <h2 className="admin-title" style={{ margin: 0 }}>Users</h2>
                 <div className="row admin-tools">
                   {isAdmin && <button className="btn btn-ghost btn-sm" onClick={async () => { try { await api.admin.exportCsv('users'); } catch (e: any) { toast({ kind: 'error', title: 'Export failed', body: e.message }); } }}>⤓ CSV</button>}
-                  <input className="admin-input" aria-label="Search users" placeholder="Search ID, login, nickname or email…" value={q} onChange={(e) => { setQ(e.target.value); setUserOffset(0); }} />
+                  <input className="admin-input" aria-label="Search users" placeholder={drawerSees(user).contact ? 'Search ID, login, nickname or email…' : 'Search ID, login or nickname…'} value={q} onChange={(e) => { setQ(e.target.value); setUserOffset(0); }} />
                   <select className="admin-input" aria-label="User status" value={userStatus} onChange={(e) => { setUserStatus(e.target.value as AdminUserStatus); setUserOffset(0); }}>
                     {USER_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
                   </select>
@@ -851,17 +875,17 @@ export function Admin() {
                         <td>{(u.play_chips).toLocaleString(appLocale())}</td>
                         <td>{(u.tickets ?? 0).toLocaleString(appLocale())}</td>
                         <td>VIP {u.vip_level}</td>
-                        <td><div className="row" style={{ gap: 3 }}>{u.banned ? <span className="tag red">Banned</span> : u.chat_muted ? <span className="tag red">Chat muted</span> : <span className="tag live">Active</span>}{u.is_admin && <span className="tag gtd">Admin</span>}{u.staff_role && <span className="tag gtd">Support staff</span>}</div></td>
+                        <td><div className="row" style={{ gap: 3 }}>{u.banned ? <span className="tag red">Banned</span> : u.chat_muted ? <span className="tag red">Chat muted</span> : <span className="tag live">Active</span>}{u.is_admin && <span className="tag gtd">Admin</span>}{u.staff_role && <span className="tag gtd">{STAFF_ROLE_NAMES[u.staff_role]}</span>}</div></td>
                         <td>
                           <div className="row" style={{ gap: 3 }}>
-                            <button className="btn btn-gold btn-sm" onClick={() => setPlayerDrawerId(u.id)}>Support 360°</button>
+                            {(isAdmin || (!u.is_admin && !u.staff_role)) && <button className="btn btn-gold btn-sm" onClick={() => setPlayerDrawerId(u.id)}>Support 360°</button>}
                             {isAdmin && <button className="btn btn-ghost btn-sm" onClick={() => setEditingUser(u)}>Edit</button>}
-                            {(isAdmin || (!u.is_admin && !u.staff_role)) && <button className="btn btn-ghost btn-sm" onClick={() => attempt(u.chat_muted ? 'Chat unmuted' : 'Chat muted', () => api.admin.userAction(u.id, { action: u.chat_muted ? 'unmute' : 'mute' }))}>{u.chat_muted ? 'Unmute' : 'Mute'}</button>}
+                            {canHelp(user, 'mute') && (isAdmin || (!u.is_admin && !u.staff_role)) && <button className="btn btn-ghost btn-sm" onClick={() => attempt(u.chat_muted ? 'Chat unmuted' : 'Chat muted', () => api.admin.userAction(u.id, { action: u.chat_muted ? 'unmute' : 'mute' }))}>{u.chat_muted ? 'Unmute' : 'Mute'}</button>}
                             {isAdmin && <MoreActions>
                               <button className="btn btn-ghost btn-sm" onClick={() => quickCredit(u, 100000)}>+$1k</button>
                               <button className="btn btn-ghost btn-sm" onClick={() => quickCredit(u, -100000)}>-$1k</button>
                               {u.id !== user?.id && <button className="btn btn-ghost btn-sm" onClick={() => setBanning(u)}>{u.banned ? 'Unban' : 'Ban'}</button>}
-                              {!u.is_admin && <button className="btn btn-ghost btn-sm" onClick={() => toggleStaff(u)}>{u.staff_role ? 'Remove support staff' : 'Make support staff'}</button>}
+                              {!u.is_admin && <button className="btn btn-ghost btn-sm" onClick={() => setStaffing(u)}>{u.staff_role ? 'Change staff role' : 'Make staff'}</button>}
                               {!isLastAdmin(u) && <button className="btn btn-ghost btn-sm" onClick={() => toggleAdmin(u)}>{u.is_admin ? 'Revoke admin' : 'Make admin'}</button>}
                               {canDeleteUser(u) && <button className="btn btn-ghost btn-sm" onClick={() => deleteUser(u)}>Delete</button>}
                             </MoreActions>}
@@ -977,7 +1001,7 @@ export function Admin() {
             <>
               <div className="between" style={{ marginBottom: 10 }}>
                 <h2 className="admin-title" style={{ margin: 0 }}>Tournaments ({filteredTourneys.length}/{tourneys.length})</h2>
-                <div className="row"><button className="btn btn-ghost btn-sm" onClick={() => setShowSundayCrown((v) => !v)}>Sunday Crown ({sundayCrown?.series?.length ?? 0})</button><button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'tourney', preset: 'play_flip_go' }); setLocal({ preset: 'play_flip_go', buyin: 100, fee: 0, gtd: 0, max_players: 18, name: 'Flip & Go · Play Money', start_at: localDateTime(Date.now() + 3600000) }); }}>+ Play Money Flip &amp; Go</button><button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'tourney', preset: 'play_mystery_battle' }); setLocal({ preset: 'play_mystery_battle', name: 'Mystery Battle Royale · Play Money', start_at: localDateTime(Date.now() + 3600000) }); }}>+ Play Money Mystery Battle</button><button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'tourney', preset: 'play_short_deck_pko' }); setLocal({ preset: 'play_short_deck_pko', name: 'Short Deck Bounty · Play Money', start_at: localDateTime(Date.now() + 3600000) }); }}>+ Play Money Short Deck Bounty</button>{paidFlipEnabled && <button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'tourney', preset: 'play_holdem_pko' }); setLocal({ preset: 'play_holdem_pko', fill_with_bots: true, name: 'Progressive Knockout · Play Money', start_at: localDateTime(Date.now() + 3600000) }); }}>+ Play Money PKO</button>}<button className="btn btn-red btn-sm" onClick={() => { setEditing({ kind: 'tourney' }); setLocal({ name: 'New Tournament', game: 'holdem', buyin: 1000, fee: 100, gtd: 10000, starting_stack: 10000, blind_speed: 8, late_reg: 90, mode: 'STANDARD', bounty: 0, ticket: '', entrants: 0, status: 'registering', format: 'NLH', start_at: localDateTime(Date.now() + 3600000) }); }}>+ New tournament</button></div>
+                {isAdmin && <div className="row"><button className="btn btn-ghost btn-sm" onClick={() => setShowSundayCrown((v) => !v)}>Sunday Crown ({sundayCrown?.series?.length ?? 0})</button><button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'tourney', preset: 'play_flip_go' }); setLocal({ preset: 'play_flip_go', buyin: 100, fee: 0, gtd: 0, max_players: 18, name: 'Flip & Go · Play Money', start_at: localDateTime(Date.now() + 3600000) }); }}>+ Play Money Flip &amp; Go</button><button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'tourney', preset: 'play_mystery_battle' }); setLocal({ preset: 'play_mystery_battle', name: 'Mystery Battle Royale · Play Money', start_at: localDateTime(Date.now() + 3600000) }); }}>+ Play Money Mystery Battle</button><button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'tourney', preset: 'play_short_deck_pko' }); setLocal({ preset: 'play_short_deck_pko', name: 'Short Deck Bounty · Play Money', start_at: localDateTime(Date.now() + 3600000) }); }}>+ Play Money Short Deck Bounty</button>{paidFlipEnabled && <button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'tourney', preset: 'play_holdem_pko' }); setLocal({ preset: 'play_holdem_pko', fill_with_bots: true, name: 'Progressive Knockout · Play Money', start_at: localDateTime(Date.now() + 3600000) }); }}>+ Play Money PKO</button>}<button className="btn btn-red btn-sm" onClick={() => { setEditing({ kind: 'tourney' }); setLocal({ name: 'New Tournament', game: 'holdem', buyin: 1000, fee: 100, gtd: 10000, starting_stack: 10000, blind_speed: 8, late_reg: 90, mode: 'STANDARD', bounty: 0, ticket: '', entrants: 0, status: 'registering', format: 'NLH', start_at: localDateTime(Date.now() + 3600000) }); }}>+ New tournament</button></div>}
               </div>
               {showSundayCrown && (
                 <div className="own-card" style={{ marginBottom: 12 }}>
@@ -1055,13 +1079,13 @@ export function Admin() {
                         <td>
                           <div className="row" style={{ gap: 3 }}>
                             <button className="btn btn-gold btn-sm" disabled={opsBusy} onClick={() => void openTourneyControl(t.id)}>Control</button>
-                            <button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'tourney' }); setLocal({ ...t, start_at: localDateTime(t.start_at) }); }}>Edit</button>
+                            {isAdmin && <><button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'tourney' }); setLocal({ ...t, start_at: localDateTime(t.start_at) }); }}>Edit</button>
                             <button className="btn btn-ghost btn-sm" onClick={() => setRecord({ kind: 'tournament', id: t.id, name: t.name })}>History</button>
                             <MoreActions>
                             {canCancelTournament(t) && <button className="btn btn-ghost btn-sm" onClick={() => cancelTournament(t)}>Cancel &amp; refund</button>}
                             {t.managed_rotation_format === 'target' && <button className="btn btn-ghost btn-sm" title={t.status !== 'registering' || Number(t.entrants) !== 0 || Date.parse(t.start_at) <= Date.now() ? 'Locked after booking or start' : 'Bind an eligible future Play Money target'} disabled={t.status !== 'registering' || Number(t.entrants) !== 0 || Date.parse(t.start_at) <= Date.now()} onClick={() => { setEditing({ kind: 'satelliteTarget', source: t }); setLocal({ source_id: t.id, source_name: t.name, target_tournament_id: t.target_tournament_id || '' }); }}>{t.target_tournament_id ? 'Change target' : 'Set target'}</button>}
                             <button className="btn btn-ghost btn-sm" onClick={async () => { try { const audit = await api.admin.tournamentAudit(t.id); setEditing({ kind: 'tourneyAudit', data: audit }); } catch (e: any) { toast({ kind: 'error', title: 'Audit failed', body: e.message }); } }}>Audit</button>{(t.enabled || ['registering', 'running'].includes(t.status)) && <button className="btn btn-ghost btn-sm" onClick={() => { if (confirm('Delete ' + t.name + '? An event anyone entered is switched off and keeps its history.')) void attempt('Tournament removed', () => api.admin.saveTournament({ delete: true, id: t.id })); }}>Delete</button>}
-                            </MoreActions>
+                            </MoreActions></>}
                           </div>
                         </td>
                       </tr>
@@ -1170,9 +1194,12 @@ export function Admin() {
             onOpenCase={openCase} onHand={openHand} onPlayer={openPlayer} onChanged={() => void loadAttention()} />}
 
           {section === 'hands' && <AdminHands onHand={setHandView} />}
-          {section === 'reports' && <AdminReports onHand={setHandView} onChanged={() => void loadAttention()} onCase={isAdmin ? (body) => void openCase(body) : undefined} />}
+          {section === 'reports' && <AdminReports onHand={setHandView} onChanged={() => void loadAttention()} onCase={isAdmin || user?.staff_role === 'fairplay' ? (body) => void openCase(body) : undefined} />}
           {section === 'reports' && isAdmin && <AdminSharedSeats onCase={(body) => void openCase(body)} />}
 
+          {section === 'analytics' && <AdminAnalytics />}
+          {section === 'messages' && <AdminMessages key={settingsShown} onDirtyChange={setFormDirty} />}
+          {section === 'team' && <AdminTeam onPlayer={openPlayer} onChanged={() => void loadAttention()} onFindPerson={() => openSection('users')} />}
           {section === 'audit' && <AdminAuditLog />}
           {section === 'snapshots' && <AdminBackups />}
           {section === 'releases' && <AdminReleases />}
@@ -1417,7 +1444,7 @@ export function Admin() {
                         finally { setOpsBusy(false); }
                       }}>Resume tournament</button>
                     )}
-                    <button type="button" className="btn btn-ghost btn-sm" disabled={opsBusy} onClick={async () => {
+                    {isAdmin && <><button type="button" className="btn btn-ghost btn-sm" disabled={opsBusy} onClick={async () => {
                       setOpsBusy(true);
                       try {
                         const r = await api.admin.advanceTournamentLevel(tourneyControlModal.tournament.id);
@@ -1433,7 +1460,7 @@ export function Admin() {
                         toast({ kind: r.ok ? 'success' : 'info', title: r.ok ? 'Snapshot saved' : (r.reason || 'Skipped') });
                       } catch (e: any) { toast({ kind: 'error', title: 'Snapshot failed', body: e?.message }); }
                       finally { setOpsBusy(false); }
-                    }}>Snapshot</button>
+                    }}>Snapshot</button></>}
                   </div>
                   <div className="own-actions" style={{ marginTop: 8 }}>
                     <input className="admin-input" style={{ flex: 1 }} placeholder="Broadcast announcement to all tournament flights…" value={tourneyNotice} onChange={(e) => setTourneyNotice(e.target.value)} />
@@ -1463,7 +1490,7 @@ export function Admin() {
                     {!(tourneyControlModal.entrants || []).length && <tr><td colSpan={4} className="muted" style={{ textAlign: 'center', padding: 10 }}>No entrants.</td></tr>}
                     {(tourneyControlModal.entrants || []).map((e: any) => (
                       <tr key={`${e.user_id}-${e.created_at}`}>
-                        <td><button type="button" className="ma-text-button" onClick={() => setPlayerDrawerId(e.user_id)}>#{e.user_id} · {e.nick || e.login}</button></td>
+                        <td><button type="button" className="ma-text-button" disabled={!areas.some(({ key }) => key === 'users')} onClick={() => setPlayerDrawerId(e.user_id)}>#{e.user_id} · {e.nick || e.login}</button></td>
                         <td className="muted small">{e.entry_id || '—'}</td>
                         <td className="muted small">{fmtLocalDate(e.created_at)}</td>
                         <td>
@@ -1505,6 +1532,7 @@ export function Admin() {
       )}
 
       {record && <AdminRecord key={`${record.kind}-${record.id}`} record={record} hasUnsavedForm={formDirty && sectionOf(record.kind) === section} onClose={() => setRecord(null)} onHand={openHand} onPlayer={openPlayer} onChanged={() => { if (sectionOf(record.kind) === section) setSettingsShown((n) => n + 1); void loadAll(); }} />}
+      {staffing && <StaffDialog person={staffing} onDone={() => void loadAll()} onClose={() => setStaffing(null)} />}
       {banning && <SanctionDialog player={banning} action={banning.banned ? 'unban' : 'ban'} onDone={() => void loadAll()} onClose={() => setBanning(null)} />}
       {handView && <HandEvidence hand={handView} onClose={() => setHandView(null)} onPlayer={isAdmin ? openPlayer : undefined} />}
 
