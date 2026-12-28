@@ -13,7 +13,7 @@ export function fmtLocalDate(value?: string | null): string {
   return Number.isNaN(d.getTime()) ? String(value) : new Intl.DateTimeFormat(appLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(d);
 }
 
-async function req<T>(path: string, options: RequestInit = {}): Promise<T> {
+export async function req<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers: Record<string, string> = { ...(options.headers as Record<string, string>) };
   if (options.body && !headers['content-type']) headers['content-type'] = 'application/json';
   const token = getToken();

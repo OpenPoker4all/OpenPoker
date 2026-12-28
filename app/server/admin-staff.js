@@ -48,7 +48,7 @@ export const staffMayAct = (actor, action, target) =>
 export const mayModerate = (actor, person) =>
   Boolean(actor.is_admin) || Boolean(person?.id && person.id !== actor.id && !person.is_admin && !person.staff_role);
 
-const STAFF_HAND_FIELDS = ['id', 'hand_id', 'hand_no', 'tournament_id', 'table_id', 'table_name', 'game', 'board', 'pot', 'created_at'];
+const STAFF_HAND_FIELDS = ['id', 'hand_id', 'hand_no', 'tournament_id', 'table_id', 'table_name', 'game', 'board', 'pot', 'created_at', 'whole_chips'];
 const STAFF_SEAT_FIELDS = ['id', 'seat', 'nick', 'position', 'stack', 'win', 'isBot'];
 const pick = (row, fields) => Object.fromEntries(fields.filter((field) => field in row).map((field) => [field, row[field]]));
 

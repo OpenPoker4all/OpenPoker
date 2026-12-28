@@ -731,6 +731,7 @@ export class PokerTable {
     this.rake = 0;
     // Blinds in force at the deal; a tournament level change mid-hand must not rewrite this hand's record.
     this.handBlinds = { sb: this.sb, bb: this.bb, ante: this.ante };
+    this.handPosts = null;
 
     for (const s of this.seats) {
       const p = s.player;
@@ -899,6 +900,7 @@ export class PokerTable {
   dealAndOpen() {
     const { postOrder, sbSeat, bbSeat, straddleSeat } = this.pendingDeal;
     this.pendingDeal = null;
+    this.notePosts();
     // deal
     for (let round = 0; round < (this.flip ? 3 : this.holeCount); round++) {
       for (const s of postOrder) {
@@ -915,6 +917,7 @@ export class PokerTable {
         this.commit(p, p.stack);
         p.allIn = p.reveal = true;
       }
+      this.notePosts();
       this.street = 'showdown';
       this.setActor(null);
       this.emit({ type: 'flip_burn' });
@@ -928,6 +931,7 @@ export class PokerTable {
           s.player.allIn = true;
         }
       }
+      this.notePosts();
       this.setActor(null);
       this.runout();
       return;
@@ -947,6 +951,11 @@ export class PokerTable {
     // Pre-flop action starts left of the big blind (or of the straddle when one is posted);
     // with two players that is the small blind, as the rules require.
     this.progress(straddleSeat ? straddleSeat.index : bbSeat.index);
+  }
+
+  /** For the hand history: what stands in front of everyone before the first action (blinds, straddles, forced all-ins). */
+  notePosts() {
+    this.handPosts = this.seats.filter((s) => s.player?.inHand && s.player.bet > 0).map((s) => ({ id: s.player.id, amount: s.player.bet }));
   }
 
   /** Cash games owe a big blind after sitting out (native SitInCommand PostBlinds). */
@@ -2096,6 +2105,7 @@ export class PokerTable {
       heroCards: hero ? hero.cards.map(cardStr).join(' ') : '',
       actions: [...(this.log || [])],
       meta: { button: this.button, tableSeats: this.cfg.seats, ...(this.tournament?.goAwards ? {goAwards:[...this.tournament.goAwards]} : {}), blinds: this.handBlinds || null,
+        ...(this.handPosts ? { posts: this.handPosts } : {}), ...(this.cfg.chip_economy ? { wholeChips: true } : {}),
         ...(this.handBlinds?.ante > 0 ? {anteMode: this.tournament?.anteMode || 'per-player', ...(this.bbAnte ? {bbAnte: {...this.bbAnte}} : {}), ...(this.deadAnte ? {deadAnte: {...this.deadAnte}} : {})} : {}),
         ...(this.spinProduct ? { spin: { productKey: this.spinProduct.key, entryRaw: this.spinProduct.entryRaw,
           startingChips: this.spinStartingChips, multiplier: this.spinMultiplier,

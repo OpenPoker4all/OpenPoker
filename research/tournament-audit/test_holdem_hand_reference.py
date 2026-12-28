@@ -74,4 +74,16 @@ class HandReferenceTest(unittest.TestCase):
         self.assertEqual(checks['sidePotBands'], 3)
         self.assertEqual(checks['oddChipAwards'], 0)
 
+    def test_recorded_blinds_must_match_the_seats_and_sizes(self):
+        blinds, seats = {'sb': 50, 'bb': 100, 'ante': 0}, lambda *ids: [{'id': i, 'seat': i, 'totalBet': 100} for i in ids]
+        check = lambda players, posts, button=0: reference.verify_posts(
+            players, [{'id': i, 'amount': amount} for i, amount in posts], blinds, button, 6, {})
+        check(seats(0, 1, 2), [(1, 50), (2, 100)])
+        check(seats(0, 1), [(0, 50), (1, 100)])  # Two players: the button posts the small blind.
+        check([{'id': 0, 'seat': 0, 'totalBet': 100}, {'id': 1, 'seat': 1, 'totalBet': 30}, {'id': 2, 'seat': 2, 'totalBet': 100}], [(1, 30), (2, 100)])
+        for wrong in ([(0, 50), (1, 100)], [(1, 100), (2, 50)], [(1, 50)], [(1, 50), (2, 80)], [(1, 50), (2, 0)], [(1, 50), (2, 100), (2, 100)]):
+            with self.subTest(wrong=wrong), self.assertRaises(AssertionError):
+                check(seats(0, 1, 2), wrong)
+
+
 if __name__ == '__main__': unittest.main()
