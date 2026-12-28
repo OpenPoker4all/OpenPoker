@@ -1,0 +1,35 @@
+.session-replaced {
+  color-scheme: dark;
+  box-sizing: border-box;
+  width: min(410px, 100vw - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  margin: auto;
+  padding: clamp(20px, 5vw, 32px) clamp(20px, 5vw, 32px) 12px;
+  border: 1px solid #977039;
+  border-radius: 22px;
+  background: radial-gradient(ellipse at top, #302617, transparent 56%), #101011;
+  box-shadow: 0 20px 70px #000b, inset 0 1px #ffdead36;
+  color: #f3cb7c;
+  text-align: center;
+  font: 400 16px/1.5 system-ui, sans-serif;
+}
+.session-replaced::backdrop { background: #050506cc; backdrop-filter: blur(6px); }
+.session-replaced h2 { font-size: clamp(21px, 5vw, 25px); line-height: 1.2; margin: 12px 0; color: #fff4dc; }
+.session-replaced p { margin: 0 auto 16px; color: #e4e0d9; text-wrap: pretty; }
+.session-replaced #session-help { font-size: 14px; color: #c9c3ba; margin-bottom: 22px; }
+.session-replaced button {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  border: 0;
+  border-radius: 12px;
+  font: inherit;
+  font-weight: 650;
+  background: transparent;
+  color: #e7d2ab;
+  cursor: pointer;
+}
+.session-replaced button:first-of-type { background: linear-gradient(#ffe4a0, #dfaa4f); color: #201508; }
+.session-replaced button:focus-visible { outline: 2px solid #fff3d4; outline-offset: 3px; }
+.session-replaced button:hover { filter: brightness(1.12); }
