@@ -63,8 +63,11 @@ export function marketplaceAuthDestination(route: string): string | null {
   return ['marketplace', 'contributor', 'creators', 'organiser', 'support'].includes(destination || '') ? `/${destination}` : null;
 }
 
-/** Only choose a default when sign-in did not interrupt a specific destination. */
-export function signInDestination(route: string, user: { is_admin: boolean; clubs?: { slug: string }[] }, lobby: string): string {
+/** A running table clock takes priority over normal sign-in navigation. */
+export function signInDestination(route: string, user: { is_admin: boolean; activeTableId?: string; clubs?: { slug: string }[] }, lobby: string): string {
+  if (user.activeTableId && TABLE_PATH.test(`/table/${user.activeTableId}`)) {
+    return `/table/${user.activeTableId}?resume=1`;
+  }
   const requested = marketplaceAuthDestination(route);
   if (requested) return requested;
   if (user.is_admin) return '/admin';

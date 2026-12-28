@@ -59,8 +59,8 @@ test('a delayed open from a retired socket cannot mark the table connected or jo
   const messages = [], states = [], current = [];
   const ws = {send: raw => messages.push(JSON.parse(raw))};
   const ref = {current: {}};
-  const notify = (observe = false, quotedRake = null) => open(ws, ref, value => states.push(value), 'fixture', 100, observe, {current:false}, () => false, null, {current:false}, {
-    location: {href: 'https://example.test/#/table/fixture'},
+  const notify = (observe = false, quotedRake = null, search = '') => open(ws, ref, value => states.push(value), 'fixture', 100, observe, {current:false}, () => false, null, {current:false}, {
+    location: {href: 'https://example.test/#/table/fixture' + search},
   }, quotedRake, value => current.push(value));
   notify();
   assert.deepEqual(states, []);
@@ -78,6 +78,8 @@ test('a delayed open from a retired socket cannot mark the table connected or jo
   assert.deepEqual(messages[1].quotedRake, {percent: 3, cap: 200});
   notify(true, {percent: 3, cap: 200});
   assert.equal(messages[2].quotedRake, undefined);
+  notify(false, null, '?resume=1');
+  assert.equal(messages[3].rejoin, true, 'login on a fresh device must never request another buy-in');
 });
 
 test('a watch link stops asking to watch once this tab took a seat there', () => {

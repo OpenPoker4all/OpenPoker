@@ -550,13 +550,14 @@ export function TablePage({ tableId }: { tableId: string }) {
       if (wsRef.current !== ws) return;
       setStateIsCurrent(false);
       setConnected(true);
-      const rejoin = everJoined.current || wasSeatedHere(tableId);
       // A shared link keeps observe=1 in the address after its visitor sits down: a reconnect then
       // asks for that seat back instead of turning the player into a spectator.
       const watching = observe && !wasSeatedHere(tableId);
       const url = new URL(window.location.href);
       const [route, search] = url.hash.split('?');
       const params = new URLSearchParams(search);
+      // A login on another device has no tab memory. Never buy in if the seat expired in transit.
+      const rejoin = params.get('resume') === '1' || everJoined.current || wasSeatedHere(tableId);
       const intent = params.get('spinEntry');
       let spinInsurance = false;
       if (intent) {
@@ -929,7 +930,12 @@ export function TablePage({ tableId }: { tableId: string }) {
       if (badBeatTimer.current) clearTimeout(badBeatTimer.current);
       badBeatTimer.current = setTimeout(() => setBadBeat(null), BAD_BEAT_BANNER_MS);
     } else if (evt.type === 'left_after_hand') {
-      if (evt.playerId === user?.id) toast({ kind: 'info', title: 'Left the table', body: 'The hand is over: your chips went back to your balance.' });
+      if (evt.playerId === user?.id) {
+        leftTable.current = true;
+        clearSeatedHere(tableId);
+        toast({ kind: 'info', title: 'Left the table', body: 'The hand is over: your chips went back to your balance.' });
+        navigate('/');
+      }
     } else if (evt.type === 'sit_out_expired') {
       if (evt.playerId === user?.id) toast({ kind: 'info', title: 'Seat released', body: 'You have been removed from your seat: your sit-out time ran out.' });
     } else if (evt.type === 'blinds_up') {
