@@ -8,7 +8,7 @@ import { playMoney } from '../../lib/tournamentMoney';
 import { casinoSound, type Cue, type World } from '../audio/casinoSound';
 import { FxCanvas, type FxHandle } from '../fx/FxCanvas';
 import type { Emit } from '../fx/particles';
-import { countUpMs, isCelebration, winTier, type WinTier } from '../logic/win';
+import { countUpMs, isCelebration, showsWin, winTier, type WinTier } from '../logic/win';
 import { WORLDS } from '../worlds';
 import { CountUp } from './CountUp';
 import { WinBanner, type WinShown } from './WinBanner';
@@ -16,15 +16,18 @@ import '../casino.css';
 import '../casino-tables.css';
 
 export type StageHandle = Readonly<{
-  /** Shows a finished round: a win moment above the stake, a quiet line otherwise. Resolves when play can go on. */
-  finish: (r: Readonly<{ payout: number; stake: number; title?: string; cue?: Cue }>) => Promise<WinTier>;
+  /**
+   * Shows a finished round: a win moment above the stake, a quiet line otherwise. Resolves when play can go on.
+   * `anyPayout` also shows the amount, without the fanfare, when less than the stake came back.
+   */
+  finish: (r: Readonly<{ payout: number; stake: number; title?: string; cue?: Cue; anyPayout?: boolean }>) => Promise<WinTier>;
   burst: (e: Emit) => void;
   dismiss: () => void;
 }>;
 
 const TIER_INDEX: Readonly<Partial<Record<WinTier, 0 | 1 | 2 | 3>>> = Object.freeze({ win: 0, great: 1, big: 2, mega: 3 });
 const COINS: Readonly<Partial<Record<WinTier, number>>> = Object.freeze({ win: 14, great: 34, big: 70, mega: 130 });
-const HOLD_MS: Readonly<Partial<Record<WinTier, number>>> = Object.freeze({ win: 1300, great: 2100, big: 3900, mega: 5600 });
+const HOLD_MS: Readonly<Partial<Record<WinTier, number>>> = Object.freeze({ back: 1800, win: 1300, great: 2100, big: 3900, mega: 5600 });
 const TABLE_NAV = Object.freeze([
   { key: 'lobby', label: 'Lobby' }, { key: 'roulette', label: 'Roulette' }, { key: 'blackjack', label: 'Blackjack' }, { key: 'crash', label: 'Crash' },
   { key: 'baccarat', label: 'Baccarat' }, { key: 'dragontiger', label: 'Dragon Tiger' }, { key: 'sicbo', label: 'Sic Bo' },
@@ -65,21 +68,22 @@ export const GameStage = forwardRef<StageHandle, Props>(function GameStage({ wor
   useImperativeHandle(ref, () => ({
     burst: (e) => fx.current?.burst(e),
     dismiss,
-    finish: ({ payout, stake, title: words, cue }) => {
+    finish: ({ payout, stake, title: words, cue, anyPayout = false }) => {
       release.current();
       const tier = winTier(payout, stake);
-      if (!isCelebration(tier)) {
-        casinoSound.play(tier === 'back' ? 'push' : 'lose', { volume: 0.45 });
-        return Promise.resolve(tier);
-      }
-      casinoSound.play(cue ?? winCue(world, tier));
+      const celebrate = isCelebration(tier);
+      if (celebrate) casinoSound.play(cue ?? winCue(world, tier));
+      else casinoSound.play(tier === 'back' ? 'push' : 'lose', { volume: 0.45 });
+      if (!showsWin(tier, anyPayout)) return Promise.resolve(tier);
       if (tier === 'big' || tier === 'mega') casinoSound.play('coin-shower', { volume: 0.6, delay: 0.8 });
       count.current += 1;
-      setWin({ id: count.current, tier, payout, stake, title: words ?? look.words[TIER_INDEX[tier] ?? 0] });
+      setWin({ id: count.current, tier, payout, stake, showStake: anyPayout, title: words ?? (celebrate ? look.words[TIER_INDEX[tier] ?? 0] : 'Winnings') });
       const coins = COINS[tier] ?? 0;
-      fx.current?.burst({ kind: 'spark', x: 0.5, y: 0.45, count: coins });
-      fx.current?.burst({ kind: 'coin', x: 0.5, y: 0.55, count: Math.round(coins / 2), angle: -90, spread: 110 });
-      if (tier !== 'win') [0.08, 0.92].forEach((x) => fx.current?.burst({ kind: 'coin', x, y: 0.95, count: Math.round(coins / 3), angle: x < 0.5 ? -68 : -112, spread: 36, power: 1.25 }));
+      if (celebrate) {
+        fx.current?.burst({ kind: 'spark', x: 0.5, y: 0.45, count: coins });
+        fx.current?.burst({ kind: 'coin', x: 0.5, y: 0.55, count: Math.round(coins / 2), angle: -90, spread: 110 });
+        if (tier !== 'win') [0.08, 0.92].forEach((x) => fx.current?.burst({ kind: 'coin', x, y: 0.95, count: Math.round(coins / 3), angle: x < 0.5 ? -68 : -112, spread: 36, power: 1.25 }));
+      }
       return new Promise((done) => {
         const timer = window.setTimeout(() => release.current(), Math.max(HOLD_MS[tier] ?? 0, countUpMs(tier) + 500));
         release.current = () => { window.clearTimeout(timer); release.current = () => {}; setWin(null); done(tier); };

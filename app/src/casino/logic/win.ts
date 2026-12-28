@@ -1,4 +1,4 @@
-// How a result is celebrated. Getting back no more than the stake is never shown as a win.
+// How a result is celebrated. Getting back no more than the stake gets no fanfare; a game may still show the amount.
 
 export type WinTier = 'none' | 'back' | 'win' | 'great' | 'big' | 'mega';
 
@@ -16,6 +16,8 @@ export function winTier(payout: number, stake: number): WinTier {
 }
 
 export const isCelebration = (tier: WinTier): boolean => tier !== 'none' && tier !== 'back';
+/** Whether the win pop-up opens. `anyPayout` opens it for a payout at or below the stake too. */
+export const showsWin = (tier: WinTier, anyPayout: boolean): boolean => isCelebration(tier) || (anyPayout && tier === 'back');
 
 const COUNT_MS: Readonly<Record<WinTier, number>> = Object.freeze({ none: 0, back: 250, win: 700, great: 1400, big: 2800, mega: 4200 });
 export const countUpMs = (tier: WinTier): number => COUNT_MS[tier];

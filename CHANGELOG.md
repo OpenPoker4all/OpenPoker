@@ -1,3 +1,9 @@
+## See what every roulette spin paid
+
+- **Every payout opens the win pop-up,** even when it is less than the bet. It shows the winnings, the bet and the net.
+- **Your spins.** Roulette lists your last 50 spins with the number, bet, winnings and net. The list stays after a
+  reload and starts with the first spin after this update.
+
 ## One card per creator
 
 - **DansiDanutz appears once on the Creators page.** The founding card now also lists Rake Lab from the creator's
