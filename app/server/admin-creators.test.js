@@ -80,6 +80,7 @@ function makeHarness(t, initialIso = '2026-12-10T12:00:00.000Z') {
     env,
     now: () => nowMs,
   });
+  const setNow = (iso) => { nowMs = Date.parse(iso); };
 
   async function call(method, path, body = undefined) {
     lastRes = null;
@@ -90,7 +91,7 @@ function makeHarness(t, initialIso = '2026-12-10T12:00:00.000Z') {
     return { handled, status: lastRes?.status ?? res.status, data: lastRes?.data ?? res.data };
   }
 
-  return { db, call, commerce, pub1, pub2, env, settings };
+  return { db, call, commerce, pub1, pub2, env, settings, setNow };
 }
 
 test('diagnoseCreatorCheckout catches every blocker and confirms ready when satisfied', () => {
@@ -191,4 +192,33 @@ test('creator publisher merchant ID repair enforces awaiting_payment safeguard a
 
   const audits = h.db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action IN ('admin_creator_publisher','admin_creator_membership','admin_creator_offer_revoke')").get();
   assert.equal(audits.n, 3);
+});
+
+test('a sale counts in the month its payment was recorded, and a refund in its own month', async (t) => {
+  const h = makeHarness(t, '2026-10-31T23:50:00.000Z');
+  const months = async () => (await h.call('GET', '/api/admin/creators/2')).data.money.sales;
+  const order = (key) => {
+    const made = h.commerce.reserveOrder({ productId: 'plugin-one', buyerUserId: 4, idempotencyKey: key });
+    const evidence = { providerOrderId: `provider-${key}`, merchantId: UUID_1, network: 'polygon', token: 'USDT', amountBaseUnits: '25000000' };
+    h.commerce.bindPayment({ orderId: made.id, ...evidence, actor: 'system:test' });
+    return { id: made.id, pay: (paidAt) => h.commerce.settleOrder({ ...evidence, paymentId: `payment-${key}`, paidAt, actor: 'system:test' }) };
+  };
+  const sale = order('order-one'), late = order('order-two');
+  assert.deepEqual(await months(), []);
+
+  h.setNow('2026-11-01T00:05:00.000Z');
+  assert.equal(sale.pay('2026-11-01T00:04:00.000Z').order.status, 'paid');
+  const [november] = await months();
+  assert.equal(november.month, '2026-11');
+  assert.equal(november.in + november.out, 2500);
+  assert.equal((await months()).length, 1);
+
+  h.setNow('2026-11-20T12:00:00.000Z'); // Too late for its quote: money to look at, never a sale.
+  assert.equal(late.pay('2026-11-20T11:59:00.000Z').order.status, 'payment_review');
+  h.setNow('2026-12-02T12:00:00.000Z');
+  h.commerce.refundOrder({ orderId: late.id, refundReference: 'refund-late', actor: 'operator:1' });
+  assert.deepEqual(await months(), [november]);
+
+  h.commerce.refundOrder({ orderId: sale.id, refundReference: 'refund-sale', actor: 'operator:1' });
+  assert.deepEqual(await months(), [{ month: '2026-12', in: -november.in, out: -november.out }, november]);
 });

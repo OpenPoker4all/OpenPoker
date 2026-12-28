@@ -54,6 +54,8 @@ export type AdminAttention = {
   openApprovals?: number | null;
   openAppeals?: number | null;
   fairPlaySignals?: number | null;
+  staffReviews?: number | null;
+  clubsEnding?: number | null;
 };
 
 /** A Help & Support request as staff see it. */

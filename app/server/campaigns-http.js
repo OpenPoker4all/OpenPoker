@@ -12,7 +12,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { changedFields } from './admin-history.js';
-import { CAMPAIGN_FIELDS, TEXT_FIELDS, parseCampaign, promisedAs, startError, timeOf } from './campaign-rules.js';
+import { CAMPAIGN_FIELDS, TEXT_FIELDS, needsHistory, parseCampaign, promisedAs, startError, timeOf } from './campaign-rules.js';
 import { toStrictInt } from './validate.js';
 
 const JOIN = /^\/api\/campaigns\/([\w-]{1,40})\/join$/;
@@ -23,7 +23,6 @@ const MAX_LISTED = 500;
 const NOT_READY = 'The history of older hands is still being prepared. Try again in a few minutes.';
 
 const refuse = (status, error, code) => { throw Object.assign(new Error(error), { refusal: { status, body: { error, ...(code ? { code } : {}) } } }); };
-const needsHistory = (campaign) => campaign.audience === 'returning' || campaign.audience === 'active';
 
 export function createCampaignRoutes({ db, json, readBody, requireAdmin, requireUser, viewerOf, campaigns, issue, isConfirmed, now = Date.now }) {
   const audit = (actor, action, detail) => db.prepare('INSERT INTO audit_log (actor, action, detail) VALUES (?,?,?)').run(actor.login, action, JSON.stringify(detail));

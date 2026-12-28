@@ -2,6 +2,7 @@
 import { FormEvent, useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { adminControlApi, type SanctionAction } from '../../lib/admin-control-api';
 import { GRANT_REASON_MAX, GRANT_REASON_MIN } from '../../lib/grantReason';
+import { STAFF_BAN_DAYS } from '../../lib/adminForms';
 import { useApp } from '../../lib/store';
 import { errorText, useLoaded } from '../../lib/useLoaded';
 import { fmtLocalDate } from '../../lib/admin-owner-api';
@@ -19,7 +20,8 @@ type Props = { player: { id: number; nick: string }; action: SanctionAction; cas
 
 /** Warn, ban or unban one player, with an internal reason and what the player is told. */
 export function SanctionDialog({ player, action, caseId, onDone, onClose }: Props) {
-  const { toast } = useApp();
+  const { toast, user } = useApp();
+  const lengths = user?.is_admin ? LENGTHS : LENGTHS.filter(([value]) => value > 0 && value <= STAFF_BAN_DAYS);
   const dialog = useRef<HTMLDialogElement>(null);
   const [reason, setReason] = useState('');
   const [message, setMessage] = useState('');
@@ -50,15 +52,15 @@ export function SanctionDialog({ player, action, caseId, onDone, onClose }: Prop
         <h3 id="sanction-title">{text.title}</h3>
         <p><b translate="no">{player.nick}</b> <span className="muted small">#{player.id}</span></p>
         <p className="muted small">{text.about}</p>
-        {now?.banned && <p className="own-notice warn" role="status"><span>This player is already banned.</span> {running?.ends_at ? <><span>The ban ends</span> {fmtLocalDate(running.ends_at)}.</> : <span>The ban has no end.</span>} <span>What you choose here replaces it.</span></p>}
+        {now?.banned && <p className="own-notice warn" role="status"><span>This player is already banned.</span> {running?.ends_at ? <><span>The ban ends</span> {fmtLocalDate(running.ends_at)}.</> : <span>The ban has no end.</span>} {user?.is_admin ? <span>What you choose here replaces it.</span> : <span>Only an administrator can change it.</span>}</p>}
         {nowError && <p className="own-notice err" role="alert">{nowError} <button type="button" className="ma-text-button" onClick={() => void reload()}>Try again</button></p>}
-        {action === 'ban' && <label className="own-field"><span>How long</span><select required disabled={!now} value={length ?? ''} onChange={(e) => setDays(Number(e.target.value))}>{length === null && <option value="">Choose…</option>}{LENGTHS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>}
-        <label className="own-field"><span>Reason, only for administrators</span><input required autoFocus minLength={GRANT_REASON_MIN} maxLength={GRANT_REASON_MAX} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+        {action === 'ban' && <label className="own-field"><span>How long</span><select required disabled={!now} value={length ?? ''} onChange={(e) => setDays(Number(e.target.value))}>{length === null && <option value="">Choose…</option>}{lengths.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>}
+        <label className="own-field"><span>Reason, not shown to the player</span><input required autoFocus minLength={GRANT_REASON_MIN} maxLength={GRANT_REASON_MAX} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
         {action !== 'unban' && <label className="own-field"><span>{action === 'warn' ? 'Message to the player' : 'Message to the player (optional)'}</span><textarea rows={4} required={action === 'warn'} minLength={3} maxLength={400} value={message} onChange={(e) => setMessage(e.target.value)} /></label>}
         {error && <p className="own-notice err" role="alert">{error}</p>}
         <div className="confirm-login-actions">
           <button type="button" className="btn btn-dark" onClick={onClose}>Cancel</button>
-          <button className="btn btn-red" disabled={isBusy || (action === 'ban' && !now)}>{text.button}</button>
+          <button className="btn btn-red" disabled={isBusy || (action === 'ban' && (!now || (now.banned && !user?.is_admin)))}>{text.button}</button>
         </div>
       </form>
     </dialog>

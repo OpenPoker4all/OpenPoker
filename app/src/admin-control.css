@@ -35,4 +35,31 @@
 .case-note { white-space: pre-wrap; }
 .sanction-dialog form { display: grid; gap: 12px; }
 .sanction-dialog form > * { margin: 0; }
+.control-form { grid-template-columns: minmax(0, 1fr); }
 .own-notice.warn { background: #2e2512; border: 1px solid #9a7630; color: #ffe0a3; }
+.staff-roles { display: grid; gap: 2px; margin: 0; padding: 0; border: 0; }
+.staff-roles legend { margin-bottom: 6px; padding: 0; font-size: 12px; color: #a9a59b; }
+.staff-roles label { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding: 8px 10px; border: 1px solid transparent; border-radius: 8px; box-sizing: border-box; cursor: pointer; }
+.staff-roles label:hover { background: #221f17; }
+.staff-roles label:has(input:checked) { border-color: #a87b29; background: #1b1812; }
+.staff-dialog .staff-roles input { flex: none; width: auto; margin: 3px 0 0; accent-color: #d9a441; }
+.staff-roles small { display: block; margin-top: 2px; font-size: 12px; line-height: 1.4; color: #b9b5aa; }
+.staff-dialog form { max-height: calc(100dvh - 60px); overflow-y: auto; }
+.staff-person { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; }
+.staff-person > div:first-child { flex: 1 1 320px; min-width: 0; }
+.message-text { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 70ch; }
+.message-form .message-language { width: 100%; max-width: 640px; }
+.message-form .message-language p { margin: 4px 0 0; }
+.control-form .message-add { max-width: 280px; }
+.analytics-numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px; }
+.analytics-numbers h3 { font-size: 13px; font-weight: 600; color: #c7c4bc; }
+.analytics-total { margin: 0; font-size: 32px; line-height: 1.1; font-weight: 700; color: #f5dfb0; font-variant-numeric: tabular-nums; }
+.day-bars { margin-top: 14px; }
+.day-bars p { margin: 0 0 6px; }
+.day-bars-plot { display: flex; align-items: stretch; border-bottom: 1px solid #3c3d45; touch-action: pan-y; }
+.day-bars-plot:focus-visible { outline: 2px solid #f4d68d; outline-offset: 4px; }
+.day-bars-plot > span { flex: 1 1 0; min-width: 0; display: flex; align-items: flex-end; justify-content: center; }
+.day-bars-plot i { display: block; width: calc(100% - 2px); max-width: 24px; border-radius: 4px 4px 0 0; background: #c98f2c; }
+.day-bars-plot .is-picked i { background: #f4d68d; }
+.day-bars .day-bars-ends { display: flex; justify-content: space-between; margin: 4px 0 0; }
+.support-late { color: #ffb4a8; font-weight: 600; }

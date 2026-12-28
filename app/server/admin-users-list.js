@@ -13,6 +13,8 @@
  * showing one page. Admin-only; the `/api/admin` network gate in index.js runs first.
  */
 
+import { seesContact, staffUser } from './admin-staff.js';
+
 const ROUTE = '/api/admin/users';
 export const DEFAULT_LIMIT = 50;
 export const MAX_LIMIT = 200;
@@ -65,16 +67,16 @@ const EXACT_ID = /^#?(\d{1,15})$/; // Players are told to send their account ID,
 const exactId = (q) => Number(EXACT_ID.exec(q)?.[1] ?? 0);
 const escapeLike = (s) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 
-function whereClause({ q, status }) {
+function whereClause({ q, status, isEmailHidden }) {
   const where = ['deleted_at IS NULL'];
   const params = [];
   if (STATUS_SQL[status]) where.push(STATUS_SQL[status]);
   if (q) {
     const id = exactId(q);
     if (id) params.push(id);
-    where.push(`(${id ? 'id = ? OR ' : ''}login LIKE ? ESCAPE '\\' OR nick LIKE ? ESCAPE '\\' OR COALESCE(email, '') LIKE ? ESCAPE '\\')`);
+    where.push(`(${id ? 'id = ? OR ' : ''}login LIKE ? ESCAPE '\\' OR nick LIKE ? ESCAPE '\\'${isEmailHidden ? '' : " OR COALESCE(email, '') LIKE ? ESCAPE '\\'"})`);
     const pattern = `%${escapeLike(q)}%`;
-    params.push(pattern, pattern, pattern);
+    params.push(pattern, pattern, ...(isEmailHidden ? [] : [pattern]));
   }
   return { sql: `WHERE ${where.join(' AND ')}`, params };
 }
@@ -107,12 +109,13 @@ export function createAdminUsersListRoute({ db, json, requireAdmin, publicUser }
   /** Handle GET /api/admin/users. Returns false when the request is not for it. */
   return function handle(req, res, url) {
     if (url.pathname !== ROUTE) return false;
-    if (!requireAdmin(req, res)) return true;
+    const actor = requireAdmin(req, res);
+    if (!actor) return true;
     if (req.method !== 'GET') { json(res, 405, { error: 'method not allowed' }); return true; }
     const parsed = parseUsersQuery(url.searchParams);
     if (!parsed.ok) { json(res, 400, { error: parsed.error }); return true; }
-    const { rows, total } = listUsers(db, parsed.filters);
-    json(res, 200, { users: rows.map(publicUser), total, filters: parsed.filters, activeAdmins: countActiveAdmins(db) });
+    const { rows, total } = listUsers(db, { ...parsed.filters, isEmailHidden: !seesContact(actor) });
+    json(res, 200, { users: rows.map((row) => staffUser(actor, publicUser(row))), total, filters: parsed.filters, activeAdmins: countActiveAdmins(db) });
     return true;
   };
 }

@@ -230,3 +230,15 @@ test('admin club profile update rescues subdomain slug bypassing 7-day cooldown 
   assert.equal(crownOff.data.series.enabled, 0);
   assert.equal(h.db.prepare('SELECT enabled FROM sunday_crown_series WHERE owner_id = 2').get().enabled, 0);
 });
+
+test('a club shows its money by month and how it is doing', async (t) => {
+  const h = makeHarness(t);
+  h.db.prepare("INSERT INTO organizer_billing_ledger (user_id, kind, amount_cents, reference, created_at) VALUES (2, 'credit_topup', 2000, 'a', '2026-12-01T00:00:00.000Z'), (2, 'membership', -900, 'b', '2026-12-02T00:00:00.000Z')").run();
+  const { data } = await h.call('GET', '/api/admin/organizers/2');
+  assert.deepEqual(data.money.service, [{ month: '2026-12', in: 2000, out: 900 }]);
+  assert.equal(data.organizer.health.level, 'watch');
+  assert.ok(data.organizer.health.warnings.some(({ code, count }) => code === 'members_waiting' && count === 1));
+  h.advanceDays(5);
+  const soon = (await h.call('GET', '/api/admin/organizers/2')).data.organizer.health;
+  assert.equal(soon.level, 'risk', 'the renewal has no money behind it');
+});

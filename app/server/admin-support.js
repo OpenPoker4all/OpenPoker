@@ -2,12 +2,15 @@
 // Super Admin Player 360°, Live Table & Tournament Rescue, Sunday Crown, Attention Queue, and Stuck Flows Resolution.
 import { recentHandsOf } from './admin-hands.js';
 import { randomUUID } from 'node:crypto';
-import { staffDossier } from './admin-staff.js';
+import { staffDossier, mayModerate, STAFF_REFUSED } from './admin-staff.js';
 import { listStuckFlows } from './admin-stuck-flows.js';
 import { changeEntry, isShortDeckBounty } from './short-deck-bounty.js';
 import { usesFormatPlayWallet } from './play-wallet.js';
 import { ensureTicketTable } from './typed-tickets.js';
 import { ensureClubEntryRefunds } from './club-entry-refund.js';
+import { membershipSource } from './owner-waiver.js';
+import { WARN_DAYS } from './partner-health.js';
+import { staffReviewsDue } from './staff-access.js';
 
 const RECENT_HANDS = 20;
 
@@ -147,7 +150,7 @@ export function createAdminSupportRoutes({
 
         json(res, 200, {
           checkedAt: nowIso,
-          openReports: countOrUnknown(db, "SELECT COUNT(*) AS n FROM reports WHERE status = 'open'"),
+          openReports: countOrUnknown(db, `SELECT COUNT(*) AS n FROM reports r ${actor.is_admin ? '' : 'JOIN users u ON u.id = r.target_id AND u.is_admin = 0 AND u.staff_role IS NULL '}WHERE r.status = 'open'`),
           pendingMarketplaceRequests: countOrUnknown(db, "SELECT COUNT(*) AS n FROM marketplace_requests WHERE status = 'pending'"),
           pendingCreatorSubmissions: countOrUnknown(db, "SELECT COUNT(*) AS n FROM contributor_submissions WHERE status = 'submitted'"),
           pendingPublishers: countOrUnknown(db, "SELECT COUNT(*) AS n FROM marketplace_publishers WHERE status = 'pending'"),
@@ -169,6 +172,11 @@ export function createAdminSupportRoutes({
             openApprovals: countOrUnknown(db, "SELECT COUNT(*) AS n FROM approval_requests WHERE status = 'open' AND created_at >= ?", `${nowIso.slice(0, 10)}T00:00:00.000Z`),
             openAppeals: countOrUnknown(db, "SELECT COUNT(*) AS n FROM sanctions WHERE appeal_status = 'open'"),
             fairPlaySignals: countOrUnknown(db, "SELECT COUNT(*) AS n FROM fair_signals WHERE status = 'open' AND strength > 1"),
+            staffReviews: staffReviewsDue(now()),
+            clubsEnding: countOrUnknown(db, `SELECT COUNT(*) AS n FROM ${membershipSource(db)} m JOIN users u ON u.id = m.user_id AND u.banned = 0 AND u.deleted_at IS NULL
+              LEFT JOIN organizer_auto_renewals r ON r.user_id = m.user_id LEFT JOIN organizer_billing_accounts a ON a.user_id = m.user_id
+              WHERE m.role = 'organizer' AND m.active = 1 AND julianday(m.expires_at) > julianday(?) AND julianday(m.expires_at) <= julianday(?)
+                AND (r.user_id IS NULL OR COALESCE(a.balance_cents, 0) < r.price_cents)`, nowIso, new Date(nowMs + WARN_DAYS * 86_400_000).toISOString()),
           } : {}),
           openSupportRequests: countOrUnknown(db, "SELECT COUNT(*) AS n FROM support_requests WHERE status = 'open'"),
         });
@@ -180,6 +188,8 @@ export function createAdminSupportRoutes({
         const userId = Number(matchUserDetails[1]);
         const row = safeGet(db, 'SELECT * FROM users WHERE id = ? AND deleted_at IS NULL', userId);
         if (!row) fail('User not found.', 404);
+        // A colleague's page would show who reported them, and an administrator's their money.
+        if (!mayModerate(actor, row)) fail(STAFF_REFUSED, 403);
         const nowIso = new Date(now()).toISOString();
         const orgMem = safeGet(db, "SELECT active, expires_at FROM organizer_billing_memberships WHERE user_id = ? AND role = 'organizer'", userId);
         const creMem = safeGet(db, "SELECT active, expires_at FROM organizer_billing_memberships WHERE user_id = ? AND role = 'contributor'", userId);
@@ -261,7 +271,7 @@ export function createAdminSupportRoutes({
           FROM reports r
           LEFT JOIN users ru ON ru.id = r.reporter_id
           LEFT JOIN users tu ON tu.id = r.target_id
-          WHERE r.reporter_id = ? OR r.target_id = ?
+          WHERE (r.reporter_id = ? OR r.target_id = ?)${actor.is_admin ? '' : ' AND tu.is_admin = 0 AND tu.staff_role IS NULL'}
           ORDER BY r.id DESC
           LIMIT 30
         `, userId, userId);
@@ -292,7 +302,7 @@ export function createAdminSupportRoutes({
           nervixPayConnection,
         };
         readLog?.viewed(actor, 'view_player', `user ${userId}`);
-        json(res, 200, actor.is_admin ? dossier : staffDossier(dossier));
+        json(res, 200, actor.is_admin ? dossier : staffDossier(dossier, actor));
         return true;
       }
 
@@ -382,8 +392,9 @@ export function createAdminSupportRoutes({
         if (!sender) return true;
         if (sender.chat_muted) fail('Chat is muted for this account, so it cannot send messages.', 403);
         const text = reqText(body?.message, 'Message', 1, 500);
-        const target = safeGet(db, 'SELECT id, nick, deleted_at FROM users WHERE id = ?', userId);
+        const target = safeGet(db, 'SELECT id, nick, is_admin, staff_role, deleted_at FROM users WHERE id = ?', userId);
         if (!target || target.deleted_at) fail('Recipient not found.', 404);
+        if (!mayModerate(sender, target)) fail(STAFF_REFUSED, 403);
         const info = db.prepare('INSERT INTO direct_messages (from_id, to_id, body) VALUES (?, ?, ?)').run(actor.id, userId, text);
         const messageId = Number(info.lastInsertRowid);
         notifyUser?.(userId, { type: 'dm', from_id: actor.id, nick: actor.nick, messageId });
@@ -521,6 +532,7 @@ export function createAdminSupportRoutes({
         const id = decodeURIComponent(matchTourneyPause[1]);
         const op = matchTourneyPause[2];
         const body = await readBody(req);
+        if (!requireAdmin(req, res)) return true; // The role may have been taken away while the body arrived.
 
         if (op === 'pause' || op === 'resume') {
           const room = tournamentRooms?.get?.(id);

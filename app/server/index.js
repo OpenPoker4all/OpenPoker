@@ -126,6 +126,9 @@ import { CLOSE_CHECK_MS, createDailyClose } from './daily-close.js';
 import { FIRST_SCAN_MS, SCAN_EVERY_MS, createFairPlay, ensureFairPlay } from './fair-play.js';
 import { createSanctions } from './sanctions.js';
 import { createCampaigns } from './campaigns.js';
+import { ensureWalletIndex, newestOfEachWallet } from './wallet-history.js';
+import { createAnalyticsRoute } from './analytics-read.js';
+import { createBroadcasts } from './broadcasts.js';
 import { createCampaignRoutes } from './campaigns-http.js';
 import { HAND_WHOLE_CHIPS } from './chip-units.js';
 import { createUndoRoute, withUndo } from './control-undo.js';
@@ -257,7 +260,8 @@ import { flipEntrySummary, flipFlights, paidFlipPrizePool, registerFlipPlayStack
 import { chipEventRevision, canRestoreChipEvent, pauseChipEvent } from './organizer-chip-checkpoint.js';
 import * as adminWaitlist from './admin-waitlist.js';
 import { setAdminRole } from './admin-roles.js';
-import { mayModerate, setStaffRole, STAFF_KEY_REFUSED, STAFF_REFUSED, staffHand, staffMayAct, staffMayCall, staffMayUseKey } from './admin-staff.js';
+import { mayModerate, setStaffRole, STAFF_KEY_REFUSED, STAFF_REFUSED, staffHand, staffMayAct, staffMayCall, staffMayUseKey, isStaffExport, staffEventRefusal } from './admin-staff.js';
+import { createStaffAccessRoute, endStaffAccess, staffReviewsDue } from './staff-access.js';
 import { setUserFields } from './admin-user-edit.js';
 import { BATTLE_ROYALE_GAME, BATTLE_ROYALE_UNAVAILABLE, isBattleRoyale } from './battleroyale.js';
 import { CASHDROP_SETTING_KEYS, createCashDropLedger, createRushPool, readCashDropConfig, rushSeatElsewhere } from './rush-pool.js';
@@ -564,9 +568,12 @@ function requireAdmin(req, res) {
   const key = operatorListener?.holderOf(req);
   if (key && !key.owner && !staffMayUseKey(u, key.userId)) { json(res, 403, { error: STAFF_KEY_REFUSED }); return null; }
   if (u.is_admin) return u;
-  if (!u.staff_role) { json(res, 403, { error: 'admin only' }); return null; }
-  if (staffMayCall(u.staff_role, req.method, new URL(req.url, 'http://localhost').pathname)) return u;
-  json(res, 403, { error: STAFF_REFUSED });
+  const role = u.staff_role && endStaffAccess() ? db.prepare('SELECT staff_role FROM users WHERE id = ?').get(u.id)?.staff_role : u.staff_role;
+  if (!role) { json(res, 403, { error: 'admin only' }); return null; }
+  const url = new URL(req.url, 'http://localhost');
+  const refusal = !staffMayCall(role, req.method, url.pathname) || isStaffExport(url) ? STAFF_REFUSED : staffEventRefusal(u, req.method, url.pathname);
+  if (!refusal) return u;
+  json(res, 403, { error: refusal });
   return null;
 }
 
@@ -1130,6 +1137,7 @@ const handleUndoRoute = createUndoRoute({
   db, json, requireAdmin, addTransaction, settings: handleAdminSettingsRoute.store, issue: issueLimits, isConfirmed,
 });
 ensureAuditTargets(db);
+ensureWalletIndex(db);
 const handleAdminTimelineRoute = createAdminTimelineRoute({ db, json, requireAdmin, readLog });
 const handleAdminVersionsRoute = createAdminVersionsRoute({ db, json, requireAdmin, settings: handleAdminSettingsRoute.store, casino: () => readCasinoConfig(getSetting) });
 const handleAdminFindRoute = createAdminFindRoute({ db, json, requireAdmin, settingKeys: () => Object.keys(handleAdminSettingsRoute.store.read()) });
@@ -1142,20 +1150,27 @@ const dailyClose = createDailyClose({ db, json, readBody, requireAdmin });
 setInterval(() => { dailyClose.closeWhenDue().catch((error) => console.error('daily close failed, will retry', error)); }, CLOSE_CHECK_MS).unref();
 ensureFairPlay(db);
 const sanctions = createSanctions({
-  db, json, readBody, requireAdmin,
+  db, json, readBody, requireAdmin, mayUseCase: (actor, caseId) => fairPlay.mayUse(actor, caseId),
   lock: (userId) => { revokeSessions('user_id = ?', userId); removeFromLiveTables(userId, 'Account locked'); },
   send: (actor, userId, text) => {
     const { lastInsertRowid } = db.prepare('INSERT INTO direct_messages (from_id, to_id, body) VALUES (?,?,?)').run(actor.id, userId, text);
     notifyUser(userId, { type: 'dm', from_id: actor.id, nick: actor.nick, messageId: Number(lastInsertRowid) });
   },
 });
+const STAFF_SWEEP_MS = 60_000;
+const handleStaffAccessRoute = createStaffAccessRoute({ json, requireAdmin });
+setInterval(() => { try { endStaffAccess(); } catch (error) { console.error('staff access sweep failed, will retry', error); } }, STAFF_SWEEP_MS).unref();
 const fairPlay = createFairPlay({ db, json, readBody, requireAdmin, sanctions });
 const scanFairPlay = () => { fairPlay.scan().catch((error) => console.error('fair play scan failed, will retry', error)); };
 setTimeout(scanFairPlay, FIRST_SCAN_MS).unref();
 setInterval(scanFairPlay, SCAN_EVERY_MS).unref();
 const CAMPAIGN_SWEEP_MS = 15_000;
+const BROADCAST_SWEEP_MS = 5_000;
 setInterval(() => { try { sanctions.sweep(); } catch (error) { console.error('ban sweep failed, will retry', error); } }, CAMPAIGN_SWEEP_MS).unref();
 setInterval(() => { try { campaigns.sweep(); } catch (error) { console.error('campaign sweep failed, will retry', error); } }, CAMPAIGN_SWEEP_MS).unref();
+const broadcasts = createBroadcasts({ db, json, readBody, requireAdmin, campaigns, notify: notifyUser });
+setInterval(() => { try { broadcasts.sweep(); } catch (error) { console.error('message sweep failed, will retry', error); } }, BROADCAST_SWEEP_MS).unref();
+const handleAnalyticsRoute = createAnalyticsRoute({ db, json, requireAdmin });
 const handleCampaignRoute = createCampaignRoutes({
   db, json, readBody, requireAdmin, requireUser, campaigns, issue: issueLimits, isConfirmed, viewerOf: (req) => { const user = userByToken(tokenFrom(req)); return user && !publicUser(user).is_guest ? user : null; }, // A guest sees what a visitor sees.
 });
@@ -5177,8 +5192,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/cashier') {
       const u = requireUser(req, res); if (!u) return;
       // Up to 100 of each wallet, so a run of gems or tickets does not push the chips out of the list.
-      const tx = db.prepare(`SELECT * FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY currency ORDER BY id DESC) AS place
-        FROM (SELECT * FROM transactions WHERE user_id = ? ORDER BY id DESC LIMIT 2000)) WHERE place <= 100 ORDER BY id DESC`).all(u.id).map(({ place, ...row }) => row);
+      const tx = newestOfEachWallet(db, u.id);
       const claimed = new Set(db.prepare('SELECT claim_key FROM bonus_claims WHERE user_id = ?').all(u.id).map((r) => r.claim_key));
       const day = new Date().toISOString().slice(0, 10);
       const weekKey = `reload:${isoWeekKey()}`;
@@ -6189,11 +6203,6 @@ const server = http.createServer(async (req, res) => {
     if (await handleAdminSnapshotRoutes(req, res, url)) return;
     if (await handleAdminTableDuplicateRoute(req, res, url)) return;
     if (handleAdminChatRoute(req, res, url)) return;
-    if (p === '/api/admin/analytics' && req.method === 'GET') {
-      const a = requireAdmin(req, res); if (!a) return;
-      const days = Math.min(365, Math.max(1, Number(url.searchParams.get('days')) || 30));
-      return json(res, 200, productEvents.summary({ days }));
-    }
     if (p.startsWith('/api/admin/export/') && req.method === 'GET') {
       const a = requireAdmin(req, res); if (!a) return;
       const kind = p.split('/')[4];
@@ -6322,8 +6331,9 @@ const server = http.createServer(async (req, res) => {
       if (!['all', 'open', 'resolved', 'dismissed'].includes(status)) return json(res, 400, { error: 'Unknown report status' });
       const limit = usersPageLimit(url.searchParams.get('limit'));
       const offset = usersPageOffset(url.searchParams.get('offset'));
+      // Staff never learn who reported them or a colleague: those reports wait for an administrator.
       const matching = `FROM reports r JOIN users ur ON ur.id = r.reporter_id JOIN users ut ON ut.id = r.target_id
-        WHERE (? = 'all' OR r.status = ?)`;
+        WHERE (? = 'all' OR r.status = ?)${a.is_admin ? '' : ' AND ut.is_admin = 0 AND ut.staff_role IS NULL'}`;
       const rows = db.prepare(`SELECT r.*, ur.nick AS reporter_nick, ut.nick AS target_nick ${matching}
         ORDER BY CASE r.status WHEN 'open' THEN 0 ELSE 1 END, r.id DESC LIMIT ? OFFSET ?`).all(status, status, limit, offset);
       return json(res, 200, { reports: rows, total: db.prepare(`SELECT COUNT(*) n ${matching}`).get(status, status).n });
@@ -6345,6 +6355,9 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (handleAdminUsersListRoute(req, res, url)) return;
+    if (handleStaffAccessRoute(req, res, url)) return;
+    if (await broadcasts.handle(req, res, url)) return;
+    if (await handleAnalyticsRoute(req, res, url)) return;
     if (await handleAdminProvisioningRoute(req, res, url)) return;
 
     if (p.startsWith('/api/admin/users/') && req.method === 'POST') {
@@ -6352,11 +6365,11 @@ const server = http.createServer(async (req, res) => {
       const id = Number(p.split('/')[4]);
       const body = await readBody(req);
       const a = requireAdmin(req, res); if (!a) return; // The role may have been taken away while the body arrived.
-      if (!a.is_admin && !staffMayAct(a, body.action, db.prepare('SELECT is_admin, staff_role FROM users WHERE id = ?').get(id))) {
+      if (!a.is_admin && !staffMayAct(a, body.action, db.prepare('SELECT is_admin, staff_role, banned FROM users WHERE id = ?').get(id), body)) {
         return json(res, 403, { error: STAFF_REFUSED });
       }
       if (body.action === 'set_staff') {
-        const result = setStaffRole(a, id, body.role ?? null);
+        const result = setStaffRole(a, id, body.role ?? null, body.days);
         return json(res, result.status, result.body);
       }
       if (body.action === 'set_admin') {
@@ -6828,6 +6841,8 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/admin/chat' && req.method === 'POST') {
       const a = requireAdmin(req, res); if (!a) return;
       const b = await readBody(req);
+      const sender = requireAdmin(req, res); if (!sender) return; // The role may have been taken away while the body arrived.
+      if (!sender.is_admin && sender.chat_muted) return json(res, 403, { error: 'Chat is muted for this account, so it cannot announce.' });
       const announcement = String(b.message || '').slice(0, 500);
       if (!announcement.trim()) return json(res, 400, { error: 'empty' });
       db.prepare('INSERT INTO chat_messages (user_id,nick,channel,message) VALUES (?,?,?,?)').run(a.id, a.nick, String(b.channel || 'lobby').slice(0, 30), announcement);

@@ -12,7 +12,7 @@ const kindLabel = (kind: string) => kind.replace(/_/g, ' ');
 
 /** Admin console "Transactions" section: search login/nick/memo, filter by kind, export as CSV. */
 export function AdminTransactions() {
-  const { toast } = useApp();
+  const { toast, user } = useApp();
   const [draft, setDraft] = useState<AdminTransactionFilters>(DEFAULT_FILTERS);
   const [applied, setApplied] = useState<AdminTransactionFilters>(DEFAULT_FILTERS);
   const [rows, setRows] = useState<AdminTransactionRow[] | null>(null);
@@ -74,7 +74,7 @@ export function AdminTransactions() {
         </select>
         <button type="submit" className="btn btn-gold btn-sm">Apply</button>
         <button type="button" className="btn btn-ghost btn-sm" onClick={reset}>Reset</button>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={exportCsv} disabled={isExporting}>⤓ Export this page</button>
+        {user?.is_admin && <button type="button" className="btn btn-ghost btn-sm" onClick={exportCsv} disabled={isExporting}>⤓ Export this page</button>}
       </form>
       <div className="admin-card" style={{ padding: 0 }}>
         <table className="admin-table admin-transactions-table">

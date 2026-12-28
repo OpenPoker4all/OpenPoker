@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import './test-helpers.js'; // First: it gives db.js a data folder of its own.
 import { createIssueLimits } from './control-issue.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -55,7 +56,7 @@ function makeHarness(t) {
     CREATE TABLE users (
       id INTEGER PRIMARY KEY, login TEXT UNIQUE NOT NULL, nick TEXT NOT NULL,
       email TEXT DEFAULT '', avatar TEXT DEFAULT '', country TEXT DEFAULT '',
-      banned INTEGER DEFAULT 0, chat_muted INTEGER DEFAULT 0, is_admin INTEGER DEFAULT 0,
+      banned INTEGER DEFAULT 0, chat_muted INTEGER DEFAULT 0, is_admin INTEGER DEFAULT 0, staff_role TEXT,
       balance INTEGER DEFAULT 100000, play_chips INTEGER DEFAULT 0, tickets INTEGER DEFAULT 0,
       xp INTEGER DEFAULT 0, vip_level INTEGER DEFAULT 1, vip_points INTEGER DEFAULT 0, gems INTEGER DEFAULT 0,
       created_at TEXT DEFAULT (datetime('now')), last_login TEXT, deleted_at TEXT

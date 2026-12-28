@@ -7,6 +7,7 @@ import { appLocale } from './appLocale.ts';
 import { confirmSameBuild } from './versionCheck.ts';
 import { controlFetch } from './controlFetch.ts';
 export type CrownCertificate = { start: string; club: string; nick: string };
+export type StaffRole = 'support' | 'community' | 'tournaments' | 'finance' | 'fairplay' | 'viewer';
 export type User = {
   clubs?: { slug: string; name: string }[];
   id: number;
@@ -26,7 +27,7 @@ export type User = {
   elo?: number;
   is_admin: boolean;
   activeTableId?: string;
-  staff_role?: 'support' | null;
+  staff_role?: StaffRole | null;
   is_guest?: boolean;
   banned: boolean;
   chat_muted?: boolean;
@@ -153,7 +154,7 @@ export type AdminWaitlistQueue = {
 export type AdminWaitlists = { queues: AdminWaitlistQueue[]; totals: { queues: number; waiting: number; held: number } };
 
 /** Admin chat moderation (GET /api/admin/chat): one persisted table-chat line. */
-export type AdminChatLine = { id: number; channel: string; user_id: number | null; nick: string; text: string; created_at: string };
+export type AdminChatLine = { id: number; channel: string; user_id: number | null; nick: string; text: string; created_at: string; canModerate: boolean };
 
 export type AdminChatTable = { tableId: string; name: string; count: number; lastAt: string };
 

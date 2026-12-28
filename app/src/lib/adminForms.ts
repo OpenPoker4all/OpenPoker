@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Pure helpers for the admin console: what an edit really changed, paging, and staff access.
-import type { User } from './api';
+import type { StaffRole, User } from './api';
 
 type Fields = Record<string, unknown>;
 
@@ -33,7 +33,43 @@ export function waitingTotal(...counts: (number | null | undefined)[]): number |
   return counts.some((count) => count == null) ? null : counts.reduce<number>((sum, count) => sum + (count as number), 0);
 }
 
-const STAFF_SECTIONS: Record<string, readonly string[]> = { support: ['support', 'users', 'reports', 'chatmod'] };
+/** The areas of each staff role, the first one opens by itself. The server decides what each may do (admin-staff.js). */
+export const STAFF_SECTIONS: Record<string, readonly string[]> = {
+  support: ['support', 'users', 'reports', 'chatmod'],
+  community: ['reports', 'users', 'chatmod', 'chat'],
+  tournaments: ['tournaments'],
+  finance: ['close', 'transactions', 'users'],
+  fairplay: ['fairplay', 'reports', 'users'],
+  viewer: ['platform'],
+};
+export const STAFF_ROLE_NAMES: Record<StaffRole, string> = {
+  support: 'Support', community: 'Community', tournaments: 'Tournaments', finance: 'Finance', fairplay: 'Fair play', viewer: 'Read only',
+};
+export const STAFF_ROLE_TEXT: Record<StaffRole, string> = {
+  support: 'Answers support requests, handles reports and chat, mutes players and signs them out. Sees email addresses, transactions and payments.',
+  community: 'Handles reports and chat, mutes players and sends announcements. Sees balances, but no email addresses or payments.',
+  tournaments: 'Pauses, resumes and announces in tournaments, and returns an entry before the start. Never in one they entered.',
+  finance: 'Reads transactions and the daily close, and explains differences. Sees email addresses and payments. Cannot change a balance.',
+  fairplay: 'Looks at signals and reports, keeps cases, warns players and bans them for up to 7 days. Sees transactions, but no email addresses or payments.',
+  viewer: 'Sees server health, live tables and tournaments. Changes nothing.',
+};
+/** The longest ban staff may give (STAFF_BAN_DAYS in admin-staff.js). */
+export const STAFF_BAN_DAYS = 7;
+export type HelpAction = 'mute' | 'message' | 'kick_tables' | 'revoke_sessions';
+const HELPERS: Record<HelpAction, readonly StaffRole[]> = {
+  mute: ['support', 'community'], message: ['support', 'community', 'fairplay'], kick_tables: ['support', 'community', 'fairplay'], revoke_sessions: ['support'],
+};
+/** Whether this account may help a player in this way, so a button that would be refused is not shown. */
+export const canHelp = (user: Pick<User, 'is_admin' | 'staff_role'> | null | undefined, action: HelpAction): boolean =>
+  Boolean(user?.is_admin) || HELPERS[action].some((role) => role === user?.staff_role);
+
+type Viewer = Pick<User, 'is_admin' | 'staff_role'> | null | undefined;
+const isOneOf = (user: Viewer, ...roles: StaffRole[]) => Boolean(user?.is_admin) || roles.some((role) => role === user?.staff_role);
+/** What of a player this account is shown. The server leaves out the rest (staffDossier in admin-staff.js). */
+export const drawerSees = (user: Viewer) => ({
+  contact: isOneOf(user, 'support', 'finance'), activity: isOneOf(user, 'support', 'finance', 'fairplay'),
+  sanctions: isOneOf(user, 'fairplay'), hands: isOneOf(user, 'support', 'fairplay'),
+});
 
 /** Admin sections this account may open: null means all of them, an empty list means none. The server enforces the same rule. */
 export function adminSections(user: Pick<User, 'is_admin' | 'staff_role'> | null | undefined): readonly string[] | null {

@@ -31,6 +31,7 @@ const APPEALS = { open: 'Waiting', accepted: 'Accepted', refused: 'Refused', end
 
 /** One warning or ban: why, how long, and the player's appeal. */
 export function SanctionCard({ sanction: s, onChanged, onPlayer }: { sanction: Sanction; onChanged: () => void; onPlayer?: (id: number) => void }) {
+  const { user } = useApp();
   const isRunning = s.kind === 'ban' && !s.lifted_at;
   return (
     <li>
@@ -39,7 +40,7 @@ export function SanctionCard({ sanction: s, onChanged, onPlayer }: { sanction: S
       <p className="muted small">{fmtLocalDate(s.created_at)} · <span translate="no">{s.created_by}</span>
         {s.kind === 'ban' && <> · {s.lifted_at ? <><span>Ended</span> {fmtLocalDate(s.lifted_at)}</> : s.ends_at ? <><span>until</span> {fmtLocalDate(s.ends_at)}</> : <span>No end</span>}</>}</p>
       {s.appeal && <blockquote><b>Appeal</b> {s.appeal_status && <span className="own-badge">{APPEALS[s.appeal_status]}</span>}<p translate="no">{s.appeal}</p>{s.appeal_answer && <p className="muted small" translate="no">{s.appeal_answer}</p>}</blockquote>}
-      {s.appeal_status === 'open' && <AppealAnswer sanction={s} onChanged={onChanged} />}
+      {s.appeal_status === 'open' && user?.is_admin && <AppealAnswer sanction={s} onChanged={onChanged} />}
     </li>
   );
 }

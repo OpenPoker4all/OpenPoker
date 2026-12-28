@@ -9,6 +9,7 @@
  * users.banned stays the one switch every other part of the site reads. A row here says why it is on and
  * when it goes off again. A trigger closes the row whenever that switch goes off, whichever code did it.
  */
+import { STAFF_REFUSED, mayModerate } from './admin-staff.js';
 import { randomUUID } from 'node:crypto';
 
 const ROUTE = /^\/api\/admin\/(?:users\/([1-9]\d{0,14})\/sanctions|sanctions\/([1-9]\d{0,14})\/appeal)$/;
@@ -46,7 +47,7 @@ export function ensureSanctions(db) {
  * `lock(userId)` ends the player's sessions and seats. `send(actor, userId, text)` puts a message in
  * their Messages. Both exist in index.js already.
  */
-export function createSanctions({ db, json, readBody, requireAdmin, lock, send, now = Date.now }) {
+export function createSanctions({ db, json, readBody, requireAdmin, lock, send, mayUseCase = () => true, now = Date.now }) {
   ensureSanctions(db);
   const at = () => new Date(now()).toISOString();
   const audit = (actor, action, detail) => db.prepare('INSERT INTO audit_log (actor, action, detail) VALUES (?,?,?)').run(actor, action, detail);
@@ -60,19 +61,20 @@ export function createSanctions({ db, json, readBody, requireAdmin, lock, send, 
   }
 
   /** What an administrator typed for the player and for how long. Throws a refusal. */
-  function parsed({ message, days, caseId }, isWarning) {
+  function parsed(actor, { message, days, caseId }, isWarning) {
     const said = message === undefined || message === '' ? '' : textIn(message, MESSAGE);
     if (said === null || (isWarning && !said)) refuse(400, `Write a message to the player of ${MESSAGE.min}-${MESSAGE.max} characters`);
     if (days !== undefined && days !== null && !(Number.isSafeInteger(days) && days >= 1 && days <= MAX_DAYS)) refuse(400, `Choose 1 to ${MAX_DAYS} days, or no end.`);
     const inCase = caseId ?? null;
     if (inCase !== null && !db.prepare('SELECT 1 FROM fair_cases WHERE id = ?').get(Number(inCase))) refuse(404, 'This case does not exist.');
+    if (inCase !== null && !mayUseCase(actor, Number(inCase))) refuse(403, 'This case concerns you or a colleague. Ask an administrator.');
     return { said, endsAt: days ? new Date(now() + days * DAY_MS).toISOString() : null, inCase };
   }
 
   function ban(actor, target, reason, body) {
     if (target.id === actor.id) refuse(400, 'You cannot ban yourself');
     if (target.deleted_at) refuse(409, 'This account was deleted.');
-    const { said, endsAt, inCase } = parsed(body, false);
+    const { said, endsAt, inCase } = parsed(actor, body, false);
     inTransaction(() => {
       // A new decision replaces the running one, so it is never unclear which end counts. An appeal still waiting moves along.
       const before = running.get(target.id);
@@ -102,7 +104,7 @@ export function createSanctions({ db, json, readBody, requireAdmin, lock, send, 
 
   function warn(actor, target, reason, body) {
     if (target.deleted_at) refuse(409, 'This account was deleted.');
-    const { said, inCase } = parsed({ ...body, days: undefined }, true);
+    const { said, inCase } = parsed(actor, { ...body, days: undefined }, true);
     inTransaction(() => {
       insert.run(target.id, 'warning', reason, said, inCase, actor.login, at(), null);
       send(actor, target.id, said);
@@ -172,8 +174,10 @@ export function createSanctions({ db, json, readBody, requireAdmin, lock, send, 
       return json(res, 200, { ok: true });
     }
     const [, userId, sanctionId] = ROUTE.exec(url.pathname);
-    if (!requireAdmin(req, res)) return undefined;
+    const reader = requireAdmin(req, res);
+    if (!reader) return undefined;
     if (req.method !== (userId ? 'GET' : 'POST')) return json(res, 405, { error: 'method not allowed' });
+    if (userId && !mayModerate(reader, db.prepare('SELECT id, is_admin, staff_role FROM users WHERE id = ?').get(Number(userId)) ?? { id: Number(userId) })) return json(res, 403, { error: STAFF_REFUSED });
     if (userId) return json(res, 200, { sanctions: ofPlayer(Number(userId)), banned: Boolean(db.prepare('SELECT banned FROM users WHERE id = ?').get(Number(userId))?.banned) });
     const body = (await readBody(req)) ?? {};
     const actor = requireAdmin(req, res); // The role may have been taken away while the body arrived.

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Admin console: daily close, approvals, fair play and sanctions (server/daily-close.js, control-approvals.js, fair-play.js, sanctions.js).
 import { req } from './admin-owner-api';
+import type { StaffRole } from './api';
 
 export type Wallet = 'balance' | 'tickets' | 'gems';
 export type CloseTotals = Record<Wallet, { opening: number; moved: number; starting: number; gap: number; closing: number }>;
@@ -38,6 +39,10 @@ export type CaseItem = {
   id: number; kind: 'player' | 'hand' | 'report' | 'signal' | 'note'; ref: string; text: string; added_by: string; added_at: string;
   report?: { reporter_id: number; target_id: number; reason: string; detail: string | null } | null; signal?: FairSignal | null;
 };
+export type StaffMember = {
+  id: number; login: string; nick: string; role: StaffRole; banned: boolean; given_by: string | null; given_at: string | null; until: string | null;
+  reviewed_by: string | null; reviewed_at: string | null; last_action: string | null; isReviewDue: boolean;
+};
 export type Names = Record<string, string>;
 export type FairPlayOverview = { lastScan: { at: string; hands: number } | null; signals: FairSignal[]; cases: (FairCase & { items: number; players: number[] })[]; appeals: Sanction[]; names: Names };
 export type CaseDetails = { case: FairCase; items: CaseItem[]; sanctions: Sanction[]; names: Names };
@@ -50,6 +55,9 @@ export const adminControlApi = {
   closes: (before?: number) => req<{ closes: CloseSummary[]; hasMore: boolean }>(`/api/admin/closes${before ? `?before=${before}` : ''}`),
   close: (id: number | 'now') => req<{ close: DailyClose }>(`/api/admin/closes/${encodeURIComponent(id)}`),
   explainClose: (id: number, note: string) => post(`/api/admin/closes/${encodeURIComponent(id)}/explain`, { note }),
+  staff: () => req<{ staff: StaffMember[]; reviewEveryDays: number }>('/api/admin/staff'),
+  reviewStaff: (id: number) => post(`/api/admin/staff/${encodeURIComponent(id)}/review`),
+  setStaff: (id: number, role: StaffRole | null, days?: number | null) => post(`/api/admin/users/${encodeURIComponent(id)}`, { action: 'set_staff', role, days }),
   approvals: () => req<Approvals>('/api/admin/approvals'),
   setApprovals: (on: boolean) => post('/api/admin/approvals/setting', { on }),
   askApproval: (body: { currency: ApprovalCurrency; amount: number; reason: string }) => post('/api/admin/approvals', body),

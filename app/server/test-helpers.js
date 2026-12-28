@@ -33,6 +33,10 @@ function newDataDir() {
   return dir;
 }
 
+// A test file that imports server code may open db.js in its own process. Without a folder of its own it would
+// share server/data with every other such file, and two of them seeding it at once fail. Import this file first.
+process.env.GGPOKER_DATA ||= newDataDir();
+
 // How long a fixture connection waits for the server's writers. Matches the server's own wait.
 const FIXTURE_BUSY_TIMEOUT_MS = 5000;
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { appLocale } from '../../lib/appLocale';
+import { AUDIENCES, DAYS_LABEL } from '../../lib/audiences';
 import { adminCampaignsApi, type Campaign, type CampaignDraft, type CampaignPreview, type GoalKind } from '../../lib/campaigns-api';
 import { useI18n } from '../../lib/i18n';
 import { localDateTime } from '../../lib/localDateTime';
@@ -15,8 +16,6 @@ const PREVIEW_WAIT_MS = 400;
 const count = (value: number) => value.toLocaleString(appLocale());
 const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Unknown error');
 const GOALS: [GoalKind, string][] = [['hands', 'Play a number of hands'], ['wins', 'Win a number of hands'], ['tournaments', 'Play a number of tournaments'], ['join', 'Only join the promotion'], ['info', 'Nothing: this is an announcement']];
-const AUDIENCES: [CampaignDraft['audience'], string][] = [['everyone', 'Everyone'], ['new', 'New players'], ['returning', 'Players who stopped playing'], ['active', 'Active players'], ['players', 'Listed players']];
-const DAYS_LABEL: Partial<Record<CampaignDraft['audience'], string>> = { new: 'Account made within this many days before the start, or later', returning: 'No hand for this many days before the start', active: 'Played within this many days before the start' };
 const fromLocal = (value: string) => (value ? new Date(value).toISOString() : null);
 
 const Field = ({ label, hint, wide = false, children }: { label: string; hint?: string; wide?: boolean; children: ReactNode }) => (

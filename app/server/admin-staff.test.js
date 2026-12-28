@@ -158,8 +158,9 @@ test('a player\'s details reach Support without payout details or codes', () => 
   const seen = staffDossier({
     user: { id: 1 }, recentHands: [], buybacks: [{ id: 'b', state: 'paid', payment_details: 'PRIVATE', report_details: 'PRIVATE' }],
     clubCoupons: [{ code: 'PRIVATE', remaining_cents: 5 }], nervixPayConnection: { status: 'pending', userCode: 'PRIVATE', verificationUri: 'PRIVATE' },
-  });
+    clubEntryOrders: [{ payment_link_id: 'PRIVATE', merchant_id: 'PRIVATE', reference: 'PRIVATE', idempotency_key: 'PRIVATE' }],
+  }, { staff_role: 'support' });
   assert.doesNotMatch(JSON.stringify(seen), /PRIVATE/);
   assert.deepEqual([seen.user.id, seen.buybacks[0].state, seen.clubCoupons[0].remaining_cents, seen.nervixPayConnection.status], [1, 'paid', 5, 'pending']);
-  assert.equal(staffDossier({ recentHands: [], buybacks: [], clubCoupons: [], nervixPayConnection: null }).nervixPayConnection, null);
+  assert.equal(staffDossier({ recentHands: [], buybacks: [], clubCoupons: [], nervixPayConnection: null }, { staff_role: 'support' }).nervixPayConnection, null);
 });
