@@ -32,6 +32,7 @@ TARGETS = {
     'staging': {'compose': 'compose.staging.yml', 'image': 'openplayers-staging-game', 'health': 'http://127.0.0.1:5298/healthz'},
 }
 ACTIONS = ('backup_now', 'test_restore', 'apply_restore', 'rollback')
+SITE_ADDRESS = '127.0.0.1:5198'  # What the site calls itself. Staging is published on another host port, which it would refuse.
 REQUEST_FILE = '/data/host/request.json'
 STATE_FILE = '/data/host/state.json'
 PENDING_RESTORE = '/data/restore-pending.db'
@@ -85,7 +86,8 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 def read_health(url):
     try:
-        with urllib.request.build_opener(NoRedirect).open(url, timeout=5) as answer:
+        request = urllib.request.Request(url, headers={'Host': SITE_ADDRESS})
+        with urllib.request.build_opener(NoRedirect).open(request, timeout=5) as answer:
             body = json.loads(answer.read(100_000))
         return body if isinstance(body, dict) else None
     except (OSError, ValueError, http.client.HTTPException):

@@ -1,6 +1,8 @@
 """Offline tests of host_helper.py with stand-ins for Docker, the backup script and the site."""
+import http.server
 import json
 import tempfile
+import threading
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -249,6 +251,25 @@ class HostHelperTest(unittest.TestCase):
                     pass
         with self.host.maintenance():
             pass
+
+
+class ReadHealth(unittest.TestCase):
+    def test_names_the_address_the_site_knows_itself_by(self):
+        """Staging answers on another host port, and the site refuses an address that is not its own."""
+        class Site(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                is_own = self.headers['Host'] == '127.0.0.1:5198'
+                self.send_response(200 if is_own else 403)
+                self.end_headers()
+                self.wfile.write(json.dumps({'ok': True} if is_own else {'error': 'bad origin'}).encode())
+
+            def log_message(self, *_args):
+                pass
+
+        with http.server.HTTPServer(('127.0.0.1', 0), Site) as site:
+            threading.Thread(target=site.serve_forever, daemon=True).start()
+            self.assertEqual(host_helper.read_health(f'http://127.0.0.1:{site.server_port}/healthz'), {'ok': True})
+            site.shutdown()
 
 
 if __name__ == '__main__':
