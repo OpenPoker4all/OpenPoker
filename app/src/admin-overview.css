@@ -31,3 +31,16 @@
   .flip-go-create-modal .between { flex-wrap: wrap; gap: 8px; }
   .flip-go-create-modal [aria-label="Exact Flip and Go prize tables"] .admin-form { grid-template-columns: minmax(0, 1fr) !important; }
 }
+
+/* The password question before a high-risk admin action. */
+.confirm-login { width: min(380px, calc(100vw - 32px)); padding: 22px; border: 1px solid #e7c27355; border-radius: 14px; background: #17181b; color: #f2f0eb; }
+.confirm-login::backdrop { background: #000a; }
+.confirm-login h3 { margin: 0 0 6px; color: #fff2d1; }
+.confirm-login input { width: 100%; box-sizing: border-box; margin-top: 12px; }
+.confirm-login-error { min-height: 1.4em; margin: 6px 0 10px; }
+.confirm-login-error, .history-problems { color: #ffb4b4; }
+.confirm-login-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.history-status { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px 28px; align-items: start; margin-bottom: 14px; }
+.audit-date { white-space: nowrap; }
+.history-status p { margin: 5px 0 0; line-height: 1.6; }
+@media (max-width: 760px) { .history-status { grid-template-columns: 1fr; } }

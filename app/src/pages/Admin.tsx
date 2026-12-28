@@ -31,6 +31,7 @@ import { AdminPlayerDrawer } from '../components/AdminPlayerDrawer';
 import { FlipGoPrizeTablesEditor, validateFlipGoPrizeTables } from '../components/admin/FlipGoPrizeTablesEditor';
 import { AdminAttentionBar } from '../components/admin/AdminAttentionBar';
 import { AdminGameSettings } from '../components/admin/AdminGameSettings';
+import { ConfirmLogin } from '../components/admin/ConfirmLogin';
 import { AdminHands } from '../components/admin/AdminHands';
 import { AdminReports } from '../components/admin/AdminReports';
 import { AdminSharedSeats } from '../components/admin/AdminSharedSeats';
@@ -1573,6 +1574,7 @@ export function Admin() {
         <AdminGrantDialog user={grant.user} amount={grant.amount} onDone={grantDone} onCancel={() => setGrant(null)}
           onError={(message) => toast({ kind: 'error', title: 'Failed', body: message })} />
       )}
+      <ConfirmLogin />
       </div>
     </PageShell>
   );

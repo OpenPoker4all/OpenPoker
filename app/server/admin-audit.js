@@ -90,9 +90,10 @@ export function toAuditCsv(rows) {
  *   json: (res: any, code: number, body: object) => void,
  *   requireAdmin: (req: any, res: any) => any,
  *   onExport?: (admin: any) => void,
+ *   forConsole?: (rows: any[]) => any[],
  * }} deps
  */
-export function createAdminAuditRoute({ db, json, requireAdmin, onExport }) {
+export function createAdminAuditRoute({ db, json, requireAdmin, onExport, forConsole = (rows) => rows }) {
   /** Handle GET /api/admin/audit. Returns false when the request is not for it. */
   return function handle(req, res, url) {
     if (url.pathname !== ROUTE) return false;
@@ -114,7 +115,7 @@ export function createAdminAuditRoute({ db, json, requireAdmin, onExport }) {
       res.end(`\uFEFF${toAuditCsv(rows)}`);
       return true;
     }
-    json(res, 200, { log: rows, filters, hasMore: found.length > rows.length });
+    json(res, 200, { log: forConsole(rows), filters, hasMore: found.length > rows.length });
     return true;
   };
 }

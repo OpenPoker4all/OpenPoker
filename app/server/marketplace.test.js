@@ -267,6 +267,7 @@ test('catalog edits, review decisions and revocation survive a server restart', 
   const dataDir = srv.dataDir;
   await srv.stop();
   srv = await startServer({ dataDir });
+  admin = await srv.login('admin', 'admin123'); // A restart forgets who entered their password recently.
   const catalog = await srv.get('/api/marketplace');
   assert.equal(catalog.data.settings.title, 'Servicii pentru comunitate');
   assert.equal(catalog.data.products.find((item) => item.id === availableId).price_cents, 1500);

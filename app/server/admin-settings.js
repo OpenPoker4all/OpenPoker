@@ -13,6 +13,7 @@
 import { validateCashDropSettings } from './rush-pool.js';
 import { RETENTION_SETTING, isValidRetention } from './admin-snapshots.js';
 import { STARTUP_CARD_SECONDS_SETTING, isValidStartupCardSeconds } from './startup-card.js';
+import { signUpPromise } from './control-promises.js';
 import { cleanGrantReason, GRANT_REASON, toInt } from './validate.js';
 
 const SETTINGS_ROUTE = '/api/admin/settings';
@@ -66,9 +67,10 @@ export function settingsErrors(body) {
  *   defaults: () => Record<string, unknown>, jackpotSeed: number, onSaved: (keys: string[]) => void }} deps
  *   `defaults` gives the effective value of settings that were never stored.
  */
-export function createAdminSettingsRoute({ db, json, requireAdmin, readBody, getSetting, setSetting, defaults, jackpotSeed, onSaved }) {
+export function createAdminSettingsRoute({ db, json, requireAdmin, readBody, getSetting, setSetting, defaults, jackpotSeed, onSaved, issue, isConfirmed }) {
   const audit = db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)');
   const inTransaction = (work) => {
+    if (db.isTransaction) return work(); // Part of an undo, which commits or fails as one.
     db.exec('BEGIN IMMEDIATE');
     try { const result = work(); db.exec('COMMIT'); return result; }
     catch (error) { db.exec('ROLLBACK'); throw error; }
@@ -79,19 +81,22 @@ export function createAdminSettingsRoute({ db, json, requireAdmin, readBody, get
     return { ...defaults(), ...Object.fromEntries(stored.map((key) => [key, getSetting(key)])) };
   }
 
-  function saveSettings(actor, body) {
+  /** Null when saved, else why it was refused. */
+  function saveSettings(actor, body, confirmed) {
     const current = readSettings();
     const changed = Object.entries(body).filter(([key, value]) => current[key] !== value);
-    if (!changed.length) return;
-    inTransaction(() => {
+    if (!changed.length) return null;
+    const { refusal } = issue.promise({ actor, amounts: signUpPromise(db, current, { ...current, ...body }), source: 'sign-up money', confirmed }, () => {
       for (const [key, value] of changed) setSetting(key, value);
       const detail = Object.fromEntries(changed.map(([key, value]) => [key, { from: current[key] ?? null, to: value }]));
       audit.run(actor.login, 'settings', JSON.stringify(detail));
     });
+    if (refusal) return refusal;
     onSaved(changed.map(([key]) => key));
+    return null;
   }
 
-  function adjustJackpot(actor, body) {
+  function adjustJackpot(req, actor, body) {
     const amount = toInt(body?.amount, { min: -MAX_MONEY, max: MAX_MONEY });
     if (!amount) return { status: 400, body: { error: 'Enter a whole, non-zero amount' } };
     const reason = cleanGrantReason(body.reason);
@@ -106,20 +111,24 @@ export function createAdminSettingsRoute({ db, json, requireAdmin, readBody, get
       const before = Number(getSetting('jackpot', jackpotSeed)) || 0;
       const jackpot = before + amount;
       if (jackpot < 0) return { status: 400, body: { error: 'The jackpot cannot go below zero' } };
+      const amounts = [{ currency: 'USD', amount }];
+      const refusal = issue.check(amounts, { confirmed: isConfirmed(req) });
+      if (refusal) return refusal;
       setSetting('jackpot', jackpot);
+      issue.record(actor, amounts, 'jackpot');
       audit.run(actor.login, 'jackpot_adjust', `${amount}: ${reason} (${before} to ${jackpot})${reference ? ` ${reference}` : ''}`);
       return { status: 200, body: { ok: true, jackpot } };
     });
   }
 
   /** Returns false when the request is not for one of these routes. */
-  return async function handle(req, res, url) {
+  async function handle(req, res, url) {
     if (url.pathname !== SETTINGS_ROUTE && url.pathname !== JACKPOT_ROUTE) return false;
     const actor = requireAdmin(req, res);
     if (!actor) return true;
     if (url.pathname === JACKPOT_ROUTE) {
       if (req.method !== 'POST') { json(res, 405, { error: 'method not allowed' }); return true; }
-      const result = adjustJackpot(actor, await readBody(req));
+      const result = adjustJackpot(req, actor, await readBody(req));
       json(res, result.status, result.body);
       return true;
     }
@@ -128,8 +137,15 @@ export function createAdminSettingsRoute({ db, json, requireAdmin, readBody, get
     const body = await readBody(req);
     const errors = settingsErrors(body);
     if (errors.length) { json(res, 400, { error: errors.join('; '), errors }); return true; }
-    saveSettings(actor, body);
+    const refusal = saveSettings(actor, body, isConfirmed(req));
+    if (refusal) { json(res, refusal.status, refusal.body); return true; }
     json(res, 200, { ok: true });
     return true;
+  }
+  /** What an undo needs, with the same checks and history as a save from the form. */
+  handle.store = {
+    read: readSettings, save: saveSettings, errors: settingsErrors,
+    jackpot: () => Number(getSetting('jackpot', jackpotSeed)) || 0, setJackpot: (value) => setSetting('jackpot', value),
   };
+  return handle;
 }

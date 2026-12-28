@@ -57,7 +57,7 @@ test('a paid guest joins an open future flight after twelve bots start genuine g
   assert.equal(db.prepare("SELECT COUNT(*) n FROM transactions WHERE tournament_id=? AND user_id=? AND kind='tourney_buyin'").get(cover.id,guest.data.user.id).n,5);
   assert.equal(db.prepare("SELECT SUM(amount) n FROM transactions WHERE tournament_id=? AND user_id=?").get(cover.id,guest.data.user.id).n,-500);
   db.prepare('UPDATE users SET is_admin=1 WHERE id=?').run(guest.data.user.id);
-  const edited=await srv.post('/api/admin/tournaments',{token:guest.data.token,body:{id:cover.id,name:'Changed',delete:true}});
+  const edited=await srv.post('/api/admin/tournaments',{token:await srv.login('admin','admin123'),body:{id:cover.id,name:'Changed',delete:true}});
   assert.equal(edited.status,409,'managed rotation history cannot be edited or deleted');
   assert.equal(db.prepare('SELECT status FROM tournaments WHERE id=?').get(cover.id).status,'running');
   const tableStates=()=>db.prepare('SELECT s.state FROM flip_sessions s JOIN flip_event_tables f ON f.session=s.id WHERE f.event=?').all(cover.id).map(r=>r.state);

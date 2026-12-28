@@ -23,7 +23,7 @@ import { disableBattleRoyaleTables } from './battleroyale.js';
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
 // A restore queued from the admin console is applied here, before the live DB is opened.
-const RESTORE_RESULT = applyPendingRestore({ dataDir: DATA_DIR });
+export const RESTORE_RESULT = applyPendingRestore({ dataDir: DATA_DIR });
 
 export const db = new DatabaseSync(path.join(DATA_DIR, 'ggpoker.db'));
 // Several processes (the server, backups, the parallel test runner) open this file; wait for a

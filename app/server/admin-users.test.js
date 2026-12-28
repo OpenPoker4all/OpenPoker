@@ -87,6 +87,7 @@ test('set_admin: refuses to remove the last remaining admin with 409', async () 
     const second = await register(srv, 'au_second');
     assert.equal((await setAdmin(srv, admin, second.id, true)).status, 200);
     assert.equal((await setAdmin(srv, admin, me.id, false)).status, 200);
+    assert.equal((await srv.post('/api/admin/confirm-login', { token: second.token, body: { password: 'secret12' } })).status, 200);
     const again = await setAdmin(srv, second.token, second.id, false);
     assert.equal(again.status, 409);
     assert.equal((await auditRows(srv, second.token)).filter((r) => r.action === 'revoke_admin').length, 1);

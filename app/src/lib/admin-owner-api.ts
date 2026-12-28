@@ -1,4 +1,5 @@
 import { getToken } from './api';
+import { controlFetch } from './controlFetch';
 import { appLocale } from './appLocale';
 
 export function usd(cents: number): string {
@@ -17,7 +18,7 @@ async function req<T>(path: string, options: RequestInit = {}): Promise<T> {
   if (options.body && !headers['content-type']) headers['content-type'] = 'application/json';
   const token = getToken();
   if (token) headers.authorization = `Bearer ${token}`;
-  const res = await fetch(path, { ...options, headers });
+  const res = await controlFetch(path, { ...options, headers });
   const text = await res.text();
   let data: any = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = { error: text }; }
