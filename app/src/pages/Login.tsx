@@ -1,4 +1,3 @@
-import { SessionReplaced } from '../components/SessionReplaced';
 import { BrowserSurface } from '../components/BrowserSurface';
 import { RecoverAccount } from '../components/RecoverAccount';
 import React, { useEffect, useRef, useState } from 'react';
@@ -55,7 +54,7 @@ const GlobeIcon = () => (
 );
 
 export function Login() {
-  const { login, register, navigate, toast, brand, demoAccount, enterGuest, route, sessionReplaced, dismissReplacement } = useApp();
+  const { login, register, navigate, toast, brand, demoAccount, enterGuest, route } = useApp();
   const { lang, setLang, languages } = useI18n();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   // Phones open on a splash (logo, Join, Log in); the form shows after a choice.
@@ -153,7 +152,13 @@ export function Login() {
   const registering = mode === 'register';
   const openHelp = () => { setHelpOpen(true); sound.play('click', { volume: .4 }); };
 
-  const splash = isPhone && !phoneForm;
+  const directLogin = route.startsWith('/login?') && new URLSearchParams(route.split('?')[1]).get('form') === 'login';
+  useEffect(() => {
+    if (!directLogin) return;
+    setMode('login');
+    cardRef.current?.querySelector<HTMLInputElement>('#login-id')?.focus();
+  }, [directLogin]);
+  const splash = isPhone && !phoneForm && !directLogin;
   const joiningClub = signInJoinsClub(route);
   const openPhoneForm = (next: 'login' | 'register') => { switchMode(next); setPhoneForm(true); sound.play('click', { volume: .4 }); };
 
@@ -163,11 +168,6 @@ export function Login() {
     <div className={'login2' + (splash ? ' login2-splash' : '')}>
       <h1 className="login2-sr">Play free poker, explore clubs and discover plugins.</h1>
 
-      {sessionReplaced && <SessionReplaced onDismiss={dismissReplacement} onLogin={() => {
-        dismissReplacement();
-        openPhoneForm('login');
-        requestAnimationFrame(() => cardRef.current?.querySelector<HTMLInputElement>('#login-id')?.focus());
-      }} />}
       <header className="login2-top">
         <img className="login2-logo" src={brand.logo} alt="OpenPlayers" />
         <div className="login2-top-actions">
