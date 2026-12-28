@@ -944,5 +944,11 @@
 "✓ Sitting out next hand": "✓ 次のハンドでシットアウト",
 "🔒 Mystery unlocks at ITM": "🔒 ミステリーはインザマネーで解放",
 "🤝 Final table ICM deal agreed — payouts locked while play continues for rank.": "🤝 ファイナルテーブルのICMディールが成立 — 配当は確定し、順位を賭けてプレイが続きます。",
-"🤝 ICM Deal Agreed": "🤝 ICMディール成立"
+"🤝 ICM Deal Agreed": "🤝 ICMディール成立",
+"My hands": "自分のハンド",
+"Lost": "負け",
+"Profit": "損益",
+"Your finished hands will appear here.": "終了したハンドがここに表示されます。",
+"Your hands could not be loaded.": "ハンドを読み込めませんでした。",
+"Folded before betting": "ベット前にフォールド"
 }

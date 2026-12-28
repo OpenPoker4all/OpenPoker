@@ -944,5 +944,11 @@
 "✓ Sitting out next hand": "✓ Sit out tangan berikutnya",
 "🔒 Mystery unlocks at ITM": "🔒 Mystery terbuka di ITM",
 "🤝 Final table ICM deal agreed — payouts locked while play continues for rank.": "🤝 Kesepakatan ICM final table disetujui — pembayaran dikunci sementara permainan berlanjut untuk peringkat.",
-"🤝 ICM Deal Agreed": "🤝 Kesepakatan ICM Disetujui"
+"🤝 ICM Deal Agreed": "🤝 Kesepakatan ICM Disetujui",
+"My hands": "Hand saya",
+"Lost": "Kalah",
+"Profit": "Laba",
+"Your finished hands will appear here.": "Hand Anda yang selesai akan muncul di sini.",
+"Your hands could not be loaded.": "Hand Anda tidak dapat dimuat.",
+"Folded before betting": "Fold sebelum bertaruh"
 }

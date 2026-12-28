@@ -944,5 +944,11 @@
 "✓ Sitting out next hand": "✓ Kimaradsz a következő leosztásból",
 "🔒 Mystery unlocks at ITM": "🔒 A Mystery az ITM-nél nyílik meg",
 "🤝 Final table ICM deal agreed — payouts locked while play continues for rank.": "🤝 Döntőasztal ICM-egyezség létrejött — a kifizetések zároltak, a játék a helyezésért folytatódik.",
-"🤝 ICM Deal Agreed": "🤝 ICM-egyezség létrejött"
+"🤝 ICM Deal Agreed": "🤝 ICM-egyezség létrejött",
+"My hands": "Leosztásaim",
+"Lost": "Vesztett",
+"Profit": "Nyereség",
+"Your finished hands will appear here.": "A befejezett leosztásaid itt jelennek meg.",
+"Your hands could not be loaded.": "A leosztásaidat nem sikerült betölteni.",
+"Folded before betting": "Tét előtt eldobva"
 }

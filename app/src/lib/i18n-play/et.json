@@ -944,5 +944,11 @@
 "✓ Sitting out next hand": "✓ Jätab järgmise käe vahele",
 "🔒 Mystery unlocks at ITM": "🔒 Mystery avaneb ITM-is",
 "🤝 Final table ICM deal agreed — payouts locked while play continues for rank.": "🤝 Finaallaua ICM-tehing kokku lepitud — väljamaksed lukustatud, kuni mäng jätkub koha nimel.",
-"🤝 ICM Deal Agreed": "🤝 ICM-tehing kokku lepitud"
+"🤝 ICM Deal Agreed": "🤝 ICM-tehing kokku lepitud",
+"My hands": "Minu käed",
+"Lost": "Kaotatud",
+"Profit": "Kasum",
+"Your finished hands will appear here.": "Sinu lõppenud käed ilmuvad siia.",
+"Your hands could not be loaded.": "Sinu käsi ei õnnestunud laadida.",
+"Folded before betting": "Loobutud enne panustamist"
 }

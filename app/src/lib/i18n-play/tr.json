@@ -944,5 +944,11 @@
 "✓ Sitting out next hand": "✓ Sonraki el ara verilecek",
 "🔒 Mystery unlocks at ITM": "🔒 Mystery, ITM'de açılır",
 "🤝 Final table ICM deal agreed — payouts locked while play continues for rank.": "🤝 Final masası ICM anlaşması yapıldı — ödemeler kilitli, oyun sıralama için sürüyor.",
-"🤝 ICM Deal Agreed": "🤝 ICM Anlaşması Yapıldı"
+"🤝 ICM Deal Agreed": "🤝 ICM Anlaşması Yapıldı",
+"My hands": "Ellerim",
+"Lost": "Kaybedilen",
+"Profit": "Kâr",
+"Your finished hands will appear here.": "Biten elleriniz burada görünecek.",
+"Your hands could not be loaded.": "Elleriniz yüklenemedi.",
+"Folded before betting": "Bahisten önce pas"
 }

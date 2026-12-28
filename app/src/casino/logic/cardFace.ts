@@ -33,3 +33,11 @@ export const isPipDown = (pip: Pip): boolean => pip.y > CENTRE;
 export const cornerOf = (rank: string): string => (rank === 'T' ? '10' : rank);
 /** Hands keep room for this many cards, so the first cards land where they stay. */
 export const cardPlaces = (dealt: number, slots: number): number => Math.max(dealt, slots);
+
+/** Suit marks as path outlines in a 24 by 24 box. */
+export const SUIT_SHAPES: Readonly<Record<string, string>> = Object.freeze({
+  h: 'M12 21.5C5 15.5 2 11.8 2 8 2 5 4.3 3 6.9 3 9.1 3 11 4.3 12 6.4 13 4.3 14.9 3 17.1 3 19.7 3 22 5 22 8 22 11.8 19 15.5 12 21.5Z',
+  d: 'M12 1.5C14 5.5 17 9 20 12 17 15 14 18.5 12 22.5 10 18.5 7 15 4 12 7 9 10 5.5 12 1.5Z',
+  s: 'M12 2C14 6 21 9.5 21 14.2 21 17 19 18.8 16.7 18.8 15 18.8 13.6 18 12.8 16.7 13 19.3 13.8 21 15.5 22H8.5C10.2 21 11 19.3 11.2 16.7 10.4 18 9 18.8 7.3 18.8 5 18.8 3 17 3 14.2 3 9.5 10 6 12 2Z',
+  c: 'M12 2A4.7 4.7 0 0 0 7.8 8.8 4.7 4.7 0 1 0 11.2 16C11.1 19 10.3 20.9 8.5 22H15.5C13.7 20.9 12.9 19 12.8 16A4.7 4.7 0 1 0 16.2 8.8 4.7 4.7 0 0 0 12 2Z',
+});

@@ -944,5 +944,11 @@
 "✓ Sitting out next hand": "✓ Izlaiž nākamo izspēli",
 "🔒 Mystery unlocks at ITM": "🔒 Mystery atveras pie ITM",
 "🤝 Final table ICM deal agreed — payouts locked while play continues for rank.": "🤝 Fināla galda ICM vienošanās panākta — izmaksas fiksētas, spēle turpinās par vietu.",
-"🤝 ICM Deal Agreed": "🤝 ICM vienošanās panākta"
+"🤝 ICM Deal Agreed": "🤝 ICM vienošanās panākta",
+"My hands": "Manas izspēles",
+"Lost": "Zaudētas",
+"Profit": "Peļņa",
+"Your finished hands will appear here.": "Šeit parādīsies tavas pabeigtās izspēles.",
+"Your hands could not be loaded.": "Tavas izspēles neizdevās ielādēt.",
+"Folded before betting": "Nomestas pirms likmes"
 }
