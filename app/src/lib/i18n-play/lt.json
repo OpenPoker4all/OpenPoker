@@ -944,5 +944,11 @@
 "✓ Sitting out next hand": "✓ Praleidžia kitą partiją",
 "🔒 Mystery unlocks at ITM": "🔒 Mystery atsirakina ties ITM",
 "🤝 Final table ICM deal agreed — payouts locked while play continues for rank.": "🤝 Finalinio stalo ICM susitarimas pasiektas — išmokos užrakintos, žaidimas tęsiamas dėl vietos.",
-"🤝 ICM Deal Agreed": "🤝 ICM susitarimas pasiektas"
+"🤝 ICM Deal Agreed": "🤝 ICM susitarimas pasiektas",
+"My hands": "Mano partijos",
+"Lost": "Pralaimėta",
+"Profit": "Pelnas",
+"Your finished hands will appear here.": "Čia matysite užbaigtas partijas.",
+"Your hands could not be loaded.": "Nepavyko įkelti jūsų partijų.",
+"Folded before betting": "Nusimesta prieš statymą"
 }

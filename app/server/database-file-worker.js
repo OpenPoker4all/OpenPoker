@@ -3,7 +3,7 @@
 import { parentPort, workerData } from 'node:worker_threads';
 import { DatabaseSync } from 'node:sqlite';
 import { searchHands } from './admin-hands.js';
-import { checkDatabaseFile } from './admin-restore.js';
+import { checkDatabaseFile, countNewer } from './admin-restore.js';
 
 const BUSY_TIMEOUT_MS = 5000;
 
@@ -17,6 +17,7 @@ function read(source, work) {
 
 const TASKS = {
   copy: ({ source, target }) => read(source, (db) => { db.prepare('VACUUM INTO ?').run(target); }),
+  compare: ({ source, file }) => read(source, (live) => read(file, (copy) => countNewer(live, copy))),
   check: ({ file }) => checkDatabaseFile(file),
   search: ({ source, filters }) => read(source, (db) => searchHands(db, filters)),
 };

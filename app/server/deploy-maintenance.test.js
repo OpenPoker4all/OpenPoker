@@ -19,6 +19,7 @@ test('rollout and watchdog exclude each other through build, restart and SHA ver
   mkdirSync(bin);
   for (const file of ['LICENSE', 'THIRD-PARTY-NOTICES.txt', 'app/new']) writeFileSync(path.join(release, file), 'fixture');
   writeFileSync(path.join(release, 'deploy/keepalive.sh'), 'old public watchdog');
+  cpSync(path.join(repo, 'deploy/host_helper.py'), path.join(release, 'deploy/host_helper.py'));
   const watchdog = path.join(host, 'deploy/keepalive.sh');
   cpSync(path.join(repo, 'deploy/keepalive.sh'), watchdog);
   const shim = (name, body) => writeFileSync(path.join(bin, name), '#!/bin/bash\nset -eu\n' + body, { mode: 0o755 });
@@ -92,6 +93,10 @@ except BlockingIOError: sys.exit(int(sys.argv[sys.argv.index('-E')+1]) if '-E' i
   assert.equal(log('app/new'), 'fixture');
   assert.equal(log('deploy/keepalive.sh'), readFileSync(path.join(repo, 'deploy/keepalive.sh'), 'utf8'));
 
+  const recorded = () => log('deploy/releases.jsonl').trim().split('\n').map(line => JSON.parse(line));
+  assert.deepEqual(recorded().map(entry => [entry.sha, entry.kind, entry.result, entry.rehearsal]), [[env.SHA, 'release', 'ok', 'passed']]);
+  assert.match(log('docker.log'), /tag dangro-game:latest dangro-game:release-a{12}\n/);
+
   // A watchdog (or another rollout) already holding the lock blocks service changes.
   const locked = log('docker.log');
   writeFileSync(watchdog, 'old unlocked watchdog');
@@ -102,6 +107,7 @@ except BlockingIOError: sys.exit(int(sys.argv[sys.argv.index('-E')+1]) if '-E' i
   assert.equal(log('docker.log'), locked);
   writeFileSync(path.join(host, 'fail-build'), '');
   run(deploy, 42);
+  assert.equal(recorded().at(-1).result, 'failed');
   run(watchdog, 0);
   assert.match(log('docker.log'), /compose restart game\n$/);
   assert.equal(log('watchdog.log'), 'probe\nprobe\n');

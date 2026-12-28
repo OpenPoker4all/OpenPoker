@@ -944,5 +944,11 @@
 "✓ Sitting out next hand": "✓ Sẽ ngồi ngoài ván tới",
 "🔒 Mystery unlocks at ITM": "🔒 Mystery mở khóa khi vào ITM",
 "🤝 Final table ICM deal agreed — payouts locked while play continues for rank.": "🤝 Đã thỏa thuận ICM bàn chung kết — khóa trả thưởng trong khi ván chơi tiếp tục để tranh thứ hạng.",
-"🤝 ICM Deal Agreed": "🤝 Đã thỏa thuận ICM"
+"🤝 ICM Deal Agreed": "🤝 Đã thỏa thuận ICM",
+"My hands": "Ván của tôi",
+"Lost": "Thua",
+"Profit": "Lợi nhuận",
+"Your finished hands will appear here.": "Các ván đã kết thúc sẽ hiện ở đây.",
+"Your hands could not be loaded.": "Không thể tải các ván của bạn.",
+"Folded before betting": "Bỏ bài trước khi cược"
 }

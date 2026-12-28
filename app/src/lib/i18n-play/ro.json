@@ -944,5 +944,11 @@
 "✓ Sitting out next hand": "✓ Pauză la mâna următoare",
 "🔒 Mystery unlocks at ITM": "🔒 Mystery se deblochează la ITM",
 "🤝 Final table ICM deal agreed — payouts locked while play continues for rank.": "🤝 Înțelegere ICM la masa finală convenită — plățile sunt blocate, iar jocul continuă pentru clasament.",
-"🤝 ICM Deal Agreed": "🤝 Înțelegere ICM convenită"
+"🤝 ICM Deal Agreed": "🤝 Înțelegere ICM convenită",
+"My hands": "Mâinile mele",
+"Lost": "Pierdut",
+"Profit": "Profit",
+"Your finished hands will appear here.": "Mâinile tale terminate vor apărea aici.",
+"Your hands could not be loaded.": "Mâinile tale nu au putut fi încărcate.",
+"Folded before betting": "Retras înainte de pariere"
 }

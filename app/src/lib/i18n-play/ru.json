@@ -944,5 +944,11 @@
 "✓ Sitting out next hand": "✓ Пропустит следующую раздачу",
 "🔒 Mystery unlocks at ITM": "🔒 Mystery откроется в ITM",
 "🤝 Final table ICM deal agreed — payouts locked while play continues for rank.": "🤝 ICM-сделка финального стола заключена — выплаты зафиксированы, игра продолжается за место.",
-"🤝 ICM Deal Agreed": "🤝 ICM-сделка заключена"
+"🤝 ICM Deal Agreed": "🤝 ICM-сделка заключена",
+"My hands": "Мои раздачи",
+"Lost": "Проиграно",
+"Profit": "Прибыль",
+"Your finished hands will appear here.": "Завершённые раздачи появятся здесь.",
+"Your hands could not be loaded.": "Не удалось загрузить ваши раздачи.",
+"Folded before betting": "Сброшено до ставок"
 }

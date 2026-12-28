@@ -944,5 +944,11 @@
 "✓ Sitting out next hand": "✓ Sitter över nästa hand",
 "🔒 Mystery unlocks at ITM": "🔒 Mystery låses upp vid ITM",
 "🤝 Final table ICM deal agreed — payouts locked while play continues for rank.": "🤝 ICM-överenskommelse vid finalbordet godkänd — utbetalningar låsta medan spelet fortsätter om placeringen.",
-"🤝 ICM Deal Agreed": "🤝 ICM-överenskommelse godkänd"
+"🤝 ICM Deal Agreed": "🤝 ICM-överenskommelse godkänd",
+"My hands": "Mina händer",
+"Lost": "Förlorade",
+"Profit": "Vinst",
+"Your finished hands will appear here.": "Dina avslutade händer visas här.",
+"Your hands could not be loaded.": "Dina händer kunde inte laddas.",
+"Folded before betting": "Lagda före insats"
 }

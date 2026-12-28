@@ -75,9 +75,10 @@ test('retention is a whole number from 1 to 50 and falls back to 10', () => {
 });
 
 test('routes map the list, one snapshot and its restore action', () => {
-  assert.deepEqual(parseRoute('/api/admin/backups'), { id: null, restore: false });
-  assert.deepEqual(parseRoute(`/api/admin/backups/${MISSING_ID}`), { id: MISSING_ID, restore: false });
-  assert.deepEqual(parseRoute(`/api/admin/backups/${MISSING_ID}/restore`), { id: MISSING_ID, restore: true });
+  assert.deepEqual(parseRoute('/api/admin/backups'), { id: null, restore: false, preview: false });
+  assert.deepEqual(parseRoute(`/api/admin/backups/${MISSING_ID}`), { id: MISSING_ID, restore: false, preview: false });
+  assert.deepEqual(parseRoute(`/api/admin/backups/${MISSING_ID}/restore`), { id: MISSING_ID, restore: true, preview: false });
+  assert.deepEqual(parseRoute(`/api/admin/backups/${MISSING_ID}/preview`), { id: MISSING_ID, restore: false, preview: true });
   assert.equal(parseRoute('/api/admin/backup'), null, 'the one-off download route is separate');
   assert.equal(parseRoute('/api/admin/backups/a/b/c'), null);
 });
@@ -86,7 +87,7 @@ test('every snapshot route is 401 anonymously and 403 for a player, with no file
   const routes = [
     ['GET', '/api/admin/backups'], ['POST', '/api/admin/backups'],
     ['GET', `/api/admin/backups/${MISSING_ID}`], ['DELETE', `/api/admin/backups/${MISSING_ID}`],
-    ['POST', `/api/admin/backups/${MISSING_ID}/restore`],
+    ['POST', `/api/admin/backups/${MISSING_ID}/restore`], ['GET', `/api/admin/backups/${MISSING_ID}/preview`],
   ];
   const send = { GET: srv.get, POST: srv.post, DELETE: srv.del };
   for (const [method, route] of routes) {

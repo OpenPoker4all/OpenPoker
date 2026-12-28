@@ -5,6 +5,7 @@ import { existsSync } from 'node:fs';
 import { startServer } from './test-helpers.js';
 import { CASINO_MARKETPLACE_PLUGINS } from './casino-marketplace-plugins.js';
 import { ECOSYSTEM_PLUGINS, FOUNDING_CREATORS } from './ecosystem-plugins.js';
+import { withFirstPartyCreator } from './first-party-creator.js';
 import { CASINO_PLUGINS } from '../src/lib/casinoPlugins.ts';
 
 const IDS = ['casino-blackjack', 'casino-roulette', 'casino-baccarat', 'casino-dragontiger', 'casino-sicbo', 'casino-crash',
@@ -114,4 +115,30 @@ test('the public Creators directory credits the built-in games, whatever nicknam
     assert.ok(rest.every((c) => !c.verified));
     assert.deepEqual((await srv.get('/api/creators?offset=1')).data.creators.filter((c) => c.verified), []);
   } finally { await srv.stop(); }
+});
+
+const RAKE_LAB = { id: 'contrib-rake-lab', name: 'Rake Lab' };
+const account = (id, nick, plugins) => ({ id, name: nick, nick, plugins, pluginCount: plugins.length });
+const directory = (creators, offset = 0) => withFirstPartyCreator({ creators, offset, isPublished: () => true, studioRoot: 'https://creator.example' });
+
+test('the account that owns the published Rake Lab plugin shares the founding creator card', () => {
+  const founder = account('founder', 'DansiDanutz', [RAKE_LAB]);
+  const listed = directory([account('other', 'Other', []), founder]);
+  assert.deepEqual(listed.map((c) => c.id), ['creator-dansidanutz', 'other']);
+  assert.deepEqual(listed[0].plugins.map((p) => p.id), [...IDS, RAKE_LAB.id]);
+  assert.equal(listed[0].pluginCount, IDS.length + 1);
+  assert.equal(founder.plugins.length, 1);
+});
+
+test('a copied nickname or another creator is never merged into the founding creator card', () => {
+  const copycat = account('copycat', 'DansiDanutz', [{ id: 'contrib-other', name: 'Other' }]);
+  const reseller = account('reseller', 'Reseller', [RAKE_LAB]);
+  const listed = directory([copycat, reseller]);
+  assert.deepEqual(listed.map((c) => c.id), ['creator-dansidanutz', 'copycat', 'reseller']);
+  assert.equal(listed[0].pluginCount, IDS.length);
+});
+
+test('later directory pages keep every account, so no plugin disappears', () => {
+  const founder = account('founder', 'DansiDanutz', [RAKE_LAB]);
+  assert.deepEqual(directory([founder], 50), [founder]);
 });
