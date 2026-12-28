@@ -2,9 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
-import { startServer, sleep } from './test-helpers.js';
+import { openFixtureDb, startServer, sleep } from './test-helpers.js';
 import { SHOWDOWN_CLEAR_MS } from './handPacing.js';
 
 const BILLING = '/api/marketplace/billing';
@@ -35,7 +33,7 @@ test('ten isolated test players: scoped transfers, six seats, three hands, sit-o
       await post('/api/admin/marketplace/billing/credits', admin, { userId: user.user.id, amountCents: amount, reference: `local-fixture-${user.user.id}` });
       await post(`${BILLING}/subscribe`, user.token, { role: 'organizer', idempotencyKey: 'local-membership' });
     }
-    db = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'));
+    db = openFixtureDb(srv.dataDir);
     const balance = (organizerId, account) => db.prepare('SELECT balance FROM organizer_chip_accounts WHERE organizer_id=? AND account_key=?').get(organizerId, account)?.balance || 0;
     const ownBalance = (user) => balance(owner.user.id, `wallet:${user.user.id}`);
     assert.equal(ownBalance(owner), 100000);
