@@ -3,6 +3,7 @@
 //   POST   /api/admin/backups                  create (VACUUM INTO + integrity check), then prune
 //   GET    /api/admin/backups/<id>             download one snapshot
 //   DELETE /api/admin/backups/<id>             delete one snapshot
+//   GET    /api/admin/backups/<id>/preview     what restoring it would lose
 //   POST   /api/admin/backups/<id>/restore     queue a restore through admin-restore.js (applied on restart)
 // Snapshots live in <DATA_DIR>/backups (directory 0700, files 0600). An id is the snapshot's filename and
 // must match SNAPSHOT_RE exactly; nothing else is ever resolved to a path. Admin-only; the /api/admin
@@ -14,7 +15,7 @@ import { randomBytes } from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
 import { backupFilename, CONTENT_TYPE } from './admin-backup.js';
 import { CONFIRM_WORD, queueRestore, RestoreError } from './admin-restore.js';
-import { checkDatabase, copyDatabase } from './database-files.js';
+import { checkDatabase, compareDatabases, copyDatabase } from './database-files.js';
 
 export const ROUTE = '/api/admin/backups';
 export const BACKUP_DIR = 'backups';
@@ -23,7 +24,7 @@ export const DEFAULT_RETENTION = 10;
 export const MAX_RETENTION = 50;
 // Snapshots saved before the rename from DanGG keep their names and stay usable.
 const SNAPSHOT_RE = /^(?:openplayers|dangg)-backup-(\d{8}-\d{6})(?:-(\d{1,4}))?\.db$/;
-const ITEM_RE = /^\/api\/admin\/backups\/([^/]+)(\/restore)?$/;
+const ITEM_RE = /^\/api\/admin\/backups\/([^/]+)(\/restore|\/preview)?$/;
 
 class SnapshotError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -43,11 +44,11 @@ export const isValidRetention = (value) => Number.isInteger(value) && value >= 1
 /** The configured retention, or the default when the stored value is missing or out of range. */
 export const retentionFrom = (value) => (isValidRetention(value) ? value : DEFAULT_RETENTION);
 
-/** Map a URL path to `{ id, restore }`, or null when it is not a snapshot route. `id` null is the collection. */
+/** Map a URL path to `{ id, restore, preview }`, or null when it is not a snapshot route. `id` null is the collection. */
 export function parseRoute(pathname) {
-  if (pathname === ROUTE) return { id: null, restore: false };
+  if (pathname === ROUTE) return { id: null, restore: false, preview: false };
   const match = ITEM_RE.exec(pathname);
-  return match ? { id: match[1], restore: Boolean(match[2]) } : null;
+  return match ? { id: match[1], restore: match[2] === '/restore', preview: match[2] === '/preview' } : null;
 }
 
 // Newest first: by UTC stamp, then by same-second sequence. File mtimes are not trusted for order.
@@ -92,11 +93,11 @@ export function serialized() {
  * @param {{
  *   db: any, json: Function, requireAdmin: Function, readBody: (req: any) => Promise<any>,
  *   dataDir: string, tempRoot?: string, getSetting: (key: string, fallback: any) => any,
- *   now?: () => Date, log?: Function,
+ *   isPromised?: () => boolean, now?: () => Date, log?: Function,
  * }} deps
  */
 export function createAdminSnapshotRoutes(deps) {
-  const { db, json, requireAdmin, readBody, dataDir, tempRoot, getSetting, now = () => new Date(), log = console.error } = deps;
+  const { db, json, requireAdmin, readBody, dataDir, tempRoot, getSetting, isPromised, now = () => new Date(), log = console.error } = deps;
   const dir = path.join(dataDir, BACKUP_DIR);
   const audit = (actor, action, detail) => db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(actor, action, detail);
   const retention = () => retentionFrom(getSetting(RETENTION_SETTING, DEFAULT_RETENTION));
@@ -182,17 +183,18 @@ export function createAdminSnapshotRoutes(deps) {
     const body = await readBody(req);
     if (body?.confirm !== CONFIRM_WORD) throw new SnapshotError(400, `Type ${CONFIRM_WORD} to confirm`);
     const { file } = await snapshotFile(id);
-    await queueRestore({ db, dataDir, tempRoot, snapshotPath: file, actor: admin.login, source: `snapshot ${id}` });
+    await queueRestore({ db, dataDir, tempRoot, isPromised, snapshotPath: file, actor: admin.login, source: `snapshot ${id}` });
     return json(res, 200, { ok: true, requiresRestart: true, snapshot: id });
   }
 
-  async function dispatch(req, res, admin, { id, restore: restoring }) {
+  async function dispatch(req, res, admin, { id, restore: restoring, preview }) {
     if (id === null) {
       if (req.method === 'GET') return json(res, 200, { snapshots: await listSnapshots(dir), retention: retention() });
       if (req.method === 'POST') return json(res, 200, await createAndPrune(admin));
       return json(res, 405, { error: 'method not allowed' });
     }
     if (!isSnapshotId(id)) throw new SnapshotError(400, 'Invalid snapshot ID');
+    if (preview) return req.method === 'GET' ? json(res, 200, await compareDatabases(db, (await snapshotFile(id)).file)) : json(res, 405, { error: 'method not allowed' });
     if (restoring) return req.method === 'POST' ? restore(req, res, admin, id) : json(res, 405, { error: 'method not allowed' });
     if (req.method === 'GET') return download(res, admin, id);
     if (req.method === 'DELETE') return remove(res, admin, id);

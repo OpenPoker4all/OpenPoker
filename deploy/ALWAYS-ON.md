@@ -214,6 +214,33 @@ The daily check writes `~/dangro/logs/daily-audit.log` from this Dexter entry:
 
 Add `--dry-run` to see what would be sent.
 
+## Releases and backups in the admin
+
+The admin's Releases and Backups pages show what `host_helper.py` reports, and can ask it for four
+things: back up now, test a restore, apply a restore that is already queued, and go back one release.
+The game container cannot do any of these itself. It leaves a request in `/data/host/request.json`,
+and the helper checks it before it acts. The last two wait ten minutes, or until a second
+administrator approves them.
+
+A deploy puts the script on the host. Then add one line for the deploy user, and the same line with
+`staging` in the staging folder:
+
+```cron
+* * * * * /usr/bin/python3 /home/Dexter1981/dangro/deploy/host_helper.py production >> /home/Dexter1981/dangro/logs/host-helper.log 2>&1
+```
+
+- `deploy.sh` writes every rollout to `deploy/releases.jsonl` and keeps its image as
+  `dangro-game:release-<commit>`. Going back works from the first rollout made this way.
+- Once a week, between 03:00 and 04:00 UTC, the helper starts the site on a copy of the database, in a
+  container without a network, and removes both afterwards. It needs free disk space of four times the
+  database.
+- `nano-backup-pull.sh` reports each finished off-site copy. Copy the new version to Nano, or the page
+  says that the other server has not reported.
+- The server cannot open the encrypted backups. Run `tools/backup-restore-test.sh` on the Mac to prove
+  that the newest one can be opened; the result appears on the Backups page.
+
+Rehearse a rollback and a restore on staging before relying on them.
+
 ## Checking it
 
 ```bash

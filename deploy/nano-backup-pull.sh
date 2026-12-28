@@ -24,12 +24,21 @@ echo "$(date -Is) pulling $HOST:$SRC -> $DEST"
 # No --delete: Dexter prunes after 14 days, and mirroring that would cap this copy at 14
 # days too. Retention here is the find below.
 # The hourly ring stays on Dexter; only the daily long-tail copy leaves the host.
-rsync -az --exclude 'hourly/' \
+rsync -az --exclude 'hourly/' --exclude '.offsite.json*' \
   -e "ssh -i $KEY -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10" \
   "$HOST:$SRC" "$DEST/" || { echo "$(date -Is) FAILED"; exit 1; }
 
 # health_alert.py reads the time of this file: the last pull that finished.
 touch "$DEST/.last-verified"
+
+# Tell the game host, whose admin shows it. The copy itself is done, so a failure here is only noted.
+newest="$(find "$DEST" -maxdepth 1 -name 'backup-*.db.cms' -printf '%f\n' | sort | tail -1)"
+count="$(find "$DEST" -maxdepth 1 -name 'backup-*.db*' | wc -l | tr -d ' ')"
+bytes="$(du -sb "$DEST" | cut -f1)"
+printf '{"at":"%s","newest":"%s","count":%s,"bytes":%s}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$newest" "$count" "$bytes" |
+  ssh -i "$KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10 "$HOST" \
+    "cat > $(printf '%q' "${SRC%/}/.offsite.json.tmp") && mv $(printf '%q' "${SRC%/}/.offsite.json.tmp") $(printf '%q' "${SRC%/}/.offsite.json")" ||
+  echo "$(date -Is) could not report the copy to $HOST"
 
 # Keep a month locally; Dexter keeps two weeks.
 find "$DEST" -name 'backup-*.db*' -type f -mtime +"$KEEP_DAYS" -delete

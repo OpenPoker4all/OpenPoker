@@ -25,20 +25,28 @@ else
 fi
 SNAPSHOT="${OUT_DIR}/backup-${STAMP}.db"
 mkdir -p "$OUT_DIR"
+# This run's own file in the data volume: the admin can ask for a backup while the daily one runs.
+INSIDE="/data/backup-${STAMP}-$$.db"
+clean_volume() { docker compose exec -T game rm -f "$INSIDE" || echo "backup: could not remove $INSIDE" >&2; }
+trap clean_volume EXIT
 
 docker compose exec -T game node --input-type=module -e "
 import { DatabaseSync } from 'node:sqlite';
 const db = new DatabaseSync('/data/ggpoker.db');
-db.exec(\"VACUUM INTO '/data/backup-${STAMP}.db'\");
+db.exec(\"VACUUM INTO '${INSIDE}'\");
 db.close();
 "
 
-docker compose cp "game:/data/backup-${STAMP}.db" "$SNAPSHOT"
-chmod 600 "$SNAPSHOT"
+# Read it through the container. "compose cp" would copy a link as a link, and the steps below would then
+# follow it to a file of the host.
+(umask 077; docker compose exec -T game cat "$INSIDE" > "$SNAPSHOT")
 
-# The snapshot is now outside the container; remove every snapshot left in the live data
-# volume (including ones from older runs), so plaintext copies do not pile up there.
-docker compose exec -T game sh -c 'rm -f /data/backup-*.db'
+# The snapshot is now outside the container; remove it from the live data volume, with any that an
+# interrupted run left there, so plaintext copies do not pile up.
+clean_volume
+trap - EXIT
+docker compose exec -T game find /data -maxdepth 1 -name 'backup-*.db' -mmin +180 -delete ||
+  echo 'backup: could not remove old snapshots from the data volume' >&2 # This backup must still be encrypted.
 
 if [[ ! -s "$RECIPIENT" ]]; then
   # Keep the plaintext snapshot rather than lose the backup, but fail so the log and cron
