@@ -1,3 +1,8 @@
+## One card per creator
+
+- **DansiDanutz appears once on the Creators page.** The founding card now also lists Rake Lab from the creator's
+  own account. A copied nickname is never merged.
+
 ## Your session at the table
 
 - **My hands, in the table chat.** See your hands this session, with wins, losses, ties, profit and ROI. A result
