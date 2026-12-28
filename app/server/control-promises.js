@@ -13,17 +13,26 @@ const isOpen = (event) => Boolean(event) && (event.status === 'running' || (Bool
 /** Free-play formats price in whole chips, other events in hundredths. */
 const inCents = (event, amount) => amount * (usesFormatPlayWallet(event) ? CENTS_PER_CHIP : 1);
 
-/** A guarantee is paid whatever is collected, and an entrant count typed in by hand adds to the pool without paying. */
-const promisedByEvent = (event) => (isOpen(event) ? inCents(event, Math.max(Number(event.gtd) || 0, (Number(event.typedEntrants) || 0) * (Number(event.buyin) || 0))) : 0);
+/**
+ * What the event pays whatever is collected: its guarantee, or the pool of its counted entrants at its
+ * price (the buy-in and the fee both go to the pool). Saving a count or a new price collects nothing.
+ */
+const promisedByEvent = (event) => (isOpen(event)
+  ? [Number(event.gtd) || 0, (Number(event.entrants) || 0) * ((Number(event.buyin) || 0) + (Number(event.fee) || 0))].map((amount) => inCents(event, amount)) : [0, 0]);
 
-/** The guarantee this save adds. `before` is the saved event, if there is one; reopening a finished event promises it again. */
+/**
+ * What this save adds at most. `before` is the saved event, if there is one; reopening a finished event
+ * promises it again. The two amounts are compared apart, so a pool never hides a higher guarantee.
+ */
 export function eventPromise(before, after) {
-  return [{ currency: 'USD', amount: Math.max(0, promisedByEvent(after) - promisedByEvent(before)) }];
+  const old = promisedByEvent(before);
+  return [{ currency: 'USD', amount: Math.max(0, ...promisedByEvent(after).map((amount, i) => amount - old[i])) }];
 }
 
 /** People signed in now: each of them can claim a mission. */
 export const claimants = (db) => Math.max(1, Number(db.prepare("SELECT COUNT(DISTINCT user_id) AS n FROM sessions WHERE julianday(expires_at) > julianday('now')").get().n));
 
+/** A mission that is off cannot be claimed, so it promises nothing. */
 const rewardOf = (mission) => (!mission?.active ? { currency: 'USD', amount: 0 }
   : mission.reward_kind === 'PLAY' ? { currency: 'USD', amount: mission.reward * CENTS_PER_CHIP }
     : { currency: mission.reward_kind, amount: mission.reward });

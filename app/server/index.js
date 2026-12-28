@@ -5228,6 +5228,7 @@ const server = http.createServer(async (req, res) => {
       const id = p.split('/')[3];
       const m = db.prepare('SELECT * FROM missions WHERE id = ?').get(id);
       if (!m) return json(res, 404, { error: 'not found' });
+      if (!m.active) return json(res, 409, { error: 'This mission is not running.' });
       const period = missionPeriodKey(id);
       const c = getClaim(u.id, 'mission', period);
       if (c?.claimed) return json(res, 400, { error: 'Already claimed' });
@@ -6558,7 +6559,8 @@ const server = http.createServer(async (req, res) => {
       const guarantee = toStrictInt(b.gtd ?? 0, { min: 0, max: 1e13 });
       const typedEntrants = toStrictInt(b.entrants ?? 0, { min: 0, max: 1e6 });
       if (guarantee === null || typedEntrants === null) return json(res, 400, { error: 'The guarantee and the number of entrants must be whole numbers of zero or more.' });
-      const event = { ...source, gtd: guarantee, buyin: Number(b.buyin) || 0, typedEntrants: source ? 0 : typedEntrants,
+      const event = { ...source, gtd: guarantee, buyin: Number(b.buyin) || 0, fee: Number(b.fee) || 0,
+        entrants: !source ? typedEntrants : ['completed', 'cancelled'].includes(source.status) ? 0 : source.entrants, // As saved below: a reopened event starts its count again.
         status: source?.status === 'running' ? 'running' : b.status || 'registering', // As saved below: this form cannot stop a running event.
         enabled: b.enabled === false || b.enabled === 0 ? 0 : 1, play_money: b.play_money || targetId ? 1 : 0 };
       // Refused here, before anything below changes the event's room.
