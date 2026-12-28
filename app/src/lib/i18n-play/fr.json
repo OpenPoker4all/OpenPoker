@@ -965,5 +965,11 @@
 "Rewards per player": "Récompenses par joueur",
 "Rewards left": "Récompenses restantes",
 "This promotion is not running.": "Cette promotion n’est pas en cours.",
-"This promotion is not open to your account.": "Cette promotion n’est pas ouverte à votre compte."
+"This promotion is not open to your account.": "Cette promotion n’est pas ouverte à votre compte.",
+"My hands": "Mes mains",
+"Lost": "Perdu",
+"Profit": "Profit",
+"Your finished hands will appear here.": "Vos mains terminées apparaîtront ici.",
+"Your hands could not be loaded.": "Impossible de charger vos mains.",
+"Folded before betting": "Couché avant de miser"
 }

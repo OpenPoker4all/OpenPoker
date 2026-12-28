@@ -1,3 +1,15 @@
+## One card per creator
+
+- **DansiDanutz appears once on the Creators page.** The founding card now also lists Rake Lab from the creator's
+  own account. A copied nickname is never merged.
+
+## Your session at the table
+
+- **My hands, in the table chat.** See your hands this session, with wins, losses, ties, profit and ROI. A result
+  appears only after the hand is over.
+- **The peel shows your own card design.** Your colours and the same sharp shapes, in the flat and 3D peel.
+- **Table chat opens at full size again** on desktop and in landscape.
+
 ## Sharper poker cards
 
 - **Poker cards are drawn as shapes.** All six picture designs fill their edge, without the old double frame.

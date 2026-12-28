@@ -965,5 +965,11 @@
 "Rewards per player": "Награди на играч",
 "Rewards left": "Оставащи награди",
 "This promotion is not running.": "Тази промоция не е активна.",
-"This promotion is not open to your account.": "Тази промоция не е отворена за вашия акаунт."
+"This promotion is not open to your account.": "Тази промоция не е отворена за вашия акаунт.",
+"My hands": "Моите ръце",
+"Lost": "Загубени",
+"Profit": "Печалба",
+"Your finished hands will appear here.": "Завършените ви ръце ще се появят тук.",
+"Your hands could not be loaded.": "Ръцете ви не можаха да се заредят.",
+"Folded before betting": "Пас преди залог"
 }

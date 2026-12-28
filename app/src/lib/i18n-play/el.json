@@ -965,5 +965,11 @@
 "Rewards per player": "Ανταμοιβές ανά παίκτη",
 "Rewards left": "Ανταμοιβές που απομένουν",
 "This promotion is not running.": "Αυτή η προσφορά δεν είναι ενεργή.",
-"This promotion is not open to your account.": "Αυτή η προσφορά δεν είναι ανοιχτή για τον λογαριασμό σου."
+"This promotion is not open to your account.": "Αυτή η προσφορά δεν είναι ανοιχτή για τον λογαριασμό σου.",
+"My hands": "Τα χέρια μου",
+"Lost": "Ήττες",
+"Profit": "Κέρδος",
+"Your finished hands will appear here.": "Τα ολοκληρωμένα χέρια σας θα εμφανίζονται εδώ.",
+"Your hands could not be loaded.": "Δεν ήταν δυνατή η φόρτωση των χεριών σας.",
+"Folded before betting": "Πάσο πριν το ποντάρισμα"
 }

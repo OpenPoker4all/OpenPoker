@@ -23,3 +23,15 @@ test('notification client reconnects on EOF without a URL credential and stops o
     assert.deepEqual(delivered,[{n:1}]);
   } finally { unsubscribe(); }
 });
+
+test('replacement immediately rechecks access without delivering a notification', async t => {
+  let rejected = 0;
+  const delivered = [];
+  t.mock.method(globalThis, 'fetch', async () => new Response('event: session-replaced\ndata: {}\n\n'));
+  const unsubscribe = subscribeNotifications(() => 'fixture', data => delivered.push(data), 5000, undefined, () => { rejected++; });
+  try {
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(rejected, 1);
+    assert.deepEqual(delivered, []);
+  } finally { unsubscribe(); }
+});

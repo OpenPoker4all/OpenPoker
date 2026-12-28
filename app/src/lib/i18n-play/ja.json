@@ -965,5 +965,11 @@
 "Rewards per player": "プレイヤーごとの報酬回数",
 "Rewards left": "残りの報酬",
 "This promotion is not running.": "このプロモーションは開催されていません。",
-"This promotion is not open to your account.": "このプロモーションはお使いのアカウントでは利用できません。"
+"This promotion is not open to your account.": "このプロモーションはお使いのアカウントでは利用できません。",
+"My hands": "自分のハンド",
+"Lost": "負け",
+"Profit": "損益",
+"Your finished hands will appear here.": "終了したハンドがここに表示されます。",
+"Your hands could not be loaded.": "ハンドを読み込めませんでした。",
+"Folded before betting": "ベット前にフォールド"
 }

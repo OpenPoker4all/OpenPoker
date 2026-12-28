@@ -965,5 +965,11 @@
 "Rewards per player": "Oyuncu başına ödül",
 "Rewards left": "Kalan ödül",
 "This promotion is not running.": "Bu promosyon yayında değil.",
-"This promotion is not open to your account.": "Bu promosyon hesabınıza açık değil."
+"This promotion is not open to your account.": "Bu promosyon hesabınıza açık değil.",
+"My hands": "Ellerim",
+"Lost": "Kaybedilen",
+"Profit": "Kâr",
+"Your finished hands will appear here.": "Biten elleriniz burada görünecek.",
+"Your hands could not be loaded.": "Elleriniz yüklenemedi.",
+"Folded before betting": "Bahisten önce pas"
 }

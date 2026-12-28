@@ -965,5 +965,11 @@
 "Rewards per player": "المكافآت لكل لاعب",
 "Rewards left": "المكافآت المتبقية",
 "This promotion is not running.": "هذا العرض غير جارٍ.",
-"This promotion is not open to your account.": "هذا العرض غير متاح لحسابك."
+"This promotion is not open to your account.": "هذا العرض غير متاح لحسابك.",
+"My hands": "توزيعاتي",
+"Lost": "خسارة",
+"Profit": "الربح",
+"Your finished hands will appear here.": "ستظهر توزيعاتك المنتهية هنا.",
+"Your hands could not be loaded.": "تعذر تحميل توزيعاتك.",
+"Folded before betting": "انسحاب قبل الرهان"
 }

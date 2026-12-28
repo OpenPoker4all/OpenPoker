@@ -965,5 +965,11 @@
 "Rewards per player": "Odměny na hráče",
 "Rewards left": "Zbývající odměny",
 "This promotion is not running.": "Tato akce neprobíhá.",
-"This promotion is not open to your account.": "Tato akce není pro váš účet dostupná."
+"This promotion is not open to your account.": "Tato akce není pro váš účet dostupná.",
+"My hands": "Moje handy",
+"Lost": "Prohrané",
+"Profit": "Zisk",
+"Your finished hands will appear here.": "Zde se objeví vaše dokončené handy.",
+"Your hands could not be loaded.": "Vaše handy se nepodařilo načíst.",
+"Folded before betting": "Složeno před sázkou"
 }

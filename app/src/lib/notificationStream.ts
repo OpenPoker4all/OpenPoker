@@ -31,6 +31,11 @@ export function subscribeNotifications(
         const frames = pending.split(/\r?\n\r?\n/);
         pending = frames.pop()!;
         for (const frame of frames) {
+          if (/^event: session-replaced\r?$/m.test(frame)) {
+            // Revalidate the current browser session. Another tab may already have signed in.
+            if (!controller.signal.aborted) onRejected?.();
+            continue;
+          }
           const data = frame.split(/\r?\n/).filter(line => line.startsWith('data:')).map(line => line.slice(5).replace(/^ /, ''));
           if (data.length) notify(data.join('\n'));
         }

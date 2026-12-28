@@ -965,5 +965,11 @@
 "Rewards per player": "Auhindu mängija kohta",
 "Rewards left": "Auhindu alles",
 "This promotion is not running.": "See kampaania ei toimu.",
-"This promotion is not open to your account.": "See kampaania ei ole sinu kontole avatud."
+"This promotion is not open to your account.": "See kampaania ei ole sinu kontole avatud.",
+"My hands": "Minu käed",
+"Lost": "Kaotatud",
+"Profit": "Kasum",
+"Your finished hands will appear here.": "Sinu lõppenud käed ilmuvad siia.",
+"Your hands could not be loaded.": "Sinu käsi ei õnnestunud laadida.",
+"Folded before betting": "Loobutud enne panustamist"
 }

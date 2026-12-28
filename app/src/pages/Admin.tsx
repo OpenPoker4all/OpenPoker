@@ -16,8 +16,8 @@ import { AdminWaitlists } from '../components/AdminWaitlists';
 import { AdminChatModeration } from '../components/AdminChatModeration';
 import { AdminAuditLog } from '../components/AdminAuditLog';
 import { AdminTransactions } from '../components/AdminTransactions';
-import { AdminRestore } from '../components/AdminRestore';
-import { AdminSnapshots } from '../components/AdminSnapshots';
+import { AdminBackups } from '../components/admin/AdminBackups';
+import { AdminReleases } from '../components/admin/AdminReleases';
 import { AdminStuckFlows } from '../components/AdminStuckFlows';
 import { AdminSupportRequests } from '../components/AdminSupportRequests';
 import { AdminGrantDialog } from '../components/AdminGrantDialog';
@@ -85,7 +85,8 @@ const SECTIONS = [
   { key: 'branding', group: 'Community & Content', label: 'Branding', icon: 'M4 20l5-1L21 7l-4-4L5 15zM14 6l4 4M5 15l4 4' },
   { key: 'chat', group: 'Community & Content', label: 'Announcements', icon: 'M3 9h5l12-5v16L8 15H3zM8 9v6m-3 0 2 6h4l-2-5' },
   { key: 'stuck', group: 'Safety & Recovery', label: 'Stuck flows', icon: 'M12 3L2 21h20zM12 10v4m0 3v.2' },
-  { key: 'snapshots', group: 'Safety & Recovery', label: 'Snapshots', icon: 'M3 6h18v15H3zM6 3h12M7 10h10v7H7z' },
+  { key: 'snapshots', group: 'Safety & Recovery', label: 'Backups', icon: 'M3 6h18v15H3zM6 3h12M7 10h10v7H7z' },
+  { key: 'releases', group: 'Safety & Recovery', label: 'Releases', icon: 'M12 3v12m-5-5 5 5 5-5M4 20h16' },
   { key: 'audit', group: 'Safety & Recovery', label: 'Audit log', icon: 'M4 3h16v18H4zM8 8h8m-8 4h8m-8 4h5' },
 ];
 
@@ -114,7 +115,8 @@ const AREA_DESCRIPTIONS: Record<string, string> = {
   chatmod: 'Moderate table chat.',
   missions: 'Set up missions and virtual chip rewards.',
   settings: 'Configure game options and platform settings.',
-  snapshots: 'Create backups and restore saved data.',
+  snapshots: 'See every backup, test a restore and restore saved data.',
+  releases: 'See what each release changed and go back one.',
   stuck: 'Find stalled Spin and Cash Chip sessions and see how to resolve them.',
   transactions: 'Review changes to virtual balances.',
   audit: 'See who changed what and when.',
@@ -612,7 +614,6 @@ export function Admin() {
                     <button key={k} className="btn btn-ghost btn-sm" onClick={async () => { try { await api.admin.exportCsv(k); toast({ kind: 'success', title: 'Export ready', body: `${k}.csv` }); } catch (e: any) { toast({ kind: 'error', title: 'Export failed', body: e.message }); } }}>⤓ {k}</button>
                   ))}
                   <button className="btn btn-ghost btn-sm" onClick={async () => { try { const name = await api.admin.backup(); toast({ kind: 'success', title: 'Backup downloaded', body: name }); } catch (e: any) { toast({ kind: 'error', title: 'Backup failed', body: e.message }); } }}>⤓ Download backup</button>
-                  <AdminRestore />
                 </div>
               </div>
               <div className="stat-grid">
@@ -1165,7 +1166,8 @@ export function Admin() {
           {section === 'reports' && isAdmin && <AdminSharedSeats />}
 
           {section === 'audit' && <AdminAuditLog />}
-          {section === 'snapshots' && <AdminSnapshots />}
+          {section === 'snapshots' && <AdminBackups />}
+          {section === 'releases' && <AdminReleases />}
           {section === 'stuck' && <AdminStuckFlows />}
           {section === 'support' && <AdminSupportRequests claimCountTurn={claimSupportTurn} onOpenCount={reportSupportCount} />}
 

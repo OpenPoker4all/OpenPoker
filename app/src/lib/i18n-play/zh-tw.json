@@ -965,5 +965,11 @@
 "Rewards per player": "每位玩家獎勵次數",
 "Rewards left": "剩餘獎勵",
 "This promotion is not running.": "此活動未在進行。",
-"This promotion is not open to your account.": "此活動不對您的帳戶開放。"
+"This promotion is not open to your account.": "此活動不對您的帳戶開放。",
+"My hands": "我的牌局",
+"Lost": "輸",
+"Profit": "盈虧",
+"Your finished hands will appear here.": "您完成的牌局將顯示在這裡。",
+"Your hands could not be loaded.": "無法載入您的牌局。",
+"Folded before betting": "下注前棄牌"
 }

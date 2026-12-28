@@ -21,7 +21,7 @@ import { admittedBySatellite } from './satellite-target.js';
 import { withFlipFlightFinishes, completedGoResults, settledGoLadder } from './flip-go-results.js';
 import { deckSeatLimit } from './runItMulti.js';
 import { blackjackTotal, baccaratTotal, finishBaccarat, settleBlackjack } from './casino-scores.js';
-import { firstPartyCreator } from './first-party-creator.js';
+import { withFirstPartyCreator } from './first-party-creator.js';
 import { isRed, parseRouletteBets, settleRoulette } from './roulette-bets.js';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -61,6 +61,7 @@ import {
 import { toInt, toStrictInt, cleanNick, cleanGrantReason, GRANT_REASON, parseTableConfig, parseTableId, parseGroupKey, isRushGame, ACTION_SECONDS } from './validate.js';
 import { createStoredBotLearning } from './bot-learning.js';
 import { createHandHistoryStore } from './hand-history-store.js';
+import { createSessionHands, SESSION_GAP_MS } from './session-hands.js';
 import { spinSlots, slotGame, slotCatalog, slotRules } from './slots.js';
 import { slotBestToday } from './slot-best-today.js';
 import { closeSpinSession, settleSpinPayout, settleSpinInsurance, refundSpinInsurance } from './spin-ledger.js';
@@ -113,6 +114,8 @@ import { createAdminBackupRoute } from './admin-backup.js';
 import { parseBanner, parseMission } from './admin-content.js';
 import { backfillHandIndex, createAdminHandsRoute, ensureHandIndex, storedHand } from './admin-hands.js';
 import { needsConfirmedLogin } from './control-actions.js';
+import { createHostRequests, createHostRoutes } from './admin-host.js';
+import { createReleaseHealth } from './release-health.js';
 import { createIssueLimits, dailyLimitFrom } from './control-issue.js';
 import { createJournal, JOURNAL_NAME } from './control-journal.js';
 import { CONFIRM_REFUSAL, CONFIRM_ROUTE, createConfirmLogin, createRecentLogins } from './control-login.js';
@@ -707,6 +710,7 @@ function lobbyTables(userId = null) {
 const LIVE_TABLES = new Map(); // id -> { table, clients:Set<ws>, timer }
 const chatStore = createChatStore(db);
 const handHistory = createHandHistoryStore(db);
+const sessionHands = createSessionHands(db);
 const chatService = createChatService({ db, getEntry: (id) => LIVE_TABLES.get(id), store: chatStore });
 const TOURNAMENT_ROOMS = new Map(); // tournamentId -> TournamentRoom (multi-table flights)
 ensureWaitlistTable(db);
@@ -737,12 +741,12 @@ function trackSessionConnection(token, connection, close) {
 }
 function revokeSessions(where, ...args) {
   const removed = db.prepare(`DELETE FROM sessions WHERE ${where} RETURNING token`).all(...args);
-  closeSessionConnections(removed);
+  closeSessionConnections(removed, false);
   return removed.length;
 }
-function closeSessionConnections(removed) {
+function closeSessionConnections(removed, replaced = true) {
   for (const {token} of removed) {
-    for (const close of sessionConnections.get(token) || []) close();
+    for (const close of sessionConnections.get(token) || []) close(replaced);
   }
 }
 
@@ -1409,6 +1413,12 @@ function serviceCanDeal(table, markStarted = false) {
   if (markStarted && !schedule.started_at) db.prepare('UPDATE organizer_spin_schedule SET started_at=? WHERE table_id=?').run(new Date().toISOString(), table.cfg.id);
   return true;
 }
+const RELEASE_HEALTH = createReleaseHealth({ db, commit: appVersionInfo().commit ?? null });
+setInterval(() => RELEASE_HEALTH.save(), 60_000).unref();
+process.once('exit', () => RELEASE_HEALTH.save());
+// Releases and backups: the game only leaves requests for the helper on its host.
+const HOST_REQUESTS = createHostRequests({ db, dataDir: DATA_DIR, releases: RELEASE_HEALTH.list, restored: RESTORE_RESULT.applied });
+const handleHostRoutes = createHostRoutes({ json, requireAdmin, readBody, host: HOST_REQUESTS });
 // Snapshots go to the OS temp dir (override with GGPOKER_BACKUP_TMP); never inside DATA_DIR.
 const handleAdminBackupRoute = createAdminBackupRoute({
   db, json, requireAdmin, dataDir: DATA_DIR, tempRoot: process.env.GGPOKER_BACKUP_TMP || undefined,
@@ -1417,11 +1427,11 @@ const handleAdminBackupRoute = createAdminBackupRoute({
 // Restore uploads are validated in the temp dir and staged as DATA_DIR/restore-pending.db;
 // db.js applies them on the next start. The live DB is never swapped while running.
 const handleAdminRestoreRoute = createAdminRestoreRoute({
-  db, json, requireAdmin, dataDir: DATA_DIR, tempRoot: process.env.GGPOKER_BACKUP_TMP || undefined,
+  isPromised: HOST_REQUESTS.isRestorePromised, db, json, requireAdmin, dataDir: DATA_DIR, tempRoot: process.env.GGPOKER_BACKUP_TMP || undefined,
 });
 // Bounded server-side snapshots under DATA_DIR/backups; restore from one goes through the same queue.
 const handleAdminSnapshotRoutes = createAdminSnapshotRoutes({
-  db, json, requireAdmin, readBody, dataDir: DATA_DIR, tempRoot: process.env.GGPOKER_BACKUP_TMP || undefined, getSetting,
+  isPromised: HOST_REQUESTS.isRestorePromised, db, json, requireAdmin, readBody, dataDir: DATA_DIR, tempRoot: process.env.GGPOKER_BACKUP_TMP || undefined, getSetting,
 });
 const handleAdminTableDuplicateRoute = createAdminTableDuplicateRoute({ db, json, requireAdmin, readBody,
   authorizeCopy: (actor, source, res) => {
@@ -3533,6 +3543,8 @@ const server = http.createServer(async (req, res) => {
   const url = URL.parse(req.url, 'http://localhost');
   if (!url) return json(res, 400, { error: 'Invalid request URL' });
   const p = url.pathname;
+  // Health probes and the refusals while starting say nothing about how a release behaves.
+  if (p.startsWith('/api/') && !startupMaintenance()) res.once('finish', () => RELEASE_HEALTH.count(res.statusCode));
 
   try {
     // Public, read-only roadmap from the daily Hermes routine, served before the origin
@@ -3583,6 +3595,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (handleUndoRoute(req, res, url) || handleAdminFindRoute(req, res, url) || handleAdminTimelineRoute(req, res, url) || handleAdminVersionsRoute(req, res, url)) return;
     if (await handleCampaignRoute(req, res, url)) return;
+    if (await handleHostRoutes(req, res, url)) return;
     if (p === '/api/plugins/rake-lab') {
       if (req.method !== 'GET') return json(res, 405, { error: 'Use GET for the read-only Rake Lab preview.' });
       return json(res, 200, previewRake(url.searchParams));
@@ -3636,8 +3649,7 @@ const server = http.createServer(async (req, res) => {
       const offset = Math.max(0, Number(url.searchParams.get('offset') || 0));
       const creators = tenantSubdomains.listCreators({ limit: Math.min(100, Math.max(1, Number(url.searchParams.get('limit') || 50))), offset });
       const published = db.prepare("SELECT 1 FROM marketplace_products WHERE id = ? AND status = 'available'");
-      const firstParty = offset ? [] : [firstPartyCreator({ isPublished: (id) => !!published.get(id), studioRoot: studioUrl })];
-      return json(res, 200, { creators: [...firstParty, ...creators], studioUrl });
+      return json(res, 200, { creators: withFirstPartyCreator({ creators, offset, isPublished: (id) => !!published.get(id), studioRoot: studioUrl }), studioUrl });
     }
     if (p === '/api/organizers' && req.method === 'GET') {
       return json(res, 200, organizerClubs.directory({search:url.searchParams.get('search') || '', rank:url.searchParams.get('sort') !== 'newest', offset:Number(url.searchParams.get('offset') || 0), limit:Number(url.searchParams.get('limit') || 20)}));
@@ -5235,6 +5247,15 @@ const server = http.createServer(async (req, res) => {
       // Only hands the player sat in, and only the cards they were entitled to see.
       return json(res, 200, { hands: handHistory.listForPlayer(u.id, HAND_HISTORY_LIMIT) });
     }
+    // The hands of the player's current session at one open table; `after` asks for newer ones only.
+    if (p === '/api/hands/session') {
+      const u = requireUser(req, res); if (!u) return;
+      const table = LIVE_TABLES.get(String(url.searchParams.get('table') || ''))?.table;
+      if (!table) return json(res, 404, { error: 'Table not found' });
+      const after = Math.max(0, toInt(url.searchParams.get('after')) || 0);
+      const { id: tableId, tournamentId, game, bb } = table.cfg;
+      return json(res, 200, { hands: sessionHands({ tableId, tournamentId, game, bb }, u.id, { after }), gapMs: tournamentId ? null : SESSION_GAP_MS });
+    }
     const hiddenMatch = p.match(/^\/api\/hands\/(\d+)\/hidden$/);
     if (hiddenMatch && req.method === 'POST') {
       const u = requireUser(req, res); if (!u) return;
@@ -6000,7 +6021,10 @@ const server = http.createServer(async (req, res) => {
       });
       res.write('retry: 5000\n\n');
       const set = SSE_CLIENTS.get(u.id) || new Set();
-      trackSessionConnection(tokenFrom(req), res, () => res.end());
+      trackSessionConnection(tokenFrom(req), res, replaced => {
+        if (res.writableEnded || res.destroyed) return;
+        res.end(replaced ? 'event: session-replaced\ndata: {}\n\n' : undefined);
+      });
       set.add(res);
       SSE_CLIENTS.set(u.id, set);
       // A registrant who opens the app after the start still learns where they sit.

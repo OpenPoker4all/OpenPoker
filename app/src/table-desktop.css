@@ -114,6 +114,8 @@
 .table-screen:has(.stage-wide)[class] .action-bar .main-actions .bet-stepper :is(.bet-step,.amount-input) { position:static; display:block; height:32px; transform:none; }
 .table-screen:has(.stage-wide)[class] .tchat-dock { position:fixed; inset:auto auto 8px 12px; width:auto; height:30px; display:flex; transform:none; }
 .table-screen:has(.stage-wide)[class] .tchat-dock :is(.tchat-swipe-handle,.tchat-keep) { display:none; }
+/* The dock is one button high, so the panel opens above it instead of being squeezed into it. */
+.table-screen:has(.stage-wide)[class] .tchat-dock .tchat-panel { position:absolute; left:0; bottom:calc(100% + 6px); width:var(--tchat-width); max-height:min(440px, calc(100dvh - 110px)); }
 .table-screen:has(.stage-wide)[class] .tchat-dock .tchat-toggle { width:34px; height:30px; }
 .table-screen:has(.stage-wide)[class] .tchat-dock .tchat-tool-label { display:none; }
 

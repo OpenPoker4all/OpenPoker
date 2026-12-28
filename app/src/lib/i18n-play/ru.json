@@ -965,5 +965,11 @@
 "Rewards per player": "Наград на игрока",
 "Rewards left": "Осталось наград",
 "This promotion is not running.": "Эта акция не проводится.",
-"This promotion is not open to your account.": "Эта акция недоступна для вашего аккаунта."
+"This promotion is not open to your account.": "Эта акция недоступна для вашего аккаунта.",
+"My hands": "Мои раздачи",
+"Lost": "Проиграно",
+"Profit": "Прибыль",
+"Your finished hands will appear here.": "Завершённые раздачи появятся здесь.",
+"Your hands could not be loaded.": "Не удалось загрузить ваши раздачи.",
+"Folded before betting": "Сброшено до ставок"
 }

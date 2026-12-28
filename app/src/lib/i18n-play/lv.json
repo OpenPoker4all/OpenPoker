@@ -965,5 +965,11 @@
 "Rewards per player": "Balvas vienam spēlētājam",
 "Rewards left": "Atlikušās balvas",
 "This promotion is not running.": "Šī akcija nenotiek.",
-"This promotion is not open to your account.": "Šī akcija nav pieejama tavam kontam."
+"This promotion is not open to your account.": "Šī akcija nav pieejama tavam kontam.",
+"My hands": "Manas izspēles",
+"Lost": "Zaudētas",
+"Profit": "Peļņa",
+"Your finished hands will appear here.": "Šeit parādīsies tavas pabeigtās izspēles.",
+"Your hands could not be loaded.": "Tavas izspēles neizdevās ielādēt.",
+"Folded before betting": "Nomestas pirms likmes"
 }

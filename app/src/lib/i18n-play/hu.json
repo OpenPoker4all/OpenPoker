@@ -965,5 +965,11 @@
 "Rewards per player": "Jutalmak játékosonként",
 "Rewards left": "Hátralévő jutalmak",
 "This promotion is not running.": "Ez a promóció nem fut.",
-"This promotion is not open to your account.": "Ez a promóció a fiókod számára nem elérhető."
+"This promotion is not open to your account.": "Ez a promóció a fiókod számára nem elérhető.",
+"My hands": "Leosztásaim",
+"Lost": "Vesztett",
+"Profit": "Nyereség",
+"Your finished hands will appear here.": "A befejezett leosztásaid itt jelennek meg.",
+"Your hands could not be loaded.": "A leosztásaidat nem sikerült betölteni.",
+"Folded before betting": "Tét előtt eldobva"
 }

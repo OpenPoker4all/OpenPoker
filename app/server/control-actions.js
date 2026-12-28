@@ -13,6 +13,7 @@ const ROUTINE = [
   /^\/api\/admin\/users\/\d+\/tickets$/, // Granting only; what a ticket is worth is limited by control-issue.js.
   /^\/api\/admin\/jackpot$/, // Also limited there.
   /^\/api\/admin\/backups$/, // Taking a snapshot removes nothing a person made.
+  /^\/api\/admin\/host\/(backup|restore-test|cancel)$/, // None of these changes the running site.
   /^\/api\/admin\/banners$/,
   /^\/api\/admin\/campaigns(\/preview|\/[^/]+\/(stop|seen))?$/, // Drafts and texts pay nothing; starting one or raising its budget needs the password.
   /^\/api\/admin\/brand(\/[^/]+)?$/,

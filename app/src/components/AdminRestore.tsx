@@ -1,12 +1,12 @@
 import React, { useRef, useState } from 'react';
-import { api, RESTORE_CONFIRM_WORD, RESTORE_MAX_BYTES } from '../lib/api';
+import { api, RESTORE_CONFIRM_WORD } from '../lib/api';
 import { useApp } from '../lib/store';
 
 /**
  * Owner-console restore: pick a `.db` backup, type RESTORE, and queue it.
  * The server only stages the file; it is applied on the next server restart.
  */
-export function AdminRestore() {
+export function AdminRestore({ onQueued }: { onQueued: () => void }) {
   const { toast } = useApp();
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -20,13 +20,7 @@ export function AdminRestore() {
   };
 
   const pick = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const next = e.target.files?.[0] ?? null;
-    if (next && next.size > RESTORE_MAX_BYTES) {
-      toast({ kind: 'error', title: 'Restore failed', body: 'Backup larger than 6 MB' });
-      reset();
-      return;
-    }
-    setFile(next);
+    setFile(e.target.files?.[0] ?? null);
     setTyped('');
   };
 
@@ -35,8 +29,9 @@ export function AdminRestore() {
     setBusy(true);
     try {
       await api.admin.restore(file, typed);
-      toast({ kind: 'success', title: 'Restore queued — restart the server to apply', body: file.name });
+      toast({ kind: 'success', title: 'Restore queued', body: file.name });
       reset();
+      onQueued();
     } catch (e: unknown) {
       toast({ kind: 'error', title: 'Restore failed', body: e instanceof Error ? e.message : 'Unexpected error' });
     } finally {
@@ -48,7 +43,7 @@ export function AdminRestore() {
     <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
       <input ref={input} type="file" accept=".db,.sqlite,.sqlite3,application/vnd.sqlite3" hidden onChange={pick} />
       <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => input.current?.click()}>
-        ⤒ {file ? file.name : 'Restore backup…'}
+        {file ? file.name : 'Choose a file…'}
       </button>
       {file && (
         <>
@@ -60,7 +55,7 @@ export function AdminRestore() {
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
           />
-          <button className="btn btn-sm" disabled={busy || typed !== RESTORE_CONFIRM_WORD} onClick={submit}>
+          <button className="btn btn-red btn-sm" disabled={busy || typed !== RESTORE_CONFIRM_WORD} onClick={submit}>
             {busy ? 'Uploading…' : 'Queue restore'}
           </button>
           <button className="btn btn-ghost btn-sm" disabled={busy} onClick={reset}>Cancel</button>

@@ -965,5 +965,11 @@
 "Rewards per player": "Phần thưởng mỗi người chơi",
 "Rewards left": "Phần thưởng còn lại",
 "This promotion is not running.": "Khuyến mãi này không diễn ra.",
-"This promotion is not open to your account.": "Khuyến mãi này không dành cho tài khoản của bạn."
+"This promotion is not open to your account.": "Khuyến mãi này không dành cho tài khoản của bạn.",
+"My hands": "Ván của tôi",
+"Lost": "Thua",
+"Profit": "Lợi nhuận",
+"Your finished hands will appear here.": "Các ván đã kết thúc sẽ hiện ở đây.",
+"Your hands could not be loaded.": "Không thể tải các ván của bạn.",
+"Folded before betting": "Bỏ bài trước khi cược"
 }

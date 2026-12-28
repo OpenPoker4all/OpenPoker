@@ -965,5 +965,11 @@
 "Rewards per player": "Apdovanojimų žaidėjui",
 "Rewards left": "Liko apdovanojimų",
 "This promotion is not running.": "Ši akcija nevyksta.",
-"This promotion is not open to your account.": "Ši akcija jūsų paskyrai neprieinama."
+"This promotion is not open to your account.": "Ši akcija jūsų paskyrai neprieinama.",
+"My hands": "Mano partijos",
+"Lost": "Pralaimėta",
+"Profit": "Pelnas",
+"Your finished hands will appear here.": "Čia matysite užbaigtas partijas.",
+"Your hands could not be loaded.": "Nepavyko įkelti jūsų partijų.",
+"Folded before betting": "Nusimesta prieš statymą"
 }

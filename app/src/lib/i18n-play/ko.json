@@ -965,5 +965,11 @@
 "Rewards per player": "플레이어당 보상 횟수",
 "Rewards left": "남은 보상",
 "This promotion is not running.": "이 프로모션은 진행 중이 아닙니다.",
-"This promotion is not open to your account.": "회원님의 계정은 이 프로모션에 참여할 수 없습니다."
+"This promotion is not open to your account.": "회원님의 계정은 이 프로모션에 참여할 수 없습니다.",
+"My hands": "내 핸드",
+"Lost": "패배",
+"Profit": "손익",
+"Your finished hands will appear here.": "완료된 핸드가 여기에 표시됩니다.",
+"Your hands could not be loaded.": "핸드를 불러올 수 없습니다.",
+"Folded before betting": "베팅 전 폴드"
 }

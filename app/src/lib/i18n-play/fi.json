@@ -965,5 +965,11 @@
 "Rewards per player": "Palkintoja pelaajaa kohti",
 "Rewards left": "Palkintoja jäljellä",
 "This promotion is not running.": "Tämä kampanja ei ole käynnissä.",
-"This promotion is not open to your account.": "Tämä kampanja ei ole avoinna tilillesi."
+"This promotion is not open to your account.": "Tämä kampanja ei ole avoinna tilillesi.",
+"My hands": "Omat kädet",
+"Lost": "Hävityt",
+"Profit": "Voitto",
+"Your finished hands will appear here.": "Pelatut kätesi näkyvät täällä.",
+"Your hands could not be loaded.": "Käsiäsi ei voitu ladata.",
+"Folded before betting": "Kipattu ennen panosta"
 }
