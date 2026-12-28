@@ -169,7 +169,7 @@ test('the existing admin mute still works and silences the player at the table',
   assert.ok(!lines.includes('muted line'), 'muted chat is not persisted');
 
   const log = (await srv.get('/api/admin/audit', { token: admin })).data.log;
-  assert.ok(log.some((r) => r.action === 'mute' && r.detail === `user ${carol.id}`), 'mute is audited');
+  assert.ok(log.some((r) => r.action === 'mute' && r.detail === `user ${carol.id} (changed)`), 'mute is audited');
 });
 
 test('announcement POST /api/admin/chat is unchanged', async () => {

@@ -115,7 +115,7 @@ test('a ban and its removal need a reason, which is recorded', async () => {
   const path = `/api/admin/users/${two.user.id}`;
   assert.equal((await post(path, { action: 'ban' })).status, 400);
   assert.equal((await post(path, { action: 'ban', reason: 'Chip dumping' })).status, 200);
-  assert.equal(audit('ban')[0].detail, `user ${two.user.id}: Chip dumping`);
+  assert.equal(audit('ban')[0].detail, `user ${two.user.id} (changed): Chip dumping`);
   assert.equal((await post(path, { action: 'unban' })).status, 400);
   assert.equal((await post(path, { action: 'unban', reason: 'Appeal accepted' })).status, 200);
 });
