@@ -7,6 +7,7 @@ import { TitleBar } from './components/TitleBar';
 import { AppHeader } from './components/AppHeader';
 import { SeatOfferModal } from './components/SeatOfferModal';
 import { Login } from './pages/Login';
+import { SessionReplaced } from './components/SessionReplaced';
 import { Lobby } from './pages/Lobby';
 import { TablePage } from './pages/TablePage';
 import { Tournaments } from './pages/Tournaments';
@@ -99,11 +100,18 @@ function CreatorSubdomainLanding() {
 }
 
 export default function App() {
-  const { loading, route, brand } = useApp();
+  const { loading, route, brand, sessionReplaced, dismissReplacement, navigate } = useApp();
   const tenantSubdomain = useMemo(() => resolveTenantSubdomain(), []);
   const publicTenant = isPublicPath(tenantSubdomain, route);
   const path = route.split('?')[0];
-  return <LoadingScreen ready={!loading} card={brand.intro} cardWide={brand.introWide} cardMs={brand.introSeconds * 1000} bypass={publicTenant || ['/marketplace', '/presentation'].includes(path)}><AppContent /></LoadingScreen>;
+  return <>
+    {sessionReplaced && <SessionReplaced onDismiss={dismissReplacement} onLogin={() => {
+      dismissReplacement();
+      const query = new URLSearchParams({ form: 'login', returnTo: path.slice(1) });
+      navigate('/login?' + query);
+    }} />}
+    <LoadingScreen ready={!loading} card={brand.intro} cardWide={brand.introWide} cardMs={brand.introSeconds * 1000} bypass={publicTenant || ['/marketplace', '/presentation'].includes(path)}><AppContent /></LoadingScreen>
+  </>;
 }
 
 function AppContent() {
