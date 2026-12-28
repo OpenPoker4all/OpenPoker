@@ -1607,10 +1607,6 @@
     "en": "Chat moderation",
     "ro": "Moderare chat"
   },
-  "Snapshots": {
-    "en": "Snapshots",
-    "ro": "Copii de siguranță"
-  },
   "Stuck flows": {
     "en": "Stuck flows",
     "ro": "Operațiuni blocate"
@@ -1678,10 +1674,6 @@
   "Configure game options and platform settings.": {
     "en": "Configure game options and platform settings.",
     "ro": "Opțiunile jocului și configurarea platformei."
-  },
-  "Create backups and restore saved data.": {
-    "en": "Create backups and restore saved data.",
-    "ro": "Copii de siguranță și restaurare controlată."
   },
   "Find stalled Spin and Cash Chip sessions and see how to resolve them.": {
     "en": "Find stalled Spin and Cash Chip sessions and see how to resolve them.",
@@ -1970,5 +1962,21 @@
   "Find any recorded hand by player, table, tournament, date or pot.": {
     "en": "Find any recorded hand by player, table, tournament, date or pot.",
     "ro": "Găsește orice mână înregistrată după jucător, masă, turneu, dată sau pot."
+  },
+  "Backups": {
+    "en": "Backups",
+    "ro": "Copii de siguranță"
+  },
+  "Releases": {
+    "en": "Releases",
+    "ro": "Versiuni"
+  },
+  "See every backup, test a restore and restore saved data.": {
+    "en": "See every backup, test a restore and restore saved data.",
+    "ro": "Vezi toate copiile de siguranță, testează o restaurare și restaurează datele salvate."
+  },
+  "See what each release changed and go back one.": {
+    "en": "See what each release changed and go back one.",
+    "ro": "Vezi ce a schimbat fiecare versiune și revino la cea dinainte."
   }
 }

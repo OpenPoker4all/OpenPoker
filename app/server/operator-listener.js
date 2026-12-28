@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import https from 'node:https';
 import path from 'node:path';
 
+const UPLOAD_MS = 60 * 60_000; // A whole database is sent through here, over a home connection.
 const RELOAD_MS = 2000;
 const STAFF_FILE = /^([1-9]\d{0,14})\.pem$/;
 const OWNER = Object.freeze({ owner: true, userId: null });
@@ -82,7 +83,7 @@ export function createOperatorListener({ dir, adminOrigin, server, refuse }) {
   const admitted = (req) => holderOfSocket(req.socket) && req.headers.host === origin.host
     && (!req.headers.origin || req.headers.origin === origin.origin);
 
-  const listener = https.createServer({ ...trusted(current.keys), requestCert: true, rejectUnauthorized: true }, (req, res) => {
+  const listener = https.createServer({ ...trusted(current.keys), requestCert: true, rejectUnauthorized: true, requestTimeout: UPLOAD_MS }, (req, res) => {
     if (!admitted(req)) return refuse(res);
     server.emit('request', req, res);
   });

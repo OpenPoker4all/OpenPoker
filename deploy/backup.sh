@@ -10,7 +10,6 @@
 # Neither droplet can read the backups it stores.
 set -euo pipefail
 cd "$(dirname "$0")"
-STAMP="$(date +%Y%m%d-%H%M%S)"
 RECIPIENT="backup-recipient.pem"
 
 # --hourly keeps a short, dense ring for "oops" recovery (bad deploy, corruption) while the
@@ -23,22 +22,46 @@ else
   OUT_DIR="backups"
   RETENTION_MINUTES=$((14 * 24 * 60))
 fi
-SNAPSHOT="${OUT_DIR}/backup-${STAMP}.db"
 mkdir -p "$OUT_DIR"
+# Only one run may use a name: the admin can ask for a backup in the same second as the scheduled one.
+# Creating the file claims the name (noclobber fails if it exists); a run that comes second takes a later second.
+claim_name() {
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    STAMP="$(date +%Y%m%d-%H%M%S)"
+    SNAPSHOT="${OUT_DIR}/backup-${STAMP}.db"
+    if (umask 077; set -o noclobber; : > "$SNAPSHOT") 2>/dev/null; then
+      [[ -e "${SNAPSHOT}.cms" ]] || return 0
+      rm -f "$SNAPSHOT" # An earlier run finished within this second.
+    fi
+    sleep 1
+  done
+  echo "backup: could not create a file in $OUT_DIR" >&2
+  return 1
+}
+claim_name
+# This run's own file in the data volume: the admin can ask for a backup while the daily one runs.
+INSIDE="/data/backup-${STAMP}-$$.db"
+clean_volume() { docker compose exec -T game rm -f "$INSIDE" || echo "backup: could not remove $INSIDE" >&2; }
+drop_empty_claim() { [[ -s "$SNAPSHOT" ]] || rm -f "$SNAPSHOT"; }
+trap 'clean_volume; drop_empty_claim' EXIT
 
 docker compose exec -T game node --input-type=module -e "
 import { DatabaseSync } from 'node:sqlite';
 const db = new DatabaseSync('/data/ggpoker.db');
-db.exec(\"VACUUM INTO '/data/backup-${STAMP}.db'\");
+db.exec(\"VACUUM INTO '${INSIDE}'\");
 db.close();
 "
 
-docker compose cp "game:/data/backup-${STAMP}.db" "$SNAPSHOT"
-chmod 600 "$SNAPSHOT"
+# Read it through the container. "compose cp" would copy a link as a link, and the steps below would then
+# follow it to a file of the host.
+(umask 077; docker compose exec -T game cat "$INSIDE" > "$SNAPSHOT")
 
-# The snapshot is now outside the container; remove every snapshot left in the live data
-# volume (including ones from older runs), so plaintext copies do not pile up there.
-docker compose exec -T game sh -c 'rm -f /data/backup-*.db'
+# The snapshot is now outside the container; remove it from the live data volume, with any that an
+# interrupted run left there, so plaintext copies do not pile up.
+clean_volume
+trap - EXIT
+docker compose exec -T game find /data -maxdepth 1 -name 'backup-*.db' -mmin +180 -delete ||
+  echo 'backup: could not remove old snapshots from the data volume' >&2 # This backup must still be encrypted.
 
 if [[ ! -s "$RECIPIENT" ]]; then
   # Keep the plaintext snapshot rather than lose the backup, but fail so the log and cron

@@ -1,4 +1,5 @@
 import type { SessionHand } from './sessionStats';
+import type { HostSummary, RestoreLoss } from './adminHost';
 import type { TvTable } from './tvTable';
 import type { NetworkCrown } from './crownSpotlight';
 import type { LeaderMetric, LeaderboardResponse } from './leaderboard';
@@ -298,34 +299,12 @@ export function backupFilenameFrom(disposition: string | null): string {
   return m ? m[1] : BACKUP_FALLBACK_NAME;
 }
 
-/** Restore uploads above this size are refused by the server (decoded bytes). */
-export const RESTORE_MAX_BYTES = 6 * 1024 * 1024;
 export const RESTORE_CONFIRM_WORD = 'RESTORE';
 
 /** One server-side snapshot (GET /api/admin/backups): newest first. */
 export type AdminSnapshot = { id: string; size: number; createdAt: string };
 export type AdminSnapshotList = { snapshots: AdminSnapshot[]; retention: number };
 export type AdminSnapshotCreated = { snapshot: AdminSnapshot & { integrity: 'ok' }; pruned: string[]; retention: number };
-
-/** Strip the `data:<mime>;base64,` prefix from a FileReader data URL. */
-export function base64FromDataUrl(dataUrl: string): string {
-  const comma = dataUrl.indexOf(',');
-  if (!dataUrl.startsWith('data:') || comma < 0 || !dataUrl.slice(0, comma).endsWith(';base64')) {
-    throw new Error('Could not read the backup file');
-  }
-  return dataUrl.slice(comma + 1);
-}
-
-function readFileBase64(file: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('Could not read the backup file'));
-    reader.onload = () => {
-      try { resolve(base64FromDataUrl(String(reader.result))); } catch (e) { reject(e); }
-    };
-    reader.readAsDataURL(file);
-  });
-}
 
 export const api = {
   hostTable: (data: { name: string; game: string; seats: number; sb: number; bb: number; min_buyin: number; max_buyin: number; bombPot?: boolean; start_at?: string; idempotencyKey?: string; freeWeekOnly?: boolean; economy?: 'play_money' | 'organizer' }) =>
@@ -539,10 +518,21 @@ export const api = {
     },
     /** Queue a backup restore; the server applies it on its next restart. */
     restore: async (file: Blob, confirm: string): Promise<{ ok: true; requiresRestart: true }> => {
-      if (file.size > RESTORE_MAX_BYTES) throw new Error('Backup larger than 6 MB');
-      const data = await readFileBase64(file);
-      return request('/api/admin/restore', { method: 'POST', body: JSON.stringify({ data, confirm }) });
+      // Compressed, a database is about a seventh of its size.
+      const body = await new Response(file.stream().pipeThrough(new CompressionStream('gzip'))).blob();
+      return request('/api/admin/restore', { method: 'POST', body, headers: { 'content-type': 'application/octet-stream', 'content-encoding': 'gzip', 'x-confirm': confirm } });
     },
+    cancelRestore: () => request<{ ok: true }>('/api/admin/restore', { method: 'DELETE' }),
+    /** What the server's helper reports, and the few things it can be asked. */
+    host: () => request<HostSummary>('/api/admin/host'),
+    pendingRestorePreview: () => request<RestoreLoss>('/api/admin/host/restore-preview'),
+    snapshotPreview: (id: string) => request<RestoreLoss>(`/api/admin/backups/${encodeURIComponent(id)}/preview`),
+    hostBackup: () => request<unknown>('/api/admin/host/backup', { method: 'POST' }),
+    hostRestoreTest: () => request<unknown>('/api/admin/host/restore-test', { method: 'POST' }),
+    hostRollback: (target: string, current: string, reason: string) => request<unknown>('/api/admin/host/rollback', { method: 'POST', body: JSON.stringify({ target, current, reason }) }),
+    hostApplyRestore: (queuedAt: string, reason: string) => request<unknown>('/api/admin/host/apply-restore', { method: 'POST', body: JSON.stringify({ queuedAt, reason }) }),
+    hostStart: (id: string) => request<unknown>('/api/admin/host/start', { method: 'POST', body: JSON.stringify({ id }) }),
+    hostCancel: (id: string) => request<unknown>('/api/admin/host/cancel', { method: 'POST', body: JSON.stringify({ id }) }),
     /** Server-side snapshots: list, create (integrity checked and pruned), download, delete, restore. */
     snapshots: () => request<AdminSnapshotList>('/api/admin/backups'),
     createSnapshot: () => request<AdminSnapshotCreated>('/api/admin/backups', { method: 'POST' }),
