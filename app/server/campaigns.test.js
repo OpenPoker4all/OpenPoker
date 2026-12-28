@@ -23,8 +23,8 @@ function site() {
     CREATE TABLE hands (id INTEGER PRIMARY KEY AUTOINCREMENT, hand_id TEXT, players TEXT, created_at TEXT);
     CREATE TABLE audit_log (id INTEGER PRIMARY KEY, actor TEXT, action TEXT, detail TEXT);`);
   ensureHandIndex(db);
-  const clock = { at: NOW }, paid = [], notes = [];
-  const engine = createCampaigns({ db, now: () => clock.at, notify: (userId, note) => notes.push({ userId, ...note }), pay: (userId, amount, memo, kind, reference) => {
+  const clock = { at: NOW }, paid = [], notes = [], runs = {};
+  const engine = createCampaigns({ db, now: () => clock.at, tournamentRun: (id) => `${id}:${runs[id] ?? ''}`, notify: (userId, note) => notes.push({ userId, ...note }), pay: (userId, amount, memo, kind, reference) => {
     assert.ok(db.isTransaction, 'a reward is paid inside the transaction that counts it');
     paid.push({ userId, amount, memo, kind, reference });
   } });
@@ -42,7 +42,7 @@ function site() {
     return id;
   };
   const hand = (playerIds, extra) => engine.onHand({ playerIds: [playerIds].flat(), ...extra });
-  return { db, clock, paid, notes, engine, user, play, run, hand };
+  return { db, clock, paid, notes, runs, engine, user, play, run, hand };
 }
 
 test('everyone who takes part of a pot has won, and a guest or someone made staff is not paid', () => {
@@ -214,6 +214,18 @@ test('wins and different tournaments are counted as such', () => {
   assert.deepEqual(s.paid.map((row) => [row.userId, row.memo]), [[1, 'Promotion: wins']]);
   s.hand([2], { tournamentId: 'b' });
   assert.deepEqual(s.paid.at(-1), { userId: 2, amount: 100, memo: 'Promotion: events', kind: 'PLAY', reference: 'campaign:c2:1' });
+});
+
+test('a daily tournament counts once for each day it is played', () => {
+  const s = site();
+  s.user(1);
+  s.run({ goal_kind: 'tournaments' });
+  s.hand(1, { tournamentId: 'daily' });
+  s.hand(1, { tournamentId: 'daily' });
+  assert.equal(s.paid.length, 0, 'two hands of one run are one tournament');
+  s.runs.daily = 'day 2';
+  s.hand(1, { tournamentId: 'daily' });
+  assert.equal(s.paid.length, 1);
 });
 
 test('drafts are routine, starting one or raising its budget needs the password', () => {

@@ -1128,8 +1128,9 @@ ensureAuditTargets(db);
 const handleAdminTimelineRoute = createAdminTimelineRoute({ db, json, requireAdmin, readLog });
 const handleAdminVersionsRoute = createAdminVersionsRoute({ db, json, requireAdmin, settings: handleAdminSettingsRoute.store, casino: () => readCasinoConfig(getSetting) });
 const handleAdminFindRoute = createAdminFindRoute({ db, json, requireAdmin, settingKeys: () => Object.keys(handleAdminSettingsRoute.store.read()) });
+const tournamentRunId = db.prepare('SELECT run_id FROM tournaments WHERE id = ?');
 const campaigns = createCampaigns({
-  db, notify: notifyUser,
+  db, notify: notifyUser, tournamentRun: (id) => `${id}:${tournamentRunId.get(id)?.run_id ?? ''}`,
   pay: (userId, amount, memo, kind, reference) => addTransactionEx(userId, 'campaign', amount, memo, kind, { reference }),
 });
 const CAMPAIGN_SWEEP_MS = 15_000;
