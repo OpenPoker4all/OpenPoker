@@ -26,6 +26,7 @@ export function AdminAttentionBar({ attention, onOpen, children }: { attention: 
       <AttentionPill count={waitingTotal(a.pendingCreatorSubmissions, a.pendingPublishers)} onOpen={() => onOpen('creators')}>Creator reviews</AttentionPill>
       <AttentionPill count={waitingTotal(a.paymentReviewOrders, a.clubRefundReviewOrders, a.clubPaymentReviews, a.erroredNervixPayConnections)} onOpen={() => onOpen('nervixpay')}>NervixPay &amp; orders</AttentionPill>
       <AttentionPill count={a.pendingClubMembers} onOpen={() => onOpen('organizers')}>Club requests ({a.activeOrganizers ?? '?'} clubs)</AttentionPill>
+      <AttentionPill count={a.finishedCampaigns} onOpen={() => onOpen('banners')}>Finished promotions</AttentionPill>
       <AttentionPill count={a.stuckFlowsTotal} onOpen={() => onOpen('stuck')}>Stuck flows</AttentionPill>
       <AttentionPill count={waitingTotal(a.activeBlackjackHands, a.activeCrashRounds)} onOpen={() => onOpen('casino')}>Live casino rounds</AttentionPill>
     </div>

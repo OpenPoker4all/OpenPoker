@@ -28,7 +28,7 @@ function EventText({ event, about, onHand, onPlayer, onRecord }: { event: Timeli
     case 'account': return <span>Account created</span>;
     default: {
       const { changes, text } = recordedChanges(event.detail);
-      return <><b>{plainName(event.action)}</b> <span>by</span> <span translate="no">{event.actor ?? 'system'}</span>{changes.length ? <ChangeList changes={Object.fromEntries(changes)} inWholeChips={Boolean(event.whole_chips)} /> : <small translate="no">{plainValue('', text)}</small>}</>;
+      return <><b>{plainName(event.action)}</b> <span>by</span> <span translate="no">{event.actor ?? 'system'}</span>{changes.length ? <ChangeList changes={Object.fromEntries(changes)} inWholeChips={Boolean(event.whole_chips)} /> : <small translate="no">{event.action === 'end_campaign' ? text : plainValue('', text)}</small>}</>;
     }
   }
 }

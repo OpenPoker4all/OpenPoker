@@ -14,6 +14,7 @@ const ROUTINE = [
   /^\/api\/admin\/jackpot$/, // Also limited there.
   /^\/api\/admin\/backups$/, // Taking a snapshot removes nothing a person made.
   /^\/api\/admin\/banners$/,
+  /^\/api\/admin\/campaigns(\/preview|\/[^/]+\/(stop|seen))?$/, // Drafts and texts pay nothing; starting one or raising its budget needs the password.
   /^\/api\/admin\/brand(\/[^/]+)?$/,
   /^\/api\/admin\/chat(\/\d+\/delete)?$/,
   /^\/api\/admin\/live\/[^/]+\/(kick|announce|close)$/,

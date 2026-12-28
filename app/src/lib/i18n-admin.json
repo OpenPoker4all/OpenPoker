@@ -2402,5 +2402,429 @@
   "Its start time has passed. Create a new event instead.": {
     "en": "Its start time has passed. Create a new event instead.",
     "ro": "Ora de start a trecut. Creează un eveniment nou."
+  },
+  "Ended": {
+    "en": "Ended",
+    "ro": "Încheiată"
+  },
+  "Scheduled": {
+    "en": "Scheduled",
+    "ro": "Programată"
+  },
+  "Budget used": {
+    "en": "Budget used",
+    "ro": "Buget folosit"
+  },
+  "A promotion starts, stays within its budget, stops and reports by itself. Players see it on their Promotions page.": {
+    "en": "A promotion starts, stays within its budget, stops and reports by itself. Players see it on their Promotions page.",
+    "ro": "O promoție pornește, rămâne în buget, se oprește și raportează singură. Jucătorii o văd în pagina Promoții."
+  },
+  "Promised today by all administrators": {
+    "en": "Promised today by all administrators",
+    "ro": "Promis astăzi de toți administratorii"
+  },
+  "New promotion": {
+    "en": "New promotion",
+    "ro": "Promoție nouă"
+  },
+  "No promotion yet. Make the first one.": {
+    "en": "No promotion yet. Make the first one.",
+    "ro": "Nu există încă nicio promoție. Creeaz-o pe prima."
+  },
+  "New results": {
+    "en": "New results",
+    "ro": "Rezultate noi"
+  },
+  "Announcement only": {
+    "en": "Announcement only",
+    "ro": "Doar anunț"
+  },
+  "From": {
+    "en": "From",
+    "ro": "De la"
+  },
+  "until": {
+    "en": "until",
+    "ro": "până la"
+  },
+  "Stop now": {
+    "en": "Stop now",
+    "ro": "Oprește acum"
+  },
+  "Mark results as read": {
+    "en": "Mark results as read",
+    "ro": "Marchează rezultatele ca citite"
+  },
+  "Copy": {
+    "en": "Copy",
+    "ro": "Copiază"
+  },
+  "Everyone": {
+    "en": "Everyone",
+    "ro": "Toată lumea"
+  },
+  "New players": {
+    "en": "New players",
+    "ro": "Jucători noi"
+  },
+  "Players who stopped playing": {
+    "en": "Players who stopped playing",
+    "ro": "Jucători care nu mai joacă"
+  },
+  "Active players": {
+    "en": "Active players",
+    "ro": "Jucători activi"
+  },
+  "Listed players": {
+    "en": "Listed players",
+    "ro": "Jucători din listă"
+  },
+  "The budget was used up": {
+    "en": "The budget was used up",
+    "ro": "Bugetul s-a terminat"
+  },
+  "It reached its end": {
+    "en": "It reached its end",
+    "ro": "A ajuns la final"
+  },
+  "Stopped by an administrator": {
+    "en": "Stopped by an administrator",
+    "ro": "Oprită de un administrator"
+  },
+  "Edit and start": {
+    "en": "Edit and start",
+    "ro": "Editează și pornește"
+  },
+  "Promotion stopped": {
+    "en": "Promotion stopped",
+    "ro": "Promoție oprită"
+  },
+  "Results marked as read": {
+    "en": "Results marked as read",
+    "ro": "Rezultate marcate ca citite"
+  },
+  "Stop this promotion now? Players keep what they were paid; it cannot be started again.": {
+    "en": "Stop this promotion now? Players keep what they were paid; it cannot be started again.",
+    "ro": "Oprești promoția acum? Jucătorii păstrează ce au primit; nu mai poate fi pornită din nou."
+  },
+  "Delete this draft?": {
+    "en": "Delete this draft?",
+    "ro": "Ștergi această ciornă?"
+  },
+  "Draft deleted": {
+    "en": "Draft deleted",
+    "ro": "Ciornă ștearsă"
+  },
+  "Joined": {
+    "en": "Joined",
+    "ro": "Înscriși"
+  },
+  "Played": {
+    "en": "Played",
+    "ro": "Au jucat"
+  },
+  "Rewarded players": {
+    "en": "Rewarded players",
+    "ro": "Jucători recompensați"
+  },
+  "Returned players": {
+    "en": "Returned players",
+    "ro": "Jucători reveniți"
+  },
+  "Cost per returned player": {
+    "en": "Cost per returned player",
+    "ro": "Cost per jucător revenit"
+  },
+  "There are fewer rewards than players could earn. The first to finish are paid, then it stops.": {
+    "en": "There are fewer rewards than players could earn. The first to finish are paid, then it stops.",
+    "ro": "Sunt mai puține recompense decât ar putea câștiga jucătorii. Primii care termină sunt plătiți, apoi se oprește."
+  },
+  "Back to all promotions": {
+    "en": "Back to all promotions",
+    "ro": "Înapoi la toate promoțiile"
+  },
+  "Players joined under these rules, so only the texts, a larger budget and a later end can change.": {
+    "en": "Players joined under these rules, so only the texts, a larger budget and a later end can change.",
+    "ro": "Jucătorii s-au înscris cu aceste reguli, deci se pot schimba doar textele, un buget mai mare și un final mai târziu."
+  },
+  "What players read": {
+    "en": "What players read",
+    "ro": "Ce citesc jucătorii"
+  },
+  "Chosen by the kind of promotion": {
+    "en": "Chosen by the kind of promotion",
+    "ro": "Aleasă după tipul promoției"
+  },
+  "Who it is for": {
+    "en": "Who it is for",
+    "ro": "Pentru cine este"
+  },
+  "Players must opt in before their hands count": {
+    "en": "Players must opt in before their hands count",
+    "ro": "Jucătorii trebuie să se înscrie înainte ca mâinile lor să se numere"
+  },
+  "Administrators, staff and bots never take part.": {
+    "en": "Administrators, staff and bots never take part.",
+    "ro": "Administratorii, personalul și boții nu participă niciodată."
+  },
+  "What they do and get": {
+    "en": "What they do and get",
+    "ro": "Ce fac și ce primesc"
+  },
+  "When": {
+    "en": "When",
+    "ro": "Când"
+  },
+  "Start promotion": {
+    "en": "Start promotion",
+    "ro": "Pornește promoția"
+  },
+  "Choose when it ends": {
+    "en": "Choose when it ends",
+    "ro": "Alege când se încheie"
+  },
+  "Open as a player sees it": {
+    "en": "Open as a player sees it",
+    "ro": "Deschide așa cum o vede un jucător"
+  },
+  "Short text on the card": {
+    "en": "Short text on the card",
+    "ro": "Text scurt pe card"
+  },
+  "Picture": {
+    "en": "Picture",
+    "ro": "Imagine"
+  },
+  "Page the button opens": {
+    "en": "Page the button opens",
+    "ro": "Pagina deschisă de buton"
+  },
+  "A page of this site, such as /tournaments": {
+    "en": "A page of this site, such as /tournaments",
+    "ro": "O pagină a acestui site, de exemplu /tournaments"
+  },
+  "Audience": {
+    "en": "Audience",
+    "ro": "Public"
+  },
+  "Player IDs, separated by commas": {
+    "en": "Player IDs, separated by commas",
+    "ro": "ID-uri de jucători, separate prin virgulă"
+  },
+  "What a player does": {
+    "en": "What a player does",
+    "ro": "Ce face un jucător"
+  },
+  "How many for one reward": {
+    "en": "How many for one reward",
+    "ro": "Câte pentru o recompensă"
+  },
+  "Paid in": {
+    "en": "Paid in",
+    "ro": "Plătită în"
+  },
+  "Most rewards for one player": {
+    "en": "Most rewards for one player",
+    "ro": "Cele mai multe recompense pentru un jucător"
+  },
+  "Budget: it never pays more than this": {
+    "en": "Budget: it never pays more than this",
+    "ro": "Buget: nu plătește niciodată mai mult"
+  },
+  "Start (local time)": {
+    "en": "Start (local time)",
+    "ro": "Început (ora locală)"
+  },
+  "Leave empty to start at once": {
+    "en": "Leave empty to start at once",
+    "ro": "Lasă gol pentru a porni imediat"
+  },
+  "End (local time)": {
+    "en": "End (local time)",
+    "ro": "Final (ora locală)"
+  },
+  "Account made within this many days before the start, or later": {
+    "en": "Account made within this many days before the start, or later",
+    "ro": "Cont creat cu cel mult atâtea zile înainte de început sau mai târziu"
+  },
+  "No hand for this many days before the start": {
+    "en": "No hand for this many days before the start",
+    "ro": "Nicio mână timp de atâtea zile înainte de început"
+  },
+  "Played within this many days before the start": {
+    "en": "Played within this many days before the start",
+    "ro": "A jucat în ultimele atâtea zile înainte de început"
+  },
+  "Running promotion": {
+    "en": "Running promotion",
+    "ro": "Promoție în desfășurare"
+  },
+  "Promotion draft": {
+    "en": "Promotion draft",
+    "ro": "Ciornă de promoție"
+  },
+  "Save changes": {
+    "en": "Save changes",
+    "ro": "Salvează modificările"
+  },
+  "Save draft": {
+    "en": "Save draft",
+    "ro": "Salvează ciorna"
+  },
+  "Budget promised to players": {
+    "en": "Budget promised to players",
+    "ro": "Buget promis jucătorilor"
+  },
+  "Start this promotion? Its rules cannot change afterwards.": {
+    "en": "Start this promotion? Its rules cannot change afterwards.",
+    "ro": "Pornești promoția? Regulile nu se mai pot schimba după aceea."
+  },
+  "Leave without saving your changes?": {
+    "en": "Leave without saving your changes?",
+    "ro": "Ieși fără să salvezi modificările?"
+  },
+  "Play a number of hands": {
+    "en": "Play a number of hands",
+    "ro": "Joacă un număr de mâini"
+  },
+  "Win a number of hands": {
+    "en": "Win a number of hands",
+    "ro": "Câștigă un număr de mâini"
+  },
+  "Play a number of tournaments": {
+    "en": "Play a number of tournaments",
+    "ro": "Joacă un număr de turnee"
+  },
+  "Only join the promotion": {
+    "en": "Only join the promotion",
+    "ro": "Doar se înscrie în promoție"
+  },
+  "Nothing: this is an announcement": {
+    "en": "Nothing: this is an announcement",
+    "ro": "Nimic: este un anunț"
+  },
+  "Promotion started": {
+    "en": "Promotion started",
+    "ro": "Promoție pornită"
+  },
+  "Promotion saved": {
+    "en": "Promotion saved",
+    "ro": "Promoție salvată"
+  },
+  "Players it reaches now": {
+    "en": "Players it reaches now",
+    "ro": "Jucători vizați acum"
+  },
+  "Rewards the budget pays": {
+    "en": "Rewards the budget pays",
+    "ro": "Recompense plătite din buget"
+  },
+  "Most it can cost with these players": {
+    "en": "Most it can cost with these players",
+    "ro": "Costul maxim cu acești jucători"
+  },
+  "Finished promotions": {
+    "en": "Finished promotions",
+    "ro": "Promoții încheiate"
+  },
+  "Start promotions with a budget, dates and an audience, and see what they did.": {
+    "en": "Start promotions with a budget, dates and an audience, and see what they did.",
+    "ro": "Pornește promoții cu buget, date și public și vezi ce rezultate au avut."
+  },
+  "This promotion has started, so its rules stay as they are.": {
+    "en": "This promotion has started, so its rules stay as they are.",
+    "ro": "Promoția a început, deci regulile ei rămân neschimbate."
+  },
+  "Give the promotion a title": {
+    "en": "Give the promotion a title",
+    "ro": "Dă un titlu promoției"
+  },
+  "The budget must pay for at least one reward": {
+    "en": "The budget must pay for at least one reward",
+    "ro": "Bugetul trebuie să acopere cel puțin o recompensă"
+  },
+  "The end must be after the start": {
+    "en": "The end must be after the start",
+    "ro": "Finalul trebuie să fie după început"
+  },
+  "The end must be in the future and after the start": {
+    "en": "The end must be in the future and after the start",
+    "ro": "Finalul trebuie să fie în viitor și după început"
+  },
+  "It must end within {n} days": {
+    "en": "It must end within {n} days",
+    "ro": "Trebuie să se încheie în cel mult {n} zile"
+  },
+  "List the IDs of the players this is for": {
+    "en": "List the IDs of the players this is for",
+    "ro": "Scrie ID-urile jucătorilor cărora li se adresează"
+  },
+  "List at most {n} players": {
+    "en": "List at most {n} players",
+    "ro": "Listează cel mult {n} jucători"
+  },
+  "Players are listed by their number, such as {n}, {n}": {
+    "en": "Players are listed by their number, such as {n}, {n}",
+    "ro": "Jucătorii se trec după număr, de exemplu {n}, {n}"
+  },
+  "The reward must be a whole number from {n} to {n}": {
+    "en": "The reward must be a whole number from {n} to {n}",
+    "ro": "Recompensa trebuie să fie un număr întreg de la {n} la {n}"
+  },
+  "The budget must be a whole number from {n} to {n}": {
+    "en": "The budget must be a whole number from {n} to {n}",
+    "ro": "Bugetul trebuie să fie un număr întreg de la {n} la {n}"
+  },
+  "The goal must be a whole number from {n} to {n}": {
+    "en": "The goal must be a whole number from {n} to {n}",
+    "ro": "Ținta trebuie să fie un număr întreg de la {n} la {n}"
+  },
+  "Rewards per player must be a whole number from {n} to {n}": {
+    "en": "Rewards per player must be a whole number from {n} to {n}",
+    "ro": "Recompensele per jucător trebuie să fie un număr întreg de la {n} la {n}"
+  },
+  "The number of days must be a whole number from {n} to {n}": {
+    "en": "The number of days must be a whole number from {n} to {n}",
+    "ro": "Numărul de zile trebuie să fie un număr întreg de la {n} la {n}"
+  },
+  "The link must be a path on this site, such as /promotions": {
+    "en": "The link must be a path on this site, such as /promotions",
+    "ro": "Linkul trebuie să fie o cale de pe acest site, de exemplu /promotions"
+  },
+  "The budget can only be raised. Stop the promotion to spend less.": {
+    "en": "The budget can only be raised. Stop the promotion to spend less.",
+    "ro": "Bugetul poate fi doar mărit. Oprește promoția ca să cheltuiești mai puțin."
+  },
+  "The end can only be moved later. Stop the promotion to end it sooner.": {
+    "en": "The end can only be moved later. Stop the promotion to end it sooner.",
+    "ro": "Finalul poate fi mutat doar mai târziu. Oprește promoția ca să se încheie mai devreme."
+  },
+  "The history of older hands is still being prepared. Try again in a few minutes.": {
+    "en": "The history of older hands is still being prepared. Try again in a few minutes.",
+    "ro": "Istoricul mâinilor mai vechi este încă în pregătire. Încearcă din nou peste câteva minute."
+  },
+  "This promotion has ended. Copy it to run it again.": {
+    "en": "This promotion has ended. Copy it to run it again.",
+    "ro": "Promoția s-a încheiat. Copiaz-o ca să o rulezi din nou."
+  },
+  "Save campaign": {
+    "en": "Save campaign",
+    "ro": "Salvare promoție"
+  },
+  "Start campaign": {
+    "en": "Start campaign",
+    "ro": "Pornire promoție"
+  },
+  "Extend campaign": {
+    "en": "Extend campaign",
+    "ro": "Prelungire promoție"
+  },
+  "End campaign": {
+    "en": "End campaign",
+    "ro": "Încheiere promoție"
+  },
+  "Delete campaign": {
+    "en": "Delete campaign",
+    "ro": "Ștergere promoție"
   }
 }

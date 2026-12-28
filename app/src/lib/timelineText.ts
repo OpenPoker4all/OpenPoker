@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Words for the admin timeline and version lists. Kept free of React so it can be tested directly.
+import { appLocale } from './appLocale.ts';
 import { playMoney } from './tournamentMoney.ts';
 
 const MONEY_FIELDS = new Set(['sb', 'bb', 'ante', 'min_buyin', 'max_buyin', 'buyin', 'fee', 'gtd', 'bounty', 'addon_fee', 'rake_cap', 'default_balance', 'welcome_bonus', 'deposit_max', 'deposit_daily_max']);
-const FLAGS = new Set(['enabled', 'featured', 'active', 'play_money']);
+const FLAGS = new Set(['enabled', 'featured', 'active', 'play_money', 'opt_in']);
 const LONGEST_VALUE = 120;
+const ISO_TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/;
 
 const NAMES: Record<string, string> = { sb: 'Small blind', bb: 'Big blind', min_buyin: 'Smallest buy-in', max_buyin: 'Largest buy-in', buyin: 'Buy-in', gtd: 'Guarantee' };
 
@@ -20,6 +22,7 @@ export function plainValue(field: string, value: unknown, inWholeChips = false):
   if (value === null || value === undefined || value === '') return '—';
   if (typeof value === 'boolean' || (FLAGS.has(field) && (value === 0 || value === 1))) return value ? 'On' : 'Off';
   if (typeof value === 'number' && MONEY_FIELDS.has(field) && !inWholeChips) return playMoney(value);
+  if (typeof value === 'string' && ISO_TIME.test(value)) return new Date(value).toLocaleString(appLocale(), { dateStyle: 'medium', timeStyle: 'short' });
   const text = typeof value === 'object' ? JSON.stringify(value) : String(value);
   return text.length > LONGEST_VALUE ? `${text.slice(0, LONGEST_VALUE)}…` : text;
 }
@@ -41,7 +44,7 @@ export function recordedChanges(detail: unknown): { changes: [string, Change][];
     const entries = Object.entries(changes ?? {}).filter((entry): entry is [string, Change] => Boolean(entry[1]) && typeof entry[1] === 'object' && 'from' in (entry[1] as object) && 'to' in (entry[1] as object));
     if (entries.length) return { changes: entries, text: '' };
     if (value && typeof value === 'object') {
-      return { changes: [], text: Object.entries(value).filter(([, item]) => item !== null && typeof item !== 'object').map(([key, item]) => `${plainName(key)}: ${item}`).join(' · ') };
+      return { changes: [], text: Object.entries(value).filter(([, item]) => item !== null && typeof item !== 'object').map(([key, item]) => `${plainName(key)}: ${plainValue('', item)}`).join(' · ') };
     }
   } catch { /* plain text */ }
   return { changes: [], text };

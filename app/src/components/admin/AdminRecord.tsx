@@ -6,8 +6,8 @@ import { AdminTimeline } from './AdminTimeline';
 import { AdminVersions } from './AdminVersions';
 
 export type RecordRef = { kind: VersionKind; id: string; name?: string };
-const TITLES: Record<VersionKind, string> = { table: 'Table', tournament: 'Tournament', mission: 'Mission', banner: 'Promotion', settings: 'Game settings', casino: 'Casino settings' };
-const hasTimeline = (kind: VersionKind): kind is VersionKind & TimelineKind => kind === 'table' || kind === 'tournament';
+const TITLES: Record<VersionKind, string> = { table: 'Table', tournament: 'Tournament', mission: 'Mission', banner: 'Promotion', campaign: 'Promotion', settings: 'Game settings', casino: 'Casino settings' };
+const hasTimeline = (kind: VersionKind): kind is VersionKind & TimelineKind => kind === 'table' || kind === 'tournament' || kind === 'campaign';
 
 /** The page of one table, event, mission, promotion or settings group: what happened to it, and its versions. */
 export function AdminRecord({ record, hasUnsavedForm, onClose, onHand, onPlayer, onChanged }: { record: RecordRef; hasUnsavedForm: boolean; onClose: () => void; onHand: (id: string) => void; onPlayer: (id: number) => void; onChanged: () => void }) {

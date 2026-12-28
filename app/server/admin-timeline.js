@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * GET /api/admin/timeline?kind=player|table|tournament&id=&only=&before=
+ * GET /api/admin/timeline?kind=player|table|tournament|campaign&id=&only=&before=
  *
  * Everything recorded about one player, table or event as one list, newest first. Each source keeps its
  * own place in `before` ("money:812,hands:4410"), so no page repeats or skips a row. Hands are listed
@@ -80,6 +80,7 @@ function createSources(db) {
     },
     table: { hands: hands('table_id'), changes: about('table') },
     tournament: { money: list(`${MONEY} WHERE x.tournament_id = ? AND x.id < ? ORDER BY x.id DESC LIMIT ?`), hands: hands('tournament_id'), entries: entries('tournament_id'), changes: about('tournament') },
+    campaign: { changes: about('campaign') },
   };
 }
 
@@ -112,6 +113,7 @@ const SUBJECT = Object.freeze({
   player: 'SELECT id, nick AS name FROM users WHERE id = ?',
   table: 'SELECT id, name FROM tables WHERE id = ?',
   tournament: 'SELECT id, name, status FROM tournaments WHERE id = ?',
+  campaign: 'SELECT id, title AS name FROM campaigns WHERE id = ?',
 });
 
 export function createAdminTimelineRoute({ db, json, requireAdmin, readLog }) {

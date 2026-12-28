@@ -49,6 +49,7 @@ export type AdminAttention = {
   activeCreators: number | null;
   pendingClubMembers: number | null;
   openSupportRequests: number | null;
+  finishedCampaigns: number | null;
 };
 
 /** A Help & Support request as staff see it. */

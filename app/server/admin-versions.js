@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * GET /api/admin/versions?kind=table|tournament|mission|banner|settings|casino&id=   every recorded version, newest first
+ * GET /api/admin/versions?kind=table|tournament|mission|banner|campaign|settings|casino&id=   every recorded version, newest first
  * GET /api/admin/versions?kind=…&id=…&version=<audit id, or 0 for "before the first record">   what to save to put it back
  *
  * Nothing extra is stored: each save already records what every field was and became, so an old version
@@ -10,6 +10,7 @@
 import { SETTINGS_TARGET, catchUpAuditTargets } from './audit-targets.js';
 import { TABLE_FIELDS, TOURNAMENT_FIELDS } from './admin-history.js';
 import { hasWholeChips } from './chip-units.js';
+import { CAMPAIGN_FIELDS } from './campaign-rules.js';
 
 const ROUTE = '/api/admin/versions';
 const MAX_VERSIONS = 200;
@@ -23,6 +24,7 @@ const KINDS = Object.freeze({
   tournament: { table: 'tournaments', fields: TOURNAMENT_FIELDS, save: 'save_tournament', remove: 'delete_tournament', flags: ['enabled'], kept: ['status', 'enabled'] },
   mission: { table: 'missions', fields: CONTENT_FIELDS.mission, save: 'save_mission', remove: 'delete_mission', flags: ['active'] },
   banner: { table: 'banners', fields: CONTENT_FIELDS.banner, save: 'save_banner', remove: 'delete_banner', flags: ['enabled'] },
+  campaign: { table: 'campaigns', fields: CAMPAIGN_FIELDS, save: 'save_campaign', remove: 'delete_campaign', flags: ['opt_in'] },
   settings: { save: 'settings', isPlatform: true },
   casino: { save: 'admin_casino_config', isPlatform: true, isSnapshot: true }, // Each save records the whole configuration.
 });
@@ -118,6 +120,7 @@ export function createAdminVersionsRoute({ db, json, requireAdmin, settings, cas
       if ((row ?? deleted)?.ruleset) return 'This event has fixed rules.';
       if (!row && isPast(deleted.start_at)) return 'Its start time has passed. Create a new event instead.';
     }
+    if (kind === 'campaign' && row && row.status !== 'draft') return 'This promotion has started, so its rules stay as they are.';
     if ((kind === 'table' || kind === 'tournament') && ['owner_id', 'private', 'chip_economy', 'spin_product'].some((field) => (row ?? deleted)?.[field])) return 'This belongs to an organizer, who manages it.';
     return null;
   }
@@ -128,7 +131,7 @@ export function createAdminVersionsRoute({ db, json, requireAdmin, settings, cas
     const { flags, kept = [] } = KINDS[kind];
     const base = row ?? deleted ?? {};
     const body = { ...(kind === 'tournament' || !row ? base : {}), ...state, ...(row ? pick(row, kept) : {}), id,
-      ...(kind === 'tournament' && !row ? { ...CLOSED_EVENT, entrants: 0 } : {}), ...(kind === 'banner' && !row ? { putBack: true } : {}) };
+      ...(kind === 'tournament' && !row ? { ...CLOSED_EVENT, entrants: 0 } : {}), ...((kind === 'banner' || kind === 'campaign') && !row ? { putBack: true } : {}) };
     return { ...body, ...Object.fromEntries(flags.map((flag) => [flag, Boolean(body[flag])])) };
   }
 

@@ -29,12 +29,12 @@ export function createFinder(db, { settingKeys }) {
   const hands = list('hands', `SELECT hand_id, table_name, game, created_at FROM hands WHERE hand_id >= ? AND hand_id < ? ORDER BY hand_id DESC LIMIT ${PER_KIND}`);
   const named = (table, columns) => list(table, `SELECT ${columns}, (CAST(id AS TEXT) = ?1) AS same FROM ${table} WHERE CAST(id AS TEXT) = ?1 OR id LIKE ?2 ESCAPE '\\' OR ${table === 'tables' || table === 'tournaments' ? 'name' : 'title'} LIKE ?2 ESCAPE '\\' ORDER BY same DESC, ${table === 'tournaments' ? 'start_at DESC' : 'id'} LIMIT ${PER_KIND}`);
   const tables = named('tables', 'id, name, game, enabled'), tournaments = named('tournaments', 'id, name, status, start_at');
-  const missions = named('missions', 'id, title, active'), banners = named('banners', 'id, title, slot, enabled');
+  const missions = named('missions', 'id, title, active'), banners = named('banners', 'id, title, slot, enabled'), campaigns = named('campaigns', 'id, title, status');
   /** Tables and events that were deleted are still known from their hands. */
   const oldRooms = list('hands', `SELECT table_id AS id, table_name AS name, tournament_id, MAX(id) AS last FROM hands WHERE table_id = ? HAVING last IS NOT NULL`);
   const oldEvents = list('hands', `SELECT tournament_id AS id, table_name AS name, MAX(id) AS last FROM hands WHERE tournament_id = ? HAVING last IS NOT NULL`);
   /** Anything else that was deleted is still known from its history. */
-  const recorded = list('audit_targets', "SELECT DISTINCT kind FROM audit_targets WHERE target = ? AND kind IN ('table','tournament','mission','banner')");
+  const recorded = list('audit_targets', "SELECT DISTINCT kind FROM audit_targets WHERE target = ? AND kind IN ('table','tournament','mission','banner','campaign')");
   const transactions = list('transactions', 'SELECT x.*, u.nick FROM transactions x LEFT JOIN users u ON u.id = x.user_id WHERE x.id = ?');
   const reports = list('reports', 'SELECT r.*, a.nick AS reporter, b.nick AS target FROM reports r LEFT JOIN users a ON a.id = r.reporter_id LEFT JOIN users b ON b.id = r.target_id WHERE r.id = ?');
   const support = list('support_requests', 'SELECT s.*, u.nick FROM support_requests s LEFT JOIN users u ON u.id = s.user_id WHERE s.id = ?');
@@ -80,6 +80,7 @@ export function createFinder(db, { settingKeys }) {
       ...(number ? byNumber(number) : []),
       ...missions(q, like).map((m) => ({ kind: 'mission', id: String(m.id), title: m.title, isExact: false })),
       ...banners(q, like).map((b) => ({ kind: 'banner', id: String(b.id), title: b.title || b.slot, note: b.slot, isExact: false })),
+      ...campaigns(q, like).map((c) => ({ kind: 'campaign', id: String(c.id), title: c.title, note: c.status, isExact: Boolean(c.same) })),
       ...settingKeys().filter((key) => key.includes(q.toLowerCase().replace(/\s+/g, '_'))).slice(0, PER_KIND).map((key) => ({ kind: 'settings', id: key, title: key, isExact: false })),
     ];
     const isListed = (kind) => found.some((item) => item.kind === kind && item.id === q);

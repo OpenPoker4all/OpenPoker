@@ -28,6 +28,7 @@ import { AdminNervixPay } from '../components/AdminNervixPay';
 import { AdminCasino } from '../components/AdminCasino';
 import { AdminPlayerDrawer } from '../components/AdminPlayerDrawer';
 import { FlipGoPrizeTablesEditor, validateFlipGoPrizeTables } from '../components/admin/FlipGoPrizeTablesEditor';
+import { AdminCampaigns } from '../components/admin/AdminCampaigns';
 import { AdminAttentionBar } from '../components/admin/AdminAttentionBar';
 import { AdminGameSettings } from '../components/admin/AdminGameSettings';
 import { ConfirmLogin } from '../components/admin/ConfirmLogin';
@@ -106,7 +107,7 @@ const AREA_DESCRIPTIONS: Record<string, string> = {
   tournaments: 'Manage events, blind structures and tournament progress.',
   waitlists: 'Review waiting players and reserved seats.',
   casino: 'Control house casino games, bet limits, slots, stuck rounds and Gamingo.',
-  banners: 'Manage in-app banners and promotions.',
+  banners: 'Start promotions with a budget, dates and an audience, and see what they did.',
   branding: 'Update the OpenPlayers logo, images and visual identity.',
   support: 'Answer what players send from Help & Support; replies arrive in their Messages.',
   reports: 'Review player reports and track resolutions.',
@@ -145,6 +146,9 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   return <div><label className="admin-label">{label}</label>{children}</div>;
 }
 
+/** The console section whose open form a record belongs to. */
+const sectionOf = (kind: string) => (kind === 'campaign' ? 'banners' : kind);
+
 export function Admin() {
   const { t } = useI18n();
   const { user, toast, meta, brand, refreshBrand, refreshUser, route, navigate } = useApp();
@@ -167,12 +171,11 @@ export function Admin() {
   const [tables, setTables] = useState<any[]>([]);
   const [paidFlipEnabled,setPaidFlipEnabled]=useState(false);
   const [tourneys, setTourneys] = useState<any[]>([]);
-  const [banners, setBanners] = useState<any[]>([]);
   const [missions, setMissions] = useState<any[]>([]);
   const [transactions, setTransactions] = useState<any[]>([]);
   const [handView, setHandView] = useState<any>(null);
   const [record, setRecord] = useState<RecordRef | null>(null);
-  const [formDirty, setFormDirty] = useState(false); // Unsaved edits in the settings or casino form.
+  const [formDirty, setFormDirty] = useState(false); // Unsaved edits in the settings, casino or promotion form.
   const [settingsShown, setSettingsShown] = useState(0); // A version put back is loaded into the open form.
   const [q, setQ] = useState('');
   const [userStatus, setUserStatus] = useState<AdminUserStatus>('all');
@@ -230,12 +233,20 @@ export function Admin() {
   useEffect(() => {
     const beforeNavigate = (event: Event) => {
       const target = (event as CustomEvent<{ to: string }>).detail?.to;
+      if (formDirty && target !== `/admin?section=${section}` && !window.confirm(t('Leave without saving your changes?'))) { event.preventDefault(); return; }
       if (!marketplaceDirty || section !== 'marketplace' || target === '/admin?section=marketplace') return;
       if (!window.confirm(t('You have unsaved Marketplace changes. Leave this section?'))) event.preventDefault();
     };
     window.addEventListener('dangg:before-navigate', beforeNavigate);
     return () => window.removeEventListener('dangg:before-navigate', beforeNavigate);
-  }, [marketplaceDirty, section, t]);
+  }, [marketplaceDirty, formDirty, section, t]);
+  useEffect(() => { setFormDirty(false); }, [section]); // The form went with its section.
+  useEffect(() => {
+    if (!formDirty) return;
+    const beforeUnload = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', beforeUnload);
+    return () => window.removeEventListener('beforeunload', beforeUnload);
+  }, [formDirty]);
 
   const query = areaQuery.trim().toLocaleLowerCase(appLocale());
   const visibleAreas = areas.filter((item) => {
@@ -321,12 +332,12 @@ export function Admin() {
     if (!hasConsole) return;
     if (!isAdmin) { await loadAttention(); return; }
     try {
-      const [s, p, t, tt, b, m, tx] = await Promise.all([
+      const [s, p, t, tt, m, tx] = await Promise.all([
         api.admin.stats(), api.admin.platform(), api.admin.tables(), api.admin.tournaments(),
-        api.admin.banners(), api.admin.missions(), api.admin.transactions({ limit: RECENT_TRANSACTIONS }), loadAttention(),
+        api.admin.missions(), api.admin.transactions({ limit: RECENT_TRANSACTIONS }), loadAttention(),
       ]);
       setStats(s); setPlatform(p); setTables(t.tables); setTourneys(tt.tournaments); setPaidFlipEnabled(Boolean((tt as any).paidFlipEnabled));
-      setBanners(b.banners); setMissions(m.missions);
+      setMissions(m.missions);
       setTransactions(tx.transactions);
       setLoadError('');
     } catch (e: any) {
@@ -465,10 +476,6 @@ export function Admin() {
     const target = local.target_tournament_id || null;
     try { await api.admin.bindSatelliteTarget(local.source_id, target); setEditing(null); setLocal({}); await loadAll(); toast({ kind: 'success', title: target ? 'Satellite target bound' : 'Satellite target cleared' }); }
     catch (e: any) { toast({ kind: 'error', title: 'Target binding failed', body: e.message }); }
-  };
-  const saveBanner = async () => {
-    try { await api.admin.saveBanner(local); setEditing(null); setLocal({}); await loadAll(); toast({ kind: 'success', title: 'Promotion saved' }); }
-    catch (e: any) { toast({ kind: 'error', title: 'Failed', body: e.message }); }
   };
   const saveMission = async () => {
     try { await api.admin.saveMission(local); setEditing(null); setLocal({}); await loadAll(); toast({ kind: 'success', title: 'Mission saved' }); }
@@ -1065,37 +1072,7 @@ export function Admin() {
 
           {section === 'chatmod' && <AdminChatModeration />}
 
-          {section === 'banners' && (
-            <>
-              <div className="between" style={{ marginBottom: 10 }}>
-                <h2 className="admin-title" style={{ margin: 0 }}>Promotions & banners</h2>
-                <button className="btn btn-red btn-sm" onClick={() => { setEditing({ kind: 'banner' }); setLocal({ slot: 'home', title: 'New promotion', subtitle: '', image: '/assets/chrome/promo.png', link: '/promotions', enabled: true, sort: 0 }); }}>+ New banner</button>
-              </div>
-              <div className="admin-note" role="note">Players do not see these yet: no page displays banners, and the Promotions page has its own fixed list.</div>
-              <div className="admin-card" style={{ padding: 0 }}>
-                <table className="admin-table">
-                  <thead><tr><th>Slot</th><th>Title</th><th>Subtitle</th><th>Image</th><th>Link</th><th>Enabled</th><th>Actions</th></tr></thead>
-                  <tbody>
-                    {banners.map((b) => (
-                      <tr key={b.id}>
-                        <td>{b.slot}</td><td>{b.title}</td><td className="muted">{b.subtitle}</td>
-                        <td className="muted" style={{ maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis' }}>{b.image}</td>
-                        <td className="muted">{b.link}</td>
-                        <td>{b.enabled ? <span className="tag live">On</span> : <span className="tag red">Off</span>}</td>
-                        <td>
-                          <div className="row" style={{ gap: 3 }}>
-                            <button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'banner' }); setLocal({ ...b, enabled: !!b.enabled }); }}>Edit</button>
-                            <button className="btn btn-ghost btn-sm" onClick={() => setRecord({ kind: 'banner', id: String(b.id), name: b.title })}>History</button>
-                            <button className="btn btn-ghost btn-sm" onClick={() => attempt(b.enabled ? 'Promotion turned off' : 'Promotion turned on', () => api.admin.saveBanner({ ...b, enabled: !b.enabled }))}>Toggle</button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </>
-          )}
+          {section === 'banners' && <AdminCampaigns key={settingsShown} onHistory={(id, name) => setRecord({ kind: 'campaign', id, name })} onDirtyChange={setFormDirty} />}
 
           {section === 'missions' && (
             <>
@@ -1268,16 +1245,6 @@ export function Admin() {
                 </div>;
               })()}
               {editing.kind === 'tourneyAudit' && <div className="admin-card"><h3 style={{ marginTop: 0 }}>{editing.data.tournament.name} · Audit</h3><p className="muted">{editing.data.paging.total} hands · {editing.data.walletPaging.total} wallet entries</p>{editing.data.goDeal && <section aria-label="Paid final-table deal"><h4>Paid final-table deal</h4><p>Receipt: {editing.data.goDeal.id}</p><table className="admin-table"><thead><tr><th>Player ID</th><th>Stack at agreement</th><th>PLAY paid</th></tr></thead><tbody>{editing.data.goDeal.players.map((p:{id:number;stack:number})=><tr key={p.id}><td>{p.id}</td><td>{p.stack.toLocaleString(appLocale())}</td><td>{editing.data.goDeal.awards.find((a:{id:number})=>a.id===p.id)?.amount.toLocaleString(appLocale())}</td></tr>)}</tbody></table></section>}<div className="row"><button className="btn btn-ghost btn-sm" disabled={editing.data.paging.offset === 0} onClick={async () => setEditing({ kind: 'tourneyAudit', data: await api.admin.tournamentAudit(editing.data.tournament.id, { offset: Math.max(0, editing.data.paging.offset - editing.data.paging.limit), walletOffset: editing.data.walletPaging.offset }) })}>‹ Previous hands</button><button className="btn btn-ghost btn-sm" disabled={editing.data.paging.offset + editing.data.paging.limit >= editing.data.paging.total} onClick={async () => setEditing({ kind: 'tourneyAudit', data: await api.admin.tournamentAudit(editing.data.tournament.id, { offset: editing.data.paging.offset + editing.data.paging.limit, walletOffset: editing.data.walletPaging.offset }) })}>Next hands ›</button><button className="btn btn-ghost btn-sm" disabled={editing.data.walletPaging.offset === 0} onClick={async () => setEditing({ kind: 'tourneyAudit', data: await api.admin.tournamentAudit(editing.data.tournament.id, { offset: editing.data.paging.offset, walletOffset: Math.max(0, editing.data.walletPaging.offset - editing.data.walletPaging.limit) }) })}>‹ Previous wallet</button><button className="btn btn-ghost btn-sm" disabled={editing.data.walletPaging.offset + editing.data.walletPaging.limit >= editing.data.walletPaging.total} onClick={async () => setEditing({ kind: 'tourneyAudit', data: await api.admin.tournamentAudit(editing.data.tournament.id, { offset: editing.data.paging.offset, walletOffset: editing.data.walletPaging.offset + editing.data.walletPaging.limit }) })}>Next wallet ›</button></div>{editing.data.hands.map((h: any) => <details key={h.hand_id || h.hand_no}><summary>Hand {h.hand_no} · {h.table_name} · Pot {h.pot}</summary><pre style={{ whiteSpace: 'pre-wrap', maxHeight: 260, overflow: 'auto' }}>{JSON.stringify({ board: h.board, actions: h.actions, result: h.result, players: h.players, dealReceipt: h.meta?.goDealId, forcedBets: h.meta?.posting }, null, 2)}</pre></details>)}<h4>Player wallet entries</h4><pre style={{ whiteSpace: 'pre-wrap', maxHeight: 260, overflow: 'auto' }}>{JSON.stringify(editing.data.walletEntries, null, 2)}</pre></div>}
-              {editing.kind === 'banner' && (
-                <div className="admin-form">
-                  <Field label="Slot"><select className="admin-select" value={local.slot} onChange={(e) => setLocal({ ...local, slot: e.target.value })}><option>home</option><option>tournaments</option><option>slots</option><option>casino</option><option>cashier</option></select></Field>
-                  <Field label="Title"><input className="admin-input" value={local.title ?? ''} onChange={(e) => setLocal({ ...local, title: e.target.value })} /></Field>
-                  <Field label="Subtitle"><input className="admin-input" value={local.subtitle ?? ''} onChange={(e) => setLocal({ ...local, subtitle: e.target.value })} /></Field>
-                  <Field label="Image path"><input className="admin-input" value={local.image ?? ''} onChange={(e) => setLocal({ ...local, image: e.target.value })} /></Field>
-                  <Field label="Link"><input className="admin-input" value={local.link ?? ''} onChange={(e) => setLocal({ ...local, link: e.target.value })} /></Field>
-                  <Field label="Enabled"><input type="checkbox" checked={local.enabled !== false} onChange={(e) => setLocal({ ...local, enabled: e.target.checked })} /></Field>
-                </div>
-              )}
               {editing.kind === 'mission' && (
                 <div className="admin-form">
                   <Field label="Title"><input className="admin-input" value={local.title ?? ''} onChange={(e) => setLocal({ ...local, title: e.target.value })} /></Field>
@@ -1297,7 +1264,6 @@ export function Admin() {
                   if (editing.kind === 'table') saveTable();
                   else if (editing.kind === 'tourney') saveTourney();
                   else if (editing.kind === 'satelliteTarget') bindSatelliteTarget();
-                  else if (editing.kind === 'banner') saveBanner();
                   else if (editing.kind === 'mission') saveMission();
                 }}
               >Save</button>
@@ -1528,7 +1494,7 @@ export function Admin() {
         />
       )}
 
-      {record && <AdminRecord key={`${record.kind}-${record.id}`} record={record} hasUnsavedForm={formDirty && record.kind === section} onClose={() => setRecord(null)} onHand={openHand} onPlayer={openPlayer} onChanged={() => { if (record.kind === section) setSettingsShown((n) => n + 1); void loadAll(); }} />}
+      {record && <AdminRecord key={`${record.kind}-${record.id}`} record={record} hasUnsavedForm={formDirty && sectionOf(record.kind) === section} onClose={() => setRecord(null)} onHand={openHand} onPlayer={openPlayer} onChanged={() => { if (sectionOf(record.kind) === section) setSettingsShown((n) => n + 1); void loadAll(); }} />}
       {handView && <HandEvidence hand={handView} onClose={() => setHandView(null)} onPlayer={isAdmin ? openPlayer : undefined} />}
 
       {grant && (
