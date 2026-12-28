@@ -25,6 +25,7 @@ export type User = {
   vip_points: number;
   elo?: number;
   is_admin: boolean;
+  activeTableId?: string;
   staff_role?: 'support' | null;
   is_guest?: boolean;
   banned: boolean;
