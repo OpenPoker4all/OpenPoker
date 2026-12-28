@@ -12,17 +12,19 @@ export class CasinoError extends Error {
 const NO_ANSWER = 'The game server did not answer. Try again.';
 export const isGone = (e: unknown): boolean => e instanceof CasinoError && e.status === 404;
 
-export async function casinoPost<T>(game: string, body: unknown): Promise<T> {
-  const res = await fetch(`/api/games/${encodeURIComponent(game)}`, {
-    method: 'POST',
+async function casinoRequest<T>(address: string, init: RequestInit): Promise<T> {
+  const res = await fetch(address, {
+    ...init,
     headers: { 'content-type': 'application/json', authorization: `Bearer ${getToken()}` },
-    body: JSON.stringify(body),
   }).catch(() => { throw new CasinoError(NO_ANSWER, 0); });
   const data = await res.json().catch(() => null);
   if (!data) throw new CasinoError(NO_ANSWER, 0);
   if (!res.ok || data.error) throw new CasinoError(data.error || NO_ANSWER, res.status);
   return data as T;
 }
+
+export const casinoPost = <T,>(game: string, body: unknown): Promise<T> => casinoRequest<T>(`/api/games/${encodeURIComponent(game)}`, { method: 'POST', body: JSON.stringify(body) });
+export const casinoHistory = <T,>(game: string): Promise<T> => casinoRequest<T>(`/api/games/${encodeURIComponent(game)}/history`, { method: 'GET' });
 
 const REDUCED_MS = 60;
 /** Waits for a beat of the show; nearly instant when animations are off. */

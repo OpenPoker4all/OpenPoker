@@ -7,12 +7,13 @@ import { OUTSIDE, colorOf, numberSpot, spotWins, toRequest } from '../logic/roul
 import { BetStack } from '../ui/Chip';
 import { GameStage, type StageHandle } from '../ui/GameStage';
 import { casinoPost, pause, useAlive, useWallet } from '../ui/useCasino';
+import { SpinHistory, useSpinHistory, type Spin } from './RouletteHistory';
 import { RouletteWheel, type WheelHandle } from './RouletteWheel';
 import { BetDock, useSpotBets, type SpotBets } from './useSpotBets';
 
-type Reply = Readonly<{ number: number; payout: number; balance: number }>;
+type Reply = Readonly<{ number: number; payout: number; balance: number; spin: Spin }>;
 const NUMBERS = Array.from({ length: 36 }, (_, i) => i + 1);
-const HISTORY = 12;
+const LAST_NUMBERS = 12;
 
 export function Roulette() {
   const { navigate, toast } = useApp();
@@ -22,8 +23,8 @@ export function Roulette() {
   const wheel = useRef<WheelHandle>(null);
   const [busy, setBusy] = useState(false);
   const [landed, setLanded] = useState<number | null>(null);
-  const [history, setHistory] = useState<readonly number[]>([]);
   const [status, setStatus] = useState('');
+  const history = useSpinHistory(user?.id);
   const bets = useSpotBets({ single: false, balance, locked: busy, name: 'Roulette' });
 
   const spin = async () => {
@@ -43,14 +44,14 @@ export function Roulette() {
       await wheel.current?.spin(r.number);
       if (!alive.current) { void settle(); return; }
       casinoSound.play('ball-drop');
-      setLanded(r.number); setHistory((h) => [r.number, ...h].slice(0, HISTORY));
+      setLanded(r.number); history.add(r.spin);
       setStatus(`${r.number} ${colorOf(r.number)}. ${r.payout ? `${playMoney(r.payout)} paid back.` : 'No win this time.'}`);
       await pause(650);
       void settle(r.balance);
-      await stage.current?.finish({ payout: r.payout, stake: total });
+      await stage.current?.finish({ payout: r.payout, stake: total, anyPayout: true });
       if (alive.current) bets.finish();
     } catch (e: any) {
-      if (alive.current) { toast({ kind: 'error', title: 'Roulette', body: e.message }); setStatus(''); }
+      if (alive.current) { toast({ kind: 'error', title: 'Roulette', body: e.message }); setStatus(''); history.reload(); /* the spin may have settled before the answer was lost */ }
       void settle();
     } finally {
       roll.stop();
@@ -66,10 +67,11 @@ export function Roulette() {
       <div className="cg-roulette">
         <div className="cg-wheel-side">
           <RouletteWheel ref={wheel} />
-          {landed !== null && <b key={history.length} className={`cg-landed is-${colorOf(landed)}`} aria-hidden="true">{landed}</b>}
-          <ol className="cg-past" aria-label="Last numbers">{history.map((n, i) => <li key={`${history.length - i}-${n}`} className={`is-${colorOf(n)}`}>{n}</li>)}</ol>
+          {landed !== null && <b className={`cg-landed is-${colorOf(landed)}`} aria-hidden="true">{landed}</b>}
+          <ol className="cg-past" aria-label="Last numbers">{history.spins.slice(0, LAST_NUMBERS).map((s) => <li key={s.id} className={`is-${colorOf(s.number)}`}>{s.number}</li>)}</ol>
         </div>
         <Layout bets={bets} busy={busy} landed={landed} />
+        <SpinHistory spins={history.spins} failed={history.failed} />
       </div>
     </GameStage>
   );

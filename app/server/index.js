@@ -23,6 +23,7 @@ import { deckSeatLimit } from './runItMulti.js';
 import { blackjackTotal, baccaratTotal, finishBaccarat, settleBlackjack } from './casino-scores.js';
 import { withFirstPartyCreator } from './first-party-creator.js';
 import { isRed, parseRouletteBets, settleRoulette } from './roulette-bets.js';
+import { listRouletteSpins } from './roulette-history.js';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -34,7 +35,7 @@ import net from 'node:net';
 import { WebSocketServer } from 'ws';
 import { startHeartbeat } from './websocket-heartbeat.js';
 import {
-  db, DATA_DIR, RESTORE_RESULT, checkPassword, addTransaction, addTransactionEx, buyInsuredSpinSeat, spinEntryAmount, settleWager, buyOceanItem, usesFormatPlayWallet, settleGoDeal, payBattleEnvelope, buyTrophy, forgeTrophy, trophyCase, buyTournamentReload, reloadsUsed, registerTournamentEntry, refundTournamentEntry, refundTournamentEntries, refundUnderfilledTournament, forfeitTournamentEntry, recordTournamentPrize, awardRunStamp, awardSatelliteTicket, retrySatelliteSeats, createAccountWithSession, newSession, userByToken, sessionHash,
+  db, DATA_DIR, RESTORE_RESULT, checkPassword, addTransaction, addTransactionEx, buyInsuredSpinSeat, spinEntryAmount, settleWager, settleRouletteSpin, buyOceanItem, usesFormatPlayWallet, settleGoDeal, payBattleEnvelope, buyTrophy, forgeTrophy, trophyCase, buyTournamentReload, reloadsUsed, registerTournamentEntry, refundTournamentEntry, refundTournamentEntries, refundUnderfilledTournament, forfeitTournamentEntry, recordTournamentPrize, awardRunStamp, awardSatelliteTicket, retrySatelliteSeats, createAccountWithSession, newSession, userByToken, sessionHash,
   publicUser, getSetting, setSetting, refundOpenSessions, getClaim, claimReward, bumpMission, setMissionDone, missionPeriodKey,
   carriesBounty,
 } from './db.js';
@@ -5456,6 +5457,11 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { grid, lines, win, bet, game: game.id, balance: after });
     }
 
+    if (p === '/api/games/roulette/history' && req.method === 'GET') {
+      const u = requireUser(req, res); if (!u) return;
+      return json(res, 200, { spins: listRouletteSpins(db, u.id) });
+    }
+
     if (p === '/api/games/roulette' && req.method === 'POST') {
       const u = requireUser(req, res); if (!u) return;
       const body = await readBody(req);
@@ -5467,8 +5473,8 @@ const server = http.createServer(async (req, res) => {
       if (u.balance < stake) return json(res, 400, { error: 'Insufficient balance' });
       const number = randomInt(37);
       const { results, payout } = settleRoulette(bets, number);
-      const after = settleWager(u.id, 'roulette', stake, payout, `Roulette ${number}`);
-      return json(res, 200, { number, red: isRed(number), payout, bet: stake, results, balance: after });
+      const { balance, spin } = settleRouletteSpin(u.id, { number, stake, payout });
+      return json(res, 200, { number, red: isRed(number), payout, bet: stake, results, balance, spin });
     }
 
     if (p === '/api/games/blackjack' && req.method === 'POST') {

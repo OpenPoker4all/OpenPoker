@@ -9,6 +9,11 @@ export function playMoney(cents: number | null | undefined, compact = false): st
 /** An amount of chips: whole ones at events and organizer tables, Play Money in hundredths elsewhere. */
 export const chipText = (amount: number | null | undefined, isWhole: boolean) => (isWhole ? (Number(amount) || 0).toLocaleString(appLocale()) : playMoney(amount));
 
+/** A Play Money result: "+500", "-500" or "0". */
+export function signedMoney(cents: number): string {
+  return `${cents > 0 ? '+' : cents < 0 ? '-' : ''}${playMoney(Math.abs(cents))}`;
+}
+
 /** Tournament names as shown: no dollar sign ("$5K" -> "5K") "Battle Royale" is just "Battle" and "Quick Flip" is "Speed Flip". */
 export function playName(name: unknown): string {
   return String(name ?? '').replace(/\$/g, '').replace(/Battle Royale/g, 'Battle').replace(/Quick Flip/g, 'Speed Flip');

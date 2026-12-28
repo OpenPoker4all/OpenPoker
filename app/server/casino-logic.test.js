@@ -2,7 +2,7 @@
 // Pure rules behind the casino pages: celebration tiers, chips, wheel physics, hand totals, reels and the Crash curve.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { countUpAt, isCelebration, winTier } from '../src/casino/logic/win.ts';
+import { countUpAt, isCelebration, showsWin, winTier } from '../src/casino/logic/win.ts';
 import { NO_BETS, chipStack, doubleBets, moveChip, placeChip, spotTotals, stakeOf, undoChip } from '../src/casino/logic/bets.ts';
 import { OUTSIDE, numberSpot, spinFrame, spotWins, toRequest } from '../src/casino/logic/roulette.ts';
 import { canDouble, handTotal, isNatural, totalLabel } from '../src/casino/logic/blackjack.ts';
@@ -20,6 +20,8 @@ test('getting back the stake or less is never celebrated as a win', () => {
   assert.equal(winTier(40, 100), 'back');
   assert.equal(winTier(100, 100), 'back');
   assert.equal(isCelebration(winTier(100, 100)), false);
+  assert.deepEqual([0, 40, 100, 101].map((p) => showsWin(winTier(p, 100), false)), [false, false, false, true]);
+  assert.deepEqual([0, 40, 100, 101].map((p) => showsWin(winTier(p, 100), true)), [false, true, true, true], 'roulette shows every payout');
   assert.deepEqual([101, 500, 1500, 4000].map((p) => winTier(p, 100)), ['win', 'great', 'big', 'mega']);
 });
 
