@@ -105,11 +105,27 @@ test('profit and ROI count every hand, losses included', () => {
 });
 
 test('the hand on the table is left out until it is over, and hands never repeat', () => {
-  const hands = mergeHands([hand(2), hand(1)], [hand(3), hand(2)]);
+  const hands = mergeHands([hand(2), hand(1)], [hand(3), hand(2)], SESSION_GAP_MS);
   assert.deepEqual(hands.map((h) => h.id), [3, 2, 1]);
   assert.deepEqual(finishedHands(hands, 't1', 3).map((h) => h.id), [2, 1]);
   assert.deepEqual(finishedHands(hands, 't2', 3).length, 3);
   assert.deepEqual(finishedHands(hands, 't1', null).length, 3);
+});
+
+test('an open window starts over after a break, except in a tournament', () => {
+  const later = hand(3, { at: SESSION_GAP_MS + 1 });
+  assert.deepEqual(mergeHands([hand(2), hand(1)], [later], SESSION_GAP_MS).map((h) => h.id), [3]);
+  assert.deepEqual(mergeHands([hand(2), hand(1)], [later], null).map((h) => h.id), [3, 2, 1]);
+  assert.deepEqual(mergeHands([hand(2)], [], SESSION_GAP_MS).map((h) => h.id), [2]);
+});
+
+test('a big-blind ante is part of what the hand cost', () => {
+  const f = fixture();
+  const id = f.add({ winners: [winner(ME, 190)] });
+  f.db.prepare('UPDATE hands SET meta = ? WHERE id = ?').run(JSON.stringify({ deadAnte: { id: ME, amount: 25 } }), id);
+  assert.deepEqual(f.list().map((h) => [h.put, h.net]), [[125, 65]]);
+  f.db.prepare('UPDATE hands SET meta = ? WHERE id = ?').run(JSON.stringify({ deadAnte: { id: 7, amount: 25 } }), id);
+  assert.equal(f.list()[0].put, 100);
 });
 
 test('the profit line starts at zero and needs two hands', () => {
@@ -138,7 +154,7 @@ test('the session needs a sign-in and an open table', async () => {
   const tables = (await srv.get('/api/lobby', { token })).data.tables;
   const { status, data } = await srv.get(`/api/hands/session?table=${encodeURIComponent(tables[0].id)}&after=abc`, { token });
   assert.equal(status, 200);
-  assert.deepEqual(data.hands, []);
+  assert.deepEqual(data, { hands: [], gapMs: SESSION_GAP_MS });
 });
 
 test('the wide-table chat panel opens above its one-button dock instead of being squeezed into it', () => {

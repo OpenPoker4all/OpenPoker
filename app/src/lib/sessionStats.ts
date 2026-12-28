@@ -23,8 +23,10 @@ export function sessionStats(hands: readonly SessionHand[]): SessionStats {
   };
 }
 
-/** Adds newly fetched hands, newest first, without repeats. */
-export function mergeHands(known: readonly SessionHand[], fresh: readonly SessionHand[]): SessionHand[] {
+/** Adds newly fetched hands, newest first, without repeats. A gap longer than `gapMs` starts a new session. */
+export function mergeHands(known: readonly SessionHand[], fresh: readonly SessionHand[], gapMs: number | null): SessionHand[] {
+  const added = fresh.filter((h) => !known.some((k) => k.id === h.id));
+  if (gapMs !== null && known.length && added.length && added[added.length - 1].at - known[0].at > gapMs) return [...added];
   const ids = new Set(known.map((h) => h.id));
   return [...fresh.filter((h) => !ids.has(h.id)), ...known].sort((a, b) => b.id - a.id);
 }

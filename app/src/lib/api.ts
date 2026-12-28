@@ -408,7 +408,7 @@ export const api = {
   deposit: (amount: number, method?: string, key?: string) => request<any>('/api/cashier/deposit', { method: 'POST', headers: key ? { 'idempotency-key': key } : {}, body: JSON.stringify({ amount, method }) }),
   withdraw: (amount: number, method?: string, key?: string) => request<any>('/api/cashier/withdraw', { method: 'POST', headers: key ? { 'idempotency-key': key } : {}, body: JSON.stringify({ amount, method }) }),
   hands: () => request<{ hands: any[] }>('/api/hands'),
-  sessionHands: (tableId: string, after = 0) => request<{ hands: SessionHand[] }>(`/api/hands/session?table=${encodeURIComponent(tableId)}&after=${after}`),
+  sessionHands: (tableId: string, after = 0) => request<{ hands: SessionHand[]; gapMs: number | null }>(`/api/hands/session?table=${encodeURIComponent(tableId)}&after=${after}`),
   setHandHidden: (id: number, hidden: boolean) => request<{ ok: boolean; hidden: boolean }>(`/api/hands/${encodeURIComponent(id)}/hidden`, { method: 'POST', body: JSON.stringify({ hidden }) }),
   missions: () => request<{ missions: any[] }>('/api/missions'),
   claimMission: (id: string) => request<any>(`/api/missions/${encodeURIComponent(id)}/claim`, { method: 'POST' }),

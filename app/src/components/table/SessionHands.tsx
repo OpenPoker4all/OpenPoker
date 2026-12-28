@@ -5,7 +5,7 @@ import './session-hands.css';
 
 type Props = {
   tableId: string;
-  /** The hand still on the table: its result stays out until the next one starts. */
+  /** The hand still on the table: its result stays out until the cards have shown it. */
   handOnTable: number | null;
   format: (amount: number) => string;
 };
@@ -37,10 +37,10 @@ function useSessionHands(tableId: string, handOnTable: number | null) {
   useEffect(() => { newest.current = 0; setHands([]); setStatus('loading'); }, [tableId]);
   useEffect(() => {
     let active = true;
-    api.sessionHands(tableId, newest.current).then(({ hands: fresh }) => {
+    api.sessionHands(tableId, newest.current).then(({ hands: fresh, gapMs }) => {
       if (!active) return;
       newest.current = Math.max(newest.current, ...fresh.map((h) => h.id));
-      setHands((known) => mergeHands(known, fresh));
+      setHands((known) => mergeHands(known, fresh, gapMs));
       setStatus('ready');
     }).catch(() => { if (active) setStatus('failed'); });
     return () => { active = false; };

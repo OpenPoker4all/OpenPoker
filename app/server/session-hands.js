@@ -31,6 +31,13 @@ function outcomeOf(net, put, won, othersWon) {
   return put > 0 ? 'tie' : 'free';
 }
 
+const metaOf = (row) => { try { return JSON.parse(row.meta || '{}') || {}; } catch { return {}; } };
+/** A big-blind ante is taken from the stack but kept apart from the player's bets. */
+const deadAnteOf = (row, userId) => {
+  const { deadAnte } = metaOf(row);
+  return deadAnte?.id === userId ? Math.max(0, chipsOf(deadAnte.amount)) : 0;
+};
+
 /** One hand as the session window shows it, or null when the player was not dealt in. */
 export function sessionHand(row, userId) {
   const hand = handForViewer(row, userId);
@@ -38,7 +45,7 @@ export function sessionHand(row, userId) {
   if (!me || me.inHand !== true || !me.cards.length) return null;
   const winnings = winningsById(hand.result);
   const won = winnings.get(userId) || 0;
-  const put = Math.max(0, chipsOf(me.totalBet));
+  const put = Math.max(0, chipsOf(me.totalBet)) + deadAnteOf(row, userId);
   const others = [...winnings].filter(([id]) => id !== userId).map(([, amount]) => amount);
   return {
     id: hand.id, handNo: hand.handNo, tableId: hand.tableId, at: timeOf(row), cards: me.cards,
@@ -47,7 +54,7 @@ export function sessionHand(row, userId) {
   };
 }
 
-const bigBlindOf = (row) => { try { return JSON.parse(row.meta || '{}')?.blinds?.bb ?? null; } catch { return null; } };
+const bigBlindOf = (row) => metaOf(row).blinds?.bb ?? null;
 
 export function createSessionHands(db) {
   const byTable = db.prepare(`SELECT ${COLUMNS} FROM hands WHERE table_id = ? AND id > ? ORDER BY id DESC`);

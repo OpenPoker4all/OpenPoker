@@ -61,7 +61,7 @@ import {
 import { toInt, toStrictInt, cleanNick, cleanGrantReason, GRANT_REASON, parseTableConfig, parseTableId, parseGroupKey, isRushGame, ACTION_SECONDS } from './validate.js';
 import { createStoredBotLearning } from './bot-learning.js';
 import { createHandHistoryStore } from './hand-history-store.js';
-import { createSessionHands } from './session-hands.js';
+import { createSessionHands, SESSION_GAP_MS } from './session-hands.js';
 import { spinSlots, slotGame, slotCatalog, slotRules } from './slots.js';
 import { slotBestToday } from './slot-best-today.js';
 import { closeSpinSession, settleSpinPayout, settleSpinInsurance, refundSpinInsurance } from './spin-ledger.js';
@@ -5138,7 +5138,7 @@ const server = http.createServer(async (req, res) => {
       if (!table) return json(res, 404, { error: 'Table not found' });
       const after = Math.max(0, toInt(url.searchParams.get('after')) || 0);
       const { id: tableId, tournamentId, game, bb } = table.cfg;
-      return json(res, 200, { hands: sessionHands({ tableId, tournamentId, game, bb }, u.id, { after }) });
+      return json(res, 200, { hands: sessionHands({ tableId, tournamentId, game, bb }, u.id, { after }), gapMs: tournamentId ? null : SESSION_GAP_MS });
     }
     const hiddenMatch = p.match(/^\/api\/hands\/(\d+)\/hidden$/);
     if (hiddenMatch && req.method === 'POST') {
