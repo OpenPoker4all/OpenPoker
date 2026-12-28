@@ -210,3 +210,22 @@ test('unavailable Club navigation does not prevent sign-in or session refresh', 
     assert.equal(me.data.user.login, 'offline_clubs');
   } finally { await srv.stop(); }
 });
+
+test('a run of gems does not push Play Money out of the account history', async () => {
+  const srv = await startServer();
+  try {
+    const token = await register(srv, 'gem_collector');
+    const id = await userId(srv, token);
+    assert.equal((await srv.post('/api/cashier/deposit', { token, body: { amount: 5000 }, headers: { 'idempotency-key': 'before-gems' } })).status, 200);
+    withDb(srv, (db) => {
+      const add = db.prepare("INSERT INTO transactions (user_id, kind, amount, balance_after, currency, memo) VALUES (?, 'ocean_gems', 1, 0, 'GEM', 'Ocean Rewards')");
+      db.exec('BEGIN IMMEDIATE');
+      for (let i = 0; i < 150; i += 1) add.run(id);
+      db.exec('COMMIT');
+    });
+    const { transactions } = (await srv.get('/api/cashier', { token })).data;
+    assert.equal(transactions.filter((row) => row.currency === 'GEM').length, 100);
+    assert.ok(transactions.some((row) => row.kind === 'deposit' && row.amount === 5000));
+    assert.ok(!('place' in transactions[0]));
+  } finally { await srv.stop(); }
+});

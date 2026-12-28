@@ -67,7 +67,7 @@ export function Cashier() {
     finally { inFlight.current = false; setBusy(false); }
   };
 
-  const transactions = [...(data?.transactions || [])].sort((a: any, b: any) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, 100);
+  const transactions = [...(data?.transactions || [])].sort((a: any, b: any) => String(b.created_at).localeCompare(String(a.created_at)));
   const exportCsv = () => {
     const rows = [['id', 'kind', 'currency', 'amount', 'balance_after', 'memo', 'created_at'], ...transactions.map((t: any) => [t.id, t.kind, ledgerCurrency(t.currency), ledgerValue(t.amount, t.currency), t.balance_after == null ? '' : ledgerValue(t.balance_after, t.currency), ledgerMemo(t), t.created_at])];
     const csv = rows.map((row) => row.map((value) => `"${String(value ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');

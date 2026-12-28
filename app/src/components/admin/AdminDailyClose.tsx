@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { FormEvent, useCallback, useState } from 'react';
 import { adminControlApi, type CloseSummary, type DailyClose, type Wallet } from '../../lib/admin-control-api';
-import { fmtLocalDate } from '../../lib/admin-owner-api';
+import { fmtLocalDate, usd } from '../../lib/admin-owner-api';
 import { appLocale } from '../../lib/appLocale';
 import { useApp } from '../../lib/store';
 import { plainName } from '../../lib/timelineText';
@@ -96,7 +96,7 @@ function CloseDetails({ which, onPlayer, onBack }: { which: number | 'now'; onPl
             <ul className="control-facts">{close.books.map((book) => <li key={book.book}>
               <b>{BOOKS[book.book] ?? plainName(book.book)}</b> <span className="muted"><span>Accounts</span>: {book.accounts.toLocaleString(appLocale())}</span>{' '}
               {book.gaps.length === 0 ? <span className="own-badge ok">Matches its records</span> : <span className="own-badge err">Does not match its records</span>}
-              {book.gaps.map((gap) => <p key={`${gap.owner}-${gap.account}`} className="small"><button type="button" className="ma-text-button" onClick={() => onPlayer(gap.owner)}>#{gap.owner}</button> <span translate="no">{gap.account}</span> <span>Difference</span>: {(gap.held - gap.recorded).toLocaleString(appLocale())}</p>)}
+              {book.gaps.map((gap) => <p key={`${gap.owner}-${gap.account}`} className="small"><button type="button" className="ma-text-button" onClick={() => onPlayer(gap.owner)}>#{gap.owner}</button> <span translate="no">{gap.account}</span> <span>Difference</span>: {book.book === 'credits' ? usd(gap.held - gap.recorded) : (gap.held - gap.recorded).toLocaleString(appLocale())}</p>)}
             </li>)}</ul>
           </section>
           {close.kinds.length > 0 && (

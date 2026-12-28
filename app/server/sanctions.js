@@ -174,7 +174,7 @@ export function createSanctions({ db, json, readBody, requireAdmin, lock, send, 
     const [, userId, sanctionId] = ROUTE.exec(url.pathname);
     if (!requireAdmin(req, res)) return undefined;
     if (req.method !== (userId ? 'GET' : 'POST')) return json(res, 405, { error: 'method not allowed' });
-    if (userId) return json(res, 200, { sanctions: ofPlayer(Number(userId)) });
+    if (userId) return json(res, 200, { sanctions: ofPlayer(Number(userId)), banned: Boolean(db.prepare('SELECT banned FROM users WHERE id = ?').get(Number(userId))?.banned) });
     const body = (await readBody(req)) ?? {};
     const actor = requireAdmin(req, res); // The role may have been taken away while the body arrived.
     if (!actor) return undefined;

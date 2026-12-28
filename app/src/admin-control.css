@@ -35,3 +35,4 @@
 .case-note { white-space: pre-wrap; }
 .sanction-dialog form { display: grid; gap: 12px; }
 .sanction-dialog form > * { margin: 0; }
+.own-notice.warn { background: #2e2512; border: 1px solid #9a7630; color: #ffe0a3; }

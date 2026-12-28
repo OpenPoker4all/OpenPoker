@@ -17,6 +17,7 @@ import { readAside } from './database-files.js';
 import { readFairPlay } from './fair-play-read.js';
 
 export const SCAN_EVERY_MS = 3_600_000;
+export const FIRST_SCAN_MS = 5 * 60_000; // Soon after a start, or frequent releases would keep putting it off.
 const BASE = '/api/admin/fair-play';
 const ROUTE = /^\/api\/admin\/fair-play(?:\/(scan)|\/signals\/([1-9]\d{0,14})\/(clear)|\/cases(?:\/([1-9]\d{0,14})(?:\/(items|close|reopen))?)?)?$/;
 export const DECISIONS = Object.freeze(['no_action', 'warned', 'banned', 'other']);
@@ -58,14 +59,14 @@ export function createFairPlay({ db, json, readBody, requireAdmin, sanctions, no
     try { const result = work(); db.exec('COMMIT'); return result; } catch (error) { db.exec('ROLLBACK'); throw error; }
   }
 
-  function store({ signals, hands, lastHand }) {
+  function store({ signals, hands, lastHand }, startedAt) {
     inTransaction(() => {
       const save = db.prepare(`INSERT INTO fair_signals (kind, user_a, user_b, strength, facts, first_at, last_at, last_hand) VALUES (?,?,?,?,?,?,?,?)
         ON CONFLICT(kind, user_a, user_b) WHERE status = 'open' DO UPDATE SET strength = excluded.strength, facts = excluded.facts, last_at = excluded.last_at, last_hand = excluded.last_hand`);
       const stamp = at();
-      // Someone may have handled a signal while the hands were read.
-      const isHandled = db.prepare('SELECT 1 FROM fair_signals WHERE kind = ? AND user_a = ? AND user_b = ? AND up_to_hand >= ?');
-      for (const { kind, a, b, strength, facts } of signals) if (!isHandled.get(kind, a, b, lastHand)) save.run(kind, a, b, strength, JSON.stringify(facts), stamp, stamp, lastHand);
+      // Someone may have handled a signal while the hands were read. It was found in the same hands, so it waits for the next scan.
+      const isHandled = db.prepare('SELECT 1 FROM fair_signals WHERE kind = ? AND user_a = ? AND user_b = ? AND (up_to_hand >= ? OR decided_at >= ?)');
+      for (const { kind, a, b, strength, facts } of signals) if (!isHandled.get(kind, a, b, lastHand, startedAt)) save.run(kind, a, b, strength, JSON.stringify(facts), stamp, stamp, lastHand);
       // What nobody looked at and is no longer true of the last days leaves the list.
       db.prepare("DELETE FROM fair_signals WHERE status = 'open' AND last_at < ?").run(stamp);
     });
@@ -73,7 +74,7 @@ export function createFairPlay({ db, json, readBody, requireAdmin, sanctions, no
   }
   /** One scan at a time; whoever asks meanwhile waits for the same one. */
   function scan() {
-    scanning ??= (async () => store(await readAside(db, 'fairPlay', { now: now() }, readFairPlay)))().finally(() => { scanning = null; });
+    scanning ??= (async () => { const startedAt = at(); store(await readAside(db, 'fairPlay', { now: now() }, readFairPlay), startedAt); })().finally(() => { scanning = null; });
     return scanning;
   }
 
@@ -196,5 +197,5 @@ export function createFairPlay({ db, json, readBody, requireAdmin, sanctions, no
     }
     return true;
   }
-  return { handle, scan };
+  return { handle, scan, store };
 }

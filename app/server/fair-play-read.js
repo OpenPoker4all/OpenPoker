@@ -59,7 +59,7 @@ function addPlay(people, id, at) {
   people.set(id, { hands: own.hands + 1, since, last: at, longest: at - since > own.longest.ms ? { ms: at - since, from: since, to: at } : own.longest });
 }
 
-function pairSignals(key, pair, handsOf, connected) {
+function pairSignals(key, pair, handsOf, handsSince, connected) {
   const [a, b] = key.split(':').map(Number);
   const net = Math.abs(pair.there - pair.back), total = pair.there + pair.back;
   const [from, to] = pair.there >= pair.back ? [a, b] : [b, a];
@@ -71,7 +71,9 @@ function pairSignals(key, pair, handsOf, connected) {
     found.push({ kind: 'chip_flow', a, b, strength: 1 + Number(isOneWay && pair.paidThenFolded > 0) + Number(isConnected),
       facts: { from, to, blinds: Math.round(net), share: Math.round(share * 100), hands: pair.flowHands, paidThenFolded: pair.paidThenFolded, sameConnection: isConnected, evidence: pair.evidence } });
   }
-  const most = Math.max(handsOf.get(a), handsOf.get(b));
+  // A cleared pair starts again: its share is taken of the hands each played since then too.
+  const own = handsSince.get(key) ?? handsOf;
+  const most = Math.max(own.get(a), own.get(b));
   if (pair.hands >= RULES.togetherHands && pair.tables.size >= RULES.togetherTables && pair.hands / most >= RULES.togetherShare) {
     found.push({ kind: 'always_together', a, b, strength: 1 + Number(isConnected),
       facts: { hands: pair.hands, tables: pair.tables.size, share: Math.round((pair.hands / most) * 100), sameConnection: isConnected, evidence: pair.evidence } });
@@ -94,6 +96,9 @@ export function readFairPlay(db, { now, days = WINDOW_DAYS }) {
     // Ids grow with time, so the older hands are passed over by id, not read.
     const first = Number(db.prepare('SELECT COALESCE((SELECT MIN(id) FROM hands WHERE created_at >= ?), (SELECT MAX(id) + 1 FROM hands), 1) AS id').get(since).id);
     const pairs = new Map(), handsOf = new Map(), play = new Map();
+    const handsSince = new Map([...cleared.keys()].filter((name) => name.startsWith('always_together:')).map((name) => [name.slice('always_together:'.length), new Map()]));
+    const clearedWith = new Map(); // player -> the cleared pairs they are in
+    for (const key of handsSince.keys()) for (const id of key.split(':').map(Number)) clearedWith.set(id, [...(clearedWith.get(id) ?? []), key]);
     let hands = 0, lastHand = first - 1;
     for (const hand of db.prepare('SELECT id, hand_id, table_id, tournament_id, players, meta, created_at FROM hands WHERE id >= ? ORDER BY id').iterate(first)) {
       hands += 1; lastHand = hand.id;
@@ -103,9 +108,12 @@ export function readFairPlay(db, { now, days = WINDOW_DAYS }) {
       const people = seats.filter((seat) => Number.isSafeInteger(seat.id) && seat.id > 0 && !seat.isBot && !bots.has(seat.id)).map(({ id }) => id);
       for (const id of people) if (isOpen('long_play', `${id}:0`)) addPlay(play, id, timeOf(hand.created_at));
       if (hand.tournament_id) continue; // Seats and stacks at an event are given, not chosen.
-      for (const id of people) handsOf.set(id, (handsOf.get(id) ?? 0) + 1);
+      for (const id of people) {
+        handsOf.set(id, (handsOf.get(id) ?? 0) + 1);
+        for (const key of clearedWith.get(id) ?? []) if (isOpen('always_together', key)) handsSince.get(key).set(id, (handsSince.get(key).get(id) ?? 0) + 1);
+      }
       if (people.length > 1) addHand(pairs, hand, seats, people, isOpen);
     }
-    return { signals: [...[...pairs].flatMap(([key, pair]) => pairSignals(key, pair, handsOf, connected)), ...longPlaySignals(play)], hands, lastHand };
+    return { signals: [...[...pairs].flatMap(([key, pair]) => pairSignals(key, pair, handsOf, handsSince, connected)), ...longPlaySignals(play)], hands, lastHand };
   } finally { db.exec('ROLLBACK'); }
 }

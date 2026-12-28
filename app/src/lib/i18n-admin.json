@@ -3478,5 +3478,21 @@
   "This day has nothing to explain.": {
     "en": "This day has nothing to explain.",
     "ro": "Această zi nu are nimic de explicat."
+  },
+  "This player is already banned.": {
+    "en": "This player is already banned.",
+    "ro": "Acest jucător este deja blocat."
+  },
+  "The ban ends": {
+    "en": "The ban ends",
+    "ro": "Blocarea se termină"
+  },
+  "The ban has no end.": {
+    "en": "The ban has no end.",
+    "ro": "Blocarea nu are sfârșit."
+  },
+  "What you choose here replaces it.": {
+    "en": "What you choose here replaces it.",
+    "ro": "Ce alegi aici o înlocuiește."
   }
 }

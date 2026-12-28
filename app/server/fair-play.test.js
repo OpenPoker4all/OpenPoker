@@ -4,7 +4,7 @@ import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { ensureFairPlay } from './fair-play.js';
+import { createFairPlay, ensureFairPlay } from './fair-play.js';
 import { flowsOf, readFairPlay, RULES } from './fair-play-read.js';
 import { startServer, writeFixture } from './test-helpers.js';
 
@@ -85,6 +85,44 @@ test('clearing one signal leaves the other signal of the same pair', () => {
   assert.deepEqual(s.read().signals.map((x) => x.kind), ['always_together']);
 });
 
+test('a pair cleared as always together is measured again only by what both played since', () => {
+  const s = floor();
+  const together = (n) => { for (let i = 0; i < n; i += 1) s.hand([[1, 100, i % 2 ? 200 : 0], [2, 100, i % 2 ? 0 : 200]], { table: `t${i % 4}` }); };
+  together(150);
+  const { lastHand } = s.read();
+  s.db.prepare("INSERT INTO fair_signals (kind, user_a, user_b, strength, facts, first_at, last_at, last_hand, up_to_hand, status) VALUES ('always_together',1,2,1,'{}','','',?,?,'cleared')").run(lastHand, lastHand);
+  assert.deepEqual(s.read().signals, []);
+  together(110);
+  const [found] = s.read().signals;
+  assert.deepEqual([found?.kind, found?.facts.hands, found?.facts.share], ['always_together', 110, 100]);
+  for (let i = 0; i < 40; i += 1) s.hand([[1, 100, 200], [3, 100, 0]]);
+  assert.deepEqual(s.read().signals.filter((x) => x.kind === 'always_together'), [], 'hands without each other still count');
+});
+
+test('a signal handled while a scan reads does not come back from the same hands', () => {
+  const s = floor();
+  let time = NOW;
+  const fairPlay = createFairPlay({ db: s.db, now: () => time });
+  const open = () => s.db.prepare("SELECT COUNT(*) AS n FROM fair_signals WHERE status = 'open'").get().n;
+  const flow = () => { for (let i = 0; i < 12; i += 1) s.hand([[1, 1500, 0], [2, 1500, 3000]]); };
+  const at = () => new Date(time).toISOString();
+  flow();
+  fairPlay.store(s.read(), at());
+  assert.equal(open(), 1);
+  time += 3_600_000;
+  s.hand([[1, 100, 0], [3, 100, 200]]); // Play goes on, so this scan ends at a later hand.
+  const startedAt = at(), read = s.read();
+  time += 1000;
+  s.db.prepare("UPDATE fair_signals SET status = 'cleared', up_to_hand = last_hand, decided_at = ?").run(at());
+  time += 1000;
+  fairPlay.store(read, startedAt);
+  assert.equal(open(), 0);
+  time += 3_600_000;
+  flow();
+  fairPlay.store(s.read(), at());
+  assert.equal(open(), 1, 'later hands count again');
+});
+
 let srv, admin, ana, bob;
 const FP = '/api/admin/fair-play';
 const register = async (login) => (await srv.post('/api/auth/register', { body: { login, nick: login, password: 'secret12' } })).data;
@@ -123,6 +161,7 @@ test('a timed ban says why and until when, takes one appeal, and an accepted app
   assert.equal((await signIn('fp_ana')).status, 200);
   const [row] = (await srv.get(`/api/admin/users/${id}/sanctions`, { token: admin })).data.sanctions;
   assert.deepEqual([row.appeal_status, row.lifted_by], ['accepted', 'admin']);
+  assert.equal((await srv.get(`/api/admin/users/${id}/sanctions`, { token: admin })).data.banned, false);
 });
 
 test('an appeal follows a changed ban, ends with it, and nobody can crowd it out', async () => {

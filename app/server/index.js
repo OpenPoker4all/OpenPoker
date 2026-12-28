@@ -119,7 +119,7 @@ import { CONFIRM_REFUSAL, CONFIRM_ROUTE, createConfirmLogin, createRecentLogins 
 import { eventPromise, missionPromise } from './control-promises.js';
 import { createApprovals } from './control-approvals.js';
 import { CLOSE_CHECK_MS, createDailyClose } from './daily-close.js';
-import { SCAN_EVERY_MS, createFairPlay, ensureFairPlay } from './fair-play.js';
+import { FIRST_SCAN_MS, SCAN_EVERY_MS, createFairPlay, ensureFairPlay } from './fair-play.js';
 import { createSanctions } from './sanctions.js';
 import { createCampaigns } from './campaigns.js';
 import { createCampaignRoutes } from './campaigns-http.js';
@@ -1144,7 +1144,9 @@ const sanctions = createSanctions({
   },
 });
 const fairPlay = createFairPlay({ db, json, readBody, requireAdmin, sanctions });
-setInterval(() => { fairPlay.scan().catch((error) => console.error('fair play scan failed, will retry', error)); }, SCAN_EVERY_MS).unref();
+const scanFairPlay = () => { fairPlay.scan().catch((error) => console.error('fair play scan failed, will retry', error)); };
+setTimeout(scanFairPlay, FIRST_SCAN_MS).unref();
+setInterval(scanFairPlay, SCAN_EVERY_MS).unref();
 const CAMPAIGN_SWEEP_MS = 15_000;
 setInterval(() => { try { sanctions.sweep(); } catch (error) { console.error('ban sweep failed, will retry', error); } }, CAMPAIGN_SWEEP_MS).unref();
 setInterval(() => { try { campaigns.sweep(); } catch (error) { console.error('campaign sweep failed, will retry', error); } }, CAMPAIGN_SWEEP_MS).unref();
@@ -5144,7 +5146,9 @@ const server = http.createServer(async (req, res) => {
     };
     if (p === '/api/cashier') {
       const u = requireUser(req, res); if (!u) return;
-      const tx = db.prepare('SELECT * FROM transactions WHERE user_id = ? ORDER BY id DESC LIMIT 100').all(u.id);
+      // Up to 100 of each wallet, so a run of gems or tickets does not push the chips out of the list.
+      const tx = db.prepare(`SELECT * FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY currency ORDER BY id DESC) AS place
+        FROM (SELECT * FROM transactions WHERE user_id = ? ORDER BY id DESC LIMIT 2000)) WHERE place <= 100 ORDER BY id DESC`).all(u.id).map(({ place, ...row }) => row);
       const claimed = new Set(db.prepare('SELECT claim_key FROM bonus_claims WHERE user_id = ?').all(u.id).map((r) => r.claim_key));
       const day = new Date().toISOString().slice(0, 10);
       const weekKey = `reload:${isoWeekKey()}`;
