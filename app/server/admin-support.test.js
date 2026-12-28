@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { createIssueLimits } from './control-issue.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
@@ -171,6 +172,8 @@ function makeHarness(t) {
 
   const handler = createAdminSupportRoutes({
     db,
+    issue: createIssueLimits({ db }),
+    isConfirmed: () => true,
     publicUser: (u) => ({ id: u.id, login: u.login, nick: u.nick, email: u.email, balance: u.balance, tickets: u.tickets, banned: !!u.banned, chat_muted: !!u.chat_muted, is_admin: !!u.is_admin }),
     liveTables,
     tournamentRooms,

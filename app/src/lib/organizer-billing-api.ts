@@ -1,3 +1,4 @@
+import { controlFetch } from './controlFetch';
 import { getToken } from './api';
 
 export type BillingMode = 'off' | 'enforce';
@@ -46,7 +47,7 @@ export const freeOnly = (freeWeekOnly?: boolean) => (freeWeekOnly ? { freeWeekOn
 
 async function request<T>(path = '', body?: unknown, root = '/api/marketplace/billing'): Promise<T> {
   const token = getToken();
-  const response = await fetch(`${root}${path}`, {
+  const response = await controlFetch(`${root}${path}`, {
     method: body === undefined ? 'GET' : 'POST',
     headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),

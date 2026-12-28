@@ -43,16 +43,20 @@ export function planUserEdit(target, body) {
 }
 
 /** @returns {{ status: number, body: object }} */
-export function setUserFields({ db, addTransaction }, actor, target, body) {
+export function setUserFields({ db, addTransaction, issue, confirmed }, actor, target, body) {
   // The form names the values it showed; if play has changed one since, nothing is saved.
   const stale = ['balance', 'tickets'].filter((field) => body.expected?.[field] != null && body.expected[field] !== target[field]);
   if (stale.length) return { status: 409, body: { error: `The ${stale.join(' and ')} changed while you were editing. Nothing was saved; open the player again.`, code: 'user_changed' } };
   const plan = planUserEdit(target, body);
   if (plan.error) return { status: 400, body: { error: plan.error } };
+  const amounts = plan.deltas.map(({ delta, currency }) => ({ currency, amount: delta }));
+  const refusal = issue.check(amounts, { confirmed });
+  if (refusal) return refusal;
   const edited = [...plan.deltas.map(({ field }) => (field === 'play_chips' ? 'balance' : field)), ...plan.columns.map(([column]) => column)];
   db.exec('BEGIN IMMEDIATE');
   try {
     for (const { field, delta, currency } of plan.deltas) addTransaction(target.id, 'admin_set', delta, `Admin set ${field} by ${actor.login}`, currency);
+    issue.record(actor, amounts, 'player edit');
     // Column names come from the fixed lists above, never from the request.
     for (const [column, value] of plan.columns) db.prepare(`UPDATE users SET ${column} = ? WHERE id = ?`).run(value, target.id);
     const changes = changedFields(target, db.prepare('SELECT * FROM users WHERE id = ?').get(target.id), edited);

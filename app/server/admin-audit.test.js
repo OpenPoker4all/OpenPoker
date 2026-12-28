@@ -82,7 +82,7 @@ test('no filters keeps the old shape: newest first, default limit 200', async ()
   assert.equal(res.data.log.length, DEFAULT_LIMIT);
   const ids = res.data.log.map((r) => r.id);
   assert.deepEqual(ids, [...ids].sort((a, b) => b - a));
-  assert.deepEqual(Object.keys(res.data.log[0]).sort(), [...CSV_COLUMNS].sort());
+  assert.deepEqual(Object.keys(res.data.log[0]).sort(), [...CSV_COLUMNS, 'undo'].sort());
   assert.deepEqual(res.data.filters, { actor: '', action: '', q: '', limit: DEFAULT_LIMIT });
 });
 

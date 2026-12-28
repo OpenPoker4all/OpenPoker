@@ -34,7 +34,7 @@ import net from 'node:net';
 import { WebSocketServer } from 'ws';
 import { startHeartbeat } from './websocket-heartbeat.js';
 import {
-  db, DATA_DIR, checkPassword, addTransaction, addTransactionEx, buyInsuredSpinSeat, spinEntryAmount, settleWager, buyOceanItem, usesFormatPlayWallet, settleGoDeal, payBattleEnvelope, buyTrophy, forgeTrophy, trophyCase, buyTournamentReload, reloadsUsed, registerTournamentEntry, refundTournamentEntry, refundTournamentEntries, refundUnderfilledTournament, forfeitTournamentEntry, recordTournamentPrize, awardRunStamp, awardSatelliteTicket, retrySatelliteSeats, createAccountWithSession, newSession, userByToken, sessionHash,
+  db, DATA_DIR, RESTORE_RESULT, checkPassword, addTransaction, addTransactionEx, buyInsuredSpinSeat, spinEntryAmount, settleWager, buyOceanItem, usesFormatPlayWallet, settleGoDeal, payBattleEnvelope, buyTrophy, forgeTrophy, trophyCase, buyTournamentReload, reloadsUsed, registerTournamentEntry, refundTournamentEntry, refundTournamentEntries, refundUnderfilledTournament, forfeitTournamentEntry, recordTournamentPrize, awardRunStamp, awardSatelliteTicket, retrySatelliteSeats, createAccountWithSession, newSession, userByToken, sessionHash,
   publicUser, getSetting, setSetting, refundOpenSessions, getClaim, claimReward, bumpMission, setMissionDone, missionPeriodKey,
   carriesBounty,
 } from './db.js';
@@ -112,6 +112,12 @@ import { createAdminAuditRoute, csvField } from './admin-audit.js';
 import { createAdminBackupRoute } from './admin-backup.js';
 import { parseBanner, parseMission } from './admin-content.js';
 import { backfillHandIndex, createAdminHandsRoute, ensureHandIndex, storedHand } from './admin-hands.js';
+import { needsConfirmedLogin } from './control-actions.js';
+import { createIssueLimits, dailyLimitFrom } from './control-issue.js';
+import { createJournal, JOURNAL_NAME } from './control-journal.js';
+import { CONFIRM_REFUSAL, CONFIRM_ROUTE, createConfirmLogin, createRecentLogins } from './control-login.js';
+import { eventPromise, missionPromise } from './control-promises.js';
+import { createUndoRoute, withUndo } from './control-undo.js';
 import { changedFields, createReadLog, protectAuditLog, TABLE_FIELDS, TOURNAMENT_FIELDS } from './admin-history.js';
 import { createAdminRestoreRoute, ROUTE as RESTORE_ROUTE } from './admin-restore.js';
 import { createAdminSnapshotRoutes, DEFAULT_RETENTION, RETENTION_SETTING } from './admin-snapshots.js';
@@ -1012,12 +1018,22 @@ const handleAdminChatRoute = createAdminChatRoutes({
 });
 
 protectAuditLog(db);
+const adminJournal = createJournal({ db, file: path.join(DATA_DIR, JOURNAL_NAME) });
+adminJournal.start({ restored: RESTORE_RESULT.applied });
+const JOURNAL_EVERY_MS = 1000;
+setInterval(() => adminJournal.seal(), JOURNAL_EVERY_MS).unref();
+process.once('exit', () => adminJournal.seal()); // What the shutdown itself recorded.
+const issueLimits = createIssueLimits({ db, dailyChips: dailyLimitFrom(process.env) });
+const recentLogins = createRecentLogins();
+const adminTokenOf = (req) => tokenFrom(req, { allowCookie: false });
+const isConfirmed = (req) => recentLogins.isConfirmed(adminTokenOf(req));
+const isColleague = (id) => { const user = db.prepare('SELECT is_admin, staff_role FROM users WHERE id = ?').get(id); return Boolean(user?.is_admin || user?.staff_role); };
 const readLog = createReadLog(db);
 ensureHandIndex(db);
-const handleAdminAuditRoute = createAdminAuditRoute({ db, json, requireAdmin, onExport: (actor) => readLog.exported(actor, 'audit log') });
+const handleAdminAuditRoute = createAdminAuditRoute({ db, json, requireAdmin, onExport: (actor) => readLog.exported(actor, 'audit log'), forConsole: (rows) => withUndo(db, rows) });
 const handleAdminHandsRoute = createAdminHandsRoute({ db, json, requireAdmin });
 const handleAdminSettingsRoute = createAdminSettingsRoute({
-  db, json, requireAdmin, readBody, getSetting, setSetting, jackpotSeed: JACKPOT_SEED,
+  db, json, requireAdmin, readBody, getSetting, setSetting, jackpotSeed: JACKPOT_SEED, issue: issueLimits, isConfirmed,
   defaults: () => {
     const cashDrop = readCashDropConfig(getSetting);
     const deposits = depositLimits(getSetting);
@@ -1089,6 +1105,21 @@ const clubProfileSaved = (ownerId) => !!db.prepare('SELECT 1 FROM organizer_club
 const accountRecovery = createAccountRecovery({ db, isGuest: (user) => /^guest_[0-9a-f]{8}-[0-9a-f]{3}$/.test(user.login) });
 /** Every password check and change takes its turn here (password-work.js). */
 const passwordTurn = createPasswordTurns();
+const confirmAdminLogin = createConfirmLogin({
+  db, json, requireAdmin, tokenOf: adminTokenOf, checkPassword: checkPasswordAsync, takeTurn: passwordTurn,
+  clientKeyOf: abuseClientKey, limiter: loginAccountLimiter, recent: recentLogins,
+});
+const handleUndoRoute = createUndoRoute({
+  db, json, requireAdmin, addTransaction, settings: handleAdminSettingsRoute.store, issue: issueLimits, isConfirmed,
+});
+/** Saves an event and counts what its guarantee adds; `{ refusal }` when that passes a limit. */
+const promiseEvent = (req, actor, before, after, save) => issueLimits.promise(
+  { actor, amounts: eventPromise(before, after), source: 'guarantee', confirmed: isConfirmed(req) }, save);
+/** The change and its audit row are saved together, or not at all. */
+function inAdminTransaction(work) {
+  db.exec('BEGIN IMMEDIATE');
+  try { const result = work(); db.exec('COMMIT'); return result; } catch (error) { db.exec('ROLLBACK'); throw error; }
+}
 /** Set a hashed password. Returns whether that cancelled a recovery code, so the player can be told to make a new one. */
 function setPassword(userId, hashed) {
   const hadCode = accountRecovery.status({ id: userId }).active;
@@ -2960,7 +2991,7 @@ const handleAdminSupportRoute = createAdminSupportRoutes({
   cashOutSeat, refundTournamentEntry, bountyMode, bounties, chatService, notifyUser,
   billing: organizerBilling, organizerChips, organizerFunding, organizerFundingProviders, organizerChipSpin,
   nervixPayConnections, publishSundayCrowns, bjHands: BJ_HANDS, crashRounds: CRASH_ROUNDS,
-  json, requireAdmin, readBody, readLog,
+  json, requireAdmin, readBody, readLog, issue: issueLimits, isConfirmed,
 });
 const handleSupportRequestRoute = createSupportRequestRoutes({ db, json, readBody, requireUser, requireAdmin, notifyUser });
 
@@ -3506,6 +3537,19 @@ const server = http.createServer(async (req, res) => {
       if (!requireAdmin(req, res)) return;
       ADMIN_BODIES.set(req, await readBody(req));
     }
+    if (p === CONFIRM_ROUTE) return await confirmAdminLogin(req, res, ADMIN_BODIES.get(req));
+    if (p.startsWith('/api/admin/') && needsConfirmedLogin(req.method, p, ADMIN_BODIES.get(req), isColleague) && !isConfirmed(req)) {
+      if (!requireAdmin(req, res)) return;
+      req.resume(); // A restore upload that nobody reads would reset the connection before this answer arrives.
+      return json(res, CONFIRM_REFUSAL.status, CONFIRM_REFUSAL.body);
+    }
+    if (p === '/api/admin/control') {
+      if (!requireAdmin(req, res)) return;
+      if (req.method !== 'GET') return json(res, 405, { error: 'method not allowed' });
+      const check = url.searchParams.get('verify') === '1' ? await adminJournal.verify() : null;
+      return json(res, 200, { history: { ...adminJournal.status(), check }, limits: issueLimits.summary() });
+    }
+    if (handleUndoRoute(req, res, url)) return;
     if (p === '/api/plugins/rake-lab') {
       if (req.method !== 'GET') return json(res, 405, { error: 'Use GET for the read-only Rake Lab preview.' });
       return json(res, 200, previewRake(url.searchParams));
@@ -3830,6 +3874,7 @@ const server = http.createServer(async (req, res) => {
         if (current.banned) return json(res, 403, { error: 'This account is locked. Contact support.' });
         db.prepare('UPDATE users SET last_login = datetime(\'now\') WHERE id = ?').run(user.id);
         const token = newSession(user.id, req.headers['user-agent'] || '', closeSessionConnections);
+        if (current.is_admin) recentLogins.confirm(token);
         setAuthSessionCookie(req, res, token);
         return json(res, 200, { token, user: signedInUser(current) });
       }, abuseClientKey(req));
@@ -6230,12 +6275,19 @@ const server = http.createServer(async (req, res) => {
             return json(res, 200, { ok: true, balance: current, replayed: true });
           }
         }
-        const award = addTransactionEx(id, 'admin', amount, `Admin credit by ${a.login}: ${reason}`, 'USD', reference ? { reference, onDuplicate: 'skip' } : {});
-        db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, 'credit', `user ${id} ${amount}: ${reason}`);
+        const amounts = [{ currency: 'USD', amount }];
+        const refusal = issueLimits.check(amounts, { confirmed: isConfirmed(req) });
+        if (refusal) return json(res, refusal.status, refusal.body);
+        const award = inAdminTransaction(() => {
+          const paid = addTransactionEx(id, 'admin', amount, `Admin credit by ${a.login}: ${reason}`, 'USD', reference ? { reference, onDuplicate: 'skip' } : {});
+          issueLimits.record(a, amounts, 'credit');
+          db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, 'credit', `user ${id} ${amount}: ${reason}`);
+          return paid;
+        });
         return json(res, 200, { ok: true, balance: award.balance, replayed: !award.applied });
       }
       if (body.action === 'set') {
-        const result = setUserFields({ db, addTransaction }, a, target, body);
+        const result = setUserFields({ db, addTransaction, issue: issueLimits, confirmed: isConfirmed(req) }, a, target, body);
         return json(res, result.status, result.body);
       }
       if (body.action === 'revoke_sessions') {
@@ -6256,7 +6308,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (body.action === 'mute' || body.action === 'unmute') {
         db.prepare('UPDATE users SET chat_muted = ? WHERE id = ?').run(body.action === 'mute' ? 1 : 0, id);
-        db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, body.action, `user ${id}`);
+        db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, body.action, `user ${id}${Boolean(target.chat_muted) === (body.action === 'mute') ? ' (already so)' : ''}`);
         return json(res, 200, { ok: true });
       }
       if (body.action === 'ban' || body.action === 'unban') {
@@ -6268,7 +6320,7 @@ const server = http.createServer(async (req, res) => {
           revokeSessions('user_id = ?', id);
           removeFromLiveTables(id, 'Account locked');
         }
-        db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, body.action, `user ${id}: ${reason}`);
+        db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, body.action, `user ${id}${Boolean(target.banned) === (body.action === 'ban') ? ' (already so)' : ''}: ${reason}`);
         return json(res, 200, { ok: true });
       }
       if (body.action === 'resetpw') {
@@ -6409,11 +6461,13 @@ const server = http.createServer(async (req, res) => {
         const id = b.id || `play-short-deck-bounty-${Date.now()}`;
         const start = b.start_at || new Date(Date.now() + 3600000).toISOString();
         if (!Number.isFinite(Date.parse(start)) || Date.parse(start) <= Date.now()) return json(res, 400, { error: 'Choose a future tournament start time.' });
-        db.prepare(`INSERT INTO tournaments (id,name,game,buyin,fee,gtd,start_at,status,max_players,entrants,starting_stack,blind_speed,late_reg,format,mode,bounty,ticket,enabled,ruleset,play_money)
+        const SHORT_DECK_GUARANTEE = 80000;
+        const { refusal } = promiseEvent(req, a, null, { gtd: SHORT_DECK_GUARANTEE * 100, enabled: 1 }, () => db.prepare(`INSERT INTO tournaments (id,name,game,buyin,fee,gtd,start_at,status,max_players,entrants,starting_stack,blind_speed,late_reg,format,mode,bounty,ticket,enabled,ruleset,play_money)
           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,'play_short_deck_pko',1)
           ON CONFLICT(id) DO UPDATE SET name=excluded.name,start_at=excluded.start_at,enabled=excluded.enabled`).run(
-          id, String(b.name || 'Short Deck Bounty · Play Money').slice(0, 60), 'shortdeck', 994, 86, 80000, new Date(start).toISOString(), 'registering', 144, 0, 10000, 8, 100, 'Short Deck', 'BOUNTY', 500, '',
-        );
+          id, String(b.name || 'Short Deck Bounty · Play Money').slice(0, 60), 'shortdeck', 994, 86, SHORT_DECK_GUARANTEE, new Date(start).toISOString(), 'registering', 144, 0, 10000, 8, 100, 'Short Deck', 'BOUNTY', 500, '',
+        ));
+        if (refusal) return json(res, refusal.status, refusal.body);
         db.prepare('INSERT INTO audit_log(actor,action,detail) VALUES (?,?,?)').run(a.login, 'save_play_short_deck_pko', id);
         return json(res, 200, { ok: true, id, preset: 'play_short_deck_pko' });
       }
@@ -6422,12 +6476,14 @@ const server = http.createServer(async (req, res) => {
         if (db.prepare('SELECT 1 FROM tournaments WHERE id=?').get(id)) return json(res,409,{error:'Tournament ID is already in use.'});
         const start = b.start_at || new Date(Date.now() + 3600000).toISOString();
         if (!Number.isFinite(Date.parse(start)) || Date.parse(start) <= Date.now()) return json(res,400,{error:'Choose a future tournament start time.'});
-        db.prepare(`INSERT INTO tournaments (id,name,game,buyin,fee,gtd,start_at,status,max_players,entrants,starting_stack,blind_speed,late_reg,format,mode,bounty,ticket,enabled,ruleset,play_money)
+        const event = { gtd: MYSTERY_BATTLE_RULES.prizePool, enabled: 1, ruleset: 'play_mystery_battle', play_money: 1 };
+        const { refusal } = promiseEvent(req, a, null, event, () => db.prepare(`INSERT INTO tournaments (id,name,game,buyin,fee,gtd,start_at,status,max_players,entrants,starting_stack,blind_speed,late_reg,format,mode,bounty,ticket,enabled,ruleset,play_money)
           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,'play_mystery_battle',1)`).run(
           id, String(b.name || 'Mystery Battle Royale · Play Money').slice(0,60), 'rush', 92, 8,
           MYSTERY_BATTLE_RULES.prizePool, new Date(start).toISOString(), 'registering',
           MYSTERY_BATTLE_RULES.entrants, 0, 1000, 1, 0, 'NLH', 'MYSTERY', 0, '',
-        );
+        ));
+        if (refusal) return json(res, refusal.status, refusal.body);
         db.prepare('INSERT INTO audit_log(actor,action,detail) VALUES (?,?,?)').run(a.login,'save_play_mystery_battle',id);
         return json(res,200,{ok:true,id,preset:'play_mystery_battle'});
       }
@@ -6463,8 +6519,12 @@ const server = http.createServer(async (req, res) => {
         if(goPrizeTables.hasHistory(id)||db.prepare('SELECT 1 FROM tournaments WHERE id=?').get(id))return json(res,409,{error:'Tournament ID is already in use.'});
         const start = b.start_at || new Date(Date.now() + 3600000).toISOString();
         if (!Number.isFinite(Date.parse(start)) || Date.parse(start) <= Date.now()) return json(res, 400, { error: 'Choose a future tournament start time.' });
+        const promised = eventPromise(null, { gtd: guarantee, enabled: 1, ruleset: 'play_flip_go', play_money: 1 });
+        const refusal = issueLimits.check(promised, { confirmed: isConfirmed(req) });
+        if (refusal) return json(res, refusal.status, refusal.body);
         db.exec('BEGIN IMMEDIATE');
         try {
+        issueLimits.record(a, promised, 'guarantee');
         db.prepare(`INSERT INTO tournaments (id,name,game,buyin,fee,gtd,start_at,status,max_players,entrants,starting_stack,blind_speed,late_reg,format,mode,bounty,ticket,enabled,ruleset,play_money)
           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,'play_flip_go',1)`).run(
           id, String(b.name || 'Flip & Go · Play Money').slice(0, 60), 'holdem', buyin, fee, guarantee, new Date(start).toISOString(), 'registering', capacity, 0, 1000, 8, 0, 'NLH', 'STANDARD', 0, '',
@@ -6495,6 +6555,14 @@ const server = http.createServer(async (req, res) => {
         : playerLimit(b.max_players);
       if (maxPlayers === null) return json(res, 400, { error: PLAYER_LIMIT_ERROR });
       if (b.table_size !== undefined && ![6, 8, 9].includes(b.table_size)) return json(res, 400, { error: 'Use 6, 8 or 9 seats per table.' });
+      const guarantee = toStrictInt(b.gtd ?? 0, { min: 0, max: 1e13 });
+      const typedEntrants = toStrictInt(b.entrants ?? 0, { min: 0, max: 1e6 });
+      if (guarantee === null || typedEntrants === null) return json(res, 400, { error: 'The guarantee and the number of entrants must be whole numbers of zero or more.' });
+      const event = { ...source, gtd: guarantee, buyin: Number(b.buyin) || 0, typedEntrants: source ? 0 : typedEntrants, status: b.status || 'registering',
+        enabled: b.enabled === false || b.enabled === 0 ? 0 : 1, play_money: b.play_money || targetId ? 1 : 0 };
+      // Refused here, before anything below changes the event's room.
+      const early = issueLimits.check(eventPromise(source, event), { confirmed: isConfirmed(req) });
+      if (early) return json(res, early.status, early.body);
       if (b.table_size !== undefined) {
         const current = db.prepare('SELECT table_size,status FROM tournaments WHERE id=?').get(id);
         if (current && current.table_size !== b.table_size) {
@@ -6523,7 +6591,7 @@ const server = http.createServer(async (req, res) => {
           || prev.bounty !== Number(b.bounty || 0) || prev.status !== (b.status || 'registering'))) {
         return json(res, 409, { error: 'Funded bounty event terms cannot change after entry.' });
       }
-      db.prepare(`INSERT INTO tournaments (id,name,game,buyin,fee,gtd,start_at,status,max_players,entrants,starting_stack,blind_speed,late_reg,format,mode,bounty,ticket,enabled)
+      const { refusal } = promiseEvent(req, a, prev, event, () => db.prepare(`INSERT INTO tournaments (id,name,game,buyin,fee,gtd,start_at,status,max_players,entrants,starting_stack,blind_speed,late_reg,format,mode,bounty,ticket,enabled)
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT(id) DO UPDATE SET name=excluded.name, game=excluded.game, buyin=excluded.buyin, fee=excluded.fee, gtd=excluded.gtd,
         start_at=excluded.start_at, status=CASE WHEN tournaments.status='running' THEN 'running' ELSE excluded.status END,
@@ -6533,10 +6601,11 @@ const server = http.createServer(async (req, res) => {
         starting_stack=excluded.starting_stack, blind_speed=excluded.blind_speed, late_reg=excluded.late_reg,
         format=excluded.format, mode=excluded.mode, bounty=excluded.bounty, ticket=excluded.ticket, enabled=excluded.enabled`)
         .run(id, b.name || 'New Tournament', b.game || 'holdem', Number(b.buyin) || 0, Number(b.fee) || 0,
-          Number(b.gtd) || 0, b.start_at || new Date().toISOString(), b.status || 'registering',
-          maxPlayers, Number(b.entrants) || 0, Number(b.starting_stack) || 10000,
+          guarantee, b.start_at || new Date().toISOString(), b.status || 'registering',
+          maxPlayers, typedEntrants, Number(b.starting_stack) || 10000,
           Number(b.blind_speed) || 8, Number(b.late_reg ?? 90) || 0, b.format || 'NLH', b.mode || 'STANDARD',
-          Number(b.bounty) || 0, b.ticket || '', b.enabled === false || b.enabled === 0 ? 0 : 1);
+          Number(b.bounty) || 0, b.ticket || '', b.enabled === false || b.enabled === 0 ? 0 : 1));
+      if (refusal) return json(res, refusal.status, refusal.body);
       if (b.table_size !== undefined) db.prepare('UPDATE tournaments SET table_size=? WHERE id=?').run(b.table_size, id);
       saveBreakSettings(id, b);
       configureReloads(id, rules, 0);
@@ -6596,7 +6665,10 @@ const server = http.createServer(async (req, res) => {
         return json(res, 200, { ok: true });
       }
       if (b.reset) {
-        db.prepare("DELETE FROM player_claims WHERE kind = 'mission' AND period_key LIKE ?").run(`mission:${b.id}:%`);
+        const again = db.prepare('SELECT * FROM missions WHERE id = ?').get(b.id); // Everyone can claim it once more.
+        const { refusal } = issueLimits.promise({ actor: a, amounts: missionPromise(db, null, again), source: 'mission', confirmed: isConfirmed(req) },
+          () => db.prepare("DELETE FROM player_claims WHERE kind = 'mission' AND period_key LIKE ?").run(`mission:${b.id}:%`));
+        if (refusal) return json(res, refusal.status, refusal.body);
         db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, 'reset_mission', String(b.id));
         return json(res, 200, { ok: true });
       }
@@ -6605,11 +6677,12 @@ const server = http.createServer(async (req, res) => {
       const mission = parsed.value;
       const missionId = b.id || `m${Date.now()}`;
       const previous = db.prepare('SELECT * FROM missions WHERE id = ?').get(missionId);
-      db.prepare(`INSERT INTO missions (id,title,description,goal,reward,reward_kind,active,sort)
+      const { refusal } = issueLimits.promise({ actor: a, amounts: missionPromise(db, previous, mission), source: 'mission', confirmed: isConfirmed(req) }, () => db.prepare(`INSERT INTO missions (id,title,description,goal,reward,reward_kind,active,sort)
         VALUES (?,?,?,?,?,?,?,?)
         ON CONFLICT(id) DO UPDATE SET title=excluded.title, description=excluded.description, goal=excluded.goal,
         reward=excluded.reward, reward_kind=excluded.reward_kind, active=excluded.active, sort=excluded.sort`)
-        .run(missionId, mission.title, mission.description, mission.goal, mission.reward, mission.reward_kind, mission.active, mission.sort);
+        .run(missionId, mission.title, mission.description, mission.goal, mission.reward, mission.reward_kind, mission.active, mission.sort));
+      if (refusal) return json(res, refusal.status, refusal.body);
       db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, 'save_mission',
         JSON.stringify({ id: missionId, title: mission.title, changes: changedFields(previous, mission, Object.keys(mission)) }));
       return json(res, 200, { ok: true });

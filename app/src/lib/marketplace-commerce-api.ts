@@ -1,3 +1,4 @@
+import { controlFetch } from './controlFetch';
 import { getToken } from './api';
 
 export type PublisherStatus = 'pending' | 'approved' | 'suspended' | 'rejected';
@@ -22,7 +23,7 @@ export type PaymentProof = { providerOrderId: string; merchantId: string; networ
 const ROOT = '/api/admin/marketplace/commerce';
 async function request<T>(path = '', body?: unknown): Promise<T> {
   const token = getToken();
-  const response = await fetch(ROOT + path, {
+  const response = await controlFetch(ROOT + path, {
     method: body === undefined ? 'GET' : 'POST',
     headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),

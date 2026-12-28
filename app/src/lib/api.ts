@@ -3,6 +3,7 @@ import type { NetworkCrown } from './crownSpotlight';
 import type { LeaderMetric, LeaderboardResponse } from './leaderboard';
 import { appLocale } from './appLocale.ts';
 import { confirmSameBuild } from './versionCheck.ts';
+import { controlFetch } from './controlFetch.ts';
 export type CrownCertificate = { start: string; club: string; nick: string };
 export type User = {
   clubs?: { slug: string; name: string }[];
@@ -156,7 +157,11 @@ export type AdminChatTable = { tableId: string; name: string; count: number; las
 export type AdminChatFeed = { messages: AdminChatLine[]; tables: AdminChatTable[] };
 
 /** Admin audit log (GET /api/admin/audit): one row, newest first. */
-export type AdminAuditRow = { id: number; actor: string | null; action: string; detail: string | null; created_at: string };
+export type AdminAuditRow = { id: number; actor: string | null; action: string; detail: string | null; created_at: string; undo: 'possible' | 'done' | null };
+export type AdminControl = {
+  history: { records: number; writing: boolean; check: { ok: boolean; records: number; problems: string[]; checkedAt: string } | null };
+  limits: { dailyChips: number; confirmAboveChips: number; issuedTodayChips: number };
+};
 
 /** Audit filters; empty strings mean "any". `limit` is clamped server-side to 1..1000. */
 export type AdminAuditFilters = { actor: string; action: string; q: string; limit: number; before?: number };
@@ -271,7 +276,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   if (options.body && !headers['content-type']) headers['content-type'] = 'application/json';
   const token = getToken();
   if (token) headers.authorization = `Bearer ${token}`;
-  const res = await fetch(path, { ...options, headers });
+  const res = await controlFetch(path, { ...options, headers });
   const text = await res.text();
   let data: any = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = { error: text }; }
@@ -483,8 +488,11 @@ export const api = {
       const query = auditQuery(filters);
       return request<AdminAuditPage>(`/api/admin/audit${query ? `?${query}` : ''}`);
     },
+    undo: (id: number) => request<{ ok: true }>(`/api/admin/audit/${encodeURIComponent(id)}/undo`, { method: 'POST' }),
+    control: (verify = false) => request<AdminControl>(`/api/admin/control${verify ? '?verify=1' : ''}`),
+    confirmLogin: (password: string) => request<{ ok: true; until: string }>('/api/admin/confirm-login', { method: 'POST', body: JSON.stringify({ password }) }),
     auditCsv: async (filters: Partial<AdminAuditFilters>) => {
-      const r = await fetch(`/api/admin/audit?${auditQuery(filters, 'csv')}`, { headers: { authorization: `Bearer ${getToken()}` } });
+      const r = await controlFetch(`/api/admin/audit?${auditQuery(filters, 'csv')}`, { headers: { authorization: `Bearer ${getToken()}` } });
       if (!r.ok) throw new Error(r.status === 403 ? 'Admin access required' : `Export failed (${r.status})`);
       const url = URL.createObjectURL(await r.blob());
       const a = document.createElement('a');
@@ -497,7 +505,7 @@ export const api = {
     },
     transactionKinds: () => request<{ kinds: string[] }>('/api/admin/transactions/kinds'),
     transactionsCsv: async (filters: Partial<AdminTransactionFilters>) => {
-      const r = await fetch(`/api/admin/transactions?${transactionsQuery(filters, 'csv')}`, { headers: { authorization: `Bearer ${getToken()}` } });
+      const r = await controlFetch(`/api/admin/transactions?${transactionsQuery(filters, 'csv')}`, { headers: { authorization: `Bearer ${getToken()}` } });
       if (!r.ok) throw new Error(r.status === 403 ? 'Admin access required' : `Export failed (${r.status})`);
       const url = URL.createObjectURL(await r.blob());
       const a = document.createElement('a');
@@ -518,7 +526,7 @@ export const api = {
     resetBrand: (slot: string) => request(`/api/admin/brand/${encodeURIComponent(slot)}`, { method: 'DELETE' }),
     /** Download a consistent SQLite snapshot; resolves with the server-chosen filename. */
     backup: async (): Promise<string> => {
-      const r = await fetch('/api/admin/backup', { headers: { authorization: `Bearer ${getToken()}` } });
+      const r = await controlFetch('/api/admin/backup', { headers: { authorization: `Bearer ${getToken()}` } });
       if (!r.ok) throw new Error(r.status === 403 ? 'Admin access required' : `Backup failed (${r.status})`);
       const filename = backupFilenameFrom(r.headers.get('content-disposition'));
       const url = URL.createObjectURL(await r.blob());
@@ -541,7 +549,7 @@ export const api = {
       `/api/admin/backups/${encodeURIComponent(id)}/restore`, { method: 'POST', body: JSON.stringify({ confirm }) },
     ),
     downloadSnapshot: async (id: string): Promise<void> => {
-      const r = await fetch(`/api/admin/backups/${encodeURIComponent(id)}`, { headers: { authorization: `Bearer ${getToken()}` } });
+      const r = await controlFetch(`/api/admin/backups/${encodeURIComponent(id)}`, { headers: { authorization: `Bearer ${getToken()}` } });
       if (!r.ok) throw new Error(r.status === 404 ? 'Snapshot not found' : `Download failed (${r.status})`);
       const url = URL.createObjectURL(await r.blob());
       const a = document.createElement('a');
@@ -551,7 +559,7 @@ export const api = {
     /** Copy a cash table to a new, disabled "(copy)" table; resolves with the new id and name. */
     duplicateTable: (id: string) => request<{ ok: true; id: string; name: string }>('/api/admin/tables/duplicate', { method: 'POST', body: JSON.stringify({ id }) }),
     exportCsv: async (kind: string) => {
-      const r = await fetch(`/api/admin/export/${kind}`, { headers: { authorization: `Bearer ${getToken()}` } });
+      const r = await controlFetch(`/api/admin/export/${kind}`, { headers: { authorization: `Bearer ${getToken()}` } });
       if (!r.ok) throw new Error('Export failed');
       const blob = await r.blob();
       const url = URL.createObjectURL(blob);

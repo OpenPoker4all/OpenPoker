@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { staffDossier } from './admin-staff.js';
 import { listStuckFlows } from './admin-stuck-flows.js';
 import { changeEntry, isShortDeckBounty } from './short-deck-bounty.js';
+import { usesFormatPlayWallet } from './play-wallet.js';
 import { ensureTicketTable } from './typed-tickets.js';
 import { ensureClubEntryRefunds } from './club-entry-refund.js';
 
@@ -90,6 +91,8 @@ export function createAdminSupportRoutes({
   requireAdmin,
   readBody,
   readLog,
+  issue,
+  isConfirmed,
   now = Date.now,
 }) {
   ensureClubEntryRefunds(db);
@@ -318,7 +321,14 @@ export function createAdminSupportRoutes({
           }
 
           const ref = `admin:ticket:${randomUUID()}`;
+          const target = targetTournamentId && db.prepare('SELECT * FROM tournaments WHERE id = ?').get(targetTournamentId);
+          // A seat is worth its entry; free-play events price that in whole chips instead of hundredths.
+          const worth = target ? (Number(target.buyin) + Number(target.fee)) * (usesFormatPlayWallet(target) ? 100 : 1) : value;
+          const amounts = [{ currency: 'USD', amount: worth }];
+          const refusal = issue.check(amounts, { confirmed: isConfirmed(req) });
+          if (refusal) { json(res, refusal.status, refusal.body); return true; }
           const created = runInTx(db, () => {
+            issue.record(actor, amounts, 'ticket');
             db.prepare(`INSERT INTO user_tickets (user_id, kind, target_tournament_id, original_target_tournament_id, value, expires_at, state, source_reference)
               VALUES (?, ?, ?, ?, ?, ?, 'issued', ?)`)
               .run(userId, kind, targetTournamentId, targetTournamentId, value, expiresAt, ref);

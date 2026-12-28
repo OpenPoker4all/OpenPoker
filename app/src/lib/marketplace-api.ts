@@ -1,3 +1,4 @@
+import { controlFetch } from './controlFetch';
 import { getToken } from './api';
 import type { MarketplacePublisher, PublisherBalance } from './marketplace-commerce-api';
 import { appLocale } from './appLocale';
@@ -190,7 +191,7 @@ async function request<T>(path: string, method = 'GET', body?: unknown): Promise
   const headers: Record<string, string> = {};
   if (token) headers.authorization = `Bearer ${token}`;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
-  const response = await fetch(path, {
+  const response = await controlFetch(path, {
     method,
     headers,
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
