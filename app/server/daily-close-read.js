@@ -81,13 +81,17 @@ function compare(db, people, isFirst) {
   return { totals, gaps: gaps.slice(0, MAX_GAPS), gapCount: gaps.length, changed };
 }
 
-/** `fromTx` is the last movement the previous close counted, or null for the first one, which only notes what is there. */
-export function readClose(db, { fromTx }) {
-  const isFirst = fromTx === null;
+/**
+ * What changed since the previous close; the first one only notes what is there. The previous close is read here too:
+ * its last movement and the wallets it noted belong together, and another close may be saved at any moment.
+ */
+export function readClose(db) {
   db.exec('BEGIN');
   try {
+    const previous = db.prepare('SELECT * FROM daily_closes ORDER BY id DESC LIMIT 1').get() ?? null;
+    const isFirst = !previous;
     const toTx = Number(db.prepare('SELECT COALESCE(MAX(id), 0) AS id FROM transactions').get().id);
-    const { people, kinds } = isFirst ? { people: new Map(), kinds: [] } : readMovements(db, fromTx, toTx);
-    return { toTx, kinds, ...compare(db, people, isFirst), books: readBooks(db) };
+    const { people, kinds } = isFirst ? { people: new Map(), kinds: [] } : readMovements(db, previous.to_tx, toTx);
+    return { previous, toTx, kinds, ...compare(db, people, isFirst), books: readBooks(db) };
   } finally { db.exec('ROLLBACK'); }
 }

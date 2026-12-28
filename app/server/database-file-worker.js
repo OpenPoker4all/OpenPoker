@@ -22,7 +22,7 @@ const TASKS = {
   compare: ({ source, file }) => read(source, (live) => read(file, (copy) => countNewer(live, copy))),
   check: ({ file }) => checkDatabaseFile(file),
   search: ({ source, filters }) => read(source, (db) => searchHands(db, filters)),
-  close: ({ source, filters }) => read(source, (db) => readClose(db, filters)),
+  close: ({ source }) => read(source, readClose),
   fairPlay: ({ source, filters }) => read(source, (db) => readFairPlay(db, filters)),
 };
 parentPort.postMessage(TASKS[workerData.task](workerData) ?? null);

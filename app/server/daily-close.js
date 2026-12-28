@@ -38,8 +38,7 @@ export function createDailyClose({ db, json, readBody, requireAdmin, now = Date.
   let running = null;
 
   async function compared() {
-    const previous = newest.get() ?? null;
-    const { changed, ...report } = await readAside(db, 'close', { fromTx: previous?.to_tx ?? null }, readClose);
+    const { previous, changed, ...report } = await readAside(db, 'close', {}, readClose);
     const known = new Set((previous ? JSON.parse(previous.report).books : []).flatMap(({ book, gaps }) => gaps.map((gap) => gapKey(book, gap))));
     // An organizer's book is checked from its first entry, so an old difference shows every day: only a new one counts.
     const newBookGaps = previous ? report.books.reduce((sum, { book, gaps }) => sum + gaps.filter((gap) => !known.has(gapKey(book, gap))).length, 0) : 0;

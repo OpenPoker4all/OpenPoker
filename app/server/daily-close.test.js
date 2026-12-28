@@ -2,7 +2,9 @@
 // The daily close: every day the wallets balance or the difference is named, and a second administrator for large amounts.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { createApprovals, OFF_DELAY_MS } from './control-approvals.js';
 import { createIssueLimits } from './control-issue.js';
@@ -11,8 +13,8 @@ import { openFixtureDb, startServer, writeFixture } from './test-helpers.js';
 
 const DAY = 86_400_000;
 
-function books() {
-  const db = new DatabaseSync(':memory:');
+function books(file = ':memory:', routes = { json: () => {}, requireAdmin: () => {} }) {
+  const db = new DatabaseSync(file);
   db.exec(`CREATE TABLE users (id INTEGER PRIMARY KEY, nick TEXT, balance INTEGER DEFAULT 0, tickets INTEGER DEFAULT 0, gems INTEGER DEFAULT 0);
     CREATE TABLE transactions (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, kind TEXT, currency TEXT, amount INTEGER);
     CREATE TABLE audit_log (id INTEGER PRIMARY KEY, actor TEXT, action TEXT, detail TEXT);
@@ -20,7 +22,7 @@ function books() {
     CREATE TABLE organizer_billing_ledger (id INTEGER PRIMARY KEY, user_id INTEGER, amount_cents INTEGER);
     INSERT INTO users (id, nick, balance, tickets) VALUES (1, 'Ana', 777, 3), (2, 'Bob', 100, 0)`);
   const clock = { at: Date.parse('2026-06-10T00:00:30Z') };
-  const close = createDailyClose({ db, json: () => {}, readBody: () => {}, requireAdmin: () => {}, now: () => clock.at });
+  const close = createDailyClose({ db, readBody: () => {}, now: () => clock.at, ...routes });
   const move = (userId, kind, currency, amount, column, delta) => {
     db.prepare('INSERT INTO transactions (user_id, kind, currency, amount) VALUES (?,?,?,?)').run(userId, kind, currency, amount);
     db.prepare(`UPDATE users SET ${column} = ${column} + ? WHERE id = ?`).run(delta, userId);
@@ -63,6 +65,24 @@ test('a balance that changed without a record is named once, with who and how mu
   assert.equal(s.db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'close_difference'").get().n, 1);
   await s.nextDay();
   assert.equal(s.last().status, 'balanced', 'the next day starts from what is there');
+});
+
+test('the day so far balances when a scheduled close is saved while it is read', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'daily-close-'));
+  let answer = null;
+  const s = books(join(folder, 'books.db'), { json: (_res, _status, body) => { answer = body.close; }, requireAdmin: () => ({ login: 'admin' }) });
+  try {
+    s.db.exec('PRAGMA journal_mode = WAL');
+    await s.close.closeWhenDue();
+    s.move(1, 'win', 'USD', 100, 'balance', 100);
+    const asked = s.close.handle({ method: 'GET' }, {}, new URL('http://x/api/admin/closes/now'));
+    s.db.exec(`BEGIN;
+      INSERT INTO daily_closes (day, closed_at, to_tx, status, report) SELECT '2026-06-10', '2026-06-11T00:00:30.000Z', MAX(id), 'balanced', '{"books":[]}' FROM transactions;
+      UPDATE close_wallets SET balance = (SELECT balance FROM users WHERE id = user_id);
+      COMMIT`);
+    await asked;
+    assert.deepEqual([answer.status, answer.gaps], ['balanced', []]);
+  } finally { s.db.close(); rmSync(folder, { recursive: true, force: true }); }
 });
 
 test("an organizer's book is compared with its own ledger, and an old difference is not news", async () => {
