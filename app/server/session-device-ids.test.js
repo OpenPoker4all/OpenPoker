@@ -58,6 +58,8 @@ test('successful replacement login ends the previous open WebSocket and notifica
     const current = await srv.login('admin','admin123');
     assert.equal((await srv.get('/api/sessions',{token:other})).status,401);
     assert.equal(await closed,4001);
+    const notice = await reader.read();
+    assert.equal(new TextDecoder().decode(notice.value), 'event: session-replaced\ndata: {}\n\n');
     assert.equal((await reader.read()).done,true);
     assert.equal((await srv.get('/api/sessions',{token:current})).status,200);
   } finally { controller.abort(); await srv.stop(); rmSync(srv.dataDir,{recursive:true,force:true}); }
@@ -117,6 +119,9 @@ for (const action of ['logout', 'password change', 'resetpw', 'ban']) {
       if (action === 'logout') response = await srv.post('/api/auth/logout',{token,body:{}});
       else if (action === 'password change') {
         const current = await srv.login('sessionowner','secret12');
+        // The second player login already replaced the registration session.
+        const notice = await reader.read();
+        assert.equal(new TextDecoder().decode(notice.value), 'event: session-replaced\ndata: {}\n\n');
         response = await srv.post('/api/password',{token:current,body:{current:'secret12',next:'changed12'}});
         assert.equal((await srv.get('/api/sessions',{token:current})).status,200);
       } else {

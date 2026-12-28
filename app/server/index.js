@@ -714,12 +714,12 @@ function trackSessionConnection(token, connection, close) {
 }
 function revokeSessions(where, ...args) {
   const removed = db.prepare(`DELETE FROM sessions WHERE ${where} RETURNING token`).all(...args);
-  closeSessionConnections(removed);
+  closeSessionConnections(removed, false);
   return removed.length;
 }
-function closeSessionConnections(removed) {
+function closeSessionConnections(removed, replaced = true) {
   for (const {token} of removed) {
-    for (const close of sessionConnections.get(token) || []) close();
+    for (const close of sessionConnections.get(token) || []) close(replaced);
   }
 }
 
@@ -5904,7 +5904,10 @@ const server = http.createServer(async (req, res) => {
       });
       res.write('retry: 5000\n\n');
       const set = SSE_CLIENTS.get(u.id) || new Set();
-      trackSessionConnection(tokenFrom(req), res, () => res.end());
+      trackSessionConnection(tokenFrom(req), res, replaced => {
+        if (res.writableEnded || res.destroyed) return;
+        res.end(replaced ? 'event: session-replaced\ndata: {}\n\n' : undefined);
+      });
       set.add(res);
       SSE_CLIENTS.set(u.id, set);
       // A registrant who opens the app after the start still learns where they sit.

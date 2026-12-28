@@ -178,6 +178,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       try {
         if (hadLocalToken) {
           const res = await api.me();
+          if (initialToken !== getToken()) return;
           setCookieSessionActive(true);
           restoreAccountSettings(res.settings);
           setUser(res.user);
@@ -191,6 +192,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           return;
         }
         const session = await api.session();
+        if (initialToken !== getToken()) return;
         if (session.authenticated && session.user) {
           setCookieSessionActive(true);
           markEntered();
@@ -213,6 +215,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           if (hadLocalToken && localStorage.getItem('ggpoker.guest') !== '1') {
             try {
               const fallback = await api.session();
+              if (getToken()) return;
               if (fallback.authenticated && fallback.user) {
                 setCookieSessionActive(true);
                 markEntered();
@@ -310,6 +313,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
     };
     poll();
+    // A suspended tab can miss the final event on its old connection.
+    const recheck = () => { if (document.visibilityState === 'visible') void poll(); };
+    document.addEventListener('visibilitychange', recheck);
+    window.addEventListener('pageshow', recheck);
     const timer = window.setInterval(poll, 15000);
     const unsubscribe = subscribeNotifications(getToken, data => {
         try {
@@ -327,7 +334,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           window.dispatchEvent(new CustomEvent('gg:notify', { detail }));
         } catch { /* ignore */ }
     }, 5000, hasAuthSession, () => { if (!stop) void refreshUser(); });
-    return () => { stop = true; window.clearInterval(timer); unsubscribe(); };
+    return () => {
+      stop = true;
+      document.removeEventListener('visibilitychange', recheck);
+      window.removeEventListener('pageshow', recheck);
+      window.clearInterval(timer);
+      unsubscribe();
+    };
   }, [user?.id, toast, refreshUser]);
 
   useEffect(() => {
