@@ -1166,6 +1166,22 @@ function withinLimit(res, limiter, userId, error) {
   limiter.record(userId);
   return true;
 }
+// Use live seats only. An observer, waitlist entry or previous buy-in is not a seat.
+function activeTableForLogin(userId) {
+  let best, priority = -1;
+  for (const { table } of LIVE_TABLES.values()) {
+    const player = table.seatOf(userId)?.player;
+    if (!player || player.isBot || player.leaveAfterHand) continue;
+    const pending = table.handInProgress() && player.inHand && !player.folded;
+    const rank = pending ? (table.actor === userId ? 3 : 2) : player.sittingOut ? 0 : 1;
+    if (rank > priority) {
+      best = table.cfg.id;
+      priority = rank;
+    }
+  }
+  return best;
+}
+
 function signedInUser(user) {
   const account = publicUser(user);
   try { return { ...account, clubs: organizerClubs.signInClubs(user.id) }; }
@@ -3923,7 +3939,7 @@ const server = http.createServer(async (req, res) => {
         const token = newSession(user.id, req.headers['user-agent'] || '', closeSessionConnections);
         if (current.is_admin) recentLogins.confirm(token);
         setAuthSessionCookie(req, res, token);
-        return json(res, 200, { token, user: signedInUser(current) });
+        return json(res, 200, { token, user: { ...signedInUser(current), activeTableId: activeTableForLogin(current.id) } });
       }, abuseClientKey(req));
     }
 
