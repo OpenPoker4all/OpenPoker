@@ -34,7 +34,7 @@ try {
     window.WebSocket=class extends Native {
       constructor(url,protocols) {super(url,protocols);this.isFixtureTable=new URL(url,location.href).pathname==='/ws';if(this.isFixtureTable){window.menuSocket=this;this.readState=window.createStateReader();}}
       set onmessage(handler) {
-        if(!this.isFixtureTable){super.onmessage=handler;return;}
+        if(!this.isFixtureTable || handler == null){super.onmessage=handler;return;}
         window.injectTable=message=>handler.call(this,new MessageEvent('message',{data:JSON.stringify(message)}));
         super.onmessage=event=>{const m=JSON.parse(event.data);if(m.type==='state'||m.type==='state_patch')window.menuState=this.readState(m);if(m.type==='error')window.menuError=m.error;if(!window.fixtureActive)handler.call(this,event);};
       }
