@@ -141,3 +141,38 @@ test('nine players only in H project direct Go until a booking changes',async()=
   assert.equal(projectedGoStart(db,t),null);
  } finally {db.close();}
 });
+
+test('a daily house satellite feeds the next run of its daily target; only a target that will not run again is reported',async()=>{
+ const { DatabaseSync } = await import('node:sqlite');
+ const { rotationHealth } = await import('./rotation-health.js');
+ const db = new DatabaseSync(':memory:');
+ const now = Date.parse('2026-12-29T03:05:00Z');
+ try {
+  db.exec(`CREATE TABLE tournaments(id, name, mode, ruleset, start_at, enabled, play_money, chip_economy, owner_id, private, target_tournament_id, buyin, fee, entrants, status, bounty_variant);
+    CREATE TABLE play_rotation_slots(id,start_at);
+    CREATE TABLE hands(id,created_at,tournament_id);
+    CREATE TABLE transactions(tournament_id,kind,user_id,reference,currency,amount);
+    CREATE TABLE user_tickets(original_target_tournament_id,user_id,source_reference);
+    CREATE TABLE tourney_state(tournament_id,state);
+    INSERT INTO tournaments VALUES
+      ('sat-high','$25 Step','SATELLITE',null,'2026-12-29T23:27:25Z',1,0,0,null,0,'major',25000,2500,6,'registering',null),
+      ('major','Sunday Major','STANDARD',null,'2026-12-29T15:27:25Z',1,0,0,null,0,null,22000,2000,120,'registering',null);`);
+  const reasons = () => rotationHealth(db,now).alerts.map(a=>[a.id,a.reason]);
+  const early = [['sat-high','Satellite target scheduled too early']];
+  assert.deepEqual(reasons(),[],'the major runs again the next day, after the satellite');
+
+  db.exec("UPDATE tournaments SET status='cancelled' WHERE id='major'");
+  assert.deepEqual(reasons(),early,'a cancelled target does not come back');
+  db.exec("UPDATE tournaments SET status='registering', owner_id=7 WHERE id='major'");
+  assert.deepEqual(reasons(),early,"an organizer's event runs once");
+  db.exec("UPDATE tournaments SET owner_id=null, ruleset='play_deepstack' WHERE id='major'");
+  assert.deepEqual(reasons(),early,'a scheduled one-off runs once');
+  db.exec("UPDATE tournaments SET ruleset=null, enabled=0 WHERE id='major'");
+  assert.deepEqual(reasons(),[['sat-high','Missing satellite destination']]);
+  db.exec("UPDATE tournaments SET enabled=1 WHERE id='major'; UPDATE tournaments SET ruleset='play_satellite' WHERE id='sat-high'");
+  assert.deepEqual(reasons(),early,'a one-off satellite needs a target that starts later');
+
+  db.exec("UPDATE tournaments SET ruleset=null, status='running', start_at='2026-12-29T02:55:00Z' WHERE id='sat-high'; UPDATE tournaments SET start_at='2026-12-28T15:27:25Z', status='completed' WHERE id='major'");
+  assert.deepEqual(reasons(),[['sat-high','No first hand']],'a running satellite is still checked for stalls');
+ } finally { db.close(); }
+});

@@ -3,6 +3,7 @@ import { prizePoolOf } from './tournament.js';
 import { nextBreakWindow, ggPrizePool } from './gg-tournament-rules.js';
 import { breakSchedule, breakState } from './tournament-clock.js';
 import { flipFlightClosesAt, flipGoStartsAt } from './flip-flight-clock.js';
+import { isHouseEvent } from './tournament-recurrence.js';
 
 const minute = 60000;
 
@@ -27,7 +28,7 @@ function incompleteBattleSnapshot(t) {
 
 export function issue(t, now) {
   const start = Date.parse(t.start_at);
-  if (t.mode === 'SATELLITE' && !t.destination && !t.standalone) {
+  if (t.mode === 'SATELLITE' && !t.destination && !t.standalone && !t.targetRepeats) {
     return t.targetStart && Date.parse(t.targetStart) <= start
       ? 'Satellite target scheduled too early' : 'Missing satellite destination';
   }
@@ -81,10 +82,15 @@ export function rotationHealth(db, now = Date.now()) {
         THEN -? WHEN currency='PLAY' THEN amount
       WHEN kind='satellite_win' THEN ? WHEN kind='satellite_target_redeem' THEN -? ELSE 0 END) net
     FROM transactions x WHERE tournament_id=?`);
+  const enabledTarget = db.prepare("SELECT * FROM tournaments WHERE id=? AND enabled=1 AND status IN ('registering','running','completed')");
   const rotationSlot = db.prepare('SELECT 1 FROM play_rotation_slots WHERE id=?');
   const alerts = [];
   const snapshotAlerts = [];
   for (const t of events) {
+    // House events repeat every day, so a seat won after today's target started is for its next run.
+    if (t.mode === 'SATELLITE' && !t.destination && t.target_tournament_id) {
+      t.targetRepeats = isHouseEvent(t) && isHouseEvent(enabledTarget.get(t.target_tournament_id));
+    }
     if (t.ruleset === 'play_flip_go' && ['running','completed'].includes(t.status)) {
       const flights = db.prepare(`SELECT flight, count(*) stacks, count(DISTINCT user_id) players
         FROM flip_play_entries WHERE tournament_id=? AND status IN ('paid','consumed')
