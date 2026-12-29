@@ -13,6 +13,7 @@ function setup(t) {
   const db = new DatabaseSync(':memory:');
   t.after(() => db.close());
   db.exec(`CREATE TABLE users (id INTEGER PRIMARY KEY, login TEXT, password TEXT, is_admin INTEGER DEFAULT 0, staff_role TEXT, deleted_at TEXT, created_at TEXT);
+    CREATE TABLE play_rotation_bots (position INTEGER PRIMARY KEY, user_id INTEGER NOT NULL UNIQUE);
     CREATE TABLE hands (id INTEGER PRIMARY KEY, created_at TEXT);
     CREATE TABLE hand_players (user_id INTEGER, hand_row INTEGER, PRIMARY KEY (user_id, hand_row)) WITHOUT ROWID;
     CREATE TABLE hand_players_progress (id INTEGER PRIMARY KEY, next_row INTEGER); INSERT INTO hand_players_progress VALUES (1, 0);
@@ -40,6 +41,17 @@ test('days count people only, beside the days before', (t) => {
   assert.deepEqual(report.now, { joined: 1, players: 2, hands: 4 });
   assert.deepEqual(report.before, { joined: 1, players: 2, hands: 2 });
   assert.equal(report.guests, 1);
+});
+
+test('a bot of the scheduled tournaments is not a player, whatever its password looks like', (t) => {
+  const { db, user, hand } = setup(t);
+  user(1, 3); user(7, 3);
+  db.exec('INSERT INTO play_rotation_bots VALUES (0, 7)');
+  hand(0, 1, 7); hand(0, 7); hand(8, 7);
+  const report = readAnalytics(db, { days: 7, now: NOW });
+  assert.deepEqual(report.now, { joined: 1, players: 1, hands: 1 });
+  assert.deepEqual(report.before, { joined: 0, players: 0, hands: 0 });
+  assert.equal(report.cohorts.reduce((sum, { joined }) => sum + joined, 0), 1);
 });
 
 test('orders, purchases and renewals are counted where they are recorded, without staff', (t) => {

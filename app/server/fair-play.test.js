@@ -14,9 +14,10 @@ const stamp = (ms) => new Date(ms).toISOString().replace('T', ' ').slice(0, 19);
 function floor() {
   const db = new DatabaseSync(':memory:');
   db.exec(`CREATE TABLE users (id INTEGER PRIMARY KEY, nick TEXT, password TEXT);
+    CREATE TABLE play_rotation_bots (position INTEGER PRIMARY KEY, user_id INTEGER NOT NULL UNIQUE); INSERT INTO play_rotation_bots VALUES (0, 8);
     CREATE TABLE hands (id INTEGER PRIMARY KEY AUTOINCREMENT, hand_id TEXT, table_id TEXT, tournament_id TEXT, players TEXT, meta TEXT, created_at TEXT);
     CREATE TABLE shared_seats (user_a INTEGER, user_b INTEGER);
-    INSERT INTO users VALUES (1,'Ana','s:h'),(2,'Bob','s:h'),(3,'Cy','s:h'),(9,'Bot','nohash')`);
+    INSERT INTO users VALUES (1,'Ana','s:h'),(2,'Bob','s:h'),(3,'Cy','s:h'),(8,'OldBot','s:h'),(9,'Bot','nohash')`);
   ensureFairPlay(db);
   let n = 0;
   const hand = (seats, { table = 't1', at = NOW - 3_600_000, tournament = null, bb = 100 } = {}) => db.prepare('INSERT INTO hands (hand_id, table_id, tournament_id, players, meta, created_at) VALUES (?,?,?,?,?,?)')
@@ -49,6 +50,7 @@ test('paying in a lot and then folding counts, and events, bots and old hands wi
   for (let i = 0; i < 20; i += 1) {
     s.hand([[2, 9000, 0], [3, 9000, 18000]], { tournament: 'x' });
     s.hand([[3, 9000, 0], [9, 9000, 18000]]);
+    s.hand([[3, 9000, 0], [8, 9000, 18000]]);
     s.hand([[1, 9000, 0], [3, 9000, 18000]], { bb: null });
   }
   const { signals } = s.read();

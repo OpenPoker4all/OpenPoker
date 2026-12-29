@@ -8,13 +8,12 @@
  */
 import { readAside } from './database-files.js';
 import { handRowBefore, sqlTime } from './hand-rows.js';
+import { IS_PLAYER } from './people.js';
 
 const DAY_MS = 86_400_000;
 const KEPT_MS = 60_000;
 export const RANGES = Object.freeze([7, 30, 90]);
 const COHORT_WEEKS = 8;
-const GUEST = `guest_${'[0-9a-f]'.repeat(8)}-${'[0-9a-f]'.repeat(3)}`;
-const PERSON = `u.deleted_at IS NULL AND u.is_admin = 0 AND u.staff_role IS NULL AND instr(u.password, ':') > 0 AND u.login NOT GLOB '${GUEST}'`;
 const dayOf = (ms) => new Date(ms).toISOString().slice(0, 10);
 const mondayOf = (ms) => { const day = Math.floor(ms / DAY_MS); return (day - ((day + 3) % 7)) * DAY_MS; }; // 1 January 1970 was a Thursday.
 const numbers = (row) => Object.fromEntries(Object.entries(row).map(([key, value]) => [key, Number(value ?? 0)]));
@@ -31,8 +30,8 @@ export function readAnalytics(db, { days, now }) {
   // One row per person and day; everything below is counted from it.
   const played = db.prepare(`SELECT p.user_id AS id, substr(h.created_at, 1, 10) AS day, COUNT(*) AS hands, SUM(h.created_at <= ?) AS early
     FROM users u CROSS JOIN hand_players p ON p.user_id = u.id AND p.hand_row > ? CROSS JOIN hands h ON h.id = p.hand_row
-    WHERE ${PERSON} AND h.created_at >= ? GROUP BY p.user_id, day`).all(cutoff, before, from);
-  const joined = db.prepare(`SELECT u.id, substr(u.created_at, 1, 10) AS day, u.created_at <= ? AS early FROM users u WHERE ${PERSON} AND u.created_at >= ?`).all(cutoff, from);
+    WHERE ${IS_PLAYER} AND h.created_at >= ? GROUP BY p.user_id, day`).all(cutoff, before, from);
+  const joined = db.prepare(`SELECT u.id, substr(u.created_at, 1, 10) AS day, u.created_at <= ? AS early FROM users u WHERE ${IS_PLAYER} AND u.created_at >= ?`).all(cutoff, from);
 
   const series = Array.from({ length: days }, (_, index) => ({ day: dayOf(firstDay + index * DAY_MS), joined: 0, players: 0, hands: 0 }));
   const place = new Map(series.map((item, index) => [item.day, index]));
