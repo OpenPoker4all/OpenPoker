@@ -8,9 +8,10 @@ import {startServer} from './test-helpers.js';
 for (const [received,net] of [[1,1],[4,1],[4,4]]) test('a free request and optional verified $1 membership coexist with a $'+received+' receipt for '+net+' USDT',async()=>{
   const link='11111111-1111-4111-8111-111111111111',paymentId='22222222-2222-4222-8222-222222222222';
   // Speed up the recovery poll in this child. Never contact a real merchant.
+  // The socket heartbeat keeps its pace: at 100 ms it cuts off a test process that is briefly busy.
   const mock=`import {DatabaseSync} from 'node:sqlite';
   const timer = globalThis.setInterval;
-  globalThis.setInterval = (fn,ms,...args) => timer(fn,ms===30000 && ${net}===4 ? 100 : ms,...args);
+  globalThis.setInterval = (fn,ms,...args) => timer(fn,ms===30000 && ${net}===4 && !String(fn).includes('isAlive') ? 100 : ms,...args);
   globalThis.fetch=async (url,init)=>{
     if(url.endsWith('/verify'))return Response.json({merchant:{id:'fixture',blocked:false},credential:{mode:'live',scopes:['integrations:verify','payment_links:read','payment_links:write','payments:read']}});
     if(url.includes('/payment-links?id=${link}'))return Response.json({items:[{id:'${link}',mode:'live',active:true,linkType:'embed',prices:[{network:'bnb',currencyToken:'USDT',amount:'1.00',pricingMode:'fixed'}]}]});
