@@ -45,7 +45,7 @@ async function startServer() {
       ...process.env, NODE_ENV: 'development', PORT: '0', GGPOKER_BIND: '127.0.0.1',
       GGPOKER_DATA: path.join(temporary, 'data'), GGPOKER_SEED_DEMO: '1',
       GGPOKER_ADMIN_PASSWORD: 'admin123', GGPOKER_ADMIN_ALLOW: '127.0.0.1/32',
-      GGPOKER_PUBLIC_ORIGIN: '', GGPOKER_ADMIN_ORIGIN: '', GGPOKER_ALLOWED_HOSTS: '',
+      GGPOKER_PUBLIC_ORIGIN: '', GGPOKER_ADMIN_ORIGIN: '', GGPOKER_ADMIN_TLS_DIR: '', GGPOKER_ALLOWED_HOSTS: '',
       GGPOKER_MARKETPLACE_ENFORCEMENT: 'enforce',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -88,12 +88,14 @@ try {
   await page.evaluateOnNewDocument(value => localStorage.setItem('ggpoker.token', value), token);
   const failures = new Set();
   const writes = [];
+  let heldPublish;
   await page.setRequestInterception(true);
   page.on('request', request => {
     const url = new URL(request.url());
     if (url.origin === base && url.pathname.startsWith('/api/admin/')) {
       const key = url.pathname.slice('/api/admin/'.length);
       if (request.method() === 'POST') writes.push(key);
+      if (key === 'sunday-crown/publish') { heldPublish = request; return; }
       if (failures.has(key) && request.method() === 'GET') {
         return request.respond({ status: 503, contentType: 'application/json', body: '{"error":"Fixture unavailable"}' });
       }
@@ -165,12 +167,19 @@ try {
   await page.waitForSelector('[data-admin-error="Users"]');
   assert.equal(await page.$('.admin-users-table tbody tr button'), null);
   failures.clear();
+  failures.add('stats');
   failures.add('transactions');
   await page.reload();
   await page.waitForSelector('[data-admin-error="Transactions"]');
+  await page.waitForSelector('[data-admin-error="Statistics"]');
+  await open('tables');
+  assert.match(await body(), /Live status unavailable/i);
+  assert.doesNotMatch(await body(), /\bIdle\b/i);
   await open('platform');
   assert.match(await body(), /Disk free/i);
   failures.clear();
+  await page.click('[data-admin-error="Statistics"] button');
+  await page.waitForSelector('[data-admin-error="Statistics"]', {hidden:true});
   await page.click('[data-admin-error="Transactions"] button');
   await page.waitForSelector('[data-admin-error="Transactions"]', {hidden:true});
   failures.add('sunday-crown');
@@ -184,8 +193,19 @@ try {
   assert.match(await body(), /organizer series configured/i);
   failures.add('sunday-crown');
   await click('Publish due Sunday Crowns');
+  await waitUntil(() => heldPublish, 'No publish request');
+  // Change filters before the older action calls loadAll.
+  await page.select(picker, 'users');
+  await page.waitForSelector(search);
+  await page.type(search, 'admin');
+  await page.waitForSelector('.admin-users-table tbody tr button');
+  await heldPublish.continue();
+  await page.waitForNetworkIdle({idleTime: 450});
+  assert.ok(await page.$('.admin-users-table tbody tr button'), 'Late refresh must preserve the new search');
+  assert.match(await page.evaluate(() => document.body.innerText), /Sunday Crown events published/i);
+  await open('tournaments');
   await page.waitForSelector('[data-admin-error="Sunday Crown"]');
-  assert.match(await body(), /Sunday Crown events published/);
+  assert.doesNotMatch(await page.evaluate(() => document.body.innerText), /Publish failed/);
   assert.equal(writes.filter(k => k === 'sunday-crown/publish').length, 1);
   failures.clear();
   for (const [section, label] of [['tables','table'], ['tournaments','tournament'], ['missions','mission']]) {

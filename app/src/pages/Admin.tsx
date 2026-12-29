@@ -3,7 +3,7 @@ import { useI18n } from '../lib/i18n';
 import { WorkspaceMark } from '../components/WorkspaceMark';
 import { localDateTime } from '../lib/localDateTime';
 import { tournamentMoney } from '../lib/tournamentMoney';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api, getToken, money, User, AdminUserStatus } from '../lib/api';
 import { useApp } from '../lib/store';
 import { ADMIN_PRIVATE_URL, isPrivateAdminRefusal } from '../lib/adminAccess';
@@ -189,6 +189,7 @@ export function Admin() {
   // Admin answered that it opens only through the private operator connection.
   const [privateOnly, setPrivateOnly] = useState(false);
   const [stats, setStats] = useState<any>(null);
+  const liveTables = readErrors.Statistics ? null : stats?.live;
   const [platform, setPlatform] = useState<any>(null);
   const [tables, setTables] = useState<any[]>([]);
   const [paidFlipEnabled,setPaidFlipEnabled]=useState(false);
@@ -211,6 +212,7 @@ export function Admin() {
   const [userError, setUserError] = useState('');
   const [activeAdmins, setActiveAdmins] = useState(0);
   const usersRequest = useRef(0);
+  const currentUserKey = useRef(userKey);
   const [editing, setEditing] = useState<any>(null);
   const [local, setLocal] = useState<any>({});
   const [initialDraft, setInitialDraft] = useState('');
@@ -338,7 +340,7 @@ export function Admin() {
 
   // One page of users for the current search, status and page; stale responses are ignored.
   const loadUsers = async () => {
-    if (!hasConsole || (allowed && !allowed.includes('users'))) return;
+    if (userKey !== currentUserKey.current || !hasConsole || (allowed && !allowed.includes('users'))) return;
     const requestId = ++usersRequest.current;
     setUserError('');
     try {
@@ -443,13 +445,14 @@ export function Admin() {
     return () => window.clearInterval(timer);
   }, [section, isAdmin]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    currentUserKey.current = userKey;
     usersRequest.current++;
     setResult(null);
     setUserError('');
     const timer = window.setTimeout(() => { loadUsers(); }, USER_SEARCH_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
-  }, [hasConsole, q, userStatus, userLimit, userOffset]);
+  }, [hasConsole, userKey]);
 
   const openHand = useCallback(async (id: string) => {
     try { setHandView((await api.admin.hand(id)).hand); }
@@ -572,6 +575,8 @@ export function Admin() {
   };
 
   const openTourneyControl = async (id: string) => {
+    // A previous dialog's pending retry must not mark this tournament stale.
+    readTurns.current['Tournament control'] = (readTurns.current['Tournament control'] ?? 0) + 1;
     setOpsBusy(true);
     try {
       setTourneyControlModal(await adminOwnerApi.tournamentControl(id));
@@ -710,8 +715,8 @@ export function Admin() {
               </div>
               <div className="grid g2">
                 <div className="admin-card">
-                  <div className="panel-title">Live tables <small>{stats?.live?.length ?? 0} running</small></div>
-                  {(stats?.live || []).slice(0, showAllLive ? undefined : LIVE_PREVIEW).map((l: any) => (
+                  <div className="panel-title">Live tables <small>{liveTables ? liveTables.length + ' running' : 'Live status unavailable'}</small></div>
+                  {(liveTables || []).slice(0, showAllLive ? undefined : LIVE_PREVIEW).map((l: any) => (
                     <div key={l.id} className="between" style={{ padding: '6px 0', borderBottom: '1px solid #23252b' }}>
                       <div>
                         <b style={{ color: '#e8e8ee' }}>{l.name}</b>
@@ -727,8 +732,8 @@ export function Admin() {
                       }}>Close</button>
                     </div>
                   ))}
-                  {(stats?.live?.length ?? 0) > LIVE_PREVIEW && <button type="button" className="btn btn-ghost btn-sm" style={{ marginTop: 8 }} onClick={() => setShowAllLive((v) => !v)}>{showAllLive ? 'Show fewer' : `Show all ${stats.live.length}`}</button>}
-                  {!stats?.live?.length && <div className="muted small">No live tables right now. Join one from the lobby.</div>}
+                  {(liveTables?.length ?? 0) > LIVE_PREVIEW && <button type="button" className="btn btn-ghost btn-sm" style={{ marginTop: 8 }} onClick={() => setShowAllLive((v) => !v)}>{showAllLive ? 'Show fewer' : `Show all ${stats.live.length}`}</button>}
+                  {liveTables?.length === 0 && <div className="muted small">No live tables right now. Join one from the lobby.</div>}
                 </div>
                 <div className="admin-card">
                   <div className="panel-title">House status</div>
@@ -965,7 +970,7 @@ export function Admin() {
           )}
 
           {section === 'tables' && (() => {
-            const liveMap = new Map((stats?.live || []).map((l: any) => [l.id, l]));
+            const liveMap = new Map((liveTables || []).map((l: any) => [l.id, l]));
             const gamesList = [...new Set(tables.map((t) => String(t.game || '')).filter(Boolean))];
             const filteredTables = tables.filter((t) => {
               if (tableQuery && !`${t.id} ${t.name} ${t.owner_id || ''}`.toLowerCase().includes(tableQuery.toLowerCase())) return false;
@@ -973,7 +978,7 @@ export function Admin() {
               if (tableScope === 'public' && (t.private || t.owner_id)) return false;
               if (tableScope === 'private' && !t.private && !t.owner_id) return false;
               if (tableScope === 'chip' && !t.chip_economy) return false;
-              if (tableScope === 'live' && !liveMap.has(t.id)) return false;
+              if (tableScope === 'live' && liveTables && !liveMap.has(t.id)) return false;
               return true;
             });
             const shown = pageOf(filteredTables, tableOffset, FLOOR_PAGE_SIZE);
@@ -985,12 +990,12 @@ export function Admin() {
               </div>
               <div className="own-toolbar">
                 <input className="admin-input" placeholder="Search table name, ID or owner…" value={tableQuery} onChange={(e) => { setTableQuery(e.target.value); setTableOffset(0); }} />
-                <select className="admin-input" aria-label="Filter table scope" value={tableScope} onChange={(e) => { setTableScope(e.target.value as any); setTableOffset(0); }}>
+                <select className="admin-input" aria-label="Filter table scope" value={tableScope === 'live' && !liveTables ? 'all' : tableScope} onChange={(e) => { setTableScope(e.target.value as any); setTableOffset(0); }}>
                   <option value="all">All scopes</option>
                   <option value="public">Public platform tables</option>
                   <option value="private">Private / Organizer clubs</option>
                   <option value="chip">Cash Chip tables</option>
-                  <option value="live">Live running now</option>
+                  <option value="live" disabled={!liveTables}>Live running now</option>
                 </select>
                 <select className="admin-input" aria-label="Filter table game" value={tableGame} onChange={(e) => { setTableGame(e.target.value); setTableOffset(0); }}>
                   <option value="all">All games</option>
@@ -1021,7 +1026,7 @@ export function Admin() {
                         </td>
                         <td>{money(t.sb)} / {money(t.bb)}</td>
                         <td>{t.seats}</td>
-                        <td>{live ? <span className="own-badge ok">{live.players} seated · H#{live.hand}</span> : <span className="muted">Idle</span>}</td>
+                        <td>{!liveTables ? <span className="muted">Live status unavailable</span> : live ? <span className="own-badge ok">{live.players} seated · H#{live.hand}</span> : <span className="muted">Idle</span>}</td>
                         <td>{t.enabled ? <span className="tag live">On</span> : <span className="tag red">Off</span>}</td>
                         <td>
                           <div className="row" style={{ gap: 3 }}>
