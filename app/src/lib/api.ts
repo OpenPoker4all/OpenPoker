@@ -460,7 +460,7 @@ export const api = {
     provisionCreator: (body: any) => request('/api/admin/creators', { method: 'POST', body: JSON.stringify(body) }),
     tables: () => request<{ tables: any[] }>('/api/admin/tables'),
     saveTable: (body: any) => request('/api/admin/tables', { method: 'POST', body: JSON.stringify(body) }),
-    tournaments: () => request<{ tournaments: any[] }>('/api/admin/tournaments'),
+    tournaments: () => request<{ tournaments: any[]; paidFlipEnabled: boolean }>('/api/admin/tournaments'),
     saveTournament: (body: any) => request('/api/admin/tournaments', { method: 'POST', body: JSON.stringify(body) }),
     stuckFlows: () => request<AdminStuckFlows>('/api/admin/stuck-flows'),
     cancelTournament: (id: string, startAt: string, run?: string) => toSameBuild(() => request<{ ok: boolean; refunds?: unknown[] }>(`/api/admin/tournaments/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: JSON.stringify({ startAt, run }) })),

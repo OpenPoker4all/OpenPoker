@@ -227,11 +227,11 @@ export function AdminNervixPay({ onOpenMarketplace }: { onOpenMarketplace?: () =
             </form>
           </div>
 
-          <div className="own-card">
+          <div className="own-card" style={{ overflowWrap: 'anywhere' }}>
             <h4>Webhook Endpoint &amp; Server Secrets Status</h4>
             <p className="muted small">Configure this webhook URL inside your NervixPay Merchant Dashboard:</p>
             <div className="row" style={{ gap: 8, marginBottom: 10 }}>
-              <code style={{ padding: '6px 10px', background: '#0b0c0f', borderRadius: 6, flex: 1 }}>{webhookUrl}</code>
+              <code style={{ padding: '6px 10px', background: '#0b0c0f', borderRadius: 6, flex: 1, minWidth: 0, whiteSpace: 'normal' }}>{webhookUrl}</code>
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => { navigator.clipboard?.writeText(webhookUrl); toast({ kind: 'success', title: 'Webhook URL copied' }); }}>Copy URL</button>
             </div>
             {data && (
