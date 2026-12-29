@@ -290,7 +290,7 @@ export function createOrganizerChipEvents({ db, chips, now = Date.now }) {
     db.prepare("UPDATE organizer_chip_tickets SET state='consumed',updated_at=? WHERE tournament_id=? AND state='redeemed'").run(stamp(), state.tournament_id);
     return { burned: amount, bounty_returned: bounty, replayed: false };
   });
-  const cancelEvent = ({ organizerId, tournamentId }) => transaction(db, () => {
+  const cancelEvent = ({ organizerId, tournamentId }, systemAudit) => transaction(db, () => {
     knownUser(organizerId); const event = tournament(tournamentId); const state = db.prepare('SELECT * FROM organizer_chip_event_states WHERE tournament_id=?').get(String(tournamentId));
     if (event?.owner_id === organizerId && event.status === 'cancelled') return { refunded: 0 };
     if (!event || event.chip_economy !== 1 || event.status !== 'registering' || event.owner_id !== organizerId || state) fail('Only an unstarted organizer event without payouts can be cancelled.', 409, 'event_not_cancellable');
@@ -300,7 +300,13 @@ export function createOrganizerChipEvents({ db, chips, now = Date.now }) {
       if (row.state === 'redeemed') db.prepare('DELETE FROM tourney_regs WHERE tournament_id=? AND user_id=?').run(event.id, row.holder_id);
       db.prepare("UPDATE organizer_chip_tickets SET state='refunded',updated_at=? WHERE id=?").run(stamp(), row.id);
     }
-    db.prepare("UPDATE tournaments SET status='cancelled',entrants=0 WHERE id=?").run(event.id); return { refunded: rows.length };
+    db.prepare("UPDATE tournaments SET status='cancelled',entrants=0 WHERE id=?").run(event.id);
+    // A reader observing cancellation must also see the system's refund record.
+    if (systemAudit) {
+      db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(
+        'system', systemAudit.action, JSON.stringify({ id: event.id, refunded: rows.length, ...systemAudit.detail }));
+    }
+    return { refunded: rows.length };
   });
 
   const requestBuyback = ({ userId, organizerId, amount, paymentAmount, paymentCurrency, paymentDetails, idempotencyKey }) => transaction(db, () => {

@@ -3229,11 +3229,10 @@ function overTableLimitIds(t) {
 
 /** Cancel an unstarted Cash Chip event and return every ticket's chips to its holder. */
 function cancelChipTournament(t, action, detail) {
-  const { refunded } = organizerChipEvents.cancelEvent({ organizerId: t.owner_id, tournamentId: t.id });
+  organizerChipEvents.cancelEvent({ organizerId: t.owner_id, tournamentId: t.id }, { action, detail });
   disposeTournamentRoom(t.id, { force: true });
   TOURNAMENT_ROOMS.delete(t.id);
   deleteTournamentRoomState(t.id);
-  db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run('system', action, JSON.stringify({ id: t.id, refunded, ...detail }));
 }
 
 /**
