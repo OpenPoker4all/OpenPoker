@@ -29,3 +29,10 @@ test('optional verified membership is offered alongside free requests only when 
   assert.match(read('pages/ClubCasinoSite.tsx'),/verifiedMembershipAvailable/);
   assert.match(read('pages/Organizers.tsx'),/Optional verified membership · 1 USDT/);
 });
+test('owner onboarding shows coverage even when there is no expiry or available balance',()=>{
+  const steps=read('components/OrganizerStartChecklist.tsx');
+  assert.match(steps,/account\.owner_waiver \|\| freeWeek/);
+  assert.match(steps,/Organizer membership is covered by owner access/);
+  assert.match(steps,/Owner access covers setup and active hours/);
+  assert.match(read('components/CreatorStudioOverview.tsx'),/Owner access covers Creator membership/);
+});

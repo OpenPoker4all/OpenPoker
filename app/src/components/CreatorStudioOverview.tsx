@@ -68,7 +68,7 @@ export function CreatorStudioOverview({ userId }: { userId: number }) {
           <p className="th-eyebrow">YOUR PLUGINS</p>
           <h2 style={{ margin: '0 0 4px', fontSize: 20 }}>From idea to Marketplace</h2>
           <p className="op-studio-copy">
-            Test your plugin free in Play Money. To submit it for review, you need a $9 monthly Creator membership and an approved publisher profile.
+            {billing?.owner_waiver ? 'Owner access covers Creator membership. Submissions still require an approved publisher profile.' : 'Test your plugin free in Play Money. To submit it for review, you need a $9 monthly Creator membership and an approved publisher profile.'}
           </p>
         </div>
         <div className="th-actions">
