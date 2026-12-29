@@ -1,9 +1,9 @@
 // Disposable local browser regression. Never submit a hosting, cleanup or purchase request.
 import assert from 'node:assert/strict';
 import puppeteer from 'puppeteer-core';
-import { startSandbox } from './contributor-sandbox.mjs';
+import { startSandbox, stopOnSignals } from './contributor-sandbox.mjs';
 
-const sandbox = await startSandbox();
+const sandbox = await startSandbox({ signal: stopOnSignals() });
 let browser;
 try {
   const signup = await fetch(sandbox.api + '/api/auth/register', {
