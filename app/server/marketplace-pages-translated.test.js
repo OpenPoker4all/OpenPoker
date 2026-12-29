@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// The Marketplace and Creators pages a visitor opens: their headings, buttons, introductions and
-// catalogue cards read in the visitor's language. Licence answers, fee tables and technical plugin
+// The Marketplace, Creators, first-week, Support, ELO and Creator Studio pages: their headings, buttons and
+// introductions read in the visitor's language. Licence answers, fee tables and technical plugin
 // specifications on the Marketplace stay in English.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -45,4 +45,32 @@ test('translated arrows and the copied tick stay on the text people tap', () => 
       if (symbol) assert.ok(translated.endsWith(symbol), `${lang}: ${english}`);
     }
   }
+});
+
+const NEW_PLAYER_TEXT = {
+  'pages/Honeymoon.tsx': ['Start your first week with daily gifts, a welcome bonus and a mission path built for new players.', 'Claim welcome bonus', 'Claim daily gift', 'Your first week'],
+  'pages/Ocean.tsx': ['Daily care bonus', 'Claim daily bonus', 'Qualifying hand', 'Split the payout'],
+  'pages/Elo.tsx': ['How ELO works', 'No rated hands yet.'],
+  'pages/Extras.tsx': ['Help & Support', 'Why are there bots?', 'Contact support', 'Edit profile'],
+  'components/ContributorWorkspace.tsx': ['Before you can submit', 'Go to membership', 'Submit a tested contribution', 'Submit for approval', 'No submissions yet.'],
+  'App.tsx': ['Page not found', 'This page does not exist or has moved.'],
+};
+
+test('first-week, Support, ELO, Creator Studio and missing-page texts are translated into every app language', () => {
+  for (const [file, texts] of Object.entries(NEW_PLAYER_TEXT)) {
+    const source = read(file).replaceAll('&amp;', '&');
+    for (const english of texts) {
+      assert.ok(source.includes(english), `${file} no longer says "${english}"`);
+      for (const lang of LANGUAGES) {
+        assert.ok(dictionary[lang][english], `${lang} does not translate "${english}"`);
+        assert.notEqual(dictionary[lang][english], english, `${lang} leaves "${english}" in English`);
+      }
+    }
+  }
+});
+
+test('an unknown address says the page was not found, not that it is still being built', () => {
+  const source = read('App.tsx');
+  assert.match(source, /default: return <NotFound \/>;/);
+  assert.doesNotMatch(source, /being wired up/);
 });
