@@ -20,18 +20,21 @@ export function AdminAuditLog() {
   const [undoing, setUndoing] = useState<number | null>(null);
   const [isExporting, setIsExporting] = useState(false);
 
+  const [revision, setRevision] = useState(0);
   const latest = useRef(0); // Only the newest load may fill the page.
   const load = useCallback(async (filters: AdminAuditFilters) => {
     const turn = ++latest.current;
+    setRows(null);
+    setHasMore(false);
     try {
       const page = await api.admin.audit(filters);
       if (turn !== latest.current) return;
       setRows(page.log); setHasMore(page.hasMore);
     }
-    catch (e: unknown) { toast({ kind: 'error', title: 'Audit log', body: errorText(e, 'Failed to load') }); }
+    catch (e: unknown) { if (turn === latest.current) toast({ kind: 'error', title: 'Audit log', body: errorText(e, 'Failed to load') }); }
   }, [toast]);
 
-  useEffect(() => { load({ ...applied, before: cursors.at(-1) }); }, [load, applied, cursors]);
+  useEffect(() => { load({ ...applied, before: cursors.at(-1) }); }, [load, applied, cursors, revision]);
 
   const edit = (key: keyof AdminAuditFilters, value: string | number) => setDraft((d) => ({ ...d, [key]: value }));
   const apply = (e: FormEvent) => { e.preventDefault(); setCursors([]); setApplied({ ...draft }); };
@@ -55,7 +58,7 @@ export function AdminAuditLog() {
     try {
       await api.admin.undo(row.id);
       toast({ kind: 'success', title: 'Change undone' });
-      await load({ ...applied, before: cursors.at(-1) });
+      setRevision(value => value + 1);
     } catch (e: unknown) { toast({ kind: 'error', title: 'Not undone', body: errorText(e, 'Unknown error') }); }
     setUndoing(null);
   };
@@ -74,7 +77,7 @@ export function AdminAuditLog() {
         </select>
         <button type="submit" className="btn btn-gold btn-sm">Apply</button>
         <button type="button" className="btn btn-ghost btn-sm" onClick={reset}>Reset</button>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={exportCsv} disabled={isExporting}>⤓ Export this page</button>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={exportCsv} disabled={isExporting || !rows?.length}>⤓ Export this page</button>
       </form>
       <div className="admin-card" style={{ padding: 0 }}>
         <table className="admin-table">

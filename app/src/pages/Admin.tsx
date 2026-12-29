@@ -913,7 +913,7 @@ export function Admin() {
               <div className="between" style={{ marginBottom: 10 }}>
                 <h2 className="admin-title" style={{ margin: 0 }}>Users</h2>
                 <div className="row admin-tools">
-                  {isAdmin && <button className="btn btn-ghost btn-sm" onClick={async () => { try { await api.admin.exportCsv('users'); } catch (e: any) { toast({ kind: 'error', title: 'Export failed', body: e.message }); } }}>⤓ CSV</button>}
+                  {isAdmin && <button className="btn btn-ghost btn-sm" disabled={!userTotal} onClick={async () => { try { await api.admin.exportCsv('users', { q, status: userStatus }); } catch (e: any) { toast({ kind: 'error', title: 'Export failed', body: e.message }); } }}>⤓ CSV ({userTotal} {q.trim() || userStatus !== 'all' ? 'matching' : 'users'})</button>}
                   <input className="admin-input" aria-label="Search users" placeholder={drawerSees(user).contact ? 'Search ID, login, nickname or email…' : 'Search ID, login or nickname…'} value={q} onChange={(e) => { setQ(e.target.value); setUserOffset(0); }} />
                   <select className="admin-input" aria-label="User status" value={userStatus} onChange={(e) => { setUserStatus(e.target.value as AdminUserStatus); setUserOffset(0); }}>
                     {USER_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}

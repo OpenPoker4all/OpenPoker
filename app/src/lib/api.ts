@@ -560,8 +560,9 @@ export const api = {
     },
     /** Copy a cash table to a new, disabled "(copy)" table; resolves with the new id and name. */
     duplicateTable: (id: string) => request<{ ok: true; id: string; name: string }>('/api/admin/tables/duplicate', { method: 'POST', body: JSON.stringify({ id }) }),
-    exportCsv: async (kind: string) => {
-      const r = await controlFetch(`/api/admin/export/${kind}`, { headers: { authorization: `Bearer ${getToken()}` } });
+    exportCsv: async (kind: string, filters?: { q: string; status: string }) => {
+      const query = filters ? '?' + new URLSearchParams(filters) : '';
+      const r = await controlFetch(`/api/admin/export/${kind}${query}`, { headers: { authorization: `Bearer ${getToken()}` } });
       if (!r.ok) throw new Error('Export failed');
       const blob = await r.blob();
       const url = URL.createObjectURL(blob);
