@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Exercise table menu commands using disposable Play Money accounts.
 import assert from 'node:assert/strict';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { stripTypeScriptTypes } from 'node:module';
 import { existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
@@ -24,15 +25,18 @@ try {
   const page=await browser.newPage(); const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
+  // The page's own reader, so this spy follows table updates that carry only what changed.
+  const reader=stripTypeScriptTypes(await readFile(new URL('../src/lib/tableStatePatch.ts',import.meta.url),'utf8')).replace('export function','function');
+  await page.evaluateOnNewDocument(`window.createStateReader=(()=>{${reader}\nreturn createStateReader;})();`);
   await page.evaluateOnNewDocument(token=>{
     localStorage.setItem('openpoker.revealAnimation','0'); sessionStorage.setItem('ggpoker.entered','1'); localStorage.setItem('ggpoker.token',token); localStorage.setItem('ggpoker.welcomeSeen','1'); localStorage.setItem('ggpoker.sound','0');
     const Native=window.WebSocket;
     window.WebSocket=class extends Native {
-      constructor(url,protocols) {super(url,protocols);this.isFixtureTable=new URL(url,location.href).pathname==='/ws';if(this.isFixtureTable)window.menuSocket=this;}
+      constructor(url,protocols) {super(url,protocols);this.isFixtureTable=new URL(url,location.href).pathname==='/ws';if(this.isFixtureTable){window.menuSocket=this;this.readState=window.createStateReader();}}
       set onmessage(handler) {
-        if(!this.isFixtureTable){super.onmessage=handler;return;}
+        if(!this.isFixtureTable || handler == null){super.onmessage=handler;return;}
         window.injectTable=message=>handler.call(this,new MessageEvent('message',{data:JSON.stringify(message)}));
-        super.onmessage=event=>{const m=JSON.parse(event.data);if(m.type==='state')window.menuState=m.state;if(m.type==='error')window.menuError=m.error;if(!window.fixtureActive)handler.call(this,event);};
+        super.onmessage=event=>{const m=JSON.parse(event.data);if(m.type==='state'||m.type==='state_patch')window.menuState=this.readState(m);if(m.type==='error')window.menuError=m.error;if(!window.fixtureActive)handler.call(this,event);};
       }
     };
   },account.token);

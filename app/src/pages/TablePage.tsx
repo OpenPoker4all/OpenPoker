@@ -97,6 +97,7 @@ import { FinishPrizeSplit } from '../components/table/FinishPrizeSplit';
 import { cashChips, organizerChipsApi } from '../lib/organizer-chips-api';
 import { appLocale } from '../lib/appLocale';
 import { playName, finishMoneyText, playMoney, tableAmountKind, wholeChipEvent } from '../lib/tournamentMoney';
+import { createStateReader } from '../lib/tableStatePatch';
 import { currentRakeNotice, quotedRakeFrom, shownRakeTerms, type RakeNotice } from '../lib/tableRake';
 
 type PlayerState = {
@@ -544,6 +545,7 @@ export function TablePage({ tableId }: { tableId: string }) {
     const token = getToken();
     const ws = new WebSocket(`${proto}://${location.host}/ws`, token ? ['dangg.v1', `auth.${token}`] : ['dangg.v1']);
     wsRef.current = ws;
+    const readState = createStateReader();
     let opened = false;
     ws.addEventListener('open', () => { opened = true; firstTries.current = 0; });
     ws.onopen = () => {
@@ -569,14 +571,15 @@ export function TablePage({ tableId }: { tableId: string }) {
           ws.close(); navigate('/lobby?game=spin'); return;
         }
       }
-      ws.send(JSON.stringify({ type: 'join_table', tableId, buyin, observe: watching, rejoin, ...(quotedRake && !watching ? { quotedRake } : {}), ...(spinInsurance && !watching ? {spinInsurance:true} : {}), seat: seatParam != null ? Number(seatParam) : null, waitForBlinds: joinWaitRef.current }));
+      ws.send(JSON.stringify({ type: 'join_table', tableId, buyin, observe: watching, rejoin, ...(quotedRake && !watching ? { quotedRake } : {}), ...(spinInsurance && !watching ? {spinInsurance:true} : {}), seat: seatParam != null ? Number(seatParam) : null, waitForBlinds: joinWaitRef.current, statePatches: true }));
     };
     ws.onmessage = (ev) => {
       if (wsRef.current !== ws) return;
       let msg: any;
       try { msg = JSON.parse(ev.data); } catch { return; }
-      if (msg.type === 'state') {
-        const s: TableState = msg.state;
+      if (msg.type === 'state' || msg.type === 'state_patch') {
+        const s = readState(msg) as TableState | null;
+        if (!s) { ws.close(); return; } // Changes without a state to apply them to: reconnect for a full one.
         tableEpoch.current = s.tableEpoch || null;
         lastSeq.current = s.tableVersion || 0;
         const collected = collectedWagers(stateRef.current, s);
