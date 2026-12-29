@@ -35,6 +35,10 @@ and chips. OpenPlayers hosts the software, and you decide who joins and what is 
 
 ## What it costs
 
+The hosting form shows whether your free week applies. For paid setup, check the fee credits applied first and the remaining debit from your service-credit balance. If the free week ends during confirmation, review the paid quote before proceeding.
+
+For a free Play Money cash table, finish the hand and ask other players to leave before choosing **Resolve funded seats**. This returns your remaining practice stack and clears bot chips so you can delete the table.
+
 These are the OpenPlayers.live prices, in US dollars, paid from service credits. The app shows the
 current fee before you confirm. A self-hosted copy has billing switched off by default.
 
