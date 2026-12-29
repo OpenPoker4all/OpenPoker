@@ -15,16 +15,26 @@ export function AdminNervixPay({ onOpenMarketplace }: { onOpenMarketplace?: () =
   const [orderFilter, setOrderFilter] = useState<'all' | 'review' | 'pending' | 'settled'>('all');
   const [busy, setBusy] = useState(false);
   const [healthResult, setHealthResult] = useState<any | null>(null);
-  const clubSearch = useRef<HTMLInputElement>(null);
+  const [clubSearch, setClubSearch] = useState('');
+  const [loadedSearch, setLoadedSearch] = useState<string | null>(null);
+  const [searchError, setSearchError] = useState('');
+  const latest = useRef(0);
   const [disconnectReason, setDisconnectReason] = useState('');
   const [clubResolve, setClubResolve] = useState<Record<string, { resolution: 'mark_refunded' | 'approve_membership'; reference: string; reason: string }>>({});
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (query = '') => {
+    const turn = ++latest.current;
+    setLoadedSearch(null);
+    setSearchError('');
     try {
-      const ov = await adminOwnerApi.nervixPayOverview(clubSearch.current?.value.trim());
+      const ov = await adminOwnerApi.nervixPayOverview(query);
+      if (turn !== latest.current) return;
+      setLoadedSearch(query);
       setData(ov);
       setCfg(ov.runtimeConfig);
     } catch (e: any) {
+      if (turn !== latest.current) return;
+      setSearchError(e?.message || 'Could not load orders');
       toast({ kind: 'error', title: 'NervixPay', body: e?.message || 'Failed to load NervixPay overview' });
     }
   }, [toast]);
@@ -37,7 +47,7 @@ export function AdminNervixPay({ onOpenMarketplace }: { onOpenMarketplace?: () =
     try {
       await fn();
       toast({ kind: 'success', title: label });
-      await load();
+      await load(clubSearch.trim());
     } catch (e: any) {
       toast(actionFailedToast(label, e));
     } finally {
@@ -92,7 +102,7 @@ export function AdminNervixPay({ onOpenMarketplace }: { onOpenMarketplace?: () =
     return true;
   });
 
-  const clubOrders = (data?.clubEntryOrders || []).filter((o) => {
+  const clubOrders = (loadedSearch === clubSearch.trim() ? data?.clubEntryOrders || [] : []).filter((o) => {
     if (orderFilter === 'review') return o.effective_status === 'refund_required';
     if (orderFilter === 'pending') return o.effective_status === 'pending';
     if (orderFilter === 'settled') return o.effective_status === 'settled';
@@ -109,7 +119,7 @@ export function AdminNervixPay({ onOpenMarketplace }: { onOpenMarketplace?: () =
         <div className="row" style={{ gap: 6 }}>
           <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void testHealth()}>Test connection</button>
           <button type="button" className="btn btn-gold btn-sm" disabled={busy} onClick={() => void reconcileNow()}>Reconcile payments now</button>
-          <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void load()}>Refresh</button>
+          <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void load(clubSearch.trim())}>Refresh</button>
         </div>
       </div>
 
@@ -291,13 +301,14 @@ export function AdminNervixPay({ onOpenMarketplace }: { onOpenMarketplace?: () =
               <option value="pending">Awaiting payment</option>
               <option value="settled">Settled / Paid</option>
             </select>
-            <form className="own-actions" style={{ marginTop: 0 }} onSubmit={(e) => { e.preventDefault(); void load(); }}>
-              <input className="admin-input" aria-label="Find a club entry order" placeholder="Player, order or transaction" ref={clubSearch} />
+            <form className="own-actions" style={{ marginTop: 0 }} onSubmit={(e) => { e.preventDefault(); void load(clubSearch.trim()); }}>
+              <input className="admin-input" aria-label="Find a club entry order" placeholder="Player, order or transaction" value={clubSearch} onChange={e => setClubSearch(e.target.value)} />
               <button type="submit" className="btn btn-ghost btn-sm" disabled={busy}>Find club order</button>
             </form>
             {onOpenMarketplace && <button type="button" className="btn btn-ghost btn-sm" onClick={onOpenMarketplace}>Manage Marketplace Orders →</button>}
           </div>
 
+          {searchError && <p role="alert">{searchError}</p>}
           <AdminClubPaymentReviews reviews={data?.clubPaymentReviews || []} busy={busy} run={run} />
           <AdminUnmatchedPayments payments={data?.unmatchedMarketplacePayments || []} />
 
@@ -306,7 +317,7 @@ export function AdminNervixPay({ onOpenMarketplace }: { onOpenMarketplace?: () =
             <table className="admin-table">
               <thead><tr><th>Order</th><th>Buyer → Club</th><th>Fee</th><th>Status</th><th>Tx / Payment</th><th>Resolution</th></tr></thead>
               <tbody>
-                {!clubOrders.length && <tr><td colSpan={6} className="muted" style={{ textAlign: 'center', padding: 12 }}>No club entry orders match.</td></tr>}
+                {!clubOrders.length && <tr><td colSpan={6} className="muted" style={{ textAlign: 'center', padding: 12 }}>{loadedSearch === clubSearch.trim() ? 'No club entry orders match.' : 'Find a club order to see results.'}</td></tr>}
                 {clubOrders.map((o: any) => {
                   const form = clubResolve[o.id] || { resolution: 'approve_membership', reference: o.transaction_id || '', reason: '' };
                   return (
