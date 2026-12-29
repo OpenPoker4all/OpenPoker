@@ -4,6 +4,11 @@
   chat lines no longer hold up the table.
 - **Open pages ask for less.** A page that only shows the online count and the jackpot no longer downloads the table list.
 
+## The Organizer workspace in your language
+
+- **Club tabs, headings, buttons and the first-game guide** now read in all 29 other app languages, as do more texts on
+  Support, Welcome Bonus, ELO, Profile, Creator Studio and the lobby. Detailed payment and buyback terms stay in English.
+
 ## See what every roulette spin paid
 
 - **Every payout opens the win pop-up,** even when it is less than the bet. It shows the winnings, the bet and the net.

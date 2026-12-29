@@ -4,7 +4,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { needsPortrait } from './lib/phoneOrientation';
 import { useApp } from './lib/store';
 import { TitleBar } from './components/TitleBar';
-import { AppHeader } from './components/AppHeader';
 import { SeatOfferModal } from './components/SeatOfferModal';
 import { Login } from './pages/Login';
 import { SessionReplaced } from './components/SessionReplaced';
@@ -71,18 +70,16 @@ function ScaleStage({ children }: { children: React.ReactNode }) {
   );
 }
 
-function ComingSoon({ title }: { title: string }) {
-  const { navigate, meta } = useApp();
+function NotFound() {
+  const { navigate } = useApp();
   return (
-    <>
-      <TitleBar online={meta.online} />
-      <AppHeader online={meta.online} jackpot={199026635} user={null} />
+    <PageShell activeTop="" title="Page not found">
       <div className="page">
-        <h1 className="page-title">{title}</h1>
-        <p className="page-sub">This section is being wired up.</p>
+        <h1 className="page-title">Page not found</h1>
+        <p className="page-sub">This page does not exist or has moved.</p>
         <button className="btn btn-red" onClick={() => navigate('/')}>Back to lobby</button>
       </div>
-    </>
+    </PageShell>
   );
 }
 
@@ -161,7 +158,7 @@ function AppContent() {
       case 'hand-history': return <PokerCraft />;
       case 'propbet': return <PropBetPage />;
       case 'admin': return <Admin />;
-      default: return <ComingSoon title="Not found" />;
+      default: return <NotFound />;
     }
   }, [route, loading, lang]);
 

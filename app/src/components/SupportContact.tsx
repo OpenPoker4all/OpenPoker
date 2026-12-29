@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api, type SupportRequestSummary } from '../lib/api';
 import { useApp } from '../lib/store';
+import { useI18n } from '../lib/i18n';
 import { clearIfUnchanged } from '../lib/drafts';
 
 const SUBJECT_MAX = 120;
@@ -15,6 +16,8 @@ const STATUS: Record<SupportRequestSummary['status'], { label: string; tag: stri
 /** Help & Support contact form. It files a request that staff answer in the player's Messages. */
 export function SupportContact() {
   const { toast, user, loading, navigate } = useApp();
+  // The page translator leaves text boxes alone, so this hint is translated here.
+  const { t } = useI18n();
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
@@ -80,7 +83,7 @@ export function SupportContact() {
         <div className="field">
           <label htmlFor="support-message">Message</label>
           <textarea id="support-message" rows={5} value={message} maxLength={MESSAGE_MAX} minLength={MESSAGE_MIN} required
-            placeholder="Describe the issue…" aria-describedby="support-message-hint" style={{ width: '100%', padding: 10 }}
+            placeholder={t('Describe the issue…')} aria-describedby="support-message-hint" style={{ width: '100%', padding: 10 }}
             onChange={(e) => setMessage(e.target.value)} />
           <div id="support-message-hint" className="muted small">At least {MESSAGE_MIN} characters · {message.length}/{MESSAGE_MAX}</div>
         </div>
