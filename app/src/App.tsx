@@ -233,7 +233,8 @@ function AppContent() {
         </div>
       ))}
       {path === '/marketplace' ? <Marketplace /> : path === '/presentation' ? <Presentation /> : page}
-      {!!background.length && <div className="seat-shortcuts">
+      {/* Switching from a seated table must go through Lobby so its seat is parked first. */}
+      {!current && !!background.length && <div className="seat-shortcuts">
         {background.map(id => <button key={id} type="button" aria-label={'Return to table ' + id}
           onClick={() => navigate('/table/' + id + '?resume=1')}>
           <span aria-hidden="true">♠</span> My table{tables.length > 1 && ' · ' + id}

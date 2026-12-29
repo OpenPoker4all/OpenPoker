@@ -36,3 +36,7 @@ test('owner onboarding shows coverage even when there is no expiry or available 
   assert.match(steps,/Owner access covers setup and active hours/);
   assert.match(read('components/CreatorStudioOverview.tsx'),/Owner access covers Creator membership/);
 });
+test('a return shortcut cannot unmount another foreground table',()=>{
+  assert.ok(read('App.tsx').includes('!current && !!background.length && <div className="seat-shortcuts">'));
+  assert.ok(read('pages/TablePage.tsx').includes("observing || route.startsWith('/table/')"));
+});
