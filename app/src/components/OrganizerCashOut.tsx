@@ -8,13 +8,29 @@ export function OrganizerCashOut({ userId, organizerId, refreshKey = 0, hideWhen
   const [amount, setAmount] = useState(''), [usdt, setUsdt] = useState(''), [network, setNetwork] = useState(''), [wallet, setWallet] = useState('');
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
   const inFlight = useRef(false), keys = useRef(new Map<string, string>());
-  const load = useCallback(async () => setData(await organizerChipsApi.mine()), []);
-  useEffect(() => { void load().catch(e => setError(e.message)); }, [load, refreshKey]);
+  const latest = useRef(0);
+  const load = useCallback(async () => {
+    const turn = ++latest.current;
+    try {
+      const account = await organizerChipsApi.mine();
+      if (turn === latest.current) { setData(account); setError(''); }
+    } catch (e) {
+      if (turn !== latest.current) return;
+      setData(null);
+      setError(e instanceof Error ? e.message : 'Balance unavailable. Refresh cash-outs to try again.');
+    }
+  }, []);
+  useEffect(() => { void load(); }, [load, refreshKey]);
   const run = async (action: () => Promise<unknown>, message: string, completed?: () => void) => {
     if (inFlight.current) return;
     inFlight.current = true; setBusy(true); setError(''); setNotice('');
-    try { await action(); await load(); completed?.(); setNotice(message); }
-    catch (e) { setError(e instanceof Error ? e.message : 'Cash-out request failed.'); }
+    try {
+      await action();
+      completed?.();
+      setNotice(message);
+      setData(null);
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : 'Cash-out request failed.'); }
     finally { inFlight.current = false; setBusy(false); }
   };
   const balance = data?.balances.find(row => row.organizer_id === organizerId)?.balance || 0;
@@ -31,14 +47,14 @@ export function OrganizerCashOut({ userId, organizerId, refreshKey = 0, hideWhen
   };
   const rows = data?.buybacks.filter(row => row.organizer_id === organizerId && row.requester_id === userId && row.payment_currency === 'USDT') || [];
   // Only someone with chips or a cash-out with this Organizer needs the form; a load error still shows.
-  if (hideWhenEmpty && !error && !(balance > 0 || rows.length)) return null;
+  if (hideWhenEmpty && !busy && !notice && !error && !(balance > 0 || rows.length)) return null;
   return <section className="mp-account-panel cashout-panel" aria-label="USDT cash-out requests">
-    <div className="mp-section-heading"><div><span className="mp-eyebrow">RETURN CHIPS TO YOUR ORGANIZER</span><h3>Request USDT cash-out</h3></div><button type="button" className="mp-button mp-button-secondary" disabled={busy} onClick={() => void run(load, 'Cash-outs refreshed.')}>Refresh cash-outs</button></div>
-    <p><strong>{cashChips(balance)}</strong> available with this organizer. Chips currently at a table, in tickets or already reserved cannot be cashed out here.</p>
+    <div className="mp-section-heading"><div><span className="mp-eyebrow">RETURN CHIPS TO YOUR ORGANIZER</span><h3>Request USDT cash-out</h3></div><button type="button" className="mp-button mp-button-secondary" disabled={busy} onClick={() => void load()}>Refresh cash-outs</button></div>
+    {data ? <p><strong>{cashChips(balance)}</strong> available with this organizer. Chips currently at a table, in tickets or already reserved cannot be cashed out here.</p> : <p>{error ? 'Balance unavailable. Refresh cash-outs to try again.' : 'Updating balance…'}</p>}
     <p>Request a USDT amount under your organizer’s exchange terms. The organizer can pay or decline. This is a request, not an automatic conversion or wallet withdrawal.</p>
     {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
     <form onSubmit={e => { e.preventDefault(); submit(); }}>
-      <label>Cash Chips to return<input className="admin-input" name="chips" type="number" min="1" max={balance || 1} step="1" required value={amount} onChange={e => setAmount(e.target.value)} /></label>
+      <label>Cash Chips to return<input className="admin-input" name="chips" type="number" min="1" max={data ? balance || 1 : undefined} step="1" required value={amount} onChange={e => setAmount(e.target.value)} /></label>
       <label>USDT requested<input className="admin-input" name="usdt" inputMode="decimal" maxLength={30} required value={usdt} onChange={e => setUsdt(e.target.value)} placeholder="Amount agreed with your organizer" /></label>
       <label>USDT network<input className="admin-input" name="network" maxLength={80} required value={network} onChange={e => setNetwork(e.target.value)} placeholder="Network used by your receiving wallet" /></label>
       <label>Receiving wallet address<input className="admin-input" name="wallet" maxLength={256} required value={wallet} onChange={e => setWallet(e.target.value)} autoCapitalize="none" spellCheck={false} /></label>

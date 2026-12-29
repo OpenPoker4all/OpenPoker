@@ -559,7 +559,10 @@ export function Admin() {
   const openLiveTableControl = async (tableId: string) => {
     setOpsBusy(true);
     try {
-      setLiveTableModal(await adminOwnerApi.tableLive(tableId));
+      const next = await adminOwnerApi.tableLive(tableId);
+      setLiveTableReason('');
+      setLiveTableNotice('');
+      setLiveTableModal(next);
     } catch (e: any) {
       toast({ kind: 'error', title: 'Live table inspect failed', body: e?.message });
     } finally {
@@ -579,7 +582,11 @@ export function Admin() {
     readTurns.current['Tournament control'] = (readTurns.current['Tournament control'] ?? 0) + 1;
     setOpsBusy(true);
     try {
-      setTourneyControlModal(await adminOwnerApi.tournamentControl(id));
+      const next = await adminOwnerApi.tournamentControl(id);
+      setTourneyPauseReason('');
+      setTourneyNotice('');
+      setTourneyUnregReason('');
+      setTourneyControlModal(next);
       setReadErrors(prev => ({ ...prev, 'Tournament control': '' }));
     } catch (e: any) {
       toast({ kind: 'error', title: 'Tournament control failed', body: e?.message });
@@ -1375,7 +1382,7 @@ export function Admin() {
       )}
       {liveTableModal && (
         <div className="modal-backdrop" onClick={() => setLiveTableModal(null)}>
-          <div className="modal wide" onClick={(e) => e.stopPropagation()}>
+          <div className="modal wide floor-control" onClick={(e) => e.stopPropagation()}>
             <div className="modal-head">
               <h3>Live Table Control · {liveTableModal.table?.name || liveTableModal.table?.id}</h3>
               <button className="title-icon" onClick={() => setLiveTableModal(null)}>✕</button>
@@ -1390,8 +1397,8 @@ export function Admin() {
               {liveTableModal.table?.financialError || liveTableModal.live?.financialError ? (
                 <div className="own-notice err">Financial error: {liveTableModal.table?.financialError || liveTableModal.live?.financialError}</div>
               ) : null}
-              {liveTableModal.reconcile && (
-                <div className="own-notice ok">Cash Chip Reconciliation · In play: {liveTableModal.reconcile.inPlay ?? 0} · Discrepancy: {liveTableModal.reconcile.discrepancy ?? 0}</div>
+              {Boolean(liveTableModal.table?.chip_economy || liveTableModal.reconcile) && (
+                <TableReconciliation value={liveTableModal.reconcile} />
               )}
               <div className="own-card" style={{ padding: 0, marginBottom: 10 }}>
                 <div className="between" style={{ padding: '8px 12px' }}>
@@ -1465,7 +1472,7 @@ export function Admin() {
 
       {tourneyControlModal && (
         <div className="modal-backdrop" onClick={() => setTourneyControlModal(null)}>
-          <div className="modal wide" onClick={(e) => e.stopPropagation()}>
+          <div className="modal wide floor-control" onClick={(e) => e.stopPropagation()}>
             <div className="modal-head">
               <h3>Tournament Control · {tourneyControlModal.tournament?.name}</h3>
               <button className="title-icon" onClick={() => setTourneyControlModal(null)}>✕</button>
@@ -1611,5 +1618,19 @@ export function Admin() {
       <ConfirmLogin />
       </div>
     </PageShell>
+  );
+}
+
+function TableReconciliation({ value }: { value?: { escrow: number; held: number; reconciled: boolean } | null }) {
+  if (!value || !Number.isSafeInteger(value.escrow) || !Number.isSafeInteger(value.held)) {
+    return <div className="own-notice err" role="alert">Cash Chip reconciliation unavailable.</div>;
+  }
+  const difference = value.escrow - value.held;
+  const balanced = value.reconciled && difference === 0;
+  return (
+    <div className={balanced ? 'own-notice ok' : 'own-notice err'} role={balanced ? 'status' : 'alert'}>
+      Cash Chip Reconciliation · {balanced ? 'Balanced' : 'Does not balance'} · Escrow: {value.escrow.toLocaleString(appLocale())}
+      {' · '}Held: {value.held.toLocaleString(appLocale())} · Discrepancy: {difference.toLocaleString(appLocale())}
+    </div>
   );
 }
