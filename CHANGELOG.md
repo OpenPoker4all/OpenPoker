@@ -2,6 +2,7 @@
 
 - **Play waits for the disk less often.** A hand's ratings, missions and rewards are saved together, and the dealer's
   chat lines no longer hold up the table.
+- **Tables use much less data.** After the first full view, a table sends only what changed.
 - **Open pages ask for less.** A page that only shows the online count and the jackpot no longer downloads the table list.
 
 ## The Organizer workspace in your language

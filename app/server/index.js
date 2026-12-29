@@ -277,6 +277,7 @@ import { expireTickets, listTickets, findUsableTicket } from './typed-tickets.js
 import { negotiateEncoding, isCompressible, staticCacheControl, keepInTournamentList, compressBody, compressBodyAsync, MIN_COMPRESS_BYTES } from './http-performance.js';
 
 import { writeTogether } from './write-groups.js';
+import { createTablePatches } from './state-patch.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 5198);
@@ -1436,6 +1437,7 @@ const handleOrganizerChipRoute = createOrganizerChipRoutes({ db, chips: organize
       for (const client of entry.clients) {
         if (client.readyState === 1) client.send(JSON.stringify({ type: 'error', error: 'This tournament has been settled. Return to the tournament lobby.' }));
         client.tables.delete(flight.id);
+        client.statePatches?.delete(flight.id);
       }
     }
     disposeTournamentRoom(id, { force: true });
@@ -2115,20 +2117,30 @@ function broadcastState(table) {
       table.cfg.flightCount = stats.tables;
     }
   }
+  const room = table.tournament?.managed && TOURNAMENT_ROOMS.get(table.cfg.tournamentId);
+  const chips = usesOrganizerChips(table);
+  /** What this viewer sees that the table itself does not know. */
+  const extrasFor = (userId) => {
+    const extras = {};
+    if (room) {
+      extras.canDeal = room.canOfferDeal(userId);
+      const share = room.deal?.shares.find(s => s.id === userId);
+      if (share) extras.icmDeal = { id:room.deal.id, status:room.deal.status, amount:share.amount,
+        reserve:room.deal.reserve, accepted:room.deal.accepted.includes(userId), endsAt:room.deal.endsAt };
+    }
+    if (chips) { extras.organizerBalance = chipWalletBalance(table, userId); extras.spinTicketValue = table.spin ? organizerSpinTickets.available(userId, table.cfg.id)?.price || 0 : 0; }
+    return extras;
+  };
+  let update = null;
   for (const client of entry.clients) {
     if (client.readyState !== 1) continue;
     try {
       if (table.financialError) { client.send(JSON.stringify({ type: 'error', error: 'This table is paused for chip reconciliation.' })); continue; }
-      const state = table.snapshotFor(client.userId);
-      const room = table.tournament?.managed && TOURNAMENT_ROOMS.get(table.cfg.tournamentId);
-      if (room) {
-        state.canDeal = room.canOfferDeal(client.userId);
-        const share = room.deal?.shares.find(s => s.id === client.userId);
-        if (share) state.icmDeal = { id:room.deal.id, status:room.deal.status, amount:share.amount,
-          reserve:room.deal.reserve, accepted:room.deal.accepted.includes(client.userId), endsAt:room.deal.endsAt };
-      }
-      if (usesOrganizerChips(table)) { state.organizerBalance = chipWalletBalance(table, client.userId); state.spinTicketValue = table.spin ? organizerSpinTickets.available(client.userId, table.cfg.id)?.price || 0 : 0; }
-      client.send(JSON.stringify({ type: 'state', state }));
+      if (client.statePatches) {
+        update ||= (entry.patches ||= createTablePatches()).open(table.sharedSnapshot());
+        const { own, seats } = table.ownSnapshot(client.userId);
+        client.send(update.messageFor(client.statePatches, table.cfg.id, { ...own, ...extrasFor(client.userId), seats }));
+      } else client.send(JSON.stringify({ type: 'state', state: Object.assign(table.snapshotFor(client.userId), extrasFor(client.userId)) }));
     } catch { /* noop */ }
   }
 }
@@ -7087,6 +7099,7 @@ wss.on('connection', (ws, req) => {
       if (!table) return ws.send(JSON.stringify({ type: 'error', error: 'table not found' }));
       if (table.cfg.tournamentId && !canViewTournament(table.cfg.tournamentId, ws.userId)) return ws.send(JSON.stringify({ type: 'error', error: 'table not found' }));
       const entry = LIVE_TABLES.get(msg.tableId);
+      if (msg.statePatches === true) ws.statePatches ||= new Map();
       // ensure there is a seat for the human
       const u = db.prepare('SELECT * FROM users WHERE id = ? AND deleted_at IS NULL AND banned = 0').get(ws.userId);
       if (!u) return ws.send(JSON.stringify({ type: 'error', error: 'login required' }));
@@ -7273,6 +7286,7 @@ wss.on('connection', (ws, req) => {
       if (entry) {
         entry.clients.delete(ws);
         ws.tables.delete(msg.tableId);
+        ws.statePatches?.delete(msg.tableId);
         const table = entry.table;
         const hadSeat = !!table.seatOf(ws.userId);
         // Another window of the same player may still be showing this table.

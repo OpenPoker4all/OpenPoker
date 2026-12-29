@@ -2731,7 +2731,85 @@ export class PokerTable {
 
   /* ------------------------------ serialization ------------------------------ */
 
+  /** One seat as `viewerId` sees it; null is a watcher, who never sees a hidden card. */
+  seatView(s, viewerId, now) {
+    if (!s.player) {
+      const r = this.reservations.get(s.index);
+      if (!r || r.until <= now) return { seat: s.index, empty: true };
+      return { seat: s.index, empty: true, reserved: true, mine: viewerId != null && r.playerId === viewerId };
+    }
+    const p = s.player;
+    const mine = viewerId != null && p.id === viewerId;
+    return {
+      seat: s.index,
+      id: p.id,
+      nick: p.nick,
+      avatar: p.avatar,
+      ...(this.tournament?.mode === 'BOUNTY' && this.tournament.bountyOf ? {bounty:this.tournament.bountyOf(p.id)} : {}),
+      stack: p.stack,
+      bet: p.bet,
+      totalBet: p.totalBet,
+      folded: p.folded,
+      allIn: p.allIn,
+      inHand: p.inHand,
+      sittingOut: p.sittingOut,
+      isBot: p.isBot,
+      isMe: mine,
+      reveal: p.reveal || mine,
+      shown: p.reveal ? p.cards.map((_, i) => i) : (p.shown || []),
+      cards: (p.reveal || mine)
+        ? p.cards.map(cardStr)
+        // A live hand, or a folded one with a card shown after the hand: only shown cards go out.
+        : ((p.inHand && !p.folded) || (p.shown || []).length
+          ? p.cards.map((c, i) => ((p.shown || []).includes(i) ? cardStr(c) : '??'))
+          : []),
+      lastAction: p.lastAction,
+      winAmount: p.winAmount,
+      disconnected: p.disconnected,
+      country: p.country || '',
+      sitOutNext: !!p.sitOutNextHand,
+      showAtEnd: mine ? (p.showAtEnd || []) : undefined,
+      runItAsk: mine ? p.runItAsk !== false : undefined,
+      runPref: mine ? (p.runPref ?? null) : undefined,
+      timeBank: p.timeBank,
+      timeBankCards: p.timeBankCards ?? 0,
+      ...(this.onChessClock(p) ? { chessClockMs: p.chessClockMs } : {}),
+      ...(this.progressiveBounty ? { bounty: integerBounty(p.bounty, this.bounty) } : {}),
+      ...(p.reserveStacks > 0 ? { reserveStacks: p.reserveStacks } : {}),
+      ...(mine ? { autoStraddle: !!p.autoStraddle, sitOutEndsAt: p.kickOutAt || 0, waitForBlinds: !!p.waitForBlinds, waitingForBigBlind: this.waitsForBigBlind(p), leaveAfterHand: !!p.leaveAfterHand, sitOutNextBigBlind: !!p.sitOutNextBigBlind, sitOutAll: !!p.sitOutAll, pendingTopUp: p.pendingTopUp || 0, topUpVersion: p.topUpVersion || 0, autoReduceBB: p.autoReduceBB || 0, rebuysUsed: p.rebuysUsed || 0, pendingChips: p.pendingChips || 0, rebuyOfferUntil: p.rebuyPrompted && p.stack <= 0 ? (p.rebuyOfferUntil || 0) : 0, addonTaken: !!p.addonTaken, reserveStacks: p.reserveStacks || 0 } : {}),
+    };
+  }
+
+  /**
+   * What only this viewer sees: a few fields and their own seat. Anything in the snapshot that
+   * depends on the viewer belongs here, because sharedSnapshot() goes to everyone at the table.
+   */
+  ownSnapshot(viewerId, now = Date.now()) {
+    const own = { maxRaiseTo: this.maxRaiseToFor(viewerId), raiseLocked: this.raiseLockedFor(viewerId),
+      straddleAsk: this.straddleAskFor(viewerId), runAsk: this.runAskFor(viewerId), quickFold: null, flipBurn: null };
+    const seats = {};
+    if (viewerId == null) return { own, seats };
+    if (this.rush) own.quickFold = this.quickFoldState(viewerId);
+    own.flipBurn = this.flipBurn && this.seatOf(viewerId)?.player.flipBurnIndex == null && this.seatOf(viewerId)?.player.cards.length === 3 ? this.flipBurn : null;
+    for (const s of this.seats) {
+      const holder = s.player ? s.player.id : this.reservations.get(s.index)?.playerId;
+      if (holder === viewerId) seats[s.index] = this.seatView(s, viewerId, now);
+    }
+    return { own, seats };
+  }
+
+  /** The whole table as one viewer sees it. */
   snapshotFor(viewerId = null) {
+    const state = this.sharedSnapshot();
+    if (viewerId == null) return state;
+    const { own, seats } = this.ownSnapshot(viewerId, state.now);
+    Object.assign(state, own);
+    for (const index in seats) state.players[index] = seats[index];
+    return state;
+  }
+
+  /** The table as a watcher sees it: safe to send to everyone. */
+  sharedSnapshot() {
     const now = Date.now();
     const spinTerms = this.spin && this.cfg.chip_economy
       ? this.spinOutcome || this.hooks.spinOutcome?.(this) || organizerSpinOutcome(Number(this.cfg.min_buyin), this.cfg.rakePercent ?? 5) : null;
@@ -2766,8 +2844,8 @@ export class PokerTable {
       minRaise: this.minRaise,
       potLimit: this.potLimit,
       allInOrFold: this.aof,
-      maxRaiseTo: this.maxRaiseToFor(viewerId),
-      raiseLocked: this.raiseLockedFor(viewerId),
+      maxRaiseTo: this.maxRaiseToFor(null),
+      raiseLocked: this.raiseLockedFor(null),
       rake: this.rake,
       ...(!this.tournament && !this.spin ? { rakePercent: this.rakePercent, rakeCap: this.rakeCap, rakeBurned: true } : {}),
       actionTimeMs: this.actionTimeMs,
@@ -2782,53 +2860,7 @@ export class PokerTable {
       // Why each bot moved as it did: numbers only, and only once the hand is over.
       ...(this.street === 'ended' && this.botHand?.notes.length ? { botNotes: this.botHand.notes } : {}),
       allInEquity: this.allInEquity,
-      players: this.seats.map((s) => {
-        if (!s.player) {
-          const r = this.reservations.get(s.index);
-          if (!r || r.until <= now) return { seat: s.index, empty: true };
-          return { seat: s.index, empty: true, reserved: true, mine: viewerId != null && r.playerId === viewerId };
-        }
-        const p = s.player;
-        const mine = viewerId != null && p.id === viewerId;
-        return {
-          seat: s.index,
-          id: p.id,
-          nick: p.nick,
-          avatar: p.avatar,
-          ...(this.tournament?.mode === 'BOUNTY' && this.tournament.bountyOf ? {bounty:this.tournament.bountyOf(p.id)} : {}),
-          stack: p.stack,
-          bet: p.bet,
-          totalBet: p.totalBet,
-          folded: p.folded,
-          allIn: p.allIn,
-          inHand: p.inHand,
-          sittingOut: p.sittingOut,
-          isBot: p.isBot,
-          isMe: mine,
-          reveal: p.reveal || mine,
-          shown: p.reveal ? p.cards.map((_, i) => i) : (p.shown || []),
-          cards: (p.reveal || mine)
-            ? p.cards.map(cardStr)
-            // A live hand, or a folded one with a card shown after the hand: only shown cards go out.
-            : ((p.inHand && !p.folded) || (p.shown || []).length
-              ? p.cards.map((c, i) => ((p.shown || []).includes(i) ? cardStr(c) : '??'))
-              : []),
-          lastAction: p.lastAction,
-          winAmount: p.winAmount,
-          disconnected: p.disconnected,
-          country: p.country || '',
-          sitOutNext: !!p.sitOutNextHand,
-          showAtEnd: mine ? (p.showAtEnd || []) : undefined,
-          runItAsk: mine ? p.runItAsk !== false : undefined,
-          runPref: mine ? (p.runPref ?? null) : undefined,
-          timeBank: p.timeBank,
-          timeBankCards: p.timeBankCards ?? 0,
-          ...(this.onChessClock(p) ? { chessClockMs: p.chessClockMs } : {}),
-          ...(this.progressiveBounty ? { bounty: integerBounty(p.bounty, this.bounty) } : {}),
-          ...(p.reserveStacks > 0 ? { reserveStacks: p.reserveStacks } : {}),
-          ...(mine ? { autoStraddle: !!p.autoStraddle, sitOutEndsAt: p.kickOutAt || 0, waitForBlinds: !!p.waitForBlinds, waitingForBigBlind: this.waitsForBigBlind(p), leaveAfterHand: !!p.leaveAfterHand, sitOutNextBigBlind: !!p.sitOutNextBigBlind, sitOutAll: !!p.sitOutAll, pendingTopUp: p.pendingTopUp || 0, topUpVersion: p.topUpVersion || 0, autoReduceBB: p.autoReduceBB || 0, rebuysUsed: p.rebuysUsed || 0, pendingChips: p.pendingChips || 0, rebuyOfferUntil: p.rebuyPrompted && p.stack <= 0 ? (p.rebuyOfferUntil || 0) : 0, addonTaken: !!p.addonTaken, reserveStacks: p.reserveStacks || 0 } : {}),
-        };
-      }),
+      players: this.seats.map((s) => this.seatView(s, null, now)),
       log: this.log.slice(-40),
       lastAction: this.lastAction,
       canStart: this.street === 'idle',
@@ -2843,11 +2875,11 @@ export class PokerTable {
         bigBlind: this.spinLevel ? this.bb : null,
       } : null,
       straddle: this.straddle,
-      straddleAsk: this.straddleAskFor(viewerId),
-      quickFold: this.rush && viewerId != null ? this.quickFoldState(viewerId) : null,
-      flipBurn: this.flipBurn && this.seatOf(viewerId)?.player.flipBurnIndex == null && this.seatOf(viewerId)?.player.cards.length === 3 ? this.flipBurn : null,
+      straddleAsk: this.straddleAskFor(null),
+      quickFold: null,
+      flipBurn: null,
       flipStage: this.tournament?.mode === 'FLIP' ? (this.flip ? 'Flip' : 'Go') : null,
-      runAsk: this.runAskFor(viewerId),
+      runAsk: this.runAskFor(null),
       runRoundEndsAt: this.runRound?.endsAt ?? null,
       runItOffered: this.offersRunIt(),
       boards: this.boards?.length ? this.boards.map((b) => b.map(cardStr)) : null,
