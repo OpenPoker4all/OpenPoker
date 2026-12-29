@@ -22,6 +22,7 @@ import { EcosystemShowcase } from '../components/EcosystemShowcase';
 import { ProfileWorkspaceTabs } from '../components/ProfileWorkspaceTabs';
 import { Avatar } from '../components/Avatar';
 import { appLocale } from '../lib/appLocale';
+import { useI18n } from '../lib/i18n';
 import { casinoPluginMeta } from '../lib/casinoPlugins';
 
 type IconName = 'arrow' | 'code' | 'server' | 'layers' | 'check' | 'search' | 'close' | 'spark' | 'clock' | 'shield' | 'external' | 'grid';
@@ -118,6 +119,7 @@ function ProductArtwork({ product }: { product: MarketplaceProduct }) {
 function ProductCard({ product, contributor, onOpen, requested, active }: {
   product: MarketplaceProduct; contributor?: PublicContributor; onOpen: (product: MarketplaceProduct) => void; requested: boolean; active: boolean;
 }) {
+  const { t } = useI18n();
   const productName = marketplaceProductLabel(product);
   const creatorName = contributor?.display_name || casinoPluginMeta(product.id)?.creator;
   return (
@@ -142,7 +144,7 @@ function ProductCard({ product, contributor, onOpen, requested, active }: {
         {product.features.length > 0 && <ul className="mp-feature-list">{product.features.slice(0, 3).map((feature, i) => <li key={`${feature}-${i}`}><Icon name="check" /><span>{feature}</span></li>)}</ul>}
         <div className="mp-product-bottom">
           <div className="mp-price"><strong>{marketplacePrice(product)}</strong><span>{freeToTryListing(product) ? 'Paid use by quote' : product.pricing === 'quote' ? 'Quote confirmed individually' : product.status === 'coming_soon' ? 'Availability in preparation' : 'Review the service terms'}</span></div>
-          <button type="button" className="mp-card-cta" onClick={() => onOpen(product)} aria-label={`View details: ${productName}`}><BrowserSurface />View details<Icon name="arrow" /></button>
+          <button type="button" className="mp-card-cta" onClick={() => onOpen(product)} aria-label={`${t('View details')}: ${productName}`}><BrowserSurface />View details<Icon name="arrow" /></button>
         </div>
         {(active || requested) && <div className="mp-product-account"><Icon name={active ? 'shield' : 'clock'} />{active ? 'Access recorded in your account' : 'Request under review'}</div>}
       </div>
@@ -311,7 +313,7 @@ export function Marketplace() {
   const submitting = selected ? submittingProducts.has(selected.id) : false;
 
   return (
-    <div className="marketplace" lang="en">
+    <div className="marketplace">
       <a className="mp-skip-link" href="#" onClick={(event) => { event.preventDefault(); scrollToSection('marketplace-catalog'); }}>Skip to catalog</a>
       <header className="mp-header">
         <div className="mp-container mp-header-inner">
