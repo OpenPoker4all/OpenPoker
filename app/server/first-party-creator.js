@@ -30,5 +30,5 @@ export function withFirstPartyCreator({ creators, offset, isPublished, studioRoo
   const builtInIds = new Set(builtIn.plugins.map((p) => p.id));
   const contributed = creators.filter(isFounderAccount).flatMap((c) => c.plugins).filter((p) => !builtInIds.has(p.id));
   const plugins = [...builtIn.plugins, ...contributed];
-  return [{ ...builtIn, plugins, pluginCount: plugins.length }, ...creators.filter((c) => !isFounderAccount(c))];
+  return [{ ...builtIn, builtInCount: builtIn.plugins.length, plugins, pluginCount: plugins.length }, ...creators.filter((c) => !isFounderAccount(c))];
 }

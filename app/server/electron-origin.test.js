@@ -66,7 +66,7 @@ test("Frontend TablePage key reset, stale WS guard, and WeakMap i18n tracking st
   const appSrc = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
   const tableSrc = readFileSync(new URL("../src/pages/TablePage.tsx", import.meta.url), "utf8");
   const i18nSrc = readFileSync(new URL("../src/lib/i18n.tsx", import.meta.url), "utf8");
-  assert.match(appSrc, /<TablePage key=\{parts\[1\]\} tableId=\{parts\[1\]\} \/>/);
+  assert.match(appSrc, /<div key=\{id\}[^>]*>\s*<TablePage tableId=\{id\} minimized=\{id !== current\}/);
   assert.match(tableSrc, /if \(wsRef\.current !== ws\) return;/);
   assert.match(i18nSrc, /new WeakMap<Text, string>\(\)/);
 });

@@ -4,6 +4,7 @@ import {LateRegistrationClock} from '../tournaments/LateRegistrationClock';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { tournamentMoney, playName } from '../../lib/tournamentMoney';
 import { cashChips } from '../../lib/organizer-chips-api';
+import { bountyFund } from '../../lib/tournamentPrizes';
 import { eventClock, mobileEventOrder, prizeShown } from '../../lib/mobileLobby';
 import { tournamentFilterCount, TOURNAMENT_SEARCH_MAX, type TournamentFilters } from '../../lib/tournamentFilters';
 import { tournamentFormatBadges } from '../../lib/tournamentBadges';
@@ -85,6 +86,7 @@ function prizeLabel(t: any): string {
 const startLabel = (iso: string) => new Date(iso).toLocaleString(appLocale(), { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
 
 function EventRow({ t, now, onOpen }: { t: any; now: number; onOpen: (card: HTMLElement) => void }) {
+  const bounties = bountyFund(t);
   const clock = eventClock(t, now);
   const tone = bannerTone(t);
   const completed = t.status === 'completed';
@@ -115,7 +117,7 @@ function EventRow({ t, now, onOpen }: { t: any; now: number; onOpen: (card: HTML
           </span>
         )}
       </span>
-      <span className="me-prize"><small>Prize</small><b>{prizeLabel(t)}</b></span>
+      <span className="me-prize"><small>Prize</small><b>{prizeLabel(t)}</b>{bounties > 0 && <small>+ {wholeMoney(t, bounties)} KO</small>}</span>
     </button>
   );
 }

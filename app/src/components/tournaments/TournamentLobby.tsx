@@ -1,3 +1,4 @@
+import { bountyFund, listedPrizePool } from '../../lib/tournamentPrizes';
 import { fieldLabel } from '../../lib/fieldCount';
 import { FlightClock } from './FlightClock';
 import { useEffect, useRef, useState } from 'react';
@@ -284,7 +285,8 @@ export function TournamentLobby(props: Props) {
   const left_ = live.status === 'running' && d?.playersLeft ? `${d.playersLeft.toLocaleString(appLocale())} / ${Number(field).toLocaleString(appLocale())}` : fieldLabel({ entrants: field, bots: live.bots });
   const cancelled = live.status === 'cancelled';
   const guarantee = advertisedGuarantee(live);
-  const pool = advertisedPrizePool(live, d?.prizePool ?? (chipEvent ? Number(live.entrants || 0) * Number(live.buyin || 0) : Math.max(live.gtd || 0, 0)));
+  const bounties = bountyFund(live);
+  const pool = advertisedPrizePool(live, d?.prizePool ?? (bounties ? listedPrizePool(live) : chipEvent ? Number(live.entrants || 0) * Number(live.buyin || 0) : Math.max(live.gtd || 0, 0)));
   const emptyPool = emptyPrizePoolText(live, pool, financial);
 
   // Portalled to <body> so it sits above the desktop page shell and the phone shell alike.
@@ -303,6 +305,7 @@ export function TournamentLobby(props: Props) {
           <div className="tl-pool">
             {live.mode === 'SATELLITE' && !cancelled ? <><small>Prize Pool</small><b>{formatSatelliteTicket(live.ticket, satelliteTarget?.name)}</b></>
               : !freerollWithoutPool(live, pool) && <><small>Prize Pool</small>{emptyPool ? <small>{emptyPool}</small> : <b>{financial(pool)}</b>}</>}
+            {bounties > 0 && <small>+ {financial(bounties)} in bounties</small>}
             <dl>
               <div><dt>Buy-in</dt><dd>{live.buyin + live.fee ? financial(live.buyin + live.fee) : 'Freeroll'}</dd></div>
               {!chipEvent && <div><dt>Guaranteed</dt><dd>{guarantee ? financial(guarantee) : '—'}</dd></div>}

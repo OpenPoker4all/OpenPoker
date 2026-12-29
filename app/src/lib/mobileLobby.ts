@@ -1,5 +1,5 @@
 // Phone lobby helpers: the game-type list and the tournament row clock. Free of React so Node can test it.
-// Kept free of runtime imports so Node can load it without a bundler (same rule as lobbyFilters.ts).
+import { listedPrizePool } from './tournamentPrizes.ts';
 import type { TournamentLike } from './tournamentFilters';
 
 const MINUTE_MS = 60_000;
@@ -69,6 +69,7 @@ type PrizeSource = {
   readonly buyin?: number | null;
   readonly fee?: number | null;
   readonly chip_economy?: number | boolean | null;
+  readonly bounty?: number | null;
   readonly prizePool?: number | null;
   readonly ruleset?: string | null;
 };
@@ -91,7 +92,7 @@ export function prizeShown(t: PrizeSource): PrizeShown {
   const entrants = Number(t.entrants) || 0;
   if (t.chip_economy) return { kind: 'chips', amount: Number(t.prizePool ?? entrants * (Number(t.buyin) || 0)) || 0 };
   if (String(t.mode || '').toUpperCase() === 'SATELLITE') return { kind: 'ticket' };
-  const pool = t.prizePool != null ? Number(t.prizePool) : Math.max(Number(t.gtd) || 0, entrants * ((Number(t.buyin) || 0) + (Number(t.fee) || 0)));
+  const pool = t.ruleset === 'play_short_deck_pko' ? listedPrizePool(t) : t.prizePool != null ? Number(t.prizePool) : Math.max(Number(t.gtd) || 0, entrants * ((Number(t.buyin) || 0) + (Number(t.fee) || 0)));
   return pool > 0 ? { kind: 'money', amount: pool } : { kind: 'none' };
 }
 

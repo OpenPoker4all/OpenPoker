@@ -79,7 +79,7 @@ export function CreatorStudioOverview({ userId }: { userId: number }) {
       </div>
 
       {submissionsKnown && <div className="op-stats">
-        <div><strong>{liveCount}</strong> Published</div>
+        <div><strong>{liveCount}</strong> Published submissions</div>
         <div><strong>{reviewCount}</strong> In review or approved</div>
       </div>}
       {hasLoadError && <p role="alert">Some authoritative Creator status could not be loaded. Unavailable stages are not being treated as inactive or incomplete. <button type="button" className="th-btn" onClick={() => setReload((value) => value + 1)}>Retry status</button></p>}
