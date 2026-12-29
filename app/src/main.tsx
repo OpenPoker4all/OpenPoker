@@ -137,6 +137,7 @@ import './casino-rooms.css';
 import './table-desktop-pro.css';
 // Solid text under Samsung's night filter. Its rules only apply there and are !important,
 // so they hold over the brand colours that follow.
+import './screen-polish.css';
 import './samsung-gradient-text.css';
 // Brand colours stay last so they win over every older page skin.
 import './brand-colors.css';

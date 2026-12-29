@@ -3,7 +3,7 @@ import {LateRegistrationClock} from './LateRegistrationClock';
 import React, { useMemo, useState } from 'react';
 import { usesWholePlayChips, tournamentMoney, playMoney, playName } from '../../lib/tournamentMoney';
 import { Countdown } from '../PageShell';
-import { buyinBandOf, GAME_OPTIONS, phaseOf, PHASE_LABEL, SPEED_OPTIONS, type TournamentFilters } from '../../lib/tournamentFilters';
+import { buyinBandOf, GAME_OPTIONS, phaseOf, PHASE_LABEL, registrationOpen, SPEED_OPTIONS, type TournamentFilters } from '../../lib/tournamentFilters';
 import { tournamentFormatBadges } from '../../lib/tournamentBadges';
 import { cashChips } from '../../lib/organizer-chips-api';
 import { advertisedGuarantee, emptyPrizePoolText, freerollWithoutPool, listedPrizePool } from '../../lib/tournamentPrizes';
@@ -117,7 +117,7 @@ export function TournamentReferenceList({ list, registered, busy, filters, onCha
   const now = Date.now();
   const selected = useMemo(() => list.find((t) => t.id === selectedId) || list[0] || null, [list, selectedId]);
   const pko = selected?.ruleset === 'play_short_deck_pko';
-  const entryClosed = pko && (!['registering','running'].includes(selected.status) || now >= (selected.registration_closed_at || Date.parse(selected.start_at) + selected.late_reg * 60000));
+  const entryClosed = !!selected && !registrationOpen(selected, now);
   const isReg = selected ? registered.includes(selected.id) : false;
   const totalGtd = list.filter((t) => !t.chip_economy).reduce((n, t) => n + advertisedGuarantee(t) * (usesWholePlayChips(t) ? 100 : 1), 0);
 

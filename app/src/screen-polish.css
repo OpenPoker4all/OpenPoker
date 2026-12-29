@@ -1,0 +1,37 @@
+/* Small layout fixes from the app tour review (2026-12-29), phone and desktop. Loaded after the page skins. */
+.battle-grows { color: #ffe4a0; font-size: 12px; font-weight: 700; line-height: 1.25; }
+.honey-step { display: flex; flex-direction: column; }
+.honey-step > .btn { margin-top: auto; }
+.txp .txp-amount.flat { color: #d8d4cb; text-shadow: none; }
+.pc-summary .flat { color: #d8d4cb; }
+.wallet-credits { margin-bottom: 14px; }
+.card:has(> .admin-table) { overflow-x: auto; }
+.club-coupons .coupon-all { text-align: left; }
+.app-page .cg-page > .age-notice { margin: 10px 0 12px; }
+
+@media (min-width: 761px) {
+  .tref > .tref-series .tref-series-label { line-height: 1.15; }
+  .tref > .tref-series .tref-series-tab img { width: 23px; height: 23px; }
+  .rush-info-link { color: #f2d58a; }
+  .game-tabs .mode-tab.active .mark-aof { filter: brightness(1.45) drop-shadow(0 1px 1px rgba(0, 0, 0, .9)); }
+  .lob-players { width: auto; min-width: 80px; padding: 0 10px; white-space: nowrap; }
+}
+
+@media (max-width: 760px) {
+  .friends-add { flex-wrap: wrap; }
+  .friends-add > .muted { flex: 1 1 100%; }
+  .friends-add > .row { flex: 1 1 100%; }
+  .friends-add .admin-input { flex: 1 1 auto; min-width: 0; }
+  .wallet-credits { width: 100%; white-space: normal; padding-inline: 8px; font-size: 13px; }
+  .filter-bar { flex-wrap: nowrap; }
+  .filter-bar > .lob-pills { min-width: 0; }
+  .filter-bar .host-table-btn, .filter-bar .lob-filters-btn { flex: 0 0 auto; padding: 0 10px; }
+  .lob-players { width: auto; min-width: 80px; height: 30px; padding: 0 9px; font-size: 12px; white-space: nowrap; }
+  .mt-tag i { max-height: 74px; letter-spacing: 0; }
+  /* The chip tray covers the foot of the felt, so the player's name and total sit above their cards. */
+  .cg-felt-blackjack .cg-hand.is-you > h2 { order: -1; }
+  .honey-hero > img { opacity: .5; }
+  .slots-page > .slots-head > .age-notice { margin: 0 0 12px; }
+}
+/* The desktop chat buttons sit in the same corner as the spectator text. */
+.table-screen:has(.stage-wide) .spectator-actions .action-row { padding-left: 122px; }

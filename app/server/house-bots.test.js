@@ -84,6 +84,8 @@ test('seeded events advertise real labelled bots, admit people, and play with bo
     const lobby = await event('t9');
     assert.equal(lobby.players.length, 120);
     assert.ok(lobby.players.every((p) => p.isBot), 'every bot is labelled before the start');
+    // Only players with a rated hand are ranked: rate every account so people and bots tie.
+    writeFixture(srv.dataDir, (d) => d.prepare("INSERT OR IGNORE INTO elo_ratings (user_id, game, elo) SELECT id, 'holdem', elo FROM users").run());
     const ranking = (await srv.get('/api/elo')).data;
     const rated = Object.values(ranking).find((v) => Array.isArray(v) && v[0]?.nick);
     const firstBot = rated.findIndex((r) => r.isBot);

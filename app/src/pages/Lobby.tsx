@@ -1,3 +1,4 @@
+import { localClock } from '../lib/serverTime';
 import { buyInBalance } from '../lib/buyIn';
 import { canInsureSpin, spinChips, spinEntryIntent } from '../lib/spinEntry';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -68,7 +69,7 @@ function MiniTable({ table, players }: { table: LobbyTable | null; players: { na
       <div className="buyin-range">
         Buy-in Range<br /><b>{table.chip_economy ? `${table.min_buyin.toLocaleString(appLocale())} - ${cashChips(table.max_buyin)}` : `${playMoney(table.min_buyin, true)} - ${playMoney(table.max_buyin, true)}`}</b>
       </div>
-      {PREVIEW_SEATS.map((pos, i) => {
+      {PREVIEW_SEATS.slice(0, players.length).map((pos, i) => {
         const p = players[i];
         return (
           <div
@@ -228,7 +229,7 @@ export function Lobby() {
   const table = unavailable ? null : data?.tables.find((t: LobbyTable) => t.id === selected) || null;
   const hasRules = !['home', 'spin', 'battle'].includes(gameTab) && !unavailable;
   // Real seated players from the live table (empty chairs when nobody sits there).
-  const previewPlayers = useMemo(() => (table ? previewSeats(table.seated, PREVIEW_SEATS.length) : []), [table]);
+  const previewPlayers = useMemo(() => (table ? previewSeats(table.seated, PREVIEW_SEATS.length, table.seats) : []), [table]);
 
   const toggleFav = (id: string) => {
     setFavs((prev) => {
@@ -523,9 +524,8 @@ export function Lobby() {
         <aside className="lobby-left" aria-label="Poker navigation">
           <div className="ll-label">POKER</div>
           <button className="ll-item on" aria-current="page" onClick={() => navigate('/')}><span className="ll-mark" />Game Lobby</button>
-          <button className="ll-item" onClick={() => navigate('/rewards')}><span className="ll-mark" />Daily Challenge</button>
+          <button className="ll-item" onClick={() => navigate('/missions')}><span className="ll-mark" />Daily Challenge</button>
           <button className="ll-item" onClick={() => navigate('/leaderboard')}><span className="ll-mark" />Daily Leaderboard</button>
-          <button className="ll-item" onClick={() => navigate('/tournaments')}><span className="ll-mark" />Millionaires Club</button>
           <button className="ll-item" onClick={() => navigate('/elo')}><span className="ll-mark" />ELO Rating</button>
           <button className="ll-item" onClick={() => navigate('/elo?challenge=1')}><span className="ll-mark" />ELO Challenge</button>
           {['Organizers', 'Creators', 'Marketplace', 'Slots'].map(label => (
@@ -706,7 +706,7 @@ export function Lobby() {
               <div className="chat-log" style={{ maxHeight: 320, padding: 12 }}>
                 {chatMsgs.map((m: any) => (
                   <div key={m.id}><b style={{ color: '#ffd98a' }}>{m.nick}:</b> <span style={{ color: '#ddd' }}>{m.message}</span>{' '}
-                    <span className="muted" style={{ fontSize: 10 }}>{m.created_at?.slice(11, 16)}</span></div>
+                    <span className="muted" style={{ fontSize: 10 }}>{localClock(m.created_at)}</span></div>
                 ))}
                 {!chatMsgs.length && <div className="muted">No messages yet. Say hello!</div>}
               </div>

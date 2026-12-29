@@ -147,7 +147,7 @@ function AppContent() {
       case 'elo': return <Elo />;
       case 'credits': return <Credits />;
       case 'promotions': return <Promotions />;
-      case 'responsible-gaming': return <PageShell activeTop="poker"><div className="page"><h1 className="page-title">Responsible gaming</h1><PlayLimits /></div></PageShell>;
+      case 'responsible-gaming': return <PageShell activeTop="account"><div className="page"><h1 className="page-title">Responsible gaming</h1><PlayLimits /></div></PageShell>;
       case 'settings': return <Settings />;
       case 'slots': return <Slots />;
       case 'casino': return <Casino />;

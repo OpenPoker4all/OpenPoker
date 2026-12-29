@@ -65,6 +65,7 @@ import { createHandHistoryStore } from './hand-history-store.js';
 import { createSessionHands, SESSION_GAP_MS } from './session-hands.js';
 import { spinSlots, slotGame, slotCatalog, slotRules } from './slots.js';
 import { slotBestToday } from './slot-best-today.js';
+import { slotMemo } from './slot-memo.js';
 import { closeSpinSession, settleSpinPayout, settleSpinInsurance, refundSpinInsurance } from './spin-ledger.js';
 import { publicSpinProduct } from './spin-products.js';
 import {
@@ -131,6 +132,8 @@ import { createAnalyticsRoute } from './analytics-read.js';
 import { createBroadcasts } from './broadcasts.js';
 import { createCampaignRoutes } from './campaigns-http.js';
 import { HAND_WHOLE_CHIPS } from './chip-units.js';
+import { eloLadder } from './elo-ladder.js';
+import { dailyGiftOpen } from './welcome-bonus.js';
 import { createUndoRoute, withUndo } from './control-undo.js';
 import { changedFields, createReadLog, protectAuditLog, TABLE_FIELDS, TOURNAMENT_FIELDS } from './admin-history.js';
 import { createAdminRestoreRoute, ROUTE as RESTORE_ROUTE } from './admin-restore.js';
@@ -3900,7 +3903,7 @@ const server = http.createServer(async (req, res) => {
       try {
         const cur = db.prepare('SELECT balance FROM users WHERE id=?').get(actor.id);
         if (!cur || cur.balance < outcome.bet) { db.exec('ROLLBACK'); return json(res, 400, { error: 'Insufficient Play Money balance.' }); }
-        const nextBalance = addTransaction(actor.id, 'slots', outcome.net, `Slots ${manifest.name ?? slotSpinMatch[1]} ${outcome.net > 0 ? `win ${outcome.net}` : 'spin'}`);
+        const nextBalance = addTransaction(actor.id, 'slots', outcome.net, slotMemo(manifest.name ?? slotSpinMatch[1], outcome.net));
         db.exec('COMMIT');
         return json(res, 200, { ...outcome, balance: nextBalance, play_money: true });
       } catch (err) {
@@ -5370,20 +5373,15 @@ const server = http.createServer(async (req, res) => {
       const u = userByToken(tokenFrom(req));
       const game = eloGame(url.searchParams.get('game') || 'all');
       const selected = url.searchParams.get('game') || 'all';
-      const rows = selected === 'all'
-        ? db.prepare(`SELECT id,nick,avatar,vip_level,elo,EXISTS(SELECT 1 FROM play_rotation_bots b WHERE b.user_id=users.id) AS isBot FROM users WHERE deleted_at IS NULL AND banned = 0 ORDER BY elo DESC, isBot, nick LIMIT 50`).all()
-        : db.prepare(`SELECT u.id,u.nick,u.avatar,u.vip_level,COALESCE(e.elo,1000) AS elo,EXISTS(SELECT 1 FROM play_rotation_bots b WHERE b.user_id=u.id) AS isBot
-            FROM users u LEFT JOIN elo_ratings e ON e.user_id = u.id AND e.game = ?
-            WHERE u.deleted_at IS NULL AND u.banned = 0 ORDER BY elo DESC, isBot, u.nick LIMIT 50`).all(game);
-      const rank = u ? rows.findIndex((r) => r.id === u.id) + 1 : 0;
+      const { leaders, rated, rank } = eloLadder(db, { game: selected === 'all' ? null : game, userId: u?.id ?? null });
       const mine = u && selected !== 'all' ? db.prepare('SELECT elo FROM elo_ratings WHERE user_id = ? AND game = ?').get(u.id, game) : null;
       const history = u
         ? (selected === 'all'
           ? db.prepare('SELECT delta, before, after, created_at, game FROM elo_history WHERE user_id = ? ORDER BY id DESC LIMIT 12').all(u.id)
           : db.prepare('SELECT delta, before, after, created_at, game FROM elo_history WHERE user_id = ? AND game = ? ORDER BY id DESC LIMIT 12').all(u.id, game))
         : [];
-      const me = u ? { ...publicUser(u), elo: Number(mine?.elo ?? u.elo ?? 1000), rank: rank || null, history } : null;
-      return json(res, 200, { leaders: rows, me, game: selected });
+      const me = u ? { ...publicUser(u), elo: Number(mine?.elo ?? u.elo ?? 1000), rank, history } : null;
+      return json(res, 200, { leaders, rated, me, game: selected });
     }
 
     if (p === '/api/leaderboard') {
@@ -5529,7 +5527,7 @@ const server = http.createServer(async (req, res) => {
       if (!game.bets.includes(bet)) return json(res, 400, { error: `Choose a stake: ${game.bets.join(', ')}` });
       if (u.balance < bet) return json(res, 400, { error: 'Insufficient balance' });
       const { grid, lines, win } = spinSlots(bet, undefined, game.id);
-      const after = settleWager(u.id, 'slots', bet, win, `Slots ${game.name} ${win ? 'win ' + win : 'spin'}`);
+      const after = settleWager(u.id, 'slots', bet, win, slotMemo(game.name, win));
       return json(res, 200, { grid, lines, win, bet, game: game.id, balance: after });
     }
 
@@ -5918,7 +5916,7 @@ const server = http.createServer(async (req, res) => {
       const daily = getClaim(u.id, 'honeymoon', day);
       return json(res, 200, {
         welcome: { claimed: !!welcome?.claimed, amount: 500 },
-        daily: { claimed: !!daily?.claimed, amount: 100 },
+        daily: { claimed: !!daily?.claimed, amount: 100, open: dailyGiftOpen(u.created_at) },
         missions: true,
       });
     }
@@ -5927,6 +5925,7 @@ const server = http.createServer(async (req, res) => {
       const b = await readBody(req);
       const step = String(b.step || '');
       if (!['welcome', 'daily'].includes(step)) return json(res, 400, { error: 'unknown step' });
+      if (step === 'daily' && !dailyGiftOpen(u.created_at)) return json(res, 400, { error: 'The daily gift is for your first week' });
       const period = step === 'welcome' ? 'welcome' : new Date().toISOString().slice(0, 10);
       const amount = step === 'welcome' ? 500 : 100;
       const award = claimReward(u.id, 'honeymoon', period, amount, 'USD', step === 'welcome' ? 'Welcome Bonus' : 'Welcome Bonus daily gift');

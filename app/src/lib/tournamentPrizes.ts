@@ -175,6 +175,13 @@ export function tablePrizeText(
   return walletKind === 'play_money' ? `${pool.toLocaleString(appLocale())} chips` : formatMoney(pool);
 }
 
+/** The smallest prize still paid: its ticket or amount. Null while there is nothing to win. */
+export function minCashText(payouts: readonly PayoutRow[], formatMoney: (amount: number) => string): string | null {
+  const last = payouts[payouts.length - 1];
+  if (last?.ticket) return `${last.ticket} ticket`;
+  return Number(last?.amount) > 0 ? formatMoney(Number(last.amount)) : null;
+}
+
 export type BubbleStatus = { kind: 'away' | 'bubble' | 'itm'; toMoney: number };
 
 /** Where the field stands against the money: players still to bust, on the bubble, or in the money. */

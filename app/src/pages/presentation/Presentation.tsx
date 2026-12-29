@@ -51,7 +51,11 @@ export function Presentation() {
     return () => observer.disconnect();
   }, []);
 
-  useEffect(() => { document.title = 'OpenPlayers · Presentation'; }, []);
+  useEffect(() => {
+    const previous = document.title;
+    document.title = 'OpenPlayers · Presentation';
+    return () => { document.title = previous; };
+  }, []);
 
   const goTo = useCallback((next: number) => {
     const node = track.current;

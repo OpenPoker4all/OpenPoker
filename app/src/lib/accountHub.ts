@@ -47,6 +47,13 @@ export function vipProgress(xp: number, vipLevel: number): { level: number; pct:
   return { level, pct: Math.min(100, Math.round((into / span) * 100)) };
 }
 
+/** XP still needed for the next level, on the same curve as `vipProgress`. */
+export function xpToNextLevel(xp: number, vipLevel: number): number {
+  const level = Math.max(1, Math.floor(Number(vipLevel) || 1));
+  const span = level * level * 1200;
+  return span - (Math.max(0, Number(xp) || 0) % span);
+}
+
 export type AccountIdentity = {
   readonly guest: boolean;
   readonly badge: string;

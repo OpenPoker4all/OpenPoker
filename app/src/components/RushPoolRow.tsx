@@ -1,3 +1,4 @@
+import { fieldLabel } from '../lib/fieldCount';
 import React from 'react';
 import { LobbyTable, RushPool } from '../lib/api';
 import { COLUMN_LABEL, ColumnId, columnsFor, promotionOf, VARIANT_LABEL } from '../lib/lobbyFilters';
@@ -32,12 +33,11 @@ function Cell({ column, pool, allTables, onJoin, onChanged }: Omit<RowProps, 'is
     case 'buyin': return <span className="lob-num">{playMoney(pool.min_buyin, true)}</span>;
     case 'players': return (
       <span className="lob-players-cell">
-        <span className="lob-players" aria-label={`${playersLabel(pool.players)} in ${pool.tables} tables`}>👤 {pool.players}</span>
+        <span className="lob-players" aria-label={`${playersLabel(pool.players)} in ${pool.tables} tables`}>👤 {fieldLabel({ entrants: pool.players, bots: pool.bots })}</span>
         {pool.wait > 0 && <span className="lob-wait" aria-label={`${pool.wait} waiting`}>Wait {pool.wait}</span>}
       </span>
     );
-    case 'pros': return <span className="lob-num">{pool.pros}</span>;
-    case 'handsHr': return <span className="lob-num">{pool.handsPerHour}</span>;
+    case 'handsHr': return <span className="lob-num">{pool.handsPerHour || '—'}</span>;
     case 'action': return <GroupCardAction group={poolAsGroup(pool, allTables)} onJoin={onJoin} onChanged={onChanged} />;
     default: return null;
   }

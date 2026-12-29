@@ -57,7 +57,7 @@ export function eventClock(t: TournamentLike, nowMs: number): EventClock {
   if (t.status !== 'running') return { tone: 'done', label: 'Finished', caption: '', value: '' };
   // Same late-reg rule as phaseOf in tournamentFilters.ts.
   const lateEnd = t.entry_closes_at || t.registration_closed_at || (start + (Number(t.late_reg) || 0) * MINUTE_MS);
-  if (Number.isFinite(start) && nowMs < lateEnd) return { tone: 'late', label: 'Late reg', caption: 'Ends in', value: countdown(lateEnd - nowMs) };
+  if (!t.itm_closed && Number.isFinite(start) && nowMs < lateEnd) return { tone: 'late', label: 'Late reg', caption: 'Ends in', value: countdown(lateEnd - nowMs) };
   return { tone: 'run', label: 'Running', caption: '', value: '' };
 }
 

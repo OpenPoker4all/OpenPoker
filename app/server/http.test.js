@@ -432,7 +432,7 @@ test('lobby rushLeaderboard: today\'s Cash Drops and Rush pot wins per real play
 test('leaderboard: vip/elo/xp ordering, nick tie-break, default vip, banned/deleted excluded, me rank', async () => {
   const srv = await startTestServer();
   try {
-    const nicks = ['lb_a', 'lb_b', 'lb_c', 'lb_banned', 'lb_gone'];
+    const nicks = ['lb_a', 'lb_b', 'lb_c', 'lb_banned', 'lb_gone', 'lb_unrated'];
     const users = {};
     for (const n of nicks) users[n] = await register(srv, n);
     const db = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'));
@@ -444,6 +444,8 @@ test('leaderboard: vip/elo/xp ordering, nick tie-break, default vip, banned/dele
       set.run(900000002, 9003, 900000008, users.lb_c.id); // ties lb_b on VIP points: nick decides
       set.run(999999999, 9999, 999999999, users.lb_banned.id);
       set.run(999999998, 9998, 999999998, users.lb_gone.id);
+      const rate = db.prepare("INSERT INTO elo_ratings (user_id, game, elo) VALUES (?, 'holdem', 9000)");
+      for (const n of nicks) if (n !== 'lb_unrated') rate.run(users[n].id);
       db.prepare('UPDATE users SET banned = 1 WHERE id = ?').run(users.lb_banned.id);
       db.prepare("UPDATE users SET deleted_at = datetime('now') WHERE id = ?").run(users.lb_gone.id);
     } finally {
@@ -471,6 +473,8 @@ test('leaderboard: vip/elo/xp ordering, nick tie-break, default vip, banned/dele
     assert.equal(byDefault.data.me, null, 'anonymous callers get no me');
 
     const elo = await srv.get('/api/leaderboard?metric=elo', { token: users.lb_a.token });
+    assert.ok(!elo.data.leaders.some((r) => r.nick === 'lb_unrated'), 'no rated hand, no ELO rank');
+    assert.equal((await srv.get('/api/leaderboard?metric=elo', { token: users.lb_unrated.token })).data.me, null);
     assert.deepEqual(top3(elo.data), [
       { rank: 1, nick: 'lb_c', value: 9003 },
       { rank: 2, nick: 'lb_a', value: 9002 },

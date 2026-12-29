@@ -103,7 +103,7 @@
   .is-bubble .bubble-chip-dot { animation: none; }
 }
 
-/* Phone portrait: the HUD is a small centered text block on the felt, so the chip becomes one compact pill. */
+/* Phone portrait: the HUD is a small centered text block on the felt, so the chip becomes two short lines that fit between the side seats. */
 @media (max-width: 760px) and (orientation: portrait) {
   /* The portrait HUD is a narrow clipped box; let the pill extend past it, centered. */
   .table-screen .table-stage.stage-portrait .tt-hud:has(.bubble-chip) { overflow: visible; }
@@ -111,28 +111,28 @@
     position: relative;
     left: 50%;
     width: max-content;
-    max-width: 92vw;
+    max-width: 150px;
     translate: -50% 0;
-    grid-template-columns: auto auto auto;
-    gap: 7px;
+    grid-template-columns: auto;
+    justify-items: center;
+    text-align: center;
+    gap: 1px;
     margin: 4px 0 2px;
-    padding: 4px 11px 4px 6px;
-    border-radius: 999px;
+    padding: 4px 8px;
+    border-radius: 12px;
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
     background: color-mix(in srgb, var(--bb-tint) 100%, rgba(8, 8, 12, 0.55));
   }
-  .table-screen .stage-portrait .bubble-chip-icon { width: 18px; height: 18px; }
-  .table-screen .stage-portrait .bubble-chip-icon svg { width: 11px; height: 11px; }
-  .table-screen .stage-portrait .bubble-chip-dot { width: 6px; height: 6px; }
+  .table-screen .stage-portrait .bubble-chip-icon { display: none; }
   .table-screen .stage-portrait .bubble-chip-text small { display: none; }
-  .table-screen .stage-portrait .bubble-chip b { font-size: 11.5px; }
+  .table-screen .stage-portrait .bubble-chip b { font-size: 11px; white-space: normal; }
   .table-screen .stage-portrait .bubble-chip-prize {
     display: flex;
     gap: 4px;
     align-items: baseline;
-    padding-left: 8px;
-    border-left: 1px solid var(--bb-line);
+    padding: 0;
+    border: 0;
   }
   .table-screen .stage-portrait .bubble-chip-prize small { font-size: 10px; }
   .table-screen .stage-portrait .bubble-chip-long { display: none; }

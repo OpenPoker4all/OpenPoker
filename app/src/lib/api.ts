@@ -91,6 +91,8 @@ export type RushPool = {
   tables: number;
   /** Seated players summed across the pool's tables. */
   players: number;
+  /** How many of those players are bots. */
+  bots?: number;
   /** Always 0 until a "pro" player is defined. */
   pros: number;
   /** Hands saved across the pool in the last hour. */
@@ -581,6 +583,7 @@ export type AdminStuckFlows = {
 export function money(cents: number | null | undefined, compact = false) {
   const v = (cents || 0) / 100;
   if (compact) {
+    if (Math.abs(v) >= 1_000_000) return '$' + (v / 1_000_000).toFixed(2).replace(/\.?0+$/, '') + 'M';
     if (Math.abs(v) >= 1000) return '$' + (v / 1000).toFixed(v >= 100000 ? 0 : 1).replace(/\.0$/, '') + 'K';
     return '$' + Math.round(v).toLocaleString(appLocale());
   }

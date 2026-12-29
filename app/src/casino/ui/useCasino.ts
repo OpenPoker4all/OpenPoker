@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getToken } from '../../lib/api';
 import { isMotionOff } from '../../lib/motion';
+import { createPlayKeyGate } from '../../lib/playKeyGate';
 import { useApp } from '../../lib/store';
 
 /** A refused request. `status` tells a round that no longer exists (404) from a lost connection (0). */
@@ -58,19 +59,28 @@ export function useAlive() {
   return alive;
 }
 
-/** Space or Enter plays the main action unless the player is using another control. */
+/** Space plays the main action, once the player has pressed inside the game (see `createPlayKeyGate`). */
 export function usePlayKey(action: () => void, enabled: boolean) {
   const run = useRef(action);
   run.current = action;
+  const [gate] = useState(createPlayKeyGate);
+  useEffect(() => {
+    const onPress = (e: PointerEvent) => gate.press(e.target);
+    window.addEventListener('pointerdown', onPress, true);
+    window.addEventListener('blur', gate.leave);
+    return () => {
+      window.removeEventListener('pointerdown', onPress, true);
+      window.removeEventListener('blur', gate.leave);
+    };
+  }, [gate]);
   useEffect(() => {
     if (!enabled) return undefined;
     const onKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (e.code !== 'Space' || e.repeat || target?.closest('button, a, input, select, textarea, dialog, [contenteditable]')) return;
+      if (!gate.allows(e)) return;
       e.preventDefault();
       run.current();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [enabled]);
+  }, [enabled, gate]);
 }

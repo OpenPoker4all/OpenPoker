@@ -1,3 +1,4 @@
+import { playMoney } from '../../lib/tournamentMoney';
 import { BrowserSurface } from '../BrowserSurface';
 import React from 'react';
 import { useApp } from '../../lib/store';
@@ -40,7 +41,7 @@ export function MobileTopBar({ title, showBrand = false }: { title?: string; sho
       </div>
       <div className="p-topbar-actions">
         <button type="button" className="p-wallet" aria-label="Open cashier" onClick={() => navigate(user ? '/cashier' : '/login')}>
-          {user ? <><b>{(user.balance / 100).toLocaleString(appLocale(), {minimumFractionDigits:2,maximumFractionDigits:2})} Play</b><NavGlyph name="wallet" size={19} /></> : <b>Log in</b>}
+          {user ? <>{title ? <b>{playMoney(user.balance)}</b> : <b>{(user.balance / 100).toLocaleString(appLocale(), {minimumFractionDigits:2,maximumFractionDigits:2})} Play</b>}<NavGlyph name="wallet" size={19} /></> : <b>Log in</b>}
         </button>
         <button type="button" className="p-avatar-btn" aria-label={user ? 'My Page' : 'Log in'} onClick={() => navigate(user ? '/my-page' : '/login')}>
           <Avatar name={user?.nick || 'Guest'} src={user?.avatar} size={36} />

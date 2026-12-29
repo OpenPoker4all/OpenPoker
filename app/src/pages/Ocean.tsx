@@ -27,7 +27,7 @@ export function GGCare() {
   };
 
   return (
-    <PageShell activeTop="poker">
+    <PageShell activeTop="account">
       <div className="page" style={{ paddingTop: 12 }}>
         <div className="care-hero">
           <img src={PROMO_ART.care} alt="" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
