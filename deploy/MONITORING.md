@@ -15,7 +15,7 @@ backup jobs are described in [`ALWAYS-ON.md`](ALWAYS-ON.md).
 - **Disk**: keep headroom; the SQLite volume, Docker images and build cache are the main
   growth. `/healthz` warns at 80% used (`DISK_WARN_PCT`), which the Nano monitor relays to Discord.
 - **Backups**: nightly encrypted snapshot (`*.db.cms`) at 04:15 UTC (14 days on Dexter) and the Nano pull at
-  05:00 UTC (30 days). Alert if the newest snapshot is older than 36 hours.
+  05:00 UTC (kept without a limit). Alert if the newest snapshot is older than 36 hours.
 - **Discord alerts for silent failures**: `health_alert.py` reports a failed or missing daily
   integrity check, late backups and a backup disk over 85%. See
   [Discord alerts](ALWAYS-ON.md#discord-alerts).

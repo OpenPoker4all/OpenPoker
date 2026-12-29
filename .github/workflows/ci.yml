@@ -38,6 +38,9 @@ jobs:
       - name: Verify backups compress, restore and fail safely offline
         run: bash ../deploy/backup.test.sh
 
+      - name: Verify the off-site copy is checked and never deletes offline
+        run: bash ../deploy/nano-backup-pull.test.sh
+
       - uses: pnpm/action-setup@v4
         with:
           version: 10.32.1

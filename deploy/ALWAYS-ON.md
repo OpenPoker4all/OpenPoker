@@ -11,7 +11,7 @@ the DigitalOcean droplet `Dexter`; the Mac is not part of the serving path.
 | Host reboot | `docker` service enabled at boot + restart policy | reboot |
 | Hung app (process alive, not answering) | `keepalive.sh` via cron every 2 min | deadlock, stuck event loop |
 | Data loss | `backup.sh` via cron at 04:15 UTC, keeps 14 days | bad deploy, corruption |
-| Loss of the droplet | `nano-backup-pull.sh` on Nano, 05:00 UTC, 30 days | host loss, disk failure |
+| Loss of the droplet | `nano-backup-pull.sh` on Nano, 05:00 UTC, kept without a limit | host loss, disk failure |
 | Droplet / route / certificate outage | `nano-uptime-check.sh` on Nano every 5 min → Discord | anything Dexter cannot report itself |
 | TLS expiry | Let's Encrypt through Traefik, auto-renewed | certificate expiry |
 | DNS | `openplayers.live` (Cloudflare) and the legacy address `dangg.live` (Namecheap) → the allocated droplet IPv4 | — |
@@ -137,22 +137,29 @@ Both entries are installed on Dexter as of 2026-11-11.
 Dexter snapshots the database nightly. Nano pulls those snapshots so a lost
 droplet does not mean lost data:
 
+Copy the script, and add the entry to the crontab of the backup account. The three settings are required;
+without them the script stops, and the late-copy alert follows.
+
 ```bash
-scp deploy/nano-backup-pull.sh nano:~/dangro-backup-pull.sh
-ssh nano 'chmod +x ~/dangro-backup-pull.sh'
+scp deploy/nano-backup-pull.sh nano:~/dangro-backup-pull.sh.new
+ssh nano 'cp -p ~/dangro-backup-pull.sh ~/dangro-backup-pull.sh.before; chmod 700 ~/dangro-backup-pull.sh.new && mv ~/dangro-backup-pull.sh.new ~/dangro-backup-pull.sh'
 ```
 
 ```cron
-0 5 * * * /home/Nano1981/dangro-backup-pull.sh >> /home/Nano1981/dangro-backup-pull.log 2>&1
+0 5 * * * DANGGRO_HOST=<user@private-address> DANGGRO_SRC_UUID=<uuid> DANGGRO_DEST_UUID=<uuid> /home/Nano1981/dangro-backup-pull.sh >> /home/Nano1981/dangro-backup-pull.log 2>&1
 ```
 
-Nano keeps 30 days under `~/dangro-backups`; Dexter keeps 14. The pull copies new
-snapshots without `--delete`, so files Dexter prunes stay on Nano until its own
-30-day `find` removes them (an earlier `--delete` mirror capped Nano at 14 days).
+`findmnt -no UUID -T <folder>` prints the UUID, on Dexter for `~/dangro/deploy/backups` and on Nano for
+`~/dangro-backups`. The check keeps a missing or swapped disk from passing as a backup.
+
+Every run compares each backup that Dexter still has with its copy, by checksum, and reports the result to
+Dexter, where the admin's Backups page shows it. **Nano never deletes or replaces a copy**; Dexter keeps 14 days. The disk on
+Nano therefore fills up, and the pull stops with less than 1 GiB to spare. Watch the free space the log
+prints, and decide which old copies may go before that.
 `backup.sh` also removes the snapshot it leaves in the live data volume, so the only
 copies are in `deploy/backups/` and on Nano. It authenticates with
 Nano's existing key, which is trusted by Dexter's `authorized_keys`, and connects over the
-tailnet (set `DANGGRO_HOST` to the private SSH destination in the backup account’s crontab before upgrading the pull script), so no public SSH exception is needed for backups.
+tailnet, so no public SSH exception is needed for backups.
 The hourly ring in `backups/hourly/` is deliberately excluded from the pull: it only covers
 mistakes while Dexter is alive, and mirroring 24 snapshots a day off-host would need its own
 retention.
@@ -234,8 +241,8 @@ A deploy puts the script on the host. Then add one line for the deploy user, and
 - Once a week, between 03:00 and 04:00 UTC, the helper starts the site on a copy of the database, in a
   container without a network, and removes both afterwards. It needs free disk space of four times the
   database.
-- `nano-backup-pull.sh` reports each finished off-site copy. Copy the new version to Nano, or the page
-  says that the other server has not reported.
+- `nano-backup-pull.sh` reports each finished off-site copy. Until it does, the page says that the other
+  server has not reported.
 - The server cannot open the encrypted backups. Run `tools/backup-restore-test.sh` on the Mac to prove
   that the newest one can be opened; the result appears on the Backups page.
 

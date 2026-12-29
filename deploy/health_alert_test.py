@@ -109,7 +109,7 @@ class BackupTest(Case):
     def test_the_pull_script_writes_the_marker_only_after_a_good_pull(self):
         script = (Path(__file__).parent / 'nano-backup-pull.sh').read_text()
         self.assertIn(ha.OFFSITE_MARKER, script)
-        self.assertGreater(script.index('touch "$DEST/' + ha.OFFSITE_MARKER), script.index('FAILED"; exit 1'))
+        self.assertGreater(script.index('mv "$tmp/manifest" ' + ha.OFFSITE_MARKER), script.index('sha256sum --quiet -c'))
 
 
 class NotifyTest(Case):
