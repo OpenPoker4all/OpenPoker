@@ -88,7 +88,7 @@ export function Creators() {
                   <div className="th-creator-head">
                     <Avatar name={c.nick || c.name} src={c.avatar} size={40} />
                     <div>
-                      <h2>{c.name}</h2>
+                      <h2 translate="no">{c.name}</h2>
                       <span className="th-section-sub">@{c.nick} · {c.verified ? 'Verified founding creator' : c.country || 'Global'}</span>
                     </div>
                   </div>
