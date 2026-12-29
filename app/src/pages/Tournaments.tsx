@@ -66,11 +66,23 @@ export function Tournaments() {
     setBookingEvent((open: any) => (open && open.id !== shownId ? null : open));
   }, [shownId]);
 
+  const revision = useRef(0);
+  const recordRegistration = (id: string, joined: boolean) => {
+    revision.current++;
+    setData((previous: any) => {
+      const ids = new Set<string>(previous?.registered ?? []);
+      if (joined) ids.add(id);
+      else ids.delete(id);
+      return { tournaments: [], ...previous, registered: [...ids] };
+    });
+  };
   const load = async () => {
+    const request = ++revision.current;
     try {
       const [events, scoped] = await Promise.all([api.tournaments(), user ? organizerChipsApi.mine().catch(() => null) : Promise.resolve(null)]);
+      if (request !== revision.current) return;
       setData(events); setChipAccount(scoped);
-    } catch (e: any) { toast({ kind: 'error', title: 'Tournaments', body: e.message }); }
+    } catch (e: any) { if (request === revision.current) toast({ kind: 'error', title: 'Tournaments', body: e.message }); }
   };
   useEffect(() => { load(); const t = setInterval(load, 30000); return () => clearInterval(t); }, []);
   // Keep a linked invitation for whoever is signed in when it is shown, including after signing in from it.
@@ -127,6 +139,7 @@ export function Tournaments() {
     if (Number(t.n_stacks) > 1 && !t.chip_economy && startStacks === undefined) { setStackEvent(t); return; }
     setBusy(t.id);
     try {
+      let ticketKind;
       const chipEvent = chipAccount?.tournaments.find((row) => row.id === t.id);
       if (chipEvent) {
         if (chipAccount?.mode !== 'enforce') throw new Error('Cash Chip tournament registration is currently inactive.');
@@ -142,14 +155,16 @@ export function Tournaments() {
       } else {
         const invite = inviteFor(t.id);
         // Another tab may have signed in to a different account since: the server then refuses it.
-        await api.registerTourney(t.id, invite ? { token: invite, holder: user.id } : undefined, entry, startStacks);
+        const receipt = await api.registerTourney(t.id, invite ? { token: invite, holder: user.id } : undefined, entry, startStacks, t.entryTicket?.id);
+        ticketKind = receipt.ticketKind;
         if (entry) { setEntryEvent(null); setBookingEvent(null); }
         if (startStacks) setStackEvent(null);
       }
       // The seat is committed: announce it before any optional lookup can fail.
+      recordRegistration(t.id, true);
       announceEntriesChanged();
       sound.play('coin');
-      toast({ kind: 'success', title: 'Registered', body: `${playName(t.name)} · ${chipEvent ? cashChips(chipEvent.buyin + chipEvent.fee) : registrationAmountText(t, (t.buyin + t.fee) * (entry?.stacks ?? 1) * (entry?.flights?.length ?? 1))}` });
+      toast({ kind: 'success', title: 'Registered', body: `${playName(t.name)} · ${ticketKind ? ticketKind + " ticket" : chipEvent ? cashChips(chipEvent.buyin + chipEvent.fee) : registrationAmountText(t, (t.buyin + t.fee) * (entry?.stacks ?? 1) * (entry?.flights?.length ?? 1))}` });
       if (offer?.id === t.id) {
         setOffer(null);
         try { setDetail((await api.tournament(t.id)).tournament); }
@@ -218,6 +233,7 @@ export function Tournaments() {
     setBusy(t.id);
     try {
       await api.unregisterTourney(t.id);
+      recordRegistration(t.id, false);
       announceEntriesChanged();
       toast({ kind: 'info', title: 'Unregistered', body: playName(t.name) });
       await load(); await refreshUser();
@@ -291,7 +307,7 @@ export function Tournaments() {
           balance={detailBalance}
           meId={user?.id}
           onClose={closeDetail}
-          onRegister={() => register({ ...detail, ...liveDetail })}
+          onRegister={(current) => register({ ...detail, ...liveDetail, ...current })}
           onFlights={() => setEntryEvent({ ...detail, ...liveDetail })}
           onUnregister={() => unregister(detail)}
           onPlay={() => play(detail)}

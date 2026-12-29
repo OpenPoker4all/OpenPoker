@@ -936,7 +936,7 @@ export function registerTournamentEntry(userId, t, entryId, afterEntryOrSponsor=
       sessionId: entryId, tournamentId: t.id, reference: 'entry:' + entryId, requiredFunds: total,
     });
     db.prepare('UPDATE tournaments SET entrants=entrants+1 WHERE id=?').run(t.id);
-    afterEntry?.();
+    afterEntry?.(ticket);
   });
 }
 

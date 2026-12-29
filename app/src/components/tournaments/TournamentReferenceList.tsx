@@ -267,7 +267,7 @@ export function TournamentReferenceList({ list, registered, busy, filters, onCha
             {isReg ? (
               <button type="button" className="tref-btn primary" disabled={!selected || busy === selected.id} onClick={() => selected && onPlay(selected)}>Play</button>
             ) : (
-              <button type="button" className="tref-btn primary" disabled={!selected || busy === selected?.id || entryClosed} onClick={() => selected && onRegister(selected)}>{entryClosed ? 'Reg. Closed' : 'Register'}</button>
+              <button type="button" className="tref-btn primary" disabled={!selected || busy === selected?.id || entryClosed} onClick={() => selected && onRegister(selected)}>{entryClosed ? 'Reg. Closed' : selected?.entryTicket ? `Use ${selected.entryTicket.kind} ticket` : 'Register'}</button>
             )}
           </div>
           </>)}
@@ -306,7 +306,7 @@ export function TournamentReferenceList({ list, registered, busy, filters, onCha
                   {isReg ? (
                     <button type="button" className="tref-btn primary" disabled={busy === selected.id} onClick={() => onPlay(selected)}>Play</button>
                   ) : (
-                    <button type="button" className="tref-btn primary" disabled={busy === selected.id || entryClosed} onClick={() => onRegister(selected)}>{entryClosed ? 'Reg. Closed' : 'Register'}</button>
+                    <button type="button" className="tref-btn primary" disabled={busy === selected.id || entryClosed} onClick={() => onRegister(selected)}>{entryClosed ? 'Reg. Closed' : selected?.entryTicket ? `Use ${selected.entryTicket.kind} ticket` : 'Register'}</button>
                   )}
                   <button type="button" className="tref-btn" onClick={(event) => { setRevealOrigin(event.currentTarget); onLobby(selected); }}>Full lobby</button>
                   <button type="button" className="tref-detail-back" onClick={() => setPanel('filters')}>← Back to filters</button>
