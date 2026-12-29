@@ -1,3 +1,8 @@
+## Your first hosted game, in your language
+
+- **The Organizer checklist, the Creator journey and the new table buttons** now read in all 29 other app languages.
+  Detailed payment, billing and developer instructions stay in English.
+
 ## Smoother tables when the site is busy
 
 - **Play waits for the disk less often.** A hand's ratings, missions and rewards are saved together, and the dealer's

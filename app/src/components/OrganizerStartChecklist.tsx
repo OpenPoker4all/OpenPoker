@@ -53,10 +53,10 @@ export function OrganizerStartChecklist({ userId, onNavigateTab }: { userId: num
   const next = steps.find((step) => !step.done) || steps[steps.length - 1];
   return <section className="ow-card ow-start" aria-labelledby="organizer-start-title" aria-busy={loading}>
     <div className="ow-section-top"><div><span className="ow-kicker">START HERE · ORGANIZER</span><h2 id="organizer-start-title">Your first hosted game</h2></div><button type="button" disabled={loading} onClick={() => void load()}>{loading ? 'Checking…' : 'Refresh progress'}</button></div>
-    <p><strong>{completed} of {steps.length} ready.</strong> Next action: <button type="button" className="ow-inline-action" onClick={next.go}>{next.title} →</button></p>
+    <p><strong>{`${completed} of ${steps.length} ready.`}</strong> Next action: <button type="button" className="ow-inline-action" onClick={next.go}>{next.title} →</button></p>
     <progress max={steps.length} value={completed} aria-label={`${completed} of ${steps.length} organizer steps ready`} />
     {error && <p role="alert">{error}</p>}
     <ol className="ow-checklist">{steps.map((step, index) => <li key={step.title} className={step.done ? 'is-done' : step === next ? 'is-next' : ''} aria-current={step === next ? 'step' : undefined}><span aria-hidden="true">{step.done ? '✓' : index + 1}</span><div><strong>{step.title}</strong><p>{step.detail}</p></div><button type="button" onClick={step.go}>{step.action}</button></li>)}</ol>
-    <p className="ow-start-note">Need a zero-cost rehearsal? <button type="button" className="ow-inline-action" onClick={() => navigate('/?host=cash')}>Create a free Play Money test</button>. It opens watch-only and will not auto-seat your account or practice bots.</p>
+    <p className="ow-start-note">Need a zero-cost rehearsal? The test opens watch-only and does not seat you or practice bots. <button type="button" className="ow-inline-action" onClick={() => navigate('/?host=cash')}>Create a free Play Money test</button></p>
   </section>;
 }

@@ -84,7 +84,7 @@ export function CreatorStudioOverview({ userId }: { userId: number }) {
       </div>}
       {hasLoadError && <p role="alert">Some authoritative Creator status could not be loaded. Unavailable stages are not being treated as inactive or incomplete. <button type="button" className="th-btn" onClick={() => setReload((value) => value + 1)}>Retry status</button></p>}
       <section className="creator-journey" aria-labelledby="creator-journey-title">
-        <div className="th-setup-top"><div><p className="th-eyebrow">START HERE · CREATOR</p><h3 id="creator-journey-title">One source-to-market journey</h3></div><strong>{stages.filter((stage) => stage.ready).length}/{stages.length} ready</strong></div>
+        <div className="th-setup-top"><div><p className="th-eyebrow">START HERE · CREATOR</p><h3 id="creator-journey-title">One source-to-market journey</h3></div><strong>{`${stages.filter((stage) => stage.ready).length}/${stages.length} ready`}</strong></div>
         {selected && <label className="creator-submission-picker">Plugin submission
           <select value={selected.id} onChange={event => setSelectedId(event.target.value)}>
             {rows.map(row => <option key={row.id} value={row.id}>{row.plugin_id} · PR #{row.pr_number} · {row.head_sha.slice(0, 8)}</option>)}

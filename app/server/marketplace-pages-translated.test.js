@@ -99,3 +99,28 @@ test('the Organizer workspace and the last player texts are translated into ever
     }
   }
 });
+
+const START_TEXT = {
+  'components/OrganizerStartChecklist.tsx': ['START HERE · ORGANIZER', 'Your first hosted game', 'Activate membership', 'Set up your club', 'Understand all three balances', 'Prepare a hosting budget', 'Create a free test or paid game', 'Invite and fund players', 'Monitor, pause or renew', 'Need a zero-cost rehearsal? The test opens watch-only and does not seat you or practice bots.'],
+  'components/CreatorStudioOverview.tsx': ['START HERE · CREATOR', 'One source-to-market journey', 'Prerequisites & local test', 'Membership & publisher approval', 'Free marketplace listing', 'Optional paid offer', 'Failure recovery'],
+  'pages/Lobby.tsx': ['Choose before creating', 'Free Play Money test', 'Resolve funded seats'],
+  'pages/TablePage.tsx': ['Stop watching'],
+  'App.tsx': ['My table'],
+};
+
+test('the first-game checklist, Creator journey and new table buttons are translated into every app language', () => {
+  for (const [file, texts] of Object.entries(START_TEXT)) {
+    const source = read(file);
+    for (const english of texts) {
+      assert.ok(source.includes(english), `${file} no longer says "${english}"`);
+      for (const lang of LANGUAGES) {
+        assert.ok(dictionary[lang][english], `${lang} does not translate "${english}"`);
+        assert.notEqual(dictionary[lang][english], english, `${lang} leaves "${english}" in English`);
+      }
+    }
+  }
+  // The counts are one text, so a language can put the numbers where it needs them.
+  assert.match(read('components/OrganizerStartChecklist.tsx'), /\{`\$\{completed\} of \$\{steps\.length\} ready\.`\}/);
+  assert.match(read('components/CreatorStudioOverview.tsx'), /\/\$\{stages\.length\} ready`\}/);
+  for (const lang of LANGUAGES) for (const key of ['{n} of {n} ready.', '{n}/{n} ready']) assert.equal(dictionary[lang][key].match(/\{n\}/g)?.length, 2, `${lang}: ${key}`);
+});
