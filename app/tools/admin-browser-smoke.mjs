@@ -86,7 +86,11 @@ try {
   page.on('pageerror', e => pageErrors.push(e.message));
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
   await page.evaluateOnNewDocument((value, origin) => { if (location.origin === origin) localStorage.setItem('ggpoker.token', value); }, token, base);
-  if (process.env.ADMIN_COMMERCE === '1') {
+  if (process.env.ADMIN_FLOOR === '1') {
+    const { checkFloor } = await import('./admin-floor.mjs');
+    await checkFloor({ page, base, artifacts });
+    assert.deepEqual(pageErrors, []);
+  } else if (process.env.ADMIN_COMMERCE === '1') {
     const { checkCommerce } = await import('./admin-commerce.mjs');
     await checkCommerce({ page, base, api, token });
     assert.deepEqual(pageErrors, []);

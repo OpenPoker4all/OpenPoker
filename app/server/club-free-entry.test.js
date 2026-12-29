@@ -83,7 +83,8 @@ test('the Club dialog shows money panels only to people with a stake and states 
   const funding = read('src/components/OrganizerFunding.tsx');
   assert.match(funding, /if \(hideWhenEmpty && !error && !hasStake\) return null;/);
   const cashOut = read('src/components/OrganizerCashOut.tsx');
-  assert.match(cashOut, /if \(hideWhenEmpty && !error && !\(balance > 0 \|\| rows\.length\)\) return null;/);
+  // A confirmed reservation stays visible while the balance reloads or needs a retry.
+  assert.match(cashOut, /if \(hideWhenEmpty && !busy && !notice && !error && !\(balance > 0 \|\| rows\.length\)\) return null;/);
 });
 
 test('a free Club leads with the free request and shows one error', () => {
