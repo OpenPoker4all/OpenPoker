@@ -6,7 +6,7 @@ import { Countdown } from '../PageShell';
 import { buyinBandOf, GAME_OPTIONS, phaseOf, PHASE_LABEL, registrationOpen, SPEED_OPTIONS, type TournamentFilters } from '../../lib/tournamentFilters';
 import { tournamentFormatBadges } from '../../lib/tournamentBadges';
 import { cashChips } from '../../lib/organizer-chips-api';
-import { advertisedGuarantee, emptyPrizePoolText, freerollWithoutPool, listedPrizePool } from '../../lib/tournamentPrizes';
+import { bountyFund, advertisedGuarantee, emptyPrizePoolText, freerollWithoutPool, listedPrizePool } from '../../lib/tournamentPrizes';
 import { setRevealOrigin } from '../../lib/revealOrigin';
 import { appLocale } from '../../lib/appLocale';
 
@@ -216,6 +216,7 @@ export function TournamentReferenceList({ list, registered, busy, filters, onCha
                   </div>
                   <div className={'tref-prize' + (prizePoolAmount(t) > 0 ? '' : ' empty')}>
                     <span className="tref-prize-amount">{noPrizeYet(t) ? '—' : eventMoney(t, prizePoolAmount(t))}</span>
+                    {bountyFund(t) > 0 && <small>+ {eventMoney(t, bountyFund(t))} KO</small>}
                     {advertisedGuarantee(t) > 0 && <small className="tref-prize-gtd">GTD</small>}
                   </div>
                 </div>
@@ -287,6 +288,7 @@ export function TournamentReferenceList({ list, registered, busy, filters, onCha
                   {!freerollWithoutPool(selected, prizePoolAmount(selected)) && <div className="tref-detail-prize">
                     <small>Prize pool</small>
                     <DetailPool t={selected} />
+                    {bountyFund(selected) > 0 && <small>+ {eventMoney(selected, bountyFund(selected))} in bounties</small>}
                     {advertisedGuarantee(selected) > 0 && <em>Guaranteed</em>}
                   </div>}
                 </div>

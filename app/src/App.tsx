@@ -8,6 +8,7 @@ import { SeatOfferModal } from './components/SeatOfferModal';
 import { Login } from './pages/Login';
 import { SessionReplaced } from './components/SessionReplaced';
 import { Lobby } from './pages/Lobby';
+import './seat-navigation.css';
 import { TablePage } from './pages/TablePage';
 import { Tournaments } from './pages/Tournaments';
 import { Cashier } from './pages/Cashier';
@@ -116,6 +117,20 @@ function AppContent() {
   const { lang } = useI18n();
   const tenantSubdomain = useMemo(() => resolveTenantSubdomain(), []);
 
+  // A parked table keeps its existing socket. Returning must never replay a buy-in.
+  const [parked, setParked] = useState<{ owner: number; ids: string[] } | null>(null);
+  const current = route.match(/^\/table\/([^/?]+)/)?.[1];
+  const seats = user && parked?.owner === user.id ? parked.ids : [];
+  useEffect(() => {
+    setParked(prev => {
+      if (!user || prev?.owner !== user.id) return null;
+      if (!current || !prev.ids.includes(current)) return prev;
+      return { ...prev, ids: prev.ids.filter(id => id !== current) };
+    });
+  }, [current, user?.id]);
+  const background = seats.filter(id => id !== current);
+  const tables = current ? [...background, current] : background;
+
   const page = useMemo(() => {
     const [path] = route.split('?');
     const parts = path.split('/').filter(Boolean);
@@ -126,7 +141,7 @@ function AppContent() {
       return <Lobby />;
     }
     if (parts[0] === 'login') return <Login />;
-    if (parts[0] === 'table') return <TablePage key={parts[1]} tableId={parts[1]} />;
+    if (parts[0] === 'table') return null;
     switch (parts[0]) {
       case 'c': return <ClubCasinoSite key={parts[1]} slug={parts[1] || ''} />;
       case 'creators': return <Creators />;
@@ -168,9 +183,9 @@ function AppContent() {
   // The catalog is public and has its own layout, loading state and account controls.
   // Viewing it never creates a guest player or requires installation of the poker app.
   // An account made on the way back here still gets its recovery code.
-  if (path === '/marketplace') return <><Marketplace /><SignupRecovery /></>;
+  if (!seats.length && path === '/marketplace') return <><Marketplace /><SignupRecovery /></>;
   // The presentation is public and standalone: no splash, no guest player, no install gate.
-  if (path === '/presentation') return <Presentation />;
+  if (!seats.length && path === '/presentation') return <Presentation />;
 
   if (!publicTenant && (!splashDone || loading)) {
     return null;
@@ -207,7 +222,24 @@ function AppContent() {
 
   return (
     <ScaleStage>
-      {page}
+      {tables.map(id => (
+        <div key={id} style={{ display: id === current ? 'contents' : 'none' }}>
+          <TablePage tableId={id} minimized={id !== current}
+            onMove={() => setParked(prev => prev && { ...prev, ids: prev.ids.filter(seat => seat !== id) })}
+            onBrowse={destination => {
+              if (user) setParked({ owner: user.id, ids: [...new Set([...seats, id])] });
+              navigate(destination);
+            }} />
+        </div>
+      ))}
+      {path === '/marketplace' ? <Marketplace /> : path === '/presentation' ? <Presentation /> : page}
+      {/* Switching from a seated table must go through Lobby so its seat is parked first. */}
+      {!current && !!background.length && <div className="seat-shortcuts">
+        {background.map(id => <button key={id} type="button" aria-label={'Return to table ' + id}
+          onClick={() => navigate('/table/' + id + '?resume=1')}>
+          <span aria-hidden="true">♠</span> My table{tables.length > 1 && ' · ' + id}
+        </button>)}
+      </div>}
       {signupCode ? <SignupRecovery /> : firstLaunch && !publicTenant && <FirstLaunch />}
       <MobileNav />
       <QuickMenu />

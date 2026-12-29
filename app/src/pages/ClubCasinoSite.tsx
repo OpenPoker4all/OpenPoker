@@ -87,6 +87,17 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
   const [casino, setCasino] = useState<TenantCasino | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [verifiedOwner, setVerifiedOwner] = useState<number | null>(null);
+  useEffect(() => {
+    setVerifiedOwner(null);
+    if (!user || user.is_guest || !casino?.active || casino.entryFeeCents !== 0 ||
+        ['approved', 'owner', 'rejected'].includes(casino.membershipStatus || '')) return;
+    let live = true;
+    organizersApi.profile(casino.ownerId).then(profile => {
+      if (live && profile.verifiedMembershipAvailable) setVerifiedOwner(profile.ownerId);
+    }).catch(() => { /* The free request stays available during a provider outage. */ });
+    return () => { live = false; };
+  }, [casino, user?.id, user?.is_guest]);
   const [joinBusy, setJoinBusy] = useState(false);
   const [joinNotice, setJoinNotice] = useState('');
 
@@ -281,6 +292,11 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
                 ) : (
                   <button type="button" className="th-btn th-btn-primary" onClick={() => navigate(`/organizers?club=${casino.ownerId}`)}>
                     {`Join Club (${usd(casino.entryFeeCents || 100)}) →`}
+                  </button>
+                )}
+                {verifiedOwner === casino.ownerId && (
+                  <button type="button" className="th-btn" onClick={() => navigate(`/organizers?club=${casino.ownerId}&verified=1`)}>
+                    Optional verified entry · 1 USDT
                   </button>
                 )}
                 <ClubAppInstall clubName={casino.name} shareUrl={shareUrl} onClubHost={onClubHost(shareUrl)} spotlight={routeAsksInstall(route)} />

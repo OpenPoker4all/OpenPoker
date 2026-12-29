@@ -214,9 +214,9 @@ const botFace = (nick?: string | null) => {
   return `/assets/avatars/gg-${String((sum % BOT_FACES) + 1).padStart(2, '0')}.jpg`;
 };
 
-export function TablePage({ tableId }: { tableId: string }) {
+export function TablePage({ tableId, minimized, onBrowse, onMove }: { tableId: string; minimized: boolean; onMove: () => void; onBrowse: (path: string) => void }) {
   useHoldTips();
-  const { user, navigate, toast, setOpeningTable, refreshUser } = useApp();
+  const { user, navigate, toast, setOpeningTable, refreshUser, route } = useApp();
   const [state, setState] = useState<TableState | null>(null);
   const [connected, setConnected] = useState(false);
   // True once the connection that is open now has delivered a table state. After a reconnect the page
@@ -635,6 +635,7 @@ export function TablePage({ tableId }: { tableId: string }) {
       } else if (msg.type === 'rush_move') {
         toast({ kind: 'info', title: 'Fast Fold', body: 'New table, same stack.' });
         // The seat moved: the next join is a rejoin there (never a fresh buy-in), not here.
+        onMove();
         clearSeatedHere(tableId);
         markSeatedHere(msg.tableId);
         navigate(`/table/${msg.tableId}?buyin=${msg.stack || 0}`);
@@ -646,6 +647,7 @@ export function TablePage({ tableId }: { tableId: string }) {
           title: msg.reason === 'break' ? 'Table break' : 'Tables balanced',
           body: `Moving to ${where} — your stack comes with you.`,
         });
+        onMove();
         navigate(`/table/${msg.tableId}?buyin=${msg.stack || 0}`);
       } else if (msg.type === 'table_break') {
         const tournamentId = stateRef.current?.tournament?.id;
@@ -1179,6 +1181,17 @@ export function TablePage({ tableId }: { tableId: string }) {
     sound.play('coin');
   };
 
+  const stopWatching = () => {
+    if (openedByAnotherWindow()) { leave(); return; }
+    const id = state?.tournament?.id;
+    navigate(id ? '/tournaments?id=' + encodeURIComponent(id) : '/?play=1');
+  };
+  const browse = (destination: string) => {
+    setMenuOpen(false);
+    if (me && !observing) onBrowse(destination);
+    else navigate(destination);
+  };
+
   const leave = () => {
     send({ type: 'leave_table' });
     everJoined.current = false;
@@ -1209,8 +1222,15 @@ export function TablePage({ tableId }: { tableId: string }) {
     reportTableTurn(needsPlayer);
     return () => { if (needsPlayer) reportTableTurn(false); };
   }, [needsPlayer]);
+  useEffect(() => {
+    // Never unmount a different foreground table to interrupt another hand.
+    if (!minimized || !needsPlayer || observing || route.startsWith('/table/')) return;
+    const timer = window.setTimeout(() => navigate('/table/' + tableId + '?resume=1'), 0);
+    return () => window.clearTimeout(timer);
+  }, [minimized, needsPlayer, observing, tableId, navigate, route]);
 
   useEffect(() => {
+    if (minimized) return;
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName;
@@ -1246,7 +1266,7 @@ export function TablePage({ tableId }: { tableId: string }) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [hotkeyPrefs, hotkeyMap, myTurn, toCall, raiseTo, maxTo, canRaise, allInTo, pendingBet, confirmBets, squeezing, state?.allInOrFold, act, requestBet]);
+  }, [minimized, hotkeyPrefs, hotkeyMap, myTurn, toCall, raiseTo, maxTo, canRaise, allInTo, pendingBet, confirmBets, squeezing, state?.allInOrFold, act, requestBet]);
 
   // Keep the chat dock above the action bar however tall it grows (sit-out row, run-it choice, straddle).
   useEffect(() => {
@@ -1401,7 +1421,7 @@ export function TablePage({ tableId }: { tableId: string }) {
   hotkeyAnyTimeRef.current = {
     timebank: () => { if (tbOfferedRef.current) send({ type: 'timebank' }); },
     sitout: () => { if (me) send({ type: 'sit_out', value: !(sittingOut || sitOutNext) }); },
-    history: () => navigate('/hand-history'),
+    history: () => browse('/hand-history'),
     toggleUnits: () => cycleStackMode(),
     showAll: () => { if (canShowCards) showCards((me?.cards || []).map((_, i) => i)); },
     showLeft: () => { if (canShowCards) showCards(showCardIndices('showLeft', me?.cards?.length || 0)); },
@@ -1665,10 +1685,15 @@ export function TablePage({ tableId }: { tableId: string }) {
         </>}
 
         <div className="spacer" />
+        {me && !observing && <button type="button" className="seat-lobby" onClick={() => browse('/?play=1')}>
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+            <path d="M1 1h6v6H1zm8 0h6v6H9zM1 9h6v6H1zm8 0h6v6H9z" />
+          </svg> Lobby
+        </button>}
         <button type="button" className="table-sound-btn" aria-label="Sound" aria-pressed={sound.enabled} data-tip="Sound" onClick={() => sound.setEnabled(!sound.enabled)}>{sound.enabled ? '🔊' : '🔇'}</button>
         <div className="table-settings-controls">
         <button type="button" className="table-gear" aria-label="Table options" data-tip="Table options" onClick={() => { setOptionsOpen(true); setMenuOpen(false); }}>⚙</button>
-        <button type="button" className="table-history-btn" aria-label="Hand history" data-tip="Hand history" onClick={() => navigate('/hand-history')}><img src="/assets/table/ui/ic-history.webp" alt="" /></button>
+        <button type="button" className="table-history-btn" aria-label="Hand history" data-tip="Hand history" onClick={() => browse('/hand-history')}><img src="/assets/table/ui/ic-history.webp" alt="" /></button>
         <button type="button" className="reveal-toggle" aria-label="Card reveal animation" aria-pressed={squeezeEnabled} aria-disabled={!squeezeAllowed}
           title={squeezeAllowed ? `Card reveal animation ${squeezeEnabled ? 'on' : 'off'}` : '3D Squeeze requires Marketplace access'}
           onClick={() => {
@@ -1690,7 +1715,7 @@ export function TablePage({ tableId }: { tableId: string }) {
         </>}
 
         <button type="button" className="table-menu-btn" aria-label="Table menu" data-tip="Menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)}>{stage.mode === 'portrait' && <PhoneMenuIcon />}<span className="menu-text">Menu</span></button>
-        <button className="table-leave-btn" onClick={() => setConfirmLeave(true)}>Leave table</button>
+        <button className="table-leave-btn" onClick={observing ? stopWatching : () => setConfirmLeave(true)}>{observing ? 'Stop watching' : 'Leave table'}</button>
       </div>
 
       {tableId && state && !state.tournament && !state.spin && !organizerChips && (
@@ -1767,9 +1792,9 @@ export function TablePage({ tableId }: { tableId: string }) {
           {state?.spin && <button disabled title="Insurance is chosen with the buy-in, before the prize draw">Insurance — choose before joining</button>}
           <button onClick={() => { const v = !fourColor; setFourColor(v); localStorage.setItem('ggpoker.fourcolor', v ? '1' : '0'); }}>{fourColor ? '✓ ' : ''}Four-colour deck</button>
           <button onClick={() => { const v = !animOff; setAnimOff(v); localStorage.setItem('ggpoker.animations', v ? '0' : '1'); }}>{animOff ? 'Enable animations' : 'Disable animations'}</button>
-          <button onClick={() => navigate('/hand-history')}>Hand history</button>
-          <button onClick={() => { sessionStorage.setItem('ggpoker.settingsTab', 'table'); navigate('/settings'); }}>Table settings</button>
-          <button onClick={() => setConfirmLeave(true)}>Leave table</button>
+          <button onClick={() => browse('/hand-history')}>Hand history</button>
+          <button onClick={() => { sessionStorage.setItem('ggpoker.settingsTab', 'table'); browse('/settings'); }}>Table settings</button>
+          {observing ? <button onClick={stopWatching}>Stop watching</button> : <button onClick={() => setConfirmLeave(true)}>Leave table</button>}
           <div className="menu-version">v{APP_VERSION} · build {buildLabel(APP_BUILD)}</div>
         </div>
       )}
@@ -2120,7 +2145,7 @@ export function TablePage({ tableId }: { tableId: string }) {
           <div className="action-row">
             <div style={{ flex: 1, color: '#cfcfcf', fontSize: 13 }} role="status" aria-live="polite">{state?.tournament ? 'You are watching this tournament.' : waitBannerText}</div>
             {!state?.tournament && <button className={'btn ' + (myTableQueue && !offerLive ? 'btn-gold' : 'btn-red')} onClick={sitIn}><BrowserSurface key={myTableQueue && !offerLive ? 'gold' : 'red'} />{offerLive ? 'Take seat' : 'Take a seat'} · {chip(state?.minBuyin)}</button>}
-            <button className="btn btn-dark" onClick={() => setConfirmLeave(true)}><BrowserSurface />Leave</button>
+            <button className="btn btn-dark" onClick={stopWatching}><BrowserSurface />Stop watching</button>
           </div>
         </div>
       ) : (

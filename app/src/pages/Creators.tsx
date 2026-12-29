@@ -95,6 +95,7 @@ export function Creators() {
                   <span className="th-badge th-badge-live">{c.pluginCount} {c.pluginCount === 1 ? 'plugin' : 'plugins'}</span>
                 </div>
                 <p>{c.bio || `Verified OpenPlayers plugin creator (${c.nick}).`}</p>
+                {!!c.builtInCount && <p className="th-section-sub">{c.builtInCount} built-in games · {c.pluginCount - c.builtInCount} published {c.pluginCount - c.builtInCount === 1 ? 'submission' : 'submissions'}</p>}
                 {c.plugins.length > 0 && (
                   <div className="th-plugin-pills">
                     {(c.verified ? c.plugins : c.plugins.slice(0, 6)).map((p) => (
