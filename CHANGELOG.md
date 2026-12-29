@@ -1,3 +1,10 @@
+## Safer table links
+
+- **Opening a table link never spends your chips.** A link or bookmark now shows the table first; you choose when to
+  sit down. If you already hold a seat there, you go straight back to it, without the intro in front of your hand.
+- **No more false #1.** A player without a tournament win no longer shows a wins rank.
+- **Typed addresses work.** `/tournaments`, `/casino`, `/support` and other player pages open directly.
+
 ## Your first hosted game, in your language
 
 - **The Organizer checklist, the Creator journey and the new table buttons** now read in all 29 other app languages.

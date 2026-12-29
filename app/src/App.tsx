@@ -98,17 +98,18 @@ function CreatorSubdomainLanding() {
 }
 
 export default function App() {
-  const { loading, route, brand, sessionReplaced, dismissReplacement, navigate } = useApp();
+  const { loading, user, route, brand, sessionReplaced, dismissReplacement, navigate } = useApp();
   const tenantSubdomain = useMemo(() => resolveTenantSubdomain(), []);
   const publicTenant = isPublicPath(tenantSubdomain, route);
   const path = route.split('?')[0];
+  // A signed-in player who opens a table goes straight to it: their hand may be waiting behind the intro.
   return <>
     {sessionReplaced && <SessionReplaced onDismiss={dismissReplacement} onLogin={() => {
       dismissReplacement();
       const query = new URLSearchParams({ form: 'login', returnTo: path.slice(1) });
       navigate('/login?' + query);
     }} />}
-    <LoadingScreen ready={!loading} card={brand.intro} cardWide={brand.introWide} cardMs={brand.introSeconds * 1000} bypass={publicTenant || ['/marketplace', '/presentation'].includes(path)}><AppContent /></LoadingScreen>
+    <LoadingScreen ready={!loading} card={brand.intro} cardWide={brand.introWide} cardMs={brand.introSeconds * 1000} bypass={publicTenant || ['/marketplace', '/presentation'].includes(path) || (!!user && path.startsWith('/table/'))}><AppContent /></LoadingScreen>
   </>;
 }
 

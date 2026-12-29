@@ -52,7 +52,8 @@ test('a tournament reconnect is never turned into watching: the redirect to the 
 test('a page reload after a cash-out does not buy in again (EGM round 7)', () => {
   const lib = fs.readFileSync(path.join(import.meta.dirname, '..', 'src/lib/seatSession.ts'), 'utf8');
   assert.match(lib, /sessionStorage/, 'per-tab: survives a reload, not a new tab');
-  assert.match(page, /const rejoin = params\.get\('resume'\) === '1' \|\| everJoined\.current \|\| wasSeatedHere\(tableId\);/);
+  assert.match(page, /const rejoin = params\.get\('resume'\) === '1' \|\| everJoined\.current \|\| wasSeatedHere\(tableId\) \|\| fromLink\.current;/);
+  assert.match(lib, /window\.opener == null \? window\.location\.hash : ''/, 'a window the app opened still buys in');
   assert.match(page, /if \(!msg\.observe\) \{? ?markSeatedHere\(tableId\);/);
   assert.match(page, /clearSeatedHere\(tableId\);/);
   const room = fs.readFileSync(path.join(import.meta.dirname, 'tournament-room.js'), 'utf8');

@@ -28,7 +28,7 @@ import { keepPreAction, resolvePreAction, type PreAction } from '../game/preActi
 import { MUCK_AFTER_PAYOUT_MS, WIN_BANNER_MS, heroHoldsHand, heroWon, mucksAfterPayout, showdownComplete, showdownPlan } from '../game/showdown';
 import { ALLIN_SPARKS } from '../game/allinFx';
 import { readJoinWaitForBlinds, saveJoinWaitForBlinds } from '../game/tableOptions';
-import { clearSeatedHere, markSeatedHere, wasSeatedHere } from '../lib/seatSession';
+import { clearSeatedHere, markSeatedHere, openedFromLink, wasSeatedHere } from '../lib/seatSession';
 import { rememberRecentTable } from '../lib/forYou';
 import { turnUrgencyClass, timeBankOffered, chessClockLeftMs, clockLabel, squeezeShouldYield } from '../game/turnClock';
 import { seatNick, isAllInStatus } from '../game/seatLabel';
@@ -213,6 +213,9 @@ const botFace = (nick?: string | null) => {
   const sum = [...(nick || 'bot')].reduce((a, c) => a + c.charCodeAt(0), 0);
   return `/assets/avatars/gg-${String((sum % BOT_FACES) + 1).padStart(2, '0')}.jpg`;
 };
+
+/** Set once any table was opened, so only the address the page was loaded on counts as a link. */
+let enteredTable = false;
 
 export function TablePage({ tableId, minimized, onBrowse, onMove }: { tableId: string; minimized: boolean; onMove: () => void; onBrowse: (path: string) => void }) {
   useHoldTips();
@@ -531,6 +534,9 @@ export function TablePage({ tableId, minimized, onBrowse, onMove }: { tableId: s
   const observe = query.get('observe') === '1';
   const seatParam = query.get('seat');
   const quotedRake = quotedRakeFrom(query);
+  // Kept for this visit only: choosing the table in the lobby later is the player's own decision.
+  const fromLink = useRef(!enteredTable && openedFromLink(window.location.hash));
+  useEffect(() => { enteredTable = true; }, []);
 
   useEffect(() => {
     if (!user) { navigate('/login'); }
@@ -559,7 +565,7 @@ export function TablePage({ tableId, minimized, onBrowse, onMove }: { tableId: s
       const [route, search] = url.hash.split('?');
       const params = new URLSearchParams(search);
       // A login on another device has no tab memory. Never buy in if the seat expired in transit.
-      const rejoin = params.get('resume') === '1' || everJoined.current || wasSeatedHere(tableId);
+      const rejoin = params.get('resume') === '1' || everJoined.current || wasSeatedHere(tableId) || fromLink.current;
       const intent = params.get('spinEntry');
       let spinInsurance = false;
       if (intent) {
