@@ -394,7 +394,7 @@ export function Admin() {
   };
   const refreshPlatform = () => read('Platform', api.admin.platform, data => {
     setPlatform(data);
-    setPlatformAt(new Date().toLocaleTimeString());
+    setPlatformAt(new Date().toISOString());
   });
   const refreshCrown = () => read('Sunday Crown', adminOwnerApi.sundayCrownOverview, setSundayCrown);
   const panels = {
@@ -759,7 +759,7 @@ export function Admin() {
               <div className="between">
                 <div>
                   <h2 className="admin-title" style={{ margin: 0 }}>Platform</h2>
-                  <div className="muted small">Server process, tournament rooms and live connections · refreshes every 10 s{platformAt && <> · Last updated {platformAt}</>}</div>
+                  <div className="muted small">Server process, tournament rooms and live connections · refreshes every 10 s{platformAt && <> · Last updated {fmtSnapshotAt(platformAt)}</>}</div>
                 </div>
                 <div className="row">
                   <button className="btn btn-ghost btn-sm" onClick={() => {
