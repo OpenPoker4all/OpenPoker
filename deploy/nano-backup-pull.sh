@@ -25,10 +25,9 @@ ssh_options=(-i "$key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=
 stop() { echo "FAILED $1"; exit 1; }
 
 echo "$(date -Is) starting verified pull"
-# Without its disk, the folder is an empty one on the system disk.
-mountpoint -q "$dest" || stop 'the backup disk is not mounted'
 cd "$dest"
-[[ "$(findmnt -no UUID -T .)" == "$dest_uuid" ]] || stop 'another disk is mounted for the copies'
+# When its disk is not mounted, the folder belongs to the system disk, which has another UUID.
+[[ "$(findmnt -no UUID -T .)" == "$dest_uuid" ]] || stop 'the disk for the copies is not mounted, or is another one'
 exec 9>.sync.lock
 flock -n 9 || stop 'another pull is running'
 tmp="$(mktemp -d .sync.XXXXXXXX)"
@@ -41,7 +40,7 @@ clean_up() {
 trap clean_up EXIT
 
 # Size, checksum and name of every finished backup. The hourly ones stay on the game host.
-ssh "${ssh_options[@]}" "$host" "set -e; cd $(printf '%q' "$src"); mountpoint -q .
+ssh "${ssh_options[@]}" "$host" "set -e; cd $(printf '%q' "$src")
   test \"\$(findmnt -no UUID -T .)\" = $(printf '%q' "$src_uuid")
   for f in *.cms; do
     test -f \"\$f\" && test ! -L \"\$f\" || exit 1

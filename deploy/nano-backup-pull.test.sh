@@ -10,9 +10,14 @@ fail() { echo "nano-backup-pull.test: $1" >&2; cat "$work/log" >&2; exit 1; }
 export WORK="$work" SRC="$work/host" DEST="$work/off site"
 mkdir -p "$work/bin" "$SRC/hourly" "$DEST"
 : > "$work/log"
-printf '#!/bin/sh\ncase "$2" in .) [ ! -e "$WORK/source-unmounted" ] ;; *) [ ! -e "$WORK/unmounted" ] ;; esac\n' > "$work/bin/mountpoint"
-# The disk that holds the copies and the one that holds the originals each have their own identifier.
-printf '#!/bin/sh\ncase "$PWD" in "$SRC") echo source-disk ;; *) echo copy-disk ;; esac\n' > "$work/bin/findmnt"
+# The backup folders are ordinary folders on their disks, each with its own identifier. Without its disk, a
+# folder belongs to the system disk.
+printf '#!/bin/sh\nexit 1\n' > "$work/bin/mountpoint"
+cat > "$work/bin/findmnt" <<'D'
+#!/bin/sh
+case "$PWD" in "$SRC") disk=source ;; *) disk=copy ;; esac
+if [ -e "$WORK/$disk-unmounted" ]; then echo system-disk; else echo "$disk-disk"; fi
+D
 cat > "$work/bin/ssh" <<'D'
 #!/usr/bin/env bash
 command="${!#}"
@@ -47,8 +52,8 @@ touch -d '400 days ago' "$old"
 for name in DANGGRO_HOST DANGGRO_SRC_UUID DANGGRO_DEST_UUID; do
   if (unset "$name"; pull); then fail "it ran without $name"; fi
 done
-for disk in unmounted source-unmounted; do
-  touch "$work/$disk"; must_fail "it ran while a backup disk was $disk"; rm "$work/$disk"
+for disk in copy source; do
+  touch "$work/$disk-unmounted"; must_fail "it ran without the $disk disk"; rm "$work/$disk-unmounted"
 done
 DANGGRO_DEST_UUID=other must_fail 'it wrote to another disk'
 DANGGRO_SRC_UUID=other must_fail 'it read from another disk'
