@@ -8,6 +8,13 @@ export const LIMITS = Object.freeze({
   // A second ceiling for one account from everywhere, high enough that one network cannot reach it alone.
   loginPerAccount: { limit: 100, windowMs: 10 * MINUTE },
   passwordCheck: { limit: 5, windowMs: 15 * MINUTE },
+  // Each may send mail, which costs money and reaches people outside the site.
+  emailResetPerClient: { limit: 10, windowMs: 60 * MINUTE },
+  // As long as a link lives, so using up the allowance leaves a working link in the inbox.
+  emailResetPerAccount: { limit: 3, windowMs: 30 * MINUTE },
+  emailConfirmPerClient: { limit: 10, windowMs: 24 * 60 * MINUTE },
+  emailConfirmPerAccount: { limit: 5, windowMs: 24 * 60 * MINUTE },
+  emailConfirmPerAddress: { limit: 3, windowMs: 60 * MINUTE },
   directMessage: { limit: 20, windowMs: MINUTE },
   report: { limit: 10, windowMs: 60 * MINUTE },
   profile: { limit: 60, windowMs: MINUTE },

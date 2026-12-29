@@ -312,6 +312,8 @@ export type AdminSnapshot = { id: string; size: number; createdAt: string };
 export type AdminSnapshotList = { snapshots: AdminSnapshot[]; retention: number };
 export type AdminSnapshotCreated = { snapshot: AdminSnapshot & { integrity: 'ok' }; pruned: string[]; retention: number };
 
+export type AccountEmail = { enabled: boolean; available: boolean; email: string; confirmed: boolean };
+
 export const api = {
   hostTable: (data: { name: string; game: string; seats: number; sb: number; bb: number; min_buyin: number; max_buyin: number; bombPot?: boolean; start_at?: string; idempotencyKey?: string; freeWeekOnly?: boolean; economy?: 'play_money' | 'organizer' }) =>
     request<{ id: string }>('/api/tables/host', { method: 'POST', body: JSON.stringify(data) }),
@@ -419,6 +421,13 @@ export const api = {
   revokeSession: (id: string) => request<any>(`/api/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   revokeOtherSessions: () => request<any>('/api/sessions', { method: 'DELETE' }),
   changePassword: (current: string, next: string) => request<{ ok: true; recoveryCancelled?: boolean }>('/api/password', { method: 'POST', body: JSON.stringify({ current, next }) }),
+  accountEmail: () => request<AccountEmail>('/api/account/email'),
+  setAccountEmail: (email: string, password: string) => request<{ ok: true }>('/api/account/email', { method: 'POST', body: JSON.stringify({ email, password }) }),
+  confirmEmail: (token: string, password: string) => request<{ ok: true }>('/api/auth/email/confirm', { method: 'POST', body: JSON.stringify({ token, password }) }),
+  emailReset: () => request<{ enabled: boolean }>('/api/auth/forgot'),
+  askForReset: (login: string) => request<{ ok: true }>('/api/auth/forgot', { method: 'POST', body: JSON.stringify({ login }) }),
+  resetByEmail: (token: string, password: string) =>
+    request<{ token: string; user: User; recoveryCancelled: boolean }>('/api/auth/reset', { method: 'POST', body: JSON.stringify({ token, password }) }),
   recoveryStatus: () => request<{ available: boolean; active: boolean; createdAt: string | null }>('/api/account/recovery'),
   createRecoveryCode: (password: string) => request<{ code: string }>('/api/account/recovery', { method: 'POST', body: JSON.stringify({ password }) }),
   appeal: (ticket: string, text: string) => request<{ ok: true }>('/api/auth/appeal', { method: 'POST', body: JSON.stringify({ ticket, text }) }),

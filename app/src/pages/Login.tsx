@@ -340,7 +340,7 @@ export function Login() {
               </>
             ) : (
               <>
-                <p>We store your nickname, login, hashed password, game history and device preferences to run the game and keep your session secure.</p>
+                <p>We store your nickname, login, hashed password, game history and device preferences to run the game and keep your session secure. If you add an email address, we use it to confirm it is yours and to send the password reset links you ask for; a mail service delivers those messages for us.</p>
                 <p>For paid services we store account-linked credit amounts, provider receipt references and billing history. Organizer chip transfers, tickets and buyback records are retained for reconciliation. A NervixPay checkout receives the account reference shown before you open it; any receipt details you enter there are processed by NervixPay. We do not request your wallet private keys.</p>
                 <p>Contact Support about your data or deletion requests. Financial and reconciliation records may need to remain available after account closure.</p>
               </>
