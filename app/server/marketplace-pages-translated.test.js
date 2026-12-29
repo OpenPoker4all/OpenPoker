@@ -74,3 +74,28 @@ test('an unknown address says the page was not found, not that it is still being
   assert.match(source, /default: return <NotFound \/>;/);
   assert.doesNotMatch(source, /being wired up/);
 });
+
+const ORGANIZER_TEXT = {
+  'components/OrganizerWorkspace.tsx': ['My club', 'Overview', 'Payments', 'Membership', 'Host a game', 'Create cash table', 'Choose a game to host', 'START HERE', 'Your first game, step by step', 'Welcome your players.'],
+  'components/OrganizerSuperAdminBanner.tsx': ['Start your club', '· Set up your website, invite members and host games. Game fees apply separately.', 'Review membership →', 'Marketplace plugins are not automatically purchased or unlocked.'],
+  'components/ClubLibrary.tsx': ['CLUB SERVICES', 'Open Membership to see your plan.', 'Club plugins', 'Service credits available'],
+  'components/OrganizerClubHome.tsx': ['Club profile', 'Member requests', 'No requests waiting.', 'Save public profile'],
+  'components/SupportContact.tsx': ['How can we help?', 'Describe the issue…', 'Replies arrive in your'],
+  'pages/Honeymoon.tsx': ['Today', 'First week is over'],
+  'pages/Elo.tsx': ['Next division at', 'rated players'],
+  'components/CreatorStudioOverview.tsx': ['In review or approved', 'Release Requirements'],
+  'components/CashHero.tsx': ['Flush beats full house. 36-card action.'],
+};
+
+test('the Organizer workspace and the last player texts are translated into every app language', () => {
+  for (const [file, texts] of Object.entries(ORGANIZER_TEXT)) {
+    const source = read(file).replaceAll('&amp;', '&');
+    for (const english of texts) {
+      assert.ok(source.includes(english), `${file} no longer says "${english}"`);
+      for (const lang of LANGUAGES) {
+        assert.ok(dictionary[lang][english], `${lang} does not translate "${english}"`);
+        assert.notEqual(dictionary[lang][english], english, `${lang} leaves "${english}" in English`);
+      }
+    }
+  }
+});
