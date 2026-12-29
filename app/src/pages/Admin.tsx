@@ -2,9 +2,11 @@ import { RotationHealth } from '../components/tournaments/RotationHealth';
 import { useI18n } from '../lib/i18n';
 import { WorkspaceMark } from '../components/WorkspaceMark';
 import { localDateTime } from '../lib/localDateTime';
-import { tournamentMoney } from '../lib/tournamentMoney';
+import { playMoney, tournamentMoney } from '../lib/tournamentMoney';
+import { walletAmount, walletName } from '../lib/timelineText';
+import { fieldLabel, formTitle } from '../lib/adminForms';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { api, getToken, money, User, AdminUserStatus } from '../lib/api';
+import { api, getToken, User, AdminUserStatus } from '../lib/api';
 import { useApp } from '../lib/store';
 import { ADMIN_PRIVATE_URL, isPrivateAdminRefusal } from '../lib/adminAccess';
 import { sound } from '../lib/sound';
@@ -163,7 +165,7 @@ const LIVE_PREVIEW = 5;
 const RECENT_TRANSACTIONS = 8;
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return <div><label className="admin-label">{label}</label>{children}</div>;
+  return <label><span className="admin-label">{label}</span>{children}</label>;
 }
 
 /** The console section whose open form a record belongs to. */
@@ -717,8 +719,8 @@ export function Admin() {
                 <div className="stat"><span>Hands played</span><b>{stats?.hands ?? '—'}</b></div>
                 <div className="stat"><span>Cash tables</span><b>{stats?.tables ?? '—'}</b></div>
                 <div className="stat"><span>Tournaments</span><b>{stats?.tourneys ?? '—'}</b></div>
-                <div className="stat"><span>Bot mint</span><b>{money(stats?.mint_bot || 0)}</b></div>
-                <div className="stat"><span>Spin mint</span><b>{money(stats?.mint_spin || 0)}</b></div>
+                <div className="stat"><span>Bot mint</span><b>{playMoney(stats?.mint_bot || 0)}</b></div>
+                <div className="stat"><span>Spin mint</span><b>{playMoney(stats?.mint_spin || 0)}</b></div>
               </div>
               <div className="grid g2">
                 <div className="admin-card">
@@ -744,8 +746,8 @@ export function Admin() {
                 </div>
                 <div className="admin-card">
                   <div className="panel-title">House status</div>
-                  <div className="kv"><span>Bad beat jackpot</span><b className="gold">{money(stats?.jackpot || 0)}</b></div>
-                  <div className="kv"><span>Total turnover</span><b>{money(stats?.turnover || 0)}</b></div>
+                  <div className="kv"><span>Bad beat jackpot</span><b className="gold">{playMoney(stats?.jackpot || 0)}</b></div>
+                  <div className="kv"><span>Total turnover</span><b>{playMoney(stats?.turnover || 0)}</b></div>
                   <div className="kv"><span>Online players</span><b>{stats?.online?.toLocaleString(appLocale())}</b></div>
                   <div className="kv"><span>Server</span><b>{readErrors.Platform ? 'Connection unavailable' : platform ? 'Connected' : 'Loading…'}</b></div>
                   <button className="btn btn-ghost btn-sm" style={{ marginTop: 10 }} onClick={loadAll}>Refresh</button>
@@ -758,7 +760,7 @@ export function Admin() {
                   <tbody>
                     {transactions.map((t: any) => (
                       <tr key={t.id}><td>{t.id}</td><td>{t.nick || t.login || t.user_id}</td><td style={{ textTransform: 'capitalize' }}>{t.kind.replace(/_/g, ' ')}</td>
-                        <td style={{ color: t.amount >= 0 ? '#7fe0a0' : '#ff9a9a' }}>{money(t.amount)}</td><td className="muted">{t.created_at}</td></tr>
+                        <td style={{ color: t.amount >= 0 ? '#7fe0a0' : '#ff9a9a' }}>{walletAmount(t.currency, t.amount)} {walletName(t.currency)}</td><td className="muted">{t.created_at}</td></tr>
                     ))}
                   </tbody>
                 </table>
@@ -836,7 +838,7 @@ export function Admin() {
                       <tbody>
                         {(platform.tournaments?.items || []).map((r: any) => (
                           <tr key={r.id}>
-                            <td><b>{r.name}</b><div className="muted small">{r.mode || 'tournament'}{r.buyin ? ` · buy-in ${money(r.buyin)}` : ''}</div></td>
+                            <td><b>{r.name}</b><div className="muted small">{r.mode || 'tournament'}{r.buyin ? ` · buy-in ${playMoney(r.buyin)}` : ''}</div></td>
                             <td>L{r.level} · {r.blinds?.sb ?? '—'}/{r.blinds?.bb ?? '—'}</td>
                             <td>{r.playersLeft ?? '—'}{r.humansLeft != null ? ` (${r.humansLeft} human)` : ''}</td>
                             <td>{r.tables ?? '—'}</td>
@@ -933,16 +935,15 @@ export function Admin() {
               <div className="admin-card" style={{ padding: 0 }}>
                 {userError && <div role="alert" data-admin-error="Users">{userError} <button className="btn btn-ghost" onClick={loadUsers}>Retry</button></div>}
                 <table className="admin-table admin-users-table">
-                  <thead><tr><th>ID</th><th>Player</th><th>Login</th><th>Balance</th><th>Play Money (whole)</th><th>Tickets</th><th>VIP</th><th>Status</th><th>Actions</th></tr></thead>
+                  <thead><tr><th>ID</th><th>Player</th><th>Login</th><th>Play Money</th><th>Tickets</th><th>VIP</th><th>Status</th><th>Actions</th></tr></thead>
                   <tbody>
-                    {users.length === 0 && <tr><td colSpan={9} className="muted" style={{ textAlign: 'center', padding: 16 }}>{currentPage ? 'No users match these filters.' : userError ? 'Users unavailable' : 'Loading users…'}</td></tr>}
+                    {users.length === 0 && <tr><td colSpan={8} className="muted" style={{ textAlign: 'center', padding: 16 }}>{currentPage ? 'No users match these filters.' : userError ? 'Users unavailable' : 'Loading users…'}</td></tr>}
                     {users.map((u) => (
                       <tr key={u.id}>
                         <td>{u.id}</td>
                         <td><div className="row"><Avatar name={u.nick} src={u.avatar} size={22} />{u.nick}</div></td>
                         <td className="muted">{u.login}</td>
-                        <td className="gold">{money(u.balance)}</td>
-                        <td>{(u.play_chips).toLocaleString(appLocale())}</td>
+                        <td className="gold">{playMoney(u.balance)}</td>
                         <td>{(u.tickets ?? 0).toLocaleString(appLocale())}</td>
                         <td>VIP {u.vip_level}</td>
                         <td><div className="row" style={{ gap: 3 }}>{u.banned ? <span className="tag red">Banned</span> : u.chat_muted ? <span className="tag red">Chat muted</span> : <span className="tag live">Active</span>}{u.is_admin && <span className="tag gtd">Admin</span>}{u.staff_role && <span className="tag gtd">{STAFF_ROLE_NAMES[u.staff_role]}</span>}</div></td>
@@ -952,8 +953,8 @@ export function Admin() {
                             {isAdmin && <button className="btn btn-ghost btn-sm" onClick={() => setEditingUser(u)}>Edit</button>}
                             {canHelp(user, 'mute') && (isAdmin || (!u.is_admin && !u.staff_role)) && <button className="btn btn-ghost btn-sm" onClick={() => attempt(u.chat_muted ? 'Chat unmuted' : 'Chat muted', () => api.admin.userAction(u.id, { action: u.chat_muted ? 'unmute' : 'mute' }))}>{u.chat_muted ? 'Unmute' : 'Mute'}</button>}
                             {isAdmin && <MoreActions>
-                              <button className="btn btn-ghost btn-sm" onClick={() => quickCredit(u, 100000)}>+$1k</button>
-                              <button className="btn btn-ghost btn-sm" onClick={() => quickCredit(u, -100000)}>-$1k</button>
+                              <button className="btn btn-ghost btn-sm" onClick={() => quickCredit(u, 100000)}>+1,000</button>
+                              <button className="btn btn-ghost btn-sm" onClick={() => quickCredit(u, -100000)}>−1,000</button>
                               {u.id !== user?.id && <button className="btn btn-ghost btn-sm" onClick={() => setBanning(u)}>{u.banned ? 'Unban' : 'Ban'}</button>}
                               {!u.is_admin && <button className="btn btn-ghost btn-sm" onClick={() => setStaffing(u)}>{u.staff_role ? 'Change staff role' : 'Make staff'}</button>}
                               {!isLastAdmin(u) && <button className="btn btn-ghost btn-sm" onClick={() => toggleAdmin(u)}>{u.is_admin ? 'Revoke admin' : 'Make admin'}</button>}
@@ -1031,7 +1032,7 @@ export function Admin() {
                             {t.chip_economy ? <span className="own-badge ok">Cash Chip</span> : null}
                           </div>
                         </td>
-                        <td>{money(t.sb)} / {money(t.bb)}</td>
+                        <td>{playMoney(t.sb)} / {playMoney(t.bb)}</td>
                         <td>{t.seats}</td>
                         <td>{!liveTables ? <span className="muted">Live status unavailable</span> : live ? <span className="own-badge ok">{live.players} seated · H#{live.hand}</span> : <span className="muted">Idle</span>}</td>
                         <td>{t.enabled ? <span className="tag live">On</span> : <span className="tag red">Off</span>}</td>
@@ -1143,8 +1144,8 @@ export function Admin() {
                             {t.play_money ? <span className="own-badge">Play Money</span> : null}
                           </div>
                         </td>
-                        <td className="gold">{t.play_money ? tournamentMoney(t, t.buyin + t.fee) : money(t.buyin + t.fee)}</td>
-                        <td>{t.play_money ? tournamentMoney(t, t.gtd, true) : money(t.gtd, true)}</td>
+                        <td className="gold">{tournamentMoney(t, t.buyin + t.fee)}</td>
+                        <td>{tournamentMoney(t, t.gtd, true)}</td>
                         <td>{t.entrants}</td>
                         <td className="muted">{new Date(t.start_at).toLocaleString('en-GB')}</td>
                         <td><span className={'tag ' + (t.status === 'running' ? 'live' : 'reg')}>{t.status}</span>{!t.enabled && <span className="tag red">Off</span>}</td>
@@ -1189,7 +1190,7 @@ export function Admin() {
                     {missions.map((m) => (
                       <tr key={m.id}>
                         <td className="muted">{m.id}</td><td>{m.title}</td><td>{m.goal}</td><td>{m.progress}</td>
-                        <td className="gold">{m.reward_kind === 'USD' ? money(m.reward) : `${m.reward_kind} ${m.reward}`}</td>
+                        <td className="gold">{walletAmount(m.reward_kind, m.reward)} {walletName(m.reward_kind)}</td>
                         <td>{m.claimed ? 'Yes' : 'No'}</td>
                         <td>{m.active ? <span className="tag live">On</span> : <span className="tag red">Off</span>}</td>
                         <td>
@@ -1282,7 +1283,7 @@ export function Admin() {
             <>
               <h2 className="admin-title">Announcements</h2>
               <div className="admin-card">
-                <p className="muted small">Send a message to the lobby chat or the table chat of a running table.</p>
+                <p className="muted small">Send a message to the lobby chat. Every player there sees it.</p>
                 <div className="row">
                   <input className="admin-input" style={{ flex: 1 }} placeholder="Announcement text…" value={notice} onChange={(e) => setNotice(e.target.value)} />
                   <button className="btn btn-red" onClick={async () => { if (!notice.trim()) return; try { await api.admin.chat(notice); setNotice(''); toast({ kind: 'success', title: 'Announcement sent' }); } catch (e: any) { toast({ kind: 'error', title: 'Announcement not sent', body: e.message }); } }}>Send</button>
@@ -1298,16 +1299,16 @@ export function Admin() {
       {editing && (
         <div className={"modal-backdrop" + (editing.preset === 'play_flip_go' ? ' flip-go-create-backdrop' : '')} onClick={closeDraft}>
           <div className={"modal wide" + (editing.kind === 'satelliteTarget' ? ' satellite-target-modal' : '') + (editing.preset === 'play_flip_go' ? ' flip-go-create-modal' : '')} onClick={(e) => e.stopPropagation()}>
-            <div className="modal-head"><h3>{editing.kind === 'satelliteTarget' ? 'Satellite destination' : `Edit ${editing.kind}`}</h3><button className="title-icon" onClick={closeDraft}>✕</button></div>
+            <div className="modal-head"><h3>{formTitle(editing.kind, !local.id)}</h3><button className="title-icon" onClick={closeDraft}>✕</button></div>
             <div className="modal-body">
               {editing.kind === 'table' && (
                 <div className="admin-form">
                   {['name', 'category', 'speed'].map((f) => (
-                    <Field key={f} label={f}><input className="admin-input" value={local[f] ?? ''} onChange={(e) => setLocal({ ...local, [f]: e.target.value })} /></Field>
+                    <Field key={f} label={f[0].toUpperCase() + f.slice(1)}><input className="admin-input" value={local[f] ?? ''} onChange={(e) => setLocal({ ...local, [f]: e.target.value })} /></Field>
                   ))}
-                  <Field label="game"><select className="admin-select" value={local.game ?? ''} onChange={(e) => setLocal({ ...local, game: e.target.value })}>{!['holdem', 'omaha', 'omaha5', 'shortdeck', 'rush', 'rushplo', 'aof'].includes(local.game) && local.game && <option value={local.game}>{local.game} (existing)</option>}<option value="holdem">Hold'em</option><option value="omaha">PLO 4</option><option value="omaha5">PLO 5</option><option value="shortdeck">Short Deck</option><option value="rush">Rush</option><option value="rushplo">Rush PLO</option><option value="aof">All-in or Fold</option></select></Field>
+                  <Field label="Game"><select className="admin-select" value={local.game ?? ''} onChange={(e) => setLocal({ ...local, game: e.target.value })}>{!['holdem', 'omaha', 'omaha5', 'shortdeck', 'rush', 'rushplo', 'aof'].includes(local.game) && local.game && <option value={local.game}>{local.game} (existing)</option>}<option value="holdem">Hold'em</option><option value="omaha">PLO 4</option><option value="omaha5">PLO 5</option><option value="shortdeck">Short Deck</option><option value="rush">Rush</option><option value="rushplo">Rush PLO</option><option value="aof">All-in or Fold</option></select></Field>
                   {['sb', 'bb', 'ante', 'min_buyin', 'max_buyin', 'seats'].map((f) => (
-                    <Field key={f} label={`${f} (cents where money)`}><input className="admin-input" type="number" min={editing.preset==='play_flip_go'?(f==='buyin'?1:f==='max_players'?2:0):undefined} step={1} value={local[f] ?? 0} onChange={(e) => setLocal({ ...local, [f]: Number(e.target.value) })} /></Field>
+                    <Field key={f} label={fieldLabel('table', f, local)}><input className="admin-input" type="number" min={editing.preset==='play_flip_go'?(f==='buyin'?1:f==='max_players'?2:0):undefined} step={1} value={local[f] ?? 0} onChange={(e) => setLocal({ ...local, [f]: Number(e.target.value) })} /></Field>
                   ))}
                   <Field label="Action time (s, 5-300; blank = 15)"><input className="admin-input" type="number" min={5} max={300} value={local.action_seconds ?? ''} onChange={(e) => setLocal({ ...local, action_seconds: e.target.value === '' ? null : Number(e.target.value) })} /></Field>
                   <Field label="Featured"><input type="checkbox" checked={!!local.featured} onChange={(e) => setLocal({ ...local, featured: e.target.checked })} /></Field>
@@ -1321,8 +1322,8 @@ export function Admin() {
                   {editing.preset === 'play_mystery_battle' && <div className="admin-note">Fixed preset: 92 prize contribution + 8 fee, 18 players, 1,000 starting chips. Eight final-table envelopes total 756 PLAY; places pay 400 / 300 / 200 PLAY.</div>}
                   {editing.preset === 'play_short_deck_pko' && <div className="admin-note">Fixed preset: 994 entry + 86 fee, 500 bounty, 144 seats. Settlement uses Play Money Short Deck PKO rules.</div>}
                   <Field label="Name"><input className="admin-input" value={local.name ?? ''} onChange={(e) => setLocal({ ...local, name: e.target.value })} /></Field>
-                  {(editing.preset === 'play_mystery_battle' || editing.preset === 'play_holdem_pko' ? [] : editing.preset === 'play_flip_go' ? ['buyin','fee','gtd','max_players'] : ['buyin', 'fee', 'gtd', 'entrants', 'starting_stack', 'blind_speed', 'late_reg', 'bounty']).map((f) => (
-                    <Field key={f} label={f==='buyin'&&editing.preset==='play_flip_go'?'Prize contribution per stack':f==='fee'&&editing.preset==='play_flip_go'?'Fee per stack':f==='gtd'?'Guaranteed prize pool':f==='max_players'?'Seats per flight':f.replace(/_/g, ' ')}><input className="admin-input" type="number" min={editing.preset==='play_flip_go'?(f==='buyin'?1:f==='max_players'?2:0):undefined} step={1} value={local[f] ?? 0} onChange={(e) => setLocal({ ...local, [f]: Number(e.target.value) })} /></Field>
+                  {(editing.preset === 'play_mystery_battle' || editing.preset === 'play_holdem_pko' ? [] : editing.preset === 'play_flip_go' ? ['buyin','fee','gtd','max_players'] : ['buyin', 'fee', 'gtd', 'starting_stack', 'blind_speed', 'late_reg', 'bounty']).map((f) => (
+                    <Field key={f} label={fieldLabel('tourney', f, local)}><input className="admin-input" type="number" min={editing.preset==='play_flip_go'?(f==='buyin'?1:f==='max_players'?2:0):undefined} step={1} value={local[f] ?? 0} onChange={(e) => setLocal({ ...local, [f]: Number(e.target.value) })} /></Field>
                   ))}
                   <Field label="Start (local time)"><input className="admin-input" type="datetime-local" value={local.start_at ?? ''} onChange={(e) => setLocal({ ...local, start_at: e.target.value })} /></Field>
                   {editing.preset === 'play_flip_go' && <FlipGoPrizeTablesEditor value={local.go_prize_tables} onChange={(go_prize_tables) => setLocal({ ...local, go_prize_tables })} />}
@@ -1359,15 +1360,15 @@ export function Admin() {
                   <Field label="Title"><input className="admin-input" value={local.title ?? ''} onChange={(e) => setLocal({ ...local, title: e.target.value })} /></Field>
                   <Field label="Description"><input className="admin-input" value={local.description ?? ''} onChange={(e) => setLocal({ ...local, description: e.target.value })} /></Field>
                   <Field label="Goal"><input className="admin-input" type="number" value={local.goal ?? 1} onChange={(e) => setLocal({ ...local, goal: Number(e.target.value) })} /></Field>
-                  <Field label="Reward"><input className="admin-input" type="number" value={local.reward ?? 100} onChange={(e) => setLocal({ ...local, reward: Number(e.target.value) })} /></Field>
-                  <Field label="Reward kind"><select className="admin-select" value={local.reward_kind} onChange={(e) => setLocal({ ...local, reward_kind: e.target.value })}><option>USD</option><option>PLAY</option><option>TICKET</option><option>GEM</option></select></Field>
+                  <Field label={`Reward (${walletAmount(local.reward_kind, Number(local.reward) || 0)} ${walletName(local.reward_kind)})`}><input className="admin-input" type="number" value={local.reward ?? 100} onChange={(e) => setLocal({ ...local, reward: Number(e.target.value) })} /></Field>
+                  <Field label="Reward kind"><select className="admin-select" value={local.reward_kind} onChange={(e) => setLocal({ ...local, reward_kind: e.target.value })}><option value="USD">Play Money (in cents)</option><option value="PLAY">Play Money (whole)</option><option value="TICKET">Tickets</option><option value="GEM">Gems</option></select></Field>
                   <Field label="Active"><input type="checkbox" checked={local.active !== false} onChange={(e) => setLocal({ ...local, active: e.target.checked })} /></Field>
                 </div>
               )}
             </div>
             <div className="modal-foot">
-              <button className="btn btn-dark" onClick={closeDraft}>Cancel</button>
-              <button
+              <button className="btn btn-dark" onClick={closeDraft}>{editing.kind === 'tourneyAudit' ? 'Close' : 'Cancel'}</button>
+              {editing.kind !== 'tourneyAudit' && <button
                 className="btn btn-red"
                 onClick={() => {
                   if (editing.kind === 'table') saveTable();
@@ -1375,7 +1376,7 @@ export function Admin() {
                   else if (editing.kind === 'satelliteTarget') bindSatelliteTarget();
                   else if (editing.kind === 'mission') saveMission();
                 }}
-              >Save</button>
+              >Save</button>}
             </div>
           </div>
         </div>
@@ -1391,7 +1392,7 @@ export function Admin() {
               <div className="own-kpis">
                 <div className="own-kpi"><span>Status</span><b>{liveTableModal.live?.running ? 'Running' : 'Idle'}</b></div>
                 <div className="own-kpi"><span>Hand / Street</span><b>#{liveTableModal.live?.handNo ?? 0} · {liveTableModal.live?.street || 'idle'}</b></div>
-                <div className="own-kpi"><span>Pot</span><b>{money(liveTableModal.live?.pot || 0)}</b></div>
+                <div className="own-kpi"><span>Pot</span><b>{playMoney(liveTableModal.live?.pot || 0)}</b></div>
                 <div className="own-kpi"><span>Connections</span><b>{liveTableModal.live?.connections ?? 0}</b></div>
               </div>
               {liveTableModal.table?.financialError || liveTableModal.live?.financialError ? (
@@ -1413,7 +1414,7 @@ export function Admin() {
                       <tr key={s.seat}>
                         <td>#{s.seat}</td>
                         <td>{s.nick} {s.isBot ? <span className="own-badge">Bot</span> : <span className="muted small">(#{s.id})</span>}</td>
-                        <td>{money(s.stack || 0)}</td>
+                        <td>{playMoney(s.stack || 0)}</td>
                         <td className="muted small">{s.inHand ? 'In hand' : s.sittingOut ? 'Sitting out' : s.away ? 'Away' : 'Ready'}</td>
                         <td>
                           <button type="button" className="btn btn-ghost btn-sm" disabled={opsBusy} onClick={async () => {

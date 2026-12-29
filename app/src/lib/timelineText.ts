@@ -33,6 +33,17 @@ export const amountText = (currency: string, amount: number) => {
   return amount > 0 ? `+${text}` : text;
 };
 
+/** What the ledger's currency codes mean to a person. "USD" and "PLAY" are both the Play Money wallet. */
+const WALLET_NAMES: Record<string, string> = { USD: 'Play Money', PLAY: 'Play Money', TICKET: 'Tickets', GEM: 'Gems' };
+export const walletName = (currency: string) => WALLET_NAMES[currency] ?? currency;
+
+/** A ledger amount in its own unit: "USD" rows are in hundredths, "PLAY" rows are whole, tickets and gems are counts. */
+export const walletAmount = (currency: string, amount: number) => {
+  if (currency === 'USD') return playMoney(amount);
+  if (currency === 'PLAY') return playMoney(amount * 100);
+  return amount.toLocaleString(appLocale());
+};
+
 type Change = { from: unknown; to: unknown };
 
 /** What an audit row recorded: its changed fields, or its text as it was written. */

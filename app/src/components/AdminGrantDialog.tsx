@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { api, money, type User } from '../lib/api';
+import { api, type User } from '../lib/api';
+import { playMoney } from '../lib/tournamentMoney';
 import { GRANT_REASON_MAX, grantReasonError, normalizeGrantReason } from '../lib/grantReason';
 
 interface AdminGrantDialogProps {
@@ -38,7 +39,7 @@ export function AdminGrantDialog({ user, amount, onDone, onCancel, onError }: Ad
   return (
     <div className="modal-backdrop" onClick={onCancel}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-head"><h3>{amount > 0 ? 'Credit' : 'Debit'} {money(Math.abs(amount))} · {user.nick}</h3></div>
+        <div className="modal-head"><h3>{amount > 0 ? 'Credit' : 'Debit'} {playMoney(Math.abs(amount))} Play Money · {user.nick}</h3></div>
         <div className="modal-body">
           <label className="muted small" htmlFor="grant-reason">Reason (required, recorded in the ledger and audit log)</label>
           <textarea id="grant-reason" className="admin-input" rows={3} maxLength={GRANT_REASON_MAX + 20}
