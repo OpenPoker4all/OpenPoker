@@ -246,7 +246,7 @@ test('the free-week questions and the access notice are shown in the player\'s l
   // A table name is text: it is never read as a template or a replacement pattern.
   assert.equal(freeWeekHostConfirm('cash', '{name} $& {id}'), `Create table “{name} $& {id}”? It is free during your Organizer free week. ${FREE_WEEK_HOURS_AFTER}`);
   for (const [file, call] of [['../src/components/OrganizerBilling.tsx', /freeWeekClaimConfirm\(account\.organizer_free_week\?\.days \?\? 7, t\)/], ['../src/components/OrganizerSuperAdminBanner.tsx', /freeWeekClaimConfirm\(freeWeek\.days, t\)/]]) {
-    assert.match(read(file), /const \{ t \} = useI18n\(\);/, file);
+    assert.match(read(file), /const \{ t(?:, lang)? \} = useI18n\(\);/, file);
     assert.match(read(file), call, file);
   }
   assert.match(read('../src/pages/Lobby.tsx'), /const \{ t \} = useI18n\(\);/);
