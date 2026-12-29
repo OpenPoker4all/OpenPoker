@@ -71,7 +71,7 @@ test('an invitation the storage refuses to save is still sent from this page', (
 test('Tournaments sends the account an invitation was kept for, so the server can refuse another', () => {
   const page = fs.readFileSync(path.join(SRC, 'pages/Tournaments.tsx'), 'utf8');
   const api = fs.readFileSync(path.join(SRC, 'lib/api.ts'), 'utf8');
-  assert.match(page, /await api\.registerTourney\(t\.id, invite \? \{ token: invite, holder: user\.id \} : undefined, entry, startStacks\);/);
+  assert.match(page, /await api\.registerTourney\(t\.id, invite \? \{ token: invite, holder: user\.id \} : undefined, entry, startStacks, t\.entryTicket\?\.id\);/);
   assert.match(api, /registerTourney: \(id: string, invite\?: \{ token: string; holder: number \}/);
   assert.match(api, /\.\.\.\(invite \? \{ invite: invite\.token, inviteHolder: invite\.holder \} : \{\}\)/);
 });
