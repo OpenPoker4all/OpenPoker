@@ -8,6 +8,7 @@
  */
 import { DAY_MS } from './campaign-rules.js';
 import { handRowBefore, sqlTime } from './hand-rows.js';
+import { IS_PLAYER } from './people.js';
 
 /** A player without a hand for this long before the start counts as returned when they play again. */
 export const AWAY_DAYS = 14;
@@ -45,9 +46,8 @@ export function createCampaigns({ db, pay, tournamentRun, notify = () => {}, now
   const saveProgress = db.prepare('UPDATE campaign_players SET hands = hands + ?, progress = ? WHERE campaign_id = ? AND user_id = ?');
   const savePaid = db.prepare('UPDATE campaign_players SET rewards = rewards + 1, paid = paid + ?, progress = 0 WHERE campaign_id = ? AND user_id = ?');
   const audit = db.prepare('INSERT INTO audit_log (actor, action, detail) VALUES (?,?,?)');
-  const GUEST = `guest_${'[0-9a-f]'.repeat(8)}-${'[0-9a-f]'.repeat(3)}`;
-  // Rewards are for players: not for bots (their password is no salted hash), not for guests (anyone can make many), nor for those who can start a campaign or help run one.
-  const PERSON = `u.deleted_at IS NULL AND u.banned = 0 AND u.is_admin = 0 AND u.staff_role IS NULL AND instr(u.password, ':') > 0 AND u.login NOT GLOB '${GUEST}'`;
+  // Rewards are for players, not for those who can start a campaign or help run one.
+  const PERSON = `u.banned = 0 AND ${IS_PLAYER}`;
   const isPerson = db.prepare(`SELECT 1 FROM users u WHERE u.id = ? AND ${PERSON}`);
   const PLAYED = 'EXISTS (SELECT 1 FROM hand_players p WHERE p.user_id = u.id AND p.hand_row > $from AND p.hand_row <= $to)';
   const AUDIENCE = {

@@ -9,6 +9,8 @@
  *
  * It only reads, and runs on its own thread (database-files.js).
  */
+import { IS_BOT } from './people.js';
+
 export const WINDOW_DAYS = 7;
 export const RULES = Object.freeze({
   flowHands: 8, flowShare: 0.9, flowBigBlinds: 100, // Hands with chips between them, the share that went one way, and how much.
@@ -89,7 +91,7 @@ export function readFairPlay(db, { now, days = WINDOW_DAYS }) {
   const since = new Date(now - days * 86_400_000).toISOString().replace('T', ' ').slice(0, 19);
   db.exec('BEGIN');
   try {
-    const bots = new Set(db.prepare("SELECT id FROM users WHERE instr(password, ':') = 0").all().map(({ id }) => id));
+    const bots = new Set(db.prepare(`SELECT u.id FROM users u WHERE ${IS_BOT}`).all().map(({ id }) => id));
     const cleared = new Map(db.prepare('SELECT kind, user_a, user_b, MAX(up_to_hand) AS hand FROM fair_signals WHERE up_to_hand IS NOT NULL GROUP BY kind, user_a, user_b').all()
       .map((row) => [`${row.kind}:${row.user_a}:${row.user_b}`, row.hand]));
     const connected = new Set(db.prepare('SELECT user_a, user_b FROM shared_seats').all().map((row) => `${row.user_a}:${row.user_b}`));

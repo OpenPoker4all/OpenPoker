@@ -43,7 +43,7 @@
 .own-diag-ok { background: #13271c; border: 1px solid #2c6a47; color: #a7eec2; }
 .own-diag-warn { background: #2d181a; border: 1px solid #8c3d43; color: #ffc5c5; }
 
-.own-badge { display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 600; border: 1px solid #3a3b42; background: #1d1e24; color: #d6d3cb; }
+.own-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 600; border: 1px solid #3a3b42; background: #1d1e24; color: #d6d3cb; }
 .own-badge.ok { border-color: #2f7d52; background: #12291c; color: #8be8b3; }
 .own-badge.warn { border-color: #a87b29; background: #2c2210; color: #f5d27b; }
 .own-badge.err { border-color: #9e3d42; background: #2d1316; color: #ffa6aa; }

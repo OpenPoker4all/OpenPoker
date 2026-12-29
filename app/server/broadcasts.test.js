@@ -16,6 +16,7 @@ function setup(t) {
   const db = new DatabaseSync(':memory:');
   t.after(() => db.close());
   db.exec(`CREATE TABLE users (id INTEGER PRIMARY KEY, login TEXT, nick TEXT, password TEXT, banned INTEGER DEFAULT 0, chat_muted INTEGER DEFAULT 0, is_admin INTEGER DEFAULT 0, staff_role TEXT, deleted_at TEXT, created_at TEXT);
+    CREATE TABLE play_rotation_bots (position INTEGER PRIMARY KEY, user_id INTEGER NOT NULL UNIQUE); INSERT INTO play_rotation_bots VALUES (0, 5);
     CREATE TABLE user_settings (user_id INTEGER PRIMARY KEY, json TEXT);
     CREATE TABLE direct_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, from_id INTEGER, to_id INTEGER, body TEXT, read_at TEXT);
     CREATE TABLE audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, actor TEXT, action TEXT, detail TEXT);
@@ -26,6 +27,7 @@ function setup(t) {
   add.run(2, 'helper', 'Helper', 'a:b', 0, 'support', 0);
   add.run(3, 'banned', 'Banned', 'a:b', 0, null, 1);
   add.run(4, 'bot', 'Bot', 'none', 0, null, 0);
+  add.run(5, 'old bot', 'OldBot', 'a:b', 0, null, 0);
   for (let id = 10; id < 10 + PLAYERS; id += 1) add.run(id, `p${id}`, `P${id}`, 'a:b', 0, null, 0);
   const language = (id, code) => db.prepare('INSERT INTO user_settings VALUES (?, ?)').run(id, JSON.stringify({ values: { 'ggpoker.language': code } }));
   language(10, 'ro'); language(11, 'de'); db.prepare("INSERT INTO user_settings VALUES (12, 'not json')").run();
@@ -53,7 +55,7 @@ test('everyone gets it once, in their language, across steps and a restart', asy
   assert.deepEqual([done.status, done.delivered, done.read], ['sent', PLAYERS, 0]);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM direct_messages').get().n, PLAYERS);
   assert.deepEqual([bodyTo(db, 10), bodyTo(db, 11), bodyTo(db, 12)], [['Salut'], ['Hi'], ['Hi']]);
-  for (const id of [1, 2, 3, 4]) assert.deepEqual(bodyTo(db, id), [], `account ${id}`);
+  for (const id of [1, 2, 3, 4, 5]) assert.deepEqual(bodyTo(db, id), [], `account ${id}`);
   assert.equal(told.length, PLAYERS);
   db.prepare("UPDATE direct_messages SET read_at = 'now' WHERE to_id < 13").run();
   assert.equal((await first()).read, 3);

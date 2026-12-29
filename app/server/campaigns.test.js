@@ -20,6 +20,7 @@ const draft = (extra = {}) => ({ title: 'June hands', goal_kind: 'hands', goal: 
 function site() {
   const db = new DatabaseSync(':memory:');
   db.exec(`CREATE TABLE users (id INTEGER PRIMARY KEY, login TEXT, password TEXT, created_at TEXT, banned INTEGER DEFAULT 0, is_admin INTEGER DEFAULT 0, staff_role TEXT, deleted_at TEXT);
+    CREATE TABLE play_rotation_bots (position INTEGER PRIMARY KEY, user_id INTEGER NOT NULL UNIQUE);
     CREATE TABLE hands (id INTEGER PRIMARY KEY AUTOINCREMENT, hand_id TEXT, players TEXT, created_at TEXT);
     CREATE TABLE audit_log (id INTEGER PRIMARY KEY, actor TEXT, action TEXT, detail TEXT);`);
   ensureHandIndex(db);
@@ -44,6 +45,16 @@ function site() {
   const hand = (playerIds, extra) => engine.onHand({ playerIds: [playerIds].flat(), ...extra });
   return { db, clock, paid, notes, runs, engine, user, play, run, hand };
 }
+
+test('a bot of the scheduled tournaments is not paid and not counted, whatever its password looks like', () => {
+  const s = site();
+  [1, 2].forEach((id) => s.user(id));
+  s.db.exec('INSERT INTO play_rotation_bots VALUES (0, 2)');
+  s.run({ goal_kind: 'wins', goal: 1, per_player: 5 });
+  s.hand([1, 2], { winnerIds: [1, 2] });
+  assert.deepEqual(s.paid.map((row) => row.userId), [1]);
+  assert.equal(s.engine.reach({ audience: 'everyone', audience_days: 0, audience_players: '' }), 1);
+});
 
 test('everyone who takes part of a pot has won, and a guest or someone made staff is not paid', () => {
   const s = site();
