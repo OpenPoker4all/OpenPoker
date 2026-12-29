@@ -48,7 +48,6 @@
   "Run doctor first; fix its reported Node, pnpm or dependency mismatch.": "Nejprve spusťte doctor; opravte nahlášený nesoulad Node, pnpm nebo závislostí.",
   "Open a ready-for-review PR to main and wait for exact-head CI.": "Otevřete PR připravený ke kontrole do main a počkejte na CI přesného commitu.",
   "Register the publisher profile below; ordinary source PRs remain free.": "Zaregistrujte níže profil vydavatele; běžné zdrojové PR zůstávají zdarma.",
-  "A paid offer requires an admin price after publication. Eligible sales incur 20% commission. Approval and earnings are not guaranteed.": "Placená nabídka vyžaduje cenu od správce po zveřejnění. Způsobilé prodeje nesou 20% provizi. Schválení ani výdělky nejsou zaručeny.",
   "Verify the merged release registration.": "Po sloučení zkontrolujte registraci.",
   "Keep the submitted head green and await maintainer merge.": "Udržte CI úspěšné a vyčkejte sloučení.",
   "Push fixes, rerun CI, then submit the new head as a new record.": "Opravte chyby, zopakujte CI a odešlete novou revizi.",
@@ -83,5 +82,19 @@
   "Current service pricing and account balances could not be loaded. Paid creation is unavailable.": "Stav není dostupný · Chybí ceny nebo zůstatky. Před platbou obnovte stránku.",
   "Loading current service pricing, balance and fee-credit coverage… Paid creation stays unavailable until this finishes.": "Načítání…",
   "Available fee credits": "Dostupné kredity na poplatky",
-  "Paid hosting cost review": "Přehled nákladů na placené pořádání"
+  "Paid hosting cost review": "Přehled nákladů na placené pořádání",
+  "Membership and publisher approval do not automatically publish a plugin or create a paid offer. An admin must explicitly record a price after publication. A completed eligible sale carries a 20% platform commission; approval, sales, and earnings are not guaranteed.": "Členství a schválení vydavatele automaticky nezveřejní plugin, nevytvoří placenou nabídku ani nezaručí prodej. Placená nabídka vyžaduje cenu od správce po zveřejnění. Způsobilé prodeje nesou 20% provizi. Schválení ani výdělky nejsou zaručeny.",
+  "One calendar month, manual renewal. Local tests are free. Submission requires membership and an approved publisher. Commission credits are separate.": "Kalendářní měsíc, ruční obnova. Místní testy zdarma. Odeslání vyžaduje členství a schváleného vydavatele. Provize zvlášť.",
+  "Service credit billing is not active on this installation. Debit controls are disabled and existing hosting continues in legacy mode.": "Účtování vypnuto. Bez srážek. Hry pokračují.",
+  "Owner access · Organizer, Creator, Squeeze 3D and hosting fees are covered. Your credits stay available for other purchases.": "Vlastník má v ceně pořadatele, tvůrce, Squeeze 3D a hosting. Kredity zůstávají.",
+  "Service credits are your platform balance in US dollars (1 credit = $1). They pay for memberships and game hosting fees. They are not Cash Chips or Play Money chips.": "1 kredit na služby = $1 za členství a hosting, odděleně od cash žetonů a herních peněz.",
+  "Renew for one month": "Obnovit na měsíc",
+  "Activate for one month": "Aktivovat na měsíc",
+  "Minimum top-up": "Minimální dobití",
+  "NervixPay top-ups are not configured. Contact support before paying.": "Dobíjení NervixPay není nastaveno. Před platbou kontaktujte podporu.",
+  "Individuals and companies can register a publisher profile with a NervixPay merchant account, then track review status and commission credits here.": "Jednotlivci a firmy se mohou registrovat s účtem obchodníka NervixPay a sledovat kontrolu i kredity na provize.",
+  "Register your publisher profile and merchant account.": "Registrujte vydavatele a účet obchodníka.",
+  "The team reviews the publisher and the offer.": "Tým posoudí vydavatele i nabídku.",
+  "Credits cover the 20% platform commission on eligible orders.": "Kredity hradí provizi 20% za způsobilé objednávky.",
+  "Build and test free in Play Money, then submit the verified PR from Creator Studio. Registration does not publish a plugin or guarantee approval or earnings. New listings use quote and manual access until a paid offer and settlement are configured.": "Testujte zdarma s herními penězi a odešlete ověřený PR ze studia. Registrace nic nezveřejní a nezaručí schválení ani příjmy. Do nastavení nabídky a vypořádání platí cena na dotaz a ruční přístup."
 }

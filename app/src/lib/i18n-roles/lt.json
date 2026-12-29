@@ -48,7 +48,6 @@
   "Run doctor first; fix its reported Node, pnpm or dependency mismatch.": "Pirmiausia paleiskite doctor; ištaisykite nurodytą Node, pnpm ar priklausomybių neatitikimą.",
   "Open a ready-for-review PR to main and wait for exact-head CI.": "Atidarykite peržiūrai paruoštą PR į main ir palaukite tikslaus commit CI.",
   "Register the publisher profile below; ordinary source PRs remain free.": "Užregistruokite leidėjo profilį žemiau; įprasti šaltinio PR lieka nemokami.",
-  "A paid offer requires an admin price after publication. Eligible sales incur 20% commission. Approval and earnings are not guaranteed.": "Mokamam pasiūlymui po publikavimo reikia administratoriaus nustatytos kainos. Tinkamiems pardavimams taikomas 20% komisinis. Patvirtinimas ir pajamos negarantuojami.",
   "Verify the merged release registration.": "Patikrinkite registraciją sujungę.",
   "Keep the submitted head green and await maintainer merge.": "Išlaikykite sėkmingą CI ir laukite sujungimo.",
   "Push fixes, rerun CI, then submit the new head as a new record.": "Pataisykite, pakartokite CI ir pateikite naują versiją.",
@@ -83,5 +82,19 @@
   "Current service pricing and account balances could not be loaded. Paid creation is unavailable.": "Būsena nepasiekiama · Kainos ar likučiai nepasiekiami. Atnaujinkite prieš mokėdami.",
   "Loading current service pricing, balance and fee-credit coverage… Paid creation stays unavailable until this finishes.": "Kraunama…",
   "Available fee credits": "Turimi mokesčių kreditai",
-  "Paid hosting cost review": "Mokamo organizavimo išlaidos"
+  "Paid hosting cost review": "Mokamo organizavimo išlaidos",
+  "Membership and publisher approval do not automatically publish a plugin or create a paid offer. An admin must explicitly record a price after publication. A completed eligible sale carries a 20% platform commission; approval, sales, and earnings are not guaranteed.": "Narystė ir leidėjo patvirtinimas automatiškai nepaskelbia papildinio, nesukuria mokamo pasiūlymo ir negarantuoja pardavimų. Mokamam pasiūlymui po publikavimo reikia administratoriaus nustatytos kainos. Tinkamiems pardavimams taikomas 20% komisinis. Patvirtinimas ir pajamos negarantuojami.",
+  "One calendar month, manual renewal. Local tests are free. Submission requires membership and an approved publisher. Commission credits are separate.": "Kalendorinis mėnuo, rankinis pratęsimas. Vietiniai testai nemokami. Pateikimui reikia narystės ir patvirtinto leidėjo. Komisiniai atskirai.",
+  "Service credit billing is not active on this installation. Debit controls are disabled and existing hosting continues in legacy mode.": "Apmokestinimas išjungtas. Nurašymų nėra. Žaidimai tęsiami.",
+  "Owner access · Organizer, Creator, Squeeze 3D and hosting fees are covered. Your credits stay available for other purchases.": "Savininkui įskaičiuoti organizatorius, kūrėjas, Squeeze 3D ir rengimas. Kreditai lieka.",
+  "Service credits are your platform balance in US dollars (1 credit = $1). They pay for memberships and game hosting fees. They are not Cash Chips or Play Money chips.": "1 paslaugų kreditas = $1 narystei ir rengimui, atskirai nuo grynųjų žetonų ir žaidimo pinigų.",
+  "Renew for one month": "Pratęsti mėnesiui",
+  "Activate for one month": "Aktyvinti mėnesiui",
+  "Minimum top-up": "Mažiausias papildymas",
+  "NervixPay top-ups are not configured. Contact support before paying.": "NervixPay papildymas nesukonfigūruotas. Prieš mokėdami kreipkitės pagalbos.",
+  "Individuals and companies can register a publisher profile with a NervixPay merchant account, then track review status and commission credits here.": "Asmenys ir įmonės gali registruotis su NervixPay prekybininko paskyra ir sekti peržiūrą bei komisinių kreditus.",
+  "Register your publisher profile and merchant account.": "Registruokite leidėjo profilį ir prekybininko paskyrą.",
+  "The team reviews the publisher and the offer.": "Komanda peržiūri leidėją ir pasiūlymą.",
+  "Credits cover the 20% platform commission on eligible orders.": "Kreditai dengia 20% komisinį mokestį tinkamiems užsakymams.",
+  "Build and test free in Play Money, then submit the verified PR from Creator Studio. Registration does not publish a plugin or guarantee approval or earnings. New listings use quote and manual access until a paid offer and settlement are configured.": "Nemokamai bandykite žaidimo pinigais ir pateikite patikrintą PR studijoje. Registracija neskelbia ir negarantuoja patvirtinimo ar pajamų. Iki pasiūlymo ir atsiskaitymo nustatymo kaina pagal užklausą, prieiga rankinė."
 }

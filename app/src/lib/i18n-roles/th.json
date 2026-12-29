@@ -48,7 +48,6 @@
   "Run doctor first; fix its reported Node, pnpm or dependency mismatch.": "เรียกใช้ doctor ก่อน แก้ความไม่ตรงกันของ Node, pnpm หรือการพึ่งพาที่รายงาน",
   "Open a ready-for-review PR to main and wait for exact-head CI.": "เปิด PR ที่พร้อมตรวจสอบไปยัง main และรอ CI ของคอมมิตที่ตรงกัน",
   "Register the publisher profile below; ordinary source PRs remain free.": "ลงทะเบียนโปรไฟล์ผู้เผยแพร่ด้านล่าง PR ซอร์สทั่วไปยังฟรี",
-  "A paid offer requires an admin price after publication. Eligible sales incur 20% commission. Approval and earnings are not guaranteed.": "ข้อเสนอแบบชำระเงินต้องให้ผู้ดูแลกำหนดราคาหลังเผยแพร่ ยอดขายที่เข้าเกณฑ์มีค่าคอมมิชชัน 20% ไม่รับประกันการอนุมัติหรือรายได้",
   "Verify the merged release registration.": "ตรวจการลงทะเบียนรุ่นที่รวมแล้ว",
   "Keep the submitted head green and await maintainer merge.": "รักษา CI ให้ผ่านและรอรวม",
   "Push fixes, rerun CI, then submit the new head as a new record.": "แก้ไข รัน CI ใหม่แล้วส่งรุ่นใหม่",
@@ -83,5 +82,19 @@
   "Current service pricing and account balances could not be loaded. Paid creation is unavailable.": "ไม่พบสถานะ · ไม่มีข้อมูลราคาหรือยอดเงิน รีเฟรชก่อนชำระเงิน",
   "Loading current service pricing, balance and fee-credit coverage… Paid creation stays unavailable until this finishes.": "กำลังโหลด…",
   "Available fee credits": "เครดิตค่าธรรมเนียมที่ใช้ได้",
-  "Paid hosting cost review": "ตรวจสอบค่าใช้จ่ายการจัดเกม"
+  "Paid hosting cost review": "ตรวจสอบค่าใช้จ่ายการจัดเกม",
+  "Membership and publisher approval do not automatically publish a plugin or create a paid offer. An admin must explicitly record a price after publication. A completed eligible sale carries a 20% platform commission; approval, sales, and earnings are not guaranteed.": "การเป็นสมาชิกและการอนุมัติผู้เผยแพร่ไม่ทำให้เผยแพร่ปลั๊กอินหรือสร้างข้อเสนอแบบชำระเงินโดยอัตโนมัติ และไม่รับประกันยอดขาย ข้อเสนอแบบชำระเงินต้องให้ผู้ดูแลกำหนดราคาหลังเผยแพร่ ยอดขายที่เข้าเกณฑ์มีค่าคอมมิชชัน 20% ไม่รับประกันการอนุมัติหรือรายได้",
+  "One calendar month, manual renewal. Local tests are free. Submission requires membership and an approved publisher. Commission credits are separate.": "หนึ่งเดือนตามปฏิทิน ต่ออายุเอง ทดสอบในเครื่องฟรี การส่งต้องมีสมาชิกและผู้เผยแพร่ที่อนุมัติแล้ว เครดิตคอมมิชชันแยกต่างหาก",
+  "Service credit billing is not active on this installation. Debit controls are disabled and existing hosting continues in legacy mode.": "ปิดการเรียกเก็บเงิน ไม่หักยอด เกมเดิมดำเนินต่อ",
+  "Owner access · Organizer, Creator, Squeeze 3D and hosting fees are covered. Your credits stay available for other purchases.": "เจ้าของได้รับสิทธิ์ผู้จัด ผู้สร้าง Squeeze 3D และการจัดเกม เครดิตยังคงอยู่",
+  "Service credits are your platform balance in US dollars (1 credit = $1). They pay for memberships and game hosting fees. They are not Cash Chips or Play Money chips.": "เครดิตบริการ 1 หน่วย = $1 สำหรับสมาชิกและการจัดเกม แยกจากชิปเงินสดและเงินเล่น",
+  "Renew for one month": "ต่ออายุหนึ่งเดือน",
+  "Activate for one month": "เปิดใช้หนึ่งเดือน",
+  "Minimum top-up": "เติมขั้นต่ำ",
+  "NervixPay top-ups are not configured. Contact support before paying.": "ยังไม่ได้ตั้งค่าการเติม NervixPay ติดต่อฝ่ายช่วยเหลือก่อนชำระ",
+  "Individuals and companies can register a publisher profile with a NervixPay merchant account, then track review status and commission credits here.": "บุคคลและบริษัทลงทะเบียนด้วยบัญชีร้านค้า NervixPay แล้วติดตามการตรวจสอบและเครดิตคอมมิชชันได้",
+  "Register your publisher profile and merchant account.": "ลงทะเบียนโปรไฟล์ผู้เผยแพร่และบัญชีร้านค้า",
+  "The team reviews the publisher and the offer.": "ทีมตรวจผู้เผยแพร่และข้อเสนอ",
+  "Credits cover the 20% platform commission on eligible orders.": "เครดิตจ่ายค่าคอมมิชชันแพลตฟอร์ม 20% ในคำสั่งซื้อที่เข้าเกณฑ์",
+  "Build and test free in Play Money, then submit the verified PR from Creator Studio. Registration does not publish a plugin or guarantee approval or earnings. New listings use quote and manual access until a paid offer and settlement are configured.": "ทดสอบฟรีด้วยเงินเล่นแล้วส่ง PR ที่ตรวจแล้วจากสตูดิโอ การลงทะเบียนไม่เผยแพร่หรือรับประกันอนุมัติหรือรายได้ ขอราคาและอนุญาตด้วยตนเองจนตั้งค่าข้อเสนอและการชำระบัญชี"
 }

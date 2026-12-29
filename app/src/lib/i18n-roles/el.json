@@ -48,7 +48,6 @@
   "Run doctor first; fix its reported Node, pnpm or dependency mismatch.": "Εκτελέστε πρώτα το doctor· διορθώστε την αναφερόμενη ασυμφωνία Node, pnpm ή εξαρτήσεων.",
   "Open a ready-for-review PR to main and wait for exact-head CI.": "Ανοίξτε PR έτοιμο για έλεγχο προς main και περιμένετε CI για το ακριβές commit.",
   "Register the publisher profile below; ordinary source PRs remain free.": "Καταχωρίστε παρακάτω το προφίλ εκδότη· τα συνηθισμένα PR πηγαίου κώδικα παραμένουν δωρεάν.",
-  "A paid offer requires an admin price after publication. Eligible sales incur 20% commission. Approval and earnings are not guaranteed.": "Μια επί πληρωμή προσφορά απαιτεί τιμή από διαχειριστή μετά τη δημοσίευση. Οι επιλέξιμες πωλήσεις έχουν προμήθεια 20%. Η έγκριση και τα κέρδη δεν εγγυώνται.",
   "Verify the merged release registration.": "Ελέγξτε την καταχώριση μετά τη συγχώνευση.",
   "Keep the submitted head green and await maintainer merge.": "Διατηρήστε επιτυχές CI και περιμένετε συγχώνευση.",
   "Push fixes, rerun CI, then submit the new head as a new record.": "Διορθώστε, επαναλάβετε CI και υποβάλετε νέα έκδοση.",
@@ -83,5 +82,19 @@
   "Current service pricing and account balances could not be loaded. Paid creation is unavailable.": "Μη διαθέσιμη κατάσταση · Τιμές ή υπόλοιπα μη διαθέσιμα. Ανανεώστε πριν πληρώσετε.",
   "Loading current service pricing, balance and fee-credit coverage… Paid creation stays unavailable until this finishes.": "Φόρτωση…",
   "Available fee credits": "Διαθέσιμες πιστώσεις τελών",
-  "Paid hosting cost review": "Κόστος φιλοξενίας επί πληρωμή"
+  "Paid hosting cost review": "Κόστος φιλοξενίας επί πληρωμή",
+  "Membership and publisher approval do not automatically publish a plugin or create a paid offer. An admin must explicitly record a price after publication. A completed eligible sale carries a 20% platform commission; approval, sales, and earnings are not guaranteed.": "Η συνδρομή και η έγκριση εκδότη δεν δημοσιεύουν αυτόματα το πρόσθετο, δεν δημιουργούν προσφορά επί πληρωμή και δεν εγγυώνται πωλήσεις. Μια επί πληρωμή προσφορά απαιτεί τιμή από διαχειριστή μετά τη δημοσίευση. Οι επιλέξιμες πωλήσεις έχουν προμήθεια 20%. Η έγκριση και τα κέρδη δεν εγγυώνται.",
+  "One calendar month, manual renewal. Local tests are free. Submission requires membership and an approved publisher. Commission credits are separate.": "Ένας ημερολογιακός μήνας, χειροκίνητη ανανέωση. Δωρεάν τοπικές δοκιμές. Υποβολή με συνδρομή και εγκεκριμένο εκδότη. Χωριστές προμήθειες.",
+  "Service credit billing is not active on this installation. Debit controls are disabled and existing hosting continues in legacy mode.": "Χρέωση ανενεργή. Χωρίς παρακρατήσεις. Τα παιχνίδια συνεχίζονται.",
+  "Owner access · Organizer, Creator, Squeeze 3D and hosting fees are covered. Your credits stay available for other purchases.": "Ο ιδιοκτήτης καλύπτεται για διοργανωτή, δημιουργό, Squeeze 3D και φιλοξενία. Οι μονάδες παραμένουν.",
+  "Service credits are your platform balance in US dollars (1 credit = $1). They pay for memberships and game hosting fees. They are not Cash Chips or Play Money chips.": "1 μονάδα υπηρεσίας = $1 για συνδρομή και φιλοξενία, χωριστά από μάρκες μετρητών και εικονικά χρήματα.",
+  "Renew for one month": "Ανανέωση για έναν μήνα",
+  "Activate for one month": "Ενεργοποίηση για έναν μήνα",
+  "Minimum top-up": "Ελάχιστη αναπλήρωση",
+  "NervixPay top-ups are not configured. Contact support before paying.": "Η φόρτιση NervixPay δεν έχει ρυθμιστεί. Επικοινωνήστε με υποστήριξη πριν πληρώσετε.",
+  "Individuals and companies can register a publisher profile with a NervixPay merchant account, then track review status and commission credits here.": "Άτομα και εταιρείες εγγράφονται με εμπορικό λογαριασμό NervixPay και παρακολουθούν έλεγχο και πιστώσεις προμήθειας.",
+  "Register your publisher profile and merchant account.": "Καταχωρίστε προφίλ εκδότη και εμπορικό λογαριασμό.",
+  "The team reviews the publisher and the offer.": "Η ομάδα εξετάζει εκδότη και προσφορά.",
+  "Credits cover the 20% platform commission on eligible orders.": "Οι πιστώσεις καλύπτουν προμήθεια 20% σε επιλέξιμες παραγγελίες.",
+  "Build and test free in Play Money, then submit the verified PR from Creator Studio. Registration does not publish a plugin or guarantee approval or earnings. New listings use quote and manual access until a paid offer and settlement are configured.": "Δωρεάν δοκιμή με εικονικά χρήματα και υποβολή ελεγμένου PR από το στούντιο. Η εγγραφή δεν δημοσιεύει ούτε εγγυάται έγκριση ή έσοδα. Τιμή κατόπιν αιτήματος και χειροκίνητη πρόσβαση μέχρι τη ρύθμιση προσφοράς και εκκαθάρισης."
 }

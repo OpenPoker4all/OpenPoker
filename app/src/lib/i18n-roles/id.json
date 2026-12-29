@@ -48,7 +48,6 @@
   "Run doctor first; fix its reported Node, pnpm or dependency mismatch.": "Jalankan doctor terlebih dahulu; perbaiki ketidakcocokan Node, pnpm, atau dependensi yang dilaporkan.",
   "Open a ready-for-review PR to main and wait for exact-head CI.": "Buka PR siap ditinjau ke main dan tunggu CI untuk commit yang tepat.",
   "Register the publisher profile below; ordinary source PRs remain free.": "Daftarkan profil penerbit di bawah; PR sumber biasa tetap gratis.",
-  "A paid offer requires an admin price after publication. Eligible sales incur 20% commission. Approval and earnings are not guaranteed.": "Penawaran berbayar memerlukan harga admin setelah publikasi. Penjualan yang memenuhi syarat dikenai komisi 20%. Persetujuan dan penghasilan tidak dijamin.",
   "Verify the merged release registration.": "Periksa registrasi versi gabungan.",
   "Keep the submitted head green and await maintainer merge.": "Jaga CI lulus dan tunggu penggabungan.",
   "Push fixes, rerun CI, then submit the new head as a new record.": "Perbaiki, ulangi CI dan kirim revisi baru.",
@@ -83,5 +82,19 @@
   "Current service pricing and account balances could not be loaded. Paid creation is unavailable.": "Status tidak tersedia · Tarif atau saldo tidak tersedia. Muat ulang sebelum membayar.",
   "Loading current service pricing, balance and fee-credit coverage… Paid creation stays unavailable until this finishes.": "Memuat…",
   "Available fee credits": "Kredit biaya tersedia",
-  "Paid hosting cost review": "Rincian biaya penyelenggaraan"
+  "Paid hosting cost review": "Rincian biaya penyelenggaraan",
+  "Membership and publisher approval do not automatically publish a plugin or create a paid offer. An admin must explicitly record a price after publication. A completed eligible sale carries a 20% platform commission; approval, sales, and earnings are not guaranteed.": "Keanggotaan dan persetujuan penerbit tidak otomatis menerbitkan plugin, membuat penawaran berbayar, atau menjamin penjualan. Penawaran berbayar memerlukan harga admin setelah publikasi. Penjualan yang memenuhi syarat dikenai komisi 20%. Persetujuan dan penghasilan tidak dijamin.",
+  "One calendar month, manual renewal. Local tests are free. Submission requires membership and an approved publisher. Commission credits are separate.": "Satu bulan kalender, perpanjangan manual. Tes lokal gratis. Pengajuan perlu keanggotaan dan penerbit disetujui. Kredit komisi terpisah.",
+  "Service credit billing is not active on this installation. Debit controls are disabled and existing hosting continues in legacy mode.": "Penagihan nonaktif. Tanpa potongan. Permainan tetap berjalan.",
+  "Owner access · Organizer, Creator, Squeeze 3D and hosting fees are covered. Your credits stay available for other purchases.": "Pemilik mendapat penyelenggara, kreator, Squeeze 3D dan hosting. Kredit tetap tersedia.",
+  "Service credits are your platform balance in US dollars (1 credit = $1). They pay for memberships and game hosting fees. They are not Cash Chips or Play Money chips.": "1 kredit layanan = $1 untuk keanggotaan dan hosting, terpisah dari chip tunai dan uang bermain.",
+  "Renew for one month": "Perpanjang sebulan",
+  "Activate for one month": "Aktifkan sebulan",
+  "Minimum top-up": "Isi ulang minimum",
+  "NervixPay top-ups are not configured. Contact support before paying.": "Isi ulang NervixPay belum disiapkan. Hubungi dukungan sebelum membayar.",
+  "Individuals and companies can register a publisher profile with a NervixPay merchant account, then track review status and commission credits here.": "Individu dan perusahaan bisa mendaftar dengan akun pedagang NervixPay dan memantau tinjauan serta kredit komisi.",
+  "Register your publisher profile and merchant account.": "Daftarkan profil penerbit dan akun pedagang.",
+  "The team reviews the publisher and the offer.": "Tim meninjau penerbit dan penawaran.",
+  "Credits cover the 20% platform commission on eligible orders.": "Kredit menutup komisi platform 20% pada pesanan yang memenuhi syarat.",
+  "Build and test free in Play Money, then submit the verified PR from Creator Studio. Registration does not publish a plugin or guarantee approval or earnings. New listings use quote and manual access until a paid offer and settlement are configured.": "Uji gratis dengan uang bermain dan kirim PR terverifikasi dari studio. Pendaftaran tidak menerbitkan atau menjamin persetujuan maupun hasil. Harga berdasarkan permintaan dan akses manual sampai penawaran dan penyelesaian disiapkan."
 }

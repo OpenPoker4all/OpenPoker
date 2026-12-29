@@ -48,7 +48,6 @@
   "Run doctor first; fix its reported Node, pnpm or dependency mismatch.": "Käivita esmalt doctor; paranda teatatud Node’i, pnpm-i või sõltuvuse erinevus.",
   "Open a ready-for-review PR to main and wait for exact-head CI.": "Ava main-harusse ülevaatuseks valmis PR ja oota täpse commiti CI-d.",
   "Register the publisher profile below; ordinary source PRs remain free.": "Registreeri avaldaja profiil allpool; tavalised lähtekoodi PR-id jäävad tasuta.",
-  "A paid offer requires an admin price after publication. Eligible sales incur 20% commission. Approval and earnings are not guaranteed.": "Tasuline pakkumine vajab pärast avaldamist administraatori määratud hinda. Sobivalt müügilt võetakse 20% komisjon. Kinnitust ja tulu ei garanteerita.",
   "Verify the merged release registration.": "Kontrolli registreeringut pärast ühendamist.",
   "Keep the submitted head green and await maintainer merge.": "Hoia CI korras ja oota ühendamist.",
   "Push fixes, rerun CI, then submit the new head as a new record.": "Paranda, korda CI-d ja esita uus versioon.",
@@ -83,5 +82,19 @@
   "Current service pricing and account balances could not be loaded. Paid creation is unavailable.": "Olek pole saadaval · Hinnad või saldod puuduvad. Värskenda enne maksmist.",
   "Loading current service pricing, balance and fee-credit coverage… Paid creation stays unavailable until this finishes.": "Laadimine…",
   "Available fee credits": "Saadaval tasude krediit",
-  "Paid hosting cost review": "Tasulise korraldamise kulud"
+  "Paid hosting cost review": "Tasulise korraldamise kulud",
+  "Membership and publisher approval do not automatically publish a plugin or create a paid offer. An admin must explicitly record a price after publication. A completed eligible sale carries a 20% platform commission; approval, sales, and earnings are not guaranteed.": "Liikmesus ja väljaandja heakskiit ei avalda lisandit ega loo tasulist pakkumist automaatselt ega taga müüki. Tasuline pakkumine vajab pärast avaldamist administraatori määratud hinda. Sobivalt müügilt võetakse 20% komisjon. Kinnitust ja tulu ei garanteerita.",
+  "One calendar month, manual renewal. Local tests are free. Submission requires membership and an approved publisher. Commission credits are separate.": "Kalendrikuu, käsitsi pikendamine. Kohalik test tasuta. Esitamiseks on vaja liikmesust ja heakskiidetud väljaandjat. Vahendustasu eraldi.",
+  "Service credit billing is not active on this installation. Debit controls are disabled and existing hosting continues in legacy mode.": "Arveldamine väljas. Mahaarvamisi pole. Mängud jätkuvad.",
+  "Owner access · Organizer, Creator, Squeeze 3D and hosting fees are covered. Your credits stay available for other purchases.": "Omanikule on korraldaja, looja, Squeeze 3D ja majutus tasuta. Krediit säilib.",
+  "Service credits are your platform balance in US dollars (1 credit = $1). They pay for memberships and game hosting fees. They are not Cash Chips or Play Money chips.": "1 teenusekrediit = $1 liikmesuseks ja majutuseks, eraldi rahalaudade žetoonidest ja mängurahast.",
+  "Renew for one month": "Pikenda kuuks",
+  "Activate for one month": "Aktiveeri kuuks",
+  "Minimum top-up": "Vähim lisatav summa",
+  "NervixPay top-ups are not configured. Contact support before paying.": "NervixPay laadimine pole seadistatud. Enne makset võta ühendust toega.",
+  "Individuals and companies can register a publisher profile with a NervixPay merchant account, then track review status and commission credits here.": "Isikud ja ettevõtted saavad registreeruda NervixPay kaupmehekontoga ning jälgida ülevaatust ja komisjonikrediiti.",
+  "Register your publisher profile and merchant account.": "Registreeri väljaandja profiil ja kaupmehekonto.",
+  "The team reviews the publisher and the offer.": "Tiim hindab väljaandjat ja pakkumist.",
+  "Credits cover the 20% platform commission on eligible orders.": "Krediit katab sobivate tellimuste 20% platvormitasu.",
+  "Build and test free in Play Money, then submit the verified PR from Creator Studio. Registration does not publish a plugin or guarantee approval or earnings. New listings use quote and manual access until a paid offer and settlement are configured.": "Testi mängurahaga tasuta ja esita kontrollitud PR stuudios. Registreerimine ei avalda ega taga heakskiitu või tulu. Hind päringuga ja juurdepääs käsitsi kuni pakkumine ja arveldus on seadistatud."
 }

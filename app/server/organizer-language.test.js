@@ -35,6 +35,8 @@ test('role packs preserve numbers, cover the same guidance and distinguish actio
   for (const file of packs) {
     const rows = readRoles(file);
     assert.deepEqual(Object.keys(rows).sort(), keys, file);
+    const disclosure = Object.keys(rows).find(key => key.includes('do not automatically publish a plugin'));
+    assert.ok(disclosure && rows[disclosure].includes('20'), file + ' Creator disclosure');
     const instructions = new Set();
     for (const [key, text] of Object.entries(rows)) {
       assert.ok(text.trim() && text !== key, file + ' ' + key);

@@ -48,7 +48,6 @@
   "Run doctor first; fix its reported Node, pnpm or dependency mismatch.": "Suorita ensin doctor; korjaa ilmoitettu Node-, pnpm- tai riippuvuusristiriita.",
   "Open a ready-for-review PR to main and wait for exact-head CI.": "Avaa tarkistukseen valmis PR main-haaraan ja odota tarkan commitin CI:tä.",
   "Register the publisher profile below; ordinary source PRs remain free.": "Rekisteröi julkaisijaprofiili alla; tavalliset lähdekoodin PR:t ovat maksuttomia.",
-  "A paid offer requires an admin price after publication. Eligible sales incur 20% commission. Approval and earnings are not guaranteed.": "Maksullinen tarjous vaatii ylläpitäjän hinnan julkaisun jälkeen. Kelvollisista myynneistä peritään 20% palkkio. Hyväksyntää ja tuloja ei taata.",
   "Verify the merged release registration.": "Tarkista rekisteröinti yhdistämisen jälkeen.",
   "Keep the submitted head green and await maintainer merge.": "Pidä CI kunnossa ja odota yhdistämistä.",
   "Push fixes, rerun CI, then submit the new head as a new record.": "Korjaa, aja CI uudelleen ja lähetä uusi versio.",
@@ -83,5 +82,19 @@
   "Current service pricing and account balances could not be loaded. Paid creation is unavailable.": "Tilaa ei saatavilla · Hinnat tai saldot puuttuvat. Päivitä ennen maksua.",
   "Loading current service pricing, balance and fee-credit coverage… Paid creation stays unavailable until this finishes.": "Ladataan…",
   "Available fee credits": "Käytettävissä olevat maksuhyvitykset",
-  "Paid hosting cost review": "Maksullisen järjestämisen kulut"
+  "Paid hosting cost review": "Maksullisen järjestämisen kulut",
+  "Membership and publisher approval do not automatically publish a plugin or create a paid offer. An admin must explicitly record a price after publication. A completed eligible sale carries a 20% platform commission; approval, sales, and earnings are not guaranteed.": "Jäsenyys ja julkaisijan hyväksyntä eivät automaattisesti julkaise lisäosaa, luo maksullista tarjousta tai takaa myyntiä. Maksullinen tarjous vaatii ylläpitäjän hinnan julkaisun jälkeen. Kelvollisista myynneistä peritään 20% palkkio. Hyväksyntää ja tuloja ei taata.",
+  "One calendar month, manual renewal. Local tests are free. Submission requires membership and an approved publisher. Commission credits are separate.": "Kalenterikuukausi, uusinta käsin. Paikallinen testaus maksutonta. Lähetys edellyttää jäsenyyttä ja hyväksyttyä julkaisijaa. Provisiot erikseen.",
+  "Service credit billing is not active on this installation. Debit controls are disabled and existing hosting continues in legacy mode.": "Laskutus pois käytöstä. Ei veloituksia. Pelit jatkuvat.",
+  "Owner access · Organizer, Creator, Squeeze 3D and hosting fees are covered. Your credits stay available for other purchases.": "Omistajalle kuuluvat järjestäjä, tekijä, Squeeze 3D ja pelien järjestäminen. Krediitit säilyvät.",
+  "Service credits are your platform balance in US dollars (1 credit = $1). They pay for memberships and game hosting fees. They are not Cash Chips or Play Money chips.": "1 palvelukrediitti = $1 jäsenyyteen ja järjestämiseen, erillään käteismerkeistä ja leikkirahasta.",
+  "Renew for one month": "Uusi kuukaudeksi",
+  "Activate for one month": "Aktivoi kuukaudeksi",
+  "Minimum top-up": "Vähimmäislataus",
+  "NervixPay top-ups are not configured. Contact support before paying.": "NervixPay-latausta ei ole määritetty. Ota yhteys tukeen ennen maksua.",
+  "Individuals and companies can register a publisher profile with a NervixPay merchant account, then track review status and commission credits here.": "Yksityiset ja yritykset voivat rekisteröityä NervixPay-kauppiastilillä ja seurata tarkastusta ja provisiokrediittejä.",
+  "Register your publisher profile and merchant account.": "Rekisteröi julkaisijaprofiili ja kauppiastili.",
+  "The team reviews the publisher and the offer.": "Tiimi tarkistaa julkaisijan ja tarjouksen.",
+  "Credits cover the 20% platform commission on eligible orders.": "Krediitit kattavat kelpoisten tilausten 20% provision.",
+  "Build and test free in Play Money, then submit the verified PR from Creator Studio. Registration does not publish a plugin or guarantee approval or earnings. New listings use quote and manual access until a paid offer and settlement are configured.": "Testaa ilmaiseksi leikkirahalla ja lähetä tarkistettu PR studiossa. Rekisteröinti ei julkaise eikä takaa hyväksyntää tai tuloja. Hinta pyynnöstä ja käyttöoikeus käsin kunnes tarjous ja tilitys on määritetty."
 }

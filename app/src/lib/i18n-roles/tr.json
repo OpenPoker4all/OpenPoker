@@ -48,7 +48,6 @@
   "Run doctor first; fix its reported Node, pnpm or dependency mismatch.": "Önce doctor’ı çalıştır; bildirilen Node, pnpm veya bağımlılık uyuşmazlığını düzelt.",
   "Open a ready-for-review PR to main and wait for exact-head CI.": "main’e incelemeye hazır bir PR aç ve tam başlık CI’sını bekle.",
   "Register the publisher profile below; ordinary source PRs remain free.": "Yayıncı profilini aşağıdan kaydet; olağan kaynak PR’ları ücretsiz kalır.",
-  "A paid offer requires an admin price after publication. Eligible sales incur 20% commission. Approval and earnings are not guaranteed.": "Ücretli teklif, yayından sonra yöneticinin fiyat belirlemesini gerektirir. Uygun satışlarda %20 komisyon vardır. Onay ve kazanç garanti edilmez.",
   "Verify the merged release registration.": "Birleştirilmiş sürüm kaydını doğrulayın.",
   "Keep the submitted head green and await maintainer merge.": "Gönderilen başlığı temiz tutun ve bakımcı birleştirmesini bekleyin.",
   "Push fixes, rerun CI, then submit the new head as a new record.": "Düzeltmeleri gönderip CI’ı çalıştırın ve yeni başlığı yeni kayıt olarak iletin.",
@@ -83,5 +82,19 @@
   "Current service pricing and account balances could not be loaded. Paid creation is unavailable.": "Durum alınamadı · Fiyatlar veya bakiyeler alınamadı. Ödeme öncesi yenileyin.",
   "Loading current service pricing, balance and fee-credit coverage… Paid creation stays unavailable until this finishes.": "Yükleniyor…",
   "Available fee credits": "Kullanılabilir ücret kredileri",
-  "Paid hosting cost review": "Ücretli barındırma maliyetleri"
+  "Paid hosting cost review": "Ücretli barındırma maliyetleri",
+  "Membership and publisher approval do not automatically publish a plugin or create a paid offer. An admin must explicitly record a price after publication. A completed eligible sale carries a 20% platform commission; approval, sales, and earnings are not guaranteed.": "Üyelik ve yayıncı onayı eklentiyi otomatik yayımlamaz, ücretli teklif oluşturmaz ve satış garantisi vermez. Ücretli teklif, yayından sonra yöneticinin fiyat belirlemesini gerektirir. Uygun satışlarda %20 komisyon vardır. Onay ve kazanç garanti edilmez.",
+  "One calendar month, manual renewal. Local tests are free. Submission requires membership and an approved publisher. Commission credits are separate.": "Bir takvim ayı, elle yenileme. Yerel test ücretsiz. Gönderim için üyelik ve onaylı yayıncı gerekir. Komisyon kredileri ayrıdır.",
+  "Service credit billing is not active on this installation. Debit controls are disabled and existing hosting continues in legacy mode.": "Faturalama kapalı. Kesinti yok. Mevcut oyunlar sürer.",
+  "Owner access · Organizer, Creator, Squeeze 3D and hosting fees are covered. Your credits stay available for other purchases.": "Sahip erişimine organizatör, üretici, Squeeze 3D ve barındırma dahil. Krediler korunur.",
+  "Service credits are your platform balance in US dollars (1 credit = $1). They pay for memberships and game hosting fees. They are not Cash Chips or Play Money chips.": "1 hizmet kredisi = $1. Üyelik ve barındırma içindir, nakit fiş ve oyun parasından ayrıdır.",
+  "Renew for one month": "Bir ay yenile",
+  "Activate for one month": "Bir ay etkinleştir",
+  "Minimum top-up": "En az yükleme",
+  "NervixPay top-ups are not configured. Contact support before paying.": "NervixPay yüklemesi yapılandırılmadı. Ödeme öncesi desteğe ulaşın.",
+  "Individuals and companies can register a publisher profile with a NervixPay merchant account, then track review status and commission credits here.": "Bireyler ve şirketler NervixPay satıcı hesabıyla kaydolup inceleme ve komisyon kredilerini izleyebilir.",
+  "Register your publisher profile and merchant account.": "Yayıncı profilini ve satıcı hesabını kaydet.",
+  "The team reviews the publisher and the offer.": "Ekip yayıncıyı ve teklifi inceler.",
+  "Credits cover the 20% platform commission on eligible orders.": "Krediler uygun siparişlerde %20 platform komisyonunu karşılar.",
+  "Build and test free in Play Money, then submit the verified PR from Creator Studio. Registration does not publish a plugin or guarantee approval or earnings. New listings use quote and manual access until a paid offer and settlement are configured.": "Oyun parasıyla ücretsiz test edip doğrulanmış PR’ı stüdyodan gönderin. Kayıt yayımlamaz, onay veya kazanç garantisi vermez. Teklif ve ödeme ayarlanana kadar fiyat istenir, erişim elle verilir."
 }

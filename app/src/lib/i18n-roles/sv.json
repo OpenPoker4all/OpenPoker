@@ -48,7 +48,6 @@
   "Run doctor first; fix its reported Node, pnpm or dependency mismatch.": "Kör doctor först; åtgärda rapporterad avvikelse i Node, pnpm eller beroenden.",
   "Open a ready-for-review PR to main and wait for exact-head CI.": "Öppna en granskningsklar PR till main och invänta CI för exakt commit.",
   "Register the publisher profile below; ordinary source PRs remain free.": "Registrera utgivarprofilen nedan; vanliga käll-PR:er är fortsatt gratis.",
-  "A paid offer requires an admin price after publication. Eligible sales incur 20% commission. Approval and earnings are not guaranteed.": "Ett betalerbjudande kräver administratörspris efter publicering. Godkända försäljningar medför 20% provision. Godkännande och intäkter garanteras inte.",
   "Verify the merged release registration.": "Kontrollera registreringen efter sammanfogning.",
   "Keep the submitted head green and await maintainer merge.": "Håll CI grönt och invänta sammanfogning.",
   "Push fixes, rerun CI, then submit the new head as a new record.": "Rätta, kör om CI och skicka ny revision.",
@@ -83,5 +82,19 @@
   "Current service pricing and account balances could not be loaded. Paid creation is unavailable.": "Status saknas · Priser eller saldon saknas. Uppdatera innan du betalar.",
   "Loading current service pricing, balance and fee-credit coverage… Paid creation stays unavailable until this finishes.": "Läser in…",
   "Available fee credits": "Tillgängliga avgiftskrediter",
-  "Paid hosting cost review": "Kostnader för betalt värdskap"
+  "Paid hosting cost review": "Kostnader för betalt värdskap",
+  "Membership and publisher approval do not automatically publish a plugin or create a paid offer. An admin must explicitly record a price after publication. A completed eligible sale carries a 20% platform commission; approval, sales, and earnings are not guaranteed.": "Medlemskap och godkänd utgivare ger ingen automatisk publicering, inget betalerbjudande och ingen försäljningsgaranti. Ett betalerbjudande kräver administratörspris efter publicering. Godkända försäljningar medför 20% provision. Godkännande och intäkter garanteras inte.",
+  "One calendar month, manual renewal. Local tests are free. Submission requires membership and an approved publisher. Commission credits are separate.": "En kalendermånad, manuell förnyelse. Gratis lokala tester. Inlämning kräver medlemskap och godkänd utgivare. Provision separat.",
+  "Service credit billing is not active on this installation. Debit controls are disabled and existing hosting continues in legacy mode.": "Debitering avstängd. Inga avdrag. Befintliga spel fortsätter.",
+  "Owner access · Organizer, Creator, Squeeze 3D and hosting fees are covered. Your credits stay available for other purchases.": "Arrangör, skapare, Squeeze 3D och värdskap ingår för ägaren. Krediter sparas.",
+  "Service credits are your platform balance in US dollars (1 credit = $1). They pay for memberships and game hosting fees. They are not Cash Chips or Play Money chips.": "1 tjänstekredit = $1 för medlemskap och värdskap, skild från kontantmarker och låtsaspengar.",
+  "Renew for one month": "Förnya en månad",
+  "Activate for one month": "Aktivera en månad",
+  "Minimum top-up": "Minsta påfyllning",
+  "NervixPay top-ups are not configured. Contact support before paying.": "NervixPay-påfyllning saknas. Kontakta support före betalning.",
+  "Individuals and companies can register a publisher profile with a NervixPay merchant account, then track review status and commission credits here.": "Personer och företag kan registrera sig med ett NervixPay-handlarkonto och följa granskning och provisionskrediter.",
+  "Register your publisher profile and merchant account.": "Registrera utgivarprofil och handlarkonto.",
+  "The team reviews the publisher and the offer.": "Teamet granskar utgivare och erbjudande.",
+  "Credits cover the 20% platform commission on eligible orders.": "Krediter täcker 20% plattformsprovision på giltiga beställningar.",
+  "Build and test free in Play Money, then submit the verified PR from Creator Studio. Registration does not publish a plugin or guarantee approval or earnings. New listings use quote and manual access until a paid offer and settlement are configured.": "Testa gratis med låtsaspengar och lämna verifierad PR i studion. Registrering publicerar inget och garanterar varken godkännande eller intäkter. Offert och manuell åtkomst tills erbjudande och avräkning är klara."
 }

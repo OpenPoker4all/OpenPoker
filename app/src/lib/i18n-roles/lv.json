@@ -48,7 +48,6 @@
   "Run doctor first; fix its reported Node, pnpm or dependency mismatch.": "Vispirms palaid doctor; novērs ziņoto Node, pnpm vai atkarību neatbilstību.",
   "Open a ready-for-review PR to main and wait for exact-head CI.": "Atver pārskatīšanai gatavu PR uz main un gaidi precīzā komita CI.",
   "Register the publisher profile below; ordinary source PRs remain free.": "Reģistrē izdevēja profilu zemāk; parastie avota PR paliek bez maksas.",
-  "A paid offer requires an admin price after publication. Eligible sales incur 20% commission. Approval and earnings are not guaranteed.": "Maksas piedāvājumam pēc publicēšanas administratoram jānosaka cena. Atbilstošiem pārdošanas darījumiem piemēro 20% komisiju. Apstiprinājums un ienākumi nav garantēti.",
   "Verify the merged release registration.": "Pārbaudi reģistrāciju pēc apvienošanas.",
   "Keep the submitted head green and await maintainer merge.": "Saglabā sekmīgu CI un gaidi apvienošanu.",
   "Push fixes, rerun CI, then submit the new head as a new record.": "Labo kļūdas, atkārto CI un iesniedz jauno versiju.",
@@ -83,5 +82,19 @@
   "Current service pricing and account balances could not be loaded. Paid creation is unavailable.": "Statuss nav pieejams · Cenas vai atlikumi nav pieejami. Pirms maksāšanas atsvaidzini.",
   "Loading current service pricing, balance and fee-credit coverage… Paid creation stays unavailable until this finishes.": "Ielādē…",
   "Available fee credits": "Pieejamie maksu kredīti",
-  "Paid hosting cost review": "Maksas rīkošanas izmaksas"
+  "Paid hosting cost review": "Maksas rīkošanas izmaksas",
+  "Membership and publisher approval do not automatically publish a plugin or create a paid offer. An admin must explicitly record a price after publication. A completed eligible sale carries a 20% platform commission; approval, sales, and earnings are not guaranteed.": "Dalība un izdevēja apstiprinājums automātiski nepublicē spraudni, neveido maksas piedāvājumu un negarantē pārdošanu. Maksas piedāvājumam pēc publicēšanas administratoram jānosaka cena. Atbilstošiem pārdošanas darījumiem piemēro 20% komisiju. Apstiprinājums un ienākumi nav garantēti.",
+  "One calendar month, manual renewal. Local tests are free. Submission requires membership and an approved publisher. Commission credits are separate.": "Kalendārais mēnesis, manuāla atjaunošana. Vietējie testi bez maksas. Iesniegšanai vajag dalību un apstiprinātu izdevēju. Komisijas atsevišķi.",
+  "Service credit billing is not active on this installation. Debit controls are disabled and existing hosting continues in legacy mode.": "Norēķini izslēgti. Nav ieturējumu. Spēles turpinās.",
+  "Owner access · Organizer, Creator, Squeeze 3D and hosting fees are covered. Your credits stay available for other purchases.": "Īpašniekam iekļauts organizators, autors, Squeeze 3D un rīkošana. Kredīti saglabājas.",
+  "Service credits are your platform balance in US dollars (1 credit = $1). They pay for memberships and game hosting fees. They are not Cash Chips or Play Money chips.": "1 pakalpojumu kredīts = $1 dalībai un rīkošanai, atsevišķi no naudas žetoniem un spēļu naudas.",
+  "Renew for one month": "Pagarināt uz mēnesi",
+  "Activate for one month": "Aktivizēt uz mēnesi",
+  "Minimum top-up": "Minimālā papildināšana",
+  "NervixPay top-ups are not configured. Contact support before paying.": "NervixPay papildināšana nav iestatīta. Pirms maksāšanas sazinies ar atbalstu.",
+  "Individuals and companies can register a publisher profile with a NervixPay merchant account, then track review status and commission credits here.": "Personas un uzņēmumi var reģistrēties ar NervixPay tirgotāja kontu un sekot pārbaudei un komisijas kredītiem.",
+  "Register your publisher profile and merchant account.": "Reģistrē izdevēja profilu un tirgotāja kontu.",
+  "The team reviews the publisher and the offer.": "Komanda pārbauda izdevēju un piedāvājumu.",
+  "Credits cover the 20% platform commission on eligible orders.": "Kredīti sedz 20% komisiju atbilstošiem pasūtījumiem.",
+  "Build and test free in Play Money, then submit the verified PR from Creator Studio. Registration does not publish a plugin or guarantee approval or earnings. New listings use quote and manual access until a paid offer and settlement are configured.": "Testē bez maksas ar spēļu naudu un iesniedz pārbaudīto PR studijā. Reģistrācija nepublicē un negarantē apstiprinājumu vai ienākumus. Līdz piedāvājuma un norēķinu iestatīšanai cena pēc pieprasījuma un manuāla piekļuve."
 }

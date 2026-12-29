@@ -48,7 +48,6 @@
   "Run doctor first; fix its reported Node, pnpm or dependency mismatch.": "Сначала запусти doctor; исправь указанное несоответствие Node, pnpm или зависимостей.",
   "Open a ready-for-review PR to main and wait for exact-head CI.": "Открой готовый к проверке PR в main и дождись CI для точного коммита.",
   "Register the publisher profile below; ordinary source PRs remain free.": "Зарегистрируй профиль издателя ниже; обычные PR исходного кода бесплатны.",
-  "A paid offer requires an admin price after publication. Eligible sales incur 20% commission. Approval and earnings are not guaranteed.": "Для платного предложения администратор должен назначить цену после публикации. С подходящих продаж взимается комиссия 20%. Одобрение и доход не гарантируются.",
   "Verify the merged release registration.": "Проверьте регистрацию после слияния.",
   "Keep the submitted head green and await maintainer merge.": "Сохраняйте успешный CI и ждите слияния.",
   "Push fixes, rerun CI, then submit the new head as a new record.": "Исправьте ошибки, повторите CI и подайте новый коммит.",
@@ -83,5 +82,19 @@
   "Current service pricing and account balances could not be loaded. Paid creation is unavailable.": "Статус недоступен · Цены или балансы недоступны. Обновите перед оплатой.",
   "Loading current service pricing, balance and fee-credit coverage… Paid creation stays unavailable until this finishes.": "Загрузка…",
   "Available fee credits": "Доступные кредиты на сборы",
-  "Paid hosting cost review": "Смета платного размещения"
+  "Paid hosting cost review": "Смета платного размещения",
+  "Membership and publisher approval do not automatically publish a plugin or create a paid offer. An admin must explicitly record a price after publication. A completed eligible sale carries a 20% platform commission; approval, sales, and earnings are not guaranteed.": "Подписка и одобрение издателя не публикуют плагин автоматически, не создают платное предложение и не гарантируют продаж. Для платного предложения администратор должен назначить цену после публикации. С подходящих продаж взимается комиссия 20%. Одобрение и доход не гарантируются.",
+  "One calendar month, manual renewal. Local tests are free. Submission requires membership and an approved publisher. Commission credits are separate.": "Календарный месяц, продление вручную. Локальные тесты бесплатны. Для заявки нужны подписка и одобренный издатель. Комиссии учитываются отдельно.",
+  "Service credit billing is not active on this installation. Debit controls are disabled and existing hosting continues in legacy mode.": "Оплата отключена. Списаний нет. Текущие игры продолжаются.",
+  "Owner access · Organizer, Creator, Squeeze 3D and hosting fees are covered. Your credits stay available for other purchases.": "Владельцу доступны организатор, автор, Squeeze 3D и хостинг. Кредиты сохраняются.",
+  "Service credits are your platform balance in US dollars (1 credit = $1). They pay for memberships and game hosting fees. They are not Cash Chips or Play Money chips.": "1 сервисный кредит = $1 для подписки и хостинга, отдельно от кэш-фишек и игровых денег.",
+  "Renew for one month": "Продлить на месяц",
+  "Activate for one month": "Активировать на месяц",
+  "Minimum top-up": "Минимальное пополнение",
+  "NervixPay top-ups are not configured. Contact support before paying.": "Пополнение NervixPay не настроено. До оплаты обратитесь в поддержку.",
+  "Individuals and companies can register a publisher profile with a NervixPay merchant account, then track review status and commission credits here.": "Частные лица и компании могут зарегистрироваться со счётом продавца NervixPay и следить за проверкой и кредитами комиссии.",
+  "Register your publisher profile and merchant account.": "Зарегистрируйте профиль издателя и счёт продавца.",
+  "The team reviews the publisher and the offer.": "Команда проверит издателя и предложение.",
+  "Credits cover the 20% platform commission on eligible orders.": "Кредиты покрывают комиссию 20% по подходящим заказам.",
+  "Build and test free in Play Money, then submit the verified PR from Creator Studio. Registration does not publish a plugin or guarantee approval or earnings. New listings use quote and manual access until a paid offer and settlement are configured.": "Тестируйте бесплатно на игровые деньги и подайте проверенный PR в студии. Регистрация не публикует плагин и не гарантирует одобрения или дохода. До настройки цены и расчётов цена по запросу и доступ вручную."
 }

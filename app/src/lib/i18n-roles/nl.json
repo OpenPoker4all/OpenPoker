@@ -48,7 +48,6 @@
   "Run doctor first; fix its reported Node, pnpm or dependency mismatch.": "Voer eerst doctor uit; herstel de gemelde afwijking in Node, pnpm of afhankelijkheden.",
   "Open a ready-for-review PR to main and wait for exact-head CI.": "Open een review-klare PR naar main en wacht op CI voor de exacte commit.",
   "Register the publisher profile below; ordinary source PRs remain free.": "Registreer hieronder het uitgeversprofiel; gewone bron-PR’s blijven gratis.",
-  "A paid offer requires an admin price after publication. Eligible sales incur 20% commission. Approval and earnings are not guaranteed.": "Voor een betaald aanbod moet een beheerder na publicatie een prijs instellen. In aanmerking komende verkopen hebben 20% commissie. Goedkeuring en inkomsten zijn niet gegarandeerd.",
   "Verify the merged release registration.": "Controleer de registratie na samenvoeging.",
   "Keep the submitted head green and await maintainer merge.": "Houd CI groen en wacht op samenvoeging.",
   "Push fixes, rerun CI, then submit the new head as a new record.": "Herstel fouten, herhaal CI en dien de nieuwe versie in.",
@@ -83,5 +82,19 @@
   "Current service pricing and account balances could not be loaded. Paid creation is unavailable.": "Status niet beschikbaar · Tarieven of saldi ontbreken. Vernieuw voor betaling.",
   "Loading current service pricing, balance and fee-credit coverage… Paid creation stays unavailable until this finishes.": "Laden…",
   "Available fee credits": "Beschikbaar kostentegoed",
-  "Paid hosting cost review": "Kosten van betaald hosten"
+  "Paid hosting cost review": "Kosten van betaald hosten",
+  "Membership and publisher approval do not automatically publish a plugin or create a paid offer. An admin must explicitly record a price after publication. A completed eligible sale carries a 20% platform commission; approval, sales, and earnings are not guaranteed.": "Lidmaatschap en goedkeuring van de uitgever publiceren de plugin niet automatisch, maken geen betaald aanbod en garanderen geen verkoop. Voor een betaald aanbod moet een beheerder na publicatie een prijs instellen. In aanmerking komende verkopen hebben 20% commissie. Goedkeuring en inkomsten zijn niet gegarandeerd.",
+  "One calendar month, manual renewal. Local tests are free. Submission requires membership and an approved publisher. Commission credits are separate.": "Eén kalendermaand, handmatig verlengen. Lokaal testen is gratis. Indienen vereist lidmaatschap en goedgekeurde uitgever. Commissietegoed apart.",
+  "Service credit billing is not active on this installation. Debit controls are disabled and existing hosting continues in legacy mode.": "Facturering uitgeschakeld. Geen afschrijving. Bestaande spellen gaan door.",
+  "Owner access · Organizer, Creator, Squeeze 3D and hosting fees are covered. Your credits stay available for other purchases.": "Organisator, maker, Squeeze 3D en hosting inbegrepen voor de eigenaar. Tegoed blijft beschikbaar.",
+  "Service credits are your platform balance in US dollars (1 credit = $1). They pay for memberships and game hosting fees. They are not Cash Chips or Play Money chips.": "1 dienstcredit = $1 voor lidmaatschap en hosting, los van cashchips en speelgeld.",
+  "Renew for one month": "Een maand verlengen",
+  "Activate for one month": "Een maand activeren",
+  "Minimum top-up": "Minimaal opwaarderen",
+  "NervixPay top-ups are not configured. Contact support before paying.": "NervixPay-opwaardering niet ingesteld. Neem voor betaling contact op met support.",
+  "Individuals and companies can register a publisher profile with a NervixPay merchant account, then track review status and commission credits here.": "Personen en bedrijven kunnen zich met een NervixPay-handelaarsaccount registreren en beoordeling en commissietegoed volgen.",
+  "Register your publisher profile and merchant account.": "Registreer uitgeversprofiel en handelaarsaccount.",
+  "The team reviews the publisher and the offer.": "Het team beoordeelt uitgever en aanbod.",
+  "Credits cover the 20% platform commission on eligible orders.": "Tegoed dekt 20% platformcommissie voor geldige orders.",
+  "Build and test free in Play Money, then submit the verified PR from Creator Studio. Registration does not publish a plugin or guarantee approval or earnings. New listings use quote and manual access until a paid offer and settlement are configured.": "Test gratis met speelgeld en stuur de geverifieerde PR via de studio. Registratie publiceert niets en garandeert geen goedkeuring of inkomen. Offerte en handmatige toegang tot aanbod en afrekening zijn ingesteld."
 }

@@ -48,7 +48,6 @@
   "Run doctor first; fix its reported Node, pnpm or dependency mismatch.": "Prvo pokreni doctor; popravi prijavljeno nepodudaranje Node-a, pnpm-a ili zavisnosti.",
   "Open a ready-for-review PR to main and wait for exact-head CI.": "Otvori PR spreman za pregled prema main-u i čekaj CI tačnog commita.",
   "Register the publisher profile below; ordinary source PRs remain free.": "Registruj profil izdavača ispod; obični source PR-ovi ostaju besplatni.",
-  "A paid offer requires an admin price after publication. Eligible sales incur 20% commission. Approval and earnings are not guaranteed.": "Plaćena ponuda zahtijeva administratorsku cijenu nakon objave. Kvalifikovane prodaje nose proviziju od 20%. Odobrenje i zarada nisu zagarantovani.",
   "Verify the merged release registration.": "Provjerite registraciju nakon spajanja.",
   "Keep the submitted head green and await maintainer merge.": "Održite uspješan CI i čekajte spajanje.",
   "Push fixes, rerun CI, then submit the new head as a new record.": "Ispravite greške, ponovite CI i pošaljite novu verziju.",
@@ -83,5 +82,19 @@
   "Current service pricing and account balances could not be loaded. Paid creation is unavailable.": "Status nije dostupan · Cijene ili salda nisu dostupni. Osvježite prije plaćanja.",
   "Loading current service pricing, balance and fee-credit coverage… Paid creation stays unavailable until this finishes.": "Učitavanje…",
   "Available fee credits": "Dostupni krediti za naknade",
-  "Paid hosting cost review": "Troškovi plaćenog organizovanja"
+  "Paid hosting cost review": "Troškovi plaćenog organizovanja",
+  "Membership and publisher approval do not automatically publish a plugin or create a paid offer. An admin must explicitly record a price after publication. A completed eligible sale carries a 20% platform commission; approval, sales, and earnings are not guaranteed.": "Članstvo i odobrenje izdavača ne objavljuju dodatak automatski, ne stvaraju plaćenu ponudu i ne garantuju prodaju. Plaćena ponuda zahtijeva administratorsku cijenu nakon objave. Kvalifikovane prodaje nose proviziju od 20%. Odobrenje i zarada nisu zagarantovani.",
+  "One calendar month, manual renewal. Local tests are free. Submission requires membership and an approved publisher. Commission credits are separate.": "Kalendarski mjesec, ručna obnova. Lokalni testovi su besplatni. Za prijavu trebaju članstvo i odobren izdavač. Krediti za provizije su odvojeni.",
+  "Service credit billing is not active on this installation. Debit controls are disabled and existing hosting continues in legacy mode.": "Naplata isključena. Nema terećenja. Postojeće igre se nastavljaju.",
+  "Owner access · Organizer, Creator, Squeeze 3D and hosting fees are covered. Your credits stay available for other purchases.": "Vlasniku su uključeni organizator, kreator, Squeeze 3D i hosting. Krediti ostaju.",
+  "Service credits are your platform balance in US dollars (1 credit = $1). They pay for memberships and game hosting fees. They are not Cash Chips or Play Money chips.": "1 kredit za usluge = $1 za članstvo i hosting, odvojeno od Cash žetona i novca za igru.",
+  "Renew for one month": "Obnovi za mjesec",
+  "Activate for one month": "Aktiviraj za mjesec",
+  "Minimum top-up": "Minimalna dopuna",
+  "NervixPay top-ups are not configured. Contact support before paying.": "NervixPay dopuna nije podešena. Prije uplate kontaktirajte podršku.",
+  "Individuals and companies can register a publisher profile with a NervixPay merchant account, then track review status and commission credits here.": "Pojedinci i firme mogu se registrovati s trgovačkim računom NervixPay i pratiti pregled i kredite za provizije.",
+  "Register your publisher profile and merchant account.": "Registrujte profil izdavača i trgovački račun.",
+  "The team reviews the publisher and the offer.": "Tim provjerava izdavača i ponudu.",
+  "Credits cover the 20% platform commission on eligible orders.": "Krediti pokrivaju proviziju od 20% za odgovarajuće narudžbe.",
+  "Build and test free in Play Money, then submit the verified PR from Creator Studio. Registration does not publish a plugin or guarantee approval or earnings. New listings use quote and manual access until a paid offer and settlement are configured.": "Testirajte besplatno novcem za igru i pošaljite provjeren PR iz studija. Registracija ne objavljuje i ne garantuje odobrenje ili zaradu. Ponuda na upit i ručni pristup do postavljanja ponude i obračuna."
 }

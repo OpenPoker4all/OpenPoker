@@ -48,7 +48,6 @@
   "Run doctor first; fix its reported Node, pnpm or dependency mismatch.": "Führe zuerst Doctor aus; behebe die gemeldete Abweichung bei Node, pnpm oder Abhängigkeiten.",
   "Open a ready-for-review PR to main and wait for exact-head CI.": "Öffne einen prüfbereiten PR nach main und warte auf CI für den exakten Stand.",
   "Register the publisher profile below; ordinary source PRs remain free.": "Registriere unten das Publisher-Profil; normale Quellcode-PRs bleiben kostenlos.",
-  "A paid offer requires an admin price after publication. Eligible sales incur 20% commission. Approval and earnings are not guaranteed.": "Ein kostenpflichtiges Angebot erfordert nach der Veröffentlichung einen Admin-Preis. Berechtigte Verkäufe tragen 20% Provision. Freigabe und Einnahmen sind nicht garantiert.",
   "Verify the merged release registration.": "Prüfe die Registrierung des zusammengeführten Releases.",
   "Keep the submitted head green and await maintainer merge.": "Halte den eingereichten Stand grün und warte auf die Maintainer-Freigabe.",
   "Push fixes, rerun CI, then submit the new head as a new record.": "Behebe Fehler, starte CI erneut und reiche den neuen Stand als neuen Datensatz ein.",
@@ -83,5 +82,19 @@
   "Current service pricing and account balances could not be loaded. Paid creation is unavailable.": "Status nicht verfügbar · Preise oder Guthaben fehlen. Vor dem Bezahlen aktualisieren.",
   "Loading current service pricing, balance and fee-credit coverage… Paid creation stays unavailable until this finishes.": "Wird geladen…",
   "Available fee credits": "Verfügbares Gebührenguthaben",
-  "Paid hosting cost review": "Kosten für bezahltes Hosting"
+  "Paid hosting cost review": "Kosten für bezahltes Hosting",
+  "Membership and publisher approval do not automatically publish a plugin or create a paid offer. An admin must explicitly record a price after publication. A completed eligible sale carries a 20% platform commission; approval, sales, and earnings are not guaranteed.": "Mitgliedschaft und Zulassung des Herausgebers führen weder automatisch zur Veröffentlichung noch zu einem kostenpflichtigen Angebot und garantieren keine Verkäufe. Ein kostenpflichtiges Angebot erfordert nach der Veröffentlichung einen Admin-Preis. Berechtigte Verkäufe tragen 20% Provision. Freigabe und Einnahmen sind nicht garantiert.",
+  "One calendar month, manual renewal. Local tests are free. Submission requires membership and an approved publisher. Commission credits are separate.": "Ein Kalendermonat, manuelle Verlängerung. Lokale Tests kostenlos. Einreichung nur mit Mitgliedschaft und zugelassenem Herausgeber. Provisionsguthaben separat.",
+  "Service credit billing is not active on this installation. Debit controls are disabled and existing hosting continues in legacy mode.": "Abrechnung deaktiviert. Keine Abbuchung. Bestehende Spiele laufen weiter.",
+  "Owner access · Organizer, Creator, Squeeze 3D and hosting fees are covered. Your credits stay available for other purchases.": "Veranstalter, Creator, Squeeze 3D und Hosting sind für Eigentümer inklusive. Guthaben bleibt erhalten.",
+  "Service credits are your platform balance in US dollars (1 credit = $1). They pay for memberships and game hosting fees. They are not Cash Chips or Play Money chips.": "1 Dienstguthaben = $1 für Mitgliedschaft und Hosting, getrennt von Cash-Chips und Spielgeld.",
+  "Renew for one month": "Um einen Monat verlängern",
+  "Activate for one month": "Für einen Monat aktivieren",
+  "Minimum top-up": "Mindestaufladung",
+  "NervixPay top-ups are not configured. Contact support before paying.": "NervixPay-Aufladung nicht eingerichtet. Vor Zahlung den Support kontaktieren.",
+  "Individuals and companies can register a publisher profile with a NervixPay merchant account, then track review status and commission credits here.": "Privatpersonen und Firmen können sich mit einem NervixPay-Händlerkonto registrieren und Prüfung und Provisionsguthaben verfolgen.",
+  "Register your publisher profile and merchant account.": "Herausgeberprofil und Händlerkonto registrieren.",
+  "The team reviews the publisher and the offer.": "Das Team prüft Herausgeber und Angebot.",
+  "Credits cover the 20% platform commission on eligible orders.": "Guthaben deckt 20% Plattformprovision auf berechtigte Bestellungen.",
+  "Build and test free in Play Money, then submit the verified PR from Creator Studio. Registration does not publish a plugin or guarantee approval or earnings. New listings use quote and manual access until a paid offer and settlement are configured.": "Kostenlos mit Spielgeld testen und geprüften PR im Creator-Studio einreichen. Registrierung veröffentlicht nichts und garantiert weder Zulassung noch Einnahmen. Bis Angebot und Abrechnung eingerichtet sind, gelten Preis auf Anfrage und manueller Zugang."
 }

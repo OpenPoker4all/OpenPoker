@@ -100,7 +100,7 @@ export function CreatorStudioOverview({ userId }: { userId: number }) {
       <div className="th-grid">
         <article className="th-card">
           <h3>Paid Offers Are Separate</h3>
-          <p>A paid offer requires an admin price after publication. Eligible sales incur 20% commission. Approval and earnings are not guaranteed.</p>
+          <p>Membership and publisher approval do not automatically publish a plugin or create a paid offer. An admin must explicitly record a price after publication. A completed eligible sale carries a 20% platform commission; approval, sales, and earnings are not guaranteed.</p>
         </article>
         <article className="th-card">
           <h3>Release Requirements</h3>

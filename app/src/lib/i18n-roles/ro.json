@@ -48,7 +48,6 @@
   "Run doctor first; fix its reported Node, pnpm or dependency mismatch.": "Rulează mai întâi doctor; repară neconcordanța Node, pnpm sau dependențelor raportată.",
   "Open a ready-for-review PR to main and wait for exact-head CI.": "Deschide un PR gata de verificare către main și așteaptă CI pentru commitul exact.",
   "Register the publisher profile below; ordinary source PRs remain free.": "Înregistrează profilul editorului mai jos; PR-urile obișnuite de sursă rămân gratuite.",
-  "A paid offer requires an admin price after publication. Eligible sales incur 20% commission. Approval and earnings are not guaranteed.": "O ofertă plătită necesită un preț stabilit de administrator după publicare. Vânzările eligibile au comision de 20%. Aprobarea și câștigurile nu sunt garantate.",
   "Verify the merged release registration.": "Verifică înregistrarea lansării îmbinate.",
   "Keep the submitted head green and await maintainer merge.": "Păstrează commitul trimis verde și așteaptă îmbinarea.",
   "Push fixes, rerun CI, then submit the new head as a new record.": "Trimite remedieri, rulează CI din nou și trimite noul commit ca înregistrare nouă.",
@@ -83,5 +82,19 @@
   "Current service pricing and account balances could not be loaded. Paid creation is unavailable.": "Stare indisponibilă · Tarife sau solduri indisponibile. Reîncarcă înainte de plată.",
   "Loading current service pricing, balance and fee-credit coverage… Paid creation stays unavailable until this finishes.": "Se încarcă…",
   "Available fee credits": "Credite pentru taxe disponibile",
-  "Paid hosting cost review": "Costurile găzduirii plătite"
+  "Paid hosting cost review": "Costurile găzduirii plătite",
+  "Membership and publisher approval do not automatically publish a plugin or create a paid offer. An admin must explicitly record a price after publication. A completed eligible sale carries a 20% platform commission; approval, sales, and earnings are not guaranteed.": "Abonamentul și aprobarea editorului nu publică automat pluginul, nu creează o ofertă plătită și nu garantează vânzări. O ofertă plătită necesită un preț stabilit de administrator după publicare. Vânzările eligibile au comision de 20%. Aprobarea și câștigurile nu sunt garantate.",
+  "One calendar month, manual renewal. Local tests are free. Submission requires membership and an approved publisher. Commission credits are separate.": "O lună calendaristică, cu reînnoire manuală. Testele locale sunt gratuite. Trimiterea necesită abonament și editor aprobat. Creditele pentru comisioane sunt separate.",
+  "Service credit billing is not active on this installation. Debit controls are disabled and existing hosting continues in legacy mode.": "Facturarea este oprită. Nu se retrag credite. Găzduirea existentă continuă.",
+  "Owner access · Organizer, Creator, Squeeze 3D and hosting fees are covered. Your credits stay available for other purchases.": "Accesul proprietarului include abonamentele de organizator și creator, Squeeze 3D și găzduirea. Creditele rămân disponibile.",
+  "Service credits are your platform balance in US dollars (1 credit = $1). They pay for memberships and game hosting fees. They are not Cash Chips or Play Money chips.": "1 credit de servicii = $1 pentru abonamente și găzduire, separat de jetoanele Cash și cele gratuite.",
+  "Renew for one month": "Reînnoiește pentru o lună",
+  "Activate for one month": "Activează pentru o lună",
+  "Minimum top-up": "Alimentare minimă",
+  "NervixPay top-ups are not configured. Contact support before paying.": "Alimentarea prin NervixPay nu este configurată. Înainte de plată, contactează echipa de asistență.",
+  "Individuals and companies can register a publisher profile with a NervixPay merchant account, then track review status and commission credits here.": "Persoanele și firmele pot înregistra un profil cu un cont comercial NervixPay și pot urmări aici verificarea și creditele pentru comisioane.",
+  "Register your publisher profile and merchant account.": "Înregistrează profilul de editor și contul comercial.",
+  "The team reviews the publisher and the offer.": "Echipa verifică editorul și oferta.",
+  "Credits cover the 20% platform commission on eligible orders.": "Creditele acoperă comisionul de 20% pentru comenzile eligibile.",
+  "Build and test free in Play Money, then submit the verified PR from Creator Studio. Registration does not publish a plugin or guarantee approval or earnings. New listings use quote and manual access until a paid offer and settlement are configured.": "Testează gratuit cu jetoane gratuite, apoi trimite PR-ul verificat din studioul creatorului. Înregistrarea nu publică pluginul și nu garantează aprobare sau venituri. Până la configurarea ofertei plătite și a decontării se folosesc oferte de preț și acces manual."
 }

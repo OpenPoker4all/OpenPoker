@@ -48,7 +48,6 @@
   "Run doctor first; fix its reported Node, pnpm or dependency mismatch.": "먼저 doctor를 실행하고 보고된 Node, pnpm 또는 종속성 불일치를 수정하세요.",
   "Open a ready-for-review PR to main and wait for exact-head CI.": "main으로 검토 가능한 PR을 열고 정확한 커밋의 CI를 기다리세요.",
   "Register the publisher profile below; ordinary source PRs remain free.": "아래에서 게시자 프로필을 등록하세요. 일반 소스 PR은 무료입니다.",
-  "A paid offer requires an admin price after publication. Eligible sales incur 20% commission. Approval and earnings are not guaranteed.": "유료 오퍼는 게시 후 관리자가 가격을 정해야 합니다. 적격 판매에는 20% 수수료가 부과됩니다. 승인과 수익은 보장되지 않습니다.",
   "Verify the merged release registration.": "병합된 버전 등록 확인.",
   "Keep the submitted head green and await maintainer merge.": "CI 통과 상태로 병합 대기.",
   "Push fixes, rerun CI, then submit the new head as a new record.": "수정 후 CI 재실행 및 새 커밋 제출.",
@@ -83,5 +82,19 @@
   "Current service pricing and account balances could not be loaded. Paid creation is unavailable.": "상태 확인 불가 · 요금이나 잔액을 불러올 수 없습니다. 결제 전에 새로 고치세요.",
   "Loading current service pricing, balance and fee-credit coverage… Paid creation stays unavailable until this finishes.": "로딩 중…",
   "Available fee credits": "사용 가능한 수수료 크레딧",
-  "Paid hosting cost review": "유료 개최 요금 확인"
+  "Paid hosting cost review": "유료 개최 요금 확인",
+  "Membership and publisher approval do not automatically publish a plugin or create a paid offer. An admin must explicitly record a price after publication. A completed eligible sale carries a 20% platform commission; approval, sales, and earnings are not guaranteed.": "멤버십과 게시자 승인만으로 플러그인이 자동 게시되거나 유료 상품이 생성되지 않으며 판매도 보장되지 않습니다. 유료 오퍼는 게시 후 관리자가 가격을 정해야 합니다. 적격 판매에는 20% 수수료가 부과됩니다. 승인과 수익은 보장되지 않습니다.",
+  "One calendar month, manual renewal. Local tests are free. Submission requires membership and an approved publisher. Commission credits are separate.": "달력 기준 한 달, 수동 갱신. 로컬 테스트는 무료이며 제출 시 멤버십과 승인된 게시자가 필요합니다. 수수료 잔액은 별도입니다.",
+  "Service credit billing is not active on this installation. Debit controls are disabled and existing hosting continues in legacy mode.": "청구 중지. 차감 없이 기존 게임이 계속됩니다.",
+  "Owner access · Organizer, Creator, Squeeze 3D and hosting fees are covered. Your credits stay available for other purchases.": "소유자는 주최자, 크리에이터, Squeeze 3D 및 개최 비용이 포함됩니다. 잔액은 유지됩니다.",
+  "Service credits are your platform balance in US dollars (1 credit = $1). They pay for memberships and game hosting fees. They are not Cash Chips or Play Money chips.": "서비스 크레딧 1개 = $1. 멤버십과 개최에 사용하며 캐시 칩 및 플레이 머니와 별도입니다.",
+  "Renew for one month": "한 달 갱신",
+  "Activate for one month": "한 달 활성화",
+  "Minimum top-up": "최소 충전액",
+  "NervixPay top-ups are not configured. Contact support before paying.": "NervixPay 충전 미설정. 결제 전 지원팀에 문의하세요.",
+  "Individuals and companies can register a publisher profile with a NervixPay merchant account, then track review status and commission credits here.": "개인과 기업은 NervixPay 판매자 계정으로 등록하고 심사와 수수료 잔액을 확인할 수 있습니다.",
+  "Register your publisher profile and merchant account.": "게시자 프로필과 판매자 계정을 등록하세요.",
+  "The team reviews the publisher and the offer.": "팀에서 게시자와 제안을 검토합니다.",
+  "Credits cover the 20% platform commission on eligible orders.": "해당 주문의 플랫폼 수수료 20%를 크레딧으로 지급합니다.",
+  "Build and test free in Play Money, then submit the verified PR from Creator Studio. Registration does not publish a plugin or guarantee approval or earnings. New listings use quote and manual access until a paid offer and settlement are configured.": "플레이 머니로 무료 테스트 후 스튜디오에서 검증된 PR을 제출하세요. 등록만으로 게시되지 않으며 승인이나 수익을 보장하지 않습니다. 유료 상품 및 정산 설정 전에는 견적과 수동 승인을 사용합니다."
 }

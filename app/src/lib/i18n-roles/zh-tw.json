@@ -48,7 +48,6 @@
   "Run doctor first; fix its reported Node, pnpm or dependency mismatch.": "先執行 doctor；修正它回報的 Node、pnpm 或相依性不一致。",
   "Open a ready-for-review PR to main and wait for exact-head CI.": "向 main 建立可供審查的 PR，並等待精確提交的 CI。",
   "Register the publisher profile below; ordinary source PRs remain free.": "在下方註冊發布者資料；一般原始碼 PR 仍免費。",
-  "A paid offer requires an admin price after publication. Eligible sales incur 20% commission. Approval and earnings are not guaranteed.": "付費方案必須在發布後由管理員定價。符合資格的銷售收取 20% 佣金。核准與收益不作保證。",
   "Verify the merged release registration.": "檢查合併版本的註冊。",
   "Keep the submitted head green and await maintainer merge.": "維持 CI 通過並等待合併。",
   "Push fixes, rerun CI, then submit the new head as a new record.": "修正後重跑 CI，重新提交新版本。",
@@ -83,5 +82,19 @@
   "Current service pricing and account balances could not be loaded. Paid creation is unavailable.": "狀態無法取得 · 價格或餘額無法取得。請在付款前重新整理。",
   "Loading current service pricing, balance and fee-credit coverage… Paid creation stays unavailable until this finishes.": "載入中…",
   "Available fee credits": "可用費用折抵額度",
-  "Paid hosting cost review": "付費代管費用明細"
+  "Paid hosting cost review": "付費代管費用明細",
+  "Membership and publisher approval do not automatically publish a plugin or create a paid offer. An admin must explicitly record a price after publication. A completed eligible sale carries a 20% platform commission; approval, sales, and earnings are not guaranteed.": "會員資格和發行者獲准不會自動發佈外掛或建立付費方案，也不保證銷量。 付費方案必須在發布後由管理員定價。符合資格的銷售收取 20% 佣金。核准與收益不作保證。",
+  "One calendar month, manual renewal. Local tests are free. Submission requires membership and an approved publisher. Commission credits are separate.": "一個日曆月，手動續費。本機測試免費。提交需要會員資格和獲准的發行者。佣金點數分開計算。",
+  "Service credit billing is not active on this installation. Debit controls are disabled and existing hosting continues in legacy mode.": "計費已停用。不扣款，現有代管繼續。",
+  "Owner access · Organizer, Creator, Squeeze 3D and hosting fees are covered. Your credits stay available for other purchases.": "擁有者包含主辦人、創作者、Squeeze 3D 和代管。點數保留。",
+  "Service credits are your platform balance in US dollars (1 credit = $1). They pay for memberships and game hosting fees. They are not Cash Chips or Play Money chips.": "1 服務點數 = $1，用於會員和代管，與現金籌碼和遊戲幣分開。",
+  "Renew for one month": "續訂一個月",
+  "Activate for one month": "啟用一個月",
+  "Minimum top-up": "最低儲值",
+  "NervixPay top-ups are not configured. Contact support before paying.": "未設定 NervixPay 儲值。付款前請聯絡客服。",
+  "Individuals and companies can register a publisher profile with a NervixPay merchant account, then track review status and commission credits here.": "個人和企業可使用 NervixPay 商家帳戶註冊，在此查看審核狀態和佣金點數。",
+  "Register your publisher profile and merchant account.": "註冊發行者資料和商家帳戶。",
+  "The team reviews the publisher and the offer.": "團隊審核發行者和方案。",
+  "Credits cover the 20% platform commission on eligible orders.": "點數支付符合資格訂單的 20% 平台佣金。",
+  "Build and test free in Play Money, then submit the verified PR from Creator Studio. Registration does not publish a plugin or guarantee approval or earnings. New listings use quote and manual access until a paid offer and settlement are configured.": "免費使用遊戲幣測試，再從創作者工作室提交已驗證的 PR。註冊不會發佈外掛，也不保證核准或收益。付費方案和結算設定完成前採詢價和手動授權。"
 }

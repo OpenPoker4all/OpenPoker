@@ -48,7 +48,6 @@
   "Run doctor first; fix its reported Node, pnpm or dependency mismatch.": "まずdoctorを実行し、報告されたNode、pnpm、依存関係の不一致を修正します。",
   "Open a ready-for-review PR to main and wait for exact-head CI.": "mainへレビュー可能なPRを開き、正確なコミットのCIを待ちます。",
   "Register the publisher profile below; ordinary source PRs remain free.": "以下で発行者プロフィールを登録してください。通常のソースPRは無料です。",
-  "A paid offer requires an admin price after publication. Eligible sales incur 20% commission. Approval and earnings are not guaranteed.": "有料オファーには公開後の管理者による価格設定が必要です。対象販売には20%の手数料がかかります。承認と収益は保証されません。",
   "Verify the merged release registration.": "統合した版の登録を確認。",
   "Keep the submitted head green and await maintainer merge.": "CI成功を保ち統合を待つ。",
   "Push fixes, rerun CI, then submit the new head as a new record.": "修正後CIを再実行し新しいコミットを再提出。",
@@ -83,5 +82,19 @@
   "Current service pricing and account balances could not be loaded. Paid creation is unavailable.": "状態を取得できません · 料金または残高を取得できません。支払い前に更新してください。",
   "Loading current service pricing, balance and fee-credit coverage… Paid creation stays unavailable until this finishes.": "読み込み中…",
   "Available fee credits": "利用可能な手数料クレジット",
-  "Paid hosting cost review": "有料開催の費用確認"
+  "Paid hosting cost review": "有料開催の費用確認",
+  "Membership and publisher approval do not automatically publish a plugin or create a paid offer. An admin must explicitly record a price after publication. A completed eligible sale carries a 20% platform commission; approval, sales, and earnings are not guaranteed.": "会員登録と公開者の承認だけではプラグインの公開や有料オファーの作成は自動で行われず、販売も保証されません。 有料オファーには公開後の管理者による価格設定が必要です。対象販売には20%の手数料がかかります。承認と収益は保証されません。",
+  "One calendar month, manual renewal. Local tests are free. Submission requires membership and an approved publisher. Commission credits are separate.": "暦月単位で手動更新。ローカルテストは無料です。提出には会員資格と承認済みの公開者が必要です。手数料残高は別です。",
+  "Service credit billing is not active on this installation. Debit controls are disabled and existing hosting continues in legacy mode.": "課金は無効です。引き落としなしで既存の開催は継続します。",
+  "Owner access · Organizer, Creator, Squeeze 3D and hosting fees are covered. Your credits stay available for other purchases.": "オーナーには主催者、クリエイター、Squeeze 3D、開催費が含まれ、残高は変わりません。",
+  "Service credits are your platform balance in US dollars (1 credit = $1). They pay for memberships and game hosting fees. They are not Cash Chips or Play Money chips.": "1 サービスクレジット = $1。会費と開催費に使用し、キャッシュチップやプレイマネーとは別です。",
+  "Renew for one month": "ひと月更新",
+  "Activate for one month": "ひと月有効化",
+  "Minimum top-up": "最低チャージ額",
+  "NervixPay top-ups are not configured. Contact support before paying.": "NervixPayチャージ未設定。支払い前にサポートへご連絡ください。",
+  "Individuals and companies can register a publisher profile with a NervixPay merchant account, then track review status and commission credits here.": "個人・法人はNervixPay加盟店アカウントで登録し、審査と手数料残高を確認できます。",
+  "Register your publisher profile and merchant account.": "公開者プロフィールと加盟店口座を登録。",
+  "The team reviews the publisher and the offer.": "チームが公開者と提案を審査します。",
+  "Credits cover the 20% platform commission on eligible orders.": "対象注文の手数料20%をクレジットで支払います。",
+  "Build and test free in Play Money, then submit the verified PR from Creator Studio. Registration does not publish a plugin or guarantee approval or earnings. New listings use quote and manual access until a paid offer and settlement are configured.": "プレイマネーで無料テスト後、スタジオから確認済みPRを提出します。登録は公開ではなく承認や収益の保証もありません。有料設定と決済準備までは見積もりと手動許可です。"
 }

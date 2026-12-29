@@ -48,7 +48,6 @@
   "Run doctor first; fix its reported Node, pnpm or dependency mismatch.": "Először futtasd a doctort; javítsd a jelzett Node-, pnpm- vagy függőségi eltérést.",
   "Open a ready-for-review PR to main and wait for exact-head CI.": "Nyiss ellenőrzésre kész PR-t a main ágba, és várd meg a pontos commit CI-ját.",
   "Register the publisher profile below; ordinary source PRs remain free.": "Regisztráld alább a kiadói profilt; a szokásos forrás-PR-ek ingyenesek.",
-  "A paid offer requires an admin price after publication. Eligible sales incur 20% commission. Approval and earnings are not guaranteed.": "A fizetős ajánlathoz a közzététel után adminisztrátori ár kell. A jogosult értékesítéseket 20% jutalék terheli. Jóváhagyás és bevétel nem garantált.",
   "Verify the merged release registration.": "Ellenőrizd a regisztrációt az egyesítés után.",
   "Keep the submitted head green and await maintainer merge.": "Tartsd sikeresen a CI-t és várd meg az egyesítést.",
   "Push fixes, rerun CI, then submit the new head as a new record.": "Javíts, futtasd újra a CI-t és küldd be az új verziót.",
@@ -83,5 +82,19 @@
   "Current service pricing and account balances could not be loaded. Paid creation is unavailable.": "Az állapot nem érhető el · Hiányzó árak vagy egyenlegek. Fizetés előtt frissíts.",
   "Loading current service pricing, balance and fee-credit coverage… Paid creation stays unavailable until this finishes.": "Betöltés…",
   "Available fee credits": "Elérhető díjkreditek",
-  "Paid hosting cost review": "Fizetős szervezés költségei"
+  "Paid hosting cost review": "Fizetős szervezés költségei",
+  "Membership and publisher approval do not automatically publish a plugin or create a paid offer. An admin must explicitly record a price after publication. A completed eligible sale carries a 20% platform commission; approval, sales, and earnings are not guaranteed.": "A tagság és a kiadó jóváhagyása nem teszi automatikusan közzé a bővítményt, nem hoz létre fizetős ajánlatot és nem garantál eladást. A fizetős ajánlathoz a közzététel után adminisztrátori ár kell. A jogosult értékesítéseket 20% jutalék terheli. Jóváhagyás és bevétel nem garantált.",
+  "One calendar month, manual renewal. Local tests are free. Submission requires membership and an approved publisher. Commission credits are separate.": "Egy naptári hónap, kézi megújítás. A helyi teszt ingyenes. Beküldéshez tagság és jóváhagyott kiadó kell. A jutalék külön egyenleg.",
+  "Service credit billing is not active on this installation. Debit controls are disabled and existing hosting continues in legacy mode.": "Számlázás kikapcsolva. Nincs levonás. A játékok folytatódnak.",
+  "Owner access · Organizer, Creator, Squeeze 3D and hosting fees are covered. Your credits stay available for other purchases.": "A szervezői és alkotói tagság, Squeeze 3D és szervezés a tulajdonosnak jár. A kredit megmarad.",
+  "Service credits are your platform balance in US dollars (1 credit = $1). They pay for memberships and game hosting fees. They are not Cash Chips or Play Money chips.": "1 szolgáltatási kredit = $1 tagságra és szervezésre, külön a készpénzes zsetontól és játékpénztől.",
+  "Renew for one month": "Megújítás egy hónapra",
+  "Activate for one month": "Aktiválás egy hónapra",
+  "Minimum top-up": "Minimális feltöltés",
+  "NervixPay top-ups are not configured. Contact support before paying.": "Nincs NervixPay-feltöltés beállítva. Fizetés előtt fordulj az ügyfélszolgálathoz.",
+  "Individuals and companies can register a publisher profile with a NervixPay merchant account, then track review status and commission credits here.": "Magánszemélyek és cégek NervixPay kereskedői fiókkal regisztrálhatnak és követhetik a felülvizsgálatot és jutalékot.",
+  "Register your publisher profile and merchant account.": "Regisztráld a kiadói profilt és kereskedői fiókot.",
+  "The team reviews the publisher and the offer.": "A csapat ellenőrzi a kiadót és az ajánlatot.",
+  "Credits cover the 20% platform commission on eligible orders.": "A kredit a megfelelő rendelések 20% jutalékát fedezi.",
+  "Build and test free in Play Money, then submit the verified PR from Creator Studio. Registration does not publish a plugin or guarantee approval or earnings. New listings use quote and manual access until a paid offer and settlement are configured.": "Tesztelj ingyen játékpénzzel és küldd be az ellenőrzött PR-t a stúdióban. A regisztráció nem publikál, és nem garantál jóváhagyást vagy bevételt. Az ajánlat és elszámolás beállításáig árajánlat és kézi hozzáférés."
 }

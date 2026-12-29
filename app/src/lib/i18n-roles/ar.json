@@ -48,7 +48,6 @@
   "Run doctor first; fix its reported Node, pnpm or dependency mismatch.": "شغّل doctor أولاً؛ أصلح عدم توافق Node أو pnpm أو التبعيات الذي أبلغ عنه.",
   "Open a ready-for-review PR to main and wait for exact-head CI.": "افتح طلب PR جاهزاً للمراجعة إلى main وانتظر CI للالتزام الدقيق.",
   "Register the publisher profile below; ordinary source PRs remain free.": "سجّل ملف الناشر أدناه؛ تظل طلبات المصدر العادية مجانية.",
-  "A paid offer requires an admin price after publication. Eligible sales incur 20% commission. Approval and earnings are not guaranteed.": "يتطلب العرض المدفوع سعراً يحدده المسؤول بعد النشر. تخضع المبيعات المؤهلة لعمولة 20%. الموافقة والأرباح غير مضمونة.",
   "Verify the merged release registration.": "تحقق من التسجيل بعد الدمج.",
   "Keep the submitted head green and await maintainer merge.": "حافظ على نجاح CI وانتظر الدمج.",
   "Push fixes, rerun CI, then submit the new head as a new record.": "أصلح الأخطاء وأعد CI وقدّم النسخة الجديدة.",
@@ -83,5 +82,19 @@
   "Current service pricing and account balances could not be loaded. Paid creation is unavailable.": "الحالة غير متاحة · الأسعار أو الأرصدة غير متاحة. حدّث الصفحة قبل الدفع.",
   "Loading current service pricing, balance and fee-credit coverage… Paid creation stays unavailable until this finishes.": "جارٍ التحميل…",
   "Available fee credits": "رصيد الرسوم المتاح",
-  "Paid hosting cost review": "مراجعة تكاليف الاستضافة المدفوعة"
+  "Paid hosting cost review": "مراجعة تكاليف الاستضافة المدفوعة",
+  "Membership and publisher approval do not automatically publish a plugin or create a paid offer. An admin must explicitly record a price after publication. A completed eligible sale carries a 20% platform commission; approval, sales, and earnings are not guaranteed.": "لا تؤدي العضوية وموافقة الناشر تلقائيًا إلى نشر الإضافة أو إنشاء عرض مدفوع ولا تضمنان البيع. يتطلب العرض المدفوع سعراً يحدده المسؤول بعد النشر. تخضع المبيعات المؤهلة لعمولة 20%. الموافقة والأرباح غير مضمونة.",
+  "One calendar month, manual renewal. Local tests are free. Submission requires membership and an approved publisher. Commission credits are separate.": "شهر تقويمي بتجديد يدوي. الاختبار المحلي مجاني. يلزم اشتراك وناشر معتمد للتقديم. رصيد العمولة منفصل.",
+  "Service credit billing is not active on this installation. Debit controls are disabled and existing hosting continues in legacy mode.": "الفوترة معطلة. لا خصم وتستمر الاستضافة الحالية.",
+  "Owner access · Organizer, Creator, Squeeze 3D and hosting fees are covered. Your credits stay available for other purchases.": "تشمل الملكية المنظّم والمنشئ وSqueeze 3D والاستضافة. يبقى الرصيد متاحًا.",
+  "Service credits are your platform balance in US dollars (1 credit = $1). They pay for memberships and game hosting fees. They are not Cash Chips or Play Money chips.": "1 من رصيد الخدمات = $1 للعضوية والاستضافة، منفصل عن رقائق الكاش وأموال اللعب.",
+  "Renew for one month": "تجديد لشهر",
+  "Activate for one month": "تفعيل لشهر",
+  "Minimum top-up": "الحد الأدنى للشحن",
+  "NervixPay top-ups are not configured. Contact support before paying.": "شحن NervixPay غير مهيأ. اتصل بالدعم قبل الدفع.",
+  "Individuals and companies can register a publisher profile with a NervixPay merchant account, then track review status and commission credits here.": "يمكن للأفراد والشركات التسجيل بحساب تاجر NervixPay ومتابعة المراجعة ورصيد العمولة هنا.",
+  "Register your publisher profile and merchant account.": "سجّل ملف الناشر وحساب التاجر.",
+  "The team reviews the publisher and the offer.": "يراجع الفريق الناشر والعرض.",
+  "Credits cover the 20% platform commission on eligible orders.": "يغطي الرصيد عمولة المنصة 20% للطلبات المؤهلة.",
+  "Build and test free in Play Money, then submit the verified PR from Creator Studio. Registration does not publish a plugin or guarantee approval or earnings. New listings use quote and manual access until a paid offer and settlement are configured.": "اختبر مجانًا بأموال اللعب ثم أرسل PR الموثّق من الاستوديو. التسجيل لا ينشر الإضافة ولا يضمن الموافقة أو الدخل. التسعير بالطلب والدخول يدوي حتى إعداد العرض والتسوية."
 }
