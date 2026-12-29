@@ -1,3 +1,8 @@
+## Club payments use USDC on Polygon
+
+- **Verified membership, paid club entry, the 2 to 10 option and Cash Chips payments** now ask for USDC on Polygon.
+  Existing members keep their access, and payments already made in another coin still count.
+
 ## Your first hosted game, in your language
 
 - **The Organizer checklist, the Creator journey and the new table buttons** now read in all 29 other app languages.

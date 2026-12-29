@@ -5,7 +5,7 @@ import {existsSync,readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import {startServer} from './test-helpers.js';
 
-for (const [received,net] of [[1,1],[4,1],[4,4]]) test('a free request and optional verified $1 membership coexist with a $'+received+' receipt for '+net+' USDT',async()=>{
+for (const [received,net] of [[1,1],[4,1],[4,4]]) test('a free request and optional verified $1 membership coexist with a $'+received+' receipt for '+net+' USDC on Polygon',async()=>{
   const link='11111111-1111-4111-8111-111111111111',paymentId='22222222-2222-4222-8222-222222222222';
   // Speed up the recovery poll in this child. Never contact a real merchant.
   // The socket heartbeat keeps its pace: at 100 ms it cuts off a test process that is briefly busy.
@@ -14,17 +14,17 @@ for (const [received,net] of [[1,1],[4,1],[4,4]]) test('a free request and optio
   globalThis.setInterval = (fn,ms,...args) => timer(fn,ms===30000 && ${net}===4 && !String(fn).includes('isAlive') ? 100 : ms,...args);
   globalThis.fetch=async (url,init)=>{
     if(url.endsWith('/verify'))return Response.json({merchant:{id:'fixture',blocked:false},credential:{mode:'live',scopes:['integrations:verify','payment_links:read','payment_links:write','payments:read']}});
-    if(url.includes('/payment-links?id=${link}'))return Response.json({items:[{id:'${link}',mode:'live',active:true,linkType:'embed',prices:[{network:'bnb',currencyToken:'USDT',amount:'1.00',pricingMode:'fixed'}]}]});
+    if(url.includes('/payment-links?id=${link}'))return Response.json({items:[{id:'${link}',mode:'live',active:true,linkType:'embed',prices:[{network:'bnb',currencyToken:'USDT',amount:'1.00',pricingMode:'fixed'},{network:'polygon',currencyToken:'USDC',amount:'1.00',pricingMode:'fixed'}]}]});
     if(url.endsWith('/payment-links')){
       if(init.method==='GET')return Response.json({items:[]});
       const data=JSON.parse(init.body);
-      if(data.prices.length!==1||data.prices[0].currencyToken!=='USDT'||data.prices[0].network!=='bnb'||data.prices[0].amount!=='4.00')throw Error('wrong exchange quote');
+      if(data.prices.length!==1||data.prices[0].currencyToken!=='USDC'||data.prices[0].network!=='polygon'||data.prices[0].amount!=='4.00')throw Error('wrong exchange quote');
       return Response.json({paymentLink:{...data,id:'33333333-3333-4333-8333-333333333333',mode:'live',active:true}});
     }
     const polling=url.endsWith('/payments?limit=100');
     if(!polling && !url.endsWith('/payments/${paymentId}')) throw Error('Unexpected URL');
     const db=new DatabaseSync(process.env.GGPOKER_DATA+'/ggpoker.db');const {reference}=db.prepare('select reference from club_entry_orders').get();db.close();
-    const payment={id:'${paymentId}',paymentLinkId:'${net===4?'33333333-3333-4333-8333-333333333333':link}',customerReference:reference,status:'paid',test:false,network:'bnb',currencyToken:'USDT',amountBaseUnits:'${net}000100000000000000',amountReceivedBaseUnits:'${received}000000000000000000',transactionId:'fixture-tx',paidAt:new Date().toISOString(),recipientWallet:'fixture-wallet'};
+    const payment={id:'${paymentId}',paymentLinkId:'${net===4?'33333333-3333-4333-8333-333333333333':link}',customerReference:reference,status:'paid',test:false,network:'polygon',currencyToken:'USDC',amountBaseUnits:'${net}000100',amountReceivedBaseUnits:'${received}000000',transactionId:'fixture-tx',paidAt:new Date().toISOString(),recipientWallet:'fixture-wallet'};
     return Response.json(polling ? {items:[payment]} : {payment});
   }`;
   const s=await startServer({env:{GGPOKER_USAGE_BILLING:net===4?'enforce':'off',NODE_OPTIONS:'--import=data:text/javascript;base64,'+Buffer.from(mock).toString('base64'),NERVIXPAY_CLUB_MERCHANT_ID:'fixture',NERVIXPAY_CLUB_TOKEN:'fixture',DANGG_CLUB_ENTRY_PUBLISHER_ID:'creator',DANGG_FREE_CLUB_USDT_LINK:link,DANGG_VERIFIED_CLUB_LINKS:JSON.stringify({100:link})}});
@@ -57,7 +57,7 @@ for (const [received,net] of [[1,1],[4,1],[4,4]]) test('a free request and optio
     const paidOnly=await s.post('/api/organizers/2/entry',{token,body:{}});assert.equal(paidOnly.status,409,'zero-fee clubs require explicit verified membership opt-in');
     if(net===4) for(const checkoutCents of [0,99,401,10000000,'400']) assert.equal((await s.post('/api/organizers/2/entry',{token,body:{membership:'verified',checkoutCents}})).status,400);
     const entry=await s.post('/api/organizers/2/entry',{token,body:{membership:'verified',...(net===4?{checkoutCents:400}:{})}});assert.equal(entry.status,200,JSON.stringify(entry.data));
-    assert.equal(entry.data.order.checkoutCents,net*100);assert.equal(entry.data.order.amountCents,100);assert.equal(new URL(entry.data.order.checkoutUrl).searchParams.get('prefer'),'bnb:USDT');
+    assert.equal(entry.data.order.checkoutCents,net*100);assert.equal(entry.data.order.amountCents,100);assert.equal(new URL(entry.data.order.checkoutUrl).searchParams.get('prefer'),'polygon:USDC');
     const receiptPath='/api/club-entry/orders/'+entry.data.order.id;
     assert.equal((await s.get(receiptPath,{token:guest.token})).status,404);
     if(net===1)assert.equal((await s.get(receiptPath,{token})).data.order.status,'pending');
@@ -192,7 +192,7 @@ test('an approved self-renewing connection opens paid entry for any club price w
     db.prepare('DELETE FROM organizer_club_members WHERE user_id=?').run(me);
     const entry=await enter();assert.equal(entry.status,200,JSON.stringify(entry.data));
     assert.equal(new URL(entry.data.order.checkoutUrl).pathname,'/l/'+link);assert.equal(entry.data.order.amountCents,225);
-    assert.equal((await enter()).status,200);assert.deepEqual(created(),['2.25,2.25'],'the link is reused');
+    assert.equal((await enter()).status,200);assert.deepEqual(created(),['2.25'],'the link is reused');
     const paid=await s.post('/api/club-entry/orders/'+db.prepare('SELECT id FROM club_entry_orders ORDER BY rowid DESC').get().id+'/verify',{token,body:{paymentId}});
     assert.equal(paid.status,200,JSON.stringify(paid.data));assert.equal(paid.data.membership.status,'approved');
   }finally{db.close();await s.stop();}

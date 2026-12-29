@@ -296,7 +296,7 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
                 )}
                 {verifiedOwner === casino.ownerId && (
                   <button type="button" className="th-btn" onClick={() => navigate(`/organizers?club=${casino.ownerId}&verified=1`)}>
-                    Optional verified entry · 1 USDT
+                    Optional verified entry · 1 USDC
                   </button>
                 )}
                 <ClubAppInstall clubName={casino.name} shareUrl={shareUrl} onClubHost={onClubHost(shareUrl)} spotlight={routeAsksInstall(route)} />

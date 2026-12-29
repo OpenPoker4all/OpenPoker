@@ -231,7 +231,7 @@ test('manual NervixPay funding links require both explicit opt-in and enforced b
       { amount_cents: 900, url: 'https://nervixpay.live/l/00000000-0000-4000-8000-000000000009' },
       { amount_cents: 1000, url: 'https://nervixpay.live/l/00000000-0000-4000-8000-000000000010' },
     ]);
-    assert.deepEqual(config.data.manual_funding.assets, ['USDC on Polygon', 'USDT on BNB Chain']);
+    assert.deepEqual(config.data.manual_funding.assets, ['USDC on Polygon']);
   } finally { await enabled.stop(); }
 
   const billingOff = await startServer({ env: { GGPOKER_USAGE_BILLING: 'off', GGPOKER_NERVIXPAY_MANUAL_FUNDING: 'on', GGPOKER_FUNDING_LINK_900: '00000000-0000-4000-8000-000000000009', GGPOKER_FUNDING_LINK_1000: '00000000-0000-4000-8000-000000000010', GGPOKER_FUNDING_MERCHANT: 'Fixture merchant', GGPOKER_FUNDING_ACCOUNT: 'Fixture account' } });
