@@ -66,7 +66,7 @@ test('admin forms name each number and show the Play Money it comes to', () => {
   assert.equal(fieldLabel('table', 'sb', { sb: 500 }), 'Small blind, in cents (5.00)');
   assert.equal(fieldLabel('table', 'seats', { seats: 6 }), 'Seats');
   assert.equal(fieldLabel('tourney', 'buyin', { buyin: 1000 }), 'Buy-in (10.00)');
-  assert.equal(fieldLabel('tourney', 'buyin', { preset: 'play_flip_go', buyin: 1000 }), 'Prize contribution per stack (1,000)');
+  assert.equal(fieldLabel('tourney', 'buyin', { preset: 'play_flip_go', buyin: 1000 }), 'Prize contribution per stack');
   assert.equal(fieldLabel('tourney', 'late_reg', { late_reg: 90 }), 'Late registration, in minutes');
   assert.equal(formTitle('table', true), 'New table');
   assert.equal(formTitle('tourney', false), 'Edit tournament');

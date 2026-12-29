@@ -94,8 +94,8 @@ export function fieldLabel(kind: 'table' | 'tourney', field: string, form: Field
   const name = isFlip && field === 'buyin' ? 'Prize contribution per stack' : isFlip && field === 'fee' ? 'Fee per stack' : FIELD_NAMES[field] ?? field.replace(/_/g, ' ');
   const amount = Number(form[field]) || 0;
   if (kind === 'table') return TABLE_AMOUNTS.includes(field) ? `${name} (${playMoney(amount)})` : name;
-  if (!EVENT_AMOUNTS.includes(field)) return name;
-  return `${name} (${tournamentMoney(isFlip ? { ...form, ruleset: 'play_flip_go' } : form, amount)})`;
+  // Flip & Go amounts are typed in whole Play Money, so there is nothing to convert.
+  return EVENT_AMOUNTS.includes(field) && !isFlip ? `${name} (${tournamentMoney(form, amount)})` : name;
 }
 
 /** The title of the form or record that is open. */
