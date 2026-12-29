@@ -7564,6 +7564,7 @@ const houseBots=createHouseBots({
 });
 /** New bot entries per scheduler sweep, so filling every event never holds up the tables. */
 const HOUSE_BOT_ENTRIES_PER_SWEEP = 60;
+const HOUSE_BOT_ENTRIES_PER_WRITE = 10;
 const houseBotFills = createSweepAttempts();
 function fillHouseEvents(rows, now) {
   let left = HOUSE_BOT_ENTRIES_PER_SWEEP;
@@ -7571,7 +7572,14 @@ function fillHouseEvents(rows, now) {
     if (!houseBotTarget(t)) continue;
     // A due event is completed at once: it starts in this sweep.
     const due = Date.parse(t.start_at) <= now;
-    if (left > 0 || due) houseBotFills.attempt(t.id, () => { left -= houseBots.reconcile(t, due ? {} : { limit: left }); });
+    if (left > 0 || due) houseBotFills.attempt(t.id, () => {
+      // A few entries per write: one failure undoes only its own group.
+      for (let entered = -1; entered !== 0 && (left > 0 || due);) {
+        const limit = due ? HOUSE_BOT_ENTRIES_PER_WRITE : Math.min(left, HOUSE_BOT_ENTRIES_PER_WRITE);
+        entered = writeTogether(db, () => houseBots.reconcile(t, { limit }));
+        left -= entered;
+      }
+    });
   }
   houseBotFills.forgetExcept(rows.map((t) => t.id));
 }
