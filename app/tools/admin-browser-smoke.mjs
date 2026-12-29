@@ -220,9 +220,12 @@ try {
     });
     for (const [device, width, height] of [['desktop', 1440, 960], ['mobile', 390, 844]]) {
       const mobile = device === 'mobile';
+      // Changing touch emulation reloads the document. Leave the app first so
+      // cancelled reads from the old viewport cannot block the next walkthrough.
+      await page.goto(base + '/healthz');
+      pending.clear();
       await page.setViewport({ width, height, isMobile: mobile, hasTouch: mobile });
       await page.goto(base + '/#/admin?section=dashboard');
-      if (!mobile) await page.reload();
       await page.waitForSelector('.ls-content:not([inert]) .admin-main', {timeout: 20000});
       for (const [key, label] of sections) {
         if (mobile) {
