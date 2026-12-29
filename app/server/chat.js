@@ -2,6 +2,8 @@
 // Validation and the ring buffer are pure; the service wires them to the database and
 // the table sockets so index.js only delegates.
 
+import { writeWithoutWaiting } from './write-groups.js';
+
 export const CHAT_MAX_CHARS = 280;
 export const CHAT_HISTORY_LIMIT = 50;
 export const CHAT_SENDER_INTERVAL_MS = 1000;
@@ -103,8 +105,10 @@ export function createChatStore(db, { limit = CHAT_HISTORY_LIMIT } = {}) {
     history,
     append(tableId, { userId, nick, message, kind = 'chat', at = Date.now() }) {
       const prior = history(tableId);
-      const info = db.prepare('INSERT INTO chat_messages (user_id,nick,table_id,channel,message,kind) VALUES (?,?,?,?,?,?)')
+      const insert = () => db.prepare('INSERT INTO chat_messages (user_id,nick,table_id,channel,message,kind) VALUES (?,?,?,?,?,?)')
         .run(userId, nick, tableId, tableChannel(tableId), message, kind);
+      // The dealer writes a line for every bet, call, check and fold: play must not wait for the disk each time.
+      const info = kind === 'dealer' ? writeWithoutWaiting(db, insert) : insert();
       const line = Object.freeze({ id: Number(info.lastInsertRowid), userId, nick, message, kind, at });
       buffers.set(tableId, appendLine(prior, line, limit));
       return line;

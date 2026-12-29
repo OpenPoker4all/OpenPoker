@@ -276,6 +276,8 @@ import { OCEAN_LADDER, oceanTierFor, GEM_VOUCHERS } from './ocean-tiers.js';
 import { expireTickets, listTickets, findUsableTicket } from './typed-tickets.js';
 import { negotiateEncoding, isCompressible, staticCacheControl, keepInTournamentList, compressBody, compressBodyAsync, MIN_COMPRESS_BYTES } from './http-performance.js';
 
+import { writeTogether } from './write-groups.js';
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 5198);
 const APP_DIR = path.join(__dirname, '..');
@@ -489,6 +491,17 @@ async function readRawBody(req, maxBytes = 1_048_576) {
   return Buffer.concat(chunks).toString('utf8');
 }
 
+/** The same for the long lobby lists: compressed off the main thread, so no table waits for it. */
+async function jsonLarge(res, code, obj) {
+  const body = Buffer.from(JSON.stringify(obj));
+  const encoding = negotiateEncoding(res.req?.headers['accept-encoding']);
+  const headers = { ...SECURITY_HEADERS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
+  if (!encoding || body.length < MIN_COMPRESS_BYTES) { res.writeHead(code, headers); return res.end(body); }
+  const compressed = await compressBodyAsync(body, encoding);
+  res.writeHead(code, { ...headers, 'content-encoding': encoding, vary: 'Accept-Encoding' });
+  res.end(compressed);
+}
+
 /** Bodies of admin requests, read before the handler runs (see the /api/admin gate). */
 const ADMIN_BODIES = new WeakMap();
 
@@ -655,6 +668,19 @@ function serveFile(req, res, file) {
 /* ------------------------------------------------------------------ */
 /* lobby data                                                          */
 /* ------------------------------------------------------------------ */
+
+/** The figures every page shows: players online, the jackpot and whether the demo sign-in works. */
+function lobbySummary() {
+  // Offer the demo shortcut only when the advertised credentials actually
+  // work: the row can exist with another password (for example a player
+  // registered that name), and a dead button is worse than no button.
+  const demo = db.prepare('SELECT password FROM users WHERE login = ?').get('DansiDanutz');
+  return {
+    online: countOnline(wss.clients, PRESENCE.recent()),
+    jackpot: getSetting('jackpot', JACKPOT_SEED),
+    demoAccount: demoAvailable(demo?.password),
+  };
+}
 
 function lobbyMissions(user) {
   const defs = db.prepare('SELECT * FROM missions WHERE active = 1 ORDER BY sort').all();
@@ -1730,31 +1756,34 @@ function getLiveTable(id) {
           properties: { table_id: h.tableId, pot: h.pot, rake: h.result?.rake || 0 },
         });
         const winners = h.result?.winners || [];
-        for (const p of (h.players || [])) {
-          if (!p || !p.id || p.inHand === false) continue;
-          const u = db.prepare('SELECT id, elo FROM users WHERE id = ? AND deleted_at IS NULL').get(p.id);
-          if (!u) continue;
-          const won = winners.some((w) => Number(w.id) === Number(p.id));
-          const game = eloGame(h.game);
-          const rating = db.prepare('SELECT elo FROM elo_ratings WHERE user_id = ? AND game = ?').get(u.id, game);
-          const before = Number(rating?.elo ?? u.elo ?? 1000);
-          let oppSum = 0, oppCount = 0;
-          for (const other of (h.players || [])) {
-            if (!other || other.id === p.id || other.inHand === false) continue;
-            const ou = db.prepare('SELECT elo FROM users WHERE id = ? AND deleted_at IS NULL').get(other.id);
-            if (!ou) continue;
-            const orating = db.prepare('SELECT elo FROM elo_ratings WHERE user_id = ? AND game = ?').get(other.id, game);
-            oppSum += Number(orating?.elo ?? ou.elo ?? 1000); oppCount++;
+        // One write for the whole table's ratings.
+        writeTogether(db, () => {
+          for (const p of (h.players || [])) {
+            if (!p || !p.id || p.inHand === false) continue;
+            const u = db.prepare('SELECT id, elo FROM users WHERE id = ? AND deleted_at IS NULL').get(p.id);
+            if (!u) continue;
+            const won = winners.some((w) => Number(w.id) === Number(p.id));
+            const game = eloGame(h.game);
+            const rating = db.prepare('SELECT elo FROM elo_ratings WHERE user_id = ? AND game = ?').get(u.id, game);
+            const before = Number(rating?.elo ?? u.elo ?? 1000);
+            let oppSum = 0, oppCount = 0;
+            for (const other of (h.players || [])) {
+              if (!other || other.id === p.id || other.inHand === false) continue;
+              const ou = db.prepare('SELECT elo FROM users WHERE id = ? AND deleted_at IS NULL').get(other.id);
+              if (!ou) continue;
+              const orating = db.prepare('SELECT elo FROM elo_ratings WHERE user_id = ? AND game = ?').get(other.id, game);
+              oppSum += Number(orating?.elo ?? ou.elo ?? 1000); oppCount++;
+            }
+            const oppAvg = oppCount ? oppSum / oppCount : 1000;
+            const expected = 1 / (1 + Math.pow(10, (oppAvg - before) / 400));
+            const delta = Math.max(-30, Math.min(30, Math.round(24 * ((won ? 1 : 0) - expected))));
+            const next = Math.max(0, before + delta);
+            const overall = Math.max(0, Number(u.elo ?? 1000) + delta);
+            db.prepare('INSERT INTO elo_ratings (user_id,game,elo) VALUES (?,?,?) ON CONFLICT(user_id,game) DO UPDATE SET elo = excluded.elo').run(u.id, game, next);
+            db.prepare('UPDATE users SET elo = ? WHERE id = ?').run(overall, u.id);
+            db.prepare('INSERT INTO elo_history (user_id,hand_id,delta,before,after,game) VALUES (?,?,?,?,?,?)').run(u.id, h.handId || null, next - before, before, next, game);
           }
-          const oppAvg = oppCount ? oppSum / oppCount : 1000;
-          const expected = 1 / (1 + Math.pow(10, (oppAvg - before) / 400));
-          const delta = Math.max(-30, Math.min(30, Math.round(24 * ((won ? 1 : 0) - expected))));
-          const next = Math.max(0, before + delta);
-          const overall = Math.max(0, Number(u.elo ?? 1000) + delta);
-          db.prepare('INSERT INTO elo_ratings (user_id,game,elo) VALUES (?,?,?) ON CONFLICT(user_id,game) DO UPDATE SET elo = excluded.elo').run(u.id, game, next);
-          db.prepare('UPDATE users SET elo = ? WHERE id = ?').run(overall, u.id);
-          db.prepare('INSERT INTO elo_history (user_id,hand_id,delta,before,after,game) VALUES (?,?,?,?,?,?)').run(u.id, h.handId || null, next - before, before, next, game);
-        }
+        });
         // Mystery Battle Rush is an in-event fast-fold flight, never the cash Rush pool.
         if (!isMysteryBattle(table.tournament)) RUSH_POOL.settleHand(h, table);
       } catch (e) {
@@ -1958,11 +1987,28 @@ function getLiveTable(id) {
         if (table.cfg.tournamentId) scheduleTournamentRoomSave(TOURNAMENT_ROOMS.get(table.cfg.tournamentId));
         return;
       }
-      if (table.badBeatEligible()) {
-        const add = jackpotAccrual(summary?.rake);
-        if (add > 0) setSetting('jackpot', (Number(getSetting('jackpot', JACKPOT_SEED)) || 0) + add);
-      }
-      rewardHandPlayed(table, summary);
+      // Mission progress for humans who were dealt in.
+      const saveProgress = () => {
+        for (const s of table.seats) {
+          if (!s.player || s.player.isBot) continue;
+          saveTimeBank(db, table, s.player);
+          if (!s.player.inHand) continue;
+          bumpMission(s.player.id, 'daily-hands');
+          if (winner && winner.id === s.player.id) bumpMission(s.player.id, 'daily-win');
+          if (table.board.length >= 3) bumpMission(s.player.id, 'daily-flop');
+        }
+      };
+      // Yesterday's leaderboard prizes are paid, and announced, before this hand's own write opens.
+      if (leaderboardStakeFor(table, summary)) DAILY_LEADERBOARD.settle(Date.now());
+      writeTogether(db, () => {
+        if (table.badBeatEligible()) {
+          const add = jackpotAccrual(summary?.rake);
+          if (add > 0) setSetting('jackpot', (Number(getSetting('jackpot', JACKPOT_SEED)) || 0) + add);
+        }
+        rewardHandPlayed(table, summary);
+        // Rush progress waits: it counts the players still seated once the pool has moved the rest.
+        if (!table.rush) saveProgress();
+      });
       if (!table.cfg.private) {
         const playerIds = table.handParticipants().filter((player) => !player.isBot).map((player) => player.id);
         // Who shares a pot won too; a bet that nobody called and came back is no win.
@@ -1970,17 +2016,9 @@ function getLiveTable(id) {
         try { campaigns.onHand({ playerIds, winnerIds, tournamentId: table.cfg.tournamentId }); }
         catch (error) { console.error('campaign progress not saved', error); } // The hand itself is over and paid.
       }
-      // mission progress for humans who were dealt in
       // Tournament Rush seats move only within their TournamentRoom.
       if (!isMysteryBattle(table.tournament)) moveRushPlayers(table);
-      for (const s of table.seats) {
-        if (!s.player || s.player.isBot) continue;
-        saveTimeBank(db, table, s.player);
-        if (!s.player.inHand) continue;
-        bumpMission(s.player.id, 'daily-hands');
-        if (winner && winner.id === s.player.id) bumpMission(s.player.id, 'daily-win');
-        if (table.board.length >= 3) bumpMission(s.player.id, 'daily-flop');
-      }
+      if (table.rush) writeTogether(db, saveProgress);
       if (table.cfg.tournamentId) {
         const room = TOURNAMENT_ROOMS.get(table.cfg.tournamentId);
         if (room) scheduleTournamentRoomSave(room);
@@ -3557,6 +3595,11 @@ function announceAwaySeats(userId) {
   for (const message of awaySeatAnnouncements(TOURNAMENT_ROOMS.values(), userId)) notifyUser(userId, message);
 }
 
+/** The Daily Leaderboard stake this hand earns points at, or null: only raked hands count. */
+function leaderboardStakeFor(table, summary) {
+  return (summary?.rake || 0) > 0 ? leaderboardStake(table) : null;
+}
+
 function rewardHandPlayed(table, summary) {
   const raked = (summary?.rake || 0) > 0;
   // Everyone dealt in, including Rush fast folders who already moved to another table.
@@ -3572,7 +3615,7 @@ function rewardHandPlayed(table, summary) {
     if (points) bumpMission(p.id, 'weekly-vip', points);
   }
   // Daily Leaderboard: the same raked, chips-in hands earn one point at this stake.
-  const stake = raked ? leaderboardStake(table) : null;
+  const stake = leaderboardStakeFor(table, summary);
   if (!stake) return;
   const userIds = pointEarners(table);
   if (userIds.length) DAILY_LEADERBOARD.record({ stake, userIds });
@@ -4166,29 +4209,28 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, appVersionInfo());
     }
 
+    // Every open page asks for these few figures all the time; the table list is for the lobby itself.
+    if (p === '/api/lobby/summary' && req.method === 'GET') {
+      const u = userByToken(tokenFrom(req));
+      if (u) PRESENCE.touch(u.id);
+      return json(res, 200, lobbySummary());
+    }
+
     if (p === '/api/lobby') {
       const u = userByToken(tokenFrom(req));
       if (u) PRESENCE.touch(u.id);
       const tables = lobbyTables(u?.id || null);
       const banners = db.prepare('SELECT * FROM banners WHERE slot = ? AND enabled = 1 ORDER BY sort').all('home');
-      return json(res, 200, {
+      return await jsonLarge(res, 200, {
+        ...lobbySummary(),
         tables,
         rushPools: lobbyRushPools(tables),
         rushLeaderboard: RUSH_LOBBY.leaderboard(),
         banners,
-        online: countOnline(wss.clients, PRESENCE.recent()),
-        jackpot: getSetting('jackpot', JACKPOT_SEED),
         rushCashDrop: readCashDropConfig(getSetting),
         recentWinners: RECENT_WINNERS.list(),
         user: publicUser(u),
         missions: lobbyMissions(u),
-        // Offer the demo shortcut only when the advertised credentials actually
-        // work: the row can exist with another password (for example a player
-        // registered that name), and a dead button is worse than no button.
-        demoAccount: (() => {
-          const demo = db.prepare('SELECT password FROM users WHERE login = ?').get('DansiDanutz');
-          return demoAvailable(demo?.password);
-        })(),
         settings: { site_name: getSetting('site_name', 'OpenPlayers'), maintenance: getSetting('maintenance', false) },
       });
     }
@@ -4348,7 +4390,7 @@ const server = http.createServer(async (req, res) => {
       }
       const regs = [...regSet];
       const bots = botEntrants();
-      return json(res, 200, { tournaments: visible.map(t => withBotCount(t, bots)).map(t => isFlipGo(t) || isShortDeckBounty(t) ? {...t,prizePool:tournamentPrizePool(t),...(isFlipGo(t)?{flipEntries:flipEntrySummary(db,t),entry_closes_at:flipFlightClosesAt(t,8)}:{})} : t), registered: regs });
+      return await jsonLarge(res, 200, { tournaments: visible.map(t => withBotCount(t, bots)).map(t => isFlipGo(t) || isShortDeckBounty(t) ? {...t,prizePool:tournamentPrizePool(t),...(isFlipGo(t)?{flipEntries:flipEntrySummary(db,t),entry_closes_at:flipFlightClosesAt(t,8)}:{})} : t), registered: regs });
     }
 
     if (p === '/api/tournaments/host' && req.method === 'GET') {

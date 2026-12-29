@@ -354,7 +354,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     let alive = true;
     const loadMeta = async () => {
       try {
-        const r = await fetch('/api/lobby', { headers: getToken() ? { authorization: `Bearer ${getToken()}` } : {} });
+        const r = await fetch('/api/lobby/summary', { headers: getToken() ? { authorization: `Bearer ${getToken()}` } : {} });
         if (!r.ok) return;
         const d = await r.json();
         if (alive) {

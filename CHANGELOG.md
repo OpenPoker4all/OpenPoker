@@ -1,3 +1,9 @@
+## Smoother tables when the site is busy
+
+- **Play waits for the disk less often.** A hand's ratings, missions and rewards are saved together, and the dealer's
+  chat lines no longer hold up the table.
+- **Open pages ask for less.** A page that only shows the online count and the jackpot no longer downloads the table list.
+
 ## See what every roulette spin paid
 
 - **Every payout opens the win pop-up,** even when it is less than the bet. It shows the winnings, the bet and the net.
