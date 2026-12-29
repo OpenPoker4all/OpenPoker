@@ -13,6 +13,8 @@ export type TournamentLike = {
   readonly blind_speed?: number | null;
   readonly registration_closed_at?: number | null;
   readonly entry_closes_at?: number | null;
+  /** Set once the field is in the money, which ends late registration early. */
+  readonly itm_closed?: number | null;
   readonly late_reg?: number | null;
   readonly ruleset?: string | null;
   readonly structure_type?: string | null;
@@ -164,8 +166,11 @@ export function phaseOf(t: TournamentLike, nowMs: number): Phase {
   if (t.status !== 'running') return 'completed';
   const start = Date.parse(t.start_at);
   const lateEnd = t.entry_closes_at || t.registration_closed_at || (start + (Number(t.late_reg) || 0) * MINUTE_MS);
-  return Number.isFinite(start) && nowMs < lateEnd ? 'late' : 'running';
+  return !t.itm_closed && Number.isFinite(start) && nowMs < lateEnd ? 'late' : 'running';
 }
+
+/** Whether a new entry is still taken: before the start, or in late registration. */
+export const registrationOpen = (t: TournamentLike, nowMs: number): boolean => ['registering', 'late'].includes(phaseOf(t, nowMs));
 
 export const PHASE_LABEL: Readonly<Record<Phase, string>> = {
   registering: 'Registering', late: 'Late reg', running: 'Running', completed: 'Completed',

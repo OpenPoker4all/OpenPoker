@@ -1,4 +1,4 @@
-import { bubbleStatus, type PayoutRow } from '../../lib/tournamentPrizes';
+import { bubbleStatus, minCashText, type PayoutRow } from '../../lib/tournamentPrizes';
 import './bubble-chip.css';
 import { appLocale } from '../../lib/appLocale';
 
@@ -11,7 +11,7 @@ const COPY = {
 /**
  * Money-line status in the tournament HUD: how many players must bust before the money,
  * the bubble itself (amber, pulsing, hand-for-hand when the room plays it) and in the money.
- * The right side always shows the minimum cash, as the GG HUD does.
+ * The right side shows the minimum cash, and is left out while there is nothing to win.
  */
 export function BubbleChip({ payouts, playersLeft, handForHand, formatAmount }: {
   payouts: readonly PayoutRow[]; playersLeft: number | null | undefined;
@@ -20,7 +20,7 @@ export function BubbleChip({ payouts, playersLeft, handForHand, formatAmount }: 
   const status = bubbleStatus(payouts, playersLeft);
   if (!status) return null;
   const { title, sub } = status.kind === 'away' ? COPY.away(status.toMoney) : COPY[status.kind]();
-  const minCash = payouts[payouts.length - 1]?.amount ?? 0;
+  const minCash = minCashText(payouts, formatAmount);
 
   return (
     <div className={`bubble-chip is-${status.kind}`} role="status" aria-live="polite">
@@ -36,10 +36,10 @@ export function BubbleChip({ payouts, playersLeft, handForHand, formatAmount }: 
         </span>
         <small>{sub}</small>
       </span>
-      <span className="bubble-chip-prize">
+      {minCash && <span className="bubble-chip-prize">
         <small>{status.kind === 'itm' ? `${payouts.length} paid` : <>Min<span className="bubble-chip-long"> cash</span></>}</small>
-        <b>{formatAmount(minCash)}</b>
-      </span>
+        <b>{minCash}</b>
+      </span>}
     </div>
   );
 }

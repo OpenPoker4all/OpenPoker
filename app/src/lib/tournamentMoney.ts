@@ -32,6 +32,31 @@ export function eventPlayMoney(t: any, amount: number | null | undefined, compac
   return compact ? playMoney(value * 100, true) : value.toLocaleString(appLocale());
 }
 
+type TableUnitState = { walletKind?: string; tournament?: { wholeChips?: boolean } | null };
+
+/**
+ * How a live table's prizes, bounties and prices are written: 'play_money' means whole chips
+ * ("4,000 chips"), anything else goes through the hundredths formatter. The server says which unit
+ * the event uses; without that flag the wallet kind decides, as before.
+ */
+export function tableAmountKind(state: TableUnitState | null | undefined): string | undefined {
+  const whole = state?.tournament?.wholeChips;
+  if (whole == null) return state?.walletKind;
+  return whole ? 'play_money' : 'play_cents';
+}
+
+type AwardUnit = { playChips?: boolean; chipEconomy?: boolean };
+
+/** Whether an award is in whole chips: the table's flag, or the award's own mark from an older server. */
+export const wholeChipEvent = (state: TableUnitState | null | undefined, evt: AwardUnit): boolean =>
+  state?.tournament?.wholeChips ?? Boolean(evt.chipEconomy || evt.playChips);
+
+/** What a finisher won, with the unit named when it is whole chips. */
+export function finishMoneyText(state: TableUnitState | null | undefined, evt: AwardUnit, amount: number): string {
+  if (!wholeChipEvent(state, evt)) return playMoney(amount);
+  return `${Number(amount).toLocaleString(appLocale())} ${state?.walletKind === 'organizer_chips' ? 'Cash Chips' : 'Play Money'}`;
+}
+
 /** An entry cost as the registration toast says it: whole-chip Play Money events name their unit. */
 export function registrationAmountText(t: any, amount: number | null | undefined): string {
   const text = tournamentMoney(t, amount);

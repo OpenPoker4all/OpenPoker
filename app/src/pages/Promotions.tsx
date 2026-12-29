@@ -8,7 +8,7 @@ import { DEFAULT_HOTKEYS, HOTKEY_ACTIONS, HOTKEY_GROUPS, HOTKEY_GROUPS_KEY, HOTK
 import { CHANNEL_PREVIEW, CHANNEL_VOLUMES_KEY, withChannelVolume, type Channel, type ChannelVolumes } from '../lib/soundMix';
 import { EMPTY_DRAFT, draftReducer, isDirty, pendingWrites, type SettingsValues } from '../lib/settingsDraft';
 import { readSetting, saveSettings } from '../lib/settingsStore';
-import { TABLE_THEMES } from '../lib/tableLook';
+import { TABLE_THEME_LABELS, TABLE_THEMES } from '../lib/tableLook';
 import { api } from '../lib/api';
 import { useApp } from '../lib/store';
 import { sound } from '../lib/sound';
@@ -61,7 +61,7 @@ export function Promotions() {
   const leftover = ((hero ? 4 : 0) + shown.length - (hero ? 1 : 0)) % 3;
   const lastSpan = leftover === 1 ? ' promo-span3' : leftover === 2 ? ' promo-span2' : '';
   if (receipt && receipt.id === receiptId) return (
-    <PageShell activeTop="poker">
+    <PageShell activeTop="account">
       <div className="page coupon-receipt">
         <div className="coupon-confirmed" role="status">
           <span aria-hidden="true">✓</span>
@@ -76,7 +76,7 @@ export function Promotions() {
   );
 
   return (
-    <PageShell activeTop="poker">
+    <PageShell activeTop="account">
       <div className="page promo-page">
         <header className="promo-head">
           <div>
@@ -217,7 +217,7 @@ export function Settings() {
   }, [page, tab]);
 
   return (
-    <PageShell activeTop="poker">
+    <PageShell activeTop="account">
       <div className="mp settings-window">
         <div className="mp-wintabs" role="tablist" aria-label="Account windows">
           <button type="button" role="tab" onClick={() => navigate('/my-page')}>My Page</button>
@@ -397,13 +397,8 @@ function SettingsForm({ tab, draft, stage }: SettingsFormProps) {
             </div>
             <div className="card">
               <div className="panel-title">Display</div>
-              <div className="kv"><span>Display currency</span><b>USD</b></div>
-              <div className="kv"><span>Chip display</span><b>Both (chips + amount)</b></div>
-              <div className="kv"><span>Table view</span><b>Table View</b></div>
-              <div className="panel-title" style={{ marginTop: 18 }}>Session</div>
-              <div className="kv"><span>Session timer</span><b>Enabled</b></div>
-              <div className="kv"><span>Streamer mode</span><b>Off</b></div>
-              <div className="kv"><span>Theme</span><b>{theme}</b></div>
+              <div className="kv"><span>Display currency</span><b>Play Money</b></div>
+              <div className="kv"><span>Theme</span><b>{TABLE_THEME_LABELS[theme as keyof typeof TABLE_THEME_LABELS] ?? theme}</b></div>
             </div>
             <div className="card" data-settings-anchor="buyin" style={{ gridColumn: '1 / -1' }}>
               <div className="panel-title">Buy-in defaults</div>
@@ -473,7 +468,7 @@ function SettingsForm({ tab, draft, stage }: SettingsFormProps) {
                 <button key={t} className={'theme-swatch' + (theme === t ? ' on' : '')} onClick={() => { setTheme(t); persist('ggpoker.theme', t); sound.play('click'); }}>
                   <img src={`/assets/ui/option_page/SettingPage_ColoredBG_${t}.png`} alt="" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
                   <span style={{ background: t === 'Green' ? '#2f7a4a' : t === 'Red' ? '#7a2f35' : t === 'Navy' ? '#243a5e' : t === 'Black' ? '#1b1b1b' : t === 'Purple' ? '#4a2f6b' : '#3a3a3a' }} />
-                  <b>{t}</b>
+                  <b>{TABLE_THEME_LABELS[t]}</b>
                 </button>
               ))}
             </div>
@@ -559,7 +554,7 @@ function SettingsForm({ tab, draft, stage }: SettingsFormProps) {
           <div className="grid g2">
             <div className="card">
               <div className="panel-title">Pre-flop opening</div>
-              <p className="muted small">The four buttons shown before the flop. Values are in big blinds.</p>
+              <p className="muted small">{`The ${betting.opening.length} buttons shown before the flop. Values are in big blinds.`}</p>
               <div className="bet-pref-grid">
                 {(betting.opening).map((v, i) => (
                   <label key={i}><span>Button {i + 1}</span>
@@ -575,7 +570,7 @@ function SettingsForm({ tab, draft, stage }: SettingsFormProps) {
             </div>
             <div className="card">
               <div className="panel-title">Post-flop sizing</div>
-              <p className="muted small">The four buttons after the flop. Percentages are of the pot plus the call amount.</p>
+              <p className="muted small">{`The ${betting.normal.length} buttons after the flop. Percentages are of the pot plus the call amount.`}</p>
               <div className="bet-pref-grid">
                 {(betting.normal).map((v, i) => (
                   <label key={i}><span>Button {i + 1}</span>

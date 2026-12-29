@@ -1,3 +1,4 @@
+import { serverDate } from '../lib/serverTime';
 import { WorkspaceMark } from '../components/WorkspaceMark';
 import { appLocale } from '../lib/appLocale';
 import { useEffect, useState } from 'react';
@@ -18,7 +19,7 @@ const names: Record<string,string> = {
 
 export function Credits() {
   const { user, navigate } = useApp();
-  return <PageShell activeTop="poker">
+  return <PageShell activeTop="account">
     <main className="page op-wallet">
       <h1 className="op-title"><WorkspaceMark name="wallet" /> OpenPlayers Credits</h1>
       {user && !user.is_guest ? <Balance key={user.id} /> :
@@ -68,7 +69,7 @@ function Balance() {
       <div>{row.kind === 'membership' ? (row.role === 'contributor' ? 'Creator membership' : 'Organizer membership') :
         row.kind === 'welcome_credit' && row.role ? <>{names[row.kind]} · {row.role === 'contributor' ? 'Creator' : 'Organizer'}</> :
         names[row.kind] ?? row.kind.replaceAll('_',' ')}
-        <time dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(appLocale(),{dateStyle:'medium',timeStyle:'short'})}</time>
+        <time dateTime={row.created_at}>{(serverDate(row.created_at) ?? new Date(row.created_at)).toLocaleString(appLocale(),{dateStyle:'medium',timeStyle:'short'})}</time>
       </div>
       <b className={row.amount_cents>0?'incoming':''}>{row.amount_cents>0?'+':'−'}{credits(Math.abs(row.amount_cents))}</b>
     </div>)}

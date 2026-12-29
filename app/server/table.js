@@ -22,6 +22,7 @@ import { ACTION_SECONDS, isRushGame, parseActionSeconds } from './validate.js';
 import { breakState, syncBlindClock, levelDeadline } from './tournament-clock.js';
 import { clampTournamentLevel, tournamentLevelBlinds } from './tournament-blinds.js';
 import { integerBounty, progressivePayout } from './progressive-bounty.js';
+import { hasWholeChips } from './chip-units.js';
 import { isFlipTournament, isFlipOpeningHand } from './flip.js';
 import { BIG_MYSTERY_ENVELOPE_MULTIPLE, drawMysteryEnvelope, isBigMysteryEnvelope, mysteryPoolSummary, oceanKoSettle, returnMysteryEnvelope, takeMysteryEnvelope } from './gg-tournament-rules.js';
 
@@ -2860,6 +2861,7 @@ export class PokerTable {
         mysteryBattleStage:this.tournament.mysteryBattle?(this.tournament.mysteryBattleStage||'rush'):undefined,
         name: this.cfg.name,
         prizePool: this.tournament.prizePool,
+        wholeChips: hasWholeChips({ ...this.cfg, payout_curve: this.tournament.payoutCurve }),
         level: this.tournament.level || 1,
         clockBlinds: this.tournament.flipGoLevels ? tournamentLevelBlinds(this.tournament, this.tournament.level) : undefined,
         mode: this.tournament.mode || 'STANDARD',

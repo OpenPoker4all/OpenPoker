@@ -83,7 +83,7 @@ export function QuickMenu() {
             )}
             <span>Per-club balances</span>
           </div>
-          <div className="qb-diamonds"><small>Diamonds</small><b>{shown(wallet.diamonds)}</b><span>Trade in Marketplace</span></div>
+          <div className="qb-diamonds"><small>Diamonds</small><b>{shown(wallet.diamonds)}</b><span>From your organizer</span></div>
         </div>
         <button className="quick-cashier" onClick={() => go('/cashier')}>Cashier</button>
         {user && !user.is_guest && (

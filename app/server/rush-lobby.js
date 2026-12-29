@@ -45,6 +45,7 @@ function toPool(key, members, { handsByTable, groupWait }) {
     featured: members.some((t) => !!t.featured),
     tables: members.length,
     players: members.reduce((n, t) => n + positive(t.players), 0),
+    bots: members.reduce((n, t) => n + positive(t.bots), 0),
     // No "pro" player definition exists yet (plan R3): always 0 until one does.
     pros: 0,
     handsPerHour: members.reduce((n, t) => n + positive(handsByTable.get(t.id)), 0),

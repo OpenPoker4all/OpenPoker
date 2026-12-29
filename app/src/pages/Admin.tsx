@@ -547,7 +547,7 @@ export function Admin() {
   if (privateOnly) {
     const club = user?.clubs?.[0];
     return (
-      <PageShell activeTop="poker">
+      <PageShell activeTop="account">
         <div className="page">
           <h1 className="page-title">Admin OpenPlayers</h1>
           <p className="page-sub">Admin opens only through your private operator connection.</p>
@@ -570,7 +570,7 @@ export function Admin() {
 
   if (!hasConsole) {
     return (
-      <PageShell activeTop="poker">
+      <PageShell activeTop="account">
         <div className="page">
           <h1 className="page-title">OpenPlayers administration</h1>
           <p className="page-sub">Only administrators can access this area.</p>
@@ -585,7 +585,7 @@ export function Admin() {
   }
 
   return (
-    <PageShell activeTop="poker">
+    <PageShell activeTop="account">
       <div className="admin-root" ref={root}>
       <div className="admin-shell">
         <label className="admin-mobile-picker">

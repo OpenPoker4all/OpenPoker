@@ -18,7 +18,7 @@ export function Rewards({ initialTab }: { initialTab?: string } = {}) {
   useEffect(() => { setSection(initialTab ? 'pass' : 'level'); }, [initialTab]);
 
   return (
-    <PageShell activeTop="poker">
+    <PageShell activeTop="account">
       <div className="mp ocean-window">
         <div className="mp-wintabs ocean-wintabs" role="tablist" aria-label="Account windows">
           <button type="button" role="tab" onClick={() => navigate('/my-page')}>My Page</button>
@@ -78,7 +78,7 @@ export function Leaderboard() {
   const leaders = board?.metric === metric ? board.leaders : [];
   const me = board?.metric === metric ? board.me : null;
   return (
-    <PageShell activeTop="poker">
+    <PageShell activeTop="account">
       <div className="page">
         <h1 className="page-title">Leaderboard</h1>
         <p className="page-sub">{info.subtitle}</p>

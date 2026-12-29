@@ -9,7 +9,7 @@ export function PublicMemberProfile({memberId}:{memberId:number}){
   const {navigate}=useApp();
   const [profile,setProfile]=useState<any>(null),[error,setError]=useState('');
   useEffect(()=>{let active=true;setProfile(null);setError('');api.userProfile(memberId).then(value=>{if(active)setProfile(value);}).catch((failure:any)=>{if(active)setError(failure?.message||'Member not found');});return()=>{active=false;};},[memberId]);
-  return <PageShell activeTop="poker"><main className="page" aria-label="Public member profile">
+  return <PageShell activeTop="account"><main className="page" aria-label="Public member profile">
     <button className="btn btn-ghost btn-sm" onClick={()=>navigate('/tournaments')}>← Tournaments</button>
     {error?<div className="card"><h1 className="page-title">Member unavailable</h1><p className="muted">{error}</p></div>:!profile?<p role="status">Loading member profile…</p>:<>
       <header className="profile-head">

@@ -2,7 +2,7 @@ import { BrowserSurface } from '../BrowserSurface';
 import React from 'react';
 import { GAME_LABEL, type LobbyTable } from '../../lib/api';
 import { cashChips } from '../../lib/organizer-chips-api';
-import { gameTone, maxLabel } from '../../lib/phoneTables';
+import { gameTone, maxLabel, shortTableName } from '../../lib/phoneTables';
 import { NavGlyph } from './PhoneIcons';
 import { appLocale } from '../../lib/appLocale';
 import { playMoney } from '../../lib/tournamentMoney';
@@ -23,7 +23,7 @@ export function MobileTableRows({ tables, onJoin }: { tables: readonly LobbyTabl
             <span className="mt-tag" aria-hidden="true"><BrowserSurface /><i>{label}</i></span>
             <span className="mt-main">
               <span className="mt-chips">
-                <i className="mt-chip"><BrowserSurface />{t.name}</i>
+                <i className="mt-chip"><BrowserSurface />{shortTableName(t.name)}</i>
                 <i className="mt-chip mt-max"><BrowserSurface />{maxLabel(t.seats)}</i>
               </span>
               <span className="mt-stakes-row">

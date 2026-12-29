@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { playMoney as money } from '../lib/tournamentMoney';
+import { chipText } from '../lib/tournamentMoney';
+import { localMinute } from '../lib/serverTime';
 import { PlayingCard } from './Card';
 import { showdownFocus, focusClass } from '../game/eval';
 import { anonymizeHand, formatHandAmount, handExportFileName, handExportLines, handStreetColumns, STREET_BOARD_CARDS, type AmountUnit } from '../lib/handDetail';
@@ -29,6 +30,7 @@ export function HandDetailModal({ hand: stored, userId, onClose, onSetHidden }: 
   const focus = useMemo(() => showdownFocus(hand.result, board, hand.game), [hand.result, board, hand.game]);
   const columns = useMemo(() => handStreetColumns(hand.actions), [hand.actions]);
   const players: any[] = hand.players || [];
+  const money = (v: number | null | undefined) => chipText(v, Boolean(stored.wholeChips));
   const canShowBlinds = Number(hand.blinds?.bb) > 0;
   const amount = (v: number) => formatHandAmount(v, unit, hand.blinds?.bb, money);
 
@@ -37,7 +39,7 @@ export function HandDetailModal({ hand: stored, userId, onClose, onSetHidden }: 
     setExportError('');
     try {
       const lines = handExportLines(hand, { unit, viewerId: userId, money });
-      const blob = await renderHandPng(lines, `OpenPlayers play-money hand history · ${hand.created_at?.slice(0, 16) ?? ''}`);
+      const blob = await renderHandPng(lines, `OpenPlayers play-money hand history · ${localMinute(hand.created_at)}`);
       downloadBlob(blob, handExportFileName(hand));
     } catch (e: unknown) {
       setExportError(e instanceof Error ? e.message : 'PNG export failed');

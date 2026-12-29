@@ -257,7 +257,7 @@ test('each tab has the native pill set; tabs without native pills have none', ()
 test('each tab has the native Group View column set', () => {
   const labels = (tab) => columnsFor(tab).map((c) => COLUMN_LABEL[c]);
   assert.deepEqual(labels('holdem'), ['Promotion', 'Table Size', 'Stakes', 'Buy-in', 'Players', 'Action']);
-  assert.deepEqual(labels('rush'), ['Promotion', 'Games', 'Stakes', 'Buy-in', 'Players', 'Pros', 'Hands/hr', 'Action']);
+  assert.deepEqual(labels('rush'), ['Promotion', 'Games', 'Stakes', 'Buy-in', 'Players', 'Hands/hr', 'Action']);
   assert.deepEqual(labels('plo'), ['Promotion', 'Games', 'Table Size', 'Stakes', 'Buy-in', 'Players', 'Action']);
   assert.deepEqual(labels('aof'), ['Promotion', 'Games', 'Stakes', 'Buy-in', 'Players', 'Action']);
   assert.deepEqual(columnsFor('short'), columnsFor('holdem'), 'other tabs fall back to the Hold\'em set');
@@ -793,9 +793,9 @@ import { LEADER_METRICS, metricInfo, formatMetricValue, metricValueLabel } from 
 
 test('leaderboard metrics: tab order, labels, trophies fallback for unknown metrics', () => {
   assert.deepEqual(LEADER_METRICS.map((m) => [m.key, m.tab, m.column]), [
-    ['trophies', 'Play Money trophies', 'Trophy value'], ['vip', 'VIP points', 'VIP points'], ['elo', 'Elo', 'Elo'], ['xp', 'XP', 'XP'],
+    ['trophies', 'Play Money trophies', 'Trophy value'], ['vip', 'VIP points', 'VIP points'], ['elo', 'ELO', 'ELO'], ['xp', 'XP', 'XP'],
   ]);
-  assert.match(metricInfo('elo').subtitle, /Elo/);
+  assert.match(metricInfo('elo').subtitle, /ELO/);
   assert.equal(metricInfo('chips').key, 'trophies');
   assert.ok(Object.isFrozen(LEADER_METRICS));
 });
@@ -806,7 +806,7 @@ test('leaderboard metrics: values formatted with separators and unit', () => {
   assert.equal(formatMetricValue(undefined), '0');
   assert.equal(formatMetricValue(Number.NaN), '0');
   assert.equal(metricValueLabel('vip', 12500), '12,500 pts');
-  assert.equal(metricValueLabel('elo', 1240), '1,240 Elo');
+  assert.equal(metricValueLabel('elo', 1240), '1,240 ELO');
   assert.equal(metricValueLabel('xp', 900), '900 XP');
 });
 

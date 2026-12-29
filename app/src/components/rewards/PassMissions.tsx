@@ -1,3 +1,4 @@
+import { localMinute } from '../../lib/serverTime';
 import React, { useEffect, useState } from 'react';
 import { api } from '../../lib/api';
 import { useApp } from '../../lib/store';
@@ -186,7 +187,7 @@ export function PassMissions({ initialTab }: { initialTab?: string }) {
                 <tr key={t.id}>
                   <td className="pmx-cap">{t.kind}</td>
                   <td className={t.amount >= 0 ? 'pmx-up' : 'pmx-down'}>{t.amount >= 0 ? '+' : ''}{playMoney(t.amount)}</td>
-                  <td>{playName(t.memo)}</td><td>{t.created_at}</td>
+                  <td>{playName(t.memo)}</td><td>{localMinute(t.created_at)}</td>
                 </tr>
               ))}
               {!history.length && <tr><td colSpan={4} className="pmx-empty">No rewards history yet.</td></tr>}
