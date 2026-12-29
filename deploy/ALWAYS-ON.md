@@ -135,7 +135,14 @@ Both entries are installed on Dexter as of 2026-11-11.
 ## Off-host backups (Nano)
 
 Dexter snapshots the database nightly. Nano pulls those snapshots so a lost
-droplet does not mean lost data:
+droplet does not mean lost data.
+
+On a new backup host, first mount the disk for the copies and create the folder on it. The script does not
+create it, so that a missing disk never leads to a folder in the wrong place:
+
+```bash
+ssh nano 'mkdir -p ~/dangro-backups && chmod 700 ~/dangro-backups'
+```
 
 Copy the script, and add the entry to the crontab of the backup account. The three settings are required;
 without them the script stops, and the late-copy alert follows.
