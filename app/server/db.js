@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { randomUUID, createHash, scryptSync, randomBytes, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { writeTogether } from './write-groups.js';
 import { migrateIdentity } from './identity-migrations.js';
 import { registerSatelliteTarget, retryStuckSatelliteSeats, refundSatelliteSeats, cashOutStrandedSatelliteSeats, convertSpareHouseSeats } from './satellite-target.js';
 import { ensureTicketTable, redeemTicketForEntry, restoreTicketForEntry } from './typed-tickets.js';
@@ -819,18 +820,7 @@ export function setSetting(key, value) {
     .run(key, JSON.stringify(value));
 }
 
-function walletWrite(fn) {
-  if (db.isTransaction) return fn();
-  db.exec('BEGIN IMMEDIATE');
-  try {
-    const result = fn();
-    db.exec('COMMIT');
-    return result;
-  } catch (err) {
-    try { db.exec('ROLLBACK'); } catch { /* ignore */ }
-    throw err;
-  }
-}
+function walletWrite(fn) { return writeTogether(db, fn); }
 
 function recordWalletEntry(userId, kind, amount, memo, currency = 'USD', opts = {}) {
   const { sessionId = null, reference = null, onDuplicate = 'throw', tournamentId = null } = opts;

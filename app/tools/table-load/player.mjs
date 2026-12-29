@@ -137,7 +137,7 @@ export function createPlayer({ base, token, user, metrics, think, streamStartMs 
         timers.add(first);
       };
       every('/api/notifications', NOTIFICATIONS_MS, 'notificationsMs');
-      every('/api/lobby', LOBBY_MS, 'lobbyMs');
+      every('/api/lobby/summary', LOBBY_MS, 'lobbyMs');
       const listen = () => fetch(`${base}/api/notifications/stream`, { headers: { authorization: `Bearer ${token}` }, signal: streams.signal })
         .then(async (res) => {
           if (res.status !== 200) metrics.httpErrors.push(`stream ${res.status}`);
