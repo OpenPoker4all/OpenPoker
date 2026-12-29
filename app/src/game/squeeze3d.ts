@@ -1,15 +1,19 @@
 import * as THREE from 'three';
+import { drawCardFace } from './cardCanvas.ts';
 import { bendCardPoint, CARD_WIDTH as W, CARD_HEIGHT as H, squeezePose } from './squeezeSurface';
 export type SqueezeRenderer = {
     paint: (frame: number) => void;
     dispose: () => void;
 };
+const SHEET_WIDTH = 432;
+const SHEET_HEIGHT = 608;
+const cardOf = (ordinal: number) => '23456789TJQKA'[Math.floor(ordinal / 4)] + 'cdhs'[ordinal % 4];
 /** Two thin sheets share the same bend; textures stay attached to material coordinates. */
 export async function createSqueeze3D(canvas: HTMLCanvasElement, ordinals: number[], onLost: () => void): Promise<SqueezeRenderer> {
     if (ordinals.length !== 2 || ordinals.some(n => !Number.isInteger(n) || n < 0 || n > 51))
         throw new Error('Invalid squeeze cards');
     const load = async (src: string) => { const image = new Image(); image.src = src; await image.decode(); return image; };
-    const [back, atlas] = await Promise.all([load('/assets/cards/back_green.png'), load('/assets/cards/faces_classic.png')]);
+    const back = await load('/assets/cards/back_green.png');
     const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
     renderer.debug.onShaderError = () => { throw new Error('Card squeeze shader compilation failed'); };
     renderer.setPixelRatio(1); // The existing 652×484 surface already exceeds its phone CSS size.
@@ -58,20 +62,15 @@ export async function createSqueeze3D(canvas: HTMLCanvasElement, ordinals: numbe
     try {
         const texture = (ordinal: number | null) => {
             const sheet = document.createElement('canvas');
-            sheet.width = 216;
-            sheet.height = 304;
+            sheet.width = SHEET_WIDTH;
+            sheet.height = SHEET_HEIGHT;
             const ctx = sheet.getContext('2d')!;
             if (ordinal === null)
-                ctx.drawImage(back, 0, 0, 216, 304);
+                ctx.drawImage(back, 0, 0, SHEET_WIDTH, SHEET_HEIGHT);
             else {
-                ctx.translate(0, 304);
-                ctx.scale(1, -1);
-                ctx.fillStyle = '#fffefa';
-                ctx.fillRect(0, 0, 216, 304);
-                const x = Math.floor(ordinal / 4) * 122 + 7, y = (ordinal % 4) * 162 + 5;
-                // Reuse the original index and centre art at playing-card proportions for this close-up.
-                ctx.drawImage(atlas, x, y, 37, 73, 8, 8, 42, 83);
-                ctx.drawImage(atlas, x + 40, y + 45, 62, 100, 78, 92, 124, 200);
+                ctx.translate(0, SHEET_HEIGHT);
+                ctx.scale(SHEET_WIDTH / 100, -SHEET_HEIGHT / 140);
+                drawCardFace(ctx, cardOf(ordinal));
             }
             const map = new THREE.CanvasTexture(sheet);
             map.colorSpace = THREE.SRGBColorSpace;

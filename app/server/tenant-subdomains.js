@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { crownLeaderboard, publicSundayCrowns } from './sunday-crown.js';
+import { membershipSource } from './owner-waiver.js';
+import { crownChampions, crownLeaderboard, publicSundayCrowns } from './sunday-crown.js';
 import { ensureOrganizerBadge } from './organizer-chip-badges.js';
+import { cashRakeConfig } from './cash-rake.js';
 import { CASINO_MARKETPLACE_PLUGIN_IDS, casinoMarketplacePlugin } from './casino-marketplace-plugins.js';
 
 export const DEFAULT_TENANT_DOMAIN = (process.env.OPENPLAYERS_TENANT_DOMAIN || 'openplayers.live').trim().toLowerCase();
@@ -73,11 +75,21 @@ export function isAllowedTenantHost(rawHost, baseDomain = DEFAULT_TENANT_DOMAIN)
   return parsed.kind === 'creator' || parsed.kind === 'casino';
 }
 
+// A site-wide setting as db.js getSetting reads it, but from the database this module was given.
+function siteSetting(db, key, fallback) {
+  try {
+    const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key);
+    return row ? JSON.parse(row.value) : fallback;
+  } catch { return fallback; }
+}
+
 export function createTenantSubdomains({
   db,
   now = Date.now,
   baseDomain = DEFAULT_TENANT_DOMAIN,
   renameCooldownMs = DEFAULT_SLUG_RENAME_COOLDOWN_MS,
+  // The rake a running table charges ({ rakePercent, rakeCap }), or null when it is not running.
+  liveTableRake = () => null,
 }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS organizer_public_plugins (
@@ -190,7 +202,7 @@ export function createTenantSubdomains({
   }
 
   function setPluginVisibility(ownerId, productId, visible) {
-    const active = db.prepare("SELECT 1 FROM organizer_billing_memberships WHERE user_id=? AND role='organizer' AND active=1 AND julianday(expires_at)>julianday(?)").get(ownerId, stamp());
+    const active = db.prepare(`SELECT 1 FROM ${membershipSource(db)} WHERE user_id=? AND role='organizer' AND active=1 AND julianday(expires_at)>julianday(?)`).get(ownerId, stamp());
     if (!active) throw Object.assign(new Error('Active Organizer membership required.'), { status: 403 });
     if (typeof visible !== 'boolean' || typeof productId !== 'string') throw Object.assign(new Error('Invalid plugin selection.'), { status: 400 });
     if (visible) {
@@ -208,7 +220,7 @@ export function createTenantSubdomains({
     const actor = Math.trunc(Number(actorId));
     if (!Number.isSafeInteger(id) || id < 1) throw Object.assign(new Error('Invalid ownerId.'), { status: 400 });
     if (actor !== id) throw Object.assign(new Error('Only the club owner can change the casino website URL.'), { status: 403 });
-    const membership = db.prepare("SELECT 1 FROM organizer_billing_memberships WHERE user_id=? AND role='organizer' AND active=1 AND julianday(expires_at)>julianday(?)").get(id, stamp());
+    const membership = db.prepare(`SELECT 1 FROM ${membershipSource(db)} WHERE user_id=? AND role='organizer' AND active=1 AND julianday(expires_at)>julianday(?)`).get(id, stamp());
     if (!membership) throw Object.assign(new Error('Active Organizer membership required to configure your casino website.'), { status: 403 });
     const check = validateClubSlug(slug);
     if (!check.ok) throw Object.assign(new Error(check.error), { status: 400 });
@@ -306,6 +318,32 @@ export function createTenantSubdomains({
     } catch { return false; }
   };
 
+  /** The organizer's paid or free-week membership while it runs; without one the club's casino is paused. */
+  const activeOrganizerMembership = (ownerId) => db.prepare(`SELECT expires_at FROM ${membershipSource(db)} WHERE user_id=? AND role='organizer' AND active=1 AND julianday(expires_at)>julianday(?)`).get(ownerId, stamp());
+
+  /**
+   * Name and address of a club's own link, for its page head and install manifest; null when no club owns it.
+   * A paused casino keeps its name but stops publishing its saved description, as its casino page does.
+   */
+  function describeClubSite(rawSlug) {
+    const check = validateClubSlug(rawSlug);
+    if (!check.ok) return null;
+    const row = findBySlug(check.slug);
+    if (!row) return null;
+    const owner = db.prepare('SELECT nick FROM users WHERE id=? AND banned=0 AND deleted_at IS NULL').get(row.owner_id);
+    if (!owner) return null;
+    const profile = hasTable('organizer_club_profiles')
+      ? db.prepare('SELECT name, description FROM organizer_club_profiles WHERE owner_id=?').get(row.owner_id)
+      : null;
+    return {
+      slug: row.slug,
+      name: profile?.name || `${owner.nick} Club`,
+      description: activeOrganizerMembership(row.owner_id) ? profile?.description || '' : '',
+      ownerNick: owner.nick,
+      url: `https://${row.slug}.${baseDomain}`,
+    };
+  }
+
   function resolveCasinoBySlug(rawSlug, { viewerId = null } = {}) {
     const check = validateClubSlug(rawSlug);
     if (!check.ok) return null;
@@ -321,7 +359,7 @@ export function createTenantSubdomains({
     const ownerId = row.owner_id;
     const user = db.prepare('SELECT id, nick, avatar, country FROM users WHERE id=? AND banned=0 AND deleted_at IS NULL').get(ownerId);
     if (!user) return null;
-    const membership = db.prepare("SELECT expires_at FROM organizer_billing_memberships WHERE user_id=? AND role='organizer' AND active=1 AND julianday(expires_at)>julianday(?)").get(ownerId, stamp());
+    const membership = activeOrganizerMembership(ownerId);
     const profile = (() => {
       try { return db.prepare('SELECT name, description, entry_fee_cents FROM organizer_club_profiles WHERE owner_id=?').get(ownerId); } catch { return null; }
     })();
@@ -354,11 +392,20 @@ export function createTenantSubdomains({
     })();
     const liveTables = (() => {
       try {
-        const hasEnabled = db.prepare('PRAGMA table_info(tables)').all().some((col) => col.name === 'enabled');
-        const sql = hasEnabled
-          ? 'SELECT id, name, game, sb, bb, min_buyin, max_buyin, seats, rake_percent, rake_cap FROM tables WHERE owner_id=? AND private=1 AND COALESCE(play_money,0)=0 AND COALESCE(enabled,1)=1 ORDER BY id DESC LIMIT 50'
-          : 'SELECT id, name, game, sb, bb, min_buyin, max_buyin, seats, rake_percent, rake_cap FROM tables WHERE owner_id=? AND private=1 AND COALESCE(play_money,0)=0 ORDER BY id DESC LIMIT 50';
-        return db.prepare(sql).all(ownerId);
+        const columns = new Set(db.prepare('PRAGMA table_info(tables)').all().map((col) => col.name));
+        const economy = columns.has('chip_economy') ? 'COALESCE(chip_economy,0)' : '0';
+        const enabled = columns.has('enabled') ? ' AND COALESCE(enabled,1)=1' : '';
+        const sql = `SELECT id, name, game, sb, bb, min_buyin, max_buyin, seats, rake_percent, rake_cap, ${economy} AS chip_economy FROM tables WHERE owner_id=? AND private=1 AND COALESCE(play_money,0)=0${enabled} ORDER BY id DESC LIMIT 50`;
+        const setting = (key, fallback) => siteSetting(db, key, fallback);
+        // Show the rake the table engine takes. A running table keeps the rake it started with; any
+        // other cash table without its own terms will pay the current site rake. Spin & Go tables
+        // keep their stored entry rake.
+        return db.prepare(sql).all(ownerId).map(({ chip_economy, ...table }) => {
+          if (table.game === 'spingold') return table;
+          const { rakePercent, rakeCap } = liveTableRake(table.id)
+            ?? cashRakeConfig({ ...table, private: 1, owner_id: ownerId, chip_economy, play_money: 0 }, setting);
+          return { ...table, rake_percent: rakePercent, rake_cap: rakeCap };
+        });
       } catch { return []; }
     })();
     const liveTournaments = (() => {
@@ -409,7 +456,7 @@ export function createTenantSubdomains({
       previewPath: `/c/${row.slug}`,
       name: clubName,
       description: profile?.description || '',
-      entryFeeCents: profile?.entry_fee_cents ?? 100,
+      entryFeeCents: profile?.entry_fee_cents ?? 0,
       chipUnit: chipSettings?.chip_unit || 'PTS',
       chipUnitNote: chipSettings?.chip_unit_note || '',
       badge,
@@ -423,6 +470,7 @@ export function createTenantSubdomains({
       memberCount,
       liveTables,
       liveTournaments,
+      crownChampions: crownChampions(db, ownerId),
       crownBoard: crownLeaderboard(db, ownerId),
       expiresAt: membership.expires_at,
     };
@@ -491,6 +539,7 @@ export function createTenantSubdomains({
     marketPlugins,
     setPluginVisibility,
     resolveCasinoBySlug,
+    describeClubSite,
     listCreators,
   };
 }

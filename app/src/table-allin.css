@@ -43,7 +43,7 @@
 }
 
 /* ALL IN flash: a dark plaque with the buttons' gold rim, framed by the table's own gold divider
-   and flare art, lettered in the same engraved serif as the DANGG mark on the felt. */
+   and flare art, lettered in the same engraved serif as the OpenPlayers mark on the felt. */
 .table-screen .allin-flash .allin-plaque {
   position: relative; display: grid; justify-items: center; gap: 6px; width: max-content;
   padding: 12px 30px 10px; border: 2px solid #e8b84a; border-radius: 16px; overflow: visible;

@@ -5,11 +5,11 @@ import { existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import puppeteer from 'puppeteer-core';
-import { startSandbox } from './contributor-sandbox.mjs';
+import { startSandbox, stopOnSignals } from './contributor-sandbox.mjs';
 import { writeFixture } from '../server/test-helpers.js';
 const artifacts=path.resolve(process.env.ARTIFACTS_DIR || 'artifacts/organizer-workspace');
 await mkdir(artifacts,{recursive:true});
-const sandbox=await startSandbox();let browser;
+const sandbox=await startSandbox({ signal: stopOnSignals() });let browser;
 const dataDir=path.join(sandbox.directory,'data');
 const checks=[];
 const request=async (route,token,body)=>{const r=await fetch(sandbox.api+route,{method:body===undefined?'GET':'POST',headers:{'content-type':'application/json',...(token?{authorization:`Bearer ${token}`}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});const data=await r.json();assert.ok(r.ok,JSON.stringify(data));return data;};
@@ -40,9 +40,11 @@ try {
  const select=async tab=>{await page.locator(`.ow-tabs a[href="#/organiser?tab=${tab}"]`).click();await page.waitForFunction(tab=>document.querySelector('.ow-tabs a[aria-current]')?.getAttribute('href')===`#/organiser?tab=${tab}`,{},tab);await new Promise(r=>setTimeout(r,180));};
  for(const width of [1280,390,320]) {
   await page.setViewport({width,height:950});
-  assert.ok(await page.$eval('.ow-tabs', nav => nav.scrollWidth <= nav.clientWidth + 1 &&
-    [...nav.querySelectorAll('a')].every(link => link.getBoundingClientRect().height >= 44)),
-    `All Organizer destinations must fit without horizontal scrolling and have 44px touch targets at ${width}px`);
+  // The app switches to its phone layout after the resize, so measure once that has had time to happen.
+  const destinationsFit = await page.waitForFunction(() => { const nav = document.querySelector('.ow-tabs');
+    return Boolean(nav) && nav.scrollWidth <= nav.clientWidth + 1 &&
+      [...nav.querySelectorAll('a')].every(link => link.getBoundingClientRect().height >= 44); }, { timeout: 3000 }).then(() => true, () => false);
+  assert.ok(destinationsFit, `All Organizer destinations must fit without horizontal scrolling and have 44px touch targets at ${width}px`);
   for(const tab of tabs) {
    await select(tab);
    await page.waitForFunction(()=>!document.documentElement.matches(':active-view-transition'));

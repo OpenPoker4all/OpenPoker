@@ -4,9 +4,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { needsPortrait } from './lib/phoneOrientation';
 import { useApp } from './lib/store';
 import { TitleBar } from './components/TitleBar';
-import { AppHeader } from './components/AppHeader';
 import { SeatOfferModal } from './components/SeatOfferModal';
 import { Login } from './pages/Login';
+import { SessionReplaced } from './components/SessionReplaced';
 import { Lobby } from './pages/Lobby';
 import { TablePage } from './pages/TablePage';
 import { Tournaments } from './pages/Tournaments';
@@ -26,6 +26,7 @@ import { GGCare } from './pages/Ocean';
 import { Honeymoon } from './pages/Honeymoon';
 import { MobileNav } from './components/MobileNav';
 import { InstallApp } from './pages/InstallApp';
+import { SignupRecovery } from './components/SignupRecovery';
 import { LoadingScreen } from './components/splash/LoadingScreen';
 import { Reconnect } from './pages/Reconnect';
 import { FirstLaunch } from './components/FirstLaunch';
@@ -38,6 +39,7 @@ import { Creators } from './pages/Creators';
 import { ClubCasinoSite } from './pages/ClubCasinoSite';
 import { Presentation } from './pages/presentation/Presentation';
 import { useI18n } from './lib/i18n';
+import { isPublicPath } from './lib/entryRoute';
 
 function ScaleStage({ children }: { children: React.ReactNode }) {
   const phoneIsLandscape = () => needsPortrait(screen, window.matchMedia('(pointer: coarse)').matches);
@@ -68,18 +70,16 @@ function ScaleStage({ children }: { children: React.ReactNode }) {
   );
 }
 
-function ComingSoon({ title }: { title: string }) {
-  const { navigate, meta } = useApp();
+function NotFound() {
+  const { navigate } = useApp();
   return (
-    <>
-      <TitleBar online={meta.online} />
-      <AppHeader online={meta.online} jackpot={199026635} user={null} />
+    <PageShell activeTop="" title="Page not found">
       <div className="page">
-        <h1 className="page-title">{title}</h1>
-        <p className="page-sub">This section is being wired up.</p>
+        <h1 className="page-title">Page not found</h1>
+        <p className="page-sub">This page does not exist or has moved.</p>
         <button className="btn btn-red" onClick={() => navigate('/')}>Back to lobby</button>
       </div>
-    </>
+    </PageShell>
   );
 }
 
@@ -91,27 +91,28 @@ function resolveTenantSubdomain(): string | null {
   return match[1];
 }
 
-function isPublicTenantPath(tenantSubdomain: string | null, route: string): boolean {
-  const path = route.split('?')[0];
-  if (!tenantSubdomain) return path === '/creators' || path === '/organizers' || path.startsWith('/c/');
-  return path === '' || path === '/' || path === '/organizers' || path === '/creators' || path.startsWith('/c/');
-}
-
 function CreatorSubdomainLanding() {
   const { user } = useApp();
   return user && !user.is_guest ? <PlatformWorkspace kind="contributor" /> : <Creators />;
 }
 
 export default function App() {
-  const { loading, route, brand } = useApp();
+  const { loading, route, brand, sessionReplaced, dismissReplacement, navigate } = useApp();
   const tenantSubdomain = useMemo(() => resolveTenantSubdomain(), []);
-  const publicTenant = isPublicTenantPath(tenantSubdomain, route);
+  const publicTenant = isPublicPath(tenantSubdomain, route);
   const path = route.split('?')[0];
-  return <LoadingScreen ready={!loading} card={brand.intro} cardWide={brand.introWide} cardMs={brand.introSeconds * 1000} bypass={publicTenant || ['/marketplace', '/presentation'].includes(path)}><AppContent /></LoadingScreen>;
+  return <>
+    {sessionReplaced && <SessionReplaced onDismiss={dismissReplacement} onLogin={() => {
+      dismissReplacement();
+      const query = new URLSearchParams({ form: 'login', returnTo: path.slice(1) });
+      navigate('/login?' + query);
+    }} />}
+    <LoadingScreen ready={!loading} card={brand.intro} cardWide={brand.introWide} cardMs={brand.introSeconds * 1000} bypass={publicTenant || ['/marketplace', '/presentation'].includes(path)}><AppContent /></LoadingScreen>
+  </>;
 }
 
 function AppContent() {
-  const { route, navigate, toasts, dismissToast, loading, user, guest, splashDone, meta, installGate, authOffline, firstLaunch } = useApp();
+  const { route, navigate, toasts, dismissToast, loading, user, guest, splashDone, meta, installGate, authOffline, firstLaunch, signupCode } = useApp();
   const { lang } = useI18n();
   const tenantSubdomain = useMemo(() => resolveTenantSubdomain(), []);
 
@@ -119,6 +120,7 @@ function AppContent() {
     const [path] = route.split('?');
     const parts = path.split('/').filter(Boolean);
     if (parts.length === 0) {
+      if (new URLSearchParams(route.split('?')[1]).get('play') === '1') return <Lobby />;
       if (tenantSubdomain === 'creator' || tenantSubdomain === 'creators') return <CreatorSubdomainLanding />;
       if (tenantSubdomain) return <ClubCasinoSite slug={tenantSubdomain} />;
       return <Lobby />;
@@ -126,7 +128,7 @@ function AppContent() {
     if (parts[0] === 'login') return <Login />;
     if (parts[0] === 'table') return <TablePage key={parts[1]} tableId={parts[1]} />;
     switch (parts[0]) {
-      case 'c': return <ClubCasinoSite slug={parts[1] || ''} />;
+      case 'c': return <ClubCasinoSite key={parts[1]} slug={parts[1] || ''} />;
       case 'creators': return <Creators />;
       case 'rake-lab': return <RakeLab />;
       case 'contributor': return <PlatformWorkspace kind="contributor" />;
@@ -136,12 +138,13 @@ function AppContent() {
       case 'cashier': return <Cashier />;
       case 'rewards': return <Rewards />;
       case 'missions': return <Rewards initialTab="missions" />;
-      case 'dangg-pass': return <Rewards initialTab="ggpass" />;
+      case 'dangg-pass':
+      case 'openplayers-pass': return <Rewards initialTab="ggpass" />;
       case 'leaderboard': return <Leaderboard />;
       case 'elo': return <Elo />;
       case 'credits': return <Credits />;
       case 'promotions': return <Promotions />;
-      case 'responsible-gaming': return <PageShell activeTop="poker"><div className="page"><h1 className="page-title">Responsible gaming</h1><PlayLimits /></div></PageShell>;
+      case 'responsible-gaming': return <PageShell activeTop="account"><div className="page"><h1 className="page-title">Responsible gaming</h1><PlayLimits /></div></PageShell>;
       case 'settings': return <Settings />;
       case 'slots': return <Slots />;
       case 'casino': return <Casino />;
@@ -155,16 +158,17 @@ function AppContent() {
       case 'hand-history': return <PokerCraft />;
       case 'propbet': return <PropBetPage />;
       case 'admin': return <Admin />;
-      default: return <ComingSoon title="Not found" />;
+      default: return <NotFound />;
     }
   }, [route, loading, lang]);
 
   const path = route.split('?')[0];
-  const publicTenant = isPublicTenantPath(tenantSubdomain, route);
+  const publicTenant = isPublicPath(tenantSubdomain, route);
 
   // The catalog is public and has its own layout, loading state and account controls.
   // Viewing it never creates a guest player or requires installation of the poker app.
-  if (path === '/marketplace') return <Marketplace />;
+  // An account made on the way back here still gets its recovery code.
+  if (path === '/marketplace') return <><Marketplace /><SignupRecovery /></>;
   // The presentation is public and standalone: no splash, no guest player, no install gate.
   if (path === '/presentation') return <Presentation />;
 
@@ -195,7 +199,8 @@ function AppContent() {
   if (installGate && !publicTenant) {
     return (
       <ScaleStage>
-        <InstallApp />
+        {/* The code first: installing leaves this page, and the code with it. */}
+        {signupCode ? <SignupRecovery /> : <InstallApp />}
       </ScaleStage>
     );
   }
@@ -203,7 +208,7 @@ function AppContent() {
   return (
     <ScaleStage>
       {page}
-      {firstLaunch && !publicTenant && <FirstLaunch />}
+      {signupCode ? <SignupRecovery /> : firstLaunch && !publicTenant && <FirstLaunch />}
       <MobileNav />
       <QuickMenu />
       {user && <SeatOfferModal />}

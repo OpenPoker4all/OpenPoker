@@ -1,9 +1,12 @@
+import { fieldLabel } from '../../lib/fieldCount';
+import { FlightClock } from './FlightClock';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { api, type TournamentDetail } from '../../lib/api';
 import { eventPlayMoney, playMoney, playName } from '../../lib/tournamentMoney';
 import { Countdown } from '../PageShell';
 import { explainers, gameName, lobbyTheme, modeName, statusLabel } from '../../lib/tournamentLobby';
+import { retainedDetail } from '../../lib/lobbyDetail';
 import { cashChips } from '../../lib/organizer-chips-api';
 import { formatRemaining, lateRegRings } from '../../lib/lateRegRings';
 import { useParticleReveal } from '../../lib/useParticleReveal';
@@ -13,7 +16,7 @@ import {
   InfoPanel, InfoTip, PlayersPanel, PrizePanel, PropBetPanel, RulesPanel, SatellitesPanel, StructurePanel, TablesPanel,
 } from './TournamentLobbyPanels';
 import { appLocale } from '../../lib/appLocale';
-import { formatSatelliteTicket } from '../../lib/tournamentPrizes';
+import { advertisedGuarantee, advertisedPrizePool, emptyPrizePoolText, formatSatelliteTicket, freerollWithoutPool } from '../../lib/tournamentPrizes';
 
 const REFRESH_MS = 10_000;
 type LeftTab = 'rules' | 'satellites' | 'propbet';
@@ -190,7 +193,8 @@ function ActionButton({ t, d, meId, registered, busy, onRegister, onUnregister, 
     );
   }
   const open = d ? d.lateReg.open : t.status === 'registering';
-  const full = Number(t.activeEntries ?? t.entrants) >= Number(t.max_players);
+  // The server counts players, not entries: re-entries use no extra seat.
+  const full = d ? d.lateReg.full : Number(t.activeEntries ?? t.entrants) >= Number(t.max_players);
   return (
     <div className="tl-actions">
       {t.status === 'running' && <button type="button" className="tl-btn ghost" disabled={busy} onClick={() => onWatch()}>{meId ? 'Watch' : 'Sign in to watch'}</button>}
@@ -242,7 +246,7 @@ export function TournamentLobby(props: Props) {
         .catch((e) => { settled=true;if (!cancelled && request===latest) errorRef.current(e.message || 'Could not load the tournament'); })
         .finally(()=>{if(!cancelled && request===latest && settled)setLoadingPlayers(false);});
     };
-    setD(previous=>previous?.tournament.id===t.id ? previous : null);
+    setD((previous) => retainedDetail(previous, t));
     load();
     const timer = window.setInterval(load, REFRESH_MS);
     return () => { cancelled = true; window.clearInterval(timer); };
@@ -277,7 +281,11 @@ export function TournamentLobby(props: Props) {
   const financial = (amount: number) => chipEvent ? cashChips(amount) : eventPlayMoney(live, amount);
   const goPending=live.flipEntries && live.flipEntries.goQualifiers==null;
   const field=live.flipEntries?.goQualifiers ?? live.flipEntries?.players ?? live.entrants;
-  const left_ = live.status === 'running' && d?.playersLeft ? `${d.playersLeft.toLocaleString(appLocale())} / ${Number(field).toLocaleString(appLocale())}` : Number(field).toLocaleString(appLocale());
+  const left_ = live.status === 'running' && d?.playersLeft ? `${d.playersLeft.toLocaleString(appLocale())} / ${Number(field).toLocaleString(appLocale())}` : fieldLabel({ entrants: field, bots: live.bots });
+  const cancelled = live.status === 'cancelled';
+  const guarantee = advertisedGuarantee(live);
+  const pool = advertisedPrizePool(live, d?.prizePool ?? (chipEvent ? Number(live.entrants || 0) * Number(live.buyin || 0) : Math.max(live.gtd || 0, 0)));
+  const emptyPool = emptyPrizePoolText(live, pool, financial);
 
   // Portalled to <body> so it sits above the desktop page shell and the phone shell alike.
   return createPortal(
@@ -289,14 +297,15 @@ export function TournamentLobby(props: Props) {
             <span className="tl-status">{statusLabel(live, d)}</span>
             <h2>{playName(t.name)}</h2>
             <p>{gameName(t)} · {modeName(t)}{modeTip && <InfoTip explain={modeTip} />}</p>
+            {goPending && live.flightClock && <FlightClock flights={live.flightClock} goAt={live.go_starts_at} />}
             <ActionButton {...props} t={live} d={d} />
           </div>
           <div className="tl-pool">
-            <small>Prize Pool</small>
-            <b>{live.mode === 'SATELLITE' ? formatSatelliteTicket(live.ticket, satelliteTarget?.name) : financial(d?.prizePool ?? (chipEvent ? Number(live.entrants || 0) * Number(live.buyin || 0) : Math.max(live.gtd || 0, 0)))}</b>
+            {live.mode === 'SATELLITE' && !cancelled ? <><small>Prize Pool</small><b>{formatSatelliteTicket(live.ticket, satelliteTarget?.name)}</b></>
+              : !freerollWithoutPool(live, pool) && <><small>Prize Pool</small>{emptyPool ? <small>{emptyPool}</small> : <b>{financial(pool)}</b>}</>}
             <dl>
               <div><dt>Buy-in</dt><dd>{live.buyin + live.fee ? financial(live.buyin + live.fee) : 'Freeroll'}</dd></div>
-              {!chipEvent && <div><dt>Guaranteed</dt><dd>{live.gtd ? financial(live.gtd) : '—'}</dd></div>}
+              {!chipEvent && <div><dt>Guaranteed</dt><dd>{guarantee ? financial(guarantee) : '—'}</dd></div>}
             </dl>
           </div>
           <ClockRing t={live} d={d} />

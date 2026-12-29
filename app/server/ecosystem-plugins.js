@@ -3,6 +3,8 @@
 // Founding creators, launch plugins (DansiDanutz, NervixPay, Nervix World),
 // and 2-layer revenue tariffs (Creator Plugin Fee vs Platform Runtime Meter).
 
+import { CASINO_MARKETPLACE_PLUGINS, CASINO_MARKETPLACE_PLUGIN_IDS } from './casino-marketplace-plugins.js';
+
 export const MIN_CASH_HOUR_CENTS = 100; // Hard floor: $1.00/hour minimum — never free or too cheap
 export const MIN_TOURNAMENT_PLAYER_CENTS = 25; // Hard floor: $0.25/registered player minimum
 
@@ -97,8 +99,8 @@ export const FOUNDING_CREATORS = Object.freeze([
     kind: 'individual',
     role: 'Founder & Core Engine Creator',
     verified: true,
-    summary: 'Creator of the OpenPoker core poker engine, Cash Games Manager, Tournaments Manager, Spin & Go Manager, and 3D Card Squeeze.',
-    plugins: Object.freeze(['cash-games-manager', 'tournaments-manager', 'spin-and-go-manager', 'squeeze-3d', 'emerald-orbit-slots', 'club-entry']),
+    summary: 'Creator of the OpenPoker core poker engine, Cash Games Manager, Tournaments Manager, Spin & Go Manager, 3D Card Squeeze, Rake Lab, and the original casino floor: six table games and six slots with their own art, motion and sound.',
+    plugins: Object.freeze(['cash-games-manager', 'tournaments-manager', 'spin-and-go-manager', 'squeeze-3d', 'emerald-orbit-slots', 'club-entry', 'rake-lab', ...CASINO_MARKETPLACE_PLUGIN_IDS]),
   }),
   Object.freeze({
     id: 'creator-nervixpay',
@@ -121,6 +123,23 @@ export const FOUNDING_CREATORS = Object.freeze([
     plugins: Object.freeze(['nervix-world-bridge']),
   }),
 ]);
+
+const casinoOriginal = (plugin) => Object.freeze({
+  id: plugin.id,
+  slug: plugin.id,
+  name: plugin.name,
+  category: plugin.id.startsWith('slot-') ? 'slots' : 'casino',
+  tier: 'original',
+  creator_id: 'creator-dansidanutz',
+  creator_name: plugin.creator,
+  status: 'available',
+  play_money_free: true,
+  play_path: plugin.play_path,
+  summary: plugin.summary,
+  creator_fee: 'Free',
+  platform_meter: 'None in Play Money',
+  highlights: Object.freeze(['Original art, motion and sound', 'Every result is drawn by the server', 'Each club shows or hides it']),
+});
 
 export const ECOSYSTEM_PLUGINS = Object.freeze([
   Object.freeze({
@@ -290,7 +309,7 @@ export const ECOSYSTEM_PLUGINS = Object.freeze([
     category: 'tools',
     tier: 'community',
     creator_id: 'creator-dansidanutz',
-    creator_name: 'OpenPoker Community',
+    creator_name: 'DansiDanutz',
     status: 'available',
     play_money_free: true,
     play_path: '/rake-lab',
@@ -303,6 +322,7 @@ export const ECOSYSTEM_PLUGINS = Object.freeze([
       'Clone OpenPoker to build your own plugin following this exact pattern',
     ]),
   }),
+  ...CASINO_MARKETPLACE_PLUGINS.map(casinoOriginal),
 ]);
 
 export function ecosystemSnapshot({ commerce = null } = {}) {

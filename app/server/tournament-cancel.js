@@ -47,6 +47,21 @@ export function runningCancellationRefunds({ survivors = [], payouts = [], finis
 }
 
 /**
+ * Bounty money no knockout has paid out belongs to the players still in: the undrawn envelopes of
+ * a funded Mystery event, or an Ocean KO event's reserve. It is held apart from the prize pool and
+ * from every seat's own bounty, so it is shared evenly, the odd chips going to the first refunds.
+ */
+export function shareUnpaidBounty(refunds, amount) {
+  const unpaid = wholeChips(amount);
+  if (!unpaid || !refunds.length) return refunds;
+  const each = Math.floor(unpaid / refunds.length);
+  return refunds.map((refund, i) => {
+    const share = each + (i < unpaid % refunds.length ? 1 : 0);
+    return { ...refund, bountyRefund: wholeChips(refund.bountyRefund) + share, totalRefund: refund.totalRefund + share };
+  });
+}
+
+/**
  * An older (non-GG) format cancels through its own entry refunds, which give every player who
  * has not been paid a prize their buy-in back. What a final-table deal already fixed is settled
  * first, so those refunds see the finalists as paid:

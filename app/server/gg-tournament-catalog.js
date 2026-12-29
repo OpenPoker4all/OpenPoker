@@ -457,7 +457,7 @@ export function recordPhaseQualifier(db, { phaseGroup, sourceTournamentId, sourc
 
 /** One run of a final: the event and its start. A recurring final has a new key each time. */
 export function phaseRunKey(final) {
-  return `${final.id}:${final.start_at || ''}`;
+  return `${final.id}:${final.start_at || ''}${final.award_run ? `#${final.award_run}` : ''}`;
 }
 
 /**

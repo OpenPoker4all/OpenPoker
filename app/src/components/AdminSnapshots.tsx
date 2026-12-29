@@ -2,20 +2,21 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, AdminSnapshotList, RESTORE_CONFIRM_WORD } from '../lib/api';
 import { useApp } from '../lib/store';
 import { appLocale } from '../lib/appLocale';
+import { fileSize, lossText } from '../lib/adminHost';
 
-const kib = (bytes: number) => `${Math.max(1, Math.round(bytes / 1024)).toLocaleString(appLocale())} KB`;
 const errorText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
 /**
  * Owner-console snapshots: create a bounded server-side copy, download or delete one by id, or queue
  * a restore from one. A restore is applied on the next server restart, like an uploaded restore.
  */
-export function AdminSnapshots() {
+export function AdminSnapshots({ onQueued }: { onQueued: () => void }) {
   const { toast } = useApp();
   const [list, setList] = useState<AdminSnapshotList | null>(null);
   const [busy, setBusy] = useState(false);
   const [restoring, setRestoring] = useState<string | null>(null);
   const [typed, setTyped] = useState('');
+  const [effect, setEffect] = useState('');
 
   const load = useCallback(async () => {
     try { setList(await api.admin.snapshots()); }
@@ -51,23 +52,29 @@ export function AdminSnapshots() {
 
   const restore = (id: string) => act('Restore failed', async () => {
     await api.admin.restoreSnapshot(id, typed);
-    toast({ kind: 'success', title: 'Restore queued — restart the server to apply', body: id });
+    toast({ kind: 'success', title: 'Restore queued', body: id });
     setRestoring(null);
     setTyped('');
+    onQueued();
   });
 
-  const startRestore = (id: string) => { setRestoring(id); setTyped(''); };
+  const startRestore = (id: string) => act('Restore', async () => {
+    const loss = await api.admin.snapshotPreview(id); // Not offered until its effect can be shown.
+    setEffect(lossText(loss));
+    setRestoring(id);
+    setTyped('');
+  });
   const cancelRestore = () => { setRestoring(null); setTyped(''); };
 
   return (
     <>
       <div className="between" style={{ marginBottom: 10 }}>
-        <h2 className="admin-title" style={{ margin: 0 }}>Snapshots</h2>
+        <h2 className="admin-title" style={{ margin: 0 }}>Snapshots on this server</h2>
         <button className="btn btn-red btn-sm" disabled={busy} onClick={create}>{busy ? 'Working…' : 'Create snapshot'}</button>
       </div>
       <p className="muted small">
         Private copies kept on the server. The newest {list?.retention ?? '—'} are kept; creating a snapshot removes older ones.
-        Restoring queues the chosen snapshot for the next restart, and the current database is kept as a rescue copy.
+        Restoring puts the chosen snapshot in the queue; the current database is kept when it is applied.
       </p>
       <div className="admin-card" style={{ padding: 0 }}>
         <table className="admin-table">
@@ -76,20 +83,21 @@ export function AdminSnapshots() {
             {list?.snapshots.map((s) => (
               <tr key={s.id}>
                 <td className="muted">{s.id}</td>
-                <td>{kib(s.size)}</td>
+                <td>{fileSize(s.size)}</td>
                 <td>{new Date(s.createdAt).toLocaleString(appLocale())}</td>
                 <td>
                   {restoring === s.id ? (
-                    <div className="row" style={{ gap: 3 }}>
+                    <div className="row" style={{ gap: 3, flexWrap: 'wrap' }}>
+                      <p className="small" role="status" style={{ flexBasis: '100%', margin: '0 0 6px' }}>{effect}</p>
                       <input
                         className="admin-input"
-                        style={{ width: 120 }}
+                        style={{ width: 150 }}
                         placeholder={`Type ${RESTORE_CONFIRM_WORD}`}
                         aria-label={`Type ${RESTORE_CONFIRM_WORD} to confirm the restore of ${s.id}`}
                         value={typed}
                         onChange={(e) => setTyped(e.target.value)}
                       />
-                      <button className="btn btn-sm" disabled={busy || typed !== RESTORE_CONFIRM_WORD} onClick={() => restore(s.id)}>Queue restore</button>
+                      <button className="btn btn-red btn-sm" disabled={busy || typed !== RESTORE_CONFIRM_WORD} onClick={() => restore(s.id)}>Queue restore</button>
                       <button className="btn btn-ghost btn-sm" disabled={busy} onClick={cancelRestore}>Cancel</button>
                     </div>
                   ) : (

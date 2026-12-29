@@ -10,7 +10,7 @@ import { backupFilename, isInside, resolveTempRoot, CONTENT_TYPE } from './admin
 import { backupFilenameFrom } from '../src/lib/api.ts';
 
 const SQLITE_MAGIC = 'SQLite format 3\0';
-const FILENAME_RE = /^attachment; filename="dangg-backup-\d{8}-\d{6}\.db"$/;
+const FILENAME_RE = /^attachment; filename="openplayers-backup-\d{8}-\d{6}\.db"$/;
 
 let srv;
 let tempRoot;
@@ -40,8 +40,8 @@ const backupRows = () => {
 const download = (token) => fetch(`${srv.base}/api/admin/backup`, { headers: token ? { authorization: `Bearer ${token}` } : {} });
 
 test('backupFilename is UTC YYYYMMDD-HHMMSS', () => {
-  assert.equal(backupFilename(new Date(Date.UTC(2026, 0, 2, 3, 4, 5))), 'dangg-backup-20260102-030405.db');
-  assert.equal(backupFilename(new Date(Date.UTC(2026, 10, 12, 23, 59, 59))), 'dangg-backup-20261112-235959.db');
+  assert.equal(backupFilename(new Date(Date.UTC(2026, 0, 2, 3, 4, 5))), 'openplayers-backup-20260102-030405.db');
+  assert.equal(backupFilename(new Date(Date.UTC(2026, 10, 12, 23, 59, 59))), 'openplayers-backup-20261112-235959.db');
 });
 
 test('temp root must sit outside the data dir', () => {
@@ -94,7 +94,7 @@ test('each download writes a backup audit row with the file size', async () => {
   assert.equal(rows.length, before + 1);
   const last = rows.at(-1);
   assert.equal(last.actor, 'admin');
-  assert.match(last.detail, /^dangg-backup-\d{8}-\d{6}\.db \d+ bytes$/);
+  assert.match(last.detail, /^openplayers-backup-\d{8}-\d{6}\.db \d+ bytes$/);
   assert.equal(Number(last.detail.split(' ')[1]), body.length);
   assert.ok(!last.detail.includes(srv.dataDir));
 });
@@ -114,7 +114,7 @@ test('other methods are 405 for an admin and still 401 anonymously', async () =>
 });
 
 test('client backupFilenameFrom keeps only a well-formed backup name', () => {
-  assert.equal(backupFilenameFrom('attachment; filename="dangg-backup-20261112-071500.db"'), 'dangg-backup-20261112-071500.db');
-  assert.equal(backupFilenameFrom('attachment; filename="../../etc/passwd"'), 'dangg-backup.db');
-  assert.equal(backupFilenameFrom(null), 'dangg-backup.db');
+  assert.equal(backupFilenameFrom('attachment; filename="openplayers-backup-20261112-071500.db"'), 'openplayers-backup-20261112-071500.db');
+  assert.equal(backupFilenameFrom('attachment; filename="../../etc/passwd"'), 'openplayers-backup.db');
+  assert.equal(backupFilenameFrom(null), 'openplayers-backup.db');
 });

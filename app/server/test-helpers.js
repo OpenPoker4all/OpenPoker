@@ -33,6 +33,10 @@ function newDataDir() {
   return dir;
 }
 
+// A test file that imports server code may open db.js in its own process. Without a folder of its own it would
+// share server/data with every other such file, and two of them seeding it at once fail. Import this file first.
+process.env.GGPOKER_DATA ||= newDataDir();
+
 // How long a fixture connection waits for the server's writers. Matches the server's own wait.
 const FIXTURE_BUSY_TIMEOUT_MS = 5000;
 
@@ -134,7 +138,7 @@ function openSocket(port, token) {
   const waiters = [];
   ws.on('message', (raw) => {
     const msg = JSON.parse(String(raw));
-    const i = waiters.findIndex((w) => w.match(msg));
+    const i = waiters.findIndex((w) => w.accepts(msg));
     if (i >= 0) waiters.splice(i, 1)[0].resolve(msg);
     else inbox.push(msg);
   });
@@ -143,7 +147,7 @@ function openSocket(port, token) {
     if (i >= 0) return Promise.resolve(inbox.splice(i, 1)[0]);
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error('timed out waiting for a socket message')), timeoutMs);
-      waiters.push({ match, resolve: (m) => { clearTimeout(timer); resolve(m); } });
+      waiters.push({ accepts: match, resolve: (m) => { clearTimeout(timer); resolve(m); } });
     });
   };
   return {
@@ -152,7 +156,12 @@ function openSocket(port, token) {
     send: (msg) => ws.send(JSON.stringify(msg)),
     next,
     nextType: (type, timeoutMs) => next((m) => m.type === type, timeoutMs),
-    close: () => new Promise((resolve) => { ws.once('close', resolve); ws.terminate(); }),
+    // Resolves at once for a socket the server already closed (its close event has been and gone).
+    close: () => new Promise((resolve) => {
+      if (ws.readyState === WebSocket.CLOSED) return resolve();
+      ws.once('close', resolve);
+      ws.terminate();
+    }),
   };
 }
 

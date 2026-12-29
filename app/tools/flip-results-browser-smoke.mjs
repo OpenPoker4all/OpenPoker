@@ -3,12 +3,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import puppeteer from 'puppeteer-core';
-import {startSandbox} from './contributor-sandbox.mjs';
+import { startSandbox, stopOnSignals } from './contributor-sandbox.mjs';
 import {writeFixture} from '../server/test-helpers.js';
 
 const artifacts=path.resolve(process.env.ARTIFACTS_DIR||'artifacts/flip-results');
 fs.mkdirSync(artifacts,{recursive:true});
-const sandbox=await startSandbox();let browser;
+const sandbox=await startSandbox({ signal: stopOnSignals() });let browser;
 const request=async(route,token,body)=>{
   const r=await fetch(sandbox.api+route,{method:body===undefined?'GET':'POST',headers:{'content-type':'application/json',...(token?{authorization:`Bearer ${token}`}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});
   const value=await r.json();assert.ok(r.ok,JSON.stringify(value));return value;

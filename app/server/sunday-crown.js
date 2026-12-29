@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { membershipSource } from './owner-waiver.js';
 import { randomUUID } from 'node:crypto';
 
 const bucharest = new Intl.DateTimeFormat('en-CA', {
@@ -39,7 +40,41 @@ export function initSundayCrown(db) {
     tournament_id TEXT NOT NULL REFERENCES sunday_crown_events(tournament_id) ON DELETE CASCADE,
     place INTEGER NOT NULL CHECK(place BETWEEN 1 AND 10), user_id INTEGER NOT NULL,
     PRIMARY KEY(tournament_id,place)
-  )`);
+  );
+  CREATE TABLE IF NOT EXISTS sunday_crown_titles (
+    owner_id INTEGER NOT NULL, start_at TEXT NOT NULL, user_id INTEGER NOT NULL,
+    PRIMARY KEY(owner_id,start_at)
+  );
+  CREATE INDEX IF NOT EXISTS crown_winners ON sunday_crown_titles(user_id,start_at);
+  CREATE VIEW IF NOT EXISTS sunday_crown_verified AS
+    SELECT e.owner_id,e.start_at,p.user_id,t.id FROM sunday_crown_events e
+    JOIN tournaments t ON t.id=e.tournament_id AND t.owner_id=e.owner_id
+    JOIN sunday_crown_places p ON p.tournament_id=t.id AND p.place=1
+    WHERE t.status='completed' AND t.private=1 AND t.play_money=1
+      AND t.chip_economy=0 AND t.buyin=0 AND t.fee=0;
+  CREATE TRIGGER IF NOT EXISTS award_sunday_crown AFTER UPDATE OF status ON tournaments
+    WHEN NEW.status='completed' AND NEW.private=1 AND NEW.play_money=1
+    BEGIN
+      INSERT INTO sunday_crown_titles SELECT owner_id,start_at,user_id FROM sunday_crown_verified
+        WHERE id=NEW.id ON CONFLICT(owner_id,start_at) DO NOTHING;
+    END;
+  INSERT INTO sunday_crown_titles SELECT owner_id,start_at,user_id FROM sunday_crown_verified
+    WHERE 1 ON CONFLICT(owner_id,start_at) DO NOTHING;`);
+}
+
+// Titles outlive tournament cleanup. Resolve display names at read time.
+export function crownChampions(db, owner) {
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE name='sunday_crown_titles'").get()) return null;
+  const titles = db.prepare(`SELECT c.start_at AS start,
+    CASE WHEN u.deleted_at IS NULL AND u.banned=0 THEN u.nick ELSE 'Player' END AS nick
+    FROM sunday_crown_titles c LEFT JOIN users u ON u.id=c.user_id
+    WHERE c.owner_id=? ORDER BY c.start_at DESC`).all(owner);
+  return titles.length || db.prepare('SELECT 1 FROM sunday_crown_series WHERE owner_id=? AND enabled=1').get(owner)
+    ? titles : null;
+}
+
+export function crownWins(db, id) {
+  return db.prepare('SELECT count(*) AS wins FROM sunday_crown_titles WHERE user_id=?').get(id).wins;
 }
 
 // Operator opt-in. No series is seeded by deployment.
@@ -58,7 +93,7 @@ export function enableSundayCrown(db, ownerId, firstSunday, now = Date.now()) {
 export function publishSundayCrowns(db, now = Date.now()) {
   const stamp = new Date(now).toISOString();
   const due = db.prepare(`SELECT s.* FROM sunday_crown_series s JOIN users u ON u.id=s.owner_id
-    JOIN organizer_billing_memberships m ON m.user_id=s.owner_id AND m.role='organizer'
+    JOIN ${membershipSource(db)} m ON m.user_id=s.owner_id AND m.role='organizer'
     WHERE s.enabled=1 AND u.banned=0 AND u.deleted_at IS NULL AND m.active=1
     AND julianday(m.expires_at)>julianday(?) AND (s.last_start IS NULL OR s.last_start<=?)`).all(stamp,stamp);
   for (const {owner_id:owner,first_sunday:first} of due) {
@@ -97,6 +132,40 @@ export function publicSundayCrowns(db, owner) {
     AND t.buyin=0 AND t.fee=0 AND t.status IN ('registering','running')`).all(owner);
 }
 
+// Open editions come first, so finals in progress cannot fill the list and hide them.
+const NETWORK_CROWN_LIMIT = 5;
+// A final still marked running this long after its start is stuck, not live.
+const NETWORK_CROWN_RUNNING_DAYS = 0.5;
+const hasTable = (db, name) => Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name));
+
+// The network lobby shows the same published freerolls that each active Club website
+// already distributes, so a player can find Sunday Crown without knowing the Club first.
+export function upcomingSundayCrowns(db, now = Date.now()) {
+  if (!['sunday_crown_events', 'organizer_club_slugs', 'organizer_billing_memberships'].every((t) => hasTable(db, t))) return [];
+  const profiles = hasTable(db, 'organizer_club_profiles');
+  const stamp = new Date(now).toISOString();
+  const rows = db.prepare(`SELECT t.id,t.name,t.status,t.start_at,t.entrants,t.max_players,i.token AS clubInvite,
+      e.owner_id,u.nick,sl.slug${profiles ? ',cp.name AS club_name' : ''}
+    FROM sunday_crown_events e
+    JOIN sunday_crown_series s ON s.owner_id=e.owner_id AND s.enabled=1
+    JOIN tournaments t ON t.id=e.tournament_id AND t.owner_id=e.owner_id
+    JOIN tournament_invites i ON i.tournament_id=t.id
+    JOIN users u ON u.id=e.owner_id AND u.banned=0 AND u.deleted_at IS NULL
+    JOIN ${membershipSource(db)} m ON m.user_id=e.owner_id AND m.role='organizer' AND m.active=1
+      AND julianday(m.expires_at)>julianday(?)
+    JOIN organizer_club_slugs sl ON sl.owner_id=e.owner_id
+    ${profiles ? 'LEFT JOIN organizer_club_profiles cp ON cp.owner_id=e.owner_id' : ''}
+    WHERE t.enabled=1 AND t.private=1 AND t.play_money=1 AND t.chip_economy=0 AND t.buyin=0 AND t.fee=0
+      AND ((t.status='registering' AND julianday(t.start_at)>julianday(?))
+        OR (t.status='running' AND julianday(t.start_at)>julianday(?)-?))
+    ORDER BY t.status='registering' DESC, t.start_at ASC LIMIT ?`).all(stamp, stamp, stamp, NETWORK_CROWN_RUNNING_DAYS, NETWORK_CROWN_LIMIT);
+  return rows.map((row) => ({
+    id: row.id, name: row.name, status: row.status, startAt: row.start_at,
+    entrants: Number(row.entrants) || 0, maxPlayers: Number(row.max_players) || 100, clubInvite: row.clubInvite,
+    club: { ownerId: row.owner_id, ownerNick: row.nick, slug: row.slug, name: row.club_name || `${row.nick} Club` },
+  }));
+}
+
 // Called at the managed room's final hand. Only scheduled editions can publish results.
 export function recordCrownPlaces(db, id, winner, finished) {
   if (!db.prepare('SELECT 1 FROM sunday_crown_events WHERE tournament_id=?').get(id)) return;
@@ -119,4 +188,17 @@ export function crownLeaderboard(db, owner) {
     THEN u.nick ELSE 'Player' END AS nick FROM sunday_crown_places p
     LEFT JOIN users u ON u.id=p.user_id WHERE p.tournament_id=? ORDER BY p.place LIMIT 10`).all(event.tournament_id);
   return places.length ? {start:event.start_at, places} : null;
+}
+
+// Resolve the current nickname and Club name, just like the Hall of Champions.
+// The title itself survives deletion of the tournament and its invitation.
+export function crownCertificates(db, userId, edition = null) {
+  return db.prepare(`SELECT t.start_at AS start, w.nick,
+    COALESCE(NULLIF(p.name,''),o.nick || ' Club','OpenPlayers') AS club
+    FROM sunday_crown_titles t JOIN users w ON w.id=t.user_id
+    LEFT JOIN organizer_club_profiles p ON p.owner_id=t.owner_id
+    LEFT JOIN users o ON o.id=t.owner_id
+    WHERE t.user_id=? AND w.deleted_at IS NULL AND w.banned=0
+      AND (? IS NULL OR (t.owner_id=? AND t.start_at=?))
+    ORDER BY t.start_at DESC,t.owner_id`).all(userId,edition?.owner_id ?? null,edition?.owner_id ?? null,edition?.start_at ?? null);
 }

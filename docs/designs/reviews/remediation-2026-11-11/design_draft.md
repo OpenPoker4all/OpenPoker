@@ -4,7 +4,7 @@
 *   **Status:** Proposed
 *   **Date:** 2026-11-11
 *   **Supersedes:** the first remediation draft and its review.
-*   **Design of record:** [dangro-clone.md](dangro-clone.md)
+*   **Design of record:** [dangro-clone.md](../../dangro-clone.md)
 
 --------------------------------------------------------------------------------
 

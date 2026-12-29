@@ -1,21 +1,20 @@
+import { fieldLabel } from '../../lib/fieldCount';
 import {LateRegistrationClock} from './LateRegistrationClock';
 import React, { useMemo, useState } from 'react';
 import { usesWholePlayChips, tournamentMoney, playMoney, playName } from '../../lib/tournamentMoney';
 import { Countdown } from '../PageShell';
-import { buyinBandOf, GAME_OPTIONS, phaseOf, PHASE_LABEL, SPEED_OPTIONS, type TournamentFilters } from '../../lib/tournamentFilters';
+import { buyinBandOf, GAME_OPTIONS, phaseOf, PHASE_LABEL, registrationOpen, SPEED_OPTIONS, type TournamentFilters } from '../../lib/tournamentFilters';
 import { tournamentFormatBadges } from '../../lib/tournamentBadges';
 import { cashChips } from '../../lib/organizer-chips-api';
+import { advertisedGuarantee, emptyPrizePoolText, freerollWithoutPool, listedPrizePool } from '../../lib/tournamentPrizes';
 import { setRevealOrigin } from '../../lib/revealOrigin';
 import { appLocale } from '../../lib/appLocale';
 
 const eventMoney = (t: any, amount: number) => t?.chip_economy ? cashChips(amount) : tournamentMoney(t, amount);
-const prizePoolAmount = (t: any) => {
-  if (t.prizePool != null) return t.prizePool;
-  const bountyDeduction = (t.ruleset === 'play_short_deck_pko' || (t.payout_curve === 'gg' && (t.mode === 'BOUNTY' || t.mode === 'MYSTERY')))
-    ? Math.min(Number(t.bounty) || Math.floor((Number(t.buyin) || 0) / 2), Number(t.buyin) || 0)
-    : 0;
-  return Math.max(Number(t.gtd) || 0, (Number(t.entrants) || 0) * Math.max(0, (Number(t.buyin) || 0) - bountyDeduction));
-};
+const prizePoolAmount = listedPrizePool;
+
+/** A freeroll with no pool, or a paid event nobody has entered yet: the cell shows a dash, never a zero. */
+const noPrizeYet = (t: any) => freerollWithoutPool(t, prizePoolAmount(t)) || emptyPrizePoolText(t, prizePoolAmount(t), String) !== null;
 
 /** Headline events get the gold plaque row: a prize of 75,000 Play Money or more. */
 const FEATURED_PRIZE = 75_000;
@@ -84,6 +83,12 @@ const statusText = (t: any, now: number) => {
 };
 
 /** The details view's countdown: time to the start, time left in late registration, or the state. */
+/** The detail panel's pool: a short line while a paid event has collected nothing, as in the list, else the amount. */
+function DetailPool({ t }: { t: any }) {
+  const note = emptyPrizePoolText(t, prizePoolAmount(t), (amount) => eventMoney(t, amount));
+  return note ? <span className="tref-detail-prize-note">{note}</span> : <b>{eventMoney(t, prizePoolAmount(t))}</b>;
+}
+
 function DetailClock({ t, phase }: { t: any; phase: string }) {
   const label = phase === 'registering' ? 'Starts in' : phase === 'late' ? 'Late reg ends in' : 'Status';
   const value = phase === 'registering' ? <Countdown to={t.start_at} />
@@ -112,9 +117,9 @@ export function TournamentReferenceList({ list, registered, busy, filters, onCha
   const now = Date.now();
   const selected = useMemo(() => list.find((t) => t.id === selectedId) || list[0] || null, [list, selectedId]);
   const pko = selected?.ruleset === 'play_short_deck_pko';
-  const entryClosed = pko && (!['registering','running'].includes(selected.status) || now >= (selected.registration_closed_at || Date.parse(selected.start_at) + selected.late_reg * 60000));
+  const entryClosed = !!selected && !registrationOpen(selected, now);
   const isReg = selected ? registered.includes(selected.id) : false;
-  const totalGtd = list.filter((t) => !t.chip_economy).reduce((n, t) => n + (t.gtd || 0) * (usesWholePlayChips(t) ? 100 : 1), 0);
+  const totalGtd = list.filter((t) => !t.chip_economy).reduce((n, t) => n + advertisedGuarantee(t) * (usesWholePlayChips(t) ? 100 : 1), 0);
 
   return (
     <div className="tref">
@@ -206,12 +211,12 @@ export function TournamentReferenceList({ list, registered, busy, filters, onCha
                     {t.buyin === 0 ? <span className="tref-free">Freeroll</span> : <><i className="tref-chip-mark" aria-hidden="true" /><span>{eventMoney(t, t.buyin + t.fee)}</span></>}
                   </div>
                   <div className={'tref-players' + (players === 0 ? ' empty' : '')}>
-                    <span className="tref-players-count">{players.toLocaleString(appLocale())}{Number(t.max_players) > 0 && <small>/{Number(t.max_players).toLocaleString(appLocale())}</small>}</span>
+                    <span className="tref-players-count">{fieldLabel({ entrants: players, bots: t.bots })}{Number(t.max_players) > 0 && <small>/{Number(t.max_players).toLocaleString(appLocale())}</small>}</span>
                     {fill != null && <i className={'tref-seat-fill heat-' + seatHeat(fill)} style={{ '--fill': fill + '%' } as React.CSSProperties} aria-hidden="true" />}
                   </div>
                   <div className={'tref-prize' + (prizePoolAmount(t) > 0 ? '' : ' empty')}>
-                    <span className="tref-prize-amount">{eventMoney(t, prizePoolAmount(t))}</span>
-                    {Number(t.gtd) > 0 && <small className="tref-prize-gtd">GTD</small>}
+                    <span className="tref-prize-amount">{noPrizeYet(t) ? '—' : eventMoney(t, prizePoolAmount(t))}</span>
+                    {advertisedGuarantee(t) > 0 && <small className="tref-prize-gtd">GTD</small>}
                   </div>
                 </div>
               );
@@ -279,18 +284,18 @@ export function TournamentReferenceList({ list, registered, busy, filters, onCha
                 </div>
                 <div className="tref-detail-hero">
                   <DetailClock t={selected} phase={phaseOf(selected, now)} />
-                  <div className="tref-detail-prize">
+                  {!freerollWithoutPool(selected, prizePoolAmount(selected)) && <div className="tref-detail-prize">
                     <small>Prize pool</small>
-                    <b>{eventMoney(selected, prizePoolAmount(selected))}</b>
-                    {Number(selected.gtd) > 0 && <em>Guaranteed</em>}
-                  </div>
+                    <DetailPool t={selected} />
+                    {advertisedGuarantee(selected) > 0 && <em>Guaranteed</em>}
+                  </div>}
                 </div>
                 <div className="tref-detail-status">{statusText(selected, now)} · starts {new Date(selected.start_at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</div>
                 <div className="tref-side-card">
                   <div className="tref-kv"><span>Buy-in</span><b>{selected.buyin === 0 ? 'Freeroll' : eventMoney(selected, selected.buyin + selected.fee)}</b></div>
-                  {!selected.chip_economy && <div className="tref-kv"><span>Guarantee</span><b className="gold">{tournamentMoney(selected,selected.gtd || 0,true)}</b></div>}
-                  {!selected.chip_economy && <div className="tref-kv"><span>Overlay</span><b>{tournamentMoney(selected,Math.max(0,(selected.gtd || 0) - (selected.entrants || 0) * (selected.buyin - (pko ? selected.bounty : 0))),true)}</b></div>}
-                  <div className="tref-kv"><span>Players</span><b>{(selected.flipEntries?.players ?? selected.entrants ?? 0).toLocaleString(appLocale())}</b></div>
+                  {!selected.chip_economy && <div className="tref-kv"><span>Guarantee</span><b className="gold">{tournamentMoney(selected,advertisedGuarantee(selected),true)}</b></div>}
+                  {!selected.chip_economy && <div className="tref-kv"><span>Overlay</span><b>{tournamentMoney(selected,Math.max(0,advertisedGuarantee(selected) - (selected.entrants || 0) * (selected.buyin - (pko ? selected.bounty : 0))),true)}</b></div>}
+                  <div className="tref-kv"><span>Players</span><b>{fieldLabel({ entrants: selected.flipEntries?.players ?? selected.entrants, bots: selected.bots })}</b></div>
                   <div className="tref-kv"><span>Starting stack</span><b>{(selected.starting_stack || 0).toLocaleString(appLocale())} tournament chips</b></div>
                   <div className="tref-kv"><span>Blind interval</span><b>{selected.blind_speed || 0} min</b></div>
                   <div className="tref-kv"><span>{selected.ruleset === 'play_flip_go' ? 'Flight entry ends' : 'Late reg ends'}</span><b>{new Date(selected.entry_closes_at || selected.registration_closed_at || (new Date(selected.start_at).getTime() + (selected.late_reg || 0) * 60000)).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</b></div>

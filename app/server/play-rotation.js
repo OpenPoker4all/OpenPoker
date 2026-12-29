@@ -67,7 +67,9 @@ export function scheduledFlipFlight(rows){
 export function releasedRotationFormats(releasedFormats=rotationFormats.map(format=>format.key)){
  const raw=typeof releasedFormats==='string'?releasedFormats.split(',').map(key=>key.trim()).filter(Boolean):releasedFormats;
  if(!Array.isArray(raw)||!raw.length)throw Error('At least one released rotation format is required');
- const expanded=raw.flatMap(key=>key==='all'?FULL_CYCLE_FORMAT_KEYS:[key]);
+ // Preserve 'all' for deployments that promise late entry at every start.
+ const expanded=raw.flatMap(key=>key==='audit' ? [...FULL_CYCLE_FORMAT_KEYS, 'battle', 'target', 'pko']
+   : key==='all'?FULL_CYCLE_FORMAT_KEYS:[key]);
  const uniqueKeys=[...new Set(expanded)];
  const formats=uniqueKeys.map(key=>formatByKey.get(key));
  if(formats.some(format=>!format))throw Error('Unknown released format in rotation configuration');
@@ -83,9 +85,14 @@ export function rotationGameplayActive({ruleset,roomAlive=false,sessionStates=[]
 export function rotationRows(now,{releasedFormats=rotationFormats.map(format=>format.key)}={}){
  const first=Math.ceil(now/HALF);
  const formats=releasedRotationFormats(releasedFormats);
+ // Classic Target Stack seats cost 200 chips. Reuse the scheduled Deepstack
+ // destination only where the release actually includes it.
+ const deepstack=formats.findIndex(f=>f.key==='deepstack_nlh');
+ const distance=(deepstack-formats.findIndex(f=>f.key==='target')+formats.length)%formats.length;
  return Array.from({length:48},(_,i)=>{
    const slot=first+i,f=formats[slot%formats.length];
-   return {...f,id:'play-rotation-'+slot,start_at:new Date(slot*HALF).toISOString()};
+   const link=f.key==='target' && deepstack>=0 && distance>=2 ? {targetKey:'deepstack_nlh',targetOffset:distance} : {};
+   return {...f,...link,id:'play-rotation-'+slot,start_at:new Date(slot*HALF).toISOString()};
  });
 }
 function formatColumns(f,name){
@@ -118,6 +125,14 @@ export function createPlayRotation(db,{createBot,registerBot,releasedFormats=rot
  const tableCols=new Set(db.prepare('PRAGMA table_info(tournaments)').all().map(c=>c.name));
  const activeExtCols=EXTENDED_COLUMNS.map(([col])=>col).filter(col=>tableCols.has(col));
  const hasTargetCol=tableCols.has('target_tournament_id');
+ // Respect the same booking history as the managed satellite editor, even
+ // after withdrawal removes the live registration. Small fixtures omit these tables.
+ const hasTable=name=>db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name);
+ const booked=hasTable('transactions') && db.prepare("SELECT 1 FROM transactions WHERE tournament_id=? AND kind='tourney_buyin' LIMIT 1");
+ const awarded=hasTable('tourney_award_entries') && db.prepare('SELECT 1 FROM tourney_award_entries WHERE tournament_id=? AND entry_id IS NOT NULL LIMIT 1');
+ const managed=hasTable('audit_log') && db.prepare(`SELECT 1 FROM audit_log WHERE action='bind_satellite_target'
+   AND json_extract(CASE WHEN json_valid(detail) THEN detail END,'$.source_tournament_id')=? LIMIT 1`);
+ const locked=id=>booked?.get(id)||awarded?.get(id)||managed?.get(id);
  const insertCols=['id','name','game','format','mode','ruleset','ticket','start_at','late_reg','max_players','starting_stack','blind_speed','buyin','fee','gtd','play_money','enabled',...activeExtCols];
  const put=db.prepare(`INSERT INTO tournaments(${insertCols.join(',')}) VALUES(${insertCols.map(()=>'?').join(',')})`);
  const updateCols=['name','game','format','mode','ruleset','ticket','start_at','late_reg','max_players','starting_stack','blind_speed','buyin','fee','gtd',...activeExtCols];
@@ -145,6 +160,7 @@ export function createPlayRotation(db,{createBot,registerBot,releasedFormats=rot
        (SELECT COUNT(*) FROM tourney_regs r WHERE r.tournament_id=t.id) AS entrants
        FROM tournaments t WHERE t.id=?`).get(f.id);
      if(!source||source.status!=='registering'||source.enabled!==1||Date.parse(source.start_at)<=now||source.entrants>0)continue;
+     if(f.key==='target' && (source.target_tournament_id || locked(source.id)))continue;
      const targetId='play-rotation-'+(Number(match[1])+f.targetOffset);
      const plannedTarget=desiredById.get(targetId);
      if(f.targetKey&&plannedTarget&&plannedTarget.key!==f.targetKey)continue;
@@ -181,10 +197,15 @@ export function createPlayRotation(db,{createBot,registerBot,releasedFormats=rot
    db.exec('BEGIN IMMEDIATE');
    const conflicts=[];
    try{
+     // A qualified seat is a booking even before the target receives a direct entry.
+     const protectedTargets = hasTargetCol ? new Set(db.prepare(`SELECT t.target_tournament_id AS id
+       FROM tournaments t WHERE t.target_tournament_id IS NOT NULL AND t.target_tournament_id<>''
+       AND (t.status IN ('running','completed') OR EXISTS (
+         SELECT 1 FROM tourney_regs r WHERE r.tournament_id=t.id))`).all().map(row => row.id)) : new Set();
      for(const f of toPublish){
        const old=db.prepare('SELECT s.format,s.start_at,t.status,t.enabled,(SELECT COUNT(*) FROM tourney_regs r WHERE r.tournament_id=t.id) AS entrants FROM play_rotation_slots s JOIN tournaments t ON t.id=s.id WHERE s.id=?').get(f.id);
        const eligible=old&&old.status==='registering'&&old.enabled===1&&Date.parse(old.start_at)>now;
-       if(old&&old.format!==f.key&&eligible&&old.entrants>0)conflicts.push(f.id);
+       if(old&&old.format!==f.key&&eligible&&(old.entrants>0||protectedTargets.has(f.id)||(old.format==='target'&&locked(f.id))))conflicts.push(f.id);
      }
      if(conflicts.length)throw Error(`Cannot cut over rotation; booked future slots: ${conflicts.join(', ')}`);
      for(const f of toPublish){
@@ -230,6 +251,14 @@ export function createPlayRotation(db,{createBot,registerBot,releasedFormats=rot
      db.exec('COMMIT');return {created:true,id};
    }catch(e){db.exec('ROLLBACK');throw e;}
  }
+ /** The bot account at `k` in the shared pool, created the first time it is needed. */
+ function botAt(k){
+   const known=botLookup.get(k)?.user_id;
+   if(known)return known;
+   const uid=createBot(k);
+   saveBot.run(k,uid);
+   return uid;
+ }
  function fillDue(t,now){
    const slot=db.prepare('SELECT format,start_at FROM play_rotation_slots WHERE id=?').get(t.id);
    if(!slot||Date.parse(slot.start_at)>now||t.status!=='registering')return;
@@ -237,10 +266,9 @@ export function createPlayRotation(db,{createBot,registerBot,releasedFormats=rot
    const count=()=>db.prepare('SELECT count(*) n FROM tourney_regs WHERE tournament_id=?').get(t.id).n;
    const target=botField(f);
    for(let k=0;k<target && count()<target;k++){
-     let uid=botLookup.get(k)?.user_id;
-     if(!uid){uid=createBot(k);saveBot.run(k,uid);}
+     const uid=botAt(k);
      if(!db.prepare('SELECT 1 FROM tourney_regs WHERE tournament_id=? AND user_id=?').get(t.id,uid))registerBot(uid,t);
    }
  }
- return {publish,ensureCoverage,fillDue,isBot:uid=>!!db.prepare('SELECT 1 FROM play_rotation_bots WHERE user_id=?').get(uid)};
+ return {publish,ensureCoverage,fillDue,botAt,isBot:uid=>!!db.prepare('SELECT 1 FROM play_rotation_bots WHERE user_id=?').get(uid)};
 }

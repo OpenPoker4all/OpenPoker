@@ -23,11 +23,11 @@ test('bet spots sit between the seat and the middle', () => {
   }
 });
 
-test('amounts read as dollars at cash tables and chips in tournaments', () => {
-  assert.equal(tvAmount('cash', 50), '$0.50');
-  assert.equal(tvAmount('cash', 100), '$1.00');
-  assert.equal(tvAmount('cash', 125000), '$1,250');
-  assert.equal(tvAmount('cash', 2500000), '$25K');
+test('amounts read as Play Money (no "$") at cash tables and chips in tournaments', () => {
+  assert.equal(tvAmount('cash', 50), '0.50');
+  assert.equal(tvAmount('cash', 100), '1.00');
+  assert.equal(tvAmount('cash', 125000), '1,250');
+  assert.equal(tvAmount('cash', 2500000), '25K');
   assert.equal(tvAmount('tournament', 1500), '1,500');
   assert.equal(tvAmount('tournament', 25000), '25K');
 });

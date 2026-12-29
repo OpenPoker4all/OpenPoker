@@ -25,12 +25,13 @@ export const MOBILE_GAMES: readonly MobileGame[] = Object.freeze([
   { key: 'spin', label: 'Jackpot SNG', icon: 'spin', perk: 'Up to 20,000x', games: ['spingold'] },
 ]);
 
-type SeatedTable = { readonly game: string; readonly players: number };
+type SeatedTable = { readonly game: string; readonly players: number; readonly bots?: number };
 
 /** Seated players per phone game row, from the live lobby tables. Capture-gated formats have no row. */
-export function gameSummaries(tables: readonly SeatedTable[]): { key: string; players: number }[] {
+export function gameSummaries(tables: readonly SeatedTable[]): { key: string; players: number; bots: number }[] {
   return MOBILE_GAMES.map((g) => ({
     key: g.key,
+    bots: tables.reduce((sum, t) => sum + (g.games.includes(t.game) ? t.bots || 0 : 0), 0),
     players: tables.reduce((sum, t) => sum + (g.games.includes(t.game) ? Number(t.players) || 0 : 0), 0),
   }));
 }
@@ -56,11 +57,12 @@ export function eventClock(t: TournamentLike, nowMs: number): EventClock {
   if (t.status !== 'running') return { tone: 'done', label: 'Finished', caption: '', value: '' };
   // Same late-reg rule as phaseOf in tournamentFilters.ts.
   const lateEnd = t.entry_closes_at || t.registration_closed_at || (start + (Number(t.late_reg) || 0) * MINUTE_MS);
-  if (Number.isFinite(start) && nowMs < lateEnd) return { tone: 'late', label: 'Late reg', caption: 'Ends in', value: countdown(lateEnd - nowMs) };
+  if (!t.itm_closed && Number.isFinite(start) && nowMs < lateEnd) return { tone: 'late', label: 'Late reg', caption: 'Ends in', value: countdown(lateEnd - nowMs) };
   return { tone: 'run', label: 'Running', caption: '', value: '' };
 }
 
 type PrizeSource = {
+  readonly status?: string | null;
   readonly mode?: string | null;
   readonly gtd?: number | null;
   readonly entrants?: number | null;
@@ -84,6 +86,8 @@ export type PrizeShown =
   | { readonly kind: 'none' };
 
 export function prizeShown(t: PrizeSource): PrizeShown {
+  // A cancelled event has no prizes left to win, whatever guarantee or ticket its row still carries.
+  if (t.status === 'cancelled') return { kind: 'none' };
   const entrants = Number(t.entrants) || 0;
   if (t.chip_economy) return { kind: 'chips', amount: Number(t.prizePool ?? entrants * (Number(t.buyin) || 0)) || 0 };
   if (String(t.mode || '').toUpperCase() === 'SATELLITE') return { kind: 'ticket' };

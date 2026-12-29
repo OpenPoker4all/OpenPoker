@@ -1,4 +1,7 @@
 import { BrowserSurface } from '../components/BrowserSurface';
+import { LockedAccount } from '../components/LockedAccount';
+import type { AccountLock } from '../lib/api';
+import { RecoverAccount } from '../components/RecoverAccount';
 import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../lib/store';
 import { sound } from '../lib/sound';
@@ -7,7 +10,7 @@ import { APP_BUILD, APP_VERSION, buildLabel } from '../lib/version';
 import { ensureCurrentVersion } from '../lib/versionCheck';
 import { useIsPhone } from '../lib/useIsPhone';
 import { LoginHero } from '../components/login/LoginHero';
-import { marketplaceAuthDestination } from '../lib/entryRoute';
+import { isTableDestination, marketplaceAuthDestination, signInJoinsClub } from '../lib/entryRoute';
 import { landingRoute } from '../lib/phoneNav';
 import { appOfferCaption, detectPlatform, isStandalone } from '../lib/install';
 import { InstallApp } from './InstallApp';
@@ -60,8 +63,10 @@ export function Login() {
   const isPhone = useIsPhone();
   const playAsGuest = async () => {
     const target = marketplaceAuthDestination(route);
-    await enterGuest();
-    navigate(target ?? landingRoute(isPhone, route));
+    const entered = await enterGuest();
+    // A table needs an account even to watch, so a visitor who can only browse goes to the lobby.
+    const reachable = entered || !isTableDestination(target) ? target : null;
+    navigate(reachable ?? landingRoute(isPhone, route));
   };
   const [phoneForm, setPhoneForm] = useState(false);
   // "Get the app" opens the install screen over the splash; hidden when already running as the app.
@@ -78,6 +83,7 @@ export function Login() {
   });
   const [showPw, setShowPw] = useState(false);
   const [err, setErr] = useState('');
+  const [lock, setLock] = useState<AccountLock | null>(null);
   const [busy, setBusy] = useState(false);
   const [langOpen, setLangOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -127,7 +133,8 @@ export function Login() {
         toast({ kind: 'reward', title: 'Welcome bonus credited', body: 'Your play balance is ready.' });
       }
     } catch (e: any) {
-      setErr(e.message || 'Something went wrong');
+      if (e.lock) setLock(e.lock);
+      else setErr(e.message || 'Something went wrong');
       sound.play('fold', { volume: .4 });
     } finally {
       setBusy(false);
@@ -149,7 +156,14 @@ export function Login() {
   const registering = mode === 'register';
   const openHelp = () => { setHelpOpen(true); sound.play('click', { volume: .4 }); };
 
-  const splash = isPhone && !phoneForm;
+  const directLogin = route.startsWith('/login?') && new URLSearchParams(route.split('?')[1]).get('form') === 'login';
+  useEffect(() => {
+    if (!directLogin) return;
+    setMode('login');
+    cardRef.current?.querySelector<HTMLInputElement>('#login-id')?.focus();
+  }, [directLogin]);
+  const splash = isPhone && !phoneForm && !directLogin;
+  const joiningClub = signInJoinsClub(route);
   const openPhoneForm = (next: 'login' | 'register') => { switchMode(next); setPhoneForm(true); sound.play('click', { volume: .4 }); };
 
   if (showInstall) return <InstallApp onClose={() => setShowInstall(false)} />;
@@ -185,6 +199,7 @@ export function Login() {
         <div className="login2-splash-body">
           <img className="login2-splash-logo" src={brand.logo} alt="OpenPlayers" />
           <p className="login2-splash-tag">Free poker · No signup needed</p>
+          {joiningClub && <p className="login2-club-note" role="status">Log in or create a free account to join this club.</p>}
           <div className="login2-splash-actions">
             <button type="button" className="login2-splash-guest" onClick={playAsGuest}><BrowserSurface />Play as guest</button>
             <button type="button" className="login2-splash-login" onClick={() => openPhoneForm('login')}>Log in</button>
@@ -213,7 +228,7 @@ export function Login() {
 
           <div className="login2-head">
             <h2>{registering ? 'Create your account' : 'Welcome back'}</h2>
-            <p>{registering ? 'Start with free demo games. Organizer services are separate.' : 'Play free as a guest or log in to join a club.'}</p>
+            <p>{joiningClub ? 'Log in or create a free account to join this club.' : registering ? 'Start with free demo games. Organizer services are separate.' : 'Play free as a guest or log in to join a club.'}</p>
           </div>
 
           {err && <div className="login2-error" role="alert">{err}</div>}
@@ -308,16 +323,8 @@ export function Login() {
         <button type="button" onClick={() => setLegal('privacy')}>Privacy</button>
       </footer>
 
-      {helpOpen && (
-        <div className="login2-modal" role="dialog" aria-modal="true" aria-label="Help" onClick={() => setHelpOpen(false)} onKeyDown={(e) => { if (e.key === 'Escape') setHelpOpen(false); }}>
-          <div className="login2-modal-card" onClick={(e) => e.stopPropagation()}>
-            <h3>Need a hand?</h3>
-            <p>OpenPlayers is a play-money poker room. If you are locked out or need a password reset, contact support and include your account ID or nickname.</p>
-            <p className="login2-modal-note">support@dangg.live</p>
-            <button type="button" autoFocus className="login2-modal-close" onClick={() => setHelpOpen(false)}>Close</button>
-          </div>
-        </div>
-      )}
+      {lock && <LockedAccount lock={lock} onClose={() => setLock(null)} />}
+      {helpOpen && <RecoverAccount loginId={loginId} onClose={() => setHelpOpen(false)} />}
 
       {legal && (
         <div className="login2-modal" role="dialog" aria-modal="true" aria-label={legal === 'terms' ? 'Terms' : 'Privacy'} onClick={() => setLegal(null)} onKeyDown={(e) => { if (e.key === 'Escape') setLegal(null); }}>

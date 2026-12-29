@@ -4,6 +4,7 @@
 // progressive bounties and funded Mystery envelopes).
 
 import { MAX_TOURNAMENT_LEVEL } from './tournament-blinds.js';
+import { MAX_TOURNAMENT_PLAYERS } from './tournament-capacity.js';
 
 const CASH_CHIP_RELOADS = 'Cash Chip tournaments do not support re-entry, rebuys or add-ons yet.';
 const CASH_CHIP_SATELLITE = 'Cash Chip satellites are not available yet: a won seat needs funding rules first.';
@@ -19,7 +20,6 @@ const DEFAULT_N_STACKS = 3;
 const MAX_N_STACKS = 5;
 const MAX_RELOADS = 1000;
 const DEFAULT_LATE_REG_MIN = 90;
-const DEFAULT_MAX_PLAYERS = 1000;
 const REENTRY_NEEDS_LATE_REG = 'Re-entries close with late registration: give it at least 1 minute, or turn re-entry off.';
 const SPEEDS = new Set(['regular', 'turbo', 'hyper', 'slow']);
 const CARRY_MODES = new Set(['best', 'combine']);
@@ -114,7 +114,7 @@ function satelliteFunding(input, buyin, seat, reentries) {
   // Re-entries add entries beyond one per player, so only a freezeout satellite is capped by players.
   if (reentries !== 0) return;
   const needed = Math.max(2, Math.ceil(seat / buyin));
-  const cap = Number(input.max_players ?? DEFAULT_MAX_PLAYERS);
+  const cap = Number(input.max_players ?? MAX_TOURNAMENT_PLAYERS);
   if (needed > cap) throw bad(`One seat needs ${needed} entries at this buy-in, more than the ${cap}-player limit. Raise the buy-in or the limit.`);
 }
 
@@ -145,7 +145,7 @@ function timeLimitColumns(input, type, economy) {
   const lateReg = input.late_reg === undefined ? DEFAULT_LATE_REG_MIN : Math.round(Number(input.late_reg) || 0);
   if (lateReg >= minutes) throw bad(`Late registration must close before the time limit: make it shorter than ${minutes} minutes.`);
   const survivors = wholeNumber(input.survival_top_n ?? DEFAULT_SURVIVORS, 'survivors', { min: MIN_SURVIVORS, max: MAX_SURVIVORS });
-  const cap = Number(input.max_players ?? DEFAULT_MAX_PLAYERS);
+  const cap = Number(input.max_players ?? MAX_TOURNAMENT_PLAYERS);
   if (survivors >= cap) throw bad(`Survivors must be fewer than the ${cap}-player limit.`);
   return { time_limit_min: minutes, survival_top_n: survivors };
 }

@@ -6,8 +6,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { startServer } from './test-helpers.js';
-import { MAX_RESTORE_BYTES, PENDING_NAME, utcStamp } from './admin-restore.js';
-import { base64FromDataUrl, RESTORE_MAX_BYTES } from '../src/lib/api.ts';
+import { gzipSync } from 'node:zlib';
+import { PENDING_NAME, utcStamp } from './admin-restore.js';
 
 const SQLITE_MAGIC = Buffer.from('SQLite format 3\0', 'latin1');
 const PRE_RESTORE_RE = /^ggpoker\.db\.pre-restore-\d{8}-\d{6}(-\d+)?$/;
@@ -42,8 +42,12 @@ function sqliteBytes(setup) {
   return bytes;
 }
 
-const restore = (body, token = adminToken) => srv.post('/api/admin/restore', { token, body });
-const payload = (buf, confirm = 'RESTORE') => ({ data: buf.toString('base64'), confirm });
+async function restore({ bytes, confirm = 'RESTORE', encoding }, token = adminToken) {
+  const headers = { 'content-type': 'application/octet-stream', 'x-confirm': confirm, ...(encoding && { 'content-encoding': encoding }), ...(token && { authorization: `Bearer ${token}` }) };
+  const res = await fetch(`${srv.base}/api/admin/restore`, { method: 'POST', headers, body: bytes });
+  return { status: res.status, data: await res.json() };
+}
+const payload = (bytes, confirm) => ({ bytes, confirm });
 
 before(async () => {
   scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'dangg-restore-test-'));
@@ -77,14 +81,6 @@ test('utcStamp is UTC YYYYMMDD-HHMMSS', () => {
   assert.equal(utcStamp(new Date(Date.UTC(2026, 10, 12, 7, 5, 9))), '20261112-070509');
 });
 
-test('client helper strips the data URL prefix and shares the 6 MB limit', () => {
-  assert.equal(base64FromDataUrl('data:application/octet-stream;base64,U1FMaXRl'), 'U1FMaXRl');
-  assert.equal(base64FromDataUrl('data:;base64,'), '');
-  assert.throws(() => base64FromDataUrl('data:text/plain,hello'), /Could not read/);
-  assert.throws(() => base64FromDataUrl('U1FMaXRl'), /Could not read/);
-  assert.equal(RESTORE_MAX_BYTES, MAX_RESTORE_BYTES);
-});
-
 test('anonymous is 401, non-admin is 403, and nothing is staged', async () => {
   assert.equal((await restore(payload(validBackup), null)).status, 401);
   assert.equal((await restore(payload(validBackup), playerToken)).status, 403);
@@ -92,11 +88,12 @@ test('anonymous is 401, non-admin is 403, and nothing is staged', async () => {
   assert.equal(auditRows(liveDb(srv.dataDir), 'restore_queued').length, 0);
 });
 
-test('bad confirm, bad base64, bad header, corrupt and wrong-schema files are 400', async () => {
+test('bad confirm, damaged gzip, bad header, corrupt and wrong-schema files are 400', async () => {
   const cases = [
     payload(validBackup, 'restore'),
-    { data: validBackup.toString('base64') },
-    { data: 'not base64 !!', confirm: 'RESTORE' },
+    payload(validBackup, ''),
+    { bytes: validBackup, encoding: 'gzip' },
+    { bytes: gzipSync(validBackup).subarray(0, 2000), encoding: 'gzip' },
     payload(Buffer.from('this is definitely not a sqlite database file')),
     payload(Buffer.concat([SQLITE_MAGIC, Buffer.alloc(4096, 0x41)])),
     payload(sqliteBytes((db) => db.exec('CREATE TABLE users (id INTEGER); CREATE TABLE hands (id INTEGER);'))),
@@ -112,11 +109,17 @@ test('bad confirm, bad base64, bad header, corrupt and wrong-schema files are 40
   assert.deepEqual(fs.readdirSync(tempRoot), [], 'temp upload dirs are removed');
 });
 
-test('an upload over 6 MB is 413', async () => {
-  const big = Buffer.concat([SQLITE_MAGIC, Buffer.alloc(MAX_RESTORE_BYTES + 1 - SQLITE_MAGIC.length)]);
-  const res = await restore(payload(big));
-  assert.equal(res.status, 413);
-  assert.equal(fs.existsSync(pendingPath(srv.dataDir)), false);
+test('an upload past the old 6 MB limit is taken, also compressed', async () => {
+  const large = sqliteBytes((db) => {
+    db.exec('CREATE TABLE users (id INTEGER); CREATE TABLE hands (id INTEGER); CREATE TABLE tables (id INTEGER); CREATE TABLE filler (data BLOB);');
+    db.prepare('INSERT INTO filler VALUES (randomblob(?))').run(12 * 1024 * 1024);
+  });
+  for (const upload of [payload(large), { bytes: gzipSync(large, { level: 1 }), encoding: 'gzip' }]) {
+    const res = await restore(upload);
+    assert.equal(res.status, 200, JSON.stringify(res.data));
+    assert.ok(fs.readFileSync(pendingPath(srv.dataDir)).equals(large));
+    fs.rmSync(pendingPath(srv.dataDir));
+  }
 });
 
 test('GET is 405', async () => {
@@ -138,9 +141,9 @@ test('a valid upload stages restore-pending.db, audits it and leaves the live DB
   assert.equal(hasUser(live, 'restored_marker'), false);
   assert.deepEqual(preRestoreFiles(srv.dataDir), []);
   const rows = auditRows(live, 'restore_queued');
-  assert.equal(rows.length, 1);
-  assert.equal(rows[0].actor, 'admin');
-  assert.match(rows[0].detail, new RegExp(`^${validBackup.length} bytes`));
+  assert.equal(rows.length, 3, 'the two large uploads and this one');
+  assert.equal(rows[2].actor, 'admin');
+  assert.match(rows[2].detail, new RegExp(`^${validBackup.length} bytes`));
 
   // The running server keeps serving the live data.
   const users = await srv.get('/api/admin/users?q=live_only', { token: adminToken });
@@ -162,10 +165,10 @@ test('restart applies the pending DB and keeps a pre-restore backup', async () =
 
   const kept = preRestoreFiles(dataDir);
   assert.equal(kept.length, 1, fs.readdirSync(dataDir).join(','));
-  assert.match(applied[0].detail, new RegExp(kept[0].replace(/\./g, '\\.')));
+  assert.match(applied[0].detail, new RegExp(RegExp.escape(kept[0])));
   const backup = path.join(dataDir, kept[0]);
   assert.equal(hasUser(backup, 'live_only'), true, 'pre-restore copy holds the old live data');
-  assert.equal(auditRows(backup, 'restore_queued').length, 1);
+  assert.equal(auditRows(backup, 'restore_queued').length, 3);
 
   // The restored server works: the restored marker user is listed over HTTP.
   const token = await srv.login('admin', 'admin123');

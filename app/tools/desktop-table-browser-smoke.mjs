@@ -6,11 +6,11 @@ import { existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import puppeteer from 'puppeteer-core';
-import { startSandbox } from './contributor-sandbox.mjs';
+import { startSandbox, stopOnSignals } from './contributor-sandbox.mjs';
 import { PokerTable } from '../server/table.js';
 const artifacts=path.resolve(process.env.ARTIFACTS_DIR || 'artifacts/desktop-table');
 await mkdir(artifacts,{recursive:true});
-const sandbox=await startSandbox();
+const sandbox=await startSandbox({ signal: stopOnSignals() });
 let browser;
 const checks=[];
 const card=s=>({r:s[0],s:s[1],v:'23456789TJQKA'.indexOf(s[0])+2});
@@ -117,9 +117,9 @@ try {
     { timeout: 5000 }, count);
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     const hand=await page.$$eval('.seat.me .cards .pcard',nodes=>nodes.map(n=>{
-      const r=n.getBoundingClientRect();const rank=n.querySelector('.rank');const k=rank.getBoundingClientRect();
+      const r=n.getBoundingClientRect();const rank=n.querySelector('.card-art-rank');const k=rank.getBoundingClientRect();
       const hit=document.elementFromPoint(k.left+k.width/2,k.top+k.height/2);
-      const suit=n.querySelector('.suit').getBoundingClientRect();const suitHit=document.elementFromPoint(suit.left+suit.width/2,suit.top+suit.height/2);
+      const suit=n.querySelector('.card-art-suit').getBoundingClientRect();const suitHit=document.elementFromPoint(suit.left+suit.width/2,suit.top+suit.height/2);
       return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,rankVisible:n.contains(hit)&&n.contains(suitHit)&&n.contains(document.elementFromPoint(k.right-1,k.top+k.height/2))&&n.contains(document.elementFromPoint(suit.right-1,suit.top+suit.height/2)),label:n.getAttribute('aria-label')};
     }));
     await page.screenshot({path:path.join(artifacts,`omaha-${count}-${desktop?'desktop':'phone'}-${width}.png`)});
@@ -127,8 +127,9 @@ try {
     const outOfViewport=await page.$$eval('.seat .cards .pcard',nodes=>nodes.filter(n=>{const r=n.getBoundingClientRect();return r.left<0||r.right>innerWidth;}).map(n=>{const r=n.getBoundingClientRect();const seat=n.closest('.seat');return {left:r.left,right:r.right,top:r.top,label:n.getAttribute('aria-label'),me:seat.classList.contains('me'),count:seat.querySelector('.cards')?.dataset.count};}));
     assert.ok(allCardsFit,`Opponent hands also stay inside the viewport: ${JSON.stringify(outOfViewport)} viewport=${width}`);
     assert.equal(hand.length,count);
-    // The phone fan exposes 24px of each 50px card; desktop keeps its compact fan.
-    const exposedFraction = desktop ? .35 : .48;
+    // The phone fan exposes 24px of each 50px card. A desktop window wider than 500px shows half of
+    // each of your cards; a narrower one keeps the compact fan.
+    const exposedFraction = desktop ? (width > 500 ? .5 : .35) : .48;
     assert.ok(hand.slice(1).every((c,i)=>Math.abs((c.left-hand[i].left)/(hand[i].right-hand[i].left)-exposedFraction)<.02),
       `Omaha cards overlap while keeping each index visible: ${JSON.stringify({count,desktop,width,height:800,hand})}`);
     assert.ok(hand.every(c=>c.left>=0&&c.right<=width&&c.top>=0&&c.bottom<=800&&c.rankVisible),`All ${count} Omaha indices visible at ${width}: ${JSON.stringify(hand)}`);

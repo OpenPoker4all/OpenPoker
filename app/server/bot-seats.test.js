@@ -113,3 +113,72 @@ test('spin and tournament tables never release bots for the wait list', () => {
   t.spin = true;
   assert.equal(releaseBotsForWaiting(t, 2), 0);
 });
+
+test('public cash seats real opponents, waits for a human and never fills a queued seat', async () => {
+  const { publicCash, seedCashBots } = await import('./bot-seats.js');
+  for (const game of ['holdem','omaha','omaha5','omaha6','rush','rushplo','shortdeck','aof']) {
+    const t = new PokerTable(cfg({game, seats: 6}), { canStartHand: table => table.humans().length > 0 });
+    assert.equal(seedCashBots(t, 1), 0);
+    assert.equal(seedCashBots(t, 0), 3);
+    assert.equal(seedCashBots(t, 0), 0);
+    assert.equal(t.handInProgress(), false);
+    assert.ok(t.occupiedSeats().every(s => s.player.isBot));
+    assert.equal(t.seats[0].player, null);
+    t.sit({id:'person',nick:'Player'}, 0, 3000);
+    assert.ok(t.handInProgress(), game);
+  }
+  for (const patch of [{private:1},{owner_id:2},{chip_economy:1},{game:'spingold'},{tournamentId:'event'},{game:'unknown'}])
+    assert.equal(publicCash(cfg(patch)), false);
+});
+
+test('editing a seeded idle table refreshes the real opponents and buy-in limits', async () => {
+  const {startServer} = await import('./test-helpers.js');
+  const srv = await startServer();
+  try {
+    const token = await srv.login('admin', 'admin123');
+    const id = 'seed-refresh';
+    for (const max_buyin of [4000, 8000]) {
+      const result = await srv.post('/api/admin/tables', {token, body: {
+        id, name:'Refresh', game:'holdem', sb:50, bb:100, min_buyin:2000, max_buyin, seats:6,
+      }});
+      assert.equal(result.status, 200);
+      const table = (await srv.get('/api/lobby')).data.tables.find(t => t.id === id);
+      assert.equal(table.max_buyin, max_buyin);
+      assert.equal(table.bots, 3);
+      assert.ok(table.seated.every(p => p.bot && p.stack === max_buyin));
+    }
+  } finally { await srv.stop(); }
+});
+
+test('deferred sit-outs and departures cannot start a bot-only deal', () => {
+  for (const flag of ['sitOutNextHand','leaveAfterHand','sitOutNextBigBlind']) {
+    const table = fullTable();
+    table.cfg.requireHuman = true;
+    table.button = flag === 'sitOutNextBigBlind' ? 0 : -1;
+    table.seatOf('h1').player[flag] = true;
+    table.nextHandAt = 0;
+    table.startHand();
+    assert.equal(table.handNo, 0, flag);
+  }
+});
+
+test('a lone human waiting for blinds can start a seeded game', () => {
+  const t = fullTable();
+  t.cfg.requireHuman = true;
+  Object.assign(t.seatOf('h1').player, { missedBlinds: true, waitForBlinds: true });
+  t.nextHandAt = 0;
+  t.maybeStart();
+  assert.ok(t.handInProgress());
+  assert.ok(t.seatOf('h1').player.inHand);
+});
+
+test('a late cash reload restarts a stopped table after the previous hand clears', () => {
+  const t = fullTable();
+  t.cfg.requireHuman = true;
+  t.nextHandAt = 0;
+  t.handClearAt = Date.now() + 2000;
+  t.clearRebuyHold('h1');
+  assert.ok(t.nextHandAt >= t.handClearAt);
+  t.tick(t.nextHandAt + 1);
+  assert.ok(t.handInProgress());
+});

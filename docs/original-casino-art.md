@@ -25,3 +25,21 @@ Every prompt shared one brief:
 | `casino-holdem.webp` | Fanned royal cards over gold and black chip stacks (gold) |
 
 `tools/original-assets/casino-tiles.mjs` generated the earlier geometric tiles. It is superseded and must not be re-run over this art.
+
+## In-game art, December 2026
+
+The project owner's ChatGPT subscription generated the game art on 2026-12-27.
+It contains no third-party logos, characters or screenshots.
+
+| Files | Content |
+| --- | --- |
+| `app/public/assets/slots/<game>/cover.webp`, `scene.webp` | The tile and the background of each slot |
+| `app/public/assets/slots/<game>/<symbol>.webp` | Eight symbols for each slot, cut out on transparency |
+| `app/public/assets/ui/casino-games/props/` | Rocket, dragon, tiger, shoe, dice cup, coin, explosion, crown and two scenes |
+
+`tools/original-assets/casino-art.py` cuts, trims and compresses the source PNGs.
+
+## Casino sounds
+
+The files in `app/public/assets/sounds/casino/` are synthesized by `tools/original-assets/casino-sounds.mjs`.
+They use no samples, recordings or voices.

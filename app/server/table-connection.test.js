@@ -35,7 +35,7 @@ test('while seated, the saved Auto-post choice follows the seat (switch, Post no
 
 test('a reconnect never buys in again after the seat was cashed out (EGM round 3)', () => {
   const index = fs.readFileSync(path.join(import.meta.dirname, 'index.js'), 'utf8');
-  assert.match(page, /type: 'join_table', tableId, buyin, observe, rejoin,/);
+  assert.match(page, /type: 'join_table', tableId, buyin, observe: watching, rejoin,/);
   assert.match(index, /const rejoinedEmpty = !msg\.observe && msg\.rejoin === true && !table\.tournament && !table\.seatOf\(ws\.userId\);/);
   assert.match(index, /const watchOnly = msg\.observe \|\| rejoinedEmpty;/);
   assert.match(index, /if \(watchOnly\) \{/);
@@ -52,7 +52,7 @@ test('a tournament reconnect is never turned into watching: the redirect to the 
 test('a page reload after a cash-out does not buy in again (EGM round 7)', () => {
   const lib = fs.readFileSync(path.join(import.meta.dirname, '..', 'src/lib/seatSession.ts'), 'utf8');
   assert.match(lib, /sessionStorage/, 'per-tab: survives a reload, not a new tab');
-  assert.match(page, /const rejoin = everJoined\.current \|\| wasSeatedHere\(tableId\);/);
+  assert.match(page, /const rejoin = params\.get\('resume'\) === '1' \|\| everJoined\.current \|\| wasSeatedHere\(tableId\);/);
   assert.match(page, /if \(!msg\.observe\) \{? ?markSeatedHere\(tableId\);/);
   assert.match(page, /clearSeatedHere\(tableId\);/);
   const room = fs.readFileSync(path.join(import.meta.dirname, 'tournament-room.js'), 'utf8');

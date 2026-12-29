@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { PAYLINES, SLOT_GAMES, slotCatalog, slotTopPrize, spinSlots } from './slots.js';
+import { PAYLINES, SLOT_GAMES, slotCatalog, slotRules, slotTopPrize, spinSlots } from './slots.js';
 import { firstSpinGame, slotArt, topWinCard } from '../src/lib/slotArt.ts';
 import { slotBestToday } from './slot-best-today.js';
 import { DatabaseSync } from 'node:sqlite';
@@ -28,11 +28,22 @@ test('the catalogue carries the top prize but still no paytable or weights', () 
   }
 });
 
-test('games with a 3D scene use it, the rest keep their emblem, and every file exists', () => {
-  const scenes = SLOT_GAMES.filter((g) => slotArt(g.id).scene).map((g) => g.id);
-  assert.deepEqual(scenes, ['olympus-gold', 'disco-cat', 'robo-rush', 'clover-cash']);
-  for (const g of SLOT_GAMES) assert.ok(existsSync(pub(slotArt(g.id).src)), slotArt(g.id).src);
-  assert.deepEqual(slotArt('seven-samurai'), { src: '/assets/slots/seven-samurai.svg', scene: false });
+test('every slot has its own cover, scene and eight symbols, and every file exists', () => {
+  for (const g of SLOT_GAMES) {
+    assert.deepEqual(slotArt(g.id), { src: `/assets/slots/${g.id}/cover.webp`, scene: true });
+    for (const name of ['cover', 'scene', ...Object.keys(g.glyphs)]) assert.ok(existsSync(pub(`/assets/slots/${g.id}/${name}.webp`)), `${g.id}/${name}`);
+  }
+  assert.deepEqual(slotArt('community-slot'), { src: '/assets/slots/community-slot.svg', scene: false });
+});
+
+test('the public paytable is what the reels really pay', () => {
+  for (const g of SLOT_GAMES) {
+    const rules = slotRules(g.id);
+    assert.deepEqual(rules.paytable, g.paytable);
+    assert.deepEqual(rules.paylines, PAYLINES);
+    assert.equal(rules.weights, undefined);
+  }
+  assert.equal(slotRules('nope'), null);
 });
 
 test("today's best per game is grouped on the server, so a small win still shows", () => {

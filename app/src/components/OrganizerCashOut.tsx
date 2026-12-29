@@ -3,7 +3,7 @@ import { cashChips, organizerChipsApi, type ChipAccount } from '../lib/organizer
 
 const states = { requested: 'Awaiting organizer payment', reported: 'Organizer reports payment sent', paid: 'Cash-out completed', cancelled: 'Cancelled · chips returned', rejected: 'Declined · chips returned', disputed: 'Under review · chips reserved' };
 
-export function OrganizerCashOut({ userId, organizerId, refreshKey = 0 }: { userId: number; organizerId: number; refreshKey?: number }) {
+export function OrganizerCashOut({ userId, organizerId, refreshKey = 0, hideWhenEmpty = false }: { userId: number; organizerId: number; refreshKey?: number; hideWhenEmpty?: boolean }) {
   const [data, setData] = useState<ChipAccount | null>(null);
   const [amount, setAmount] = useState(''), [usdt, setUsdt] = useState(''), [network, setNetwork] = useState(''), [wallet, setWallet] = useState('');
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
@@ -30,6 +30,8 @@ export function OrganizerCashOut({ userId, organizerId, refreshKey = 0 }: { user
     void run(() => organizerChipsApi.requestBuyback({ organizerId, amount: chips, paymentAmount, paymentCurrency: 'USDT', paymentDetails, key }), 'Cash-out requested. Your chips are reserved while the organizer reviews it.', () => { keys.current.delete(signature); setAmount(''); });
   };
   const rows = data?.buybacks.filter(row => row.organizer_id === organizerId && row.requester_id === userId && row.payment_currency === 'USDT') || [];
+  // Only someone with chips or a cash-out with this Organizer needs the form; a load error still shows.
+  if (hideWhenEmpty && !error && !(balance > 0 || rows.length)) return null;
   return <section className="mp-account-panel cashout-panel" aria-label="USDT cash-out requests">
     <div className="mp-section-heading"><div><span className="mp-eyebrow">RETURN CHIPS TO YOUR ORGANIZER</span><h3>Request USDT cash-out</h3></div><button type="button" className="mp-button mp-button-secondary" disabled={busy} onClick={() => void run(load, 'Cash-outs refreshed.')}>Refresh cash-outs</button></div>
     <p><strong>{cashChips(balance)}</strong> available with this organizer. Chips currently at a table, in tickets or already reserved cannot be cashed out here.</p>

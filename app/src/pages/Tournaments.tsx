@@ -3,11 +3,14 @@ import {FlipTableScene} from '../components/tournaments/FlipTableScene';
 import {FlipParticipantTable} from '../components/tournaments/FlipParticipantTable';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../lib/api';
-import { tournamentMoney, usesWholePlayChips } from '../lib/tournamentMoney';
+import { playName, registrationAmountText, tournamentMoney, usesWholePlayChips } from '../lib/tournamentMoney';
 import { useApp } from '../lib/store';
 import { sound } from '../lib/sound';
 import { Countdown, PageShell } from '../components/PageShell';
 import { MobileEvents } from '../components/mobile/MobileEvents';
+import { CrownSpotlight } from '../components/CrownSpotlight';
+import { announceEntriesChanged, linkedTournamentId, routeWithoutTournament } from '../lib/crownSpotlight';
+import { keptInvite, rememberInvite } from '../lib/tournamentInvites';
 import { MobileShell } from '../components/mobile/MobileShell';
 import { useIsPhone } from '../lib/useIsPhone';
 import { TournamentReferenceList } from '../components/tournaments/TournamentReferenceList';
@@ -48,6 +51,8 @@ export function Tournaments() {
   const flipOpen = useRef<string|null>(null);
   const flipTimer = useRef<number | null>(null);
   const ticketKeys = useRef(new Map<string, string>());
+  // Closing a linked lobby clears the address, so invitations are kept per account for later registrations.
+  const inviteFor = (id: string) => keptInvite(user?.id ?? null, id);
   // An entry, booking or stack-choice dialog belongs to the tournament it was opened from. When another
   // tournament is opened (or the lobby closes) it must not stay on top: its Register button would
   // enter the player in the event they left.
@@ -68,22 +73,35 @@ export function Tournaments() {
     } catch (e: any) { toast({ kind: 'error', title: 'Tournaments', body: e.message }); }
   };
   useEffect(() => { load(); const t = setInterval(load, 30000); return () => clearInterval(t); }, []);
+  // Keep a linked invitation for whoever is signed in when it is shown, including after signing in from it.
+  useEffect(() => {
+    const linked = new URLSearchParams(location.hash.split('?')[1] || '');
+    const id = linked.get('id'), invite = linked.get('invite');
+    if (id && invite) rememberInvite(user?.id ?? null, id, invite);
+  }, [route, user?.id]);
   useEffect(() => {
     const id = new URLSearchParams(location.hash.split('?')[1] || '').get('id');
     if (!id) return;
     const invite = new URLSearchParams(location.hash.split('?')[1]).get('invite');
+    // An invitation from an earlier link no longer applies.
+    setOffer((current) => (current && current.id !== id ? null : current));
+    // Ignore answers that arrive after the player closed the lobby or followed another link.
+    let live = true;
+    const open = (r: { tournament: any }) => { if (live) setDetail(r.tournament); };
     if (invite) {
-      api.tournament(id).then(r => setDetail(r.tournament)).catch(() => api.invitationTerms(id, invite).then(setOffer).catch(e => toast({ kind: 'error', title: 'Invitation', body: e.message })));
-      return;
+      api.tournament(id).then(open).catch(() => api.invitationTerms(id, invite).then((terms) => { if (live) setOffer(terms); }).catch(e => { if (live) toast({ kind: 'error', title: 'Invitation', body: e.message }); }));
+      return () => { live = false; };
     }
-    api.tournament(id).then((r) => setDetail(r.tournament)).catch((e) => toast({ kind: 'error', title: 'Tournament', body: e.message }));
+    api.tournament(id).then(open).catch((e) => { if (live) toast({ kind: 'error', title: 'Tournament', body: e.message }); });
+    return () => { live = false; };
   }, [route]);
 
   const registered: string[] = data?.registered || [];
-  const list = useMemo(
-    () => (data ? orderTournamentLobby(filterTournaments(data.tournaments.map((t: any) => chipAccount?.tournaments.some((row) => row.id === t.id) ? { ...t, chip_economy: true } : t), { ...filters, registered: data.registered || [], nowMs: Date.now() })) : []),
-    [data, filters, chipAccount],
-  );
+  const list = useMemo(() => {
+    if (!data) return [];
+    const nowMs = Date.now();
+    return orderTournamentLobby(filterTournaments(data.tournaments.map((t: any) => chipAccount?.tournaments.some((row) => row.id === t.id) ? { ...t, chip_economy: true } : t), { ...filters, registered: data.registered || [], nowMs }), nowMs);
+  }, [data, filters, chipAccount]);
 
   const updateFilters = (patch: Partial<TournamentFilters>) => {
     setFilters((prev) => {
@@ -100,7 +118,7 @@ export function Tournaments() {
 
   const register = async (t: any, entry?: {flight?:number;flights?:number[];stacks:number}, startStacks?: number) => {
     if (!user) {
-      const invite = new URLSearchParams(location.hash.split('?')[1]).get('invite');
+      const invite = inviteFor(t.id);
       navigate(offer?.id === t.id && invite ? '/login?' + new URLSearchParams({ returnTo: 'tournaments', id: t.id, invite }) : '/login');
       return;
     }
@@ -122,14 +140,21 @@ export function Tournaments() {
         }
         await organizerChipsApi.redeemTicket(ticket.id);
       } else {
-        const params = new URLSearchParams(location.hash.split('?')[1]);
-        await api.registerTourney(t.id, params.get('id') === t.id ? params.get('invite') || undefined : undefined, entry, startStacks);
+        const invite = inviteFor(t.id);
+        // Another tab may have signed in to a different account since: the server then refuses it.
+        await api.registerTourney(t.id, invite ? { token: invite, holder: user.id } : undefined, entry, startStacks);
         if (entry) { setEntryEvent(null); setBookingEvent(null); }
         if (startStacks) setStackEvent(null);
       }
-      if (offer?.id === t.id) { setOffer(null); setDetail((await api.tournament(t.id)).tournament); }
+      // The seat is committed: announce it before any optional lookup can fail.
+      announceEntriesChanged();
       sound.play('coin');
-      toast({ kind: 'success', title: 'Registered', body: `${t.name} · ${chipEvent ? cashChips(chipEvent.buyin + chipEvent.fee) : tournamentMoney(t, (t.buyin + t.fee) * (entry?.stacks ?? 1) * (entry?.flights?.length ?? 1))}` });
+      toast({ kind: 'success', title: 'Registered', body: `${playName(t.name)} · ${chipEvent ? cashChips(chipEvent.buyin + chipEvent.fee) : registrationAmountText(t, (t.buyin + t.fee) * (entry?.stacks ?? 1) * (entry?.flights?.length ?? 1))}` });
+      if (offer?.id === t.id) {
+        setOffer(null);
+        try { setDetail((await api.tournament(t.id)).tournament); }
+        catch { toast({ kind: 'error', title: 'Tournament', body: 'You are registered. The lobby did not open; find the tournament in the list.' }); }
+      }
       await load();
       await refreshUser();
     } catch (e: any) {
@@ -140,7 +165,7 @@ export function Tournaments() {
   const pollFlip = useCallback(async (tournamentId: string, sessionId?: string) => {
     try {
       const token = localStorage.getItem('ggpoker.token'); const q = sessionId ? `?sessionId=${encodeURIComponent(sessionId)}` : '';
-      const r = await fetch(`/api/tournaments/${tournamentId}/flip-stage${q}`, { headers: { authorization: `Bearer ${token}` } }).then((x) => x.json());
+      const r = await fetch(`/api/tournaments/${encodeURIComponent(tournamentId)}/flip-stage${q}`, { headers: { authorization: `Bearer ${token}` } }).then((x) => x.json());
       if (flipOpen.current !== tournamentId) return;
       if (r.error) throw new Error(r.error); setFlipStage({ tournamentId, ...r });
       if (!['go','eliminated'].includes(r.stage)) flipTimer.current = window.setTimeout(() => void pollFlip(tournamentId, r.sessionId), 1000);
@@ -153,7 +178,7 @@ export function Tournaments() {
     setBusy(t.id);
     try {
       const token = localStorage.getItem('ggpoker.token');
-      const r = await fetch(`/api/tournaments/${t.id}/play`, { method: 'POST', headers: { authorization: `Bearer ${token}` } }).then((x) => x.json());
+      const r = await fetch(`/api/tournaments/${encodeURIComponent(t.id)}/play`, { method: 'POST', headers: { authorization: `Bearer ${token}` } }).then((x) => x.json());
       if (r.error) throw new Error(r.error);
       if (r.flipStage) { setDetail(null); flipOpen.current=t.id; setFlipStage({ tournamentId: t.id, stage: 'loading', sessionId: r.sessionId }); await pollFlip(t.id, r.sessionId); return; }
       sound.play('coin');
@@ -166,7 +191,7 @@ export function Tournaments() {
   const submitFlipDiscard = async (index: number) => {
     if (!flipStage?.sessionId) return;
     try {
-      const token = localStorage.getItem('ggpoker.token'); const r = await fetch(`/api/tournaments/${flipStage.tournamentId}/flip-stage`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify({ sessionId: flipStage.sessionId, round: flipStage.round, index }) }).then((x) => x.json());
+      const token = localStorage.getItem('ggpoker.token'); const r = await fetch(`/api/tournaments/${encodeURIComponent(flipStage.tournamentId)}/flip-stage`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify({ sessionId: flipStage.sessionId, round: flipStage.round, index }) }).then((x) => x.json());
       if (r.error) throw new Error(r.error); setFlipStage({ tournamentId: flipStage.tournamentId, ...r });
     } catch (e: any) { toast({ kind: 'error', title: 'Flip Stage', body: e.message }); }
   };
@@ -180,7 +205,7 @@ export function Tournaments() {
     setBusy(t.id);
     try {
       const token = localStorage.getItem('ggpoker.token');
-      const r = await fetch(`/api/tournaments/${t.id}/watch`, { headers: { authorization: `Bearer ${token}` } }).then((x) => x.json());
+      const r = await fetch(`/api/tournaments/${encodeURIComponent(t.id)}/watch`, { headers: { authorization: `Bearer ${token}` } }).then((x) => x.json());
       if (r.error) throw new Error(r.error);
       if(r.flip){setDetail(null);setFlipWatch(t);return;}
       navigate(`/table/${r.tableId}?observe=1`);
@@ -193,7 +218,8 @@ export function Tournaments() {
     setBusy(t.id);
     try {
       await api.unregisterTourney(t.id);
-      toast({ kind: 'info', title: 'Unregistered', body: t.name });
+      announceEntriesChanged();
+      toast({ kind: 'info', title: 'Unregistered', body: playName(t.name) });
       await load(); await refreshUser();
     } catch (e: any) {
       toast({ kind: 'error', title: 'Failed', body: e.message });
@@ -205,7 +231,18 @@ export function Tournaments() {
   // Keep the open lobby in step with the list's latest row (entrants, status).
   const liveDetail = detail ? (data?.tournaments || []).find((t: any) => t.id === detail.id) || detail : null;
   const openDetail = (t: any) => setDetail(t);
-  const closeDetail = useCallback(() => setDetail(null), []);
+  // Clear the address only when it links this tournament: a newer link may still be loading.
+  const unlinkTournament = useCallback((id: string | undefined) => {
+    if (id && linkedTournamentId(route) === id) navigate(routeWithoutTournament(route));
+  }, [route, navigate]);
+  const closeDetail = useCallback(() => {
+    unlinkTournament(detail?.id);
+    setDetail(null);
+  }, [detail?.id, unlinkTournament]);
+  const dismissOffer = useCallback(() => {
+    unlinkTournament(offer?.id);
+    setOffer(null);
+  }, [offer?.id, unlinkTournament]);
   const lobbyError = useCallback((message: string) => toast({ kind: 'error', title: 'Tournament', body: message }), [toast]);
   const detailChipEvent = chipAccount?.tournaments.find((row) => row.id === liveDetail?.id);
   const detailOrganizerId = detailChipEvent?.owner_id ?? liveDetail?.owner_id;
@@ -214,7 +251,7 @@ export function Tournaments() {
 
   return (
     <>
-    {offer && <section className="tourney-invite" aria-label="Tournament invitation"><span className="tourney-invite-kicker">Private invitation</span><strong>{offer.name}</strong><p>Entry {offer.chip_economy ? cashChips(offer.buyin + offer.fee) : tournamentMoney(offer,offer.buyin + offer.fee)}</p><button className="btn btn-gold" disabled={!!busy} onClick={() => void register(offer)}>Register</button></section>}
+    {offer && <section className="tourney-invite" aria-label="Tournament invitation"><span className="tourney-invite-kicker">{offer.buyin + offer.fee === 0 ? 'Club invitation · Free entry' : 'Private invitation'}</span><strong>{offer.name}</strong><p>{offer.buyin + offer.fee === 0 ? (offer.chip_economy ? 'Free entry · Cash Chips event' : 'Free entry · Play Money') : <>Entry {offer.chip_economy ? cashChips(offer.buyin + offer.fee) : tournamentMoney(offer,offer.buyin + offer.fee)}</>}</p><button className="btn btn-gold" disabled={!!busy} onClick={() => void register(offer)}>Register</button><button type="button" className="btn btn-ghost" disabled={busy === offer.id} onClick={dismissOffer}>Not now</button></section>}
     {isPhone ? (
       <MobileShell showBrand><MobileEvents
         list={list}
@@ -228,6 +265,7 @@ export function Tournaments() {
       /></MobileShell>
     ) : (
     <PageShell activeTop="tournaments">
+      <CrownSpotlight banner />
       <TournamentReferenceList
         list={list}
         registered={registered}

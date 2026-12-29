@@ -8,6 +8,8 @@ import { TvLiveTable, useTvTables } from './TvLiveTable';
 import { ForYouRow } from './ForYouRow';
 import { HeroCarousel } from './HeroCarousel';
 import { seasonFor } from '../../lib/season';
+import { TableCrowd } from '../TableCrowd';
+import { shownOnline } from '../../lib/onlineCount';
 import { desktopHeroSlides } from '../../lib/desktopHero';
 import { appLocale } from '../../lib/appLocale';
 import { playMoney } from '../../lib/tournamentMoney';
@@ -31,15 +33,16 @@ type Props = {
 
 /** Casino tiles (art 7d–7g): wordless, so the name is live text. */
 const CASINO_GAMES = [
-  { art: 'casino-olympus-gold.webp', id: 'olympus-gold', label: 'Olympus Gold', badge: 'CLASSIC', volatility: 'Medium', sub: 'Fruits, bells and one golden wild', tone: 'gold' },
-  { art: 'casino-disco-cat.webp', id: 'disco-cat', label: 'Disco Cat', badge: 'NEW', volatility: 'Low', sub: 'Neon reels that never stop moving', tone: 'violet' },
-  { art: 'casino-robo-rush.webp', id: 'robo-rush', label: 'Robo Rush', badge: 'HOT', volatility: 'Low', sub: 'Gears, bolts and steady small wins', tone: 'cyan' },
-  { art: 'casino-clover-cash.webp', id: 'clover-cash', label: 'Clover Cash', badge: 'JACKPOT', volatility: 'High', sub: 'Luck of the Irish, big and rare', tone: 'green' },
+  { art: 'casino-olympus-gold.webp', id: 'olympus-gold', label: 'Olympus Gold', badge: 'CLASSIC', volatility: 'Medium', sub: 'Thunder, gold and a god who pays', tone: 'gold' },
+  { art: 'casino-disco-cat.webp', id: 'disco-cat', label: 'Disco Cat', badge: 'NEW', volatility: 'Low', sub: 'Neon nights with the coolest cat in town', tone: 'violet' },
+  { art: 'casino-robo-rush.webp', id: 'robo-rush', label: 'Robo Rush', badge: 'HOT', volatility: 'Low', sub: 'Fast reels, big sparks, one happy robot', tone: 'cyan' },
+  { art: 'casino-clover-cash.webp', id: 'clover-cash', label: 'Clover Cash', badge: 'JACKPOT', volatility: 'High', sub: 'A sly fox guards the pot of gold', tone: 'green' },
 ] as const;
 
 /** The reference Poker Home: hero, For You, TV, Tournaments For You, Special Features, Casino. */
 export function HomeFeed({ tables, online, onTarget, onJoin }: Props) {
   const { navigate, brand, meta } = useApp();
+  const onlineShown = shownOnline(online);
   const feedRef = useRef<HTMLDivElement>(null);
   const tvRowRef = useRef<HTMLDivElement>(null);
   const live = useTvTables(tvRowRef);
@@ -139,7 +142,7 @@ export function HomeFeed({ tables, online, onTarget, onJoin }: Props) {
             { art: 'feature-time-bank.webp', label: 'Time Bank Card', sub: 'Extra seconds for the hard spots', to: '/settings' },
             { art: 'feature-run-it-twice.webp', label: 'Run It Twice', sub: 'Two boards when you are all-in', to: '/settings' },
             { art: 'feature-social.webp', label: 'Social Features', sub: 'Chat and reactions at the table', to: '/support' },
-            { art: 'feature-hand-history.webp', label: 'Hand History', sub: 'Replay every hand you played', to: '/hand-history' },
+            { art: 'feature-hand-history.webp', label: 'Hand History', sub: 'Your recent hands and results', to: '/hand-history' },
           ].map((f) => (
             <button key={f.art} type="button" className="hf-card hf-feature tilt" onClick={() => navigate(f.to)} aria-label={f.label}>
               <img src={`${CREATIVE}/${f.art}`} alt="" />
@@ -170,10 +173,11 @@ export function HomeFeed({ tables, online, onTarget, onJoin }: Props) {
 
       <footer className="hf-foot">
         <img className="hf-foot-logo" src={brand.logo} alt="" />
-        <span className="hf-foot-online">{online.toLocaleString(appLocale())} online</span>
+        {onlineShown !== null && <span className="hf-foot-online">{onlineShown.toLocaleString(appLocale())} online</span>}
+        <TableCrowd tables={tables} />
         <span className="hf-foot-note">Play money only · no cash value</span>
         <button type="button" onClick={() => navigate('/support')}>Security and Ecology Policy</button>
-        <button type="button" onClick={() => navigate('/support')}>help@dangg.live</button>
+        <button type="button" onClick={() => navigate('/support')}>help@openplayers.live</button>
       </footer>
     </div>
   );

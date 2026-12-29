@@ -1,20 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { fundingCheckout, organizerFundingApi, sessionCreditApi, type SessionCredit, type FundingRequest } from '../lib/organizer-funding-api';
+import { fundingCheckout, organizerFundingApi, sessionCreditApi, type PaymentReview, type SessionCredit, type FundingRequest } from '../lib/organizer-funding-api';
 import { cashChips } from '../lib/organizer-chips-api';
 import { appLocale } from '../lib/appLocale';
+import { PaymentReviews } from './PaymentReviews';
 
 const status = { requested: 'Awaiting organizer', offered: 'Awaiting payment', credited: 'Chips transferred', paid: 'Paid · chips delivered', rejected: 'Declined' };
 const usd = (cents: number) => new Intl.NumberFormat(appLocale(), { style: 'currency', currency: 'USD' }).format(cents / 100);
 
-export function OrganizerFunding({ userId, organizerId, active = true, canRequest = true, onChange }: { userId: number; organizerId?: number; active?: boolean; canRequest?: boolean; onChange?: () => Promise<void> }) {
+export function OrganizerFunding({ userId, organizerId, active = true, canRequest = true, hideWhenEmpty = false, onChange }: { userId: number; organizerId?: number; active?: boolean; canRequest?: boolean; hideWhenEmpty?: boolean; onChange?: () => Promise<void> }) {
   const [sessions, setSessions] = useState<SessionCredit[]>([]);
+  const [reviews, setReviews] = useState<PaymentReview[]>([]);
   const [rows, setRows] = useState<FundingRequest[]>([]), [enabled, setEnabled] = useState(false);
   const [unit, setUnit] = useState<number | null>(null);
   const [amount, setAmount] = useState('20000'), [prices, setPrices] = useState<Record<string, string>>({}), [receipts, setReceipts] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
   const inFlight = useRef(false), keys = useRef(new Map<string, string>());
   const load = useCallback(async () => {
-    const [data, credit, rates] = await Promise.all([organizerFundingApi.list(), sessionCreditApi.list(), organizerFundingApi.clubs()]); setUnit(rates.clubs.find(c => c.id === organizerId)?.cents ?? null); setRows(data.requests); setSessions(credit.sessions); setEnabled(data.enabled && credit.enabled);
+    const [data, credit, rates] = await Promise.all([organizerFundingApi.list(), sessionCreditApi.list(), organizerFundingApi.clubs()]); setUnit(rates.clubs.find(c => c.id === organizerId)?.cents ?? null); setRows(data.requests); setReviews(data.reviews ?? []); setSessions(credit.sessions); setEnabled(data.enabled && credit.enabled);
   }, [organizerId]);
   useEffect(() => { if (active) void load().catch(e => setError(e.message)); }, [active, load]);
   const run = async (work: () => Promise<unknown>, message: string) => {
@@ -48,6 +50,11 @@ export function OrganizerFunding({ userId, organizerId, active = true, canReques
     await organizerFundingApi.act(row.id, 'offer', { feeCents });
   }, session ? 'Session terms sent. Waiting for player acceptance.' : 'Payment offer ready. Chips remain reserved until payment is verified.');
   const visible = organizerId ? rows.filter(row => row.organizerId === organizerId) : rows.filter(row => row.organizerId === userId);
+  const clubSessions = sessions.filter(row => organizerId ? row.organizerId === organizerId : row.organizerId === userId);
+  const clubReviews = reviews.filter(row => row.organizerId === (organizerId ?? userId));
+  const hasStake = visible.length > 0 || clubSessions.length > 0 || clubReviews.length > 0;
+  // A visitor with no request or session credit here has nothing to manage; a load error still shows.
+  if (hideWhenEmpty && !error && !hasStake) return null;
   return <section className="mp-account-panel funding-panel" aria-label="Cash Chip requests">
     <div className="mp-section-heading"><div><span className="mp-eyebrow">PLAY WITH YOUR ORGANIZER</span><h3>{organizerId ? 'Request Cash Chips' : 'Player chip requests'}</h3></div><button type="button" className="mp-button mp-button-secondary" disabled={busy} onClick={() => void run(load, 'Requests refreshed.')}>Refresh requests</button></div>
     <p>{organizerId ? 'Ask for the chips you want to play with. Your organizer can approve a transfer from their own stack offer agreed session credit, or send a priced NervixPay checkout.' : 'Review player requests. Transfer chips from your stack, offer session credit, or choose a USD price and prepare a NervixPay payment link.'}</p>
@@ -59,6 +66,7 @@ export function OrganizerFunding({ userId, organizerId, active = true, canReques
       {unit !== null && <p>1 club credit = {usd(unit)} · Total: {usd(unit * Number(amount))}</p>}
       <button className="mp-button mp-button-primary" disabled={!enabled || busy}>Send chip request</button>
     </form>}
+    <PaymentReviews rows={clubReviews} userId={userId} disabled={!enabled || busy} onClose={(id, body) => run(() => organizerFundingApi.closeReview(id, body), 'Payment note closed.')} />
     {!visible.length ? <p>No requests yet.</p> : <ul className="mp-account-list">{visible.map(row => {
       const owner = row.organizerId === userId, checkout = fundingCheckout(row);
       const proposed = sessions.some(session => session.fundingRequestId === row.id && session.state !== 'declined');
@@ -78,7 +86,7 @@ export function OrganizerFunding({ userId, organizerId, active = true, canReques
         {owner && row.state === 'offered' && !proposed && <div><p>{row.checkoutDisabled ? 'An earlier payment may still arrive. Check again to see whether it settled.' : 'Closing checkout permanently stops new orders. If nobody started an order, your chips return to your stack. Otherwise they stay reserved until payment is verified.'}</p><button className="mp-button mp-button-secondary" disabled={!enabled || busy} onClick={() => void run(() => organizerFundingApi.act(row.id, 'cancel'), 'Request updated.')}>{row.checkoutDisabled ? 'Check payment status' : 'Close checkout'}</button></div>}
         {row.state === 'offered' && checkout && <>
           {!row.checkoutDisabled && <><a className="mp-button mp-button-primary" href={checkout} target="_blank" rel="noopener noreferrer">Open NervixPay QR checkout</a>
-          <p>Pay the exact asset and amount shown at checkout. Returning here does not confirm payment. Chips are released only once after verification.</p></>}
+          <p>Pay the exact asset and amount shown at checkout. Your chips usually arrive within a minute of the payment being confirmed, even if you close this page.</p></>}
           <form onSubmit={e => { e.preventDefault(); void run(() => organizerFundingApi.act(row.id, 'verify', { paymentId: receipts[row.id]?.trim() }), 'Payment verified; chips delivered once.'); }}>
             <label>NervixPay payment ID<input className="admin-input" required value={receipts[row.id] || ''} onChange={e => setReceipts({ ...receipts, [row.id]: e.target.value })} placeholder="Payment UUID from your receipt" /></label>
             <button className="mp-button mp-button-secondary" disabled={!enabled || busy}>Verify payment &amp; release chips</button>
@@ -90,7 +98,7 @@ export function OrganizerFunding({ userId, organizerId, active = true, canReques
       <h3>Session credit · pay only for chips used</h3>
       <p>Accept the price before play. Begin with no Cash Chips or chips committed elsewhere with this organizer. During the session, chips may only enter and leave cash tables; transfers, cash-outs and tickets are locked.</p>
       <p>Leave every table before ending the session. Unused chips return to the organizer, winnings above the loan stay yours. The payment is the agreed full price × chips used/lost ÷ chips lent, rounded up to the next cent. No loss means no payment.</p>
-      <ul className="mp-account-list">{sessions.filter(row => organizerId ? row.organizerId === organizerId : row.organizerId === userId).map(row => {
+      <ul className="mp-account-list">{clubSessions.map(row => {
         const player = row.userId === userId, checkout = fundingCheckout(row);
         const labels = { proposed: 'Awaiting player acceptance', active: 'Session active', awaiting_payment: 'Session ended · payment due', paid: 'Session settled', declined: 'Session offer declined' };
         return <li key={row.id}>

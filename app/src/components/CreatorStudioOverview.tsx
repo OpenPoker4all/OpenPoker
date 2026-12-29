@@ -3,6 +3,7 @@ import { contributorApi, type Contribution } from '../lib/contributor-api';
 import { organizerBillingApi, type OrganizerBillingAccount } from '../lib/organizer-billing-api';
 import { marketplaceApi, type PublisherAccount } from '../lib/marketplace-api';
 import { useApp } from '../lib/store';
+import { CreatorSales } from './CreatorSales';
 import '../tenant-hub.css';
 
 function statusBadgeClass(status: string) {
@@ -103,6 +104,8 @@ export function CreatorStudioOverview({ userId }: { userId: number }) {
           <p>Activate membership → register and receive publisher approval → submit a tested PR targeting <code>main</code> → merge it → deploy its plugin registration → admin publication.</p>
         </article>
       </div>
+
+      <CreatorSales userId={userId} />
 
       {rows.length > 0 && (
         <div className="th-table-wrap op-releases">

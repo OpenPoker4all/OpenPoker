@@ -60,7 +60,7 @@ test('parseLimit and parseAuditQuery validate input', () => {
   assert.equal(parseLimit('5'), 5);
   assert.equal(parseLimit('99999'), MAX_LIMIT);
   const ok = parseAuditQuery(new URLSearchParams('actor=%20bob%20&format=csv'));
-  assert.deepEqual(ok, { ok: true, filters: { actor: 'bob', action: '', q: '', limit: DEFAULT_LIMIT, format: 'csv' } });
+  assert.deepEqual(ok, { ok: true, before: null, filters: { actor: 'bob', action: '', q: '', limit: DEFAULT_LIMIT, format: 'csv' } });
   assert.equal(parseAuditQuery(new URLSearchParams('format=xml')).ok, false);
   assert.equal(parseAuditQuery(new URLSearchParams(`q=${'x'.repeat(201)}`)).ok, false);
 });
@@ -82,7 +82,7 @@ test('no filters keeps the old shape: newest first, default limit 200', async ()
   assert.equal(res.data.log.length, DEFAULT_LIMIT);
   const ids = res.data.log.map((r) => r.id);
   assert.deepEqual(ids, [...ids].sort((a, b) => b - a));
-  assert.deepEqual(Object.keys(res.data.log[0]).sort(), [...CSV_COLUMNS].sort());
+  assert.deepEqual(Object.keys(res.data.log[0]).sort(), [...CSV_COLUMNS, 'undo'].sort());
   assert.deepEqual(res.data.filters, { actor: '', action: '', q: '', limit: DEFAULT_LIMIT });
 });
 

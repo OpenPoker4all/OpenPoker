@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { listStuckFlows, STUCK_AFTER_MS } from './admin-stuck-flows.js';
+import { listStuckFlows, STALE_PLAY_MONEY_AFTER_MS, STUCK_AFTER_MS } from './admin-stuck-flows.js';
 
 const NOW = Date.parse('2026-12-06T16:00:00Z');
 const old = new Date(NOW - STUCK_AFTER_MS - 60_000).toISOString();
@@ -15,7 +15,7 @@ function seededDb() {
   const db = new DatabaseSync(':memory:');
   db.exec(`
     CREATE TABLE organizer_chip_spin_rounds (id TEXT, table_id TEXT, state TEXT, entry_total INTEGER, created_at TEXT, committed_at TEXT);
-    CREATE TABLE tournaments (id TEXT, name TEXT, owner_id INTEGER, entrants INTEGER, start_at TEXT, status TEXT, chip_economy INTEGER);
+    CREATE TABLE tournaments (id TEXT, name TEXT, owner_id INTEGER, entrants INTEGER, start_at TEXT, status TEXT, chip_economy INTEGER, run_id TEXT NOT NULL DEFAULT 'run-shown');
     CREATE TABLE organizer_chip_sessions (session_id TEXT, organizer_id INTEGER, user_id INTEGER, table_id TEXT, held INTEGER, status TEXT, opened_at TEXT);
     CREATE TABLE organizer_chip_buybacks (id TEXT, organizer_id INTEGER, requester_id INTEGER, chips INTEGER, state TEXT, updated_at TEXT);
     CREATE TABLE organizer_session_credits (id TEXT, organizer_id INTEGER, user_id INTEGER, amount INTEGER, state TEXT, updated_at TEXT);
@@ -25,7 +25,7 @@ function seededDb() {
   ins('INSERT INTO organizer_chip_spin_rounds VALUES (?,?,?,?,?,?)',
     ['r-disputed', 't1', 'disputed', 300, fresh, fresh], ['r-committed-old', 't2', 'committed', 300, old, old],
     ['r-committed-new', 't3', 'committed', 300, fresh, fresh], ['r-complete', 't4', 'complete', 300, old, old]);
-  ins('INSERT INTO tournaments VALUES (?,?,?,?,?,?,?)',
+  ins('INSERT INTO tournaments (id,name,owner_id,entrants,start_at,status,chip_economy) VALUES (?,?,?,?,?,?,?)',
     ['e-paused', 'Paused', 2, 4, old, 'paused', 1], ['e-late', 'Late', 2, 1, old, 'registering', 1],
     ['e-future', 'Future', 2, 1, new Date(NOW + 3600_000).toISOString(), 'registering', 1],
     ['p-late', 'Play late', 1, 1, old, 'registering', 0]);
@@ -48,11 +48,36 @@ test('each group reports only the rows that are stuck', () => {
   assert.deepEqual(ids(groups.committedSpinRounds), ['r-committed-old']);
   assert.deepEqual(ids(groups.pausedChipEvents), ['e-paused']);
   assert.deepEqual(ids(groups.chipEventsPastStart), ['e-late']);
+  assert.equal(groups.chipEventsPastStart[0].run_id, 'run-shown', 'a row with Cancel & refund carries its run');
   assert.deepEqual(ids(groups.openChipSessions, 'session_id'), ['s-old']);
   assert.deepEqual(ids(groups.waitingBuybacks), ['b-reported']);
   assert.deepEqual(ids(groups.openSessionCredits), ['c-active']);
   assert.deepEqual(ids(groups.offeredFunding), ['f-offered']);
   assert.equal(total, 8);
+});
+
+test('Play Money events running for more than 12 hours are listed and marked as Play Money', () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec(`CREATE TABLE tournaments (id TEXT, name TEXT, owner_id INTEGER, entrants INTEGER, start_at TEXT, status TEXT, chip_economy INTEGER, run_id TEXT NOT NULL DEFAULT 'run-shown')`);
+  const hoursAgo = (h) => new Date(NOW - h * 3600_000).toISOString();
+  const st = db.prepare('INSERT INTO tournaments (id,name,owner_id,entrants,start_at,status,chip_economy) VALUES (?,?,?,?,?,?,?)');
+  for (const row of [
+    ['p-dead', 'Dead', null, 9, hoursAgo(72), 'running', 0], ['p-null', 'No flag', null, 3, hoursAgo(13), 'running', null],
+    ['p-fresh', 'Fresh', null, 9, hoursAgo(11), 'running', 0], ['p-done', 'Done', null, 9, hoursAgo(72), 'completed', 0],
+    ['c-dead', 'Chip running', 2, 9, hoursAgo(72), 'running', 1],
+    // Saved with a time-zone offset: ten hours old, though its text sorts before the cutoff.
+    ['p-offset', 'Offset', null, 9, new Date(NOW - 10 * 3600_000 - 5 * 3600_000).toISOString().replace('.000Z', '-05:00'), 'running', 0],
+    ['p-offset-dead', 'Offset dead', null, 9, new Date(NOW - 20 * 3600_000 + 2 * 3600_000).toISOString().replace('.000Z', '+02:00'), 'running', 0],
+  ]) st.run(...row);
+  const { groups, stalePlayMoneyAfterHours } = listStuckFlows(db, NOW);
+  assert.equal(STALE_PLAY_MONEY_AFTER_MS, 12 * 3600_000);
+  assert.equal(stalePlayMoneyAfterHours, 12);
+  assert.deepEqual(ids(groups.stalePlayMoneyEvents), ['p-dead', 'p-offset-dead', 'p-null'], 'oldest first, by instant');
+  assert.ok(groups.stalePlayMoneyEvents.every((row) => row.wallet === 'Play Money'));
+  assert.ok(groups.stalePlayMoneyEvents.every((row) => row.run_id === 'run-shown'), 'a row with Cancel & refund carries its run');
+  const panel = readFileSync(new URL('../src/components/AdminStuckFlows.tsx', import.meta.url), 'utf8');
+  assert.match(panel, /key: 'stalePlayMoneyEvents', title: 'Play Money events running for over 12 hours'/);
+  assert.match(panel, /if \(key === 'stalePlayMoneyEvents'\) \{\s*return <button[^>]*onClick=\{\(\) => \{ if \(window\.confirm\(/);
 });
 
 test('a database without the Cash Chip tables reports the gap instead of failing', () => {

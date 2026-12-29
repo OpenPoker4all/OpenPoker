@@ -42,10 +42,10 @@ doctl compute firewall create \
 cat <<NEXT
 
 Next steps:
-  1. Set DNS in Namecheap:
+  1. Set DNS for openplayers.live in Cloudflare:
        A @                 $IP   TTL 300
-       A admin             $IP   TTL 300
-       CNAME www           dangg.live.  TTL 300
+       A www               $IP   TTL 300
+       A *                 $IP   TTL 300   (club sites, see deploy/WILDCARD-SUBDOMAINS.md)
   2. Install Docker on the VM and deploy:
        ssh root@$IP
        curl -fsSL https://get.docker.com | sh
@@ -54,8 +54,8 @@ Next steps:
        cp .env.example .env
        docker compose up -d --build
   3. Verify:
-       curl -I https://dangg.live
-       curl -I https://admin.dangg.live
+       curl -I https://openplayers.live
+       curl -fsS https://openplayers.live/healthz
 
 Security: port 22 is restricted to ADMIN_SSH_CIDR. Update the DO firewall if
 your Mac's public address changes; Tailscale remains the preferred admin path.

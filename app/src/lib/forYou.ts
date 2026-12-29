@@ -9,7 +9,7 @@ const DAY = 24 * HOUR;
 /** A big event this close is shown before a sooner small one. */
 const SERIES_WINDOW = DAY;
 
-export type RecentTable = { id: string; at: number };
+export type RecentTable = { id: string; at: number; owner?: number };
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
@@ -21,11 +21,11 @@ function storage(): Store | null {
   }
 }
 
-/** Remember the table the player just sat down at (not one they only watch). */
-export function rememberRecentTable(id: string, now = Date.now(), store: Store | null = storage()): void {
+/** Remember the table the player just sat down at (not one they only watch), and whose seat it was. */
+export function rememberRecentTable(id: string, owner?: number, now = Date.now(), store: Store | null = storage()): void {
   if (!store || !id) return;
   try {
-    store.setItem(RECENT_KEY, JSON.stringify({ id, at: now }));
+    store.setItem(RECENT_KEY, JSON.stringify(owner === undefined ? { id, at: now } : { id, at: now, owner }));
   } catch {
     // Storage full or blocked: the card falls back to the busiest table.
   }
@@ -35,10 +35,17 @@ export function readRecentTable(store: Store | null = storage()): RecentTable | 
   if (!store) return null;
   try {
     const v = JSON.parse(store.getItem(RECENT_KEY) || 'null');
-    return v && typeof v.id === 'string' && v.id && Number.isFinite(v.at) ? { id: v.id, at: v.at } : null;
+    if (!(v && typeof v.id === 'string' && v.id && Number.isFinite(v.at))) return null;
+    return Number.isInteger(v.owner) ? { id: v.id, at: v.at, owner: v.owner } : { id: v.id, at: v.at };
   } catch {
     return null;
   }
+}
+
+/** The signed-in player's own last seat. Another account on this browser gets nothing. */
+export function readOwnRecentTable(owner: number | undefined, store: Store | null = storage()): RecentTable | null {
+  const recent = readRecentTable(store);
+  return owner !== undefined && recent?.owner === owner ? recent : null;
 }
 
 /** "just now", "12m ago", "3h ago", "2d ago". */

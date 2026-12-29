@@ -5,9 +5,10 @@ import { useApp } from '../../lib/store';
 import type { HomeTarget } from '../../lib/homeContent';
 import { playMoney, playName, tournamentMoney, usesWholePlayChips } from '../../lib/tournamentMoney';
 import {
-  agoLabel, durationLabel, nextUtcMidnight, pickLiveSeries, readRecentTable, type SeriesEvent,
+  agoLabel, durationLabel, nextUtcMidnight, pickLiveSeries, readOwnRecentTable, type SeriesEvent,
 } from '../../lib/forYou';
 import { appLocale } from '../../lib/appLocale';
+import { seatedLabel } from '../../lib/seatedLabel';
 
 const CREATIVE = '/assets/ui/creatives';
 const CLOCK_MS = 30_000;
@@ -96,7 +97,7 @@ export function ForYouRow({ tables, busiest, onTarget, onJoin }: Props) {
   const { user } = useApp();
   const { now, daily, ocean, events } = useForYouData(user?.id ?? null);
 
-  const recent = readRecentTable();
+  const recent = readOwnRecentTable(user?.id);
   const recentTable = recent ? tables.find((t) => t.id === recent.id && !t.private) : undefined;
   const seatTable = recentTable || busiest[0];
   const series = pickLiveSeries(events, now, guaranteeCents);
@@ -107,7 +108,7 @@ export function ForYouRow({ tables, busiest, onTarget, onJoin }: Props) {
       label: recentTable ? 'Recent game' : 'Busiest table',
       sub: seatTable ? `${seatTable.name}${recentTable && recent ? ` · ${agoLabel(recent.at, now)}` : ''}` : 'Jump back to a live table',
       cta: recentTable ? 'Rejoin' : 'Join',
-      fact: seatTable ? <Fact kicker={<>{`${seatTable.players}/${seatTable.seats}`} {'seated'}</>} value={tableStakes(seatTable)} /> : null,
+      fact: seatTable ? <Fact kicker={seatedLabel(seatTable)} value={tableStakes(seatTable)} /> : null,
       onClick: () => (seatTable ? onJoin(seatTable) : onTarget({ route: '/?play=1' })),
     },
     {
@@ -118,7 +119,7 @@ export function ForYouRow({ tables, busiest, onTarget, onJoin }: Props) {
         ? <Fact kicker="Next gift in" value={durationLabel(nextUtcMidnight(now) - now)} />
         : <Fact kicker="Today's gift" value="Ready" live />,
       // The gift is opened in Pass & Missions.
-      onClick: () => onTarget({ route: '/dangg-pass' }),
+      onClick: () => onTarget({ route: '/openplayers-pass' }),
     },
     {
       key: 'ocean', art: 'foryou-ocean.webp', tone: 'ocean', label: 'OpenPlayers Rewards',

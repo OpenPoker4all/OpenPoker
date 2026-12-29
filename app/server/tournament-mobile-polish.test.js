@@ -50,4 +50,6 @@ test('mobile CSS and tournament UI surfaces guard horizontal scroll, z-index, sa
   assert.match(read('src/components/tournaments/FlipEntryDialog.tsx'), /playName\(event\.name\)/);
   assert.match(read('src/components/tournaments/StackChoiceDialog.tsx'), /playName\(event\.name\)/);
   assert.match(read('src/components/mobile/MobileEvents.tsx'), /COMPLETED_INITIAL/);
+  // The freeroll banner opens an event a player can still enter or watch, never a cancelled one.
+  assert.match(read('src/components/mobile/MobileEvents.tsx'), /const isFreeOpen = \(t: any\) => \(t\.status === 'registering' \|\| t\.status === 'running'\) &&/);
 });

@@ -1,0 +1,64 @@
+/* Admin in the sign-in page's look: warm black panels, gold edges, red for the main action. */
+/* :root lifts this over the plain .admin-shell rule in styles.css, which loads later. */
+:root .admin-shell { background: radial-gradient(900px 520px at 78% -8%, #2a1a1c, transparent 70%), #0c0b0b; }
+.admin-shell .admin-main { min-width: 0; padding-inline: 24px; padding-top: 22px; }
+.admin-shell .admin-title { font-size: 26px; letter-spacing: -.4px; color: #fff6e6; }
+.admin-shell :is(.admin-card, .stat) {
+  background: var(--op-panel); border: 1px solid var(--op-edge); border-radius: 16px;
+}
+.admin-shell .admin-card:has(> .admin-table) { overflow-x: auto; }
+.admin-shell .admin-card h3 { color: #fff3dc; }
+.admin-shell .admin-users-table :is(th, td) { padding-inline: 7px; }
+.admin-shell .admin-users-table td:last-child .row { flex-wrap: wrap; }
+.admin-shell .stat-grid { margin-top: 14px; }
+.admin-shell .stat { padding: 14px 16px; }
+.admin-shell .stat span { color: #c5bcaa; }
+.admin-shell .stat b { color: #f2dba8; font-variant-numeric: tabular-nums; }
+.admin-shell .empty-state { color: #b5aea5; }
+.admin-shell .admin-label { color: #c5bcaa; }
+
+.admin-shell .admin-table thead th {
+  background: #1b1816; color: #c9bda6; border-bottom-color: var(--op-edge); padding: 11px 12px;
+}
+.admin-shell .admin-table td { color: #e4dccf; border-bottom-color: #2d292b; }
+/* On phones a row is a card with its own spacing (admin-owner.css). */
+@media (min-width: 761px) { .admin-shell .admin-table td { padding: 9px 12px; } }
+.admin-shell .admin-table tr:hover td { background: rgba(242, 219, 168, .05); }
+
+.admin-shell :is(.admin-input, .admin-select) {
+  height: 40px; padding: 0 12px; border: 1px solid #3b3638; border-radius: 10px;
+  background: #111011; color: #f3efea; font-size: 14px;
+}
+.admin-shell textarea.admin-input { height: auto; padding-block: 10px; }
+.admin-shell :is(.admin-input, .admin-select):focus { border-color: #b3202e; box-shadow: 0 0 0 3px rgba(179, 32, 46, .28); }
+.admin-shell :is(.admin-input, .admin-select)::placeholder { color: #9a938d; }
+.admin-shell :is(.admin-card, .admin-form) input[type=checkbox] { accent-color: #c33543; }
+
+.admin-shell .btn { border-radius: 10px; }
+.admin-shell .btn-sm { height: 34px; }
+.admin-shell :is(.btn-dark, .btn-ghost) { background: #1d1a1c; border-color: #4a4347; color: #f1ece6; }
+.admin-shell :is(.btn-dark, .btn-ghost):hover { border-color: #97743c; }
+.admin-shell :is(.btn-red, .btn-primary) { background: linear-gradient(#c02535, #941a26); border-color: #c33543; }
+.admin-shell .btn-gold { background: var(--op-champagne); border-color: #e6c785; color: #211a0e; }
+
+.admin-version { padding: 10px 12px; font-size: 11px; color: #a8a29d; }
+/* A row of fields wraps to the space it has, so none is cut off at the card's edge. */
+.admin-shell .admin-provision { flex-wrap: wrap; }
+.admin-shell .admin-provision > .admin-input { flex: 1 1 180px; min-width: 0; }
+.admin-shell .admin-provision > label { flex: 1 1 200px; white-space: nowrap; }
+.admin-shell .admin-provision > label .admin-input { flex: 1; min-width: 0; width: 80px; }
+.admin-shell .admin-form > label:has(> input[type=checkbox]) { grid-column: 1 / -1; line-height: 1.5; padding: 4px 0; }
+
+@media (max-width: 760px) {
+  .admin-shell .between:has(> .admin-tools) { flex-wrap: wrap; }
+  .admin-shell .admin-tools { flex-wrap: wrap; width: 100%; }
+  .admin-shell .admin-tools input.admin-input { flex: 1 1 160px; min-width: 0; }
+  .admin-shell .admin-main { padding-inline: 12px; padding-top: 14px; }
+  .admin-shell .admin-title { font-size: 23px; }
+  .admin-shell .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-shell .admin-form > * { min-width: 0; }
+  .admin-shell .admin-form .admin-input { width: 100%; }
+  /* 16px keeps iPhones from zooming in on a focused field. */
+  .admin-shell :is(.admin-input, .admin-select) { height: 46px; font-size: 16px; }
+  .admin-shell :is(.btn, .btn-sm) { height: auto; min-height: 44px; }
+}

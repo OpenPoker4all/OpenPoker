@@ -6,14 +6,14 @@ import { existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import puppeteer from 'puppeteer-core';
-import { startSandbox } from './contributor-sandbox.mjs';
+import { startSandbox, stopOnSignals } from './contributor-sandbox.mjs';
 import { PokerTable } from '../server/table.js';
 import { runSchedule } from '../src/game/runItPacing.ts';
 import { seatLayout } from '../src/game/tableStage.ts';
 const desktop=process.env.DESKTOP_TABLE==='1';
 const artifacts=path.resolve(process.env.ARTIFACTS_DIR || 'artifacts/run-it-awards');
 await mkdir(artifacts,{recursive:true});
-const sandbox=await startSandbox();
+const sandbox=await startSandbox({ signal: stopOnSignals() });
 let browser;
 const checks=[];
 const card=s=>({r:s[0],s:s[1],v:'23456789TJQKA'.indexOf(s[0])+2});
@@ -145,9 +145,13 @@ try {
     assert.equal(await page.$('.multi-board.current'),null,'Marker does not wait for the final payout sequence');
     assert.ok(await page.$$eval('.multi-board[data-board="1"] .focus-on',n=>n.length)>0,'Completed board highlights its winning cards immediately');
     assert.equal(await page.$$eval('.multi-board[data-board="2"] .focus-on',n=>n.length),0,'Future board does not reveal its winning hand early');
-    await new Promise(resolve=>setTimeout(resolve,plan.resultAt[0]+180-firstBoardFinished));
-    assert.equal(await page.$eval('.multi-board.current', n => Number(n.dataset.board)), 1);
-    assert.ok(await page.$eval('.multi-board[data-board="2"] .board', n => Number(getComputedStyle(n).opacity)) < .6, 'Other boards are dimmed during the current award');
+    // The opacity transition starts when Chrome paints the award, not when the timer fires.
+    // Require both conditions in the same frame, before the next board takes over.
+    await page.waitForFunction(() => {
+      const current = document.querySelector('.multi-board.current');
+      const other = document.querySelector('.multi-board[data-board="2"] .board');
+      return current?.dataset.board === '1' && other && Number(getComputedStyle(other).opacity) < .6;
+    }, { timeout: plan.resultAt[1] - firstBoardFinished });
     const firstShares = await page.$$eval('.payout-share[data-board="1"]', nodes => nodes.map(n => Number(n.dataset.amount)));
     assert.ok(await page.evaluate(()=>{
       const stage=document.querySelector('.table-stage').getBoundingClientRect();

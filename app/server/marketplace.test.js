@@ -65,6 +65,41 @@ test('access scope migrates existing personal products only once', () => {
   } finally { db.close(); }
 });
 
+test('default catalog copy saved under the old platform name follows the OpenPlayers rename', () => {
+  const db = new DatabaseSync(':memory:');
+  try {
+    // Arrange: a fresh catalog, then the same defaults as an install from before the rename stored them.
+    ensureMarketplaceSchema(db);
+    const settings = () => ({ ...db.prepare('SELECT * FROM marketplace_settings WHERE id=1').get() });
+    const products = () => db.prepare('SELECT * FROM marketplace_products ORDER BY id').all().map(row => ({ ...row }));
+    const expected = { settings: settings(), products: products() };
+    db.exec(`UPDATE marketplace_settings SET subtitle=replace(subtitle,'OpenPlayers','DanGG'), contact_note=replace(contact_note,'OpenPlayers','DanGG');
+      UPDATE marketplace_products SET summary=replace(summary,'OpenPlayers','DanGG'), description=replace(description,'OpenPlayers','DanGG'), features_json=replace(features_json,'OpenPlayers','DanGG')`);
+    assert.match(settings().contact_note, /DanGG/);
+    assert.ok(products().filter(row => JSON.stringify(row).includes('DanGG')).length >= 4);
+    // Act
+    ensureMarketplaceSchema(db);
+    // Assert
+    assert.deepEqual({ settings: settings(), products: products() }, expected);
+  } finally { db.close(); }
+});
+
+test('the platform rename keeps catalog copy an operator wrote', () => {
+  const db = new DatabaseSync(':memory:');
+  try {
+    ensureMarketplaceSchema(db);
+    const note = 'Write to Dan, who used to run DanGG.';
+    const legacyRomanian = 'Trimite o cerere de interes. Echipa DanGG îți răspunde înainte de orice activare. Cererile nu inițiază plăți și nu cumpără jetoane de joc.';
+    db.prepare('UPDATE marketplace_products SET summary=? WHERE id=?').run(note, 'club-branding');
+    db.prepare('UPDATE marketplace_settings SET subtitle=?, contact_note=? WHERE id=1').run(note, legacyRomanian);
+    ensureMarketplaceSchema(db);
+    assert.equal(db.prepare("SELECT summary FROM marketplace_products WHERE id='club-branding'").get().summary, note);
+    const row = db.prepare('SELECT subtitle, contact_note FROM marketplace_settings WHERE id=1').get();
+    assert.equal(row.subtitle, note);
+    assert.match(row.contact_note, /^Send an expression of interest\. The OpenPlayers team/);
+  } finally { db.close(); }
+});
+
 test('legacy default catalog copy migrates to English without overwriting custom content', () => {
   const db = new DatabaseSync(':memory:');
   ensureMarketplaceSchema(db);
@@ -90,7 +125,7 @@ test('public catalog has honest seeded products, safe settings and no checkout',
   const result = await srv.get('/api/marketplace');
   assert.equal(result.status, 200);
   assert.equal(result.data.checkout_enabled, false);
-  assert.equal(result.data.products.length, 18);
+  assert.equal(result.data.products.length, 24);
   const gamingo = result.data.products.find((product) => product.id === 'gamingo-casino-manager');
   assert.equal(gamingo.status, 'coming_soon');
   assert.equal(gamingo.price_cents, null);
@@ -98,7 +133,8 @@ test('public catalog has honest seeded products, safe settings and no checkout',
   assert.deepEqual({ status: clubEntry.status, pricing: clubEntry.pricing, price_cents: clubEntry.price_cents, currency: clubEntry.currency }, { status: 'available', pricing: 'one_time', price_cents: 100, currency: 'USD' });
   const squeeze = result.data.products.find((product) => product.id === 'squeeze-3d');
   assert.deepEqual({ status: squeeze.status, pricing: squeeze.pricing, price_cents: squeeze.price_cents, currency: squeeze.currency }, { status: 'available', pricing: 'monthly', price_cents: 100, currency: 'USD' });
-  const casinoIds = new Set(['casino-blackjack', 'casino-roulette', 'casino-baccarat', 'casino-dragontiger', 'casino-sicbo', 'casino-crash']);
+  const casinoIds = new Set(['casino-blackjack', 'casino-roulette', 'casino-baccarat', 'casino-dragontiger', 'casino-sicbo', 'casino-crash',
+    'slot-olympus-gold', 'slot-disco-cat', 'slot-robo-rush', 'slot-clover-cash', 'slot-seven-samurai', 'slot-wild-jungle']);
   assert.ok(result.data.products.filter((product) => !['club-entry', 'squeeze-3d'].includes(product.id) && !casinoIds.has(product.id)).every((product) => product.pricing === 'quote' && product.price_cents === null));
   const implemented = new Set(['club-entry', 'squeeze-3d', 'cash-games-manager', 'tournaments-manager', 'spin-and-go-manager', ...casinoIds]);
   assert.ok(result.data.products.every((product) => product.status === (implemented.has(product.id) ? 'available' : 'coming_soon')));
@@ -231,6 +267,7 @@ test('catalog edits, review decisions and revocation survive a server restart', 
   const dataDir = srv.dataDir;
   await srv.stop();
   srv = await startServer({ dataDir });
+  admin = await srv.login('admin', 'admin123'); // A restart forgets who entered their password recently.
   const catalog = await srv.get('/api/marketplace');
   assert.equal(catalog.data.settings.title, 'Servicii pentru comunitate');
   assert.equal(catalog.data.products.find((item) => item.id === availableId).price_cents, 1500);

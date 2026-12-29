@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { startServer } from './test-helpers.js';
 
-test('legacy devices survive restart without stored or listed bearer secrets', async () => {
+test('only the newest legacy device survives restart without stored or listed bearer secrets', async () => {
   let srv = await startServer();
   const dir = srv.dataDir;
   try {
@@ -21,18 +21,16 @@ test('legacy devices survive restart without stored or listed bearer secrets', a
       for (const [key,device] of [[token,'first'],[other,'second']]) insert.run(key,new Date(Date.now()+86400000).toISOString(),device);
     } finally { old.close(); }
     srv = await startServer({dataDir: dir});
-    const list = await srv.get('/api/sessions',{token});
+    assert.equal((await srv.get('/api/sessions',{token})).status,401);
+    const list = await srv.get('/api/sessions',{token:other});
     assert.equal(list.status,200);
-    assert.equal(list.data.sessions.length,2);
+    assert.equal(list.data.sessions.length,1);
     assert.ok(!JSON.stringify(list.data).includes(other));
-    const second = list.data.sessions.find(s=>!s.current);
+    const second = list.data.sessions.find(s=>s.current);
     assert.ok(second.id);
     const db = new DatabaseSync(file,{readOnly:true});
     try { assert.equal(db.prepare('SELECT count(*) AS n FROM sessions WHERE token IN (?,?)').get(token,other).n,0); } finally { db.close(); }
     assert.equal((await srv.get('/api/sessions',{token:second.id})).status,401);
-    assert.equal((await srv.del('/api/sessions/'+second.id,{token})).status,200);
-    assert.equal((await srv.get('/api/sessions',{token:other})).status,401);
-    assert.equal((await srv.get('/api/sessions',{token})).data.sessions.length,1);
     const fresh = await srv.login('admin','admin123');
     const storage = new DatabaseSync(file);
     try {
@@ -46,18 +44,22 @@ test('legacy devices survive restart without stored or listed bearer secrets', a
   } finally { if(srv) await srv.stop(); rmSync(dir,{recursive:true,force:true}); }
 });
 
-test('device revocation ends its open WebSocket and notification stream', { timeout:10000 }, async () => {
+test('successful replacement login ends the previous open WebSocket and notification stream', { timeout:10000 }, async () => {
   const srv = await startServer();
   const controller = new AbortController();
   try {
-    const current = await srv.login('admin','admin123'), other = await srv.login('admin','admin123');
+    const other = await srv.login('admin','admin123');
     const socket = srv.socket(other); await socket.opened; await socket.nextType('hello');
     const closed = new Promise(resolve => socket.ws.once('close',resolve));
     const stream = await fetch(srv.base+'/api/notifications/stream',{headers:{authorization:`Bearer ${other}`},signal:controller.signal});
     const reader = stream.body.getReader(); await reader.read();
-    const {sessions} = (await srv.get('/api/sessions',{token:current})).data;
-    assert.equal((await srv.del('/api/sessions/'+sessions.find(s=>!s.current).id,{token:current})).status,200);
+    assert.equal((await srv.post('/api/auth/login',{body:{login:'admin',password:'incorrect'}})).status,400);
+    assert.equal((await srv.get('/api/sessions',{token:other})).status,200);
+    const current = await srv.login('admin','admin123');
+    assert.equal((await srv.get('/api/sessions',{token:other})).status,401);
     assert.equal(await closed,4001);
+    const notice = await reader.read();
+    assert.equal(new TextDecoder().decode(notice.value), 'event: session-replaced\ndata: {}\n\n');
     assert.equal((await reader.read()).done,true);
     assert.equal((await srv.get('/api/sessions',{token:current})).status,200);
   } finally { controller.abort(); await srv.stop(); rmSync(srv.dataDir,{recursive:true,force:true}); }
@@ -117,11 +119,14 @@ for (const action of ['logout', 'password change', 'resetpw', 'ban']) {
       if (action === 'logout') response = await srv.post('/api/auth/logout',{token,body:{}});
       else if (action === 'password change') {
         const current = await srv.login('sessionowner','secret12');
+        // The second player login already replaced the registration session.
+        const notice = await reader.read();
+        assert.equal(new TextDecoder().decode(notice.value), 'event: session-replaced\ndata: {}\n\n');
         response = await srv.post('/api/password',{token:current,body:{current:'secret12',next:'changed12'}});
         assert.equal((await srv.get('/api/sessions',{token:current})).status,200);
       } else {
         const admin = await srv.login('admin','admin123');
-        response = await srv.post('/api/admin/users/'+user.id,{token:admin,body:action==='ban'?{action}:{action,password:'changed12'}});
+        response = await srv.post('/api/admin/users/'+user.id,{token:admin,body:action==='ban'?{action,reason:'test ban'}:{action,password:'changed12'}});
       }
       assert.equal(response.status,200);
       assert.equal(await closed,4001);
@@ -130,3 +135,16 @@ for (const action of ['logout', 'password change', 'resetpw', 'ban']) {
     } finally { controller.abort(); await srv.stop(); rmSync(srv.dataDir,{recursive:true,force:true}); }
   });
 }
+
+test('concurrent logins keep one session without affecting another account on the same network', async () => {
+  const srv = await startServer();
+  try {
+    const player = await srv.post('/api/auth/register',{body:{login:'sessionplayer',nick:'Session Player',password:'secret12'}});
+    assert.equal(player.status,200);
+    const tokens = await Promise.all([srv.login('admin','admin123'),srv.login('admin','admin123')]);
+    assert.ok(tokens.every(Boolean));
+    const results = await Promise.all(tokens.map(token=>srv.get('/api/sessions',{token})));
+    assert.deepEqual(results.map(r=>r.status).sort(),[200,401]);
+    assert.equal((await srv.get('/api/sessions',{token:player.data.token})).status,200);
+  } finally { await srv.stop(); rmSync(srv.dataDir,{recursive:true,force:true}); }
+});

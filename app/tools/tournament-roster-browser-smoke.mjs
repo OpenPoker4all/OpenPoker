@@ -3,12 +3,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import puppeteer from 'puppeteer-core';
-import {startSandbox} from './contributor-sandbox.mjs';
+import { startSandbox, stopOnSignals } from './contributor-sandbox.mjs';
 import {writeFixture} from '../server/test-helpers.js';
 
 const artifacts=path.resolve(process.env.ARTIFACTS_DIR||'artifacts/tournament-roster');
 fs.mkdirSync(artifacts,{recursive:true});
-const sandbox=await startSandbox();let browser;
+const sandbox=await startSandbox({ signal: stopOnSignals() });let browser;
 const request=async(route,token,body)=>{
   const r=await fetch(sandbox.api+route,{method:'POST',headers:{'content-type':'application/json',...(token?{authorization:`Bearer ${token}`}:{})},body:JSON.stringify(body)});
   const data=await r.json();assert.ok(r.ok,JSON.stringify(data));return data;
@@ -16,7 +16,7 @@ const request=async(route,token,body)=>{
 try{
   const admin=await request('/api/auth/login',null,{login:'admin',password:sandbox.password});
   const id='large-roster-browser';
-  await request('/api/admin/tournaments',admin.token,{id,name:'Roster browser fixture',buyin:0,fee:0,gtd:0,max_players:1000,status:'registering',start_at:new Date(Date.now()+3600000).toISOString()});
+  await request('/api/admin/tournaments',admin.token,{id,name:'Roster browser fixture',buyin:0,fee:0,gtd:0,max_players:144,status:'registering',start_at:new Date(Date.now()+3600000).toISOString()});
   // Disposable, free-entry registration fixture: this checks real read routes,
   // pagination and rendering, not paid admission or gameplay settlement.
   writeFixture(path.join(sandbox.directory,'data'),db=>{

@@ -1,6 +1,6 @@
 # Replica gap analysis — DanGG vs. official GGPoker
 
-Compiled 2026-11-12. DanGG (`dangg.live`) is the shipping product; this file is
+Compiled 2026-11-12. OpenPlayers (`openplayers.live`, then named DanGG) is the shipping product; this file is
 the single build checklist. Evidence comes from two places, kept separate:
 
 - **Official client** — REA 6.8.0 inventory of the installed `GGPoker.app` /

@@ -101,6 +101,27 @@ test('event fees burn separately, awards cannot exceed reserved pool, and cancel
   assert.equal(f2.events.cancelEvent({ organizerId: 1, tournamentId: 't1' }).refunded, 0);
 });
 
+test('a failed system cancellation audit rolls back the refund and allows exactly one retry', () => {
+  const { db, chips, events } = fixture();
+  const ticket = events.issueTicket({ userId: 2, tournamentId: 't1', idempotencyKey: 'refund-audit' });
+  events.redeemTicket({ userId: 2, ticketId: ticket.id });
+  const action = 'cancel_overdue_chip_tournament';
+  const cancel = () => events.cancelEvent({ organizerId: 1, tournamentId: 't1' }, { action, detail: { reason: 'insufficient_credit' } });
+  db.exec("CREATE TRIGGER reject_audit BEFORE INSERT ON audit_log BEGIN SELECT RAISE(ABORT, 'audit unavailable'); END");
+  assert.throws(cancel, /audit unavailable/);
+  assert.equal(chips.balance(1, 2), 8900);
+  assert.equal(db.prepare("SELECT status FROM tournaments WHERE id='t1'").get().status, 'registering');
+  assert.equal(db.prepare('SELECT state FROM organizer_chip_tickets WHERE id=?').get(ticket.id).state, 'redeemed');
+  assert.equal(db.prepare("SELECT count(*) n FROM tourney_regs WHERE tournament_id='t1'").get().n, 1);
+  db.exec('DROP TRIGGER reject_audit');
+  assert.equal(cancel().refunded, 1);
+  assert.equal(cancel().refunded, 0);
+  assert.equal(chips.balance(1, 2), 10000);
+  const rows = db.prepare("SELECT detail FROM audit_log WHERE actor='system' AND action=?").all(action);
+  assert.deepEqual(rows.map(row => JSON.parse(row.detail)), [{ id: 't1', refunded: 1, reason: 'insufficient_credit' }]);
+  db.close();
+});
+
 test('manual buyback locks chips and only recipient confirmation transfers escrow to organizer', () => {
   const f = fixture();
   assert.throws(() => f.events.requestBuyback({ userId: 2, organizerId: 1, amount: 2500, paymentAmount: '-25', paymentCurrency: 'USD', paymentDetails: 'Bank transfer', idempotencyKey: 'bad-amount' }), /paymentAmount/);

@@ -48,13 +48,6 @@
   }
   .org-modal-backdrop .org-profile-copy { margin: 14px 0 0; padding: 14px 18px; }
 
-  .org-modal-backdrop .org-profile-metrics { margin: 14px 0 0; }
-  .org-modal-backdrop .org-metric {
-    border-radius: 12px; border-color: rgba(231, 194, 115, .2);
-    background: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .015)), #0f0e11;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08);
-  }
-  .org-modal-backdrop .org-metric strong { color: #ffe29a; text-shadow: 0 0 8px rgba(242, 196, 92, .4); }
 
   .org-modal-backdrop :is(.org-tables, .org-join, .org-owner) { margin-top: 16px; padding: 16px 18px; border-top-color: rgba(231, 194, 115, .24); }
   .org-modal-backdrop :is(.org-tables, .org-join, .org-owner) > h3,

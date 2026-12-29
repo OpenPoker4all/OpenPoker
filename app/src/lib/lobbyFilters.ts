@@ -81,12 +81,12 @@ const HOLDEM_COLUMNS: readonly ColumnId[] = ['promotion', 'tableSize', 'stakes',
 
 /**
  * Native column sets. Hold'em and Rush are observed (N1, N3). PLO adds the Games chip the
- * PLO capture shows (N4) ahead of Table Size. AoF is unobserved: OpenPlayers uses the Rush pool
- * set without Pros and Hands/hr, which AoF has no data for.
+ * PLO capture shows (N4) ahead of Table Size. AoF is unobserved: Pros is left out of Rush until
+ * a pro player is defined. OpenPlayers uses the Rush set for AoF without Hands/hr, which AoF has no data for.
  */
 export const TAB_COLUMNS: Readonly<Record<string, readonly ColumnId[]>> = {
   holdem: HOLDEM_COLUMNS,
-  rush: ['promotion', 'games', 'stakes', 'buyin', 'players', 'pros', 'handsHr', 'action'],
+  rush: ['promotion', 'games', 'stakes', 'buyin', 'players', 'handsHr', 'action'],
   plo: ['promotion', 'games', 'tableSize', 'stakes', 'buyin', 'players', 'action'],
   aof: ['promotion', 'games', 'stakes', 'buyin', 'players', 'action'],
 };

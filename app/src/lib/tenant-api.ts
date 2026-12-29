@@ -55,6 +55,7 @@ export type TenantCasino = {
     rake_percent: number;
     rake_cap: number;
   }>;
+  crownChampions?: Array<{start:string; nick:string}> | null;
   crownBoard?: { start: string; places: Array<{ place: number; nick: string }> } | null;
   liveTournaments?: Array<{
     play_money?: number;
@@ -99,8 +100,12 @@ export type CreatorDirectoryEntry = {
   avatar: string;
   country: string;
   studioUrl: string;
+  /** The creator of the built-in games, credited by the code and not by an account. */
+  verified?: boolean;
   pluginCount: number;
   plugins: Array<{
+    /** Where the game opens, when it can be played at once. */
+    play_path?: string;
     id: string;
     slug: string;
     name: string;

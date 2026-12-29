@@ -57,8 +57,15 @@ From the Mac, after the change is merged to `main` and CI is green:
 
 ```bash
 deploy/deploy.sh --dry-run      # list what would change on Dexter
+deploy/deploy.sh --staging      # rehearse it on staging (or: --staging <sha>)
 deploy/deploy.sh                # deploy origin/main (or: deploy/deploy.sh <sha>)
 ```
+
+A release is refused until staging runs that exact commit, so open staging and look at the change
+between the two commands. `--staging` also lists the switches that differ from the live site;
+paid features stay off there on purpose. `--skip-rehearsal` is for an urgent fix, or when staging
+itself is down. A deliberate rollback (`--allow-older`) needs no rehearsal. When staging moves to
+another address, set `DANGG_STAGING_HEALTH_URL` on the operator's Mac.
 
 The script:
 
@@ -78,6 +85,53 @@ The script:
 
 See [watchdog installation](ALWAYS-ON.md#watchdog) before the first locked rollout.
 Dry runs do not take the lock or create host staging directories.
+
+### Existing Club memberships
+
+Before rollout, count accounts with multiple approved Clubs. Older renewals
+could overwrite the last approval timestamp. Check those accounts against
+retained approval and payment history when available. Do not invent historical
+join dates. Where approval history is missing, the switcher uses the most
+recent recorded approval update with organizer ID as a deterministic tie-breaker.
+Renewals preserve that order going forward.
+
+### Play Money audit rotation
+
+Before switching, record the exact original format list and keep a rollback
+image that supports **both** lists. Test the expanded value
+`DANGG_PLAY_ROTATION_FORMATS=all,battle,target,pko` on both images with
+a disposable copy. It selects the same 19 ordered presets as `audit` on
+this release. Never put the new alias on a host with an older rollback image.
+
+1. With new registrations paused, verify no active human play, direct bookings
+   or outstanding satellite qualifications for slots that would change. Keep
+   the existing schedule if any conflict exists. Let those events and their
+   targets settle normally and retry in a later maintenance window. Never
+   delete registrations or rewrite a target to force the change.
+2. Stop the previous publisher under the maintenance lock. Set
+   `DANGG_PLAY_ROTATION_FORMATS=all,battle,target,pko` in the host
+   `deploy/.env` and recreate the game service with the tested image.
+   Verify the effective variable in the new container. Check the committed schedule in
+   `play_rotation_slots` joined to `tournaments`. Compare the next 48
+   half-hour IDs, format keys and satellite bindings against the expected
+   rotation before reopening registration. A deferred publication is not
+   a successful change. The publisher retries on the next half hour.
+3. Stop the game service under the maintenance lock before inspecting
+   the database for rollback. Confirm the publisher is stopped so a retry
+   cannot race this check. If the
+   cutover transaction never committed, restore the original list. If it
+   committed, keep the expanded list. Never infer the schedule from the
+   environment alone. If uncertain, keep the current service in place until
+   the committed schedule is established.
+4. Recreate the service using the verified rollback image and selected
+   setting. Recheck the effective configuration, all 48 slots, bindings,
+   outstanding entries and health before restoring public access. Keep
+   registration closed on a discrepancy.
+
+Only use an image verified to support the committed schedule. If none is
+   available, roll forward with a compatible build. Do not disable rotation
+   or remove formats to make an incompatible image start. Doing so can
+   strand entries and change prizes.
 
 ### The older-commit check
 
@@ -134,6 +188,43 @@ deploy/deploy.sh --allow-older <sha>
 the older commit understands the settings now in `~/dangro/deploy/.env`, because a
 rollback does not change them.
 
+A build from before the Organizer free week (first released 2026-12-19) does not read the
+`organizer_free_weeks` table. With `GGPOKER_USAGE_BILLING=enforce` such a build:
+
+- charges the setup fees, table hours, edits and reschedules that a running free week
+  waives, or refuses them when the organizer has no credit;
+- counts the waived table hours already in the ledger as paid hours when it picks an
+  organizer's hourly rate, so that rate is too low. This stays wrong after the week ends;
+- skips the first-purchase welcome coupon of an organizer who subscribes during the free
+  week, because the free week already makes the membership active.
+
+Deploying the current build again restores the waivers. It does not undo a fee charged or
+a coupon skipped in between. `deploy.sh --allow-older` and the rollback image do not run
+any check for this, so run both queries on the live database first, and do not roll back
+to such a build unless both return 0:
+
+```sql
+-- free weeks that are running now
+SELECT COUNT(*) FROM organizer_free_weeks WHERE expires_at > strftime('%Y-%m-%dT%H:%M:%fZ','now');
+-- waived table hours, which stay in the ledger after their week has ended
+SELECT COUNT(*) FROM organizer_billing_ledger WHERE kind='cash_hour' AND json_extract(metadata,'$.free_week') IS NOT NULL;
+```
+
+If either returns more, fix the problem in a new build instead.
+
+A build older than `8a5106cf` (released 2026-12-19, 22:11 UTC) also has no free-only
+confirmation: the app marks an action the organizer confirmed as free, and billing refuses
+it uncharged if the free week has ended by the time it arrives. An older build ignores
+that mark. On such a build an action confirmed as free just before the week ends, or from
+a page left open across its end, is charged without the paid question when the organizer
+has paid access and credit. The earliest end of any free week is the answer to this query;
+before that time a rollback to such a build cannot do this, and after it roll back only to
+a build that contains `8a5106cf`:
+
+```sql
+SELECT MIN(expires_at) FROM organizer_free_weeks;
+```
+
 Alternatively restore the latest verified SQLite backup into the volume. Keep the
 failed database for analysis before overwriting it.
 
@@ -150,6 +241,13 @@ ssh dexter 'cd ~/dangro/deploy && ./backup.sh'
 
 Decrypt on the Mac with `tools/backup-decrypt.sh <file>.db.cms` (see `ALWAYS-ON.md`).
 
+## Player password resets
+
+A player with a recovery code (My Page → Account security) resets a forgotten password from the sign-in
+page. Without one, confirm who they are, then use Admin → Users → reset password. A code works once, is
+stored only as a hash, and is cancelled by any password change. Administrator and support accounts cannot
+use one: reset those in Admin.
+
 ## Admin access
 
 Admin uses a separate TLS listener. The game port, including host loopback, refuses admin requests even with a valid admin session. Production without an operator TLS configuration disables admin access. The operator must present the pinned client certificate **and** log in as an application administrator. Root, administrators of Docker, and anyone who obtains the operator private key remain trusted.
@@ -164,6 +262,49 @@ Make the directory root-controlled and read-only to the game container; grant it
 From the operator's Mac, run `./deploy/open-admin-tunnel.sh <ssh-host>`. Open **https://localhost:5197**, choose the operator client identity and log in. Port 5198 remains available for game health checks. No public admin hostname or Traefik route is needed.
 
 Rehearse locally before rollout: ordinary game traffic should still work. Public admin traffic should be refused by the edge; direct HTTP on the game port must return 403 even with an admin token. Through the TLS tunnel, missing or unrelated client keys must fail the handshake. With the operator key, signed-out admin requests return 401; signed-in admin requests return 200. A forwarded IP or another local OS account does not grant access.
+
+### Support helpers
+
+A support helper never gets a copy of the operator key. Each one has their own key, tied to their account:
+
+- It works only with that account's login, and only while the account has a staff role. An administrator's login is refused on it.
+- Cancelling it takes effect within a few seconds, closes that helper's open connections, and changes nobody else's key. No restart is needed.
+
+Set up a helper:
+
+1. In Admin, choose **Users → More → Make staff**, pick a role and when the access ends, and note the helper's user ID.
+2. The helper runs `./deploy/staff-key.sh create <user-id>` on their own computer, opens the `.p12` file to import it into their keychain, then deletes the `.p12` and `.key` files. They send you only the `.pem` file.
+3. Check with the helper that the fingerprint matches, then run `./deploy/staff-key.sh add <ssh-host> <user-id> <file.pem>`.
+4. Give the helper a tunnel that can reach only the admin port. Never share your own SSH login: it controls the whole server. Set this up once on the server:
+
+   ```bash
+   sudo useradd --system --create-home --shell /usr/sbin/nologin openplayers-support
+   ```
+
+   Save this as `/etc/ssh/sshd_config.d/60-openplayers-support.conf`, run `sudo sshd -t`, and reload SSH only if that prints nothing. Keep your current SSH session open until a new one works.
+
+   ```text
+   Match User openplayers-support
+       AuthenticationMethods publickey
+       AuthorizedKeysFile /etc/ssh/openplayers-support.keys
+       AllowTcpForwarding local
+       PermitOpen 127.0.0.1:5197
+       AllowStreamLocalForwarding no
+       AllowAgentForwarding no
+       X11Forwarding no
+       PermitTunnel no
+       PermitTTY no
+       ForceCommand /usr/sbin/nologin
+   Match all
+   ```
+
+   Put one line per helper in `/etc/ssh/openplayers-support.keys` (owned by root, mode 644): `restrict,port-forwarding ssh-ed25519 AAAA... helper-name`. The rules must be in the SSH configuration: a key line alone does not stop a helper from opening ports on the server.
+
+   The helper then runs `ssh -N -L 127.0.0.1:5197:127.0.0.1:5197 openplayers-support@<ssh-host>`, trusts the server's CA certificate (public file only) and opens **https://localhost:5197**.
+
+`./deploy/staff-key.sh list <ssh-host>` shows the installed keys and when they expire. To end access, run `./deploy/staff-key.sh cancel <ssh-host> <user-id>`, choose **Team → Change → Take access away** in Admin, and delete the helper's line from `/etc/ssh/openplayers-support.keys`. Removing that line does not end a tunnel that is already open, but the cancelled key no longer works through it.
+
+Staging mounts the same directory, where the same user ID can be a different account. That account still needs its own login and the support role on staging.
 
 ## Environment (`deploy/.env`)
 
@@ -217,3 +358,15 @@ Use the repository containing the exact `GIT_SHA`; confirm intended recipients c
 that commit. The image build refuses an unset repository and checks the bundled source
 link and notices. It does not verify remote access or publish source.
 See [licensing](../docs/LICENSING.md) for source obligations and archive builds.
+
+### Optional owner service waiver
+
+With enforced billing, set `OWNER_SERVICE_WAIVER_USER_ID` to the verified numeric
+ID of one existing platform administrator. Leave it unset to disable. Restart
+after changing it. The waiver covers Organizer and Creator access, Squeeze 3D
+and first-party hosting fees. It creates no cash, chips, service credits,
+welcome gifts or third-party licenses. Paid records keep their original dates.
+A renewal due while covered stops without a debit. Review renewal preferences
+when removing coverage. Startup logs the waiver in audit_log and waived hosting
+fees have zero-value ledger entries with owner_waiver and waived_cents metadata.
+Authentication, operator certificates and publisher approval remain required.

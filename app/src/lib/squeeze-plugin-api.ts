@@ -2,7 +2,7 @@ import { getToken } from './api';
 import { notifyPrefsChanged } from './prefsSync';
 
 export type SqueezePlan = 'monthly' | 'lifetime';
-export type SqueezeEntitlement = { active: boolean; plan: SqueezePlan | null; expires_at: string | null };
+export type SqueezeEntitlement = { active: boolean; plan: SqueezePlan | 'free_week' | null; expires_at: string | null };
 export type SqueezeAccount = {
   product: { id: string; prices: { monthly_cents: number; lifetime_cents: number } };
   entitlement: SqueezeEntitlement;

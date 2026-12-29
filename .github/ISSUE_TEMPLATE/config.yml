@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security problem
+    url: https://github.com/OpenPoker4all/OpenPoker/security/policy
+    about: Report it privately. Please do not open a public issue.
+  - name: Help with an OpenPlayers.live account
+    url: https://openplayers.live/#/support
+    about: Issues are public, so account questions belong on the support page.

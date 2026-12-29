@@ -61,6 +61,9 @@ class SoundEngine {
   private musicStarting = false;
   channels: Record<Channel, boolean> = { ...DEFAULT_CHANNELS };
   channelVolumes: ChannelVolumes = DEFAULT_CHANNEL_VOLUMES;
+  /** Rooms with a theme of their own keep the lobby loop quiet while they are open. */
+  private musicHolds = 0;
+  private listeners = new Set<() => void>();
   /** The one Settings preview allowed to play; a new preview or Cancel stops it. */
   private previewAudio: HTMLAudioElement | null = null;
 
@@ -78,6 +81,32 @@ class SoundEngine {
     subscribePrefs(['ggpoker.sound', VOLUME_KEY, 'ggpoker.soundChannels', CHANNEL_VOLUMES_KEY], () => this.syncFromStorage());
   }
 
+  /** Calls `fn` after any toggle or volume change; returns the unsubscribe function. */
+  onChange(fn: () => void): () => void {
+    this.listeners.add(fn);
+    return () => { this.listeners.delete(fn); };
+  }
+
+  private changed() { this.listeners.forEach((fn) => fn()); }
+
+  /** Pauses the lobby loop until the returned function is called. */
+  holdMusic(): () => void {
+    this.musicHolds += 1;
+    this.music?.pause();
+    let held = true;
+    return () => {
+      if (!held) return;
+      held = false;
+      this.musicHolds -= 1;
+      if (this.unlocked) this.startMusic();
+    };
+  }
+
+  /** Level for a cue on a channel, 0 when sound or the channel is off. */
+  level(channel: Channel, cue = 1): number {
+    return this.enabled && this.channels[channel] ? mixedVolume(cue, this.volume, this.channelVolumes[channel]) : 0;
+  }
+
   channelFor(key: string): Channel {
     if (key === 'bgm') return 'music';
     if (key.startsWith('voice')) return 'voice';
@@ -90,6 +119,7 @@ class SoundEngine {
     this.channels[channel] = on;
     try { localStorage.setItem('ggpoker.soundChannels', JSON.stringify(this.channels)); } catch { /* ignore */ }
     if (channel === 'music') { if (on && this.enabled) this.startMusic(); else this.music?.pause(); }
+    this.changed();
   }
 
   private readChannelVolumes(): ChannelVolumes {
@@ -108,12 +138,14 @@ class SoundEngine {
     if (this.music) this.music.volume = this.musicLevel();
     if (!this.enabled || !this.channels.music) this.music?.pause();
     else if (this.unlocked) this.startMusic();
+    this.changed();
   }
 
   setChannelVolume(channel: Channel, value: number) {
     this.channelVolumes = withChannelVolume(this.channelVolumes, channel, value);
     try { localStorage.setItem(CHANNEL_VOLUMES_KEY, JSON.stringify(this.channelVolumes)); } catch { /* ignore */ }
     if (channel === 'music' && this.music) this.music.volume = this.musicLevel();
+    this.changed();
   }
 
   private musicLevel(): number {
@@ -178,7 +210,7 @@ class SoundEngine {
   }
 
   startMusic() {
-    if (!this.enabled || !this.channels.music || this.musicStarting || this.music?.paused === false) return;
+    if (!this.enabled || !this.channels.music || this.musicHolds > 0 || this.musicStarting || this.music?.paused === false) return;
     if (!this.music) {
       this.music = new Audio(this.srcFor('bgm'));
       this.music.loop = true;
@@ -186,7 +218,7 @@ class SoundEngine {
     }
     this.musicStarting = true;
     void this.music.play().then(() => {
-      if (!this.enabled || !this.channels.music) this.music?.pause();
+      if (!this.enabled || !this.channels.music || this.musicHolds > 0) this.music?.pause();
     }).catch(() => {
       // A blocked autoplay attempt is retried by the next user interaction.
     }).finally(() => { this.musicStarting = false; });
@@ -197,6 +229,7 @@ class SoundEngine {
     try { localStorage.setItem('ggpoker.sound', on ? '1' : '0'); } catch { /* ignore */ }
     if (on) { this.unlock(); this.startMusic(); }
     else if (this.music) this.music.pause();
+    this.changed();
   }
 }
 

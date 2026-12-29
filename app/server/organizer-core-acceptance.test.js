@@ -103,6 +103,12 @@ async function finished(srv, id, { onTick = async () => {}, timeoutMs = 150_000 
   assert.fail(`${id} did not finish`);
 }
 
+/** Wait a bounded time for `condition()` to hold. It never fails: the assertions after it decide. */
+async function waitUntil(condition, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  while (!condition() && Date.now() < deadline) await wait(FINISH_MESSAGE_POLL_MS);
+}
+
 /** Pool chips collected (buy-in share of entries, rebuys, add-ons) and paid (prizes, bounties). */
 function ledger(srv, id) {
   const rows = read(srv, 'SELECT kind, amount, user_id, reference FROM transactions WHERE tournament_id=? ORDER BY id', id);
@@ -121,6 +127,13 @@ function ledger(srv, id) {
 // trying to buy: long enough to wait for the next minute's break and buy inside it.
 const BREAK_MARGIN_MS = 40_000;
 const ADDON_POLLS = 200;
+// A rebuy + add-on event still has its one-minute break ahead when play is timed, and each round of
+// knockouts waits out the 30-second rebuy offer. Five rounds, the most six players can need, take
+// 150 of these seconds.
+const ADDON_FINISH_MS = 270_000;
+// How long a run waits for the champion's finish message after the event is marked completed.
+const FINISH_MESSAGE_WAIT_MS = 5_000;
+const FINISH_MESSAGE_POLL_MS = 50;
 
 async function runType(tag, body, { reload } = {}) {
   const { srv, organizer, players } = await world(tag);
@@ -169,7 +182,12 @@ async function runType(tag, body, { reload } = {}) {
         if (r.status === 200) { bought.reentry++; await autoplay(srv, id, p, sockets, { finishes }); return; }
       }
     } : undefined;
-    await finished(srv, id, { onTick: reenter });
+    await finished(srv, id, { onTick: reenter, ...(reload === 'addon' ? { timeoutMs: ADDON_FINISH_MS } : {}) });
+    // The room sends the champion's finish message in the same step that marks the event completed,
+    // so the status can be read here before that message has reached a socket: wait for it.
+    const championTold = () => [...finishes.keys()].some((key) => key.startsWith('tourney_win:'));
+    await waitUntil(championTold, FINISH_MESSAGE_WAIT_MS);
+    assert.ok(championTold(), `${tag}: the champion got a finish message`);
     if (reload === 'reentry') assert.equal(bought.reentry, 1, 'one busted player re-entered');
     const t = read(srv, 'SELECT * FROM tournaments WHERE id=?', id)[0];
     const l = ledger(srv, id);
@@ -179,6 +197,12 @@ async function runType(tag, body, { reload } = {}) {
     try {
       for (const userId of new Set(l.rows.map((r) => r.user_id))) bountyWon.set(userId, bountyWonInRun(h, { tournamentId: id, userId, runKey: ':' + t.start_at }));
     } finally { h.close(); }
+    // Each finish message travels on its own player's socket, so the runner-up's can land after the
+    // champion's: wait until every bounty winner has been told, then the checks judge what they heard.
+    // An event that takes further buy-ins settles its busts at the end and sends them no finish message,
+    // so there is nothing to wait for there.
+    const told = (userId) => [...finishes.values()].some((e) => String(e.id ?? e.winnerId ?? e.userId) === String(userId));
+    if (!reload) await waitUntil(() => [...bountyWon].every(([userId, won]) => !(won > 0) || told(userId)), FINISH_MESSAGE_WAIT_MS);
     return { srv, id, t, l, bought, players, bountyWon, finishes: [...finishes.values()], hands: handsOf(srv, id) };
   } finally {
     for (const s of sockets) await s.close().catch(() => {});
@@ -244,7 +268,7 @@ test('Re-entry sells a second entry to a busted player and pays it out', { timeo
   assertReconciled(r, 're-entry'); assertPrizeRecipients(r, 're-entry'); record('reentry', r);
 });
 
-test('Rebuy + Add-on sells both and pays them out', { timeout: 260_000 }, async () => {
+test('Rebuy + Add-on sells both and pays them out', { timeout: 420_000 }, async () => {
   const r = await runType('rb', { type: 'rebuy_addon', rebuy_max: 2, rebuy_until_level: 1, rebuy_cost: 1000, rebuy_chips: 1000, addon_chips: 1500, addon_cost: 500 }, { reload: 'addon' });
   assertReconciled(r, 'rebuy + add-on'); assertPrizeRecipients(r, 'rebuy + add-on'); record('rebuy_addon', r);
 });

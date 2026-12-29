@@ -12,7 +12,7 @@ export function validatePluginRegistration(plugin) {
     || (plugin.accessScope !== undefined && !['organizer','player'].includes(plugin.accessScope))
     || !/^\d+\.\d+\.\d+$/.test(plugin.version) || typeof plugin.name !== 'string' || plugin.name.length < 2 || plugin.name.length > 120
     || typeof plugin.summary !== 'string' || !plugin.summary || plugin.summary.length > 240
-    || !/^\/(?:[a-z0-9-]+\/?)*(?:\?[a-zA-Z0-9_=&%-]+)?$/.test(plugin.playPath)) throw new Error('Invalid contributor plugin registration.');
+    || !/^\/(?:[a-z0-9-]+(?:\/[a-z0-9-]+)*\/?)?(?:\?[a-zA-Z0-9_=&%-]+)?$/.test(plugin.playPath)) throw new Error('Invalid contributor plugin registration.');
   return plugin;
 }
 CONTRIBUTOR_PLUGINS.forEach(validatePluginRegistration);

@@ -11,13 +11,13 @@ test('organizer installs for all players; only fun sessions are signed; expiry a
   const calls=[];
   const covers = ['cauldron-of-chaos', 'corebreach', 'golden-peaks-of-kunlun', 'monkey-feast', 'nice-try', 'red-horizon', 'strata', 'tartarus-shattered', 'velvet-climax'];
   const provider=createGamingoFunProvider({operatorId:'test',keyId:'key_1234567890abcdef',secret:'test-only',fetchImpl:async(url,init)=>{
-    calls.push([url,init]);return {ok:true,json:async()=>init.method==='POST'?{mode:realReply?'real':'fun',currency:'G',launch_url:'https://games.gamingo.partners/play/neon-drift/?session=s1&launch=test-only',embed_url:'https://rgs.gamingo.partners/embed/v1/play?launch=test-only',embedding:{embeddable:true,allowed_origins:['https://dangg.live','https://*.casino.example']}}:
+    calls.push([url,init]);return {ok:true,json:async()=>init.method==='POST'?{mode:realReply?'real':'fun',currency:'G',launch_url:'https://games.gamingo.partners/play/neon-drift/?session=s1&launch=test-only',embed_url:'https://rgs.gamingo.partners/embed/v1/play?launch=test-only',embedding:{embeddable:true,allowed_origins:['https://openplayers.live','https://*.casino.example']}}:
     {sandbox:true,test_operator:true,games:[{game_id:'neon-drift',title:'Example',enabled:true,maintenance:false,assets:{cover:{url:'https://games.gamingo.partners/img/example.webp'}}},
       ...covers.map(game_id => ({game_id,title:game_id,enabled:true,maintenance:false}))]}};
   }});
   const fn=createGamingoRoutes({catalogOwner:'46',funJurisdiction:'intl',getSetting:()=>installed,setSetting:(_,v)=>{installed=v},
     funProvider:()=>provider,requireUser:()=>({id:user}),readBody:()=>body,gamingo:{readiness:()=>({organizer_membership_active:member})},json:(_,s,d)=>{status=s;data=d}});
-  let origin='https://dangg.live';
+  let origin='https://openplayers.live';
   async function req(id,method,payload,suffix=''){user=id;body=payload;await fn({method,headers:origin?{origin}:{}},{setHeader(){}},new URL('https://local/api/marketplace/gamingo/free-play'+suffix));return status;}
   assert.equal(await req(12,'PUT',{installed:true}),403);
   assert.equal(await req(12,'POST',{gameId:'neon-drift'},'/launch'),403);
@@ -35,20 +35,20 @@ test('organizer installs for all players; only fun sessions are signed; expiry a
   assert.deepEqual(data,{embedUrl:'https://rgs.gamingo.partners/embed/v1/play?launch=test-only'});
   // A site Gamingo has not listed gets the top-level link, never a frame the browser would blank.
   const topLevel={launchUrl:'https://games.gamingo.partners/play/neon-drift/?session=s1&launch=test-only'};
-  for (const elsewhere of ['https://openplayers.live','http://localhost:5199','https://casino.example',null]) {
+  for (const elsewhere of ['https://unlisted.example','http://localhost:5199','https://casino.example',null]) {
     origin=elsewhere;assert.equal(await req(12,'POST',{gameId:'neon-drift'},'/launch'),200);assert.deepEqual(data,topLevel);
   }
   origin='https://www.casino.example';assert.equal(await req(12,'POST',{gameId:'neon-drift'},'/launch'),200);
   assert.deepEqual(data,{embedUrl:'https://rgs.gamingo.partners/embed/v1/play?launch=test-only'});
-  origin='https://dangg.live';
+  origin='https://openplayers.live';
   const posts=calls.filter(([,i])=>i.method==='POST');assert.equal(posts.length,6);
   assert.deepEqual(JSON.parse(posts[0][1].body),{
     player_id:'play-12',game_id:'neon-drift',jurisdiction:'intl',mode:'fun',currency:'G',
-    lobby_url:'https://dangg.live/api/marketplace/gamingo/return?to=casino',cashier_url:'https://dangg.live/api/marketplace/gamingo/return?to=cashier',
+    lobby_url:'https://openplayers.live/api/marketplace/gamingo/return?to=casino',cashier_url:'https://openplayers.live/api/marketplace/gamingo/return?to=cashier',
   });
   assert.deepEqual(JSON.parse(posts[1][1].body),{
     player_id:'play-12',game_id:'neon-drift',jurisdiction:'intl',mode:'fun',currency:'G',
-    lobby_url:'https://openplayers.live/api/marketplace/gamingo/return?to=casino',cashier_url:'https://openplayers.live/api/marketplace/gamingo/return?to=cashier',
+    lobby_url:'https://unlisted.example/api/marketplace/gamingo/return?to=casino',cashier_url:'https://unlisted.example/api/marketplace/gamingo/return?to=cashier',
   });
   assert.deepEqual(JSON.parse(posts[2][1].body),{player_id:'play-12',game_id:'neon-drift',jurisdiction:'intl',mode:'fun',currency:'G'});
   assert.deepEqual(JSON.parse(posts[4][1].body),{player_id:'play-12',game_id:'neon-drift',jurisdiction:'intl',mode:'fun',currency:'G'});

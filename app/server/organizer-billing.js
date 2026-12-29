@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { configureOwnerWaiver, ownerCovered } from './owner-waiver.js';
 // Service credits are separate from poker chips and publisher commission credits.
 import { randomUUID } from 'node:crypto';
 import { ECOSYSTEM_TARIFFS, cashHourTierSummary, tournamentPlayerFeeCents } from './ecosystem-plugins.js';
@@ -10,6 +11,12 @@ export const ORGANIZER_TARIFFS = Object.freeze({ membership: 900, cash_setup: 10
 });
 export { ECOSYSTEM_TARIFFS };
 export const SQUEEZE_3D_PRICES = Object.freeze({ monthly: 100, lifetime: 1000 });
+// Launch offer: the first 500 members get everything the platform itself charges for free for 7 days, with
+// no payment: Organizer and Creator membership, every plugin fee and 3D Card Squeeze. Prices set by clubs
+// and creators are not part of it.
+export const ORGANIZER_FREE_WEEK = Object.freeze({ days: 7, limit: 500 });
+// Fees for using the organizer plugins. Fee credit and the free week cover only these.
+const PLUGIN_FEE_KINDS = Object.freeze(['setup', 'cash_hour', 'reschedule', 'table_edit', 'tournament_entrants']);
 const HOUR = 3600000;
 const MAX_CENTS = 9_000_000_000;
 function fail(message, status = 400, code = 'organizer_billing_invalid') {
@@ -36,6 +43,8 @@ function transaction(db, fn) {
   try { const result = fn(); db.exec('COMMIT'); return result; }
   catch (error) { db.exec('ROLLBACK'); throw error; }
 }
+
+const FIRST_ENTRY_BONUS_MAX_CENTS = 100;
 
 // Replay only on refund/pack requests. Service charges use grants first, in ledger order.
 // A later grant cannot restore paid funds that were already spent.
@@ -64,7 +73,7 @@ export function serviceOnlyCents(db,id) {
   return restricted;
 }
 
-export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrganizerMembership = null }) {
+export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrganizerMembership = null, ownerWaiverId = null }) {
   if (!['off', 'enforce'].includes(mode)) fail('Billing mode must be off or enforce.');
   db.exec(`
     CREATE TABLE IF NOT EXISTS welcome_coupons (
@@ -98,11 +107,19 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
       user_id INTEGER PRIMARY KEY REFERENCES users(id), due_at TEXT NOT NULL, price_cents INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS organizer_renewal_due ON organizer_auto_renewals(due_at);
+    CREATE TABLE IF NOT EXISTS organizer_free_weeks (user_id INTEGER PRIMARY KEY REFERENCES users(id), started_at TEXT NOT NULL, expires_at TEXT NOT NULL);
+    CREATE TRIGGER IF NOT EXISTS organizer_free_weeks_no_update BEFORE UPDATE ON organizer_free_weeks BEGIN SELECT RAISE(ABORT,'immutable free week'); END;
+    CREATE TRIGGER IF NOT EXISTS organizer_free_weeks_no_delete BEFORE DELETE ON organizer_free_weeks BEGIN SELECT RAISE(ABORT,'immutable free week'); END;
     CREATE TRIGGER IF NOT EXISTS organizer_billing_ledger_no_update BEFORE UPDATE ON organizer_billing_ledger BEGIN SELECT RAISE(ABORT,'immutable billing ledger'); END;
     CREATE TRIGGER IF NOT EXISTS organizer_billing_ledger_no_delete BEFORE DELETE ON organizer_billing_ledger BEGIN SELECT RAISE(ABORT,'immutable billing ledger'); END;
     CREATE INDEX IF NOT EXISTS organizer_billing_paid_hours ON organizer_billing_ledger(user_id,kind);
   `);
   const stamp = () => new Date(now()).toISOString();
+  configureOwnerWaiver(db, mode === 'enforce' ? ownerWaiverId : null);
+  const coveredByOwnerPlan = id => ownerCovered(db, id);
+  function rejectCoveredPurchase(id) {
+    if (coveredByOwnerPlan(id)) fail('Already covered by owner access.', 409, 'owner_covered');
+  }
   // Restarted servers never charge for hours when they could not serve games.
   if (mode === 'enforce') db.prepare('UPDATE organizer_cash_sessions SET active=0 WHERE paid_until<=?').run(stamp());
   const activeUser = (id) => db.prepare('SELECT id FROM users WHERE id=? AND deleted_at IS NULL AND banned=0').get(uid(id));
@@ -121,13 +138,14 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     return value.trim();
   }
   function access(id, role) {
+    if (['organizer','contributor'].includes(role) && coveredByOwnerPlan(id)) return { active:true, expires_at:null };
     const row = db.prepare('SELECT * FROM organizer_billing_memberships WHERE user_id=? AND role=?').get(id, role);
     return { active: !!row && row.active === 1 && Date.parse(row.expires_at) > now(), expires_at: row?.expires_at || null };
   }
   function requireMembership(id, role) {
     user(id);
     const membership = access(id, role);
-    if (mode === 'enforce' && !membership.active) fail(`Active ${role} membership required.`, 402, 'membership_required');
+    if (mode === 'enforce' && !membership.active) fail(`Active ${role === 'contributor' ? 'Creator' : role} membership required.`, 402, 'membership_required');
     return membership;
   }
   const feeCredit = id => db.prepare('SELECT COALESCE(SUM(amount_cents),0) AS cents FROM organizer_fee_credit_movements WHERE user_id=?').get(id).cents;
@@ -139,31 +157,65 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     requireMembership(organizerId, 'organizer');
     feeMovement(organizerId, 'entry:' + reference, amountCents);
   }
+  /** Take back an entry's fee credit after a refund. Returns what was still unspent; credit already used on fees stays used. */
+  function reverseEntryFeeCredit({ organizerId, reference, amountCents }) {
+    if (!db.isTransaction || !Number.isSafeInteger(amountCents) || amountCents <= 0) fail('Invalid entry fee credit reversal.');
+    const available = Math.max(0, Math.min(amountCents, feeCredit(organizerId)));
+    if (available) feeMovement(organizerId, 'entry-refund:' + reference, -available);
+    return available;
+  }
   function account(id) {
     user(id);
     const tier = cashTier(id);
-    return { mode, organizer_auto_renew: !!db.prepare('SELECT 1 FROM organizer_auto_renewals WHERE user_id=?').get(id), balance_cents: balance(id), fee_credit_cents: feeCredit(id), cash_usage: { paid_hours: tier.paid_hours, next_hour: tier.next_hour, next_hour_cents: tier.next_hour_cents }, cash_tier: tier, memberships: { organizer: access(id, 'organizer'), contributor: access(id, 'contributor') } };
+    return { mode, owner_waiver: coveredByOwnerPlan(id), organizer_auto_renew: !!db.prepare('SELECT 1 FROM organizer_auto_renewals WHERE user_id=?').get(id), balance_cents: balance(id), fee_credit_cents: feeCredit(id), cash_usage: { paid_hours: tier.paid_hours, next_hour: tier.next_hour, next_hour_cents: tier.next_hour_cents }, cash_tier: tier, memberships: { organizer: access(id, 'organizer'), contributor: access(id, 'contributor') }, organizer_free_week: freeWeek(id) };
+  }
+  const freeWeekRow = (id) => db.prepare('SELECT started_at,expires_at FROM organizer_free_weeks WHERE user_id=?').get(id);
+  function onFreeWeek(id) {
+    const row = freeWeekRow(id);
+    return !!row && Date.parse(row.expires_at) > now();
+  }
+  function freeWeek(id) {
+    const row = freeWeekRow(id);
+    const remaining = Math.max(0, ORGANIZER_FREE_WEEK.limit - db.prepare('SELECT COUNT(*) n FROM organizer_free_weeks').get().n);
+    return { ...ORGANIZER_FREE_WEEK, remaining, available: mode === 'enforce' && !coveredByOwnerPlan(id) && !row && remaining > 0, used: !!row,
+      active: !!row && Date.parse(row.expires_at) > now(), started_at: row?.started_at || null, expires_at: row?.expires_at || null };
   }
   function cashTier(id) {
     // The immutable ledger also includes hours paid before tiered pricing launched.
-    const paid_hours = db.prepare("SELECT COUNT(*) n FROM organizer_billing_ledger WHERE user_id=? AND kind='cash_hour'").get(id).n;
+    const paid_hours = db.prepare("SELECT COUNT(*) n FROM organizer_billing_ledger WHERE user_id=? AND kind='cash_hour' AND json_extract(metadata,'$.free_week') IS NULL AND json_extract(metadata,'$.owner_waiver') IS NULL").get(id).n;
     return cashHourTierSummary(paid_hours);
   }
   function cashUsage(id) {
     const tier = cashTier(id);
     return { paid_hours: tier.paid_hours, next_hour: tier.next_hour, next_hour_cents: tier.next_hour_cents };
   }
-  function chargeCashHour(id, reference, tableId) {
+  function canPayCashHour(id) {
+    return coveredByOwnerPlan(id) || onFreeWeek(id) || balance(id) + feeCredit(id) >= cashUsage(id).next_hour_cents;
+  }
+  function chargeCashHour(id, reference, tableId, consent) {
     const usage = cashUsage(id);
-    debit(id, usage.next_hour_cents, 'cash_hour', reference, tableId, { paid_hour: usage.next_hour, rate_cents: usage.next_hour_cents });
+    debit(id, usage.next_hour_cents, 'cash_hour', reference, tableId, { paid_hour: usage.next_hour, rate_cents: usage.next_hour_cents }, consent);
   }
   function journal(id, kind, amount, reference, resource, metadata = {}) {
     db.prepare('INSERT INTO organizer_billing_ledger(user_id,kind,amount_cents,reference,resource_id,metadata,created_at) VALUES (?,?,?,?,?,?,?)')
       .run(id, kind, amount, reference, resource || null, JSON.stringify(metadata), stamp());
   }
-  function debit(id, amount, kind, reference, resource, metadata) {
+  // freeWeekOnly: the organizer confirmed this action without a fee (the free week, or a resume inside
+  // an hour already paid). If it would now be charged, refuse instead of charging a fee they have not
+  // been shown; the app then confirms the fee and sends it again.
+  function debit(id, amount, kind, reference, resource, metadata, { freeWeekOnly = false } = {}) {
     ensure(id);
-    const covered = ['setup', 'cash_hour', 'reschedule', 'table_edit', 'tournament_entrants'].includes(kind) ? Math.min(amount, feeCredit(id)) : 0;
+    if (PLUGIN_FEE_KINDS.includes(kind) && coveredByOwnerPlan(id)) {
+      journal(id, kind, 0, reference, resource, { ...metadata, owner_waiver: true, waived_cents: amount });
+      return;
+    }
+    const waived = PLUGIN_FEE_KINDS.includes(kind) && onFreeWeek(id);
+    if (freeWeekOnly && !waived) fail('This action is no longer free. Confirm its fee to continue.', 409, 'free_week_ended');
+    if (waived) {
+      journal(id, kind, 0, reference, resource, { ...metadata, free_week: true, waived_cents: amount });
+      return;
+    }
+    const covered = PLUGIN_FEE_KINDS.includes(kind) ? Math.min(amount, feeCredit(id)) : 0;
     if (covered) {
       feeMovement(id, reference, -covered);
       metadata = { ...metadata, fee_credit_cents: covered };
@@ -269,6 +321,7 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     enabled(); user(userId);
     if (typeof optIn !== 'boolean') fail('Choose whether to renew.');
     if (optIn) {
+      rejectCoveredPurchase(userId);
       const membership = requireMembership(userId, 'organizer');
       if (priceCents !== ORGANIZER_TARIFFS.membership) fail('Refresh to confirm the current monthly price.', 409);
       db.prepare(`INSERT INTO organizer_auto_renewals VALUES (?,?,?) ON CONFLICT(user_id)
@@ -278,15 +331,19 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     return { enabled: optIn };
   });
 
+  // A renewal plan is consent to one debit at the end of the paid term it was given for. It lapses
+  // with that term: a day after the due date, or once the membership, due date or price differ.
+  const organizerMember = (userId) => db.prepare("SELECT * FROM organizer_billing_memberships WHERE user_id=? AND role='organizer'").get(userId);
+  const renewalAuthorized = (plan, member) => activeUser(plan.user_id) && Boolean(member?.active) && member.expires_at === plan.due_at &&
+    plan.price_cents === ORGANIZER_TARIFFS.membership && !(now() - Date.parse(plan.due_at) > 24 * HOUR);
+
   // Called under the billing lock. A grant failure must abort the entire transaction.
   function renewOrganizerIfDue(userId) {
     // Recheck consent and prepaid expiry under the same lock as the debit.
     const plan = db.prepare('SELECT * FROM organizer_auto_renewals WHERE user_id=? AND due_at<=?').get(userId, stamp());
     if (!plan) return;
-    const member = db.prepare("SELECT * FROM organizer_billing_memberships WHERE user_id=? AND role='organizer'").get(userId);
-    if (!activeUser(userId) || !member?.active || member.expires_at !== plan.due_at ||
-        plan.price_cents !== ORGANIZER_TARIFFS.membership || now() - Date.parse(plan.due_at) > 24 * HOUR)
-      return stopRenewal(userId, 'authorization_expired');
+    if (coveredByOwnerPlan(userId)) return stopRenewal(userId, 'owner_covered');
+    if (!renewalAuthorized(plan, organizerMember(userId))) return stopRenewal(userId, 'authorization_expired');
     if (balance(userId) < plan.price_cents) return stopRenewal(userId, 'insufficient_credit');
     subscribe({ userId, role: 'organizer', idempotencyKey: 'auto-renew:' + randomUUID() });
     renewalAudit(userId, 'renewed');
@@ -304,13 +361,37 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     }
   }
 
+  const startFreeWeek = ({ userId }) => transaction(db, () => {
+    enabled(); user(userId);
+    rejectCoveredPurchase(userId);
+    if (freeWeekRow(userId)) fail('Your free week has already been used.', 409, 'free_week_used');
+    if (!freeWeek(userId).remaining) fail(`All ${ORGANIZER_FREE_WEEK.limit} free weeks have been claimed.`, 409, 'free_week_sold_out');
+    const startedAt = stamp(), expiresAt = new Date(now() + ORGANIZER_FREE_WEEK.days * 24 * HOUR).toISOString();
+    db.prepare('INSERT INTO organizer_free_weeks VALUES (?,?,?)').run(userId, startedAt, expiresAt);
+    // The week moves a renewal that is still authorized to its end. It must not revive one whose
+    // term lapsed while the renewal worker was not running: that consent ended with the paid month.
+    const plan = db.prepare('SELECT * FROM organizer_auto_renewals WHERE user_id=?').get(userId);
+    if (plan && !renewalAuthorized(plan, organizerMember(userId))) stopRenewal(userId, 'authorization_expired');
+    const wasOrganizer = access(userId, 'organizer').active;
+    for (const role of ['organizer', 'contributor']) {
+      const membership = access(userId, role);
+      // A paid month that would end during the free week runs on until the week ends, and renewal waits for it.
+      if (membership.active && Date.parse(membership.expires_at) >= Date.parse(expiresAt)) continue;
+      db.prepare('INSERT INTO organizer_billing_memberships VALUES (?,?,1,?) ON CONFLICT(user_id,role) DO UPDATE SET active=1,expires_at=excluded.expires_at').run(userId, role, expiresAt);
+      if (role === 'organizer') db.prepare('UPDATE organizer_auto_renewals SET due_at=? WHERE user_id=?').run(expiresAt, userId);
+    }
+    if (!wasOrganizer && onOrganizerMembership) onOrganizerMembership({ organizerId: userId, reference: `free-week:${userId}`, availableAt: startedAt, freeWeek: true });
+    db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(String(userId), 'organizer_free_week_started', JSON.stringify({ expires_at: expiresAt }));
+    return freeWeek(userId);
+  });
   const subscribe = ({ userId, role, idempotencyKey: k }) => transaction(db, () => {
     enabled(); user(userId);
     if (!['organizer', 'contributor'].includes(role)) fail('Invalid membership role.');
     const old = operation(userId, k, 'subscribe', role);
     if (old) return old;
+    rejectCoveredPurchase(userId);
     const current = access(userId, role);
-    const firstPurchase = !current.active && !db.prepare(`SELECT 1 FROM organizer_billing_ledger
+    const firstPurchase = (!current.active || onFreeWeek(userId)) && !db.prepare(`SELECT 1 FROM organizer_billing_ledger
       WHERE user_id=? AND kind='membership' AND json_extract(metadata,'$.role')=? LIMIT 1`).get(userId,role);
     const periodStart = current.active ? Date.parse(current.expires_at) : now();
     const expires_at = nextMonth(periodStart);
@@ -327,11 +408,17 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
   function squeeze3dAccount(id) {
     user(id);
     const row = db.prepare('SELECT plan,expires_at FROM squeeze_3d_entitlements WHERE user_id=?').get(id);
+    const week = onFreeWeek(id) ? freeWeekRow(id) : null;
+    // The free week covers 3D Card Squeeze too, unless a purchase already lasts longer.
+    const weekCovers = !!week && row?.plan !== 'lifetime' && !(Date.parse(row?.expires_at) >= Date.parse(week.expires_at));
+    const entitlement = weekCovers ? { active: true, plan: 'free_week', expires_at: week.expires_at }
+      : row ? { active: row.plan === 'lifetime' || Date.parse(row.expires_at) > now(), plan: row.plan, expires_at: row.expires_at }
+        : { active: false, plan: null, expires_at: null };
     return {
       mode,
       purchases_enabled: mode === 'enforce',
       product: { id: 'squeeze-3d', prices: { monthly_cents: SQUEEZE_3D_PRICES.monthly, lifetime_cents: SQUEEZE_3D_PRICES.lifetime } },
-      entitlement: row ? { active: row.plan === 'lifetime' || Date.parse(row.expires_at) > now(), plan: row.plan, expires_at: row.expires_at } : { active: false, plan: null, expires_at: null },
+      entitlement: coveredByOwnerPlan(id) ? { active:true, plan:'lifetime', expires_at:null, owner_waiver:true } : entitlement,
       service_credit_balance_cents: balance(id),
     };
   }
@@ -340,6 +427,7 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     if (typeof plan !== 'string' || !Object.hasOwn(SQUEEZE_3D_PRICES, plan)) fail('Plan must be monthly or lifetime.');
     const old = operation(userId, k, 'squeeze_3d_purchase', plan);
     if (old) return old;
+    rejectCoveredPurchase(userId);
     const current = squeeze3dAccount(userId).entitlement;
     if (current.plan === 'lifetime') fail('Lifetime access is already active.', 409, 'already_lifetime');
     const expires_at = plan === 'lifetime' ? null : nextMonth(current.active ? Date.parse(current.expires_at) : now());
@@ -356,7 +444,7 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     if (!old.kind.startsWith('setup:') || old.payload !== String(payload)) fail('Idempotency key already used with different details.', 409, 'idempotency_conflict');
     return JSON.parse(old.result_id);
   }
-  function setup({ userId, kind, idempotencyKey: k, resourceId, payload = '', create }) {
+  function setup({ userId, kind, idempotencyKey: k, resourceId, payload = '', create, freeWeekOnly }) {
     if (mode !== 'enforce') return create();
     return transaction(db, () => {
       user(userId);
@@ -365,7 +453,7 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
       const old = operation(userId, k, action, details);
       if (old) return old;
       requireMembership(userId, 'organizer');
-      debit(userId, ORGANIZER_TARIFFS[`${kind}_setup`], 'setup', `setup:${userId}:${k}`, resourceId, { kind });
+      debit(userId, ORGANIZER_TARIFFS[`${kind}_setup`], 'setup', `setup:${userId}:${k}`, resourceId, { kind }, { freeWeekOnly });
       const result = create();
       if (!result?.id) fail('Resource creation failed.');
       return record(userId, k, action, details, { id: result.id });
@@ -375,7 +463,7 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     uid(userId);
     return db.prepare('SELECT * FROM organizer_cash_sessions WHERE user_id=? AND table_id=?').get(userId, tableId) || null;
   }
-  const startCash = ({ userId, tableId, idempotencyKey: k }) => transaction(db, () => {
+  const startCash = ({ userId, tableId, idempotencyKey: k, freeWeekOnly }) => transaction(db, () => {
     enabled(); user(userId);
     const old = operation(userId, k, 'cash_start', tableId);
     if (old) return old;
@@ -384,7 +472,7 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     if (session && Date.parse(session.paid_until) > time) {
       db.prepare('UPDATE organizer_cash_sessions SET active=1 WHERE user_id=? AND table_id=?').run(userId, tableId);
     } else {
-      chargeCashHour(userId, `cash:${userId}:${k}`, tableId);
+      chargeCashHour(userId, `cash:${userId}:${k}`, tableId, { freeWeekOnly });
       const paid = new Date(time + HOUR).toISOString();
       db.prepare('INSERT INTO organizer_cash_sessions VALUES (?,?,1,?,?,?) ON CONFLICT(table_id) DO UPDATE SET user_id=excluded.user_id,active=1,paid_until=excluded.paid_until,next_charge_at=excluded.next_charge_at,started_at=excluded.started_at').run(userId, tableId, paid, paid, stamp());
     }
@@ -400,7 +488,7 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     const paid = Date.parse(session.paid_until);
     if (!access(session.user_id, 'organizer').active) renewOrganizerIfDue(session.user_id);
     const eligible = activeUser(session.user_id) && access(session.user_id, 'organizer').active;
-    if (!eligible || !Number.isFinite(paid) || time - paid >= HOUR || (paid <= time && balance(session.user_id) + feeCredit(session.user_id) < cashUsage(session.user_id).next_hour_cents)) {
+    if (!eligible || !Number.isFinite(paid) || time - paid >= HOUR || (paid <= time && !canPayCashHour(session.user_id))) {
       db.prepare('UPDATE organizer_cash_sessions SET active=0 WHERE table_id=?').run(session.table_id);
       return false;
     }
@@ -418,14 +506,14 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     if (mode !== 'enforce') return true;
     return transaction(db, () => renew(db.prepare('SELECT * FROM organizer_cash_sessions WHERE table_id=?').get(tableId), now()));
   }
-  const reschedule = ({ userId, kind, resourceId, idempotencyKey: k, startAt, change }) => transaction(db, () => {
+  const reschedule = ({ userId, kind, resourceId, idempotencyKey: k, startAt, change, freeWeekOnly }) => transaction(db, () => {
     enabled(); user(userId);
     if (!['spin', 'tournament'].includes(kind) || !Number.isFinite(Date.parse(startAt))) fail('Invalid reschedule details.');
     const payload = JSON.stringify({ kind, resourceId, startAt });
     const old = operation(userId, k, 'reschedule', payload);
     if (old) return old;
     requireMembership(userId, 'organizer');
-    debit(userId, ORGANIZER_TARIFFS.reschedule, 'reschedule', `reschedule:${userId}:${k}`, resourceId, { kind, startAt });
+    debit(userId, ORGANIZER_TARIFFS.reschedule, 'reschedule', `reschedule:${userId}:${k}`, resourceId, { kind, startAt }, { freeWeekOnly });
     const result = change();
     if (!result?.id) fail('Reschedule failed.');
     return record(userId, k, 'reschedule', payload, { id: result.id });
@@ -435,7 +523,7 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     if (!activeUser(userId) || !access(userId, 'organizer').active) return false;
     const existing = cashSession(userId, tableId);
     if (existing && Date.parse(existing.paid_until) > now()) return true;
-    return balance(userId) + feeCredit(userId) >= cashUsage(userId).next_hour_cents;
+    return canPayCashHour(userId);
   }
   const startCashOnFirstDeal = ({ userId, tableId }) => {
     if (mode !== 'enforce') return { ok: true, charged: false, session: null };
@@ -450,7 +538,7 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
         return { ok: true, charged: false, session: cashSession(userId, tableId) };
       }
       const usage = cashUsage(userId);
-      if (balance(userId) + feeCredit(userId) < usage.next_hour_cents) {
+      if (!canPayCashHour(userId)) {
         return { ok: false, charged: false, code: 'insufficient_credit', session: existing };
       }
       const ref = `cash-first-deal:${tableId}:${time}`;
@@ -471,7 +559,7 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     if (parsed.oldTableId !== oldTableId) fail('Idempotency key already used with different details.', 409, 'idempotency_conflict');
     return JSON.parse(old.result_id);
   }
-  const editCashTable = ({ userId, oldTableId, idempotencyKey: k, payload = '', edit }) => {
+  const editCashTable = ({ userId, oldTableId, idempotencyKey: k, payload = '', edit, freeWeekOnly }) => {
     if (mode !== 'enforce') return edit();
     return transaction(db, () => {
       user(userId);
@@ -479,7 +567,7 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
       const old = operation(userId, k, 'table_edit', details);
       if (old) return old;
       requireMembership(userId, 'organizer');
-      debit(userId, ECOSYSTEM_TARIFFS.table_edit_cents, 'table_edit', `table-edit:${userId}:${k}`, oldTableId, { oldTableId });
+      debit(userId, ECOSYSTEM_TARIFFS.table_edit_cents, 'table_edit', `table-edit:${userId}:${k}`, oldTableId, { oldTableId }, { freeWeekOnly });
       db.prepare('UPDATE organizer_cash_sessions SET active=0 WHERE user_id=? AND table_id=?').run(userId, oldTableId);
       const result = edit();
       if (!result?.id || result.id === oldTableId) fail('Table edit must mint a new immutable Table ID.');
@@ -592,20 +680,43 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     addCredits(id,promo.amount_cents,'promo:' + claim.lastInsertRowid,'promotional_credit');
     return {amountCents:promo.amount_cents};
   });
-  function grantHouse(organizerId,playerId) {
-    if (mode === 'enforce') addCredits(organizerId,100,'first-paid-entry:' + uid(playerId),'house_credit');
+  /** A player's first paid entry earns its organizer the platform's share of it, never more: a larger bonus could be farmed. */
+  function grantHouse({ organizerId, playerId, orderId, platformShareCents }) {
+    const cents = Math.min(FIRST_ENTRY_BONUS_MAX_CENTS, platformShareCents);
+    if (mode === 'enforce' && cents > 0) addCredits(organizerId,cents,'first-paid-entry:' + uid(playerId),'house_credit',orderId);
+  }
+  /** First-entry bonuses not used up yet: each service charge uses the bonuses held at that moment first. */
+  function unspentBonusCents(id) {
+    let unspent = 0;
+    for (const { kind, amount_cents } of db.prepare('SELECT kind,amount_cents FROM organizer_billing_ledger WHERE user_id=? ORDER BY id').iterate(id)) {
+      if (kind === 'house_credit') unspent += amount_cents;
+      else if (amount_cents < 0 && !['chip_pack','credit_refund_reserved'].includes(kind)) unspent = Math.max(0, unspent + amount_cents);
+    }
+    return unspent;
+  }
+  /** Take back an entry's bonus after a refund, but no other credit, such as a coupon redeemed later. Returns what was taken. */
+  function reverseHouse({ organizerId, orderId }) {
+    if (!db.isTransaction) fail('Invalid entry bonus reversal.');
+    const bonus = db.prepare("SELECT amount_cents,reference FROM organizer_billing_ledger WHERE user_id=? AND kind='house_credit' AND resource_id=?").get(organizerId,orderId);
+    if (!bonus) return 0;
+    const cents = Math.min(bonus.amount_cents, unspentBonusCents(organizerId), serviceOnlyCents(db,organizerId));
+    if (cents > 0) {
+      db.prepare('UPDATE organizer_billing_accounts SET balance_cents=balance_cents-? WHERE user_id=?').run(cents,organizerId);
+      journal(organizerId,'house_credit_reversed',-cents,bonus.reference + ':reversed',orderId);
+    }
+    return cents;
   }
   function redeemCredit(id, cents, reference) {
     addCredits(id,cents,reference,'coupon_credit');
   }
-  function addCredits(id, cents, reference, kind) {
+  function addCredits(id, cents, reference, kind, resource = null) {
     enabled();
     user(id);
     if (!db.isTransaction || !Number.isSafeInteger(cents) || cents <= 0 || balance(id) > MAX_CENTS - cents)
       fail('Cannot add this coupon to your credit balance.');
     ensure(id);
     db.prepare('UPDATE organizer_billing_accounts SET balance_cents=balance_cents+? WHERE user_id=?').run(cents,id);
-    journal(id, kind, cents, reference, null);
+    journal(id, kind, cents, reference, resource);
   }
   function wallet(id, before) {
     user(id);
@@ -623,5 +734,5 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     user(id);
     return db.prepare('SELECT * FROM organizer_billing_ledger WHERE user_id=? ORDER BY id DESC LIMIT 100').all(id);
   }
-  return { grantHouse, welcome, claimWelcome, createPromo, listPromos, claimPromo, stopPromo, wallet, redeemCredit, membershipActive: (id, role) => access(id, role).active, grantEntryFeeCredit, mode, tariffs: ORGANIZER_TARIFFS, ecosystemTariffs: ECOSYSTEM_TARIFFS, account, credit, reserveCreditRefund, markCreditRefundPaid, cancelCreditRefund, getCreditRefund, listCreditRefunds, setAutoRenew, renewDue, subscribe, squeeze3dAccount, purchaseSqueeze3d, requireMembership, setup, replay, replayTableEdit, cashSession, startCash, canStartCashOnFirstDeal, startCashOnFirstDeal, editCashTable, chargeTournamentEntrants, chargeTournamentEntry, stopCash, tickCash, canDeal, reschedule, history };
+  return { startFreeWeek, grantHouse, reverseHouse, welcome, claimWelcome, createPromo, listPromos, claimPromo, stopPromo, wallet, redeemCredit, membershipActive: (id, role) => access(id, role).active, grantEntryFeeCredit, reverseEntryFeeCredit, mode, tariffs: ORGANIZER_TARIFFS, ecosystemTariffs: ECOSYSTEM_TARIFFS, account, credit, reserveCreditRefund, markCreditRefundPaid, cancelCreditRefund, getCreditRefund, listCreditRefunds, setAutoRenew, renewDue, subscribe, squeeze3dAccount, purchaseSqueeze3d, requireMembership, setup, replay, replayTableEdit, cashSession, startCash, canStartCashOnFirstDeal, startCashOnFirstDeal, editCashTable, chargeTournamentEntrants, chargeTournamentEntry, stopCash, tickCash, canDeal, reschedule, history };
 }

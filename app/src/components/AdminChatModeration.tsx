@@ -86,8 +86,8 @@ export function AdminChatModeration() {
                 <td><b>{m.nick}</b></td>
                 <td style={{ wordBreak: 'break-word' }}>{m.text}</td>
                 <td>
-                  <button className="btn btn-ghost btn-sm" disabled={busyId === m.id} onClick={() => remove(m)}>Delete</button>
-                  <button className="btn btn-ghost btn-sm" disabled={busyId === m.id || m.user_id === null} onClick={() => mute(m)}>Mute player</button>
+                  <button className="btn btn-ghost btn-sm" disabled={busyId === m.id || !m.canModerate} onClick={() => remove(m)}>Delete</button>
+                  <button className="btn btn-ghost btn-sm" disabled={busyId === m.id || m.user_id === null || !m.canModerate} onClick={() => mute(m)}>Mute player</button>
                 </td>
               </tr>
             ))}

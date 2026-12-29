@@ -1,6 +1,7 @@
 import { CASINO_PLUGINS } from './casinoPlugins.ts';
 
 const CLUB_CASINO_PATH = /^\/c\/[a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9])$/;
+const TABLE_PATH = /^\/table\/[A-Za-z0-9_-]{1,120}$/;
 const CLUB_CASINO_RETURN = /^c\/[a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9])$/;
 
 function clubDirectory(search: string): string {
@@ -13,6 +14,7 @@ export function resolveEntryRoute(hash: string, pathname: string, search: string
   const hashRoute = hash.replace(/^#/, '');
   if (hashRoute) return hashRoute;
   const path = pathname.replace(/\/+$/, '') || '/';
+  if (path === '/' && new URLSearchParams(search).get('play') === '1') return '/' + search;
   if (path === '/organizers') return clubDirectory(search);
   if (['/marketplace', '/contributor', '/creators', '/organiser', '/presentation'].includes(path) || CLUB_CASINO_PATH.test(path)) return path;
   if (path === '/marketplace/admin') return '/admin?section=marketplace';
@@ -20,13 +22,37 @@ export function resolveEntryRoute(hash: string, pathname: string, search: string
   return fallback;
 }
 
+/** Pages a signed-out visitor can open. On a club address the bare path is the club's own page. */
+export function isPublicPath(tenantSubdomain: string | null, route: string): boolean {
+  const [path, query] = route.split('?');
+  if (path === '/' && new URLSearchParams(query).get('play') === '1') return false;
+  if (['/creators', '/organizers', '/support'].includes(path) || path.startsWith('/c/')) return true;
+  return !!tenantSubdomain && (path === '' || path === '/');
+}
+
+/** True when sign-in was opened from a club page's "Request to join". */
+export function signInJoinsClub(route: string): boolean {
+  const [path, query = ''] = route.split('?');
+  const destination = new URLSearchParams(query).get('returnTo');
+  return path === '/login' && !!destination && CLUB_CASINO_RETURN.test(destination);
+}
+
+/** True for a table a newcomer can only open once an account, guest or registered, exists. */
+export function isTableDestination(route: string | null): boolean {
+  return !!route && TABLE_PATH.test(route.split('?')[0]);
+}
+
 /** Only known internal destinations can be resumed after authentication. */
 export function marketplaceAuthDestination(route: string): string | null {
   const [path, query = ''] = route.split('?');
-  if (path === '/casino' && Object.values(CASINO_PLUGINS).some(game => game.launchPath === route)) return route;
+  if (Object.values(CASINO_PLUGINS).some(game => game.launchPath === route)) return route;
   if (path === '/admin') return route;
-  if (['/marketplace', '/contributor', '/creators', '/organiser'].includes(path) || CLUB_CASINO_PATH.test(path)) return path;
+  // A shared table link opens that table to watch. Its buy-in and seat are left out, so a link never spends
+  // the balance of someone who has just signed in: they choose a seat there themselves.
+  if (TABLE_PATH.test(path)) return `${path}?observe=1`;
+  if (['/marketplace', '/contributor', '/creators', '/organiser', '/support'].includes(path) || CLUB_CASINO_PATH.test(path)) return path;
   const params = new URLSearchParams(query);
+  if (path === '/' && params.get('play') === '1') return route;
   const destination = params.get('returnTo');
   const id = params.get('id'), invite = params.get('invite');
   if ((path === '/tournaments' || (path === '/login' && destination === 'tournaments')) && id && !invite) return '/tournaments?' + new URLSearchParams({ id });
@@ -34,5 +60,16 @@ export function marketplaceAuthDestination(route: string): string | null {
     return '/tournaments?' + new URLSearchParams({ id, invite });
   }
   if (destination && CLUB_CASINO_RETURN.test(destination)) return `/${destination}`;
-  return ['marketplace', 'contributor', 'creators', 'organiser'].includes(destination || '') ? `/${destination}` : null;
+  return ['marketplace', 'contributor', 'creators', 'organiser', 'support'].includes(destination || '') ? `/${destination}` : null;
+}
+
+/** A running table clock takes priority over normal sign-in navigation. */
+export function signInDestination(route: string, user: { is_admin: boolean; activeTableId?: string; clubs?: { slug: string }[] }, lobby: string): string {
+  if (user.activeTableId && TABLE_PATH.test(`/table/${user.activeTableId}`)) {
+    return `/table/${user.activeTableId}?resume=1`;
+  }
+  const requested = marketplaceAuthDestination(route);
+  if (requested) return requested;
+  if (user.is_admin) return '/admin';
+  return user.clubs?.length ? `/c/${user.clubs[0].slug}` : lobby;
 }

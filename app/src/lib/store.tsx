@@ -7,10 +7,12 @@ import { subscribePrefs } from './prefsSync';
 import { applyMotionPref } from './motion';
 import { restoreAccountSettings } from './settingsStore';
 import { landingRoute } from './phoneNav';
-import { marketplaceAuthDestination, resolveEntryRoute } from './entryRoute';
+import { marketplaceAuthDestination, resolveEntryRoute, signInDestination } from './entryRoute';
 import { isPhoneLayout } from './useIsPhone';
 import { completeInstall, installPending, isPhone, isStandalone, markInstallPending, skipInstall, subscribeInstall } from './install';
 import { isPrizeEvent, prizeToast } from './prizeToast';
+import { campaignToast, isCampaignPrize } from './campaigns-api';
+import { isTournamentStarted, tournamentStartedToast } from './tournamentStartedToast';
 
 export type Toast = {
   id: number;
@@ -22,8 +24,6 @@ export type Toast = {
   linkLabel?: string;
 };
 
-type TournamentStarted = { type: 'tournament_started'; id: string; name?: string; tableId: string; index?: number };
-
 const TOAST_MS = 4200;
 /** Dan's animated OpenPlayers wordmark (a light sheen across it, 4 s loop); an admin brand upload still overrides it. */
 /** Dan's OpenPoker card after the logo at startup; Branding in the admin can replace it and set its seconds. */
@@ -32,31 +32,21 @@ const BRAND_LOGO = typeof window !== 'undefined' && window.matchMedia?.('(prefer
 const DEFAULT_BRAND = { logo: BRAND_LOGO, promo: '/assets/chrome/promo.png', intro: DEFAULT_INTRO, introWide: '', introSeconds: 5 };
 const LINK_TOAST_MS = 15000;
 
-function isTournamentStarted(detail: unknown): detail is TournamentStarted {
-  const d = detail as Partial<TournamentStarted> | null;
-  return !!d && d.type === 'tournament_started' && typeof d.id === 'string' && typeof d.tableId === 'string';
-}
-
-/** The toast for a registrant whose tournament started; it opens their real flight. */
-export function tournamentStartedToast(evt: TournamentStarted): Omit<Toast, 'id'> {
-  const flight = evt.index && evt.index > 1 ? ` · Table ${evt.index}` : '';
-  return {
-    kind: 'reward',
-    title: 'Your tournament started',
-    body: `${evt.name || 'Tournament'}${flight}`,
-    link: `/table/${encodeURIComponent(evt.tableId)}`,
-    linkLabel: 'Go to table',
-  };
-}
-
 type AppState = {
   user: User | null;
+  sessionReplaced: boolean;
+  dismissReplacement: () => void;
   guest: boolean;
-  enterGuest: () => Promise<void>;
+  /** Resolves false when no guest account could be created and the visitor only browses. */
+  enterGuest: () => Promise<boolean>;
   loading: boolean;
   route: string;
   navigate: (to: string) => void;
   login: (login: string, pw: string) => Promise<void>;
+  acceptSession: (res: { token: string; user: User }) => void;
+  /** The recovery code of an account made just now, until the player says they kept it. */
+  signupCode: string;
+  dismissSignupCode: () => void;
   register: (data: { login: string; nick: string; password: string; email?: string }) => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: (attempts?: number) => Promise<void>;
@@ -108,6 +98,7 @@ function clearEntered() {
 }
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
+  const [sessionReplaced, setSessionReplaced] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [guest, setGuest] = useState(() => typeof window !== 'undefined' && enteredThisSession() && localStorage.getItem('ggpoker.guest') === '1');
   const [demoAccount, setDemoAccount] = useState(false);
@@ -173,13 +164,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const refreshUser = useCallback(async (attempts = 1) => {
+  // Only a bare launch may resume a Club. Refreshes and explicit links keep their destination.
+  const resumeClub = useRef(!window.location.hash && window.location.pathname === '/' &&
+    !window.location.search && currentRoute() === landing());
+  useEffect(() => {
+    if (loading || authOffline || !resumeClub.current) return;
+    resumeClub.current = false;
+    const club = user?.clubs?.[0];
+    if (club && !guest && !window.location.hash) navigate(`/c/${club.slug}`);
+  }, [loading, authOffline, user, guest, navigate]);
+
+  const refreshUser = useCallback(async (attempts = 1, replaced = false) => {
     let lastError: any = null;
     for (let attempt = 0; attempt < Math.max(1, attempts); attempt++) {
-      const hadLocalToken = Boolean(getToken());
+      const initialToken = getToken();
+      const hadLocalToken = Boolean(initialToken);
       try {
         if (hadLocalToken) {
           const res = await api.me();
+          if (initialToken !== getToken()) return;
           setCookieSessionActive(true);
           restoreAccountSettings(res.settings);
           setUser(res.user);
@@ -193,6 +196,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           return;
         }
         const session = await api.session();
+        if (initialToken !== getToken()) return;
         if (session.authenticated && session.user) {
           setCookieSessionActive(true);
           markEntered();
@@ -202,11 +206,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           return;
         }
         setCookieSessionActive(false);
+        if (replaced) setSessionReplaced(true);
         setUser(null);
         setAuthOffline(false);
         return;
       } catch (error: any) {
         lastError = error;
+        if (initialToken !== getToken()) return;
         // A rejected session is a logout; a network hiccup is not.
         if (error?.status === 401 || error?.status === 403) {
           setToken(null);
@@ -214,6 +220,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           if (hadLocalToken && localStorage.getItem('ggpoker.guest') !== '1') {
             try {
               const fallback = await api.session();
+              if (getToken()) return;
               if (fallback.authenticated && fallback.user) {
                 setCookieSessionActive(true);
                 markEntered();
@@ -224,6 +231,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               }
             } catch { /* fall through to signed-out */ }
           }
+          if (replaced && !getToken()) setSessionReplaced(true);
           setUser(null);
           setAuthOffline(false);
           return;
@@ -305,9 +313,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!user) { setDmUnread(0); return; }
     let stop = false;
     const poll = async () => {
-      try { const r = await api.notifications(); if (!stop) setDmUnread(Number(r.unread) || 0); } catch { /* ignore */ }
+      try { const r = await api.notifications(); if (!stop) setDmUnread(Number(r.unread) || 0); }
+      catch (error: any) {
+        if (!stop && error?.status === 401) void refreshUser();
+      }
     };
     poll();
+    // A suspended tab can miss the final event on its old connection.
+    const recheck = () => { if (document.visibilityState === 'visible') void poll(); };
+    document.addEventListener('visibilitychange', recheck);
+    window.addEventListener('pageshow', recheck);
     const timer = window.setInterval(poll, 15000);
     const unsubscribe = subscribeNotifications(getToken, data => {
         try {
@@ -321,11 +336,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           }
           // A Daily Leaderboard prize lands in the balance: announce it and show the new total.
           if (isPrizeEvent(detail)) { toast(prizeToast(detail)); void refreshUser(); }
+          if (isCampaignPrize(detail)) { toast(campaignToast(detail)); void refreshUser(); }
           api.notifications().then((r) => { if (!stop) setDmUnread(Number(r.unread) || 0); }).catch(() => {});
           window.dispatchEvent(new CustomEvent('gg:notify', { detail }));
         } catch { /* ignore */ }
-    }, 5000, hasAuthSession);
-    return () => { stop = true; window.clearInterval(timer); unsubscribe(); };
+    }, 5000, hasAuthSession, reason => { if (!stop) void refreshUser(1, reason === 'replaced'); });
+    return () => {
+      stop = true;
+      document.removeEventListener('visibilitychange', recheck);
+      window.removeEventListener('pageshow', recheck);
+      window.clearInterval(timer);
+      unsubscribe();
+    };
   }, [user?.id, toast, refreshUser]);
 
   useEffect(() => {
@@ -356,26 +378,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       localStorage.removeItem('ggpoker.guest');
       setGuest(false);
       setUser(res.user);
+      return true;
     } catch (error) {
       // Server refused (rate limit or offline): browse the lobby read-only instead.
       console.warn('Guest account unavailable, browsing only', error);
       localStorage.setItem('ggpoker.guest', '1');
       setGuest(true);
       toast({ kind: 'info', title: 'Browsing only', body: 'We couldn’t start a Play Money guest session. You can watch tournaments. To register, log in or try guest entry again later.' });
+      return false;
     }
   }, [toast]);
 
+  // Sign-up already sent the player to their page; the install step only covers it. Closing the
+  // step reveals that page (or one they opened since). Only the sign-in screen goes to the landing.
+  const leaveInstall = useCallback(() => {
+    setInstallGate(false);
+    if (currentRoute().split('?')[0] === '/login') navigate(landing());
+  }, [navigate]);
+
   const finishInstall = useCallback(() => {
     completeInstall();
-    setInstallGate(false);
-    navigate(landing());
-  }, [navigate]);
+    leaveInstall();
+  }, [leaveInstall]);
 
   const dismissInstall = useCallback(() => {
     skipInstall();
-    setInstallGate(false);
-    navigate(landing());
-  }, [navigate]);
+    leaveInstall();
+  }, [leaveInstall]);
 
   const dismissFirstLaunch = useCallback(() => {
     localStorage.setItem('ggpoker.welcomeSeen', '1');
@@ -391,9 +420,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
   }, [installGate]);
 
-  const login = useCallback(async (loginId: string, pw: string) => {
-    const returnTo = marketplaceAuthDestination(currentRoute());
-    const res = await api.login(loginId, pw);
+  /** Take over a session the server just opened, from a sign-in or a password reset. */
+  const acceptSession = useCallback((res: { token: string; user: User }) => {
+    const explicitRoute = resolveEntryRoute(window.location.hash, window.location.pathname, window.location.search, '/');
     markEntered();
     setToken(res.token);
     setCookieSessionActive(true);
@@ -403,15 +432,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     // The account's saved settings follow the player to this device (newer copy wins).
     api.me().then((me) => restoreAccountSettings(me.settings))
       .catch((error) => console.warn('Could not load account settings', error));
-    if (returnTo) navigate(returnTo);
-    else navigate(landing());
+    navigate(signInDestination(explicitRoute, res.user, landing()));
   }, [navigate]);
 
+  const login = useCallback(async (loginId: string, pw: string) => { acceptSession(await api.login(loginId, pw)); }, [acceptSession]);
+
+  const [signupCode, setSignupCode] = useState('');
+  const dismissSignupCode = useCallback(() => setSignupCode(''), []);
   const register = useCallback(async (data: { login: string; nick: string; password: string; email?: string }) => {
     const returnTo = marketplaceAuthDestination(currentRoute());
     const res = await api.register(data);
     markEntered();
     setToken(res.token);
+    // Now is when the password is known and the player is here. Without a code the account still works, and one
+    // can be made later in Account security.
+    try { setSignupCode((await api.createRecoveryCode(data.password)).code); }
+    catch (error) { console.warn('No recovery code at sign-up', error); }
     setCookieSessionActive(true);
     localStorage.removeItem('ggpoker.guest');
     setGuest(false);
@@ -434,6 +470,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem('ggpoker.guest');
     setGuest(false);
     setUser(null);
+    setSignupCode('');
     setAuthOffline(false);
     navigate('/');
   }, [navigate]);
@@ -455,12 +492,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo<AppState>(() => ({
-    user, guest, enterGuest, loading, route, navigate, login, register, logout, refreshUser, setUser,
+    sessionReplaced, dismissReplacement: () => setSessionReplaced(false),
+    user, guest, enterGuest, loading, route, navigate, login, acceptSession, signupCode, dismissSignupCode, register, logout, refreshUser, setUser,
     toasts, toast, dismissToast, soundOn, toggleSound, animations,
     setAnimations: (v: boolean) => { setAnimations(v); localStorage.setItem('ggpoker.animations', v ? '1' : '0'); },
     openingTable, setOpeningTable, meta, demoAccount, brand, refreshBrand, splashDone, dmUnread,
     installGate, finishInstall, dismissInstall, authOffline, firstLaunch, dismissFirstLaunch,
-  }), [user, guest, enterGuest, loading, route, navigate, login, register, logout, refreshUser, toasts, toast, dismissToast, soundOn, toggleSound, animations, openingTable, meta, demoAccount, brand, refreshBrand, splashDone, dmUnread, installGate, finishInstall, dismissInstall, authOffline, firstLaunch, dismissFirstLaunch]);
+  }), [sessionReplaced, user, guest, enterGuest, loading, route, navigate, login, acceptSession, signupCode, dismissSignupCode, register, logout, refreshUser, toasts, toast, dismissToast, soundOn, toggleSound, animations, openingTable, meta, demoAccount, brand, refreshBrand, splashDone, dmUnread, installGate, finishInstall, dismissInstall, authOffline, firstLaunch, dismissFirstLaunch]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

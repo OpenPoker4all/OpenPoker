@@ -79,3 +79,10 @@ test('creator journey uses one submission and its publisher-specific offer', () 
   assert.match(creator, /offer\.publisher_id === selected\.publisher_id/);
   assert.match(creator, /offer\.product_id === `contrib-\$\{selected\.plugin_id\}`/);
 });
+
+test('free-week hosting hides paid estimates until the waiver expires', () => {
+  assert.match(lobby, /hostFreeWeek = hostBillingAccount\?\.organizer_free_week/);
+  assert.match(lobby, /!hostPlayMoney && !hostFree && \(hostBillingState/);
+  assert.match(organizer, /useFreeWeekCovers\(account\?\.organizer_free_week\)/);
+  assert.match(organizer, /Free week covers setup and active hours/);
+});

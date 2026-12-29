@@ -165,3 +165,12 @@
   .op-releases td::before { content:attr(data-label); color:#d5cbbd; flex:none; }
   .op-releases td strong { color:#f2dba8; font-size:16px; min-width:0; }
 }
+.op-sales { margin-top:18px; }
+.op-sales h3 { margin:0; font-size:17px; }
+.op-sales .op-stats { grid-template-columns:repeat(4,1fr); }
+.op-sales > p { color:#c5bcaa; font-size:13px; line-height:1.6; }
+@media (max-width:700px) {
+  .op-sales .op-stats { grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:14px; }
+  .op-sales .op-stats strong { font-size:19px; overflow-wrap:anywhere; }
+  .op-sales .op-stats div:nth-child(odd) { border-left:0; }
+}

@@ -12,7 +12,7 @@ export function SeatedPlayersList({ table }: { table: LobbyTable | null }) {
       {seated.length ? seated.map((p) => (
         <div key={p.seat} className="sp-row">
           <span className="sp-flag" aria-hidden="true">{seatFlag(p.nick, p.country)}</span>
-          <span className="sp-nick">{p.nick}</span>
+          <span className="sp-nick">{p.bot && <span className="bot-badge" title="Computer player">BOT</span>}{p.nick}</span>
           <span className="sp-stack">{playMoney(p.stack, true)}</span>
         </div>
       )) : <p className="sp-empty">{table.running ? 'No one seated yet' : 'Table opens when the first player sits'}</p>}

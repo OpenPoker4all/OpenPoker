@@ -130,7 +130,7 @@ plugins, including Rake Lab, retain their own names and publication rules.
 
 To attribute the three first-party managers to an existing approved publisher, use
 the private administrator's existing offer-binding action after verifying ownership
-and Contributor membership. Do not create duplicate publishers or change catalog
+and Creator membership. Do not create duplicate publishers or change catalog
 prices merely to add attribution. Service-credit billing continues to reject legacy
 product-wide purchases; an attribution binding does not introduce another fee.
 Rake Lab attribution comes from its published submission. The directory does not

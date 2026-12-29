@@ -85,7 +85,7 @@ function introPosterSvg() {
     <text x="504" y="30" text-anchor="middle">LIVE TABLES</text>
   </g>
   <text x="426" y="1700" text-anchor="middle" font-family="'Avenir Next','Helvetica Neue',sans-serif" font-size="20" letter-spacing="3" fill="${P.muted}">BUILT BY DANSIDANUTZ</text>
-  <text x="426" y="1742" text-anchor="middle" font-family="Menlo,monospace" font-size="18" fill="${P.gold}">dangg.live · OpenPoker4all/OpenPoker</text>
+  <text x="426" y="1742" text-anchor="middle" font-family="Menlo,monospace" font-size="18" fill="${P.gold}">openplayers.live · OpenPoker4all/OpenPoker</text>
 </svg>`;
 }
 

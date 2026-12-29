@@ -7,7 +7,7 @@ import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import path from 'node:path';
 import puppeteer from 'puppeteer-core';
-import { startSandbox } from './contributor-sandbox.mjs';
+import { startSandbox, stopOnSignals } from './contributor-sandbox.mjs';
 
 assert.equal(process.argv.length, 2, 'No URL or command-line arguments are accepted.');
 
@@ -63,7 +63,7 @@ async function shot(page, name, fullPage = true) {
   await page.screenshot({ path: path.join(artifacts, `${name}.png`), fullPage });
 }
 
-const sandbox = await startSandbox();
+const sandbox = await startSandbox({ signal: stopOnSignals() });
 let browser;
 let page;
 try {

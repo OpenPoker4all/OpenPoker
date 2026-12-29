@@ -1,0 +1,114 @@
+/* Desktop tables: the window bar, and seats, cards and pot that follow the size of the rail. useTableStage
+   decides what a desktop is (the desktop app, or a mouse-driven browser) and the stage then carries
+   `stage-desktop`. No rule here asks the browser about its pointer: a machine that reports no mouse still
+   runs the desktop app. Phones and tablets keep their own table. */
+
+/* --- Window bar. The desktop app has no native frame, so the table's top bar moves the window. --- */
+body.electron .table-topbar { -webkit-app-region: drag; }
+body.electron .table-topbar :is(button, a, input, select, [role="button"], .traffic) { -webkit-app-region: no-drag; }
+
+.table-screen[class] .table-topbar .traffic { display: flex; align-items: center; gap: 8px; margin-right: 6px; padding: 0; }
+.table-screen[class] .table-topbar .traffic button {
+  position: relative; width: 14px; height: 14px; min-width: 0; padding: 0; border: 0; border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .28); color: rgba(0, 0, 0, .62); font: 700 11px/14px system-ui, sans-serif; text-align: center;
+}
+.table-screen[class] .table-topbar .traffic .r { background: #ff5f57; }
+.table-screen[class] .table-topbar .traffic .y { background: #febc2e; }
+.table-screen[class] .table-topbar .traffic .g { background: #28c840; }
+/* A 26 px target around each 14 px light, and its sign while the pointer is over the group. */
+.table-screen[class] .table-topbar .traffic button::after { content: ''; position: absolute; inset: -6px; }
+.table-screen[class] .table-topbar .traffic:is(:hover, :focus-within) .r::before { content: '\00d7'; }
+.table-screen[class] .table-topbar .traffic:is(:hover, :focus-within) .y::before { content: '\2212'; }
+.table-screen[class] .table-topbar .traffic:is(:hover, :focus-within) .g::before { content: '+'; }
+.table-screen[class] .table-topbar .traffic button:focus-visible { outline: 2px solid #f2c45c; outline-offset: 2px; }
+
+/* The lights never push the bar onto a second row: in a narrow window the table's name gives way instead. */
+.table-screen[class] .table-topbar:has(.traffic) { flex-wrap: nowrap; }
+.table-screen[class] .table-topbar:has(.traffic) > .name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.table-screen[class] .table-topbar:has(.traffic) > .traffic { flex: none; }
+
+/* The table's own controls read as buttons, and leaving is the one red control in the bar. A window no wider
+   than a phone keeps its plain bar: there the wider buttons would wrap it onto a second row. */
+@media (min-width: 501px) {
+  .table-screen:has(.stage-wide.stage-desktop)[class] .table-topbar :is(.table-menu-btn, .popout-btn) { border: 1px solid #3a3f3c; border-radius: 6px; padding: 5px 12px; color: #e6e2d6; }
+  .table-screen:has(.stage-wide.stage-desktop)[class] .table-topbar :is(.table-menu-btn, .popout-btn):hover { border-color: #d8b15f; color: #fff; }
+  .table-screen:has(.stage-wide.stage-desktop)[class] .table-topbar .table-leave-btn { border: 1px solid #b3403f; border-radius: 6px; padding: 5px 12px; background: rgba(120, 22, 22, .3); color: #ffb9b2; font-weight: 700; }
+  .table-screen:has(.stage-wide.stage-desktop)[class] .table-topbar .table-leave-btn:hover { background: #a32a2a; border-color: #d2504e; color: #fff; }
+  .table-screen[class] .table-topbar .table-arrange-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 28px; padding: 4px; border: 1px solid #3a3f3c; border-radius: 6px; background: transparent; color: #d8b15f; }
+  .table-screen[class] .table-topbar .table-arrange-btn:hover { border-color: #d8b15f; color: #f6d58c; }
+  .table-screen[class] .table-topbar .table-arrange-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+  .table-screen:has(.stage-wide.stage-desktop)[class] .table-topbar :is(.table-menu-btn, .popout-btn, .table-leave-btn, .table-arrange-btn):focus-visible { outline: 2px solid #f2c45c; outline-offset: 2px; }
+}
+/* With several tables open, the one waiting for you carries a gold line along its top edge. */
+.table-screen.my-turn:has(.stage-wide) .table-topbar { box-shadow: inset 0 2px 0 #f2c45c; }
+
+/* --- Seats and board follow the rail (useTableStage sets both scales on the stage). --- */
+.table-screen:has(.stage-wide)[class] .table-stage.stage-wide .seat { scale: var(--seat-scale, 1); }
+.table-screen:has(.stage-wide)[class] .table-stage.stage-wide .table-center { scale: var(--center-scale, 1); }
+/* A scaled seat stays centred on its spot: scale from the spot, not from the middle of the box. */
+.table-screen[class] .table-stage.stage-wide.stage-fit :is(.seat, .table-center) { transform-origin: 0 0; }
+
+/* --- Your own cards: whole cards, larger than anyone else's, in front of your portrait. --- */
+@media (min-width: 501px) {
+  /* They stand over the portrait, down to the name plate: nothing of the board is given up for them. */
+  .table-screen[class] .table-stage.stage-wide.stage-desktop .seat.me[class] > .cards { top: -12px; z-index: 6; }
+  .table-screen:has(.stage-wide)[class] .table-stage.stage-wide.stage-desktop .seat.me:has(> .cards .pcard) .turn-badge { top: auto; bottom: 6px; left: auto; right: calc(100% + 6px); }
+  .table-screen:has(.stage-wide)[class] .table-stage.stage-wide.stage-desktop .seat.me .cards .pcard.mini { width: 60px; height: 84px; }
+  .table-screen[class] .table-stage.stage-wide.stage-desktop .seat.me[class] .cards:is([data-count="4"],[data-count="5"],[data-count="6"]) { --hole-width: 60px; }
+  .table-screen[class] .table-stage.stage-wide.stage-desktop .seat.me[class] .cards:is([data-count="4"],[data-count="5"],[data-count="6"]) .pcard.mini { height: 84px; }
+  /* Half of each Omaha card shows, so the rank and the suit are both read at a glance. */
+  .table-screen[class] .table-stage.stage-wide.stage-desktop .seat.me[class] .cards:is([data-count="4"],[data-count="5"],[data-count="6"]) > .card-slot + .card-slot { margin-left: calc(var(--hole-width) * -.5); }
+  .table-screen[class] .table-stage.stage-wide.stage-desktop .seat.me[class] .cards:is([data-count="4"],[data-count="5"],[data-count="6"]) .rank { left: 4px; top: 4px; font-size: 21px; }
+  .table-screen[class] .table-stage.stage-wide.stage-desktop .seat.me[class] .cards:is([data-count="4"],[data-count="5"],[data-count="6"]) .suit { left: 4px; top: 28px; font-size: 22px; }
+
+  /* --- A hand run two or three times: the boards fit between the top seat and your cards. --- */
+  .table-screen[class] .table-stage.stage-wide.stage-desktop .table-center.multi-board-center:has(.multi-boards[aria-label]) { top: var(--run-top, calc(56px * var(--seat-scale, 1) + 6px)); transform: translateX(-50%); gap: 0; }
+  .table-screen[class] .table-stage.stage-wide.stage-desktop .multi-board { min-height: calc(var(--run-card-h, 48px) + 8px); }
+  .table-screen[class] .table-stage.stage-wide.stage-desktop .multi-board .pcard.mini { width: calc(var(--run-card-h, 48px) * .71); height: var(--run-card-h, 48px); }
+  .table-screen[class] .table-stage.stage-wide.stage-desktop .multi-board .pcard.mini .rank { top: calc(var(--run-card-h, 48px) * .05); left: calc(var(--run-card-h, 48px) * .07); font-size: calc(var(--run-card-h, 48px) * .31); }
+  .table-screen[class] .table-stage.stage-wide.stage-desktop .multi-board .pcard.mini .suit { top: calc(var(--run-card-h, 48px) * .39); left: calc(var(--run-card-h, 48px) * .07); font-size: calc(var(--run-card-h, 48px) * .29); }
+  /* The pot stands beside the boards when the felt has the room there (game/placeRunBoards.ts measures
+     it): above them it sat on the top player's name and stack. */
+  .table-screen[class] .table-stage.stage-wide.stage-desktop .multi-board-center:not([data-pot="above"]) .pot-stack { position: absolute; top: 50%; left: calc(50% + var(--run-card-h, 48px) * 1.775 + 26px); translate: 0 -50%; width: max-content; }
+  .table-screen[class] .table-stage.stage-wide.stage-desktop .multi-board-center .pot-chips { display: none; }
+}
+
+/* A window this wide has the chat buttons beside the betting controls, so the row under them is the table's. */
+@media (min-width: 901px) {
+  .table-screen:has(.stage-wide.stage-desktop)[class] .action-bar { padding-bottom: 10px; }
+  /* With that row gone, "Show your cards?" stands by its buttons, clear of the chat buttons in the corner. */
+  .table-screen:has(.stage-wide.stage-desktop)[class] .action-bar .show-row { gap: 12px; }
+  .table-screen:has(.stage-wide.stage-desktop)[class] .action-bar .show-row > .grow { order: -1; }
+}
+
+/* --- A short desktop window (tables tiled on one screen): one compact row of betting controls. --- */
+@media (min-width: 501px) and (max-height: 519px) {
+  .table-screen:has(.stage-wide.stage-fit)[class] .action-bar { padding: 4px 10px 6px; }
+  .table-screen:has(.stage-wide.stage-fit)[class] .action-bar .main-actions { grid-template-rows: 28px 42px; gap: 5px; width: min(560px, calc(100% - 120px)); }
+  .table-screen:has(.stage-wide.stage-fit)[class] .action-bar .main-actions .act-btn { height: 42px; }
+  .table-screen:has(.stage-wide.stage-fit)[class] .action-bar .main-actions .quick-bets,
+  .table-screen:has(.stage-wide.stage-fit)[class] .action-bar .main-actions .quick-bets button { height: 28px; min-height: 0; }
+  .table-screen:has(.stage-wide.stage-fit)[class] .action-bar .main-actions .bet-stepper :is(.bet-step, .amount-input) { height: 28px; }
+  .table-screen:has(.stage-wide.stage-fit)[class] .table-topbar { min-height: 34px; padding: 2px 10px; }
+}
+
+/* Bets, blinds and the dealer disc step off the pot and the board (game/placeMarkers.ts measures the step). */
+.table-screen .table-stage.stage-wide :is(.table-bet, .blind-marker) { translate: var(--centre-dx, 0px) var(--centre-dy, 0px); }
+.table-screen .table-stage.stage-wide .dealer-btn { translate: var(--centre-dx, 0px) var(--dealer-dy, 0px); }
+
+/* --- Small desktop windows: the seats shrink with the table, the words on them do not. --- */
+.table-screen[class] .table-stage.stage-wide.stage-fit.stage-short[class] .seat[class] .plate[class] { width: max(90px, calc(66px / var(--seat-scale, 1))); }
+.table-screen[class] .table-stage.stage-wide.stage-fit.stage-short[class] .seat[class] .plate[class] .nm { max-width: none; font-size: calc(10.5px / var(--seat-scale, 1)); }
+.table-screen[class] .table-stage.stage-wide.stage-fit.stage-short[class] .seat[class] .plate[class] .nm-text { font-size: inherit; }
+.table-screen[class] .table-stage.stage-wide.stage-fit.stage-short[class] .seat[class] .plate[class] .st { font-size: calc(11.5px / var(--seat-scale, 1)); }
+/* A long name ends in an ellipsis instead of losing both its ends. */
+.table-screen .table-stage.stage-wide.stage-fit .seat .plate .nm { display: flex; justify-content: center; min-width: 0; }
+.table-screen .table-stage.stage-wide.stage-fit .seat .plate .nm-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The pot label keeps off the top player's plate. */
+.table-screen .table-stage.stage-wide.stage-fit.stage-short .table-center { gap: 3px; }
+/* Sit out, wait for the big blind and add chips stand in a column by the window's edge, off the seats. */
+.table-screen:has(.stage-wide.stage-fit.stage-short) .seat-dock { right: 6px; flex-direction: column; gap: 4px; bottom: calc(var(--action-bar-h, 92px) + 6px); }
+.table-screen:has(.stage-wide.stage-fit.stage-short) .dock-btn { width: 32px; height: 32px; }
+
+/* Your board-by-board results stand under your own plate: beside it they reached the next player's. */
+.table-screen[class] .table-stage.stage-wide.stage-fit:not(.stage-short) .seat.me .board-outcomes { left: 50%; translate: -50% 0; }

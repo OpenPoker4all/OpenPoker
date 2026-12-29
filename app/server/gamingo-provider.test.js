@@ -59,14 +59,14 @@ test('provider errors are sanitized and requests are never automatically retried
 });
 
 test('an embedding origin matches exactly or as a listed subdomain wildcard, https only', () => {
-  const allowed = ['https://dangg.live', 'https://*.casino.example'];
-  for (const yes of ['https://dangg.live', 'https://www.casino.example', 'https://m.de.casino.example'])
+  const allowed = ['https://openplayers.live', 'https://*.casino.example'];
+  for (const yes of ['https://openplayers.live', 'https://www.casino.example', 'https://m.de.casino.example'])
     assert.equal(gamingoOriginAllowed(allowed, yes), true, yes);
-  for (const no of ['https://openplayers.live', 'https://casino.example', 'http://dangg.live', 'https://dangg.live.evil.example',
-    'https://evilcasino.example', 'https://www.casino.example:8443', 'https://dangg.live/path', 'null', '', undefined, null])
+  for (const no of ['https://unlisted.example', 'https://casino.example', 'http://openplayers.live', 'https://openplayers.live.evil.example',
+    'https://evilcasino.example', 'https://www.casino.example:8443', 'https://openplayers.live/path', 'null', '', undefined, null])
     assert.equal(gamingoOriginAllowed(allowed, no), false, String(no));
-  assert.equal(gamingoOriginAllowed(undefined, 'https://dangg.live'), false);
-  assert.equal(gamingoOriginAllowed([], 'https://dangg.live'), false);
+  assert.equal(gamingoOriginAllowed(undefined, 'https://openplayers.live'), false);
+  assert.equal(gamingoOriginAllowed([], 'https://openplayers.live'), false);
 });
 
 test('gamingoReturnUrls generates in-app HTTPS return URLs and rejects unsafe or non-HTTPS origins', () => {

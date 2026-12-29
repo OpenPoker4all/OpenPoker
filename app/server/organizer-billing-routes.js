@@ -4,20 +4,23 @@ import { isPaymentUuid } from './club-entry-provider.js';
 import { organizerSpinOutcome } from './organizer-spin-prizes.js';
 import { ECOSYSTEM_TARIFFS, ORGANIZER_TARIFFS } from './organizer-billing.js';
 import { cashRakeConfig, validateCashRake } from './cash-rake.js';
+import { readNervixPayRuntimeConfig } from './admin-nervixpay.js';
+import { guestLogin } from './guest-login.js';
 
-function manualFundingConfig(mode, env) {
+function manualFundingConfig(mode, env, getSetting) {
   const disabled = { enabled: false, links: [] };
-  if (mode !== 'enforce' || env.GGPOKER_NERVIXPAY_MANUAL_FUNDING !== 'on') return disabled;
-  const ids = [env.GGPOKER_FUNDING_LINK_900, env.GGPOKER_FUNDING_LINK_1000];
-  const merchant = env.GGPOKER_FUNDING_MERCHANT?.trim();
-  const account = env.GGPOKER_FUNDING_ACCOUNT?.trim();
+  const cfg = readNervixPayRuntimeConfig(getSetting, env);
+  if (mode !== 'enforce' || !cfg.nervixpay_manual_funding_enabled) return disabled;
+  const ids = [cfg.nervixpay_funding_link_900, cfg.nervixpay_funding_link_1000];
+  const merchant = cfg.nervixpay_funding_merchant?.trim();
+  const account = cfg.nervixpay_funding_account?.trim();
   if (!merchant || !account || ids.some(id => !isPaymentUuid(id)) || ids[0].toLowerCase() === ids[1].toLowerCase()) return disabled;
   return { enabled: true, merchant_display: merchant, settlement_account_display: account,
     assets: ['USDC on Polygon', 'USDT on BNB Chain'],
     links: ids.map((id, i) => ({ amount_cents: [900, 1000][i], url: 'https://nervixpay.live/l/' + id })) };
 }
 
-function fail(message, status = 400) { throw Object.assign(new Error(message), { status }); }
+function fail(message, status = 400, code) { throw Object.assign(new Error(message), { status }, code ? { code } : null); }
 function fields(body, allowed) {
   if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).some((key) => !allowed.includes(key))) fail('Unexpected request field.');
   return body;
@@ -36,13 +39,13 @@ export function createOrganizerBillingRoutes({ db, billing, tenantSubdomains, js
       occupied: liveTables.get(row.id)?.table?.occupiedSeats().length || 0,
       schedule: db.prepare('SELECT start_at,started_at FROM organizer_spin_schedule WHERE table_id=?').get(row.id) || null,
     })),
-    tournaments: db.prepare('SELECT id,name,start_at,status,format,mode,buyin,fee,starting_stack,blind_speed,late_reg,max_players,entrants,bounty,chip_economy FROM tournaments WHERE private=1 AND play_money=0 AND owner_id=?').all(userId),
+    tournaments: db.prepare('SELECT id,name,start_at,status,format,mode,buyin,fee,starting_stack,blind_speed,late_reg,max_players,entrants,bounty,chip_economy FROM tournaments WHERE private=1 AND play_money=0 AND owner_id=? AND NOT (enabled=0 AND status=\'cancelled\')').all(userId),
   });
   return async (req, res, url) => {
     const p = url.pathname;
     if (!p.startsWith('/api/marketplace/billing') && !p.startsWith('/api/admin/marketplace/billing/')) return false;
     if (p === '/api/marketplace/billing' && req.method === 'GET') {
-      const manualFunding = manualFundingConfig(billing.mode, process.env);
+      const manualFunding = manualFundingConfig(billing.mode, process.env, getSetting);
       json(res, 200, {
         mode: billing.mode, chip_mode: process.env.GGPOKER_ORGANIZER_CHIPS === 'enforce' ? 'enforce' : 'off', tariffs: ORGANIZER_TARIFFS, ecosystem_tariffs: ECOSYSTEM_TARIFFS, checkout_enabled: false,
         manual_funding: manualFunding,
@@ -117,6 +120,10 @@ export function createOrganizerBillingRoutes({ db, billing, tenantSubdomains, js
       const b = fields(await readBody(req), ['enabled', 'priceCents']);
       json(res, 200, billing.setAutoRenew({ ...b, userId: user.id })); return true;
     }
+    if (p === '/api/marketplace/billing/free-week') {
+      if (guestLogin.test(user.login)) fail('Create a free account to start your free week.', 403, 'guest_account');
+      json(res, 200, billing.startFreeWeek({ userId: user.id })); return true;
+    }
     if (p === '/api/marketplace/billing/subscribe') {
       const b = fields(await readBody(req), ['role', 'idempotencyKey']);
       json(res, 200, billing.subscribe({ ...b, userId: user.id })); return true;
@@ -126,10 +133,10 @@ export function createOrganizerBillingRoutes({ db, billing, tenantSubdomains, js
     const [, kind, encodedId, operation] = action;
     const id = decodeURIComponent(encodedId);
     const b = fields(await readBody(req), operation === 'edit'
-      ? ['name', 'sb', 'bb', 'min_buyin', 'max_buyin', 'seats', 'rakePercent', 'rakeCap', 'bombPot', 'idempotencyKey']
+      ? ['name', 'sb', 'bb', 'min_buyin', 'max_buyin', 'seats', 'rakePercent', 'rakeCap', 'bombPot', 'idempotencyKey', 'freeWeekOnly']
       : operation === 'rake' ? (kind === 'spin' ? ['rakePercent'] : ['rakePercent', 'rakeCap'])
-        : operation === 'reschedule' ? ['startAt', 'idempotencyKey']
-          : operation === 'start' ? ['idempotencyKey'] : []);
+        : operation === 'reschedule' ? ['startAt', 'idempotencyKey', 'freeWeekOnly']
+          : operation === 'start' ? ['idempotencyKey', 'freeWeekOnly'] : []);
     if (kind === 'cash' && operation === 'edit' && b.idempotencyKey) {
       const replayedEdit = billing.replayTableEdit({ userId: user.id, oldTableId: id, idempotencyKey: b.idempotencyKey });
       if (replayedEdit) {
@@ -164,7 +171,7 @@ export function createOrganizerBillingRoutes({ db, billing, tenantSubdomains, js
       const newId = `home-${user.id}-${randomBytes(16).toString('base64url')}`;
       const editPayload = JSON.stringify({ name, sb, bb, minBuyin, maxBuyin, seats, rake, bombPot });
       const edited = billing.editCashTable({
-        userId: user.id, oldTableId: id, idempotencyKey: b.idempotencyKey, payload: editPayload,
+        userId: user.id, oldTableId: id, idempotencyKey: b.idempotencyKey, payload: editPayload, freeWeekOnly: b.freeWeekOnly === true,
         edit: () => {
           db.prepare(`INSERT INTO tables (id,name,game,category,sb,bb,ante,min_buyin,max_buyin,seats,speed,featured,enabled,sort,owner_id,private,bomb_pot,chip_economy,rake_percent,rake_cap,play_money)
             VALUES (?,?,?,?,?,?,0,?,?,?,?,0,1,0,?,1,?,?,?,?,0)`)
@@ -202,7 +209,7 @@ export function createOrganizerBillingRoutes({ db, billing, tenantSubdomains, js
       json(res, 200, { ok: true, ...rake }); return true;
     }
     if (kind === 'cash' && operation === 'start') {
-      json(res, 200, billing.startCash({ userId: user.id, tableId: id, idempotencyKey: b.idempotencyKey })); return true;
+      json(res, 200, billing.startCash({ userId: user.id, tableId: id, idempotencyKey: b.idempotencyKey, freeWeekOnly: b.freeWeekOnly === true })); return true;
     }
     if (kind === 'cash' && operation === 'stop') {
       json(res, 200, billing.stopCash({ userId: user.id, tableId: id })); return true;
@@ -219,7 +226,7 @@ export function createOrganizerBillingRoutes({ db, billing, tenantSubdomains, js
       fail('Only an unstarted event without Spin seats can be rescheduled.', 409);
     }
     if (schedule.start_at === startAt) { json(res, 200, { ok: true, unchanged: true }); return true; }
-    const result = billing.reschedule({ userId: user.id, kind, resourceId: id, idempotencyKey: b.idempotencyKey, startAt,
+    const result = billing.reschedule({ userId: user.id, kind, resourceId: id, idempotencyKey: b.idempotencyKey, startAt, freeWeekOnly: b.freeWeekOnly === true,
       change: () => {
         if (kind === 'tournament') db.prepare('UPDATE tournaments SET start_at=? WHERE id=?').run(startAt, id);
         else db.prepare('UPDATE organizer_spin_schedule SET start_at=? WHERE table_id=?').run(startAt, id);

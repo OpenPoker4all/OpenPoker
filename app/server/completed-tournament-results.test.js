@@ -80,3 +80,18 @@ test('target-stack results label qualifiers without inventing an order between t
     assert.deepEqual(completedTargetStackResults(db,{id:'sat',entrants:3}).map(p=>[p.id,p.rank,p.finish,p.ticket]),[[1,null,'Qualified','Satellite ticket'],[2,null,'Qualified','Satellite ticket'],[3,3,'3rd',undefined]]);
   } finally { db.close(); }
 });
+
+test('target-stack results leave out a seat that was never dealt a hand', () => {
+  const db = fixture();
+  try {
+    db.exec('CREATE TABLE hands(id INTEGER,tournament_id TEXT,players TEXT,meta TEXT)');
+    // The late entrant sat down during the only hand; that entry was given back, so the field is two.
+    db.prepare('INSERT INTO hands VALUES(?,?,?,?)').run(1, 'sat', JSON.stringify([
+      {id:1,nick:'Winner',seat:0,stack:2000,totalBet:1000,win:2000,inHand:true},
+      {id:3,nick:'Second',seat:1,stack:0,totalBet:1000,win:0,inHand:true},
+      {id:9,nick:'Late entrant',seat:2,stack:1000,totalBet:0,win:0,inHand:false},
+    ]), JSON.stringify({button:0,tableSeats:6,qualification:{awards:[1]}}));
+    assert.deepEqual(completedTargetStackResults(db,{id:'sat',entrants:2}).map(p=>[p.id,p.nick,p.rank,p.finish]),
+      [[1,'Winner',null,'Qualified'],[3,'Second',2,'2nd']]);
+  } finally { db.close(); }
+});

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { membershipSource } from './owner-waiver.js';
 
 export const DIAMOND_ISSUANCE_COST = 10_000;
 const MAX_TOTAL = 9_000_000_000;
@@ -24,14 +25,14 @@ export function createDiamonds({ db, chips, clubs, now = () => new Date().toISOS
   const active = id => db.prepare(`SELECT id,nick FROM users WHERE id=? AND COALESCE(banned,0)=0 AND deleted_at IS NULL AND ${NON_GUEST}`).get(id) || fail('Active permanent user required.', 403);
   const owner = id => {
     const user = active(id);
-    const membership = db.prepare("SELECT 1 ok FROM organizer_billing_memberships WHERE user_id=? AND role='organizer' AND active=1 AND julianday(expires_at)>julianday(?)").get(id, now());
+    const membership = db.prepare(`SELECT 1 ok FROM ${membershipSource(db)} WHERE user_id=? AND role='organizer' AND active=1 AND julianday(expires_at)>julianday(?)`).get(id, now());
     if (!membership) fail('Active organizer membership required.', 403);
     return user;
   };
   const row = raw => raw && ({ id: raw.id, organizerId: raw.organizer_id, organizerName: raw.organizer_name, userId: raw.user_id, userName: raw.user_name, quantity: raw.quantity, priceCashChips: raw.price_cash_chips, totalCashChips: raw.quantity * raw.price_cash_chips, state: raw.state, createdAt: raw.created_at, updatedAt: raw.updated_at });
   const select = id => row(db.prepare(`SELECT r.*,o.nick organizer_name,u.nick user_name FROM organizer_diamond_requests r JOIN users o ON o.id=r.organizer_id JOIN users u ON u.id=r.user_id WHERE r.id=?`).get(id));
   const getRaw = id => db.prepare('SELECT * FROM organizer_diamond_requests WHERE id=?').get(id) || fail('Diamond request not found.', 404);
-  const catalog = () => ({ enabled, issuanceCostCashChips: DIAMOND_ISSUANCE_COST, offers: db.prepare(`SELECT d.organizer_id organizerId,u.nick organizerName,d.price_cash_chips priceCashChips FROM organizer_diamond_offers d JOIN users u ON u.id=d.organizer_id JOIN organizer_billing_memberships m ON m.user_id=u.id AND m.role='organizer' WHERE COALESCE(u.banned,0)=0 AND u.deleted_at IS NULL AND ${NON_GUEST.replaceAll('login', 'u.login')} AND m.active=1 AND julianday(m.expires_at)>julianday(?) ORDER BY u.nick`).all(now()) });
+  const catalog = () => ({ enabled, issuanceCostCashChips: DIAMOND_ISSUANCE_COST, offers: db.prepare(`SELECT d.organizer_id organizerId,u.nick organizerName,d.price_cash_chips priceCashChips FROM organizer_diamond_offers d JOIN users u ON u.id=d.organizer_id JOIN ${membershipSource(db)} m ON m.user_id=u.id AND m.role='organizer' WHERE COALESCE(u.banned,0)=0 AND u.deleted_at IS NULL AND ${NON_GUEST.replaceAll('login', 'u.login')} AND m.active=1 AND julianday(m.expires_at)>julianday(?) ORDER BY u.nick`).all(now()) });
   const list = userId => {
     active(userId);
     return { enabled, balances: db.prepare(`SELECT b.organizer_id organizerId,o.nick organizerName,b.balance FROM organizer_diamond_balances b JOIN users o ON o.id=b.organizer_id WHERE b.user_id=? ORDER BY o.nick`).all(userId), requests: db.prepare(`SELECT r.*,o.nick organizer_name,u.nick user_name FROM organizer_diamond_requests r JOIN users o ON o.id=r.organizer_id JOIN users u ON u.id=r.user_id WHERE (r.user_id=? OR r.organizer_id=?) AND (r.state='requested' OR r.id IN (SELECT id FROM organizer_diamond_requests WHERE (user_id=? OR organizer_id=?) AND state<>'requested' ORDER BY created_at DESC,id DESC LIMIT 100)) ORDER BY r.created_at DESC,r.id DESC`).all(userId, userId, userId, userId).map(row) };

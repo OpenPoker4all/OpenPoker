@@ -2,7 +2,7 @@
 
 The CLI is included in the source repository and has no dependencies of its own.
 It provides one entry point for browser and server contributors. Local development
-and Play Money testing are free; the $9/month Contributor membership applies only
+and Play Money testing are free; the $9/month Creator membership applies only
 to official marketplace submission, not ordinary open-source PRs.
 
 ## First run

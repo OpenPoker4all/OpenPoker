@@ -1,0 +1,80 @@
+/* Phone clarity: no frosted glass, smoky shadows, glows or dark fades over artwork.
+   Samsung Internet's night filter turns soft shadows into grey haze and darkens light fills,
+   so phone surfaces are solid and separated by crisp hairlines. Main actions stay painted
+   (brand-colors.css); gold is an outline, never a fill. Loaded last, after brand-colors.css;
+   each rule carries one id guard to sit above the older phone skins. */
+@media (max-width: 760px) {
+  /* Solid top bar and bottom menu: content no longer blurs or fades under them. */
+  :not(#_) .p-topbar {
+    background: #0e0c11;
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+    box-shadow: none;
+  }
+  :not(#_) .mobile-nav {
+    background: #141217;
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08);
+  }
+
+  /* The stuck Tournaments header rises one pixel under the top bar: at 3.75x density the
+     rounding seam between them otherwise shows a sliver of the rows scrolling beneath. */
+  :not(#_) .me-sticky { top: -1px; border-top: 1px solid #0b0b0c; }
+
+  /* Cards and section headers: a light top edge instead of smoky shadows and coloured glows. */
+  :not(#_) :is(
+    .me-row, .me-row:active, .me-hero, .me-tile, .me-prize, .me .series-chip.has-art,
+    .phome .p-jump, .phome .p-rail-card, .phome .p-table, .phome .p-casino-row,
+    .phome .p-actions button, .phome .p-hero, .phome .p-jackpot, .mc-row, .mc-hero
+  ) {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07);
+  }
+  :not(#_) .phome .p-head::before, :not(#_) .me-sticky .me-head::before {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06);
+  }
+  /* Selected tiles and tools keep a crisp gold ring. */
+  :not(#_) :is(.me-tile.on, .me-sticky .me-tool.on, .me .series-chip.has-art.on) {
+    box-shadow: 0 0 0 1px var(--ph-gold);
+  }
+
+  /* Pulses and glows that smear cards and numbers. */
+  :not(#_) .me-row, :not(#_) .phome .p-jump-go, :not(#_) .me-title.banner-gold { animation: none; }
+  :not(#_) .p-wallet b, :not(#_) .mobile-nav-item.on .mobile-nav-label, :not(#_) .me-row .me-clock strong { text-shadow: none; }
+  :not(#_) .me-prize b { filter: none; }
+
+  /* Home rail: the artwork at full brightness above a solid caption. */
+  :not(#_) .phome .p-rail-art::before { content: none; }
+  :not(#_) .phome .p-rail-copy {
+    background: #141016; border-color: rgba(242, 196, 92, .35);
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+    box-shadow: none;
+  }
+  :not(#_) .phome .p-rail-copy b { background: none; color: #ffe2a6; -webkit-text-fill-color: #ffe2a6; }
+  :not(#_) .phome .p-rail-copy::after {
+    background: transparent; border: 1.5px solid var(--brand-gold-edge); color: var(--brand-gold-text);
+    box-shadow: none;
+  }
+
+  /* Small marks: the filter darkens fills but keeps borders, so draw them as rings. */
+  :not(#_) .phome .p-live-dot {
+    box-sizing: border-box; background: transparent; border: 3.5px solid #ff4d5e;
+    box-shadow: none; animation: none;
+  }
+  :not(#_) .phome .p-table i, :not(#_) .phome .p-casino-row i {
+    background: transparent; border: 1.5px solid var(--brand-gold-edge); color: var(--brand-gold-text);
+  }
+
+  /* Secondary text one step brighter, so nothing reads as fog. */
+  :not(#_) .phome .p-table small, :not(#_) .phome .p-casino-row small,
+  :not(#_) .mobile-nav-label, :not(#_) .mc-hero em, :not(#_) .slots-ticker-empty { color: #d4cfc4; }
+  :not(#_) .mobile-nav-item.on .mobile-nav-label { color: var(--brand-gold-text); }
+
+  /* Event title labels: outlined, never filled, so the night filter cannot muddy them. */
+  :not(#_) .me-title.banner-gold {
+    background: rgba(245, 181, 42, .12); border: 1.5px solid var(--brand-gold-edge);
+    color: var(--brand-gold-text); box-shadow: none;
+  }
+  :not(#_) .me-title.banner-red {
+    background: rgba(216, 43, 51, .18); border: 1.5px solid #e0444c;
+    color: #fff; box-shadow: none;
+  }
+}

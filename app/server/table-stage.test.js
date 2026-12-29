@@ -104,7 +104,7 @@ test('portrait seat layouts (GGPoker mobile): hero in the bottom-left corner, th
 
 test('the table page draws every table piece inside the stage', () => {
   const src = read('src/pages/TablePage.tsx');
-  assert.match(src, /className=\{`table-stage stage-\$\{stage\.mode\}\$\{stage\.short \? ' stage-short' : ''\}`\}/);
+  assert.match(src, /className=\{`table-stage stage-\$\{stage\.mode\}\$\{stage\.short \? ' stage-short' : ''\}\$\{stage\.fitted \? ' stage-fit' : ''\}\$\{stage\.desktop \? ' stage-desktop' : ''\}`\}/);
   assert.match(src, /seatLayout\(/);
   assert.match(src, /className="table-watermark stage-mark"/, 'live brand mark: the skins carry no baked text');
   assert.doesNotMatch(src, /const POS6 =/, 'old screen-percent seat tables are gone');

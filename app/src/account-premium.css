@@ -104,7 +104,9 @@
 .txp-pager button { min-width: 44px; }
 .ma .ma-wallet-top button { min-height: 44px; color: #e6c785 !important; }
 .ma :is(.ma-balance small,.ma-wallet-row small,.ma-row-copy small) { color: #bcb8af; }
-.ma :is(.ma-cashier,.ma-cta) { background: linear-gradient(135deg,#f2dba8,#d8b36b) !important; color: #211a0e !important; box-shadow: none; }
+/* Brand colours (brand-colors.css): gold outline for Cashier, red pill for the main call to action. */
+.ma .ma-cashier { background: var(--brand-gold-wash) !important; border: 1.5px solid var(--brand-gold-edge); color: var(--brand-gold-text) !important; box-shadow: none; }
+.ma .ma-cta { --op-fill: red; background: var(--brand-red) !important; color: #fff !important; box-shadow: none; }
 @media (max-width:420px) {
   .wallet-cards { grid-template-columns: 1fr; }
   .txp-tabs { grid-template-columns: repeat(2,minmax(0,1fr)); }
@@ -130,7 +132,6 @@
 .marketplace :is(.mp-modal-heading > p,.mp-modal .mp-feature-list li,.mp-modal-signin > p) { font-size: 14px; color: #bcb8af; }
 :is(.platform-workspace,.marketplace) .mp-button { white-space: normal; text-align: center; }
 @media (max-width:620px) {
-  :is(.org-page,.org-modal) .org-profile-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
   :is(.org-page,.org-modal) .org-requests article { grid-template-columns: auto minmax(0,1fr); }
   :is(.org-page,.org-modal) .org-modal { padding: 22px 18px; }
   :is(.org-page,.org-modal) .org-profile-head h2 { font-size: 26px; overflow-wrap: anywhere; }
@@ -179,3 +180,5 @@
 .platform-workspace[data-workspace="organiser"] :is(.club-shelf,.ow-card,.mp-account-panel,.ow-tabs) { background: #101010; border-color:#353535; }
 .platform-workspace[data-workspace="organiser"] .club-shelf li { background-color:#171717; }
 .platform-workspace[data-workspace="organiser"] .club-payments header { background: #101010; }
+.mp-account-panel .mp-charge-note { font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.mp-account-panel .mp-charge-note.is-short { color: #ebc6c1; }

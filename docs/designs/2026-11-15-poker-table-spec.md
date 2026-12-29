@@ -13,7 +13,7 @@
 
 ## Context for a fresh reader
 
-DanGG (dangg.live) is a play-money online poker site styled on GGPoker / KKPoker,
+OpenPlayers (openplayers.live) is a play-money online poker site styled on GGPoker / KKPoker,
 phone first. Chips are play money; there is no real-money path. Bots fill seats.
 This document states how one table **must** behave. It is the yardstick for a
 review of the live code: every place the code does not do what a rule says, or a

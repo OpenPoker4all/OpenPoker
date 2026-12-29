@@ -1,4 +1,4 @@
-# DanGG — Play-Money Poker Room (desktop app and dangg.live)
+# DanGG — Play-Money Poker Room (desktop app and openplayers.live)
 
 *   **Author:** Dan Semenescu
 *   **Status:** Accepted — amended 2026-11-13 for the public deployment
@@ -8,7 +8,7 @@
 
 *   **What exists today:** a signed Electron app at `~/Applications/DanGG.ro.app`,
     a Node/SQLite/WebSocket server, a React renderer, original DanGG assets, the
-    public deployment at dangg.live, and the reverse-engineering record in
+    public deployment at openplayers.live, and the reverse-engineering record in
     the current OpenPoker/DanGG design docs (legacy reverse-engineering notes removed).
 *   **What this document decides:** the system boundaries, authoritative state,
     ledger and game invariants, trust boundaries, and the rules a future change
@@ -26,7 +26,7 @@
 The original scope below was a loopback-only desktop clone. Since 2026-11-11 the same server also
 runs publicly. Where this amendment and older text disagree, the amendment wins.
 
-*   **Hosting**: `https://dangg.live` on the Dexter droplet, behind the shared Traefik v3 edge with
+*   **Hosting**: `https://openplayers.live` (launched at `dangg.live`, which now redirects) on the Dexter droplet, behind the shared Traefik v3 edge with
     Let's Encrypt TLS and HSTS (see `deploy/README.md`, `deploy/DNS.md`). The container binds
     `127.0.0.1:5198` on the host; only Traefik reaches it. The desktop app can still run its own
     loopback server or point at the public one (`GGPOKER_SERVER_URL`).

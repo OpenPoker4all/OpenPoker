@@ -70,7 +70,8 @@ test('admin delete of a registering event refunds every registrant exactly once'
   const a = await player('refund_del_a', 'refund-del');
   const b = await player('refund_del_b', 'refund-del');
   await upsert({ id: 'refund-del', delete: true });
-  assert.equal(row('refund-del'), undefined, 'row deleted');
+  const { enabled, status, entrants } = row('refund-del');
+  assert.deepEqual({ enabled, status, entrants }, { enabled: 0, status: 'cancelled', entrants: 0 }, 'archived, so its refunds stay traceable');
   assert.equal(await srv.balance(a.token), a.start);
   assert.equal(await srv.balance(b.token), b.start);
   assert.equal(refunds('refund-del').length, 2);

@@ -204,6 +204,17 @@ test('daily integrity audit flags prize/bounty leaks, undelivered satellite seat
   db.close();
 });
 
+test('daily integrity audit accepts a spare seat turned into a value ticket and flags one left unusable', () => {
+  const nowMs = Date.UTC(2026, 11, 10, 12, 5, 0);
+  const { db } = makePrizeAuditDb(nowMs);
+  const setSpare = (status) => db.prepare("UPDATE satellite_target_receipts SET status=? WHERE source_tournament_id='play-rotation-101' AND user_id=2").run(status);
+  const flagged = () => runDailyIntegrityAudit(db, { nowMs }).anomalies.some((a) => a.code === 'satellite_seat_undelivered');
+  setSpare('converted');
+  assert.equal(flagged(), false);
+  setSpare('already_registered');
+  assert.equal(flagged(), true);
+});
+
 test('daily integrity audit scopes recurring house tournaments and satellites to their current run only', () => {
   const nowMs = Date.UTC(2026, 11, 10, 12, 5, 0);
   const { db } = makePrizeAuditDb(nowMs);

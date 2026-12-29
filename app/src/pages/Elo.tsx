@@ -1,9 +1,12 @@
+import { localShort } from '../lib/serverTime';
 import { useEffect, useState } from 'react';
 import { PageShell } from '../components/PageShell';
 import { Avatar } from '../components/Avatar';
 import { useApp } from '../lib/store';
 import { api } from '../lib/api';
 import { appLocale } from '../lib/appLocale';
+
+const GAME_NAMES: Readonly<Record<string, string>> = { all: 'All', holdem: "Hold'em", omaha: 'PLO', shortdeck: 'Short Deck', rush: 'Fast Fold' };
 
 function tier(elo: number) {
   if (elo >= 2000) return { name: 'Diamond', color: '#8fd6ff', next: 2200 };
@@ -16,16 +19,16 @@ function tier(elo: number) {
 
 export function Elo() {
   const { user, navigate, toast } = useApp();
-  const [data, setData] = useState<{ leaders: any[]; me: any }>({ leaders: [], me: null });
+  const [data, setData] = useState<{ leaders: any[]; rated?: number; me: any }>({ leaders: [], me: null });
   const [game, setGame] = useState('all');
   const challenge = location.hash.includes('challenge=1');
   useEffect(() => { api.elo(game).then(setData).catch(() => {}); }, [game]);
   const myElo = data.me?.elo ?? user?.elo ?? 1000;
   const t = tier(Number(myElo));
   const leaders = data.leaders || [];
-  const myRank = data.me?.rank || leaders.findIndex((l) => l.id === user?.id) + 1 || 0;
+  const myRank = data.me?.rank || 0;
   return (
-    <PageShell activeTop="poker">
+    <PageShell activeTop="account">
       <div className="page">
         <div className="between" style={{ alignItems: 'flex-end', flexWrap: 'wrap', gap: 10 }}>
           <div>
@@ -36,7 +39,7 @@ export function Elo() {
         </div>
 
         <div className="elo-tabs">
-          {([['all', 'All'], ['holdem', "Hold'em"], ['omaha', 'PLO'], ['shortdeck', 'Short Deck'], ['rush', 'Fast Fold']] as const).map(([id, label]) => (
+          {Object.entries(GAME_NAMES).map(([id, label]) => (
             <button key={id} className={game === id ? 'on' : ''} onClick={() => setGame(id)}>{label}</button>
           ))}
         </div>
@@ -62,12 +65,12 @@ export function Elo() {
           <div className="elo-copy">
             <small>{t.name} division</small>
             <h2>{user?.nick || 'Guest'}</h2>
-            <p>{myRank ? `Rank #${myRank} in the local ladder` : 'Complete a cash-table hand to enter the ladder.'}</p>
+            <p>{myRank ? `Rank #${myRank.toLocaleString(appLocale())} in the local ladder` : 'Complete a cash-table hand to enter the ladder.'}</p>
             <div className="elo-track"><i style={{ width: `${Math.min(100, Math.max(4, ((Number(myElo) - (t.next - 200)) / 200) * 100))}%`, background: t.color }} /></div>
-            <span className="muted small">Next division at {t.next} ELO</span>
+            <span className="muted small">Next division at {t.next.toLocaleString(appLocale())} ELO</span>
           </div>
           <div className="elo-kpis">
-            <div><b>{leaders.length}</b><span>rated players</span></div>
+            <div><b>{(data.rated ?? leaders.length).toLocaleString(appLocale())}</b><span>rated players</span></div>
             <div><b>K 24</b><span>rating factor</span></div>
             <div><b>±30</b><span>max change</span></div>
           </div>
@@ -78,7 +81,7 @@ export function Elo() {
             <div key={l.id} className="card" style={{ textAlign: 'center', borderColor: i === 0 ? '#6b5320' : '#2a2a2a' }}>
               <div style={{ fontSize: 26 }}>{['🥇', '🥈', '🥉'][i]}</div>
               <div style={{ margin: '8px auto', width: 54 }}><Avatar name={l.nick} src={l.avatar} size={54} /></div>
-              <b style={{ color: '#fff' }}>{l.nick}</b>
+              <b style={{ color: '#fff' }}>{!!l.isBot && <span className="bot-badge" title="Computer player">BOT</span>}{l.nick}</b>
               <div style={{ color: tier(Number(l.elo)).color, fontWeight: 900, fontFamily: 'var(--head-font)' }}>{Number(l.elo).toLocaleString(appLocale())} ELO</div>
               <span className="muted small">{tier(Number(l.elo)).name}</span>
             </div>
@@ -94,7 +97,7 @@ export function Elo() {
                 {leaders.map((l, i) => (
                   <tr key={l.id} style={l.id === user?.id ? { background: '#2a2311' } : undefined}>
                     <td>{i + 1}</td>
-                    <td><div className="row"><Avatar name={l.nick} src={l.avatar} size={22} />{l.nick}</div></td>
+                    <td><div className="row"><Avatar name={l.nick} src={l.avatar} size={22} />{!!l.isBot && <span className="bot-badge" title="Computer player">BOT</span>}{l.nick}</div></td>
                     <td style={{ color: tier(Number(l.elo)).color }}>{tier(Number(l.elo)).name}</td>
                     <td className="gold">{Number(l.elo).toLocaleString(appLocale())}</td>
                   </tr>
@@ -107,9 +110,9 @@ export function Elo() {
             <div className="panel-title">Recent rating changes</div>
             {(data.me?.history || []).length ? (data.me.history as any[]).map((h, i) => (
               <div key={i} className="kv elo-history-row">
-                <span>{h.created_at?.slice(5, 16)}{h.game && h.game !== 'all' ? ` · ${h.game}` : ''}</span>
+                <span>{localShort(h.created_at)}{h.game && h.game !== 'all' ? ` · ${GAME_NAMES[h.game] ?? h.game}` : ''}</span>
                 <b style={{ color: h.delta >= 0 ? '#9fd8b0' : '#e08b8b' }}>{h.delta >= 0 ? '+' : ''}{h.delta}</b>
-                <span className="muted small">{h.before} → {h.after}</span>
+                <span className="muted small">{Number(h.before).toLocaleString(appLocale())} → {Number(h.after).toLocaleString(appLocale())}</span>
               </div>
             )) : <p className="muted small">No settled hands yet. Play a cash hand to start your history.</p>}
             <div className="panel-title" style={{ marginTop: 16 }}>How ELO works</div>
@@ -118,7 +121,7 @@ export function Elo() {
             </p>
             <div className="panel-title" style={{ marginTop: 16 }}>Divisions</div>
             {[['Rookie', 0, 1200], ['Bronze', 1200, 1400], ['Silver', 1400, 1600], ['Gold', 1600, 1800], ['Platinum', 1800, 2000], ['Diamond', 2000, 2200]].map(([name, lo, hi]) => (
-              <div key={String(name)} className="kv"><span>{name}</span><b>{Number(lo)}–{Number(hi)}</b></div>
+              <div key={String(name)} className="kv"><span>{name}</span><b>{Number(lo).toLocaleString(appLocale())}–{Number(hi).toLocaleString(appLocale())}</b></div>
             ))}
           </div>
         </div>

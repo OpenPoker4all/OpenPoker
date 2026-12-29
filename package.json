@@ -3,6 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "description": "Local OpenPoker contributor commands",
+  "homepage": "https://openplayers.live",
+  "repository": { "type": "git", "url": "git+https://github.com/OpenPoker4all/OpenPoker.git" },
   "license": "AGPL-3.0-only",
   "bin": { "openpoker": "openpoker.mjs" },
   "engines": { "node": ">=26" }

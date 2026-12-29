@@ -1,0 +1,48 @@
+name: Bug report
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: This issue will be public. Leave out passwords, email addresses and payment details.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Say what you expected as well. Screenshots help.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the lobby
+        2. Join a Hold'em table
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where did it happen?
+      options:
+        - OpenPlayers.live in a browser
+        - OpenPlayers.live on a phone
+        - Desktop app
+        - Local copy or sandbox
+        - Self-hosted server
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The browser and device, plus the commit if you run your own copy.
+      placeholder: Chrome 143 on Android 16
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error messages
+      description: Remove tokens and personal data first.
+      render: text

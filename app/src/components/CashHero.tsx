@@ -13,7 +13,7 @@ function slidesFor(jackpot: number): readonly Slide[] {
     { art: 'cash-plo.webp', kicker: 'Cash games', title: 'Pot-Limit Omaha', sub: 'Four cards. Bigger pots.', tab: 'plo' },
     { art: '/assets/ui/promos/promo-allin.webp', kicker: 'All-in or Fold', title: 'All-in or Fold', sub: 'Shove or fold, nothing in between.', tab: 'aof' },
     { art: 'cash-holdem.webp', kicker: "6+ Hold'em", title: 'Short Deck', sub: 'Flush beats full house. 36-card action.', tab: 'short' },
-    { art: 'cash-badbeat.webp', kicker: 'Bad Beat Jackpot', title: playMoney(jackpot), sub: "Lose with quad 8s or better in Hold'em and the table shares it", tab: 'holdem' },
+    { art: 'cash-badbeat.webp', kicker: 'Bad Beat Jackpot', title: playMoney(jackpot), sub: "Play Money, house-funded. Lose with quad 8s or better in Hold'em and the table shares it", tab: 'holdem' },
   ];
 }
 

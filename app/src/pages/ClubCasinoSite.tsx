@@ -8,8 +8,11 @@ import { casinoPluginMeta } from '../lib/casinoPlugins';
 import { organizersApi } from '../lib/organizers-api';
 import { useApp } from '../lib/store';
 import { tenantApi, clubCasinoShareUrl, type TenantCasino } from '../lib/tenant-api';
-import { copyToClipboard } from '../lib/clipboard';
+import { onClubHost, routeAsksInstall } from '../lib/clubLink';
+import { cashGameLabel } from '../lib/cashGameLabel';
+import { ClubAppInstall, ClubAppInvite, ClubShareButton } from '../components/ClubAppInstall';
 import { appLocale } from '../lib/appLocale';
+import { quotedRakeQuery, tableRakeLabel } from '../lib/tableRake';
 import '../tenant-hub.css';
 
 const usd = (cents: number) =>
@@ -36,6 +39,8 @@ function eventTime(value: string) {
 function CrownSpotlight({ casino, now }: { casino: TenantCasino; now: number }) {
   const event = casino.liveTournaments?.find(t => t.clubInvite && t.status === 'registering');
   const board = casino.crownBoard;
+  const champions = casino.crownChampions || [];
+  const [limit, setLimit] = useState(5);
   const { navigate } = useApp();
   const [expanded, setExpanded] = useState(false);
   const seconds = event ? Math.ceil((Date.parse(event.start_at) - now) / 1000) : 0;
@@ -61,15 +66,27 @@ function CrownSpotlight({ casino, now }: { casino: TenantCasino; now: number }) 
           onClick={() => setExpanded(!expanded)}>{expanded ? 'Show podium' : 'Show top ' + board.places.length}</button>}
       </> : <p>The top 10 appear here after the first final table finishes.</p>}
     </div>
+    <section className="crown-hall" aria-label="Hall of Champions">
+      <h3>Hall of Champions</h3>
+      {champions.length ? <>
+        <ol>{champions.slice(0,limit).map(({start,nick}) => <li key={start}>
+          <span aria-hidden="true">♛</span><bdi>{nick}</bdi>
+          <time dateTime={start}>{new Date(start).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'Europe/Bucharest'})}</time>
+        </li>)}</ol>
+        {champions.length > 5 && <button type="button" className="th-btn" aria-expanded={limit > 5}
+          onClick={()=>setLimit(limit >= champions.length ? 5 : limit+10)}>
+          {limit >= champions.length ? 'Show latest five' : 'Earlier champions'}
+        </button>}
+      </> : <p>Win Sunday Crown to earn a permanent profile badge and a place here.</p>}
+    </section>
   </section>;
 }
 
 export function ClubCasinoSite({ slug }: { slug: string }) {
-  const { user, navigate } = useApp();
+  const { user, navigate, route } = useApp();
   const [casino, setCasino] = useState<TenantCasino | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
-  const [copied, setCopied] = useState(false);
   const [joinBusy, setJoinBusy] = useState(false);
   const [joinNotice, setJoinNotice] = useState('');
 
@@ -92,7 +109,7 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
     return () => { live = false; };
   }, [slug, user?.id]);
 
-  const hasCrown = Boolean(casino?.crownBoard || casino?.liveTournaments?.some(t => t.clubInvite));
+  const hasCrown = Boolean(casino?.crownChampions != null || casino?.crownBoard || casino?.liveTournaments?.some(t => t.clubInvite));
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     if (!hasCrown) return;
@@ -117,8 +134,17 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
     return () => { active = false; window.clearInterval(timer); };
   }, [hasCrown, slug, user?.id, joinBusy, loading, casino?.ownerId, casino?.membershipStatus]);
 
+  // The browser tab names the club, as the server does on the club's own link.
+  useEffect(() => {
+    if (!casino?.name) return;
+    const previous = document.title;
+    document.title = `${casino.name} · Poker club`;
+    return () => { document.title = previous; };
+  }, [casino?.name]);
+
   const isOwner = Boolean(user && casino && user.id === casino.ownerId);
   const chipUnit = casino?.chipUnit || 'PTS';
+  const memberCount = casino?.memberCount ?? 0;
   const resolvedBadge = casino ? (casino.badge || fallbackClubBadge(casino.ownerId, casino.name)) : null;
   const palette = resolvedBadge ? (BADGE_PALETTE_MAP[resolvedBadge.palette] || BADGE_PALETTE_MAP.gold) : BADGE_PALETTE_MAP.gold;
   const themeStyle = {
@@ -133,16 +159,6 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
   const cashTables = (casino?.liveTables || []).filter((t) => t.game !== 'spingold');
   const spinTables = (casino?.liveTables || []).filter((t) => t.game === 'spingold');
 
-  const copyLink = async () => {
-    if (!shareUrl) return;
-    if (await copyToClipboard(shareUrl)) {
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } else {
-      setJoinNotice(`Share link: ${shareUrl}`);
-    }
-  };
-
   const quickKnock = async () => {
     if (!casino || joinBusy) return;
     if (!user || user.is_guest) {
@@ -153,7 +169,7 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
     setJoinNotice('');
     try {
       const res = await organizersApi.knock(casino.ownerId, '');
-      setCasino((prev) => prev ? { ...prev, membershipStatus: res.status as TenantCasino['membershipStatus'] } : prev);
+      setCasino((prev) => prev?.ownerId === casino.ownerId ? { ...prev, membershipStatus: res.status as TenantCasino['membershipStatus'] } : prev);
       setJoinNotice(res.status === 'approved' ? 'You are now a member of this club.' : 'Membership request sent to the club owner.');
     } catch (e) {
       setJoinNotice(e instanceof Error ? e.message : 'Could not send request.');
@@ -165,6 +181,16 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
   return (
     <PageShell activeTop="organizers" title={casino?.name || 'Club Casino'}>
       <main className="page th-shell op-club-site" style={themeStyle} aria-label="Organizer Casino Website">
+        <nav className="th-actions" aria-label="Club navigation">
+          <button type="button" className="th-btn" onClick={() => navigate('/?play=1')}>Explore OpenPlayers</button>
+          {user?.clubs && user.clubs.length > 1 && (
+            <select className="th-btn" aria-label="Switch Club" disabled={joinBusy} value={slug}
+              onChange={event => navigate('/c/' + event.target.value)}>
+              {!user.clubs.some(c => c.slug === slug) && <option value={slug}>My Clubs</option>}
+              {user.clubs.map(c => <option key={c.slug} value={c.slug}>{c.name}</option>)}
+            </select>
+          )}
+        </nav>
         {loading ? (
           <section className="th-hero"><div><p className="th-eyebrow">OPENPLAYERS CASINO</p><h1>Loading casino…</h1></div></section>
         ) : error || !casino ? (
@@ -205,59 +231,62 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
               <ClubScene art="casino-games/casino-holdem" />
               <div className="th-hero-main">
                 <div className="th-hero-brand">
-                  <ClubChipBadge badge={resolvedBadge} organizerId={casino.ownerId} clubName={casino.name} size={46} />
-                  <Avatar name={casino.ownerNick} src={casino.ownerAvatar} size={38} />
-                  <div>
-                    <p className="th-eyebrow">OPENPLAYERS CLUB{casino.country ? ` · ${casino.country}` : ''}</p>
-                    <span className="th-section-sub">Hosted by {casino.ownerNick}</span>
+                  <ClubChipBadge badge={resolvedBadge} organizerId={casino.ownerId} clubName={casino.name} size={56} />
+                  <div className="club-id">
+                    <p className="th-eyebrow">POKER CLUB{casino.country ? ` · ${casino.country}` : ''}</p>
+                    <span className="club-host"><Avatar name={casino.ownerNick} src={casino.ownerAvatar} size={20} />Hosted by {casino.ownerNick}</span>
                   </div>
+                  {!isOwner && <ClubShareButton clubName={casino.name} shareUrl={shareUrl} />}
                 </div>
                 <h1>{casino.name}</h1>
                 <p>{casino.description || `Welcome to ${casino.name}. Play club cash tables, Spin & Go, and private tournaments using ${chipUnit} Cash Chips.`}</p>
-                <div className="th-pills">
-                  <span className="th-pill th-pill-accent">{chipUnit} Cash Chips</span>
-                  <span className="th-pill">{(casino.memberCount ?? 0).toLocaleString(appLocale())} {(casino.memberCount ?? 0) === 1 ? 'member' : 'members'}</span>
-                  <span className="th-pill">{casino.entryFeeCents ? `${usd(casino.entryFeeCents)} entry` : 'Free request'}</span>
-                  {casino.reputation?.votes ? (
-                    <span className="th-pill">★ {casino.reputation.stars}/5 ({casino.reputation.votes})</span>
-                  ) : null}
-                  {isOwner && <span className="th-pill th-pill-accent">Owner</span>}
-                  {!isOwner && casino.membershipStatus === 'approved' && <span className="th-pill th-pill-accent">Approved Member</span>}
-                  {!isOwner && casino.membershipStatus === 'pending' && <span className="th-pill">Request Pending</span>}
-                </div>
-                {casino.chipUnitNote && <p style={{ marginTop: 8, fontSize: 12 }}>{casino.chipUnitNote}</p>}
-                <div className="th-share-row">
-                  <span className="th-url-pill">{shareUrl.replace(/^https?:\/\//, '')}</span>
-                  <button type="button" className="th-copy-btn" aria-label="Copy Casino Link" onClick={() => void copyLink()}>
-                    {copied ? 'Copied ✓' : 'Copy link'}
-                  </button>
-                </div>
-                {joinNotice && <p role="status" style={{ marginTop: 10, color: '#86efac', fontSize: 13 }}>{joinNotice}</p>}
+                <ul className="club-stats" aria-label="The club at a glance">
+                  <li><b>{cashTables.length.toLocaleString(appLocale())}</b>{cashTables.length === 1 ? 'table open' : 'tables open'}</li>
+                  <li><b>{memberCount.toLocaleString(appLocale())}</b>{memberCount === 1 ? 'member' : 'members'}</li>
+                  <li><b>{casino.entryFeeCents ? usd(casino.entryFeeCents) : 'Free'}</b>{casino.entryFeeCents ? 'entry' : 'to join'}</li>
+                </ul>
+                {(isOwner || casino.membershipStatus === 'approved' || casino.membershipStatus === 'pending' || Boolean(casino.reputation?.votes)) && (
+                  <div className="th-pills">
+                    {isOwner && <span className="th-pill th-pill-accent">Owner</span>}
+                    {!isOwner && casino.membershipStatus === 'approved' && <span className="th-pill th-pill-accent">Approved Member</span>}
+                    {!isOwner && casino.membershipStatus === 'pending' && <span className="th-pill">Request Pending</span>}
+                    {casino.reputation?.votes ? <span className="th-pill">★ {casino.reputation.stars}/5 ({casino.reputation.votes})</span> : null}
+                  </div>
+                )}
+                {joinNotice && <p role="status" className="club-join-notice">{joinNotice}</p>}
               </div>
-              <div className="th-actions">
+              <div className="th-actions club-actions">
                 {isOwner ? (
                   <>
                     <button type="button" className="th-btn th-btn-primary" onClick={() => navigate('/organiser')}>Manage my club</button>
-                    <button type="button" className="th-btn" onClick={() => navigate('/organiser?tab=my-casino')}>Edit club</button>
+                    <div className="club-actions-row">
+                      <button type="button" className="th-btn" onClick={() => navigate('/organiser?tab=my-casino')}>Edit club</button>
+                      <button type="button" className="th-btn" onClick={() => navigate('/cashier?tab=clubs')}>Club Cashier</button>
+                    </div>
                   </>
                 ) : casino.membershipStatus === 'approved' ? (
-                  <button type="button" className="th-btn th-btn-primary" onClick={() => navigate(`/organizers?club=${casino.ownerId}`)}>Club Hub &amp; Rating →</button>
-                ) : !casino.entryFeeCents && casino.membershipStatus !== 'pending' ? (
                   <>
-                    <button type="button" className="th-btn th-btn-primary" disabled={joinBusy} onClick={() => void quickKnock()}>
-                      {joinBusy ? 'Sending…' : 'Request to join for free'}
-                    </button>
-                    <button type="button" className="th-btn" onClick={() => navigate(`/organizers?club=${casino.ownerId}`)}>View entry options</button>
+                    <button type="button" className="th-btn th-btn-primary" onClick={() => showClubSection('club-tables')}>Play at the club tables</button>
+                    <div className="club-actions-row">
+                      <button type="button" className="th-btn" onClick={() => navigate('/cashier?tab=clubs')}>Club Cashier</button>
+                      <button type="button" className="th-btn" onClick={() => navigate(`/organizers?club=${casino.ownerId}`)}>Club hub</button>
+                    </div>
                   </>
+                ) : casino.membershipStatus === 'pending' ? (
+                  <button type="button" className="th-btn" onClick={() => navigate(`/organizers?club=${casino.ownerId}`)}>Club hub</button>
+                ) : !casino.entryFeeCents ? (
+                  <button type="button" className="th-btn th-btn-primary" disabled={joinBusy} onClick={() => void quickKnock()}>
+                    {joinBusy ? 'Sending…' : 'Request to join for free'}
+                  </button>
                 ) : (
                   <button type="button" className="th-btn th-btn-primary" onClick={() => navigate(`/organizers?club=${casino.ownerId}`)}>
-                    {casino.membershipStatus === 'pending' ? 'Request Pending' : `Join Club (${usd(casino.entryFeeCents || 100)}) →`}
+                    {`Join Club (${usd(casino.entryFeeCents || 100)}) →`}
                   </button>
                 )}
-                <button type="button" className="th-btn" onClick={() => navigate('/cashier?tab=clubs')}>Club Cashier</button>
-                <button type="button" className="th-btn" onClick={() => navigate('/organizers')}>All Clubs</button>
+                <ClubAppInstall clubName={casino.name} shareUrl={shareUrl} onClubHost={onClubHost(shareUrl)} spotlight={routeAsksInstall(route)} />
               </div>
             </header>
+            {isOwner && <ClubAppInvite clubName={casino.name} shareUrl={shareUrl} />}
             <nav className="club-jump" aria-label="Club sections">
               <button onClick={() => showClubSection('club-tables')}>Cash tables</button>
               <button onClick={() => showClubSection('club-events')}>Tournaments</button>
@@ -270,6 +299,7 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
                 <span>{chipUnit} Cash Chips</span>
                 <h2 tabIndex={-1} id="club-tables">Cash tables</h2>
                 <p>{cashTables.length} {cashTables.length === 1 ? 'table' : 'tables'} open</p>
+                {casino.chipUnitNote && <p className="club-chip-note">{casino.chipUnitNote}</p>}
               </div>
               {!cashTables.length ? (
                 <div className="th-card club-empty">
@@ -282,12 +312,12 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
                     <article key={t.id} className="th-card">
                       <h3>{t.name}</h3>
                       <dl className="th-kv">
-                        <div><dt>Game</dt><dd>{t.game === 'holdem' ? "Hold’em" : t.game.toUpperCase()}</dd></div>
+                        <div><dt>Game</dt><dd>{cashGameLabel(t.game)}</dd></div>
                         <div><dt>Blinds</dt><dd>{t.sb}/{t.bb} {chipUnit}</dd></div>
                         <div><dt>Buy-in</dt><dd>{t.min_buyin.toLocaleString(appLocale())}{t.max_buyin > t.min_buyin ? `–${t.max_buyin.toLocaleString(appLocale())}` : ''} {chipUnit}</dd></div>
-                        <div><dt>Table</dt><dd>{t.seats}-max · {t.rake_percent}% (cap {t.rake_cap})</dd></div>
+                        <div><dt>Table</dt><dd>{tableRakeLabel(t.seats, t.rake_percent, t.rake_cap)}</dd></div>
                       </dl>
-                      <button type="button" className="th-btn th-btn-primary" onClick={() => navigate(`/table/${encodeURIComponent(t.id)}`)}>Open table</button>
+                      <button type="button" className="th-btn th-btn-primary" onClick={() => navigate(`/table/${encodeURIComponent(t.id)}${quotedRakeQuery(t.rake_percent, t.rake_cap)}`)}>Open table</button>
                     </article>
                   ))}
                 </div>
@@ -306,7 +336,7 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
                       <h3>{t.name}</h3>
                       <dl className="th-kv">
                         <div><dt>Buy-in</dt><dd>{t.min_buyin.toLocaleString(appLocale())} {chipUnit}</dd></div>
-                        <div><dt>Seats</dt><dd>{t.seats}-max · {t.rake_percent}% rake</dd></div>
+                        <div><dt>Seats</dt><dd>{tableRakeLabel(t.seats, t.rake_percent)}</dd></div>
                       </dl>
                       <button type="button" className="th-btn th-btn-primary" onClick={() => navigate(`/table/${encodeURIComponent(t.id)}`)}>Play Spin &amp; Go</button>
                     </article>
@@ -390,7 +420,7 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
                 <div className="club-game-grid">
                   {games.map(game => (
                     <article key={game.id} className="club-game">
-                      <ProtectedImage src={`/assets/ui/casino-games/${game.id}.webp`} alt="" loading="lazy" />
+                      <ProtectedImage src={casinoPluginMeta(game.id)!.art} alt="" loading="lazy" />
                       <h3>{game.name}</h3>
                       <a className="th-plugin-launch" href={`#${casinoPluginMeta(game.id)!.launchPath}`} aria-label={`Play ${game.name}`}>
                         <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M3 1l11 7-11 7Z" /></svg>

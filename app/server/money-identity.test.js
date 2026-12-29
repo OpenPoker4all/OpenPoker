@@ -69,13 +69,14 @@ test('Play Money cannot be withdrawn and rejected attempts do not touch its ledg
   } finally { await srv.stop(); }
 });
 
-test('lobby occupancy uses demo counts until real seats exist, with bots reported separately', async () => {
+test('private lobby has no players before a join, then reports real bots separately', async () => {
   const srv = await startServer();
   try {
     const token = await register(srv, 'lobby_seat');
     const tableId = await hostTable(srv, token, 'Occupancy Room');
     const idle = (await srv.get('/api/lobby', { token })).data.tables.find((t) => t.id === tableId);
-    assert.ok(idle.players >= 1 && idle.players <= idle.seats, 'an unopened table keeps the original demo count');
+    assert.equal(idle.players, 0);
+    assert.deepEqual(idle.seated, []);
     assert.equal(idle.bots, 0);
     const ws = srv.socket(token);
     await ws.opened;
@@ -194,5 +195,37 @@ test('an Add Chips retry with the same key debits once', async () => {
     assert.equal(debits(), 1, 'replays of the same submission never debit again');
     assert.equal(before - (await srv.balance(token)), 1000);
     await ws.close();
+  } finally { await srv.stop(); }
+});
+
+test('unavailable Club navigation does not prevent sign-in or session refresh', async () => {
+  const srv = await startServer();
+  try {
+    await register(srv, 'offline_clubs');
+    withDb(srv, db => db.exec('ALTER TABLE organizer_club_slugs RENAME TO unavailable_slugs'));
+    const token = await srv.login('offline_clubs', 'secret12');
+    const me = await srv.get('/api/me', {token});
+    assert.equal(me.status, 200);
+    assert.deepEqual(me.data.user.clubs, []);
+    assert.equal(me.data.user.login, 'offline_clubs');
+  } finally { await srv.stop(); }
+});
+
+test('a run of gems does not push Play Money out of the account history', async () => {
+  const srv = await startServer();
+  try {
+    const token = await register(srv, 'gem_collector');
+    const id = await userId(srv, token);
+    assert.equal((await srv.post('/api/cashier/deposit', { token, body: { amount: 5000 }, headers: { 'idempotency-key': 'before-gems' } })).status, 200);
+    withDb(srv, (db) => {
+      const add = db.prepare("INSERT INTO transactions (user_id, kind, amount, balance_after, currency, memo) VALUES (?, 'ocean_gems', 1, 0, 'GEM', 'Ocean Rewards')");
+      db.exec('BEGIN IMMEDIATE');
+      for (let i = 0; i < 150; i += 1) add.run(id);
+      db.exec('COMMIT');
+    });
+    const { transactions } = (await srv.get('/api/cashier', { token })).data;
+    assert.equal(transactions.filter((row) => row.currency === 'GEM').length, 100);
+    assert.ok(transactions.some((row) => row.kind === 'deposit' && row.amount === 5000));
+    assert.ok(!('place' in transactions[0]));
   } finally { await srv.stop(); }
 });

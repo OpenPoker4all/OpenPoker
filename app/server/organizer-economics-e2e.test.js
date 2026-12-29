@@ -2,9 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
-import { startServer } from './test-helpers.js';
+import { openFixtureDb, startServer } from './test-helpers.js';
 
 const BILLING = '/api/marketplace/billing';
 const CHIPS = '/api/marketplace/chips';
@@ -28,7 +26,7 @@ test('organizer tournament economics: 11-chip ticket (10 pool + 1 burned rake), 
     await post('/api/admin/marketplace/billing/credits', admin, { userId: owner.user.id, amountCents: 1540, reference: 'econ-topup' });
     await post(`${BILLING}/subscribe`, owner.token, { role: 'organizer', idempotencyKey: 'econ-sub' });
 
-    db = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'));
+    db = openFixtureDb(srv.dataDir);
     const chipBal = (acct) => db.prepare('SELECT balance FROM organizer_chip_accounts WHERE organizer_id=? AND account_key=?').get(owner.user.id, acct)?.balance || 0;
     const wallet = (u) => chipBal(`wallet:${u.user.id}`);
     assert.equal(wallet(owner), 100000);
@@ -57,6 +55,10 @@ test('organizer tournament economics: 11-chip ticket (10 pool + 1 burned rake), 
       assert.equal(wallet(p), 89, '100 - 11 ticket = 89 Cash Chips');
     }
     assert.equal(chipBal(`event:${created.id}`), 33);
+
+    // An organizer event breaks for five minutes at :55 of every hour and deals no hand meanwhile.
+    // This one has no break, so a run in those minutes still plays past its first hand.
+    db.prepare('UPDATE tournaments SET break_len_min=0 WHERE id=?').run(created.id);
 
     // Trigger tournament start.
     db.prepare('UPDATE tournaments SET start_at=? WHERE id=?').run(new Date(Date.now() - 1000).toISOString(), created.id);
@@ -96,18 +98,32 @@ test('organizer tournament economics: 11-chip ticket (10 pool + 1 burned rake), 
     assert.equal((await srv.get(`${BILLING}/me`, { token: owner.token })).data.balance_cents, 0, '4th bullet metered at 35c -> 0 cents remaining');
 
     // Play out all-in to completion and verify winners receive all 40 Cash Chips while organizer keeps the 4 rake.
+    // All-in every hand ends the event once a short stack loses, but a run of short-stack wins and split pots
+    // can last many hands of about 6 s each and outrun the wait below. After MAX_ALLIN_HANDS hands, everyone
+    // but the chip leader leaves the event: a forfeit that ends it like a bust, with the pool still paid by place.
+    const MAX_ALLIN_HANDS = 3;
     const [tableId] = [...tableIds];
-    const acted = new Set(), left = new Set();
+    const acted = new Set(), left = new Set(), endedHands = new Set(), serverErrors = [];
+    let lastTable = '';
     for (const sock of sockets) {
       sock.ws.on('message', (raw) => {
         const msg = JSON.parse(String(raw));
+        if (msg.type === 'error') serverErrors.push(msg.error);
         if (msg.type !== 'state' || msg.state.id !== tableId) return;
         const s = msg.state;
         const me = s.players.find((pl) => pl.isMe);
         if (!me) return;
-        if (s.street === 'ended' && me.stack === 0 && !me.pendingChips && !left.has(me.id)) {
-          left.add(me.id);
-          sock.send({ type: 'leave_table', tableId });
+        const withChips = s.players.filter((pl) => pl.id != null && pl.stack > 0);
+        lastTable = `hand ${s.handNo} ${s.street}, stacks ${withChips.map((pl) => pl.stack).join('/')}`;
+        if (s.street === 'ended') {
+          endedHands.add(s.handId);
+          const [leader] = [...withChips].sort((a, b) => b.stack - a.stack || a.id - b.id);
+          const busted = me.stack === 0 && !me.pendingChips;
+          const forfeits = endedHands.size >= MAX_ALLIN_HANDS && leader && leader.id !== me.id;
+          if ((busted || forfeits) && !left.has(me.id)) {
+            left.add(me.id);
+            sock.send({ type: 'leave_table', tableId });
+          }
           return;
         }
         const key = `${s.handId}:${s.turnNo}`;
@@ -123,7 +139,7 @@ test('organizer tournament economics: 11-chip ticket (10 pool + 1 burned rake), 
       if (finished === 'completed') break;
       await new Promise((r) => setTimeout(r, 100));
     }
-    assert.equal(finished, 'completed');
+    assert.equal(finished, 'completed', `after ${endedHands.size} hands (${lastTable}); server errors: ${serverErrors.join('; ') || 'none'}`);
 
     // Total Cash Chips: 3 players started with 300, spent 44 (4 tickets), won 40 prize pool -> 296 total (organizer owes 296 instead of 300 -> +4 real-money profit).
     // 4 Cash Chips were burned (4 x 1 fee), organizer wallet = 99,700. 99,700 + 296 + 4 burned = 100,000 exact!
@@ -206,7 +222,7 @@ test('cash table 1% rake with min 1 Cash Chip burn and default-ON first-deal Hou
     assert.equal(billAfter.balance_cents, 0, 'Hour 1 (500c) was auto-deducted on first hand dealt');
     assert.equal(billAfter.cash_usage.paid_hours, 1);
 
-    db = new DatabaseSync(path.join(srv.dataDir, 'ggpoker.db'));
+    db = openFixtureDb(srv.dataDir);
     const burned = db.prepare("SELECT balance FROM organizer_chip_accounts WHERE organizer_id=? AND account_key='burn'").get(owner.user.id)?.balance || 0;
     assert.equal(burned, endedRake, 'cash-table rake is burned');
   } finally {

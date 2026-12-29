@@ -22,15 +22,16 @@ export function dealerBoardShift(disc: Rect, cards: Rect[], gap = DEALER_BOARD_G
 
 /**
  * The step that keeps the dealer disc off the community cards, in px (0 when it covers none). Measured after
- * layout (like placeShownCards), so it holds for any seat count, screen or board count. The step already
- * applied (its CSS translate) is taken off first, so running it again gives the same answer.
+ * layout (like placeShownCards), so it holds for any seat count, screen or board count. The steps already
+ * applied (its CSS translate: this one, and on a desktop table the sideways step off the pot label) are
+ * taken off first, so running it again gives the same answer.
  */
 export function measureDealerShift(stage: HTMLElement): number {
   const disc = stage.querySelector<HTMLElement>('.dealer-btn');
   if (!disc) return 0;
-  const applied = parseFloat(getComputedStyle(disc).translate.split(' ')[1] ?? '') || 0;
+  const [aside, applied] = getComputedStyle(disc).translate.split(' ').map((px) => parseFloat(px) || 0);
   const r = disc.getBoundingClientRect();
-  const home = { left: r.left, right: r.right, top: r.top - applied, bottom: r.bottom - applied };
+  const home = { left: r.left - (aside || 0), right: r.right - (aside || 0), top: r.top - (applied || 0), bottom: r.bottom - (applied || 0) };
   const cards = [...stage.querySelectorAll<HTMLElement>('.table-center .board .pcard, .table-center .multi-boards .pcard')]
     .map((n) => n.getBoundingClientRect())
     .filter((c) => c.width > 0 && c.height > 0);

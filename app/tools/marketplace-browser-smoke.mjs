@@ -369,7 +369,7 @@ async function run() {
   await member.waitForSelector('.mg-publisher-fields', { visible: true });
   await fillField(member, 'Publisher name', 'CI Publisher Company', '.mg-publisher-fields label');
   await selectField(member, 'Profile type', 'company', '.mg-publisher-fields label');
-  await fillField(member, 'NervixPay merchant ID', 'ci-fixture-merchant', '.mg-publisher-fields label');
+  await fillField(member, 'NervixPay merchant ID', '00000000-0000-4000-8000-00000000c1f1', '.mg-publisher-fields label');
   await clickSelector(member, '.mg-publisher-fields button[type="submit"]');
   await waitText(member, '.mg-publisher-account .mg-status', 'Account under review');
   const publisherAccount = await api('/api/marketplace/publisher', { token: memberAuth.token });
@@ -524,7 +524,7 @@ async function run() {
   await member.waitForSelector('#host-dialog-title', { hidden: true });
 
   // Fixture-only evidence: these local API calls do not contact NervixPay or move funds.
-  const paymentProof = { providerOrderId: 'ci-browser-payment-order', merchantId: 'ci-fixture-merchant', network: 'polygon', token: 'USDC', amountBaseUnits: '100000000' };
+  const paymentProof = { providerOrderId: 'ci-browser-payment-order', merchantId: '00000000-0000-4000-8000-00000000c1f1', network: 'polygon', token: 'USDC', amountBaseUnits: '100000000' };
   await api(`/api/admin/marketplace/commerce/orders/${order.id}/payment-binding`, { token: adminToken, method: 'POST', body: paymentProof });
   await api('/api/admin/marketplace/commerce/payments/confirm', { token: adminToken, method: 'POST', body: { ...paymentProof, paymentId: 'ci-browser-payment-receipt', paidAt: new Date().toISOString() } });
   assert.equal((await api('/api/marketplace/publisher', { token: memberAuth.token })).balance.available_cents, 0, 'Commission should consume the reserved credits.');

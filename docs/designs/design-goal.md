@@ -8,8 +8,8 @@ Acceptance source: [replica-gap-analysis.md](replica-gap-analysis.md)
 
 ## Objective
 
-Close the player-visible design and behaviour gaps between DanGG
-(`dangg.live`, this repository) and the installed GGPoker client, using the
+Close the player-visible design and behaviour gaps between OpenPlayers
+(`openplayers.live`, this repository) and the installed GGPoker client, using the
 existing gap analysis as the single checklist, until the P0 set is complete and
 the P1 set has same-viewport evidence.
 

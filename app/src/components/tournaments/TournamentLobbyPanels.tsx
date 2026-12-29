@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react';
 import { type TournamentDetail } from '../../lib/api';
 import { eventPlayMoney, playMoney, playName, tournamentMoney } from '../../lib/tournamentMoney';
-import { formatSatelliteTicket, ordinal, prizeText } from '../../lib/tournamentPrizes';
+import { advertisedPrizePool, formatSatelliteTicket, freerollWithoutPool, NO_POOL_TEXT, ordinal, prizeText } from '../../lib/tournamentPrizes';
 import { cashChips } from '../../lib/organizer-chips-api';
 import { seatFlag } from '../../lib/seatFlag';
 import { gameRules } from '../../lib/gameRules';
@@ -82,6 +82,9 @@ export function PrizePanel({ d, chipEconomy = false, targetName }: { d: Tourname
   if (!d) return <p className="tl-empty">Loading prizes…</p>;
   const preview=d.tournament.flipEntries && d.tournament.flipEntries.goQualifiers==null;
   const fmt = (n: number) => chipEconomy ? cashChips(n) : eventPlayMoney(d.tournament, n);
+  if (freerollWithoutPool(d.tournament, advertisedPrizePool(d.tournament, d.prizePool)) && !d.mysteryPool) return <p className="tl-empty">This freeroll has no prize pool.</p>;
+  // The planned payout table of a cancelled event would promise prizes that are no longer on offer.
+  if (d.tournament.status === 'cancelled') return <p className="tl-empty">{NO_POOL_TEXT}</p>;
   if(d.settledAwards) return <><div className="tl-prize-head"><span>Prize Pool</span><b>{fmt(d.prizePool)}</b><small>Final payouts</small></div>
     <table className="tl-grid"><thead><tr><th>Place</th><th>Player</th><th>Paid</th></tr></thead><tbody>
       {d.settledAwards.map(p=><tr key={p.id}><td>{p.place==null?'—':ordinal(p.place)}</td><td>{p.nick}</td><td className="gold">{fmt(p.amount)}</td></tr>)}
@@ -143,7 +146,7 @@ export function PlayersPanel({ t, d, meId, query, targetName }: { t: any; d: Tou
           <tr key={`${p.id}-${p.rank}`} className={p.id === meId ? 'me' : ''}>
             <td>{(p as any).finish || p.rank || '—'}</td>
             <td className="tl-flag" aria-hidden="true">{seatFlag(p.nick, p.country)}</td>
-            <td>{p.finished&&p.rank===1&&t.mode!=='SATELLITE'&&<a className="tl-result-trophy" href={'#/member/'+p.id} aria-label={'View '+p.nick+' public profile'}><img src="/assets/ui/emblems/emblem-trophy.webp" alt="Winner trophy"/></a>}<a className="tl-member-name" href={'#/member/'+p.id}>{p.nick}</a>{p.flipStatus && <small> · {p.flipStatus}</small>}{p.flightExits?.map(e=><small key={e.flight}> · Out in Flight {String.fromCharCode(64+e.flight)}, hand {e.hand}</small>)}{p.table != null && <small> · T{p.table}</small>}</td>
+            <td>{p.finished&&p.rank===1&&t.mode!=='SATELLITE'&&<a className="tl-result-trophy" href={'#/member/'+p.id} aria-label={'View '+p.nick+' public profile'}><img src="/assets/ui/emblems/emblem-trophy.webp" alt="Winner trophy"/></a>}{p.isBot && <span className="bot-badge" title="Computer player">BOT</span>}<a className="tl-member-name" href={'#/member/'+p.id}>{p.nick}</a>{p.flipStatus && <small> · {p.flipStatus}</small>}{p.flightExits?.map(e=><small key={e.flight}> · Out in Flight {String.fromCharCode(64+e.flight)}, hand {e.hand}</small>)}{p.table != null && <small> · T{p.table}</small>}</td>
             {bounty && <td className="gold">{t.chip_economy ? cashChips(p.bounty ?? t.bounty ?? 0) : eventPlayMoney(t, p.bounty ?? t.bounty ?? 0)}</td>}
             {chips && <td>{p.finished ? '—' : <>{p.stack.toLocaleString(appLocale())} <small>({bigBlinds(p.stack, d)})</small></>}</td>}
             {(flip || results) && <td className={p.finished ? 'gold' : undefined}>{p.finished

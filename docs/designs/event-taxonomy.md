@@ -53,25 +53,14 @@ daily maintenance job before this table grows without bound.
 
 ## Read it
 
-Admin only, restricted to the configured admin network:
+The console's Analytics page counts guests from this table. Players, hands, orders, purchases and renewals are counted
+where they are recorded, for people only. `days` is 7, 30 or 90:
 
 ```bash
-curl -sS "https://dangg.live/api/admin/analytics?days=7" -H "authorization: Bearer <admin token>"
+curl -sS "https://openplayers.live/api/admin/analytics?days=7" -H "authorization: Bearer <admin token>"
 ```
 
-Response:
-
-```json
-{
-  "version": 1,
-  "since": "2026-11-10T00:00:00.000Z",
-  "days": 7,
-  "events": {
-    "guest_joined": { "human": 12, "bot": 0, "total": 12 },
-    "hand_completed": { "human": 340, "bot": 96, "total": 436 }
-  }
-}
-```
+`checkout_started`, `entitlement_activated` and `renewal_completed` are declared but not recorded yet.
 
 ## North-star inputs
 

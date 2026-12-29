@@ -42,8 +42,8 @@ import {
 import { DEAL_VOTE_MS, createMttDeal, expireMttDeal, mttDealAward, mttDealSnapshot, respondMttDeal, settlePendingMttDeal, toggleMttDealOptIn, voidMttDealOnFieldChange } from './mtt-deal.js';
 import { breakState, resumeLevelStart, syncBlindClock } from './tournament-clock.js';
 import { TB_CARD_SECONDS } from './timeBankCards.js';
+import { MAX_FLIGHTS } from './tournament-capacity.js';
 
-export const MAX_FLIGHTS = 24;
 /** The public Go final always plays nine-handed. */
 const GO_FINAL_SEATS = 9;
 
@@ -88,6 +88,9 @@ export class TournamentRoom {
     this.flipBank = [];
     this.goPlaces = 0;
     this.roundDue = null; // null outside the bubble; otherwise flights still owed a deal
+    this.adminPaused = false;
+    this.adminPausedAt = null;
+    this.adminPauseReason = '';
   }
 
   /* ------------------------------ inventory ------------------------------ */
@@ -130,6 +133,7 @@ export class TournamentRoom {
       roundDue: this.roundDue && [...new Set([...this.roundDue, ...this.flights
         .filter(f => this.ops.table(f.id)?.handInProgress()).map(f => f.id)])],
       savedAt: Date.now(),
+      ...(this.adminPaused ? { adminPause: { at: this.adminPausedAt, reason: this.adminPauseReason } } : {}),
       level: Number(this.tournament.level) || 1,
       levelStartedAt: Number(this.tournament.levelStartedAt) || null,
       ...(this.tournament.levelEveryHands ? { levelEveryHands: this.tournament.levelEveryHands, levelHandBase: this.tournament.levelHandBase || 0, levelBase: this.tournament.levelBase || Number(this.tournament.level) || 1 } : {}),
@@ -153,6 +157,7 @@ export class TournamentRoom {
       ...(this.tournament.addonOffered ? { addonOffered: true } : {}),
       ...(this.tournament.fft ? { fft: structuredClone(this.tournament.fft) } : {}),
       ...(this.tournament.unclaimedBounty > 0 ? { unclaimedBounty: this.tournament.unclaimedBounty } : {}),
+      ...(Number.isSafeInteger(this.tournament.oceanKoReserve) && this.tournament.oceanKoReserve !== 0 ? { oceanKoReserve: this.tournament.oceanKoReserve } : {}),
       ...(this.tournament.survivalRollover?.amount > 0 ? { survivalRollover: { ...this.tournament.survivalRollover } } : {}),
       ticketValue: this.tournament.ticketValue ?? null,
       winner: this.winner,
@@ -245,6 +250,7 @@ export class TournamentRoom {
     if (brk?.active) this.tournament.activeBreak = brk;
     this.tournament.level = level;
     this.tournament.levelStartedAt = resumedLevelStart(this.tournament, snapshot, now);
+    if (snapshot.adminPause) this.restoreAdminPause(snapshot, now);
     if (snapshot.levelEveryHands) {
       this.tournament.levelEveryHands = Number(snapshot.levelEveryHands) || 0;
       this.tournament.levelHandBase = Number(snapshot.levelHandBase) || 0;
@@ -262,6 +268,8 @@ export class TournamentRoom {
     // Featured final table: seat pick progress, locked seats and the blind adjustment.
     if (snapshot.fft && typeof snapshot.fft === 'object') this.tournament.fft = structuredClone(snapshot.fft);
     if (Number(snapshot.unclaimedBounty) > 0) this.tournament.unclaimedBounty = Number(snapshot.unclaimedBounty);
+    // Ocean KO: the bounty pool not yet paid out or carried onto a head, owed to the champion.
+    if (Number.isSafeInteger(snapshot.oceanKoReserve)) this.tournament.oceanKoReserve = snapshot.oceanKoReserve;
     if (Number(snapshot.survivalRollover?.amount) > 0) {
       this.tournament.survivalRollover = { amount: Number(snapshot.survivalRollover.amount), places: Number(snapshot.survivalRollover.places) || 1 };
     }
@@ -490,7 +498,7 @@ export class TournamentRoom {
       for (const [i,p] of field.entries()) {
         const flightCount = Math.ceil(field.length / this.seats);
         const t = this.ensureFlight(1 + i % flightCount);
-        const result = t.sit(p,null,p.stack);
+        const result = t.sit({...p,isBot:!!(p.isBot || p.scheduleBot)},null,p.stack);
         if (!result.ok) throw new Error(result.error);
         if (!p.isBot) this.ops.notifyPlayer(p.id,{type:'table_move',tableId:t.cfg.id,reason:repeat?'flip':'go'});
       }
@@ -706,7 +714,49 @@ export class TournamentRoom {
    * scheduled start. Every flight shares the descriptor, so one clock rules all.
    */
   syncLevel(now = Date.now()) {
+    if (this.adminPaused) return Number(this.tournament.level) || 1;
     return syncBlindClock(this.tournament, now);
+  }
+
+  pauseByAdmin(reason = '', now = Date.now()) {
+    if (this.winner) return { ok: false, reason: 'finished' };
+    if (!this.adminPaused) {
+      this.adminPaused = true;
+      this.adminPausedAt = now;
+    }
+    this.adminPauseReason = String(reason || '').trim().slice(0, 500);
+    this.tournament.adminPaused = true;
+    this.tournament.adminPauseReason = this.adminPauseReason;
+    for (const f of this.flights) this.ops.broadcast?.(f.id);
+    return { ok: true, paused: true, pausedAt: this.adminPausedAt, reason: this.adminPauseReason };
+  }
+
+  /** A restart keeps the hold. The clock keeps the time played before the pause, and counts on from the resume. */
+  restoreAdminPause(snapshot, now) {
+    this.adminPaused = true;
+    this.adminPausedAt = now;
+    this.adminPauseReason = String(snapshot.adminPause.reason || '');
+    this.tournament.adminPaused = true;
+    this.tournament.adminPauseReason = this.adminPauseReason;
+    const startedAt = Number(snapshot.levelStartedAt);
+    if (startedAt) this.tournament.levelStartedAt = resumeLevelStart(this.tournament, startedAt, Number(snapshot.adminPause.at), now);
+  }
+
+  resumeByAdmin(now = Date.now()) {
+    if (this.winner) return { ok: false, reason: 'finished' };
+    if (this.adminPaused && Number.isFinite(this.adminPausedAt) && Number.isFinite(this.tournament.levelStartedAt)) {
+      this.tournament.levelStartedAt = resumeLevelStart(this.tournament, this.tournament.levelStartedAt, this.adminPausedAt, now);
+    }
+    this.adminPaused = false;
+    this.adminPausedAt = null;
+    this.adminPauseReason = '';
+    delete this.tournament.adminPaused;
+    delete this.tournament.adminPauseReason;
+    for (const f of this.flights) {
+      this.ops.table?.(f.id)?.maybeStart?.();
+      this.ops.broadcast?.(f.id);
+    }
+    return { ok: true, paused: false };
   }
 
   /**
@@ -741,7 +791,7 @@ export class TournamentRoom {
     const table = this.ops.createTable({ tableId, index, tournament: this.tournament, room: this,
       finalTable: this.finalTable || finalTable, seats: goFinal ? GO_FINAL_SEATS : this.finalTable || finalTable ? this.finalSeats() : this.seats });
     if (!table) return null;
-    table.roomPaused = () => this.dealPaused || this.mttDealHolds() || !!this.reseating;
+    table.roomPaused = () => this.dealPaused || this.mttDealHolds() || !!this.reseating || !!this.adminPaused;
     if (this.goPlaces) table.flip = false;
     table.canDealRound = () => this.canDeal(tableId);
     table.canClearBusts = () => !this.refreshBubble() || this.roundFinished() ||
@@ -861,7 +911,7 @@ export class TournamentRoom {
     if (!this.flipping || this.flipRound !== 1) return;
     for (const {player} of table.occupiedSeats()) {
       if (!player.isBot || this.flipRoster.some(p => p.id === player.id)) continue;
-      this.flipRoster.push({id:player.id, nick:player.nick, isBot:true, stack:table.cfg.max_buyin, index:this.flightIndexOf(table.cfg.id)});
+      this.flipRoster.push({id:player.id, nick:player.nick, isBot:true, scheduleBot:!!player.scheduleBot, stack:table.cfg.max_buyin, index:this.flightIndexOf(table.cfg.id)});
     }
   }
 
@@ -959,7 +1009,7 @@ export class TournamentRoom {
       result = table.sit({ id: player.id, nick: player.nick, avatar: player.avatar || '', isBot:!!player.scheduleBot, scheduleBot:!!player.scheduleBot }, drawSeat(table, null, avoid), stack);
     } finally { table.holdStart = hold; }
     if (!result.ok) return { ok: false, response: result };
-    if (this.flipping) this.flipRoster.push({id:player.id,nick:player.nick,avatar:player.avatar,stack:stack ?? table.cfg.max_buyin,index});
+    if (this.flipping) this.flipRoster.push({id:player.id,nick:player.nick,avatar:player.avatar,scheduleBot:!!player.scheduleBot,stack:stack ?? table.cfg.max_buyin,index});
     return { ok: true, table, response: { ok: true, tableId: table.cfg.id, index, seat: result.seat } };
   }
 
@@ -1157,7 +1207,7 @@ export class TournamentRoom {
         const p = seat.player;
         if (!p) continue;
         if (handLive || hasChipsBehind(p)) {
-          alive.push({ id: p.id, nick: p.nick, isBot: !!p.isBot, stack: p.stack, bounty: p.bounty, tableId: flight.id, index: flight.index });
+          alive.push({ id: p.id, nick: p.nick, isBot: !!p.isBot, scheduleBot: !!p.scheduleBot, stack: p.stack, bounty: p.bounty, tableId: flight.id, index: flight.index });
         }
       }
     }
@@ -1275,7 +1325,8 @@ export class TournamentRoom {
     if (this.anyHandPending() || this.pendingBusts().length) return null;
     const alive = this.alivePlayers();
     if(this.tournament.targetStack && alive.length<=1){
-      this.ops.closeTargetSatellite();
+      // The one entrant left, if any: the server gives the entry back when no hand dealt them in.
+      this.ops.closeTargetSatellite(alive);
       this.winner={targetComplete:true,prize:0};
       for(const f of this.flights){const table=this.ops.table(f.id);if(table){table.holdStart=true;table.tournament.winner=this.winner;}}
       this.closeEmptyFlights();
@@ -1304,18 +1355,57 @@ export class TournamentRoom {
         return this.winner;
       }
     }
+    // Nobody left at all: the room lost its seats (a wiped bot flight, a restore of empty
+    // flights). It can never deal again, so it is settled here instead of resaving forever.
+    // Only while a live table still exists and is empty: with no table left (a shutdown drops
+    // them so the snapshot can restore the seats) nothing is known to be lost.
+    if (alive.length === 0) return this.flights.length ? this.settleEmptyField() : null;
     if (alive.length !== 1) return null;
     return this.crown(alive[0]);
   }
 
-  /** Record `winner` ({ id, nick, tableId }) as 1st place and close the event. */
+  /**
+   * End a started room that has no player left (its seats were lost, e.g. across a restart).
+   * Nobody is crowned: the players whose seats vanished never busted, so handing 1st to the
+   * last recorded bust would pay a finish nobody earned. `closeAbandoned` pays the recorded
+   * finishes; it returns false when players are still owed, and the room is then held for
+   * reconciliation, asked only once.
+   */
+  settleEmptyField() {
+    if (this.reseating || this.emptyFieldHeld) return null;
+    if (this.ops.closeAbandoned?.({ tournamentId: this.id }) === false) {
+      this.emptyFieldHeld = true;
+      return null;
+    }
+    this.winner = { abandoned: true, prize: 0 };
+    this.holdFlightsForWinner();
+    this.closeEmptyFlights();
+    return this.winner;
+  }
+
+  holdFlightsForWinner() {
+    for (const flight of this.flights) {
+      const table = this.ops.table(flight.id);
+      if (!table) continue;
+      table.holdStart = true;
+      if (table.tournament) table.tournament.winner = this.winner;
+    }
+  }
+
+  /**
+   * Record `winner` ({ id, nick, tableId }) as 1st place and close the event. Crowning twice
+   * is a no-op.
+   */
   crown(winner) {
+    if (this.winner) return this.winner;
+    this.rankUnfinishedBeforeCrown(winner.id);
+    const full = this.goDeal?.completed?.awards.find(p=>p.id===winner.id)?.amount
+      ?? this.mttDeal?.completed?.awards.find((p) => p.id === winner.id)?.amount
+      ?? payoutFor(this.payouts(), 1);
     const finish = {
       id: winner.id,
       nick: winner.nick,
-      prize: this.goDeal?.completed?.awards.find(p=>p.id===winner.id)?.amount
-        ?? this.mttDeal?.completed?.awards.find((p) => p.id === winner.id)?.amount
-        ?? payoutFor(this.payouts(), 1),
+      prize: full,
       tableId: winner.tableId,
       place: 1,
     };
@@ -1330,6 +1420,56 @@ export class TournamentRoom {
     this.winner = finish;
     this.closeEmptyFlights();
     return this.winner;
+  }
+
+  /**
+   * Before a champion is crowned, every other player still owed a place gets it, paid like any
+   * bust: a 0-stack seat no bust pass ranked (a restart in the final hand, a seat hidden by its
+   * rebuy window), or a Go qualifier whose seat was lost. They take the open places from the
+   * bottom up, worst finish first. A player already ranked is never ranked or paid again.
+   */
+  rankUnfinishedBeforeCrown(championId) {
+    const unranked = [...this.lostGoQualifiers(championId), ...this.unrankedZeroStacks(championId)];
+    if (!unranked.length) return;
+    const field = this.finished.length + unranked.length + 1;
+    const taken = new Set(this.finished.map((record) => record.place));
+    const open = [];
+    for (let place = field; place >= 2 && open.length < unranked.length; place -= 1) {
+      if (!taken.has(place)) open.push(place);
+    }
+    unranked.slice(0, open.length).forEach((bust, i) => this.recordBust(bust, open[i], field));
+  }
+
+  /** Seated players with nothing behind, not ranked yet, lowest finish first. */
+  unrankedZeroStacks(championId) {
+    const busts = [];
+    for (const flight of this.flights) {
+      const table = this.ops.table(flight.id);
+      if (!table) continue;
+      const size = Number(table.cfg?.seats) || 1;
+      const button = Number.isInteger(table.button) ? table.button : -1;
+      for (const seat of table.occupiedSeats()) {
+        const p = seat.player;
+        if (!p || p.id === championId || hasChipsBehind(p) || this.isFinished(p.id)) continue;
+        busts.push({
+          id: p.id, nick: p.nick, tableId: flight.id,
+          startStack: Number(table.handStartStack?.[p.id]) || 0,
+          seatOrder: (((seat.index - button - 1) % size) + size) % size,
+          flightIndex: flight.index,
+          entryNumber: this.entryNumber(p.id),
+        });
+      }
+    }
+    return busts.sort(compareBustOrder);
+  }
+
+  /** Go qualifiers neither seated nor ranked (their seat was lost), smallest banked stack first. */
+  lostGoQualifiers(championId) {
+    if (!this.goPlaces) return [];
+    return this.flipBank
+      .filter((p) => p.id !== championId && !this.isFinished(p.id) && !this.tableOf(p.id))
+      .map((p) => ({ id: p.id, nick: p.nick, tableId: null, startStack: Number(p.stack) || 0, seatOrder: 0, flightIndex: 0 }))
+      .sort(compareBustOrder);
   }
 
   /** A flight between hands whose showdown delay has not run out yet. */

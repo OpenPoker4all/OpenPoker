@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import puppeteer from 'puppeteer-core';
-import { startSandbox } from './contributor-sandbox.mjs';
+import { startSandbox, stopOnSignals } from './contributor-sandbox.mjs';
 const artifacts = path.resolve(process.env.ARTIFACTS_DIR || 'artifacts/squeeze-3d');
 await mkdir(artifacts, { recursive: true });
-const sandbox = await startSandbox();
+const sandbox = await startSandbox({ signal: stopOnSignals() });
 let browser;
 try {
     browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || (process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : '/usr/bin/google-chrome'), headless: true, args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });

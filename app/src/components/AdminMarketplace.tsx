@@ -10,6 +10,7 @@ import '../admin-marketplace.css';
 import { ManagementPlugins } from './ManagementPlugins';
 import { AdminMarketplaceFinance } from './AdminMarketplaceFinance';
 import { ContributorWorkspace } from './ContributorWorkspace';
+import { marketplaceCommerceApi } from '../lib/marketplace-commerce-api';
 import { appLocale } from '../lib/appLocale';
 
 type Tab = 'catalog' | 'requests' | 'access' | 'content' | 'plugins' | 'finance';
@@ -295,9 +296,10 @@ function ContentPanel({ settings, onSaved, onDirtyChange }: {
 }
 
 /** Persistent owner controls. All mutations use the existing private /api/admin boundary. */
-export function AdminMarketplace({ onDirtyChange }: { onDirtyChange?: (dirty: boolean) => void }) {
+export function AdminMarketplace({ onDirtyChange, onOpenNervixPay }: { onDirtyChange?: (dirty: boolean) => void; onOpenNervixPay?: () => void }) {
   const { t } = useI18n();
   const [data, setData] = useState<MarketplaceAdminData | null>(null);
+  const [checkoutEnabled, setCheckoutEnabled] = useState(false);
   const [tab, setTab] = useState<Tab>('catalog');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -316,8 +318,12 @@ export function AdminMarketplace({ onDirtyChange }: { onDirtyChange?: (dirty: bo
   const load = useCallback(async () => {
     setLoading(true); setError('');
     try {
-      const refreshed = await marketplaceApi.admin.get();
+      const [refreshed, commerce] = await Promise.all([
+        marketplaceApi.admin.get(),
+        marketplaceCommerceApi.get().catch(() => null),
+      ]);
       setData(refreshed);
+      if (commerce) setCheckoutEnabled(Boolean(commerce.checkout_enabled));
       setEditor((current) => {
         if (dirtyRef.current || !current || current === 'new') return current;
         return refreshed.products.find((product) => product.id === current.id) || null;
@@ -360,7 +366,7 @@ export function AdminMarketplace({ onDirtyChange }: { onDirtyChange?: (dirty: bo
   const products = (data?.products || []).filter((product) => (!status || product.status === status) && `${product.name} ${product.summary} ${product.slug}`.toLocaleLowerCase(appLocale()).includes(query.toLocaleLowerCase(appLocale())));
 
   return <div className="market-admin">
-    <header className="ma-header"><div><span className="ma-eyebrow">OPENPLAYERS · SALES MANAGEMENT</span><h2>Marketplace</h2><p>Organize offers, respond to the community, and manage access.</p></div><div className="ma-header-actions"><a className="ma-button ma-button-secondary" href="/marketplace" target="_blank" rel="noreferrer">View page ↗</a><button type="button" className="ma-button ma-button-secondary" onClick={() => void load()} disabled={loading || dirty} title={dirty ? 'Save or cancel changes before reloading.' : 'Reload data'}>{loading ? 'Loading…' : 'Reload'}</button></div></header>
+    <header className="ma-header"><div><span className="ma-eyebrow">OPENPLAYERS · SALES MANAGEMENT</span><h2>Marketplace</h2><p>Organize offers, respond to the community, and manage access.</p></div><div className="ma-header-actions"><a className="ma-button ma-button-secondary" href="/marketplace" target="_blank" rel="noreferrer">View page ↗</a><button type="button" className="ma-button ma-button-secondary" onClick={() => void load()} disabled={loading || dirty} title={dirty ? 'Save or cancel changes before refreshing.' : 'Refresh data'}>{loading ? 'Loading…' : 'Refresh'}</button></div></header>
     {error && <div className="ma-notice ma-notice-error" role="alert"><strong>Data could not be loaded or saved.</strong><span>{error}</span>{!data && <p>Administration requires an administrator account and the configured private OpenPlayers connection.</p>}<button type="button" className="ma-text-button" disabled={loading || dirty} onClick={() => void load()}>Try again</button></div>}
     {notice && <div className="ma-notice ma-notice-success" role="status">{notice}<button type="button" aria-label="Close confirmation" className="ma-icon-button" onClick={() => setNotice('')}>×</button></div>}
     {!data ? !error && <div className="ma-loading" role="status"><span className="ma-spinner" />Loading marketplace administration…</div> : <>
@@ -377,7 +383,13 @@ export function AdminMarketplace({ onDirtyChange }: { onDirtyChange?: (dirty: bo
         {tab === 'plugins' && <><ManagementPlugins admin /><ContributorWorkspace admin /></>}
         {tab === 'finance' && <AdminMarketplaceFinance products={data.products} onDirtyChange={setDirty} initialOrder={seed ? { buyerUserId: seed.user.id, productId: seed.productId } : undefined} />}
       </div>
-      <footer className="ma-footer"><span>Changes are stored in the database and admin log.</span><span>Online payments: disabled</span></footer>
+      <footer className="ma-footer">
+        <span>Changes are stored in the database and admin log.</span>
+        <span>
+          {checkoutEnabled ? 'Online payments: active via NervixPay' : 'Online payments: manual operator verification'}
+          {onOpenNervixPay && <> · <button type="button" className="ma-text-button" onClick={onOpenNervixPay}>Configure NervixPay →</button></>}
+        </span>
+      </footer>
     </>}
   </div>;
 }

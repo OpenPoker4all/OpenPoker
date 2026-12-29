@@ -21,7 +21,7 @@
     -webkit-mask-image: none; mask-image: none;
   }
   .tref > .tref-series .tref-series-tab {
-    position: relative; flex: 1 1 0; min-width: 74px; max-width: 128px; height: 64px; padding: 6px 6px 7px;
+    position: relative; flex: 1 1 0; min-width: 74px; max-width: 128px; height: 64px; padding: 4px 6px 5px;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
     border: 0; border-radius: 0; background: none; box-shadow: none; color: #a9a39a; opacity: 1; transform: none;
     transition: color .2s, background .25s;
@@ -37,7 +37,7 @@
     transition: transform .25s var(--spring, ease), filter .25s;
   }
   .tref > .tref-series .tref-series-label {
-    max-width: 100%; font-size: 9.5px; font-weight: 800; line-height: 1.25; letter-spacing: .07em; text-transform: uppercase;
+    max-width: 100%; font-size: 9.5px; font-weight: 800; line-height: 1.1; letter-spacing: .07em; text-transform: uppercase;
     text-align: center; overflow: hidden; text-wrap: balance;
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
   }

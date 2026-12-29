@@ -471,3 +471,20 @@ test('a Rush rejoin finds the table of the same pool the player was moved to (EG
   assert.equal(rushSeatElsewhere(tables, from, 'u3'), null, 'not seated anywhere: no move');
   assert.equal(rushSeatElsewhere(tables, { ...from, rush: false }, 'u1'), null, 'cash tables never redirect');
 });
+
+test('a queued Fast Fold cannot take a replacement seat or cross changed stakes', () => {
+  for (const change of ['session','stakes']) {
+    const { tables, sources } = busyPools(2);
+    const { pool, transfers } = poolWorld(tables);
+    const source = sources[0].table;
+    source.seats[0].player.sessionId = 'original';
+    pool.moveQueued(source);
+    assert.equal(pool.waitingList().length, 1);
+    if (change === 'session') source.seats[0].player = { ...source.seats[0].player, sessionId:'new' };
+    else source.cfg.bb *= 2;
+    tables.find(t => t.cfg.id === 't0-1').seats[2].player = null;
+    pool.flush();
+    assert.deepEqual(transfers, []);
+    assert.deepEqual(pool.waitingList(), []);
+  }
+});

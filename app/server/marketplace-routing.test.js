@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { marketplaceAuthDestination, resolveEntryRoute } from '../src/lib/entryRoute.ts';
+import { readFileSync } from 'node:fs';
+import { signInDestination, isPublicPath, isTableDestination, marketplaceAuthDestination, resolveEntryRoute } from '../src/lib/entryRoute.ts';
 
 test('clean marketplace and owner URLs survive a direct visit or refresh', () => {
   assert.equal(resolveEntryRoute('', '/marketplace', '', '/'), '/marketplace');
@@ -65,7 +66,62 @@ test('guest entry keeps the exact Club game, without arbitrary redirects', () =>
     const route = '/casino?game=' + game;
     assert.equal(marketplaceAuthDestination(route), route);
   }
-  for (const route of ['/casino','/casino?game=other','/casino?game=crash&next=external','/login?returnTo=casino']) {
+  assert.equal(marketplaceAuthDestination('/slots/disco-cat'), '/slots/disco-cat');
+  for (const route of ['/slots','/slots/other','/casino','/casino?game=other','/casino?game=crash&next=external','/login?returnTo=casino']) {
     assert.equal(marketplaceAuthDestination(route), null);
   }
+});
+
+test('explicit Poker links survive direct visits and sign-in while ordinary login has no forced destination', () => {
+  const poker = '/?play=1&game=plo';
+  assert.equal(resolveEntryRoute('', '/', '?play=1&game=plo', '/'), poker);
+  assert.equal(marketplaceAuthDestination(poker), poker);
+  assert.equal(marketplaceAuthDestination('/login'), null);
+});
+
+test('a shared table link keeps its table through guest entry, log in and sign-up, only to watch', () => {
+  assert.equal(marketplaceAuthDestination('/table/nlh-gold-01?observe=1'), '/table/nlh-gold-01?observe=1');
+  assert.equal(marketplaceAuthDestination('/table/nlh-gold-01'), '/table/nlh-gold-01?observe=1');
+  // A link must not spend a newcomer's balance: its buy-in, seat and entry intent are not carried over.
+  assert.equal(marketplaceAuthDestination('/table/nlh-gold-01?buyin=5000&seat=2&spinEntry=x'), '/table/nlh-gold-01?observe=1');
+  for (const route of ['/table', '/table/', '/table/a/b', '/table/..%2Fadmin', '/table/' + 'a'.repeat(121), '/login?returnTo=table']) {
+    assert.equal(marketplaceAuthDestination(route), null, route);
+  }
+  assert.equal(isTableDestination('/table/nlh-gold-01?observe=1'), true);
+  for (const route of [null, '/', '/tournaments?id=cup']) assert.equal(isTableDestination(route), false);
+});
+
+test('a visitor who could not get a guest account is not sent to a table that needs one', () => {
+  const login = readFileSync(new URL('../src/pages/Login.tsx', import.meta.url), 'utf8');
+  assert.match(login, /const entered = await enterGuest\(\);/);
+  assert.match(login, /entered \|\| !isTableDestination\(target\) \? target : null/);
+});
+
+test('signed-out visitors can open Help & Support, on the main site and on a club address', () => {
+  for (const tenant of [null, 'red-aces']) {
+    assert.equal(isPublicPath(tenant, '/support'), true);
+    assert.equal(isPublicPath(tenant, '/support?from=github'), true);
+    for (const route of ['/creators', '/organizers?club=42', '/c/red-aces']) assert.equal(isPublicPath(tenant, route), true, route);
+    for (const route of ['/supporters', '/support/admin', '/cashier', '/admin', '/my-page', '/?play=1']) assert.equal(isPublicPath(tenant, route), false, route);
+  }
+  // The bare address is the lobby on the main site and the club's own page on a club address.
+  assert.equal(isPublicPath(null, '/'), false);
+  assert.equal(isPublicPath('red-aces', '/'), true);
+});
+
+test('signing in from Help & Support returns there', () => {
+  assert.equal(marketplaceAuthDestination('/login?returnTo=support'), '/support');
+  assert.equal(marketplaceAuthDestination('/support'), '/support');
+});
+
+test('ordinary admin sign-in opens Admin before a Club, without overriding deliberate links', () => {
+  const clubs = [{ slug: 'players-room' }, { slug: 'older' }];
+  const admin = { is_admin: true, clubs };
+  assert.equal(signInDestination('/login', admin, '/poker'), '/admin');
+  assert.equal(signInDestination('/', { is_admin: true }, '/'), '/admin');
+  assert.equal(signInDestination('/admin?section=marketplace', admin, '/'), '/admin?section=marketplace');
+  assert.equal(signInDestination('/login?returnTo=c/older', admin, '/'), '/c/older');
+  assert.equal(signInDestination('/table/demo', admin, '/'), '/table/demo?observe=1');
+  assert.equal(signInDestination('/login', { is_admin: false, clubs }, '/'), '/c/players-room');
+  assert.equal(signInDestination('/login?returnTo=admin', { is_admin: false }, '/poker'), '/poker');
 });

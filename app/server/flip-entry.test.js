@@ -17,7 +17,9 @@ test('five stacks occupy one seat, refunds allow rebooking, and registration clo
       const r=await srv.post('/api/auth/register',{body:{login:'flightentry'+i,nick:'Entry '+i,password:'disposable-pass'}});
       assert.equal(r.status,200);users.push(r.data);db.prepare('UPDATE users SET balance=550*100 WHERE id=?').run(r.data.user.id);
     }
-    const cutoff=(await srv.get(path+'/flip-flights',{token:users[0].token})).data.flights[7].closesAt;
+    const timetable=(await srv.get(path+'/flip-flights',{token:users[0].token})).data;
+    const cutoff=timetable.flights[7].closesAt;
+    assert.equal(timetable.goAt,cutoff+300000,'spectator receives the Go Stage start');
     assert.equal((await srv.get(path)).data.tournament.entry_closes_at,cutoff,'detail exposes the same flight cutoff');
     assert.equal((await srv.get('/api/tournaments',{token:users[0].token})).data.tournaments.find(t=>t.id==='flip-entry-test').entry_closes_at,cutoff,'list and detail agree');
     const buy=(i,flight,stacks)=>srv.post(path+'/register',{token:users[i].token,body:{flight,stacks}});

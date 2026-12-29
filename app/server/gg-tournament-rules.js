@@ -228,7 +228,11 @@ export function oceanKoMultiplier(rng = secureRandom) {
  * shared evenly with the odd chips to the first winners.
  */
 export function oceanKoSplit(total, winnersCount = 1) {
-  const amount = Math.max(1, Math.floor(Number(total) || 0));
+  return splitOceanTotal(Math.max(1, Math.floor(Number(total) || 0)), winnersCount);
+}
+
+/** Half in cash, half carried, each shared evenly with the odd chips to the first winners. */
+function splitOceanTotal(amount, winnersCount) {
   const winners = Math.max(1, Math.floor(Number(winnersCount) || 1));
   const cashAmount = Math.floor(amount / 2);
   const carryAmount = amount - cashAmount;
@@ -238,6 +242,25 @@ export function oceanKoSplit(total, winnersCount = 1) {
     return Array.from({ length: winners }, (_, i) => each + (i < rem ? 1 : 0));
   };
   return { amount, cashAmount, carryAmount, cashShares: split(cashAmount), bountyAdds: split(carryAmount) };
+}
+
+/**
+ * An Ocean KO paid from the funded bounty pool. Every entry funds one head of the bounty part;
+ * the pool still unpaid is every live head plus a shared reserve. A knockout draws a multiplier
+ * on the busted head but pays at most that head plus the reserve: a low draw leaves the rest of
+ * the head in the reserve, a high draw spends it. The champion collects the reserve with their
+ * own head, so the knockouts and the champion pay out exactly the funded pool. A knockout
+ * settled again after a restart keeps the total saved with its first payment (`drawnTotal`).
+ */
+export function oceanKoSettle({ head = 0, reserve = 0, winnersCount = 1, drawnTotal = null, rng = secureRandom } = {}) {
+  const base = Math.max(0, Math.floor(Number(head) || 0));
+  const available = base + Math.floor(Number(reserve) || 0);
+  const saved = Math.floor(Number(drawnTotal) || 0);
+  const drawn = saved > 0 ? null : oceanKoMultiplier(rng);
+  const amount = saved > 0 ? saved : Math.max(0, Math.min(Math.round(base * drawn), available));
+  const uncapped = drawn != null && amount === Math.round(base * drawn);
+  const multiplier = uncapped ? drawn : base > 0 ? Math.round(amount / base * 100) / 100 : 1;
+  return { multiplier, ...splitOceanTotal(amount, winnersCount), reserve: available - amount };
 }
 
 export function oceanKoPayout(bustedBounty, winnersCount = 1, rng = secureRandom) {

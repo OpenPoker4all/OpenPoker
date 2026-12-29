@@ -1,0 +1,33 @@
+/* Admin console: promotions and their editor. */
+.campaign-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 14px; }
+.campaign-list article { display: flex; flex-direction: column; gap: 10px; }
+.campaign-list header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.campaign-list h3 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
+.campaign-list p { margin: 0; }
+.campaign-list .own-actions { margin-top: auto; }
+.campaign-about { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: #d8d5cc; }
+.campaign-when { font-size: 12px; color: #a9a59b; }
+.campaign-budget-bar { height: 8px; overflow: hidden; border-radius: 999px; background: #292b32; }
+.campaign-budget-bar i { display: block; height: 100%; background: #d8b15f; transform-origin: left; }
+.campaign-budget p { margin-top: 6px; font-size: 12.5px; color: #c8c6c0; font-variant-numeric: tabular-nums; }
+.campaign-results { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; }
+.campaign-results dt { font-size: 11px; color: #a9a59b; }
+.campaign-results dd { margin: 2px 0 0; font-size: 16px; font-weight: 600; color: #f5dfb0; font-variant-numeric: tabular-nums; }
+.campaign-editor-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); gap: 26px; align-items: start; }
+.campaign-editor fieldset { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; min-width: 0; margin: 0 0 22px; padding: 0; border: 0; }
+.campaign-editor legend { padding: 0 0 10px; font-size: 14px; font-weight: 600; color: #f6ead1; }
+.campaign-editor .is-wide { grid-column: 1 / -1; }
+.campaign-editor .own-field { align-self: start; }
+.campaign-editor .own-field small { color: #a9a59b; }
+.campaign-editor .admin-check { margin: 0; }
+.campaign-editor :disabled { opacity: .65; }
+.campaign-editor aside { position: sticky; top: 14px; display: grid; gap: 12px; justify-items: start; }
+.campaign-editor aside h3 { margin: 0; font-size: 14px; color: #f6ead1; }
+.campaign-editor aside p { margin: 0; }
+.campaign-preview-card { width: 100%; }
+.campaign-preview-card .promo-card { width: 100%; height: 190px; }
+@media (max-width: 960px) {
+  .campaign-editor-columns { grid-template-columns: minmax(0, 1fr); }
+  .campaign-editor aside { position: static; }
+}
+@media (max-width: 520px) { .campaign-editor fieldset { grid-template-columns: minmax(0, 1fr); } }

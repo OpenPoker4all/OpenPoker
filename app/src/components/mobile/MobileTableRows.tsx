@@ -2,7 +2,7 @@ import { BrowserSurface } from '../BrowserSurface';
 import React from 'react';
 import { GAME_LABEL, type LobbyTable } from '../../lib/api';
 import { cashChips } from '../../lib/organizer-chips-api';
-import { gameTone, maxLabel } from '../../lib/phoneTables';
+import { gameTone, maxLabel, shortTableName } from '../../lib/phoneTables';
 import { NavGlyph } from './PhoneIcons';
 import { appLocale } from '../../lib/appLocale';
 import { playMoney } from '../../lib/tournamentMoney';
@@ -18,12 +18,12 @@ export function MobileTableRows({ tables, onJoin }: { tables: readonly LobbyTabl
         const tone = gameTone(t.game);
         const label = GAME_LABEL[t.game] || t.game;
         return (
-          <button key={t.id} type="button" role="listitem" className={`mt-row tone-${tone}`} onClick={() => onJoin(t)} aria-label={`${t.name}, ${label}, ${t.chip_economy ? `${t.sb}/${t.bb} Cash Chips` : `${playMoney(t.sb, true)}/${playMoney(t.bb, true)}`}, ${t.players} of ${t.seats} seated`}>
+          <button key={t.id} type="button" role="listitem" className={`mt-row tone-${tone}`} onClick={() => onJoin(t)} aria-label={`${t.name}, ${label}, ${t.chip_economy ? `${t.sb}/${t.bb} Cash Chips` : `${playMoney(t.sb, true)}/${playMoney(t.bb, true)}`}, ${t.players} of ${t.seats} seated, ${t.bots || 0} bots`}>
             <BrowserSurface horizontal />
             <span className="mt-tag" aria-hidden="true"><BrowserSurface /><i>{label}</i></span>
             <span className="mt-main">
               <span className="mt-chips">
-                <i className="mt-chip"><BrowserSurface />{t.name}</i>
+                <i className="mt-chip"><BrowserSurface />{shortTableName(t.name)}</i>
                 <i className="mt-chip mt-max"><BrowserSurface />{maxLabel(t.seats)}</i>
               </span>
               <span className="mt-stakes-row">
@@ -35,7 +35,7 @@ export function MobileTableRows({ tables, onJoin }: { tables: readonly LobbyTabl
             <span className={'mt-seats' + (t.players >= t.seats ? ' full' : '')}>
               <BrowserSurface />
               <NavGlyph name="people" size={16} />
-              {t.players}
+              <span>{t.players}{!!t.bots && <small style={{display: 'block', fontSize: 10}}>{t.bots} bot{t.bots === 1 ? '' : 's'}</small>}</span>
               {t.wait > 0 && <em>+{t.wait}</em>}
             </span>
           </button>

@@ -19,6 +19,7 @@ test('rollout and watchdog exclude each other through build, restart and SHA ver
   mkdirSync(bin);
   for (const file of ['LICENSE', 'THIRD-PARTY-NOTICES.txt', 'app/new']) writeFileSync(path.join(release, file), 'fixture');
   writeFileSync(path.join(release, 'deploy/keepalive.sh'), 'old public watchdog');
+  cpSync(path.join(repo, 'deploy/host_helper.py'), path.join(release, 'deploy/host_helper.py'));
   const watchdog = path.join(host, 'deploy/keepalive.sh');
   cpSync(path.join(repo, 'deploy/keepalive.sh'), watchdog);
   const shim = (name, body) => writeFileSync(path.join(bin, name), '#!/bin/bash\nset -eu\n' + body, { mode: 0o755 });
@@ -46,6 +47,8 @@ test('rollout and watchdog exclude each other through build, restart and SHA ver
   shim('curl', `if [[ "\${!#}" == 'fixture:watchdog' ]]; then
       echo probe >> "$HOST_DIR/watchdog.log"
       if [[ -f "$HOST_DIR/recovered" ]]; then echo 200; else echo 503; touch "$HOST_DIR/recovered"; fi
+    elif [[ "\${!#}" == 'fixture:staging' ]]; then
+      echo "{\\"commit\\":\\"$SHA\\"}"
     elif [[ -z "\${ON_HOST:-}" ]]; then
       # Before any upload the operator's machine asks which commit is live; here the site names none.
       echo probe >> "$HOST_DIR/live-commit.log"
@@ -66,7 +69,7 @@ except BlockingIOError: sys.exit(int(sys.argv[sys.argv.index('-E')+1]) if '-E' i
   }
   const env = { ...process.env, PATH: bin + ':' + process.env.PATH, REPO: repo, RELEASE: release, HOST_DIR: host,
     SOURCE_REPOSITORY: 'https://example.invalid/wrong-repo', WATCHDOG: watchdog, SHA: 'a'.repeat(40), DANGG_DEPLOY_HOST: 'fixture', DANGG_REMOTE_ROOT: host,
-    DANGG_HEALTH_URL: 'fixture:health', KEEPALIVE_URL: 'fixture:watchdog',
+    DANGG_HEALTH_URL: 'fixture:health', DANGG_STAGING_HEALTH_URL: 'fixture:staging', KEEPALIVE_URL: 'fixture:watchdog',
     REAL_RSYNC: execFileSync('which', ['rsync'], { encoding: 'utf8' }).trim() };
   const run = (script, expected, args = []) => {
     const result = spawnSync('bash', [script, ...args], { env, encoding: 'utf8', timeout: 20000 });
@@ -90,6 +93,10 @@ except BlockingIOError: sys.exit(int(sys.argv[sys.argv.index('-E')+1]) if '-E' i
   assert.equal(log('app/new'), 'fixture');
   assert.equal(log('deploy/keepalive.sh'), readFileSync(path.join(repo, 'deploy/keepalive.sh'), 'utf8'));
 
+  const recorded = () => log('deploy/releases.jsonl').trim().split('\n').map(line => JSON.parse(line));
+  assert.deepEqual(recorded().map(entry => [entry.sha, entry.kind, entry.result, entry.rehearsal]), [[env.SHA, 'release', 'ok', 'passed']]);
+  assert.match(log('docker.log'), /tag dangro-game:latest dangro-game:release-a{12}\n/);
+
   // A watchdog (or another rollout) already holding the lock blocks service changes.
   const locked = log('docker.log');
   writeFileSync(watchdog, 'old unlocked watchdog');
@@ -100,6 +107,7 @@ except BlockingIOError: sys.exit(int(sys.argv[sys.argv.index('-E')+1]) if '-E' i
   assert.equal(log('docker.log'), locked);
   writeFileSync(path.join(host, 'fail-build'), '');
   run(deploy, 42);
+  assert.equal(recorded().at(-1).result, 'failed');
   run(watchdog, 0);
   assert.match(log('docker.log'), /compose restart game\n$/);
   assert.equal(log('watchdog.log'), 'probe\nprobe\n');

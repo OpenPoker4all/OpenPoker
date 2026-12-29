@@ -51,7 +51,7 @@
   }
   .ma-tiles button:active { background: #222226 !important; }
   .ma-tile-ico { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle at 50% 30%, #3a3a40, #1f1f23); color: #f2c45c; }
-  .ma-badge { position: absolute; top: -4px; right: -6px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #e0303c; color: #fff; font: 700 10px/18px system-ui, sans-serif; font-style: normal; text-align: center; }
+  .ma-tile-ico .ma-badge { position: absolute; top: -4px; right: -6px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #e0303c; color: #fff; font: 700 10px/18px system-ui, sans-serif; font-style: normal; text-align: center; }
 
   /* lists */
   .ma-section { margin-top: 24px; }

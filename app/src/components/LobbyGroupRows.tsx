@@ -59,13 +59,16 @@ function Cell({ column, group, wait, open, onToggle, onJoin, onChanged }: CellPr
       );
     }
     case 'buyin': return <span className="lob-num">{first.chip_economy ? cashChips(first.min_buyin) : playMoney(first.min_buyin, true)}</span>;
-    case 'players': return (
+    case 'players': {
+      const bots = group.tables.reduce((sum, t) => sum + (t.bots || 0), 0);
+      return (
       <span className="lob-players-cell">
-        <span className="lob-players" aria-label={`${group.players} players at ${group.tables.length} tables`}>👤 {group.players}</span>
+        <span className="lob-players" aria-label={`${group.players} seated including ${bots} bots`}>👤 {group.players}{!!bots && ` · ${bots} bots`}</span>
         <small className="lob-sub-note lob-tables-note" aria-hidden="true">{group.tables.length} {group.tables.length === 1 ? 'table' : 'tables'}</small>
         {wait > 0 && <span className="lob-wait" aria-label={`${wait} waiting`}>Wait {wait}</span>}
       </span>
-    );
+      );
+    }
     case 'pros': return <span className="lob-num">{sum(group.tables, (t) => (t.pro ? 1 : 0))}</span>;
     case 'handsHr': return <span className="lob-num">{Math.round(sum(group.tables, (t) => t.handsPerHour) / group.tables.length)}</span>;
     case 'action': return (
@@ -95,9 +98,9 @@ function GroupTables({ group, selectedId, onSelect, onJoin }: TablesProps) {
           <div key={t.id} role="row" className={'lob-gtable' + (t.id === selectedId ? ' selected' : '')}
             onClick={() => onSelect(t.id)} onDoubleClick={(e) => { if (!onButton(e) && !full) onJoin(t); }}>
             <span role="cell" className="lob-gt-name">{t.name}</span>
-            <span role="cell" className="lob-gt-seats" aria-label={`${t.players} of ${t.seats} seated`}>
+            <span role="cell" className="lob-gt-seats" aria-label={`${t.players} of ${t.seats} seated, ${t.bots || 0} bots`}>
               {Array.from({ length: t.seats }, (_, i) => <i key={i} className={i < t.players ? 'on' : undefined} />)}
-              <small>{t.players}/{t.seats}</small>
+              <small>{t.players}/{t.seats}{!!t.bots && <> · {t.bots} bot{t.bots === 1 ? '' : 's'}</>}</small>
             </span>
             <span role="cell" className="lob-gt-pot">{t.avgPot ? `Avg pot ${amount(t, t.avgPot)}` : 'No hands yet'}</span>
             <span role="cell" className="lob-gt-wait">{Number(t.wait) > 0 ? `Wait ${Math.floor(Number(t.wait))}` : ''}</span>

@@ -195,11 +195,45 @@ try {
   checks.push('Session terms accepted explicitly; 10,000 lent, 7,000 returned, $3 due; retries and provider failure preserve all 100,000 chips');
   for (const width of [320,390,1280]) {
     await borrowerPage.setViewport({width,height:950});
-    await borrowerPage.$eval('.session-credit-panel',node=>node.scrollIntoView({block:'start'}));
+    // A former member's panel is drawn once its data has loaded, and a new width can mount the page again.
+    // Find and scroll in one step: the panel can be built again when the width changes the layout.
+    // Poll by time: a page behind another one draws no frames.
+    await borrowerPage.waitForFunction(() => { const panel = document.querySelector('.session-credit-panel'); panel?.scrollIntoView({ block: 'start' }); return !!panel; }, { polling: 100 });
     assert.ok(await borrowerPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     await borrowerPage.screenshot({path:path.join(artifacts,`session-${width}.png`),fullPage:true});
     checks.push(`Session credit settlement fits ${width}px`);
   }
+  // The page can build its panels again when the layout changes with the width; let that finish.
+  const notesSettled = page => page.waitForFunction(() => {
+    const panel = document.querySelector('section[aria-label="Payments to check"]');
+    if (!panel || window.settledPanel?.node !== panel) { window.settledPanel = { node: panel, since: performance.now() }; return false; }
+    return performance.now() - window.settledPanel.since > 600;
+  }, { polling: 100 });
+  // Payments that do not match what was owed: both sides see them, only the organizer closes them.
+  const note = db.prepare("INSERT INTO organizer_payment_reviews VALUES(?,'request',?,?,?,'bnb','USDC','1',?,?,?,NULL,NULL,NULL)");
+  const notes = [['11111111-1111-4111-8111-111111111111', 250, 'overpaid'], ['22222222-2222-4222-8222-222222222222', null, 'second_payment'], ['33333333-3333-4333-8333-333333333333', null, 'not_delivered']];
+  notes.forEach(([id, extra, problem], i) => note.run(id, owner.user.id, member.user.id, `0x${String(i + 1).repeat(64)}`, extra, problem, new Date().toISOString()));
+  for (const [page, name] of [[playerPage, 'player'], [ownerPage, 'organizer']]) {
+    currentPage = page; await page.bringToFront(); await page.setViewport({ width: 390, height: 950 }); await page.reload();
+    const panel = await page.waitForSelector('section[aria-label="Payments to check"]', { visible: true });
+    const text = await panel.evaluate(e => e.textContent);
+    assert.match(text, /\$2\.50 more than the price was paid/); assert.match(text, /second payment/);
+    assert.equal(await panel.$$eval('form', forms => forms.length), name === 'organizer' ? 2 : 0);
+    for (const width of [320, 390, 1280]) {
+      await page.setViewport({ width, height: 950 });
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `payment notes fit at ${width}px`);
+      await notesSettled(page);
+      // On a busy machine the panel can still be built again here: wait for the one that is there.
+      await page.waitForFunction(() => { const panel = document.querySelector('section[aria-label="Payments to check"]'); panel?.scrollIntoView({ block: 'start' }); return Boolean(panel); }, { polling: 100 });
+      await page.screenshot({ path: path.join(artifacts, `payment-notes-${name}-${width}.png`) });
+    }
+  }
+  await ownerPage.setViewport({ width: 390, height: 950 }); await ownerPage.evaluate(() => { window.settledPanel = null; }); await notesSettled(ownerPage);
+  await ownerPage.type('section[aria-label="Payments to check"] form input', '0xrefund-sent-by-organizer');
+  await click(ownerPage, 'I returned the money', 'section[aria-label="Payments to check"]');
+  await ownerPage.waitForFunction(() => document.querySelectorAll('section[aria-label="Payments to check"] form').length === 1);
+  assert.equal(db.prepare('SELECT resolution FROM organizer_payment_reviews WHERE provider_payment_id=?').get(notes[0][0]).resolution, 'refunded');
+  checks.push('Mismatched payments: both sides see them, the organizer records a refund');
   assert.deepEqual(errors, []); db.close();
   await writeFile(path.join(artifacts, 'results.json'), JSON.stringify({ checks, errors }, null, 2));
   console.log(JSON.stringify({ checks, errors }));

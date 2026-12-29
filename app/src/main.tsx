@@ -1,3 +1,4 @@
+import { showsOneTimeCode } from './lib/versionCheck';
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
@@ -5,6 +6,7 @@ import { AppProvider } from './lib/store';
 import { WaitlistProvider } from './lib/waitlistState';
 import { I18nProvider } from './lib/i18n';
 import { VersionGate } from './components/VersionGate';
+import { markSamsungPaint } from './lib/browserColors';
 import './styles.css';
 import './design-v2.css';
 import './vivid.css';
@@ -62,6 +64,7 @@ import './table-desktop.css';
 import './table-emerald-assets.css';
 import './account-premium.css';
 import './card-polish.css';
+import './card-art.css';
 import './desktop-event-rows.css';
 import './desktop-side-panel.css';
 import './desktop-series-bar.css';
@@ -110,6 +113,8 @@ import './desktop-promotions.css';
 import './desktop-op-pass.css';
 import './desktop-topnav.css';
 import './desktop-jackpot.css';
+import './table-crowd.css';
+import './bot-moves.css';
 import './desktop-home-hero.css';
 import './desktop-home-hero-carousel.css';
 import './desktop-home-season.css';
@@ -128,11 +133,22 @@ import './player-services.css';
 import './game-lobbies.css';
 import './game-dialogs.css';
 import './casino-rooms.css';
+// The desktop table: the last page skin, under the brand colours and the phone layer.
+import './table-desktop-pro.css';
+// Solid text under Samsung's night filter. Its rules only apply there and are !important,
+// so they hold over the brand colours that follow.
+import './screen-polish.css';
+import './samsung-gradient-text.css';
+// Brand colours stay last so they win over every older page skin.
+import './brand-colors.css';
+import './phone-clarity.css';
+import { installAutoSurfaces } from './components/autoSurfaces';
 
 // Remove credentials retained by older clients, even for already signed-in users.
 try { localStorage.removeItem('ggpoker.rememberPassword'); } catch { /* storage unavailable */ }
 try { sessionStorage.removeItem('ggpoker.pendingLogin'); } catch { /* storage unavailable */ }
 
+markSamsungPaint();
 createRoot(document.getElementById('root')!).render(
   <VersionGate>
     <I18nProvider>
@@ -144,6 +160,7 @@ createRoot(document.getElementById('root')!).render(
     </I18nProvider>
   </VersionGate>
 );
+installAutoSurfaces();
 
 // Production only: the service worker makes the phone client installable and
 // keeps the shell available on a weak connection. It stays out of the Vite dev
@@ -153,7 +170,8 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   const hadController = Boolean(navigator.serviceWorker.controller);
   let refreshing = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController || refreshing) return;
+    // With a one-time code on screen the version check brings the update later.
+    if (!hadController || refreshing || showsOneTimeCode()) return;
     refreshing = true;
     // A new worker means a new app build; reload once so the phone leaves the
     // old cached bundle behind.

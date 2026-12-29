@@ -50,7 +50,7 @@ export function createContributorSubmissions({ db, billing, commerce, registrati
   const audit = (actor, action, detail) => db.prepare('INSERT INTO audit_log(actor,action,detail) VALUES (?,?,?)').run(actor, action, JSON.stringify(detail));
   const transaction = (fn) => { db.exec('BEGIN IMMEDIATE'); try { const value = fn(); db.exec('COMMIT'); return value; } catch (error) { db.exec('ROLLBACK'); throw error; } };
   const eligible = (id) => {
-    if (!billing.account(id).memberships.contributor.active) fail('Active $9 Contributor membership required for marketplace submission.', 402);
+    if (!billing.account(id).memberships.contributor.active) fail('Active $9 Creator membership required for marketplace submission.', 402);
     const publisher = commerce.publisherForUser(id);
     if (!publisher || publisher.status !== 'approved') fail('An approved publisher profile is required.', 403);
     return publisher;
@@ -96,13 +96,13 @@ export function createContributorSubmissions({ db, billing, commerce, registrati
         const [before, after] = transitions[body.action];
         if (fresh.status !== before) fail(`This action requires status ${before}.`, 409);
         if (proof) eligible(fresh.user_id);
-        if (body.action === 'approve' && body.authorConfirmed !== true) fail('Confirm that the PR author owns this contributor account.');
+        if (body.action === 'approve' && body.authorConfirmed !== true) fail('Confirm that the PR author owns this Creator account.');
         const productId = `contrib-${fresh.plugin_id}`;
         if (body.action === 'publish') {
           const plugin = registrations.find((p) => p.id === fresh.plugin_id && p.prNumber === fresh.pr_number);
           if (!plugin) fail('Deploy the merged plugin registration before activating it.', 409);
           const previous = db.prepare("SELECT user_id FROM contributor_submissions WHERE plugin_id=? AND status='published'").get(fresh.plugin_id);
-          if (previous && previous.user_id !== fresh.user_id) fail('Plugin already belongs to another contributor.', 409);
+          if (previous && previous.user_id !== fresh.user_id) fail('Plugin already belongs to another Creator.', 409);
           db.prepare("UPDATE contributor_submissions SET status='superseded',updated_at=? WHERE plugin_id=? AND status='published'").run(at, fresh.plugin_id);
           db.prepare(`INSERT INTO marketplace_products(access_scope,id,slug,name,summary,description,category,delivery,status,pricing,price_cents,currency,features_json,featured,sort_order,created_at,updated_at)
             VALUES (?,?,?,?,?,?,'extensions','open_source_extension','available','quote',NULL,'USD','[]',0,100,?,?)
@@ -141,7 +141,7 @@ export function createContributorRoutes({ submissions, json, requireUser, requir
       if (p === root + '/plugins' && req.method === 'GET') { json(res, 200, { plugins: submissions.plugins() }); return true; }
       const isAdmin = p === admin || p.startsWith(admin + '/');
       const user = isAdmin ? requireAdmin(req, res) : requireUser(req, res); if (!user) return true;
-      if (/^guest_[0-9a-f]{8}-[0-9a-f]{3}$/.test(user.login)) fail('Use a registered account for the Contributor workspace.', 403);
+      if (/^guest_[0-9a-f]{8}-[0-9a-f]{3}$/.test(user.login)) fail('Use a registered account for the Creator workspace.', 403);
       if ((p === root || p === admin) && req.method === 'GET') { json(res, 200, { submissions: submissions.list(isAdmin ? null : user.id) }); return true; }
       if (req.method !== 'POST') fail('Method not allowed.', 405);
       const body = await readBody(req);

@@ -14,6 +14,7 @@
  */
 import * as waitlist from './waitlist.js';
 import { parseTableId, parseGroupKey } from './validate.js';
+import { WAITLIST_NOT_SAVED, WaitlistNotSavedError } from './waitlist-store.js';
 
 const TABLE_ROUTE = /^\/api\/tables\/([^/]+)\/waitlist$/;
 const GROUP_ROUTE = /^\/api\/lobby\/groups\/([^/]+)\/waitlist$/;
@@ -37,8 +38,8 @@ export function queueTarget(queueKey) {
  *   db: any,
  *   liveTables: Map<string, { table: any, clients: Set<any> }>,
  *   getState: () => any,
- *   commit: (state: any) => void,
- *   leaveQueue: (queueKey: string, userId: number) => boolean,
+ *   commit: (state: any) => void,                                   saves, then applies; throws WaitlistNotSavedError, changing nothing, if it cannot save
+ *   leaveQueue: (queueKey: string, userId: number) => boolean,      the same
  * }} deps
  */
 export function createWaitlistRoutes(deps) {
@@ -61,6 +62,23 @@ export function createWaitlistRoutes(deps) {
       .map((s) => s.index);
   }
 
+  /**
+   * Runs a change that commit/leaveQueue save before making it. A refused save changed nothing:
+   * answer 503 so the player tries again. Any other failure may come after the change was made,
+   * so it is answered as a plain error, never as "nothing changed" or as a success.
+   */
+  function saved(res, change) {
+    try {
+      change();
+      return true;
+    } catch (err) {
+      console.error('waitlist change', err);
+      if (err instanceof WaitlistNotSavedError) json(res, 503, { error: WAITLIST_NOT_SAVED });
+      else json(res, 500, { error: 'internal error' });
+      return false;
+    }
+  }
+
   function queuedReply(res, result) {
     if (result.status === 'full') return json(res, 409, { status: 'full', error: 'The waiting list is full' });
     if (result.status === 'limit') return json(res, 409, { status: 'limit', error: 'You are on too many waiting lists' });
@@ -73,7 +91,7 @@ export function createWaitlistRoutes(deps) {
     if (live?.seatOf(u.id)) return json(res, 409, { error: 'You are already seated at this table' });
     if (openSeats(row, u.id).length) return json(res, 200, { status: 'seat', tableId: row.id });
     const result = waitlist.join(getState(), u.id, { tableId: row.id });
-    commit(result.state);
+    if (!saved(res, () => commit(result.state))) return;
     return queuedReply(res, result);
   }
 
@@ -86,7 +104,7 @@ export function createWaitlistRoutes(deps) {
       .map((row) => ({ id: row.id, freeSeats: openSeats(row, u.id) }));
     const result = waitlist.join(getState(), u.id, { groupKey: group.key, tables });
     if (result.status === 'seat') return json(res, 200, { status: 'seat', tableId: result.tableId, seat: result.seat });
-    commit(result.state);
+    if (!saved(res, () => commit(result.state))) return;
     return queuedReply(res, result);
   }
 
@@ -109,14 +127,18 @@ export function createWaitlistRoutes(deps) {
     const row = tableById(id);
     if (!row || !canUseTable(row, u.id)) return json(res, 404, { error: 'not found' });
     if (req.method === 'POST') return joinTable(res, u, row);
-    return json(res, 200, { ok: true, left: leaveQueue(waitlist.tableQueue(id), u.id) });
+    let left;
+    if (!saved(res, () => { left = leaveQueue(waitlist.tableQueue(id), u.id); })) return;
+    return json(res, 200, { ok: true, left });
   }
 
   function handleGroup(req, res, u, rawKey) {
     const group = parseGroupKey(rawKey);
     if (!group) return json(res, 400, { error: 'Invalid group key' });
     if (req.method === 'POST') return joinGroup(res, u, group);
-    return json(res, 200, { ok: true, left: leaveQueue(waitlist.groupQueue(group.key), u.id) });
+    let left;
+    if (!saved(res, () => { left = leaveQueue(waitlist.groupQueue(group.key), u.id); })) return;
+    return json(res, 200, { ok: true, left });
   }
 
   /** Handle a wait-list route. Returns false when `pathname` is not one. */

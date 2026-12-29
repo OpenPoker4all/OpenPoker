@@ -27,7 +27,7 @@ export function hero() {
     ${card(470, 150, 46, 'A', 's', -22, 'k')}${card(498, 146, 46, 'A', 'h', -6, 'k')}
     ${gem(560, 60, 12, '#ffe3ea', '#c21f3a')}${gem(700, 70, 10, '#a8f0ff', '#1b6fa8')}
     ${sparkle(540, 40, 10)}${sparkle(735, 120, 8)}${sparkle(452, 96, 6)}
-    ${text(48, 64, 'DANGG · PLAY MONEY', { size: 13, weight: 700, fill: PALETTE.gold, spacing: 4 })}
+    ${text(48, 64, 'OPENPLAYERS · PLAY MONEY', { size: 13, weight: 700, fill: PALETTE.gold, spacing: 4 })}
     ${text(44, 122, 'NOVEMBER', { size: 54, weight: 900, fill: 'url(#goldtext)', stroke: '#2a1206', spacing: 1 })}
     ${text(44, 176, 'CHIP RUSH', { size: 54, weight: 900, fill: 'url(#goldtext)', stroke: '#2a1206', spacing: 1 })}
     <rect x="46" y="194" width="236" height="30" rx="15" fill="#140708" stroke="${PALETTE.gold}" stroke-opacity=".8"/>

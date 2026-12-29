@@ -14,8 +14,8 @@ import {
 
 const SQLITE_MAGIC = 'SQLite format 3\0';
 const PRE_RESTORE_RE = /^ggpoker\.db\.pre-restore-\d{8}-\d{6}(-\d+)?$/;
-const ID_RE = /^dangg-backup-\d{8}-\d{6}(-\d+)?\.db$/;
-const MISSING_ID = 'dangg-backup-20200101-000000.db';
+const ID_RE = /^openplayers-backup-\d{8}-\d{6}(-\d+)?\.db$/;
+const MISSING_ID = 'openplayers-backup-20200101-000000.db';
 const escapeRe = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 let srv;
@@ -51,6 +51,8 @@ after(async () => {
 });
 
 test('snapshot ids are exact backup filenames only', () => {
+  assert.equal(isSnapshotId('openplayers-backup-20261112-071500.db'), true);
+  assert.equal(isSnapshotId('openplayers-backup-20261112-071500-2.db'), true);
   assert.equal(isSnapshotId('dangg-backup-20261112-071500.db'), true);
   assert.equal(isSnapshotId('dangg-backup-20261112-071500-2.db'), true);
   const rejected = [
@@ -73,9 +75,10 @@ test('retention is a whole number from 1 to 50 and falls back to 10', () => {
 });
 
 test('routes map the list, one snapshot and its restore action', () => {
-  assert.deepEqual(parseRoute('/api/admin/backups'), { id: null, restore: false });
-  assert.deepEqual(parseRoute(`/api/admin/backups/${MISSING_ID}`), { id: MISSING_ID, restore: false });
-  assert.deepEqual(parseRoute(`/api/admin/backups/${MISSING_ID}/restore`), { id: MISSING_ID, restore: true });
+  assert.deepEqual(parseRoute('/api/admin/backups'), { id: null, restore: false, preview: false });
+  assert.deepEqual(parseRoute(`/api/admin/backups/${MISSING_ID}`), { id: MISSING_ID, restore: false, preview: false });
+  assert.deepEqual(parseRoute(`/api/admin/backups/${MISSING_ID}/restore`), { id: MISSING_ID, restore: true, preview: false });
+  assert.deepEqual(parseRoute(`/api/admin/backups/${MISSING_ID}/preview`), { id: MISSING_ID, restore: false, preview: true });
   assert.equal(parseRoute('/api/admin/backup'), null, 'the one-off download route is separate');
   assert.equal(parseRoute('/api/admin/backups/a/b/c'), null);
 });
@@ -84,7 +87,7 @@ test('every snapshot route is 401 anonymously and 403 for a player, with no file
   const routes = [
     ['GET', '/api/admin/backups'], ['POST', '/api/admin/backups'],
     ['GET', `/api/admin/backups/${MISSING_ID}`], ['DELETE', `/api/admin/backups/${MISSING_ID}`],
-    ['POST', `/api/admin/backups/${MISSING_ID}/restore`],
+    ['POST', `/api/admin/backups/${MISSING_ID}/restore`], ['GET', `/api/admin/backups/${MISSING_ID}/preview`],
   ];
   const send = { GET: srv.get, POST: srv.post, DELETE: srv.del };
   for (const [method, route] of routes) {

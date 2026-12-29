@@ -1,3 +1,4 @@
+import { localMinute } from '../lib/serverTime';
 import { transactionLabel } from '../lib/transactionLabel';
 import React, { useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api';
@@ -67,15 +68,15 @@ export function Cashier() {
     finally { inFlight.current = false; setBusy(false); }
   };
 
-  const transactions = [...(data?.transactions || [])].sort((a: any, b: any) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, 100);
+  const transactions = [...(data?.transactions || [])].sort((a: any, b: any) => String(b.created_at).localeCompare(String(a.created_at)));
   const exportCsv = () => {
     const rows = [['id', 'kind', 'currency', 'amount', 'balance_after', 'memo', 'created_at'], ...transactions.map((t: any) => [t.id, t.kind, ledgerCurrency(t.currency), ledgerValue(t.amount, t.currency), t.balance_after == null ? '' : ledgerValue(t.balance_after, t.currency), ledgerMemo(t), t.created_at])];
     const csv = rows.map((row) => row.map((value) => `"${String(value ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
     const url = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }));
-    const link = document.createElement('a'); link.href = url; link.download = 'dangg-play-money-history.csv'; link.click(); URL.revokeObjectURL(url);
+    const link = document.createElement('a'); link.href = url; link.download = 'openplayers-play-money-history.csv'; link.click(); URL.revokeObjectURL(url);
   };
 
-  return <PageShell activeTop="poker"><main className="cashier-page"><div className="cashier-win">
+  return <PageShell activeTop="account"><main className="cashier-page"><div className="cashier-win">
     <header className="cashier-top"><div className="cashier-brand"><b>OpenPlayers</b><span>Player Cashier</span></div><div className="cashier-balance"><span>Available for public fun games</span><strong>{playMoney(user?.balance ?? 0)}</strong><small>Free Play Money · no cash value</small></div></header>
     <nav className="cashier-tabs" role="tablist" aria-label="Player Cashier" onKeyDown={(e) => {
       if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' && e.key !== 'Home' && e.key !== 'End') return;
@@ -91,7 +92,7 @@ export function Cashier() {
       {tab === 'play' && <section className="cashier-card" aria-labelledby="play-money-title"><header><div><p className="cashier-kicker">FREE PRACTICE BALANCE</p><h1 id="play-money-title">Add Play Money</h1></div><span className="cashier-free">Free</span></header><p className="cashier-lead">Choose Play Money for public fun tables. No card, bank account, crypto wallet, or real-money payment is used.</p>{cashierError && <p className="cashier-error" role="alert">Limits could not be loaded. <button type="button" onClick={() => void load()}>Retry</button></p>}<div className="cashier-amounts" aria-label="Play Money amounts">{PRESETS.map((value) => <button key={value} type="button" className={amount === value ? 'on' : ''} onClick={() => setAmount(value)} aria-label={playMoney(value)}>{(value / 100).toLocaleString(appLocale(), { maximumFractionDigits: 0 })}<small>Play Money</small></button>)}</div><label className="cashier-field"><span>Custom Play Money</span><input aria-label="Custom Play Money" aria-describedby="cashier-limit" type="number" inputMode="decimal" min={0.01} max={limits ? Math.min(limits.max, remaining) / 100 : undefined} step={0.01} value={amount / 100} onChange={(event) => setAmount(Math.round(Number(event.target.value) * 100))} /></label>{limits && <p id="cashier-limit" className="cashier-limit">Up to {playMoney(limits.max)} per top-up · {playMoney(remaining)} left today</p>}{limits && remaining > 0 && !valid && <p className="cashier-error" role="alert">Choose an amount from 0.01 to {playMoney(Math.min(limits.max, remaining))}.</p>}{limits && remaining === 0 && <p className="cashier-error" role="status">Today’s free Play Money limit has been reached.</p>}<button type="button" className="cashier-next" disabled={busy || !valid} onClick={() => void addPlayMoney()}>{busy ? 'Adding Play Money…' : `Add ${playMoney(amount)}`}</button><aside className="cashier-separation"><strong>Balances stay separate</strong><p>This does not add organizer Cash Chips or account service credits. Play Money cannot be withdrawn, sold, or exchanged for cash.</p></aside></section>}
       {tab === 'clubs' && user && <ClubCashier key={user.id} userId={user.id} />}
       {tab === 'nervixpay' && <div id="cashier-nervixpay"><NervixPayConnection /></div>}
-      {tab === 'history' && <section className="cashier-card" aria-labelledby="history-title"><header><h1 id="history-title">Account history</h1><button type="button" className="cashier-export" onClick={exportCsv}>Export CSV</button></header><div className="cashier-history">{transactions.map((transaction: any) => <div key={transaction.id} className="cashier-hist-row"><span className="cashier-hist-date">{String(transaction.created_at).slice(0, 16).replace('T', ' ')}</span><span className="cashier-hist-desc">{ledgerMemo(transaction)}</span><span className={'cashier-hist-amt ' + (transaction.amount >= 0 ? 'up' : 'down')}>{transaction.amount >= 0 ? '+' : '-'}{ledgerAmount(transaction.amount, transaction.currency)}</span></div>)}{!transactions.length && <p className="cashier-empty">No account activity yet.</p>}</div></section>}
+      {tab === 'history' && <section className="cashier-card" aria-labelledby="history-title"><header><h1 id="history-title">Account history</h1><button type="button" className="cashier-export" onClick={exportCsv}>Export CSV</button></header><div className="cashier-history">{transactions.map((transaction: any) => <div key={transaction.id} className="cashier-hist-row"><span className="cashier-hist-date">{localMinute(transaction.created_at)}</span><span className="cashier-hist-desc">{ledgerMemo(transaction)}</span><span className={'cashier-hist-amt ' + (transaction.amount >= 0 ? 'up' : 'down')}>{transaction.amount >= 0 ? '+' : '-'}{ledgerAmount(transaction.amount, transaction.currency)}</span></div>)}{!transactions.length && <p className="cashier-empty">No account activity yet.</p>}</div></section>}
     </div>
     <footer className="cashier-foot">Play Money is free entertainment credit with no cash value. Organizer Cash Chips and service credits use separate ledgers.</footer>
   </div></main></PageShell>;

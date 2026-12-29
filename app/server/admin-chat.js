@@ -9,6 +9,7 @@
  * Muting reuses the existing POST /api/admin/users/:id { action: 'mute' } route.
  */
 import { tableChannel } from './chat.js';
+import { mayModerate, STAFF_REFUSED } from './admin-staff.js';
 import { parseTableId } from './validate.js';
 
 const LIST_ROUTE = '/api/admin/chat';
@@ -58,17 +59,21 @@ export function listChatTables(db, tableNameOf) {
  * }} deps
  */
 export function createAdminChatRoutes({ db, json, requireAdmin, tableNameOf, onDeleted }) {
-  function handleList(res, url) {
+  const authorOf = db.prepare('SELECT id, is_admin, staff_role FROM users WHERE id = ?');
+  function handleList(res, admin, url) {
     const rawTable = url.searchParams.get('tableId');
     const tableId = rawTable === null || rawTable === '' ? null : parseTableId(rawTable);
     if (rawTable && !tableId) return json(res, 400, { error: 'Invalid table id' });
     const limit = parseLimit(url.searchParams.get('limit'));
-    return json(res, 200, { messages: listMessages(db, { tableId, limit }), tables: listChatTables(db, tableNameOf) });
+    return json(res, 200, { messages: listMessages(db, { tableId, limit }).map((line) => ({ ...line, canModerate: mayModerate(admin, authorOf.get(line.user_id)) })), tables: listChatTables(db, tableNameOf) });
   }
 
   function handleDelete(res, admin, id) {
     const row = db.prepare('SELECT id, channel, user_id, nick, message FROM chat_messages WHERE id = ?').get(id);
     if (!row) return json(res, 404, { error: 'Message not found' });
+    if (!mayModerate(admin, authorOf.get(row.user_id))) {
+      return json(res, 403, { error: STAFF_REFUSED });
+    }
     db.exec('BEGIN IMMEDIATE');
     try {
       db.prepare('DELETE FROM chat_messages WHERE id = ?').run(id);
@@ -91,7 +96,7 @@ export function createAdminChatRoutes({ db, json, requireAdmin, tableNameOf, onD
     if (!isList && !del) return false;
     const admin = requireAdmin(req, res);
     if (!admin) return true;
-    if (isList) handleList(res, url);
+    if (isList) handleList(res, admin, url);
     else if (req.method === 'POST') handleDelete(res, admin, Number(del?.[1]));
     else json(res, 405, { error: 'method not allowed' });
     return true;

@@ -1,5 +1,6 @@
 // Texas Hold'em / Omaha / Short Deck poker engine used by OpenPoker.
 import { randomInt } from 'node:crypto';
+import { cardId, holdemValue, omahaValue } from './hand-value.js';
 
 const cryptoRng = () => randomInt(0, 2 ** 32) / 2 ** 32;
 export const SUITS = ['s', 'h', 'd', 'c'];
@@ -138,29 +139,41 @@ export function formatCards(cards) { return cards.map(cardStr).join(' '); }
 
 // Monte-Carlo equity for a bot decision. Returns 0..1.
 // `omaha` switches to the 2+3 rule and deals opponents as many hole cards as the hero holds.
+// Bots call this on every turn, so it works on card numbers and allocates nothing per deal.
 export function estimateEquity(hole, board, opponents, shortDeck = false, iterations = 240, omaha = false) {
-  const known = new Set([...hole, ...board].map(cardStr));
-  const baseDeck = makeDeck(shortDeck).filter((c) => !known.has(cardStr(c)));
-  const evaluate = omaha ? (h, b) => bestOmaha(h, b) : (h, b) => bestHoldem(h, b, shortDeck);
+  const holeIds = hole.map(cardId);
+  const boardIds = board.map(cardId);
+  const known = new Set([...holeIds, ...boardIds]);
+  const baseDeck = Uint8Array.from(makeDeck(shortDeck).map(cardId).filter((id) => !known.has(id)));
   const holeCount = omaha ? hole.length : 2;
+  const missing = 5 - board.length;
+  if (omaha && baseDeck.length - missing - (opponents - 1) * holeCount < 2) throw new RangeError('Not enough cards to deal every opponent');
+
+  const deck = new Uint8Array(baseDeck.length);
+  // Hold'em hands are the board followed by the hole cards; Omaha keeps the two apart.
+  const hand = new Uint8Array(5 + holeCount);
+  const holeCards = hand.subarray(5);
+  const fullBoard = hand.subarray(0, 5);
+  const valueWith = (cards, from, count) => {
+    for (let i = 0; i < count; i++) holeCards[i] = cards[from + i];
+    return omaha ? omahaValue(holeCards, count, fullBoard) : holdemValue(hand, 5 + count, shortDeck);
+  };
+  fullBoard.set(boardIds);
+
   let wins = 0, ties = 0;
   for (let it = 0; it < iterations; it++) {
-    const deck = shuffle([...baseDeck], seededRandom(it * 7919 + 13 + board.length * 31));
-    let idx = 0;
-    const fullBoard = [...board];
-    while (fullBoard.length < 5) fullBoard.push(deck[idx++]);
-    const mine = evaluate(hole, fullBoard);
-    let best = mine;
+    deck.set(baseDeck);
+    shuffle(deck, seededRandom(it * 7919 + 13 + board.length * 31));
+    for (let i = 0; i < missing; i++) fullBoard[board.length + i] = deck[i];
+    const mine = valueWith(holeIds, 0, holeIds.length);
     let tie = false;
-    for (let o = 0; o < opponents; o++) {
-      const oh = deck.slice(idx, idx + holeCount);
-      idx += holeCount;
-      const sc = evaluate(oh, fullBoard);
-      const cmp = compareScores(sc.score, best.score);
-      if (cmp > 0) { best = sc; tie = false; }
-      else if (cmp === 0) tie = true;
+    let beaten = false;
+    for (let o = 0, from = missing; o < opponents && !beaten; o++, from += holeCount) {
+      const theirs = valueWith(deck, from, Math.max(0, Math.min(holeCount, deck.length - from)));
+      if (theirs > mine) beaten = true;
+      else if (theirs === mine) tie = true;
     }
-    if (best === mine) { if (tie) ties++; else wins++; }
+    if (!beaten) { if (tie) ties++; else wins++; }
   }
   return (wins + ties * 0.5) / iterations;
 }
@@ -190,15 +203,18 @@ export function allInEquity(players, board, { shortDeck = false, omaha = false, 
   const payable = pots.length ? pots : [{ amount: 1, eligible: players.map((p) => p.id) }];
   const total = payable.reduce((sum, pot) => sum + pot.amount, 0);
   const awards = new Map(players.map((p) => [p.id, 0]));
+  const hands = players.map((p) => ({ id: p.id, cards: p.cards.map(cardId) }));
+  const boardIds = board.map(cardId);
   for (const runout of runouts) {
-    const fullBoard = [...board, ...runout];
-    const scored = players.map((p) => ({ ...p, score: (omaha ? bestOmaha(p.cards, fullBoard) : bestHoldem(p.cards, fullBoard, shortDeck)).score }));
+    const fullBoard = [...boardIds, ...runout.map(cardId)];
+    const scored = hands.map(({ id, cards }) => ({
+      id, value: omaha ? omahaValue(cards, cards.length, fullBoard) : holdemValue([...cards, ...fullBoard], cards.length + 5, shortDeck),
+    }));
     for (const pot of payable) {
       const eligible = scored.filter((p) => pot.eligible.includes(p.id));
       if (!eligible.length) continue;
-      let best = eligible[0];
-      for (const p of eligible.slice(1)) if (compareScores(p.score, best.score) > 0) best = p;
-      const winners = eligible.filter((p) => compareScores(p.score, best.score) === 0);
+      const best = Math.max(...eligible.map((p) => p.value));
+      const winners = eligible.filter((p) => p.value === best);
       for (const winner of winners) awards.set(winner.id, awards.get(winner.id) + pot.amount / winners.length);
     }
   }

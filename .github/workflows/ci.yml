@@ -35,6 +35,12 @@ jobs:
       - name: Verify deploy refuses a commit older than the live one offline
         run: bash ../deploy/deploy-older-commit.test.sh
 
+      - name: Verify backups compress, restore and fail safely offline
+        run: bash ../deploy/backup.test.sh
+
+      - name: Verify the off-site copy is checked and never deletes offline
+        run: bash ../deploy/nano-backup-pull.test.sh
+
       - uses: pnpm/action-setup@v4
         with:
           version: 10.32.1
@@ -249,6 +255,13 @@ jobs:
         timeout-minutes: 3
         run: node tools/organizer-workspace-browser-smoke.mjs
 
+      - name: Verify Samsung brand fills are painted in Chrome
+        timeout-minutes: 3
+        run: node tools/brand-surface-browser-smoke.mjs
+      - name: Verify the phone Tournaments header follows layout changes in Chrome
+        timeout-minutes: 3
+        run: node tools/phone-events-sticky-browser-smoke.mjs
+
       - name: Verify shown cards rest in front of each player and cover nothing in Chrome
         timeout-minutes: 8
         run: node tools/show-cards-centre-browser-smoke.mjs
@@ -274,6 +287,10 @@ jobs:
         timeout-minutes: 3
         run: node tools/tournament-roster-browser-smoke.mjs
 
+      - name: Verify a cancelled event shows no prize or guarantee in Chrome
+        timeout-minutes: 3
+        run: node tools/cancelled-event-browser-smoke.mjs
+
       - name: Organizer player funding browser smoke
         timeout-minutes: 3
         working-directory: app
@@ -288,6 +305,10 @@ jobs:
       - name: Verify contributor Play Money workflow in Chrome
         timeout-minutes: 3
         run: node tools/contributor-browser-smoke.mjs
+
+      - name: Verify password reset with a recovery code in Chrome
+        timeout-minutes: 5
+        run: node tools/account-recovery-browser-smoke.mjs
 
       - name: Verify startup and voluntary GitHub consent in Chrome
         timeout-minutes: 3

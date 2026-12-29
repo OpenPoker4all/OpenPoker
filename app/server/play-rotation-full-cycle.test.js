@@ -216,6 +216,7 @@ test('trailing satellite at end of 48-slot horizon publishes its dependent targe
       target_tournament_id TEXT
     );
   `);
+  db.exec(`CREATE TABLE transactions(tournament_id,kind); CREATE TABLE audit_log(action,detail);`);
   // Choose a slot boundary where index 47 (first + 47) is sat_masters (slot % 16 === 2 -> first % 16 === 3).
   const HALF = 30 * 60_000;
   const now = (100 * 16 + 3) * HALF;
@@ -234,5 +235,74 @@ test('trailing satellite at end of 48-slot horizon publishes its dependent targe
   db.prepare('INSERT INTO tourney_regs VALUES(?, 42)').run(sat.id);
   rotation.publish(now + 3600_000);
   assert.equal(db.prepare('SELECT target_tournament_id FROM tournaments WHERE id=?').get(sat.id).target_tournament_id, target.id);
+  const expanded=createPlayRotation(db,{releasedFormats:'audit',createBot:()=>1,registerBot:()=>{}});
+  const future=now+100*HALF;
+  expanded.publish(future);
+  const classic=db.prepare("SELECT id FROM play_rotation_slots WHERE format='target' ORDER BY start_at LIMIT 1").get().id;
+  const destination=()=>db.prepare('SELECT target_tournament_id dest FROM tournaments WHERE id=?').get(classic).dest;
+  assert.ok(destination());
+  db.prepare('UPDATE tournaments SET target_tournament_id=NULL WHERE id=?').run(classic);
+  db.prepare("INSERT INTO transactions VALUES (?,'tourney_buyin'),(?,'tourney_refund')").run(classic,classic);
+  expanded.publish(future);
+  assert.equal(destination(),null,'a withdrawal does not unlock previously sold terms');
+  db.exec('DELETE FROM transactions');
+  db.prepare("INSERT INTO audit_log VALUES ('bind_satellite_target',?)").run(JSON.stringify({source_tournament_id:classic,target_tournament_id:null}));
+  expanded.publish(future);
+  assert.equal(destination(),null,'a manual unbinding is respected');
+  db.prepare("UPDATE tournaments SET status='running' WHERE id=?").run(sat.id);
+  const audit = createPlayRotation(db, { releasedFormats: 'audit' });
+  assert.throws(() => audit.publish((satSlot + 1) * HALF), /booked future slots/);
+  assert.equal(db.prepare('SELECT name FROM tournaments WHERE id=?').get(target.id).name, target.name);
   db.close();
+});
+
+test('audit cycle keeps the three classic formats alongside the full late-entry schedule', () => {
+  const keys = [...FULL_CYCLE_FORMAT_KEYS, 'battle', 'target', 'pko'];
+  const slots = rotationRows(Date.UTC(2026, 11, 20, 23, 55), { releasedFormats: 'audit' });
+  assert.deepEqual(new Set(slots.slice(0, keys.length).map(s => s.key)), new Set(keys));
+  for (const [i, slot] of slots.entries()) {
+    if (i) assert.equal(Date.parse(slot.start_at) - Date.parse(slots[i-1].start_at), 1800000);
+    if (i >= keys.length) assert.equal(slot.key, slots[i-keys.length].key);
+    if (slot.targetKey && slots[i+slot.targetOffset]) assert.equal(slots[i+slot.targetOffset].key, slot.targetKey);
+    assert.ok(botField(slot) >= 2);
+  }
+});
+
+test('audit server publishes all formats and seats real opponents at every public cash table', async () => {
+  const srv = await startServer({ env: { DANGG_PLAY_ROTATION: '1', DANGG_PLAY_ROTATION_FORMATS: 'audit', GGPOKER_FLIP_LIVE_ENABLED: '1', GGPOKER_TOURNEY_SCHEDULER_MS: '100' } });
+  try {
+    const { data: { tables } } = await srv.get('/api/lobby');
+    const cash = tables.filter(t => t.game !== 'spingold' && !t.private);
+    assert.ok(cash.length);
+    for (const t of cash) {
+      assert.ok(t.bots > 0 && t.bots < t.seats, t.id);
+      assert.equal(t.players, t.seated.length);
+      assert.ok(t.seated.every(p => p.bot && p.stack > 0));
+    }
+    const db = openFixtureDb(srv.dataDir);
+    try {
+      for (let i=0; i<60; i++) {
+        const slots = db.prepare("SELECT s.format, t.play_money, t.start_at FROM play_rotation_slots s JOIN tournaments t USING(id) WHERE s.id NOT LIKE 'play-rotation-cover-%' ORDER BY t.start_at").all();
+        if (slots.length >= 48) {
+          assert.equal(new Set(slots.map(s => s.format)).size, 19);
+          assert.ok(slots.every(s => s.play_money === 1));
+          const targets = db.prepare(`SELECT d.buyin, d.mode, d.start_at > t.start_at future
+            FROM play_rotation_slots s JOIN tournaments t USING(id)
+            LEFT JOIN tournaments d ON d.id=t.target_tournament_id WHERE s.format='target'
+            AND s.id NOT LIKE 'play-rotation-cover-%'`).all();
+          assert.ok(targets.length && targets.every(d=>d.future && d.buyin===200 && d.mode!=='SATELLITE'));
+          const route = '/api/admin/rotation-health';
+          assert.equal((await srv.get(route)).status,401);
+          const token = await srv.login('admin','admin123');
+          const health = await srv.get(route,{token});
+          assert.equal(health.status,200);
+          assert.deepEqual(health.data.alerts,[]);
+          assert.ok(health.data.checked >= 47);
+          return;
+        }
+        await sleep(100);
+      }
+      assert.fail('Missing half-hour audit schedule');
+    } finally { db.close(); }
+  } finally { await srv.stop(); }
 });

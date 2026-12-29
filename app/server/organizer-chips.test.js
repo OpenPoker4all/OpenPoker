@@ -62,6 +62,18 @@ test('wallets cannot spend free chips and organizer ledgers stay isolated', () =
   assert.throws(() => f.db.prepare("UPDATE organizer_chip_accounts SET balance=0 WHERE organizer_id=1 AND account_key='burn'").run(), /burn balance cannot decrease/);
 });
 
+test('an organizer with no chip grant still sees their own club at zero, and a player sees none', () => {
+  const f = fixture();
+  grant(f, 1);
+  f.chips.transfer({ organizerId: 1, fromUserId: 1, toUserId: 2, amount: 500, idempotencyKey: 'to-free-week-organizer' });
+  f.chips.transfer({ organizerId: 1, fromUserId: 1, toUserId: 3, amount: 500, idempotencyKey: 'to-player' });
+  // User 2 holds an organizer membership and has no grant, as on the free week.
+  assert.deepEqual(f.chips.account(2).map(({ organizer_id, balance }) => [organizer_id, balance]), [[1, 500], [2, 0]]);
+  assert.equal(f.db.prepare('SELECT COUNT(*) AS n FROM organizer_chip_accounts WHERE organizer_id=2').get().n, 0, 'nothing is stored or granted');
+  assert.deepEqual(f.chips.account(3).map(({ organizer_id }) => organizer_id), [1], 'a player has no club of their own');
+  f.db.prepare("UPDATE organizer_billing_memberships SET expires_at='2025-01-01T00:00:00.000Z' WHERE user_id=2").run();
+  assert.deepEqual(f.chips.account(2).map(({ organizer_id }) => organizer_id), [1], 'a lapsed organizer without chips has no club row');
+});
 test('active session credit locks borrower wallet movements except cash seats', () => {
   const f = fixture(); grant(f);
   f.db.exec(`CREATE TABLE organizer_session_credits(id TEXT PRIMARY KEY,funding_request_id TEXT,organizer_id INTEGER,user_id INTEGER,state TEXT);

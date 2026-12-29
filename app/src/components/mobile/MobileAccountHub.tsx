@@ -119,6 +119,7 @@ export function MobileAccountHub({ onOpen }: { onOpen: (tab: string) => void }) 
         </div>
       </section>
 
+      <ProfileRoleGuide />
       <section className="ma-section" aria-labelledby="ma-account">
         <h2 id="ma-account">Account</h2>
         <div className="ma-list">
@@ -134,7 +135,6 @@ export function MobileAccountHub({ onOpen }: { onOpen: (tab: string) => void }) 
           </button>
         </div>
       </section>
-      <ProfileRoleGuide />
       <p className="p-legal">18+ · Demo and organizer balances stay separate</p>
     </div>
   );

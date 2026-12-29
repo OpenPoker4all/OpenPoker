@@ -14,6 +14,9 @@
 .ls-fallback { text-align: center; font: 700 24px/1.6 system-ui; color: #e8c26a; animation: ls-fade-in .6s ease-out both; }
 /* A corner pill, clear of the card's centred text. */
 .ls-skip { position: absolute; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); margin: 0; padding: 7px 12px; border-radius: 999px; background: #070507cc; font: 600 12px/1 system-ui, sans-serif; letter-spacing: .08em; color: #e8c26a; animation: ls-fade-in .4s ease-out both; }
+/* Where the portrait card fills the screen (pickCard's FILL_TALL_MAX), a short viewport puts its
+   "Explore on GitHub" button on the pill's row; a narrow two-line badge fits in the strip to its right. */
+@media (max-aspect-ratio: 3/5) { .ls-skip { right: max(8px, env(safe-area-inset-right)); width: min-content; padding: 6px 8px; border-radius: 10px; font: 600 11px/1.15 system-ui, sans-serif; letter-spacing: .06em; text-align: center; } }
 .ls-progress { align-self: end; margin-bottom: max(10px, env(safe-area-inset-bottom)); display: grid; gap: 5px; justify-items: center; padding: 8px 16px; border-radius: 12px; background: #070507ee; font-size: 12px; }
 .ls-progress progress { width: 180px; height: 4px; accent-color: #e8c26a; }
 @keyframes ls-logo-in { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }

@@ -1,6 +1,8 @@
+import { controlFetch } from './controlFetch';
 import { getToken } from './api';
 import type { MarketplacePublisher, PublisherBalance } from './marketplace-commerce-api';
 import { appLocale } from './appLocale';
+import { freeToTryListing } from './contributorRules';
 
 export type MarketplaceCategory = 'hosting' | 'tools' | 'customization' | 'extensions';
 export type MarketplaceDelivery = 'hosted_service' | 'open_source_extension' | 'commercial_module';
@@ -173,14 +175,23 @@ export type PublisherOfferHealth = {
   required_commission_cents: number;
   available_cents: number;
 };
-export type PublisherAccount = { publisher: MarketplacePublisher | null; balance: PublisherBalance | null; offers?: PublisherOfferHealth[]; submission_enabled: boolean; checkout_enabled: false };
+export type PublisherSale = {
+  product_id: string; product_name: string; status: 'paid' | 'payment_review' | 'refunded';
+  price_cents: number; commission_cents: number; paid_at: string;
+};
+export type PublisherSales = {
+  paid_count: number; gross_cents: number; commission_cents: number; net_cents: number;
+  refunded_count: number; refunded_cents: number; review_count: number; review_cents: number;
+  recent: PublisherSale[];
+};
+export type PublisherAccount = { publisher: MarketplacePublisher | null; balance: PublisherBalance | null; offers?: PublisherOfferHealth[]; sales: PublisherSales | null; membership_active: boolean; submission_enabled: boolean; checkout_enabled: false };
 
 async function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   const token = getToken();
   const headers: Record<string, string> = {};
   if (token) headers.authorization = `Bearer ${token}`;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
-  const response = await fetch(path, {
+  const response = await controlFetch(path, {
     method,
     headers,
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
@@ -257,12 +268,12 @@ export const marketplaceApi = {
     ),
     updateSettings: (settings: MarketplaceSettings) => request<{ settings: MarketplaceSettings }>(`${ADMIN}/settings`, 'PATCH', settings),
     reviewRequest: (id: number, status: MarketplaceRequest['status'], response: string) => request<{ request: MarketplaceRequest }>(
-      `${ADMIN}/requests/${id}`, 'PATCH', { status, response },
+      `${ADMIN}/requests/${encodeURIComponent(id)}`, 'PATCH', { status, response },
     ),
     grantAccess: (body: { product_id: string; user_id: number; expires_at?: string | null; note?: string }) => request<{ entitlement: MarketplaceEntitlement }>(
       `${ADMIN}/entitlements`, 'POST', body,
     ),
-    revokeAccess: (id: number) => request<{ entitlement: MarketplaceEntitlement }>(`${ADMIN}/entitlements/${id}`, 'PATCH', { status: 'revoked' }),
+    revokeAccess: (id: number) => request<{ entitlement: MarketplaceEntitlement }>(`${ADMIN}/entitlements/${encodeURIComponent(id)}`, 'PATCH', { status: 'revoked' }),
   },
 };
 
@@ -274,8 +285,9 @@ export const MARKETPLACE_DELIVERY_LABELS: Record<MarketplaceDelivery, string> = 
   hosted_service: 'OpenPlayers service', open_source_extension: 'Open-source extension', commercial_module: 'Commercial module',
 };
 
-export function marketplacePrice(product: Pick<MarketplaceProduct, 'pricing' | 'price_cents' | 'currency'>): string {
+export function marketplacePrice(product: Pick<MarketplaceProduct, 'pricing' | 'price_cents' | 'currency'> & Partial<Pick<MarketplaceProduct, 'delivery'>>): string {
   if (product.pricing === 'free') return 'Free';
+  if (freeToTryListing(product)) return 'Free in Play Money';
   if (product.pricing === 'quote' || product.price_cents === null) return 'Request a quote';
   const amount = new Intl.NumberFormat(appLocale(), { style: 'currency', currency: product.currency }).format(product.price_cents / 100);
   return amount + (product.pricing === 'monthly' ? ' / month' : product.pricing === 'yearly' ? ' / year' : '');

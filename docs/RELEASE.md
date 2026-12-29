@@ -15,7 +15,7 @@ Play-money only. Server-authoritative. No real-money flows.
 
 ```bash
 cd app
-pnpm test                 # node --test server/*.test.js — 155 tests
+pnpm test                 # node --test server/*.test.js
 pnpm exec tsc --noEmit -p tsconfig.json
 pnpm build                # → app/dist
 pnpm smoke                # read-only API smoke against a running server
@@ -23,6 +23,8 @@ pnpm smoke                # read-only API smoke against a running server
 ```
 
 Desktop distribution requires the OpenPlayers Developer ID signature. The default packaging command verifies the expected team and certificate type before relaunch. The explicit `--local-adhoc` mode is for local development only. Signature verification alone does not establish notarization.
+
+The desktop app needs macOS 13 or later (Electron 45). Packaging downloads the Electron binary on first use, because `pnpm install` no longer does. After an Electron upgrade the script refuses to refresh a bundle that still holds the old framework: quit the app, move `~/Applications/OpenPlayers.app` out of that folder, and run the script again to build a fresh one. Player data is kept outside the bundle.
 
 ## Accounts
 

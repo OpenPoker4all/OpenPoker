@@ -1,6 +1,188 @@
+## See what every roulette spin paid
+
+- **Every payout opens the win pop-up,** even when it is less than the bet. It shows the winnings, the bet and the net.
+- **Your spins.** Roulette lists your last 50 spins with the number, bet, winnings and net. The list stays after a
+  reload and starts with the first spin after this update.
+
+## One card per creator
+
+- **DansiDanutz appears once on the Creators page.** The founding card now also lists Rake Lab from the creator's
+  own account. A copied nickname is never merged.
+
+## Your session at the table
+
+- **My hands, in the table chat.** See your hands this session, with wins, losses, ties, profit and ROI. A result
+  appears only after the hand is over.
+- **The peel shows your own card design.** Your colours and the same sharp shapes, in the flat and 3D peel.
+- **Table chat opens at full size again** on desktop and in landscape.
+
+## Sharper poker cards
+
+- **Poker cards are drawn as shapes.** All six picture designs fill their edge, without the old double frame.
+- **Clearer default cards.** Solid symbols on white, with the same large corner number.
+- **Tidier Omaha hands.** Overlapping cards have a visible edge and every corner stays readable.
+
+## Steadier casino tables, sharper cards
+
+- **Tables hold still.** Sizes and positions no longer change while cards are dealt, buttons switch or results appear.
+- **Sharp cards.** Casino cards are drawn as shapes, sit side by side when there is room, and match the shoe.
+- **Readable buttons.** Hit, Deal and Cash out keep their colour under the pointer.
+- **Less flicker.** Winning bets light up once and sparkles stay behind the table.
+
+## A new casino floor
+
+- **Six slots with their own worlds.** Olympus Gold, Disco Cat, Robo Rush, Clover Cash, Seven Samurai and
+  Wild Jungle each have their own scene, eight illustrated symbols, music and win moments.
+- **Six rebuilt tables.** Real chips on the felt, dealt and turned cards, a wheel that stops on the server's
+  number, tumbling dice and a rocket flight.
+- **Roulette takes several bets in one spin. Blackjack can double down.**
+- **Rules and pays are one tap away** in every game.
+- **Honest wins.** Getting back the stake or less is never celebrated. Reels slow down only for a line that
+  already pays.
+- **Cards move at an unhurried pace.** They glide from the shoe, land and turn, and a total appears only once its
+  card can be read.
+- **A new Jackpot SNG wheel.** It has a slice for every prize and stops on the one the server drew. The prize
+  appears only after the wheel stops.
+- **Prop Bet's empty screen** now offers the three challenges as cards that open the right form.
+- **A lost connection no longer strands a round.** Blackjack and Crash go back to what the server says.
+- **An operator's refund of a Blackjack hand is paid once**, even if the server restarts afterwards.
+- **DansiDanutz is credited as the creator** in the Marketplace, the ecosystem registry, the Creators page,
+  club pages and each game. The six slots are now Marketplace plugins that clubs can show or hide.
+
+## OpenPlayers in every picture and download
+
+- **The presentation shows today's app.** The login slide and the Poker and Tournaments recordings
+  still carried the previous name. `app/tools/capture-presentation.mjs` retakes them from local demo data.
+- **The gray card back and the room backgrounds are redrawn** with the OpenPlayers name.
+- **OpenPlayers Pass opens at `/openplayers-pass`.** Links to `/dangg-pass` still work.
+- **Downloads and backups are named after OpenPlayers.** Backups saved under the previous name stay
+  listed and can still be restored.
+
+## openplayers.live everywhere
+
+- **Help and support addresses now end in @openplayers.live** on the login help and the home page.
+- **Anyone can open Help & Support without signing in.** Sending a message still needs an account, and
+  the page gives the support email to people who can't sign in.
+- **The documentation, examples and deployment templates use openplayers.live.** The old address
+  dangg.live keeps redirecting, and older desktop apps still work on it.
+- **A clearer README and guides.** The README opens with what OpenPoker is and who it is for, then
+  explains each screen beside a large picture, with diagrams of the marketplace and the server. The
+  player guide, platform overview and feature tour are rewritten in plain words with current names
+  and prices.
+- **New screenshots.** Tables are full, clubs have members, tournaments have entries and the film has
+  a proper poster.
+- **The tournament page uses its full width.** An empty strip beside the filters is gone, and the
+  "Shootout & N-Stack" tab label is no longer cut off.
+- **A shorter README.** The feature tour moved to `docs/FEATURES.md`, and environment variables and
+  local accounts moved to `docs/CONFIGURATION.md`.
+
+## Screenshots and clearer guides
+
+- **The README now shows the app** on desktop and phone, and introduces organizers, creators and
+  the marketplace.
+- **The organizer, creator and marketplace guides are rewritten** to match what the service does
+  today, including which steps the team confirms by hand.
+- **Framed screenshots** of the table, Omaha, slots, roulette and phones, and a social preview card.
+  `app/tools/capture-docs-screenshots.mjs` and `app/tools/frame-docs-screenshots.mjs` retake them from
+  local demo data.
+- **The repository has a security policy, code of conduct, support page, issue forms and a
+  documentation index.**
+- **The lobby's player count fits its pill** when a stake lists its bots.
+
+## Newer Electron for the desktop app
+
+- **The desktop app now runs on Electron 45** (was 38, which no longer gets security fixes). It needs
+  macOS 13 or later.
+- Packaging downloads the Electron runtime itself, since installing dependencies no longer does.
+  Move the old app bundle aside before the first build; see `docs/RELEASE.md`.
+
+## A free first week for new club members
+
+- **A club with a paid entry can let new members in free for 7 days.** The owner switches it on in
+  "Edit public profile"; it is off until then.
+- **Once per account and club**, with no payment details. Members on the free week have a member's access:
+  tables, the club cashier and club games. Rating the club stays with approved members.
+- **Nothing is charged when it ends.** The player pays the normal entry to stay, and can pay before the
+  week is over. Chips they hold stay theirs.
+
+## Separate access keys for support helpers
+
+- **Each support helper has their own key** for the private admin connection, tied to their account.
+  It works only with that account's login and only while they are support staff. An administrator's
+  login is refused on it.
+- **Cancel one key without touching the others.** It stops within a few seconds, closes that helper's
+  open connections and needs no restart.
+- `deploy/staff-key.sh` creates, adds, lists and cancels keys. See "Support helpers" in
+  `deploy/README.md`. The owner's key works as before.
+
+## Fixes from the admin review
+
+- **A paused tournament stays paused after a restart**, with the blind time it had left. Before, the
+  server could start dealing again.
+- **Prop bets follow the casino switches and limits** when they are created and joined. Bets already
+  running still settle.
+- **Player details list only that player's hands.** Player 1 no longer shows hands of players 12 or 100.
+- **Short Deck Bounty players can be unregistered and refunded** from Admin.
+
+## A safer admin console
+
+- **Saving no longer undoes play.** Game settings sends only what you changed, so the jackpot keeps
+  what it earned while the page was open. The jackpot is now changed by an amount, with a reason.
+  Editing a player sends only the edited fields, and a balance change is refused if the balance moved
+  meanwhile.
+- **Settings are checked.** Each one has a plain name and a range; unknown names are refused.
+- **Every change is in the audit log**, now including announcements, promotions, missions, tournaments
+  and deleted tables.
+- **Support staff.** Users → More → Make support staff lets someone answer requests, handle reports and
+  chat, mute or sign out players, and read player accounts. They see hands without private cards, and
+  cannot act on reports or chat lines about administrators or other staff. Money, games, settings and roles stay with
+  administrators. Staff use the same private operator connection as administrators.
+- **An unreadable waiting count shows "?"** instead of 0.
+- **Finding things.** Users can be searched by ID. Reports, transactions and the audit log page back to
+  the oldest entry; tables and tournaments show 25 at a time.
+- Delete, ban, refund and role buttons moved under "More", the dashboard is shorter, and tables stack
+  into labelled cards on phones.
+
+API: `GET/POST /api/admin/settings` no longer returns or accepts counters such as `jackpot`; use
+`POST /api/admin/jackpot` with `amount` and `reason`.
+
 ## OpenPlayers rename
 
 The platform and desktop app are now called OpenPlayers (previously DanGG). Existing promo banners and a site name still set to DanGG are renamed on the next start. Both dangg.live and openplayers.live now serve the app directly at their own addresses.
+
+## Spare satellite seats keep their value
+
+Two house satellites can lead to the same event, so one player can win both seats. The second seat
+used to stay a ticket for an event the player was already in, and was worthless once it had run.
+It now becomes a value ticket worth that event's entry, usable in other events of the same price.
+
+## Bots that explain and learn
+
+- After a hand, the "BOT ?" button at the table shows each bot's estimated win chance, the price of the
+  call and the reason for its move. Hidden cards stay hidden.
+- Bots compare their estimates with how often they really won and correct them. They learn only from
+  hands dealt to bots alone; nothing about a person's play is stored.
+- When a bot passes up a price just below its estimate, the note says it was too close (bots want about
+  5 points to spare) instead of calling it too expensive.
+
+## Faster bot decisions
+
+Bots estimate their chances many times faster, so large bot fields no longer slow the server down.
+They reach exactly the same estimates as before, and showdowns are ranked and paid by the same code.
+
+## Real bot fields in the daily events
+
+- The 22 seeded daily events no longer advertise a made-up entrant count. Labelled bots enter them
+  ahead of the start: 120 in the five biggest, 54 in fourteen others and 6 in each Sunday Major
+  satellite. A bot gives up its place when the event is full and a person registers.
+- Fields read "2 + 118 BOT", and bots are labelled in player lists, the Fast Fold leaderboard and
+  ELO. Help explains why there are bots, and the jackpot says it is house-funded Play Money.
+
+## Real recent winners in the lobby
+
+The cash lobby's Recent winners used to be generated names and amounts. They are now the newest
+recorded wins in public tournaments from the last 30 days, with a BOT tag on computer players.
+The block is hidden when there are none.
 
 ## Gamingo sandbox catalog
 
@@ -227,9 +409,9 @@ The platform and desktop app are now called OpenPlayers (previously DanGG). Exis
 
 # Changelog
 
-Notable changes to DanGG, newest first. Dates are local (Europe/Bucharest).
+Notable changes to OpenPlayers (named DanGG until the rename), newest first. Dates are local (Europe/Bucharest).
 The project started as a local desktop clone and became the live play-money room at
-[dangg.live](https://dangg.live).
+[openplayers.live](https://openplayers.live).
 
 ## 2026-11-13
 

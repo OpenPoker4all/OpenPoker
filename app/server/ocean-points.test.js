@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import './test-helpers.js'; // First: it gives db.js a data folder of its own.
 import { oceanPoints } from './ocean-progress.js';
 import { publicUser } from './db.js';
 

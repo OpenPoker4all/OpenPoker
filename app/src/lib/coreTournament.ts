@@ -56,6 +56,9 @@ export const CORE_SPEEDS: ReadonlyArray<{ key: CoreSpeed; label: string; levelMi
 export const withSpeed = (form: CoreForm, speed: CoreSpeed): CoreForm =>
   ({ ...form, speed, blind_speed: CORE_SPEEDS.find((s) => s.key === speed)?.levelMinutes ?? form.blind_speed });
 
+/** The most players one event can seat (server/tournament-capacity.js). */
+export const MAX_TOURNAMENT_PLAYERS = 144;
+
 export type CoreForm = {
   type: CoreType; game: CoreGame; name: string; speed: CoreSpeed; blind_speed: number; start_at: string;
   buyin: number; fee: number; starting_stack: number; table_size: TableSize; max_players: number; late_reg: number;
@@ -79,7 +82,7 @@ function addHoursLocal(localDateTime: string, hours: number): string {
 
 export const defaultCoreForm = (startLocal: string): CoreForm => ({
   type: 'freezeout', game: 'NLH', name: '', speed: 'regular', blind_speed: 10, start_at: startLocal,
-  buyin: 1000, fee: 100, starting_stack: 10000, table_size: 8, max_players: 1000, late_reg: 90,
+  buyin: 1000, fee: 100, starting_stack: 10000, table_size: 8, max_players: MAX_TOURNAMENT_PLAYERS, late_reg: 90,
   reentry_max: 2, rebuy_max: 'unlimited', rebuy_until_level: 6, rebuy_cost: 1000, rebuy_chips: 10000,
   addon_chips: 15000, addon_cost: 1000, addon_fee: 0, bounty: 500, target_tournament_id: '', n_stacks: 3,
   multi_day: false, final_start_at: addHoursLocal(startLocal, 24), day1_advance_pct: 15, day1_carry_mode: 'best',

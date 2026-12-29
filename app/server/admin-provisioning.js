@@ -1,13 +1,14 @@
 import { randomUUID } from 'node:crypto';
-import { hashPassword, publicUser } from './db.js';
+import { publicUser } from './db.js';
+import { hashPasswordAsync } from './password-work.js';
 import { validClubEntryFee } from './club-entry-price.js';
 
 const ROUTES = new Set(['/api/admin/organizers', '/api/admin/creators']);
 const text = (v, max) => String(v ?? '').trim().slice(0, max);
-const DEFAULT_ENTRY_FEE_CENTS = 100;
+const DEFAULT_ENTRY_FEE_CENTS = 0;
 const MERCHANT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Absent means the $1 default; anything given must be a valid club fee, including 0 for free entry. */
+/** Absent means a free Club; anything given must be a valid club fee, including 0 for free entry. */
 const entryFee = (value) => {
   if (value === undefined || value === null || value === '') return DEFAULT_ENTRY_FEE_CENTS;
   const cents = Number(value);
@@ -17,7 +18,7 @@ const entryFee = (value) => {
 export function createAdminProvisioningRoute({ db, json, requireAdmin, readBody, tenantSubdomains }) {
   return async function handle(req, res, url) {
     if (!ROUTES.has(url.pathname)) return false;
-    const actor = requireAdmin(req, res); if (!actor) return true;
+    if (!requireAdmin(req, res)) return true;
     if (req.method !== 'POST') { json(res, 405, { error: 'method not allowed' }); return true; }
     const body = await readBody(req);
     const login = text(body.login, 64), nick = text(body.nick || body.displayName, 80), password = String(body.password || '');
@@ -28,12 +29,15 @@ export function createAdminProvisioningRoute({ db, json, requireAdmin, readBody,
     // The publisher profile is immutable once created, so its merchant ID must be right at creation.
     const merchantId = organizer ? '' : text(body.nervixpayMerchantId, 120);
     if (!organizer && !MERCHANT_ID.test(merchantId)) { json(res, 400, { error: 'A valid NervixPay merchant ID is required for a creator.' }); return true; }
+    const hashed = await hashPasswordAsync(password);
+    // The role may have been taken away while the body arrived or the password was hashed.
+    const actor = requireAdmin(req, res); if (!actor) return true;
     if (db.prepare('SELECT 1 FROM users WHERE login=?').get(login)) { json(res, 409, { error: 'login already exists' }); return true; }
     const now = new Date().toISOString();
     db.exec('BEGIN IMMEDIATE');
     try {
       const user = db.prepare('INSERT INTO users (login,nick,password,email,balance,tickets) VALUES (?,?,?,?,0,5) RETURNING *')
-        .get(login, nick, hashPassword(password), text(body.email, 120));
+        .get(login, nick, hashed, text(body.email, 120));
       let casino = null;
       if (organizer) {
         db.prepare("INSERT INTO organizer_billing_memberships(user_id,role,active,expires_at) VALUES(?, 'organizer', 1, ?)").run(user.id, '2099-12-31T23:59:59.999Z');

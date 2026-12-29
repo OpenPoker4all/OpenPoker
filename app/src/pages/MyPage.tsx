@@ -1,8 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import { localClock, localMinute } from '../lib/serverTime';
+import React, { useEffect, useRef, useState } from 'react';
+import { RecoveryCodePanel } from '../components/RecoveryCode';
 import { DEFAULT_NOTE_COLOR, noteColorHex, noteColorTitle, normalizeLabels } from '../lib/noteColors';
 import { NoteColorPicker } from '../components/NoteColorPicker';
 import { NoteLabelEditor } from '../components/NoteLabelEditor';
 import { api } from '../lib/api';
+import { EMPTY_DM_THREAD, toDmThread, withEarlierPage, withNewestPage, type DmThread } from '../lib/dmThread';
+import { EMPTY_DM_INBOX, toDmInboxPage, withNewestConversations, withOlderConversations, type DmInbox } from '../lib/dmInbox';
+import { clearIfUnchanged } from '../lib/drafts';
+import { usePageVisible } from '../lib/pageVisible';
 import { useApp } from '../lib/store';
 import { sound } from '../lib/sound';
 import { PageShell } from '../components/PageShell';
@@ -46,10 +52,15 @@ const PANE_TITLES: Record<string, string> = {
   promo: 'My Promo', tickets: 'Tickets', leaders: 'Leaderboard', stakers: 'Current Stakers', sellers: 'Sellers you follow',
 };
 
+// A failed read mark is tried again up to three times, 2, 4 and 6 seconds apart.
+const DM_READ_RETRY_LIMIT = 3;
+const DM_READ_RETRY_MS = 2000;
+
 export function MyPage() {
   const { user, refreshUser, toast, navigate, logout, route } = useApp();
   const [tab, setTab] = useState('overview');
   const isPhone = useIsPhone();
+  const pageVisible = usePageVisible();
   // Phones open on the account hub; a deep link with ?tab= goes straight to that pane.
   const [hub, setHub] = useState(() => !new URLSearchParams(location.hash.split('?')[1] || '').get('tab'));
   const openPane = (key: string) => { setTab(key); setHub(false); };
@@ -57,9 +68,14 @@ export function MyPage() {
   const [tx, setTx] = useState<any[]>([]);
   const [leaders, setLeaders] = useState<any[]>([]);
   const [messages, setMessages] = useState<any[]>([]);
-  const [dms, setDms] = useState<any[]>([]);
+  const [dmInbox, setDmInbox] = useState<DmInbox>(EMPTY_DM_INBOX);
+  const dms = dmInbox.threads;
+  const [dmOlderBusy, setDmOlderBusy] = useState(false);
   const [dmPeer, setDmPeer] = useState<any>(null);
-  const [dmThread, setDmThread] = useState<any[]>([]);
+  const [dmsOpen, setDmsOpen] = useState(false);
+  const [dmView, setDmView] = useState<DmThread>(EMPTY_DM_THREAD);
+  const dmThread: any[] = dmView.messages;
+  const [dmEarlierBusy, setDmEarlierBusy] = useState(false);
   const [dmText, setDmText] = useState('');
   const [dmBusy, setDmBusy] = useState(false);
   const [notes, setNotes] = useState<any[]>([]);
@@ -72,17 +88,119 @@ export function MyPage() {
   const [pwdCur, setPwdCur] = useState('');
   const [pwdNew, setPwdNew] = useState('');
   const [pwdBusy, setPwdBusy] = useState(false);
+  const [pwdVersion, setPwdVersion] = useState(0);
 
-  const loadDms = async () => { try { const r = await api.messages(); setDms(r.threads || []); } catch { /* ignore */ } };
+  // Each list load takes a turn; only the newest may change the list.
+  const dmInboxTurn = useRef(0);
+  const loadDms = async () => {
+    const turn = ++dmInboxTurn.current;
+    try {
+      const r = await api.messages();
+      if (turn === dmInboxTurn.current) setDmInbox((inbox) => withNewestConversations(inbox, toDmInboxPage(r)));
+    } catch { /* the list stays as it was */ }
+  };
+  // Older conversations load a page at a time, so every conversation can be opened.
+  const loadOlderDms = async () => {
+    const before = dmInbox.olderBefore;
+    if (before === null || dmOlderBusy) return;
+    setDmOlderBusy(true);
+    try {
+      const r = await api.messages(before);
+      setDmInbox((inbox) => withOlderConversations(inbox, toDmInboxPage(r), before));
+    } catch (e: any) { toast({ kind: 'error', title: 'Older conversations', body: e.message }); }
+    finally { setDmOlderBusy(false); }
+  };
+  // Every page answers for one person: a page that arrives after the reader switched conversation is dropped.
+  const dmPeerId = useRef<number | null>(null);
+  // Messages already marked read for this conversation, so each is marked once.
+  const dmMarked = useRef<Set<number>>(new Set());
+  // A failed read mark is tried again a few times, further apart each time.
+  const [dmReadRetry, setDmReadRetry] = useState(0);
+  const dmReadFailures = useRef(0);
+  const dmReadTimer = useRef<number | undefined>(undefined);
+  const resetDmReadRetry = () => {
+    window.clearTimeout(dmReadTimer.current);
+    dmReadFailures.current = 0;
+  };
   const openDm = async (peer: any) => {
-    setDmPeer(peer);
-    try { const r = await api.messageThread(peer.peer_id || peer.id); setDmThread(r.messages || []); await loadDms(); } catch { setDmThread([]); }
+    const peerId = Number(peer.peer_id || peer.id);
+    dmPeerId.current = peerId;
+    dmMarked.current = new Set();
+    resetDmReadRetry();
+    // A friend card names the person by id, an inbox row by peer_id: keep both, so every match uses peer_id.
+    setDmPeer({ ...peer, peer_id: peerId });
+    setDmView(EMPTY_DM_THREAD);
+    setDmsOpen(true);
+    try {
+      const r = await api.messageThread(peerId);
+      if (dmPeerId.current !== peerId) return;
+      // Merged, not replaced: a newer page from a live message may have arrived first.
+      setDmView((view) => withNewestPage(view, toDmThread(r)));
+    } catch { return; /* keep any newer view a live message already loaded */ }
+    // Refreshed even when nothing needs marking: messages read elsewhere clear a stale count.
+    loadDms();
+  };
+  // The conversation is on screen only on the Messages pane, with Direct messages open, past the phone hub,
+  // and while the page itself is visible.
+  const dmOnScreen = tab === 'messages' && dmsOpen && !(isPhone && hub) && pageVisible;
+  // A message is marked read only once it is on screen, so a page dropped or hidden on the way leaves it unread.
+  useEffect(() => {
+    const peerId = dmPeerId.current;
+    if (peerId === null || !dmOnScreen) return;
+    const shown = dmView.messages.filter((m) => Number(m.from_id) === peerId && !m.read_at && !dmMarked.current.has(m.id)).map((m) => Number(m.id));
+    if (shown.length === 0) return;
+    dmMarked.current = new Set([...dmMarked.current, ...shown]);
+    api.markMessagesRead(peerId, Math.min(...shown), Math.max(...shown))
+      .then(() => {
+        if (dmPeerId.current === peerId) dmReadFailures.current = 0;
+        loadDms();
+      })
+      .catch(() => {
+        // A conversation switched away from (or a page left) has reset its marks and retries already.
+        if (dmPeerId.current !== peerId) return;
+        dmMarked.current = new Set([...dmMarked.current].filter((id) => !shown.includes(id)));
+        if (dmReadFailures.current >= DM_READ_RETRY_LIMIT) return;
+        dmReadFailures.current += 1;
+        window.clearTimeout(dmReadTimer.current);
+        dmReadTimer.current = window.setTimeout(() => setDmReadRetry((n) => n + 1), DM_READ_RETRY_MS * dmReadFailures.current);
+      });
+  }, [dmView, dmOnScreen, dmReadRetry]);
+  useEffect(() => () => {
+    dmPeerId.current = null;
+    window.clearTimeout(dmReadTimer.current);
+  }, []);
+  // Older messages load a page at a time, so every message in a long conversation can be read.
+  const loadEarlierDms = async () => {
+    const first = dmThread[0];
+    if (!dmPeer || !first || dmEarlierBusy) return;
+    const peerId = Number(dmPeer.peer_id || dmPeer.id);
+    setDmEarlierBusy(true);
+    try {
+      const r = await api.messageThread(peerId, first.id);
+      if (dmPeerId.current !== peerId) return;
+      setDmView((view) => withEarlierPage(view, toDmThread(r), first.id));
+    } catch (e: any) { toast({ kind: 'error', title: 'Earlier messages', body: e.message }); }
+    finally { setDmEarlierBusy(false); }
   };
   const sendDm = async () => {
     if (!dmPeer || !dmText.trim() || dmBusy) return;
     setDmBusy(true);
-    try { await api.sendMessage(dmPeer.peer_id || dmPeer.id, dmText.trim()); setDmText(''); const r = await api.messageThread(dmPeer.peer_id || dmPeer.id); setDmThread(r.messages || []); await loadDms(); }
-    catch (e: any) { toast({ kind: 'error', title: 'Message not sent', body: e.message }); }
+    const peerId = Number(dmPeer.peer_id || dmPeer.id);
+    const draft = dmText;
+    try {
+      await api.sendMessage(peerId, draft.trim());
+    } catch (e: any) {
+      toast({ kind: 'error', title: 'Message not sent', body: e.message });
+      setDmBusy(false);
+      return;
+    }
+    // Sent: clear the box only if it still holds what was sent, then show the new message.
+    setDmText(clearIfUnchanged(draft));
+    try {
+      const r = await api.messageThread(peerId);
+      if (dmPeerId.current === peerId) setDmView((view) => withNewestPage(view, toDmThread(r)));
+      await loadDms();
+    } catch { /* the message went; the conversation refreshes with the next message */ }
     finally { setDmBusy(false); }
   };
 
@@ -90,8 +208,12 @@ export function MyPage() {
     const onNotify = (event: Event) => {
       const detail = (event as CustomEvent).detail;
       if (!detail) return;
-      if (detail.type === 'dm' && dmPeer && Number(detail.from_id) === Number(dmPeer.peer_id)) {
-        api.messageThread(dmPeer.peer_id).then((r) => setDmThread(r.messages || [])).catch(() => {});
+      if (detail.type === 'dm') {
+        const peerId = Number(dmPeer?.peer_id);
+        if (dmPeer && Number(detail.from_id) === peerId) {
+          api.messageThread(peerId).then((r) => { if (dmPeerId.current === peerId) setDmView((view) => withNewestPage(view, toDmThread(r))); }).catch(() => {});
+        }
+        // Any new message refreshes the list, so a conversation not loaded yet comes to the top.
         loadDms();
       }
       if (detail.type === 'friend' || detail.type === 'friend_accept') loadFriendReqs();
@@ -136,11 +258,11 @@ export function MyPage() {
   const rank = oceanRank(user?.ocean_points);
 
   if (isPhone && hub) {
-    return <PageShell activeTop="poker"><MobileAccountHub onOpen={openPane} /></PageShell>;
+    return <PageShell activeTop="account"><MobileAccountHub onOpen={openPane} /></PageShell>;
   }
 
   return (
-    <PageShell activeTop="poker">
+    <PageShell activeTop="account">
       {isPhone && <MobileBackBar title={PANE_TITLES[tab] || 'My Page'} onBack={() => setHub(true)} />}
       <div className="mp">
         <div className="mp-wintabs" role="tablist" aria-label="Account windows">
@@ -154,7 +276,7 @@ export function MyPage() {
         <div className="mp-body">
           <aside className="mp-menu" aria-label="Account menu">
             {[
-              { key: 'rewards', label: 'GGPass Account', go: () => navigate('/rewards'), ext: true },
+              { key: 'rewards', label: 'OpenPlayers Pass', go: () => navigate('/rewards'), ext: true },
               { key: 'voice', label: 'My Action Voice', go: () => navigate('/settings'), ext: true },
               { key: 'overview', label: 'My Game Profile', go: () => setTab('overview') },
               { key: 'wallet', label: 'My Wallet', go: () => setTab('wallet') },
@@ -187,7 +309,7 @@ export function MyPage() {
           <div className="mp-pane">
             {tab === 'overview' && <OceanRankStrip rank={rank} onOpen={() => navigate('/rewards')} />}
         {tab === 'overview' && <ProfilePane />}
-        {tab === 'wallet' && <><button className="btn btn-gold" onClick={() => navigate('/credits')}>OpenPlayers Credits · Balance and history →</button><WalletPane /></>}
+        {tab === 'wallet' && <><button className="btn btn-gold wallet-credits" onClick={() => navigate('/credits')}>OpenPlayers Credits · Balance and history →</button><WalletPane /></>}
 
         {(tab === 'stakers' || tab === 'sellers') && (
           <div className="mpp-empty-pane">
@@ -254,7 +376,7 @@ export function MyPage() {
         {tab === 'messages' && (
           <>
             <MessagesPane />
-            <details className="msgs-dms">
+            <details className="msgs-dms" open={dmsOpen} onToggle={(e) => setDmsOpen(e.currentTarget.open)}>
               <summary>Direct messages</summary>
               <div className="grid g2" style={{ alignItems: 'start' }}>
             <div className="card" style={{ padding: 0 }}>
@@ -266,6 +388,11 @@ export function MyPage() {
                   {d.unread > 0 && <span className="dm-unread">{d.unread}</span>}
                 </div>
               ))}
+              {dmInbox.olderBefore !== null && (
+                <button type="button" className="btn btn-ghost btn-sm" style={{ margin: '6px 12px' }} onClick={() => void loadOlderDms()} disabled={dmOlderBusy}>
+                  {dmOlderBusy ? 'Loading…' : 'Show older conversations'}
+                </button>
+              )}
               {!dms.length && <div className="empty-state">No direct messages. Open a friend to start one.</div>}
               <div className="panel-title" style={{ padding: '12px 12px 6px', borderTop: '1px solid #242424' }}>Lobby feed</div>
               {messages.slice(-8).map((m: any) => (
@@ -279,9 +406,15 @@ export function MyPage() {
               {dmPeer ? (<>
                 <div className="panel-title">Chat with {dmPeer.nick}</div>
                 <div className="dm-log">
+                  {dmView.hasEarlier && (
+                    <button type="button" className="btn btn-ghost btn-sm" style={{ alignSelf: 'center', flexShrink: 0, marginBottom: 6 }}
+                      disabled={dmEarlierBusy} onClick={() => void loadEarlierDms()}>
+                      {dmEarlierBusy ? 'Loading…' : 'Show earlier messages'}
+                    </button>
+                  )}
                   {dmThread.map((m) => (
                     <div key={m.id} className={'dm-bubble' + (m.from_id === user?.id ? ' me' : '')}>
-                      <span>{m.body}</span><small>{m.created_at?.slice(11, 16)}</small>
+                      <span>{m.body}</span><small>{localClock(m.created_at)}</small>
                     </div>
                   ))}
                   {!dmThread.length && <div className="muted small">No messages yet.</div>}
@@ -301,7 +434,7 @@ export function MyPage() {
 
         {tab === 'friends' && (
           <>
-            <div className="between" style={{ marginBottom: 10 }}>
+            <div className="between friends-add" style={{ marginBottom: 10 }}>
               <p className="muted small" style={{ margin: 0 }}>Players you follow. Add someone by nickname to see when they are at a table.</p>
               <div className="row">
                 <input className="admin-input" placeholder="Nickname" value={friendNick} onChange={(e) => setFriendNick(e.target.value)} style={{ width: 170 }} />
@@ -340,7 +473,7 @@ export function MyPage() {
                   <div className="row" style={{ marginTop: 10 }}>
                     <button className="btn btn-ghost btn-sm" onClick={() => { setTab('messages'); openDm(f); }}>Message</button>
                     <button className="btn btn-ghost btn-sm" onClick={async () => {
-                      await fetch(`/api/friends/${f.id}`, { method: 'DELETE', headers: { authorization: `Bearer ${localStorage.getItem('ggpoker.token')}` } });
+                      await fetch(`/api/friends/${encodeURIComponent(f.id)}`, { method: 'DELETE', headers: { authorization: `Bearer ${localStorage.getItem('ggpoker.token')}` } });
                       setFriends((prev) => prev.filter((x) => x.id !== f.id));
                     }}>Remove</button>
                   </div>
@@ -362,7 +495,7 @@ export function MyPage() {
                 <div key={n.key ?? n.target} className="card">
                   <div className="between">
                     <div className="row"><span title={noteColorTitle(n.color, noteLabels)} style={{ width: 10, height: 10, borderRadius: '50%', background: noteColorHex(n.color), display: 'inline-block' }} /><b style={{ color: '#eee' }}>{n.target}</b></div>
-                    <span className="muted small">{n.updated_at?.slice(0, 16)}</span>
+                    <span className="muted small">{localMinute(n.updated_at)}</span>
                   </div>
                   <div style={{ color: '#cfcfcf', fontSize: 12.5, margin: '8px 0', whiteSpace: 'pre-wrap' }}>{n.note}</div>
                   <div className="row">
@@ -429,42 +562,23 @@ export function MyPage() {
                   <button className="btn btn-red btn-sm" disabled={pwdBusy || !pwdCur || pwdNew.length < 6} onClick={async () => {
                     setPwdBusy(true);
                     try {
-                      await api.changePassword(pwdCur, pwdNew);
-                      toast({ kind: 'success', title: 'Password updated', body: 'Other sessions were signed out.' });
+                      const { recoveryCancelled } = await api.changePassword(pwdCur, pwdNew);
+                      setPwdVersion((n) => n + 1);
+                      toast({ kind: 'success', title: 'Password updated', body: recoveryCancelled ? 'Other sessions were signed out. Make a new recovery code: the old one was cancelled.' : 'Other sessions were signed out.' });
                       setPwdCur(''); setPwdNew('');
                       setSessions((prev) => prev.filter((session) => session.current));
                     } catch (e: any) { toast({ kind: 'error', title: 'Password change failed', body: e.message }); }
                     finally { setPwdBusy(false); }
                   }}>{pwdBusy ? 'Updating…' : 'Change password'}</button>
+                  <RecoveryCodePanel version={pwdVersion} />
                   <div className="panel-title" style={{ marginTop: 18 }}>Two-factor authentication</div>
                   <div className="kv"><span>Status</span><b>Off</b></div>
                   <p className="muted small">Two-factor authentication is not required for this local play-money instance.</p>
             </div>
             <div className="card">
-              <div className="between"><div className="panel-title">Active sessions</div>
-                <button className="btn btn-ghost btn-sm" onClick={async () => {
-                  try {
-                    await api.revokeOtherSessions();
-                    setSessions((prev) => prev.filter((session) => session.current));
-                    toast({ kind: 'info', title: 'Signed out other devices' });
-                  } catch (e: any) { toast({ kind: 'error', title: 'Could not sign out other devices', body: e.message }); }
-                }}>Sign out others</button>
-              </div>
-              {sessions.map((sess) => (
-                <div key={sess.id} className="kv" style={{ alignItems: 'center' }}>
-                  <span>{sess.current ? 'This device' : (sess.device || 'Unknown device').slice(0, 46)}</span>
-                  <span className="row">
-                    <b>{sess.current ? 'active' : sess.created_at?.slice(0, 10)}</b>
-                    {!sess.current && <button className="btn btn-ghost btn-sm" onClick={async () => {
-                      try {
-                        await api.revokeSession(sess.id);
-                        setSessions((prev) => prev.filter((x) => x.id !== sess.id));
-                      } catch (e: any) { toast({ kind: 'error', title: 'Could not revoke device', body: e.message }); }
-                    }}>Revoke</button>}
-                  </span>
-                </div>
-              ))}
-              {!sessions.length && <div className="muted small">No active sessions.</div>}
+              <div className="panel-title">Active session</div>
+              {sessions.some(session => session.current) && <div className="kv"><span>This device</span><b>Active now</b></div>}
+              <p className="muted small">Only one session can be active. Signing in again signs you out here. Switching networks keeps you signed in.</p>
             </div>
           </div>
         )}

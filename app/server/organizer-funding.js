@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { clubAccessSql, createClubFreeWeeks } from './club-free-week.js';
+import { membershipSource } from './owner-waiver.js';
 import { randomUUID } from 'node:crypto';
 import { withClubBadges } from './organizer-chip-badges.js';
 import { verifyClubEntryPayment } from './club-entry-provider.js';
+import { createOrganizerPaymentReviews } from './organizer-payment-reviews.js';
 
 const MAX_CHIPS = 9_000_000_000;
 const MAX_FEE_CENTS = 100_000;
@@ -62,6 +65,9 @@ export function createOrganizerFunding({ db, chips, now = Date.now }) {
     db.exec('ALTER TABLE organizer_funding_requests ADD COLUMN checkout_started INTEGER NOT NULL DEFAULT 1');
   }
   const stamp = () => new Date(now()).toISOString();
+  const reviews = createOrganizerPaymentReviews({ db, now });
+  // A free week gives a member's access, so it opens the cashier as membership does.
+  const freeWeeks = createClubFreeWeeks({ db, now });
   const price = id => db.prepare('SELECT cents FROM organizer_credit_prices WHERE organizer_id=?').get(id)?.cents ?? null;
   const setPrice = (actor, cents) => {
     activeOrganizer(actor); integer(cents, 'unit price', MAX_FEE_CENTS);
@@ -69,15 +75,15 @@ export function createOrganizerFunding({ db, chips, now = Date.now }) {
     return { cents };
   };
   const clubs = actor => withClubBadges(db, db.prepare(`SELECT u.id,u.nick,p.cents,COALESCE(a.balance,0) balance FROM users u
-    JOIN organizer_billing_memberships b ON b.user_id=u.id AND b.role='organizer' AND b.active=1 AND julianday(b.expires_at)>julianday(?)
+    JOIN ${membershipSource(db)} b ON b.user_id=u.id AND b.role='organizer' AND b.active=1 AND julianday(b.expires_at)>julianday(?)
     LEFT JOIN organizer_credit_prices p ON p.organizer_id=u.id
     LEFT JOIN organizer_chip_accounts a ON a.organizer_id=u.id AND a.account_key=?
-    WHERE u.banned=0 AND u.deleted_at IS NULL AND (u.id=? OR EXISTS (SELECT 1 FROM organizer_club_members m WHERE m.organizer_id=u.id AND m.user_id=? AND m.status='approved')) ORDER BY u.nick,u.id`).all(stamp(), 'wallet:'+actor, actor, actor));
+    WHERE u.banned=0 AND u.deleted_at IS NULL AND (u.id=? OR ${clubAccessSql('u.id', '?')}) ORDER BY u.nick,u.id`).all(stamp(), 'wallet:'+actor, actor, actor, actor, stamp()));
   const userId = (value) => integer(value, 'userId');
   const activeUser = (id) => db.prepare('SELECT id FROM users WHERE id=? AND banned=0 AND deleted_at IS NULL').get(userId(id));
   const activeOrganizer = (id) => {
     id = userId(id);
-    const row = activeUser(id) && db.prepare("SELECT 1 FROM organizer_billing_memberships WHERE user_id=? AND role='organizer' AND active=1 AND julianday(expires_at)>julianday(?)").get(id, stamp());
+    const row = activeUser(id) && db.prepare(`SELECT 1 FROM ${membershipSource(db)} WHERE user_id=? AND role='organizer' AND active=1 AND julianday(expires_at)>julianday(?)`).get(id, stamp());
     if (!row) fail('Active organizer membership required.', 403, 'organizer_inactive');
     return id;
   };
@@ -94,7 +100,7 @@ export function createOrganizerFunding({ db, chips, now = Date.now }) {
   const requireCurrentMember = (row) => {
     if (!activeUser(row.user_id)) fail('Active member required.', 403, 'member_inactive');
     chips.assertTransferRecipient(row.user_id);
-    if (!db.prepare("SELECT 1 FROM organizer_club_members WHERE organizer_id=? AND user_id=? AND status='approved'").get(row.organizer_id, row.user_id)) fail('Approved club membership required.', 403, 'member_required');
+    if (!freeWeeks.hasAccess(row.organizer_id, row.user_id)) fail('Approved club membership required.', 403, 'member_required');
   };
 
   function create({ userId: actorId, organizerId, amount, key, expectedCents }) {
@@ -106,7 +112,7 @@ export function createOrganizerFunding({ db, chips, now = Date.now }) {
       if (old.organizer_id !== organizerId || old.amount !== amount) fail('Idempotency key already used with different details.', 409, 'idempotency_conflict');
       return result(old);
     }
-    if (!db.prepare("SELECT 1 FROM organizer_club_members WHERE organizer_id=? AND user_id=? AND status='approved'").get(organizerId, actorId)) fail('Approved club membership required.', 403, 'member_required');
+    if (!freeWeeks.hasAccess(organizerId, actorId)) fail('Approved club membership required.', 403, 'member_required');
     if (db.prepare("SELECT 1 FROM organizer_funding_requests WHERE organizer_id=? AND user_id=? AND state IN ('requested','offered')").get(organizerId, actorId)) fail('An outstanding funding request already exists.', 409, 'outstanding_request');
     // Freeze the club's published rate: a stale cashier quote is refused, never repriced.
     const cents = price(organizerId);
@@ -183,7 +189,7 @@ export function createOrganizerFunding({ db, chips, now = Date.now }) {
     if (row.user_id !== actorId && row.organizer_id !== actorId) fail('Only a funding participant can settle this funding.', 403, 'member_required');
     const existing = db.prepare('SELECT * FROM organizer_funding_receipts WHERE request_id=?').get(row.id);
     if (row.state === 'paid') {
-      const verified = verifyClubEntryPayment({ id: row.id, reference: row.reference, paymentLinkId: row.payment_link_id, feeCents: row.fee_cents }, payment);
+      const verified = verifyClubEntryPayment({ id: row.id, reference: row.reference, paymentLinkId: row.payment_link_id, feeCents: row.fee_cents }, payment, { allowExtra: true });
       if (!existing || existing.provider_payment_id !== verified.providerOrderId || existing.transaction_id !== verified.transactionId || existing.network !== verified.network || existing.token !== verified.token || existing.amount_base_units !== verified.amountBaseUnits) fail('Payment receipt conflicts with the settled funding.', 409, 'receipt_conflict');
       return result(row);
     }
@@ -191,7 +197,7 @@ export function createOrganizerFunding({ db, chips, now = Date.now }) {
     if (actorId === row.organizer_id && !activeUser(actorId)) fail('Active organizer required.', 403, 'organizer_inactive');
     if (!activeUser(row.user_id)) fail('Active member required; reserved chips remain in escrow.', 403, 'member_inactive');
     chips.assertTransferRecipient(row.user_id);
-    const verified = verifyClubEntryPayment({ id: row.id, reference: row.reference, paymentLinkId: row.payment_link_id, feeCents: row.fee_cents }, payment);
+    const verified = verifyClubEntryPayment({ id: row.id, reference: row.reference, paymentLinkId: row.payment_link_id, feeCents: row.fee_cents }, payment, { allowExtra: true });
     if (db.prepare('SELECT 1 FROM organizer_funding_receipts WHERE provider_payment_id=?').get(verified.providerOrderId)) fail('Provider payment is already used.', 409, 'provider_payment_conflict');
     if (db.prepare('SELECT 1 FROM organizer_funding_receipts WHERE network=? AND transaction_id=?').get(verified.network, verified.transactionId)) fail('Network transaction is already used.', 409, 'transaction_conflict');
     if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='club_entry_payments'").get()) {
@@ -201,6 +207,7 @@ export function createOrganizerFunding({ db, chips, now = Date.now }) {
     chips.moveInTransaction({ organizerId: row.organizer_id, from: `ticket:funding:${row.id}`, to: `wallet:${row.user_id}`, amount: row.amount, kind: 'funding_paid', reference: `funding:${row.id}:paid` });
     db.prepare('INSERT INTO organizer_funding_receipts VALUES(?,?,?,?,?,?,?)').run(row.id, verified.providerOrderId, verified.transactionId, verified.network, verified.token, verified.amountBaseUnits, stamp());
     db.prepare("UPDATE organizer_funding_requests SET state='paid',updated_at=? WHERE id=?").run(stamp(), row.id);
+    reviews.settled(row, verified);
     return result(rowById(row.id));
   });
 
@@ -231,5 +238,5 @@ export function createOrganizerFunding({ db, chips, now = Date.now }) {
     db.prepare("UPDATE organizer_funding_requests SET state='rejected',updated_at=? WHERE id=?").run(stamp(),row.id);
     return result(rowById(row.id));
   });
-  return { clubs, setPrice, create, list, get, credit, offer, attachLink, markCheckoutDisabled, settle, reject, cancel };
+  return { paymentReviews: reviews.open, closePaymentReview: reviews.close, clubs, setPrice, create, list, get, credit, offer, attachLink, markCheckoutDisabled, settle, reject, cancel };
 }

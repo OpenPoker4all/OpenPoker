@@ -1,7 +1,6 @@
 import { playMoney } from '../lib/tournamentMoney';
 import { GamingoFreePlay } from '../components/GamingoFreePlay';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { getToken } from '../lib/api';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../lib/store';
 import { sound } from '../lib/sound';
 import { PageShell } from '../components/PageShell';
@@ -10,12 +9,12 @@ import { WinnersTicker } from '../components/WinnersTicker';
 import { bestTodayCard } from '../lib/slotsBestToday';
 import { firstSpinGame, slotArt, topWinCard } from '../lib/slotArt';
 import { chips } from '../lib/api';
+import { SlotMachine } from '../casino/slots/SlotMachine';
+import { CREATOR_NAME } from '../lib/creator';
 import {
   gameNameFromMemo, loadSlotGames, loadWinners, SLOT_CATEGORIES,
   type SlotBestToday, type SlotGame, type WinnerRow,
 } from '../lib/slotGames';
-
-const SHUFFLE_TICKS = 12;
 
 type TileProps = { game: SlotGame; featured?: boolean; todayBest?: number; onPlay: (g: SlotGame) => void };
 
@@ -45,6 +44,7 @@ function SlotTile({ game, featured, todayBest, onPlay }: TileProps) {
       <span className="slot-tile-copy">
         <b>{game.name}</b>
         <small>{game.tagline}</small>
+        <small className="slot-tile-creator">By {CREATOR_NAME}</small>
         <em>{game.volatility} volatility · from {playMoney(game.bets[0])}</em>
         <span className={'slot-today' + (todayBest ? '' : ' is-open')}>
           {todayBest ? `Best today ${playMoney(todayBest)}` : 'No win yet today · be the first'}
@@ -56,7 +56,7 @@ function SlotTile({ game, featured, todayBest, onPlay }: TileProps) {
 }
 
 export function Slots() {
-  const { user, route, navigate, toast, refreshUser } = useApp();
+  const { user, route, navigate } = useApp();
   const [games, setGames] = useState<SlotGame[]>([]);
   const [winners, setWinners] = useState<WinnerRow[]>([]);
   const [bestToday, setBestToday] = useState<SlotBestToday>({});
@@ -67,17 +67,6 @@ export function Slots() {
 
   const activeId = route.split('?')[0].split('/')[2] || '';
   const active = games.find((g) => g.id === activeId) || null;
-
-  const [grid, setGrid] = useState<string[][]>(Array.from({ length: 5 }, () => ['cherry', 'lemon', 'bell']));
-  const [bet, setBet] = useState(100);
-  const [spinning, setSpinning] = useState(false);
-  const [win, setWin] = useState(0);
-  const [lines, setLines] = useState<any[]>([]);
-  const [balance, setBalance] = useState(user?.balance ?? 0);
-  const alive = useRef(true);
-
-  useEffect(() => () => { alive.current = false; }, []);
-  useEffect(() => { setBalance(user?.balance ?? 0); }, [user?.balance]);
 
   useEffect(() => {
     let cancelled = false;
@@ -96,16 +85,8 @@ export function Slots() {
       }
     })();
     return () => { cancelled = true; };
-  }, []);
-
-  // Each game has its own bet ladder; snap to it when the game changes.
-  useEffect(() => {
-    if (active) setBet(active.bets[Math.min(1, active.bets.length - 1)]);
-    // Show a varied idle grid rather than five identical reels.
-    const keys = active ? Object.keys(active.glyphs) : ['cherry', 'lemon', 'bell'];
-    setGrid(Array.from({ length: 5 }, (_, c) => [keys[c % keys.length], keys[(c + 3) % keys.length], keys[(c + 5) % keys.length]]));
-    setWin(0); setLines([]);
-  }, [active?.id]);
+    // Coming back from a game refreshes the winners and today's bests.
+  }, [activeId]);
 
   const shown = useMemo(
     () => (category === 'all' ? games : games.filter((g) => g.tags.includes(category))),
@@ -113,96 +94,7 @@ export function Slots() {
   );
   const featured = shown.find((g) => g.badge === 'FEATURED') || shown[0];
   const rest = shown.filter((g) => g.id !== featured?.id);
-  const symbols = active ? Object.keys(active.glyphs) : [];
-  const glyph = (s: string) => active?.glyphs[s] || '';
-
-  const spin = async () => {
-    if (!active) return;
-    if (!user) { navigate('/login'); return; }
-    if (spinning) return;
-    setSpinning(true); setWin(0); setLines([]);
-    sound.play('wheel', { volume: .5 });
-    try {
-      const res = await fetch('/api/games/slot', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${getToken()}` },
-        body: JSON.stringify({ bet, game: active.id }),
-      }).then((r) => r.json());
-      if (res.error) throw new Error(res.error);
-      for (let i = 0; i < SHUFFLE_TICKS && alive.current; i++) {
-        setGrid(Array.from({ length: 5 }, () => Array.from({ length: 3 }, () => symbols[Math.floor(Math.random() * symbols.length)])));
-        await new Promise((r) => setTimeout(r, 70));
-      }
-      setGrid(res.grid);
-      setWin(res.win);
-      setLines(res.lines || []);
-      setBalance(res.balance);
-      if (res.win) { sound.play('win'); toast({ kind: 'reward', title: 'Win!', body: `${active.name} paid ${playMoney(res.win)}` }); }
-      else sound.play('click', { volume: .4 });
-      await refreshUser();
-      if (res.win) {
-        setMine((prev) => (!prev || res.win > prev.amount ? { nick: user.nick, amount: res.win, kind: 'slots', memo: `Slots ${active.name} win ${res.win}`, created_at: new Date().toISOString() } : prev));
-      }
-    } catch (e: any) {
-      toast({ kind: 'error', title: 'Slots', body: e.message });
-    } finally {
-      if (alive.current) setSpinning(false);
-    }
-  };
-
-  if (active) {
-    return (
-      <PageShell activeTop="slots">
-        <div className="page slot-game" style={{ ['--accent' as any]: active.accent }}>
-          <button type="button" className="slot-back" onClick={() => navigate('/slots')}>← All games</button>
-          <div className="slot-game-head">
-            <div>
-              <h1 className="page-title">{active.name}</h1>
-              <p className="page-sub">{active.tagline} · {active.volatility} volatility · 10 paylines</p>
-            </div>
-            <span className="slot-balance">{playMoney(balance)}</span>
-          </div>
-          <AgeNotice />
-          <div className="slot-machine">
-            <div className="slot-grid">
-              {Array.from({ length: 3 }).map((_, row) => (
-                <div className="slot-row" key={row}>
-                  {Array.from({ length: 5 }).map((_, col) => {
-                    const s = grid[col]?.[row] || symbols[0];
-                    return <div key={col} className={'slot-cell' + (spinning ? ' spinning' : '')}>{glyph(s)}</div>;
-                  })}
-                </div>
-              ))}
-              {!!win && (
-                <div className="slot-win">
-                  <div className="win-title" style={{ fontSize: 40 }}>WIN</div>
-                  <div>{playMoney(win)}</div>
-                </div>
-              )}
-            </div>
-            <div className="slot-controls">
-              <div className="row">
-                <span className="muted small">Bet</span>
-                {active.bets.map((b) => (
-                  <button key={b} className={'btn btn-sm ' + (bet === b ? 'btn-gold' : 'btn-ghost')} onClick={() => setBet(b)}>{playMoney(b)}</button>
-                ))}
-              </div>
-              <button className="btn btn-gold slot-spin" disabled={spinning || !user} onClick={spin}>
-                {spinning ? 'SPINNING…' : user ? 'SPIN' : 'LOG IN TO SPIN'}
-              </button>
-            </div>
-            {!!lines.length && (
-              <div className="slot-lines">
-                {lines.map((l, i) => (
-                  <div key={i}>Line {l.line + 1}: {l.count}× {glyph(l.symbols.find((s: string) => s !== 'wild') || 'wild')} → {playMoney(l.amount)}</div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      </PageShell>
-    );
-  }
+  if (active) return <SlotMachine key={active.id} game={active} />;
 
   const nameOf = (memo: string) => gameNameFromMemo(memo, games);
   const top = topWinCard(winners[0] || null, playMoney, nameOf);

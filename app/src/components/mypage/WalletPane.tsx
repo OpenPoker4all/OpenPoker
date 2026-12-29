@@ -42,7 +42,7 @@ export function WalletPane() {
       <header className="mpp-intro wallet-intro">
         <p className="account-eyebrow">YOUR BALANCES</p>
         <h2>My wallet</h2>
-        <p className="wallet-note">Play Money is free for practice. Cash Chips belong to your organizers. Diamonds are available through Marketplace.</p>
+        <p className="wallet-note">Play Money is free for practice. Cash Chips belong to your organizers. Request Diamonds from your organizer.</p>
         <button type="button" className="wallet-refresh" onClick={refresh} disabled={busy}>
           <span aria-hidden="true">↻</span> {busy ? 'Refreshing…' : 'Refresh'}
         </button>

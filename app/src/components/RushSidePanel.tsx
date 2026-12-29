@@ -19,7 +19,7 @@ export function RushSidePanel({ leaderboard, myId, onShowInfo }: Props) {
   return (
     <section className="rush-board" aria-labelledby="rush-board-title">
       <div className="rush-board-head">
-        <h4 id="rush-board-title">Rush Leaderboard</h4>
+        <h4 id="rush-board-title">Fast Fold Leaderboard</h4>
         <span className="muted small">Today · play money</span>
       </div>
       <table className="rush-board-table">
@@ -28,14 +28,14 @@ export function RushSidePanel({ leaderboard, myId, onShowInfo }: Props) {
           {rows.map((r) => (
             <tr key={r.key} className={r.isMe ? 'me' : undefined}>
               <td><span className="rush-rank">{r.rank}</span><span aria-hidden="true">{r.flag}</span></td>
-              <td className="rush-nick">{r.nick}</td>
+              <td className="rush-nick">{r.isBot && <span className="bot-badge" title="Computer player">BOT</span>}{r.nick}</td>
               <td className="gold">{r.chips}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      {!rows.length && <div className="muted small rush-board-empty">No Rush winners yet today.</div>}
-      <button type="button" className="lob-link rush-info-link" onClick={onShowInfo}>Fast Fold Information</button>
+      {!rows.length && <div className="muted small rush-board-empty">No Fast Fold winners yet today.</div>}
+      <button type="button" className="lob-link rush-info-link" onClick={onShowInfo}>Cash Drop rules</button>
     </section>
   );
 }
@@ -52,7 +52,7 @@ export function RushInfoDialog({ cashDrop, onClose }: { cashDrop: CashDropConfig
         </div>
         <div className="modal-body rush-info">
           <h4>Quick Fold</h4>
-          <p>Folding in a Rush hand marks you to move on. When that hand ends, you leave the table with your stack.</p>
+          <p>Folding in a Fast Fold hand marks you to move on. When that hand ends, you leave the table with your stack.</p>
           <h4>A new table every hand</h4>
           <p>Each pool is a set of tables at one game and stake. After a fold, your next hand is dealt at another table in the same pool, against new opponents. If no seat is free, you wait in the pool queue until one opens.</p>
           <h4>Cash Drop · {cashDrop?.rule || CASHDROP_RULE_LABEL}</h4>

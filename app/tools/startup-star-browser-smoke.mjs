@@ -6,11 +6,11 @@ import {existsSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import path from 'node:path';
 import puppeteer from 'puppeteer-core';
-import {startSandbox} from './contributor-sandbox.mjs';
+import { startSandbox, stopOnSignals } from './contributor-sandbox.mjs';
 assert.equal(process.argv.length, 2);
 const artifacts=path.resolve(process.env.ARTIFACTS_DIR || 'artifacts/startup-star');
 await mkdir(artifacts,{recursive:true});
-const sandbox=await startSandbox(); let browser;
+const sandbox=await startSandbox({ signal: stopOnSignals() }); let browser;
 const errors=[]; const results=[];
 try {
   const mac='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -83,7 +83,7 @@ try {
         starts++; assert.deepEqual(JSON.parse(req.postData()),{consent:true});
         if(mode==='hold') {held=req;return;}
         void req.respond({status:mode==='success'?200:503,contentType:'application/json',body:JSON.stringify(mode==='success'?{url:sandbox.url+'/#github-consent-test'}:{error:'GitHub authorization is not available yet.'})});
-      } else if(req.url().startsWith('https://github.com')) {void req.abort(); throw new Error('No real GitHub navigation is allowed in this test');}
+      } else if(new URL(req.url()).hostname==='github.com') {void req.abort(); throw new Error('No real GitHub navigation is allowed in this test');}
       else void req.continue();
     });
     await page.click('.cn-star-no'); assert.equal(starts,0);

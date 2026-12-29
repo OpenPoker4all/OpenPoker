@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { lookupTranslation } from '../src/lib/i18nTemplate.ts';
+import { isTranslationOf, lookupTranslation, mergeDictionaries } from '../src/lib/i18nTemplate.ts';
 
 const dict = {
   Cashier: { en: 'Cashier', ro: 'Casierie' },
@@ -36,6 +36,20 @@ test('unknown text, a missing language or a template that drops a number gives n
 
 test('the page translator uses the template lookup', () => {
   const i18n = readFileSync(new URL('../src/lib/i18n.tsx', import.meta.url), 'utf8');
-  assert.match(i18n, /import \{ lookupTranslation \} from '\.\/i18nTemplate';/);
+  assert.match(i18n, /import \{[^}]*\blookupTranslation\b[^}]*\} from '\.\/i18nTemplate';/);
   assert.match(i18n, /const translated = lookupTranslation\(dictionary, trimmed, langRef\.current\);/);
+});
+
+test('merging dictionaries keeps every language of an entry that a later dictionary also has', () => {
+  const clubs = { 'Sign in': { en: 'Sign in', ro: 'Autentificare', de: 'Anmelden' } };
+  const admin = { 'Sign in': { en: 'Sign in', ro: 'Intră în cont' } };
+  assert.deepEqual(mergeDictionaries(clubs, admin)['Sign in'], { en: 'Sign in', ro: 'Intră în cont', de: 'Anmelden' });
+  assert.deepEqual(clubs['Sign in'], { en: 'Sign in', ro: 'Autentificare', de: 'Anmelden' }, 'the inputs are not changed');
+});
+
+test('text shown from a numeric template is recognised as that template, so switching back restores it', () => {
+  const top = { 'Show top {n}': { en: 'Show top {n}', ro: 'Arată top {n}' } };
+  assert.equal(isTranslationOf(top, 'Show top 10', 'Arată top 10', 'ro'), true);
+  assert.equal(isTranslationOf(top, 'Show top 10', 'Arată top 12', 'ro'), false, 'text changed since it was translated');
+  assert.equal(isTranslationOf(dict, 'Cashier', ' Casierie ', 'ro'), true);
 });

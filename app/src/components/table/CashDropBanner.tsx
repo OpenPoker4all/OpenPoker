@@ -12,7 +12,7 @@ export function CashDropBanner({ drop }: CashDropBannerProps) {
     <div className="cashdrop-overlay" role="status" aria-live="polite">
       <div className="cashdrop-title">RUSH CASH DROP</div>
       <div className="cashdrop-amount">{playMoney(drop.amount)}</div>
-      <div className="cashdrop-nick">{drop.nick}</div>
+      <div className="cashdrop-nick" translate="no">{drop.nick}</div>
       <div className="cashdrop-rule">{drop.rule || CASHDROP_RULE_LABEL}</div>
     </div>
   );

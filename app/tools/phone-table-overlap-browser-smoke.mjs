@@ -7,7 +7,7 @@ import { existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import puppeteer from 'puppeteer-core';
-import { startSandbox } from './contributor-sandbox.mjs';
+import { startSandbox, stopOnSignals } from './contributor-sandbox.mjs';
 import { PokerTable } from '../server/table.js';
 
 const artifacts = path.resolve(process.env.ARTIFACTS_DIR || 'artifacts/phone-table-overlap');
@@ -46,7 +46,7 @@ const overlap = (a, b) => a && b && !(a.right <= b.left || a.left >= b.right || 
 const rects = (page, sel) => page.$$eval(sel, (ns) => ns.filter((n) => n.getClientRects().length && getComputedStyle(n).visibility !== 'hidden')
   .map((n) => { const r = n.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; }));
 
-const sandbox = await startSandbox();
+const sandbox = await startSandbox({ signal: stopOnSignals() });
 let browser;
 try {
   const reg = await fetch(sandbox.api + '/api/auth/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ login: `overlap${Date.now()}`, nick: 'Overlap Test', password: 'disposable-overlap-test' }) });

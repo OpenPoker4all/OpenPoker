@@ -32,9 +32,11 @@ interface BuyInDialogProps {
   /** Chips per typed display unit: 100 when amounts are shown in dollars, 1 for plain chips. */
   scale: number;
   format: (v: number) => string; onBuyIn: (amount: number) => void; onCancel: () => void;
+  /** Shown before the amount, e.g. a rake that rose since the Club card quoted it. */
+  notice?: string | null;
 }
 
-export function BuyInDialog({ reservation, min, max, step, now, balance, ticketValue = 0, scale, format, onBuyIn, onCancel }: BuyInDialogProps) {
+export function BuyInDialog({ reservation, min, max, step, now, balance, ticketValue = 0, scale, format, notice, onBuyIn, onCancel }: BuyInDialogProps) {
   const limits = buyInLimits(min, max, ticketValue || balance);
   const [amount, setAmount] = useState(limits.min);
   const [text, setText] = useState(() => String(limits.min / scale));
@@ -48,6 +50,7 @@ export function BuyInDialog({ reservation, min, max, step, now, balance, ticketV
       <div className="modal buyin-dialog" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head"><h3>Buy-in · Seat {reservation.seat + 1}</h3></div>
         <div className="modal-body">
+          {notice && <p role="alert" className="buyin-notice small" style={{ color: '#ffd08a', fontWeight: 650 }}>{notice}</p>}
           {ticketValue > 0 && <p>Your prepaid Spin ticket covers this entry and will be used before wallet chips. Leaving before the round starts refunds Cash Chips.</p>}
           <p className="muted small">Your seat is reserved for {secondsLeft}s.</p>
           <input type="range" aria-label="Buy-in amount" min={limits.min} max={limits.max} step={step} value={sliderValue}

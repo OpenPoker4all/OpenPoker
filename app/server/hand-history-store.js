@@ -1,4 +1,5 @@
 // Hand history storage queries: hands a player sat in, and the hands they chose to hide.
+import { HAND_WHOLE_CHIPS } from './chip-units.js';
 import { handForViewer } from './hand-history.js';
 
 /**
@@ -7,7 +8,7 @@ import { handForViewer } from './hand-history.js';
  * player's history intact on a busy server. Malformed player JSON never matches.
  */
 const PLAYED_HANDS_SQL = `
-  SELECT h.* FROM hands h
+  SELECT h.*, ${HAND_WHOLE_CHIPS} AS whole_chips FROM hands h
   WHERE EXISTS (
     SELECT 1 FROM json_each(CASE WHEN json_valid(h.players) THEN h.players ELSE '[]' END) j
     WHERE CASE WHEN j.type = 'object' THEN json_extract(j.value, '$.id') END = ?
@@ -22,7 +23,8 @@ export function createHandHistoryStore(db) {
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     PRIMARY KEY (user_id, hand_row)
   )`);
-  const played = db.prepare(PLAYED_HANDS_SQL);
+  // Prepared on first use: a new database gets its chip_economy column after this store is created.
+  let played = null;
   const hiddenRows = db.prepare('SELECT hand_row FROM hidden_hands WHERE user_id = ?');
   const handRow = db.prepare('SELECT * FROM hands WHERE id = ?');
   const hide = db.prepare('INSERT OR IGNORE INTO hidden_hands (user_id, hand_row) VALUES (?, ?)');
@@ -32,6 +34,7 @@ export function createHandHistoryStore(db) {
     /** The viewer's projected hands, newest first, each flagged `hidden`. */
     listForPlayer(userId, limit) {
       const hidden = new Set(hiddenRows.all(userId).map((r) => r.hand_row));
+      played ??= db.prepare(PLAYED_HANDS_SQL);
       return played.all(userId, limit)
         .map((row) => handForViewer(row, userId))
         .filter(Boolean)

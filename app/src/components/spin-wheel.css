@@ -1,0 +1,24 @@
+/* The Jackpot SNG prize wheel (SpinWheel.tsx). */
+.spin-wheel { position: relative; width: min(400px, 78vw, 46vh); aspect-ratio: 1; margin: 8px 0; filter: drop-shadow(0 18px 40px rgb(0 0 0 / 70%)); }
+.spin-wheel::before { content: ''; position: absolute; inset: -22%; border-radius: 50%; background: radial-gradient(circle, rgb(255 190 80 / 34%), transparent 66%); transition: opacity .5s, transform .5s; opacity: .5; }
+.spin-wheel.is-landed::before { opacity: 1; transform: scale(1.12); }
+.spin-wheel svg { position: relative; display: block; width: 100%; height: 100%; }
+.spin-disc { transition: transform cubic-bezier(.12, .72, .1, 1); }
+.spin-slice path { stroke: #f3cf7c; stroke-width: 2; }
+.spin-slice text { fill: #fff; font-family: var(--head-font); font-weight: 900; paint-order: stroke; stroke: rgb(0 0 0 / 55%); stroke-width: 4px; }
+.spin-slice.is-blue path { fill: #1f4fa8; }
+.spin-slice.is-violet path { fill: #6d2bb0; }
+.spin-slice.is-ruby path { fill: #b3202f; }
+.spin-slice.is-gold path { fill: #b77a16; }
+.spin-slice.is-hit path { animation: spinHit .5s ease-in-out 3 alternate; }
+.spin-bulb { fill: #fff6cf; animation: spinBulb .48s ease-in-out infinite alternate; }
+.spin-result { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--head-font); font-size: clamp(19px, 5vw, 27px); font-weight: 900; color: #2a1705; animation: spinPop .45s cubic-bezier(.2, 1.7, .4, 1) both; }
+.spin-wheel.is-big .spin-result { font-size: clamp(16px, 4vw, 22px); }
+.spin-reveal { display: grid; justify-items: center; gap: 8px; text-align: center; opacity: 0; transform: translateY(10px); }
+.spin-reveal.is-shown { opacity: 1; transform: none; transition: opacity .3s, transform .4s cubic-bezier(.2, 1.4, .4, 1); }
+.spin-reveal .spin-prize b { display: block; font-size: 38px; }
+@keyframes spinHit { to { filter: brightness(1.7); } }
+@keyframes spinBulb { to { fill: #a8741d; } }
+@keyframes spinPop { from { transform: scale(0); } }
+@media (prefers-reduced-motion: reduce) { .spin-wheel *, .spin-wheel::before { animation: none !important; transition: none !important; } }
+.motion-off .spin-wheel * { animation: none !important; transition: none !important; }

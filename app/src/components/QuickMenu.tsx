@@ -1,3 +1,4 @@
+import { canOpenAdmin } from '../lib/adminForms';
 import {useWalletTotals} from '../lib/useWalletTotals';
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../lib/store';
@@ -25,8 +26,8 @@ const LINKS = [
 // its single title bar free of a second row of navigation.
 const WORKSPACES = [
   { icon: '◈', label: 'Marketplace', to: '/marketplace' },
-  { icon: '⌘', label: 'Contributor', to: '/contributor' },
-  { icon: '♠', label: 'Organiser', to: '/organiser' },
+  { icon: '⌘', label: 'Creator', to: '/contributor' },
+  { icon: '♠', label: 'Organizer', to: '/organiser' },
 ];
 
 const shown = (value: number | null) => value === null ? '—' : value.toLocaleString(appLocale());
@@ -82,7 +83,7 @@ export function QuickMenu() {
             )}
             <span>Per-club balances</span>
           </div>
-          <div className="qb-diamonds"><small>Diamonds</small><b>{shown(wallet.diamonds)}</b><span>Trade in Marketplace</span></div>
+          <div className="qb-diamonds"><small>Diamonds</small><b>{shown(wallet.diamonds)}</b><span>From your organizer</span></div>
         </div>
         <button className="quick-cashier" onClick={() => go('/cashier')}>Cashier</button>
         {user && !user.is_guest && (
@@ -107,9 +108,9 @@ export function QuickMenu() {
           {LINKS.map((l) => (
             <button key={l.to} onClick={() => go(l.to)}><span><Icon name={l.icon} size={15} /></span>{l.label}</button>
           ))}
-          {user?.is_admin && <button onClick={() => go('/admin')}><span><Icon name="gear" size={15} /></span>Admin OpenPlayers</button>}
+          {canOpenAdmin(user) && <button onClick={() => go('/admin')}><span><Icon name="gear" size={15} /></span>Admin OpenPlayers</button>}
         </div>
-        <button className="quick-ggpass" onClick={() => go('/dangg-pass')}>★ OpenPlayers Pass</button>
+        <button className="quick-ggpass" onClick={() => go('/openplayers-pass')}>★ OpenPlayers Pass</button>
       </aside>
     </div>
   );

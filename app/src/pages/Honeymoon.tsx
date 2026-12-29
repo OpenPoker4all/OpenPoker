@@ -26,7 +26,7 @@ export function Honeymoon() {
   };
 
   return (
-    <PageShell activeTop="poker">
+    <PageShell activeTop="account">
       <div className="page" style={{ paddingTop: 12 }}>
         <div className="honey-hero">
           <img src={PROMO_ART.welcome} alt="" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
@@ -37,29 +37,29 @@ export function Honeymoon() {
             <p>Start your first week with daily gifts, a welcome bonus and a mission path built for new players.</p>
             <div className="row" style={{ marginTop: 12 }}>
               <span className="pill">Welcome {data?.welcome?.claimed ? '✓ claimed' : playMoney(data?.welcome?.amount || 500)}</span>
-              <span className="pill">Daily {data?.daily?.claimed ? '✓ claimed' : playMoney(data?.daily?.amount || 100)}</span>
+              <span className="pill">Daily {data?.daily?.open === false ? 'ended' : data?.daily?.claimed ? '✓ claimed' : playMoney(data?.daily?.amount || 100)}</span>
             </div>
           </div>
         </div>
 
         <div className="grid g3" style={{ marginTop: 14 }}>
-          <div className="card">
+          <div className="card honey-step">
             <div className="panel-title">1 · Welcome bonus</div>
-            <p className="muted small">A one-time gift credited the first time you open your Welcome Bonus package.</p>
+            <p className="muted small">A one-time gift for new players. Claim it below.</p>
             <div className="kv"><span>Reward</span><b className="gold">{playMoney(500)}</b></div>
             <button className="btn btn-gold btn-block" disabled={busy === 'welcome' || data?.welcome?.claimed} onClick={() => claim('welcome')}>
               {data?.welcome?.claimed ? 'Claimed' : busy === 'welcome' ? 'Claiming…' : 'Claim welcome bonus'}
             </button>
           </div>
-          <div className="card">
+          <div className="card honey-step">
             <div className="panel-title">2 · Daily gift</div>
             <p className="muted small">Come back each day of your first week for a small top-up.</p>
             <div className="kv"><span>Today</span><b className="gold">{playMoney(100)}</b></div>
-            <button className="btn btn-gold btn-block" disabled={busy === 'daily' || data?.daily?.claimed} onClick={() => claim('daily')}>
-              {data?.daily?.claimed ? 'Claimed today' : busy === 'daily' ? 'Claiming…' : 'Claim daily gift'}
+            <button className="btn btn-gold btn-block" disabled={busy === 'daily' || data?.daily?.claimed || data?.daily?.open === false} onClick={() => claim('daily')}>
+              {data?.daily?.open === false ? 'First week is over' : data?.daily?.claimed ? 'Claimed today' : busy === 'daily' ? 'Claiming…' : 'Claim daily gift'}
             </button>
           </div>
-          <div className="card">
+          <div className="card honey-step">
             <div className="panel-title">3 · Starter missions</div>
             <p className="muted small">Complete the weekly mission path to unlock extra rewards and OpenPlayers Pass points.</p>
             <div className="kv"><span>Player</span><b>{user?.nick}</b></div>

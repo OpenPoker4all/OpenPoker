@@ -88,8 +88,8 @@ export function Creators() {
                   <div className="th-creator-head">
                     <Avatar name={c.nick || c.name} src={c.avatar} size={40} />
                     <div>
-                      <h2>{c.name}</h2>
-                      <span className="th-section-sub">@{c.nick} · {c.country || 'Global'}</span>
+                      <h2 translate="no">{c.name}</h2>
+                      <span className="th-section-sub">@{c.nick} · {c.verified ? 'Verified founding creator' : c.country || 'Global'}</span>
                     </div>
                   </div>
                   <span className="th-badge th-badge-live">{c.pluginCount} {c.pluginCount === 1 ? 'plugin' : 'plugins'}</span>
@@ -97,12 +97,12 @@ export function Creators() {
                 <p>{c.bio || `Verified OpenPlayers plugin creator (${c.nick}).`}</p>
                 {c.plugins.length > 0 && (
                   <div className="th-plugin-pills">
-                    {c.plugins.slice(0, 6).map((p) => (
+                    {(c.verified ? c.plugins : c.plugins.slice(0, 6)).map((p) => (
                       <button
                         key={p.id}
                         type="button"
                         className="th-plugin-pill"
-                        onClick={() => navigate(p.id === 'contrib-rake-lab' ? '/rake-lab' : '/marketplace')}
+                        onClick={() => navigate(p.play_path || (p.id === 'contrib-rake-lab' ? '/rake-lab' : '/marketplace'))}
                       >
                         {p.name}
                       </button>

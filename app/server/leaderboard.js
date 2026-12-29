@@ -22,6 +22,8 @@ const METRIC_SQL = Object.freeze({
 });
 
 const ACTIVE = 'banned = 0 AND deleted_at IS NULL';
+// As on the ELO page (elo-ladder.js): a player joins the ELO ranking with their first rated hand.
+const LISTED = Object.freeze({ vip: ACTIVE, xp: ACTIVE, elo: `${ACTIVE} AND EXISTS (SELECT 1 FROM elo_ratings r WHERE r.user_id = users.id)` });
 
 /** The metric for a query value: `null`/empty means the default, anything unknown is `null`. */
 export function parseMetric(raw) {
@@ -64,13 +66,13 @@ export function rankTrophyHolders(counts) {
 export function createLeaderboard(db) {
   const top = Object.fromEntries(SQL_METRICS.map((m) => [m, db.prepare(
     `SELECT id, nick, avatar, vip_level, vip_points, xp, trophy_points, COALESCE(elo, 1000) AS elo, ${METRIC_SQL[m]} AS value
-       FROM users WHERE ${ACTIVE}
+       FROM users WHERE ${LISTED[m]}
        ORDER BY value DESC, nick ASC LIMIT ${LEADERBOARD_SIZE}`)]));
   const mine = Object.fromEntries(SQL_METRICS.map((m) => [m, db.prepare(
-    `SELECT nick, ${METRIC_SQL[m]} AS value FROM users WHERE id = ? AND ${ACTIVE}`)]));
+    `SELECT nick, ${METRIC_SQL[m]} AS value FROM users WHERE id = ? AND ${LISTED[m]}`)]));
   const ahead = Object.fromEntries(SQL_METRICS.map((m) => [m, db.prepare(
     `SELECT COUNT(*) AS n FROM users
-       WHERE ${ACTIVE} AND (${METRIC_SQL[m]} > ? OR (${METRIC_SQL[m]} = ? AND nick < ?))`)]));
+       WHERE ${LISTED[m]} AND (${METRIC_SQL[m]} > ? OR (${METRIC_SQL[m]} = ? AND nick < ?))`)]));
 
   const trophyCounts = db.prepare(
     `SELECT t.user_id, u.nick, t.kind, COUNT(*) AS n FROM trophies t JOIN users u ON u.id = t.user_id

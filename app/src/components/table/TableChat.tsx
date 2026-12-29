@@ -1,10 +1,11 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  CHAT_MAX_CHARS, chatCounter, chatLineClass, linesForView, senderRole,
+  CHAT_MAX_CHARS, chatCounter, chatLineClass, linesForView, senderRole, typedByPlayer,
   type ChatLine, type ChatView, type ReactionId, type SenderRole,
 } from '../../lib/tableChat';
 import { useTableChat, type TableChatStore } from '../../lib/useTableChat';
 import { ReactionArt, ReactionPicker } from './ReactionPicker';
+import { SessionHands } from './SessionHands';
 
 type Props = {
   store: TableChatStore;
@@ -17,6 +18,9 @@ type Props = {
   onReact: (id: ReactionId) => void;
   onMute: (line: ChatLine) => void;
   onReport: (line: ChatLine) => void;
+  tableId: string;
+  handOnTable: number | null;
+  formatChips: (amount: number) => string;
 };
 
 const PIN_SLACK_PX = 24;
@@ -33,13 +37,14 @@ type LineProps = {
 
 function ChatLogLine({ line, role, active, onToggle, onMute, onReport }: LineProps) {
   const canModerate = role === 'other';
+  const translate = typedByPlayer(line) ? 'no' : undefined;
   return (
     <li className={chatLineClass(line, active)}
       onClick={() => canModerate && onToggle(line.id)}>
-      <span className={`tchat-nick tchat-${role}`}>{line.nick}</span>
+      <span className={`tchat-nick tchat-${role}`} translate={translate}>{line.nick}</span>
       {line.kind === 'reaction' && line.reactionId
         ? <span className="tchat-text"><ReactionArt id={line.reactionId} label={line.text} size="inline" /></span>
-        : <span className="tchat-text">{line.text}</span>}
+        : <span className="tchat-text" translate={translate}>{line.text}</span>}
       {canModerate && (
         <span className="tchat-line-actions">
           <button type="button" onClick={(e) => { e.stopPropagation(); onMute(line); }}
@@ -53,7 +58,7 @@ function ChatLogLine({ line, role, active, onToggle, onMute, onReport }: LinePro
 }
 
 /** Docked table chat: collapsed button with unread badge, 300 px panel, reaction picker. */
-export const TableChat = memo(function TableChat({ store, selfId, readOnly, bettingActive, onBetPresets, onSend, onReact, onMute, onReport }: Props) {
+export const TableChat = memo(function TableChat({ store, selfId, readOnly, bettingActive, onBetPresets, onSend, onReact, onMute, onReport, tableId, handOnTable, formatChips }: Props) {
   const { lines, unread, open } = useTableChat(store);
   const [draft, setDraft] = useState('');
   const [keepExtended, setKeepExtended] = useState(() => localStorage.getItem('openpoker.keepTableToolsExtended') === '1');
@@ -67,6 +72,7 @@ export const TableChat = memo(function TableChat({ store, selfId, readOnly, bett
   const [activeLine, setActiveLine] = useState<string | null>(null);
   // Panel-local so switching never re-renders the table. All shows bets and winnings with the chat.
   const [view, setView] = useState<ChatView>('all');
+  const [showHands, setShowHands] = useState(false);
   const shown = useMemo(() => linesForView(lines, view), [lines, view]);
   const logRef = useRef<HTMLOListElement>(null);
   const pinned = useRef(true);
@@ -75,7 +81,7 @@ export const TableChat = memo(function TableChat({ store, selfId, readOnly, bett
   useLayoutEffect(() => {
     const el = logRef.current;
     if (el && pinned.current) el.scrollTop = el.scrollHeight;
-  }, [shown, open]);
+  }, [shown, open, showHands]);
 
   const onScroll = () => {
     const el = logRef.current;
@@ -129,17 +135,22 @@ export const TableChat = memo(function TableChat({ store, selfId, readOnly, bett
         <section className="tchat-panel" aria-label="Table chat">
           <header className="tchat-head">
             <span className="tchat-tabs" role="tablist" aria-label="Chat view">
-              <button type="button" role="tab" aria-selected={view === 'all'}
-                className={'tchat-tab' + (view === 'all' ? ' active' : '')}
+              <button type="button" role="tab" aria-selected={!showHands && view === 'all'}
+                className={'tchat-tab' + (!showHands && view === 'all' ? ' active' : '')}
                 title="Chat, bets and winnings"
-                onClick={() => { setView('all'); pinned.current = true; }}>All</button>
-              <button type="button" role="tab" aria-selected={view === 'players'}
-                className={'tchat-tab' + (view === 'players' ? ' active' : '')}
+                onClick={() => { setShowHands(false); setView('all'); pinned.current = true; }}>All</button>
+              <button type="button" role="tab" aria-selected={!showHands && view === 'players'}
+                className={'tchat-tab' + (!showHands && view === 'players' ? ' active' : '')}
                 title="Only what players wrote"
-                onClick={() => { setView('players'); pinned.current = true; }}>Players</button>
+                onClick={() => { setShowHands(false); setView('players'); pinned.current = true; }}>Players</button>
+              {selfId !== null && <button type="button" role="tab" aria-selected={showHands}
+                className={'tchat-tab' + (showHands ? ' active' : '')}
+                title="Your hands and results in this session"
+                onClick={() => setShowHands(true)}>My hands</button>}
             </span>
             <button type="button" className="tchat-close" onClick={store.close} aria-label="Close chat">✕</button>
           </header>
+          {showHands ? <SessionHands tableId={tableId} handOnTable={handOnTable} format={formatChips} /> : <>
           <ol ref={logRef} className="tchat-log chat-log" onScroll={onScroll} aria-live="polite" aria-relevant="additions">
             {shown.map((line) => (
               <ChatLogLine key={line.id} line={line} role={senderRole(line, selfId)}
@@ -159,6 +170,7 @@ export const TableChat = memo(function TableChat({ store, selfId, readOnly, bett
             )}
             <button type="submit" className="btn btn-ghost btn-sm" disabled={readOnly || !draft.trim()}>Send</button>
           </form>
+          </>}
         </section>
       )}
       <div className="tchat-buttons">

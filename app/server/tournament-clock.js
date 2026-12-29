@@ -63,6 +63,7 @@ export function levelsElapsed(d, start, end, interval) {
 }
 
 export function syncBlindClock(d, now) {
+  if (d.adminPaused) return Number(d.level) || 1;
   if (Number(d.levelEveryHands) > 0) return d.level || 1;
   const interval = Number(d.blindEvery) * 60000;
   const start = Number(d.levelStartedAt);

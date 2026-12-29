@@ -1,4 +1,6 @@
+import { localMinute } from '../../lib/serverTime';
 import { transactionLabel } from '../../lib/transactionLabel';
+import { signedAmount } from '../../lib/signedAmount';
 import {playMoney} from '../../lib/tournamentMoney';
 import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../../lib/api';
@@ -13,13 +15,6 @@ const CURRENCIES = [
 ] as const;
 
 const PAGE = 10;
-
-const fmtWhen = (iso: string) => {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
-};
 
 /** Transaction History (reference 042): currency tabs + ledger table + pager. */
 export function TransactionsPane() {
@@ -65,12 +60,12 @@ export function TransactionsPane() {
           </thead>
           <tbody>
             {slice.map((t) => {
-              const positive = t.amount >= 0;
+              const shown = signedAmount(Number(t.amount) || 0, (size) => format(t, size));
               return (
                 <tr key={t.id}>
-                  <td className="txp-when">{fmtWhen(t.created_at)}</td>
+                  <td className="txp-when">{localMinute(t.created_at)}</td>
                   <td className="txp-desc">{t.memo || transactionLabel(t.kind)}</td>
-                  <td className={'txp-amount ' + (positive ? 'up' : 'down')}>{positive ? '+' : '-'}{format(t, t.amount)}</td>
+                  <td className={'txp-amount ' + shown.tone}>{shown.text}</td>
                   <td className="txp-avail"><span>Balance after </span>{format(t, t.balance_after ?? 0)}</td>
                   <td className="txp-cat">{transactionLabel(t.kind)}</td>
                 </tr>

@@ -169,6 +169,54 @@ test('enforced organizer billing covers funding, memberships, setup, sessions, r
   } finally { await srv.stop(); }
 });
 
+test('a guest who asks for the free week is refused with a code the app can act on', async () => {
+  const srv = await startServer({ env: { GGPOKER_USAGE_BILLING: 'enforce', GGPOKER_NERVIXPAY_MANUAL_FUNDING: 'off' } });
+  try {
+    const guest = (await srv.post('/api/auth/guest', { body: {} })).data;
+    const refused = await srv.post(`${BILLING}/free-week`, { token: guest.token, body: {} });
+    assert.equal(refused.status, 403, JSON.stringify(refused.data));
+    assert.equal(refused.data.code, 'guest_account');
+    assert.match(refused.data.error, /Create a free account/);
+  } finally { await srv.stop(); }
+});
+
+test('a request confirmed as free is refused with a code instead of being charged, then goes through once the fee is confirmed', async () => {
+  const srv = await startServer({ env: { GGPOKER_USAGE_BILLING: 'enforce', GGPOKER_NERVIXPAY_MANUAL_FUNDING: 'off' } });
+  try {
+    const admin = await srv.login('admin', 'admin123');
+    const owner = await register(srv, 'free_only_owner');
+    const tariffs = (await srv.get(BILLING)).data.tariffs;
+    await postOk(srv, '/api/admin/marketplace/billing/credits', admin, { userId: owner.user.id, amountCents: 10000, reference: 'provider-receipt-free-only' });
+    await postOk(srv, `${BILLING}/subscribe`, owner.token, { role: 'organizer', idempotencyKey: 'membership-free-only' });
+    const mine = async () => (await srv.get(`${BILLING}/me`, { token: owner.token })).data;
+    const paid = (await mine()).balance_cents;
+    const refusedWithCode = async (route, body) => {
+      const refused = await srv.post(route, { token: owner.token, body: { ...body, freeWeekOnly: true } });
+      assert.equal(refused.status, 409, `${route} ${JSON.stringify(refused.data)}`);
+      assert.equal(refused.data.code, 'free_week_ended', route);
+    };
+
+    const table = { name: 'Confirmed free', game: 'holdem', seats: 6, sb: 100, bb: 200, min_buyin: 4000, max_buyin: 20000, idempotencyKey: 'free-only-setup' };
+    await refusedWithCode('/api/tables/host', table);
+    assert.equal((await mine()).balance_cents, paid, 'the refused setup is not charged');
+    assert.equal((await mine()).tables.length, 0, 'and creates no table');
+    const cash = await postOk(srv, '/api/tables/host', owner.token, table);
+    assert.equal((await mine()).balance_cents, paid - tariffs.cash_setup, 'the same key is charged once the fee is confirmed');
+    assert.equal((await postOk(srv, '/api/tables/host', owner.token, { ...table, freeWeekOnly: true })).id, cash.id, 'a retry of the finished setup replays it');
+
+    const cashRoute = `${BILLING}/cash/${encodeURIComponent(cash.id)}`;
+    await refusedWithCode(`${cashRoute}/start`, { idempotencyKey: 'free-only-start' });
+    await refusedWithCode(`${cashRoute}/edit`, { name: 'Renamed free', idempotencyKey: 'free-only-edit' });
+    const spin = await postOk(srv, '/api/tables/host', owner.token, { name: 'Free-only Spin', game: 'spingold', stake: 5000, start_at: future(4), idempotencyKey: 'free-only-spin' });
+    const afterSetups = (await mine()).balance_cents;
+    await refusedWithCode(`${BILLING}/spin/${encodeURIComponent(spin.id)}/reschedule`, { startAt: future(5), idempotencyKey: 'free-only-move' });
+    assert.equal((await mine()).balance_cents, afterSetups, 'no refused action is charged');
+    assert.equal((await mine()).tables.find((entry) => entry.id === cash.id).name, 'Confirmed free', 'the refused edit changed nothing');
+    await postOk(srv, `${cashRoute}/start`, owner.token, { idempotencyKey: 'free-only-start' });
+    assert.ok((await mine()).balance_cents < afterSetups, 'the start is charged once its fee is confirmed');
+  } finally { await srv.stop(); }
+});
+
 test('manual NervixPay funding links require both explicit opt-in and enforced billing', async () => {
   const unconfigured = await startServer({ env: { GGPOKER_USAGE_BILLING: 'enforce', GGPOKER_NERVIXPAY_MANUAL_FUNDING: 'on', GGPOKER_FUNDING_LINK_900: '' } });
   try { assert.deepEqual((await unconfigured.get(BILLING)).data.manual_funding, { enabled: false, links: [] }); }

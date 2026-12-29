@@ -51,7 +51,7 @@ export function EcosystemShowcase({ onNavigate, onSelectProduct }: {
     try {
       const claim = await marketplaceApi.createWorldClaim('club_salon', 'openplayers-marketplace');
       window.open(claim.url, '_blank', 'noopener,noreferrer');
-      setActionNote('Opened Nervix World 3D Salon (bld_dangg).');
+      setActionNote('Opened Nervix World 3D Salon.');
     } catch {
       if (world.portal_url) window.open(world.portal_url, '_blank', 'noopener,noreferrer');
       else setActionNote('Sign in to claim your Nervix World 3D Salon pass.');
@@ -110,7 +110,7 @@ export function EcosystemShowcase({ onNavigate, onSelectProduct }: {
             <div className="mp-eco-card-head">
               <span className="mp-eyebrow">{plugin.tier.toUpperCase()} · {plugin.creator_name}</span>
               <span className={`mp-eco-status ${plugin.paused_low_credits ? 'mp-eco-paused' : 'mp-eco-live'}`}>
-                {plugin.paused_low_credits ? 'Paused (Low Creator Credits)' : plugin.play_money_free ? 'Play Money Free' : 'Organizer Asset'}
+                {plugin.availability_state === 'paused_membership' ? 'Sales paused (Creator membership expired)' : plugin.paused_low_credits ? 'Paused (Low Creator Credits)' : plugin.play_money_free ? 'Play Money Free' : 'Organizer Asset'}
               </span>
             </div>
             <h3>{plugin.name}</h3>

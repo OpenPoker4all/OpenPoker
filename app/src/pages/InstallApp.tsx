@@ -52,7 +52,7 @@ type InstallAppProps = {
 
 export function InstallApp({ onClose }: InstallAppProps = {}) {
   const app = useApp();
-  const { brand, user } = app;
+  const { brand } = app;
   const finishInstall = onClose ?? app.finishInstall;
   const dismissInstall = onClose ?? app.dismissInstall;
   const [platform] = useState(detectPlatform);
@@ -97,8 +97,7 @@ export function InstallApp({ onClose }: InstallAppProps = {}) {
         <p className="install-kicker">{onClose ? 'PLAY ON YOUR PHONE' : 'ONE LAST STEP'}</p>
         <h1 className="install-title">Get the OpenPlayers app</h1>
         <p className="install-sub">
-          {user ? `${user.nick}, install` : 'Install'} the app on your phone to play full-screen:
-          home-screen icon, one-tap launch and faster loading than the browser tab.
+          Install the app on your phone to play full-screen: home-screen icon, one-tap launch and faster loading than the browser tab.
         </p>
 
         <ul className="install-features">
@@ -132,19 +131,18 @@ export function InstallApp({ onClose }: InstallAppProps = {}) {
 
         {iosSteps && !installed && (
           <ol className="install-steps" aria-label="Add to Home Screen on iPhone">
-            <li>
-              Tap the <ShareGlyph /> <b>Share</b> button in your browser's toolbar.
-            </li>
-            <li>Scroll the share sheet and tap <b>Add to Home Screen</b>.</li>
-            <li>Tap <b>Add</b> — the OpenPlayers icon appears on your Home Screen.</li>
+            {/* Each step is one whole sentence, so it translates as one. */}
+            <li><ShareGlyph /> Tap Share in your browser’s toolbar.</li>
+            <li>Scroll the share sheet and tap Add to Home Screen.</li>
+            <li>Tap Add. The OpenPlayers icon appears on your Home Screen.</li>
           </ol>
         )}
 
         {manual && !installed && (
           <ol className="install-steps" aria-label="Install from the browser menu">
-            {isAndroid && <li>Open the <b>⋮</b> menu in Chrome.</li>}
+            {isAndroid && <li>Open the ⋮ menu in Chrome.</li>}
             {!isAndroid && <li>Open your browser menu.</li>}
-            <li>Tap <b>Install app</b> or <b>Add to Home screen</b>.</li>
+            <li>Tap Install app or Add to Home screen.</li>
             <li>Confirm — OpenPlayers opens in its own full-screen window.</li>
           </ol>
         )}

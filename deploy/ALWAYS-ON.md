@@ -11,10 +11,10 @@ the DigitalOcean droplet `Dexter`; the Mac is not part of the serving path.
 | Host reboot | `docker` service enabled at boot + restart policy | reboot |
 | Hung app (process alive, not answering) | `keepalive.sh` via cron every 2 min | deadlock, stuck event loop |
 | Data loss | `backup.sh` via cron at 04:15 UTC, keeps 14 days | bad deploy, corruption |
-| Loss of the droplet | `nano-backup-pull.sh` on Nano, 05:00 UTC, 30 days | host loss, disk failure |
+| Loss of the droplet | `nano-backup-pull.sh` on Nano, 05:00 UTC, kept without a limit | host loss, disk failure |
 | Droplet / route / certificate outage | `nano-uptime-check.sh` on Nano every 5 min → Discord | anything Dexter cannot report itself |
 | TLS expiry | Let's Encrypt through Traefik, auto-renewed | certificate expiry |
-| DNS | `openplayers.live` and the legacy address `dangg.live` → the allocated droplet IPv4 at Namecheap | — |
+| DNS | `openplayers.live` (Cloudflare) and the legacy address `dangg.live` (Namecheap) → the allocated droplet IPv4 | — |
 
 The watchdog only helps while Dexter is alive. The last two rows run on the
 **other** droplet, so they still notice when Dexter is unreachable.
@@ -125,7 +125,7 @@ The reference deploy-user schedule is:
 ```
 
 The hourly ring lives in `backups/hourly/` with 24-hour retention (each snapshot is about
-650 MB) and stays on Dexter: it
+75 MB compressed) and stays on Dexter: it
 covers a bad deploy or corruption, where the host is still alive. The nightly copy is the
 long-tail, off-host one that Nano pulls, so data loss windows are an hour for mistakes and a
 day for losing the droplet.
@@ -135,35 +135,49 @@ Both entries are installed on Dexter as of 2026-11-11.
 ## Off-host backups (Nano)
 
 Dexter snapshots the database nightly. Nano pulls those snapshots so a lost
-droplet does not mean lost data:
+droplet does not mean lost data.
+
+On a new backup host, first mount the disk for the copies and create the folder on it. The script does not
+create it, so that a missing disk never leads to a folder in the wrong place:
 
 ```bash
-scp deploy/nano-backup-pull.sh nano:~/dangro-backup-pull.sh
-ssh nano 'chmod +x ~/dangro-backup-pull.sh'
+ssh nano 'mkdir -p ~/dangro-backups && chmod 700 ~/dangro-backups'
+```
+
+Copy the script, and add the entry to the crontab of the backup account. The three settings are required;
+without them the script stops, and the late-copy alert follows.
+
+```bash
+scp deploy/nano-backup-pull.sh nano:~/dangro-backup-pull.sh.new
+ssh nano 'cp -p ~/dangro-backup-pull.sh ~/dangro-backup-pull.sh.before; chmod 700 ~/dangro-backup-pull.sh.new && mv ~/dangro-backup-pull.sh.new ~/dangro-backup-pull.sh'
 ```
 
 ```cron
-0 5 * * * /home/Nano1981/dangro-backup-pull.sh >> /home/Nano1981/dangro-backup-pull.log 2>&1
+0 5 * * * DANGGRO_HOST=<user@private-address> DANGGRO_SRC_UUID=<uuid> DANGGRO_DEST_UUID=<uuid> /home/Nano1981/dangro-backup-pull.sh >> /home/Nano1981/dangro-backup-pull.log 2>&1
 ```
 
-Nano keeps 30 days under `~/dangro-backups`; Dexter keeps 14. The pull copies new
-snapshots without `--delete`, so files Dexter prunes stay on Nano until its own
-30-day `find` removes them (an earlier `--delete` mirror capped Nano at 14 days).
+`findmnt -no UUID -T <folder>` prints the UUID, on Dexter for `~/dangro/deploy/backups` and on Nano for
+`~/dangro-backups`. The check keeps a missing or swapped disk from passing as a backup.
+
+Every run compares each backup that Dexter still has with its copy, by checksum, and reports the result to
+Dexter, where the admin's Backups page shows it. **Nano never deletes or replaces a copy**; Dexter keeps 14 days. The disk on
+Nano therefore fills up, and the pull stops with less than 1 GiB to spare. Watch the free space the log
+prints, and decide which old copies may go before that.
 `backup.sh` also removes the snapshot it leaves in the live data volume, so the only
 copies are in `deploy/backups/` and on Nano. It authenticates with
 Nano's existing key, which is trusted by Dexter's `authorized_keys`, and connects over the
-tailnet (set `DANGGRO_HOST` to the private SSH destination in the backup account’s crontab before upgrading the pull script), so no public SSH exception is needed for backups.
+tailnet, so no public SSH exception is needed for backups.
 The hourly ring in `backups/hourly/` is deliberately excluded from the pull: it only covers
 mistakes while Dexter is alive, and mirroring 24 snapshots a day off-host would need its own
 retention.
 
-Snapshots are encrypted (`backup-<stamp>.db.cms`, OpenSSL CMS, RSA-OAEP + AES-256-GCM)
+Snapshots are compressed with gzip, then encrypted (`backup-<stamp>.db.cms`, OpenSSL CMS, RSA-OAEP + AES-256-GCM)
 to `deploy/backup-recipient.pem`. The private key exists only on the Mac (Keychain item
 "DanGG backup private key", plus `~/.config/dangg/backup-key.pem`), so neither droplet
 can read the backups it holds. **Losing that key makes every backup unreadable**: keep the
 Keychain synced or exported to a second safe place.
 
-Restore: on the Mac, `tools/backup-decrypt.sh backup-<stamp>.db.cms` (decrypts and runs
+Restore: on the Mac, `tools/backup-decrypt.sh backup-<stamp>.db.cms` (decrypts, decompresses and runs
 `PRAGMA integrity_check`), copy the `.db` into the `game-data` volume as `ggpoker.db`
 and restart the container.
 
@@ -184,6 +198,62 @@ ssh nano 'chmod +x ~/danggro-uptime-check.sh'
 
 The Discord webhook is read at runtime from the host's existing
 `~/droplet-discord-alert.sh` rather than copied into this repo.
+
+## Discord alerts
+
+`health_alert.py` sends a message when a problem starts, once a day while it lasts, and once when
+everything is well again. It uses the webhook already on each host. If it cannot save what it has
+sent, it alerts again rather than staying silent.
+
+| Host | Reports |
+| --- | --- |
+| Dexter (`server`) | a daily integrity check that found problems or has not finished in 26 hours; a daily backup older than 26 hours; an hourly backup older than 3 hours; a backup disk over 85% |
+| Nano (`offsite`) | an off-site copy not verified in the last 26 hours, or no backup there newer than 26 hours |
+
+A deploy puts the script on Dexter. Copy it to Nano with
+`scp deploy/health_alert.py nano:~/openplayers-health-alert.py`, then add one line per host:
+
+```cron
+# Dexter
+20 * * * * /usr/bin/python3 /home/Dexter1981/dangro/deploy/health_alert.py server >> /home/Dexter1981/dangro/logs/health-alert.log 2>&1
+# Nano
+20 * * * * /usr/bin/python3 /home/Nano1981/openplayers-health-alert.py offsite >> /home/Nano1981/openplayers-health-alert.log 2>&1
+```
+
+The daily check writes `~/dangro/logs/daily-audit.log` from this Dexter entry:
+
+```cron
+30 4 * * * docker exec dangro-game-1 node /app/tools/daily-integrity-audit.mjs --json >> /home/Dexter1981/dangro/logs/daily-audit.log 2>&1
+```
+
+Add `--dry-run` to see what would be sent.
+
+## Releases and backups in the admin
+
+The admin's Releases and Backups pages show what `host_helper.py` reports, and can ask it for four
+things: back up now, test a restore, apply a restore that is already queued, and go back one release.
+The game container cannot do any of these itself. It leaves a request in `/data/host/request.json`,
+and the helper checks it before it acts. The last two wait ten minutes, or until a second
+administrator approves them.
+
+A deploy puts the script on the host. Then add one line for the deploy user, and the same line with
+`staging` in the staging folder:
+
+```cron
+* * * * * /usr/bin/python3 /home/Dexter1981/dangro/deploy/host_helper.py production >> /home/Dexter1981/dangro/logs/host-helper.log 2>&1
+```
+
+- `deploy.sh` writes every rollout to `deploy/releases.jsonl` and keeps its image as
+  `dangro-game:release-<commit>`. Going back works from the first rollout made this way.
+- Once a week, between 03:00 and 04:00 UTC, the helper starts the site on a copy of the database, in a
+  container without a network, and removes both afterwards. It needs free disk space of four times the
+  database.
+- `nano-backup-pull.sh` reports each finished off-site copy. Until it does, the page says that the other
+  server has not reported.
+- The server cannot open the encrypted backups. Run `tools/backup-restore-test.sh` on the Mac to prove
+  that the newest one can be opened; the result appears on the Backups page.
+
+Rehearse a rollback and a restore on staging before relying on them.
 
 ## Checking it
 

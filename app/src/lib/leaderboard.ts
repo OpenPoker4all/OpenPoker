@@ -34,7 +34,7 @@ interface MetricInfo {
 export const LEADER_METRICS: readonly MetricInfo[] = Object.freeze([
   { key: 'trophies', tab: 'Play Money trophies', subtitle: 'Players ranked by their trophies: the most valuable trophy counts first', column: 'Trophy value', unit: 'Play Money' },
   { key: 'vip', tab: 'VIP points', subtitle: 'Top players by VIP points across every room', column: 'VIP points', unit: 'pts' },
-  { key: 'elo', tab: 'Elo', subtitle: 'Top players by cross-room Elo rating', column: 'Elo', unit: 'Elo' },
+  { key: 'elo', tab: 'ELO', subtitle: 'Top players by cross-room ELO rating', column: 'ELO', unit: 'ELO' },
   { key: 'xp', tab: 'XP', subtitle: 'Top players by experience earned at the tables', column: 'XP', unit: 'XP' },
 ] as const);
 
@@ -49,7 +49,7 @@ export function formatMetricValue(value: number | null | undefined): string {
   return (Number.isFinite(n) ? Math.trunc(n) : 0).toLocaleString(appLocale());
 }
 
-/** The value with its unit, as the top-3 cards show it: `12,500 pts`, `1,240 Elo`, `900 XP`. */
+/** The value with its unit, as the top-3 cards show it: `12,500 pts`, `1,240 ELO`, `900 XP`. */
 export function metricValueLabel(metric: string, value: number | null | undefined): string {
   return `${formatMetricValue(value)} ${metricInfo(metric).unit}`;
 }

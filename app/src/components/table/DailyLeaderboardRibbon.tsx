@@ -44,7 +44,10 @@ export function DailyLeaderboardRibbon({ tableId, stake, refreshKey }: Props) {
   return (
     <div className={`daily-lb${open ? ' open' : ''}`}>
       <button type="button" className="daily-lb-ribbon" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-        <span className="daily-lb-title">{stake} Daily Leaderboard</span>
+        <span className="daily-lb-title">
+          <span className="daily-lb-full">{stake} Daily Leaderboard</span>
+          <span className="daily-lb-short">Leaderboard</span>
+        </span>
         <span className="daily-lb-stat"><small>Total Prize</small>{playMoney(board.totalPrize)}</span>
         <span className="daily-lb-stat"><small>My Points</small>{board.myPoints}</span>
         <span className="daily-lb-stat"><small>Rank</small>{board.myRank ?? '-'}</span>
@@ -55,7 +58,7 @@ export function DailyLeaderboardRibbon({ tableId, stake, refreshKey }: Props) {
           {board.top.map((r) => (
             <li key={r.rank}>
               <span className="rank">{r.rank}</span>
-              <span className="nick">{r.nick}</span>
+              <span className="nick" translate="no">{r.nick}</span>
               <span className="pts">{r.points}</span>
               <span className="prize">{playMoney(r.prize)}</span>
             </li>

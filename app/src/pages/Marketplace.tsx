@@ -7,6 +7,7 @@ import {
   MARKETPLACE_CATEGORY_LABELS, MARKETPLACE_DELIVERY_LABELS, marketplaceApi, marketplacePrice,
   type MarketplaceAccount, type MarketplaceCatalog, type MarketplaceCategory, type MarketplaceProduct,
 } from '../lib/marketplace-api';
+import { freeToTryListing } from '../lib/contributorRules';
 import '../marketplace.css';
 import '../profile-roles.css';
 import { ManagementPlugins } from '../components/ManagementPlugins';
@@ -21,6 +22,7 @@ import { EcosystemShowcase } from '../components/EcosystemShowcase';
 import { ProfileWorkspaceTabs } from '../components/ProfileWorkspaceTabs';
 import { Avatar } from '../components/Avatar';
 import { appLocale } from '../lib/appLocale';
+import { useI18n } from '../lib/i18n';
 import { casinoPluginMeta } from '../lib/casinoPlugins';
 
 type IconName = 'arrow' | 'code' | 'server' | 'layers' | 'check' | 'search' | 'close' | 'spark' | 'clock' | 'shield' | 'external' | 'grid';
@@ -65,8 +67,20 @@ function searchText(value: string): string {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('en-US');
 }
 
+// On a phone the catalog comes first: secondary sections start folded there and open on wider screens.
+// Read when a section mounts, not when the app loads: the window may have been resized since.
+const phoneWidth = () => typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 760px)').matches;
+
+function InfoFold({ title, children }: { title: string; children: React.ReactNode }) {
+  const [startOpen] = useState(() => !phoneWidth());
+  return <details className="mp-fold" open={startOpen}><summary className="mp-container">{title}</summary>{children}</details>;
+}
+
 function scrollToSection(id: string) {
-  document.getElementById(id)?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  const target = document.getElementById(id);
+  // A link into a folded section opens it first, so every link and button still lands.
+  for (let fold = target?.closest('details'); fold; fold = fold.parentElement?.closest('details')) fold.open = true;
+  target?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
 }
 
 function ProductArtwork({ product }: { product: MarketplaceProduct }) {
@@ -105,6 +119,7 @@ function ProductArtwork({ product }: { product: MarketplaceProduct }) {
 function ProductCard({ product, contributor, onOpen, requested, active }: {
   product: MarketplaceProduct; contributor?: PublicContributor; onOpen: (product: MarketplaceProduct) => void; requested: boolean; active: boolean;
 }) {
+  const { t } = useI18n();
   const productName = marketplaceProductLabel(product);
   const creatorName = contributor?.display_name || casinoPluginMeta(product.id)?.creator;
   return (
@@ -112,7 +127,7 @@ function ProductCard({ product, contributor, onOpen, requested, active }: {
       <BrowserSurface panel />
       <div className={`mp-product-cover mp-cover-${product.category}`}>
         {casinoPluginMeta(product.id)
-          ? <ProtectedImage className="mp-product-art mp-game-cover" src={`/assets/ui/casino-games/${product.id}.webp`} alt="" loading="lazy" />
+          ? <ProtectedImage className="mp-product-art mp-game-cover" src={casinoPluginMeta(product.id)!.art} alt="" loading="lazy" />
           : <ProductArtwork product={product} />}
         <span className="mp-product-symbol"><Icon name={CATEGORY_ICONS[product.category]} /></span>
         <span className={`mp-status ${product.status === 'available' ? 'mp-status-ready' : ''}`}>
@@ -128,8 +143,8 @@ function ProductCard({ product, contributor, onOpen, requested, active }: {
         <p>{product.summary}</p>
         {product.features.length > 0 && <ul className="mp-feature-list">{product.features.slice(0, 3).map((feature, i) => <li key={`${feature}-${i}`}><Icon name="check" /><span>{feature}</span></li>)}</ul>}
         <div className="mp-product-bottom">
-          <div className="mp-price"><strong>{marketplacePrice(product)}</strong><span>{product.pricing === 'quote' ? 'Quote confirmed individually' : product.status === 'coming_soon' ? 'Availability in preparation' : 'Review the service terms'}</span></div>
-          <button type="button" className="mp-card-cta" onClick={() => onOpen(product)} aria-label={`View details: ${productName}`}><BrowserSurface />View details<Icon name="arrow" /></button>
+          <div className="mp-price"><strong>{marketplacePrice(product)}</strong><span>{freeToTryListing(product) ? 'Paid use by quote' : product.pricing === 'quote' ? 'Quote confirmed individually' : product.status === 'coming_soon' ? 'Availability in preparation' : 'Review the service terms'}</span></div>
+          <button type="button" className="mp-card-cta" onClick={() => onOpen(product)} aria-label={`${t('View details')}: ${productName}`}><BrowserSurface />View details<Icon name="arrow" /></button>
         </div>
         {(active || requested) && <div className="mp-product-account"><Icon name={active ? 'shield' : 'clock'} />{active ? 'Access recorded in your account' : 'Request under review'}</div>}
       </div>
@@ -298,7 +313,7 @@ export function Marketplace() {
   const submitting = selected ? submittingProducts.has(selected.id) : false;
 
   return (
-    <div className="marketplace" lang="en">
+    <div className="marketplace">
       <a className="mp-skip-link" href="#" onClick={(event) => { event.preventDefault(); scrollToSection('marketplace-catalog'); }}>Skip to catalog</a>
       <header className="mp-header">
         <div className="mp-container mp-header-inner">
@@ -314,7 +329,7 @@ export function Marketplace() {
           <nav className="mp-navigation" aria-label="Marketplace navigation">
             <button type="button" onClick={() => scrollToSection('marketplace-catalog')}>Catalog</button>
             <button type="button" onClick={() => scrollToSection('marketplace-ecosystem')}>Founding Plugins</button>
-            <button type="button" onClick={() => scrollToSection('marketplace-contributors')}>Contributors</button>
+            <button type="button" onClick={() => scrollToSection('marketplace-contributors')}>Creators</button>
             <button type="button" onClick={() => scrollToSection('marketplace-management')}>Organizers</button>
             <button type="button" onClick={() => scrollToSection('marketplace-how')}>How it works</button>
             {user && <button type="button" onClick={() => scrollToSection('marketplace-account')}>My account</button>}
@@ -336,6 +351,7 @@ export function Marketplace() {
             <p>Creators build games and tools. Organizers choose what their clubs use. When a club licenses an approved paid plugin, the Creator earns from that sale.</p>
             <button type="button" className="mp-button mp-button-primary" onClick={() => scrollToSection('marketplace-catalog')}>Browse plugins ↓</button>
           </div>
+          <InfoFold title="Organizers, Creators and the Marketplace">
           <div className="mp-explanation-grid">
             <article><BrowserSurface panel /><ProtectedImage className="mp-role-flow" src="/assets/marketplace/roles/organizer.svg" width={360} height={112} alt="Invite players, welcome them to the club, then host the game." /><h3>Organizer</h3><p>Choose plugins for your casino, share your club link and host tables and tournaments. Review each offer’s price and terms before activation.</p><button type="button" className="mp-text-link" onClick={() => navigate(user && !user.is_guest ? '/organiser' : '/login?returnTo=organiser')}>{user && !user.is_guest ? 'Open Organizer workspace' : 'Sign in to host games'}<Icon name="arrow" /></button></article>
             <article><BrowserSurface panel /><ProtectedImage className="mp-role-flow" src="/assets/marketplace/roles/creator.svg" width={360} height={112} alt="Make a table design and submit it for review." /><h3>Creator</h3><p>Test your plugin free with Play Money. On a $25 sale, $5 of prepaid credits covers the 20% commission. You keep $20 before other fees and costs.</p><button type="button" className="mp-text-link" onClick={() => scrollToSection('marketplace-publisher')}>See how to publish<Icon name="arrow" /></button></article>
@@ -343,6 +359,7 @@ export function Marketplace() {
           </div>
           {catalog?.settings.subtitle && <p>{catalog.settings.subtitle}</p>}
           <p className="mp-role-example"><strong>What happens to a $1 club entry?</strong> Once payment is verified, the player gets club access. The club’s designated creator earns 16¢, OpenPlayers keeps 20¢ before payment fees, and the organizer gets 64¢ toward setup, hourly hosting, or rescheduling fees. This credit cannot buy membership or chips, be transferred to a player, or be withdrawn. Marketplace listings have their own terms.</p>
+          </InfoFold>
         </section>
 
         {success && <div className="mp-container"><div className="mp-notice mp-notice-success" role="status"><Icon name="check" /><span>{success}</span><button type="button" onClick={() => setSuccess('')} aria-label="Close confirmation"><Icon name="close" /></button></div></div>}
@@ -361,18 +378,25 @@ export function Marketplace() {
           <div className="mp-catalog-note"><Icon name="shield" /><p>{catalog?.settings.contact_note || 'Requests are reviewed by the OpenPlayers team. This page does not process payments; price and delivery are confirmed before activation.'}</p></div>
         </section>
 
-        <ContributorDirectory onContributors={receiveContributors} onProductSelect={showContributorProduct} />
+        <InfoFold title="Creators"><ContributorDirectory onContributors={receiveContributors} onProductSelect={showContributorProduct} /></InfoFold>
 
+        <InfoFold title="Plugins for organizers">
         <section id="marketplace-management" className="mp-section mp-container" aria-label="Plugin management">
           <ManagementPlugins userId={user?.id} onSelect={(productId) => { const product = products.find((entry) => entry.id === productId); if (product) openProduct(product); else { setCategory('all'); setQuery(''); scrollToSection('marketplace-catalog'); } }} />
         </section>
+        </InfoFold>
 
+        <InfoFold title="Service credits and Diamonds">
         <section className="mp-section mp-container"><OrganizerBilling key={user?.id ?? "guest"} userId={user?.id} /></section>
         <section className="mp-section mp-container"><Diamonds /></section>
+        </InfoFold>
+        <InfoFold title="Game plugins to try">
         <SqueezePlugin key={`squeeze-${user?.id ?? 'guest'}`} />
         <PlayMoneyPlugins />
-        <section className="mp-section mp-container"><OrganizerChips key={`chips-${user?.id ?? 'guest'}`} userId={user?.id} /></section>
+        </InfoFold>
+        <InfoFold title="Cash Chips"><section className="mp-section mp-container"><OrganizerChips key={`chips-${user?.id ?? 'guest'}`} userId={user?.id} /></section></InfoFold>
 
+        <InfoFold title="How it works">
         <section id="marketplace-how" className="mp-explanation-band" aria-labelledby="marketplace-how-title"><div className="mp-container mp-section">
           <div className="mp-section-heading"><div><span className="mp-eyebrow">FREEDOM FOR THE COMMUNITY. OPTIONS FOR ORGANIZERS.</span><h2 id="marketplace-how-title">One open project.<br />More ways to use it.</h2></div><p>The code license and access to a service are separate. Choose the option that fits you.</p></div>
           <div className="mp-explanation-grid">
@@ -382,6 +406,7 @@ export function Marketplace() {
           </div>
           <div className="mp-flow"><span><b>1</b>Choose a product</span><Icon name="arrow" /><span><b>2</b>Send a request</span><Icon name="arrow" /><span><b>3</b>Receive a response in your account</span></div>
         </div></section>
+        </InfoFold>
 
         {user && <section id="marketplace-account" className="mp-section mp-container" aria-labelledby="marketplace-account-title">
           <div className="mp-section-heading"><div><span className="mp-eyebrow">YOUR SPACE</span><h2 id="marketplace-account-title">Requests and access</h2></div><button type="button" className="mp-button mp-button-secondary" onClick={() => setAccountRetry((value) => value + 1)} disabled={accountLoading}>{accountLoading ? 'Refreshing…' : 'Refresh'}</button></div>
@@ -396,7 +421,7 @@ export function Marketplace() {
           </div>}
         </section>}
 
-        <div className="mp-section mp-container" id="marketplace-publisher"><MarketplacePublisher userId={user?.id} onLogin={() => navigate('/login?returnTo=marketplace')} /></div>
+        <InfoFold title="Publish a plugin"><div className="mp-section mp-container" id="marketplace-publisher"><MarketplacePublisher userId={user?.id} onLogin={() => navigate('/login?returnTo=marketplace')} /></div></InfoFold>
 
         <EcosystemShowcase
           onNavigate={(path) => navigate(path)}
@@ -407,6 +432,7 @@ export function Marketplace() {
           }}
         />
 
+        <InfoFold title="Questions and answers">
         <section className="mp-section mp-container mp-faq" aria-labelledby="marketplace-faq-title">
           <div><span className="mp-eyebrow">CLEAR ANSWERS</span><h2 id="marketplace-faq-title">Before you choose.</h2><p>What the open-source code includes and what marketplace services mean.</p><a className="mp-text-link" href={`${SOURCE_FILE_ROOT}/docs/LICENSING.md`} target="_blank" rel="noopener noreferrer">Licensing guide<Icon name="external" /></a></div>
           <div className="mp-faq-list">
@@ -417,6 +443,7 @@ export function Marketplace() {
             <details><summary>How is a top-up or refund request verified?<span>+</span></summary><p>NervixPay top-ups are credited only after manual verification of the final payment and beneficiary account. Keep the order ID and contact Support for verification, an incorrect payment, or a refund request. Opening checkout does not confirm payment, and a top-up does not automatically activate a subscription. External refunds and buybacks are not automatic.</p></details>
           </div>
         </section>
+        </InfoFold>
       </main>
 
       <footer className="mp-footer"><div className="mp-container"><div><img src={brand.logo} alt="OpenPlayers" /><p>Social poker. Open source. Your community.</p></div><nav aria-label="Legal information"><a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">Source code<Icon name="external" /></a><a href="/legal/LICENSE" target="_blank" rel="noopener noreferrer">AGPLv3 license</a><a href={`${SOURCE_FILE_ROOT}/TRADEMARKS.md`} target="_blank" rel="noopener noreferrer">OpenPlayers brand</a><button type="button" onClick={() => navigate('/support')}>Support</button></nav><span>OpenPlayers · Demo &amp; organizer services · 18+</span></div></footer>
@@ -425,7 +452,7 @@ export function Marketplace() {
         <section ref={dialogRef} className="mp-modal" role="dialog" aria-modal="true" aria-labelledby={dialogTitle}>
           <button type="button" data-dialog-close className="mp-modal-close mp-round-button" onClick={closeProduct} aria-label="Close details"><Icon name="close" /></button>
           <div className="mp-modal-heading"><span className="mp-product-symbol"><Icon name={CATEGORY_ICONS[selected.category]} /></span><span className="mp-eyebrow">{MARKETPLACE_DELIVERY_LABELS[selected.delivery]}</span><h2 id={dialogTitle}>{marketplaceProductLabel(selected)}</h2><p>{selected.summary}</p></div>
-          <div className="mp-modal-price"><div><strong>{marketplacePrice(selected)}</strong>{selected.pricing === 'one_time' && selected.price_cents !== null && <small>One-time purchase</small>}</div><span className={`mp-status ${selected.status === 'available' ? 'mp-status-ready' : ''}`}><span />{selected.status === 'available' ? 'Available' : 'Coming soon'}</span></div>
+          <div className="mp-modal-price"><div><strong>{marketplacePrice(selected)}</strong>{selected.pricing === 'one_time' && selected.price_cents !== null && <small>One-time purchase</small>}{freeToTryListing(selected) && <small>Paid use by quote</small>}</div><span className={`mp-status ${selected.status === 'available' ? 'mp-status-ready' : ''}`}><span />{selected.status === 'available' ? 'Available' : 'Coming soon'}</span></div>
           <p className="mp-product-description">{selected.description}</p>
           {selected.id === 'gamingo-casino-manager' && <section aria-label="Gamingo connection status">
             <h3>Organizer connection setup</h3>
@@ -437,7 +464,7 @@ export function Marketplace() {
           <div className="mp-delivery-explanation"><Icon name="shield" /><p>{selected.delivery === 'hosted_service' ? 'A service provided by OpenPlayers under the confirmed offer. Service access is separate from the right to install the Community edition.' : selected.delivery === 'open_source_extension' ? 'An open-source extension. The applicable license and installation instructions are provided before delivery; payment does not remove the rights granted by the license.' : 'A commercial module. Licensing terms, compatibility, and delivery are confirmed before any purchase.'}</p></div>
           {requestError && <div className="mp-notice mp-notice-error" role="alert">{requestError}</div>}
           {selected.id === 'club-entry' ? <div className="mp-modal-signin"><p>Club Entry is an admission service, not a software purchase. Choose a club to see its free or paid entry terms. Paid access is granted only after server-side payment verification.</p><button type="button" className="mp-button mp-button-primary" onClick={() => { closeProduct(); navigate('/organizers'); }}>Choose a club<Icon name="arrow" /></button></div>
-            : casinoPluginMeta(selected.id) ? <div className="mp-modal-signin"><p>Free Marketplace plugin by <strong>{casinoPluginMeta(selected.id)?.creator}</strong>. Organizers can enable or disable it for each club from Club plugins. Once enabled, players can launch it from that club's public page.</p><button type="button" className="mp-button mp-button-primary" onClick={() => { closeProduct(); navigate(user && !user.is_guest ? '/organiser' : '/login?returnTo=organiser'); }}>{user && !user.is_guest ? 'Manage club plugins' : 'Sign in as an organizer'}<Icon name="arrow" /></button></div>
+            : casinoPluginMeta(selected.id) ? <div className="mp-modal-signin"><p>Free Marketplace plugin by <strong>{casinoPluginMeta(selected.id)?.creator}</strong>. Organizers can enable or disable it for each club from Club plugins. Once enabled, players can launch it from that club's public page.</p><button type="button" className="mp-button mp-button-secondary" onClick={() => { closeProduct(); navigate(casinoPluginMeta(selected.id)!.launchPath); }}>Play free<Icon name="arrow" /></button><button type="button" className="mp-button mp-button-primary" onClick={() => { closeProduct(); navigate(user && !user.is_guest ? '/organiser' : '/login?returnTo=organiser'); }}>{user && !user.is_guest ? 'Manage club plugins' : 'Sign in as an organizer'}<Icon name="arrow" /></button></div>
             : user && selected.id.startsWith('contrib-') && accountLoading ? <p role="status">Checking your license…</p>
             : user && selected.id.startsWith('contrib-') && accountError ? <div className="mp-modal-requested"><p role="alert">Could not check your license.</p>
               <button type="button" className="mp-button mp-button-secondary" onClick={() => setAccountRetry(n => n + 1)}>Try again</button></div>

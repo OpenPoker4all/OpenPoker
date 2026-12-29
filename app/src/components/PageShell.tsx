@@ -17,12 +17,12 @@ export function PageShell({ activeTop, title: explicitTitle, children, subnav }:
   if (isPhone) {
     const [path] = route.split('?');
     const titles: Record<string, string> = {
-      '/cashier': 'Cashier', '/missions': 'Missions', '/dangg-pass': 'OpenPlayers Pass', '/leaderboard': 'Leaderboard',
+      '/cashier': 'Cashier', '/missions': 'Missions', '/openplayers-pass': 'OpenPlayers Pass', '/dangg-pass': 'OpenPlayers Pass', '/leaderboard': 'Leaderboard',
       '/tournaments': 'Tournaments', '/slots': 'Slots', '/settings': 'Settings', '/promotions': 'Promotions',
       '/organizers': 'Organizers', '/organiser': 'Organizer', '/creators': 'Creators', '/contributor': 'Creator Studio',
       '/marketplace': 'Marketplace', '/rewards': 'Rewards', '/responsible-gaming': 'Responsible gaming',
       '/elo': 'ELO', '/support': 'Support', '/profile': 'Profile', '/hand-history': 'Hand history',
-      '/propbet': 'Prop bet', '/ocean': 'OpenPlayers Rewards', '/ggcare': 'Player Care', '/honeymoon': 'Honeymoon', '/admin': 'Admin',
+      '/propbet': 'Prop bet', '/ocean': 'OpenPlayers Rewards', '/ggcare': 'Player Care', '/honeymoon': 'Welcome Bonus', '/credits': 'Credits', '/pokercraft': 'PokerCraft', '/admin': 'Admin',
     };
     const title = explicitTitle || (path.startsWith('/slots/') ? 'Slots' : path.startsWith('/c/') ? 'Club Casino' : titles[path]);
     return <MobileShell title={title} showBrand={!title}>{subnav}{children}</MobileShell>;
@@ -41,8 +41,14 @@ export function PageShell({ activeTop, title: explicitTitle, children, subnav }:
 }
 
 export function SubNav({ items, active, onChange }: { items: { key: string; label: string }[]; active: string; onChange: (k: string) => void }) {
+  const row = React.useRef<HTMLDivElement>(null);
+  // On a narrow screen the row scrolls, so the open page's button is brought into it.
+  React.useEffect(() => {
+    const on = row.current?.querySelector<HTMLElement>('.on');
+    if (row.current && on) row.current.scrollLeft = on.offsetLeft - (row.current.clientWidth - on.offsetWidth) / 2;
+  }, [active]);
   return (
-    <div className="subnav">
+    <div className="subnav" ref={row}>
       {items.map((i) => (
         <button key={i.key} className={active === i.key ? 'on' : ''} onClick={() => onChange(i.key)}>{i.label}</button>
       ))}

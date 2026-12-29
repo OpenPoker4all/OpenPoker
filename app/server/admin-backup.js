@@ -6,18 +6,19 @@ import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
+import { copyDatabase } from './database-files.js';
 
 export const ROUTE = '/api/admin/backup';
 export const CONTENT_TYPE = 'application/vnd.sqlite3';
-const TEMP_PREFIX = 'dangg-backup-';
+const TEMP_PREFIX = 'openplayers-backup-';
 
 const pad = (n) => String(n).padStart(2, '0');
 
-/** `dangg-backup-YYYYMMDD-HHMMSS.db` in UTC. */
+/** `openplayers-backup-YYYYMMDD-HHMMSS.db` in UTC. */
 export function backupFilename(date = new Date()) {
   const day = `${date.getUTCFullYear()}${pad(date.getUTCMonth() + 1)}${pad(date.getUTCDate())}`;
   const time = `${pad(date.getUTCHours())}${pad(date.getUTCMinutes())}${pad(date.getUTCSeconds())}`;
-  return `dangg-backup-${day}-${time}.db`;
+  return `openplayers-backup-${day}-${time}.db`;
 }
 
 /** True when `child` is `parent` or sits inside it. */
@@ -37,7 +38,7 @@ export async function createSnapshot(db, tempRoot) {
   const dir = await fsp.mkdtemp(path.join(tempRoot, TEMP_PREFIX));
   const file = path.join(dir, 'snapshot.db');
   try {
-    db.prepare('VACUUM INTO ?').run(file);
+    await copyDatabase(db, file);
     const { size } = await fsp.stat(file);
     return { dir, file, size };
   } catch (err) {

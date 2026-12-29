@@ -38,27 +38,32 @@ verify_framework() {
     return 1
   fi
 }
+# Electron no longer downloads its binary during pnpm install, and a first require('electron')
+# would print download progress into the path read below. Fetch the runtime explicitly first.
+node node_modules/electron/install.js
 runtime_dist=$(node -p "require('node:path').resolve(require('electron'), '../../../..')")
 runtime_app="$runtime_dist/Electron.app"
 verify_framework "$runtime_app"
 for notice in LICENSE LICENSES.chromium.html; do
   [[ -s "$runtime_dist/$notice" ]] || { echo "Missing Electron runtime notice: $notice" >&2; exit 1; }
 done
+PB=/usr/libexec/PlistBuddy
+APP_VERSION=$(node -p "require('./package.json').version")
 if [ -d "$APP" ]; then
   verify_framework "$APP"
 else
   cp -R "$runtime_app" "$APP"
   mv "$APP/Contents/MacOS/Electron" "$APP/Contents/MacOS/GGPokerClone"
-  PB=/usr/libexec/PlistBuddy
   $PB -c "Set :CFBundleExecutable GGPokerClone" "$APP/Contents/Info.plist"
   $PB -c "Set :CFBundleName OpenPlayers" "$APP/Contents/Info.plist"
   $PB -c "Set :CFBundleDisplayName OpenPlayers" "$APP/Contents/Info.plist"
   $PB -c "Set :CFBundleIdentifier com.danslab.dangro" "$APP/Contents/Info.plist"
-  $PB -c "Set :CFBundleShortVersionString 1.0.0" "$APP/Contents/Info.plist"
   $PB -c "Set :CFBundleIconFile AppIcon.icns" "$APP/Contents/Info.plist"
   $PB -c "Set :CFBundleVersion 1" "$APP/Contents/Info.plist"
   mkdir -p "$APP/Contents/Resources/app"
 fi
+# Outside the branch above, so repackaging an existing app updates its version too.
+$PB -c "Set :CFBundleShortVersionString $APP_VERSION" "$APP/Contents/Info.plist"
 cp "$ROOT/research/brand/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
 /usr/libexec/PlistBuddy -c "Set :CFBundleIconFile AppIcon.icns" "$APP/Contents/Info.plist" 2>/dev/null || true
 APPR="$APP/Contents/Resources/app"

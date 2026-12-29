@@ -14,10 +14,10 @@ interface Slide {
 const SLIDES: readonly Slide[] = [
   { id: 'reveal', label: 'Introduction', render: (active, reducedMotion) => <RevealSlide active={active} reducedMotion={reducedMotion} /> },
   { id: 'login', label: 'Login', render: (active, reducedMotion) => <LoginSlide active={active} reducedMotion={reducedMotion} /> },
-  { id: 'poker', label: 'Poker', render: (active, reducedMotion) => <VideoSlide src="/assets/presentation/poker.mp4?v=1" active={active} reducedMotion={reducedMotion}
-    alt="The Poker tab after login: All-in or Fold, Hold'em, PLO and Short Deck with live player counts." /> },
-  { id: 'tournaments', label: 'Tournaments', render: (active, reducedMotion) => <VideoSlide src="/assets/presentation/tournaments.mp4?v=5" active={active} reducedMotion={reducedMotion}
-    alt="The Tournaments tab: the Daily Freeroll banner, format tiles, sticky search and the art category chips." /> },
+  { id: 'poker', label: 'Poker', render: (active, reducedMotion) => <VideoSlide src="/assets/presentation/poker.mp4?v=2" active={active} reducedMotion={reducedMotion}
+    alt="The Poker tab after login: All-in or Fold, Hold'em, Omaha, Short Deck, Fast Fold and Jackpot SNG with live counts." /> },
+  { id: 'tournaments', label: 'Tournaments', render: (active, reducedMotion) => <VideoSlide src="/assets/presentation/tournaments.mp4?v=6" active={active} reducedMotion={reducedMotion}
+    alt="The Tournaments tab: the Daily Freeroll banner, format tiles, category chips, upcoming events and one event's details." /> },
 ];
 
 function useReducedMotion(): boolean {
@@ -51,7 +51,11 @@ export function Presentation() {
     return () => observer.disconnect();
   }, []);
 
-  useEffect(() => { document.title = 'OpenPlayers · Presentation'; }, []);
+  useEffect(() => {
+    const previous = document.title;
+    document.title = 'OpenPlayers · Presentation';
+    return () => { document.title = previous; };
+  }, []);
 
   const goTo = useCallback((next: number) => {
     const node = track.current;
