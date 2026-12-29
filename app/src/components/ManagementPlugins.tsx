@@ -72,10 +72,10 @@ export function ManagementAccessNotice({ name, access, mode, loading, error, onM
   const { t } = useI18n();
   // The page translator cannot match a sentence with a date in it, so this one is translated here.
   const activeText = freeWeekUntil ? freeWeekAccessNote(dateLabel(freeWeekUntil), t)
-    : `Paid management access active${access?.expires_at ? ` until ${dateLabel(access.expires_at, 'en-GB')}` : ''}.`;
+    : [t('Paid management access active'), access?.expires_at && dateLabel(access.expires_at)].filter(Boolean).join(' → ');
   return <div className={`mg-host-access${access?.active ? ' mg-host-access-active' : ''}`} aria-live="polite">
     <div><strong>{name}</strong><span>{loading ? 'Checking your management access…' : error ? 'Access could not be checked.' : access?.active ? activeText : access?.can_manage && mode !== 'enforce' ? 'Management is available on this installation. Commercial activation is being prepared.' : 'An active paid plugin is required to create this game.'}</span></div>
-    {error ? <><p role="alert">{error}</p><button type="button" className="mg-link" onClick={onRetry}>Try again</button></> : !loading && !access?.active && <button type="button" className="mg-link" onClick={onMarketplace}>View Marketplace →</button>}
+    {error ? <><p role="alert">{error}</p><button type="button" className="mg-link" onClick={onRetry}>Try again</button></> : !loading && !access?.active && <button type="button" className="mg-link" onClick={onMarketplace}>{t('Marketplace')} →</button>}
     <small>Existing games, invitations and safe cleanup remain available. Players do not need this management plugin.</small>
   </div>;
 }

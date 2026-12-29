@@ -45,7 +45,7 @@ test('fee-credit quote matches server debit ordering for setup then the next hou
   assert.deepEqual(setup, { grossCents: 1000, feeCreditCoveredCents: 1000, serviceDebitCents: 0, remainingFeeCreditCents: 200 });
   const nextHour = feeCreditDebit(500, setup.remainingFeeCreditCents);
   assert.deepEqual(nextHour, { grossCents: 500, feeCreditCoveredCents: 200, serviceDebitCents: 300, remainingFeeCreditCents: 0 });
-  assert.match(organizer, /fee credits available to cover eligible service fees first/);
+  assert.match(organizer, /Fee credits apply to eligible fees first/);
   assert.match(organizer, /feeCreditCoverage/);
 });
 
