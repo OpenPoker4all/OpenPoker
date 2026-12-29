@@ -65,16 +65,20 @@ export function issueSeatTicket(db, { userId, targetTournamentId, sourceReferenc
   return orNull(db.prepare('SELECT * FROM user_tickets WHERE user_id=? AND source_reference=?').get(userId, sourceReference));
 }
 
-// The usable ticket for this tournament that expires first.
-export function findUsableTicket(db, { userId, tournament, now = nowIso() }) {
-  if (!tournament) return null;
-  return orNull(db.prepare(`SELECT * FROM user_tickets
+// One ordered read for the whole lobby. Keep the same expiry priority for redemption.
+export function ticketLookup(db, userId, now = nowIso()) {
+  const tickets = userId ? db.prepare(`SELECT * FROM user_tickets
     WHERE user_id=? AND state='issued'
       AND (expires_at IS NULL OR datetime(expires_at) > datetime(?))
-      AND ((kind='seat' AND target_tournament_id=?)
-        OR (kind='value' AND ?=1 AND value=?))
-    ORDER BY expires_at IS NULL, datetime(expires_at), id LIMIT 1`)
-    .get(userId, now, tournament.id, takesValueTicket(tournament) ? 1 : 0, entryWalletCost(tournament)));
+    ORDER BY expires_at IS NULL, datetime(expires_at), id`).all(userId, now) : [];
+  return tournament => tickets.find(ticket =>
+    ticket.kind === 'seat' ? ticket.target_tournament_id === tournament.id :
+      ticket.kind === 'value' && takesValueTicket(tournament) && ticket.value === entryWalletCost(tournament)
+  ) ?? null;
+}
+
+export function findUsableTicket(db, { userId, tournament, now = nowIso() }) {
+  return tournament ? ticketLookup(db, userId, now)(tournament) : null;
 }
 
 // Uses a matching ticket for one entry. Calling again with the same entry returns the same

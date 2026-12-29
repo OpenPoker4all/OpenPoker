@@ -215,7 +215,7 @@ function AppContent() {
     return (
       <ScaleStage>
         {/* The code first: installing leaves this page, and the code with it. */}
-        {signupCode ? <SignupRecovery /> : <InstallApp />}
+        {signupCode !== '' ? <SignupRecovery /> : <InstallApp />}
       </ScaleStage>
     );
   }
@@ -240,7 +240,7 @@ function AppContent() {
           <span aria-hidden="true">♠</span> My table{tables.length > 1 && ' · ' + id}
         </button>)}
       </div>}
-      {signupCode ? <SignupRecovery /> : firstLaunch && !publicTenant && <FirstLaunch />}
+      {signupCode !== '' ? <SignupRecovery /> : firstLaunch && !publicTenant && <FirstLaunch />}
       <MobileNav />
       <QuickMenu />
       {user && <SeatOfferModal />}

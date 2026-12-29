@@ -273,7 +273,7 @@ import { countOnline, createPresence } from './online-count.js';
 import { parseByteRange } from './byte-range.js';
 import { playMoneyBet, oceanPoints, oceanGems } from './ocean-progress.js';
 import { OCEAN_LADDER, oceanTierFor, GEM_VOUCHERS } from './ocean-tiers.js';
-import { expireTickets, listTickets, findUsableTicket } from './typed-tickets.js';
+import { expireTickets, listTickets, findUsableTicket, ticketLookup } from './typed-tickets.js';
 import { negotiateEncoding, isCompressible, staticCacheControl, keepInTournamentList, compressBody, compressBodyAsync, MIN_COMPRESS_BYTES } from './http-performance.js';
 
 import { writeTogether } from './write-groups.js';
@@ -4441,7 +4441,8 @@ const server = http.createServer(async (req, res) => {
       }
       const regs = [...regSet];
       const bots = botEntrants();
-      return await jsonLarge(res, 200, { tournaments: visible.map(t => withBotCount(t, bots)).map(t => isFlipGo(t) || isShortDeckBounty(t) ? {...t,prizePool:tournamentPrizePool(t),...(isFlipGo(t)?{flipEntries:flipEntrySummary(db,t),entry_closes_at:flipFlightClosesAt(t,8)}:{})} : t), registered: regs });
+      const lookup = ticketLookup(db, u?.id);
+      return await jsonLarge(res, 200, { tournaments: visible.map(t => withBotCount(t, bots)).map(t => isFlipGo(t) || isShortDeckBounty(t) ? {...t,prizePool:tournamentPrizePool(t),...(isFlipGo(t)?{flipEntries:flipEntrySummary(db,t),entry_closes_at:flipFlightClosesAt(t,8)}:{})} : {...t, entryTicket: entryTicket(t, lookup)}), registered: regs });
     }
 
     if (p === '/api/tournaments/host' && req.method === 'GET') {
@@ -4645,7 +4646,7 @@ const server = http.createServer(async (req, res) => {
       const matched=search ? lobbyPlayers.filter(p=>p.nick.toLowerCase().includes(search)) : lobbyPlayers;
       return json(res, 200, {
         tournament: isShortDeckBounty(t) ? {...t,...entryCounts(db,t), activeEntries:db.prepare('SELECT COUNT(*) n FROM tourney_regs WHERE tournament_id=?').get(id).n,
-          myEntries:playEntry(db,t,userByToken(tokenFrom(req))?.id || 0)?.entries || 0} : isFlipGo(t)?{...withBotCount(t, botEntrants()),flipEntries,flightClock,go_starts_at:projectedGoStart(db,t),entry_closes_at:flipFlightClosesAt(t,8)}:withBotCount(t, botEntrants()),
+          myEntries:playEntry(db,t,userByToken(tokenFrom(req))?.id || 0)?.entries || 0} : isFlipGo(t)?{...withBotCount(t, botEntrants()),flipEntries,flightClock,go_starts_at:projectedGoStart(db,t),entry_closes_at:flipFlightClosesAt(t,8)}:{...withBotCount(t, botEntrants()), entryTicket: entryTicket(t, ticketLookup(db, userByToken(tokenFrom(req))?.id))},
         prizePool: tournamentPrizePool(t),
         payouts,
         placesPaid: payouts.length,
@@ -4780,16 +4781,24 @@ const server = http.createServer(async (req, res) => {
       }
       const total = t.buyin + t.fee;
       // A matching typed ticket pays the entry (registerTournamentEntry redeems it), so no cash is needed.
-      const ticketPays = !carriesBounty(t) && !!findUsableTicket(db, { userId: u.id, tournament: t });
+      const ticketPays = !carriesBounty(t) && findUsableTicket(db, { userId: u.id, tournament: t });
+      const expected = url.searchParams.get('ticketId');
+      const changed = () => json(res, 409, { error: 'Ticket changed. Refresh the lobby and try again.' });
+      if (expected !== null && (!ticketPays || String(ticketPays.id) !== expected)) return changed();
       if (!ticketPays && u.balance < total * (usesFormatPlayWallet(t)?100:1)) return json(res, 400, { error: 'Insufficient balance' });
       if (already && canReenter) {
         // Re-entry: clear spent tourney_regs row so registerTournamentEntry records a fresh entry cleanly.
         db.prepare('DELETE FROM tourney_regs WHERE tournament_id = ? AND user_id = ?').run(id, u.id);
       }
       const earlyBird = t.status === 'registering' && Number.isFinite(startAt) && Date.now() < startAt;
-      let seat, previous, descriptor;
+      let seat, previous, descriptor, ticketKind;
+      const ticketChanged = new Error('Ticket changed');
       try {
-        registerTournamentEntry(u.id, t, randomUUID(), room && (() => {
+        registerTournamentEntry(u.id, t, randomUUID(), ticket => {
+          // Still inside walletWrite. Expiry during checkout must roll back a wallet debit.
+          if (expected !== null && (!ticket || String(ticket.id) !== expected)) throw ticketChanged;
+          ticketKind = ticket?.kind;
+          if (!room) return;
           // SQLite rolls the receipt back on failure; keep a recovery point for
           // the in-memory seat mutation too, using the same void-hand restart rule.
           previous = room.snapshot({voidLiveHands:true});
@@ -4799,8 +4808,9 @@ const server = http.createServer(async (req, res) => {
             bounties.enter(t,u.id,slot.entry_count);
           }
           seat = seatLateRegistrant(id, u, { startStacks });
-        }));
+        });
       } catch (error) {
+        if (error === ticketChanged) return changed();
         if (previous && room.tableOf(u.id)) {
           room.dispose({force:true});
           Object.assign(room.tournament, descriptor);
@@ -4820,7 +4830,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (seat) notifyTournamentStarted(t, u.id, seat.tableId, seat.index);
       setMissionDone(u.id, 'daily-tourney');
-      return json(res, 200, { ok: true, reentry: !!canReenter });
+      return json(res, 200, { ok: true, reentry: !!canReenter, ticketKind });
     }
 
     if (p.startsWith('/api/tournaments/') && p.endsWith('/deal') && (req.method === 'GET' || req.method === 'POST')) {
@@ -7650,6 +7660,11 @@ function botEntrants() {
     JOIN play_rotation_bots b ON b.user_id=a.user_id WHERE a.entry_id IS NOT NULL GROUP BY a.tournament_id`).all().map((r) => [r.id, r.n]));
 }
 /** The event with how many of its advertised entrants are bots. */
+function entryTicket(t, lookup) {
+  const ticket = !t.chip_economy && !carriesBounty(t) && lookup(t);
+  return ticket ? { id: ticket.id, kind: ticket.kind } : null;
+}
+
 function withBotCount(t, bots) {
   const people = isShowcaseId(t.id)
     ? db.prepare('SELECT COUNT(*) n FROM tourney_award_entries WHERE tournament_id=? AND entry_id IS NOT NULL').get(t.id).n : 0;

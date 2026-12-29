@@ -46,7 +46,7 @@ async function startServer() {
       GGPOKER_DATA: path.join(temporary, 'data'), GGPOKER_SEED_DEMO: '1',
       GGPOKER_ADMIN_PASSWORD: 'admin123', GGPOKER_ADMIN_ALLOW: '127.0.0.1/32',
       GGPOKER_PUBLIC_ORIGIN: '', GGPOKER_ADMIN_ORIGIN: '', GGPOKER_ADMIN_TLS_DIR: '', GGPOKER_ALLOWED_HOSTS: '',
-      GGPOKER_MARKETPLACE_ENFORCEMENT: 'enforce',
+      GGPOKER_MARKETPLACE_ENFORCEMENT: process.env.PLAYER_ENTRY === '1' ? 'off' : 'enforce',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -85,8 +85,12 @@ try {
   page.setDefaultTimeout(15000);
   page.on('pageerror', e => pageErrors.push(e.message));
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
-  await page.evaluateOnNewDocument((value, origin) => { if (location.origin === origin) localStorage.setItem('ggpoker.token', value); }, token, base);
-  if (process.env.ADMIN_FLOOR === '1') {
+  if (process.env.PLAYER_ENTRY !== '1') await page.evaluateOnNewDocument((value, origin) => { if (location.origin === origin) localStorage.setItem('ggpoker.token', value); }, token, base);
+  if (process.env.PLAYER_ENTRY === '1') {
+    const { checkPlayerEntry } = await import('./player-entry.mjs');
+    await checkPlayerEntry({ page, base, api, token, temporary });
+    assert.deepEqual(pageErrors, []);
+  } else if (process.env.ADMIN_FLOOR === '1') {
     const { checkFloor } = await import('./admin-floor.mjs');
     await checkFloor({ page, base, artifacts });
     assert.deepEqual(pageErrors, []);
@@ -102,7 +106,7 @@ try {
     await checkAdmin();
   }
 } catch (error) {
-  console.error(page && await page.evaluate(() => [location.hash, document.body.innerText.slice(0, 450)]), pageErrors);
+  console.error(process.env.PLAYER_ENTRY !== '1' && page && await page.evaluate(() => [location.hash, document.body.innerText.slice(0, 450)]), pageErrors);
   throw error;
 } finally {
   await browser?.close();

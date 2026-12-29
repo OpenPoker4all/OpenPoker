@@ -32,7 +32,7 @@ type Props = {
   balance: number;
   meId?: number;
   onClose: () => void;
-  onRegister: () => void;
+  onRegister: (current?: any) => void;
   /** Read-only flight statistics and Go standings (falls back to onRegister). */
   onFlights?: () => void;
   onUnregister: () => void;
@@ -200,7 +200,7 @@ function ActionButton({ t, d, meId, registered, busy, onRegister, onUnregister, 
     <div className="tl-actions">
       {t.status === 'running' && <button type="button" className="tl-btn ghost" disabled={busy} onClick={() => onWatch()}>{meId ? 'Watch' : 'Sign in to watch'}</button>}
       <button type="button" className="tl-btn reg" disabled={busy || !open || full} onClick={onRegister}>
-        {!open ? 'Reg. Closed' : full ? 'Full' : `${t.myEntries ? 'Re-enter' : 'Register'} · ${t.buyin + t.fee ? (t.chip_economy ? cashChips(t.buyin + t.fee) : eventPlayMoney(t, t.buyin + t.fee)) : 'Free'}`}
+        {!open ? 'Reg. Closed' : full ? 'Full' : t.entryTicket ? `Use ${t.entryTicket.kind} ticket` : `${t.myEntries ? 'Re-enter' : 'Register'} · ${t.buyin + t.fee ? (t.chip_economy ? cashChips(t.buyin + t.fee) : eventPlayMoney(t, t.buyin + t.fee)) : 'Free'}`}
       </button>
     </div>
   );
@@ -300,7 +300,7 @@ export function TournamentLobby(props: Props) {
             <h2>{playName(t.name)}</h2>
             <p>{gameName(t)} · {modeName(t)}{modeTip && <InfoTip explain={modeTip} />}</p>
             {goPending && live.flightClock && <FlightClock flights={live.flightClock} goAt={live.go_starts_at} />}
-            <ActionButton {...props} t={live} d={d} />
+            <ActionButton {...props} onRegister={() => props.onRegister(live)} t={live} d={d} />
           </div>
           <div className="tl-pool">
             {live.mode === 'SATELLITE' && !cancelled ? <><small>Prize Pool</small><b>{formatSatelliteTicket(live.ticket, satelliteTarget?.name)}</b></>
