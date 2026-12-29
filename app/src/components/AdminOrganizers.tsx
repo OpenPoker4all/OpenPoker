@@ -1,4 +1,4 @@
-import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { adminOwnerApi, fmtLocalDate, usd } from '../lib/admin-owner-api';
 import { appLocale } from '../lib/appLocale';
 import { organizerBillingApi } from '../lib/organizer-billing-api';
@@ -29,10 +29,16 @@ export function AdminOrganizers({ onSelectUser }: { onSelectUser?: (userId: numb
   const [memberReason, setMemberReason] = useState('');
   const [chipResolveReason, setChipResolveReason] = useState('');
 
+  const [revision, setRevision] = useState(0);
+  const [detailError, setDetailError] = useState('');
+  const listTurn = useRef(0);
+  const detailTurn = useRef(0);
   const loadList = useCallback(async () => {
+    const turn = ++listTurn.current;
     setLoading(true);
     try {
       const res = await adminOwnerApi.organizers(q, status);
+      if (turn !== listTurn.current) return;
       setList(res.organizers || []);
       setError('');
       setSelectedId((cur) => {
@@ -40,15 +46,19 @@ export function AdminOrganizers({ onSelectUser }: { onSelectUser?: (userId: numb
         return res.organizers?.[0]?.userId ?? null;
       });
     } catch (e: any) {
-      setError(e?.message || 'Failed to load organizers.');
+      if (turn === listTurn.current) setError(e?.message || 'Failed to load organizers.');
     } finally {
-      setLoading(false);
+      if (turn === listTurn.current) setLoading(false);
     }
   }, [q, status]);
 
   const loadDetail = useCallback(async (id: number) => {
+    const turn = ++detailTurn.current;
+    setDetail(null);
+    setDetailError('');
     try {
       const d = await adminOwnerApi.organizerDetail(id);
+      if (turn !== detailTurn.current) return;
       setDetail(d);
       const o = d.organizer;
       setClubForm({
@@ -62,12 +72,12 @@ export function AdminOrganizers({ onSelectUser }: { onSelectUser?: (userId: numb
       });
       setCrownForm({ firstSunday: o.sundayCrown?.firstSunday || '', reason: '' });
     } catch (e: any) {
-      toast({ kind: 'error', title: 'Organizer detail', body: e?.message || 'Load failed' });
+      if (turn === detailTurn.current) setDetailError(e?.message || 'Load failed');
     }
-  }, [toast]);
+  }, []);
 
-  useEffect(() => { void loadList(); }, [loadList]);
-  useEffect(() => { if (selectedId) void loadDetail(selectedId); else setDetail(null); }, [selectedId, loadDetail]);
+  useEffect(() => { void loadList(); }, [loadList, revision]);
+  useEffect(() => { if (selectedId) void loadDetail(selectedId); else setDetail(null); }, [selectedId, loadDetail, revision]);
 
   const runAction = async (label: string, fn: () => Promise<void>) => {
     if (busy) return;
@@ -75,8 +85,7 @@ export function AdminOrganizers({ onSelectUser }: { onSelectUser?: (userId: numb
     try {
       await fn();
       toast({ kind: 'success', title: label });
-      await loadList();
-      if (selectedId) await loadDetail(selectedId);
+      setRevision(value => value + 1);
     } catch (e: any) {
       toast(actionFailedToast(label, e));
     } finally {
@@ -87,7 +96,7 @@ export function AdminOrganizers({ onSelectUser }: { onSelectUser?: (userId: numb
   const activeCount = list.filter((o) => o.membership.active).length;
   const pendingMembersTotal = list.reduce((s, o) => s + Number(o.counts?.pending || 0), 0);
   const chipDisputesTotal = list.reduce((s, o) => s + Number(o.counts?.openBuybacks || 0) + Number(o.counts?.openFunding || 0) + Number(o.counts?.openSessionCredits || 0), 0);
-  const org = detail?.organizer;
+  const org = detail?.organizer?.userId === selectedId ? detail.organizer : null;
 
   return (
     <section aria-label="Organizers support">
@@ -96,7 +105,7 @@ export function AdminOrganizers({ onSelectUser }: { onSelectUser?: (userId: numb
           <h2>Organizers &amp; Clubs Support</h2>
           <p className="own-sub">Inspect every club owner, rescue memberships, fix subdomains, resolve Cash Chip issues and manage Sunday Crown.</p>
         </div>
-        <button type="button" className="btn btn-ghost btn-sm" disabled={loading} onClick={() => void loadList()}>Refresh</button>
+        <button type="button" className="btn btn-ghost btn-sm" disabled={loading} onClick={() => setRevision(value => value + 1)}>Refresh</button>
       </div>
 
       <div className="own-kpis">
@@ -143,7 +152,7 @@ export function AdminOrganizers({ onSelectUser }: { onSelectUser?: (userId: numb
 
         <div className="own-detail">
           {!org ? (
-            <div className="own-card muted small">Select an organizer from the list to inspect and manage their club.</div>
+            <div className="own-card muted small">{!selectedId ? 'Select an organizer from the list to inspect and manage their club.' : detailError ? <span role="alert">{detailError} <button type="button" onClick={() => void loadDetail(selectedId)}>Retry</button></span> : 'Loading organizer…'}</div>
           ) : (
             <>
               <div className="own-card">

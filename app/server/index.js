@@ -201,7 +201,7 @@ import { isMysteryBattle, mysteryBattleDescriptor, tagMysteryBattleHand, mystery
 import { mysteryBattleAwards } from './mystery-battle-settlement.js';
 
 import { createAdminTransactionsRoute } from './admin-transactions.js';
-import { createAdminUsersListRoute, parseLimit as usersPageLimit, parseOffset as usersPageOffset } from './admin-users-list.js';
+import { createAdminUsersListRoute, parseUsersQuery, whereClause as usersWhere, parseLimit as usersPageLimit, parseOffset as usersPageOffset } from './admin-users-list.js';
 import { createAdminSettingsRoute } from './admin-settings.js';
 import { createAdminProvisioningRoute } from './admin-provisioning.js';
 import { createAdminNervixPayRoutes, readNervixPayRuntimeConfig } from './admin-nervixpay.js';
@@ -5445,8 +5445,11 @@ const server = http.createServer(async (req, res) => {
       const reason = String(b.reason || '').trim().slice(0, 60) || 'Other';
       const detail = String(b.detail || '').trim().slice(0, 500);
       const handId = String(b.handId || '').slice(0, 80) || null;
-      const info = db.prepare('INSERT INTO reports (reporter_id,target_id,reason,detail,hand_id) VALUES (?,?,?,?,?)').run(u.id, target.id, reason, detail, handId);
-      db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(u.login, 'report', `target ${target.nick} (${target.id}) — ${reason}`);
+      const info = inAdminTransaction(() => {
+        const info = db.prepare('INSERT INTO reports (reporter_id,target_id,reason,detail,hand_id) VALUES (?,?,?,?,?)').run(u.id, target.id, reason, detail, handId);
+        db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(u.login, 'report', `target ${target.nick} (${target.id}) — ${reason}`);
+        return info;
+      });
       return json(res, 200, { ok: true, id: Number(info.lastInsertRowid) });
     }
 
@@ -6290,7 +6293,10 @@ const server = http.createServer(async (req, res) => {
       const toCsv = (rows, cols) => [cols.join(','), ...rows.map((r) => cols.map((c) => csvField(r[c])).join(','))].join('\n');
       let csv = '';
       if (kind === 'users') {
-        const rows = db.prepare('SELECT id, login, nick, email, balance, balance / 100.0 AS play_chips, tickets, gems, vip_level, is_admin, created_at FROM users ORDER BY id').all();
+        const parsed = parseUsersQuery(url.searchParams);
+        if (!parsed.ok) return json(res, 400, { error: parsed.error });
+        const { sql, params } = usersWhere(parsed.filters);
+        const rows = db.prepare(`SELECT id, login, nick, email, balance, balance / 100.0 AS play_chips, tickets, gems, vip_level, is_admin, created_at FROM users ${sql} ORDER BY id`).all(...params);
         csv = toCsv(rows, ['id', 'login', 'nick', 'email', 'balance', 'play_chips', 'tickets', 'gems', 'vip_level', 'is_admin', 'created_at']);
       } else if (kind === 'transactions') {
         const rows = db.prepare('SELECT t.id, t.user_id, u.login, t.kind, t.amount, t.currency, t.memo, t.created_at FROM transactions t LEFT JOIN users u ON u.id = t.user_id ORDER BY t.id DESC LIMIT 5000').all();
@@ -6430,8 +6436,10 @@ const server = http.createServer(async (req, res) => {
       if (!report) return json(res, 404, { error: 'Report not found' });
       if (!mayModerate(a, report)) return json(res, 403, { error: STAFF_REFUSED });
       if (report.status !== 'open') return json(res, 409, { error: `This report is already ${report.status}.` });
-      db.prepare("UPDATE reports SET status = ?, resolved_at = datetime('now') WHERE id = ?").run(status, id);
-      db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, 'report_' + status, `report ${id}`);
+      inAdminTransaction(() => {
+        db.prepare("UPDATE reports SET status = ?, resolved_at = datetime('now') WHERE id = ?").run(status, id);
+        db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, 'report_' + status, `report ${id}`);
+      });
       return json(res, 200, { ok: true });
     }
 

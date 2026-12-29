@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, AdminChatFeed, AdminChatLine } from '../lib/api';
 import { useApp } from '../lib/store';
 import { appLocale } from '../lib/appLocale';
@@ -19,18 +19,26 @@ export function AdminChatModeration() {
   const { toast } = useApp();
   const [tableId, setTableId] = useState('');
   const [data, setData] = useState<AdminChatFeed | null>(null);
+  const [tables, setTables] = useState<AdminChatFeed['tables']>([]);
   const [busyId, setBusyId] = useState<number | null>(null);
 
+  const [revision, setRevision] = useState(0);
+  const latest = useRef(0);
   const load = useCallback(async () => {
-    try { setData(await api.admin.chatFeed(tableId || undefined, FEED_LIMIT)); }
-    catch (e: unknown) { toast({ kind: 'error', title: 'Chat moderation', body: errorText(e, 'Failed to load') }); }
+    const turn = ++latest.current;
+    setData(null);
+    try {
+      const feed = await api.admin.chatFeed(tableId || undefined, FEED_LIMIT);
+      if (turn === latest.current) { setTables(feed.tables); setData(feed); }
+    }
+    catch (e: unknown) { if (turn === latest.current) toast({ kind: 'error', title: 'Chat moderation', body: errorText(e, 'Failed to load') }); }
   }, [tableId, toast]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); }, [load, revision]);
 
   const tableName = (channel: string) => {
     const id = channel.startsWith(TABLE_PREFIX) ? channel.slice(TABLE_PREFIX.length) : channel;
-    return data?.tables.find((t) => t.tableId === id)?.name ?? id;
+    return tables.find((t) => t.tableId === id)?.name ?? id;
   };
 
   const remove = async (line: AdminChatLine) => {
@@ -43,7 +51,7 @@ export function AdminChatModeration() {
       toast({ kind: 'error', title: 'Delete failed', body: errorText(e, 'Unknown error') });
     } finally {
       setBusyId(null);
-      await load();
+      setRevision(value => value + 1);
     }
   };
 
@@ -62,7 +70,6 @@ export function AdminChatModeration() {
   };
 
   const messages = data?.messages ?? [];
-  const tables = data?.tables ?? [];
   return (
     <>
       <div className="between">

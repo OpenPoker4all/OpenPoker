@@ -85,7 +85,28 @@ try {
   page.setDefaultTimeout(15000);
   page.on('pageerror', e => pageErrors.push(e.message));
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
-  await page.evaluateOnNewDocument(value => localStorage.setItem('ggpoker.token', value), token);
+  await page.evaluateOnNewDocument((value, origin) => { if (location.origin === origin) localStorage.setItem('ggpoker.token', value); }, token, base);
+  if (process.env.ADMIN_COMMERCE === '1') {
+    const { checkCommerce } = await import('./admin-commerce.mjs');
+    await checkCommerce({ page, base, api, token });
+    assert.deepEqual(pageErrors, []);
+  } else if (process.env.ADMIN_MODERATION === '1') {
+    const { checkModeration } = await import('./admin-moderation.mjs');
+    await checkModeration({ page, base, api, token, artifacts, waitUntil });
+    assert.deepEqual(pageErrors, []);
+  } else {
+    await checkAdmin();
+  }
+} catch (error) {
+  console.error(page && await page.evaluate(() => [location.hash, document.body.innerText.slice(0, 450)]), pageErrors);
+  throw error;
+} finally {
+  await browser?.close();
+  server?.kill();
+  await rm(temporary, { recursive: true, force: true });
+}
+
+async function checkAdmin() {
   const failures = new Set();
   const writes = [];
   let heldPublish;
@@ -287,11 +308,4 @@ try {
     assert.ok(results.every(item => item.text && !item.errors.length && !item.text.includes('Fixture unavailable')));
     assert.deepEqual(pageErrors, []);
   }
-} catch (error) {
-  console.error(page && await page.evaluate(() => [location.hash, document.body.innerText.slice(0, 450)]), pageErrors);
-  throw error;
-} finally {
-  await browser?.close();
-  server?.kill();
-  await rm(temporary, { recursive: true, force: true });
 }

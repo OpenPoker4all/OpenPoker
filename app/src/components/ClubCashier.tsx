@@ -14,11 +14,14 @@ export function ClubCashier({userId}: {userId:number}) {
     const {clubs}=await organizerFundingApi.clubs(); setClubs(clubs); setReady(true);
     select(old=>clubs.some(c=>c.id===old)?old:clubs[0]?.id??0);
   },[]);
-  useEffect(()=>{void load().catch(e=>setError(e.message));},[load]);
+  const retry = useCallback(() => {
+    setError('');
+    void load().catch(e => setError(e.message || 'Could not load clubs.'));
+  }, [load]);
+  useEffect(retry, [retry]);
   const club=clubs.find(c=>c.id===selected);
   return <section className="cashier-card"><h1>Club credits</h1>
-    {error && <p role="alert">{error}</p>}
-    {!ready ? <p>Loading clubs…</p> : !club ? <p>Join an organizer’s club to request credits.</p> : <>
+    {error ? <p role="alert">{error} <button type="button" onClick={retry}>Retry</button></p> : !ready ? <p>Loading clubs…</p> : !club ? <p>Join an organizer’s club to request credits.</p> : <>
     <div className="ccp">
       <label className="ccp-club">Club<select value={selected} onChange={e=>select(Number(e.target.value))}>{clubs.map(c=><option key={c.id} value={c.id}>{c.nick} (#{c.id})</option>)}</select></label>
       {club.id!==userId && (club.cents===null
