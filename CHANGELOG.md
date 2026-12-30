@@ -1,3 +1,10 @@
+## Safer table links
+
+- **Opening a table link never spends your chips.** A link or bookmark now shows the table first; you choose when to
+  sit down. If you already hold a seat there, you go straight back to it, without the intro in front of your hand.
+- **No more false #1.** A player without a tournament win no longer shows a wins rank.
+- **Typed addresses work.** `/tournaments`, `/casino`, `/support` and other player pages open directly.
+
 ## Free events for your club
 
 - **Free entry.** A club tournament can now cost its players nothing. Members and invited players register from the
@@ -13,13 +20,6 @@
 **After upgrading:** nothing to run. The server creates the `organizer_event_places` table by itself. Final standings are
 kept for club events that finish after the upgrade. Approved members start to see their club's private Cash Chip
 tournaments, so tell your members if you used to hide one.
-
-## Safer table links
-
-- **Opening a table link never spends your chips.** A link or bookmark now shows the table first; you choose when to
-  sit down. If you already hold a seat there, you go straight back to it, without the intro in front of your hand.
-- **No more false #1.** A player without a tournament win no longer shows a wins rank.
-- **Typed addresses work.** `/tournaments`, `/casino`, `/support` and other player pages open directly.
 
 ## Your first hosted game, in your language
 
