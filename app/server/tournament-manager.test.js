@@ -61,7 +61,7 @@ test('organiser tournament terms, capacity, setup replay, rescheduling and cance
       assert.ok(account.tickets.every(ticket => ticket.state === 'refunded'));
     }
     assert.equal(total, 100000, 'issued and redeemed tickets refund to current holders without chip loss');
-    assert.equal((await srv.get(`${bill}/me`, { token: owner.token })).data.balance_cents, 1500, 'cancelling does not promise a service-fee refund');
+    assert.equal((await srv.get(`${bill}/me`, { token: owner.token })).data.balance_cents, 2000, 'cancelling before the start returns the $5 setup fee, not the $1 reschedule');
     const final = await post('/api/tournaments/host', owner.token, { ...body, name: 'Settlement Cup', idempotencyKey: 'settlement' });
     for (const player of [first, second]) {
       const ticket = await post(`${chips}/tickets`, player.token, { tournamentId: final.id, key: 'final-ticket' });
