@@ -44,6 +44,9 @@ test('a restored bust buys a second bullet, ranks once, and takes one add-on', a
       flights:[{id:tableId,index:1,players}]};
     db.prepare('INSERT INTO tourney_state(tournament_id,state) VALUES(?,?)').run(id,JSON.stringify(state));
     srv = await startServer({dataDir});
+    const eligibility = async () => (await srv.get(route,{token})).data.tournament.reentry;
+    assert.deepEqual(await eligibility(), { entries:1, remaining:1 });
+    assert.equal((await srv.get(route)).data.tournament.reentry, undefined);
     const again = await srv.post(route+'/register',{token});
     assert.equal(again.status,200,JSON.stringify(again.data));
     assert.equal((await srv.post(route+'/register',{token})).status,400);
@@ -58,10 +61,18 @@ test('a restored bust buys a second bullet, ranks once, and takes one add-on', a
     for (let i=0;i<40 && !(await read()).addonBreak;i++) await sleep(100);
     assert.equal((await read()).addonBreak,true);
     sock = srv.socket(token); await sock.opened;
+    sock.send({type:'join_table',tableId,rejoin:true});
+    const {state:offer} = await sock.next(m=>m.type==='state' && m.state.tournament?.addonOpen);
+    assert.equal(offer.tournament.reloadVia,'socket');
+    assert.equal(offer.tournament.addonChips,600);
+    assert.equal(offer.tournament.addonCost + offer.tournament.addonFee,50);
+    assert.ok(offer.tournament.addonUntil > Date.now());
     const addon = key => sock.send({type:'addon',tableId,idempotencyKey:key});
     addon('first');
     const reply = await sock.next(m => ['error','tourney_reload'].includes(m.type));
     assert.equal(reply.applied,true,JSON.stringify(reply));
+    const bought = await sock.next(m=>m.type==='state' && m.state.players.some(p=>p.isMe && p.addonTaken));
+    assert.equal(bought.state.players.find(p=>p.isMe).stack,1600);
     addon('second');
     await sock.nextType('error');
     assert.equal((await read()).players.find(p => p.id === hero.id).stack,1600);
@@ -79,6 +90,7 @@ test('a restored bust buys a second bullet, ranks once, and takes one add-on', a
     state.finished = [{...other,place:6,payout:0,tableId},{...hero,place:5,payout:0,tableId}];
     replace();
     srv = await startServer({dataDir});
+    assert.deepEqual(await eligibility(), { entries:2, remaining:0 });
     assert.match((await srv.post(route+'/register',{token})).data.error,/already entered/i);
     assert.equal(await srv.balance(token),balance-160);
     await srv.stop();

@@ -645,6 +645,9 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
         // A reconnect repeats an unchanged notice: say it once.
         if (lastRakeNoticeRef.current !== msg.notice) toast({ kind: 'info', title: 'The rake changed', body: msg.notice });
         lastRakeNoticeRef.current = msg.notice;
+      } else if (msg.type === 'tourney_reload' && msg.kind === 'addon' && msg.applied) {
+        void refreshUser();
+        toast({ kind: 'success', title: 'Add-on added', body: 'Your tournament stack has been updated.' });
       } else if (msg.type === 'waitlist') {
         refreshWaitlist();
         setObserving(true);
@@ -1863,6 +1866,7 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
           userId={user.id}
           walletKind={prizeKind}
           serverNow={serverNow}
+          onSocketAddon={ready ? idempotencyKey => send({ type: 'addon', idempotencyKey }) : undefined}
           onNotice={(title, body, kind = 'info') => toast({ kind, title, body })}
         />
       )}
