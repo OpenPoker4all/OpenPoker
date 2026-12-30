@@ -40,7 +40,7 @@ Each balance has one job, and none of them converts into another.
 
 ## Who pays for what
 
-- **Players** pay nothing for public games. A club may charge its own entry fee.
+- **Players** pay nothing for public games. Joining a club is free.
 - **Organizers** pay OpenPlayers for membership and hosting. The current prices are in the
   [organizer guide](FOR-ORGANIZERS.md#what-it-costs).
 - **Organizers pay creators directly** for paid plugins, through NervixPay. OpenPlayers does not

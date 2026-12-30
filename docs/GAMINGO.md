@@ -210,6 +210,9 @@ The organizer setup panel reads the unfiltered sandbox catalog on the server. Bi
 
 ## Club prices and Gamingo settlement
 
+Club prices, session credit and buybacks below apply only where the operator sets
+`GGPOKER_PLAYER_CHIP_SALES=on`. It is off by default.
+
 A club credit in the poker cashier is one Cash Chip in that organizer's existing
 ledger. An active organizer sets their own USD retail price per credit in Organizer workspace → Transfers
 or under Cashier → Club credits;

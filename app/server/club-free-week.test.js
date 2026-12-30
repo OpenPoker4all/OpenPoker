@@ -8,7 +8,7 @@ import { createClubFreeWeeks } from './club-free-week.js';
 const DAY = 86_400_000;
 
 test('new members of a paid club get one free week with a member\'s access, and nothing after it', async () => {
-  const s = await startServer({ env: { GGPOKER_USAGE_BILLING: 'enforce', GGPOKER_ORGANIZER_CHIPS: 'enforce' } });
+  const s = await startServer({ env: { GGPOKER_PAID_CLUB_ENTRY: 'on', GGPOKER_USAGE_BILLING: 'enforce', GGPOKER_ORGANIZER_CHIPS: 'enforce' } });
   const db = new DatabaseSync(s.dataDir + '/ggpoker.db');
   db.exec('PRAGMA busy_timeout = 5000');
   let sock;

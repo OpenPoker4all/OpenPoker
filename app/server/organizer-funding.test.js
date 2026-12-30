@@ -236,7 +236,7 @@ test('a late payment settles held escrow once after checkout is disabled', async
         return { ...PAYMENT, customerReference: request.reference, paymentLinkId: LINK };
       },
     };
-    const route = createOrganizerFundingRoutes({ db, funding, mode: 'enforce', providers: { forOrganizer: () => provider },
+    const route = createOrganizerFundingRoutes({ db, funding, mode: 'enforce', playerSales: true, providers: { forOrganizer: () => provider },
       requireUser: req => ({ id: req.actor }), readBody: req => req.body, json: (res, status, body) => Object.assign(res, { status, body }) });
     const call = async (action, actor, body) => {
       const res = {};

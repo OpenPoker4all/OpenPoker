@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createOrganizerSessionCreditRoutes } from './organizer-session-credit-routes.js';
 
-function fixture({ mode='enforce', ready=true, finishRow } = {}) {
+function fixture({ mode='enforce', ready=true, playerSales=true, finishRow } = {}) {
   const calls = [];
   const proposed = { id:'session-1', fundingRequestId:'funding-1', organizerId:7, userId:8, amount:20000, feeCents:500, dueCents:null, usedChips:null, returnedChips:null, state:'proposed', reference:'session:one', paymentLinkId:null };
   const awaiting = finishRow || { ...proposed, dueCents:250, usedChips:10000, returnedChips:10000, state:'awaiting_payment' };
@@ -18,7 +18,7 @@ function fixture({ mode='enforce', ready=true, finishRow } = {}) {
   };
   const provider = { ready:async () => ready, linkForRequest:async (_db, row) => (calls.push(['linkForRequest', row]), '11111111-1111-4111-8111-111111111111'), payment:async id => (calls.push(['payment', id]), { id, status:'paid' }) };
   let result;
-  const route = createOrganizerSessionCreditRoutes({ db:{}, sessionCredit:service, providers:{ forOrganizer:id => (calls.push(['forOrganizer', id]), provider) }, mode,
+  const route = createOrganizerSessionCreditRoutes({ db:{}, sessionCredit:service, providers:{ forOrganizer:id => (calls.push(['forOrganizer', id]), provider) }, mode, playerSales,
     requireUser:req => req.actor == null ? null : { id:req.actor }, readBody:async req => req.body,
     json:(_res, status, body) => { result = { status, body }; }, limiter:{ isBlocked:() => false, record:id => calls.push(['limit', id]) } });
   const call = async (suffix='', body, actor=7) => { result=undefined; await route({ method:body === undefined ? 'GET' : 'POST', body, actor }, {}, new URL('http://test/api/marketplace/chips/session-credit' + suffix)); return result; };
