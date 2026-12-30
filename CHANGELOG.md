@@ -4,6 +4,7 @@
   sit down. If you already hold a seat there, you go straight back to it, without the intro in front of your hand.
 - **No more false #1.** A player without a tournament win no longer shows a wins rank.
 - **Typed addresses work.** `/tournaments`, `/casino`, `/support` and other player pages open directly.
+- **Your club badge is back beside your balance**, and the labels on a club's card no longer cover each other.
 
 ## Your first hosted game, in your language
 
