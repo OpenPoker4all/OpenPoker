@@ -75,7 +75,7 @@ export function OrganizerStartChecklist({ userId, tab, onNavigateTab }: { userId
   const next = steps.find((step) => !step.done) || steps[steps.length - 1];
   // Nothing is shown until the account is known, so a finished organizer never sees the list flash by.
   if (completed === steps.length || (!account && !error)) return null;
-  if (tab) return error || next.to === tab ? null : <p className="ow-next"><span>Next action:</span> <button type="button" className="ow-inline-action" onClick={() => onNavigateTab(next.to)}>{next.title} →</button></p>;
+  if (tab) return error || next.to === tab ? null : <div className="ow-start-line"><p><span>Next action:</span> <button type="button" className="ow-inline-action" onClick={() => onNavigateTab(next.to)}>{next.title} →</button></p></div>;
   return <section className="ow-card ow-start" aria-labelledby="organizer-start-title" aria-busy={loading}>
     <div className="ow-section-top"><div><span className="ow-kicker">START HERE · ORGANIZER</span><h2 id="organizer-start-title">Your first hosted game</h2></div><button type="button" disabled={loading} onClick={() => void load()}>{loading ? 'Checking…' : 'Refresh progress'}</button></div>
     <p><strong>{`${completed} of ${steps.length} ready.`}</strong> Next action: <button type="button" className="ow-inline-action" onClick={() => onNavigateTab(next.to)}>{next.title} →</button></p>

@@ -1,8 +1,9 @@
 // Admin chat moderation: GET /api/admin/chat and POST /api/admin/chat/:id/delete.
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
 import { startServer, sleep } from './test-helpers.js';
-import { parseLimit, DEFAULT_LIMIT, MAX_LIMIT } from './admin-chat.js';
+import { listChatTables, listMessages, parseLimit, DEFAULT_LIMIT, MAX_LIMIT } from './admin-chat.js';
 
 let srv;
 let admin;
@@ -176,4 +177,20 @@ test('announcement POST /api/admin/chat is unchanged', async () => {
   assert.equal((await srv.post('/api/admin/chat', { token: admin, body: { message: '' } })).status, 400);
   const lobby = await srv.get('/api/chat');
   assert.ok(lobby.data.messages.some((m) => m.message === 'lobby notice'));
+});
+
+test('the dealer lines stay out of the list and its counts unless they are asked for', () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec('CREATE TABLE chat_messages (id INTEGER PRIMARY KEY, user_id INTEGER, nick TEXT, channel TEXT, message TEXT, kind TEXT, created_at TEXT)');
+  const add = db.prepare('INSERT INTO chat_messages (user_id,nick,channel,message,kind,created_at) VALUES (?,?,?,?,?,?)');
+  add.run(7, 'Alice', 'table:a', 'an old line', null, '2026-12-01');
+  add.run(7, 'Alice', 'table:a', 'hello', 'chat', '2026-12-02');
+  for (let i = 0; i < 20; i++) add.run(null, 'Dealer', i % 2 ? 'table:a' : 'table:b', `Bot bets ${i}`, 'dealer', '2026-12-03');
+  const texts = (query) => listMessages(db, { limit: 10, ...query }).map((line) => line.text);
+  assert.deepEqual(texts({ tableId: null }), ['hello', 'an old line']);
+  assert.deepEqual(texts({ tableId: 'a' }), ['hello', 'an old line']);
+  assert.equal(texts({ tableId: null, dealer: true }).length, 10);
+  assert.deepEqual(listChatTables(db, (id) => id).map((t) => [t.tableId, t.count]), [['a', 2]]);
+  assert.deepEqual(listChatTables(db, (id) => id, true).map((t) => t.count).sort(), [10, 12]);
+  db.close();
 });

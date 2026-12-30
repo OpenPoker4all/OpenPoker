@@ -9,6 +9,7 @@ import { appLocale } from '../../lib/appLocale';
 
 type Mission = { id: string; title: string; description: string; goal: number; progress: number; reward: number; reward_kind: string; claimed: number | boolean };
 type Tx = { id: number; kind: string; amount: number; memo: string; created_at: string };
+const isTournamentMission = (m: Mission) => /tourn/i.test(`${m.id} ${m.title}`);
 type Tab = 'ggpass' | 'missions' | 'wheel' | 'history';
 
 const TABS: ReadonlyArray<readonly [Tab, string]> = [['ggpass', 'OpenPlayers Pass'], ['missions', 'Daily missions'], ['wheel', 'Prize Wheel'], ['history', 'History']];
@@ -149,9 +150,9 @@ export function PassMissions({ initialTab }: { initialTab?: string }) {
                 <p>{m.description}</p>
                 <div className="pmx-bar"><i style={{ width: `${Math.min(100, (m.progress / m.goal) * 100)}%` }} /></div>
                 <div className="pmx-row"><span>{n(m.progress)} / {n(m.goal)}</span><b className="pmx-gold">{missionReward(m)}</b></div>
-                <button type="button" className={'pmx-btn' + (m.claimed || !done ? ' pmx-ghost' : '')} disabled={!!m.claimed || !done} onClick={() => claim(m)}>
-                  {m.claimed ? 'Claimed' : done ? 'Claim reward' : 'In progress'}
-                </button>
+                {done || m.claimed
+                  ? <button type="button" className={'pmx-btn' + (m.claimed ? ' pmx-ghost' : '')} disabled={!!m.claimed} onClick={() => claim(m)}>{m.claimed ? 'Claimed' : 'Claim reward'}</button>
+                  : <button type="button" className="pmx-btn pmx-ghost" onClick={() => navigate(isTournamentMission(m) ? '/tournaments' : '/')}>{isTournamentMission(m) ? 'See tournaments' : 'Play now'}</button>}
               </section>
             );
           })}
