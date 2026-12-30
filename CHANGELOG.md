@@ -4,6 +4,7 @@
   sit down. If you already hold a seat there, you go straight back to it, without the intro in front of your hand.
 - **No more false #1.** A player without a tournament win no longer shows a wins rank.
 - **Typed addresses work.** `/tournaments`, `/casino`, `/support` and other player pages open directly.
+- **An unfinished mission takes you there.** Its button opens the tables or the tournaments instead of a grey "In progress".
 - **Your club badge is back beside your balance**, and the labels on a club's card no longer cover each other.
 
 ## Clubs that open the door
