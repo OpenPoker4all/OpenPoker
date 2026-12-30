@@ -340,8 +340,9 @@ export const api = {
   muteHostPlayer: (id: string, userId: number, muted: boolean) => request<any>(`/api/tables/host/${encodeURIComponent(id)}/mutes`, { method: 'POST', body: JSON.stringify({ userId, muted }) }),
   login: (login: string, password: string) =>
     request<{ token: string; user: User }>('/api/auth/login', { method: 'POST', body: JSON.stringify({ login, password }) }),
-  register: (data: { login: string; nick: string; password: string; email?: string }) =>
-    request<{ token: string; user: User }>('/api/auth/register', { method: 'POST', body: JSON.stringify(data) }),
+  /** `keepGuest` turns the signed-in guest into this account; `keptGuest` in the answer says that it did. */
+  register: (data: { login: string; nick: string; password: string; email?: string; keepGuest?: boolean }) =>
+    request<{ token: string; user: User; keptGuest?: boolean }>('/api/auth/register', { method: 'POST', body: JSON.stringify(data) }),
   guest: () => request<{ token: string; user: User }>('/api/auth/guest', { method: 'POST', body: '{}' }),
   propBets: (type = '') => request<PropBetBoard>(`/api/propbets${type ? `?type=${encodeURIComponent(type)}` : ''}`),
   propBet: (id: number) => request<{ bet: PropBet }>(`/api/propbets/${encodeURIComponent(id)}`),

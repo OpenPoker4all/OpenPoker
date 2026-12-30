@@ -34,8 +34,9 @@ import { randomUUID, randomInt, randomBytes, createHash } from 'node:crypto';
 import net from 'node:net';
 import { WebSocketServer } from 'ws';
 import { startHeartbeat } from './websocket-heartbeat.js';
+import { guestLogin } from './guest-login.js';
 import {
-  db, DATA_DIR, RESTORE_RESULT, checkPassword, addTransaction, addTransactionEx, buyInsuredSpinSeat, spinEntryAmount, settleWager, settleRouletteSpin, buyOceanItem, usesFormatPlayWallet, settleGoDeal, payBattleEnvelope, buyTrophy, forgeTrophy, trophyCase, buyTournamentReload, reloadsUsed, registerTournamentEntry, refundTournamentEntry, refundTournamentEntries, refundUnderfilledTournament, forfeitTournamentEntry, recordTournamentPrize, awardRunStamp, awardSatelliteTicket, retrySatelliteSeats, createAccountWithSession, newSession, userByToken, sessionHash,
+  db, DATA_DIR, RESTORE_RESULT, checkPassword, addTransaction, addTransactionEx, buyInsuredSpinSeat, spinEntryAmount, settleWager, settleRouletteSpin, buyOceanItem, usesFormatPlayWallet, settleGoDeal, payBattleEnvelope, buyTrophy, forgeTrophy, trophyCase, buyTournamentReload, reloadsUsed, registerTournamentEntry, refundTournamentEntry, refundTournamentEntries, refundUnderfilledTournament, forfeitTournamentEntry, recordTournamentPrize, awardRunStamp, awardSatelliteTicket, retrySatelliteSeats, createAccountWithSession, upgradeGuestAccount, newSession, userByToken, sessionHash,
   publicUser, getSetting, setSetting, refundOpenSessions, getClaim, claimReward, bumpMission, setMissionDone, missionPeriodKey,
   carriesBounty,
 } from './db.js';
@@ -4066,23 +4067,37 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/auth/register' && req.method === 'POST') {
       const clientKey = abuseClientKey(req);
       const tooManyAccounts = () => json(res, 429, { error: 'Too many new accounts from your network. Try again in an hour.' });
-      if (clientKey && registerLimiter.isBlocked(clientKey)) return tooManyAccounts();
+      // A guest who signs up keeps their own account: it already counted against the allowance.
+      const guestToken = tokenFrom(req);
+      const currentGuest = () => { const u = userByToken(guestToken); return u && !u.banned && guestLogin.test(u.login) ? u : null; };
+      if (clientKey && !currentGuest() && registerLimiter.isBlocked(clientKey)) return tooManyAccounts();
       const body = await readBody(req, AUTH_BODY_MAX_BYTES);
       return await passwordTurn(async () => {
+        const guest = body.keepGuest === true ? currentGuest() : null;
         // Check again in this request's turn: concurrent requests from one IP all passed the first
         // check while their bodies were read, and no other account is created before record().
-        if (clientKey && registerLimiter.isBlocked(clientKey)) return tooManyAccounts();
+        if (clientKey && !guest && registerLimiter.isBlocked(clientKey)) return tooManyAccounts();
         const login = String(body.login || '').trim();
         const nick = cleanNick(body.nick || login);
         if (!/^[A-Za-z0-9_.\-]{3,24}$/.test(login)) return json(res, 400, { error: 'Account ID must be 3-24 letters, digits, dots, dashes or underscores' });
         if (!nick) return json(res, 400, { error: 'Nickname must be 2-20 letters, digits, spaces, dots, dashes or underscores' });
         if (String(body.password || '').length < 6) return json(res, 400, { error: 'Password must be at least 6 characters' });
         if (/^guest_[0-9a-f]{8}-[0-9a-f]{3}$/.test(login)) return json(res, 400, { error: 'That account ID is reserved for guest sessions.' });
-        const taken = () => (identityTaken(login) || identityTaken(nick)) && (json(res, 400, { error: 'That account ID or nickname is already taken' }), true);
+        const taken = () => (identityTaken(login, guest?.id) || identityTaken(nick, guest?.id)) && (json(res, 400, { error: 'That account ID or nickname is already taken' }), true);
         if (taken()) return;
         const hashed = await hashPasswordAsync(String(body.password));
         if (taken()) return; // A rename may have taken the name during the hash.
-        const { user, token } = createAccountWithSession(login, nick, hashed, String(body.email || '').slice(0, 120), req.headers['user-agent']);
+        const email = String(body.email || '').slice(0, 120);
+        if (guest) {
+          // Judge the guest as it is now: it may have been locked, signed out or upgraded during the hash.
+          const user = currentGuest() && upgradeGuestAccount(guest, { login, nick, hashed, email });
+          if (!user) return json(res, 409, { error: 'Your guest session has ended. Reload the page and try again.' });
+          productEvents.record('account_created', { userId: user.id, properties: { source: 'guest' } });
+          setAuthSessionCookie(req, res, guestToken);
+          // Same session: a seat, a running hand and open connections carry on.
+          return json(res, 200, { token: guestToken, user: publicUser(user), keptGuest: true });
+        }
+        const { user, token } = createAccountWithSession(login, nick, hashed, email, req.headers['user-agent']);
         productEvents.record('account_created', { userId: user.id, properties: { source: 'api' } });
         // Count only accounts actually created, so typos in the form do not use up the allowance.
         if (clientKey) registerLimiter.record(clientKey);
