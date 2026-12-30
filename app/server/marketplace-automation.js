@@ -300,14 +300,30 @@ export function createMarketplaceAutomation({
       return { ok: true, type: payload.type, settled: !result.replayed, order: result.order, access: result.access, publisher_offers: health.offers };
     }
 
+    // A payment that may already be credited is refused, and kept for an administrator to compare.
+    const topUp = add => {
+      try { return add(); }
+      catch (error) {
+        if (['topup_possible_duplicate', 'reference_conflict'].includes(error.code)) {
+          const detail = JSON.stringify({ type: payload.type, payment_id: payload.paymentId, transaction_id: payload.transactionId ?? null,
+            amount_cents: Number(payload.amountCents), account: payload.publisherId ?? payload.userId, reason: error.code });
+          if (!db.prepare("SELECT 1 FROM audit_log WHERE action='topup_held' AND detail=?").get(detail))
+            db.prepare("INSERT INTO audit_log(actor,action,detail) VALUES ('nervixpay-webhook','topup_held',?)").run(detail);
+        }
+        throw error;
+      }
+    };
+
     if (payload.type === 'credits.creator.topup') {
-      const credited = commerce.creditPublisher({
+      const credited = topUp(() => commerce.creditPublisher({
         publisherId: payload.publisherId,
         amountCents: Number(payload.amountCents),
         reference: payload.paymentId,
+        transactionId: payload.transactionId,
+        signed: true,
         actor: 'nervixpay-webhook',
         kind: 'confirmed_topup',
-      });
+      }));
       const health = commerce.publisherOfferHealth(payload.publisherId);
       return { ok: true, type: payload.type, balance: credited, publisher_offers: health.offers };
     }
@@ -315,12 +331,14 @@ export function createMarketplaceAutomation({
     if (payload.type === 'credits.organizer.topup') {
       const actorId = systemAdminId();
       if (!actorId) fail('No active operator account available for organizer credit posting.', 503, 'operator_unavailable');
-      const account = billing.credit({
+      const account = topUp(() => billing.credit({
         userId: Number(payload.userId),
         amountCents: Number(payload.amountCents),
         reference: payload.paymentId,
+        transactionId: payload.transactionId,
+        signed: true,
         actor: actorId,
-      });
+      }));
       return { ok: true, type: payload.type, account };
     }
 

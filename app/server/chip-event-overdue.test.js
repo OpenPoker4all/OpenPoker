@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { openFixtureDb, startServer, sleep } from './test-helpers.js';
 import { CHIP_EVENT_START_GRACE_MS, isOverdueChipEvent } from './stale-empty-event.js';
 
@@ -28,7 +29,8 @@ test('a Cash Chip event its organizer cannot pay for returns every chip after an
   const admin = await srv.login('admin', 'admin123');
   const owner = await register('overdue_org');
   const players = [await register('overdue_p1'), await register('overdue_p2')];
-  const credit = (amountCents, reference) => post('/api/admin/marketplace/billing/credits', admin, { userId: owner.user.id, amountCents, reference });
+  const credit = (amountCents, reference) => post('/api/admin/marketplace/billing/credits', admin, { userId: owner.user.id, amountCents, reference,
+    transactionId: `0x${createHash('sha256').update(reference).digest('hex')}` });
   await credit(1400, 'overdue-start');
   await post('/api/marketplace/billing/subscribe', owner.token, { role: 'organizer', idempotencyKey: 'sub' });
   for (const p of players) await post('/api/marketplace/chips/transfer', owner.token, { organizerId: owner.user.id, toUserId: p.user.id, amount: 200, key: `f${p.user.id}` });
