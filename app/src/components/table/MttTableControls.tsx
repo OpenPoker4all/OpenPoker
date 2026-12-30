@@ -1,3 +1,4 @@
+import { prizeAmount } from '../../lib/tournamentPrizes';
 import { playMoney } from '../../lib/tournamentMoney';
 import './mtt-controls.css';
 import { useRef, useState } from 'react';
@@ -34,7 +35,7 @@ export function MttTableControls({ tournament, me, seats, userId, walletKind, se
 
   const id = tournament.id as string;
   // Deal amounts (prize pool shares) follow the table's wallet kind.
-  const fmt = (n: number) => walletKind === 'play_money' ? `${n.toLocaleString(appLocale())} chips` : playMoney(n);
+  const fmt = (n: number) => prizeAmount(n, walletKind, playMoney);
   // These buttons use the GG tournament routes; older formats reload through the table socket.
   const ggReloads = tournament.reloadVia === 'tournament';
   const rebuyPrice = formatReloadPrice(Number(tournament.rebuyCost) || 0, tournament.reloadCurrency, playMoney);

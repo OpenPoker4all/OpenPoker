@@ -32,7 +32,7 @@ test('an unknown field shows all tickets, and a cash event shows nothing', () =>
 test('the table header prize follows the event: tickets, play chips or money', () => {
   const money = (cents) => '$' + (cents / 100).toFixed(2);
   assert.equal(tablePrizeText({ payouts: seats(3, [700]), playersLeft: 4, prizePool: 4000 }, 'play_money', money), '3 / 3 Tickets');
-  assert.equal(tablePrizeText({ payouts: [{ place: 1, amount: 4000 }], playersLeft: 4, prizePool: 4000 }, 'play_money', money), '4,000 chips');
+  assert.equal(tablePrizeText({ payouts: [{ place: 1, amount: 4000 }], playersLeft: 4, prizePool: 4000 }, 'play_money', money), '4,000 Play Money');
   assert.equal(tablePrizeText({ payouts: [], prizePool: 12550 }, 'cash', money), '$125.50');
 });
 

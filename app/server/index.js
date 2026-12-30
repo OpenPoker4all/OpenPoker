@@ -3,7 +3,7 @@ import { rotationHealth } from './rotation-health.js';
 import { awaySeatAnnouncements } from './away-seats.js';
 import { bountyWonInRun, fixedKnockoutReference, isFixedGgKnockout, reportsFinishBounty } from './pko-bounty-won.js';
 import {createPublicProfileStats} from './public-profile.js';
-import {completedTournamentResults,completedTargetStackResults} from './completed-tournament-results.js';
+import {completedBounties,completedTournamentResults,completedTargetStackResults} from './completed-tournament-results.js';
 import {flipHistoryPot} from './flip.js';
 import {flipFlightClosesAt,projectedGoStart} from './flip-flight-clock.js';
 import {flipSpectator,flipLobbyTables} from './flip-spectator.js';
@@ -2563,16 +2563,15 @@ function tournamentPrizePool(t) {
  * Returns null unless every entrant has exactly one ranked receipt.
  */
 function completedPlayPkoResults(t) {
-  const rows=db.prepare(`SELECT x.user_id AS id,u.nick,u.country,x.kind,x.memo,x.reference,x.amount AS payout,
-      (SELECT COALESCE(SUM(b.amount),0) FROM transactions b WHERE b.tournament_id=x.tournament_id
-       AND b.user_id=x.user_id AND b.currency='PLAY' AND b.kind='bounty') AS bounty
+  const bounties=completedBounties(db,t);
+  const rows=db.prepare(`SELECT x.user_id AS id,u.nick,u.country,x.kind,x.memo,x.reference,x.amount AS payout
     FROM transactions x JOIN users u ON u.id=x.user_id WHERE x.tournament_id=? AND x.currency='PLAY'
     AND x.kind IN ('tourney_win','tourney_payout')`).all(t.id);
   const dealPrefix='deal:'+t.id+':';
   const isDeal=r=>r.kind==='tourney_payout' && r.reference?.startsWith(dealPrefix);
   const dealPaid=new Map();
   for(const r of rows.filter(isDeal)) dealPaid.set(r.id,(dealPaid.get(r.id)??0)+r.payout);
-  const ranked=rows.filter(r=>!isDeal(r)).map(r=>({id:r.id,nick:r.nick,country:r.country,payout:r.payout+(dealPaid.get(r.id)??0),bounty:r.bounty,
+  const ranked=rows.filter(r=>!isDeal(r)).map(r=>({id:r.id,nick:r.nick,country:r.country,payout:r.payout+(dealPaid.get(r.id)??0),bounty:bounties.get(r.id) ?? 0,
     rank:r.kind==='tourney_win'?1:Number(/finished (\d+)(?:st|nd|rd|th)$/.exec(r.memo)?.[1]),
     finished:true,stack:0,isBot:rotation.isBot(r.id)})).sort((a,b)=>a.rank-b.rank);
   if(ranked.length!==t.entrants || new Set(ranked.map(p=>p.id)).size!==ranked.length ||
@@ -4645,7 +4644,7 @@ const server = http.createServer(async (req, res) => {
       // Funded rotation bots stay labelled as bots in finished standings (public flip-public-rotation).
       const lobbyPlayers = (finished ? finished.map(p=>({...p,isBot:!!p.isBot||rotation.isBot(p.id),country:countryOf.get(p.id)?.country || '',
         ...(p.ticket && t.target_tournament_id ? {targetTournamentId:t.target_tournament_id} : {})})) : lobby.players).map(p=>({...p,entryCount:counts.get(p.id)||1,
-        ...(bountyMode(t) && t.mode==='BOUNTY' ? {bounty:p.finished && t.ruleset==='play_holdem_pko' ? p.bounty ?? 0 : p.isBot && !rotation.isBot(p.id)?0:room?bounties.head(t,p.id):bountyPart(t)} : {})}));
+        ...(bountyMode(t) && t.mode==='BOUNTY' ? {bounty:p.finished && p.bounty != null ? p.bounty : p.isBot && !rotation.isBot(p.id)?0:room?bounties.head(t,p.id):bountyPart(t)} : {})}));
       const boundedInt=(value,fallback,min,max)=>Number.isSafeInteger(Number(value)) && value!=null
         ? Math.max(min,Math.min(max,Number(value))) : fallback;
       const offset=boundedInt(url.searchParams.get('playersOffset'),0,0,Number.MAX_SAFE_INTEGER);
@@ -7122,7 +7121,16 @@ wss.on('connection', (ws, req) => {
         return ws.send(JSON.stringify({ type: 'error', error: BATTLE_ROYALE_UNAVAILABLE }));
       }
       const table = getLiveTable(msg.tableId);
-      if (!table) return ws.send(JSON.stringify({ type: 'error', error: 'table not found' }));
+      if (!table) {
+        // Only a known retired flight can redirect, and only to the caller's own seat.
+        if (!msg.observe && ws.userId) {
+          for (const [id, room] of TOURNAMENT_ROOMS) {
+            const redirect = room.redirectFromRetiredFlight(msg.tableId, ws.userId);
+            if (redirect && canViewTournament(id, ws.userId)) return ws.send(JSON.stringify(redirect));
+          }
+        }
+        return ws.send(JSON.stringify({ type: 'error', error: 'table not found' }));
+      }
       if (table.cfg.tournamentId && !canViewTournament(table.cfg.tournamentId, ws.userId)) return ws.send(JSON.stringify({ type: 'error', error: 'table not found' }));
       const entry = LIVE_TABLES.get(msg.tableId);
       if (msg.statePatches === true) ws.statePatches ||= new Map();
@@ -7339,6 +7347,7 @@ wss.on('connection', (ws, req) => {
         }
         broadcastState(table);
       }
+      if (msg.acknowledge === true) ws.send(JSON.stringify({ type: 'table_left', tableId: msg.tableId }));
       return;
     }
     if (msg.type === 'timebank') {

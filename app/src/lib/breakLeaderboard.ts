@@ -1,3 +1,4 @@
+import { prizeAmount } from './tournamentPrizes.ts';
 import { appLocale } from './appLocale.ts';
 type PayoutRow = { place: number; amount: number; ticket?: string };
 type LobbyPlayer = { rank: number; id: number | string; nick: string; stack: number; country?: string; finished?: boolean };
@@ -36,7 +37,7 @@ export function breakLeaderboardRows({ players, payouts, bb, walletKind, formatM
   formatMoney: (amount: number) => string;
   bounty?: boolean;
 }): BreakLeaderboardRow[] {
-  const amount = (value: number) => walletKind === 'play_money' ? `${value.toLocaleString(appLocale())} chips` : formatMoney(value);
+  const amount = (value: number) => prizeAmount(value, walletKind, formatMoney);
   return players
     .filter((p) => !p.finished && Number(p.stack) > 0)
     .slice()
