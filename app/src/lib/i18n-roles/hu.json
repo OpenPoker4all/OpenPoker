@@ -74,6 +74,7 @@
   "Setup tariff": "Létrehozási díj",
   "Created paused. Next prepaid hour": "Szünetelve indul. Következő előre fizetett óra",
   "Pausing stops future renewals but does not refund prepaid time. Resume free during that time.": "A szünet visszatérítés nélkül leállítja a megújítást. A fizetett időben ingyenes a folytatás.",
+  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancellation does not automatically refund setup or rescheduling.": "Nincs óradíj. A kezdés előtti átütemezés először a maradék díjkreditet használja. Lemondáskor nincs automatikus visszatérítés a létrehozásért vagy átütemezésért.",
   "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancel before the start and the setup fee comes back as credits.": "Nincs óradíj. A kezdés előtti átütemezés először a maradék díjkrediteket használja. Ha a kezdés előtt lemondod, a létrehozási díj kreditként visszajár.",
   "Creator Studio": "Alkotói stúdió",
   "Service-credit balance debit now": "Szükséges szolgáltatási kredit",

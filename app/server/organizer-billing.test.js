@@ -476,3 +476,15 @@ test('granted credits returned by a cancellation stay granted credits', () => {
   assert.equal(b.account(2).balance_cents, 1300);
   assert.equal(serviceOnlyCents(f.db, 2), 300, 'the gift is a gift again, not refundable money');
 });
+
+test('an entry bonus that paid a returned setup fee can still be taken back', () => {
+  const f = fixture(), b = createOrganizerBilling({ db: f.db, now: f.now, mode: 'enforce' });
+  fund(b, 1000, 'bonus-funds'); grantOrganizer(f);
+  const inside = (work) => { f.db.exec('BEGIN'); const result = work(); f.db.exec('COMMIT'); return result; };
+  inside(() => b.grantHouse({ organizerId: 2, playerId: 3, orderId: 'order-1', platformShareCents: 100 }));
+  b.setup({ userId: 2, kind: 'tournament', resourceId: 'evt', idempotencyKey: 'create-evt', create: () => ({ id: 'evt' }) });
+  b.refundTournamentSetup({ userId: 2, tournamentId: 'evt' });
+  assert.equal(b.account(2).balance_cents, 1100);
+  assert.equal(inside(() => b.reverseHouse({ organizerId: 2, orderId: 'order-1' })), 100);
+  assert.equal(b.account(2).balance_cents, 1000, 'only the organizer\'s own money is left');
+});

@@ -74,6 +74,7 @@
   "Setup tariff": "Τέλος δημιουργίας",
   "Created paused. Next prepaid hour": "Αρχικά σε παύση. Επόμενη προπληρωμένη ώρα",
   "Pausing stops future renewals but does not refund prepaid time. Resume free during that time.": "Η παύση σταματά ανανεώσεις χωρίς επιστροφή. Δωρεάν συνέχιση εντός πληρωμένου χρόνου.",
+  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancellation does not automatically refund setup or rescheduling.": "Χωρίς ωριαία χρέωση. Αλλαγή πριν την έναρξη χρησιμοποιεί πρώτα τις υπόλοιπες πιστώσεις τελών. Η ακύρωση δεν επιστρέφει αυτόματα τέλη δημιουργίας ή αλλαγής.",
   "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancel before the start and the setup fee comes back as credits.": "Χωρίς ωριαία χρέωση. Αλλαγή πριν την έναρξη χρησιμοποιεί πρώτα τις υπόλοιπες πιστώσεις χρεώσεων. Αν ακυρώσεις πριν την έναρξη, το κόστος δημιουργίας επιστρέφεται σε πιστώσεις.",
   "Creator Studio": "Στούντιο δημιουργού",
   "Service-credit balance debit now": "Απαιτούμενες πιστώσεις υπηρεσιών",

@@ -74,6 +74,7 @@
   "Setup tariff": "Biaya pembuatan",
   "Created paused. Next prepaid hour": "Dibuat dalam jeda. Jam prabayar berikutnya",
   "Pausing stops future renewals but does not refund prepaid time. Resume free during that time.": "Jeda menghentikan perpanjangan tanpa pengembalian dana. Lanjut gratis selama waktu berbayar.",
+  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancellation does not automatically refund setup or rescheduling.": "Tanpa biaya per jam. Perubahan jadwal sebelum mulai memakai sisa kredit biaya lebih dahulu. Pembatalan tidak otomatis mengembalikan biaya pembuatan atau perubahan.",
   "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancel before the start and the setup fee comes back as credits.": "Tanpa biaya per jam. Perubahan jadwal sebelum mulai memakai sisa kredit biaya lebih dulu. Jika kamu membatalkan sebelum mulai, biaya pembuatan kembali sebagai kredit.",
   "Creator Studio": "Studio Kreator",
   "Service-credit balance debit now": "Kredit layanan yang diperlukan",

@@ -74,6 +74,7 @@
   "Setup tariff": "Стоимость создания",
   "Created paused. Next prepaid hour": "Стол на паузе. Следующий предоплаченный час",
   "Pausing stops future renewals but does not refund prepaid time. Resume free during that time.": "Пауза останавливает продление без возврата. В оплаченный период возобновление бесплатно.",
+  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancellation does not automatically refund setup or rescheduling.": "Почасовой оплаты нет. Перенос до начала сначала расходует оставшиеся кредиты на сборы. При отмене нет автоматического возврата за создание и перенос.",
   "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancel before the start and the setup fee comes back as credits.": "Почасовой оплаты нет. Перенос до начала сначала использует оставшиеся кредиты на сборы. Если отменить до начала, плата за создание вернётся кредитами.",
   "Creator Studio": "Студия автора",
   "Service-credit balance debit now": "Нужно сервисных кредитов",

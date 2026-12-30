@@ -74,6 +74,7 @@
   "Setup tariff": "Izveides maksa",
   "Created paused. Next prepaid hour": "Sākumā pauze. Nākamā priekšapmaksas stunda",
   "Pausing stops future renewals but does not refund prepaid time. Resume free during that time.": "Pauze aptur pagarināšanu bez atmaksas. Apmaksātajā laikā atsāc bez maksas.",
+  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancellation does not automatically refund setup or rescheduling.": "Nav stundas maksas. Laika maiņa pirms sākuma vispirms izmanto atlikušos maksu kredītus. Atcelšana automātiski neatmaksā izveides vai izmaiņu maksu.",
   "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancel before the start and the setup fee comes back as credits.": "Nav stundas maksas. Laika maiņa pirms sākuma vispirms izmanto atlikušos maksu kredītus. Ja atceļ pirms sākuma, izveides maksa tiek atgriezta kredītos.",
   "Creator Studio": "Autora studija",
   "Service-credit balance debit now": "Vajadzīgie pakalpojumu kredīti",

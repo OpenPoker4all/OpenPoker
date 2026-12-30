@@ -5281,7 +5281,8 @@ const server = http.createServer(async (req, res) => {
           db.prepare('DELETE FROM tourney_regs WHERE tournament_id = ?').run(id);
           // A cancelled final has settled with its qualifiers; what it took is not left for the next.
           if (running && t.phase_type === 'final' && t.phase_group) releasePhaseEntries(db, t.phase_group, phaseRunKey(t));
-          if (!running) refundSetupFee(t);
+          // A started event keeps its fee, also when its room is gone.
+          if (t.status === 'registering') refundSetupFee(t);
           db.prepare("UPDATE tournaments SET status='completed', enabled=0 WHERE id=?").run(id);
         },
       });
@@ -7775,8 +7776,11 @@ function sweepScheduledEvent(t, now) {
     if (t.chip_economy) {
       try { cancelUnderfilledTournament(t, now); } catch (error) { console.error('stale Cash Chip event not cancelled', t.id, error); }
     } else {
-      const closed = db.prepare("UPDATE tournaments SET enabled=0,status='cancelled' WHERE id=? AND status='registering' AND entrants=0").run(t.id);
-      if (closed.changes) refundSetupFee(t);
+      // Together or not at all: a refund that fails leaves the event for the next sweep.
+      inAdminTransaction(() => {
+        const closed = db.prepare("UPDATE tournaments SET enabled=0,status='cancelled' WHERE id=? AND status='registering' AND entrants=0").run(t.id);
+        if (closed.changes) refundSetupFee(t);
+      });
     }
     return;
   }

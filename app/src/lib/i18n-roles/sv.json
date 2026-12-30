@@ -74,6 +74,7 @@
   "Setup tariff": "Startavgift",
   "Created paused. Next prepaid hour": "Startar pausat. Nästa förbetalda timme",
   "Pausing stops future renewals but does not refund prepaid time. Resume free during that time.": "Paus stoppar förnyelse utan återbetalning. Återuppta gratis inom betald tid.",
+  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancellation does not automatically refund setup or rescheduling.": "Ingen timavgift. Ombokning före start använder först kvarvarande avgiftskrediter. Avbokning återbetalar inte automatiskt start eller ombokning.",
   "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancel before the start and the setup fee comes back as credits.": "Ingen timavgift. Ombokning före start använder först kvarvarande avgiftskrediter. Ställer du in före start får du tillbaka skapandeavgiften som krediter.",
   "Creator Studio": "Skaparstudio",
   "Service-credit balance debit now": "Tjänstekrediter som behövs",

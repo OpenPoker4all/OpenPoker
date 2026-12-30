@@ -74,6 +74,7 @@
   "Setup tariff": "ค่าตั้งค่า",
   "Created paused. Next prepaid hour": "เริ่มแบบหยุดชั่วคราว ชั่วโมงถัดไปที่จ่ายล่วงหน้า",
   "Pausing stops future renewals but does not refund prepaid time. Resume free during that time.": "หยุดชั่วคราวเพื่อหยุดต่ออายุโดยไม่คืนเงิน กลับมาเล่นฟรีในเวลาที่ชำระแล้ว",
+  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancellation does not automatically refund setup or rescheduling.": "ไม่มีค่ารายชั่วโมง การเลื่อนก่อนเริ่มใช้เครดิตค่าธรรมเนียมที่เหลือก่อน การยกเลิกไม่คืนค่าตั้งค่าหรือเลื่อนเวลาอัตโนมัติ",
   "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancel before the start and the setup fee comes back as credits.": "ไม่มีค่ารายชั่วโมง การเลื่อนเวลาก่อนเริ่มจะใช้เครดิตค่าธรรมเนียมที่เหลือก่อน หากยกเลิกก่อนเริ่ม ค่าสร้างจะคืนมาเป็นเครดิต",
   "Creator Studio": "สตูดิโอผู้สร้าง",
   "Service-credit balance debit now": "เครดิตบริการที่ต้องใช้",

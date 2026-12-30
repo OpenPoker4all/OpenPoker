@@ -74,6 +74,7 @@
   "Setup tariff": "Phí tạo",
   "Created paused. Next prepaid hour": "Tạm dừng khi tạo. Giờ trả trước tiếp theo",
   "Pausing stops future renewals but does not refund prepaid time. Resume free during that time.": "Tạm dừng ngừng gia hạn mà không hoàn tiền. Tiếp tục miễn phí trong thời gian đã trả.",
+  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancellation does not automatically refund setup or rescheduling.": "Không tính phí theo giờ. Đổi lịch trước khi bắt đầu dùng tín dụng phí còn lại trước. Hủy không tự hoàn phí tạo hoặc đổi lịch.",
   "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancel before the start and the setup fee comes back as credits.": "Không tính phí theo giờ. Đổi lịch trước khi bắt đầu dùng tín dụng phí còn lại trước. Nếu bạn hủy trước khi bắt đầu, phí tạo giải được hoàn lại bằng tín dụng.",
   "Creator Studio": "Phòng sáng tạo",
   "Service-credit balance debit now": "Tín dụng dịch vụ cần có",

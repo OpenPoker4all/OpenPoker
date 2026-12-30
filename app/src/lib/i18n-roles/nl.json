@@ -74,6 +74,7 @@
   "Setup tariff": "Instelkosten",
   "Created paused. Next prepaid hour": "Start gepauzeerd. Volgend vooruitbetaald uur",
   "Pausing stops future renewals but does not refund prepaid time. Resume free during that time.": "Pauzeren stopt verlenging zonder teruggave. Hervatten is gratis binnen de betaalde tijd.",
+  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancellation does not automatically refund setup or rescheduling.": "Geen uurkosten. Verplaatsen voor aanvang gebruikt eerst resterend kostentegoed. Annulering vergoedt instellen of verplaatsen niet automatisch.",
   "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancel before the start and the setup fee comes back as credits.": "Geen uurkosten. Verplaatsen voor aanvang gebruikt eerst resterend kostentegoed. Annuleer je voor aanvang, dan krijg je de aanmaakkosten terug als tegoed.",
   "Creator Studio": "Makersstudio",
   "Service-credit balance debit now": "Benodigd dienstentegoed",

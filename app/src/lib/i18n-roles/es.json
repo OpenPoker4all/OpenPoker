@@ -74,6 +74,7 @@
   "Setup tariff": "Tarifa de creación",
   "Created paused. Next prepaid hour": "Mesa en pausa. Próxima hora prepagada",
   "Pausing stops future renewals but does not refund prepaid time. Resume free during that time.": "La pausa detiene las renovaciones sin reembolso. Reanudar en el periodo pagado es gratis.",
+  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancellation does not automatically refund setup or rescheduling.": "Sin coste por hora. Reprogramar antes del inicio usa primero los créditos para comisiones restantes. Cancelar no reembolsa automáticamente la creación ni los cambios.",
   "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancel before the start and the setup fee comes back as credits.": "Sin coste por hora. Reprogramar antes del inicio usa primero los créditos para tarifas restantes. Si cancelas antes del inicio, la tarifa de creación vuelve en créditos.",
   "Creator Studio": "Estudio del creador",
   "Service-credit balance debit now": "Créditos de servicio necesarios",

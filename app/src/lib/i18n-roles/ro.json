@@ -74,6 +74,7 @@
   "Setup tariff": "Taxă de configurare",
   "Created paused. Next prepaid hour": "Masa pornește în pauză. Următoarea oră preplătită",
   "Pausing stops future renewals but does not refund prepaid time. Resume free during that time.": "Pauza oprește reînnoirile fără rambursarea timpului plătit. Reluarea în acest interval este gratuită.",
+  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancellation does not automatically refund setup or rescheduling.": "Fără taxă orară. Reprogramarea înainte de start folosește mai întâi creditele pentru taxe rămase. Anularea nu rambursează automat configurarea sau reprogramarea.",
   "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancel before the start and the setup fee comes back as credits.": "Fără taxă orară. Reprogramarea înainte de start folosește mai întâi creditele de taxă rămase. Dacă anulezi înainte de start, taxa de creare revine sub formă de credite.",
   "Creator Studio": "Studioul creatorului",
   "Service-credit balance debit now": "Credite de servicii necesare",

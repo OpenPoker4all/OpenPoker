@@ -74,6 +74,7 @@
   "Setup tariff": "Kurulum ücreti",
   "Created paused. Next prepaid hour": "Duraklatılmış başlar. Sonraki ön ödemeli saat",
   "Pausing stops future renewals but does not refund prepaid time. Resume free during that time.": "Duraklatma iadesiz olarak yenilemeyi durdurur. Ödenmiş sürede devam etmek ücretsizdir.",
+  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancellation does not automatically refund setup or rescheduling.": "Saatlik ücret yok. Başlangıçtan önce yeniden planlama kalan ücret kredilerini önce kullanır. İptalde kurulum ve değişiklik ücretleri otomatik iade edilmez.",
   "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancel before the start and the setup fee comes back as credits.": "Saatlik ücret yok. Başlangıçtan önce yeniden planlama kalan ücret kredilerini önce kullanır. Başlangıçtan önce iptal edersen oluşturma ücreti kredi olarak geri gelir.",
   "Creator Studio": "İçerik üreticisi stüdyosu",
   "Service-credit balance debit now": "Gerekli hizmet kredisi",

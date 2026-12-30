@@ -734,9 +734,16 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
   /** First-entry bonuses not used up yet: each service charge uses the bonuses held at that moment first. */
   function unspentBonusCents(id) {
     let unspent = 0;
-    for (const { kind, amount_cents } of db.prepare('SELECT kind,amount_cents FROM organizer_billing_ledger WHERE user_id=? ORDER BY id').iterate(id)) {
+    const spentOnSetup = new Map();
+    for (const { kind, amount_cents, reference } of db.prepare('SELECT kind,amount_cents,reference FROM organizer_billing_ledger WHERE user_id=? ORDER BY id').iterate(id)) {
       if (kind === 'house_credit') unspent += amount_cents;
-      else if (amount_cents < 0 && !['chip_pack','credit_refund_reserved'].includes(kind)) unspent = Math.max(0, unspent + amount_cents);
+      // A returned setup fee returns the bonus that paid for it, so a refunded entry can still take it back.
+      else if (kind === 'setup_refund') unspent += spentOnSetup.get(reference.replace(/^refund:/,'')) ?? 0;
+      else if (amount_cents < 0 && !['chip_pack','credit_refund_reserved'].includes(kind)) {
+        const before = unspent;
+        unspent = Math.max(0, unspent + amount_cents);
+        if (kind === 'setup') spentOnSetup.set(reference, before - unspent);
+      }
     }
     return unspent;
   }

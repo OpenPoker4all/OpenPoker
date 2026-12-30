@@ -74,6 +74,7 @@
   "Setup tariff": "Плата за створення",
   "Created paused. Next prepaid hour": "Стіл на паузі. Наступна передплачена година",
   "Pausing stops future renewals but does not refund prepaid time. Resume free during that time.": "Пауза зупиняє поновлення без повернення коштів. В оплачений період відновлення безкоштовне.",
+  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancellation does not automatically refund setup or rescheduling.": "Без погодинної оплати. Перенесення до початку спершу використовує залишок кредитів для зборів. Скасування не повертає автоматично плату за створення чи перенесення.",
   "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancel before the start and the setup fee comes back as credits.": "Без погодинної оплати. Перенесення до початку спершу використовує залишок кредитів на збори. Якщо скасувати до початку, плата за створення повернеться кредитами.",
   "Creator Studio": "Студія автора",
   "Service-credit balance debit now": "Потрібно сервісних кредитів",

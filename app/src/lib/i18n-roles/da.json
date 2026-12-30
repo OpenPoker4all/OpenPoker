@@ -74,6 +74,7 @@
   "Setup tariff": "Oprettelsesgebyr",
   "Created paused. Next prepaid hour": "Oprettes på pause. Næste forudbetalte time",
   "Pausing stops future renewals but does not refund prepaid time. Resume free during that time.": "Pause stopper fornyelse uden refusion. Genoptag gratis i den betalte periode.",
+  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancellation does not automatically refund setup or rescheduling.": "Ingen timepris. Flytning før start bruger først resterende gebyrkreditter. Aflysning refunderer ikke automatisk oprettelse eller flytning.",
   "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancel before the start and the setup fee comes back as credits.": "Ingen timepris. Flytning før start bruger først resterende gebyrkreditter. Aflyser du før start, får du oprettelsesgebyret tilbage som kreditter.",
   "Creator Studio": "Skaberstudie",
   "Service-credit balance debit now": "Nødvendige tjenestekreditter",

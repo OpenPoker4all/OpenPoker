@@ -74,6 +74,7 @@
   "Setup tariff": "Naknada za kreiranje",
   "Created paused. Next prepaid hour": "Sto počinje na pauzi. Sljedeći unaprijed plaćeni sat",
   "Pausing stops future renewals but does not refund prepaid time. Resume free during that time.": "Pauza zaustavlja obnovu bez povrata. Nastavak je besplatan u plaćenom periodu.",
+  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancellation does not automatically refund setup or rescheduling.": "Bez satnice. Promjena prije početka prvo koristi preostale kredite za naknade. Otkazivanje ne vraća automatski naknade za kreiranje ili promjenu.",
   "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancel before the start and the setup fee comes back as credits.": "Bez satnice. Promjena prije početka prvo koristi preostale kredite za naknade. Ako otkažeš prije početka, naknada za kreiranje vraća se kao krediti.",
   "Creator Studio": "Studio kreatora",
   "Service-credit balance debit now": "Potrebni krediti za usluge",

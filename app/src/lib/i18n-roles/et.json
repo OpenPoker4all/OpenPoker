@@ -74,6 +74,7 @@
   "Setup tariff": "Loomistasu",
   "Created paused. Next prepaid hour": "Alguses pausil. Järgmine ettemakstud tund",
   "Pausing stops future renewals but does not refund prepaid time. Resume free during that time.": "Paus peatab pikenduse tagasimakseta. Tasutud ajal on jätkamine tasuta.",
+  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancellation does not automatically refund setup or rescheduling.": "Tunnitasu puudub. Aja muutmisel enne algust kasutatakse esmalt allesjäänud tasude krediiti. Tühistamine ei tagasta loomis- ega muutmistasu automaatselt.",
   "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancel before the start and the setup fee comes back as credits.": "Tunnitasu puudub. Aja muutmisel enne algust kasutatakse esmalt allesjäänud tasukrediiti. Kui tühistad enne algust, saad loomistasu krediidina tagasi.",
   "Creator Studio": "Looja stuudio",
   "Service-credit balance debit now": "Vajalik teenusekrediit",

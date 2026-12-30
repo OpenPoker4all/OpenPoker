@@ -54,6 +54,28 @@ test('the setup fee comes back once when an event is cancelled before it starts'
     assert.equal(db.prepare('SELECT status FROM tournaments WHERE id=?').get(empty).status, 'cancelled');
     assert.equal(await balance(), start - 500, 'an event nobody joined never started');
 
+    // Events without Cash Chips take their own cancellation paths.
+    const plain = async () => { const id = await create(); db.prepare('UPDATE tournaments SET chip_economy=0 WHERE id=?').run(id); return id; };
+    const before = await balance();
+    const started = await plain();
+    db.prepare("UPDATE tournaments SET status='cancelled' WHERE id=?").run(started);
+    assert.equal((await srv.post(`/api/admin/tournaments/${started}/cancel`, { token: admin, body: {} })).status, 200);
+    assert.equal(await balance(), before - 500, 'an event that left registration keeps its fee, also without a room');
+    const waiting = await plain();
+    assert.equal((await srv.post(`/api/admin/tournaments/${waiting}/cancel`, { token: admin, body: {} })).status, 200);
+    assert.equal(await balance(), before - 500, 'an admin cancelling before the start returns the fee');
+
+    const stale = await plain();
+    const status = () => db.prepare('SELECT status FROM tournaments WHERE id=?').get(stale).status;
+    db.exec("CREATE TRIGGER refuse_refund BEFORE INSERT ON organizer_billing_ledger WHEN NEW.kind='setup_refund' BEGIN SELECT RAISE(ABORT,'test'); END");
+    db.prepare("UPDATE tournaments SET start_at=strftime('%Y-%m-%dT%H:%M:%fZ','now','-7 hours') WHERE id=?").run(stale);
+    await wait(1500);
+    assert.equal(status(), 'registering', 'a failed refund leaves the event for the next sweep');
+    db.exec('DROP TRIGGER refuse_refund');
+    for (let i = 0; i < 100 && status() === 'registering'; i++) await wait(100);
+    assert.equal(status(), 'cancelled');
+    assert.equal(await balance(), before - 500, 'the next sweep returns the fee');
+
     assert.equal((await srv.post(`${BILLING}/free-week`, { token: trial.token, body: {} })).status, 200);
     const free = await create(trial);
     assert.equal((await cancel(free, trial)).status, 200);

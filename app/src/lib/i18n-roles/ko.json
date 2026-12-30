@@ -74,6 +74,7 @@
   "Setup tariff": "개설 요금",
   "Created paused. Next prepaid hour": "일시 중지 상태로 생성. 다음 선불 시간당 요금",
   "Pausing stops future renewals but does not refund prepaid time. Resume free during that time.": "일시 중지 시 환불 없이 갱신이 중단됩니다. 결제한 기간 내 재개는 무료입니다.",
+  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancellation does not automatically refund setup or rescheduling.": "시간당 요금 없음. 시작 전 일정 변경에는 남은 수수료 크레딧이 먼저 쓰입니다. 취소 시 개설 및 변경 비용은 자동 환불되지 않습니다.",
   "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancel before the start and the setup fee comes back as credits.": "시간당 요금 없음. 시작 전 일정 변경에는 남은 수수료 크레딧을 먼저 사용합니다. 시작 전에 취소하면 생성 수수료가 크레딧으로 돌아옵니다.",
   "Creator Studio": "크리에이터 스튜디오",
   "Service-credit balance debit now": "필요한 서비스 크레딧",

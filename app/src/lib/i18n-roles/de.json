@@ -74,6 +74,7 @@
   "Setup tariff": "Einrichtungsgebühr",
   "Created paused. Next prepaid hour": "Start pausiert. Nächste vorausbezahlte Stunde",
   "Pausing stops future renewals but does not refund prepaid time. Resume free during that time.": "Pausieren stoppt Verlängerungen ohne Erstattung. Fortsetzen im bezahlten Zeitraum ist kostenlos.",
+  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancellation does not automatically refund setup or rescheduling.": "Keine Stundenkosten. Terminänderungen vor Beginn nutzen zuerst übriges Gebührenguthaben. Keine automatische Erstattung von Einrichtung oder Umbuchung bei Absage.",
   "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancel before the start and the setup fee comes back as credits.": "Keine Stundenkosten. Terminänderungen vor Beginn nutzen zuerst übriges Gebührenguthaben. Bei Absage vor Beginn kommt die Erstellungsgebühr als Guthaben zurück.",
   "Creator Studio": "Creator-Studio",
   "Service-credit balance debit now": "Benötigtes Dienstguthaben",

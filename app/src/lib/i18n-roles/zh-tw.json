@@ -74,6 +74,7 @@
   "Setup tariff": "建立費用",
   "Created paused. Next prepaid hour": "建立後暫停。下一預付小時",
   "Pausing stops future renewals but does not refund prepaid time. Resume free during that time.": "暫停會停止續費，不退還已付費用。已付時段內可免費恢復。",
+  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancellation does not automatically refund setup or rescheduling.": "無小時費。開始前改期優先使用剩餘費用折抵額度。取消不會自動退還建立費或改期費。",
   "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancel before the start and the setup fee comes back as credits.": "無小時費。開始前改期優先使用剩餘費用折抵額度。在開始前取消，建立費會以點數形式退回。",
   "Creator Studio": "創作者工作室",
   "Service-credit balance debit now": "所需服務點數",

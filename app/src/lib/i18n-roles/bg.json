@@ -74,6 +74,7 @@
   "Setup tariff": "Такса създаване",
   "Created paused. Next prepaid hour": "Маса на пауза. Следващ предплатен час",
   "Pausing stops future renewals but does not refund prepaid time. Resume free during that time.": "Паузата спира подновяването без връщане на пари. Продължаването в платения период е безплатно.",
+  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancellation does not automatically refund setup or rescheduling.": "Без почасова такса. Пренасрочването преди старт първо ползва останалите кредити за такси. При отмяна няма автоматично връщане на таксите за създаване и промяна.",
   "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancel before the start and the setup fee comes back as credits.": "Без почасова такса. Пренасрочването преди старта използва първо останалите кредити за такси. Ако отмениш преди старта, таксата за създаване се връща като кредити.",
   "Creator Studio": "Студио на създателя",
   "Service-credit balance debit now": "Нужни кредити за услуги",

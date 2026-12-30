@@ -95,7 +95,8 @@
 
 **After upgrading:** the $9 link is no longer offered, and its setting (`GGPOKER_FUNDING_LINK_900`) is ignored. Your $10
 link keeps working. To offer $25 and $50, create those two NervixPay links and enter their IDs under Admin, NervixPay, or
-as `GGPOKER_FUNDING_LINK_2500` and `GGPOKER_FUNDING_LINK_5000`. An amount without a link is not shown.
+as `GGPOKER_FUNDING_LINK_2500` and `GGPOKER_FUNDING_LINK_5000`. Once the Admin form has been saved, its values win over
+these settings, also when a field is empty. An amount without a link is not shown.
 
 ## A better first ten minutes
 
