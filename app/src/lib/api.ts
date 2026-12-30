@@ -621,6 +621,8 @@ export interface TournamentDetail {
   placesPaid: number;
   bubble: number | null;
   finalBlinds?: Blinds | null;
+  /** The one winner of a finished event; a satellite with several seats has none. */
+  champion?: { id: number; nick: string };
   playersLeft: number | null;
   breaks?: { onBreak: boolean; nextBreakAt: number | null; breakEndsAt: number | null };
   structure: BlindLevel[];
