@@ -315,15 +315,21 @@ assessment in `deploy/README.md` for the dedicated-host recommendation.
 ## Disk headroom (Docker)
 
 The 96 GB droplet can fill with repeated build cache. `deploy/prune-docker.sh`
-uses Docker Buildx's native least-recently-used cache pruning: target at most 4 GB
+uses Docker Buildx's native least-recently-used cache pruning: target at most 2 GB
 of cache, target at least 20 GB free, and reserve 1 GB of cache. Only unused cache
 not accessed for at least one hour is eligible. Recent/in-use records and layers
 shared with retained images may prevent reaching the targets; this is not a hard
 filesystem quota. Builds may take longer when discarded cache must be regenerated.
 
-The script never removes images (including all rollback tags), containers, volumes,
-databases or backups. Rollback-image retention is a separate reviewed operation;
-this job will not silently sacrifice recovery points to meet a space target.
+The script never removes images, containers, volumes, databases or backups.
+
+Old release images are removed by `host_helper.py`, once a rollout has succeeded. It keeps the
+images of the three newest releases of that site, the image named by the newest `rollback-` tag,
+and every image a container uses. It only touches the `release-` and `rollback-` names that a
+rollout creates, never forces a removal, and a failure is reported without failing the release.
+To keep an older version on the host, give its image a name of your own
+(`docker tag dangro-game:release-<commit> dangro-game:keep-<reason>`). To go back further than
+three releases, deploy the commit again with `deploy.sh --allow-older`.
 Docker failures remain visible and return nonzero, rather than being suppressed.
 
 Replace the existing weekly entry in Dexter1981's crontab with this single hourly

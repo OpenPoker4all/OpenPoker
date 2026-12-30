@@ -176,6 +176,9 @@ ssh dexter 'cd ~/dangro/deploy && \
   docker compose up -d game'
 ```
 
+The host keeps the images of the three newest releases (see
+[Disk headroom](ALWAYS-ON.md#disk-headroom-docker)).
+
 To an older CI-green commit of public main, with a build:
 
 ```bash

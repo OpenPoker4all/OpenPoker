@@ -49,6 +49,7 @@ TEST_PAUSE = timedelta(hours=1)
 ROOM_LEFT = 2_000_000_000
 TEST_EVERY = timedelta(days=7)
 TEST_HOUR = 3  # UTC: quiet, and before the daily backup.
+KEEP_RELEASES = 3  # Images kept on the host: the newest one runs, the others are the way back.
 MAX_RELEASES = 40
 MAX_BACKUPS = 40
 MAX_TESTS = 12
@@ -56,6 +57,8 @@ MAX_CHANGES = 60
 MAX_TEXT = 300
 
 SHA = re.compile(r'[0-9a-f]{40}')
+# Only names deploy.sh and this script give; an image named by hand is never removed.
+OLD_IMAGE = re.compile(r'release-[0-9a-f]{12}|rollback-[0-9]{8}-[0-9]{4}')
 REQUEST_ID = re.compile(r'[0-9a-f]{32}')
 
 
@@ -203,6 +206,29 @@ class Host:
         changes = [str(change)[:MAX_TEXT] for change in (meta.get('changes') or [])[:MAX_CHANGES]]
         self.add_release({'sha': sha, 'at': iso(self.now()), 'kind': text('kind') or 'release', 'result': result, 'by': text('by'),
                           'previousSha': before or None, 'rehearsal': text('rehearsal'), 'changes': changes})
+
+    def drop_old_images(self):
+        """Each release adds about a gigabyte, and a full disk stops the site. Keep the newest releases and
+        whatever any container uses. Docker itself also refuses to remove an image in use: nothing is forced."""
+        tags = {}
+        for line in self.call('docker', 'image', 'ls', '--no-trunc', '--format', '{{.Tag}} {{.ID}}', self.image).splitlines():
+            tag, _, image = line.partition(' ')
+            tags[tag] = image.strip()
+        newest = []
+        for entry in reversed(self.releases()):
+            if entry.get('result') == 'ok' and entry['sha'] not in newest:
+                newest.append(entry['sha'])
+        wanted = ['latest', *(f'release-{sha[:12]}' for sha in newest[:KEEP_RELEASES])]
+        # The name the last rollout printed as its way back.
+        wanted += sorted(tag for tag in tags if tag.startswith('rollback-') and OLD_IMAGE.fullmatch(tag))[-1:]
+        keep = {tags[tag] for tag in wanted if tag in tags}
+        containers = self.call('docker', 'ps', '--all', '--quiet').split()
+        if containers:
+            keep |= set(self.call('docker', 'inspect', '--format', '{{.Image}}', *containers).split())
+        for tag, image in tags.items():
+            if OLD_IMAGE.fullmatch(tag) and image not in keep:
+                self.call('docker', 'image', 'rm', f'{self.image}:{tag}')
+                print(f'host_helper: removed the old image {self.image}:{tag}')
 
     def previous(self, running):
         """The release the admin may go back to: the one before the running one, once."""
@@ -461,6 +487,11 @@ def main(args):
     host = Host(args[0], Path(__file__).resolve().parent)
     if len(args) >= 4 and args[1] == 'record' and args[3] in ('ok', 'failed'):
         host.record(json.loads(Path(args[2]).read_text()), args[3], args[4] if len(args) > 4 else '')
+        if args[3] == 'ok':
+            try:
+                host.drop_old_images()
+            except (RuntimeError, OSError, subprocess.TimeoutExpired) as error:  # The release itself is fine.
+                print(f'host_helper: old images were not removed: {error}', file=sys.stderr)
         return 0
     if len(args) == 3 and args[1] == 'copy-tested':
         result = json.loads(args[2])
