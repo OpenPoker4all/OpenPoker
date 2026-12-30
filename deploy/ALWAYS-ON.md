@@ -318,7 +318,7 @@ assessment in `deploy/README.md` for the dedicated-host recommendation.
 ## Disk headroom (Docker)
 
 The 96 GB droplet can fill with repeated build cache. `deploy/prune-docker.sh`
-uses Docker Buildx's native least-recently-used cache pruning: target at most 4 GB
+uses Docker Buildx's native least-recently-used cache pruning: target at most 2 GB
 of cache, target at least 20 GB free, and reserve 1 GB of cache. Only unused cache
 not accessed for at least one hour is eligible. Recent/in-use records and layers
 shared with retained images may prevent reaching the targets; this is not a hard
