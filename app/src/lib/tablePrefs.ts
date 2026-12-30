@@ -79,6 +79,20 @@ export function betTarget(v: BetValue, opening: boolean, state: { pot: number; c
   return Math.max(minTo, Math.min(maxTo, target));
 }
 
+/**
+ * The shortcuts as shown. When a stack is too short for a shortcut, it used to repeat all-in under its own label;
+ * now the first one that is too big reads Max and the rest of them step back (null).
+ */
+export function shownBets(values: readonly BetValue[], opening: boolean, state: { pot: number; currentBet: number; bb: number }, toCall: number, maxTo: number): (BetValue | null)[] {
+  let hasMax = values.includes('max');
+  return values.map((v) => {
+    if (v === 'max' || betTarget(v, opening, state, toCall, 0, Infinity) <= maxTo) return v;
+    if (hasMax) return null;
+    hasMax = true;
+    return 'max';
+  });
+}
+
 /** Small blind, or one chip when "Don't round to nearest blind" is on. */
 export function shortcutRoundUnit(options: Pick<BettingOptions, 'dontRound'>, sb: number): number {
   return options.dontRound ? 1 : Math.max(1, Number(sb) || 1);

@@ -219,12 +219,12 @@ export function Settings() {
   return (
     <PageShell activeTop="account">
       <div className="mp settings-window">
-        <div className="mp-wintabs" role="tablist" aria-label="Account windows">
-          <button type="button" role="tab" onClick={() => navigate('/my-page')}>My Page</button>
-          <button type="button" role="tab" onClick={() => navigate('/propbet')}>Prop Bet</button>
-          <button type="button" role="tab" onClick={() => navigate('/rewards')}>OpenPlayers Rewards</button>
-          <button type="button" role="tab" onClick={() => navigate('/promotions')}>My Promo</button>
-          <button type="button" role="tab" aria-selected="true" className="on">Game Settings</button>
+        <div className="mp-wintabs" role="navigation" aria-label="Account windows">
+          <button type="button" onClick={() => navigate('/my-page')}>My Page</button>
+          <button type="button" onClick={() => navigate('/propbet')}>Prop Bet</button>
+          <button type="button" onClick={() => navigate('/rewards')}>OpenPlayers Rewards</button>
+          <button type="button" onClick={() => navigate('/promotions')}>My Promo</button>
+          <button type="button" aria-current="page" className="on">Game Settings</button>
           <button type="button" className="mp-close" aria-label="Close settings" onClick={() => navigate('/')}>✕</button>
         </div>
         <div className="mp-body">
@@ -374,7 +374,7 @@ function SettingsForm({ tab, draft, stage }: SettingsFormProps) {
           <div className="grid g2">
             <div className="card" data-settings-anchor="language">
               <div className="panel-title">Language</div>
-              <select className="admin-select" style={{ width: '100%' }} value={shownLang} onChange={(e) => persist('ggpoker.language', e.target.value)}>
+              <select className="admin-select" style={{ width: '100%' }} aria-label="Language" value={shownLang} onChange={(e) => persist('ggpoker.language', e.target.value)}>
                 {languages.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}
               </select>
               <div className="panel-title" style={{ marginTop: 18 }}>Animations</div>
@@ -403,20 +403,20 @@ function SettingsForm({ tab, draft, stage }: SettingsFormProps) {
             <div className="card" data-settings-anchor="buyin" style={{ gridColumn: '1 / -1' }}>
               <div className="panel-title">Buy-in defaults</div>
               <div className="between"><span className="muted small">Default buy-in (0% = table minimum)</span><b>{buyinPct}% of maximum</b></div>
-              <input type="range" min={0} max={100} value={buyinPct} style={{ width: '100%' }}
+              <input type="range" min={0} max={100} aria-label="Default buy-in (0% = table minimum)" value={buyinPct} style={{ width: '100%' }}
                 onChange={(e) => { const v = Number(e.target.value); setBuyinPct(v); persist('ggpoker.buyinPct', String(v)); }} />
               <label className="switch-row" style={{ marginTop: 8 }}><span>Auto buy-in from Join</span><input type="checkbox" checked={autoBuyin} onChange={(e) => { setAutoBuyin(e.target.checked); persist('ggpoker.autoBuyin', e.target.checked ? '1' : '0'); }} /></label>
               <label className="switch-row"><span>Auto top-up after a hand</span><input type="checkbox" checked={autoTopup} onChange={(e) => { setAutoTopup(e.target.checked); persist('ggpoker.autoTopup', e.target.checked ? '1' : '0'); }} /></label>
               <div className="grid g2" style={{ marginTop: 6 }}>
                 <div>
                   <div className="between muted small"><span>Refill below</span><b>{topupTrigger}%</b></div>
-                  <input type="range" min={5} max={80} value={topupTrigger} style={{ width: '100%' }} onChange={(e) => {
+                  <input type="range" min={5} max={80} aria-label="Refill below" value={topupTrigger} style={{ width: '100%' }} onChange={(e) => {
                     const v = Math.min(Number(e.target.value), topupTarget); setTopupTrigger(v); persist('ggpoker.topupTrigger', String(v));
                   }} />
                 </div>
                 <div>
                   <div className="between muted small"><span>Refill to</span><b>{topupTarget}%</b></div>
-                  <input type="range" min={20} max={100} value={topupTarget} style={{ width: '100%' }} onChange={(e) => {
+                  <input type="range" min={20} max={100} aria-label="Refill to" value={topupTarget} style={{ width: '100%' }} onChange={(e) => {
                     const v = Math.max(Number(e.target.value), topupTrigger); setTopupTarget(v); persist('ggpoker.topupTarget', String(v));
                   }} />
                 </div>
@@ -432,7 +432,7 @@ function SettingsForm({ tab, draft, stage }: SettingsFormProps) {
               <div className="panel-title">Sound</div>
               <label className="switch-row"><span>Master sound</span><input type="checkbox" checked={shownSoundOn} onChange={(e) => persist('ggpoker.sound', e.target.checked ? '1' : '0')} /></label>
               <div className="admin-label">Master volume</div>
-              <input type="range" min={0} max={100} value={volume} style={{ width: '100%' }}
+              <input type="range" min={0} max={100} aria-label="Master volume" value={volume} style={{ width: '100%' }}
                 onChange={(e) => { const v = Number(e.target.value); setVolume(v); persist('ggpoker.volume', String(v)); preview('click', v / 100); }} />
               <div className="between muted small"><span>0</span><span>{volume}%</span><span>100</span></div>
               <div className="panel-title" style={{ marginTop: 18 }}>Test sounds</div>
@@ -529,7 +529,7 @@ function SettingsForm({ tab, draft, stage }: SettingsFormProps) {
                 {hotkeyNotice && <p className="muted small" role="status">{hotkeyNotice}</p>}
                 <button className="btn btn-ghost btn-sm" style={{ marginTop: 8 }} onClick={() => { setHotkeyMap(DEFAULT_HOTKEYS); setHotkeyNotice(''); stage(HOTKEYS_KEY, null); }}>Reset defaults</button>
                 <div className="admin-label" style={{ marginTop: 14 }}>Dealer animation speed</div>
-                <input type="range" min={1} max={5} value={dealSpeed} style={{ width: '100%' }}
+                <input type="range" min={1} max={5} aria-label="Dealer animation speed" value={dealSpeed} style={{ width: '100%' }}
                   onChange={(e) => { const v = Number(e.target.value); setDealSpeed(v); persist('ggpoker.dealSpeed', String(v)); }} />
                 <div className="between muted small"><span>Slow</span><span>{dealSpeed}</span><span>Fast</span></div>
               </div>
@@ -541,7 +541,7 @@ function SettingsForm({ tab, draft, stage }: SettingsFormProps) {
                 <div className="kv"><span>Card fronts</span><b>{fourColor ? 'Four colour' : 'Two colour'}</b></div>
                 <div className="kv"><span>Card back</span><b>{CARD_BACKS.find((b) => b.id === cardBack)?.label}</b></div>
                 <label className="admin-label" style={{ marginTop: 14 }} data-settings-anchor="chipdisplay">Stack display</label>
-                <select className="admin-select" value={stackMode} onChange={(e) => { const v = e.target.value as StackMode; setStackMode(v); persist('ggpoker.stackMode', v); }}>
+                <select className="admin-select" aria-label="Stack display" value={stackMode} onChange={(e) => { const v = e.target.value as StackMode; setStackMode(v); persist('ggpoker.stackMode', v); }}>
                   <option value="chips">Chips</option>
                   <option value="bb">Big blinds</option>
                 </select>
@@ -587,19 +587,19 @@ function SettingsForm({ tab, draft, stage }: SettingsFormProps) {
             <div className="card">
               <div className="panel-title">Betting controls</div>
               <label className="admin-label">Mouse wheel</label>
-              <select className="admin-select" value={bettingOptions.wheelUp}
+              <select className="admin-select" aria-label="Mouse wheel" value={bettingOptions.wheelUp}
                 onChange={(e) => saveBettingOptions({ ...bettingOptions, wheelUp: e.target.value === 'decrease' ? 'decrease' : 'increase' })}>
                 <option value="increase">Scroll up to increase</option>
                 <option value="decrease">Scroll up to decrease</option>
               </select>
               <label className="admin-label" style={{ marginTop: 10 }}>Adjust bet size with</label>
-              <select className="admin-select" value={bettingOptions.unit}
+              <select className="admin-select" aria-label="Adjust bet size with" value={bettingOptions.unit}
                 onChange={(e) => saveBettingOptions({ ...bettingOptions, unit: e.target.value === 'sb' ? 'sb' : 'bb' })}>
                 <option value="bb">Big blind</option>
                 <option value="sb">Small blind</option>
               </select>
               <label className="admin-label" style={{ marginTop: 10 }}>Enter bet</label>
-              <select className="admin-select" value={bettingOptions.confirm}
+              <select className="admin-select" aria-label="Enter bet" value={bettingOptions.confirm}
                 onChange={(e) => saveBettingOptions({ ...bettingOptions, confirm: e.target.value === 'never' ? 'never' : 'always' })}>
                 <option value="always">Always confirm</option>
                 <option value="never">Never confirm</option>

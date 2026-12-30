@@ -26,6 +26,9 @@ body.electron .table-topbar :is(button, a, input, select, [role="button"], .traf
 .table-screen[class] .table-topbar:has(.traffic) { flex-wrap: nowrap; }
 .table-screen[class] .table-topbar:has(.traffic) > .name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .table-screen[class] .table-topbar:has(.traffic) > .traffic { flex: none; }
+/* Labels stay on one line; the rake, which is the longest, shortens before any control does. */
+.table-screen[class] .table-topbar:has(.traffic) > :is(.pill, button) { flex: none; white-space: nowrap; }
+.table-screen[class] .table-topbar:has(.traffic) > .topbar-rake { flex: 0 4 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 /* The table's own controls read as buttons, and leaving is the one red control in the bar. A window no wider
    than a phone keeps its plain bar: there the wider buttons would wrap it onto a second row. */

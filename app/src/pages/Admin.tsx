@@ -59,6 +59,7 @@ import { AdminTeam } from '../components/admin/AdminTeam';
 import { StaffDialog } from '../components/admin/StaffDialog';
 import { useTableLabels } from '../lib/useTableLabels';
 import { appLocale } from '../lib/appLocale';
+import { inAdminOrder } from '../lib/tournamentOrder';
 
 const VersionsButton = ({ onClick }: { onClick: () => void }) => <div className="admin-versions-link"><button type="button" className="btn btn-ghost btn-sm" onClick={onClick}>Earlier versions</button></div>;
 
@@ -285,6 +286,11 @@ export function Admin() {
     return () => window.removeEventListener('dangg:before-navigate', beforeNavigate);
   }, [marketplaceDirty, formDirty, section, route, t]);
   useEffect(() => { setFormDirty(false); }, [section]); // The form went with its section.
+  const main = useRef<HTMLDivElement>(null);
+  useEffect(() => { // A new section opens at its top, with its own button in view.
+    main.current?.scrollTo({ top: 0 });
+    root.current?.querySelector('.admin-nav [aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
+  }, [section]);
   useEffect(() => {
     if (!formDirty) return;
     const beforeUnload = (event: BeforeUnloadEvent) => event.preventDefault();
@@ -324,6 +330,7 @@ export function Admin() {
     const d = new Date(at.includes('T') ? at : `${at.replace(' ', 'T')}Z`);
     return Number.isNaN(d.getTime()) ? at : d.toLocaleTimeString(appLocale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   };
+  const count = (n?: number | null) => (n == null ? '—' : n.toLocaleString(appLocale()));
   const fmtEta = (ms?: number | null) => {
     if (ms == null) return '—';
     if (ms >= 60000) return `${Math.round(ms / 60000)} min`;
@@ -406,7 +413,7 @@ export function Admin() {
     Platform: refreshPlatform,
     Tables: () => read('Tables', api.admin.tables, data => setTables(data.tables)),
     Tournaments: () => read('Tournaments', api.admin.tournaments, data => {
-      setTourneys(data.tournaments);
+      setTourneys(inAdminOrder(data.tournaments));
       setPaidFlipEnabled(Boolean(data.paidFlipEnabled));
     }),
     Missions: () => read('Missions', api.admin.missions, data => setMissions(data.missions)),
@@ -441,10 +448,11 @@ export function Admin() {
 
   useEffect(() => {
     if (section !== 'platform') return;
-    const timer = window.setInterval(() => {
-      void refreshPlatform();
-    }, 10_000);
-    return () => window.clearInterval(timer);
+    const refresh = () => { if (!document.hidden) void refreshPlatform(); };
+    refresh();
+    const timer = window.setInterval(refresh, 10_000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };
   }, [section, isAdmin]);
 
   useLayoutEffect(() => {
@@ -672,7 +680,7 @@ export function Admin() {
           <div style={{ flex: 1 }} />
           <div className="admin-version">v{APP_VERSION} · {buildLabel(APP_BUILD)}<br />{meta.online.toLocaleString(appLocale())} online</div>
         </nav>
-        <div className="admin-main">
+        <div className="admin-main" ref={main}>
           {receipt && ['platform', 'tournaments'].includes(section) && <div role="status">{receipt}</div>}
           {Object.entries({ ...panels, 'Sunday Crown': refreshCrown }).map(([name, retry]) =>
             readErrors[name] && (name !== 'Sunday Crown' || section === 'tournaments') &&
@@ -715,12 +723,12 @@ export function Admin() {
                 </div>
               </div>
               <div className="stat-grid">
-                <div className="stat"><span>Users</span><b>{stats?.users ?? '—'}</b></div>
-                <div className="stat"><span>Hands played</span><b>{stats?.hands ?? '—'}</b></div>
-                <div className="stat"><span>Cash tables</span><b>{stats?.tables ?? '—'}</b></div>
-                <div className="stat"><span>Tournaments</span><b>{stats?.tourneys ?? '—'}</b></div>
-                <div className="stat"><span>Bot mint</span><b>{playMoney(stats?.mint_bot || 0)}</b></div>
-                <div className="stat"><span>Spin mint</span><b>{playMoney(stats?.mint_spin || 0)}</b></div>
+                <div className="stat"><span>Users</span><b>{count(stats?.users)}</b></div>
+                <div className="stat"><span>Hands played</span><b>{count(stats?.hands)}</b></div>
+                <div className="stat"><span>Cash tables</span><b>{count(stats?.tables)}</b></div>
+                <div className="stat"><span>Tournaments</span><b>{count(stats?.tourneys)}</b></div>
+                <div className="stat"><span>Play Money made for bots</span><b>{playMoney(stats?.mint_bot || 0)}</b></div>
+                <div className="stat"><span>Play Money made for Spin prizes</span><b>{playMoney(stats?.mint_spin || 0)}</b></div>
               </div>
               <div className="grid g2">
                 <div className="admin-card">
@@ -834,7 +842,7 @@ export function Admin() {
                   <div className="admin-card" style={{ marginTop: 12, padding: 0 }}>
                     <div style={{ padding: '10px 14px' }} className="panel-title">Live tournament rooms <small>{platform.tournaments?.rooms ?? 0} running · {platform.tournaments?.snapshots ?? 0} recovery snapshots{(platform.tournaments?.stale ?? 0) > 0 ? ` · ${platform.tournaments.stale} stale` : ''}</small></div>
                     <table className="admin-table">
-                      <thead><tr><th>Event</th><th>Level / blinds</th><th>Players left</th><th>Flights</th><th>Finished</th><th>Next / state</th><th>Recovery</th><th>Actions</th></tr></thead>
+                      <thead><tr><th>Event</th><th>Level / blinds</th><th>Players left</th><th>Flights</th><th>Players out</th><th>State</th><th>Recovery</th><th>Actions</th></tr></thead>
                       <tbody>
                         {(platform.tournaments?.items || []).map((r: any) => (
                           <tr key={r.id}>
@@ -843,7 +851,7 @@ export function Admin() {
                             <td>{r.playersLeft ?? '—'}{r.humansLeft != null ? ` (${r.humansLeft} human)` : ''}</td>
                             <td>{r.tables ?? '—'}</td>
                             <td>{r.finished ?? '—'}</td>
-                            <td>{r.winner ? `Winner: ${r.winner.nick || r.winner}` : r.finished ? 'Finished' : fmtEta(r.nextLevelInMs)}</td>
+                            <td>{r.winner ? `Winner: ${r.winner.nick || r.winner}` : r.nextLevelInMs == null ? '—' : `Next level in ${fmtEta(r.nextLevelInMs)}`}</td>
                             <td>
                               {r.snapshot
                                 ? <span title={`Last snapshot ${r.snapshot.at} UTC`}>{fmtSnapshotAt(r.snapshot.at)} · {fmtBytes(r.snapshot.bytes)}</span>
@@ -1224,7 +1232,7 @@ export function Admin() {
                 ].map((item) => (
                   <div key={item.slot} className="admin-card">
                     <div className="panel-title">{item.title}</div>
-                    <div style={{ height: item.slot === 'logo' ? 90 : item.slot.startsWith('intro') ? 240 : 120, background: item.bg, borderRadius: 6, display: 'grid', placeItems: 'center', overflow: 'hidden', border: '1px solid #2a2c35' }}>
+                    <div style={{ height: item.slot === 'logo' ? 90 : item.slot.startsWith('intro') ? 240 : 120, background: item.bg, borderRadius: 6, display: 'grid', gridTemplate: 'minmax(0, 1fr) / minmax(0, 1fr)', placeItems: 'center', overflow: 'hidden', border: '1px solid #2a2c35' }}>
                       {item.url ? <img src={item.url} alt="" style={{ maxWidth: '90%', maxHeight: '90%', objectFit: 'contain' }} /> : <span className="muted small">Uses the phone card</span>}
                     </div>
                     <div className="muted small" style={{ margin: '8px 0' }}>{item.hint}</div>
