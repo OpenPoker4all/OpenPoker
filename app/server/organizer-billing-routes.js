@@ -26,7 +26,7 @@ function fields(body, allowed) {
   return body;
 }
 
-export function createOrganizerBillingRoutes({ db, billing, tenantSubdomains, json, requireUser, requireAdmin, readBody, liveTables, getSetting, broadcastState }) {
+export function createOrganizerBillingRoutes({ db, billing, tenantSubdomains, json, requireUser, requireAdmin, readBody, liveTables, getSetting, broadcastState, eventResults }) {
   db.exec(`CREATE TABLE IF NOT EXISTS organizer_spin_schedule (
     table_id TEXT PRIMARY KEY REFERENCES tables(id), start_at TEXT NOT NULL, started_at TEXT
   )`);
@@ -39,7 +39,9 @@ export function createOrganizerBillingRoutes({ db, billing, tenantSubdomains, js
       occupied: liveTables.get(row.id)?.table?.occupiedSeats().length || 0,
       schedule: db.prepare('SELECT start_at,started_at FROM organizer_spin_schedule WHERE table_id=?').get(row.id) || null,
     })),
-    tournaments: db.prepare('SELECT id,name,start_at,status,format,mode,buyin,fee,starting_stack,blind_speed,late_reg,max_players,entrants,bounty,chip_economy FROM tournaments WHERE private=1 AND play_money=0 AND owner_id=? AND NOT (enabled=0 AND status=\'cancelled\')').all(userId),
+    tournaments: db.prepare('SELECT id,name,start_at,status,format,mode,buyin,fee,starting_stack,blind_speed,late_reg,max_players,entrants,bounty,chip_economy FROM tournaments WHERE private=1 AND play_money=0 AND owner_id=? AND NOT (enabled=0 AND status=\'cancelled\')').all(userId)
+      .map((row) => (row.status === 'completed' && row.chip_economy ? { ...row, podium: eventResults.podium({ ...row, owner_id: userId }) } : row)),
+    entrant_fees: billing.entrantFeeOutlook(userId),
   });
   return async (req, res, url) => {
     const p = url.pathname;
@@ -48,7 +50,7 @@ export function createOrganizerBillingRoutes({ db, billing, tenantSubdomains, js
       const manualFunding = manualFundingConfig(billing.mode, process.env, getSetting);
       json(res, 200, {
         mode: billing.mode, chip_mode: process.env.GGPOKER_ORGANIZER_CHIPS === 'enforce' ? 'enforce' : 'off', tariffs: ORGANIZER_TARIFFS, ecosystem_tariffs: ECOSYSTEM_TARIFFS, checkout_enabled: false,
-        manual_funding: manualFunding,
+        manual_funding: manualFunding, organizer_free_week: billing.freeWeekOffer(),
       }); return true;
     }
     if (p === '/api/admin/marketplace/billing/credits') {
