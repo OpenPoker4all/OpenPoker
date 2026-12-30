@@ -596,6 +596,26 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
       return { charged: true, replayed: false, entrants, rate_cents: rateCents, fee_cents: feeCents };
     });
   };
+  /**
+   * What the per-player fee of each event still open for registration would cost if it started with the players
+   * it has now, and how much of that the credits at hand would not cover. Events are taken in start order, so
+   * credits an earlier event will use are not counted again for a later one.
+   */
+  const entrantFeeOutlook = (userId) => {
+    if (mode !== 'enforce' || process.env.GGPOKER_TOURNAMENT_PLAYER_METERING === 'off' || coveredByOwnerPlan(userId)) return [];
+    const week = freeWeekRow(userId);
+    let available = balance(userId) + feeCredit(userId);
+    return db.prepare("SELECT id,name,start_at,entrants FROM tournaments WHERE owner_id=? AND private=1 AND COALESCE(play_money,0)=0 AND enabled=1 AND status='registering' AND entrants>0 ORDER BY start_at,id").all(userId)
+      .filter((event) => !week || Date.parse(event.start_at) >= Date.parse(week.expires_at))
+      .map((event) => {
+        const fee_cents = tournamentPlayerFeeCents(event.entrants), short_cents = Math.max(0, fee_cents - available);
+        available = Math.max(0, available - fee_cents);
+        return { id: event.id, name: event.name, start_at: event.start_at, entrants: event.entrants, fee_cents, short_cents };
+      });
+  };
+  /** The free week as anyone may read it before signing up. */
+  const freeWeekOffer = () => ({ ...ORGANIZER_FREE_WEEK, remaining: mode !== 'enforce' ? 0
+    : Math.max(0, ORGANIZER_FREE_WEEK.limit - db.prepare('SELECT COUNT(*) n FROM organizer_free_weeks').get().n) });
   const chargeTournamentEntry = ({ userId, tournamentId, entryKey, totalEntriesSoFar = 1 }) => {
     if (mode !== 'enforce') return { charged: false, replayed: false, fee_cents: 0 };
     return transaction(db, () => {
@@ -734,5 +754,5 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     user(id);
     return db.prepare('SELECT * FROM organizer_billing_ledger WHERE user_id=? ORDER BY id DESC LIMIT 100').all(id);
   }
-  return { startFreeWeek, grantHouse, reverseHouse, welcome, claimWelcome, createPromo, listPromos, claimPromo, stopPromo, wallet, redeemCredit, membershipActive: (id, role) => access(id, role).active, grantEntryFeeCredit, reverseEntryFeeCredit, mode, tariffs: ORGANIZER_TARIFFS, ecosystemTariffs: ECOSYSTEM_TARIFFS, account, credit, reserveCreditRefund, markCreditRefundPaid, cancelCreditRefund, getCreditRefund, listCreditRefunds, setAutoRenew, renewDue, subscribe, squeeze3dAccount, purchaseSqueeze3d, requireMembership, setup, replay, replayTableEdit, cashSession, startCash, canStartCashOnFirstDeal, startCashOnFirstDeal, editCashTable, chargeTournamentEntrants, chargeTournamentEntry, stopCash, tickCash, canDeal, reschedule, history };
+  return { startFreeWeek, grantHouse, reverseHouse, welcome, claimWelcome, createPromo, listPromos, claimPromo, stopPromo, wallet, redeemCredit, membershipActive: (id, role) => access(id, role).active, grantEntryFeeCredit, reverseEntryFeeCredit, mode, tariffs: ORGANIZER_TARIFFS, ecosystemTariffs: ECOSYSTEM_TARIFFS, account, credit, reserveCreditRefund, markCreditRefundPaid, cancelCreditRefund, getCreditRefund, listCreditRefunds, setAutoRenew, renewDue, subscribe, squeeze3dAccount, purchaseSqueeze3d, requireMembership, setup, replay, replayTableEdit, cashSession, startCash, canStartCashOnFirstDeal, startCashOnFirstDeal, editCashTable, chargeTournamentEntrants, chargeTournamentEntry, entrantFeeOutlook, freeWeekOffer, stopCash, tickCash, canDeal, reschedule, history };
 }

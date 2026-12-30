@@ -21,11 +21,11 @@ test('rows run by rank with chips, big blinds and the award for that place', () 
   assert.equal(rows[3].award, '—');
 });
 
-test('play money awards read in chips, bounty events add the bounty, and only the top ten show', () => {
+test('Play Money awards name the unit, bounty events add the bounty, and only the top ten show', () => {
   const many = Array.from({ length: 14 }, (_, i) => ({ rank: i + 1, id: i, nick: 'p' + i, stack: 1000 - i, country: '' }));
   const rows = breakLeaderboardRows({ players: many, payouts, bb: 40, walletKind: 'play_money', formatMoney: money, bounty: true });
   assert.equal(rows.length, 10);
-  assert.equal(rows[0].award, '4,974 chips + Bounty');
+  assert.equal(rows[0].award, '4,974 Play Money + Bounty');
   assert.equal(rows[5].award, 'Bounty');
   assert.equal(rows[0].bbs, '25 BB');
 });
@@ -46,5 +46,7 @@ test('the table shows the popup once per break and closes it with the X', () => 
   const popup = readFileSync(new URL('../src/components/table/BreakLeaderboard.tsx', import.meta.url), 'utf8');
   assert.match(popup, /Players are now on break/);
   assert.match(popup, /aria-label="Close"/);
+  assert.match(popup, /setTimeout\(load, 5000\)/);
+  assert.match(popup, /clearTimeout\(timer\)/);
   assert.match(popup, /dismissed !== breakUntil/);
 });

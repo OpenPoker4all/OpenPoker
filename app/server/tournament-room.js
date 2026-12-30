@@ -68,6 +68,7 @@ export class TournamentRoom {
       && this.tournament.finalTableSeats > seats ? this.tournament.finalTableSeats : null;
     this.finalTable = false;
     this.ops = ops;
+    this.retiredFlights = new Set();
     this.tournament.managed = true;
     this.flights = []; // [{ index, id }] ascending by index
     this.finished = []; // busted players, newest last: { id, nick, place, payout }
@@ -106,6 +107,16 @@ export class TournamentRoom {
     return this.flights.find((f) => f.id === tableId)?.index ?? null;
   }
 
+  redirectFromRetiredFlight(tableId, playerId) {
+    if (!this.retiredFlights.has(tableId)) return null;
+    const table = this.tableOf(playerId);
+    if (!table) return null;
+    return {
+      type: 'table_move', from: tableId, tableId: table.cfg.id, reason: 'redirect',
+      index: this.flightIndexOf(table.cfg.id), stack: table.seatOf(playerId).player.stack,
+    };
+  }
+
   tableOf(playerId) {
     for (const flight of this.flights) {
       const table = this.ops.table(flight.id);
@@ -122,6 +133,7 @@ export class TournamentRoom {
   snapshot({ voidLiveHands = false } = {}) {
     return {
       version: 1,
+      ...(this.retiredFlights.size ? { retiredFlights: [...this.retiredFlights] } : {}),
       ...(this.tournament.goBreak ? {goBreak:{...this.tournament.goBreak}} : {}),
       ...(this.tournament.goFieldSize ? {goFieldSize:this.tournament.goFieldSize,goFinalTable:!!this.goFinalTable} : {}),
       deal: structuredClone(this.deal), dealCooldownUntil: this.dealCooldownUntil,
@@ -221,6 +233,7 @@ export class TournamentRoom {
    */
   restore(snapshot, now = Date.now()) {
     if (!snapshot || snapshot.version !== 1) return false;
+    this.retiredFlights = new Set(snapshot.retiredFlights ?? []);
     if(snapshot.goBreak)this.tournament.goBreak={...snapshot.goBreak};
     if(Number.isSafeInteger(snapshot.goPrizeTableRevision))this.tournament.goPrizeTableRevision=snapshot.goPrizeTableRevision;
     else delete this.tournament.goPrizeTableRevision;
@@ -1802,7 +1815,7 @@ export class TournamentRoom {
       this.tournament.levelStartedAt = before.levelStartedAt;
     }
     for (const old of tables) {
-      if (!stranded.has(old.cfg.id)) this.ops.closeTable(old.cfg.id);
+      if (!stranded.has(old.cfg.id)) this.retireFlight(old.cfg.id);
     }
     const keptIds = new Set([...newTables.map((t) => t.cfg.id), ...stranded]);
     this.flights = this.flights.filter((f) => keptIds.has(f.id));
@@ -2067,6 +2080,7 @@ export class TournamentRoom {
       }
     }
     for (const source of populated.filter((table) => table !== target)) {
+      const occupants = source.occupiedSeats().map(({ player }) => ({ id: player.id, nick: player.nick }));
       for (const player of source.occupiedSeats().map((seat) => seat.player)) {
         if (!this.movePlayer({ playerId: player.id, from: source.cfg.id, to: target.cfg.id,
           targetSeat: freshFinal ? seats.pop() : null }, 'final')) {
@@ -2074,9 +2088,11 @@ export class TournamentRoom {
           return false;
         }
       }
-      this.ops.closeTable(source.cfg.id);
+      this.retireFlight(source.cfg.id, occupants);
     }
-    for (const empty of tables.filter((table) => !populated.includes(table))) this.ops.closeTable(empty.cfg.id);
+    for (const empty of tables.filter((table) => !populated.includes(table))) {
+      this.retireFlight(empty.cfg.id);
+    }
     this.flights = this.flights.filter(f => f.id === target.cfg.id);
     target.holdStart = false;
     this.finalTable = true;
@@ -2150,8 +2166,7 @@ export class TournamentRoom {
         if(!this.movePlayer({playerId:player.id,from:source.cfg.id,to:final.cfg.id},'final'))
           throw Error('Could not seat Go finalist');
       }
-      source.emit({type:'table_break',tableId:source.cfg.id,moved:occupants});
-      this.ops.closeTable(source.cfg.id);
+      this.retireFlight(source.cfg.id, occupants);
     }
     this.flights=this.flights.filter(f=>f.id===final.cfg.id);
     this.goFinalTable=true;this.seats=GO_FINAL_SEATS;
@@ -2246,8 +2261,7 @@ export class TournamentRoom {
       if (!this.movePlayer({ playerId: player.id, from: tableId, to: target.cfg.id }, 'break')) return false;
     }
     // Tell anyone still watching (an unseated observer) before the table goes away.
-    source.emit({ type: 'table_break', tableId, moved: players.map((p) => ({ id: p.id, nick: p.nick })) });
-    return this.closeFlight(tableId);
+    return this.closeFlight(tableId, players.map(({ id, nick }) => ({ id, nick })));
   }
 
   /** Move one player with their stack and connection flags intact. */
@@ -2324,12 +2338,18 @@ export class TournamentRoom {
     return { playerId, from, to, reason, index: this.flightIndexOf(to) };
   }
 
-  closeFlight(tableId) {
+  closeFlight(tableId, moved = []) {
     const table = this.ops.table(tableId);
     if (table?.humans().length) return false; // never strand a human on a closing table
+    this.retireFlight(tableId, moved);
     this.flights = this.flights.filter((flight) => flight.id !== tableId);
-    this.ops.closeTable(tableId);
     return true;
+  }
+
+  retireFlight(tableId, moved = []) {
+    this.retiredFlights.add(tableId);
+    this.ops.table(tableId)?.emit({ type: 'table_break', tableId, moved });
+    this.ops.closeTable(tableId);
   }
 
   closeEmptyFlights() {

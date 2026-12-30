@@ -33,7 +33,7 @@ function transaction(db, fn) {
   catch (error) { db.exec('ROLLBACK'); throw error; }
 }
 
-export function createOrganizerFunding({ db, chips, now = Date.now }) {
+export function createOrganizerFunding({ db, chips, playerSales = true, now = Date.now }) {
   if (!chips || typeof chips.moveInTransaction !== 'function') fail('Organizer chips service is required.', 500);
   db.exec(`
     CREATE TABLE IF NOT EXISTS organizer_credit_prices (organizer_id INTEGER PRIMARY KEY, cents INTEGER NOT NULL CHECK(cents BETWEEN 1 AND 100000));
@@ -68,7 +68,8 @@ export function createOrganizerFunding({ db, chips, now = Date.now }) {
   const reviews = createOrganizerPaymentReviews({ db, now });
   // A free week gives a member's access, so it opens the cashier as membership does.
   const freeWeeks = createClubFreeWeeks({ db, now });
-  const price = id => db.prepare('SELECT cents FROM organizer_credit_prices WHERE organizer_id=?').get(id)?.cents ?? null;
+  // A saved price is kept but not used while chips are not sold, so a request is free.
+  const price = id => !playerSales ? null : db.prepare('SELECT cents FROM organizer_credit_prices WHERE organizer_id=?').get(id)?.cents ?? null;
   const setPrice = (actor, cents) => {
     activeOrganizer(actor); integer(cents, 'unit price', MAX_FEE_CENTS);
     db.prepare('INSERT INTO organizer_credit_prices VALUES (?,?) ON CONFLICT(organizer_id) DO UPDATE SET cents=excluded.cents').run(actor,cents);
@@ -78,7 +79,7 @@ export function createOrganizerFunding({ db, chips, now = Date.now }) {
     JOIN ${membershipSource(db)} b ON b.user_id=u.id AND b.role='organizer' AND b.active=1 AND julianday(b.expires_at)>julianday(?)
     LEFT JOIN organizer_credit_prices p ON p.organizer_id=u.id
     LEFT JOIN organizer_chip_accounts a ON a.organizer_id=u.id AND a.account_key=?
-    WHERE u.banned=0 AND u.deleted_at IS NULL AND (u.id=? OR ${clubAccessSql('u.id', '?')}) ORDER BY u.nick,u.id`).all(stamp(), 'wallet:'+actor, actor, actor, actor, stamp()));
+    WHERE u.banned=0 AND u.deleted_at IS NULL AND (u.id=? OR ${clubAccessSql('u.id', '?')}) ORDER BY u.nick,u.id`).all(stamp(), 'wallet:'+actor, actor, actor, actor, stamp())).map(club => playerSales ? club : { ...club, cents: null });
   const userId = (value) => integer(value, 'userId');
   const activeUser = (id) => db.prepare('SELECT id FROM users WHERE id=? AND banned=0 AND deleted_at IS NULL').get(userId(id));
   const activeOrganizer = (id) => {

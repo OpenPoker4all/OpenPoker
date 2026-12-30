@@ -40,7 +40,8 @@ guaranteed sales.
 
 `DansiDanutz`, `NervixPay` and `Nervix World` are the founding publishers.
 They anchor the catalog and demonstrate every pricing model: monthly
-subscription, request-a-quote services, and per-access club entry.
+subscription, request-a-quote services, and per-access club entry
+(off by default, see `GGPOKER_PAID_CLUB_ENTRY`).
 
 ## Why open source is the strategy, not the threat
 

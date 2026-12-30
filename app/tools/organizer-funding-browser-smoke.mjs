@@ -21,7 +21,7 @@ try {
   const fixtureEnv = sandboxEnvironment('', 'funding-disposable-admin');
   delete fixtureEnv.GGPOKER_DATA;
   srv = await startServer({ env: { ...fixtureEnv,
-    GGPOKER_ORGANIZER_CHIPS: 'enforce', GGPOKER_USAGE_BILLING: 'enforce', GGPOKER_PUBLIC_ORIGIN: `http://127.0.0.1:${webPort}`, ORGANIZER_NERVIXPAY_CONNECTIONS: '{}', NERVIXPAY_CLUB_TOKEN: '', NERVIXPAY_CLUB_MERCHANT_ID: '', NERVIXPAY_API_KEY: '' } });
+    GGPOKER_ORGANIZER_CHIPS: 'enforce', GGPOKER_PLAYER_CHIP_SALES: 'on', GGPOKER_USAGE_BILLING: 'enforce', GGPOKER_PUBLIC_ORIGIN: `http://127.0.0.1:${webPort}`, ORGANIZER_NERVIXPAY_CONNECTIONS: '{}', NERVIXPAY_CLUB_TOKEN: '', NERVIXPAY_CLUB_MERCHANT_ID: '', NERVIXPAY_API_KEY: '' } });
   // startServer allocates the database location; don't override it with the sandbox helper.
   const post = async (route, token, body) => {
     const result = await srv.post(route, { token, body }); assert.equal(result.status, 200, JSON.stringify(result.data)); return result.data;

@@ -55,13 +55,13 @@ test('a connection refused before it opened is tried a few times, then the playe
 
 test('a delayed open from a retired socket cannot mark the table connected or join it', () => {
   const body = source.match(/ws\.onopen = \(\) => \{([\s\S]*?)\n    \};/)[1];
-  const open = compileFunction(body, ['ws', 'wsRef', 'setConnected', 'tableId', 'buyin', 'observe', 'everJoined', 'wasSeatedHere', 'seatParam', 'joinWaitRef', 'window', 'quotedRake', 'setStateIsCurrent']);
+  const open = compileFunction(body, ['ws', 'wsRef', 'setConnected', 'tableId', 'buyin', 'observe', 'everJoined', 'wasSeatedHere', 'seatParam', 'joinWaitRef', 'window', 'quotedRake', 'setStateIsCurrent', 'fromLink']);
   const messages = [], states = [], current = [];
   const ws = {send: raw => messages.push(JSON.parse(raw))};
   const ref = {current: {}};
-  const notify = (observe = false, quotedRake = null, search = '') => open(ws, ref, value => states.push(value), 'fixture', 100, observe, {current:false}, () => false, null, {current:false}, {
+  const notify = (observe = false, quotedRake = null, search = '', fromLink = false) => open(ws, ref, value => states.push(value), 'fixture', 100, observe, {current:false}, () => false, null, {current:false}, {
     location: {href: 'https://example.test/#/table/fixture' + search},
-  }, quotedRake, value => current.push(value));
+  }, quotedRake, value => current.push(value), {current: fromLink});
   notify();
   assert.deepEqual(states, []);
   assert.deepEqual(current, [], 'nor does it touch what the live connection has delivered');
@@ -80,15 +80,18 @@ test('a delayed open from a retired socket cannot mark the table connected or jo
   assert.equal(messages[2].quotedRake, undefined);
   notify(false, null, '?resume=1');
   assert.equal(messages[3].rejoin, true, 'login on a fresh device must never request another buy-in');
+  notify(false, null, '?buyin=100', true);
+  assert.equal(messages[4].rejoin, true, 'a page loaded on a table link watches, or returns to a seat already held, and never buys in');
+  assert.equal(messages[0].rejoin, false, 'a table chosen in the lobby still buys in');
 });
 
 test('a watch link stops asking to watch once this tab took a seat there', () => {
   const body = source.match(/ws\.onopen = \(\) => \{([\s\S]*?)\n    \};/)[1];
-  const open = compileFunction(body, ['ws', 'wsRef', 'setConnected', 'tableId', 'buyin', 'observe', 'everJoined', 'wasSeatedHere', 'seatParam', 'joinWaitRef', 'window', 'quotedRake', 'setStateIsCurrent']);
+  const open = compileFunction(body, ['ws', 'wsRef', 'setConnected', 'tableId', 'buyin', 'observe', 'everJoined', 'wasSeatedHere', 'seatParam', 'joinWaitRef', 'window', 'quotedRake', 'setStateIsCurrent', 'fromLink']);
   const joinSent = (seated) => {
     const sent = [], ws = { send: (raw) => sent.push(JSON.parse(raw)) };
     open(ws, { current: ws }, () => {}, 'fixture', 0, true, { current: true }, () => seated, null, { current: false },
-      { location: { href: 'https://example.test/#/table/fixture?observe=1' } }, null, () => {});
+      { location: { href: 'https://example.test/#/table/fixture?observe=1' } }, null, () => {}, { current: false });
     return sent[0];
   };
   assert.equal(joinSent(false).observe, true, 'a visitor who only watches keeps watching after a dropped connection');

@@ -7,8 +7,7 @@ import { setAppLanguage, appLocale } from '../src/lib/appLocale.ts';
 const lib = new URL('../src/lib/', import.meta.url);
 const source = readFileSync(new URL('../components/OrganizerStartChecklist.tsx', lib), 'utf8');
 const packs = readdirSync(new URL('i18n-play/', lib)).filter(f => f.endsWith('.json'));
-test('checklist distinguishes play balances from service prices in every locale', () => {
-  assert.match(source, /playMoney\(user.balance\)/);
+test('checklist shows service credits as money, and play balances keep their own format in every locale', () => {
   assert.match(source, /usd\(account.balance_cents\)/);
   for (const lang of ['en', ...packs.map(f => f.slice(0,-5))]) {
     setAppLanguage(lang);

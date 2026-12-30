@@ -1,6 +1,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api, money, AdminTransactionFilters, AdminTransactionRow } from '../lib/api';
+import { api, AdminTransactionFilters, AdminTransactionRow } from '../lib/api';
 import { useApp } from '../lib/store';
+import { walletAmount, walletName } from '../lib/timelineText';
 import { LogPager } from './admin/Pager';
 
 const LIMIT_OPTIONS = [50, 100, 300, 500, 1000] as const;
@@ -85,8 +86,8 @@ export function AdminTransactions() {
             {(rows ?? []).map((t) => (
               <tr key={t.id}>
                 <td>{t.id}</td><td>{t.nick || t.login || t.user_id}</td><td style={{ textTransform: 'capitalize' }}>{kindLabel(t.kind)}</td>
-                <td>{t.currency}</td><td style={{ color: t.amount >= 0 ? '#7fe0a0' : '#ff9a9a' }}>{money(t.amount)}</td>
-                <td>{money(t.balance_after)}</td><td className="muted">{t.memo}</td><td className="muted">{t.created_at}</td>
+                <td>{walletName(t.currency)}</td><td style={{ color: t.amount >= 0 ? '#7fe0a0' : '#ff9a9a' }}>{walletAmount(t.currency, t.amount)}</td>
+                <td>{t.balance_after == null ? '—' : walletAmount(t.currency, t.balance_after)}</td><td className="muted">{t.memo}</td><td className="muted">{t.created_at}</td>
               </tr>
             ))}
             {rows && !rows.length && (

@@ -87,8 +87,8 @@ try {
   }
  }
  await page.goto(sandbox.url+'/#/organiser');await page.waitForSelector('.ow-tabs');
- await select('transfers');await page.type('input[aria-label="Cash Chips for buyback"]','1');
- await select('how-it-works');await select('transfers');assert.equal(await page.$eval('input[aria-label="Cash Chips for buyback"]',n=>n.value),'1','Tab switching preserves transfer drafts');
+ await select('transfers');await page.type('input[name="transfer-user"]','1');
+ await select('how-it-works');await select('transfers');assert.equal(await page.$eval('input[name="transfer-user"]',n=>n.value),'1','Tab switching preserves transfer drafts');
  await page.reload();await page.waitForSelector('.ls',{hidden:true});await page.waitForSelector('.ow-tabs a[aria-current]');assert.equal(await page.$eval('.ow-tabs a[aria-current]',n=>n.textContent),'Transfers');
  // Activate only the disposable membership fixture to exercise the real club APIs.
  writeFixture(dataDir,db=>{db.prepare("INSERT INTO organizer_billing_memberships(user_id,role,active,expires_at) VALUES(?,'organizer',1,?) ON CONFLICT(user_id,role) DO UPDATE SET active=1,expires_at=excluded.expires_at").run(owner.user.id,new Date(Date.now()+86400000).toISOString());});
@@ -172,6 +172,6 @@ try {
  checks.push('Profile saved, member approved and shared club link opens the correct club');
  assert.deepEqual(financialRequests,[],'Browsing, saving profile and approving entry must not debit credits');
  const after=await request('/api/marketplace/billing/me',owner.token);assert.equal(after.balance_cents,before.balance_cents);assert.deepEqual(after.ledger,before.ledger);
- const guest=await browser.newPage();await guest.evaluateOnNewDocument(()=>{localStorage.removeItem('ggpoker.token');localStorage.setItem('ggpoker.guest','1');sessionStorage.setItem('ggpoker.entered','1');localStorage.setItem('ggpoker.welcomeSeen','1');});await guest.goto(sandbox.url+'/#/organiser');await guest.waitForFunction(()=>document.body.textContent.includes('Sign in to open this workspace'));assert.equal(await guest.$('.ow-workspace'),null);
+ const guest=await browser.newPage();await guest.evaluateOnNewDocument(()=>{localStorage.removeItem('ggpoker.token');localStorage.setItem('ggpoker.guest','1');sessionStorage.setItem('ggpoker.entered','1');localStorage.setItem('ggpoker.welcomeSeen','1');});await guest.goto(sandbox.url+'/#/organiser');await guest.waitForFunction(()=>document.body.textContent.includes('Sign in to open this workspace'));assert.equal(await guest.$('.ow-tabs'),null,'A guest reads the offer, not the workspace');await guest.waitForFunction(()=>document.querySelector('.oo h1')?.textContent==='Run your own poker club');
  assert.deepEqual(errors,[]);await writeFile(path.join(artifacts,'results.json'),JSON.stringify({checks,errors,financialRequests},null,2));console.log(JSON.stringify({ok:true,checks:checks.length,artifacts}));
 }finally{await browser?.close();await sandbox.close();}

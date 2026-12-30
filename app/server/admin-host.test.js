@@ -169,6 +169,20 @@ test('a damaged report is treated as no report', (t) => {
   }
 });
 
+test('a busy database delays the release counts instead of stopping the server', (t) => {
+  const db = new DatabaseSync(':memory:');
+  const health = createReleaseHealth({ db, commit: 'a'.repeat(40) });
+  const log = t.mock.method(console, 'error', () => {});
+  health.count(200);
+  db.exec("CREATE TRIGGER busy BEFORE UPDATE ON release_health BEGIN SELECT RAISE(ABORT,'database is locked'); END");
+  health.save();
+  assert.equal(log.mock.callCount(), 1);
+  db.exec('DROP TRIGGER busy');
+  health.count(500);
+  health.save();
+  assert.deepEqual([health.list()[0].requests, health.list()[0].errors], [2, 1]);
+});
+
 test('failed requests are counted for the release that answered them', () => {
   const db = new DatabaseSync(':memory:');
   const first = createReleaseHealth({ db, commit: OLD });

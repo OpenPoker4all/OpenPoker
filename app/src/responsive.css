@@ -362,6 +362,9 @@ body.electron .app-window::before { display: none; }
 .quick-balances > div { padding: 8px 10px; border: 1px solid rgba(216,177,95,.14); border-radius: 8px; background: rgba(255,255,255,.03); }
 .quick-balances small { display: block; color: #829087; font-size: 9px; letter-spacing: .6px; text-transform: uppercase; white-space: nowrap; }
 .quick-balances b { display: block; color: #f1dcae; font-size: 14px; margin-top: 3px; font-variant-numeric: tabular-nums; }
+.quick-upgrade { display: grid; gap: 10px; margin: 12px 0; padding: 12px; border: 1px solid #77613c; border-radius: 10px; background: #1b1610; }
+.quick-upgrade p { margin: 0; color: #e4dace; font-size: 12.5px; line-height: 1.45; }
+.quick-upgrade button { height: 42px; border-radius: 8px; background: linear-gradient(#c02535, #941a26); color: #fff; font-weight: 800; }
 .quick-cashier { width: 100%; height: 42px; border-radius: 8px; background: linear-gradient(180deg, #d8b15f, #9c7422); color: #1a1204; font-weight: 800; letter-spacing: .5px; }
 .quick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin: 12px 0; }
 .quick-grid button { min-height: 54px; border-radius: 8px; border: 1px solid rgba(216,177,95,.13); background: rgba(255,255,255,.035); color: #d9ded9; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; }
@@ -397,7 +400,7 @@ body.electron .app-window::before { display: none; }
 }
 .currency-row b { color: #eee9dc; font-size: 12.5px; }
 .currency-row.coin b { color: #f0c96a; }
-.currency-row span::before {
+.currency-row > span::before {
   content: ''; display: inline-block; width: 5px; height: 5px; border-radius: 50%;
   background: rgba(216,177,95,.5); margin-right: 6px; vertical-align: middle;
 }

@@ -20,7 +20,7 @@ function bigBlinds(chips: number, bb: number) {
  * Null for an unknown currency, so no price is ever shown in a currency nobody charges.
  */
 export function formatReloadPrice(amount: number, currency: string | null | undefined, formatMoney: FormatMoney, withUnit = true) {
-  if (currency === 'PLAY') return withUnit ? `${chipCount(amount)} chips` : chipCount(amount);
+  if (currency === 'PLAY') return withUnit ? `${chipCount(amount)} Play Money` : chipCount(amount);
   if (currency === 'USD') return formatMoney(amount);
   return null;
 }
@@ -90,7 +90,7 @@ export function addonAnswerKey(userId: number | string, tournamentId: string, br
 
 /** The corner pill: the chips added, then the fee, so neither reads as the other. */
 export function addonPillLabel(chips: number, price: number, currency: string | null | undefined, formatMoney: FormatMoney) {
-  const fee = formatReloadPrice(price, currency, formatMoney, false);
+  const fee = formatReloadPrice(price, currency, formatMoney);
   return fee == null ? null : `Add-on ${chipCount(chips)} chips · Fee ${fee}`;
 }
 

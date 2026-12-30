@@ -3,6 +3,12 @@ import { appLocale } from './appLocale.ts';
 // computed on the server (OpenPlayers rule, server/tournament.js); the client only
 // formats what the server sends, so the numbers can never drift.
 
+export function prizeAmount(value: number, walletKind: string | undefined, formatMoney: (n: number) => string) {
+  if (walletKind === 'organizer_chips') return value.toLocaleString(appLocale()) + ' Cash Chips';
+  if (walletKind === 'play_money') return value.toLocaleString(appLocale()) + ' Play Money';
+  return formatMoney(value);
+}
+
 export interface PayoutRow {
   place: number;
   amount: number;
@@ -179,7 +185,7 @@ export function tablePrizeText(
   const tickets = satelliteTicketsLabel(tournament.payouts || [], tournament.playersLeft);
   if (tickets) return tickets;
   const pool = Number(tournament.prizePool) || 0;
-  return walletKind === 'play_money' ? `${pool.toLocaleString(appLocale())} chips` : formatMoney(pool);
+  return prizeAmount(pool, walletKind, formatMoney);
 }
 
 /** The smallest prize still paid: its ticket or amount. Null while there is nothing to win. */

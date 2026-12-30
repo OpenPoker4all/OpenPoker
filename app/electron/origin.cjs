@@ -131,11 +131,12 @@ function hasGamingoReturnCsp(responseHeaders) {
 }
 
 /** Apply the strict app CSP only to responses from the app's own origin; keep iframe CSPs intact. */
-function applyAppCspHeaders(responseHeaders, requestUrl, appUrl, csp) {
+function applyAppCspHeaders(responseHeaders, requestUrl, appUrl, csp, keepServerPolicy = false) {
   if (!isAllowedAppUrl(requestUrl, appUrl)) return responseHeaders;
   if (isGamingoReturnEndpoint(requestUrl, appUrl) && hasGamingoReturnCsp(responseHeaders)) {
     return responseHeaders;
   }
+  if (keepServerPolicy && Object.keys(responseHeaders || {}).some((key) => key.toLowerCase() === "content-security-policy")) return responseHeaders;
   const next = { ...(responseHeaders || {}) };
   for (const key of Object.keys(next)) {
     if (key.toLowerCase() === "content-security-policy") delete next[key];

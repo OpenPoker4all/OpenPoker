@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createOrganizerChipRoutes } from './organizer-chip-routes.js';
 
-function fixture(mode = 'enforce') {
+function fixture(mode = 'enforce', playerSales = true) {
   const calls = [], reply = [];
   const chips = new Proxy({ account: () => [], purchase: (x) => (calls.push(['purchase', x]), x), transfer: (x) => (calls.push(['transfer', x]), x) }, { get: (target, key) => target[key] });
   const events = {
@@ -11,7 +11,7 @@ function fixture(mode = 'enforce') {
     issueTicket: (x) => (calls.push(['issue', x]), x), transferTicket: (x) => (calls.push(['ticket-transfer', x]), x), redeemTicket: (x) => (calls.push(['redeem', x]), x),
     requestBuyback: (x) => (calls.push(['buyback', x]), x), acceptBuyback: (x) => (calls.push(['accept', x]), x), reportBuyback: (x) => (calls.push(['report', x]), x), confirmBuyback: (x) => (calls.push(['confirm', x]), x), cancelBuyback: (x) => (calls.push(['cancel', x]), x), rejectBuyback: (x) => (calls.push(['reject', x]), x),
   };
-  const route = createOrganizerChipRoutes({ chips, events, billing: { account: () => ({ balance_cents: 0 }) }, mode,
+  const route = createOrganizerChipRoutes({ chips, events, billing: { account: () => ({ balance_cents: 0 }) }, mode, playerSales,
     json: (_res, status, data) => reply.push({ status, data }), requireUser: () => ({ id: 7 }), readBody: async (req) => req.body });
   const call = async (path, body = undefined, method = body === undefined ? 'GET' : 'POST') => { reply.length = 0; await route({ method, body }, {}, new URL(`http://test${path}`)); return reply[0]; };
   return { calls, call };

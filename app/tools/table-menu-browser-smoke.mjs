@@ -36,10 +36,12 @@ try {
       set onmessage(handler) {
         if(!this.isFixtureTable || handler == null){super.onmessage=handler;return;}
         window.injectTable=message=>handler.call(this,new MessageEvent('message',{data:JSON.stringify(message)}));
-        super.onmessage=event=>{const m=JSON.parse(event.data);if(m.type==='state'||m.type==='state_patch')window.menuState=this.readState(m);if(m.type==='error')window.menuError=m.error;if(!window.fixtureActive)handler.call(this,event);};
+        super.onmessage=event=>{const m=JSON.parse(event.data);if(m.type==='state'||m.type==='state_patch')window.menuState=this.readState(m),window.menuStack=window.menuState.players?.find(p=>p.isMe)?.stack??window.menuStack;if(m.type==='error')window.menuError=m.error;if(!window.fixtureActive)handler.call(this,event);};
       }
     };
   },account.token);
+  // A page loaded straight on a table address only watches; the buy-in counts once the app is open.
+  await page.goto(sandbox.url+'/');
   await page.goto(sandbox.url+'/#/table/'+encodeURIComponent(table.id)+'?buyin=100');
   await page.waitForFunction(()=>typeof window.injectTable==='function');
   await page.waitForSelector('.ls-content:not([inert])');
@@ -77,9 +79,17 @@ try {
   assert.equal(await page.$eval('.table-menu-btn',n=>getComputedStyle(n).webkitTapHighlightColor),'rgba(0, 0, 0, 0)');
   const controls=await page.$$eval('.table-menu button',bs=>bs.map(b=>({text:b.textContent.trim(),disabled:b.disabled})));
   await writeFile(path.join(artifacts,'menu-controls.json'),JSON.stringify({controls,errors},null,2));
+  // The page leaves with the seat, so its closed connection cannot report it: the server's balance does.
+  const money=async()=>{const r=await fetch(sandbox.api+'/api/me',{headers:{authorization:`Bearer ${account.token}`}});const d=await r.json();return Number((d.user??d).balance);};
+  const seatedBalance=await money();
   await menu('Leave table after this hand');
   await page.evaluate(()=>{window.menuFold=setInterval(()=>{const s=window.menuState,p=s?.players.find(p=>p.isMe);if(p&&s.actor===p.id)window.menuSocket.send(JSON.stringify({type:'action',tableId:s.id,action:'fold',amount:0,handNo:s.handNo,turnNo:s.turnNo}));},200);});
-  await page.waitForFunction(()=>!window.menuState.players.some(p=>p.isMe),{timeout:60000});
+  await page.waitForFunction(()=>location.hash==='#/',{timeout:60000});
+  const stack=await page.evaluate(()=>window.menuStack);
+  assert.ok(stack>0);
+  assert.equal(await money(),seatedBalance+stack,'leaving pays the stack back');
+  await new Promise(resolve=>setTimeout(resolve,1500));
+  assert.equal(await money(),seatedBalance+stack,'and pays it once');
   await page.evaluate(()=>clearInterval(window.menuFold));
   console.log('PASS leave-after-hand releases the seat');
   assert.deepEqual(errors,[]);

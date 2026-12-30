@@ -11,6 +11,8 @@ import { ensureCurrentVersion } from '../lib/versionCheck';
 import { useIsPhone } from '../lib/useIsPhone';
 import { LoginHero } from '../components/login/LoginHero';
 import { isTableDestination, marketplaceAuthDestination, signInJoinsClub } from '../lib/entryRoute';
+import { accountIdentity } from '../lib/accountHub';
+import { MIN_PASSWORD_LENGTH, signupNames } from '../lib/signupNames';
 import { landingRoute } from '../lib/phoneNav';
 import { appOfferCaption, detectPlatform, isStandalone } from '../lib/install';
 import { InstallApp } from './InstallApp';
@@ -56,14 +58,17 @@ const GlobeIcon = () => (
 );
 
 export function Login() {
-  const { login, register, navigate, toast, brand, demoAccount, enterGuest, route } = useApp();
+  const { login, register, navigate, toast, brand, demoAccount, enterGuest, route, user } = useApp();
+  // A guest already has an account to go back to: entering again would swap it for an empty one.
+  const isGuest = Boolean(user?.is_guest);
+  const guestLabel = isGuest ? 'Continue as guest' : 'Play as guest';
   const { lang, setLang, languages } = useI18n();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   // Phones open on a splash (logo, Join, Log in); the form shows after a choice.
   const isPhone = useIsPhone();
   const playAsGuest = async () => {
     const target = marketplaceAuthDestination(route);
-    const entered = await enterGuest();
+    const entered = isGuest || await enterGuest();
     // A table needs an account even to watch, so a visitor who can only browse goes to the lobby.
     const reachable = entered || !isTableDestination(target) ? target : null;
     navigate(reachable ?? landingRoute(isPhone, route));
@@ -76,11 +81,11 @@ export function Login() {
     try { return localStorage.getItem('ggpoker.rememberLogin') || ''; } catch { return ''; }
   });
   const [password, setPassword] = useState('');
-  const [nick, setNick] = useState('');
   const [email, setEmail] = useState('');
   const [remember, setRemember] = useState(() => {
     try { return localStorage.getItem('ggpoker.remember') !== '0'; } catch { return true; }
   });
+  const [returning] = useState(() => loginId !== '');
   const [showPw, setShowPw] = useState(false);
   const [err, setErr] = useState('');
   const [lock, setLock] = useState<AccountLock | null>(null);
@@ -89,8 +94,11 @@ export function Login() {
   const [helpOpen, setHelpOpen] = useState(false);
   const [legal, setLegal] = useState<null | 'terms' | 'privacy'>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
+  const errorRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => { setErr(''); }, [mode]);
+  // The phone keyboard and a long form can hide the message; without it the button seems to do nothing.
+  useEffect(() => { if (err) errorRef.current?.scrollIntoView({ block: 'center' }); }, [err]);
   useEffect(() => {
     if (!langOpen) return;
     const close = (e: MouseEvent) => {
@@ -118,19 +126,24 @@ export function Login() {
     const pw = password;
     setErr('');
     if (!id || !pw) { setErr('Enter your account ID and password.'); return; }
+    const names = mode === 'register' ? signupNames(id) : null;
+    if (mode === 'register' && !names) { setErr('Use 3 to 20 letters (A–Z), digits or spaces. Dots, dashes and underscores work too.'); return; }
+    if (names && pw.length < MIN_PASSWORD_LENGTH) { setErr('Password must be at least 6 characters'); return; }
     saveLoginId(id);
     setBusy(true);
     try {
       const current = await ensureCurrentVersion();
       if (!current) return; // the page is being replaced
-      if (mode === 'login') {
+      if (!names) {
         await login(id, pw);
         sound.play('coin');
         toast({ kind: 'success', title: 'Welcome back', body: 'Good luck at the tables!' });
       } else {
-        await register({ login: id, nick: nick.trim() || id, password: pw, email });
+        const kept = await register({ ...names, password: pw, email });
         sound.play('coin');
-        toast({ kind: 'reward', title: 'Welcome bonus credited', body: 'Your play balance is ready.' });
+        toast(kept
+          ? { kind: 'reward', title: 'Account created', body: 'Your chips, tickets and progress came with you.' }
+          : { kind: 'reward', title: 'Welcome bonus credited', body: 'Your play balance is ready.' });
       }
     } catch (e: any) {
       if (e.lock) setLock(e.lock);
@@ -156,20 +169,23 @@ export function Login() {
   const registering = mode === 'register';
   const openHelp = () => { setHelpOpen(true); sound.play('click', { volume: .4 }); };
 
-  const directLogin = route.startsWith('/login?') && new URLSearchParams(route.split('?')[1]).get('form') === 'login';
+  const requestedForm = route.startsWith('/login?') ? new URLSearchParams(route.split('?')[1]).get('form') : null;
+  const directForm = requestedForm === 'login' || requestedForm === 'register' ? requestedForm : null;
   useEffect(() => {
-    if (!directLogin) return;
-    setMode('login');
+    if (!directForm) return;
+    setMode(directForm);
     cardRef.current?.querySelector<HTMLInputElement>('#login-id')?.focus();
-  }, [directLogin]);
-  const splash = isPhone && !phoneForm && !directLogin;
+  }, [directForm]);
+  const splash = isPhone && !phoneForm && !directForm;
+  // Nobody has logged in on this device and no link asks for an account: "Welcome back" would greet a stranger.
+  const newcomer = !splash && !isPhone && !registering && !directForm && !signInJoinsClub(route) && !returning;
   const joiningClub = signInJoinsClub(route);
   const openPhoneForm = (next: 'login' | 'register') => { switchMode(next); setPhoneForm(true); sound.play('click', { volume: .4 }); };
 
   if (showInstall) return <InstallApp onClose={() => setShowInstall(false)} />;
 
   return (
-    <div className={'login2' + (splash ? ' login2-splash' : '')}>
+    <div className={'login2' + (splash ? ' login2-splash' : ' login2-form')}>
       <h1 className="login2-sr">Play free poker, explore clubs and discover plugins.</h1>
 
       <header className="login2-top">
@@ -201,7 +217,7 @@ export function Login() {
           <p className="login2-splash-tag">Free poker · No signup needed</p>
           {joiningClub && <p className="login2-club-note" role="status">Log in or create a free account to join this club.</p>}
           <div className="login2-splash-actions">
-            <button type="button" className="login2-splash-guest" onClick={playAsGuest}><BrowserSurface />Play as guest</button>
+            <button type="button" className="login2-splash-guest" onClick={playAsGuest}><BrowserSurface />{guestLabel}</button>
             <button type="button" className="login2-splash-login" onClick={() => openPhoneForm('login')}>Log in</button>
             <button type="button" className="login2-splash-join" onClick={() => openPhoneForm('register')}>Create account</button>
           </div>
@@ -220,46 +236,31 @@ export function Login() {
 
 
       <div className="login2-side">
-        <div className="login2-card" ref={cardRef}>
+        <div className={'login2-card' + (newcomer ? ' login2-newcomer' : '')} ref={cardRef}>
           <div className="login2-tabs" role="tablist" aria-label="Account access">
             <button role="tab" aria-selected={!registering} className={!registering ? 'on' : ''} onClick={() => switchMode('login')}>Log in</button>
             <button role="tab" aria-selected={registering} className={registering ? 'on' : ''} onClick={() => switchMode('register')}>Create account</button>
           </div>
 
           <div className="login2-head">
-            <h2>{registering ? 'Create your account' : 'Welcome back'}</h2>
-            <p>{joiningClub ? 'Log in or create a free account to join this club.' : registering ? 'Start with free demo games. Organizer services are separate.' : 'Play free as a guest or log in to join a club.'}</p>
+            <h2>{registering ? 'Create your account' : newcomer ? 'Play now' : 'Welcome back'}</h2>
+            <p>{joiningClub ? 'Log in or create a free account to join this club.' : registering && isGuest ? accountIdentity(user).upgradeCopy : registering ? 'Start with free demo games. Organizer services are separate.' : 'Play free as a guest or log in to join a club.'}</p>
           </div>
 
-          {err && <div className="login2-error" role="alert">{err}</div>}
+          {newcomer && <>
+            <button type="button" className="login2-guest login2-guest-lead" onClick={playAsGuest}><BrowserSurface />{guestLabel}</button>
+            <div className="login2-sep"><span>or</span></div>
+          </>}
 
           <form onSubmit={submit}>
             <div className="login2-field">
-              <label htmlFor="login-id">Account ID or nickname</label>
+              <label htmlFor="login-id">{registering ? 'Nickname' : 'Account ID or nickname'}</label>
               <div className="login2-input">
                 <UserIcon />
-                <input id="login-id" value={loginId} onChange={(e) => setLoginId(e.target.value)} autoFocus autoComplete="username" placeholder="Your OpenPlayers.Live ID" required />
+                <input id="login-id" value={loginId} onChange={(e) => setLoginId(e.target.value)} autoFocus autoComplete="username" autoCapitalize="none" placeholder={registering ? 'Pick a nickname' : 'Your OpenPlayers.Live ID'} aria-describedby={registering ? 'signup-name-rule' : undefined} required />
               </div>
+              {registering && <p className="login2-rule" id="signup-name-rule">Shown at the tables. You also log in with it.</p>}
             </div>
-
-            {registering && (
-              <>
-                <div className="login2-field">
-                  <label htmlFor="login-nick">Nickname at the tables</label>
-                  <div className="login2-input">
-                    <UserIcon />
-                    <input id="login-nick" value={nick} onChange={(e) => setNick(e.target.value)} autoComplete="nickname" placeholder="Pick a nickname" />
-                  </div>
-                </div>
-                <div className="login2-field">
-                  <label htmlFor="login-email">Email <span className="login2-hint">optional</span></label>
-                  <div className="login2-input">
-                    <MailIcon />
-                    <input id="login-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="you@example.com" />
-                  </div>
-                </div>
-              </>
-            )}
 
             <div className="login2-field">
               <label htmlFor="login-password">Password</label>
@@ -273,13 +274,25 @@ export function Login() {
                   onChange={(e) => setPassword(e.target.value)}
                   autoComplete={registering ? 'new-password' : 'current-password'}
                   placeholder="••••••••"
+                  aria-describedby={registering ? 'signup-password-rule' : undefined}
                   required
                 />
                 <button type="button" className="login2-eye" aria-label={showPw ? 'Hide password' : 'Show password'} onClick={() => setShowPw((v) => !v)}>
                   <EyeIcon off={showPw} />
                 </button>
               </div>
+              {registering && <p className="login2-rule" id="signup-password-rule">At least 6 characters</p>}
             </div>
+
+            {registering && (
+              <div className="login2-field">
+                <label htmlFor="login-email">Email <span className="login2-hint">optional</span></label>
+                <div className="login2-input">
+                  <MailIcon />
+                  <input id="login-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="you@example.com" />
+                </div>
+              </div>
+            )}
 
             {!registering && (
               <div className="login2-row">
@@ -292,6 +305,8 @@ export function Login() {
               </div>
             )}
 
+            {/* Beside the button that was pressed: above the form it is off a phone's screen. */}
+            {err && <div className="login2-error" role="alert" ref={errorRef}>{err}</div>}
             <button className="login2-cta" disabled={busy}>
               <BrowserSurface />
               {busy ? 'Please wait…' : registering ? 'Create account & play' : 'Log in'}
@@ -299,9 +314,10 @@ export function Login() {
             </button>
           </form>
 
-          <div className="login2-sep"><span>or</span></div>
-
-          <button type="button" className="login2-guest" onClick={playAsGuest}>Play as guest</button>
+          {!newcomer && <>
+            <div className="login2-sep"><span>or</span></div>
+            <button type="button" className="login2-guest" onClick={playAsGuest}>{guestLabel}</button>
+          </>}
 
           {demoAccount && (
             <button type="button" className="login2-demo" onClick={seed}>Use demo account (DansiDanutz)</button>
@@ -333,7 +349,7 @@ export function Login() {
             {legal === 'terms' ? (
               <>
                 <p>Free demo balances have no cash value and cannot be converted into organizer Cash Chips. Paid platform services, when enabled, use separate service credits and explicitly renewed memberships.</p>
-                <p>Organizer Cash Chips work only in that organizer's games and tickets. Organizers set their own player payment and buyback terms. Any external buyback payment is the organizer's responsibility; the platform does not execute or guarantee it.</p>
+                <p>Organizer Cash Chips work only in that organizer's games and tickets. They have no cash value. Organizers may not sell them, lend them for money, buy them back or pay prizes for them, here or anywhere else. A club that breaks this rule can be closed.</p>
                 <p>NervixPay service-credit funding is manually verified before crediting your account. Keep your order receipt and contact Support about missing credits, incorrect payments or refund requests. Funding does not automatically activate or renew a membership.</p>
                 <p>You must be 18 or older to play. The casino games are for adults and use the same play money.</p>
                 <p>Play is for entertainment. Abuse, collusion or automated play can end a session. Play responsibly.</p>
@@ -341,7 +357,7 @@ export function Login() {
             ) : (
               <>
                 <p>We store your nickname, login, hashed password, game history and device preferences to run the game and keep your session secure.</p>
-                <p>For paid services we store account-linked credit amounts, provider receipt references and billing history. Organizer chip transfers, tickets and buyback records are retained for reconciliation. A NervixPay checkout receives the account reference shown before you open it; any receipt details you enter there are processed by NervixPay. We do not request your wallet private keys.</p>
+                <p>For paid services we store account-linked credit amounts, provider receipt references and billing history. Organizer chip transfers, tickets and earlier buyback records are retained for reconciliation. A NervixPay checkout receives the account reference shown before you open it; any receipt details you enter there are processed by NervixPay. We do not request your wallet private keys.</p>
                 <p>Contact Support about your data or deletion requests. Financial and reconciliation records may need to remain available after account closure.</p>
               </>
             )}

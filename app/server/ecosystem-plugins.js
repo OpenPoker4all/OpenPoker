@@ -325,7 +325,7 @@ export const ECOSYSTEM_PLUGINS = Object.freeze([
   ...CASINO_MARKETPLACE_PLUGINS.map(casinoOriginal),
 ]);
 
-export function ecosystemSnapshot({ commerce = null } = {}) {
+export function ecosystemSnapshot({ commerce = null, hiddenProducts = [] } = {}) {
   let offersByProduct = new Map();
   if (commerce && typeof commerce.listOfferAvailability === 'function') {
     for (const item of commerce.listOfferAvailability()) {
@@ -340,7 +340,7 @@ export function ecosystemSnapshot({ commerce = null } = {}) {
       play_money_default: true,
     },
     tariffs: ECOSYSTEM_TARIFFS,
-    founding_creators: FOUNDING_CREATORS,
+    founding_creators: FOUNDING_CREATORS.map((creator) => ({ ...creator, plugins: creator.plugins.filter((id) => !hiddenProducts.includes(id)) })),
     plugins: ECOSYSTEM_PLUGINS.map((plugin) => {
       const liveOffer = offersByProduct.get(plugin.id) || null;
       return {

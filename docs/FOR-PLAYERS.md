@@ -8,9 +8,11 @@ happens when you join a club.
 ## Start playing
 
 1. Open [OpenPlayers.live](https://openplayers.live) and create an account, or enter as a guest.
+   A guest who creates an account later keeps their chips, tickets and progress.
 2. Choose a game. New accounts receive Play Money, and the Cashier has free reloads if you run
    out, so there is nothing to buy.
 3. In the poker lobby, press **Seat me** to join a table or **Watch** to look first.
+   On a phone, **Play now** at the top of the Poker tab takes you straight to a chair.
 
 The site works in a phone or computer browser, and you can install it as an app.
 
@@ -39,14 +41,13 @@ The two never mix, and one club's Cash Chips cannot be used in another club.
 Clubs are private communities run by independent organizers.
 
 1. Open **Organizers** and choose a club, or follow a link the organizer sent you.
-2. Ask to join. The organizer approves members. Some clubs charge an entry fee, shown before you
-   pay.
+2. Ask to join. The organizer approves members. Joining is free.
 3. Once you are in, the club page lists its tables and tournaments.
 
 The organizer can send you Cash Chips for the club's games, and you can return unused chips from
 your wallet. The label beside them, such as `PTS`, is chosen by the club and does not give them a
-cash value. Any payment between you and an organizer is between the two of you: OpenPlayers does
-not carry it out or guarantee it.
+cash value. They are free: you cannot buy them, borrow them for money or
+exchange them for money, and an organizer may not ask you to.
 
 Each club cash table has a permanent Table ID, tied to its blinds, buy-in and rake. An organizer
 who changes those settings gets a new ID, so the terms cannot change silently.

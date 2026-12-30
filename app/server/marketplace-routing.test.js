@@ -10,6 +10,13 @@ test('clean marketplace and owner URLs survive a direct visit or refresh', () =>
   assert.equal(resolveEntryRoute('', '/admin', '?section=users', '/'), '/admin?section=users');
 });
 
+test('player pages open from a typed address, while tables and unknown addresses do not', () => {
+  for (const path of ['/tournaments', '/casino', '/slots', '/support', '/rewards', '/cashier']) assert.equal(resolveEntryRoute('', path, '', '/'), path);
+  assert.equal(resolveEntryRoute('', '/tournaments/', '?id=cup', '/'), '/tournaments?id=cup');
+  assert.equal(resolveEntryRoute('', '/table/holdem-1', '?buyin=100', '/'), '/');
+  assert.equal(resolveEntryRoute('', '/no-such-page', '', '/'), '/');
+});
+
 test('explicit hash navigation wins over the clean URL, including login and game routes', () => {
   assert.equal(resolveEntryRoute('#/login?returnTo=marketplace', '/marketplace', '', '/'), '/login?returnTo=marketplace');
   assert.equal(resolveEntryRoute('#/table/holdem-1', '/marketplace', '', '/'), '/table/holdem-1');
@@ -93,7 +100,7 @@ test('a shared table link keeps its table through guest entry, log in and sign-u
 
 test('a visitor who could not get a guest account is not sent to a table that needs one', () => {
   const login = readFileSync(new URL('../src/pages/Login.tsx', import.meta.url), 'utf8');
-  assert.match(login, /const entered = await enterGuest\(\);/);
+  assert.match(login, /const entered = isGuest \|\| await enterGuest\(\);/);
   assert.match(login, /entered \|\| !isTableDestination\(target\) \? target : null/);
 });
 

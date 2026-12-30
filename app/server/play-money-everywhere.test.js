@@ -1,7 +1,7 @@
 // Play Money never carries a "$". The 2026-12-06 check of the train build still showed
 // "Call $20.00", "$2,000.00" stacks and "$10.00/$20.00" on every Play Money cash table.
-// Player screens format amounts with playMoney(); only the admin (which also shows real
-// NervixPay funding) and the helpers themselves may use the dollar formatter money().
+// Every screen, Admin included, formats Play Money with playMoney(). Only the helpers themselves
+// may use the dollar formatter money(); real funding has its own formatters.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -10,8 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const SRC = fileURLToPath(new URL('../src', import.meta.url));
 const ALLOWED = new Set([
-  'lib/api.ts', 'lib/tournamentMoney.ts', 'pages/Admin.tsx',
-  'components/AdminTransactions.tsx', 'components/AdminGrantDialog.tsx',
+  'lib/api.ts', 'lib/tournamentMoney.ts',
 ]);
 
 function sourceFiles(dir) {
@@ -22,7 +21,7 @@ function sourceFiles(dir) {
   });
 }
 
-test('player screens never import the dollar formatter', () => {
+test('no screen imports the dollar formatter', () => {
   const offenders = sourceFiles(SRC)
     .map((file) => [relative(SRC, file), readFileSync(file, 'utf8')])
     .filter(([rel, text]) => !ALLOWED.has(rel) && /import \{[^}]*\bmoney\b[^}]*\} from '[./]*\/?(?:\.\.\/)*lib\/api'/.test(text))

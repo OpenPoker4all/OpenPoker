@@ -3,10 +3,142 @@
 - **Verified membership, paid club entry, the 2 to 10 option and Cash Chips payments** now ask for USDC on Polygon.
   Existing members keep their access, and payments already made in another coin still count.
 
+## Free chips for players
+
+- **Players no longer pay for Cash Chips.** Clubs send them for free. Buying chips, borrowing them for money and asking
+  for a USDT cash-out are closed, and a paid club pass cannot include chips.
+- **Nothing already agreed is lost.** A payment, loan or cash-out that was open before can still be finished or cancelled.
+- **Operators with the right licences** can turn these on for their own server with `GGPOKER_PLAYER_CHIP_SALES=on`.
+
+## Clubs are free to join
+
+- **No club charges for entry.** Paid entry and the 1 USDT verified membership are closed. Every club takes free
+  requests to join, and the organizer still approves them. A fee an organizer saved before is kept, but not charged.
+- **No new Diamonds.** Balances stay. A request still open can be cancelled by the player or rejected by the organizer.
+- **Payments already made still count.** They give the membership or go to refund review as before, and coupons can
+  still be turned into service credits.
+- **Operators:** both are off after this upgrade. `GGPOKER_PAID_CLUB_ENTRY=on` and `GGPOKER_DIAMONDS=on` turn them back on.
+
+## Fair use of a busy server
+
+- **One player or network can no longer slow the tables for everyone.** API requests, open notification streams and
+  saved notes have generous limits, and a connection that stops reading is closed; the app reconnects by itself.
+- **My hands matches the table.** A losing hand that was not shown stays unnamed there too.
+- **Friend requests are announced once,** and the friends list no longer carries account IDs.
+- **Last Longer bets follow the tournament entry.** Unregistering returns the stake and
+  leaves the bet at once, also when an event starts late.
+- **A busy database no longer interrupts the games** when the server saves its release statistics.
+- **For operators:** behind a proxy, set `GGPOKER_TRUST_PROXY` and `GGPOKER_TRUSTED_PROXY_IPS` as before, so that each
+  player is counted under their own address. No migration is needed.
+
+## Back at the table sooner
+
+- **A lost connection costs less time.** When everyone drops at once, for example after a network fault, the server now
+  accepts all the returning players instead of turning many away for up to 15 seconds.
+- **Busy tables stay quick.** Fast Fold, All-in or Fold and Jackpot SNG tables save less often to the disk while you
+  play. Chips, wallets and hands are saved as strictly as before.
+- **An update of the site no longer costs you a bet.** When a cash table closes in the middle of a hand, everyone gets
+  back what they put into it. Before, players were made to fold and could lose those chips.
+
+## A quicker first visit
+
+- **Phone tables are one short list.** Each stake is a single row with its buy-in and a Play button; tap the row to see
+  its tables.
+- **New on a computer? Playing as a guest comes first,** with login right below. Returning players see login as before.
+- **Quick taps count.** A tap right after changing page is no longer lost while the new page fades in.
+- **The first page is much lighter.** Sounds and music download only when they are needed, and Admin pages no longer
+  come with the player app.
+- **A short stack gets one clear Max button** instead of three bet shortcuts that all meant all-in.
+- **The open chat stays off the board** on the smallest phones, and a neighbour's bet no longer covers your hand's name.
+
+## A Mac app for players
+
+- **A download made for players.** The new Mac app opens the live site directly, on Apple silicon and Intel. It
+  carries no game server or demo accounts and cannot use the camera, microphone or location.
+- **It keeps itself up to date.** A new version downloads in the background. Press Update, or it installs the next time
+  you open the app. It never interrupts a hand.
+- **No more blank window.** Without a connection the app says so, keeps trying and opens by itself.
+- **Operators can build their own** with their name, site and certificate. See `desktop/README.md`.
+
+## Safer table links
+
+- **Opening a table link never spends your chips.** A link or bookmark now shows the table first; you choose when to
+  sit down. If you already hold a seat there, you go straight back to it, without the intro in front of your hand.
+- **No more false #1.** A player without a tournament win no longer shows a wins rank.
+- **Typed addresses work.** `/tournaments`, `/casino`, `/support` and other player pages open directly.
+- **A mission names the reward it really pays.** "See a flop 10 times" said 10 Play Money but pays 1,000, and a reward of
+  10 tickets read as one ticket.
+- **An unfinished mission takes you there.** Its button opens the tables or the tournaments instead of a grey "In progress".
+- **Gifts say what they are.** The Welcome Bonus page names its rewards as Play Money, and hand history is called Hand History
+  everywhere.
+- **Tidier computer windows.** A table window keeps its top bar on one line, and the lobby preview shows whole names and
+  stakes. "Pop out" is gone from a table that already has its own window.
+- **Settings speak to screen readers.** Every slider and menu has a name, account pages are announced as pages, and the
+  arrow after the avatar categories now shows the rest.
+- **A table with only bots says so.** Two face-down cards on the table tell you that cards are dealt when you take a seat.
+  The lobby says tables are open around the clock, not running.
+- **Arabic reads stakes the right way round.** "10 / 20" and "6-Max" no longer appear reversed.
+- **More of the site in your language.** The lobby, Casino, My Page, wallet, prop bets and hand history no longer mix in
+  English: 76 more texts in 29 languages. Longer languages fit the lobby again.
+- **Your club badge is back beside your balance**, and the labels on a club's card no longer cover each other.
+
+## Clubs that open the door
+
+- **A club page shows you the way in.** Visitors see "Request to join" on every table and event instead of a refusal.
+  Members can now open the club's own tournaments from its page.
+- **No more empty table.** If you cannot sit down yet, for example without enough chips, you watch the table and see why.
+- **On a computer, the club page uses the whole window** instead of a narrow strip, and scrolls at its edge.
+- **Each Organizer section opens on its own content.** The first-game checklist stays on Overview, with one line about
+  the next step elsewhere. Transfer forms have clear labels.
+
+## A better first ten minutes
+
+- **A guest who signs up keeps everything.** Creating an account now turns the guest account into yours: chips,
+  tickets, missions, hand history and your seat stay. It used to start an empty account. Desktop guests now see the offer
+  in the menu and in My Page, and a warning before they leave guest mode.
+- **Sign-up is one short form.** One nickname, one password, email optional, with the rules under each field. A mistake
+  is shown beside the button instead of above the screen, and on a phone the form starts near the top.
+- **Play now.** The phone's Poker tab starts with one button that takes a chair at the lowest-stake Hold'em table. It
+  asks for the buy-in first when that is more than a tenth of your balance.
+- **No more guessing while you wait.** Sit down during a hand and the table says your cards come with the next one.
+- **Notices no longer cover Call and Raise** at a desktop table; they appear at the top left.
+- **A booked tournament says Registered.** Play appears when the table opens; it used to answer with an error before that.
+- **API.** `POST /api/auth/register` accepts `keepGuest: true`. Sent with a guest session it upgrades that account and
+  answers with the same token and `keptGuest: true`; without the field nothing changes.
+
+## Free events for your club
+
+- **Free entry.** A club tournament can now cost its players nothing. Members and invited players register from the
+  event, without Cash Chips or a ticket. New organizer tournaments start with free entry selected.
+- **Members see their club's tournaments** in the lobby and on the club page, before they hold any chips.
+- **Bounty events pay out again.** A club tournament with bounties or mystery bounties used to stop at the first
+  knockout.
+- **Results stay.** The organizer finds the final standings of a finished event under Games.
+- **An early warning.** You are told when your service credits do not cover an event's player fees.
+- **See the offer first.** The Organizer page shows what a club includes and what it costs before you sign up, in every
+  app language. The first steps are shorter and follow your progress.
+
+**After upgrading:** nothing to run. The server creates the `organizer_event_places` table by itself. Final standings are
+kept for club events that finish after the upgrade. Approved members start to see their club's private Cash Chip
+tournaments, so tell your members if you used to hide one.
+
 ## Your first hosted game, in your language
 
 - **The Organizer checklist, the Creator journey and the new table buttons** now read in all 29 other app languages.
   Detailed payment, billing and developer instructions stay in English.
+
+## A clearer Admin
+
+- **Amounts say what they are.** Play Money no longer carries a "$" in Admin, and tickets and gems show their real
+  number: 10 tickets used to read as "$0.10".
+- **Forms use plain words.** Table, tournament and mission forms name each field and show the amount you typed. The form
+  no longer asks for a number of entrants, the tournament audit no longer has a Save button that does nothing, and the
+  announcement page says where the message really goes.
+- **The Users list shows Play Money once.** It used to show the same balance in two columns.
+- **Chat moderation shows what players wrote.** The dealer's own lines used to fill the page; a tick box brings them back.
+- **Tournaments start with the ones that matter now:** running, then the next to start, then the latest finished.
+- **Running events no longer read "Finished"** on the Platform page; they show when the next level starts.
+- **A section opens at its top**, and its buttons no longer cover each other.
 
 ## Smoother tables when the site is busy
 

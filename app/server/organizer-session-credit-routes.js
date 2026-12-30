@@ -1,17 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { refusePlayerChipSale } from './player-chip-sales.js';
 function fail(message, status = 400) { throw Object.assign(new Error(message), { status }); }
 function fields(body, allowed) {
   if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).some(key => !allowed.includes(key))) fail('Unexpected request field.');
   return body;
 }
 
-export function createOrganizerSessionCreditRoutes({ db, sessionCredit, providers, mode, requireUser, readBody, json, limiter }) {
+export function createOrganizerSessionCreditRoutes({ db, sessionCredit, providers, mode, playerSales = false, requireUser, readBody, json, limiter }) {
   return async (req, res, url) => {
     const base = '/api/marketplace/chips/session-credit';
     if (url.pathname !== base && !url.pathname.startsWith(base + '/')) return false;
     const user = requireUser(req, res); if (!user) return true;
     if (url.pathname === base && req.method === 'GET') {
-      json(res, 200, { sessions:sessionCredit.list(user.id), enabled:mode === 'enforce' }); return true;
+      json(res, 200, { sessions:sessionCredit.list(user.id), enabled:mode === 'enforce', playerSales }); return true;
     }
     if (req.method !== 'POST') fail('Method not allowed.', 405);
     if (mode !== 'enforce') fail('Organizer session credit is not active.', 409);
@@ -20,6 +21,7 @@ export function createOrganizerSessionCreditRoutes({ db, sessionCredit, provider
       limiter.record(user.id);
     }
     if (url.pathname === base) {
+      if (!playerSales) refusePlayerChipSale('loan');
       const body = fields(await readBody(req), ['fundingRequestId', 'feeCents']);
       json(res, 200, sessionCredit.propose({ userId:user.id, fundingRequestId:body.fundingRequestId, feeCents:body.feeCents })); return true;
     }
@@ -29,6 +31,7 @@ export function createOrganizerSessionCreditRoutes({ db, sessionCredit, provider
     try { id = decodeURIComponent(match[1]); } catch { fail('Session credit not found.', 404); }
     const action = match[2];
     const row = sessionCredit.get(user.id, id);
+    if (action === 'accept' && !playerSales && row.state === 'proposed') refusePlayerChipSale('loan');
     const body = fields(await readBody(req), action === 'verify' ? ['paymentId'] : []);
     if (action === 'accept' || action === 'decline' || action === 'finish') {
       json(res, 200, sessionCredit[action]({ userId:user.id, id })); return true;

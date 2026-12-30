@@ -245,6 +245,9 @@ A deploy puts the script on the host. Then add one line for the deploy user, and
 
 - `deploy.sh` writes every rollout to `deploy/releases.jsonl` and keeps its image as
   `dangro-game:release-<commit>`. Going back works from the first rollout made this way.
+- After a rollout that worked, the helper removes this site's older saved versions. It keeps the running one, the
+  newest five others, the one Admin can go back to and any that a container uses. It removes only names of its own
+  (`release-…`, `rollback-…`), never by force, and never touches backups or volumes.
 - Once a week, between 03:00 and 04:00 UTC, the helper starts the site on a copy of the database, in a
   container without a network, and removes both afterwards. It needs free disk space of four times the
   database.
@@ -315,15 +318,15 @@ assessment in `deploy/README.md` for the dedicated-host recommendation.
 ## Disk headroom (Docker)
 
 The 96 GB droplet can fill with repeated build cache. `deploy/prune-docker.sh`
-uses Docker Buildx's native least-recently-used cache pruning: target at most 4 GB
+uses Docker Buildx's native least-recently-used cache pruning: target at most 2 GB
 of cache, target at least 20 GB free, and reserve 1 GB of cache. Only unused cache
 not accessed for at least one hour is eligible. Recent/in-use records and layers
 shared with retained images may prevent reaching the targets; this is not a hard
 filesystem quota. Builds may take longer when discarded cache must be regenerated.
 
 The script never removes images (including all rollback tags), containers, volumes,
-databases or backups. Rollback-image retention is a separate reviewed operation;
-this job will not silently sacrifice recovery points to meet a space target.
+databases or backups. Old saved versions are removed only after a rollout that worked, by
+`host_helper.py` (see above); this job will not silently sacrifice recovery points to meet a space target.
 Docker failures remain visible and return nonzero, rather than being suppressed.
 
 Replace the existing weekly entry in Dexter1981's crontab with this single hourly

@@ -20,12 +20,12 @@ export function Rewards({ initialTab }: { initialTab?: string } = {}) {
   return (
     <PageShell activeTop="account">
       <div className="mp ocean-window">
-        <div className="mp-wintabs ocean-wintabs" role="tablist" aria-label="Account windows">
-          <button type="button" role="tab" onClick={() => navigate('/my-page')}>My Page</button>
-          <button type="button" role="tab" onClick={() => navigate('/propbet')}>Prop Bet</button>
-          <button type="button" role="tab" aria-selected="true" className="on" onClick={() => setSection('level')}>OpenPlayers Rewards</button>
-          <button type="button" role="tab" onClick={() => navigate('/promotions')}>My Promo</button>
-          <button type="button" role="tab" onClick={() => navigate('/settings')}>Game Settings</button>
+        <div className="mp-wintabs ocean-wintabs" role="navigation" aria-label="Account windows">
+          <button type="button" onClick={() => navigate('/my-page')}>My Page</button>
+          <button type="button" onClick={() => navigate('/propbet')}>Prop Bet</button>
+          <button type="button" aria-current="page" className="on" onClick={() => setSection('level')}>OpenPlayers Rewards</button>
+          <button type="button" onClick={() => navigate('/promotions')}>My Promo</button>
+          <button type="button" onClick={() => navigate('/settings')}>Game Settings</button>
           <button type="button" className="mp-close" aria-label="Close OpenPlayers Rewards" onClick={() => navigate('/')}>✕</button>
         </div>
         <div className="mp-body">

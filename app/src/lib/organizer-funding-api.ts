@@ -26,9 +26,9 @@ async function request<T>(path = '', body?: unknown, base = '/api/marketplace/ch
 export type FundingClub = { id: number; nick: string; cents: number | null; balance: number; badge?: ClubChipBadgeSpec | null };
 export const organizerFundingApi = {
   settlement: () => request<{players:{playerId:number;player:string;dueCents:number}[];totalDueCents:number;supplierStatus:string;months:any[]}>('/settlement'),
-  clubs: () => request<{clubs: FundingClub[]}>('/clubs'),
+  clubs: () => request<{clubs: FundingClub[]; playerSales?: boolean}>('/clubs'),
   setPrice: (cents: number) => request('/price', { cents }),
-  list: () => request<{ requests: FundingRequest[]; reviews?: PaymentReview[]; enabled: boolean }>(),
+  list: () => request<{ requests: FundingRequest[]; reviews?: PaymentReview[]; enabled: boolean; playerSales?: boolean }>(),
   closeReview: (paymentId: string, body: { resolution: 'refunded' | 'dismissed'; reference?: string }) => request(`/reviews/${encodeURIComponent(paymentId)}`, body),
   create: (organizerId: number, amount: number, key: string, expectedCents: number | null = null) => request<FundingRequest>('', { organizerId, amount, key, expectedCents }),
   act: (id: string, action: 'credit' | 'reject' | 'offer' | 'verify' | 'cancel', body: object = {}) => request<FundingRequest>(`/${encodeURIComponent(id)}/${action}`, body),

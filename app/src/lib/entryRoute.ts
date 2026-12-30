@@ -4,6 +4,10 @@ const CLUB_CASINO_PATH = /^\/c\/[a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9])$/;
 const TABLE_PATH = /^\/table\/[A-Za-z0-9_-]{1,120}$/;
 const CLUB_CASINO_RETURN = /^c\/[a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9])$/;
 
+// Pages a player may type or share without the '#'. Tables stay out: they have their own link rules.
+const PLAYER_PAGES = new Set(['/tournaments', '/casino', '/slots', '/support', '/rewards', '/promotions', '/leaderboard',
+  '/cashier', '/settings', '/profile', '/hand-history', '/propbet', '/elo', '/responsible-gaming']);
+
 function clubDirectory(search: string): string {
   const club = new URLSearchParams(search).get('club');
   return club && /^\d+$/.test(club) ? '/organizers?club=' + club : '/organizers';
@@ -19,14 +23,18 @@ export function resolveEntryRoute(hash: string, pathname: string, search: string
   if (['/marketplace', '/contributor', '/creators', '/organiser', '/presentation'].includes(path) || CLUB_CASINO_PATH.test(path)) return path;
   if (path === '/marketplace/admin') return '/admin?section=marketplace';
   if (path === '/admin') return `/admin${search}`;
+  if (PLAYER_PAGES.has(path)) return path + search;
   return fallback;
 }
+
+/** The sign-in page with the create-account form already open. */
+export const SIGN_UP_ROUTE = '/login?form=register';
 
 /** Pages a signed-out visitor can open. On a club address the bare path is the club's own page. */
 export function isPublicPath(tenantSubdomain: string | null, route: string): boolean {
   const [path, query] = route.split('?');
   if (path === '/' && new URLSearchParams(query).get('play') === '1') return false;
-  if (['/creators', '/organizers', '/support'].includes(path) || path.startsWith('/c/')) return true;
+  if (['/creators', '/organizers', '/organiser', '/support'].includes(path) || path.startsWith('/c/')) return true;
   return !!tenantSubdomain && (path === '' || path === '/');
 }
 

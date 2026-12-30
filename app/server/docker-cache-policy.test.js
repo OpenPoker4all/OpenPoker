@@ -32,7 +32,7 @@ test('retention only touches cache with age, size and free-space bounds', t => {
   const args = result.calls[0].split(' ');
   assert.deepEqual(args.slice(0, 2), ['buildx', 'prune']);
   for (const [flag, value] of [['--builder', 'default'], ['--filter', 'until=1h'],
-    ['--max-used-space', '4GB'], ['--min-free-space', '20GB'], ['--reserved-space', '1GB']]) {
+    ['--max-used-space', '2GB'], ['--min-free-space', '20GB'], ['--reserved-space', '1GB']]) {
     assert.ok(args.includes(flag), flag);
     assert.equal(args[args.indexOf(flag) + 1], value);
   }

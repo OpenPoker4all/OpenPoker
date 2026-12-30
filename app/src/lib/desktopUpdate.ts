@@ -3,6 +3,8 @@
 export type DesktopVersion = { readonly version: string; readonly build: string };
 export type DesktopUpdateStatus = {
   readonly outdated: boolean;
+  /** The downloaded app has a new version of itself ready, rather than a built-in copy being old. */
+  readonly app?: boolean;
   readonly local?: DesktopVersion | null;
   readonly live?: DesktopVersion | null;
 };
@@ -33,6 +35,7 @@ export async function readDesktopUpdate(bridge: UpdateBridge | null = desktopBri
 
 /** Tooltip text for the button: which build this copy runs and which build is live. */
 export function updateTitle(status: DesktopUpdateStatus): string {
+  if (status.app) return `Version ${status.live?.version ?? ''} is ready. Update restarts the app.`;
   const local = status.local ? `v${status.local.version} (${status.local.build})` : 'unknown';
   const live = status.live ? `v${status.live.version} (${status.live.build})` : 'unknown';
   return `This app: ${local}. Live: ${live}. Update switches the app to openplayers.live.`;

@@ -10,6 +10,7 @@ test('Phase 2 & 3 HTTP APIs: signed NervixPay webhook, Tier-2 Slot Plugin Play M
     env: {
       GGPOKER_USAGE_BILLING: 'enforce',
       GGPOKER_ORGANIZER_CHIPS: 'enforce',
+      GGPOKER_PLAYER_CHIP_SALES: 'on',
       OPENPLAYERS_MARKETPLACE_WEBHOOK_SECRET: secret,
       OPENPLAYERS_WORLD_ORIGIN: 'https://world.nervix.live',
     },

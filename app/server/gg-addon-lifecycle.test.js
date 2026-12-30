@@ -2,7 +2,7 @@
 // one-off 60-second add-on break.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addonPurchasable, usesLegacyAddonBreak } from './tournament-reloads.js';
+import { addonPurchasable, reloadOffer, usesLegacyAddonBreak } from './tournament-reloads.js';
 
 const NOW = 1_000_000;
 const phoenix = (extra = {}) => ({ payoutCurve: 'gg', addon_chips: 5000, addon_fee: 50, rebuy_until_level: 6, level: 7, ...extra });
@@ -25,4 +25,10 @@ test('an older format sells its add-on during its own add-on break', () => {
   assert.equal(addonPurchasable(legacy(), NOW), false);
   assert.equal(addonPurchasable(legacy({ addonBreakUntil: NOW + 60_000 }), NOW), true);
   assert.equal(addonPurchasable(legacy({ addonBreakUntil: NOW - 1 }), NOW), false);
+});
+
+test('legacy add-on offer keeps its socket price and chip count', () => {
+  const offer = reloadOffer({ addon_chips: 600, addon_fee: 50, rebuy_until_level: 6, starting_stack: 1000 }, 'addon', 7, 1000, 0, true);
+  assert.deepEqual(offer, { chips: 600, price: 50 });
+  assert.equal(reloadOffer({ addon_chips: 600, addon_fee: 50, rebuy_until_level: 6, starting_stack: 1000 }, 'addon', 7, 1000, 1, true), null);
 });

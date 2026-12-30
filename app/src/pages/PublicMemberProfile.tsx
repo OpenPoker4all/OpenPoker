@@ -19,7 +19,7 @@ export function PublicMemberProfile({memberId}:{memberId:number}){
       <ChampionBadge wins={profile.crownWins} />
       <section className="grid g4 profile-stats" aria-label="Member achievements">
         <div className="card"><div className="muted small">Tournament trophies</div><div className="stat-big gold">{profile.trophyCount??0}</div></div>
-        <div className="card"><div className="muted small">Tournament wins rank</div><div className="stat-big">#{profile.tournamentWinsRank??'—'}</div><div className="muted small">{profile.tournamentWinsMetric}</div></div>
+        <div className="card"><div className="muted small">Tournament wins rank</div><div className="stat-big">{profile.tournamentWinsRank ? `#${profile.tournamentWinsRank}` : '—'}</div><div className="muted small">{profile.tournamentWinsMetric}</div></div>
         <div className="card"><div className="muted small">Hands recorded</div><div className="stat-big">{profile.stats?.played??0}</div></div>
         <div className="card"><div className="muted small">Hands won</div><div className="stat-big">{profile.stats?.won??0}</div></div>
       </section>

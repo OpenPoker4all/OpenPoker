@@ -467,6 +467,8 @@ a { color: inherit; text-decoration: none; }
 
 /* toasts */
 .toasts { position: fixed; right: 26px; bottom: 26px; display: flex; flex-direction: column; gap: 8px; z-index: 500; }
+/* A table's bottom right corner holds Call and Raise: notices sit in the empty top left there. Phones have their own rule. */
+@media (min-width: 761px) { body:has(.table-screen) .toasts { left: 12px; right: auto; top: 84px; bottom: auto; } }
 .toast { min-width: 260px; max-width: 360px; background: #1e1e1e; border: 1px solid #3a3a3a; border-left: 4px solid var(--gold); border-radius: 6px; padding: 10px 12px; box-shadow: var(--shadow); animation: toastIn .25s ease both; }
 .toast.success { border-left-color: var(--green2); }
 .toast.error { border-left-color: var(--red2); }
@@ -749,7 +751,7 @@ body.electron .app-window { transform: none !important; border-radius: 11px; }
 .table-menu button { text-align: left; padding: 8px 10px; border-radius: 4px; color: #ddd; font-size: 12.5px; }
 .table-menu button:hover { background: #2c2c2c; }
 .hand-strength { background: rgba(0,0,0,.55); border: 1px solid rgba(255,215,130,.25); color: #ffe6a6; padding: 3px 12px; border-radius: 12px; font-size: 12.5px; font-weight: 600; }
-.hand-strength span { color: #8a8a8a; }
+.hand-strength .hand-hole > span { color: #8a8a8a; }
 .rabbit-row { display: flex; align-items: center; gap: 4px; background: rgba(0,0,0,.4); padding: 4px 8px; border-radius: 6px; position: absolute; top: 72%; }
 .rabbit-label { font-size: 11px; color: #9a9a9a; margin-right: 4px; text-transform: uppercase; letter-spacing: 1px; }
 .seat.winner .avatar-wrap { box-shadow: 0 0 0 3px rgba(255,215,120,.5), 0 0 32px rgba(255,200,90,.55); animation: pulseGlow 1.6s ease-in-out infinite; }
@@ -1231,6 +1233,7 @@ body.electron .app-window { transform: none !important; border-radius: 11px; }
 .login2-field { margin-bottom: 12px; }
 .login2-field > label { display: block; font-size: 13px; color: #ded7d1; margin-bottom: 6px; }
 .login2-hint { color: #8b8580; font-size: 11.5px; font-weight: 400; }
+.login2-rule { margin: 5px 0 0; color: #a8a29d; font-size: 12px; line-height: 1.4; }
 .login2-input { position: relative; display: flex; align-items: center; height: 50px; border: 1px solid #302c2e; border-radius: 10px; background: #111011; transition: border-color .15s, box-shadow .15s; }
 .login2-input:focus-within { border-color: #b3202e; box-shadow: 0 0 0 3px rgba(179, 32, 46, .16); }
 .login2-input > svg { position: absolute; left: 14px; color: #8e8883; }
@@ -1252,8 +1255,8 @@ body.electron .app-window { transform: none !important; border-radius: 11px; }
 .login2-cta:disabled { opacity: .6; filter: none; }
 .login2-sep { display: flex; align-items: center; gap: 12px; margin: 16px 0; color: #918b86; font-size: 12.5px; }
 .login2-sep::before, .login2-sep::after { content: ''; flex: 1; height: 1px; background: #2d292b; }
-.login2-guest { width: 100%; height: 50px; border-radius: 8px; border: 1px solid #3b3638; background: rgba(255, 255, 255, .02); color: #f1ece6; font-size: 14.5px; font-weight: 700; }
-.login2-guest:hover { background: #1d1a1c; border-color: #4c4548; }
+.login2-guest { width: 100%; height: 50px; border-radius: 8px; border: 1px solid #b08a4c; background: rgba(224, 176, 96, .1); color: #ffe2a6; font-size: 14.5px; font-weight: 700; }
+.login2-guest:hover { background: rgba(224, 176, 96, .2); border-color: #e0b060; }
 .login2-demo { display: block; margin: 10px auto 0; color: #b9a26e; font-size: 11.5px; text-decoration: underline; text-underline-offset: 3px; }
 .login2-foot-note { margin: 16px auto 0; max-width: 380px; text-align: center; color: #8b8581; font-size: 11.5px; line-height: 1.55; }
 .login2-error { margin: 0 0 12px; padding: 9px 11px; border-radius: 8px; background: rgba(179, 32, 46, .14); border: 1px solid rgba(220, 80, 90, .42); color: #ffb9bd; font-size: 12.5px; }
@@ -1280,6 +1283,12 @@ body.electron .app-window { transform: none !important; border-radius: 11px; }
   .login2-top-actions { gap: 14px; }
   .login2-hero { display: block; flex: none; width: 100%; aspect-ratio: 860 / 720; min-height: 0; }
   .login2-hero::after { display: block; background: linear-gradient(180deg, transparent 82%, #0b0a0b 100%); }
+  /* The form is what the player asked for: the artwork stays a strip above it, not a screen to scroll past. */
+  .login2-form .login2-hero { aspect-ratio: auto; height: 96px; }
+  .login2-form .lh-copy { top: 50%; right: 5%; transform: translateY(-50%); }
+  .login2-form .lh-kicker, .login2-form .lh-sub { display: none; }
+  .login2-form .lh-title { flex-direction: row; gap: .28em; }
+  .login2-input input { font-size: 16px; } /* iPhones zoom the page into smaller fields */
   .login2-side { position: relative; z-index: 2; display: block; flex: none; width: 100%; padding: 14px 16px 8px; overflow: visible; }
   .login2-card { max-width: none; margin: 0 auto; padding: 16px 16px 14px; border-radius: 18px; background: rgba(16, 14, 15, .9); }
   .login2-head { margin: 16px 0 14px; }
@@ -1469,3 +1478,7 @@ button, a, [role="button"], summary { -webkit-tap-highlight-color: transparent; 
 .network-links { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 12px; }
 .network-links a, .network-links button { display: inline-flex; align-items: center; min-height: 44px; color: #ffe2a6; font-size: 13px; font-weight: 600; text-decoration: none; }
 .network-links :is(a,button):hover { text-decoration: underline; }
+
+/* Stakes and table sizes ("10 / 20", "6-Max", "500 - 2K") read left to right in Arabic too. */
+[dir="rtl"] :is(.lob-num, .lob-size, .mt-stakes, .mt-chip, .ms-stakes b, .ms-meta > span:first-child, .side-table-meta i, .buyin-range b) { direction: ltr; unicode-bidi: isolate; }
+[dir="rtl"] .ms-stakes b { text-align: right; }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Pure helpers for the admin console: what an edit really changed, paging, and staff access.
 import type { StaffRole, User } from './api';
+import { playMoney, tournamentMoney } from './tournamentMoney.ts';
 
 type Fields = Record<string, unknown>;
 
@@ -79,3 +80,28 @@ export function adminSections(user: Pick<User, 'is_admin' | 'staff_role'> | null
 
 export const canOpenAdmin = (user: Pick<User, 'is_admin' | 'staff_role'> | null | undefined): boolean =>
   adminSections(user)?.length !== 0;
+
+/** What a table or tournament form calls each number. Amounts also show the Play Money they come to. */
+const FIELD_NAMES: Record<string, string> = {
+  sb: 'Small blind, in cents', bb: 'Big blind, in cents', ante: 'Ante, in cents', min_buyin: 'Lowest buy-in, in cents', max_buyin: 'Highest buy-in, in cents',
+  seats: 'Seats', buyin: 'Buy-in', fee: 'Fee', gtd: 'Guaranteed prize pool', bounty: 'Bounty', starting_stack: 'Starting chips',
+  blind_speed: 'Minutes per blind level', late_reg: 'Late registration, in minutes', max_players: 'Seats per flight',
+};
+const TABLE_AMOUNTS: readonly string[] = ['sb', 'bb', 'ante', 'min_buyin', 'max_buyin'];
+const EVENT_AMOUNTS: readonly string[] = ['buyin', 'fee', 'gtd', 'bounty'];
+export function fieldLabel(kind: 'table' | 'tourney', field: string, form: Fields): string {
+  const isFlip = form.preset === 'play_flip_go';
+  const name = isFlip && field === 'buyin' ? 'Prize contribution per stack' : isFlip && field === 'fee' ? 'Fee per stack' : FIELD_NAMES[field] ?? field.replace(/_/g, ' ');
+  const amount = Number(form[field]) || 0;
+  if (kind === 'table') return TABLE_AMOUNTS.includes(field) ? `${name} (${playMoney(amount)})` : name;
+  // Flip & Go amounts are typed in whole Play Money, so there is nothing to convert.
+  return EVENT_AMOUNTS.includes(field) && !isFlip ? `${name} (${tournamentMoney(form, amount)})` : name;
+}
+
+/** The title of the form or record that is open. */
+const FORM_NAMES: Record<string, string> = { table: 'table', tourney: 'tournament', mission: 'mission' };
+export function formTitle(kind: string, isNew: boolean): string {
+  if (kind === 'satelliteTarget') return 'Satellite destination';
+  if (kind === 'tourneyAudit') return 'Tournament audit';
+  return `${isNew ? 'New' : 'Edit'} ${FORM_NAMES[kind] ?? kind}`;
+}

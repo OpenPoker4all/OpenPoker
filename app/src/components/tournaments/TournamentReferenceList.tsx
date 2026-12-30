@@ -1,4 +1,5 @@
 import { fieldLabel } from '../../lib/fieldCount';
+import { tableOpensFor } from '../../lib/tournamentSeat';
 import {LateRegistrationClock} from './LateRegistrationClock';
 import React, { useMemo, useState } from 'react';
 import { usesWholePlayChips, tournamentMoney, playMoney, playName } from '../../lib/tournamentMoney';
@@ -119,6 +120,8 @@ export function TournamentReferenceList({ list, registered, busy, filters, onCha
   const pko = selected?.ruleset === 'play_short_deck_pko';
   const entryClosed = !!selected && !registrationOpen(selected, now);
   const isReg = selected ? registered.includes(selected.id) : false;
+  // Play is refused until the table opens, so say the seat is booked instead.
+  const tableOpen = !!selected && tableOpensFor(selected, now);
   const totalGtd = list.filter((t) => !t.chip_economy).reduce((n, t) => n + advertisedGuarantee(t) * (usesWholePlayChips(t) ? 100 : 1), 0);
 
   return (
@@ -172,7 +175,7 @@ export function TournamentReferenceList({ list, registered, busy, filters, onCha
             </label>
           </div>
 
-          <div className="tref-rows" onPointerMove={trackRowLight}>
+          <div className="tref-rows" tabIndex={0} role="group" aria-label="Tournaments" onPointerMove={trackRowLight}>
             {list.map((t) => {
               const phase = phaseOf(t, now);
               const reg = registered.includes(t.id);
@@ -265,7 +268,7 @@ export function TournamentReferenceList({ list, registered, busy, filters, onCha
           <div className="tref-side-actions">
             <button type="button" className="tref-btn" disabled={!selected} onClick={(event) => { if (!selected) return; setRevealOrigin(event.currentTarget); onLobby(selected); }}>Tournament Lobby</button>
             {isReg ? (
-              <button type="button" className="tref-btn primary" disabled={!selected || busy === selected.id} onClick={() => selected && onPlay(selected)}>Play</button>
+              <button type="button" className="tref-btn primary" disabled={!tableOpen || busy === selected?.id} onClick={() => selected && onPlay(selected)}>{tableOpen ? 'Play' : 'Registered'}</button>
             ) : (
               <button type="button" className="tref-btn primary" disabled={!selected || busy === selected?.id || entryClosed} onClick={() => selected && onRegister(selected)}>{entryClosed ? 'Reg. Closed' : selected?.entryTicket ? `Use ${selected.entryTicket.kind} ticket` : 'Register'}</button>
             )}
@@ -304,7 +307,7 @@ export function TournamentReferenceList({ list, registered, busy, filters, onCha
                 </div>
                 <div className="tref-side-actions">
                   {isReg ? (
-                    <button type="button" className="tref-btn primary" disabled={busy === selected.id} onClick={() => onPlay(selected)}>Play</button>
+                    <button type="button" className="tref-btn primary" disabled={!tableOpen || busy === selected.id} onClick={() => onPlay(selected)}>{tableOpen ? 'Play' : 'Registered'}</button>
                   ) : (
                     <button type="button" className="tref-btn primary" disabled={busy === selected.id || entryClosed} onClick={() => onRegister(selected)}>{entryClosed ? 'Reg. Closed' : selected?.entryTicket ? `Use ${selected.entryTicket.kind} ticket` : 'Register'}</button>
                   )}
