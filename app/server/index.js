@@ -3202,6 +3202,10 @@ function startTournament(t) {
     throw error;
   }
   if (!flipped.changes) return false;
+  // A club event has already given these entries back, so their side bets go back here too.
+  if (t.chip_economy) for (const userId of overLimitIds) {
+    try { PROP_BETS.withdraw(t.id, userId); } catch (error) { console.error('tournament over-limit side bet', t.id, userId, error); }
+  }
   // /play may have cached a registering room with an older prize pool.
   const cached = TOURNAMENT_ROOMS.get(t.id);
   if (cached) Object.assign(cached.tournament, {prizePool:tournamentPrizePool(t), entrants:t.entrants});
