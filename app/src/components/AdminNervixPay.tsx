@@ -209,7 +209,7 @@ export function AdminNervixPay({ onOpenMarketplace }: { onOpenMarketplace?: () =
 
               <label className="row" style={{ gap: 8, marginBottom: 10 }}>
                 <input type="checkbox" checked={cfg.nervixpay_manual_funding_enabled} onChange={(e) => setCfg({ ...cfg, nervixpay_manual_funding_enabled: e.target.checked })} />
-                <span><strong>Enable $9 / $10 Manual Service Credit Funding Links</strong> (shown to Organizers in OpenPlayers Credits)</span>
+                <span><strong>Enable $10, $25 and $50 manual service credit funding links</strong> (shown to Organizers in OpenPlayers Credits)</span>
               </label>
               <div className="own-form-grid">
                 <label className="own-field">
