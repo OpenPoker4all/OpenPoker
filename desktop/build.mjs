@@ -140,6 +140,10 @@ const [folder] = await packager({
     preAutoEntitlements: false,
     preEmbedProvisioningProfile: false,
     continueOnError: false,
+    // Language packs are data, sealed by the framework's signature; signing each one is 100s of needless calls.
+    ignore: (file) => file.endsWith('.pak'),
+    // JavaScript compilation is all the app may do beyond the hardened runtime. A test build has no
+    // team, so it must also be allowed to load its own framework. codesign rejects comments in these files.
     optionsForFile: () => ({
       hardenedRuntime: true,
       entitlements: path.join(HERE, signed ? 'entitlements.plist' : 'entitlements.unsigned.plist'),
