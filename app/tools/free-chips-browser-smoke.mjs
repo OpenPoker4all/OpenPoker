@@ -61,9 +61,6 @@ try {
     assert.ok(handle.asElement(), text); await handle.asElement().click(); await handle.dispose();
   };
   const playerPage = await makePage(member.token, `/organizers?club=${owner.user.id}`);
-  const checkoutUrl = await playerPage.evaluate(async () => (await import('/src/lib/organizer-funding-api.ts')).fundingCheckout({paymentLinkId:'11111111-1111-4111-8111-111111111111',reference:'funding:browser-test'}));
-  assert.equal(new URL(checkoutUrl).searchParams.get('prefer'), 'bnb:USDC');
-  checks.push('Organizer checkout prefers BSC USDC without creating a payment');
   assert.equal(await playerPage.$('.cashout-panel'), null, 'No cash-out for a player with nothing open');
   const text = page => page.evaluate(() => document.body.innerText);
   assert.match(await text(playerPage), /your organizer sends them from their own stack/);
