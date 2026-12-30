@@ -32,10 +32,6 @@ const DEFAULT_SETTINGS = {
 };
 
 const LEGACY_SEEDS = [
-  // The first English copy promised Cash Chips; a settled entry gives the organizer hosting fee credit instead.
-  { id: 'club-entry', name: 'Club Entry', summary: 'Verified admission to an organizer club, with a free Knock Knock option.',
-    description: 'Choose an organizer club and its published entry terms. Organizers may offer free entry or set a fee from $0 to $1,000; the default is $1. Paid access activates only after server-side payment verification. For each verified $1 entry, the organizer receives 6,400 non-redeemable bonus Cash Chips. The creator allocation is 20 cents gross; after the 20% platform commission on that allocation, the creator receives 16 cents net. The platform receives 20 cents in royalties (16 cents from the organizer share and 4 cents from the creator share) before payment-provider fees. Organizers do not receive USD withdrawals.',
-    features: ['Free Knock Knock option or organizer-set fee', 'Access only after server-side payment verification', '6,400 non-redeemable bonus Cash Chips per verified $1 entry'] },
   { id: 'club-hosting', slug: 'club-hosting', name: 'Găzduire pentru club', summary: 'Un spațiu administrat pentru comunitatea ta de poker social.', category: 'hosting', delivery: 'hosted_service', featured: true,
     description: 'Serviciu în pregătire pentru organizatorii care vor să își găzduiască activitatea în rețeaua oficială OpenPlayers. Capacitatea, suportul și condițiile de operare se stabilesc individual. Cererea exprimă interesul și nu activează automat un serviciu.',
     features: ['Configurare asistată', 'Capacitate de găzduire convenită', 'Suport pentru organizator'] },
@@ -77,7 +73,7 @@ const SEEDS = [
     features: ['Extension proposals', 'Compatibility review', 'Integration and support on request'] },
 ];
 
-// Default copy an older install may have stored: the first text (LEGACY_SEEDS), and either text under
+// Default copy an older install may have stored: the first Romanian text, and either text under
 // the platform name used before OpenPlayers. Only exact defaults match, so operator edits stay.
 const PREVIOUS_PLATFORM_NAME = 'DanGG';
 const previousName = (text) => text.replaceAll('OpenPlayers', PREVIOUS_PLATFORM_NAME);
