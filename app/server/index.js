@@ -4583,13 +4583,16 @@ const server = http.createServer(async (req, res) => {
         if (openFlight) return json(res, 409, { error: 'Cancel or finish its Day 1 flights before deleting the Final Day.' });
       }
       if (isShortDeckBounty(t) && t.entrants) return json(res,409,{error:'Registered players must unregister before cancellation'});
-      if (t.chip_economy) organizerChipEvents.cancelEvent({ organizerId: u.id, tournamentId: id });
-      else { refundCancelledTournament(t, `Cancelled ${t.name}`); refundSetupFee(t); }
+      // Refunds and the closing are saved together: an event is never refunded and still open.
+      inAdminTransaction(() => {
+        if (t.chip_economy) organizerChipEvents.cancelEvent({ organizerId: u.id, tournamentId: id });
+        else { refundCancelledTournament(t, `Cancelled ${t.name}`); refundSetupFee(t); }
+        if (usesFormatPlayWallet(t) || isShortDeckBounty(t) || hasTournamentHistory(id))
+          db.prepare("UPDATE tournaments SET enabled=0,status=CASE WHEN status IN ('registering','running') THEN 'cancelled' ELSE status END WHERE id=?").run(id);
+        else db.prepare('DELETE FROM tournaments WHERE id = ?').run(id);
+        db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(u.login, 'delete_host_tournament', id);
+      });
       disposeTournamentRoom(id, { force: true });
-      if (usesFormatPlayWallet(t) || isShortDeckBounty(t) || hasTournamentHistory(id))
-        db.prepare("UPDATE tournaments SET enabled=0,status=CASE WHEN status IN ('registering','running') THEN 'cancelled' ELSE status END WHERE id=?").run(id);
-      else db.prepare('DELETE FROM tournaments WHERE id = ?').run(id);
-      db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(u.login, 'delete_host_tournament', id);
       return json(res, 200, { ok: true });
     }
 
@@ -6840,16 +6843,20 @@ const server = http.createServer(async (req, res) => {
       if (db.prepare("SELECT 1 FROM tourney_regs WHERE tournament_id=? AND entry_id LIKE 'satellite:%'").get(b.id||''))return json(res,409,{error:'This event has reserved satellite seats; its terms and target must be preserved.'});
       if (b.delete) {
         const event=db.prepare('SELECT * FROM tournaments WHERE id=?').get(b.id || '');
-        refundCancelledTournament(event, 'Tournament cancelled');
-        if (event?.status === 'registering') refundSetupFee(event);
+        // Refunds and the closing are saved together: an event is never refunded and still open.
+        const archived = inAdminTransaction(() => {
+          refundCancelledTournament(event, 'Tournament cancelled');
+          if (event?.status === 'registering') refundSetupFee(event);
+          // An event anyone entered or played keeps its row: its hands, payments and results are found through it.
+          const keep = Boolean(event) && (usesFormatPlayWallet(event) || isShortDeckBounty(event) || hasTournamentHistory(b.id));
+          if (keep)
+            db.prepare("UPDATE tournaments SET enabled=0,status=CASE WHEN status IN ('registering','running') THEN 'cancelled' ELSE status END WHERE id=?").run(b.id);
+          else db.prepare('DELETE FROM tournaments WHERE id = ?').run(b.id);
+          db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, keep ? 'archive_tournament' : 'delete_tournament',
+            keep || !event ? `${b.id}${event ? `: ${event.name}` : ''}` : JSON.stringify({ id: b.id, name: event.name, deleted: event }));
+          return keep;
+        });
         disposeTournamentRoom(b.id, { force: true });
-        // An event anyone entered or played keeps its row: its hands, payments and results are found through it.
-        const archived = Boolean(event) && (usesFormatPlayWallet(event) || isShortDeckBounty(event) || hasTournamentHistory(b.id));
-        if (archived)
-          db.prepare("UPDATE tournaments SET enabled=0,status=CASE WHEN status IN ('registering','running') THEN 'cancelled' ELSE status END WHERE id=?").run(b.id);
-        else db.prepare('DELETE FROM tournaments WHERE id = ?').run(b.id);
-        db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, archived ? 'archive_tournament' : 'delete_tournament',
-          archived || !event ? `${b.id}${event ? `: ${event.name}` : ''}` : JSON.stringify({ id: b.id, name: event.name, deleted: event }));
         return json(res, 200, { ok: true, archived });
       }
       if (!requireManagement(a, 'tournaments-manager', 'admin_tournament_configure', res)) return;

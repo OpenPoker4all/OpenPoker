@@ -218,10 +218,10 @@ test('a request confirmed as free is refused with a code instead of being charge
 });
 
 test('manual NervixPay funding links require both explicit opt-in and enforced billing', async () => {
-  const unconfigured = await startServer({ env: { GGPOKER_USAGE_BILLING: 'enforce', GGPOKER_NERVIXPAY_MANUAL_FUNDING: 'on', GGPOKER_FUNDING_LINK_1000: '' } });
+  const unconfigured = await startServer({ env: { GGPOKER_USAGE_BILLING: 'enforce', GGPOKER_NERVIXPAY_MANUAL_FUNDING: 'on', GGPOKER_FUNDING_LINK_1000: '', GGPOKER_FUNDING_LINK_2500: '', GGPOKER_FUNDING_LINK_5000: '' } });
   try { assert.deepEqual((await unconfigured.get(BILLING)).data.manual_funding, { enabled: false, links: [] }); }
   finally { await unconfigured.stop(); }
-  const enabled = await startServer({ env: { GGPOKER_USAGE_BILLING: 'enforce', GGPOKER_NERVIXPAY_MANUAL_FUNDING: 'on', GGPOKER_FUNDING_LINK_1000: '00000000-0000-4000-8000-000000000010', GGPOKER_FUNDING_LINK_5000: '00000000-0000-4000-8000-000000000050', GGPOKER_FUNDING_MERCHANT: 'Fixture merchant', GGPOKER_FUNDING_ACCOUNT: 'Fixture account' } });
+  const enabled = await startServer({ env: { GGPOKER_USAGE_BILLING: 'enforce', GGPOKER_NERVIXPAY_MANUAL_FUNDING: 'on', GGPOKER_FUNDING_LINK_1000: '00000000-0000-4000-8000-000000000010', GGPOKER_FUNDING_LINK_2500: '', GGPOKER_FUNDING_LINK_5000: '00000000-0000-4000-8000-000000000050', GGPOKER_FUNDING_MERCHANT: 'Fixture merchant', GGPOKER_FUNDING_ACCOUNT: 'Fixture account' } });
   try {
     const config = await enabled.get(BILLING);
     assert.equal(config.status, 200);
