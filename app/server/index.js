@@ -58,7 +58,7 @@ import { BRAND_SLOTS, startupCardSeconds } from './startup-card.js';
 import { rotationBotProfile, renameLegacyRotationBots } from './rotation-bot-profile.js';
 import { makeDeck, shuffle, cardStr } from './poker.js';
 import {
-  resolveInside, SECURITY_HEADERS, HTML_CSP, createRateLimiter,
+  resolveInside, SECURITY_HEADERS, htmlSecurityHeaders, readEmbedOrigin, createRateLimiter,
 } from './security.js';
 import { toInt, toStrictInt, cleanNick, cleanGrantReason, GRANT_REASON, parseTableConfig, parseTableId, parseGroupKey, isRushGame, ACTION_SECONDS } from './validate.js';
 import { createStoredBotLearning } from './bot-learning.js';
@@ -641,12 +641,14 @@ setTimeout(() => {
   } catch (error) { console.error('static compression warm-up failed', error.message); }
 }, 2000).unref();
 
+const EMBED_ORIGIN = readEmbedOrigin(process.env.GGPOKER_EMBED_ORIGIN);
+
 function serveFile(req, res, file) {
   const ext = path.extname(file).toLowerCase();
   const stat = fs.statSync(file);
   const headers = {
-    ...SECURITY_HEADERS,
-    ...(ext === '.html' ? { 'content-security-policy': HTML_CSP } : {}),
+    // Clubs and creators have addresses of their own, and those are never shown in another website.
+    ...(ext === '.html' ? htmlSecurityHeaders(isAllowedTenantHost(req.headers.host) ? null : EMBED_ORIGIN) : SECURITY_HEADERS),
     // Extensionless static files are the legal texts (LICENSE): show them, do not download them.
     'content-type': MIME[ext] || (ext === '' ? 'text/plain; charset=utf-8' : 'application/octet-stream'),
     'accept-ranges': 'bytes',

@@ -15,6 +15,7 @@ Production values belong in `deploy/.env`, which is never committed. Start from
 | `GGPOKER_ADMIN_PASSWORD` | Admin password (≥16 chars in production) |
 | `GGPOKER_ADMIN_ALLOW` | CIDR allowlist for admin endpoints. If unset in production, only direct loopback is admitted by default (verified forwarded loopback also matches) |
 | `GGPOKER_PUBLIC_ORIGIN` / `GGPOKER_ALLOWED_HOSTS` | Origin/host allowlists |
+| `GGPOKER_EMBED_ORIGIN` | One https origin that may show the hub's pages inside its own, such as `https://world.nervixpay.live`. Empty (the default) means no website may. Club and creator addresses are never included. The session cookie is `SameSite=Lax`, so a framed page is signed out |
 | `GGPOKER_BIND` | Bind address (default `127.0.0.1`) |
 | `GGPOKER_DISCONNECT_GRACE_MS` | Seat hold after a dropped connection |
 | `GGPOKER_TRUST_PROXY` | Set to 1 to enable forwarding from the exact peers listed below. |
