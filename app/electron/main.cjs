@@ -1,10 +1,11 @@
-const { app, BrowserWindow, ipcMain, Menu, shell, dialog, session, screen } = require('electron');
+const { app, autoUpdater, BrowserWindow, ipcMain, Menu, shell, dialog, session, screen } = require('electron');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const { URL: NodeURL } = require('node:url');
 const { LIVE_URL, readLocalVersion, isOutdated, readMode, writeMode, fetchLiveVersion } = require('./update.cjs');
 const { profilePath } = require('./profile.cjs');
+const { readPlayerBuild, createShellUpdater, isUnavailable } = require('./release.cjs');
 const {
   isAllowedAppUrl,
   isAllowedFrameUrl,
@@ -24,9 +25,13 @@ const MAIN_WINDOW = Object.freeze({ x: 80, y: 60, width: 1200, height: 961, minW
 
 
 const ROOT = path.join(__dirname, '..');
-app.setName('OpenPlayers');
+// The downloaded player app only opens its operator's site, whatever the environment says.
+const PLAYER_BUILD = readPlayerBuild(path.join(ROOT, 'package.json'));
+const APP_NAME = PLAYER_BUILD?.name ?? 'OpenPlayers';
+app.setName(APP_NAME);
+const settings = PLAYER_BUILD ? {} : process.env;
 // GGPOKER_USER_DATA points a test or second instance at its own profile and database.
-const userData = profilePath(app.getPath('appData'), process.env.GGPOKER_USER_DATA);
+const userData = profilePath(app.getPath('appData'), settings.GGPOKER_USER_DATA, PLAYER_BUILD?.name);
 fs.mkdirSync(userData, { recursive: true });
 app.setPath('userData', userData);
 
@@ -41,19 +46,19 @@ app.on('second-instance', () => {
   win.focus();
 });
 
-const DEV = process.env.GGPOKER_DEV === '1';
+const DEV = settings.GGPOKER_DEV === '1';
 // Once the player presses Update, the app plays on openplayers.live instead of its built-in copy.
 const MODE_FILE = path.join(app.getPath('userData'), 'desktop.json');
-const ON_LIVE = !DEV && !process.env.GGPOKER_SERVER_URL && readMode(MODE_FILE) === 'live';
-const REMOTE_SERVER = String(process.env.GGPOKER_SERVER_URL || (ON_LIVE ? LIVE_URL : '')).replace(/\/$/, '');
+const ON_LIVE = !DEV && !settings.GGPOKER_SERVER_URL && readMode(MODE_FILE) === 'live';
+const REMOTE_SERVER = String(PLAYER_BUILD?.serverUrl || settings.GGPOKER_SERVER_URL || (ON_LIVE ? LIVE_URL : '')).replace(/\/$/, '');
 const REMOTE = !DEV && !!REMOTE_SERVER;
 if (REMOTE && !/^https?:\/\//.test(REMOTE_SERVER)) {
   throw new Error('GGPOKER_SERVER_URL must start with https:// (or http:// for local testing)');
 }
-const PORT = Number(process.env.GGPOKER_PORT || 5198);
+const PORT = Number(settings.GGPOKER_PORT || 5198);
 let URL = REMOTE ? REMOTE_SERVER : (DEV ? 'http://localhost:5199' : `http://127.0.0.1:${PORT}`);
 
-if (DEV || process.env.GGPOKER_CDP === '1') {
+if (DEV || settings.GGPOKER_CDP === '1') {
   app.commandLine.appendSwitch('remote-debugging-port', '9333');
 }
 
@@ -69,8 +74,10 @@ function buildCsp() {
 function installCsp() {
   if (DEV) return;
   const csp = buildCsp();
+  // An installed app outlives many server releases, so it keeps the policy the live site sends.
+  const keepServerPolicy = Boolean(PLAYER_BUILD);
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
-    callback({ responseHeaders: applyAppCspHeaders(details.responseHeaders, details.url, URL, csp) });
+    callback({ responseHeaders: applyAppCspHeaders(details.responseHeaders, details.url, URL, csp, keepServerPolicy) });
   });
 }
 
@@ -139,7 +146,7 @@ function createWindow() {
     resizable: true,
     show: true,
     center: true,
-    title: 'OpenPlayers',
+    title: APP_NAME,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -153,7 +160,7 @@ function createWindow() {
   win.show();
   win.webContents.on('did-fail-load', (e, code, desc) => console.error('load failed', code, desc));
   win.webContents.on('render-process-gone', (e, d) => console.error('renderer gone', d));
- if (process.env.GGPOKER_DEVTOOLS === '1') win.webContents.openDevTools({ mode: 'detach' });
+ if (settings.GGPOKER_DEVTOOLS === '1') win.webContents.openDevTools({ mode: 'detach' });
   win.on('closed', () => { win = null; });
 }
 
@@ -187,7 +194,7 @@ function tableWindows() {
 /** Options for a window the app opens itself: a table opens table-sized on the next free cascade slot. */
 function appWindowOptions(url, opener) {
   const shared = {
-    frame: false, transparent: false, backgroundColor: '#0a0a0b', hasShadow: true, title: 'OpenPlayers',
+    frame: false, transparent: false, backgroundColor: '#0a0a0b', hasShadow: true, title: APP_NAME,
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   };
   if (!isTableUrl(url)) {
@@ -330,7 +337,9 @@ if (process.platform !== 'darwin') {
 }
 
 // Update: the built-in copy offers an update when openplayers.live runs a different build.
+const shellUpdater = PLAYER_BUILD ? createShellUpdater({ autoUpdater, version: PLAYER_BUILD.version, feed: PLAYER_BUILD.updateFeed }) : null;
 async function desktopUpdateStatus() {
+  if (shellUpdater) return shellUpdater.status();
   if (DEV || REMOTE) return { outdated: false };
   const local = readLocalVersion(path.join(ROOT, 'dist', 'version.json'));
   const live = await fetchLiveVersion();
@@ -338,6 +347,7 @@ async function desktopUpdateStatus() {
 }
 ipcMain.handle('update:status', desktopUpdateStatus);
 ipcMain.handle('update:apply', async () => {
+  if (shellUpdater) return shellUpdater.apply();
   if (!(await desktopUpdateStatus()).outdated) return false;
   writeMode(MODE_FILE, 'live');
   app.relaunch();
@@ -372,7 +382,7 @@ ipcMain.handle('game:open', (event, targetUrl, title) => {
       minHeight: 640,
       backgroundColor: '#100f15',
       autoHideMenuBar: true,
-      title: typeof title === 'string' && title.trim() ? `OpenPlayers — ${title.trim().slice(0, 80)}` : 'OpenPlayers',
+      title: typeof title === 'string' && title.trim() ? `${APP_NAME} — ${title.trim().slice(0, 80)}` : APP_NAME,
       webPreferences: {
         partition: 'gamingo',
         contextIsolation: true,
@@ -450,6 +460,17 @@ app.on('web-contents-created', (_event, contents) => {
     return { action: 'deny' };
   });
 
+  if (REMOTE) {
+    // The app windows have no native frame: without a page of its own, a failed load is a blank
+    // window with no way to retry or close it.
+    const showOffline = (failure) => {
+      if (contents.isDestroyed() || !isUnavailable({ ...failure, appUrl: URL })) return;
+      contents.loadFile(path.join(__dirname, 'offline.html'), { query: { to: failure.url } }).catch(() => {});
+    };
+    contents.on('did-fail-load', (_e, errorCode, _desc, url, isMainFrame) => showOffline({ url, isMainFrame, errorCode }));
+    contents.on('did-navigate', (_e, url, httpStatus) => showOffline({ url, httpStatus }));
+  }
+
   guardRedirects(contents, URL);
   contents.on('will-navigate', (event, target, _isInPlace, isMainFrame) => {
     const mainFrame = (!event || event.isMainFrame !== false) && isMainFrame !== false;
@@ -463,6 +484,22 @@ app.on('web-contents-created', (_event, contents) => {
   });
   contents.session.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
 });
+
+/** Opened from the disk image or Downloads, macOS may run the app read-only, where it cannot update. */
+async function offerApplicationsFolder() {
+  const asked = path.join(userData, 'applications-folder-asked');
+  if (process.platform !== 'darwin' || app.isInApplicationsFolder() || fs.existsSync(asked)) return;
+  const { response } = await dialog.showMessageBox(win, {
+    type: 'question',
+    message: `Move ${APP_NAME} to your Applications folder?`,
+    detail: 'The app can then keep itself up to date.',
+    buttons: ['Move to Applications', 'Not now'],
+    defaultId: 0,
+    cancelId: 1,
+  });
+  if (response === 0) app.moveToApplicationsFolder();
+  else fs.writeFileSync(asked, '');
+}
 
 app.whenReady().then(async () => {
   try {
@@ -480,7 +517,7 @@ app.whenReady().then(async () => {
       {
         label: 'View',
         submenu: [
-          { role: 'reload' }, { role: 'forceReload' }, { role: 'toggleDevTools' }, { type: 'separator' },
+          { role: 'reload' }, { role: 'forceReload' }, ...(PLAYER_BUILD ? [] : [{ role: 'toggleDevTools' }]), { type: 'separator' },
           { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' },
         ],
       },
@@ -498,6 +535,17 @@ app.whenReady().then(async () => {
   session.fromPartition('gamingo').setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
   installCsp();
   createWindow();
+  if (PLAYER_BUILD) {
+    app.setAboutPanelOptions({
+      applicationName: PLAYER_BUILD.name,
+      applicationVersion: PLAYER_BUILD.version,
+      version: PLAYER_BUILD.commit.slice(0, 8),
+      copyright: 'Free software under the GNU AGPL v3.\nPlay Money has no cash value.',
+      credits: `Source code: ${PLAYER_BUILD.sourceRepository}/tree/${PLAYER_BUILD.commit}`,
+    });
+    shellUpdater.start();
+    offerApplicationsFolder().catch((error) => console.error('could not move the app', error));
+  }
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 

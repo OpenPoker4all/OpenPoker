@@ -7,7 +7,8 @@ Play-money only. Server-authoritative. No real-money flows.
 | Artifact | Where |
 |---|---|
 | Web client + API/WS | `app/dist` served by `app/server/index.js` on `:5198` |
-| Desktop app | `~/Applications/OpenPlayers.app` (built/signed by `./package_app.sh`) |
+| Mac app for players | `desktop/out` (built, signed and notarized by `desktop/build.mjs`, see [desktop/README.md](../desktop/README.md)) |
+| Desktop developer copy | `~/Applications/OpenPlayers.app` (built/signed by `./package_app.sh`) |
 | Phone app | Installable PWA from the same client (`manifest.webmanifest` + `sw.js`) |
 | Production stack | `deploy/` (Docker Compose + Traefik), live at https://openplayers.live |
 
@@ -22,7 +23,7 @@ pnpm smoke                # read-only API smoke against a running server
 ./package_app.sh          # build, sign, relaunch the desktop app (from repo root)
 ```
 
-Desktop distribution requires the OpenPlayers Developer ID signature. The default packaging command verifies the expected team and certificate type before relaunch. The explicit `--local-adhoc` mode is for local development only. Signature verification alone does not establish notarization.
+`package_app.sh` makes a developer copy with its own local server and demo accounts; do not distribute it. The default packaging command verifies the expected team and certificate type before relaunch. The explicit `--local-adhoc` mode is for local development only. Signature verification alone does not establish notarization.
 
 The desktop app needs macOS 13 or later (Electron 45). Packaging downloads the Electron binary on first use, because `pnpm install` no longer does. After an Electron upgrade the script refuses to refresh a bundle that still holds the old framework: quit the app, move `~/Applications/OpenPlayers.app` out of that folder, and run the script again to build a fresh one. Player data is kept outside the bundle.
 

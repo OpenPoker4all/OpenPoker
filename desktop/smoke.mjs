@@ -1,0 +1,63 @@
+// Starts a built app and looks at its window over the DevTools protocol.
+//   node smoke.mjs <app>          without a network: the retry page must appear
+//   node smoke.mjs <app> --live   the operator's site must open
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+
+const app = path.resolve(process.argv[2]);
+const live = process.argv.includes('--live');
+const PORT = 9444;
+const child = spawn(path.join(app, 'Contents/MacOS', path.basename(app, '.app')), [
+  `--remote-debugging-port=${PORT}`, ...(live ? [] : ['--host-resolver-rules=MAP * ~NOTFOUND']),
+], {
+  // The first two are switches the player app must ignore; the last one must not turn it into Node.
+  env: { ...process.env, GGPOKER_SERVER_URL: 'http://127.0.0.1:9', GGPOKER_DEV: '1', ELECTRON_RUN_AS_NODE: '1' },
+  stdio: 'inherit',
+});
+let exited = false;
+child.once('exit', () => { exited = true; });
+
+async function evaluate(target, expression) {
+  const socket = new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+  const answer = (id) => new Promise((resolve) => {
+    socket.addEventListener('message', ({ data }) => { const message = JSON.parse(data); if (message.id === id) resolve(message.result); });
+  });
+  try {
+    const value = answer(1);
+    socket.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression, returnByValue: true } }));
+    const shot = answer(2);
+    socket.send(JSON.stringify({ id: 2, method: 'Page.captureScreenshot' }));
+    return { value: (await value).result.value, png: Buffer.from((await shot).data, 'base64') };
+  } finally {
+    socket.close();
+  }
+}
+
+try {
+  const wanted = live ? /^https:\/\// : /offline\.html\?to=https/;
+  let target;
+  for (let i = 0; i < 60 && !target; i += 1) {
+    await sleep(1000);
+    assert.equal(exited, false, 'the app quit');
+    const targets = await fetch(`http://127.0.0.1:${PORT}/json`).then((res) => res.json(), () => []);
+    target = targets.find((item) => item.type === 'page' && wanted.test(item.url));
+  }
+  assert.ok(target, `no window opened ${wanted}`);
+  await sleep(live ? 8000 : 1000);
+  const { value, png } = await evaluate(target, `JSON.stringify({
+    title: document.title, text: document.body.innerText, bridge: Object.keys(window.ggDesktop ?? {}), node: typeof require + typeof process,
+  })`);
+  const page = JSON.parse(value);
+  fs.writeFileSync(path.join(path.dirname(app), live ? 'live.png' : 'offline.png'), png);
+  assert.ok(page.bridge.includes('updateStatus'), 'the window controls are connected');
+  assert.equal(page.node, 'undefinedundefined', 'the page has no access to Node');
+  if (live) assert.ok(page.text.length > 50, 'the page is not empty');
+  else assert.match(page.text, /Try again/);
+  console.log(`${live ? 'Live' : 'Offline'} start verified: ${target.url.slice(0, 80)}`);
+} finally {
+  child.kill();
+}
