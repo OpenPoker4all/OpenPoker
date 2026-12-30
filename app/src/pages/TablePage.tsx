@@ -286,11 +286,15 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
   const [rakeNotice, setRakeNotice] = useState<RakeNotice | null>(null);
   const lastRakeNoticeRef = useRef('');
   const shownNotice = currentRakeNotice(rakeNotice, state);
+  // A public table with only bots deals once a person sits down.
+  const atTable = state?.players.filter((p) => p && !p.empty) ?? [];
+  const botsWaiting = state?.street === 'idle' && atTable.length >= 2 && atTable.every((p) => p.isBot);
   const waitBannerText = offerLive && offerHere ? (
     <><b>Seat available.</b> Seat {offerHere.seat + 1} is held for you{' '}
       <span aria-hidden="true" style={{ fontVariantNumeric: 'tabular-nums' }}>· {formatCountdown(offerSeconds)}</span></>
   ) : myTableQueue
     ? `You are ${queuePositionLabel(myTableQueue)} on the waiting list. We will hold the next open seat for you.`
+    : botsWaiting && !shownNotice ? 'These bots are waiting for a player. Take a seat and the first hand starts.'
     : shownNotice ? shownNotice.text : 'You are observing this table. Take a seat to join the action.';
   const [rebuyOpen, setRebuyOpen] = useState(false);
   const [reservation, setReservation] = useState<Reservation | null>(null);
