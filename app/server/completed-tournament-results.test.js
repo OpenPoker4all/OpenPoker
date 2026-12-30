@@ -165,3 +165,17 @@ test('completed legacy bounty detail returns earned credits including zero', asy
     assert.deepEqual(reopened.data.players.map(p => [p.id, p.bounty]), [[1, 0], [2, 250]]);
   } finally { db.close(); await srv.stop(); }
 });
+
+test('one legacy satellite ticket with a complete unkeyed field survives the entry migration', () => {
+  const db = fixture();
+  try {
+    db.exec(`INSERT INTO transactions VALUES
+      (2,'tourney_payout','PLAY',0,'Cup — finished 2nd',NULL,'old'),
+      (1,'tourney_win','PLAY',0,'Seat',NULL,'old')`);
+    const t = {id:'old',entrants:2,mode:'SATELLITE',target_tournament_id:'final'};
+    assert.equal(completedTournamentResults(db,t)?.[0].targetTournamentId,'final');
+    assert.equal(completedTournamentResults(db,{...t,award_run:'again'}),null);
+    db.exec("INSERT INTO tourney_award_entries VALUES('old',1,'new')");
+    assert.equal(completedTournamentResults(db,t),null);
+  } finally { db.close(); }
+});

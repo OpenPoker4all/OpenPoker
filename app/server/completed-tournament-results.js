@@ -61,7 +61,11 @@ export function completedTournamentResults(db, tournament) {
   if (!tournament?.id || !Number.isSafeInteger(field) || field < 1) return null;
   if (tournament.mode === 'SATELLITE' && /^target_stack:\d+$/.test(String(tournament.ticket || ''))) return null;
   // The registration ledger is reset on reopen. A prior run cannot supply a missing place.
-  const currentEntry = tournament.mode === 'SATELLITE'
+  // Some single-seat results predate entry identifiers. Accept only a complete,
+  // unkeyed field with no evidence of a newer registration cycle.
+  const legacy = tournament.mode === 'SATELLITE' && !tournament.award_run
+    && !db.prepare('SELECT 1 FROM tourney_award_entries WHERE tournament_id=? LIMIT 1').get(tournament.id);
+  const currentEntry = tournament.mode === 'SATELLITE' && !legacy
     ? 'JOIN tourney_award_entries a ON a.tournament_id=x.tournament_id AND a.user_id=x.user_id AND a.entry_id=x.session_id'
     : '';
   const rows = db.prepare(`SELECT x.user_id,x.kind,x.amount,x.memo,x.session_id,u.nick
@@ -75,6 +79,7 @@ export function completedTournamentResults(db, tournament) {
   if (tournament.mode === 'SATELLITE') {
     if (rows.length !== field) return null;
     const winners = rows.filter(r => r.kind === 'tourney_win');
+    if (legacy && (winners.length !== 1 || rows.some(r => r.session_id != null))) return null;
     if (winners.length > 1) {
       if (new Set(rows.map(r=>r.user_id)).size !== field) return null;
       const others = rows.filter(r => r.kind !== 'tourney_win').sort((a,b)=>finishPlace(a)-finishPlace(b));
