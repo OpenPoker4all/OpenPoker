@@ -60,7 +60,7 @@ count as two table-hours.
 | Per table-hour | $5 | $4 | $3 | $2 | $1 |
 
 **Free week.** The first 500 members can start one free week each. For seven days the platform's
-own fees are waived. Cash Chip grants, club entry fees and plugins priced by their creators are
+own fees are waived. Cash Chip grants and plugins priced by their creators are
 not included.
 
 ## How cash tables work

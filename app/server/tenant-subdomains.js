@@ -86,6 +86,7 @@ function siteSetting(db, key, fallback) {
 export function createTenantSubdomains({
   db,
   playerSales = true,
+  paidEntry = true,
   now = Date.now,
   baseDomain = DEFAULT_TENANT_DOMAIN,
   renameCooldownMs = DEFAULT_SLUG_RENAME_COOLDOWN_MS,
@@ -457,7 +458,7 @@ export function createTenantSubdomains({
       previewPath: `/c/${row.slug}`,
       name: clubName,
       description: profile?.description || '',
-      entryFeeCents: profile?.entry_fee_cents ?? 0,
+      entryFeeCents: paidEntry ? profile?.entry_fee_cents ?? 0 : 0,
       chipUnit: chipSettings?.chip_unit || 'PTS',
       chipUnitNote: chipSettings?.chip_unit_note || '',
       badge,

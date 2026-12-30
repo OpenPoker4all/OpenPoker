@@ -45,12 +45,12 @@ try {
   await web.listen(); const url = web.resolvedUrls.local[0];
   const mac = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
   browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || (existsSync(mac) ? mac : execFileSync('which', ['google-chrome'], { encoding: 'utf8' }).trim()), headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
-  const makePage = async (token, route) => {
+  const makePage = async (token, route, ready = '.funding-panel') => {
     const context = await browser.createBrowserContext(), page = await context.newPage(); currentPage = page;
     page.on('pageerror', e => errors.push(e.message)); page.on('dialog', d => d.accept());
     await page.evaluateOnNewDocument(token => { localStorage.setItem('ggpoker.token', token); sessionStorage.setItem('ggpoker.entered', '1'); localStorage.setItem('ggpoker.welcomeSeen', '1'); }, token);
     await page.setViewport({ width: 390, height: 950 }); await page.goto(url + '#' + route);
-    await page.waitForSelector('.ls', { hidden: true }); await page.waitForSelector('.funding-panel');
+    await page.waitForSelector('.ls', { hidden: true }); await page.waitForSelector(ready);
     return page;
   };
   const click = async (page, text, scope = '.funding-panel') => {
@@ -81,6 +81,34 @@ try {
   assert.equal(chips.balance(owner.user.id, member.user.id), 20000);
   assert.equal(chips.balance(owner.user.id, member.user.id) + chips.balance(owner.user.id, owner.user.id), 100000);
   checks.push('A free request is approved once and all 100,000 chips are accounted for');
+  // A club whose owner saved a $5 fee before paid entry went off is free to join.
+  db.prepare('UPDATE organizer_club_profiles SET entry_fee_cents=500 WHERE owner_id=?').run(owner.user.id);
+  const visitor = await post('/api/auth/register', null, { login: 'club_visitor', nick: 'Club visitor', password: 'disposable-funding-pass' });
+  const visitorPage = await makePage(visitor.token, '/organizers', '.org-card');
+  assert.match(await text(visitorPage), /free entry/i);
+  await visitorPage.goto(url + `#/organizers?club=${owner.user.id}`); await visitorPage.waitForSelector('.org-join');
+  const joinText = await visitorPage.$eval('.org-join', n => n.textContent);
+  assert.doesNotMatch(joinText, /\$|USDT|Paid entry|coupon/i);
+  for (const width of [320, 390, 1280]) {
+    await visitorPage.setViewport({ width, height: 950 });
+    assert.ok(await visitorPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `join fits ${width}`);
+    await visitorPage.screenshot({ path: path.join(artifacts, `join-${width}.png`) });
+  }
+  await click(visitorPage, 'Request to join for free', '.org-join');
+  await visitorPage.waitForFunction(() => document.querySelector('.org-join').textContent.includes('waiting for Organizer approval'));
+  assert.equal(db.prepare('SELECT status FROM organizer_club_members WHERE organizer_id=? AND user_id=?').get(owner.user.id, visitor.user.id).status, 'pending');
+  const clubPage = await makePage(owner.token, '/organiser?tab=my-casino', '.ow-profile-form');
+  const form = await clubPage.$eval('.ow-profile-form', n => n.textContent);
+  assert.match(form, /Paid entry is closed for now/); assert.doesNotMatch(form, /Club entry fee/);
+  await (await clubPage.$('.ow-profile-form')).evaluate(n => n.scrollIntoView());
+  await clubPage.screenshot({ path: path.join(artifacts, 'club-form.png') });
+  await click(clubPage, 'Save public profile', '.ow-profile-form');
+  await clubPage.waitForFunction(() => document.body.innerText.includes('Your public club profile has been saved.'));
+  assert.equal(db.prepare('SELECT entry_fee_cents fee FROM organizer_club_profiles WHERE owner_id=?').get(owner.user.id).fee, 500);
+  const marketPage = await makePage(visitor.token, '/marketplace', '.mp-catalog-grid, .mp-product-card, #marketplace-catalog');
+  await marketPage.waitForFunction(() => document.body.textContent.includes('Diamond issuance is not enabled'));
+  assert.doesNotMatch(await marketPage.evaluate(() => document.querySelector('main').textContent), /Request organizer approval|What happens to a \$1 club entry|Verified admission/);
+  checks.push('A club with a saved fee is joined for free, its owner keeps the fee, and no Diamonds or paid entry are offered');
   // A cash-out from before the switch went off is still visible and can be cancelled.
   db.exec('BEGIN IMMEDIATE');
   chips.moveInTransaction({ organizerId: owner.user.id, from: `wallet:${member.user.id}`, to: 'payout:earlier', amount: 5000, kind: 'buyback_request', reference: 'buyback:earlier:request' });

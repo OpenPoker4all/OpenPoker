@@ -358,7 +358,7 @@ export function Marketplace() {
             <article><BrowserSurface panel /><ProtectedImage className="mp-role-flow" src="/assets/marketplace/roles/marketplace.svg" width={360} height={112} alt="Browse listings, read the terms, then request access." /><h3>Marketplace</h3><p>This is where organizers find tools and services. Need hosting for Friday? Open a listing, read the terms and request access. Game chips aren’t sold here.</p><button type="button" className="mp-text-link" onClick={() => scrollToSection('marketplace-catalog')}>Browse the catalog<Icon name="arrow" /></button></article>
           </div>
           {catalog?.settings.subtitle && <p>{catalog.settings.subtitle}</p>}
-          <p className="mp-role-example"><strong>What happens to a $1 club entry?</strong> Once payment is verified, the player gets club access. The club’s designated creator earns 16¢, OpenPlayers keeps 20¢ before payment fees, and the organizer gets 64¢ toward setup, hourly hosting, or rescheduling fees. This credit cannot buy membership or chips, be transferred to a player, or be withdrawn. Marketplace listings have their own terms.</p>
+          {products.some((product) => product.id === 'club-entry') && <p className="mp-role-example"><strong>What happens to a $1 club entry?</strong> Once payment is verified, the player gets club access. The club’s designated creator earns 16¢, OpenPlayers keeps 20¢ before payment fees, and the organizer gets 64¢ toward setup, hourly hosting, or rescheduling fees. This credit cannot buy membership or chips, be transferred to a player, or be withdrawn. Marketplace listings have their own terms.</p>}
           </InfoFold>
         </section>
 

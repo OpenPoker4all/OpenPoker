@@ -5,6 +5,15 @@
 - **Nothing already agreed is lost.** A payment, loan or cash-out that was open before can still be finished or cancelled.
 - **Operators with the right licences** can turn these on for their own server with `GGPOKER_PLAYER_CHIP_SALES=on`.
 
+## Clubs are free to join
+
+- **No club charges for entry.** Paid entry and the 1 USDT verified membership are closed. Every club takes free
+  requests to join, and the organizer still approves them. A fee an organizer saved before is kept, but not charged.
+- **No new Diamonds.** Balances stay. A request still open can be cancelled by the player or rejected by the organizer.
+- **Payments already made still count.** They give the membership or go to refund review as before, and coupons can
+  still be turned into service credits.
+- **Operators:** both are off after this upgrade. `GGPOKER_PAID_CLUB_ENTRY=on` and `GGPOKER_DIAMONDS=on` turn them back on.
+
 ## A quicker first visit
 
 - **Phone tables are one short list.** Each stake is a single row with its buy-in and a Play button; tap the row to see

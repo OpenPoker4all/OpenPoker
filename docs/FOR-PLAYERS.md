@@ -39,8 +39,7 @@ The two never mix, and one club's Cash Chips cannot be used in another club.
 Clubs are private communities run by independent organizers.
 
 1. Open **Organizers** and choose a club, or follow a link the organizer sent you.
-2. Ask to join. The organizer approves members. Some clubs charge an entry fee, shown before you
-   pay.
+2. Ask to join. The organizer approves members. Joining is free.
 3. Once you are in, the club page lists its tables and tournaments.
 
 The organizer can send you Cash Chips for the club's games, and you can return unused chips from

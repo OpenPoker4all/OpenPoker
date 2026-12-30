@@ -33,8 +33,8 @@ transfer chips or purchase tickets.
 
 “My Casino” currently means the organizer's poker club. Slots, roulette, merchant
 onboarding, automatic player withdrawals and new casino games are outside this
-release. The existing paid club-entry checkout still requires server configuration
-and verified payment.
+release. Paid club entry is off unless the operator sets `GGPOKER_PAID_CLUB_ENTRY=on`,
+and it still requires server configuration and verified payment.
 
 ## Free test lifecycle and cleanup
 
