@@ -1,3 +1,12 @@
+## Back at the table sooner
+
+- **A lost connection costs less time.** When everyone drops at once, for example after a network fault, the server now
+  accepts all the returning players instead of turning many away for up to 15 seconds.
+- **Busy tables stay quick.** Fast Fold, All-in or Fold and Jackpot SNG tables save less often to the disk while you
+  play. Chips, wallets and hands are saved as strictly as before.
+- **An update of the site no longer costs you a bet.** When a cash table closes in the middle of a hand, everyone gets
+  back what they put into it. Before, players were made to fold and could lose those chips.
+
 ## A quicker first visit
 
 - **Phone tables are one short list.** Each stake is a single row with its buy-in and a Play button; tap the row to see
