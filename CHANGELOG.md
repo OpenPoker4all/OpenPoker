@@ -1,3 +1,12 @@
+## Fair use of a busy server
+
+- **One player or network can no longer slow the tables for everyone.** API requests, open notification streams and
+  saved notes have generous limits, and a connection that stops reading is closed; the app reconnects by itself.
+- **My hands matches the table.** A losing hand that was not shown stays unnamed there too.
+- **Friend requests are announced once,** and the friends list no longer carries account IDs.
+- **For operators:** behind a proxy, set `GGPOKER_TRUST_PROXY` and `GGPOKER_TRUSTED_PROXY_IPS` as before, so that each
+  player is counted under their own address. No migration is needed.
+
 ## Safer table links
 
 - **Opening a table link never spends your chips.** A link or bookmark now shows the table first; you choose when to
