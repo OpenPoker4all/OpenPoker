@@ -3324,7 +3324,7 @@ function refundUnseatedEntries(t, room, failed, context) {
   if (!failed.length) return;
   for (const miss of failed) {
     console.error(context, t.id, miss.id, miss.error);
-    try { refundTournamentEntry(miss.id, t, bountyMode(t) ? { bounty: id => bounties.withdraw(t, id) } : {}); } catch (error) { console.error('tournament unseated refund', t.id, miss.id, error); }
+    try { refundTournamentEntry(miss.id, t, bountyMode(t) ? { bounty: id => bounties.withdraw(t, id) } : {}); PROP_BETS.withdraw(t.id, miss.id); } catch (error) { console.error('tournament unseated refund', t.id, miss.id, error); }
   }
   if (syncRoomField(t, room)) scheduleTournamentRoomSave(room);
 }
@@ -3348,7 +3348,10 @@ function refundUndealtEntrants(t, room, remaining) {
   try {
     const undealt = undealtEntrants(db, t.id, remaining);
     if (!undealt.length) return;
-    for (const player of undealt) refundTournamentEntry(player.id, t, { memo: `Not dealt in ${t.name}` });
+    for (const player of undealt) {
+      refundTournamentEntry(player.id, t, { memo: `Not dealt in ${t.name}` });
+      PROP_BETS.withdraw(t.id, player.id);
+    }
     syncRoomField(t, room);
   } catch (error) { console.error('target satellite undealt refund', t.id, error); }
 }
@@ -5272,17 +5275,20 @@ const server = http.createServer(async (req, res) => {
       if (t.chip_economy) {
         const ticket = db.prepare("SELECT id FROM organizer_chip_tickets WHERE tournament_id=? AND holder_id=? AND state='redeemed'").get(id, u.id);
         if (!ticket) return json(res, 409, { error: 'Matching tournament ticket required.' });
-        return json(res, 200, { ok: true, ...organizerChipEvents.unregisterTicket({ userId: u.id, ticketId: ticket.id }) });
+        const left = organizerChipEvents.unregisterTicket({ userId: u.id, ticketId: ticket.id });
+        PROP_BETS.withdraw(id, u.id);
+        return json(res, 200, { ok: true, ...left });
       }
       if(isFlipGo(t) && db.prepare("SELECT 1 FROM flip_play_entries WHERE tournament_id=? AND user_id=? AND status='paid'").get(id,u.id)){
         // One flight may be refunded on its own; no flight refunds every paid stack.
         const body=await readBody(req);
         if(body?.flight!=null && (!Number.isInteger(body.flight)||body.flight<1||body.flight>8))return json(res,400,{error:'Invalid flight'});
-        try{return json(res,200,refundFlipPlayEntries(db,id,u.id,body?.flight??null));}catch(e){return json(res,e.status||400,{error:e.message});}
+        try{const left=refundFlipPlayEntries(db,id,u.id,body?.flight??null);PROP_BETS.withdraw(id,u.id);return json(res,200,left);}catch(e){return json(res,e.status||400,{error:e.message});}
       }
       if(isFlipGo(t) && t.status!=='registering')return json(res,409,{error:'Flip Stage already started'});
       if (isShortDeckBounty(t)) {
         try { changeEntry(db,t,u.id,{cancel:true}); } catch(e) { return json(res,400,{error:e.message}); }
+        PROP_BETS.withdraw(id, u.id);
         return json(res,200,{ok:true});
       }
       // A seated player is in the event on every flight, not just the legacy table.
@@ -5291,6 +5297,7 @@ const server = http.createServer(async (req, res) => {
         return json(res, 400, { error: 'You are already playing this tournament' });
       }
       refundTournamentEntry(u.id, t);
+      PROP_BETS.withdraw(id, u.id);
       // The refunded entry no longer counts toward the re-entry cap or the early-bird bonus.
       db.prepare('DELETE FROM tournament_reentries WHERE tournament_id = ? AND user_id = ?').run(id, u.id);
       return json(res, 200, { ok: true });
