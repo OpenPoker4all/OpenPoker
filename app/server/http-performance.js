@@ -65,7 +65,22 @@ export function compressBody(body, encoding) {
   return encoding === 'br' ? zlib.brotliCompressSync(body, brotliOptions(body, false)) : zlib.gzipSync(body, { level: 6 });
 }
 
-/** The same on the zlib thread pool, so large static files never block the event loop. */
-export function compressBodyAsync(body, encoding, { best = false } = {}) {
-  return encoding === 'br' ? brotliAsync(body, brotliOptions(body, best)) : gzipAsync(body, { level: best ? 9 : 6 });
+/**
+ * The same on the zlib thread pool, so large static files never block the event loop. Each running
+ * compression holds a few hundred KB outside the JavaScript heap, and the process does not give all of it
+ * back. When everyone reloads the lobby at once, only a few run at a time and the others wait their turn.
+ * The limit is below the pool's four threads, so a sign-in's password check never waits behind them all.
+ */
+export const MAX_COMPRESSIONS = 3;
+let compressing = 0;
+const waiting = [];
+export async function compressBodyAsync(body, encoding, { best = false } = {}) {
+  if (compressing < MAX_COMPRESSIONS) compressing += 1;
+  else await new Promise((resolve) => { waiting.push(resolve); }); // takes over the place of one that ended
+  try {
+    return await (encoding === 'br' ? brotliAsync(body, brotliOptions(body, best)) : gzipAsync(body, { level: best ? 9 : 6 }));
+  } finally {
+    const next = waiting.shift();
+    if (next) next(); else compressing -= 1;
+  }
 }

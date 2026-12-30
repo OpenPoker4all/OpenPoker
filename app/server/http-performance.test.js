@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import zlib from 'node:zlib';
 import { DatabaseSync } from 'node:sqlite';
-import { negotiateEncoding, isCompressible, staticCacheControl, FINISHED_LIST_WINDOW_MS, keepInTournamentList } from './http-performance.js';
+import { negotiateEncoding, isCompressible, staticCacheControl, FINISHED_LIST_WINDOW_MS, keepInTournamentList, compressBodyAsync } from './http-performance.js';
 import { startServer } from './test-helpers.js';
 
 test('the response encoding prefers brotli, then gzip, and honours q=0', () => {
@@ -113,4 +113,13 @@ test('a static text file is served plain while its compressed copy builds, then 
     assert.equal(later.headers['content-encoding'], 'br');
     assert.equal(zlib.brotliDecompressSync(later.body).toString(), (await rawGet(srv.base, '/assets/slots/seven-samurai.svg', {})).body.toString());
   } finally { await srv.stop(); }
+});
+
+test('many compressions at once all finish correctly, and one that fails does not hold up the rest', async () => {
+  const bodies = Array.from({ length: 40 }, (_, i) => Buffer.from(`lobby ${i} `.repeat(4000)));
+  const bad = Array.from({ length: 5 }, () => compressBodyAsync({ length: 1 }, 'br').then(() => 'fulfilled', () => 'rejected'));
+  const packed = await Promise.all(bodies.map((body, i) => compressBodyAsync(body, i % 2 ? 'br' : 'gzip')));
+  packed.forEach((data, i) => assert.ok((i % 2 ? zlib.brotliDecompressSync(data) : zlib.gunzipSync(data)).equals(bodies[i])));
+  assert.deepEqual(await Promise.all(bad), Array(5).fill('rejected'));
+  assert.ok((await compressBodyAsync(bodies[0], 'br')).length > 0);
 });
