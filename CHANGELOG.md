@@ -3,6 +3,7 @@
 - **Phone tables are one short list.** Each stake is a single row with its buy-in and a Play button; tap the row to see
   its tables.
 - **New on a computer? Playing as a guest comes first,** with login right below. Returning players see login as before.
+- **Quick taps count.** A tap right after changing page is no longer lost while the new page fades in.
 - **The first page is much lighter.** Sounds and music download only when they are needed, and Admin pages no longer
   come with the player app.
 - **A short stack gets one clear Max button** instead of three bet shortcuts that all meant all-in.
