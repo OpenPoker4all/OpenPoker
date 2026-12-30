@@ -1,3 +1,8 @@
+## Cancelled tournaments and refunded club entries
+
+- **A cancelled tournament returns its setup fee without credits from club entries that were already refunded.** Credits
+  from other entries and the organizer's own money come back in full.
+
 ## Clearer top-up records
 
 - **Admin top-up forms ask for the transaction hash** next to the receipt reference, for organizer service credits and

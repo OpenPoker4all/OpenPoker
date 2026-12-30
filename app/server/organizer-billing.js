@@ -47,6 +47,31 @@ function transaction(db, fn) {
 
 const FIRST_ENTRY_BONUS_MAX_CENTS = 100;
 
+/**
+ * Replays grants in order, oldest spent first, and remembers which grants paid each charge.
+ * A row is { grant, cents }, { takeBack, cents }, { restore } or { spend, cents }.
+ */
+function replayGrants(rows) {
+  const left = new Map(), granted = new Map(), takenBack = new Map(), spentOn = new Map();
+  const add = (map, key, cents) => map.set(key, (map.get(key) ?? 0) + cents);
+  const use = (cents, first) => {
+    const used = [];
+    for (const key of first === undefined ? left.keys() : [first, ...left.keys()]) {
+      const part = Math.min(cents, left.get(key) ?? 0);
+      if (part <= 0) continue;
+      left.set(key, left.get(key) - part); cents -= part; used.push([key, part]);
+    }
+    return used;
+  };
+  for (const row of rows) {
+    if (row.grant !== undefined) { add(left, row.grant, row.cents); add(granted, row.grant, row.cents); }
+    else if (row.takeBack !== undefined) { use(row.cents, row.takeBack); add(takenBack, row.takeBack, row.cents); }
+    else if (row.restore !== undefined) for (const [key, cents] of spentOn.get(row.restore) ?? []) add(left, key, cents);
+    else spentOn.set(row.spend, use(row.cents));
+  }
+  return { left, spentOn, owed: (key) => (granted.get(key) ?? 0) - (takenBack.get(key) ?? 0) };
+}
+
 // Replay only on refund/pack requests. Service charges use grants first, in ledger order.
 // A later grant cannot restore paid funds that were already spent.
 export function serviceOnlyCents(db,id) {
@@ -484,8 +509,39 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
       if (allowance) feeMovement(userId, reference, allowance);
       db.prepare('UPDATE organizer_billing_accounts SET balance_cents=balance_cents+? WHERE user_id=?').run(credits, userId);
       journal(userId, 'setup_refund', credits, reference, tournamentId, { kind: 'tournament', ...(allowance ? { fee_credit_cents: allowance } : {}) });
-      return allowance + credits;
+      return allowance + credits - takeBackRefundedEntries(userId, paid.reference);
     });
+  }
+  /**
+   * A club entry may have been refunded while its credits were spent on this fee, so they could not be
+   * taken back then. Now that the fee returns them, they go. Returns the cents taken back.
+   */
+  function takeBackRefundedEntries(userId, setupReference) {
+    if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='club_entry_refunds'").get()) return 0;
+    let taken = 0;
+    const bonuses = houseGrants(userId);
+    for (const [orderId, used] of bonuses.spentOn.get(setupReference) ?? []) {
+      if (!db.prepare('SELECT 1 FROM club_entry_refunds WHERE order_id=?').get(orderId)) continue;
+      const cents = Math.min(used, bonuses.owed(orderId), serviceOnlyCents(db, userId));
+      if (cents > 0) { takeBackHouse(userId, orderId, cents, `:${setupReference}`); taken += cents; }
+    }
+    const credits = entryFeeGrants(userId);
+    for (const [entry, used] of credits.spentOn.get(setupReference) ?? []) {
+      if (!db.prepare('SELECT 1 FROM club_entry_refunds r JOIN club_entry_orders o ON o.id=r.order_id WHERE o.reference=?').get(entry)) continue;
+      const cents = Math.min(used, credits.owed(entry));
+      if (cents > 0) { feeMovement(userId, `entry-refund:${entry}:${setupReference}`, -cents); taken += cents; }
+    }
+    return taken;
+  }
+  /** Fee credits from club entries, by the entry's reference. */
+  function entryFeeGrants(id) {
+    const rows = db.prepare('SELECT reference,amount_cents FROM organizer_fee_credit_movements WHERE user_id=? ORDER BY rowid').all(id);
+    return replayGrants(rows.map(({ reference, amount_cents: cents }) => {
+      if (reference.startsWith('entry:')) return { grant: reference.slice('entry:'.length), cents };
+      if (reference.startsWith('entry-refund:')) return { takeBack: reference.slice('entry-refund:'.length).replace(/:setup:.*$/, ''), cents: -cents };
+      if (cents > 0) return { restore: reference.replace(/^refund:/, '') };
+      return { spend: reference, cents: -cents };
+    }));
   }
   function cashSession(userId, tableId) {
     uid(userId);
@@ -733,32 +789,30 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     const cents = Math.min(FIRST_ENTRY_BONUS_MAX_CENTS, platformShareCents);
     if (mode === 'enforce' && cents > 0) addCredits(organizerId,cents,'first-paid-entry:' + uid(playerId),'house_credit',orderId);
   }
-  /** First-entry bonuses not used up yet: each service charge uses the bonuses held at that moment first. */
-  function unspentBonusCents(id) {
-    let unspent = 0;
-    const spentOnSetup = new Map();
-    for (const { kind, amount_cents, reference } of db.prepare('SELECT kind,amount_cents,reference FROM organizer_billing_ledger WHERE user_id=? ORDER BY id').iterate(id)) {
-      if (kind === 'house_credit') unspent += amount_cents;
+  /** First-entry bonuses, by order: each service charge uses the bonuses held at that moment first. */
+  function houseGrants(id) {
+    const rows = [];
+    for (const { kind, amount_cents, reference, resource_id } of db.prepare('SELECT kind,amount_cents,reference,resource_id FROM organizer_billing_ledger WHERE user_id=? ORDER BY id').iterate(id)) {
+      if (kind === 'house_credit') rows.push({ grant: resource_id, cents: amount_cents });
+      else if (kind === 'house_credit_reversed') rows.push({ takeBack: resource_id, cents: -amount_cents });
       // A returned setup fee returns the bonus that paid for it, so a refunded entry can still take it back.
-      else if (kind === 'setup_refund') unspent += spentOnSetup.get(reference.replace(/^refund:/,'')) ?? 0;
-      else if (amount_cents < 0 && !['chip_pack','credit_refund_reserved'].includes(kind)) {
-        const before = unspent;
-        unspent = Math.max(0, unspent + amount_cents);
-        if (kind === 'setup') spentOnSetup.set(reference, before - unspent);
-      }
+      else if (kind === 'setup_refund') rows.push({ restore: reference.replace(/^refund:/,'') });
+      else if (amount_cents < 0 && !['chip_pack','credit_refund_reserved'].includes(kind)) rows.push({ spend: reference, cents: -amount_cents });
     }
-    return unspent;
+    return replayGrants(rows);
+  }
+  function takeBackHouse(organizerId, orderId, cents, suffix = '') {
+    const { reference } = db.prepare("SELECT reference FROM organizer_billing_ledger WHERE user_id=? AND kind='house_credit' AND resource_id=?").get(organizerId, orderId);
+    db.prepare('UPDATE organizer_billing_accounts SET balance_cents=balance_cents-? WHERE user_id=?').run(cents, organizerId);
+    journal(organizerId, 'house_credit_reversed', -cents, `${reference}:reversed${suffix}`, orderId);
   }
   /** Take back an entry's bonus after a refund, but no other credit, such as a coupon redeemed later. Returns what was taken. */
   function reverseHouse({ organizerId, orderId }) {
     if (!db.isTransaction) fail('Invalid entry bonus reversal.');
-    const bonus = db.prepare("SELECT amount_cents,reference FROM organizer_billing_ledger WHERE user_id=? AND kind='house_credit' AND resource_id=?").get(organizerId,orderId);
+    const bonus = db.prepare("SELECT amount_cents FROM organizer_billing_ledger WHERE user_id=? AND kind='house_credit' AND resource_id=?").get(organizerId,orderId);
     if (!bonus) return 0;
-    const cents = Math.min(bonus.amount_cents, unspentBonusCents(organizerId), serviceOnlyCents(db,organizerId));
-    if (cents > 0) {
-      db.prepare('UPDATE organizer_billing_accounts SET balance_cents=balance_cents-? WHERE user_id=?').run(cents,organizerId);
-      journal(organizerId,'house_credit_reversed',-cents,bonus.reference + ':reversed',orderId);
-    }
+    const cents = Math.min(bonus.amount_cents, [...houseGrants(organizerId).left.values()].reduce((sum, left) => sum + left, 0), serviceOnlyCents(db,organizerId));
+    if (cents > 0) takeBackHouse(organizerId, orderId, cents);
     return cents;
   }
   function redeemCredit(id, cents, reference) {
