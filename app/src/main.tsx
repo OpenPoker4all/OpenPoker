@@ -140,6 +140,7 @@ import './table-desktop-pro.css';
 // so they hold over the brand colours that follow.
 import './screen-polish.css';
 import './samsung-gradient-text.css';
+import './phone-stakes.css';
 // Brand colours stay last so they win over every older page skin.
 import './brand-colors.css';
 import './phone-clarity.css';

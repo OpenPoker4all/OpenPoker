@@ -268,7 +268,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const onInteraction = () => { sound.unlock(); };
-    sound.startMusic();
+    // A browser tab blocks audio until the first tap, and trying anyway downloads the whole track.
+    // The desktop app and an installed app may play at once.
+    if ((window as any).ggDesktop || isStandalone() || navigator.userActivation?.hasBeenActive) sound.startMusic();
     window.addEventListener('pointerdown', onInteraction);
     window.addEventListener('keydown', onInteraction);
     return () => {

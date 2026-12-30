@@ -103,7 +103,7 @@
   .table-screen:has(.stage-portrait .seat.me) .tchat-dock .tchat-panel { left: 146px; right: 8px; width: auto; }
   /* The chat opens upwards from above the bar; a full log would reach the board on a short phone, so the
      log scrolls inside a height that ends below the board (it sits near mid-screen: ~49% on a 568px screen). */
-  .table-screen:has(.stage-portrait .seat.me) .tchat-dock .tchat-log.chat-log { min-height: 56px; max-height: clamp(56px, calc(51dvh - 212px), 210px); }
+  .table-screen:has(.stage-portrait .seat.me) .tchat-dock .tchat-log.chat-log { min-height: 56px; max-height: clamp(56px, calc(51dvh - 218px), 210px); }
 
   /* Compact two-line pot and on-felt tournament status follow the recorded phone view. */
   .table-screen .table-stage.stage-portrait .pot-label {

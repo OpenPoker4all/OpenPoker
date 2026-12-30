@@ -1,0 +1,66 @@
+/* Phone lobby: one row per stake inside a game. */
+@media (max-width: 760px) {
+  .ms-item { --tone: #c9333f; border: 1px solid var(--op-edge); border-radius: 16px; background: var(--op-panel); overflow: hidden; box-shadow: inset 4px 0 var(--tone); }
+  .ms-item.tone-blue { --tone: #3a78d8; }
+  .ms-item.tone-green { --tone: #2fa86a; }
+  .ms-item.tone-violet { --tone: #8a5ad8; }
+  .ms-item.tone-amber { --tone: #e08b1c; }
+  .ms-row { display: flex; align-items: center; gap: 10px; padding-right: 12px; }
+  .ms-main {
+    position: relative; flex: 1 1 auto; min-width: 0; min-height: 76px; display: flex; align-items: center; gap: 10px; padding: 0 0 0 18px;
+    border: 0; background: none; color: #fff6e6; font: inherit; text-align: left; cursor: pointer;
+  }
+  .ms-main:focus-visible { outline: 2px solid #f2dba8; outline-offset: -4px; border-radius: 14px; }
+  .ms-stakes { flex: 1 1 auto; min-width: 0; display: grid; gap: 4px; }
+  .ms-stakes b { font-size: 21px; font-weight: 800; letter-spacing: -.02em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .ms-stakes small { font-size: 13px; font-weight: 700; color: #f4d28e; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ms-buyin-label { font-style: normal; font-weight: 500; color: #d3c8b6; }
+  .ms-meta { flex: 0 0 auto; display: grid; justify-items: end; gap: 4px; font-size: 12px; font-weight: 600; color: #d3c8b6; white-space: nowrap; }
+  .ms-counts { display: flex; gap: 6px; }
+  .ms-counts em { font-style: normal; display: inline-flex; align-items: center; gap: 4px; }
+  .ms-people { color: #5fdc93; font-weight: 800; }
+  .ms-chevron { flex: 0 0 auto; color: #bfa671; transition: transform .18s; }
+  .ms-item.open .ms-chevron { transform: rotate(180deg); }
+  .ms-row > .btn[class] {
+    flex: 0 0 auto; min-width: 72px; height: 44px; padding: 0 16px; border: 0; border-radius: 12px;
+    background: linear-gradient(#f3cf6b, #c8962e); color: #1b1406; font-size: 15px; font-weight: 800; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45);
+  }
+  .ms-item .mt-list { padding: 0 8px 10px 12px; }
+  .ms-item .mt-row { min-height: 64px; }
+}
+@media (max-width: 760px) and (prefers-reduced-motion: reduce) { .ms-chevron { transition: none; } }
+/* Wide tables keep their chat icons bottom left, so a waiting notice sits bottom right like the buttons it replaces. */
+@media (min-width: 761px) {
+  .table-screen:has(.stage-wide)[class] .action-bar .sitout-row { justify-content: flex-end; gap: 14px; }
+  .table-screen:has(.stage-wide)[class] .action-bar .sitout-row > .grow { display: none; }
+  .table-screen .action-bar .sitout-copy { display: grid; gap: 2px; }
+  .table-screen .action-bar .sitout-title { font-size: 15px; }
+  .table-screen .action-bar .sitout-copy small { font-size: 12.5px; color: #cdbf9e; }
+}
+
+@media (max-width: 760px) {
+  /* Your two cards are in front of you; naming them again pushed the label under a neighbour's bet. */
+  .table-screen .stage-portrait .hand-hole { display: none; }
+  /* The stake row above already says the game, the size and the buy-in: a table needs its name and seats. */
+  .ms-item .mt-row :is(.mt-tag, .mt-max, .mt-stakes, .mt-buyin) { display: none; }
+  .ms-item .mt-row { min-height: 50px; padding-left: 14px; align-items: center; }
+  .ms-item .mt-chips .mt-chip { padding: 0; border: 0; background: none; color: #fff6e6; font-size: 15px; }
+  .ms-item .mt-seats { height: 32px; }
+}
+/* Landing: the way in without an account leads for someone new, and logging in steps back. */
+.login2-newcomer .login2-guest-lead {
+  position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; height: 54px; border: 0;
+  background: linear-gradient(#d82b33, #a5121f); color: #fff; font-size: 17px; font-weight: 800;
+  box-shadow: 0 10px 26px rgba(176, 21, 35, .35), inset 0 1px 0 rgba(255, 255, 255, .25);
+}
+.login2-newcomer .login2-guest-lead:hover { filter: brightness(1.07); }
+.login2-newcomer form .login2-cta { height: 48px; background: rgba(255, 255, 255, .04); border: 1px solid #4a4346; box-shadow: none; }
+.lob-players svg { vertical-align: -3px; margin-right: 5px; }
+/* The preview has no room for the game's name beside the stake and the seats; the tab above names it. */
+.lobby-side .side-table-meta em { display: none; }
+@media (max-width: 760px) {
+  /* Landing links sit on the art: darken it earlier and keep the words solid. */
+  .login2-hero.lh-splash::after { background: linear-gradient(180deg, rgba(18, 6, 26, .55) 0%, transparent 18%, transparent 34%, rgba(18, 6, 26, .62) 54%, rgba(18, 6, 26, .9) 66%, #12061a 74%); }
+  .login2-splash .login2-splash-join { color: #fff; font-weight: 700; text-shadow: 0 1px 8px #12061a, 0 0 3px #12061a; }
+  .login2-splash .network-links :is(a, button) { text-shadow: 0 1px 8px #12061a, 0 0 3px #12061a; }
+}

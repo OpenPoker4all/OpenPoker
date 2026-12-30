@@ -87,7 +87,7 @@ import { BAD_BEAT_BANNER_MS, badBeatRows, type BadBeatHit } from '../game/badBea
 import { TB_CARD_SECONDS } from '../game/timeBankRules';
 import { canMarkShowAtEnd, canShowHand, showOptions, toggleShowMark } from '../game/showOptions';
 import { COLLECT_EASING, COLLECT_MS, collectedWagers } from '../game/chipCollect';
-import { vpipOf } from '../game/seatVpip';
+import { vpipOf, withPlayedVpip } from '../game/seatVpip';
 import type { QuickFoldState } from '../game/fastFold';
 import FastFoldButton from '../components/table/FastFoldButton';
 import { BuyInDialog, TakeSeatControl, type Reservation } from '../components/TakeSeat';
@@ -1357,13 +1357,17 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
   // Native seat badge: each player's VPIP % at this table, refreshed once per hand.
   const [seatVpip, setSeatVpip] = useState<Record<string, number>>({});
   const hasSeatedPlayers = Boolean(state?.players?.some((p) => !p.empty));
+  // Card, chip and voice cues are fetched as the table opens, so the first deal is not silent.
+  useEffect(() => { sound.warm('table'); }, []);
+  const isSpin = Boolean(state?.spin);
+  useEffect(() => { if (isSpin) sound.warm('spin'); }, [isSpin]);
   const vpipHand = state?.street === 'ended' ? state?.handNo : (state?.handNo ?? 0) - 1;
   useEffect(() => {
     if (!tableId || !hasSeatedPlayers) return;
     const controller = new AbortController();
     fetch(`/api/tables/${encodeURIComponent(tableId)}/vpip`, { headers: { authorization: `Bearer ${getToken()}` }, signal: controller.signal })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (d?.vpip) setSeatVpip(d.vpip); })
+      .then((d) => { if (d?.vpip) setSeatVpip(withPlayedVpip(d.vpip)); })
       .catch(() => { /* badge keeps its last value; the table works without it */ });
     return () => controller.abort();
   }, [tableId, vpipHand, hasSeatedPlayers]);
@@ -1998,7 +2002,7 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
           )}
         </div>}
         {handInfo && showHand && (state?.boards?.length ?? 0) <= 1 && (
-          <div className="hand-strength">{handInfo.name}{holeLabel && <> <span>·</span> {holeLabel}</>}</div>
+          <div className="hand-strength">{handInfo.name}{holeLabel && <span className="hand-hole"> <span>·</span> {holeLabel}</span>}</div>
         )}
         {rabbit.length > 0 && (
           <div className="rabbit-row">
