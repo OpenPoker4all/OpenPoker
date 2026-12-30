@@ -27,7 +27,7 @@ test('owner coverage and directory attribution are explicit',()=>{
 });
 test('optional verified membership is offered alongside free requests only when eligible',()=>{
   assert.match(read('pages/ClubCasinoSite.tsx'),/verifiedMembershipAvailable/);
-  assert.match(read('pages/Organizers.tsx'),/Optional verified membership · 1 USDT/);
+  assert.match(read('pages/Organizers.tsx'),/Optional verified membership · 1 USDC/);
 });
 test('owner onboarding shows coverage even when there is no expiry or available balance',()=>{
   const steps=read('components/OrganizerStartChecklist.tsx');

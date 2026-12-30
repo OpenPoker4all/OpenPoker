@@ -30,7 +30,7 @@ const PLAYER_PAGES = ['pages/Organizers.tsx', 'pages/ClubCasinoSite.tsx', 'compo
 // Stays in English on purpose: payment instructions and fee splits, legal terms (the English wording is
 // authoritative), brand names and units, addresses, and the demo-only shortcut.
 const ENGLISH_ONLY = [
-  /USDT/, /^This club uses verified paid entry\./, /^Club Entry terms$/, /^Organizer receives 64¢/, /^Creator allocation/, /^Platform receives 20¢/,
+  /USDC/, /^This club uses verified paid entry\./, /^Club Entry terms$/, /^Organizer receives 64¢/, /^Creator allocation/, /^Platform receives 20¢/,
   /^Set \$0 for free requests/, /^Free demo balances have no cash value/, /^Organizer Cash Chips work only/, /^NervixPay service-credit funding/,
   /^You must be 18 or older/, /^Play is for entertainment/, /^We store your nickname/, /^For paid services we store/, /^Contact Support about your data/,
   /^(DansiDanutz|OpenPlayers|PTS|support@openplayers\.live|you@example\.com|· build)$/, /^Use demo account/,

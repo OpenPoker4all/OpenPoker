@@ -21,10 +21,10 @@ test('switched off: clubs are free, a checkout opened before still settles, and 
   // Stands in for NervixPay: one live link and one paid payment for the newest order.
   const mock = `import { DatabaseSync } from 'node:sqlite'; globalThis.fetch = async (url) => {
     if (url.endsWith('/verify')) return Response.json({ merchant: { id: 'fixture', blocked: false }, credential: { mode: 'live', scopes: ['integrations:verify','payment_links:read','payment_links:write','payments:read'] } });
-    if (url.includes('/payment-links?id=')) return Response.json({ items: [{ id: '${link}', mode: 'live', active: true, linkType: 'embed', prices: [{ network: 'bnb', currencyToken: 'USDT', amount: '1.00', pricingMode: 'fixed' }] }] });
+    if (url.includes('/payment-links?id=')) return Response.json({ items: [{ id: '${link}', mode: 'live', active: true, linkType: 'embed', prices: [{ network: 'polygon', currencyToken: 'USDC', amount: '1.00', pricingMode: 'fixed' }] }] });
     if (!url.endsWith('/payments/${paymentId}')) throw Error('Unexpected URL ' + url);
     const db = new DatabaseSync(process.env.GGPOKER_DATA + '/ggpoker.db'); const { reference } = db.prepare('SELECT reference FROM club_entry_orders').get(); db.close();
-    return Response.json({ payment: { id: '${paymentId}', paymentLinkId: '${link}', customerReference: reference, status: 'paid', test: false, network: 'bnb', currencyToken: 'USDT', amountBaseUnits: '1000100000000000000', amountReceivedBaseUnits: '1000100000000000000', transactionId: 'fixture-tx', paidAt: new Date().toISOString(), recipientWallet: 'fixture-wallet' } });
+    return Response.json({ payment: { id: '${paymentId}', paymentLinkId: '${link}', customerReference: reference, status: 'paid', test: false, network: 'polygon', currencyToken: 'USDC', amountBaseUnits: '1000100', amountReceivedBaseUnits: '1000100', transactionId: 'fixture-tx', paidAt: new Date().toISOString(), recipientWallet: 'fixture-wallet' } });
   }`;
   const env = { GGPOKER_USAGE_BILLING: 'enforce', GGPOKER_ORGANIZER_CHIPS: 'enforce', NODE_OPTIONS: '--import=data:text/javascript;base64,' + Buffer.from(mock).toString('base64'),
     NERVIXPAY_CLUB_MERCHANT_ID: 'fixture', NERVIXPAY_CLUB_TOKEN: 'fixture', DANGG_CLUB_ENTRY_PUBLISHER_ID: 'creator', DANGG_FREE_CLUB_USDT_LINK: link, DANGG_VERIFIED_CLUB_LINKS: JSON.stringify({ 500: link }) };

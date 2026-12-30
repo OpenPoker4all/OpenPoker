@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // NervixPay's merchant-scoped API is the authority; browser messages only request a recheck.
 import { validClubEntryFee, validExchangeTotal } from './club-entry-price.js';
+import { canCheckOut, CHECKOUT_ASSET, checkoutPrices, pricesMatch } from './checkout-asset.js';
 import { paymentsForPath, RECENT_PAYMENTS_PATH } from './nervixpay-payment-search.js';
 const ORIGIN = 'https://nervixpay.live';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -10,13 +11,15 @@ export const isPaymentUuid = value => typeof value === 'string' && value.length 
 function uuid(value) { if (!isPaymentUuid(value)) fail('Invalid payment identifier.', 400); return value; }
 const price = cents => `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, '0')}`;
 
-export function clubEntryCheckoutUrl(order, preferredAsset = 'bnb:USDC') {
+export function clubEntryCheckoutUrl(order) {
   const url = new URL(`/l/${uuid(order.paymentLinkId)}`, ORIGIN);
   url.searchParams.set('mode', 'card');
-  url.searchParams.set('prefer', preferredAsset === 'bnb:USDT' ? preferredAsset : 'bnb:USDC');
+  url.searchParams.set('prefer', CHECKOUT_ASSET);
   url.searchParams.set('ref', order.reference);
   return url.toString();
 }
+// Exchange totals are bound to one asset: the current one, or BNB USDT on orders made before the change.
+const EXCHANGE_ASSETS = new Set([CHECKOUT_ASSET, 'bnb:USDT']);
 // clubCoupons turns excess into a coupon; allowExtra accepts it and reports it. Otherwise a payment must match the price.
 export function verifyClubEntryPayment(order, payment, { clubCoupons = false, allowExtra = false } = {}) {
   if (!payment || payment.status !== 'paid' || payment.test !== false || payment.customerReference !== order.reference || payment.paymentLinkId !== order.paymentLinkId) fail('This payment does not settle your club entry.');
@@ -30,7 +33,7 @@ export function verifyClubEntryPayment(order, payment, { clubCoupons = false, al
   const quoted = units(payment.amountBaseUnits), received = units(payment.amountReceivedBaseUnits);
   // Accept the provider's sub-cent matching suffix and verified round-amount rescue, never an underpayment.
   const total = order.checkoutCents ?? order.feeCents;
-  if (total !== order.feeCents && (!clubCoupons || !validExchangeTotal(total) || order.feeCents !== 100 || order.expectedNetwork !== 'bnb' || order.expectedToken !== 'USDT')) fail('Invalid exchange quote.');
+  if (total !== order.feeCents && (!clubCoupons || !validExchangeTotal(total) || order.feeCents !== 100 || !EXCHANGE_ASSETS.has(`${order.expectedNetwork}:${order.expectedToken}`))) fail('Invalid exchange quote.');
   const requested = BigInt(total) * cent;
   if (quoted < requested || quoted >= requested + cent || received < requested || (!clubCoupons && !allowExtra && received >= expected + cent)) fail('The settled amount does not match the entry price.');
   if (typeof payment.transactionId !== 'string' || !payment.transactionId || payment.transactionId.length > 200 || !payment.paidAt || !Number.isFinite(Date.parse(payment.paidAt)) || typeof payment.recipientWallet !== 'string' || !payment.recipientWallet) fail('The payment has no final settlement evidence.');
@@ -66,13 +69,11 @@ function newPriceAllowed(db, organizerId, feeCents, at) {
   return db.prepare('SELECT COUNT(DISTINCT fee_cents) n FROM club_entry_link_openings WHERE organizer_id=? AND fee_cents<>? AND opened_at>?').get(organizerId, feeCents, at - NEW_PRICES_WINDOW_MS).n < NEW_PRICES_PER_CLUB;
 }
 
-/** A live, active link that charges exactly this fee in the accepted stablecoins. */
-function validFeeLink(link, feeCents, exchange = false) {
-  return link?.mode === 'live' && link.active === true && link.linkType === 'embed' && UUID.test(link.id)
-    && Array.isArray(link.prices) && link.prices.length > 0 && link.prices.every(p => (!exchange || (p.network === 'bnb' && p.currencyToken === 'USDT'))
-      && (p.network === 'polygon' && p.currencyToken === 'USDC' || p.network === 'bnb' && ['USDC', 'USDT'].includes(p.currencyToken))
-      && p.pricingMode === 'fixed' && Number(p.amount) === feeCents / 100);
-}
+const liveLink = link => link?.mode === 'live' && link.active === true && link.linkType === 'embed' && isPaymentUuid(link.id);
+/** A live, active link that charges exactly this fee and can be paid today. */
+const validFeeLink = (link, feeCents) => liveLink(link) && canCheckOut(link.prices, feeCents);
+/** A correct link from before the change that lists only coins NervixPay no longer takes. */
+const retiredFeeLink = (link, feeCents) => liveLink(link) && pricesMatch(link.prices, feeCents) && !canCheckOut(link.prices, feeCents);
 
 export function createClubEntryProvider({ token, merchantId, fetchImpl = fetch, now = Date.now,
   resolveConnections } = {}) {
@@ -124,14 +125,10 @@ export function createClubEntryProvider({ token, merchantId, fetchImpl = fetch, 
     pendingCapabilities.set(key, task);
     try { return await task; } finally { pendingCapabilities.delete(key); }
   }
-  async function linkSupports(linkId, feeCents, network, tokenName) {
+  async function linkSupports(linkId, feeCents) {
     if (!isPaymentUuid(linkId) || !Number.isSafeInteger(feeCents) || feeCents < 1 || !await ready()) return false;
-    return cachedCapability(`${linkId}:${feeCents}:${network}:${tokenName}`, async () => {
-      const link = (await request(`/payment-links?id=${encodeURIComponent(linkId)}`)).items?.find(item => item.id === linkId);
-      return link?.mode === 'live' && link.active === true && link.linkType === 'embed' && Array.isArray(link.prices) && link.prices.length > 0
-        && link.prices.every(priceOption => priceOption.network === network && priceOption.currencyToken === tokenName
-          && priceOption.pricingMode === 'fixed' && Number(priceOption.amount) === feeCents / 100);
-    });
+    return cachedCapability(`${linkId}:${feeCents}`, async () =>
+      validFeeLink((await request(`/payment-links?id=${encodeURIComponent(linkId)}`)).items?.find(item => item.id === linkId), feeCents));
   }
   /** Whether checkout can open for this price through an approved connection. Never creates a link. */
   async function canLinkFee(db, feeCents, organizerId) {
@@ -139,21 +136,16 @@ export function createClubEntryProvider({ token, merchantId, fetchImpl = fetch, 
     const linksExist = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='club_entry_provider_links'").get();
     const saved = linksExist && db.prepare('SELECT link_id id FROM club_entry_provider_links WHERE merchant_id=? AND fee_cents=?').get(merchantId, feeCents);
     if (!saved) return now() >= creationBlockedUntil && newPriceAllowed(db, organizerId, feeCents, now());
-    return cachedCapability(`saved:${saved.id}:${feeCents}`, async () =>
-      validFeeLink((await request(`/payment-links?id=${encodeURIComponent(saved.id)}`)).items?.find(link => link.id === saved.id), feeCents));
+    const savedLink = async () => (await request(`/payment-links?id=${encodeURIComponent(saved.id)}`)).items?.find(link => link.id === saved.id);
+    if (await cachedCapability(`saved:${saved.id}:${feeCents}`, async () => validFeeLink(await savedLink(), feeCents))) return true;
+    // Checkout replaces a retired link, so the price stays open while links can be created.
+    return now() >= creationBlockedUntil && await cachedCapability(`retired:${saved.id}:${feeCents}`, async () => retiredFeeLink(await savedLink(), feeCents));
   }
   /** Create a link; a refusal is remembered so clubs stop offering a checkout that cannot open. */
   async function createLink(details, prices) {
     if (now() < creationBlockedUntil) fail('NervixPay cannot open this payment right now. Try again later.', 503);
-    const create = list => request('/payment-links', { ...details, prices: list });
-    try {
-      try { return (await create(prices)).paymentLink; }
-      catch (error) {
-        // A merchant without a Polygon wallet can still be paid on BNB, which checkout opens by default.
-        if (error.providerStatus !== 400 || prices.length < 2) throw error;
-        return (await create(prices.filter(item => item.network === 'bnb'))).paymentLink;
-      }
-    } catch (error) {
+    try { return (await request('/payment-links', { ...details, prices })).paymentLink; }
+    catch (error) {
       const refused = error.providerStatus >= 400 && error.providerStatus < 500;
       creationBlockedUntil = now() + (refused ? REFUSED_LINK_RETRY_MS : FAILED_LINK_RETRY_MS);
       console.error(`NervixPay did not create a club entry link (${error.providerStatus || 'no reply'}). Check the merchant's receiving wallets, verification and link limit.`);
@@ -170,15 +162,18 @@ export function createClubEntryProvider({ token, merchantId, fetchImpl = fetch, 
     const task = (async () => {
       db.exec(`CREATE TABLE IF NOT EXISTS ${table} (merchant_id TEXT NOT NULL,fee_cents INTEGER NOT NULL,link_id TEXT NOT NULL,PRIMARY KEY(merchant_id,fee_cents))`);
       const saved = db.prepare(`SELECT link_id FROM ${table} WHERE merchant_id=? AND fee_cents=?`).get(merchantId, feeCents);
-      const valid = link => validFeeLink(link, feeCents, exchange);
+      const valid = link => validFeeLink(link, feeCents);
+      let replacing = false;
       if (saved) {
         const found = (await request(`/payment-links?id=${encodeURIComponent(saved.link_id)}`)).items?.find(link => link.id === saved.link_id);
         if (valid(found)) return found.id;
-        fail('The configured entry payment link needs operator review.', 503);
+        // Orders keep their own link, so replacing the saved one leaves earlier checkouts alone.
+        replacing = retiredFeeLink(found, feeCents);
+        if (!replacing) fail('The configured entry payment link needs operator review.', 503);
       }
-      const itemName = exchange ? `OpenPlayers Club USDT ${price(feeCents)}` : `OpenPlayers Club Entry USD ${price(feeCents)}`;
+      const itemName = exchange ? `OpenPlayers Club USDC ${price(feeCents)}` : `OpenPlayers Club Entry USD ${price(feeCents)}`;
       const existing = (await request('/payment-links')).items?.find(link => link.itemName === itemName && valid(link));
-      const counted = !existing && !exchange && !!organizerId;
+      const counted = !existing && !replacing && !exchange && !!organizerId;
       if (counted) {
         if (!newPriceAllowed(db, organizerId, feeCents, now())) fail('This club has opened too many new entry prices. Ask the organizer to use an earlier price.', 429);
         // Take the place before the request, so checkouts for several prices cannot pass the limit together.
@@ -186,16 +181,15 @@ export function createClubEntryProvider({ token, merchantId, fetchImpl = fetch, 
       }
       const link = existing || await createLink({
         linkType: 'embed', itemName, displayTitle: 'OpenPlayers · Club Entry',
-        description: exchange ? '1 USDT for Club entry. Verified excess becomes an account coupon for Club entry or Organizer fees. No withdrawals.' : 'One-time club admission. Access opens after server verification. This payment does not buy player chips. Network fees are separate.',
+        description: exchange ? '1 USDC for Club entry. Verified excess becomes an account coupon for Club entry or Organizer fees. No withdrawals.' : 'One-time club admission. Access opens after server verification. This payment does not buy player chips. Network fees are separate.',
         theme: 'dark', accentColor: '#e8c46c', backgroundColor: '#160b1e', showBranding: true, showMerchantChip: true, showExactAmountBox: true,
-      }, exchange ? [{ network: 'bnb', currencyToken: 'USDT', amount: price(feeCents), pricingMode: 'fixed' }]
-        : [{ network: 'bnb', currencyToken: 'USDC', amount: price(feeCents), pricingMode: 'fixed' }, { network: 'polygon', currencyToken: 'USDC', amount: price(feeCents), pricingMode: 'fixed' }]).catch(error => {
+      }, checkoutPrices(price(feeCents))).catch(error => {
         // A refusal created nothing. After a lost reply the link may exist, so its place stays taken.
         if (counted && error.providerStatus >= 400 && error.providerStatus < 500) db.prepare('DELETE FROM club_entry_link_openings WHERE organizer_id=? AND fee_cents=?').run(organizerId, feeCents);
         throw error;
       });
       if (!valid(link)) fail('NervixPay did not return a valid live entry link.', 503);
-      db.prepare(`INSERT INTO ${table} VALUES(?,?,?)`).run(merchantId, feeCents, link.id);
+      db.prepare(`INSERT INTO ${table} VALUES(?,?,?) ON CONFLICT(merchant_id,fee_cents) DO UPDATE SET link_id=excluded.link_id`).run(merchantId, feeCents, link.id);
       return link.id;
     })();
     pendingLinks.set(key, task);

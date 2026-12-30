@@ -44,8 +44,9 @@ test('a free club can offer an optional verified $1 membership without disabling
   const f = fixture();
   f.db.prepare('UPDATE test_clubs SET fee_cents=0 WHERE organizer_id=1').run();
   assert.throws(() => f.ledger.create({ organizerId:1, userId:2, quotedFeeCents:100, paymentLinkId:'link', idempotencyKey:'paid-only' }), e => e.code === 'club_free');
-  assert.throws(() => f.ledger.create({ organizerId:1, userId:2, quotedFeeCents:25, paymentLinkId:'link', idempotencyKey:'wrong-price', freeClubMembership:true, expectedNetwork:'bnb', expectedToken:'USDT' }), e => e.code === 'club_price_changed');
-  const order = f.ledger.create({ organizerId:1, userId:2, quotedFeeCents:100, paymentLinkId:'link', idempotencyKey:'verified-membership', freeClubMembership:true, expectedNetwork:'bnb', expectedToken:'USDT' });
+  assert.throws(() => f.ledger.create({ organizerId:1, userId:2, quotedFeeCents:25, paymentLinkId:'link', idempotencyKey:'wrong-price', freeClubMembership:true, expectedNetwork:'polygon', expectedToken:'USDC' }), e => e.code === 'club_price_changed');
+  assert.throws(() => f.ledger.create({ organizerId:1, userId:2, quotedFeeCents:100, paymentLinkId:'link', idempotencyKey:'old-asset', freeClubMembership:true, expectedNetwork:'bnb', expectedToken:'USDT' }), e => e.code === 'asset_invalid');
+  const order = f.ledger.create({ organizerId:1, userId:2, quotedFeeCents:100, paymentLinkId:'link', idempotencyKey:'verified-membership', freeClubMembership:true, expectedNetwork:'polygon', expectedToken:'USDC' });
   assert.equal(order.feeCents, 100);
   assert.equal(f.clubs.profile(1,2).membershipStatus, null);
   assert.equal(f.ledger.settle(receipt(order)).order.status, 'settled');

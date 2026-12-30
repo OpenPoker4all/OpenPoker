@@ -1,3 +1,8 @@
+## Club payments use USDC on Polygon
+
+- **Verified membership, paid club entry, the 2 to 10 option and Cash Chips payments** now ask for USDC on Polygon.
+  Existing members keep their access, and payments already made in another coin still count.
+
 ## Diamond plug-in for organizers
 
 - **Diamonds are now a free plug-in by DansiDanutz.** An organizer adds it to their club, accepts a seller statement,
