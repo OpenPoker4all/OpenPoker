@@ -59,7 +59,7 @@ test('tournament list, detail, lobby, prize tab and table hide a freeroll\'s emp
   const free = infoBoxRows({ buyin: 0, fee: 0, prizePool: 0, payouts: [{ place: 1, amount: 0 }], playersLeft: 12 }, 0, 'play_money', String);
   assert.deepEqual([free.prizeLabel, free.prize], ['Prize pool', '—']);
   const paid = infoBoxRows({ buyin: 100, fee: 10, prizePool: 0, payouts: [], playersLeft: 12 }, 0, 'play_money', String);
-  assert.deepEqual([paid.prizeLabel, paid.prize], ['Prize pool', '0 chips']);
+  assert.deepEqual([paid.prizeLabel, paid.prize], ['Prize pool', '0 Play Money']);
 });
 
 test('a failed admin action is titled as a failure, never with its success label', async () => {

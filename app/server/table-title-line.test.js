@@ -13,10 +13,10 @@ test('a cash-wallet event shows the buy-in in money, then blinds and table', () 
   );
 });
 
-test('a Play Money event shows buy-in plus fee in chips', () => {
+test('a Play Money event shows buy-in plus fee in Play Money', () => {
   assert.equal(
     tableTitleLine({ name: 'PKO Check', buyin: 1000, fee: 100, sb: 100, bb: 200, tableIndex: 2 }, 'play_money', money),
-    'PKO Check · Buy-in 1,000 + 100 chips · Blinds 100 | 200 · Table 2',
+    'PKO Check · Buy-in 1,000 + 100 Play Money · Blinds 100 | 200 · Table 2',
   );
 });
 

@@ -116,7 +116,7 @@ test('leaving a table in the lobby window returns to the lobby and leaves that w
   const page = read('src/pages/TablePage.tsx');
   assert.match(page, /const closeWindow = \(\) => \{\s*if \(me && !observing\) setConfirmLeave\(true\);\s*else if \(openedByAnotherWindow\(\)\) desktopWindow\(\)\?\.close\?\.\(\);\s*else navigate\('\/'\);\s*\};/,
     'the close button of a table watched in the lobby window goes back to the lobby too');
-  assert.match(page, /if \(openedByAnotherWindow\(\)\) window\.setTimeout\(\(\) => window\.close\(\), LEAVE_SEND_MS\);\s*(\/\/[^\n]*\n\s*)*else navigate\('\/'\);/);
+  assert.match(page, /if \(openedByAnotherWindow\(\)\) window\.close\(\);\s*(\/\/[^\n]*\n\s*)*else navigate\('\/'\);/);
   assert.doesNotMatch(page, /closeRequested/);
 });
 

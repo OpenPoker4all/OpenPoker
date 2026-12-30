@@ -23,3 +23,27 @@ const loadedHash = typeof window !== 'undefined' && window.opener == null ? wind
 export function openedFromLink(hash: string): boolean {
   return !!hash && hash === loadedHash;
 }
+
+// Never restore another account's tables, a released seat, or the foreground table twice.
+export function readParkedSeats(owner: number, current?: string): string[] {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem('ggpoker.parked.' + owner) || '[]');
+    return Array.isArray(saved)
+      ? saved.filter(id => typeof id === 'string' && id !== current && wasSeatedHere(id))
+      : [];
+  } catch { return []; }
+}
+
+export function writeParkedSeats(owner: number, ids: string[]): void {
+  try { sessionStorage.setItem('ggpoker.parked.' + owner, JSON.stringify(ids)); }
+  catch { /* The mounted tables still work without storage. */ }
+}
+
+/** Keep the foreground seat mounted when following a background turn. */
+export function switchSeats(background: string[], current: string, next: string): string[] {
+  return [...background.filter(id => id !== next), current];
+}
+
+export function updateParkedSeat(ids: string[], oldId: string, nextId?: string): string[] {
+  return [...new Set(ids.flatMap(id => id !== oldId ? [id] : nextId ? [nextId] : []))];
+}

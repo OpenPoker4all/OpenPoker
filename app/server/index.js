@@ -3,7 +3,7 @@ import { rotationHealth } from './rotation-health.js';
 import { awaySeatAnnouncements } from './away-seats.js';
 import { bountyWonInRun, fixedKnockoutReference, isFixedGgKnockout, reportsFinishBounty } from './pko-bounty-won.js';
 import {createPublicProfileStats} from './public-profile.js';
-import {completedTournamentResults,completedTargetStackResults} from './completed-tournament-results.js';
+import {completedBounties,completedTournamentResults,completedTargetStackResults} from './completed-tournament-results.js';
 import {flipHistoryPot} from './flip.js';
 import {flipFlightClosesAt,projectedGoStart} from './flip-flight-clock.js';
 import {flipSpectator,flipLobbyTables} from './flip-spectator.js';
@@ -152,6 +152,7 @@ import { commitMysteryDraw, deleteRoomSnapshot, loadRoomSnapshot, oneStep, saveR
 import { breakSchedule, breakState } from './tournament-clock.js';
 import {flipRunningLobby} from './flip-running-lobby.js';
 import { flipFinishedLobby } from './flip-finished-lobby.js';
+import { finalStandings, keepFinalStandings, recordStandings } from './final-standings.js';
 import { baseBlinds, levelMinutes, tournamentGame, tournamentLobby } from './tournament-lobby.js';
 import {
   ggTournamentDescriptorPatch,
@@ -197,7 +198,7 @@ import { pickTvTables, tvView } from './tv.js';
 import { crownCertificates, crownWins, initSundayCrown, publishSundayCrowns, enableSundayCrown, recordCrownPlaces, upcomingSundayCrowns } from './sunday-crown.js';
 import { createHouseBots, houseBotTarget } from './house-bots.js';
 import { canTopUpWithBots, houseEventAction, isHouseEvent, nextDailyStart } from './tournament-recurrence.js';
-import { isMysteryBattle, mysteryBattleDescriptor, tagMysteryBattleHand, mysteryBattleBountyActive, settledBattleBounty, MYSTERY_BATTLE_ENVELOPES, MYSTERY_BATTLE_RULES } from './mystery-battle-runtime.js';
+import { isMysteryBattle, mysteryBattleDescriptor, mysteryBattlePayouts, tagMysteryBattleHand, mysteryBattleBountyActive, settledBattleBounty, MYSTERY_BATTLE_ENVELOPES, MYSTERY_BATTLE_RULES } from './mystery-battle-runtime.js';
 import { mysteryBattleAwards } from './mystery-battle-settlement.js';
 
 import { createAdminTransactionsRoute } from './admin-transactions.js';
@@ -1621,8 +1622,16 @@ function postDealerLine(tableId, text, key) {
   try { chatService.addSystemLine(tableId, text, { key }); } catch (e) { console.error('dealer line', e); }
 }
 
+/** A club's page lists its Cash Chip events, so its members may open them. Entry still takes a ticket. */
+function clubMemberMayView(id, userId) {
+  const t = db.prepare(`SELECT t.owner_id FROM tournaments t JOIN organizer_club_profiles c ON c.owner_id=t.owner_id
+    WHERE t.id=? AND t.private=1 AND t.enabled=1 AND t.chip_economy=1 AND COALESCE(t.play_money,0)=0`).get(id);
+  return !!t && organizerClubs.canEnter(t.owner_id, userId);
+}
+
 function canViewTournament(id, userId) {
   const uid = userId ?? null;
+  if (uid !== null && clubMemberMayView(id, uid)) return true;
   return !!db.prepare(`SELECT 1 FROM tournaments t WHERE t.id=? AND
     (COALESCE(t.private,0)=0 OR t.owner_id=?
       OR EXISTS (SELECT 1 FROM tourney_regs r WHERE r.tournament_id=t.id AND r.user_id=?)
@@ -2538,6 +2547,7 @@ function closeAtMoney(room, remaining) {
 
 function tournamentPrizePool(t) {
   if (isShortDeckBounty(t)) return playPool(t);
+  if (isMysteryBattle(t)) return MYSTERY_BATTLE_RULES.prizePool;
   // Paid Flip stacks fund the Go pool (buy-in only, never fees), floored by the guarantee.
   const flipPool=paidFlipPrizePool(db,t);
   if (flipPool!==null) return flipPool;
@@ -2557,16 +2567,15 @@ function tournamentPrizePool(t) {
  * Returns null unless every entrant has exactly one ranked receipt.
  */
 function completedPlayPkoResults(t) {
-  const rows=db.prepare(`SELECT x.user_id AS id,u.nick,u.country,x.kind,x.memo,x.reference,x.amount AS payout,
-      (SELECT COALESCE(SUM(b.amount),0) FROM transactions b WHERE b.tournament_id=x.tournament_id
-       AND b.user_id=x.user_id AND b.currency='PLAY' AND b.kind='bounty') AS bounty
+  const bounties=completedBounties(db,t);
+  const rows=db.prepare(`SELECT x.user_id AS id,u.nick,u.country,x.kind,x.memo,x.reference,x.amount AS payout
     FROM transactions x JOIN users u ON u.id=x.user_id WHERE x.tournament_id=? AND x.currency='PLAY'
     AND x.kind IN ('tourney_win','tourney_payout')`).all(t.id);
   const dealPrefix='deal:'+t.id+':';
   const isDeal=r=>r.kind==='tourney_payout' && r.reference?.startsWith(dealPrefix);
   const dealPaid=new Map();
   for(const r of rows.filter(isDeal)) dealPaid.set(r.id,(dealPaid.get(r.id)??0)+r.payout);
-  const ranked=rows.filter(r=>!isDeal(r)).map(r=>({id:r.id,nick:r.nick,country:r.country,payout:r.payout+(dealPaid.get(r.id)??0),bounty:r.bounty,
+  const ranked=rows.filter(r=>!isDeal(r)).map(r=>({id:r.id,nick:r.nick,country:r.country,payout:r.payout+(dealPaid.get(r.id)??0),bounty:bounties.get(r.id) ?? 0,
     rank:r.kind==='tourney_win'?1:Number(/finished (\d+)(?:st|nd|rd|th)$/.exec(r.memo)?.[1]),
     finished:true,stack:0,isBot:rotation.isBot(r.id)})).sort((a,b)=>a.rank-b.rank);
   if(ranked.length!==t.entrants || new Set(ranked.map(p=>p.id)).size!==ranked.length ||
@@ -3082,7 +3091,7 @@ function makeTournamentRoom(t) {
     const saved=db.prepare('SELECT receipt FROM go_deals WHERE event=?').get(t.id);
     if(saved)room.goDeal.completed=JSON.parse(saved.receipt);
   }
-  return room;
+  return keepFinalStandings(db, room, { isBot: (id) => rotation.isBot(id) });
 }
 
 const ROOM_OWNER = new TournamentRoomOwner({
@@ -3428,6 +3437,8 @@ function completeHouseEvent(t) {
     db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run('system', 'tournament_end', `${t.name} closed: no players left`);
     db.exec('COMMIT');
   } catch (error) { db.exec('ROLLBACK'); throw error; }
+  const played = room ?? TOURNAMENT_ROOMS.get(t.id);
+  if (played) recordStandings(db, played, { isBot: (id) => rotation.isBot(id) });
   disposeTournamentRoom(t.id, { force: true });
   TOURNAMENT_ROOMS.delete(t.id);
   deleteTournamentRoomState(t.id);
@@ -3718,7 +3729,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/tenant' && req.method === 'GET') {
       res.setHeader('Cache-Control', 'private, no-store');
-      const attachManagementPlugins = (casino) => {
+      const attachManagementPlugins = (casino, viewerId) => {
         if (!casino?.active) return casino;
         try {
           const plugins = new Map((casino.plugins || []).map((plugin) => [plugin.id, plugin]));
@@ -3726,13 +3737,13 @@ const server = http.createServer(async (req, res) => {
           if (String(casino.ownerId) === process.env.GAMINGO_CATALOG_ORGANIZER_ID && getSetting('gamingo_fun_installed_' + casino.ownerId, false) === true) {
             plugins.set('gamingo-fun', { id: 'gamingo-fun', name: 'Gamingo Slots', summary: 'Open Slots for free Play Money demos.', category: 'Play Money' });
           }
-          return { ...casino, plugins: [...plugins.values()] };
+          return { ...casino, viewerCanPlay: viewerId !== null && organizerClubs.canEnter(casino.ownerId, viewerId), plugins: [...plugins.values()] };
         } catch { return casino; }
       };
       const viewerId = userByToken(tokenFrom(req))?.id ?? null;
       const requestedSlug = url.searchParams.get('slug');
       if (requestedSlug) {
-        const casino = attachManagementPlugins(tenantSubdomains.resolveCasinoBySlug(requestedSlug, { viewerId }));
+        const casino = attachManagementPlugins(tenantSubdomains.resolveCasinoBySlug(requestedSlug, { viewerId }), viewerId);
         const normalized = String(requestedSlug).trim().toLowerCase();
         return json(res, 200, {
           kind: 'casino',
@@ -3744,7 +3755,7 @@ const server = http.createServer(async (req, res) => {
       }
       const parsed = parseTenantHost(req.headers.host, tenantSubdomains.baseDomain);
       if (parsed.kind === 'casino' && parsed.subdomain) {
-        const casino = attachManagementPlugins(tenantSubdomains.resolveCasinoBySlug(parsed.subdomain, { viewerId }));
+        const casino = attachManagementPlugins(tenantSubdomains.resolveCasinoBySlug(parsed.subdomain, { viewerId }), viewerId);
         return json(res, 200, {
           kind: 'casino',
           baseDomain: parsed.baseDomain,
@@ -4444,7 +4455,7 @@ const server = http.createServer(async (req, res) => {
       const regs = [...regSet];
       const bots = botEntrants();
       const lookup = ticketLookup(db, u?.id);
-      return await jsonLarge(res, 200, { tournaments: visible.map(t => withBotCount(t, bots)).map(t => isFlipGo(t) || isShortDeckBounty(t) ? {...t,prizePool:tournamentPrizePool(t),...(isFlipGo(t)?{flipEntries:flipEntrySummary(db,t),entry_closes_at:flipFlightClosesAt(t,8)}:{})} : {...t, entryTicket: entryTicket(t, lookup)}), registered: regs });
+      return await jsonLarge(res, 200, { tournaments: visible.map(t => withBotCount(t, bots)).map(t => isFlipGo(t) || isShortDeckBounty(t) ? {...t,prizePool:tournamentPrizePool(t),...(isFlipGo(t)?{flipEntries:flipEntrySummary(db,t),entry_closes_at:flipFlightClosesAt(t,8)}:{})} : {...t, ...(isMysteryBattle(t) ? {prizePool:tournamentPrizePool(t)} : {}), entryTicket: entryTicket(t, lookup)}), registered: regs });
     }
 
     if (p === '/api/tournaments/host' && req.method === 'GET') {
@@ -4594,6 +4605,7 @@ const server = http.createServer(async (req, res) => {
         ? db.prepare("SELECT meta FROM hands WHERE tournament_id=? AND table_id LIKE 'tourney-%' ORDER BY id DESC LIMIT 1").get(id) : null;
       const savedGoMeta=savedGo ? JSON.parse(savedGo.meta||'{}') : null;
       const goAwards=savedGoMeta?.goAwards;
+      const kept=finalStandings(db,t);
       const flipEntries=isFlipGo(t)?flipEntrySummary(db,t):null;
       const formingFlip=flipEntries && flipEntries.goQualifiers==null;
       const settledLegacy=isFlipGo(t) && t.status==='completed' && !goAwards?.length ? settledGoLadder(db,id,tournamentPrizePool(t)) : null;
@@ -4602,6 +4614,8 @@ const server = http.createServer(async (req, res) => {
         : Array.isArray(goAwards) && goAwards.length
         ? goAwards.map((amount,i)=>({place:i+1,amount}))
         : room ? room.payouts()
+        : kept?.payouts ? kept.payouts
+        : isMysteryBattle(t) ? mysteryBattlePayouts()
         : t.payout_curve === 'gg'
         ? ggPayoutTable(t.entrants, tournamentPrizePool(t), { mode: t.mode, ticket: t.ticket, targetBuyin: t.target_buyin || 0 })
         : payoutTable(t.entrants, tournamentPrizePool(t), { mode: t.mode, ticket: t.ticket, ticketValue: satelliteTicketValue(t) }));
@@ -4630,16 +4644,18 @@ const server = http.createServer(async (req, res) => {
         ? completedGoResults(db,id,flipEntries?.goQualifiers ?? goAwards?.length,{skipped:db.prepare('SELECT stage FROM flip_event_state WHERE event=?').get(id)?.stage==='go_skipped'}) : null;
       const targetStackResults=!t.chip_economy && t.status==='completed' && /^target_stack:\d+$/.test(String(t.ticket||'')) ? completedTargetStackResults(db,t) : null;
       const pkoFinished=t.status==='completed' && !t.chip_economy && t.ruleset==='play_holdem_pko' ? completedPlayPkoResults(t) : null;
-      const finished = (finishedGo ? withFlipFlightFinishes(db,id,finishedGo) : null) ?? pkoFinished ?? targetStackResults ?? (t.status==='completed' ? completedTournamentResults(db,t) : null);
+      const finished = (finishedGo ? withFlipFlightFinishes(db,id,finishedGo) : null) ?? pkoFinished ?? targetStackResults
+        ?? (kept && isFlipGo(t) && !t.chip_economy ? withFlipFlightFinishes(db,id,kept.players) : kept?.players) ?? (t.status==='completed' ? completedTournamentResults(db,t) : null);
       // A finished Play Money Flip & Go or Hold'em PKO shows what was actually credited in PLAY
       // (deal credits included) as its payouts (public 86da000, c3666b6).
-      const settledFrom=pkoFinished ?? (isFlipGo(t) && t.status==='completed' && !t.chip_economy ? flipFinishedLobby(db,id,uid=>rotation.isBot(uid)) : null);
+      const settledFrom=pkoFinished ?? (isFlipGo(t) && t.status==='completed' && !t.chip_economy ? flipFinishedLobby(db,id,uid=>rotation.isBot(uid)) : kept?.deal ? kept.players : null);
       const settledAwards=settledFrom ? settledFrom.filter(p=>p.payout>0).map(p=>({id:p.id,nick:p.nick,place:p.rank,amount:p.payout})) : null;
       if(settledAwards?.length) payouts=settledAwards.filter(p=>p.place!=null).map(({place,amount})=>({place,amount}));
       // Funded rotation bots stay labelled as bots in finished standings (public flip-public-rotation).
       const lobbyPlayers = (finished ? finished.map(p=>({...p,isBot:!!p.isBot||rotation.isBot(p.id),country:countryOf.get(p.id)?.country || '',
-        ...(p.ticket && t.target_tournament_id ? {targetTournamentId:t.target_tournament_id} : {})})) : lobby.players).map(p=>({...p,entryCount:counts.get(p.id)||1,
-        ...(bountyMode(t) && t.mode==='BOUNTY' ? {bounty:p.finished && t.ruleset==='play_holdem_pko' ? p.bounty ?? 0 : p.isBot && !rotation.isBot(p.id)?0:room?bounties.head(t,p.id):bountyPart(t)} : {})}));
+        ...(p.ticket && t.target_tournament_id ? {targetTournamentId:t.target_tournament_id} : {})})) : lobby.players).map(p=>({...p,isBot:!!p.isBot||(!!p.finished&&rotation.isBot(p.id)),entryCount:counts.get(p.id)||1,
+        ...(bountyMode(t) && t.mode==='BOUNTY' ? {bounty:p.finished && p.bounty != null ? p.bounty : p.isBot && !rotation.isBot(p.id)?0:room?bounties.head(t,p.id):bountyPart(t)} : {})}));
+      const champion=finished && lobbyPlayers.find(p=>p.rank===1);
       const boundedInt=(value,fallback,min,max)=>Number.isSafeInteger(Number(value)) && value!=null
         ? Math.max(min,Math.min(max,Number(value))) : fallback;
       const offset=boundedInt(url.searchParams.get('playersOffset'),0,0,Number.MAX_SAFE_INTEGER);
@@ -4653,7 +4669,8 @@ const server = http.createServer(async (req, res) => {
         payouts,
         placesPaid: payouts.length,
         bubble: settledAwards?.length || settledLegacy || formingFlip || (Array.isArray(goAwards) && goAwards.length>0) || (flipEntries?.goQualifiers && payouts.length>=flipEntries.goQualifiers) ? null : bubblePlace(payouts),
-        finalBlinds: savedGoMeta?.blinds ?? null,
+        finalBlinds: savedGoMeta?.blinds ?? kept?.blinds ?? null,
+        ...(champion ? {champion:{id:champion.id,nick:champion.nick}} : {}),
         playersLeft: room ? room.stats().playersLeft : null,
         ...lobby,
         ...(t.status==='running' && isFlipGo(t) && !room ? {tables:flipLobbyTables(db,id) ?? lobby.tables} : {}),
@@ -7116,7 +7133,16 @@ wss.on('connection', (ws, req) => {
         return ws.send(JSON.stringify({ type: 'error', error: BATTLE_ROYALE_UNAVAILABLE }));
       }
       const table = getLiveTable(msg.tableId);
-      if (!table) return ws.send(JSON.stringify({ type: 'error', error: 'table not found' }));
+      if (!table) {
+        // Only a known retired flight can redirect, and only to the caller's own seat.
+        if (!msg.observe && ws.userId) {
+          for (const [id, room] of TOURNAMENT_ROOMS) {
+            const redirect = room.redirectFromRetiredFlight(msg.tableId, ws.userId);
+            if (redirect && canViewTournament(id, ws.userId)) return ws.send(JSON.stringify(redirect));
+          }
+        }
+        return ws.send(JSON.stringify({ type: 'error', error: 'table not found' }));
+      }
       if (table.cfg.tournamentId && !canViewTournament(table.cfg.tournamentId, ws.userId)) return ws.send(JSON.stringify({ type: 'error', error: 'table not found' }));
       const entry = LIVE_TABLES.get(msg.tableId);
       if (msg.statePatches === true) ws.statePatches ||= new Map();
@@ -7229,7 +7255,18 @@ wss.on('connection', (ws, req) => {
         const buyin = toInt(msg.buyin) || table.cfg.min_buyin;
         let res = seatHuman(table, u, buyin, held ? held.seat : msg.seat, msg.waitForBlinds === true, msg.spinInsurance === true);
         if (!res.ok && msg.seat != null && !held) res = seatHuman(table, u, buyin, null, msg.waitForBlinds === true, msg.spinInsurance === true);
-        if (!res.ok) return ws.send(JSON.stringify({ type: 'error', error: res.error }));
+        if (!res.ok) {
+          // No seat (too few chips, or the host has not started the table): show the table with the
+          // reason, not an empty felt. A player who was already watching keeps watching.
+          if (!entry.clients.has(ws)) {
+            entry.clients.add(ws);
+            ws.tables.add(msg.tableId);
+            ws.send(JSON.stringify({ type: 'joined', tableId: msg.tableId, seat: null, observe: true }));
+            chatService.sendHistory(ws, msg.tableId);
+            broadcastState(table);
+          }
+          return ws.send(JSON.stringify({ type: 'error', error: res.error }));
+        }
         // Taking the held seat consumes the offer; any other seat just leaves the queue.
         if (held) setWaitlist(held.state);
         waitlistLeave(msg.tableId, u.id);
@@ -7322,6 +7359,7 @@ wss.on('connection', (ws, req) => {
         }
         broadcastState(table);
       }
+      if (msg.acknowledge === true) ws.send(JSON.stringify({ type: 'table_left', tableId: msg.tableId }));
       return;
     }
     if (msg.type === 'timebank') {

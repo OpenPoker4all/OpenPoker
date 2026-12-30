@@ -138,18 +138,22 @@ export function PlayersPanel({ t, d, meId, query, targetName }: { t: any; d: Tou
   const flip = t.ruleset === 'play_flip_go' && !t.chip_economy;
   const results = t.status === 'completed';
   const chips = !results;
+  // A running event shows its prize column once someone has been paid.
+  const prizes = flip || results || d.players.some((p) => p.finished && Number(p.payout) > 0);
+  // A place outside the money shows a dash, not a prize of zero.
+  const wonPrize = (p: any) => p.finished && (Number(p.payout) > 0 || !!p.ticket || (results && !!d.payouts.find((row) => row.place === p.rank)?.ticket));
   return (
     <table className="tl-grid tl-players">
-      <thead><tr><th>Rank</th><th aria-label="Country" /><th>Players</th>{bounty && <th>Bounty</th>}{chips && <th>Chips (BB)</th>}{(flip || results) && <th>Prize</th>}</tr></thead>
+      <thead><tr><th>Rank</th><th aria-label="Country" /><th>Players</th>{bounty && <th>Bounty</th>}{chips && <th>Chips (BB)</th>}{prizes && <th>Prize</th>}</tr></thead>
       <tbody>
         {rows.map((p) => (
           <tr key={`${p.id}-${p.rank}`} className={p.id === meId ? 'me' : ''}>
             <td>{(p as any).finish || p.rank || '—'}</td>
             <td className="tl-flag" aria-hidden="true">{seatFlag(p.nick, p.country)}</td>
             <td>{p.finished&&p.rank===1&&t.mode!=='SATELLITE'&&<a className="tl-result-trophy" href={'#/member/'+p.id} aria-label={'View '+p.nick+' public profile'}><img src="/assets/ui/emblems/emblem-trophy.webp" alt="Winner trophy"/></a>}{p.isBot && <span className="bot-badge" title="Computer player">BOT</span>}<a className="tl-member-name" href={'#/member/'+p.id}>{p.nick}</a>{p.flipStatus && <small> · {p.flipStatus}</small>}{p.flightExits?.map(e=><small key={e.flight}> · Out in Flight {String.fromCharCode(64+e.flight)}, hand {e.hand}</small>)}{p.table != null && <small> · T{p.table}</small>}</td>
-            {bounty && <td className="gold">{t.chip_economy ? cashChips(p.bounty ?? t.bounty ?? 0) : eventPlayMoney(t, p.bounty ?? t.bounty ?? 0)}</td>}
+            {bounty && <td className="gold">{p.finished && !results ? '—' : t.chip_economy ? cashChips(p.bounty ?? (results ? 0 : t.bounty ?? 0)) : eventPlayMoney(t, p.bounty ?? (results ? 0 : t.bounty ?? 0))}</td>}
             {chips && <td>{p.finished ? '—' : <>{p.stack.toLocaleString(appLocale())} <small>({bigBlinds(p.stack, d)})</small></>}</td>}
-            {(flip || results) && <td className={p.finished ? 'gold' : undefined}>{p.finished
+            {prizes && <td className={wonPrize(p) ? 'gold' : undefined}>{wonPrize(p)
               ? (p as any).ticket && (p as any).targetTournamentId ? <a href={'#/tournaments?id='+encodeURIComponent((p as any).targetTournamentId)} className="tl-result-ticket" aria-label={'Open ticket target for '+p.nick}>🎟 {formatSatelliteTicket((p as any).ticket, targetName)}</a> : prizeText({ place: p.rank ?? 0, amount: p.payout ?? 0, ticket: (p as any).ticket ? formatSatelliteTicket((p as any).ticket, targetName) : d.payouts.find(row => row.place === p.rank)?.ticket }, n => t.chip_economy ? cashChips(n) : eventPlayMoney(t, n))
               : '—'}</td>}
           </tr>

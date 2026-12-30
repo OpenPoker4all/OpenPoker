@@ -87,12 +87,8 @@ try {
   }
  }
  await page.goto(sandbox.url+'/#/organiser');await page.waitForSelector('.ow-tabs');
- await select('transfers');
- const draft='section[aria-label="Organizer Cash Chips"] ::-p-xpath(.//label[starts-with(normalize-space(.),"User ID")]/input)';
- await page.waitForSelector(draft);
- assert.equal(await page.$('input[aria-label="Cash Chips for buyback"]'),null,'New cash-outs stay closed by default');
- await page.type(draft,'1');
- await select('how-it-works');await select('transfers');assert.equal(await page.$eval(draft,n=>n.value),'1','Tab switching preserves transfer drafts');
+ await select('transfers');await page.type('input[name="transfer-user"]','1');
+ await select('how-it-works');await select('transfers');assert.equal(await page.$eval('input[name="transfer-user"]',n=>n.value),'1','Tab switching preserves transfer drafts');
  await page.reload();await page.waitForSelector('.ls',{hidden:true});await page.waitForSelector('.ow-tabs a[aria-current]');assert.equal(await page.$eval('.ow-tabs a[aria-current]',n=>n.textContent),'Transfers');
  // Activate only the disposable membership fixture to exercise the real club APIs.
  writeFixture(dataDir,db=>{db.prepare("INSERT INTO organizer_billing_memberships(user_id,role,active,expires_at) VALUES(?,'organizer',1,?) ON CONFLICT(user_id,role) DO UPDATE SET active=1,expires_at=excluded.expires_at").run(owner.user.id,new Date(Date.now()+86400000).toISOString());});

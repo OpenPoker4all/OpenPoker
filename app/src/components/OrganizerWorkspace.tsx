@@ -44,7 +44,7 @@ export function OrganizerWorkspace({ userId }: { userId: number }) {
         </a>
       ))}
     </nav>
-    <OrganizerStartChecklist userId={userId} onNavigateTab={go} />
+    <OrganizerStartChecklist userId={userId} compact={tab !== 'club-overview'} onNavigateTab={go} />
     {tab !== 'club-overview' && <header className="ow-heading"><h2>{selected[1]}</h2><p>{selected[2]}</p></header>}
     {tab === 'club-overview' && <OrganizerSuperAdminBanner userId={userId} onNavigateTab={go} />}
     {tab === 'club-overview' && <>

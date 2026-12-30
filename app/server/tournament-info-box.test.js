@@ -30,7 +30,7 @@ test('the clock counts the break down, and late reg disappears once it closes', 
     payouts: [{ place: 1, amount: 4000 }], playersLeft: 9 }, now, 'play_money', money);
   assert.equal(rows.clock, '03:12');
   assert.equal(rows.lateReg, null);
-  assert.equal(rows.prize, '4,000 chips');
+  assert.equal(rows.prize, '4,000 Play Money');
 });
 
 test('a satellite shows the seats left instead of a 1st prize', () => {
@@ -42,7 +42,7 @@ test('a satellite shows the seats left instead of a 1st prize', () => {
 
 test('before the payouts exist the box falls back to the prize pool', () => {
   const rows = infoBoxRows({ level: 1, payouts: [], prizePool: 9000, playersLeft: null }, now, 'play_money', money);
-  assert.deepEqual([rows.prizeLabel, rows.prize, rows.playersLeft, rows.clock], ['Prize pool', '9,000 chips', '—', '—']);
+  assert.deepEqual([rows.prizeLabel, rows.prize, rows.playersLeft, rows.clock], ['Prize pool', '9,000 Play Money', '—', '—']);
 });
 
 test('desktop shows the box instead of the wide strip; the phone keeps its own layout', () => {

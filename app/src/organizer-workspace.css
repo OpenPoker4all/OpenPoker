@@ -58,6 +58,8 @@
 .ow-checklist p { margin:3px 0 0; font-size:13px; }
 .ow-workspace button.ow-inline-action { min-height:0; padding:2px; border:0; background:transparent; color:#f0d18c; text-decoration:underline; }
 .ow-start-note { margin-bottom:0; }
+.ow-start-line { margin-bottom:18px; padding:9px 14px; border:1px solid #6d5a33; border-radius:11px; background:#15130d; font-size:14px; }
+.ow-start-line p { margin:0; }
 @media(max-width:620px) { .ow-checklist li { grid-template-columns:30px minmax(0,1fr); } .ow-checklist li > button { grid-column:2; justify-self:start; } }
 @media(max-width:700px) { .ow-workspace { padding: 0 12px; } .ow-grid { grid-template-columns: 1fr; gap: 0; } .ow-card { padding: 16px; } .ow-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; } .ow-tabs::-webkit-scrollbar { display: none; } .ow-tabs a { flex: 0 0 auto; padding: 10px 14px; font-size: 13px; white-space: nowrap; } .ow-heading { padding: 14px 0 10px; } .ow-workspace .mp-account-grid,.ow-workspace .mf-form-grid { grid-template-columns: 1fr; } }
 @media(prefers-reduced-motion:reduce) { .ow-workspace * { scroll-behavior: auto; } }
@@ -124,3 +126,30 @@
 .ow-shortcuts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin: 0 0 18px; }
 .ow-workspace .ow-shortcuts button { font-size: 14px; padding: 10px 4px; background: #1d1911; border-color: #594829; color: #ffdf97; }
 .ow-members button { scroll-margin-block: 100px; }
+
+/* Finished steps take one line, so the next step stays in view on a phone. */
+.ow-checklist li.is-done { padding-block:8px; }
+.ow-checklist li.is-done p { display:none; }
+@media(max-width:620px) {
+  .ow-checklist li.is-done { grid-template-columns:30px minmax(0,1fr) auto; }
+  .ow-checklist li.is-done > button { grid-column:3; }
+}
+
+/* Forms inside the club panels: a label above its field, and room between one task and the next. */
+.ow-workspace .mp-account-panel .admin-label { display:grid; gap:6px; margin:0; max-width:420px; font-size:13px; letter-spacing:0; text-transform:none; color:#c5bcaa; }
+.ow-workspace .mp-account-panel .admin-label :is(input,select) { width:100%; min-height:44px; }
+.ow-workspace .mp-account-panel > :is(form,h3):not(:first-child) { margin-top:26px; padding-top:22px; border-top:1px solid #353535; }
+.ow-workspace .mp-account-panel > form h3 { margin-top:0; }
+.ow-workspace .mp-account-panel > form > .mp-button { margin-top:14px; }
+.ow-workspace .mp-account-panel .mf-form-grid { gap:14px 16px; }
+.ow-workspace .mp-account-panel .mf-form-grid .admin-label { max-width:none; }
+.ow-workspace .mp-account-actions { display:flex; flex-wrap:wrap; gap:10px; }
+.ow-workspace .mp-account-grid + .mp-account-panel { margin-top:18px; }
+.ow-workspace .ow-profile-form + details { margin-top:22px; }
+:not(#_) .ow-workspace .ccp-field input { min-height:0; border:0; background:transparent; }
+.ow-workspace .mp-section-heading { margin-bottom:14px; }
+@media(max-width:620px) {
+  .ow-workspace .ow-actions { display:grid; grid-template-columns:1fr; }
+  .ow-workspace .mp-section-heading { flex-direction:row; align-items:center; }
+}
+.ow-workspace .mp-account-list .mp-button { margin:8px 8px 0 0; }
