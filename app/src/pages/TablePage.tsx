@@ -14,7 +14,7 @@ import { api, chips, getToken, hasAuthSession } from '../lib/api';
 import { sound } from '../lib/sound';
 import { PlayingCard } from '../components/Card';
 import { FxEffect, type FxName } from '../components/FxEffect';
-import { betLabel, betTarget, betUnitOf, shortcutRoundUnit, enterBetRequest, readBetPrefs, type BetPrefs, BETTING_OPTIONS_KEY, withConfirmBets, readBettingOptions, readCardBack, readDealSpeed, readStackMode, readShowChatBubbles, readShowReactions, type StackMode } from '../lib/tablePrefs';
+import { betLabel, betTarget, shownBets, betUnitOf, shortcutRoundUnit, enterBetRequest, readBetPrefs, type BetPrefs, BETTING_OPTIONS_KEY, withConfirmBets, readBettingOptions, readCardBack, readDealSpeed, readStackMode, readShowChatBubbles, readShowReactions, type StackMode } from '../lib/tablePrefs';
 import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/TitleBar';
 import { bestHand, showdownFocus, boardShowdownFocus, focusClass, describeHole } from '../game/eval';
@@ -1099,7 +1099,6 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
   };
   const nudgeBet = (direction: number) => setRaiseTo((v) => Math.max(minTo, Math.min(maxTo, v + direction * betStep)));
   const roundUnit = shortcutRoundUnit(bettingOptions, state?.sb || 0);
-  const presets = state ? sizingPresets(betCtx, roundUnit) : [];
   const odds = myTurn ? potOdds(state?.pot || 0, toCall) : null;
   const sittingOut = !!me?.sittingOut;
   const sitOutNext = !!me?.sitOutNext;
@@ -2344,10 +2343,10 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
           )}
           <div className="grow" />
           <div className="quick-bets">
-            {(state?.board.length === 0 && (state?.currentBet || 0) <= (state?.bb || 0) ? betPrefs.opening : betPrefs.normal).map((value, i) => {
-              const opening = state?.board.length === 0 && (state?.currentBet || 0) <= (state?.bb || 0);
-              const target = state ? betTarget(value, opening, { pot: state.pot, currentBet: state.currentBet, bb: state.bb }, toCall, minTo, maxTo, roundUnit) : minTo;
-              return <button key={`${value}-${i}`} aria-pressed={raiseTo === target} disabled={!myTurn || !canRaise} onClick={() => setRaiseTo(target)}><span className="qb-tag">{betLabel(value, opening)}</span> <b className="qb-amt">{amt(target)}</b></button>;
+            {(state && canRaise ? shownBets(presetValues, presetOpening, { pot: state.pot, currentBet: state.currentBet, bb: state.bb }, toCall, maxTo) : presetValues).map((value, i) => {
+              if (value === null) return <button key={i} disabled aria-hidden="true"><span className="qb-tag" /> <b className="qb-amt">–</b></button>;
+              const target = state ? betTarget(value, presetOpening, { pot: state.pot, currentBet: state.currentBet, bb: state.bb }, toCall, minTo, maxTo, roundUnit) : minTo;
+              return <button key={i} aria-pressed={raiseTo === target} disabled={!myTurn || !canRaise} onClick={() => setRaiseTo(target)}><span className="qb-tag">{betLabel(value, presetOpening)}</span> <b className="qb-amt">{amt(target)}</b></button>;
             })}
           </div>
           <input

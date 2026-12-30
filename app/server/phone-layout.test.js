@@ -98,7 +98,7 @@ test('phone buttons are drawn like GGPoker mobile: flat charcoal, no gold edge, 
 
 test('presets show a small tag (Pot, 3BB) at the top-left and the amount large in yellow', () => {
   const page = read('src/pages/TablePage.tsx');
-  assert.match(page, /<span className="qb-tag">\{betLabel\(value, opening\)\}<\/span> <b className="qb-amt">\{amt\(target\)\}<\/b>/);
+  assert.match(page, /<span className="qb-tag">\{betLabel\(value, presetOpening\)\}<\/span> <b className="qb-amt">\{amt\(target\)\}<\/b>/);
   assert.match(css(), /\.quick-bets button \.qb-tag \{[^}]*position: absolute; left: 0; top: 0;/);
   assert.match(css(), /\.qb-amt \{[^}]*color: #fde056/);
 });

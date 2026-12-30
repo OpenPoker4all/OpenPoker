@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { shownBets } from '../src/lib/tablePrefs.ts';
 import { withPlayedVpip } from '../src/game/seatVpip.ts';
 
 const read = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
@@ -51,4 +52,16 @@ test('the notification badge shows the real unread count, not a fixed 3', () => 
 
 test('players without a VPIP yet have no badge', () => {
   assert.deepEqual(withPlayedVpip({ New: 0, Ann: 40, Bad: 'x' }), { Ann: 40 });
+});
+
+test('a short stack gets one Max shortcut instead of three labels for the same all-in', () => {
+  const open = { pot: 750, currentBet: 500, bb: 500 };
+  assert.deepEqual(shownBets([2, 3, 'pot'], true, open, 500, 50_000), [2, 3, 'pot'], 'a deep stack keeps its own shortcuts');
+  assert.deepEqual(shownBets([2, 3, 'pot'], true, open, 500, 1200), [2, 'max', null]);
+  assert.deepEqual(shownBets([50, 100, 'max'], false, { pot: 1000, currentBet: 0, bb: 500 }, 0, 400), [null, null, 'max']);
+  assert.deepEqual(shownBets([50, 75, 'pot'], false, { pot: 1000, currentBet: 0, bb: 500 }, 0, 1000), [50, 75, 'pot'], 'a pot-limit ceiling is still called Pot');
+});
+
+test('a browser tab shows no window buttons that do nothing', () => {
+  assert.match(read('src/components/TitleBar.tsx'), /\(window as any\)\.ggDesktop && <div className="traffic">/);
 });

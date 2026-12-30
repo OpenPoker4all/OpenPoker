@@ -5,6 +5,7 @@
 - **New on a computer? Playing as a guest comes first,** with login right below. Returning players see login as before.
 - **The first page is much lighter.** Sounds and music download only when they are needed, and Admin pages no longer
   come with the player app.
+- **A short stack gets one clear Max button** instead of three bet shortcuts that all meant all-in.
 - **The open chat stays off the board** on the smallest phones, and a neighbour's bet no longer covers your hand's name.
 
 ## Safer table links
