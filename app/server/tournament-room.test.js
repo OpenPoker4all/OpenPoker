@@ -592,6 +592,15 @@ test('the final table forms as soon as the field fits at one table', () => {
   const { broken } = room.sweep();
   assert.deepEqual(broken, ['tourney-t1-1']);
   assert.ok(calls.closed.includes('tourney-t1-1'));
+  assert.equal(flight2.events.at(-1)?.type, 'table_break');
+  assert.ok(room.retiredFlights.has(flight2.cfg.id));
+  assert.deepEqual(room.snapshot().retiredFlights, [flight2.cfg.id]);
+  assert.equal(room.tableOf('p11'), flight1);
+  assert.equal(room.redirectFromRetiredFlight('tourney-t1-99','p11'), null);
+  assert.equal(room.redirectFromRetiredFlight(flight2.cfg.id,'spectator'), null);
+  assert.deepEqual(room.redirectFromRetiredFlight(flight2.cfg.id,'p11'), {
+    type: 'table_move', from: flight2.cfg.id, tableId: flight1.cfg.id, reason: 'redirect', index: 1, stack: 1730,
+  });
   assert.equal(room.flights.length, 1);
   assert.equal(flight1.occupiedSeats().length, 6);
   const moved = flight1.seatOf('p11').player;

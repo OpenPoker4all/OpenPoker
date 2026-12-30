@@ -24,17 +24,17 @@ const source = (file) => readFileSync(new URL(`../src/${file}`, import.meta.url)
 const cents = { walletKind: 'play_money', tournament: { wholeChips: false } };
 const whole = { walletKind: 'play_money', tournament: { wholeChips: true } };
 
-test('a table shows hundredths as Play Money and whole chips as chips', () => {
+test('a table shows hundredths as Play Money and whole Play Money with the unit', () => {
   const pool = { payouts: [], prizePool: 137_976 };
   assert.equal(tablePrizeText(pool, tableAmountKind(cents), playMoney), '1,379.76');
-  assert.equal(tablePrizeText(pool, tableAmountKind(whole), playMoney), '137,976 chips');
+  assert.equal(tablePrizeText(pool, tableAmountKind(whole), playMoney), '137,976 Play Money');
   assert.equal(seatBountyLabel({ bounty: 500 }, tableAmountKind(cents), playMoney), '5.00');
   assert.equal(seatBountyLabel({ bounty: 500 }, tableAmountKind(whole), playMoney), '500');
 });
 
 test('an organizer event is whole Cash Chips, not a hundredth of them', () => {
   const organizer = { walletKind: 'organizer_chips', tournament: { wholeChips: true } };
-  assert.equal(tablePrizeText({ payouts: [], prizePool: 4000 }, tableAmountKind(organizer), playMoney), '4,000 chips');
+  assert.equal(tablePrizeText({ payouts: [], prizePool: 4000 }, 'organizer_chips', playMoney), '4,000 Cash Chips');
   assert.equal(finishMoneyText(organizer, {}, 4000), '4,000 Cash Chips');
   assert.equal(finishMoneyText(whole, {}, 4000), '4,000 Play Money');
   assert.equal(finishMoneyText(cents, { playChips: true }, 4000), '40.00');

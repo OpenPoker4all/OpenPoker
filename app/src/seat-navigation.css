@@ -30,3 +30,23 @@
   box-shadow: 0 4px 16px #0009;
 }
 .seat-shortcuts span { font-size: 23px; }
+.seat-turns, .seat-offline {
+  position: fixed;
+  top: calc(52px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 125;
+  max-width: 90vw;
+}
+.seat-turns { display: grid; gap: 4px; max-height: 28vh; overflow: auto; }
+.seat-turns button, .seat-offline {
+  background: #ffe4a3;
+  color: #281e0d;
+  border: 1px solid #ac8442;
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-weight: 700;
+  box-shadow: 0 3px 14px #0008;
+}
+.seat-turns button { cursor: pointer; min-height: 44px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.seat-offline { pointer-events: none; width: max-content; }

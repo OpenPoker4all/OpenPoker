@@ -3,6 +3,7 @@ import { emptyPrizePoolText, freerollWithoutPool, satelliteTicketsLabel, tablePr
 import { infoBoxRows } from '../../lib/tournamentInfoBox';
 import { BubbleChip } from './BubbleChip';
 import { hudBounty, hudModeLabel } from '../../lib/seatBounty';
+import { prizeAmount } from '../../lib/tournamentPrizes';
 import { appLocale } from '../../lib/appLocale';
 import { playMoney } from '../../lib/tournamentMoney';
 
@@ -31,7 +32,7 @@ type T = {
 /** Tournament HUD on the felt: level, blinds/BB ante, synchronized break, hand-for-hand bubble, Mystery envelopes, FFT & prize pool. */
 export function TournamentHud({ tournament, sb, bb, ante, walletKind }: { tournament: T; sb: number; bb: number; ante: number; walletKind?: string }) {
   const blinds = tournament.clockBlinds ?? { sb, bb, ante };
-  const amount = (value: number) => walletKind === 'play_money' ? value.toLocaleString(appLocale()) + ' chips' : playMoney(value);
+  const amount = (value: number) => prizeAmount(value, walletKind, playMoney);
   // A paid event with nothing collected yet: a short line across the row instead of a zero.
   const emptyPool = emptyPrizePoolText(tournament, tournament.prizePool, amount);
   const [now, setNow] = useState(Date.now());
