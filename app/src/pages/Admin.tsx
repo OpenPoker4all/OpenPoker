@@ -445,10 +445,11 @@ export function Admin() {
 
   useEffect(() => {
     if (section !== 'platform') return;
-    const timer = window.setInterval(() => {
-      void refreshPlatform();
-    }, 10_000);
-    return () => window.clearInterval(timer);
+    const refresh = () => { if (!document.hidden) void refreshPlatform(); };
+    refresh();
+    const timer = window.setInterval(refresh, 10_000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };
   }, [section, isAdmin]);
 
   useLayoutEffect(() => {
