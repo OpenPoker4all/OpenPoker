@@ -5,10 +5,10 @@
   .ms-item.tone-green { --tone: #2fa86a; }
   .ms-item.tone-violet { --tone: #8a5ad8; }
   .ms-item.tone-amber { --tone: #e08b1c; }
-  .ms-row { display: flex; align-items: center; gap: 10px; padding-right: 12px; }
+  .ms-row { display: flex; align-items: center; gap: 10px; padding-inline-end: 12px; }
   .ms-main {
-    position: relative; flex: 1 1 auto; min-width: 0; min-height: 76px; display: flex; align-items: center; gap: 10px; padding: 0 0 0 18px;
-    border: 0; background: none; color: #fff6e6; font: inherit; text-align: left; cursor: pointer;
+    position: relative; flex: 1 1 auto; min-width: 0; min-height: 76px; display: flex; align-items: center; gap: 10px; padding: 0; padding-inline-start: 18px;
+    border: 0; background: none; color: #fff6e6; font: inherit; text-align: start; cursor: pointer;
   }
   .ms-main:focus-visible { outline: 2px solid #f2dba8; outline-offset: -4px; border-radius: 14px; }
   .ms-stakes { flex: 1 1 auto; min-width: 0; display: grid; gap: 4px; }

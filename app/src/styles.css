@@ -1469,3 +1469,6 @@ button, a, [role="button"], summary { -webkit-tap-highlight-color: transparent; 
 .network-links { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 12px; }
 .network-links a, .network-links button { display: inline-flex; align-items: center; min-height: 44px; color: #ffe2a6; font-size: 13px; font-weight: 600; text-decoration: none; }
 .network-links :is(a,button):hover { text-decoration: underline; }
+
+/* Stakes and table sizes ("10 / 20", "6-Max", "500 - 2K") read left to right in Arabic too. */
+[dir="rtl"] :is(.lob-num, .lob-size, .mt-stakes, .mt-chip, .ms-stakes b, .ms-meta > span:first-child, .side-table-meta i, .buyin-range b) { direction: ltr; unicode-bidi: isolate; }
