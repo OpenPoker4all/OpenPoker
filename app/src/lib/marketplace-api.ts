@@ -10,6 +10,8 @@ export type MarketplaceStatus = 'draft' | 'coming_soon' | 'available' | 'archive
 export type MarketplacePricing = 'free' | 'quote' | 'one_time' | 'monthly' | 'yearly';
 
 export type MarketplaceProduct = {
+  /** Set by the server for bundled plug-ins. */
+  creator?: string;
   access_scope: 'player' | 'organizer';
   id: string;
   slug: string;
@@ -29,7 +31,7 @@ export type MarketplaceProduct = {
   updated_at: string;
 };
 
-export type MarketplaceProductInput = Omit<MarketplaceProduct, 'id' | 'created_at' | 'updated_at'>;
+export type MarketplaceProductInput = Omit<MarketplaceProduct, 'id' | 'creator' | 'created_at' | 'updated_at'>;
 
 export type MarketplaceSettings = {
   title: string;

@@ -110,7 +110,12 @@ try {
   throw error;
 } finally {
   await browser?.close();
-  server?.kill();
+  // The server still writes to its folder while it shuts down, so the folder goes only after it has exited.
+  if (server && server.exitCode === null && server.signalCode === null) {
+    const exited = new Promise((resolve) => server.once('exit', resolve));
+    server.kill();
+    await exited;
+  }
   await rm(temporary, { recursive: true, force: true });
 }
 
