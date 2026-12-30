@@ -265,12 +265,12 @@ export function MyPage() {
     <PageShell activeTop="account">
       {isPhone && <MobileBackBar title={PANE_TITLES[tab] || 'My Page'} onBack={() => setHub(true)} />}
       <div className="mp">
-        <div className="mp-wintabs" role="tablist" aria-label="Account windows">
-          <button type="button" role="tab" aria-selected="true" className="on">My Page</button>
-          <button type="button" role="tab" onClick={() => navigate('/propbet')}>Prop Bet</button>
-          <button type="button" role="tab" onClick={() => navigate('/ocean')}>OpenPlayers Rewards</button>
-          <button type="button" role="tab" onClick={() => navigate('/promotions')}>My Promo</button>
-          <button type="button" role="tab" onClick={() => navigate('/settings')}>Game Settings</button>
+        <div className="mp-wintabs" role="navigation" aria-label="Account windows">
+          <button type="button" aria-current="page" className="on">My Page</button>
+          <button type="button" onClick={() => navigate('/propbet')}>Prop Bet</button>
+          <button type="button" onClick={() => navigate('/ocean')}>OpenPlayers Rewards</button>
+          <button type="button" onClick={() => navigate('/promotions')}>My Promo</button>
+          <button type="button" onClick={() => navigate('/settings')}>Game Settings</button>
           <button type="button" className="mp-close" aria-label="Close My Page" onClick={() => navigate('/')}>✕</button>
         </div>
         <div className="mp-body">

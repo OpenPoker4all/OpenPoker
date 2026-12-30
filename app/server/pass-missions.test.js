@@ -29,3 +29,9 @@ test('Pass & Missions cards use the Trophy Store card look', () => {
   assert.match(css, /linear-gradient\(180deg, #161b26, #0e1219\)/);
   assert.match(css, /#ffe08a/);
 });
+
+test('a mission names the reward its claim really pays', () => {
+  const src = read('src/components/rewards/PassMissions.tsx');
+  assert.match(src, /walletAmount\(m\.reward_kind, m\.reward\)/, '"PLAY" rewards are whole Play Money, not hundredths');
+  assert.doesNotMatch(src, /Play Money ticket/, 'a ticket reward is a number of tickets, not a ticket of that value');
+});

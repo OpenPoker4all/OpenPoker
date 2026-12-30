@@ -172,7 +172,7 @@ export function TournamentReferenceList({ list, registered, busy, filters, onCha
             </label>
           </div>
 
-          <div className="tref-rows" onPointerMove={trackRowLight}>
+          <div className="tref-rows" tabIndex={0} role="group" aria-label="Tournaments" onPointerMove={trackRowLight}>
             {list.map((t) => {
               const phase = phaseOf(t, now);
               const reg = registered.includes(t.id);
