@@ -24,6 +24,12 @@ ENV NODE_ENV=production \
     PORT=5198 \
     GGPOKER_DATA=/data
 
+# Give freed memory back to the system. By default glibc keeps it, and each mass disconnect left the
+# process about 100 MB larger although that memory was free. Fixed sizes switch off its growing threshold.
+ENV MALLOC_ARENA_MAX=2 \
+    MALLOC_MMAP_THRESHOLD_=131072 \
+    MALLOC_TRIM_THRESHOLD_=131072
+
 RUN npm install -g pnpm@10.32.1
 WORKDIR /app
 COPY app/package.json app/pnpm-lock.yaml ./

@@ -39,7 +39,7 @@ function fixture() {
   const providers = { forOrganizer: () => provider };
   const makeRoute = (mode = 'enforce', selectedProviders = providers) => {
     let response;
-    const route = createOrganizerFundingRoutes({ db, funding, providers: selectedProviders, mode,
+    const route = createOrganizerFundingRoutes({ db, funding, providers: selectedProviders, mode, playerSales: true,
       requireUser: req => ({ id: req.actor }), readBody: async req => req.body,
       json: (_res, status, body) => { response = { status, body }; } });
     const call = async (actor, suffix = '', body) => {

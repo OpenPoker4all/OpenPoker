@@ -1,26 +1,27 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {organizerSettlement} from './club-settlement.js';
+import { refusePlayerChipSale } from './player-chip-sales.js';
 function fail(message, status = 400) { throw Object.assign(new Error(message), { status }); }
 function fields(body, allowed) {
   if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).some(key => !allowed.includes(key))) fail('Unexpected request field.');
   return body;
 }
 
-export function createOrganizerFundingRoutes({ db, funding, providers, mode, requireUser, readBody, json, limiter }) {
+export function createOrganizerFundingRoutes({ db, funding, providers, mode, playerSales = false, requireUser, readBody, json, limiter }) {
   const pending = new Set();
   return async (req, res, url) => {
     const base = '/api/marketplace/chips/funding';
     if (url.pathname !== base && !url.pathname.startsWith(base + '/')) return false;
     const user = requireUser(req, res); if (!user) return true;
     if (url.pathname === base && req.method === 'GET') {
-      json(res, 200, { requests: funding.list(user.id), reviews: funding.paymentReviews?.(user.id) ?? [], enabled: mode === 'enforce' }); return true;
+      json(res, 200, { requests: funding.list(user.id), reviews: funding.paymentReviews?.(user.id) ?? [], enabled: mode === 'enforce', playerSales }); return true;
     }
     if (url.pathname === base+'/settlement' && req.method === 'GET') {
       res.setHeader('Cache-Control','private, no-store');
       if(!funding.clubs(user.id).some(c=>c.id===user.id)) fail('Active organiser required.',403);
       json(res,200,organizerSettlement(db,user.id,process.env.DANGG_SETTLEMENT_PACKET)); return true;
     }
-    if (url.pathname === base+'/clubs' && req.method === 'GET') { json(res,200,{clubs:funding.clubs(user.id)}); return true; }
+    if (url.pathname === base+'/clubs' && req.method === 'GET') { json(res,200,{clubs:funding.clubs(user.id),playerSales}); return true; }
     if (req.method !== 'POST') fail('Method not allowed.', 405);
     if (mode !== 'enforce') fail('Organizer Cash Chips are not active.', 409);
     if (limiter) {
@@ -28,6 +29,7 @@ export function createOrganizerFundingRoutes({ db, funding, providers, mode, req
       limiter.record(user.id);
     }
     if (url.pathname === base+'/price') {
+      if (!playerSales) refusePlayerChipSale('sale');
       const body=fields(await readBody(req),['cents']);
       json(res,200,funding.setPrice(user.id,body.cents)); return true;
     }
@@ -79,6 +81,8 @@ export function createOrganizerFundingRoutes({ db, funding, providers, mode, req
       json(res, 200, funding[action]({ userId: user.id, id })); return true;
     }
     if (action === 'offer' && row.organizerId !== user.id) fail('Only the owning organizer may offer a price.', 403);
+    // An offer made earlier may still get its link, so its reserved chips can be paid for or returned.
+    if (action === 'offer' && !playerSales && row.state !== 'offered') refusePlayerChipSale('sale');
     if (action === 'offer' && row.checkoutDisabled) fail('Checkout disabled; chips remain reserved.',409);
     const provider = providers.forOrganizer(row.organizerId);
     if (!await provider.ready()) fail('This organizer has not connected a verified NervixPay merchant. Ask the operator to configure the connection.', 503);

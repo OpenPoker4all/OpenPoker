@@ -28,7 +28,7 @@ const TOAST_MS = 4200;
 /** Dan's animated OpenPlayers wordmark (a light sheen across it, 4 s loop); an admin brand upload still overrides it. */
 /** Dan's OpenPoker card after the logo at startup; Branding in the admin can replace it and set its seconds. */
 const DEFAULT_INTRO = '/assets/brand/openpoker-intro-card.webp';
-const BRAND_LOGO = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? '/assets/brand/openplayers-wordmark.png' : '/assets/brand/openplayers-wordmark.webp';
+export const BRAND_LOGO = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? '/assets/brand/openplayers-wordmark.png' : '/assets/brand/openplayers-wordmark.webp';
 const DEFAULT_BRAND = { logo: BRAND_LOGO, promo: '/assets/chrome/promo.png', intro: DEFAULT_INTRO, introWide: '', introSeconds: 5 };
 const LINK_TOAST_MS = 15000;
 
@@ -132,13 +132,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       window.scrollTo(0, 0);
       window.dispatchEvent(new CustomEvent('openplayers:navigate', { detail: { to } }));
     };
-    const doc = document as Document & { startViewTransition?: (cb: () => void) => { finished: Promise<void> } };
+    commit();
+    // A short fade on the page itself. A browser view transition would lie over the new page and swallow
+    // every tap until it ends. The live table owns its own motion.
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    // The live table owns its own motion; never wrap it in a page transition.
-    if (!reduce && !to.startsWith('/table') && typeof doc.startViewTransition === 'function') {
-      doc.startViewTransition(commit);
-    } else {
-      commit();
+    if (!reduce && !to.startsWith('/table')) {
+      document.getElementById('root')?.animate?.([{ opacity: .3 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' });
     }
   }, []);
 
@@ -268,7 +267,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const onInteraction = () => { sound.unlock(); };
-    sound.startMusic();
+    // A browser tab blocks audio until the first tap, and trying anyway downloads the whole track.
+    // The desktop app and an installed app may play at once.
+    if ((window as any).ggDesktop || isStandalone() || navigator.userActivation?.hasBeenActive) sound.startMusic();
     window.addEventListener('pointerdown', onInteraction);
     window.addEventListener('keydown', onInteraction);
     return () => {

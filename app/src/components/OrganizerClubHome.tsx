@@ -13,7 +13,7 @@ export function OrganizerClubHome({ userId, active, onMembership }: { userId: nu
   const [tiers, setTiers] = useState<ClubSubscriptionTier[]>([]);
   const [draft, setDraft] = useState({ name: '', description: '', fee: '0' });
   const [chipDraft, setChipDraft] = useState({ chipUnit: 'PTS', chipUnitNote: '' });
-  const [tierDraft, setTierDraft] = useState({ slug: 'vip', name: 'VIP Club Pass', description: 'Private club tables + Nervix World Salon', period: 'monthly' as 'weekly' | 'monthly', priceUsd: '25', includedClubChips: '25000', includesWorldSalon: true });
+  const [tierDraft, setTierDraft] = useState({ slug: 'vip', name: 'VIP Club Pass', description: 'Private club tables + Nervix World Salon', period: 'monthly' as 'weekly' | 'monthly', priceUsd: '25', includesWorldSalon: true });
   const [loading, setLoading] = useState(true), [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
   const load = useCallback(async () => {
     setLoading(true); setError('');
@@ -63,7 +63,7 @@ export function OrganizerClubHome({ userId, active, onMembership }: { userId: nu
         description: tierDraft.description.trim(),
         period: tierDraft.period,
         priceCents,
-        includedClubChips: Math.max(0, Math.round(Number(tierDraft.includedClubChips) || 0)),
+        includedClubChips: 0,
         includesWorldSalon: tierDraft.includesWorldSalon,
       });
       setTiers((await organizersApi.tiers(userId)).tiers);
@@ -105,23 +105,22 @@ export function OrganizerClubHome({ userId, active, onMembership }: { userId: nu
         <a href="#/my-page?tab=overview">Profile &amp; avatar →</a>
       </div>
       <label className="ow-share">Your casino link<input readOnly value={club.slug ? clubCasinoShareUrl(club.slug) : `${window.location.origin}/#/organizers?club=${userId}`} onFocus={e => e.currentTarget.select()} /><small>Share this casino link directly with your players. Approval or verified paid entry still applies inside your club.</small></label>
-      <form onSubmit={save} className="ow-profile-form"><label>Club name<input required maxLength={120} value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} /><small>The name players see in the organizer directory and your casino header.</small></label><label>Welcome message<textarea rows={4} maxLength={1000} value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })} /><small>Describe your games, usual schedule and how new players can join. Do not include private payment or account details.</small></label><label>Club entry fee · USD<input required type="number" min="0" max="1000" step="0.25" value={draft.fee} onChange={e => setDraft({ ...draft, fee: e.target.value })} /><small>$0 uses a free Knock Knock request that you approve. Paid entries use $0.25 increments and require verified settlement. Separate from game buy-ins and your Organizer subscription.</small></label><button disabled={busy}>{busy ? 'Saving…' : 'Save public profile'}</button></form>
+      <form onSubmit={save} className="ow-profile-form"><label>Club name<input required maxLength={120} value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} /><small>The name players see in the organizer directory and your casino header.</small></label><label>Welcome message<textarea rows={4} maxLength={1000} value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })} /><small>Describe your games, usual schedule and how new players can join. Do not include private payment or account details.</small></label>{club.paidEntryEnabled === false ? <p>Paid entry is closed for now. No payment can be taken here.</p> : <label>Club entry fee · USD<input required type="number" min="0" max="1000" step="0.25" value={draft.fee} onChange={e => setDraft({ ...draft, fee: e.target.value })} /><small>$0 uses a free Knock Knock request that you approve. Paid entries use $0.25 increments and require verified settlement. Separate from game buy-ins and your Organizer subscription.</small></label>}<button disabled={busy}>{busy ? 'Saving…' : 'Save public profile'}</button></form>
       <details><summary>Cash Chip display settings</summary>
       <form onSubmit={saveChipUnit} className="ow-profile-form" aria-label="Cash Chip display unit">
         <label>Cash Chip display unit (PTS, EUR, USD, RON, or custom)<input required maxLength={8} value={chipDraft.chipUnit} onChange={e => setChipDraft({ ...chipDraft, chipUnit: e.target.value.toUpperCase() })} /><small>Choose how your club labels its virtual Cash Chips (1–8 letters/digits). Cash Chips remain virtual club tracking units with no monetary redemption on OpenPlayers.live.</small></label>
-        <label>Optional club reference note<input maxLength={160} placeholder="e.g. 100 Cash Chips = 100 EUR club scale" value={chipDraft.chipUnitNote} onChange={e => setChipDraft({ ...chipDraft, chipUnitNote: e.target.value })} /></label>
+        <label>Optional club reference note<input maxLength={160} placeholder="e.g. Points for our Friday league" value={chipDraft.chipUnitNote} onChange={e => setChipDraft({ ...chipDraft, chipUnitNote: e.target.value })} /></label>
         <button disabled={busy}>{busy ? 'Saving…' : 'Save Cash Chip display unit'}</button>
       </form>
       </details>
       <details><summary>Subscription passes</summary>
       <form onSubmit={saveTier} className="ow-profile-form" aria-label="Club Subscription Passes">
         <h3>Club Subscription Passes (OpenPlayers + Nervix World)</h3>
-        {tiers.length > 0 && <ul className="ow-members">{tiers.map(t => <li key={t.id}><div><strong>{t.name}</strong><span>${(t.price_cents / 100).toFixed(2)} / {t.period} · {t.included_club_chips.toLocaleString(appLocale())} Club Chips{t.includes_world_salon ? ' · Includes Nervix World Salon' : ''}</span>{t.description && <p>{t.description}</p>}</div></li>)}</ul>}
+        {tiers.length > 0 && <ul className="ow-members">{tiers.map(t => <li key={t.id}><div><strong>{t.name}</strong><span>${(t.price_cents / 100).toFixed(2)} / {t.period}{t.included_club_chips > 0 ? ` · ${t.included_club_chips.toLocaleString(appLocale())} Club Chips` : ''}{t.includes_world_salon ? ' · Includes Nervix World Salon' : ''}</span>{t.description && <p>{t.description}</p>}</div></li>)}</ul>}
         <label>Pass ID (short name for links)<input required maxLength={40} value={tierDraft.slug} onChange={e => setTierDraft({ ...tierDraft, slug: e.target.value.toLowerCase() })} /></label>
         <label>Pass name<input required maxLength={60} value={tierDraft.name} onChange={e => setTierDraft({ ...tierDraft, name: e.target.value })} /></label>
         <label>Billing period<select value={tierDraft.period} onChange={e => setTierDraft({ ...tierDraft, period: e.target.value as 'weekly' | 'monthly' })}><option value="monthly">Monthly (30 days)</option><option value="weekly">Weekly (7 days)</option></select></label>
         <label>Price (USD)<input required type="number" min="1" max="1000" step="0.5" value={tierDraft.priceUsd} onChange={e => setTierDraft({ ...tierDraft, priceUsd: e.target.value })} /></label>
-        <label>Included virtual Club Chips<input required type="number" min="0" max="10000000" step="100" value={tierDraft.includedClubChips} onChange={e => setTierDraft({ ...tierDraft, includedClubChips: e.target.value })} /></label>
         <label>Description<input maxLength={400} value={tierDraft.description} onChange={e => setTierDraft({ ...tierDraft, description: e.target.value })} /></label>
         <label className="ow-check"><input type="checkbox" checked={tierDraft.includesWorldSalon} onChange={e => setTierDraft({ ...tierDraft, includesWorldSalon: e.target.checked })} />Include Nervix World 3D Salon perk</label>
         <button disabled={busy}>{busy ? 'Saving…' : 'Save Club Subscription Pass'}</button>

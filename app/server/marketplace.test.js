@@ -36,7 +36,7 @@ const createProduct = async (overrides = {}) => {
 };
 
 before(async () => {
-  srv = await startServer();
+  srv = await startServer({ env: { GGPOKER_PAID_CLUB_ENTRY: 'on' } });
   admin = await srv.login('admin', 'admin123');
   const register = async (login, nick) => {
     const result = await srv.post('/api/auth/register', { body: { login, nick, password: 'marketplace-test-password' } });
@@ -97,6 +97,30 @@ test('the platform rename keeps catalog copy an operator wrote', () => {
     const row = db.prepare('SELECT subtitle, contact_note FROM marketplace_settings WHERE id=1').get();
     assert.equal(row.subtitle, note);
     assert.match(row.contact_note, /^Send an expression of interest\. The OpenPlayers team/);
+  } finally { db.close(); }
+});
+
+test('a stored Club Entry listing stops promising 6,400 bonus Cash Chips', () => {
+  const db = new DatabaseSync(':memory:');
+  try {
+    // Arrange: the listing exactly as an install from before hosting fee credit stored it.
+    ensureMarketplaceSchema(db);
+    const row = () => ({ ...db.prepare("SELECT * FROM marketplace_products WHERE id='club-entry'").get() });
+    const expected = row();
+    const now = '64 cents of nontransferable organizer hosting fee credit', before = '6,400 non-redeemable bonus Cash Chips';
+    const store = () => db.prepare("UPDATE marketplace_products SET description=replace(description,?,?), features_json=replace(features_json,?,?) WHERE id='club-entry'").run(now, before, now, before);
+    store();
+    assert.match(row().description, /6,400/); assert.match(row().features_json, /6,400/);
+    // Act
+    ensureMarketplaceSchema(db);
+    // Assert
+    assert.deepEqual(row(), expected);
+    assert.match(row().features_json, /64 cents of nontransferable organizer hosting fee credit/);
+    // Text an operator wrote stays, while the untouched field still gets corrected.
+    store();
+    db.exec("UPDATE marketplace_products SET description='Our own words about 6,400 chips.' WHERE id='club-entry'");
+    ensureMarketplaceSchema(db);
+    assert.deepEqual(row(), { ...expected, description: 'Our own words about 6,400 chips.' });
   } finally { db.close(); }
 });
 

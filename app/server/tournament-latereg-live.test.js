@@ -99,7 +99,7 @@ test('a player whose entry is spent cannot register again', async () => {
     sock.send({ type: 'leave_table', tableId: play.data.tableId });
     for (let i = 0; i < 40; i += 1) {
       const t = (await srv.get('/api/tournaments/no-reentry')).data;
-      if (t.players.length < 2 || t.tournament.status !== 'running') break;
+      if (t.players.filter((p) => !p.finished).length < 2 || t.tournament.status !== 'running') break;
       await sleep(100);
     }
   } finally { await sock.close(); }

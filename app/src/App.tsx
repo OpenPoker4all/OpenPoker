@@ -22,7 +22,6 @@ import { Casino } from './pages/Casino';
 import { Profile, Support } from './pages/Extras';
 import { PropBetPage } from './pages/PropBet';
 import { PokerCraft } from './pages/PokerCraft';
-import { Admin } from './pages/Admin';
 import { MyPage } from './pages/MyPage';
 import { GGCare } from './pages/Ocean';
 import { Honeymoon } from './pages/Honeymoon';
@@ -40,9 +39,12 @@ import { RakeLab } from './pages/RakeLab';
 import { Organizers } from './pages/Organizers';
 import { Creators } from './pages/Creators';
 import { ClubCasinoSite } from './pages/ClubCasinoSite';
-import { Presentation } from './pages/presentation/Presentation';
 import { useI18n } from './lib/i18n';
 import { isPublicPath } from './lib/entryRoute';
+import { lazyPage } from './lib/lazyPage';
+
+const Admin = lazyPage(() => import('./pages/Admin').then((m) => m.Admin));
+const Presentation = lazyPage(() => import('./pages/presentation/Presentation').then((m) => m.Presentation));
 
 function ScaleStage({ children }: { children: React.ReactNode }) {
   const phoneIsLandscape = () => needsPortrait(screen, window.matchMedia('(pointer: coarse)').matches);

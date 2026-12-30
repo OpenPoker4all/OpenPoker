@@ -14,13 +14,14 @@ and chips. OpenPlayers hosts the software, and you decide who joins and what is 
   (standard, bounty, mystery bounty, satellite and flip) and three-player Spin & Go.
 - **Club chips.** Your Cash Chips work only in your club. You can choose the label players see,
   such as `PTS`.
-- **Club passes.** You can define up to four weekly or monthly passes with a price and an optional
-  Cash Chip allowance. A pass can include your Nervix World 3D salon.
+- **Club passes.** You can define up to four weekly or monthly passes with a price. A pass cannot
+  include Cash Chips. It can include your Nervix World 3D salon.
 - **Plugins** from the [marketplace](MARKETPLACE-GUIDE.md), shown on your club page if you wish.
 
 ## Start a club
 
-1. **Explore first.** Sign in and open **Organizer**. Looking around costs nothing.
+1. **Explore first.** Open **Organizer**. Without an account you see what a club includes and the
+   current prices. Looking around costs nothing.
 2. **Add service credits** in **Payments**. Pay the exact amount shown, and keep the order
    reference and receipt. Credits appear after the payment has been verified, not when you
    return from checkout.
@@ -28,8 +29,11 @@ and chips. OpenPlayers hosts the software, and you decide who joins and what is 
    you turn on monthly renewal.
 4. **Set up your club** in **Members**: name, description and entry policy.
 5. **Host a game** in **Games**. The form shows the fee before you confirm.
-6. **Welcome your players.** Approve their requests, then send Cash Chips or tickets in
-   **Transfers**. Check the player's account ID before sending.
+6. **Welcome your players.** Approve their requests and share the event's invite link. A tournament
+   with free entry needs nothing else: members and invited players register from its lobby. For
+   games played with Cash Chips, send chips or tickets in **Transfers**, and check the player's
+   account ID before sending.
+7. **Read the result.** A finished tournament shows its final standings in **Games**.
 
 ![Games tab with buttons to create a cash table, a tournament or a Spin and Go](images/organizer-games.webp)
 
@@ -60,7 +64,7 @@ count as two table-hours.
 | Per table-hour | $5 | $4 | $3 | $2 | $1 |
 
 **Free week.** The first 500 members can start one free week each. For seven days the platform's
-own fees are waived. Cash Chip grants, club entry fees and plugins priced by their creators are
+own fees are waived. Cash Chip grants and plugins priced by their creators are
 not included.
 
 ## How cash tables work
@@ -82,9 +86,9 @@ not included.
 | **Cash Chips** | Played in your club only |
 | **Play Money** | Free chips for practice; no value |
 
-Cash Chips have no cash value on OpenPlayers.live and cannot be redeemed there. Any payment or
-buyback between you and a player is your own arrangement: OpenPlayers does not carry it out or
-guarantee it.
+Cash Chips have no cash value on OpenPlayers.live and cannot be redeemed there. You send
+them to your players for free. You may not sell them, lend them for money, buy them back or pay
+prizes for them, on OpenPlayers.live or anywhere else. A club that breaks this rule can be closed.
 
 ## Your responsibilities
 

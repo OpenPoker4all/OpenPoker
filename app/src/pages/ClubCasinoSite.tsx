@@ -166,9 +166,21 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
 
   const shareUrl = casino ? (casino.url || clubCasinoShareUrl(casino.slug)) : '';
   const games = (casino?.plugins || []).filter(p => casinoPluginMeta(p.id));
-  const tools = (casino?.plugins || []).filter(p => !casinoPluginMeta(p.id));
+  // Table and event managers are the owner's tools, nothing a player can open.
+  const tools = (casino?.plugins || []).filter(p => !casinoPluginMeta(p.id) && (isOwner || p.category.toLowerCase() !== 'club management'));
+  const showPlugins = games.length > 0 || tools.length > 0 || isOwner;
   const cashTables = (casino?.liveTables || []).filter((t) => t.game !== 'spingold');
   const spinTables = (casino?.liveTables || []).filter((t) => t.game === 'spingold');
+
+  const canPlay = isOwner || casino?.viewerCanPlay === true;
+  /** Club games open for members only, so everyone else gets the way in instead of a refusal. */
+  const gameAction = (label: string, open: () => void) => {
+    if (!casino) return null;
+    if (canPlay) return <button type="button" className="th-btn th-btn-primary" onClick={open}>{label}</button>;
+    if (casino.membershipStatus === 'pending') return <button type="button" className="th-btn" disabled>Request Pending</button>;
+    if (casino.entryFeeCents) return <button type="button" className="th-btn" onClick={() => navigate(`/organizers?club=${casino.ownerId}`)}>{`Join Club (${usd(casino.entryFeeCents)}) →`}</button>;
+    return <button type="button" className="th-btn" disabled={joinBusy} onClick={() => void quickKnock()}>{joinBusy ? 'Sending…' : 'Request to join for free'}</button>;
+  };
 
   const quickKnock = async () => {
     if (!casino || joinBusy) return;
@@ -180,7 +192,7 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
     setJoinNotice('');
     try {
       const res = await organizersApi.knock(casino.ownerId, '');
-      setCasino((prev) => prev?.ownerId === casino.ownerId ? { ...prev, membershipStatus: res.status as TenantCasino['membershipStatus'] } : prev);
+      setCasino((prev) => prev?.ownerId === casino.ownerId ? { ...prev, membershipStatus: res.status as TenantCasino['membershipStatus'], viewerCanPlay: res.status === 'approved' } : prev);
       setJoinNotice(res.status === 'approved' ? 'You are now a member of this club.' : 'Membership request sent to the club owner.');
     } catch (e) {
       setJoinNotice(e instanceof Error ? e.message : 'Could not send request.');
@@ -306,7 +318,7 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
             <nav className="club-jump" aria-label="Club sections">
               <button onClick={() => showClubSection('club-tables')}>Cash tables</button>
               <button onClick={() => showClubSection('club-events')}>Tournaments</button>
-              <button onClick={() => showClubSection('club-plugins')}>{games.length ? 'Casino' : 'Plugins'}</button>
+              {showPlugins && <button onClick={() => showClubSection('club-plugins')}>{games.length ? 'Casino' : 'Plugins'}</button>}
             </nav>
 
             <section style={{ marginBottom: 22 }}>
@@ -333,7 +345,7 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
                         <div><dt>Buy-in</dt><dd>{t.min_buyin.toLocaleString(appLocale())}{t.max_buyin > t.min_buyin ? `–${t.max_buyin.toLocaleString(appLocale())}` : ''} {chipUnit}</dd></div>
                         <div><dt>Table</dt><dd>{tableRakeLabel(t.seats, t.rake_percent, t.rake_cap)}</dd></div>
                       </dl>
-                      <button type="button" className="th-btn th-btn-primary" onClick={() => navigate(`/table/${encodeURIComponent(t.id)}${quotedRakeQuery(t.rake_percent, t.rake_cap)}`)}>Open table</button>
+                      {gameAction('Open table', () => navigate(`/table/${encodeURIComponent(t.id)}${quotedRakeQuery(t.rake_percent, t.rake_cap)}`))}
                     </article>
                   ))}
                 </div>
@@ -354,7 +366,7 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
                         <div><dt>Buy-in</dt><dd>{t.min_buyin.toLocaleString(appLocale())} {chipUnit}</dd></div>
                         <div><dt>Seats</dt><dd>{tableRakeLabel(t.seats, t.rake_percent)}</dd></div>
                       </dl>
-                      <button type="button" className="th-btn th-btn-primary" onClick={() => navigate(`/table/${encodeURIComponent(t.id)}`)}>Play Spin &amp; Go</button>
+                      {gameAction('Play Spin & Go', () => navigate(`/table/${encodeURIComponent(t.id)}`))}
                     </article>
                   ))}
                 </div>
@@ -389,12 +401,14 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
                         <dl className="th-kv">
                           {t.clubInvite && <div className="club-start"><dt>Weekly · Play Money</dt><dd>Sundays at 20:00 · Bucharest</dd></div>}
                           <div className="club-start"><dt>Start time</dt><dd>{eventTime(t.start_at)}</dd></div>
-                          <div><dt>Format</dt><dd>{t.clubInvite ? 'NL Hold’em' : t.mode.replaceAll('_', ' ')}</dd></div>
+                          <div><dt>Format</dt><dd>{t.clubInvite ? 'NL Hold’em' : t.mode.replaceAll('_', ' ').toLowerCase().replace(/^./, (c) => c.toUpperCase())}</dd></div>
                           <div><dt>Ticket</dt><dd>{totalCost === 0 ? 'Freeroll' : `${totalCost.toLocaleString(appLocale())} ${chipUnit}`}</dd></div>
                           <div><dt>Starting stack</dt><dd>{(t.starting_stack || 0).toLocaleString(appLocale())}</dd></div>
                           <div><dt>Entrants</dt><dd>{t.entrants.toLocaleString(appLocale())}</dd></div>
                         </dl>
-                        <button type="button" className="th-btn th-btn-primary" onClick={() => navigate(`/tournaments?${destination}`)}>View tournament</button>
+                        {t.clubInvite
+                          ? <button type="button" className="th-btn th-btn-primary" onClick={() => navigate(`/tournaments?${destination}`)}>View tournament</button>
+                          : gameAction('View tournament', () => navigate(`/tournaments?${destination}`))}
                       </article>
                     );
                   })}
@@ -417,7 +431,7 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
                       </div>
                       {tier.description && <p>{tier.description}</p>}
                       <div className="th-pills">
-                        <span className="th-pill">{tier.included_club_chips.toLocaleString(appLocale())} {chipUnit} included</span>
+                        {tier.included_club_chips > 0 && <span className="th-pill">{tier.included_club_chips.toLocaleString(appLocale())} {chipUnit} included</span>}
                         {tier.includes_world_salon && <span className="th-pill th-pill-accent">Nervix World Salon</span>}
                       </div>
                     </article>
@@ -426,7 +440,7 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
               </section>
             )}
 
-            <section>
+            {showPlugins && <section>
               {games.length > 0 && <div className="club-gallery">
                 <header>
                   <span>Play money · 18+</span>
@@ -474,7 +488,7 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
                   })}
                 </div>
               )}
-            </section>
+            </section>}
           </>
         )}
       </main>

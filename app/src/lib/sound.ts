@@ -49,6 +49,16 @@ const FILES = {
   bgm: 'OpenPlayers-Lobby-Loop',
 };
 
+type CueKey = Exclude<keyof typeof FILES, 'bgm'>;
+
+/** Sounds fetched ahead of time, by where they are needed. Any other cue is fetched when it first plays. */
+const WARM_SETS: Readonly<Record<'app' | 'table' | 'spin', readonly CueKey[]>> = {
+  app: ['click', 'coin'],
+  table: ['deal', 'flop', 'check', 'call', 'bet', 'raise', 'fold', 'allin', 'win', 'gather', 'turn', 'timebank', 'winding', 'show',
+    'voiceCheck', 'voiceCall', 'voiceBet', 'voiceRaise', 'voiceFold', 'voiceAllIn'],
+  spin: ['wheel', 'wheelTick', 'cheer', 'sngWin', 'fireworks'],
+};
+
 const DEFAULT_CHANNELS: Record<Channel, boolean> = { sfx: true, voice: true, alerts: true, music: true, ambience: true };
 
 class SoundEngine {
@@ -177,15 +187,32 @@ class SoundEngine {
   }
 
   unlock() {
+    if (!this.unlocked) this.warm('app');
     this.unlocked = true;
     if (this.enabled) this.startMusic();
   }
 
+  /**
+   * Fetches one set of cues so they play without a delay. A first visit used to fetch every sound
+   * (about 1 MB) on the landing page; now the table's sounds load when a table opens.
+   */
+  warm(set: keyof typeof WARM_SETS) {
+    if (!this.enabled) return;
+    for (const key of WARM_SETS[set]) {
+      const audio = this.cache.get(key);
+      if (!audio || audio.preload === 'auto') continue;
+      audio.preload = 'auto';
+      audio.load();
+    }
+  }
+
+  /** Registers every cue without downloading any of them; warm() fetches the ones a screen needs. */
   preload() {
     for (const [key, file] of Object.entries(FILES)) {
       if (key === 'bgm') continue;
-      const audio = new Audio(BASE + file);
-      audio.preload = 'auto';
+      const audio = new Audio();
+      audio.preload = 'none';
+      audio.src = BASE + file;
       this.cache.set(key, audio);
     }
   }

@@ -141,7 +141,8 @@ export function Tournaments() {
     try {
       let ticketKind;
       const chipEvent = chipAccount?.tournaments.find((row) => row.id === t.id);
-      if (chipEvent) {
+      // A free club event asks for no chips and no ticket: it registers like any other tournament.
+      if (chipEvent && chipEvent.buyin + chipEvent.fee > 0) {
         if (chipAccount?.mode !== 'enforce') throw new Error('Cash Chip tournament registration is currently inactive.');
         let ticket = chipAccount.tickets.find((row) => row.tournament_id === t.id && row.state === 'issued');
         if (!ticket) {
@@ -164,7 +165,7 @@ export function Tournaments() {
       recordRegistration(t.id, true);
       announceEntriesChanged();
       sound.play('coin');
-      toast({ kind: 'success', title: 'Registered', body: `${playName(t.name)} · ${ticketKind ? ticketKind + " ticket" : chipEvent ? cashChips(chipEvent.buyin + chipEvent.fee) : registrationAmountText(t, (t.buyin + t.fee) * (entry?.stacks ?? 1) * (entry?.flights?.length ?? 1))}` });
+      toast({ kind: 'success', title: 'Registered', body: `${playName(t.name)} · ${ticketKind ? ticketKind + " ticket" : (chipEvent || t.chip_economy) && t.buyin + t.fee === 0 ? 'Free entry' : chipEvent ? cashChips(chipEvent.buyin + chipEvent.fee) : registrationAmountText(t, (t.buyin + t.fee) * (entry?.stacks ?? 1) * (entry?.flights?.length ?? 1))}` });
       if (offer?.id === t.id) {
         setOffer(null);
         try { setDetail((await api.tournament(t.id)).tournament); }

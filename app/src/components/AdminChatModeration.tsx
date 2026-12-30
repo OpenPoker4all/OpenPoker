@@ -18,6 +18,7 @@ const errorText = (e: unknown, fallback: string) => (e instanceof Error ? e.mess
 export function AdminChatModeration() {
   const { toast } = useApp();
   const [tableId, setTableId] = useState('');
+  const [dealer, setDealer] = useState(false);
   const [data, setData] = useState<AdminChatFeed | null>(null);
   const [tables, setTables] = useState<AdminChatFeed['tables']>([]);
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -28,11 +29,11 @@ export function AdminChatModeration() {
     const turn = ++latest.current;
     setData(null);
     try {
-      const feed = await api.admin.chatFeed(tableId || undefined, FEED_LIMIT);
+      const feed = await api.admin.chatFeed(tableId || undefined, FEED_LIMIT, dealer);
       if (turn === latest.current) { setTables(feed.tables); setData(feed); }
     }
     catch (e: unknown) { if (turn === latest.current) toast({ kind: 'error', title: 'Chat moderation', body: errorText(e, 'Failed to load') }); }
-  }, [tableId, toast]);
+  }, [tableId, dealer, toast]);
 
   useEffect(() => { load(); }, [load, revision]);
 
@@ -75,6 +76,7 @@ export function AdminChatModeration() {
       <div className="between">
         <h2 className="admin-title" style={{ margin: 0 }}>Chat moderation</h2>
         <div className="row">
+          <label className="row"><input type="checkbox" checked={dealer} onChange={(e) => setDealer(e.target.checked)} /> Show dealer lines</label>
           <select className="admin-input" aria-label="Table" value={tableId} onChange={(e) => setTableId(e.target.value)}>
             <option value="">All tables</option>
             {tables.map((t) => <option key={t.tableId} value={t.tableId}>{t.name} ({t.count})</option>)}
@@ -94,11 +96,11 @@ export function AdminChatModeration() {
                 <td style={{ wordBreak: 'break-word' }}>{m.text}</td>
                 <td>
                   <button className="btn btn-ghost btn-sm" disabled={busyId === m.id || !m.canModerate} onClick={() => remove(m)}>Delete</button>
-                  <button className="btn btn-ghost btn-sm" disabled={busyId === m.id || m.user_id === null || !m.canModerate} onClick={() => mute(m)}>Mute player</button>
+                  {m.user_id !== null && <button className="btn btn-ghost btn-sm" disabled={busyId === m.id || !m.canModerate} onClick={() => mute(m)}>Mute player</button>}
                 </td>
               </tr>
             ))}
-            {data && !messages.length && <tr><td colSpan={5}><div className="empty-state">No table chat to review.</div></td></tr>}
+            {data && !messages.length && <tr><td colSpan={5}><div className="empty-state">No player has written in table chat.</div></td></tr>}
           </tbody>
         </table>
       </div>

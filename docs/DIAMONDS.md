@@ -1,5 +1,8 @@
 # Diamonds: issuance and organizer approval
 
+New Diamonds are off by default. An operator turns them on with `GGPOKER_DIAMONDS=on`. While they are off,
+balances stay, and an open request can only be cancelled or rejected.
+
 ## Agreed economics
 
 One Diamond costs the issuing organizer **10,000 of their own Cash Chips**.

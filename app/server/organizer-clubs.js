@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { refusePaidClubEntry } from './club-payment-switches.js';
 import { membershipSource } from './owner-waiver.js';
 const DAY = 86_400_000;
 import { validClubEntryFee } from './club-entry-price.js';
@@ -32,7 +33,8 @@ function text(value, name, max, { optional = false } = {}) {
   return clean;
 }
 
-export function createOrganizerClubs({ db, now = Date.now }) {
+/** While `paidEntry` is off every Club is free to join. The fee its owner saved is kept for when it is on again. */
+export function createOrganizerClubs({ db, paidEntry = true, now = Date.now }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS organizer_club_profiles (
       owner_id INTEGER PRIMARY KEY REFERENCES users(id), name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '',
@@ -124,6 +126,7 @@ export function createOrganizerClubs({ db, now = Date.now }) {
     return user;
   };
   const profileRow = (ownerId) => db.prepare('SELECT * FROM organizer_club_profiles WHERE owner_id=?').get(ownerId);
+  const chargedFee = (profile) => paidEntry ? profile?.entry_fee_cents ?? 0 : 0;
   const chipUnitRow = (ownerId) => db.prepare('SELECT chip_unit,chip_unit_note FROM organizer_club_chip_settings WHERE owner_id=?').get(ownerId);
   const publicInfo = (ownerId) => {
     const user = activeOrganizer(ownerId), profile = profileRow(ownerId), chipSettings = chipUnitRow(ownerId);
@@ -148,7 +151,7 @@ export function createOrganizerClubs({ db, now = Date.now }) {
     const casinoUrl = slug ? `https://${slug}.${tenants.baseDomain}` : '';
     const previewPath = slug ? `/c/${slug}` : '';
     const badge = ensureOrganizerBadge(db, ownerId, clubName);
-    return { ownerId, membershipActive: true, nick: user.nick, avatar: user.avatar || '', country: user.country || '', name: clubName, slug, casinoUrl, previewPath, description: profile?.description || '', entryFeeCents: profile?.entry_fee_cents ?? 0, freeWeekOffered: freeWeeks.offered(ownerId) && profile?.entry_fee_cents > 0, chipUnit: chipSettings?.chip_unit || 'PTS', chipUnitNote: chipSettings?.chip_unit_note || '', badge, memberCount, hands30d, tournamentEntrants30d: tourneys.entrants, maxTournamentEntrants: tourneys.maximum, cashChipRake30d: rake30d, score, reputation, pluginsUsed, breakdown };
+    return { ownerId, membershipActive: true, nick: user.nick, avatar: user.avatar || '', country: user.country || '', name: clubName, slug, casinoUrl, previewPath, description: profile?.description || '', entryFeeCents: chargedFee(profile), paidEntryEnabled: paidEntry, freeWeekOffered: freeWeeks.offered(ownerId) && chargedFee(profile) > 0, chipUnit: chipSettings?.chip_unit || 'PTS', chipUnitNote: chipSettings?.chip_unit_note || '', badge, memberCount, hands30d, tournamentEntrants30d: tourneys.entrants, maxTournamentEntrants: tourneys.maximum, cashChipRake30d: rake30d, score, reputation, pluginsUsed, breakdown };
   };
   function directory({ limit = 20, offset = 0, search = '', rank = true } = {}) {
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100 || !Number.isSafeInteger(offset) || offset < 0) fail('Invalid pagination.');
@@ -170,8 +173,12 @@ export function createOrganizerClubs({ db, now = Date.now }) {
     if (actorId !== ownerId) fail('Only the club owner can update this profile.', 403, 'owner_required');
     activeOrganizer(ownerId); name = text(name, 'name', 120); description = text(description, 'description', 1000, { optional: true });
     // A save that leaves the fee out keeps the saved one: only a Club with no profile yet starts free.
-    if (entryFeeCents === undefined) entryFeeCents = db.prepare('SELECT entry_fee_cents fee FROM organizer_club_profiles WHERE owner_id=?').get(ownerId)?.fee ?? 0;
+    const savedFee = profileRow(ownerId)?.entry_fee_cents ?? 0;
+    if (entryFeeCents === undefined) entryFeeCents = savedFee;
     if (!validClubEntryFee(entryFeeCents)) fail('Set a free entry or use $0.25 increments up to $1000.');
+    // While paid entry is off the form shows every Club as free, so its $0 must not erase the saved fee.
+    if (!paidEntry && entryFeeCents === 0) entryFeeCents = savedFee;
+    if (!paidEntry && entryFeeCents !== savedFee) refusePaidClubEntry();
     // A save that leaves the free week out keeps the saved choice, like the fee. Checked first, so a bad value saves nothing.
     if (freeWeekEnabled !== undefined) freeWeeks.setOffered(ownerId, freeWeekEnabled);
     const ts = stamp();
@@ -238,7 +245,7 @@ export function createOrganizerClubs({ db, now = Date.now }) {
   function startFreeWeek({ organizerId, userId }) {
     organizerId = id(organizerId, 'organizerId'); userId = id(userId); activeOrganizer(organizerId); activeUser(userId) || fail('Active user required.', 403, 'user_inactive');
     if (organizerId === userId) fail('Owners already have club access.', 409, 'owner_member');
-    return freeWeeks.start(organizerId, userId, profileRow(organizerId)?.entry_fee_cents ?? 0);
+    return freeWeeks.start(organizerId, userId, chargedFee(profileRow(organizerId)));
   }
   function vote({organizerId,userId,stars}) {
     if (!Number.isInteger(stars) || stars<1 || stars>5) fail('Choose 1 to 5 stars.');

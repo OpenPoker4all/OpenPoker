@@ -8,7 +8,7 @@ Guests see a sign-in prompt.
 | --- | --- |
 | Overview | Follow the prominent Start Here checklist, see progress and open the next required control. |
 | Guide | Read the longer first-game explanation and understand service credits, Organizer Cash Chips, Play Money, tickets, rake and prepaid hours. |
-| Transfers | Use the existing organizer-scoped wallets, Cash Chip transfers, ticket transfers and manual buyback workflow. Drafts survive section changes. |
+| Transfers | Use the existing organizer-scoped wallets, Cash Chip transfers, ticket transfers and any cash-out requests made before they were closed. Drafts survive section changes. |
 | Payments | Open configured service-credit top-ups, read receipt-verification instructions and inspect the service-credit ledger. |
 | Membership | Check membership, expiry and balance; explicitly activate or renew and navigate to club/game management. |
 | Games | Choose free testing or paid hosting before setup, review authoritative charges, and manage games, schedules, cash sessions and permitted rake settings. |
@@ -26,15 +26,15 @@ server validation, permissions and idempotency keys. It does not create a new
 payment or settlement implementation.
 
 NervixPay service-credit funding remains operator-verified. Returning from a
-checkout never credits an account. Player buybacks remain a manual payment and
-recipient-confirmation flow. Disabled or unconfigured payment services are
+checkout never credits an account. Players cannot buy Cash Chips or cash them out unless
+the operator sets `GGPOKER_PLAYER_CHIP_SALES=on`. Disabled or unconfigured payment services are
 identified in the interface. Club profile changes and member approval do not
 transfer chips or purchase tickets.
 
 “My Casino” currently means the organizer's poker club. Slots, roulette, merchant
 onboarding, automatic player withdrawals and new casino games are outside this
-release. The existing paid club-entry checkout still requires server configuration
-and verified payment.
+release. Paid club entry is off unless the operator sets `GGPOKER_PAID_CLUB_ENTRY=on`,
+and it still requires server configuration and verified payment.
 
 ## Free test lifecycle and cleanup
 

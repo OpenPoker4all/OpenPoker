@@ -604,3 +604,17 @@ p.club-app-steps { padding-left: 12px; overflow-wrap: anywhere; }
   .op-club-site .club-front .club-actions { flex-basis: 100%; }
   .club-marquee .club-chip-note { max-width: none; }
 }
+.op-club-site > nav.th-actions { margin-bottom:12px; }
+.op-club-site .club-jump button { flex:1; }
+
+/* A club page scrolls at the window's edge; its content is a centred column. */
+.op-club-site.th-shell { max-width: none; margin: 0; padding-inline: max(10px, calc(50% - 600px)); }
+
+@media (min-width: 1100px) {
+  .club-game-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .crown-art { padding: 34px 28px 28px; }
+  .crown-art > .th-btn { width: auto; min-width: 280px; }
+  .club-marquee { min-height: 150px; padding-inline: 28px; }
+  .op-club-site .th-hero.club-front { padding: 34px 32px; }
+  .club-front .th-hero-main { max-width: 560px; }
+}

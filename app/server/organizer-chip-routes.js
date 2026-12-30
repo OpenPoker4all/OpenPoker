@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { MEMBERSHIP_CHIPS, PACK_CENTS, PACK_CHIPS } from './organizer-chips.js';
 import { withOrganizerBadges } from './organizer-chip-badges.js';
+import { refusePlayerChipSale } from './player-chip-sales.js';
 
 function fail(message, status = 400) { throw Object.assign(new Error(message), { status }); }
 function fields(body, allowed) {
@@ -8,7 +9,7 @@ function fields(body, allowed) {
   return body;
 }
 
-export function createOrganizerChipRoutes({ db, chips, events, spin, spinTickets, billing, json, requireUser, requireAdmin, readBody, mode, prepareSpin, onEventResolved }) {
+export function createOrganizerChipRoutes({ db, chips, events, spin, spinTickets, billing, json, requireUser, requireAdmin, readBody, mode, playerSales = false, prepareSpin, onEventResolved }) {
   return async (req, res, url) => {
     const path = url.pathname;
     const adminMatch = path.match(/^\/api\/admin\/marketplace\/chips\/buybacks\/([^/]+)\/resolve$/);
@@ -64,7 +65,7 @@ export function createOrganizerChipRoutes({ db, chips, events, spin, spinTickets
     }
     const user = requireUser(req, res); if (!user) return true;
     if (path === '/api/marketplace/chips/me' && req.method === 'GET') {
-      json(res, 200, { mode, service_billing: billing.account(user.id), balances: withOrganizerBadges(db, withOrganizerNames(db, chips.account(user.id))), ...(db ? {
+      json(res, 200, { mode, player_sales: playerSales, service_billing: billing.account(user.id), balances: withOrganizerBadges(db, withOrganizerNames(db, chips.account(user.id))), ...(db ? {
         organizer_supply: chips.supply(user.id), grants: db.prepare('SELECT reference,available_at,status FROM organizer_chip_grants WHERE organizer_id=? ORDER BY available_at DESC LIMIT 100').all(user.id),
         tables: db.prepare("SELECT id,name,game,min_buyin,rake_percent FROM tables WHERE owner_id=? AND chip_economy=1 AND game='spingold'").all(user.id).map((t) => ({ ...t, activeRound: spin.currentRound(t.id), maximumReserve: spin.currentRound(t.id)?.max_reserve || 0, rakePercent: t.rake_percent ?? 5 }))
       } : {}), ...events.list(user.id), spinTickets: spinTickets?.list(user.id) || [], tournaments: events.eligibleTournaments(user.id) }); return true;
@@ -109,6 +110,7 @@ export function createOrganizerChipRoutes({ db, chips, events, spin, spinTickets
       fields(await readBody(req), []); json(res, 200, (match[2] === 'unregister' ? events.unregisterTicket : events.redeemTicket)({ userId: user.id, ticketId })); return true;
     }
     if (path === '/api/marketplace/chips/buybacks') {
+      if (!playerSales) refusePlayerChipSale('cashOut');
       const body = fields(await readBody(req), ['organizerId', 'amount', 'paymentAmount', 'paymentCurrency', 'paymentDetails', 'key']);
       json(res, 200, events.requestBuyback({ userId: user.id, organizerId: body.organizerId, amount: body.amount, paymentAmount: body.paymentAmount, paymentCurrency: body.paymentCurrency, paymentDetails: body.paymentDetails, idempotencyKey: body.key })); return true;
     }
