@@ -103,7 +103,7 @@ try {
     await checkModeration({ page, base, api, token, artifacts, waitUntil });
     assert.deepEqual(pageErrors, []);
   } else {
-    await checkAdmin();
+    await checkAdmin(token);
   }
 } catch (error) {
   console.error(process.env.PLAYER_ENTRY !== '1' && page && await page.evaluate(() => [location.hash, document.body.innerText.slice(0, 450)]), pageErrors);
@@ -119,7 +119,7 @@ try {
   await rm(temporary, { recursive: true, force: true });
 }
 
-async function checkAdmin() {
+async function checkAdmin(token) {
   const failures = new Set();
   const writes = [];
   let heldPublish;
@@ -242,6 +242,20 @@ async function checkAdmin() {
   assert.doesNotMatch(await page.evaluate(() => document.body.innerText), /Publish failed/);
   assert.equal(writes.filter(k => k === 'sunday-crown/publish').length, 1);
   failures.clear();
+  // Two clicks on Save before the first answer create one mission, and a form without a name cannot be saved.
+  await open('missions');
+  await click('+ New mission');
+  await page.waitForSelector('.modal-foot .btn-red');
+  const nameField = '.modal-backdrop input:not([type=hidden])';
+  await page.$eval(nameField, input => { input.focus(); input.select(); });
+  await page.keyboard.press('Backspace');
+  assert.equal(await page.$eval('.modal-foot .btn-red', button => button.disabled), true, 'A mission without a title cannot be saved');
+  await page.type(nameField, 'Clicked twice');
+  await page.$eval('.modal-foot .btn-red', button => { button.click(); button.click(); });
+  await page.waitForSelector('.modal-foot .btn-red', { hidden: true });
+  await page.waitForNetworkIdle({ idleTime: 350 });
+  assert.equal(writes.filter(k => k === 'missions').length, 1);
+  assert.equal((await api('/api/admin/missions', { token })).missions.filter(m => m.title === 'Clicked twice').length, 1);
   for (const [section, label] of [['tables','table'], ['tournaments','tournament'], ['missions','mission']]) {
     await open(section);
     await click('+ New ' + label);

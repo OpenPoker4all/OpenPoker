@@ -517,7 +517,8 @@ async function jsonLarge(res, code, obj) {
 /** Bodies of admin requests, read before the handler runs (see the /api/admin gate). */
 const ADMIN_BODIES = new WeakMap();
 
-async function readBody(req, maxBytes = 8 * 1024 * 1024) {
+/** `strict` refuses a body that is not a JSON object (or null) instead of reading it as empty, which would save defaults. */
+async function readBody(req, maxBytes = 8 * 1024 * 1024, { strict = false } = {}) {
   if (ADMIN_BODIES.has(req)) return ADMIN_BODIES.get(req);
   const chunks = [];
   let size = 0;
@@ -531,7 +532,12 @@ async function readBody(req, maxBytes = 8 * 1024 * 1024) {
     chunks.push(c);
   }
   if (!chunks.length) return {};
-  try { return JSON.parse(Buffer.concat(chunks).toString('utf8')) ?? {}; } catch { return {}; }
+  let body;
+  try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { /* handled below */ }
+  if (strict && (body === undefined || typeof body !== 'object' || Array.isArray(body))) {
+    throw Object.assign(new Error('The request could not be read. Nothing was changed.'), { status: 400 });
+  }
+  return body ?? {};
 }
 
 /** Whether anyone ever entered, played or was paid by this event. */
@@ -3806,7 +3812,7 @@ const server = http.createServer(async (req, res) => {
     // authority held now: a role taken away in the meantime changes nothing. Restore reads its own upload.
     if (p.startsWith('/api/admin/') && p !== RESTORE_ROUTE && !['GET', 'HEAD'].includes(req.method)) {
       if (!requireAdmin(req, res)) return;
-      ADMIN_BODIES.set(req, await readBody(req));
+      ADMIN_BODIES.set(req, await readBody(req, undefined, { strict: true }));
     }
     if (p === CONFIRM_ROUTE) return await confirmAdminLogin(req, res, ADMIN_BODIES.get(req));
     if (p.startsWith('/api/admin/') && needsConfirmedLogin(req.method, p, ADMIN_BODIES.get(req), isColleague) && !isConfirmed(req)) {
@@ -7188,6 +7194,7 @@ const server = http.createServer(async (req, res) => {
     res.end('Not found');
   } catch (err) {
     if (err && err.status) return json(res, err.status, { error: err.message, ...(err.code ? { code: err.code } : {}) });
+    if (err instanceof URIError) return json(res, 400, { error: 'This address could not be read.' });
     console.error('api error', p, err);
     json(res, 500, { error: 'internal error' });
   }
