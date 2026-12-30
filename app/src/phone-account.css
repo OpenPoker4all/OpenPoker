@@ -46,6 +46,7 @@
   /* quick tiles */
   .ma-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 16px; }
   .ma-tiles button {
+    min-width: 0; overflow-wrap: anywhere;
     display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 4px 12px; border-radius: 14px;
     background: #18181b !important; border: 1px solid #28282d !important; color: #e6e2da; font-size: 12.5px; font-weight: 600; text-align: center !important;
   }
@@ -63,8 +64,8 @@
   .ma-row > i { flex: 0 0 auto; color: #6f6b64; font-size: 22px; font-style: normal; }
   .ma-row-ico { flex: 0 0 auto; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: #222226; color: #cfcac0; }
   .ma-row-copy { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-  .ma-row-copy b { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ma-row-copy small { color: #8f8a82; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ma-row-copy b { font-size: 15px; font-weight: 600; white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
+  .ma-row-copy small { color: #8f8a82; font-size: 12px; white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
   .ma-thumb { flex: 0 0 auto; width: 56px; height: 56px; border-radius: 10px; background-size: cover; background-position: center; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); }
   .ma-promo { min-height: 72px; }
   .ma-signout .ma-row-copy b { color: #e05561; text-align: center; }

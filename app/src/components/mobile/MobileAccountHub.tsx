@@ -52,7 +52,7 @@ export function MobileAccountHub({ onOpen }: { onOpen: (tab: string) => void }) 
           <i aria-hidden="true">✎</i>
         </button>
         <div className="ma-who">
-          <b>{user.nick}</b>
+          <b translate="no">{user.nick}</b>
           <span className={identity.guest ? 'ma-chip ma-chip-guest' : 'ma-chip'}>{identity.badge}</span>
         </div>
       </section>

@@ -30,6 +30,9 @@
   stakes. "Pop out" is gone from a table that already has its own window.
 - **Settings speak to screen readers.** Every slider and menu has a name, account pages are announced as pages, and the
   arrow after the avatar categories now shows the rest.
+- **A table with only bots says so.** Two face-down cards on the table tell you that cards are dealt when you take a seat.
+  The lobby says tables are open around the clock, not running.
+- **Arabic reads stakes the right way round.** "10 / 20" and "6-Max" no longer appear reversed.
 - **More of the site in your language.** The lobby, Casino, My Page, wallet, prop bets and hand history no longer mix in
   English: 76 more texts in 29 languages. Longer languages fit the lobby again.
 - **Your club badge is back beside your balance**, and the labels on a club's card no longer cover each other.
