@@ -55,12 +55,11 @@ export async function checkPlayerEntry({ page, base, api, token, temporary }) {
     await settle();
     if (await page.$('.ls-skip')) await click('.ls-skip');
     await click(mobile ? '.login2-splash-join' : '[role="tab"]:nth-child(2)');
-    await page.type('#login-id', 'entrytester');
-    await page.type('#login-nick', 'RiverTester');
+    await page.type('#login-id', 'EntryTester');
     await page.type('#login-password', 'fixturePass827');
     await click('.login2-cta');
     await settle();
-    const { uid } = db.prepare("SELECT id uid FROM users WHERE login='entrytester'").get();
+    const { uid } = db.prepare("SELECT id uid FROM users WHERE login='EntryTester'").get();
     const guidance = await page.$eval('body', (e) => /Account security/.test(e.innerText));
     if (await page.$('.signup-recovery button')) await click('.signup-recovery button');
     await settle();

@@ -1106,6 +1106,9 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
   const roundUnit = shortcutRoundUnit(bettingOptions, state?.sb || 0);
   const odds = myTurn ? potOdds(state?.pot || 0, toCall) : null;
   const sittingOut = !!me?.sittingOut;
+  // Sat down while a hand is running: without a word the table looks stuck until the next deal.
+  const waitsForNextHand = !!me && !me.inHand && !sittingOut && !me.waitingForBigBlind && (me.stack || 0) > 0
+    && !!state && !state.tournament && !state.spin && !['idle', 'ended'].includes(state.street);
   const sitOutNext = !!me?.sitOutNext;
   const canRabbit = !!me?.inHand && state?.street === 'ended' && (state?.board?.length || 0) < 5;
   const facingShove = !!state?.players.some((p) => !p.empty && !p.isMe && p.allIn && !p.folded);
@@ -2299,6 +2302,11 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
             <span className="sitout-copy"><b className="sitout-title">Waiting for the big blind</b><small>You are dealt in when it reaches your seat.</small></span>
             <div className="grow" />
             <button className="btn btn-ghost btn-post-now" onClick={() => send({ type: 'option', tableId, waitForBlinds: false })}>Post now</button>
+          </div>
+        )}
+        {waitsForNextHand && (
+          <div className="action-row sitout-row" role="status">
+            <span className="sitout-copy"><b className="sitout-title">You have a seat</b><small>Your cards come with the next hand.</small></span>
           </div>
         )}
         <FastFoldButton

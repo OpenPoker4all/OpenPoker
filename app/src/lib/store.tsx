@@ -47,7 +47,8 @@ type AppState = {
   /** The recovery code of an account made just now, until the player says they kept it. */
   signupCode: string | null; // null means generation failed, '' means dismissed
   dismissSignupCode: () => void;
-  register: (data: { login: string; nick: string; password: string; email?: string }) => Promise<void>;
+  /** Resolves true when a guest's own account was kept, with its chips and progress. */
+  register: (data: { login: string; nick: string; password: string; email?: string }) => Promise<boolean>;
   logout: () => Promise<void>;
   refreshUser: (attempts?: number) => Promise<void>;
   setUser: (u: User | null) => void;
@@ -442,7 +443,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const dismissSignupCode = useCallback(() => setSignupCode(''), []);
   const register = useCallback(async (data: { login: string; nick: string; password: string; email?: string }) => {
     const returnTo = marketplaceAuthDestination(currentRoute());
-    const res = await api.register(data);
+    const res = await api.register({ ...data, keepGuest: Boolean(user?.is_guest) });
     markEntered();
     setToken(res.token);
     // Now is when the password is known and the player is here. Without a code the account still works, and one
@@ -461,7 +462,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
     if (returnTo) navigate(returnTo);
     else navigate(landing());
-  }, [navigate]);
+    return res.keptGuest === true;
+  }, [navigate, user?.is_guest]);
 
   const logout = useCallback(async () => {
     try { await api.logout(); } catch { /* ignore */ }

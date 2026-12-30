@@ -86,6 +86,21 @@
 - **Each Organizer section opens on its own content.** The first-game checklist stays on Overview, with one line about
   the next step elsewhere. Transfer forms have clear labels.
 
+## A better first ten minutes
+
+- **A guest who signs up keeps everything.** Creating an account now turns the guest account into yours: chips,
+  tickets, missions, hand history and your seat stay. It used to start an empty account. Desktop guests now see the offer
+  in the menu and in My Page, and a warning before they leave guest mode.
+- **Sign-up is one short form.** One nickname, one password, email optional, with the rules under each field. A mistake
+  is shown beside the button instead of above the screen, and on a phone the form starts near the top.
+- **Play now.** The phone's Poker tab starts with one button that takes a chair at the lowest-stake Hold'em table. It
+  asks for the buy-in first when that is more than a tenth of your balance.
+- **No more guessing while you wait.** Sit down during a hand and the table says your cards come with the next one.
+- **Notices no longer cover Call and Raise** at a desktop table; they appear at the top left.
+- **A booked tournament says Registered.** Play appears when the table opens; it used to answer with an error before that.
+- **API.** `POST /api/auth/register` accepts `keepGuest: true`. Sent with a guest session it upgrades that account and
+  answers with the same token and `keptGuest: true`; without the field nothing changes.
+
 ## Free events for your club
 
 - **Free entry.** A club tournament can now cost its players nothing. Members and invited players register from the

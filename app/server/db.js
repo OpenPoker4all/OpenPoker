@@ -1425,6 +1425,16 @@ export function createAccountWithSession(login, nick, hashed, email, device) {
   });
 }
 
+/**
+ * Turn a guest into a registered account in place: the same row keeps its balance, tickets, missions,
+ * history, seats and session. No opening balance is paid again. Null when the row is no longer that guest.
+ */
+export function upgradeGuestAccount(guest, { login, nick, hashed, email }) {
+  const { changes } = db.prepare('UPDATE users SET login=?, nick=?, password=?, email=? WHERE id=? AND login=? AND banned=0 AND deleted_at IS NULL')
+    .run(login, nick, hashed, email, guest.id, guest.login);
+  return changes === 1 ? db.prepare('SELECT * FROM users WHERE id=?').get(guest.id) : null;
+}
+
 export function sessionHash(token) {
   return createHash('sha256').update(token).digest('hex');
 }
