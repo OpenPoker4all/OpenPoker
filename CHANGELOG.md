@@ -1,3 +1,10 @@
+## Diamond plug-in for organizers
+
+- **Diamonds are now a free plug-in by DansiDanutz.** An organizer adds it to their club, accepts a seller statement,
+  buys stock for 9,500 of their own Cash Chips per Diamond, and sets their own selling and optional buy-back price.
+- **Players deal only on their club's page.** The organizer approves every request. Diamonds have no use yet.
+- **Still off by default.** The plug-in is listed only on a server that sets `GGPOKER_DIAMONDS=on`.
+
 ## Free chips for players
 
 - **Players no longer pay for Cash Chips.** Clubs send them for free. Buying chips, borrowing them for money and asking

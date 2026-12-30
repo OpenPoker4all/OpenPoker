@@ -6,6 +6,8 @@
  * out. It only reads, and runs on its own thread (database-files.js): no table waits for it.
  */
 
+import { DIAMOND_BOOK_SQL } from './diamond-ledger.js';
+
 /** Smallest units per recorded amount. Play Money is recorded in whole chips and in hundredths, in one wallet. */
 const UNIT = Object.freeze({ USD: { wallet: 'balance', scale: 1 }, PLAY: { wallet: 'balance', scale: 100 }, TICKET: { wallet: 'tickets', scale: 1 }, GEM: { wallet: 'gems', scale: 1 } });
 export const WALLETS = Object.freeze(['balance', 'tickets', 'gems']);
@@ -25,9 +27,7 @@ const BOOKS = Object.freeze([
       SELECT organizer_id, account_key AS account, balance AS held, 0 AS recorded FROM organizer_chip_accounts
       UNION ALL SELECT organizer_id, to_account, 0, amount FROM organizer_chip_journals WHERE to_account IS NOT NULL
       UNION ALL SELECT organizer_id, from_account, 0, -amount FROM organizer_chip_journals WHERE from_account IS NOT NULL) GROUP BY organizer_id, account` },
-  { book: 'diamonds', table: 'organizer_diamond_balances', sql: `SELECT organizer_id AS owner, CAST(user_id AS TEXT) AS account, SUM(held) AS held, SUM(recorded) AS recorded FROM (
-      SELECT organizer_id, user_id, balance AS held, 0 AS recorded FROM organizer_diamond_balances
-      UNION ALL SELECT organizer_id, user_id, 0, quantity FROM organizer_diamond_issuances) GROUP BY organizer_id, user_id` },
+  { book: 'diamonds', table: 'organizer_diamond_movements', sql: DIAMOND_BOOK_SQL },
 ]);
 
 function readBooks(db) {

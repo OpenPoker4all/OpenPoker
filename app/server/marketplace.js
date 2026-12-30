@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Marketplace catalog, interest requests and manually provisioned service access.
 // Commercial settlement and hosted management policy live in separate modules.
+import { DIAMOND_PLUGIN_PRODUCT } from './diamond-plugin.js';
 import { randomUUID } from 'node:crypto';
 import { managementPlugin, seedManagementProducts } from './management-plugins.js';
-import { CASINO_MARKETPLACE_PLUGINS, casinoMarketplacePlugin } from './casino-marketplace-plugins.js';
+import { CASINO_MARKETPLACE_PLUGINS } from './casino-marketplace-plugins.js';
+import { pluginCredit } from './plugin-credit.js';
 
 const PUBLIC_ROOT = '/api/marketplace';
 const ADMIN_ROOT = '/api/admin/marketplace';
@@ -75,6 +77,7 @@ const SEEDS = [
   { id: 'community-extensions', slug: 'community-extensions', name: 'Community extensions', summary: 'A place for ideas, extensions, and OpenPlayers-compatible contributions.', category: 'extensions', delivery: 'open_source_extension', featured: false,
     description: 'A catalog in preparation for community extensions. Each extension\'s license and compatibility will be stated before distribution. The offer covers evaluation, integration, or support; rights to the code remain those granted by its license.',
     features: ['Extension proposals', 'Compatibility review', 'Integration and support on request'] },
+  DIAMOND_PLUGIN_PRODUCT,
 ];
 
 // Default copy an older install may have stored: the first text (LEGACY_SEEDS), and either text under
@@ -180,13 +183,12 @@ function normalizeProduct(body, previous = null) {
 function productFrom(row) {
   if (!row) return null;
   // Explicit projection: no operator-only fields are accidentally published.
-  const casinoPlugin = casinoMarketplacePlugin(row.id);
   return {
     id: row.id, access_scope: row.access_scope, slug: row.slug, name: row.name, summary: row.summary, description: row.description,
     category: row.category, delivery: row.delivery, status: row.status, pricing: row.pricing,
     price_cents: row.price_cents, currency: row.currency, features: JSON.parse(row.features_json),
     featured: !!row.featured, sort_order: row.sort_order, created_at: row.created_at, updated_at: row.updated_at,
-    ...(casinoPlugin ? { creator: casinoPlugin.creator, play_path: casinoPlugin.play_path } : {}),
+    ...pluginCredit(row.id),
   };
 }
 

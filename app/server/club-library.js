@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { CASINO_MARKETPLACE_PLUGIN_IDS, casinoMarketplacePlugin } from './casino-marketplace-plugins.js';
+import { CASINO_MARKETPLACE_PLUGIN_IDS } from './casino-marketplace-plugins.js';
+import { pluginCredit } from './plugin-credit.js';
 
 export function clubLibrary(db, owner, now = new Date().toISOString()) {
   const productColumns = new Set(db.prepare('PRAGMA table_info(marketplace_products)').all().map((column) => column.name));
@@ -13,10 +14,7 @@ export function clubLibrary(db, owner, now = new Date().toISOString()) {
       WHERE a.product_id=p.id AND a.user_id=? AND a.status='active' AND o.status='paid'
       AND a.starts_at<=? AND (a.expires_at IS NULL OR a.expires_at>?))
     OR (${freeCasinoAccess})
-    ORDER BY p.name,p.id`).all(owner,now,owner,now,now,...(freeCasinoAccess === '0' ? [] : CASINO_MARKETPLACE_PLUGIN_IDS)).map((product) => {
-      const plugin = casinoMarketplacePlugin(product.id);
-      return plugin ? { ...product, creator: plugin.creator, play_path: plugin.play_path } : product;
-    });
+    ORDER BY p.name,p.id`).all(owner,now,owner,now,now,...(freeCasinoAccess === '0' ? [] : CASINO_MARKETPLACE_PLUGIN_IDS)).map((product) => ({ ...product, ...pluginCredit(product.id) }));
 }
 export function clubOrders(db,owner){
   return db.prepare(`SELECT o.id,p.name,o.status,o.price_cents,o.currency,o.created_at FROM marketplace_orders o

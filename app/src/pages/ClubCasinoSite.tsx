@@ -1,6 +1,7 @@
 import React, { useEffect, useState, type CSSProperties } from 'react';
 import { ProtectedImage } from '../components/BrowserSurface';
 import { PageShell } from '../components/PageShell';
+import { ClubDiamonds } from '../components/Diamonds';
 import { ClubChipBadge } from '../components/ClubChipBadge';
 import { Avatar } from '../components/Avatar';
 import { BADGE_PALETTE_MAP, fallbackClubBadge } from '../lib/clubChipBadge';
@@ -491,6 +492,7 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
             </section>}
           </>
         )}
+        {casino && user && !user.is_guest && !isOwner && <ClubDiamonds key={`${casino.ownerId}:${user.id}`} organizerId={casino.ownerId} userId={user.id} />}
       </main>
     </PageShell>
   );

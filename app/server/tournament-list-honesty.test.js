@@ -106,9 +106,10 @@ test('the phone Marketplace folds secondary sections and keeps every section', (
   assert.ok(catalog > 0, 'the catalog section is rendered');
   assert.equal(before.split('<InfoFold').length, before.split('</InfoFold>').length, 'the products and filters are never folded');
   assert.match(before, /<InfoFold title="Organizers, Creators and the Marketplace">\s*<div className="mp-explanation-grid">/, 'the long intro above the catalog folds on a phone');
-  for (const part of ['<ContributorDirectory', '<ManagementPlugins', '<OrganizerBilling', '<Diamonds', '<SqueezePlugin', '<PlayMoneyPlugins', '<OrganizerChips', 'id="marketplace-how"', 'id="marketplace-publisher"', '<EcosystemShowcase', 'mp-faq']) {
+  for (const part of ['<ContributorDirectory', '<ManagementPlugins', '<OrganizerBilling', '<SqueezePlugin', '<PlayMoneyPlugins', '<OrganizerChips', 'id="marketplace-how"', 'id="marketplace-publisher"', '<EcosystemShowcase', 'mp-faq']) {
     assert.ok(page.includes(part), `${part} is still rendered`);
   }
+  assert.doesNotMatch(page, /OrganizerDiamonds|ClubDiamonds/, 'Diamonds live with the organizer, not in the Marketplace');
   assert.match(page, /closest\('details'\)/, 'a link into a closed section opens it first');
 });
 
