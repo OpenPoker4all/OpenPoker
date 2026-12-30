@@ -69,7 +69,7 @@ export function PokerCraft() {
     <PageShell activeTop="account">
       <div className="pc">
         <aside className="pc-rail">
-          <div className="pc-brand"><span className="pc-logo" aria-hidden="true">♠</span>Poker<b>Craft</b></div>
+          <div className="pc-brand"><span className="pc-logo" aria-hidden="true">♠</span>Hand History</div>
           <div className="pc-me">
             <Avatar name={user?.nick || '?'} src={user?.avatar} size={92} />
             <b>{user?.nick || 'Guest'}</b>
@@ -90,9 +90,9 @@ export function PokerCraft() {
 
         <section className="pc-main">
           <div className="pc-toolbar">
-            <div className="pc-range" role="tablist" aria-label="Date range">
-              <button type="button" className={range === 'year' ? 'on' : ''} onClick={() => setRange('year')}>Last 1 Year</button>
-              <button type="button" className={range === 'all' ? 'on' : ''} onClick={() => setRange('all')}>All time</button>
+            <div className="pc-range" role="group" aria-label="Date range">
+              <button type="button" aria-pressed={range === 'year'} className={range === 'year' ? 'on' : ''} onClick={() => setRange('year')}>Last 1 Year</button>
+              <button type="button" aria-pressed={range === 'all'} className={range === 'all' ? 'on' : ''} onClick={() => setRange('all')}>All time</button>
             </div>
             <div className="pc-tools">
               <input className="pc-search" placeholder="Search hands" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search hands" />

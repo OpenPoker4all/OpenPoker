@@ -80,11 +80,12 @@ export function TitleBar({ online, onOpenChat, onOpenSettings, onOpenNotificatio
   };
   return (
     <div className="titlebar">
-      <div className="traffic">
+      {/* Window buttons belong to the desktop app; a browser tab has its own. */}
+      {(window as any).ggDesktop && <div className="traffic">
         <button className="r" title="Close" aria-label="Close window" onClick={() => (window as any).ggDesktop?.close()} />
         <button className="y" title="Minimize" aria-label="Minimize window" onClick={() => (window as any).ggDesktop?.minimize()} />
         <button className="g" title="Zoom" aria-label="Zoom window" onClick={() => (window as any).ggDesktop?.maximize()} />
-      </div>
+      </div>}
       {onlineShown !== null && <div className="online-pill"><span className="dot" />{onlineShown.toLocaleString(appLocale())} Online</div>}
       <DesktopUpdateButton />
       <div className="spacer" />
