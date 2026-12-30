@@ -75,6 +75,7 @@
   "Created paused. Next prepaid hour": "一時停止で作成。次の前払い時間単価",
   "Pausing stops future renewals but does not refund prepaid time. Resume free during that time.": "一時停止すると更新は止まり返金はありません。支払い済み期間内は無料で再開できます。",
   "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancellation does not automatically refund setup or rescheduling.": "時間料金なし。開始前の日程変更では残りの手数料クレジットを優先します。キャンセル時に作成・変更料金は自動返金されません。",
+  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancel before the start and the setup fee comes back as credits.": "時間料金なし。開始前の日程変更では残りの手数料クレジットを先に使います。開始前に中止すると、作成料はクレジットで戻ります。",
   "Creator Studio": "クリエイタースタジオ",
   "Service-credit balance debit now": "必要なサービスクレジット",
   "Checking your management access…": "確認中…",
@@ -132,7 +133,7 @@
   "You add service credits through NervixPay. A person checks each payment before the credits appear.": "サービスクレジットはNervixPayで追加します。クレジットが反映される前に、担当者がすべての支払いを確認します。",
   "Renewal is off until you turn it on.": "更新は、オンにするまでオフのままです。",
   "You confirm each creation fee first. Player fees are charged when a tournament starts, and table hours while a table runs.": "作成料金は毎回先に確認していただきます。プレイヤー料金はトーナメント開始時、テーブル時間はテーブルの稼働中に請求されます。",
-  "Creation fees are not returned when you cancel a game.": "ゲームを中止しても作成料金は返金されません。",
+  "Cancel a tournament before it starts and its creation fee comes back as credits.": "開始前にトーナメントを中止すると、作成料はクレジットで戻ります。",
   "Just testing?": "試すだけですか?",
   "Host a free Play Money tournament": "無料のプレイマネートーナメントを開催",
   "Invite players": "プレイヤーを招待",
@@ -144,5 +145,6 @@
   "Each player needs a ticket paid with your club chips. Needed for bounties and satellites.": "各プレイヤーに、クラブチップで支払ったチケットが必要です。バウンティとサテライトではこちらを選びます。",
   "Final standings": "最終順位",
   "Club chips": "クラブチップ",
-  "in service credits, once your payment is checked": "のサービスクレジット(支払いの確認後)"
+  "in service credits, once your payment is checked": "のサービスクレジット(支払いの確認後)",
+  "Setup fee returned": "作成料の返却"
 }

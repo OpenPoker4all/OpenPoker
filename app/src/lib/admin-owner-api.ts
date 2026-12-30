@@ -73,8 +73,9 @@ export type NervixPayRuntimeConfig = {
   nervixpay_manual_funding_enabled: boolean;
   nervixpay_funding_merchant: string;
   nervixpay_funding_account: string;
-  nervixpay_funding_link_900: string;
   nervixpay_funding_link_1000: string;
+  nervixpay_funding_link_2500: string;
+  nervixpay_funding_link_5000: string;
 };
 
 /** Money received for a club order that could not be applied to it. */

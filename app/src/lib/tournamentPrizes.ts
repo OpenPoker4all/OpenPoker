@@ -35,6 +35,11 @@ export function ordinal(n: number): string {
   return `${value}${suffix[value % 10] || 'th'}`;
 }
 
+/** A place in a results or prize table. "1st" is English only; every other language shows the number. */
+export function placeLabel(n: number): string {
+  return appLocale().startsWith('en') ? ordinal(n) : n.toLocaleString(appLocale());
+}
+
 function cleanPlayLabel(value: unknown): string {
   return String(value ?? '').replace(/\$/g, '').replace(/Battle Royale/g, 'Battle').replace(/Quick Flip/g, 'Speed Flip').trim();
 }
@@ -225,6 +230,10 @@ export function finishPrizeText(evt: FinishEvent, formatMoney: (amount: number) 
   const split = finishBreakdown(evt, formatMoney);
   return split && !(amount > 0) ? `${split.bounty} in bounties` : formatMoney(amount);
 }
+
+/** False for the winner of a free event: they won it, but no amount goes with the win. */
+export const finishPaid = (evt: FinishEvent): boolean =>
+  Boolean(evt.ticket) || Number(evt.payout ?? evt.prize ?? 0) > 0 || Number(evt.bountyWon) > 0;
 
 /** The finish toast for a paid place, or for a PKO bust that won bounties out of the money. */
 export function finishToast(evt: FinishEvent, formatMoney: (amount: number) => string): { title: string; body: string } {

@@ -230,6 +230,7 @@ import { createOrganizerBillingRoutes } from './organizer-billing-routes.js';
 import { cashRakeConfig, rakeNoticeFor, validateCashRake } from './cash-rake.js';
 import { validExchangeTotal } from './club-entry-price.js';
 import { hasOpenClubPaymentReview, reconcileClubPayments } from './club-payment-review.js';
+import { CHECKOUT_NETWORK, CHECKOUT_TOKEN } from './checkout-asset.js';
 import { clubEntryConnections, createClubEntryProvider, isPaymentUuid, verifyClubEntryPayment, clubEntryCheckoutUrl } from './club-entry-provider.js';
 import { createClubEntryLedger } from './club-entry-ledger.js';
 import { randomUUID as clubOrderKey } from 'node:crypto';
@@ -246,6 +247,7 @@ import {
   tokenFrom as sessionTokenFrom,
 } from './session-cookie.js';
 import { createDiamonds } from './diamonds.js';
+import { DIAMOND_PLUGIN_ID } from './diamond-plugin.js';
 import { createDiamondRoutes } from './diamond-routes.js';
 import { createOrganizerChips } from './organizer-chips.js';
 import { createNervixPayConnections } from './nervixpay-connections.js';
@@ -1155,7 +1157,9 @@ const handleAdminSettingsRoute = createAdminSettingsRoute({
 const handleAdminTransactionsRoute = createAdminTransactionsRoute({ db, json, requireAdmin, onExport: (actor) => readLog.exported(actor, 'transactions') });
 const handleAdminUsersListRoute = createAdminUsersListRoute({ db, json, requireAdmin, publicUser });
 const paidEntryEnabled = paidClubEntrySwitch();
-const hiddenProducts = paidEntryEnabled ? [] : ['club-entry'];
+// A product whose service is switched off here is neither listed nor added.
+const diamondsEnabled = process.env.GGPOKER_ORGANIZER_CHIPS === 'enforce' && diamondSwitch();
+const hiddenProducts = [...(paidEntryEnabled ? [] : ['club-entry']), ...(diamondsEnabled ? [] : [DIAMOND_PLUGIN_ID])];
 const handleMarketplaceRoute = createMarketplaceRoutes({ db, json, requireUser, requireAdmin, readBody, creatorOffers: id => marketplaceAutomation.creatorOffers(id),
   creatorPurchases: id => marketplaceAutomation.creatorPurchases(id), hiddenProducts });
 const handleGitHubStarRoute = createGitHubStarRoutes({ json, readBody, clientKey: abuseClientKey });
@@ -1309,7 +1313,7 @@ const tenantSubdomains = createTenantSubdomains({ db, liveTableRake: (id) => { c
 initSundayCrown(db);
 let nextCrownCheck = 0;
 const handleAdminProvisioningRoute = createAdminProvisioningRoute({ db, json, requireAdmin, readBody, tenantSubdomains });
-const diamonds = createDiamonds({ db, chips: organizerChips, clubs: organizerClubs, enabled: chipEconomyEnabled && diamondSwitch(),
+const diamonds = createDiamonds({ db, chips: organizerChips, clubs: organizerClubs, enabled: diamondsEnabled,
   assertMovementAllowed: ({ organizerId, userId }) => organizerChips.assertSessionCreditUnlocked(organizerId, userId, organizerId) });
 const handleDiamondRoute = createDiamondRoutes({ diamonds, json, requireUser, readBody });
 const clubMerchant = process.env.NERVIXPAY_CLUB_MERCHANT_ID;
@@ -1373,7 +1377,7 @@ if (usageBilling) {
   setInterval(renewOrganizerMemberships, 30000).unref();
 }
 organizerChips.releaseDueGrants();
-const organizerChipEvents = createOrganizerChipEvents({ db, clubAccess: clubAccessSql, chips: organizerChips });
+const organizerChipEvents = createOrganizerChipEvents({ db, clubAccess: clubAccessSql, chips: organizerChips, onCancelled: ({ organizerId, tournamentId }) => organizerBilling.refundTournamentSetup({ userId: organizerId, tournamentId }) });
 const organizerChipSpin = createOrganizerChipSpin({ db, chips: organizerChips });
 const organizerSpinTickets = createOrganizerSpinTickets({ db, chips: organizerChips });
 organizerChipSpin.recoverRounds();
@@ -3374,6 +3378,11 @@ function overTableLimitIds(t) {
     && countUserLiveTournamentSeats(TOURNAMENT_ROOMS, LIVE_TABLES, r.id) >= MAX_CONCURRENT_TOURNAMENT_TABLES).map(r => r.id));
 }
 
+/** The organizer of an event that never started gets its setup fee back. Safe to repeat. */
+function refundSetupFee(t) {
+  if (t.owner_id) organizerBilling.refundTournamentSetup({ userId: t.owner_id, tournamentId: t.id });
+}
+
 /** Cancel an unstarted Cash Chip event and return every ticket's chips to its holder. */
 function cancelChipTournament(t, action, detail) {
   organizerChipEvents.cancelEvent({ organizerId: t.owner_id, tournamentId: t.id }, { action, detail });
@@ -3396,6 +3405,7 @@ function cancelUnderfilledTournament(t, now = Date.now()) {
       ? db.prepare("UPDATE tournaments SET start_at=? WHERE id=? AND status='registering'").run(nextDailyStart(t.start_at, now), t.id)
       : db.prepare("UPDATE tournaments SET status='cancelled' WHERE id=? AND status='registering'").run(t.id);
     closed = moved.changes > 0;
+    if (closed && !house) refundSetupFee(t);
     return closed;
   };
   const refunded = refundUnderfilledTournament(t, close);
@@ -3909,7 +3919,7 @@ const server = http.createServer(async (req, res) => {
         const membershipLink = process.env.DANGG_FREE_CLUB_USDT_LINK || '';
         const publisherApproved = !!db.prepare("SELECT 1 FROM marketplace_publishers WHERE id=? AND status='approved'").get(process.env.DANGG_CLUB_ENTRY_PUBLISHER_ID || '');
         const eligible = viewerUser && !viewerUser.banned && !publicUser(viewerUser).is_guest && viewer !== club.ownerId && !['approved','rejected'].includes(club.membershipStatus);
-        club.verifiedMembershipAvailable = paidEntryEnabled && !!eligible && publisherApproved && club.entryFeeCents === 0 && clubProfileSaved(club.ownerId) && await clubProvider.linkSupports(membershipLink,100,'bnb','USDT');
+        club.verifiedMembershipAvailable = paidEntryEnabled && !!eligible && publisherApproved && club.entryFeeCents === 0 && clubProfileSaved(club.ownerId) && await clubProvider.linkSupports(membershipLink,100);
         club.paidEntryAvailable = !!eligible && publisherApproved && club.entryFeeCents > 0 && clubProfileSaved(club.ownerId)
           && !!await paidClubEntry(club.entryFeeCents, club.ownerId);
         if (viewer && organizerClubs.canEnter(club.ownerId,viewer)) club.tables = db.prepare('SELECT id,name,game,seats FROM tables WHERE private=1 AND play_money=0 AND enabled=1 AND owner_id=?').all(club.ownerId);
@@ -3952,18 +3962,18 @@ const server = http.createServer(async (req, res) => {
         const quotedFeeCents = freeClubMembership ? 100 : club.entryFeeCents;
         const checkoutCents = body.checkoutCents === undefined ? quotedFeeCents : body.checkoutCents;
         const exchange = checkoutCents !== quotedFeeCents;
-        if (exchange && (!freeClubMembership || !validExchangeTotal(checkoutCents))) return json(res,400,{error:'Choose a net amount from 2 to 10 whole USDT.'});
+        if (exchange && (!freeClubMembership || !validExchangeTotal(checkoutCents))) return json(res,400,{error:'Choose a net amount from 2 to 10 whole USDC.'});
         const paid = freeClubMembership ? null : await paidClubEntry(quotedFeeCents, organizerId);
         let link = freeClubMembership ? process.env.DANGG_FREE_CLUB_USDT_LINK : paid?.link;
-        const configured = freeClubMembership ? await clubProvider.linkSupports(link,100,'bnb','USDT') : !!paid;
-        if (!configured) return json(res,503,{error:freeClubMembership?'Verified 1 USDT membership is not available for this club.':'Paid club entry is not configured for this price.'});
+        const configured = freeClubMembership ? await clubProvider.linkSupports(link,100) : !!paid;
+        if (!configured) return json(res,503,{error:freeClubMembership?'Verified 1 USDC membership is not available for this club.':'Paid club entry is not configured for this price.'});
         if (exchange || paid?.automatic) {
           if (club.membershipStatus === 'rejected') return json(res,403,{error:'Membership declined.'});
           clubLedger(); // Require an approved publisher before creating a merchant link.
           link = await clubProvider.linkForFee(db, checkoutCents, exchange, organizerId);
         }
-        const order = clubLedger().create({organizerId,userId:actor.id,quotedFeeCents,checkoutCents,paymentLinkId:link,idempotencyKey:clubOrderKey(),freeClubMembership,...(freeClubMembership?{expectedNetwork:'bnb',expectedToken:'USDT'}:{})});
-        return json(res,200,{paymentReady:true,order:{id:order.id,status:order.status,amountCents:order.feeCents,checkoutCents:order.checkoutCents,expiresAt:order.expiresAt,checkoutUrl:clubEntryCheckoutUrl(order,freeClubMembership?'bnb:USDT':'bnb:USDC')}});
+        const order = clubLedger().create({organizerId,userId:actor.id,quotedFeeCents,checkoutCents,paymentLinkId:link,idempotencyKey:clubOrderKey(),freeClubMembership,...(freeClubMembership?{expectedNetwork:CHECKOUT_NETWORK,expectedToken:CHECKOUT_TOKEN}:{})});
+        return json(res,200,{paymentReady:true,order:{id:order.id,status:order.status,amountCents:order.feeCents,checkoutCents:order.checkoutCents,expiresAt:order.expiresAt,checkoutUrl:clubEntryCheckoutUrl(order)}});
       }
       return json(res,404,{error:'Club route not found.'});
     }
@@ -4576,7 +4586,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (isShortDeckBounty(t) && t.entrants) return json(res,409,{error:'Registered players must unregister before cancellation'});
       if (t.chip_economy) organizerChipEvents.cancelEvent({ organizerId: u.id, tournamentId: id });
-      else refundCancelledTournament(t, `Cancelled ${t.name}`);
+      else { refundCancelledTournament(t, `Cancelled ${t.name}`); refundSetupFee(t); }
       disposeTournamentRoom(id, { force: true });
       if (usesFormatPlayWallet(t) || isShortDeckBounty(t) || hasTournamentHistory(id))
         db.prepare("UPDATE tournaments SET enabled=0,status=CASE WHEN status IN ('registering','running') THEN 'cancelled' ELSE status END WHERE id=?").run(id);
@@ -5277,6 +5287,8 @@ const server = http.createServer(async (req, res) => {
           db.prepare('DELETE FROM tourney_regs WHERE tournament_id = ?').run(id);
           // A cancelled final has settled with its qualifiers; what it took is not left for the next.
           if (running && t.phase_type === 'final' && t.phase_group) releasePhaseEntries(db, t.phase_group, phaseRunKey(t));
+          // A started event keeps its fee, also when its room is gone.
+          if (t.status === 'registering') refundSetupFee(t);
           db.prepare("UPDATE tournaments SET status='completed', enabled=0 WHERE id=?").run(id);
         },
       });
@@ -6831,6 +6843,7 @@ const server = http.createServer(async (req, res) => {
       if (b.delete) {
         const event=db.prepare('SELECT * FROM tournaments WHERE id=?').get(b.id || '');
         refundCancelledTournament(event, 'Tournament cancelled');
+        if (event?.status === 'registering') refundSetupFee(event);
         disposeTournamentRoom(b.id, { force: true });
         // An event anyone entered or played keeps its row: its hands, payments and results are found through it.
         const archived = Boolean(event) && (usesFormatPlayWallet(event) || isShortDeckBounty(event) || hasTournamentHistory(b.id));
@@ -7769,7 +7782,13 @@ function sweepScheduledEvent(t, now) {
     // change would leave their chips in ticket:<id> with no way back.
     if (t.chip_economy) {
       try { cancelUnderfilledTournament(t, now); } catch (error) { console.error('stale Cash Chip event not cancelled', t.id, error); }
-    } else db.prepare("UPDATE tournaments SET enabled=0,status='cancelled' WHERE id=? AND status='registering' AND entrants=0").run(t.id);
+    } else {
+      // Together or not at all: a refund that fails leaves the event for the next sweep.
+      inAdminTransaction(() => {
+        const closed = db.prepare("UPDATE tournaments SET enabled=0,status='cancelled' WHERE id=? AND status='registering' AND entrants=0").run(t.id);
+        if (closed.changes) refundSetupFee(t);
+      });
+    }
     return;
   }
   const start = Date.parse(t.start_at);

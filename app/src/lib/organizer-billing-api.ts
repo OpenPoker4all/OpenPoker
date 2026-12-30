@@ -4,7 +4,7 @@ import type { EcosystemSnapshot } from './marketplace-api';
 
 export type BillingMode = 'off' | 'enforce';
 export type ManualFundingConfig = {
-  enabled: boolean; links: Array<{ amount_cents: 900 | 1000; url: string }>;
+  enabled: boolean; links: Array<{ amount_cents: number; url: string }>;
   merchant_display?: string; settlement_account_display?: string; assets?: string[];
 };
 export type OrganizerBillingConfig = { mode: BillingMode; chip_mode: BillingMode; tariffs: OrganizerTariffs; checkout_enabled: false; manual_funding: ManualFundingConfig;

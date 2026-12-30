@@ -10,14 +10,14 @@ All service amounts are integer USD cents. Organizer and Contributor memberships
 | --- | --- |
 | Private cash table setup | $10 once per table |
 | Active cash table | $5 down to $1 per paid table-hour, charged in advance; lifetime count per organizer |
-| Private tournament setup | $5 once |
+| Private tournament setup | $5 once, returned once as credits if the event is cancelled before it starts |
 | Tournament reschedule | $1 per successful schedule change |
 | Private Spin & Go setup | $3 once per table |
 | Spin & Go reschedule | $1 per successful schedule change before its launch |
 
 Service credits, publisher commission credits, and player game balances are separate accounts. First-party membership and usage receipts do not incur an additional 20% publisher commission. The existing commission ledger remains separate; automatic third-party plugin publishing and checkout are not part of this release.
 
-The private finance operator can record independently verified service-credit funding with a unique receipt reference. Replaying the same receipt and amount is harmless; reuse for another payer or amount fails. This records an externally verified payment; it does not transfer funds or verify a provider transaction automatically. `GGPOKER_NERVIXPAY_MANUAL_FUNDING=on` exposes the verified $9/$10 NervixPay links only with billing enforced. The signed-in account reference uses the provider's `ref` parameter; operator verification is still required.
+The private finance operator can record independently verified service-credit funding with a unique receipt reference. Replaying the same receipt and amount is harmless; reuse for another payer or amount fails. This records an externally verified payment; it does not transfer funds or verify a provider transaction automatically. `GGPOKER_NERVIXPAY_MANUAL_FUNDING=on` exposes the verified $10, $25 and $50 NervixPay links that are configured only with billing enforced. The signed-in account reference uses the provider's `ref` parameter; operator verification is still required.
 
 Unused service-credit refunds reserve available credits against the original top-up before any external payment. Private operators may record independently verified settlement or cancel an externally unpaid reservation; cancellation restores credits once. Paid/cancelled states and conflicting references cannot be reused. Refund recovery is available for closed or banned payers and while billing is off, but always requires an active private administrator. Memberships, consumed services and Cash Chip purchases are not automatically unwound. See the [first paid launch runbook](first-paid-launch-runbook.md) for verified merchant/link IDs, receipt matching, refund operations and rollout/rollback order.
 

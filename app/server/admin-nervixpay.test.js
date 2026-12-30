@@ -147,7 +147,7 @@ test('runtime config merges DB overrides over env fallbacks and overview never l
   assert.equal(badUuid.status, 400);
 
   const dupLink = await h.call(h.handler, 'POST', '/api/admin/nervixpay/settings', {
-    nervixpay_funding_link_900: UUID_1,
+    nervixpay_funding_link_2500: UUID_1,
     nervixpay_funding_link_1000: UUID_1,
   });
   assert.equal(dupLink.status, 400);
@@ -161,7 +161,7 @@ test('runtime config merges DB overrides over env fallbacks and overview never l
     nervixpay_manual_funding_enabled: true,
     nervixpay_funding_merchant: 'OpenPlayers Treasury',
     nervixpay_funding_account: 'Polygon',
-    nervixpay_funding_link_900: UUID_1,
+    nervixpay_funding_link_2500: UUID_1,
     nervixpay_funding_link_1000: UUID_3,
   });
   assert.equal(saved.status, 200);
@@ -230,7 +230,7 @@ test('live billing endpoint preserves checkout_enabled=false while honoring manu
         nervixpay_manual_funding_enabled: true,
         nervixpay_funding_merchant: 'Live Merchant',
         nervixpay_funding_account: 'Polygon',
-        nervixpay_funding_link_900: UUID_1,
+        nervixpay_funding_link_2500: UUID_1,
         nervixpay_funding_link_1000: UUID_2,
       },
     });

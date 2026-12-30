@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Automated Marketplace Checkout & Signed NervixPay Webhook Settlement Engine.
 // Accept only signed events or receipts retrieved directly with the publisher credential.
+import { CHECKOUT_NETWORK, CHECKOUT_TOKEN } from './checkout-asset.js';
 import { createClubEntryProvider, verifyClubEntryPayment } from './club-entry-provider.js';
 import { marketplaceCommissionCents, verifyMarketplaceWebhook } from './marketplace-commerce.js';
 import { findPayments } from './nervixpay-payment-search.js';
@@ -105,8 +106,8 @@ export function createMarketplaceAutomation({
     if (!autoCheckoutEnabled()) fail('Automated marketplace checkout is not enabled on this installation.', 409, 'checkout_disabled');
     const cleanNet = String(network || 'polygon').toLowerCase();
     const cleanTok = String(token || 'USDC').toUpperCase();
-    if (!((cleanNet === 'polygon' && cleanTok === 'USDC') || (cleanNet === 'bnb' && ['USDT', 'USDC'].includes(cleanTok)))) {
-      fail('Choose Polygon USDC or BNB Chain USDT/USDC.');
+    if (cleanNet !== CHECKOUT_NETWORK || cleanTok !== CHECKOUT_TOKEN) {
+      fail('Pay with USDC on Polygon.');
     }
     if (typeof productId === 'string' && productId.startsWith('contrib-')) {
       const current = db.prepare('SELECT price_cents FROM marketplace_products WHERE id=?').get(productId);
@@ -169,8 +170,7 @@ export function createMarketplaceAutomation({
       fail('NervixPay returned an invalid payment link identifier.', 503, 'provider_invalid');
     }
 
-    const decimals = cleanNet === 'bnb' ? 18 : 6;
-    const baseUnits = usdCentsToStableUnits(order.price_cents, decimals);
+    const baseUnits = usdCentsToStableUnits(order.price_cents, 6); // USDC on Polygon has 6 decimals.
     const binding = commerce.bindPayment({
       orderId: order.id,
       providerOrderId: linkId,

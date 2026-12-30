@@ -75,6 +75,7 @@
   "Created paused. Next prepaid hour": "Duraklatılmış başlar. Sonraki ön ödemeli saat",
   "Pausing stops future renewals but does not refund prepaid time. Resume free during that time.": "Duraklatma iadesiz olarak yenilemeyi durdurur. Ödenmiş sürede devam etmek ücretsizdir.",
   "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancellation does not automatically refund setup or rescheduling.": "Saatlik ücret yok. Başlangıçtan önce yeniden planlama kalan ücret kredilerini önce kullanır. İptalde kurulum ve değişiklik ücretleri otomatik iade edilmez.",
+  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancel before the start and the setup fee comes back as credits.": "Saatlik ücret yok. Başlangıçtan önce yeniden planlama kalan ücret kredilerini önce kullanır. Başlangıçtan önce iptal edersen oluşturma ücreti kredi olarak geri gelir.",
   "Creator Studio": "İçerik üreticisi stüdyosu",
   "Service-credit balance debit now": "Gerekli hizmet kredisi",
   "Checking your management access…": "Kontrol ediliyor…",
@@ -132,7 +133,7 @@
   "You add service credits through NervixPay. A person checks each payment before the credits appear.": "Hizmet kredilerini NervixPay ile eklersin. Krediler görünmeden önce her ödemeyi bir kişi kontrol eder.",
   "Renewal is off until you turn it on.": "Sen açana kadar yenileme kapalıdır.",
   "You confirm each creation fee first. Player fees are charged when a tournament starts, and table hours while a table runs.": "Önce her oluşturma ücretini onaylarsın. Oyuncu ücretleri turnuva başlayınca, masa saatleri ise masa çalışırken alınır.",
-  "Creation fees are not returned when you cancel a game.": "Bir oyunu iptal edersen oluşturma ücretleri iade edilmez.",
+  "Cancel a tournament before it starts and its creation fee comes back as credits.": "Bir turnuvayı başlamadan iptal edersen oluşturma ücreti kredi olarak geri gelir.",
   "Just testing?": "Sadece deniyor musun?",
   "Host a free Play Money tournament": "Oyun parasıyla ücretsiz turnuva düzenle",
   "Invite players": "Oyuncu davet et",
@@ -144,5 +145,6 @@
   "Each player needs a ticket paid with your club chips. Needed for bounties and satellites.": "Her oyuncunun senin kulüp fişlerinle ödenmiş bir bilete ihtiyacı var. Bounty ve satellite için gereklidir.",
   "Final standings": "Son sıralama",
   "Club chips": "Kulüp fişleri",
-  "in service credits, once your payment is checked": "hizmet kredisi olarak, ödemen kontrol edilince"
+  "in service credits, once your payment is checked": "hizmet kredisi olarak, ödemen kontrol edilince",
+  "Setup fee returned": "Oluşturma ücreti iade edildi"
 }

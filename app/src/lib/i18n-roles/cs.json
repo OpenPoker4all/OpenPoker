@@ -75,6 +75,7 @@
   "Created paused. Next prepaid hour": "Založeno pozastavené. Další předplacená hodina",
   "Pausing stops future renewals but does not refund prepaid time. Resume free during that time.": "Pauza zastaví obnovu bez náhrady. V zaplaceném čase lze pokračovat zdarma.",
   "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancellation does not automatically refund setup or rescheduling.": "Bez hodinové sazby. Změna před startem nejprve využije zbývající kredity na poplatky. Zrušení automaticky nevrací poplatky za založení ani změnu.",
+  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancel before the start and the setup fee comes back as credits.": "Bez hodinové sazby. Změna před startem nejprve využije zbývající kredity na poplatky. Když zrušíš před startem, poplatek za vytvoření se vrátí jako kredity.",
   "Creator Studio": "Studio tvůrce",
   "Service-credit balance debit now": "Potřebné kredity na služby",
   "Checking your management access…": "Kontrola…",
@@ -132,7 +133,7 @@
   "You add service credits through NervixPay. A person checks each payment before the credits appear.": "Servisní kredity přidáváš přes NervixPay. Každou platbu zkontroluje člověk, než se kredity objeví.",
   "Renewal is off until you turn it on.": "Obnovování je vypnuté, dokud ho nezapneš.",
   "You confirm each creation fee first. Player fees are charged when a tournament starts, and table hours while a table runs.": "Nejdřív potvrdíš každý poplatek za vytvoření. Poplatky za hráče se účtují při startu turnaje a hodiny stolu, dokud stůl běží.",
-  "Creation fees are not returned when you cancel a game.": "Poplatky za vytvoření se při zrušení hry nevracejí.",
+  "Cancel a tournament before it starts and its creation fee comes back as credits.": "Když turnaj zrušíš před začátkem, poplatek za vytvoření se vrátí jako kredity.",
   "Just testing?": "Jen zkoušíš?",
   "Host a free Play Money tournament": "Uspořádej turnaj zdarma o herní peníze",
   "Invite players": "Pozvat hráče",
@@ -144,5 +145,6 @@
   "Each player needs a ticket paid with your club chips. Needed for bounties and satellites.": "Každý hráč potřebuje vstupenku zaplacenou žetony tvého klubu. Nutné pro bounty a satelity.",
   "Final standings": "Konečné pořadí",
   "Club chips": "Klubové žetony",
-  "in service credits, once your payment is checked": "v servisních kreditech, jakmile bude platba zkontrolována"
+  "in service credits, once your payment is checked": "v servisních kreditech, jakmile bude platba zkontrolována",
+  "Setup fee returned": "Poplatek za vytvoření vrácen"
 }

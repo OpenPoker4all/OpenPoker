@@ -1,3 +1,15 @@
+## Club payments use USDC on Polygon
+
+- **Verified membership, paid club entry, the 2 to 10 option and Cash Chips payments** now ask for USDC on Polygon.
+  Existing members keep their access, and payments already made in another coin still count.
+
+## Diamond plug-in for organizers
+
+- **Diamonds are now a free plug-in by DansiDanutz.** An organizer adds it to their club, accepts a seller statement,
+  buys stock for 9,500 of their own Cash Chips per Diamond, and sets their own selling and optional buy-back price.
+- **Players deal only on their club's page.** The organizer approves every request. Diamonds have no use yet.
+- **Still off by default.** The plug-in is listed only on a server that sets `GGPOKER_DIAMONDS=on`.
+
 ## Free chips for players
 
 - **Players no longer pay for Cash Chips.** Clubs send them for free. Buying chips, borrowing them for money and asking
@@ -85,6 +97,18 @@
 - **On a computer, the club page uses the whole window** instead of a narrow strip, and scrolls at its edge.
 - **Each Organizer section opens on its own content.** The first-game checklist stays on Overview, with one line about
   the next step elsewhere. Transfer forms have clear labels.
+
+## Setup fees back and larger top-ups
+
+- **Cancel before the start and the setup fee comes back.** The $5 for a club tournament returns once as credits, also
+  when the event is cancelled because too few players joined. A free week paid nothing, so nothing is returned.
+  Rescheduling fees and other games keep their fees.
+- **Top-ups of $10, $25 and $50** replace $9 and $10. A larger payment covers a month and several events.
+
+**After upgrading:** the $9 link is no longer offered, and its setting (`GGPOKER_FUNDING_LINK_900`) is ignored. Your $10
+link keeps working. To offer $25 and $50, create those two NervixPay links and enter their IDs under Admin, NervixPay, or
+as `GGPOKER_FUNDING_LINK_2500` and `GGPOKER_FUNDING_LINK_5000`. Once the Admin form has been saved, its values win over
+these settings, also when a field is empty. An amount without a link is not shown.
 
 ## A better first ten minutes
 

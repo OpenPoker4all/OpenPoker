@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 const QUOTE_MS = 24 * 60 * 60 * 1000;
 
 import { validClubEntryFee, validExchangeTotal } from './club-entry-price.js';
+import { CHECKOUT_NETWORK, CHECKOUT_TOKEN } from './checkout-asset.js';
 import { ensureClubEntryRefunds } from './club-entry-refund.js';
 const NON_GUEST = `(length(login)<>18 OR substr(login,1,6)<>'guest_' OR substr(login,15,1)<>'-' OR lower(substr(login,7,8) || substr(login,16,3)) NOT GLOB '${'[0-9a-f]'.repeat(11)}')`;
 
@@ -98,7 +99,7 @@ export function createClubEntryLedger({ db, clubs, grantBonus, grantCredit, gran
     if (club.membershipStatus === 'approved') fail('User is already a club member.', 409, 'already_member');
     if (club.membershipStatus === 'rejected') fail('This membership request was declined.', 403, 'membership_declined');
     const expectedFeeCents = club.entryFeeCents === 0 && freeClubMembership ? 100 : club.entryFeeCents;
-    if (freeClubMembership && (expectedNetwork !== 'bnb' || expectedToken !== 'USDT')) fail('Verified free-club membership requires BNB USDT.', 409, 'asset_invalid');
+    if (freeClubMembership && (expectedNetwork !== CHECKOUT_NETWORK || expectedToken !== CHECKOUT_TOKEN)) fail('Verified free-club membership requires Polygon USDC.', 409, 'asset_invalid');
     if (quotedFeeCents !== expectedFeeCents) fail('Club entry price changed. Request a new checkout.', 409, 'club_price_changed');
     if (checkoutCents !== expectedFeeCents && (!freeClubMembership || !validExchangeTotal(checkoutCents))) fail('Invalid exchange total.');
     const keyed = db.prepare('SELECT * FROM club_entry_orders WHERE user_id=? AND idempotency_key=?').get(userId, idempotencyKey);

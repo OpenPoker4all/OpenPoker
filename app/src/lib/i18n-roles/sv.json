@@ -75,6 +75,7 @@
   "Created paused. Next prepaid hour": "Startar pausat. Nästa förbetalda timme",
   "Pausing stops future renewals but does not refund prepaid time. Resume free during that time.": "Paus stoppar förnyelse utan återbetalning. Återuppta gratis inom betald tid.",
   "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancellation does not automatically refund setup or rescheduling.": "Ingen timavgift. Ombokning före start använder först kvarvarande avgiftskrediter. Avbokning återbetalar inte automatiskt start eller ombokning.",
+  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancel before the start and the setup fee comes back as credits.": "Ingen timavgift. Ombokning före start använder först kvarvarande avgiftskrediter. Ställer du in före start får du tillbaka skapandeavgiften som krediter.",
   "Creator Studio": "Skaparstudio",
   "Service-credit balance debit now": "Tjänstekrediter som behövs",
   "Checking your management access…": "Kontrollerar…",
@@ -132,7 +133,7 @@
   "You add service credits through NervixPay. A person checks each payment before the credits appear.": "Du fyller på tjänstekrediter via NervixPay. En person kontrollerar varje betalning innan krediterna visas.",
   "Renewal is off until you turn it on.": "Förnyelse är avstängd tills du slår på den.",
   "You confirm each creation fee first. Player fees are charged when a tournament starts, and table hours while a table runs.": "Du bekräftar varje skapandeavgift först. Spelaravgifter dras när en turnering startar och bordstimmar medan ett bord är igång.",
-  "Creation fees are not returned when you cancel a game.": "Skapandeavgifter betalas inte tillbaka när du ställer in ett spel.",
+  "Cancel a tournament before it starts and its creation fee comes back as credits.": "Ställer du in en turnering innan den startar får du tillbaka skapandeavgiften som krediter.",
   "Just testing?": "Vill du bara testa?",
   "Host a free Play Money tournament": "Arrangera en gratis turnering med låtsaspengar",
   "Invite players": "Bjud in spelare",
@@ -144,5 +145,6 @@
   "Each player needs a ticket paid with your club chips. Needed for bounties and satellites.": "Varje spelare behöver en biljett betald med dina klubbmarker. Krävs för bounty och satelliter.",
   "Final standings": "Slutställning",
   "Club chips": "Klubbmarker",
-  "in service credits, once your payment is checked": "i tjänstekrediter, när din betalning har kontrollerats"
+  "in service credits, once your payment is checked": "i tjänstekrediter, när din betalning har kontrollerats",
+  "Setup fee returned": "Skapandeavgift återförd"
 }

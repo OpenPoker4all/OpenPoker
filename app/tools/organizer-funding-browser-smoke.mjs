@@ -62,7 +62,7 @@ try {
   };
   const playerPage = await makePage(member.token, `/organizers?club=${owner.user.id}`);
   const checkoutUrl = await playerPage.evaluate(async () => (await import('/src/lib/organizer-funding-api.ts')).fundingCheckout({paymentLinkId:'11111111-1111-4111-8111-111111111111',reference:'funding:browser-test'}));
-  assert.equal(new URL(checkoutUrl).searchParams.get('prefer'), 'bnb:USDC');
+  assert.equal(new URL(checkoutUrl).searchParams.get('prefer'), 'polygon:USDC');
   checks.push('Organizer checkout prefers BSC USDC without creating a payment');
   assert.ok(await playerPage.$('.cashout-panel'), 'Club profile exposes player USDT cash-out');
   assert.equal(chips.balance(owner.user.id, member.user.id), 0);
@@ -155,6 +155,8 @@ try {
   checks.push('Cancelling an unpaid cash-out returns reserved chips');
   for (const width of [320,390,1280]) {
     await playerPage.setViewport({width,height:950});
+    // A new width can rebuild the page; the panel is back once its data has loaded.
+    await playerPage.waitForSelector('.cashout-panel');
     await playerPage.$eval('.cashout-panel', node => node.scrollIntoView({block:'start'}));
     assert.ok(await playerPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     await playerPage.screenshot({path:path.join(artifacts,`cashout-${width}.png`),fullPage:true});

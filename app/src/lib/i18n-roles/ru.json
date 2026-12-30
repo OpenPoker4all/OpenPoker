@@ -75,6 +75,7 @@
   "Created paused. Next prepaid hour": "Стол на паузе. Следующий предоплаченный час",
   "Pausing stops future renewals but does not refund prepaid time. Resume free during that time.": "Пауза останавливает продление без возврата. В оплаченный период возобновление бесплатно.",
   "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancellation does not automatically refund setup or rescheduling.": "Почасовой оплаты нет. Перенос до начала сначала расходует оставшиеся кредиты на сборы. При отмене нет автоматического возврата за создание и перенос.",
+  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancel before the start and the setup fee comes back as credits.": "Почасовой оплаты нет. Перенос до начала сначала использует оставшиеся кредиты на сборы. Если отменить до начала, плата за создание вернётся кредитами.",
   "Creator Studio": "Студия автора",
   "Service-credit balance debit now": "Нужно сервисных кредитов",
   "Checking your management access…": "Проверка…",
@@ -132,7 +133,7 @@
   "You add service credits through NervixPay. A person checks each payment before the credits appear.": "Сервисные кредиты пополняются через NervixPay. Человек проверяет каждый платёж, прежде чем кредиты появятся.",
   "Renewal is off until you turn it on.": "Продление выключено, пока вы его не включите.",
   "You confirm each creation fee first. Player fees are charged when a tournament starts, and table hours while a table runs.": "Сначала вы подтверждаете каждый сбор за создание. Сбор за игроков списывается при старте турнира, а часы стола, пока стол работает.",
-  "Creation fees are not returned when you cancel a game.": "Сбор за создание не возвращается при отмене игры.",
+  "Cancel a tournament before it starts and its creation fee comes back as credits.": "Если отменить турнир до начала, плата за создание вернётся кредитами.",
   "Just testing?": "Просто пробуете?",
   "Host a free Play Money tournament": "Проведите бесплатный турнир на виртуальные фишки",
   "Invite players": "Пригласить игроков",
@@ -144,5 +145,6 @@
   "Each player needs a ticket paid with your club chips. Needed for bounties and satellites.": "Каждому игроку нужен билет, оплаченный фишками вашего клуба. Требуется для баунти и сателлитов.",
   "Final standings": "Итоговая таблица",
   "Club chips": "Клубные фишки",
-  "in service credits, once your payment is checked": "в сервисных кредитах, после проверки платежа"
+  "in service credits, once your payment is checked": "в сервисных кредитах, после проверки платежа",
+  "Setup fee returned": "Плата за создание возвращена"
 }

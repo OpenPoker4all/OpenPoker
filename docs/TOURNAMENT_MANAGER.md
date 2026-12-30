@@ -53,8 +53,9 @@ custom payout percentages are not offered.
 The Organiser tab lists event terms, capacity, registration count and status.
 Open the lobby to inspect the field and payouts; select the invite-link field to
 copy it. Rescheduling preserves ticket terms. Cancel an unstarted event to refund
-issued and redeemed tickets to their current holders. Setup and rescheduling
-service fees are not automatically refunded. Started events cannot be cancelled
+issued and redeemed tickets to their current holders. The setup fee you paid
+comes back once as credits, also when an event is cancelled because too few
+players joined. Rescheduling fees are not refunded. Started events cannot be cancelled
 through this control; interrupted-event resolution remains an audited operator
 operation.
 

@@ -1,5 +1,5 @@
 // Phone lobby helpers: the game-type list and the tournament row clock. Free of React so Node can test it.
-import { listedPrizePool } from './tournamentPrizes.ts';
+import { freerollWithoutPool, listedPrizePool } from './tournamentPrizes.ts';
 import type { TournamentLike } from './tournamentFilters';
 
 const MINUTE_MS = 60_000;
@@ -90,7 +90,10 @@ export function prizeShown(t: PrizeSource): PrizeShown {
   // A cancelled event has no prizes left to win, whatever guarantee or ticket its row still carries.
   if (t.status === 'cancelled') return { kind: 'none' };
   const entrants = Number(t.entrants) || 0;
-  if (t.chip_economy) return { kind: 'chips', amount: Number(t.prizePool ?? entrants * (Number(t.buyin) || 0)) || 0 };
+  if (t.chip_economy) {
+    const amount = Number(t.prizePool ?? entrants * (Number(t.buyin) || 0)) || 0;
+    return freerollWithoutPool(t, amount) ? { kind: 'none' } : { kind: 'chips', amount };
+  }
   if (String(t.mode || '').toUpperCase() === 'SATELLITE') return { kind: 'ticket' };
   const pool = t.ruleset === 'play_short_deck_pko' ? listedPrizePool(t) : t.prizePool != null ? Number(t.prizePool) : Math.max(Number(t.gtd) || 0, entrants * ((Number(t.buyin) || 0) + (Number(t.fee) || 0)));
   return pool > 0 ? { kind: 'money', amount: pool } : { kind: 'none' };

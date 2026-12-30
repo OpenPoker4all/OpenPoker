@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { startServer } from './test-helpers.js';
+import { DIAMOND_TERMS } from './diamond-plugin.js';
 import { diamondSwitch, paidClubEntrySwitch } from './club-payment-switches.js';
 import { createOrganizerClubs } from './organizer-clubs.js';
 
@@ -20,10 +21,10 @@ test('switched off: clubs are free, a checkout opened before still settles, and 
   // Stands in for NervixPay: one live link and one paid payment for the newest order.
   const mock = `import { DatabaseSync } from 'node:sqlite'; globalThis.fetch = async (url) => {
     if (url.endsWith('/verify')) return Response.json({ merchant: { id: 'fixture', blocked: false }, credential: { mode: 'live', scopes: ['integrations:verify','payment_links:read','payment_links:write','payments:read'] } });
-    if (url.includes('/payment-links?id=')) return Response.json({ items: [{ id: '${link}', mode: 'live', active: true, linkType: 'embed', prices: [{ network: 'bnb', currencyToken: 'USDT', amount: '1.00', pricingMode: 'fixed' }] }] });
+    if (url.includes('/payment-links?id=')) return Response.json({ items: [{ id: '${link}', mode: 'live', active: true, linkType: 'embed', prices: [{ network: 'polygon', currencyToken: 'USDC', amount: '1.00', pricingMode: 'fixed' }] }] });
     if (!url.endsWith('/payments/${paymentId}')) throw Error('Unexpected URL ' + url);
     const db = new DatabaseSync(process.env.GGPOKER_DATA + '/ggpoker.db'); const { reference } = db.prepare('SELECT reference FROM club_entry_orders').get(); db.close();
-    return Response.json({ payment: { id: '${paymentId}', paymentLinkId: '${link}', customerReference: reference, status: 'paid', test: false, network: 'bnb', currencyToken: 'USDT', amountBaseUnits: '1000100000000000000', amountReceivedBaseUnits: '1000100000000000000', transactionId: 'fixture-tx', paidAt: new Date().toISOString(), recipientWallet: 'fixture-wallet' } });
+    return Response.json({ payment: { id: '${paymentId}', paymentLinkId: '${link}', customerReference: reference, status: 'paid', test: false, network: 'polygon', currencyToken: 'USDC', amountBaseUnits: '1000100', amountReceivedBaseUnits: '1000100', transactionId: 'fixture-tx', paidAt: new Date().toISOString(), recipientWallet: 'fixture-wallet' } });
   }`;
   const env = { GGPOKER_USAGE_BILLING: 'enforce', GGPOKER_ORGANIZER_CHIPS: 'enforce', NODE_OPTIONS: '--import=data:text/javascript;base64,' + Buffer.from(mock).toString('base64'),
     NERVIXPAY_CLUB_MERCHANT_ID: 'fixture', NERVIXPAY_CLUB_TOKEN: 'fixture', DANGG_CLUB_ENTRY_PUBLISHER_ID: 'creator', DANGG_FREE_CLUB_USDT_LINK: link, DANGG_VERIFIED_CLUB_LINKS: JSON.stringify({ 500: link }) };
@@ -40,6 +41,7 @@ test('switched off: clubs are free, a checkout opened before still settles, and 
     db.prepare("INSERT INTO marketplace_publishers(id,owner_user_id,display_name,kind,nervixpay_merchant_id,status,created_at,updated_at) VALUES('creator',1,'Creator','individual','fixture','approved','','')").run();
     const entry = await s.post(`/api/organizers/${club}/entry`, { token: payer.token, body: { membership: 'verified' } });
     assert.equal(entry.status, 200, JSON.stringify(entry.data));
+    assert.equal((await s.post('/api/marketplace/diamonds/plugin', { token: owner.token, body: { version: DIAMOND_TERMS.version } })).status, 200);
     assert.equal((await s.post('/api/marketplace/diamonds/offers', { token: owner.token, body: { priceCashChips: 20_000 } })).status, 200);
     db.prepare("INSERT OR REPLACE INTO organizer_club_members VALUES(?,?,'approved','','2026-01-01','2026-01-01')").run(club, joiner.user.id);
     const ask = (key) => s.post('/api/marketplace/diamonds/requests', { token: joiner.token, body: { organizerId: club, quantity: 1, priceCashChips: 20_000, key } });

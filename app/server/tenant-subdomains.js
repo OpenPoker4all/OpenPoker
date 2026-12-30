@@ -3,7 +3,8 @@ import { membershipSource } from './owner-waiver.js';
 import { crownChampions, crownLeaderboard, publicSundayCrowns } from './sunday-crown.js';
 import { ensureOrganizerBadge } from './organizer-chip-badges.js';
 import { cashRakeConfig } from './cash-rake.js';
-import { CASINO_MARKETPLACE_PLUGIN_IDS, casinoMarketplacePlugin } from './casino-marketplace-plugins.js';
+import { CASINO_MARKETPLACE_PLUGIN_IDS } from './casino-marketplace-plugins.js';
+import { pluginCredit } from './plugin-credit.js';
 
 export const DEFAULT_TENANT_DOMAIN = (process.env.OPENPLAYERS_TENANT_DOMAIN || 'openplayers.live').trim().toLowerCase();
 export const DEFAULT_SLUG_RENAME_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
@@ -197,10 +198,7 @@ export function createTenantSubdomains({
     FROM marketplace_products p JOIN grants g ON g.product_id=p.id
     LEFT JOIN organizer_public_plugins v ON v.owner_id=? AND v.product_id=p.id
     GROUP BY p.id HAVING p.status='available' OR MAX(g.is_paid)=1 ORDER BY p.name, p.id`).all(ownerId, at, ownerId, at, at, ...(freeCasinoAccess === '0' ? [] : CASINO_MARKETPLACE_PLUGIN_IDS), ownerId)
-      .map((product) => {
-        const plugin = casinoMarketplacePlugin(product.id);
-        return plugin ? { ...product, creator: plugin.creator, play_path: plugin.play_path } : product;
-      });
+      .map((product) => ({ ...product, ...pluginCredit(product.id) }));
   }
 
   function setPluginVisibility(ownerId, productId, visible) {
