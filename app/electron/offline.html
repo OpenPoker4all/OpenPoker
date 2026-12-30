@@ -23,8 +23,8 @@
   <button id="close" type="button">Close</button>
 </main>
 <script>
-  const target = new URLSearchParams(location.search).get('to') || '';
-  const retry = () => { if (/^https?:\/\//.test(target)) location.replace(target); };
+  // The app remembers which page failed, so this page never handles an address.
+  const retry = () => window.ggDesktop?.retry();
   document.getElementById('retry').addEventListener('click', retry);
   document.getElementById('close').addEventListener('click', () => window.ggDesktop?.close());
   window.addEventListener('online', retry);

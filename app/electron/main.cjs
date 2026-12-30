@@ -20,6 +20,8 @@ const {
 } = require('./origin.cjs');
 const { TABLE_WINDOW, isTableUrl, fitBounds, fitMinimum, tileBounds, cascadeBounds, nextWindowBounds, createTurnQueue } = require('./windows.cjs');
 const gameReturnTargets = new WeakMap();
+/** The app page each window failed to show, while the retry page stands in for it. */
+const unavailablePages = new WeakMap();
 // The lobby window as it first opens; it is shrunk to the screen when the screen is smaller.
 const MAIN_WINDOW = Object.freeze({ x: 80, y: 60, width: 1200, height: 961, minWidth: 360, minHeight: 640 });
 
@@ -176,6 +178,13 @@ function openExternalSafely(url) {
 // rather than the lobby.
 const senderWindow = (event) => BrowserWindow.fromWebContents(event.sender);
 ipcMain.handle('win:close', (event) => { senderWindow(event)?.close(); });
+ipcMain.handle('win:retry', (event) => {
+  const url = unavailablePages.get(event.sender);
+  if (!url) return;
+  unavailablePages.delete(event.sender);
+  // A second failure arrives as did-fail-load and brings the retry page back.
+  event.sender.loadURL(url).catch(() => {});
+});
 ipcMain.handle('win:minimize', (event) => { senderWindow(event)?.minimize(); });
 ipcMain.handle('win:maximize', (event) => {
   const target = senderWindow(event);
@@ -465,7 +474,8 @@ app.on('web-contents-created', (_event, contents) => {
     // window with no way to retry or close it.
     const showOffline = (failure) => {
       if (contents.isDestroyed() || !isUnavailable({ ...failure, appUrl: URL })) return;
-      contents.loadFile(path.join(__dirname, 'offline.html'), { query: { to: failure.url } }).catch(() => {});
+      unavailablePages.set(contents, failure.url);
+      contents.loadFile(path.join(__dirname, 'offline.html')).catch(() => {});
     };
     contents.on('did-fail-load', (_e, errorCode, _desc, url, isMainFrame) => showOffline({ url, isMainFrame, errorCode }));
     contents.on('did-navigate', (_e, url, httpStatus) => showOffline({ url, httpStatus }));

@@ -36,7 +36,8 @@ function start(manifest, env = {}) {
   const contents = Object.assign(new EventEmitter(), {
     setWindowOpenHandler(handler) { this.open = handler; }, isDestroyed: () => false,
     session: { setPermissionRequestHandler() {} }, loaded: [],
-    async loadFile(file, options) { this.loaded.push([path.basename(file), options.query.to]); },
+    async loadFile(file) { this.loaded.push(path.basename(file)); },
+    async loadURL(url) { this.loaded.push(url); },
   });
   app.emit('web-contents-created', {}, contents);
   return { handlers, contents };
@@ -68,14 +69,16 @@ test('a player build opens its own site whatever the environment says', async ()
 });
 
 test('a page that cannot load is replaced by the retry page', () => {
-  const { contents } = start(PLAYER);
+  const { contents, handlers } = start(PLAYER);
   contents.emit('did-fail-load', {}, -106, 'offline', `${LIVE}/`, true);
+  handlers['win:retry']({ sender: contents });
+  handlers['win:retry']({ sender: contents });
   contents.emit('did-navigate', {}, `${LIVE}/#/lobby`, 502);
-  assert.deepEqual(contents.loaded, [['offline.html', `${LIVE}/`], ['offline.html', `${LIVE}/#/lobby`]]);
+  assert.deepEqual(contents.loaded, ['offline.html', `${LIVE}/`, 'offline.html'], 'one retry per failure');
   contents.emit('did-fail-load', {}, -3, 'aborted', `${LIVE}/`, true);
   contents.emit('did-fail-load', {}, -106, 'offline', `${LIVE}/frame`, false);
   contents.emit('did-navigate', {}, `${LIVE}/`, 200);
-  assert.equal(contents.loaded.length, 2);
+  assert.equal(contents.loaded.length, 3);
 });
 
 test('only failures of the app itself count as unavailable', () => {

@@ -38,7 +38,7 @@ async function evaluate(target, expression) {
 }
 
 try {
-  const wanted = live ? /^https:\/\// : /offline\.html\?to=https/;
+  const wanted = live ? /^https:\/\// : /\/offline\.html$/;
   let target;
   for (let i = 0; i < 60 && !target; i += 1) {
     await sleep(1000);
