@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { organizerChipsApi, type ChipBalance } from './organizer-chips-api';
-import { loadDiamondAccount } from '../components/Diamonds';
+import { loadDiamondAccount } from './diamonds-api';
 import { totalBalance } from './walletTotals';
 
 /** Cash Chips and Diamonds live per organizer; show null while their totals are unknown. */

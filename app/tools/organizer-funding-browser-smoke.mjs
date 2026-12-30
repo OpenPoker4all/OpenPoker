@@ -155,6 +155,8 @@ try {
   checks.push('Cancelling an unpaid cash-out returns reserved chips');
   for (const width of [320,390,1280]) {
     await playerPage.setViewport({width,height:950});
+    // A new width can rebuild the page; the panel is back once its data has loaded.
+    await playerPage.waitForSelector('.cashout-panel');
     await playerPage.$eval('.cashout-panel', node => node.scrollIntoView({block:'start'}));
     assert.ok(await playerPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     await playerPage.screenshot({path:path.join(artifacts,`cashout-${width}.png`),fullPage:true});

@@ -1,49 +1,72 @@
-# Diamonds: issuance and organizer approval
+# The Diamond plug-in
 
-New Diamonds are off by default. An operator turns them on with `GGPOKER_DIAMONDS=on`. While they are off,
-balances stay, and an open request can only be cancelled or rejected.
+An optional, free Marketplace plug-in for organizers. The organizer buys Diamonds, sells
+them to the players of their own club and, if they want, buys them back. The organizer is
+the seller and the buyer and sets both prices. OpenPlayers provides the software. The
+plug-in is listed under its creator, DansiDanutz, like the casino plug-ins.
 
-## Agreed economics
+**Diamonds have no use yet.** They can't enter tournaments or buy anything for now. The
+product page, the organizer's stock and the player's request form all say so, from one text:
+`DIAMOND_USE_NOTICE` in `app/server/diamond-plugin.js`. Change it when that changes.
 
-One Diamond costs the issuing organizer **10,000 of their own Cash Chips**.
-This is $1 at the platform Cash Chip supply price. The organizer separately sets
-the retail Cash Chip price paid by their players. The fixed issuance cost replaces
-the earlier 50/50 organizer/platform Diamond revenue proposal.
+**No money leaves the platform.** Stock, sales and buy-backs are paid in the club's own
+Cash Chips. A buy-back pays club chips only. Nothing here is a payout or a cash conversion.
 
-The player requests a whole number of Diamonds through Marketplace. The request
-records the organizer, quantity and quoted price. A request alone does not move
-or reserve any chips. The organizer must approve manually; both balances must
-still cover the agreement at approval time.
+## Adding and removing it
 
-Approval burns the issuance cost from the organizer wallet, transfers the agreed
-retail Cash Chips from the player to that organizer, and credits the Diamond
-ledger in one transaction. The organizer must have the issuance cost before
-receiving this sale's proceeds. A failed approval rolls everything back; retries
-must not repeat any movement. Cancelling or rejecting a pending request moves
-nothing. Changes to an offer do not change an existing request's price.
+- An organizer adds the plug-in to their own club from the Marketplace. At that moment they
+  accept a short statement. Who accepted which version, and when, is kept in an insert-only
+  table (`organizer_diamond_acceptances`).
+- Access is the Marketplace's own record (`marketplace_entitlements`, product
+  `diamond-plugin`). The server checks it on every write. A plug-in in one club opens
+  nothing in another.
+- Without the plug-in nothing about Diamonds is shown, and writes answer 409.
+- Removing it stops new stock, sales and buy-backs. Stock, balances and history stay, and
+  open requests can still be rejected or cancelled. Adding it again continues from there.
+- If an administrator revokes the access, only an administrator can give it back.
 
-Cash Chips remain scoped to their organizer. Free Play Money and platform service
-credits do not fund Diamond purchases. Session-credit chips cannot be converted.
-Diamond balances retain the issuing organizer affiliation so a future redemption
-system can identify the responsible organizer instead of losing that obligation.
+> **The statement is a draft. A lawyer must approve it before Diamonds are switched on.**
+> It is `DIAMOND_TERMS` in `app/server/diamond-plugin.js`. Change its version with every
+> change of the text: each organizer is then asked again before they can trade.
 
-## Current scope and release boundary
+## How Diamonds move
 
-This change implements balance tracking, organizer offers and manually approved
-issuance. It does **not** implement cross-organizer tournament entry, Diamond
-prizes, inter-organizer trading, external payments or redemption. The interface
-must state these limitations before a purchase request. No automatic payout or
-cash conversion is promised by this release.
+| Step | Who | What moves, in one transaction |
+| --- | --- | --- |
+| Buy stock | Organizer | 9,500 of their own Cash Chips per Diamond are burned; the Diamonds go to their stock |
+| Sale | Player asks, organizer approves | Chips from player to organizer; Diamonds from stock to player |
+| Buy-back | Player offers, organizer approves | Diamonds from player to stock; chips from organizer to player |
 
-Before enabling cross-organizer events, define and test prize escrow, settlement
-counterparties, organizer trading consent and agreed rates, redemption reserves,
-disputes, rounding, cancellations and restart recovery. Diamond prizes must move
-existing reserved supply, never mint an unfunded winner balance.
+- A Diamond is worth $1 (10,000 Cash Chips at the platform price). The organizer pays 5%
+  less, $0.95. The discount is one constant, `ORGANIZER_DISCOUNT_PERCENT`.
+- The organizer types their own price in club chips, with "$1 suggested" beside it. The
+  amount in chips is shown only for a club that uses points.
+- The buy-back price is optional. Empty means the club does not buy back.
+- A request or an offer keeps the price it was made at. It moves and reserves nothing until
+  it is approved, and approval is refused if either side is short.
+- Only players who belong to the club can buy, and they see it only on that club's page.
+  Someone who left the club can still offer back Diamonds they hold, if the club buys back.
+- Every order carries a key. Sending it again, or clicking twice, never moves anything twice.
+- Chips tied up in session credit cannot be used.
 
-## Verification
+## Records
 
-Use only disposable users, memberships, chip accounts and Diamond ledgers.
-Verify the fixed organizer debit, the player retail transfer, organizer isolation,
-authorization, stale quotes, insufficient balances, atomic rollback, idempotent
-approval, cancellation, session-credit exclusion and supply reconciliation.
-Real payments and production balances are outside these tests.
+`organizer_diamond_movements` has one row, which cannot be changed, for each stock purchase,
+sale and buy-back. For each club this must hold, and the daily close checks it:
+
+    bought + issued earlier = stock + all player balances
+
+"Issued earlier" is what the version before stock gave out. Those balances stay valid, and
+an open request from then keeps its price and is served from stock.
+
+## Not in this version
+
+Tournaments with Diamond entry (who runs them is still open), Diamond prizes, trading
+between players or clubs, and external payments. Before any of these, define and test prize
+escrow, reserves, disputes, cancellation and restart recovery.
+
+## Release boundary
+
+Diamonds are off by default; an operator turns them on with `GGPOKER_DIAMONDS=on`. While they are off the plug-in is missing from the catalog and cannot be
+added, and only rejecting or cancelling an open request works. Use only disposable users,
+memberships and chips in tests.

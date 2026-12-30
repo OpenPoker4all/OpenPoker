@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { startServer } from './test-helpers.js';
+import { DIAMOND_TERMS } from './diamond-plugin.js';
 import { diamondSwitch, paidClubEntrySwitch } from './club-payment-switches.js';
 import { createOrganizerClubs } from './organizer-clubs.js';
 
@@ -40,6 +41,7 @@ test('switched off: clubs are free, a checkout opened before still settles, and 
     db.prepare("INSERT INTO marketplace_publishers(id,owner_user_id,display_name,kind,nervixpay_merchant_id,status,created_at,updated_at) VALUES('creator',1,'Creator','individual','fixture','approved','','')").run();
     const entry = await s.post(`/api/organizers/${club}/entry`, { token: payer.token, body: { membership: 'verified' } });
     assert.equal(entry.status, 200, JSON.stringify(entry.data));
+    assert.equal((await s.post('/api/marketplace/diamonds/plugin', { token: owner.token, body: { version: DIAMOND_TERMS.version } })).status, 200);
     assert.equal((await s.post('/api/marketplace/diamonds/offers', { token: owner.token, body: { priceCashChips: 20_000 } })).status, 200);
     db.prepare("INSERT OR REPLACE INTO organizer_club_members VALUES(?,?,'approved','','2026-01-01','2026-01-01')").run(club, joiner.user.id);
     const ask = (key) => s.post('/api/marketplace/diamonds/requests', { token: joiner.token, body: { organizerId: club, quantity: 1, priceCashChips: 20_000, key } });

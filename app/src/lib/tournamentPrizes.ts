@@ -35,6 +35,11 @@ export function ordinal(n: number): string {
   return `${value}${suffix[value % 10] || 'th'}`;
 }
 
+/** A place in a results or prize table. "1st" is English only; every other language shows the number. */
+export function placeLabel(n: number): string {
+  return appLocale().startsWith('en') ? ordinal(n) : n.toLocaleString(appLocale());
+}
+
 function cleanPlayLabel(value: unknown): string {
   return String(value ?? '').replace(/\$/g, '').replace(/Battle Royale/g, 'Battle').replace(/Quick Flip/g, 'Speed Flip').trim();
 }

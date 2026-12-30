@@ -106,8 +106,7 @@ try {
   await clubPage.waitForFunction(() => document.body.innerText.includes('Your public club profile has been saved.'));
   assert.equal(db.prepare('SELECT entry_fee_cents fee FROM organizer_club_profiles WHERE owner_id=?').get(owner.user.id).fee, 500);
   const marketPage = await makePage(visitor.token, '/marketplace', '.mp-catalog-grid, .mp-product-card, #marketplace-catalog');
-  await marketPage.waitForFunction(() => document.body.textContent.includes('Diamond issuance is not enabled'));
-  assert.doesNotMatch(await marketPage.evaluate(() => document.querySelector('main').textContent), /Request organizer approval|What happens to a \$1 club entry|Verified admission/);
+  assert.doesNotMatch(await marketPage.evaluate(() => document.querySelector('main').textContent), /Diamond plug-in|Request organizer approval|What happens to a \$1 club entry|Verified admission/);
   checks.push('A club with a saved fee is joined for free, its owner keeps the fee, and no Diamonds or paid entry are offered');
   // A cash-out from before the switch went off is still visible and can be cancelled.
   db.exec('BEGIN IMMEDIATE');

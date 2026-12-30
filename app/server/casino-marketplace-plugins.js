@@ -2,7 +2,8 @@
 
 import { SLOT_GAMES } from './slots.js';
 
-const CREATOR = 'DansiDanutz';
+/** The creator of every bundled plug-in. */
+export const CREATOR = 'DansiDanutz';
 
 const tableGames = [
   ['casino-blackjack', 'Blackjack', 'Classic 21 against the dealer.', 'blackjack'],
