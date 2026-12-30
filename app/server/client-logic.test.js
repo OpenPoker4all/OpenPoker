@@ -23,7 +23,7 @@ import {
 } from '../src/lib/rushPools.ts';
 
 import {
-  ordinal as prizeOrdinal, prizeText, placesPaidLabel, bubbleLabel, bubbleStatus, finishToast, finishTitle, finishBreakdown, finishPrizeText,
+  ordinal as prizeOrdinal, placeLabel, prizeText, placesPaidLabel, bubbleLabel, bubbleStatus, finishToast, finishTitle, finishBreakdown, finishPrizeText,
 } from '../src/lib/tournamentPrizes.ts';
 
 const ctx = (over = {}) => ({
@@ -888,4 +888,15 @@ test('a registered player is offered a table only once the tournament has starte
   assert.equal(tableOpensFor({ status: 'completed', start_at: at(-90) }, now), false);
   assert.equal(tableOpensFor({ status: 'registering', start_at: at(-1), ruleset: 'play_short_deck_pko', entrants: 2 }, now), false, 'Short Deck bounty needs three entries');
   assert.equal(tableOpensFor({ status: 'registering', start_at: at(-1), ruleset: 'play_short_deck_pko', entrants: 3 }, now), true);
+});
+
+test('places in result tables use English endings only in English', async () => {
+  const { setAppLanguage } = await import('../src/lib/appLocale.ts');
+  try {
+    assert.deepEqual([1, 2, 11, 23].map(placeLabel), ['1st', '2nd', '11th', '23rd']);
+    for (const language of ['de', 'ar', 'ro', 'ja']) {
+      setAppLanguage(language);
+      assert.deepEqual([1, 2, 11, 23].map(placeLabel), ['1', '2', '11', '23'], language);
+    }
+  } finally { setAppLanguage('en'); }
 });
