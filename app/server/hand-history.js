@@ -71,15 +71,17 @@ export function disclosedCards(player, result = {}) {
   return won ? cards : [];
 }
 
-/** Drops the cards of any showdown entry (winner or hand) whose seat is not revealed to this viewer. */
+/** Drops the cards of any showdown entry whose seat is not revealed to this viewer, and the name of a mucked hand. */
 function projectResult(result, visibleSeats) {
-  const withCards = (entry) => (Array.isArray(entry.cards) && !visibleSeats.has(entry.seat)
-    ? { ...entry, cards: [] }
-    : entry);
+  const hidden = (entry) => Array.isArray(entry.cards) && !visibleSeats.has(entry.seat);
+  // The table announces what a winner won with, so only the losing entries lose the name as well.
+  const withCards = (entry) => (hidden(entry) ? { ...entry, cards: [] } : entry);
+  const winnerSeats = new Set((Array.isArray(result.winners) ? result.winners : []).map((w) => w.seat));
+  const withHand = (entry) => (hidden(entry) && !winnerSeats.has(entry.seat) ? { ...entry, cards: [], hand: null } : withCards(entry));
   return {
     ...result,
     ...(Array.isArray(result.winners) ? { winners: result.winners.map(withCards) } : {}),
-    ...(Array.isArray(result.hands) ? { hands: result.hands.map(withCards) } : {}),
+    ...(Array.isArray(result.hands) ? { hands: result.hands.map(withHand) } : {}),
   };
 }
 

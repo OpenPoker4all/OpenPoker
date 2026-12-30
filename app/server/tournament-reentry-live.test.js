@@ -47,6 +47,14 @@ test('a restored bust buys a second bullet, ranks once, and takes one add-on', a
     const eligibility = async () => (await srv.get(route,{token})).data.tournament.reentry;
     assert.deepEqual(await eligibility(), { entries:1, remaining:1 });
     assert.equal((await srv.get(route)).data.tournament.reentry, undefined);
+    // A second bullet that cannot be saved leaves the first entry and the balance as they were.
+    const spent = () => db.prepare('SELECT entry_id FROM tourney_regs WHERE tournament_id=? AND user_id=?').get(id,hero.id)?.entry_id;
+    db.prepare("INSERT INTO tourney_regs(tournament_id,user_id,entry_id) VALUES(?,?,'spent')").run(id,hero.id);
+    db.exec("CREATE TRIGGER stop_entry BEFORE INSERT ON transactions WHEN NEW.kind='tourney_buyin' BEGIN SELECT RAISE(ABORT,'stopped'); END");
+    assert.equal((await srv.post(route+'/register',{token})).status,500);
+    db.exec('DROP TRIGGER stop_entry');
+    assert.equal(spent(),'spent');
+    assert.equal(await srv.balance(token),balance);
     const again = await srv.post(route+'/register',{token});
     assert.equal(again.status,200,JSON.stringify(again.data));
     assert.equal((await srv.post(route+'/register',{token})).status,400);

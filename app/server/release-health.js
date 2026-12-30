@@ -20,7 +20,11 @@ export function createReleaseHealth({ db, commit, now = () => new Date() }) {
   if (commit) add(1);
   return {
     count(status) { requests += 1; if (status >= 500) errors += 1; },
-    save() { if (commit && requests) add(0); },
+    /** A busy database must not stop the games over a statistic: the counts wait for the next save. */
+    save() {
+      if (!commit || !requests) return;
+      try { add(0); } catch (error) { console.error('release health not saved, will retry', error); }
+    },
     list: () => db.prepare('SELECT * FROM release_health ORDER BY last_at DESC LIMIT ?').all(KEEP),
   };
 }

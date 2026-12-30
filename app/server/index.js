@@ -33,7 +33,7 @@ import { crashPoint, crashAt } from './crash-round.js';
 import { randomUUID, randomInt, randomBytes, createHash } from 'node:crypto';
 import net from 'node:net';
 import { WebSocketServer } from 'ws';
-import { startHeartbeat } from './websocket-heartbeat.js';
+import { dropSlowReaders, MAX_UNSENT_BYTES, startHeartbeat } from './websocket-heartbeat.js';
 import {
   db, DATA_DIR, RESTORE_RESULT, checkPassword, addTransaction, addTransactionEx, buyInsuredSpinSeat, spinEntryAmount, settleWager, settleRouletteSpin, buyOceanItem, usesFormatPlayWallet, settleGoDeal, payBattleEnvelope, buyTrophy, forgeTrophy, trophyCase, buyTournamentReload, reloadsUsed, registerTournamentEntry, refundTournamentEntry, refundTournamentEntries, refundUnderfilledTournament, forfeitTournamentEntry, recordTournamentPrize, awardRunStamp, satelliteRunKey, awardSatelliteTicket, retrySatelliteSeats, createAccountWithSession, newSession, userByToken, sessionHash,
   publicUser, getSetting, setSetting, refundOpenSessions, getClaim, claimReward, bumpMission, setMissionDone, missionPeriodKey,
@@ -109,7 +109,7 @@ import { createChatService, createChatStore, dealerActionText, dealerBoardTexts,
 import { runResultAt } from './handPacing.js';
 import { createAdminChatRoutes } from './admin-chat.js';
 import { createOperatorListener } from './operator-listener.js';
-import { clientNetwork, createMessageBudget, createSocketCounter, LIMITS } from './request-limits.js';
+import { clientNetwork, createMessageBudget, createRequestBudget, createSocketCounter, LIMITS, STREAMS_PER_NETWORK, STREAMS_PER_USER } from './request-limits.js';
 import { createAccountRecovery } from './account-recovery.js';
 import { createAdminAuditRoute, csvField } from './admin-audit.js';
 import { createAdminBackupRoute } from './admin-backup.js';
@@ -461,6 +461,8 @@ const passwordCheckLimiter = createRateLimiter(LIMITS.passwordCheck);
 const directMessageLimiter = createRateLimiter(LIMITS.directMessage);
 const reportLimiter = createRateLimiter(LIMITS.report);
 const profileLimiter = createRateLimiter(LIMITS.profile);
+const friendRequestLimiter = createRateLimiter(LIMITS.friendRequest);
+const requestBudget = createRequestBudget();
 // Per-IP limits on the public auth routes: sign-ups mint a welcome balance, and failed logins
 // spread across many accounts would otherwise never trip the per-account limiter.
 const registerLimiter = createRateLimiter({ limit: positiveIntEnv('GGPOKER_REGISTER_LIMIT_PER_HOUR', 5), windowMs: 60 * 60_000 });
@@ -522,7 +524,7 @@ async function readBody(req, maxBytes = 8 * 1024 * 1024) {
     chunks.push(c);
   }
   if (!chunks.length) return {};
-  try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { return {}; }
+  try { return JSON.parse(Buffer.concat(chunks).toString('utf8')) ?? {}; } catch { return {}; }
 }
 
 /** Whether anyone ever entered, played or was paid by this event. */
@@ -819,6 +821,7 @@ function closeSessionConnections(removed, replaced = true) {
 }
 
 const SSE_CLIENTS = new Map(); // userId -> Set<ServerResponse>
+const openStreams = createSocketCounter(STREAMS_PER_NETWORK);
 const CRASH_ROUNDS = new Map(); // roundId -> crash round
 function closeCrashLoss(round) {
   if (round.status !== 'live') return;
@@ -848,14 +851,15 @@ function notifyUser(userId, payload) {
   const set = SSE_CLIENTS.get(Number(userId));
   if (!set) return;
   const frame = `data: ${JSON.stringify(payload)}\n\n`;
-  for (const res of [...set]) {
-    try { res.write(frame); } catch { set.delete(res); }
-  }
+  for (const res of [...set]) writeStream(res, frame);
+}
+/** One frame to one stream. A stream that stopped reading is closed; the app opens a new one. */
+function writeStream(res, frame) {
+  if (res.writableLength > MAX_UNSENT_BYTES) res.destroy();
+  else res.write(frame);
 }
 setInterval(() => {
-  for (const set of SSE_CLIENTS.values()) {
-    for (const res of set) { try { res.write(': ping\n\n'); } catch { set.delete(res); } }
-  }
+  for (const set of SSE_CLIENTS.values()) for (const res of [...set]) writeStream(res, ': ping\n\n');
 }, 25000).unref();
 
 /* ------------------------------ wait lists ------------------------------ */
@@ -3261,6 +3265,10 @@ function startTournament(t) {
     throw error;
   }
   if (!flipped.changes) return false;
+  // A club event has already given these entries back, so their side bets go back here too.
+  if (t.chip_economy) for (const userId of overLimitIds) {
+    try { PROP_BETS.withdraw(t.id, userId); } catch (error) { console.error('tournament over-limit side bet', t.id, userId, error); }
+  }
   // /play may have cached a registering room with an older prize pool.
   const cached = TOURNAMENT_ROOMS.get(t.id);
   if (cached) Object.assign(cached.tournament, {prizePool:tournamentPrizePool(t), entrants:t.entrants});
@@ -3383,7 +3391,7 @@ function refundUnseatedEntries(t, room, failed, context) {
   if (!failed.length) return;
   for (const miss of failed) {
     console.error(context, t.id, miss.id, miss.error);
-    try { refundTournamentEntry(miss.id, t, bountyMode(t) ? { bounty: id => bounties.withdraw(t, id) } : {}); } catch (error) { console.error('tournament unseated refund', t.id, miss.id, error); }
+    try { refundTournamentEntry(miss.id, t, bountyMode(t) ? { bounty: id => bounties.withdraw(t, id) } : {}); PROP_BETS.withdraw(t.id, miss.id); } catch (error) { console.error('tournament unseated refund', t.id, miss.id, error); }
   }
   if (syncRoomField(t, room)) scheduleTournamentRoomSave(room);
 }
@@ -3407,7 +3415,10 @@ function refundUndealtEntrants(t, room, remaining) {
   try {
     const undealt = undealtEntrants(db, t.id, remaining);
     if (!undealt.length) return;
-    for (const player of undealt) refundTournamentEntry(player.id, t, { memo: `Not dealt in ${t.name}` });
+    for (const player of undealt) {
+      refundTournamentEntry(player.id, t, { memo: `Not dealt in ${t.name}` });
+      PROP_BETS.withdraw(t.id, player.id);
+    }
     syncRoomField(t, room);
   } catch (error) { console.error('target satellite undealt refund', t.id, error); }
 }
@@ -3743,6 +3754,14 @@ const server = http.createServer(async (req, res) => {
       }
     }
     if (!originAllowed(req)) return json(res, 403, { error: 'bad origin' });
+    if (p.startsWith('/api/')) {
+      const network = requestIp(req) && abuseClientKey(req); // Behind an unknown proxy everyone would look alike.
+      const wait = network ? requestBudget.spend(network, () => userByToken(tokenFrom(req))?.id) : 0;
+      if (wait) {
+        res.setHeader('retry-after', String(wait));
+        return json(res, 429, { error: 'Too many requests. Wait a few seconds.' });
+      }
+    }
     if (startupMaintenance() && req.method !== 'GET' && req.method !== 'HEAD') {
       res.setHeader('retry-after', String(Math.max(1, Math.ceil((STARTUP_READY_AT - Date.now()) / 1000))));
       return json(res, 503, { error: 'Server is starting; retry shortly.' });
@@ -4860,28 +4879,28 @@ const server = http.createServer(async (req, res) => {
       const changed = () => json(res, 409, { error: 'Ticket changed. Refresh the lobby and try again.' });
       if (expected !== null && (!ticketPays || String(ticketPays.id) !== expected)) return changed();
       if (!ticketPays && u.balance < total * (usesFormatPlayWallet(t)?100:1)) return json(res, 400, { error: 'Insufficient balance' });
-      if (already && canReenter) {
-        // Re-entry: clear spent tourney_regs row so registerTournamentEntry records a fresh entry cleanly.
-        db.prepare('DELETE FROM tourney_regs WHERE tournament_id = ? AND user_id = ?').run(id, u.id);
-      }
       const earlyBird = t.status === 'registering' && Number.isFinite(startAt) && Date.now() < startAt;
       let seat, previous, descriptor, ticketKind;
       const ticketChanged = new Error('Ticket changed');
       try {
-        registerTournamentEntry(u.id, t, randomUUID(), ticket => {
-          // Still inside walletWrite. Expiry during checkout must roll back a wallet debit.
-          if (expected !== null && (!ticket || String(ticket.id) !== expected)) throw ticketChanged;
-          ticketKind = ticket?.kind;
-          if (!room) return;
-          // SQLite rolls the receipt back on failure; keep a recovery point for
-          // the in-memory seat mutation too, using the same void-hand restart rule.
-          previous = room.snapshot({voidLiveHands:true});
-          descriptor = {...room.tournament};
-          if (bountyMode(t)) {
-            const slot = db.prepare('SELECT entry_count FROM tourney_award_entries WHERE tournament_id=? AND user_id=?').get(id,u.id);
-            bounties.enter(t,u.id,slot.entry_count);
-          }
-          seat = seatLateRegistrant(id, u, { startStacks });
+        writeTogether(db, () => {
+          // Re-entry: the spent row makes room for the new entry, and comes back if that is not saved.
+          if (already && canReenter) db.prepare('DELETE FROM tourney_regs WHERE tournament_id = ? AND user_id = ?').run(id, u.id);
+          registerTournamentEntry(u.id, t, randomUUID(), ticket => {
+            // Still inside walletWrite. Expiry during checkout must roll back a wallet debit.
+            if (expected !== null && (!ticket || String(ticket.id) !== expected)) throw ticketChanged;
+            ticketKind = ticket?.kind;
+            if (!room) return;
+            // SQLite rolls the receipt back on failure; keep a recovery point for
+            // the in-memory seat mutation too, using the same void-hand restart rule.
+            previous = room.snapshot({voidLiveHands:true});
+            descriptor = {...room.tournament};
+            if (bountyMode(t)) {
+              const slot = db.prepare('SELECT entry_count FROM tourney_award_entries WHERE tournament_id=? AND user_id=?').get(id,u.id);
+              bounties.enter(t,u.id,slot.entry_count);
+            }
+            seat = seatLateRegistrant(id, u, { startStacks });
+          });
         });
       } catch (error) {
         if (error === ticketChanged) return changed();
@@ -5335,17 +5354,20 @@ const server = http.createServer(async (req, res) => {
       if (t.chip_economy) {
         const ticket = db.prepare("SELECT id FROM organizer_chip_tickets WHERE tournament_id=? AND holder_id=? AND state='redeemed'").get(id, u.id);
         if (!ticket) return json(res, 409, { error: 'Matching tournament ticket required.' });
-        return json(res, 200, { ok: true, ...organizerChipEvents.unregisterTicket({ userId: u.id, ticketId: ticket.id }) });
+        const left = organizerChipEvents.unregisterTicket({ userId: u.id, ticketId: ticket.id });
+        PROP_BETS.withdraw(id, u.id);
+        return json(res, 200, { ok: true, ...left });
       }
       if(isFlipGo(t) && db.prepare("SELECT 1 FROM flip_play_entries WHERE tournament_id=? AND user_id=? AND status='paid'").get(id,u.id)){
         // One flight may be refunded on its own; no flight refunds every paid stack.
         const body=await readBody(req);
         if(body?.flight!=null && (!Number.isInteger(body.flight)||body.flight<1||body.flight>8))return json(res,400,{error:'Invalid flight'});
-        try{return json(res,200,refundFlipPlayEntries(db,id,u.id,body?.flight??null));}catch(e){return json(res,e.status||400,{error:e.message});}
+        try{const left=refundFlipPlayEntries(db,id,u.id,body?.flight??null);PROP_BETS.withdraw(id,u.id);return json(res,200,left);}catch(e){return json(res,e.status||400,{error:e.message});}
       }
       if(isFlipGo(t) && t.status!=='registering')return json(res,409,{error:'Flip Stage already started'});
       if (isShortDeckBounty(t)) {
         try { changeEntry(db,t,u.id,{cancel:true}); } catch(e) { return json(res,400,{error:e.message}); }
+        PROP_BETS.withdraw(id, u.id);
         return json(res,200,{ok:true});
       }
       // A seated player is in the event on every flight, not just the legacy table.
@@ -5354,6 +5376,7 @@ const server = http.createServer(async (req, res) => {
         return json(res, 400, { error: 'You are already playing this tournament' });
       }
       refundTournamentEntry(u.id, t);
+      PROP_BETS.withdraw(id, u.id);
       // The refunded entry no longer counts toward the re-entry cap or the early-bird bonus.
       db.prepare('DELETE FROM tournament_reentries WHERE tournament_id = ? AND user_id = ?').run(id, u.id);
       return json(res, 200, { ok: true });
@@ -5429,7 +5452,7 @@ const server = http.createServer(async (req, res) => {
       const limit = checkDeposit({ amount, ...depositLimits(getSetting), today: depositedToday(db, u.id) });
       if (!limit.ok) return json(res, limit.status, { error: limit.error });
       // Free Play Money only reloads up to 10,000; anything above it must be won at the tables.
-      const reload = checkReload(amount, u.balance);
+      const reload = checkReload(amount, db.prepare('SELECT balance FROM users WHERE id = ?').get(u.id).balance); // As it is now that the body is in.
       if (!reload.ok) return json(res, reload.status, { error: reload.error });
       const award = addTransactionEx(u.id, 'deposit', amount, 'Free Play Money top-up', 'USD', reference ? { reference, onDuplicate: 'skip' } : {});
       return json(res, 200, { ok: true, balance: award.balance, replayed: !award.applied });
@@ -6007,7 +6030,7 @@ const server = http.createServer(async (req, res) => {
 
     if (p === '/api/friends' && req.method === 'GET') {
       const u = requireUser(req, res); if (!u) return;
-      const rows = db.prepare(`SELECT f.friend_id AS id, u.nick, u.avatar, u.vip_level, u.login, f.created_at
+      const rows = db.prepare(`SELECT f.friend_id AS id, u.nick, u.avatar, u.vip_level, f.created_at
         FROM friends f JOIN users u ON u.id = f.friend_id WHERE f.user_id = ? ORDER BY u.nick`).all(u.id);
       const online = (id) => {
         for (const e of LIVE_TABLES.values()) if (e.table.seats.some((s2) => s2.player && s2.player.id === id)) return true;
@@ -6026,7 +6049,8 @@ const server = http.createServer(async (req, res) => {
       const b = await readBody(req);
       const nick = String(b.nick || '').trim();
       if (!nick) return json(res, 400, { error: 'Enter a nickname' });
-      const target = db.prepare('SELECT * FROM users WHERE lower(nick) = lower(?) OR lower(login) = lower(?)').get(nick, nick);
+      if (!withinLimit(res, friendRequestLimiter, u.id, 'You are sending friend requests too quickly. Try again in a minute.')) return;
+      const target = db.prepare('SELECT * FROM users WHERE (lower(nick) = lower(?) OR lower(login) = lower(?)) AND deleted_at IS NULL AND banned = 0').get(nick, nick);
       if (!target) return json(res, 404, { error: 'Player not found' });
       if (target.id === u.id) return json(res, 400, { error: 'That is you' });
       if (db.prepare('SELECT 1 FROM friends WHERE user_id = ? AND friend_id = ?').get(u.id, target.id)) return json(res, 409, { error: 'Already friends' });
@@ -6037,6 +6061,10 @@ const server = http.createServer(async (req, res) => {
         db.prepare('INSERT OR IGNORE INTO friends (user_id, friend_id) VALUES (?,?)').run(target.id, u.id);
         notifyUser(target.id, { type: 'friend_accept', from_id: u.id, nick: u.nick });
         return json(res, 200, { ok: true, accepted: true, nick: target.nick });
+      }
+      // Asking again while the first request waits changes nothing and announces nothing.
+      if (db.prepare("SELECT 1 FROM friend_requests WHERE from_id = ? AND to_id = ? AND status = 'pending'").get(u.id, target.id)) {
+        return json(res, 200, { ok: true, requested: true, nick: target.nick });
       }
       db.prepare("INSERT INTO friend_requests (from_id,to_id,status) VALUES (?,?,'pending') ON CONFLICT(from_id,to_id) DO UPDATE SET status='pending', created_at=datetime('now')").run(u.id, target.id);
       notifyUser(target.id, { type: 'friend', from_id: u.id, nick: u.nick });
@@ -6255,6 +6283,11 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/notifications/stream' && req.method === 'GET') {
       const u = userByToken(tokenFrom(req));
       if (!u) return json(res, 401, { error: 'unauthorized' });
+      if (u.banned) return json(res, 403, { error: 'account banned' });
+      const network = abuseClientKey(req);
+      if (SSE_CLIENTS.get(u.id)?.size >= STREAMS_PER_USER || (network && openStreams.full(network))) {
+        return json(res, 429, { error: 'Too many open pages. Close one to get live notifications here.' });
+      }
       res.writeHead(200, {
         'content-type': 'text/event-stream; charset=utf-8',
         'cache-control': 'no-cache, no-transform',
@@ -6269,11 +6302,14 @@ const server = http.createServer(async (req, res) => {
       });
       set.add(res);
       SSE_CLIENTS.set(u.id, set);
+      if (network) openStreams.opened(network);
+      res.once('close', () => {
+        set.delete(res);
+        if (!set.size && SSE_CLIENTS.get(u.id) === set) SSE_CLIENTS.delete(u.id);
+        if (network) openStreams.closed(network);
+      });
       // A registrant who opens the app after the start still learns where they sit.
       announceAwaySeats(u.id);
-      const cleanup = () => { set.delete(res); if (!set.size) SSE_CLIENTS.delete(u.id); };
-      req.on('close', cleanup);
-      req.on('aborted', cleanup);
       return;
     }
 
@@ -6309,6 +6345,9 @@ const server = http.createServer(async (req, res) => {
       for (let attempt = 0; ; attempt++) {
         try {
           for (const key of keys) if (typeof key === 'string' && key.length <= 160) mark.run(u.id, key);
+          // The feed shows recent items only, so the oldest marks are never asked for again.
+          db.prepare(`DELETE FROM notification_reads WHERE user_id = ? AND rowid NOT IN
+            (SELECT rowid FROM notification_reads WHERE user_id = ? ORDER BY rowid DESC LIMIT 500)`).run(u.id, u.id);
           break;
         } catch (err) {
           if (err.errcode !== 5) throw err;
@@ -7112,6 +7151,7 @@ const wss = new WebSocketServer({
 });
 
 const stopHeartbeat = startHeartbeat(wss);
+dropSlowReaders(wss);
 
 wss.on('connection', (ws, req) => {
   // Connection errors are logged here; ws closes the connection itself.

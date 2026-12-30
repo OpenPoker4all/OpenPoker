@@ -1,3 +1,15 @@
+## Fair use of a busy server
+
+- **One player or network can no longer slow the tables for everyone.** API requests, open notification streams and
+  saved notes have generous limits, and a connection that stops reading is closed; the app reconnects by itself.
+- **My hands matches the table.** A losing hand that was not shown stays unnamed there too.
+- **Friend requests are announced once,** and the friends list no longer carries account IDs.
+- **Last Longer bets follow the tournament entry.** Unregistering returns the stake and
+  leaves the bet at once, also when an event starts late.
+- **A busy database no longer interrupts the games** when the server saves its release statistics.
+- **For operators:** behind a proxy, set `GGPOKER_TRUST_PROXY` and `GGPOKER_TRUSTED_PROXY_IPS` as before, so that each
+  player is counted under their own address. No migration is needed.
+
 ## Back at the table sooner
 
 - **A lost connection costs less time.** When everyone drops at once, for example after a network fault, the server now

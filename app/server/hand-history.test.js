@@ -34,6 +34,8 @@ test('a non-owner never receives mucked opponent cards in players or result', ()
   const view = handForViewer(rowWith({ players: showdownPlayers(), result: showdownResult() }), 3);
   assert.deepEqual(view.players.find((p) => p.seat === 1).cards, []);
   assert.deepEqual(view.result.hands.find((h) => h.seat === 1).cards, []);
+  assert.equal(view.result.hands.find((h) => h.seat === 1).hand, null, 'nor what the mucked hand was');
+  assert.equal(view.result.hands.find((h) => h.seat === 0).hand, 'Pair');
   const wire = JSON.stringify(view);
   assert.equal(wire.includes('Qc'), false, 'mucked Qc must not reach a non-owner');
   assert.equal(wire.includes('Qh'), false, 'mucked Qh must not reach a non-owner');
@@ -50,6 +52,7 @@ test('the owner keeps their own mucked cards in players and result', () => {
   const view = handForViewer(rowWith({ players: showdownPlayers(), result: showdownResult() }), 2);
   assert.deepEqual(view.players.find((p) => p.seat === 1).cards, ['Qc', 'Qh']);
   assert.deepEqual(view.result.hands.find((h) => h.seat === 1).cards, ['Qc', 'Qh']);
+  assert.equal(view.result.hands.find((h) => h.seat === 1).hand, 'Pair');
 });
 
 test('legacy rows without the showed flag reveal only showdown winners, never mucked losers', () => {

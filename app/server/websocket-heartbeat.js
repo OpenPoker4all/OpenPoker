@@ -1,5 +1,19 @@
 import { WebSocket } from 'ws';
 
+// Far more than a healthy connection ever leaves unsent. The app reconnects and gets the whole table again.
+export const MAX_UNSENT_BYTES = 1024 * 1024;
+
+/** Closes connections that stop reading, so what they never read cannot pile up in memory. */
+export function dropSlowReaders(wss, { maxUnsent = MAX_UNSENT_BYTES, intervalMs = 1000 } = {}) {
+  const timer = setInterval(() => {
+    for (const ws of wss.clients) if (ws.bufferedAmount > maxUnsent) ws.terminate();
+  }, intervalMs);
+  timer.unref();
+  const stop = () => clearInterval(timer);
+  wss.once('close', stop);
+  return stop;
+}
+
 export function startHeartbeat(wss, intervalMs = 30_000) {
   wss.on('connection', ws => {
     ws.isAlive = true;
