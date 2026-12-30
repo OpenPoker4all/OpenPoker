@@ -264,9 +264,9 @@ Today production is one game container on `Dexter` (SQLite WAL, in-memory tables
 Traefik in front). This is sufficient for the play-money load but has a single
 failure/scale unit:
 
-- **Disk headroom** — every deploy adds an image of about 1 GB, and the host keeps those of the three
-  newest releases (`host_helper.py`). The build cache grows too; `deploy/prune-docker.sh` bounds unused cache hourly (2 GB cache / 20 GB free
-  targets, preserving recent/in-use cache and all images). The Platform section
+- **Disk headroom** — every deploy adds an image of about 1 GB, and `host_helper.py` keeps only
+  the newest ones. The build cache grows too; `deploy/prune-docker.sh` bounds unused cache hourly
+  (2 GB cache / 20 GB free targets, preserving recent/in-use cache and all images). The Platform section
   shows disk free/used %. These are best-effort targets; a full disk makes
   `docker compose build` fail while the previous container keeps serving.
 - **Vertical first** — the container can use the droplet's CPU/RAM; the keepalive script

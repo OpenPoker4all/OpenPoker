@@ -8,6 +8,7 @@ import { randomUUID, createHash, scryptSync, randomBytes, timingSafeEqual } from
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { writeTogether } from './write-groups.js';
+import { ensureFinalStandings } from './final-standings.js';
 import { migrateIdentity } from './identity-migrations.js';
 import { registerSatelliteTarget, retryStuckSatelliteSeats, refundSatelliteSeats, cashOutStrandedSatelliteSeats, convertSpareHouseSeats } from './satellite-target.js';
 import { ensureTicketTable, redeemTicketForEntry, restoreTicketForEntry } from './typed-tickets.js';
@@ -357,6 +358,7 @@ function init() {
     WHEN OLD.start_at IS NOT NEW.start_at
     BEGIN UPDATE tournaments SET run_id=lower(hex(randomblob(8))) WHERE id=NEW.id; END`);
   db.exec("UPDATE tournaments SET run_id=lower(hex(randomblob(8))) WHERE run_id=''");
+  ensureFinalStandings(db);
   // Awards are paid once per key, and their keys carry the run's start time. A run that could have a start an
   // earlier one had (opened again unmoved, or moved back after paying something) also carries award_run. Every other run keeps the
   // plain key, so an event in play across an update is never paid twice. Do not go back to an older build while

@@ -6,8 +6,6 @@
   play. Chips, wallets and hands are saved as strictly as before.
 - **An update of the site no longer costs you a bet.** When a cash table closes in the middle of a hand, everyone gets
   back what they put into it. Before, players were made to fold and could lose those chips.
-- **For server operators:** the host keeps the images of the three newest releases and removes older ones after a
-  successful rollout. See "Disk headroom" in `deploy/ALWAYS-ON.md` to keep one longer.
 
 ## Safer table links
 
@@ -15,6 +13,17 @@
   sit down. If you already hold a seat there, you go straight back to it, without the intro in front of your hand.
 - **No more false #1.** A player without a tournament win no longer shows a wins rank.
 - **Typed addresses work.** `/tournaments`, `/casino`, `/support` and other player pages open directly.
+- **An unfinished mission takes you there.** Its button opens the tables or the tournaments instead of a grey "In progress".
+- **Your club badge is back beside your balance**, and the labels on a club's card no longer cover each other.
+
+## Clubs that open the door
+
+- **A club page shows you the way in.** Visitors see "Request to join" on every table and event instead of a refusal.
+  Members can now open the club's own tournaments from its page.
+- **No more empty table.** If you cannot sit down yet, for example without enough chips, you watch the table and see why.
+- **On a computer, the club page uses the whole window** instead of a narrow strip, and scrolls at its edge.
+- **Each Organizer section opens on its own content.** The first-game checklist stays on Overview, with one line about
+  the next step elsewhere. Transfer forms have clear labels.
 
 ## Your first hosted game, in your language
 
@@ -29,6 +38,10 @@
   no longer asks for a number of entrants, the tournament audit no longer has a Save button that does nothing, and the
   announcement page says where the message really goes.
 - **The Users list shows Play Money once.** It used to show the same balance in two columns.
+- **Chat moderation shows what players wrote.** The dealer's own lines used to fill the page; a tick box brings them back.
+- **Tournaments start with the ones that matter now:** running, then the next to start, then the latest finished.
+- **Running events no longer read "Finished"** on the Platform page; they show when the next level starts.
+- **A section opens at its top**, and its buttons no longer cover each other.
 
 ## Smoother tables when the site is busy
 

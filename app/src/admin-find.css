@@ -74,4 +74,6 @@
   .hand-evidence-seats { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
 }
 .admin-versions-link { display: flex; justify-content: flex-end; margin-bottom: -28px; }
+/* The section's own buttons stay to the left of "Earlier versions". */
+@media (min-width: 641px) { .admin-versions-link + section > .own-header { flex-wrap: nowrap; padding-right: 132px; } }
 @media (max-width: 640px) { .admin-versions-link { margin-bottom: 8px; } }

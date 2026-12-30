@@ -21,7 +21,7 @@ class FakeSite:
         self.deploy, self.calls = Path(deploy), []
         self.tags = {'dangro-game:latest': NEW, 'dangro-game:rollback-1': OLD}
         self.running, self.files, self.broken = NEW, {}, set()
-        self.up_fails, self.used = set(), []  # used: the images of all containers
+        self.up_fails, self.used = set(), ''
         self.backup_fails = self.keeps_pending = False
 
     def health(self, _url):
@@ -39,13 +39,15 @@ class FakeSite:
                 return 1, ''
             self.tags[args[3]] = self.tags[args[2]]
         elif args[:3] == ['docker', 'image', 'ls']:
-            return 0, ''.join(f'{name.split(":")[1]} {image}\n' for name, image in self.tags.items() if name.startswith(args[-1] + ':'))
+            return 0, '\n'.join(f'{image} {name.split(":")[1]}' for name, image in sorted(self.tags.items(), key=lambda tag: tag[1], reverse=True) if name.startswith(args[-1] + ':'))
         elif args[:3] == ['docker', 'image', 'rm']:
-            return (0, '') if self.tags.pop(args[-1], None) else (1, '')
-        elif args[:3] == ['docker', 'ps', '--all']:
-            return 0, ''.join(f'container{i}\n' for i in range(len(self.used)))
-        elif args[:3] == ['docker', 'inspect', '--format'] and args[3] == '{{.Image}}':
-            return 0, '\n'.join(self.used)
+            del self.tags[args[3]]
+        elif args[:2] == ['docker', 'ps']:
+            return 0, 'box' if self.used else ''
+        elif args[:2] == ['docker', 'inspect']:
+            return 0, self.used
+        elif args[:5] == ['docker', 'image', 'inspect', '--format', '{{.Id}}'] and args[-1] in self.tags:
+            return 0, self.tags[args[-1]]
         elif args[:3] == ['docker', 'image', 'inspect']:
             return (0, 'id') if args[-1] in self.tags else (1, '')
         elif line.startswith('docker compose up -d --no-build') or line == 'docker compose restart game':
@@ -103,47 +105,6 @@ class HostHelperTest(unittest.TestCase):
         self.assertEqual((state['running'], state['previous']), (NEW, OLD))
         self.assertEqual([(entry['sha'], entry['kind']) for entry in state['releases']], [(NEW, 'release'), (OLD, 'earlier')])
         self.assertEqual(state['releases'][0]['changes'], ['One change'])
-
-    def released(self, count):
-        """`count` rollouts, each with the two names a real one leaves behind."""
-        self.site.tags, shas = {}, [f'{n:040x}' for n in range(0xa1, 0xa1 + count)]
-        for n, sha in enumerate(shas):
-            sha = sha[::-1]
-            if n:
-                self.site.tags[f'dangro-game:rollback-20261228-12{n:02d}'] = shas[n - 1][::-1]
-            self.site.tags['dangro-game:latest'] = sha
-            self.deploy(sha, shas[n - 1][::-1] if n else '', '')
-        return [sha[::-1] for sha in shas]
-
-    def test_only_the_newest_releases_keep_their_image(self):
-        shas = self.released(6)
-        self.site.tags['dangro-game:by-hand'] = 'kept by the operator'
-        self.site.tags['openplayers-staging-game:release-000000000000'] = 'staging'
-        self.host.drop_old_images()
-        self.assertEqual(set(self.site.tags.values()), {*shas[-3:], 'kept by the operator', 'staging'})
-        self.assertIn('dangro-game:rollback-20261228-1205', self.site.tags)
-        self.assertTrue(self.host.has_image(self.host.release_image(shas[-2])), 'the step back still works')
-        self.assertFalse([call for call in self.site.calls if 'rm' in call.split() and ('--force' in call or '-f' in call.split())])
-
-    def test_an_image_in_use_is_kept(self):
-        shas = self.released(6)
-        self.site.used = [shas[0], shas[-1]]
-        self.host.drop_old_images()
-        self.assertEqual(set(self.site.tags.values()), {shas[0], *shas[-3:]})
-
-    def test_few_releases_are_all_kept(self):
-        self.released(3)
-        before = dict(self.site.tags)
-        self.host.drop_old_images()
-        self.assertEqual(self.site.tags, before)
-
-    def test_the_way_back_survives_failed_rollouts(self):
-        shas = self.released(5)
-        for n in range(3):
-            self.site.tags[f'dangro-game:rollback-20261229-000{n}'] = shas[-1]
-            self.deploy(f'{n:040d}', shas[-1], '', 'failed')
-        self.host.drop_old_images()
-        self.assertEqual(set(self.site.tags.values()), set(shas[-3:]))
 
     def test_rollback_backs_up_first_and_happens_once(self):
         self.deploy()
@@ -300,6 +261,31 @@ class HostHelperTest(unittest.TestCase):
                     pass
         with self.host.maintenance():
             pass
+
+    def test_old_saved_versions_are_removed_after_a_good_rollout(self):
+        names = [f'{n}' * 40 for n in range(1, 9)]
+        self.site.tags = {f'dangro-game:release-{sha[:12]}': sha for sha in names}
+        self.site.tags.update({'dangro-game:rollback-20261201-1200': names[0], 'dangro-game:rollback-20261202-1200': names[1],
+                               'dangro-game:kept-by-hand': '0' * 40, 'openplayers-staging-game:release-111111111111': names[0]})
+        self.site.tags = {'dangro-game:kept-by-hand': '0' * 40, **self.site.tags, 'dangro-game:latest': names[7]}
+        self.site.running, self.site.used = names[7], names[1]
+        removed = self.host.remove_old_versions()
+        self.assertEqual(sorted(removed), ['dangro-game:release-111111111111', 'dangro-game:rollback-20261201-1200'])
+        for kept in ('latest', 'kept-by-hand', 'release-888888888888', 'release-333333333333', 'release-222222222222'):
+            self.assertIn(f'dangro-game:{kept}', self.site.tags)  # The newest five, the running one and one a container uses.
+        self.assertIn('openplayers-staging-game:release-111111111111', self.site.tags)
+        self.assertFalse([call for call in self.site.calls if 'image rm --force' in call or 'image rm -f' in call or 'volume' in call])
+
+    def test_nothing_is_removed_when_the_running_version_has_no_name(self):
+        self.site.tags = {f'dangro-game:release-{str(n) * 12}': str(n) * 40 for n in range(1, 9)}
+        self.assertEqual(self.host.remove_old_versions(), [])
+        self.assertEqual(len(self.site.tags), 8)
+
+    def test_the_version_the_admin_can_go_back_to_is_kept(self):
+        self.deploy()
+        self.site.tags = {f'dangro-game:release-{OLD[:12]}': OLD, **{f'dangro-game:release-{str(n) * 12}': str(n) * 40 for n in range(1, 8)}, 'dangro-game:latest': NEW}
+        self.host.remove_old_versions()
+        self.assertIn(f'dangro-game:release-{OLD[:12]}', self.site.tags)
 
 
 class ReadHealth(unittest.TestCase):

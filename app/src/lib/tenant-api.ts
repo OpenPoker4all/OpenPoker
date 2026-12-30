@@ -37,6 +37,8 @@ export type TenantCasino = {
   badge?: ClubChipBadgeSpec | null;
   reputation?: { votes: number; stars: number | null };
   membershipStatus?: 'owner' | 'pending' | 'approved' | 'rejected' | 'removed' | null;
+  /** The viewer is the owner, a member or inside a free week, so the club's tables and events open for them. */
+  viewerCanPlay?: boolean;
   tiers?: TenantCasinoTier[];
   plugins?: TenantCasinoPlugin[];
   ownerNick: string;

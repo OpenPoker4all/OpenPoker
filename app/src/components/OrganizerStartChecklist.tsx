@@ -11,7 +11,7 @@ import { appLocale } from '../lib/appLocale';
 
 const usd = (cents: number) => new Intl.NumberFormat(appLocale(), { style: 'currency', currency: 'USD' }).format(cents / 100);
 
-export function OrganizerStartChecklist({ userId, onNavigateTab }: { userId: number; onNavigateTab: (tab: 'my-casino' | 'my-tables' | 'transfers' | 'nervixpay' | 'management') => void }) {
+export function OrganizerStartChecklist({ userId, compact = false, onNavigateTab }: { userId: number; compact?: boolean; onNavigateTab: (tab: 'my-casino' | 'my-tables' | 'transfers' | 'nervixpay' | 'management') => void }) {
   const { t } = useI18n();
   const { user, navigate } = useApp();
   const [config, setConfig] = useState<OrganizerBillingConfig | null>(null);
@@ -21,7 +21,7 @@ export function OrganizerStartChecklist({ userId, onNavigateTab }: { userId: num
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const load = useCallback(async () => {
-    setLoading(true); setError(''); setConfig(null); setAccount(null);
+    setLoading(true); setError('');
     const [billingResult, chipResult, clubResult] = await Promise.allSettled([
       Promise.all([organizerBillingApi.config(), organizerBillingApi.mine()]), organizerChipsApi.mine(), organizersApi.profile(userId),
     ]);
@@ -31,7 +31,8 @@ export function OrganizerStartChecklist({ userId, onNavigateTab }: { userId: num
     if (billingResult.status === 'rejected') setError('Prices or balances unavailable. Refresh before spending.');
     setLoading(false);
   }, [userId]);
-  useEffect(() => { void load(); }, [load]);
+  // Opening another section, or coming back, reads the progress again: that is where steps get done.
+  useEffect(() => { void load(); }, [load, compact]);
 
   const organizerChips = chips?.balances.find((entry) => entry.organizer_id === userId)?.balance ?? 0;
   const nextHour = account?.cash_usage.next_hour_cents ?? config?.tariffs.cash_hour ?? 0;
@@ -75,9 +76,12 @@ export function OrganizerStartChecklist({ userId, onNavigateTab }: { userId: num
   ], [t, account, budgetReady, freeWeek, cashBudget, cashTariffs, chips, club, config, error, feeCreditCoverage, games, organizerChips, user, onNavigateTab]);
   const completed = steps.filter((step) => step.done).length;
   const next = steps.find((step) => !step.done) || steps[steps.length - 1];
+  const progress = <p><strong>{`${completed} of ${steps.length} ready.`}</strong> Next action: <button type="button" className="ow-inline-action" onClick={next.go}>{next.title} →</button></p>;
+  // The other sections open on their own content, with the next step in one line above it.
+  if (compact) return account && completed < steps.length ? <div className="ow-start-line">{progress}</div> : null;
   return <section className="ow-card ow-start" aria-labelledby="organizer-start-title" aria-busy={loading}>
     <div className="ow-section-top"><div><span className="ow-kicker">START HERE · ORGANIZER</span><h2 id="organizer-start-title">Your first hosted game</h2></div><button type="button" disabled={loading} onClick={() => void load()}>{loading ? 'Checking…' : 'Refresh progress'}</button></div>
-    <p><strong>{`${completed} of ${steps.length} ready.`}</strong> Next action: <button type="button" className="ow-inline-action" onClick={next.go}>{next.title} →</button></p>
+    {progress}
     <progress max={steps.length} value={completed} aria-labelledby="organizer-start-title" />
     {error && <p role="alert">{t(error)}</p>}
     <ol className="ow-checklist">{steps.map((step, index) => <li key={step.title} className={step.done ? 'is-done' : step === next ? 'is-next' : ''} aria-current={step === next ? 'step' : undefined}><span aria-hidden="true">{step.done ? '✓' : index + 1}</span><div><strong>{step.title}</strong><p>{step.detail}</p></div><button type="button" onClick={step.go}>{step.action}</button></li>)}</ol>
