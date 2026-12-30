@@ -3,7 +3,7 @@ import { createOrganizerBillingRoutes } from './organizer-billing-routes.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { createOrganizerBilling, ORGANIZER_TARIFFS } from './organizer-billing.js';
+import { createOrganizerBilling, ORGANIZER_TARIFFS, serviceOnlyCents } from './organizer-billing.js';
 
 const HOUR = 3600000;
 function fixture(start = '2026-01-31T12:00:00Z') {
@@ -439,4 +439,52 @@ test('owner waiver covers hosting and both roles without credits, survives expir
   f.db.exec('UPDATE users SET banned=0,is_admin=0 WHERE id=2');
   assert.equal(b.membershipActive(2,'organizer'),false);
   assert.equal(b.squeeze3dAccount(2).entitlement.active,false);
+});
+
+test('a cancelled tournament returns its setup fee once, to the balances that paid it', () => {
+  const f = fixture(), b = createOrganizerBilling({ db: f.db, now: f.now, mode: 'enforce' });
+  fund(b, 2000, 'refund-funds'); grantOrganizer(f);
+  const setup = (id, kind = 'tournament') => b.setup({ userId: 2, kind, resourceId: id, idempotencyKey: `create-${id}`, create: () => ({ id }) });
+  setup('evt-1');
+  assert.equal(b.account(2).balance_cents, 2000 - ORGANIZER_TARIFFS.tournament_setup);
+  assert.equal(b.refundTournamentSetup({ userId: 3, tournamentId: 'evt-1' }), 0, 'only the organizer who paid');
+  assert.equal(b.refundTournamentSetup({ userId: 2, tournamentId: 'evt-1' }), 500);
+  assert.equal(b.refundTournamentSetup({ userId: 2, tournamentId: 'evt-1' }), 0, 'a repeated cancellation returns nothing');
+  assert.equal(b.account(2).balance_cents, 2000);
+  assert.equal(b.history(2).filter((row) => row.kind === 'setup_refund').length, 1);
+  setup('table-1', 'cash');
+  assert.equal(b.refundTournamentSetup({ userId: 2, tournamentId: 'table-1' }), 0, 'other games keep their fee');
+  const before = b.account(2).balance_cents;
+  f.db.exec('BEGIN'); b.grantEntryFeeCredit({ organizerId: 2, reference: 'entry-1', amountCents: 200 }); f.db.exec('COMMIT');
+  setup('evt-2');
+  assert.equal(b.account(2).balance_cents, before - 300);
+  assert.equal(b.account(2).fee_credit_cents, 0);
+  assert.equal(b.refundTournamentSetup({ userId: 2, tournamentId: 'evt-2' }), 500);
+  assert.equal(b.account(2).balance_cents, before);
+  assert.equal(b.account(2).fee_credit_cents, 200, 'fee credit goes back as fee credit');
+});
+
+test('granted credits returned by a cancellation stay granted credits', () => {
+  const f = fixture(), b = createOrganizerBilling({ db: f.db, now: f.now, mode: 'enforce' });
+  fund(b, 1000, 'paid-funds'); grantOrganizer(f);
+  f.db.exec(`UPDATE organizer_billing_accounts SET balance_cents=balance_cents+300 WHERE user_id=2;
+    INSERT INTO organizer_billing_ledger(user_id,kind,amount_cents,reference,created_at) VALUES (2,'coupon_credit',300,'gift','2026-01-31')`);
+  assert.equal(serviceOnlyCents(f.db, 2), 300);
+  b.setup({ userId: 2, kind: 'tournament', resourceId: 'evt', idempotencyKey: 'create-evt', create: () => ({ id: 'evt' }) });
+  assert.equal(serviceOnlyCents(f.db, 2), 0, 'the fee used the gift first');
+  b.refundTournamentSetup({ userId: 2, tournamentId: 'evt' });
+  assert.equal(b.account(2).balance_cents, 1300);
+  assert.equal(serviceOnlyCents(f.db, 2), 300, 'the gift is a gift again, not refundable money');
+});
+
+test('an entry bonus that paid a returned setup fee can still be taken back', () => {
+  const f = fixture(), b = createOrganizerBilling({ db: f.db, now: f.now, mode: 'enforce' });
+  fund(b, 1000, 'bonus-funds'); grantOrganizer(f);
+  const inside = (work) => { f.db.exec('BEGIN'); const result = work(); f.db.exec('COMMIT'); return result; };
+  inside(() => b.grantHouse({ organizerId: 2, playerId: 3, orderId: 'order-1', platformShareCents: 100 }));
+  b.setup({ userId: 2, kind: 'tournament', resourceId: 'evt', idempotencyKey: 'create-evt', create: () => ({ id: 'evt' }) });
+  b.refundTournamentSetup({ userId: 2, tournamentId: 'evt' });
+  assert.equal(b.account(2).balance_cents, 1100);
+  assert.equal(inside(() => b.reverseHouse({ organizerId: 2, orderId: 'order-1' })), 100);
+  assert.equal(b.account(2).balance_cents, 1000, 'only the organizer\'s own money is left');
 });

@@ -9,6 +9,9 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-
 const NETWORKS = new Set(['polygon', 'bnb', 'base', 'arbitrum']);
 const TOKENS = new Set(['USDC', 'USDT']);
 
+/** The service credit top-ups an account holder can choose, in cents. Each has its own payment link. */
+export const FUNDING_AMOUNTS = Object.freeze([1000, 2500, 5000]);
+export const fundingLinkKey = (cents) => `nervixpay_funding_link_${cents}`;
 export const NERVIXPAY_SETTING_KEYS = Object.freeze([
   'marketplace_auto_checkout',
   'nervixpay_marketplace_merchant_id',
@@ -18,8 +21,7 @@ export const NERVIXPAY_SETTING_KEYS = Object.freeze([
   'nervixpay_manual_funding_enabled',
   'nervixpay_funding_merchant',
   'nervixpay_funding_account',
-  'nervixpay_funding_link_900',
-  'nervixpay_funding_link_1000',
+  ...FUNDING_AMOUNTS.map(fundingLinkKey),
 ]);
 
 function fail(message, status = 400, code = 'admin_nervixpay_invalid') {
@@ -85,8 +87,6 @@ export function readNervixPayRuntimeConfig(getSetting, env = process.env) {
   const manualEnv = env.GGPOKER_NERVIXPAY_MANUAL_FUNDING === 'on';
   const fundingMerchantEnv = (env.GGPOKER_FUNDING_MERCHANT || '').trim();
   const fundingAccountEnv = (env.GGPOKER_FUNDING_ACCOUNT || '').trim();
-  const link900Env = (env.GGPOKER_FUNDING_LINK_900 || '').trim();
-  const link1000Env = (env.GGPOKER_FUNDING_LINK_1000 || '').trim();
 
   const rawNet = String(read(getSetting, 'nervixpay_default_network', 'polygon') || 'polygon').toLowerCase();
   const rawTok = String(read(getSetting, 'nervixpay_default_token', 'USDC') || 'USDC').toUpperCase();
@@ -100,8 +100,8 @@ export function readNervixPayRuntimeConfig(getSetting, env = process.env) {
     nervixpay_manual_funding_enabled: Boolean(read(getSetting, 'nervixpay_manual_funding_enabled', manualEnv)),
     nervixpay_funding_merchant: String(read(getSetting, 'nervixpay_funding_merchant', fundingMerchantEnv) || ''),
     nervixpay_funding_account: String(read(getSetting, 'nervixpay_funding_account', fundingAccountEnv) || ''),
-    nervixpay_funding_link_900: String(read(getSetting, 'nervixpay_funding_link_900', link900Env) || ''),
-    nervixpay_funding_link_1000: String(read(getSetting, 'nervixpay_funding_link_1000', link1000Env) || ''),
+    ...Object.fromEntries(FUNDING_AMOUNTS.map((cents) => [fundingLinkKey(cents),
+      String(read(getSetting, fundingLinkKey(cents), (env[`GGPOKER_FUNDING_LINK_${cents}`] || '').trim()) || '')])),
   };
 }
 
@@ -344,17 +344,12 @@ export function createAdminNervixPayRoutes({
         if ('nervixpay_funding_account' in body) {
           next.nervixpay_funding_account = optText(body.nervixpay_funding_account, 'Settlement account label', 160);
         }
-        if ('nervixpay_funding_link_900' in body) {
-          next.nervixpay_funding_link_900 = optUuid(body.nervixpay_funding_link_900, '$9 funding link ID');
+        for (const cents of FUNDING_AMOUNTS) {
+          const k = fundingLinkKey(cents);
+          if (k in body) next[k] = optUuid(body[k], `$${cents / 100} funding link ID`);
         }
-        if ('nervixpay_funding_link_1000' in body) {
-          next.nervixpay_funding_link_1000 = optUuid(body.nervixpay_funding_link_1000, '$10 funding link ID');
-        }
-
-        if (next.nervixpay_funding_link_900 && next.nervixpay_funding_link_1000
-          && next.nervixpay_funding_link_900.toLowerCase() === next.nervixpay_funding_link_1000.toLowerCase()) {
-          fail('$9 and $10 funding link IDs must be distinct.');
-        }
+        const links = FUNDING_AMOUNTS.map((cents) => next[fundingLinkKey(cents)]?.toLowerCase()).filter(Boolean);
+        if (new Set(links).size !== links.length) fail('Each top-up amount needs its own funding link ID.');
 
         for (const k of NERVIXPAY_SETTING_KEYS) {
           if (k in body) setSetting(k, next[k]);

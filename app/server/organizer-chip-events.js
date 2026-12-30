@@ -12,8 +12,9 @@ const validateCurrency = (value) => { value = short(value, 'paymentCurrency', 24
 const validatePaymentText = (value, name, max) => { value = short(value, name, max); if (/[\u0000-\u001f\u007f]/.test(value)) fail(`Invalid ${name}.`); return value; };
 function transaction(db, fn) { if (db.isTransaction) return fn(); db.exec('BEGIN IMMEDIATE'); try { const value = fn(); db.exec('COMMIT'); return value; } catch (error) { db.exec('ROLLBACK'); throw error; } }
 
-/** `clubAccess` builds the SQL that is true for a club's members, so they see its events before holding any chips. */
-export function createOrganizerChipEvents({ db, chips, now = Date.now, clubAccess = () => '0' }) {
+/** `clubAccess` builds the SQL that is true for a club's members, so they see its events before holding any chips.
+ *  `onCancelled` runs inside the transaction that cancels an unstarted event. */
+export function createOrganizerChipEvents({ db, chips, now = Date.now, clubAccess = () => '0', onCancelled = null }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS organizer_chip_tickets (
       id TEXT PRIMARY KEY, organizer_id INTEGER NOT NULL, tournament_id TEXT NOT NULL, holder_id INTEGER NOT NULL,
@@ -323,6 +324,7 @@ export function createOrganizerChipEvents({ db, chips, now = Date.now, clubAcces
       db.prepare("UPDATE organizer_chip_tickets SET state='refunded',updated_at=? WHERE id=?").run(stamp(), row.id);
     }
     db.prepare("UPDATE tournaments SET status='cancelled',entrants=0 WHERE id=?").run(event.id);
+    onCancelled?.({ organizerId, tournamentId: event.id });
     // A reader observing cancellation must also see the system's refund record.
     if (systemAudit) {
       db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(

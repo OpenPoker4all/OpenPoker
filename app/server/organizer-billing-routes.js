@@ -4,20 +4,21 @@ import { isPaymentUuid } from './club-entry-provider.js';
 import { organizerSpinOutcome } from './organizer-spin-prizes.js';
 import { ECOSYSTEM_TARIFFS, ORGANIZER_TARIFFS } from './organizer-billing.js';
 import { cashRakeConfig, validateCashRake } from './cash-rake.js';
-import { readNervixPayRuntimeConfig } from './admin-nervixpay.js';
+import { FUNDING_AMOUNTS, fundingLinkKey, readNervixPayRuntimeConfig } from './admin-nervixpay.js';
 import { guestLogin } from './guest-login.js';
 
 function manualFundingConfig(mode, env, getSetting) {
   const disabled = { enabled: false, links: [] };
   const cfg = readNervixPayRuntimeConfig(getSetting, env);
   if (mode !== 'enforce' || !cfg.nervixpay_manual_funding_enabled) return disabled;
-  const ids = [cfg.nervixpay_funding_link_900, cfg.nervixpay_funding_link_1000];
+  // An amount without its own link is not offered, so a new one can be added when its link exists.
+  const links = FUNDING_AMOUNTS.map((amount_cents) => ({ amount_cents, id: cfg[fundingLinkKey(amount_cents)] })).filter(({ id }) => id);
   const merchant = cfg.nervixpay_funding_merchant?.trim();
   const account = cfg.nervixpay_funding_account?.trim();
-  if (!merchant || !account || ids.some(id => !isPaymentUuid(id)) || ids[0].toLowerCase() === ids[1].toLowerCase()) return disabled;
+  if (!merchant || !account || !links.length || links.some(({ id }) => !isPaymentUuid(id)) || new Set(links.map(({ id }) => id.toLowerCase())).size !== links.length) return disabled;
   return { enabled: true, merchant_display: merchant, settlement_account_display: account,
     assets: ['USDC on Polygon'],
-    links: ids.map((id, i) => ({ amount_cents: [900, 1000][i], url: 'https://nervixpay.live/l/' + id })) };
+    links: links.map(({ amount_cents, id }) => ({ amount_cents, url: 'https://nervixpay.live/l/' + id })) };
 }
 
 function fail(message, status = 400, code) { throw Object.assign(new Error(message), { status }, code ? { code } : null); }

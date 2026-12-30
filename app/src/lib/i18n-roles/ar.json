@@ -75,6 +75,7 @@
   "Created paused. Next prepaid hour": "تبدأ الطاولة متوقفة. الساعة التالية المدفوعة مقدمًا",
   "Pausing stops future renewals but does not refund prepaid time. Resume free during that time.": "يوقف التعليق التجديد دون استرداد. الاستئناف مجاني خلال الفترة المدفوعة.",
   "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancellation does not automatically refund setup or rescheduling.": "لا رسوم بالساعة. تستخدم إعادة الجدولة قبل البدء رصيد الرسوم المتبقي أولًا. لا تُرد رسوم الإنشاء والجدولة تلقائيًا عند الإلغاء.",
+  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancel before the start and the setup fee comes back as credits.": "لا رسوم بالساعة. تستخدم إعادة الجدولة قبل البدء أرصدة الرسوم المتبقية أولاً. إذا ألغيت قبل البدء، تعود رسوم الإنشاء إليك كأرصدة.",
   "Creator Studio": "استوديو المنشئ",
   "Service-credit balance debit now": "رصيد الخدمات المطلوب",
   "Checking your management access…": "جارٍ التحقق…",
@@ -132,7 +133,7 @@
   "You add service credits through NervixPay. A person checks each payment before the credits appear.": "تضيف رصيد الخدمات عبر NervixPay. يتحقق شخص من كل دفعة قبل ظهور الرصيد.",
   "Renewal is off until you turn it on.": "التجديد متوقف حتى تشغّله بنفسك.",
   "You confirm each creation fee first. Player fees are charged when a tournament starts, and table hours while a table runs.": "تؤكد أولًا كل رسم إنشاء. تُحصَّل رسوم اللاعبين عند بدء البطولة، وساعات الطاولة أثناء عملها.",
-  "Creation fees are not returned when you cancel a game.": "لا تُعاد رسوم الإنشاء عند إلغاء لعبة.",
+  "Cancel a tournament before it starts and its creation fee comes back as credits.": "إذا ألغيت بطولة قبل أن تبدأ، تعود رسوم الإنشاء إليك كأرصدة.",
   "Just testing?": "تجرّب فقط؟",
   "Host a free Play Money tournament": "استضف بطولة مجانية بنقود افتراضية",
   "Invite players": "دعوة اللاعبين",
@@ -144,5 +145,6 @@
   "Each player needs a ticket paid with your club chips. Needed for bounties and satellites.": "يحتاج كل لاعب إلى تذكرة مدفوعة برقائق ناديك. مطلوب لبطولات المكافآت والبطولات التأهيلية.",
   "Final standings": "الترتيب النهائي",
   "Club chips": "رقائق النادي",
-  "in service credits, once your payment is checked": "كرصيد خدمات، بعد التحقق من دفعتك"
+  "in service credits, once your payment is checked": "كرصيد خدمات، بعد التحقق من دفعتك",
+  "Setup fee returned": "أُعيدت رسوم الإنشاء"
 }

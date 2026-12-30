@@ -98,6 +98,18 @@
 - **Each Organizer section opens on its own content.** The first-game checklist stays on Overview, with one line about
   the next step elsewhere. Transfer forms have clear labels.
 
+## Setup fees back and larger top-ups
+
+- **Cancel before the start and the setup fee comes back.** The $5 for a club tournament returns once as credits, also
+  when the event is cancelled because too few players joined. A free week paid nothing, so nothing is returned.
+  Rescheduling fees and other games keep their fees.
+- **Top-ups of $10, $25 and $50** replace $9 and $10. A larger payment covers a month and several events.
+
+**After upgrading:** the $9 link is no longer offered, and its setting (`GGPOKER_FUNDING_LINK_900`) is ignored. Your $10
+link keeps working. To offer $25 and $50, create those two NervixPay links and enter their IDs under Admin, NervixPay, or
+as `GGPOKER_FUNDING_LINK_2500` and `GGPOKER_FUNDING_LINK_5000`. Once the Admin form has been saved, its values win over
+these settings, also when a field is empty. An amount without a link is not shown.
+
 ## A better first ten minutes
 
 - **A guest who signs up keeps everything.** Creating an account now turns the guest account into yours: chips,

@@ -75,6 +75,7 @@
   "Created paused. Next prepaid hour": "Szünetelve indul. Következő előre fizetett óra",
   "Pausing stops future renewals but does not refund prepaid time. Resume free during that time.": "A szünet visszatérítés nélkül leállítja a megújítást. A fizetett időben ingyenes a folytatás.",
   "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancellation does not automatically refund setup or rescheduling.": "Nincs óradíj. A kezdés előtti átütemezés először a maradék díjkreditet használja. Lemondáskor nincs automatikus visszatérítés a létrehozásért vagy átütemezésért.",
+  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancel before the start and the setup fee comes back as credits.": "Nincs óradíj. A kezdés előtti átütemezés először a maradék díjkrediteket használja. Ha a kezdés előtt lemondod, a létrehozási díj kreditként visszajár.",
   "Creator Studio": "Alkotói stúdió",
   "Service-credit balance debit now": "Szükséges szolgáltatási kredit",
   "Checking your management access…": "Ellenőrzés…",
@@ -132,7 +133,7 @@
   "You add service credits through NervixPay. A person checks each payment before the credits appear.": "Szolgáltatási kreditet a NervixPay segítségével töltesz fel. Minden befizetést ember ellenőriz, mielőtt a kredit megjelenik.",
   "Renewal is off until you turn it on.": "A megújítás ki van kapcsolva, amíg be nem kapcsolod.",
   "You confirm each creation fee first. Player fees are charged when a tournament starts, and table hours while a table runs.": "Minden létrehozási díjat előbb te hagysz jóvá. A játékosdíjat a verseny kezdetekor, az asztalórákat az asztal futása közben vonjuk le.",
-  "Creation fees are not returned when you cancel a game.": "A létrehozási díj nem jár vissza, ha lemondasz egy játékot.",
+  "Cancel a tournament before it starts and its creation fee comes back as credits.": "Ha a kezdés előtt lemondasz egy versenyt, a létrehozási díj kreditként visszajár.",
   "Just testing?": "Csak kipróbálnád?",
   "Host a free Play Money tournament": "Szervezz ingyenes játékpénzes versenyt",
   "Invite players": "Játékosok meghívása",
@@ -144,5 +145,6 @@
   "Each player needs a ticket paid with your club chips. Needed for bounties and satellites.": "Minden játékosnak a klubod zsetonjaival fizetett jegy kell. Fejvadász- és szatellitversenyekhez szükséges.",
   "Final standings": "Végeredmény",
   "Club chips": "Klubzsetonok",
-  "in service credits, once your payment is checked": "szolgáltatási kreditben, a befizetés ellenőrzése után"
+  "in service credits, once your payment is checked": "szolgáltatási kreditben, a befizetés ellenőrzése után",
+  "Setup fee returned": "Létrehozási díj visszaadva"
 }

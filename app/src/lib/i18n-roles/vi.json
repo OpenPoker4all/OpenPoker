@@ -75,6 +75,7 @@
   "Created paused. Next prepaid hour": "Tạm dừng khi tạo. Giờ trả trước tiếp theo",
   "Pausing stops future renewals but does not refund prepaid time. Resume free during that time.": "Tạm dừng ngừng gia hạn mà không hoàn tiền. Tiếp tục miễn phí trong thời gian đã trả.",
   "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancellation does not automatically refund setup or rescheduling.": "Không tính phí theo giờ. Đổi lịch trước khi bắt đầu dùng tín dụng phí còn lại trước. Hủy không tự hoàn phí tạo hoặc đổi lịch.",
+  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancel before the start and the setup fee comes back as credits.": "Không tính phí theo giờ. Đổi lịch trước khi bắt đầu dùng tín dụng phí còn lại trước. Nếu bạn hủy trước khi bắt đầu, phí tạo giải được hoàn lại bằng tín dụng.",
   "Creator Studio": "Phòng sáng tạo",
   "Service-credit balance debit now": "Tín dụng dịch vụ cần có",
   "Checking your management access…": "Đang kiểm tra…",
@@ -132,7 +133,7 @@
   "You add service credits through NervixPay. A person checks each payment before the credits appear.": "Bạn nạp tín dụng dịch vụ qua NervixPay. Một người kiểm tra từng khoản thanh toán trước khi tín dụng xuất hiện.",
   "Renewal is off until you turn it on.": "Gia hạn sẽ tắt cho đến khi bạn bật.",
   "You confirm each creation fee first. Player fees are charged when a tournament starts, and table hours while a table runs.": "Bạn xác nhận từng phí tạo trước. Phí người chơi được tính khi giải bắt đầu, còn giờ bàn được tính khi bàn đang chạy.",
-  "Creation fees are not returned when you cancel a game.": "Phí tạo không được hoàn lại khi bạn hủy ván chơi.",
+  "Cancel a tournament before it starts and its creation fee comes back as credits.": "Nếu bạn hủy giải đấu trước khi bắt đầu, phí tạo giải được hoàn lại bằng tín dụng.",
   "Just testing?": "Chỉ muốn thử?",
   "Host a free Play Money tournament": "Tổ chức giải tiền ảo miễn phí",
   "Invite players": "Mời người chơi",
@@ -144,5 +145,6 @@
   "Each player needs a ticket paid with your club chips. Needed for bounties and satellites.": "Mỗi người chơi cần một vé trả bằng chip câu lạc bộ của bạn. Cần cho giải bounty và giải vệ tinh.",
   "Final standings": "Bảng xếp hạng cuối cùng",
   "Club chips": "Chip câu lạc bộ",
-  "in service credits, once your payment is checked": "tín dụng dịch vụ, sau khi khoản thanh toán được kiểm tra"
+  "in service credits, once your payment is checked": "tín dụng dịch vụ, sau khi khoản thanh toán được kiểm tra",
+  "Setup fee returned": "Đã hoàn phí tạo"
 }

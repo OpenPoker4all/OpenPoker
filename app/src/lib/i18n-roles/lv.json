@@ -75,6 +75,7 @@
   "Created paused. Next prepaid hour": "Sākumā pauze. Nākamā priekšapmaksas stunda",
   "Pausing stops future renewals but does not refund prepaid time. Resume free during that time.": "Pauze aptur pagarināšanu bez atmaksas. Apmaksātajā laikā atsāc bez maksas.",
   "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancellation does not automatically refund setup or rescheduling.": "Nav stundas maksas. Laika maiņa pirms sākuma vispirms izmanto atlikušos maksu kredītus. Atcelšana automātiski neatmaksā izveides vai izmaiņu maksu.",
+  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancel before the start and the setup fee comes back as credits.": "Nav stundas maksas. Laika maiņa pirms sākuma vispirms izmanto atlikušos maksu kredītus. Ja atceļ pirms sākuma, izveides maksa tiek atgriezta kredītos.",
   "Creator Studio": "Autora studija",
   "Service-credit balance debit now": "Vajadzīgie pakalpojumu kredīti",
   "Checking your management access…": "Pārbauda…",
@@ -132,7 +133,7 @@
   "You add service credits through NervixPay. A person checks each payment before the credits appear.": "Tu pievieno pakalpojumu kredītus ar NervixPay. Cilvēks pārbauda katru maksājumu, pirms kredīti parādās.",
   "Renewal is off until you turn it on.": "Atjaunošana ir izslēgta, līdz tu to ieslēdz.",
   "You confirm each creation fee first. Player fees are charged when a tournament starts, and table hours while a table runs.": "Vispirms tu apstiprini katru izveides maksu. Maksa par spēlētājiem tiek iekasēta turnīra sākumā, bet galda stundas, kamēr galds darbojas.",
-  "Creation fees are not returned when you cancel a game.": "Izveides maksa netiek atgriezta, ja atcel spēli.",
+  "Cancel a tournament before it starts and its creation fee comes back as credits.": "Ja atceļ turnīru pirms sākuma, izveides maksa tiek atgriezta kredītos.",
   "Just testing?": "Tikai izmēģini?",
   "Host a free Play Money tournament": "Rīko bezmaksas turnīru ar spēļu naudu",
   "Invite players": "Uzaicināt spēlētājus",
@@ -144,5 +145,6 @@
   "Each player needs a ticket paid with your club chips. Needed for bounties and satellites.": "Katram spēlētājam vajag biļeti, kas apmaksāta ar tava kluba žetoniem. Nepieciešams bounty un satelītu turnīriem.",
   "Final standings": "Gala rezultāti",
   "Club chips": "Kluba žetoni",
-  "in service credits, once your payment is checked": "pakalpojumu kredītos, kad maksājums ir pārbaudīts"
+  "in service credits, once your payment is checked": "pakalpojumu kredītos, kad maksājums ir pārbaudīts",
+  "Setup fee returned": "Izveides maksa atgriezta"
 }
