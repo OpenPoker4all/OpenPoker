@@ -90,9 +90,9 @@ export function PokerCraft() {
 
         <section className="pc-main">
           <div className="pc-toolbar">
-            <div className="pc-range" role="tablist" aria-label="Date range">
-              <button type="button" className={range === 'year' ? 'on' : ''} onClick={() => setRange('year')}>Last 1 Year</button>
-              <button type="button" className={range === 'all' ? 'on' : ''} onClick={() => setRange('all')}>All time</button>
+            <div className="pc-range" role="group" aria-label="Date range">
+              <button type="button" aria-pressed={range === 'year'} className={range === 'year' ? 'on' : ''} onClick={() => setRange('year')}>Last 1 Year</button>
+              <button type="button" aria-pressed={range === 'all'} className={range === 'all' ? 'on' : ''} onClick={() => setRange('all')}>All time</button>
             </div>
             <div className="pc-tools">
               <input className="pc-search" placeholder="Search hands" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search hands" />

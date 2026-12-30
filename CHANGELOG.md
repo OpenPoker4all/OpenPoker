@@ -11,6 +11,8 @@
   everywhere.
 - **Tidier computer windows.** A table window keeps its top bar on one line, and the lobby preview shows whole names and
   stakes. "Pop out" is gone from a table that already has its own window.
+- **Settings speak to screen readers.** Every slider and menu has a name, account pages are announced as pages, and the
+  arrow after the avatar categories now shows the rest.
 - **Your club badge is back beside your balance**, and the labels on a club's card no longer cover each other.
 
 ## Clubs that open the door
