@@ -65,6 +65,15 @@ test('the setup fee comes back once when an event is cancelled before it starts'
     assert.equal((await srv.post(`/api/admin/tournaments/${waiting}/cancel`, { token: admin, body: {} })).status, 200);
     assert.equal(await balance(), before - 500, 'an admin cancelling before the start returns the fee');
 
+    const remove = (id) => srv.post('/api/admin/tournaments', { token: admin, body: { delete: true, id } });
+    const deleted = await plain();
+    assert.equal((await remove(deleted)).status, 200);
+    assert.equal(await balance(), before - 500, 'deleting it in Admin before the start returns the fee too');
+    const played = await plain();
+    db.prepare("UPDATE tournaments SET status='completed' WHERE id=?").run(played);
+    assert.equal((await remove(played)).status, 200);
+    assert.equal(await balance(), before - 1000, 'deleting a played event returns nothing');
+
     const stale = await plain();
     const status = () => db.prepare('SELECT status FROM tournaments WHERE id=?').get(stale).status;
     db.exec("CREATE TRIGGER refuse_refund BEFORE INSERT ON organizer_billing_ledger WHEN NEW.kind='setup_refund' BEGIN SELECT RAISE(ABORT,'test'); END");
@@ -74,7 +83,7 @@ test('the setup fee comes back once when an event is cancelled before it starts'
     db.exec('DROP TRIGGER refuse_refund');
     for (let i = 0; i < 100 && status() === 'registering'; i++) await wait(100);
     assert.equal(status(), 'cancelled');
-    assert.equal(await balance(), before - 500, 'the next sweep returns the fee');
+    assert.equal(await balance(), before - 1000, 'the next sweep returns the fee');
 
     assert.equal((await srv.post(`${BILLING}/free-week`, { token: trial.token, body: {} })).status, 200);
     const free = await create(trial);

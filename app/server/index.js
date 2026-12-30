@@ -6837,6 +6837,7 @@ const server = http.createServer(async (req, res) => {
       if (b.delete) {
         const event=db.prepare('SELECT * FROM tournaments WHERE id=?').get(b.id || '');
         refundCancelledTournament(event, 'Tournament cancelled');
+        if (event?.status === 'registering') refundSetupFee(event);
         disposeTournamentRoom(b.id, { force: true });
         // An event anyone entered or played keeps its row: its hands, payments and results are found through it.
         const archived = Boolean(event) && (usesFormatPlayWallet(event) || isShortDeckBounty(event) || hasTournamentHistory(b.id));
