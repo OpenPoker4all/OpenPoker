@@ -4,13 +4,23 @@ import { gameSummaries, MOBILE_GAMES } from '../../lib/mobileLobby';
 import { menuIconSrc } from '../../lib/menuIcons';
 import { NavGlyph } from './PhoneIcons';
 import { appLocale } from '../../lib/appLocale';
+import { quickSeatTable } from '../../lib/quickSeat';
+import { tableStakes } from '../../lib/tableStakes';
 
-/** Phone Poker tab: one row per game type with live player counts; a tap opens that game's tables. */
-export function MobileGameList({ tables, onPick }: { tables: readonly LobbyTable[]; onPick: (tab: string) => void }) {
+/** Phone Poker tab: Play now, then one row per game type with live player counts; a tap opens that game's tables. */
+export function MobileGameList({ tables, onPick, onPlayNow }: { tables: readonly LobbyTable[]; onPick: (tab: string) => void; onPlayNow: (table: LobbyTable) => void }) {
+  const quick = quickSeatTable(tables);
   const counts = Object.fromEntries(gameSummaries(tables).map((g) => [g.key, g]));
   return (
     <div className="mg">
       <h1 className="sr-only">Poker games</h1>
+      {quick && (
+        <button type="button" className="mg-now" onClick={() => onPlayNow(quick)}>
+          <span><small>Hold'em</small> <small>{tableStakes(quick)}</small></span>
+          <b>Play now</b>
+          <NavGlyph name="poker" size={30} />
+        </button>
+      )}
       {MOBILE_GAMES.map((g) => (
         <button key={g.key} type="button" className="mg-row" onClick={() => onPick(g.key)}>
           <span className="mg-top">

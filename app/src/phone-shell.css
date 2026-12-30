@@ -117,6 +117,12 @@
 
   /* ---- Poker game list ---------------------------------------------------------------- */
   .mg { padding-top: calc(10px + env(safe-area-inset-top, 0px)); }
+  .mg-now { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px; width: calc(100% - 24px); margin: 2px 12px 12px; padding: 14px 18px; border-radius: 16px; border: 1px solid rgba(255, 170, 150, .55); background: linear-gradient(180deg, #e0444a 0%, #b81f2b 55%, #8f1320 100%); color: #fff; box-shadow: 0 8px 22px rgba(190, 30, 45, .35), inset 0 1px rgba(255, 255, 255, .3); }
+  .mg-now b { grid-column: 1; font-size: 24px; font-weight: 800; line-height: 1.15; }
+  .mg-now span { grid-column: 1; }
+  .mg-now small { color: #ffe3c2; font-size: 14px; font-weight: 600; }
+  .mg-now svg { grid-column: 2; grid-row: 1 / span 2; }
+  .mg-now:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
   .mg-row { display: grid; gap: 10px; width: 100%; padding: 16px var(--ph-pad) 18px; border-bottom: 1px solid var(--ph-line); }
   .mg-top { display: flex; align-items: center; gap: 18px; }
   .mg-icon { flex: 0 0 auto; width: 66px; height: 66px; object-fit: contain; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .55)); }
