@@ -4,6 +4,8 @@
   sit down. If you already hold a seat there, you go straight back to it, without the intro in front of your hand.
 - **No more false #1.** A player without a tournament win no longer shows a wins rank.
 - **Typed addresses work.** `/tournaments`, `/casino`, `/support` and other player pages open directly.
+- **A mission names the reward it really pays.** "See a flop 10 times" said 10 Play Money but pays 1,000, and a reward of
+  10 tickets read as one ticket.
 - **An unfinished mission takes you there.** Its button opens the tables or the tournaments instead of a grey "In progress".
 - **Your club badge is back beside your balance**, and the labels on a club's card no longer cover each other.
 

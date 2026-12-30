@@ -287,7 +287,10 @@ export function Admin() {
   }, [marketplaceDirty, formDirty, section, route, t]);
   useEffect(() => { setFormDirty(false); }, [section]); // The form went with its section.
   const main = useRef<HTMLDivElement>(null);
-  useEffect(() => { main.current?.scrollTo({ top: 0 }); }, [section]); // A new section opens at its top.
+  useEffect(() => { // A new section opens at its top, with its own button in view.
+    main.current?.scrollTo({ top: 0 });
+    root.current?.querySelector('.admin-nav [aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
+  }, [section]);
   useEffect(() => {
     if (!formDirty) return;
     const beforeUnload = (event: BeforeUnloadEvent) => event.preventDefault();
@@ -1229,7 +1232,7 @@ export function Admin() {
                 ].map((item) => (
                   <div key={item.slot} className="admin-card">
                     <div className="panel-title">{item.title}</div>
-                    <div style={{ height: item.slot === 'logo' ? 90 : item.slot.startsWith('intro') ? 240 : 120, background: item.bg, borderRadius: 6, display: 'grid', placeItems: 'center', overflow: 'hidden', border: '1px solid #2a2c35' }}>
+                    <div style={{ height: item.slot === 'logo' ? 90 : item.slot.startsWith('intro') ? 240 : 120, background: item.bg, borderRadius: 6, display: 'grid', gridTemplate: 'minmax(0, 1fr) / minmax(0, 1fr)', placeItems: 'center', overflow: 'hidden', border: '1px solid #2a2c35' }}>
                       {item.url ? <img src={item.url} alt="" style={{ maxWidth: '90%', maxHeight: '90%', objectFit: 'contain' }} /> : <span className="muted small">Uses the phone card</span>}
                     </div>
                     <div className="muted small" style={{ margin: '8px 0' }}>{item.hint}</div>
