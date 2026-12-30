@@ -60,8 +60,12 @@ export function completedTournamentResults(db, tournament) {
   const field = Number(tournament?.entrants);
   if (!tournament?.id || !Number.isSafeInteger(field) || field < 1) return null;
   if (tournament.mode === 'SATELLITE' && /^target_stack:\d+$/.test(String(tournament.ticket || ''))) return null;
+  // The registration ledger is reset on reopen. A prior run cannot supply a missing place.
+  const currentEntry = tournament.mode === 'SATELLITE'
+    ? 'JOIN tourney_award_entries a ON a.tournament_id=x.tournament_id AND a.user_id=x.user_id AND a.entry_id=x.session_id'
+    : '';
   const rows = db.prepare(`SELECT x.user_id,x.kind,x.amount,x.memo,x.session_id,u.nick
-    FROM transactions x JOIN users u ON u.id=x.user_id
+    FROM transactions x JOIN users u ON u.id=x.user_id ${currentEntry}
     WHERE x.tournament_id=? AND x.kind IN ('tourney_win','tourney_payout')
     ORDER BY x.rowid DESC`).all(tournament.id);
   // Recurring and reopened events reuse their id, so older runs' receipts stay in the
@@ -69,11 +73,11 @@ export function completedTournamentResults(db, tournament) {
   // Multi-seat satellites persist one win per qualifier. Keep tied finishers unranked
   // and preserve the actual places (including any cash remainder) below the seats.
   if (tournament.mode === 'SATELLITE') {
-    const latest = rows.slice(0,field);
-    const winners = latest.filter(r => r.kind === 'tourney_win');
+    if (rows.length !== field) return null;
+    const winners = rows.filter(r => r.kind === 'tourney_win');
     if (winners.length > 1) {
-      if (new Set(latest.map(r=>r.user_id)).size !== field) return null;
-      const others = latest.filter(r => r.kind !== 'tourney_win').sort((a,b)=>finishPlace(a)-finishPlace(b));
+      if (new Set(rows.map(r=>r.user_id)).size !== field) return null;
+      const others = rows.filter(r => r.kind !== 'tourney_win').sort((a,b)=>finishPlace(a)-finishPlace(b));
       if (others.some((r,i)=>finishPlace(r)!==winners.length+i+1)) return null;
       return [...winners.reverse(), ...others].map(r=>({
         id:r.user_id, nick:r.nick, stack:0, table:null, isBot:false, finished:true, payout:r.amount,
