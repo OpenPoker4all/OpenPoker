@@ -75,6 +75,8 @@ try {
   await page.waitForSelector('.buyin-sheet .btn-red', { visible: true });
   const buyin = Number((await page.$eval('.buyin-sheet .btn-red', (node) => node.textContent)).replace(/[^\d.]/g, '')) * 100;
   assert.ok(buyin > 0 && buyin <= before, `buy-in ${buyin} of ${before}`);
+  // The sheet slides up: a tap aimed at a moving button lands beside it on a slow machine.
+  await page.waitForFunction(() => document.querySelector('.modal-backdrop').getAnimations({ subtree: true }).every((a) => a.playState === 'finished' || a.effect?.getTiming().iterations === Infinity));
   await click('.buyin-sheet .btn-red');
   await page.waitForFunction(() => location.hash.startsWith('#/table/'));
   await page.waitForSelector('.seat.me', { visible: true });
@@ -133,6 +135,8 @@ try {
   assert.deepEqual(errors, []);
 } catch (error) {
   await page?.screenshot({ path: path.join(artifacts, 'failure.png') }).catch(() => {});
+  const seen = await page?.evaluate(() => `${location.hash} | ${document.body.innerText.replace(/\s+/g, ' ').slice(0, 600)}`).catch(() => 'page gone');
+  console.error('On screen when it failed:', seen);
   throw error;
 } finally {
   await browser?.close();
