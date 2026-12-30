@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createOrganizerFundingRoutes } from './organizer-funding-routes.js';
 
-function fixture({ ready = true, mode = 'enforce' } = {}) {
+function fixture({ ready = true, mode = 'enforce', playerSales = true } = {}) {
   const calls = [], row = { id: 'req', organizerId: 7, userId: 8, state: 'requested' };
   const funding = { list: () => [row], get: (userId, id) => id === 'req' ? row : null, create: x => (calls.push(['create', x]), x),
     markCheckoutDisabled: () => { row.checkoutDisabled = true; }, cancel: x => (calls.push(['cancel',x]),row), credit: x => (calls.push(['credit', x]), row), reject: x => row,
@@ -10,7 +10,7 @@ function fixture({ ready = true, mode = 'enforce' } = {}) {
     settle: x => (calls.push(['settle', x]), row) };
   const provider = { disableLink: async x => calls.push(['disable',x]), ready: async () => ready, linkForRequest: async () => 'link', payment: async () => ({ status: 'paid' }) };
   let result;
-  const route = createOrganizerFundingRoutes({ db: {}, funding, providers: { forOrganizer: () => provider }, mode,
+  const route = createOrganizerFundingRoutes({ db: {}, funding, providers: { forOrganizer: () => provider }, mode, playerSales,
     requireUser: req => req.actor === null ? null : { id: req.actor ?? 7 }, readBody: async req => req.body,
     json: (_res, status, body) => { result = { status, body }; } });
   const call = async (suffix = '', body, actor = 7) => { result = undefined; await route({ method: body === undefined ? 'GET' : 'POST', body, actor }, {}, new URL('http://test/api/marketplace/chips/funding' + suffix)); return result; };

@@ -249,6 +249,8 @@ import { createDiamondRoutes } from './diamond-routes.js';
 import { createOrganizerChips } from './organizer-chips.js';
 import { createNervixPayConnections } from './nervixpay-connections.js';
 import { createNervixPayConnectionRoutes } from './nervixpay-connection-routes.js';
+import { playerChipSales } from './player-chip-sales.js';
+import { diamondSwitch, paidClubEntrySwitch, refusePaidClubEntry } from './club-payment-switches.js';
 import { createOrganizerFunding } from './organizer-funding.js';
 import { createOrganizerFundingProviders } from './organizer-funding-provider.js';
 import { createOrganizerFundingRoutes } from './organizer-funding-routes.js';
@@ -1149,12 +1151,15 @@ const handleAdminSettingsRoute = createAdminSettingsRoute({
 });
 const handleAdminTransactionsRoute = createAdminTransactionsRoute({ db, json, requireAdmin, onExport: (actor) => readLog.exported(actor, 'transactions') });
 const handleAdminUsersListRoute = createAdminUsersListRoute({ db, json, requireAdmin, publicUser });
+const paidEntryEnabled = paidClubEntrySwitch();
+const hiddenProducts = paidEntryEnabled ? [] : ['club-entry'];
 const handleMarketplaceRoute = createMarketplaceRoutes({ db, json, requireUser, requireAdmin, readBody, creatorOffers: id => marketplaceAutomation.creatorOffers(id),
-  creatorPurchases: id => marketplaceAutomation.creatorPurchases(id) });
+  creatorPurchases: id => marketplaceAutomation.creatorPurchases(id), hiddenProducts });
 const handleGitHubStarRoute = createGitHubStarRoutes({ json, readBody, clientKey: abuseClientKey });
 const organizerChipMode = process.env.GGPOKER_ORGANIZER_CHIPS || 'off';
 if (!['off', 'enforce'].includes(organizerChipMode)) throw new Error('GGPOKER_ORGANIZER_CHIPS must be off or enforce');
 const chipEconomyEnabled = organizerChipMode === 'enforce';
+const playerSales = playerChipSales();
 if (chipEconomyEnabled && process.env.GGPOKER_USAGE_BILLING !== 'enforce') throw new Error('Organizer chips require service billing enforce mode');
 for (const tableName of ['tables', 'tournaments']) {
   if (!db.prepare(`PRAGMA table_info(${tableName})`).all().some((column) => column.name === 'play_money')) db.exec(`ALTER TABLE ${tableName} ADD COLUMN play_money INTEGER NOT NULL DEFAULT 0`);
@@ -1192,7 +1197,7 @@ function payFundedBounty(t, userId, amount, source) {
 }
 
 const organizerChips = createOrganizerChips({ db });
-const organizerClubs = createOrganizerClubs({ db });
+const organizerClubs = createOrganizerClubs({ db, paidEntry: paidEntryEnabled });
 const clubEventResults = createClubEventResults(db);
 // Paid Club entry needs a profile the owner saved: the offer and the checkout ask the same question.
 const clubProfileSaved = (ownerId) => !!db.prepare('SELECT 1 FROM organizer_club_profiles WHERE owner_id=?').get(ownerId);
@@ -1297,11 +1302,11 @@ function signedInUser(user) {
     return { ...account, clubs: [] };
   }
 }
-const tenantSubdomains = createTenantSubdomains({ db, liveTableRake: (id) => { const table = LIVE_TABLES.get(id)?.table; return table ? { rakePercent: table.rakePercent, rakeCap: table.rakeCap } : null; } });
+const tenantSubdomains = createTenantSubdomains({ db, liveTableRake: (id) => { const table = LIVE_TABLES.get(id)?.table; return table ? { rakePercent: table.rakePercent, rakeCap: table.rakeCap } : null; }, playerSales, paidEntry: paidEntryEnabled });
 initSundayCrown(db);
 let nextCrownCheck = 0;
 const handleAdminProvisioningRoute = createAdminProvisioningRoute({ db, json, requireAdmin, readBody, tenantSubdomains });
-const diamonds = createDiamonds({ db, chips: organizerChips, clubs: organizerClubs, enabled: chipEconomyEnabled,
+const diamonds = createDiamonds({ db, chips: organizerChips, clubs: organizerClubs, enabled: chipEconomyEnabled && diamondSwitch(),
   assertMovementAllowed: ({ organizerId, userId }) => organizerChips.assertSessionCreditUnlocked(organizerId, userId, organizerId) });
 const handleDiamondRoute = createDiamondRoutes({ diamonds, json, requireUser, readBody });
 const clubMerchant = process.env.NERVIXPAY_CLUB_MERCHANT_ID;
@@ -1437,8 +1442,8 @@ setInterval(() => {
   marketplaceAutomation.reconcileCreatorPayments().catch(() => console.error('Creator payment verification failed'));
 }, 30000).unref();
 const worldBridge = createWorldBridge({ db });
-const clubSubscriptions = createClubSubscriptions({ db, clubs: organizerClubs });
-const organizerFunding = createOrganizerFunding({ db, chips: organizerChips });
+const clubSubscriptions = createClubSubscriptions({ db, playerSales, clubs: organizerClubs });
+const organizerFunding = createOrganizerFunding({ db, chips: organizerChips, playerSales });
 /**
  * How a paid Club entry price is collected: { link } the operator set for it, { automatic: true } when
  * the approved NervixPay connection makes the link at checkout, or null when paid entry is closed.
@@ -1465,12 +1470,12 @@ if (chipEconomyEnabled) {
     finally { checking = false; }
   }, 30000).unref();
 }
-const handleOrganizerSessionCreditRoute = createOrganizerSessionCreditRoutes({ db, sessionCredit: organizerSessionCredit, providers: organizerFundingProviders, mode: organizerChipMode,
+const handleOrganizerSessionCreditRoute = createOrganizerSessionCreditRoutes({ db, sessionCredit: organizerSessionCredit, providers: organizerFundingProviders, mode: organizerChipMode, playerSales,
   requireUser, readBody, json, limiter: createRateLimiter({ limit: 20, windowMs: 60000 }) });
-const handleOrganizerFundingRoute = createOrganizerFundingRoutes({ db, funding: organizerFunding, providers: organizerFundingProviders, mode: organizerChipMode,
+const handleOrganizerFundingRoute = createOrganizerFundingRoutes({ db, funding: organizerFunding, providers: organizerFundingProviders, mode: organizerChipMode, playerSales,
   requireUser, readBody, json, limiter: createRateLimiter({ limit: 20, windowMs: 60000 }) });
 const handleOrganizerChipRoute = createOrganizerChipRoutes({ db, chips: organizerChips, events: organizerChipEvents,
-  spin: organizerChipSpin, spinTickets: organizerSpinTickets, billing: organizerBilling, json, requireUser, requireAdmin, readBody, mode: organizerChipMode,
+  spin: organizerChipSpin, spinTickets: organizerSpinTickets, billing: organizerBilling, json, requireUser, requireAdmin, readBody, mode: organizerChipMode, playerSales,
   onEventResolved: (id) => {
     for (const flight of TOURNAMENT_ROOMS.get(id)?.flights || []) {
       const entry = LIVE_TABLES.get(flight.id);
@@ -3901,7 +3906,7 @@ const server = http.createServer(async (req, res) => {
         const membershipLink = process.env.DANGG_FREE_CLUB_USDT_LINK || '';
         const publisherApproved = !!db.prepare("SELECT 1 FROM marketplace_publishers WHERE id=? AND status='approved'").get(process.env.DANGG_CLUB_ENTRY_PUBLISHER_ID || '');
         const eligible = viewerUser && !viewerUser.banned && !publicUser(viewerUser).is_guest && viewer !== club.ownerId && !['approved','rejected'].includes(club.membershipStatus);
-        club.verifiedMembershipAvailable = !!eligible && publisherApproved && club.entryFeeCents === 0 && clubProfileSaved(club.ownerId) && await clubProvider.linkSupports(membershipLink,100,'bnb','USDT');
+        club.verifiedMembershipAvailable = paidEntryEnabled && !!eligible && publisherApproved && club.entryFeeCents === 0 && clubProfileSaved(club.ownerId) && await clubProvider.linkSupports(membershipLink,100,'bnb','USDT');
         club.paidEntryAvailable = !!eligible && publisherApproved && club.entryFeeCents > 0 && clubProfileSaved(club.ownerId)
           && !!await paidClubEntry(club.entryFeeCents, club.ownerId);
         if (viewer && organizerClubs.canEnter(club.ownerId,viewer)) club.tables = db.prepare('SELECT id,name,game,seats FROM tables WHERE private=1 AND play_money=0 AND enabled=1 AND owner_id=?').all(club.ownerId);
@@ -3932,6 +3937,7 @@ const server = http.createServer(async (req, res) => {
       if (match?.[2] === 'free-week') return json(res,200,organizerClubs.startFreeWeek({organizerId:Number(match[1]),userId:actor.id}));
       if (match?.[2] === 'leave') return json(res,200,organizerClubs.leave({organizerId:Number(match[1]),userId:actor.id}));
       if (match?.[2] === 'entry') {
+        if (!paidEntryEnabled) refusePaidClubEntry();
         if (clubVerificationLimiter.isBlocked(actor.id)) return json(res,429,{error:'Try again shortly.'});
         clubVerificationLimiter.record(actor.id);
         const organizerId = Number(match[1]), club = organizerClubs.profile(organizerId,actor.id);
@@ -4012,7 +4018,7 @@ const server = http.createServer(async (req, res) => {
     if (await handleContributorRoute(req, res, url)) return;
     if (p === '/api/marketplace/ecosystem') {
       if (req.method !== 'GET') return json(res, 405, { error: 'Method not allowed.' });
-      return json(res, 200, ecosystemSnapshot({ commerce: marketplaceCommerce }));
+      return json(res, 200, ecosystemSnapshot({ commerce: marketplaceCommerce, hiddenProducts }));
     }
     if (p === '/api/marketplace/checkout') {
       if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed.' });

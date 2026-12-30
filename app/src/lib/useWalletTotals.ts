@@ -9,24 +9,26 @@ export function useWalletTotals(open: boolean, signedIn: boolean) {
     cashChips: number | null;
     cashChipBalances: ChipBalance[] | null;
     diamonds: number | null;
-  }>({ cashChips: null, cashChipBalances: null, diamonds: null });
+    diamondsOpen: boolean;
+  }>({ cashChips: null, cashChipBalances: null, diamonds: null, diamondsOpen: false });
   const generation = useRef(0);
   const reload = useCallback(async () => {
     if (!open) return;
     const current = ++generation.current;
     if (!signedIn) {
-      setTotals({ cashChips: 0, cashChipBalances: [], diamonds: 0 });
+      setTotals({ cashChips: 0, cashChipBalances: [], diamonds: 0, diamondsOpen: false });
       return;
     }
     const [chipResult, diamonds] = await Promise.all([
       organizerChipsApi.mine().then(account => account.balances).catch(() => null),
-      loadDiamondAccount().then(account => totalBalance(account.balances)).catch(() => null),
+      loadDiamondAccount().then(account => ({ total: totalBalance(account.balances), open: account.enabled })).catch(() => null),
     ]);
     if (current === generation.current) {
       setTotals({
         cashChips: chipResult === null ? null : totalBalance(chipResult),
         cashChipBalances: chipResult,
-        diamonds,
+        diamonds: diamonds?.total ?? null,
+        diamondsOpen: diamonds?.open ?? false,
       });
     }
   }, [open, signedIn]);

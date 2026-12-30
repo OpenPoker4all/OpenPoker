@@ -44,8 +44,8 @@ export function Diamonds({ management = false }: { management?: boolean }) {
     <span className="mp-eyebrow">DIAMONDS · MANUAL ORGANIZER APPROVAL</span><h3>{management ? 'Set your Diamond offer' : 'Request Diamonds from your organizer'}</h3>
     <p>Diamonds are separate from Play Money and Cash Chips. Cross-organizer tournaments, trading and prize redemption are not available yet.</p>
     {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
-    {!catalog ? <button className="mp-button mp-button-secondary" disabled={busy} onClick={() => void run(load, '')}>Load Diamonds</button> : !catalog.enabled ? <p>Diamond issuance is not enabled on this installation.</p> : !user || user.is_guest ? <button className="mp-button mp-button-primary" onClick={() => navigate('/login')}>Sign in to manage Diamonds</button> : <>
-      {management ? <form onSubmit={e => { e.preventDefault(); void run(() => request('/offers', { priceCashChips: Number(price) }), 'Your Diamond price is saved. Existing requests keep their agreed price.'); }}>
+    {!catalog ? <button className="mp-button mp-button-secondary" disabled={busy} onClick={() => void run(load, '')}>Load Diamonds</button> : !catalog.enabled && !records.length ? <p>Diamond issuance is not enabled on this installation.</p> : !user || user.is_guest ? <button className="mp-button mp-button-primary" onClick={() => navigate('/login')}>Sign in to manage Diamonds</button> : <>
+      {!catalog.enabled ? <p>Diamond issuance is not enabled on this installation.</p> : management ? <form onSubmit={e => { e.preventDefault(); void run(() => request('/offers', { priceCashChips: Number(price) }), 'Your Diamond price is saved. Existing requests keep their agreed price.'); }}>
         <p>Each approved Diamond burns {cashChips(catalog.issuanceCostCashChips)} from your own wallet. That is the fixed $1 platform supply cost. You then receive the player’s agreed Cash Chip price. There is no 50/50 revenue split.</p>
         <label>Your player price per Diamond, in Cash Chips<input className="admin-input" type="number" inputMode="numeric" min="1" max="9000000000" step="1" required value={price} onChange={e => setPrice(e.target.value)} /></label>
         <button className="mp-button mp-button-primary" disabled={busy}>Save Diamond price</button>
@@ -66,7 +66,7 @@ export function Diamonds({ management = false }: { management?: boolean }) {
       {!records.length && <p>No Diamond requests yet.</p>}
       {records.map(item => <article className="diamond-request" key={item.id}>
         <strong>{management ? item.userName : item.organizerName} · {item.quantity} Diamonds</strong><p>{cashChips(item.totalCashChips)} · {item.state}</p>
-        {item.state === 'requested' && <div className="ow-actions">{(management ? ['approve', 'reject'] : ['cancel']).map(action => <button className="mp-button mp-button-secondary" key={action} disabled={busy} onClick={() => {
+        {item.state === 'requested' && <div className="ow-actions">{(!management ? ['cancel'] : catalog.enabled ? ['approve', 'reject'] : ['reject']).map(action => <button className="mp-button mp-button-secondary" key={action} disabled={busy} onClick={() => {
           if (action === 'approve' && !window.confirm(`Issue ${item.quantity} Diamonds to ${item.userName}? Burn ${cashChips(item.quantity * catalog.issuanceCostCashChips)} from your wallet and receive ${cashChips(item.totalCashChips)} from the player.`)) return;
           void run(() => request(`/requests/${encodeURIComponent(item.id)}/${action}`, {}), action === 'approve' ? 'Approved. Diamonds and Cash Chips settled once.' : 'Request updated. No chips moved.');
         }}>{action === 'approve' ? 'Approve & issue' : action === 'reject' ? 'Reject' : 'Cancel request'}</button>)}</div>}

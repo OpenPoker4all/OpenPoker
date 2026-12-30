@@ -27,7 +27,7 @@ for (const [received,net] of [[1,1],[4,1],[4,4]]) test('a free request and optio
     const payment={id:'${paymentId}',paymentLinkId:'${net===4?'33333333-3333-4333-8333-333333333333':link}',customerReference:reference,status:'paid',test:false,network:'bnb',currencyToken:'USDT',amountBaseUnits:'${net}000100000000000000',amountReceivedBaseUnits:'${received}000000000000000000',transactionId:'fixture-tx',paidAt:new Date().toISOString(),recipientWallet:'fixture-wallet'};
     return Response.json(polling ? {items:[payment]} : {payment});
   }`;
-  const s=await startServer({env:{GGPOKER_USAGE_BILLING:net===4?'enforce':'off',NODE_OPTIONS:'--import=data:text/javascript;base64,'+Buffer.from(mock).toString('base64'),NERVIXPAY_CLUB_MERCHANT_ID:'fixture',NERVIXPAY_CLUB_TOKEN:'fixture',DANGG_CLUB_ENTRY_PUBLISHER_ID:'creator',DANGG_FREE_CLUB_USDT_LINK:link,DANGG_VERIFIED_CLUB_LINKS:JSON.stringify({100:link})}});
+  const s=await startServer({env:{GGPOKER_PAID_CLUB_ENTRY:'on',GGPOKER_USAGE_BILLING:net===4?'enforce':'off',NODE_OPTIONS:'--import=data:text/javascript;base64,'+Buffer.from(mock).toString('base64'),NERVIXPAY_CLUB_MERCHANT_ID:'fixture',NERVIXPAY_CLUB_TOKEN:'fixture',DANGG_CLUB_ENTRY_PUBLISHER_ID:'creator',DANGG_FREE_CLUB_USDT_LINK:link,DANGG_VERIFIED_CLUB_LINKS:JSON.stringify({100:link})}});
   const db=new DatabaseSync(s.dataDir+'/ggpoker.db');let sock;
   db.exec('PRAGMA busy_timeout = 5000');
   try{
@@ -122,7 +122,7 @@ test('the original paid-only club entry still accepts its verified Polygon USDC 
     const db=new DatabaseSync(process.env.GGPOKER_DATA+'/ggpoker.db');const {reference}=db.prepare('select reference from club_entry_orders order by rowid desc limit 1').get();db.close();
     return Response.json({payment:{id:'${paymentId}',paymentLinkId:'${link}',customerReference:reference,status:'paid',test:false,network:'polygon',currencyToken:'USDC',amountBaseUnits:'1000000',amountReceivedBaseUnits:'1000000',transactionId:'paid-only-tx',paidAt:new Date().toISOString(),recipientWallet:'fixture-wallet'}});
   }`;
-  const s=await startServer({env:{NODE_OPTIONS:'--import=data:text/javascript;base64,'+Buffer.from(mock).toString('base64'),NERVIXPAY_CLUB_MERCHANT_ID:'fixture',NERVIXPAY_CLUB_TOKEN:'fixture',DANGG_CLUB_ENTRY_PUBLISHER_ID:'creator',DANGG_VERIFIED_CLUB_LINKS:JSON.stringify({100:link,300:'not-a-payment-id'})}});
+  const s=await startServer({env:{GGPOKER_PAID_CLUB_ENTRY:'on',NODE_OPTIONS:'--import=data:text/javascript;base64,'+Buffer.from(mock).toString('base64'),NERVIXPAY_CLUB_MERCHANT_ID:'fixture',NERVIXPAY_CLUB_TOKEN:'fixture',DANGG_CLUB_ENTRY_PUBLISHER_ID:'creator',DANGG_VERIFIED_CLUB_LINKS:JSON.stringify({100:link,300:'not-a-payment-id'})}});
   const db=new DatabaseSync(s.dataDir+'/ggpoker.db');
   try{
     db.exec(`INSERT INTO organizer_billing_memberships VALUES(2,'organizer',1,'2099-01-01');
@@ -169,7 +169,7 @@ test('an approved self-renewing connection opens paid entry for any club price w
     const db=new DatabaseSync(process.env.GGPOKER_DATA+'/ggpoker.db');const {reference}=db.prepare('select reference from club_entry_orders order by rowid desc limit 1').get();db.close();
     return Response.json({payment:{id:'${paymentId}',paymentLinkId:'${link}',customerReference:reference,status:'paid',test:false,network:'bnb',currencyToken:'USDC',amountBaseUnits:'2250000000000000000',amountReceivedBaseUnits:'2250000000000000000',transactionId:'auto-tx',paidAt:new Date().toISOString(),recipientWallet:'fixture-wallet'}});
   }`;
-  const s=await startServer({env:{NODE_OPTIONS:'--import=data:text/javascript;base64,'+Buffer.from(mock).toString('base64'),NERVIXPAY_CONNECTION_KEY:Buffer.alloc(32,7).toString('base64'),NERVIXPAY_CLUB_MERCHANT_ID:merchant,NERVIXPAY_CLUB_TOKEN:'expired-environment-key',DANGG_CLUB_ENTRY_PUBLISHER_ID:'creator'}});
+  const s=await startServer({env:{GGPOKER_PAID_CLUB_ENTRY:'on',NODE_OPTIONS:'--import=data:text/javascript;base64,'+Buffer.from(mock).toString('base64'),NERVIXPAY_CONNECTION_KEY:Buffer.alloc(32,7).toString('base64'),NERVIXPAY_CLUB_MERCHANT_ID:merchant,NERVIXPAY_CLUB_TOKEN:'expired-environment-key',DANGG_CLUB_ENTRY_PUBLISHER_ID:'creator'}});
   const db=new DatabaseSync(s.dataDir+'/ggpoker.db');db.exec('PRAGMA busy_timeout = 5000');
   const created=()=>existsSync(s.dataDir+'/links.txt')?readFileSync(s.dataDir+'/links.txt','utf8').trim().split('\n'):[];
   try{

@@ -1,3 +1,19 @@
+## Free chips for players
+
+- **Players no longer pay for Cash Chips.** Clubs send them for free. Buying chips, borrowing them for money and asking
+  for a USDT cash-out are closed, and a paid club pass cannot include chips.
+- **Nothing already agreed is lost.** A payment, loan or cash-out that was open before can still be finished or cancelled.
+- **Operators with the right licences** can turn these on for their own server with `GGPOKER_PLAYER_CHIP_SALES=on`.
+
+## Clubs are free to join
+
+- **No club charges for entry.** Paid entry and the 1 USDT verified membership are closed. Every club takes free
+  requests to join, and the organizer still approves them. A fee an organizer saved before is kept, but not charged.
+- **No new Diamonds.** Balances stay. A request still open can be cancelled by the player or rejected by the organizer.
+- **Payments already made still count.** They give the membership or go to refund review as before, and coupons can
+  still be turned into service credits.
+- **Operators:** both are off after this upgrade. `GGPOKER_PAID_CLUB_ENTRY=on` and `GGPOKER_DIAMONDS=on` turn them back on.
+
 ## Fair use of a busy server
 
 - **One player or network can no longer slow the tables for everyone.** API requests, open notification streams and
