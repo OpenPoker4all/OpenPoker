@@ -342,7 +342,7 @@ export function TournamentLobby(props: Props) {
           <section className="tl-col tl-centre">
             <Tabs label="Tournament details" value={centre} onChange={setCentre} tabs={[['info', 'Info'], ['structure', 'Structure'], ['prizes', 'Prize Pool']]} />
             <div className="tl-pane">
-              {centre === 'info' && <InfoPanel t={live} d={d} targetName={satelliteTarget?.name} />}
+              {centre === 'info' && <InfoPanel t={live} d={d} meId={props.meId} targetName={satelliteTarget?.name} />}
               {centre === 'structure' && <StructurePanel d={d} />}
               {centre === 'prizes' && <PrizePanel d={d} chipEconomy={chipEvent} targetName={satelliteTarget?.name} />}
             </div>
