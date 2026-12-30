@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react';
 import { type TournamentDetail } from '../../lib/api';
 import { eventPlayMoney, playMoney, playName, tournamentMoney } from '../../lib/tournamentMoney';
-import { advertisedPrizePool, formatSatelliteTicket, freerollWithoutPool, NO_POOL_TEXT, ordinal, prizeText } from '../../lib/tournamentPrizes';
+import { advertisedPrizePool, formatSatelliteTicket, freerollWithoutPool, NO_POOL_TEXT, placeLabel, prizeText } from '../../lib/tournamentPrizes';
 import { cashChips } from '../../lib/organizer-chips-api';
 import { seatFlag } from '../../lib/seatFlag';
 import { gameRules } from '../../lib/gameRules';
@@ -44,7 +44,7 @@ function LastResult({ t, d, meId, targetName }: { t: any; d: TournamentDetail | 
         <thead><tr><th>Place</th><th>Player</th><th>Prize</th></tr></thead>
         <tbody>
           {last.players.map((p) => <tr key={p.id} className={p.id === meId ? 'me' : ''}>
-            <td>{p.finish || (p.rank ? ordinal(p.rank) : '—')}</td>
+            <td>{p.finish || (p.rank ? placeLabel(p.rank) : '—')}</td>
             <td>{p.isBot && <span className="bot-badge" title="Computer player">BOT</span>}<span translate="no">{p.nick}</span></td>
             <td className={p.payout > 0 || p.ticket ? 'gold' : undefined}>{prize(p)}</td>
           </tr>)}
@@ -117,7 +117,7 @@ export function PrizePanel({ d, chipEconomy = false, targetName }: { d: Tourname
   if (d.tournament.status === 'cancelled') return <p className="tl-empty">{NO_POOL_TEXT}</p>;
   if(d.settledAwards) return <><div className="tl-prize-head"><span>Prize Pool</span><b>{fmt(d.prizePool)}</b><small>Final payouts</small></div>
     <table className="tl-grid"><thead><tr><th>Place</th><th>Player</th><th>Paid</th></tr></thead><tbody>
-      {d.settledAwards.map(p=><tr key={p.id}><td>{p.place==null?'—':ordinal(p.place)}</td><td>{p.nick}</td><td className="gold">{fmt(p.amount)}</td></tr>)}
+      {d.settledAwards.map(p=><tr key={p.id}><td>{p.place==null?'—':placeLabel(p.place)}</td><td>{p.nick}</td><td className="gold">{fmt(p.amount)}</td></tr>)}
     </tbody></table></>;
   return (
     <>
@@ -152,7 +152,7 @@ export function PrizePanel({ d, chipEconomy = false, targetName }: { d: Tourname
       <table className="tl-grid">
         <thead><tr><th>Place</th><th>Prize</th></tr></thead>
         <tbody>
-          {d.payouts.map((p) => <tr key={p.place}><td>{ordinal(p.place)}</td><td className="gold">{p.ticket ? formatSatelliteTicket(p.ticket, targetName) : prizeText(p, fmt)}</td></tr>)}
+          {d.payouts.map((p) => <tr key={p.place}><td>{placeLabel(p.place)}</td><td className="gold">{p.ticket ? formatSatelliteTicket(p.ticket, targetName) : prizeText(p, fmt)}</td></tr>)}
         </tbody>
       </table>
     </>
