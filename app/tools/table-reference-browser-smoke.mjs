@@ -489,6 +489,8 @@ try {
 
   const layouts = {};
   if (!phone) await page.setViewport({ width: viewports[0][0], height: viewports[0][1], deviceScaleFactor: 1, isMobile: !desktop, hasTouch: !desktop });
+  // A page loaded straight on a table address only watches; the buy-in counts once the app is open.
+  await page.goto(`${sandbox.url}/`, { waitUntil: 'domcontentloaded' });
   await page.goto(`${sandbox.url}/#/table/${encodeURIComponent(cash.id)}?buyin=5000&seat=0`, { waitUntil: 'domcontentloaded' });
   if (phone) viewports = [await page.evaluate(() => [innerWidth, innerHeight])];
   await page.waitForSelector('.seat.me', { visible: true });

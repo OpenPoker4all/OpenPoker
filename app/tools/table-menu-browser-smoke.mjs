@@ -40,6 +40,8 @@ try {
       }
     };
   },account.token);
+  // A page loaded straight on a table address only watches; the buy-in counts once the app is open.
+  await page.goto(sandbox.url+'/');
   await page.goto(sandbox.url+'/#/table/'+encodeURIComponent(table.id)+'?buyin=100');
   await page.waitForFunction(()=>typeof window.injectTable==='function');
   await page.waitForSelector('.ls-content:not([inert])');
