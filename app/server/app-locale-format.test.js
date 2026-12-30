@@ -109,3 +109,11 @@ test('changing the language re-renders the open page so numbers reformat at once
   assert.match(app, /function AppContent\(\) \{\n[^\n]*\n  const \{ lang \} = useI18n\(\);/);
   assert.match(app, /\}, \[route, loading, lang\]\);/);
 });
+
+test('the short Play balance unit cannot be translated as a game command', () => {
+  const mobile = readFileSync(join(SRC, 'components/mobile/MobileTopBar.tsx'), 'utf8');
+  const desktop = readFileSync(join(SRC, 'components/AccountRail.tsx'), 'utf8');
+  assert.match(mobile, /<b translate="no"[^>]*>[^<]*\} Play<\/b>/);
+  assert.match(desktop, /<span translate="no"[^>]*>Play<\/span>/);
+  for (const component of [mobile, desktop]) assert.ok(component.includes("t('Play Money')"));
+});
