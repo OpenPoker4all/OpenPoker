@@ -26,7 +26,7 @@
     animation: jackpotChase 1.6s linear infinite;
   }
 
-  .app-header .jackpot-label b { color: #f2d58a; text-shadow: 0 1px 0 #000, 0 0 10px rgba(242, 196, 92, .45); }
+  .app-header .jackpot-label b { white-space: nowrap; color: #f2d58a; text-shadow: 0 1px 0 #000, 0 0 10px rgba(242, 196, 92, .45); }
   .app-header .jackpot-label span {
     display: inline-block; margin-top: 4px; padding: 1px 5px 0; border-radius: 3px; line-height: 11px;
     font-size: 8.5px; letter-spacing: .18em; color: #fff;
@@ -42,7 +42,8 @@
     text-shadow: none; filter: drop-shadow(0 0 8px rgba(255, 200, 80, .4));
   }
 }
-@media (min-width: 761px) and (max-width: 1180px) {
+@media (min-width: 761px) and (max-width: 1400px) {
+  .app-header .jackpot-label b { font-size: 12px; letter-spacing: .5px; }
   .app-header .jackpot-banner { gap: 6px; padding: 0 7px 0 10px; }
   .app-header .jackpot-amount { padding: 2px 6px; }
 }

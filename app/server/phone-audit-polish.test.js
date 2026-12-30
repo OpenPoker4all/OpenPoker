@@ -151,7 +151,7 @@ test('dealer disc steps above or below the board, whichever is shorter, and neve
 test('phone: your win plaque stands right of your hand, and the open chat log ends below the board', () => {
   const css = read('../src/table-phone-layout.css');
   assert.match(css, /\.stage-portrait \.seat\.me \.win-amount \{\n  left: calc\(100% \+ 14px\); right: auto; top: 34%; margin: 0;/);
-  assert.match(css, /\.tchat-log\.chat-log \{ min-height: 56px; max-height: clamp\(56px, calc\(51dvh - 212px\), 210px\); \}/);
+  assert.match(css, /\.tchat-log\.chat-log \{ min-height: 56px; max-height: clamp\(56px, calc\(51dvh - 218px\), 210px\); \}/);
 });
 
 test('all-in showdown: once the pot is paid only winning hands stay face up', async () => {

@@ -2931,11 +2931,12 @@ export class PokerTable {
         rebuyMax: this.tournament.rebuyMax ?? 0,
         reloadVia: this.tournament.reloadVia || 'socket',
         reloadCurrency: this.tournament.reloadCurrency || null,
-        addonOpen: !!this.tournament.addonOpen,
-        addonCost: this.tournament.addonCost ?? 0,
-        // The fee is charged with the cost; the table shows the full price before the purchase.
-        addonFee: this.tournament.addonFee ?? 0,
-        addonChips: this.tournament.addonChips ?? 0,
+        addonOpen: this.tournament.reloadVia === 'socket'
+          ? Number(this.tournament.addonBreakUntil) > Date.now() : !!this.tournament.addonOpen,
+        addonUntil: this.tournament.reloadVia === 'socket' ? this.tournament.addonBreakUntil : undefined,
+        addonCost: this.tournament.reloadVia === 'socket' ? 0 : this.tournament.addonCost ?? 0,
+        addonFee: this.tournament.addonFee ?? this.tournament.addon_fee ?? 0,
+        addonChips: this.tournament.addonChips ?? this.tournament.addon_chips ?? 0,
         nStacks: this.tournament.nStacks ?? 1,
         startingStack: this.tournament.startingStack ?? this.cfg.max_buyin ?? 10000,
         shootoutRound: this.tournament.shootoutRound ?? null,

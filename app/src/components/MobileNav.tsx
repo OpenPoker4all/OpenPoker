@@ -1,8 +1,11 @@
 import { BrowserSurface } from './BrowserSurface';
 import React, { useState } from 'react';
-import { useApp } from '../lib/store';
+import { BRAND_LOGO, useApp } from '../lib/store';
 import { PHONE_MENU_EMBLEM } from '../lib/menuArt';
 import { activeNavKey, PHONE_NAV } from '../lib/phoneNav';
+
+/** The round button is too small for the full wordmark, so the OpenPlayers mark stands in for it. A club's own logo stays. */
+const BRAND_MARK = '/assets/brand/openplayers-monogram.webp';
 
 /**
  * The phone's primary navigation, as on the mobile reference: Poker, Tournaments, a raised round
@@ -30,7 +33,7 @@ export function MobileNav() {
             onClick={() => { if (item.kind === 'glyph') setFlipping(item.key); navigate(item.to); }}
           >
             {item.kind === 'glyph' && <img className={'mobile-nav-emblem' + (flipping === item.key ? ' flip' : '')} src={PHONE_MENU_EMBLEM[item.glyph]} alt="" onAnimationEnd={() => setFlipping(null)} />}
-            {item.kind === 'brand' && <img className="mobile-nav-brand" src={brand.logo} alt="" />}
+            {item.kind === 'brand' && <img className="mobile-nav-brand" src={brand.logo === BRAND_LOGO ? BRAND_MARK : brand.logo} alt="" />}
             <span className="mobile-nav-label">{item.label}</span>
           </button>
         );
