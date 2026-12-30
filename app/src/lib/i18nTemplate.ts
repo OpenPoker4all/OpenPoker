@@ -4,8 +4,8 @@
 
 export type Dictionary = Record<string, Record<string, string>>;
 
-/** A run of digits with grouping or decimal separators: 7, 52.50, 10.000,00, 1,990,334.10. */
-const NUMBER_TOKEN = /\d+(?:[.,]\d+)*/g;
+/** A run of digits with grouping or decimal separators: 7, 52.50, 10.000,00, 1,990,334.10 or digits grouped with nonbreaking spaces. */
+const NUMBER_TOKEN = /\d+(?:[.,\u00a0\u202f]\d+)*/g;
 const PLACEHOLDER = /\{n\}/g;
 
 /** The translation of `text` for `lang`: an exact entry first, then a {n} template. */
