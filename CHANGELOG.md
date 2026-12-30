@@ -1,3 +1,12 @@
+## Back at the table sooner
+
+- **A lost connection costs less time.** When everyone drops at once, for example after a network fault, the server now
+  accepts all the returning players instead of turning many away for up to 15 seconds.
+- **Busy tables stay quick.** Fast Fold, All-in or Fold and Jackpot SNG tables save less often to the disk while you
+  play. Chips, wallets and hands are saved as strictly as before.
+- **For server operators:** the host keeps the images of the three newest releases and removes older ones after a
+  successful rollout. See "Disk headroom" in `deploy/ALWAYS-ON.md` to keep one longer.
+
 ## Safer table links
 
 - **Opening a table link never spends your chips.** A link or bookmark now shows the table first; you choose when to
