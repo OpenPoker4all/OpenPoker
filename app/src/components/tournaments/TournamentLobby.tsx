@@ -197,14 +197,18 @@ function ActionButton({ t, d, meId, registered, busy, onRegister, onUnregister, 
       </div>
     );
   }
+  const exhausted = t.reentry?.remaining === 0;
+  const entryLabel = t.reentry || t.myEntries ? 'Re-enter' : 'Register';
+  const remaining = t.reentry?.remaining;
   const open = d ? d.lateReg.open : t.status === 'registering';
   // The server counts players, not entries: re-entries use no extra seat.
   const full = d ? d.lateReg.full : Number(t.activeEntries ?? t.entrants) >= Number(t.max_players);
   return (
     <div className="tl-actions">
       {t.status === 'running' && <button type="button" className="tl-btn ghost" disabled={busy} onClick={() => onWatch()}>{meId ? 'Watch' : 'Sign in to watch'}</button>}
-      <button type="button" className="tl-btn reg" disabled={busy || !open || full} onClick={onRegister}>
-        {!open ? 'Reg. Closed' : full ? 'Full' : t.entryTicket ? `Use ${t.entryTicket.kind} ticket` : `${t.myEntries ? 'Re-enter' : 'Register'} · ${t.buyin + t.fee ? (t.chip_economy ? cashChips(t.buyin + t.fee) : eventPlayMoney(t, t.buyin + t.fee)) : 'Free'}`}
+      <button type="button" className="tl-btn reg" disabled={busy || !open || full || exhausted} onClick={onRegister}>
+        {exhausted ? (t.reentry_max ? 'No re-entries left' : 'Eliminated') : !open ? 'Reg. Closed' : full ? 'Full' : t.entryTicket ? `Use ${t.entryTicket.kind} ticket` : `${entryLabel} · ${t.buyin + t.fee ? (t.chip_economy ? cashChips(t.buyin + t.fee) : eventPlayMoney(t, t.buyin + t.fee)) : 'Free'}`}
+        {!exhausted && open && !full && remaining > 0 && ` · ${remaining} left`}
       </button>
     </div>
   );
@@ -338,7 +342,7 @@ export function TournamentLobby(props: Props) {
           <section className="tl-col tl-centre">
             <Tabs label="Tournament details" value={centre} onChange={setCentre} tabs={[['info', 'Info'], ['structure', 'Structure'], ['prizes', 'Prize Pool']]} />
             <div className="tl-pane">
-              {centre === 'info' && <InfoPanel t={live} d={d} targetName={satelliteTarget?.name} />}
+              {centre === 'info' && <InfoPanel t={live} d={d} meId={props.meId} targetName={satelliteTarget?.name} />}
               {centre === 'structure' && <StructurePanel d={d} />}
               {centre === 'prizes' && <PrizePanel d={d} chipEconomy={chipEvent} targetName={satelliteTarget?.name} />}
             </div>

@@ -19,6 +19,7 @@ Production values belong in `deploy/.env`, which is never committed. Start from
 | `GGPOKER_DISCONNECT_GRACE_MS` | Seat hold after a dropped connection |
 | `GGPOKER_TRUST_PROXY` | Set to 1 to enable forwarding from the exact peers listed below. |
 | `GGPOKER_TRUSTED_PROXY_IPS` | Comma-separated literal proxy peer IPs; default empty. Pin the immediate Traefik peer and any trusted intermediate proxies before rollout. Each must append its observed peer or replace the header with a verified client address. Missing trust groups public rate limits under the socket peer and blocks forwarded admin requests. |
+| (built in) | API requests: 300 per 10 seconds for a signed-in player, 300 for the visitors of one network together, 1,500 for one network in all. More get HTTP 429 with `Retry-After`. Direct loopback requests are not counted, and neither are forwarded requests from a proxy that is not trusted |
 | `GGPOKER_REGISTER_LIMIT_PER_HOUR` | Accounts one client IP may create per hour (default 5) |
 | `GGPOKER_LOGIN_IP_LIMIT` | Failed sign-ins one client IP may make per 15 minutes, across all accounts (default 30) |
 | `GGPOKER_SERVER_URL` | Desktop shell: use a remote server instead of starting one |

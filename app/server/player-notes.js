@@ -13,6 +13,8 @@ import { NICK_KEY_PREFIX, USER_KEY_PREFIX } from './identity-migrations.js';
 import { normalizeNoteColor } from './player-labels.js';
 
 export const NOTE_MAX = 1000;
+/** Far more people than anyone keeps notes on. */
+export const NOTES_PER_PLAYER = 2000;
 const NICK_MAX = 40;
 const USER_KEY = /^u:(\d{1,12})$/;
 
@@ -35,6 +37,8 @@ export function createPlayerNotes(db, { findSeated }) {
   const listRows = db.prepare('SELECT target, note, color, updated_at FROM player_notes WHERE user_id = ?');
   const upsert = db.prepare(`INSERT INTO player_notes (user_id,target,note,color) VALUES (?,?,?,?)
     ON CONFLICT(user_id,target) DO UPDATE SET note=excluded.note, color=excluded.color, updated_at=datetime('now')`);
+  const noteExists = db.prepare('SELECT 1 FROM player_notes WHERE user_id = ? AND target = ?');
+  const noteCount = db.prepare('SELECT COUNT(*) n FROM player_notes WHERE user_id = ?');
   const remove = db.prepare('DELETE FROM player_notes WHERE user_id = ? AND target = ?');
 
   /** @returns {string | null} the storage key for the note's subject */
@@ -83,6 +87,9 @@ export function createPlayerNotes(db, { findSeated }) {
     if (!text.trim()) {
       remove.run(ownerId, storedKey);
       return { ok: true, deleted: true, key: storedKey };
+    }
+    if (!noteExists.get(ownerId, storedKey) && noteCount.get(ownerId).n >= NOTES_PER_PLAYER) {
+      return { ok: false, error: `You already have ${NOTES_PER_PLAYER} player notes. Delete some to add more.` };
     }
     upsert.run(ownerId, storedKey, text, color);
     return { ok: true, key: storedKey };

@@ -612,6 +612,7 @@ export const GAME_LABEL: Record<string, string> = {
 
 /** GET /api/tournaments/:id — the row plus its payout table (OpenPlayers rule). */
 export interface TournamentDetail {
+  satelliteSeatOutcome?: { status: string; target_tournament_id: string };
   envelopesRemaining?: number;
   highestRemaining?: number;
   tournament: any;
@@ -623,6 +624,8 @@ export interface TournamentDetail {
   finalBlinds?: Blinds | null;
   /** The one winner of a finished event; a satellite with several seats has none. */
   champion?: { id: number; nick: string };
+  /** A repeated event that has reopened: who was paid the last time it finished, and the viewer's own place. */
+  lastResult?: { finishedAt: number; entrants: number; players: { id: number | string; nick: string; rank: number | null; finish?: string; payout: number; ticket?: string; isBot: boolean }[] };
   playersLeft: number | null;
   breaks?: { onBreak: boolean; nextBreakAt: number | null; breakEndsAt: number | null };
   structure: BlindLevel[];

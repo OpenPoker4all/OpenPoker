@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { BOT_STANDINGS_RETENTION_MS, ensureFinalStandings, finalStandings, keepFinalStandings, saveFinalStandings } from './final-standings.js';
+import { BOT_STANDINGS_RETENTION_MS, ensureFinalStandings, finalStandings, keepFinalStandings, lastResult, saveFinalStandings } from './final-standings.js';
 import { openFixtureDb, sleep, startServer } from './test-helpers.js';
 
 function fixture(tournament = {}) {
@@ -85,6 +85,26 @@ test('a repeated event never shows an earlier run, and an unfinished one shows n
   } finally { db.close(); }
 });
 
+test('a reopened event names who was paid last time, and the viewer finds their own place', () => {
+  const db = fixture();
+  try {
+    assert.equal(lastResult(db, event(db)), null, 'a first run has nothing before it');
+    complete(db);
+    saveFinalStandings(db, room(), { winners: [{ id: 1, nick: 'Ana', prize: 700, place: 1 }], now: 1000 });
+    assert.equal(lastResult(db, event(db)), null, 'a finished event shows its own result');
+    db.exec("UPDATE tournaments SET status='registering',run_id='run2'");
+    const places = (viewer) => lastResult(db, event(db), viewer).players.map((p) => [p.rank, p.nick, p.payout]);
+    assert.deepEqual(places(), [[1, 'Ana', 700], [2, 'Bo', 300]]);
+    assert.deepEqual(places(2), [[1, 'Ana', 700], [2, 'Bo', 300]], 'a paid viewer is not listed twice');
+    assert.deepEqual(places(4), [[1, 'Ana', 700], [2, 'Bo', 300], [4, 'Di', 0]]);
+    assert.equal(lastResult(db, event(db)).entrants, 4);
+    complete(db);
+    saveFinalStandings(db, room(), { winners: [{ id: 3, nick: 'Cy', prize: 500, place: 1 }], now: 2000 });
+    db.exec("UPDATE tournaments SET status='running',run_id='run3'");
+    assert.deepEqual(places()[0], [1, 'Cy', 500], 'only the latest run');
+  } finally { db.close(); }
+});
+
 test('an event held for reconciliation is not recorded, and a record that fails never undoes the settlement', (t) => {
   const db = fixture();
   try {
@@ -160,8 +180,17 @@ test('live: a finished event names its champion and field after a restart and af
       db.prepare(`INSERT INTO tournaments(id,name,ruleset,mode,play_money,buyin,fee,entrants,max_players,status,start_at)
         VALUES('old-battle','Old Battle','play_mystery_battle','MYSTERY',1,92,8,18,18,'completed',?)`).run(new Date().toISOString());
     } finally { db.close(); }
-    srv = await startServer({ dataDir });
+    srv = await startServer({ dataDir, env: { GGPOKER_TOURNEY_SCHEDULER_MS: '500' } });
     assert.deepEqual(places(await view()), expected);
+    // The daily event reopens for tomorrow on its own once its results room has closed.
+    let reopened;
+    for (let i = 0; i < 200; i += 1) { reopened = await view(); if (reopened.tournament.status === 'registering') break; await sleep(100); }
+    assert.equal(reopened.tournament.status, 'registering');
+    assert.equal(reopened.champion, undefined);
+    assert.deepEqual(places(reopened.lastResult), [[1, winner.id]], 'the winner was the only one paid');
+    const own = (await srv.get('/api/tournaments/kept', { token: leaver.token })).data;
+    assert.deepEqual(places(own.lastResult), expected, 'the other player also sees their own place');
+    assert.ok(Date.now() - reopened.lastResult.finishedAt < 60_000);
     const battle = (await srv.get('/api/tournaments/old-battle')).data;
     assert.equal(battle.prizePool, 900);
     assert.deepEqual(battle.payouts.map((p) => p.amount), [400, 300, 200]);

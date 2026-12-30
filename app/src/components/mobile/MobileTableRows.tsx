@@ -35,7 +35,7 @@ export function MobileTableRows({ tables, onJoin }: { tables: readonly LobbyTabl
             <span className={'mt-seats' + (t.players >= t.seats ? ' full' : '')}>
               <BrowserSurface />
               <NavGlyph name="people" size={16} />
-              <span>{t.players}{!!t.bots && <small style={{display: 'block', fontSize: 10}}>{t.bots} bot{t.bots === 1 ? '' : 's'}</small>}</span>
+              <span>{t.players}{!!t.bots && <small style={{display: 'block', fontSize: 10}}>{t.bots === 1 ? '1 bot' : `${t.bots} bots`}</small>}</span>
               {t.wait > 0 && <em>+{t.wait}</em>}
             </span>
           </button>

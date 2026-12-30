@@ -37,16 +37,18 @@ export function BreakLeaderboard({ tournamentId, breakUntil, bb, walletKind, bou
     if (!open || !tournamentId) return;
     let live = true;
     setRows(null); setError('');
-    api.tournament(tournamentId)
+    let timer: number;
+    const load = () => api.tournament(tournamentId)
       .then((detail: any) => {
         if (!live) return;
+        setError('');
         setRows(breakLeaderboardRows({ players: detail.players || [], payouts: detail.payouts || [], bb, walletKind, formatMoney: playMoney, bounty }));
       })
-      .catch((e: any) => { if (live) setError(e?.message || 'Could not load the chip counts'); });
-    return () => { live = false; };
-    // Load once per break: a new breakUntil is a new break.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open && breakUntil, tournamentId]);
+      .catch((e: any) => { if (live) setError(e?.message || 'Could not load the chip counts'); })
+      .finally(() => { if (live) timer = window.setTimeout(load, 5000); });
+    void load();
+    return () => { live = false; window.clearTimeout(timer); };
+  }, [open, breakUntil, tournamentId, bb, walletKind, bounty]);
 
   if (!open || !breakUntil) return null;
   const secs = Math.max(0, Math.ceil((breakUntil - now) / 1000));

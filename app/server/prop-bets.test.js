@@ -155,6 +155,82 @@ test('unregistering before the start refunds that player', () => {
   assert.equal(w.props.detail(bet.id).players, 1);
 });
 
+/** Every play chip is either in a wallet or in an open pot. */
+const chips = (w) => [1, 2, 3, 4].reduce((sum, id) => sum + w.balance(id), 0)
+  + w.props.list().reduce((sum, bet) => sum + bet.pot, 0);
+
+test('leaving and joining again pays a new stake each time', () => {
+  const w = world(), bet = lastLonger(w);
+  for (let round = 0; round < 3; round++) {
+    w.props.join(2, bet.id);
+    assert.equal(w.balance(2), 9_500);
+    w.db.prepare('DELETE FROM tourney_regs WHERE user_id = 2').run();
+    if (round % 2) w.props.sweep(); else w.props.withdraw('t1', 2);
+    assert.equal(w.balance(2), 10_000);
+    assert.equal(chips(w), 40_000);
+    w.db.prepare("INSERT INTO tourney_regs VALUES ('t1', 2)").run();
+  }
+  w.props.join(2, bet.id);
+  w.db.prepare("UPDATE tournaments SET status = 'cancelled'").run();
+  w.props.sweep(); w.props.sweep();
+  assert.deepEqual([w.balance(1), w.balance(2)], [10_000, 10_000]);
+});
+
+test('a player who withdraws just before the start is not ranked as a survivor', () => {
+  const w = world(), bet = lastLonger(w);
+  w.props.join(2, bet.id);
+  w.props.join(3, bet.id);
+  w.db.prepare('DELETE FROM tourney_regs WHERE user_id = 3').run();
+  w.props.withdraw('t1', 3);
+  w.db.prepare("UPDATE tournaments SET status = 'running'").run();
+  w.props.sweep();
+  w.props.recordBust('t1', 1, 2);
+  w.props.recordBust('t1', 2, 1);
+  w.db.prepare("UPDATE tournaments SET status = 'completed'").run();
+  w.props.sweep();
+  assert.equal(w.props.detail(bet.id).winnerId, 2);
+  assert.deepEqual([1, 2, 3].map(w.balance), [9_500, 10_500, 10_000]);
+});
+
+test('withdrawals still count while an event is late to start', () => {
+  const w = world(), bet = lastLonger(w);
+  w.props.join(2, bet.id);
+  w.props.join(3, bet.id);
+  w.clock.now = T0 + 40 * MIN;
+  w.props.sweep();
+  assert.equal(w.props.detail(bet.id).status, 'open');
+  assert.throws(() => w.props.join(4, bet.id), /closed/);
+  w.db.prepare('DELETE FROM tourney_regs WHERE user_id = 3').run();
+  w.props.sweep();
+  assert.deepEqual([w.balance(3), w.props.detail(bet.id).players], [10_000, 2]);
+  w.clock.now = T0 + 30 * MIN + 2 * DAY + 1;
+  w.props.sweep();
+  assert.equal(w.props.detail(bet.id).status, 'refunded');
+  assert.equal(chips(w), 40_000);
+});
+
+test('an entry given back after the start leaves the bet; a finished player stays in it', () => {
+  const w = world(), bet = lastLonger(w);
+  w.props.join(2, bet.id);
+  w.props.join(3, bet.id);
+  w.db.prepare("UPDATE tournaments SET status = 'running'").run();
+  w.props.sweep();
+  w.props.recordBust('t1', 2, 3);
+  w.db.prepare('DELETE FROM tourney_regs WHERE user_id IN (2, 3)').run();
+  w.props.withdraw('t1', 2);
+  assert.equal(w.props.detail(bet.id).players, 3, 'a finished player keeps their place');
+  w.props.withdraw('t1', 3);
+  assert.deepEqual([w.balance(3), w.props.detail(bet.id).players], [10_000, 2]);
+  assert.equal(chips(w), 40_000);
+});
+
+test('a stake that cannot be saved leaves no entry behind', () => {
+  const w = world(), bet = lastLonger(w);
+  w.db.exec("CREATE TRIGGER stop BEFORE INSERT ON transactions BEGIN SELECT RAISE(ABORT,'disk'); END");
+  assert.throws(() => w.props.join(2, bet.id), /disk/);
+  assert.equal(w.props.detail(bet.id).players, 1);
+});
+
 const challenge = (w, type, extra = {}) => w.props.create(1, {
   type, amount: 200, maxBettors: 2, goal: type === 'elo' ? 300 : 1_000,
   startAt: T0 + 10 * MIN, endAt: T0 + 10 * MIN + DAY, ...extra,

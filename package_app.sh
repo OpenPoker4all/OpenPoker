@@ -105,7 +105,8 @@ if [[ $local_only == 1 ]]; then
   codesign --verify --deep --strict "OpenPlayers.app"
   echo "Local ad-hoc signature verified; do not distribute."
 else
-  codesign --force --deep --sign "Developer ID Application: Dan Semenescu (3RUJZ24Y76)" "OpenPlayers.app"
+  # While an old and a renewed certificate share this name, give the fingerprint of the one to use.
+  codesign --force --deep --sign "${OPENPOKER_SIGNING_IDENTITY:-Developer ID Application: Dan Semenescu (3RUJZ24Y76)}" "OpenPlayers.app"
   codesign --verify --deep --strict "OpenPlayers.app"
   codesign --verify -R='anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = "3RUJZ24Y76"' "OpenPlayers.app"
   echo "OpenPlayers Developer ID signature verified."

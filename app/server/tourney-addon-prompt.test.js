@@ -11,7 +11,7 @@ const base = { chips: 1500, bb: 20, cost: 1000, fee: 100, breakLeftMs: 90_000 };
 test('the prompt names the chips, their big blinds, the fee and the time left in the break', () => {
   assert.deepEqual(addonPromptText(base, 'PLAY', money), {
     addLine: 'Add 1,500 chips (75 BB) to your stack before play resumes.',
-    fee: '1,100 chips', chips: '1,500', timeLeft: '1:30',
+    fee: '1,100 Play Money', chips: '1,500', timeLeft: '1:30',
   });
 });
 
@@ -21,7 +21,7 @@ test('a USD fee uses the money format; an unknown currency shows no prompt', () 
 });
 
 test('a GG add-on with no separate cost is priced by its fee alone', () => {
-  assert.equal(addonPromptText({ ...base, cost: 0, fee: 1100 }, 'PLAY', money).fee, '1,100 chips');
+  assert.equal(addonPromptText({ ...base, cost: 0, fee: 1100 }, 'PLAY', money).fee, '1,100 Play Money');
 });
 
 test('the time left rounds up to whole seconds and never goes below zero', () => {
@@ -47,7 +47,7 @@ test('the answer is kept per player, tournament and break', () => {
 });
 
 test('the corner pill keeps the chips and the fee apart, in the charged currency', () => {
-  assert.equal(addonPillLabel(1500, 1100, 'PLAY', money), 'Add-on 1,500 chips · Fee 1,100');
+  assert.equal(addonPillLabel(1500, 1100, 'PLAY', money), 'Add-on 1,500 chips · Fee 1,100 Play Money');
   assert.equal(addonPillLabel(1500, 1100, 'USD', money), 'Add-on 1,500 chips · Fee $11.00');
   assert.equal(addonPillLabel(1500, 1100, null, money), null);
 });

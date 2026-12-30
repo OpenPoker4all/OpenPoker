@@ -1,10 +1,64 @@
+## Fair use of a busy server
+
+- **One player or network can no longer slow the tables for everyone.** API requests, open notification streams and
+  saved notes have generous limits, and a connection that stops reading is closed; the app reconnects by itself.
+- **My hands matches the table.** A losing hand that was not shown stays unnamed there too.
+- **Friend requests are announced once,** and the friends list no longer carries account IDs.
+- **Last Longer bets follow the tournament entry.** Unregistering returns the stake and
+  leaves the bet at once, also when an event starts late.
+- **A busy database no longer interrupts the games** when the server saves its release statistics.
+- **For operators:** behind a proxy, set `GGPOKER_TRUST_PROXY` and `GGPOKER_TRUSTED_PROXY_IPS` as before, so that each
+  player is counted under their own address. No migration is needed.
+
+## Back at the table sooner
+
+- **A lost connection costs less time.** When everyone drops at once, for example after a network fault, the server now
+  accepts all the returning players instead of turning many away for up to 15 seconds.
+- **Busy tables stay quick.** Fast Fold, All-in or Fold and Jackpot SNG tables save less often to the disk while you
+  play. Chips, wallets and hands are saved as strictly as before.
+- **An update of the site no longer costs you a bet.** When a cash table closes in the middle of a hand, everyone gets
+  back what they put into it. Before, players were made to fold and could lose those chips.
+
+## A quicker first visit
+
+- **Phone tables are one short list.** Each stake is a single row with its buy-in and a Play button; tap the row to see
+  its tables.
+- **New on a computer? Playing as a guest comes first,** with login right below. Returning players see login as before.
+- **Quick taps count.** A tap right after changing page is no longer lost while the new page fades in.
+- **The first page is much lighter.** Sounds and music download only when they are needed, and Admin pages no longer
+  come with the player app.
+- **A short stack gets one clear Max button** instead of three bet shortcuts that all meant all-in.
+- **The open chat stays off the board** on the smallest phones, and a neighbour's bet no longer covers your hand's name.
+
+## A Mac app for players
+
+- **A download made for players.** The new Mac app opens the live site directly, on Apple silicon and Intel. It
+  carries no game server or demo accounts and cannot use the camera, microphone or location.
+- **It keeps itself up to date.** A new version downloads in the background. Press Update, or it installs the next time
+  you open the app. It never interrupts a hand.
+- **No more blank window.** Without a connection the app says so, keeps trying and opens by itself.
+- **Operators can build their own** with their name, site and certificate. See `desktop/README.md`.
+
 ## Safer table links
 
 - **Opening a table link never spends your chips.** A link or bookmark now shows the table first; you choose when to
   sit down. If you already hold a seat there, you go straight back to it, without the intro in front of your hand.
 - **No more false #1.** A player without a tournament win no longer shows a wins rank.
 - **Typed addresses work.** `/tournaments`, `/casino`, `/support` and other player pages open directly.
+- **A mission names the reward it really pays.** "See a flop 10 times" said 10 Play Money but pays 1,000, and a reward of
+  10 tickets read as one ticket.
 - **An unfinished mission takes you there.** Its button opens the tables or the tournaments instead of a grey "In progress".
+- **Gifts say what they are.** The Welcome Bonus page names its rewards as Play Money, and hand history is called Hand History
+  everywhere.
+- **Tidier computer windows.** A table window keeps its top bar on one line, and the lobby preview shows whole names and
+  stakes. "Pop out" is gone from a table that already has its own window.
+- **Settings speak to screen readers.** Every slider and menu has a name, account pages are announced as pages, and the
+  arrow after the avatar categories now shows the rest.
+- **A table with only bots says so.** Two face-down cards on the table tell you that cards are dealt when you take a seat.
+  The lobby says tables are open around the clock, not running.
+- **Arabic reads stakes the right way round.** "10 / 20" and "6-Max" no longer appear reversed.
+- **More of the site in your language.** The lobby, Casino, My Page, wallet, prop bets and hand history no longer mix in
+  English: 76 more texts in 29 languages. Longer languages fit the lobby again.
 - **Your club badge is back beside your balance**, and the labels on a club's card no longer cover each other.
 
 ## Clubs that open the door

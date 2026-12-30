@@ -7,6 +7,9 @@ import { randomUUID } from 'node:crypto';
 export const WORLD_DOOR_ID = 'bld_dangg';
 export const WORLD_CLAIM_KINDS = Object.freeze(['session_end', 'freeroll_finish', 'freeroll_reg', 'club_salon']);
 
+// Far above what one player can earn.
+export const MAX_CLAIMS_PER_USER = 500;
+
 function fail(message, status = 400, code = 'world_bridge_invalid') {
   throw Object.assign(new Error(message), { status, code });
 }
@@ -59,6 +62,7 @@ export function createWorldBridge({ db, worldOrigin = () => process.env.OPENPLAY
     const existing = db.prepare('SELECT * FROM world_claims WHERE user_id=? AND kind=? AND source_id=?').get(userId, kind, cleanSource);
     const id = existing ? existing.id : randomUUID();
     if (!existing) {
+      if (db.prepare('SELECT COUNT(*) n FROM world_claims WHERE user_id=?').get(userId).n >= MAX_CLAIMS_PER_USER) fail('You have reached the limit of saved visits.', 429, 'world_claims_full');
       db.prepare('INSERT INTO world_claims(id,user_id,kind,source_id,created_at,claimed_at) VALUES (?,?,?,?,?,NULL)')
         .run(id, userId, kind, cleanSource, stamp());
     }

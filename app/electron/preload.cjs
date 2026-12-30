@@ -9,6 +9,8 @@ contextBridge.exposeInMainWorld('ggDesktop', {
   arrange: (mode) => ipcRenderer.invoke('win:arrange', mode),
   // A table window says whether the player must act on it now, so it can be brought to the front.
   tableTurn: (acting) => ipcRenderer.invoke('table:turn', acting === true),
+  // The retry page asks for the page that could not be shown.
+  retry: () => ipcRenderer.invoke('win:retry'),
   updateStatus: () => ipcRenderer.invoke('update:status'),
   applyUpdate: () => ipcRenderer.invoke('update:apply'),
   openGame: (url, title) => ipcRenderer.invoke('game:open', url, title),

@@ -9,7 +9,7 @@ type Slide = { art: string; kicker: string; title: string; sub: string; tab: str
 /** Wordless 3D banners (art 6a–6c); every word on them is live text. */
 function slidesFor(jackpot: number): readonly Slide[] {
   return [
-    { art: 'cash-holdem.webp', kicker: 'Cash games', title: "No-Limit Hold'em", sub: 'Tables running around the clock', tab: 'holdem' },
+    { art: 'cash-holdem.webp', kicker: 'Cash games', title: "No-Limit Hold'em", sub: 'Tables open around the clock', tab: 'holdem' },
     { art: 'cash-plo.webp', kicker: 'Cash games', title: 'Pot-Limit Omaha', sub: 'Four cards. Bigger pots.', tab: 'plo' },
     { art: '/assets/ui/promos/promo-allin.webp', kicker: 'All-in or Fold', title: 'All-in or Fold', sub: 'Shove or fold, nothing in between.', tab: 'aof' },
     { art: 'cash-holdem.webp', kicker: "6+ Hold'em", title: 'Short Deck', sub: 'Flush beats full house. 36-card action.', tab: 'short' },

@@ -318,6 +318,24 @@ export class PokerTable {
   }
 
   /**
+   * The table closes before its hand is over: nobody won, so everyone gets back what they put in, as a
+   * tournament hand does at a restart. Seated players return to their stack at the deal. Returns what is
+   * owed to people who left during the hand, whose seat is already cashed out.
+   */
+  voidHand() {
+    if (!this.handInProgress()) return [];
+    const owed = this.ghosts.filter((g) => !g.isBot).map((g) => ({ id: g.id, sessionId: g.sessionId,
+      amount: g.totalBet + (this.deadAnte?.id === g.id ? this.deadAnte.amount : 0) })).filter((g) => g.amount > 0);
+    for (const { player: p } of this.seats) {
+      if (!p?.inHand) continue;
+      p.stack = this.handStartStack[p.id] ?? p.stack;
+      Object.assign(p, { inHand: false, folded: true, allIn: false, bet: 0, totalBet: 0 });
+    }
+    Object.assign(this, { street: 'idle', actor: null, pot: 0, deadAntePot: 0, ghosts: [], runRound: null, straddleRound: null, flipBurn: null });
+    return owed;
+  }
+
+  /**
    * opts.forfeit (Rush fast-fold departure of a player who already folded): every chip they
    * bet stays in the pot, as for any fold, and the hand history still records their hand.
    */
@@ -338,7 +356,7 @@ export class PokerTable {
       if (!isForfeit) this.retireLeaverBet(p);
       // Keep the departed player's matched chips in the pot instead of losing them with the seat.
       this.ghosts.push({
-        id: p.id, nick: p.nick, bet: p.bet, totalBet: p.totalBet, isBot: !!p.isBot,
+        id: p.id, nick: p.nick, bet: p.bet, totalBet: p.totalBet, isBot: !!p.isBot, sessionId: p.sessionId,
         // The part of the bet still to be answered: a retired bet stands only up to the new price.
         standing: Math.min(p.bet, this.currentBet),
         ...(isForfeit ? { history: { seat: seat.index, stack: p.stack, cards: p.cards } } : {}),
@@ -2913,11 +2931,12 @@ export class PokerTable {
         rebuyMax: this.tournament.rebuyMax ?? 0,
         reloadVia: this.tournament.reloadVia || 'socket',
         reloadCurrency: this.tournament.reloadCurrency || null,
-        addonOpen: !!this.tournament.addonOpen,
-        addonCost: this.tournament.addonCost ?? 0,
-        // The fee is charged with the cost; the table shows the full price before the purchase.
-        addonFee: this.tournament.addonFee ?? 0,
-        addonChips: this.tournament.addonChips ?? 0,
+        addonOpen: this.tournament.reloadVia === 'socket'
+          ? Number(this.tournament.addonBreakUntil) > Date.now() : !!this.tournament.addonOpen,
+        addonUntil: this.tournament.reloadVia === 'socket' ? this.tournament.addonBreakUntil : undefined,
+        addonCost: this.tournament.reloadVia === 'socket' ? 0 : this.tournament.addonCost ?? 0,
+        addonFee: this.tournament.addonFee ?? this.tournament.addon_fee ?? 0,
+        addonChips: this.tournament.addonChips ?? this.tournament.addon_chips ?? 0,
         nStacks: this.tournament.nStacks ?? 1,
         startingStack: this.tournament.startingStack ?? this.cfg.max_buyin ?? 10000,
         shootoutRound: this.tournament.shootoutRound ?? null,

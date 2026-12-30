@@ -265,12 +265,12 @@ export function MyPage() {
     <PageShell activeTop="account">
       {isPhone && <MobileBackBar title={PANE_TITLES[tab] || 'My Page'} onBack={() => setHub(true)} />}
       <div className="mp">
-        <div className="mp-wintabs" role="tablist" aria-label="Account windows">
-          <button type="button" role="tab" aria-selected="true" className="on">My Page</button>
-          <button type="button" role="tab" onClick={() => navigate('/propbet')}>Prop Bet</button>
-          <button type="button" role="tab" onClick={() => navigate('/ocean')}>OpenPlayers Rewards</button>
-          <button type="button" role="tab" onClick={() => navigate('/promotions')}>My Promo</button>
-          <button type="button" role="tab" onClick={() => navigate('/settings')}>Game Settings</button>
+        <div className="mp-wintabs" role="navigation" aria-label="Account windows">
+          <button type="button" aria-current="page" className="on">My Page</button>
+          <button type="button" onClick={() => navigate('/propbet')}>Prop Bet</button>
+          <button type="button" onClick={() => navigate('/ocean')}>OpenPlayers Rewards</button>
+          <button type="button" onClick={() => navigate('/promotions')}>My Promo</button>
+          <button type="button" onClick={() => navigate('/settings')}>Game Settings</button>
           <button type="button" className="mp-close" aria-label="Close My Page" onClick={() => navigate('/')}>✕</button>
         </div>
         <div className="mp-body">
@@ -384,7 +384,7 @@ export function MyPage() {
               {dms.map((d) => (
                 <div key={d.peer_id} className={'list-row dm-thread' + (dmPeer?.peer_id === d.peer_id ? ' on' : '')} onClick={() => openDm(d)} style={{ cursor: 'pointer' }}>
                   <Avatar name={d.nick} size={30} />
-                  <div style={{ flex: 1, minWidth: 0 }}><b style={{ fontSize: 12.5, color: '#eee' }}>{d.nick}</b><div className="muted small dm-last">{d.last}</div></div>
+                  <div style={{ flex: 1, minWidth: 0 }}><b translate="no" style={{ fontSize: 12.5, color: '#eee' }}>{d.nick}</b><div className="muted small dm-last" translate="no">{d.last}</div></div>
                   {d.unread > 0 && <span className="dm-unread">{d.unread}</span>}
                 </div>
               ))}
@@ -398,13 +398,13 @@ export function MyPage() {
               {messages.slice(-8).map((m: any) => (
                 <div key={m.id} className="list-row" style={{ borderRadius: 0 }}>
                   <span style={{ fontSize: 16 }}>💬</span>
-                  <div style={{ flex: 1 }}><b style={{ fontSize: 12, color: '#eee' }}>{m.nick}</b><div className="muted small">{m.message}</div></div>
+                  <div style={{ flex: 1 }}><b translate="no" style={{ fontSize: 12, color: '#eee' }}>{m.nick}</b><div className="muted small" translate="no">{m.message}</div></div>
                 </div>
               ))}
             </div>
             <div className="card">
               {dmPeer ? (<>
-                <div className="panel-title">Chat with {dmPeer.nick}</div>
+                <div className="panel-title">Chat with <span translate="no">{dmPeer.nick}</span></div>
                 <div className="dm-log">
                   {dmView.hasEarlier && (
                     <button type="button" className="btn btn-ghost btn-sm" style={{ alignSelf: 'center', flexShrink: 0, marginBottom: 6 }}
@@ -414,7 +414,7 @@ export function MyPage() {
                   )}
                   {dmThread.map((m) => (
                     <div key={m.id} className={'dm-bubble' + (m.from_id === user?.id ? ' me' : '')}>
-                      <span>{m.body}</span><small>{localClock(m.created_at)}</small>
+                      <span translate="no">{m.body}</span><small>{localClock(m.created_at)}</small>
                     </div>
                   ))}
                   {!dmThread.length && <div className="muted small">No messages yet.</div>}
@@ -453,7 +453,7 @@ export function MyPage() {
                 <div className="panel-title">Friend requests</div>
                 {friendReqs.incoming.map((r: any) => (
                   <div key={r.id} className="host-row">
-                    <div><b>{r.nick}</b><span>wants to be friends</span></div>
+                    <div><b translate="no">{r.nick}</b><span>wants to be friends</span></div>
                     <button className="btn btn-gold btn-sm" onClick={async () => { await api.respondFriendRequest(r.id, 'accept'); await loadFriendReqs(); const x = await fetch('/api/friends', { headers: { authorization: `Bearer ${localStorage.getItem('ggpoker.token')}` } }).then((q) => q.json()); setFriends(x.friends || []); toast({ kind: 'success', title: 'Friend added', body: r.nick }); }}>Accept</button>
                     <button className="btn btn-ghost btn-sm" onClick={async () => { await api.respondFriendRequest(r.id, 'decline'); await loadFriendReqs(); }}>Decline</button>
                   </div>
@@ -466,7 +466,7 @@ export function MyPage() {
                   <div className="row">
                     <Avatar name={f.nick} src={f.avatar} size={40} />
                     <div>
-                      <div className="row"><b style={{ color: '#eee' }}>{f.nick}</b><span style={{ width: 7, height: 7, borderRadius: '50%', background: f.online ? '#48d17a' : '#555', display: 'inline-block' }} /></div>
+                      <div className="row"><b translate="no" style={{ color: '#eee' }}>{f.nick}</b><span style={{ width: 7, height: 7, borderRadius: '50%', background: f.online ? '#48d17a' : '#555', display: 'inline-block' }} /></div>
                       <div className="muted small">VIP {f.vip_level} · {f.online ? 'At a table' : 'Offline'}</div>
                     </div>
                   </div>
@@ -544,7 +544,7 @@ export function MyPage() {
               <tbody>
                 {leaders.slice(0, 20).map((l) => (
                   <tr key={l.rank} style={l.nick === user?.nick ? { background: '#2a2311' } : undefined}>
-                    <td>{l.rank}</td><td><div className="row"><Avatar name={l.nick} src={l.avatar} size={22} />{l.nick}</div></td>
+                    <td>{l.rank}</td><td><div className="row"><Avatar name={l.nick} src={l.avatar} size={22} /><span translate="no">{l.nick}</span></div></td>
                     <td>VIP {l.vip_level}</td><td className="gold">{l.vip_points.toLocaleString(appLocale())}</td>
                   </tr>
                 ))}

@@ -16,6 +16,8 @@ type Props = {
   /** The server's clock, for the time left on a deal vote. */
   serverNow?: number;
   onNotice?: (title: string, body: string, kind?: 'info' | 'error' | 'success') => void;
+  /** Legacy managed tournaments still sell add-ons through the table socket. */
+  onSocketAddon?: (key: string) => void;
 };
 
 /**
@@ -26,7 +28,7 @@ type Props = {
  * - Generalized MTT Final Table ICM Deal / Chop panel
  * - Featured Final Table stack-order seat picker
  */
-export function MttTableControls({ tournament, me, seats, userId, walletKind, serverNow, onNotice }: Props) {
+export function MttTableControls({ tournament, me, seats, userId, walletKind, serverNow, onNotice, onSocketAddon }: Props) {
   const [busy, setBusy] = useState<string | null>(null);
   // A top-up keeps its key until the server has answered it, so a retry after a lost response
   // is the same purchase, not a second one.
@@ -42,10 +44,12 @@ export function MttTableControls({ tournament, me, seats, userId, walletKind, se
   const addonPrice = (Number(tournament.addonCost) || 0) + (Number(tournament.addonFee) || 0);
   const addonLabel = addonPillLabel(Number(tournament.addonChips), addonPrice, tournament.reloadCurrency, playMoney);
   const canRebuy = ggReloads && rebuyPrice != null && !!tournament.rebuyOpen && Number(me.stack) <= Number(tournament.startingStack || 10_000);
-  const canAddon = ggReloads && addonLabel != null && addonPillOpen({
+  const socketReloads = tournament.reloadVia === 'socket';
+  const addonUntil = socketReloads ? tournament.addonUntil : tournament.breakUntil;
+  const canAddon = addonLabel != null && (ggReloads || (socketReloads && !!onSocketAddon)) && addonPillOpen({
     addonOpen: !!tournament.addonOpen, addonTaken: !!me.addonTaken, chips: Number(tournament.addonChips) || 0,
     stack: (Number(me.stack) || 0) + (Number(me.pendingChips) || 0),
-    breakUntil: Number(tournament.breakUntil) || null, now: typeof serverNow === 'number' ? serverNow : Date.now(),
+    breakUntil: Number(addonUntil) || null, now: typeof serverNow === 'number' ? serverNow : Date.now(),
   });
   // A busted player's button answers the same offer as the prompt (charged once); any other
   // rebuy is a deliberate top-up of its own. The add-on is one decision per break.
@@ -64,7 +68,7 @@ export function MttTableControls({ tournament, me, seats, userId, walletKind, se
       throw e;
     }
   };
-  const addonKey = `break-${Number(tournament.breakUntil) || 0}`;
+  const addonKey = `break-${Number(addonUntil) || 0}`;
   const reserves = Number(me.reserveStacks) || 0;
   const deal = tournament.deal;
   const showDeal = !tournament.goDealAvailable && (tournament.dealAvailable || deal?.phase === 'proposing' || deal?.dealMade);
@@ -109,7 +113,8 @@ export function MttTableControls({ tournament, me, seats, userId, walletKind, se
             type="button"
             className="mtt-ctrl-btn tone-gold"
             disabled={busy !== null}
-            onClick={() => void run('addon', () => api.tournamentAddon(id, addonKey), `Add-On added (+${Number(tournament.addonChips).toLocaleString(appLocale())} chips)`)}
+            onClick={() => socketReloads ? onSocketAddon?.(addonKey)
+              : void run('addon', () => api.tournamentAddon(id, addonKey), `Add-On added (+${Number(tournament.addonChips).toLocaleString(appLocale())} chips)`)}
           >
             {busy === 'addon' ? 'Adding…' : addonLabel}
           </button>

@@ -9,6 +9,8 @@
 // Every stake, refund and payout carries a unique ledger reference, so a sweep that
 // runs twice (or a crash between steps) never pays twice.
 
+import { writeTogether } from './write-groups.js';
+
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 
@@ -83,6 +85,9 @@ export function createPropBets({ db, ledger, now = Date.now }) {
       );
       CREATE INDEX IF NOT EXISTS prop_bets_status ON prop_bets(status, start_at);
     `);
+    if (!db.prepare('PRAGMA table_info(prop_bet_entries)').all().some((c) => c.name === 'attempt')) {
+      db.exec('ALTER TABLE prop_bet_entries ADD COLUMN attempt INTEGER NOT NULL DEFAULT 1');
+    }
   };
 
   const getBet = (id) => db.prepare('SELECT * FROM prop_bets WHERE id = ?').get(Number(id));
@@ -98,19 +103,46 @@ export function createPropBets({ db, ledger, now = Date.now }) {
     if (balance < amount) fail('Not enough balance for this stake');
   };
 
-  const pay = (bet, userId, amount, what) => {
+  // A player who left and joined again has a new attempt, so the second stake is a payment of its own.
+  const pay = (bet, userId, amount, what, attempt = 1) => {
     if (amount === 0) return;
     ledger(userId, amount < 0 ? 'propbet_stake' : `propbet_${what}`, amount,
-      `Prop bet #${bet.id} ${PROP_LABEL[bet.type]} — ${what}`, `propbet:${bet.id}:${userId}:${what}`);
+      `Prop bet #${bet.id} ${PROP_LABEL[bet.type]} — ${what}`,
+      `propbet:${bet.id}:${userId}:${what}${attempt > 1 ? `:${attempt}` : ''}`);
   };
+  const nextAttempt = (bet, userId) => 1 + db.prepare(`SELECT COUNT(*) n FROM transactions
+    WHERE user_id = ? AND kind = 'propbet_refund' AND (reference = ? OR reference LIKE ?)`)
+    .get(userId, `propbet:${bet.id}:${userId}:refund`, `propbet:${bet.id}:${userId}:refund:%`).n;
 
   const setStatus = (bet, status, winnerId = null) => {
     db.prepare('UPDATE prop_bets SET status = ?, winner_id = ? WHERE id = ?').run(status, winnerId, bet.id);
   };
 
   const refundAll = (bet) => {
-    for (const e of entriesOf(bet.id)) pay(bet, e.user_id, e.stake, 'refund');
+    for (const e of entriesOf(bet.id)) pay(bet, e.user_id, e.stake, 'refund', e.attempt);
     setStatus(bet, 'refunded');
+  };
+
+  /**
+   * A player whose tournament entry was withdrawn or refunded leaves its Last Longers with their stake.
+   * A finished player also has no entry any more, but keeps their place in the bet.
+   */
+  const removeWithdrawn = (bet, entry) => {
+    if (entry.out_seq != null || isRegistered(bet.tournament_id, entry.user_id)) return;
+    if (entry.side === 'creator') return refundAll(bet);
+    pay(bet, entry.user_id, entry.stake, 'refund', entry.attempt);
+    db.prepare('DELETE FROM prop_bet_entries WHERE bet_id = ? AND user_id = ?').run(bet.id, entry.user_id);
+  };
+
+  /** Call right after a tournament entry is given back, so the player cannot stay in as a survivor. */
+  const withdraw = (tournamentId, userId) => {
+    for (const bet of db.prepare(`SELECT * FROM prop_bets WHERE type = 'last_longer' AND tournament_id = ?
+      AND status IN ('open','running')`).all(String(tournamentId))) {
+      const entry = entriesOf(bet.id).find((e) => e.user_id === userId);
+      if (!entry) continue;
+      removeWithdrawn(bet, entry);
+      if (bet.status === 'running' && getBet(bet.id).status === 'running' && entriesOf(bet.id).length < 2) refundAll(bet);
+    }
   };
 
   // ---------- create / join ----------
@@ -169,9 +201,10 @@ export function createPropBets({ db, ledger, now = Date.now }) {
     if (bet.type === 'last_longer' && !isRegistered(bet.tournament_id, userId)) fail('Register to this tournament first to join its Last Longer');
     if (bettorsOf(bet.id).length >= bet.max_bettors) fail('This prop bet is full');
     requireFunds(userId, bet.amount);
-    db.prepare('INSERT INTO prop_bet_entries (bet_id,user_id,side,stake,joined_at) VALUES (?,?,?,?,?)')
-      .run(bet.id, userId, 'bettor', bet.amount, now());
-    pay(bet, userId, -bet.amount, 'stake');
+    const attempt = nextAttempt(bet, userId);
+    db.prepare('INSERT INTO prop_bet_entries (bet_id,user_id,side,stake,joined_at,attempt) VALUES (?,?,?,?,?,?)')
+      .run(bet.id, userId, 'bettor', bet.amount, now(), attempt);
+    pay(bet, userId, -bet.amount, 'stake', attempt);
     return detail(bet.id);
   };
 
@@ -193,14 +226,11 @@ export function createPropBets({ db, ledger, now = Date.now }) {
   const settleLastLonger = (bet) => {
     const t = tournament(bet.tournament_id);
     if (bet.status === 'open') {
-      const started = !t || t.status !== 'registering' || now() >= bet.start_at;
-      if (!started) {
-        // Players who unregistered from the tournament leave the bet with their stake.
+      // An event that starts late still takes withdrawals, so the bet waits for it (joining is closed).
+      if (t?.status === 'registering' && now() - bet.start_at <= LAST_LONGER_EXPIRY_MS) {
         for (const e of entriesOf(bet.id)) {
-          if (isRegistered(bet.tournament_id, e.user_id)) continue;
-          if (e.side === 'creator') return refundAll(bet);
-          pay(bet, e.user_id, e.stake, 'refund');
-          db.prepare('DELETE FROM prop_bet_entries WHERE bet_id = ? AND user_id = ?').run(bet.id, e.user_id);
+          removeWithdrawn(bet, e);
+          if (getBet(bet.id).status !== 'open') return;
         }
         return;
       }
@@ -328,7 +358,13 @@ export function createPropBets({ db, ledger, now = Date.now }) {
     .filter((t) => parseTime(t.start_at) - now() >= PROP_BET_RULES.last_longer.minLeadMs)
     .map((t) => ({ id: t.id, name: t.name, startAt: parseTime(t.start_at), buyin: t.buyin }));
 
-  return { ensureSchema, create, join, recordBust, sweep, detail, list, eligibleTournaments };
+  return {
+    ensureSchema, withdraw, recordBust,
+    // An entry and its stake are saved together or not at all.
+    create: (...args) => writeTogether(db, () => create(...args)),
+    join: (...args) => writeTogether(db, () => join(...args)),
+    sweep, detail, list, eligibleTournaments,
+  };
 }
 
 const PROP_LABEL = { last_longer: 'Last Longer', bankroll: 'Bankroll Challenge', elo: 'ELO Challenge' };

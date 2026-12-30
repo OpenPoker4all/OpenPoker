@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>No connection</title>
+<style>
+  html, body { height: 100%; margin: 0; }
+  body { display: grid; place-items: center; background: #0a0a0b; color: #f2f2f3; font: 16px/1.5 -apple-system, BlinkMacSystemFont, sans-serif; -webkit-app-region: drag; user-select: none; }
+  main { max-width: 26rem; padding: 2rem; text-align: center; }
+  h1 { margin: 0 0 .5rem; font-size: 1.5rem; }
+  p { margin: 0 0 1.5rem; color: #b4b4ba; }
+  button { -webkit-app-region: no-drag; min-height: 44px; padding: 0 1.5rem; border: 1px solid #55555c; border-radius: 8px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+  button.primary { border-color: #f2f2f3; background: #f2f2f3; color: #0a0a0b; }
+  button:focus-visible { outline: 3px solid #5b9dff; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Can’t reach the tables</h1>
+  <p role="status">Check your internet connection. The app keeps trying and opens by itself when the connection is back.</p>
+  <button class="primary" id="retry" type="button" autofocus>Try again</button>
+  <button id="close" type="button">Close</button>
+</main>
+<script>
+  // The app remembers which page failed, so this page never handles an address.
+  const retry = () => window.ggDesktop?.retry();
+  document.getElementById('retry').addEventListener('click', retry);
+  document.getElementById('close').addEventListener('click', () => window.ggDesktop?.close());
+  window.addEventListener('online', retry);
+  setTimeout(retry, 15000);
+</script>
+</body>
+</html>
