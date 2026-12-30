@@ -4638,7 +4638,7 @@ const server = http.createServer(async (req, res) => {
       // Funded rotation bots stay labelled as bots in finished standings (public flip-public-rotation).
       const lobbyPlayers = (finished ? finished.map(p=>({...p,isBot:!!p.isBot||rotation.isBot(p.id),country:countryOf.get(p.id)?.country || '',
         ...(p.ticket && t.target_tournament_id ? {targetTournamentId:t.target_tournament_id} : {})})) : lobby.players).map(p=>({...p,entryCount:counts.get(p.id)||1,
-        ...(bountyMode(t) && t.mode==='BOUNTY' ? {bounty:p.finished && t.ruleset==='play_holdem_pko' ? p.bounty ?? 0 : p.isBot && !rotation.isBot(p.id)?0:room?bounties.head(t,p.id):bountyPart(t)} : {})}));
+        ...(bountyMode(t) && t.mode==='BOUNTY' ? {bounty:p.finished && p.bounty != null ? p.bounty : p.isBot && !rotation.isBot(p.id)?0:room?bounties.head(t,p.id):bountyPart(t)} : {})}));
       const boundedInt=(value,fallback,min,max)=>Number.isSafeInteger(Number(value)) && value!=null
         ? Math.max(min,Math.min(max,Number(value))) : fallback;
       const offset=boundedInt(url.searchParams.get('playersOffset'),0,0,Number.MAX_SAFE_INTEGER);

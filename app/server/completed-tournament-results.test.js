@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
+import { startServer, openFixtureDb } from './test-helpers.js';
 import { completedTargetStackResults, completedTournamentResults } from './completed-tournament-results.js';
 
 function fixture() {
@@ -110,4 +111,21 @@ test('completed knockout standings show earned credits for this run including th
     const rows = completedTournamentResults(db, {id:'cup', mode:'BOUNTY', entrants:2, start_at:'2026-01-01'});
     assert.deepEqual(rows.map(p => [p.id, p.bounty, p.payout]), [[1,1000,1500],[2,0,0]]);
   } finally { db.close(); }
+});
+
+test('completed legacy bounty detail returns earned credits including zero', async () => {
+  const srv = await startServer();
+  const db = openFixtureDb(srv.dataDir);
+  try {
+    const { id } = db.prepare('SELECT id FROM tournaments LIMIT 1').get();
+    db.prepare(`UPDATE tournaments SET status='completed', mode='BOUNTY', ruleset='', payout_curve='',
+      start_at='2025-01-01', chip_economy=0, entrants=2, buyin=1000, bounty=500 WHERE id=?`).run(id);
+    const credit = db.prepare(`INSERT INTO transactions(user_id,kind,currency,amount,balance_after,memo,tournament_id)
+      VALUES (?,?,'PLAY',?,0,?,?)`);
+    credit.run(1, 'bounty', 1000, '', id);
+    credit.run(2, 'tourney_payout', 0, 'Cup — finished 2nd', id);
+    credit.run(1, 'tourney_win', 1500, 'Cup', id);
+    const detail = await srv.get('/api/tournaments/' + id);
+    assert.deepEqual(detail.data.players.map(p => [p.id, p.bounty]), [[1, 1000], [2, 0]]);
+  } finally { db.close(); await srv.stop(); }
 });
