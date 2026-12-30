@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const { URL: NodeURL } = require('node:url');
 const { LIVE_URL, readLocalVersion, isOutdated, readMode, writeMode, fetchLiveVersion } = require('./update.cjs');
 const { profilePath } = require('./profile.cjs');
-const { readPlayerBuild, createShellUpdater, isUnavailable } = require('./release.cjs');
+const { readPlayerBuild, createShellUpdater, isUnavailable, offlinePageUrl } = require('./release.cjs');
 const {
   isAllowedAppUrl,
   isAllowedFrameUrl,
@@ -475,7 +475,7 @@ app.on('web-contents-created', (_event, contents) => {
     const showOffline = (failure) => {
       if (contents.isDestroyed() || !isUnavailable({ ...failure, appUrl: URL })) return;
       unavailablePages.set(contents, failure.url);
-      contents.loadFile(path.join(__dirname, 'offline.html')).catch(() => {});
+      contents.loadURL(offlinePageUrl()).catch(() => {});
     };
     contents.on('did-fail-load', (_e, errorCode, _desc, url, isMainFrame) => showOffline({ url, isMainFrame, errorCode }));
     contents.on('did-navigate', (_e, url, httpStatus) => showOffline({ url, httpStatus }));
@@ -507,7 +507,18 @@ async function offerApplicationsFolder() {
     defaultId: 0,
     cancelId: 1,
   });
-  if (response === 0) app.moveToApplicationsFolder();
+  if (response === 0) {
+    app.moveToApplicationsFolder({
+      conflictHandler: (conflict) => conflict === 'exists' && dialog.showMessageBoxSync(win, {
+        type: 'warning',
+        message: `${APP_NAME} is already in your Applications folder. Replace it?`,
+        detail: 'The copy that is there now moves to the Trash.',
+        buttons: ['Replace', 'Keep the old one'],
+        defaultId: 1,
+        cancelId: 1,
+      }) === 0,
+    });
+  }
   else fs.writeFileSync(asked, '');
 }
 

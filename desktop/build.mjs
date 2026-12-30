@@ -143,7 +143,7 @@ const [folder] = await packager({
     // Language packs are data, sealed by the framework's signature; signing each one is 100s of needless calls.
     ignore: (file) => file.endsWith('.pak'),
     // JavaScript compilation is all the app may do beyond the hardened runtime. A test build has no
-    // team, so it must also be allowed to load its own framework. codesign rejects comments in these files.
+    // team, so it must also be allowed to load its own framework.
     optionsForFile: () => ({
       hardenedRuntime: true,
       entitlements: path.join(HERE, signed ? 'entitlements.plist' : 'entitlements.unsigned.plist'),
@@ -171,7 +171,7 @@ if (signed) {
   const volume = fs.mkdtempSync(path.join(os.tmpdir(), 'player-app-dmg-'));
   run('ditto', [app, path.join(volume, `${productName}.app`)]);
   fs.symlinkSync('/Applications', path.join(volume, 'Applications'));
-  run('hdiutil', ['create', '-volname', productName, '-srcfolder', volume, '-fs', 'HFS+', '-format', 'ULFO', '-ov', dmg]);
+  run('hdiutil', ['create', '-volname', productName, '-srcfolder', volume, '-fs', 'HFS+', '-format', 'ULMO', '-ov', dmg]);
   run('codesign', ['--sign', signingIdentity, '--timestamp', dmg]);
   if (options.notarize) {
     notarize(dmg);

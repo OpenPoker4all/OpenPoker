@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { compileFunction } from 'node:vm';
 
 const require = createRequire(import.meta.url);
-const { readPlayerBuild, createShellUpdater, isUnavailable } = require('../electron/release.cjs');
+const { readPlayerBuild, createShellUpdater, isUnavailable, offlinePageUrl } = require('../electron/release.cjs');
 const { applyAppCspHeaders } = require('../electron/origin.cjs');
 const { profilePath } = require('../electron/profile.cjs');
 const LIVE = 'https://club.example';
@@ -36,8 +36,7 @@ function start(manifest, env = {}) {
   const contents = Object.assign(new EventEmitter(), {
     setWindowOpenHandler(handler) { this.open = handler; }, isDestroyed: () => false,
     session: { setPermissionRequestHandler() {} }, loaded: [],
-    async loadFile(file) { this.loaded.push(path.basename(file)); },
-    async loadURL(url) { this.loaded.push(url); },
+    async loadURL(url) { this.loaded.push(url === offlinePageUrl() ? 'retry page' : url); },
   });
   app.emit('web-contents-created', {}, contents);
   return { handlers, contents };
@@ -74,7 +73,7 @@ test('a page that cannot load is replaced by the retry page', () => {
   handlers['win:retry']({ sender: contents });
   handlers['win:retry']({ sender: contents });
   contents.emit('did-navigate', {}, `${LIVE}/#/lobby`, 502);
-  assert.deepEqual(contents.loaded, ['offline.html', `${LIVE}/`, 'offline.html'], 'one retry per failure');
+  assert.deepEqual(contents.loaded, ['retry page', `${LIVE}/`, 'retry page'], 'one retry per failure');
   contents.emit('did-fail-load', {}, -3, 'aborted', `${LIVE}/`, true);
   contents.emit('did-fail-load', {}, -106, 'offline', `${LIVE}/frame`, false);
   contents.emit('did-navigate', {}, `${LIVE}/`, 200);
@@ -86,7 +85,7 @@ test('only failures of the app itself count as unavailable', () => {
   assert.equal(isUnavailable({ ...page, httpStatus: 404 }), true, 'the proxy while the site restarts');
   assert.equal(isUnavailable({ ...page, httpStatus: 304 }), false);
   assert.equal(isUnavailable({ ...page, url: 'https://elsewhere.example/', errorCode: -106 }), false);
-  assert.equal(isUnavailable({ ...page, url: 'file:///offline.html', errorCode: -6 }), false, 'the retry page never replaces itself');
+  assert.equal(isUnavailable({ ...page, url: offlinePageUrl(), errorCode: -6 }), false, 'the retry page never replaces itself');
 });
 
 test('an update downloads once, waits for the player and then restarts', () => {

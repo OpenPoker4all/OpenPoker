@@ -1,6 +1,8 @@
 // The downloadable player app: a small signed shell that opens its operator's site and updates itself.
 // desktop/build.mjs marks it in its package.json. Without the mark this is a developer copy, which
 // runs its own server.
+const fs = require('node:fs');
+const path = require('node:path');
 const { isAllowedAppUrl } = require('./origin.cjs');
 
 const UPDATE_CHECK_MS = 4 * 60 * 60 * 1000;
@@ -79,4 +81,9 @@ function isUnavailable({ url, appUrl, isMainFrame = true, errorCode = 0, httpSta
   return (errorCode !== 0 && errorCode !== -3) || httpStatus === 404 || httpStatus >= 500;
 }
 
-module.exports = { UPDATE_CHECK_MS, readPlayerBuild, createShellUpdater, isUnavailable };
+/** The retry page as an address of its own: a player build gives file: pages no access to the app archive. */
+function offlinePageUrl() {
+  return `data:text/html;charset=utf-8;base64,${fs.readFileSync(path.join(__dirname, 'offline.html')).toString('base64')}`;
+}
+
+module.exports = { offlinePageUrl, UPDATE_CHECK_MS, readPlayerBuild, createShellUpdater, isUnavailable };
