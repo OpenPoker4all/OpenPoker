@@ -6,6 +6,14 @@
 - **Typed addresses work.** `/tournaments`, `/casino`, `/support` and other player pages open directly.
 - **Your club badge is back beside your balance**, and the labels on a club's card no longer cover each other.
 
+## Clubs that open the door
+
+- **A club page shows you the way in.** Visitors see "Request to join" on every table and event instead of a refusal.
+  Members can now open the club's own tournaments from its page.
+- **No more empty table.** If you cannot sit down yet, for example without enough chips, you watch the table and see why.
+- **Each Organizer section opens on its own content.** The first-game checklist stays on Overview, with one line about
+  the next step elsewhere. Transfer forms have clear labels.
+
 ## Your first hosted game, in your language
 
 - **The Organizer checklist, the Creator journey and the new table buttons** now read in all 29 other app languages.

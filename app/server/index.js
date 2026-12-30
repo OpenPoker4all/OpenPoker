@@ -1619,8 +1619,16 @@ function postDealerLine(tableId, text, key) {
   try { chatService.addSystemLine(tableId, text, { key }); } catch (e) { console.error('dealer line', e); }
 }
 
+/** A club's page lists its Cash Chip events, so its members may open them. Entry still takes a ticket. */
+function clubMemberMayView(id, userId) {
+  const t = db.prepare(`SELECT t.owner_id FROM tournaments t JOIN organizer_club_profiles c ON c.owner_id=t.owner_id
+    WHERE t.id=? AND t.private=1 AND t.enabled=1 AND t.chip_economy=1 AND COALESCE(t.play_money,0)=0`).get(id);
+  return !!t && organizerClubs.canEnter(t.owner_id, userId);
+}
+
 function canViewTournament(id, userId) {
   const uid = userId ?? null;
+  if (uid !== null && clubMemberMayView(id, uid)) return true;
   return !!db.prepare(`SELECT 1 FROM tournaments t WHERE t.id=? AND
     (COALESCE(t.private,0)=0 OR t.owner_id=?
       OR EXISTS (SELECT 1 FROM tourney_regs r WHERE r.tournament_id=t.id AND r.user_id=?)
@@ -3716,7 +3724,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/tenant' && req.method === 'GET') {
       res.setHeader('Cache-Control', 'private, no-store');
-      const attachManagementPlugins = (casino) => {
+      const attachManagementPlugins = (casino, viewerId) => {
         if (!casino?.active) return casino;
         try {
           const plugins = new Map((casino.plugins || []).map((plugin) => [plugin.id, plugin]));
@@ -3724,13 +3732,13 @@ const server = http.createServer(async (req, res) => {
           if (String(casino.ownerId) === process.env.GAMINGO_CATALOG_ORGANIZER_ID && getSetting('gamingo_fun_installed_' + casino.ownerId, false) === true) {
             plugins.set('gamingo-fun', { id: 'gamingo-fun', name: 'Gamingo Slots', summary: 'Open Slots for free Play Money demos.', category: 'Play Money' });
           }
-          return { ...casino, plugins: [...plugins.values()] };
+          return { ...casino, viewerCanPlay: viewerId !== null && organizerClubs.canEnter(casino.ownerId, viewerId), plugins: [...plugins.values()] };
         } catch { return casino; }
       };
       const viewerId = userByToken(tokenFrom(req))?.id ?? null;
       const requestedSlug = url.searchParams.get('slug');
       if (requestedSlug) {
-        const casino = attachManagementPlugins(tenantSubdomains.resolveCasinoBySlug(requestedSlug, { viewerId }));
+        const casino = attachManagementPlugins(tenantSubdomains.resolveCasinoBySlug(requestedSlug, { viewerId }), viewerId);
         const normalized = String(requestedSlug).trim().toLowerCase();
         return json(res, 200, {
           kind: 'casino',
@@ -3742,7 +3750,7 @@ const server = http.createServer(async (req, res) => {
       }
       const parsed = parseTenantHost(req.headers.host, tenantSubdomains.baseDomain);
       if (parsed.kind === 'casino' && parsed.subdomain) {
-        const casino = attachManagementPlugins(tenantSubdomains.resolveCasinoBySlug(parsed.subdomain, { viewerId }));
+        const casino = attachManagementPlugins(tenantSubdomains.resolveCasinoBySlug(parsed.subdomain, { viewerId }), viewerId);
         return json(res, 200, {
           kind: 'casino',
           baseDomain: parsed.baseDomain,
@@ -7227,7 +7235,18 @@ wss.on('connection', (ws, req) => {
         const buyin = toInt(msg.buyin) || table.cfg.min_buyin;
         let res = seatHuman(table, u, buyin, held ? held.seat : msg.seat, msg.waitForBlinds === true, msg.spinInsurance === true);
         if (!res.ok && msg.seat != null && !held) res = seatHuman(table, u, buyin, null, msg.waitForBlinds === true, msg.spinInsurance === true);
-        if (!res.ok) return ws.send(JSON.stringify({ type: 'error', error: res.error }));
+        if (!res.ok) {
+          // No seat (too few chips, or the host has not started the table): show the table with the
+          // reason, not an empty felt. A player who was already watching keeps watching.
+          if (!entry.clients.has(ws)) {
+            entry.clients.add(ws);
+            ws.tables.add(msg.tableId);
+            ws.send(JSON.stringify({ type: 'joined', tableId: msg.tableId, seat: null, observe: true }));
+            chatService.sendHistory(ws, msg.tableId);
+            broadcastState(table);
+          }
+          return ws.send(JSON.stringify({ type: 'error', error: res.error }));
+        }
         // Taking the held seat consumes the offer; any other seat just leaves the queue.
         if (held) setWaitlist(held.state);
         waitlistLeave(msg.tableId, u.id);

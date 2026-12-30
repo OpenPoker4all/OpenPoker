@@ -604,3 +604,5 @@ p.club-app-steps { padding-left: 12px; overflow-wrap: anywhere; }
   .op-club-site .club-front .club-actions { flex-basis: 100%; }
   .club-marquee .club-chip-note { max-width: none; }
 }
+.op-club-site > nav.th-actions { margin-bottom:12px; }
+.op-club-site .club-jump button { flex:1; }
