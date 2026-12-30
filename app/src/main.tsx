@@ -7,6 +7,7 @@ import { WaitlistProvider } from './lib/waitlistState';
 import { I18nProvider } from './lib/i18n';
 import { VersionGate } from './components/VersionGate';
 import { markSamsungPaint } from './lib/browserColors';
+import './fonts.css';
 import './styles.css';
 import './design-v2.css';
 import './vivid.css';

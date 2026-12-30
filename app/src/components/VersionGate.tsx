@@ -123,7 +123,7 @@ export function VersionGate({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="boot-shell" role="status" aria-label={phase === 'updating' ? 'Updating to the latest version…' : 'Checking version…'}>
-      <img src="/assets/brand/openplayers-monogram.png" alt="" />
+      <img src="/assets/brand/openplayers-monogram.webp" alt="" />
     </div>
   );
 }
