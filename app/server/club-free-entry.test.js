@@ -93,7 +93,7 @@ test('a free Club leads with the free request and shows one error', () => {
   assert.doesNotMatch(join, /\{error && <p role="alert">/);
   const free = join.slice(join.indexOf("selected.entryFeeCents === 0 ?"), join.indexOf("selected.membershipStatus === 'pending' ? <p>Your request to join is waiting"));
   assert.ok(free.indexOf('Request to join for free') < free.indexOf('<details className="org-optional"'));
-  assert.match(free, /<details className="org-optional"[^>]*><summary>Optional verified membership · 1 USDT<\/summary>/);
+  assert.match(free, /<details className="org-optional"[^>]*><summary>Optional verified membership · 1 USDC<\/summary>/);
   assert.equal((free.match(/className="org-primary"/g) || []).length, 1, 'one primary action');
 });
 

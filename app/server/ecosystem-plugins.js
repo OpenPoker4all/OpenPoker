@@ -217,7 +217,7 @@ export const ECOSYSTEM_PLUGINS = Object.freeze([
     creator_fee: 'Direct P2P merchant links (0.2% NervixPay fee credit, max $2)',
     platform_meter: '20% Marketplace royalty deducted from Creator prepaid credits on paid plugin sales',
     highlights: Object.freeze([
-      'Direct wallet-to-wallet settlement on Polygon USDC and BNB Chain USDT/USDC',
+      'Direct wallet-to-wallet settlement on Polygon USDC',
       'Device-authorized merchant connection — bearer tokens stay encrypted server-side',
       'Shared commerce plugin across OpenPlayers.live and Nervix World businesses',
     ]),

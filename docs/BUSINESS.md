@@ -26,7 +26,7 @@ tournament tooling. Memberships are the platform's predictable revenue anchor.
 When an organizer pays for a plugin:
 
 1. The payment settles **directly into the creator's NervixPay merchant wallet**
-   (USDC/USDT). OpenPlayers never holds the money.
+   (USDC on Polygon). OpenPlayers never holds the money.
 2. OpenPlayers deducts its **20% platform royalty** from the creator's prepaid
    **Royalty Credits**, rounded up to the next cent.
 3. If credits drop below one sale's commission, new sales auto-pause

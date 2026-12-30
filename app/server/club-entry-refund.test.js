@@ -37,7 +37,7 @@ function fixture(tick = 1) {
       if (free) db.exec('UPDATE organizer_club_profiles SET entry_fee_cents=0');
       const cents = free ? 100 : fee;
       const order = ledger.create({ organizerId: 2, userId: 3, quotedFeeCents: cents, checkoutCents: cents + excessCents, paymentLinkId: `link-${id}`, idempotencyKey: `key-${id}`,
-        ...(free ? { freeClubMembership: true, expectedNetwork: 'bnb', expectedToken: 'USDT' } : {}) });
+        ...(free ? { freeClubMembership: true, expectedNetwork: 'polygon', expectedToken: 'USDC' } : {}) });
       ledger.settle({ orderId: order.id, providerOrderId: `pay-${id}`, transactionId: `0xpayment-${id}`, network: 'bnb', token: 'USDT', amountBaseUnits: String(BigInt(cents + excessCents) * 10n ** 16n), paidAt: order.createdAt, excessCents });
       return order;
     },

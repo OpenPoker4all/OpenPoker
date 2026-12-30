@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Organizer credentials remain server-side; callers receive only provider operations.
 import { createHash } from 'node:crypto';
+import { canCheckOut, CHECKOUT_ASSET, checkoutPrices } from './checkout-asset.js';
 import { paymentsForPath, RECENT_PAYMENTS_PATH } from './nervixpay-payment-search.js';
 const ORIGIN = 'https://nervixpay.live';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -13,7 +14,7 @@ const price = cents => `${Math.floor(cents / 100)}.${String(cents % 100).padStar
 export function organizerFundingCheckoutUrl(id, reference) {
   const url = new URL(`/l/${uuid(id)}`, ORIGIN);
   url.searchParams.set('mode', 'card');
-  url.searchParams.set('prefer', 'bnb:USDC');
+  url.searchParams.set('prefer', CHECKOUT_ASSET);
   url.searchParams.set('ref', text(reference, 'reference'));
   return url.toString();
 }
@@ -79,7 +80,7 @@ export function createOrganizerFundingProviders({ connections = process.env.ORGA
         db.exec(`CREATE TABLE IF NOT EXISTS organizer_funding_provider_links (request_id TEXT PRIMARY KEY,organizer_id TEXT NOT NULL,merchant_id TEXT NOT NULL,fee_cents INTEGER NOT NULL,item_name TEXT NOT NULL,link_id TEXT NOT NULL)`);
         const settlement = row.purpose === 'session_settlement';
         const itemName = settlement ? `Session settlement · ${row.amount} Cash Chips · ${row.reference}` : `Cash Chips ${row.amount} · ${row.reference}`;
-        const valid = link => link?.mode === 'live' && link.active === true && link.linkType === 'embed' && link.itemName === itemName && UUID.test(link.id) && Array.isArray(link.prices) && link.prices.length > 0 && link.prices.every(p => ((p.network === 'polygon' && p.currencyToken === 'USDC') || (p.network === 'bnb' && ['USDT', 'USDC'].includes(p.currencyToken))) && p.pricingMode === 'fixed' && Number(p.amount) === row.feeCents / 100);
+        const valid = link => link?.mode === 'live' && link.active === true && link.linkType === 'embed' && link.itemName === itemName && UUID.test(link.id) && canCheckOut(link.prices, row.feeCents);
         const saved = db.prepare('SELECT * FROM organizer_funding_provider_links WHERE request_id=?').get(row.id);
         if (saved) {
           if (saved.organizer_id !== organizerId || saved.merchant_id !== connection.merchantId || saved.fee_cents !== row.feeCents || saved.item_name !== itemName) fail('Funding request payment terms changed after link creation.', 409);
@@ -91,10 +92,7 @@ export function createOrganizerFundingProviders({ connections = process.env.ORGA
         const link = existing || (await request('/payment-links', {
           linkType:'embed', itemName, displayTitle:settlement ? `OpenPlayers · ${row.amount.toLocaleString('en-US')} Cash Chips · Session settlement` : `OpenPlayers · ${row.amount.toLocaleString('en-US')} Cash Chips`,
           description:settlement ? 'Settlement for used or lost organizer Cash Chips. This payment does not grant additional chips and is not service credits or club entry. Network fees are separate.' : 'Organizer Cash Chips for this funding request only; not service credits or club entry. Network fees are separate.',
-          prices:[
-            { network:'bnb', currencyToken:'USDC', amount:price(row.feeCents), pricingMode:'fixed' },
-            { network:'polygon', currencyToken:'USDC', amount:price(row.feeCents), pricingMode:'fixed' },
-          ],
+          prices:checkoutPrices(price(row.feeCents)),
           theme:'dark', accentColor:'#e8c46c', backgroundColor:'#160b1e', showBranding:true, showMerchantChip:true, showExactAmountBox:true,
         }, connection)).paymentLink;
         if (!valid(link)) fail('NervixPay did not return a valid live organizer funding link.', 503);

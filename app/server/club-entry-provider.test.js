@@ -15,14 +15,13 @@ test('Club Entry verifies exact server quote, account binding and final stableco
 test('checkout has only the fixed trusted provider origin and opaque reference',()=>{
   const url=new URL(clubEntryCheckoutUrl(order));
   assert.equal(url.origin,'https://nervixpay.live'); assert.equal(url.pathname,`/l/${order.paymentLinkId}`);
-  assert.equal(url.searchParams.get('ref'),order.reference); assert.equal(url.searchParams.get('mode'),'card');assert.equal(url.searchParams.get('prefer'),'bnb:USDC');
+  assert.equal(url.searchParams.get('ref'),order.reference); assert.equal(url.searchParams.get('mode'),'card');assert.equal(url.searchParams.get('prefer'),'polygon:USDC');
   assert.throws(()=>clubEntryCheckoutUrl({...order,paymentLinkId:'../../evil'}));
 });
-test('optional free-club membership can prefer BNB USDT without changing paid-entry defaults',()=>{
-  assert.equal(new URL(clubEntryCheckoutUrl(order,'bnb:USDT')).searchParams.get('prefer'),'bnb:USDT');
-  assert.equal(new URL(clubEntryCheckoutUrl(order)).searchParams.get('prefer'),'bnb:USDC');
-});
-test('asset-bound optional membership rejects a valid USDC receipt',()=>{
+test('a new membership takes Polygon USDC only, and one opened on BNB USDT still settles',()=>{
+  const membership={...order,expectedNetwork:'polygon',expectedToken:'USDC'};
+  assert.equal(verifyClubEntryPayment(membership,paid).token,'USDC');
+  assert.throws(()=>verifyClubEntryPayment(membership,{...paid,network:'bnb',currencyToken:'USDT',amountBaseUnits:'1000000000000000000',amountReceivedBaseUnits:'1000000000000000000'}),/different asset/);
   assert.throws(()=>verifyClubEntryPayment({...order,expectedNetwork:'bnb',expectedToken:'USDT'},paid));
   const usdt={...paid,network:'bnb',currencyToken:'USDT',amountBaseUnits:'1000000000000000000',amountReceivedBaseUnits:'1000000000000000000'};
   assert.equal(verifyClubEntryPayment({...order,expectedNetwork:'bnb',expectedToken:'USDT'},usdt).token,'USDT');
@@ -44,19 +43,20 @@ test('provider reads a payment by bounded UUID and never follows redirects or ac
   await assert.rejects(()=>provider.payment('https://attacker.invalid'));
 });
 
-test('USDT membership availability requires the exact active live $1 BNB USDT link',async()=>{
- const base={id:order.paymentLinkId,mode:'live',active:true,linkType:'embed',prices:[{network:'bnb',currencyToken:'USDT',amount:'1.00',pricingMode:'fixed'}]};
- for(const [patch,expected] of [[{},true],[{active:false},false],[{prices:[{network:'bnb',currencyToken:'USDC',amount:'1.00',pricingMode:'fixed'}]},false],[{prices:[{network:'bnb',currencyToken:'USDT',amount:'2.00',pricingMode:'fixed'}]},false],[{prices:[...base.prices,{network:'polygon',currencyToken:'USDC',amount:'1.00',pricingMode:'fixed'}]},false]]){
+test('membership availability requires an active live $1 link that can be paid in Polygon USDC',async()=>{
+ const polygon={network:'polygon',currencyToken:'USDC',amount:'1.00',pricingMode:'fixed'},bnb={network:'bnb',currencyToken:'USDT',amount:'1.00',pricingMode:'fixed'};
+ const base={id:order.paymentLinkId,mode:'live',active:true,linkType:'embed',prices:[polygon]};
+ for(const [patch,expected] of [[{},true],[{active:false},false],[{mode:'test'},false],[{prices:[bnb,polygon]},true],[{prices:[bnb]},false],[{prices:[]},false],[{prices:[{...polygon,amount:'2.00'}]},false],[{prices:[{...bnb,amount:'2.00'},polygon]},false],[{prices:[polygon,{...bnb,network:'ethereum'}]},false],[{prices:[{...polygon,currencyToken:'USDT'}]},false]]){
   const provider=createClubEntryProvider({token:'fixture',merchantId:'merchant',fetchImpl:async url=>url.endsWith('/verify')?Response.json({merchant:{id:'merchant',blocked:false},credential:{mode:'live',scopes:['integrations:verify','payment_links:read','payment_links:write','payments:read']}}):Response.json({items:[{...base,...patch}]})});
-  assert.equal(await provider.linkSupports(order.paymentLinkId,100,'bnb','USDT'),expected);
+  assert.equal(await provider.linkSupports(order.paymentLinkId,100),expected);
  }
 });
 test('capability checks are bounded and single-flight cached',async()=>{
- let reads=0,time=0;const link={id:order.paymentLinkId,mode:'live',active:true,linkType:'embed',prices:[{network:'bnb',currencyToken:'USDT',amount:'1.00',pricingMode:'fixed'}]};
+ let reads=0,time=0;const link={id:order.paymentLinkId,mode:'live',active:true,linkType:'embed',prices:[{network:'polygon',currencyToken:'USDC',amount:'1.00',pricingMode:'fixed'}]};
  const provider=createClubEntryProvider({token:'fixture',merchantId:'merchant',now:()=>time,fetchImpl:async url=>{if(url.endsWith('/verify'))return Response.json({merchant:{id:'merchant',blocked:false},credential:{mode:'live',scopes:['integrations:verify','payment_links:read','payment_links:write','payments:read']}});reads++;await new Promise(resolve=>setTimeout(resolve,5));return Response.json({items:[link]});}});
- assert.deepEqual(await Promise.all([provider.linkSupports(link.id,100,'bnb','USDT'),provider.linkSupports(link.id,100,'bnb','USDT')]),[true,true]);assert.equal(reads,1);
- assert.equal(await provider.linkSupports(link.id,100,'bnb','USDT'),true);assert.equal(reads,1);
- time=60001;assert.equal(await provider.linkSupports(link.id,100,'bnb','USDT'),true);assert.equal(reads,2);
+ assert.deepEqual(await Promise.all([provider.linkSupports(link.id,100),provider.linkSupports(link.id,100)]),[true,true]);assert.equal(reads,1);
+ assert.equal(await provider.linkSupports(link.id,100),true);assert.equal(reads,1);
+ time=60001;assert.equal(await provider.linkSupports(link.id,100),true);assert.equal(reads,2);
 });
 
 test('checkout accepts the configured existing merchant without renaming it', async () => {
@@ -73,7 +73,7 @@ test('BNB USDC uses 18 decimals and rejects unsupported assets, wrong precision 
 });
 
 
-test('new club-entry links offer BSC USDC first with one asset per network and reuse the saved link',async()=>{
+test('new club-entry links offer Polygon USDC only and reuse the saved link',async()=>{
  const db=new DatabaseSync(':memory:');let link,creates=0;
  const provider=createClubEntryProvider({token:'fixture',merchantId:'merchant',fetchImpl:async(url,init)=>{
   if(url.endsWith('/verify'))return Response.json({merchant:{id:'merchant',blocked:false},credential:{mode:'live',scopes:['integrations:verify','payment_links:read','payment_links:write','payments:read']}});
@@ -81,11 +81,11 @@ test('new club-entry links offer BSC USDC first with one asset per network and r
   return Response.json({items:link?[link]:[]});
  }});
  assert.equal(await provider.linkForFee(db,100),order.paymentLinkId);
- assert.deepEqual(link.prices.map(p=>[p.network,p.currencyToken,p.amount]),[['bnb','USDC','1.00'],['polygon','USDC','1.00']]);
+ assert.deepEqual(link.prices.map(p=>[p.network,p.currencyToken,p.amount]),[['polygon','USDC','1.00']]);
  assert.equal(await provider.linkForFee(db,100),order.paymentLinkId);assert.equal(creates,1);db.close();
 });
 
-test('legacy BSC USDT club-entry links remain reusable without creating another link',async()=>{
+test('older club-entry links that include Polygon USDC remain reusable without creating another link',async()=>{
  const db=new DatabaseSync(':memory:');let creates=0;
  const link={id:order.paymentLinkId,mode:'live',active:true,linkType:'embed',itemName:'OpenPlayers Club Entry USD 1.00',prices:[{network:'polygon',currencyToken:'USDC',amount:'1.00',pricingMode:'fixed'},{network:'bnb',currencyToken:'USDT',amount:'1.00',pricingMode:'fixed'}]};
  const provider=createClubEntryProvider({token:'fixture',merchantId:'merchant',fetchImpl:async(url,init)=>{
@@ -116,6 +116,11 @@ test('exchange quotes require the bound asset, amount and reference before coupo
     assert.throws(() => verify(patch));
   }
   assert.throws(() => verifyClubEntryPayment(exchange,receipt));
+  const current = {...exchange, expectedNetwork:'polygon', expectedToken:'USDC'};
+  const usdc = {...paid, amountBaseUnits:'4000100', amountReceivedBaseUnits:'4000000'};
+  assert.equal(verifyClubEntryPayment(current,usdc,{clubCoupons:true}).excessCents,300);
+  assert.throws(() => verifyClubEntryPayment(current,receipt,{clubCoupons:true}),/different asset/);
+  assert.throws(() => verifyClubEntryPayment({...current,expectedToken:'USDT'},{...usdc,currencyToken:'USDT'},{clubCoupons:true}));
 });
 
 const readyReply=()=>Response.json({merchant:{id:'merchant',blocked:false},credential:{mode:'live',scopes:['integrations:verify','payment_links:read','payment_links:write','payments:read']}});
@@ -183,9 +188,26 @@ test('a refused link closes the offer for a while instead of failing every check
   assert.equal(f.posts.length,1,'no repeated requests');assert.equal(await f.provider.canLinkFee(f.db,125,3),false);
   refuse=0;f.time=10*60000+1;assert.equal(await f.provider.canLinkFee(f.db,100,2),true);await f.provider.linkForFee(f.db,100,false,2);f.db.close();
 });
-test('a merchant without a Polygon wallet still gets a BNB link',async()=>{
-  const f=linkFixture(body=>body.prices.length>1?400:0);await f.provider.linkForFee(f.db,100,false,2);
-  assert.deepEqual(f.posts,['bnb,polygon','bnb']);assert.equal(await f.provider.canLinkFee(f.db,100,2),true);f.db.close();
+test('a merchant without a Polygon wallet closes the offer instead of falling back to BNB',async t=>{
+  t.mock.method(console,'error',()=>{});
+  const f=linkFixture(()=>400);await assert.rejects(f.provider.linkForFee(f.db,100,false,2));
+  assert.deepEqual(f.posts,['polygon']);assert.equal(await f.provider.canLinkFee(f.db,100,2),false);f.db.close();
+});
+for(const exchange of [false,true])test(`a saved BNB-only ${exchange?'2 to 10 option':'entry'} link is replaced once by a Polygon USDC link`,async()=>{
+  const db=new DatabaseSync(':memory:'),old={id:order.paymentLinkId,mode:'live',active:true,linkType:'embed',itemName:'old',prices:[{network:'bnb',currencyToken:'USDT',amount:'4.00',pricingMode:'fixed'}]};
+  const table=exchange?'club_exchange_provider_links':'club_entry_provider_links',links=[old];let time=0;
+  db.exec(`CREATE TABLE ${table} (merchant_id TEXT NOT NULL,fee_cents INTEGER NOT NULL,link_id TEXT NOT NULL,PRIMARY KEY(merchant_id,fee_cents))`);
+  db.prepare(`INSERT INTO ${table} VALUES('merchant',400,?)`).run(old.id);
+  const provider=createClubEntryProvider({merchantId:'merchant',now:()=>time,resolveConnections:()=>[{token:'fixture',managed:true}],fetchImpl:async(url,init)=>{
+    if(url.endsWith('/verify'))return readyReply();
+    if(init.method!=='POST')return Response.json({items:links});
+    const link={...JSON.parse(init.body),id:paid.id,mode:'live',active:true};links.push(link);return Response.json({paymentLink:link});
+  }});
+  if(!exchange)assert.equal(await provider.canLinkFee(db,400,2),true,'the price stays open');
+  assert.equal(await provider.linkForFee(db,400,exchange,2),paid.id);assert.equal(await provider.linkForFee(db,400,exchange,2),paid.id);
+  assert.deepEqual(links[1].prices.map(p=>`${p.network}:${p.currencyToken}`),['polygon:USDC']);assert.equal(links.length,2);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE name='club_entry_link_openings'").get().n,0,'not counted as a new price');
+  links[1].active=false;await assert.rejects(provider.linkForFee(db,400,exchange,2),/operator review/);db.close();
 });
 test('one club cannot use up the merchant links by changing its price',async()=>{
   const f=linkFixture();

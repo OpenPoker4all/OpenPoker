@@ -6,7 +6,7 @@ An Organizer can select **Club overview → Show on public casino** for a curren
 
 ## Optional membership
 
-Free approval works without payment configuration. Keep the optional checkout off unless the operator has approved paid admission, its terms and its recipient. Use the existing club merchant, token and approved Club Entry publisher configuration. Set `DANGG_FREE_CLUB_USDT_LINK` only to a dedicated live NervixPay embed link ID offering a fixed 1 USDT on BNB Chain exclusively. Never put credentials into Git. Existing paid-only club links remain separate.
+Free approval works without payment configuration. Keep the optional checkout off unless the operator has approved paid admission, its terms and its recipient. Use the existing club merchant, token and approved Club Entry publisher configuration. Set `DANGG_FREE_CLUB_USDT_LINK` only to a dedicated live NervixPay embed link ID with a fixed 1 USDC price on Polygon. The setting keeps its old name. An older link that also lists 1 USDT on BNB Chain still works, but checkout asks for USDC on Polygon. Never put credentials into Git. Existing paid-only club links remain separate.
 
 Confirm that a signed-in nonmember sees both choices on a free club. Verify the free request can be approved independently. On a disposable provider fixture, check that a redirect alone grants nothing, wrong-asset receipts fail, a matching receipt admits once and a declined or already-approved application routes a late payment to refund review. This fee does not buy chips or establish cash eligibility.
 

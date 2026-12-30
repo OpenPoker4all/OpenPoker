@@ -17,7 +17,7 @@ function manualFundingConfig(mode, env, getSetting) {
   const account = cfg.nervixpay_funding_account?.trim();
   if (!merchant || !account || !links.length || links.some(({ id }) => !isPaymentUuid(id)) || new Set(links.map(({ id }) => id.toLowerCase())).size !== links.length) return disabled;
   return { enabled: true, merchant_display: merchant, settlement_account_display: account,
-    assets: ['USDC on Polygon', 'USDT on BNB Chain'],
+    assets: ['USDC on Polygon'],
     links: links.map(({ amount_cents, id }) => ({ amount_cents, url: 'https://nervixpay.live/l/' + id })) };
 }
 
