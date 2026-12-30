@@ -38,26 +38,28 @@ async function evaluate(target, expression) {
 }
 
 try {
-  const wanted = live ? /^https:\/\// : /^data:text\/html/;
-  let target;
-  for (let i = 0; i < 60 && !target; i += 1) {
+  // A profile that has been online shows the site's own saved retry page, a new one shows the app's.
+  const wanted = live ? /^(?![\s\S]*Can.t reach)[\s\S]{50}/ : /Try again/;
+  let page;
+  let png;
+  for (let i = 0; i < 60 && !page; i += 1) {
     await sleep(1000);
     assert.equal(exited, false, 'the app quit');
     const targets = await fetch(`http://127.0.0.1:${PORT}/json`).then((res) => res.json(), () => []);
-    target = targets.find((item) => item.type === 'page' && wanted.test(item.url));
+    const target = targets.find((item) => item.type === 'page' && (!live || item.url.startsWith('https://')));
+    if (!target) continue;
+    // A page replaced while it is being read never answers.
+    const seen = await Promise.race([sleep(5000), evaluate(target, `JSON.stringify({
+      text: document.body?.innerText ?? '', bridge: Object.keys(window.ggDesktop ?? {}), node: typeof require + typeof process,
+    })`).catch(() => null)]);
+    const found = seen?.value && JSON.parse(seen.value);
+    if (found && wanted.test(found.text)) [page, png] = [found, seen.png];
   }
-  assert.ok(target, `no window opened ${wanted}`);
-  await sleep(live ? 8000 : 1000);
-  const { value, png } = await evaluate(target, `JSON.stringify({
-    title: document.title, text: document.body.innerText, bridge: Object.keys(window.ggDesktop ?? {}), node: typeof require + typeof process,
-  })`);
-  const page = JSON.parse(value);
+  assert.ok(page, `no window showed ${wanted}`);
   fs.writeFileSync(path.join(path.dirname(app), live ? 'live.png' : 'offline.png'), png);
   assert.ok(page.bridge.includes('updateStatus'), 'the window controls are connected');
   assert.equal(page.node, 'undefinedundefined', 'the page has no access to Node');
-  if (live) assert.ok(page.text.length > 50, 'the page is not empty');
-  else assert.match(page.text, /Try again/);
-  console.log(`${live ? 'Live' : 'Offline'} start verified: ${target.url.slice(0, 80)}`);
+  console.log(`${live ? 'Live' : 'Offline'} start verified.`);
 } finally {
   child.kill();
 }
