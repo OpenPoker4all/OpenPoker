@@ -62,3 +62,14 @@ test('Spin prizes, organizer chips and fee increments use the selected number fo
     }
   }
 });
+
+test('buyback disclaimers and Club fees explicitly exclude payment guarantees and cash play', () => {
+  for (const [file, responsibility, membership] of [
+    ['tr.json', 'yapmaz ve garanti etmez', 'satın alınmaz ve gerçek parayla oyun açılmaz'],
+    ['uk-ua.json', 'не здійснює цих виплат і не гарантує', 'не купуєте фішок і не отримуєте доступу'],
+  ]) {
+    const rows = Object.entries(read('i18n-pages/' + file));
+    assert.ok(rows.find(([k]) => k.includes('does not execute or guarantee'))?.[1].includes(responsibility), file);
+    assert.ok(rows.find(([k]) => k.includes('does not buy chips'))?.[1].includes(membership), file);
+  }
+});
