@@ -72,7 +72,7 @@
 .op-club-site .th-btn-primary,.marketplace .mp-modal .mp-button-primary,.admin-shell .admin-nav button.on,.admin-shell .admin-public-link {
   background:var(--op-champagne); border:1px solid #e6c785; color:#211a0e;
 }
-.club-jump { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; padding:5px; border:1px solid var(--op-edge); background:#141518; border-radius:16px; margin-bottom:24px; }
+.club-jump { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:5px; padding:5px; border:1px solid var(--op-edge); background:#141518; border-radius:16px; margin-bottom:24px; }
 .club-jump button { background:#242220; color:#f6d692; border:1px solid transparent; padding:6px 2px; overflow-wrap:anywhere; }
 .club-jump button:hover,.admin-shell .admin-area-card:hover { border-color:#deb86c; }
 .op-club-site .th-section-head h2 { scroll-margin-block:90px; font-size:clamp(19px,3vw,24px); color:#fff3dc; }

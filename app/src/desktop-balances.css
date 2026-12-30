@@ -22,11 +22,11 @@
   .lobby-rail .rail-wallet .currency-row:nth-child(3) { --dot: 190, 150, 240; }
   .lobby-rail .rail-wallet .currency-row:nth-child(4) { --dot: 255, 110, 120; }
   .lobby-rail .rail-wallet .currency-row:hover { background: linear-gradient(90deg, rgba(var(--dot), .1), transparent 80%); }
-  .lobby-rail .rail-wallet .currency-row span {
+  .lobby-rail .rail-wallet .currency-row > span {
     display: flex; align-items: center; gap: 5px;
     white-space: nowrap; font-size: 8.5px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: #a9a49a;
   }
-  .lobby-rail .rail-wallet .currency-row span::before {
+  .lobby-rail .rail-wallet .currency-row > span::before {
     content: ''; display: block; flex: 0 0 auto; width: 6px; height: 6px; border-radius: 50%;
     background: rgb(var(--dot)); box-shadow: 0 0 6px rgba(var(--dot), .9);
   }
