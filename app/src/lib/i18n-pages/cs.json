@@ -207,5 +207,8 @@
 "Exit not confirmed": "Odchod nepotvrzen",
 "Check your seat after reconnecting.": "Po obnovení spojení zkontroluj své místo.",
 "Forfeit & leave": "Vzdát se a odejít",
-"I have saved it": "Uloženo"
+"I have saved it": "Uloženo",
+"Guest progress stays on this device. Create a free account to keep chips, missions and hand history on every device.": "Postup hosta se ukládá jen na tomto zařízení. Vytvořte si bezplatný účet a zachovejte si žetony, mise a historii her na všech zařízeních.",
+"Leave guest mode": "Opustit režim hosta",
+"Leave guest mode? Your guest chips, tickets and progress will be lost.": "Opustit režim hosta? Přijdete o žetony, vstupenky a postup hosta."
 }

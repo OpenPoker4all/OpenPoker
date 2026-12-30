@@ -207,5 +207,8 @@
 "Exit not confirmed": "Lahkumine pole kinnitatud",
 "Check your seat after reconnecting.": "Pärast ühenduse taastamist kontrolli oma kohta.",
 "Forfeit & leave": "Loobu ja lahku",
-"I have saved it": "Salvestatud"
+"I have saved it": "Salvestatud",
+"Guest progress stays on this device. Create a free account to keep chips, missions and hand history on every device.": "Külalise edusammud salvestatakse ainult sellesse seadmesse. Loo tasuta konto, et säilitada žetoonid, missioonid ja käte ajalugu kõigis seadmetes.",
+"Leave guest mode": "Lahku külalisrežiimist",
+"Leave guest mode? Your guest chips, tickets and progress will be lost.": "Kas lahkuda külalisrežiimist? Kaotad külalisena kogutud žetoonid, piletid ja edusammud."
 }

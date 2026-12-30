@@ -207,5 +207,8 @@
 "Exit not confirmed": "Poistumista ei vahvistettu",
 "Check your seat after reconnecting.": "Tarkista paikkasi yhteyden palauduttua.",
 "Forfeit & leave": "Luovuta ja poistu",
-"I have saved it": "Tallensin sen"
+"I have saved it": "Tallensin sen",
+"Guest progress stays on this device. Create a free account to keep chips, missions and hand history on every device.": "Edistymisesi vieraana tallennetaan vain tälle laitteelle. Luo ilmainen tili, jotta pelimerkkisi, tehtäväsi ja käsihistoriasi säilyvät kaikilla laitteilla.",
+"Leave guest mode": "Poistu vierastilasta",
+"Leave guest mode? Your guest chips, tickets and progress will be lost.": "Poistutaanko vierastilasta? Menetät vieraana keräämäsi pelimerkit, liput ja edistymisesi."
 }

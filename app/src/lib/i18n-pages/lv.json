@@ -207,5 +207,8 @@
 "Exit not confirmed": "Iziešana nav apstiprināta",
 "Check your seat after reconnecting.": "Pēc savienojuma atjaunošanas pārbaudi savu vietu.",
 "Forfeit & leave": "Padoties un iziet",
-"I have saved it": "Saglabāts"
+"I have saved it": "Saglabāts",
+"Guest progress stays on this device. Create a free account to keep chips, missions and hand history on every device.": "Viesa progress tiek saglabāts tikai šajā ierīcē. Izveido bezmaksas kontu, lai saglabātu žetonus, misijas un izspēļu vēsturi visās ierīcēs.",
+"Leave guest mode": "Iziet no viesa režīma",
+"Leave guest mode? Your guest chips, tickets and progress will be lost.": "Vai iziet no viesa režīma? Tu zaudēsi viesa žetonus, biļetes un progresu."
 }

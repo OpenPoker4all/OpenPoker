@@ -2,6 +2,7 @@ import {useWalletTotals} from '../../lib/useWalletTotals';
 import React from 'react';
 import { organizerBillingApi } from '../../lib/organizer-billing-api';
 import { credits } from '../ClubCoupons';
+import { useI18n } from '../../lib/i18n';
 import { useApp } from '../../lib/store';
 import { Avatar } from '../Avatar';
 import { ACCOUNT_ROWS, PROMO_ROWS, QUICK_TILES, accountIdentity, type HubTarget } from '../../lib/accountHub';
@@ -19,6 +20,7 @@ import { ClubChipBadge } from '../ClubChipBadge';
  * or another page; the hub itself holds no state.
  */
 export function MobileAccountHub({ onOpen }: { onOpen: (tab: string) => void }) {
+  const { t } = useI18n();
   const { user, navigate, dmUnread, logout } = useApp();
   const totals=useWalletTotals(true,Boolean(user && !user.is_guest));
   const shown=(n:number|null)=>n===null?'—':n.toLocaleString(appLocale());
@@ -40,7 +42,7 @@ export function MobileAccountHub({ onOpen }: { onOpen: (tab: string) => void }) 
   const rank = oceanRank(user.ocean_points);
   const identity = accountIdentity(user);
   const signOut = async () => {
-    if (identity.signOutWarning && !window.confirm(identity.signOutWarning)) return;
+    if (identity.signOutWarning && !window.confirm(t(identity.signOutWarning))) return;
     await logout();
     navigate('/login');
   };

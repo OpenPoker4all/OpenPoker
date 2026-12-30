@@ -207,5 +207,8 @@
 "Exit not confirmed": "尚未確認離開",
 "Check your seat after reconnecting.": "重新連線後請確認你的座位。",
 "Forfeit & leave": "棄權並離開",
-"I have saved it": "已儲存"
+"I have saved it": "已儲存",
+"Guest progress stays on this device. Create a free account to keep chips, missions and hand history on every device.": "訪客進度只會儲存在這台裝置上。免費建立帳號，即可在所有裝置上保留籌碼、任務和牌局紀錄。",
+"Leave guest mode": "離開訪客模式",
+"Leave guest mode? Your guest chips, tickets and progress will be lost.": "要離開訪客模式嗎？你將失去訪客籌碼、門票和遊戲進度。"
 }

@@ -207,5 +207,8 @@
 "Exit not confirmed": "لم تتأكد المغادرة",
 "Check your seat after reconnecting.": "تحقق من مقعدك بعد إعادة الاتصال.",
 "Forfeit & leave": "الانسحاب والمغادرة",
-"I have saved it": "حفظت الرمز"
+"I have saved it": "حفظت الرمز",
+"Guest progress stays on this device. Create a free account to keep chips, missions and hand history on every device.": "يُحفظ تقدّم الضيف على هذا الجهاز فقط. أنشئ حسابًا مجانيًا للاحتفاظ برقائقك ومهامك وسجلّ الأيدي على كل أجهزتك.",
+"Leave guest mode": "مغادرة وضع الضيف",
+"Leave guest mode? Your guest chips, tickets and progress will be lost.": "هل تريد مغادرة وضع الضيف؟ ستفقد رقائق الضيف وتذاكره وتقدّمك."
 }

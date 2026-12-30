@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { localeForLanguage } from '../src/lib/appLocale.ts';
-import { QUICK_TILES, PROMO_ROWS, ACCOUNT_ROWS } from '../src/lib/accountHub.ts';
+import { accountIdentity, QUICK_TILES, PROMO_ROWS, ACCOUNT_ROWS } from '../src/lib/accountHub.ts';
 import { languageEntries, lookupTranslation, mergeDictionaries } from '../src/lib/i18nTemplate.ts';
 
 const lib = new URL('../src/lib/', import.meta.url);
@@ -12,7 +12,9 @@ const tokens = s => s.match(/\d+|\{n\}/g);
 const shared = mergeDictionaries(...['i18n-dict', 'i18n-dict-screens', 'i18n-dict-clubs', 'i18n-dict-onboarding', 'i18n-admin'].map(name => read(name + '.json')));
 
 test('every player can read the entire account menu and promotion descriptions', () => {
+  const guest = accountIdentity({ is_guest: true });
   const menu = [...QUICK_TILES, ...PROMO_ROWS, ...ACCOUNT_ROWS].flatMap(row => [row.label, row.sub]).filter(Boolean);
+  menu.push(guest.upgradeCopy, guest.signOutLabel, guest.signOutWarning);
   for (const file of languages) {
     const lang = file.slice(0, -5);
     const entries = { ...read('i18n-play/' + file), ...read('i18n-roles/' + file), ...read('i18n-pages/' + file) };
