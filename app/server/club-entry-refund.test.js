@@ -91,6 +91,28 @@ test('fee credit the organizer already used stays used and is reported', async (
   assert.equal(refund.fee_credit_reversed_cents, 10); assert.equal(refund.fee_credit_spent_cents, credit - 10); assert.equal(f.feeCredit(), 0);
 });
 
+// `before` is how many tournaments were cancelled before the entry was refunded; the rest are cancelled after it.
+for (const { fee, credit, events } of [{ fee: 500, credit: 320, events: 1 }, { fee: 1000, credit: 640, events: 1 }, { fee: 10000, credit: 6400, events: 3 }])
+  for (let before = 0; before <= events; before++) test(`a refunded $${fee / 100} entry leaves no credit behind: ${before} of ${events} cancelled before the refund, the rest after`, async () => {
+    const f = fixture();
+    f.billing.credit({ userId: 2, amountCents: 3000, reference: 'own-money', actor: 1 });
+    f.db.prepare('UPDATE organizer_club_profiles SET entry_fee_cents=?').run(fee);
+    const held = () => { const a = f.billing.account(2); return [a.balance_cents, a.fee_credit_cents]; };
+    const order = f.pay({ fee });
+    assert.deepEqual(held(), [3100, credit], 'the first entry adds a $1 bonus and its fee credit');
+    const ids = Array.from({ length: events }, (_, i) => `evt-${i}`);
+    for (const id of ids) f.billing.setup({ userId: 2, kind: 'tournament', resourceId: id, idempotencyKey: id, create: () => ({ id }) });
+    const cancel = id => f.billing.refundTournamentSetup({ userId: 2, tournamentId: id });
+    const refund = async () => { const { status, data } = await f.refund(order, { amountCents: fee }); assert.equal(status, 200, JSON.stringify(data)); };
+    for (const id of ids.slice(0, before)) { cancel(id); assert.equal(cancel(id), 0); }
+    await refund(); await refund();
+    for (const id of ids.slice(before)) { cancel(id); assert.equal(cancel(id), 0); }
+    assert.deepEqual(held(), [3000, 0], "only the organizer's own money is left");
+    await refund();
+    for (const id of ids) assert.equal(cancel(id), 0);
+    assert.deepEqual(held(), [3000, 0], 'repeating every step changes nothing');
+  });
+
 test('an unused coupon is refunded and voided, a used part is not due', async () => {
   const f = fixture(), order = f.pay({ excessCents: 200 });
   assert.equal((await f.listed(order)).refund_due_cents, 300);
