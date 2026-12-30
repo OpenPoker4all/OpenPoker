@@ -100,7 +100,7 @@ test('target-stack results leave out a seat that was never dealt a hand', () => 
 test('completed knockout standings show earned credits for this run including the champion bounty', () => {
   const db = fixture();
   try {
-    db.exec(`ALTER TABLE transactions ADD COLUMN created_at TEXT;
+    db.exec(`ALTER TABLE transactions ADD COLUMN created_at TEXT; ALTER TABLE transactions ADD COLUMN reference TEXT;
       INSERT INTO transactions(user_id,kind,currency,amount,memo,tournament_id,created_at) VALUES
         (1,'bounty','PLAY',999,'','cup','2025-01-01'),
         (1,'bounty','PLAY',125,'','cup','2026-01-02'),
@@ -127,5 +127,10 @@ test('completed legacy bounty detail returns earned credits including zero', asy
     credit.run(1, 'tourney_win', 1500, 'Cup', id);
     const detail = await srv.get('/api/tournaments/' + id);
     assert.deepEqual(detail.data.players.map(p => [p.id, p.bounty]), [[1, 1000], [2, 0]]);
+    db.prepare("UPDATE tournaments SET award_run='again' WHERE id=?").run(id);
+    db.prepare(`INSERT INTO transactions(user_id,kind,currency,amount,balance_after,memo,tournament_id,reference)
+      VALUES (2,'bounty','PLAY',250,0,'',?,?)`).run(id, `bounty:${id}@2025-01-01#again:ko:2`);
+    const reopened = await srv.get('/api/tournaments/' + id);
+    assert.deepEqual(reopened.data.players.map(p => [p.id, p.bounty]), [[1, 0], [2, 250]]);
   } finally { db.close(); await srv.stop(); }
 });

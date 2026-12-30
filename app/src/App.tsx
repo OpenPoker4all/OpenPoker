@@ -9,7 +9,7 @@ import { Login } from './pages/Login';
 import { SessionReplaced } from './components/SessionReplaced';
 import { Lobby } from './pages/Lobby';
 import './seat-navigation.css';
-import { readParkedSeats, switchSeats, writeParkedSeats } from './lib/seatSession';
+import { readParkedSeats, switchSeats, updateParkedSeat, writeParkedSeats } from './lib/seatSession';
 import { TablePage } from './pages/TablePage';
 import { Tournaments } from './pages/Tournaments';
 import { Cashier } from './pages/Cashier';
@@ -245,7 +245,7 @@ function AppContent() {
       {tables.map(id => (
         <div key={id} style={{ display: id === current ? 'contents' : 'none' }}>
           <TablePage tableId={id} minimized={id !== current} onTurn={reportTurn}
-            onMove={() => setParked(prev => prev && { ...prev, ids: prev.ids.filter(seat => seat !== id) })}
+            onMove={next => setParked(prev => prev && { ...prev, ids: updateParkedSeat(prev.ids, id, next) })}
             onBrowse={destination => {
               if (user) setParked({ owner: user.id, ids: [...new Set([...seats, id])] });
               navigate(destination);

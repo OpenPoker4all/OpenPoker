@@ -43,3 +43,7 @@ export function writeParkedSeats(owner: number, ids: string[]): void {
 export function switchSeats(background: string[], current: string, next: string): string[] {
   return [...background.filter(id => id !== next), current];
 }
+
+export function updateParkedSeat(ids: string[], oldId: string, nextId?: string): string[] {
+  return [...new Set(ids.flatMap(id => id !== oldId ? [id] : nextId ? [nextId] : []))];
+}

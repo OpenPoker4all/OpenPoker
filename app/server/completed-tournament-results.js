@@ -67,12 +67,7 @@ export function completedTournamentResults(db, tournament) {
   if (places.size !== field) return null;
   // The head price is not the amount earned. Scope credits to this run of a recurring event.
   const bounties = tournament.mode === 'BOUNTY' && !tournament.chip_economy
-    ? new Map(db.prepare(`SELECT user_id, SUM(amount) AS earned FROM transactions
-        WHERE tournament_id=? AND kind IN ('bounty','pko_winner_bounty')
-        AND (? IS NULL OR datetime(created_at)>=datetime(?)) GROUP BY user_id`)
-      .all(tournament.id, tournament.start_at ?? null, tournament.start_at ?? null)
-      .map(row => [row.user_id, row.earned]))
-    : null;
+    ? completedBounties(db, tournament) : null;
   return Array.from({ length: field }, (_, index) => {
     const rank = index + 1, row = places.get(rank);
     return {
@@ -88,3 +83,18 @@ export function completedTournamentResults(db, tournament) {
 }
 import { compareBustOrder } from './tournament-room.js';
 
+
+// A reopened tournament can retain both its id and its scheduled start.
+// Funded bounties prefix the run stamp, while PKO receipts append a run key.
+export function completedBounties(db, t) {
+  const stamp = t.award_run ? `${t.start_at}#${t.award_run}` : t.start_at;
+  const funded = `bounty:${t.id}@${stamp}:`;
+  const suffix = ':' + (t.payout_curve === 'gg' ? stamp : t.award_run);
+  const rows = db.prepare(`SELECT user_id, SUM(amount) AS earned FROM transactions
+    WHERE tournament_id=? AND kind IN ('bounty','pko_winner_bounty')
+      AND (?=0 OR currency='PLAY')
+      AND CASE WHEN ? THEN instr(reference,?)=1 OR substr(reference,-length(?))=?
+      ELSE ? IS NULL OR datetime(created_at)>=datetime(?) END
+    GROUP BY user_id`).all(t.id, t.ruleset === 'play_holdem_pko' ? 1 : 0, t.award_run ? 1 : 0, funded, suffix, suffix, t.start_at ?? null, t.start_at ?? null);
+  return new Map(rows.map(row => [row.user_id, row.earned]));
+}

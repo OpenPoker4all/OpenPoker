@@ -216,8 +216,17 @@ const botFace = (nick?: string | null) => {
 /** Set once any table was opened, so only the address the page was loaded on counts as a link. */
 let enteredTable = false;
 
-export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { onTurn: (id: string, name: string | null) => void; tableId: string; minimized: boolean; onMove: () => void; onBrowse: (path: string) => void }) {
+export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { onTurn: (id: string, name: string | null) => void; tableId: string; minimized: boolean; onMove: (next?: string) => void; onBrowse: (path: string) => void }) {
   useHoldTips();
+  // Socket events and exit acknowledgments can arrive after a switch to another table.
+  const parkedRef = useRef(minimized);
+  parkedRef.current = minimized;
+  function followMove(next: string, stack: number) {
+    clearSeatedHere(tableId);
+    markSeatedHere(next);
+    if (parkedRef.current) onMove(next);
+    else navigate(`/table/${next}?buyin=${stack || 0}`);
+  }
   const { user, navigate, toast, setOpeningTable, refreshUser, route } = useApp();
   const [state, setState] = useState<TableState | null>(null);
   const [connected, setConnected] = useState(false);
@@ -621,7 +630,7 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
         setMySeat(msg.seat);
         if (msg.observe) {
           setObserving(true);
-          if (minimized) onMove();
+          if (parkedRef.current) onMove();
         } else {
           setObserving(false);
           // Keep the seat's auto-muck preference in sync with this device.
@@ -645,10 +654,7 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
       } else if (msg.type === 'rush_move') {
         toast({ kind: 'info', title: 'Fast Fold', body: 'New table, same stack.' });
         // The seat moved: the next join is a rejoin there (never a fresh buy-in), not here.
-        onMove();
-        clearSeatedHere(tableId);
-        markSeatedHere(msg.tableId);
-        navigate(`/table/${msg.tableId}?buyin=${msg.stack || 0}`);
+        followMove(msg.tableId, msg.stack);
       } else if (msg.type === 'table_move') {
         // A tournament flight balanced or broke: the stack travels, the view follows.
         const where = msg.index ? `table ${msg.index}` : 'the next table';
@@ -657,8 +663,7 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
           title: msg.reason === 'break' ? 'Table break' : 'Tables balanced',
           body: `Moving to ${where} — your stack comes with you.`,
         });
-        onMove();
-        navigate(`/table/${msg.tableId}?buyin=${msg.stack || 0}`);
+        followMove(msg.tableId, msg.stack);
       } else if (msg.type === 'table_break' || (msg.type === 'event' && msg.event?.type === 'table_break')) {
         const tournamentId = stateRef.current?.tournament?.id;
         // `observe` comes from the URL, so it is stable inside this closure.
@@ -952,7 +957,8 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
         leftTable.current = true;
         clearSeatedHere(tableId);
         toast({ kind: 'info', title: 'Left the table', body: 'The hand is over: your chips went back to your balance.' });
-        navigate('/');
+        if (parkedRef.current) onMove();
+        else navigate('/');
       }
     } else if (evt.type === 'sit_out_expired') {
       if (evt.playerId === user?.id) toast({ kind: 'info', title: 'Seat released', body: 'You have been removed from your seat: your sit-out time ran out.' });
@@ -1236,6 +1242,7 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
     leftTable.current = true;
     clearSeatedHere(tableId);
     sound.play('click');
+    if (parkedRef.current) return onMove();
     // A table in its own window closes with the seat; the lobby window it came from is still open.
     if (openedByAnotherWindow()) window.close();
     // The lobby window stays open: table windows opened from it are its children and close with it.

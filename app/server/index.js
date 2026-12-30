@@ -3,7 +3,7 @@ import { rotationHealth } from './rotation-health.js';
 import { awaySeatAnnouncements } from './away-seats.js';
 import { bountyWonInRun, fixedKnockoutReference, isFixedGgKnockout, reportsFinishBounty } from './pko-bounty-won.js';
 import {createPublicProfileStats} from './public-profile.js';
-import {completedTournamentResults,completedTargetStackResults} from './completed-tournament-results.js';
+import {completedBounties,completedTournamentResults,completedTargetStackResults} from './completed-tournament-results.js';
 import {flipHistoryPot} from './flip.js';
 import {flipFlightClosesAt,projectedGoStart} from './flip-flight-clock.js';
 import {flipSpectator,flipLobbyTables} from './flip-spectator.js';
@@ -2555,17 +2555,15 @@ function tournamentPrizePool(t) {
  * Returns null unless every entrant has exactly one ranked receipt.
  */
 function completedPlayPkoResults(t) {
-  const rows=db.prepare(`SELECT x.user_id AS id,u.nick,u.country,x.kind,x.memo,x.reference,x.amount AS payout,
-      (SELECT COALESCE(SUM(b.amount),0) FROM transactions b WHERE b.tournament_id=x.tournament_id
-       AND b.user_id=x.user_id AND b.currency='PLAY' AND b.kind IN ('bounty','pko_winner_bounty')
-       AND datetime(b.created_at)>=datetime(?)) AS bounty
+  const bounties=completedBounties(db,t);
+  const rows=db.prepare(`SELECT x.user_id AS id,u.nick,u.country,x.kind,x.memo,x.reference,x.amount AS payout
     FROM transactions x JOIN users u ON u.id=x.user_id WHERE x.tournament_id=? AND x.currency='PLAY'
-    AND x.kind IN ('tourney_win','tourney_payout')`).all(t.start_at,t.id);
+    AND x.kind IN ('tourney_win','tourney_payout')`).all(t.id);
   const dealPrefix='deal:'+t.id+':';
   const isDeal=r=>r.kind==='tourney_payout' && r.reference?.startsWith(dealPrefix);
   const dealPaid=new Map();
   for(const r of rows.filter(isDeal)) dealPaid.set(r.id,(dealPaid.get(r.id)??0)+r.payout);
-  const ranked=rows.filter(r=>!isDeal(r)).map(r=>({id:r.id,nick:r.nick,country:r.country,payout:r.payout+(dealPaid.get(r.id)??0),bounty:r.bounty,
+  const ranked=rows.filter(r=>!isDeal(r)).map(r=>({id:r.id,nick:r.nick,country:r.country,payout:r.payout+(dealPaid.get(r.id)??0),bounty:bounties.get(r.id) ?? 0,
     rank:r.kind==='tourney_win'?1:Number(/finished (\d+)(?:st|nd|rd|th)$/.exec(r.memo)?.[1]),
     finished:true,stack:0,isBot:rotation.isBot(r.id)})).sort((a,b)=>a.rank-b.rank);
   if(ranked.length!==t.entrants || new Set(ranked.map(p=>p.id)).size!==ranked.length ||

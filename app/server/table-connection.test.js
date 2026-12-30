@@ -61,7 +61,9 @@ test('a page reload after a cash-out does not buy in again (EGM round 7)', () =>
 });
 
 test('a Rush move hands the seat memory to the new table, so its join is a rejoin (EGM final review)', () => {
-  assert.match(page, /clearSeatedHere\(tableId\);\s*markSeatedHere\(msg\.tableId\);\s*navigate\(`\/table\/\$\{msg\.tableId\}\?buyin=/);
+  assert.match(page, /msg.type === 'rush_move'[\s\S]*?followMove\(msg\.tableId, msg\.stack\)/);
+  assert.match(page, /clearSeatedHere\(tableId\);\s*markSeatedHere\(next\);\s*if \(parkedRef.current\) onMove\(next\);\s*else navigate/);
+  assert.match(page, /if \(parkedRef.current\) return onMove\(\);[\s\S]*?window.close\(\)/);
   const index = fs.readFileSync(path.join(import.meta.dirname, 'index.js'), 'utf8');
   assert.match(index, /const rejoinedEmpty = !msg\.observe && msg\.rejoin === true/, 'asking to watch is never redirected');
 });
@@ -90,4 +92,12 @@ test('following a turn preserves both mounted seats and leaves other tables park
   const parked = switchSeats(['alpha', 'charlie'], 'bravo', 'alpha');
   assert.deepEqual(parked, ['charlie', 'bravo']);
   assert.deepEqual(switchSeats(parked, 'alpha', 'bravo'), ['charlie', 'alpha']);
+});
+
+test('a late move or exit only changes the affected parked seat', async () => {
+  const { updateParkedSeat } = await import('../src/lib/seatSession.ts');
+  assert.deepEqual(updateParkedSeat(['a','b'], 'a', 'c'), ['c','b']);
+  assert.deepEqual(updateParkedSeat(['a','b'], 'a'), ['b']);
+  assert.deepEqual(updateParkedSeat(['a','b'], 'a', 'b'), ['b']);
+  assert.deepEqual(updateParkedSeat(['b'], 'a', 'c'), ['b']);
 });
