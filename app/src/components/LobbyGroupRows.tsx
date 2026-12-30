@@ -101,7 +101,7 @@ function GroupTables({ group, selectedId, onSelect, onJoin }: TablesProps) {
             <span role="cell" className="lob-gt-name">{t.name}</span>
             <span role="cell" className="lob-gt-seats" aria-label={`${t.players} of ${t.seats} seated, ${t.bots || 0} bots`}>
               {Array.from({ length: t.seats }, (_, i) => <i key={i} className={i < t.players ? 'on' : undefined} />)}
-              <small>{t.players}/{t.seats}{!!t.bots && <> · {t.bots} bot{t.bots === 1 ? '' : 's'}</>}</small>
+              <small>{t.players}/{t.seats}{!!t.bots && (t.bots === 1 ? ' · 1 bot' : ` · ${t.bots} bots`)}</small>
             </span>
             <span role="cell" className="lob-gt-pot">{t.avgPot ? `Avg pot ${amount(t, t.avgPot)}` : 'No hands yet'}</span>
             <span role="cell" className="lob-gt-wait">{Number(t.wait) > 0 ? `Wait ${Math.floor(Number(t.wait))}` : ''}</span>

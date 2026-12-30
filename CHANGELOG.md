@@ -14,7 +14,17 @@
   sit down. If you already hold a seat there, you go straight back to it, without the intro in front of your hand.
 - **No more false #1.** A player without a tournament win no longer shows a wins rank.
 - **Typed addresses work.** `/tournaments`, `/casino`, `/support` and other player pages open directly.
+- **A mission names the reward it really pays.** "See a flop 10 times" said 10 Play Money but pays 1,000, and a reward of
+  10 tickets read as one ticket.
 - **An unfinished mission takes you there.** Its button opens the tables or the tournaments instead of a grey "In progress".
+- **Gifts say what they are.** The Welcome Bonus page names its rewards as Play Money, and hand history is called Hand History
+  everywhere.
+- **Tidier computer windows.** A table window keeps its top bar on one line, and the lobby preview shows whole names and
+  stakes. "Pop out" is gone from a table that already has its own window.
+- **Settings speak to screen readers.** Every slider and menu has a name, account pages are announced as pages, and the
+  arrow after the avatar categories now shows the rest.
+- **More of the site in your language.** The lobby, Casino, My Page, wallet, prop bets and hand history no longer mix in
+  English: 76 more texts in 29 languages. Longer languages fit the lobby again.
 - **Your club badge is back beside your balance**, and the labels on a club's card no longer cover each other.
 
 ## Clubs that open the door
