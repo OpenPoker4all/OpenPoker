@@ -1,3 +1,19 @@
+## Free events for your club
+
+- **Free entry.** A club tournament can now cost its players nothing. Members and invited players register from the
+  event, without Cash Chips or a ticket. New organizer tournaments start with free entry selected.
+- **Members see their club's tournaments** in the lobby and on the club page, before they hold any chips.
+- **Bounty events pay out again.** A club tournament with bounties or mystery bounties used to stop at the first
+  knockout.
+- **Results stay.** The organizer finds the final standings of a finished event under Games.
+- **An early warning.** You are told when your service credits do not cover an event's player fees.
+- **See the offer first.** The Organizer page shows what a club includes and what it costs before you sign up, in every
+  app language. The first steps are shorter and follow your progress.
+
+**After upgrading:** nothing to run. The server creates the `organizer_event_places` table by itself. Final standings are
+kept for club events that finish after the upgrade. Approved members start to see their club's private Cash Chip
+tournaments, so tell your members if you used to hide one.
+
 ## Safer table links
 
 - **Opening a table link never spends your chips.** A link or bookmark now shows the table first; you choose when to

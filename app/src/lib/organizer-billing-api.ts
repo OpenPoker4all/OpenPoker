@@ -1,12 +1,14 @@
 import { controlFetch } from './controlFetch';
 import { getToken } from './api';
+import type { EcosystemSnapshot } from './marketplace-api';
 
 export type BillingMode = 'off' | 'enforce';
 export type ManualFundingConfig = {
   enabled: boolean; links: Array<{ amount_cents: 900 | 1000; url: string }>;
   merchant_display?: string; settlement_account_display?: string; assets?: string[];
 };
-export type OrganizerBillingConfig = { mode: BillingMode; chip_mode: BillingMode; tariffs: OrganizerTariffs; checkout_enabled: false; manual_funding: ManualFundingConfig };
+export type OrganizerBillingConfig = { mode: BillingMode; chip_mode: BillingMode; tariffs: OrganizerTariffs; checkout_enabled: false; manual_funding: ManualFundingConfig;
+  ecosystem_tariffs?: EcosystemSnapshot['tariffs']; organizer_free_week?: { days: number; limit: number; remaining: number } };
 export type OrganizerTariffs = {
   membership: number; cash_setup: number; cash_hour: number; cash_start?: number;
   tournament_setup: number; spin_setup: number; reschedule: number;
@@ -24,7 +26,9 @@ export type BillingTable = {
   session?: { active: number | boolean; paid_until: string } | null;
   schedule?: { start_at: string; started_at: string | null } | null;
 };
-export type BillingTournament = { id: string; name: string; start_at: string; status: string; format: string; mode: string; buyin: number; fee: number; starting_stack: number; blind_speed: number; late_reg: number; max_players: number; entrants: number; bounty: number; chip_economy: number };
+export type BillingTournament = { id: string; name: string; start_at: string; status: string; format: string; mode: string; buyin: number; fee: number; starting_stack: number; blind_speed: number; late_reg: number; max_players: number; entrants: number; bounty: number; chip_economy: number; podium?: Array<{ place: number; nick: string; payout: number }> };
+/** An event whose player fees may be more than the credits left when it starts. */
+export type EntrantFeeOutlook = { id: string; name: string; start_at: string; entrants: number; fee_cents: number; short_cents: number };
 export type OrganizerFreeWeekStatus = { days: number; limit: number; remaining: number; available: boolean; used: boolean; active: boolean; started_at: string | null; expires_at: string | null };
 export type OrganizerBillingAccount = {
   owner_waiver?: boolean;
@@ -35,7 +39,7 @@ export type OrganizerBillingAccount = {
   memberships: { organizer: BillingMembership; contributor: BillingMembership };
   organizer_free_week?: OrganizerFreeWeekStatus;
   casino: { ownerId: number; slug: string; url: string; previewPath: string; marketplacePath: '/marketplace' } | null;
-  ledger: BillingLedgerEntry[]; tables: BillingTable[]; tournaments: BillingTournament[];
+  ledger: BillingLedgerEntry[]; tables: BillingTable[]; tournaments: BillingTournament[]; entrant_fees?: EntrantFeeOutlook[];
 };
 export type ServiceCreditRefund = {
   request_id: string; user_id: number; original_reference: string; amount_cents: number;

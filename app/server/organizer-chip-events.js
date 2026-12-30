@@ -12,7 +12,8 @@ const validateCurrency = (value) => { value = short(value, 'paymentCurrency', 24
 const validatePaymentText = (value, name, max) => { value = short(value, name, max); if (/[\u0000-\u001f\u007f]/.test(value)) fail(`Invalid ${name}.`); return value; };
 function transaction(db, fn) { if (db.isTransaction) return fn(); db.exec('BEGIN IMMEDIATE'); try { const value = fn(); db.exec('COMMIT'); return value; } catch (error) { db.exec('ROLLBACK'); throw error; } }
 
-export function createOrganizerChipEvents({ db, chips, now = Date.now }) {
+/** `clubAccess` builds the SQL that is true for a club's members, so they see its events before holding any chips. */
+export function createOrganizerChipEvents({ db, chips, now = Date.now, clubAccess = () => '0' }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS organizer_chip_tickets (
       id TEXT PRIMARY KEY, organizer_id INTEGER NOT NULL, tournament_id TEXT NOT NULL, holder_id INTEGER NOT NULL,
@@ -422,10 +423,11 @@ export function createOrganizerChipEvents({ db, chips, now = Date.now }) {
     if (userId == null) return [];
     integer(userId, 'userId');
     return db.prepare(`SELECT DISTINCT t.* FROM tournaments t
-      LEFT JOIN organizer_chip_tickets k ON k.tournament_id=t.id AND k.holder_id=?
+      LEFT JOIN organizer_chip_tickets k ON k.tournament_id=t.id AND k.holder_id=?1
       WHERE t.private=1 AND t.chip_economy=1 AND t.enabled=1 AND t.owner_id IS NOT NULL AND t.status='registering'
-      AND (t.owner_id=? OR k.id IS NOT NULL OR EXISTS (SELECT 1 FROM organizer_chip_accounts a WHERE a.organizer_id=t.owner_id AND a.account_key=printf('wallet:%d',?) AND a.balance>0))
-      AND (t.start_at>? OR k.id IS NOT NULL) ORDER BY t.start_at`).all(userId, userId, userId, stamp());
+      AND (t.owner_id=?1 OR k.id IS NOT NULL OR ${clubAccess('t.owner_id', '?1', '?2')}
+        OR EXISTS (SELECT 1 FROM organizer_chip_accounts a WHERE a.organizer_id=t.owner_id AND a.account_key=printf('wallet:%d',?1) AND a.balance>0))
+      AND (t.start_at>?2 OR k.id IS NOT NULL) ORDER BY t.start_at`).all(userId, stamp());
   };
   return { atomic: (fn) => transaction(db, fn), satelliteTarget, resolveEvent, resolveBuyback, enterFree, issueTicket, transferTicket, redeemTicket, unregisterTicket, startEvent, purchaseReloadTicket, award, awardTargetSeat, escrowBalance, awardBounty, burnRemainder, cancelEvent, requestBuyback, acceptBuyback, reportBuyback, confirmBuyback, cancelBuyback: (args) => refundBuyback({ ...args, action: 'cancel' }), rejectBuyback: (args) => refundBuyback({ ...args, action: 'reject' }), list, eligibleTournaments };
 }

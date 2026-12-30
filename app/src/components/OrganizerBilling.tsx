@@ -4,6 +4,7 @@ import { FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } f
 import { api } from '../lib/api';
 import { organizerChipsApi, cashChips } from '../lib/organizer-chips-api';
 import { organizerBillingApi, type OrganizerBillingAccount, type OrganizerBillingConfig } from '../lib/organizer-billing-api';
+import { creditEntryName } from '../lib/creditEntryNames';
 import { appLocale } from '../lib/appLocale';
 import { OrganizerFreeWeek } from './OrganizerFreeWeek';
 import { FREE_WEEK_EDIT_LABEL, FREE_WEEK_EDIT_NOTE, FREE_WEEK_EDIT_SAVE_LABEL, FREE_WEEK_HOURS_NOTE, FREE_WEEK_RESCHEDULE_LABEL, FREE_WEEK_START_LABEL, FEE_DECLINED, FREE_WEEK_STARTED_EVENT, askFeeQuestion, paidQuestionOf, type FeeQuestion, freeWeekClaimConfirm, freeWeekEditConfirm, freeWeekRescheduleConfirm, freeWeekStartConfirm, freeWeekTableStatus, sendWithFeeConsent } from '../lib/hostFreeWeek';
@@ -15,6 +16,8 @@ import { useApp } from '../lib/store';
 
 const usd = (cents: number) => new Intl.NumberFormat(appLocale(), { style: 'currency', currency: 'USD' }).format(cents / 100);
 const when = (value: string | null | undefined) => value ? new Date(value).toLocaleString(appLocale()) : '—';
+/** Which membership an entry paid for; older entries carry none. */
+const entryRole = (metadata: string) => { try { return (JSON.parse(metadata) as { role?: string }).role; } catch { return undefined; } };
 const errorText = (error: unknown) => error instanceof Error ? error.message : 'The request failed.';
 /** The two questions for an action the free week waives: which one is asked is decided when it runs. */
 const TOP_UP_SECTION_ID = 'service-credit-top-up';
@@ -94,6 +97,7 @@ export function OrganizerBilling({ userId, role, view = 'all' }: { userId?: numb
   };
   const enforced = config?.mode === 'enforce';
   const tariffs = config?.tariffs;
+  const playerFee = config?.ecosystem_tariffs;
   const hourPrice = account?.cash_usage?.next_hour_cents ?? tariffs?.cash_hour ?? 500;
   const membershipPrice = tariffs?.membership || 900;
   const charge = account ? membershipCharge(membershipPrice, account.balance_cents) : null;
@@ -157,9 +161,9 @@ export function OrganizerBilling({ userId, role, view = 'all' }: { userId?: numb
       </section>}
       {fundingView && config?.manual_funding.enabled && <section id={TOP_UP_SECTION_ID} aria-label="Manual service credit funding">
         <h3>Add service credits through NervixPay</h3>
-        <p>The operator verifies payment manually; the account is not credited automatically. Service credits are not player deposits or Cash Chips. After verification, activate the membership separately; there is no automatic renewal.</p>
+        <p>A person checks each payment before the credits appear here, so pay before you need them. Service credits are not player deposits or Cash Chips. Then activate your membership in the Membership tab.</p>
         <p>Displayed merchant: <strong>{config.manual_funding.merchant_display}</strong> (shared account {config.manual_funding.settlement_account_display}). Accepted assets: {config.manual_funding.assets?.join(' or ')}. Reference sent to NervixPay: <code>{fundingReference}</code>. Your email address is not sent.</p>
-        <div className="mp-account-grid">{config.manual_funding.links.map((link) => <article key={link.amount_cents}><strong>{usd(link.amount_cents)}</strong><p>service credits after receipt reconciliation</p><button type="button" className="mp-button mp-button-secondary" onClick={() => openFunding(link.url, link.amount_cents)}>Open {usd(link.amount_cents)} payment</button></article>)}</div>
+        <div className="mp-account-grid">{config.manual_funding.links.map((link) => <article key={link.amount_cents}><strong>{usd(link.amount_cents)}</strong><p>in service credits, once your payment is checked</p><button type="button" className="mp-button mp-button-secondary" onClick={() => openFunding(link.url, link.amount_cents)}>Open {usd(link.amount_cents)} payment</button></article>)}</div>
         <p>Keep the receipt and order reference. If a verified payment is missing from the balance, contact platform <a href="#/support">Support</a> and include the receipt and <code>{fundingReference}</code>.</p>
       </section>}
       {fundingView && !config?.manual_funding.enabled && <p role="status">NervixPay top-ups are not configured. Contact support before paying. <a href="#/support">Support</a></p>}
@@ -241,19 +245,23 @@ export function OrganizerBilling({ userId, role, view = 'all' }: { userId?: numb
       </section>
       <section className="mp-tournament-manager" aria-label="Tournament Manager">
         <h3>Tournament Manager</h3>
-        <p>Configure a private event for {usd(tariffs?.tournament_setup ?? 500)} (Creator fixed fee) + $0.35 per registered player platform meter ($0.25/player at 100+ entrants when enabled). Rescheduling costs {usd(tariffs?.reschedule ?? 100)}.</p>
-        <p>Cash Chip events are freezeouts: registration closes at the scheduled start, with at least two entrants required. Buy or transfer tournament-specific tickets in the Cash Chips panel below. Each ticket grants the configured starting stack; tournament stacks are not wallet balances.</p>
-        <p>The buy-in funds prizes; the entry fee is removed from circulation when play starts. Standard payouts: 50% / 30% / 20% for three or more entrants; 62.5% / 37.5% for two. The lobby shows exact prizes, including rounding. Bounty prizes require an additional reserve from the organizer.</p>
+        <p>An event costs {usd(tariffs?.tournament_setup ?? 500)} to create{playerFee && <>, plus {usd(playerFee.tournament_player_cents)} for each player when it starts ({usd(playerFee.tournament_player_volume_cents)} from {playerFee.tournament_player_volume_threshold} players)</>}. A new start time costs {usd(tariffs?.reschedule ?? 100)}.</p>
+        <p>Cash Chip events are freezeouts: registration closes at the scheduled start, with at least two entrants required. Players enter a free event from its lobby or your invite link. An event with a chip entry needs a ticket for that event from Transfers. Tournament stacks are not wallet balances.</p>
+        <p>In chip events, the buy-in funds prizes; the entry fee is removed from circulation when play starts. Standard payouts: 50% / 30% / 20% for three or more entrants; 62.5% / 37.5% for two. The lobby shows exact prizes, including rounding. Bounty prizes require an additional reserve from the organizer.</p>
         {!account.tournaments.length ? <p>No hosted tournaments yet.</p> : <ul className="mp-account-list">{account.tournaments.map((tournament) => {
           const start = starts[`tournament:${tournament.id}`] || localDateTime(tournament.start_at);
           const canReschedule = enforced && tournament.status === 'registering' && Date.parse(tournament.start_at) > Date.now();
           const unit = tournament.chip_economy ? 'Cash Chips' : 'play-money cents';
           const link = `#/tournaments?id=${encodeURIComponent(tournament.id)}`;
+          const short = account.entrant_fees?.find(row => row.id === tournament.id && row.short_cents > 0);
           return <li key={tournament.id} aria-label={`Manage ${tournament.name}`}>
             <div><strong>{tournament.name}</strong><p>{tournament.format} · {tournament.mode} · {tournament.status} · {when(tournament.start_at)}</p></div>
-            <p>{tournament.entrants} / {tournament.max_players} entrants · Ticket: {(tournament.buyin + tournament.fee).toLocaleString(appLocale())} {unit} ({tournament.buyin.toLocaleString(appLocale())} buy-in + {tournament.fee.toLocaleString(appLocale())} fee) · Starting stack: {tournament.starting_stack.toLocaleString(appLocale())} tournament chips · Blind levels: {tournament.blind_speed} minutes.</p>
+            <p>{tournament.entrants} / {tournament.max_players} entrants · {tournament.buyin + tournament.fee === 0 ? 'Free entry' : <>Ticket: {(tournament.buyin + tournament.fee).toLocaleString(appLocale())} {unit} ({tournament.buyin.toLocaleString(appLocale())} buy-in + {tournament.fee.toLocaleString(appLocale())} fee)</>} · Starting stack: {tournament.starting_stack.toLocaleString(appLocale())} tournament chips · Blind levels: {tournament.blind_speed} minutes.</p>
             {tournament.bounty > 0 && <p>Bounty: {tournament.bounty.toLocaleString(appLocale())} {unit} per entrant, reserved separately at the start.</p>}
+            {short && <p className="mp-charge-note is-short" role="status">Player fees at the start: {usd(short.fee_cents)}. Add at least {usd(short.short_cents)} in service credits before then, or the event cannot start. <a href="#/organiser?tab=nervixpay">Add service credits</a></p>}
+            {!!tournament.podium?.length && <><h4>Final standings</h4><ol className="mp-podium">{tournament.podium.map(row => <li key={row.place} value={row.place}><b translate="no">{row.nick}</b>{row.payout > 0 && <span> · {cashChips(row.payout)}</span>}</li>)}</ol></>}
             <a className="mp-button mp-button-secondary" href={link}>Open tournament lobby</a>
+            {tournament.status !== 'completed' && <>
             {inviteLinks[tournament.id] ? <label>Invite link<input className="admin-input" aria-label={`Invite for ${tournament.name}`} readOnly value={inviteLinks[tournament.id]} onFocus={event => event.target.select()} /></label>
               : <button type="button" onClick={async () => {
                 try { const url = await api.tournamentInviteLink(tournament.id); setInviteLinks(prev => ({ ...prev, [tournament.id]: url })); }
@@ -266,12 +274,13 @@ export function OrganizerBilling({ userId, role, view = 'all' }: { userId?: numb
               void run(`tournament:${tournament.id}:${startAt}`, freeOrPaid(freeWeekRescheduleConfirm(tournament.name, when(startAt), t), `Confirm ${usd(tariffs?.reschedule ?? 100)} to reschedule “${tournament.name}” to ${when(startAt)}?`), (key, freeWeekOnly) => organizerBillingApi.reschedule('tournament', tournament.id, startAt, key, freeWeekOnly), 'Tournament rescheduled.');
             }}><input aria-label={`New start for ${tournament.name}`} className="admin-input" type="datetime-local" required value={start} disabled={!canReschedule || Boolean(busy)} onChange={event => setStarts(current => ({ ...current, [`tournament:${tournament.id}`]: event.target.value }))} /><button className="mp-button mp-button-secondary" disabled={!canReschedule || Boolean(busy)}>{freeWeekOn ? FREE_WEEK_RESCHEDULE_LABEL : `Reschedule (${usd(tariffs?.reschedule ?? 100)})`}</button></form>
             <button type="button" className="mp-button mp-button-secondary" disabled={Boolean(busy) || tournament.status !== 'registering'} onClick={() => void run(`cancel-tournament:${tournament.id}`, `Cancel “${tournament.name}”? Issued and registered Cash Chip tickets are refunded to their current holders. Setup and rescheduling service fees are not automatically refunded.`, () => api.deleteHostTournament(tournament.id), 'Tournament cancelled. Refresh the Cash Chips panel to see ticket refunds.')}>Cancel tournament</button>
+            </>}
           </li>;
         })}</ul>}
       </section>
       </>}
       {fundingView && <><h3>Service credit history</h3>
-      {!account.ledger?.length ? <p>No recorded transactions.</p> : <ul className="mp-account-list">{account.ledger.map((entry) => <li key={entry.id}><div className="mp-account-row"><strong>{entry.kind}</strong><strong>{entry.amount_cents > 0 ? '+' : ''}{credits(entry.amount_cents)}</strong></div><time>{when(entry.created_at)}{entry.resource_id ? ` · ${entry.resource_id}` : ''}</time></li>)}</ul>}
+      {!account.ledger?.length ? <p>No recorded transactions.</p> : <ul className="mp-account-list">{account.ledger.map((entry) => <li key={entry.id}><div className="mp-account-row"><strong>{creditEntryName(entry.kind, entryRole(entry.metadata))}</strong><strong>{entry.amount_cents > 0 ? '+' : ''}{credits(entry.amount_cents)}</strong></div><time>{when(entry.created_at)}{entry.resource_id ? ` · ${entry.resource_id}` : ''}</time></li>)}</ul>}
       </>}
     </>}
   </section>;

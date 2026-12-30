@@ -1329,7 +1329,7 @@ if (usageBilling) {
   setInterval(renewOrganizerMemberships, 30000).unref();
 }
 organizerChips.releaseDueGrants();
-const organizerChipEvents = createOrganizerChipEvents({ db, chips: organizerChips });
+const organizerChipEvents = createOrganizerChipEvents({ db, clubAccess: clubAccessSql, chips: organizerChips });
 const organizerChipSpin = createOrganizerChipSpin({ db, chips: organizerChips });
 const organizerSpinTickets = createOrganizerSpinTickets({ db, chips: organizerChips });
 organizerChipSpin.recoverRounds();

@@ -73,6 +73,9 @@ test('a free club event is open to members and invited players, and plays to a w
     const sees = async (who) => (await srv.get('/api/tournaments', { token: who.token })).data.tournaments.some((t) => t.id === id);
     assert.equal(await sees(member), true, 'a member finds the event in the lobby');
     assert.equal((await srv.get(path, { token: member.token })).status, 200);
+    const clubPage = async (who) => (await srv.get('/api/marketplace/chips/me', { token: who.token })).data.tournaments.map((t) => t.id);
+    assert.deepEqual(await clubPage(member), [id], 'and on the club page, before holding any chips');
+    assert.deepEqual(await clubPage(stranger), []);
     assert.equal(await sees(stranger), false);
     assert.equal((await srv.get(path, { token: stranger.token })).status, 404);
 

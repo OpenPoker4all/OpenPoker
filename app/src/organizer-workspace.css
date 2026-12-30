@@ -124,3 +124,20 @@
 .ow-shortcuts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin: 0 0 18px; }
 .ow-workspace .ow-shortcuts button { font-size: 14px; padding: 10px 4px; background: #1d1911; border-color: #594829; color: #ffdf97; }
 .ow-members button { scroll-margin-block: 100px; }
+
+.ow-next { margin: 14px 0 0; color: #c5bcaa; }
+.mp-podium { margin: 0 0 14px; padding-left: 24px; }
+.mp-podium li { padding: 4px 0; }
+.oo { padding-top: 24px; }
+.oo-hero h1 { margin: 8px 0; font-size: clamp(30px,6vw,48px); line-height: 1.08; letter-spacing: -.03em; color: #fff7e8; text-wrap: balance; }
+.oo-hero > p { font-size: 18px; max-width: 46ch; }
+.ow-workspace button.oo-main { background: linear-gradient(#ffe8b1,#e5b961); color: #241803; border-color: #f5d18a; font-weight: 700; padding: 12px 22px; }
+.oo .ow-card h2 { margin: 0 0 10px; font-size: 21px; line-height: 1.3; color: #fff7e8; }
+.oo .ow-grid .ow-card p { margin: 0; }
+.oo-prices { width: 100%; border-collapse: collapse; }
+.oo-prices :is(th,td) { padding: 12px 0; border-top: 1px solid #494236; text-align: left; vertical-align: top; line-height: 1.6; color: #d5cfc4; }
+.oo-prices tr:first-child :is(th,td) { border-top: 0; }
+.oo-prices th { width: 34%; padding-right: 16px; color: #fff6e6; font-weight: 650; }
+.oo-prices b,.oo-example b { color: #f3cb7e; font-variant-numeric: tabular-nums; }
+.oo-example { margin: 12px 0 0; padding: 14px 16px; border-radius: 10px; background: #141312; }
+@media (max-width: 760px) { .oo .ow-grid { grid-template-columns: 1fr; gap: 0; } }
