@@ -13,3 +13,13 @@ export function markSeatedHere(tableId: string): void {
 export function clearSeatedHere(tableId: string): void {
   try { sessionStorage.removeItem(key(tableId)); } catch { /* nothing stored */ }
 }
+
+/**
+ * True when the page itself was loaded on this table's address: a link someone sent, a bookmark, or a restored tab.
+ * Such an address may still carry the sender's buy-in, so it only watches (or returns to a seat already held). A
+ * window the app opened for the player ("New window", "Pop out") has an opener and buys in as chosen in the lobby.
+ */
+const loadedHash = typeof window !== 'undefined' && window.opener == null ? window.location.hash : '';
+export function openedFromLink(hash: string): boolean {
+  return !!hash && hash === loadedHash;
+}

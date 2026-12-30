@@ -1,3 +1,4 @@
+import { serverDate } from '../../lib/serverTime';
 import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../../lib/api';
 import { useApp } from '../../lib/store';
@@ -6,9 +7,8 @@ const PAGE = 8;
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 const fmtDate = (iso?: string) => {
-  if (!iso) return 'Today';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return 'Today';
+  const d = serverDate(iso);
+  if (!d) return 'Today';
   return `${MONTHS[d.getMonth()]} ${String(d.getDate()).padStart(2, '0')}`;
 };
 

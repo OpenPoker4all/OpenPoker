@@ -148,7 +148,7 @@ test('a route names the tournament it links to', () => {
 test('a linked invitation survives closing the lobby, and dismissing one never clears another link', () => {
   const page = fs.readFileSync(path.join(SRC, 'pages/Tournaments.tsx'), 'utf8');
   assert.match(page, /if \(id && invite\) rememberInvite\(user\?\.id \?\? null, id, invite\);/);
-  assert.match(page, /const invite = inviteFor\(t\.id\);[\s\S]*?await api\.registerTourney\(t\.id, invite \? \{ token: invite, holder: user\.id \} : undefined, entry, startStacks\);/);
+  assert.match(page, /const invite = inviteFor\(t\.id\);[\s\S]*?await api\.registerTourney\(t\.id, invite \? \{ token: invite, holder: user\.id \} : undefined, entry, startStacks, t\.entryTicket\?\.id\);/);
   assert.match(page, /const invite = inviteFor\(t\.id\);/, 'signing in keeps the invitation too');
   assert.doesNotMatch(page, /params\.get\('invite'\)/, 'registration no longer depends on the address');
   assert.match(page, /if \(id && linkedTournamentId\(route\) === id\) navigate\(routeWithoutTournament\(route\)\);/, 'only the closed or dismissed tournament is unlinked');

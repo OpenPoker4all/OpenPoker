@@ -77,8 +77,8 @@ try {
   await click(ownerPage, panel, 'Refresh'); await text(ownerPage, '100,000 Cash Chips');
   await ownerPage.goto(`${srv.base}/#/?game=holdem`); await ownerPage.waitForSelector('.ls-content:not([inert])');
   await ownerPage.waitForSelector('.host-table-btn'); await ownerPage.click('.host-table-btn');
-  await ownerPage.waitForSelector('#host-economy');
-  await ownerPage.select('#host-economy', 'organizer');
+  await ownerPage.locator('input[name="host-economy"][value="organizer"]').click();
+  await ownerPage.waitForSelector('input[name="host-economy"][value="organizer"]:checked');
   await ownerPage.waitForSelector('#host-rake-percent');
   assert.deepEqual(await ownerPage.$$eval('#host-rake-percent option', (options) => options.map((option) => option.value)), ['1', '2', '3', '4', '5']);
   await input(ownerPage, '.modal input[maxlength="40"]', 'Browser Rake Cash');
@@ -144,8 +144,8 @@ try {
   const recipientAccount = check(await srv.get('/api/marketplace/chips/me', { token: recipient.token }));
   assert.equal(recipientAccount.balances.find((b) => b.organizer_id === owner.user.id).balance, 10000);
   await ownerPage.goto(`${srv.base}/#/?host=tournament&economy=organizer`); await ownerPage.waitForSelector('.ls-content:not([inert])');
-  await ownerPage.waitForSelector('#host-economy');
-  assert.equal(await ownerPage.$eval('#host-economy', node => node.value), 'organizer');
+  await ownerPage.waitForSelector('input[name="host-economy"]:checked');
+  assert.equal(await ownerPage.$eval('input[name="host-economy"]:checked', node => node.value), 'organizer');
   await input(ownerPage, '.modal input[maxlength="60"]', 'Browser Cash Chip Cup');
   await input(ownerPage, 'input[aria-label="Maximum tournament players"]', 6);
   await click(ownerPage, '.modal-foot', 'Create tournament');

@@ -11,7 +11,7 @@ test('club visitors see membership options before chip controls and a matching-a
   assert.ok(page.includes('Request to join for free'));
   assert.ok(page.includes('matching decimal'));
   // A free Club folds the verified membership away and shows it only when checkout can open.
-  assert.ok(page.includes('selected.verifiedMembershipAvailable && <details className="org-optional">'));
+  assert.ok(page.includes('selected.verifiedMembershipAvailable && <details className="org-optional"'));
   // A paid Club says entry is closed instead of offering a checkout that cannot open.
   const closed = page.indexOf('!selected.paidEntryAvailable ?');
   assert.ok(closed > 0 && closed < page.indexOf('Continue to verified'));

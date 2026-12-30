@@ -151,10 +151,6 @@ function createWindow() {
   // A 961 px window on a laptop screen would open with its action buttons below the screen edge.
   win.setBounds(fitBounds(workArea, MAIN_WINDOW));
   win.show();
-  win.setAlwaysOnTop(true);
-  win.focus();
-  app.focus({ steal: true });
-  setTimeout(() => { win?.setAlwaysOnTop(false); }, 1500);
   win.webContents.on('did-fail-load', (e, code, desc) => console.error('load failed', code, desc));
   win.webContents.on('render-process-gone', (e, d) => console.error('renderer gone', d));
  if (process.env.GGPOKER_DEVTOOLS === '1') win.webContents.openDevTools({ mode: 'detach' });

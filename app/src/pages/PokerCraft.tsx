@@ -3,7 +3,11 @@ import { api } from '../lib/api';
 import { useApp } from '../lib/store';
 import { PageShell } from '../components/PageShell';
 import { Avatar } from '../components/Avatar';
-import { playMoney } from '../lib/tournamentMoney';
+import { chipText, playMoney } from '../lib/tournamentMoney';
+import { countText } from '../lib/countText';
+import { handResult, playMoneyNet } from '../lib/handResult';
+import { localClock, localDay, serverDate } from '../lib/serverTime';
+import { signedAmount } from '../lib/signedAmount';
 
 const GAMES = [
   { key: 'all', label: 'All games' },
@@ -18,7 +22,8 @@ const GAMES = [
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-const dayKey = (iso: string) => String(iso || '').slice(0, 10);
+const GAME_TITLES: Readonly<Record<string, string>> = { holdem: "Hold'em", omaha: 'PLO', omaha5: '5-Card PLO', omaha6: '6-Card PLO', shortdeck: 'Short Deck', rush: 'Fast Fold', aof: 'All-in or Fold', spin: 'Jackpot SNG', mystery: 'Battle Royale' };
+const gameTitle = (game: unknown) => GAME_TITLES[String(game || 'holdem').toLowerCase()] ?? String(game);
 const fmtDay = (key: string) => {
   const d = new Date(key + 'T12:00:00');
   if (Number.isNaN(d.getTime())) return key;
@@ -42,7 +47,7 @@ export function PokerCraft() {
     const since = Date.now() - 365 * 86400000;
     return (hands || [])
       .filter((h) => !h.hidden)
-      .filter((h) => (range === 'all' ? true : new Date(h.created_at).getTime() >= since))
+      .filter((h) => (range === 'all' ? true : (serverDate(h.created_at)?.getTime() ?? 0) >= since))
       .filter((h) => game === 'all' || String(h.game).toLowerCase().includes(game))
       .filter((h) => !q || `${h.tableName} ${h.game} ${h.board || ''}`.toLowerCase().includes(q.toLowerCase()))
       .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
@@ -51,22 +56,17 @@ export function PokerCraft() {
   const groups = useMemo(() => {
     const map = new Map<string, any[]>();
     for (const h of filtered) {
-      const k = dayKey(h.created_at);
+      const k = localDay(h.created_at);
       if (!map.has(k)) map.set(k, []);
       map.get(k)!.push(h);
     }
     return [...map.entries()];
   }, [filtered]);
 
-  const isMine = (w: any) => (user?.id != null && w.id === user?.id) || (!!user?.nick && w.nick === user.nick);
-  const heroOf = (h: any) => (h.players || []).find((p: any) => (user?.id != null && p.id === user?.id) || (!!user?.nick && p.nick === user.nick));
-  const wonAmount = (h: any) => (h.result?.winners || []).filter(isMine).reduce((s: number, w: any) => s + (w.amount || 0), 0);
-  const lostAmount = (h: any) => { const me = heroOf(h); return me ? (me.totalBet || 0) : 0; };
-  const resultOf = (h: any) => wonAmount(h) - lostAmount(h);
-  const net = filtered.reduce((n, h) => n + resultOf(h), 0);
+  const net = signedAmount(playMoneyNet(filtered, user), playMoney);
 
   return (
-    <PageShell activeTop="poker">
+    <PageShell activeTop="account">
       <div className="pc">
         <aside className="pc-rail">
           <div className="pc-brand"><span className="pc-logo" aria-hidden="true">♠</span>Poker<b>Craft</b></div>
@@ -101,8 +101,8 @@ export function PokerCraft() {
           </div>
 
           <div className="pc-summary">
-            <span>{filtered.length} hands</span>
-            <span className={net >= 0 ? 'up' : 'down'}>Net {net >= 0 ? '+' : '-'}{playMoney(Math.abs(net))}</span>
+            <span>{countText(filtered.length, 'hand')}</span>
+            <span className={net.tone} title="Play Money tables only">Net {net.text}</span>
           </div>
 
           <div className="pc-timeline">
@@ -122,12 +122,15 @@ export function PokerCraft() {
                     const id = String(h.id);
                     const isOpen = open === id;
                     const winner = h.result?.winners?.[0];
+                    const chips = (amount: number) => chipText(amount, Boolean(h.wholeChips));
+                    const { net: won, label } = handResult(h, user);
+                    const shown = signedAmount(won, chips);
                     return (
                       <div key={h.id} className={'pc-item' + (isOpen ? ' open' : '')}>
                         <button type="button" className="pc-item-head" onClick={() => setOpen(isOpen ? null : id)} aria-expanded={isOpen}>
                           <span className="pc-icon" aria-hidden="true">✉</span>
-                          <span className="pc-title">{String(h.game || 'Hold’em').replace(/^\w/, (c) => c.toUpperCase())} · {h.tableName} · Hand #{h.handNo}</span>
-                          <span className={'pc-amt ' + (wonAmount(h) > 0 ? 'up' : lostAmount(h) > 0 ? 'down' : '')}>{wonAmount(h) > 0 ? `Won +${playMoney(wonAmount(h))}` : lostAmount(h) > 0 ? `Lost -${playMoney(lostAmount(h))}` : 'Folded'}</span>
+                          <span className="pc-title">{gameTitle(h.game)} · {h.tableName} · Hand #{h.handNo}</span>
+                          <span className={'pc-amt ' + shown.tone}>{label}{shown.tone !== 'flat' && ` ${shown.text}`}</span>
                           <span className="pc-caret" aria-hidden="true">{isOpen ? '⌃' : '⌄'}</span>
                         </button>
                         {isOpen && (
@@ -137,10 +140,10 @@ export function PokerCraft() {
                               {!h.board && <span className="pc-muted">No board (hand ended pre-flop)</span>}
                             </div>
                             <div className="pc-meta">
-                              <span>Pot <b>{playMoney(h.pot)}</b></span>
-                              <span>Your result <b className={resultOf(h) >= 0 ? 'pc-up' : 'pc-down'}>{resultOf(h) >= 0 ? '+' : '-'}{playMoney(Math.abs(resultOf(h)))}</b></span>
+                              <span>Pot <b>{chips(h.pot)}</b></span>
+                              <span>Your result <b className={`pc-${shown.tone}`}>{shown.text}</b></span>
                               <span>Winner <b>{winner?.nick || '—'}</b></span>
-                              <span>Time <b>{String(h.created_at).slice(11, 16)}</b></span>
+                              <span>Time <b>{localClock(h.created_at)}</b></span>
                             </div>
                           </div>
                         )}

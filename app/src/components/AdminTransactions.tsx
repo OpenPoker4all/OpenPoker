@@ -1,6 +1,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api, money, AdminTransactionFilters, AdminTransactionRow } from '../lib/api';
+import { api, AdminTransactionFilters, AdminTransactionRow } from '../lib/api';
 import { useApp } from '../lib/store';
+import { walletAmount, walletName } from '../lib/timelineText';
 import { LogPager } from './admin/Pager';
 
 const LIMIT_OPTIONS = [50, 100, 300, 500, 1000] as const;
@@ -24,12 +25,14 @@ export function AdminTransactions() {
   const latest = useRef(0); // Only the newest load may fill the page.
   const load = useCallback(async (filters: AdminTransactionFilters) => {
     const turn = ++latest.current;
+    setRows(null);
+    setHasMore(false);
     try {
       const page = await api.admin.transactions(filters);
       if (turn !== latest.current) return;
       setRows(page.transactions); setHasMore(page.hasMore);
     }
-    catch (e: unknown) { toast({ kind: 'error', title: 'Transactions', body: errorText(e, 'Failed to load') }); }
+    catch (e: unknown) { if (turn === latest.current) toast({ kind: 'error', title: 'Transactions', body: errorText(e, 'Failed to load') }); }
   }, [toast]);
 
   useEffect(() => { load({ ...applied, before: cursors.at(-1) }); }, [load, applied, cursors]);
@@ -74,7 +77,7 @@ export function AdminTransactions() {
         </select>
         <button type="submit" className="btn btn-gold btn-sm">Apply</button>
         <button type="button" className="btn btn-ghost btn-sm" onClick={reset}>Reset</button>
-        {user?.is_admin && <button type="button" className="btn btn-ghost btn-sm" onClick={exportCsv} disabled={isExporting}>⤓ Export this page</button>}
+        {user?.is_admin && <button type="button" className="btn btn-ghost btn-sm" onClick={exportCsv} disabled={isExporting || !rows?.length}>⤓ Export this page</button>}
       </form>
       <div className="admin-card" style={{ padding: 0 }}>
         <table className="admin-table admin-transactions-table">
@@ -83,8 +86,8 @@ export function AdminTransactions() {
             {(rows ?? []).map((t) => (
               <tr key={t.id}>
                 <td>{t.id}</td><td>{t.nick || t.login || t.user_id}</td><td style={{ textTransform: 'capitalize' }}>{kindLabel(t.kind)}</td>
-                <td>{t.currency}</td><td style={{ color: t.amount >= 0 ? '#7fe0a0' : '#ff9a9a' }}>{money(t.amount)}</td>
-                <td>{money(t.balance_after)}</td><td className="muted">{t.memo}</td><td className="muted">{t.created_at}</td>
+                <td>{walletName(t.currency)}</td><td style={{ color: t.amount >= 0 ? '#7fe0a0' : '#ff9a9a' }}>{walletAmount(t.currency, t.amount)}</td>
+                <td>{t.balance_after == null ? '—' : walletAmount(t.currency, t.balance_after)}</td><td className="muted">{t.memo}</td><td className="muted">{t.created_at}</td>
               </tr>
             ))}
             {rows && !rows.length && (

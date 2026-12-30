@@ -5,6 +5,7 @@ import { useI18n } from '../lib/i18n';
 import { DesktopUpdateButton } from './DesktopUpdateButton';
 import { appLocale } from '../lib/appLocale';
 import { shownOnline } from '../lib/onlineCount';
+import { isConnected } from '../lib/connectionCheck';
 
 export function Icon({ name, size = 17 }: { name: string; size?: number }) {
   const common = { width: size, height: size, viewBox: '0 0 24 24', fill: 'currentColor' } as const;
@@ -67,10 +68,16 @@ export function Icon({ name, size = 17 }: { name: string; size?: number }) {
 }
 
 export function TitleBar({ online, onOpenChat, onOpenSettings, onOpenNotifications, unread = 0 }: { online: number; onOpenChat?: () => void; onOpenSettings?: () => void; onOpenNotifications?: () => void; unread?: number }) {
-  const { navigate, soundOn, toggleSound } = useApp();
+  const { navigate, soundOn, toggleSound, toast } = useApp();
   const { lang, setLang, languages } = useI18n();
   const [langOpen, setLangOpen] = useState(false);
   const onlineShown = shownOnline(online);
+  const showConnection = async () => {
+    const connected = await isConnected();
+    toast(connected
+      ? { kind: 'success', title: 'Connected', body: 'The OpenPlayers server is answering.' }
+      : { kind: 'error', title: 'Connection problem', body: 'The OpenPlayers server is not answering. Check your internet connection.' });
+  };
   return (
     <div className="titlebar">
       <div className="traffic">
@@ -98,7 +105,7 @@ export function TitleBar({ online, onOpenChat, onOpenSettings, onOpenNotificatio
         <button className="title-icon" title="Responsible gaming" aria-label="Responsible gaming" onClick={() => navigate('/responsible-gaming')}>
           <Icon name="shield" />
         </button>
-        <button className="title-icon" title="Connection" aria-label="Connection status" onClick={() => navigate('/settings')}>
+        <button className="title-icon" title="Connection" aria-label="Connection status" onClick={showConnection}>
           <Icon name="wifi" />
         </button>
         <button className="title-icon" aria-label="Toggle sound" title={soundOn ? 'Sound on' : 'Sound off'} onClick={toggleSound} style={{ color: soundOn ? '#9fd8b0' : '#777' }}>

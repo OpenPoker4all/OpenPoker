@@ -83,7 +83,8 @@ test('the Club dialog shows money panels only to people with a stake and states 
   const funding = read('src/components/OrganizerFunding.tsx');
   assert.match(funding, /if \(hideWhenEmpty && !error && !hasStake\) return null;/);
   const cashOut = read('src/components/OrganizerCashOut.tsx');
-  assert.match(cashOut, /if \(hideWhenEmpty && !error && !\(balance > 0 \|\| rows\.length\)\) return null;/);
+  // A confirmed reservation stays visible while the balance reloads or needs a retry.
+  assert.match(cashOut, /if \(hideWhenEmpty && !busy && !notice && !error && !\(balance > 0 \|\| rows\.length\)\) return null;/);
 });
 
 test('a free Club leads with the free request and shows one error', () => {
@@ -91,8 +92,8 @@ test('a free Club leads with the free request and shows one error', () => {
   const join = page.slice(page.indexOf('className="org-join"'), page.indexOf(') : null;', page.indexOf('className="org-join"')));
   assert.doesNotMatch(join, /\{error && <p role="alert">/);
   const free = join.slice(join.indexOf("selected.entryFeeCents === 0 ?"), join.indexOf("selected.membershipStatus === 'pending' ? <p>Your request to join is waiting"));
-  assert.ok(free.indexOf('Request to join for free') < free.indexOf('<details className="org-optional">'));
-  assert.match(free, /<details className="org-optional"><summary>Optional verified membership<\/summary>/);
+  assert.ok(free.indexOf('Request to join for free') < free.indexOf('<details className="org-optional"'));
+  assert.match(free, /<details className="org-optional"[^>]*><summary>Optional verified membership · 1 USDT<\/summary>/);
   assert.equal((free.match(/className="org-primary"/g) || []).length, 1, 'one primary action');
 });
 

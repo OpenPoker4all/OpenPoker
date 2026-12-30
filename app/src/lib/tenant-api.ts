@@ -102,6 +102,7 @@ export type CreatorDirectoryEntry = {
   studioUrl: string;
   /** The creator of the built-in games, credited by the code and not by an account. */
   verified?: boolean;
+  builtInCount?: number;
   pluginCount: number;
   plugins: Array<{
     /** Where the game opens, when it can be played at once. */

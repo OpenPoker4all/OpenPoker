@@ -44,7 +44,15 @@ test('a player with a matching ticket registers even without the cash price', as
       db.prepare('UPDATE users SET balance=0, tickets=tickets+1 WHERE id=?').run(uid);
       issueSeatTicket(db, { userId: uid, targetTournamentId: 'ticket-major', sourceReference: 'award:seat' });
     } finally { db.close(); }
-    const reg = await srv.post('/api/tournaments/ticket-major/register', { token: player.data.token });
+    const auth = { token: player.data.token };
+    const path = '/api/tournaments/ticket-major';
+    const quote = (await srv.get(path, auth)).data.tournament.entryTicket;
+    assert.equal(quote.kind, 'seat');
+    assert.deepEqual((await srv.get('/api/tournaments', auth)).data.tournaments.find(t => t.id === 'ticket-major').entryTicket, quote);
+    assert.equal((await srv.get(path, { token: admin })).data.tournament.entryTicket, null);
+    assert.equal((await srv.post(path + '/register?ticketId=999999', auth)).status, 409);
+    const reg = await srv.post(path + '/register?ticketId=' + quote.id, auth);
+    assert.equal(reg.data.ticketKind, 'seat');
     assert.equal(reg.status, 200, JSON.stringify(reg.data));
     const check = openFixtureDb(srv.dataDir);
     try {

@@ -12,6 +12,8 @@ export function createPublicProfileStats(db){
   return {read(userId){
     const rows=ranked.all(),index=rows.findIndex(row=>Number(row.id)===Number(userId));
     if(index<0)return null;
-    return {trophyCount:Number(rows[index].trophyCount),tournamentWinsRank:index+1,tournamentWinsMetric:TOURNAMENT_WINS_METRIC};
+    // Without a win there is no rank: ordering the winless by nickname would make the first one #1.
+    const trophyCount=Number(rows[index].trophyCount);
+    return {trophyCount,tournamentWinsRank:trophyCount>0?index+1:null,tournamentWinsMetric:TOURNAMENT_WINS_METRIC};
   }};
 }

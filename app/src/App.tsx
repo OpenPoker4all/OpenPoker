@@ -4,11 +4,11 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { needsPortrait } from './lib/phoneOrientation';
 import { useApp } from './lib/store';
 import { TitleBar } from './components/TitleBar';
-import { AppHeader } from './components/AppHeader';
 import { SeatOfferModal } from './components/SeatOfferModal';
 import { Login } from './pages/Login';
 import { SessionReplaced } from './components/SessionReplaced';
 import { Lobby } from './pages/Lobby';
+import './seat-navigation.css';
 import { TablePage } from './pages/TablePage';
 import { Tournaments } from './pages/Tournaments';
 import { Cashier } from './pages/Cashier';
@@ -72,18 +72,16 @@ function ScaleStage({ children }: { children: React.ReactNode }) {
   );
 }
 
-function ComingSoon({ title }: { title: string }) {
-  const { navigate, meta } = useApp();
+function NotFound() {
+  const { navigate } = useApp();
   return (
-    <>
-      <TitleBar online={meta.online} />
-      <AppHeader online={meta.online} jackpot={199026635} user={null} />
+    <PageShell activeTop="" title="Page not found">
       <div className="page">
-        <h1 className="page-title">{title}</h1>
-        <p className="page-sub">This section is being wired up.</p>
+        <h1 className="page-title">Page not found</h1>
+        <p className="page-sub">This page does not exist or has moved.</p>
         <button className="btn btn-red" onClick={() => navigate('/')}>Back to lobby</button>
       </div>
-    </>
+    </PageShell>
   );
 }
 
@@ -101,17 +99,18 @@ function CreatorSubdomainLanding() {
 }
 
 export default function App() {
-  const { loading, route, brand, sessionReplaced, dismissReplacement, navigate } = useApp();
+  const { loading, user, route, brand, sessionReplaced, dismissReplacement, navigate } = useApp();
   const tenantSubdomain = useMemo(() => resolveTenantSubdomain(), []);
   const publicTenant = isPublicPath(tenantSubdomain, route);
   const path = route.split('?')[0];
+  // A signed-in player who opens a table goes straight to it: their hand may be waiting behind the intro.
   return <>
     {sessionReplaced && <SessionReplaced onDismiss={dismissReplacement} onLogin={() => {
       dismissReplacement();
       const query = new URLSearchParams({ form: 'login', returnTo: path.slice(1) });
       navigate('/login?' + query);
     }} />}
-    <LoadingScreen ready={!loading} card={brand.intro} cardWide={brand.introWide} cardMs={brand.introSeconds * 1000} bypass={publicTenant || ['/marketplace', '/presentation'].includes(path) || isEmailLinkPath(path)}><AppContent /></LoadingScreen>
+    <LoadingScreen ready={!loading} card={brand.intro} cardWide={brand.introWide} cardMs={brand.introSeconds * 1000} bypass={publicTenant || ['/marketplace', '/presentation'].includes(path) || isEmailLinkPath(path) || (!!user && path.startsWith('/table/'))}><AppContent /></LoadingScreen>
   </>;
 }
 
@@ -119,6 +118,20 @@ function AppContent() {
   const { route, navigate, toasts, dismissToast, loading, user, guest, splashDone, meta, installGate, authOffline, firstLaunch, signupCode } = useApp();
   const { lang } = useI18n();
   const tenantSubdomain = useMemo(() => resolveTenantSubdomain(), []);
+
+  // A parked table keeps its existing socket. Returning must never replay a buy-in.
+  const [parked, setParked] = useState<{ owner: number; ids: string[] } | null>(null);
+  const current = route.match(/^\/table\/([^/?]+)/)?.[1];
+  const seats = user && parked?.owner === user.id ? parked.ids : [];
+  useEffect(() => {
+    setParked(prev => {
+      if (!user || prev?.owner !== user.id) return null;
+      if (!current || !prev.ids.includes(current)) return prev;
+      return { ...prev, ids: prev.ids.filter(id => id !== current) };
+    });
+  }, [current, user?.id]);
+  const background = seats.filter(id => id !== current);
+  const tables = current ? [...background, current] : background;
 
   const page = useMemo(() => {
     const [path] = route.split('?');
@@ -130,7 +143,7 @@ function AppContent() {
       return <Lobby />;
     }
     if (parts[0] === 'login') return <Login />;
-    if (parts[0] === 'table') return <TablePage key={parts[1]} tableId={parts[1]} />;
+    if (parts[0] === 'table') return null;
     switch (parts[0]) {
       case 'c': return <ClubCasinoSite key={parts[1]} slug={parts[1] || ''} />;
       case 'creators': return <Creators />;
@@ -148,7 +161,7 @@ function AppContent() {
       case 'elo': return <Elo />;
       case 'credits': return <Credits />;
       case 'promotions': return <Promotions />;
-      case 'responsible-gaming': return <PageShell activeTop="poker"><div className="page"><h1 className="page-title">Responsible gaming</h1><PlayLimits /></div></PageShell>;
+      case 'responsible-gaming': return <PageShell activeTop="account"><div className="page"><h1 className="page-title">Responsible gaming</h1><PlayLimits /></div></PageShell>;
       case 'settings': return <Settings />;
       case 'slots': return <Slots />;
       case 'casino': return <Casino />;
@@ -162,7 +175,7 @@ function AppContent() {
       case 'hand-history': return <PokerCraft />;
       case 'propbet': return <PropBetPage />;
       case 'admin': return <Admin />;
-      default: return <ComingSoon title="Not found" />;
+      default: return <NotFound />;
     }
   }, [route, loading, lang]);
 
@@ -172,12 +185,12 @@ function AppContent() {
   // The catalog is public and has its own layout, loading state and account controls.
   // Viewing it never creates a guest player or requires installation of the poker app.
   // An account made on the way back here still gets its recovery code.
-  if (path === '/marketplace') return <><Marketplace /><SignupRecovery /></>;
+  if (!seats.length && path === '/marketplace') return <><Marketplace /><SignupRecovery /></>;
   // The presentation is public and standalone: no splash, no guest player, no install gate.
-  if (path === '/presentation') return <Presentation />;
+  if (!seats.length && path === '/presentation') return <Presentation />;
 
   // A link from an email works signed in or out, and before the poker app is entered or installed.
-  if (isEmailLinkPath(path)) return <EmailLinkPage key={route} />;
+  if (!seats.length && isEmailLinkPath(path)) return <EmailLinkPage key={route} />;
 
   if (!publicTenant && (!splashDone || loading)) {
     return null;
@@ -207,15 +220,32 @@ function AppContent() {
     return (
       <ScaleStage>
         {/* The code first: installing leaves this page, and the code with it. */}
-        {signupCode ? <SignupRecovery /> : <InstallApp />}
+        {signupCode !== '' ? <SignupRecovery /> : <InstallApp />}
       </ScaleStage>
     );
   }
 
   return (
     <ScaleStage>
-      {page}
-      {signupCode ? <SignupRecovery /> : firstLaunch && !publicTenant && <FirstLaunch />}
+      {tables.map(id => (
+        <div key={id} style={{ display: id === current ? 'contents' : 'none' }}>
+          <TablePage tableId={id} minimized={id !== current}
+            onMove={() => setParked(prev => prev && { ...prev, ids: prev.ids.filter(seat => seat !== id) })}
+            onBrowse={destination => {
+              if (user) setParked({ owner: user.id, ids: [...new Set([...seats, id])] });
+              navigate(destination);
+            }} />
+        </div>
+      ))}
+      {path === '/marketplace' ? <Marketplace /> : path === '/presentation' ? <Presentation /> : isEmailLinkPath(path) ? <EmailLinkPage key={route} /> : page}
+      {/* Switching from a seated table must go through Lobby so its seat is parked first. */}
+      {!current && !!background.length && <div className="seat-shortcuts">
+        {background.map(id => <button key={id} type="button" aria-label={'Return to table ' + id}
+          onClick={() => navigate('/table/' + id + '?resume=1')}>
+          <span aria-hidden="true">♠</span> My table{tables.length > 1 && ' · ' + id}
+        </button>)}
+      </div>}
+      {signupCode !== '' ? <SignupRecovery /> : firstLaunch && !publicTenant && <FirstLaunch />}
       <MobileNav />
       <QuickMenu />
       {user && <SeatOfferModal />}

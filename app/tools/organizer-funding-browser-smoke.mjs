@@ -107,7 +107,23 @@ try {
   await fill('.cashout-panel input[name="usdt"]', '1.50');
   await fill('.cashout-panel input[name="network"]', 'Polygon');
   await fill('.cashout-panel input[name="wallet"]', 'disposable-recipient-wallet');
+  // The reservation commits but the following account read fails.
+  await playerPage.setRequestInterception(true);
+  let failAccount = true;
+  playerPage.on('request', request => {
+    if (failAccount && new URL(request.url()).pathname === '/api/marketplace/chips/me') {
+      return request.respond({ status: 503, contentType: 'application/json', body: '{"error":"Refresh unavailable"}' });
+    }
+    return request.continue();
+  });
   await click(playerPage, 'Request USDT cash-out', '.cashout-panel');
+  await playerPage.waitForSelector('.cashout-panel [role="alert"]');
+  assert.equal(chips.balance(owner.user.id, member.user.id), 15000);
+  assert.match(await playerPage.$eval('.cashout-panel', node => node.innerText), /Cash-out requested/);
+  assert.doesNotMatch(await playerPage.$eval('.cashout-panel', node => node.innerText), /20,000/);
+  assert.equal(await playerPage.$('.cashout-panel form button:enabled'), null);
+  failAccount = false;
+  await click(playerPage, 'Refresh cash-outs', '.cashout-panel');
   await playerPage.waitForFunction(() => document.querySelector('.cashout-panel')?.textContent.includes('Awaiting organizer payment'));
   assert.equal(chips.balance(owner.user.id, member.user.id), 15000);
   const cashout = (await srv.get('/api/marketplace/chips/me', {token: member.token})).data.buybacks[0];

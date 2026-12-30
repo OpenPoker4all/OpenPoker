@@ -109,5 +109,7 @@ export function handForViewer(row, viewerId) {
     heroCards: (me.cards || []).join(' '),
     actions: parseJson(row.actions, []),
     created_at: row.created_at,
+    // Event and organizer chips are whole; everything else is Play Money in hundredths.
+    wholeChips: Boolean(row.whole_chips || row.tournament_id != null || parseJson(row.meta, {})?.wholeChips),
   };
 }

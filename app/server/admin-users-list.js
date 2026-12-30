@@ -67,7 +67,7 @@ const EXACT_ID = /^#?(\d{1,15})$/; // Players are told to send their account ID,
 const exactId = (q) => Number(EXACT_ID.exec(q)?.[1] ?? 0);
 const escapeLike = (s) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 
-function whereClause({ q, status, isEmailHidden }) {
+export function whereClause({ q, status, isEmailHidden }) {
   const where = ['deleted_at IS NULL'];
   const params = [];
   if (STATUS_SQL[status]) where.push(STATUS_SQL[status]);

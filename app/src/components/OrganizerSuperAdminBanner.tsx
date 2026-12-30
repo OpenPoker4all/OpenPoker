@@ -118,7 +118,7 @@ export function OrganizerSuperAdminBanner({ userId, onNavigateTab }: { userId: n
           <button type="button" onClick={() => void copyShareUrl()}>{copied ? 'Copied ✓' : 'Copy link'}</button>
         </div>
       </> : active ? <p>Choose a website address so you can invite players.</p> : <>
-        <p>For <strong>$9 a month</strong>, set up your website, invite members and host games. Game fees apply separately.</p>
+        <p><strong>$9 a month</strong> · Set up your website, invite members and host games. Game fees apply separately.</p>
         <button type="button" className="ow-plan" onClick={() => onNavigateTab('management')}>Review membership →</button>
         <small>Marketplace plugins are not automatically purchased or unlocked.</small>
       </>}

@@ -14,7 +14,7 @@ test('Hand history is a top-bar button after Settings, not a seat-dock icon', ()
   const hist = page.indexOf('className="table-history-btn"');
   assert.ok(sound > 0 && hist > sound, 'history follows sound');
   assert.ok(hist > page.indexOf('className="table-gear"'), 'history follows Settings');
-  assert.match(page, /className="table-history-btn" aria-label="Hand history" data-tip="Hand history" onClick=\{\(\) => navigate\('\/hand-history'\)\}><img src="\/assets\/table\/ui\/ic-history\.webp" alt="" \/><\/button>/);
+  assert.match(page, /className="table-history-btn" aria-label="Hand history" data-tip="Hand history" onClick=\{\(\) => browse\('\/hand-history'\)\}><img src="\/assets\/table\/ui\/ic-history\.webp" alt="" \/><\/button>/);
   assert.ok(!dockItems({ seated: true, cash: true, straddleAllowed: true }).some((i) => i.key === 'history'));
   const css = read('src/table-topbar-history.css');
   assert.match(css, /\.table-topbar \.table-history-btn \{[^}]*width: 34px; height: 34px;[^}]*border-radius: 50%;/);

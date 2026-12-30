@@ -1,3 +1,4 @@
+import { bountyFund, listedPrizePool } from '../../lib/tournamentPrizes';
 import { fieldLabel } from '../../lib/fieldCount';
 import { FlightClock } from './FlightClock';
 import { useEffect, useRef, useState } from 'react';
@@ -31,7 +32,7 @@ type Props = {
   balance: number;
   meId?: number;
   onClose: () => void;
-  onRegister: () => void;
+  onRegister: (current?: any) => void;
   /** Read-only flight statistics and Go standings (falls back to onRegister). */
   onFlights?: () => void;
   onUnregister: () => void;
@@ -199,7 +200,7 @@ function ActionButton({ t, d, meId, registered, busy, onRegister, onUnregister, 
     <div className="tl-actions">
       {t.status === 'running' && <button type="button" className="tl-btn ghost" disabled={busy} onClick={() => onWatch()}>{meId ? 'Watch' : 'Sign in to watch'}</button>}
       <button type="button" className="tl-btn reg" disabled={busy || !open || full} onClick={onRegister}>
-        {!open ? 'Reg. Closed' : full ? 'Full' : `${t.myEntries ? 'Re-enter' : 'Register'} · ${t.buyin + t.fee ? (t.chip_economy ? cashChips(t.buyin + t.fee) : eventPlayMoney(t, t.buyin + t.fee)) : 'Free'}`}
+        {!open ? 'Reg. Closed' : full ? 'Full' : t.entryTicket ? `Use ${t.entryTicket.kind} ticket` : `${t.myEntries ? 'Re-enter' : 'Register'} · ${t.buyin + t.fee ? (t.chip_economy ? cashChips(t.buyin + t.fee) : eventPlayMoney(t, t.buyin + t.fee)) : 'Free'}`}
       </button>
     </div>
   );
@@ -284,7 +285,8 @@ export function TournamentLobby(props: Props) {
   const left_ = live.status === 'running' && d?.playersLeft ? `${d.playersLeft.toLocaleString(appLocale())} / ${Number(field).toLocaleString(appLocale())}` : fieldLabel({ entrants: field, bots: live.bots });
   const cancelled = live.status === 'cancelled';
   const guarantee = advertisedGuarantee(live);
-  const pool = advertisedPrizePool(live, d?.prizePool ?? (chipEvent ? Number(live.entrants || 0) * Number(live.buyin || 0) : Math.max(live.gtd || 0, 0)));
+  const bounties = bountyFund(live);
+  const pool = advertisedPrizePool(live, d?.prizePool ?? (bounties ? listedPrizePool(live) : chipEvent ? Number(live.entrants || 0) * Number(live.buyin || 0) : Math.max(live.gtd || 0, 0)));
   const emptyPool = emptyPrizePoolText(live, pool, financial);
 
   // Portalled to <body> so it sits above the desktop page shell and the phone shell alike.
@@ -298,11 +300,12 @@ export function TournamentLobby(props: Props) {
             <h2>{playName(t.name)}</h2>
             <p>{gameName(t)} · {modeName(t)}{modeTip && <InfoTip explain={modeTip} />}</p>
             {goPending && live.flightClock && <FlightClock flights={live.flightClock} goAt={live.go_starts_at} />}
-            <ActionButton {...props} t={live} d={d} />
+            <ActionButton {...props} onRegister={() => props.onRegister(live)} t={live} d={d} />
           </div>
           <div className="tl-pool">
             {live.mode === 'SATELLITE' && !cancelled ? <><small>Prize Pool</small><b>{formatSatelliteTicket(live.ticket, satelliteTarget?.name)}</b></>
               : !freerollWithoutPool(live, pool) && <><small>Prize Pool</small>{emptyPool ? <small>{emptyPool}</small> : <b>{financial(pool)}</b>}</>}
+            {bounties > 0 && <small>+ {financial(bounties)} in bounties</small>}
             <dl>
               <div><dt>Buy-in</dt><dd>{live.buyin + live.fee ? financial(live.buyin + live.fee) : 'Freeroll'}</dd></div>
               {!chipEvent && <div><dt>Guaranteed</dt><dd>{guarantee ? financial(guarantee) : '—'}</dd></div>}

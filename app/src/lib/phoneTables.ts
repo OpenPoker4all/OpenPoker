@@ -38,3 +38,6 @@ export function stepBuyin(t: BuyinLimits, current: number, direction: 1 | -1, ba
   const next = current + direction * buyinStep(t);
   return Math.min(cap, Math.max(t.min_buyin, next));
 }
+
+/** "NLH Diamond 01" -> "Diamond 01": the row already names the game, and the number must stay readable. */
+export const shortTableName = (name: string) => name.replace(/^(?:NLH|PLO-?[56]?|Short Deck|AoF)\s+(?=\S)/, '');

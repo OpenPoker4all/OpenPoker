@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useRef, useEffect, useState } from 'react';
 import { api, type MyTicket } from '../../lib/api';
 import {playMoney} from '../../lib/tournamentMoney';
 import {useWalletTotals} from '../../lib/useWalletTotals';
@@ -15,17 +15,37 @@ export function WalletPane() {
   const [busy, setBusy] = useState(false);
   const [tickets, setTickets] = useState<MyTicket[]>([]);
   const signedIn = Boolean(user && !user.is_guest);
+  const [ticketError, setTicketError] = useState(false);
+  const ticketRequest = useRef(0);
+  const loadTickets = useCallback(async () => {
+    const request = ++ticketRequest.current;
+    if (!signedIn) return true;
+    try {
+      const result = await api.myTickets();
+      if (request !== ticketRequest.current) return false;
+      setTickets(result.tickets.filter(t => t.state === 'issued'));
+      setTicketError(false);
+      return true;
+    } catch {
+      if (request === ticketRequest.current) {
+        setTickets([]);
+        setTicketError(true);
+      }
+      return false;
+    }
+  }, [signedIn]);
   useEffect(() => {
-    if (!signedIn) return;
-    let live = true;
-    api.myTickets().then(r => { if (live) setTickets(r.tickets.filter(t => t.state === 'issued')); }).catch(() => {});
-    return () => { live = false; };
-  }, [signedIn, user?.tickets]);
+    setTickets([]);
+    setTicketError(false);
+    void loadTickets();
+    return () => { ticketRequest.current++; };
+  }, [loadTickets, user?.id, user?.tickets]);
 
   const refresh = async () => {
     setBusy(true);
     try {
-      await Promise.all([refreshUser(), totals.reload()]);
+      const [loaded] = await Promise.all([loadTickets(), refreshUser(), totals.reload()]);
+      if (!loaded) return;
       sound.play('coin', { volume: .35 });
       toast({ kind: 'info', title: 'Wallet refreshed' });
     } finally { setBusy(false); }
@@ -42,7 +62,7 @@ export function WalletPane() {
       <header className="mpp-intro wallet-intro">
         <p className="account-eyebrow">YOUR BALANCES</p>
         <h2>My wallet</h2>
-        <p className="wallet-note">Play Money is free for practice. Cash Chips belong to your organizers. Diamonds are available through Marketplace.</p>
+        <p className="wallet-note">Play Money is free for practice. Cash Chips belong to your organizers. Request Diamonds from your organizer.</p>
         <button type="button" className="wallet-refresh" onClick={refresh} disabled={busy}>
           <span aria-hidden="true">↻</span> {busy ? 'Refreshing…' : 'Refresh'}
         </button>
@@ -86,6 +106,7 @@ export function WalletPane() {
         ))}
       </div>
 
+      {ticketError && <p role="alert">Ticket details unavailable. Select Refresh to try again.</p>}
       <div className="wallet-ticket">
         <span className="wallet-ticket-label">Ticket <i aria-hidden="true">i</i></span>
         <b>{user?.tickets ?? 0}</b>

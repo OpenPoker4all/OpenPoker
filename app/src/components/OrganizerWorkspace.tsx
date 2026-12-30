@@ -8,6 +8,7 @@ import { OrganizerChips } from './OrganizerChips';
 import { OrganizerClubHome } from './OrganizerClubHome';
 import { ClubCreditPrice } from './ClubCreditPrice';
 import { OrganizerSuperAdminBanner } from './OrganizerSuperAdminBanner';
+import { OrganizerStartChecklist } from './OrganizerStartChecklist';
 import '../organizer-workspace.css';
 
 import {ClubLibrary,ClubPayments,ClubServices} from './ClubLibrary';
@@ -43,6 +44,7 @@ export function OrganizerWorkspace({ userId }: { userId: number }) {
         </a>
       ))}
     </nav>
+    <OrganizerStartChecklist userId={userId} onNavigateTab={go} />
     {tab !== 'club-overview' && <header className="ow-heading"><h2>{selected[1]}</h2><p>{selected[2]}</p></header>}
     {tab === 'club-overview' && <OrganizerSuperAdminBanner userId={userId} onNavigateTab={go} />}
     {tab === 'club-overview' && <>

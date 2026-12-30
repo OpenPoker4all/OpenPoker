@@ -121,6 +121,13 @@ export function listedPrizePool(t: ListedEvent): number {
   return advertisedPrizePool(t, Math.max(Number(t.gtd) || 0, (Number(t.entrants) || 0) * Math.max(0, buyin - bountyDeduction)));
 }
 
+// The Short Deck PKO splits each funded entry between placement and knockout prizes.
+export function bountyFund(t: ListedEvent): number {
+  if (t.status === 'cancelled' || t.ruleset !== 'play_short_deck_pko') return 0;
+  const buyin = Number(t.buyin) || 0;
+  return (Number(t.entrants) || 0) * Math.min(Number(t.bounty) || Math.floor(buyin / 2), buyin);
+}
+
 export const POOL_GROWS_TEXT = 'Grows as players register';
 export const NO_POOL_TEXT = 'No prize pool';
 export const BOUNTIES_ONLY_TEXT = 'Bounties only';
@@ -173,6 +180,13 @@ export function tablePrizeText(
   if (tickets) return tickets;
   const pool = Number(tournament.prizePool) || 0;
   return walletKind === 'play_money' ? `${pool.toLocaleString(appLocale())} chips` : formatMoney(pool);
+}
+
+/** The smallest prize still paid: its ticket or amount. Null while there is nothing to win. */
+export function minCashText(payouts: readonly PayoutRow[], formatMoney: (amount: number) => string): string | null {
+  const last = payouts[payouts.length - 1];
+  if (last?.ticket) return `${last.ticket} ticket`;
+  return Number(last?.amount) > 0 ? formatMoney(Number(last.amount)) : null;
 }
 
 export type BubbleStatus = { kind: 'away' | 'bubble' | 'itm'; toMoney: number };

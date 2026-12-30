@@ -94,3 +94,10 @@ details.admin-card > summary { cursor: pointer; color: #f6ead1; font-weight: 600
   .admin-main .own-toolbar > * { flex: 1 1 180px; min-width: 0; }
   .admin-main .row > *, .admin-main .own-card > * { min-width: 0; max-width: 100%; }
 }
+
+/* Keep floor actions in the viewport. Only the player lists need horizontal scrolling. */
+.modal.wide.floor-control { width: min(720px, 92vw); max-height: 90dvh; }
+.floor-control .modal-head h3 { overflow-wrap: anywhere; min-width: 0; }
+.floor-control .own-card { overflow-x: auto; }
+.floor-control .between, .floor-control .row { flex-wrap: wrap; gap: 8px; }
+.floor-control .row, .floor-control .admin-input { min-width: 0; max-width: 100%; }

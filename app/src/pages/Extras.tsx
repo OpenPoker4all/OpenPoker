@@ -1,4 +1,7 @@
+import { localMinute } from '../lib/serverTime';
+import { chipText } from '../lib/tournamentMoney';
 import { MyChampionBadge } from '../components/ChampionBadge';
+import { vipProgress, xpToNextLevel } from '../lib/accountHub';
 import { playMoney } from '../lib/tournamentMoney';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { api, getToken } from '../lib/api';
@@ -50,8 +53,10 @@ export function Profile() {
     catch (e: any) { toast({ kind: 'error', title: 'Error', body: e.message }); }
   };
 
+  const xp = user?.xp ?? 0;
+  const vipLevel = user?.vip_level ?? 1;
   return (
-    <PageShell activeTop="poker">
+    <PageShell activeTop="account">
       <div className="page player-profile">
         <div className="profile-head">
           <div className="avatar-ring" style={{ width: 92, height: 92 }}>
@@ -60,7 +65,7 @@ export function Profile() {
           </div>
           <div style={{ flex: 1 }}>
             <h1 className="page-title" style={{ marginBottom: 2 }}>{user?.nick}</h1>
-            <div className="muted small">ID {user?.login} · Member since {user?.created_at?.slice(0, 10)}</div>
+            <div className="muted small">ID {user?.login} · Member since {user?.created_at ? new Date(`${user.created_at.slice(0, 10)}T12:00:00`).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short', year: 'numeric' }) : ''}</div>
             <div className="row" style={{ marginTop: 8 }}>
               <span className="tag gtd">VIP {user?.vip_level}</span>
               <span className="tag reg">{user?.country}</span>
@@ -121,8 +126,8 @@ export function Profile() {
             <div className="kv"><span>VIP level</span><b>{user?.vip_level}</b></div>
             <div className="kv"><span>XP</span><b>{(user?.xp ?? 0).toLocaleString(appLocale())}</b></div>
             <div className="kv"><span>VIP points</span><b>{(user?.vip_points ?? 0).toLocaleString(appLocale())}</b></div>
-            <div className="progress" style={{ marginTop: 10 }}><i style={{ width: `${Math.min(100, ((user?.xp ?? 0) % 6000) / 60)}%` }} /></div>
-            <p className="muted small">Earn XP by playing raked hands. Every 1,000 XP unlocks new OpenPlayers Pass rewards.</p>
+            <div className="progress" style={{ marginTop: 10 }}><i style={{ width: `${vipProgress(xp, vipLevel).pct}%` }} /></div>
+            <p className="muted small">Earn XP by playing raked hands. {xpToNextLevel(xp, vipLevel).toLocaleString(appLocale())} XP to the next OpenPlayers Pass level.</p>
           </div>
         </div>
       </div>
@@ -165,7 +170,7 @@ export function HandHistory() {
   });
 
   return (
-    <PageShell activeTop="poker">
+    <PageShell activeTop="account">
       <div className="page">
         <h1 className="page-title">Hand History</h1>
         <p className="page-sub">Each hand you stay seated for until it ends is saved to your account and can be replayed</p>
@@ -199,9 +204,9 @@ export function HandHistory() {
                         {h.board ? h.board.split(' ').map((c: string, i: number) => <span key={i} className="mini-card-txt">{c}</span>) : '—'}
                       </div>
                     </td>
-                    <td className="gold">{playMoney(h.pot)}</td>
+                    <td className="gold">{chipText(h.pot, Boolean(h.wholeChips))}</td>
                     <td style={{ color: won ? '#7fe0a0' : '#c98a8a' }}>{won ? 'Won' : 'Lost'}</td>
-                    <td className="muted">{h.created_at?.slice(0, 16)}</td>
+                    <td className="muted">{localMinute(h.created_at)}</td>
                     <td>
                       <button className="btn btn-ghost btn-sm" onClick={(e) => { e.stopPropagation(); setHidden(h.id, !h.hidden); }}>
                         {h.hidden ? 'Unhide' : 'Hide'}
@@ -234,7 +239,7 @@ export function Support() {
     ['How do I host my own games?', 'Open Organizers, choose Launch My Casino, then Review membership. Club owners run private tables and tournaments for their members.'],
   ];
   return (
-    <PageShell activeTop="poker">
+    <PageShell activeTop="account">
       <div className="page">
         <h1 className="page-title">Help & Support</h1>
         <p className="page-sub">Answers, contact and responsible gaming</p>

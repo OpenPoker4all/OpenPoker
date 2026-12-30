@@ -1,3 +1,4 @@
+import { localClock, localMinute } from '../lib/serverTime';
 import React, { useEffect, useRef, useState } from 'react';
 import { RecoveryCodePanel } from '../components/RecoveryCode';
 import { AccountEmailPanel } from '../components/AccountEmailPanel';
@@ -258,11 +259,11 @@ export function MyPage() {
   const rank = oceanRank(user?.ocean_points);
 
   if (isPhone && hub) {
-    return <PageShell activeTop="poker"><MobileAccountHub onOpen={openPane} /></PageShell>;
+    return <PageShell activeTop="account"><MobileAccountHub onOpen={openPane} /></PageShell>;
   }
 
   return (
-    <PageShell activeTop="poker">
+    <PageShell activeTop="account">
       {isPhone && <MobileBackBar title={PANE_TITLES[tab] || 'My Page'} onBack={() => setHub(true)} />}
       <div className="mp">
         <div className="mp-wintabs" role="tablist" aria-label="Account windows">
@@ -309,7 +310,7 @@ export function MyPage() {
           <div className="mp-pane">
             {tab === 'overview' && <OceanRankStrip rank={rank} onOpen={() => navigate('/rewards')} />}
         {tab === 'overview' && <ProfilePane />}
-        {tab === 'wallet' && <><button className="btn btn-gold" onClick={() => navigate('/credits')}>OpenPlayers Credits · Balance and history →</button><WalletPane /></>}
+        {tab === 'wallet' && <><button className="btn btn-gold wallet-credits" onClick={() => navigate('/credits')}>OpenPlayers Credits · Balance and history →</button><WalletPane /></>}
 
         {(tab === 'stakers' || tab === 'sellers') && (
           <div className="mpp-empty-pane">
@@ -414,7 +415,7 @@ export function MyPage() {
                   )}
                   {dmThread.map((m) => (
                     <div key={m.id} className={'dm-bubble' + (m.from_id === user?.id ? ' me' : '')}>
-                      <span>{m.body}</span><small>{m.created_at?.slice(11, 16)}</small>
+                      <span>{m.body}</span><small>{localClock(m.created_at)}</small>
                     </div>
                   ))}
                   {!dmThread.length && <div className="muted small">No messages yet.</div>}
@@ -434,7 +435,7 @@ export function MyPage() {
 
         {tab === 'friends' && (
           <>
-            <div className="between" style={{ marginBottom: 10 }}>
+            <div className="between friends-add" style={{ marginBottom: 10 }}>
               <p className="muted small" style={{ margin: 0 }}>Players you follow. Add someone by nickname to see when they are at a table.</p>
               <div className="row">
                 <input className="admin-input" placeholder="Nickname" value={friendNick} onChange={(e) => setFriendNick(e.target.value)} style={{ width: 170 }} />
@@ -495,7 +496,7 @@ export function MyPage() {
                 <div key={n.key ?? n.target} className="card">
                   <div className="between">
                     <div className="row"><span title={noteColorTitle(n.color, noteLabels)} style={{ width: 10, height: 10, borderRadius: '50%', background: noteColorHex(n.color), display: 'inline-block' }} /><b style={{ color: '#eee' }}>{n.target}</b></div>
-                    <span className="muted small">{n.updated_at?.slice(0, 16)}</span>
+                    <span className="muted small">{localMinute(n.updated_at)}</span>
                   </div>
                   <div style={{ color: '#cfcfcf', fontSize: 12.5, margin: '8px 0', whiteSpace: 'pre-wrap' }}>{n.note}</div>
                   <div className="row">

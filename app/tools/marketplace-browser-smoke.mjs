@@ -511,8 +511,8 @@ async function run() {
   currentPage = member;
   await member.goto(`${base}/#/?game=holdem`, { waitUntil: 'domcontentloaded' });
   await member.locator('.ls-content:not([inert]) .host-table-btn').click();
-  await member.waitForSelector('#host-economy', { visible: true });
-  await member.select('#host-economy', 'organizer');
+  await member.locator('input[name="host-economy"][value="organizer"]').click();
+  await member.waitForSelector('input[name="host-economy"][value="organizer"]:checked');
   await clickText(member, '.modal .tabs-line button', 'Spin & Go');
   await waitText(member, '.mg-host-access', 'An active paid plugin is required');
   await waitText(member, '.modal', 'Humans only: invite three players.');
@@ -529,8 +529,8 @@ async function run() {
   await api('/api/admin/marketplace/commerce/payments/confirm', { token: adminToken, method: 'POST', body: { ...paymentProof, paymentId: 'ci-browser-payment-receipt', paidAt: new Date().toISOString() } });
   assert.equal((await api('/api/marketplace/publisher', { token: memberAuth.token })).balance.available_cents, 0, 'Commission should consume the reserved credits.');
   await member.locator('.ls-content:not([inert]) .host-table-btn').click();
-  await member.waitForSelector('#host-economy', { visible: true });
-  await member.select('#host-economy', 'organizer');
+  await member.locator('input[name="host-economy"][value="organizer"]').click();
+  await member.waitForSelector('input[name="host-economy"][value="organizer"]:checked');
   await clickText(member, '.modal .tabs-line button', 'Spin & Go');
   await waitText(member, '.mg-host-access', 'Paid management access active');
   await member.waitForFunction(() => !document.querySelector('.modal-foot .btn-gold')?.disabled);

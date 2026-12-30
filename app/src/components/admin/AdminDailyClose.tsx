@@ -119,8 +119,11 @@ export function AdminDailyClose({ onPlayer, onChanged }: { onPlayer: (id: number
   const { user } = useApp();
   const [open, setOpen] = useState<number | 'now' | null>(null);
   const [before, setBefore] = useState<number[]>([]);
-  const cursor = before.at(-1);
-  const { data, error, reload } = useLoaded(useCallback(() => adminControlApi.closes(cursor), [cursor]));
+  const { data: page, error, reload } = useLoaded(useCallback(async () => ({
+    before, result: await adminControlApi.closes(before.at(-1)),
+  }), [before]));
+  // A failed navigation leaves the last successful page in useLoaded. Never page from it.
+  const data = page?.before === before ? page.result : null;
   if (open !== null) return <CloseDetails which={open} onPlayer={onPlayer} onBack={() => { setOpen(null); void reload(); onChanged(); }} />;
   return (
     <>
@@ -139,7 +142,7 @@ export function AdminDailyClose({ onPlayer, onChanged }: { onPlayer: (id: number
           </button></li>
         ))}</ul>
       )}
-      {(before.length > 0 || data?.hasMore) && <div className="own-actions">
+      {data && (before.length > 0 || data.hasMore) && <div className="own-actions">
         {before.length > 0 && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setBefore(before.slice(0, -1))}>Newer</button>}
         {data?.hasMore && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setBefore([...before, data.closes.at(-1)!.id!])}>Older</button>}
       </div>}

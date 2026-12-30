@@ -315,13 +315,16 @@ export function AdminMarketplace({ onDirtyChange, onOpenNervixPay }: { onDirtyCh
   const [status, setStatus] = useState('');
   const [archiving, setArchiving] = useState<string | null>(null);
   const [seed, setSeed] = useState<AccessSeed | null>(null);
+  const latest = useRef(0);
   const load = useCallback(async () => {
+    const turn = ++latest.current;
     setLoading(true); setError('');
     try {
       const [refreshed, commerce] = await Promise.all([
         marketplaceApi.admin.get(),
         marketplaceCommerceApi.get().catch(() => null),
       ]);
+      if (turn !== latest.current) return;
       setData(refreshed);
       if (commerce) setCheckoutEnabled(Boolean(commerce.checkout_enabled));
       setEditor((current) => {
@@ -329,8 +332,8 @@ export function AdminMarketplace({ onDirtyChange, onOpenNervixPay }: { onDirtyCh
         return refreshed.products.find((product) => product.id === current.id) || null;
       });
     }
-    catch (failure) { setError(errorText(failure)); }
-    finally { setLoading(false); }
+    catch (failure) { if (turn === latest.current) setError(errorText(failure)); }
+    finally { if (turn === latest.current) setLoading(false); }
   }, []);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { onDirtyChange?.(dirty); return () => onDirtyChange?.(false); }, [dirty, onDirtyChange]);
@@ -355,7 +358,21 @@ export function AdminMarketplace({ onDirtyChange, onOpenNervixPay }: { onDirtyCh
   const archive = async (product: MarketplaceProduct) => {
     if (!canDiscard() || !window.confirm(t('Archive “{product}”? This hides the product from the public and preserves requests and existing access.').replace('{product}', () => String(product.name)))) return;
     setArchiving(product.id); setError('');
-    try { await marketplaceApi.admin.updateProduct(product.id, { status: 'archived' }); setEditor(null); setDirty(false); setNotice('Product archived.'); await load(); }
+    try {
+      const { product: archived } = await marketplaceApi.admin.updateProduct(product.id, { status: 'archived' });
+      setData(current => {
+        if (!current) return current;
+        const previous = current.products.find(item => item.id === archived.id);
+        const wasPublished = previous?.status === 'available' || previous?.status === 'coming_soon';
+        return {
+          ...current,
+          products: current.products.map(item => item.id === archived.id ? archived : item),
+          stats: { ...current.stats, published: current.stats.published - Number(wasPublished) },
+        };
+      });
+      setEditor(null); setDirty(false); setNotice('Product archived.');
+      await load();
+    }
     catch (failure) { setError(errorText(failure)); }
     finally { setArchiving(null); }
   };
@@ -367,7 +384,7 @@ export function AdminMarketplace({ onDirtyChange, onOpenNervixPay }: { onDirtyCh
 
   return <div className="market-admin">
     <header className="ma-header"><div><span className="ma-eyebrow">OPENPLAYERS · SALES MANAGEMENT</span><h2>Marketplace</h2><p>Organize offers, respond to the community, and manage access.</p></div><div className="ma-header-actions"><a className="ma-button ma-button-secondary" href="/marketplace" target="_blank" rel="noreferrer">View page ↗</a><button type="button" className="ma-button ma-button-secondary" onClick={() => void load()} disabled={loading || dirty} title={dirty ? 'Save or cancel changes before refreshing.' : 'Refresh data'}>{loading ? 'Loading…' : 'Refresh'}</button></div></header>
-    {error && <div className="ma-notice ma-notice-error" role="alert"><strong>Data could not be loaded or saved.</strong><span>{error}</span>{!data && <p>Administration requires an administrator account and the configured private OpenPlayers connection.</p>}<button type="button" className="ma-text-button" disabled={loading || dirty} onClick={() => void load()}>Try again</button></div>}
+    {error && <div className="ma-notice ma-notice-error" role="alert"><strong>{notice === 'Product archived.' ? 'Catalog refresh failed.' : 'Data could not be loaded or saved.'}</strong><span>{error}</span>{!data && <p>Administration requires an administrator account and the configured private OpenPlayers connection.</p>}<button type="button" className="ma-text-button" disabled={loading || dirty} onClick={() => void load()}>Try again</button></div>}
     {notice && <div className="ma-notice ma-notice-success" role="status">{notice}<button type="button" aria-label="Close confirmation" className="ma-icon-button" onClick={() => setNotice('')}>×</button></div>}
     {!data ? !error && <div className="ma-loading" role="status"><span className="ma-spinner" />Loading marketplace administration…</div> : <>
       <div className="ma-stats"><div><span>Products</span><strong>{data.stats.products}</strong><small>in the admin catalog</small></div><div><span>Published</span><strong>{data.stats.published}</strong><small>visible to the community</small></div><div><span>Pending requests</span><strong>{data.stats.pending}</strong><small>need a response</small></div><div><span>Active manual access</span><strong>{data.stats.active_access}</strong><small>Unexpired manual records</small></div></div>

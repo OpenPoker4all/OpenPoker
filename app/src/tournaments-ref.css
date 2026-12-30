@@ -84,10 +84,6 @@
   .tref-row { grid-template-columns: 104px minmax(0, 1fr) 78px 70px 88px; }
 }
 
-/* The reference keeps a 112px account column; our rail lives on the lobby, so reserve
-   the same width here and keep the floating account name off the tab strip. */
-.app-window:has(.tref) .account-name { display: none; }
-
 /* GGPoker tournament format badges (desktop rows + mobile cards) */
 .tref-name-stack { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .tref-name-line { display: flex; align-items: center; gap: 6px; min-width: 0; }

@@ -22,7 +22,7 @@ export function PageShell({ activeTop, title: explicitTitle, children, subnav }:
       '/organizers': 'Organizers', '/organiser': 'Organizer', '/creators': 'Creators', '/contributor': 'Creator Studio',
       '/marketplace': 'Marketplace', '/rewards': 'Rewards', '/responsible-gaming': 'Responsible gaming',
       '/elo': 'ELO', '/support': 'Support', '/profile': 'Profile', '/hand-history': 'Hand history',
-      '/propbet': 'Prop bet', '/ocean': 'OpenPlayers Rewards', '/ggcare': 'Player Care', '/honeymoon': 'Honeymoon', '/admin': 'Admin',
+      '/propbet': 'Prop bet', '/ocean': 'OpenPlayers Rewards', '/ggcare': 'Player Care', '/honeymoon': 'Welcome Bonus', '/credits': 'Credits', '/pokercraft': 'PokerCraft', '/admin': 'Admin',
     };
     const title = explicitTitle || (path.startsWith('/slots/') ? 'Slots' : path.startsWith('/c/') ? 'Club Casino' : titles[path]);
     return <MobileShell title={title} showBrand={!title}>{subnav}{children}</MobileShell>;

@@ -35,10 +35,13 @@ export function AdminReports({ onHand, onChanged, onCase }: { onHand: (hand: unk
   const [page, setPage] = useState<{ reports: AdminReport[]; total: number } | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [revision, setRevision] = useState(0);
   const latest = useRef(0);
 
   const load = useCallback(async () => {
     const turn = ++latest.current;
+    setPage(null);
+    setError('');
     try {
       const next = await api.admin.reports({ status, limit: PAGE_SIZE, offset });
       if (turn !== latest.current) return;
@@ -47,7 +50,7 @@ export function AdminReports({ onHand, onChanged, onCase }: { onHand: (hand: unk
       setPage(next); setError('');
     } catch (e: unknown) { if (turn === latest.current) setError(errorText(e)); }
   }, [status, offset]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void load(); }, [load, revision]);
 
   const close = async (report: AdminReport, action: 'resolve' | 'dismiss') => {
     setBusy(true);
@@ -56,7 +59,7 @@ export function AdminReports({ onHand, onChanged, onCase }: { onHand: (hand: unk
       toast({ kind: 'success', title: action === 'resolve' ? 'Report resolved' : 'Report dismissed' });
       onChanged();
     } catch (e: unknown) { toast({ kind: 'error', title: 'Report not changed', body: errorText(e) }); }
-    await load();
+    setRevision(value => value + 1);
     setBusy(false);
   };
   const openHand = async (id: string) => {
@@ -83,7 +86,7 @@ export function AdminReports({ onHand, onChanged, onCase }: { onHand: (hand: unk
             {STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
           </select>
           <button type="button" className="btn btn-ghost btn-sm" onClick={exportCsv} disabled={busy || !page?.total}>Export CSV</button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => void load()}>Refresh</button>
+          <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void load()}>Refresh</button>
         </div>
       </div>
       {error && <div className="own-notice err" role="alert">Reports could not be loaded: {error}</div>}

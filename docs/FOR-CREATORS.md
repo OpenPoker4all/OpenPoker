@@ -19,6 +19,8 @@ open-source Rake Lab.
 
 ## Build and submit a plugin
 
+In Creator Studio, select the submission you want to track. Check its pull request, release registration and listing separately. A published free listing does not automatically approve a paid offer.
+
 ### 1. Run OpenPoker locally
 
 ```sh

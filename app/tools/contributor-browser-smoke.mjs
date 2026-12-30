@@ -79,8 +79,8 @@ try {
   await page.goto(sandbox.url + '/#/organiser?tab=my-tables'); await page.waitForSelector('.ls-content:not([inert])');
   await page.waitForSelector('section[aria-label="Organizer workspace"]');
   await button(page, 'section[aria-label="Organizer workspace"]', 'Create tournament');
-  await page.waitForSelector('#host-economy');
-  assert.equal(await page.$eval('#host-economy', node => node.value), 'organizer');
+  await page.waitForSelector('input[name="host-economy"]:checked');
+  assert.equal(await page.$eval('input[name="host-economy"]:checked', node => node.value), 'organizer');
   assert.match(await page.$eval('#host-dialog-title', node => node.textContent), /tournament/);
   await page.goto(sandbox.url + '/#/contributor'); await page.waitForSelector('.ls-content:not([inert])');
   checks.push('Profile guides all three roles, uploaded avatar previews and persists, and management stays inside each workspace.');
@@ -129,8 +129,8 @@ try {
   checks.push('Phones reach all three workspaces from the prominent Profile tabs.');
   await page.setViewport({ width: 1440, height: 1000 });
   await page.goto(sandbox.url + '/#/?host=cash'); await page.waitForSelector('.ls-content:not([inert])');
-  await page.waitForSelector('#host-economy');
-  assert.equal(await page.$eval('#host-economy', (node) => node.value), 'play_money');
+  await page.waitForSelector('input[name="host-economy"]:checked');
+  assert.equal(await page.$eval('input[name="host-economy"]:checked', node => node.value), 'play_money');
   await page.waitForSelector('.modal input[maxlength="40"]');
   await page.type('.modal input[maxlength="40"]', 'Contributor free test');
   await button(page, '.modal-foot', 'Create table');

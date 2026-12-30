@@ -91,6 +91,8 @@ export type RushPool = {
   tables: number;
   /** Seated players summed across the pool's tables. */
   players: number;
+  /** How many of those players are bots. */
+  bots?: number;
   /** Always 0 until a "pro" player is defined. */
   pros: number;
   /** Hands saved across the pool in the last hour. */
@@ -317,7 +319,7 @@ export type AccountEmail = { enabled: boolean; available: boolean; email: string
 export const api = {
   hostTable: (data: { name: string; game: string; seats: number; sb: number; bb: number; min_buyin: number; max_buyin: number; bombPot?: boolean; start_at?: string; idempotencyKey?: string; freeWeekOnly?: boolean; economy?: 'play_money' | 'organizer' }) =>
     request<{ id: string }>('/api/tables/host', { method: 'POST', body: JSON.stringify(data) }),
-  hostTables: () => request<{ tables: any[] }>('/api/tables/host'),
+  hostTables: () => request<{ tables: Array<any & { play_money?: number; fundedSeats?: Array<{ userId: number; nick: string; stack: number; isBot: boolean; inHand: boolean }> }> }>('/api/tables/host'),
   joinTableWaitlist: (tableId: string) =>
     request<WaitlistJoinResult>(`/api/tables/${encodeURIComponent(tableId)}/waitlist`, { method: 'POST' }),
   leaveTableWaitlist: (tableId: string) =>
@@ -335,6 +337,7 @@ export const api = {
     return request<TournamentDetail>(`/api/tournaments/${encodeURIComponent(id)}${query}`);
   },
   deleteHostTable: (id: string) => request<any>(`/api/tables/host/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  cleanupHostTable: (id: string) => request<{ ok: true; seatsResolved: number; chipsReturned: number; practiceChipsRemoved: number }>(`/api/tables/host/${encodeURIComponent(id)}/cleanup`, { method: 'POST', body: '{}' }),
   hostMutes: (id: string) => request<{ muted: any[] }>(`/api/tables/host/${encodeURIComponent(id)}/mutes`),
   muteHostPlayer: (id: string, userId: number, muted: boolean) => request<any>(`/api/tables/host/${encodeURIComponent(id)}/mutes`, { method: 'POST', body: JSON.stringify({ userId, muted }) }),
   login: (login: string, password: string) =>
@@ -365,7 +368,7 @@ export const api = {
   },
   flipFlights: (id: string,invite?:string) => request<{ goAt?: number | null; legacy?: boolean; flights: { flight: number; open: boolean; stacks: number; closesAt:number; phase:'registering'|'running'|'completed'|'closed'; qualifiedPlayers:{rank:number;id:number;nick:string;country:string;chips:number}[]; summary:{players:number;stackPurchases:number;playersLeft:number;qualifiers:number;qualifyingChips:number;stacks:{largest:number;smallest:number;average:number;total:number}|null} }[] }>(`/api/tournaments/${encodeURIComponent(id)}/flip-flights`,{headers:invite?{'x-tournament-invite':invite}:{}}),
   // `holder` is the account the page kept the invitation for: the server refuses it for any other.
-  registerTourney: (id: string, invite?: { token: string; holder: number }, entry?: {flight?:number;flights?:number[];stacks?:number}, startStacks?: number) => request(`/api/tournaments/${encodeURIComponent(id)}/register`, { method: 'POST', body: JSON.stringify({ ...(invite ? { invite: invite.token, inviteHolder: invite.holder } : {}), ...entry, ...(startStacks ? { startStacks } : {}) }) }),
+  registerTourney: (id: string, invite?: { token: string; holder: number }, entry?: {flight?:number;flights?:number[];stacks?:number}, startStacks?: number, ticketId?: number) => request<{ok: true; reentry?: boolean; ticketKind?: 'seat' | 'value'}>(`/api/tournaments/${encodeURIComponent(id)}/register${ticketId ? '?ticketId=' + ticketId : ''}`, { method: 'POST', body: JSON.stringify({ ...(invite ? { invite: invite.token, inviteHolder: invite.holder } : {}), ...entry, ...(startStacks ? { startStacks } : {}) }) }),
   unregisterTourney: (id: string, flight?: number) => request(`/api/tournaments/${encodeURIComponent(id)}/unregister`, { method: 'POST', body: JSON.stringify(flight == null ? {} : { flight }) }),
   mttDeal: (id: string, action: 'request' | 'withdraw' | 'accept' | 'reject') =>
     request<{ ok: boolean; deal: any; accepted?: boolean; declined?: boolean }>(`/api/tournaments/${encodeURIComponent(id)}/deal`, { method: 'POST', body: JSON.stringify({ action }) }),
@@ -469,7 +472,7 @@ export const api = {
     provisionCreator: (body: any) => request('/api/admin/creators', { method: 'POST', body: JSON.stringify(body) }),
     tables: () => request<{ tables: any[] }>('/api/admin/tables'),
     saveTable: (body: any) => request('/api/admin/tables', { method: 'POST', body: JSON.stringify(body) }),
-    tournaments: () => request<{ tournaments: any[] }>('/api/admin/tournaments'),
+    tournaments: () => request<{ tournaments: any[]; paidFlipEnabled: boolean }>('/api/admin/tournaments'),
     saveTournament: (body: any) => request('/api/admin/tournaments', { method: 'POST', body: JSON.stringify(body) }),
     stuckFlows: () => request<AdminStuckFlows>('/api/admin/stuck-flows'),
     cancelTournament: (id: string, startAt: string, run?: string) => toSameBuild(() => request<{ ok: boolean; refunds?: unknown[] }>(`/api/admin/tournaments/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: JSON.stringify({ startAt, run }) })),
@@ -566,8 +569,9 @@ export const api = {
     },
     /** Copy a cash table to a new, disabled "(copy)" table; resolves with the new id and name. */
     duplicateTable: (id: string) => request<{ ok: true; id: string; name: string }>('/api/admin/tables/duplicate', { method: 'POST', body: JSON.stringify({ id }) }),
-    exportCsv: async (kind: string) => {
-      const r = await controlFetch(`/api/admin/export/${kind}`, { headers: { authorization: `Bearer ${getToken()}` } });
+    exportCsv: async (kind: string, filters?: { q: string; status: string }) => {
+      const query = filters ? '?' + new URLSearchParams(filters) : '';
+      const r = await controlFetch(`/api/admin/export/${kind}${query}`, { headers: { authorization: `Bearer ${getToken()}` } });
       if (!r.ok) throw new Error('Export failed');
       const blob = await r.blob();
       const url = URL.createObjectURL(blob);
@@ -590,6 +594,7 @@ export type AdminStuckFlows = {
 export function money(cents: number | null | undefined, compact = false) {
   const v = (cents || 0) / 100;
   if (compact) {
+    if (Math.abs(v) >= 1_000_000) return '$' + (v / 1_000_000).toFixed(2).replace(/\.?0+$/, '') + 'M';
     if (Math.abs(v) >= 1000) return '$' + (v / 1000).toFixed(v >= 100000 ? 0 : 1).replace(/\.0$/, '') + 'K';
     return '$' + Math.round(v).toLocaleString(appLocale());
   }

@@ -45,7 +45,7 @@ type AppState = {
   login: (login: string, pw: string) => Promise<void>;
   acceptSession: (res: { token: string; user: User }) => void;
   /** The recovery code of an account made just now, until the player says they kept it. */
-  signupCode: string;
+  signupCode: string | null; // null means generation failed, '' means dismissed
   dismissSignupCode: () => void;
   register: (data: { login: string; nick: string; password: string; email?: string }) => Promise<void>;
   logout: () => Promise<void>;
@@ -354,7 +354,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     let alive = true;
     const loadMeta = async () => {
       try {
-        const r = await fetch('/api/lobby', { headers: getToken() ? { authorization: `Bearer ${getToken()}` } : {} });
+        const r = await fetch('/api/lobby/summary', { headers: getToken() ? { authorization: `Bearer ${getToken()}` } : {} });
         if (!r.ok) return;
         const d = await r.json();
         if (alive) {
@@ -437,7 +437,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const login = useCallback(async (loginId: string, pw: string) => { acceptSession(await api.login(loginId, pw)); }, [acceptSession]);
 
-  const [signupCode, setSignupCode] = useState('');
+  const [signupCode, setSignupCode] = useState<string | null>('');
   const dismissSignupCode = useCallback(() => setSignupCode(''), []);
   const register = useCallback(async (data: { login: string; nick: string; password: string; email?: string }) => {
     const returnTo = marketplaceAuthDestination(currentRoute());
@@ -447,7 +447,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     // Now is when the password is known and the player is here. Without a code the account still works, and one
     // can be made later in Account security.
     try { setSignupCode((await api.createRecoveryCode(data.password)).code); }
-    catch (error) { console.warn('No recovery code at sign-up', error); }
+    catch { setSignupCode(null); }
     setCookieSessionActive(true);
     localStorage.removeItem('ggpoker.guest');
     setGuest(false);

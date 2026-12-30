@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // One simulated player: a real account on a real WebSocket that thinks, acts and polls as the web client does.
 import WebSocket from 'ws';
+import { createStateReader } from '../../src/lib/tableStatePatch.ts';
 import { chooseAction, turnFor } from './policy.mjs';
 
 // The web client's own timers (app/src/lib/store.tsx).
@@ -65,8 +66,11 @@ export function createPlayer({ base, token, user, metrics, think, streamStartMs 
     send({ type: 'rebuy', tableId, amount: state.minBuyin, idempotencyKey: crypto.randomUUID(), basePending: me.pendingTopUp || 0, topUpVersion: me.topUpVersion || 0 });
   }
 
+  let readState = createStateReader();
+
   function onMessage(raw) {
-    const message = JSON.parse(raw);
+    let message = JSON.parse(raw);
+    if (message.type === 'state' || message.type === 'state_patch') message = { type: 'state', state: readState(message) };
     metrics.messages++; metrics.bytes += raw.length;
     for (const waiter of waiters) if (waiter.accepts(message)) waiter.resolve(message);
     settlePending(message);
@@ -74,7 +78,7 @@ export function createPlayer({ base, token, user, metrics, think, streamStartMs 
     if (message.type === 'table_move' && message.tableId) {
       tableId = message.tableId;
       metrics.tableMoves++;
-      send({ type: 'join_table', tableId });
+      send({ type: 'join_table', tableId, statePatches: true });
       return;
     }
     if (message.type !== 'state' || message.state.id !== tableId) return;
@@ -92,6 +96,7 @@ export function createPlayer({ base, token, user, metrics, think, streamStartMs 
     closing = false;
     ws = new WebSocket(`${base.replace('http', 'ws')}/ws`, { headers: { authorization: `Bearer ${token}` } });
     const own = ws;
+    readState = createStateReader();
     own.on('message', onMessage);
     own.on('close', (code) => { if (own === ws && !closing) metrics.unexpectedCloses.push(code); });
     await new Promise((resolve, reject) => { own.once('open', resolve); own.once('error', reject); });
@@ -107,7 +112,7 @@ export function createPlayer({ base, token, user, metrics, think, streamStartMs 
     async watch(id) {
       tableId = id;
       const joined = waitFor((m) => m.type === 'joined' && m.tableId === id);
-      send({ type: 'join_table', tableId: id, observe: true });
+      send({ type: 'join_table', tableId: id, statePatches: true, observe: true });
       await joined;
     },
     async reserve(index) {
@@ -117,7 +122,7 @@ export function createPlayer({ base, token, user, metrics, think, streamStartMs 
     },
     async sit(buyin, index) {
       const joined = waitFor((m) => m.type === 'joined' && m.seat !== null);
-      send({ type: 'join_table', tableId, buyin, seat: index });
+      send({ type: 'join_table', tableId, statePatches: true, buyin, seat: index });
       await joined;
     },
     /** Take a tournament seat, or come back to a held one. Resolves with how long the table took to arrive. */
@@ -125,7 +130,7 @@ export function createPlayer({ base, token, user, metrics, think, streamStartMs 
       tableId = id;
       const start = performance.now();
       const joined = waitFor((m) => (m.type === 'joined' && m.tableId === id) || m.type === 'table_move', REQUEST_TIMEOUT_MS);
-      send({ type: 'join_table', tableId: id, rejoin: true });
+      send({ type: 'join_table', tableId: id, statePatches: true, rejoin: true });
       await joined;
       return performance.now() - start;
     },
@@ -137,7 +142,7 @@ export function createPlayer({ base, token, user, metrics, think, streamStartMs 
         timers.add(first);
       };
       every('/api/notifications', NOTIFICATIONS_MS, 'notificationsMs');
-      every('/api/lobby', LOBBY_MS, 'lobbyMs');
+      every('/api/lobby/summary', LOBBY_MS, 'lobbyMs');
       const listen = () => fetch(`${base}/api/notifications/stream`, { headers: { authorization: `Bearer ${token}` }, signal: streams.signal })
         .then(async (res) => {
           if (res.status !== 200) metrics.httpErrors.push(`stream ${res.status}`);

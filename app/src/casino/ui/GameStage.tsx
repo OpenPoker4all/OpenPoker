@@ -94,7 +94,7 @@ export const GameStage = forwardRef<StageHandle, Props>(function GameStage({ wor
   const style = { '--cg-accent': look.accent, '--cg-deep': look.deep, '--cg-glow': look.glow } as React.CSSProperties;
   const openTable = (key: string) => navigate(key === 'lobby' ? '/casino' : `/casino?game=${key}`);
   return (
-    <PageShell activeTop="casino" subnav={tab ? <SubNav items={[...TABLE_NAV]} active={tab} onChange={openTable} /> : undefined}>
+    <PageShell activeTop={name === 'slot' ? 'slots' : 'casino'} subnav={tab ? <SubNav items={[...TABLE_NAV]} active={tab} onChange={openTable} /> : undefined}>
     <div className="page cg-page">
       <section className={`cg cg-${world} cg-game-${name}`} style={style} aria-label={title}>
         <img className="cg-scene" src={look.scene} alt="" />

@@ -1,3 +1,36 @@
+## Safer table links
+
+- **Opening a table link never spends your chips.** A link or bookmark now shows the table first; you choose when to
+  sit down. If you already hold a seat there, you go straight back to it, without the intro in front of your hand.
+- **No more false #1.** A player without a tournament win no longer shows a wins rank.
+- **Typed addresses work.** `/tournaments`, `/casino`, `/support` and other player pages open directly.
+
+## Your first hosted game, in your language
+
+- **The Organizer checklist, the Creator journey and the new table buttons** now read in all 29 other app languages.
+  Detailed payment, billing and developer instructions stay in English.
+
+## A clearer Admin
+
+- **Amounts say what they are.** Play Money no longer carries a "$" in Admin, and tickets and gems show their real
+  number: 10 tickets used to read as "$0.10".
+- **Forms use plain words.** Table, tournament and mission forms name each field and show the amount you typed. The form
+  no longer asks for a number of entrants, the tournament audit no longer has a Save button that does nothing, and the
+  announcement page says where the message really goes.
+- **The Users list shows Play Money once.** It used to show the same balance in two columns.
+
+## Smoother tables when the site is busy
+
+- **Play waits for the disk less often.** A hand's ratings, missions and rewards are saved together, and the dealer's
+  chat lines no longer hold up the table.
+- **Tables use much less data.** After the first full view, a table sends only what changed.
+- **Open pages ask for less.** A page that only shows the online count and the jackpot no longer downloads the table list.
+
+## The Organizer workspace in your language
+
+- **Club tabs, headings, buttons and the first-game guide** now read in all 29 other app languages, as do more texts on
+  Support, Welcome Bonus, ELO, Profile, Creator Studio and the lobby. Detailed payment and buyback terms stay in English.
+
 ## See what every roulette spin paid
 
 - **Every payout opens the win pop-up,** even when it is less than the bet. It shows the winnings, the bet and the net.

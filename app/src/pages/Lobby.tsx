@@ -1,3 +1,4 @@
+import { localClock } from '../lib/serverTime';
 import { buyInBalance } from '../lib/buyIn';
 import { canInsureSpin, spinChips, spinEntryIntent } from '../lib/spinEntry';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -40,10 +41,11 @@ import { gameRules } from '../lib/gameRules';
 import { PROMO_ART } from '../lib/promoArt';
 import { marketplaceApi, type ManagementAccount } from '../lib/marketplace-api';
 import { ManagementAccessNotice } from '../components/ManagementPlugins';
-import { freeOnly, organizerBillingApi, type OrganizerBillingConfig, type OrganizerFreeWeekStatus } from '../lib/organizer-billing-api';
+import { freeOnly, organizerBillingApi, type OrganizerBillingAccount, type OrganizerBillingConfig, type OrganizerFreeWeekStatus } from '../lib/organizer-billing-api';
 import { FEE_DECLINED, FREE_WEEK_HOST_NOTE, confirmFreeOrPaid, freeWeekHostConfirm, sendWithFeeConsent } from '../lib/hostFreeWeek';
 import { useFreeWeekCovers } from '../lib/useFreeWeekCovers';
 import { useI18n } from '../lib/i18n';
+import { feeCreditDebit } from '../lib/feeCreditDebit';
 import { cashChips } from '../lib/organizer-chips-api';
 import { tableStakes } from '../lib/tableStakes';
 import { playMoney } from '../lib/tournamentMoney';
@@ -68,7 +70,7 @@ function MiniTable({ table, players }: { table: LobbyTable | null; players: { na
       <div className="buyin-range">
         Buy-in Range<br /><b>{table.chip_economy ? `${table.min_buyin.toLocaleString(appLocale())} - ${cashChips(table.max_buyin)}` : `${playMoney(table.min_buyin, true)} - ${playMoney(table.max_buyin, true)}`}</b>
       </div>
-      {PREVIEW_SEATS.map((pos, i) => {
+      {PREVIEW_SEATS.slice(0, players.length).map((pos, i) => {
         const p = players[i];
         return (
           <div
@@ -114,6 +116,12 @@ function playRouteTab(route: string): string | null {
   return q.get('play') === '1' ? null : 'home';
 }
 
+function canCleanTest(table?: { play_money: number; chip_economy: number; game: string }) {
+  return table?.play_money === 1 && table.chip_economy === 0 && table.game !== 'spingold';
+}
+
+const settlementGuidance = 'Use the table’s regular settlement controls to cash out funded seats before deletion.';
+
 export function Lobby() {
   const { user, meta, route, navigate, toast, refreshUser, setOpeningTable } = useApp();
   const isPhone = useIsPhone();
@@ -140,7 +148,9 @@ export function Lobby() {
   const [hostKind, setHostKind] = useState<'cash' | 'tournament' | 'spin'>(hostQuery === 'spin' || hostQuery === 'tournament' ? hostQuery : 'cash');
   const [hostSpinForm, setHostSpinForm] = useState({ name: '', stake: 5000, rakePercent: 5, start_at: '' });
   const [hostBilling, setHostBilling] = useState<OrganizerBillingConfig | null>(null);
-  const [hostFreeWeek, setHostFreeWeek] = useState<OrganizerFreeWeekStatus | null>(null);
+  const [hostBillingAccount, setHostBillingAccount] = useState<OrganizerBillingAccount | null>(null);
+  const [hostBillingState, setHostBillingState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const hostFreeWeek = hostBillingAccount?.organizer_free_week ?? null;
   const hostKeys = useRef(new Map<string, string>());
   const [hostManagement, setHostManagement] = useState<ManagementAccount | null>(null);
   const [hostAccessLoading, setHostAccessLoading] = useState(false);
@@ -228,7 +238,7 @@ export function Lobby() {
   const table = unavailable ? null : data?.tables.find((t: LobbyTable) => t.id === selected) || null;
   const hasRules = !['home', 'spin', 'battle'].includes(gameTab) && !unavailable;
   // Real seated players from the live table (empty chairs when nobody sits there).
-  const previewPlayers = useMemo(() => (table ? previewSeats(table.seated, PREVIEW_SEATS.length) : []), [table]);
+  const previewPlayers = useMemo(() => (table ? previewSeats(table.seated, PREVIEW_SEATS.length, table.seats) : []), [table]);
 
   const toggleFav = (id: string) => {
     setFavs((prev) => {
@@ -266,12 +276,9 @@ export function Lobby() {
     if (!hostOpen) return;
     let cancelled = false;
     setHostAccessLoading(true); setHostManagement(null); setHostAccessError(''); setHostListError('');
-    setMyHosts([]); setMyTourneys([]); setHostBilling(null); setHostFreeWeek(null);
-    organizerBillingApi.config().then((result) => { if (!cancelled) setHostBilling(result); })
-      .catch(() => { if (!cancelled) { setHostBilling(null); setHostAccessError('Cannot load service prices. Retry before creating a resource.'); } });
-    // Only the wording depends on this: if it cannot load, the form shows the normal prices and the server still waives them.
-    organizerBillingApi.mine().then((result) => { if (!cancelled) setHostFreeWeek(result.organizer_free_week ?? null); })
-      .catch((error: unknown) => { if (!cancelled) { setHostFreeWeek(null); console.warn('Cannot load the organizer free week', error); } });
+    setMyHosts([]); setMyTourneys([]); setHostBilling(null); setHostBillingAccount(null); setHostBillingState('loading');
+    Promise.all([organizerBillingApi.config(), organizerBillingApi.mine()]).then(([config, account]) => { if (!cancelled) { setHostBilling(config); setHostBillingAccount(account); setHostBillingState('ready'); } })
+      .catch(() => { if (!cancelled) { setHostBilling(null); setHostBillingAccount(null); setHostBillingState('error'); } });
     marketplaceApi.managementMine().then((result) => { if (!cancelled) setHostManagement(result); })
       .catch((error: unknown) => { if (!cancelled) setHostAccessError(error instanceof Error ? error.message : 'Cannot check management access.'); })
       .finally(() => { if (!cancelled) setHostAccessLoading(false); });
@@ -285,8 +292,14 @@ export function Lobby() {
   }, [hostOpen, user?.id, hostAccessRetry]);
   const hostProductId = hostKind === 'spin' ? 'spin-and-go-manager' : hostKind === 'tournament' ? 'tournaments-manager' : 'cash-games-manager';
   const hostAccess = hostManagement?.access.find((entry) => entry.product_id === hostProductId);
-  const hostCanManage = hostPlayMoney || !hostAccessLoading && !hostAccessError && hostBilling !== null && Boolean(hostAccess?.can_manage);
+  const hostCanManage = hostPlayMoney || hostBillingState === 'ready' && !hostAccessLoading && !hostAccessError && Boolean(hostAccess?.can_manage);
   const hostUsesChips = !hostPlayMoney && hostBilling?.chip_mode === 'enforce';
+  const hostCovered = hostBillingAccount?.owner_waiver === true && hostBilling?.mode === 'enforce';
+  const hostSetupGross = hostCovered ? 0 : hostBilling ? hostKind === 'cash' ? hostBilling.tariffs.cash_setup : hostKind === 'tournament' ? hostBilling.tariffs.tournament_setup : hostBilling.tariffs.spin_setup : 0;
+  const hostSetupQuote = feeCreditDebit(hostSetupGross, hostBillingAccount?.fee_credit_cents ?? 0);
+  const setupConfirmation = hostCovered ? 'Owner access covers setup. No credits will be charged' : `Setup tariff: $${(hostSetupQuote.grossCents / 100).toFixed(2)}; current fee credits cover $${(hostSetupQuote.feeCreditCoveredCents / 100).toFixed(2)}; service-credit balance debit: $${(hostSetupQuote.serviceDebitCents / 100).toFixed(2)}`;
+  const hostHourGross = hostCovered ? 0 : hostBillingAccount?.cash_usage.next_hour_cents ?? hostBilling?.tariffs.cash_hour ?? 0;
+  const hostHourQuote = feeCreditDebit(hostHourGross, hostSetupQuote.remainingFeeCreditCents);
   const hostFree = useFreeWeekCovers(hostFreeWeek);
   const { t } = useI18n();
 
@@ -304,9 +317,49 @@ export function Lobby() {
   };
 
   const deleteHost = async (id: string) => {
-    if (!window.confirm('Delete this private table?')) return;
-    try { await api.deleteHostTable(id); setMyHosts((rows) => rows.filter((r) => r.id !== id)); toast({ kind: 'success', title: 'Private table deleted' }); await load(); }
-    catch (e: any) { toast({ kind: 'error', title: 'Cannot delete table', body: e.message }); }
+    if (hostBusy) return;
+    setHostBusy(true);
+    try {
+      // Seats can change while the dialog is open. The DELETE endpoint still
+      // enforces settlement if another player sits down after confirmation.
+      const { tables } = await api.hostTables();
+      setMyHosts(tables);
+      const table = tables.find(entry => entry.id === id);
+      if (!table) {
+        toast({ kind: 'info', title: 'This table is no longer available' });
+        return;
+      }
+      if (table.fundedSeats?.length) {
+        toast({
+          kind: 'error', title: 'Resolve funded seats first',
+          body: canCleanTest(table)
+            ? 'Finish the hand and ask other players to leave. Use “Resolve funded seats” to return your Play Money and remove practice bots before deletion.'
+            : settlementGuidance,
+        });
+        return;
+      }
+      if (!window.confirm('Delete this private table? Game balances are not discarded.')) return;
+      await api.deleteHostTable(id);
+      setMyHosts(rows => rows.filter(row => row.id !== id));
+      toast({ kind: 'success', title: 'Private table deleted' });
+      await load();
+    } catch (e: any) {
+      toast({ kind: 'error', title: 'Cannot delete table', body: e.message });
+    } finally { setHostBusy(false); }
+  };
+
+  const cleanupHost = async (id: string) => {
+    const table = myHosts.find((entry) => entry.id === id);
+    if (!canCleanTest(table)) return;
+    const funded = table.fundedSeats || [];
+    if (!funded.length || !window.confirm(`Resolve this free Play Money test now? Cleanup stops if a hand is active or another human is seated. Other players must leave and cash out themselves; your own remaining stack is returned and synthetic bot chips are removed. The table is kept until you delete it separately.`)) return;
+    setHostBusy(true);
+    try {
+      const result = await api.cleanupHostTable(id);
+      const refreshed = await api.hostTables(); setMyHosts(refreshed.tables || []);
+      toast({ kind: 'success', title: 'Test seats resolved', body: `${result.seatsResolved} seat${result.seatsResolved === 1 ? '' : 's'} closed; ${result.chipsReturned.toLocaleString(appLocale())} Play Money chips were returned to player accounts. ${result.practiceChipsRemoved.toLocaleString(appLocale())} synthetic bot chips had no wallet and were removed with the practice seats. You can now delete the table.` });
+    } catch (e: any) { toast({ kind: 'error', title: 'Cleanup could not finish', body: e.message }); }
+    finally { setHostBusy(false); }
   };
 
   // Phones have no hover and no reliable double-click: one tap on a row opens
@@ -351,7 +404,7 @@ export function Lobby() {
     if (hostBusy || !hostCanManage) return;
     const payload = { economy: hostEconomy, ...hostForm, ...((hostPlayMoney || hostUsesChips) ? hostRake : {}), name: hostForm.name.trim() || `${user?.nick || 'My'} table` };
     const billed = !hostPlayMoney && hostBilling?.mode === 'enforce';
-    const paidQuestion = billed ? `Create “${payload.name}” paused and debit $${(hostBilling.tariffs.cash_setup / 100).toFixed(2)} setup credits? Active hours cost $5 down to $1, paid upfront, based on your lifetime paid table-hours. Check your next-hour price in Organiser.` : '';
+    const paidQuestion = billed ? `Create “${payload.name}” paused? ${setupConfirmation}. The next prepaid active-hour tariff is $${(hostHourQuote.grossCents / 100).toFixed(2)}; remaining current fee credits would cover $${(hostHourQuote.feeCreditCoveredCents / 100).toFixed(2)}, leaving a $${(hostHourQuote.serviceDebitCents / 100).toFixed(2)} service-credit debit.` : '';
     const consent = billed ? confirmFreeOrPaid(hostFreeWeek, freeWeekHostConfirm('cash', payload.name, t), paidQuestion) : 'paid';
     if (!consent) return;
     const replay = requestKey(payload);
@@ -363,7 +416,7 @@ export function Lobby() {
       toast({ kind: 'success', title: 'Private table created', body: !hostPlayMoney && hostBilling?.mode === 'enforce' ? 'The table is paused. Start and manage billing in Organiser.' : 'Share the table link or take a seat now.' });
       setHostOpen(false);
       await load();
-      navigate(!hostPlayMoney && hostBilling?.mode === 'enforce' ? '/organiser?tab=my-tables' : `/table/${r.id}?buyin=${hostForm.min_buyin}`);
+      navigate(!hostPlayMoney && hostBilling?.mode === 'enforce' ? '/organiser?tab=my-tables' : `/table/${r.id}?observe=1`);
     } catch (e: any) {
       toast({ kind: 'error', title: 'Could not host table', body: e.message });
     } finally { setHostBusy(false); }
@@ -398,7 +451,7 @@ export function Lobby() {
     if (!Number.isFinite(Date.parse(hostTourneyForm.start_at))) { toast({ kind: 'error', title: 'Choose a valid tournament start time' }); return; }
     const payload = { economy: hostEconomy, ...hostTourneyForm, start_at: new Date(hostTourneyForm.start_at).toISOString() };
     const billed = !hostPlayMoney && hostBilling?.mode === 'enforce';
-    const paidQuestion = billed ? `Create tournament “${payload.name || `${user?.nick || 'My'} tournament`}” and debit $${(hostBilling.tariffs.tournament_setup / 100).toFixed(2)} setup credits?` : '';
+    const paidQuestion = billed ? `Create tournament “${payload.name || `${user?.nick || 'My'} tournament`}”? ${setupConfirmation}.` : '';
     const consent = billed ? confirmFreeOrPaid(hostFreeWeek, freeWeekHostConfirm('tournament', payload.name || `${user?.nick || 'My'} tournament`, t), paidQuestion) : 'paid';
     if (!consent) return;
     const replay = requestKey(payload);
@@ -420,7 +473,7 @@ export function Lobby() {
     if (hostSpinForm.start_at && !Number.isFinite(Date.parse(hostSpinForm.start_at))) { toast({ kind: 'error', title: 'Choose a valid Spin start time' }); return; }
     const payload = { economy: hostEconomy, name: hostSpinForm.name.trim() || `${user?.nick || 'My'} Spin & Go`, game: 'spingold', seats: 3, sb: 10, bb: 20, min_buyin: hostSpinForm.stake, max_buyin: hostSpinForm.stake, rakePercent: hostSpinForm.rakePercent, ...(hostSpinForm.start_at ? { start_at: new Date(hostSpinForm.start_at).toISOString() } : {}) };
     const billed = !hostPlayMoney && hostBilling?.mode === 'enforce';
-    const paidQuestion = billed ? `Create Spin & Go “${payload.name}” and debit $${(hostBilling.tariffs.spin_setup / 100).toFixed(2)} setup credits${hostSpinForm.start_at ? ` for ${new Date(hostSpinForm.start_at).toLocaleString(appLocale())}` : ''}?` : '';
+    const paidQuestion = billed ? `Create Spin & Go “${payload.name}”${hostSpinForm.start_at ? ` for ${new Date(hostSpinForm.start_at).toLocaleString(appLocale())}` : ''}? ${setupConfirmation}.` : '';
     const consent = billed ? confirmFreeOrPaid(hostFreeWeek, freeWeekHostConfirm('spin', payload.name, t), paidQuestion) : 'paid';
     if (!consent) return;
     const replay = requestKey(payload);
@@ -523,9 +576,8 @@ export function Lobby() {
         <aside className="lobby-left" aria-label="Poker navigation">
           <div className="ll-label">POKER</div>
           <button className="ll-item on" aria-current="page" onClick={() => navigate('/')}><span className="ll-mark" />Game Lobby</button>
-          <button className="ll-item" onClick={() => navigate('/rewards')}><span className="ll-mark" />Daily Challenge</button>
+          <button className="ll-item" onClick={() => navigate('/missions')}><span className="ll-mark" />Daily Challenge</button>
           <button className="ll-item" onClick={() => navigate('/leaderboard')}><span className="ll-mark" />Daily Leaderboard</button>
-          <button className="ll-item" onClick={() => navigate('/tournaments')}><span className="ll-mark" />Millionaires Club</button>
           <button className="ll-item" onClick={() => navigate('/elo')}><span className="ll-mark" />ELO Rating</button>
           <button className="ll-item" onClick={() => navigate('/elo?challenge=1')}><span className="ll-mark" />ELO Challenge</button>
           {['Organizers', 'Creators', 'Marketplace', 'Slots'].map(label => (
@@ -706,7 +758,7 @@ export function Lobby() {
               <div className="chat-log" style={{ maxHeight: 320, padding: 12 }}>
                 {chatMsgs.map((m: any) => (
                   <div key={m.id}><b style={{ color: '#ffd98a' }}>{m.nick}:</b> <span style={{ color: '#ddd' }}>{m.message}</span>{' '}
-                    <span className="muted" style={{ fontSize: 10 }}>{m.created_at?.slice(11, 16)}</span></div>
+                    <span className="muted" style={{ fontSize: 10 }}>{localClock(m.created_at)}</span></div>
                 ))}
                 {!chatMsgs.length && <div className="muted">No messages yet. Say hello!</div>}
               </div>
@@ -797,10 +849,15 @@ export function Lobby() {
                 <button className={hostKind === 'tournament' ? 'on' : ''} onClick={() => setHostKind('tournament')}>Tournament</button>
                 <button className={hostKind === 'spin' ? 'on' : ''} onClick={() => setHostKind('spin')}>Spin & Go</button>
               </div>
-              <label className="admin-label" htmlFor="host-economy">Game economy</label><select id="host-economy" className="admin-select" value={hostEconomy} onChange={(e) => setHostEconomy(e.target.value as 'play_money' | 'organizer')}><option value="play_money">Play Money · free testing</option><option value="organizer">Organiser · paid services</option></select>
-              {hostPlayMoney ? <p role="status">Free Play Money testing. No membership, service credits or organizer Cash Chips are used.</p> : <ManagementAccessNotice name={hostKind === 'cash' ? 'Cash Games Manager' : hostKind === 'spin' ? 'Spin & Go Manager' : 'Tournaments Manager'} freeWeekUntil={hostFree ? hostFreeWeek?.expires_at : null} access={hostAccess} mode={hostManagement?.mode} loading={hostAccessLoading} error={hostAccessError} onRetry={() => setHostAccessRetry((value) => value + 1)} onMarketplace={() => { setHostOpen(false); navigate('/marketplace'); }} />}
+              <fieldset className="host-mode-choice"><legend>Choose before creating</legend><label><input type="radio" name="host-economy" value="play_money" checked={hostPlayMoney} onChange={() => setHostEconomy('play_money')} /><span><strong>Free Play Money test</strong><small>No membership, service credits or Organizer Cash Chips. Opens watch-only: your account and practice bots are not auto-seated.</small></span></label><label><input type="radio" name="host-economy" value="organizer" checked={!hostPlayMoney} onChange={() => setHostEconomy('organizer')} /><span><strong>{hostFree ? 'Organizer hosting · free week' : 'Paid Organizer hosting'}</strong><small>Uses the authoritative service prices, membership and Organizer Cash Chip rules below.</small></span></label></fieldset>
+              {hostPlayMoney ? <div className="host-cost-review" role="status"><strong>Due now: $0.00</strong><span>Free tests persist until you delete them and count toward your private-resource limit. Finish the current hand and ask other humans to leave first; guided cleanup then returns your own remaining Play Money stack and removes synthetic bot chips before deletion.</span></div> : <ManagementAccessNotice name={hostKind === 'cash' ? 'Cash Games Manager' : hostKind === 'spin' ? 'Spin & Go Manager' : 'Tournaments Manager'} freeWeekUntil={hostFree ? hostFreeWeek?.expires_at : null} access={hostAccess} mode={hostManagement?.mode} loading={hostAccessLoading} error={hostAccessError} onRetry={() => setHostAccessRetry((value) => value + 1)} onMarketplace={() => { setHostOpen(false); navigate('/marketplace'); }} />}
               {!hostPlayMoney && hostBilling?.mode === 'enforce' && hostFree && <p className="muted small mp-free-week-note">{FREE_WEEK_HOST_NOTE[hostKind]}</p>}
-              {!hostPlayMoney && !hostFree && (hostBilling?.mode === 'enforce' ? <p className="muted small">Service-credit setup fee: {hostKind === 'cash' ? `$${(hostBilling.tariffs.cash_setup / 100).toFixed(2)}; the table is created paused, then costs $5 down to $1 per active hour, paid upfront, based on your lifetime paid table-hours.` : hostKind === 'tournament' ? `$${(hostBilling.tariffs.tournament_setup / 100).toFixed(2)}; later rescheduling costs $${(hostBilling.tariffs.reschedule / 100).toFixed(2)}.` : `$${(hostBilling.tariffs.spin_setup / 100).toFixed(2)}; later rescheduling costs $${(hostBilling.tariffs.reschedule / 100).toFixed(2)}.`} Manage the resource and balance in Marketplace.</p> : <p className="muted small">Service-credit billing is inactive on this installation; legacy hosting remains available.</p>)}
+              {!hostPlayMoney && !hostFree && (hostBillingState === 'loading' || hostBillingState === 'idle' ? <p className="muted small" role="status">Loading current service pricing, balance and fee-credit coverage… Paid creation stays unavailable until this finishes.</p> : hostBillingState === 'error' ? <p className="mg-error" role="alert">Current service pricing and account balances could not be loaded. Paid creation is unavailable. <button type="button" className="mg-link" onClick={() => setHostAccessRetry((value) => value + 1)}>Try again</button></p> : hostCovered ? <div className="host-cost-review"><strong>Owner access · 0 credits due</strong><span>{hostKind === 'cash' ? 'Setup and active hours are covered. Your balance stays unchanged.' : 'Setup and rescheduling are covered. Your balance stays unchanged.'}</span></div> : hostBilling?.mode === 'enforce' ? <div className="host-cost-review" aria-label={t('Paid hosting cost review')}>
+                <strong>{t('Your service credits')}: ${((hostBillingAccount?.balance_cents || 0) / 100).toFixed(2)} · {t('Available fee credits')}: ${((hostBillingAccount?.fee_credit_cents || 0) / 100).toFixed(2)}</strong>
+                <span>{t('Setup tariff')}: ${(hostSetupQuote.grossCents / 100).toFixed(2)} · {t('Fee credits apply to eligible fees first')}: ${(hostSetupQuote.feeCreditCoveredCents / 100).toFixed(2)} · {t('Service-credit balance debit now')}: ${(hostSetupQuote.serviceDebitCents / 100).toFixed(2)}</span>
+                {hostKind === 'cash' ? <span>{t('Created paused. Next prepaid hour')}: ${(hostHourQuote.grossCents / 100).toFixed(2)} · {t('Fee credits apply to eligible fees first')}: ${(hostHourQuote.feeCreditCoveredCents / 100).toFixed(2)} · {t('Service credits needed')}: ${(hostHourQuote.serviceDebitCents / 100).toFixed(2)}. {t('Pausing stops future renewals but does not refund prepaid time. Resume free during that time.')}</span>
+                  : <span>{t('No hourly charge. Rescheduling before start uses remaining fee credits first. Cancellation does not automatically refund setup or rescheduling.')} (${(hostBilling.tariffs.reschedule / 100).toFixed(2)})</span>}
+              </div> : <p className="muted small">Service-credit billing is inactive on this installation; legacy hosting remains available.</p>)}
               {hostListError && <p className="mg-error" role="alert">{hostListError} <button type="button" className="mg-link" onClick={() => setHostAccessRetry((value) => value + 1)}>Try again</button></p>}
               {hostKind === 'cash' && (<>
                 <p className="muted small" style={{ marginTop: 0 }}>{hostUsesChips ? 'Organizer Cash Chips only. Rake is deducted from eligible pots and burned; the cap is per hand.' : 'Local play-money table.'} Only you and players with the table link can see it.</p>
@@ -809,9 +866,12 @@ export function Lobby() {
                     <div className="panel-title" style={{ marginBottom: 4 }}>Your private tables</div>
                     {myHosts.filter((entry) => entry.game !== 'spingold').map((t) => (
                       <div key={t.id} className="host-row">
-                        <div><b>{t.name}</b><span>{t.game} · {t.seats}-max · {tableStakes(t)}</span></div>
+                        <div><b>{t.name}</b><span>{t.game} · {t.seats}-max · {tableStakes(t)}{t.fundedSeats?.length ? ` · ${t.fundedSeats.length} funded seat${t.fundedSeats.length === 1 ? '' : 's'}` : ' · empty'}</span>{t.fundedSeats?.length > 0 && <small>{t.fundedSeats.map((seat: any) => `${seat.nick}${seat.isBot ? (canCleanTest(t) ? ' (practice bot)' : ' (bot)') : ''}: ${Number(seat.stack).toLocaleString(appLocale())}`).join(' · ')}</small>}</div>
                         <button className="btn btn-ghost btn-sm" onClick={() => copyHostLink(t.id)}>Copy invite</button>
-                        <button className="btn btn-ghost btn-sm" onClick={() => deleteHost(t.id)}>Delete</button>
+                        {t.fundedSeats?.length > 0 && (canCleanTest(t) ?
+                          <button className="btn btn-ghost btn-sm" disabled={hostBusy} onClick={() => void cleanupHost(t.id)}>Resolve funded seats</button>
+                          : <small className="host-settlement">{settlementGuidance}</small>)}
+                        <button className="btn btn-ghost btn-sm" disabled={hostBusy} onClick={() => deleteHost(t.id)}>Delete</button>
                       </div>
                     ))}
                     <div style={{ height: 10 }} />
@@ -892,9 +952,9 @@ export function Lobby() {
                 {myHosts.some((entry) => entry.game === 'spingold') && <div className="host-list">
                   <div className="panel-title" style={{ marginBottom: 4 }}>Your private Spin & Go tables</div>
                   {myHosts.filter((entry) => entry.game === 'spingold').map((table) => <div key={table.id} className="host-row">
-                    <div><b>{table.name}</b><span>3 players · {Number(table.min_buyin).toLocaleString('en-GB')} play chips</span></div>
+                    <div><b>{table.name}</b><span>3 players · {Number(table.min_buyin).toLocaleString('en-GB')} {table.play_money ? 'play chips' : 'Cash Chips'}</span></div>
                     <button className="btn btn-ghost btn-sm" onClick={() => copyHostLink(table.id)}>Copy invite</button>
-                    <button className="btn btn-ghost btn-sm" onClick={() => deleteHost(table.id)}>Delete</button>
+                    <button className="btn btn-ghost btn-sm" disabled={hostBusy} onClick={() => deleteHost(table.id)}>Delete</button>
                   </div>)}
                 </div>}
                 <div className="mg-host-spin-details"><div><strong>3</strong><span>players per game</span></div><div><strong>Fixed</strong><span>play-chip buy-in</span></div><div><strong>Auto</strong><span>start when full</span></div></div>

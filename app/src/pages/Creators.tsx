@@ -88,13 +88,14 @@ export function Creators() {
                   <div className="th-creator-head">
                     <Avatar name={c.nick || c.name} src={c.avatar} size={40} />
                     <div>
-                      <h2>{c.name}</h2>
+                      <h2 translate="no">{c.name}</h2>
                       <span className="th-section-sub">@{c.nick} · {c.verified ? 'Verified founding creator' : c.country || 'Global'}</span>
                     </div>
                   </div>
                   <span className="th-badge th-badge-live">{c.pluginCount} {c.pluginCount === 1 ? 'plugin' : 'plugins'}</span>
                 </div>
                 <p>{c.bio || `Verified OpenPlayers plugin creator (${c.nick}).`}</p>
+                {!!c.builtInCount && <p className="th-section-sub">{c.builtInCount} built-in games · {c.pluginCount - c.builtInCount} published {c.pluginCount - c.builtInCount === 1 ? 'submission' : 'submissions'}</p>}
                 {c.plugins.length > 0 && (
                   <div className="th-plugin-pills">
                     {(c.verified ? c.plugins : c.plugins.slice(0, 6)).map((p) => (
