@@ -75,7 +75,7 @@ function MiniTable({ table, players }: { table: LobbyTable | null; players: { na
         return (
           <div
             key={i}
-            className={'mini-seat' + (p && !p.empty ? '' : ' empty')}
+            className={'mini-seat' + (p && !p.empty ? '' : ' empty') + (pos.x < 20 ? ' at-left' : pos.x > 80 ? ' at-right' : '')}
             style={{ left: `${pos.x}%`, top: `${pos.y}%`, transform: 'translate(-50%,-50%)' }}
           >
             {p && !p.empty ? <Avatar name={p.name} size={30} /> : null}

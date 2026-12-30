@@ -9,6 +9,8 @@
 - **An unfinished mission takes you there.** Its button opens the tables or the tournaments instead of a grey "In progress".
 - **Gifts say what they are.** The Welcome Bonus page names its rewards as Play Money, and hand history is called Hand History
   everywhere.
+- **Tidier computer windows.** A table window keeps its top bar on one line, and the lobby preview shows whole names and
+  stakes. "Pop out" is gone from a table that already has its own window.
 - **Your club badge is back beside your balance**, and the labels on a club's card no longer cover each other.
 
 ## Clubs that open the door
