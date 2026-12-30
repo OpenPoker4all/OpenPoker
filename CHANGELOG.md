@@ -13,6 +13,8 @@
   stakes. "Pop out" is gone from a table that already has its own window.
 - **Settings speak to screen readers.** Every slider and menu has a name, account pages are announced as pages, and the
   arrow after the avatar categories now shows the rest.
+- **More of the site in your language.** The lobby, Casino, My Page, wallet, prop bets and hand history no longer mix in
+  English: 76 more texts in 29 languages. Longer languages fit the lobby again.
 - **Your club badge is back beside your balance**, and the labels on a club's card no longer cover each other.
 
 ## Clubs that open the door

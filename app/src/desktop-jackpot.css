@@ -42,7 +42,7 @@
     text-shadow: none; filter: drop-shadow(0 0 8px rgba(255, 200, 80, .4));
   }
 }
-@media (min-width: 761px) and (max-width: 1240px) {
+@media (min-width: 761px) and (max-width: 1400px) {
   .app-header .jackpot-label b { font-size: 12px; letter-spacing: .5px; }
   .app-header .jackpot-banner { gap: 6px; padding: 0 7px 0 10px; }
   .app-header .jackpot-amount { padding: 2px 6px; }
