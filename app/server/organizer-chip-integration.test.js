@@ -21,7 +21,7 @@ async function postOk(srv, route, token, body) {
 const wallet = (account, organizerId) => account.balances.find((row) => row.organizer_id === organizerId)?.balance || 0;
 
 test('real server integrates enforced billing, scoped chips, events, buybacks, and settled cash recovery', async () => {
-  let srv = await startServer({ env: { GGPOKER_USAGE_BILLING: 'enforce', GGPOKER_ORGANIZER_CHIPS: 'enforce' } });
+  let srv = await startServer({ env: { GGPOKER_USAGE_BILLING: 'enforce', GGPOKER_ORGANIZER_CHIPS: 'enforce', GGPOKER_PLAYER_CHIP_SALES: 'on' } });
   let db;
   try {
     const admin = await srv.login('admin', 'admin123');
@@ -189,7 +189,7 @@ test('real server integrates enforced billing, scoped chips, events, buybacks, a
     await Promise.all([firstSocket.close(), secondSocket.close()]);
     const walletsBeforeRestart = new Map([first.user.id, second.user.id].map((userId) => [userId, db.prepare('SELECT balance FROM organizer_chip_accounts WHERE organizer_id=? AND account_key=?').get(owner.user.id, `wallet:${userId}`).balance]));
     const dataDir = srv.dataDir; db.close(); db = null; await srv.stop();
-    srv = await startServer({ dataDir, env: { GGPOKER_USAGE_BILLING: 'enforce', GGPOKER_ORGANIZER_CHIPS: 'enforce' } });
+    srv = await startServer({ dataDir, env: { GGPOKER_USAGE_BILLING: 'enforce', GGPOKER_ORGANIZER_CHIPS: 'enforce', GGPOKER_PLAYER_CHIP_SALES: 'on' } });
     db = new DatabaseSync(path.join(dataDir, 'ggpoker.db'));
     db.exec('PRAGMA busy_timeout = 5000');
     const restoredSocket = srv.socket(first.token); await restoredSocket.opened;
@@ -199,7 +199,7 @@ test('real server integrates enforced billing, scoped chips, events, buybacks, a
     for (const session of settledSessions) assert.equal(db.prepare('SELECT balance FROM organizer_chip_accounts WHERE organizer_id=? AND account_key=?').get(owner.user.id, `wallet:${session.user_id}`).balance, walletsBeforeRestart.get(session.user_id) + session.held);
     assert.equal(db.prepare("SELECT COUNT(*) count FROM organizer_chip_sessions WHERE organizer_id=? AND table_id=? AND status='open'").get(owner.user.id, cash.id).count, 0);
     const afterRecovery = db.prepare("SELECT account_key,balance FROM organizer_chip_accounts WHERE organizer_id=? AND account_key IN (?,?) ORDER BY account_key").all(owner.user.id, `wallet:${first.user.id}`, `wallet:${second.user.id}`);
-    db.close(); db = null; await srv.stop(); srv = await startServer({ dataDir, env: { GGPOKER_USAGE_BILLING: 'enforce', GGPOKER_ORGANIZER_CHIPS: 'enforce' } });
+    db.close(); db = null; await srv.stop(); srv = await startServer({ dataDir, env: { GGPOKER_USAGE_BILLING: 'enforce', GGPOKER_ORGANIZER_CHIPS: 'enforce', GGPOKER_PLAYER_CHIP_SALES: 'on' } });
     db = new DatabaseSync(path.join(dataDir, 'ggpoker.db'));
     db.exec('PRAGMA busy_timeout = 5000');
     assert.deepEqual(db.prepare("SELECT account_key,balance FROM organizer_chip_accounts WHERE organizer_id=? AND account_key IN (?,?) ORDER BY account_key").all(owner.user.id, `wallet:${first.user.id}`, `wallet:${second.user.id}`), afterRecovery, 'second restart never refunds twice');
@@ -211,7 +211,7 @@ test('real server integrates enforced billing, scoped chips, events, buybacks, a
 });
 
 test('private admin Spin resolution completes a recovered deterministic outcome with audit evidence', async () => {
-  const srv = await startServer({ env: { GGPOKER_USAGE_BILLING: 'enforce', GGPOKER_ORGANIZER_CHIPS: 'enforce' } });
+  const srv = await startServer({ env: { GGPOKER_USAGE_BILLING: 'enforce', GGPOKER_ORGANIZER_CHIPS: 'enforce', GGPOKER_PLAYER_CHIP_SALES: 'on' } });
   let db;
   try {
     const admin = await srv.login('admin', 'admin123');

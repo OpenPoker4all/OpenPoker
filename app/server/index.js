@@ -246,6 +246,7 @@ import { createDiamondRoutes } from './diamond-routes.js';
 import { createOrganizerChips } from './organizer-chips.js';
 import { createNervixPayConnections } from './nervixpay-connections.js';
 import { createNervixPayConnectionRoutes } from './nervixpay-connection-routes.js';
+import { playerChipSales } from './player-chip-sales.js';
 import { createOrganizerFunding } from './organizer-funding.js';
 import { createOrganizerFundingProviders } from './organizer-funding-provider.js';
 import { createOrganizerFundingRoutes } from './organizer-funding-routes.js';
@@ -1117,6 +1118,7 @@ const handleGitHubStarRoute = createGitHubStarRoutes({ json, readBody, clientKey
 const organizerChipMode = process.env.GGPOKER_ORGANIZER_CHIPS || 'off';
 if (!['off', 'enforce'].includes(organizerChipMode)) throw new Error('GGPOKER_ORGANIZER_CHIPS must be off or enforce');
 const chipEconomyEnabled = organizerChipMode === 'enforce';
+const playerSales = playerChipSales();
 if (chipEconomyEnabled && process.env.GGPOKER_USAGE_BILLING !== 'enforce') throw new Error('Organizer chips require service billing enforce mode');
 for (const tableName of ['tables', 'tournaments']) {
   if (!db.prepare(`PRAGMA table_info(${tableName})`).all().some((column) => column.name === 'play_money')) db.exec(`ALTER TABLE ${tableName} ADD COLUMN play_money INTEGER NOT NULL DEFAULT 0`);
@@ -1256,7 +1258,7 @@ function signedInUser(user) {
     return { ...account, clubs: [] };
   }
 }
-const tenantSubdomains = createTenantSubdomains({ db, liveTableRake: (id) => { const table = LIVE_TABLES.get(id)?.table; return table ? { rakePercent: table.rakePercent, rakeCap: table.rakeCap } : null; } });
+const tenantSubdomains = createTenantSubdomains({ db, playerSales, liveTableRake: (id) => { const table = LIVE_TABLES.get(id)?.table; return table ? { rakePercent: table.rakePercent, rakeCap: table.rakeCap } : null; } });
 initSundayCrown(db);
 let nextCrownCheck = 0;
 const handleAdminProvisioningRoute = createAdminProvisioningRoute({ db, json, requireAdmin, readBody, tenantSubdomains });
@@ -1396,8 +1398,8 @@ setInterval(() => {
   marketplaceAutomation.reconcileCreatorPayments().catch(() => console.error('Creator payment verification failed'));
 }, 30000).unref();
 const worldBridge = createWorldBridge({ db });
-const clubSubscriptions = createClubSubscriptions({ db, clubs: organizerClubs });
-const organizerFunding = createOrganizerFunding({ db, chips: organizerChips });
+const clubSubscriptions = createClubSubscriptions({ db, playerSales, clubs: organizerClubs });
+const organizerFunding = createOrganizerFunding({ db, chips: organizerChips, playerSales });
 /**
  * How a paid Club entry price is collected: { link } the operator set for it, { automatic: true } when
  * the approved NervixPay connection makes the link at checkout, or null when paid entry is closed.
@@ -1424,12 +1426,12 @@ if (chipEconomyEnabled) {
     finally { checking = false; }
   }, 30000).unref();
 }
-const handleOrganizerSessionCreditRoute = createOrganizerSessionCreditRoutes({ db, sessionCredit: organizerSessionCredit, providers: organizerFundingProviders, mode: organizerChipMode,
+const handleOrganizerSessionCreditRoute = createOrganizerSessionCreditRoutes({ db, sessionCredit: organizerSessionCredit, providers: organizerFundingProviders, mode: organizerChipMode, playerSales,
   requireUser, readBody, json, limiter: createRateLimiter({ limit: 20, windowMs: 60000 }) });
-const handleOrganizerFundingRoute = createOrganizerFundingRoutes({ db, funding: organizerFunding, providers: organizerFundingProviders, mode: organizerChipMode,
+const handleOrganizerFundingRoute = createOrganizerFundingRoutes({ db, funding: organizerFunding, providers: organizerFundingProviders, mode: organizerChipMode, playerSales,
   requireUser, readBody, json, limiter: createRateLimiter({ limit: 20, windowMs: 60000 }) });
 const handleOrganizerChipRoute = createOrganizerChipRoutes({ db, chips: organizerChips, events: organizerChipEvents,
-  spin: organizerChipSpin, spinTickets: organizerSpinTickets, billing: organizerBilling, json, requireUser, requireAdmin, readBody, mode: organizerChipMode,
+  spin: organizerChipSpin, spinTickets: organizerSpinTickets, billing: organizerBilling, json, requireUser, requireAdmin, readBody, mode: organizerChipMode, playerSales,
   onEventResolved: (id) => {
     for (const flight of TOURNAMENT_ROOMS.get(id)?.flights || []) {
       const entry = LIVE_TABLES.get(flight.id);

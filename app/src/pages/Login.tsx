@@ -333,7 +333,7 @@ export function Login() {
             {legal === 'terms' ? (
               <>
                 <p>Free demo balances have no cash value and cannot be converted into organizer Cash Chips. Paid platform services, when enabled, use separate service credits and explicitly renewed memberships.</p>
-                <p>Organizer Cash Chips work only in that organizer's games and tickets. Organizers set their own player payment and buyback terms. Any external buyback payment is the organizer's responsibility; the platform does not execute or guarantee it.</p>
+                <p>Organizer Cash Chips work only in that organizer's games and tickets. They have no cash value. Organizers may not sell them, lend them for money, buy them back or pay prizes for them, here or anywhere else. A club that breaks this rule can be closed.</p>
                 <p>NervixPay service-credit funding is manually verified before crediting your account. Keep your order receipt and contact Support about missing credits, incorrect payments or refund requests. Funding does not automatically activate or renew a membership.</p>
                 <p>You must be 18 or older to play. The casino games are for adults and use the same play money.</p>
                 <p>Play is for entertainment. Abuse, collusion or automated play can end a session. Play responsibly.</p>
@@ -341,7 +341,7 @@ export function Login() {
             ) : (
               <>
                 <p>We store your nickname, login, hashed password, game history and device preferences to run the game and keep your session secure.</p>
-                <p>For paid services we store account-linked credit amounts, provider receipt references and billing history. Organizer chip transfers, tickets and buyback records are retained for reconciliation. A NervixPay checkout receives the account reference shown before you open it; any receipt details you enter there are processed by NervixPay. We do not request your wallet private keys.</p>
+                <p>For paid services we store account-linked credit amounts, provider receipt references and billing history. Organizer chip transfers, tickets and earlier buyback records are retained for reconciliation. A NervixPay checkout receives the account reference shown before you open it; any receipt details you enter there are processed by NervixPay. We do not request your wallet private keys.</p>
                 <p>Contact Support about your data or deletion requests. Financial and reconciliation records may need to remain available after account closure.</p>
               </>
             )}

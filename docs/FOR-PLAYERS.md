@@ -45,8 +45,8 @@ Clubs are private communities run by independent organizers.
 
 The organizer can send you Cash Chips for the club's games, and you can return unused chips from
 your wallet. The label beside them, such as `PTS`, is chosen by the club and does not give them a
-cash value. Any payment between you and an organizer is between the two of you: OpenPlayers does
-not carry it out or guarantee it.
+cash value. They are free: you cannot buy them, borrow them for money or
+exchange them for money, and an organizer may not ask you to.
 
 Each club cash table has a permanent Table ID, tied to its blinds, buy-in and rake. An organizer
 who changes those settings gets a new ID, so the terms cannot change silently.

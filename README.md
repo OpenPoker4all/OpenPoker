@@ -207,8 +207,8 @@ the [scale plan](deploy/SCALE-PLAN.md) and [architecture](docs/ARCHITECTURE.md).
 
 Play Money is free and has no cash value. Paid organizer services are optional and off by
 default in a new installation. They use separate service credits, and each club's Cash Chips
-stay inside that club. OpenPoker does not pay out players: any payment or buyback between an
-organizer and a player is the organizer's responsibility.
+stay inside that club. Players get them for free: by default they cannot be bought, borrowed for
+money or cashed out. See `GGPOKER_PLAYER_CHIP_SALES` in [deploy/.env.example](deploy/.env.example).
 
 ## Contributing
 

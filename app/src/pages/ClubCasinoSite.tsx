@@ -417,7 +417,7 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
                       </div>
                       {tier.description && <p>{tier.description}</p>}
                       <div className="th-pills">
-                        <span className="th-pill">{tier.included_club_chips.toLocaleString(appLocale())} {chipUnit} included</span>
+                        {tier.included_club_chips > 0 && <span className="th-pill">{tier.included_club_chips.toLocaleString(appLocale())} {chipUnit} included</span>}
                         {tier.includes_world_salon && <span className="th-pill th-pill-accent">Nervix World Salon</span>}
                       </div>
                     </article>

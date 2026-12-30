@@ -1,3 +1,10 @@
+## Free chips for players
+
+- **Players no longer pay for Cash Chips.** Clubs send them for free. Buying chips, borrowing them for money and asking
+  for a USDT cash-out are closed, and a paid club pass cannot include chips.
+- **Nothing already agreed is lost.** A payment, loan or cash-out that was open before can still be finished or cancelled.
+- **Operators with the right licences** can turn these on for their own server with `GGPOKER_PLAYER_CHIP_SALES=on`.
+
 ## Safer table links
 
 - **Opening a table link never spends your chips.** A link or bookmark now shows the table first; you choose when to

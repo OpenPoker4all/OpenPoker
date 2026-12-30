@@ -9,18 +9,20 @@ const MAX_PRICE_USD = 1000;
 /** Real-money USD price for one club credit (one Cash Chip). Play Money never uses this format. */
 export const creditPriceUsd = (cents: number) => new Intl.NumberFormat(appLocale(), { style: 'currency', currency: 'USD' }).format(cents / 100);
 
-type Props = { userId: number; onSaved?: () => Promise<void> };
+type Props = { userId: number; onSaved?: () => Promise<void>; card?: boolean };
 
 /**
  * The organizer's own USD price per club credit. Saving changes the rate for future
  * member requests only; requests already sent keep the total they were quoted.
  */
-export function ClubCreditPrice({ userId, onSaved }: Props) {
+export function ClubCreditPrice({ userId, onSaved, card = false }: Props) {
   const [cents, setCents] = useState<number | null | undefined>(undefined);
   const [price, setPrice] = useState(''), [error, setError] = useState(''), [notice, setNotice] = useState(''), [busy, setBusy] = useState(false);
+  // A price only exists where the operator is licensed to sell chips to players.
+  const [sales, setSales] = useState(false);
   const load = useCallback(async () => {
-    const { clubs } = await organizerFundingApi.clubs();
-    setCents(clubs.find(c => c.id === userId)?.cents ?? null);
+    const { clubs, playerSales } = await organizerFundingApi.clubs();
+    setCents(clubs.find(c => c.id === userId)?.cents ?? null); setSales(playerSales === true);
   }, [userId]);
   useEffect(() => { void load().catch(e => setError(e instanceof Error ? e.message : 'Price unavailable.')); }, [load]);
 
@@ -35,7 +37,8 @@ export function ClubCreditPrice({ userId, onSaved }: Props) {
     } catch (e) { setError(e instanceof Error ? e.message : 'Price update failed.'); } finally { setBusy(false); }
   };
 
-  return <section className="ccp" aria-labelledby={`club-price-${userId}`}>
+  if (!sales) return null;
+  const panel = <section className="ccp" aria-labelledby={`club-price-${userId}`}>
     <p className="ccp-kicker">REAL-MONEY CLUB PRICE</p>
     <h3 id={`club-price-${userId}`}>Your club credit price</h3>
     {cents === undefined ? <p className="ccp-note">Loading price…</p> : cents === null
@@ -50,4 +53,5 @@ export function ClubCreditPrice({ userId, onSaved }: Props) {
     </form>
     <p className="ccp-note">Approved members see this price and their total before they request credits. A new price applies to future requests only; requests already sent keep their quoted total. Play Money is separate and never priced.</p>
   </section>;
+  return card ? <div className="ow-card">{panel}</div> : panel;
 }

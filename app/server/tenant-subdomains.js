@@ -85,6 +85,7 @@ function siteSetting(db, key, fallback) {
 
 export function createTenantSubdomains({
   db,
+  playerSales = true,
   now = Date.now,
   baseDomain = DEFAULT_TENANT_DOMAIN,
   renameCooldownMs = DEFAULT_SLUG_RENAME_COOLDOWN_MS,
@@ -434,7 +435,7 @@ export function createTenantSubdomains({
       try {
         return db.prepare(`SELECT id, slug, name, description, period, price_cents, included_club_chips, includes_world_salon
           FROM club_subscription_tiers WHERE organizer_id=? AND active=1 ORDER BY price_cents ASC, name ASC`).all(ownerId)
-          .map((t) => ({ ...t, includes_world_salon: Boolean(t.includes_world_salon) }));
+          .map((t) => ({ ...t, included_club_chips: playerSales ? t.included_club_chips : 0, includes_world_salon: Boolean(t.includes_world_salon) }));
       } catch { return []; }
     })();
     const membershipStatus = (() => {

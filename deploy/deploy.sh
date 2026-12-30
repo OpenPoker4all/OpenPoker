@@ -224,7 +224,7 @@ GIT_SHA=$sha SOURCE_REPOSITORY=$source_repository "${compose[@]}" build game
 compare_switches() {
   local name live staged
   for name in DANGG_PLAY_ROTATION DANGG_PLAY_ROTATION_FORMATS GGPOKER_FLIP_LIVE_ENABLED \
-    GGPOKER_MARKETPLACE_ENFORCEMENT GGPOKER_ORGANIZER_CHIPS GGPOKER_SHOWCASE_TOURNAMENTS GGPOKER_USAGE_BILLING; do
+    GGPOKER_MARKETPLACE_ENFORCEMENT GGPOKER_ORGANIZER_CHIPS GGPOKER_PLAYER_CHIP_SALES GGPOKER_SHOWCASE_TOURNAMENTS GGPOKER_USAGE_BILLING; do
     live="$(docker exec dangro-game-1 printenv "$name" </dev/null || true)"
     staged="$("${compose[@]}" exec -T game printenv "$name" </dev/null || true)"
     [[ "$live" == "$staged" ]] || echo "deploy: note, $name is '${staged}' on staging and '${live}' on the live site"
