@@ -52,7 +52,8 @@ test('the lobby opens on Group View on desktop and remembers the choice', () => 
 test('Seat me and the group rows use the new helpers', () => {
   const action = readFileSync(new URL('../src/components/GroupCardAction.tsx', import.meta.url), 'utf8');
   assert.match(action, /onJoin\(bestSeat\)/);
-  assert.match(action, />Seat me</);
+  assert.match(action, /label = 'Seat me'/);
+  assert.match(action, />\{label\}</);
   const rows = readFileSync(new URL('../src/components/LobbyGroupRows.tsx', import.meta.url), 'utf8');
   assert.match(rows, /stakeMoney\(group\.sb\)/);
 });

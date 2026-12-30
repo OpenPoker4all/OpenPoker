@@ -39,11 +39,11 @@ export function ReportPlayerModal({ target, handId, initialReason = 'Abusive cha
         <div className="modal-head"><h3>Report {target.nick}</h3></div>
         <div className="modal-body">
           <label className="admin-label">Reason</label>
-          <select className="admin-select" style={{ width: '100%' }} value={reason} onChange={(e) => setReason(e.target.value)}>
+          <select className="admin-select" style={{ width: '100%' }} aria-label="Reason" value={reason} onChange={(e) => setReason(e.target.value)}>
             {REPORT_REASONS.map((r) => <option key={r}>{r}</option>)}
           </select>
           <label className="admin-label" style={{ marginTop: 10 }}>Details</label>
-          <textarea value={detail} onChange={(e) => setDetail(e.target.value)} rows={4} maxLength={500} placeholder="What happened?"
+          <textarea aria-label="Details" value={detail} onChange={(e) => setDetail(e.target.value)} rows={4} maxLength={500} placeholder="What happened?"
             style={{ width: '100%', background: '#121212', border: '1px solid #343434', borderRadius: 5, color: '#eee', padding: 10, fontFamily: 'inherit' }} />
           <p className="muted small">Reports are reviewed by the local administrator. False reports may be actioned.</p>
         </div>

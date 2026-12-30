@@ -97,7 +97,11 @@ function clockChips(value: number) {
 function ClockRing({ t, d }: { t: any; d: TournamentDetail | null }) {
   const clock = d?.clock;
   const late = Boolean(d?.lateReg.open && d.lateReg.endsAt);
-  if (t.status==='completed') return <div className="tl-finished-award" aria-label="Tournament finished"><span className="tl-finished-stars" aria-hidden="true">✦ ★ ✦</span><img src="/assets/ui/emblems/emblem-trophy.webp" alt=""/><strong>FINISHED</strong><small>Final results</small></div>;
+  if (t.status==='completed') return <div className="tl-finished-award" role="group" aria-label="Tournament finished">
+    <span className="tl-finished-stars" aria-hidden="true">✦ ★ ✦</span><img src="/assets/ui/emblems/emblem-trophy.webp" alt=""/><strong>FINISHED</strong>
+    {d?.champion ? <b className="tl-champion" translate="no">{d.champion.nick}</b> : <small>Final results</small>}
+    {d?.finalBlinds && <small><span>Last blinds</span> {clockChips(d.finalBlinds.sb)}/{clockChips(d.finalBlinds.bb)}</small>}
+  </div>;
   if (clock) {
     return (
       <div className={'tl-ring' + (late ? ' tl-ring--late' : '')} aria-label={`Level ${clock.level}`}>
@@ -113,10 +117,10 @@ function ClockRing({ t, d }: { t: any; d: TournamentDetail | null }) {
   }
   return (
     <div className="tl-ring idle">
-      <small>{t.status === 'completed' ? 'Finished' : t.status === 'running' ? 'Live now' : 'Starts in'}</small>
-      {t.status !== 'completed' && <b className="tl-ring-time"><Countdown to={t.start_at} /></b>}
+      <small>{t.status === 'running' ? 'Live now' : 'Starts in'}</small>
+      <b className="tl-ring-time"><Countdown to={t.start_at} /></b>
       {t.status === 'registering' && d?.breaks?.nextBreakAt && <em>First break in <Countdown to={new Date(d.breaks.nextBreakAt).toISOString()} /></em>}
-      {t.status==='completed' ? d?.finalBlinds && <span>Last blinds {d.finalBlinds.sb.toLocaleString(appLocale())}/{d.finalBlinds.bb.toLocaleString(appLocale())}{d.finalBlinds.ante ? ` · Ante ${d.finalBlinds.ante.toLocaleString(appLocale())}` : ''}</span> : d && <span>Level 1 · {d.structure[0].sb}/{d.structure[0].bb}</span>}
+      {d && <span>Level 1 · {d.structure[0].sb}/{d.structure[0].bb}</span>}
     </div>
   );
 }
@@ -193,14 +197,18 @@ function ActionButton({ t, d, meId, registered, busy, onRegister, onUnregister, 
       </div>
     );
   }
+  const exhausted = t.reentry?.remaining === 0;
+  const entryLabel = t.reentry || t.myEntries ? 'Re-enter' : 'Register';
+  const remaining = t.reentry?.remaining;
   const open = d ? d.lateReg.open : t.status === 'registering';
   // The server counts players, not entries: re-entries use no extra seat.
   const full = d ? d.lateReg.full : Number(t.activeEntries ?? t.entrants) >= Number(t.max_players);
   return (
     <div className="tl-actions">
       {t.status === 'running' && <button type="button" className="tl-btn ghost" disabled={busy} onClick={() => onWatch()}>{meId ? 'Watch' : 'Sign in to watch'}</button>}
-      <button type="button" className="tl-btn reg" disabled={busy || !open || full} onClick={onRegister}>
-        {!open ? 'Reg. Closed' : full ? 'Full' : t.entryTicket ? `Use ${t.entryTicket.kind} ticket` : `${t.myEntries ? 'Re-enter' : 'Register'} · ${t.buyin + t.fee ? (t.chip_economy ? cashChips(t.buyin + t.fee) : eventPlayMoney(t, t.buyin + t.fee)) : 'Free'}`}
+      <button type="button" className="tl-btn reg" disabled={busy || !open || full || exhausted} onClick={onRegister}>
+        {exhausted ? (t.reentry_max ? 'No re-entries left' : 'Eliminated') : !open ? 'Reg. Closed' : full ? 'Full' : t.entryTicket ? `Use ${t.entryTicket.kind} ticket` : `${entryLabel} · ${t.buyin + t.fee ? (t.chip_economy ? cashChips(t.buyin + t.fee) : eventPlayMoney(t, t.buyin + t.fee)) : 'Free'}`}
+        {!exhausted && open && !full && remaining > 0 && ` · ${remaining} left`}
       </button>
     </div>
   );
@@ -240,7 +248,8 @@ export function TournamentLobby(props: Props) {
           // Never combine ranks captured on different sides of a live hand.
           // The regular refresh retries a changed roster without adding pages.
           if(pages.some(p=>p.playersPage?.snapshot!==pages[0].playersPage?.snapshot))return;
-          const players=[...new Map(pages.flatMap(p=>p.players).map(p=>[p.id,p])).values()].sort((a,b)=>(a.rank ?? Infinity)-(b.rank ?? Infinity));
+          // The server's order stands: a satellite's qualifiers have no rank and still come first.
+          const players=[...new Map(pages.flatMap(p=>p.players).map(p=>[p.id,p])).values()];
           settled=true;
           setD({...pages[0],players});
         })

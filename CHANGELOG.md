@@ -1,9 +1,40 @@
+## A quicker first visit
+
+- **Phone tables are one short list.** Each stake is a single row with its buy-in and a Play button; tap the row to see
+  its tables.
+- **New on a computer? Playing as a guest comes first,** with login right below. Returning players see login as before.
+- **The first page is much lighter.** Sounds and music download only when they are needed, and Admin pages no longer
+  come with the player app.
+- **A short stack gets one clear Max button** instead of three bet shortcuts that all meant all-in.
+- **The open chat stays off the board** on the smallest phones, and a neighbour's bet no longer covers your hand's name.
+
 ## Safer table links
 
 - **Opening a table link never spends your chips.** A link or bookmark now shows the table first; you choose when to
   sit down. If you already hold a seat there, you go straight back to it, without the intro in front of your hand.
 - **No more false #1.** A player without a tournament win no longer shows a wins rank.
 - **Typed addresses work.** `/tournaments`, `/casino`, `/support` and other player pages open directly.
+- **A mission names the reward it really pays.** "See a flop 10 times" said 10 Play Money but pays 1,000, and a reward of
+  10 tickets read as one ticket.
+- **An unfinished mission takes you there.** Its button opens the tables or the tournaments instead of a grey "In progress".
+- **Gifts say what they are.** The Welcome Bonus page names its rewards as Play Money, and hand history is called Hand History
+  everywhere.
+- **Tidier computer windows.** A table window keeps its top bar on one line, and the lobby preview shows whole names and
+  stakes. "Pop out" is gone from a table that already has its own window.
+- **Settings speak to screen readers.** Every slider and menu has a name, account pages are announced as pages, and the
+  arrow after the avatar categories now shows the rest.
+- **More of the site in your language.** The lobby, Casino, My Page, wallet, prop bets and hand history no longer mix in
+  English: 76 more texts in 29 languages. Longer languages fit the lobby again.
+- **Your club badge is back beside your balance**, and the labels on a club's card no longer cover each other.
+
+## Clubs that open the door
+
+- **A club page shows you the way in.** Visitors see "Request to join" on every table and event instead of a refusal.
+  Members can now open the club's own tournaments from its page.
+- **No more empty table.** If you cannot sit down yet, for example without enough chips, you watch the table and see why.
+- **On a computer, the club page uses the whole window** instead of a narrow strip, and scrolls at its edge.
+- **Each Organizer section opens on its own content.** The first-game checklist stays on Overview, with one line about
+  the next step elsewhere. Transfer forms have clear labels.
 
 ## Your first hosted game, in your language
 
@@ -18,6 +49,10 @@
   no longer asks for a number of entrants, the tournament audit no longer has a Save button that does nothing, and the
   announcement page says where the message really goes.
 - **The Users list shows Play Money once.** It used to show the same balance in two columns.
+- **Chat moderation shows what players wrote.** The dealer's own lines used to fill the page; a tick box brings them back.
+- **Tournaments start with the ones that matter now:** running, then the next to start, then the latest finished.
+- **Running events no longer read "Finished"** on the Platform page; they show when the next level starts.
+- **A section opens at its top**, and its buttons no longer cover each other.
 
 ## Smoother tables when the site is busy
 

@@ -77,7 +77,12 @@ test('a played satellite final saves both places and auto-registers its winner i
   const srv = await startServer({ env: { GGPOKER_TOURNEY_SCHEDULER_MS: '100' } });
   const sockets = [];
   try {
-    const { winner } = await playSatellite(srv, sockets);
+    const { winner, users } = await playSatellite(srv, sockets);
+    for (const user of users) {
+      const result = (await srv.get('/api/tournaments/'+SATELLITE,{token:user.token})).data;
+      assert.equal(result.satelliteSeatOutcome?.status, user.user.id===winner.id ? 'registered' : undefined);
+    }
+    assert.equal((await srv.get('/api/tournaments/'+SATELLITE)).data.satelliteSeatOutcome, undefined);
     const target = await srv.get(`/api/tournaments/${TARGET}`);
     assert.deepEqual(target.data.players.map(player => player.id), [winner.id]);
     const db = new DatabaseSync(join(srv.dataDir, 'ggpoker.db'));

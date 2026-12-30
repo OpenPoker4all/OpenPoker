@@ -21,7 +21,7 @@ type Dict = Record<string, Record<string, string>>;
 /** Play-page text is kept one file per language, so a player downloads only the language they use. */
 const PLAY_DICTIONARIES = import.meta.glob<{ default: Record<string, string> }>('./i18n-play/*.json');
 const ROLE_DICTIONARIES = import.meta.glob<{ default: Record<string, string> }>('./i18n-roles/*.json');
-const PLAYER_DICTIONARIES = import.meta.glob<{ default: Record<string, string> }>('./i18n-player/*.json');
+const PAGE_DICTIONARIES = import.meta.glob<{ default: Record<string, string> }>('./i18n-pages/*.json');
 type PlayDictionary = { langs: readonly string[]; entries: Dict };
 
 type Ctx = {
@@ -66,9 +66,9 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     let active = true;
     // Languages already used stay loaded: switching back needs them to recognise its own text.
     const roles = ROLE_DICTIONARIES[`./i18n-roles/${lang}.json`];
-    const player = PLAYER_DICTIONARIES[`./i18n-player/${lang}.json`];
-    Promise.all([load(), roles?.().catch(() => undefined), player?.().catch(() => undefined)]).then(([file, guidance, journey]) => {
-      if (active) setPlay((current) => (current.langs.includes(lang) ? current : { langs: [...current.langs, lang], entries: mergeDictionaries(current.entries, languageEntries(lang, { ...file.default, ...guidance?.default, ...journey?.default })) }));
+    const pages = PAGE_DICTIONARIES[`./i18n-pages/${lang}.json`];
+    Promise.all([load(), roles?.().catch(() => undefined), pages?.().catch(() => undefined)]).then(([file, guidance, page]) => {
+      if (active) setPlay((current) => (current.langs.includes(lang) ? current : { langs: [...current.langs, lang], entries: mergeDictionaries(current.entries, languageEntries(lang, { ...file.default, ...guidance?.default, ...page?.default })) }));
     }).catch(() => { /* Keep the English UI available offline. */ });
     return () => { active = false; };
   }, [lang, play.langs]);

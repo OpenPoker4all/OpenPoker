@@ -4,11 +4,13 @@ import { api } from '../../lib/api';
 import { useApp } from '../../lib/store';
 import { sound } from '../../lib/sound';
 import { playMoney, playName } from '../../lib/tournamentMoney';
+import { walletAmount } from '../../lib/timelineText';
 import './pass-missions.css';
 import { appLocale } from '../../lib/appLocale';
 
 type Mission = { id: string; title: string; description: string; goal: number; progress: number; reward: number; reward_kind: string; claimed: number | boolean };
 type Tx = { id: number; kind: string; amount: number; memo: string; created_at: string };
+const isTournamentMission = (m: Mission) => /tourn/i.test(`${m.id} ${m.title}`);
 type Tab = 'ggpass' | 'missions' | 'wheel' | 'history';
 
 const TABS: ReadonlyArray<readonly [Tab, string]> = [['ggpass', 'OpenPlayers Pass'], ['missions', 'Daily missions'], ['wheel', 'Prize Wheel'], ['history', 'History']];
@@ -20,7 +22,9 @@ const n = (v: number) => Math.trunc(v).toLocaleString(appLocale());
 /** Play Money from cents, always with its name: "50 Play Money". */
 const trimCents = (s: string) => (s.endsWith('.00') ? s.slice(0, -3) : s);
 const pm = (cents: number) => `${trimCents(playMoney(cents))} Play Money`;
-const missionReward = (m: Mission) => (m.reward_kind === 'TICKET' ? `${n(m.reward)} Play Money ticket` : pm(m.reward));
+/** What a claim adds to the wallet: tickets and gems are counts, "PLAY" is whole Play Money, "USD" is hundredths of it. */
+const missionReward = (m: Mission) => (m.reward_kind === 'TICKET' ? (m.reward === 1 ? '1 ticket' : `${n(m.reward)} tickets`)
+  : m.reward_kind === 'GEM' ? `${n(m.reward)} Diamonds` : `${trimCents(walletAmount(m.reward_kind, m.reward))} Play Money`);
 const trackReward = (i: number) => (i % 3 === 0 ? 'Tournament ticket' : i % 3 === 1 ? '2,500 Play Money' : 'Mystery gift');
 const authHeader = () => ({ authorization: `Bearer ${localStorage.getItem('ggpoker.token')}` });
 const asTab = (t?: string): Tab => (TABS.some(([k]) => k === t) ? (t as Tab) : 'ggpass');
@@ -145,13 +149,13 @@ export function PassMissions({ initialTab }: { initialTab?: string }) {
             const done = m.progress >= m.goal;
             return (
               <section key={m.id} className="pmx-card">
-                <div className="pmx-row"><h3>{m.title}</h3><span className="pmx-tag">{m.reward_kind === 'TICKET' ? 'Ticket' : 'Play Money'}</span></div>
+                <div className="pmx-row"><h3>{m.title}</h3><span className="pmx-tag">{m.reward_kind === 'TICKET' ? 'Ticket' : m.reward_kind === 'GEM' ? 'Diamonds' : 'Play Money'}</span></div>
                 <p>{m.description}</p>
                 <div className="pmx-bar"><i style={{ width: `${Math.min(100, (m.progress / m.goal) * 100)}%` }} /></div>
                 <div className="pmx-row"><span>{n(m.progress)} / {n(m.goal)}</span><b className="pmx-gold">{missionReward(m)}</b></div>
-                <button type="button" className={'pmx-btn' + (m.claimed || !done ? ' pmx-ghost' : '')} disabled={!!m.claimed || !done} onClick={() => claim(m)}>
-                  {m.claimed ? 'Claimed' : done ? 'Claim reward' : 'In progress'}
-                </button>
+                {done || m.claimed
+                  ? <button type="button" className={'pmx-btn' + (m.claimed ? ' pmx-ghost' : '')} disabled={!!m.claimed} onClick={() => claim(m)}>{m.claimed ? 'Claimed' : 'Claim reward'}</button>
+                  : <button type="button" className="pmx-btn pmx-ghost" onClick={() => navigate(isTournamentMission(m) ? '/tournaments' : '/')}>{isTournamentMission(m) ? 'See tournaments' : 'Play now'}</button>}
               </section>
             );
           })}
