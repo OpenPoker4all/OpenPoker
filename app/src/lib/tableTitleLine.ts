@@ -8,7 +8,9 @@ export function tableTitleLine(t: TitleLineInput, walletKind: string | undefined
   const fee = Number(t.fee) || 0;
   const chips = (n: number) => n.toLocaleString(appLocale());
   const price = buyin + fee <= 0 ? null
-    : walletKind === 'play_money' ? `${chips(buyin)}${fee ? ` + ${chips(fee)}` : ''} chips` : formatMoney(buyin + fee);
+    : walletKind === 'play_money' || walletKind === 'organizer_chips'
+      ? `${chips(buyin)}${fee ? ` + ${chips(fee)}` : ''} ${walletKind === 'organizer_chips' ? 'Cash Chips' : 'Play Money'}`
+      : formatMoney(buyin + fee);
   return [playName(t.name), price && `Buy-in ${price}`, `Blinds ${chips(t.sb)} | ${chips(t.bb)}`, `Table ${t.tableIndex || 1}`]
     .filter(Boolean).join(' · ');
 }

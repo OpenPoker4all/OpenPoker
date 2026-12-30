@@ -66,3 +66,28 @@ test('a Rush move hands the seat memory to the new table, so its join is a rejoi
   assert.match(index, /const rejoinedEmpty = !msg\.observe && msg\.rejoin === true/, 'asking to watch is never redirected');
 });
 
+
+test('reload restores only parked seats still held by this account and tab', async t => {
+  const { markSeatedHere, clearSeatedHere, readParkedSeats, writeParkedSeats } = await import('../src/lib/seatSession.ts');
+  const data = new Map();
+  const prior = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: {
+    getItem: key => data.get(key), setItem: (key, value) => data.set(key, value), removeItem: key => data.delete(key),
+  } });
+  t.after(() => {
+    if (prior) Object.defineProperty(globalThis, 'sessionStorage', prior);
+    else delete globalThis.sessionStorage;
+  });
+  for (const id of ['a','b','c']) markSeatedHere(id);
+  writeParkedSeats(7, ['a','b','c']);
+  clearSeatedHere('c');
+  assert.deepEqual(readParkedSeats(7, 'b'), ['a']);
+  assert.deepEqual(readParkedSeats(8), []);
+});
+
+test('following a turn preserves both mounted seats and leaves other tables parked', async () => {
+  const { switchSeats } = await import('../src/lib/seatSession.ts');
+  const parked = switchSeats(['alpha', 'charlie'], 'bravo', 'alpha');
+  assert.deepEqual(parked, ['charlie', 'bravo']);
+  assert.deepEqual(switchSeats(parked, 'alpha', 'bravo'), ['charlie', 'alpha']);
+});

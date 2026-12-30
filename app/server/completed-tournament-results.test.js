@@ -95,3 +95,19 @@ test('target-stack results leave out a seat that was never dealt a hand', () => 
       [[1,'Winner',null,'Qualified'],[3,'Second',2,'2nd']]);
   } finally { db.close(); }
 });
+
+test('completed knockout standings show earned credits for this run including the champion bounty', () => {
+  const db = fixture();
+  try {
+    db.exec(`ALTER TABLE transactions ADD COLUMN created_at TEXT;
+      INSERT INTO transactions(user_id,kind,currency,amount,memo,tournament_id,created_at) VALUES
+        (1,'bounty','PLAY',999,'','cup','2025-01-01'),
+        (1,'bounty','PLAY',125,'','cup','2026-01-02'),
+        (1,'pko_winner_bounty','PLAY',875,'','cup','2026-01-02'),
+        (2,'bounty','PLAY',250,'','other','2026-01-02'),
+        (2,'tourney_payout','PLAY',0,'Cup — finished 2nd','cup','2026-01-02'),
+        (1,'tourney_win','PLAY',1500,'Cup','cup','2026-01-02')`);
+    const rows = completedTournamentResults(db, {id:'cup', mode:'BOUNTY', entrants:2, start_at:'2026-01-01'});
+    assert.deepEqual(rows.map(p => [p.id, p.bounty, p.payout]), [[1,1000,1500],[2,0,0]]);
+  } finally { db.close(); }
+});

@@ -2557,9 +2557,10 @@ function tournamentPrizePool(t) {
 function completedPlayPkoResults(t) {
   const rows=db.prepare(`SELECT x.user_id AS id,u.nick,u.country,x.kind,x.memo,x.reference,x.amount AS payout,
       (SELECT COALESCE(SUM(b.amount),0) FROM transactions b WHERE b.tournament_id=x.tournament_id
-       AND b.user_id=x.user_id AND b.currency='PLAY' AND b.kind='bounty') AS bounty
+       AND b.user_id=x.user_id AND b.currency='PLAY' AND b.kind IN ('bounty','pko_winner_bounty')
+       AND datetime(b.created_at)>=datetime(?)) AS bounty
     FROM transactions x JOIN users u ON u.id=x.user_id WHERE x.tournament_id=? AND x.currency='PLAY'
-    AND x.kind IN ('tourney_win','tourney_payout')`).all(t.id);
+    AND x.kind IN ('tourney_win','tourney_payout')`).all(t.start_at,t.id);
   const dealPrefix='deal:'+t.id+':';
   const isDeal=r=>r.kind==='tourney_payout' && r.reference?.startsWith(dealPrefix);
   const dealPaid=new Map();
@@ -7114,7 +7115,16 @@ wss.on('connection', (ws, req) => {
         return ws.send(JSON.stringify({ type: 'error', error: BATTLE_ROYALE_UNAVAILABLE }));
       }
       const table = getLiveTable(msg.tableId);
-      if (!table) return ws.send(JSON.stringify({ type: 'error', error: 'table not found' }));
+      if (!table) {
+        // Only a known retired flight can redirect, and only to the caller's own seat.
+        if (!msg.observe && ws.userId) {
+          for (const [id, room] of TOURNAMENT_ROOMS) {
+            const redirect = room.redirectFromRetiredFlight(msg.tableId, ws.userId);
+            if (redirect && canViewTournament(id, ws.userId)) return ws.send(JSON.stringify(redirect));
+          }
+        }
+        return ws.send(JSON.stringify({ type: 'error', error: 'table not found' }));
+      }
       if (table.cfg.tournamentId && !canViewTournament(table.cfg.tournamentId, ws.userId)) return ws.send(JSON.stringify({ type: 'error', error: 'table not found' }));
       const entry = LIVE_TABLES.get(msg.tableId);
       if (msg.statePatches === true) ws.statePatches ||= new Map();
@@ -7320,6 +7330,7 @@ wss.on('connection', (ws, req) => {
         }
         broadcastState(table);
       }
+      if (msg.acknowledge === true) ws.send(JSON.stringify({ type: 'table_left', tableId: msg.tableId }));
       return;
     }
     if (msg.type === 'timebank') {

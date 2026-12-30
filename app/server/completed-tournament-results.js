@@ -65,10 +65,19 @@ export function completedTournamentResults(db, tournament) {
     if (places.size === field) break;
   }
   if (places.size !== field) return null;
+  // The head price is not the amount earned. Scope credits to this run of a recurring event.
+  const bounties = tournament.mode === 'BOUNTY' && !tournament.chip_economy
+    ? new Map(db.prepare(`SELECT user_id, SUM(amount) AS earned FROM transactions
+        WHERE tournament_id=? AND kind IN ('bounty','pko_winner_bounty')
+        AND (? IS NULL OR datetime(created_at)>=datetime(?)) GROUP BY user_id`)
+      .all(tournament.id, tournament.start_at ?? null, tournament.start_at ?? null)
+      .map(row => [row.user_id, row.earned]))
+    : null;
   return Array.from({ length: field }, (_, index) => {
     const rank = index + 1, row = places.get(rank);
     return {
       id: row.user_id, nick: row.nick, rank, stack: 0, table: null, isBot: false,
+      ...(bounties && { bounty: bounties.get(row.user_id) ?? 0 }),
       finished: true, payout: Math.max(0, Number(row.amount) || 0),
       ...(rank === 1 && tournament.mode === 'SATELLITE' && (tournament.ticket || tournament.target_tournament_id) ? {
         ticket: tournament.ticket || 'Satellite ticket',
