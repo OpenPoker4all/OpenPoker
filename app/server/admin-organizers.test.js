@@ -98,6 +98,7 @@ function makeHarness(t, initialIso = '2026-12-10T12:00:00.000Z') {
 
   return {
     db,
+    billing,
     call,
     tenantSubdomains,
     advanceDays: (days) => { nowMs += days * 86_400_000; },
@@ -180,6 +181,41 @@ test('admin organizer membership actions grant, extend, disable auto-renew, and 
 
   const logs = h.db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'admin_organizer_membership'").get();
   assert.equal(logs.n, 4);
+});
+
+for (const action of ['extend', 'grant']) {
+  test(`days an admin adds with ${action} keep automatic renewal, which charges once at the new end`, async (t) => {
+    const h = makeHarness(t);
+    h.billing.credit({ userId: 2, amountCents: 1800, reference: 'renewal-funds', actor: 1 });
+    const added = await h.call('POST', '/api/admin/organizers/2/membership', { action, days: 15, reason: 'Downtime compensation' });
+    assert.equal(added.status, 200);
+
+    h.advanceDays(10); // the end date before the extra days
+    h.billing.renewDue();
+    assert.equal(h.billing.account(2).organizer_auto_renew, true);
+    assert.equal(h.billing.account(2).balance_cents, 1800, 'nothing is charged before the new end');
+
+    h.advanceDays(action === 'extend' ? 15 : 5);
+    h.billing.renewDue();
+    h.billing.renewDue();
+    assert.equal(h.billing.account(2).memberships.organizer.active, true);
+    assert.equal(h.billing.account(2).balance_cents, 900);
+  });
+}
+
+test('days an admin grants never bring a renewal charge forward or revive one that lapsed', async (t) => {
+  const h = makeHarness(t);
+  h.billing.credit({ userId: 2, amountCents: 1800, reference: 'renewal-funds', actor: 1 });
+  const due = () => h.db.prepare('SELECT due_at FROM organizer_auto_renewals WHERE user_id = 2').get()?.due_at;
+  const before = due();
+  await h.call('POST', '/api/admin/organizers/2/membership', { action: 'grant', days: 3, reason: 'Shorter term' });
+  assert.equal(due(), before);
+
+  h.advanceDays(12);
+  await h.call('POST', '/api/admin/organizers/2/membership', { action: 'extend', days: 15, reason: 'Came back later' });
+  h.billing.renewDue();
+  assert.equal(h.billing.account(2).organizer_auto_renew, false);
+  assert.equal(h.billing.account(2).balance_cents, 1800);
 });
 
 test('admin club profile update rescues subdomain slug bypassing 7-day cooldown and manages members + Sunday Crown', async (t) => {
