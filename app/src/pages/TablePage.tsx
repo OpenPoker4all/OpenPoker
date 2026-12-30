@@ -92,7 +92,7 @@ import type { QuickFoldState } from '../game/fastFold';
 import FastFoldButton from '../components/table/FastFoldButton';
 import { BuyInDialog, TakeSeatControl, type Reservation } from '../components/TakeSeat';
 import { NATIVE_TABLE_WIDTH, PAYOUT_EASING, PAYOUT_FADE_MS, PAYOUT_HOLD_MS, PAYOUT_STOP_PX, PAYOUT_TRANSFER_MS, payoutShares, potOffset, stopShort, type PayoutShare } from '../game/payoutMotion';
-import { finishBreakdown, finishPrizeText, finishTitle, finishToast, freerollWithoutPool, ordinal, PayoutRow, tablePrizeText } from '../lib/tournamentPrizes';
+import { finishBreakdown, finishPaid, finishPrizeText, finishTitle, finishToast, freerollWithoutPool, ordinal, PayoutRow, tablePrizeText } from '../lib/tournamentPrizes';
 import { FinishPrizeSplit } from '../components/table/FinishPrizeSplit';
 import { cashChips, organizerChipsApi } from '../lib/organizer-chips-api';
 import { appLocale } from '../lib/appLocale';
@@ -2464,7 +2464,7 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
         <div className="spin-overlay win">
           <div className="spin-title">{finishTitle(tourneyWin.place)}</div>
           <div style={{ fontSize: 60, margin: '10px 0' }}>{!tourneyWin.place || tourneyWin.place === 1 ? '🏆' : '🏅'}</div>
-          <div className="spin-prize">{tourneyWin.nick} wins <b>{finishPrizeText(tourneyWin, (n) => finishMoneyText(state, tourneyWin, n))}</b></div>
+          <div className="spin-prize">{tourneyWin.nick}{finishPaid(tourneyWin) && <> wins <b>{finishPrizeText(tourneyWin, (n) => finishMoneyText(state, tourneyWin, n))}</b></>}</div>
           {(() => { const split = finishBreakdown(tourneyWin, (n) => wholeChipEvent(state, tourneyWin) ? Number(n).toLocaleString(appLocale()) : playMoney(n)); return split ? <FinishPrizeSplit split={split} unit={!wholeChipEvent(state, tourneyWin) ? undefined : state?.walletKind === 'organizer_chips' ? 'Cash Chips' : 'Play Money'} /> : null; })()}
           <div className="spin-sub">{tourneyWin.tableName}</div>
           <button className="btn btn-gold" style={{ marginTop: 18 }} onClick={() => navigate('/')}>Back to lobby</button>

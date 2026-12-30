@@ -226,6 +226,10 @@ export function finishPrizeText(evt: FinishEvent, formatMoney: (amount: number) 
   return split && !(amount > 0) ? `${split.bounty} in bounties` : formatMoney(amount);
 }
 
+/** False for the winner of a free event: they won it, but no amount goes with the win. */
+export const finishPaid = (evt: FinishEvent): boolean =>
+  Boolean(evt.ticket) || Number(evt.payout ?? evt.prize ?? 0) > 0 || Number(evt.bountyWon) > 0;
+
 /** The finish toast for a paid place, or for a PKO bust that won bounties out of the money. */
 export function finishToast(evt: FinishEvent, formatMoney: (amount: number) => string): { title: string; body: string } {
   const split = finishBreakdown(evt, formatMoney);

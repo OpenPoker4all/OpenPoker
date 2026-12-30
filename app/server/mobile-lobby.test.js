@@ -65,6 +65,8 @@ test('the prize box shows the guarantee, the collected pool, a satellite ticket 
   assert.deepEqual(prizeShown({ mode: 'SATELLITE', gtd: 0, entrants: 120, buyin: 1000 }), { kind: 'ticket' });
   assert.deepEqual(prizeShown({ gtd: 0, entrants: 12, buyin: 0, fee: 0 }), { kind: 'none' }, 'a demo freeroll claims no ticket');
   assert.deepEqual(prizeShown({ chip_economy: 1, prizePool: 500, entrants: 5, buyin: 100 }), { kind: 'chips', amount: 500 });
+  assert.deepEqual(prizeShown({ chip_economy: 1, prizePool: 0, entrants: 5, buyin: 0, fee: 0 }), { kind: 'none' }, 'a free club event has no prize to show');
+  assert.deepEqual(prizeShown({ chip_economy: 1, prizePool: 0, entrants: 0, buyin: 100, fee: 0 }), { kind: 'chips', amount: 0 });
 });
 
 test('phone prize boxes use the authoritative whole-chip pool for multi-stack Flip',async()=>{

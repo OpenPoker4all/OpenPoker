@@ -23,7 +23,7 @@ import {
 } from '../src/lib/rushPools.ts';
 
 import {
-  ordinal as prizeOrdinal, prizeText, placesPaidLabel, bubbleLabel, bubbleStatus, finishToast, finishTitle, finishBreakdown, finishPrizeText,
+  ordinal as prizeOrdinal, prizeText, placesPaidLabel, bubbleLabel, bubbleStatus, finishToast, finishTitle, finishBreakdown, finishPaid, finishPrizeText,
 } from '../src/lib/tournamentPrizes.ts';
 
 const ctx = (over = {}) => ({
@@ -620,6 +620,8 @@ test('finish toast and presentation show the real place and amount', () => {
   assert.deepEqual(finishToast({ nick: 'Dan', place: 3, payout: 2000 }, fmt), { title: 'Finished 3rd', body: 'Dan wins $2000' });
   assert.deepEqual(finishToast({ nick: 'Dan', place: 1, prize: 0, ticket: 'Major' }, fmt), { title: 'Finished 1st', body: 'Dan wins Major ticket' });
   assert.equal(finishPrizeText({ place: 37, payout: 0, bountyWon: 450 }, fmt), '$450 in bounties');
+  assert.equal(finishPaid({ nick: 'Dan', place: 1, prize: 0 }), false, 'a free event names its winner without an amount');
+  for (const won of [{ prize: 500 }, { payout: 0, bountyWon: 450 }, { prize: 0, ticket: 'Major' }]) assert.equal(finishPaid({ nick: 'Dan', place: 1, ...won }), true);
   assert.equal(finishPrizeText({ place: 3, payout: 2000, bountyWon: 375 }, fmt), '$2000');
   assert.equal(finishPrizeText({ place: 1, prize: 0, ticket: 'Major' }, fmt), 'Major ticket');
   // Out of the money in a PKO, GG still reports the bounties won.
