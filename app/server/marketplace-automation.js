@@ -304,8 +304,8 @@ export function createMarketplaceAutomation({
     const topUp = add => {
       try { return add(); }
       catch (error) {
-        if (['topup_possible_duplicate', 'reference_conflict'].includes(error.code)) {
-          const detail = JSON.stringify({ type: payload.type, payment_id: payload.paymentId, transaction_id: payload.transactionId ?? null,
+        if (['topup_possible_duplicate', 'reference_conflict', 'transaction_invalid'].includes(error.code)) {
+          const detail = JSON.stringify({ type: payload.type, payment_id: payload.paymentId, transaction_id: payload.transactionId == null ? null : JSON.stringify(payload.transactionId).slice(0, 200),
             amount_cents: Number(payload.amountCents), account: payload.publisherId ?? payload.userId, reason: error.code });
           if (!db.prepare("SELECT 1 FROM audit_log WHERE action='topup_held' AND detail=?").get(detail))
             db.prepare("INSERT INTO audit_log(actor,action,detail) VALUES ('nervixpay-webhook','topup_held',?)").run(detail);
