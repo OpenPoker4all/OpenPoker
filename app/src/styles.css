@@ -1472,3 +1472,4 @@ button, a, [role="button"], summary { -webkit-tap-highlight-color: transparent; 
 
 /* Stakes and table sizes ("10 / 20", "6-Max", "500 - 2K") read left to right in Arabic too. */
 [dir="rtl"] :is(.lob-num, .lob-size, .mt-stakes, .mt-chip, .ms-stakes b, .ms-meta > span:first-child, .side-table-meta i, .buyin-range b) { direction: ltr; unicode-bidi: isolate; }
+[dir="rtl"] .ms-stakes b { text-align: right; }
