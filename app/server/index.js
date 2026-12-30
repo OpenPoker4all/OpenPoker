@@ -231,7 +231,7 @@ import { cashRakeConfig, rakeNoticeFor, validateCashRake } from './cash-rake.js'
 import { validExchangeTotal } from './club-entry-price.js';
 import { hasOpenClubPaymentReview, reconcileClubPayments } from './club-payment-review.js';
 import { CHECKOUT_NETWORK, CHECKOUT_TOKEN } from './checkout-asset.js';
-import { clubEntryConnections, createClubEntryProvider, isPaymentUuid, verifyClubEntryPayment, clubEntryCheckoutUrl } from './club-entry-provider.js';
+import { clubEntryConnections, createClubEntryProvider, verifyClubEntryPayment, clubEntryCheckoutUrl } from './club-entry-provider.js';
 import { createClubEntryLedger } from './club-entry-ledger.js';
 import { randomUUID as clubOrderKey } from 'node:crypto';
 import { clubAccessSql } from './club-free-week.js';
@@ -1458,7 +1458,7 @@ async function paidClubEntry(cents, organizerId) {
   // it must not take the Club's public page down with it or offer a checkout that cannot open.
   let links;
   try { links = JSON.parse(process.env.DANGG_VERIFIED_CLUB_LINKS || '{}') || {}; } catch { return null; }
-  if (Object.hasOwn(links, cents)) return isPaymentUuid(links[cents]) && await clubProvider.ready() ? { link: links[cents] } : null;
+  if (Object.hasOwn(links, cents)) return await clubProvider.linkSupports(links[cents], Number(cents)) ? { link: links[cents] } : null;
   return await clubProvider.canLinkFee(db, cents, organizerId) ? { automatic: true } : null;
 }
 const organizerFundingProviders = createOrganizerFundingProviders({ connections: process.env.ORGANIZER_NERVIXPAY_CONNECTIONS || '{}',
