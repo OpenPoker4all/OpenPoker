@@ -97,6 +97,8 @@ try {
   const callButton = await page.evaluateHandle(() => [...document.querySelectorAll('.action-bar .act-btn')].find((node) => /call|check/i.test(node.textContent)));
   const turnStack = await stack();
   const calls = /call/i.test(await callButton.evaluate((node) => node.textContent));
+  // The bar pops in: a tap aimed at a moving button lands beside it on a slow machine.
+  await page.waitForFunction(() => document.querySelector('.action-bar').getAnimations({ subtree: true }).every((a) => a.playState === 'finished' || a.effect?.getTiming().iterations === Infinity));
   await callButton.asElement().click();
   if (calls) await page.waitForFunction((old) => document.querySelector('.seat.me .plate .st')?.textContent.trim() !== old, { timeout: 10_000 }, turnStack);
   console.log(`✓ ${calls ? 'Call' : 'Check'} is accepted${calls ? ' and leaves the stack' : ''}`);
@@ -116,6 +118,20 @@ try {
   await myTurn();
   await shot('3-after-reconnect');
   console.log('✓ Back after a lost connection, with the next decision on screen');
+
+  // Two quick taps: the second lands while the new page is still fading in, and must count.
+  await page.goto(`${sandbox.url}/#/?play=1`);
+  await page.waitForSelector('.mg-row', { visible: true });
+  const spot = async (name) => page.evaluate((label) => {
+    const box = [...document.querySelectorAll('nav button, nav a')].filter((node) => node.textContent.trim() === label && node.offsetWidth).at(-1).getBoundingClientRect();
+    return [box.x + box.width / 2, box.y + box.height / 2];
+  }, name);
+  const [first, second] = [await spot('Tournaments'), await spot('Casino')];
+  await page.touchscreen.tap(...first);
+  await page.waitForFunction(() => location.hash.startsWith('#/tournaments'));
+  await page.touchscreen.tap(...second);
+  await page.waitForFunction(() => location.hash.startsWith('#/casino'), { timeout: 3000 });
+  console.log('✓ A second tap counts while the new page is still fading in');
 
   await page.goto(`${sandbox.url}/#/?play=1&game=holdem`);
   await page.waitForSelector('.ms-item', { visible: true });

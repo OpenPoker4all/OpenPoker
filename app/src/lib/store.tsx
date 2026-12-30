@@ -132,13 +132,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       window.scrollTo(0, 0);
       window.dispatchEvent(new CustomEvent('openplayers:navigate', { detail: { to } }));
     };
-    const doc = document as Document & { startViewTransition?: (cb: () => void) => { finished: Promise<void> } };
+    commit();
+    // A short fade on the page itself. A browser view transition would lie over the new page and swallow
+    // every tap until it ends. The live table owns its own motion.
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    // The live table owns its own motion; never wrap it in a page transition.
-    if (!reduce && !to.startsWith('/table') && typeof doc.startViewTransition === 'function') {
-      doc.startViewTransition(commit);
-    } else {
-      commit();
+    if (!reduce && !to.startsWith('/table')) {
+      document.getElementById('root')?.animate?.([{ opacity: .3 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' });
     }
   }, []);
 

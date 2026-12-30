@@ -14,11 +14,21 @@
   still be turned into service credits.
 - **Operators:** both are off after this upgrade. `GGPOKER_PAID_CLUB_ENTRY=on` and `GGPOKER_DIAMONDS=on` turn them back on.
 
+## Back at the table sooner
+
+- **A lost connection costs less time.** When everyone drops at once, for example after a network fault, the server now
+  accepts all the returning players instead of turning many away for up to 15 seconds.
+- **Busy tables stay quick.** Fast Fold, All-in or Fold and Jackpot SNG tables save less often to the disk while you
+  play. Chips, wallets and hands are saved as strictly as before.
+- **An update of the site no longer costs you a bet.** When a cash table closes in the middle of a hand, everyone gets
+  back what they put into it. Before, players were made to fold and could lose those chips.
+
 ## A quicker first visit
 
 - **Phone tables are one short list.** Each stake is a single row with its buy-in and a Play button; tap the row to see
   its tables.
 - **New on a computer? Playing as a guest comes first,** with login right below. Returning players see login as before.
+- **Quick taps count.** A tap right after changing page is no longer lost while the new page fades in.
 - **The first page is much lighter.** Sounds and music download only when they are needed, and Admin pages no longer
   come with the player app.
 - **A short stack gets one clear Max button** instead of three bet shortcuts that all meant all-in.

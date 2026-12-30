@@ -152,7 +152,7 @@ import { commitMysteryDraw, deleteRoomSnapshot, loadRoomSnapshot, oneStep, saveR
 import { breakSchedule, breakState } from './tournament-clock.js';
 import {flipRunningLobby} from './flip-running-lobby.js';
 import { flipFinishedLobby } from './flip-finished-lobby.js';
-import { finalStandings, keepFinalStandings, recordStandings } from './final-standings.js';
+import { finalStandings, lastResult, keepFinalStandings, recordStandings } from './final-standings.js';
 import { baseBlinds, levelMinutes, tournamentGame, tournamentLobby } from './tournament-lobby.js';
 import {
   ggTournamentDescriptorPatch,
@@ -279,8 +279,9 @@ import { OCEAN_LADDER, oceanTierFor, GEM_VOUCHERS } from './ocean-tiers.js';
 import { expireTickets, listTickets, findUsableTicket, ticketLookup } from './typed-tickets.js';
 import { negotiateEncoding, isCompressible, staticCacheControl, keepInTournamentList, compressBody, compressBodyAsync, MIN_COMPRESS_BYTES } from './http-performance.js';
 
-import { writeTogether } from './write-groups.js';
+import { writeTogether, writeWithoutWaiting } from './write-groups.js';
 import { createTablePatches } from './state-patch.js';
+import { onceATurn } from './once-a-turn.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 5198);
@@ -497,7 +498,7 @@ async function readRawBody(req, maxBytes = 1_048_576) {
 
 /** The same for the long lobby lists: compressed off the main thread, so no table waits for it. */
 async function jsonLarge(res, code, obj) {
-  const body = Buffer.from(JSON.stringify(obj));
+  const body = Buffer.from(typeof obj === 'string' ? obj : JSON.stringify(obj)); // a string is JSON already
   const encoding = negotiateEncoding(res.req?.headers['accept-encoding']);
   const headers = { ...SECURITY_HEADERS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
   if (!encoding || body.length < MIN_COMPRESS_BYTES) { res.writeHead(code, headers); return res.end(body); }
@@ -686,6 +687,30 @@ function lobbySummary() {
   };
 }
 
+/** The lobby except for the viewer's own account and missions. */
+function lobbyFor(userId) {
+  const tables = lobbyTables(userId);
+  return {
+    ...sharedLobbySummary(),
+    tables,
+    rushPools: lobbyRushPools(tables),
+    rushLeaderboard: RUSH_LOBBY.leaderboard(),
+    banners: db.prepare('SELECT * FROM banners WHERE slot = ? AND enabled = 1 ORDER BY sort').all('home'),
+    rushCashDrop: readCashDropConfig(getSetting),
+    recentWinners: RECENT_WINNERS.list(),
+    settings: { site_name: getSetting('site_name', 'OpenPlayers'), maintenance: getSetting('maintenance', false) },
+  };
+}
+// Most players see the same lobby, so everyone asking at the same moment shares one.
+const sharedLobbySummary = onceATurn(lobbySummary);
+const sharedLobby = onceATurn(() => JSON.stringify(lobbyFor(null)));
+
+/** Whether this player's table list differs: a private table of their own, or a place in a queue. */
+function hasOwnLobby(userId) {
+  return waitlist.queuesOf(waitState, userId).length > 0
+    || !!db.prepare('SELECT 1 FROM tables WHERE owner_id = ? AND private = 1 AND enabled = 1').get(userId);
+}
+
 function lobbyMissions(user) {
   const defs = db.prepare('SELECT * FROM missions WHERE active = 1 ORDER BY sort').all();
   if (!user) return defs.map((m) => ({ ...m, progress: 0, claimed: 0 }));
@@ -843,6 +868,9 @@ const holdsFor = (tableId) => waitState.offers.filter((o) => o.tableId === table
 
 // Set when a change the server made on its own could not be saved; the sweep saves again.
 let waitlistUnsaved = false;
+// The model hands back the same state when nothing changed, as when a player who was not waiting
+// takes a seat or leaves a table. There is nothing to save then, and a save makes every table wait.
+const waitlistIsSaved = (next) => next === waitState && !waitlistUnsaved;
 
 /**
  * A change a player or admin is answered about (joining, leaving, clearing a queue) is saved
@@ -852,6 +880,7 @@ let waitlistUnsaved = false;
  */
 function commitWaitlist(change, alsoWrite = null) {
   const next = keepWaitingQuotes(change);
+  if (waitlistIsSaved(next) && !alsoWrite) return;
   const ownTransaction = !db.isTransaction;
   try {
     if (ownTransaction) db.exec('BEGIN IMMEDIATE');
@@ -870,8 +899,10 @@ function commitWaitlist(change, alsoWrite = null) {
 function setWaitlist(change) {
   // A Club rake quote lasts as long as its wait (see waitlist-quotes.js).
   const next = keepWaitingQuotes(change);
+  if (waitlistIsSaved(next)) return;
   try {
-    saveWaitlist(db, next);
+    // Nobody is answered about this change, so the tables do not wait for it.
+    writeWithoutWaiting(db, () => saveWaitlist(db, next));
     waitlistUnsaved = false;
   } catch (err) {
     waitlistUnsaved = true;
@@ -1772,8 +1803,8 @@ function getLiveTable(id) {
           properties: { table_id: h.tableId, pot: h.pot, rake: h.result?.rake || 0 },
         });
         const winners = h.result?.winners || [];
-        // One write for the whole table's ratings.
-        writeTogether(db, () => {
+        // One write for the whole table's ratings. The hand's rewards are saved right after and confirm it on disk.
+        writeWithoutWaiting(db, () => writeTogether(db, () => {
           for (const p of (h.players || [])) {
             if (!p || !p.id || p.inHand === false) continue;
             const u = db.prepare('SELECT id, elo FROM users WHERE id = ? AND deleted_at IS NULL').get(p.id);
@@ -1799,7 +1830,7 @@ function getLiveTable(id) {
             db.prepare('UPDATE users SET elo = ? WHERE id = ?').run(overall, u.id);
             db.prepare('INSERT INTO elo_history (user_id,hand_id,delta,before,after,game) VALUES (?,?,?,?,?,?)').run(u.id, h.handId || null, next - before, before, next, game);
           }
-        });
+        }));
         // Mystery Battle Rush is an in-event fast-fold flight, never the cash Rush pool.
         if (!isMysteryBattle(table.tournament)) RUSH_POOL.settleHand(h, table);
       } catch (e) {
@@ -2424,6 +2455,17 @@ function sweepDisconnected(entry) {
 function closeLiveTable(id, reason) {
   const entry = LIVE_TABLES.get(id);
   if (!entry) return;
+  const { table } = entry;
+  // Tournaments and Spins have their own rules for a hand that is cut off, and a paid cash table
+  // returns to its last settled hand.
+  if (!table.tournament && !table.spin && !usesOrganizerChips(table)) {
+    const { handId } = table;
+    for (const { id: userId, sessionId, amount } of table.voidHand()) {
+      addTransactionEx(userId, 'chips_refund', amount, `Unfinished hand returned: ${table.cfg.name}`, 'USD', {
+        sessionId, reference: `void:${handId}:${userId}`, onDuplicate: 'skip',
+      });
+    }
+  }
   // The table is about to go, so a pending round bust cannot keep its seat: rank it now.
   for (const p of entry.table.humans()) cashOutSeat(entry.table, p.id, reason, { tableClosing: true });
   clearInterval(entry.timer);
@@ -3105,25 +3147,33 @@ const ROOM_OWNER = new TournamentRoomOwner({
   makeRoom: makeTournamentRoom,
   loadSnapshot: (id) => loadRoomSnapshot(db, id),
   saveSnapshot: (room, opts = {}) => {
-    if (db.prepare("SELECT 1 FROM tournaments WHERE id=? AND chip_economy=1 AND status='paused'").get(room.id)) return { ok: false, reason: 'financial reconciliation required' };
-    // Cash Chip events reconcile chips hand by hand, so periodic saves keep the settled-hand snapshot;
-    // reload purchases (rebuy/add-on) explicitly pass forReload so pendingChips are persisted atomically.
-    const voidLiveHands = !!opts.voidLiveHands && (!!opts.forReload || !db.prepare('SELECT chip_economy FROM tournaments WHERE id=?').get(room.id)?.chip_economy);
-    const ownTransaction = !db.isTransaction;
-    if (ownTransaction) db.exec('BEGIN IMMEDIATE');
-    try {
+    const cashChips = !!db.prepare('SELECT chip_economy FROM tournaments WHERE id=?').get(room.id)?.chip_economy;
+    // A routine save is repeated after nearly every hand, so the tables do not wait for it. Events
+    // played with a club's own chips always do: their save must match the chip ledger.
+    if (opts.routine && !cashChips) return writeWithoutWaiting(db, () => saveRoom(room, opts, cashChips));
+    return saveRoom(room, opts, cashChips);
+  },
+  deleteSnapshot: (id) => deleteRoomSnapshot(db, id),
+});
+
+function saveRoom(room, opts, cashChips) {
+  if (db.prepare("SELECT 1 FROM tournaments WHERE id=? AND chip_economy=1 AND status='paused'").get(room.id)) return { ok: false, reason: 'financial reconciliation required' };
+  // Cash Chip events reconcile chips hand by hand, so periodic saves keep the settled-hand snapshot;
+  // reload purchases (rebuy/add-on) explicitly pass forReload so pendingChips are persisted atomically.
+  const voidLiveHands = !!opts.voidLiveHands && (!!opts.forReload || !cashChips);
+  const ownTransaction = !db.isTransaction;
+  if (ownTransaction) db.exec('BEGIN IMMEDIATE');
+  try {
     const result = saveRoomSnapshot(room, { liveTables: LIVE_TABLES, db, voidLiveHands });
-    if (result.ok && db.prepare('SELECT chip_economy FROM tournaments WHERE id=?').get(room.id)?.chip_economy) {
+    if (result.ok && cashChips) {
       const state = loadRoomSnapshot(db, room.id);
       state.chipRevision = chipEventRevision(db, room.id);
       db.prepare('UPDATE tourney_state SET state=? WHERE tournament_id=?').run(JSON.stringify(state), room.id);
     }
     if (ownTransaction) db.exec('COMMIT');
     return result;
-    } catch (error) { if (ownTransaction) db.exec('ROLLBACK'); throw error; }
-  },
-  deleteSnapshot: (id) => deleteRoomSnapshot(db, id),
-});
+  } catch (error) { if (ownTransaction) db.exec('ROLLBACK'); throw error; }
+}
 
 function ensureTournamentRoom(t) {
   if (t.chip_economy && t.status === 'paused') throw Object.assign(new Error('This tournament is paused for chip reconciliation.'), { status: 409 });
@@ -4245,26 +4295,15 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/lobby/summary' && req.method === 'GET') {
       const u = userByToken(tokenFrom(req));
       if (u) PRESENCE.touch(u.id);
-      return json(res, 200, lobbySummary());
+      return json(res, 200, sharedLobbySummary());
     }
 
     if (p === '/api/lobby') {
       const u = userByToken(tokenFrom(req));
       if (u) PRESENCE.touch(u.id);
-      const tables = lobbyTables(u?.id || null);
-      const banners = db.prepare('SELECT * FROM banners WHERE slot = ? AND enabled = 1 ORDER BY sort').all('home');
-      return await jsonLarge(res, 200, {
-        ...lobbySummary(),
-        tables,
-        rushPools: lobbyRushPools(tables),
-        rushLeaderboard: RUSH_LOBBY.leaderboard(),
-        banners,
-        rushCashDrop: readCashDropConfig(getSetting),
-        recentWinners: RECENT_WINNERS.list(),
-        user: publicUser(u),
-        missions: lobbyMissions(u),
-        settings: { site_name: getSetting('site_name', 'OpenPlayers'), maintenance: getSetting('maintenance', false) },
-      });
+      const lobby = u && hasOwnLobby(u.id) ? JSON.stringify(lobbyFor(u.id)) : sharedLobby();
+      const own = JSON.stringify({ user: publicUser(u), missions: lobbyMissions(u) });
+      return await jsonLarge(res, 200, `${lobby.slice(0, -1)},${own.slice(1)}`);
     }
 
     if (p === '/api/tv') {
@@ -4677,6 +4716,7 @@ const server = http.createServer(async (req, res) => {
             WHERE source_tournament_id=? AND user_id=? AND ticket_reference=?`).get(id, viewer.id, ticketReference) || null
         : null;
       const entrantId = viewer?.id;
+      const previous = lastResult(db, t, entrantId);
       const entries = entrantId && counts.get(entrantId);
       const reentry = entries && t.status === 'running' && !db.prepare('SELECT 1 FROM tourney_regs WHERE tournament_id=? AND user_id=?').get(id, entrantId)
         ? { entries, remaining: t.reentry_max === -1 ? null : Math.max(0, 1 + (t.reentry_max || 0) - entries) }
@@ -4690,6 +4730,7 @@ const server = http.createServer(async (req, res) => {
         bubble: settledAwards?.length || settledLegacy || formingFlip || (Array.isArray(goAwards) && goAwards.length>0) || (flipEntries?.goQualifiers && payouts.length>=flipEntries.goQualifiers) ? null : bubblePlace(payouts),
         finalBlinds: savedGoMeta?.blinds ?? kept?.blinds ?? null,
         ...(champion ? {champion:{id:champion.id,nick:champion.nick}} : {}),
+        ...(previous ? {lastResult:{...previous,players:previous.players.map(p=>({...p,isBot:p.isBot||rotation.isBot(p.id)}))}} : {}),
         playersLeft: room ? room.stats().playersLeft : null,
         ...lobby,
         ...(t.status==='running' && isFlipGo(t) && !room ? {tables:flipLobbyTables(db,id) ?? lobby.tables} : {}),
@@ -7894,7 +7935,10 @@ function restoreRunningTournamentRooms() {
       db.prepare('INSERT INTO audit_log(actor,action,detail) VALUES (?,?,?)').run('system', 'organizer_event_recovery_required', t.id);
       return false;
     });
-    const restored = ROOM_OWNER.restoreRunning(safeRows);
+    // A Quick Flip still in its Flip Stage has no room yet. An empty one would hide its players,
+    // tables and closing time from the lobby until the final starts.
+    const flipping = db.prepare("SELECT 1 FROM flip_event_state WHERE event=? AND stage NOT IN ('go','go_skipped')");
+    const restored = ROOM_OWNER.restoreRunning(safeRows.filter((t) => !isFlipGo(t) || !flipping.get(t.id)));
     startupTournamentRoomsRestored = true;
     if (rotationEnabled) {
       for (const row of db.prepare('SELECT * FROM tables WHERE enabled=1 AND private=0').all()) {
@@ -7934,7 +7978,11 @@ if (operatorTlsDir) {
     refuse: (res) => json(res, 403, { error: 'Operator identity or origin refused' }) });
   operatorListener.listen(Number(process.env.GGPOKER_ADMIN_TLS_PORT || 5197), process.env.GGPOKER_BIND || '127.0.0.1');
 }
-server.listen(PORT, process.env.GGPOKER_BIND || '127.0.0.1', () => {
+// After a network drop every player connects again in the same second. Node queues only 511 new
+// connections; the rest are turned away and browsers wait up to 15 seconds to try again. The system
+// may lower this (net.core.somaxconn, 4096 on current Linux).
+const CONNECTION_QUEUE = 4096;
+server.listen(PORT, process.env.GGPOKER_BIND || '127.0.0.1', CONNECTION_QUEUE, () => {
   const port = server.address().port;
   console.log(`LISTENING ${port}`);
   console.log(`OpenPoker server: http://127.0.0.1:${port}`);

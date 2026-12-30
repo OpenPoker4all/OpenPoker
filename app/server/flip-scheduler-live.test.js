@@ -40,9 +40,17 @@ test('opted-in server starts a paid Flip, deals a flight, and restores it withou
     }
     assert.equal(tables, 2);
     assert.equal(db.prepare('SELECT COUNT(*) n FROM flip_players p JOIN flip_sessions s ON s.id=p.session_id JOIN flip_event_tables t ON t.session=s.id WHERE t.event=?').get(id).n, 9);
+    const lobby = async () => {
+      const { status, data } = await srv.get('/api/tournaments/' + id);
+      assert.equal(status, 200);
+      return { players: data.players.map(p => p.id).sort((a, b) => a - b), tables: data.tables.length, clock: data.clock };
+    };
+    const before = await lobby();
+    assert.deepEqual(before, { players: users.toSorted((a, b) => a - b), tables: 2, clock: null });
     await srv.stop('SIGTERM');
     srv = await startServer({ dataDir: srv.dataDir, env: { GGPOKER_FLIP_LIVE_ENABLED: '1', GGPOKER_TOURNEY_SCHEDULER_MS: '100' } });
     await sleep(350);
+    assert.deepEqual(await lobby(), before, 'a restart keeps the players and tables in the lobby');
     assert.equal(db.prepare('SELECT COUNT(*) n FROM flip_event_tables WHERE event=?').get(id).n, 2);
     assert.equal(db.prepare('SELECT COUNT(*) n FROM flip_event_state WHERE event=?').get(id).n, 1);
   } finally {
