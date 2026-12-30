@@ -80,7 +80,8 @@ function runtimeNotices() {
 const lockDown = ({ buildPath }) => flipFuses(path.join(buildPath, 'Electron.app'), {
   version: FuseVersion.V1,
   strictlyRequireAllFuses: true,
-  resetAdHocDarwinSignature: true,
+  // The finished app is signed as a whole; signing one half here would stop the halves from merging.
+  resetAdHocDarwinSignature: false,
   [FuseV1Options.RunAsNode]: false,
   [FuseV1Options.EnableCookieEncryption]: true,
   [FuseV1Options.EnableNodeOptionsEnvironmentVariable]: false,
