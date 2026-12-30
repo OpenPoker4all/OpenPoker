@@ -1165,6 +1165,11 @@ function isRotationSlot(tournamentId) {
     && !!db.prepare('SELECT 1 FROM play_rotation_slots WHERE id=?').get(tournamentId);
 }
 
+export function satelliteRunKey(source) {
+  const repeats = source && (source.payout_curve === 'gg' || (source.owner_id == null && !isRotationSlot(source.id))) && source.start_at;
+  return repeats ? ':' + awardRunStamp(source) : '';
+}
+
 export function awardSatelliteTicket(userId, tournamentId, memo) {
   return walletWrite(() => {
     const sessionId = tournamentAwardSession(userId, tournamentId);
@@ -1179,12 +1184,11 @@ export function awardSatelliteTicket(userId, tournamentId, memo) {
     // duplicate. An organizer's satellite and a rotation slot run once under their ID and keep
     // their original references.
     const source = tournamentId ? db.prepare('SELECT * FROM tournaments WHERE id=?').get(tournamentId) : null;
-    const repeats = source && (source.payout_curve === 'gg' || (source.owner_id == null && !isRotationSlot(source.id))) && source.start_at;
     const base = 'satellite:ticket:' + tournamentId;
     // The same entry awarded again keeps its first reference, also one written before runs were named.
     const given = sessionId && db.prepare(`SELECT reference FROM transactions WHERE user_id=? AND tournament_id=?
       AND kind='satellite_win' AND session_id=?`).get(userId, tournamentId, sessionId)?.reference;
-    const runKey = given?.startsWith(base) ? given.slice(base.length) : repeats ? ':' + awardRunStamp(source) : '';
+    const runKey = given?.startsWith(base) ? given.slice(base.length) : satelliteRunKey(source);
     const award = recordWalletEntry(userId, 'satellite_win', 1, memo, 'TICKET', {
       sessionId, tournamentId, reference: tournamentId ? base + runKey : null, onDuplicate: 'skip',
     });

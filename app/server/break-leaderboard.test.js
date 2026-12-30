@@ -46,5 +46,7 @@ test('the table shows the popup once per break and closes it with the X', () => 
   const popup = readFileSync(new URL('../src/components/table/BreakLeaderboard.tsx', import.meta.url), 'utf8');
   assert.match(popup, /Players are now on break/);
   assert.match(popup, /aria-label="Close"/);
+  assert.match(popup, /setTimeout\(load, 5000\)/);
+  assert.match(popup, /clearTimeout\(timer\)/);
   assert.match(popup, /dismissed !== breakUntil/);
 });
