@@ -42,7 +42,7 @@ export function AccountRail() {
   return (
     <div className="lobby-rail" aria-label="Account">
       <div className="rail-wallet">
-        <div className="currency-row"><span translate="no" title={t('Play Money')} aria-label={t('Play Money')}>Play</span><b>{((user?.balance ?? 0) / 100).toLocaleString(appLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b></div>
+        <div className="currency-row"><span translate="no" title={t('Free Play Money · no cash value')} aria-label={t('Play Money')}>Play</span><b>{((user?.balance ?? 0) / 100).toLocaleString(appLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b></div>
         {activeClub ? (
           clubBalances.length > 1 ? (
             <button

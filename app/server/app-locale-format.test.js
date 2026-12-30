@@ -115,5 +115,5 @@ test('the short Play balance unit cannot be translated as a game command', () =>
   const desktop = readFileSync(join(SRC, 'components/AccountRail.tsx'), 'utf8');
   assert.match(mobile, /<b translate="no"[^>]*>[^<]*\} Play<\/b>/);
   assert.match(desktop, /<span translate="no"[^>]*>Play<\/span>/);
-  for (const component of [mobile, desktop]) assert.ok(component.includes("t('Play Money')"));
+  for (const component of [mobile, desktop]) assert.ok(component.includes("title={t('Free Play Money · no cash value')}"));
 });

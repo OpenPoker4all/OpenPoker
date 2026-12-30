@@ -43,7 +43,7 @@ export function MobileTopBar({ title, showBrand = false }: { title?: string; sho
       </div>
       <div className="p-topbar-actions">
         <button type="button" className="p-wallet" aria-label={user ? `${t('Open cashier')} · ${t('Play Money')}: ${playMoney(user.balance)}` : t('Log in')} onClick={() => navigate(user ? '/cashier' : '/login')}>
-          {user ? <>{title ? <b>{playMoney(user.balance)}</b> : <b translate="no" title={t('Play Money')}>{(user.balance / 100).toLocaleString(appLocale(), {minimumFractionDigits:2,maximumFractionDigits:2})} Play</b>}<NavGlyph name="wallet" size={19} /></> : <b>Log in</b>}
+          {user ? <>{title ? <b>{playMoney(user.balance)}</b> : <b translate="no" title={t('Free Play Money · no cash value')}>{(user.balance / 100).toLocaleString(appLocale(), {minimumFractionDigits:2,maximumFractionDigits:2})} Play</b>}<NavGlyph name="wallet" size={19} /></> : <b>Log in</b>}
         </button>
         <button type="button" className="p-avatar-btn" aria-label={user ? 'My Page' : 'Log in'} onClick={() => navigate(user ? '/my-page' : '/login')}>
           <Avatar name={user?.nick || 'Guest'} src={user?.avatar} size={36} />
