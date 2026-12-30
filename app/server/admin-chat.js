@@ -2,7 +2,8 @@
  * Admin chat moderation.
  *
  *   GET  /api/admin/chat?tableId=<id>&limit=100   recent table-chat lines (every table when tableId is omitted)
- *                                                 plus the distinct tables that have chat
+ *                                                 plus the distinct tables that have chat. The dealer's own
+ *                                                 lines are left out unless dealer=1 asks for them.
  *   POST /api/admin/chat/:id/delete               remove one line and write a `chat_delete` audit row
  *
  * POST /api/admin/chat (announcements) stays in index.js; this handler leaves it alone.
@@ -18,6 +19,8 @@ const TABLE_PREFIX = 'table:';
 export const DEFAULT_LIMIT = 100;
 export const MAX_LIMIT = 500;
 const AUDIT_TEXT_CHARS = 120;
+/** The dealer writes a line for every action, which would push what players said off the page. */
+const PLAYERS_ONLY = " AND COALESCE(kind, 'chat') <> 'dealer'";
 
 /** Clamp the `limit` query value; anything missing or invalid falls back to the default. */
 export function parseLimit(raw) {
@@ -28,20 +31,21 @@ export function parseLimit(raw) {
 }
 
 /** Recent table-chat lines, newest first. `tableId` null means every table channel. */
-export function listMessages(db, { tableId, limit }) {
+export function listMessages(db, { tableId, limit, dealer = false }) {
   const cols = 'm.id, m.channel, m.user_id, m.nick, m.message AS text, m.created_at';
+  const players = dealer ? '' : PLAYERS_ONLY;
   if (tableId) {
-    return db.prepare(`SELECT ${cols} FROM chat_messages m WHERE m.channel = ? ORDER BY m.id DESC LIMIT ?`)
+    return db.prepare(`SELECT ${cols} FROM chat_messages m WHERE m.channel = ?${players} ORDER BY m.id DESC LIMIT ?`)
       .all(tableChannel(tableId), limit);
   }
-  return db.prepare(`SELECT ${cols} FROM chat_messages m WHERE m.channel LIKE ? ORDER BY m.id DESC LIMIT ?`)
+  return db.prepare(`SELECT ${cols} FROM chat_messages m WHERE m.channel LIKE ?${players} ORDER BY m.id DESC LIMIT ?`)
     .all(`${TABLE_PREFIX}%`, limit);
 }
 
 /** Every table that has persisted chat, with its line count and latest activity. */
-export function listChatTables(db, tableNameOf) {
+export function listChatTables(db, tableNameOf, dealer = false) {
   return db.prepare(`SELECT channel, COUNT(*) AS count, MAX(created_at) AS last_at FROM chat_messages
-      WHERE channel LIKE ? GROUP BY channel ORDER BY last_at DESC`)
+      WHERE channel LIKE ?${dealer ? '' : PLAYERS_ONLY} GROUP BY channel ORDER BY last_at DESC`)
     .all(`${TABLE_PREFIX}%`)
     .map((r) => {
       const tableId = r.channel.slice(TABLE_PREFIX.length);
@@ -65,7 +69,8 @@ export function createAdminChatRoutes({ db, json, requireAdmin, tableNameOf, onD
     const tableId = rawTable === null || rawTable === '' ? null : parseTableId(rawTable);
     if (rawTable && !tableId) return json(res, 400, { error: 'Invalid table id' });
     const limit = parseLimit(url.searchParams.get('limit'));
-    return json(res, 200, { messages: listMessages(db, { tableId, limit }).map((line) => ({ ...line, canModerate: mayModerate(admin, authorOf.get(line.user_id)) })), tables: listChatTables(db, tableNameOf) });
+    const dealer = url.searchParams.get('dealer') === '1';
+    return json(res, 200, { messages: listMessages(db, { tableId, limit, dealer }).map((line) => ({ ...line, canModerate: mayModerate(admin, authorOf.get(line.user_id)) })), tables: listChatTables(db, tableNameOf, dealer) });
   }
 
   function handleDelete(res, admin, id) {

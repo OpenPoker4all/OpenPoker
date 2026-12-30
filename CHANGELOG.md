@@ -27,6 +27,10 @@
   no longer asks for a number of entrants, the tournament audit no longer has a Save button that does nothing, and the
   announcement page says where the message really goes.
 - **The Users list shows Play Money once.** It used to show the same balance in two columns.
+- **Chat moderation shows what players wrote.** The dealer's own lines used to fill the page; a tick box brings them back.
+- **Tournaments start with the ones that matter now:** running, then the next to start, then the latest finished.
+- **Running events no longer read "Finished"** on the Platform page; they show when the next level starts.
+- **A section opens at its top**, and its buttons no longer cover each other.
 
 ## Smoother tables when the site is busy
 
