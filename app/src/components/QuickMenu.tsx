@@ -8,6 +8,8 @@ import { sound } from '../lib/sound';
 import { Icon } from './TitleBar';
 import { appLocale } from '../lib/appLocale';
 import { ClubChipBadge } from './ClubChipBadge';
+import { accountIdentity } from '../lib/accountHub';
+import { SIGN_UP_ROUTE } from '../lib/entryRoute';
 
 const LINKS = [
   { icon: 'home', label: 'Organizers', to: '/organizers' },
@@ -50,6 +52,7 @@ export function QuickMenu() {
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
   if (!open) return null;
+  const identity = accountIdentity(user);
   const go = (to: string) => { sound.play('click', { volume: .4 }); setOpen(false); navigate(to); };
   return (
     <div className="quick-backdrop" onClick={() => setOpen(false)}>
@@ -86,6 +89,12 @@ export function QuickMenu() {
           <div className="qb-diamonds"><small>Diamonds</small><b>{shown(wallet.diamonds)}</b><span>From your organizer</span></div>
         </div>
         <button className="quick-cashier" onClick={() => go('/cashier')}>Cashier</button>
+        {identity.upgradeCopy && (
+          <div className="quick-upgrade">
+            <p>{identity.upgradeCopy}</p>
+            <button type="button" onClick={() => go(SIGN_UP_ROUTE)}>Create free account</button>
+          </div>
+        )}
         {user && !user.is_guest && (
           <div className="quick-workspaces">
             <span className="quick-workspaces-title">Workspaces</span>

@@ -29,6 +29,7 @@ import { MobileHome } from '../components/mobile/MobileHome';
 import { MobileBackBar, MobileGameList } from '../components/mobile/MobileGameList';
 import { MobileStakeRows } from '../components/mobile/MobileStakeRows';
 import { buyinStep, stepBuyin } from '../lib/phoneTables';
+import { quickBuyIn } from '../lib/quickSeat';
 import { MobileShell } from '../components/mobile/MobileShell';
 import { HomeFeed } from '../components/home/HomeFeed';
 import { CashHero } from '../components/CashHero';
@@ -386,6 +387,15 @@ export function Lobby() {
     }
   };
 
+  /** Phone Play now: straight to a chair, unless the buy-in is a real part of the balance. */
+  const playNow = (t: LobbyTable) => {
+    const amount = user ? quickBuyIn(t, user.balance) : null;
+    if (amount === null) { openJoin(t); return; }
+    sound.play('click', { volume: .6 });
+    setOpeningTable(t.id);
+    navigate(`/table/${t.id}?buyin=${amount}`);
+  };
+
   const confirmJoin = (newWindow = localStorage.getItem('ggpoker.newWindowTables') === '1') => {
     if (!buyinTable) return;
     if (!user) { navigate('/login'); return; }
@@ -574,7 +584,7 @@ export function Lobby() {
           onTarget={(target) => ('tab' in target ? pickGame(target.tab) : openHomeTarget(target))}
         />
       )}
-      {phoneView === 'games' && <MobileShell showBrand><MobileGameList tables={data?.tables || []} onPick={pickGame} /></MobileShell>}
+      {phoneView === 'games' && <MobileShell showBrand><MobileGameList tables={data?.tables || []} onPick={pickGame} onPlayNow={playNow} /></MobileShell>}
       {phoneView === 'tables' && <MobileBackBar title={phoneGameTitle} onBack={() => navigate('/?play=1')} />}
       {(!phoneView || phoneView === 'tables') && <div className={'lobby-content' + (gameTab === 'home' ? ' is-home' : '')}>
         <aside className="lobby-left" aria-label="Poker navigation">

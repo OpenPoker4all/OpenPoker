@@ -100,7 +100,7 @@ test('a shared table link keeps its table through guest entry, log in and sign-u
 
 test('a visitor who could not get a guest account is not sent to a table that needs one', () => {
   const login = readFileSync(new URL('../src/pages/Login.tsx', import.meta.url), 'utf8');
-  assert.match(login, /const entered = await enterGuest\(\);/);
+  assert.match(login, /const entered = isGuest \|\| await enterGuest\(\);/);
   assert.match(login, /entered \|\| !isTableDestination\(target\) \? target : null/);
 });
 

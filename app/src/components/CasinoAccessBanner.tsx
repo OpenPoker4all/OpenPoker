@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { useApp } from '../lib/store';
 import { casinoAccess, type CasinoActionKey } from '../lib/casinoAccess';
 import { accountIdentity } from '../lib/accountHub';
+import { SIGN_UP_ROUTE } from '../lib/entryRoute';
 import './casino-access.css';
 
 /** Top of the Casino tab: guest play for visitors, an upgrade for guest accounts, nothing for players. */
@@ -13,7 +14,7 @@ export function CasinoAccessBanner() {
   if (!access.showBanner) return null;
 
   const run = async (key: CasinoActionKey) => {
-    if (key !== 'guest') { navigate('/login'); return; }
+    if (key !== 'guest') { navigate(key === 'register' ? SIGN_UP_ROUTE : '/login'); return; }
     setBusy(true);
     try { await enterGuest(); } finally { setBusy(false); }
   };
