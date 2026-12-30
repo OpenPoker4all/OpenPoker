@@ -1,3 +1,13 @@
+## A quicker first visit
+
+- **Phone tables are one short list.** Each stake is a single row with its buy-in and a Play button; tap the row to see
+  its tables.
+- **New on a computer? Playing as a guest comes first,** with login right below. Returning players see login as before.
+- **The first page is much lighter.** Sounds and music download only when they are needed, and Admin pages no longer
+  come with the player app.
+- **A short stack gets one clear Max button** instead of three bet shortcuts that all meant all-in.
+- **The open chat stays off the board** on the smallest phones, and a neighbour's bet no longer covers your hand's name.
+
 ## Safer table links
 
 - **Opening a table link never spends your chips.** A link or bookmark now shows the table first; you choose when to

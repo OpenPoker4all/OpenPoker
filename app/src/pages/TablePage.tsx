@@ -14,7 +14,7 @@ import { api, chips, getToken, hasAuthSession } from '../lib/api';
 import { sound } from '../lib/sound';
 import { PlayingCard } from '../components/Card';
 import { FxEffect, type FxName } from '../components/FxEffect';
-import { betLabel, betTarget, betUnitOf, shortcutRoundUnit, enterBetRequest, readBetPrefs, type BetPrefs, BETTING_OPTIONS_KEY, withConfirmBets, readBettingOptions, readCardBack, readDealSpeed, readStackMode, readShowChatBubbles, readShowReactions, type StackMode } from '../lib/tablePrefs';
+import { betLabel, betTarget, shownBets, betUnitOf, shortcutRoundUnit, enterBetRequest, readBetPrefs, type BetPrefs, BETTING_OPTIONS_KEY, withConfirmBets, readBettingOptions, readCardBack, readDealSpeed, readStackMode, readShowChatBubbles, readShowReactions, type StackMode } from '../lib/tablePrefs';
 import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/TitleBar';
 import { bestHand, showdownFocus, boardShowdownFocus, focusClass, describeHole } from '../game/eval';
@@ -87,7 +87,7 @@ import { BAD_BEAT_BANNER_MS, badBeatRows, type BadBeatHit } from '../game/badBea
 import { TB_CARD_SECONDS } from '../game/timeBankRules';
 import { canMarkShowAtEnd, canShowHand, showOptions, toggleShowMark } from '../game/showOptions';
 import { COLLECT_EASING, COLLECT_MS, collectedWagers } from '../game/chipCollect';
-import { vpipOf } from '../game/seatVpip';
+import { vpipOf, withPlayedVpip } from '../game/seatVpip';
 import type { QuickFoldState } from '../game/fastFold';
 import FastFoldButton from '../components/table/FastFoldButton';
 import { BuyInDialog, TakeSeatControl, type Reservation } from '../components/TakeSeat';
@@ -1099,7 +1099,6 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
   };
   const nudgeBet = (direction: number) => setRaiseTo((v) => Math.max(minTo, Math.min(maxTo, v + direction * betStep)));
   const roundUnit = shortcutRoundUnit(bettingOptions, state?.sb || 0);
-  const presets = state ? sizingPresets(betCtx, roundUnit) : [];
   const odds = myTurn ? potOdds(state?.pot || 0, toCall) : null;
   const sittingOut = !!me?.sittingOut;
   const sitOutNext = !!me?.sitOutNext;
@@ -1357,13 +1356,17 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
   // Native seat badge: each player's VPIP % at this table, refreshed once per hand.
   const [seatVpip, setSeatVpip] = useState<Record<string, number>>({});
   const hasSeatedPlayers = Boolean(state?.players?.some((p) => !p.empty));
+  // Card, chip and voice cues are fetched as the table opens, so the first deal is not silent.
+  useEffect(() => { sound.warm('table'); }, []);
+  const isSpin = Boolean(state?.spin);
+  useEffect(() => { if (isSpin) sound.warm('spin'); }, [isSpin]);
   const vpipHand = state?.street === 'ended' ? state?.handNo : (state?.handNo ?? 0) - 1;
   useEffect(() => {
     if (!tableId || !hasSeatedPlayers) return;
     const controller = new AbortController();
     fetch(`/api/tables/${encodeURIComponent(tableId)}/vpip`, { headers: { authorization: `Bearer ${getToken()}` }, signal: controller.signal })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (d?.vpip) setSeatVpip(d.vpip); })
+      .then((d) => { if (d?.vpip) setSeatVpip(withPlayedVpip(d.vpip)); })
       .catch(() => { /* badge keeps its last value; the table works without it */ });
     return () => controller.abort();
   }, [tableId, vpipHand, hasSeatedPlayers]);
@@ -1998,7 +2001,7 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
           )}
         </div>}
         {handInfo && showHand && (state?.boards?.length ?? 0) <= 1 && (
-          <div className="hand-strength">{handInfo.name}{holeLabel && <> <span>·</span> {holeLabel}</>}</div>
+          <div className="hand-strength">{handInfo.name}{holeLabel && <span className="hand-hole"> <span>·</span> {holeLabel}</span>}</div>
         )}
         {rabbit.length > 0 && (
           <div className="rabbit-row">
@@ -2340,10 +2343,10 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
           )}
           <div className="grow" />
           <div className="quick-bets">
-            {(state?.board.length === 0 && (state?.currentBet || 0) <= (state?.bb || 0) ? betPrefs.opening : betPrefs.normal).map((value, i) => {
-              const opening = state?.board.length === 0 && (state?.currentBet || 0) <= (state?.bb || 0);
-              const target = state ? betTarget(value, opening, { pot: state.pot, currentBet: state.currentBet, bb: state.bb }, toCall, minTo, maxTo, roundUnit) : minTo;
-              return <button key={`${value}-${i}`} aria-pressed={raiseTo === target} disabled={!myTurn || !canRaise} onClick={() => setRaiseTo(target)}><span className="qb-tag">{betLabel(value, opening)}</span> <b className="qb-amt">{amt(target)}</b></button>;
+            {(state && canRaise ? shownBets(presetValues, presetOpening, { pot: state.pot, currentBet: state.currentBet, bb: state.bb }, toCall, maxTo) : presetValues).map((value, i) => {
+              if (value === null) return <button key={i} disabled aria-hidden="true"><span className="qb-tag" /> <b className="qb-amt">–</b></button>;
+              const target = state ? betTarget(value, presetOpening, { pot: state.pot, currentBet: state.currentBet, bb: state.bb }, toCall, minTo, maxTo, roundUnit) : minTo;
+              return <button key={i} aria-pressed={raiseTo === target} disabled={!myTurn || !canRaise} onClick={() => setRaiseTo(target)}><span className="qb-tag">{betLabel(value, presetOpening)}</span> <b className="qb-amt">{amt(target)}</b></button>;
             })}
           </div>
           <input

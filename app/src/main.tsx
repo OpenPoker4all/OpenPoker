@@ -7,6 +7,7 @@ import { WaitlistProvider } from './lib/waitlistState';
 import { I18nProvider } from './lib/i18n';
 import { VersionGate } from './components/VersionGate';
 import { markSamsungPaint } from './lib/browserColors';
+import './fonts.css';
 import './styles.css';
 import './design-v2.css';
 import './vivid.css';
@@ -139,6 +140,7 @@ import './table-desktop-pro.css';
 // so they hold over the brand colours that follow.
 import './screen-polish.css';
 import './samsung-gradient-text.css';
+import './phone-stakes.css';
 // Brand colours stay last so they win over every older page skin.
 import './brand-colors.css';
 import './phone-clarity.css';

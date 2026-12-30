@@ -81,6 +81,7 @@ export function Login() {
   const [remember, setRemember] = useState(() => {
     try { return localStorage.getItem('ggpoker.remember') !== '0'; } catch { return true; }
   });
+  const [returning] = useState(() => loginId !== '');
   const [showPw, setShowPw] = useState(false);
   const [err, setErr] = useState('');
   const [lock, setLock] = useState<AccountLock | null>(null);
@@ -163,6 +164,8 @@ export function Login() {
     cardRef.current?.querySelector<HTMLInputElement>('#login-id')?.focus();
   }, [directLogin]);
   const splash = isPhone && !phoneForm && !directLogin;
+  // Nobody has logged in on this device and no link asks for an account: "Welcome back" would greet a stranger.
+  const newcomer = !splash && !isPhone && !registering && !directLogin && !signInJoinsClub(route) && !returning;
   const joiningClub = signInJoinsClub(route);
   const openPhoneForm = (next: 'login' | 'register') => { switchMode(next); setPhoneForm(true); sound.play('click', { volume: .4 }); };
 
@@ -220,16 +223,21 @@ export function Login() {
 
 
       <div className="login2-side">
-        <div className="login2-card" ref={cardRef}>
+        <div className={'login2-card' + (newcomer ? ' login2-newcomer' : '')} ref={cardRef}>
           <div className="login2-tabs" role="tablist" aria-label="Account access">
             <button role="tab" aria-selected={!registering} className={!registering ? 'on' : ''} onClick={() => switchMode('login')}>Log in</button>
             <button role="tab" aria-selected={registering} className={registering ? 'on' : ''} onClick={() => switchMode('register')}>Create account</button>
           </div>
 
           <div className="login2-head">
-            <h2>{registering ? 'Create your account' : 'Welcome back'}</h2>
+            <h2>{registering ? 'Create your account' : newcomer ? 'Play now' : 'Welcome back'}</h2>
             <p>{joiningClub ? 'Log in or create a free account to join this club.' : registering ? 'Start with free demo games. Organizer services are separate.' : 'Play free as a guest or log in to join a club.'}</p>
           </div>
+
+          {newcomer && <>
+            <button type="button" className="login2-guest login2-guest-lead" onClick={playAsGuest}><BrowserSurface />Play as guest</button>
+            <div className="login2-sep"><span>or</span></div>
+          </>}
 
           {err && <div className="login2-error" role="alert">{err}</div>}
 
@@ -299,9 +307,10 @@ export function Login() {
             </button>
           </form>
 
-          <div className="login2-sep"><span>or</span></div>
-
-          <button type="button" className="login2-guest" onClick={playAsGuest}>Play as guest</button>
+          {!newcomer && <>
+            <div className="login2-sep"><span>or</span></div>
+            <button type="button" className="login2-guest" onClick={playAsGuest}>Play as guest</button>
+          </>}
 
           {demoAccount && (
             <button type="button" className="login2-demo" onClick={seed}>Use demo account (DansiDanutz)</button>

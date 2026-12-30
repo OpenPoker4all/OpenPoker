@@ -749,7 +749,7 @@ body.electron .app-window { transform: none !important; border-radius: 11px; }
 .table-menu button { text-align: left; padding: 8px 10px; border-radius: 4px; color: #ddd; font-size: 12.5px; }
 .table-menu button:hover { background: #2c2c2c; }
 .hand-strength { background: rgba(0,0,0,.55); border: 1px solid rgba(255,215,130,.25); color: #ffe6a6; padding: 3px 12px; border-radius: 12px; font-size: 12.5px; font-weight: 600; }
-.hand-strength span { color: #8a8a8a; }
+.hand-strength .hand-hole > span { color: #8a8a8a; }
 .rabbit-row { display: flex; align-items: center; gap: 4px; background: rgba(0,0,0,.4); padding: 4px 8px; border-radius: 6px; position: absolute; top: 72%; }
 .rabbit-label { font-size: 11px; color: #9a9a9a; margin-right: 4px; text-transform: uppercase; letter-spacing: 1px; }
 .seat.winner .avatar-wrap { box-shadow: 0 0 0 3px rgba(255,215,120,.5), 0 0 32px rgba(255,200,90,.55); animation: pulseGlow 1.6s ease-in-out infinite; }

@@ -15,7 +15,7 @@ test("Android's splash uses the loading screen's colour, not a green-black", () 
 });
 
 test('startup surfaces use the supplied OpenPlayers artwork', () => {
-  for (const [file, asset] of [['index.html','openplayers-monogram.png'], ['src/components/VersionGate.tsx','openplayers-monogram.png'], ['src/components/splash/LoadingScreen.tsx','openplayers-wordmark.png'], ['src/components/splash/LoadingScreen.tsx','openpoker-intro-card.webp']]) {
+  for (const [file, asset] of [['index.html','openplayers-monogram.webp'], ['src/components/VersionGate.tsx','openplayers-monogram.webp'], ['src/components/splash/LoadingScreen.tsx','openplayers-wordmark.png'], ['src/components/splash/LoadingScreen.tsx','openpoker-intro-card.webp']]) {
     assert.ok(read(file).includes('/assets/brand/' + asset));
     assert.ok(fs.existsSync(path.join(root, 'public/assets/brand', asset)));
   }
