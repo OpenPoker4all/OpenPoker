@@ -44,7 +44,7 @@ export function desktopHeroSlides({ month, ends, jackpot }: Live): readonly Desk
     },
     {
       key: 'holdem', art: '/assets/ui/creatives/cash-holdem.webp', fit: 'cover',
-      kicker: 'Cash games', title: ["No-Limit", "Hold'em"], sub: 'Tables running around the clock',
+      kicker: 'Cash games', title: ["No-Limit", "Hold'em"], sub: 'Tables open around the clock',
       cta: 'Take a seat', target: { tab: 'holdem' },
     },
     {
