@@ -1,3 +1,4 @@
+import { useI18n } from '../../lib/i18n';
 import { playMoney } from '../../lib/tournamentMoney';
 import { BrowserSurface } from '../BrowserSurface';
 import React from 'react';
@@ -14,6 +15,7 @@ import { shownOnline } from '../../lib/onlineCount';
  * Play Money balance and Profile.
  */
 export function MobileTopBar({ title, showBrand = false }: { title?: string; showBrand?: boolean }) {
+  const { t } = useI18n();
   const { user, navigate, brand, route, dmUnread, meta } = useApp();
   const onlineShown = shownOnline(meta?.online);
   const path = route.split('?')[0];
@@ -40,8 +42,8 @@ export function MobileTopBar({ title, showBrand = false }: { title?: string; sho
         ) : <span />}
       </div>
       <div className="p-topbar-actions">
-        <button type="button" className="p-wallet" aria-label="Open cashier" onClick={() => navigate(user ? '/cashier' : '/login')}>
-          {user ? <>{title ? <b>{playMoney(user.balance)}</b> : <b>{(user.balance / 100).toLocaleString(appLocale(), {minimumFractionDigits:2,maximumFractionDigits:2})} Play</b>}<NavGlyph name="wallet" size={19} /></> : <b>Log in</b>}
+        <button type="button" className="p-wallet" aria-label={user ? `${t('Open cashier')} · ${t('Play Money')}: ${playMoney(user.balance)}` : t('Log in')} onClick={() => navigate(user ? '/cashier' : '/login')}>
+          {user ? <>{title ? <b>{playMoney(user.balance)}</b> : <b translate="no" title={t('Free Play Money · no cash value')}>{(user.balance / 100).toLocaleString(appLocale(), {minimumFractionDigits:2,maximumFractionDigits:2})} Play</b>}<NavGlyph name="wallet" size={19} /></> : <b>Log in</b>}
         </button>
         <button type="button" className="p-avatar-btn" aria-label={user ? 'My Page' : 'Log in'} onClick={() => navigate(user ? '/my-page' : '/login')}>
           <Avatar name={user?.nick || 'Guest'} src={user?.avatar} size={36} />

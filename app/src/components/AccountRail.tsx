@@ -1,3 +1,4 @@
+import { useI18n } from '../lib/i18n';
 import { useWalletTotals } from '../lib/useWalletTotals';
 import React, { useMemo, useState } from 'react';
 import { useApp } from '../lib/store';
@@ -13,6 +14,7 @@ import { readSelectedClubId, saveSelectedClubId } from '../lib/clubChipBadge';
  * screen, so wallet, Cashier and the product shortcuts never disappear.
  */
 export function AccountRail() {
+  const { t } = useI18n();
   const { user, navigate } = useApp();
   const totals = useWalletTotals(true, Boolean(user && !user.is_guest));
   const [selectedOrgId, setSelectedOrgId] = useState<number | null>(() => readSelectedClubId());
@@ -40,7 +42,7 @@ export function AccountRail() {
   return (
     <div className="lobby-rail" aria-label="Account">
       <div className="rail-wallet">
-        <div className="currency-row"><span title="Free Play Money — no cash value">Play</span><b>{((user?.balance ?? 0) / 100).toLocaleString(appLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b></div>
+        <div className="currency-row"><span translate="no" title={t('Free Play Money · no cash value')} aria-label={t('Play Money')}>Play</span><b>{((user?.balance ?? 0) / 100).toLocaleString(appLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b></div>
         {activeClub ? (
           clubBalances.length > 1 ? (
             <button
