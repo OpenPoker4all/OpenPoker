@@ -62,7 +62,7 @@ test('a bounty event opened again with the same start pays every knockout it rec
     if (run === 1) srv.makeDue(id);
     starts.add(row().start_at);
     const before = walletPaid();
-    let stop = false;
+    let stop = false, hand = 0, waited = 0;
     for (const token of tokens) {
       const { tableId } = await ok(srv.post(`/api/tournaments/${id}/play`, { token }));
       const s = srv.socket(token); sockets.push(s); await s.opened;
@@ -70,6 +70,7 @@ test('a bounty event opened again with the same start pays every knockout it rec
       s.ws.on('message', (raw) => {
         const m = JSON.parse(String(raw));
         if (m.type !== 'state' || stop) return;
+        if (m.state.handNo > hand) { hand = m.state.handNo; waited = 0; }
         const me = m.state.players?.find((p) => p?.isMe), turn = `${m.state.handNo}:${m.state.turnNo}`;
         if (!me || m.state.actor !== me.id || acted.has(turn)) return;
         acted.add(turn);
@@ -77,7 +78,8 @@ test('a bounty event opened again with the same start pays every knockout it rec
       });
       s.send({ type: 'join_table', tableId });
     }
-    for (let i = 0; i < 1600 && !recorded(); i++) await sleep(25);
+    // Split pots and a short stack that keeps winning can take many hands, so only a table that stops dealing fails.
+    for (; waited < 1600 && !recorded(); waited++) await sleep(25);
     stop = true;
     assert.ok(recorded() > 0, `run ${run} had a knockout`);
     assert.equal(walletPaid() - before, recorded(), `run ${run}: wallet and bounty ledger agree`);
