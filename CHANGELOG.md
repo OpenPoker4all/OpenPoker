@@ -16,6 +16,7 @@
   asks for the buy-in first when that is more than a tenth of your balance.
 - **No more guessing while you wait.** Sit down during a hand and the table says your cards come with the next one.
 - **Notices no longer cover Call and Raise** at a desktop table; they appear at the top left.
+- **A booked tournament says Registered.** Play appears when the table opens; it used to answer with an error before that.
 - **API.** `POST /api/auth/register` accepts `keepGuest: true`. Sent with a guest session it upgrades that account and
   answers with the same token and `keptGuest: true`; without the field nothing changes.
 

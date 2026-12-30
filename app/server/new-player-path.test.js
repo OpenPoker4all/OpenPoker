@@ -63,3 +63,10 @@ test('the new texts are translated into every language', () => {
     for (const lang of languages) assert.ok(dict[text]?.[lang]?.trim(), `${lang}: ${text}`);
   }
 });
+
+test('a registered player is offered Play only when the table opens', () => {
+  const list = read('components/tournaments/TournamentReferenceList.tsx');
+  assert.match(list, /const tableOpen = !!selected && tableOpensFor\(selected, now\);/);
+  assert.equal((list.match(/\{tableOpen \? 'Play' : 'Registered'\}/g) || []).length, 2);
+  assert.equal((list.match(/>Play</g) || []).length, 0);
+});

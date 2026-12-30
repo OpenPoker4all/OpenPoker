@@ -337,7 +337,7 @@
   .login2-splash .login2-top-actions button { font-size: 17px; color: #fff; text-shadow: 0 1px 6px rgba(0, 0, 0, .7); }
   .login2-splash-body { position: relative; z-index: 2; flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; padding: 0 30px calc(26px + env(safe-area-inset-bottom, 0px)); }
   .login2-splash-logo { margin-top: 7vh; width: min(78vw, 330px); height: auto; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .75)) drop-shadow(0 0 26px rgba(255, 186, 84, .35)); }
-  .login2-splash-tag { margin: 10px 0 auto; color: #ffe2a6; font-size: 12px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; text-shadow: 0 0 14px rgba(255, 180, 70, .55), 0 2px 6px rgba(0, 0, 0, .8); }
+  .login2-splash-tag { margin: 10px 0 auto; padding: 5px 14px; border-radius: 14px; background: rgba(20, 6, 30, .72); color: #ffe2a6; font-size: 12px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; text-shadow: 0 0 14px rgba(255, 180, 70, .55), 0 2px 6px rgba(0, 0, 0, .8); }
   .login2-club-note { margin: 0 0 14px; width: 100%; max-width: 420px; padding: 11px 16px; border: 1px solid rgba(255, 207, 120, .6); border-radius: 14px; background: rgba(18, 14, 8, .78); color: #fff3d6; font-size: 15px; font-weight: 600; line-height: 1.4; text-align: center; }
   .login2-splash-actions { display: grid; gap: 14px; width: 100%; max-width: 420px; }
   .login2-splash-actions button { height: 54px; border-radius: 999px; font-size: 20px; font-weight: 600; }
@@ -352,7 +352,7 @@
   .login2-splash-app span { display: grid; gap: 1px; }
   .login2-splash-app b { color: #fff; font-size: 16px; }
   .login2-splash-app small { color: #e9d7b0; font-size: 12.5px; }
-  .login2-splash-join { height: 40px !important; background: none; color: #d8cfe0; font-size: 15px !important; text-decoration: underline; text-underline-offset: 3px; }
+  .login2-splash-join { height: 40px !important; background: none; color: #fff; text-shadow: 0 0 8px #14061e, 0 1px 4px #14061e, 0 0 16px #14061e; font-size: 15px !important; text-decoration: underline; text-underline-offset: 3px; }
   .login2-splash-legal { margin: 20px 0 0; color: #9d93a8; font-size: 12px; text-align: center; }
 }
 
