@@ -88,6 +88,8 @@ try {
     for(const [page,name] of [[playerPage,'marketplace'],[ownerPage,'organizer']]){
       await page.setViewport({width,height:950});
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`${name} fits ${width}`);
+      // A new width can rebuild the page; the section is back once its data has loaded.
+      await page.waitForSelector('.diamond-workspace');
       await page.$eval('.diamond-workspace',node=>node.scrollIntoView({block:'start'}));
       await page.screenshot({path:path.join(artifacts,`${name}-${width}.png`)});
     }
