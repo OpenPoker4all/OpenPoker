@@ -7,6 +7,8 @@
 - **A mission names the reward it really pays.** "See a flop 10 times" said 10 Play Money but pays 1,000, and a reward of
   10 tickets read as one ticket.
 - **An unfinished mission takes you there.** Its button opens the tables or the tournaments instead of a grey "In progress".
+- **Gifts say what they are.** The Welcome Bonus page names its rewards as Play Money, and hand history is called Hand History
+  everywhere.
 - **Your club badge is back beside your balance**, and the labels on a club's card no longer cover each other.
 
 ## Clubs that open the door

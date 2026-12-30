@@ -69,7 +69,7 @@ export function PokerCraft() {
     <PageShell activeTop="account">
       <div className="pc">
         <aside className="pc-rail">
-          <div className="pc-brand"><span className="pc-logo" aria-hidden="true">♠</span>Poker<b>Craft</b></div>
+          <div className="pc-brand"><span className="pc-logo" aria-hidden="true">♠</span>Hand History</div>
           <div className="pc-me">
             <Avatar name={user?.nick || '?'} src={user?.avatar} size={92} />
             <b>{user?.nick || 'Guest'}</b>
