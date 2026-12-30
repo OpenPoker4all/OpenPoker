@@ -169,6 +169,7 @@ function GamingoCatalog() {
 }
 
 export function Marketplace() {
+  const [diamondsShown, setDiamondsShown] = useState(false);
   const { user, brand, navigate } = useApp();
   const [catalog, setCatalog] = useState<MarketplaceCatalog | null>(null);
   const [catalogError, setCatalogError] = useState('');
@@ -386,9 +387,9 @@ export function Marketplace() {
         </section>
         </InfoFold>
 
-        <InfoFold title="Service credits and Diamonds">
+        <InfoFold title={diamondsShown ? 'Service credits and Diamonds' : 'Service credits'}>
         <section className="mp-section mp-container"><OrganizerBilling key={user?.id ?? "guest"} userId={user?.id} /></section>
-        <section className="mp-section mp-container"><Diamonds /></section>
+        <section className="mp-section mp-container" hidden={!diamondsShown}><Diamonds onShown={setDiamondsShown} /></section>
         </InfoFold>
         <InfoFold title="Game plugins to try">
         <SqueezePlugin key={`squeeze-${user?.id ?? 'guest'}`} />

@@ -10,6 +10,7 @@
 - **No club charges for entry.** Paid entry and the 1 USDT verified membership are closed. Every club takes free
   requests to join, and the organizer still approves them. A fee an organizer saved before is kept, but not charged.
 - **No new Diamonds.** Balances stay. A request still open can be cancelled by the player or rejected by the organizer.
+  Without any request, the Diamonds section is hidden.
 - **Payments already made still count.** They give the membership or go to refund review as before, and coupons can
   still be turned into service credits.
 - **Operators:** both are off after this upgrade. `GGPOKER_PAID_CLUB_ENTRY=on` and `GGPOKER_DIAMONDS=on` turn them back on.

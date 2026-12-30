@@ -14,7 +14,7 @@ async function request<T>(path = '', body?: object): Promise<T> {
 }
 export const loadDiamondAccount = () => request<DiamondAccount>('/me');
 
-export function Diamonds({ management = false }: { management?: boolean }) {
+export function Diamonds({ management = false, onShown }: { management?: boolean; onShown?: (shown: boolean) => void }) {
   const { user, navigate } = useApp();
   const [catalog, setCatalog] = useState<{ enabled: boolean; issuanceCostCashChips: number; offers: Offer[] } | null>(null);
   const [account, setAccount] = useState<DiamondAccount | null>(null);
@@ -40,11 +40,15 @@ export function Diamonds({ management = false }: { management?: boolean }) {
   const count = Number(quantity), total = count * (offer?.priceCashChips || 0);
   const valid = !!offer && Number.isSafeInteger(count) && count > 0 && count <= 10000 && Number.isSafeInteger(total) && total <= 9_000_000_000;
   const records = account?.requests.filter(item => management ? item.organizerId === user?.id : item.userId === user?.id) || [];
+  // With Diamonds switched off there is nothing to do here, unless an earlier request is still listed.
+  const shown = !!error || !!catalog && (catalog.enabled || !!records.length);
+  useEffect(() => { onShown?.(shown); }, [shown, onShown]);
+  if (!shown) return null;
   return <section className="ow-card diamond-workspace" aria-label={management ? 'Diamond management' : 'Diamond Marketplace'}>
     <span className="mp-eyebrow">DIAMONDS · MANUAL ORGANIZER APPROVAL</span><h3>{management ? 'Set your Diamond offer' : 'Request Diamonds from your organizer'}</h3>
     <p>Diamonds are separate from Play Money and Cash Chips. Cross-organizer tournaments, trading and prize redemption are not available yet.</p>
     {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
-    {!catalog ? <button className="mp-button mp-button-secondary" disabled={busy} onClick={() => void run(load, '')}>Load Diamonds</button> : !catalog.enabled && !records.length ? <p>Diamond issuance is not enabled on this installation.</p> : !user || user.is_guest ? <button className="mp-button mp-button-primary" onClick={() => navigate('/login')}>Sign in to manage Diamonds</button> : <>
+    {!catalog ? <button className="mp-button mp-button-secondary" disabled={busy} onClick={() => void run(load, '')}>Load Diamonds</button> : !user || user.is_guest ? <button className="mp-button mp-button-primary" onClick={() => navigate('/login')}>Sign in to manage Diamonds</button> : <>
       {!catalog.enabled ? <p>Diamond issuance is not enabled on this installation.</p> : management ? <form onSubmit={e => { e.preventDefault(); void run(() => request('/offers', { priceCashChips: Number(price) }), 'Your Diamond price is saved. Existing requests keep their agreed price.'); }}>
         <p>Each approved Diamond burns {cashChips(catalog.issuanceCostCashChips)} from your own wallet. That is the fixed $1 platform supply cost. You then receive the player’s agreed Cash Chip price. There is no 50/50 revenue split.</p>
         <label>Your player price per Diamond, in Cash Chips<input className="admin-input" type="number" inputMode="numeric" min="1" max="9000000000" step="1" required value={price} onChange={e => setPrice(e.target.value)} /></label>
