@@ -142,3 +142,15 @@ test('shutdown checkpoint survives delayed saves and sweeps after tables are rem
   assert.deepEqual(saved, ['battle']);
   assert.equal(sweeps, 0);
 });
+
+test('a scheduled save is marked routine; a direct save is not', async () => {
+  const seen = [];
+  const owner = new TournamentRoomOwner({ makeRoom: () => null, scheduleMs: 1,
+    saveSnapshot: (room, opts) => { seen.push(opts); return seen.length === 1 ? { ok: false, reason: 'hand in progress' } : { ok: true }; } });
+  const room = { id: 'cup' };
+  owner.schedule(room);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.deepEqual(seen, [{ routine: true }, { voidLiveHands: true, routine: true }]);
+  owner.save(room);
+  assert.deepEqual(seen.at(-1), {});
+});

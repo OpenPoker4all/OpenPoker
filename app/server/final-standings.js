@@ -99,6 +99,28 @@ export function finalStandings(db, t) {
   })) };
 }
 
+const LAST_RESULT_PLACES = 20;
+
+/**
+ * Who was paid the last time a repeated event finished, or null. A daily event reopens under the same
+ * id for its next run, so its page would otherwise lose the winner. Shows the paid places and the
+ * viewer's own; a completed event shows its own full result instead.
+ */
+export function lastResult(db, t, viewerId) {
+  if (!['registering', 'running'].includes(t?.status)) return null;
+  const row = db.prepare(`SELECT result,finished_at FROM tournament_final_standings WHERE tournament_id=? AND run_id<>?
+    ORDER BY finished_at DESC, rowid DESC LIMIT 1`).get(t.id, t.run_id);
+  if (!row) return null;
+  const saved = JSON.parse(row.result);
+  const nickOf = db.prepare('SELECT nick FROM users WHERE id=?');
+  const paid = saved.players.filter((p) => p.rank === 1 || p.payout > 0 || p.ticket).slice(0, LAST_RESULT_PLACES);
+  const own = isAccount(viewerId) && saved.players.find((p) => p.id === viewerId);
+  if (own && !paid.includes(own)) paid.push(own);
+  return { finishedAt: row.finished_at, entrants: saved.players.length, players: paid.map((p) => ({
+    ...p, nick: (isAccount(p.id) && nickOf.get(p.id)?.nick) || p.nick, isBot: !isAccount(p.id),
+  })) };
+}
+
 /** Make a room write its result as soon as any of the ways it can close has settled the event. */
 export function keepFinalStandings(db, room, options = {}) {
   const winnersFor = {

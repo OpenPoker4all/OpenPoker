@@ -87,6 +87,18 @@
 
 .tl-rules h4 { margin: 4px 0 6px; font-size: 14px; color: var(--white); }
 .tl-rules p, .tl-prop p { font-size: 13px; line-height: 1.5; margin: 0 0 10px; color: #cfcbc2; }
+/* The previous run's winner on a repeated event. The arrow shows that the paid places open below it. */
+.tl-last { margin-bottom: 10px; border: 1px solid #b69a515e; border-radius: 10px; background: #1c1a15; }
+.tl-last summary { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 12px 6px 8px; cursor: pointer; list-style: none; }
+.tl-last summary::-webkit-details-marker { display: none; }
+.tl-last summary::after { content: '▾'; color: #aba79a; }
+.tl-last[open] summary::after { content: '▴'; }
+.tl-last summary:focus-visible { outline: 2px solid #e6ca82; outline-offset: 2px; border-radius: 10px; }
+.tl-last summary img { width: 30px; height: 30px; object-fit: contain; }
+.tl-last summary > span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tl-last summary small { color: #aba79a; font-size: 11px; }
+.tl-last summary > span > b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #fff; }
+.tl-last summary .gold { color: #f0d892; }
 .tl-note { color: #f2b36b !important; }
 .tl-go { height: 36px; padding: 0 18px; border: 0; border-radius: 18px; font-weight: 800; color: #fff; background: linear-gradient(#3aa84c, #24702f); }
 .tl-go:disabled { background: #2c2c30; color: #85827b; }

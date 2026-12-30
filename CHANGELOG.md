@@ -10,11 +10,21 @@
 - **For operators:** behind a proxy, set `GGPOKER_TRUST_PROXY` and `GGPOKER_TRUSTED_PROXY_IPS` as before, so that each
   player is counted under their own address. No migration is needed.
 
+## Back at the table sooner
+
+- **A lost connection costs less time.** When everyone drops at once, for example after a network fault, the server now
+  accepts all the returning players instead of turning many away for up to 15 seconds.
+- **Busy tables stay quick.** Fast Fold, All-in or Fold and Jackpot SNG tables save less often to the disk while you
+  play. Chips, wallets and hands are saved as strictly as before.
+- **An update of the site no longer costs you a bet.** When a cash table closes in the middle of a hand, everyone gets
+  back what they put into it. Before, players were made to fold and could lose those chips.
+
 ## A quicker first visit
 
 - **Phone tables are one short list.** Each stake is a single row with its buy-in and a Play button; tap the row to see
   its tables.
 - **New on a computer? Playing as a guest comes first,** with login right below. Returning players see login as before.
+- **Quick taps count.** A tap right after changing page is no longer lost while the new page fades in.
 - **The first page is much lighter.** Sounds and music download only when they are needed, and Admin pages no longer
   come with the player app.
 - **A short stack gets one clear Max button** instead of three bet shortcuts that all meant all-in.
@@ -35,6 +45,9 @@
   stakes. "Pop out" is gone from a table that already has its own window.
 - **Settings speak to screen readers.** Every slider and menu has a name, account pages are announced as pages, and the
   arrow after the avatar categories now shows the rest.
+- **A table with only bots says so.** Two face-down cards on the table tell you that cards are dealt when you take a seat.
+  The lobby says tables are open around the clock, not running.
+- **Arabic reads stakes the right way round.** "10 / 20" and "6-Max" no longer appear reversed.
 - **More of the site in your language.** The lobby, Casino, My Page, wallet, prop bets and hand history no longer mix in
   English: 76 more texts in 29 languages. Longer languages fit the lobby again.
 - **Your club badge is back beside your balance**, and the labels on a club's card no longer cover each other.

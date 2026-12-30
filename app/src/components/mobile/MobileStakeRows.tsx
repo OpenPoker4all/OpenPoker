@@ -56,7 +56,7 @@ export function MobileStakeRows({ tables, allTables, onJoin, onChanged }: Props)
                     <span>{maxLabel(g.seats)}</span>
                     <span className="ms-counts">
                       {people > 0 && <em className="ms-people"><NavGlyph name="people" size={15} />{people}</em>}
-                      {bots > 0 && <em>{bots} bots</em>}
+                      {bots > 0 && <em>{bots === 1 ? '1 bot' : `${bots} bots`}</em>}
                     </span>
                   </span>
                   <svg className="ms-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>

@@ -81,7 +81,8 @@ export class TournamentRoomOwner {
       // With several flights one of them is nearly always in a hand, and a plain save is then
       // refused. Fall back to the shutdown form (live hands at their start stacks) so the last
       // bust, prize and bounty are on disk within the save delay, not whenever all flights idle.
-      if (this.save(room).reason === 'hand in progress') this.save(room, { voidLiveHands: true });
+      // A routine save: the next one follows soon, so the store need not wait for the disk.
+      if (this.save(room, { routine: true }).reason === 'hand in progress') this.save(room, { voidLiveHands: true, routine: true });
     }, this.scheduleMs);
     timer.unref?.();
     this.saveTimers.set(room.id, timer);

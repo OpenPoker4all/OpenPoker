@@ -97,6 +97,8 @@ try {
   const callButton = await page.evaluateHandle(() => [...document.querySelectorAll('.action-bar .act-btn')].find((node) => /call|check/i.test(node.textContent)));
   const turnStack = await stack();
   const calls = /call/i.test(await callButton.evaluate((node) => node.textContent));
+  // The bar pops in: a tap aimed at a moving button lands beside it on a slow machine.
+  await page.waitForFunction(() => document.querySelector('.action-bar').getAnimations({ subtree: true }).every((a) => a.playState === 'finished' || a.effect?.getTiming().iterations === Infinity));
   await callButton.asElement().click();
   if (calls) await page.waitForFunction((old) => document.querySelector('.seat.me .plate .st')?.textContent.trim() !== old, { timeout: 10_000 }, turnStack);
   console.log(`✓ ${calls ? 'Call' : 'Check'} is accepted${calls ? ' and leaves the stack' : ''}`);
@@ -117,6 +119,20 @@ try {
   await shot('3-after-reconnect');
   console.log('✓ Back after a lost connection, with the next decision on screen');
 
+  // Two quick taps: the second lands while the new page is still fading in, and must count.
+  await page.goto(`${sandbox.url}/#/?play=1`);
+  await page.waitForSelector('.mg-row', { visible: true });
+  const spot = async (name) => page.evaluate((label) => {
+    const box = [...document.querySelectorAll('nav button, nav a')].filter((node) => node.textContent.trim() === label && node.offsetWidth).at(-1).getBoundingClientRect();
+    return [box.x + box.width / 2, box.y + box.height / 2];
+  }, name);
+  const [first, second] = [await spot('Tournaments'), await spot('Casino')];
+  await page.touchscreen.tap(...first);
+  await page.waitForFunction(() => location.hash.startsWith('#/tournaments'));
+  await page.touchscreen.tap(...second);
+  await page.waitForFunction(() => location.hash.startsWith('#/casino'), { timeout: 3000 });
+  console.log('✓ A second tap counts while the new page is still fading in');
+
   await page.goto(`${sandbox.url}/#/?play=1&game=holdem`);
   await page.waitForSelector('.ms-item', { visible: true });
   const names = await page.$$eval('.ms-stakes b', (nodes) => nodes.map((node) => node.textContent));
@@ -132,6 +148,47 @@ try {
   }
   await shot('4-stakes');
   console.log('✓ One row per stake, tables one tap away, nothing cut off from 320 to 430px');
+
+  // Someone who only watches: a table with only bots says why it is still, and deals once they sit.
+  const guest = await (await fetch(`${sandbox.api}/api/auth/guest`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).json();
+  const { tables } = await (await fetch(`${sandbox.api}/api/lobby`)).json();
+  const quiet = tables.find((row) => row.game === 'holdem' && !row.private && !row.owner_id && !row.chip_economy && row.players > 0 && row.players === row.bots);
+  assert.ok(quiet, 'the sandbox has a table with only bots');
+  const context = await browser.createBrowserContext();
+  page = await context.newPage();
+  page.setDefaultTimeout(20_000);
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.setViewport({ width: 320, height: 640, isMobile: true, hasTouch: true });
+  await page.evaluateOnNewDocument((token) => {
+    localStorage.setItem('ggpoker.token', token);
+    localStorage.setItem('ggpoker.welcomeSeen', '1');
+    sessionStorage.setItem('ggpoker.entered', '1');
+  }, guest.token);
+  await page.goto(`${sandbox.url}/#/table/${encodeURIComponent(quiet.id)}?observe=1`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('.ls-content:not([inert])');
+  await page.waitForSelector('.deal-invite', { visible: true });
+  assert.equal(await page.$('.pot-label'), null, 'no empty pot next to the invitation');
+  const covered = await page.evaluate(() => {
+    const box = document.querySelector('.deal-invite').getBoundingClientRect();
+    const hits = [...document.querySelectorAll('.seat .plate, .seat .avatar, .take-seat')].filter((node) => {
+      const other = node.getBoundingClientRect();
+      return other.width && other.left < box.right - 1 && other.right > box.left + 1 && other.top < box.bottom - 1 && other.bottom > box.top + 1;
+    });
+    return hits.map((node) => node.className);
+  });
+  assert.deepEqual(covered, [], 'the invitation covers no seat at 320px');
+  await shot('5-waiting-table');
+  assert.equal(await balance(), Number(guest.user.balance), 'watching is free');
+  await click('.spectator-actions .btn-red');
+  await page.waitForSelector('.seat.me', { visible: true });
+  await page.waitForSelector('.seat.me .pcard', { visible: true });
+  assert.equal(await page.$('.deal-invite'), null, 'the invitation leaves once the cards are out');
+  assert.equal(await balance(), Number(guest.user.balance) - quiet.min_buyin, 'sitting down costs one buy-in');
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('.seat.me', { visible: true });
+  assert.equal(await page.$('.deal-invite'), null);
+  assert.equal(await balance(), Number(guest.user.balance) - quiet.min_buyin, 'coming back costs nothing');
+  console.log('✓ A table with only bots says it deals when you sit, and does');
   assert.deepEqual(errors, []);
 } catch (error) {
   await page?.screenshot({ path: path.join(artifacts, 'failure.png') }).catch(() => {});
