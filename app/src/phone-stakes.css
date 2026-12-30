@@ -54,6 +54,7 @@
   box-shadow: 0 10px 26px rgba(176, 21, 35, .35), inset 0 1px 0 rgba(255, 255, 255, .25);
 }
 .login2-newcomer .login2-guest-lead:hover { filter: brightness(1.07); }
+.login2-newcomer .login2-guest-lead::after { content: '→' / ''; }
 .login2-newcomer form .login2-cta { height: 48px; background: rgba(255, 255, 255, .04); border: 1px solid #4a4346; box-shadow: none; }
 .lob-players svg { vertical-align: -3px; margin-right: 5px; }
 /* The preview has no room for the game's name beside the stake and the seats; the tab above names it. */

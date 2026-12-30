@@ -235,7 +235,7 @@ export function Login() {
           </div>
 
           {newcomer && <>
-            <button type="button" className="login2-guest login2-guest-lead" onClick={playAsGuest}><BrowserSurface />Play as guest<span aria-hidden="true">→</span></button>
+            <button type="button" className="login2-guest login2-guest-lead" onClick={playAsGuest}><BrowserSurface />Play as guest</button>
             <div className="login2-sep"><span>or</span></div>
           </>}
 
