@@ -401,7 +401,7 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
                         <dl className="th-kv">
                           {t.clubInvite && <div className="club-start"><dt>Weekly · Play Money</dt><dd>Sundays at 20:00 · Bucharest</dd></div>}
                           <div className="club-start"><dt>Start time</dt><dd>{eventTime(t.start_at)}</dd></div>
-                          <div><dt>Format</dt><dd>{t.clubInvite ? 'NL Hold’em' : t.mode.replaceAll('_', ' ')}</dd></div>
+                          <div><dt>Format</dt><dd>{t.clubInvite ? 'NL Hold’em' : t.mode.replaceAll('_', ' ').toLowerCase().replace(/^./, (c) => c.toUpperCase())}</dd></div>
                           <div><dt>Ticket</dt><dd>{totalCost === 0 ? 'Freeroll' : `${totalCost.toLocaleString(appLocale())} ${chipUnit}`}</dd></div>
                           <div><dt>Starting stack</dt><dd>{(t.starting_stack || 0).toLocaleString(appLocale())}</dd></div>
                           <div><dt>Entrants</dt><dd>{t.entrants.toLocaleString(appLocale())}</dd></div>

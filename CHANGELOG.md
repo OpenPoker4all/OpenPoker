@@ -12,6 +12,7 @@
 - **A club page shows you the way in.** Visitors see "Request to join" on every table and event instead of a refusal.
   Members can now open the club's own tournaments from its page.
 - **No more empty table.** If you cannot sit down yet, for example without enough chips, you watch the table and see why.
+- **On a computer, the club page uses the whole window** instead of a narrow strip, and scrolls at its edge.
 - **Each Organizer section opens on its own content.** The first-game checklist stays on Overview, with one line about
   the next step elsewhere. Transfer forms have clear labels.
 
