@@ -11,7 +11,7 @@ const base = { chips: 1000, bb: 40, cost: 1000, rebuysUsed: 0, rebuyMax: 2 };
 test('the prompt names the chips, their big blinds, the fee and the rebuys left', () => {
   assert.deepEqual(rebuyPromptText(base, 'PLAY', money), {
     startLine: 'Rebuy now and start again with 1,000 chips (25 BB).',
-    fee: '1,000 chips', chips: '1,000', left: '2 of 2',
+    fee: '1,000 Play Money', chips: '1,000', left: '2 of 2',
   });
 });
 
@@ -32,7 +32,7 @@ test('no prompt once the rebuys are used up, or when the charged currency is unk
 });
 
 test('the price follows the currency the routes charge, never the table wallet', () => {
-  assert.equal(formatReloadPrice(1100, 'PLAY', money), '1,100 chips');
+  assert.equal(formatReloadPrice(1100, 'PLAY', money), '1,100 Play Money');
   assert.equal(formatReloadPrice(1100, 'PLAY', money, false), '1,100');
   assert.equal(formatReloadPrice(1100, 'USD', money), '$11.00');
   assert.equal(formatReloadPrice(1100, null, money), null);

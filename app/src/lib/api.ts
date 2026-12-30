@@ -613,6 +613,7 @@ export const GAME_LABEL: Record<string, string> = {
 
 /** GET /api/tournaments/:id — the row plus its payout table (OpenPlayers rule). */
 export interface TournamentDetail {
+  satelliteSeatOutcome?: { status: string; target_tournament_id: string };
   envelopesRemaining?: number;
   highestRemaining?: number;
   tournament: any;
