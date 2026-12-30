@@ -66,7 +66,9 @@ test('a player who leaves a running event gets a finishing place, not a bare for
     assert.match(rows[0].memo, new RegExp(`finished ${field}(st|nd|rd|th)$`), 'the leaver finishes last of the seated field');
   } finally { db.close(); }
   const after = (await srv.get(`/api/tournaments/${id}`)).data;
-  assert.equal(after.players.length, field - 1);
+  assert.equal(after.players.filter((p) => !p.finished).length, field - 1);
+  const out = after.players.filter((p) => p.finished);
+  assert.deepEqual(out.map((p) => [p.id, p.rank, p.payout]), [[leaver.user.id, field, 0]], 'the lobby keeps the leaver listed with the place they took');
 });
 
 test('a room cached before the start begins level 1 at the real start', async () => {
