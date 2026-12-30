@@ -4,6 +4,8 @@
   accepts all the returning players instead of turning many away for up to 15 seconds.
 - **Busy tables stay quick.** Fast Fold, All-in or Fold and Jackpot SNG tables save less often to the disk while you
   play. Chips, wallets and hands are saved as strictly as before.
+- **An update of the site no longer costs you a bet.** When a cash table closes in the middle of a hand, everyone gets
+  back what they put into it. Before, players were made to fold and could lose those chips.
 - **For server operators:** the host keeps the images of the three newest releases and removes older ones after a
   successful rollout. See "Disk headroom" in `deploy/ALWAYS-ON.md` to keep one longer.
 

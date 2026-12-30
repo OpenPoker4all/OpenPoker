@@ -2441,6 +2441,17 @@ function sweepDisconnected(entry) {
 function closeLiveTable(id, reason) {
   const entry = LIVE_TABLES.get(id);
   if (!entry) return;
+  const { table } = entry;
+  // Tournaments and Spins have their own rules for a hand that is cut off, and a paid cash table
+  // returns to its last settled hand.
+  if (!table.tournament && !table.spin && !usesOrganizerChips(table)) {
+    const { handId } = table;
+    for (const { id: userId, sessionId, amount } of table.voidHand()) {
+      addTransactionEx(userId, 'chips_refund', amount, `Unfinished hand returned: ${table.cfg.name}`, 'USD', {
+        sessionId, reference: `void:${handId}:${userId}`, onDuplicate: 'skip',
+      });
+    }
+  }
   // The table is about to go, so a pending round bust cannot keep its seat: rank it now.
   for (const p of entry.table.humans()) cashOutSeat(entry.table, p.id, reason, { tableClosing: true });
   clearInterval(entry.timer);
