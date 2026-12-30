@@ -44,7 +44,7 @@ export function OrganizerWorkspace({ userId }: { userId: number }) {
         </a>
       ))}
     </nav>
-    <OrganizerStartChecklist userId={userId} compact={tab !== 'club-overview'} onNavigateTab={go} />
+    <OrganizerStartChecklist userId={userId} tab={tab === 'club-overview' ? undefined : tab} onNavigateTab={go} />
     {tab !== 'club-overview' && <header className="ow-heading"><h2>{selected[1]}</h2><p>{selected[2]}</p></header>}
     {tab === 'club-overview' && <OrganizerSuperAdminBanner userId={userId} onNavigateTab={go} />}
     {tab === 'club-overview' && <>
@@ -72,7 +72,7 @@ export function OrganizerWorkspace({ userId }: { userId: number }) {
     {tab === 'transfers' && <Diamonds management />}
     {tab === 'nervixpay' && <NervixPayConnection />}
     {tab === 'nervixpay' && <section className="ow-card"><h3>How to add service credits</h3><ol><li>Choose an available top-up below. Your account reference is included in the checkout.</li><li>Check the displayed token, network and exact amount. Complete the payment yourself.</li><li>Keep the order reference and transaction receipt. The operator verifies the receipt before posting credits.</li><li>Refresh your balance. Activate membership or start a table separately, after the credits appear.</li></ol><p>Returning from checkout does not prove payment. If a payment is pending, do not send it again; contact <a href="#/support">Support</a> with your receipt.</p></section>}
-    {tab === 'my-tables' && <section className="ow-card"><h3>Choose a game to host</h3><p>Each setup opens a form where you choose the game rules and review the fee before confirming. Existing games and their controls appear below.</p>{createGames}<details><summary>Understand table status and charges</summary><p>Starting a cash table prepays an hour at your current rate. Resuming during an already-paid period is free. Stop the table to prevent future renewals. If service credits run out during a hand, that hand settles and the table pauses before dealing again. Tournament and Spin rescheduling have separate fees shown at confirmation.</p></details><p>Cash rake controls are available on organizer Cash Chip tables. Select 2–5% and a cap in Cash Chips, then save. These settings do not change the platform's hourly rate.</p></section>}
+    {tab === 'my-tables' && <section className="ow-card"><h3>Choose a game to host</h3><p>Each setup opens a form where you choose the game rules and review the fee before confirming. Existing games and their controls appear below. For a tournament with free entry, share its invite link: players need no chips or tickets.</p>{createGames}<details><summary>Understand table status and charges</summary><p>Starting a cash table prepays an hour at your current rate. Resuming during an already-paid period is free. Stop the table to prevent future renewals. If service credits run out during a hand, that hand settles and the table pauses before dealing again. Tournament and Spin rescheduling have separate fees shown at confirmation.</p></details><p>Cash rake controls are available on organizer Cash Chip tables. Select 1–5% and a cap in Cash Chips, then save. These settings do not change the platform's hourly rate.</p></section>}
     <div hidden={!['management','nervixpay','my-tables'].includes(tab)}><OrganizerBilling userId={userId} role="organizer" view={billingTab} /></div>
     {tab === 'management' && <div className="ow-shortcuts">
       <button onClick={() => go('nervixpay')}>Add service credits</button>

@@ -6,16 +6,8 @@ import { PageShell } from '../components/PageShell';
 import { ClubCoupons, credits } from '../components/ClubCoupons';
 import { organizerBillingApi, type WalletPage } from '../lib/organizer-billing-api';
 import { useApp } from '../lib/store';
+import { creditEntryName } from '../lib/creditEntryNames';
 import './credits.css';
-
-const names: Record<string,string> = {
-  promotional_credit:'Promotional coupon', welcome_credit:'Welcome Coupon', house_credit:'First paid Club entry bonus',
-  house_credit_reversed:'Entry bonus returned after a refund',
-  coupon_credit:'Coupon redeemed', credit_topup:'Credits added',
-  credit_refund_reserved:'Refund reserved', credit_refund_cancelled:'Refund cancelled',
-  squeeze_3d:'3D Squeeze', setup:'Game setup', cash_hour:'Table hosting',
-  table_edit:'Table changes', reschedule:'Schedule change', tournament_entrants:'Tournament entries',
-};
 
 export function Credits() {
   const { user, navigate } = useApp();
@@ -66,9 +58,8 @@ function Balance() {
     {!error && page && !page.entries.length && <p>Your first credit or payment will appear here.</p>}
     <div className="op-history">
     {page?.entries.map(row => <div className="op-movement" key={row.id}>
-      <div>{row.kind === 'membership' ? (row.role === 'contributor' ? 'Creator membership' : 'Organizer membership') :
-        row.kind === 'welcome_credit' && row.role ? <>{names[row.kind]} · {row.role === 'contributor' ? 'Creator' : 'Organizer'}</> :
-        names[row.kind] ?? row.kind.replaceAll('_',' ')}
+      <div>{row.kind === 'welcome_credit' && row.role ? <>{creditEntryName(row.kind)} · {row.role === 'contributor' ? 'Creator' : 'Organizer'}</> :
+        creditEntryName(row.kind, row.role)}
         <time dateTime={row.created_at}>{(serverDate(row.created_at) ?? new Date(row.created_at)).toLocaleString(appLocale(),{dateStyle:'medium',timeStyle:'short'})}</time>
       </div>
       <b className={row.amount_cents>0?'incoming':''}>{row.amount_cents>0?'+':'−'}{credits(Math.abs(row.amount_cents))}</b>

@@ -13,11 +13,9 @@ const contributorCss = read('../src/contributor.css');
 const server = read('./index.js');
 
 test('organizer start checklist covers the role journey with live balances and next action', () => {
-  for (const text of ['Activate membership', 'Set up your club', 'Understand all three balances', 'Prepare a hosting budget', 'Create a free test or paid game', 'Invite and fund players', 'Monitor, pause or renew', 'Next action:']) assert.match(organizer, new RegExp(text));
+  for (const text of ['Activate membership', 'Set up your club', 'Prepare a hosting budget', 'Create a free test or paid game', 'Invite players', 'Next action:']) assert.match(organizer, new RegExp(text));
   assert.match(organizer, /organizerBillingApi\.config\(\)/);
   assert.match(organizer, /account\?\.cash_usage\.next_hour_cents/);
-  assert.match(organizer, /Organizer Cash Chips/);
-  assert.match(organizer, /Play Money/);
   assert.match(organizerCss, /focus-visible/);
   assert.match(organizerCss, /@media\(max-width:620px\)/);
 });

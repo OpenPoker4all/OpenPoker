@@ -232,6 +232,8 @@ import { hasOpenClubPaymentReview, reconcileClubPayments } from './club-payment-
 import { clubEntryConnections, createClubEntryProvider, isPaymentUuid, verifyClubEntryPayment, clubEntryCheckoutUrl } from './club-entry-provider.js';
 import { createClubEntryLedger } from './club-entry-ledger.js';
 import { randomUUID as clubOrderKey } from 'node:crypto';
+import { clubAccessSql } from './club-free-week.js';
+import { createClubEventResults } from './club-event-results.js';
 import { createOrganizerClubs } from './organizer-clubs.js';
 import { createTenantSubdomains, isAllowedTenantHost, parseTenantHost } from './tenant-subdomains.js';
 import { clubSiteResponses } from './club-site-branding.js';
@@ -1177,11 +1179,13 @@ function dealCancelReference(t, userId) {
 }
 
 function payFundedBounty(t, userId, amount, source) {
-  const reference = `bounty:${t.id}@${awardRunStamp(t)}:${source}:${userId}`;
   if (t.chip_economy) {
+    // A club event runs once, so its journal reference needs no run stamp. The journal refuses the
+    // stamp's '@' and '#', which used to stop every club bounty event at its first knockout.
     organizerChips.moveInTransaction({ organizerId: t.owner_id, from: `event:${t.id}-bounty`,
-      to: `wallet:${userId}`, amount, kind: 'bounty_award', reference });
+      to: `wallet:${userId}`, amount, kind: 'bounty_award', reference: `event:${t.id}:bounty:${source}:${userId}` });
   } else {
+    const reference = `bounty:${t.id}@${awardRunStamp(t)}:${source}:${userId}`;
     recordTournamentPrize(userId, t.id, t.mode === 'MYSTERY' ? 'mystery_bounty' : 'bounty',
       amount, `Bounty: ${t.name}`, reference);
   }
@@ -1189,6 +1193,7 @@ function payFundedBounty(t, userId, amount, source) {
 
 const organizerChips = createOrganizerChips({ db });
 const organizerClubs = createOrganizerClubs({ db });
+const clubEventResults = createClubEventResults(db);
 // Paid Club entry needs a profile the owner saved: the offer and the checkout ask the same question.
 const clubProfileSaved = (ownerId) => !!db.prepare('SELECT 1 FROM organizer_club_profiles WHERE owner_id=?').get(ownerId);
 // Never put private Club affiliations in a public player profile.
@@ -1360,7 +1365,7 @@ if (usageBilling) {
   setInterval(renewOrganizerMemberships, 30000).unref();
 }
 organizerChips.releaseDueGrants();
-const organizerChipEvents = createOrganizerChipEvents({ db, chips: organizerChips });
+const organizerChipEvents = createOrganizerChipEvents({ db, clubAccess: clubAccessSql, chips: organizerChips });
 const organizerChipSpin = createOrganizerChipSpin({ db, chips: organizerChips });
 const organizerSpinTickets = createOrganizerSpinTickets({ db, chips: organizerChips });
 organizerChipSpin.recoverRounds();
@@ -1417,7 +1422,7 @@ const handleGamingoRoute = createGamingoRoutes({ gamingo, requireUser, readBody,
 });
 const contributorSubmissions = createContributorSubmissions({ db, commerce: marketplaceCommerce, billing: organizerBilling });
 const handleContributorRoute = createContributorRoutes({ submissions: contributorSubmissions, json, requireUser, requireAdmin, readBody });
-const handleOrganizerBillingRoute = createOrganizerBillingRoutes({ db, billing: organizerBilling, tenantSubdomains, json, requireUser, requireAdmin, readBody, liveTables: LIVE_TABLES, getSetting, broadcastState });
+const handleOrganizerBillingRoute = createOrganizerBillingRoutes({ eventResults: clubEventResults, db, billing: organizerBilling, tenantSubdomains, json, requireUser, requireAdmin, readBody, liveTables: LIVE_TABLES, getSetting, broadcastState });
 const handleSqueeze3dRoute = createSqueeze3dRoutes({ db, billing: organizerBilling, liveTables: LIVE_TABLES, json, requireUser, readBody });
 const handleNervixPayConnectionRoute = createNervixPayConnectionRoutes({ connections: nervixPayConnections, requireUser, readBody, json, isGuestUser: user => /^guest_[0-9a-f]{8}-[0-9a-f]{3}$/.test(user.login) });
 const marketplaceAutomation = createMarketplaceAutomation({
@@ -1670,8 +1675,9 @@ function canViewTournament(id, userId) {
       OR EXISTS (SELECT 1 FROM tourney_regs r WHERE r.tournament_id=t.id AND r.user_id=?)
       OR EXISTS (SELECT 1 FROM tourney_award_entries a WHERE a.tournament_id=t.id AND a.user_id=? AND a.entry_id IS NOT NULL)
       OR EXISTS (SELECT 1 FROM organizer_chip_tickets k WHERE k.tournament_id=t.id AND k.holder_id=? AND k.state IN ('redeemed','consumed'))
+      OR (t.chip_economy=1 AND ${clubAccessSql('t.owner_id', '?')})
       OR (t.phase_type='final' AND t.phase_group<>'' AND EXISTS (SELECT 1 FROM tournament_phase_qualifiers q WHERE q.phase_group=t.phase_group AND q.user_id=?)))`)
-    .get(id, uid, uid, uid, uid, uid);
+    .get(id, uid, uid, uid, uid, uid, uid, new Date().toISOString(), uid);
 }
 
 function tableRow(id) {
@@ -3061,6 +3067,7 @@ function makeTournamentRoom(t) {
               organizerChipEvents.award({ organizerId: t.owner_id, tournamentId: t.id, userId: playerId, amount: prize, payoutId: 'place:1' });
             }
             organizerChipEvents.burnRemainder({ organizerId: t.owner_id, tournamentId: t.id });
+            clubEventResults.record(t.id, playerId, room.finished);
             db.prepare("UPDATE tournaments SET status='completed' WHERE id=?").run(t.id);
             db.exec('COMMIT');
           } catch (error) { db.exec('ROLLBACK'); pauseChipEvent(db, t.id, LIVE_TABLES); throw error; }
@@ -3208,6 +3215,15 @@ const handleAdminSupportRoute = createAdminSupportRoutes({
   nervixPayConnections, publishSundayCrowns, bjHands: BJ_HANDS, crashRounds: CRASH_ROUNDS,
   json, requireAdmin, readBody, readLog, issue: issueLimits, isConfirmed,
 });
+/** Tells an organizer, a day ahead, that an event cannot start on the credits they have. */
+function organizerEventNotices(userId) {
+  const soon = Date.now() + 86_400_000;
+  return organizerBilling.entrantFeeOutlook(userId).filter((event) => event.short_cents > 0 && Date.parse(event.start_at) <= soon).map((event) => ({
+    key: `event-credits:${event.id}:${event.start_at}`, kind: 'club', icon: '⚠️', title: `${event.name} needs more service credits`,
+    body: `Its player fee is $${(event.fee_cents / 100).toFixed(2)}. Add $${(event.short_cents / 100).toFixed(2)} or the event cannot start and is cancelled an hour later.`,
+    link: '/organiser?tab=nervixpay', created_at: new Date().toISOString(),
+  }));
+}
 const handleSupportRequestRoute = createSupportRequestRoutes({ db, json, readBody, requireUser, requireAdmin, notifyUser });
 
 /**
@@ -4481,7 +4497,8 @@ const server = http.createServer(async (req, res) => {
         OR EXISTS (SELECT 1 FROM tourney_regs r WHERE r.tournament_id=tournaments.id AND r.user_id=?)
         OR EXISTS (SELECT 1 FROM tourney_award_entries a WHERE a.tournament_id=tournaments.id AND a.user_id=? AND a.entry_id IS NOT NULL)
         OR EXISTS (SELECT 1 FROM organizer_chip_tickets k WHERE k.tournament_id=tournaments.id AND k.holder_id=? AND k.state IN ('redeemed','consumed'))
-        OR (phase_type='final' AND phase_group<>'' AND EXISTS (SELECT 1 FROM tournament_phase_qualifiers q WHERE q.phase_group=tournaments.phase_group AND q.user_id=?))) ORDER BY start_at`).all(uid, uid, uid, uid, uid);
+        OR (chip_economy=1 AND ${clubAccessSql('tournaments.owner_id', '?')})
+        OR (phase_type='final' AND phase_group<>'' AND EXISTS (SELECT 1 FROM tournament_phase_qualifiers q WHERE q.phase_group=tournaments.phase_group AND q.user_id=?))) ORDER BY start_at`).all(uid, uid, uid, uid, uid, uid, new Date().toISOString(), uid);
       let rows=readRows();
       const covered=rows.filter(t=>isShowcaseId(t.id)&&t.status==='running'&&showcaseCoversActivePhase(t,Date.now()));
       // A visitor must never find the lobby without a running tournament: when none is running,
@@ -4579,7 +4596,9 @@ const server = http.createServer(async (req, res) => {
       // `target_stack:<n>` marks house target-stack satellites; an organizer label in that form would switch on their settlement.
       if (RESERVED_TICKET_LABEL.test(String(b.ticket || ''))) return json(res, 400, { error: 'That ticket label is reserved. Choose another label.' });
       if (playMoney && ![buyin, fee, startingStack, Number(b.bounty || 0)].every((n) => Number.isSafeInteger(n) && n >= 0 && n <= 9_000_000_000)) return json(res, 400, { error: 'Use bounded whole Play Money chips.' });
-      if (!playMoney && chipEconomyEnabled && (buyin < 1 || ![buyin, fee, startingStack, Number(b.bounty || 0)].every((n) => Number.isSafeInteger(n) && n >= 0 && n <= 9_000_000_000))) return json(res, 400, { error: 'Use whole Cash Chips and a positive buy-in.' });
+      const freeEntry = !playMoney && chipEconomyEnabled && buyin === 0;
+      if (freeEntry && (fee > 0 || Number(b.bounty) > 0 || mode !== 'STANDARD' || hasReloads)) return json(res, 400, { error: 'A free tournament has no fee, bounty, seat prize, rebuy or add-on. Choose Standard, or set a buy-in.' });
+      if (!playMoney && chipEconomyEnabled && (![buyin, fee, startingStack, Number(b.bounty || 0)].every((n) => Number.isSafeInteger(n) && n >= 0 && n <= 9_000_000_000))) return json(res, 400, { error: 'Use whole Cash Chips.' });
       if (bountyMode({mode}) && (!Number.isSafeInteger(Number(b.bounty || 0)) || Number(b.bounty || 0) < 0 || Number(b.bounty || 0) > buyin))
         return json(res, 400, { error: 'Bounty must be a whole amount within the buy-in.' });
       const startMs = b.start_at ? Date.parse(b.start_at) : Date.now() + 3600000;
@@ -4705,8 +4724,8 @@ const server = http.createServer(async (req, res) => {
         ? 'satellite:ticket:' + id + satelliteRunKey(t) : null;
       const targetStackResults=!t.chip_economy && t.status==='completed' && /^target_stack:\d+$/.test(String(t.ticket||'')) ? completedTargetStackResults(db,t,kept?.players?.length ? null : ticketReference) : null;
       const pkoFinished=t.status==='completed' && !t.chip_economy && t.ruleset==='play_holdem_pko' ? completedPlayPkoResults(t) : null;
-      const finished = (finishedGo ? withFlipFlightFinishes(db,id,finishedGo) : null) ?? pkoFinished ?? targetStackResults
-        ?? (kept && isFlipGo(t) && !t.chip_economy ? withFlipFlightFinishes(db,id,kept.players) : kept?.players) ?? (t.status==='completed' ? completedTournamentResults(db,t) : null);
+      const finished = (t.chip_economy && t.status==='completed' ? clubEventResults.standings(t) : null) ?? (finishedGo ? withFlipFlightFinishes(db,id,finishedGo) : null) ?? pkoFinished ?? targetStackResults
+        ?? (kept && isFlipGo(t) && !t.chip_economy ? withFlipFlightFinishes(db,id,kept.players) : kept?.players) ?? (t.status==='completed' && !t.chip_economy ? completedTournamentResults(db,t) : null);
       // A finished Play Money Flip & Go or Hold'em PKO shows what was actually credited in PLAY
       // (deal credits included) as its payouts (public 86da000, c3666b6).
       const settledFrom=pkoFinished ?? (isFlipGo(t) && t.status==='completed' && !t.chip_economy ? flipFinishedLobby(db,id,uid=>rotation.isBot(uid)) : kept?.deal ? kept.players : null);
@@ -4784,6 +4803,14 @@ const server = http.createServer(async (req, res) => {
       if (ranIt) return json(res, 403, { error: ranIt });
       if (t.chip_economy) {
         if (!chipEconomyEnabled) return json(res, 409, { error: 'Cash Chips are disabled.' });
+        if (t.buyin === 0 && t.fee === 0) {
+          const body = await readBody(req);
+          // Another tab may have signed in to a different account since: the invitation was not kept for it.
+          if (body?.inviteHolder !== undefined && body.inviteHolder !== u.id) return json(res, 409, { error: 'You are signed in to another account in another tab. Reload this page to continue.' });
+          const invited = typeof body?.invite === 'string' && !!db.prepare('SELECT 1 FROM tournament_invites WHERE tournament_id=? AND token=?').get(id, body.invite);
+          if (t.owner_id !== u.id && !invited && !organizerClubs.canEnter(t.owner_id, u.id)) return json(res, 403, { error: 'This free tournament is for club members and invited players.' });
+          return json(res, 200, { ok: true, ...organizerChipEvents.enterFree({ userId: u.id, tournamentId: id }) });
+        }
         const ticket = db.prepare("SELECT id FROM organizer_chip_tickets WHERE tournament_id=? AND holder_id=? AND state='issued' ORDER BY created_at LIMIT 1").get(id, u.id);
         if (!ticket) return json(res, 409, { error: 'Buy or receive a ticket for this tournament first.' });
         return json(res, 200, { ok: true, ...organizerChipEvents.redeemTicket({ userId: u.id, ticketId: ticket.id }) });
@@ -6329,6 +6356,7 @@ const server = http.createServer(async (req, res) => {
         WHERE user_id = ? AND kind = 'daily_leaderboard' AND created_at >= datetime('now', ?) ORDER BY id DESC LIMIT 10`).all(u.id, `-${NOTICE_DAYS} days`);
       for (const row of prizes) items.push(prizeNoticeItem(row));
       for (const item of organizerClubs.outcomeNotices(u.id)) items.push(item);
+      for (const item of organizerEventNotices(u.id)) items.push(item);
       if (!dailyClaimed) items.push({ key: `bonus:daily:${new Date().toISOString().slice(0, 10)}`, kind: 'bonus', icon: '🎁', title: 'Daily freebie is ready', body: 'Claim it in the Cashier.', link: '/cashier', created_at: new Date().toISOString() });
       const read = new Set(db.prepare('SELECT item_key FROM notification_reads WHERE user_id = ?').all(u.id).map((r) => r.item_key));
       const withRead = items.map((i) => ({ ...i, read: read.has(i.key) }));

@@ -66,7 +66,7 @@ try {
   assert.equal(checkoutUrl.searchParams.get('ref'), `openpoker:user:${owner.user.id}`);
   assert.equal(checkoutUrl.searchParams.has('reference'), false);
   assert.equal(checkoutAttempt.target, '_blank');
-  assert.match(await ownerPage.$eval(funding, (node) => node.textContent), /verifies payment manually/);
+  assert.match(await ownerPage.$eval(funding, (node) => node.textContent), /A person checks each payment before the credits appear/);
   assert.equal(new URL(ownerPage.url()).origin, srv.base);
   assert.equal((await ownerPage.browser().pages()).some((page) => page.url().startsWith('https://nervixpay.live/')), false, 'Smoke must not open an external payment page.');
   await ownerPage.waitForFunction((scope) => [...document.querySelectorAll(`${scope} article`)].some((a) => a.querySelector('strong')?.textContent === 'Organizer' && a.querySelector('button') && !a.querySelector('button').disabled), {}, billing);
@@ -148,6 +148,8 @@ try {
   assert.equal(await ownerPage.$eval('input[name="host-economy"]:checked', node => node.value), 'organizer');
   await input(ownerPage, '.modal input[maxlength="60"]', 'Browser Cash Chip Cup');
   await input(ownerPage, 'input[aria-label="Maximum tournament players"]', 6);
+  assert.equal(await ownerPage.$eval('input[name="host-entry"]', node => node.checked), true, 'Free entry is the default');
+  await ownerPage.locator('label:nth-of-type(2) > input[name="host-entry"]').click();
   await click(ownerPage, '.modal-foot', 'Create tournament');
   const manager = 'section[aria-label="Tournament Manager"]';
   await ownerPage.waitForFunction(scope => document.querySelector(scope)?.textContent.includes('Browser Cash Chip Cup'), {}, manager);
