@@ -11,10 +11,16 @@ export const LIMITS = Object.freeze({
   directMessage: { limit: 20, windowMs: MINUTE },
   report: { limit: 10, windowMs: 60 * MINUTE },
   profile: { limit: 60, windowMs: MINUTE },
+  friendRequest: { limit: 20, windowMs: MINUTE },
 });
 
 // Homes, clubs and mobile carriers put many players behind one address.
 export const SOCKETS_PER_NETWORK = 100;
+// Every open tab holds one notification stream.
+export const STREAMS_PER_USER = 10;
+export const STREAMS_PER_NETWORK = 300;
+// Requests in one window. An open page sends a few a second at most; the rest is room for page loads.
+export const REQUESTS_PER_CLIENT = 300, REQUESTS_PER_NETWORK = 1500;
 const BUDGET_WINDOW_MS = 10_000;
 const MESSAGES = 100, MESSAGES_BEFORE_CLOSE = 300;
 // Joining sends the whole table to everyone at it.
@@ -46,7 +52,27 @@ export function createMessageBudget({ now = Date.now } = {}) {
   };
 }
 
-/** Counts open sockets for each network. */
+/**
+ * Counts API requests in one shared window. A signed-in player has an allowance of their own, so a busy
+ * network cannot use it up; everyone else shares their network's. The network as a whole has a ceiling too.
+ */
+export function createRequestBudget({ perClient = REQUESTS_PER_CLIENT, perNetwork = REQUESTS_PER_NETWORK, now = Date.now } = {}) {
+  let start = now();
+  const counts = new Map();
+  const count = (key) => { const n = (counts.get(key) || 0) + 1; counts.set(key, n); return n; };
+  return {
+    /** Seconds to wait, or 0 when the request may go on. `userIdOf` runs only while the network is within its ceiling. */
+    spend(network, userIdOf) {
+      if (now() - start >= BUDGET_WINDOW_MS) { start = now(); counts.clear(); }
+      const wait = () => Math.max(1, Math.ceil((start + BUDGET_WINDOW_MS - now()) / 1000));
+      if (count(`network:${network}`) > perNetwork) return wait();
+      const userId = userIdOf();
+      return count(userId ? `user:${userId}` : `visitor:${network}`) > perClient ? wait() : 0;
+    },
+  };
+}
+
+/** Counts open connections for each network. */
 export function createSocketCounter(limit = SOCKETS_PER_NETWORK) {
   const counts = new Map();
   return {

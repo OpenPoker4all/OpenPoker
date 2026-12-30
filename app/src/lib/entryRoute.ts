@@ -31,7 +31,7 @@ export function resolveEntryRoute(hash: string, pathname: string, search: string
 export function isPublicPath(tenantSubdomain: string | null, route: string): boolean {
   const [path, query] = route.split('?');
   if (path === '/' && new URLSearchParams(query).get('play') === '1') return false;
-  if (['/creators', '/organizers', '/support'].includes(path) || path.startsWith('/c/')) return true;
+  if (['/creators', '/organizers', '/organiser', '/support'].includes(path) || path.startsWith('/c/')) return true;
   return !!tenantSubdomain && (path === '' || path === '/');
 }
 

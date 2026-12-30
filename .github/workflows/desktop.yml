@@ -1,0 +1,49 @@
+name: Mac app
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'app/electron/**'
+      - 'desktop/**'
+      - .github/workflows/desktop.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and start the Mac app
+    # Releases are built and started on Apple silicon, so this one covers Intel.
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: desktop/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          cache: pnpm
+          cache-dependency-path: desktop/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      # A test signature: the Developer ID certificate stays on the release Mac.
+      - name: Build and verify for Apple silicon and Intel
+        run: node build.mjs --adhoc
+      - name: Start it without a network
+        run: node smoke.mjs out/OpenPlayers-darwin-universal/OpenPlayers.app
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-app-window
+          path: desktop/out/OpenPlayers-darwin-universal/*.png
+          if-no-files-found: warn
+          retention-days: 7

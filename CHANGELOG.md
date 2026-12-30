@@ -14,6 +14,18 @@
   still be turned into service credits.
 - **Operators:** both are off after this upgrade. `GGPOKER_PAID_CLUB_ENTRY=on` and `GGPOKER_DIAMONDS=on` turn them back on.
 
+## Fair use of a busy server
+
+- **One player or network can no longer slow the tables for everyone.** API requests, open notification streams and
+  saved notes have generous limits, and a connection that stops reading is closed; the app reconnects by itself.
+- **My hands matches the table.** A losing hand that was not shown stays unnamed there too.
+- **Friend requests are announced once,** and the friends list no longer carries account IDs.
+- **Last Longer bets follow the tournament entry.** Unregistering returns the stake and
+  leaves the bet at once, also when an event starts late.
+- **A busy database no longer interrupts the games** when the server saves its release statistics.
+- **For operators:** behind a proxy, set `GGPOKER_TRUST_PROXY` and `GGPOKER_TRUSTED_PROXY_IPS` as before, so that each
+  player is counted under their own address. No migration is needed.
+
 ## Back at the table sooner
 
 - **A lost connection costs less time.** When everyone drops at once, for example after a network fault, the server now
@@ -33,6 +45,15 @@
   come with the player app.
 - **A short stack gets one clear Max button** instead of three bet shortcuts that all meant all-in.
 - **The open chat stays off the board** on the smallest phones, and a neighbour's bet no longer covers your hand's name.
+
+## A Mac app for players
+
+- **A download made for players.** The new Mac app opens the live site directly, on Apple silicon and Intel. It
+  carries no game server or demo accounts and cannot use the camera, microphone or location.
+- **It keeps itself up to date.** A new version downloads in the background. Press Update, or it installs the next time
+  you open the app. It never interrupts a hand.
+- **No more blank window.** Without a connection the app says so, keeps trying and opens by itself.
+- **Operators can build their own** with their name, site and certificate. See `desktop/README.md`.
 
 ## Safer table links
 
@@ -64,6 +85,22 @@
 - **On a computer, the club page uses the whole window** instead of a narrow strip, and scrolls at its edge.
 - **Each Organizer section opens on its own content.** The first-game checklist stays on Overview, with one line about
   the next step elsewhere. Transfer forms have clear labels.
+
+## Free events for your club
+
+- **Free entry.** A club tournament can now cost its players nothing. Members and invited players register from the
+  event, without Cash Chips or a ticket. New organizer tournaments start with free entry selected.
+- **Members see their club's tournaments** in the lobby and on the club page, before they hold any chips.
+- **Bounty events pay out again.** A club tournament with bounties or mystery bounties used to stop at the first
+  knockout.
+- **Results stay.** The organizer finds the final standings of a finished event under Games.
+- **An early warning.** You are told when your service credits do not cover an event's player fees.
+- **See the offer first.** The Organizer page shows what a club includes and what it costs before you sign up, in every
+  app language. The first steps are shorter and follow your progress.
+
+**After upgrading:** nothing to run. The server creates the `organizer_event_places` table by itself. Final standings are
+kept for club events that finish after the upgrade. Approved members start to see their club's private Cash Chip
+tournaments, so tell your members if you used to hide one.
 
 ## Your first hosted game, in your language
 

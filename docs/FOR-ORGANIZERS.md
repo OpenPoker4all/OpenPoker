@@ -20,7 +20,8 @@ and chips. OpenPlayers hosts the software, and you decide who joins and what is 
 
 ## Start a club
 
-1. **Explore first.** Sign in and open **Organizer**. Looking around costs nothing.
+1. **Explore first.** Open **Organizer**. Without an account you see what a club includes and the
+   current prices. Looking around costs nothing.
 2. **Add service credits** in **Payments**. Pay the exact amount shown, and keep the order
    reference and receipt. Credits appear after the payment has been verified, not when you
    return from checkout.
@@ -28,8 +29,11 @@ and chips. OpenPlayers hosts the software, and you decide who joins and what is 
    you turn on monthly renewal.
 4. **Set up your club** in **Members**: name, description and entry policy.
 5. **Host a game** in **Games**. The form shows the fee before you confirm.
-6. **Welcome your players.** Approve their requests, then send Cash Chips or tickets in
-   **Transfers**. Check the player's account ID before sending.
+6. **Welcome your players.** Approve their requests and share the event's invite link. A tournament
+   with free entry needs nothing else: members and invited players register from its lobby. For
+   games played with Cash Chips, send chips or tickets in **Transfers**, and check the player's
+   account ID before sending.
+7. **Read the result.** A finished tournament shows its final standings in **Games**.
 
 ![Games tab with buttons to create a cash table, a tournament or a Spin and Go](images/organizer-games.webp)
 

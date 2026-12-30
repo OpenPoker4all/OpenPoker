@@ -12,7 +12,8 @@ const validateCurrency = (value) => { value = short(value, 'paymentCurrency', 24
 const validatePaymentText = (value, name, max) => { value = short(value, name, max); if (/[\u0000-\u001f\u007f]/.test(value)) fail(`Invalid ${name}.`); return value; };
 function transaction(db, fn) { if (db.isTransaction) return fn(); db.exec('BEGIN IMMEDIATE'); try { const value = fn(); db.exec('COMMIT'); return value; } catch (error) { db.exec('ROLLBACK'); throw error; } }
 
-export function createOrganizerChipEvents({ db, chips, now = Date.now }) {
+/** `clubAccess` builds the SQL that is true for a club's members, so they see its events before holding any chips. */
+export function createOrganizerChipEvents({ db, chips, now = Date.now, clubAccess = () => '0' }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS organizer_chip_tickets (
       id TEXT PRIMARY KEY, organizer_id INTEGER NOT NULL, tournament_id TEXT NOT NULL, holder_id INTEGER NOT NULL,
@@ -64,9 +65,28 @@ export function createOrganizerChipEvents({ db, chips, now = Date.now }) {
     return target;
   };
 
+  // A free club event moves no chips. Its entry is still a ticket, already redeemed and priced at zero, so the
+  // start, the results and a cancellation go on counting entrants the way they do for every club event.
+  const isFree = (event) => event.buyin === 0 && event.fee === 0;
+  const moveTicketPrice = (row, details) => { if (row.price > 0) chips.moveInTransaction({ organizerId: row.organizer_id, amount: row.price, ...details }); };
+  /** The caller has checked that this player may enter: the owner, a club member or an invited player. */
+  const enterFree = ({ userId, tournamentId }) => transaction(db, () => {
+    active(userId); const event = tournament(tournamentId);
+    if (!eligible(event) || db.prepare('SELECT 1 FROM organizer_chip_event_states WHERE tournament_id=?').get(event.id)) fail('Registration is closed.', 409, 'event_not_eligible');
+    if (!isFree(event)) fail('This tournament needs a ticket.', 409, 'ticket_required');
+    if (db.prepare('SELECT 1 FROM tourney_regs WHERE tournament_id=? AND user_id=?').get(event.id, userId)) fail('User is already registered.', 409, 'already_registered');
+    if (db.prepare('SELECT COUNT(*) n FROM tourney_regs WHERE tournament_id=?').get(event.id).n >= event.max_players) fail('Tournament is full.', 409, 'event_full');
+    const id = randomUUID();
+    db.prepare("INSERT INTO organizer_chip_tickets(id,organizer_id,tournament_id,holder_id,buyin,fee,price,starting_stack,state,created_at,updated_at,redemptions) VALUES (?,?,?,?,0,0,0,?,'redeemed',?,?,1)").run(id, event.owner_id, event.id, userId, integer(event.starting_stack, 'starting_stack'), stamp(), stamp());
+    db.prepare('INSERT INTO tourney_regs(tournament_id,user_id) VALUES (?,?)').run(event.id, userId);
+    db.prepare('UPDATE tournaments SET entrants=entrants+1 WHERE id=?').run(event.id);
+    return { id, tournament_id: event.id, replayed: false };
+  });
+
   const issueTicket = ({ userId, tournamentId, idempotencyKey }) => transaction(db, () => {
     active(userId); const payload = String(tournamentId), old = op(userId, idempotencyKey, 'ticket_issue', payload); if (old) return old;
     const event = tournament(tournamentId); if (!eligible(event)) fail('Eligible private organizer tournament required.', 409, 'event_not_eligible');
+    if (isFree(event)) fail('This tournament is free. Register without a ticket.', 409, 'ticket_not_needed');
     chips.assertSessionCreditUnlocked(event.owner_id, userId);
     if (String(event.mode || 'STANDARD') === 'SATELLITE' && !satelliteTarget(event)) fail('Satellite target is not available.', 409, 'satellite_target_invalid');
     const buyin = integer(event.buyin, 'buyin'), fee = nonnegative(event.fee, 'fee'), price = buyin + fee, id = randomUUID();
@@ -103,9 +123,11 @@ export function createOrganizerChipEvents({ db, chips, now = Date.now }) {
     chips.assertSessionCreditUnlocked(row.organizer_id, userId);
     const event = tournament(row.tournament_id); if (row.state !== 'redeemed' || event?.status !== 'registering' || db.prepare('SELECT 1 FROM organizer_chip_event_states WHERE tournament_id=?').get(event?.id)) fail('Ticket cannot be restored after the event starts.', 409, 'ticket_not_restorable');
     if (!db.prepare('SELECT 1 FROM tourney_regs WHERE tournament_id=? AND user_id=?').get(event.id, userId)) fail('Registration not found.', 409, 'registration_not_found');
-    chips.moveInTransaction({ organizerId: row.organizer_id, from: `event:${event.id}`, to: `ticket:${row.id}`, amount: row.price, kind: 'ticket_unregister', reference: `ticket:${row.id}:unregister:${row.redemptions}` });
+    moveTicketPrice(row, { from: `event:${event.id}`, to: `ticket:${row.id}`, kind: 'ticket_unregister', reference: `ticket:${row.id}:unregister:${row.redemptions}` });
     db.prepare('DELETE FROM tourney_regs WHERE tournament_id=? AND user_id=?').run(event.id, userId); db.prepare('UPDATE tournaments SET entrants=MAX(0,entrants-1) WHERE id=?').run(event.id);
-    db.prepare("UPDATE organizer_chip_tickets SET state='issued',updated_at=? WHERE id=?").run(stamp(), row.id); return { id: row.id, state: 'issued' };
+    // A free entry leaves no ticket behind to pass on: registering again makes a new one.
+    const state = row.price > 0 ? 'issued' : 'refunded';
+    db.prepare('UPDATE organizer_chip_tickets SET state=?,updated_at=? WHERE id=?').run(state, stamp(), row.id); return { id: row.id, state };
   });
   const startEvent = ({ organizerId, tournamentId, excludeUserIds = null }) => transaction(db, () => {
     active(organizerId); const event = tournament(tournamentId); if (!event || event.owner_id !== organizerId || event.private !== 1 || event.chip_economy !== 1 || event.enabled !== 1) fail('Organizer event not found.', 404, 'event_not_found');
@@ -128,7 +150,7 @@ export function createOrganizerChipEvents({ db, chips, now = Date.now }) {
     if (excluded?.size) {
       for (const row of db.prepare("SELECT * FROM organizer_chip_tickets WHERE organizer_id=? AND tournament_id=? AND state='redeemed'").all(organizerId, event.id)) {
         if (!excluded.has(row.holder_id)) continue;
-        chips.moveInTransaction({ organizerId, from: `event:${event.id}`, to: `wallet:${row.holder_id}`, amount: row.price, kind: 'ticket_start_refund', reference: `ticket:${row.id}:start-refund` });
+        moveTicketPrice(row, { from: `event:${event.id}`, to: `wallet:${row.holder_id}`, kind: 'ticket_start_refund', reference: `ticket:${row.id}:start-refund` });
         db.prepare('DELETE FROM tourney_regs WHERE tournament_id=? AND user_id=?').run(event.id, row.holder_id);
         db.prepare('UPDATE tournaments SET entrants=MAX(0,entrants-1) WHERE id=?').run(event.id);
         db.prepare("UPDATE organizer_chip_tickets SET state='refunded',updated_at=? WHERE id=?").run(stamp(), row.id);
@@ -296,7 +318,7 @@ export function createOrganizerChipEvents({ db, chips, now = Date.now }) {
     if (!event || event.chip_economy !== 1 || event.status !== 'registering' || event.owner_id !== organizerId || state) fail('Only an unstarted organizer event without payouts can be cancelled.', 409, 'event_not_cancellable');
     const rows = db.prepare("SELECT * FROM organizer_chip_tickets WHERE organizer_id=? AND tournament_id=? AND state IN ('issued','redeemed')").all(organizerId, event.id);
     for (const row of rows) {
-      chips.moveInTransaction({ organizerId, from: row.state === 'issued' ? `ticket:${row.id}` : `event:${event.id}`, to: `wallet:${row.holder_id}`, amount: row.price, kind: 'event_cancel_refund', reference: `ticket:${row.id}:cancel` });
+      moveTicketPrice(row, { from: row.state === 'issued' ? `ticket:${row.id}` : `event:${event.id}`, to: `wallet:${row.holder_id}`, kind: 'event_cancel_refund', reference: `ticket:${row.id}:cancel` });
       if (row.state === 'redeemed') db.prepare('DELETE FROM tourney_regs WHERE tournament_id=? AND user_id=?').run(event.id, row.holder_id);
       db.prepare("UPDATE organizer_chip_tickets SET state='refunded',updated_at=? WHERE id=?").run(stamp(), row.id);
     }
@@ -401,10 +423,11 @@ export function createOrganizerChipEvents({ db, chips, now = Date.now }) {
     if (userId == null) return [];
     integer(userId, 'userId');
     return db.prepare(`SELECT DISTINCT t.* FROM tournaments t
-      LEFT JOIN organizer_chip_tickets k ON k.tournament_id=t.id AND k.holder_id=?
+      LEFT JOIN organizer_chip_tickets k ON k.tournament_id=t.id AND k.holder_id=?1
       WHERE t.private=1 AND t.chip_economy=1 AND t.enabled=1 AND t.owner_id IS NOT NULL AND t.status='registering'
-      AND (t.owner_id=? OR k.id IS NOT NULL OR EXISTS (SELECT 1 FROM organizer_chip_accounts a WHERE a.organizer_id=t.owner_id AND a.account_key=printf('wallet:%d',?) AND a.balance>0))
-      AND (t.start_at>? OR k.id IS NOT NULL) ORDER BY t.start_at`).all(userId, userId, userId, stamp());
+      AND (t.owner_id=?1 OR k.id IS NOT NULL OR ${clubAccess('t.owner_id', '?1', '?2')}
+        OR EXISTS (SELECT 1 FROM organizer_chip_accounts a WHERE a.organizer_id=t.owner_id AND a.account_key=printf('wallet:%d',?1) AND a.balance>0))
+      AND (t.start_at>?2 OR k.id IS NOT NULL) ORDER BY t.start_at`).all(userId, stamp());
   };
-  return { atomic: (fn) => transaction(db, fn), satelliteTarget, resolveEvent, resolveBuyback, issueTicket, transferTicket, redeemTicket, unregisterTicket, startEvent, purchaseReloadTicket, award, awardTargetSeat, escrowBalance, awardBounty, burnRemainder, cancelEvent, requestBuyback, acceptBuyback, reportBuyback, confirmBuyback, cancelBuyback: (args) => refundBuyback({ ...args, action: 'cancel' }), rejectBuyback: (args) => refundBuyback({ ...args, action: 'reject' }), list, eligibleTournaments };
+  return { atomic: (fn) => transaction(db, fn), satelliteTarget, resolveEvent, resolveBuyback, enterFree, issueTicket, transferTicket, redeemTicket, unregisterTicket, startEvent, purchaseReloadTicket, award, awardTargetSeat, escrowBalance, awardBounty, burnRemainder, cancelEvent, requestBuyback, acceptBuyback, reportBuyback, confirmBuyback, cancelBuyback: (args) => refundBuyback({ ...args, action: 'cancel' }), rejectBuyback: (args) => refundBuyback({ ...args, action: 'reject' }), list, eligibleTournaments };
 }
