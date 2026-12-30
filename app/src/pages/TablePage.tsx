@@ -186,8 +186,7 @@ const heroMarkers = (handHalf: number, scale: number, centreScale: number) => ({
 /** Bet, dealer and blind marker distances drawn for seats at scale 1, moved out with larger seats. */
 const scaledReach = <T extends Record<string, number>>(reach: T, scale: number): T =>
   Object.fromEntries(Object.entries(reach).map(([key, px]) => [key, Math.round(px * scale)])) as T;
-/** Time for the leave message to reach the server before a table's own window closes. */
-const LEAVE_SEND_MS = 150;
+const LEAVE_TIMEOUT_MS = 5000;
 const HOTKEY_HINT_KEYS = ['ggpoker.hotkeyHints'];
 const HOTKEY_MAP_KEYS = [HOTKEYS_KEY];
 const STACK_MODE_KEYS = ['ggpoker.stackMode'];
@@ -217,8 +216,17 @@ const botFace = (nick?: string | null) => {
 /** Set once any table was opened, so only the address the page was loaded on counts as a link. */
 let enteredTable = false;
 
-export function TablePage({ tableId, minimized, onBrowse, onMove }: { tableId: string; minimized: boolean; onMove: () => void; onBrowse: (path: string) => void }) {
+export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { onTurn: (id: string, name: string | null) => void; tableId: string; minimized: boolean; onMove: (next?: string) => void; onBrowse: (path: string) => void }) {
   useHoldTips();
+  // Socket events and exit acknowledgments can arrive after a switch to another table.
+  const parkedRef = useRef(minimized);
+  parkedRef.current = minimized;
+  function followMove(next: string, stack: number) {
+    clearSeatedHere(tableId);
+    markSeatedHere(next);
+    if (parkedRef.current) onMove(next);
+    else navigate(`/table/${next}?buyin=${stack || 0}`);
+  }
   const { user, navigate, toast, setOpeningTable, refreshUser, route } = useApp();
   const [state, setState] = useState<TableState | null>(null);
   const [connected, setConnected] = useState(false);
@@ -240,6 +248,8 @@ export function TablePage({ tableId, minimized, onBrowse, onMove }: { tableId: s
   const [fx, setFx] = useState<{ id: number; seat: number; amount: number }[]>([]);
   const [winFx, setWinFx] = useState<{ id: number; amount: number; nick: string } | null>(null);
   const [cashDrop, setCashDrop] = useState<CashDropEvent | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const ready = connected && stateIsCurrent;
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [spinShow, setSpinShow] = useState(false);
   const [spinWin, setSpinWin] = useState<any>(null);
@@ -331,7 +341,7 @@ export function TablePage({ tableId, minimized, onBrowse, onMove }: { tableId: s
   };
   const confirmBets = bettingOptions.confirm === 'always';
   const [proposal, setPendingBet] = useState<{ action: 'raise' | 'allin'; amount: number; handNo: number; turnNo: number } | null>(null);
-  const pendingBet = proposal && state && proposal.handNo === state.handNo && proposal.turnNo === state.turnNo ? proposal : null;
+  const pendingBet = ready && proposal && state && proposal.handNo === state.handNo && proposal.turnNo === state.turnNo ? proposal : null;
   const actionBarRef = useRef<HTMLDivElement | null>(null);
   const [squeezeWanted, setSqueezeWanted] = useState(() => localStorage.getItem('openpoker.revealAnimation') !== '0');
   const [squeezeAccess, setSqueezeAccess] = useState<{ table: string; allowed: boolean } | null>(null);
@@ -529,7 +539,7 @@ export function TablePage({ tableId, minimized, onBrowse, onMove }: { tableId: s
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
   }, []);
-  const query = new URLSearchParams(window.location.hash.split('?')[1] || '');
+  const query = new URLSearchParams(minimized ? 'resume=1' : window.location.hash.split('?')[1] || '');
   const buyin = Number(query.get('buyin') || 0);
   const observe = query.get('observe') === '1';
   const seatParam = query.get('seat');
@@ -566,7 +576,7 @@ export function TablePage({ tableId, minimized, onBrowse, onMove }: { tableId: s
       const params = new URLSearchParams(search);
       // A login on another device has no tab memory. Never buy in if the seat expired in transit.
       const rejoin = params.get('resume') === '1' || everJoined.current || wasSeatedHere(tableId) || fromLink.current;
-      const intent = params.get('spinEntry');
+      const intent = route === '#/table/' + tableId ? params.get('spinEntry') : null;
       let spinInsurance = false;
       if (intent) {
         params.delete('spinEntry');
@@ -618,7 +628,10 @@ export function TablePage({ tableId, minimized, onBrowse, onMove }: { tableId: s
         leftTable.current = false;
         if (!msg.observe) { markSeatedHere(tableId); rememberRecentTable(tableId, msg.userId); }
         setMySeat(msg.seat);
-        if (msg.observe) setObserving(true); else {
+        if (msg.observe) {
+          setObserving(true);
+          if (parkedRef.current) onMove();
+        } else {
           setObserving(false);
           // Keep the seat's auto-muck preference in sync with this device.
           ws.send(JSON.stringify({ type: 'option', tableId, autoMuck }));
@@ -641,10 +654,7 @@ export function TablePage({ tableId, minimized, onBrowse, onMove }: { tableId: s
       } else if (msg.type === 'rush_move') {
         toast({ kind: 'info', title: 'Fast Fold', body: 'New table, same stack.' });
         // The seat moved: the next join is a rejoin there (never a fresh buy-in), not here.
-        onMove();
-        clearSeatedHere(tableId);
-        markSeatedHere(msg.tableId);
-        navigate(`/table/${msg.tableId}?buyin=${msg.stack || 0}`);
+        followMove(msg.tableId, msg.stack);
       } else if (msg.type === 'table_move') {
         // A tournament flight balanced or broke: the stack travels, the view follows.
         const where = msg.index ? `table ${msg.index}` : 'the next table';
@@ -653,9 +663,8 @@ export function TablePage({ tableId, minimized, onBrowse, onMove }: { tableId: s
           title: msg.reason === 'break' ? 'Table break' : 'Tables balanced',
           body: `Moving to ${where} — your stack comes with you.`,
         });
-        onMove();
-        navigate(`/table/${msg.tableId}?buyin=${msg.stack || 0}`);
-      } else if (msg.type === 'table_break') {
+        followMove(msg.tableId, msg.stack);
+      } else if (msg.type === 'table_break' || (msg.type === 'event' && msg.event?.type === 'table_break')) {
         const tournamentId = stateRef.current?.tournament?.id;
         // `observe` comes from the URL, so it is stable inside this closure.
         if (observe && tournamentId) {
@@ -663,7 +672,7 @@ export function TablePage({ tableId, minimized, onBrowse, onMove }: { tableId: s
           fetch(`/api/tournaments/${encodeURIComponent(tournamentId)}/watch`, { headers: { authorization: `Bearer ${getToken()}` } })
             .then((r) => r.json())
             .then((r) => {
-              if (!r.tableId || r.tableId === tableId) return;
+              if (wsRef.current !== ws || !r.tableId || r.tableId === tableId) return;
               toast({ kind: 'info', title: 'Table break', body: 'Following the field to the next table.' });
               navigate(`/table/${r.tableId}?observe=1`);
             })
@@ -888,6 +897,7 @@ export function TablePage({ tableId, minimized, onBrowse, onMove }: { tableId: s
         if(Number(evt.amount)>0)setBountyReveals(q=>[...q,{id:fxId.current++,winnerNick:evt.winnerNick,bustedNick:evt.bustedNick,amount:evt.amount,valueLabel,unitLabel,mystery:!!evt.mystery,big:!!evt.bigPrize}]);
       }
     } else if (evt.type === 'tourney_payout') {
+      if (Number(evt.id) === user?.id) void refreshUser();
       toast({ kind: 'reward', ...finishToast(evt, (n) => finishMoneyText(stateRef.current, evt, n)) });
       sound.play('coin');
       // Any paid place gets the finish presentation with its real place and amount.
@@ -896,6 +906,7 @@ export function TablePage({ tableId, minimized, onBrowse, onMove }: { tableId: s
         setTourneyWin({ ...evt, prize: evt.payout, tableName: stateRef.current?.name || '' });
       }
     } else if (evt.type === 'tourney_win') {
+      if (Number(evt.id) === user?.id) void refreshUser();
       if (!evt.ticket) setFxEffect('win_effect');
       // Keep the hero's own paid-place presentation if it is already showing.
       setTourneyWin((prev: any) => (prev && prev.place > 1 ? prev : evt));
@@ -946,7 +957,8 @@ export function TablePage({ tableId, minimized, onBrowse, onMove }: { tableId: s
         leftTable.current = true;
         clearSeatedHere(tableId);
         toast({ kind: 'info', title: 'Left the table', body: 'The hand is over: your chips went back to your balance.' });
-        navigate('/');
+        if (parkedRef.current) onMove();
+        else navigate('/');
       }
     } else if (evt.type === 'sit_out_expired') {
       if (evt.playerId === user?.id) toast({ kind: 'info', title: 'Seat released', body: 'You have been removed from your seat: your sit-out time ran out.' });
@@ -1023,7 +1035,7 @@ export function TablePage({ tableId, minimized, onBrowse, onMove }: { tableId: s
   const canTakeSeat = !me && !!state && !state.tournament && !state.spin;
   // A successful reload makes the bust offer stale.
   useEffect(() => { if ((me?.stack || 0) > 0) setRebuyOffer(null); }, [me?.stack]);
-  const myTurn = !!(state && me && state.actor === me.id);
+  const myTurn = ready && !leaving && !!(state && me && state.actor === me.id);
   useEffect(() => { if (myTurn) setOptionsOpen(false); }, [myTurn]);
   const tbUsed = (state?.timeBankUsed || []).includes(Number(me?.id));
   const tbCards = me?.timeBankCards ?? 0;
@@ -1093,10 +1105,10 @@ export function TablePage({ tableId, minimized, onBrowse, onMove }: { tableId: s
   const sitOutNext = !!me?.sitOutNext;
   const canRabbit = !!me?.inHand && state?.street === 'ended' && (state?.board?.length || 0) < 5;
   const facingShove = !!state?.players.some((p) => !p.empty && !p.isMe && p.allIn && !p.folded);
-  const canPreAct = !!(state && me && !myTurn && me.inHand && !me.folded && !me.allIn && !sittingOut
+  const canPreAct = !!(state && me && !myTurn && me.inHand && !me.folded && !me.allIn && !sittingOut && ready && !leaving
     && ['preflop', 'flop', 'turn', 'river'].includes(state.street) && !state.allInOrFold);
 
-  useEffect(() => { setPreAction(null); }, [state?.handNo]);
+  useEffect(() => { setPreAction(null); }, [state?.handNo, connected]);
   // A queued call is only valid for the price it was queued at.
   useEffect(() => {
     if (preAction && !keepPreAction(preAction, toCall)) setPreAction(null);
@@ -1148,7 +1160,7 @@ export function TablePage({ tableId, minimized, onBrowse, onMove }: { tableId: s
   const closeReport = () => { setReportOpen(false); setChatReport(null); };
 
   const act = (action: string, amount = 0) => {
-    if (!myTurn || !state) return;
+    if (!myTurn || !state || wsRef.current?.readyState !== WebSocket.OPEN) return;
     const voices: Record<string, string> = { fold: 'voiceFold', check: 'voiceCheck', call: 'voiceCall', raise: 'voiceRaise', bet: 'voiceBet', allin: 'voiceAllIn' };
     const voice = voices[action];
     if (voice) setTimeout(() => sound.play(voice as any, { volume: .6 }), 120);
@@ -1198,14 +1210,41 @@ export function TablePage({ tableId, minimized, onBrowse, onMove }: { tableId: s
     else navigate(destination);
   };
 
-  const leave = () => {
-    send({ type: 'leave_table' });
+  const leave = async () => {
+    const ws = wsRef.current;
+    if (!ready || leaving || ws?.readyState !== WebSocket.OPEN) return;
+    setLeaving(true);
+    const confirmed = await new Promise<boolean>(resolve => {
+      const finish = (ok: boolean) => {
+        window.clearTimeout(timer);
+        ws.removeEventListener('message', receive);
+        ws.removeEventListener('close', interrupted);
+        resolve(ok);
+      };
+      const interrupted = () => finish(false);
+      const receive = (event: MessageEvent) => {
+        let msg;
+        try { msg = JSON.parse(event.data); } catch { return; }
+        if (msg.type === 'table_left' && msg.tableId === tableId) finish(true);
+      };
+      const timer = window.setTimeout(() => { finish(false); ws.close(); }, LEAVE_TIMEOUT_MS);
+      ws.addEventListener('message', receive);
+      ws.addEventListener('close', interrupted);
+      ws.send(JSON.stringify({ type: 'leave_table', tableId, acknowledge: true }));
+    });
+    setLeaving(false);
+    if (wsRef.current !== ws) return;
+    if (!confirmed) {
+      toast({ kind: 'error', title: 'Exit not confirmed', body: 'Check your seat after reconnecting.' });
+      return;
+    }
     everJoined.current = false;
     leftTable.current = true;
     clearSeatedHere(tableId);
     sound.play('click');
+    if (parkedRef.current) return onMove();
     // A table in its own window closes with the seat; the lobby window it came from is still open.
-    if (openedByAnotherWindow()) window.setTimeout(() => window.close(), LEAVE_SEND_MS);
+    if (openedByAnotherWindow()) window.close();
     // The lobby window stays open: table windows opened from it are its children and close with it.
     else navigate('/');
   };
@@ -1228,6 +1267,11 @@ export function TablePage({ tableId, minimized, onBrowse, onMove }: { tableId: s
     reportTableTurn(needsPlayer);
     return () => { if (needsPlayer) reportTableTurn(false); };
   }, [needsPlayer]);
+  useEffect(() => {
+    if (!minimized || !needsPlayer || observing) return;
+    onTurn(tableId, state?.name || tableId);
+    return () => onTurn(tableId, null);
+  }, [minimized, needsPlayer, observing, onTurn, tableId, state?.name]);
   useEffect(() => {
     // Never unmount a different foreground table to interrupt another hand.
     if (!minimized || !needsPlayer || observing || route.startsWith('/table/')) return;
@@ -1632,6 +1676,7 @@ export function TablePage({ tableId, minimized, onBrowse, onMove }: { tableId: s
     if (amount > 0) send({ type: 'remove_chips', amount, key: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}` });
     setRemoveOpen(false);
   };
+  const prizeKind = state?.walletKind === 'organizer_chips' ? 'organizer_chips' : tableAmountKind(state);
   const myTurnNow = !!me?.isMe && state?.street !== 'ended';
   useEffect(() => {
     if (!state || !myTurnNow) { timerWarnRef.current = ''; return; }
@@ -1656,10 +1701,11 @@ export function TablePage({ tableId, minimized, onBrowse, onMove }: { tableId: s
   return (
     <div ref={tableRef} onWheel={onShuffleWheel} className={`table-screen theme-${theme.toLowerCase()}${state?.tournament ? ' table-tournament' : ''}${fourColor ? ' four-color' : ''}${animOff ? ' anim-off' : ''} layout-${buttonLayout} cards-${cardAnim} back-skin-${cardBack} front-${cardFront} room-bg-${roomBg}${myTurn ? ' my-turn' : ''}`} style={{ '--deal-speed': `${[0,.7,.58,.42,.32,.25][dealSpeed]}s` } as React.CSSProperties}>
       {stage.mode === 'portrait' && <BrowserSurface panel />}
+      {state && !ready && <div role="status" className="seat-offline">Reconnecting… Actions paused</div>}
       <div className="table-topbar">
         <WindowControls onClose={closeWindow} />
         <span className={state?.tournament ? 'name tt-title-name' : 'name'}>{playName(state?.name) || 'Table'}</span>
-        {state?.tournament && <span className="name tt-title-line">{tableTitleLine({ name: state.name || 'Table', buyin: state.tournament.buyin, fee: state.tournament.fee, sb: state.sb, bb: state.bb, tableIndex: state.tournament.tableIndex }, tableAmountKind(state), playMoney)}</span>}
+        {state?.tournament && <span className="name tt-title-line">{tableTitleLine({ name: state.name || 'Table', buyin: state.tournament.buyin, fee: state.tournament.fee, sb: state.sb, bb: state.bb, tableIndex: state.tournament.tableIndex }, prizeKind, playMoney)}</span>}
         <span className="pill">{state ? `${state.seats}-max` : ''}</span>
         <span className={state?.tournament ? 'pill tt-title-dup' : 'pill'}>Blinds {state ? (state.tournament ? `${state.sb}/${state.bb}` : `${playMoney(state.sb)}/${playMoney(state.bb)}`) : ''}</span>
         <span className="pill">Hand #{state?.handNo ?? '-'}</span>
@@ -1669,7 +1715,7 @@ export function TablePage({ tableId, minimized, onBrowse, onMove }: { tableId: s
             : <span className="pill" title="Cash-table rake is burned on every raked pot after the flop">Rake {state.rakePercent}% burned · Cap {Math.max(1, Math.round(state.rakeCap / 100)).toLocaleString(appLocale())} Play/hand</span>
         )}
         {state?.spin && (state.spin.payoutModel === 'pooled' ? <span className="pill" style={{ color: '#ffd98a' }}>Pooled prize {cashChips(state.spin.prize || (state.spin.entryTotal || 0) - (state.spin.rakeAmount || 0))} · Rake {state.spin.rakePercent}%</span> : state.spin.multiplier ? <span className="pill" style={{ color: '#ffd98a' }}>Spin {state.spin.multiplier}x · {spinChips(state.spin.prize)}</span> : null)}
-        {state?.tournament && <span className={state.tournament.mysteryBattleStage ? 'pill' : 'pill tt-topbar-status'} style={{ color: '#ffd98a' }}>{state.tournament.mysteryBattleStage ? ({rush:'Rush',shootout:'Last-seat shootout',final:'Final table'} as Record<string,string>)[state.tournament.mysteryBattleStage]+' · ' : ''}Level {state.tournament.level}{state.tournament.nextBlindAt ? ` · ${Math.max(0, Math.floor((state.tournament.nextBlindAt - now) / 1000 / 60))}m ${Math.max(0, Math.floor((state.tournament.nextBlindAt - now) / 1000) % 60).toString().padStart(2, '0')}s` : ''}{freerollWithoutPool(state.tournament, state.tournament.prizePool) ? '' : ` · Prize ${tablePrizeText(state.tournament, tableAmountKind(state), playMoney)}`}</span>}
+        {state?.tournament && <span className={state.tournament.mysteryBattleStage ? 'pill' : 'pill tt-topbar-status'} style={{ color: '#ffd98a' }}>{state.tournament.mysteryBattleStage ? ({rush:'Rush',shootout:'Last-seat shootout',final:'Final table'} as Record<string,string>)[state.tournament.mysteryBattleStage]+' · ' : ''}Level {state.tournament.level}{state.tournament.nextBlindAt ? ` · ${Math.max(0, Math.floor((state.tournament.nextBlindAt - now) / 1000 / 60))}m ${Math.max(0, Math.floor((state.tournament.nextBlindAt - now) / 1000) % 60).toString().padStart(2, '0')}s` : ''}{freerollWithoutPool(state.tournament, state.tournament.prizePool) ? '' : ` · Prize ${tablePrizeText(state.tournament, prizeKind, playMoney)}`}</span>}
         {state?.tournament && (state.tournament.tables || 1) > 1 && (
           <span className="pill tt-title-dup" style={{ color: '#ffd98a' }}>
             Table {state.tournament.tableIndex || 1}/{state.tournament.tables}
@@ -1728,7 +1774,7 @@ export function TablePage({ tableId, minimized, onBrowse, onMove }: { tableId: s
         <DailyLeaderboardRibbon tableId={tableId} stake={`${playMoney(state.sb)}/${playMoney(state.bb)}`} refreshKey={vpipHand} />
       )}
 
-      {stage.mode !== 'portrait' && state && hudTournament && <TournamentHud walletKind={tableAmountKind(state)} tournament={hudTournament} sb={state.sb} bb={state.bb} ante={state.ante} />}
+      {stage.mode !== 'portrait' && state && hudTournament && <TournamentHud walletKind={prizeKind} tournament={hudTournament} sb={state.sb} bb={state.bb} ante={state.ante} />}
 
       {!organizerChips && cashDrop && <CashDropBanner drop={cashDrop} />}
 
@@ -1812,7 +1858,7 @@ export function TablePage({ tableId, minimized, onBrowse, onMove }: { tableId: s
           me={me}
           seats={state.players || []}
           userId={user.id}
-          walletKind={tableAmountKind(state)}
+          walletKind={prizeKind}
           serverNow={serverNow}
           onNotice={(title, body, kind = 'info') => toast({ kind, title, body })}
         />
@@ -1865,9 +1911,9 @@ export function TablePage({ tableId, minimized, onBrowse, onMove }: { tableId: s
       {stage.mode === 'portrait' && <PhoneRail />}
       <div className="felt" />
       {state?.tournament && <BreakCard breakUntil={state.tournament.breakUntil} level={state.tournament.level} sb={state.sb} bb={state.bb} />}
-      {state?.tournament && <BreakLeaderboard tournamentId={state.tournament.id ?? undefined} breakUntil={state.tournament.breakUntil} bb={state.bb} walletKind={tableAmountKind(state)}
+      {state?.tournament && <BreakLeaderboard tournamentId={state.tournament.id ?? undefined} breakUntil={state.tournament.breakUntil} bb={state.bb} walletKind={prizeKind}
         bounty={(state.tournament.bounty || 0) > 0} myId={user?.id ?? state.players.find((p) => p && !p.empty && p.isMe)?.id} />}
-      {stage.mode === 'portrait' && state && hudTournament && <TournamentHud walletKind={tableAmountKind(state)} tournament={hudTournament} sb={state.sb} bb={state.bb} ante={state.ante} />}
+      {stage.mode === 'portrait' && state && hudTournament && <TournamentHud walletKind={prizeKind} tournament={hudTournament} sb={state.sb} bb={state.bb} ante={state.ante} />}
       <div className="table-watermark stage-mark" aria-hidden="true"><b>OpenPlayers</b><span>{playName(state?.name)}</span></div>
       <div className={`table-center${(state?.boards?.length ?? 0) > 1 ? ' multi-board-center' : ''}`}>
         <div className="pot-stack">
@@ -2580,7 +2626,8 @@ export function TablePage({ tableId, minimized, onBrowse, onMove }: { tableId: s
             </div>
             <div className="modal-foot">
               <button className="btn btn-dark" onClick={() => setConfirmLeave(false)}>Stay</button>
-              <button className="btn btn-red" onClick={leave}>Leave table</button>
+              {!ready && <span role="status">Reconnect before leaving.</span>}
+              <button className="btn btn-red" disabled={!ready || leaving} onClick={leave}>{leaving ? 'Leaving…' : 'Leave table'}</button>
             </div>
           </div>
         </div>

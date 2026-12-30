@@ -1,5 +1,5 @@
 import { appLocale } from './appLocale.ts';
-import { freerollWithoutPool } from './tournamentPrizes.ts';
+import { freerollWithoutPool, prizeAmount } from './tournamentPrizes.ts';
 type PayoutRow = { place: number; amount: number; ticket?: string };
 
 export type InfoBoxTournament = {
@@ -49,7 +49,7 @@ export function lateRegText(closesAt: number | null | undefined, now: number): s
 
 /** The desktop table's compact status box: level, clock, late reg, 1st prize (or seats), players left. */
 export function infoBoxRows(t: InfoBoxTournament, now: number, walletKind: string | undefined, formatMoney: (amount: number) => string): InfoBoxRows {
-  const amount = (value: number) => walletKind === 'play_money' ? `${value.toLocaleString(appLocale())} chips` : formatMoney(value);
+  const amount = (value: number) => prizeAmount(value, walletKind, formatMoney);
   const payouts = t.payouts || [];
   const onBreak = !!t.breakUntil && t.breakUntil > now;
   const tickets = t.tickets;
