@@ -14,7 +14,6 @@ import { ManagementPlugins } from '../components/ManagementPlugins';
 import { MarketplacePublisher } from '../components/MarketplacePublisher';
 import { OrganizerBilling } from '../components/OrganizerBilling';
 import { OrganizerChips } from '../components/OrganizerChips';
-import { Diamonds } from '../components/Diamonds';
 import { SqueezePlugin } from '../components/SqueezePlugin';
 import { PlayMoneyPlugins } from '../components/PlayMoneyPlugins';
 import { ContributorDirectory, marketplaceProductLabel, type PublicContributor } from '../components/ContributorDirectory';
@@ -23,6 +22,7 @@ import { ProfileWorkspaceTabs } from '../components/ProfileWorkspaceTabs';
 import { Avatar } from '../components/Avatar';
 import { appLocale } from '../lib/appLocale';
 import { useI18n } from '../lib/i18n';
+import { DIAMOND_PLUGIN_ID, DiamondPlugin } from '../components/DiamondPlugin';
 import { casinoPluginMeta } from '../lib/casinoPlugins';
 
 type IconName = 'arrow' | 'code' | 'server' | 'layers' | 'check' | 'search' | 'close' | 'spark' | 'clock' | 'shield' | 'external' | 'grid';
@@ -121,7 +121,7 @@ function ProductCard({ product, contributor, onOpen, requested, active }: {
 }) {
   const { t } = useI18n();
   const productName = marketplaceProductLabel(product);
-  const creatorName = contributor?.display_name || casinoPluginMeta(product.id)?.creator;
+  const creatorName = contributor?.display_name || product.creator || casinoPluginMeta(product.id)?.creator;
   return (
     <article id={`product-${encodeURIComponent(product.id)}`} className={`mp-product ${product.featured ? 'mp-product-featured' : ''}`}>
       <BrowserSurface panel />
@@ -386,9 +386,8 @@ export function Marketplace() {
         </section>
         </InfoFold>
 
-        <InfoFold title="Service credits and Diamonds">
+        <InfoFold title="Service credits">
         <section className="mp-section mp-container"><OrganizerBilling key={user?.id ?? "guest"} userId={user?.id} /></section>
-        <section className="mp-section mp-container"><Diamonds /></section>
         </InfoFold>
         <InfoFold title="Game plugins to try">
         <SqueezePlugin key={`squeeze-${user?.id ?? 'guest'}`} />
@@ -463,7 +462,10 @@ export function Marketplace() {
           {selected.features.length > 0 && <ul className="mp-feature-list">{selected.features.map((feature, i) => <li key={`${feature}-${i}`}><Icon name="check" /><span>{feature}</span></li>)}</ul>}
           <div className="mp-delivery-explanation"><Icon name="shield" /><p>{selected.delivery === 'hosted_service' ? 'A service provided by OpenPlayers under the confirmed offer. Service access is separate from the right to install the Community edition.' : selected.delivery === 'open_source_extension' ? 'An open-source extension. The applicable license and installation instructions are provided before delivery; payment does not remove the rights granted by the license.' : 'A commercial module. Licensing terms, compatibility, and delivery are confirmed before any purchase.'}</p></div>
           {requestError && <div className="mp-notice mp-notice-error" role="alert">{requestError}</div>}
-          {selected.id === 'club-entry' ? <div className="mp-modal-signin"><p>Club Entry is an admission service, not a software purchase. Choose a club to see its free or paid entry terms. Paid access is granted only after server-side payment verification.</p><button type="button" className="mp-button mp-button-primary" onClick={() => { closeProduct(); navigate('/organizers'); }}>Choose a club<Icon name="arrow" /></button></div>
+          {selected.id === DIAMOND_PLUGIN_ID ? <div className="mp-modal-signin diamond-plugin"><p>Free Marketplace plugin by <strong>{selected.creator}</strong>. Organizers can add it to their club or remove it. Once added, players find it on that club's public page.</p>
+            {user && !user.is_guest ? <DiamondPlugin key={user.id} userId={user.id} onChange={() => setAccountRetry(n => n + 1)} onLeave={closeProduct} />
+              : <button type="button" className="mp-button mp-button-primary" onClick={() => { closeProduct(); navigate('/login?returnTo=marketplace'); }}>Sign in as an organizer<Icon name="arrow" /></button>}</div>
+            : selected.id === 'club-entry' ? <div className="mp-modal-signin"><p>Club Entry is an admission service, not a software purchase. Choose a club to see its free or paid entry terms. Paid access is granted only after server-side payment verification.</p><button type="button" className="mp-button mp-button-primary" onClick={() => { closeProduct(); navigate('/organizers'); }}>Choose a club<Icon name="arrow" /></button></div>
             : casinoPluginMeta(selected.id) ? <div className="mp-modal-signin"><p>Free Marketplace plugin by <strong>{casinoPluginMeta(selected.id)?.creator}</strong>. Organizers can enable or disable it for each club from Club plugins. Once enabled, players can launch it from that club's public page.</p><button type="button" className="mp-button mp-button-secondary" onClick={() => { closeProduct(); navigate(casinoPluginMeta(selected.id)!.launchPath); }}>Play free<Icon name="arrow" /></button><button type="button" className="mp-button mp-button-primary" onClick={() => { closeProduct(); navigate(user && !user.is_guest ? '/organiser' : '/login?returnTo=organiser'); }}>{user && !user.is_guest ? 'Manage club plugins' : 'Sign in as an organizer'}<Icon name="arrow" /></button></div>
             : user && selected.id.startsWith('contrib-') && accountLoading ? <p role="status">Checking your license…</p>
             : user && selected.id.startsWith('contrib-') && accountError ? <div className="mp-modal-requested"><p role="alert">Could not check your license.</p>

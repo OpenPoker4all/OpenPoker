@@ -100,7 +100,7 @@ export function WalletPane() {
               <b>{c.value}</b>
             )}
             {c.key === 'diamonds' && (
-              <button type="button" className="wallet-chip-btn" onClick={() => navigate('/marketplace')}>Marketplace</button>
+              <button type="button" className="wallet-chip-btn" onClick={() => navigate('/cashier')}>Cashier</button>
             )}
           </div>
         ))}

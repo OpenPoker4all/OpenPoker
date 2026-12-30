@@ -246,6 +246,7 @@ import {
   tokenFrom as sessionTokenFrom,
 } from './session-cookie.js';
 import { createDiamonds } from './diamonds.js';
+import { DIAMOND_PLUGIN_ID } from './diamond-plugin.js';
 import { createDiamondRoutes } from './diamond-routes.js';
 import { createOrganizerChips } from './organizer-chips.js';
 import { createNervixPayConnections } from './nervixpay-connections.js';
@@ -1153,7 +1154,9 @@ const handleAdminSettingsRoute = createAdminSettingsRoute({
 const handleAdminTransactionsRoute = createAdminTransactionsRoute({ db, json, requireAdmin, onExport: (actor) => readLog.exported(actor, 'transactions') });
 const handleAdminUsersListRoute = createAdminUsersListRoute({ db, json, requireAdmin, publicUser });
 const paidEntryEnabled = paidClubEntrySwitch();
-const hiddenProducts = paidEntryEnabled ? [] : ['club-entry'];
+// A product whose service is switched off here is neither listed nor added.
+const diamondsEnabled = process.env.GGPOKER_ORGANIZER_CHIPS === 'enforce' && diamondSwitch();
+const hiddenProducts = [...(paidEntryEnabled ? [] : ['club-entry']), ...(diamondsEnabled ? [] : [DIAMOND_PLUGIN_ID])];
 const handleMarketplaceRoute = createMarketplaceRoutes({ db, json, requireUser, requireAdmin, readBody, creatorOffers: id => marketplaceAutomation.creatorOffers(id),
   creatorPurchases: id => marketplaceAutomation.creatorPurchases(id), hiddenProducts });
 const handleGitHubStarRoute = createGitHubStarRoutes({ json, readBody, clientKey: abuseClientKey });
@@ -1307,7 +1310,7 @@ const tenantSubdomains = createTenantSubdomains({ db, liveTableRake: (id) => { c
 initSundayCrown(db);
 let nextCrownCheck = 0;
 const handleAdminProvisioningRoute = createAdminProvisioningRoute({ db, json, requireAdmin, readBody, tenantSubdomains });
-const diamonds = createDiamonds({ db, chips: organizerChips, clubs: organizerClubs, enabled: chipEconomyEnabled && diamondSwitch(),
+const diamonds = createDiamonds({ db, chips: organizerChips, clubs: organizerClubs, enabled: diamondsEnabled,
   assertMovementAllowed: ({ organizerId, userId }) => organizerChips.assertSessionCreditUnlocked(organizerId, userId, organizerId) });
 const handleDiamondRoute = createDiamondRoutes({ diamonds, json, requireUser, readBody });
 const clubMerchant = process.env.NERVIXPAY_CLUB_MERCHANT_ID;
