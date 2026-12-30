@@ -18,7 +18,9 @@ const OUT = path.join(HERE, 'out');
 // Name, site, bundle identifier and certificate. Another operator points this at a file of their own.
 const operatorFile = path.resolve(process.env.OPENPOKER_DESKTOP_OPERATOR || path.join(HERE, 'operator.json'));
 const operator = JSON.parse(fs.readFileSync(operatorFile, 'utf8'));
-const { name: productName, signingIdentity } = operator;
+const { name: productName } = operator;
+// A renewed certificate has the same name as the old one, so its SHA-1 fingerprint can be given instead.
+const signingIdentity = process.env.OPENPOKER_SIGNING_IDENTITY || operator.signingIdentity;
 const { version, devDependencies } = JSON.parse(fs.readFileSync(path.join(HERE, 'package.json'), 'utf8'));
 
 const { values: options } = parseArgs({

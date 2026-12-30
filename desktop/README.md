@@ -45,7 +45,9 @@ signature of every nested binary. Pull requests that touch the app build and sta
    ```
 
    This signs the app, sends the app and the disk image to Apple, attaches Apple's tickets and checks that Gatekeeper
-   accepts both. `--sign` does the same without Apple, to test the signature.
+   accepts both. `--sign` does the same without Apple, to test the signature. If the keychain holds two certificates with
+   the same name, set `OPENPOKER_SIGNING_IDENTITY` to the fingerprint of the right one, from
+   `security find-identity -v -p codesigning`.
 4. Publish `out/*.dmg`, `out/*.zip` and `out/SHA256SUMS.txt` as the GitHub release `desktop-v<version>`. Players download
    the `.dmg`; installed apps update from the `.zip`.
 5. Download the published `.dmg` on another Mac and open it.
