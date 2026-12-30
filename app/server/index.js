@@ -4800,28 +4800,28 @@ const server = http.createServer(async (req, res) => {
       const changed = () => json(res, 409, { error: 'Ticket changed. Refresh the lobby and try again.' });
       if (expected !== null && (!ticketPays || String(ticketPays.id) !== expected)) return changed();
       if (!ticketPays && u.balance < total * (usesFormatPlayWallet(t)?100:1)) return json(res, 400, { error: 'Insufficient balance' });
-      if (already && canReenter) {
-        // Re-entry: clear spent tourney_regs row so registerTournamentEntry records a fresh entry cleanly.
-        db.prepare('DELETE FROM tourney_regs WHERE tournament_id = ? AND user_id = ?').run(id, u.id);
-      }
       const earlyBird = t.status === 'registering' && Number.isFinite(startAt) && Date.now() < startAt;
       let seat, previous, descriptor, ticketKind;
       const ticketChanged = new Error('Ticket changed');
       try {
-        registerTournamentEntry(u.id, t, randomUUID(), ticket => {
-          // Still inside walletWrite. Expiry during checkout must roll back a wallet debit.
-          if (expected !== null && (!ticket || String(ticket.id) !== expected)) throw ticketChanged;
-          ticketKind = ticket?.kind;
-          if (!room) return;
-          // SQLite rolls the receipt back on failure; keep a recovery point for
-          // the in-memory seat mutation too, using the same void-hand restart rule.
-          previous = room.snapshot({voidLiveHands:true});
-          descriptor = {...room.tournament};
-          if (bountyMode(t)) {
-            const slot = db.prepare('SELECT entry_count FROM tourney_award_entries WHERE tournament_id=? AND user_id=?').get(id,u.id);
-            bounties.enter(t,u.id,slot.entry_count);
-          }
-          seat = seatLateRegistrant(id, u, { startStacks });
+        writeTogether(db, () => {
+          // Re-entry: the spent row makes room for the new entry, and comes back if that is not saved.
+          if (already && canReenter) db.prepare('DELETE FROM tourney_regs WHERE tournament_id = ? AND user_id = ?').run(id, u.id);
+          registerTournamentEntry(u.id, t, randomUUID(), ticket => {
+            // Still inside walletWrite. Expiry during checkout must roll back a wallet debit.
+            if (expected !== null && (!ticket || String(ticket.id) !== expected)) throw ticketChanged;
+            ticketKind = ticket?.kind;
+            if (!room) return;
+            // SQLite rolls the receipt back on failure; keep a recovery point for
+            // the in-memory seat mutation too, using the same void-hand restart rule.
+            previous = room.snapshot({voidLiveHands:true});
+            descriptor = {...room.tournament};
+            if (bountyMode(t)) {
+              const slot = db.prepare('SELECT entry_count FROM tourney_award_entries WHERE tournament_id=? AND user_id=?').get(id,u.id);
+              bounties.enter(t,u.id,slot.entry_count);
+            }
+            seat = seatLateRegistrant(id, u, { startStacks });
+          });
         });
       } catch (error) {
         if (error === ticketChanged) return changed();
