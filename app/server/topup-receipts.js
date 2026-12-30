@@ -37,16 +37,28 @@ export function ensureTopupReceipts(db) {
 function store(db, row, keys) {
   const { lastInsertRowid } = db.prepare(`INSERT INTO topup_receipts(account,user_id,amount_cents,ledger_reference,transaction_hash,signed,created_at)
     VALUES (?,?,?,?,?,?,?)`).run(row.account, row.userId, row.amountCents, row.ledgerReference, row.hash, row.signed ? 1 : 0, row.createdAt);
-  for (const key of keys) db.prepare('INSERT OR IGNORE INTO topup_receipt_keys VALUES (?,?)').run(key, lastInsertRowid);
+  link(db, keys, lastInsertRowid);
 }
 
-/** Bring in top-ups recorded before receipts were kept. `rows` have account, userId, amountCents, ledgerReference, reference and createdAt. */
+const link = (db, keys, id) => { for (const key of keys) db.prepare('INSERT OR IGNORE INTO topup_receipt_keys VALUES (?,?)').run(key, id); };
+const matching = (db, keys) => db.prepare(`SELECT DISTINCT r.* FROM topup_receipts r JOIN topup_receipt_keys k ON k.receipt_id=r.id
+  WHERE k.key IN (${keys.map(() => '?').join(',')}) ORDER BY r.id`).all(...keys);
+const setHash = (db, receipt, hash) => { if (hash && !receipt.transaction_hash) db.prepare('UPDATE topup_receipts SET transaction_hash=? WHERE id=?').run(hash, receipt.id); };
+/** Marks a ledger row whose payment another receipt already stands for. */
+const rowKey = (ledgerReference) => `ledger:${ledgerReference}`;
+
+/**
+ * Bring in top-ups recorded without receipts, by an earlier version. `rows` have account, userId, amountCents,
+ * ledgerReference, reference and createdAt. Reads the ledger only; a payment it holds twice gets one receipt.
+ */
 export function importTopups(db, rows) {
-  const known = db.prepare('SELECT 1 FROM topup_receipts WHERE ledger_reference=?');
+  const known = db.prepare('SELECT 1 FROM topup_receipts WHERE ledger_reference=? UNION ALL SELECT 1 FROM topup_receipt_keys WHERE key=?');
   for (const row of rows) {
-    if (known.get(row.ledgerReference)) continue;
-    const keys = referenceKeys(row.reference);
-    store(db, { ...row, hash: hashIn(keys), signed: false }, keys);
+    if (known.get(row.ledgerReference, rowKey(row.ledgerReference))) continue;
+    const keys = referenceKeys(row.reference), hash = hashIn(keys);
+    const [same] = matching(db, keys);
+    if (same) { link(db, [...keys, rowKey(row.ledgerReference)], same.id); setHash(db, same, hash); }
+    else store(db, { ...row, hash, signed: false }, keys);
   }
 }
 
@@ -59,15 +71,22 @@ export function claimTopup(db, { account, userId, amountCents, ledgerReference, 
   const typed = referenceKeys(reference);
   const hash = transactionKey(transactionId) ?? hashIn(typed);
   const keys = [...new Set([...typed, hash].filter(Boolean))];
-  const matches = db.prepare(`SELECT DISTINCT r.* FROM topup_receipts r JOIN topup_receipt_keys k ON k.receipt_id=r.id
-    WHERE k.key IN (${keys.map(() => '?').join(',')})`).all(...keys);
+  const matches = matching(db, keys);
   if (matches.length) {
-    const [old] = matches;
-    if (matches.length > 1 || old.account !== account || old.amount_cents !== amountCents
-      || (hash && old.transaction_hash && old.transaction_hash !== hash)) fail(conflict, 409, 'reference_conflict');
+    const [old, ...others] = matches;
+    const hashes = new Set([hash, ...matches.map(row => row.transaction_hash)].filter(Boolean));
+    // Recording an old receipt again with its hash can show that an earlier version credited one payment twice.
+    const oldAgain = !signed && matches.some(row => row.ledger_reference === ledgerReference);
+    if (matches.some(row => row.account !== account || row.amount_cents !== amountCents) || hashes.size > 1
+      || (others.length && !oldAgain)) fail(conflict, 409, 'reference_conflict');
+    for (const other of others) {
+      db.prepare('UPDATE topup_receipt_keys SET receipt_id=? WHERE receipt_id=?').run(old.id, other.id);
+      db.prepare('DELETE FROM topup_receipts WHERE id=?').run(other.id);
+      link(db, [rowKey(other.ledger_reference)], old.id);
+    }
     // Remember what this record adds, so that any of the identifiers finds the payment later.
-    for (const value of keys) db.prepare('INSERT OR IGNORE INTO topup_receipt_keys VALUES (?,?)').run(value, old.id);
-    if (hash && !old.transaction_hash) db.prepare('UPDATE topup_receipts SET transaction_hash=? WHERE id=?').run(hash, old.id);
+    link(db, keys, old.id);
+    setHash(db, old, [...hashes][0]);
     return false;
   }
   // Two different hashes, or two payment IDs that both came signed, prove two payments. Typed references alone do not.

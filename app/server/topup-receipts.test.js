@@ -196,3 +196,70 @@ test('over HTTP, simultaneous and repeated requests from both sides credit once'
   assert.equal((await hand()).data.balance_cents, 1000);
   assert.equal((await hand('not a hash')).status, 400);
 });
+
+/** Rows as a version without receipts wrote them, including the time after a return to that version. */
+const oldRow = (db, reference, cents = 1000, userId = 2) => {
+  db.prepare("INSERT INTO organizer_billing_ledger(user_id,kind,amount_cents,reference,resource_id,metadata,created_at) VALUES (?,'credit_topup',?,?,NULL,'{}','2026-12-01T00:00:00.000Z')").run(userId, cents, `topup:${reference}`);
+  db.prepare('INSERT INTO organizer_billing_accounts VALUES (?,?) ON CONFLICT(user_id) DO UPDATE SET balance_cents=balance_cents+excluded.balance_cents').run(userId, cents);
+};
+
+for (const [name, first, second] of [['the same ID', `nervixpay:${PAYMENT}`, PAYMENT.toUpperCase()], ['unrelated references', 'receipt number 42', PAYMENT]]) {
+  test(`a payment an earlier version recorded twice under ${name} does not block later top-ups`, () => {
+    const dir = mkdtempSync(join(tmpdir(), 'topup-')), path = join(dir, 'test.db');
+    try {
+      let f = open(path);
+      oldRow(f.db, first); oldRow(f.db, second);
+      const stored = () => JSON.stringify([f.db.prepare('SELECT * FROM organizer_billing_ledger ORDER BY id').all(), f.db.prepare('SELECT * FROM organizer_billing_accounts').all()]);
+      const before = stored();
+      f.db.close();
+      for (let start = 0; start < 2; start++) { f = open(path); assert.equal(stored(), before, 'a start changes no balance and no record'); if (!start) f.db.close(); }
+
+      // Follow the advice on screen until the new payment is accepted: record the named receipt again with its hash.
+      let steps = 0;
+      for (;;) {
+        try { f.hand(OTHER, OTHER_HASH); break; }
+        catch (error) {
+          assert.equal(error.code, 'topup_possible_duplicate');
+          assert.ok(++steps <= 2, 'the advice clears the way');
+          f.hand(/first record receipt (.+?) again/.exec(error.message)[1], HASH);
+          assert.equal(f.balance(), 2000, 'recording an old receipt again adds nothing');
+        }
+      }
+      assert.equal(f.balance(), 3000);
+      for (const reference of [first, second, PAYMENT, HASH, OTHER]) assert.equal(tryCredit(() => f.hand(reference)), 'nothing');
+      f.message(PAYMENT, HASH); f.message(OTHER, OTHER_HASH);
+      assert.equal(f.balance(), 3000);
+      f.db.close();
+
+      // The same after going back to the earlier version for a while and forward again.
+      f = open(path);
+      oldRow(f.db, `nervixpay:${OTHER}`); f.db.close();
+      f = open(path);
+      assert.equal(f.balance(), 4000);
+      f.message(OTHER, OTHER_HASH); f.hand(OTHER);
+      f.hand('third payment', `0x${'ef'.repeat(32)}`);
+      assert.equal(f.balance(), 5000);
+      f.db.close();
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+}
+/** Whether a repeat is accepted as known or refused, it must not add credits; the balance check follows. */
+function tryCredit(add) { try { add(); } catch (error) { assert.equal(error.status, 409); } return 'nothing'; }
+
+test('a new record cannot join two different receipts', () => {
+  const f = open();
+  f.hand(PAYMENT, HASH); f.hand(OTHER, OTHER_HASH);
+  assert.throws(() => f.hand(PAYMENT, OTHER_HASH), code('reference_conflict'));
+  assert.throws(() => f.hand(`${PAYMENT} and ${OTHER}`), code('reference_conflict'));
+  assert.throws(() => f.message(PAYMENT, OTHER_HASH), code('reference_conflict'));
+  assert.equal(f.balance(), 2000);
+});
+
+test('a signed message with a malformed transaction hash is not credited and is kept for review', () => {
+  const f = open();
+  for (const hash of ['0x123', 42, { a: 1 }]) assert.throws(() => f.message(PAYMENT, hash), (error) => error.status === 400 && error.code === 'transaction_invalid');
+  assert.equal(f.balance(), 0);
+  assert.equal(f.db.prepare("SELECT COUNT(*) n FROM audit_log WHERE action='topup_held'").get().n, 3);
+  f.hand(PAYMENT, HASH);
+  assert.equal(f.balance(), 1000, 'after a look, an administrator records it');
+});
