@@ -11,6 +11,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { seatFlag } from '../lib/seatFlag';
 import { useApp } from '../lib/store';
 import { api, chips, getToken, hasAuthSession } from '../lib/api';
+import { FRAMED } from '../lib/framed';
 import { sound } from '../lib/sound';
 import { PlayingCard } from '../components/Card';
 import { FxEffect, type FxName } from '../components/FxEffect';
@@ -1767,7 +1768,7 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" />{!squeezeEnabled && <path d="m3 3 18 18" />}</svg>
         </button>
         </div>
-        {!window.opener && <button className="popout-btn" onClick={() => window.open(location.href, '_blank', 'width=1200,height=961')} title="Open in a new window">Pop out</button>}
+        {!window.opener && !FRAMED && <button className="popout-btn" onClick={() => window.open(location.href, '_blank', 'width=1200,height=961')} title="Open in a new window">Pop out</button>}
         {canArrangeTables() && <>
           <button type="button" className="table-arrange-btn" aria-label="Tile tables" data-tip="Tile tables" onClick={() => arrangeTables('tile')}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="8" height="7" rx="1.5" /><rect x="13" y="4" width="8" height="7" rx="1.5" /><rect x="3" y="13" width="8" height="7" rx="1.5" /><rect x="13" y="13" width="8" height="7" rx="1.5" /></svg>

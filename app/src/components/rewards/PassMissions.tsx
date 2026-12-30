@@ -1,6 +1,6 @@
 import { localMinute } from '../../lib/serverTime';
 import React, { useEffect, useState } from 'react';
-import { api } from '../../lib/api';
+import { getToken, api } from '../../lib/api';
 import { useApp } from '../../lib/store';
 import { sound } from '../../lib/sound';
 import { playMoney, playName } from '../../lib/tournamentMoney';
@@ -26,7 +26,7 @@ const pm = (cents: number) => `${trimCents(playMoney(cents))} Play Money`;
 const missionReward = (m: Mission) => (m.reward_kind === 'TICKET' ? (m.reward === 1 ? '1 ticket' : `${n(m.reward)} tickets`)
   : m.reward_kind === 'GEM' ? `${n(m.reward)} Diamonds` : `${trimCents(walletAmount(m.reward_kind, m.reward))} Play Money`);
 const trackReward = (i: number) => (i % 3 === 0 ? 'Tournament ticket' : i % 3 === 1 ? '2,500 Play Money' : 'Mystery gift');
-const authHeader = () => ({ authorization: `Bearer ${localStorage.getItem('ggpoker.token')}` });
+const authHeader = () => ({ authorization: `Bearer ${getToken()}` });
 const asTab = (t?: string): Tab => (TABS.some(([k]) => k === t) ? (t as Tab) : 'ggpass');
 
 /** Pass & Missions: OpenPlayers Pass level, daily freebie, missions, the Prize Wheel and their history, all in Play Money. */

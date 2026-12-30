@@ -40,6 +40,7 @@ import { Creators } from './pages/Creators';
 import { ClubCasinoSite } from './pages/ClubCasinoSite';
 import { useI18n } from './lib/i18n';
 import { isPublicPath } from './lib/entryRoute';
+import { FRAMED } from './lib/framed';
 import { lazyPage } from './lib/lazyPage';
 
 const Admin = lazyPage(() => import('./pages/Admin').then((m) => m.Admin));
@@ -194,7 +195,7 @@ function AppContent() {
       case 'support': return <Support />;
       case 'hand-history': return <PokerCraft />;
       case 'propbet': return <PropBetPage />;
-      case 'admin': return <Admin />;
+      case 'admin': return FRAMED ? <NotFound /> : <Admin />;
       default: return <NotFound />;
     }
   }, [route, loading, lang]);

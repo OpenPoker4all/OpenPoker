@@ -1,6 +1,7 @@
 import { subscribeNotifications } from './notificationStream';
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { FRAMED } from './framed';
 import { api, getToken, hasAuthSession, setCookieSessionActive, setToken, User } from './api';
 import { sound } from './sound';
 import { subscribePrefs } from './prefsSync';
@@ -183,13 +184,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (hadLocalToken) {
           const res = await api.me();
           if (initialToken !== getToken()) return;
+          if (FRAMED && !res.user.is_guest) {
+            // The guest has since become an account: that session has no place inside a frame.
+            setToken(null);
+            setCookieSessionActive(false);
+            setUser(null);
+            setAuthOffline(false);
+            return;
+          }
           setCookieSessionActive(true);
           restoreAccountSettings(res.settings);
           setUser(res.user);
           setAuthOffline(false);
           return;
         }
-        if (localStorage.getItem('ggpoker.guest') === '1') {
+        if (FRAMED || localStorage.getItem('ggpoker.guest') === '1') {
           setCookieSessionActive(false);
           setUser(null);
           setAuthOffline(false);
@@ -217,7 +226,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (error?.status === 401 || error?.status === 403) {
           setToken(null);
           setCookieSessionActive(false);
-          if (hadLocalToken && localStorage.getItem('ggpoker.guest') !== '1') {
+          if (!FRAMED && hadLocalToken && localStorage.getItem('ggpoker.guest') !== '1') {
             try {
               const fallback = await api.session();
               if (getToken()) return;

@@ -1,3 +1,4 @@
+import { getToken } from '../lib/api';
 import { useEffect, useState } from 'react';
 import { LABEL_MAX, NOTE_COLORS, noteColorTitle, normalizeLabels } from '../lib/noteColors';
 
@@ -20,7 +21,7 @@ export function NoteLabelEditor({ labels, onSaved }: Props) {
     try {
       const res = await fetch('/api/notes/labels', {
         method: 'PUT',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${localStorage.getItem('ggpoker.token')}` },
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${getToken()}` },
         body: JSON.stringify({ labels: draft }),
       });
       const data = await res.json().catch(() => ({}));

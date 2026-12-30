@@ -1,4 +1,5 @@
 import { BrowserSurface } from '../components/BrowserSurface';
+import { FRAMED, accountTabUrl } from '../lib/framed';
 import { LockedAccount } from '../components/LockedAccount';
 import type { AccountLock } from '../lib/api';
 import { RecoverAccount } from '../components/RecoverAccount';
@@ -169,7 +170,7 @@ export function Login() {
   const registering = mode === 'register';
   const openHelp = () => { setHelpOpen(true); sound.play('click', { volume: .4 }); };
 
-  const requestedForm = route.startsWith('/login?') ? new URLSearchParams(route.split('?')[1]).get('form') : null;
+  const requestedForm = !FRAMED && route.startsWith('/login?') ? new URLSearchParams(route.split('?')[1]).get('form') : null;
   const directForm = requestedForm === 'login' || requestedForm === 'register' ? requestedForm : null;
   useEffect(() => {
     if (!directForm) return;
@@ -182,6 +183,11 @@ export function Login() {
   const joiningClub = signInJoinsClub(route);
   const openPhoneForm = (next: 'login' | 'register') => { switchMode(next); setPhoneForm(true); sound.play('click', { volume: .4 }); };
 
+  // Inside another website a visitor plays as a guest; accounts open in a tab of their own.
+  const accountTab = (form: 'login' | 'register', className: string) => (
+    <a className={className} href={accountTabUrl(window.location.origin, route, form)} target="_blank" rel="noopener noreferrer">{form === 'login' ? 'Log in' : 'Create account'}</a>
+  );
+
   if (showInstall) return <InstallApp onClose={() => setShowInstall(false)} />;
 
   return (
@@ -191,7 +197,7 @@ export function Login() {
       <header className="login2-top">
         <img className="login2-logo" src={brand.logo} alt="OpenPlayers" />
         <div className="login2-top-actions">
-          <button type="button" onClick={openHelp}><HelpIcon />Help</button>
+          {!FRAMED && <button type="button" onClick={openHelp}><HelpIcon />Help</button>}
           <div className="login2-lang-wrap">
             <button type="button" onClick={(e) => { e.stopPropagation(); setLangOpen((v) => !v); }} aria-haspopup="listbox" aria-expanded={langOpen}>
               <GlobeIcon />{lang.toUpperCase()}
@@ -218,11 +224,16 @@ export function Login() {
           {joiningClub && <p className="login2-club-note" role="status">Log in or create a free account to join this club.</p>}
           <div className="login2-splash-actions">
             <button type="button" className="login2-splash-guest" onClick={playAsGuest}><BrowserSurface />{guestLabel}</button>
-            <button type="button" className="login2-splash-login" onClick={() => openPhoneForm('login')}>Log in</button>
-            <button type="button" className="login2-splash-join" onClick={() => openPhoneForm('register')}>Create account</button>
+            {FRAMED ? <>
+              {accountTab('login', 'login2-splash-login')}
+              {accountTab('register', 'login2-splash-join')}
+            </> : <>
+              <button type="button" className="login2-splash-login" onClick={() => openPhoneForm('login')}>Log in</button>
+              <button type="button" className="login2-splash-join" onClick={() => openPhoneForm('register')}>Create account</button>
+            </>}
           </div>
           <NetworkLinks />
-          {appCaption && (
+          {!FRAMED && appCaption && (
             <button type="button" className="login2-splash-app" onClick={() => setShowInstall(true)}>
               <PhoneIcon />
               <span><b>Get the app</b><small>{appCaption}</small></span>
@@ -236,7 +247,14 @@ export function Login() {
 
 
       <div className="login2-side">
-        <div className={'login2-card' + (newcomer ? ' login2-newcomer' : '')} ref={cardRef}>
+        <div className={'login2-card' + (newcomer || FRAMED ? ' login2-newcomer' : '')} ref={cardRef}>
+          {FRAMED ? <>
+            <div className="login2-head"><h2>Play now</h2><p>Play free as a guest or log in to join a club.</p></div>
+            <button type="button" className="login2-guest login2-guest-lead" onClick={playAsGuest}><BrowserSurface />{guestLabel}</button>
+            <div className="login2-sep"><span>or</span></div>
+            {accountTab('login', 'login2-guest login2-account-tab')}
+            {accountTab('register', 'login2-guest login2-account-tab')}
+          </> : <>
           <div className="login2-tabs" role="tablist" aria-label="Account access">
             <button role="tab" aria-selected={!registering} className={!registering ? 'on' : ''} onClick={() => switchMode('login')}>Log in</button>
             <button role="tab" aria-selected={registering} className={registering ? 'on' : ''} onClick={() => switchMode('register')}>Create account</button>
@@ -322,6 +340,7 @@ export function Login() {
           {demoAccount && (
             <button type="button" className="login2-demo" onClick={seed}>Use demo account (DansiDanutz)</button>
           )}
+          </>}
 
           <CreatorCredit className="login2-card-credit" withNews />
           <p className="login2-foot-note">18+ only. Demo balances have no cash value. Organizer games have separate balances and terms.</p>

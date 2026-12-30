@@ -742,7 +742,7 @@ export function Admin() {
                       <button className="btn btn-ghost btn-sm" onClick={async () => {
                         if (!window.confirm(`Close "${l.name}" and cash out every player?`)) return;
                         try {
-                          const res = await fetch(`/api/admin/live/${encodeURIComponent(l.id)}/close`, { method: 'POST', headers: { authorization: `Bearer ${localStorage.getItem('ggpoker.token')}` } });
+                          const res = await fetch(`/api/admin/live/${encodeURIComponent(l.id)}/close`, { method: 'POST', headers: { authorization: `Bearer ${getToken()}` } });
                           if (!res.ok) throw new Error(`Close failed (${res.status})`);
                           await loadAll(); toast({ kind: 'info', title: 'Table closed', body: l.name });
                         } catch (e: any) { toast({ kind: 'error', title: 'Close failed', body: e.message }); }

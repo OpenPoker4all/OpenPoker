@@ -86,9 +86,22 @@ export function readEmbedOrigin(raw) {
 }
 
 /**
+ * The embed origin for a page asked for at `host`, or null. Only the public address may be framed:
+ * never the operator address, a club's or creator's own address, or any other name the server answers to.
+ * @param {string | undefined} host
+ * @param {string | undefined} publicOrigin GGPOKER_PUBLIC_ORIGIN
+ * @param {string | null} embedOrigin
+ */
+export function embedOriginFor(host, publicOrigin, embedOrigin) {
+  if (!embedOrigin || !URL.canParse(publicOrigin || '')) return null;
+  return String(host || '').toLowerCase() === new URL(publicOrigin).host ? embedOrigin : null;
+}
+
+/**
  * Headers of an HTML page. With an embed origin only that website may frame it; x-frame-options
- * cannot name a website, so it is left out and frame-ancestors decides. The session cookie stays
- * SameSite=Lax, so a framed page is signed out and offers nothing of the player's to click on.
+ * cannot name a website, so it is left out and frame-ancestors decides. That website can steer a
+ * visitor's clicks, so the client offers guest play only inside a frame (src/lib/framed.ts), and the
+ * session cookie stays SameSite=Lax, which keeps the player's own sign-in out of it.
  * @param {string | null} embedOrigin
  */
 export function htmlSecurityHeaders(embedOrigin) {

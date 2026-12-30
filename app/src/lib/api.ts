@@ -6,6 +6,7 @@ import type { LeaderMetric, LeaderboardResponse } from './leaderboard';
 import { appLocale } from './appLocale.ts';
 import { confirmSameBuild } from './versionCheck.ts';
 import { controlFetch } from './controlFetch.ts';
+import { FRAMED, opensAccount, tokenKeyFor } from './framed.ts';
 export type CrownCertificate = { start: string; club: string; nick: string };
 export type StaffRole = 'support' | 'community' | 'tournaments' | 'finance' | 'fairplay' | 'viewer';
 export type User = {
@@ -254,7 +255,7 @@ export function usersQuery(filters: Partial<AdminUserFilters>): string {
   return new URLSearchParams(entries).toString();
 }
 
-const TOKEN_KEY = 'ggpoker.token';
+const TOKEN_KEY = tokenKeyFor(FRAMED);
 let cookieSessionActive = false;
 
 export function getToken() {
@@ -281,6 +282,7 @@ export function hasAuthSession() {
 export const toSameBuild = <T>(send: () => Promise<T>): Promise<T> => (import.meta.env.DEV ? send() : confirmSameBuild().then(send));
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  if (FRAMED && opensAccount(path)) throw new Error('Accounts are not available inside another website.');
   const headers: Record<string, string> = { ...(options.headers as any) };
   if (options.body && !headers['content-type']) headers['content-type'] = 'application/json';
   const token = getToken();

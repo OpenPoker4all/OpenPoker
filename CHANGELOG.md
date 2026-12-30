@@ -1,3 +1,10 @@
+## OpenPlayers inside another website
+
+- **One website you name can show OpenPlayers inside its own pages.** Visitors play there as guests. Logging in and
+  signing up open in a new tab, because the other website could steer clicks inside the frame.
+- **Operators:** off after this upgrade. `GGPOKER_EMBED_ORIGIN` names the website, and only the public address can be
+  shown, never the operator, club or creator addresses.
+
 ## Club payments use USDC on Polygon
 
 - **Verified membership, paid club entry, the 2 to 10 option and Cash Chips payments** now ask for USDC on Polygon.
