@@ -36,7 +36,7 @@ const createProduct = async (overrides = {}) => {
 };
 
 before(async () => {
-  srv = await startServer();
+  srv = await startServer({ env: { GGPOKER_PAID_CLUB_ENTRY: 'on' } });
   admin = await srv.login('admin', 'admin123');
   const register = async (login, nick) => {
     const result = await srv.post('/api/auth/register', { body: { login, nick, password: 'marketplace-test-password' } });

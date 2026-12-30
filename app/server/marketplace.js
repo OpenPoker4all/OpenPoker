@@ -270,8 +270,10 @@ export function ensureMarketplaceSchema(db) {
 }
 
 /** Admin routes also pass the existing /api/admin network gate in index.js. */
-export function createMarketplaceRoutes({ db, json, requireUser, requireAdmin, readBody, creatorOffers = () => [], creatorPurchases = () => ({active:[],pending:[]}) }) {
+export function createMarketplaceRoutes({ db, json, requireUser, requireAdmin, readBody, creatorOffers = () => [], creatorPurchases = () => ({active:[],pending:[]}), hiddenProducts = [] }) {
   ensureMarketplaceSchema(db);
+  // Products whose service is switched off on this server stay in the admin list only.
+  const shown = (product) => !hiddenProducts.includes(product.id);
   const settings = () => {
     const row = db.prepare('SELECT title,subtitle,contact_note,requests_enabled FROM marketplace_settings WHERE id = 1').get();
     return { title: row.title, subtitle: row.subtitle, contact_note: row.contact_note, requests_enabled: !!row.requests_enabled };
@@ -302,13 +304,13 @@ export function createMarketplaceRoutes({ db, json, requireUser, requireAdmin, r
               AND s.publisher_id=? AND s.status='published'
           )) ORDER BY p.sort_order,p.name,p.id LIMIT 200`);
         json(res, 200, { contributors: publishers.map(publisher => ({
-          ...publisher, products: products.all(publisher.id, publisher.id),
+          ...publisher, products: products.all(publisher.id, publisher.id).filter(shown),
         })) });
         return true;
       }
       if (pathname === PUBLIC_ROOT) {
         method(req, ['GET']);
-        const products = db.prepare("SELECT * FROM marketplace_products WHERE status IN ('available','coming_soon') ORDER BY featured DESC, sort_order, name LIMIT 200").all().map(productFrom);
+        const products = db.prepare("SELECT * FROM marketplace_products WHERE status IN ('available','coming_soon') ORDER BY featured DESC, sort_order, name LIMIT 200").all().filter(shown).map(productFrom);
         json(res, 200, { products, settings: settings(), checkout_enabled: false });
         return true;
       }
@@ -332,7 +334,7 @@ export function createMarketplaceRoutes({ db, json, requireUser, requireAdmin, r
         const message = textField(body.message ?? '', 'Message', 2000);
         const result = transaction(db, () => {
           const product = getProduct(productId);
-          if (!product || !['available', 'coming_soon'].includes(product.status)) fail('This product is not available for requests.', 404);
+          if (!product || !shown(product) || !['available', 'coming_soon'].includes(product.status)) fail('This product is not available for requests.', 404);
           const existing = db.prepare("SELECT id FROM marketplace_requests WHERE user_id = ? AND product_id = ? AND status = 'pending'").get(user.id, productId);
           if (existing) return { duplicate: true, request: getRequest(existing.id) };
           const now = Date.now();

@@ -3,6 +3,7 @@
 // Bundles OpenPlayers.live Club Access + Nervix World Salon Perks + fixed periodic
 // virtual Club Chip allowance. Never promises cashout or monetary redemption.
 import { randomUUID } from 'node:crypto';
+import { refusePlayerChipSale } from './player-chip-sales.js';
 
 const MAX_TIERS_PER_CLUB = 4;
 const PERIODS = Object.freeze(['weekly', 'monthly']);
@@ -19,7 +20,7 @@ function cleanText(val, label, max, min = 1) {
   return out;
 }
 
-export function createClubSubscriptions({ db, clubs, now = Date.now }) {
+export function createClubSubscriptions({ db, clubs, playerSales = true, now = Date.now }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS club_subscription_tiers (
       id TEXT PRIMARY KEY,
@@ -56,7 +57,7 @@ export function createClubSubscriptions({ db, clubs, now = Date.now }) {
     if (!Number.isSafeInteger(organizerId) || organizerId < 1) fail('Invalid organizerId.');
     return db.prepare(`SELECT id,organizer_id,slug,name,description,period,price_cents,included_club_chips,includes_world_salon,active,created_at,updated_at
       FROM club_subscription_tiers WHERE organizer_id=? AND active=1 ORDER BY price_cents ASC, name ASC`).all(organizerId)
-      .map((row) => ({ ...row, includes_world_salon: Boolean(row.includes_world_salon), active: Boolean(row.active), disclaimer: 'Virtual club access & entertainment pass; included Club Chips have no monetary redemption on OpenPlayers.live.' }));
+      .map((row) => ({ ...row, included_club_chips: playerSales ? row.included_club_chips : 0, includes_world_salon: Boolean(row.includes_world_salon), active: Boolean(row.active), disclaimer: 'Virtual club access & entertainment pass; included Club Chips have no monetary redemption on OpenPlayers.live.' }));
   }
 
   function upsertTier({ organizerId, actorId, slug, name, description = '', period = 'monthly', priceCents, includedClubChips = 0, includesWorldSalon = true }) {
@@ -69,6 +70,7 @@ export function createClubSubscriptions({ db, clubs, now = Date.now }) {
     const cleanDesc = cleanText(description, 'description', 400, 0);
     if (!PERIODS.includes(period)) fail('Period must be weekly or monthly.');
     if (!Number.isSafeInteger(priceCents) || priceCents < 100 || priceCents > 100_000) fail('Tier price must be $1.00 to $1,000.00 in USD cents.');
+    if (!playerSales && includedClubChips > 0) refusePlayerChipSale('pass');
     if (!Number.isSafeInteger(includedClubChips) || includedClubChips < 0 || includedClubChips > 10_000_000) fail('Included Club Chips must be 0 to 10,000,000.');
 
     const existing = db.prepare('SELECT id FROM club_subscription_tiers WHERE organizer_id=? AND slug=?').get(organizerId, cleanSlug);

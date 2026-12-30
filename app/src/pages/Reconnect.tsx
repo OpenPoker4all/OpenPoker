@@ -17,7 +17,7 @@ export function Reconnect() {
         <p className="install-kicker">NO CONNECTION</p>
         <h1 className="reconnect-title">Can&apos;t reach OpenPlayers</h1>
         <p className="reconnect-sub">
-          Your session is saved on this phone. Check your connection and try again —
+          Your session is saved on this device. Check your connection and try again —
           you will come straight back to the lobby.
         </p>
         <button className="btn btn-red btn-block install-primary" onClick={retry} disabled={busy}>

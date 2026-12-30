@@ -88,6 +88,7 @@ import { TB_CARD_SECONDS } from '../game/timeBankRules';
 import { canMarkShowAtEnd, canShowHand, showOptions, toggleShowMark } from '../game/showOptions';
 import { COLLECT_EASING, COLLECT_MS, collectedWagers } from '../game/chipCollect';
 import { vpipOf, withPlayedVpip } from '../game/seatVpip';
+import { waitsForPlayer } from '../game/waitingTable';
 import type { QuickFoldState } from '../game/fastFold';
 import FastFoldButton from '../components/table/FastFoldButton';
 import { BuyInDialog, TakeSeatControl, type Reservation } from '../components/TakeSeat';
@@ -1036,6 +1037,7 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
   }, [seatWait.known, seatWait.wait]);
   // Native Take Seat: only an unseated viewer at a cash table can reserve an empty seat.
   const canTakeSeat = !me && !!state && !state.tournament && !state.spin;
+  const waitsForMe = canTakeSeat && ready && waitsForPlayer(state);
   // A successful reload makes the bust offer stale.
   useEffect(() => { if ((me?.stack || 0) > 0) setRebuyOffer(null); }, [me?.stack]);
   const myTurn = ready && !leaving && !!(state && me && state.actor === me.id);
@@ -1942,7 +1944,8 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
               ))}
             </div>
           )}
-          {!winFx && <div className="pot-label" role="button" tabIndex={0} aria-label="Toggle pot and stacks between amounts and big blinds" onClick={cycleStackMode} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); cycleStackMode(); } }}><span>{runPot === null ? 'Total Pot ' : 'Remaining Pot '}</span><strong data-amount={runPot ?? state?.pot}>{amt(runPot ?? state?.pot)}</strong></div>}
+          {waitsForMe && <div className="deal-invite" role="status"><span className="deal-invite-cards" aria-hidden="true"><i /><i /></span><span>Cards are dealt when you take a seat.</span></div>}
+          {!winFx && !waitsForMe && <div className="pot-label" role="button" tabIndex={0} aria-label="Toggle pot and stacks between amounts and big blinds" onClick={cycleStackMode} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); cycleStackMode(); } }}><span>{runPot === null ? 'Total Pot ' : 'Remaining Pot '}</span><strong data-amount={runPot ?? state?.pot}>{amt(runPot ?? state?.pot)}</strong></div>}
         </div>
         {!winFx && runPot === null && livePots.length > 1 && <div className="live-pots">{livePots.map((amount, i) => {
             const [x, y] = potOffset(i, stageRef.current?.offsetWidth || NATIVE_TABLE_WIDTH);

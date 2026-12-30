@@ -101,7 +101,7 @@ test('the Organizer workspace and the last player texts are translated into ever
 });
 
 const START_TEXT = {
-  'components/OrganizerStartChecklist.tsx': ['START HERE · ORGANIZER', 'Your first hosted game', 'Activate membership', 'Set up your club', 'Understand all three balances', 'Prepare a hosting budget', 'Create a free test or paid game', 'Invite and fund players', 'Monitor, pause or renew', 'Need a zero-cost rehearsal? The test opens watch-only and does not seat you or practice bots.'],
+  'components/OrganizerStartChecklist.tsx': ['START HERE · ORGANIZER', 'Your first hosted game', 'Activate membership', 'Set up your club', 'Prepare a hosting budget', 'Create a free test or paid game', 'Need a zero-cost rehearsal? The test opens watch-only and does not seat you or practice bots.'],
   'components/CreatorStudioOverview.tsx': ['START HERE · CREATOR', 'One source-to-market journey', 'Prerequisites & local test', 'Membership & publisher approval', 'Free marketplace listing', 'Optional paid offer', 'Failure recovery'],
   'pages/Lobby.tsx': ['Choose before creating', 'Free Play Money test', 'Resolve funded seats'],
   'pages/TablePage.tsx': ['Stop watching'],

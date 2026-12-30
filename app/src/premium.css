@@ -290,15 +290,6 @@ body::before {
 }
 
 /* ---------- App-wide motion + material language (non-table screens) ---------- */
-::view-transition-old(root) { animation: vtOut .2s ease both; }
-::view-transition-new(root) { animation: vtIn .38s var(--spring) both; }
-@keyframes vtOut { to { opacity: 0; transform: translateY(-6px) scale(.996); filter: blur(2px); } }
-@keyframes vtIn { from { opacity: 0; transform: translateY(12px) scale(.994); filter: blur(4px); } }
-
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
-}
-
 /* Cards on ordinary pages: same gold-hairline material as Home. */
 .page .card {
   border: 1px solid rgba(231, 194, 115, .13);

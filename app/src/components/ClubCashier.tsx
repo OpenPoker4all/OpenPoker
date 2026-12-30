@@ -9,9 +9,9 @@ import '../club-credit-price.css';
 
 export function ClubCashier({userId}: {userId:number}) {
   const [clubs,setClubs]=useState<FundingClub[]>([]), [selected,select]=useState(0);
-  const [error,setError]=useState(''), [ready,setReady]=useState(false);
+  const [error,setError]=useState(''), [ready,setReady]=useState(false), [sales,setSales]=useState(false);
   const load=useCallback(async()=>{
-    const {clubs}=await organizerFundingApi.clubs(); setClubs(clubs); setReady(true);
+    const {clubs,playerSales}=await organizerFundingApi.clubs(); setClubs(clubs); setSales(playerSales===true); setReady(true);
     select(old=>clubs.some(c=>c.id===old)?old:clubs[0]?.id??0);
   },[]);
   const retry = useCallback(() => {
@@ -24,7 +24,7 @@ export function ClubCashier({userId}: {userId:number}) {
     {error ? <p role="alert">{error} <button type="button" onClick={retry}>Retry</button></p> : !ready ? <p>Loading clubs…</p> : !club ? <p>Join an organizer’s club to request credits.</p> : <>
     <div className="ccp">
       <label className="ccp-club">Club<select value={selected} onChange={e=>select(Number(e.target.value))}>{clubs.map(c=><option key={c.id} value={c.id}>{c.nick} (#{c.id})</option>)}</select></label>
-      {club.id!==userId && (club.cents===null
+      {sales && club.id!==userId && (club.cents===null
         ? <div className="ccp-rate is-unset"><b>Priced per request</b><span>The organizer quotes each request individually.</span></div>
         : <div className="ccp-rate"><b>{creditPriceUsd(club.cents)}</b><span>per credit (USD) · 1 credit = 1 Cash Chip in this club</span></div>)}
       <p className="ccp-note"><span className="ccb-club-label"><ClubChipBadge badge={club.badge} organizerId={club.id} clubName={club.nick} size={22} /><span>Your poker balance in this club: <strong>{club.balance.toLocaleString(appLocale())} Cash Chips</strong>. Play Money stays separate.</span></span></p>

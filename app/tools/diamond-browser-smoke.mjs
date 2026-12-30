@@ -19,7 +19,7 @@ try {
   const webPort = await new Promise((resolve, reject) => { const probe = net.createServer(); probe.once('error', reject); probe.listen(0, '127.0.0.1', () => { const port = probe.address().port; probe.close(() => resolve(port)); }); });
   const fixtureEnv = sandboxEnvironment('', 'funding-disposable-admin');
   delete fixtureEnv.GGPOKER_DATA;
-  srv = await startServer({ env: { ...fixtureEnv,
+  srv = await startServer({ env: { ...fixtureEnv, GGPOKER_DIAMONDS: 'on',
     GGPOKER_ORGANIZER_CHIPS: 'enforce', GGPOKER_USAGE_BILLING: 'enforce', GGPOKER_PUBLIC_ORIGIN: `http://127.0.0.1:${webPort}`, ORGANIZER_NERVIXPAY_CONNECTIONS: '{}', NERVIXPAY_CLUB_TOKEN: '', NERVIXPAY_CLUB_MERCHANT_ID: '', NERVIXPAY_API_KEY: '' } });
   // startServer allocates the database location; don't override it with the sandbox helper.
   const post = async (route, token, body) => {

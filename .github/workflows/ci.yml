@@ -295,9 +295,11 @@ jobs:
         run: node tools/cancelled-event-browser-smoke.mjs
 
       - name: Organizer player funding browser smoke
-        timeout-minutes: 3
+        timeout-minutes: 5
         working-directory: app
-        run: node tools/organizer-funding-browser-smoke.mjs
+        run: |
+          node tools/organizer-funding-browser-smoke.mjs
+          node tools/free-chips-browser-smoke.mjs
 
       - name: Verify Player Cashier and Diamond approvals in Chrome
         timeout-minutes: 5
@@ -366,6 +368,7 @@ jobs:
             app/artifacts/organizer-workspace/
             app/artifacts/diamonds/
             app/artifacts/organizer-funding/
+            app/artifacts/free-chips/
           if-no-files-found: ignore
           retention-days: 7
 

@@ -7,6 +7,7 @@
 //    credentials and free text cannot leak in by accident;
 //  - every summary splits human and bot activity.
 import { BOT_ROW_RETENTION_MS } from './bot-row-retention.js';
+import { writeWithoutWaiting } from './write-groups.js';
 
 export const EVENT_VERSION = 1;
 
@@ -71,9 +72,10 @@ export function createProductEvents(db) {
   function record(name, { userId = null, isBot = false, properties = {}, now = new Date() } = {}) {
     if (!Object.hasOwn(EVENT_TAXONOMY, name)) return false;
     try {
-      insert.run(
+      // Usage counts are not worth making the tables wait for the disk.
+      writeWithoutWaiting(db, () => insert.run(
         EVENT_VERSION, name, userId, isBot ? 1 : 0, sanitizeProperties(name, properties), now.toISOString(),
-      );
+      ));
       return true;
     } catch {
       return false; // never let analytics break gameplay
