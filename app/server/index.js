@@ -7888,7 +7888,10 @@ function restoreRunningTournamentRooms() {
       db.prepare('INSERT INTO audit_log(actor,action,detail) VALUES (?,?,?)').run('system', 'organizer_event_recovery_required', t.id);
       return false;
     });
-    const restored = ROOM_OWNER.restoreRunning(safeRows);
+    // A Quick Flip still in its Flip Stage has no room yet. An empty one would hide its players,
+    // tables and closing time from the lobby until the final starts.
+    const flipping = db.prepare("SELECT 1 FROM flip_event_state WHERE event=? AND stage NOT IN ('go','go_skipped')");
+    const restored = ROOM_OWNER.restoreRunning(safeRows.filter((t) => !isFlipGo(t) || !flipping.get(t.id)));
     startupTournamentRoomsRestored = true;
     if (rotationEnabled) {
       for (const row of db.prepare('SELECT * FROM tables WHERE enabled=1 AND private=0').all()) {
