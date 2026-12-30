@@ -6,6 +6,7 @@ import { STAFF_ROLE_NAMES, canHelp, drawerSees } from '../lib/adminForms';
 import { useApp } from '../lib/store';
 import { actionFailedToast } from '../lib/adminActionToast';
 import { playMoney } from '../lib/tournamentMoney';
+import { walletAmount, walletName } from '../lib/timelineText';
 import { PlayerSanctions } from './admin/PlayerSanctions';
 import { AdminTimeline } from './admin/AdminTimeline';
 
@@ -307,8 +308,8 @@ export function AdminPlayerDrawer({
                         {(data.recentTransactions || []).map((t: any) => (
                           <tr key={t.id}>
                             <td>{t.kind}</td>
-                            <td>{t.currency}</td>
-                            <td>{t.currency === 'USD' ? playMoney(t.amount) : t.amount}</td>
+                            <td>{walletName(t.currency)}</td>
+                            <td>{walletAmount(t.currency, t.amount)}</td>
                             <td className="muted small">{t.memo}</td>
                             <td className="muted small">{fmtLocalDate(t.created_at)}</td>
                           </tr>

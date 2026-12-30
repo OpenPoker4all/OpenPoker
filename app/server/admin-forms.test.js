@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { adminSections, canOpenAdmin, changedFields, pageOf, userEditBody, waitingTotal } from '../src/lib/adminForms.ts';
+import { adminSections, canOpenAdmin, changedFields, fieldLabel, formTitle, pageOf, userEditBody, waitingTotal } from '../src/lib/adminForms.ts';
+import { walletAmount, walletName } from '../src/lib/timelineText.ts';
 import { auditQuery, transactionsQuery } from '../src/lib/api.ts';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -59,4 +60,20 @@ test('destructive row actions sit behind More, and settings come from their own 
   for (const marker of ['deleteUser(u)}>Delete', "attempt('Table deleted'", "attempt('Tournament removed'", 'cancelTournament(t)}>Cancel']) inMore(marker);
   assert.doesNotMatch(admin, /saveSettings/);
   assert.match(read('../src/components/admin/AdminGameSettings.tsx'), /api\.admin\.saveSettings\(changes\)/);
+});
+
+test('admin forms name each number and show the Play Money it comes to', () => {
+  assert.equal(fieldLabel('table', 'sb', { sb: 500 }), 'Small blind, in cents (5.00)');
+  assert.equal(fieldLabel('table', 'seats', { seats: 6 }), 'Seats');
+  assert.equal(fieldLabel('tourney', 'buyin', { buyin: 1000 }), 'Buy-in (10.00)');
+  assert.equal(fieldLabel('tourney', 'buyin', { preset: 'play_flip_go', buyin: 1000 }), 'Prize contribution per stack');
+  assert.equal(fieldLabel('tourney', 'late_reg', { late_reg: 90 }), 'Late registration, in minutes');
+  assert.equal(formTitle('table', true), 'New table');
+  assert.equal(formTitle('tourney', false), 'Edit tournament');
+  assert.equal(formTitle('tourneyAudit', true), 'Tournament audit');
+});
+
+test('ledger amounts keep their own unit: tickets and gems are never divided by a hundred', () => {
+  assert.deepEqual(['USD', 'PLAY', 'TICKET', 'GEM'].map((c) => `${walletAmount(c, 1000)} ${walletName(c)}`),
+    ['10.00 Play Money', '1,000.00 Play Money', '1,000 Tickets', '1,000 Gems']);
 });

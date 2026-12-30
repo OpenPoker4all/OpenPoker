@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { FormEvent, useState } from 'react';
 import { api, User } from '../../lib/api';
+import { playMoney } from '../../lib/tournamentMoney';
 import { userEditBody } from '../../lib/adminForms';
 
 /** Edit one player. Only changed fields are sent; the dialog stays open, with the reason, when a save is refused. */
@@ -40,7 +41,7 @@ export function AdminUserEdit({ user, onClose, onSaved }: { user: User; onClose:
           <div className="admin-form">
             {text('nick', 'Nickname')}
             {text('email', 'Email', 'email')}
-            {number('balance', 'Balance (cents)')}
+            {number('balance', `Play Money, in cents (${playMoney(edited.balance)})`)}
             {number('tickets', 'Tickets')}
             {number('vip_level', 'VIP level')}
             <label><span className="admin-label">New password</span><input className="admin-input" type="password" autoComplete="new-password" placeholder="leave blank to keep" value={password} onChange={(e) => setPassword(e.target.value)} /></label>

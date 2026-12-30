@@ -10,6 +10,15 @@
 - **The Organizer checklist, the Creator journey and the new table buttons** now read in all 29 other app languages.
   Detailed payment, billing and developer instructions stay in English.
 
+## A clearer Admin
+
+- **Amounts say what they are.** Play Money no longer carries a "$" in Admin, and tickets and gems show their real
+  number: 10 tickets used to read as "$0.10".
+- **Forms use plain words.** Table, tournament and mission forms name each field and show the amount you typed. The form
+  no longer asks for a number of entrants, the tournament audit no longer has a Save button that does nothing, and the
+  announcement page says where the message really goes.
+- **The Users list shows Play Money once.** It used to show the same balance in two columns.
+
 ## Smoother tables when the site is busy
 
 - **Play waits for the disk less often.** A hand's ratings, missions and rewards are saved together, and the dealer's
