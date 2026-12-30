@@ -66,12 +66,12 @@ export function compressBody(body, encoding) {
 }
 
 /**
- * The same on the zlib thread pool, so large static files never block the event loop. Each running
- * compression holds a few hundred KB outside the JavaScript heap, and the process does not give all of it
- * back. When everyone reloads the lobby at once, only a few run at a time and the others wait their turn.
- * The limit is below the pool's four threads, so a sign-in's password check never waits behind them all.
+ * The same on the zlib thread pool, so large static files never block the event loop. Each compression that
+ * has begun holds a few hundred KB outside the JavaScript heap, and the process does not give all of it back.
+ * When everyone reloads the lobby at once, a limited number begin and the others wait their turn. The limit
+ * is well above the pool's four threads: a place is only passed on between turns of a busy event loop.
  */
-export const MAX_COMPRESSIONS = 3;
+export const MAX_COMPRESSIONS = 32;
 let compressing = 0;
 const waiting = [];
 export async function compressBodyAsync(body, encoding, { best = false } = {}) {

@@ -116,7 +116,7 @@ test('a static text file is served plain while its compressed copy builds, then 
 });
 
 test('many compressions at once all finish correctly, and one that fails does not hold up the rest', async () => {
-  const bodies = Array.from({ length: 40 }, (_, i) => Buffer.from(`lobby ${i} `.repeat(4000)));
+  const bodies = Array.from({ length: 100 }, (_, i) => Buffer.from(`lobby ${i} `.repeat(4000)));
   const bad = Array.from({ length: 5 }, () => compressBodyAsync({ length: 1 }, 'br').then(() => 'fulfilled', () => 'rejected'));
   const packed = await Promise.all(bodies.map((body, i) => compressBodyAsync(body, i % 2 ? 'br' : 'gzip')));
   packed.forEach((data, i) => assert.ok((i % 2 ? zlib.brotliDecompressSync(data) : zlib.gunzipSync(data)).equals(bodies[i])));
